@@ -112,8 +112,9 @@ asserted over the whole registry by `tests/cards/no-partial-cards.test.ts`.
 - **Crypt: V5 plus the opened clans.** Some print an ability and have an implementation;
   the rest print none and need none. Both kinds are whole; there is no
   third kind.
-- **Fourteen library cards are whole-but-inert** (wave 45): their printed
-  clan icon names a clan no V5 vampire has. §0 says inert cards leave the
+- **Seventeen library cards are whole-but-inert** (fourteen from wave 45,
+  three from 0.11.74): their printed clan icon names a clan no vampire in
+  the pool has. §0 says inert cards leave the
   pool; pulling them means pulling their specs and tests, so it waits on
   the owner's word (`docs/plain-allies-design.md` §0). They cost nothing
   the day §7 opens their clans.
@@ -137,7 +138,7 @@ ever `.click()`s a button already on screen. The menu's Profile button is
 now **Settings** (tabs Profile / Bots / Controls); the table's Settings
 dialog has General / Controls.
 
-**Green baseline: 339 test files, 3929 tests**, with `npm run typecheck`,
+**Green baseline: 340 test files, 3936 tests**, with `npm run typecheck`,
 `vite build` and `npm run simulate` all clean. If a fresh session sees
 fewer, something regressed.
 

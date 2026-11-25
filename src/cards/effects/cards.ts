@@ -693,9 +693,13 @@ export const cardSpecs: CardSpec[] = [
     // one Taste of Vitae each round. This vampire gains blood equal to
     // the amount of blood lost by the opposing vampire to damage this
     // round."
+    //
+    // A VAMPIRE card with no Discipline, so no ally plays it — the Shadow
+    // Court Satyr ruling says so by naming itself the exception (0.11.74).
     krcgId: 101945,
     name: "Taste of Vitae",
     cardType: "combat",
+    requiresVampire: true,
     bloodCost: 0,
     combatLimit: "round",
     usable: [],
@@ -3965,11 +3969,15 @@ export const cardSpecs: CardSpec[] = [
   {
     // "Only usable by a locked vampire. This vampire unlocks and attempts
     //  to block."
+    //
+    // "VAMPIRE": no Discipline gates it, so without `byVampire` an ally
+    // could play it. An ally plays "as a vampire" only through a
+    // Discipline [LSJ 20060409], and this card needs none (0.11.74).
     krcgId: 100628,
     name: "Eluding the Arms of Morpheus",
     cardType: "reaction",
     bloodCost: 1,
-    usable: ["byLockedMinion"],
+    usable: ["byLockedMinion", "byVampire"],
     modes: [
       { level: "basic", discipline: null, effects: [{ kind: "unlockAndAttemptBlock" }] },
     ],
@@ -12487,9 +12495,14 @@ export const cardSpecs: CardSpec[] = [
   {
     // "Only usable when this acting vampire successfully bleeds a Methuselah.
     //  Remove the top card of that Methuselah's crypt from the game."
+    //
+    // The Ventrue antitribu clan icon is a requirement (p. 10) that KRCG's
+    // text does not repeat. No such vampire is in the pool yet, so the card
+    // is whole but inert until that clan opens (0.11.74).
     krcgId: 100987,
     name: "Innocent Bystander",
     cardType: "actionModifier",
+    requiresClan: ["Ventrue antitribu"],
     bloodCost: 0,
     usable: ["afterResolutionByActor", "ifBleedSucceeded"],
     modes: [
@@ -12614,9 +12627,13 @@ export const cardSpecs: CardSpec[] = [
   {
     // "+2 stealth. Not usable if any non-mandatory actions have been performed
     //  this turn."
+    //
+    // Ishtarri clan icon: a requirement (p. 10). Inert until that clan
+    // opens (0.11.74).
     krcgId: 102059,
     name: "Uncontrolled Impulse",
     cardType: "actionModifier",
+    requiresClan: ["Ishtarri"],
     bloodCost: 1,
     usable: ["onlyIfNoActionsYet"],
     modes: [
@@ -12626,9 +12643,13 @@ export const cardSpecs: CardSpec[] = [
   {
     // "Flip a coin. If it is heads, this action is unblockable. If it is tails,
     //  this vampire takes 1 unpreventable environmental damage."
+    //
+    // Malkavian antitribu clan icon: a requirement (p. 10). Inert until
+    // that clan opens (0.11.74).
     krcgId: 102140,
     name: "Walk through Arcadia",
     cardType: "actionModifier",
+    requiresClan: ["Malkavian antitribu"],
     bloodCost: 1,
     usable: [],
     modes: [
@@ -13970,6 +13991,9 @@ export const cardSpecs: CardSpec[] = [
     krcgId: 100109,
     name: "Atonement",
     cardType: "action",
+    // "Requires a VAMPIRE": an ally's capacity is 0, which PASSES a ceiling
+    // of 5 — so the capacity clause alone let allies take this (0.11.74).
+    requiresVampire: true,
     // 2 blood, paid by the acting vampire — the same slip wave 66 made with
     // Eternal Vigilance, caught by the same metadata cross-check.
     bloodCost: 2,
@@ -14216,6 +14240,8 @@ export const cardSpecs: CardSpec[] = [
     krcgId: 101034,
     name: "Kaymakli Barrier",
     cardType: "action",
+    // "Requires a ready VAMPIRE" — the actor, not only the target (0.11.74).
+    requiresVampire: true,
     bloodCost: 0,
     poolCost: 1,
     unique: true,

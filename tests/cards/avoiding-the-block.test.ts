@@ -27,6 +27,14 @@ function ready(
   if (seed !== undefined) state.rngState = seed;
   const v1 = state.seats[0]!.minions[0]!;
   Object.assign(v1, { blood: 5, capacity: 5, disciplines, strength: 1 });
+  // A clan icon is a requirement (p. 10), so the actor carries the clan of
+  // the first clan card in hand.
+  const clanOf: Record<string, string> = {
+    "Uncontrolled Impulse": "Ishtarri",
+    "Walk through Arcadia": "Malkavian antitribu",
+  };
+  const clanCard = cards.find((n) => clanOf[n] !== undefined);
+  if (clanCard) v1.clan = clanOf[clanCard]!;
   // `threeSeatGame` gives Alice ONE minion, and two of these tests need a
   // second action in the turn.
   const v2 = makeMinion("V2", "Alice", { blood: 3, capacity: 3, strength: 1 });

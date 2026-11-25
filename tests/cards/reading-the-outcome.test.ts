@@ -22,7 +22,13 @@ function setup(
 ): { state: GameState; engine: VtesEngine; v1: MinionState; m: MinionState } {
   const state = threeSeatGame();
   const v1 = state.seats[0]!.minions[0]!;
-  Object.assign(v1, { blood: 5, capacity: 5, disciplines: { cel: "superior" as const } });
+  // Ventrue antitribu: Innocent Bystander's clan icon is a requirement (p. 10).
+  Object.assign(v1, {
+    blood: 5,
+    capacity: 5,
+    clan: "Ventrue antitribu",
+    disciplines: { cel: "superior" as const },
+  });
   const m = state.seats[1]!.minions.find((x) => x.id === "M")!;
   Object.assign(m, { blood: m.capacity, disciplines: bobDisciplines });
   // `threeSeatGame` leaves every crypt EMPTY, and Innocent Bystander removes

@@ -215,16 +215,22 @@ entry for each wave are in `pool-widening-design.md` §6.
 - **The engine threw on a forced block whose minion left play.**
   `startAutoBlock` used `getMinion`; now `findMinion`, with a regression
   test (fuzz seed 9).
-- **Not fixed: "locked vampire" reactions an ally can play.** Ten
-  reactions print "Only usable by a locked vampire" and none sets
-  `requiresVampire`: Eluding the Arms of Morpheus, One With the Land,
-  Forced Vigilance, Sentry Signal, Guard Dogs, Dogged Pursuit, Rat's
-  Warning, Wake with Evening's Freshness, Forced Awakening and Shadow
-  Sentinel. The seven that require a Discipline are closed to allies
-  anyway. Eluding, Wake with Evening's Freshness and Forced Awakening
-  require none, so an ally can play them today.
-- **Not fixed: three clan icons with no requirement.** Innocent Bystander
-  (Ventrue antitribu), Uncontrolled Impulse (Ishtarri) and Walk through
-  Arcadia (Malkavian antitribu) are offered to any vampire. With the icon
-  enforced (p. 10) they become whole-but-inert, like the fourteen in
-  `plain-allies-design.md` §0.
+- **Fixed in 0.11.74: "vampire" cards an ally could play.** The list
+  above this fix was wrong in both directions, so it was re-derived from
+  the text. The rule: an ally plays a card "as a vampire" only through a
+  Discipline it has [LSJ 20060409], and the Shadow Court Satyr ruling
+  names itself the one exception for a card with none. So a VAMPIRE card
+  that requires a Discipline is already right (adding `requiresVampire`
+  would wrongly shut out Rafastio Ghoul from Sentry Signal), and only the
+  Discipline-free ones were open. Wake with Evening's Freshness and Forced
+  Awakening already carried `byVampire`. Four were open: **Eluding the
+  Arms of Morpheus** (`byVampire`), **Taste of Vitae**, **Atonement** and
+  **Kaymakli Barrier** (`requiresVampire`). Atonement is the instructive
+  one: an ally's capacity is 0, which PASSES "capacity 5 or less".
+  Tests: `requirement-gates.test.ts`, `allies-retainers.test.ts`,
+  `last-combat.test.ts`, each with a vampire as the positive control.
+- **Fixed in 0.11.74: three clan icons with no requirement.** Innocent
+  Bystander (Ventrue antitribu), Uncontrolled Impulse (Ishtarri) and Walk
+  through Arcadia (Malkavian antitribu) now carry `requiresClan` (p. 10).
+  No vampire of those clans is in the pool, so they are whole-but-inert,
+  joining the fourteen in `plain-allies-design.md` §0 — seventeen now.
