@@ -533,3 +533,45 @@ describe("National Guard Support", () => {
     expect(burnReferendum(0, false, false).decided).toBe(null);
   });
 });
+
+// 0.11.72: four locations print "during the polling step of a POLITICAL
+// ACTION" and were offered in blood hunts. Ventrue Headquarters prints "any
+// referendum" and is the control in the same fixture, so a blood hunt that
+// offers nothing cannot pass for the wrong reason.
+describe("political-action-only vote locations", () => {
+  const ONLY = [
+    "The Mausoleum, Venice",
+    "Elysium: The Palace of Versailles",
+    "Oxford University, England",
+    "Power Structure",
+  ];
+  const stock = (s: GameState) => {
+    // A titled Camarilla Lasombra qualifies for Versailles AND Power Structure.
+    seat(s, "Alice").minions.push(
+      makeMinion("L", "Alice", { clan: "Lasombra", sect: "camarilla", title: "prince" }),
+    );
+    seat(s, "Alice").pool = 10;
+    ONLY.forEach((n, i) => inPlay(s, "Alice", `loc${i}`, n));
+    inPlay(s, "Alice", "vhq", "Ventrue Headquarters");
+  };
+  it("are offered in a political action's polling", () => {
+    const { state, engine } = honorGame(stock);
+    const seen: string[] = [];
+    walk(engine, () => polling(state));
+    seen.push(...allOffered(engine, state));
+    for (const n of [...ONLY, "Ventrue Headquarters"]) {
+      expect(seen.some((x) => x.startsWith(`ability:${n}:`)), n).toBe(true);
+    }
+  });
+  it("NEGATIVE SPACE: are not offered in a blood hunt; Ventrue Headquarters is", () => {
+    const state = threeSeatGame();
+    Object.assign(must(state, "V1"), { sect: "anarch", capacity: 6, blood: 4 });
+    Object.assign(must(state, "W"), { inTorpor: true, blood: 1, capacity: 3 });
+    stock(state);
+    const engine = new VtesEngine(state, testRegistry);
+    engine.choose("diablerize:V1:W");
+    const seen = allOffered(engine, state);
+    expect(seen.some((x) => x.startsWith("ability:Ventrue Headquarters:"))).toBe(true);
+    for (const n of ONLY) expect(seen.some((x) => x.startsWith(`ability:${n}:`)), n).toBe(false);
+  });
+});

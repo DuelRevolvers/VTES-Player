@@ -183,7 +183,9 @@ entry for each wave are in `pool-widening-design.md` §6.
   to cancel) and on the cancelled referendum (`cancelledBy`), and passes it
   to `onCardCanceled` and `onReferendumLost`. A cancel by an engine shield
   has no canceller, so nobody pays.
-- **Not fixed, for the owner:** The Mausoleum, Venice and Elysium: The
-  Palace of Versailles print "during the polling step of a political
-  action", but `lockGrant` votes are offered in blood hunts too. The new
-  `politicalOnly` flag would fix both.
+- **Fixed in 0.11.72:** four locations print "during the polling step of
+  a political action" but offered their `lockGrant` votes in blood hunts
+  too: The Mausoleum, Venice, Elysium: The Palace of Versailles, Oxford
+  University, England and Power Structure. Each now sets
+  `politicalOnly`. Ventrue Headquarters ("any referendum") is the
+  positive control in the same blood-hunt test.
