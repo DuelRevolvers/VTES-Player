@@ -1006,6 +1006,29 @@ than the 1,130 in the table above; the difference is 3 Conviction cards
 a slightly different discipline test. Re-derive it rather than trusting
 either number.
 
+### Wave 121 — Keepers of Tradition votes (2 vampires + 3 library), 2026-11-25
+
+`docs/keepers-of-tradition-design.md` §2, bundle A's second wave. No clan
+opening. Keepers Ventrue 82% → 97%; Keepers Toreador stays at 93%.
+Library 942, crypt 269, total 1,211.
+
+- **New mechanics:** a lock that gives votes to any seat's chosen vampire,
+  in political referendums only (`lockGrant.toVampire`, `politicalOnly`);
+  `refPerMinion` `gainBlood` with `alsoUncontrolled`; votes that belong to
+  no Methuselah (`ReferendumFrame.unownedVotesFor`, from
+  `vulnerableTo.countersAsVotesFor`); the `directedStealth` aura; the
+  `notIfCopyInPlay` play gate; and the canceller recorded on a cancelled
+  card (`canceledBy`) and referendum (`cancelledBy`), passed to
+  `onCardCanceled` and `onReferendumLost`.
+- **Found:** `refPutInPlay` never passed the card's aura to the entry, so
+  **Beyond Reproach and Raising the Portcullis entered play doing
+  nothing**. Their tests built the entry by hand from the spec, so none
+  failed. Fixed, with a regression test that plays each through a real
+  referendum.
+- **Found:** `referendumDecided` did not count Urban Jungle's votes, which
+  only the tally counted. Both now read one helper, `unownedVotes`.
+- **Dementation joins `DISCIPLINES`** with Johannes, as §0 item 2 said.
+
 ### Wave 120 — Keepers of Tradition combat (2 vampires + 3 library), 2026-11-25
 
 `docs/keepers-of-tradition-design.md` §1, bundle A's first wave. No clan

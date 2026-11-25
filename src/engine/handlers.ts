@@ -1612,7 +1612,18 @@ export interface CardHandler {
   onCardCanceled?(
     entry: PermanentInPlay,
     owner: { seat: SeatId; minion: MinionId | null },
-    info: { seat: SeatId; cardId: CardInstanceId; cardName: string },
+    info: {
+      seat: SeatId;
+      cardId: CardInstanceId;
+      cardName: string;
+      /** The minion that played it, if any (Johannes Castelein). */
+      minion: MinionId | null;
+      /** It is a political action card. */
+      political: boolean;
+      /** The Methuselah who cancelled it; absent for the engine's own
+       *  shields. docs/keepers-of-tradition-design.md §2 */
+      by?: SeatId;
+    },
     ops: EngineOps,
   ): void;
   /** "At the end of the game, if you have not been ousted, …" (Gambit
@@ -1936,6 +1947,9 @@ export interface CardHandler {
       /** Vampires that cast any votes against it (Traditionalist).
        *  docs/vampire-votes-design.md §4.7 */
       votedAgainst: MinionId[];
+      /** The seat whose card cancelled it (Johannes Castelein); absent on
+       *  a fail. docs/keepers-of-tradition-design.md §2 */
+      cancelledBy?: SeatId;
     },
     ops: EngineOps,
   ): void;

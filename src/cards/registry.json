@@ -1,5 +1,5 @@
 {
- "fetchedAt": "2026-11-25T18:20:26.631Z",
+ "fetchedAt": "2026-11-25T21:52:51.490Z",
  "pool": [
   "Fifth Edition",
   "Fifth Edition (Anarch)",
@@ -5733,6 +5733,28 @@
    },
    "supported": true
   },
+  "100662": {
+   "card": {
+    "kind": "library",
+    "id": 100662,
+    "name": "Esgrima",
+    "types": [
+     "Master"
+    ],
+    "clans": [],
+    "disciplines": [],
+    "poolCost": null,
+    "bloodCost": null,
+    "cardText": "Master: unique trifle.\nPut this card in play. Lock during the referendum of a political action to give 3 additional votes to a vampire with a capacity above 6. During your discard phase, your predator takes control of Esgrima.",
+    "burnOption": false,
+    "image": "https://static.krcg.org/card/esgrima.jpg",
+    "sets": [
+     "Gehenna",
+     "Keepers of Tradition"
+    ]
+   },
+   "supported": true
+  },
   "100664": {
    "card": {
     "kind": "library",
@@ -8024,6 +8046,30 @@
     "sets": [
      "New Blood II",
      "Fifth Edition (Companion)"
+    ]
+   },
+   "supported": true
+  },
+  "100933": {
+   "card": {
+    "kind": "library",
+    "id": 100933,
+    "name": "Honor the Elders",
+    "types": [
+     "Political Action"
+    ],
+    "clans": [],
+    "disciplines": [],
+    "poolCost": null,
+    "bloodCost": null,
+    "cardText": "Successful referendum means each ready vampire with capacity of 8 or more gains 1 blood from the blood bank, and each vampire with capacity of 8 or more in any uncontrolled region gains 1 blood from the blood bank.",
+    "burnOption": false,
+    "image": "https://static.krcg.org/card/honortheelders.jpg",
+    "sets": [
+     "Final Nights",
+     "Kindred Most Wanted",
+     "Third Edition",
+     "Keepers of Tradition"
     ]
    },
    "supported": true
@@ -10787,6 +10833,28 @@
     "sets": [
      "Lords of the Night",
      "Echoes of Gehenna"
+    ]
+   },
+   "supported": true
+  },
+  "101266": {
+   "card": {
+    "kind": "library",
+    "id": 101266,
+    "name": "National Guard Support",
+    "types": [
+     "Political Action"
+    ],
+    "clans": [],
+    "disciplines": [],
+    "poolCost": null,
+    "bloodCost": null,
+    "cardText": "Requires a titled vampire.\nYou may not play this card if another National Guard Support is in play. If this referendum is successful, put this card in play. Minions get -1 stealth on directed actions. During your unlock phase, put a counter on this card. Any vampire can call a referendum to burn this card as a +1 stealth political action; in that referendum, each counter represents a vote in favor of burning the card.",
+    "burnOption": false,
+    "image": "https://static.krcg.org/card/nationalguardsupport.jpg",
+    "sets": [
+     "Final Nights",
+     "Keepers of Tradition"
     ]
    },
    "supported": true
@@ -22320,6 +22388,32 @@
    },
    "supported": true
   },
+  "200550": {
+   "card": {
+    "kind": "crypt",
+    "id": 200550,
+    "name": "Gustav Breidenstein (G4)",
+    "clan": "Ventrue",
+    "capacity": 10,
+    "group": 4,
+    "disciplines": {
+     "Aus": "basic",
+     "Cel": "basic",
+     "Pot": "basic",
+     "Dom": "superior",
+     "For": "superior",
+     "Pre": "superior"
+    },
+    "cardText": "Camarilla Prince of Berlin: Gustav can lock during the polling step of any referendum to get +5 votes. +1 bleed.",
+    "advanced": false,
+    "image": "https://static.krcg.org/card/gustavbreidensteing4.jpg",
+    "sets": [
+     "Keepers of Tradition Reprint",
+     "Keepers of Tradition"
+    ]
+   },
+   "supported": true
+  },
   "200555": {
    "card": {
     "kind": "crypt",
@@ -22479,6 +22573,30 @@
      "Keepers of Tradition Reprint",
      "Keepers of Tradition",
      "First Blood"
+    ]
+   },
+   "supported": true
+  },
+  "200713": {
+   "card": {
+    "kind": "crypt",
+    "id": 200713,
+    "name": "Johannes Castelein (G4)",
+    "clan": "Ventrue",
+    "capacity": 9,
+    "group": 4,
+    "disciplines": {
+     "Dem": "superior",
+     "Dom": "superior",
+     "For": "superior",
+     "Pre": "superior"
+    },
+    "cardText": "Camarilla Prince of Amsterdam: If a political action card Johannes plays or a referendum he calls is canceled, the Methuselah canceling it burns 2 pool.",
+    "advanced": false,
+    "image": "https://static.krcg.org/card/johannescasteleing4.jpg",
+    "sets": [
+     "Keepers of Tradition Reprint",
+     "Keepers of Tradition"
     ]
    },
    "supported": true

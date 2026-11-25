@@ -2494,6 +2494,33 @@ export const cardSpecs: CardSpec[] = [
     ],
   },
   {
+    // "Successful referendum means each ready vampire with capacity of 8 or
+    //  more gains 1 blood from the blood bank, and each vampire with
+    //  capacity of 8 or more in any uncontrolled region gains 1 blood from
+    //  the blood bank." Every seat's, the caller's included.
+    //  docs/keepers-of-tradition-design.md §2 (wave 121)
+    krcgId: 100933,
+    name: "Honor the Elders",
+    cardType: "politicalAction",
+    bloodCost: 0,
+    usable: [],
+    modes: [
+      {
+        level: "basic",
+        discipline: null,
+        effects: [
+          {
+            kind: "refPerMinion",
+            effect: "gainBlood",
+            amount: 1,
+            who: { kind: "vampire", ready: true, minCapacity: 8 },
+            alsoUncontrolled: true,
+          },
+        ],
+      },
+    ],
+  },
+  {
     // "Successful referendum means each Methuselah burns 2 pool for each
     //  vampire in torpor he or she controls."
     krcgId: 101391,
@@ -17845,6 +17872,34 @@ export const cardSpecs: CardSpec[] = [
     modes: [{ level: "basic", discipline: null, effects: [{ kind: "refPutInPlay" }] }],
   },
   {
+    // "Requires a titled vampire. You may not play this card if another
+    //  National Guard Support is in play. If this referendum is successful,
+    //  put this card in play. Minions get -1 stealth on directed actions.
+    //  During your unlock phase, put a counter on this card. Any vampire
+    //  can call a referendum to burn this card as a +1 stealth political
+    //  action; in that referendum, each counter represents a vote in favor
+    //  of burning the card." docs/keepers-of-tradition-design.md §2 (wave 121)
+    krcgId: 101266,
+    name: "National Guard Support",
+    cardType: "politicalAction",
+    bloodCost: 0,
+    poolCost: 0,
+    requiresTitled: true,
+    notIfCopyInPlay: true,
+    permanent: {
+      where: "seat",
+      statics: {},
+      tags: ["National Guard Support"],
+      // "Minions": every minion at the table, allies included, and the
+      // controller's own.
+      aura: { scope: "global", directedStealth: -1 },
+      unlockCounter: { amount: 1 },
+      vulnerableTo: { via: "politicalAction", stealth: 1, who: { kind: "vampire" }, countersAsVotesFor: true },
+    },
+    usable: [],
+    modes: [{ level: "basic", discipline: null, effects: [{ kind: "refPutInPlay" }] }],
+  },
+  {
     // "Requires a prince or justicar. If this referendum is successful,
     //  put this card in play. While in play, when any Methuselah moves a
     //  vampire from uncontrolled to controlled, he or she burns 1
@@ -18458,6 +18513,28 @@ export const cardSpecs: CardSpec[] = [
     bloodCost: 0,
     poolCost: 0,
     unique: true,
+    usable: [],
+    modes: [{ level: "basic", discipline: null, effects: [] }],
+  },
+  {
+    // "Master: unique trifle. Put this card in play. Lock during the
+    //  referendum of a political action to give 3 additional votes to a
+    //  vampire with a capacity above 6. During your discard phase, your
+    //  predator takes control of Esgrima." The handover is the `esgrima`
+    //  overlay. docs/keepers-of-tradition-design.md §2 (wave 121)
+    krcgId: 100662,
+    name: "Esgrima",
+    cardType: "master",
+    bloodCost: 0,
+    poolCost: 0,
+    unique: true,
+    trifle: true,
+    permanent: {
+      where: "seat",
+      statics: {},
+      tags: [],
+      lockGrant: { grant: "votes", amount: 3, minCapacity: 7, toVampire: true, politicalOnly: true },
+    },
     usable: [],
     modes: [{ level: "basic", discipline: null, effects: [] }],
   },
@@ -19938,6 +20015,16 @@ export const cryptSpecs: CardSpec[] = [
     statics: { aggravatedAsNormalInCombat: true, noFrenzyCards: true },
     grantsStrikePerCombat: { kind: "combatEnds", bloodCost: 1 },
   }),
+
+  // ---- Wave 121: Keepers of Tradition votes (docs/keepers-of-tradition-design.md §2)
+
+  // "Gustav can lock during the polling step of any referendum to get +5
+  // votes. +1 bleed." The lock is the `gustav` overlay.
+  cryptPerm(200550, "Gustav Breidenstein (G4)", { statics: { bleed: 1 } }),
+  // "If a political action card Johannes plays or a referendum he calls is
+  // canceled, the Methuselah canceling it burns 2 pool." The `johannes`
+  // overlay. He brings Dementation into the crypt; his own text uses none.
+  cryptPerm(200713, "Johannes Castelein (G4)", {}),
 
   // --- Conditioned on the BOARD. Every one derived on each read. ---
   condCrypt(201667, "Branimira (G6)", [{ intercept: 1, controller: { poolAtMost: 9 } }]),
@@ -27555,6 +27642,79 @@ const epikasta: CardHandler = {
 };
 
 /**
+ * Gustav Breidenstein (200550) — "Gustav can lock during the polling step
+ * of ANY referendum to get +5 votes." Any referendum, so a blood hunt too.
+ * The votes are Gustav's own, cast with his group (p. 28), so a bar on his
+ * votes bars these. His card says nothing about torpor, so the ready-only
+ * rule applies (owner ruling 2026-11-13). docs/keepers-of-tradition-design.md §2
+ */
+const GUSTAV = "Gustav Breidenstein (G4)";
+const gustav: CardHandler = {
+  ...compileSpec(cryptSpecByName(GUSTAV)),
+  abilityOptions(entry, owner, ctx) {
+    if (ctx.window !== "referendum.polling" || !owner.minion || ctx.seat !== owner.seat) return [];
+    if (!ctx.referendum) return [];
+    const him = findMinion(ctx.state, owner.minion);
+    if (!him || !isReady(him) || him.locked) return [];
+    return [
+      {
+        id: `ability:${GUSTAV}:${entry.card.id}:votes`,
+        kind: "useAbility",
+        label: `${him.name}: lock for +5 votes`,
+        source: entry.card.id,
+        params: {},
+      },
+    ];
+  },
+  useAbility(_entry, owner, _choice, ops) {
+    if (!owner.minion || !findMinion(ops.state, owner.minion)) return;
+    ops.emit({ type: "MinionLocked", minion: owner.minion });
+    ops.grantVotes({ minion: owner.minion }, 5);
+  },
+};
+
+/**
+ * Johannes Castelein (200713) — "If a political action card Johannes plays
+ * or a referendum he calls is canceled, the Methuselah canceling it burns 2
+ * pool." Two engine moments: the card cancelled as played
+ * (`onCardCanceled`), and the referendum cancelled (`onReferendumLost` with
+ * `how: "cancelled"`). The canceller is recorded by the engine as the
+ * cancel happens. A cancel by no Methuselah (an engine shield) charges
+ * nobody. A Methuselah cancelling their own Johannes's card pays too: the
+ * card names "the Methuselah", not "another". He is the acting minion at
+ * both moments, so he is ready. docs/keepers-of-tradition-design.md §2
+ */
+const JOHANNES = "Johannes Castelein (G4)";
+const johannes: CardHandler = {
+  ...compileSpec(cryptSpecByName(JOHANNES)),
+  onCardCanceled(_entry, owner, info, ops) {
+    if (!owner.minion || info.minion !== owner.minion || !info.political) return;
+    if (info.by === undefined || getSeat(ops.state, info.by).ousted) return;
+    ops.emit({ type: "PoolBurned", seat: info.by, amount: 2 });
+  },
+  onReferendumLost(_entry, owner, info, ops) {
+    if (info.how !== "cancelled" || !owner.minion || info.callingMinion !== owner.minion) return;
+    if (info.cancelledBy === undefined || getSeat(ops.state, info.cancelledBy).ousted) return;
+    ops.emit({ type: "PoolBurned", seat: info.cancelledBy, amount: 2 });
+  },
+};
+
+/**
+ * Esgrima (100662) — the spec carries the vote lock; this overlay adds
+ * "During your discard phase, your predator takes control of Esgrima",
+ * The Coven's handover word for word: not optional, nothing asked.
+ * docs/keepers-of-tradition-design.md §2
+ */
+const esgrima: CardHandler = {
+  ...compileSpec(specByName("Esgrima")),
+  onDiscardPhase(entry, owner, turnSeat, ops) {
+    const controller = entry.controller ?? owner.seat;
+    if (turnSeat !== controller) return;
+    ops.changePermanentControl(entry.card.id, predatorOf(ops.state, controller));
+  },
+};
+
+/**
  * Victor Donaldson (201438) — "If a card named Golconda: Inner Peace you
  * play is canceled, you can move that card from your ash heap to your
  * library (shuffle afterward)." The cancel filed the card in the ash heap
@@ -28672,6 +28832,9 @@ export function buildHandlerRegistry(): HandlerRegistry {
     distantFriend,
     mustafa,
     victorDonaldson,
+    gustav,
+    johannes,
+    esgrima,
     zane,
     charnas,
     kateline,

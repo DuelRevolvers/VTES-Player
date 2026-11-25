@@ -3069,11 +3069,12 @@ export class VtesEngine implements EngineOps {
         if (v.inFavor) f += v.count;
         else a += v.count;
       }
-      // "Blood hunt referendums get an additional N votes AGAINST the
-      // referendum" (Urban Jungle). Counted in the tally rather than cast
-      // by a seat: nobody owns these votes, so nothing that reads or
-      // redirects a ballot can touch them.
-      if (rf.variant === "bloodHunt") a += this.tableStatic("bloodHuntVotesAgainst");
+      // Votes nobody owns (Urban Jungle, National Guard Support's
+      // counters): counted in the tally rather than cast by a seat, so
+      // nothing that reads or redirects a ballot can touch them.
+      const unowned = this.unownedVotes(rf);
+      f += unowned.for;
+      a += unowned.against;
       // "Any vampire casting votes or ballots AGAINST this referendum
       // burns N blood WHEN THE RESULTS ARE TALLIED" (Cheval de Bataille).
       // Charged HERE rather than at each cast, because the card reaches
@@ -3404,7 +3405,12 @@ export class VtesEngine implements EngineOps {
     const votedAgainst = [
       ...new Set(rf.votes.flatMap((v) => (!v.inFavor && v.minion !== undefined ? [v.minion] : []))),
     ];
-    const info = { callingMinion: rf.callingMinion ?? null, how, votedAgainst };
+    const info = {
+      callingMinion: rf.callingMinion ?? null,
+      how,
+      votedAgainst,
+      ...(rf.cancelledBy !== undefined ? { cancelledBy: rf.cancelledBy } : {}),
+    };
     for (const { entry, owner } of this.allEntries()) {
       this.registry[entry.card.name]?.onReferendumLost?.(entry, owner, info, this);
     }
@@ -3470,9 +3476,24 @@ export class VtesEngine implements EngineOps {
    *  whole game to observe it would be a test about the fixture. Reading
    *  it changes nothing, so exposing it costs no invariant — the same
    *  argument that made `HeuristicAgent.score` public. */
+  /** Votes that belong to no Methuselah. "Blood hunt referendums get an
+   *  additional N votes AGAINST the referendum" (Urban Jungle), and "each
+   *  counter represents a vote in favor of burning the card" (National
+   *  Guard Support). ONE helper for the tally and `referendumDecided`:
+   *  until wave 121 only the tally counted Urban Jungle's votes, so a blood
+   *  hunt could be called settled while those votes still decided it.
+   *  docs/keepers-of-tradition-design.md §4.2 */
+  private unownedVotes(rf: ReferendumFrame): { for: number; against: number } {
+    return {
+      for: rf.unownedVotesFor ?? 0,
+      against: rf.variant === "bloodHunt" ? this.tableStatic("bloodHuntVotesAgainst") : 0,
+    };
+  }
+
   public referendumDecided(rf: ReferendumFrame): "pass" | "fail" | null {
-    let votesFor = 0;
-    let votesAgainst = 0;
+    const unowned = this.unownedVotes(rf);
+    let votesFor = unowned.for;
+    let votesAgainst = unowned.against;
     for (const v of rf.votes) {
       if (v.inFavor) votesFor += v.count;
       else votesAgainst += v.count;
@@ -3827,11 +3848,21 @@ export class VtesEngine implements EngineOps {
       }
       // Cards in play hear the cancel once the card is in the ash heap
       // (Victor Donaldson moves it back out).
+      const political = (handler.costTypes?.(cp.mode, cp.params["variant"]) ?? []).includes(
+        "politicalAction",
+      );
       for (const { entry, owner } of this.allEntries()) {
         this.registry[entry.card.name]?.onCardCanceled?.(
           entry,
           owner,
-          { seat: cp.seat, cardId: cp.card.id, cardName: cp.card.name },
+          {
+            seat: cp.seat,
+            cardId: cp.card.id,
+            cardName: cp.card.name,
+            minion: cp.minion,
+            political,
+            ...(cp.canceledBy !== undefined ? { by: cp.canceledBy } : {}),
+          },
           this,
         );
       }
@@ -7414,7 +7445,7 @@ export class VtesEngine implements EngineOps {
     (seat.playCostMods ??= []).push(mod);
   }
 
-  cancelPendingCard(refundCost: boolean, frame?: CardPlayFrame): void {
+  cancelPendingCard(refundCost: boolean, frame?: CardPlayFrame, payer?: SeatId): void {
     // Called while the canceling card resolves: its own frame is already
     // popped, so the card being canceled is the top frame — UNLESS the
     // caller names it. Paying for a cancel can itself push a frame (a
@@ -7434,6 +7465,10 @@ export class VtesEngine implements EngineOps {
     if (by && !by.cancels) {
       throw new Error(`${by.card.name} cancels a card but does not declare cancelsAsPlayed`);
     }
+    // "The Methuselah canceling it" (Johannes Castelein): whoever paid to
+    // cancel, else the cancelling card's seat. docs/keepers-of-tradition-design.md §2
+    const canceler = payer ?? by?.seat;
+    if (canceler !== undefined) top.canceledBy = canceler;
     this.markCanceled(top, refundCost);
   }
 
@@ -7873,6 +7908,9 @@ export class VtesEngine implements EngineOps {
     // referendum to resolve normally. Flag it and let settle drop it, the
     // way `forcedFail` is honoured at the tally.
     rf.cancelled = true;
+    // Who cancelled it (Johannes Castelein): the cancelling card's seat.
+    const by = this.resolvingPlay?.seat;
+    if (by !== undefined) rf.cancelledBy = by;
     this.emit({ type: "ReferendumCancelled", actionId: rf.actionId, cardName: rf.cardName });
     if (rf.cardInstanceId) {
       this.returnCardToHand(rf.caller, rf.cardInstanceId, rf.cardName);
@@ -11886,7 +11924,7 @@ export class VtesEngine implements EngineOps {
         // Sudden Reversal prints "its cost is not paid" and Golconda
         // prints nothing of the kind (§2, reading 1) — unless the card
         // says so itself, as Personal Involvement does.
-        this.cancelPendingCard(ptc.refundsCost === true, cp);
+        this.cancelPendingCard(ptc.refundsCost === true, cp, payer);
         return;
       }
       case "cancelBlock": {

@@ -6325,6 +6325,28 @@ function addLockGrant(spec: CardSpec, handler: CardHandler): void {
       if (lg.grant === "votes") {
         // "Lock this location during the polling step … to get +N votes."
         if (ctx.window !== "referendum.polling" || ctx.seat !== owner.seat) return [];
+        // "…during the referendum OF A POLITICAL ACTION" (Esgrima).
+        if (lg.politicalOnly && ctx.referendum?.variant !== "political") return [];
+        if (lg.toVampire) {
+          // "…to give 3 additional votes to A VAMPIRE with a capacity above
+          // 6" (Esgrima): any Methuselah's ready vampire — only a ready
+          // vampire votes (p. 28) — and the votes are its own.
+          const out: LegalOption[] = [];
+          for (const s of ctx.state.seats) {
+            if (s.ousted) continue;
+            for (const m of s.minions) {
+              if (m.kind !== "vampire" || !isReady(m) || !matches(m)) continue;
+              out.push({
+                id: `ability:${spec.name}:${entry.card.id}:votes:${m.id}`,
+                kind: "useAbility",
+                label: `${spec.name}: lock to give ${m.name} +${lg.amount} votes`,
+                source: entry.card.id,
+                params: { grant: "votes", target: m.id },
+              });
+            }
+          }
+          return out;
+        }
         if (lg.perClanMinion) {
           // "Give each [clan] you control +N votes" (Power Structure).
           const n = getSeat(ctx.state, owner.seat).minions.filter(
@@ -6530,6 +6552,13 @@ function addLockGrant(spec: CardSpec, handler: CardHandler): void {
         if (lg.oncePerTurn) entry.usedThisTurn = true;
         if (lg.poolCost !== undefined && lg.poolCost > 0) {
           ops.emit({ type: "PoolBurned", seat: owner.seat, amount: lg.poolCost });
+        }
+        if (lg.toVampire) {
+          // The chosen vampire can leave the ready region between the
+          // offer and the lock; the lock is still paid.
+          const t = findMinion(ops.state, choice.params["target"] ?? "");
+          if (t && isReady(t)) ops.grantVotes({ minion: t.id }, lg.amount);
+          return;
         }
         if (lg.perClanMinion) {
           // "Give EACH Lasombra you control +1 vote": each one's own vote,
@@ -9393,6 +9422,18 @@ function compilePoliticalAction(spec: CardSpec): CardHandler {
       // be played twice. This check is the narrower copy and is kept because
       // a political action reaches this enumerator by its own path.
       // docs/hand-churn-design.md §4
+      // "You may not play this card if another National Guard Support is
+      // in play" — ANY Methuselah's copy, seat or attached.
+      if (
+        spec.notIfCopyInPlay &&
+        ctx.state.seats.some(
+          (s) =>
+            s.permanents.some((p) => p.card.name === spec.name) ||
+            s.minions.some((m) => m.attached.some((p) => p.card.name === spec.name)),
+        )
+      ) {
+        return [];
+      }
       const seat = getSeat(ctx.state, ctx.seat);
       // "Cannot be used or played if the conditions for the terms of the
       // referendum cannot be met (e.g. no legal selection)" [LSJ 20100129]
@@ -9792,6 +9833,28 @@ function compilePoliticalAction(spec: CardSpec): CardHandler {
             // "X+1 pool, where X is …" is charged at X = 0 too, so the
             // early return can only skip a seat when there is no flat
             // term either (design §3).
+            if (primitive.effect === "gainBlood") {
+              // "…gains 1 blood from the blood bank" — the BloodGained
+              // applier returns any excess over capacity to the bank (p. 21).
+              for (const m of hits) ops.emit({ type: "BloodGained", minion: m.id, amount: primitive.amount });
+              // "…and each vampire with capacity of 8 or more IN ANY
+              // UNCONTROLLED REGION gains 1 blood" (Honor the Elders).
+              if (primitive.alsoUncontrolled) {
+                for (const u of s.uncontrolled) {
+                  const cap = u.card.capacity ?? 0;
+                  if (w.minCapacity !== undefined && cap < w.minCapacity) continue;
+                  if (w.maxCapacity !== undefined && cap > w.maxCapacity) continue;
+                  if (w.clan !== undefined && u.card.clan !== w.clan) continue;
+                  ops.emit({
+                    type: "UncontrolledBloodAdded",
+                    seat: s.id,
+                    minion: u.card.id,
+                    amount: primitive.amount,
+                  });
+                }
+              }
+              continue;
+            }
             if (hits.length === 0 && !primitive.plus) continue;
             if (primitive.effect === "burnBlood") {
               for (const m of hits) {
@@ -10036,6 +10099,11 @@ function compilePoliticalAction(spec: CardSpec): CardHandler {
             attachTo: onActor,
             statics: spec.permanent?.statics ?? {},
             tags: [...(spec.permanent?.tags ?? []), ...(primitive.grantsTitle ? ["title"] : [])],
+            // The aura rides on the entry, as the master compiler passes it.
+            // Left off here until wave 121, so a political action that put
+            // an aura in play (National Guard Support) radiated nothing.
+            ...(spec.permanent?.aura ? { aura: spec.permanent.aura } : {}),
+            ...(spec.permanent?.auras ? { auras: spec.permanent.auras } : {}),
           });
           if (primitive.grantsTitle && onActor) {
             ops.emit({
@@ -11738,6 +11806,23 @@ export function compileSpec(spec: CardSpec): CardHandler {
     handler.referendumSetup = (frame) => {
       if (!frame.fromCardInPlay) return;
       frame.voteModifiers = [...(frame.voteModifiers ?? []), rvm];
+    };
+  }
+  // "…in that referendum, each counter represents a vote in favor of
+  // burning the card" (National Guard Support). Grafted like the riders
+  // below, and read off the card being burned as its referendum opens.
+  // docs/keepers-of-tradition-design.md §0 item 4
+  if (perm?.vulnerableTo?.countersAsVotesFor) {
+    const priorSetup = handler.referendumSetup?.bind(handler);
+    handler.referendumSetup = (frame, state) => {
+      priorSetup?.(frame, state);
+      if (!frame.fromCardInPlay || !frame.cardInstanceId) return;
+      const id = frame.cardInstanceId;
+      const target = state.seats
+        .flatMap((s) => [...s.permanents, ...s.minions.flatMap((m) => m.attached)])
+        .find((p) => p.card.id === id);
+      const n = target?.counters ?? 0;
+      if (n > 0) frame.unownedVotesFor = (frame.unownedVotesFor ?? 0) + n;
     };
   }
   // "IN THIS REFERENDUM, …" (Eat the Rich, Praxis Seizure: Istanbul) — the

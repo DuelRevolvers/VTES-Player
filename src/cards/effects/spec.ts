@@ -1730,7 +1730,10 @@ export type EffectPrimitive =
    *  the effect decides who pays as well as what. */
   | {
       kind: "refPerMinion";
-      effect: "gainPool" | "burnPool" | "burnBlood";
+      /** `gainBlood`: "each ready vampire with capacity of 8 or more GAINS 1
+       *  BLOOD from the blood bank" (Honor the Elders), charged to each
+       *  MINION like `burnBlood`. */
+      effect: "gainPool" | "burnPool" | "burnBlood" | "gainBlood";
       amount: number;
       /** Every filter present must match; absent does not constrain. */
       who?: {
@@ -1753,6 +1756,11 @@ export type EffectPrimitive =
        *  the card and the one thing an `if (hits.length === 0) continue;`
        *  guard gets wrong (docs/table-pool-swings-design.md §3). */
       plus?: number;
+      /** "…and each vampire with capacity of 8 or more IN ANY UNCONTROLLED
+       *  REGION gains 1 blood" (Honor the Elders) — `gainBlood` only; the
+       *  capacity filters read the printed capacity there.
+       *  docs/keepers-of-tradition-design.md §2 */
+      alsoUncontrolled?: boolean;
     }
   /**
    * "Each Methuselah gains/burns N pool for each \<card\> they control",
@@ -2659,6 +2667,14 @@ export interface CardSpec {
       /** "During an undirected action, …" (Wall Street Night) — the
        *  intercept is only on offer against an undirected action (p. 25). */
       undirectedOnly?: boolean;
+      /** "…to give 3 additional votes TO A VAMPIRE with a capacity above 6"
+       *  (Esgrima) — any Methuselah's ready vampire, one option each; the
+       *  votes are that vampire's, cast with its group (p. 28).
+       *  docs/keepers-of-tradition-design.md §0 item 3 */
+      toVampire?: boolean;
+      /** "…during the referendum OF A POLITICAL ACTION" (Esgrima): never a
+       *  blood hunt. */
+      politicalOnly?: boolean;
       /** Oxford University: "lock and burn X pool → +2X votes" — the
        *  amount is `amount` × X, enumerated over affordable X. */
       perPoolX?: boolean;
@@ -4229,6 +4245,11 @@ export interface CardSpec {
        *  announcing the action locked them (p. 25).
        *  docs/block-taxes-design.md §5 */
       unlockBearerOnBurn?: boolean;
+      /** "…in that referendum, EACH COUNTER represents a vote in favor of
+       *  burning the card" (National Guard Support) — votes that belong to
+       *  no Methuselah, seeded as the burn referendum opens.
+       *  docs/keepers-of-tradition-design.md §0 item 4 */
+      countersAsVotesFor?: boolean;
       /** "…as a Ⓓ action that INFLICTS 1 unpreventable environmental
        *  damage on acting vampires" (the four Path masters). A price on
        *  the ACTOR for taking the burn, not on the card's bearer — the
@@ -4493,6 +4514,10 @@ export interface CardSpec {
    *  V5 card grants, so this correctly passes every vampire today.
    *  docs/token-vampire-design.md §4 */
   requiresNonSterile?: boolean;
+  /** "You may not play this card if ANOTHER <this card> IS IN PLAY"
+   *  (National Guard Support) — any Methuselah's copy, which is not what
+   *  `unique` asks (a copy you control). docs/keepers-of-tradition-design.md §2 */
+  notIfCopyInPlay?: boolean;
   /** "Requires an Anarch" / "…a Sabbat vampire" — the playing vampire's
    *  sect must be one of these. */
   requiresSect?: Sect[];

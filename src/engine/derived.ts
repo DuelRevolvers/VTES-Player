@@ -658,6 +658,7 @@ export function auraBonus(
     | "strength"
     | "bleedStealth"
     | "huntStealth"
+    | "directedStealth"
     | "maneuverPerCombat"
     | "bleed"
     | "hunt"
@@ -1075,6 +1076,12 @@ export function currentStealth(state: GameState, actionId: ActionId): number {
       // docs/hunt-payouts-design.md §3
       if (announced.actionKind === "hunt") {
         stealth += auraBonus(state, acting, "huntStealth");
+      }
+      // "Minions get -1 stealth on directed actions" (National Guard
+      // Support). Directedness as ANNOUNCED: a redirected bleed is still
+      // directed. docs/keepers-of-tradition-design.md §2
+      if (announced.directed) {
+        stealth += auraBonus(state, acting, "directedStealth");
       }
     }
   }

@@ -1,7 +1,7 @@
 # Bundle A: Keepers of Tradition Toreador and Ventrue
 
 **Status: §0 APPROVED as written (2026-11-25). Wave 120 BUILT (0.11.70);
-waves 121 and 122 not started.**
+wave 121 BUILT (0.11.71); wave 122 not started.**
 
 This is bundle A from `precon-bundles-plan.md` §2. It finishes two legacy
 precons: Keepers of Tradition Toreador (82%) and Keepers of Tradition
@@ -162,3 +162,28 @@ entry for each wave are in `pool-widening-design.md` §6.
   melee weapon whose damage it prevents. That needed
   `PendingDamage.fromMeleeWeapon`, because damage did not say which weapon
   dealt it.
+
+### 4.2 Wave 121 (0.11.71)
+
+- **Two cards were doing nothing in real games.** `refPutInPlay` put a
+  political action card in play without its aura. Beyond Reproach and
+  Raising the Portcullis have auras, so both entered play inert. Their
+  tests built the entry by hand from the spec, so none failed. National
+  Guard Support's aura exposed it. The fix passes `aura` and `auras` the
+  way the master compiler does, and a regression test now plays all three
+  through a real referendum.
+- **The "is it decided" check missed votes the tally counted.** Urban
+  Jungle's extra votes against a blood hunt were added in the tally only,
+  so `referendumDecided` could call a blood hunt settled when it wasn't.
+  National Guard Support's counter votes would have hit the same gap. Both
+  now go through one helper, `unownedVotes`.
+- **The canceller was not recorded.** Johannes needs "the Methuselah
+  canceling it". The engine now stores it on the cancelled card
+  (`CardPlayFrame.canceledBy`: the cancelling card's seat, or whoever paid
+  to cancel) and on the cancelled referendum (`cancelledBy`), and passes it
+  to `onCardCanceled` and `onReferendumLost`. A cancel by an engine shield
+  has no canceller, so nobody pays.
+- **Not fixed, for the owner:** The Mausoleum, Venice and Elysium: The
+  Palace of Versailles print "during the polling step of a political
+  action", but `lockGrant` votes are offered in blood hunts too. The new
+  `politicalOnly` flag would fix both.

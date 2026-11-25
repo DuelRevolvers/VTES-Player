@@ -137,7 +137,7 @@ ever `.click()`s a button already on screen. The menu's Profile button is
 now **Settings** (tabs Profile / Bots / Controls); the table's Settings
 dialog has General / Controls.
 
-**Green baseline: 337 test files, 3874 tests**, with `npm run typecheck`,
+**Green baseline: 338 test files, 3907 tests**, with `npm run typecheck`,
 `vite build` and `npm run simulate` all clean. If a fresh session sees
 fewer, something regressed.
 
@@ -1011,7 +1011,8 @@ cancel paid by the blocking minion, `titleContestBloodCost`; §0.1 is the
 card's-own-word ruling),
 keepers-of-tradition (bundle A, waves 120–122; wave 120 built 0.11.70:
 `barsFrenzyCards`, `queueRematch`, `fromMeleeWeapon`,
-`pairedWithAnother`).
+`pairedWithAnother`; wave 121 built 0.11.71: `unownedVotes`, the
+canceller on a cancel, `refPutInPlay` passing auras).
 
 **Politics:** table-pool-swings, justicars, table-referendums,
 referendum-blood, referendum-riders, crusades, fee-stake,

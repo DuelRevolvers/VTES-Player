@@ -170,13 +170,16 @@ export const CLANS: string[] = [
  * card in the pool yet REQUIRES. So the vampires' set is this list and the
  * library's is a subset of it, asserted in
  * `tests/cards/burn-the-equipment.test.ts` so a widening cannot drift it.
- * docs/burn-the-equipment-design.md §3, docs/first-blood-tremere-design.md §4
+ * Wave 121's Johannes Castelein brought Dementation the same way.
+ * docs/burn-the-equipment-design.md §3, docs/first-blood-tremere-design.md §4,
+ * docs/keepers-of-tradition-design.md §0 item 2
  */
 export const DISCIPLINES: string[] = [
   "ani",
   "aus",
   "cel",
   "chi",
+  "dem",
   "dom",
   "for",
   "obf",
@@ -1409,6 +1412,10 @@ export interface PermanentAura {
    *  Estinto) — the hunt sibling of `bleedStealth`, signed, and read in the
    *  same place. docs/hunt-payouts-design.md §3 */
   huntStealth?: number;
+  /** "Minions get -1 stealth on DIRECTED actions" (National Guard Support):
+   *  the directed sibling of `huntStealth`, signed, and read in the same
+   *  place. docs/keepers-of-tradition-design.md §2 */
+  directedStealth?: number;
   /** "Sabbat vampires successfully hunting gain enough blood from the blood
    *  bank to REACH FULL CAPACITY" (Festivo dello Estinto) — not a bigger
    *  `hunt` bonus but a different answer to the same question, so it is
@@ -4068,6 +4075,16 @@ export interface ReferendumFrame {
    *  result, no effects, and the calling card is returned rather than
    *  burned. Dropped by settle instead of being tallied. */
   cancelled?: boolean;
+  /** The Methuselah whose card cancelled it: "the Methuselah canceling it
+   *  burns 2 pool" (Johannes Castelein). Undefined when no card did it.
+   *  docs/keepers-of-tradition-design.md §2 */
+  cancelledBy?: SeatId;
+  /** Votes FOR that belong to no Methuselah: "each counter represents a
+   *  vote in favor of burning the card" (National Guard Support). Read by
+   *  the tally and by `referendumDecided` through one helper, and out of
+   *  reach of anything that cancels a Methuselah's votes, because they are
+   *  nobody's. docs/keepers-of-tradition-design.md §0 item 4 */
+  unownedVotesFor?: number;
   /** "terms" and "polling" are the two steps of p. 27–28;
    *  "afterResolution" is the impulse a tallied referendum offers before
    *  its frame leaves the stack (docs/referendum-margin-design.md §2) — on
@@ -4344,6 +4361,10 @@ export interface CardPlayFrame {
    *  answer. Zero for an action card, which pays at resolution. */
   paid: { blood: number; pool: number };
   canceled: boolean;
+  /** Who cancelled it: the seat of the cancelling card, or the payer of a
+   *  pay-to-cancel. Undefined for the engine's own shields.
+   *  docs/keepers-of-tradition-design.md §2 */
+  canceledBy?: SeatId;
   cycle: ImpulseCycle;
 }
 
