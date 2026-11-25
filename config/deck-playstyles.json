@@ -2,6 +2,8 @@
   "_comment": "Which PLAYSTYLE each precon plays (docs/ai-playstyles-design.md). Hand-maintained: generated from what each deck's cards actually DO - the effect families, not the card types - then owned by hand, because a threshold that is right for 30 decks is wrong for two. Keyed \"<set>|<name>\", the same identity DeckSource uses. A deck that is not here - an imported or pasted one - falls back to balanced; the lookup must be TOTAL.",
   "styles": {
     "Sabbat Preconstructed|Libertine Ball": "politician",
+    "Keepers of Tradition|Toreador": "politician",
+    "Keepers of Tradition|Ventrue": "politician",
     "First Blood|Nosferatu": "bruiser",
     "First Blood|Ventrue": "politician",
     "First Blood|Tremere": "turtle",

@@ -1,7 +1,8 @@
 # Bundle A: Keepers of Tradition Toreador and Ventrue
 
 **Status: §0 APPROVED as written (2026-11-25). Wave 120 BUILT (0.11.70);
-wave 121 BUILT (0.11.71); wave 122 not started.**
+wave 121 BUILT (0.11.71); wave 122 BUILT (0.11.73). Both decks are at
+100%. Bundle A is done.**
 
 This is bundle A from `precon-bundles-plan.md` §2. It finishes two legacy
 precons: Keepers of Tradition Toreador (82%) and Keepers of Tradition
@@ -189,3 +190,41 @@ entry for each wave are in `pool-widening-design.md` §6.
   University, England and Power Structure. Each now sets
   `politicalOnly`. Ventrue Headquarters ("any referendum") is the
   positive control in the same blood-hunt test.
+
+### 4.3 Wave 122 (0.11.73)
+
+- **The forced yield is whole but unreachable today.** No other Toreador
+  or Ventrue Inner Circle vampire is in the pool, the Vasily precedent.
+  `forcesTitleYield` follows the ready-only rule, so a torpid Rafael forces
+  nothing.
+- **The Ring's reach in the pool is small.** Masters' clan icons are not
+  requirements, and no Dementation or Serpentis library card is admitted.
+  That leaves Childling Muse (cannot be employed by the bearer; burns when
+  the Ring arrives) and Muddled Vampire Hunter (its rush cannot target the
+  bearer). A test pins the list of pool cards with these requirements, read
+  from the registry's printed icons, so a new one cannot join unreviewed.
+  The bar is asked in four places through one helper, `bearerBarsCard`:
+  `meetsRequirements`, the employ-on-any-minion target list, `rushTargetOk`
+  and the `burnBarredCards` sweep.
+- **[ANK 20190425] was not enforced.** §3 assumed the "as announced"
+  ordering existed. `onlyAsAnnounced` checks only state A, so a regular
+  modifier played first did not close the window. Approximation of Loyalty
+  enforces it itself (`modifierOrReactionPlayed`). The Sleeping Mind and
+  the other `onlyAsAnnounced` cards still do not. Moving the check into the
+  shared gate is an owner's call.
+- **The engine threw on a forced block whose minion left play.**
+  `startAutoBlock` used `getMinion`; now `findMinion`, with a regression
+  test (fuzz seed 9).
+- **Not fixed: "locked vampire" reactions an ally can play.** Ten
+  reactions print "Only usable by a locked vampire" and none sets
+  `requiresVampire`: Eluding the Arms of Morpheus, One With the Land,
+  Forced Vigilance, Sentry Signal, Guard Dogs, Dogged Pursuit, Rat's
+  Warning, Wake with Evening's Freshness, Forced Awakening and Shadow
+  Sentinel. The seven that require a Discipline are closed to allies
+  anyway. Eluding, Wake with Evening's Freshness and Forced Awakening
+  require none, so an ally can play them today.
+- **Not fixed: three clan icons with no requirement.** Innocent Bystander
+  (Ventrue antitribu), Uncontrolled Impulse (Ishtarri) and Walk through
+  Arcadia (Malkavian antitribu) are offered to any vampire. With the icon
+  enforced (p. 10) they become whole-but-inert, like the fourteen in
+  `plain-allies-design.md` §0.

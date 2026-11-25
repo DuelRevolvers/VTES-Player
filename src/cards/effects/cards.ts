@@ -18541,6 +18541,33 @@ export const cardSpecs: CardSpec[] = [
     modes: [{ level: "basic", discipline: null, effects: [] }],
   },
   {
+    // "Unique. The bearer cannot have or be the target of cards requiring
+    //  Malkavian, Malkavian antitribu, Dementation [dem] or Serpentis [ser]
+    //  (any of these are burned)." Ruling: "the bearer cannot use [ser] or
+    //  [dem] cards on themselves" [LSJ 20080212], so a card the bearer
+    //  plays on someone else stands (owner ruling, §0 item 5). Read only
+    //  through `bearerBarsCard`; the burn is `burnBarredCards`.
+    //  docs/keepers-of-tradition-design.md §3 (wave 122)
+    krcgId: 101174,
+    name: "Martinelli's Ring",
+    cardType: "equipment",
+    bloodCost: 0,
+    poolCost: 0,
+    unique: true,
+    permanent: {
+      where: "bearer",
+      statics: {
+        barsCardsRequiring: {
+          clans: ["Malkavian", "Malkavian antitribu"],
+          disciplines: ["dem", "ser"],
+        },
+      },
+      tags: [],
+    },
+    usable: [],
+    modes: [{ level: "basic", discipline: null, effects: [] }],
+  },
+  {
     // "Unique. Trifle. Put this card in play. You can lock this card to
     //  add 2 blood to a ready vampire you control. During your discard
     //  phase, your predator takes control of The Coven."
@@ -20027,6 +20054,21 @@ export const cryptSpecs: CardSpec[] = [
   // canceled, the Methuselah canceling it burns 2 pool." The `johannes`
   // overlay. He brings Dementation into the crypt; his own text uses none.
   cryptPerm(200713, "Johannes Castelein (G4)", {}),
+
+  // ---- Wave 122: Keepers of Tradition titles (docs/keepers-of-tradition-design.md §3)
+
+  // "Camarilla Toreador Inner Circle: Any vampire contesting Rafael's title
+  // must yield during their unlock phase. +2 bleed." Read by
+  // `forcesTitleYield`. Whole but unreachable today: no other Toreador
+  // Inner Circle is in the pool (the Vasily precedent).
+  flatCrypt(201151, "Rafael de Corazon (G4)", { bleed: 2, rivalsMustYieldTitle: true }),
+  // "Camarilla Ventrue Inner Circle: … must yield during their unlock
+  // phase. +1 bleed. +2 strength." Rafael's clause word for word.
+  flatCrypt(200568, "Hardestadt (G4)", {
+    bleed: 1,
+    strength: 2,
+    rivalsMustYieldTitle: true,
+  }),
 
   // --- Conditioned on the BOARD. Every one derived on each read. ---
   condCrypt(201667, "Branimira (G6)", [{ intercept: 1, controller: { poolAtMost: 9 } }]),
@@ -23542,6 +23584,127 @@ const hideTheMind: CardHandler = {
   },
   resolve(_play, ops) {
     ops.cancelPendingCard(true); // "and its cost is not paid"
+  },
+};
+
+/**
+ * Approximation of Loyalty (100078) — bespoke for Hide the Mind's reason:
+ * the superior mode acts inside another card's as-played period.
+ *
+ *   Requires a vampire with capacity 7 or more.
+ *   [pre] Only usable as the action is announced. Choose a vampire with
+ *         capacity 6 or less or an ally. That minion cannot block this
+ *         action.
+ *   [PRE] Cancel a reaction card played by a vampire with capacity 6 or
+ *         less or an ally as it is played (no cost is paid). No more
+ *         action modifiers can be played on this action.
+ *
+ * Rulings: an "as announced" card must be played before any regular
+ * action modifier or reaction card [ANK 20190425], so the basic mode goes
+ * once one has been played on this action. The cancel is immediate; only
+ * wakes may answer it [LSJ 20061207], which is the as-played window's own
+ * rule (p. 7). docs/keepers-of-tradition-design.md §3
+ */
+const APPROXIMATION = "Approximation of Loyalty";
+
+/** "A vampire with capacity 6 or less or an ally" — both modes' target. */
+function smallOrAlly(m: MinionState): boolean {
+  return m.kind === "ally" || (m.kind === "vampire" && capacityOf(m) <= 6);
+}
+
+/** The acting minion, if `seat` controls it and it can play this card. */
+function approximationActor(ctx: PlayContext, superior: boolean): MinionState | null {
+  const af = ctx.action;
+  if (!af) return null;
+  const m = findMinion(ctx.state, af.acting);
+  if (!m || m.controller !== ctx.seat || m.kind !== "vampire") return null;
+  if (capacityOf(m) < 7) return null;
+  const pre = disciplinesOf(m)["pre"];
+  if (!pre || (superior && pre !== "superior")) return null;
+  return m;
+}
+
+/** [ANK 20190425]: has a regular action modifier or reaction card been
+ *  played on this action yet? Read off the log since the announcement. */
+function modifierOrReactionPlayed(ctx: PlayContext, af: ActionFrame): boolean {
+  const log = ctx.state.eventLog;
+  for (let i = log.length - 1; i >= 0; i--) {
+    const ev = log[i]!;
+    if (ev.type === "ActionAnnounced" && ev.actionId === af.actionId) return false;
+    if (ev.type !== "CardPlayed") continue;
+    const types = ctx.registry?.[ev.name]?.costTypes?.(ev.mode, undefined) ?? [];
+    if (types.includes("actionModifier") || types.includes("reaction")) return true;
+  }
+  return false;
+}
+
+const approximationOfLoyalty: CardHandler = {
+  name: APPROXIMATION,
+  bloodCost: 1,
+  costTypes: () => ["actionModifier"],
+  requiresDisciplines: () => ["pre"],
+  // Only the superior cancels (docs/out-of-turn-cancels-design.md §4).
+  cancelsAsPlayed: (mode) => mode === "superior",
+  options(card, ctx) {
+    const af = ctx.action;
+    if (!af) return [];
+    if (ctx.window === "action.effects") {
+      // "Only usable as the action is announced" — state A, no attempt
+      // underway (the `onlyAsAnnounced` reading), and before any other
+      // modifier or reaction [ANK 20190425].
+      if (af.step !== "A" || ctx.blockAttempt) return [];
+      const m = approximationActor(ctx, false);
+      if (!m || modifierOrReactionPlayed(ctx, af)) return [];
+      const out: LegalOption[] = [];
+      for (const s of ctx.state.seats) {
+        if (s.ousted) continue;
+        for (const t of s.minions) {
+          if (t.id === m.id || !smallOrAlly(t)) continue;
+          out.push({
+            id: playOptionId(this.name, "basic", m.id, t.id, card.id),
+            kind: "playCard",
+            label: `${this.name} — ${t.name} cannot block`,
+            card: card.id,
+            name: this.name,
+            minion: m.id,
+            mode: "basic",
+            params: { target: t.id },
+          });
+        }
+      }
+      return out;
+    }
+    if (ctx.window === "card.asPlayed") {
+      const pending = ctx.pendingCard;
+      if (!pending || pending.canceled || !pending.isReaction) return [];
+      if (pending.card.id === card.id || pending.minion === null) return [];
+      const player = findMinion(ctx.state, pending.minion);
+      if (!player || !smallOrAlly(player)) return [];
+      const m = approximationActor(ctx, true);
+      if (!m) return [];
+      return [
+        {
+          id: playOptionId(this.name, "superior", m.id, card.id),
+          kind: "playCard",
+          label: `${this.name} — cancel ${pending.card.name}`,
+          card: card.id,
+          name: this.name,
+          minion: m.id,
+          mode: "superior",
+          params: {},
+        },
+      ];
+    }
+    return [];
+  },
+  resolve(play, ops) {
+    if (play.mode === "basic") {
+      const t = play.params["target"];
+      if (t) ops.restrictBlocking("chosen", t);
+      return;
+    }
+    ops.cancelPendingCard(true); // "no cost is paid"
+    ops.closeActionModifiers();
   },
 };
 
@@ -28748,6 +28911,7 @@ export function buildHandlerRegistry(): HandlerRegistry {
     absolutionOfTheDiabolist,
     layLow,
     hideTheMind,
+    approximationOfLoyalty,
     warsawStation,
     guardianAngel,
     unlicensedTaxicab,
@@ -28873,6 +29037,7 @@ export const implementedIds: number[] = [
   100303, // Carver's Meat Packing and Storage (bespoke — hostage counters)
   102166, // Week of Nightmares (bespoke — game-wide unique, nightmare counters)
   100921, // Hide the Mind (bespoke — cancel by required discipline)
+  100078, // Approximation of Loyalty (bespoke — wave 122, as-announced bar + reaction cancel)
   100012, // Absolution of the Diabolist (bespoke — referendum after-resolution)
   101075, // Lay Low (bespoke — referendum after-resolution)
   // Wave 99 — out-of-turn cancels (docs/out-of-turn-cancels-design.md)

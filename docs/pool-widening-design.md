@@ -1006,6 +1006,33 @@ than the 1,130 in the table above; the difference is 3 Conviction cards
 a slightly different discipline test. Re-derive it rather than trusting
 either number.
 
+### Wave 122 — Keepers of Tradition titles (2 vampires + 2 library), 2026-11-25
+
+`docs/keepers-of-tradition-design.md` §3, bundle A's last wave. No clan
+opening. **Keepers Toreador and Keepers Ventrue both reach 100%** and join
+the chooser (playstyle: politician, the First Blood precedent). Library
+944, crypt 271, total 1,215.
+
+- **New mechanics:** a rival's forced title yield (`forcesTitleYield`,
+  ready-only); a card that bars cards by what they REQUIRE
+  (`bearerBarsCard`, `CardRequirement`, `specRequirement`, the
+  `burnBarredCards` sweep after every attach or move event, and
+  `RushTargetFilter.sourceRequires`); an action closed to modifiers
+  (`ActionFrame.modifiersClosed`, one filter in `handlerOptions`).
+- **Found:** `startAutoBlock` read its blocker with the non-total
+  `getMinion`. Fuzz seed 9 dealt an ally (Procurer) that paid its last life
+  for Eluding the Arms of Morpheus, so the queued block threw. Fixed, with
+  a regression test.
+- **Found, not fixed (owner's call):** ten reactions print "only usable by
+  a locked VAMPIRE" without `requiresVampire`; three need no Discipline, so
+  an ally can play them, which is how Procurer played Eluding at all. And three action modifiers
+  carry a clan icon their spec does not require (Innocent Bystander,
+  Uncontrolled Impulse, Walk through Arcadia), so any vampire can play
+  them. §4.3 of the bundle doc has both lists.
+- **Found:** the [ANK 20190425] ordering rule for "as the action is
+  announced" cards was not enforced anywhere, though §3 assumed it was.
+  It is now enforced for Approximation of Loyalty only.
+
 ### Wave 121 — Keepers of Tradition votes (2 vampires + 3 library), 2026-11-25
 
 `docs/keepers-of-tradition-design.md` §2, bundle A's second wave. No clan

@@ -31,6 +31,7 @@ import type {
   PlayCostCardType,
   ReferendumFrame,
   RushTargetFilter,
+  CardRequirement,
   Sect,
   VampireTitle,
   WindowId,
@@ -72,6 +73,7 @@ import {
   isReady,
   playCostFor,
   untargetableBy,
+  bearerBarsCard,
   barsFrenzyCards,
   predatorOf,
   preyOf,
@@ -278,6 +280,18 @@ export function meetsRequirements(m: MinionState, spec: CardSpec): boolean {
   ) {
     return false;
   }
+  // "The bearer cannot have … cards requiring Malkavian …" (Martinelli's
+  // Ring): a retainer or equipment the player would put on THEMSELVES. A
+  // retainer employed onto another minion asks the same question of that
+  // minion at its own target list, and a card played on someone else is
+  // allowed [LSJ 20080212]. docs/keepers-of-tradition-design.md §3
+  if (
+    (spec.cardType === "retainer" || spec.cardType === "equipment") &&
+    !spec.employOnAnyMinion &&
+    bearerBarsCard(m, specRequirement(spec))
+  ) {
+    return false;
+  }
   return true;
 }
 
@@ -449,6 +463,15 @@ function costOf(
  * That is deliberate: the question these cards ask is "does this card
  * require Fortitude at all", not "how do its requirements combine".
  */
+/** Everything a spec-compiled card requires, as "cards requiring X" asks
+ *  it: its clan requirement and every Discipline any of its modes needs. */
+export function specRequirement(spec: CardSpec): CardRequirement {
+  return {
+    clans: spec.requiresClan ?? [],
+    disciplines: [...new Set(spec.modes.flatMap((md) => modeDisciplines(md)))],
+  };
+}
+
 export function modeDisciplines(mode: CardMode): string[] {
   if (mode.discipline === null) return [];
   if (typeof mode.discipline === "object" && !Array.isArray(mode.discipline)) {
@@ -1858,7 +1881,8 @@ function compileActionCard(spec: CardSpec): CardHandler {
           ) as Extract<EffectPrimitive, { kind: "actionRemoveFromAshHeap" }> | undefined;
           if (rider && rider.kind === "actionEnterCombat") {
             // Rush target fixed at announcement (p. 25).
-            for (const t of enumerateRushTargets(ctx.state, m, rider)) {
+            const req = { ...rider, sourceRequires: specRequirement(spec) };
+            for (const t of enumerateRushTargets(ctx.state, m, req)) {
               // "Frenzy cards cannot be played on him" (Gotsdam): Deep
               // Song superior enters combat with its target.
               const tm = spec.frenzy ? findMinion(ctx.state, t) : null;
@@ -1977,7 +2001,7 @@ function compileActionCard(spec: CardSpec): CardHandler {
           // Every target term is a gate at announcement AND at resolution:
           // the target can unlock, gain blood or change capacity in
           // between (docs/hand-rush-design.md §4.1).
-          params.rushTargetFilter = rushTargetFilterOf(e);
+          params.rushTargetFilter = { ...rushTargetFilterOf(e), sourceRequires: specRequirement(spec) };
           // "If this acting vampire is not ready at the end of the action,
           // you burn 1 pool" (Rumble).
           if (e.burnPoolIfActorNotReady) {
@@ -8708,6 +8732,8 @@ function permanentActionOptions(
         // "Put Charnas on a minion": one option per minion in play that
         // can have a retainer — the actor, another of yours, or a rival's.
         for (const t of employTargets(ctx.state)) {
+          // "The bearer cannot have … cards requiring …" (Martinelli's Ring).
+          if (bearerBarsCard(t, specRequirement(spec))) continue;
           options.push(makeOption(spec, card, m, mode, { target: t.id }));
         }
         continue;
@@ -8755,7 +8781,8 @@ function rushGrant(
       const actor = getMinion(ctx.state, owner.minion);
       if (!canAct(actor)) return [];
       const options: LegalOption[] = [];
-      for (const t of enumerateRushTargets(ctx.state, actor, rush)) {
+      const filter = { ...rush, sourceRequires: specRequirement(spec) };
+      for (const t of enumerateRushTargets(ctx.state, actor, filter)) {
         const target = getMinion(ctx.state, t);
         options.push({
           id: `act:${spec.name}:${entry.card.id}:${t}`,
@@ -8789,6 +8816,7 @@ function rushGrant(
                 ...(rush.lockedOnly ? { lockedOnly: true } : {}),
                 ...(rush.othersOnly ? { othersOnly: true } : {}),
                 ...(rush.controlledBy ? { controlledBy: rush.controlledBy } : {}),
+                sourceRequires: specRequirement(spec),
               },
             }
           : {}),

@@ -1077,6 +1077,17 @@ export interface PermanentStatics {
    *  (Vasily). Read by `titleContestBloodCost`, the one place the contest
    *  price is asked. docs/first-blood-toreador-design.md §1 */
   contestSurchargeUnlessEdge?: number;
+  /** "Any vampire contesting Rafael's title must yield during their unlock
+   *  phase" (Rafael de Corazon, Hardestadt). Read in
+   *  `settleUnlockContests` beside the torpor and no-blood yields, through
+   *  `forcesTitleYield`. docs/keepers-of-tradition-design.md §3 */
+  rivalsMustYieldTitle?: boolean;
+  /** "The bearer cannot have or be the target of cards requiring
+   *  Malkavian, Malkavian antitribu, Dementation or Serpentis (any of
+   *  these are burned)" (Martinelli's Ring). Registry clan names and
+   *  lowercase Discipline codes. Read only through `bearerBarsCard`.
+   *  docs/keepers-of-tradition-design.md §3 */
+  barsCardsRequiring?: { clans: string[]; disciplines: string[] };
   /** "In a referendum, Tyler gets +1 vote after a Methuselah burns the
    *  Edge for a vote" (Tyler McGill). Derived in `vampireVotes` from the
    *  referendum's `usedSources`. docs/first-blood-toreador-design.md §1 */
@@ -2718,6 +2729,11 @@ export interface ActionFrame {
    *  `delayedReplace: "afterAction"`, matched against the same card
    *  types a `PlayCostMod` names. */
   delayReplaceTypes: PlayCostCardType[];
+  /** "No more action modifiers can be played on this action"
+   *  (Approximation of Loyalty superior). Read in `handlerOptions`, the
+   *  one place every hand and store play is offered.
+   *  docs/keepers-of-tradition-design.md §3 */
+  modifiersClosed?: boolean;
   /** "The chosen minion cannot play reaction cards this action"
    *  (Unleashing the Bestial Soul). Read where `canReact` gates reaction
    *  enumeration; it does NOT stop them blocking — the card says
@@ -3026,6 +3042,17 @@ export interface RushTargetFilter {
    *  `orAnyLocked`, "…or a locked minion". */
   maxBlood?: number;
   orAnyLocked?: boolean;
+  /** What the CARD granting or being the rush requires, so a target that
+   *  cannot be the target of such cards is refused (Martinelli's Ring,
+   *  through `bearerBarsCard`). */
+  sourceRequires?: CardRequirement;
+}
+
+/** The clans and Disciplines a card requires — the question "cards
+ *  requiring X" asks. Registry clan names, lowercase Discipline codes. */
+export interface CardRequirement {
+  clans: string[];
+  disciplines: string[];
 }
 
 export type OutcomeCondition =

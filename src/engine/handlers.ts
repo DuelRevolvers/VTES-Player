@@ -556,6 +556,9 @@ export interface EngineOps {
     who: "allies" | "vampires" | "titled" | "chosen" | "all",
     chosen?: MinionId,
   ): void;
+  /** "No more action modifiers can be played on this action"
+   *  (Approximation of Loyalty superior). */
+  closeActionModifiers(): void;
   /** "Minions [without X] must burn 1 blood [or life] to attempt to block
    *  this action" (docs/block-tax-design.md). Cumulative. */
   imposeBlockCost(

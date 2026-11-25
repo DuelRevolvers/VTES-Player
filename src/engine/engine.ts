@@ -55,6 +55,8 @@ import {
   startingLifeBonus,
   titleContestKey,
   titleContestBloodCost,
+  forcesTitleYield,
+  bearerBarsCard,
   unlockSuppressed,
   cardRequiresDiscipline,
   bloodVoteOfferFor,
@@ -566,6 +568,33 @@ export class VtesEngine implements EngineOps {
     // minion entering combat (p. 38). Checked at the one point every event
     // passes through, so no future emit site can forget it.
     this.checkWithdrawal(ev);
+    this.burnBarredCards(ev);
+  }
+
+  /** "The bearer cannot have … cards requiring Malkavian, Malkavian
+   *  antitribu, Dementation or Serpentis (any of these are burned)"
+   *  (Martinelli's Ring). Asked after every event that puts a card on a
+   *  minion — the Ring arriving, or a barred card arriving — so no attach
+   *  path can forget it. docs/keepers-of-tradition-design.md §3 */
+  private burnBarredCards(ev: GameEvent): void {
+    const to =
+      ev.type === "PermanentEnteredPlay"
+        ? ev.attachedTo
+        : ev.type === "PermanentMoved" || ev.type === "EquipmentMoved"
+          ? ev.to
+          : null;
+    if (!to) return;
+    const m = findMinion(this.state, to);
+    if (!m || !m.attached.some((p) => p.statics.barsCardsRequiring)) return;
+    for (const p of [...m.attached]) {
+      if (p.card.id === m.id) continue;
+      const h = this.registry[p.card.name];
+      const req = {
+        clans: h?.requiresClans?.() ?? [],
+        disciplines: h?.requiresDisciplines?.(null) ?? [],
+      };
+      if (bearerBarsCard(m, req)) this.burnPermanent(p.card.id);
+    }
   }
 
   private applyToEntities(ev: GameEvent): void {
@@ -1936,11 +1965,13 @@ export class VtesEngine implements EngineOps {
 
     // 3. "Only READY vampires can contest titles. Vampires in torpor must
     //    yield during the unlock phase" — and a vampire with no blood is
-    //    "forced to yield". Neither is a question.
+    //    "forced to yield". Neither is a question. Nor is "any vampire
+    //    contesting Rafael's title must yield during their unlock phase"
+    //    (Rafael de Corazon, Hardestadt): the card leaves no choice.
     for (const m of seat.minions) {
       const claim = m.titleContest;
       if (!claim || handled.includes(m.id)) continue;
-      if (m.inTorpor || m.blood < 1) {
+      if (m.inTorpor || m.blood < 1 || forcesTitleYield(this.state, m)) {
         handled.push(m.id);
         this.emit({ type: "TitleYielded", minion: m.id, title: claim.title });
         return true;
@@ -4091,10 +4122,12 @@ export class VtesEngine implements EngineOps {
   private startAutoBlock(af: ActionFrame): void {
     const pending = af.pendingAutoBlock!;
     delete af.pendingAutoBlock;
-    const blocker = getMinion(this.state, pending.minion);
-    // The vampire may have left the ready region since (torpor); if so the
-    // forced block simply does not happen.
-    if (!isReady(blocker) || af.step !== "A") return;
+    // The minion may have left the ready region since (torpor), or left
+    // PLAY: an ally whose reaction cost its last life (Procurer paying for
+    // Eluding the Arms of Morpheus, fuzz seed 9 in 0.11.73). Either way the
+    // forced block simply does not happen — so this read must be total.
+    const blocker = findMinion(this.state, pending.minion);
+    if (!blocker || !isReady(blocker) || af.step !== "A") return;
     // A forced block is still an attempt to block, so it pays the action's
     // toll — and does not happen if the vampire cannot attempt at all: the
     // toll, or any bar a declared block honours [LSJ 20010714-2]
@@ -8257,6 +8290,14 @@ export class VtesEngine implements EngineOps {
     else if (chosen) af.blockRestrictions.cannotBlock.push(chosen);
   }
 
+  /** "No more action modifiers can be played on this action"
+   *  (Approximation of Loyalty superior). */
+  closeActionModifiers(): void {
+    const af = this.action();
+    if (!af) throw new Error("closeActionModifiers outside an action");
+    af.modifiersClosed = true;
+  }
+
   /** "Minions [without X] must burn 1 blood [or life] to attempt to block
    *  this action" (docs/block-tax-design.md). Cumulative. */
   imposeBlockCost(
@@ -11306,7 +11347,24 @@ export class VtesEngine implements EngineOps {
         }
       }
     }
-    return options;
+    return this.notAfterModifiersClosed(ctx, options);
+  }
+
+  /** "No more action modifiers can be played on this action"
+   *  (Approximation of Loyalty superior). Outside combat only: a combat
+   *  card is not an action modifier, even on a dual-typed card. A dual
+   *  Action Modifier / Reaction card is a modifier only when the acting
+   *  minion plays it; anyone else plays it as a reaction (p. 12).
+   *  docs/keepers-of-tradition-design.md §3 */
+  private notAfterModifiersClosed(ctx: PlayContext, options: LegalOption[]): LegalOption[] {
+    const af = ctx.action;
+    if (!af?.modifiersClosed || ctx.combat) return options;
+    return options.filter((o) => {
+      if (o.kind !== "playCard") return true;
+      const types = this.handler(o.name).costTypes?.(o.mode, o.params["variant"]) ?? [];
+      if (!types.includes("actionModifier")) return true;
+      return types.includes("reaction") && o.minion !== af.acting;
+    });
   }
 
   /**
