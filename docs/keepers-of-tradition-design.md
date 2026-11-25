@@ -141,4 +141,24 @@ What exists already:
 
 ## 4. What the build found
 
-Filled in as each wave lands.
+Each wave adds its findings here when it lands. The counts and the full
+entry for each wave are in `pool-widening-design.md` §6.
+
+### 4.1 Wave 120 (0.11.70)
+
+- **The weapon maneuver slot has no rulebook source.** The engine allowed
+  one weapon maneuver per side per combat, and nothing in the rulebook
+  says so. Beretta 9mm's own text overrides the slot for a pair
+  (`weapon.pairedWithAnother`), by the card's-own-word ruling.
+- **A rematch makes an old ruling reachable.** Psyche! queues a new combat
+  at the end of the round (`queueRematch`, `CombatFrame.rematch`). Mercy
+  for the Weak's ruling that its effect is lost if combat continues could
+  not happen before this wave. Now every "strike: combat ends" rider is
+  dropped when a rematch starts.
+- **The frenzy bar is asked in four places.** All four frenzy target lists
+  read the one helper, `barsFrenzyCards` in `derived.ts`, so they cannot
+  drift.
+- **Damage now records its source weapon.** Armor of Vitality destroys the
+  melee weapon whose damage it prevents. That needed
+  `PendingDamage.fromMeleeWeapon`, because damage did not say which weapon
+  dealt it.

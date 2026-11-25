@@ -1008,7 +1008,10 @@ minion, `PermanentSetAside`, the one-direction vote bar; §0 is the
 owner's ready-only ruling for vampire abilities),
 first-blood-toreador (wave 119, 0.11.69: a block bar on a whole seat, a
 cancel paid by the blocking minion, `titleContestBloodCost`; §0.1 is the
-card's-own-word ruling).
+card's-own-word ruling),
+keepers-of-tradition (bundle A, waves 120–122; wave 120 built 0.11.70:
+`barsFrenzyCards`, `queueRematch`, `fromMeleeWeapon`,
+`pairedWithAnother`).
 
 **Politics:** table-pool-swings, justicars, table-referendums,
 referendum-blood, referendum-riders, crusades, fee-stake,
