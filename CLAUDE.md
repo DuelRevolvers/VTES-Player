@@ -138,7 +138,7 @@ ever `.click()`s a button already on screen. The menu's Profile button is
 now **Settings** (tabs Profile / Bots / Controls); the table's Settings
 dialog has General / Controls.
 
-**Green baseline: 340 test files, 3936 tests**, with `npm run typecheck`,
+**Green baseline: 341 test files, 3957 tests**, with `npm run typecheck`,
 `vite build` and `npm run simulate` all clean. If a fresh session sees
 fewer, something regressed.
 
@@ -147,6 +147,13 @@ fewer, something regressed.
 table rewrites every turn, loadable from there or from a `.json` file. A
 save records **which seats were bots** (`SavedGame.botSeats`) **and how
 each one was playing** (`botPlaystyles`, added 2026-09-19).
+
+**Backups and autosave** landed 0.11.75 (`docs/backup-design.md`): Settings
+→ Backup downloads/loads one file holding **every `vtes-` localStorage key**
+(by prefix — a new store must use it; `tests/ui/backup.test.ts` enforces
+it), and autosaves it to a chosen file every N minutes on Chrome/Edge. A
+browser cannot be asked whether it was cleared; §3 lists the three signals
+it does have.
 
 **The DECK BUILDER** landed 0.11.07 (`docs/deck-builder-design.md`): a
 fourth menu item that now owns the deck library and the importer (moved
@@ -1054,7 +1061,7 @@ ai-vote-scoring, ai-referendum-terms, ai-vote-economy, ai-combat-range,
 ai-block-action-value, ai-answer-choice, ai-vote-search-horizon,
 ai-ash-heap-reading, ai-playstyles, ai-pool-preservation.
 
-**UI, net and shipping:** deck-builder, debug-ui, shell, saved-games, lobby,
+**UI, net and shipping:** deck-builder, debug-ui, shell, saved-games, backup, lobby,
 lobby-rework-2026-09-06, multiplayer, deck-import, fresh-game, game-log,
 futile-options, playtest-2026-09-05, table-ux-2026-09-11, table-ux-2026-09-18,
 table-ux-2026-09-20, pass-timeout, play-menu-steps, pages,

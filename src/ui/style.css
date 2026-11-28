@@ -1379,6 +1379,9 @@ button.pile.opens:hover { border-color: var(--gold); color: var(--gold); }
 
 .card.removed { border-color: var(--accent); }
 
+/* The Welcome screen's "played here before?" box (backup-design §3). */
+.backupprompt { margin-bottom: 16px; }
+
 /* --- the games list, under the standings -------------------------------- */
 
 /* The standings answer "who wins"; this answers "what happened". One block

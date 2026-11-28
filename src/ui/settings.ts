@@ -93,7 +93,24 @@ export interface UiSettings {
   botPlaystyles: string[];
   /** Keyboard shortcuts, action → key name ("" = unbound). See keybinds.ts. */
   keybinds: Record<KeyAction, string>;
+  /**
+   * How often the backup file is rewritten, in minutes; 0 is off
+   * (docs/backup-design.md §2). Inert until a file is chosen — the browser
+   * will not let a page write anywhere the player has not picked.
+   */
+  autosaveMinutes: number;
 }
+
+/** The autosave intervals offered in Settings → Backup. Off first. */
+export const AUTOSAVE_CHOICES: { minutes: number; label: string }[] = [
+  { minutes: 0, label: "Off" },
+  { minutes: 1, label: "Every minute" },
+  { minutes: 5, label: "Every 5 minutes" },
+  { minutes: 10, label: "Every 10 minutes" },
+  { minutes: 15, label: "Every 15 minutes" },
+  { minutes: 30, label: "Every 30 minutes" },
+  { minutes: 60, label: "Every hour" },
+];
 
 /**
  * The most bot seats a table can have: every seat but the host's.
@@ -208,6 +225,8 @@ export const DEFAULT_SETTINGS: UiSettings = {
   // unset entry and a chosen "Default" must behave identically.
   botPlaystyles: [],
   keybinds: { ...DEFAULT_KEYBINDS },
+  // On, so choosing a file is all it takes; it writes nothing until then.
+  autosaveMinutes: 5,
 };
 
 /** A stable per-seat seed, so two AI seats do not make identical choices
@@ -295,6 +314,11 @@ export function loadSettings(): UiSettings {
       botNames: cleanBotNames(parsed.botNames),
       botPlaystyles: cleanBotPlaystyles(parsed.botPlaystyles),
       keybinds: cleanKeybinds(parsed.keybinds),
+      // Only an interval the panel offers: a stored blob is untrusted, and
+      // a 0.001-minute timer would rewrite the file in a tight loop.
+      autosaveMinutes: AUTOSAVE_CHOICES.some((c) => c.minutes === parsed.autosaveMinutes)
+        ? (parsed.autosaveMinutes as number)
+        : DEFAULT_SETTINGS.autosaveMinutes,
     };
   } catch {
     return { ...DEFAULT_SETTINGS, autoPass: {}, aiSeats: {}, botNames: [], botPlaystyles: [], keybinds: { ...DEFAULT_KEYBINDS } };
