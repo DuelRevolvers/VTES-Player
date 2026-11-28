@@ -408,7 +408,7 @@ describe("Victor Donaldson — recover a canceled Golconda: Inner Peace", () => 
     handlers[VICTOR]!.onCardCanceled!(
       v1.attached[0]!,
       { seat: "Alice", minion: "V1" },
-      { seat: "Alice", cardId: "x1", cardName: "Giant's Blood" },
+      { seat: "Alice", cardId: "x1", cardName: "Giant's Blood", minion: null, political: false },
       engine,
     );
     expect(state.frames.length).toBe(before);

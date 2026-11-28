@@ -71,12 +71,15 @@ const DECK_TABS: Array<{ id: DeckTab; label: string }> = [
   { id: "search", label: "Card search" },
 ];
 
-type SettingsTab = "profile" | "bots" | "controls";
+type SettingsTab = "profile" | "bots" | "controls" | "backup";
 const SETTINGS_TABS: Array<{ id: SettingsTab; label: string }> = [
   { id: "profile", label: "Profile" },
   { id: "bots", label: "Bots" },
   { id: "controls", label: "Controls" },
+  { id: "backup", label: "Backup" },
 ];
+const isSettingsTab = (t: string | undefined): t is SettingsTab =>
+  SETTINGS_TABS.some((s) => s.id === t);
 import { LobbyHost, LobbyPeer } from "../net/lobby.ts";
 import type { HostSession } from "../net/host.ts";
 import { PeerTransport } from "../net/peer.ts";
@@ -154,6 +157,7 @@ import { PLATFORM_VERSION_LABEL } from "../version.ts";
 import {
   PLAYSTYLE_DEFAULT,
   botNameFor,
+  AUTOSAVE_CHOICES,
   botNameProblem,
   loadSettings,
   MAX_BOT_NAMES,
@@ -161,6 +165,29 @@ import {
   saveSettings,
   seatSeed,
 } from "./settings.ts";
+import {
+  backupFileName,
+  backupText,
+  describeBackup,
+  hasProfile,
+  makeBackup,
+  parseBackup,
+  platformKeys,
+  restoreBackup,
+  storesSignature,
+} from "./backup.ts";
+import {
+  type BackupFile,
+  canAutosave,
+  chooseAutosaveFile,
+  downloadBackup,
+  filePermission,
+  openBackup,
+  readBackupFile,
+  rememberedFile,
+  rememberFile,
+  writeBackupFile,
+} from "./backupfile.ts";
 import { controlsPanel, wireControls, type KeyAction } from "./keybinds.ts";
 import type { SaveSlot } from "./savedgames.ts";
 import {
@@ -343,6 +370,30 @@ export class Shell {
   /** How many people are watching this table, for the host's lobby. */
   private spectators = 0;
 
+  // --- backup (docs/backup-design.md) ---------------------------------------
+  /** The file autosave writes to, once chosen. */
+  private backupFile: BackupFile | null = null;
+  /** Whether the browser lets this page write to it right now. */
+  private backupPermission: PermissionState = "prompt";
+  /**
+   * A remembered autosave file found in a browser with NO platform data
+   * (§3 case 2): the data was cleared and the link survived. Held apart
+   * from `backupFile` so nothing autosaves an empty browser over it —
+   * it is offered for a restore, and forgotten if a new profile is made
+   * instead.
+   */
+  private orphanFile: BackupFile | null = null;
+  /** The browser's data vanished while this page was open (§3 case 3). */
+  private storageLost = false;
+  /** When the file was last written, this visit. */
+  private backupLastSaved: string | null = null;
+  /** What was last written, so an unchanged browser is not rewritten. */
+  private backupSignature = "";
+  /** The Backup panel's message. */
+  private backupError = "";
+  private backupBusy = false;
+  private autosaveTimer: number | null = null;
+
   constructor(private readonly root: HTMLElement) {
     this.profile = loadProfile();
     this.table = this.newTable(this.profile?.name ?? "You");
@@ -359,6 +410,7 @@ export class Shell {
         if (cardDatabase().kind !== "krcg") this.paint();
       })
       .catch(() => undefined);
+    void this.restoreBackupFile();
     // ONCE, here, and never in `wire()`: `wire()` runs on every paint, and
     // these listeners sit on the ROOT, which survives every paint — so
     // binding them there would stack another copy per repaint.
@@ -572,7 +624,9 @@ export class Shell {
         ? this.botNamesPanel()
         : tab === "controls"
           ? `<div class="supported">${controlsPanel(loadSettings().keybinds, this.keyCapturing)}</div>`
-          : this.profileForm();
+          : tab === "backup"
+            ? this.backupPanel()
+            : this.profileForm();
     return `
       <div class="card">
         <div class="row cardhead">
@@ -605,7 +659,7 @@ export class Shell {
           On a profile that does not exist yet there is nowhere to go
           back TO, so the header is just the title.
         -->
-        ${p ? "" : `<div class="row cardhead"><h1>Welcome</h1></div>`}
+        ${p ? "" : `<div class="row cardhead"><h1>Welcome</h1></div>${this.welcomeBackup()}`}
         <p class="note">
           Your profile lives <b>in this browser only</b> — there is no
           account and no server. Your name is how other players see you at a
@@ -771,6 +825,356 @@ export class Shell {
    * positional — box 1 is bot seat 1 — so a blank one is left in place
    * rather than closing the gap, and reads as "Bot 3" on the table.
    */
+  // --- backup (docs/backup-design.md) ----------------------------------------
+
+  /**
+   * Reopen the autosave file chosen on an earlier visit, and tell a
+   * cleared browser from a fresh one where that can be told (§3).
+   */
+  private async restoreBackupFile(): Promise<void> {
+    const file = await rememberedFile();
+    if (!file) return;
+    if (platformKeys(localStorage).length === 0) {
+      // Case 2: the data went and the link stayed. Offer it; never write.
+      this.orphanFile = file;
+    } else {
+      this.backupFile = file;
+      this.backupPermission = await filePermission(file, false);
+      this.armAutosave();
+    }
+    if (this.screen === "menu" || this.screen === "profile") this.paint();
+  }
+
+  /** (Re)start the timer from the current setting. Safe to call any time. */
+  private armAutosave(): void {
+    if (this.autosaveTimer !== null) {
+      window.clearInterval(this.autosaveTimer);
+      this.autosaveTimer = null;
+    }
+    const minutes = loadSettings().autosaveMinutes;
+    if (!this.backupFile || minutes <= 0 || this.storageLost) return;
+    this.autosaveTimer = window.setInterval(() => void this.autosaveNow(false), minutes * 60_000);
+  }
+
+  /**
+   * Write the backup file. On the timer, only when something changed;
+   * `manual` (Save now, a newly chosen file) writes regardless.
+   */
+  private async autosaveNow(manual: boolean): Promise<void> {
+    const file = this.backupFile;
+    if (!file || this.backupBusy || this.storageLost) return;
+    if (this.backupPermission !== "granted") return;
+    if (!hasProfile(localStorage)) {
+      // CASE 3: the shell still holds a profile and storage does not —
+      // the browser was cleared under this page. Stop, or the next tick
+      // writes an empty browser over a good backup. With no profile on
+      // either side (deleted on purpose) there is just nothing to back up.
+      if (this.profile) {
+        this.storageLost = true;
+        this.armAutosave();
+        this.paint();
+      }
+      return;
+    }
+    const backup = makeBackup(localStorage);
+    const signature = storesSignature(backup);
+    if (!manual && signature === this.backupSignature) return;
+    this.backupBusy = true;
+    try {
+      await writeBackupFile(file, backupText(backup));
+      this.backupSignature = signature;
+      this.backupLastSaved = backup.savedAt;
+      this.backupError = "";
+    } catch (err) {
+      this.backupError = `Could not write ${file.name}: ${(err as Error).message}`;
+      this.backupPermission = await filePermission(file, false);
+    } finally {
+      this.backupBusy = false;
+    }
+    // Only where it shows: a repaint elsewhere could land mid-typing.
+    if (manual || this.screen === "menu" || this.onBackupTab()) this.paint();
+  }
+
+  private onBackupTab(): boolean {
+    return this.screen === "profile" && this.profile !== null && this.settingsTab === "backup";
+  }
+
+  /**
+   * Load a backup's text into this browser, after saying what it holds and
+   * what it replaces, then reload so every store is read afresh (§1).
+   * `file` is the picked handle where the browser gave one: it becomes the
+   * autosave file when none is linked yet — the cleared-browser case — and
+   * stays Paused until the player resumes it.
+   */
+  private async restoreFrom(text: string, file: BackupFile | null): Promise<void> {
+    let backup: ReturnType<typeof parseBackup>;
+    try {
+      backup = parseBackup(text);
+    } catch (err) {
+      this.backupError = (err as Error).message;
+      this.paint();
+      return;
+    }
+    const replacing = platformKeys(localStorage).length > 0;
+    const question = replacing
+      ? `${describeBackup(backup)}\n\nLoading it REPLACES the profile, decks, saved games, ` +
+        `results and settings in this browser. Download a backup first if you want to keep ` +
+        `them. Load it?`
+      : `${describeBackup(backup)}\n\nLoad it?`;
+    if (!confirm(question)) return;
+    try {
+      restoreBackup(localStorage, backup);
+    } catch (err) {
+      this.backupError = (err as Error).message;
+      this.paint();
+      return;
+    }
+    if (file && !this.backupFile) await rememberFile(file);
+    location.reload();
+  }
+
+  /** "Load a backup…": pick a file, then `restoreFrom`. */
+  private async loadPickedBackup(): Promise<void> {
+    try {
+      const picked = await openBackup();
+      if (picked) await this.restoreFrom(picked.text, picked.file);
+    } catch (err) {
+      this.backupError = (err as Error).message;
+      this.paint();
+    }
+  }
+
+  /** Restore from a file already linked — asks the browser's leave first. */
+  private async restoreFromLinked(file: BackupFile): Promise<void> {
+    try {
+      if ((await filePermission(file, true)) !== "granted") {
+        this.backupError = `The browser did not allow reading ${file.name}. Use Load a backup… instead.`;
+        this.paint();
+        return;
+      }
+      await this.restoreFrom(await readBackupFile(file), file);
+    } catch (err) {
+      this.backupError = `Could not read ${file.name}: ${(err as Error).message}`;
+      this.paint();
+    }
+  }
+
+  /**
+   * On the Welcome screen — no profile in this browser (§3). A first visit
+   * and a cleared browser look the same from inside, so the general
+   * wording covers both; a surviving autosave link is the one case where
+   * the platform KNOWS the data was cleared, and says so.
+   */
+  private welcomeBackup(): string {
+    const orphan = this.orphanFile;
+    const err = this.backupError ? `<p class="err">${esc(this.backupError)}</p>` : "";
+    if (orphan) {
+      return `
+        <div class="supported backupprompt">
+          <div class="sethead">Your saved data was cleared</div>
+          <p class="note">
+            This browser has lost its VTES profile, decks and saved games —
+            usually because its cache and cookies were cleared. Your autosave
+            file <b>${esc(orphan.name)}</b> is still linked, so you can get
+            everything back.
+          </p>
+          <div class="row">
+            <button id="bk-restore-orphan" class="primary">Restore from ${esc(orphan.name)}</button>
+            <button id="bk-load">Load a different backup…</button>
+          </div>
+          ${err}
+        </div>`;
+    }
+    return `
+      <div class="supported backupprompt">
+        <div class="sethead">Played here before?</div>
+        <p class="note">
+          This browser has no VTES data yet. On a first visit that is normal —
+          make a profile below. If you cleared your cache and cookies, load
+          your backup file to get your profile, decks, saved games and results
+          back.
+        </p>
+        <div class="row"><button id="bk-load">Load a backup…</button></div>
+        ${err}
+      </div>`;
+  }
+
+  /** On the menu, when autosave needs the player (§2, §3). */
+  private backupBanner(): string {
+    const file = this.backupFile;
+    if (this.storageLost) {
+      return `
+        <div class="card removed">
+          <h2>Your saved data was cleared</h2>
+          <p class="note">
+            This browser's VTES data was deleted while the game was open —
+            usually by clearing cache and cookies. Autosave has stopped, so it
+            cannot overwrite your backup with an empty browser.
+          </p>
+          <div class="row">
+            ${file ? `<button id="bk-restore-linked" class="primary">Restore from ${esc(file.name)}</button>` : ""}
+            <button id="bk-load">Load a backup…</button>
+          </div>
+          ${this.backupError ? `<p class="err">${esc(this.backupError)}</p>` : ""}
+        </div>`;
+    }
+    if (!file || loadSettings().autosaveMinutes === 0) return "";
+    if (this.backupPermission !== "granted") {
+      return `
+        <div class="card removed">
+          <h2>Autosave is paused</h2>
+          <p class="note">
+            The browser needs your OK before it writes to
+            <b>${esc(file.name)}</b> again.
+          </p>
+          <div class="row"><button id="bk-resume" class="primary">Resume autosave</button></div>
+          ${this.backupError ? `<p class="err">${esc(this.backupError)}</p>` : ""}
+        </div>`;
+    }
+    if (this.backupError) {
+      return `
+        <div class="card removed">
+          <h2>Autosave failed</h2>
+          <p class="err">${esc(this.backupError)}</p>
+          <div class="row"><button id="bk-open">Backup settings</button></div>
+        </div>`;
+    }
+    return "";
+  }
+
+  /** Settings → Backup. */
+  private backupPanel(): string {
+    const minutes = loadSettings().autosaveMinutes;
+    const file = this.backupFile;
+    const choice = AUTOSAVE_CHOICES.find((c) => c.minutes === minutes);
+    const status = !file
+      ? "No file chosen, so autosave is off."
+      : this.storageLost
+        ? "Stopped: this browser's data was cleared while the game was open."
+        : this.backupPermission !== "granted"
+          ? `Paused: the browser needs your OK to write to <b>${esc(file.name)}</b>.`
+          : minutes === 0
+            ? `<b>${esc(file.name)}</b> is written only when you press Save now.`
+            : `Saving to <b>${esc(file.name)}</b> ${esc((choice?.label ?? "").toLowerCase())}.`;
+    const last = this.backupLastSaved ? ` Last written ${esc(ago(this.backupLastSaved))}.` : "";
+    const autosave = canAutosave()
+      ? `
+        <p class="note">
+          Autosave keeps one backup file up to date by itself. It writes only
+          when something has changed.
+        </p>
+        <label class="field">
+          <span>Autosave</span>
+          <select id="bk-interval">
+            ${AUTOSAVE_CHOICES.map(
+              (c) => `<option value="${c.minutes}"${c.minutes === minutes ? " selected" : ""}>${esc(c.label)}</option>`,
+            ).join("")}
+          </select>
+        </label>
+        <p class="note">${status}${last}</p>
+        <div class="row">
+          <button id="bk-choose"${file ? "" : ` class="primary"`}>${file ? "Use a different file…" : "Choose a file…"}</button>
+          ${file && this.backupPermission !== "granted" && !this.storageLost ? `<button id="bk-resume" class="primary">Resume autosave</button>` : ""}
+          ${file && this.backupPermission === "granted" && !this.storageLost ? `<button id="bk-now">Save now</button>` : ""}
+          ${file ? `<button id="bk-forget">Stop using this file</button>` : ""}
+        </div>`
+      : `
+        <p class="note">
+          This browser cannot keep a file up to date by itself, so autosave is
+          not available here — it needs Chrome, Edge or Opera. Download a
+          backup from time to time instead.
+        </p>`;
+    return `
+      <div class="supported backup">
+        <div class="sethead">Back up everything</div>
+        <p class="note">
+          Your profile, saved decks, saved games, results and settings live
+          <b>in this browser only</b>. Clearing its cache and cookies deletes
+          them. A backup file keeps a copy outside the browser that you can
+          load back in — here, or on another computer.
+        </p>
+        <div class="row">
+          <button id="bk-download">Download a backup</button>
+          <button id="bk-load">Load a backup…</button>
+        </div>
+        <p class="note dim">
+          Loading a backup replaces what is in this browser now; it asks first.
+        </p>
+        <div class="sethead">Autosave</div>
+        ${autosave}
+        ${this.backupError ? `<p class="err">${esc(this.backupError)}</p>` : ""}
+        <p class="note dim">
+          Not in a backup: the card-image folder (choose it again after
+          loading one) and which file autosave writes to.
+        </p>
+      </div>`;
+  }
+
+  private wireBackup(): void {
+    this.on("#bk-download", () => {
+      downloadBackup(backupText(makeBackup(localStorage)), backupFileName());
+    });
+    this.on("#bk-load", () => void this.loadPickedBackup());
+    this.on("#bk-restore-orphan", () => {
+      if (this.orphanFile) void this.restoreFromLinked(this.orphanFile);
+    });
+    this.on("#bk-restore-linked", () => {
+      if (this.backupFile) void this.restoreFromLinked(this.backupFile);
+    });
+    this.on("#bk-open", () => {
+      this.settingsTab = "backup";
+      this.go("profile");
+    });
+    this.on("#bk-choose", () => {
+      void (async () => {
+        try {
+          const file = await chooseAutosaveFile();
+          if (!file) return;
+          this.backupFile = file;
+          this.backupPermission = await filePermission(file, false);
+          this.backupSignature = "";
+          this.backupError = "";
+          this.armAutosave();
+          await this.autosaveNow(true);
+        } catch (err) {
+          this.backupError = (err as Error).message;
+          this.paint();
+        }
+      })();
+    });
+    this.on("#bk-resume", () => {
+      const file = this.backupFile;
+      if (!file) return;
+      void (async () => {
+        // Inside the click, which is the only place the browser will ask.
+        this.backupPermission = await filePermission(file, true);
+        if (this.backupPermission === "granted") {
+          this.backupError = "";
+          this.armAutosave();
+          await this.autosaveNow(true);
+        } else {
+          this.backupError = `The browser did not allow writing to ${file.name}.`;
+          this.paint();
+        }
+      })();
+    });
+    this.on("#bk-now", () => void this.autosaveNow(true));
+    this.on("#bk-forget", () => {
+      this.backupFile = null;
+      this.backupError = "";
+      this.backupLastSaved = null;
+      this.armAutosave();
+      void rememberFile(null);
+      this.paint();
+    });
+    const interval = this.root.querySelector<HTMLSelectElement>("#bk-interval");
+    interval?.addEventListener("change", () => {
+      saveSettings({ ...loadSettings(), autosaveMinutes: Number(interval.value) });
+      this.armAutosave();
+      this.paint();
+    });
+  }
+
   private botNamesPanel(): string {
     const settings = loadSettings();
     const rows = [];
@@ -1615,6 +2019,7 @@ export class Shell {
         -->
         <img class="banner" src="${bannerUrl}" alt="Vampire: The Eternal Struggle" />
       ${this.removedBanner()}
+      ${this.backupBanner()}
       <div class="card menu">
         <p class="note">Playing as <b>${esc(this.profile?.name ?? "")}</b></p>
         <div class="menubuttons">
@@ -2406,9 +2811,10 @@ export class Shell {
     });
 
     this.wireProfile();
+    this.wireBackup();
     this.on("[data-stab]", (el) => {
       const tab = el.dataset["stab"];
-      if (tab !== "profile" && tab !== "bots" && tab !== "controls") return;
+      if (!isSettingsTab(tab)) return;
       this.settingsTab = tab;
       this.keyCapturing = null;
       this.paint();
@@ -3202,6 +3608,14 @@ export class Shell {
       }
       this.profile = profile;
       this.table = this.newTable(profile.name);
+      // A FRESH START, NOT A RESTORE (backup-design §3): the browser was
+      // cleared and they made a new profile rather than load the linked
+      // file. Forget the link, so the next visit cannot autosave this
+      // nearly empty browser over the backup they chose not to load.
+      if (this.orphanFile) {
+        this.orphanFile = null;
+        void rememberFile(null);
+      }
       this.go("menu");
     });
 

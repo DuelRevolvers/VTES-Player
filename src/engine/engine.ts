@@ -55,6 +55,8 @@ import {
   startingLifeBonus,
   titleContestKey,
   titleContestBloodCost,
+  forcesTitleYield,
+  bearerBarsCard,
   unlockSuppressed,
   cardRequiresDiscipline,
   bloodVoteOfferFor,
@@ -566,6 +568,33 @@ export class VtesEngine implements EngineOps {
     // minion entering combat (p. 38). Checked at the one point every event
     // passes through, so no future emit site can forget it.
     this.checkWithdrawal(ev);
+    this.burnBarredCards(ev);
+  }
+
+  /** "The bearer cannot have … cards requiring Malkavian, Malkavian
+   *  antitribu, Dementation or Serpentis (any of these are burned)"
+   *  (Martinelli's Ring). Asked after every event that puts a card on a
+   *  minion — the Ring arriving, or a barred card arriving — so no attach
+   *  path can forget it. docs/keepers-of-tradition-design.md §3 */
+  private burnBarredCards(ev: GameEvent): void {
+    const to =
+      ev.type === "PermanentEnteredPlay"
+        ? ev.attachedTo
+        : ev.type === "PermanentMoved" || ev.type === "EquipmentMoved"
+          ? ev.to
+          : null;
+    if (!to) return;
+    const m = findMinion(this.state, to);
+    if (!m || !m.attached.some((p) => p.statics.barsCardsRequiring)) return;
+    for (const p of [...m.attached]) {
+      if (p.card.id === m.id) continue;
+      const h = this.registry[p.card.name];
+      const req = {
+        clans: h?.requiresClans?.() ?? [],
+        disciplines: h?.requiresDisciplines?.(null) ?? [],
+      };
+      if (bearerBarsCard(m, req)) this.burnPermanent(p.card.id);
+    }
   }
 
   private applyToEntities(ev: GameEvent): void {
@@ -1936,11 +1965,13 @@ export class VtesEngine implements EngineOps {
 
     // 3. "Only READY vampires can contest titles. Vampires in torpor must
     //    yield during the unlock phase" — and a vampire with no blood is
-    //    "forced to yield". Neither is a question.
+    //    "forced to yield". Neither is a question. Nor is "any vampire
+    //    contesting Rafael's title must yield during their unlock phase"
+    //    (Rafael de Corazon, Hardestadt): the card leaves no choice.
     for (const m of seat.minions) {
       const claim = m.titleContest;
       if (!claim || handled.includes(m.id)) continue;
-      if (m.inTorpor || m.blood < 1) {
+      if (m.inTorpor || m.blood < 1 || forcesTitleYield(this.state, m)) {
         handled.push(m.id);
         this.emit({ type: "TitleYielded", minion: m.id, title: claim.title });
         return true;
@@ -3069,11 +3100,12 @@ export class VtesEngine implements EngineOps {
         if (v.inFavor) f += v.count;
         else a += v.count;
       }
-      // "Blood hunt referendums get an additional N votes AGAINST the
-      // referendum" (Urban Jungle). Counted in the tally rather than cast
-      // by a seat: nobody owns these votes, so nothing that reads or
-      // redirects a ballot can touch them.
-      if (rf.variant === "bloodHunt") a += this.tableStatic("bloodHuntVotesAgainst");
+      // Votes nobody owns (Urban Jungle, National Guard Support's
+      // counters): counted in the tally rather than cast by a seat, so
+      // nothing that reads or redirects a ballot can touch them.
+      const unowned = this.unownedVotes(rf);
+      f += unowned.for;
+      a += unowned.against;
       // "Any vampire casting votes or ballots AGAINST this referendum
       // burns N blood WHEN THE RESULTS ARE TALLIED" (Cheval de Bataille).
       // Charged HERE rather than at each cast, because the card reaches
@@ -3404,7 +3436,12 @@ export class VtesEngine implements EngineOps {
     const votedAgainst = [
       ...new Set(rf.votes.flatMap((v) => (!v.inFavor && v.minion !== undefined ? [v.minion] : []))),
     ];
-    const info = { callingMinion: rf.callingMinion ?? null, how, votedAgainst };
+    const info = {
+      callingMinion: rf.callingMinion ?? null,
+      how,
+      votedAgainst,
+      ...(rf.cancelledBy !== undefined ? { cancelledBy: rf.cancelledBy } : {}),
+    };
     for (const { entry, owner } of this.allEntries()) {
       this.registry[entry.card.name]?.onReferendumLost?.(entry, owner, info, this);
     }
@@ -3470,9 +3507,24 @@ export class VtesEngine implements EngineOps {
    *  whole game to observe it would be a test about the fixture. Reading
    *  it changes nothing, so exposing it costs no invariant — the same
    *  argument that made `HeuristicAgent.score` public. */
+  /** Votes that belong to no Methuselah. "Blood hunt referendums get an
+   *  additional N votes AGAINST the referendum" (Urban Jungle), and "each
+   *  counter represents a vote in favor of burning the card" (National
+   *  Guard Support). ONE helper for the tally and `referendumDecided`:
+   *  until wave 121 only the tally counted Urban Jungle's votes, so a blood
+   *  hunt could be called settled while those votes still decided it.
+   *  docs/keepers-of-tradition-design.md §4.2 */
+  private unownedVotes(rf: ReferendumFrame): { for: number; against: number } {
+    return {
+      for: rf.unownedVotesFor ?? 0,
+      against: rf.variant === "bloodHunt" ? this.tableStatic("bloodHuntVotesAgainst") : 0,
+    };
+  }
+
   public referendumDecided(rf: ReferendumFrame): "pass" | "fail" | null {
-    let votesFor = 0;
-    let votesAgainst = 0;
+    const unowned = this.unownedVotes(rf);
+    let votesFor = unowned.for;
+    let votesAgainst = unowned.against;
     for (const v of rf.votes) {
       if (v.inFavor) votesFor += v.count;
       else votesAgainst += v.count;
@@ -3827,11 +3879,21 @@ export class VtesEngine implements EngineOps {
       }
       // Cards in play hear the cancel once the card is in the ash heap
       // (Victor Donaldson moves it back out).
+      const political = (handler.costTypes?.(cp.mode, cp.params["variant"]) ?? []).includes(
+        "politicalAction",
+      );
       for (const { entry, owner } of this.allEntries()) {
         this.registry[entry.card.name]?.onCardCanceled?.(
           entry,
           owner,
-          { seat: cp.seat, cardId: cp.card.id, cardName: cp.card.name },
+          {
+            seat: cp.seat,
+            cardId: cp.card.id,
+            cardName: cp.card.name,
+            minion: cp.minion,
+            political,
+            ...(cp.canceledBy !== undefined ? { by: cp.canceledBy } : {}),
+          },
           this,
         );
       }
@@ -4060,10 +4122,12 @@ export class VtesEngine implements EngineOps {
   private startAutoBlock(af: ActionFrame): void {
     const pending = af.pendingAutoBlock!;
     delete af.pendingAutoBlock;
-    const blocker = getMinion(this.state, pending.minion);
-    // The vampire may have left the ready region since (torpor); if so the
-    // forced block simply does not happen.
-    if (!isReady(blocker) || af.step !== "A") return;
+    // The minion may have left the ready region since (torpor), or left
+    // PLAY: an ally whose reaction cost its last life (Procurer paying for
+    // Eluding the Arms of Morpheus, fuzz seed 9 in 0.11.73). Either way the
+    // forced block simply does not happen — so this read must be total.
+    const blocker = findMinion(this.state, pending.minion);
+    if (!blocker || !isReady(blocker) || af.step !== "A") return;
     // A forced block is still an attempt to block, so it pays the action's
     // toll — and does not happen if the vampire cannot attempt at all: the
     // toll, or any bar a declared block honours [LSJ 20010714-2]
@@ -7414,7 +7478,7 @@ export class VtesEngine implements EngineOps {
     (seat.playCostMods ??= []).push(mod);
   }
 
-  cancelPendingCard(refundCost: boolean, frame?: CardPlayFrame): void {
+  cancelPendingCard(refundCost: boolean, frame?: CardPlayFrame, payer?: SeatId): void {
     // Called while the canceling card resolves: its own frame is already
     // popped, so the card being canceled is the top frame — UNLESS the
     // caller names it. Paying for a cancel can itself push a frame (a
@@ -7434,6 +7498,10 @@ export class VtesEngine implements EngineOps {
     if (by && !by.cancels) {
       throw new Error(`${by.card.name} cancels a card but does not declare cancelsAsPlayed`);
     }
+    // "The Methuselah canceling it" (Johannes Castelein): whoever paid to
+    // cancel, else the cancelling card's seat. docs/keepers-of-tradition-design.md §2
+    const canceler = payer ?? by?.seat;
+    if (canceler !== undefined) top.canceledBy = canceler;
     this.markCanceled(top, refundCost);
   }
 
@@ -7873,6 +7941,9 @@ export class VtesEngine implements EngineOps {
     // referendum to resolve normally. Flag it and let settle drop it, the
     // way `forcedFail` is honoured at the tally.
     rf.cancelled = true;
+    // Who cancelled it (Johannes Castelein): the cancelling card's seat.
+    const by = this.resolvingPlay?.seat;
+    if (by !== undefined) rf.cancelledBy = by;
     this.emit({ type: "ReferendumCancelled", actionId: rf.actionId, cardName: rf.cardName });
     if (rf.cardInstanceId) {
       this.returnCardToHand(rf.caller, rf.cardInstanceId, rf.cardName);
@@ -8217,6 +8288,14 @@ export class VtesEngine implements EngineOps {
     else if (who === "vampires") af.blockRestrictions.noVampires = true;
     else if (who === "titled") af.blockRestrictions.noTitled = true;
     else if (chosen) af.blockRestrictions.cannotBlock.push(chosen);
+  }
+
+  /** "No more action modifiers can be played on this action"
+   *  (Approximation of Loyalty superior). */
+  closeActionModifiers(): void {
+    const af = this.action();
+    if (!af) throw new Error("closeActionModifiers outside an action");
+    af.modifiersClosed = true;
   }
 
   /** "Minions [without X] must burn 1 blood [or life] to attempt to block
@@ -11268,7 +11347,24 @@ export class VtesEngine implements EngineOps {
         }
       }
     }
-    return options;
+    return this.notAfterModifiersClosed(ctx, options);
+  }
+
+  /** "No more action modifiers can be played on this action"
+   *  (Approximation of Loyalty superior). Outside combat only: a combat
+   *  card is not an action modifier, even on a dual-typed card. A dual
+   *  Action Modifier / Reaction card is a modifier only when the acting
+   *  minion plays it; anyone else plays it as a reaction (p. 12).
+   *  docs/keepers-of-tradition-design.md §3 */
+  private notAfterModifiersClosed(ctx: PlayContext, options: LegalOption[]): LegalOption[] {
+    const af = ctx.action;
+    if (!af?.modifiersClosed || ctx.combat) return options;
+    return options.filter((o) => {
+      if (o.kind !== "playCard") return true;
+      const types = this.handler(o.name).costTypes?.(o.mode, o.params["variant"]) ?? [];
+      if (!types.includes("actionModifier")) return true;
+      return types.includes("reaction") && o.minion !== af.acting;
+    });
   }
 
   /**
@@ -11886,7 +11982,7 @@ export class VtesEngine implements EngineOps {
         // Sudden Reversal prints "its cost is not paid" and Golconda
         // prints nothing of the kind (§2, reading 1) — unless the card
         // says so itself, as Personal Involvement does.
-        this.cancelPendingCard(ptc.refundsCost === true, cp);
+        this.cancelPendingCard(ptc.refundsCost === true, cp, payer);
         return;
       }
       case "cancelBlock": {

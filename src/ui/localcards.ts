@@ -21,6 +21,8 @@
  * exist only in this tab.
  */
 
+import { keyval } from "./idb.ts";
+
 /** Image stem (lowercase, no extension) → the URL to draw it from. */
 let local: Map<string, string> | null = null;
 let folderName = "";
@@ -178,35 +180,14 @@ export async function reconnectCardFolder(): Promise<number | null> {
 
 // IndexedDB, because a folder handle cannot go in localStorage. Every
 // failure is swallowed: remembering is a convenience, never a requirement.
-const DB = "vtes-card-database";
-
-function store(mode: IDBTransactionMode, act: (s: IDBObjectStore) => IDBRequest): Promise<unknown> {
-  return new Promise((resolve) => {
-    try {
-      const open = indexedDB.open(DB, 1);
-      open.onupgradeneeded = () => open.result.createObjectStore("folder");
-      open.onerror = () => resolve(undefined);
-      open.onsuccess = () => {
-        try {
-          const req = act(open.result.transaction("folder", mode).objectStore("folder"));
-          req.onsuccess = () => resolve(req.result);
-          req.onerror = () => resolve(undefined);
-        } catch {
-          resolve(undefined);
-        }
-      };
-    } catch {
-      resolve(undefined);
-    }
-  });
-}
+// The database and store names are the ones this file has always used, so
+// a folder chosen before the helper was shared is still found.
+const folderStore = keyval("vtes-card-database", "folder");
 
 async function remember(dir: DirHandle | null): Promise<void> {
-  if (typeof indexedDB === "undefined") return;
-  await store("readwrite", (s): IDBRequest => (dir ? s.put(dir, "dir") : s.delete("dir")));
+  await (dir ? folderStore.put("dir", dir) : folderStore.del("dir"));
 }
 
 async function recall(): Promise<DirHandle | null> {
-  if (typeof indexedDB === "undefined") return null;
-  return ((await store("readonly", (s) => s.get("dir"))) as DirHandle | undefined) ?? null;
+  return ((await folderStore.get("dir")) as DirHandle | undefined) ?? null;
 }

@@ -1,7 +1,8 @@
 # Bundle A: Keepers of Tradition Toreador and Ventrue
 
 **Status: §0 APPROVED as written (2026-11-25). Wave 120 BUILT (0.11.70);
-waves 121 and 122 not started.**
+wave 121 BUILT (0.11.71); wave 122 BUILT (0.11.73). Both decks are at
+100%. Bundle A is done.**
 
 This is bundle A from `precon-bundles-plan.md` §2. It finishes two legacy
 precons: Keepers of Tradition Toreador (82%) and Keepers of Tradition
@@ -141,4 +142,95 @@ What exists already:
 
 ## 4. What the build found
 
-Filled in as each wave lands.
+Each wave adds its findings here when it lands. The counts and the full
+entry for each wave are in `pool-widening-design.md` §6.
+
+### 4.1 Wave 120 (0.11.70)
+
+- **The weapon maneuver slot has no rulebook source.** The engine allowed
+  one weapon maneuver per side per combat, and nothing in the rulebook
+  says so. Beretta 9mm's own text overrides the slot for a pair
+  (`weapon.pairedWithAnother`), by the card's-own-word ruling.
+- **A rematch makes an old ruling reachable.** Psyche! queues a new combat
+  at the end of the round (`queueRematch`, `CombatFrame.rematch`). Mercy
+  for the Weak's ruling that its effect is lost if combat continues could
+  not happen before this wave. Now every "strike: combat ends" rider is
+  dropped when a rematch starts.
+- **The frenzy bar is asked in four places.** All four frenzy target lists
+  read the one helper, `barsFrenzyCards` in `derived.ts`, so they cannot
+  drift.
+- **Damage now records its source weapon.** Armor of Vitality destroys the
+  melee weapon whose damage it prevents. That needed
+  `PendingDamage.fromMeleeWeapon`, because damage did not say which weapon
+  dealt it.
+
+### 4.2 Wave 121 (0.11.71)
+
+- **Two cards were doing nothing in real games.** `refPutInPlay` put a
+  political action card in play without its aura. Beyond Reproach and
+  Raising the Portcullis have auras, so both entered play inert. Their
+  tests built the entry by hand from the spec, so none failed. National
+  Guard Support's aura exposed it. The fix passes `aura` and `auras` the
+  way the master compiler does, and a regression test now plays all three
+  through a real referendum.
+- **The "is it decided" check missed votes the tally counted.** Urban
+  Jungle's extra votes against a blood hunt were added in the tally only,
+  so `referendumDecided` could call a blood hunt settled when it wasn't.
+  National Guard Support's counter votes would have hit the same gap. Both
+  now go through one helper, `unownedVotes`.
+- **The canceller was not recorded.** Johannes needs "the Methuselah
+  canceling it". The engine now stores it on the cancelled card
+  (`CardPlayFrame.canceledBy`: the cancelling card's seat, or whoever paid
+  to cancel) and on the cancelled referendum (`cancelledBy`), and passes it
+  to `onCardCanceled` and `onReferendumLost`. A cancel by an engine shield
+  has no canceller, so nobody pays.
+- **Fixed in 0.11.72:** four locations print "during the polling step of
+  a political action" but offered their `lockGrant` votes in blood hunts
+  too: The Mausoleum, Venice, Elysium: The Palace of Versailles, Oxford
+  University, England and Power Structure. Each now sets
+  `politicalOnly`. Ventrue Headquarters ("any referendum") is the
+  positive control in the same blood-hunt test.
+
+### 4.3 Wave 122 (0.11.73)
+
+- **The forced yield is whole but unreachable today.** No other Toreador
+  or Ventrue Inner Circle vampire is in the pool, the Vasily precedent.
+  `forcesTitleYield` follows the ready-only rule, so a torpid Rafael forces
+  nothing.
+- **The Ring's reach in the pool is small.** Masters' clan icons are not
+  requirements, and no Dementation or Serpentis library card is admitted.
+  That leaves Childling Muse (cannot be employed by the bearer; burns when
+  the Ring arrives) and Muddled Vampire Hunter (its rush cannot target the
+  bearer). A test pins the list of pool cards with these requirements, read
+  from the registry's printed icons, so a new one cannot join unreviewed.
+  The bar is asked in four places through one helper, `bearerBarsCard`:
+  `meetsRequirements`, the employ-on-any-minion target list, `rushTargetOk`
+  and the `burnBarredCards` sweep.
+- **[ANK 20190425] was not enforced.** §3 assumed the "as announced"
+  ordering existed. `onlyAsAnnounced` checks only state A, so a regular
+  modifier played first did not close the window. Approximation of Loyalty
+  enforces it itself (`modifierOrReactionPlayed`). The Sleeping Mind and
+  the other `onlyAsAnnounced` cards still do not. Moving the check into the
+  shared gate is an owner's call.
+- **The engine threw on a forced block whose minion left play.**
+  `startAutoBlock` used `getMinion`; now `findMinion`, with a regression
+  test (fuzz seed 9).
+- **Fixed in 0.11.74: "vampire" cards an ally could play.** The list
+  above this fix was wrong in both directions, so it was re-derived from
+  the text. The rule: an ally plays a card "as a vampire" only through a
+  Discipline it has [LSJ 20060409], and the Shadow Court Satyr ruling
+  names itself the one exception for a card with none. So a VAMPIRE card
+  that requires a Discipline is already right (adding `requiresVampire`
+  would wrongly shut out Rafastio Ghoul from Sentry Signal), and only the
+  Discipline-free ones were open. Wake with Evening's Freshness and Forced
+  Awakening already carried `byVampire`. Four were open: **Eluding the
+  Arms of Morpheus** (`byVampire`), **Taste of Vitae**, **Atonement** and
+  **Kaymakli Barrier** (`requiresVampire`). Atonement is the instructive
+  one: an ally's capacity is 0, which PASSES "capacity 5 or less".
+  Tests: `requirement-gates.test.ts`, `allies-retainers.test.ts`,
+  `last-combat.test.ts`, each with a vampire as the positive control.
+- **Fixed in 0.11.74: three clan icons with no requirement.** Innocent
+  Bystander (Ventrue antitribu), Uncontrolled Impulse (Ishtarri) and Walk
+  through Arcadia (Malkavian antitribu) now carry `requiresClan` (p. 10).
+  No vampire of those clans is in the pool, so they are whole-but-inert,
+  joining the fourteen in `plain-allies-design.md` §0 — seventeen now.

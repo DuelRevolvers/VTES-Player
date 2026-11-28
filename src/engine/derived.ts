@@ -23,6 +23,7 @@ import type {
   PlayCostMod,
   ReferendumFrame,
   RushTargetFilter,
+  CardRequirement,
   SeatId,
 } from "./state.ts";
 import type { HandlerRegistry } from "./handlers.ts";
@@ -88,6 +89,9 @@ export function rushTargetOk(
   if (f.sect !== undefined && m.sect !== f.sect) return false;
   // "Older" is a higher capacity (p. 5) — the derived one.
   if (f.olderOnly && capacityOf(m) <= capacityOf(actor)) return false;
+  // "…cannot be the target of cards requiring Malkavian" (Martinelli's
+  // Ring): Muddled Vampire Hunter's rush is such a card.
+  if (bearerBarsCard(m, f.sourceRequires)) return false;
   if (f.maxBlood !== undefined) {
     // "…a VAMPIRE who has 3 or fewer blood or a locked MINION": an ally's
     // life never counts as blood here, but a locked ally qualifies.
@@ -658,6 +662,7 @@ export function auraBonus(
     | "strength"
     | "bleedStealth"
     | "huntStealth"
+    | "directedStealth"
     | "maneuverPerCombat"
     | "bleed"
     | "hunt"
@@ -1076,6 +1081,12 @@ export function currentStealth(state: GameState, actionId: ActionId): number {
       if (announced.actionKind === "hunt") {
         stealth += auraBonus(state, acting, "huntStealth");
       }
+      // "Minions get -1 stealth on directed actions" (National Guard
+      // Support). Directedness as ANNOUNCED: a redirected bleed is still
+      // directed. docs/keepers-of-tradition-design.md §2
+      if (announced.directed) {
+        stealth += auraBonus(state, acting, "directedStealth");
+      }
     }
   }
   return stealth;
@@ -1269,6 +1280,48 @@ export function titleContestBloodCost(state: GameState, m: MinionState): number 
  */
 export function barsFrenzyCards(m: MinionState): boolean {
   return isReady(m) && m.attached.some((p) => p.statics.noFrenzyCards === true);
+}
+
+/**
+ * "Any vampire contesting Rafael's title must yield during their unlock
+ * phase" (Rafael de Corazon, Hardestadt): does some RIVAL claiming the same
+ * title as `m` force `m` to yield? A standing vampire ability, so it
+ * follows the ready-only rule (owner ruling 2026-11-13): the card says
+ * nothing about torpor. docs/keepers-of-tradition-design.md §3
+ */
+export function forcesTitleYield(state: GameState, m: MinionState): boolean {
+  const key = titleContestKey(m);
+  if (key === null) return false;
+  return state.seats.some(
+    (s) =>
+      !s.ousted &&
+      s.minions.some(
+        (x) =>
+          x.id !== m.id &&
+          isReady(x) &&
+          titleContestKey(x) === key &&
+          x.attached.some((p) => p.statics.rivalsMustYieldTitle === true),
+      ),
+  );
+}
+
+/**
+ * "The bearer cannot have or be the target of cards requiring Malkavian,
+ * Malkavian antitribu, Dementation or Serpentis (any of these are burned)"
+ * (Martinelli's Ring). THE one question: does a card in play on `m` bar a
+ * card with these requirements? Equipment, not a vampire ability, so it
+ * holds in torpor too. docs/keepers-of-tradition-design.md §3
+ */
+export function bearerBarsCard(m: MinionState, req: CardRequirement | undefined): boolean {
+  if (!req || (req.clans.length === 0 && req.disciplines.length === 0)) return false;
+  return m.attached.some((p) => {
+    const bar = p.statics.barsCardsRequiring;
+    if (!bar) return false;
+    return (
+      req.clans.some((c) => bar.clans.includes(c)) ||
+      req.disciplines.some((d) => bar.disciplines.includes(d.toLowerCase()))
+    );
+  });
 }
 
 export function titleContestKey(m: MinionState): string | null {

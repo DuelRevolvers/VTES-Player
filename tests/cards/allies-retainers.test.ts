@@ -436,6 +436,34 @@ describe("ally card play (vampire-only wakes)", () => {
     // "Only usable by a locked vampire": the ally does not.
     expect(ids.some((id) => id.startsWith("play:Forced Awakening:basic:AL"))).toBe(false);
   });
+
+  it("Eluding the Arms of Morpheus and Wake with Evening's Freshness: a locked vampire, never a locked ally (0.11.74)", () => {
+    // Neither card needs a Discipline, so nothing but the VAMPIRE word
+    // keeps an ally off them. Bob's locked vampire W is the positive
+    // control in the same decision.
+    const state = threeSeatGame();
+    const bob = state.seats[1]!;
+    bob.minions.push(makeAlly("AL", "Bob", 2, { locked: true }));
+    const w = bob.minions.find((m) => m.id === "W")!;
+    Object.assign(w, { locked: true, blood: 3 });
+    bob.hand.push({ id: "el1", name: "Eluding the Arms of Morpheus" });
+    bob.hand.push({ id: "wk1", name: "Wake with Evening's Freshness" });
+    const engine = new VtesEngine(state, testRegistry);
+
+    runTrace(engine, [
+      ["Alice", "bleed:V1"],
+      ["Alice", "pass"], ["Bob", "pass"], ["Carol", "pass"], // announce
+      ["Alice", "pass"],
+    ]);
+
+    const dp = engine.decision()!;
+    expect(dp.seat).toBe("Bob");
+    const ids = dp.options.map((o) => o.id);
+    for (const name of ["Eluding the Arms of Morpheus", "Wake with Evening's Freshness"]) {
+      expect(ids.some((id) => id.startsWith(`play:${name}:basic:W`)), name).toBe(true);
+      expect(ids.some((id) => id.startsWith(`play:${name}:basic:AL`)), name).toBe(false);
+    }
+  });
 });
 
 describe("Homunculus (100932)", () => {

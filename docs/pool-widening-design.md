@@ -1006,6 +1006,56 @@ than the 1,130 in the table above; the difference is 3 Conviction cards
 a slightly different discipline test. Re-derive it rather than trusting
 either number.
 
+### Wave 122 — Keepers of Tradition titles (2 vampires + 2 library), 2026-11-25
+
+`docs/keepers-of-tradition-design.md` §3, bundle A's last wave. No clan
+opening. **Keepers Toreador and Keepers Ventrue both reach 100%** and join
+the chooser (playstyle: politician, the First Blood precedent). Library
+944, crypt 271, total 1,215.
+
+- **New mechanics:** a rival's forced title yield (`forcesTitleYield`,
+  ready-only); a card that bars cards by what they REQUIRE
+  (`bearerBarsCard`, `CardRequirement`, `specRequirement`, the
+  `burnBarredCards` sweep after every attach or move event, and
+  `RushTargetFilter.sourceRequires`); an action closed to modifiers
+  (`ActionFrame.modifiersClosed`, one filter in `handlerOptions`).
+- **Found:** `startAutoBlock` read its blocker with the non-total
+  `getMinion`. Fuzz seed 9 dealt an ally (Procurer) that paid its last life
+  for Eluding the Arms of Morpheus, so the queued block threw. Fixed, with
+  a regression test.
+- **Found, not fixed (owner's call):** ten reactions print "only usable by
+  a locked VAMPIRE" without `requiresVampire`; three need no Discipline, so
+  an ally can play them, which is how Procurer played Eluding at all. And three action modifiers
+  carry a clan icon their spec does not require (Innocent Bystander,
+  Uncontrolled Impulse, Walk through Arcadia), so any vampire can play
+  them. §4.3 of the bundle doc has both lists.
+- **Found:** the [ANK 20190425] ordering rule for "as the action is
+  announced" cards was not enforced anywhere, though §3 assumed it was.
+  It is now enforced for Approximation of Loyalty only.
+
+### Wave 121 — Keepers of Tradition votes (2 vampires + 3 library), 2026-11-25
+
+`docs/keepers-of-tradition-design.md` §2, bundle A's second wave. No clan
+opening. Keepers Ventrue 82% → 97%; Keepers Toreador stays at 93%.
+Library 942, crypt 269, total 1,211.
+
+- **New mechanics:** a lock that gives votes to any seat's chosen vampire,
+  in political referendums only (`lockGrant.toVampire`, `politicalOnly`);
+  `refPerMinion` `gainBlood` with `alsoUncontrolled`; votes that belong to
+  no Methuselah (`ReferendumFrame.unownedVotesFor`, from
+  `vulnerableTo.countersAsVotesFor`); the `directedStealth` aura; the
+  `notIfCopyInPlay` play gate; and the canceller recorded on a cancelled
+  card (`canceledBy`) and referendum (`cancelledBy`), passed to
+  `onCardCanceled` and `onReferendumLost`.
+- **Found:** `refPutInPlay` never passed the card's aura to the entry, so
+  **Beyond Reproach and Raising the Portcullis entered play doing
+  nothing**. Their tests built the entry by hand from the spec, so none
+  failed. Fixed, with a regression test that plays each through a real
+  referendum.
+- **Found:** `referendumDecided` did not count Urban Jungle's votes, which
+  only the tally counted. Both now read one helper, `unownedVotes`.
+- **Dementation joins `DISCIPLINES`** with Johannes, as §0 item 2 said.
+
 ### Wave 120 — Keepers of Tradition combat (2 vampires + 3 library), 2026-11-25
 
 `docs/keepers-of-tradition-design.md` §1, bundle A's first wave. No clan

@@ -693,9 +693,13 @@ export const cardSpecs: CardSpec[] = [
     // one Taste of Vitae each round. This vampire gains blood equal to
     // the amount of blood lost by the opposing vampire to damage this
     // round."
+    //
+    // A VAMPIRE card with no Discipline, so no ally plays it — the Shadow
+    // Court Satyr ruling says so by naming itself the exception (0.11.74).
     krcgId: 101945,
     name: "Taste of Vitae",
     cardType: "combat",
+    requiresVampire: true,
     bloodCost: 0,
     combatLimit: "round",
     usable: [],
@@ -2494,6 +2498,33 @@ export const cardSpecs: CardSpec[] = [
     ],
   },
   {
+    // "Successful referendum means each ready vampire with capacity of 8 or
+    //  more gains 1 blood from the blood bank, and each vampire with
+    //  capacity of 8 or more in any uncontrolled region gains 1 blood from
+    //  the blood bank." Every seat's, the caller's included.
+    //  docs/keepers-of-tradition-design.md §2 (wave 121)
+    krcgId: 100933,
+    name: "Honor the Elders",
+    cardType: "politicalAction",
+    bloodCost: 0,
+    usable: [],
+    modes: [
+      {
+        level: "basic",
+        discipline: null,
+        effects: [
+          {
+            kind: "refPerMinion",
+            effect: "gainBlood",
+            amount: 1,
+            who: { kind: "vampire", ready: true, minCapacity: 8 },
+            alsoUncontrolled: true,
+          },
+        ],
+      },
+    ],
+  },
+  {
     // "Successful referendum means each Methuselah burns 2 pool for each
     //  vampire in torpor he or she controls."
     krcgId: 101391,
@@ -3938,11 +3969,15 @@ export const cardSpecs: CardSpec[] = [
   {
     // "Only usable by a locked vampire. This vampire unlocks and attempts
     //  to block."
+    //
+    // "VAMPIRE": no Discipline gates it, so without `byVampire` an ally
+    // could play it. An ally plays "as a vampire" only through a
+    // Discipline [LSJ 20060409], and this card needs none (0.11.74).
     krcgId: 100628,
     name: "Eluding the Arms of Morpheus",
     cardType: "reaction",
     bloodCost: 1,
-    usable: ["byLockedMinion"],
+    usable: ["byLockedMinion", "byVampire"],
     modes: [
       { level: "basic", discipline: null, effects: [{ kind: "unlockAndAttemptBlock" }] },
     ],
@@ -9067,6 +9102,7 @@ export const cardSpecs: CardSpec[] = [
         grant: "votes",
         amount: 1,
         extraUnlessInPlay: { card: "Ventrue Headquarters", amount: 1 },
+        politicalOnly: true,
       },
     },
     usable: [],
@@ -9099,7 +9135,7 @@ export const cardSpecs: CardSpec[] = [
       where: "seat",
       statics: {},
       tags: ["location"],
-      lockGrant: { grant: "votes", amount: 2, perPoolX: true },
+      lockGrant: { grant: "votes", amount: 2, perPoolX: true, politicalOnly: true },
     },
     usable: [],
     modes: [{ level: "basic", discipline: null, effects: [] }],
@@ -9116,7 +9152,7 @@ export const cardSpecs: CardSpec[] = [
       where: "seat",
       statics: {},
       tags: [],
-      lockGrant: { grant: "votes", amount: 1, clan: "Lasombra", ownOnly: true, perClanMinion: true },
+      lockGrant: { grant: "votes", amount: 1, clan: "Lasombra", ownOnly: true, perClanMinion: true, politicalOnly: true },
     },
     usable: [],
     modes: [{ level: "basic", discipline: null, effects: [] }],
@@ -12459,9 +12495,14 @@ export const cardSpecs: CardSpec[] = [
   {
     // "Only usable when this acting vampire successfully bleeds a Methuselah.
     //  Remove the top card of that Methuselah's crypt from the game."
+    //
+    // The Ventrue antitribu clan icon is a requirement (p. 10) that KRCG's
+    // text does not repeat. No such vampire is in the pool yet, so the card
+    // is whole but inert until that clan opens (0.11.74).
     krcgId: 100987,
     name: "Innocent Bystander",
     cardType: "actionModifier",
+    requiresClan: ["Ventrue antitribu"],
     bloodCost: 0,
     usable: ["afterResolutionByActor", "ifBleedSucceeded"],
     modes: [
@@ -12586,9 +12627,13 @@ export const cardSpecs: CardSpec[] = [
   {
     // "+2 stealth. Not usable if any non-mandatory actions have been performed
     //  this turn."
+    //
+    // Ishtarri clan icon: a requirement (p. 10). Inert until that clan
+    // opens (0.11.74).
     krcgId: 102059,
     name: "Uncontrolled Impulse",
     cardType: "actionModifier",
+    requiresClan: ["Ishtarri"],
     bloodCost: 1,
     usable: ["onlyIfNoActionsYet"],
     modes: [
@@ -12598,9 +12643,13 @@ export const cardSpecs: CardSpec[] = [
   {
     // "Flip a coin. If it is heads, this action is unblockable. If it is tails,
     //  this vampire takes 1 unpreventable environmental damage."
+    //
+    // Malkavian antitribu clan icon: a requirement (p. 10). Inert until
+    // that clan opens (0.11.74).
     krcgId: 102140,
     name: "Walk through Arcadia",
     cardType: "actionModifier",
+    requiresClan: ["Malkavian antitribu"],
     bloodCost: 1,
     usable: [],
     modes: [
@@ -13942,6 +13991,9 @@ export const cardSpecs: CardSpec[] = [
     krcgId: 100109,
     name: "Atonement",
     cardType: "action",
+    // "Requires a VAMPIRE": an ally's capacity is 0, which PASSES a ceiling
+    // of 5 — so the capacity clause alone let allies take this (0.11.74).
+    requiresVampire: true,
     // 2 blood, paid by the acting vampire — the same slip wave 66 made with
     // Eternal Vigilance, caught by the same metadata cross-check.
     bloodCost: 2,
@@ -14188,6 +14240,8 @@ export const cardSpecs: CardSpec[] = [
     krcgId: 101034,
     name: "Kaymakli Barrier",
     cardType: "action",
+    // "Requires a ready VAMPIRE" — the actor, not only the target (0.11.74).
+    requiresVampire: true,
     bloodCost: 0,
     poolCost: 1,
     unique: true,
@@ -15802,6 +15856,7 @@ export const cardSpecs: CardSpec[] = [
         titled: true,
         ownOnly: true,
         perClanMinion: true,
+        politicalOnly: true,
       },
     },
     usable: [],
@@ -17845,6 +17900,34 @@ export const cardSpecs: CardSpec[] = [
     modes: [{ level: "basic", discipline: null, effects: [{ kind: "refPutInPlay" }] }],
   },
   {
+    // "Requires a titled vampire. You may not play this card if another
+    //  National Guard Support is in play. If this referendum is successful,
+    //  put this card in play. Minions get -1 stealth on directed actions.
+    //  During your unlock phase, put a counter on this card. Any vampire
+    //  can call a referendum to burn this card as a +1 stealth political
+    //  action; in that referendum, each counter represents a vote in favor
+    //  of burning the card." docs/keepers-of-tradition-design.md §2 (wave 121)
+    krcgId: 101266,
+    name: "National Guard Support",
+    cardType: "politicalAction",
+    bloodCost: 0,
+    poolCost: 0,
+    requiresTitled: true,
+    notIfCopyInPlay: true,
+    permanent: {
+      where: "seat",
+      statics: {},
+      tags: ["National Guard Support"],
+      // "Minions": every minion at the table, allies included, and the
+      // controller's own.
+      aura: { scope: "global", directedStealth: -1 },
+      unlockCounter: { amount: 1 },
+      vulnerableTo: { via: "politicalAction", stealth: 1, who: { kind: "vampire" }, countersAsVotesFor: true },
+    },
+    usable: [],
+    modes: [{ level: "basic", discipline: null, effects: [{ kind: "refPutInPlay" }] }],
+  },
+  {
     // "Requires a prince or justicar. If this referendum is successful,
     //  put this card in play. While in play, when any Methuselah moves a
     //  vampire from uncontrolled to controlled, he or she burns 1
@@ -18458,6 +18541,55 @@ export const cardSpecs: CardSpec[] = [
     bloodCost: 0,
     poolCost: 0,
     unique: true,
+    usable: [],
+    modes: [{ level: "basic", discipline: null, effects: [] }],
+  },
+  {
+    // "Master: unique trifle. Put this card in play. Lock during the
+    //  referendum of a political action to give 3 additional votes to a
+    //  vampire with a capacity above 6. During your discard phase, your
+    //  predator takes control of Esgrima." The handover is the `esgrima`
+    //  overlay. docs/keepers-of-tradition-design.md §2 (wave 121)
+    krcgId: 100662,
+    name: "Esgrima",
+    cardType: "master",
+    bloodCost: 0,
+    poolCost: 0,
+    unique: true,
+    trifle: true,
+    permanent: {
+      where: "seat",
+      statics: {},
+      tags: [],
+      lockGrant: { grant: "votes", amount: 3, minCapacity: 7, toVampire: true, politicalOnly: true },
+    },
+    usable: [],
+    modes: [{ level: "basic", discipline: null, effects: [] }],
+  },
+  {
+    // "Unique. The bearer cannot have or be the target of cards requiring
+    //  Malkavian, Malkavian antitribu, Dementation [dem] or Serpentis [ser]
+    //  (any of these are burned)." Ruling: "the bearer cannot use [ser] or
+    //  [dem] cards on themselves" [LSJ 20080212], so a card the bearer
+    //  plays on someone else stands (owner ruling, §0 item 5). Read only
+    //  through `bearerBarsCard`; the burn is `burnBarredCards`.
+    //  docs/keepers-of-tradition-design.md §3 (wave 122)
+    krcgId: 101174,
+    name: "Martinelli's Ring",
+    cardType: "equipment",
+    bloodCost: 0,
+    poolCost: 0,
+    unique: true,
+    permanent: {
+      where: "bearer",
+      statics: {
+        barsCardsRequiring: {
+          clans: ["Malkavian", "Malkavian antitribu"],
+          disciplines: ["dem", "ser"],
+        },
+      },
+      tags: [],
+    },
     usable: [],
     modes: [{ level: "basic", discipline: null, effects: [] }],
   },
@@ -19937,6 +20069,31 @@ export const cryptSpecs: CardSpec[] = [
   cryptPerm(200530, "Gotsdam, The Tired Warrior (G4)", {
     statics: { aggravatedAsNormalInCombat: true, noFrenzyCards: true },
     grantsStrikePerCombat: { kind: "combatEnds", bloodCost: 1 },
+  }),
+
+  // ---- Wave 121: Keepers of Tradition votes (docs/keepers-of-tradition-design.md §2)
+
+  // "Gustav can lock during the polling step of any referendum to get +5
+  // votes. +1 bleed." The lock is the `gustav` overlay.
+  cryptPerm(200550, "Gustav Breidenstein (G4)", { statics: { bleed: 1 } }),
+  // "If a political action card Johannes plays or a referendum he calls is
+  // canceled, the Methuselah canceling it burns 2 pool." The `johannes`
+  // overlay. He brings Dementation into the crypt; his own text uses none.
+  cryptPerm(200713, "Johannes Castelein (G4)", {}),
+
+  // ---- Wave 122: Keepers of Tradition titles (docs/keepers-of-tradition-design.md §3)
+
+  // "Camarilla Toreador Inner Circle: Any vampire contesting Rafael's title
+  // must yield during their unlock phase. +2 bleed." Read by
+  // `forcesTitleYield`. Whole but unreachable today: no other Toreador
+  // Inner Circle is in the pool (the Vasily precedent).
+  flatCrypt(201151, "Rafael de Corazon (G4)", { bleed: 2, rivalsMustYieldTitle: true }),
+  // "Camarilla Ventrue Inner Circle: … must yield during their unlock
+  // phase. +1 bleed. +2 strength." Rafael's clause word for word.
+  flatCrypt(200568, "Hardestadt (G4)", {
+    bleed: 1,
+    strength: 2,
+    rivalsMustYieldTitle: true,
   }),
 
   // --- Conditioned on the BOARD. Every one derived on each read. ---
@@ -23453,6 +23610,127 @@ const hideTheMind: CardHandler = {
   },
   resolve(_play, ops) {
     ops.cancelPendingCard(true); // "and its cost is not paid"
+  },
+};
+
+/**
+ * Approximation of Loyalty (100078) — bespoke for Hide the Mind's reason:
+ * the superior mode acts inside another card's as-played period.
+ *
+ *   Requires a vampire with capacity 7 or more.
+ *   [pre] Only usable as the action is announced. Choose a vampire with
+ *         capacity 6 or less or an ally. That minion cannot block this
+ *         action.
+ *   [PRE] Cancel a reaction card played by a vampire with capacity 6 or
+ *         less or an ally as it is played (no cost is paid). No more
+ *         action modifiers can be played on this action.
+ *
+ * Rulings: an "as announced" card must be played before any regular
+ * action modifier or reaction card [ANK 20190425], so the basic mode goes
+ * once one has been played on this action. The cancel is immediate; only
+ * wakes may answer it [LSJ 20061207], which is the as-played window's own
+ * rule (p. 7). docs/keepers-of-tradition-design.md §3
+ */
+const APPROXIMATION = "Approximation of Loyalty";
+
+/** "A vampire with capacity 6 or less or an ally" — both modes' target. */
+function smallOrAlly(m: MinionState): boolean {
+  return m.kind === "ally" || (m.kind === "vampire" && capacityOf(m) <= 6);
+}
+
+/** The acting minion, if `seat` controls it and it can play this card. */
+function approximationActor(ctx: PlayContext, superior: boolean): MinionState | null {
+  const af = ctx.action;
+  if (!af) return null;
+  const m = findMinion(ctx.state, af.acting);
+  if (!m || m.controller !== ctx.seat || m.kind !== "vampire") return null;
+  if (capacityOf(m) < 7) return null;
+  const pre = disciplinesOf(m)["pre"];
+  if (!pre || (superior && pre !== "superior")) return null;
+  return m;
+}
+
+/** [ANK 20190425]: has a regular action modifier or reaction card been
+ *  played on this action yet? Read off the log since the announcement. */
+function modifierOrReactionPlayed(ctx: PlayContext, af: ActionFrame): boolean {
+  const log = ctx.state.eventLog;
+  for (let i = log.length - 1; i >= 0; i--) {
+    const ev = log[i]!;
+    if (ev.type === "ActionAnnounced" && ev.actionId === af.actionId) return false;
+    if (ev.type !== "CardPlayed") continue;
+    const types = ctx.registry?.[ev.name]?.costTypes?.(ev.mode, undefined) ?? [];
+    if (types.includes("actionModifier") || types.includes("reaction")) return true;
+  }
+  return false;
+}
+
+const approximationOfLoyalty: CardHandler = {
+  name: APPROXIMATION,
+  bloodCost: 1,
+  costTypes: () => ["actionModifier"],
+  requiresDisciplines: () => ["pre"],
+  // Only the superior cancels (docs/out-of-turn-cancels-design.md §4).
+  cancelsAsPlayed: (mode) => mode === "superior",
+  options(card, ctx) {
+    const af = ctx.action;
+    if (!af) return [];
+    if (ctx.window === "action.effects") {
+      // "Only usable as the action is announced" — state A, no attempt
+      // underway (the `onlyAsAnnounced` reading), and before any other
+      // modifier or reaction [ANK 20190425].
+      if (af.step !== "A" || ctx.blockAttempt) return [];
+      const m = approximationActor(ctx, false);
+      if (!m || modifierOrReactionPlayed(ctx, af)) return [];
+      const out: LegalOption[] = [];
+      for (const s of ctx.state.seats) {
+        if (s.ousted) continue;
+        for (const t of s.minions) {
+          if (t.id === m.id || !smallOrAlly(t)) continue;
+          out.push({
+            id: playOptionId(this.name, "basic", m.id, t.id, card.id),
+            kind: "playCard",
+            label: `${this.name} — ${t.name} cannot block`,
+            card: card.id,
+            name: this.name,
+            minion: m.id,
+            mode: "basic",
+            params: { target: t.id },
+          });
+        }
+      }
+      return out;
+    }
+    if (ctx.window === "card.asPlayed") {
+      const pending = ctx.pendingCard;
+      if (!pending || pending.canceled || !pending.isReaction) return [];
+      if (pending.card.id === card.id || pending.minion === null) return [];
+      const player = findMinion(ctx.state, pending.minion);
+      if (!player || !smallOrAlly(player)) return [];
+      const m = approximationActor(ctx, true);
+      if (!m) return [];
+      return [
+        {
+          id: playOptionId(this.name, "superior", m.id, card.id),
+          kind: "playCard",
+          label: `${this.name} — cancel ${pending.card.name}`,
+          card: card.id,
+          name: this.name,
+          minion: m.id,
+          mode: "superior",
+          params: {},
+        },
+      ];
+    }
+    return [];
+  },
+  resolve(play, ops) {
+    if (play.mode === "basic") {
+      const t = play.params["target"];
+      if (t) ops.restrictBlocking("chosen", t);
+      return;
+    }
+    ops.cancelPendingCard(true); // "no cost is paid"
+    ops.closeActionModifiers();
   },
 };
 
@@ -27555,6 +27833,79 @@ const epikasta: CardHandler = {
 };
 
 /**
+ * Gustav Breidenstein (200550) — "Gustav can lock during the polling step
+ * of ANY referendum to get +5 votes." Any referendum, so a blood hunt too.
+ * The votes are Gustav's own, cast with his group (p. 28), so a bar on his
+ * votes bars these. His card says nothing about torpor, so the ready-only
+ * rule applies (owner ruling 2026-11-13). docs/keepers-of-tradition-design.md §2
+ */
+const GUSTAV = "Gustav Breidenstein (G4)";
+const gustav: CardHandler = {
+  ...compileSpec(cryptSpecByName(GUSTAV)),
+  abilityOptions(entry, owner, ctx) {
+    if (ctx.window !== "referendum.polling" || !owner.minion || ctx.seat !== owner.seat) return [];
+    if (!ctx.referendum) return [];
+    const him = findMinion(ctx.state, owner.minion);
+    if (!him || !isReady(him) || him.locked) return [];
+    return [
+      {
+        id: `ability:${GUSTAV}:${entry.card.id}:votes`,
+        kind: "useAbility",
+        label: `${him.name}: lock for +5 votes`,
+        source: entry.card.id,
+        params: {},
+      },
+    ];
+  },
+  useAbility(_entry, owner, _choice, ops) {
+    if (!owner.minion || !findMinion(ops.state, owner.minion)) return;
+    ops.emit({ type: "MinionLocked", minion: owner.minion });
+    ops.grantVotes({ minion: owner.minion }, 5);
+  },
+};
+
+/**
+ * Johannes Castelein (200713) — "If a political action card Johannes plays
+ * or a referendum he calls is canceled, the Methuselah canceling it burns 2
+ * pool." Two engine moments: the card cancelled as played
+ * (`onCardCanceled`), and the referendum cancelled (`onReferendumLost` with
+ * `how: "cancelled"`). The canceller is recorded by the engine as the
+ * cancel happens. A cancel by no Methuselah (an engine shield) charges
+ * nobody. A Methuselah cancelling their own Johannes's card pays too: the
+ * card names "the Methuselah", not "another". He is the acting minion at
+ * both moments, so he is ready. docs/keepers-of-tradition-design.md §2
+ */
+const JOHANNES = "Johannes Castelein (G4)";
+const johannes: CardHandler = {
+  ...compileSpec(cryptSpecByName(JOHANNES)),
+  onCardCanceled(_entry, owner, info, ops) {
+    if (!owner.minion || info.minion !== owner.minion || !info.political) return;
+    if (info.by === undefined || getSeat(ops.state, info.by).ousted) return;
+    ops.emit({ type: "PoolBurned", seat: info.by, amount: 2 });
+  },
+  onReferendumLost(_entry, owner, info, ops) {
+    if (info.how !== "cancelled" || !owner.minion || info.callingMinion !== owner.minion) return;
+    if (info.cancelledBy === undefined || getSeat(ops.state, info.cancelledBy).ousted) return;
+    ops.emit({ type: "PoolBurned", seat: info.cancelledBy, amount: 2 });
+  },
+};
+
+/**
+ * Esgrima (100662) — the spec carries the vote lock; this overlay adds
+ * "During your discard phase, your predator takes control of Esgrima",
+ * The Coven's handover word for word: not optional, nothing asked.
+ * docs/keepers-of-tradition-design.md §2
+ */
+const esgrima: CardHandler = {
+  ...compileSpec(specByName("Esgrima")),
+  onDiscardPhase(entry, owner, turnSeat, ops) {
+    const controller = entry.controller ?? owner.seat;
+    if (turnSeat !== controller) return;
+    ops.changePermanentControl(entry.card.id, predatorOf(ops.state, controller));
+  },
+};
+
+/**
  * Victor Donaldson (201438) — "If a card named Golconda: Inner Peace you
  * play is canceled, you can move that card from your ash heap to your
  * library (shuffle afterward)." The cancel filed the card in the ash heap
@@ -28586,6 +28937,7 @@ export function buildHandlerRegistry(): HandlerRegistry {
     absolutionOfTheDiabolist,
     layLow,
     hideTheMind,
+    approximationOfLoyalty,
     warsawStation,
     guardianAngel,
     unlicensedTaxicab,
@@ -28672,6 +29024,9 @@ export function buildHandlerRegistry(): HandlerRegistry {
     distantFriend,
     mustafa,
     victorDonaldson,
+    gustav,
+    johannes,
+    esgrima,
     zane,
     charnas,
     kateline,
@@ -28708,6 +29063,7 @@ export const implementedIds: number[] = [
   100303, // Carver's Meat Packing and Storage (bespoke — hostage counters)
   102166, // Week of Nightmares (bespoke — game-wide unique, nightmare counters)
   100921, // Hide the Mind (bespoke — cancel by required discipline)
+  100078, // Approximation of Loyalty (bespoke — wave 122, as-announced bar + reaction cancel)
   100012, // Absolution of the Diabolist (bespoke — referendum after-resolution)
   101075, // Lay Low (bespoke — referendum after-resolution)
   // Wave 99 — out-of-turn cancels (docs/out-of-turn-cancels-design.md)

@@ -1,0 +1,399 @@
+/**
+ * Wave 122 — Keepers of Tradition titles and protection
+ * (docs/keepers-of-tradition-design.md §3).
+ *
+ * Rafael de Corazon (201151), Hardestadt (200568), Approximation of
+ * Loyalty (100078), Martinelli's Ring (101174). Every clause is tested in
+ * both directions; each crypt ability is the REAL compiled entry.
+ */
+import { describe, expect, it } from "vitest";
+import type { GameState, MinionState, PermanentInPlay } from "../../src/engine/index.ts";
+import { VtesEngine } from "../../src/engine/index.ts";
+import { buildHandlerRegistry, cardSpecs } from "../../src/cards/effects/cards.ts";
+import { makeAlly, makeMinion, runTrace, testRegistry, threeSeatGame } from "../engine/fixtures.ts";
+import registry from "../../src/cards/registry.json";
+
+const handlers = buildHandlerRegistry();
+
+function must(state: GameState, id: string): MinionState {
+  const m = state.seats.flatMap((s) => s.minions).find((x) => x.id === id);
+  if (!m) throw new Error(`no minion ${id}`);
+  return m;
+}
+function ids(engine: VtesEngine): string[] {
+  return engine.decision()?.options.map((o) => o.id) ?? [];
+}
+function asVampire(m: MinionState, cryptName: string): MinionState {
+  const entry = handlers[cryptName]?.cryptEntry?.();
+  if (!entry) throw new Error(`no crypt entry for ${cryptName}`);
+  m.attached.push({
+    card: { id: m.id, name: cryptName },
+    controller: m.controller,
+    owner: m.controller,
+    locked: false,
+    usedThisPhase: false,
+    statics: entry.statics,
+    tags: entry.tags,
+  });
+  return m;
+}
+/** A card on a minion, its statics read off the compiled spec. */
+function onMinion(m: MinionState, id: string, name: string): PermanentInPlay {
+  const spec = cardSpecs.find((s) => s.name === name);
+  if (!spec?.permanent) throw new Error(`no permanent spec for ${name}`);
+  const p: PermanentInPlay = {
+    card: { id, name },
+    controller: m.controller,
+    owner: m.controller,
+    locked: false,
+    usedThisPhase: false,
+    statics: spec.permanent.statics ?? {},
+    tags: spec.permanent.tags ?? [],
+  };
+  m.attached.push(p);
+  return p;
+}
+function unlockPhase(state: GameState, seat: string): GameState {
+  const tf = state.frames[0]!;
+  if (tf.kind !== "turn") throw new Error("fixture");
+  tf.seat = seat;
+  tf.phase = "unlock";
+  tf.unlockDone = false;
+  tf.edgeDone = false;
+  tf.unlockAbilitiesDone = false;
+  tf.unlockOthersDone = [];
+  delete tf.contestsDone;
+  delete tf.contestsHandled;
+  return state;
+}
+const yielded = (state: GameState, id: string) =>
+  state.eventLog.some((e) => e.type === "TitleYielded" && e.minion === id);
+
+// ---------------------------------------------------------------------------
+// Rafael de Corazon and Hardestadt — the forced yield
+// ---------------------------------------------------------------------------
+
+describe("Rafael de Corazon and Hardestadt — a rival must yield", () => {
+  /** Alice's `R` holds the Inner Circle title of `clan`; Bob's `X` claims
+   *  the same one. Bob's unlock phase is next. */
+  function contest(clan: string, cryptName: string | null, over: Partial<MinionState> = {}): GameState {
+    const state = threeSeatGame();
+    const r = makeMinion("R", "Alice", { clan, title: "innerCircle", capacity: 11, blood: 5, ...over });
+    if (cryptName) asVampire(r, cryptName);
+    state.seats[0]!.minions.push(r);
+    state.seats[1]!.minions.push(
+      makeMinion("X", "Bob", { clan, title: "innerCircle", capacity: 9, blood: 4 }),
+    );
+    unlockPhase(state, "Bob");
+    return state;
+  }
+
+  it("Rafael: the rival yields in their unlock phase, with no question", () => {
+    const state = contest("Toreador", "Rafael de Corazon (G4)");
+    const engine = new VtesEngine(state, testRegistry);
+    engine.decision();
+    expect(yielded(state, "X")).toBe(true);
+    expect(must(state, "X").titleContest).toBeUndefined();
+    expect(ids(engine).some((i) => i.includes(":yield"))).toBe(false);
+  });
+
+  it("…and a plain Inner Circle rival in Rafael's place leaves the choice — the control", () => {
+    const state = contest("Toreador", null);
+    const engine = new VtesEngine(state, testRegistry);
+    expect(ids(engine).some((i) => i.includes(":yield"))).toBe(true);
+    expect(yielded(state, "X")).toBe(false);
+  });
+
+  it("…and a TORPID Rafael forces nothing (the ready-only rule)", () => {
+    const state = contest("Toreador", "Rafael de Corazon (G4)", { inTorpor: true });
+    const engine = new VtesEngine(state, testRegistry);
+    expect(ids(engine).some((i) => i.includes(":yield"))).toBe(true);
+    expect(yielded(state, "X")).toBe(false);
+  });
+
+  it("…and Rafael himself is still asked in HIS unlock phase", () => {
+    // "Any vampire contesting Rafael's title" — Rafael is not one.
+    const state = contest("Toreador", "Rafael de Corazon (G4)");
+    unlockPhase(state, "Alice");
+    const engine = new VtesEngine(state, testRegistry);
+    expect(ids(engine).some((i) => i.includes(":yield"))).toBe(true);
+    expect(yielded(state, "R")).toBe(false);
+  });
+
+  it("Hardestadt: the same clause for the Ventrue Inner Circle", () => {
+    const state = contest("Ventrue", "Hardestadt (G4)");
+    const engine = new VtesEngine(state, testRegistry);
+    engine.decision();
+    expect(yielded(state, "X")).toBe(true);
+  });
+
+  it("…and the clause is keyed on the TITLE: a Toreador Inner Circle rival is untouched", () => {
+    const state = contest("Ventrue", "Hardestadt (G4)");
+    must(state, "X").clan = "Toreador"; // a different title (p. 41)
+    must(state, "X").titleContest = { title: "innerCircle", city: null } as never;
+    const engine = new VtesEngine(state, testRegistry);
+    engine.decision();
+    expect(yielded(state, "X")).toBe(false);
+  });
+
+  it("their printed bleed and strength", () => {
+    const rafael = handlers["Rafael de Corazon (G4)"]!.cryptEntry!().statics;
+    const hardestadt = handlers["Hardestadt (G4)"]!.cryptEntry!().statics;
+    expect(rafael).toMatchObject({ bleed: 2, rivalsMustYieldTitle: true });
+    expect(rafael.strength).toBeUndefined();
+    expect(hardestadt).toMatchObject({ bleed: 1, strength: 2, rivalsMustYieldTitle: true });
+  });
+});
+
+// ---------------------------------------------------------------------------
+// Approximation of Loyalty
+// ---------------------------------------------------------------------------
+
+describe("Approximation of Loyalty", () => {
+  /** Alice's V1 (capacity 8, superior Presence) bleeds Bob. Bob's W is
+   *  capacity 5, his M capacity 7, and A1 is his ally. */
+  function table(over: Partial<MinionState> = {}): GameState {
+    const state = threeSeatGame();
+    Object.assign(state.seats[0]!.minions[0]!, {
+      capacity: 8,
+      blood: 5,
+      disciplines: { pre: "superior", dom: "basic" },
+      ...over,
+    });
+    must(state, "M").capacity = 7;
+    state.seats[1]!.minions.push(makeAlly("A1", "Bob", 3));
+    state.seats[0]!.hand.push({ id: "ax1", name: "Approximation of Loyalty" });
+    return state;
+  }
+  const basicTargets = (engine: VtesEngine) =>
+    ids(engine)
+      .filter((i) => i.startsWith("play:Approximation of Loyalty:basic:V1:"))
+      .map((i) => i.split(":")[4]);
+
+  it("basic: offers a capacity-6-or-less vampire or an ally, never an older vampire", () => {
+    const engine = new VtesEngine(table(), testRegistry);
+    runTrace(engine, [
+      ["Alice", "bleed:V1"],
+      ["Alice", "pass"], ["Bob", "pass"], ["Carol", "pass"],
+    ]);
+    const t = basicTargets(engine);
+    expect(t).toContain("W"); // capacity 5
+    expect(t).toContain("A1"); // an ally
+    expect(t).toContain("N"); // Carol's capacity 5
+    expect(t).not.toContain("M"); // capacity 7
+    expect(t).not.toContain("V1"); // the actor
+  });
+
+  it("basic: the chosen minion cannot block, and another can", () => {
+    const engine = new VtesEngine(table(), testRegistry);
+    runTrace(engine, [
+      ["Alice", "bleed:V1"],
+      ["Alice", "pass"], ["Bob", "pass"], ["Carol", "pass"],
+      ["Alice", "play:Approximation of Loyalty:basic:V1:W"],
+      ["Alice", "pass"], ["Bob", "pass"], ["Carol", "pass"],
+      ["Alice", "pass"],
+    ]);
+    const o = ids(engine);
+    expect(o).toContain("block:M");
+    expect(o).not.toContain("block:W");
+  });
+
+  it("requires capacity 7 or more: a capacity-6 actor is offered neither mode", () => {
+    const engine = new VtesEngine(table({ capacity: 6 }), testRegistry);
+    runTrace(engine, [
+      ["Alice", "bleed:V1"],
+      ["Alice", "pass"], ["Bob", "pass"], ["Carol", "pass"],
+    ]);
+    expect(ids(engine).some((i) => i.startsWith("play:Approximation"))).toBe(false);
+    // The control: the window is open — Conditioning (Dominate) is offered.
+    expect(ids(engine).some((i) => i.startsWith("play:Conditioning"))).toBe(true);
+  });
+
+  it("basic goes once a regular action modifier is played [ANK 20190425]", () => {
+    const state = table();
+    state.seats[0]!.hand.push({ id: "sd1", name: "Seduction" });
+    must(state, "W").capacity = 3; // younger than V1, a Seduction target
+    const engine = new VtesEngine(state, testRegistry);
+    runTrace(engine, [
+      ["Alice", "bleed:V1"],
+      ["Alice", "pass"], ["Bob", "pass"], ["Carol", "pass"],
+    ]);
+    expect(basicTargets(engine).length).toBeGreaterThan(0); // the control
+    runTrace(engine, [
+      ["Alice", "play:Seduction:basic:V1:W"],
+      ["Alice", "pass"], ["Bob", "pass"], ["Carol", "pass"],
+    ]);
+    expect(engine.decision()!.seat).toBe("Alice");
+    expect(basicTargets(engine)).toEqual([]);
+  });
+
+  /** Bleed Bob, nobody blocks, and Bob's W plays Deflection. Returns every
+   *  option Alice is offered before and after her answer to it. */
+  function deflected(state: GameState, cancel: boolean) {
+    const engine = new VtesEngine(state, testRegistry);
+    runTrace(engine, [["Alice", "bleed:V1"]]);
+    const before: string[] = [];
+    const after: string[] = [];
+    let deflection = false;
+    let answered = false;
+    for (let i = 0; i < 40 && state.frames.some((f) => f.kind === "action"); i++) {
+      const dp = engine.decision()!;
+      const o = dp.options.map((x) => x.id);
+      if (dp.seat === "Alice") (answered ? after : before).push(...o);
+      let pick = o.includes("pass") ? "pass" : o[0]!;
+      if (!deflection && dp.seat === "Bob") {
+        const d = o.find((x) => x.startsWith("play:Deflection:basic:W"));
+        if (d) [pick, deflection] = [d, true];
+      } else if (deflection && !answered && dp.seat === "Alice") {
+        answered = true;
+        const sup = o.find((x) => x.startsWith("play:Approximation of Loyalty:superior:V1"));
+        if (cancel && sup) pick = sup;
+        after.push(...o); // the answer itself is asked "after" Deflection
+      }
+      runTrace(engine, [[dp.seat, pick]]);
+    }
+    expect(deflection).toBe(true);
+    return { before, after, engine };
+  }
+
+  it("superior: cancels a reaction played by a capacity-6-or-less vampire", () => {
+    const state = table();
+    const { before, after } = deflected(state, true);
+    expect(after).toContain("play:Approximation of Loyalty:superior:V1:ax1");
+    expect(state.eventLog.some((e) => e.type === "CardCanceled" && e.cardId === "d1")).toBe(true);
+    // Deflection never redirected the bleed: it lands on Bob, not Carol.
+    expect(state.seats[1]!.pool).toBeLessThan(10);
+    expect(state.seats[2]!.pool).toBe(10);
+    // "No more action modifiers can be played on this action": Conditioning
+    // was offered before the cancel and never after it.
+    expect(before.some((i) => i.startsWith("play:Conditioning"))).toBe(true);
+    const afterCancel = after.slice(after.indexOf("play:Approximation of Loyalty:superior:V1:ax1") + 1);
+    expect(afterCancel.some((i) => i.startsWith("play:Conditioning"))).toBe(false);
+  });
+
+  it("…and declining the cancel lets Deflection redirect the bleed — the control", () => {
+    const state = table();
+    deflected(state, false);
+    expect(state.eventLog.some((e) => e.type === "CardCanceled" && e.cardId === "d1")).toBe(false);
+    expect(state.seats[1]!.pool).toBe(10);
+    expect(state.seats[2]!.pool).toBeLessThan(10);
+  });
+
+  it("superior: not offered against a capacity-7 vampire's reaction", () => {
+    const state = table();
+    must(state, "W").capacity = 7;
+    const { after } = deflected(state, true);
+    expect(after.some((i) => i.startsWith("play:Approximation of Loyalty:superior"))).toBe(false);
+  });
+
+  it("superior: not offered with basic Presence only", () => {
+    const state = table({ disciplines: { pre: "basic", dom: "basic" } });
+    const { after } = deflected(state, true);
+    expect(after.some((i) => i.startsWith("play:Approximation of Loyalty:superior"))).toBe(false);
+  });
+});
+
+// ---------------------------------------------------------------------------
+// Found by the fuzz in this wave: a forced block on a minion that left play
+// ---------------------------------------------------------------------------
+
+describe("REGRESSION (fuzz seed 9, 0.11.73): an unlock-and-block whose minion is gone", () => {
+  it("simply does not happen, rather than throwing", () => {
+    // Procurer paid its last life for Eluding the Arms of Morpheus and
+    // burned before the queued block began; `startAutoBlock` used the
+    // non-total `getMinion`. Queued by hand: the block is owed to a minion
+    // that is no longer in play.
+    const state = threeSeatGame();
+    const engine = new VtesEngine(state, testRegistry);
+    runTrace(engine, [["Alice", "bleed:V1"]]);
+    const af = state.frames.find((f) => f.kind === "action");
+    if (af?.kind !== "action") throw new Error("fixture: no action");
+    for (let i = 0; i < 6 && af.step !== "A"; i++) runTrace(engine, [[engine.decision()!.seat, "pass"]]);
+    expect(af.step).toBe("A");
+    af.pendingAutoBlock = { minion: "GONE", interceptBonus: 0 };
+    expect(() => engine.decision()).not.toThrow();
+    expect(af.pendingAutoBlock).toBeUndefined();
+    expect(state.frames.some((f) => f.kind === "action")).toBe(true);
+  });
+});
+
+// ---------------------------------------------------------------------------
+// Martinelli's Ring
+// ---------------------------------------------------------------------------
+
+describe("Martinelli's Ring", () => {
+  it("a Malkavian bearer cannot employ Childling Muse; one without the Ring can", () => {
+    const state = threeSeatGame();
+    const v1 = state.seats[0]!.minions[0]!;
+    v1.clan = "Malkavian";
+    state.seats[0]!.hand.push({ id: "cm1", name: "Childling Muse" });
+    const before = new VtesEngine(state, testRegistry);
+    expect(ids(before).some((o) => o.startsWith("play:Childling Muse"))).toBe(true);
+    onMinion(v1, "ring1", "Martinelli's Ring");
+    const after = new VtesEngine(state, testRegistry);
+    expect(ids(after).some((o) => o.startsWith("play:Childling Muse"))).toBe(false);
+  });
+
+  it("burns a barred card already on the bearer when the Ring arrives, and keeps the rest", () => {
+    const state = threeSeatGame();
+    const v1 = state.seats[0]!.minions[0]!;
+    v1.clan = "Malkavian";
+    v1.blood = 4;
+    onMinion(v1, "cm1", "Childling Muse");
+    onMinion(v1, "ga1", "Tasha Morgan"); // requires nothing: stays
+    state.seats[0]!.hand.push({ id: "ring1", name: "Martinelli's Ring" });
+    const engine = new VtesEngine(state, testRegistry);
+    const play = ids(engine).find((i) => i.startsWith("play:Martinelli's Ring"));
+    expect(play).toBeDefined();
+    runTrace(engine, [["Alice", play!]]);
+    for (let i = 0; i < 40 && !v1.attached.some((p) => p.card.id === "ring1"); i++) {
+      const o = ids(engine);
+      runTrace(engine, [[engine.decision()!.seat, o.find((x) => x === "pass") ?? o[0]!]]);
+    }
+    const on = v1.attached.map((p) => p.card.id);
+    expect(on).toContain("ring1");
+    expect(on).not.toContain("cm1");
+    expect(on).toContain("ga1");
+    expect(state.eventLog.some((e) => e.type === "PermanentBurned" && e.cardId === "cm1")).toBe(true);
+  });
+
+  it("a rush from Muddled Vampire Hunter cannot target the bearer; it can target another", () => {
+    const state = threeSeatGame();
+    const alice = state.seats[0]!;
+    const hunter = makeAlly("mvh1", "Alice", 1, { name: "Muddled Vampire Hunter" });
+    onMinion(hunter, "mvh1", "Muddled Vampire Hunter");
+    alice.minions.push(hunter);
+    const rush = (engine: VtesEngine) =>
+      ids(engine).filter((i) => i.startsWith("act:Muddled Vampire Hunter:mvh1:"));
+    expect(rush(new VtesEngine(state, testRegistry))).toContain("act:Muddled Vampire Hunter:mvh1:W");
+    onMinion(must(state, "W"), "ring1", "Martinelli's Ring");
+    const after = rush(new VtesEngine(state, testRegistry));
+    expect(after).not.toContain("act:Muddled Vampire Hunter:mvh1:W");
+    expect(after).toContain("act:Muddled Vampire Hunter:mvh1:M");
+  });
+
+  it("every pool card the Ring can bar is one this file has checked", () => {
+    // Pinned on purpose: a new card requiring Malkavian, Malkavian
+    // antitribu, Dementation or Serpentis must be read against the Ring
+    // before it joins the pool. Masters are not here: a clan icon on a
+    // master is not a requirement (p. 10). Read off the REGISTRY, the
+    // printed icon, not the spec: a spec can forget its icon.
+    const barred = new Set(["Malkavian", "Malkavian antitribu"]);
+    const found = Object.values(registry.entries)
+      .map((e) => e.card as { kind: string; name: string; types: string[]; clans?: string[]; disciplines?: string[] })
+      .filter((c) => c.kind === "library" && !c.types.includes("Master"))
+      .filter(
+        (c) =>
+          (c.clans ?? []).some((k) => barred.has(k)) ||
+          (c.disciplines ?? []).some((d) => /^(dem|ser)$/i.test(d)),
+      )
+      .map((c) => c.name)
+      .sort();
+    expect(found).toEqual([
+      "Childling Muse", // employ gate and arrival burn, tested above
+      "Malkavian Rider Clause", // a reaction on a referendum: no minion target
+      "Muddled Vampire Hunter", // rush gate, tested above
+      "Walk through Arcadia", // Malkavian antitribu: no such vampire in the pool
+    ]);
+  });
+});

@@ -1349,6 +1349,17 @@ function fourSeatGame(seed: number): GameState {
     "Armor of Vitality",
     "Beretta 9mm",
     "Beretta 9mm",
+    // Wave 121: votes and elders. National Guard Support needs a titled
+    // caller; Esgrima moves to the predator every discard phase.
+    "Honor the Elders",
+    "National Guard Support",
+    "Esgrima",
+    // Wave 122: Approximation of Loyalty bars a blocker as the action is
+    // announced and cancels a reaction inside its as-played window, then
+    // closes the action to modifiers; Martinelli's Ring burns what it bars
+    // as it arrives.
+    "Approximation of Loyalty",
+    "Martinelli's Ring",
     // One each round (tranche 3 wave 44). Death Seeker acts inside ANOTHER
     // card's as-played window, which is the one window the fuzz could
     // previously only ever reach with a strike card.

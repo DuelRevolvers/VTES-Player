@@ -40,6 +40,12 @@ and their tests, and `supported.test.ts` pins `supported.json` to
 `implementedIds` exactly. **That is the owner's call, flagged in the
 report; nothing here decided it.**
 
+**Seventeen since 0.11.74.** Three action modifiers had a clan icon their
+specs did not require, and enforcing it (p. 10) made them inert too:
+Innocent Bystander (Ventrue antitribu), Uncontrolled Impulse (Ishtarri)
+and Walk through Arcadia (Malkavian antitribu)
+(`keepers-of-tradition-design.md` §4.3).
+
 Sixty-eight scenario tests went red when the gate landed and every one
 was a fixture minion with no clan playing a card that prints one. Where a
 helper takes the card name, the fixture now reads the clan off the

@@ -1,5 +1,5 @@
 {
- "fetchedAt": "2026-11-25T18:20:26.631Z",
+ "fetchedAt": "2026-11-25T22:49:08.810Z",
  "pool": [
   "Fifth Edition",
   "Fifth Edition (Anarch)",
@@ -667,6 +667,32 @@
     "sets": [
      "Fifth Edition",
      "New Blood"
+    ]
+   },
+   "supported": true
+  },
+  "100078": {
+   "card": {
+    "kind": "library",
+    "id": 100078,
+    "name": "Approximation of Loyalty",
+    "types": [
+     "Action Modifier"
+    ],
+    "clans": [],
+    "disciplines": [
+     "pre"
+    ],
+    "poolCost": null,
+    "bloodCost": 1,
+    "cardText": "Requires a vampire with capacity 7 or more.\n[pre] Only usable as the action is announced. Choose a vampire with capacity 6 or less or an ally. That minion cannot block this action.\n[PRE] Cancel a reaction card played by a vampire with capacity 6 or less or an ally as it is played (no cost is paid). No more action modifiers can be played on this action.",
+    "burnOption": false,
+    "image": "https://static.krcg.org/card/approximationofloyalty.jpg",
+    "sets": [
+     "Gehenna",
+     "Kindred Most Wanted",
+     "Lords of the Night",
+     "Keepers of Tradition"
     ]
    },
    "supported": true
@@ -5733,6 +5759,28 @@
    },
    "supported": true
   },
+  "100662": {
+   "card": {
+    "kind": "library",
+    "id": 100662,
+    "name": "Esgrima",
+    "types": [
+     "Master"
+    ],
+    "clans": [],
+    "disciplines": [],
+    "poolCost": null,
+    "bloodCost": null,
+    "cardText": "Master: unique trifle.\nPut this card in play. Lock during the referendum of a political action to give 3 additional votes to a vampire with a capacity above 6. During your discard phase, your predator takes control of Esgrima.",
+    "burnOption": false,
+    "image": "https://static.krcg.org/card/esgrima.jpg",
+    "sets": [
+     "Gehenna",
+     "Keepers of Tradition"
+    ]
+   },
+   "supported": true
+  },
   "100664": {
    "card": {
     "kind": "library",
@@ -8028,6 +8076,30 @@
    },
    "supported": true
   },
+  "100933": {
+   "card": {
+    "kind": "library",
+    "id": 100933,
+    "name": "Honor the Elders",
+    "types": [
+     "Political Action"
+    ],
+    "clans": [],
+    "disciplines": [],
+    "poolCost": null,
+    "bloodCost": null,
+    "cardText": "Successful referendum means each ready vampire with capacity of 8 or more gains 1 blood from the blood bank, and each vampire with capacity of 8 or more in any uncontrolled region gains 1 blood from the blood bank.",
+    "burnOption": false,
+    "image": "https://static.krcg.org/card/honortheelders.jpg",
+    "sets": [
+     "Final Nights",
+     "Kindred Most Wanted",
+     "Third Edition",
+     "Keepers of Tradition"
+    ]
+   },
+   "supported": true
+  },
   "100936": {
    "card": {
     "kind": "library",
@@ -10014,6 +10086,29 @@
    },
    "supported": true
   },
+  "101174": {
+   "card": {
+    "kind": "library",
+    "id": 101174,
+    "name": "Martinelli's Ring",
+    "types": [
+     "Equipment"
+    ],
+    "clans": [],
+    "disciplines": [],
+    "poolCost": null,
+    "bloodCost": null,
+    "cardText": "Unique.\nThe bearer cannot have or be the target of cards requiring Malkavian, Malkavian antitribu, Dementation [dem] or Serpentis [ser] (any of these are burned).",
+    "burnOption": false,
+    "image": "https://static.krcg.org/card/martinellisring.jpg",
+    "sets": [
+     "Third Edition",
+     "Keepers of Tradition",
+     "Print on Demand"
+    ]
+   },
+   "supported": true
+  },
   "101175": {
    "card": {
     "kind": "library",
@@ -10787,6 +10882,28 @@
     "sets": [
      "Lords of the Night",
      "Echoes of Gehenna"
+    ]
+   },
+   "supported": true
+  },
+  "101266": {
+   "card": {
+    "kind": "library",
+    "id": 101266,
+    "name": "National Guard Support",
+    "types": [
+     "Political Action"
+    ],
+    "clans": [],
+    "disciplines": [],
+    "poolCost": null,
+    "bloodCost": null,
+    "cardText": "Requires a titled vampire.\nYou may not play this card if another National Guard Support is in play. If this referendum is successful, put this card in play. Minions get -1 stealth on directed actions. During your unlock phase, put a counter on this card. Any vampire can call a referendum to burn this card as a +1 stealth political action; in that referendum, each counter represents a vote in favor of burning the card.",
+    "burnOption": false,
+    "image": "https://static.krcg.org/card/nationalguardsupport.jpg",
+    "sets": [
+     "Final Nights",
+     "Keepers of Tradition"
     ]
    },
    "supported": true
@@ -22320,6 +22437,32 @@
    },
    "supported": true
   },
+  "200550": {
+   "card": {
+    "kind": "crypt",
+    "id": 200550,
+    "name": "Gustav Breidenstein (G4)",
+    "clan": "Ventrue",
+    "capacity": 10,
+    "group": 4,
+    "disciplines": {
+     "Aus": "basic",
+     "Cel": "basic",
+     "Pot": "basic",
+     "Dom": "superior",
+     "For": "superior",
+     "Pre": "superior"
+    },
+    "cardText": "Camarilla Prince of Berlin: Gustav can lock during the polling step of any referendum to get +5 votes. +1 bleed.",
+    "advanced": false,
+    "image": "https://static.krcg.org/card/gustavbreidensteing4.jpg",
+    "sets": [
+     "Keepers of Tradition Reprint",
+     "Keepers of Tradition"
+    ]
+   },
+   "supported": true
+  },
   "200555": {
    "card": {
     "kind": "crypt",
@@ -22366,6 +22509,32 @@
     ]
    },
    "supported": false
+  },
+  "200568": {
+   "card": {
+    "kind": "crypt",
+    "id": 200568,
+    "name": "Hardestadt (G4)",
+    "clan": "Ventrue",
+    "capacity": 11,
+    "group": 4,
+    "disciplines": {
+     "Cel": "basic",
+     "Pro": "basic",
+     "Dom": "superior",
+     "For": "superior",
+     "Pot": "superior",
+     "Pre": "superior"
+    },
+    "cardText": "Camarilla Ventrue Inner Circle: Any vampire contesting Hardestadt's title must yield during their unlock phase. +1 bleed. +2 strength.",
+    "advanced": false,
+    "image": "https://static.krcg.org/card/hardestadtg4.jpg",
+    "sets": [
+     "Keepers of Tradition Reprint",
+     "Keepers of Tradition"
+    ]
+   },
+   "supported": true
   },
   "200571": {
    "card": {
@@ -22479,6 +22648,30 @@
      "Keepers of Tradition Reprint",
      "Keepers of Tradition",
      "First Blood"
+    ]
+   },
+   "supported": true
+  },
+  "200713": {
+   "card": {
+    "kind": "crypt",
+    "id": 200713,
+    "name": "Johannes Castelein (G4)",
+    "clan": "Ventrue",
+    "capacity": 9,
+    "group": 4,
+    "disciplines": {
+     "Dem": "superior",
+     "Dom": "superior",
+     "For": "superior",
+     "Pre": "superior"
+    },
+    "cardText": "Camarilla Prince of Amsterdam: If a political action card Johannes plays or a referendum he calls is canceled, the Methuselah canceling it burns 2 pool.",
+    "advanced": false,
+    "image": "https://static.krcg.org/card/johannescasteleing4.jpg",
+    "sets": [
+     "Keepers of Tradition Reprint",
+     "Keepers of Tradition"
     ]
    },
    "supported": true
@@ -22853,6 +23046,31 @@
      "Gehenna",
      "Heirs to the Blood",
      "First Blood"
+    ]
+   },
+   "supported": true
+  },
+  "201151": {
+   "card": {
+    "kind": "crypt",
+    "id": 201151,
+    "name": "Rafael de Corazon (G4)",
+    "clan": "Toreador",
+    "capacity": 11,
+    "group": 4,
+    "disciplines": {
+     "Aus": "superior",
+     "Cel": "superior",
+     "Dom": "superior",
+     "Obf": "superior",
+     "Pre": "superior"
+    },
+    "cardText": "Camarilla Toreador Inner Circle: Any vampire contesting Rafael's title must yield during their unlock phase. +2 bleed.",
+    "advanced": false,
+    "image": "https://static.krcg.org/card/rafaeldecorazong4.jpg",
+    "sets": [
+     "Keepers of Tradition Reprint",
+     "Keepers of Tradition"
     ]
    },
    "supported": true
@@ -32953,6 +33171,306 @@
     {
      "id": 201438,
      "copies": 1
+    }
+   ]
+  },
+  {
+   "set": "Keepers of Tradition",
+   "name": "Toreador",
+   "cards": [
+    {
+     "id": 100078,
+     "copies": 4
+    },
+    {
+     "id": 100114,
+     "copies": 1
+    },
+    {
+     "id": 100152,
+     "copies": 5
+    },
+    {
+     "id": 100243,
+     "copies": 1
+    },
+    {
+     "id": 100312,
+     "copies": 1
+    },
+    {
+     "id": 100392,
+     "copies": 2
+    },
+    {
+     "id": 100419,
+     "copies": 2
+    },
+    {
+     "id": 100450,
+     "copies": 4
+    },
+    {
+     "id": 100529,
+     "copies": 3
+    },
+    {
+     "id": 100598,
+     "copies": 3
+    },
+    {
+     "id": 100652,
+     "copies": 1
+    },
+    {
+     "id": 100698,
+     "copies": 2
+    },
+    {
+     "id": 101007,
+     "copies": 2
+    },
+    {
+     "id": 101014,
+     "copies": 1
+    },
+    {
+     "id": 101056,
+     "copies": 4
+    },
+    {
+     "id": 101168,
+     "copies": 1
+    },
+    {
+     "id": 101221,
+     "copies": 4
+    },
+    {
+     "id": 101321,
+     "copies": 2
+    },
+    {
+     "id": 101462,
+     "copies": 1
+    },
+    {
+     "id": 101472,
+     "copies": 1
+    },
+    {
+     "id": 101480,
+     "copies": 1
+    },
+    {
+     "id": 101507,
+     "copies": 3
+    },
+    {
+     "id": 101513,
+     "copies": 6
+    },
+    {
+     "id": 101523,
+     "copies": 6
+    },
+    {
+     "id": 101536,
+     "copies": 1
+    },
+    {
+     "id": 101816,
+     "copies": 3
+    },
+    {
+     "id": 101907,
+     "copies": 3
+    },
+    {
+     "id": 101945,
+     "copies": 3
+    },
+    {
+     "id": 101949,
+     "copies": 4
+    },
+    {
+     "id": 102113,
+     "copies": 2
+    },
+    {
+     "id": 200427,
+     "copies": 2
+    },
+    {
+     "id": 200441,
+     "copies": 2
+    },
+    {
+     "id": 200763,
+     "copies": 2
+    },
+    {
+     "id": 201151,
+     "copies": 2
+    },
+    {
+     "id": 201254,
+     "copies": 2
+    },
+    {
+     "id": 201366,
+     "copies": 2
+    }
+   ]
+  },
+  {
+   "set": "Keepers of Tradition",
+   "name": "Ventrue",
+   "cards": [
+    {
+     "id": 100089,
+     "copies": 4
+    },
+    {
+     "id": 100112,
+     "copies": 3
+    },
+    {
+     "id": 100289,
+     "copies": 3
+    },
+    {
+     "id": 100401,
+     "copies": 5
+    },
+    {
+     "id": 100572,
+     "copies": 1
+    },
+    {
+     "id": 100573,
+     "copies": 1
+    },
+    {
+     "id": 100662,
+     "copies": 2
+    },
+    {
+     "id": 100774,
+     "copies": 1
+    },
+    {
+     "id": 100782,
+     "copies": 3
+    },
+    {
+     "id": 100788,
+     "copies": 3
+    },
+    {
+     "id": 100842,
+     "copies": 1
+    },
+    {
+     "id": 100900,
+     "copies": 2
+    },
+    {
+     "id": 100933,
+     "copies": 5
+    },
+    {
+     "id": 100993,
+     "copies": 2
+    },
+    {
+     "id": 101056,
+     "copies": 6
+    },
+    {
+     "id": 101144,
+     "copies": 4
+    },
+    {
+     "id": 101174,
+     "copies": 1
+    },
+    {
+     "id": 101256,
+     "copies": 5
+    },
+    {
+     "id": 101266,
+     "copies": 2
+    },
+    {
+     "id": 101439,
+     "copies": 1
+    },
+    {
+     "id": 101449,
+     "copies": 1
+    },
+    {
+     "id": 101465,
+     "copies": 1
+    },
+    {
+     "id": 101480,
+     "copies": 1
+    },
+    {
+     "id": 101591,
+     "copies": 1
+    },
+    {
+     "id": 101706,
+     "copies": 3
+    },
+    {
+     "id": 101712,
+     "copies": 4
+    },
+    {
+     "id": 101817,
+     "copies": 6
+    },
+    {
+     "id": 101820,
+     "copies": 1
+    },
+    {
+     "id": 101841,
+     "copies": 2
+    },
+    {
+     "id": 102113,
+     "copies": 2
+    },
+    {
+     "id": 200530,
+     "copies": 2
+    },
+    {
+     "id": 200550,
+     "copies": 2
+    },
+    {
+     "id": 200568,
+     "copies": 2
+    },
+    {
+     "id": 200660,
+     "copies": 2
+    },
+    {
+     "id": 200707,
+     "copies": 2
+    },
+    {
+     "id": 200713,
+     "copies": 2
     }
    ]
   },

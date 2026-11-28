@@ -112,8 +112,9 @@ asserted over the whole registry by `tests/cards/no-partial-cards.test.ts`.
 - **Crypt: V5 plus the opened clans.** Some print an ability and have an implementation;
   the rest print none and need none. Both kinds are whole; there is no
   third kind.
-- **Fourteen library cards are whole-but-inert** (wave 45): their printed
-  clan icon names a clan no V5 vampire has. §0 says inert cards leave the
+- **Seventeen library cards are whole-but-inert** (fourteen from wave 45,
+  three from 0.11.74): their printed clan icon names a clan no vampire in
+  the pool has. §0 says inert cards leave the
   pool; pulling them means pulling their specs and tests, so it waits on
   the owner's word (`docs/plain-allies-design.md` §0). They cost nothing
   the day §7 opens their clans.
@@ -137,7 +138,7 @@ ever `.click()`s a button already on screen. The menu's Profile button is
 now **Settings** (tabs Profile / Bots / Controls); the table's Settings
 dialog has General / Controls.
 
-**Green baseline: 337 test files, 3874 tests**, with `npm run typecheck`,
+**Green baseline: 341 test files, 3957 tests**, with `npm run typecheck`,
 `vite build` and `npm run simulate` all clean. If a fresh session sees
 fewer, something regressed.
 
@@ -146,6 +147,13 @@ fewer, something regressed.
 table rewrites every turn, loadable from there or from a `.json` file. A
 save records **which seats were bots** (`SavedGame.botSeats`) **and how
 each one was playing** (`botPlaystyles`, added 2026-09-19).
+
+**Backups and autosave** landed 0.11.75 (`docs/backup-design.md`): Settings
+→ Backup downloads/loads one file holding **every `vtes-` localStorage key**
+(by prefix — a new store must use it; `tests/ui/backup.test.ts` enforces
+it), and autosaves it to a chosen file every N minutes on Chrome/Edge. A
+browser cannot be asked whether it was cleared; §3 lists the three signals
+it does have.
 
 **The DECK BUILDER** landed 0.11.07 (`docs/deck-builder-design.md`): a
 fourth menu item that now owns the deck library and the importer (moved
@@ -1008,7 +1016,13 @@ minion, `PermanentSetAside`, the one-direction vote bar; §0 is the
 owner's ready-only ruling for vampire abilities),
 first-blood-toreador (wave 119, 0.11.69: a block bar on a whole seat, a
 cancel paid by the blocking minion, `titleContestBloodCost`; §0.1 is the
-card's-own-word ruling).
+card's-own-word ruling),
+keepers-of-tradition (bundle A, waves 120–122; wave 120 built 0.11.70:
+`barsFrenzyCards`, `queueRematch`, `fromMeleeWeapon`,
+`pairedWithAnother`; wave 121 built 0.11.71: `unownedVotes`, the
+canceller on a cancel, `refPutInPlay` passing auras; wave 122 built
+0.11.73: `forcesTitleYield`, `bearerBarsCard` and `burnBarredCards`,
+`modifiersClosed`; both decks at 100%).
 
 **Politics:** table-pool-swings, justicars, table-referendums,
 referendum-blood, referendum-riders, crusades, fee-stake,
@@ -1047,7 +1061,7 @@ ai-vote-scoring, ai-referendum-terms, ai-vote-economy, ai-combat-range,
 ai-block-action-value, ai-answer-choice, ai-vote-search-horizon,
 ai-ash-heap-reading, ai-playstyles, ai-pool-preservation.
 
-**UI, net and shipping:** deck-builder, debug-ui, shell, saved-games, lobby,
+**UI, net and shipping:** deck-builder, debug-ui, shell, saved-games, backup, lobby,
 lobby-rework-2026-09-06, multiplayer, deck-import, fresh-game, game-log,
 futile-options, playtest-2026-09-05, table-ux-2026-09-11, table-ux-2026-09-18,
 table-ux-2026-09-20, pass-timeout, play-menu-steps, pages,

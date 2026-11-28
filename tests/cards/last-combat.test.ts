@@ -225,6 +225,28 @@ describe("Taste of Vitae (101945)", () => {
     expect(cf.damageTakenThisRound[foeSide]).toBe(2);
     expect(cf.bloodLostThisRound?.[foeSide]).toBe(1);
   });
+
+  it("NEGATIVE SPACE: an ALLY in combat cannot play it, a vampire can (0.11.74)", () => {
+    // "A VAMPIRE can play only one Taste of Vitae": no Discipline, so no
+    // ally plays it as a vampire [LSJ 20060409]. The vampire run is the
+    // positive control: the same combat, the same walk, only `kind` differs.
+    for (const kind of ["vampire", "ally"] as const) {
+      const { state, engine } = intoCombat([["Bob", "Taste of Vitae"]], {}, (s) => {
+        find(s, "M").kind = kind;
+      });
+      let offered = false;
+      for (let i = 0; i < 120 && combat(state); i++) {
+        const dp = engine.decision();
+        if (!dp) break;
+        if (dp.seat === "Bob" && dp.options.some((o) => o.id.startsWith("play:Taste of Vitae"))) {
+          offered = true;
+          break;
+        }
+        runTrace(engine, [[dp.seat, (dp.options.find((o) => o.id === "pass") ?? dp.options[0]!).id]]);
+      }
+      expect(offered, kind).toBe(kind === "vampire");
+    }
+  });
 });
 
 describe("Hunger of Marduk (102227)", () => {
