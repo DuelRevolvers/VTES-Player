@@ -1801,6 +1801,19 @@ button.pile.opens:hover { border-color: var(--gold); color: var(--gold); }
   margin-top: 8px; border-left: 2px solid var(--gold); padding-left: 8px;
 }
 .dboffdisc .dbcaution { border: none; padding-left: 0; margin: 0 0 4px; }
+
+/* --- the deck advisor: its own colour, never red or gold ------------- */
+.dbswitches { gap: 16px; margin: 0 0 8px; }
+.dbswitch { display: flex; align-items: center; gap: 6px; cursor: pointer; }
+.dbadvice {
+  margin-top: 10px; border-left: 2px solid #6fa8c8; padding-left: 8px;
+}
+.dbadvicehead { color: #6fa8c8; font-weight: 600; margin-bottom: 4px; }
+.dbtip { margin: 6px 0; }
+.dbtip > p { margin: 0; }
+.dbtip details summary { cursor: pointer; color: #6fa8c8; font-size: 0.9em; }
+.dbtip details .note { margin: 4px 0 0; }
+.dbtip .dbtipclose { margin-left: 6px; font-size: 0.85em; }
 .dboffdisc .note { margin: 0 0 8px; }
 
 /* --- a deck's own cards, as scans ------------------------------------- */

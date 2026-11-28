@@ -1,0 +1,133 @@
+{
+  "sources": {
+    "codex-deck-building": {
+      "title": "Codex of the Damned: Deck building",
+      "url": "https://codex-of-the-damned.org/en/strategy/deck-building.html"
+    },
+    "codex-archetypes": {
+      "title": "Codex of the Damned: Archetype categories",
+      "url": "https://codex-of-the-damned.org/en/strategy/archetype-categories.html"
+    },
+    "vekn-first-deck": {
+      "title": "VEKN: How do I build my first deck?",
+      "url": "https://www.vekn.net/what-is-v-tes/349-6-how-do-i-build-my-first-deck"
+    },
+    "precons": {
+      "title": "This platform's full precons, measured",
+      "url": null
+    }
+  },
+  "rules": [
+    {
+      "id": "masters-many",
+      "topic": "masters",
+      "needs": { "library": 40 },
+      "when": [
+        { "measure": "masterShare", "above": 0.2 },
+        { "measure": "masters", "above": 15 }
+      ],
+      "say": "Your library has {m:masters} masters ({m:masterShare}). That's more than the usual range.",
+      "why": "Masters don't oust anyone, and you can usually play only one a turn. VEKN suggests 20% of the library or less. Codex suggests 12 to 15. The {decks} {normSource} run {n:masters.min} to {n:masters.max}.",
+      "sources": ["vekn-first-deck", "codex-deck-building", "precons"]
+    },
+    {
+      "id": "masters-few",
+      "topic": "masters",
+      "needs": { "library": 60 },
+      "when": [{ "measure": "masters", "below": { "norm": "masters.min", "fallback": 9 } }],
+      "say": "Your library has only {m:masters} masters. Consider a few more, for pool and blood.",
+      "why": "Many economy cards are masters, such as Blood Doll and Vessel, which VEKN recommends. Codex suggests 12 to 15. VEKN suggests no more than 20% of the library. The {decks} {normSource} run {n:masters.min} to {n:masters.max}.",
+      "sources": ["codex-deck-building", "vekn-first-deck", "precons"]
+    },
+    {
+      "id": "trifles-many",
+      "topic": "masters",
+      "needs": { "library": 40 },
+      "when": [{ "measure": "trifles", "above": 7 }],
+      "say": "Your library has {m:trifles} trifle masters, more than the usual few.",
+      "why": "Codex suggests 12 to 15 masters plus up to 6 or 7 trifles. The {decks} {normSource} run {n:trifles.min} to {n:trifles.max} trifles.",
+      "sources": ["codex-deck-building", "precons"]
+    },
+    {
+      "id": "library-large",
+      "topic": "size",
+      "needs": { "library": 86 },
+      "when": [{ "measure": "librarySize", "above": 85 }],
+      "say": "A {m:librarySize}-card library cycles slowly. Consider trimming it to 80 or 85.",
+      "why": "VEKN says a 90-card library is rarely a good idea and suggests 85 or 80 if it struggles. Codex estimates that a 60-card library gets through about 5 cards a turn over 12 turns, and a 90-card library about 7 or 8, so the cards you most want turn up less often.",
+      "sources": ["vekn-first-deck", "codex-deck-building"]
+    },
+    {
+      "id": "capacity-high",
+      "topic": "crypt",
+      "needs": { "crypt": 12 },
+      "when": [{ "measure": "avgCapacity", "above": { "norm": "avgCapacity.max", "fallback": 7.7 } }],
+      "say": "Your crypt averages {m:avgCapacity} capacity, heavier than any precon.",
+      "why": "A vampire costs pool equal to its capacity to bring into play, so a heavy crypt starts slowly and spends pool you also need to survive. The {decks} {normSource} average {n:avgCapacity.min} to {n:avgCapacity.max}.",
+      "sources": ["precons"]
+    },
+    {
+      "id": "capacity-low",
+      "topic": "crypt",
+      "needs": { "crypt": 12 },
+      "when": [{ "measure": "avgCapacity", "below": { "norm": "avgCapacity.min", "fallback": 4.8 } }],
+      "say": "Your crypt averages {m:avgCapacity} capacity, lighter than any precon.",
+      "why": "Small vampires come out fast and cheap, but carry fewer disciplines and less blood to spend. That suits some plans and not others. The {decks} {normSource} average {n:avgCapacity.min} to {n:avgCapacity.max}.",
+      "sources": ["precons"]
+    },
+    {
+      "id": "star-copies",
+      "topic": "crypt",
+      "needs": { "crypt": 12 },
+      "when": [{ "measure": "maxCryptCopies", "below": 2 }],
+      "say": "Every vampire in your crypt is a single copy. Consider more copies of the ones your plan relies on.",
+      "why": "Codex suggests 4 or more copies of a star vampire, 3 of a strong one, 2 of an efficient one and 1 for support. More copies make it likelier that the vampires you built around turn up.",
+      "sources": ["codex-deck-building"]
+    },
+    {
+      "id": "thin-discipline",
+      "topic": "crypt",
+      "needs": { "crypt": 8, "library": 20 },
+      "check": "thinDiscipline",
+      "say": "{demand} library cards need {discipline}, but only {supply} of your {crypt} crypt cards have it.",
+      "why": "Your first four crypt cards have no {discipline} vampire {odds} of the time, which is exact for this crypt. VEKN suggests balancing discipline cards against the vampires who can play them.",
+      "sources": ["vekn-first-deck", "codex-deck-building"]
+    },
+    {
+      "id": "no-payload",
+      "topic": "payload",
+      "needs": { "library": 40 },
+      "when": [{ "measure": "payloadShare", "below": 0.07 }],
+      "say": "Few cards here look like a way to oust your prey.",
+      "why": "Codex lists the payload first of its four pillars: how the deck takes pool from its prey, by bleeding, voting or combat. Under 7% of the library is what Codex calls tactical: about {hand:payloadShare} of these cards in a 7-card hand. This reads the card text, so it can miss a plan it doesn't recognise.",
+      "sources": ["codex-deck-building", "vekn-first-deck"]
+    },
+    {
+      "id": "no-defence",
+      "topic": "defence",
+      "needs": { "library": 40 },
+      "when": [{ "measure": "defenceShare", "below": 0.07 }],
+      "say": "Only {m:defenceShare} of your library defends you: reactions, intercept or wakes.",
+      "why": "Defence is one of Codex's four pillars. A share under 7%, which Codex calls tactical, means about {hand:defenceShare} of these cards in a 7-card hand. The {decks} {normSource} run {n:defenceShare.min} to {n:defenceShare.max}.",
+      "sources": ["codex-deck-building", "precons"]
+    },
+    {
+      "id": "no-combat-management",
+      "topic": "defence",
+      "needs": { "library": 40 },
+      "when": [{ "measure": "combatShare", "below": 0.07 }],
+      "say": "Only {m:combatShare} of your library helps in combat: dodges, maneuvers, presses or damage prevention.",
+      "why": "Combat management is one of Codex's four pillars: what you do when someone hits you. A share under 7% means about {hand:combatShare} of these cards in a 7-card hand. The {decks} {normSource} run {n:combatShare.min} to {n:combatShare.max}.",
+      "sources": ["codex-deck-building", "precons"]
+    },
+    {
+      "id": "no-pool-recovery",
+      "topic": "masters",
+      "needs": { "library": 40 },
+      "when": [{ "measure": "poolRecovery", "below": 1 }],
+      "say": "Nothing here seems to put blood back in your pool.",
+      "why": "VEKN suggests cards that move blood from your minions to your pool, such as Blood Doll, Vessel or Minion Tap. This reads the card text, so it can miss a card that does it in other words.",
+      "sources": ["vekn-first-deck"]
+    }
+  ]
+}

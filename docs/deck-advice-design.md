@@ -507,6 +507,13 @@ lands green on all four checks.
 1. **The advisor with no outside data.** Measures, exact odds, about 15
    to 25 hand-written tips citing VEKN, Codex and the rulebook, and norms
    built from the precons. The new panel. Needs no licence answer.
+   **BUILT 0.11.76:** 12 tips, 13 measures, one check (thin
+   discipline), the archetype guess, substitutes for undealable cards in
+   the deck, and the **Tips** switch. Norms from the 21 full precons.
+   Two findings while building: V5 text says "to their pool" where
+   older text says "to your pool", so the first pool marker missed Blood
+   Doll and Vessel and told 6 precons they had no economy; and no tip
+   may fire on every precon, which a test now pins.
 2. **The guided tutorial**, on top of the phase 1 rules: the step bar and
    the lesson text.
 3. **TWDA norms**, once decision 2 is answered: the fetch, the build
@@ -559,6 +566,8 @@ rather than holding a deck to the wrong archetype's numbers.
 
 ## §9 Decisions for the owner
 
+**Answered 2026-11-28: see §9.1.**
+
 1. **Is the hybrid the right direction?** Hand-written rules plus mined
    norms plus exact odds, with bot simulation kept offline and a language
    model ruled out. *Recommended: yes.*
@@ -588,6 +597,74 @@ rather than holding a deck to the wrong archetype's numbers.
    masters or less; Codex says 12 to 15; the precons run 9 to 16.
    *Recommended: show the range and name each source, rather than picking
    one silently.*
+
+---
+
+## §9.1 The owner's answers (2026-11-28)
+
+1. **Yes**, all three layers.
+2. **Use what is best for the platform.** The platform is personal use
+   only and never monetized. Reading taken: ship **statistics only, with
+   credit** (option b). That is also the best design on its own merits: a
+   statistic is smaller than a deck list and names no player.
+3. **All decks count, whatever their age.** And where age causes a
+   ruling issue or a conflict, the advisor **says what it is** (§9.2).
+4. **Recommend cards whether or not they play here.** When a recommended
+   card can't be dealt yet, also recommend **playable substitutes** (§9.3).
+5. **Both**, the panel and the guided build. Tips are **always on** by
+   default. **Start from scratch** asks whether you want the guide. Two
+   switches at the top of the Deck Builder screen turn each off (§9.4).
+6. **Yes**, name the archetype in Codex's words.
+7. **Show the range and name each source.**
+
+### §9.2 Saying what age changes (decision 3)
+
+Counting every deck since 1997 is honest only if the advisor says where
+the old decks disagree with the new. Three things it can detect from data
+it has, and so three things it says:
+
+- **A banned card.** The catalogue carries `banned`. A suggested card
+  that is banned says so, in the builder's existing caution wording (a
+  tournament restriction, not a rule).
+- **A norm that moved.** The norms script computes each structural
+  statistic twice more: before V5 (2020) and since. When the two medians
+  differ by more than the overall spread, the tip shows both ("before
+  2020: 14 masters; since: 11") instead of one blended number.
+- **A card mostly played before it changed.** When most of the decks
+  that play a card predate one of its later printings, the suggestion
+  notes the date range of those decks, so the player knows the evidence
+  is old.
+
+What it **can't** detect: a ruling that changed how a card plays. KRCG's
+rulings are text, not dated changes, so the advisor never claims to know
+one. **Reading taken; the owner may correct it.**
+
+### §9.3 Substitutes for a card that doesn't play here (decision 4)
+
+`substitutesFor(card, deck)` in `src/ui/deckadvice.ts`, one function for
+every place a substitute is offered:
+
+- **Candidates:** playable cards of the same section (`sectionOf`) whose
+  requirements the deck's crypt meets (the existing `scopeMiss`).
+- **Ranked by:** shared discipline requirement first, then shared
+  **effect markers** read from the card text (stealth, intercept, bleed,
+  vote, dodge, press, prevent, maneuver, additional strike, unlock), then
+  closeness of cost.
+- **Shown as a guess:** "might fill the same role", never "replaces".
+
+Phase 1 uses it on the cards **already in your deck** that can't be dealt,
+in the existing "not implemented here" box. Phase 3 uses the same function
+for suggestions.
+
+### §9.4 The two switches (decision 5)
+
+At the top of the Deck Builder screen, above the tabs: **Tips** and
+**Tutorial guide**, both on by default. Stored under
+`vtes-deckadvice-settings`, so the backup file carries them. Turning
+**Tips** off hides the panel; it never changes legality or the three
+existing panels. Turning **Tutorial guide** off stops **Start from
+scratch** from asking. Phase 1 ships the **Tips** switch; phase 2 adds the
+guide, its switch and the question.
 
 ---
 

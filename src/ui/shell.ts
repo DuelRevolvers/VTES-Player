@@ -34,6 +34,20 @@ import {
   withCard,
 } from "./deckbuild.ts";
 import {
+  adviseDeck,
+  ARCHETYPES,
+  loadAdviceData,
+  loadAdviceSettings,
+  loadDismissed,
+  saveAdviceSettings,
+  saveDismissed,
+  scopeOfRows,
+  substitutesFor,
+  type AdviceRules,
+  type AdviceSettings,
+  type DeckNorms,
+} from "./deckadvice.ts";
+import {
   cardDetailMarkup,
   DEFAULT_PAGE_SIZE,
   builderDefaultQuery,
@@ -329,6 +343,20 @@ export class Shell {
    * most of the game is worse than one they have to find.
    */
   private scopeToCrypt = false;
+  /**
+   * The deck advisor (docs/deck-advice-design.md): its tips and norms,
+   * loaded lazily with the catalogue, and the switch that hides it. On by
+   * default (owner, 2026-11-28). Stored under `vtes-`, so the backup file
+   * carries it.
+   */
+  private adviceData: { rules: AdviceRules; norms: DeckNorms } | null = null;
+  private adviceSettings: AdviceSettings = loadAdviceSettings(localStorage);
+  /**
+   * Tips dismissed on a deck that has no name yet. A named deck's
+   * dismissals are stored by name; an unnamed one has nothing to key
+   * them by, so they last until the deck is closed.
+   */
+  private unnamedDismissed = new Set<string>();
   /**
    * The How to Play panel on the main menu (owner request, 2026-09-22):
    * open, its search text, and which sections are expanded — the same
@@ -1329,6 +1357,13 @@ export class Shell {
           <h1>Deck Builder</h1>
           <button id="db-back">Back</button>
         </div>
+        <div class="row dbswitches">
+          <label class="dbswitch">
+            <input id="db-tips" type="checkbox"${this.adviceSettings.tips ? " checked" : ""} />
+            <span>Tips</span>
+            <span class="note dim">advice on the deck you're building</span>
+          </label>
+        </div>
         <div class="dbtabs" role="tablist">
           ${DECK_TABS.map(
             (t) =>
@@ -1474,6 +1509,7 @@ export class Shell {
           </label>
           ${this.draftError ? `<p class="err">${esc(this.draftError)}</p>` : ""}
           ${this.legalityPanel(review)}
+          ${this.advicePanel(draft)}
           <div class="row dbdecktools">${this.deckViewToggle()}</div>
           ${this.deckCardsMarkup(draftCards(draft, byId), this.deckCardView, true)}
         </div>
@@ -1594,6 +1630,108 @@ export class Shell {
       </label>`;
   }
 
+  /** The tip ids dismissed on this draft: stored by deck name, or in memory. */
+  private dismissedFor(draft: DeckDraft): Set<string> {
+    const key = draft.name.trim();
+    if (key === "") return this.unnamedDismissed;
+    return new Set(loadDismissed(localStorage)[key] ?? []);
+  }
+
+  private setDismissed(draft: DeckDraft, ids: Set<string>): void {
+    const key = draft.name.trim();
+    if (key === "") {
+      this.unnamedDismissed = ids;
+      return;
+    }
+    const all = loadDismissed(localStorage);
+    if (ids.size === 0) delete all[key];
+    else all[key] = [...ids];
+    saveDismissed(localStorage, all);
+  }
+
+  /**
+   * THE FOURTH QUESTION: how could it be better? (deck-advice-design.md
+   * §6.1.)
+   *
+   * Its own panel in its own colour, and never merged with the three
+   * above it: a tip is advice, not a rule, so it never changes the
+   * verdict and never blocks a save.
+   */
+  private advicePanel(draft: DeckDraft): string {
+    if (!this.adviceSettings.tips || !this.adviceData || !this.catalog) return "";
+    const { byId } = indexCatalog(this.catalog);
+    const rows = draftCards(draft, byId);
+    const advice = adviseDeck(rows, this.adviceData.rules, this.adviceData.norms);
+    const dismissed = this.dismissedFor(draft);
+    const open = advice.tips.filter((t) => !dismissed.has(t.id));
+    const hidden = advice.tips.length - open.length;
+    const guess = advice.archetype;
+    if (open.length === 0 && hidden === 0 && !guess) return "";
+    const source = (s: { title: string; url: string | null }): string =>
+      s.url
+        ? `<a href="${esc(s.url)}" target="_blank" rel="noopener">${esc(s.title)}</a>`
+        : esc(s.title);
+    return `
+      <div class="dbadvice">
+        <div class="dbadvicehead">How could it be better?</div>
+        ${
+          guess
+            ? `<p class="note">Looks like a <b>${esc(guess.name)}</b> deck${
+                guess.sure ? "" : " (a guess)"
+              }: one that ${esc(ARCHETYPES[guess.name])}.
+               <span class="dim">Codex of the Damned's word for it.</span></p>`
+            : ""
+        }
+        ${open
+          .map(
+            (t) => `
+          <div class="dbtip">
+            <p>${esc(t.say)}
+              <button class="dbtipclose linkish" data-tip="${esc(t.id)}"
+                      title="Hide this tip for this deck">Dismiss</button></p>
+            <details><summary>Why?</summary>
+              <p class="note">${esc(t.why)}</p>
+              <p class="note dim">Sources: ${t.sources.map(source).join(" · ")}</p>
+            </details>
+          </div>`,
+          )
+          .join("")}
+        ${
+          open.length === 0 && advice.tips.length === 0
+            ? `<p class="note dim">No tips for this deck right now.</p>`
+            : ""
+        }
+        ${
+          hidden > 0
+            ? `<button id="db-tipsrestore" class="linkish">Show ${hidden} dismissed tip${
+                hidden === 1 ? "" : "s"
+              }</button>`
+            : ""
+        }
+      </div>`;
+  }
+
+  /**
+   * Playable cards that might fill the role of each one that can't be
+   * dealt here (owner, 2026-11-28; deck-advice-design.md §9.3). Worded
+   * as a guess, because it is one.
+   */
+  private substitutesMarkup(unplayable: Array<{ card: CatalogCard; copies: number }>): string {
+    if (!this.adviceSettings.tips || !this.catalog || !this.draft) return "";
+    const { byId } = indexCatalog(this.catalog);
+    const scope = scopeOfRows(draftCards(this.draft, byId));
+    const lines = unplayable.flatMap(({ card }) => {
+      const subs = substitutesFor(card, this.catalog!.cards, scope);
+      return subs.length === 0
+        ? []
+        : [`${esc(card.name)} → ${subs.map((s) => esc(s.name)).join(", ")}`];
+    });
+    if (lines.length === 0) return "";
+    return `<p class="note">Playable cards that might fill the same role
+      <span class="dim">(a guess from type, discipline and card text)</span>:</p>
+      <p class="note">${lines.join("<br>")}</p>`;
+  }
+
   /**
    * THE THREE QUESTIONS, kept apart because they have different answers.
    *
@@ -1650,6 +1788,7 @@ export class Shell {
                  <p class="note">${review.unplayable
                    .map((u) => `${esc(u.card.name)} ×${u.copies}`)
                    .join(" · ")}</p>
+                 ${this.substitutesMarkup(review.unplayable)}
                  <button id="db-onlyplayable">Search only what plays here</button>
                  <button id="db-stripunplayable" class="danger">Remove them</button>
                </div>`
@@ -1988,6 +2127,17 @@ export class Shell {
    * is the belt to this braces.
    */
   private ensureCatalog(): void {
+    // The advice is optional: if it fails to load, the builder works
+    // exactly as it did before it existed, so a failure is not an error
+    // on screen.
+    if (!this.adviceData) {
+      void loadAdviceData()
+        .then((data) => {
+          this.adviceData = data;
+          if (this.screen === "deckbuilder") this.paint();
+        })
+        .catch(() => {});
+    }
     if (this.catalog || this.catalogError) return;
     void loadCatalog()
       .then((file) => {
@@ -2701,6 +2851,16 @@ export class Shell {
     this.on("#m-leaderboard", () => this.go("leaderboard"));
     this.wireHelp();
     this.on("#lb-back, #pback, #join-back, #db-back", () => this.go("menu"));
+    // The Tips switch at the top of the Deck Builder (owner, 2026-11-28).
+    const tips = this.root.querySelector<HTMLInputElement>("#db-tips");
+    tips?.addEventListener("change", () => {
+      // The half-typed deck name would be lost to the repaint.
+      const typed = this.root.querySelector<HTMLInputElement>("#db-name")?.value;
+      if (this.draft && typed !== undefined) this.draft = { ...this.draft, name: typed };
+      this.adviceSettings = { ...this.adviceSettings, tips: tips.checked };
+      saveAdviceSettings(localStorage, this.adviceSettings);
+      this.paint();
+    });
     // --- looking at a saved deck (owner request, 2026-09-22) ---
     this.on(".deckopen", (el) => {
       this.viewingDeck = el.dataset["deck"] ?? null;
@@ -2981,6 +3141,19 @@ export class Shell {
       this.paint();
     });
     this.on("#db-save", () => this.saveDraft());
+    this.on(".dbtipclose", (el) => {
+      const id = el.getAttribute("data-tip");
+      if (!this.draft || !id) return;
+      const ids = this.dismissedFor(this.draft);
+      ids.add(id);
+      this.setDismissed(this.draft, ids);
+      this.paint();
+    });
+    this.on("#db-tipsrestore", () => {
+      if (!this.draft) return;
+      this.setDismissed(this.draft, new Set());
+      this.paint();
+    });
     this.on("#db-onlyplayable", () => {
       // The search filter the warning is about, applied for you. It is a
       // normal query change, so it goes through the one setter and

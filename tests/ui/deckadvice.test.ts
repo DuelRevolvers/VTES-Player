@@ -1,0 +1,225 @@
+/**
+ * The deck advisor (docs/deck-advice-design.md, phase 1).
+ *
+ * Positives AND negatives for every tip family, because a tip that never
+ * fires and a tip that always fires look the same from a green run
+ * ("empty for the wrong reason", CLAUDE.md).
+ */
+
+import { describe, expect, it } from "vitest";
+import catalogJson from "../../src/cards/catalog.json";
+import registryJson from "../../src/cards/registry.json";
+import normsJson from "../../src/cards/deck-norms.json";
+import rulesJson from "../../config/deck-advice.json";
+import type { CatalogCard, CatalogFile } from "../../src/cards/catalog.ts";
+import {
+  ADVICE_DISMISSED_KEY,
+  ADVICE_SETTINGS_KEY,
+  ARCHETYPES,
+  adviseDeck,
+  buildNorms,
+  chanceOfNone,
+  fillTemplate,
+  guessArchetype,
+  isCheckId,
+  isMeasureId,
+  loadAdviceSettings,
+  measureDeck,
+  saveAdviceSettings,
+  scopeOfRows,
+  substitutesFor,
+  type AdviceRules,
+  type DeckNorms,
+} from "../../src/ui/deckadvice.ts";
+import { sectionOf } from "../../src/ui/deckbuild.ts";
+import { scopeMiss } from "../../src/ui/cardsearch.ts";
+
+const catalog = catalogJson as unknown as CatalogFile;
+const rules = rulesJson as unknown as AdviceRules;
+const norms = normsJson as unknown as DeckNorms;
+const byId = new Map(catalog.cards.map((c) => [c.id, c]));
+type Row = { card: CatalogCard; copies: number };
+
+/** Library cards by predicate, so a fixture builds what it needs. */
+const pick = (n: number, ok: (c: CatalogCard) => boolean): CatalogCard[] => {
+  const got = catalog.cards.filter((c) => c.kind === "library" && ok(c)).slice(0, n);
+  expect(got.length, "the catalogue has enough cards for this fixture").toBe(n);
+  return got;
+};
+
+const fullPrecons: Row[][] = (
+  registryJson as unknown as { precons: Array<{ cards: Array<{ id: number; copies: number }> }> }
+).precons
+  .map((p) => p.cards.flatMap((c) => (byId.has(c.id) ? [{ card: byId.get(c.id)!, copies: c.copies }] : [])))
+  .filter((rows) => {
+    const m = measureDeck(rows);
+    return m.cryptSize >= 12 && m.librarySize >= 60;
+  });
+
+const tipIds = (rows: Row[]): string[] => adviseDeck(rows, rules, norms).tips.map((t) => t.id);
+
+describe("exact odds", () => {
+  it("matches the worked example: 3 Obfuscate vampires in 12, none in the first 4", () => {
+    expect(chanceOfNone(12, 3, 4)).toBeCloseTo(126 / 495, 12);
+  });
+  it("is certain with no hits and impossible when the draw must hit", () => {
+    expect(chanceOfNone(12, 0, 4)).toBe(1);
+    expect(chanceOfNone(12, 9, 4)).toBe(0);
+    expect(chanceOfNone(4, 1, 4)).toBe(0);
+  });
+});
+
+describe("the tips file", () => {
+  it("names only measures, checks and sources that exist", () => {
+    for (const r of rules.rules) {
+      expect(r.when !== undefined || r.check !== undefined, `${r.id} has a trigger`).toBe(true);
+      for (const c of r.when ?? []) expect(isMeasureId(c.measure), `${r.id}: ${c.measure}`).toBe(true);
+      if (r.check) expect(isCheckId(r.check), `${r.id}: ${r.check}`).toBe(true);
+      for (const s of r.sources) expect(rules.sources[s], `${r.id}: source ${s}`).toBeDefined();
+      expect(r.sources.length, `${r.id} cites something`).toBeGreaterThan(0);
+    }
+    expect(new Set(rules.rules.map((r) => r.id)).size).toBe(rules.rules.length);
+  });
+
+  it("fills every placeholder in every tip", () => {
+    const m = measureDeck(fullPrecons[0]!);
+    const checkVars = { discipline: "Obfuscate", demand: "8", supply: "3", crypt: "12", odds: "25%" };
+    for (const r of rules.rules) {
+      const vars = r.check ? checkVars : {};
+      expect(fillTemplate(r.say, m, norms, vars), `${r.id} say`).not.toBeNull();
+      expect(fillTemplate(r.why, m, norms, vars), `${r.id} why`).not.toBeNull();
+    }
+    expect(fillTemplate("{m:mastrs}", m, norms)).toBeNull();
+    expect(fillTemplate("{n:masters.p99}", m, norms)).toBeNull();
+  });
+
+  it("never words a tip as a rule", () => {
+    for (const r of rules.rules) expect(`${r.say} ${r.why}`, r.id).not.toMatch(/\bmust\b|\billegal\b/i);
+  });
+
+  it("keeps the bot style words out of everything the advisor shows", () => {
+    const shown = [JSON.stringify(rulesJson), ...Object.keys(ARCHETYPES), ...Object.values(ARCHETYPES)].join(" ");
+    expect(shown).not.toMatch(/bruiser|stalker|turtle|politician|playstyle/i);
+  });
+});
+
+describe("the norms file", () => {
+  it("is what the build script would write from today's precons", () => {
+    expect(fullPrecons.length).toBeGreaterThan(0);
+    expect(norms).toEqual(buildNorms("full precons", fullPrecons));
+  });
+});
+
+describe("tips on the precons", () => {
+  it("no tip fires on every full precon — one that did would be noise", () => {
+    const fired = new Map<string, number>();
+    for (const deck of fullPrecons) {
+      for (const id of new Set(tipIds(deck).map((t) => t.split(":")[0]!))) {
+        fired.set(id, (fired.get(id) ?? 0) + 1);
+      }
+    }
+    for (const [id, n] of fired) expect(n, id).toBeLessThan(fullPrecons.length);
+  });
+});
+
+describe("each tip family, both ways", () => {
+  const vampires = catalog.cards.filter((c) => c.kind === "crypt" && c.status === "playable");
+  const crypt12: Row[] = vampires.slice(0, 12).map((c) => ({ card: c, copies: 1 }));
+  const plain = pick(80, (c) => c.types.length === 1 && c.types[0] === "Action" && c.disciplines.length === 0);
+  const masters = pick(20, (c) => c.types.includes("Master") && !/\btrifle\b/i.test(c.text));
+  const lib = (nMasters: number, nOther: number): Row[] => [
+    ...masters.slice(0, nMasters).map((c) => ({ card: c, copies: 1 })),
+    ...plain.slice(0, nOther).map((c) => ({ card: c, copies: 1 })),
+  ];
+
+  it("masters-many: 20 of 80 fires; 12 of 77 does not", () => {
+    expect(tipIds([...crypt12, ...lib(20, 60)])).toContain("masters-many");
+    expect(tipIds([...crypt12, ...lib(12, 65)])).not.toContain("masters-many");
+  });
+
+  it("masters-few: 5 of 77 fires; 12 of 77 does not", () => {
+    expect(tipIds([...crypt12, ...lib(5, 72)])).toContain("masters-few");
+    expect(tipIds([...crypt12, ...lib(12, 65)])).not.toContain("masters-few");
+  });
+
+  it("library-large: 90 fires; 80 does not", () => {
+    expect(tipIds([...crypt12, ...lib(14, 76)])).toContain("library-large");
+    expect(tipIds([...crypt12, ...lib(14, 66)])).not.toContain("library-large");
+  });
+
+  it("star-copies: twelve singletons fires; a vampire at 3 copies does not", () => {
+    expect(tipIds([...crypt12, ...lib(12, 65)])).toContain("star-copies");
+    const triple = [{ card: vampires[0]!, copies: 3 }, ...crypt12.slice(1, 10)];
+    expect(tipIds([...triple, ...lib(12, 65)])).not.toContain("star-copies");
+  });
+
+  it("thin-discipline: 3 Obfuscate vampires of 12 fires at 25%; 6 of 12 does not", () => {
+    const obf = vampires.filter((c) => c.disciplines.includes("obf"));
+    const noObf = vampires.filter((c) => !c.disciplines.includes("obf"));
+    const obfCards = pick(8, (c) => c.disciplines.length === 1 && c.disciplines[0] === "obf");
+    const withObf = (k: number): Row[] => [
+      ...obf.slice(0, k).map((c) => ({ card: c, copies: 1 })),
+      ...noObf.slice(0, 12 - k).map((c) => ({ card: c, copies: 1 })),
+      ...obfCards.map((c) => ({ card: c, copies: 1 })),
+      ...lib(12, 57),
+    ];
+    const thin = adviseDeck(withObf(3), rules, norms).tips.find((t) => t.id.startsWith("thin-discipline"));
+    expect(thin?.say).toContain("Obfuscate");
+    expect(thin?.why).toContain("25%");
+    expect(tipIds(withObf(6)).some((t) => t.startsWith("thin-discipline"))).toBe(false);
+  });
+
+  it("stays quiet on an empty deck", () => {
+    expect(tipIds([])).toEqual([]);
+    expect(guessArchetype([])).toBeNull();
+  });
+});
+
+describe("the archetype guess", () => {
+  it("never guesses Combo, which a count of card kinds cannot see", () => {
+    for (const deck of fullPrecons) expect(guessArchetype(deck)?.name).not.toBe("Combo");
+  });
+});
+
+describe("substitutes", () => {
+  const absent = catalog.cards.find(
+    (c) => c.kind === "library" && c.status === "absent" && c.types[0] === "Action Modifier" && c.disciplines.includes("obf"),
+  )!;
+  const obfVampire = catalog.cards.find(
+    (c) => c.kind === "crypt" && c.status === "playable" && c.disciplines.includes("obf"),
+  )!;
+  const scope = scopeOfRows([{ card: obfVampire, copies: 1 }]);
+
+  it("offers only playable cards of the same section that the crypt can play", () => {
+    expect(absent, "fixture: an absent Obfuscate modifier exists").toBeDefined();
+    const subs = substitutesFor(absent, catalog.cards, scope);
+    expect(subs.length).toBeGreaterThan(0);
+    for (const s of subs) {
+      expect(s.status).toBe("playable");
+      expect(sectionOf(s)).toBe(sectionOf(absent));
+      expect(scopeMiss(s, scope)).toBeNull();
+      expect(s.id).not.toBe(absent.id);
+    }
+  });
+
+  it("offers nothing for a vampire", () => {
+    expect(substitutesFor(obfVampire, catalog.cards, scope)).toEqual([]);
+  });
+});
+
+describe("settings", () => {
+  const store = (): Pick<Storage, "getItem" | "setItem"> => {
+    const m = new Map<string, string>();
+    return { getItem: (k) => m.get(k) ?? null, setItem: (k, v) => void m.set(k, v) };
+  };
+  it("defaults tips on, and remembers off", () => {
+    const s = store();
+    expect(loadAdviceSettings(s).tips).toBe(true);
+    saveAdviceSettings(s, { tips: false });
+    expect(loadAdviceSettings(s).tips).toBe(false);
+  });
+  it("stores under the vtes- prefix, so the backup carries it", () => {
+    expect(ADVICE_SETTINGS_KEY.startsWith("vtes-")).toBe(true);
+    expect(ADVICE_DISMISSED_KEY.startsWith("vtes-")).toBe(true);
+  });
+});
