@@ -1878,6 +1878,20 @@ button.pile.opens:hover { border-color: var(--gold); color: var(--gold); }
 .dbguide .note { margin: 0 0 6px; }
 .dbguidenow { margin: 4px 0 8px; }
 .dbguide .row { gap: 8px; align-items: center; }
+/* The theme buttons on the guide's first step (deck-advice-design.md §11). */
+.dbthemes { margin: 6px 0 10px; }
+.dbthemerow { flex-wrap: wrap; gap: 6px; margin-bottom: 6px; }
+.dbtheme {
+  padding: 3px 10px; border-radius: 12px;
+  border: 1px solid #6fa8c8; background: transparent; color: #6fa8c8;
+}
+.dbtheme.on { background: #6fa8c8; color: #111; font-weight: 600; }
+/* The banner over the Card suggestions view in the search. */
+.dbsuggestview {
+  margin: 6px 0 8px; padding: 6px 8px; border-left: 2px solid #6fa8c8;
+  background: rgba(111, 168, 200, 0.08);
+}
+.dbsuggestview .note { margin: 0 0 4px; }
 .dbadvice {
   margin-top: 10px; border-left: 2px solid #6fa8c8; padding-left: 8px;
 }

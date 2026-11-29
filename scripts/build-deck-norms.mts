@@ -67,7 +67,7 @@ function toRows(cards: Array<{ id: number; copies: number }>): { rows: Row[]; un
  * which cards moved instead of one 300 KB line.
  */
 function serialise(n: DeckNorms): string {
-  const { cards, affinity, ...head } = n;
+  const { cards, affinity, themes, ...head } = n;
   const table = (o: Record<string, unknown>): string =>
     Object.entries(o)
       .map(([k, v]) => `    ${JSON.stringify(k)}: ${JSON.stringify(v)}`)
@@ -75,6 +75,7 @@ function serialise(n: DeckNorms): string {
   let s = JSON.stringify(head, null, 2).replace(/\n}$/, "");
   if (cards) s += `,\n  "cards": {\n${table(cards)}\n  }`;
   if (affinity) s += `,\n  "affinity": {\n${table(affinity)}\n  }`;
+  if (themes) s += `,\n  "themes": {\n${table(themes)}\n  }`;
   return `${s}\n}\n`;
 }
 

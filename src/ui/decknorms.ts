@@ -15,6 +15,7 @@
 import type { CatalogCard } from "../cards/catalog.ts";
 import {
   MEASURES,
+  MIN_ARCHETYPE_DECKS,
   buildNorms,
   guessArchetype,
   type Archetype,
@@ -179,6 +180,49 @@ export function affinityLists(decks: Array<{ rows: Row[] }>): Record<string, Arr
   return out;
 }
 
+/** A card is key to a theme when at least this share of its decks play it (§11.2). */
+export const THEME_MIN_SHARE = 0.15;
+/** ...and they play it at least this many times as often as all winners do. */
+export const THEME_MIN_LIFT = 1.5;
+/** How many key cards a theme keeps, so the crypt filter leaves enough. */
+export const THEME_KEEP = 40;
+
+/**
+ * Per archetype, the library cards key to it (§11.2): in at least 15% of
+ * the decks the guess is SURE about, and at least 1.5 times as often as
+ * in all decks. The lift floor is what keeps Blood Doll and the other
+ * cards every deck plays off every list. Most played first.
+ *
+ * Toolbox is never sure and Combo never guessed, so neither gets a list:
+ * their Card suggestions are "Often played with this deck" instead.
+ */
+export function themeKeyCards(decks: Row[][]): Partial<Record<Archetype, Array<[number, number]>>> {
+  const libraryIds = (rows: Row[]): Set<number> =>
+    new Set(rows.filter((r) => r.card.kind === "library").map((r) => r.card.id));
+  const all = new Map<number, number>();
+  const groups = new Map<Archetype, Array<Set<number>>>();
+  for (const rows of decks) {
+    const ids = libraryIds(rows);
+    for (const id of ids) all.set(id, (all.get(id) ?? 0) + 1);
+    const g = guessArchetype(rows);
+    if (!g?.sure) continue;
+    (groups.get(g.name) ?? groups.set(g.name, []).get(g.name)!).push(ids);
+  }
+  const out: Partial<Record<Archetype, Array<[number, number]>>> = {};
+  for (const [name, list] of [...groups].sort((a, b) => a[0].localeCompare(b[0], "en"))) {
+    if (list.length < MIN_ARCHETYPE_DECKS) continue;
+    const inTheme = new Map<number, number>();
+    for (const ids of list) for (const id of ids) inTheme.set(id, (inTheme.get(id) ?? 0) + 1);
+    const kept = [...inTheme]
+      .map(([id, n]) => ({ id, share: n / list.length, lift: n / list.length / (all.get(id)! / decks.length) }))
+      .filter((k) => k.share >= THEME_MIN_SHARE && k.lift >= THEME_MIN_LIFT)
+      .sort((a, b) => b.share - a.share || a.id - b.id)
+      .slice(0, THEME_KEEP);
+    if (kept.length > 0) out[name] = kept.map((k) => [k.id, Math.round(k.share * 100)]);
+  }
+  return out;
+}
+
 /** Everything `deck-norms.json` holds when it is built from the TWDA. */
 export function buildTwdaNorms(decks: DatedDeck[], credit: TipSource): DeckNorms {
   const rows = decks.map((d) => d.rows);
@@ -192,5 +236,6 @@ export function buildTwdaNorms(decks: DatedDeck[], credit: TipSource): DeckNorms
     eras: { cutoff: ERA_CUTOFF, moved: eraShifts(decks) },
     cards: cardNorms(decks),
     affinity: affinityLists(decks),
+    themes: themeKeyCards(rows),
   };
 }
