@@ -20,6 +20,7 @@ import type { CatalogCard, CatalogFile } from "../cards/catalog.ts";
 import { disciplineName, loadCatalog } from "../cards/catalog.ts";
 import type { CardQuery, CardView, Facets, SearchScope, SortDir, SortKey } from "./cardsearch.ts";
 import type { DeckDraft } from "./deckbuild.ts";
+import { disciplineLabel } from "./discicons.ts";
 import { NARROW_SAYS, NARROW_THEMES, THEME_IDS, type ThemeId } from "./deckthemes.ts";
 import type { DeckListTab, DeckTileViews } from "./decktiles.ts";
 import { deckTileFacts, loadDeckTileViews, saveDeckTileViews } from "./decktiles.ts";
@@ -1896,10 +1897,11 @@ export class Shell {
     // three gates failed, so a Sabbat card is not reported as needing a
     // discipline — guessing would send somebody looking for the wrong
     // fix.
+    // Markup, escaped here: a discipline gets its icon (§22).
     const needs = (r: (typeof off)[number]): string => {
-      if (r.missing === "clan") return `needs ${r.card.requiresClans.join(" or ")}`;
-      if (r.missing === "sect") return `needs a ${r.card.requiresSects.join(" or ")} vampire`;
-      return `needs ${r.card.disciplines.map((d) => disciplineName(d)).join(" or ")}`;
+      if (r.missing === "clan") return esc(`needs ${r.card.requiresClans.join(" or ")}`);
+      if (r.missing === "sect") return esc(`needs a ${r.card.requiresSects.join(" or ")} vampire`);
+      return `needs ${r.card.disciplines.map((d) => disciplineLabel(d)).join(" or ")}`;
     };
     const kinds = [...new Set(off.map((r) => r.missing))];
     return `
@@ -1915,7 +1917,7 @@ export class Shell {
           ${off
             .map(
               (r) =>
-                `${esc(r.card.name)} ×${r.copies} <span class="dim">(${esc(needs(r))})</span>`,
+                `${esc(r.card.name)} ×${r.copies} <span class="dim">(${needs(r)})</span>`,
             )
             .join(" · ")}
         </p>
@@ -2415,7 +2417,7 @@ export class Shell {
     if (had.length === 0) return "";
     return `<div class="dbdisc">${had
       .map(
-        (c) => `<span class="dbdiscchip">${esc(disciplineName(c.discipline))}
+        (c) => `<span class="dbdiscchip">${disciplineLabel(c.discipline)}
           <span class="dim">(basic ${c.cryptBasic}, sup ${c.cryptSup})</span></span>`,
       )
       .join("")}</div>`;
@@ -2444,7 +2446,7 @@ export class Shell {
     const chips = used
       .map((c) => {
         const s = state(c);
-        return `<span class="dbdiscchip ${s.cls}" title="${esc(s.says)}">${esc(name(c))}
+        return `<span class="dbdiscchip ${s.cls}" title="${esc(s.says)}">${disciplineLabel(c.discipline)}
           <span class="dim">(basic ${c.libBasic}, sup ${c.libSup})</span></span>`;
       })
       .join("");
@@ -2455,7 +2457,7 @@ export class Shell {
     };
     const rows = disc
       .map(
-        (c) => `<tr><td>${esc(name(c))}</td><td>${c.cryptBasic}</td><td>${c.cryptSup}</td>
+        (c) => `<tr><td>${disciplineLabel(c.discipline)}</td><td>${c.cryptBasic}</td><td>${c.cryptSup}</td>
           <td>${c.libBasic}</td><td>${c.libSup}</td><td class="dim">${note(c)}</td></tr>`,
       )
       .join("");

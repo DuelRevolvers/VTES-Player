@@ -138,7 +138,7 @@ ever `.click()`s a button already on screen. The menu's Profile button is
 now **Settings** (tabs Profile / Bots / Controls); the table's Settings
 dialog has General / Controls.
 
-**Green baseline: 347 test files, 4071 tests**, with `npm run typecheck`,
+**Green baseline: 348 test files, 4081 tests**, with `npm run typecheck`,
 `vite build` and `npm run simulate` all clean. If a fresh session sees
 fewer, something regressed.
 
@@ -204,6 +204,12 @@ collapsible **Description** under the name, both in the deck TEXT as
 `SB:` and `Description:` lines. `importDeck` never deals a sideboard: it
 skips `SB:` lines and stops at a `Sideboard` header. The sideboard is a
 second bag (`DeckDraft.sideboard`), so nothing that judges a deck reads it.
+**0.11.85** (`deck-builder-design.md` §22): KRCG's discipline ICONS in
+front of discipline names: the card detail (superior where the card
+prints it), the CRYPT and LIBRARY discipline lines, the crypt table and
+the "can't play" list. `src/ui/discicons.ts` is the one builder: a CSS
+mask in the text colour, because the SVGs are `currentColor`. A `<select>`
+option and a tooltip can't hold an image; §22.3 lists what has none.
 
 **The DECK BUILDER** landed 0.11.07 (`docs/deck-builder-design.md`): a
 fourth menu item that now owns the deck library and the importer (moved
