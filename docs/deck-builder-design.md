@@ -1417,3 +1417,75 @@ Each had a recommendation, and the owner took all five.
   and the advisor and the review see 12.
 - S and M move one copy; moving the last copy removes the row.
 - Paste a deck reads both sideboard shapes from §21.3.
+
+## §22 — Discipline icons in front of discipline names (0.11.85)
+
+**Owner request, 2026-11-28.** The owner asked about a hover preview of a
+discipline's icon, then chose icons that are always shown, in front of
+each discipline name, instead.
+
+### §22.1 Where the icons come from
+
+The icons are KRCG's, from the same site as the card scans and under the
+same permission:
+
+- `https://static.krcg.org/svg/disc/inf/<code>.svg` is the basic icon.
+- `https://static.krcg.org/svg/disc/sup/<code>.svg` is the superior icon.
+
+The codes are the catalogue's (`DISCIPLINE_NAMES`). All 39 were checked
+against KRCG on 2026-11-28, and there are three gaps:
+
+- Judgment (`jud`) and Vision (`viz`) have no icon. Their names are shown
+  without one.
+- Flight and the virtues have no superior icon, because none of them has a
+  superior level (p. 6). Those get the basic icon.
+
+KRCG sends `Access-Control-Allow-Origin: *`. The local card folder
+(`localcards.ts`) doesn't serve icons, because it matches files by name
+and both icons of a discipline have the same name.
+
+### §22.2 How an icon is drawn
+
+KRCG's SVGs are drawn in `currentColor`, which an `<img>` can't inherit.
+An `<img>` would therefore draw every icon in black, which can't be seen
+on the dark panels. An icon is a `.discicon` box painted in the text
+colour, with the SVG as a CSS mask, so it always matches the words beside
+it. Only a code that the catalogue knows gets an icon, so nothing from a
+deck or a search box can reach the `style` attribute.
+
+`src/ui/discicons.ts` is the one place that builds an icon.
+
+### §22.3 Where icons appear
+
+| Place | Icon |
+| --- | --- |
+| Card detail: a vampire's Disciplines | Basic or superior, as the card prints it |
+| Card detail: a library card's Requires | Basic |
+| Discipline lines under CRYPT and LIBRARY | Basic |
+| The Compare with the crypt table | Basic |
+| The "no vampire can play this" list | Basic |
+
+Some places still show names without icons:
+
+- **The Discipline filter.** It's a `<select>` list, and a browser can't
+  draw an image inside a select option. Giving it icons means replacing
+  the list with a custom control.
+- **Tooltips**, such as the scope checkboxes' explanations. A tooltip
+  holds text only.
+- **The advisor's tips.** A tip is a sentence that `fillTemplate` fills
+  in. Icons in the middle of a sentence would need the template to say
+  which words are disciplines.
+- **The game table.** Its minion tiles show codes such as `dom◆`, not
+  names. That screen is a separate decision for the owner.
+
+### §22.4 Tested
+
+`tests/ui/discicons.test.ts`:
+
+- The URL for each code, basic and superior.
+- The two missing icons, and the basic icon used where there's no
+  superior level.
+- A code the catalogue doesn't know gets no icon.
+- A vampire's superior disciplines get the superior icon.
+- The detail panel leaves its discipline row unescaped and escapes every
+  other row.

@@ -18,6 +18,7 @@
 import type { CatalogCard, CatalogFile, CatalogStatus } from "../cards/catalog.ts";
 import { disciplineName, VIRTUE_CODES } from "../cards/catalog.ts";
 import { scanUrl } from "./localcards.ts";
+import { disciplineLabel } from "./discicons.ts";
 import { NARROW_THEMES, THEME_IDS, type ThemeId } from "./deckthemes.ts";
 
 const esc = (s: string): string =>
@@ -605,12 +606,17 @@ export function statusBadge(c: CatalogCard): string {
   return `<span class="cstat ${c.status}">${esc(STATUS_LABEL[c.status])}</span>`;
 }
 
-/** "Dominate, Obfuscate" — or, on a vampire, with the superior marked. */
+/**
+ * "Dominate, Obfuscate" — or, on a vampire, with the superior marked.
+ * MARKUP, not text: each name has its icon in front (§22), so the detail
+ * panel must not escape it again.
+ */
 export function disciplineLine(c: CatalogCard): string {
   return c.disciplines
     .map((d) => {
+      const sup = c.levels[d] === "superior";
       const name = disciplineName(d);
-      return c.levels[d] === "superior" ? `${name.toUpperCase()}` : name;
+      return disciplineLabel(d, sup, sup ? name.toUpperCase() : name);
     })
     .join(", ");
 }
@@ -875,6 +881,9 @@ export function cardDetailMarkup(
     push("Cost", costLine(c));
     push("Burn option", c.burnOption ? "yes" : null);
   }
+  // The one row that is already markup, because of its icons. Its place
+  // is remembered so the escape below skips that row and no other.
+  const discRow = rows.length;
   push(c.kind === "crypt" ? "Disciplines" : "Requires", disciplineLine(c));
   push("Sets", c.sets.join(", "));
   push("Artist", c.artists.join(", "));
@@ -895,7 +904,7 @@ export function cardDetailMarkup(
         <div class="csfacts">
           <table class="csfacttable">
             ${rows
-              .map(([k, v]) => `<tr><th>${esc(k)}</th><td>${esc(v)}</td></tr>`)
+              .map(([k, v], i) => `<tr><th>${esc(k)}</th><td>${i === discRow && c.disciplines.length > 0 ? v : esc(v)}</td></tr>`)
               .join("")}
           </table>
           <div class="cstext">${esc(c.text).replace(/\n/g, "<br />")}</div>

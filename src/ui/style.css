@@ -1919,6 +1919,16 @@ button.pile.opens:hover { border-color: var(--gold); color: var(--gold); }
   padding: 1px 8px; border-radius: 10px; border: 1px solid var(--line);
   background: var(--panel2); white-space: nowrap;
 }
+/* A discipline's icon in front of its name (deck-builder-design.md §22).
+   A MASK over a box in the text colour, because KRCG's SVGs are drawn in
+   currentColor, which an <img> cannot inherit. */
+.discicon {
+  display: inline-block; width: 1.15em; height: 1.15em;
+  margin-right: 0.3em; vertical-align: -0.22em;
+  background-color: currentColor;
+  -webkit-mask: var(--icon) center / contain no-repeat;
+  mask: var(--icon) center / contain no-repeat;
+}
 .dbdiscchip.ok { border-color: #5d9c6b; }
 .dbdiscchip.nosup { border-color: #c9a227; }
 .dbdiscchip.none { border-color: #c0504d; }
