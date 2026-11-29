@@ -1,0 +1,200 @@
+{
+  "sources": {
+    "codex-deck-building": {
+      "title": "Codex of the Damned: Deck building",
+      "url": "https://codex-of-the-damned.org/en/strategy/deck-building.html"
+    },
+    "codex-archetypes": {
+      "title": "Codex of the Damned: Archetype categories",
+      "url": "https://codex-of-the-damned.org/en/strategy/archetype-categories.html"
+    },
+    "vekn-first-deck": {
+      "title": "VEKN: How do I build my first deck?",
+      "url": "https://www.vekn.net/what-is-v-tes/349-6-how-do-i-build-my-first-deck"
+    }
+  },
+  "rules": [
+    {
+      "id": "masters-many",
+      "topic": "masters",
+      "needs": { "library": 40 },
+      "when": [
+        { "measure": "masterShare", "above": { "norm": "masterShare.p90", "fallback": 0.2 } },
+        { "measure": "nonTrifleMasters", "above": { "norm": "nonTrifleMasters.p90", "fallback": 15 } }
+      ],
+      "say": "Your library has {m:masters} masters ({m:masterShare}), more than nine in ten of the {normSource}.",
+      "why": "Masters don't oust anyone, and you can usually play only one a turn. VEKN suggests 20% of the library or less, and Codex 12 to 15 plus up to 6 or 7 trifles. The middle half of the {decks} {normSource} run {n:nonTrifleMasters.p25} to {n:nonTrifleMasters.p75} masters plus {n:trifles.p25} to {n:trifles.p75} trifles.{era:masters}",
+      "sources": ["vekn-first-deck", "codex-deck-building", "norms"]
+    },
+    {
+      "id": "masters-few",
+      "topic": "masters",
+      "needs": { "library": 60 },
+      "when": [{ "measure": "masters", "below": { "norm": "masters.p10", "fallback": 9 } }],
+      "say": "Your library has only {m:masters} masters. Consider a few more, for pool and blood.",
+      "why": "Many economy cards are masters, such as Blood Doll and Vessel, which VEKN recommends. Codex suggests 12 to 15, plus trifles. Nine in ten of the {decks} {normSource} run {n:masters.p10} or more, trifles included.{era:masters}",
+      "sources": ["codex-deck-building", "vekn-first-deck", "norms"]
+    },
+    {
+      "id": "trifles-many",
+      "topic": "masters",
+      "needs": { "library": 40 },
+      "when": [{ "measure": "trifles", "above": 7 }],
+      "say": "Your library has {m:trifles} trifle masters, more than the usual few.",
+      "why": "Codex suggests 12 to 15 masters plus up to 6 or 7 trifles. The middle half of the {decks} {normSource} run {n:trifles.p25} to {n:trifles.p75} trifles.{era:trifles}",
+      "sources": ["codex-deck-building", "norms"]
+    },
+    {
+      "id": "library-large",
+      "topic": "size",
+      "needs": { "library": 86 },
+      "when": [{ "measure": "librarySize", "above": 85 }],
+      "say": "A {m:librarySize}-card library cycles slowly. Consider trimming it to 80 or 85.",
+      "why": "VEKN says a 90-card library is rarely a good idea and suggests 85 or 80 if it struggles. Codex estimates that a 60-card library gets through about 5 cards a turn over 12 turns, and a 90-card library about 7 or 8, so the cards you most want turn up less often. Tournament decks lean the other way: the middle half of the {decks} {normSource} run {n:librarySize.p25} to {n:librarySize.p75} cards.{era:librarySize}",
+      "sources": ["vekn-first-deck", "codex-deck-building", "norms"]
+    },
+    {
+      "id": "capacity-high",
+      "topic": "crypt",
+      "needs": { "crypt": 12 },
+      "when": [{ "measure": "avgCapacity", "above": { "norm": "avgCapacity.p90", "fallback": 7.7 } }],
+      "say": "Your crypt averages {m:avgCapacity} capacity, heavier than nine in ten of the {normSource}.",
+      "why": "A vampire costs pool equal to its capacity to bring into play, so a heavy crypt starts slowly and spends pool you also need to survive. The middle half of the {decks} {normSource} average {n:avgCapacity.p25} to {n:avgCapacity.p75}.{era:avgCapacity}",
+      "sources": ["norms"]
+    },
+    {
+      "id": "capacity-low",
+      "topic": "crypt",
+      "needs": { "crypt": 12 },
+      "when": [{ "measure": "avgCapacity", "below": { "norm": "avgCapacity.p10", "fallback": 4.8 } }],
+      "say": "Your crypt averages {m:avgCapacity} capacity, lighter than nine in ten of the {normSource}.",
+      "why": "Small vampires come out fast and cheap, but carry fewer disciplines and less blood to spend. That suits some plans and not others. The middle half of the {decks} {normSource} average {n:avgCapacity.p25} to {n:avgCapacity.p75}.{era:avgCapacity}",
+      "sources": ["norms"]
+    },
+    {
+      "id": "star-copies",
+      "topic": "crypt",
+      "needs": { "crypt": 12 },
+      "when": [{ "measure": "maxCryptCopies", "below": 2 }],
+      "say": "Every vampire in your crypt is a single copy. Consider more copies of the ones your plan relies on.",
+      "why": "Codex suggests 4 or more copies of a star vampire, 3 of a strong one, 2 of an efficient one and 1 for support. More copies make it likelier that the vampires you built around turn up.",
+      "sources": ["codex-deck-building"]
+    },
+    {
+      "id": "thin-discipline",
+      "topic": "crypt",
+      "needs": { "crypt": 8, "library": 20 },
+      "check": "thinDiscipline",
+      "say": "{demand} library cards need {discipline}, but only {supply} of your {crypt} crypt cards have it.",
+      "why": "Your first four crypt cards have no {discipline} vampire {odds} of the time, which is exact for this crypt. VEKN suggests balancing discipline cards against the vampires who can play them.",
+      "sources": ["vekn-first-deck", "codex-deck-building"]
+    },
+    {
+      "id": "no-payload",
+      "topic": "payload",
+      "needs": { "library": 40 },
+      "when": [{ "measure": "payloadShare", "below": 0.07 }],
+      "say": "Few cards here look like a way to oust your prey.",
+      "why": "Codex lists the payload first of its four pillars: how the deck takes pool from its prey, by bleeding, voting or combat. Under 7% of the library is what Codex calls tactical: about {hand:payloadShare} of these cards in a 7-card hand. This reads the card text, so it can miss a plan it doesn't recognise.",
+      "sources": ["codex-deck-building", "vekn-first-deck"]
+    },
+    {
+      "id": "no-defence",
+      "topic": "defence",
+      "needs": { "library": 40 },
+      "when": [{ "measure": "defenceShare", "below": 0.07 }],
+      "say": "Only {m:defenceShare} of your library defends you: reactions, intercept or wakes.",
+      "why": "Defence is one of Codex's four pillars. A share under 7%, which Codex calls tactical, means about {hand:defenceShare} of these cards in a 7-card hand. The middle half of the {decks} {normSource} run {n:defenceShare.p25} to {n:defenceShare.p75}.{era:defenceShare}",
+      "sources": ["codex-deck-building", "norms"]
+    },
+    {
+      "id": "no-combat-management",
+      "topic": "defence",
+      "needs": { "library": 40 },
+      "unlessArchetype": ["Bleed"],
+      "when": [{ "measure": "combatShare", "below": 0.07 }],
+      "say": "Only {m:combatShare} of your library helps in combat: dodges, maneuvers, presses or damage prevention.",
+      "why": "Combat management is one of Codex's four pillars: what you do when someone hits you. A share under 7% means about {hand:combatShare} of these cards in a 7-card hand. The middle half of the {decks} {normSource} run {n:combatShare.p25} to {n:combatShare.p75}.{era:combatShare}",
+      "sources": ["codex-deck-building", "norms"]
+    },
+    {
+      "id": "no-pool-recovery",
+      "topic": "masters",
+      "needs": { "library": 40 },
+      "when": [{ "measure": "poolRecovery", "below": 1 }],
+      "say": "Nothing here seems to put blood back in your pool.",
+      "why": "VEKN suggests cards that move blood from your minions to your pool, such as Blood Doll, Vessel or Minion Tap. This reads the card text, so it can miss a card that does it in other words.",
+      "sources": ["vekn-first-deck"]
+    }
+  ],
+  "steps": [
+    {
+      "id": "theme",
+      "title": "Choose a theme",
+      "topics": [],
+      "lesson": [
+        "Start from an idea: a clan, a pair of disciplines, or one vampire you want to build around. The crypt and the library both follow from it.",
+        "Codex of the Damned sorts decks by how they oust. Bleed decks bleed their prey, usually with stealth. Vote decks win referendums. Wall decks block and outlast. Rush decks start fights to clear the table. Combo decks win with cards that work together. Toolbox decks mix several of these.",
+        "In general, each has a cost. A Bleed deck is fast but stalls against intercept. A Vote deck needs titles or vote cards, and the table can vote against it. A Wall deck is hard to oust but slow to oust others. A Rush deck spends actions and blood on fights. A Toolbox deck answers more, but draws each answer less often."
+      ],
+      "now": "Your deck {archetype}. Its crypt's commonest disciplines: {disciplines}.",
+      "sources": ["codex-archetypes"]
+    },
+    {
+      "id": "crypt",
+      "title": "Build the crypt",
+      "topics": ["crypt"],
+      "lesson": [
+        "A legal crypt has at least 12 cards, all from one group or two consecutive groups (p. 14, p. 4).",
+        "You start the game with four crypt cards to choose from, so a discipline your library needs should be on most of the crypt, not on two or three vampires.",
+        "A spread of capacities helps: a small vampire comes out early and cheaply, and a big one brings more blood and disciplines later."
+      ],
+      "now": "Your crypt: {m:cryptSize} cards, average capacity {m:avgCapacity}, {m:distinctCapacities} different capacities.",
+      "sources": ["vekn-first-deck"]
+    },
+    {
+      "id": "payload",
+      "title": "Add the payload and the delivery",
+      "topics": ["payload"],
+      "lesson": [
+        "The payload is how you oust: bleeds, political actions, or fights. The delivery is how it gets past the table: stealth gets a bleed past blockers, and votes and titles carry a referendum.",
+        "A 7-card hand holds, on average, seven times a card kind's share of the library. To hold about two payload cards at once, make about 30% of the library payload."
+      ],
+      "now": "Your deck: {m:payloadShare} of the library looks like a way to oust (about {hand:payloadShare} in a 7-card hand), and {m:stealthShare} adds stealth.",
+      "sources": ["codex-deck-building"]
+    },
+    {
+      "id": "defence",
+      "title": "Add defence and combat management",
+      "topics": ["defence"],
+      "lesson": [
+        "Your predator acts against you every turn. Reactions and intercept let your vampires block on other players' turns, and wake cards let a locked vampire still block or react.",
+        "Combat management is what you do when a fight starts: dodges, maneuvers, presses and damage prevention. A stealth Bleed deck can carry less of it, because it avoids being blocked."
+      ],
+      "now": "Your deck: {m:defenceShare} defence (reactions, intercept and wakes) and {m:combatShare} combat management.",
+      "sources": ["codex-deck-building"]
+    },
+    {
+      "id": "masters",
+      "title": "Add masters",
+      "topics": ["masters"],
+      "lesson": [
+        "Masters are played in your master phase, usually one a turn; a trifle gives you another. They build your economy and your board, but they don't oust anyone.",
+        "Cards that move blood back to your pool, such as Blood Doll, pay for your vampires and your cards."
+      ],
+      "now": "Your deck: {m:masters} masters ({m:masterShare}), {m:trifles} of them trifles, and {m:poolRecovery} cards that put blood back in your pool. The middle half of the {decks} {normSource} run {n:masters.p25} to {n:masters.p75} masters, trifles included.",
+      "sources": ["vekn-first-deck", "codex-deck-building"]
+    },
+    {
+      "id": "review",
+      "title": "Check the size and review",
+      "topics": "all",
+      "lesson": [
+        "A legal library has 60 to 90 cards (p. 14). A smaller library draws your key cards more often; a larger one takes longer to run out.",
+        "This step shows every open tip. None of them is a rule: a tip never makes a deck illegal, and you can dismiss any of them."
+      ],
+      "now": "Your deck: {m:cryptSize} crypt cards and {m:librarySize} library cards.",
+      "sources": ["vekn-first-deck"]
+    }
+  ]
+}

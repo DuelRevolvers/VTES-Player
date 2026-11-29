@@ -37,6 +37,7 @@ import {
   filtersAreDefault,
   filtersMarkup,
   fold,
+  hiddenCounts,
   PAGE_SIZES,
   pagerMarkup,
   pageWindow,
@@ -47,6 +48,7 @@ import {
   SORTS_WITH_DIRECTION,
   statusBadge,
   traitLine,
+  type CardQuery,
 } from "../../src/ui/cardsearch.ts";
 
 const file = catalog as unknown as CatalogFile;
@@ -392,6 +394,63 @@ describe("what the screen says about a card", () => {
     const html = resultsMarkup([], { view: "list", selectedId: null, total: cards.length, page: 1, pageSize: DEFAULT_PAGE_SIZE });
     expect(html).toContain("No card matches");
     expect(html).toContain(String(cards.length));
+    expect(html, "nothing hidden, so nothing to show").not.toContain("cs-anystatus");
+  });
+
+  it("names the cards the In this player filter hid, and offers to show them", () => {
+    const base = { view: "list" as const, selectedId: null, total: cards.length, page: 1, pageSize: DEFAULT_PAGE_SIZE };
+    const one = resultsMarkup([], { ...base, hiddenByStatus: 1 });
+    expect(one).toContain("1 card does");
+    expect(one).toContain('id="cs-anystatus"');
+    expect(one).toContain("Show it");
+    expect(one, "the old sentence said no card exists").not.toContain("cards were searched");
+    expect(resultsMarkup([], { ...base, hiddenByStatus: 4 })).toContain("4 cards do");
+  });
+
+  it("names the cards the crypt filter hid, and the ones only both filters together hid", () => {
+    const base = { view: "list" as const, selectedId: null, total: cards.length, page: 1, pageSize: DEFAULT_PAGE_SIZE };
+    const scope = resultsMarkup([], { ...base, hiddenByScope: 2 });
+    expect(scope).toContain("2 cards do");
+    expect(scope).toContain("Only cards my crypt can play");
+    expect(scope).toContain('id="cs-anyscope"');
+    expect(scope, "the status filter hid nothing").not.toContain("cs-anystatus");
+    expect(scope).not.toContain("cards were searched");
+    const both = resultsMarkup([], { ...base, hiddenByStatus: 1, hiddenByScope: 3 });
+    expect(both).toContain('id="cs-anystatus"');
+    expect(both).toContain('id="cs-anyscope"');
+    const together = resultsMarkup([], { ...base, hiddenByBoth: 1 });
+    expect(together).toContain('id="cs-anyboth"');
+    expect(together).toContain("Show it");
+  });
+
+  it("counts what each filter hid from the real catalogue (hiddenCounts)", () => {
+    // An unimplemented card needing a discipline the scope lacks: each
+    // filter alone still hides it, so only the both-off count finds it.
+    const card = cards.find(
+      (c) =>
+        c.kind === "library" && c.status === "absent" &&
+        c.disciplines.length === 1 && c.disciplines[0] === "dom" &&
+        c.requiresClans.length === 0 && c.requiresSects.length === 0,
+    )!;
+    expect(card, "fixture: an absent Dominate card").toBeDefined();
+    const notDom = { disciplines: ["obf"], clans: [], sects: [] };
+    const q = (status: CardQuery["status"], withinCrypt: CardQuery["withinCrypt"]): CardQuery => ({
+      ...emptyQuery(),
+      text: card.name,
+      scope: "name",
+      status,
+      withinCrypt,
+    });
+    const exact = (x: CardQuery) => searchCards(cards, x).filter((c) => c.name === card.name).length;
+    expect(exact(q("any", null)), "fixture: the name search finds it with both filters off").toBe(1);
+    const hidden = hiddenCounts(cards.filter((c) => c.name === card.name), q("playable", notDom));
+    expect(hidden).toEqual({ byStatus: 0, byScope: 0, byBoth: 1 });
+    // A playable Dominate card is hidden by the scope alone.
+    const playable = cards.find((c) => c.kind === "library" && c.status === "playable" && c.disciplines.length === 1 && c.disciplines[0] === "dom" && c.requiresClans.length === 0 && c.requiresSects.length === 0)!;
+    const only = [playable];
+    expect(hiddenCounts(only, { ...q("playable", notDom), text: playable.name })).toEqual({ byStatus: 0, byScope: 1, byBoth: 0 });
+    // Nothing on, nothing counted.
+    expect(hiddenCounts(only, { ...q("any", null), text: "zzzz-no-such-card" })).toEqual({ byStatus: 0, byScope: 0, byBoth: 0 });
   });
 
   it("ticks the page size in use, not the number of cards on the page", () => {

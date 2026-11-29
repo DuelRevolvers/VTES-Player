@@ -34,11 +34,32 @@ import {
   withCard,
 } from "./deckbuild.ts";
 import {
+  adviseDeck,
+  ageNote,
+  ARCHETYPES,
+  loadAdviceData,
+  loadAdviceSettings,
+  loadDismissed,
+  saveAdviceSettings,
+  saveDismissed,
+  scopeOfRows,
+  sortScore,
+  stepNow,
+  substitutesFor,
+  suggestFor,
+  tipsForStep,
+  type AdviceRules,
+  type AdviceSettings,
+  type DeckNorms,
+  type GuideStep,
+} from "./deckadvice.ts";
+import {
   cardDetailMarkup,
   DEFAULT_PAGE_SIZE,
   builderDefaultQuery,
   emptyQuery,
   facetsOf,
+  hiddenCounts,
   PAGE_SIZES,
   resultsMarkup,
   searchCards,
@@ -329,6 +350,24 @@ export class Shell {
    * most of the game is worse than one they have to find.
    */
   private scopeToCrypt = false;
+  /**
+   * The deck advisor (docs/deck-advice-design.md): its tips and norms,
+   * loaded lazily with the catalogue, and the switch that hides it. On by
+   * default (owner, 2026-11-28). Stored under `vtes-`, so the backup file
+   * carries it.
+   */
+  private adviceData: { rules: AdviceRules; norms: DeckNorms } | null = null;
+  private adviceSettings: AdviceSettings = loadAdviceSettings(localStorage);
+  /** The guided build's open step, or null when the guide is closed (§6.3). */
+  private guideStep: number | null = null;
+  /** Start from scratch was clicked and is asking whether to guide (§9.4). */
+  private scratchAsk = false;
+  /**
+   * Tips dismissed on a deck that has no name yet. A named deck's
+   * dismissals are stored by name; an unnamed one has nothing to key
+   * them by, so they last until the deck is closed.
+   */
+  private unnamedDismissed = new Set<string>();
   /**
    * The How to Play panel on the main menu (owner request, 2026-09-22):
    * open, its search text, and which sections are expanded — the same
@@ -1329,6 +1368,18 @@ export class Shell {
           <h1>Deck Builder</h1>
           <button id="db-back">Back</button>
         </div>
+        <div class="row dbswitches">
+          <label class="dbswitch">
+            <input id="db-tips" type="checkbox"${this.adviceSettings.tips ? " checked" : ""} />
+            <span>Tips</span>
+            <span class="note dim">advice on the deck you're building</span>
+          </label>
+          <label class="dbswitch">
+            <input id="db-guideswitch" type="checkbox"${this.adviceSettings.guide ? " checked" : ""} />
+            <span>Tutorial guide</span>
+            <span class="note dim">a step-by-step guided build</span>
+          </label>
+        </div>
         <div class="dbtabs" role="tablist">
           ${DECK_TABS.map(
             (t) =>
@@ -1422,10 +1473,22 @@ export class Shell {
           <button id="db-opensaved"${saved.length === 0 ? " disabled" : ""}>Open it</button>
         </div>
 
-        <div class="row">
+        ${
+          this.scratchAsk
+            ? `<div class="dbask">
+          <p>Do you want the tutorial guide? It walks you through building a
+            deck in six steps, with a short lesson and the tips for each.</p>
+          <div class="row">
+            <button id="db-scratchguide" class="primary">Yes, guide me</button>
+            <button id="db-scratchplain">No, just start</button>
+          </div>
+          <p class="note dim">The Tutorial guide switch at the top stops this question.</p>
+        </div>`
+            : `<div class="row">
           <button id="db-scratch">Start from scratch</button>
           <span class="note dim">an empty deck, built from the card search</span>
-        </div>
+        </div>`
+        }
       </div>`;
   }
 
@@ -1447,7 +1510,6 @@ export class Shell {
     // it changes the moment a vampire is added or removed, and a stored
     // copy would be a second answer to the same question.
     const query = this.builderQuery(review.cryptScope);
-    const results = searchCards(file.cards, query);
     return `
       ${this.closeAsk ? this.closeDialog(draft) : ""}
       <div class="dbeditor">
@@ -1473,22 +1535,24 @@ export class Shell {
             </span>
           </label>
           ${this.draftError ? `<p class="err">${esc(this.draftError)}</p>` : ""}
+          ${this.guidePanel(draft)}
           ${this.legalityPanel(review)}
+          ${this.advicePanel(draft)}
           <div class="row dbdecktools">${this.deckViewToggle()}</div>
           ${this.deckCardsMarkup(draftCards(draft, byId), this.deckCardView, true)}
         </div>
         <div class="dbsearch">
           ${this.scopePanel(review)}
-          ${facets ? searchPanelMarkup(query, facets, this.advancedOpen, this.cardView, builderDefaultQuery()) : ""}
-          ${this.selectedCard() ? cardDetailMarkup(this.selectedCard()!) : ""}
-          <div id="cs-results">${resultsMarkup(results, {
-            view: this.cardView,
-            selectedId: this.selectedCardId,
-            total: file.cards.length,
-            page: this.cardPage,
-            pageSize: this.cardPageSize,
-            counts: draft.counts,
-          })}</div>
+          ${
+            facets
+              ? searchPanelMarkup(query, facets, this.advancedOpen, this.cardView, builderDefaultQuery(), {
+                  played: this.hasCardNorms(),
+                  withDeck: this.hasCardNorms(),
+                })
+              : ""
+          }
+          ${this.selectedCard() ? cardDetailMarkup(this.selectedCard()!, this.normRows(this.selectedCard()!)) : ""}
+          <div id="cs-results">${this.cardResultsMarkup(query)}</div>
         </div>
       </div>`;
   }
@@ -1594,6 +1658,227 @@ export class Shell {
       </label>`;
   }
 
+  /** The tip ids dismissed on this draft: stored by deck name, or in memory. */
+  private dismissedFor(draft: DeckDraft): Set<string> {
+    const key = draft.name.trim();
+    if (key === "") return this.unnamedDismissed;
+    return new Set(loadDismissed(localStorage)[key] ?? []);
+  }
+
+  private setDismissed(draft: DeckDraft, ids: Set<string>): void {
+    const key = draft.name.trim();
+    if (key === "") {
+      this.unnamedDismissed = ids;
+      return;
+    }
+    const all = loadDismissed(localStorage);
+    if (ids.size === 0) delete all[key];
+    else all[key] = [...ids];
+    saveDismissed(localStorage, all);
+  }
+
+  /**
+   * THE FOURTH QUESTION: how could it be better? (deck-advice-design.md
+   * §6.1.)
+   *
+   * Its own panel in its own colour, and never merged with the three
+   * above it: a tip is advice, not a rule, so it never changes the
+   * verdict and never blocks a save.
+   */
+  /** The guided build's open step, or null when it is closed or switched off. */
+  private currentGuideStep(): GuideStep | null {
+    if (this.guideStep === null || !this.adviceSettings.guide || !this.adviceData) return null;
+    return this.adviceData.rules.steps[this.guideStep] ?? null;
+  }
+
+  /**
+   * The guided build (§6.3): a step bar, the step's lesson, and what this
+   * deck already does at that step. Closed, it is one Guided build button,
+   * so a precon or a saved deck can be walked through as well.
+   *
+   * It only TEACHES. Nothing here changes legality, and Next is never
+   * locked by a tip: the tutorial is guidance, not a gate.
+   */
+  private guidePanel(draft: DeckDraft): string {
+    if (!this.adviceSettings.guide || !this.adviceData || !this.catalog) return "";
+    const steps = this.adviceData.rules.steps;
+    const step = this.currentGuideStep();
+    if (!step || this.guideStep === null) {
+      return `<div class="row dbguideopen">
+          <button id="db-guideopen">Guided build</button>
+          <span class="note dim">a step-by-step lesson on this deck</span>
+        </div>`;
+    }
+    const at = this.guideStep;
+    const { byId } = indexCatalog(this.catalog);
+    const now = stepNow(step, draftCards(draft, byId), this.adviceData.norms);
+    const sources = step.sources.flatMap((id) => {
+      const s = this.adviceData!.rules.sources[id];
+      if (!s) return [];
+      return [s.url ? `<a href="${esc(s.url)}" target="_blank" rel="noopener">${esc(s.title)}</a>` : esc(s.title)];
+    });
+    const last = at === steps.length - 1;
+    return `
+      <div class="dbguide">
+        <div class="dbsteps">
+          ${steps
+            .map(
+              (s, i) => `<button class="dbstep${i === at ? " on" : ""}" data-step="${i}"
+                  aria-label="Step ${i + 1}: ${esc(s.title)}"${i === at ? ' aria-current="step"' : ""}>${i + 1}</button>`,
+            )
+            .join("")}
+        </div>
+        <div class="dbguidehead">Step ${at + 1} of ${steps.length}: ${esc(step.title)}</div>
+        ${step.lesson.map((p) => `<p class="note">${esc(p)}</p>`).join("")}
+        ${now ? `<p class="dbguidenow">${esc(now)}</p>` : ""}
+        ${sources.length > 0 ? `<p class="note dim">Read more: ${sources.join(" · ")}</p>` : ""}
+        <div class="row">
+          <button id="db-guideback"${at === 0 ? " disabled" : ""}>Back</button>
+          ${
+            last
+              ? `<button id="db-guideclose" class="primary">Done</button>`
+              : `<button id="db-guidenext" class="primary">Next</button>
+                 <button id="db-guideclose" class="linkish">Close the guide</button>`
+          }
+        </div>
+      </div>`;
+  }
+
+  private advicePanel(draft: DeckDraft): string {
+    if (!this.adviceSettings.tips || !this.adviceData || !this.catalog) return "";
+    const { byId } = indexCatalog(this.catalog);
+    const rows = draftCards(draft, byId);
+    const advice = adviseDeck(rows, this.adviceData.rules, this.adviceData.norms);
+    // With the guide open, only the open step's tips (§6.3); the review
+    // step shows them all.
+    const step = this.currentGuideStep();
+    const shown = step ? tipsForStep(advice.tips, step) : advice.tips;
+    const dismissed = this.dismissedFor(draft);
+    const open = shown.filter((t) => !dismissed.has(t.id));
+    const hidden = shown.length - open.length;
+    const guess = advice.archetype;
+    // Suggestions are for building, so the guide shows them only on its
+    // review step, beside every tip.
+    const suggestions = !step || step.topics === "all" ? this.suggestionsMarkup(rows) : "";
+    if (open.length === 0 && hidden === 0 && !guess && !suggestions) return "";
+    const source = (s: { title: string; url: string | null }): string =>
+      s.url
+        ? `<a href="${esc(s.url)}" target="_blank" rel="noopener">${esc(s.title)}</a>`
+        : esc(s.title);
+    return `
+      <div class="dbadvice">
+        <div class="dbadvicehead">${step ? "Tips for this step" : "How could it be better?"}</div>
+        ${
+          guess
+            ? `<p class="note">Looks like a <b>${esc(guess.name)}</b> deck${
+                guess.sure ? "" : " (a guess)"
+              }: one that ${esc(ARCHETYPES[guess.name])}.
+               <span class="dim">Codex of the Damned's word for it.</span></p>`
+            : ""
+        }
+        ${open
+          .map(
+            (t) => `
+          <div class="dbtip">
+            <p>${esc(t.say)}
+              <button class="dbtipclose linkish" data-tip="${esc(t.id)}"
+                      title="Hide this tip for this deck">Dismiss</button></p>
+            <details><summary>Why?</summary>
+              <p class="note">${esc(t.why)}</p>
+              <p class="note dim">Sources: ${t.sources.map(source).join(" · ")}</p>
+            </details>
+          </div>`,
+          )
+          .join("")}
+        ${
+          open.length === 0 && shown.length === 0
+            ? `<p class="note dim">No tips for this ${step ? "step" : "deck"} right now.</p>`
+            : ""
+        }
+        ${
+          hidden > 0
+            ? `<button id="db-tipsrestore" class="linkish">Show ${hidden} dismissed tip${
+                hidden === 1 ? "" : "s"
+              }</button>`
+            : ""
+        }
+        ${suggestions}
+      </div>`;
+  }
+
+  /**
+   * "Often played with this deck" (deck-advice-design.md §6.2, phase 3):
+   * cards that turn up beside this deck's cards in winning decks more often
+   * than chance, playable here or not (owner, 2026-11-28), each with what
+   * §9.2 can say about it and, when it can't be dealt yet, playable
+   * substitutes (§9.3). Worded as evidence about winners, never as cause
+   * (§8.1), and the hover preview reads the same `data-zoomid` as the
+   * search results.
+   */
+  private suggestionsMarkup(rows: Array<{ card: CatalogCard; copies: number }>): string {
+    const norms = this.adviceData?.norms ?? null;
+    if (!norms?.affinity || !this.catalog) return "";
+    const list = suggestFor(rows, this.catalog.cards, norms, this.catalog.sets);
+    if (list.length === 0) return "";
+    return `
+      <div class="dbsuggest">
+        <div class="dbadvicehead">Often played with this deck</div>
+        <p class="note dim">Cards that turn up beside yours in the
+          ${norms.decks.toLocaleString("en-US")} ${esc(norms.source)} more often than chance.
+          Popular with winners isn't the same as good for your plan.</p>
+        <ul class="dbsuggestlist">
+          ${list
+            .map(
+              (s) => `
+            <li>
+              <span class="dbsuggestname" data-zoomid="${s.card.id}">${esc(s.card.name)}</span>
+              ${statusBadge(s.card)}
+              <span class="dim">in ${s.decks.toLocaleString("en-US")} winning decks</span>
+              ${s.banned ? `<br><span class="note dim">${esc(s.banned)}</span>` : ""}
+              ${s.age ? `<br><span class="note dim">${esc(s.age)}</span>` : ""}
+              ${
+                s.card.status === "playable"
+                  ? ""
+                  : s.substitutes.length > 0
+                    ? `<br><span class="note">Not in this player yet. Playable cards that might fill
+                       the same role: ${s.substitutes
+                         .map((c) => `<span class="dbsuggestname" data-zoomid="${c.id}">${esc(c.name)}</span>`)
+                         .join(", ")}</span>`
+                    : `<br><span class="note dim">Not in this player yet.</span>`
+              }
+            </li>`,
+            )
+            .join("")}
+        </ul>
+        <p class="note dim">Sources: ${
+          norms.credit?.url
+            ? `<a href="${esc(norms.credit.url)}" target="_blank" rel="noopener">${esc(norms.credit.title)}</a>`
+            : esc(norms.credit?.title ?? norms.source)
+        }</p>
+      </div>`;
+  }
+
+  /**
+   * Playable cards that might fill the role of each one that can't be
+   * dealt here (owner, 2026-11-28; deck-advice-design.md §9.3). Worded
+   * as a guess, because it is one.
+   */
+  private substitutesMarkup(unplayable: Array<{ card: CatalogCard; copies: number }>): string {
+    if (!this.adviceSettings.tips || !this.catalog || !this.draft) return "";
+    const { byId } = indexCatalog(this.catalog);
+    const scope = scopeOfRows(draftCards(this.draft, byId));
+    const lines = unplayable.flatMap(({ card }) => {
+      const subs = substitutesFor(card, this.catalog!.cards, scope);
+      return subs.length === 0
+        ? []
+        : [`${esc(card.name)} → ${subs.map((s) => esc(s.name)).join(", ")}`];
+    });
+    if (lines.length === 0) return "";
+    return `<p class="note">Playable cards that might fill the same role
+      <span class="dim">(a guess from type, discipline and card text)</span>:</p>
+      <p class="note">${lines.join("<br>")}</p>`;
+  }
+
   /**
    * THE THREE QUESTIONS, kept apart because they have different answers.
    *
@@ -1650,6 +1935,7 @@ export class Shell {
                  <p class="note">${review.unplayable
                    .map((u) => `${esc(u.card.name)} ×${u.copies}`)
                    .join(" · ")}</p>
+                 ${this.substitutesMarkup(review.unplayable)}
                  <button id="db-onlyplayable">Search only what plays here</button>
                  <button id="db-stripunplayable" class="danger">Remove them</button>
                </div>`
@@ -1827,7 +2113,7 @@ export class Shell {
           <button id="dv-back">Back</button>
         </div>
         ${this.legalityPanel(review)}
-        ${this.selectedCard() ? cardDetailMarkup(this.selectedCard()!) : ""}
+        ${this.selectedCard() ? cardDetailMarkup(this.selectedCard()!, this.normRows(this.selectedCard()!)) : ""}
         ${this.deckCardsMarkup(draftCards(draft, byId), this.deckCardView, false)}
       </div>`;
   }
@@ -1866,8 +2152,10 @@ export class Shell {
           of them do, and the rest are here so you can see what a list of
           yours would be missing.
         </p>
-        ${searchPanelMarkup(this.cardQuery, facets, this.advancedOpen, this.cardView)}
-        ${selected ? cardDetailMarkup(selected) : ""}
+        ${searchPanelMarkup(this.cardQuery, facets, this.advancedOpen, this.cardView, undefined, {
+          played: this.hasCardNorms(),
+        })}
+        ${selected ? cardDetailMarkup(selected, this.normRows(selected)) : ""}
         <div id="cs-results">${this.cardResultsMarkup()}</div>
       </div>`;
   }
@@ -1886,12 +2174,23 @@ export class Shell {
    * every keystroke); everything else repaints the whole screen. Both
    * paths call this, so the two cannot disagree about what a result looks
    * like — "one question asked in two places will drift".
+   *
+   * It drifted anyway until 0.11.77: the editor's repaint called
+   * `resultsMarkup` itself with the crypt-scoped query, while typing came
+   * here with the unscoped one, so with "Only cards my crypt can play" on,
+   * a keystroke showed cards the scope hides. The query is now derived
+   * here too, by `activeQuery`.
    */
-  private cardResultsMarkup(): string {
+  private cardResultsMarkup(query: CardQuery = this.activeQuery()): string {
     const file = this.catalog;
     if (!file) return "";
-    const results = searchCards(file.cards, this.cardQuery);
+    const results = searchCards(file.cards, query, this.sortRank(query));
+    // Only counted when nothing matched, so a normal search pays nothing.
+    const hidden = results.length === 0 ? hiddenCounts(file.cards, query) : null;
     return resultsMarkup(results, {
+      hiddenByStatus: hidden?.byStatus ?? 0,
+      hiddenByScope: hidden?.byScope ?? 0,
+      hiddenByBoth: hidden?.byBoth ?? 0,
       view: this.cardView,
       selectedId: this.selectedCardId,
       total: file.cards.length,
@@ -1902,6 +2201,58 @@ export class Shell {
       // standalone Card search tab.
       counts: this.deckTab === "build" ? (this.draft?.counts ?? null) : null,
     });
+  }
+
+  /** The norms hold per-card numbers (phase 3), so the norm sorts mean something. */
+  private hasCardNorms(): boolean {
+    return this.adviceData?.norms.cards !== undefined;
+  }
+
+  /**
+   * The number the two norm sorts rank by, or undefined for every other
+   * sort. "Often played with this deck" needs a deck, so off the Build
+   * tab it ranks nothing and `searchCards` falls back to the name — the
+   * same order the sort box shows there, since it doesn't offer it.
+   */
+  private sortRank(query: CardQuery): ((c: CatalogCard) => number) | undefined {
+    const norms = this.adviceData?.norms ?? null;
+    if (!norms?.cards) return undefined;
+    if (query.sort === "played") return sortScore("played", [], norms);
+    if (query.sort !== "withDeck" || this.deckTab !== "build" || !this.draft || !this.catalog) {
+      return undefined;
+    }
+    const { byId } = indexCatalog(this.catalog);
+    return sortScore("withDeck", draftCards(this.draft, byId), norms);
+  }
+
+  /** The card detail's rows from the norms: how often winning decks play it, and how old that evidence is. */
+  private normRows(c: CatalogCard): Array<[string, string]> {
+    const norms = this.adviceData?.norms ?? null;
+    const row = norms?.cards?.[String(c.id)];
+    if (!norms || !this.catalog) return [];
+    if (!row) return norms.cards ? [["Winning decks", `In none of the ${norms.decks.toLocaleString("en-US")} ${norms.source}`]] : [];
+    const share = (row[0] / norms.decks) * 100;
+    const out: Array<[string, string]> = [
+      [
+        "Winning decks",
+        `In ${row[0].toLocaleString("en-US")} of the ${norms.decks.toLocaleString("en-US")} ${norms.source} (${
+          share < 1 ? share.toFixed(1) : Math.round(share)
+        }%), usually ${row[1]} ${row[1] === 1 ? "copy" : "copies"}`,
+      ],
+    ];
+    const age = ageNote(c, norms, this.catalog.sets);
+    if (age) out.push(["Evidence age", age]);
+    return out;
+  }
+
+  /**
+   * The query the results are drawn from: crypt-scoped while a deck is
+   * open on the Build tab (`builderQuery`), the plain one everywhere else.
+   */
+  private activeQuery(): CardQuery {
+    if (this.deckTab !== "build" || !this.draft || !this.catalog) return this.cardQuery;
+    const { byId } = indexCatalog(this.catalog);
+    return this.builderQuery(reviewDraft(this.draft, byId).cryptScope);
   }
 
   /**
@@ -1988,6 +2339,17 @@ export class Shell {
    * is the belt to this braces.
    */
   private ensureCatalog(): void {
+    // The advice is optional: if it fails to load, the builder works
+    // exactly as it did before it existed, so a failure is not an error
+    // on screen.
+    if (!this.adviceData) {
+      void loadAdviceData()
+        .then((data) => {
+          this.adviceData = data;
+          if (this.screen === "deckbuilder") this.paint();
+        })
+        .catch(() => {});
+    }
     if (this.catalog || this.catalogError) return;
     void loadCatalog()
       .then((file) => {
@@ -2701,6 +3063,30 @@ export class Shell {
     this.on("#m-leaderboard", () => this.go("leaderboard"));
     this.wireHelp();
     this.on("#lb-back, #pback, #join-back, #db-back", () => this.go("menu"));
+    // The Tips switch at the top of the Deck Builder (owner, 2026-11-28).
+    const tips = this.root.querySelector<HTMLInputElement>("#db-tips");
+    tips?.addEventListener("change", () => {
+      // The half-typed deck name would be lost to the repaint.
+      const typed = this.root.querySelector<HTMLInputElement>("#db-name")?.value;
+      if (this.draft && typed !== undefined) this.draft = { ...this.draft, name: typed };
+      this.adviceSettings = { ...this.adviceSettings, tips: tips.checked };
+      saveAdviceSettings(localStorage, this.adviceSettings);
+      this.paint();
+    });
+    // The Tutorial guide switch beside it (§9.4). Off closes the guide and
+    // the scratch question, and hides the Guided build button.
+    const guide = this.root.querySelector<HTMLInputElement>("#db-guideswitch");
+    guide?.addEventListener("change", () => {
+      const typed = this.root.querySelector<HTMLInputElement>("#db-name")?.value;
+      if (this.draft && typed !== undefined) this.draft = { ...this.draft, name: typed };
+      this.adviceSettings = { ...this.adviceSettings, guide: guide.checked };
+      saveAdviceSettings(localStorage, this.adviceSettings);
+      if (!guide.checked) {
+        this.guideStep = null;
+        this.scratchAsk = false;
+      }
+      this.paint();
+    });
     // --- looking at a saved deck (owner request, 2026-09-22) ---
     this.on(".deckopen", (el) => {
       this.viewingDeck = el.dataset["deck"] ?? null;
@@ -2939,13 +3325,24 @@ export class Shell {
       }
       this.openSavedDraft(deck.name, deck.source);
     });
-    this.on("#db-scratch", () => {
+    // START FROM SCRATCH ASKS whether to guide you, unless the Tutorial
+    // guide switch is off (owner, 2026-11-28; §9.4).
+    const startScratch = (guided: boolean): void => {
       this.draft = emptyDraft("");
       this.draftUnreadable = [];
       this.draftError = "";
+      this.scratchAsk = false;
+      this.guideStep = guided ? 0 : null;
       this.markDraftClean();
       this.paint();
+    };
+    this.on("#db-scratch", () => {
+      if (!this.adviceSettings.guide) return startScratch(false);
+      this.scratchAsk = true;
+      this.paint();
     });
+    this.on("#db-scratchguide", () => startScratch(true));
+    this.on("#db-scratchplain", () => startScratch(false));
 
     // --- editing one ---
     // CLOSING ASKS WHEN THERE IS SOMETHING TO LOSE (owner request,
@@ -2981,6 +3378,36 @@ export class Shell {
       this.paint();
     });
     this.on("#db-save", () => this.saveDraft());
+    this.on(".dbtipclose", (el) => {
+      const id = el.getAttribute("data-tip");
+      if (!this.draft || !id) return;
+      const ids = this.dismissedFor(this.draft);
+      ids.add(id);
+      this.setDismissed(this.draft, ids);
+      this.paint();
+    });
+    this.on("#db-tipsrestore", () => {
+      if (!this.draft) return;
+      this.setDismissed(this.draft, new Set());
+      this.paint();
+    });
+    // --- the guided build (§6.3): Next is never locked by a tip ---
+    const goStep = (n: number | null): void => {
+      // The half-typed deck name would be lost to the repaint.
+      const typed = this.root.querySelector<HTMLInputElement>("#db-name")?.value;
+      if (this.draft && typed !== undefined) this.draft = { ...this.draft, name: typed };
+      const last = (this.adviceData?.rules.steps.length ?? 1) - 1;
+      this.guideStep = n === null ? null : Math.max(0, Math.min(last, n));
+      this.paint();
+    };
+    this.on("#db-guideopen", () => goStep(0));
+    this.on("#db-guideclose", () => goStep(null));
+    this.on("#db-guideback", () => goStep((this.guideStep ?? 0) - 1));
+    this.on("#db-guidenext", () => goStep((this.guideStep ?? 0) + 1));
+    this.on(".dbstep", (el) => {
+      const n = Number(el.dataset["step"]);
+      if (Number.isFinite(n)) goStep(n);
+    });
     this.on("#db-onlyplayable", () => {
       // The search filter the warning is about, applied for you. It is a
       // normal query change, so it goes through the one setter and
@@ -3077,6 +3504,8 @@ export class Shell {
 
   private closeDraft(): void {
     this.draft = null;
+    this.guideStep = null;
+    this.scratchAsk = false;
     this.draftUnreadable = [];
     this.draftError = "";
     this.draftBaseline = null;
@@ -3392,6 +3821,24 @@ export class Shell {
    * that silently stops working, and only after the person has typed.
    */
   private wireCardResults(): void {
+    // "No card matches that … Show them": the same change as picking Any
+    // in the "In this player" box, so the box shows Any afterwards.
+    this.on("#cs-anystatus", () => {
+      this.setCardQuery({ ...this.cardQuery, status: "any" });
+      this.paint();
+    });
+    // The same change as unticking "Only cards my crypt can play", so the
+    // box shows it off afterwards; and both at once for a card both hid.
+    this.on("#cs-anyscope", () => {
+      this.scopeToCrypt = false;
+      this.cardPage = 1;
+      this.paint();
+    });
+    this.on("#cs-anyboth", () => {
+      this.scopeToCrypt = false;
+      this.setCardQuery({ ...this.cardQuery, status: "any" });
+      this.paint();
+    });
     this.on(".cspage", (el) => {
       const to = Number(el.dataset["page"]);
       if (!Number.isFinite(to)) return;
