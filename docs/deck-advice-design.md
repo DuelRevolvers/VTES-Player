@@ -528,6 +528,19 @@ lands green on all four checks.
    queries; both now go through `activeQuery`.
 2. **The guided tutorial**, on top of the phase 1 rules: the step bar and
    the lesson text.
+   **BUILT 0.11.78:** the six steps are data (`steps` in
+   `config/deck-advice.json`): a lesson, the tip topics the step shows,
+   and a `now` line over the deck being built, so on a precon the guide
+   says what the precon already does there. A **Guided build** button
+   in the editor opens it on any deck; **Start from scratch** asks
+   first; the **Tutorial guide** switch (`guide` in
+   `vtes-deckadvice-settings`) stops the question and hides the button.
+   With the guide open, the tips panel shows the open step's tips, and
+   step 6 shows them all. One new measure, `stealthShare`, so step 3 can
+   say how the payload gets through. Lesson sentences that state a rule
+   cite the rulebook page; the strengths and costs of each archetype are
+   worded as general guidance, and the step's sources are labelled
+   **Read more**, not as the source of each sentence.
 3. **TWDA norms**, once decision 2 is answered: the fetch, the build
    script, per-archetype thresholds, popularity and affinity, and the
    **Often played with** sort.

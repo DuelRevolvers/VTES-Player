@@ -42,10 +42,13 @@ import {
   saveAdviceSettings,
   saveDismissed,
   scopeOfRows,
+  stepNow,
   substitutesFor,
+  tipsForStep,
   type AdviceRules,
   type AdviceSettings,
   type DeckNorms,
+  type GuideStep,
 } from "./deckadvice.ts";
 import {
   cardDetailMarkup,
@@ -351,6 +354,10 @@ export class Shell {
    */
   private adviceData: { rules: AdviceRules; norms: DeckNorms } | null = null;
   private adviceSettings: AdviceSettings = loadAdviceSettings(localStorage);
+  /** The guided build's open step, or null when the guide is closed (§6.3). */
+  private guideStep: number | null = null;
+  /** Start from scratch was clicked and is asking whether to guide (§9.4). */
+  private scratchAsk = false;
   /**
    * Tips dismissed on a deck that has no name yet. A named deck's
    * dismissals are stored by name; an unnamed one has nothing to key
@@ -1363,6 +1370,11 @@ export class Shell {
             <span>Tips</span>
             <span class="note dim">advice on the deck you're building</span>
           </label>
+          <label class="dbswitch">
+            <input id="db-guideswitch" type="checkbox"${this.adviceSettings.guide ? " checked" : ""} />
+            <span>Tutorial guide</span>
+            <span class="note dim">a step-by-step guided build</span>
+          </label>
         </div>
         <div class="dbtabs" role="tablist">
           ${DECK_TABS.map(
@@ -1457,10 +1469,22 @@ export class Shell {
           <button id="db-opensaved"${saved.length === 0 ? " disabled" : ""}>Open it</button>
         </div>
 
-        <div class="row">
+        ${
+          this.scratchAsk
+            ? `<div class="dbask">
+          <p>Do you want the tutorial guide? It walks you through building a
+            deck in six steps, with a short lesson and the tips for each.</p>
+          <div class="row">
+            <button id="db-scratchguide" class="primary">Yes, guide me</button>
+            <button id="db-scratchplain">No, just start</button>
+          </div>
+          <p class="note dim">The Tutorial guide switch at the top stops this question.</p>
+        </div>`
+            : `<div class="row">
           <button id="db-scratch">Start from scratch</button>
           <span class="note dim">an empty deck, built from the card search</span>
-        </div>
+        </div>`
+        }
       </div>`;
   }
 
@@ -1507,6 +1531,7 @@ export class Shell {
             </span>
           </label>
           ${this.draftError ? `<p class="err">${esc(this.draftError)}</p>` : ""}
+          ${this.guidePanel(draft)}
           ${this.legalityPanel(review)}
           ${this.advicePanel(draft)}
           <div class="row dbdecktools">${this.deckViewToggle()}</div>
@@ -1649,14 +1674,77 @@ export class Shell {
    * above it: a tip is advice, not a rule, so it never changes the
    * verdict and never blocks a save.
    */
+  /** The guided build's open step, or null when it is closed or switched off. */
+  private currentGuideStep(): GuideStep | null {
+    if (this.guideStep === null || !this.adviceSettings.guide || !this.adviceData) return null;
+    return this.adviceData.rules.steps[this.guideStep] ?? null;
+  }
+
+  /**
+   * The guided build (§6.3): a step bar, the step's lesson, and what this
+   * deck already does at that step. Closed, it is one Guided build button,
+   * so a precon or a saved deck can be walked through as well.
+   *
+   * It only TEACHES. Nothing here changes legality, and Next is never
+   * locked by a tip: the tutorial is guidance, not a gate.
+   */
+  private guidePanel(draft: DeckDraft): string {
+    if (!this.adviceSettings.guide || !this.adviceData || !this.catalog) return "";
+    const steps = this.adviceData.rules.steps;
+    const step = this.currentGuideStep();
+    if (!step || this.guideStep === null) {
+      return `<div class="row dbguideopen">
+          <button id="db-guideopen">Guided build</button>
+          <span class="note dim">a step-by-step lesson on this deck</span>
+        </div>`;
+    }
+    const at = this.guideStep;
+    const { byId } = indexCatalog(this.catalog);
+    const now = stepNow(step, draftCards(draft, byId), this.adviceData.norms);
+    const sources = step.sources.flatMap((id) => {
+      const s = this.adviceData!.rules.sources[id];
+      if (!s) return [];
+      return [s.url ? `<a href="${esc(s.url)}" target="_blank" rel="noopener">${esc(s.title)}</a>` : esc(s.title)];
+    });
+    const last = at === steps.length - 1;
+    return `
+      <div class="dbguide">
+        <div class="dbsteps">
+          ${steps
+            .map(
+              (s, i) => `<button class="dbstep${i === at ? " on" : ""}" data-step="${i}"
+                  aria-label="Step ${i + 1}: ${esc(s.title)}"${i === at ? ' aria-current="step"' : ""}>${i + 1}</button>`,
+            )
+            .join("")}
+        </div>
+        <div class="dbguidehead">Step ${at + 1} of ${steps.length}: ${esc(step.title)}</div>
+        ${step.lesson.map((p) => `<p class="note">${esc(p)}</p>`).join("")}
+        ${now ? `<p class="dbguidenow">${esc(now)}</p>` : ""}
+        ${sources.length > 0 ? `<p class="note dim">Read more: ${sources.join(" · ")}</p>` : ""}
+        <div class="row">
+          <button id="db-guideback"${at === 0 ? " disabled" : ""}>Back</button>
+          ${
+            last
+              ? `<button id="db-guideclose" class="primary">Done</button>`
+              : `<button id="db-guidenext" class="primary">Next</button>
+                 <button id="db-guideclose" class="linkish">Close the guide</button>`
+          }
+        </div>
+      </div>`;
+  }
+
   private advicePanel(draft: DeckDraft): string {
     if (!this.adviceSettings.tips || !this.adviceData || !this.catalog) return "";
     const { byId } = indexCatalog(this.catalog);
     const rows = draftCards(draft, byId);
     const advice = adviseDeck(rows, this.adviceData.rules, this.adviceData.norms);
+    // With the guide open, only the open step's tips (§6.3); the review
+    // step shows them all.
+    const step = this.currentGuideStep();
+    const shown = step ? tipsForStep(advice.tips, step) : advice.tips;
     const dismissed = this.dismissedFor(draft);
-    const open = advice.tips.filter((t) => !dismissed.has(t.id));
-    const hidden = advice.tips.length - open.length;
+    const open = shown.filter((t) => !dismissed.has(t.id));
+    const hidden = shown.length - open.length;
     const guess = advice.archetype;
     if (open.length === 0 && hidden === 0 && !guess) return "";
     const source = (s: { title: string; url: string | null }): string =>
@@ -1665,7 +1753,7 @@ export class Shell {
         : esc(s.title);
     return `
       <div class="dbadvice">
-        <div class="dbadvicehead">How could it be better?</div>
+        <div class="dbadvicehead">${step ? "Tips for this step" : "How could it be better?"}</div>
         ${
           guess
             ? `<p class="note">Looks like a <b>${esc(guess.name)}</b> deck${
@@ -1689,8 +1777,8 @@ export class Shell {
           )
           .join("")}
         ${
-          open.length === 0 && advice.tips.length === 0
-            ? `<p class="note dim">No tips for this deck right now.</p>`
+          open.length === 0 && shown.length === 0
+            ? `<p class="note dim">No tips for this ${step ? "step" : "deck"} right now.</p>`
             : ""
         }
         ${
@@ -2875,6 +2963,20 @@ export class Shell {
       saveAdviceSettings(localStorage, this.adviceSettings);
       this.paint();
     });
+    // The Tutorial guide switch beside it (§9.4). Off closes the guide and
+    // the scratch question, and hides the Guided build button.
+    const guide = this.root.querySelector<HTMLInputElement>("#db-guideswitch");
+    guide?.addEventListener("change", () => {
+      const typed = this.root.querySelector<HTMLInputElement>("#db-name")?.value;
+      if (this.draft && typed !== undefined) this.draft = { ...this.draft, name: typed };
+      this.adviceSettings = { ...this.adviceSettings, guide: guide.checked };
+      saveAdviceSettings(localStorage, this.adviceSettings);
+      if (!guide.checked) {
+        this.guideStep = null;
+        this.scratchAsk = false;
+      }
+      this.paint();
+    });
     // --- looking at a saved deck (owner request, 2026-09-22) ---
     this.on(".deckopen", (el) => {
       this.viewingDeck = el.dataset["deck"] ?? null;
@@ -3113,13 +3215,24 @@ export class Shell {
       }
       this.openSavedDraft(deck.name, deck.source);
     });
-    this.on("#db-scratch", () => {
+    // START FROM SCRATCH ASKS whether to guide you, unless the Tutorial
+    // guide switch is off (owner, 2026-11-28; §9.4).
+    const startScratch = (guided: boolean): void => {
       this.draft = emptyDraft("");
       this.draftUnreadable = [];
       this.draftError = "";
+      this.scratchAsk = false;
+      this.guideStep = guided ? 0 : null;
       this.markDraftClean();
       this.paint();
+    };
+    this.on("#db-scratch", () => {
+      if (!this.adviceSettings.guide) return startScratch(false);
+      this.scratchAsk = true;
+      this.paint();
     });
+    this.on("#db-scratchguide", () => startScratch(true));
+    this.on("#db-scratchplain", () => startScratch(false));
 
     // --- editing one ---
     // CLOSING ASKS WHEN THERE IS SOMETHING TO LOSE (owner request,
@@ -3167,6 +3280,23 @@ export class Shell {
       if (!this.draft) return;
       this.setDismissed(this.draft, new Set());
       this.paint();
+    });
+    // --- the guided build (§6.3): Next is never locked by a tip ---
+    const goStep = (n: number | null): void => {
+      // The half-typed deck name would be lost to the repaint.
+      const typed = this.root.querySelector<HTMLInputElement>("#db-name")?.value;
+      if (this.draft && typed !== undefined) this.draft = { ...this.draft, name: typed };
+      const last = (this.adviceData?.rules.steps.length ?? 1) - 1;
+      this.guideStep = n === null ? null : Math.max(0, Math.min(last, n));
+      this.paint();
+    };
+    this.on("#db-guideopen", () => goStep(0));
+    this.on("#db-guideclose", () => goStep(null));
+    this.on("#db-guideback", () => goStep((this.guideStep ?? 0) - 1));
+    this.on("#db-guidenext", () => goStep((this.guideStep ?? 0) + 1));
+    this.on(".dbstep", (el) => {
+      const n = Number(el.dataset["step"]);
+      if (Number.isFinite(n)) goStep(n);
     });
     this.on("#db-onlyplayable", () => {
       // The search filter the warning is about, applied for you. It is a
@@ -3264,6 +3394,8 @@ export class Shell {
 
   private closeDraft(): void {
     this.draft = null;
+    this.guideStep = null;
+    this.scratchAsk = false;
     this.draftUnreadable = [];
     this.draftError = "";
     this.draftBaseline = null;

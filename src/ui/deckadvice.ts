@@ -110,6 +110,8 @@ export interface DeckMeasures {
   payload: number;
   /** Library copies that put blood back in your pool. */
   poolRecovery: number;
+  /** Library copies that add stealth: how a bleed gets through (guide step 3). */
+  stealth: number;
 }
 
 export function measureDeck(rows: Row[]): DeckMeasures {
@@ -126,6 +128,7 @@ export function measureDeck(rows: Row[]): DeckMeasures {
     combatManagement: 0,
     payload: 0,
     poolRecovery: 0,
+    stealth: 0,
   };
   for (const { card, copies } of rows) {
     if (card.kind === "crypt") {
@@ -153,6 +156,7 @@ export function measureDeck(rows: Row[]): DeckMeasures {
       m.payload += copies;
     }
     if (has(card, "pool")) m.poolRecovery += copies;
+    if (has(card, "stealth")) m.stealth += copies;
   }
   return m;
 }
@@ -190,6 +194,7 @@ export const MEASURES = {
   combatShare: (m: DeckMeasures) => share(m.combatManagement, m),
   payloadShare: (m: DeckMeasures) => share(m.payload, m),
   poolRecovery: (m: DeckMeasures) => m.poolRecovery,
+  stealthShare: (m: DeckMeasures) => share(m.stealth, m),
 } satisfies Record<string, (m: DeckMeasures) => number | null>;
 
 export type MeasureId = keyof typeof MEASURES;
@@ -380,6 +385,26 @@ export interface TipSource {
 export interface AdviceRules {
   sources: Record<string, TipSource>;
   rules: TipRule[];
+  /** The guided build's steps, in order (phase 2, §6.3). */
+  steps: GuideStep[];
+}
+
+/**
+ * One step of the guided build (§6.3), as data.
+ *
+ * The lesson is the same for every deck. `now` is a template over the
+ * deck being built, so opening the guide on a precon explains what the
+ * precon already does at that step — the design's "teaches by example".
+ */
+export interface GuideStep {
+  id: string;
+  title: string;
+  /** The tip topics this step shows; "all" on the review step. */
+  topics: string[] | "all";
+  lesson: string[];
+  /** `fillTemplate` syntax, plus the `guideVars` names. */
+  now: string;
+  sources: string[];
 }
 
 /** One tip, ready for the screen. */
@@ -541,6 +566,43 @@ export function adviseDeck(rows: Row[], rules: AdviceRules, norms: DeckNorms | n
 }
 
 // ---------------------------------------------------------------------------
+// The guided build (phase 2, §6.3)
+// ---------------------------------------------------------------------------
+
+/**
+ * The bare-name variables a step's `now` may use: the archetype the panel
+ * shows, and the crypt's most common disciplines. Worded for an empty
+ * deck too, because Start from scratch opens the guide on one.
+ */
+export function guideVars(rows: Row[]): Record<string, string> {
+  const guess = guessArchetype(rows);
+  const top = Object.entries(measureDeck(rows).supply)
+    .sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0], "en"))
+    .slice(0, 3)
+    .map(([d]) => disciplineName(d));
+  return {
+    archetype: guess
+      ? `looks like a ${guess.name} deck${guess.sure ? "" : " (a guess)"}`
+      : "has no clear archetype yet",
+    disciplines: top.length === 0 ? "none yet" : top.join(", "),
+  };
+}
+
+/**
+ * A step's tips: those whose topic it names, or every tip on the review
+ * step. The guide never hides a tip for good — step 6 shows them all.
+ */
+export function tipsForStep(tips: readonly Tip[], step: GuideStep): Tip[] {
+  const topics = step.topics;
+  return topics === "all" ? [...tips] : tips.filter((t) => topics.includes(t.topic));
+}
+
+/** A step's "what your deck does now" line; null if its template has a hole. */
+export function stepNow(step: GuideStep, rows: Row[], norms: DeckNorms | null): string | null {
+  return fillTemplate(step.now, measureDeck(rows), norms, guideVars(rows));
+}
+
+// ---------------------------------------------------------------------------
 // Substitutes (§9.3)
 // ---------------------------------------------------------------------------
 
@@ -640,6 +702,11 @@ export const ADVICE_DISMISSED_KEY = "vtes-deckadvice-dismissed";
 export interface AdviceSettings {
   /** The tips panel. On unless turned off (owner, 2026-11-28). */
   tips: boolean;
+  /**
+   * The guided build. On unless turned off (§9.4): Start from scratch
+   * asks whether you want it, and the editor offers a Guided build button.
+   */
+  guide: boolean;
 }
 
 type KeyValueStore = Pick<Storage, "getItem" | "setItem">;
@@ -647,9 +714,9 @@ type KeyValueStore = Pick<Storage, "getItem" | "setItem">;
 export function loadAdviceSettings(store: KeyValueStore): AdviceSettings {
   try {
     const raw = JSON.parse(store.getItem(ADVICE_SETTINGS_KEY) ?? "{}") as Partial<AdviceSettings>;
-    return { tips: raw.tips !== false };
+    return { tips: raw.tips !== false, guide: raw.guide !== false };
   } catch {
-    return { tips: true };
+    return { tips: true, guide: true };
   }
 }
 

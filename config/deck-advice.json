@@ -130,5 +130,75 @@
       "why": "VEKN suggests cards that move blood from your minions to your pool, such as Blood Doll, Vessel or Minion Tap. This reads the card text, so it can miss a card that does it in other words.",
       "sources": ["vekn-first-deck"]
     }
+  ],
+  "steps": [
+    {
+      "id": "theme",
+      "title": "Choose a theme",
+      "topics": [],
+      "lesson": [
+        "Start from an idea: a clan, a pair of disciplines, or one vampire you want to build around. The crypt and the library both follow from it.",
+        "Codex of the Damned sorts decks by how they oust. Bleed decks bleed their prey, usually with stealth. Vote decks win referendums. Wall decks block and outlast. Rush decks start fights to clear the table. Combo decks win with cards that work together. Toolbox decks mix several of these.",
+        "In general, each has a cost. A Bleed deck is fast but stalls against intercept. A Vote deck needs titles or vote cards, and the table can vote against it. A Wall deck is hard to oust but slow to oust others. A Rush deck spends actions and blood on fights. A Toolbox deck answers more, but draws each answer less often."
+      ],
+      "now": "Your deck {archetype}. Its crypt's commonest disciplines: {disciplines}.",
+      "sources": ["codex-archetypes"]
+    },
+    {
+      "id": "crypt",
+      "title": "Build the crypt",
+      "topics": ["crypt"],
+      "lesson": [
+        "A legal crypt has at least 12 cards, all from one group or two consecutive groups (p. 14, p. 4).",
+        "You start the game with four crypt cards to choose from, so a discipline your library needs should be on most of the crypt, not on two or three vampires.",
+        "A spread of capacities helps: a small vampire comes out early and cheaply, and a big one brings more blood and disciplines later."
+      ],
+      "now": "Your crypt: {m:cryptSize} cards, average capacity {m:avgCapacity}, {m:distinctCapacities} different capacities.",
+      "sources": ["vekn-first-deck"]
+    },
+    {
+      "id": "payload",
+      "title": "Add the payload and the delivery",
+      "topics": ["payload"],
+      "lesson": [
+        "The payload is how you oust: bleeds, political actions, or fights. The delivery is how it gets past the table: stealth gets a bleed past blockers, and votes and titles carry a referendum.",
+        "A 7-card hand holds, on average, seven times a card kind's share of the library. To hold about two payload cards at once, make about 30% of the library payload."
+      ],
+      "now": "Your deck: {m:payloadShare} of the library looks like a way to oust (about {hand:payloadShare} in a 7-card hand), and {m:stealthShare} adds stealth.",
+      "sources": ["codex-deck-building"]
+    },
+    {
+      "id": "defence",
+      "title": "Add defence and combat management",
+      "topics": ["defence"],
+      "lesson": [
+        "Your predator acts against you every turn. Reactions and intercept let your vampires block on other players' turns, and wake cards let a locked vampire still block or react.",
+        "Combat management is what you do when a fight starts: dodges, maneuvers, presses and damage prevention. A stealth Bleed deck can carry less of it, because it avoids being blocked."
+      ],
+      "now": "Your deck: {m:defenceShare} defence (reactions, intercept and wakes) and {m:combatShare} combat management.",
+      "sources": ["codex-deck-building"]
+    },
+    {
+      "id": "masters",
+      "title": "Add masters",
+      "topics": ["masters"],
+      "lesson": [
+        "Masters are played in your master phase, usually one a turn; a trifle gives you another. They build your economy and your board, but they don't oust anyone.",
+        "Cards that move blood back to your pool, such as Blood Doll, pay for your vampires and your cards."
+      ],
+      "now": "Your deck: {m:masters} masters ({m:masterShare}), {m:trifles} of them trifles, and {m:poolRecovery} cards that put blood back in your pool. The {decks} {normSource} run {n:masters.min} to {n:masters.max} masters.",
+      "sources": ["vekn-first-deck", "codex-deck-building"]
+    },
+    {
+      "id": "review",
+      "title": "Check the size and review",
+      "topics": "all",
+      "lesson": [
+        "A legal library has 60 to 90 cards (p. 14). A smaller library draws your key cards more often; a larger one takes longer to run out.",
+        "This step shows every open tip. None of them is a rule: a tip never makes a deck illegal, and you can dismiss any of them."
+      ],
+      "now": "Your deck: {m:cryptSize} crypt cards and {m:librarySize} library cards.",
+      "sources": ["vekn-first-deck"]
+    }
   ]
 }

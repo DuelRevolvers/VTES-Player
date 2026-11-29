@@ -28,7 +28,10 @@ import {
   measureDeck,
   saveAdviceSettings,
   scopeOfRows,
+  guideVars,
+  stepNow,
   substitutesFor,
+  tipsForStep,
   type AdviceRules,
   type DeckNorms,
 } from "../../src/ui/deckadvice.ts";
@@ -101,6 +104,63 @@ describe("the tips file", () => {
   it("keeps the bot style words out of everything the advisor shows", () => {
     const shown = [JSON.stringify(rulesJson), ...Object.keys(ARCHETYPES), ...Object.values(ARCHETYPES)].join(" ");
     expect(shown).not.toMatch(/bruiser|stalker|turtle|politician|playstyle/i);
+  });
+});
+
+describe("the guided build (§6.3)", () => {
+  const steps = rules.steps;
+  const tipTopics = new Set(rules.rules.map((r) => r.topic));
+
+  it("has the six steps, in the design's order", () => {
+    expect(steps.map((s) => s.id)).toEqual(["theme", "crypt", "payload", "defence", "masters", "review"]);
+  });
+
+  it("names only tip topics that exist, and every topic has a step of its own", () => {
+    for (const s of steps) {
+      if (s.topics === "all") continue;
+      for (const t of s.topics) expect(tipTopics.has(t), `${s.id}: topic ${t}`).toBe(true);
+    }
+    // "size" is the review step's own subject; every other topic must be
+    // reachable before the review, or the guide would teach it nowhere.
+    const named = new Set(steps.flatMap((s) => (s.topics === "all" ? [] : s.topics)));
+    for (const t of tipTopics) if (t !== "size") expect(named.has(t), `topic ${t}`).toBe(true);
+    expect(steps.filter((s) => s.topics === "all").map((s) => s.id)).toEqual(["review"]);
+  });
+
+  it("cites sources that exist", () => {
+    for (const s of steps) {
+      expect(s.sources.length, s.id).toBeGreaterThan(0);
+      for (const id of s.sources) expect(rules.sources[id], `${s.id}: ${id}`).toBeDefined();
+    }
+  });
+
+  it("fills every step's line on a precon AND on an empty deck, which Start from scratch opens", () => {
+    for (const s of steps) {
+      expect(stepNow(s, fullPrecons[0]!, norms), `${s.id} on a precon`).not.toBeNull();
+      expect(stepNow(s, [], norms), `${s.id} on an empty deck`).not.toBeNull();
+    }
+    expect(guideVars([])).toEqual({ archetype: "has no clear archetype yet", disciplines: "none yet" });
+    expect(guideVars(fullPrecons[0]!).disciplines).not.toBe("none yet");
+  });
+
+  it("shows a step only its own tips, and the review step all of them", () => {
+    const vampires = catalog.cards.filter((c) => c.kind === "crypt" && c.status === "playable");
+    const masters = pick(20, (c) => c.types.includes("Master") && !/\btrifle\b/i.test(c.text));
+    const plain = pick(60, (c) => c.types.length === 1 && c.types[0] === "Action" && c.disciplines.length === 0);
+    const deck: Row[] = [
+      ...vampires.slice(0, 12).map((c) => ({ card: c, copies: 1 })),
+      ...masters.map((c) => ({ card: c, copies: 1 })),
+      ...plain.map((c) => ({ card: c, copies: 1 })),
+    ];
+    const tips = adviseDeck(deck, rules, norms).tips;
+    const topics = new Set(tips.map((t) => t.topic));
+    expect(topics.has("masters") && topics.has("crypt"), "fixture: tips of two topics").toBe(true);
+    const at = (id: string) => steps.find((s) => s.id === id)!;
+    expect(tipsForStep(tips, at("masters")).every((t) => t.topic === "masters")).toBe(true);
+    expect(tipsForStep(tips, at("masters")).length).toBeGreaterThan(0);
+    expect(tipsForStep(tips, at("crypt")).some((t) => t.topic === "masters")).toBe(false);
+    expect(tipsForStep(tips, at("theme"))).toEqual([]);
+    expect(tipsForStep(tips, at("review"))).toEqual(tips);
   });
 });
 
@@ -258,8 +318,16 @@ describe("settings", () => {
   it("defaults tips on, and remembers off", () => {
     const s = store();
     expect(loadAdviceSettings(s).tips).toBe(true);
-    saveAdviceSettings(s, { tips: false });
+    saveAdviceSettings(s, { tips: false, guide: true });
     expect(loadAdviceSettings(s).tips).toBe(false);
+    expect(loadAdviceSettings(s).guide, "turning Tips off leaves the guide alone").toBe(true);
+  });
+
+  it("defaults the Tutorial guide on, and remembers off (§9.4)", () => {
+    const s = store();
+    expect(loadAdviceSettings(s).guide).toBe(true);
+    saveAdviceSettings(s, { tips: true, guide: false });
+    expect(loadAdviceSettings(s)).toEqual({ tips: true, guide: false });
   });
   it("stores under the vtes- prefix, so the backup carries it", () => {
     expect(ADVICE_SETTINGS_KEY.startsWith("vtes-")).toBe(true);

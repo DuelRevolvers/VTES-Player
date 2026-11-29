@@ -138,7 +138,7 @@ ever `.click()`s a button already on screen. The menu's Profile button is
 now **Settings** (tabs Profile / Bots / Controls); the table's Settings
 dialog has General / Controls.
 
-**Green baseline: 342 test files, 3979 tests**, with `npm run typecheck`,
+**Green baseline: 342 test files, 3985 tests**, with `npm run typecheck`,
 `vite build` and `npm run simulate` all clean. If a fresh session sees
 fewer, something regressed.
 
@@ -163,8 +163,11 @@ better?", fed by `src/ui/deckadvice.ts` (pure measures and exact odds),
 chained into `npm run cards:registry`; precons now, the TWDA in phase 3).
 A tip never changes legality. A **Tips** switch tops the Deck Builder.
 Checked on screen and fixed in 0.11.77 (§7 item 1): a tip can skip
-archetypes (`unlessArchetype`). Next: phase 2, the guided build and its
-switch (§6.3, §9.4).
+archetypes (`unlessArchetype`). **Phase 2, the guided build,** landed
+0.11.78: six steps as data (`steps` in `config/deck-advice.json`), a
+**Tutorial guide** switch, and the question on **Start from scratch**.
+Next: phase 3, the TWDA norms — waits on the owner's yes to download
+`twda.json` (§7 item 3).
 
 **The DECK BUILDER** landed 0.11.07 (`docs/deck-builder-design.md`): a
 fourth menu item that now owns the deck library and the importer (moved

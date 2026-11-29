@@ -1808,6 +1808,24 @@ button.pile.opens:hover { border-color: var(--gold); color: var(--gold); }
 /* .note's 14px bottom margin, centred by the flex row, lifted the hint
    7px above the label. */
 .dbswitch .note { margin: 0; }
+/* the guided build (phase 2): the advisor's colour, never red or gold */
+.dbask { border-left: 2px solid #6fa8c8; padding-left: 8px; margin: 8px 0; }
+.dbask p { margin: 0 0 6px; }
+.dbguideopen { margin: 6px 0; gap: 8px; align-items: center; }
+.dbguideopen .note { margin: 0; }
+.dbguide {
+  margin: 8px 0 10px; border-left: 2px solid #6fa8c8; padding-left: 8px;
+}
+.dbsteps { display: flex; gap: 4px; margin-bottom: 6px; }
+.dbstep {
+  min-width: 28px; padding: 2px 8px; border-radius: 12px;
+  border: 1px solid #6fa8c8; background: transparent; color: #6fa8c8;
+}
+.dbstep.on { background: #6fa8c8; color: #111; font-weight: 600; }
+.dbguidehead { color: #6fa8c8; font-weight: 600; margin-bottom: 4px; }
+.dbguide .note { margin: 0 0 6px; }
+.dbguidenow { margin: 4px 0 8px; }
+.dbguide .row { gap: 8px; align-items: center; }
 .dbadvice {
   margin-top: 10px; border-left: 2px solid #6fa8c8; padding-left: 8px;
 }
