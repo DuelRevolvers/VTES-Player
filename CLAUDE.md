@@ -138,7 +138,7 @@ ever `.click()`s a button already on screen. The menu's Profile button is
 now **Settings** (tabs Profile / Bots / Controls); the table's Settings
 dialog has General / Controls.
 
-**Green baseline: 345 test files, 4045 tests**, with `npm run typecheck`,
+**Green baseline: 346 test files, 4057 tests**, with `npm run typecheck`,
 `vite build` and `npm run simulate` all clean. If a fresh session sees
 fewer, something regressed.
 
@@ -189,6 +189,15 @@ Bounce, `deckthemes.ts`), saved as a `Theme:` line in the deck text, and
 cards (`CardQuery.onlyCards`, `themeCandidates`). Archetype lists are
 measured (`themes` in the norms file); the narrower labels measured no key
 cards of their own, so they list the cards that DO the thing.
+**0.11.83** (`deck-builder-design.md` §20): a **Theme suggestions** box in
+both Advanced searches (`CardQuery.theme`, only a search); the Build tab's
+filters reflow; **Only vampires that can play my cards**
+(`CardQuery.vampiresFor`) beside **Only cards my crypt can play**, both in
+the Advanced search row, and Clear filters clears them; a draggable
+divider (`vtes-deckbuilder-split`); discipline lines under CRYPT and
+LIBRARY in copies, with a crypt-vs-library table (`disciplineTable`; a
+library card's levels come from `[dom]`/`[DOM]`, p. 6); three new balance
+tips (superior, unused, lopsided).
 
 **The DECK BUILDER** landed 0.11.07 (`docs/deck-builder-design.md`): a
 fourth menu item that now owns the deck library and the importer (moved

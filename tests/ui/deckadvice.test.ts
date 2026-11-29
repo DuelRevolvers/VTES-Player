@@ -91,7 +91,16 @@ describe("the tips file", () => {
 
   it("fills every placeholder in every tip", () => {
     const m = measureDeck(fullPrecons[0]!);
-    const checkVars = { discipline: "Obfuscate", demand: "8", supply: "3", crypt: "12", odds: "25%" };
+    // Every variable any check gives; the lopsided tip's two shares too.
+    const checkVars = {
+      discipline: "Obfuscate",
+      demand: "8",
+      supply: "3",
+      crypt: "12",
+      odds: "25%",
+      libShare: "40%",
+      cryptShare: "15%",
+    };
     for (const r of rules.rules) {
       const vars = r.check ? checkVars : {};
       expect(fillTemplate(r.say, m, norms, vars), `${r.id} say`).not.toBeNull();

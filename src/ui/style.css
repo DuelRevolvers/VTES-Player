@@ -1580,24 +1580,10 @@ button.pile.opens:hover { border-color: var(--gold); color: var(--gold); }
   padding-right: 22px; min-height: 108px;
 }
 
-/* Build a deck tab: the search sits in half the window, so the groups go
-   into a 3 / 2 / 1 column grid sized by THAT column (a container query),
-   not by the window, which the two-column editor splits. `.dbsearch`
-   declares itself the container, further down. `auto` tracks start at
-   their content and share what is left, so the columns stay even.
-   Set is the widest list, so it goes last, into the right-hand column,
-   rather than swelling the left one. */
-.dbsearch .csfilters {
-  display: grid; grid-template-columns: repeat(3, auto);
-  gap: 16px 20px;
-}
-.dbsearch .csgroup-set { order: 1; }
-@container (max-width: 560px) {
-  .dbsearch .csfilters { grid-template-columns: repeat(2, auto); }
-}
-@container (max-width: 380px) {
-  .dbsearch .csfilters { grid-template-columns: minmax(0, 1fr); }
-}
+/* Build a deck tab: the groups flow and wrap exactly as on the Card search
+   tab (owner request, 2026-11-28, deck-builder-design.md §20.2), so
+   dragging the divider changes how many sit on a row. It used to be a
+   fixed 3 / 2 / 1 column grid. */
 /* How many are chosen, beside the label — a collapsed multi-select
    otherwise hides the filter that is making the results look wrong. */
 .csn {
@@ -1715,13 +1701,29 @@ button.pile.opens:hover { border-color: var(--gold); color: var(--gold); }
    is fixed so the counts never move as results reflow beside them; the
    search takes what is left. */
 .dbeditor {
-  display: grid; gap: 18px; margin-top: 14px;
-  grid-template-columns: minmax(340px, 420px) 1fr;
-  align-items: start;
+  display: grid; gap: 18px 4px; margin-top: 14px;
+  /* The deck column's width comes from the divider (§20.4); 420px until
+     it is dragged. */
+  grid-template-columns: var(--dbdeck-w, 420px) 10px minmax(0, 1fr);
+  align-items: stretch;
 }
+.dbeditor > .dbdeck, .dbeditor > .dbsearch { align-self: start; }
+/* The divider: a thin line in a wider grab area. */
+.dbsplit {
+  cursor: col-resize; touch-action: none; position: relative;
+  min-height: 120px;
+}
+.dbsplit::before {
+  content: ""; position: absolute; top: 0; bottom: 0; left: 4px; width: 2px;
+  background: var(--line); border-radius: 1px;
+}
+.dbsplit:hover::before, .dbsplit.dragging::before { background: var(--gold); }
 /* One column when there is not room for two — the deck first, because
-   the deck is the thing being built. */
-@media (max-width: 900px) { .dbeditor { grid-template-columns: 1fr; } }
+   the deck is the thing being built — and so no divider. */
+@media (max-width: 900px) {
+  .dbeditor { grid-template-columns: 1fr; }
+  .dbsplit { display: none; }
+}
 
 /* TWO SCROLLERS, SIDE BY SIDE (owner request, 2026-09-22). The deck on
    the left and the search on the right each scroll on their own, so a
@@ -1835,11 +1837,13 @@ button.pile.opens:hover { border-color: var(--gold); color: var(--gold); }
 
 /* --- keeping the search to what the crypt can play --------------------- */
 
+/* Two compact checkboxes in the Advanced search row, beside Clear filters
+   (§20.3); what each is doing is in its tooltip. */
 .dbscope {
-  display: flex; align-items: center; gap: 8px; flex-wrap: wrap;
-  margin: 0 0 12px; font-size: 12px; cursor: pointer;
+  display: inline-flex; align-items: center; gap: 6px;
+  margin: 0; font-size: 12px; cursor: pointer;
   background: var(--panel2); border: 1px solid var(--line);
-  border-radius: 6px; padding: 8px 10px;
+  border-radius: 6px; padding: 4px 8px;
 }
 .dbscope > span:nth-of-type(1) { color: var(--ink); }
 .dbscope.on { border-color: var(--gold); }
@@ -1886,6 +1890,23 @@ button.pile.opens:hover { border-color: var(--gold); color: var(--gold); }
   border: 1px solid #6fa8c8; background: transparent; color: #6fa8c8;
 }
 .dbtheme.on { background: #6fa8c8; color: #111; font-weight: 600; }
+/* The discipline lines under CRYPT and LIBRARY (deck-builder-design.md
+   §20.5): a chip per discipline, marked by what the crypt can do with
+   the library's cards. */
+.dbdisc { display: flex; flex-wrap: wrap; gap: 4px 6px; margin: 4px 0 8px; font-size: 12px; }
+.dbdiscchip {
+  padding: 1px 8px; border-radius: 10px; border: 1px solid var(--line);
+  background: var(--panel2); white-space: nowrap;
+}
+.dbdiscchip.ok { border-color: #5d9c6b; }
+.dbdiscchip.nosup { border-color: #c9a227; }
+.dbdiscchip.none { border-color: #c0504d; }
+.dbdisctable { margin: 0 0 10px; font-size: 12px; }
+.dbdisctable summary { cursor: pointer; color: #6fa8c8; }
+.dbdisctable table { border-collapse: collapse; margin: 6px 0 4px; }
+.dbdisctable th, .dbdisctable td { padding: 2px 8px; text-align: right; border-bottom: 1px solid var(--line); }
+.dbdisctable th:first-child, .dbdisctable td:first-child, .dbdisctable td:last-child { text-align: left; }
+.dbdisctable .note { margin: 0; }
 /* The banner over the Card suggestions view in the search. */
 .dbsuggestview {
   margin: 6px 0 8px; padding: 6px 8px; border-left: 2px solid #6fa8c8;

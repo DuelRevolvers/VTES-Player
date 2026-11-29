@@ -18,6 +18,7 @@
 import type { CatalogCard, CatalogFile, CatalogStatus } from "../cards/catalog.ts";
 import { disciplineName, VIRTUE_CODES } from "../cards/catalog.ts";
 import { scanUrl } from "./localcards.ts";
+import { NARROW_THEMES, THEME_IDS, type ThemeId } from "./deckthemes.ts";
 
 const esc = (s: string): string =>
   s.replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]!);
@@ -118,6 +119,20 @@ export interface CardQuery {
    * how it is closed.
    */
   onlyCards?: { ids: number[]; keep: number } | null;
+  /**
+   * The Theme suggestions box (deck-builder-design.md §20.1). The screen
+   * turns it into `onlyCards`, because only the screen knows the deck and
+   * the norms; `searchCards` never reads it. A filter like any other, so
+   * Clear filters clears it.
+   */
+  theme?: ThemeId | null;
+  /**
+   * "Only vampires that can play my cards" (§20.3): the disciplines the
+   * deck's library cards require. A crypt card is kept when it has at
+   * least one of them; library cards are never hidden. Null or empty
+   * means "do not", the same rule as `withinCrypt`.
+   */
+  vampiresFor?: string[] | null;
 }
 
 /** The Build tab's starting query: only cards this player can deal. */
@@ -249,7 +264,9 @@ export function filtersAreDefault(q: CardQuery, base: CardQuery = emptyQuery()):
     q.costMin === null &&
     q.costMax === null &&
     q.status === base.status &&
-    q.withinCrypt === null
+    q.withinCrypt === null &&
+    !q.theme &&
+    !q.vampiresFor?.length
   );
 }
 
@@ -425,6 +442,11 @@ export function searchCards(
     // scope, which is the emptied-crypt case the caller cannot see
     // coming.
     if (q.withinCrypt !== null && !withinScope(c, asScope(q.withinCrypt))) return false;
+    // The mirror of the scope: it hides VAMPIRES, never library cards,
+    // and an empty list hides nothing (§20.3).
+    if (q.vampiresFor?.length && c.kind === "crypt" && !q.vampiresFor.some((d) => c.disciplines.includes(d))) {
+      return false;
+    }
 
     return matchesText(c, q);
   });
@@ -712,6 +734,8 @@ export interface ResultsOptions {
   hiddenByScope?: number;
   /** When neither filter alone hid anything: how many match with both off. */
   hiddenByBoth?: number;
+  /** How many "Only vampires that can play my cards" hid (§20.3). */
+  hiddenByVampires?: number;
 }
 
 /**
@@ -727,9 +751,10 @@ export interface ResultsOptions {
 export function hiddenCounts(
   cards: CatalogCard[],
   q: CardQuery,
-): { byStatus: number; byScope: number; byBoth: number } {
+): { byStatus: number; byScope: number; byBoth: number; byVampires: number } {
   const statusOn = q.status !== "any";
   const scopeOn = q.withinCrypt !== null;
+  const vampiresOn = (q.vampiresFor?.length ?? 0) > 0;
   const count = (x: CardQuery): number => searchCards(cards, x).length;
   const byStatus = statusOn ? count({ ...q, status: "any" }) : 0;
   const byScope = scopeOn ? count({ ...q, withinCrypt: null }) : 0;
@@ -737,7 +762,9 @@ export function hiddenCounts(
     statusOn && scopeOn && byStatus === 0 && byScope === 0
       ? count({ ...q, status: "any", withinCrypt: null })
       : 0;
-  return { byStatus, byScope, byBoth };
+  // "Only vampires that can play my cards" (§20.3), relaxed alone.
+  const byVampires = vampiresOn ? count({ ...q, vampiresFor: null }) : 0;
+  return { byStatus, byScope, byBoth, byVampires };
 }
 
 export function resultsMarkup(results: CatalogCard[], o: ResultsOptions): string {
@@ -761,6 +788,10 @@ export function resultsMarkup(results: CatalogCard[], o: ResultsOptions): string
       lines.push(
         `${does(byBoth)} with <b>In this player</b> set to <b>Any</b> and <b>Only cards my crypt can play</b> off. ${show("cs-anyboth", byBoth)}`,
       );
+    }
+    const byVampires = o.hiddenByVampires ?? 0;
+    if (byVampires > 0) {
+      lines.push(`${does(byVampires)} with <b>Only vampires that can play my cards</b> off. ${show("cs-anyvamp", byVampires)}`);
     }
     if (lines.length > 0) {
       return `<p class="note dim csempty">
@@ -952,14 +983,20 @@ export function filtersMarkup(
   open: boolean,
   base?: CardQuery,
   sorts: NormSorts = {},
+  /** The Build tab's two checkboxes, beside Clear filters (§20.3). */
+  extra = "",
 ): string {
   const count = (n: number): string => (n > 0 ? ` <span class="csn">${n}</span>` : "");
   const head = `
     <div class="row csadvrow">
       <button id="cs-adv" class="csadv${open ? " open" : ""}">Advanced search ${open ? "▴" : "▾"}</button>
       ${filtersAreDefault(q, base) ? "" : `<button id="cs-reset">Clear filters</button>`}
+      ${extra}
       ${sortMarkup(q, sorts)}
     </div>`;
+  // Theme suggestions (§20.1): the guide's ten themes, narrower ones last.
+  const themeOpt = (t: ThemeId): string =>
+    `<option value="${esc(t)}"${q.theme === t ? " selected" : ""}>${esc(t)}</option>`;
   if (!open) return head;
   return `${head}
     <div class="csfilters">
@@ -982,6 +1019,12 @@ export function filtersMarkup(
             <option value="playable"${q.status === "playable" ? " selected" : ""}>Playable here</option>
             <option value="absent"${q.status === "absent" ? " selected" : ""}>Not added yet</option>
             <option value="pool"${q.status === "pool" ? " selected" : ""}>Partly implemented</option>
+          </select></label>
+        <label class="csfield"><span>Theme suggestions</span>
+          <select id="cs-theme">
+            <option value=""${q.theme ? "" : " selected"}>None</option>
+            ${THEME_IDS.filter((t) => !NARROW_THEMES.includes(t)).map(themeOpt).join("")}
+            <optgroup label="Narrower">${NARROW_THEMES.map(themeOpt).join("")}</optgroup>
           </select></label>
       </div>
 
@@ -1050,6 +1093,7 @@ export function searchPanelMarkup(
   view: CardView,
   base?: CardQuery,
   sorts: NormSorts = {},
+  extra = "",
 ): string {
   return `
     <div class="row csbar">
@@ -1058,5 +1102,5 @@ export function searchPanelMarkup(
       <button id="cs-grid" class="csview${view === "grid" ? " on" : ""}">Grid</button>
       <button id="cs-list" class="csview${view === "list" ? " on" : ""}">List</button>
     </div>
-    ${filtersMarkup(q, f, advancedOpen, base, sorts)}`;
+    ${filtersMarkup(q, f, advancedOpen, base, sorts, extra)}`;
 }

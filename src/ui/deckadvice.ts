@@ -103,6 +103,10 @@ export interface DeckMeasures {
   supply: Record<string, number>;
   /** Library copies requiring each discipline. */
   demand: Record<string, number>;
+  /** Crypt copies with each discipline at SUPERIOR (deck-builder-design.md §20.6). */
+  supplySup: Record<string, number>;
+  /** Library copies with a SUPERIOR effect in each discipline (`[DOM]`, rulebook p. 6). */
+  demandSup: Record<string, number>;
   /** Library copies of cards that defend: reactions, intercept, wakes. */
   defence: number;
   /** Library copies that manage combat: combat cards, dodges, maneuvers, presses, prevention. */
@@ -115,6 +119,68 @@ export interface DeckMeasures {
   stealth: number;
 }
 
+/**
+ * The levels a card uses each of its disciplines at (§20.5).
+ *
+ * A vampire has each at one level, from the catalogue's `levels`. A
+ * library card's levels are read from its text: `[dom]` marks the basic
+ * effect and `[DOM]` the superior one, and a vampire with the superior
+ * level may use either (rulebook p. 6). A card can have both. A library
+ * card with no tag for a discipline it requires counts as basic.
+ */
+export function disciplineLevels(card: CatalogCard): Array<[string, { basic: boolean; sup: boolean }]> {
+  return card.disciplines.map((d) => {
+    if (card.kind === "crypt") {
+      const sup = card.levels[d] === "superior";
+      return [d, { basic: !sup, sup }];
+    }
+    const basic = card.text.includes(`[${d}]`);
+    const sup = card.text.includes(`[${d.toUpperCase()}]`);
+    return [d, { basic: basic || !sup, sup }];
+  });
+}
+
+/** One discipline's counts in a deck, in COPIES (owner, 2026-11-28). */
+export interface DisciplineCounts {
+  discipline: string;
+  /** Crypt copies with it at basic, and at superior. */
+  cryptBasic: number;
+  cryptSup: number;
+  /** Library copies with a basic effect in it, and with a superior one. */
+  libBasic: number;
+  libSup: number;
+}
+
+/**
+ * Every discipline in a deck, crypt and library side by side, for the
+ * lines under CRYPT and LIBRARY and their comparison (§20.5). Most
+ * copies first, then by name.
+ */
+export function disciplineTable(rows: Row[]): DisciplineCounts[] {
+  const by = new Map<string, DisciplineCounts>();
+  const get = (d: string): DisciplineCounts => {
+    let c = by.get(d);
+    if (!c) by.set(d, (c = { discipline: d, cryptBasic: 0, cryptSup: 0, libBasic: 0, libSup: 0 }));
+    return c;
+  };
+  for (const { card, copies } of rows) {
+    for (const [d, at] of disciplineLevels(card)) {
+      const c = get(d);
+      if (card.kind === "crypt") {
+        if (at.sup) c.cryptSup += copies;
+        else c.cryptBasic += copies;
+      } else {
+        if (at.basic) c.libBasic += copies;
+        if (at.sup) c.libSup += copies;
+      }
+    }
+  }
+  const total = (c: DisciplineCounts): number => c.cryptBasic + c.cryptSup + Math.max(c.libBasic, c.libSup);
+  return [...by.values()].sort(
+    (a, b) => total(b) - total(a) || disciplineName(a.discipline).localeCompare(disciplineName(b.discipline), "en"),
+  );
+}
+
 export function measureDeck(rows: Row[]): DeckMeasures {
   const m: DeckMeasures = {
     cryptSize: 0,
@@ -125,6 +191,8 @@ export function measureDeck(rows: Row[]): DeckMeasures {
     maxCryptCopies: 0,
     supply: {},
     demand: {},
+    supplySup: {},
+    demandSup: {},
     defence: 0,
     combatManagement: 0,
     payload: 0,
@@ -139,11 +207,17 @@ export function measureDeck(rows: Row[]): DeckMeasures {
         m.capacities[card.capacity] = (m.capacities[card.capacity] ?? 0) + copies;
       }
       for (const d of card.disciplines) m.supply[d] = (m.supply[d] ?? 0) + copies;
+      for (const [d, at] of disciplineLevels(card)) {
+        if (at.sup) m.supplySup[d] = (m.supplySup[d] ?? 0) + copies;
+      }
       continue;
     }
     m.librarySize += copies;
     for (const t of card.types) m.typeCopies[t] = (m.typeCopies[t] ?? 0) + copies;
     for (const d of card.disciplines) m.demand[d] = (m.demand[d] ?? 0) + copies;
+    for (const [d, at] of disciplineLevels(card)) {
+      if (at.sup) m.demandSup[d] = (m.demandSup[d] ?? 0) + copies;
+    }
     if (isTrifle(card)) m.trifles += copies;
     if (card.types.includes("Reaction") || has(card, "intercept", "wake")) m.defence += copies;
     if (card.types.includes("Combat") || has(card, "dodge", "maneuver", "press", "prevent")) {
@@ -517,23 +591,87 @@ export const CHECKS = {
    * formula (§3.3). A discipline no vampire carries is left to the
    * existing off-scope panel rather than reported twice.
    */
-  thinDiscipline: (m: DeckMeasures): Array<Record<string, string>> => {
+  thinDiscipline: (m: DeckMeasures): Array<Record<string, string>> =>
+    thinFindings(m).map((f) => ({
+      discipline: disciplineName(f.d),
+      demand: String(f.n),
+      supply: String(m.supply[f.d]),
+      crypt: String(m.cryptSize),
+      odds: `${Math.round(f.none * 100)}%`,
+    })),
+  /**
+   * Superior mismatch (deck-builder-design.md §20.6): library cards with a
+   * superior effect in a discipline few vampires have at superior. Only a
+   * superior vampire can use that effect (rulebook p. 6). A discipline no
+   * vampire has at all is the off-scope panel's, as for the thin tip.
+   */
+  superiorDiscipline: (m: DeckMeasures): Array<Record<string, string>> => {
     if (m.cryptSize < OPENING_CRYPT_DRAW) return [];
-    return Object.entries(m.demand)
+    return Object.entries(m.demandSup)
       .filter(([d, n]) => n >= 6 && (m.supply[d] ?? 0) > 0)
-      .map(([d, n]) => ({ d, n, none: chanceOfNone(m.cryptSize, m.supply[d]!, OPENING_CRYPT_DRAW) }))
-      .filter((f) => f.none >= 0.25)
-      .sort((a, b) => b.none - a.none)
+      .map(([d, n]) => {
+        const sup = m.supplySup[d] ?? 0;
+        return { d, n, sup, none: chanceOfNone(m.cryptSize, sup, OPENING_CRYPT_DRAW) };
+      })
+      .filter((f) => f.none >= 0.4)
+      .sort((a, b) => b.none - a.none || b.n - a.n)
       .slice(0, 2)
       .map((f) => ({
         discipline: disciplineName(f.d),
         demand: String(f.n),
-        supply: String(m.supply[f.d]),
+        supply: f.sup === 0 ? "none" : `only ${f.sup}`,
         crypt: String(m.cryptSize),
         odds: `${Math.round(f.none * 100)}%`,
       }));
   },
+  /**
+   * Unused discipline (§20.6): half the crypt or more has a discipline
+   * that no library card uses.
+   */
+  unusedDiscipline: (m: DeckMeasures): Array<Record<string, string>> =>
+    Object.entries(m.supply)
+      .filter(([d, n]) => n * 2 >= m.cryptSize && !((m.demand[d] ?? 0) > 0))
+      .sort(([a, x], [b, y]) => y - x || a.localeCompare(b, "en"))
+      .slice(0, 2)
+      .map(([d, n]) => ({ discipline: disciplineName(d), supply: String(n), crypt: String(m.cryptSize) })),
+  /**
+   * Lopsided split (§20.6): a discipline that is 30% or more of the
+   * library's discipline cards but on under half that share of the crypt
+   * cards. One the thin tip already reports is left to it, and one no
+   * vampire has is the off-scope panel's.
+   *
+   * The crypt side is the share of crypt CARDS that have it, not its
+   * share of all the crypt's discipline symbols: measured that way, a
+   * discipline every vampire has (Ventrue's Presence) looked starved, and
+   * the tip fired on 9 of the 21 full precons.
+   */
+  lopsidedDiscipline: (m: DeckMeasures): Array<Record<string, string>> => {
+    const libTotal = Object.values(m.demand).reduce((a, b) => a + b, 0);
+    if (libTotal < 10 || m.cryptSize < OPENING_CRYPT_DRAW) return [];
+    const thin = new Set(thinFindings(m).map((f) => f.d));
+    const pct = (x: number): string => `${Math.round(x * 100)}%`;
+    return Object.entries(m.demand)
+      .map(([d, n]) => ({ d, lib: n / libTotal, crypt: (m.supply[d] ?? 0) / m.cryptSize }))
+      .filter((f) => f.lib >= 0.3 && f.crypt > 0 && f.crypt < f.lib / 2 && !thin.has(f.d))
+      .sort((a, b) => b.lib - b.crypt - (a.lib - a.crypt))
+      .slice(0, 1)
+      .map((f) => ({ discipline: disciplineName(f.d), libShare: pct(f.lib), cryptShare: pct(f.crypt) }));
+  },
 } satisfies Record<string, (m: DeckMeasures) => Array<Record<string, string>>>;
+
+/**
+ * The thin-discipline findings, ONE PLACE, because the lopsided tip must
+ * not report a discipline this one already has.
+ */
+function thinFindings(m: DeckMeasures): Array<{ d: string; n: number; none: number }> {
+  if (m.cryptSize < OPENING_CRYPT_DRAW) return [];
+  return Object.entries(m.demand)
+    .filter(([d, n]) => n >= 6 && (m.supply[d] ?? 0) > 0)
+    .map(([d, n]) => ({ d, n, none: chanceOfNone(m.cryptSize, m.supply[d]!, OPENING_CRYPT_DRAW) }))
+    .filter((f) => f.none >= 0.25)
+    .sort((a, b) => b.none - a.none)
+    .slice(0, 2);
+}
 
 export type CheckId = keyof typeof CHECKS;
 

@@ -11,6 +11,10 @@
     "vekn-first-deck": {
       "title": "VEKN: How do I build my first deck?",
       "url": "https://www.vekn.net/what-is-v-tes/349-6-how-do-i-build-my-first-deck"
+    },
+    "rulebook-levels": {
+      "title": "V5 rulebook, p. 6: basic and superior Discipline levels",
+      "url": null
     }
   },
   "rules": [
@@ -86,8 +90,35 @@
       "needs": { "crypt": 8, "library": 20 },
       "check": "thinDiscipline",
       "say": "{demand} library cards need {discipline}, but only {supply} of your {crypt} crypt cards have it.",
-      "why": "Your first four crypt cards have no {discipline} vampire {odds} of the time, which is exact for this crypt. VEKN suggests balancing discipline cards against the vampires who can play them.",
+      "why": "Your first four crypt cards have no {discipline} vampire {odds} of the time, which is exact for this crypt. VEKN suggests balancing discipline cards against the vampires who can play them. To balance it, add vampires with {discipline}, or cut some of the cards that need it.",
       "sources": ["vekn-first-deck", "codex-deck-building"]
+    },
+    {
+      "id": "superior-discipline",
+      "topic": "crypt",
+      "needs": { "crypt": 8, "library": 20 },
+      "check": "superiorDiscipline",
+      "say": "{demand} library cards have a superior {discipline} effect, but {supply} of your {crypt} crypt cards have {discipline} at superior.",
+      "why": "Only a vampire with superior {discipline} can use those effects, and your first four crypt cards have none {odds} of the time. To balance it, add vampires with superior {discipline}, or choose cards whose basic effect is enough on its own.",
+      "sources": ["rulebook-levels", "vekn-first-deck"]
+    },
+    {
+      "id": "unused-discipline",
+      "topic": "crypt",
+      "needs": { "crypt": 8, "library": 20 },
+      "check": "unusedDiscipline",
+      "say": "{supply} of your {crypt} crypt cards have {discipline}, but no library card uses it.",
+      "why": "VEKN suggests balancing discipline cards against the vampires who can play them, and here the crypt brings a discipline the library never asks for. To balance it, add some {discipline} cards, or choose vampires whose disciplines your library needs.",
+      "sources": ["vekn-first-deck"]
+    },
+    {
+      "id": "lopsided-discipline",
+      "topic": "crypt",
+      "needs": { "crypt": 8, "library": 20 },
+      "check": "lopsidedDiscipline",
+      "say": "{discipline} is {libShare} of your library's discipline cards, but only {cryptShare} of your crypt cards have it.",
+      "why": "VEKN suggests balancing discipline cards against the vampires who can play them. To balance it, move some cards toward the disciplines your crypt has most, or add vampires with {discipline}.",
+      "sources": ["vekn-first-deck"]
     },
     {
       "id": "no-payload",

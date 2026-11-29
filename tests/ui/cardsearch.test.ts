@@ -444,13 +444,13 @@ describe("what the screen says about a card", () => {
     const exact = (x: CardQuery) => searchCards(cards, x).filter((c) => c.name === card.name).length;
     expect(exact(q("any", null)), "fixture: the name search finds it with both filters off").toBe(1);
     const hidden = hiddenCounts(cards.filter((c) => c.name === card.name), q("playable", notDom));
-    expect(hidden).toEqual({ byStatus: 0, byScope: 0, byBoth: 1 });
+    expect(hidden).toEqual({ byStatus: 0, byScope: 0, byBoth: 1, byVampires: 0 });
     // A playable Dominate card is hidden by the scope alone.
     const playable = cards.find((c) => c.kind === "library" && c.status === "playable" && c.disciplines.length === 1 && c.disciplines[0] === "dom" && c.requiresClans.length === 0 && c.requiresSects.length === 0)!;
     const only = [playable];
-    expect(hiddenCounts(only, { ...q("playable", notDom), text: playable.name })).toEqual({ byStatus: 0, byScope: 1, byBoth: 0 });
+    expect(hiddenCounts(only, { ...q("playable", notDom), text: playable.name })).toEqual({ byStatus: 0, byScope: 1, byBoth: 0, byVampires: 0 });
     // Nothing on, nothing counted.
-    expect(hiddenCounts(only, { ...q("any", null), text: "zzzz-no-such-card" })).toEqual({ byStatus: 0, byScope: 0, byBoth: 0 });
+    expect(hiddenCounts(only, { ...q("any", null), text: "zzzz-no-such-card" })).toEqual({ byStatus: 0, byScope: 0, byBoth: 0, byVampires: 0 });
   });
 
   it("ticks the page size in use, not the number of cards on the page", () => {
