@@ -1135,3 +1135,97 @@ table. The listener is a capture-phase one on `window`, so it runs first.
 whether it wrote. It can skip (busy, no permission, the browser was
 cleared) or fail, and a "Save successful" box then would be a lie. The
 timer calls the same function and ignores the answer.
+
+## §20 — Theme suggestions in search, the vampire filter, a movable divider, discipline lines (0.11.83)
+
+Owner request, 2026-11-28, five items. The owner's answers to the four
+open questions are marked.
+
+### §20.1 Theme suggestions in Advanced search
+
+Both searches (Build a deck and Card search) get a **Theme suggestions**
+box in Advanced search, listing all ten themes from the guide
+(`deck-advice-design.md` §11). Picking one opens the same view as the
+guide's **Card suggestions** button: the theme's cards, the first 20 that
+pass the filters, the **Suggested order** sort, and the banner with **Show
+all cards**.
+
+- The theme is a field of the query (`CardQuery.theme`), so each tab keeps
+  its own, **Clear filters** clears it, and the box always shows what the
+  view is showing. The guide's **Card suggestions** button fills in the
+  box.
+- **It is only a search** (owner): picking a theme in the box never
+  changes the deck's saved theme. Only the guide's buttons do that.
+- On the Card search tab there is no deck, so Combo and Toolbox, whose
+  suggestions come from the deck's cards, say to open a deck first, and
+  Weenie offers every group.
+
+### §20.2 The Build tab's filter boxes reflow
+
+The Build tab's filter groups were a fixed 3 / 2 / 1-column grid. They now
+flow and wrap like the Card search tab's, so dragging the divider (§20.4)
+changes how many sit on a row.
+
+### §20.3 Only vampires that can play my cards
+
+A second checkbox beside **Only cards my crypt can play**, and both move
+into the row with **Advanced search** and **Clear filters**. It is the
+mirror of the first: it hides crypt cards and never library cards.
+
+- A vampire is kept when it has **at least one** discipline, at either
+  level, that a library card in the deck requires (owner: any one).
+- A library with no discipline cards hides nothing, the same rule as an
+  empty crypt for the first checkbox ("empty for the wrong reason").
+- A search that finds nothing says how many cards the checkbox hid, with a
+  **Show them** button, as the other two filters already do (0.11.80).
+
+### §20.4 A movable divider
+
+The line between the deck and the search can be dragged. The deck column
+is kept between 280 px and the width that leaves the search 340 px.
+Double-click resets it. The width is remembered under
+`vtes-deckbuilder-split`, so the backup file carries it. Below 900 px the
+editor is one column and there is no divider.
+
+### §20.5 Discipline lines under CRYPT and LIBRARY
+
+- **Under CRYPT:** each discipline the vampires have, as `Dominate (basic
+  4, sup 6)`. The numbers are **copies** (owner): three copies of a
+  vampire count three, because that is what you draw.
+- **Under LIBRARY:** each discipline the library uses, with copies of
+  cards that have a **basic** effect and copies that have a **superior**
+  effect. A card with both counts in both. The levels are read from the
+  card text: `[dom]` is the basic effect and `[DOM]` the superior one
+  (rulebook p. 6: a vampire with the superior level may use either
+  effect, one with basic only the plain one). A card with no tag counts
+  as basic.
+- **The comparison:** each library discipline is marked by what the crypt
+  can do with it: no vampire has it; superior effects but no superior
+  vampire; or covered. A fold-out table lists all four counts side by
+  side.
+
+### §20.6 The discipline-balance tips
+
+All four the owner chose. Each says what to do about it, and each cites
+VEKN's principle of balancing discipline cards against the vampires who
+carry them (`deck-advice-design.md` §3.3); the superior tip also cites
+p. 6.
+
+| Tip | Fires when | What it says to do |
+| --- | --- | --- |
+| Thin discipline (exists) | 6+ library cards need a discipline, and the opening four crypt cards have none of its vampires 25%+ of the time | Add vampires with it, or cut cards that need it |
+| Superior mismatch (new) | 6+ library cards have a superior effect in a discipline, and the opening four have no superior vampire for it 40%+ of the time | Add superior vampires, or favour cards whose basic effect is enough |
+| Unused discipline (new) | Half or more of the crypt has a discipline no library card uses | Add cards that use it, or choose vampires whose disciplines the library needs |
+| Lopsided split (new) | A discipline is 30%+ of the library's discipline cards but on under half that share of the crypt cards | Move cards toward the disciplines the crypt has most |
+
+A discipline the thin tip already reports is not reported again as
+lopsided.
+
+**Measured on the 21 full precons** (the printed decks, which are
+balanced by design): thin 0, superior 4 (all legacy Sabbat Path decks),
+unused 4 (for example Toreador's Auspex, on 10 of 12 crypt cards with no
+Auspex card), lopsided 0. The first lopsided version compared against
+the discipline's share of all the crypt's discipline symbols. It fired on
+9 of the 21, because a discipline every vampire has, such as the
+Ventrue's Presence, looked starved. It now compares against the share
+of crypt cards that have the discipline.

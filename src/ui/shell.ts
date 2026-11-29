@@ -52,6 +52,8 @@ import {
   stepNow,
   substitutesFor,
   suggestFor,
+  disciplineTable,
+  type DisciplineCounts,
   guessArchetype,
   themeCandidates,
   themeSource,
@@ -282,6 +284,33 @@ function ago(iso: string): string {
   return new Date(then).toLocaleDateString();
 }
 
+/**
+ * The Build tab's divider (deck-builder-design.md §20.4): the deck column
+ * never narrower than `deckMin`, the search never narrower than
+ * `searchMin`. The width lives under a `vtes-` key, so the backup file
+ * carries it (backup-design.md).
+ */
+const DECK_SPLIT_KEY = "vtes-deckbuilder-split";
+const DECK_SPLIT = { deckMin: 280, searchMin: 340 } as const;
+
+function loadDeckWidth(): number | null {
+  try {
+    const n = Number(localStorage.getItem(DECK_SPLIT_KEY));
+    return Number.isFinite(n) && n >= DECK_SPLIT.deckMin ? Math.round(n) : null;
+  } catch {
+    return null;
+  }
+}
+
+function saveDeckWidth(w: number | null): void {
+  try {
+    if (w === null) localStorage.removeItem(DECK_SPLIT_KEY);
+    else localStorage.setItem(DECK_SPLIT_KEY, String(w));
+  } catch {
+    // A full or blocked storage loses the width, not the drag.
+  }
+}
+
 export class Shell {
   private screen: Screen;
   private profile: Profile | null;
@@ -377,6 +406,13 @@ export class Shell {
    */
   private scopeToCrypt = false;
   /**
+   * The deck column's width, from the divider (§20.4), or null for the
+   * default. Drawn into the markup as a CSS variable rather than set on
+   * the element, so a repaint keeps it (CLAUDE.md, "restoring a widget
+   * after a repaint"). Stored under a `vtes-` key, so the backup has it.
+   */
+  private deckWidth: number | null = loadDeckWidth();
+  /**
    * The deck advisor (docs/deck-advice-design.md): its tips and norms,
    * loaded lazily with the catalogue, and the switch that hides it. On by
    * default (owner, 2026-11-28). Stored under `vtes-`, so the backup file
@@ -387,14 +423,14 @@ export class Shell {
   /** The guided build's open step, or null when the guide is closed (§6.3). */
   private guideStep: number | null = null;
   /**
-   * The Card suggestions view is open (§11.4): the builder's search shows
-   * the chosen theme's key cards. The cards are DERIVED on every read
-   * (`suggestIds`), never stored, so adding one to the deck lets the next
-   * one in.
+   * The sort to put back when the theme suggestions view closes. The view
+   * itself is `CardQuery.theme` (deck-builder-design.md §20.1); its cards
+   * are DERIVED on every read (`suggestIds`), never stored, so adding one
+   * to the deck lets the next one in.
    */
-  private suggestView = false;
-  /** The sort to put back when the view closes. */
   private sortBeforeSuggest: SortKey | null = null;
+  /** "Only vampires that can play my cards" (§20.3). Off by default, like the scope. */
+  private vampiresToLibrary = false;
   /** Start from scratch was clicked and is asking whether to guide (§9.4). */
   private scratchAsk = false;
   /**
@@ -1630,7 +1666,7 @@ export class Shell {
     const query = this.builderQuery(review.cryptScope);
     return `
       ${this.closeAsk ? this.closeDialog(draft) : ""}
-      <div class="dbeditor">
+      <div class="dbeditor"${this.deckWidth ? ` style="--dbdeck-w: ${this.deckWidth}px"` : ""}>
         <div class="dbdeck">
           <div class="row dbdeckhead">
             <input id="db-name" class="dbname" maxlength="${MAX_DECK_NAME}"
@@ -1659,15 +1695,25 @@ export class Shell {
           <div class="row dbdecktools">${this.deckViewToggle()}</div>
           ${this.deckCardsMarkup(draftCards(draft, byId), this.deckCardView, true)}
         </div>
+        <div class="dbsplit" role="separator" aria-orientation="vertical"
+             aria-label="Drag to resize the deck and the search"
+             title="Drag to resize. Double-click to reset."></div>
         <div class="dbsearch">
-          ${this.scopePanel(review)}
           ${
             facets
-              ? searchPanelMarkup(query, facets, this.advancedOpen, this.cardView, builderDefaultQuery(), {
-                  played: this.hasCardNorms(),
-                  withDeck: this.hasCardNorms(),
-                  suggested: query.onlyCards != null,
-                })
+              ? searchPanelMarkup(
+                  query,
+                  facets,
+                  this.advancedOpen,
+                  this.cardView,
+                  builderDefaultQuery(),
+                  {
+                    played: this.hasCardNorms(),
+                    withDeck: this.hasCardNorms(),
+                    suggested: !!query.theme,
+                  },
+                  this.scopeChecks(review),
+                )
               : ""
           }
           ${this.selectedCard() ? cardDetailMarkup(this.selectedCard()!, this.normRows(this.selectedCard()!)) : ""}
@@ -1684,38 +1730,63 @@ export class Shell {
    * a filtered list with an unfiltered count beside it.
    */
   private builderQuery(cryptScope: NonNullable<CardQuery["withinCrypt"]>): CardQuery {
-    const q = this.scopeToCrypt ? { ...this.cardQuery, withinCrypt: cryptScope } : this.cardQuery;
-    // The Card suggestions view, here for the same reason as the scope.
-    const ids = this.suggestIds();
-    return ids ? { ...q, onlyCards: { ids, keep: THEME_SHOWN } } : q;
+    let q = this.scopeToCrypt ? { ...this.cardQuery, withinCrypt: cryptScope } : this.cardQuery;
+    // "Only vampires that can play my cards", here for the same reason.
+    if (this.vampiresToLibrary) q = { ...q, vampiresFor: this.libraryDisciplines() };
+    return this.withSuggestions(q);
   }
 
-  /** The Card suggestions view's cards, best first, or null when it is closed (§11.4). */
-  private suggestIds(): number[] | null {
-    const theme = this.draft?.theme;
-    if (!this.suggestView || !theme || !this.catalog || this.deckTab !== "build") return null;
+  /** The disciplines the open deck's library cards require (§20.3). */
+  private libraryDisciplines(): string[] {
+    if (!this.draft || !this.catalog) return [];
     const { byId } = indexCatalog(this.catalog);
-    return themeCandidates(theme, draftCards(this.draft!, byId), this.catalog.cards, this.adviceData?.norms ?? null);
+    const out = new Set<string>();
+    for (const { card } of draftCards(this.draft, byId)) {
+      if (card.kind === "library") for (const d of card.disciplines) out.add(d);
+    }
+    return [...out];
   }
 
   /**
-   * Open the Card suggestions view: its own order, and the crypt filter on
-   * (owner, 2026-11-28), which hides nothing while the crypt is empty.
+   * The theme suggestions view (§20.1): a query with a theme gets its
+   * cards as `onlyCards`. Both tabs come through here, the Build tab by
+   * `builderQuery` and the Card search tab by `activeQuery`.
    */
-  private openSuggest(): void {
-    if (!this.suggestView) this.sortBeforeSuggest = this.cardQuery.sort;
-    this.suggestView = true;
-    this.scopeToCrypt = true;
-    this.setCardQuery({ ...this.cardQuery, sort: "suggested" });
+  private withSuggestions(q: CardQuery): CardQuery {
+    const ids = this.suggestIds(q);
+    return ids ? { ...q, onlyCards: { ids, keep: THEME_SHOWN } } : q;
+  }
+
+  /** The view's cards, best first, or null when no theme is chosen. */
+  private suggestIds(q: CardQuery): number[] | null {
+    if (!q.theme || !this.catalog) return null;
+    // Only the Build tab has a deck; the Card search tab suggests from none.
+    const { byId } = indexCatalog(this.catalog);
+    const rows = this.deckTab === "build" && this.draft ? draftCards(this.draft, byId) : [];
+    return themeCandidates(q.theme, rows, this.catalog.cards, this.adviceData?.norms ?? null);
+  }
+
+  /**
+   * Open the theme suggestions view: its own order and, on the Build tab,
+   * the crypt filter on (owner, 2026-11-28), which hides nothing while the
+   * crypt is empty.
+   */
+  private openSuggest(theme: ThemeId): void {
+    const q = this.cardQuery;
+    if (!q.theme) this.sortBeforeSuggest = q.sort;
+    if (this.deckTab === "build") this.scopeToCrypt = true;
+    this.setCardQuery({ ...q, theme, sort: "suggested" });
   }
 
   /** Close it, putting the sort back if it is still the view's. */
   private closeSuggest(): void {
-    if (!this.suggestView) return;
-    this.suggestView = false;
-    if (this.cardQuery.sort === "suggested") {
-      this.setCardQuery({ ...this.cardQuery, sort: this.sortBeforeSuggest ?? "name" });
-    }
+    const q = this.cardQuery;
+    if (!q.theme) return;
+    this.setCardQuery({
+      ...q,
+      theme: null,
+      sort: q.sort === "suggested" ? (this.sortBeforeSuggest ?? "name") : q.sort,
+    });
     this.sortBeforeSuggest = null;
   }
 
@@ -1767,9 +1838,7 @@ export class Shell {
    * The banner over the Card suggestions view: what the list is, and the
    * way back to the whole search. With nothing to suggest, it says why.
    */
-  private suggestBanner(found: number): string {
-    const theme = this.draft?.theme;
-    if (!theme) return "";
+  private suggestBanner(theme: ThemeId, found: number): string {
     const source = themeSource(theme);
     const what =
       source === "measured"
@@ -1788,7 +1857,9 @@ export class Shell {
       found > 0
         ? `The first ${THEME_SHOWN} your filters let through, not counting cards already in your deck.`
         : source === "withDeck"
-          ? "Add a few cards to the deck first."
+          ? this.deckTab === "build"
+            ? "Add a few cards to the deck first."
+            : "Open a deck on the Build a deck tab: these suggestions come from the cards in it."
           : source === "measured"
             ? "There are none to show: this build has no winning-deck data for this theme."
             : "There are none to show.";
@@ -1852,40 +1923,46 @@ export class Shell {
       </div>`;
   }
 
-  /** The discipline-scope switch, and what it is currently doing. */
-  private scopePanel(review: ReturnType<typeof reviewDraft>): string {
+  /**
+   * The two Build tab checkboxes, beside Clear filters (§20.3): "Only
+   * cards my crypt can play" and its mirror, "Only vampires that can play
+   * my cards". What each is doing right now is in its tooltip, because
+   * the row has no room for a paragraph.
+   */
+  private scopeChecks(review: ReturnType<typeof reviewDraft>): string {
     const s = review.cryptScope;
     const empty = s.disciplines.length === 0 && s.clans.length === 0;
     // Each part of the scope is listed separately, because each is a
     // separate gate — and a crypt of one clan reads very differently
     // from a crypt of five.
     const part = (label: string, values: string[]): string =>
-      values.length === 0 ? "" : `<b>${esc(label)}:</b> ${esc(values.join(", "))}`;
-    return `
-      <label class="dbscope${this.scopeToCrypt ? " on" : ""}">
-        <input id="db-scope" type="checkbox"${this.scopeToCrypt ? " checked" : ""} />
-        <span>Only cards my crypt can play</span>
-        <span class="note dim">
-          ${
-            empty
-              ? `No vampires in this deck yet, so there is nothing to narrow
-                 to — add some and this will limit the library results to
-                 the disciplines, clans and sects they have.`
-              : `Hides library cards needing a discipline, clan or sect your
-                 crypt has not got.
-                 ${[
-                   part("Disciplines", s.disciplines.map((d) => disciplineName(d))),
-                   part("Clans", s.clans),
-                   part("Sects", s.sects),
-                 ]
-                   .filter(Boolean)
-                   .join(" · ")}.
-                 Cards that require nothing are always shown, and a clan
-                 icon on a <em>master</em> is a label rather than a
-                 requirement, so those are never hidden.`
-          }
-        </span>
+      values.length === 0 ? "" : `${label}: ${values.join(", ")}`;
+    const scopeSays = empty
+      ? "No vampires in this deck yet, so there is nothing to narrow to. Add some and this limits the library results to the disciplines, clans and sects they have."
+      : `Hides library cards needing a discipline, clan or sect your crypt hasn't got. ${[
+          part("Disciplines", s.disciplines.map((d) => disciplineName(d))),
+          part("Clans", s.clans),
+          part("Sects", s.sects),
+        ]
+          .filter(Boolean)
+          .join(". ")}. Cards that require nothing are always shown, and a clan icon on a master is a label rather than a requirement, so those are never hidden.`;
+    const lib = this.libraryDisciplines();
+    const vampSays =
+      lib.length === 0
+        ? "No library card in this deck needs a discipline yet, so there is nothing to narrow to."
+        : `Hides vampires with none of the disciplines your library cards need: ${lib
+            .map((d) => disciplineName(d))
+            .sort()
+            .join(", ")}. Library cards are never hidden.`;
+    const box = (id: string, on: boolean, label: string, says: string): string => `
+      <label class="dbscope${on ? " on" : ""}" title="${esc(says)}">
+        <input id="${id}" type="checkbox"${on ? " checked" : ""} />
+        <span>${label}</span>
       </label>`;
+    return (
+      box("db-scope", this.scopeToCrypt, "Only cards my crypt can play", scopeSays) +
+      box("db-vampscope", this.vampiresToLibrary, "Only vampires that can play my cards", vampSays)
+    );
   }
 
   /** The tip ids dismissed on this draft: stored by deck name, or in memory. */
@@ -2275,17 +2352,90 @@ export class Shell {
         ${group(inType.map((r) => line(r.card, r.copies)).join(""))}`;
     }).join("");
 
+    const disc = disciplineTable(rows);
     return `
       <div class="dblist ${view}">
         <div class="dbsection big">Crypt <span class="dim">(${counts.crypt})</span></div>
+        ${this.cryptDisciplineLine(disc)}
         ${
           crypt.length === 0
             ? `<p class="note dim">No vampires yet.</p>`
             : group(crypt.map((r) => line(r.card, r.copies)).join(""))
         }
         <div class="dbsection big">Library <span class="dim">(${counts.library})</span></div>
+        ${this.libraryDisciplineLine(disc)}
         ${library.length === 0 ? `<p class="note dim">No library cards yet.</p>` : sections}
       </div>`;
+  }
+
+  /**
+   * Under CRYPT: each discipline the vampires have, in copies, as
+   * "Dominate (basic 4, sup 6)" (deck-builder-design.md §20.5).
+   */
+  private cryptDisciplineLine(disc: DisciplineCounts[]): string {
+    const had = disc.filter((c) => c.cryptBasic + c.cryptSup > 0);
+    if (had.length === 0) return "";
+    return `<div class="dbdisc">${had
+      .map(
+        (c) => `<span class="dbdiscchip">${esc(disciplineName(c.discipline))}
+          <span class="dim">(basic ${c.cryptBasic}, sup ${c.cryptSup})</span></span>`,
+      )
+      .join("")}</div>`;
+  }
+
+  /**
+   * Under LIBRARY: each discipline the library uses, in copies of cards
+   * with a basic effect and with a superior one, each marked by what the
+   * crypt can do with it, and a fold-out table of both sides (§20.5).
+   */
+  private libraryDisciplineLine(disc: DisciplineCounts[]): string {
+    const used = disc.filter((c) => c.libBasic + c.libSup > 0);
+    if (used.length === 0) return "";
+    const name = (c: DisciplineCounts): string => disciplineName(c.discipline);
+    const state = (c: DisciplineCounts): { cls: string; says: string } => {
+      const vamps = c.cryptBasic + c.cryptSup;
+      if (vamps === 0) return { cls: "none", says: `No vampire in your crypt has ${name(c)}.` };
+      if (c.libSup > 0 && c.cryptSup === 0) {
+        return {
+          cls: "nosup",
+          says: `${c.libSup} of these cards have a superior effect, but no vampire has superior ${name(c)}.`,
+        };
+      }
+      return { cls: "ok", says: `Your crypt: ${c.cryptBasic} at basic, ${c.cryptSup} at superior.` };
+    };
+    const chips = used
+      .map((c) => {
+        const s = state(c);
+        return `<span class="dbdiscchip ${s.cls}" title="${esc(s.says)}">${esc(name(c))}
+          <span class="dim">(basic ${c.libBasic}, sup ${c.libSup})</span></span>`;
+      })
+      .join("");
+    const note = (c: DisciplineCounts): string => {
+      if (c.libBasic + c.libSup === 0) return "No library card uses it";
+      const s = state(c);
+      return s.cls === "none" ? "No vampire has it" : s.cls === "nosup" ? "No superior vampire" : "";
+    };
+    const rows = disc
+      .map(
+        (c) => `<tr><td>${esc(name(c))}</td><td>${c.cryptBasic}</td><td>${c.cryptSup}</td>
+          <td>${c.libBasic}</td><td>${c.libSup}</td><td class="dim">${note(c)}</td></tr>`,
+      )
+      .join("");
+    return `
+      <div class="dbdisc">${chips}</div>
+      <details class="dbdisctable">
+        <summary>Compare with the crypt</summary>
+        <table>
+          <thead>
+            <tr><th rowspan="2">Discipline</th><th colspan="2">Vampires</th><th colspan="2">Library cards</th><th rowspan="2"></th></tr>
+            <tr><th>basic</th><th>sup</th><th>basic</th><th>sup</th></tr>
+          </thead>
+          <tbody>${rows}</tbody>
+        </table>
+        <p class="note dim">In copies. A library card with both a basic and a superior
+          effect counts in both. Only a vampire with superior can use a superior
+          effect (rulebook p. 6).</p>
+      </details>`;
   }
 
   /** Grid or list, for a deck's own cards. Shared by the builder and the viewer. */
@@ -2381,6 +2531,7 @@ export class Shell {
         </p>
         ${searchPanelMarkup(this.cardQuery, facets, this.advancedOpen, this.cardView, undefined, {
           played: this.hasCardNorms(),
+          suggested: !!this.cardQuery.theme,
         })}
         ${selected ? cardDetailMarkup(selected, this.normRows(selected)) : ""}
         <div id="cs-results">${this.cardResultsMarkup()}</div>
@@ -2414,7 +2565,7 @@ export class Shell {
     const results = searchCards(file.cards, query, this.sortRank(query));
     // The Card suggestions view says what it is above its results, and
     // with nothing to suggest it says why instead of "No card matches".
-    const banner = query.onlyCards ? this.suggestBanner(query.onlyCards.ids.length) : "";
+    const banner = query.theme && query.onlyCards ? this.suggestBanner(query.theme, query.onlyCards.ids.length) : "";
     if (query.onlyCards && query.onlyCards.ids.length === 0) return banner;
     // Only counted when nothing matched, so a normal search pays nothing.
     const hidden = results.length === 0 ? hiddenCounts(file.cards, query) : null;
@@ -2422,6 +2573,7 @@ export class Shell {
       hiddenByStatus: hidden?.byStatus ?? 0,
       hiddenByScope: hidden?.byScope ?? 0,
       hiddenByBoth: hidden?.byBoth ?? 0,
+      hiddenByVampires: hidden?.byVampires ?? 0,
       view: this.cardView,
       selectedId: this.selectedCardId,
       total: file.cards.length,
@@ -2481,7 +2633,7 @@ export class Shell {
    * open on the Build tab (`builderQuery`), the plain one everywhere else.
    */
   private activeQuery(): CardQuery {
-    if (this.deckTab !== "build" || !this.draft || !this.catalog) return this.cardQuery;
+    if (this.deckTab !== "build" || !this.draft || !this.catalog) return this.withSuggestions(this.cardQuery);
     const { byId } = indexCatalog(this.catalog);
     return this.builderQuery(reviewDraft(this.draft, byId).cryptScope);
   }
@@ -3740,15 +3892,20 @@ export class Shell {
       const t = el.dataset["theme"] as ThemeId | undefined;
       if (!this.draft || !t || !THEME_IDS.includes(t)) return;
       keepTypedName();
-      const theme = this.draft.theme === t ? null : t;
+      const was = this.draft.theme ?? null;
+      const theme = was === t ? null : t;
       this.draft = { ...this.draft, theme };
-      if (theme === null) this.closeSuggest();
-      else this.cardPage = 1;
+      // A search showing the deck's old theme follows the new one; a
+      // search the box set to another theme is left alone (§20.1).
+      if (was && this.cardQuery.theme === was) {
+        if (theme) this.setCardQuery({ ...this.cardQuery, theme });
+        else this.closeSuggest();
+      }
       this.paint();
     });
     this.on("#db-themesuggest", () => {
       keepTypedName();
-      this.openSuggest();
+      if (this.draft?.theme) this.openSuggest(this.draft.theme);
       this.paint();
     });
     this.on("#db-onlyplayable", () => {
@@ -3770,6 +3927,44 @@ export class Shell {
       this.draft = next;
       this.paint();
     });
+
+    // THE DIVIDER (§20.4). A drag sets the CSS variable on the editor
+    // directly, with no repaint, so it follows the pointer; the width is
+    // kept, and stored, when the pointer lets go.
+    const split = find<HTMLDivElement>(".dbsplit");
+    const editor = find<HTMLDivElement>(".dbeditor");
+    const deckCol = find<HTMLDivElement>(".dbdeck");
+    if (split && editor && deckCol) {
+      split.addEventListener("pointerdown", (e) => {
+        e.preventDefault();
+        const startX = e.clientX;
+        const startW = deckCol.getBoundingClientRect().width;
+        const max = editor.getBoundingClientRect().width - DECK_SPLIT.searchMin;
+        let w = startW;
+        split.setPointerCapture(e.pointerId);
+        split.classList.add("dragging");
+        const move = (m: PointerEvent): void => {
+          w = Math.round(Math.max(DECK_SPLIT.deckMin, Math.min(max, startW + m.clientX - startX)));
+          editor.style.setProperty("--dbdeck-w", `${w}px`);
+        };
+        const up = (): void => {
+          split.removeEventListener("pointermove", move);
+          split.removeEventListener("pointerup", up);
+          split.removeEventListener("pointercancel", up);
+          split.classList.remove("dragging");
+          this.deckWidth = w;
+          saveDeckWidth(w);
+        };
+        split.addEventListener("pointermove", move);
+        split.addEventListener("pointerup", up);
+        split.addEventListener("pointercancel", up);
+      });
+      split.addEventListener("dblclick", () => {
+        this.deckWidth = null;
+        saveDeckWidth(null);
+        editor.style.removeProperty("--dbdeck-w");
+      });
+    }
 
     // The name box is not a repaint: typing in it would lose the caret,
     // exactly as the search box would. It is read at save time instead.
@@ -3805,6 +4000,12 @@ export class Shell {
     });
     this.on("#db-scopeon", () => {
       this.scopeToCrypt = true;
+      this.cardPage = 1;
+      this.paint();
+    });
+    const vampScope = find<HTMLInputElement>("#db-vampscope");
+    vampScope?.addEventListener("change", () => {
+      this.vampiresToLibrary = vampScope.checked;
       this.cardPage = 1;
       this.paint();
     });
@@ -4162,6 +4363,19 @@ export class Shell {
       // the text as it was before the person typed — and "clear filters"
       // would quietly put the old search back.
       this.setCardQuery({ ...this.defaultCardQuery(), text: this.cardQuery.text });
+      // The two checkboxes sit beside this button and count as filters
+      // (`filtersAreDefault`), so clearing filters clears them too (§20.3).
+      this.scopeToCrypt = false;
+      this.vampiresToLibrary = false;
+      this.sortBeforeSuggest = null;
+      this.paint();
+    });
+    // Theme suggestions (§20.1): the same view as the guide's Card suggestions.
+    const themeBox = find<HTMLSelectElement>("#cs-theme");
+    themeBox?.addEventListener("change", () => {
+      const t = themeBox.value as ThemeId;
+      if (THEME_IDS.includes(t)) this.openSuggest(t);
+      else this.closeSuggest();
       this.paint();
     });
     this.on("#cs-grid", () => {
@@ -4210,6 +4424,11 @@ export class Shell {
     this.on("#cs-anyboth", () => {
       this.scopeToCrypt = false;
       this.setCardQuery({ ...this.cardQuery, status: "any" });
+      this.paint();
+    });
+    this.on("#cs-anyvamp", () => {
+      this.vampiresToLibrary = false;
+      this.cardPage = 1;
       this.paint();
     });
     this.on(".cspage", (el) => {
