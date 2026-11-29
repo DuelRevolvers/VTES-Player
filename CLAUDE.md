@@ -138,7 +138,7 @@ ever `.click()`s a button already on screen. The menu's Profile button is
 now **Settings** (tabs Profile / Bots / Controls); the table's Settings
 dialog has General / Controls.
 
-**Green baseline: 346 test files, 4057 tests**, with `npm run typecheck`,
+**Green baseline: 347 test files, 4071 tests**, with `npm run typecheck`,
 `vite build` and `npm run simulate` all clean. If a fresh session sees
 fewer, something regressed.
 
@@ -198,6 +198,12 @@ divider (`vtes-deckbuilder-split`); discipline lines under CRYPT and
 LIBRARY in copies, with a crypt-vs-library table (`disciplineTable`; a
 library card's levels come from `[dom]`/`[DOM]`, p. 6); three new balance
 tips (superior, unused, lopsided).
+**0.11.84** (`deck-builder-design.md` §21): a **SIDEBOARD** under the
+MAIN DECK (S and M move one copy; crypt and library both) and a
+collapsible **Description** under the name, both in the deck TEXT as
+`SB:` and `Description:` lines. `importDeck` never deals a sideboard: it
+skips `SB:` lines and stops at a `Sideboard` header. The sideboard is a
+second bag (`DeckDraft.sideboard`), so nothing that judges a deck reads it.
 
 **The DECK BUILDER** landed 0.11.07 (`docs/deck-builder-design.md`): a
 fourth menu item that now owns the deck library and the importer (moved

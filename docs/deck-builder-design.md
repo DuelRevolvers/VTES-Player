@@ -1229,3 +1229,191 @@ the discipline's share of all the crypt's discipline symbols. It fired on
 9 of the 21, because a discipline every vampire has, such as the
 Ventrue's Presence, looked starved. It now compares against the share
 of crypt cards that have the discipline.
+
+## §21 — A sideboard and a deck description (0.11.84)
+
+**Built as planned.** The owner took all five recommendations in §21.6
+on 2026-11-28 ("Yes, build it"). The tests are in
+`tests/ui/sideboard.test.ts`.
+
+Checked on screen: a pasted list with a sideboard and a description;
+S and M; the notes surviving repaints, and the box staying collapsed
+once collapsed; the saved text; the tile and the viewer; and Edit then
+Close not asking to save an unchanged deck.
+
+The owner asked for two things on 2026-11-28:
+
+> "There needs to be a way to add cards to a sideboard while creating a
+> deck. Maybe a small button that just says 'S' next to the cards in the
+> deck list. And a small button that says 'M' next to cards in the
+> sideboard to put them back in the main deck. The sideboard can be a
+> list that works just like the main deck under the main deck list.
+> There can be a MAIN DECK title and a SIDEBOARD title. Sideboard cards
+> do not count towards the main deck total."
+>
+> "Also add a collapsable description box under the deck name for people
+> to add notes or a description of the deck."
+
+### §21.1 What the rules say
+
+The V5 rulebook builds a deck from a crypt and a library (p. 14) and has
+no sideboard. So the sideboard here is a deck-building note: a place to
+keep the cards you are still deciding about. It never enters a game, and
+nothing about it can change whether a deck is legal.
+
+### §21.2 How both are stored: in the deck text
+
+The half-deck line (§10) and the theme line (`deck-advice-design.md`
+§11) set the rule: anything
+a deck must keep travels in its TEXT, because the text is the only thing
+that survives save, reopen, overwrite, backup, Download and a copy-paste
+into a forum post. A sideboard and a description follow the same rule.
+
+The proposed text:
+
+```
+Deck Name: Brujah rush
+Theme: rush
+Description: Rush early, bleed late.
+Description:
+Description: 2 Taste of Vitae is plenty.
+
+Crypt (12 cards)
+3x Ariane
+…
+
+Library (80 cards)
+…
+
+Sideboard (4 cards)
+SB: 1x Gracis Nostinus
+SB: 2x Deflection
+SB: 1x Hidden Strength
+```
+
+**Why every sideboard line and every description line carries a prefix.**
+`importDeck` reads every line that starts with a count as a card
+(`deckimport.ts`: "A deck line starts with a count"). Without a prefix:
+
+- A sideboard line written as `2x Deflection` would be dealt into the
+  game by any reader that does not know about sideboards. The lobby
+  deals saved decks through `importDeck(seat.deck.text)`
+  (`newgame.ts`), so this is not hypothetical.
+- A description line such as `2 Taste of Vitae is plenty` would be read
+  as a card line, fail to resolve and make the deck unplayable.
+
+With the prefixes, no sideboard or description line starts with a count,
+so `importDeck` already skips them. On top of that, `importDeck` gets an
+explicit rule and a test: **it stops dealing at a `Sideboard` header**, so
+a list pasted into the lobby from another tool cannot deal its sideboard
+either. One helper in `deckimport.ts` answers "is this a sideboard line",
+and both `importDeck` and `parseDraft` call it (the "one question asked in
+two places will drift" lesson).
+
+A blank `Description:` line keeps a paragraph break, so a description
+round-trips exactly.
+
+What carries them, with no extra work:
+
+| Path | Why it already works |
+| --- | --- |
+| Save, overwrite | The saved deck stores the text from `draftToText` |
+| Reopen | `parseDraft` reads the text back |
+| Backup | The saved decks are under a `vtes-` key |
+| Download | It writes the text |
+| Close's unsaved-changes check (§16) | It compares the text, so editing the sideboard or the description counts as a change |
+
+### §21.3 Other deck-list formats
+
+The formats Paste a deck already reads (§18: VDB, the TWDA, ARDB) have
+no sideboard section, which fits a game whose rules have none. A web
+search found no VTES tool that exports one. Tools for other card games
+mark a sideboard in one of two ways, and the paste reader will recognise
+both:
+
+- A header line: `Sideboard`, `Sideboard:` or `Sideboard (4 cards)`.
+  Every counted line after it, to the end of the list, is a sideboard
+  card.
+- A prefix on each line: `SB: 2 Deflection`.
+
+Free text in a pasted list stays ignored, as it is today. Only
+`Description:` lines become the description, because a reader cannot
+tell a deck description from a title or an author note.
+
+**Trade-off:** a deck downloaded from here and loaded into another VTES
+tool shows its `SB:` lines as lines that tool cannot read. That tool
+then drops or reports them, so the sideboard never reaches its main
+deck.
+
+### §21.4 The screen
+
+In the builder's deck column:
+
+- The name box, then a collapsible **Description** box (a `<details>`
+  with a text area).
+- A **MAIN DECK** title over the existing crypt and library lists. Every
+  row gains an **S** button that moves one copy to the sideboard.
+- A **SIDEBOARD** title under the main deck, laid out like it: crypt,
+  then library by type, with the same − and + buttons, and an **M**
+  button that moves one copy back. While it is empty, it says "Press S
+  on a card to set it aside here."
+- The counts at the top stay main-deck only. The SIDEBOARD title shows
+  its own count.
+- Cards added from the search still go to the main deck.
+
+In the My decks viewer (§14): the description under the deck name, read
+only, and the sideboard under the main deck. The tile (§18) is
+unchanged.
+
+### §21.5 What ignores the sideboard
+
+The draft gains `sideboard` (a second bag of counts, like `counts`) and
+`description`. Every existing reader reads `counts`, so each one ignores
+the sideboard by default, and tests pin it:
+
+- The main-deck totals and the p. 14 minimums and maximum.
+- The crypt group rule and the duplicated-unique caution.
+- The "can't be dealt here" line, on the builder and on the tile.
+- The deck advisor, its odds and its tips.
+- Card suggestions' "leave out cards already in the deck": a card in the
+  sideboard can still be suggested, because it is not in the deck.
+
+A sideboard card still shows its Playable / Not in the player badge, so
+you know before moving it back.
+
+### §21.6 Questions for the owner
+
+Each had a recommendation, and the owner took all five.
+
+1. **Storage.** Write the sideboard as `SB:` lines under a `Sideboard`
+   header and the description as `Description:` lines (§21.2), and let
+   Paste a deck read a `Sideboard` header or `SB:` prefix from other
+   tools (§21.3)? *Recommended: yes.*
+2. **Crypt cards in the sideboard.** Can a vampire go there as well as a
+   library card? *Recommended: yes.* A vampire you are unsure about is
+   one of the most common things to set aside.
+3. **What ignores the sideboard.** Do the counts, the minimum checks, the
+   advisor and the "can't be dealt here" line all ignore it (§21.5)?
+   *Recommended: yes.* The rules have no sideboard, so nothing about the
+   game should read it.
+4. **The description outside the builder, and the box's start state.**
+   *Recommended:* show it in the My decks viewer but not on the tile.
+   The box starts collapsed when the deck has no description, and open
+   when it has one, so you see your notes when you open the deck.
+5. **S and M: one copy or every copy?** *Recommended: one copy per
+   click*, like − and +. Moving four copies takes four clicks; if a
+   click moved them all, setting aside one copy of four would take a
+   move and three moves back.
+
+### §21.7 Tests planned
+
+- `importDeck` deals no `SB:` line and nothing after a `Sideboard`
+  header (positive: the main cards are dealt; negative: the sideboard
+  card is not in the `DeckList`).
+- `draftToText` → `parseDraft` keeps the sideboard and the description,
+  including a description line that starts with a number and a blank
+  line between paragraphs.
+- A deck with 12 crypt cards and a vampire in the sideboard counts 12,
+  and the advisor and the review see 12.
+- S and M move one copy; moving the last copy removes the row.
+- Paste a deck reads both sideboard shapes from §21.3.

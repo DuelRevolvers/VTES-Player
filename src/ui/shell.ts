@@ -32,11 +32,14 @@ import {
   emptyDraft,
   indexCatalog,
   LIBRARY_TYPE_ORDER,
+  moveCard,
   parseDraft,
   reviewDraft,
   sectionOf,
   setCount,
+  sideboardCards,
   withCard,
+  withSideCard,
 } from "./deckbuild.ts";
 import {
   adviseDeck,
@@ -1674,6 +1677,7 @@ export class Shell {
             <button id="db-save" class="primary">Save</button>
             <button id="db-close">Close</button>
           </div>
+          ${this.descriptionBox(draft)}
           <!--
             THE LABEL THE OWNER ASKED FOR, and it is a control rather than
             a badge because being half a deck is a DECLARATION, not
@@ -1693,7 +1697,7 @@ export class Shell {
           ${this.legalityPanel(review)}
           ${this.advicePanel(draft)}
           <div class="row dbdecktools">${this.deckViewToggle()}</div>
-          ${this.deckCardsMarkup(draftCards(draft, byId), this.deckCardView, true)}
+          ${this.mainAndSideMarkup(draft, byId, true)}
         </div>
         <div class="dbsplit" role="separator" aria-orientation="vertical"
              aria-label="Drag to resize the deck and the search"
@@ -2285,15 +2289,30 @@ export class Shell {
     rows: Array<{ card: CatalogCard; copies: number }>,
     view: CardView,
     editable: boolean,
+    // The SIDEBOARD (§21) is drawn by this same walk, so it "works just
+    // like the main deck" (the owner's words) by construction. It differs
+    // only in which bag its −/+ change and in carrying M where the main
+    // deck carries S.
+    where: "main" | "side" = "main",
   ): string {
     const counts = countsOf(rows);
+    const side = where === "side";
     if (rows.length === 0) {
       return `<p class="note dim dbempty">${
-        editable
-          ? `Nothing in this deck yet. Search on the right and press <b>+</b> to add cards.`
-          : `This deck has no cards in it.`
+        side
+          ? `Press <b>S</b> on a card in the main deck to set it aside here.`
+          : editable
+            ? `Nothing in this deck yet. Search on the right and press <b>+</b> to add cards.`
+            : `This deck has no cards in it.`
       }</p>`;
     }
+    const less = side ? "dbsless" : "dbless";
+    const more = side ? "dbsmore" : "dbmore";
+    // One copy per click, like − and + (owner, 2026-11-28, §21.6).
+    const swap = (card: CatalogCard): string =>
+      side
+        ? `<button class="dbswap dbtomain" data-card="${card.id}" aria-label="Move one copy to the main deck" title="Move one copy to the main deck">M</button>`
+        : `<button class="dbswap dbtoside" data-card="${card.id}" aria-label="Move one copy to the sideboard" title="Move one copy to the sideboard">S</button>`;
     const line = (card: CatalogCard, copies: number): string => {
       if (view === "grid") {
         // The COUNT is drawn over the scan rather than beside it: at this
@@ -2308,8 +2327,9 @@ export class Shell {
             ${
               editable
                 ? `<span class="dkadd">
-                     <button class="dbless" data-card="${card.id}" aria-label="One fewer">−</button>
-                     <button class="dbmore" data-card="${card.id}" aria-label="One more">+</button>
+                     <button class="${less}" data-card="${card.id}" aria-label="One fewer">−</button>
+                     <button class="${more}" data-card="${card.id}" aria-label="One more">+</button>
+                     ${swap(card)}
                    </span>`
                 : ""
             }
@@ -2320,13 +2340,13 @@ export class Shell {
         <div class="dbrow ${card.status}">
           ${
             editable
-              ? `<button class="dbless" data-card="${card.id}" aria-label="One fewer">−</button>`
+              ? `<button class="${less}" data-card="${card.id}" aria-label="One fewer">−</button>`
               : ""
           }
           <span class="dbcount">${copies}</span>
           ${
             editable
-              ? `<button class="dbmore" data-card="${card.id}" aria-label="One more">+</button>`
+              ? `<button class="${more}" data-card="${card.id}" aria-label="One more">+</button>${swap(card)}`
               : ""
           }
           <button class="dbcard" data-card="${card.id}" data-zoomid="${card.id}">${esc(card.name)}</button>
@@ -2352,6 +2372,24 @@ export class Shell {
         ${group(inType.map((r) => line(r.card, r.copies)).join(""))}`;
     }).join("");
 
+    if (side) {
+      // No discipline lines and no empty sections: a sideboard is a short
+      // list of maybes, and nothing about the deck is measured from it.
+      return `
+        <div class="dblist ${view} dbside">
+          ${
+            crypt.length > 0
+              ? `<div class="dbsection big">Crypt <span class="dim">(${counts.crypt})</span></div>
+                 ${group(crypt.map((r) => line(r.card, r.copies)).join(""))}`
+              : ""
+          }
+          ${
+            library.length > 0
+              ? `<div class="dbsection big">Library <span class="dim">(${counts.library})</span></div>${sections}`
+              : ""
+          }
+        </div>`;
+    }
     const disc = disciplineTable(rows);
     return `
       <div class="dblist ${view}">
@@ -2489,10 +2527,55 @@ export class Shell {
           <button class="deckdelete danger" data-deck="${esc(saved.name)}">Delete</button>
           <button id="dv-back">Back</button>
         </div>
+        ${
+          draft.description
+            ? `<p class="dvdesc">${esc(draft.description)}</p>`
+            : ""
+        }
         ${this.legalityPanel(review)}
         ${this.selectedCard() ? cardDetailMarkup(this.selectedCard()!, this.normRows(this.selectedCard()!)) : ""}
-        ${this.deckCardsMarkup(draftCards(draft, byId), this.deckCardView, false)}
+        ${this.mainAndSideMarkup(draft, byId, false)}
       </div>`;
+  }
+
+  /**
+   * The deck's notes, under its name (owner request, 2026-11-28, §21.4).
+   * Open when the deck has notes, so you see them when you open it, and
+   * closed when it has none. A click on the summary is remembered for
+   * as long as the deck is open, because the editor repaints on every
+   * card added and a repaint would otherwise snap it back.
+   *
+   * The text area is NOT a repaint, like the name box: typing in it
+   * would lose the caret. It writes into the draft as you type.
+   */
+  private descriptionBox(draft: DeckDraft): string {
+    const text = draft.description ?? "";
+    const open = this.descOpen ?? text.trim() !== "";
+    return `
+      <details class="dbdesc"${open ? " open" : ""}>
+        <summary>Description</summary>
+        <textarea id="db-desc" rows="4"
+                  placeholder="Notes about this deck: how it plays, what to change, what to watch for">${esc(text)}</textarea>
+      </details>`;
+  }
+
+  /**
+   * MAIN DECK, then SIDEBOARD (owner request, 2026-11-28, §21.4).
+   *
+   * In the editor the sideboard is always drawn, so there is somewhere to
+   * see what S does; in the viewer it is drawn only when the deck has one.
+   */
+  private mainAndSideMarkup(draft: DeckDraft, byId: Map<number, CatalogCard>, editable: boolean): string {
+    const side = sideboardCards(draft, byId);
+    const main = this.deckCardsMarkup(draftCards(draft, byId), this.deckCardView, editable);
+    if (!editable && side.length === 0) return main;
+    const n = side.reduce((acc, r) => acc + r.copies, 0);
+    return `
+      <div class="dbtitle">Main deck</div>
+      ${main}
+      <div class="dbtitle">Sideboard <span class="dim">(${n})</span></div>
+      <p class="note dim">Not part of the deck: it is never dealt, and nothing counts it.</p>
+      ${this.deckCardsMarkup(side, this.deckCardView, editable, "side")}`;
   }
 
   /**
@@ -3776,7 +3859,7 @@ export class Shell {
       }
       const { byName, byPrinted } = this.catalogIndex;
       const { draft, unreadable } = parseDraft(text, byName, byPrinted);
-      if (Object.keys(draft.counts).length === 0) {
+      if (Object.keys(draft.counts).length === 0 && Object.keys(draft.sideboard ?? {}).length === 0) {
         // Nothing to open. The box stays open with the list still in it,
         // so the person can see what they pasted and fix it.
         this.pasteText = text;
@@ -3789,6 +3872,7 @@ export class Shell {
       // first only if the name is already taken.
       this.closeSuggest();
       this.draft = { ...draft, savedAs: null };
+      this.descOpen = null;
       this.draftUnreadable = unreadable;
       this.draftError = "";
       this.guideStep = null;
@@ -3804,6 +3888,7 @@ export class Shell {
     const startScratch = (guided: boolean): void => {
       this.closeSuggest();
       this.draft = emptyDraft("");
+      this.descOpen = null;
       this.draftUnreadable = [];
       this.draftError = "";
       this.scratchAsk = false;
@@ -4010,8 +4095,21 @@ export class Shell {
       this.paint();
     });
 
+    const desc = find<HTMLTextAreaElement>("#db-desc");
+    desc?.addEventListener("input", () => {
+      if (this.draft) this.draft = { ...this.draft, description: desc.value };
+    });
+    const descBox = find<HTMLDetailsElement>(".dbdesc");
+    descBox?.addEventListener("toggle", () => {
+      this.descOpen = descBox.open;
+    });
+
     this.on(".dbless", (el) => this.bumpCard(el, -1));
     this.on(".dbmore", (el) => this.bumpCard(el, +1));
+    this.on(".dbsless", (el) => this.bumpCard(el, -1, "side"));
+    this.on(".dbsmore", (el) => this.bumpCard(el, +1, "side"));
+    this.on(".dbtoside", (el) => this.swapCard(el, "side"));
+    this.on(".dbtomain", (el) => this.swapCard(el, "main"));
     // `.dbcard` is wired in `wire()`, NOT here. It exists on the deck
     // viewer too, and binding it in both places would fire the toggle
     // twice — opening and immediately closing the card, which looks
@@ -4029,6 +4127,12 @@ export class Shell {
    * directly, and adding a card and removing it again is correctly clean.
    */
   private draftBaseline: string | null = null;
+  /**
+   * The description box's open state once you have clicked it, or null
+   * to derive it from whether the deck has notes (§21.4). Reset whenever
+   * a deck is opened or closed.
+   */
+  private descOpen: boolean | null = null;
   /** The "save before closing?" dialog is up. */
   private closeAsk = false;
 
@@ -4055,6 +4159,7 @@ export class Shell {
     this.draftError = "";
     this.draftBaseline = null;
     this.closeAsk = false;
+    this.descOpen = null;
     this.paint();
   }
 
@@ -4081,11 +4186,20 @@ export class Shell {
       </div>`;
   }
 
-  /** One card, one step, from any of the four +/− controls. */
-  private bumpCard(el: HTMLElement, delta: number): void {
+  /** One card, one step, from any of the +/− controls, main or sideboard. */
+  private bumpCard(el: HTMLElement, delta: number, bag: "main" | "side" = "main"): void {
     const id = Number(el.dataset["card"]);
     if (!Number.isFinite(id) || !this.draft) return;
-    this.draft = withCard(this.draft, id, delta);
+    this.draft = bag === "side" ? withSideCard(this.draft, id, delta) : withCard(this.draft, id, delta);
+    this.draftError = "";
+    this.paint();
+  }
+
+  /** S and M: one copy between the main deck and the sideboard (§21). */
+  private swapCard(el: HTMLElement, to: "side" | "main"): void {
+    const id = Number(el.dataset["card"]);
+    if (!Number.isFinite(id) || !this.draft) return;
+    this.draft = moveCard(this.draft, id, to);
     this.draftError = "";
     this.paint();
   }
@@ -4133,6 +4247,7 @@ export class Shell {
     // still the printed deck and should be called by its name.
     this.closeSuggest();
     this.draft = { ...built, name: `${name} (copy)` };
+    this.descOpen = null;
     this.draftUnreadable = [];
     this.markDraftClean();
     // A precon opens as a NEW deck, never bound to the printed one:
@@ -4163,6 +4278,7 @@ export class Shell {
     const { draft, unreadable } = parseDraft(text, byName, byPrinted);
     this.closeSuggest();
     this.draft = { ...draft, name: draft.name.trim() === "" ? name : draft.name, savedAs: name };
+    this.descOpen = null;
     this.draftUnreadable = unreadable;
     this.markDraftClean();
     this.draftError = "";
