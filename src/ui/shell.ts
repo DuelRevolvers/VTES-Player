@@ -59,6 +59,7 @@ import {
   builderDefaultQuery,
   emptyQuery,
   facetsOf,
+  hiddenCounts,
   PAGE_SIZES,
   resultsMarkup,
   searchCards,
@@ -2185,12 +2186,11 @@ export class Shell {
     if (!file) return "";
     const results = searchCards(file.cards, query, this.sortRank(query));
     // Only counted when nothing matched, so a normal search pays nothing.
-    const hiddenByStatus =
-      results.length === 0 && query.status !== "any"
-        ? searchCards(file.cards, { ...query, status: "any" }).length
-        : 0;
+    const hidden = results.length === 0 ? hiddenCounts(file.cards, query) : null;
     return resultsMarkup(results, {
-      hiddenByStatus,
+      hiddenByStatus: hidden?.byStatus ?? 0,
+      hiddenByScope: hidden?.byScope ?? 0,
+      hiddenByBoth: hidden?.byBoth ?? 0,
       view: this.cardView,
       selectedId: this.selectedCardId,
       total: file.cards.length,
@@ -3824,6 +3824,18 @@ export class Shell {
     // "No card matches that … Show them": the same change as picking Any
     // in the "In this player" box, so the box shows Any afterwards.
     this.on("#cs-anystatus", () => {
+      this.setCardQuery({ ...this.cardQuery, status: "any" });
+      this.paint();
+    });
+    // The same change as unticking "Only cards my crypt can play", so the
+    // box shows it off afterwards; and both at once for a card both hid.
+    this.on("#cs-anyscope", () => {
+      this.scopeToCrypt = false;
+      this.cardPage = 1;
+      this.paint();
+    });
+    this.on("#cs-anyboth", () => {
+      this.scopeToCrypt = false;
       this.setCardQuery({ ...this.cardQuery, status: "any" });
       this.paint();
     });

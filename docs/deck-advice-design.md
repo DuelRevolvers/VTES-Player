@@ -523,7 +523,11 @@ lands green on all four checks.
    first for Chain of Command); the Tips hint sat 7px high; and a search
    the Build tab's "Playable here" filter emptied said "No card matches
    that" about cards that exist — it now counts them and offers **Show
-   them**. Also found: typing in the builder dropped the crypt scope,
+   them**. **0.11.80** did the same for **Only cards my crypt can play**
+   (owner's yes, 2026-11-28): `hiddenCounts` in `cardsearch.ts` relaxes
+   each filter alone, then both together, because an unimplemented card
+   needing a discipline the crypt lacks is hidden by both and either
+   count alone says 0. Also found: typing in the builder dropped the crypt scope,
    because the repaint and the typing path built results from two
    queries; both now go through `activeQuery`.
 2. **The guided tutorial**, on top of the phase 1 rules: the step bar and
@@ -540,7 +544,8 @@ lands green on all four checks.
    say how the payload gets through. Lesson sentences that state a rule
    cite the rulebook page; the strengths and costs of each archetype are
    worded as general guidance, and the step's sources are labelled
-   **Read more**, not as the source of each sentence.
+   **Read more**, not as the source of each sentence. **The owner kept
+   the lesson wording as written (2026-11-28).**
 3. **TWDA norms**, once decision 2 is answered: the fetch, the build
    script, per-archetype thresholds, popularity and affinity, and the
    **Often played with** sort.
@@ -722,7 +727,7 @@ it has, and so three things it says:
 
 What it **can't** detect: a ruling that changed how a card plays. KRCG's
 rulings are text, not dated changes, so the advisor never claims to know
-one. **Reading taken; the owner may correct it.**
+one. **Reading confirmed by the owner (2026-11-28), as built in 0.11.79.**
 
 ### §9.3 Substitutes for a card that doesn't play here (decision 4)
 

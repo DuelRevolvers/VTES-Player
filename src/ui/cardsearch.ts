@@ -673,18 +673,68 @@ export interface ResultsOptions {
    * matches that" about a card that exists.
    */
   hiddenByStatus?: number;
+  /**
+   * When nothing matched: how many cards WOULD match with "Only cards my
+   * crypt can play" off. The same trap as `hiddenByStatus`, one filter
+   * over: the builder's scope emptied a search and the screen said no
+   * card matches (open issue 2026-11-28, owner's yes the same day).
+   */
+  hiddenByScope?: number;
+  /** When neither filter alone hid anything: how many match with both off. */
+  hiddenByBoth?: number;
+}
+
+/**
+ * What the two builder filters hid from a search that found nothing.
+ *
+ * ONE PLACE, beside `searchCards`, so the count and the search cannot
+ * disagree. Each filter is relaxed alone first, because "turn this one
+ * off" is the change the screen offers; only when neither alone finds
+ * anything are both relaxed together — an unimplemented card needing a
+ * discipline the crypt lacks is hidden by both at once, and either count
+ * alone would say 0 about a card that exists.
+ */
+export function hiddenCounts(
+  cards: CatalogCard[],
+  q: CardQuery,
+): { byStatus: number; byScope: number; byBoth: number } {
+  const statusOn = q.status !== "any";
+  const scopeOn = q.withinCrypt !== null;
+  const count = (x: CardQuery): number => searchCards(cards, x).length;
+  const byStatus = statusOn ? count({ ...q, status: "any" }) : 0;
+  const byScope = scopeOn ? count({ ...q, withinCrypt: null }) : 0;
+  const byBoth =
+    statusOn && scopeOn && byStatus === 0 && byScope === 0
+      ? count({ ...q, status: "any", withinCrypt: null })
+      : 0;
+  return { byStatus, byScope, byBoth };
 }
 
 export function resultsMarkup(results: CatalogCard[], o: ResultsOptions): string {
   const { view, selectedId, total, page, pageSize } = o;
   const counts = o.counts ?? null;
   if (results.length === 0) {
-    const hidden = o.hiddenByStatus ?? 0;
-    if (hidden > 0) {
+    const byStatus = o.hiddenByStatus ?? 0;
+    const byScope = o.hiddenByScope ?? 0;
+    const byBoth = o.hiddenByBoth ?? 0;
+    const does = (n: number): string => (n === 1 ? "1 card does" : `${n} cards do`);
+    const show = (id: string, n: number): string =>
+      `<button id="${id}" class="linkish">Show ${n === 1 ? "it" : "them"}</button>`;
+    const lines: string[] = [];
+    if (byStatus > 0) {
+      lines.push(`${does(byStatus)} with <b>In this player</b> set to <b>Any</b>. ${show("cs-anystatus", byStatus)}`);
+    }
+    if (byScope > 0) {
+      lines.push(`${does(byScope)} with <b>Only cards my crypt can play</b> off. ${show("cs-anyscope", byScope)}`);
+    }
+    if (byBoth > 0) {
+      lines.push(
+        `${does(byBoth)} with <b>In this player</b> set to <b>Any</b> and <b>Only cards my crypt can play</b> off. ${show("cs-anyboth", byBoth)}`,
+      );
+    }
+    if (lines.length > 0) {
       return `<p class="note dim csempty">
-        No card matches that under the current <b>In this player</b> filter.
-        ${hidden === 1 ? "1 card does" : `${hidden} cards do`} with it set to <b>Any</b>.
-        <button id="cs-anystatus" class="linkish">Show ${hidden === 1 ? "it" : "them"}</button>
+        No card matches that with the current filters.<br>${lines.join("<br>")}
       </p>`;
     }
     return `<p class="note dim csempty">

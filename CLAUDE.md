@@ -138,7 +138,7 @@ ever `.click()`s a button already on screen. The menu's Profile button is
 now **Settings** (tabs Profile / Bots / Controls); the table's Settings
 dialog has General / Controls.
 
-**Green baseline: 343 test files, 4003 tests**, with `npm run typecheck`,
+**Green baseline: 343 test files, 4005 tests**, with `npm run typecheck`,
 `vite build` and `npm run simulate` all clean. If a fresh session sees
 fewer, something regressed.
 
@@ -172,6 +172,8 @@ list and sort, and the §9.2 age cautions. The snapshot
 `data/twda-raw.json` is gitignored (`npm run cards:twda` fetches it);
 **without it the norms script KEEPS the committed TWDA norms**, so a card
 wave's `cards:registry` cannot quietly revert them to the precons'.
+**0.11.80**: an empty search names what the crypt filter hid, as it
+already did for **In this player** (`hiddenCounts`).
 
 **The DECK BUILDER** landed 0.11.07 (`docs/deck-builder-design.md`): a
 fourth menu item that now owns the deck library and the importer (moved
