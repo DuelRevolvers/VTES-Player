@@ -138,7 +138,7 @@ ever `.click()`s a button already on screen. The menu's Profile button is
 now **Settings** (tabs Profile / Bots / Controls); the table's Settings
 dialog has General / Controls.
 
-**Green baseline: 344 test files, 4029 tests**, with `npm run typecheck`,
+**Green baseline: 345 test files, 4045 tests**, with `npm run typecheck`,
 `vite build` and `npm run simulate` all clean. If a fresh session sees
 fewer, something regressed.
 
@@ -182,6 +182,13 @@ place of My decks' paste box; full-width screen; a click toggles one
 item in the advanced lists. **"Save successful"** (`notice.ts`, on
 `document.body`) follows every CLICKED save and download, never the
 automatic ones.
+**0.11.82** (`deck-advice-design.md` §11): the guide's first step has
+**theme buttons** (Codex's six plus Stealth bleed / Allies / Weenie /
+Bounce, `deckthemes.ts`), saved as a `Theme:` line in the deck text, and
+**Card suggestions** puts the builder search into a view of that theme's
+cards (`CardQuery.onlyCards`, `themeCandidates`). Archetype lists are
+measured (`themes` in the norms file); the narrower labels measured no key
+cards of their own, so they list the cards that DO the thing.
 
 **The DECK BUILDER** landed 0.11.07 (`docs/deck-builder-design.md`): a
 fourth menu item that now owns the deck library and the importer (moved

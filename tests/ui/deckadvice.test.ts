@@ -207,7 +207,8 @@ describe("the norms file", () => {
     };
     walk(normsJson);
     expect(strings.sort()).toEqual([norms.credit!.title, norms.credit!.url!, norms.source].sort());
-    const allowed = ["source", "credit", "decks", "measures", "byArchetype", "eras", "cards", "affinity"];
+    // `themes` (§11.2) is card ids and percentages: numbers, like the rest.
+    const allowed = ["source", "credit", "decks", "measures", "byArchetype", "eras", "cards", "affinity", "themes"];
     for (const k of Object.keys(normsJson)) expect(allowed, k).toContain(k);
   });
 

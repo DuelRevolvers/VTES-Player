@@ -779,3 +779,162 @@ guide, its switch and the question.
   host no longer resolves.
 - The V5 rulebook, p. 14 (deck construction) and p. 4 (crypt groups),
   as already cited in `docs/deck-builder-design.md` §9.
+
+---
+
+## §11 Phase 2b: choosing a theme (owner-approved, built 0.11.82)
+
+**The request (owner, 2026-11-28):** on the guide's first step, offer
+buttons naming the common deck themes, all of them if the list is short.
+Once a theme is chosen, a **Card suggestions** button shows that theme's
+key cards in the card search on the right. Key cards only, never a whole
+deck.
+
+### §11.1 The themes
+
+There is a short list: Codex of the Damned sorts every deck into **six**
+archetypes, and the guide's first step already teaches them (§9 decision
+6). The buttons are those six, in the lesson's order: **Bleed**, **Vote**,
+**Wall**, **Rush**, **Combo**, **Toolbox**.
+
+Players also use narrower labels that are not separate archetypes: "stealth
+bleed" is a Bleed deck, "weenie" is a crypt of many small vampires that can
+run any plan, and an ally deck ousts by whichever way its allies act. The
+owner asked for four of them as a second row of buttons (§11.6):
+**Stealth bleed**, **Allies**, **Weenie** and **Bounce**.
+
+**Measured, none has key cards of its own** (4,682 full TWDA decks, the
+§11.2 floors):
+
+| Label (test) | Decks | What the key cards were |
+| --- | --- | --- |
+| Stealth bleed (a Bleed guess, 15%+ stealth cards) | 2,441 | The Bleed list again: 10 of its top 10 |
+| Weenie (crypt average capacity 4 or less) | 614 | Generic: Delaying Tactics 43%, Carlton Van Wyk 33%, Fame 29% |
+| Allies (8+ Ally cards) | 502 | Tangled with Imbued decks: The Unmasking 86% |
+| Bounce (5+ cards whose text redirects a bleed) | 18 | Imbued cards: the text test caught Conviction cards |
+| Star vampire (5+ copies of one vampire) | 836 | Generic: Wider View 36%, Enkil Cog 32% (not offered) |
+| Power bleed (bleed bonus without stealth) | 59 | Mostly Animalism (not offered) |
+
+So a narrower label's suggestions are **the cards that do what it names**,
+most played by winners first (owner, 2026-11-28): `doesTheme` in
+`deckadvice.ts`.
+
+- **Stealth bleed:** library cards whose text adds stealth or bleed (the
+  `stealth` and `bleedBonus` markers).
+- **Allies:** Ally cards.
+- **Weenie:** vampires of capacity 4 or less, from the groups the crypt can
+  still use (one either side of a one-group crypt, the two of a two-group
+  crypt, p. 14). The only theme that suggests crypt cards.
+- **Bounce:** cards whose text says "Change the target of the bleed", "is
+  now bleeding" or "bleed is redirected". Case matters: Narrow Minds and
+  Contingency Planning, which punish a bounce, say "cards that change the
+  target". Cards that mention imbued are left out. It finds ten, Deflection
+  and Redirection among them.
+
+### §11.2 Where the key cards come from
+
+They are **measured from the TWDA**, the same snapshot phase 3 uses, rather
+than written by hand. A library card is key to a theme when, among the
+winning decks the archetype guess is **sure** about:
+
+- it is in at least **15%** of that theme's decks, and
+- it is there at least **1.5 times** as often as in all winning decks.
+
+Ranked by the first number. The lift floor is what keeps Blood Doll and
+other cards every deck plays off every list.
+
+Measured on 4,682 full decks (top ten each; * = not in this player yet):
+
+| Theme (sure decks) | Key cards |
+| --- | --- |
+| Bleed (1,979) | Govern the Unaligned 40%, Lost in Crowds 38%, Faceless Night 34%, Elder Impersonation 31%, Swallowed by the Night 31%, Cloak the Gathering 29%, Spying Mission 24%, The Coven 24%, Foreshadowing Destruction 20%, Perfectionist 20% |
+| Vote (142) | Kine Resources Contested 94%, Voter Captivation 75%, Majesty 65%, Information Highway 65%, Bewitching Oration 65%, Banishment 53%, Awe* 49%, Conservative Agitation 45%, Parity Shift 44%, Disputed Territory 39% |
+| Wall (373) | Telepathic Misdirection 82%, Powerbase: Montreal 76%, The Rack 74%, Eagle's Sight 74%, Smiling Jack, The Anarch 66%, Eyes of Argus 65%, Enhanced Senses 64%, My Enemy's Enemy 63%, Vessel 58%, Bowl of Convergence 56% |
+| Rush (70) | Taste of Vitae 84%, Pursuit 81%, Bum's Rush 81%, Fame 69%, Blur 63%, Psyche! 61%, Sideslip 49%, Blood Doll 43%, Haven Uncovered 41%, Tension in the Ranks 41% |
+
+Bleed's percentages are lower because Bleed is 42% of all winners: its
+cards are common everywhere, so fewer clear the lift floor.
+
+**Toolbox and Combo get no list.** Toolbox is never a sure guess, and the
+528 decks guessed as Toolbox share no core: their top cards (Second
+Tradition: Domain 36%, Taste of Vitae 35%, Fame 33%, Parity Shift 27%) are
+pieces of the other four themes. Combo is never guessed at all
+(`guessArchetype`), and
+what makes a combo is which cards work together. For these two, **Card
+suggestions** shows **Often played with this deck** instead, which is
+exactly that measure, once the deck has cards in it.
+
+### §11.3 The lists lean toward the clans that won
+
+The Wall list is mostly Auspex, and the Rush list mostly Celerity, because
+those clans won most of those decks. So the suggestions use the builder's
+existing **crypt filter** (0.11.11, widened in 0.11.13), and opening the
+view turns it on (owner, 2026-11-28). Once the crypt has vampires, cards it
+can't play drop out, and an empty view says how many were hidden
+(0.11.80); with an empty crypt the filter hides nothing. Each archetype
+keeps up to **40** key cards, and the view shows the first **20** that pass
+the filters, so a hidden card lets the next one in.
+
+As built, the lists are shorter than 40 where the floors bite: Bleed 13,
+Wall 33, Rush 26, Vote 38. Bleed is short because Bleed is 42% of all
+winners, so few of its cards are played 1.5 times as often as everyone's.
+
+### §11.4 What the buttons do
+
+- **The theme buttons** sit on the guide's first step, under the lesson:
+  the six archetypes, then a **Narrower** row of four. One can be chosen at
+  a time; clicking it again clears it. Under them, a line says which theme
+  you chose and, for an archetype, whether the deck already looks like it
+  ("You chose Bleed: ... So far it looks like a Vote deck.").
+- **Card suggestions** appears once a theme is chosen. It puts the search
+  on the right into the suggestions view: a banner says what the list is
+  and has a **Show all cards** button, and the results are the theme's
+  suggestions and nothing else, in a **Suggested order** sort that only
+  this view offers. Any other sort reorders the same cards, and the other
+  filters, the pages and the hover preview keep working.
+- Cards already in the deck are left out: these are cards to add. So adding
+  one lets the next one in.
+- The builder's **In this player** filter starts on **Playable here**, so
+  cards this player can't deal yet are hidden like everywhere else in the
+  builder; set it to **Any** to see them, badged.
+- Nothing is added to the deck by itself. A theme never changes legality,
+  never locks **Next**, and never changes which norms the tips use: the
+  tips keep holding the deck to what it looks like, not what was chosen.
+- Library cards only, except **Weenie**: a key vampire depends on the clan
+  and the crypt grouping rule (p. 14), as the affinity list already
+  assumes (§9.3).
+- Opening, pasting, starting or closing a deck closes the view.
+
+### §11.5 Where it lives
+
+- `src/ui/deckthemes.ts`: the ten theme names, the narrower labels' words,
+  and `findTheme`. Its own module with no imports, because the draft reads
+  it and `deckadvice.ts` already imports `deckbuild.ts`.
+- `scripts/build-deck-norms.mts` adds a `themes` table to
+  `src/cards/deck-norms.json`, one line per archetype: up to 40
+  `[cardId, percent]` pairs. Without the snapshot, the script keeps the
+  committed file, `themes` included, as it already did.
+- `src/ui/decknorms.ts`: `themeKeyCards(decks)`.
+- `src/ui/deckadvice.ts`: `themeSource`, `doesTheme` and
+  `themeCandidates`, the one place a theme's suggestions are worked out.
+- `src/ui/deckbuild.ts`: `DeckDraft.theme`, written as a `Theme: Bleed`
+  line beside `Half deck: yes` and read back by `parseDraft`. `importDeck`
+  ignores every line that does not start with a number, so the game never
+  sees it. Choosing a theme changes the deck's text, so Close asks to save.
+- `src/ui/cardsearch.ts`: `CardQuery.onlyCards` (ids and how many to keep)
+  and the `suggested` sort, so the view is an ordinary search.
+- `src/ui/shell.ts`: the buttons, the banner and the view, added to the
+  query in `builderQuery`, the one place the builder's query is made.
+- `tests/ui/deckthemes.test.ts`.
+
+### §11.6 The owner's answers (2026-11-28)
+
+1. **The themes:** the six archetypes **and** narrower labels. After the
+   measurement in §11.1, the owner chose all four offered: Stealth bleed,
+   Allies, Weenie and Bounce.
+2. **Their suggestions:** the cards that do what the label names, ranked
+   by how many winning decks play them, rather than hand-written lists.
+3. **Toolbox and Combo:** keep both buttons; their suggestions are "Often
+   played with this deck", so they need some cards in the deck first.
+4. **The crypt filter:** yes. The view turns it on.
+5. **Remembering the theme:** saved with the deck.

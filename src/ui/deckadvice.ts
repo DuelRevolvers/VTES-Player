@@ -24,6 +24,7 @@ import { disciplineName } from "../cards/catalog.ts";
 import type { CryptScope } from "./cardsearch.ts";
 import { scopeMiss, scopeOf } from "./cardsearch.ts";
 import { sectionOf } from "./deckbuild.ts";
+import type { ThemeId } from "./deckthemes.ts";
 
 type Row = { card: CatalogCard; copies: number };
 
@@ -353,6 +354,11 @@ export interface DeckNorms {
    * play it, as [card id, lift], highest lift first (§5.4).
    */
   affinity?: Record<string, Array<[number, number]>>;
+  /**
+   * Per archetype: the LIBRARY cards key to it, as [card id, percent of
+   * that archetype's sure decks that play it], most played first (§11.2).
+   */
+  themes?: Partial<Record<Archetype, Array<[number, number]>>>;
 }
 
 /** An archetype's norms are used only when this many decks back them. */
@@ -918,6 +924,109 @@ export function sortScore(
   if (kind === "played") return (c) => playedIn(c, norms);
   const scores = affinityScores(rows, norms);
   return (c) => (scores.get(c.id) ?? 0) + playedIn(c, norms) / 1e6;
+}
+
+// ---------------------------------------------------------------------------
+// Themes: the guide's first step (§11)
+// ---------------------------------------------------------------------------
+
+/** How many suggestions the Card suggestions view shows: key cards, not a deck (§11.4). */
+export const THEME_SHOWN = 20;
+
+/**
+ * Where a theme's suggestions come from (§11.2):
+ * - `measured`: the key cards of that archetype's winning decks
+ *   (`DeckNorms.themes`).
+ * - `withDeck`: "Often played with this deck". Toolbox and Combo share no
+ *   core cards, so their suggestions come from the cards already chosen.
+ * - `does`: the cards that do what the narrower label names, most played
+ *   by winners first (owner, 2026-11-28). Measuring those labels found no
+ *   key cards of their own.
+ */
+export function themeSource(theme: ThemeId): "measured" | "withDeck" | "does" {
+  if (theme === "Combo" || theme === "Toolbox") return "withDeck";
+  return theme in ARCHETYPES ? "measured" : "does";
+}
+
+/**
+ * A card that turns a bleed onto another Methuselah, from its printed
+ * text. Case matters: "Change the target" is the card doing it, where a
+ * card that PUNISHES a bounce says "cards that change the target" (Narrow
+ * Minds, Contingency Planning). Imbued cards are out of scope.
+ */
+const BOUNCE = /\bChange the target of (?:the|this) bleed\b|\bis now bleeding\b|\bbleed is redirected\b/;
+
+/** Does this card do what a narrower label names? Always false for the other themes. */
+export function doesTheme(theme: ThemeId, card: CatalogCard): boolean {
+  switch (theme) {
+    case "Stealth bleed":
+      return card.kind === "library" && has(card, "stealth", "bleedBonus");
+    case "Allies":
+      return card.kind === "library" && card.types.includes("Ally");
+    case "Weenie":
+      return card.kind === "crypt" && card.capacity !== null && card.capacity <= 4;
+    case "Bounce":
+      return card.kind === "library" && BOUNCE.test(card.text) && !/\bimbued\b/i.test(card.text);
+    default:
+      return false;
+  }
+}
+
+/**
+ * The crypt groups a new vampire may come from, given the crypt so far:
+ * all of them for an empty crypt; one group either side of a one-group
+ * crypt; the two groups of a two-group crypt (p. 14). "ANY" always fits.
+ */
+function groupFits(rows: Row[]): (card: CatalogCard) => boolean {
+  const nums = new Set<number>();
+  for (const { card } of rows) {
+    const g = Number(card.group);
+    if (card.kind === "crypt" && Number.isInteger(g)) nums.add(g);
+  }
+  if (nums.size === 0) return () => true;
+  const lo = Math.min(...nums);
+  const hi = Math.max(...nums);
+  const allowed = hi === lo ? new Set([lo - 1, lo, lo + 1]) : nums;
+  return (card) => {
+    const g = Number(card.group);
+    return !Number.isInteger(g) || allowed.has(g);
+  };
+}
+
+/**
+ * A theme's Card suggestions, best first: card ids for
+ * `CardQuery.onlyCards`. Cards already in the deck are left out, since
+ * these are cards to ADD. Empty when the theme has nothing to go on: no
+ * measured list in these norms, or (Toolbox, Combo) no cards chosen yet.
+ *
+ * The search then applies the builder's filters and shows the first
+ * `THEME_SHOWN` that pass them.
+ */
+export function themeCandidates(
+  theme: ThemeId,
+  rows: Row[],
+  cards: CatalogCard[],
+  norms: DeckNorms | null,
+): number[] {
+  const inDeck = new Set(rows.map((r) => r.card.id));
+  const source = themeSource(theme);
+  if (source === "measured") {
+    return (norms?.themes?.[theme as Archetype] ?? []).map(([id]) => id).filter((id) => !inDeck.has(id));
+  }
+  if (source === "withDeck") {
+    const scores = affinityScores(rows, norms);
+    return cards
+      .filter((c) => c.kind === "library" && !inDeck.has(c.id) && (scores.get(c.id) ?? 0) > 0)
+      .map((c) => ({ id: c.id, s: (scores.get(c.id) ?? 0) + playedIn(c, norms) / 1e6, name: c.name }))
+      .sort((a, b) => b.s - a.s || a.name.localeCompare(b.name, "en"))
+      .map((x) => x.id);
+  }
+  const fits = theme === "Weenie" ? groupFits(rows) : () => true;
+  return cards
+    .filter((c) => !inDeck.has(c.id) && doesTheme(theme, c) && fits(c))
+    .map((c) => ({ id: c.id, n: playedIn(c, norms), name: c.name }))
+    .sort((a, b) => b.n - a.n || a.name.localeCompare(b.name, "en"))
+    .map((x) => x.id);
 }
 
 // ---------------------------------------------------------------------------

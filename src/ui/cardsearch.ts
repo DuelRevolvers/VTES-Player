@@ -32,7 +32,16 @@ export type CardView = "grid" | "list";
  * passes the number in (`searchCards`'s `rank`); without one they fall
  * back to the name.
  */
-export type SortKey = "name" | "capacity" | "cost" | "oldest" | "newest" | "played" | "withDeck";
+export type SortKey =
+  | "name"
+  | "capacity"
+  | "cost"
+  | "oldest"
+  | "newest"
+  | "played"
+  | "withDeck"
+  // The order of `CardQuery.onlyCards` (§11): the Card suggestions view.
+  | "suggested";
 
 /** Which of the norm sorts the screen can offer right now. */
 export interface NormSorts {
@@ -40,6 +49,8 @@ export interface NormSorts {
   played?: boolean;
   /** ...and a deck is open to score against. */
   withDeck?: boolean;
+  /** The Card suggestions view is open, so its own order means something. */
+  suggested?: boolean;
 }
 
 /** Which way a NUMERIC sort runs. Ignored by the others — see `SORTS_WITH_DIRECTION`. */
@@ -96,6 +107,17 @@ export interface CardQuery {
    * which includes every card that requires nothing at all.
    */
   withinCrypt: { disciplines: string[]; clans: string[]; sects: string[] } | null;
+  /**
+   * The Card suggestions view (deck-advice-design.md §11): only these
+   * cards, and of the ones every other filter lets through, only the
+   * first `keep` in this order. So a filter that hides a suggestion lets
+   * the next one in, rather than leaving the view short.
+   *
+   * Null everywhere else. Not a filter the panel shows, so
+   * `filtersAreDefault` doesn't ask about it; the view's own banner is
+   * how it is closed.
+   */
+  onlyCards?: { ids: number[]; keep: number } | null;
 }
 
 /** The Build tab's starting query: only cards this player can deal. */
@@ -198,7 +220,7 @@ export function scopeOf(crypt: CatalogCard[]): CryptScope {
 
 /** True when nothing at all is set — neither the text nor a filter. */
 export function queryIsEmpty(q: CardQuery): boolean {
-  return q.text.trim() === "" && filtersAreDefault(q);
+  return q.text.trim() === "" && filtersAreDefault(q) && !q.onlyCards;
 }
 
 /**
@@ -365,7 +387,10 @@ export function searchCards(
   /** For the `played` and `withDeck` sorts: higher first. */
   rank?: (c: CatalogCard) => number,
 ): CatalogCard[] {
+  const only = q.onlyCards ? new Map(q.onlyCards.ids.map((id, i) => [id, i] as const)) : null;
+  const byOnly = (a: CatalogCard, b: CatalogCard): number => only!.get(a.id)! - only!.get(b.id)!;
   const out = cards.filter((c) => {
+    if (only && !only.has(c.id)) return false;
     if (q.pile !== "any" && c.kind !== q.pile) return false;
     if (q.status !== "any" && c.status !== q.status) return false;
     if (q.types.length > 0 && !q.types.some((t) => c.types.includes(t))) return false;
@@ -403,6 +428,9 @@ export function searchCards(
 
     return matchesText(c, q);
   });
+  // The first `keep` that passed, in the view's order; the sort below
+  // then orders those.
+  if (only) out.sort(byOnly).splice(q.onlyCards!.keep);
 
   const byName = (a: CatalogCard, b: CatalogCard): number => a.name.localeCompare(b.name, "en");
   /**
@@ -447,6 +475,8 @@ export function searchCards(
       const score = new Map(out.map((c) => [c.id, rank(c)]));
       return out.sort((a, b) => score.get(b.id)! - score.get(a.id)! || byName(a, b));
     }
+    case "suggested":
+      return only ? out.sort(byOnly) : out.sort(byName);
     default:
       return out.sort(byName);
   }
@@ -880,6 +910,7 @@ export function sortMarkup(q: CardQuery, sorts: NormSorts = {}): string {
     <div class="cssort">
       <label class="cssortfield"><span>Sort by</span>
         <select id="cs-sort">
+          ${sorts.suggested ? opt("suggested", "Suggested order") : ""}
           ${opt("name", "Name")}
           ${opt("capacity", "Capacity")}
           ${opt("cost", "Cost")}

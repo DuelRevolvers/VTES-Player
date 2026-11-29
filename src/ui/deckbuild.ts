@@ -18,6 +18,7 @@
 import type { CatalogCard, CatalogFile } from "../cards/catalog.ts";
 import { cryptGroupProblem, MAX_LIBRARY, MIN_CRYPT, MIN_LIBRARY } from "./decks.ts";
 import { findDeckName, findHalfDeck } from "./deckimport.ts";
+import { findTheme, type ThemeId } from "./deckthemes.ts";
 import type { ScopeMiss } from "./cardsearch.ts";
 import { scopeMiss, scopeOf } from "./cardsearch.ts";
 
@@ -55,6 +56,14 @@ export interface DeckDraft {
    * what came in the box.
    */
   savedAs: string | null;
+  /**
+   * The theme chosen on the guide's first step, or none
+   * (deck-advice-design.md §11). Saved with the deck (owner, 2026-11-28),
+   * as a `Theme:` line that `findTheme` reads back. Advice only: it never
+   * changes legality, and the tips still judge the deck by what it looks
+   * like.
+   */
+  theme?: ThemeId | null;
 }
 
 export function emptyDraft(name = "", halfDeck = false): DeckDraft {
@@ -361,6 +370,8 @@ export function draftToText(draft: DeckDraft, byId: Map<number, CatalogCard>): s
   // as text, pasted into a forum post and back. `findHalfDeck` in
   // deckimport.ts is what reads it at the other end.
   if (draft.halfDeck) lines.push(`Half deck: yes`);
+  // The theme travels the same way, for the same reason (§11).
+  if (draft.theme) lines.push(`Theme: ${draft.theme}`);
   if (lines.length > 0) lines.push("");
 
   const crypt = rows.filter((r) => r.card.kind === "crypt").sort(byCryptOrder);
@@ -423,6 +434,10 @@ export function parseDraft(
     // two must never disagree about what declares a half deck.
     if (/^half[\s-]*deck\s*[:=]/i.test(line)) {
       draft.halfDeck = findHalfDeck([line]);
+      continue;
+    }
+    if (/^theme\s*[:=]/i.test(line)) {
+      draft.theme = findTheme([line]);
       continue;
     }
     // The same shapes the importer accepts: "2 Name", "2x Name",

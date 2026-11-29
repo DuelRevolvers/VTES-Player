@@ -20,6 +20,7 @@ import type { CatalogCard, CatalogFile } from "../cards/catalog.ts";
 import { disciplineName, loadCatalog } from "../cards/catalog.ts";
 import type { CardQuery, CardView, Facets, SearchScope, SortDir, SortKey } from "./cardsearch.ts";
 import type { DeckDraft } from "./deckbuild.ts";
+import { NARROW_SAYS, NARROW_THEMES, THEME_IDS, type ThemeId } from "./deckthemes.ts";
 import type { DeckListTab, DeckTileViews } from "./decktiles.ts";
 import { deckTileFacts, loadDeckTileViews, saveDeckTileViews } from "./decktiles.ts";
 import { showSaved } from "./notice.ts";
@@ -51,6 +52,10 @@ import {
   stepNow,
   substitutesFor,
   suggestFor,
+  guessArchetype,
+  themeCandidates,
+  themeSource,
+  THEME_SHOWN,
   tipsForStep,
   type AdviceRules,
   type AdviceSettings,
@@ -381,6 +386,15 @@ export class Shell {
   private adviceSettings: AdviceSettings = loadAdviceSettings(localStorage);
   /** The guided build's open step, or null when the guide is closed (§6.3). */
   private guideStep: number | null = null;
+  /**
+   * The Card suggestions view is open (§11.4): the builder's search shows
+   * the chosen theme's key cards. The cards are DERIVED on every read
+   * (`suggestIds`), never stored, so adding one to the deck lets the next
+   * one in.
+   */
+  private suggestView = false;
+  /** The sort to put back when the view closes. */
+  private sortBeforeSuggest: SortKey | null = null;
   /** Start from scratch was clicked and is asking whether to guide (§9.4). */
   private scratchAsk = false;
   /**
@@ -1652,6 +1666,7 @@ export class Shell {
               ? searchPanelMarkup(query, facets, this.advancedOpen, this.cardView, builderDefaultQuery(), {
                   played: this.hasCardNorms(),
                   withDeck: this.hasCardNorms(),
+                  suggested: query.onlyCards != null,
                 })
               : ""
           }
@@ -1669,8 +1684,119 @@ export class Shell {
    * a filtered list with an unfiltered count beside it.
    */
   private builderQuery(cryptScope: NonNullable<CardQuery["withinCrypt"]>): CardQuery {
-    if (!this.scopeToCrypt) return this.cardQuery;
-    return { ...this.cardQuery, withinCrypt: cryptScope };
+    const q = this.scopeToCrypt ? { ...this.cardQuery, withinCrypt: cryptScope } : this.cardQuery;
+    // The Card suggestions view, here for the same reason as the scope.
+    const ids = this.suggestIds();
+    return ids ? { ...q, onlyCards: { ids, keep: THEME_SHOWN } } : q;
+  }
+
+  /** The Card suggestions view's cards, best first, or null when it is closed (§11.4). */
+  private suggestIds(): number[] | null {
+    const theme = this.draft?.theme;
+    if (!this.suggestView || !theme || !this.catalog || this.deckTab !== "build") return null;
+    const { byId } = indexCatalog(this.catalog);
+    return themeCandidates(theme, draftCards(this.draft!, byId), this.catalog.cards, this.adviceData?.norms ?? null);
+  }
+
+  /**
+   * Open the Card suggestions view: its own order, and the crypt filter on
+   * (owner, 2026-11-28), which hides nothing while the crypt is empty.
+   */
+  private openSuggest(): void {
+    if (!this.suggestView) this.sortBeforeSuggest = this.cardQuery.sort;
+    this.suggestView = true;
+    this.scopeToCrypt = true;
+    this.setCardQuery({ ...this.cardQuery, sort: "suggested" });
+  }
+
+  /** Close it, putting the sort back if it is still the view's. */
+  private closeSuggest(): void {
+    if (!this.suggestView) return;
+    this.suggestView = false;
+    if (this.cardQuery.sort === "suggested") {
+      this.setCardQuery({ ...this.cardQuery, sort: this.sortBeforeSuggest ?? "name" });
+    }
+    this.sortBeforeSuggest = null;
+  }
+
+  /** What a theme is, in the words its button and the guide use. */
+  private themeSays(t: ThemeId): string {
+    return t in ARCHETYPES ? ARCHETYPES[t as keyof typeof ARCHETYPES] : (NARROW_SAYS[t] ?? "");
+  }
+
+  /**
+   * The theme buttons on the guide's first step (§11.4): Codex's six
+   * archetypes, then the four narrower labels. One at a time, and the
+   * chosen one again clears it. Saved with the deck (owner, 2026-11-28).
+   */
+  private themeMarkup(draft: DeckDraft, rows: Array<{ card: CatalogCard; copies: number }>): string {
+    const chosen = draft.theme ?? null;
+    const button = (t: ThemeId): string =>
+      `<button class="dbtheme${t === chosen ? " on" : ""}" data-theme="${esc(t)}"
+         aria-pressed="${t === chosen}" title="A deck that ${esc(this.themeSays(t))}">${esc(t)}</button>`;
+    let line = "";
+    if (chosen) {
+      line = `You chose <b>${esc(chosen)}</b>: a deck that ${esc(this.themeSays(chosen))}.`;
+      // Only an archetype can be compared with the archetype guess.
+      const guess = chosen in ARCHETYPES ? guessArchetype(rows) : null;
+      if (guess) {
+        line +=
+          guess.name === chosen
+            ? " So far it looks like one."
+            : ` So far it looks like a ${esc(guess.name)} deck${guess.sure ? "" : " (a guess)"}.`;
+      }
+    }
+    return `
+      <div class="dbthemes">
+        <p class="note"><b>Pick a theme.</b> You can change it at any time.</p>
+        <div class="row dbthemerow">${THEME_IDS.filter((t) => !NARROW_THEMES.includes(t)).map(button).join("")}</div>
+        <div class="row dbthemerow"><span class="note dim">Narrower:</span>${NARROW_THEMES.map(button).join("")}</div>
+        ${
+          chosen
+            ? `<p class="note">${line}</p>
+               <div class="row">
+                 <button id="db-themesuggest">Card suggestions</button>
+                 <span class="note dim">key cards for this theme, in the search on the right</span>
+               </div>`
+            : ""
+        }
+      </div>`;
+  }
+
+  /**
+   * The banner over the Card suggestions view: what the list is, and the
+   * way back to the whole search. With nothing to suggest, it says why.
+   */
+  private suggestBanner(found: number): string {
+    const theme = this.draft?.theme;
+    if (!theme) return "";
+    const source = themeSource(theme);
+    const what =
+      source === "measured"
+        ? `Key cards for <b>${esc(theme)}</b> decks: the cards winning ${esc(theme)} decks play most`
+        : source === "withDeck"
+          ? `For a <b>${esc(theme)}</b> deck: cards often played with the cards already in your deck`
+          : `For <b>${esc(theme)}</b>: ${
+              {
+                "Stealth bleed": "cards that add stealth or bleed",
+                Allies: "Ally cards",
+                Weenie: "vampires of capacity 4 or less, from groups your crypt can use",
+                Bounce: "cards that turn a bleed onto another player",
+              }[theme as string] ?? "cards for this theme"
+            }, most played in winning decks first`;
+    const why =
+      found > 0
+        ? `The first ${THEME_SHOWN} your filters let through, not counting cards already in your deck.`
+        : source === "withDeck"
+          ? "Add a few cards to the deck first."
+          : source === "measured"
+            ? "There are none to show: this build has no winning-deck data for this theme."
+            : "There are none to show.";
+    return `
+      <div class="dbsuggestview">
+        <p class="note">${what}. <span class="dim">${why}</span></p>
+        <button id="cs-suggestoff" class="linkish">Show all cards</button>
+      </div>`;
   }
 
   /**
@@ -1815,7 +1941,8 @@ export class Shell {
     }
     const at = this.guideStep;
     const { byId } = indexCatalog(this.catalog);
-    const now = stepNow(step, draftCards(draft, byId), this.adviceData.norms);
+    const rows = draftCards(draft, byId);
+    const now = stepNow(step, rows, this.adviceData.norms);
     const sources = step.sources.flatMap((id) => {
       const s = this.adviceData!.rules.sources[id];
       if (!s) return [];
@@ -1835,6 +1962,7 @@ export class Shell {
         <div class="dbguidehead">Step ${at + 1} of ${steps.length}: ${esc(step.title)}</div>
         ${step.lesson.map((p) => `<p class="note">${esc(p)}</p>`).join("")}
         ${now ? `<p class="dbguidenow">${esc(now)}</p>` : ""}
+        ${step.id === "theme" ? this.themeMarkup(draft, rows) : ""}
         ${sources.length > 0 ? `<p class="note dim">Read more: ${sources.join(" · ")}</p>` : ""}
         <div class="row">
           <button id="db-guideback"${at === 0 ? " disabled" : ""}>Back</button>
@@ -2284,9 +2412,13 @@ export class Shell {
     const file = this.catalog;
     if (!file) return "";
     const results = searchCards(file.cards, query, this.sortRank(query));
+    // The Card suggestions view says what it is above its results, and
+    // with nothing to suggest it says why instead of "No card matches".
+    const banner = query.onlyCards ? this.suggestBanner(query.onlyCards.ids.length) : "";
+    if (query.onlyCards && query.onlyCards.ids.length === 0) return banner;
     // Only counted when nothing matched, so a normal search pays nothing.
     const hidden = results.length === 0 ? hiddenCounts(file.cards, query) : null;
-    return resultsMarkup(results, {
+    return banner + resultsMarkup(results, {
       hiddenByStatus: hidden?.byStatus ?? 0,
       hiddenByScope: hidden?.byScope ?? 0,
       hiddenByBoth: hidden?.byBoth ?? 0,
@@ -3503,6 +3635,7 @@ export class Shell {
       }
       // A NEW DECK, bound to nothing: Save writes a new entry, and asks
       // first only if the name is already taken.
+      this.closeSuggest();
       this.draft = { ...draft, savedAs: null };
       this.draftUnreadable = unreadable;
       this.draftError = "";
@@ -3517,6 +3650,7 @@ export class Shell {
     // START FROM SCRATCH ASKS whether to guide you, unless the Tutorial
     // guide switch is off (owner, 2026-11-28; §9.4).
     const startScratch = (guided: boolean): void => {
+      this.closeSuggest();
       this.draft = emptyDraft("");
       this.draftUnreadable = [];
       this.draftError = "";
@@ -3596,6 +3730,26 @@ export class Shell {
     this.on(".dbstep", (el) => {
       const n = Number(el.dataset["step"]);
       if (Number.isFinite(n)) goStep(n);
+    });
+    // --- the theme buttons and Card suggestions (§11.4) ---
+    const keepTypedName = (): void => {
+      const typed = this.root.querySelector<HTMLInputElement>("#db-name")?.value;
+      if (this.draft && typed !== undefined) this.draft = { ...this.draft, name: typed };
+    };
+    this.on(".dbtheme", (el) => {
+      const t = el.dataset["theme"] as ThemeId | undefined;
+      if (!this.draft || !t || !THEME_IDS.includes(t)) return;
+      keepTypedName();
+      const theme = this.draft.theme === t ? null : t;
+      this.draft = { ...this.draft, theme };
+      if (theme === null) this.closeSuggest();
+      else this.cardPage = 1;
+      this.paint();
+    });
+    this.on("#db-themesuggest", () => {
+      keepTypedName();
+      this.openSuggest();
+      this.paint();
     });
     this.on("#db-onlyplayable", () => {
       // The search filter the warning is about, applied for you. It is a
@@ -3692,6 +3846,7 @@ export class Shell {
   }
 
   private closeDraft(): void {
+    this.closeSuggest();
     this.draft = null;
     this.guideStep = null;
     this.scratchAsk = false;
@@ -3775,6 +3930,7 @@ export class Shell {
     // The "(copy)" is added HERE rather than in `preconDraft`: a precon
     // opened to be EDITED is a new deck, but one opened to be READ is
     // still the printed deck and should be called by its name.
+    this.closeSuggest();
     this.draft = { ...built, name: `${name} (copy)` };
     this.draftUnreadable = [];
     this.markDraftClean();
@@ -3804,6 +3960,7 @@ export class Shell {
       return;
     }
     const { draft, unreadable } = parseDraft(text, byName, byPrinted);
+    this.closeSuggest();
     this.draft = { ...draft, name: draft.name.trim() === "" ? name : draft.name, savedAs: name };
     this.draftUnreadable = unreadable;
     this.markDraftClean();
@@ -4032,6 +4189,11 @@ export class Shell {
    * that silently stops working, and only after the person has typed.
    */
   private wireCardResults(): void {
+    // The Card suggestions banner sits in this block too (§11.4).
+    this.on("#cs-suggestoff", () => {
+      this.closeSuggest();
+      this.paint();
+    });
     // "No card matches that … Show them": the same change as picking Any
     // in the "In this player" box, so the box shows Any afterwards.
     this.on("#cs-anystatus", () => {
