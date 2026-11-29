@@ -281,6 +281,31 @@ export function findHalfDeck(lines: string[]): boolean {
 }
 
 /**
+ * Does this line START the sideboard? "Sideboard", "Sideboard:",
+ * "Sideboard (4 cards)" (deck-builder-design.md §21).
+ *
+ * The rules have no sideboard (p. 14), so a sideboard is a deck-building
+ * note and never part of a deck that is dealt. Every counted line after
+ * this header, to the end of the list, belongs to it.
+ */
+export function isSideboardHeader(line: string): boolean {
+  return /^\s*side[\s-]*board\s*(?:\(\s*\d+[^)]*\))?\s*:?\s*$/i.test(line);
+}
+
+/**
+ * The card part of a line that marks ITSELF as a sideboard card
+ * ("SB: 2x Deflection"), or null when the line has no such mark.
+ *
+ * The builder writes every sideboard line this way (§21.2), so that no
+ * sideboard line starts with a count. A reader that knows nothing about
+ * sideboards then skips it, where "2x Deflection" would be dealt.
+ */
+export function sideboardLine(line: string): string | null {
+  const m = /^\s*sb\s*:\s*(.*)$/i.exec(line);
+  return m ? (m[1] ?? "").trim() : null;
+}
+
+/**
  * Read a pasted deck list.
  *
  * `seat` is who will play it. A deck does not know where it sits — that is
@@ -326,9 +351,19 @@ export function importDeck(text: string, seat: string): { deck: DeckList | null;
     }
   };
 
+  // A SIDEBOARD IS NEVER DEALT (§21). Its lines are skipped here on
+  // purpose rather than by luck: an "SB:" line would already fail the
+  // count pattern below, but a list from another tool may put plain
+  // "2x Name" lines under a "Sideboard" header.
+  let inSideboard = false;
   lines.forEach((raw, i) => {
     const line = raw.trim();
     if (line === "") return;
+    if (isSideboardHeader(line)) {
+      inSideboard = true;
+      return;
+    }
+    if (inSideboard || sideboardLine(line) !== null) return;
     // A deck line starts with a count. Everything else — titles, section
     // headers, "Crypt (12 cards)", author notes — does not, and is not a
     // failure to report: it was never claiming to be a card.

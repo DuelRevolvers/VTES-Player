@@ -17,7 +17,7 @@
 
 import type { CatalogCard, CatalogFile } from "../cards/catalog.ts";
 import { cryptGroupProblem, MAX_LIBRARY, MIN_CRYPT, MIN_LIBRARY } from "./decks.ts";
-import { findDeckName, findHalfDeck } from "./deckimport.ts";
+import { findDeckName, findHalfDeck, isSideboardHeader, sideboardLine } from "./deckimport.ts";
 import { findTheme, type ThemeId } from "./deckthemes.ts";
 import type { ScopeMiss } from "./cardsearch.ts";
 import { scopeMiss, scopeOf } from "./cardsearch.ts";
@@ -64,6 +64,16 @@ export interface DeckDraft {
    * like.
    */
   theme?: ThemeId | null;
+  /**
+   * Cards set aside while building, by id (deck-builder-design.md §21).
+   * A SECOND BAG, not a flag on the first: everything that judges a deck
+   * (counts, minimums, the advisor, "can't be dealt here") reads `counts`
+   * and so ignores the sideboard without being told to. The rules have
+   * no sideboard (p. 14); it is a note and is never dealt.
+   */
+  sideboard?: Record<number, number>;
+  /** Free notes about the deck, saved as `Description:` lines (§21.2). */
+  description?: string;
 }
 
 export function emptyDraft(name = "", halfDeck = false): DeckDraft {
@@ -134,13 +144,51 @@ export function setCount(draft: DeckDraft, id: number, copies: number): DeckDraf
   return withCard(draft, id, copies - (draft.counts[id] ?? 0));
 }
 
+/** Add or remove sideboard copies, and never go below zero (§21). */
+export function withSideCard(draft: DeckDraft, id: number, delta: number): DeckDraft {
+  const now = (draft.sideboard?.[id] ?? 0) + delta;
+  const sideboard = { ...(draft.sideboard ?? {}) };
+  if (now > 0) sideboard[id] = now;
+  else delete sideboard[id];
+  return { ...draft, sideboard };
+}
+
+/**
+ * S and M: move ONE copy between the main deck and the sideboard (owner,
+ * 2026-11-28, §21.6). Nothing happens when the side it comes from has no
+ * copy, so a stale button can never create a card.
+ */
+export function moveCard(draft: DeckDraft, id: number, to: "side" | "main"): DeckDraft {
+  if (to === "side") {
+    if ((draft.counts[id] ?? 0) < 1) return draft;
+    return withSideCard(withCard(draft, id, -1), id, +1);
+  }
+  if ((draft.sideboard?.[id] ?? 0) < 1) return draft;
+  return withCard(withSideCard(draft, id, -1), id, +1);
+}
+
 /** Every card in the draft, resolved, with its copies. Unknown ids drop. */
 export function draftCards(
   draft: DeckDraft,
   byId: Map<number, CatalogCard>,
 ): Array<{ card: CatalogCard; copies: number }> {
+  return bagCards(draft.counts, byId);
+}
+
+/** The sideboard's cards, resolved, with their copies (§21). */
+export function sideboardCards(
+  draft: DeckDraft,
+  byId: Map<number, CatalogCard>,
+): Array<{ card: CatalogCard; copies: number }> {
+  return bagCards(draft.sideboard ?? {}, byId);
+}
+
+function bagCards(
+  bag: Record<number, number>,
+  byId: Map<number, CatalogCard>,
+): Array<{ card: CatalogCard; copies: number }> {
   const out: Array<{ card: CatalogCard; copies: number }> = [];
-  for (const [key, copies] of Object.entries(draft.counts)) {
+  for (const [key, copies] of Object.entries(bag)) {
     const card = byId.get(Number(key));
     if (card) out.push({ card, copies });
   }
@@ -372,6 +420,12 @@ export function draftToText(draft: DeckDraft, byId: Map<number, CatalogCard>): s
   if (draft.halfDeck) lines.push(`Half deck: yes`);
   // The theme travels the same way, for the same reason (§11).
   if (draft.theme) lines.push(`Theme: ${draft.theme}`);
+  // EVERY description line carries the prefix (§21.2), so no line of it
+  // can start with a count and be read as a card ("2 Taste of Vitae is
+  // plenty"). A bare prefix keeps a blank line between paragraphs.
+  for (const l of descriptionLines(draft.description ?? "")) {
+    lines.push(l === "" ? "Description:" : `Description: ${l}`);
+  }
   if (lines.length > 0) lines.push("");
 
   const crypt = rows.filter((r) => r.card.kind === "crypt").sort(byCryptOrder);
@@ -381,15 +435,45 @@ export function draftToText(draft: DeckDraft, byId: Map<number, CatalogCard>): s
   lines.push("", `Library (${counts.library} cards)`);
   const library = rows.filter((r) => r.card.kind === "library");
   for (const type of LIBRARY_TYPE_ORDER) {
-    const inType = library
-      .filter((r) => sectionOf(r.card) === type)
-      .sort((a, b) => a.card.name.localeCompare(b.card.name, "en"));
+    const inType = sortedByName(library.filter((r) => sectionOf(r.card) === type));
     if (inType.length === 0) continue;
     const n = inType.reduce((acc, r) => acc + r.copies, 0);
     lines.push("", `${type} (${n})`);
     for (const r of inType) lines.push(`${r.copies}x ${r.card.name}`);
   }
+
+  // THE SIDEBOARD LAST, and every line marked "SB:" (§21.2). The header
+  // alone would be enough for `importDeck`, which stops dealing at it;
+  // the mark is for every other reader, which then skips the line
+  // instead of dealing it.
+  const side = sideboardCards(draft, byId);
+  if (side.length > 0) {
+    const n = side.reduce((acc, r) => acc + r.copies, 0);
+    lines.push("", `Sideboard (${n} card${n === 1 ? "" : "s"})`);
+    const sideCrypt = side.filter((r) => r.card.kind === "crypt").sort(byCryptOrder);
+    const sideLibrary = side.filter((r) => r.card.kind === "library");
+    const sideOrdered = LIBRARY_TYPE_ORDER.flatMap((type) =>
+      sortedByName(sideLibrary.filter((r) => sectionOf(r.card) === type)),
+    );
+    for (const r of [...sideCrypt, ...sideOrdered]) lines.push(`SB: ${r.copies}x ${r.card.name}`);
+  }
   return lines.join("\n");
+}
+
+function sortedByName<T extends { card: CatalogCard }>(rows: T[]): T[] {
+  return rows.sort((a, b) => a.card.name.localeCompare(b.card.name, "en"));
+}
+
+/**
+ * A description as the lines it is saved as: trailing spaces off each
+ * line, and no blank lines at either end. Both `draftToText` and
+ * `parseDraft` go through it, so a description round-trips exactly.
+ */
+export function descriptionLines(description: string): string[] {
+  const lines = description.split(/\r?\n/).map((l) => l.trimEnd());
+  while (lines.length > 0 && lines[0] === "") lines.shift();
+  while (lines.length > 0 && lines[lines.length - 1] === "") lines.pop();
+  return lines;
 }
 
 /**
@@ -419,9 +503,37 @@ export function parseDraft(
 ): { draft: DeckDraft; unreadable: string[] } {
   const draft = emptyDraft();
   const unreadable: string[] = [];
+  const description: string[] = [];
+  const sideboard: Record<number, number> = {};
+  // After a "Sideboard" header every counted line is a sideboard card —
+  // the importer's reading, through the same helpers (§21.3).
+  let inSideboard = false;
   for (const raw of text.split(/\r?\n/)) {
     const line = raw.trim();
+    // FIRST, before anything reads the line as a name or a card: a
+    // description line can say anything ("Name: …", "2 bleeds a turn").
+    const said = /^description\s*[:=] ?(.*)$/i.exec(raw.trimStart());
+    if (said) {
+      description.push(said[1] ?? "");
+      continue;
+    }
     if (line === "") continue;
+    if (isSideboardHeader(line)) {
+      inSideboard = true;
+      continue;
+    }
+    const marked = sideboardLine(line);
+    if (marked !== null || inSideboard) {
+      const m = /^(\d+)\s*(?:x|\.|-)?\s+(.+)$/i.exec(marked ?? line);
+      if (!m) continue;
+      const card = resolveDraftLine(m[2]!.trim(), byName, byPrinted);
+      if (!card) {
+        unreadable.push(line);
+        continue;
+      }
+      sideboard[card.id] = (sideboard[card.id] ?? 0) + Number(m[1]);
+      continue;
+    }
     // The importer's own reading of a name line, on this one line, for
     // the same reason as the half-deck line that follows.
     const named = findDeckName([line]);
@@ -453,6 +565,11 @@ export function parseDraft(
     }
     draft.counts[card.id] = (draft.counts[card.id] ?? 0) + copies;
   }
+  // Only a deck that HAS them gets the fields, so a deck without either
+  // reads back exactly as it did before §21.
+  if (Object.keys(sideboard).length > 0) draft.sideboard = sideboard;
+  const notes = descriptionLines(description.join("\n"));
+  if (notes.length > 0) draft.description = notes.join("\n");
   return { draft, unreadable };
 }
 
