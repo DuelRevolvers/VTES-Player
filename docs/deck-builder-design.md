@@ -13,7 +13,8 @@
 A fourth item on the main menu, and one home for everything to do with
 decks: your saved decks, the importer, a search over **every card in the
 game**, and the deck builder. §§1–8 are the first two rounds (the search,
-then tabs and paging); **§9 is the builder.**
+then tabs and paging); **§9 is the builder.** §18–§19 (0.11.81) are the
+deck tiles, Paste a deck, the full-width screen and "Save successful".
 
 > *"Add Deck Builder button to the main menu. Move the profile's deck list
 > and deck importer to this menu. For now, don't build the actual deck
@@ -964,3 +965,173 @@ The negation test in `tests/ui/cardsearch.test.ts` had assumed a
 demanded sect is NAMED in the Requires sentence. It now accepts the
 sect's titles too, because Closed Session requires a prince and also
 prints "non-Camarilla".
+
+---
+
+## §18 — Deck tiles, the Build tab's new order, Paste a deck (0.11.81)
+
+> *"Change the way custom decks are displayed on the 'My Decks' tab and
+> the 'Build a deck' tab to a grid rather than a dropdown list. Show an
+> image of the first Vampire in the crypt as a thumbnail…"* — owner,
+> 2026-11-28, with five more items in the same request.
+
+### The owner's answers (2026-11-28)
+
+| Question | Answer |
+|---|---|
+| Which vampire is "the first in the crypt"? | The one the deck view lists first: biggest capacity, then A to Z |
+| What goes under the picture? | Name, crypt and library counts (and "half deck"), the crypt's clans (most copies first, up to three), and a red line when the deck can't be dealt here |
+| Does the grid/list toggle remember? | Yes, **per tab**: My decks and Build a deck each keep their own |
+| How does a click work in the advanced-search lists? | Each click toggles that one item; the others stay |
+| Which saves get "Save successful"? | §19 |
+
+### The screen is as wide as the window
+
+`.shell .card.deckbuilder` was `min(1180px, 96vw)`. It is `width: 100%`
+now, so it fills the window less the shell's 20px margin each side.
+
+### Saved decks are tiles, with a toggle back to rows
+
+`savedDecksMarkup(tab)` draws both tabs' lists, so they cannot come to
+look different. The tab decides two things only: what a click OPENS
+(`deckopen`, the viewer, on My decks; `dbopensaved`, the editor, on
+Build a deck) and whether Rename and Delete are there (My decks only:
+Build a deck is for starting work, not for managing the library).
+
+**The picture is the catalogue's scan, through `scanUrl`**, the same
+source the card search draws from, so a chosen card folder serves the
+tiles too. The catalogue arrives a moment after the screen, so until it
+lands a tile is its name and its summary; the repaint when it lands
+draws the rest.
+
+**"First" is `byCryptOrder`, one comparator for every crypt listing:**
+the saved text (`draftToText`), the deck view (`deckCardsMarkup`) and the
+tile (`deckTileFacts`). Before this the first two each sorted inline; a
+third copy is how the picture would have come to name a vampire the deck
+view does not put first.
+
+The counts are the CATALOGUE's (`savedDraft` → `parseDraft`), as the
+viewer and the editor count. The red line is `deckSummary`'s, the same
+check the rows show.
+
+The choice is stored under `vtes-deck-tiles` (`decktiles.ts`) as
+`{ decks, build }`, so the backup file carries it. Grid unless chosen
+otherwise. One pair of buttons (`#dl-grid`, `#dl-list`) writes the
+field of the tab that is showing; the test pins that one tab's toggle
+cannot write the other's.
+
+### Build a deck, top to bottom
+
+1. **Start from scratch** and **Paste a deck**.
+2. The rule reminder (p. 14, p. 4).
+3. **Your decks**, tiles or rows. One click opens a deck in the editor.
+4. **Preconstructed decks**, one fold per set, every fold shut until it
+   is opened. One click opens a copy.
+
+The dropdowns and their **Open it** buttons are gone.
+
+**The precons are the lobby picker's own markup** (`preconSetsMarkup`,
+called by `deckPanel` and `deckStart`). The builder passes no seat, so
+its buttons carry `dbprecon` and no `data-i`, and the lobby's handler is
+now bound on `.precon[data-i]`. Without that, a precon clicked in the
+builder would also have run the lobby's "seat this deck" handler. The
+builder's folds are keyed `build:set:…`, apart from the lobby's
+`set:…`, so opening a set in one does not open it in the other. The fold
+listener moved from `wireNewGame` to `wire()`, since both screens need it.
+
+### Paste a deck replaces My decks' paste box
+
+The **Add a deck** box on My decks is gone. A pasted list now goes INTO
+THE BUILDER: **Load** reads it with `parseDraft` against the catalogue
+and opens it as a new deck (`savedAs: null`). From there it is changed
+and saved like any other. The lobby's own paste box stays: the owner
+asked about My decks only.
+
+**Read against the catalogue, not the registry.** `importDeck` would
+refuse a list holding a card this platform cannot deal. The builder keeps
+it and marks it (§9), and lists the lines it could not read.
+
+**It opens UNSAVED.** Not `markDraftClean`: the baseline is set to null,
+so Close asks to save. A pasted list exists nowhere but on that screen.
+The baseline count in the test stays at four for that reason.
+
+**What the paste needed from `parseDraft`.** It was written to reread
+the builder's own clean lines. A list pasted from a site is not that:
+
+- **Stat columns after the name** (VDB, the TWDA, ARDB:
+  `2x Ariane  5  CEL POT PRE  prince  Brujah:5`). It now tries the whole
+  text, then the LONGEST PREFIX of its words, which is the importer's
+  rule (`resolveLine`).
+- **The group column** (`Brujah:5`, or `(G5)`) picks the printing, using
+  the new `byPrinted` index from `indexCatalog`.
+- **A bare name means the base card** unless the line says "adv", the
+  importer's `wantsAdvanced` rule. The catalogue lists the advanced
+  printing FIRST, so a bare "Alan Sovereign" used to read as the advanced
+  card. That was a latent bug in reopening a hand-typed list, not only
+  in pasting.
+- **The name line** is read through the importer's own `findDeckName`
+  (now exported), so `Name:` works as well as `Deck Name:`, and the two
+  readers cannot disagree.
+
+**Limit:** an accent typed without its accent ("Kuyen" for "Kuyén")
+still does not match. The importer folds accents and `parseDraft` does
+not. The line is listed as unreadable, never dropped.
+
+### A click toggles one item in the advanced-search lists
+
+The seven multi-select lists (Type, Clan, Discipline, Sect, Title, Set,
+Group) needed Ctrl to choose more than one, and a plain click replaced
+the whole choice. Now a `mousedown` on an option is stopped, and that one
+option is flipped and a `change` is sent. The keyboard keeps the list's
+own behaviour.
+
+**Each click repaints, so the lists joined `SCROLL_KEEPERS`.** Without
+that, a list scrolled down to choose a fourth clan jumped back to its
+first item after every click.
+
+---
+
+## §19 — "Save successful" (0.11.81)
+
+> *"When you hit a save, no matter where… there should be some feedback,
+> like a popup that says 'Save Successful' with an OK button to dismiss
+> it. It should also pop up after an overwrite."* — owner, 2026-11-28
+
+### Which saves (the owner's choice: the ones you click, and downloads)
+
+| Shows it | Does not |
+|---|---|
+| Deck Save, overwrite included, and Save in the close dialog | The Last game slot, rewritten every turn |
+| The lobby's **Save to my decks** | The timed backup autosave |
+| The table's **Save** (a named game) | Settings that save as you change them (switches, shortcuts, table settings) |
+| **Keep this game** | Choosing the autosave file (it writes once, as setup) |
+| Settings → Profile save, and Bot names save | Rename and Delete (they change a save; they are not one) |
+| Backup → **Save now**, once the file is written | |
+| Backup → **Download a backup**, and the table's **Download** | |
+
+A popup on the automatic saves would interrupt play, which is why they
+were asked about rather than assumed.
+
+### One box, every screen
+
+`showSaved(detail)` in `notice.ts` puts the box on `document.body`,
+OUTSIDE the root each screen repaints. A save is nearly always followed
+by a repaint, so a box inside the root would be thrown away by the save
+that raised it. That is also why it works on the table, which repaints
+on every bot move. Checked on screen: the box stays up through the bots'
+turns.
+
+The title always reads **Save successful**. The line under it says what
+was saved and where, for example `"Paste test" is saved in My decks, over
+the old copy.` A download says the file is in the browser's downloads:
+the page cannot see the file land, only that it was handed over.
+
+**It holds the keyboard while it is up.** Enter, Escape or Space closes
+it, and no key reaches the screen underneath. The table's shortcuts
+listen on `document`, and an Enter meant for OK must not also act on the
+table. The listener is a capture-phase one on `window`, so it runs first.
+
+**Save now has to know the file was written.** `autosaveNow` returns
+whether it wrote. It can skip (busy, no permission, the browser was
+cleared) or fail, and a "Save successful" box then would be a lie. The
+timer calls the same function and ignores the answer.

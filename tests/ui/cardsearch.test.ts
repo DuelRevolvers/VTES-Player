@@ -643,13 +643,17 @@ describe("the deck builder screen", () => {
     expect(save).toMatch(/clash\?\.name \?\? draft\.savedAs/);
   });
 
-  it("offers both ways to start a deck (owner request)", () => {
-    // From a precon, and from nothing. The panel that used to be a
-    // reserved placeholder is the real builder as of 0.11.09.
+  it("offers every way to start a deck (owner request)", () => {
+    // From a precon, from a saved deck, from nothing, and from a pasted
+    // list (0.11.81). The panel that used to be a reserved placeholder is
+    // the real builder as of 0.11.09.
     expect(shell).toContain("private buildPanel");
     expect(shell).toContain("Build a deck");
-    expect(shell).toContain(`id="db-precon"`);
-    expect(shell).toContain(`id="db-scratch"`);
+    const start = section(shell, "private deckStart", "private pastePanel");
+    expect(start).toContain(`id="db-scratch"`);
+    expect(start).toContain(`id="db-paste"`);
+    expect(start).toContain(`this.savedDecksMarkup("build")`);
+    expect(start).toContain("this.preconSetsMarkup(precons, null)");
   });
 
   it("has three tabs, in the order the owner asked for", () => {
@@ -1050,8 +1054,9 @@ describe("looking at a saved deck (owner request, 2026-09-22)", () => {
   const shell = readShell();
 
   it("makes each deck in My decks open it", () => {
-    const lib = section(shell, "private deckLibrary", "private deckImporter");
-    expect(lib).toContain("deckopen");
+    // Tiles or rows (0.11.81), through the one renderer both tabs use.
+    const lib = section(shell, "private savedDecksMarkup", "private savedDraft");
+    expect(lib).toContain(`tab === "decks" ? "deckopen" : "dbopensaved"`);
     expect(lib).toContain("data-deck=");
     // The row keeps its other actions rather than the name swallowing them.
     expect(lib).toContain("deckrename");

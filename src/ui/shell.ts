@@ -20,7 +20,11 @@ import type { CatalogCard, CatalogFile } from "../cards/catalog.ts";
 import { disciplineName, loadCatalog } from "../cards/catalog.ts";
 import type { CardQuery, CardView, Facets, SearchScope, SortDir, SortKey } from "./cardsearch.ts";
 import type { DeckDraft } from "./deckbuild.ts";
+import type { DeckListTab, DeckTileViews } from "./decktiles.ts";
+import { deckTileFacts, loadDeckTileViews, saveDeckTileViews } from "./decktiles.ts";
+import { showSaved } from "./notice.ts";
 import {
+  byCryptOrder,
   countsOf,
   draftCards,
   draftToText,
@@ -83,8 +87,24 @@ type DeckTab = "decks" | "build" | "search";
  * scroll independently since 0.11.16. All of them are rebuilt by
  * `innerHTML` on every paint, and a rebuilt element starts at the top —
  * so a column left out of this list would jump on every +.
+ *
+ * The advanced search's lists are here too (0.11.81): a click on one now
+ * toggles an item and repaints, so without them a list scrolled down to
+ * pick a fourth clan would jump back to its first.
  */
-const SCROLL_KEEPERS = [".shell", ".dblist", ".dbdeck", ".dbsearch"];
+const SCROLL_KEEPERS = [
+  ".shell",
+  ".dblist",
+  ".dbdeck",
+  ".dbsearch",
+  "#cs-types",
+  "#cs-clans",
+  "#cs-disc",
+  "#cs-sects",
+  "#cs-titles",
+  "#cs-sets",
+  "#cs-groups",
+];
 
 const DECK_TABS: Array<{ id: DeckTab; label: string }> = [
   { id: "decks", label: "My decks" },
@@ -111,6 +131,7 @@ import { addChat, chatLines, chatProblem, clearChat, MAX_CHAT_TEXT, onChat } fro
 import { codeFromLink, isRoomCode, joinLink, newRoomCode, normaliseRoomCode } from "../net/room.ts";
 import type { PreconSummary } from "./deckimport.ts";
 import { preconDeck, preconStyle, supportedPrecons, supportedSets } from "./deckimport.ts";
+import type { SavedDeck } from "./decklibrary.ts";
 import {
   deckSummary,
   deleteDeck,
@@ -390,6 +411,19 @@ export class Shell {
    * a perfectly ordinary pair of preferences.
    */
   private deckCardView: CardView = "list";
+  /**
+   * How your SAVED DECKS are drawn, tiles or rows, on each of the two tabs
+   * that list them (owner, 2026-11-28: remembered, per tab). Stored under
+   * `vtes-`, so the backup file carries it.
+   */
+  private deckTileViews: DeckTileViews = loadDeckTileViews(localStorage);
+  /**
+   * Paste a deck (owner request, 2026-11-28): the box is open, and what
+   * has been typed in it. The text lives HERE because a repaint (the Tips
+   * switch, a fold) rebuilds the box, and a half-pasted list is state.
+   */
+  private pasteOpen = false;
+  private pasteText = "";
   /** Lines of a reopened deck that named no card. Shown, never dropped. */
   private draftUnreadable: string[] = [];
 
@@ -898,11 +932,14 @@ export class Shell {
   /**
    * Write the backup file. On the timer, only when something changed;
    * `manual` (Save now, a newly chosen file) writes regardless.
+   *
+   * Returns whether the file WAS written, so Save now can say so — and
+   * say nothing when it was refused, skipped or failed.
    */
-  private async autosaveNow(manual: boolean): Promise<void> {
+  private async autosaveNow(manual: boolean): Promise<boolean> {
     const file = this.backupFile;
-    if (!file || this.backupBusy || this.storageLost) return;
-    if (this.backupPermission !== "granted") return;
+    if (!file || this.backupBusy || this.storageLost) return false;
+    if (this.backupPermission !== "granted") return false;
     if (!hasProfile(localStorage)) {
       // CASE 3: the shell still holds a profile and storage does not —
       // the browser was cleared under this page. Stop, or the next tick
@@ -913,17 +950,19 @@ export class Shell {
         this.armAutosave();
         this.paint();
       }
-      return;
+      return false;
     }
     const backup = makeBackup(localStorage);
     const signature = storesSignature(backup);
-    if (!manual && signature === this.backupSignature) return;
+    if (!manual && signature === this.backupSignature) return false;
     this.backupBusy = true;
+    let wrote = false;
     try {
       await writeBackupFile(file, backupText(backup));
       this.backupSignature = signature;
       this.backupLastSaved = backup.savedAt;
       this.backupError = "";
+      wrote = true;
     } catch (err) {
       this.backupError = `Could not write ${file.name}: ${(err as Error).message}`;
       this.backupPermission = await filePermission(file, false);
@@ -932,6 +971,7 @@ export class Shell {
     }
     // Only where it shows: a repaint elsewhere could land mid-typing.
     if (manual || this.screen === "menu" || this.onBackupTab()) this.paint();
+    return wrote;
   }
 
   private onBackupTab(): boolean {
@@ -1152,6 +1192,9 @@ export class Shell {
   private wireBackup(): void {
     this.on("#bk-download", () => {
       downloadBackup(backupText(makeBackup(localStorage)), backupFileName());
+      // A download counts as a save (owner, 2026-11-28). The page cannot
+      // see the file land, only that it was handed to the browser.
+      showSaved("Your backup file is in your browser's downloads.");
     });
     this.on("#bk-load", () => void this.loadPickedBackup());
     this.on("#bk-restore-orphan", () => {
@@ -1197,7 +1240,15 @@ export class Shell {
         }
       })();
     });
-    this.on("#bk-now", () => void this.autosaveNow(true));
+    // Save now is a save someone clicked, so it says so (owner,
+    // 2026-11-28). The timer's writes call `autosaveNow` directly and say
+    // nothing — a box every few minutes would interrupt play.
+    this.on("#bk-now", () => {
+      const name = this.backupFile?.name ?? "the backup file";
+      void this.autosaveNow(true).then((wrote) => {
+        if (wrote) showSaved(`The backup is written to ${name}.`);
+      });
+    });
     this.on("#bk-forget", () => {
       this.backupFile = null;
       this.backupError = "";
@@ -1273,66 +1324,115 @@ export class Shell {
    * the lobby through one code path, so a deck saved here is available
    * everywhere a deck is picked.
    */
+  /**
+   * The My decks tab: your saved decks, each opening to be READ.
+   *
+   * THE PASTE BOX THAT WAS HERE IS GONE (owner request, 2026-11-28). A
+   * pasted list now goes into the builder (Build a deck → Paste a deck),
+   * where it can be looked at, changed and then saved — rather than saved
+   * blind under a name. The lobby's deck picker keeps its own paste box.
+   */
   private deckLibrary(): string {
-    const decks = loadDecks();
     return `
       <div class="supported deckstore">
-        <div class="sethead">Your decks</div>
+        <div class="row dlhead">
+          <div class="sethead">Your decks</div>
+          ${this.deckListToggle("decks")}
+        </div>
         <p class="note">
           Saved in this browser. Pick one from the deck panel when you
-          start or join a game. Add a deck by pasting a list there and
-          giving it a name.
+          start or join a game. To add a deck, open <b>Build a deck</b>:
+          start from scratch, paste a list, or copy a precon.
         </p>
-        ${
-          decks.length === 0
-            ? `<p class="note dim">No saved decks yet.</p>`
-            : `<div class="seats">${decks
-                .map((d) => {
-                  // Re-derived on every read, never stored: a deck saved
-                  // today can stop being legal tomorrow as the pool moves.
-                  const s = deckSummary(d.source);
-                  return `<div class="lobbyrow">
-                    <button class="lname deckopen" data-deck="${esc(d.name)}"
-                            title="Look at the cards in this deck">${esc(d.name)}</button>
-                    <span class="ldeck ${s.ok ? "ready" : ""}">${esc(s.detail)}</span>
-                    ${s.hash ? `<span class="dhash" title="deck fingerprint">${esc(s.hash)}</span>` : ""}
-                    <button class="deckrename" data-deck="${esc(d.name)}">Rename</button>
-                    <button class="deckdelete danger" data-deck="${esc(d.name)}">Delete</button>
-                  </div>`;
-                })
-                .join("")}</div>`
-        }
-        ${this.deckImporter()}
+        ${this.savedDecksMarkup("decks")}
         ${this.deckError ? `<p class="err">${esc(this.deckError)}</p>` : ""}
       </div>`;
   }
 
-  /**
-   * Paste a deck list and keep it, without being in a game.
-   *
-   * The importer used to exist only inside the deck panel, which is only
-   * reachable from a seat — so building a collection meant starting a game
-   * you did not want (owner request 2026-09-06). It writes through the
-   * same `saveDeck` the panel uses, so a deck added here is the same
-   * object, in the same store, and appears at the top of every deck panel.
-   *
-   * `data-i="-1"` is deliberately not a seat: the save handler reads the
-   * boxes by that index and never touches `this.table`.
-   */
-  private deckImporter(): string {
+  /** Tiles or rows, for the saved decks on one tab. */
+  private deckListToggle(tab: DeckListTab): string {
+    const view = this.deckTileViews[tab];
     return `
-      <div class="sethead">Add a deck</div>
-      <p class="note">
-        Paste a list from VDB, Amaranth, ARDB, JOL, Lackey or the TWD
-        archive. Unknown or unimplemented cards are reported, never dropped.
-      </p>
-      <textarea class="pastebox" data-i="-1" rows="6"
-                placeholder="2x Blood Doll&#10;..."></textarea>
-      <div class="row">
-        <input class="deckname" data-i="-1" maxlength="${MAX_DECK_NAME}"
-               placeholder="My Malkavian deck" />
-        <button class="decksave primary" data-i="-1">Save to my decks</button>
-      </div>`;
+      <span class="dktoggle">
+        <button id="dl-grid" class="csview${view === "grid" ? " on" : ""}">Grid</button>
+        <button id="dl-list" class="csview${view === "list" ? " on" : ""}">List</button>
+      </span>`;
+  }
+
+  /**
+   * Your saved decks, as tiles or as rows (owner request, 2026-11-28).
+   *
+   * ONE RENDERER for both tabs that list them. On My decks a deck opens to
+   * be READ (`deckopen`, the viewer) and carries Rename and Delete; on
+   * Build a deck it opens to be EDITED (`dbopensaved`) and carries
+   * nothing else, because that tab is for starting work, not for
+   * managing the library.
+   */
+  private savedDecksMarkup(tab: DeckListTab): string {
+    const decks = loadDecks();
+    if (decks.length === 0) return `<p class="note dim">No saved decks yet.</p>`;
+    const open = tab === "decks" ? "deckopen" : "dbopensaved";
+    const openTitle =
+      tab === "decks" ? "Look at the cards in this deck" : "Open this deck in the builder";
+    const manage = (d: SavedDeck): string =>
+      tab === "decks"
+        ? `<button class="deckrename" data-deck="${esc(d.name)}">Rename</button>
+           <button class="deckdelete danger" data-deck="${esc(d.name)}">Delete</button>`
+        : "";
+    if (this.deckTileViews[tab] === "list") {
+      return `<div class="seats">${decks
+        .map((d) => {
+          // Re-derived on every read, never stored: a deck saved today
+          // can stop being legal tomorrow as the pool moves.
+          const s = deckSummary(d.source);
+          return `<div class="lobbyrow">
+            <button class="lname ${open}" data-deck="${esc(d.name)}"
+                    title="${openTitle}">${esc(d.name)}</button>
+            <span class="ldeck ${s.ok ? "ready" : ""}">${esc(s.detail)}</span>
+            ${s.hash ? `<span class="dhash" title="deck fingerprint">${esc(s.hash)}</span>` : ""}
+            ${manage(d)}
+          </div>`;
+        })
+        .join("")}</div>`;
+    }
+    return `<div class="decktiles">${decks
+      .map((d) => {
+        const s = deckSummary(d.source);
+        // THE CARDS COME FROM THE CATALOGUE, which arrives a moment after
+        // the screen does. Until then a tile is its name and its summary;
+        // the repaint when the catalogue lands draws the rest.
+        const draft = this.savedDraft(d.source);
+        const facts = draft && this.catalogIndex ? deckTileFacts(draft, this.catalogIndex.byId) : null;
+        const counts = facts
+          ? `${facts.crypt} crypt · ${facts.library} library${facts.halfDeck ? " · half deck" : ""}`
+          : s.ok
+            ? s.detail
+            : "";
+        const pic = facts?.top
+          ? `<img loading="lazy" src="${esc(scanUrl(facts.top.image))}" alt="${esc(facts.top.name)}" />`
+          : `<span class="dtblank">${facts ? "No vampires yet" : ""}</span>`;
+        return `<div class="decktile${s.ok ? "" : " broken"}">
+          <button class="dtpic ${open}" data-deck="${esc(d.name)}" title="${openTitle}">${pic}</button>
+          <span class="dtname">${esc(d.name)}</span>
+          ${counts ? `<span class="dtline">${esc(counts)}</span>` : ""}
+          ${facts && facts.clans.length > 0 ? `<span class="dtline">${esc(facts.clans.join(" · "))}</span>` : ""}
+          ${s.ok ? "" : `<span class="dtwarn">${esc(s.detail)}</span>`}
+          ${tab === "decks" ? `<span class="dtbtns">${manage(d)}</span>` : ""}
+        </div>`;
+      })
+      .join("")}</div>`;
+  }
+
+  /**
+   * A saved deck as a draft, read against the CATALOGUE — the same reading
+   * the viewer and the builder use, so a tile cannot count a deck
+   * differently from the screen it opens. Null until the catalogue lands.
+   */
+  private savedDraft(source: DeckSource): DeckDraft | null {
+    if (!this.catalog || !this.catalogIndex) return null;
+    if (source.kind === "precon") return this.preconDraft(source.set, source.name);
+    const { byName, byPrinted } = this.catalogIndex;
+    return parseDraft(source.text, byName, byPrinted).draft;
   }
 
   // --- deck builder --------------------------------------------------------
@@ -1421,58 +1521,18 @@ export class Shell {
   }
 
   /**
-   * Nothing open yet: the three ways in.
+   * Nothing open yet: the four ways in, in the owner's order
+   * (2026-11-28) — Start from scratch and Paste a deck at the very top,
+   * then your saved decks, then the precons.
    *
-   * A precon and a saved deck are the same act — open something that
-   * exists and change it — so they sit together, above the empty one.
-   * Starting from scratch is listed last on purpose: it is the option
-   * that needs the most from you, and the owner asked for both.
+   * A saved deck or a precon opens with ONE CLICK on it; the dropdowns and
+   * their "Open it" buttons are gone. The precons are the lobby picker's
+   * own folds (`preconSetsMarkup`), every set shut until it is opened.
    */
   private deckStart(): string {
     const precons = supportedPrecons().filter((p) => p.playable || p.halfDeck);
-    const saved = loadDecks();
     return `
       <div class="supported dbbuild">
-        <div class="sethead">Start a deck</div>
-        ${this.draftError ? `<p class="err">${esc(this.draftError)}</p>` : ""}
-        <p class="note">
-          A legal deck is <b>at least 12 crypt cards</b> and
-          <b>between 60 and 90 library cards</b> (p. 14). Your crypt may use
-          one group or two consecutive ones (p. 4). There is
-          <b>no limit on copies</b> of any one card.
-        </p>
-
-        <div class="dbstartrow">
-          <label class="field">
-            <span>Start from a preconstructed deck</span>
-            <select id="db-precon">
-              <option value="">Choose a precon…</option>
-              ${precons
-                .map(
-                  (p) =>
-                    `<option value="${esc(`${p.set}|${p.name}`)}">${esc(p.name)} — ${esc(
-                      p.set,
-                    )}${p.halfDeck ? " (half deck)" : ""}</option>`,
-                )
-                .join("")}
-            </select>
-          </label>
-          <button id="db-openprecon" class="primary">Open it</button>
-        </div>
-
-        <div class="dbstartrow">
-          <label class="field">
-            <span>Or edit one of your saved decks</span>
-            <select id="db-saved"${saved.length === 0 ? " disabled" : ""}>
-              <option value="">${
-                saved.length === 0 ? "You have no saved decks yet" : "Choose a deck…"
-              }</option>
-              ${saved.map((d) => `<option value="${esc(d.name)}">${esc(d.name)}</option>`).join("")}
-            </select>
-          </label>
-          <button id="db-opensaved"${saved.length === 0 ? " disabled" : ""}>Open it</button>
-        </div>
-
         ${
           this.scratchAsk
             ? `<div class="dbask">
@@ -1484,11 +1544,55 @@ export class Shell {
           </div>
           <p class="note dim">The Tutorial guide switch at the top stops this question.</p>
         </div>`
-            : `<div class="row">
-          <button id="db-scratch">Start from scratch</button>
-          <span class="note dim">an empty deck, built from the card search</span>
+            : `<div class="row dbstartbtns">
+          <button id="db-scratch" class="primary">Start from scratch</button>
+          <button id="db-paste"${this.pasteOpen ? ` class="on"` : ""}>Paste a deck</button>
         </div>`
         }
+        ${this.pasteOpen ? this.pastePanel() : ""}
+        ${this.draftError ? `<p class="err">${esc(this.draftError)}</p>` : ""}
+        <p class="note">
+          A legal deck is <b>at least 12 crypt cards</b> and
+          <b>between 60 and 90 library cards</b> (p. 14). Your crypt may use
+          one group or two consecutive ones (p. 4). There is
+          <b>no limit on copies</b> of any one card.
+        </p>
+
+        <div class="row dlhead">
+          <div class="sethead">Your decks</div>
+          ${this.deckListToggle("build")}
+        </div>
+        ${this.savedDecksMarkup("build")}
+
+        <div class="sethead">Preconstructed decks</div>
+        <p class="note dim">Opening one makes a copy for you to change. The printed deck stays as it is.</p>
+        <div class="deckpanel">${this.preconSetsMarkup(precons, null)}</div>
+      </div>`;
+  }
+
+  /**
+   * Paste a deck (owner request, 2026-11-28): a list goes INTO THE
+   * BUILDER, to be looked at, changed and saved like any other deck.
+   *
+   * Read by `parseDraft` against the catalogue — the reading a saved deck
+   * gets when it is reopened — so a card this platform cannot deal yet is
+   * KEPT and marked, where the lobby's importer would refuse the list.
+   */
+  private pastePanel(): string {
+    return `
+      <div class="dbpaste">
+        <p class="note">
+          Paste a list from VDB, Amaranth, ARDB, JOL, Lackey or the TWD
+          archive. <b>Load</b> opens it in the builder, where you can change
+          it and save it. Cards this platform can't deal yet are kept and
+          marked, and lines it can't read are listed.
+        </p>
+        <textarea id="db-pastebox" class="pastebox" rows="10"
+                  placeholder="2x Blood Doll&#10;...">${esc(this.pasteText)}</textarea>
+        <div class="row">
+          <button id="db-pasteload" class="primary">Load</button>
+          <button id="db-pastecancel">Cancel</button>
+        </div>
       </div>`;
   }
 
@@ -2028,13 +2132,8 @@ export class Shell {
     const group = (cells: string): string =>
       view === "grid" ? `<div class="dkgrid">${cells}</div>` : cells;
 
-    const crypt = rows
-      .filter((r) => r.card.kind === "crypt")
-      .sort(
-        (a, b) =>
-          (b.card.capacity ?? 0) - (a.card.capacity ?? 0) ||
-          a.card.name.localeCompare(b.card.name, "en"),
-      );
+    // The same order the deck tile reads its picture from (`byCryptOrder`).
+    const crypt = rows.filter((r) => r.card.kind === "crypt").sort(byCryptOrder);
     const library = rows.filter((r) => r.card.kind === "library");
 
     const sections = LIBRARY_TYPE_ORDER.map((type) => {
@@ -2087,14 +2186,14 @@ export class Shell {
         <div class="row"><button id="dv-back">Back to my decks</button></div>
       </div>`;
     }
-    const { byId, byName } = indexCatalog(this.catalog);
+    const { byId, byName, byPrinted } = indexCatalog(this.catalog);
     // A precon has no text of its own, so it is expanded the same way the
     // builder expands one.
     const text =
       saved.source.kind === "paste"
         ? saved.source.text
         : draftToText(this.preconDraft(saved.source.set, saved.source.name) ?? emptyDraft(), byId);
-    const { draft } = parseDraft(text, byName);
+    const { draft } = parseDraft(text, byName, byPrinted);
     const review = reviewDraft(draft, byId);
     return `
       <div class="supported deckstore">
@@ -2757,9 +2856,64 @@ export class Shell {
       </details>`;
   }
 
-  private deckPanel(i: number, precons: PreconSummary[]): string {
+  /**
+   * The precons, one collapsible section per set, every section shut until
+   * it is opened.
+   *
+   * ONE RENDERER for the lobby's deck picker and the Build tab's start
+   * screen (owner request, 2026-11-28: "more akin to how they're displayed
+   * when you pick one in the lobby"), so the two cannot come to look
+   * different. `seat` is the lobby seat being chosen for. The Build tab
+   * passes null: its buttons carry `dbprecon` and no `data-i`, and the
+   * lobby's handler is bound on `.precon[data-i]`, so a precon clicked in
+   * the builder opens a copy and seats nobody.
+   */
+  private preconSetsMarkup(precons: PreconSummary[], seat: number | null): string {
     const bySet = new Map<string, PreconSummary[]>();
     for (const p of precons) bySet.set(p.set, [...(bySet.get(p.set) ?? []), p]);
+    // The Build tab's folds are its own: opening a set there must not open
+    // it in the next lobby, and the other way round.
+    const keyOf = (set: string): string => (seat === null ? `build:set:${set}` : `set:${set}`);
+    const cls = seat === null ? "precon dbprecon" : "precon";
+    const seatAttr = seat === null ? "" : ` data-i="${seat}"`;
+    return [...bySet.entries()]
+      .map(([set, list]) =>
+        this.deckSection(
+          keyOf(set),
+          `${set} (${list.length})`,
+          `<div class="preconset">
+          ${list
+            .map((p) => {
+              // The play-style line is the button's tooltip AND its
+              // second line: a player choosing blind should be able
+              // to tell a combat deck from a vote deck without
+              // opening 60 cards.
+              const style = preconStyle(p.name);
+              // The set travels WITH the name. The panel groups by set
+              // already, but a player scrolling it reads the button,
+              // not the heading it scrolled past — and the clan names
+              // repeat across sets, so "Malkavian" alone names two
+              // different decks.
+              const half = p.halfDeck
+                ? ` — half deck (${p.cryptCount} crypt, ${p.libraryCount} library); not legal on its own, p. 14`
+                : "";
+              return `<button class="${cls}"${seatAttr} data-set="${esc(p.set)}"
+                              data-name="${esc(p.name)}"
+                              title="${esc(`${p.name} — ${p.set}${half}${style ? `. ${style}` : ""}`)}">
+                        <span class="ptitle">
+                          <span class="pname">${esc(p.name)}</span>
+                          <span class="pset">${esc(p.set)}${p.halfDeck ? " · half deck" : ""}</span>
+                        </span>
+                        ${style ? `<span class="pstyle">${esc(style)}</span>` : ""}
+                      </button>`;
+            })
+            .join("")}</div>`,
+        ),
+      )
+      .join("");
+  }
+
+  private deckPanel(i: number, precons: PreconSummary[]): string {
     // Your own decks come FIRST. This panel serves the new-game screen and
     // a guest in a lobby through one code path, so saving a deck once puts
     // it everywhere a deck is chosen — which is the point of a library.
@@ -2786,42 +2940,7 @@ export class Shell {
             : ""
         }
         <div class="sethead">Preconstructed decks</div>
-        ${[...bySet.entries()]
-          .map(
-            ([set, list]) =>
-              this.deckSection(
-                `set:${set}`,
-                `${set} (${list.length})`,
-                `<div class="preconset">
-              ${list
-                .map((p) => {
-                  // The play-style line is the button's tooltip AND its
-                  // second line: a player choosing blind should be able
-                  // to tell a combat deck from a vote deck without
-                  // opening 60 cards.
-                  const style = preconStyle(p.name);
-                  // The set travels WITH the name. The panel groups by set
-                  // already, but a player scrolling it reads the button,
-                  // not the heading it scrolled past — and the clan names
-                  // repeat across sets, so "Malkavian" alone names two
-                  // different decks.
-                  const half = p.halfDeck
-                    ? ` — half deck (${p.cryptCount} crypt, ${p.libraryCount} library); not legal on its own, p. 14`
-                    : "";
-                  return `<button class="precon" data-i="${i}" data-set="${esc(p.set)}"
-                                  data-name="${esc(p.name)}"
-                                  title="${esc(`${p.name} — ${p.set}${half}${style ? `. ${style}` : ""}`)}">
-                            <span class="ptitle">
-                              <span class="pname">${esc(p.name)}</span>
-                              <span class="pset">${esc(p.set)}${p.halfDeck ? " · half deck" : ""}</span>
-                            </span>
-                            ${style ? `<span class="pstyle">${esc(style)}</span>` : ""}
-                          </button>`;
-                })
-                .join("")}</div>`,
-              ),
-          )
-          .join("")}
+        ${this.preconSetsMarkup(precons, i)}
         ${this.deckSection(
           "paste",
           "…or paste a deck list",
@@ -3127,6 +3246,30 @@ export class Shell {
       this.deckCardView = "list";
       this.paint();
     });
+    // Saved decks as tiles or rows — REMEMBERED, and per tab (owner,
+    // 2026-11-28). One pair of ids, because only one tab is drawn; the tab
+    // that is showing is the one whose choice it writes.
+    const tileView = (view: CardView): void => {
+      const tab: DeckListTab = this.deckTab === "build" ? "build" : "decks";
+      this.deckTileViews = { ...this.deckTileViews, [tab]: view };
+      saveDeckTileViews(localStorage, this.deckTileViews);
+      this.paint();
+    };
+    this.on("#dl-grid", () => tileView("grid"));
+    this.on("#dl-list", () => tileView("list"));
+    // The precon folds — the lobby's picker and the Build tab's. `toggle`
+    // does not bubble, so it is wired per section — and these elements are
+    // rebuilt by every repaint, so the listeners cannot stack up. No
+    // repaint of our own: the browser has already done the only visible
+    // work.
+    for (const el of Array.from(this.root.querySelectorAll<HTMLDetailsElement>(".decksec"))) {
+      el.addEventListener("toggle", () => {
+        const key = el.dataset["sec"];
+        if (!key) return;
+        if (el.open) this.deckSectionsOpen.add(key);
+        else this.deckSectionsOpen.delete(key);
+      });
+    }
 
     this.on(".dbtab", (el) => {
       const tab = el.dataset["tab"];
@@ -3304,26 +3447,72 @@ export class Shell {
     const find = <T extends HTMLElement>(sel: string): T | null =>
       this.root.querySelector<T>(sel);
 
-    // --- starting a deck ---
-    this.on("#db-openprecon", () => {
-      const pick = find<HTMLSelectElement>("#db-precon")?.value ?? "";
-      const [set, name] = pick.split("|");
-      if (!set || !name) {
-        this.draftError = "choose a precon first";
-        this.paint();
-        return;
-      }
-      this.openPreconDraft(set, name);
+    // --- starting a deck: one click on a precon or a saved deck ---
+    this.on(".dbprecon", (el) => {
+      const set = el.dataset["set"] ?? "";
+      const name = el.dataset["name"] ?? "";
+      if (set && name) this.openPreconDraft(set, name);
     });
-    this.on("#db-opensaved", () => {
-      const name = find<HTMLSelectElement>("#db-saved")?.value ?? "";
-      const deck = name ? findDeck(name) : null;
+    this.on(".dbopensaved", (el) => {
+      const deck = findDeck(el.dataset["deck"] ?? "");
       if (!deck) {
-        this.draftError = "choose one of your decks first";
+        // It was on screen a moment ago: a second tab, or a stale click.
+        this.draftError = "that deck is no longer there";
         this.paint();
         return;
       }
       this.openSavedDraft(deck.name, deck.source);
+    });
+    // --- Paste a deck (owner request, 2026-11-28) ---
+    this.on("#db-paste", () => {
+      this.pasteOpen = !this.pasteOpen;
+      this.scratchAsk = false;
+      this.draftError = "";
+      this.paint();
+      if (this.pasteOpen) find<HTMLTextAreaElement>("#db-pastebox")?.focus();
+    });
+    const pasteBox = find<HTMLTextAreaElement>("#db-pastebox");
+    // No repaint while typing — it would rebuild the box under the caret.
+    pasteBox?.addEventListener("input", () => {
+      this.pasteText = pasteBox.value;
+    });
+    this.on("#db-pastecancel", () => {
+      this.pasteOpen = false;
+      this.pasteText = "";
+      this.draftError = "";
+      this.paint();
+    });
+    this.on("#db-pasteload", () => {
+      const text = pasteBox?.value ?? this.pasteText;
+      if (!this.catalog || !this.catalogIndex) return;
+      if (text.trim() === "") {
+        this.draftError = "paste a deck list into the box first";
+        this.paint();
+        return;
+      }
+      const { byName, byPrinted } = this.catalogIndex;
+      const { draft, unreadable } = parseDraft(text, byName, byPrinted);
+      if (Object.keys(draft.counts).length === 0) {
+        // Nothing to open. The box stays open with the list still in it,
+        // so the person can see what they pasted and fix it.
+        this.pasteText = text;
+        this.draftError =
+          "no line of that list names a card — each card goes on its own line with a count in front, like 2x Blood Doll";
+        this.paint();
+        return;
+      }
+      // A NEW DECK, bound to nothing: Save writes a new entry, and asks
+      // first only if the name is already taken.
+      this.draft = { ...draft, savedAs: null };
+      this.draftUnreadable = unreadable;
+      this.draftError = "";
+      this.guideStep = null;
+      this.pasteOpen = false;
+      this.pasteText = "";
+      // UNSAVED ON PURPOSE. Not `markDraftClean`: a pasted list exists
+      // nowhere but on this screen, so Close asks to save it (§16).
+      this.draftBaseline = null;
+      this.paint();
     });
     // START FROM SCRATCH ASKS whether to guide you, unless the Tutorial
     // guide switch is off (owner, 2026-11-28; §9.4).
@@ -3598,7 +3787,7 @@ export class Shell {
 
   private openSavedDraft(name: string, source: DeckSource): void {
     if (!this.catalog) return;
-    const { byName } = indexCatalog(this.catalog);
+    const { byName, byPrinted } = indexCatalog(this.catalog);
     // A saved deck is either pasted text or a named precon. Both end up
     // as text, so there is one path through the parser.
     let text: string;
@@ -3614,7 +3803,7 @@ export class Shell {
       this.openPreconDraft(source.set, source.name);
       return;
     }
-    const { draft, unreadable } = parseDraft(text, byName);
+    const { draft, unreadable } = parseDraft(text, byName, byPrinted);
     this.draft = { ...draft, name: draft.name.trim() === "" ? name : draft.name, savedAs: name };
     this.draftUnreadable = unreadable;
     this.markDraftClean();
@@ -3710,6 +3899,16 @@ export class Shell {
     // has nothing to ask about.
     this.markDraftClean();
     this.paint();
+    // SAID OUT LOUD, an overwrite included (owner request, 2026-11-28).
+    // After the paint: the box lives outside the root, so the repaint
+    // cannot take it away, and it keeps the keyboard focus.
+    showSaved(
+      replaced === null
+        ? `"${name}" is saved in My decks.`
+        : replaced === name
+          ? `"${name}" is saved in My decks, over the old copy.`
+          : `"${name}" is saved in My decks, replacing "${replaced}".`,
+    );
     return true;
   }
 
@@ -3738,6 +3937,18 @@ export class Shell {
         const chosen = Array.from(el.selectedOptions).map((o) => o.value);
         this.setCardQuery({ ...this.cardQuery, [key]: chosen });
         this.paint();
+      });
+      // A CLICK TOGGLES ONE ITEM (owner request, 2026-11-28): a highlighted
+      // item clicked again is unhighlighted, and the others stay as they
+      // are — no Ctrl needed. The list's own click would replace the whole
+      // choice with the one item, so it is stopped and the item flipped by
+      // hand. The keyboard keeps the list's own behaviour.
+      el?.addEventListener("mousedown", (ev) => {
+        const opt = ev.target;
+        if (!(opt instanceof HTMLOptionElement) || ev.button !== 0) return;
+        ev.preventDefault();
+        opt.selected = !opt.selected;
+        el.dispatchEvent(new Event("change"));
       });
     };
     const single = (sel: string, apply: (v: string) => Partial<CardQuery>): void => {
@@ -4064,6 +4275,7 @@ export class Shell {
         void rememberFile(null);
       }
       this.go("menu");
+      showSaved("Your profile is saved.");
     });
 
     this.on("#pclear", () => {
@@ -4098,6 +4310,7 @@ export class Shell {
       if (name === null) return; // cancelled — not an error
       this.saveError = keepAuto(name) ?? "";
       this.paint();
+      if (this.saveError === "") showSaved(`The last game is kept as "${name.trim()}".`);
     });
 
     this.on(".saverename", (el) => {
@@ -4204,6 +4417,7 @@ export class Shell {
         this.table = this.newTable(this.profile?.name ?? "You");
       }
       this.paint();
+      showSaved("Your bot names and playstyles are saved.");
     });
 
     this.on("#botnames-reset", () => {
@@ -4354,7 +4568,9 @@ export class Shell {
       this.paint();
     };
 
-    this.on(".precon", (el) =>
+    // `[data-i]`: the Build tab draws the same precon buttons with no
+    // seat (`preconSetsMarkup`), and they must not seat anybody.
+    this.on(".precon[data-i]", (el) =>
       chooseDeck(seatAt(el), {
         kind: "precon",
         set: el.dataset["set"] ?? "",
@@ -4379,18 +4595,6 @@ export class Shell {
       if (pick) chooseDeck(seatAt(el), { kind: "precon", set: pick.set, name: pick.name });
     });
 
-    // `toggle` does not bubble, so it is wired per section — and these
-    // elements are rebuilt by every repaint, so the listeners cannot
-    // stack up. No repaint of our own: the browser has already done the
-    // only visible work.
-    for (const el of Array.from(this.root.querySelectorAll<HTMLDetailsElement>(".decksec"))) {
-      el.addEventListener("toggle", () => {
-        const key = el.dataset["sec"];
-        if (!key) return;
-        if (el.open) this.deckSectionsOpen.add(key);
-        else this.deckSectionsOpen.delete(key);
-      });
-    }
     this.on(".pasteuse", (el) => {
       const i = seatAt(el);
       const box = this.root.querySelector<HTMLTextAreaElement>(`.pastebox[data-i="${i}"]`);
@@ -4423,6 +4627,7 @@ export class Shell {
       this.deckError =
         saveDeck(nameBox.value, { kind: "paste", text: box.value }) ?? "";
       this.paint();
+      if (this.deckError === "") showSaved(`"${nameBox.value.trim()}" is saved in My decks.`);
     });
 
     // The + box.

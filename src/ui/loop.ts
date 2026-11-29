@@ -21,6 +21,7 @@ import { chatProblem, onChat } from "./chat.ts";
 import { DevServerSink, GameLog } from "./gamelog.ts";
 import { downloadSave, readSaveFile } from "./history.ts";
 import { autoSave, loadSaves, saveAs } from "./savedgames.ts";
+import { showSaved } from "./notice.ts";
 import { DEFAULT_CHAT_COLOR } from "./profile.ts";
 import type { FinishedView, ModerationView, SeatFace } from "./render.ts";
 import { DEFAULT_EMOJI_CATEGORY } from "./render.ts";
@@ -1223,10 +1224,16 @@ export class DebugApp {
         if (name === null || name.trim() === "") return;
         const problem = saveAs(name, history.snapshot(), this.saveLabel());
         // Unlike the autosave, this was asked for — so a refusal is said
-        // out loud rather than swallowed.
+        // out loud rather than swallowed, and so is a success (owner
+        // request, 2026-11-28). The Last game slot rewritten every turn
+        // says nothing: a box each turn would interrupt play.
         if (problem) alert(problem);
+        else showSaved(`This game is saved as "${name.trim()}".`);
       });
-      on("#download", () => downloadSave(history.snapshot()));
+      on("#download", () => {
+        downloadSave(history.snapshot());
+        showSaved("This game's file is in your browser's downloads.");
+      });
       on("#load", () => {
         const input = document.createElement("input");
         input.type = "file";

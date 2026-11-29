@@ -244,7 +244,7 @@ function groupProblem(cards: CryptCardDef[]): { problem: string | null; groups: 
 }
 
 /** "Deck Name: X" / "Name: X", however the site spells it. */
-function findDeckName(lines: string[]): string | null {
+export function findDeckName(lines: string[]): string | null {
   for (const raw of lines) {
     const m = /^\s*(?:deck\s*)?name\s*[:=]\s*(.+?)\s*$/i.exec(raw);
     if (m && m[1]) return m[1];

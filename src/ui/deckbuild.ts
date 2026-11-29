@@ -17,7 +17,7 @@
 
 import type { CatalogCard, CatalogFile } from "../cards/catalog.ts";
 import { cryptGroupProblem, MAX_LIBRARY, MIN_CRYPT, MIN_LIBRARY } from "./decks.ts";
-import { findHalfDeck } from "./deckimport.ts";
+import { findDeckName, findHalfDeck } from "./deckimport.ts";
 import type { ScopeMiss } from "./cardsearch.ts";
 import { scopeMiss, scopeOf } from "./cardsearch.ts";
 
@@ -322,6 +322,24 @@ export function reviewDraft(draft: DeckDraft, byId: Map<number, CatalogCard>): D
 // ---------------------------------------------------------------------------
 
 /**
+ * The order a crypt is shown in: biggest capacity first, then A to Z.
+ *
+ * ONE COMPARATOR for every place a crypt is listed — the saved text, the
+ * deck view, and the deck tile's thumbnail, which is "the first vampire
+ * in the crypt" (owner, 2026-11-28). If the tile sorted on its own, the
+ * picture could name a vampire the deck view does not put first.
+ */
+export function byCryptOrder(
+  a: { card: CatalogCard },
+  b: { card: CatalogCard },
+): number {
+  return (
+    (b.card.capacity ?? 0) - (a.card.capacity ?? 0) ||
+    a.card.name.localeCompare(b.card.name, "en")
+  );
+}
+
+/**
  * The draft as a deck list — the format `importDeck` reads.
  *
  * Section headers and counts in brackets are written for a HUMAN reading
@@ -345,13 +363,7 @@ export function draftToText(draft: DeckDraft, byId: Map<number, CatalogCard>): s
   if (draft.halfDeck) lines.push(`Half deck: yes`);
   if (lines.length > 0) lines.push("");
 
-  const crypt = rows
-    .filter((r) => r.card.kind === "crypt")
-    .sort(
-      (a, b) =>
-        (b.card.capacity ?? 0) - (a.card.capacity ?? 0) ||
-        a.card.name.localeCompare(b.card.name, "en"),
-    );
+  const crypt = rows.filter((r) => r.card.kind === "crypt").sort(byCryptOrder);
   lines.push(`Crypt (${counts.crypt} cards)`);
   for (const r of crypt) lines.push(`${r.copies}x ${r.card.name}`);
 
@@ -380,19 +392,30 @@ export function draftToText(draft: DeckDraft, byId: Map<number, CatalogCard>): s
  *
  * Lines that name nothing are returned rather than thrown away, so the
  * screen can say which ones it could not read.
+ *
+ * IT READS A PASTED LIST TOO (Paste a deck, 0.11.81), so it reads the
+ * shapes the sites export and not only the clean lines `draftToText`
+ * writes: the deck's name however the site spells it, a crypt line with
+ * its stat columns after the name (VDB, the TWDA, ARDB), and the group
+ * column that says which printing of a vampire is meant. Pass `byPrinted`
+ * (from `indexCatalog`) for that last part; without it a bare name takes
+ * the one printing `byName` holds, as it always did.
  */
 export function parseDraft(
   text: string,
   byName: Map<string, CatalogCard>,
+  byPrinted?: Map<string, CatalogCard[]>,
 ): { draft: DeckDraft; unreadable: string[] } {
   const draft = emptyDraft();
   const unreadable: string[] = [];
   for (const raw of text.split(/\r?\n/)) {
     const line = raw.trim();
     if (line === "") continue;
-    const named = /^Deck Name:\s*(.+)$/i.exec(line);
+    // The importer's own reading of a name line, on this one line, for
+    // the same reason as the half-deck line that follows.
+    const named = findDeckName([line]);
     if (named) {
-      draft.name = named[1]!.trim();
+      draft.name = named.trim();
       continue;
     }
     // Read through the SAME function the importer uses, on this one
@@ -408,8 +431,7 @@ export function parseDraft(
     // Not a claim to be a card — a section header, a title, a note.
     if (!m) continue;
     const copies = Number(m[1]);
-    const name = m[2]!.trim();
-    const card = byName.get(name.toLowerCase());
+    const card = resolveDraftLine(m[2]!.trim(), byName, byPrinted);
     if (!card) {
       unreadable.push(line);
       continue;
@@ -419,13 +441,69 @@ export function parseDraft(
   return { draft, unreadable };
 }
 
+const ADVANCED = /\badv\b/i;
+
+/**
+ * The card one deck line names, or null.
+ *
+ * The whole text first, then the LONGEST PREFIX of its words that is a
+ * card — the importer's rule (deckimport.ts `resolveLine`), because a
+ * site prints "Ariane  5  cel pot pre  prince  Brujah:5" and only the
+ * first word is the name. Longest first, because a shorter card name can
+ * be the start of a longer one, and the longer one is the real card.
+ */
+function resolveDraftLine(
+  rest: string,
+  byName: Map<string, CatalogCard>,
+  byPrinted: Map<string, CatalogCard[]> | undefined,
+): CatalogCard | null {
+  const words = rest.split(/\s+/).filter(Boolean);
+  for (let take = words.length; take > 0; take--) {
+    const key = words.slice(0, take).join(" ").toLowerCase();
+    const hit = byName.get(key);
+    if (!hit) continue;
+    // A FULL name ("Anneke (G4)") already says which printing it means.
+    if (hit.name.toLowerCase() === key || !byPrinted) return hit;
+    return pickPrinting(hit, rest, byPrinted);
+  }
+  return null;
+}
+
+/**
+ * Which printing a BARE vampire name means.
+ *
+ * A bare name means the base card unless the line says "adv" — the
+ * importer's rule (`wantsAdvanced`): every deck list marks the advanced
+ * printing, and the catalogue happens to list it first, so taking the
+ * first one would hand a pasted "Alan Sovereign" the advanced card. Then
+ * the group, when the line prints one ("Brujah:5", "(G5)"). With no group
+ * and several printings, the first base printing, as before.
+ */
+function pickPrinting(
+  hit: CatalogCard,
+  rest: string,
+  byPrinted: Map<string, CatalogCard[]>,
+): CatalogCard {
+  const all = byPrinted.get(hit.printedName.toLowerCase()) ?? [hit];
+  if (all.length < 2) return hit;
+  const advanced = ADVANCED.test(rest);
+  const matching = all.filter((c) => ADVANCED.test(c.name) === advanced);
+  const pool = matching.length > 0 ? matching : all;
+  const group = /:(\d+)\s*$/.exec(rest)?.[1] ?? /\(g\s*(\d+)/i.exec(rest)?.[1];
+  const inGroup = group ? pool.filter((c) => c.group === group) : [];
+  return inGroup[0] ?? pool[0]!;
+}
+
 /** Index the catalogue once, for everything above. */
 export function indexCatalog(file: CatalogFile): {
   byId: Map<number, CatalogCard>;
   byName: Map<string, CatalogCard>;
+  /** Every printing of each printed name, for `parseDraft`'s group column. */
+  byPrinted: Map<string, CatalogCard[]>;
 } {
   const byId = new Map<number, CatalogCard>();
   const byName = new Map<string, CatalogCard>();
+  const byPrinted = new Map<string, CatalogCard[]>();
   for (const c of file.cards) {
     byId.set(c.id, c);
     byName.set(c.name.toLowerCase(), c);
@@ -434,6 +512,7 @@ export function indexCatalog(file: CatalogFile): {
     // full name, which is the more specific answer.
     const printed = c.printedName.toLowerCase();
     if (!byName.has(printed)) byName.set(printed, c);
+    byPrinted.set(printed, [...(byPrinted.get(printed) ?? []), c]);
   }
-  return { byId, byName };
+  return { byId, byName, byPrinted };
 }

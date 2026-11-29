@@ -55,7 +55,7 @@ beforeEach(() => {
 describe("adding a deck", () => {
   it("still refuses a duplicate name, because ADDING one is not overwriting", () => {
     // The rule `saveDeck` enforces has not changed and must not: the
-    // "Add a deck" box on My decks is a different act from Save in the
+    // lobby's "Save to my decks" box is a different act from Save in the
     // builder, and it should still stop you making two decks alike.
     expect(saveDeck("Malkavian", deck("a"))).toBeNull();
     expect(saveDeck("Malkavian", deck("b"))).toMatch(/already have a deck/i);
