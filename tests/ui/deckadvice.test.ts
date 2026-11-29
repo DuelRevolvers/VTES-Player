@@ -79,7 +79,11 @@ describe("the tips file", () => {
       expect(r.when !== undefined || r.check !== undefined, `${r.id} has a trigger`).toBe(true);
       for (const c of r.when ?? []) expect(isMeasureId(c.measure), `${r.id}: ${c.measure}`).toBe(true);
       if (r.check) expect(isCheckId(r.check), `${r.id}: ${r.check}`).toBe(true);
-      for (const s of r.sources) expect(rules.sources[s], `${r.id}: source ${s}`).toBeDefined();
+      // "norms" is the one source resolved from the norms file's own credit,
+      // so a tip cites the TWDA or the precons by whichever built the file.
+      for (const s of r.sources) {
+        if (s !== "norms") expect(rules.sources[s], `${r.id}: source ${s}`).toBeDefined();
+      }
       expect(r.sources.length, `${r.id} cites something`).toBeGreaterThan(0);
     }
     expect(new Set(rules.rules.map((r) => r.id)).size).toBe(rules.rules.length);
@@ -145,7 +149,9 @@ describe("the guided build (§6.3)", () => {
 
   it("shows a step only its own tips, and the review step all of them", () => {
     const vampires = catalog.cards.filter((c) => c.kind === "crypt" && c.status === "playable");
-    const masters = pick(20, (c) => c.types.includes("Master") && !/\btrifle\b/i.test(c.text));
+    // 30 masters in 90: more than nine in ten winning decks run, so the
+    // masters tip fires whatever the norms say the usual range is.
+    const masters = pick(30, (c) => c.types.includes("Master") && !/\btrifle\b/i.test(c.text));
     const plain = pick(60, (c) => c.types.length === 1 && c.types[0] === "Action" && c.disciplines.length === 0);
     const deck: Row[] = [
       ...vampires.slice(0, 12).map((c) => ({ card: c, copies: 1 })),
@@ -165,9 +171,50 @@ describe("the guided build (§6.3)", () => {
 });
 
 describe("the norms file", () => {
-  it("is what the build script would write from today's precons", () => {
-    expect(fullPrecons.length).toBeGreaterThan(0);
-    expect(norms).toEqual(buildNorms("full precons", fullPrecons));
+  it("is built from the TWDA, with every measure the advisor has", () => {
+    // The snapshot is not committed, so this cannot rebuild the file the
+    // way phase 1's test did. It pins what can be checked without it: the
+    // source, and that a measure added since the last build is a failure
+    // here rather than a tip that silently falls back to its number.
+    expect(norms.source).toBe("tournament-winning decks");
+    expect(norms.decks).toBeGreaterThan(4000);
+    expect(Object.keys(norms.measures).sort()).toEqual(Object.keys(MEASURES).sort());
+    expect(norms.credit?.url).toMatch(/^https?:\/\//);
+  });
+
+  it("names only cards the catalogue has (§5.4)", () => {
+    const ids = [
+      ...Object.keys(norms.cards ?? {}).map(Number),
+      ...Object.keys(norms.affinity ?? {}).map(Number),
+      ...Object.values(norms.affinity ?? {}).flatMap((l) => l.map(([id]) => id)),
+    ];
+    expect(ids.length).toBeGreaterThan(1000);
+    for (const id of ids) expect(byId.has(id), `card ${id}`).toBe(true);
+    // Partners are library cards: a suggestion is something to ADD.
+    for (const l of Object.values(norms.affinity ?? {})) {
+      for (const [id] of l) expect(byId.get(id)!.kind).toBe("library");
+    }
+  });
+
+  it("holds statistics only: no deck list, no player, no event (§9.1 decision 2)", () => {
+    // Every string in the file, wherever it sits. A deck name, a player or
+    // an event would be a string; the statistics are all numbers.
+    const strings: string[] = [];
+    const walk = (v: unknown): void => {
+      if (typeof v === "string") strings.push(v);
+      else if (Array.isArray(v)) v.forEach(walk);
+      else if (v && typeof v === "object") Object.values(v).forEach(walk);
+    };
+    walk(normsJson);
+    expect(strings.sort()).toEqual([norms.credit!.title, norms.credit!.url!, norms.source].sort());
+    const allowed = ["source", "credit", "decks", "measures", "byArchetype", "eras", "cards", "affinity"];
+    for (const k of Object.keys(normsJson)) expect(allowed, k).toContain(k);
+  });
+
+  it("still builds the phase 1 precon norms, the fallback with no snapshot", () => {
+    const precons = buildNorms("full precons", fullPrecons);
+    expect(precons.decks).toBe(fullPrecons.length);
+    expect(Object.keys(precons.measures).sort()).toEqual(Object.keys(MEASURES).sort());
   });
 });
 
@@ -187,14 +234,19 @@ describe("each tip family, both ways", () => {
   const vampires = catalog.cards.filter((c) => c.kind === "crypt" && c.status === "playable");
   const crypt12: Row[] = vampires.slice(0, 12).map((c) => ({ card: c, copies: 1 }));
   const plain = pick(80, (c) => c.types.length === 1 && c.types[0] === "Action" && c.disciplines.length === 0);
-  const masters = pick(20, (c) => c.types.includes("Master") && !/\btrifle\b/i.test(c.text));
+  const masters = pick(30, (c) => c.types.includes("Master") && !/\btrifle\b/i.test(c.text));
   const lib = (nMasters: number, nOther: number): Row[] => [
     ...masters.slice(0, nMasters).map((c) => ({ card: c, copies: 1 })),
     ...plain.slice(0, nOther).map((c) => ({ card: c, copies: 1 })),
   ];
 
-  it("masters-many: 20 of 80 fires; 12 of 77 does not", () => {
-    expect(tipIds([...crypt12, ...lib(20, 60)])).toContain("masters-many");
+  it("masters-many: 28 of 88 fires; 20 of 80, which VEKN's 20% would flag, does not", () => {
+    // Phase 3 finding: half the winning decks run more than VEKN's 20%, so
+    // the tip fires above the 90th percentile of the norms instead.
+    expect(norms.measures.nonTrifleMasters!.p90, "fixture: 28 is above the norm").toBeLessThan(28);
+    expect(norms.measures.masterShare!.p90, "fixture: 25% is under the norm").toBeGreaterThan(0.25);
+    expect(tipIds([...crypt12, ...lib(28, 60)])).toContain("masters-many");
+    expect(tipIds([...crypt12, ...lib(20, 60)])).not.toContain("masters-many");
     expect(tipIds([...crypt12, ...lib(12, 65)])).not.toContain("masters-many");
   });
 

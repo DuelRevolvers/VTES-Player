@@ -179,6 +179,13 @@ export const MEASURES = {
   masters: (m: DeckMeasures) => m.typeCopies["Master"] ?? 0,
   masterShare: (m: DeckMeasures) => share(m.typeCopies["Master"] ?? 0, m),
   trifles: (m: DeckMeasures) => m.trifles,
+  /**
+   * Masters that are not trifles. Codex's "12 to 15 masters" is counted
+   * WITHOUT its "up to 6 or 7 trifles", so comparing it with `masters`
+   * held half the winning decks in the TWDA to a number they were never
+   * counted against (phase 3 finding, deck-advice-design.md §7).
+   */
+  nonTrifleMasters: (m: DeckMeasures) => (m.typeCopies["Master"] ?? 0) - m.trifles,
   avgCapacity: (m: DeckMeasures) => {
     let n = 0;
     let sum = 0;
@@ -299,12 +306,88 @@ export interface NormStat {
 
 export type NormStatId = keyof NormStat;
 
-/** What `src/cards/deck-norms.json` holds. Statistics only: no deck lists. */
-export interface DeckNorms {
-  /** Where the decks came from, for the screen to say. */
-  source: string;
+/** Norms over one set of decks. */
+export interface NormSet {
   decks: number;
   measures: Partial<Record<MeasureId, NormStat>>;
+}
+
+/**
+ * One card in the norms: how many decks play it, its median copies when
+ * they do, and the 10th, 50th and 90th percentile YEAR of those decks
+ * (§9.2: "notes the date range of those decks"). A tuple, because there
+ * are thousands of them and the file is downloaded with the Deck Builder.
+ */
+export type CardNormRow = [decks: number, copies: number, y10: number, y50: number, y90: number];
+
+/**
+ * A structural norm whose median moved across the V5 line by more than
+ * the spread of all decks (§9.2): [median before, median since].
+ */
+export type EraShift = [before: number, since: number];
+
+/**
+ * What `src/cards/deck-norms.json` holds. STATISTICS ONLY (§9.1 decision
+ * 2): no deck list, no player, no event. A test walks the file and holds
+ * it to that.
+ *
+ * Phase 1 wrote only `source`, `decks` and `measures`, from the precons.
+ * Phase 3 builds them from the TWDA and adds the rest; every reader treats
+ * the phase 3 fields as optional, so a precon-only file still works.
+ */
+export interface DeckNorms {
+  /** Where the decks came from, for the screen to say: "tournament-winning decks". */
+  source: string;
+  /** The credit shown under Why? wherever a tip cites `"norms"`. */
+  credit?: TipSource;
+  decks: number;
+  measures: Partial<Record<MeasureId, NormStat>>;
+  /** Per archetype, from the decks the guess is SURE about (§8.5). */
+  byArchetype?: Partial<Record<Archetype, NormSet>>;
+  /** The measures that moved across the V5 line, and the year of the line. */
+  eras?: { cutoff: number; moved: Partial<Record<MeasureId, EraShift>> };
+  /** By card id. */
+  cards?: Record<string, CardNormRow>;
+  /**
+   * By card id: the LIBRARY cards most over-represented in the decks that
+   * play it, as [card id, lift], highest lift first (§5.4).
+   */
+  affinity?: Record<string, Array<[number, number]>>;
+}
+
+/** An archetype's norms are used only when this many decks back them. */
+export const MIN_ARCHETYPE_DECKS = 30;
+
+/**
+ * The norms a deck is held to: its archetype's, when the guess is sure and
+ * enough decks back them, else everyone's (§8.5 — a weak guess must not
+ * hold a deck to the wrong archetype's numbers). The source is renamed to
+ * match, so a tip says "tournament-winning Bleed decks" exactly when it
+ * used them.
+ */
+export function normsFor(norms: DeckNorms | null, guess: ArchetypeGuess | null): DeckNorms | null {
+  if (!norms || !guess?.sure) return norms;
+  const set = norms.byArchetype?.[guess.name];
+  if (!set || set.decks < MIN_ARCHETYPE_DECKS) return norms;
+  return {
+    ...norms,
+    source: norms.source.replace(/\bdecks$/, `${guess.name} decks`),
+    decks: set.decks,
+    measures: set.measures,
+  };
+}
+
+/**
+ * The sentence a tip adds when a norm moved across the V5 line (§9.2):
+ * empty when it did not, so a template can always carry `{era:<measure>}`.
+ * Always about ALL decks — the eras are not split by archetype.
+ */
+export function eraNote(id: MeasureId, norms: DeckNorms | null): string {
+  const shift = norms?.eras?.moved[id];
+  if (!shift) return "";
+  return ` Across all winning decks, the median was ${formatMeasure(id, shift[0])} before ${
+    norms!.eras!.cutoff
+  } and ${formatMeasure(id, shift[1])} since.`;
 }
 
 /** Linear-interpolated percentile of sorted values (the R-7 method). */
@@ -481,6 +564,8 @@ export function formatMeasure(id: string, v: number): string {
  * - `{hand:<measure>}` — a share times seven: how many of them a 7-card
  *   hand holds on average (Codex's module density, §3.2).
  * - `{decks}` / `{normSource}` — how many decks the norms came from, and what.
+ * - `{era:<measure>}` — a sentence when that norm moved across the V5
+ *   line, else nothing (`eraNote`).
  *
  * plus a check's own variables by bare name. An unknown placeholder is
  * returned as null so a test can catch a typo in the JSON rather than a
@@ -503,6 +588,7 @@ export function fillTemplate(
       const v = MEASURES[rest](m);
       return v === null ? "—" : (v * 7).toFixed(1);
     }
+    if (kind === "era" && rest && isMeasureId(rest)) return eraNote(rest, norms);
     if (kind === "n" && rest) {
       const [id, stat] = rest.split(".");
       if (id && isMeasureId(id) && stat) {
@@ -512,7 +598,7 @@ export function fillTemplate(
       bad = true;
       return "";
     }
-    if (kind === null && rest === "decks") return String(norms?.decks ?? 0);
+    if (kind === null && rest === "decks") return (norms?.decks ?? 0).toLocaleString("en-US");
     if (kind === null && rest === "normSource") return norms?.source ?? "";
     if (kind === null && rest !== undefined && rest in vars) return vars[rest]!;
     bad = true;
@@ -534,11 +620,15 @@ export interface DeckAdvice {
  * A tip whose text cannot be filled — a norm the file does not have — is
  * dropped rather than shown with a hole in it.
  */
-export function adviseDeck(rows: Row[], rules: AdviceRules, norms: DeckNorms | null): DeckAdvice {
+export function adviseDeck(rows: Row[], rules: AdviceRules, allNorms: DeckNorms | null): DeckAdvice {
   const m = measureDeck(rows);
   // One guess, read by the rules AND returned for the panel, so a tip
   // cannot be skipped for an archetype the screen does not show.
   const archetype = guessArchetype(rows);
+  // ...and the same guess picks the norms the thresholds read (phase 3).
+  const norms = normsFor(allNorms, archetype);
+  const cite = (s: string): TipSource[] =>
+    s === "norms" ? (norms?.credit ? [norms.credit] : []) : rules.sources[s] ? [rules.sources[s]] : [];
   const tips: Tip[] = [];
   for (const rule of rules.rules) {
     if (rule.needs?.crypt !== undefined && m.cryptSize < rule.needs.crypt) continue;
@@ -558,7 +648,7 @@ export function adviseDeck(rows: Row[], rules: AdviceRules, norms: DeckNorms | n
         topic: rule.topic,
         say,
         why,
-        sources: rule.sources.flatMap((s) => (rules.sources[s] ? [rules.sources[s]] : [])),
+        sources: rule.sources.flatMap(cite),
       });
     }
   }
@@ -599,7 +689,9 @@ export function tipsForStep(tips: readonly Tip[], step: GuideStep): Tip[] {
 
 /** A step's "what your deck does now" line; null if its template has a hole. */
 export function stepNow(step: GuideStep, rows: Row[], norms: DeckNorms | null): string | null {
-  return fillTemplate(step.now, measureDeck(rows), norms, guideVars(rows));
+  // The same norms the tips read, so the guide and the panel quote one range.
+  const view = normsFor(norms, guessArchetype(rows));
+  return fillTemplate(step.now, measureDeck(rows), view, guideVars(rows));
 }
 
 // ---------------------------------------------------------------------------
@@ -690,6 +782,142 @@ function overlap(a: ReadonlySet<string>, b: ReadonlySet<string>): number {
 /** The crypt scope of a deck's rows, for `substitutesFor`. */
 export function scopeOfRows(rows: Row[]): CryptScope {
   return scopeOf(rows.filter((r) => r.card.kind === "crypt").map((r) => r.card));
+}
+
+// ---------------------------------------------------------------------------
+// Popularity, affinity and suggestions (phase 3, §5.4, §6.2, §9.2)
+// ---------------------------------------------------------------------------
+
+/** How many decks in the norms play a card; 0 when none or no norms. */
+export function playedIn(card: { id: number }, norms: DeckNorms | null): number {
+  return norms?.cards?.[String(card.id)]?.[0] ?? 0;
+}
+
+/**
+ * How strongly each card goes with this deck: the sum, over the distinct
+ * cards in the deck, of the lift each one's affinity list gives it.
+ * Cards already in the deck are left out — a suggestion is something to
+ * ADD. Lift, not a raw count, so a staple in every deck does not top
+ * every list (§5.4, §8.2).
+ */
+export function affinityScores(rows: Row[], norms: DeckNorms | null): Map<number, number> {
+  const out = new Map<number, number>();
+  const affinity = norms?.affinity;
+  if (!affinity) return out;
+  const inDeck = new Set(rows.map((r) => r.card.id));
+  for (const id of inDeck) {
+    for (const [other, lift] of affinity[String(id)] ?? []) {
+      if (!inDeck.has(other)) out.set(other, (out.get(other) ?? 0) + lift);
+    }
+  }
+  return out;
+}
+
+/**
+ * The latest year a card was printed, from the catalogue's set dates.
+ * KRCG dates "Print on Demand" 9999-12-31, which is a way of buying
+ * cards, not a printing with a date, so a year past 9000 is skipped.
+ */
+export function latestPrinting(card: CatalogCard, setDates: Readonly<Record<string, string>>): number | null {
+  let latest: number | null = null;
+  for (const s of card.sets) {
+    const y = Number((setDates[s] ?? "").slice(0, 4));
+    if (y > 0 && y < 9000 && (latest === null || y > latest)) latest = y;
+  }
+  return latest;
+}
+
+/**
+ * When most of the decks that play a card predate its latest printing,
+ * a sentence saying so (§9.2): the evidence for it is old, and a reprint
+ * can change a card's text. Null otherwise. It NEVER claims a ruling
+ * changed — KRCG's rulings have no dates, so the advisor cannot know.
+ */
+export function ageNote(
+  card: CatalogCard,
+  norms: DeckNorms | null,
+  setDates: Readonly<Record<string, string>>,
+): string | null {
+  const row = norms?.cards?.[String(card.id)];
+  const latest = latestPrinting(card, setDates);
+  if (!row || latest === null) return null;
+  const [decks, , y10, y50, y90] = row;
+  if (!(y50 < latest)) return null;
+  return `Most of the ${decks.toLocaleString("en-US")} winning decks that play it are older than its ${latest} printing: the middle 80% date from ${y10} to ${y90}.`;
+}
+
+/** The builder's caution wording for a banned card (deckbuild.ts): a tournament restriction, not a rule. */
+export function bannedNote(card: CatalogCard): string | null {
+  return card.banned
+    ? `Banned in VEKN tournament play since ${card.banned}: a tournament restriction, not a rule of the game.`
+    : null;
+}
+
+export interface Suggestion {
+  card: CatalogCard;
+  /** The decks in the norms that play it. */
+  decks: number;
+  banned: string | null;
+  age: string | null;
+  /** When it can't be dealt here: playable cards that might fill its role (§9.3). */
+  substitutes: CatalogCard[];
+}
+
+/**
+ * "Often played with this deck" (§6.2): the cards that go best with the
+ * deck by affinity, whether or not they play here (owner, 2026-11-28,
+ * decision 4), each with the cautions §9.2 can detect and, when it can't
+ * be dealt yet, playable substitutes from the one `substitutesFor`.
+ *
+ * A card the crypt cannot play is left out: a suggestion the deck can't
+ * use is noise, and the crypt scope already answers that question.
+ */
+export function suggestFor(
+  rows: Row[],
+  pool: readonly CatalogCard[],
+  norms: DeckNorms | null,
+  setDates: Readonly<Record<string, string>>,
+  limit = 5,
+): Suggestion[] {
+  const scores = affinityScores(rows, norms);
+  if (scores.size === 0) return [];
+  const byId = new Map(pool.map((c) => [c.id, c]));
+  const scope = scopeOfRows(rows);
+  const ranked = [...scores]
+    .flatMap(([id, s]) => {
+      const card = byId.get(id);
+      return card && !scopeMiss(card, scope) ? [{ card, s }] : [];
+    })
+    .sort(
+      (a, b) =>
+        b.s - a.s ||
+        playedIn(b.card, norms) - playedIn(a.card, norms) ||
+        a.card.name.localeCompare(b.card.name, "en"),
+    )
+    .slice(0, limit);
+  return ranked.map(({ card }) => ({
+    card,
+    decks: playedIn(card, norms),
+    banned: bannedNote(card),
+    age: ageNote(card, norms, setDates),
+    substitutes: card.status === "playable" ? [] : substitutesFor(card, pool, scope),
+  }));
+}
+
+/**
+ * The search's two norm sorts, as a number per card, highest first:
+ * "Most played" is how many decks play it; "Often played with this deck"
+ * is its affinity score, with popularity breaking ties (scaled so it can
+ * never outrank a lift difference of 0.01, the precision of the file).
+ */
+export function sortScore(
+  kind: "played" | "withDeck",
+  rows: Row[],
+  norms: DeckNorms | null,
+): (c: CatalogCard) => number {
+  if (kind === "played") return (c) => playedIn(c, norms);
+  const scores = affinityScores(rows, norms);
+  return (c) => (scores.get(c.id) ?? 0) + playedIn(c, norms) / 1e6;
 }
 
 // ---------------------------------------------------------------------------

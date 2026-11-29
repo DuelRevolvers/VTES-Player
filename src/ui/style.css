@@ -1835,6 +1835,12 @@ button.pile.opens:hover { border-color: var(--gold); color: var(--gold); }
 .dbtip details summary { cursor: pointer; color: #6fa8c8; font-size: 0.9em; }
 .dbtip details .note { margin: 4px 0 0; }
 .dbtip .dbtipclose { margin-left: 6px; font-size: 0.85em; }
+/* "Often played with this deck" (deck-advice-design.md §6.2): inside the
+   tips panel, under a rule, so it reads as a second kind of advice. */
+.dbsuggest { margin-top: 10px; padding-top: 8px; border-top: 1px solid rgba(111, 168, 200, 0.25); }
+.dbsuggestlist { margin: 4px 0; padding-left: 18px; }
+.dbsuggestlist li { margin: 4px 0; }
+.dbsuggestname { cursor: help; text-decoration: underline dotted; }
 .dboffdisc .note { margin: 0 0 8px; }
 
 /* --- a deck's own cards, as scans ------------------------------------- */

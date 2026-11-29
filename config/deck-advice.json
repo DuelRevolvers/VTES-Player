@@ -11,10 +11,6 @@
     "vekn-first-deck": {
       "title": "VEKN: How do I build my first deck?",
       "url": "https://www.vekn.net/what-is-v-tes/349-6-how-do-i-build-my-first-deck"
-    },
-    "precons": {
-      "title": "This platform's full precons, measured",
-      "url": null
     }
   },
   "rules": [
@@ -23,21 +19,21 @@
       "topic": "masters",
       "needs": { "library": 40 },
       "when": [
-        { "measure": "masterShare", "above": 0.2 },
-        { "measure": "masters", "above": 15 }
+        { "measure": "masterShare", "above": { "norm": "masterShare.p90", "fallback": 0.2 } },
+        { "measure": "nonTrifleMasters", "above": { "norm": "nonTrifleMasters.p90", "fallback": 15 } }
       ],
-      "say": "Your library has {m:masters} masters ({m:masterShare}). That's more than the usual range.",
-      "why": "Masters don't oust anyone, and you can usually play only one a turn. VEKN suggests 20% of the library or less. Codex suggests 12 to 15. The {decks} {normSource} run {n:masters.min} to {n:masters.max}.",
-      "sources": ["vekn-first-deck", "codex-deck-building", "precons"]
+      "say": "Your library has {m:masters} masters ({m:masterShare}), more than nine in ten of the {normSource}.",
+      "why": "Masters don't oust anyone, and you can usually play only one a turn. VEKN suggests 20% of the library or less, and Codex 12 to 15 plus up to 6 or 7 trifles. The middle half of the {decks} {normSource} run {n:nonTrifleMasters.p25} to {n:nonTrifleMasters.p75} masters plus {n:trifles.p25} to {n:trifles.p75} trifles.{era:masters}",
+      "sources": ["vekn-first-deck", "codex-deck-building", "norms"]
     },
     {
       "id": "masters-few",
       "topic": "masters",
       "needs": { "library": 60 },
-      "when": [{ "measure": "masters", "below": { "norm": "masters.min", "fallback": 9 } }],
+      "when": [{ "measure": "masters", "below": { "norm": "masters.p10", "fallback": 9 } }],
       "say": "Your library has only {m:masters} masters. Consider a few more, for pool and blood.",
-      "why": "Many economy cards are masters, such as Blood Doll and Vessel, which VEKN recommends. Codex suggests 12 to 15. VEKN suggests no more than 20% of the library. The {decks} {normSource} run {n:masters.min} to {n:masters.max}.",
-      "sources": ["codex-deck-building", "vekn-first-deck", "precons"]
+      "why": "Many economy cards are masters, such as Blood Doll and Vessel, which VEKN recommends. Codex suggests 12 to 15, plus trifles. Nine in ten of the {decks} {normSource} run {n:masters.p10} or more, trifles included.{era:masters}",
+      "sources": ["codex-deck-building", "vekn-first-deck", "norms"]
     },
     {
       "id": "trifles-many",
@@ -45,8 +41,8 @@
       "needs": { "library": 40 },
       "when": [{ "measure": "trifles", "above": 7 }],
       "say": "Your library has {m:trifles} trifle masters, more than the usual few.",
-      "why": "Codex suggests 12 to 15 masters plus up to 6 or 7 trifles. The {decks} {normSource} run {n:trifles.min} to {n:trifles.max} trifles.",
-      "sources": ["codex-deck-building", "precons"]
+      "why": "Codex suggests 12 to 15 masters plus up to 6 or 7 trifles. The middle half of the {decks} {normSource} run {n:trifles.p25} to {n:trifles.p75} trifles.{era:trifles}",
+      "sources": ["codex-deck-building", "norms"]
     },
     {
       "id": "library-large",
@@ -54,26 +50,26 @@
       "needs": { "library": 86 },
       "when": [{ "measure": "librarySize", "above": 85 }],
       "say": "A {m:librarySize}-card library cycles slowly. Consider trimming it to 80 or 85.",
-      "why": "VEKN says a 90-card library is rarely a good idea and suggests 85 or 80 if it struggles. Codex estimates that a 60-card library gets through about 5 cards a turn over 12 turns, and a 90-card library about 7 or 8, so the cards you most want turn up less often.",
-      "sources": ["vekn-first-deck", "codex-deck-building"]
+      "why": "VEKN says a 90-card library is rarely a good idea and suggests 85 or 80 if it struggles. Codex estimates that a 60-card library gets through about 5 cards a turn over 12 turns, and a 90-card library about 7 or 8, so the cards you most want turn up less often. Tournament decks lean the other way: the middle half of the {decks} {normSource} run {n:librarySize.p25} to {n:librarySize.p75} cards.{era:librarySize}",
+      "sources": ["vekn-first-deck", "codex-deck-building", "norms"]
     },
     {
       "id": "capacity-high",
       "topic": "crypt",
       "needs": { "crypt": 12 },
-      "when": [{ "measure": "avgCapacity", "above": { "norm": "avgCapacity.max", "fallback": 7.7 } }],
-      "say": "Your crypt averages {m:avgCapacity} capacity, heavier than any precon.",
-      "why": "A vampire costs pool equal to its capacity to bring into play, so a heavy crypt starts slowly and spends pool you also need to survive. The {decks} {normSource} average {n:avgCapacity.min} to {n:avgCapacity.max}.",
-      "sources": ["precons"]
+      "when": [{ "measure": "avgCapacity", "above": { "norm": "avgCapacity.p90", "fallback": 7.7 } }],
+      "say": "Your crypt averages {m:avgCapacity} capacity, heavier than nine in ten of the {normSource}.",
+      "why": "A vampire costs pool equal to its capacity to bring into play, so a heavy crypt starts slowly and spends pool you also need to survive. The middle half of the {decks} {normSource} average {n:avgCapacity.p25} to {n:avgCapacity.p75}.{era:avgCapacity}",
+      "sources": ["norms"]
     },
     {
       "id": "capacity-low",
       "topic": "crypt",
       "needs": { "crypt": 12 },
-      "when": [{ "measure": "avgCapacity", "below": { "norm": "avgCapacity.min", "fallback": 4.8 } }],
-      "say": "Your crypt averages {m:avgCapacity} capacity, lighter than any precon.",
-      "why": "Small vampires come out fast and cheap, but carry fewer disciplines and less blood to spend. That suits some plans and not others. The {decks} {normSource} average {n:avgCapacity.min} to {n:avgCapacity.max}.",
-      "sources": ["precons"]
+      "when": [{ "measure": "avgCapacity", "below": { "norm": "avgCapacity.p10", "fallback": 4.8 } }],
+      "say": "Your crypt averages {m:avgCapacity} capacity, lighter than nine in ten of the {normSource}.",
+      "why": "Small vampires come out fast and cheap, but carry fewer disciplines and less blood to spend. That suits some plans and not others. The middle half of the {decks} {normSource} average {n:avgCapacity.p25} to {n:avgCapacity.p75}.{era:avgCapacity}",
+      "sources": ["norms"]
     },
     {
       "id": "star-copies",
@@ -108,8 +104,8 @@
       "needs": { "library": 40 },
       "when": [{ "measure": "defenceShare", "below": 0.07 }],
       "say": "Only {m:defenceShare} of your library defends you: reactions, intercept or wakes.",
-      "why": "Defence is one of Codex's four pillars. A share under 7%, which Codex calls tactical, means about {hand:defenceShare} of these cards in a 7-card hand. The {decks} {normSource} run {n:defenceShare.min} to {n:defenceShare.max}.",
-      "sources": ["codex-deck-building", "precons"]
+      "why": "Defence is one of Codex's four pillars. A share under 7%, which Codex calls tactical, means about {hand:defenceShare} of these cards in a 7-card hand. The middle half of the {decks} {normSource} run {n:defenceShare.p25} to {n:defenceShare.p75}.{era:defenceShare}",
+      "sources": ["codex-deck-building", "norms"]
     },
     {
       "id": "no-combat-management",
@@ -118,8 +114,8 @@
       "unlessArchetype": ["Bleed"],
       "when": [{ "measure": "combatShare", "below": 0.07 }],
       "say": "Only {m:combatShare} of your library helps in combat: dodges, maneuvers, presses or damage prevention.",
-      "why": "Combat management is one of Codex's four pillars: what you do when someone hits you. A share under 7% means about {hand:combatShare} of these cards in a 7-card hand. The {decks} {normSource} run {n:combatShare.min} to {n:combatShare.max}.",
-      "sources": ["codex-deck-building", "precons"]
+      "why": "Combat management is one of Codex's four pillars: what you do when someone hits you. A share under 7% means about {hand:combatShare} of these cards in a 7-card hand. The middle half of the {decks} {normSource} run {n:combatShare.p25} to {n:combatShare.p75}.{era:combatShare}",
+      "sources": ["codex-deck-building", "norms"]
     },
     {
       "id": "no-pool-recovery",
@@ -186,7 +182,7 @@
         "Masters are played in your master phase, usually one a turn; a trifle gives you another. They build your economy and your board, but they don't oust anyone.",
         "Cards that move blood back to your pool, such as Blood Doll, pay for your vampires and your cards."
       ],
-      "now": "Your deck: {m:masters} masters ({m:masterShare}), {m:trifles} of them trifles, and {m:poolRecovery} cards that put blood back in your pool. The {decks} {normSource} run {n:masters.min} to {n:masters.max} masters.",
+      "now": "Your deck: {m:masters} masters ({m:masterShare}), {m:trifles} of them trifles, and {m:poolRecovery} cards that put blood back in your pool. The middle half of the {decks} {normSource} run {n:masters.p25} to {n:masters.p75} masters, trifles included.",
       "sources": ["vekn-first-deck", "codex-deck-building"]
     },
     {

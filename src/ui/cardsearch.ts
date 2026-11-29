@@ -25,7 +25,22 @@ const esc = (s: string): string =>
 /** How the results are drawn. Card pictures, or card facts. */
 export type CardView = "grid" | "list";
 
-export type SortKey = "name" | "capacity" | "cost" | "oldest" | "newest";
+/**
+ * `played` and `withDeck` rank by the deck norms (deck-advice-design.md
+ * §6.2): how many winning decks play a card, and how well it goes with
+ * the deck being built. The norms are not the catalogue's, so the caller
+ * passes the number in (`searchCards`'s `rank`); without one they fall
+ * back to the name.
+ */
+export type SortKey = "name" | "capacity" | "cost" | "oldest" | "newest" | "played" | "withDeck";
+
+/** Which of the norm sorts the screen can offer right now. */
+export interface NormSorts {
+  /** The norms have loaded. */
+  played?: boolean;
+  /** ...and a deck is open to score against. */
+  withDeck?: boolean;
+}
 
 /** Which way a NUMERIC sort runs. Ignored by the others — see `SORTS_WITH_DIRECTION`. */
 export type SortDir = "asc" | "desc";
@@ -344,7 +359,12 @@ function matchesText(c: CatalogCard, q: CardQuery): boolean {
  * accidentally exclusive looks exactly like a filter that is correctly
  * finding nothing (CLAUDE.md, "Empty for the wrong reason").
  */
-export function searchCards(cards: CatalogCard[], q: CardQuery): CatalogCard[] {
+export function searchCards(
+  cards: CatalogCard[],
+  q: CardQuery,
+  /** For the `played` and `withDeck` sorts: higher first. */
+  rank?: (c: CatalogCard) => number,
+): CatalogCard[] {
   const out = cards.filter((c) => {
     if (q.pile !== "any" && c.kind !== q.pile) return false;
     if (q.status !== "any" && c.status !== q.status) return false;
@@ -420,6 +440,13 @@ export function searchCards(cards: CatalogCard[], q: CardQuery): CatalogCard[] {
       return out.sort((a, b) => a.firstPrinted.localeCompare(b.firstPrinted) || byName(a, b));
     case "newest":
       return out.sort((a, b) => b.firstPrinted.localeCompare(a.firstPrinted) || byName(a, b));
+    case "played":
+    case "withDeck": {
+      if (!rank) return out.sort(byName);
+      // Scored once per card, not once per comparison.
+      const score = new Map(out.map((c) => [c.id, rank(c)]));
+      return out.sort((a, b) => score.get(b.id)! - score.get(a.id)! || byName(a, b));
+    }
     default:
       return out.sort(byName);
   }
@@ -713,7 +740,11 @@ export function pagerMarkup(p: Page, where: "top" | "bottom" = "bottom"): string
 }
 
 /** Everything the card says, for the panel that opens when one is picked. */
-export function cardDetailMarkup(c: CatalogCard): string {
+export function cardDetailMarkup(
+  c: CatalogCard,
+  /** Rows from outside the catalogue, such as how often winning decks play it. */
+  extra: Array<[string, string]> = [],
+): string {
   const rows: Array<[string, string]> = [];
   const push = (k: string, v: string | number | null | undefined): void => {
     if (v !== null && v !== undefined && String(v) !== "") rows.push([k, String(v)]);
@@ -739,6 +770,7 @@ export function cardDetailMarkup(c: CatalogCard): string {
   // A BANNED CARD IS STILL A CARD, and hiding the fact would be the one
   // thing a deck builder most needs to know before it is too late.
   push("Banned", c.banned);
+  for (const [k, v] of extra) push(k, v);
 
   return `
     <div class="csdetail">
@@ -791,16 +823,20 @@ function num(id: string, label: string, value: number | null, max: number): stri
  * that looks shuffled. It sits on the right of the advanced row, under
  * the Grid/List toggle, whether or not the panel is open.
  */
-export function sortMarkup(q: CardQuery): string {
+export function sortMarkup(q: CardQuery, sorts: NormSorts = {}): string {
+  const opt = (v: SortKey, label: string): string =>
+    `<option value="${v}"${q.sort === v ? " selected" : ""}>${label}</option>`;
   return `
     <div class="cssort">
       <label class="cssortfield"><span>Sort by</span>
         <select id="cs-sort">
-          <option value="name"${q.sort === "name" ? " selected" : ""}>Name</option>
-          <option value="capacity"${q.sort === "capacity" ? " selected" : ""}>Capacity</option>
-          <option value="cost"${q.sort === "cost" ? " selected" : ""}>Cost</option>
-          <option value="newest"${q.sort === "newest" ? " selected" : ""}>Newest set</option>
-          <option value="oldest"${q.sort === "oldest" ? " selected" : ""}>Oldest set</option>
+          ${opt("name", "Name")}
+          ${opt("capacity", "Capacity")}
+          ${opt("cost", "Cost")}
+          ${opt("newest", "Newest set")}
+          ${opt("oldest", "Oldest set")}
+          ${sorts.played ? opt("played", "Most played in winning decks") : ""}
+          ${sorts.withDeck ? opt("withDeck", "Often played with this deck") : ""}
         </select></label>
       ${
         // Only for the sorts it means something for. Offering it beside
@@ -829,13 +865,19 @@ export function sortMarkup(q: CardQuery): string {
  * what a card IS (type, clan, discipline), then who can use it (sect,
  * title), then where it was printed and the crypt numbers.
  */
-export function filtersMarkup(q: CardQuery, f: Facets, open: boolean, base?: CardQuery): string {
+export function filtersMarkup(
+  q: CardQuery,
+  f: Facets,
+  open: boolean,
+  base?: CardQuery,
+  sorts: NormSorts = {},
+): string {
   const count = (n: number): string => (n > 0 ? ` <span class="csn">${n}</span>` : "");
   const head = `
     <div class="row csadvrow">
       <button id="cs-adv" class="csadv${open ? " open" : ""}">Advanced search ${open ? "▴" : "▾"}</button>
       ${filtersAreDefault(q, base) ? "" : `<button id="cs-reset">Clear filters</button>`}
-      ${sortMarkup(q)}
+      ${sortMarkup(q, sorts)}
     </div>`;
   if (!open) return head;
   return `${head}
@@ -926,6 +968,7 @@ export function searchPanelMarkup(
   advancedOpen: boolean,
   view: CardView,
   base?: CardQuery,
+  sorts: NormSorts = {},
 ): string {
   return `
     <div class="row csbar">
@@ -934,5 +977,5 @@ export function searchPanelMarkup(
       <button id="cs-grid" class="csview${view === "grid" ? " on" : ""}">Grid</button>
       <button id="cs-list" class="csview${view === "list" ? " on" : ""}">List</button>
     </div>
-    ${filtersMarkup(q, f, advancedOpen, base)}`;
+    ${filtersMarkup(q, f, advancedOpen, base, sorts)}`;
 }

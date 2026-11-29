@@ -35,6 +35,7 @@ import {
 } from "./deckbuild.ts";
 import {
   adviseDeck,
+  ageNote,
   ARCHETYPES,
   loadAdviceData,
   loadAdviceSettings,
@@ -42,8 +43,10 @@ import {
   saveAdviceSettings,
   saveDismissed,
   scopeOfRows,
+  sortScore,
   stepNow,
   substitutesFor,
+  suggestFor,
   tipsForStep,
   type AdviceRules,
   type AdviceSettings,
@@ -1539,8 +1542,15 @@ export class Shell {
         </div>
         <div class="dbsearch">
           ${this.scopePanel(review)}
-          ${facets ? searchPanelMarkup(query, facets, this.advancedOpen, this.cardView, builderDefaultQuery()) : ""}
-          ${this.selectedCard() ? cardDetailMarkup(this.selectedCard()!) : ""}
+          ${
+            facets
+              ? searchPanelMarkup(query, facets, this.advancedOpen, this.cardView, builderDefaultQuery(), {
+                  played: this.hasCardNorms(),
+                  withDeck: this.hasCardNorms(),
+                })
+              : ""
+          }
+          ${this.selectedCard() ? cardDetailMarkup(this.selectedCard()!, this.normRows(this.selectedCard()!)) : ""}
           <div id="cs-results">${this.cardResultsMarkup(query)}</div>
         </div>
       </div>`;
@@ -1746,7 +1756,10 @@ export class Shell {
     const open = shown.filter((t) => !dismissed.has(t.id));
     const hidden = shown.length - open.length;
     const guess = advice.archetype;
-    if (open.length === 0 && hidden === 0 && !guess) return "";
+    // Suggestions are for building, so the guide shows them only on its
+    // review step, beside every tip.
+    const suggestions = !step || step.topics === "all" ? this.suggestionsMarkup(rows) : "";
+    if (open.length === 0 && hidden === 0 && !guess && !suggestions) return "";
     const source = (s: { title: string; url: string | null }): string =>
       s.url
         ? `<a href="${esc(s.url)}" target="_blank" rel="noopener">${esc(s.title)}</a>`
@@ -1788,6 +1801,59 @@ export class Shell {
               }</button>`
             : ""
         }
+        ${suggestions}
+      </div>`;
+  }
+
+  /**
+   * "Often played with this deck" (deck-advice-design.md §6.2, phase 3):
+   * cards that turn up beside this deck's cards in winning decks more often
+   * than chance, playable here or not (owner, 2026-11-28), each with what
+   * §9.2 can say about it and, when it can't be dealt yet, playable
+   * substitutes (§9.3). Worded as evidence about winners, never as cause
+   * (§8.1), and the hover preview reads the same `data-zoomid` as the
+   * search results.
+   */
+  private suggestionsMarkup(rows: Array<{ card: CatalogCard; copies: number }>): string {
+    const norms = this.adviceData?.norms ?? null;
+    if (!norms?.affinity || !this.catalog) return "";
+    const list = suggestFor(rows, this.catalog.cards, norms, this.catalog.sets);
+    if (list.length === 0) return "";
+    return `
+      <div class="dbsuggest">
+        <div class="dbadvicehead">Often played with this deck</div>
+        <p class="note dim">Cards that turn up beside yours in the
+          ${norms.decks.toLocaleString("en-US")} ${esc(norms.source)} more often than chance.
+          Popular with winners isn't the same as good for your plan.</p>
+        <ul class="dbsuggestlist">
+          ${list
+            .map(
+              (s) => `
+            <li>
+              <span class="dbsuggestname" data-zoomid="${s.card.id}">${esc(s.card.name)}</span>
+              ${statusBadge(s.card)}
+              <span class="dim">in ${s.decks.toLocaleString("en-US")} winning decks</span>
+              ${s.banned ? `<br><span class="note dim">${esc(s.banned)}</span>` : ""}
+              ${s.age ? `<br><span class="note dim">${esc(s.age)}</span>` : ""}
+              ${
+                s.card.status === "playable"
+                  ? ""
+                  : s.substitutes.length > 0
+                    ? `<br><span class="note">Not in this player yet. Playable cards that might fill
+                       the same role: ${s.substitutes
+                         .map((c) => `<span class="dbsuggestname" data-zoomid="${c.id}">${esc(c.name)}</span>`)
+                         .join(", ")}</span>`
+                    : `<br><span class="note dim">Not in this player yet.</span>`
+              }
+            </li>`,
+            )
+            .join("")}
+        </ul>
+        <p class="note dim">Sources: ${
+          norms.credit?.url
+            ? `<a href="${esc(norms.credit.url)}" target="_blank" rel="noopener">${esc(norms.credit.title)}</a>`
+            : esc(norms.credit?.title ?? norms.source)
+        }</p>
       </div>`;
   }
 
@@ -2046,7 +2112,7 @@ export class Shell {
           <button id="dv-back">Back</button>
         </div>
         ${this.legalityPanel(review)}
-        ${this.selectedCard() ? cardDetailMarkup(this.selectedCard()!) : ""}
+        ${this.selectedCard() ? cardDetailMarkup(this.selectedCard()!, this.normRows(this.selectedCard()!)) : ""}
         ${this.deckCardsMarkup(draftCards(draft, byId), this.deckCardView, false)}
       </div>`;
   }
@@ -2085,8 +2151,10 @@ export class Shell {
           of them do, and the rest are here so you can see what a list of
           yours would be missing.
         </p>
-        ${searchPanelMarkup(this.cardQuery, facets, this.advancedOpen, this.cardView)}
-        ${selected ? cardDetailMarkup(selected) : ""}
+        ${searchPanelMarkup(this.cardQuery, facets, this.advancedOpen, this.cardView, undefined, {
+          played: this.hasCardNorms(),
+        })}
+        ${selected ? cardDetailMarkup(selected, this.normRows(selected)) : ""}
         <div id="cs-results">${this.cardResultsMarkup()}</div>
       </div>`;
   }
@@ -2115,7 +2183,7 @@ export class Shell {
   private cardResultsMarkup(query: CardQuery = this.activeQuery()): string {
     const file = this.catalog;
     if (!file) return "";
-    const results = searchCards(file.cards, query);
+    const results = searchCards(file.cards, query, this.sortRank(query));
     // Only counted when nothing matched, so a normal search pays nothing.
     const hiddenByStatus =
       results.length === 0 && query.status !== "any"
@@ -2133,6 +2201,48 @@ export class Shell {
       // standalone Card search tab.
       counts: this.deckTab === "build" ? (this.draft?.counts ?? null) : null,
     });
+  }
+
+  /** The norms hold per-card numbers (phase 3), so the norm sorts mean something. */
+  private hasCardNorms(): boolean {
+    return this.adviceData?.norms.cards !== undefined;
+  }
+
+  /**
+   * The number the two norm sorts rank by, or undefined for every other
+   * sort. "Often played with this deck" needs a deck, so off the Build
+   * tab it ranks nothing and `searchCards` falls back to the name — the
+   * same order the sort box shows there, since it doesn't offer it.
+   */
+  private sortRank(query: CardQuery): ((c: CatalogCard) => number) | undefined {
+    const norms = this.adviceData?.norms ?? null;
+    if (!norms?.cards) return undefined;
+    if (query.sort === "played") return sortScore("played", [], norms);
+    if (query.sort !== "withDeck" || this.deckTab !== "build" || !this.draft || !this.catalog) {
+      return undefined;
+    }
+    const { byId } = indexCatalog(this.catalog);
+    return sortScore("withDeck", draftCards(this.draft, byId), norms);
+  }
+
+  /** The card detail's rows from the norms: how often winning decks play it, and how old that evidence is. */
+  private normRows(c: CatalogCard): Array<[string, string]> {
+    const norms = this.adviceData?.norms ?? null;
+    const row = norms?.cards?.[String(c.id)];
+    if (!norms || !this.catalog) return [];
+    if (!row) return norms.cards ? [["Winning decks", `In none of the ${norms.decks.toLocaleString("en-US")} ${norms.source}`]] : [];
+    const share = (row[0] / norms.decks) * 100;
+    const out: Array<[string, string]> = [
+      [
+        "Winning decks",
+        `In ${row[0].toLocaleString("en-US")} of the ${norms.decks.toLocaleString("en-US")} ${norms.source} (${
+          share < 1 ? share.toFixed(1) : Math.round(share)
+        }%), usually ${row[1]} ${row[1] === 1 ? "copy" : "copies"}`,
+      ],
+    ];
+    const age = ageNote(c, norms, this.catalog.sets);
+    if (age) out.push(["Evidence age", age]);
+    return out;
   }
 
   /**

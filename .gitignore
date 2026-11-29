@@ -1,6 +1,8 @@
 node_modules/
 dist/
 data/vtes-raw.json
+# The TWDA snapshot holds deck lists and player names; only statistics ship.
+data/twda-raw.json
 
 # Reference material only — a 52MB GPL-2.0 C++ tree, not a dependency.
 # Read for architecture (docs/cockatrice-lessons.md); never ported into src/.

@@ -1,9 +1,8 @@
 # Deck advice and the deck-building tutorial (DRAFT for owner review, 2026-11-28)
 
-> **Status: a recommendation, not a build.** Nothing in this doc is
-> implemented. It answers the owner's question of 2026-11-28 and ends with
-> the decisions that need the owner's word before any code is written
-> (§9). Written against platform `0.11.75`.
+> **Status: phases 1 to 3 are BUILT** (0.11.76 to 0.11.79; §7 says what
+> each built and found). Phase 4 is optional and not started. The owner's
+> answers are in §9.1. Written against platform `0.11.75`.
 
 > *"Research and build something that can keep knowledge of good deck
 > design that the platform can reference, whether that be a database or an
@@ -120,9 +119,10 @@ deck is the winner's own creation.
   about 29 MB, refreshed daily from the VEKN repositories
   ([krcg-static README](https://github.com/lionel-panhaleux/krcg-static)).
   This is the same host the platform already fetches card data and scans
-  from. **Not yet verified:** the file's exact structure. The KRCG
-  library's documentation shows decks with an event name, date, player
-  count and player, in the "KRCG v5 JSON format".
+  from. **Verified 2026-11-28** (phase 3): an object of decks keyed by
+  event id, each with `cards` (`id`, `count`, `kind`, …), an `event`
+  (name, `date`, player count, place), the `player` and a comment. Every
+  card id is a catalogue id. 4,709 decks, 1997 to 2026, 30.6 MB.
 - **Size.** The [krcg library README](https://github.com/lionel-panhaleux/krcg)
   shows `len(decks)` returning 4,538 as an example. Treat "about 4,500"
   as approximate until the file is read.
@@ -544,6 +544,66 @@ lands green on all four checks.
 3. **TWDA norms**, once decision 2 is answered: the fetch, the build
    script, per-archetype thresholds, popularity and affinity, and the
    **Often played with** sort.
+   **BUILT 0.11.79** (owner's yes to the download, 2026-11-28):
+   - **The fetch:** `npm run cards:twda` writes `data/twda-raw.json`,
+     which is gitignored like `data/vtes-raw.json`, because it holds deck
+     lists and player names. The build script reads three fields of each
+     deck (card ids, copies, event year) and nothing else.
+   - **The file:** `src/cards/deck-norms.json`, about 430 KB, built from
+     the 4,682 full decks (27 were under 12 crypt or outside 60 to 90).
+     It holds the overall norms, the norms per archetype (Bleed 1,979,
+     Wall 373, Vote 142, Rush 70: the decks whose guess is sure), the
+     norms that moved across 2020, 3,738 cards (decks, median copies, and
+     the 10th/50th/90th percentile year) and 2,097 affinity lists. A test
+     walks it: the only strings are the source and its credit.
+   - **Without the snapshot**, the script KEEPS the existing TWDA norms
+     rather than rebuilding from the precons. Otherwise the first card
+     wave to run `cards:registry` in a worktree that never fetched the
+     archive would quietly undo phase 3.
+   - **Per-archetype thresholds:** `normsFor` holds a deck to its
+     archetype's norms when the guess is sure and 30 or more decks back
+     them, and renames the source to match ("tournament-winning Bleed
+     decks"). The guide's `now` lines read the same view.
+   - **Popularity and affinity:** lift, P(both) / (P(A) × P(B)), with
+     floors: both cards in 10 or more decks, sharing 5 or more and 10% of
+     the first card's decks, lift 1.5 or more, 8 partners kept, library
+     partners only (a vampire from another group would break p. 14).
+   - **On screen:** an **Often played with this deck** list in the tips
+     panel (5 cards, the crypt scope applied, each with its badge, its
+     deck count, the §9.2 cautions, and substitutes from the one
+     `substitutesFor` when it can't be dealt); two sorts, **Most played
+     in winning decks** (every search) and **Often played with this
+     deck** (the Build tab); and a **Winning decks** row in the card
+     detail. Not built: §6.2's one-line note on adding a card. The list
+     in the panel covers it without a message that comes and goes.
+   - **Age (§9.2):** a banned suggestion carries the builder's caution
+     wording; a card whose median deck predates its latest printing says
+     so with the date range. KRCG dates **Print on Demand** 9999-12-31,
+     which first read as "its 9999 printing", so years past 9000 are
+     skipped.
+
+   **What the archive found:**
+   - **The masters tip was measuring the wrong thing.** Codex's "12 to
+     15" excludes its "up to 6 or 7 trifles", but the tip compared it
+     with all masters, and VEKN's 20% flagged **half the winning decks**
+     (median 17 masters, 20%). A new measure, `nonTrifleMasters`, counts
+     Codex's way, and the tip fires above the 90th percentile of the
+     norms (23 masters, or 33% of the library). The VEKN and Codex
+     numbers stay in its Why?, beside the winners' range (decision 7).
+   - **Winning libraries are big:** the median is 90 cards, the middle
+     half 80 to 90. The library-size tip still gives VEKN's advice, but
+     its Why? now says that tournament decks lean the other way (§8.3).
+   - **No norm moved across 2020** by the §9.2 test (more than the
+     spread of all decks). The nearest was trifles: a median of 2 before
+     and 5 since, against a spread of 0 to 6. The `{era:}` sentence is
+     built and tested, and silent on today's data.
+   - **The old thresholds read `min` and `max`**, which over 4,682 decks
+     are outliers (0 and 76 masters). Thresholds now read p10 and p90,
+     and every range a tip quotes is the middle half (p25 to p75).
+   - **A suggestion can be thin evidence:** on a new clan's precon
+     (Hecata) the top suggestions sit in 13 to 24 winning decks, because
+     few winners play the clan. The list says how many decks each
+     suggestion comes from, so the reader can see it.
 4. **Optional:** offline bench runs to test specific rules, or an opt-in
    **Test against bots** button.
 
