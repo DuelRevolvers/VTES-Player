@@ -138,7 +138,7 @@ ever `.click()`s a button already on screen. The menu's Profile button is
 now **Settings** (tabs Profile / Bots / Controls); the table's Settings
 dialog has General / Controls.
 
-**Green baseline: 343 test files, 4005 tests**, with `npm run typecheck`,
+**Green baseline: 344 test files, 4029 tests**, with `npm run typecheck`,
 `vite build` and `npm run simulate` all clean. If a fresh session sees
 fewer, something regressed.
 
@@ -174,6 +174,14 @@ list and sort, and the §9.2 age cautions. The snapshot
 wave's `cards:registry` cannot quietly revert them to the precons'.
 **0.11.80**: an empty search names what the crypt filter hid, as it
 already did for **In this player** (`hiddenCounts`).
+**0.11.81** (`deck-builder-design.md` §18–§19): saved decks as TILES
+(the first vampire's scan, by the one `byCryptOrder`), grid/list
+remembered per tab under `vtes-deck-tiles`; Build a deck reordered, with
+the lobby's precon folds (`preconSetsMarkup`) and **Paste a deck** in
+place of My decks' paste box; full-width screen; a click toggles one
+item in the advanced lists. **"Save successful"** (`notice.ts`, on
+`document.body`) follows every CLICKED save and download, never the
+automatic ones.
 
 **The DECK BUILDER** landed 0.11.07 (`docs/deck-builder-design.md`): a
 fourth menu item that now owns the deck library and the importer (moved

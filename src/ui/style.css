@@ -1052,6 +1052,61 @@ button.pile.opens:hover { border-color: var(--gold); color: var(--gold); }
 .deckstore .lobbyrow { gap: 6px; }
 .deckstore button { padding: 3px 8px; font-size: 11px; }
 
+/* --- saved decks as tiles (owner request, 2026-11-28) -------------------- */
+
+/* The heading of a saved-deck list, with its Grid/List toggle beside it. */
+.dlhead { align-items: center; justify-content: space-between; margin-top: 10px; }
+.dlhead .sethead { margin: 0; }
+/* A tile is the deck's first vampire, with the deck's facts under it. The
+   picture keeps a card's proportions (KRCG scans are 358 by 500), so a
+   deck with no vampire yet holds its place instead of collapsing. */
+.decktiles {
+  display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+  gap: 14px; margin: 8px 0 16px;
+}
+.decktile { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
+.decktiles .dtpic {
+  padding: 0; aspect-ratio: 358 / 500; overflow: hidden;
+  background: var(--panel2); border: 1px solid var(--line); border-radius: 6px;
+  display: flex; align-items: center; justify-content: center;
+}
+.decktiles .dtpic:hover:not(:disabled) { background: var(--panel2); border-color: var(--gold); }
+.dtpic img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.dtblank { font-size: 11px; color: var(--dim); padding: 8px; text-align: center; }
+.dtname { font-weight: 600; font-size: 13px; color: var(--ink); overflow-wrap: anywhere; }
+.dtline { font-size: 11px; color: var(--dim); }
+.dtwarn { font-size: 11px; color: var(--blood); }
+.decktile.broken .dtpic img { opacity: .55; }
+.dtbtns { display: flex; gap: 4px; margin-top: 2px; }
+
+/* The Build tab's first row, and the Paste a deck box under it. */
+.dbstartbtns { margin-top: 0; margin-bottom: 12px; }
+.shell .dbstartbtns button.on { border-color: var(--gold); color: var(--gold); }
+.dbpaste { margin-bottom: 14px; }
+.dbpaste .pastebox { width: 100%; box-sizing: border-box; }
+
+/* --- "Save successful" (src/ui/notice.ts) -------------------------------- */
+
+/* On document.body, outside every screen, so it is styled on its own:
+   nothing from `.shell` reaches it, and the table has no `.shell`. */
+.savenotice {
+  position: fixed; inset: 0; z-index: 1000;
+  background: rgba(0, 0, 0, .55);
+  display: flex; align-items: center; justify-content: center;
+}
+.savenoticecard {
+  background: var(--panel); border: 1px solid var(--gold); border-radius: 8px;
+  padding: 20px 28px; min-width: 260px; max-width: 440px; text-align: center;
+  box-shadow: 0 12px 40px rgba(0, 0, 0, .6);
+}
+.savenoticecard h2 { margin: 0 0 8px; font-size: 18px; color: var(--gold); font-weight: 600; }
+.savenoticecard p { margin: 0 0 16px; color: var(--ink); font-size: 13px; line-height: 1.5; overflow-wrap: anywhere; }
+.savenoticecard button {
+  background: var(--accent); color: var(--ink); border: 1px solid var(--accent);
+  border-radius: 4px; padding: 7px 26px; cursor: pointer; font-size: 13px;
+}
+.savenoticecard button:focus-visible { outline: 2px solid var(--gold); outline-offset: 2px; }
+
 /* Saved games. The same row as a saved deck's, with one more column: when
    it was saved, which is what tells two games at the same table apart. */
 .savestore .lobbyrow { gap: 6px; }
@@ -1464,10 +1519,10 @@ button.pile.opens:hover { border-color: var(--gold); color: var(--gold); }
 
 /* --- the deck builder and its card search ------------------------------ */
 
-/* WIDER THAN EVERY OTHER SHELL SCREEN, because it is the only one that
-   draws a grid of card scans. 520px is right for a form and wrong for a
-   contact sheet. */
-.shell .card.deckbuilder { width: min(1180px, 96vw); }
+/* THE WIDTH OF THE WINDOW (owner request, 2026-11-28), less the shell's
+   own 20px each side. It was capped at 1180px, which left a wide screen
+   mostly empty around a grid of card scans that wanted the room. */
+.shell .card.deckbuilder { width: 100%; }
 /* A card header: the title, and whatever belongs in the corner beside
    it. Shared by the Deck Builder and the Profile screen, whose Back
    button moved up here (owner request, 2026-09-22). */
@@ -1655,9 +1710,6 @@ button.pile.opens:hover { border-color: var(--gold); color: var(--gold); }
 .csgap { color: var(--dim); padding: 0 2px; }
 
 /* --- the deck builder proper ------------------------------------------- */
-
-.dbstartrow { display: flex; gap: 10px; align-items: flex-end; margin-bottom: 10px; }
-.dbstartrow .field { flex: 1; margin-bottom: 0; }
 
 /* DECK LEFT, SEARCH RIGHT (owner's choice, 2026-09-22). The deck column
    is fixed so the counts never move as results reflow beside them; the
