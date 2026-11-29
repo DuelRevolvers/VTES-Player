@@ -514,6 +514,18 @@ lands green on all four checks.
    older text says "to your pool", so the first pool marker missed Blood
    Doll and Vessel and told 6 precons they had no economy; and no tip
    may fire on every precon, which a test now pins.
+   **CHECKED ON SCREEN 0.11.77**, which found four things, all fixed:
+   the combat tip fired on the Malkavian precon (5%), a stealth Bleed
+   deck, so a tip may now name archetypes it skips (`unlessArchetype`,
+   owner's choice 2026-11-28; phase 3's per-archetype norms are the
+   fuller answer); substitutes tied on markers fell to alphabetical
+   order, so shared card-text words now break the tie (Scouting Mission
+   first for Chain of Command); the Tips hint sat 7px high; and a search
+   the Build tab's "Playable here" filter emptied said "No card matches
+   that" about cards that exist — it now counts them and offers **Show
+   them**. Also found: typing in the builder dropped the crypt scope,
+   because the repaint and the typing path built results from two
+   queries; both now go through `activeQuery`.
 2. **The guided tutorial**, on top of the phase 1 rules: the step bar and
    the lesson text.
 3. **TWDA norms**, once decision 2 is answered: the fetch, the build

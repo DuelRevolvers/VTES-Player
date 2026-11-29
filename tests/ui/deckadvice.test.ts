@@ -16,6 +16,7 @@ import {
   ADVICE_DISMISSED_KEY,
   ADVICE_SETTINGS_KEY,
   ARCHETYPES,
+  MEASURES,
   adviseDeck,
   buildNorms,
   chanceOfNone,
@@ -169,6 +170,35 @@ describe("each tip family, both ways", () => {
     expect(tipIds(withObf(6)).some((t) => t.startsWith("thin-discipline"))).toBe(false);
   });
 
+  it("no-combat-management: fires on a deck with no combat cards, but not on a Bleed deck", () => {
+    // A stealth Bleed deck avoids combat by not being blocked, so a low
+    // combat share is its plan (owner, 2026-11-28). Both decks have none.
+    const sneaky = pick(20, (c) =>
+      c.types.length === 1 && c.types[0] === "Action" &&
+      /\+1 stealth/i.test(c.text) &&
+      // No combat card, and nothing that also reads as Vote, Wall or Rush,
+      // which would make the guess Toolbox.
+      !/dodge|maneuver|press|prevent|vote|intercept|enter combat|additional strike|as (?:though|if) un/i.test(c.text));
+    // Many plain actions say "+1 stealth" too, so the base is built from
+    // ones that do not: the only difference between the decks is `sneaky`.
+    // Only 17 such cards exist, so they go in at 5 copies each.
+    const quiet = pick(13, (c) =>
+      c.types.length === 1 && c.types[0] === "Action" && c.disciplines.length === 0 &&
+      !/stealth|bleed|dodge|maneuver|press|prevent/i.test(c.text));
+    const base = (n: number): Row[] => [
+      ...crypt12,
+      ...masters.slice(0, 12).map((c) => ({ card: c, copies: 1 })),
+      ...quiet.slice(0, n / 5).map((c) => ({ card: c, copies: 5 })),
+    ];
+    const bleedDeck = [...base(45), ...sneaky.map((c) => ({ card: c, copies: 1 }))];
+    const plainDeck = base(65);
+    expect(guessArchetype(bleedDeck)?.name, "fixture: the panel calls it Bleed").toBe("Bleed");
+    expect(guessArchetype(plainDeck)?.name ?? null).not.toBe("Bleed");
+    expect(MEASURES.combatShare(measureDeck(bleedDeck))).toBeLessThan(0.07);
+    expect(tipIds(plainDeck)).toContain("no-combat-management");
+    expect(tipIds(bleedDeck)).not.toContain("no-combat-management");
+  });
+
   it("stays quiet on an empty deck", () => {
     expect(tipIds([])).toEqual([]);
     expect(guessArchetype([])).toBeNull();
@@ -200,6 +230,19 @@ describe("substitutes", () => {
       expect(scopeMiss(s, scope)).toBeNull();
       expect(s.id).not.toBe(absent.id);
     }
+  });
+
+  it("ranks by shared words when the markers tie: Scouting Mission first for Chain of Command", () => {
+    // All three earlier picks shared only "+1 stealth" and Dominate, so the
+    // order fell to the alphabet. Scouting Mission is the one that also
+    // puts blood on a younger vampire in your uncontrolled region.
+    const chain = catalog.cards.find((c) => c.name === "Chain of Command")!;
+    const malkDom = catalog.cards.find(
+      (c) => c.kind === "crypt" && c.status === "playable" && c.clans.includes("Malkavian") && c.disciplines.includes("dom"),
+    )!;
+    expect(chain?.status, "fixture: Chain of Command is not implemented").toBe("absent");
+    const subs = substitutesFor(chain, catalog.cards, scopeOfRows([{ card: malkDom, copies: 1 }]));
+    expect(subs[0]?.name).toBe("Scouting Mission");
   });
 
   it("offers nothing for a vampire", () => {

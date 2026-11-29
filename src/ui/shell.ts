@@ -1482,7 +1482,6 @@ export class Shell {
     // it changes the moment a vampire is added or removed, and a stored
     // copy would be a second answer to the same question.
     const query = this.builderQuery(review.cryptScope);
-    const results = searchCards(file.cards, query);
     return `
       ${this.closeAsk ? this.closeDialog(draft) : ""}
       <div class="dbeditor">
@@ -1517,14 +1516,7 @@ export class Shell {
           ${this.scopePanel(review)}
           ${facets ? searchPanelMarkup(query, facets, this.advancedOpen, this.cardView, builderDefaultQuery()) : ""}
           ${this.selectedCard() ? cardDetailMarkup(this.selectedCard()!) : ""}
-          <div id="cs-results">${resultsMarkup(results, {
-            view: this.cardView,
-            selectedId: this.selectedCardId,
-            total: file.cards.length,
-            page: this.cardPage,
-            pageSize: this.cardPageSize,
-            counts: draft.counts,
-          })}</div>
+          <div id="cs-results">${this.cardResultsMarkup(query)}</div>
         </div>
       </div>`;
   }
@@ -2025,12 +2017,24 @@ export class Shell {
    * every keystroke); everything else repaints the whole screen. Both
    * paths call this, so the two cannot disagree about what a result looks
    * like — "one question asked in two places will drift".
+   *
+   * It drifted anyway until 0.11.77: the editor's repaint called
+   * `resultsMarkup` itself with the crypt-scoped query, while typing came
+   * here with the unscoped one, so with "Only cards my crypt can play" on,
+   * a keystroke showed cards the scope hides. The query is now derived
+   * here too, by `activeQuery`.
    */
-  private cardResultsMarkup(): string {
+  private cardResultsMarkup(query: CardQuery = this.activeQuery()): string {
     const file = this.catalog;
     if (!file) return "";
-    const results = searchCards(file.cards, this.cardQuery);
+    const results = searchCards(file.cards, query);
+    // Only counted when nothing matched, so a normal search pays nothing.
+    const hiddenByStatus =
+      results.length === 0 && query.status !== "any"
+        ? searchCards(file.cards, { ...query, status: "any" }).length
+        : 0;
     return resultsMarkup(results, {
+      hiddenByStatus,
       view: this.cardView,
       selectedId: this.selectedCardId,
       total: file.cards.length,
@@ -2041,6 +2045,16 @@ export class Shell {
       // standalone Card search tab.
       counts: this.deckTab === "build" ? (this.draft?.counts ?? null) : null,
     });
+  }
+
+  /**
+   * The query the results are drawn from: crypt-scoped while a deck is
+   * open on the Build tab (`builderQuery`), the plain one everywhere else.
+   */
+  private activeQuery(): CardQuery {
+    if (this.deckTab !== "build" || !this.draft || !this.catalog) return this.cardQuery;
+    const { byId } = indexCatalog(this.catalog);
+    return this.builderQuery(reviewDraft(this.draft, byId).cryptScope);
   }
 
   /**
@@ -3565,6 +3579,12 @@ export class Shell {
    * that silently stops working, and only after the person has typed.
    */
   private wireCardResults(): void {
+    // "No card matches that … Show them": the same change as picking Any
+    // in the "In this player" box, so the box shows Any afterwards.
+    this.on("#cs-anystatus", () => {
+      this.setCardQuery({ ...this.cardQuery, status: "any" });
+      this.paint();
+    });
     this.on(".cspage", (el) => {
       const to = Number(el.dataset["page"]);
       if (!Number.isFinite(to)) return;

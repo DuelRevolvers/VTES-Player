@@ -355,6 +355,13 @@ export interface TipRule {
   topic: string;
   /** Stays quiet until the deck has at least this many cards. */
   needs?: { crypt?: number; library?: number };
+  /**
+   * Stays quiet when the panel names the deck one of these. A stealth
+   * Bleed deck avoids combat by not being blocked, so "little combat
+   * management" is its plan, not a flaw (owner, 2026-11-28). Phase 3's
+   * per-archetype norms are the fuller answer.
+   */
+  unlessArchetype?: Archetype[];
   /** Fires when ANY condition holds. */
   when?: TipCondition[];
   /** A check computed in code, for a tip one threshold cannot express. */
@@ -504,10 +511,14 @@ export interface DeckAdvice {
  */
 export function adviseDeck(rows: Row[], rules: AdviceRules, norms: DeckNorms | null): DeckAdvice {
   const m = measureDeck(rows);
+  // One guess, read by the rules AND returned for the panel, so a tip
+  // cannot be skipped for an archetype the screen does not show.
+  const archetype = guessArchetype(rows);
   const tips: Tip[] = [];
   for (const rule of rules.rules) {
     if (rule.needs?.crypt !== undefined && m.cryptSize < rule.needs.crypt) continue;
     if (rule.needs?.library !== undefined && m.librarySize < rule.needs.library) continue;
+    if (archetype && rule.unlessArchetype?.includes(archetype.name)) continue;
     const findings = rule.check
       ? CHECKS[rule.check](m)
       : rule.when?.some((c) => holds(c, m, norms))
@@ -526,7 +537,7 @@ export function adviseDeck(rows: Row[], rules: AdviceRules, norms: DeckNorms | n
       });
     }
   }
-  return { tips, archetype: guessArchetype(rows), measures: m };
+  return { tips, archetype, measures: m };
 }
 
 // ---------------------------------------------------------------------------
@@ -538,9 +549,15 @@ export function adviseDeck(rows: Row[], rules: AdviceRules, norms: DeckNorms | n
  * here. ONE FUNCTION for every place a substitute is offered.
  *
  * Same section, requirements the crypt meets, ranked by a shared
- * discipline, then shared text markers, then closeness of cost. It is a
- * GUESS from data, and the screen words it as one ("might fill the same
- * role"): no field says what a card is FOR.
+ * discipline, then shared text markers, then how many words the two
+ * texts share, then closeness of cost. It is a GUESS from data, and the
+ * screen words it as one ("might fill the same role"): no field says
+ * what a card is FOR.
+ *
+ * The word overlap is what ranks Scouting Mission first for Chain of
+ * Command (both put blood on a younger vampire in your uncontrolled
+ * region): the markers see only "+1 stealth" on all three candidates,
+ * so without it the tie fell to alphabetical order.
  */
 export function substitutesFor(
   card: CatalogCard,
@@ -552,6 +569,7 @@ export function substitutesFor(
   const section = sectionOf(card);
   const marks = markersOf(card);
   const cost = (c: CatalogCard): number => (c.poolCost ?? 0) + (c.bloodCost ?? 0);
+  const words = wordsOf(card.text);
   const scored: Array<{ c: CatalogCard; s: number }> = [];
   for (const c of pool) {
     if (c.status !== "playable" || c.kind !== "library" || c.id === card.id) continue;
@@ -565,11 +583,46 @@ export function substitutesFor(
     let sharedMarks = 0;
     for (const id of markersOf(c)) if (marks.has(id)) sharedMarks++;
     if (marks.size > 0 && sharedMarks === 0 && !sharedDisc) continue;
-    const s = (sharedDisc ? 100 : 0) + sharedMarks * 10 - Math.abs(cost(c) - cost(card));
+    // Overlap is 0..1, so at most 9: it orders cards that share the same
+    // markers and never outranks one more shared marker (10).
+    const s =
+      (sharedDisc ? 100 : 0) +
+      sharedMarks * 10 +
+      9 * overlap(words, wordsOf(c.text)) -
+      Math.abs(cost(c) - cost(card));
     scored.push({ c, s });
   }
   scored.sort((a, b) => b.s - a.s || a.c.name.localeCompare(b.c.name, "en"));
   return scored.slice(0, limit).map((x) => x.c);
+}
+
+/** Words too common in card text to say anything about a card's role. */
+const STOPWORDS = new Set([
+  "this", "that", "with", "from", "your", "their", "they", "them", "each",
+  "card", "cards", "only", "when", "then", "than", "have", "been", "were",
+  "into", "onto", "other", "same", "until", "during", "after", "before",
+]);
+
+/**
+ * The distinct words of a card's text, lower case, four letters or more,
+ * with a plural "s" dropped so "vampires" meets "vampire". Discipline
+ * icons like [dom] are removed first: the discipline is scored separately.
+ */
+export function wordsOf(text: string): ReadonlySet<string> {
+  const out = new Set<string>();
+  for (const raw of text.toLowerCase().replace(/\[[a-z]+\]/g, " ").split(/[^a-z]+/)) {
+    if (raw.length < 4 || STOPWORDS.has(raw)) continue;
+    out.add(raw.endsWith("s") && !raw.endsWith("ss") ? raw.slice(0, -1) : raw);
+  }
+  return out;
+}
+
+/** Shared words over all words (Jaccard), 0 when either text is empty. */
+function overlap(a: ReadonlySet<string>, b: ReadonlySet<string>): number {
+  if (a.size === 0 || b.size === 0) return 0;
+  let shared = 0;
+  for (const w of a) if (b.has(w)) shared++;
+  return shared / (a.size + b.size - shared);
 }
 
 /** The crypt scope of a deck's rows, for `substitutesFor`. */

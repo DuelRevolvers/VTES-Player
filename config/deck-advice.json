@@ -115,6 +115,7 @@
       "id": "no-combat-management",
       "topic": "defence",
       "needs": { "library": 40 },
+      "unlessArchetype": ["Bleed"],
       "when": [{ "measure": "combatShare", "below": 0.07 }],
       "say": "Only {m:combatShare} of your library helps in combat: dodges, maneuvers, presses or damage prevention.",
       "why": "Combat management is one of Codex's four pillars: what you do when someone hits you. A share under 7% means about {hand:combatShare} of these cards in a 7-card hand. The {decks} {normSource} run {n:combatShare.min} to {n:combatShare.max}.",

@@ -1805,6 +1805,9 @@ button.pile.opens:hover { border-color: var(--gold); color: var(--gold); }
 /* --- the deck advisor: its own colour, never red or gold ------------- */
 .dbswitches { gap: 16px; margin: 0 0 8px; }
 .dbswitch { display: flex; align-items: center; gap: 6px; cursor: pointer; }
+/* .note's 14px bottom margin, centred by the flex row, lifted the hint
+   7px above the label. */
+.dbswitch .note { margin: 0; }
 .dbadvice {
   margin-top: 10px; border-left: 2px solid #6fa8c8; padding-left: 8px;
 }

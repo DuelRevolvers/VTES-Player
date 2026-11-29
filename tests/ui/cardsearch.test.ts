@@ -392,6 +392,17 @@ describe("what the screen says about a card", () => {
     const html = resultsMarkup([], { view: "list", selectedId: null, total: cards.length, page: 1, pageSize: DEFAULT_PAGE_SIZE });
     expect(html).toContain("No card matches");
     expect(html).toContain(String(cards.length));
+    expect(html, "nothing hidden, so nothing to show").not.toContain("cs-anystatus");
+  });
+
+  it("names the cards the In this player filter hid, and offers to show them", () => {
+    const base = { view: "list" as const, selectedId: null, total: cards.length, page: 1, pageSize: DEFAULT_PAGE_SIZE };
+    const one = resultsMarkup([], { ...base, hiddenByStatus: 1 });
+    expect(one).toContain("1 card does");
+    expect(one).toContain('id="cs-anystatus"');
+    expect(one).toContain("Show it");
+    expect(one, "the old sentence said no card exists").not.toContain("cards were searched");
+    expect(resultsMarkup([], { ...base, hiddenByStatus: 4 })).toContain("4 cards do");
   });
 
   it("ticks the page size in use, not the number of cards on the page", () => {

@@ -639,12 +639,27 @@ export interface ResultsOptions {
    * and empty", which is a different thing and draws a + on every card.
    */
   counts?: Record<number, number> | null;
+  /**
+   * When nothing matched: how many cards WOULD match with "In this
+   * player" set to Any. The Build tab starts on "Playable here", so a
+   * search for a card that is not implemented yet used to say "No card
+   * matches that" about a card that exists.
+   */
+  hiddenByStatus?: number;
 }
 
 export function resultsMarkup(results: CatalogCard[], o: ResultsOptions): string {
   const { view, selectedId, total, page, pageSize } = o;
   const counts = o.counts ?? null;
   if (results.length === 0) {
+    const hidden = o.hiddenByStatus ?? 0;
+    if (hidden > 0) {
+      return `<p class="note dim csempty">
+        No card matches that under the current <b>In this player</b> filter.
+        ${hidden === 1 ? "1 card does" : `${hidden} cards do`} with it set to <b>Any</b>.
+        <button id="cs-anystatus" class="linkish">Show ${hidden === 1 ? "it" : "them"}</button>
+      </p>`;
+    }
     return `<p class="note dim csempty">
       No card matches that. ${total} cards were searched.
     </p>`;
