@@ -138,7 +138,7 @@ ever `.click()`s a button already on screen. The menu's Profile button is
 now **Settings** (tabs Profile / Bots / Controls); the table's Settings
 dialog has General / Controls.
 
-**Green baseline: 346 test files, 4057 tests**, with `npm run typecheck`,
+**Green baseline: 347 test files, 4074 tests**, with `npm run typecheck`,
 `vite build` and `npm run simulate` all clean. If a fresh session sees
 fewer, something regressed.
 
@@ -1066,7 +1066,11 @@ keepers-of-tradition (bundle A, waves 120–122; wave 120 built 0.11.70:
 `pairedWithAnother`; wave 121 built 0.11.71: `unownedVotes`, the
 canceller on a cancel, `refPutInPlay` passing auras; wave 122 built
 0.11.73: `forcesTitleYield`, `bearerBarsCard` and `burnBarredCards`,
-`modifiersClosed`; both decks at 100%).
+`modifiersClosed`; both decks at 100%),
+commons (waves 123–125, the cards most unfinished decks share; wave 123
+built 0.11.84: `trapPress`, one-direction combat bars read through
+`maneuverBarred`/`pressBarred`, a `pressStep` round damage, frenzy
+provenance for strength and round damage).
 
 **Politics:** table-pool-swings, justicars, table-referendums,
 referendum-blood, referendum-riders, crusades, fee-stake,

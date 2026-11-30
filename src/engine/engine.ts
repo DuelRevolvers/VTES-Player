@@ -135,6 +135,8 @@ import {
   getMinion,
   getSeat,
   isReady,
+  maneuverBarred,
+  pressBarred,
   mustHunt,
   newCycle,
   standingSeats,
@@ -2889,6 +2891,7 @@ export class VtesEngine implements EngineOps {
             cf.step = "press";
             cf.awaiting = "acting";
             cf.declines = 0;
+            this.enterPressStep(cf);
           }
           return true;
         }
@@ -2909,6 +2912,7 @@ export class VtesEngine implements EngineOps {
             cf.additionalStrikes = { acting: 0, opposing: 0 };
             cf.usedLimitedAddl = { acting: false, opposing: false };
             cf.presses = { acting: 0, opposing: 0 }; // per-round credits
+            cf.pressesContinueOnlyRound = { acting: 0, opposing: 0 };
             cf.usedThisRound = []; // "each round" abilities recharge
             cf.playedThisRound = []; // "one X each round" resets
             cf.handStrikesAggravated = { acting: false, opposing: false };
@@ -4594,6 +4598,14 @@ export class VtesEngine implements EngineOps {
           this.stun(r.source === cf.acting ? cf.opposing : cf.acting);
           break;
         }
+        case "burnCard": {
+          // "Burn this card at the end of combat" (Trap). Total: the card
+          // may have been burned by something else in the meantime.
+          if (this.allEntries().some((e) => e.entry.card.id === r.cardId)) {
+            this.burnPermanent(r.cardId);
+          }
+          break;
+        }
         case "returnStoredBlood": {
           // "Move ALL the blood from this card to the opposing vampire
           // and burn this card" (Morbidity). The card burns either way:
@@ -5244,6 +5256,7 @@ export class VtesEngine implements EngineOps {
         acting: continuePresses(acting) + (riders?.pressContinueOnly ?? 0),
         opposing: continuePresses(opposing),
       },
+      pressesContinueOnlyRound: { acting: 0, opposing: 0 },
       pressesEndOnly: {
         acting: endPresses(acting),
         opposing: endPresses(opposing),
@@ -6305,7 +6318,7 @@ export class VtesEngine implements EngineOps {
    *  docs/equipment-rush-design.md §3 */
   private mandatoryPressOwed(cf: CombatFrame, side: "acting" | "opposing"): boolean {
     if (cf.step !== "press" || cf.round !== 1 || cf.willContinue) return false;
-    if ((cf.moveDisciplines?.[side] ?? null) !== null || cf.restrict[side].press) return false;
+    if ((cf.moveDisciplines?.[side] ?? null) !== null || pressBarred(cf, side, true)) return false;
     if (cf.mandatoryPressSpent?.includes(side)) return false;
     const m = findMinion(this.state, side === "acting" ? cf.acting : cf.opposing);
     const foe = findMinion(this.state, side === "acting" ? cf.opposing : cf.acting);
@@ -6318,6 +6331,93 @@ export class VtesEngine implements EngineOps {
     const cf = this.requireCombat();
     cf.pressesContinueOnly ??= { acting: 0, opposing: 0 };
     cf.pressesContinueOnly[this.sideOf(cf, minion)] += count;
+  }
+
+  /** "…with an optional press only usable to continue combat" on a STRIKE
+   *  (Mighty Grapple superior) — this round only [TOM 19960521].
+   *  docs/commons-design.md §2 */
+  grantRoundContinueOnlyPress(play: CardPlayFrame): void {
+    const cf = this.requireCombat();
+    cf.pressesContinueOnlyRound ??= { acting: 0, opposing: 0 };
+    cf.pressesContinueOnlyRound[this.sideOf(cf, play.minion)] += 1;
+    if (play.minion) this.emit({ type: "PressGranted", minion: play.minion });
+  }
+
+  /**
+   * The press step has just begun (p. 32). Two things happen before anyone
+   * is asked, in this order:
+   *
+   * 1. "…takes 1 unpreventable damage DURING THE PRESS STEP each round"
+   *    (Drawing Out the Beast superior). The step is reached only when both
+   *    combatants are still ready, so "it does not happen if combat ends
+   *    early" [LSJ 20010312] needs no check of its own. Unpreventable, so
+   *    `inflictRoundDamage` resolves it on the spot; if it sends a
+   *    combatant to torpor, `settleCombat`'s readiness check ends combat.
+   * 2. Each Trap with a counter burns one and "provides 1 press to
+   *    continue combat", applied BEFORE any other press [ANK 20200525-1].
+   *    It is a standing press, so either combatant may cancel it with a
+   *    press to end (p. 32) and the ordinary alternation does the rest.
+   *
+   * docs/commons-design.md §2
+   */
+  private enterPressStep(cf: CombatFrame): void {
+    for (const r of cf.roundDamage) {
+      if (r.when === "pressStep") this.inflictRoundDamage(cf, r);
+    }
+    if (!this.combatantReady(cf.acting) || !this.combatantReady(cf.opposing)) return;
+    let provided = 0;
+    for (const id of cf.traps ?? []) {
+      const found = this.allEntries().find((e) => e.entry.card.id === id);
+      if (!found || (found.entry.counters ?? 0) <= 0) continue;
+      this.emit({ type: "CountersChanged", cardId: id, delta: -1 });
+      this.emit({ type: "PressUsed", seat: found.owner.seat, toContinue: true });
+      provided += 1;
+    }
+    if (provided === 0) return;
+    cf.willContinue = true;
+    cf.trapPressesQueued = provided - 1;
+  }
+
+  /** A press to END just cancelled the standing press (p. 32). A second
+   *  Trap's press was waiting behind it — "another press to continue
+   *  cannot be used while one stands" [ANK 20200525-1] — and now stands. */
+  private restandTrapPress(cf: CombatFrame): void {
+    if (cf.willContinue || (cf.trapPressesQueued ?? 0) <= 0) return;
+    cf.trapPressesQueued! -= 1;
+    cf.willContinue = true;
+  }
+
+  /** "Put this card in play with 3 counters … Burn this card at the end of
+   *  combat" (Trap). A seat permanent, not an attachment: the card is the
+   *  press's source, and a minion that cannot use presses can still play
+   *  it [LSJ 20040521]. docs/commons-design.md §2 */
+  putTrapInPlay(play: CardPlayFrame): void {
+    const cf = this.requireCombat();
+    this.putPermanentInPlay({
+      card: play.card,
+      seat: play.seat,
+      attachTo: null,
+      statics: {},
+      tags: [play.card.name],
+      counters: 3,
+    });
+    (cf.traps ??= []).push(play.card.id);
+    this.addAfterCombatRider({ kind: "burnCard", cardId: play.card.id });
+  }
+
+  /** "Each time a card is played this combat, reset the number of counters
+   *  on this card to 3" (Trap). Owner ruling 2026-11-29: a card played by
+   *  the controller of EITHER combatant, and by nobody outside the combat.
+   *  Called at both `CardPlayed` sites. docs/commons-design.md §2 */
+  private noteCardPlayedInCombat(seat: SeatId): void {
+    const cf = this.combatFrame();
+    if (!cf || (seat !== cf.actingSeat && seat !== cf.opposingSeat)) return;
+    for (const id of cf.traps ?? []) {
+      const found = this.allEntries().find((e) => e.entry.card.id === id);
+      if (!found) continue;
+      const delta = 3 - (found.entry.counters ?? 0);
+      if (delta !== 0) this.emit({ type: "CountersChanged", cardId: id, delta });
+    }
   }
 
   applyManeuver(play: CardPlayFrame): void {
@@ -6342,6 +6442,7 @@ export class VtesEngine implements EngineOps {
       toContinue,
     });
     if (toContinue) this.pressToContinueToll(cf, side);
+    else this.restandTrapPress(cf);
   }
 
   /**
@@ -6774,6 +6875,7 @@ export class VtesEngine implements EngineOps {
       minion: bearer.id,
       mode: args.mode,
     });
+    this.noteCardPlayedInCombat(seat.id);
 
     const full = this.priceOf(handler, args.mode, undefined, bearer, bearer.id, seat.id);
     const price = args.halfCost ? { ...full, ...halvedCost(full) } : full;
@@ -8770,16 +8872,26 @@ export class VtesEngine implements EngineOps {
     cf.playCostMods.push(applied);
   }
 
-  /** "This combat, the opposing minion cannot maneuver / press / use
-   *  equipment" (Terror Frenzy) — applied to the side opposite the player. */
+  /** "This combat, the opposing minion cannot maneuver to close range,
+   *  press to continue combat or use equipment" (Terror Frenzy) — applied
+   *  to the side opposite the player. A direction bars that direction
+   *  only; `true` bars the move outright. docs/commons-design.md §2 */
   restrictCombatOpponent(
     play: CardPlayFrame,
-    r: { maneuver: boolean; press: boolean; equipment: boolean },
+    r: {
+      maneuver: boolean | "toClose" | "toLong";
+      press: boolean | "toContinue" | "toEnd";
+      equipment: boolean;
+    },
   ): void {
     const cf = this.requireCombat();
     const opp = this.sideOf(cf, play.minion) === "acting" ? "opposing" : "acting";
-    if (r.maneuver) cf.restrict[opp].maneuver = true;
-    if (r.press) cf.restrict[opp].press = true;
+    if (r.maneuver === true) cf.restrict[opp].maneuver = true;
+    else if (r.maneuver === "toClose") cf.restrict[opp].noManeuverToClose = true;
+    else if (r.maneuver === "toLong") cf.restrict[opp].noManeuverToLong = true;
+    if (r.press === true) cf.restrict[opp].press = true;
+    else if (r.press === "toContinue") cf.restrict[opp].noPressToContinue = true;
+    else if (r.press === "toEnd") cf.restrict[opp].noPressToEnd = true;
     if (r.equipment) cf.restrict[opp].equipment = true;
     // Provenance for Tranquility Shield's cancel clause — §6.
     if (play.isFrenzy && (r.maneuver || r.press || r.equipment)) {
@@ -8923,6 +9035,8 @@ export class VtesEngine implements EngineOps {
       from: this.sideOf(cf, play.minion),
       startRound: cf.round,
     };
+    // Provenance for Tranquility Shield (Drawing Out the Beast superior).
+    if (play.isFrenzy) rider.fromFrenzy = true;
     cf.roundDamage.push(rider);
     // Fire now only if this round has ALREADY reached the rider's moment.
     // A combat card is played in the before-range window, so a
@@ -8959,6 +9073,27 @@ export class VtesEngine implements EngineOps {
     }
     const me = side === "acting" ? cf.acting : cf.opposing;
     cf.playCostMods = cf.playCostMods.filter((m) => !(m.fromFrenzy && m.minionId === me));
+    // Drawing Out the Beast: the strength it gave this vampire, and the
+    // press-step damage it aimed at them (a rider aimed at "opposing" from
+    // the OTHER side is aimed here). docs/commons-design.md §2
+    const gift = cf.frenzyStrength?.[side] ?? 0;
+    if (gift !== 0) {
+      cf.strengthBonus[side] -= gift;
+      cf.frenzyStrength![side] = 0;
+    }
+    cf.roundDamage = cf.roundDamage.filter(
+      (r) => !(r.fromFrenzy && r.targets === "opposing" && r.from !== side),
+    );
+  }
+
+  /** Combat-long strength from a FRENZY card, recorded so Tranquility
+   *  Shield can take it back (Drawing Out the Beast). */
+  addFrenzyStrengthTo(minion: MinionId, amount: number): void {
+    const cf = this.requireCombat();
+    const side = this.sideOf(cf, minion);
+    cf.strengthBonus[side] += amount;
+    cf.frenzyStrength ??= { acting: 0, opposing: 0 };
+    cf.frenzyStrength[side] += amount;
   }
 
   /** "…and can prevent 1 damage" (Obedient Flesh) — a credit spent in the
@@ -11459,7 +11594,7 @@ export class VtesEngine implements EngineOps {
         // below. Card plays are filtered by the mode's own Discipline,
         // where the compiler can see it. docs/aim-design.md §5
         const gated = (cf.moveDisciplines?.[cf.awaiting] ?? null) !== null;
-        if (!gated && cf.step === "range" && !cf.restrict[cf.awaiting].maneuver) {
+        if (!gated && cf.step === "range" && !maneuverBarred(cf, cf.awaiting)) {
           // "1 optional maneuver during that combat" (rush riders), or a
           // close-only credit for this round (Angel's Gift), which is
           // worth nothing once the range is already close.
@@ -11483,7 +11618,11 @@ export class VtesEngine implements EngineOps {
         // "1 optional press, only usable to CONTINUE combat" (Righteous
         // Blade) — a restricted pool that can only ever buy the first of
         // the two options below (docs/weapon-riders-design.md §4).
-        const continueOnly = cf.pressesContinueOnly?.[cf.awaiting] ?? 0;
+        // Mighty Grapple's strike press is the same restriction for one
+        // round only, so it joins the same count.
+        const continueOnly =
+          (cf.pressesContinueOnly?.[cf.awaiting] ?? 0) +
+          (cf.pressesContinueOnlyRound?.[cf.awaiting] ?? 0);
         // "…only usable to END combat" (Qetu): the mirror pool, which can
         // only ever buy the `press:end` option below.
         const endOnly = cf.pressesEndOnly?.[cf.awaiting] ?? 0;
@@ -11491,15 +11630,19 @@ export class VtesEngine implements EngineOps {
         if (
           !gated &&
           cf.step === "press" &&
-          !cf.restrict[cf.awaiting].press &&
           cf.presses[cf.awaiting] + cf.pressesCombat[cf.awaiting] + continueOnly + endOnly + mandatory > 0
         ) {
           // A press credit continues combat — or cancels a press to
-          // continue (p. 32).
+          // continue (p. 32). Each direction can be barred on its own:
+          // "cannot press to continue" (Terror Frenzy), "cannot use presses
+          // to END combat" (Drawing Out the Beast).
           if (!cf.willContinue) {
             // An END-only credit buys nothing here: there is no press to
             // continue for it to cancel yet.
-            if (cf.presses[cf.awaiting] + cf.pressesCombat[cf.awaiting] + continueOnly + mandatory > 0) {
+            if (
+              !pressBarred(cf, cf.awaiting, true) &&
+              cf.presses[cf.awaiting] + cf.pressesCombat[cf.awaiting] + continueOnly + mandatory > 0
+            ) {
               options.push({
                 id: "press:continue",
                 kind: "usePress",
@@ -11507,7 +11650,10 @@ export class VtesEngine implements EngineOps {
                 toContinue: true,
               });
             }
-          } else if (cf.presses[cf.awaiting] + cf.pressesCombat[cf.awaiting] + endOnly > 0) {
+          } else if (
+            !pressBarred(cf, cf.awaiting, false) &&
+            cf.presses[cf.awaiting] + cf.pressesCombat[cf.awaiting] + endOnly > 0
+          ) {
             options.push({
               id: "press:end",
               kind: "usePress",
@@ -12259,11 +12405,15 @@ export class VtesEngine implements EngineOps {
         // rule, docs/weapon-riders-design.md §4). Then round credits,
         // then per-combat ones (retainer statics).
         const restricted = top.pressesContinueOnly;
+        const restrictedRound = top.pressesContinueOnlyRound;
         const endOnly = top.pressesEndOnly;
         // The Chainsaw's press is the most restricted of all — one round,
-        // one direction — so an owed one is spent before any other.
+        // one direction — so an owed one is spent before any other. Mighty
+        // Grapple's is one round and one direction too, but optional.
         if (option.toContinue && this.mandatoryPressOwed(top, side)) {
           (top.mandatoryPressSpent ??= []).push(side);
+        } else if (option.toContinue && restrictedRound && restrictedRound[side] > 0) {
+          restrictedRound[side] -= 1;
         } else if (option.toContinue && restricted && restricted[side] > 0) restricted[side] -= 1;
         else if (!option.toContinue && endOnly && endOnly[side] > 0) endOnly[side] -= 1;
         else if (top.presses[side] > 0) top.presses[side] -= 1;
@@ -12277,6 +12427,7 @@ export class VtesEngine implements EngineOps {
           toContinue: option.toContinue,
         });
         if (option.toContinue) this.pressToContinueToll(top, side);
+        else this.restandTrapPress(top);
         return;
       }
     }
@@ -12448,6 +12599,8 @@ export class VtesEngine implements EngineOps {
           } else {
             cf.step = "endOfRound";
             cf.cycle = newCycle(cf.cycle.order);
+            // A Trap press still waiting is spent with the step.
+            cf.trapPressesQueued = 0;
           }
         }
         return;
@@ -13364,6 +13517,7 @@ export class VtesEngine implements EngineOps {
       minion: option.minion,
       mode: option.mode,
     });
+    this.noteCardPlayedInCombat(seat.id);
     // "Burn this card if it has no cards on it" — after the play is on
     // record, and whatever becomes of the card: it was played, so the
     // store lost it even if the play is cancelled.

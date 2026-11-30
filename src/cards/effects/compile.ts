@@ -37,6 +37,8 @@ import type {
   WindowId,
 } from "../../engine/index.ts";
 import {
+  maneuverBarred,
+  pressBarred,
   actionCardTypes,
   actionRequiresClans,
   receivedVictoryPointSinceLastTurn,
@@ -229,6 +231,7 @@ function rulesHold(
       case "oncePerActionAtSuperior":
       case "onlyAfterFirstRound":
       case "onlyFirstRound":
+      case "onlyVsVampire":
       case "onlyIfMoreBloodThanFoe":
       case "afterBlockResolution":
         break; // per-minion / combat rules, checked elsewhere
@@ -3070,6 +3073,9 @@ function combatWindowFor(mode: CardMode): WindowId | null {
       case "autoPreventAfterFirst":
       case "frenzyShield":
       case "combatBloodStore":
+      // "Only usable before range is determined during the first round"
+      // (Trap). docs/commons-design.md §2
+      case "trapPress":
         return "combat.beforeRange";
       // "…and if another round of combat starts" — a press rider, played at
       // the press step with the press itself (§4).
@@ -3387,6 +3393,12 @@ function compileCombatCard(spec: CardSpec): CardHandler {
         // window did nothing at all. docs/thrown-objects-design.md §3
         if (mode.usable?.includes("onlyAfterFirstRound") && cf.round <= 1) continue;
         if (mode.usable?.includes("onlyFirstRound") && cf.round > 1) continue;
+        // "…OPPOSING VAMPIRE gets +1 strength" (Drawing Out the Beast): not
+        // against an ally (owner ruling 2026-11-29).
+        if (mode.usable?.includes("onlyVsVampire")) {
+          const foe = findMinion(ctx.state, side === "acting" ? cf.opposing : cf.acting);
+          if (!foe || foe.kind !== "vampire") continue;
+        }
         // "Only usable if this vampire has MORE BLOOD than the opposing
         // vampire" (Mercy for the Weak) — strictly more, and only against a
         // VAMPIRE: an ally has life, not blood, so the comparison has no
@@ -3620,8 +3632,9 @@ function compileCombatCard(spec: CardSpec): CardHandler {
           }
           case "combat.range": {
             if (cf.awaiting !== side) continue;
-            // "The opposing minion cannot maneuver" (Terror Frenzy).
-            if (cf.restrict[side].maneuver) continue;
+            // "The opposing minion cannot maneuver to close range" (Terror
+            // Frenzy), "…to long range" (Drawing Out the Beast).
+            if (maneuverBarred(cf, side)) continue;
             // "…may use maneuvers only if they REQUIRE Obfuscate, Blood
             // Sorcery or Flight this action" (Target Leg). §5
             if (!modeRequiresOneOf(mode, cf.moveDisciplines?.[side])) continue;
@@ -3641,17 +3654,19 @@ function compileCombatCard(spec: CardSpec): CardHandler {
           }
           case "combat.press": {
             if (cf.awaiting !== side) continue;
-            if (cf.restrict[side].press) continue; // "cannot press to continue"
             // "…or presses only if they require …" (Target Leg). §5
             if (!modeRequiresOneOf(mode, cf.moveDisciplines?.[side])) continue;
             const press = mode.effects.find((e) => e.kind === "press");
             if (!press || press.kind !== "press") continue;
+            // "Cannot press to continue" (Terror Frenzy) and "cannot use
+            // presses to end combat" (Drawing Out the Beast) bar one
+            // direction each.
             if (!cf.willContinue) {
               // "Only usable to END combat" (Open Grate) — nothing to end
               // while no press is standing, so it is not offered here.
-              if (press.endOnly) continue;
+              if (press.endOnly || pressBarred(cf, side, true)) continue;
               options.push(makeOption(spec, card, m, mode, { press: "continue" }));
-            } else if (!press.continueOnly) {
+            } else if (!press.continueOnly && !pressBarred(cf, side, false)) {
               // Cancel the standing press to continue (p. 32).
               options.push(makeOption(spec, card, m, mode, { press: "cancel" }));
             }
@@ -3960,6 +3975,11 @@ function compileCombatCard(spec: CardSpec): CardHandler {
             // docs/thrown-objects-design.md §3
             if (e.riders?.press) {
               for (let i = 0; i < e.riders.press; i++) ops.grantPress(play);
+            }
+            // "…with an optional press ONLY USABLE TO CONTINUE combat"
+            // (Mighty Grapple superior) — the same round, one direction.
+            for (let i = 0; i < (e.riders?.pressContinueOnly ?? 0); i++) {
+              ops.grantRoundContinueOnlyPress(play);
             }
             break;
           case "strikeCombatEnds":
@@ -4304,6 +4324,9 @@ function compileCombatCard(spec: CardSpec): CardHandler {
             if (bearer && e.torporTarget) ops.sendToTorpor(bearer);
             break;
           }
+          case "trapPress":
+            ops.putTrapInPlay(play);
+            break;
           case "combatBloodStore":
             ops.storeCombatBlood(play, Number(play.params["x"] ?? "0"));
             break;
@@ -4488,6 +4511,9 @@ function compileCombatCard(spec: CardSpec): CardHandler {
             if (cfNow?.kind !== "combat") break;
             const foe = cfNow.acting === play.minion ? cfNow.opposing : cfNow.acting;
             if (e.scope === "round") ops.addRoundStrengthTo(foe, e.amount);
+            // A frenzy card's strength is recorded, so Tranquility Shield
+            // can take it back (Drawing Out the Beast).
+            else if (spec.frenzy) ops.addFrenzyStrengthTo(foe, e.amount);
             else ops.addCombatStrengthTo(foe, e.amount);
             break;
           }
@@ -8431,6 +8457,9 @@ function addWeaponAbilities(spec: CardSpec, handler: CardHandler): void {
       const maneuverLimit = w.maneuversPerCombat ?? (w.maneuverPerCombat ? 1 : 0);
       if (maneuverLimit > 0 && ctx.window === "combat.range") {
         if (cf.awaiting !== side) return [];
+        // A weapon's maneuver is a maneuver: a bar on the direction applies
+        // to it as to any other (Terror Frenzy, Drawing Out the Beast).
+        if (maneuverBarred(cf, side)) return [];
         // One weapon per side, but that weapon may have more than one.
         const spentByThis = cf.weaponManeuversUsed?.[entry.card.id] ?? 0;
         const sideSlot = cf.usedWeaponManeuver[side];

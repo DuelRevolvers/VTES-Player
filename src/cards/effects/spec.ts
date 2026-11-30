@@ -804,12 +804,22 @@ export type EffectPrimitive =
       riders?: {
         maneuver?: number;
         press?: number;
+        /** "…with an optional press ONLY USABLE TO CONTINUE combat" (Mighty
+         *  Grapple superior) — this round only, like `press`.
+         *  docs/commons-design.md §2 */
+        pressContinueOnly?: number;
         /** "Damage from this strike cannot be prevented by cards
          *  requiring Fortitude [for]" — KRCG abbreviations.
          *  docs/discipline-filtered-design.md §3 */
         noPreventBy?: string[];
       };
     }
+  /** "Put this card in play with 3 counters. Each time a card is played
+   *  this combat, reset the number of counters on this card to 3. During
+   *  the press step of each round this combat, this Trap automatically
+   *  burns 1 counter from itself to provide 1 press to continue combat"
+   *  (Trap). docs/commons-design.md §2 */
+  | { kind: "trapPress" }
   /** "Choose a weapon possessed by the opposing minion. Strike: X damage,
    *  where X is THE POOL COST OF THE CHOSEN WEAPON" (Up Yours!) — the
    *  first strike whose size is printed on somebody else's card. The
@@ -1345,9 +1355,18 @@ export type EffectPrimitive =
        *  docs/ledger-closeout.md §3 */
       forcedDodge?: boolean;
     }
-  /** "This combat, the opposing minion cannot maneuver / press / use
-   *  equipment" (Terror Frenzy) — set on the opposing side, before range. */
-  | { kind: "restrictOpponent"; maneuver?: boolean; press?: boolean; equipment?: boolean }
+  /** "This combat, the opposing minion cannot maneuver TO CLOSE RANGE,
+   *  press TO CONTINUE combat or use equipment" (Terror Frenzy) — set on
+   *  the opposing side, before range. A direction bars that direction
+   *  only; `true` bars the move outright. Terror Frenzy was built with
+   *  `true` for both until 0.11.84, which barred the moves the card leaves
+   *  open (docs/commons-design.md §2). */
+  | {
+      kind: "restrictOpponent";
+      maneuver?: boolean | "toClose" | "toLong";
+      press?: boolean | "toContinue" | "toEnd";
+      equipment?: boolean;
+    }
   /** "Damage from this vampire's hand strikes is aggravated this round"
    *  (Claws of the Dead, Wolf Claws) — before strikes. */
   /**
@@ -1674,7 +1693,9 @@ export type EffectPrimitive =
       targets: "opposing" | "both";
       /** "1R" — applies at any range, like a ranged strike (p. 30). */
       ranged: boolean;
-      when: "beforeRange" | "strikeResolution";
+      /** `pressStep`: "…takes 1 unpreventable damage DURING THE PRESS
+       *  STEP each round" (Drawing Out the Beast superior). */
+      when: "beforeRange" | "strikeResolution" | "pressStep";
       /** "…and each retainer on them" (Weather Control). */
       retainers?: boolean;
       unpreventable?: boolean;
@@ -2491,6 +2512,10 @@ export type UsabilityRule =
   | "onlyAfterFirstRound"
   /** Combat card mode only usable during the first round (Terror Frenzy). */
   | "onlyFirstRound"
+  /** "…OPPOSING VAMPIRE gets +1 strength" (Drawing Out the Beast) — not
+   *  usable when the opposing minion is an ally (owner ruling 2026-11-29).
+   *  docs/commons-design.md §2 */
+  | "onlyVsVampire"
   /** "Only usable at the end of a round during which this vampire
    *  successfully INFLICTED MORE DAMAGE than the opposing vampire"
    *  (Disarm). Read off `CombatFrame.damageTakenThisRound`, which is

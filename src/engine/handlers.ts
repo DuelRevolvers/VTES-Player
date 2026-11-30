@@ -247,12 +247,26 @@ export interface EngineOps {
   /** "Prevent all damage from the opposing minion's strikes this round"
    *  (Rolling with the Punches superior). */
   preventAllFromOpponentThisRound(play: CardPlayFrame): void;
-  /** "This combat, the opposing minion cannot maneuver / press / use
-   *  equipment" (Terror Frenzy). */
+  /** "This combat, the opposing minion cannot maneuver to close range /
+   *  press to continue / use equipment" (Terror Frenzy). A direction bars
+   *  only that direction (Drawing Out the Beast). */
   restrictCombatOpponent(
     play: CardPlayFrame,
-    r: { maneuver: boolean; press: boolean; equipment: boolean },
+    r: {
+      maneuver: boolean | "toClose" | "toLong";
+      press: boolean | "toContinue" | "toEnd";
+      equipment: boolean;
+    },
   ): void;
+  /** "Put this card in play with 3 counters … burn this card at the end
+   *  of combat" (Trap). docs/commons-design.md §2 */
+  putTrapInPlay(play: CardPlayFrame): void;
+  /** Combat-long strength from a FRENZY card, with provenance for
+   *  Tranquility Shield (Drawing Out the Beast). */
+  addFrenzyStrengthTo(minion: MinionId, amount: number): void;
+  /** "…with an optional press only usable to continue combat" on a
+   *  strike, this round only (Mighty Grapple superior). */
+  grantRoundContinueOnlyPress(play: CardPlayFrame): void;
   /** Grant N additional strikes this round (Blur etc.); a "(limited)"
    *  source consumes the one-per-round allowance (p. 32). */
   grantAdditionalStrike(play: CardPlayFrame, count: number, limited: boolean): void;

@@ -586,6 +586,7 @@ describe("frenzy classification (docs/round-recurring-combat-design.md §6)", ()
     // docs/last-buildable-design.md §3
     const combatFrenzy = frenzy.filter((s) => s.cardType === "combat");
     expect(combatFrenzy.map((s) => s.name).sort()).toEqual([
+      "Drawing Out the Beast",
       "Rage of Apedemak",
       "Terror Frenzy",
     ]);
@@ -608,6 +609,10 @@ describe("frenzy classification (docs/round-recurring-combat-design.md §6)", ()
     // Rage of Apedemak buffs its own player.
     expect(target("Rage of Apedemak", "basic")).toBe("acting");
     expect(target("Rage of Apedemak", "superior")).toBe("acting");
+    // Drawing Out the Beast is used ON the opposing vampire in both modes:
+    // the strength, the bars and the press-step damage are all theirs.
+    expect(target("Drawing Out the Beast", "basic")).toBe("opposing");
+    expect(target("Drawing Out the Beast", "superior")).toBe("opposing");
   });
 });
 
