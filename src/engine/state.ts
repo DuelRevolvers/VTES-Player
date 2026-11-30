@@ -2972,6 +2972,9 @@ export type AfterCombatRider =
    *  exists for — so the blood is simply gone and the card still burns.
    *  docs/combat-attachments-design.md §6 */
   | { kind: "returnStoredBlood"; cardId: CardInstanceId; to: MinionId }
+  /** "Burn this card at the end of combat" (Trap) — a card put in play by
+   *  a combat card, with nothing to hand back. docs/commons-design.md §2 */
+  | { kind: "burnCard"; cardId: CardInstanceId }
   /** "At the end of that combat, if <who is still standing>, <payoff>" —
    *  a rider a RUSH ACTION installs on the combat it starts (Abuse of
    *  Power, Pillars Fall, Hunting the Beast). Condition and payoff travel
@@ -3165,7 +3168,11 @@ export interface CombatRoundDamageRider {
   ranged: boolean;
   /** "during normal strike resolution" (Carrion Crows) vs "before range
    *  is determined each round" (Weather Control). */
-  when: "beforeRange" | "strikeResolution";
+  when: "beforeRange" | "strikeResolution" | "pressStep";
+  /** Installed by a FRENZY card (Drawing Out the Beast superior), so
+   *  Tranquility Shield's "cancel the effects of frenzy cards already used
+   *  on this vampire" removes it. docs/commons-design.md §2 */
+  fromFrenzy?: boolean;
   /** "…and each retainer on them" — retainer life is burned directly,
    *  since `PendingDamage.minion` is a MinionId and a retainer is not a
    *  minion. Honest only because such damage is unpreventable. */
@@ -3644,6 +3651,12 @@ export interface CombatFrame {
    *  by the same "most restricted credit first" rule.
    *  docs/mummies-design.md §1 */
   pressesEndOnly?: { acting: number; opposing: number };
+  /** "…with an optional press ONLY USABLE TO CONTINUE combat" from a STRIKE
+   *  (Mighty Grapple superior): continue-only like `pressesContinueOnly`,
+   *  round-scoped like `presses` — "the optional press can only be used
+   *  during the current round" [TOM 19960521]. Spent before any other
+   *  continue credit. docs/commons-design.md §2 */
+  pressesContinueOnlyRound?: { acting: number; opposing: number };
   /** "Strikes that are not hand strikes cannot be used this round (BY
    *  EITHER COMBATANT)" (Immortal Grapple) — a single boolean rather
    *  than the usual per-side pair, because reaching both combatants is
@@ -3779,6 +3792,21 @@ export interface CombatFrame {
    *  plus `PlayCostMod.fromFrenzy` is everything a frenzy card in the V5
    *  pool can aim at the other combatant. */
   frenzyRestrict: { acting: boolean; opposing: boolean };
+  /** Combat-long strength a FRENZY card gave this side (Drawing Out the
+   *  Beast's "+1 strength" on the opposing vampire) — the third kind of
+   *  provenance beside `frenzyRestrict` and `PlayCostMod.fromFrenzy`, so
+   *  Tranquility Shield takes back exactly that much.
+   *  docs/commons-design.md §2 */
+  frenzyStrength?: { acting: number; opposing: number };
+  /** The Traps in play for THIS combat. Each burns 1 counter in every
+   *  press step to provide a press to continue, goes back to 3 whenever a
+   *  combatant's controller plays a card, and burns when combat ends.
+   *  docs/commons-design.md §2 */
+  traps?: CardInstanceId[];
+  /** Trap presses provided this press step but not yet standing: "another
+   *  press to continue cannot be used while one stands" [ANK 20200525-1],
+   *  so a second Trap's press waits until the first is cancelled. */
+  trapPressesQueued?: number;
   /** Card instances whose "each round of combat" ability was used this
    *  round (War Ghoul's prevention) — cleared when a new round begins. */
   usedThisRound: CardInstanceId[];
@@ -3808,8 +3836,8 @@ export interface CombatFrame {
   /** "This combat, the opposing minion cannot maneuver / press / use
    *  equipment" (Terror Frenzy) — per-side combat restrictions. */
   restrict: {
-    acting: { maneuver: boolean; press: boolean; equipment: boolean };
-    opposing: { maneuver: boolean; press: boolean; equipment: boolean };
+    acting: CombatRestrict;
+    opposing: CombatRestrict;
   };
   /** "The opposing vampire's strikes with weapons inflict no damage this
    *  round" (Blood Fury, Blood Rage, Soul Burn) — keyed by the STRIKING
@@ -4559,6 +4587,44 @@ export function findUncontrolled(
   );
   if (!entry) throw new Error(`no uncontrolled vampire ${minionId} for ${seatId}`);
   return entry;
+}
+
+/** One side's combat-long bars. The three booleans bar a move outright;
+ *  the optional four bar ONE DIRECTION, which is what a card that prints a
+ *  direction means: "cannot maneuver to close range, press to continue
+ *  combat" (Terror Frenzy), "cannot use maneuvers to maneuver to long
+ *  range, cannot use presses to end combat" (Drawing Out the Beast). Read
+ *  only through `maneuverBarred` and `pressBarred`.
+ *  docs/commons-design.md §2 */
+export interface CombatRestrict {
+  maneuver: boolean;
+  press: boolean;
+  equipment: boolean;
+  noManeuverToClose?: boolean;
+  noManeuverToLong?: boolean;
+  noPressToContinue?: boolean;
+  noPressToEnd?: boolean;
+}
+
+/** Is `side` barred from maneuvering NOW? A maneuver always flips the
+ *  range (p. 29), so its direction is the current range's opposite. The
+ *  one question every maneuver source asks: a credit, a card, a weapon. */
+export function maneuverBarred(cf: CombatFrame, side: "acting" | "opposing"): boolean {
+  const r = cf.restrict[side];
+  if (r.maneuver) return true;
+  return cf.range === "close" ? !!r.noManeuverToLong : !!r.noManeuverToClose;
+}
+
+/** Is `side` barred from pressing in this direction? `toContinue` false is
+ *  a press to END, which only ever cancels a standing press (p. 32). */
+export function pressBarred(
+  cf: CombatFrame,
+  side: "acting" | "opposing",
+  toContinue: boolean,
+): boolean {
+  const r = cf.restrict[side];
+  if (r.press) return true;
+  return toContinue ? !!r.noPressToContinue : !!r.noPressToEnd;
 }
 
 export function isReady(m: MinionState): boolean {

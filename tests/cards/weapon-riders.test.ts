@@ -247,7 +247,8 @@ describe("Sword of the Archangel (102261)", () => {
         .filter(([, h]) => (h.cardKeywords?.() ?? []).includes(kw))
         .map(([n]) => n)
         .sort();
-    expect(named("grapple")).toEqual(["Immortal Grapple"]);
+    // Wave 123 added Mighty Grapple (docs/commons-design.md §2).
+    expect(named("grapple")).toEqual(["Immortal Grapple", "Mighty Grapple"]);
     // Wave 17 took the aim family from one card to four; Target Retainer
     // is the fifth and is not in the pool yet (docs/aim-design.md §7).
     expect(named("aim")).toEqual(["Target Hand", "Target Head", "Target Leg", "Target Vitals"]);

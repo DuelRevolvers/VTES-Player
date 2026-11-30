@@ -284,6 +284,10 @@ function fourSeatGame(seed: number): GameState {
     // Frenzy gate.
     "Rage of Apedemak",
     "Terror Frenzy",
+    // Wave 123 — the press step (docs/commons-design.md §2).
+    "Drawing Out the Beast",
+    "Trap",
+    "Mighty Grapple",
     // Counter one-offs.
     "Dreams of the Sphinx",
     "Powerbase: Madrid",

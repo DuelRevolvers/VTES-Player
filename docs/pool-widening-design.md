@@ -1006,6 +1006,31 @@ than the 1,130 in the table above; the difference is 3 Conviction cards
 a slightly different discipline test. Re-derive it rather than trusting
 either number.
 
+### Wave 123 — the press step (3 library), 2026-11-29, 0.11.84
+
+`docs/commons-design.md` §2, the first commons wave. Trap, Drawing Out the
+Beast and Mighty Grapple. No clan opening. Library 947, crypt 271, total
+1,218.
+
+- **New mechanics:** a press that a card in play provides on its own at
+  the start of each press step (`trapPress`, `enterPressStep`, a queue for
+  a second Trap's press, and `noteCardPlayedInCombat` at both `CardPlayed`
+  sites); one-direction combat bars (`CombatRestrict`, read only through
+  `maneuverBarred` and `pressBarred`); a `pressStep` timing for
+  `roundDamage`; a round-scoped continue-only press from a strike
+  (`riders.pressContinueOnly`); `onlyVsVampire`; frenzy provenance for
+  strength and round damage, so Tranquility Shield takes them back.
+- **Found and fixed: Terror Frenzy was too strong.** The card prints
+  "cannot maneuver to close range, press to continue combat". It was built
+  as full bars, so it also took away the opponent's maneuver to long range
+  and press to end. No test caught it, because no test gave the opponent a
+  maneuver or a press. It now bars one direction each, and its new tests
+  cover both directions.
+- **Found and closed, latent: weapon maneuvers ignored maneuver bars.**
+  Only the equipment bar reached them. No card could show it, because the
+  one card with a maneuver bar also barred equipment. They now ask
+  `maneuverBarred` like every other maneuver.
+
 ### Wave 122 — Keepers of Tradition titles (2 vampires + 2 library), 2026-11-25
 
 `docs/keepers-of-tradition-design.md` §3, bundle A's last wave. No clan

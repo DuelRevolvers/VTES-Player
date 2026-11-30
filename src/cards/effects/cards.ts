@@ -7,7 +7,7 @@
  */
 
 import type { ActionFrame, CardHandler, CardInstanceId, CardPlayFrame, ChoiceFrame, ConditionalStatic, MinionId, EngineOps, GameState, HandlerRegistry, LegalOption, MinionState, PermanentInPlay, PermanentStatics, PlayContext, PlayCostCardType, SeatId, VampireTitle } from "../../engine/index.ts";
-import { blockEligibleSeats, blockWouldSucceed, bleedAnnounceTax, bleedBarred, canReact, mayAttemptBlock, canAct, isMinionCardPlay, playCostFor, canGainBlood, capacityOf, CITY_TITLES, disciplinesOf, handSizeOf, minionHasTag, currentBleed, currentIntercept, currentStealth, findMinion, getMinion, getSeat, hasVoice, isReady, playOptionId, predatorOf, preyOf, referendumOpenToPlay, untargetableBy, vampireMayVote, vampireVotes, equipmentMovable } from "../../engine/index.ts";
+import { blockEligibleSeats, blockWouldSucceed, bleedAnnounceTax, bleedBarred, canReact, mayAttemptBlock, canAct, isMinionCardPlay, playCostFor, canGainBlood, capacityOf, CITY_TITLES, disciplinesOf, handSizeOf, minionHasTag, currentBleed, currentIntercept, currentStealth, findMinion, getMinion, getSeat, hasVoice, isReady, maneuverBarred, playOptionId, predatorOf, preyOf, referendumOpenToPlay, untargetableBy, vampireMayVote, vampireVotes, equipmentMovable } from "../../engine/index.ts";
 import {
   allocToParams,
   applyReferendumRiders,
@@ -6620,7 +6620,14 @@ export const cardSpecs: CardSpec[] = [
         level: "basic",
         discipline: "ani",
         usable: ["onlyFirstRound"],
-        effects: [{ kind: "restrictOpponent", maneuver: true, press: true, equipment: true }],
+        // "…cannot maneuver TO CLOSE RANGE, press TO CONTINUE combat or use
+        // equipment" — one direction each. Built as full bars until
+        // 0.11.84, which also took the opponent's maneuver to long range
+        // and press to end, both of which the card leaves open.
+        // docs/commons-design.md §2
+        effects: [
+          { kind: "restrictOpponent", maneuver: "toClose", press: "toContinue", equipment: true },
+        ],
       },
       {
         // "[ANI] This combat, combat cards cost the opposing vampire +1
@@ -6634,6 +6641,108 @@ export const cardSpecs: CardSpec[] = [
           {
             kind: "combatCostModOnOpponent",
             mod: { amount: 1, pays: "blood", cardTypes: ["combat"] },
+          },
+        ],
+      },
+    ],
+  },
+  {
+    // "Only usable before range is determined on the first round. Frenzy.
+    //  [ani] During this combat, opposing vampire gets +1 strength, but he
+    //  or she cannot use maneuvers to maneuver to long range, cannot use
+    //  presses to end combat and cannot use equipment. A vampire may play
+    //  only one Drawing Out the Beast each combat.
+    //  [ANI] As above, and the opposing vampire takes 1 unpreventable damage
+    //  during the press step each round."
+    // Terror Frenzy's mirror: the same three bars, the other direction.
+    // Not usable against an ally (owner ruling 2026-11-29). The superior
+    // damage is environmental [RTR 19970630] and does not happen if combat
+    // ends early [LSJ 20010312]. docs/commons-design.md §2
+    krcgId: 100585,
+    name: "Drawing Out the Beast",
+    cardType: "combat",
+    bloodCost: 0,
+    frenzy: true,
+    combatLimit: "combat",
+    usable: [],
+    modes: [
+      {
+        level: "basic",
+        discipline: "ani",
+        usable: ["onlyFirstRound", "onlyVsVampire"],
+        effects: [
+          { kind: "opposingStrength", amount: 1, scope: "combat" },
+          { kind: "restrictOpponent", maneuver: "toLong", press: "toEnd", equipment: true },
+        ],
+      },
+      {
+        level: "superior",
+        discipline: "ani",
+        usable: ["onlyFirstRound", "onlyVsVampire"],
+        effects: [
+          { kind: "opposingStrength", amount: 1, scope: "combat" },
+          { kind: "restrictOpponent", maneuver: "toLong", press: "toEnd", equipment: true },
+          {
+            kind: "roundDamage",
+            amount: 1,
+            targets: "opposing",
+            ranged: true,
+            when: "pressStep",
+            unpreventable: true,
+          },
+        ],
+      },
+    ],
+  },
+  {
+    // "Only usable before range is determined during the first round of
+    //  combat. Put this card in play with 3 counters. Each time a card is
+    //  played this combat, reset the number of counters on this card to 3.
+    //  During the press step of each round this combat, this Trap
+    //  automatically burns 1 counter from itself to provide 1 press to
+    //  continue combat (either combatant can press to end combat). Burn
+    //  this card at the end of combat."
+    // "A card is played" counts only cards played by a combatant's
+    // controller (owner ruling 2026-11-29). docs/commons-design.md §2
+    krcgId: 102012,
+    name: "Trap",
+    cardType: "combat",
+    bloodCost: 0,
+    usable: [],
+    modes: [
+      {
+        level: "basic",
+        discipline: null,
+        usable: ["onlyFirstRound"],
+        effects: [{ kind: "trapPress" }],
+      },
+    ],
+  },
+  {
+    // "Grapple.
+    //  [pot] Press, only usable to continue combat.
+    //  [POT] Strike: hand strike or use a melee weapon strike. This strike
+    //  is at +1 damage, with an optional press only usable to continue
+    //  combat."
+    // The press is usable this round only [TOM 19960521].
+    // docs/commons-design.md §2
+    krcgId: 101209,
+    name: "Mighty Grapple",
+    cardType: "combat",
+    bloodCost: 0,
+    keywords: ["grapple"],
+    usable: [],
+    modes: [
+      { level: "basic", discipline: "pot", effects: [{ kind: "press", continueOnly: true }] },
+      {
+        level: "superior",
+        discipline: "pot",
+        effects: [
+          {
+            kind: "strikeHandBonus",
+            bonus: 1,
+            orMeleeWeapon: true,
+            riders: { pressContinueOnly: 1 },
           },
         ],
       },
@@ -24020,6 +24129,9 @@ const magnum44: CardHandler = {
     if (cf.restrict[side].equipment) return [];
     if (ctx.window === "combat.range") {
       if (cf.awaiting !== side) return [];
+      // A bar on the maneuver's direction (Drawing Out the Beast) covers
+      // the gun's maneuver as it covers every other.
+      if (maneuverBarred(cf, side)) return [];
       if (cf.usedWeaponManeuver[side] !== null) return [];
       return [
         {

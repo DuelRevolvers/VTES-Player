@@ -1,5 +1,5 @@
 {
- "fetchedAt": "2026-11-25T22:49:08.810Z",
+ "fetchedAt": "2026-11-30T00:59:52.002Z",
  "pool": [
   "Fifth Edition",
   "Fifth Edition (Anarch)",
@@ -4974,6 +4974,36 @@
      "Jyhad",
      "Vampire: The Eternal Struggle",
      "Camarilla Edition",
+     "Third Edition"
+    ]
+   },
+   "supported": true
+  },
+  "100585": {
+   "card": {
+    "kind": "library",
+    "id": 100585,
+    "name": "Drawing Out the Beast",
+    "types": [
+     "Combat"
+    ],
+    "clans": [],
+    "disciplines": [
+     "ani"
+    ],
+    "poolCost": null,
+    "bloodCost": null,
+    "cardText": "Only usable before range is determined on the first round. Frenzy.\n[ani] During this combat, opposing vampire gets +1 strength, but he or she cannot use maneuvers to maneuver to long range, cannot use presses to end combat and cannot use equipment. A vampire may play only one Drawing Out the Beast each combat.\n[ANI] As above, and the opposing vampire takes 1 unpreventable damage during the press step each round.",
+    "burnOption": false,
+    "image": "https://static.krcg.org/card/drawingoutthebeast.jpg",
+    "sets": [
+     "Jyhad",
+     "Vampire: The Eternal Struggle",
+     "Sabbat War",
+     "Final Nights",
+     "Camarilla Edition",
+     "Anarchs",
+     "Black Hand",
      "Third Edition"
     ]
    },
@@ -10317,6 +10347,35 @@
     "image": "https://static.krcg.org/card/mercyfortheweak.jpg",
     "sets": [
      "Ancient Hearts"
+    ]
+   },
+   "supported": true
+  },
+  "101209": {
+   "card": {
+    "kind": "library",
+    "id": 101209,
+    "name": "Mighty Grapple",
+    "types": [
+     "Combat"
+    ],
+    "clans": [],
+    "disciplines": [
+     "pot"
+    ],
+    "poolCost": null,
+    "bloodCost": null,
+    "cardText": "Grapple.\n[pot] Press, only usable to continue combat.\n[POT] Strike: hand strike or use a melee weapon strike. This strike is at +1 damage, with an optional press only usable to continue combat.",
+    "burnOption": false,
+    "image": "https://static.krcg.org/card/mightygrapple.jpg",
+    "sets": [
+     "Jyhad",
+     "Vampire: The Eternal Struggle",
+     "Sabbat War",
+     "Camarilla Edition",
+     "Black Hand",
+     "Kindred Most Wanted",
+     "Third Edition"
     ]
    },
    "supported": true
@@ -17017,6 +17076,36 @@
      "Sabbat",
      "Sabbat War",
      "Third Edition"
+    ]
+   },
+   "supported": true
+  },
+  "102012": {
+   "card": {
+    "kind": "library",
+    "id": 102012,
+    "name": "Trap",
+    "types": [
+     "Combat"
+    ],
+    "clans": [],
+    "disciplines": [],
+    "poolCost": null,
+    "bloodCost": null,
+    "cardText": "Only usable before range is determined during the first round of combat.\nPut this card in play with 3 counters. Each time a card is played this combat, reset the number of counters on this card to 3. During the press step of each round this combat, this Trap automatically burns 1 counter from itself to provide 1 press to continue combat (either combatant can press to end combat). Burn this card at the end of combat.",
+    "burnOption": false,
+    "image": "https://static.krcg.org/card/trap.jpg",
+    "sets": [
+     "Jyhad",
+     "Vampire: The Eternal Struggle",
+     "Sabbat",
+     "Sabbat War",
+     "Final Nights",
+     "Camarilla Edition",
+     "Anarchs",
+     "Legacies of Blood",
+     "Third Edition",
+     "Sabbat Preconstructed"
     ]
    },
    "supported": true
