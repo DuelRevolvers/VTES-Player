@@ -153,6 +153,8 @@ export const CLANS: string[] = [
   // Wave 115 opened its groups 4–5 (config/crypt-groups.json).
   "Toreador antitribu",
   "Tremere",
+  // Bundle B opened its groups 2–4 (0.11.88, config/crypt-groups.json).
+  "Tremere antitribu",
   "Tzimisce",
   "Ventrue",
 ];
@@ -170,7 +172,9 @@ export const CLANS: string[] = [
  * card in the pool yet REQUIRES. So the vampires' set is this list and the
  * library's is a subset of it, asserted in
  * `tests/cards/burn-the-equipment.test.ts` so a widening cannot drift it.
- * Wave 121's Johannes Castelein brought Dementation the same way.
+ * Wave 121's Johannes Castelein brought Dementation the same way, and
+ * opening Tremere antitribu (0.11.88) brought Obtenebration with Elena
+ * Mendoza Vasquez and Kij Dansky.
  * docs/burn-the-equipment-design.md §3, docs/first-blood-tremere-design.md §4,
  * docs/keepers-of-tradition-design.md §0 item 2
  */
@@ -184,6 +188,7 @@ export const DISCIPLINES: string[] = [
   "for",
   "obf",
   "obl",
+  "obt",
   "pot",
   "pre",
   "pro",

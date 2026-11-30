@@ -44,8 +44,9 @@ contradicts the rulebook, card text wins** (the Golden Rule, p. 16).
   2026-11-08 — a bare group list opened every clan at once). Open today:
   **Toreador antitribu groups 4–5** (wave 115), **Nosferatu groups
   4–5** (wave 116), **Ventrue groups 4–5** (wave 117), **Tremere
-  groups 4–5** (wave 118) and **Toreador groups 4–5** (wave 119). Ask
-  before opening each.
+  groups 4–5** (wave 118), **Toreador groups 4–5** (wave 119) and
+  **Tremere antitribu groups 2–4** (0.11.88, for Bundle B; 13 whole
+  vampires so far). Ask before opening each.
 - **Widening is a PIPELINE, not a switch** (`docs/pool-widening-design.md`).
   Opening a group admits only vampires that are already whole — the
   builder gates on it, so the pool can never get ahead of the card waves.
@@ -114,10 +115,9 @@ asserted over the whole registry by `tests/cards/no-partial-cards.test.ts`.
   third kind.
 - **Seventeen library cards are whole-but-inert** (fourteen from wave 45,
   three from 0.11.74): their printed clan icon names a clan no vampire in
-  the pool has. §0 says inert cards leave the
-  pool; pulling them means pulling their specs and tests, so it waits on
-  the owner's word (`docs/plain-allies-design.md` §0). They cost nothing
-  the day §7 opens their clans.
+  the pool has. **The owner ruled to KEEP them** (2026-11-29,
+  `docs/plain-allies-design.md` §0); each goes live the day §7 opens a
+  clan that can play it. A NEW inert card still stays out.
 - `docs/partial-support.md` is the ledger of cards with a known-missing
   clause. **Its "needs engine work" table is empty**, there are no
   `// PARTIAL:` markers in `cards.ts`, and the cut and blocked lists are
@@ -269,11 +269,9 @@ CATALOGUE by data-zoomid, bound once in the constructor (see §16).
 ### The queue
 
 1. **PHASE 9 — PUBLISH.** Groundwork done and verified
-   (`docs/pages-design.md`). One item left, and it needs an image editor:
-   **the banner is 2160 KB of a 3.19 MB first paint (68%)**. Re-save at
-   ~2200px as **WebP, not JPEG** — the alpha channel IS used (8.5% of
-   pixels partially transparent, measured). Deploying is the owner's act;
-   nothing in the tree publishes by itself.
+   (`docs/pages-design.md`). The banner is now a 559 KB WebP with alpha
+   (0.11.87, §3), so first paint is about 2.5 MB. Deploying is the
+   owner's act; nothing in the tree publishes by itself.
 
 2. **PHASE 8 — widen the pool beyond V5** (`docs/pool-widening-design.md`).
    **The LIBRARY is widening one implemented card at a time; the CRYPT
@@ -920,7 +918,8 @@ Each has cost an hour of "why is my card not offered":
   **Not yet enforced engine-wide**: there is no central gate, each clause
   checks `isReady` or doesn't (`first-blood-tremere-design.md` §0). The
   owner approved an audit (one central gate, an opt-out for cards that
-  say they work elsewhere); it needs its own design doc first.
+  say they work elsewhere). **Its design is `docs/ready-only-audit-design.md`
+  (2026-11-29), awaiting the owner's answers to its §5.**
 - **THE CARD'S OWN WORD WINS** (2026-11-25). If a card's text, or a
   ruling on that card, goes against an earlier built or house ruling, go
   with the card. Fall back to general rulings only where the card is

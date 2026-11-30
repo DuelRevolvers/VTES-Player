@@ -103,6 +103,26 @@ removes about a third of the pixels.
 re-encoding artwork is not something to do blind, and there is no tooling
 here to do it well.
 
+### Done (0.11.87, 2026-11-29)
+
+The owner re-saved it as `art/VTES_Banner_framed_transparent.webp`:
+2200x1160, VP8X (WebP with an alpha channel), **559 KB**. It replaces
+`src/assets/banner.png` as `src/assets/banner.webp`; the PNG is gone from
+the tree. Measured on a clean build:
+
+| asset | size |
+| --- | --- |
+| `banner.webp` | **559 KB** (was 2,273 KB as built) |
+| `index.js` | 1,887 KB |
+| `index.css` | 51 KB |
+| **first paint** | **about 2.5 MB** (the banner is now 22% of it) |
+
+It landed above the 150–300 KB guess, which was a guess about the
+encoder settings, not a measurement. The JavaScript is now the larger
+half of first paint, and it has grown with the pool since §3 was
+measured; that is inherent, as §3 says. The catalogue (3.3 MB) is still
+its own lazy chunk and is not part of first paint.
+
 ## 4. Still open, and knowingly
 
 - **The PeerJS broker is a third party.** Multiplayer needs

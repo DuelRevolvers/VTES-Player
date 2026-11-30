@@ -1,5 +1,5 @@
 {
- "fetchedAt": "2026-11-30T00:59:52.002Z",
+ "fetchedAt": "2026-11-30T01:36:03.789Z",
  "pool": [
   "Fifth Edition",
   "Fifth Edition (Anarch)",
@@ -22239,6 +22239,28 @@
    },
    "supported": true
   },
+  "200221": {
+   "card": {
+    "kind": "crypt",
+    "id": 200221,
+    "name": "Brooke (G2)",
+    "clan": "Tremere antitribu",
+    "capacity": 3,
+    "group": 2,
+    "disciplines": {
+     "Dom": "basic",
+     "Tha": "basic"
+    },
+    "cardText": "Sabbat.",
+    "advanced": false,
+    "image": "https://static.krcg.org/card/brookeg2.jpg",
+    "sets": [
+     "Sabbat",
+     "Black Hand"
+    ]
+   },
+   "supported": false
+  },
   "200280": {
    "card": {
     "kind": "crypt",
@@ -22284,6 +22306,51 @@
     "image": "https://static.krcg.org/card/crowg5.jpg",
     "sets": [
      "Fifth Edition (Anarch)"
+    ]
+   },
+   "supported": false
+  },
+  "200408": {
+   "card": {
+    "kind": "crypt",
+    "id": 200408,
+    "name": "Elena Mendoza Vasquez (G3)",
+    "clan": "Tremere antitribu",
+    "capacity": 6,
+    "group": 3,
+    "disciplines": {
+     "Dom": "basic",
+     "Obt": "basic",
+     "Aus": "superior",
+     "Tha": "superior"
+    },
+    "cardText": "Sabbat.",
+    "advanced": false,
+    "image": "https://static.krcg.org/card/elenamendozavasquezg3.jpg",
+    "sets": [
+     "Anarchs"
+    ]
+   },
+   "supported": false
+  },
+  "200418": {
+   "card": {
+    "kind": "crypt",
+    "id": 200418,
+    "name": "Ember Wright (G3)",
+    "clan": "Tremere antitribu",
+    "capacity": 3,
+    "group": 3,
+    "disciplines": {
+     "Aus": "basic",
+     "Dom": "basic"
+    },
+    "cardText": "Sabbat.",
+    "advanced": false,
+    "image": "https://static.krcg.org/card/emberwrightg3.jpg",
+    "sets": [
+     "Black Hand",
+     "Sabbat Preconstructed"
     ]
    },
    "supported": false
@@ -22336,6 +22403,29 @@
     ]
    },
    "supported": true
+  },
+  "200437": {
+   "card": {
+    "kind": "crypt",
+    "id": 200437,
+    "name": "Esoara (G4)",
+    "clan": "Tremere antitribu",
+    "capacity": 5,
+    "group": 4,
+    "disciplines": {
+     "Aus": "basic",
+     "For": "basic",
+     "Pot": "basic",
+     "Dom": "superior"
+    },
+    "cardText": "Sabbat.",
+    "advanced": false,
+    "image": "https://static.krcg.org/card/esoarag4.jpg",
+    "sets": [
+     "Third Edition"
+    ]
+   },
+   "supported": false
   },
   "200441": {
    "card": {
@@ -22599,6 +22689,28 @@
    },
    "supported": false
   },
+  "200567": {
+   "card": {
+    "kind": "crypt",
+    "id": 200567,
+    "name": "Hannigan (G2)",
+    "clan": "Tremere antitribu",
+    "capacity": 5,
+    "group": 2,
+    "disciplines": {
+     "Dom": "basic",
+     "Aus": "superior",
+     "Tha": "superior"
+    },
+    "cardText": "Sabbat.",
+    "advanced": false,
+    "image": "https://static.krcg.org/card/hannigang2.jpg",
+    "sets": [
+     "Final Nights"
+    ]
+   },
+   "supported": false
+  },
   "200568": {
    "card": {
     "kind": "crypt",
@@ -22651,6 +22763,27 @@
    },
    "supported": true
   },
+  "200583": {
+   "card": {
+    "kind": "crypt",
+    "id": 200583,
+    "name": "Heinrick Schlempt (G2)",
+    "clan": "Tremere antitribu",
+    "capacity": 2,
+    "group": 2,
+    "disciplines": {
+     "Tha": "basic"
+    },
+    "cardText": "Sabbat.",
+    "advanced": false,
+    "image": "https://static.krcg.org/card/heinrickschlemptg2.jpg",
+    "sets": [
+     "Sabbat",
+     "Black Hand"
+    ]
+   },
+   "supported": false
+  },
   "200657": {
    "card": {
     "kind": "crypt",
@@ -22689,6 +22822,29 @@
     "sets": [
      "Keepers of Tradition Reprint",
      "Keepers of Tradition"
+    ]
+   },
+   "supported": false
+  },
+  "200674": {
+   "card": {
+    "kind": "crypt",
+    "id": 200674,
+    "name": "Janine (G4)",
+    "clan": "Tremere antitribu",
+    "capacity": 4,
+    "group": 4,
+    "disciplines": {
+     "Aus": "basic",
+     "Dom": "basic",
+     "Tha": "basic"
+    },
+    "cardText": "Sabbat.",
+    "advanced": false,
+    "image": "https://static.krcg.org/card/janineg4.jpg",
+    "sets": [
+     "Third Edition",
+     "Sabbat Preconstructed"
     ]
    },
    "supported": false
@@ -22832,6 +22988,30 @@
    },
    "supported": true
   },
+  "200782": {
+   "card": {
+    "kind": "crypt",
+    "id": 200782,
+    "name": "Kij Dansky (G2)",
+    "clan": "Tremere antitribu",
+    "capacity": 8,
+    "group": 2,
+    "disciplines": {
+     "Obt": "basic",
+     "Aus": "superior",
+     "Dom": "superior",
+     "Tha": "superior"
+    },
+    "cardText": "Sabbat priscus.",
+    "advanced": false,
+    "image": "https://static.krcg.org/card/kijdanskyg2.jpg",
+    "sets": [
+     "Sabbat",
+     "Black Hand"
+    ]
+   },
+   "supported": false
+  },
   "200787": {
    "card": {
     "kind": "crypt",
@@ -22853,6 +23033,29 @@
     "sets": [
      "Third Edition",
      "Sabbat Preconstructed"
+    ]
+   },
+   "supported": false
+  },
+  "200796": {
+   "card": {
+    "kind": "crypt",
+    "id": 200796,
+    "name": "Kurt Strauss (G2)",
+    "clan": "Tremere antitribu",
+    "capacity": 5,
+    "group": 2,
+    "disciplines": {
+     "Aus": "basic",
+     "Tha": "basic",
+     "Dom": "superior"
+    },
+    "cardText": "Sabbat.",
+    "advanced": false,
+    "image": "https://static.krcg.org/card/kurtstraussg2.jpg",
+    "sets": [
+     "Sabbat",
+     "Black Hand"
     ]
    },
    "supported": false
@@ -22879,6 +23082,52 @@
     ]
    },
    "supported": true
+  },
+  "200803": {
+   "card": {
+    "kind": "crypt",
+    "id": 200803,
+    "name": "Ladislas Toth, The Torch (G3)",
+    "clan": "Tremere antitribu",
+    "capacity": 7,
+    "group": 3,
+    "disciplines": {
+     "For": "basic",
+     "Aus": "superior",
+     "Dom": "superior",
+     "Tha": "superior"
+    },
+    "cardText": "Sabbat Archbishop of Frankfurt.",
+    "advanced": false,
+    "image": "https://static.krcg.org/card/ladislastoththetorchg3.jpg",
+    "sets": [
+     "Gehenna",
+     "Third Edition"
+    ]
+   },
+   "supported": false
+  },
+  "200827": {
+   "card": {
+    "kind": "crypt",
+    "id": 200827,
+    "name": "Lectora (G4)",
+    "clan": "Tremere antitribu",
+    "capacity": 3,
+    "group": 4,
+    "disciplines": {
+     "Aus": "basic",
+     "Tha": "basic"
+    },
+    "cardText": "Sabbat.",
+    "advanced": false,
+    "image": "https://static.krcg.org/card/lectorag4.jpg",
+    "sets": [
+     "Third Edition",
+     "Sabbat Preconstructed"
+    ]
+   },
+   "supported": false
   },
   "200838": {
    "card": {
@@ -23212,6 +23461,28 @@
    },
    "supported": true
   },
+  "201222": {
+   "card": {
+    "kind": "crypt",
+    "id": 201222,
+    "name": "Saiz (G3)",
+    "clan": "Tremere antitribu",
+    "capacity": 3,
+    "group": 3,
+    "disciplines": {
+     "Aus": "basic",
+     "Dom": "basic"
+    },
+    "cardText": "Sabbat.",
+    "advanced": false,
+    "image": "https://static.krcg.org/card/saizg3.jpg",
+    "sets": [
+     "Anarchs",
+     "Sabbat Preconstructed"
+    ]
+   },
+   "supported": false
+  },
   "201254": {
    "card": {
     "kind": "crypt",
@@ -23253,6 +23524,29 @@
      "Keepers of Tradition Reprint",
      "Keepers of Tradition",
      "Heirs to the Blood"
+    ]
+   },
+   "supported": false
+  },
+  "201360": {
+   "card": {
+    "kind": "crypt",
+    "id": 201360,
+    "name": "Thelonius (G2)",
+    "clan": "Tremere antitribu",
+    "capacity": 4,
+    "group": 2,
+    "disciplines": {
+     "Aus": "basic",
+     "Dom": "basic",
+     "Tha": "basic"
+    },
+    "cardText": "Sabbat.",
+    "advanced": false,
+    "image": "https://static.krcg.org/card/theloniusg2.jpg",
+    "sets": [
+     "Sabbat",
+     "Black Hand"
     ]
    },
    "supported": false

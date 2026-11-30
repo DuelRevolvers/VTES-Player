@@ -205,7 +205,7 @@ import {
   newProfile,
   saveProfile,
 } from "./profile.ts";
-import bannerUrl from "../assets/banner.png";
+import bannerUrl from "../assets/banner.webp";
 import { PLATFORM_VERSION_LABEL } from "../version.ts";
 import {
   PLAYSTYLE_DEFAULT,

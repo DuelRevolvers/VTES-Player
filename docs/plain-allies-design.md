@@ -46,6 +46,13 @@ Innocent Bystander (Ventrue antitribu), Uncontrolled Impulse (Ishtarri)
 and Walk through Arcadia (Malkavian antitribu)
 (`keepers-of-tradition-design.md` §4.3).
 
+**OWNER RULING (2026-11-29): KEEP THEM.** The seventeen stay in the pool,
+specs and tests included. Each becomes live, with no further work, the day
+§7 opens a clan that can play it. This settles the question for the
+existing seventeen; a NEW card that would be inert still stays out under
+§0, because the ruling keeps finished work rather than licensing more of
+it.
+
 Sixty-eight scenario tests went red when the gate landed and every one
 was a fixture minion with no clan playing a card that prints one. Where a
 helper takes the card name, the fixture now reads the clan off the
