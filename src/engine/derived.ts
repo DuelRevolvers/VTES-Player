@@ -1262,8 +1262,9 @@ export function isUndeadAlly(m: MinionState): boolean {
  * a title is 1 blood, which is paid by the vampire" (p. 18), plus "+1 blood
  * unless you have the Edge" (Vasily). THE one price — the option that
  * offers to pay and the payment both read it, so they cannot disagree.
- * Vasily's surcharge follows the ready-only rule (owner ruling 2026-11-13):
- * his card says nothing about torpor. docs/first-blood-toreador-design.md §1
+ * A vampire in torpor cannot contest at all — "Only ready vampires can
+ * contest titles. Vampires in torpor must yield" (p. 18) — so the
+ * surcharge is never asked of one. docs/first-blood-toreador-design.md §1
  */
 export function titleContestBloodCost(state: GameState, m: MinionState): number {
   if (!isReady(m) || state.edge === m.controller) return 1;
@@ -1274,20 +1275,21 @@ export function titleContestBloodCost(state: GameState, m: MinionState): number 
  * "Frenzy cards cannot be played on him" (Gotsdam) — THE one question every
  * frenzy-card target list asks: a combat card aimed at a combatant, an
  * action card put on a vampire, a minion chosen for Bloodlust, the vampire
- * Deep Song enters combat with. A standing vampire ability, so it follows
- * the ready-only rule (owner ruling 2026-11-13): his card says nothing
- * about torpor. docs/keepers-of-tradition-design.md §1
+ * Deep Song enters combat with. A passive vampire ability, so it applies
+ * in torpor too [LSJ 20011022] (docs/ready-only-audit-design.md).
+ * docs/keepers-of-tradition-design.md §1
  */
 export function barsFrenzyCards(m: MinionState): boolean {
-  return isReady(m) && m.attached.some((p) => p.statics.noFrenzyCards === true);
+  return m.attached.some((p) => p.statics.noFrenzyCards === true);
 }
 
 /**
  * "Any vampire contesting Rafael's title must yield during their unlock
  * phase" (Rafael de Corazon, Hardestadt): does some RIVAL claiming the same
- * title as `m` force `m` to yield? A standing vampire ability, so it
- * follows the ready-only rule (owner ruling 2026-11-13): the card says
- * nothing about torpor. docs/keepers-of-tradition-design.md §3
+ * title as `m` force `m` to yield? A passive vampire ability, so a torpid
+ * Rafael still forces it [LSJ 20011022]. He still yields his OWN contest
+ * in his own unlock phase (p. 18), so whichever unlock phase comes first
+ * settles it. docs/keepers-of-tradition-design.md §3
  */
 export function forcesTitleYield(state: GameState, m: MinionState): boolean {
   const key = titleContestKey(m);
@@ -1298,7 +1300,6 @@ export function forcesTitleYield(state: GameState, m: MinionState): boolean {
       s.minions.some(
         (x) =>
           x.id !== m.id &&
-          isReady(x) &&
           titleContestKey(x) === key &&
           x.attached.some((p) => p.statics.rivalsMustYieldTitle === true),
       ),

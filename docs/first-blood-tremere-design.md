@@ -23,6 +23,10 @@ Claus and Muhsin print no ability and enter free when the groups open.
 
 ## 0. The torpor ruling (owner, November 13, 2026)
 
+**WITHDRAWN 2026-11-29 (0.11.89).** The owner ruled against a house rule
+where the rules speak, and they do: a vampire's abilities work in torpor
+[LSJ 20011022]. See `docs/ready-only-audit-design.md`.
+
 > A vampire's abilities work only while the vampire is ready, unless the
 > card says the ability works while the vampire is elsewhere.
 

@@ -200,7 +200,7 @@ describe("Gotsdam (200530)", () => {
     expect(rage(true)).toBe(false);
   });
 
-  it("Enrage cannot be put on him — unless he is in torpor (the ready-only rule)", () => {
+  it("Enrage cannot be put on him — in torpor too: a passive ability works there [LSJ 20011022]", () => {
     const enrageTargets = (setup: (s: GameState) => void): string[] => {
       const state = threeSeatGame();
       Object.assign(must(state, "V1"), { disciplines: { pre: "superior" }, blood: 5 });
@@ -218,7 +218,8 @@ describe("Gotsdam (200530)", () => {
       asVampire(must(s, "W"), G);
       must(s, "W").inTorpor = true;
     });
-    expect(torpid.some((x) => x.split(":").includes("W"))).toBe(true);
+    expect(torpid.some((x) => x.split(":").includes("W"))).toBe(false);
+    expect(torpid.some((x) => x.split(":").includes("M"))).toBe(true); // the control
   });
 });
 

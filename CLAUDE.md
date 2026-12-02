@@ -138,7 +138,7 @@ ever `.click()`s a button already on screen. The menu's Profile button is
 now **Settings** (tabs Profile / Bots / Controls); the table's Settings
 dialog has General / Controls.
 
-**Green baseline: 349 test files, 4098 tests**, with `npm run typecheck`,
+**Green baseline: 350 test files, 4104 tests**, with `npm run typecheck`,
 `vite build` and `npm run simulate` all clean. If a fresh session sees
 fewer, something regressed.
 
@@ -912,20 +912,21 @@ Each has cost an hour of "why is my card not offered":
   and put a stun counter on them; a minion with stun counters does not
   unlock as normal, and during that unlock phase all counters they had at
   the *beginning of the turn* are burned.
-- **A vampire's abilities work only while the vampire is READY**
-  (2026-11-13), unless the card says it works while elsewhere. A house
-  rule beyond p. 34, which bars only actions, blocks, reactions and votes.
-  **Not yet enforced engine-wide**: there is no central gate, each clause
-  checks `isReady` or doesn't (`first-blood-tremere-design.md` §0). The
-  owner approved an audit (one central gate, an opt-out for cards that
-  say they work elsewhere). **Its design is `docs/ready-only-audit-design.md`
-  (2026-11-29), awaiting the owner's answers to its §5.**
+- **NO HOUSE RULES WHERE THE RULES SPEAK** (2026-11-29). Follow the real
+  rules; decide only where they are ambiguous. This WITHDREW the
+  2026-11-13 "ready-only" house rule: **a vampire's abilities work in
+  torpor, active and passive [LSJ 20011022]**. Torpor bars only what the
+  rulebook lists: actions but leave torpor, blocks, reactions, votes
+  (p. 34), title contests (p. 18) and combat
+  (`docs/ready-only-audit-design.md`, 0.11.89).
 - **THE CARD'S OWN WORD WINS** (2026-11-25). If a card's text, or a
   ruling on that card, goes against an earlier built or house ruling, go
   with the card. Fall back to general rulings only where the card is
-  silent. Kateline Nadasdy's rulings let her act in torpor, so the
-  ready-only rule's opt-out covers card RULINGS too
-  (`first-blood-toreador-design.md` §0.1).
+  silent (`first-blood-toreador-design.md` §0.1).
+- **[ANK 20190425]** (2026-11-29): an "as the action is announced" card
+  or effect must come before any "regular" action modifier or reaction
+  card, from ANY seat; another as-announced card does not close it. One
+  helper, `asAnnouncedOpen` (`docs/as-announced-design.md`, 0.11.89).
 - **Open War's 4-counter payout goes to the card's CONTROLLER**, not to
   whoever places the fourth counter.
 - **The AI plays with what a player can see** (2026-09-06). Handing an
@@ -1050,6 +1051,7 @@ block-tax, fail-block, no-combat, unlock-and-block, end-action,
 after-resolution, other-vampire-modifiers, second-minion-modifiers,
 minion-target-actions, permanent-target-actions, avoiding-the-block, conditional-reactions, reading-the-outcome, bleed-payoffs,
 choosing-a-minion, hunt-payouts, stealable-locations, out-of-turn-cancels,
+as-announced (the one "as the action is announced" window, [ANK 20190425]),
 bleed-redirects, master-intercept, hunt-success, marked-vampires,
 granted-action-requirements, bearer-rush-grants (pre-play pickers, the one
 action-toll helper), granted-hunts (Week of Nightmares' steal as a real
@@ -1067,8 +1069,8 @@ whole table; granted rushes re-ask their target terms at resolution),
 first-blood-ventrue (wave 117, 0.11.67: the `onCardCanceled` hook,
 `usesThisReferendum`, the inert `putsVampireInPlay` action tag),
 first-blood-tremere (wave 118, 0.11.68: a retainer employed onto any
-minion, `PermanentSetAside`, the one-direction vote bar; §0 is the
-owner's ready-only ruling for vampire abilities),
+minion, `PermanentSetAside`, the one-direction vote bar; §0's ready-only
+ruling was WITHDRAWN 0.11.89, see ready-only-audit),
 first-blood-toreador (wave 119, 0.11.69: a block bar on a whole seat, a
 cancel paid by the blocking minion, `titleContestBloodCost`; §0.1 is the
 card's-own-word ruling),

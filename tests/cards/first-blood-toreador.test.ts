@@ -298,7 +298,7 @@ describe("Kateline Nadasdy — force a non-acting vampire to abstain", () => {
     expect(kateline(after)).toEqual([]);
     expect(after).not.toContain("vote:M:for");
   });
-  it("works while she is in torpor — her rulings win over the ready-only rule", () => {
+  it("works while she is in torpor — her rulings [ANK 20220705]", () => {
     const { state, engine } = setup((s) => { must(s, "N").inTorpor = true; });
     expect(kateline(allOffered(engine, state))).toContain(USE);
   });
@@ -348,6 +348,26 @@ describe("Epikasta Rigatos — move an action card she played back to the librar
     expect(took).toBe(true);
     expect(seat(state, "Alice").library.map((c) => c.id)).toContain("a1");
     expect((seat(state, "Alice").ashHeap ?? []).map((c) => c.id)).not.toContain("a1");
+  });
+  it("works if she is in torpor by then — her ability works there [LSJ 20011022]", () => {
+    const { state, engine } = setup("Enchant Kindred");
+    const play = ids(engine).find((i) => i.startsWith("play:Enchant Kindred:"));
+    runTrace(engine, [["Alice", play!]]);
+    let offered = false;
+    let sent = false;
+    for (let i = 0; i < 80 && !offered; i++) {
+      if (state.frames.every((f) => f.kind === "turn")) break;
+      const af = state.frames.find((f) => f.kind === "action");
+      if (!sent && af?.kind === "action" && af.step === "afterResolution") {
+        must(state, "V1").inTorpor = true; // as if a card sent her there
+        sent = true;
+      }
+      const o = ids(engine);
+      if (sent && o.some(isUse)) offered = true;
+      else engine.choose(o.includes("pass") ? "pass" : o[0]!);
+    }
+    expect(sent).toBe(true);
+    expect(offered).toBe(true);
   });
   it("NEGATIVE SPACE: nothing after a plain bleed — there is no card", () => {
     const { state, engine } = setup("Enchant Kindred");

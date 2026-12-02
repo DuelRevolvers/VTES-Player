@@ -37,9 +37,13 @@ Grouped by mechanic, not by deck:
 
 1. **Wave 123 — the press step:** Trap, Drawing Out the Beast, Mighty
    Grapple.
-2. **Wave 124 — damage in and out:** Increased Strength, Superior Mettle,
+> **Renumbered 2026-12-01.** Secret Horde moved forward as wave 124
+> (`docs/x-cost-investments-design.md`), so the damage wave is now **125**
+> and the torpor wave **126**. §5 keeps the old numbers, because the owner's answers used them.
+
+2. **Wave 125 — damage in and out:** Increased Strength, Superior Mettle,
    Wolf Companion.
-3. **Wave 125 — going to torpor in combat:** Rötschreck, Amaranth, and
+3. **Wave 126 — going to torpor in combat:** Rötschreck, Amaranth, and
    **Undead Persistence** (not on the commons list, but it shares the
    "should go to torpor… instead" window with Amaranth and is in two
    unfinished decks).
@@ -135,7 +139,7 @@ press credit.
   cancellable by Sword of the Archangel and Disengage.
 - **Tests:** `tests/cards/commons-press.test.ts`, 17 cases.
 
-## 3. Wave 124 — damage in and out
+## 3. Wave 125 — damage in and out
 
 ### Increased Strength
 > "Only usable before range is determined. [pot] For the remainder of
@@ -175,7 +179,7 @@ Spirit shape. Its rulings (environmental, retainer is the source, lands
 through a dodge) are what that static already does; the wave's test
 asserts each one rather than assuming it.
 
-## 4. Wave 125 — going to torpor in combat
+## 4. Wave 126 — going to torpor in combat
 
 ### Rötschreck
 > "Master: out-of-turn. Frenzy. Put this card on a vampire when an

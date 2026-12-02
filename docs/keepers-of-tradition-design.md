@@ -210,8 +210,8 @@ entry for each wave are in `pool-widening-design.md` §6.
   ordering existed. `onlyAsAnnounced` checks only state A, so a regular
   modifier played first did not close the window. Approximation of Loyalty
   enforces it itself (`modifierOrReactionPlayed`). The Sleeping Mind and
-  the other `onlyAsAnnounced` cards still do not. Moving the check into the
-  shared gate is an owner's call.
+  the other `onlyAsAnnounced` cards still do not. **Fixed 0.11.89**: the
+  check is the shared `asAnnouncedOpen` (`docs/as-announced-design.md`).
 - **The engine threw on a forced block whose minion left play.**
   `startAutoBlock` used `getMinion`; now `findMinion`, with a regression
   test (fuzz seed 9).

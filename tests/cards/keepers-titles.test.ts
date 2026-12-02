@@ -104,11 +104,12 @@ describe("Rafael de Corazon and Hardestadt — a rival must yield", () => {
     expect(yielded(state, "X")).toBe(false);
   });
 
-  it("…and a TORPID Rafael forces nothing (the ready-only rule)", () => {
+  it("…and a TORPID Rafael still forces it: a passive ability works in torpor [LSJ 20011022]", () => {
     const state = contest("Toreador", "Rafael de Corazon (G4)", { inTorpor: true });
     const engine = new VtesEngine(state, testRegistry);
-    expect(ids(engine).some((i) => i.includes(":yield"))).toBe(true);
-    expect(yielded(state, "X")).toBe(false);
+    engine.decision();
+    expect(yielded(state, "X")).toBe(true);
+    expect(ids(engine).some((i) => i.includes(":yield"))).toBe(false);
   });
 
   it("…and Rafael himself is still asked in HIS unlock phase", () => {
@@ -211,8 +212,7 @@ describe("Approximation of Loyalty", () => {
 
   it("basic goes once a regular action modifier is played [ANK 20190425]", () => {
     const state = table();
-    state.seats[0]!.hand.push({ id: "sd1", name: "Seduction" });
-    must(state, "W").capacity = 3; // younger than V1, a Seduction target
+    state.seats[0]!.hand.push({ id: "cd1", name: "Conditioning" });
     const engine = new VtesEngine(state, testRegistry);
     runTrace(engine, [
       ["Alice", "bleed:V1"],
@@ -220,11 +220,26 @@ describe("Approximation of Loyalty", () => {
     ]);
     expect(basicTargets(engine).length).toBeGreaterThan(0); // the control
     runTrace(engine, [
-      ["Alice", "play:Seduction:basic:V1:W"],
+      ["Alice", "play:Conditioning:basic:V1"],
       ["Alice", "pass"], ["Bob", "pass"], ["Carol", "pass"],
     ]);
     expect(engine.decision()!.seat).toBe("Alice");
     expect(basicTargets(engine)).toEqual([]);
+  });
+
+  it("basic survives another as-announced card (Seduction) [ANK 20190425]", () => {
+    const state = table();
+    state.seats[0]!.hand.push({ id: "sd1", name: "Seduction" });
+    must(state, "W").capacity = 3; // younger than V1, a Seduction target
+    const engine = new VtesEngine(state, testRegistry);
+    runTrace(engine, [
+      ["Alice", "bleed:V1"],
+      ["Alice", "pass"], ["Bob", "pass"], ["Carol", "pass"],
+      ["Alice", "play:Seduction:basic:V1:W"],
+      ["Alice", "pass"], ["Bob", "pass"], ["Carol", "pass"],
+    ]);
+    expect(engine.decision()!.seat).toBe("Alice");
+    expect(basicTargets(engine).length).toBeGreaterThan(0);
   });
 
   /** Bleed Bob, nobody blocks, and Bob's W plays Deflection. Returns every

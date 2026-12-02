@@ -1365,6 +1365,12 @@ export interface CardHandler {
    *  it, and `cancelPendingCard` throws for a resolving card that cancels
    *  without declaring it. docs/out-of-turn-cancels-design.md §4 */
   cancelsAsPlayed?(mode: DisciplineLevel | null): boolean;
+  /** This mode is played "as the action is announced". Such a card does
+   *  NOT close the as-announced window for the next one; a "regular"
+   *  action modifier or reaction does [ANK 20190425]. Answered centrally
+   *  by `compileSpec` from `onlyAsAnnounced`/`asUndeadRecruit`; a bespoke
+   *  handler declares it. docs/as-announced-design.md */
+  playedAsAnnounced?(mode: DisciplineLevel | null): boolean;
   /** "The next card played that would cancel another Methuselah's minion
    *  card as it is played is canceled … and this card is burned instead"
    *  (Dark Influences) — answered by the engine as that card is pushed. */

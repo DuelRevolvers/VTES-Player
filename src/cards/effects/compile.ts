@@ -99,6 +99,35 @@ import { summariseMode } from "./summary.ts";
 // Shared helpers
 // ---------------------------------------------------------------------------
 
+/**
+ * Is the "as the action is announced" window still open? THE one reading,
+ * for cards and in-play effects alike (docs/as-announced-design.md):
+ *
+ *  - state A with no block attempt underway (the effect windows' nearest
+ *    point to the announcement), and
+ *  - no "regular" action modifier or reaction CARD played on this action
+ *    yet, by ANY seat [ANK 20190425]. A card that is itself played as
+ *    announced (`playedAsAnnounced`) does not close it.
+ *
+ * Read off the log since this action's `ActionAnnounced`, so nothing has
+ * to be cleared when the action ends.
+ */
+export function asAnnouncedOpen(ctx: PlayContext, af: ActionFrame): boolean {
+  if (af.step !== "A" || ctx.blockAttempt) return false;
+  const log = ctx.state.eventLog;
+  for (let i = log.length - 1; i >= 0; i--) {
+    const ev = log[i]!;
+    if (ev.type === "ActionAnnounced" && ev.actionId === af.actionId) return true;
+    if (ev.type !== "CardPlayed") continue;
+    const h = ctx.registry?.[ev.name];
+    const types = h?.costTypes?.(ev.mode, undefined) ?? [];
+    if (!types.includes("actionModifier") && !types.includes("reaction")) continue;
+    if (h?.playedAsAnnounced?.(ev.mode)) continue;
+    return false;
+  }
+  return true;
+}
+
 function rulesHold(
   rules: UsabilityRule[] | undefined,
   ctx: PlayContext,
@@ -151,7 +180,9 @@ function rulesHold(
         // "As an action to recruit or employ a WRAITH OR ZOMBIE is
         // announced": the ally is not in play yet, so the question is
         // about the announcing CARD, whose sub-types ride on the event.
-        const ann = ctx.state.eventLog.find(
+        // "…is announced": the same window as `onlyAsAnnounced`.
+        if (!asAnnouncedOpen(ctx, af)) return false;
+        const ann =ctx.state.eventLog.find(
           (e) => e.type === "ActionAnnounced" && e.actionId === af.actionId,
         );
         const tags = ann && ann.type === "ActionAnnounced" ? (ann.cardTags ?? []) : [];
@@ -169,8 +200,7 @@ function rulesHold(
         if (af.step !== "C") return false;
         break;
       case "onlyAsAnnounced":
-        // The closest the effect windows can get to "as announced".
-        if (af.step !== "A" || ctx.blockAttempt) return false;
+        if (!asAnnouncedOpen(ctx, af)) return false;
         break;
       case "afterResolutionByActor":
         // The window gate itself is structural (the option enumerator);
@@ -6471,8 +6501,9 @@ function addLockGrant(spec: CardSpec, handler: CardHandler): void {
       }
       // "As <someone> ANNOUNCES an action" (Creepshow Casino, Warsaw
       // Station, Club Illusion) — read as state A with no attempt
-      // underway, the same way `onlyAsAnnounced` is (§2).
-      if (lg.atAnnouncement && (af.step !== "A" || ctx.blockAttempt)) return [];
+      // underway, the same way `onlyAsAnnounced` is (§2), and closed by a
+      // regular modifier or reaction [ANK 20190425].
+      if (lg.atAnnouncement && !asAnnouncedOpen(ctx, af)) return [];
       if (lg.grant === "stealth" || lg.grant === "bleed" || lg.grant === "unlockOnSuccess") {
         // Boosts the acting minion when it matches the clan/sect and (for
         // "you control" locations) belongs to the location's controller.
@@ -10488,6 +10519,15 @@ export function compileSpec(spec: CardSpec): CardHandler {
   if (spec.modes.some((m) => m.effects.some((e) => cancelKinds.has(e.kind)))) {
     handler.cancelsAsPlayed = (mode) =>
       modeOf(spec, mode, undefined).effects.some((e) => cancelKinds.has(e.kind));
+  }
+  // Played "as the action is announced" — per MODE, since Form of the
+  // Cobra's superior is and its strike is not [ANK 20190425].
+  const asAnnouncedRules: UsabilityRule[] = ["onlyAsAnnounced", "asUndeadRecruit"];
+  const asAnn = (rules: UsabilityRule[] | undefined) =>
+    (rules ?? []).some((r) => asAnnouncedRules.includes(r));
+  if (asAnn(spec.usable) || spec.modes.some((m) => asAnn(m.usable))) {
+    handler.playedAsAnnounced = (mode) =>
+      asAnn(spec.usable) || (spec.modes.length > 0 && asAnn(modeOf(spec, mode, undefined).usable));
   }
   // "The blocking minion's controller can burn 1 pool to cancel this card
   // as it is played" (True Love's Face). Computed from the STATE, not the
@@ -16007,9 +16047,9 @@ function addAllyAbilities(spec: CardSpec, handler: CardHandler): void {
       const af = ctx.action;
       const aimed = af.targetMinion ? findMinion(ctx.state, af.targetMinion) : null;
       const kindOk = bfa.targetKind === "minion" || aimed?.kind === "ally";
-      // "As it is ANNOUNCED": state A, before any block attempt (the
-      // fail-block cluster's reading of the phrase).
-      if (aimed && aimed.controller === owner.seat && kindOk && af.step === "A" && !ctx.blockAttempt) {
+      // "As it is ANNOUNCED": state A, before any block attempt, and
+      // before any regular modifier or reaction [ANK 20190425].
+      if (aimed && aimed.controller === owner.seat && kindOk && asAnnouncedOpen(ctx, af)) {
         out.push({
           id: `ability:${spec.name}:${entry.card.id}:failaction`,
           kind: "useAbility",

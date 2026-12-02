@@ -1,7 +1,43 @@
 # Ready-only audit: one gate for vampire abilities
 
-Status: **design, awaiting owner review** (written 2026-11-29). No kernel
-code until the owner answers §5.
+Status: **WITHDRAWN (0.11.89, 2026-11-29).** The owner ruled that this
+should not be a house rule: follow the real rules, and decide only where
+they are ambiguous. They aren't, so nothing in §2–§5 is built.
+
+## The real rule (0.11.89)
+
+- **A vampire's abilities work in torpor, active and passive.** The
+  general ruling is [LSJ 20011022], cited on 68 crypt cards in the KRCG
+  rulings ("The ability can be used when in torpor"; "The passive ability
+  applies even if the vampire is in torpor"). No ruling in the snapshot
+  says the opposite.
+- **What torpor DOES bar is the rulebook's list**, and the engine already
+  enforces it through the rules themselves:
+  - No action except leave torpor; action modifiers only during their own
+    actions (p. 34).
+  - No blocks, and no reaction cards (p. 34).
+  - No votes or ballots (p. 34).
+  - No title contests: "Only ready vampires can contest titles. Vampires
+    in torpor must yield during the unlock phase" (p. 18).
+  - No combat (p. 23), and a master that needs a ready minion (p. 10).
+- A card that prints "ready" or "unlocked" keeps its own gate (Carmelita
+  Neillson, Ashur-uballit, Huldu).
+
+The five clauses built to the house rule in waves 119–122, re-read:
+
+| Card | Was | Now |
+| --- | --- | --- |
+| Epikasta Rigatos | off in torpor | **works** — gate removed |
+| Gotsdam (`barsFrenzyCards`) | off in torpor | **works** — gate removed |
+| Rafael de Corazon, Hardestadt (`forcesTitleYield`) | off in torpor | **works** — gate removed |
+| Gustav Breidenstein | off in torpor | unchanged: his +5 votes are votes (p. 34) |
+| Vasily (`titleContestBloodCost`) | off in torpor | unchanged: a torpid vampire can't contest (p. 18) |
+
+A torpid Rafael still forces a rival to yield, and still yields his OWN
+contest in his own unlock phase (p. 18), so whichever unlock phase comes
+first settles the title.
+
+The rest of this file is the withdrawn design, kept for the record.
 
 ## 0. The rulings this enforces
 

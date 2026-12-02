@@ -19,6 +19,7 @@ import {
   seatControlsCopy,
   vulnerableGrant,
   employTargets,
+  asAnnouncedOpen,
 } from "./compile.ts";
 import type { CardSpec } from "./spec.ts";
 
@@ -6534,7 +6535,8 @@ export const cardSpecs: CardSpec[] = [
       {
         level: "superior",
         discipline: "pro",
-        usable: ["evenIfNotNeeded"],
+        // "Only usable as the action is announced" — ungated until 0.11.89.
+        usable: ["onlyAsAnnounced", "evenIfNotNeeded"],
         effects: [{ kind: "modifyStealth", amount: 1 }],
       },
     ],
@@ -8559,13 +8561,14 @@ export const cardSpecs: CardSpec[] = [
   },
   {
     // "Choose a younger vampire; it cannot block this action." Superior:
-    // any vampire. ("Only usable as the action is announced" is naturally
-    // satisfied — action modifiers resolve before the block window.)
+    // any vampire. "Only usable as the action is announced": before any
+    // regular modifier or reaction [ANK 20190425] — it was ungated until
+    // 0.11.89, playable after a block attempt (docs/as-announced-design.md).
     krcgId: 101712,
     name: "Seduction",
     cardType: "actionModifier",
     bloodCost: 0,
-    usable: [],
+    usable: ["onlyAsAnnounced"],
     modes: [
       {
         level: "basic",
@@ -23759,20 +23762,6 @@ function approximationActor(ctx: PlayContext, superior: boolean): MinionState | 
   return m;
 }
 
-/** [ANK 20190425]: has a regular action modifier or reaction card been
- *  played on this action yet? Read off the log since the announcement. */
-function modifierOrReactionPlayed(ctx: PlayContext, af: ActionFrame): boolean {
-  const log = ctx.state.eventLog;
-  for (let i = log.length - 1; i >= 0; i--) {
-    const ev = log[i]!;
-    if (ev.type === "ActionAnnounced" && ev.actionId === af.actionId) return false;
-    if (ev.type !== "CardPlayed") continue;
-    const types = ctx.registry?.[ev.name]?.costTypes?.(ev.mode, undefined) ?? [];
-    if (types.includes("actionModifier") || types.includes("reaction")) return true;
-  }
-  return false;
-}
-
 const approximationOfLoyalty: CardHandler = {
   name: APPROXIMATION,
   bloodCost: 1,
@@ -23780,16 +23769,18 @@ const approximationOfLoyalty: CardHandler = {
   requiresDisciplines: () => ["pre"],
   // Only the superior cancels (docs/out-of-turn-cancels-design.md §4).
   cancelsAsPlayed: (mode) => mode === "superior",
+  // Only the basic is played as announced; the superior is a regular
+  // modifier and closes the window like any other [ANK 20190425].
+  playedAsAnnounced: (mode) => mode !== "superior",
   options(card, ctx) {
     const af = ctx.action;
     if (!af) return [];
     if (ctx.window === "action.effects") {
-      // "Only usable as the action is announced" — state A, no attempt
-      // underway (the `onlyAsAnnounced` reading), and before any other
-      // modifier or reaction [ANK 20190425].
-      if (af.step !== "A" || ctx.blockAttempt) return [];
+      // "Only usable as the action is announced" — the shared window
+      // [ANK 20190425] (docs/as-announced-design.md).
+      if (!asAnnouncedOpen(ctx, af)) return [];
       const m = approximationActor(ctx, false);
-      if (!m || modifierOrReactionPlayed(ctx, af)) return [];
+      if (!m) return [];
       const out: LegalOption[] = [];
       for (const s of ctx.state.seats) {
         if (s.ousted) continue;
@@ -25501,11 +25492,11 @@ const yorubaShrine: CardHandler = {
       return opt("fail the referendum");
     }
 
-    // "Only usable as the directed action is announced" — read the way
-    // `onlyAsAnnounced` is: state A, with no block attempt underway.
+    // "Only usable as the directed action is announced" — the shared
+    // as-announced window [ANK 20190425].
     if (ctx.window !== "action.effects") return [];
     const af = ctx.action;
-    if (!af || af.step !== "A" || ctx.inBlockAttempt) return [];
+    if (!af || !asAnnouncedOpen(ctx, af)) return [];
     if (!af.directed || !af.targetMinion) return [];
     if (!mine.some((m) => m.id === af.targetMinion)) return [];
     return opt("fail the action");
@@ -27855,8 +27846,7 @@ const mustafa: CardHandler = {
 /**
  * Kateline Nadasdy (200763) — "During the polling step of a political
  * action, Kateline can burn 1 blood to force a non-acting vampire to
- * abstain." Mustafa's shape with the abstain cards' effect. Her rulings,
- * which win over the ready-only house rule (owner ruling 2026-11-25):
+ * abstain." Mustafa's shape with the abstain cards' effect. Her rulings:
  * usable while locked or in torpor, once per referendum [ANK 20220705]
  * [LSJ 20100705]; it cancels votes and ballots [LSJ 20100311]. Not during
  * an automatically passing referendum, the family's gate [PIB 20150105].
@@ -27909,9 +27899,9 @@ const kateline: CardHandler = {
  * from your ash heap to your library after resolution (shuffle
  * afterward)." Only the card of THAT action [ANK 20180628], played the
  * normal way [LSJ 20090430], and an Action card only — a political action
- * card is a different type (owner ruling 2026-11-25). Her card says nothing
- * about torpor, so the ready-only rule applies (owner ruling 2026-11-13).
- * The move empties the ash heap of that card, so it cannot be re-offered.
+ * card is a different type (owner ruling 2026-11-25). It works if she went
+ * to torpor during the action: a vampire's ability works in torpor
+ * [LSJ 20011022] (docs/ready-only-audit-design.md). The move empties the ash heap of that card, so it cannot be re-offered.
  * docs/first-blood-toreador-design.md §1
  */
 const EPIKASTA = "Epikasta Rigatos (G4)";
@@ -27922,7 +27912,7 @@ const epikasta: CardHandler = {
     const af = ctx.action;
     if (!af || af.acting !== owner.minion || !af.card || af.political) return [];
     const her = findMinion(ctx.state, owner.minion);
-    if (!her || !isReady(her)) return [];
+    if (!her) return [];
     const card = af.card.instance;
     if (!(ctx.registry[card.name]?.costTypes?.(af.card.mode) ?? []).includes("action")) return [];
     if (!(getSeat(ctx.state, owner.seat).ashHeap ?? []).some((c) => c.id === card.id)) return [];
@@ -27948,8 +27938,8 @@ const epikasta: CardHandler = {
  * Gustav Breidenstein (200550) — "Gustav can lock during the polling step
  * of ANY referendum to get +5 votes." Any referendum, so a blood hunt too.
  * The votes are Gustav's own, cast with his group (p. 28), so a bar on his
- * votes bars these. His card says nothing about torpor, so the ready-only
- * rule applies (owner ruling 2026-11-13). docs/keepers-of-tradition-design.md §2
+ * votes bars these — and so does torpor: "A vampire in torpor cannot cast
+ * any votes or ballots" (p. 34). docs/keepers-of-tradition-design.md §2
  */
 const GUSTAV = "Gustav Breidenstein (G4)";
 const gustav: CardHandler = {
