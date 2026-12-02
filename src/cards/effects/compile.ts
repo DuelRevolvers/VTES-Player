@@ -7098,6 +7098,11 @@ function compileMasterCard(spec: CardSpec): CardHandler {
           // left the game (p. 36). Read at play, fixed thereafter.
           // docs/investments-design.md §2
           args.counters = ops.state.seats.filter((s) => !s.ousted).length;
+        } else if (start && "perX" in start) {
+          // "…move 2X blood … to this card" (Secret Horde), "put X+1
+          // counters on this card" (Bounty): the X paid at play.
+          // docs/x-cost-investments-design.md §2.3
+          args.counters = start.perX * Number(play.params["xPool"] ?? "0") + (start.plus ?? 0);
         } else if (start) {
           const w = start.capacityOfReady;
           const sizes = getSeat(ops.state, play.seat)
@@ -7123,6 +7128,18 @@ function compileMasterCard(spec: CardSpec): CardHandler {
           args.controller = play.seat;
         }
         ops.putPermanentInPlay(args);
+        // "If put into play with no counters (X=0), it burns immediately"
+        // [LSJ 20070308]. Only a store sized by X: Powerbase: New York
+        // enters empty on purpose and must survive (`settleBloodStore`).
+        if (
+          start &&
+          typeof start === "object" &&
+          "perX" in start &&
+          spec.permanent.bloodStore?.burnWhenEmpty &&
+          (args.counters ?? 0) <= 0
+        ) {
+          ops.burnPermanent(play.card.id);
+        }
         // "…to represent the unique Sabbat title of regent" (§7).
         const target = play.params["target"];
         if (spec.permanent.grantsTitle && target) {
@@ -7569,6 +7586,39 @@ function compileMasterCard(spec: CardSpec): CardHandler {
       }
       ops.emit({ type: "BloodGained", minion: target, amount: hg.amount });
       ops.emit({ type: "HuntingGroundUsed", minion: target });
+    };
+  }
+  if (spec.poolCostX) {
+    // "Cost: X pool" — every way of playing the card, once per X the seat
+    // can pay without ousting itself (p. 9), from 0 up [LSJ 20030502]. X
+    // rides as `xPool`, paid at play beside the printed cost.
+    // docs/x-cost-investments-design.md §2.2
+    const base = handler.options!.bind(handler);
+    handler.options = (card, ctx) => {
+      const pool = getSeat(ctx.state, ctx.seat).pool;
+      const masterMode =
+        spec.modes[0] ?? { level: "basic" as const, discipline: null, effects: [] };
+      const out: LegalOption[] = [];
+      for (const o of base(card, ctx)) {
+        if (o.kind !== "playCard") {
+          out.push(o);
+          continue;
+        }
+        const printed = costOf(spec, ctx, null, masterMode, o.params["target"] ?? null).pool;
+        for (let x = 0; pool > printed + x; x++) {
+          const params = { ...o.params, xPool: String(x) };
+          out.push({
+            ...o,
+            id: playOptionId(spec.name, null, ...Object.values(params), card.id),
+            label: `${o.label} (X = ${x})`,
+            params,
+            // What it costs, X included, so the UI and the bot's pool floor
+            // read the whole price (docs/richer-options-design.md §2).
+            cost: { blood: 0, pool: printed + x },
+          });
+        }
+      }
+      return out;
     };
   }
   return handler;
@@ -17415,6 +17465,8 @@ function addLocationAbilities(spec: CardSpec, handler: CardHandler): void {
           if (held <= 0) continue;
           for (const m of seat.minions) {
             if (m.kind !== "vampire" || !isReady(m) || !canGainBlood(m)) continue;
+            // "…to a ready Giovanni you control" (Swiss Cut).
+            if (o.clan !== undefined && m.clan !== o.clan) continue;
             if (isHuntingGround && m.usedHuntingGroundThisTurn) continue;
             out.push({
               id: `ability:${spec.name}:${entry.card.id}:store:${i}:${m.id}`,

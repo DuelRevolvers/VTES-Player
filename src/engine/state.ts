@@ -251,7 +251,14 @@ export interface MinionState {
    *  fire when the vampire actually arrives. `rushBy` is the combat's
    *  `CombatFrame.rushBy`, kept for the hooks that fire if it is KEPT OUT
    *  (Bravo: "if he or she is still ready"). docs/boons-design.md §4 */
-  torporPending?: { other: MinionId | null; by?: MinionId | null; rushBy?: MinionId | null };
+  torporPending?: {
+    other: MinionId | null;
+    /** The seat that controlled `other` when the vampire went — Bounty
+     *  pays that Methuselah even if `other` has left play since. */
+    otherSeat?: SeatId | null;
+    by?: MinionId | null;
+    rushBy?: MinionId | null;
+  };
   /** Discipline name -> level, e.g. { dom: "superior" }. */
   disciplines: Record<string, DisciplineLevel>;
   /** One bleed action per minion per turn (p. 20). */
@@ -2062,6 +2069,7 @@ export type GameEvent =
       type: "TorporPending";
       minion: MinionId;
       other: MinionId | null;
+      otherSeat?: SeatId | null;
       by?: MinionId | null;
       rushBy?: MinionId | null;
     }

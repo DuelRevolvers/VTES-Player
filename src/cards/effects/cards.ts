@@ -11869,6 +11869,96 @@ export const cardSpecs: CardSpec[] = [
     modes: [{ level: "basic", discipline: null, effects: [] }],
   },
 
+  // --- Wave 124: X costs and investments (docs/x-cost-investments-design.md)
+  {
+    // "Master: investment. Put this card in play and move 2X blood from the
+    //  blood bank to this card. You may use a master phase action to move 1
+    //  blood from this card to your pool. Burn this card when it has no
+    //  counters." Cost: X pool.
+    //
+    // Short-Term Investment's shape with X chosen at play. At X = 0 it
+    // burns at once [LSJ 20070308], and is still a played investment.
+    krcgId: 101707,
+    name: "Secret Horde",
+    cardType: "master",
+    bloodCost: 0,
+    poolCost: 0,
+    poolCostX: true,
+    permanent: {
+      where: "seat",
+      statics: {},
+      tags: ["investment"],
+      bloodStore: {
+        start: { perX: 2 },
+        offers: [{ window: "master", usesMasterAction: true, kind: "cardToPool", amount: 1 }],
+        burnWhenEmpty: true,
+      },
+    },
+    usable: [],
+    modes: [{ level: "basic", discipline: null, effects: [] }],
+  },
+  {
+    // "Master. Put this card on any ready vampire and put X+1 counters on
+    //  this card. If this vampire is sent to torpor in combat, the opposing
+    //  minion's controller moves up to 2 counters from this card to his or
+    //  her pool. If this vampire is burned in combat or by diablerie, the
+    //  controller of the opposing minion or diablerist takes all of the
+    //  counters from this card. Burn this card when it has no counters."
+    //  Cost: X pool.
+    //
+    // The attach and the counters compile; the payouts are bespoke
+    // (`bounty`, below).
+    krcgId: 100242,
+    name: "Bounty",
+    cardType: "master",
+    bloodCost: 0,
+    poolCost: 0,
+    poolCostX: true,
+    permanent: {
+      where: "bearer",
+      statics: {},
+      tags: ["Bounty"],
+      // "Any ready vampire" — anyone's, your own included; it stays the
+      // player's card (p. 16).
+      attach: { scope: "any", kind: "vampire" },
+      bloodStore: { start: { perX: 1, plus: 1 }, burnWhenEmpty: true },
+    },
+    usable: [],
+    modes: [{ level: "basic", discipline: null, effects: [] }],
+  },
+  {
+    // "Unique investment. Put this card in play with 2 blood. You can use a
+    //  master phase action to move 1 blood from this card to your pool or
+    //  to a ready Giovanni you control. After any Methuselah plays an
+    //  investment card, add 1 blood to this card. Burn this card if it has
+    //  no blood."
+    //
+    // The growth clause is bespoke (`swissCut`, below). Its own play does
+    // not count (owner ruling 2026-12-01): it is not in play yet when the
+    // hook fires. "Giovanni" is the registry clan, not Hecata.
+    krcgId: 101917,
+    name: "Swiss Cut",
+    cardType: "master",
+    bloodCost: 0,
+    poolCost: 0,
+    unique: true,
+    permanent: {
+      where: "seat",
+      statics: {},
+      tags: ["investment"],
+      bloodStore: {
+        start: 2,
+        offers: [
+          { window: "master", usesMasterAction: true, kind: "cardToPool", amount: 1 },
+          { window: "master", usesMasterAction: true, kind: "cardToVampire", amount: 1, clan: "Giovanni" },
+        ],
+        burnWhenEmpty: true,
+      },
+    },
+    usable: [],
+    modes: [{ level: "basic", discipline: null, effects: [] }],
+  },
+
   // --- Hunting-ground variants (docs/hunting-ground-variants-design.md) ---
   // Three hunting grounds that each bend a different part of the p. 21 rule:
   // WHO it feeds (the two oldest), WHO may use it (a rival, for rent), and HOW
@@ -28284,6 +28374,100 @@ const regent: CardHandler = {
   },
 };
 
+// --- Wave 124: X costs and investments (docs/x-cost-investments-design.md)
+
+/** Pay `take` counters off a Bounty to `seat`, then "burn this card when it
+ *  has no counters". */
+function payBounty(cardId: string, seat: SeatId, take: number, ops: EngineOps): void {
+  const entry = findEntryById(ops.state, cardId);
+  if (!entry) return;
+  const n = Math.min(take, entry.counters ?? 0);
+  if (n > 0) {
+    ops.removeCounters(cardId, n);
+    if (!getSeat(ops.state, seat).ousted) ops.emit({ type: "PoolGained", seat, amount: n });
+  }
+  if ((findEntryById(ops.state, cardId)?.counters ?? 0) <= 0) ops.burnPermanent(cardId);
+}
+
+/**
+ * Bounty (100242) — the attach and the X+1 counters compile from the spec;
+ * the three payouts are here (§3.2).
+ *
+ * - Sent to torpor IN COMBAT: the opposing controller moves "up to 2", so
+ *   a choice of 1 or 2 (declining is `pass`). The card stays on the torpid
+ *   vampire, so the question can be answered after the move.
+ * - Burned IN COMBAT: the opposing controller takes them all, before the
+ *   burn (`onLeaveReady` fires first) — the card goes with its bearer.
+ * - Burned BY DIABLERIE: `onDiablerie` fires with the victim still in
+ *   play; the card is then empty and burns, so nothing pays twice.
+ * Outside combat and diablerie, nothing.
+ */
+const bounty: CardHandler = (() => {
+  const base = compileSpec(specByName("Bounty"));
+  return {
+    ...base,
+    onLeaveReady(entry, owner, info, ops) {
+      base.onLeaveReady?.(entry, owner, info, ops);
+      if (owner.minion === null || info.minion !== owner.minion || !info.combat) return;
+      if ((entry.counters ?? 0) <= 0) return;
+      if (info.how === "burned") {
+        payBounty(entry.card.id, info.combat.opponentSeat, entry.counters ?? 0, ops);
+      } else if (info.how === "torpor") {
+        if (getSeat(ops.state, info.combat.opponentSeat).ousted) return;
+        ops.raiseChoice({
+          seat: info.combat.opponentSeat,
+          cardName: "Bounty",
+          cardId: entry.card.id,
+          key: "collect",
+          optional: true,
+        });
+      }
+    },
+    onDiablerie(entry, owner, info, ops) {
+      base.onDiablerie?.(entry, owner, info, ops);
+      if (info.bearer === null || info.victim !== info.bearer) return;
+      const d = findMinion(ops.state, info.diablerist);
+      if (!d) return;
+      payBounty(entry.card.id, d.controller, entry.counters ?? 0, ops);
+    },
+    choiceOptions(frame, state) {
+      const held = findEntryById(state, frame.cardId)?.counters ?? 0;
+      const out: LegalOption[] = [];
+      for (let k = 1; k <= Math.min(2, held); k++) {
+        out.push({
+          id: `choice:Bounty:${frame.cardId}:collect:${k}`,
+          kind: "answerChoice" as const,
+          label: `Bounty: move ${k} counter${k === 1 ? "" : "s"} to your pool`,
+          params: { amount: String(k) },
+        });
+      }
+      return out;
+    },
+    applyChoice(frame, choice, ops) {
+      payBounty(frame.cardId, frame.seat, Number(choice.params["amount"] ?? "0"), ops);
+    },
+  };
+})();
+
+/**
+ * Swiss Cut (101917) — the store and both offers compile; "after any
+ * Methuselah plays an investment card, add 1 blood to this card" rides
+ * the `onCardPlayed` hook, which fires at `CardPlayed` — so a cancelled
+ * investment still counts ("still considered played", Important terms,
+ * "Cancel a card"), and Swiss Cut's own play does not, because it is not
+ * in play yet. §3.3
+ */
+const swissCut: CardHandler = (() => {
+  const base = compileSpec(specByName("Swiss Cut"));
+  return {
+    ...base,
+    onCardPlayed(entry, owner, info, ops) {
+      base.onCardPlayed?.(entry, owner, info, ops);
+      if (info.tags.includes("investment")) ops.addCounters(entry.card.id, 1);
+    },
+  };
+})();
+
 /** Find any card in play by instance id — seat-level or attached. */
 function findEntryById(state: GameState, cardId: string): PermanentInPlay | null {
   for (const s of state.seats) {
@@ -29135,6 +29319,8 @@ export function buildHandlerRegistry(): HandlerRegistry {
     epikasta,
     voxDomini,
     auraOfInvincibility,
+    bounty,
+    swissCut,
   ]) {
     registry[bespoke.name] = bespoke;
   }

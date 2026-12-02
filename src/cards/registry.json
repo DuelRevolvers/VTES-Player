@@ -1,5 +1,5 @@
 {
- "fetchedAt": "2026-11-30T01:36:03.789Z",
+ "fetchedAt": "2026-12-02T00:22:33.214Z",
  "pool": [
   "Fifth Edition",
   "Fifth Edition (Anarch)",
@@ -2017,6 +2017,29 @@
      "Sabbat",
      "Anarchs"
     ]
+   },
+   "supported": true
+  },
+  "100242": {
+   "card": {
+    "kind": "library",
+    "id": 100242,
+    "name": "Bounty",
+    "types": [
+     "Master"
+    ],
+    "clans": [],
+    "disciplines": [],
+    "poolCost": null,
+    "bloodCost": null,
+    "cardText": "Master.\nPut this card on any ready vampire and put X+1 counters on this card. If this vampire is sent to torpor in combat, the opposing minion's controller moves up to 2 counters from this card to his or her pool. If this vampire is burned in combat or by diablerie, the controller of the opposing minion or diablerist takes all of the counters from this card. Burn this card when it has no counters.",
+    "burnOption": false,
+    "image": "https://static.krcg.org/card/bounty.jpg",
+    "sets": [
+     "Camarilla Edition",
+     "Keepers of Tradition"
+    ],
+    "rawCost": "X"
    },
    "supported": true
   },
@@ -14826,6 +14849,33 @@
    },
    "supported": true
   },
+  "101707": {
+   "card": {
+    "kind": "library",
+    "id": 101707,
+    "name": "Secret Horde",
+    "types": [
+     "Master"
+    ],
+    "clans": [],
+    "disciplines": [],
+    "poolCost": null,
+    "bloodCost": null,
+    "cardText": "Master: investment.\nPut this card in play and move 2X blood from the blood bank to this card. You may use a master phase action to move 1 blood from this card to your pool. Burn this card when it has no counters.",
+    "burnOption": false,
+    "image": "https://static.krcg.org/card/secrethorde.jpg",
+    "sets": [
+     "Sabbat",
+     "Sabbat War",
+     "Camarilla Edition",
+     "Anarchs",
+     "Legacies of Blood",
+     "Third Edition"
+    ],
+    "rawCost": "X"
+   },
+   "supported": true
+  },
   "101711": {
    "card": {
     "kind": "library",
@@ -16153,6 +16203,30 @@
      "New Blood",
      "New Blood II",
      "Fifth Edition (Companion)"
+    ]
+   },
+   "supported": true
+  },
+  "101917": {
+   "card": {
+    "kind": "library",
+    "id": 101917,
+    "name": "Swiss Cut",
+    "types": [
+     "Master"
+    ],
+    "clans": [
+     "Giovanni"
+    ],
+    "disciplines": [],
+    "poolCost": null,
+    "bloodCost": null,
+    "cardText": "Unique investment.\nPut this card in play with 2 blood. You can use a master phase action to move 1 blood from this card to your pool or to a ready Giovanni you control. After any Methuselah plays an investment card, add 1 blood to this card. Burn this card if it has no blood.",
+    "burnOption": false,
+    "image": "https://static.krcg.org/card/swisscut.jpg",
+    "sets": [
+     "Lords of the Night",
+     "Print on Demand"
     ]
    },
    "supported": true

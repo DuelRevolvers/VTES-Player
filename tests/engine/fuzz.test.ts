@@ -1051,6 +1051,12 @@ function fourSeatGame(seed: number): GameState {
     "Protracted Investment",
     "Short-Term Investment",
     "Slave Auction",
+    // X costs and investments (docs/x-cost-investments-design.md, wave 124):
+    // one play option per X, a store sized by X, a counter card paid out by
+    // combat and diablerie, and a store that grows on every investment.
+    "Secret Horde",
+    "Bounty",
+    "Swiss Cut",
     // Stores you fill yourself (docs/stores-you-fill-design.md, wave 97). A
     // theft paid for in counters (a control change in the influence phase),
     // a hunting ground by tag only, and a drain that rises with the table's

@@ -742,6 +742,7 @@ export class VtesEngine implements EngineOps {
       case "TorporPending":
         getMinion(this.state, ev.minion).torporPending = {
           other: ev.other,
+          otherSeat: ev.otherSeat ?? null,
           by: ev.by ?? null,
           rushBy: ev.rushBy ?? null,
         };
@@ -4475,10 +4476,28 @@ export class VtesEngine implements EngineOps {
     const m = findMinion(this.state, minion);
     if (!m) return;
     this.fbiAllyBurn(m, how);
-    const info = { minion, controller: m.controller, how };
+    const info = { minion, controller: m.controller, how, combat: this.combatLeft(minion) };
     for (const { entry, owner } of this.allEntries()) {
       this.registry[entry.card.name]?.onLeaveReady?.(entry, owner, info, this);
     }
+  }
+
+  /** The combat `minion` is leaving, if any: the live combat frame, or —
+   *  for a vampire that went to torpor through the Minor Boon window and
+   *  arrives after its combat ended — the opponent captured when it went.
+   *  docs/x-cost-investments-design.md §3.2 */
+  private combatLeft(minion: MinionId): { opponent: MinionId; opponentSeat: SeatId } | null {
+    const pending = findMinion(this.state, minion)?.torporPending;
+    if (pending) {
+      if (pending.other === null) return null;
+      const seat = pending.otherSeat ?? findMinion(this.state, pending.other)?.controller ?? null;
+      return seat === null ? null : { opponent: pending.other, opponentSeat: seat };
+    }
+    const cf = this.combatFrame();
+    if (!cf) return null;
+    if (cf.acting === minion) return { opponent: cf.opposing, opponentSeat: cf.opposingSeat };
+    if (cf.opposing === minion) return { opponent: cf.acting, opponentSeat: cf.actingSeat };
+    return null;
   }
 
   /**
@@ -6405,6 +6424,19 @@ export class VtesEngine implements EngineOps {
     this.addAfterCombatRider({ kind: "burnCard", cardId: play.card.id });
   }
 
+  /** "After any Methuselah plays an investment card, add 1 blood to this
+   *  card" (Swiss Cut). Called at both `CardPlayed` sites, beside
+   *  `noteCardPlayedInCombat`, so a card played any way is seen, and before
+   *  any cancel, because a cancelled card is still played.
+   *  docs/x-cost-investments-design.md §3.3 */
+  private notifyCardPlayed(card: { id: CardInstanceId; name: string }, seat: SeatId): void {
+    const tags = this.registry[card.name]?.permanentTags ?? [];
+    const info = { cardId: card.id, name: card.name, seat, tags };
+    for (const { entry, owner } of this.allEntries()) {
+      this.registry[entry.card.name]?.onCardPlayed?.(entry, owner, info, this);
+    }
+  }
+
   /** "Each time a card is played this combat, reset the number of counters
    *  on this card to 3" (Trap). Owner ruling 2026-11-29: a card played by
    *  the controller of EITHER combatant, and by nobody outside the combat.
@@ -6876,6 +6908,7 @@ export class VtesEngine implements EngineOps {
       mode: args.mode,
     });
     this.noteCardPlayedInCombat(seat.id);
+    this.notifyCardPlayed(card, seat.id);
 
     const full = this.priceOf(handler, args.mode, undefined, bearer, bearer.id, seat.id);
     const price = args.halfCost ? { ...full, ...halvedCost(full) } : full;
@@ -8701,6 +8734,7 @@ export class VtesEngine implements EngineOps {
         type: "TorporPending",
         minion: id,
         other: this.combatOpponentOf(id),
+        otherSeat: this.combatLeft(id)?.opponentSeat ?? null,
         by,
         rushBy: this.combatFrame()?.rushBy ?? null,
       });
@@ -13518,6 +13552,7 @@ export class VtesEngine implements EngineOps {
       mode: option.mode,
     });
     this.noteCardPlayedInCombat(seat.id);
+    this.notifyCardPlayed(card, seat.id);
     // "Burn this card if it has no cards on it" — after the play is on
     // record, and whatever becomes of the card: it was played, so the
     // store lost it even if the play is cancelled.
@@ -13557,9 +13592,12 @@ export class VtesEngine implements EngineOps {
       });
     }
     // Masters pay pool when played; equipment (an action card) pays at
-    // resolution, only on success (p. 27).
-    if (price.pool > 0) {
-      this.emit({ type: "PoolBurned", seat: seat.id, amount: price.pool });
+    // resolution, only on success (p. 27). "Cost: X pool" (Secret Horde)
+    // rides in the option beside the printed cost, like `xBlood`, and is
+    // paid here for the same reason. docs/x-cost-investments-design.md §2
+    const xPool = asAction ? 0 : Number(option.params["xPool"] ?? "0");
+    if (price.pool + xPool > 0) {
+      this.emit({ type: "PoolBurned", seat: seat.id, amount: price.pool + xPool });
     }
     if (handler.isEventCard) {
       // "You may use a DISCARD PHASE ACTION to put an event card into
@@ -13720,7 +13758,9 @@ export class VtesEngine implements EngineOps {
         );
         return p ? { payToCancel: p } : {};
       })(),
-      paid: price,
+      // X pool was paid too, so a refunding cancel (Sudden Reversal) gives
+      // it back with the printed cost. docs/x-cost-investments-design.md §2
+      paid: xPool > 0 ? { ...price, pool: price.pool + xPool } : price,
       // Denormalized once, here, so a cancel-as-played effect reading
       // "a card requiring Auspex" is a plain array read on the frame —
       // the same treatment `isMaster` gets.

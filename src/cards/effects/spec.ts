@@ -2309,7 +2309,13 @@ export type BloodStoreOffer = {
    *  (Threestar Cab Company). On a card that is also a HUNTING GROUND, the
    *  one-ground-per-vampire rule binds it: the recipient must not have fed
    *  from a ground this turn, and now has. §2 */
-  | { kind: "cardToVampire"; amount: number }
+  | {
+      kind: "cardToVampire";
+      amount: number;
+      /** "…to a ready GIOVANNI you control" (Swiss Cut) — the registry
+       *  clan, matched exactly. docs/x-cost-investments-design.md §3.3 */
+      clan?: string;
+    }
   /** "…move 1 counter FROM YOUR POOL to this card" (Grand Temple of Set) —
    *  pool in, one for one; no bank match (compare `poolToCardMatched`). §3 */
   | { kind: "poolToCard"; amount: number }
@@ -2599,6 +2605,12 @@ export interface CardSpec {
   bloodCost: number;
   /** Master cards burn pool when played; equipment at resolution. */
   poolCost?: number;
+  /** "Cost: X pool" (Secret Horde, Bounty). X is chosen AS THE CARD IS
+   *  PLAYED and rides on the option as `xPool`, one option per X from 0
+   *  up — "X can be zero, but not less than zero" [LSJ 20030502]. It is
+   *  part of the cost, so a cancelled card still pays it (Important terms,
+   *  "Cancel a card"). docs/x-cost-investments-design.md §2 */
+  poolCostX?: boolean;
   /** Trifles refund one master phase action per phase (p. 10). */
   trifle?: boolean;
   /**
@@ -3023,7 +3035,14 @@ export interface CardSpec {
         | { capacityOfReady: { sect?: Sect; clan?: string } }
         /** "…with X blood where X is the number of Methuselahs in the game"
          *  (Slave Auction) — the standing ones, at play. */
-        | { perMethuselah: true };
+        | { perMethuselah: true }
+        /** "Move 2X blood … to this card" (Secret Horde), "put X+1
+         *  counters on this card" (Bounty) — X being the `poolCostX`
+         *  chosen at play. A store sized by X that starts EMPTY burns at
+         *  once when it is `burnWhenEmpty` [LSJ 20070308]; no other store
+         *  does (Powerbase: New York enters empty on purpose).
+         *  docs/x-cost-investments-design.md §2.3 */
+        | { perX: number; plus?: number };
       /** What the controller may do with the store, and in which window. */
       offers?: BloodStoreOffer[];
       /** "During each of your unlock phases, move N blood from this card

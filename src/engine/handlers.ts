@@ -1835,7 +1835,17 @@ export interface CardHandler {
   onLeaveReady?(
     entry: PermanentInPlay,
     owner: { seat: SeatId; minion: MinionId | null },
-    info: { minion: MinionId; controller: SeatId; how: "burned" | "torpor" | "removed" },
+    info: {
+      minion: MinionId;
+      controller: SeatId;
+      how: "burned" | "torpor" | "removed";
+      /** The combat it is leaving, if it leaves IN combat (Bounty): from
+       *  the live combat frame, or the one captured when it went to torpor
+       *  through the Minor Boon window. The opponent's SEAT is captured,
+       *  not looked up, because the opponent can leave in the same strike
+       *  and its controller is still owed. docs/x-cost-investments-design.md §3.2 */
+      combat: { opponent: MinionId; opponentSeat: SeatId } | null;
+    },
     ops: EngineOps,
   ): void;
   /** A vampire GOING to torpor was kept out (Minor Boon), so it never
@@ -1923,6 +1933,18 @@ export interface CardHandler {
   onGehennaPlayed?(
     entry: PermanentInPlay,
     owner: { seat: SeatId; minion: MinionId | null },
+    ops: EngineOps,
+  ): void;
+  /** "After any Methuselah plays an investment card, …" (Swiss Cut) —
+   *  fired for every card in play right after `CardPlayed`, from both play
+   *  paths. A cancelled card "is still considered played" (Important
+   *  terms, "Cancel a card"), so this fires whatever becomes of it. The
+   *  card being played is not in play yet, so it never sees itself.
+   *  docs/x-cost-investments-design.md §3.3 */
+  onCardPlayed?(
+    entry: PermanentInPlay,
+    owner: { seat: SeatId; minion: MinionId | null },
+    info: { cardId: CardInstanceId; name: string; seat: SeatId; tags: readonly string[] },
     ops: EngineOps,
   ): void;
   /** "AT THE END OF your influence phase, …" (Tomb of Rameses III) — the

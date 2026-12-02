@@ -1006,6 +1006,35 @@ than the 1,130 in the table above; the difference is 3 Conviction cards
 a slightly different discipline test. Re-derive it rather than trusting
 either number.
 
+### Wave 124 — X costs and investments (3 library), 2026-12-01, 0.11.90
+
+`docs/x-cost-investments-design.md`. Secret Horde, Bounty and Swiss Cut.
+No clan opening. Library 950, crypt 284, total 1,234. Secret Horde lifts
+four unfinished precons (Nosferatu CE, Gangrel Anarchs, Akunanse, Brujah
+antitribu 3rd Ed).
+
+- **New mechanics:** an X pool cost chosen at play (`poolCostX`, one option
+  per X, X riding as `xPool` and in the option's `cost`); stores sized by X
+  (`bloodStore.start: { perX, plus }`), burning at once when empty; the
+  combat a minion is leaving on `onLeaveReady` (`info.combat`, captured on
+  `torporPending.otherSeat` for the Minor Boon window); an `onCardPlayed`
+  hook at both `CardPlayed` sites; a clan filter on `cardToVampire`.
+- **Found and fixed before it shipped: a refunding cancel would have kept
+  X.** `CardPlayFrame.paid` recorded the printed price, so Sudden Reversal
+  gave back 0 of a Secret Horde's X. `paid.pool` now includes X. The same
+  gap exists for `xBlood` on a refunding cancel of Kindred Coercion; it is
+  NOT changed here, because `paid.blood` is also read at action resolution.
+- **The doc's general X = 0 rule was narrowed.** "Check `burnWhenEmpty` at
+  enter-play for every store" would have burned Powerbase: New York, which
+  enters empty on purpose. Only an X-sized store burns at entry.
+- **A second Swiss Cut at another seat is contested (p. 17)**, which the
+  first draft of the self-play test ran into. The test now has no rival
+  copy; contesting is a different question.
+- **`clan-vocabulary.test.ts` gained `OWNER_ADMITTED`**: Giovanni, for
+  Swiss Cut's unreachable payout (owner ruling 2026-12-01). A second test
+  fails the day a Giovanni enters the pool, so the exemption cannot outlive
+  its reason.
+
 ### Wave 123 — the press step (3 library), 2026-11-29, 0.11.84
 
 `docs/commons-design.md` §2, the first commons wave. Trap, Drawing Out the

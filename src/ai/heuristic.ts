@@ -712,7 +712,7 @@ export class HeuristicAgent implements Agent {
         return this.scoreVote(o, dp, view, me);
 
       case "playCard":
-        return this.scorePlay(o, dp, view, me);
+        return this.scorePlay(o, dp, view, me) + this.xPoolTieBreak(o, view, me);
 
       case "discard":
         return w.discard;
@@ -1538,6 +1538,28 @@ export class HeuristicAgent implements Agent {
     // Close to finishing them, and not close to being finished.
     if (foe.blood <= power(mine)) return w.pressToFinish + 3;
     return power(foe) >= mine.blood ? w.pressWhenLosing : w.pressToFinish;
+  }
+
+  /**
+   * "Cost: X pool" (Secret Horde, Bounty) offers one option per X, and the
+   * options otherwise tie, so offered order would always pick X = 0. The
+   * pool floor is already priced through `o.cost`, which carries X; this
+   * only breaks the tie toward the largest X left standing. A store put ON
+   * a minion (Bounty) pays whoever brings that minion down, so it goes on
+   * a rival's vampire, never mine, and never past X = 2.
+   * docs/x-cost-investments-design.md §4
+   */
+  private xPoolTieBreak(o: LegalOption, view: PlayerView, me: SeatId): number {
+    if (o.kind !== "playCard") return 0;
+    const raw = o.params["xPool"];
+    if (raw === undefined) return 0;
+    const x = Number(raw);
+    const target = o.params["target"];
+    if (target !== undefined) {
+      const t = findMinion(view, target);
+      if (!t || t.seat === me || x > 2) return -1000;
+    }
+    return x * 0.01;
   }
 
   private scorePlay(

@@ -45,6 +45,17 @@ function cryptClans(): Set<string> {
   return out;
 }
 
+/**
+ * Clans a card may name before any vampire of that clan is in the pool,
+ * each on an explicit owner ruling. The card must still do something
+ * without that clan — this is NOT the route for an inert card.
+ */
+const OWNER_ADMITTED: Record<string, string> = {
+  // Swiss Cut pays your pool and grows without one; only its "or to a
+  // ready Giovanni you control" payout waits for a Giovanni group.
+  Giovanni: "Swiss Cut, owner ruling 2026-12-01 (docs/x-cost-investments-design.md §6)",
+};
+
 function source(relative: string): string {
   return readFileSync(fileURLToPath(new URL(relative, import.meta.url)), "utf8");
 }
@@ -93,9 +104,18 @@ describe("clan vocabulary", () => {
     // reads fine, and matches nobody — the same silent failure as the
     // "Assamite" bug, one widening later.
     for (const file of ["../../src/cards/effects/cards.ts", "../../src/cards/effects/compile.ts"]) {
-      const bad = [...new Set(clanLiterals(source(file)))].filter((c) => !clans.has(c));
+      const bad = [...new Set(clanLiterals(source(file)))].filter(
+        (c) => !clans.has(c) && !(c in OWNER_ADMITTED),
+      );
       expect(bad, `${file} compares against a clan no vampire in the pool has`).toEqual([]);
     }
+  });
+
+  it("an owner-admitted clan is still absent — the exemption ends when the clan opens", () => {
+    // Each exemption names the ruling that granted it. Once a vampire of
+    // that clan is in the pool the literal is checked like any other, and
+    // this entry must go.
+    for (const clan of Object.keys(OWNER_ADMITTED)) expect(clans.has(clan)).toBe(false);
   });
 
   it("the legacy library's clan icons stayed OUT of the vocabulary", () => {
