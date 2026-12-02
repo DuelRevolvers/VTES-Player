@@ -18063,6 +18063,11 @@ function addLocationAbilities(spec: CardSpec, handler: CardHandler): void {
         // fixed before the as-played window opens (p. 25).
         const named = [play.params["target"] ?? "", ...(play.params["chosen"] ?? "").split(",")];
         if (named.some((id) => id !== "" && shielded(id))) offerCancel();
+      } else if (play && play.isFrenzy && cf && play.minion === null) {
+        // A frenzy MASTER has no playing minion: it names the vampire it is
+        // put on (Rötschreck). docs/commons-design.md §4.1
+        const named = play.params["target"] ?? "";
+        if (named !== "" && shielded(named)) offerCancel();
       } else if (play && play.isFrenzy && cf) {
         // Which combatant the frenzy card is used ON, derived from its
         // own mode's effects — the query the round-recurring wave built

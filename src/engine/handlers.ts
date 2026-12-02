@@ -83,6 +83,12 @@ export interface PlayContext {
    *  card knows about itself; this is the one question it cannot.
    *  docs/play-from-hand-design.md §7 */
   registry: HandlerRegistry;
+  /** How much aggravated damage the declared strike of the `from` side
+   *  attempts to inflict on the other combatant; 0 when none (Rötschreck).
+   *  Asked through the engine's one strike-damage computation, so a card's
+   *  gate and the resolution cannot disagree. Present while a combat is
+   *  underway. docs/commons-design.md §4.1 */
+  aggravatedStrikeDamage?: (from: "acting" | "opposing") => number;
 }
 
 /** What a handler may do when resolving. emit() is the only mutation
@@ -872,6 +878,13 @@ export interface EngineOps {
    *  victim's blood moves to the diablerist, the victim is burned, then a
    *  blood-hunt referendum is conducted (p. 35). */
   commitDiablerie(diablerist: MinionId, victim: MinionId): void;
+  /** Undead Persistence: the going vampire is ready again, its torpor
+   *  waits for the combat's end, and it gets an optional press this round.
+   *  docs/commons-design.md §4.1 */
+  deferTorpor(minion: MinionId): void;
+  /** Rötschreck: combat ends at once with no strike resolved; the vampire
+   *  is locked and sent to torpor when the combat ends. §4.1 */
+  endCombatByRotschreck(victim: MinionId): void;
   /** Burn life from a retainer; at 0 life the retainer is burned (p. 22). */
   /** `source`: the minion inflicting the damage, when there is one —
    *  "immune to damage from the employer" (Charnas the Imp) reads it. */

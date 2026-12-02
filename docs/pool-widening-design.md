@@ -1006,6 +1006,22 @@ than the 1,130 in the table above; the difference is 3 Conviction cards
 a slightly different discipline test. Re-derive it rather than trusting
 either number.
 
+### Wave 126 — going to torpor in combat (3 library), 2026-12-01, 0.11.92
+
+`docs/commons-design.md` §4. Amaranth, Undead Persistence and Rötschreck.
+No clan opening. Library 956, crypt 284, total 1,240.
+
+- **New mechanics:** a `goingToTorpor` combat step and window, opened only
+  when some seat can answer; `MinionState.torporDeferred` (ready, but
+  wounded for damage); the three-quiet-rounds clock on the combat frame;
+  and a Rötschreck end of combat whose torpor goes through the one torpor
+  door at the `CombatEnded` site.
+- **Strike damage is one computation now** (`strikeDamageOf`), shared by
+  resolution and Rötschreck's gate.
+- **Two defects found** (§4.3): a combat cycle step has to be listed in
+  three switches, and Meditative Grove read the wrong vampire for a frenzy
+  master.
+
 ### Wave 125 — damage in and out (3 library), 2026-12-01, 0.11.91
 
 `docs/commons-design.md` §3. Increased Strength, Superior Mettle and Wolf

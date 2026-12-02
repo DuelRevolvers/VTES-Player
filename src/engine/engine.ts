@@ -2784,9 +2784,24 @@ export class VtesEngine implements EngineOps {
     // life for a press before range (Underbridge Stray) left a combat with
     // one combatant. End of Round still occurs (p. 32).
     // docs/auctions-design.md §5
+    //
+    // A combatant that SHOULD go to torpor is asked about first, before
+    // either exit runs: "if a vampire is wounded, they go to torpor after
+    // all the damage is handled" (p. 32), so in damage resolution the step
+    // waits for the queue to empty — and so comes before a first strike's
+    // second half and before the press step. docs/commons-design.md §4.1
+    if (
+      cf.step !== "goingToTorpor" &&
+      cf.step !== "endOfRound" &&
+      !(cf.step === "damageResolution" && cf.pendingDamage.length > 0) &&
+      this.openGoingToTorpor(cf)
+    ) {
+      return true;
+    }
     if (
       cf.step !== "damageResolution" &&
       cf.step !== "endOfRound" &&
+      cf.step !== "goingToTorpor" &&
       (!this.combatantReady(cf.acting) || !this.combatantReady(cf.opposing))
     ) {
       cf.endedPrematurely = true;
@@ -2830,6 +2845,18 @@ export class VtesEngine implements EngineOps {
       case "beforeResolution":
         if (cycleQuiescent(cf.cycle)) {
           this.resolveStrikes(cf);
+          return true;
+        }
+        return false;
+      case "goingToTorpor":
+        if (cycleQuiescent(cf.cycle)) {
+          // Back where the combat was. A vampire nobody answered is still
+          // going, so the exits above and below end the combat (p. 30) and
+          // the Minor Boon window or the arrival follows it.
+          const back = cf.torporReturn ?? { step: "damageResolution" as const, order: cf.cycle.order };
+          delete cf.torporReturn;
+          cf.step = back.step;
+          cf.cycle = newCycle(back.order);
           return true;
         }
         return false;
@@ -2899,6 +2926,15 @@ export class VtesEngine implements EngineOps {
         return false;
       case "endOfRound":
         if (cycleQuiescent(cf.cycle)) {
+          // "If three rounds of combat pass with no cards played, combat
+          // ends" (Undead Persistence). Counted only while a vampire is
+          // persisting; a card played by a combatant's controller resets it
+          // (owner ruling 2026-12-01, the Trap rule). docs/commons-design.md §4.2
+          if ((cf.persisting ?? []).length > 0) {
+            cf.quietRounds = cf.cardPlayedThisRound ? 0 : (cf.quietRounds ?? 0) + 1;
+            if (cf.quietRounds >= 3) cf.willContinue = false;
+          }
+          cf.cardPlayedThisRound = false;
           if (cf.willContinue && !cf.endedPrematurely) {
             cf.round += 1;
             // "…that round is at close range (SKIP the determine range
@@ -3076,12 +3112,34 @@ export class VtesEngine implements EngineOps {
             // a minion burned or sent to torpor in between does not fight.
             // The new combat is still part of the current action
             // [LSJ 20021213], so it goes on the stack above the action.
+            // "This vampire is sent into torpor after combat" (Undead
+            // Persistence). The deferral ends with this combat; it does not
+            // carry into a rematch, so a persisting vampire in one fights it
+            // already going to torpor [LSJ 20030214].
+            const persisting = (cf.persisting ?? []).filter(
+              (id) => findMinion(this.state, id)?.torporDeferred,
+            );
+            for (const id of persisting) delete getMinion(this.state, id).torporDeferred;
+            let rematched: MinionId[] = [];
             if (cf.rematch) {
               const a = findMinion(this.state, cf.acting);
               const o = findMinion(this.state, cf.opposing);
               if (a && o && isReady(a) && isReady(o)) {
                 this.pushCombat(a.id, a.controller, o.id, o.controller, null, cf.fromBlock);
+                rematched = [a.id, o.id];
               }
+            }
+            for (const id of persisting) this.vampireToTorpor(id);
+            // "Combat ends. This vampire is locked and sent to torpor"
+            // (Rötschreck) — through the one torpor door, so a Minor Boon
+            // can still keep it out (owner ruling 2026-12-01). Lost if a
+            // rematch started with it: "effects that end combat and then do
+            // something else after combat … will be lost" [RTR 20020501].
+            // The card stays either way. docs/commons-design.md §4.1
+            const r = cf.rotschreck ? findMinion(this.state, cf.rotschreck) : null;
+            if (r && !rematched.includes(r.id) && isReady(r)) {
+              if (!r.locked) this.emit({ type: "MinionLocked", minion: r.id });
+              this.vampireToTorpor(r.id);
             }
           }
           return true;
@@ -5384,6 +5442,170 @@ export class VtesEngine implements EngineOps {
    *   the damage-resolution drain, which is the only moment the engine
    *   knows whether the second striker survived.
    */
+  /** A combatant's effective strength right now: the printed base with
+   *  its statics, auras and conditional bonuses, or a "strength of N this
+   *  combat" override, plus this combat's and this round's bonuses. */
+  private combatStrength(cf: CombatFrame, side: "acting" | "opposing"): number {
+    const minion = getMinion(this.state, side === "acting" ? cf.acting : cf.opposing);
+    // Persistent +strength statics (Preternatural Strength) fold into the
+    // printed base; a "strength of N this combat" override replaces it.
+    let base = minion.strength;
+    for (const p of minion.attached) base += p.statics.strength ?? 0;
+    // Cards in play that radiate strength onto a clan (Gangrel Revel).
+    base += auraBonus(this.state, minion, "strength");
+    // "While you have the Edge, Anxo gets +1 strength" — a crypt card's
+    // conditional static. Read with NO action: a combat can outlive the
+    // action that started it (a rush pushes it after the frame pops),
+    // so only board conditions are meaningful here.
+    base += conditionalStaticNoAction(this.state, minion, "strength");
+    // "Brujah get +1 strength in combat with him" (Kevin Jackson) — a
+    // bonus granted by the OTHER combatant, read off the live frame.
+    base += opposingGrantedStrength(this.state, minion);
+    return (cf.strengthOverride[side] ?? base) + cf.strengthBonus[side] + cf.strengthBonusRound[side];
+  }
+
+  /**
+   * The damage a declared strike would put into the queue: its amount,
+   * whether it is aggravated, and the ammo load it fires. `null` when it
+   * inflicts no damage at all: it does not reach at this range, or its
+   * weapon's damage is nullified this round.
+   *
+   * THE ONE computation. Strike resolution calls it, and so does
+   * Rötschreck's gate ("attempts to inflict aggravated damage"), so the two
+   * cannot disagree about what a strike would do. Both combatants must
+   * still be in play. docs/commons-design.md §4.1
+   */
+  strikeDamageOf(
+    cf: CombatFrame,
+    from: "acting" | "opposing",
+    strike: Strike,
+  ): { amount: number; aggravated: boolean; load: CombatFrame["ammo"][string] | undefined } | null {
+    // "The opposing vampire's strikes with weapons inflict no damage
+    // this round" (Blood Fury, Blood Rage, Soul Burn). Keyed on the
+    // STRIKING side, and only a real weapon: a card-granted
+    // fixed-damage strike is not one. The strike still happens — it
+    // just inflicts nothing. docs/discipline-filtered-design.md §4
+    if (strike.source === "weapon" && cf.weaponDamageNullified[from]) return null;
+    let amount: number;
+    // A hand strike is aggravated if the strike itself is, or if "this
+    // vampire's hand strikes are aggravated this round" (Claws of the
+    // Dead) — the latter only affects hand strikes, not weapon strikes.
+    let aggravated = strike.aggravated;
+    // "In combat with a <clan>, any damage he inflicts is aggravated"
+    // (Akhenaten). Read HERE, above the hand/weapon split, because the
+    // card says "any damage" — `handStrikesAggravated` below covers only
+    // half of it. docs/mummies-design.md §4
+    {
+      const striker = findMinion(this.state, from === "acting" ? cf.acting : cf.opposing);
+      const victim = findMinion(this.state, from === "acting" ? cf.opposing : cf.acting);
+      if (
+        striker &&
+        victim?.clan &&
+        striker.attached.some((p) => p.statics.allDamageAggravatedVsClan === victim.clan)
+      ) {
+        aggravated = true;
+      }
+    }
+    if (strike.damage !== null) {
+      if (cf.range === "long" && !strike.ranged) return null;
+      amount = strike.damage;
+    } else {
+      // A strength-based strike is a HAND strike for every card that has
+      // printed one so far, and a hand strike does not reach (p. 29). But
+      // "Strike: STRENGTH RANGED damage" (Earthshock) does, so the gate
+      // consults `ranged` exactly as the fixed-damage branch above does —
+      // the two branches used to answer the same question differently.
+      // docs/undodgeable-strikes-design.md §2
+      if (cf.range !== "close" && !strike.ranged) return null;
+      amount = this.combatStrength(cf, from) + strike.handBonus;
+      // "…will be strike: HAND STRIKE AT +N DAMAGE" (Haymaker) — the
+      // bonus rides the round, not the Strike, because the card forces
+      // the strike rather than declaring one.
+      if (strike.source === "hand") amount += cf.forcedHandStrike?.[from] ?? 0;
+      // "This vampire's HAND damage is aggravated" — the round-scoped flag
+      // (Claws of the Dead) or the combat-long one (Bone Spur superior).
+      // `!strike.ranged` because a RANGED strength strike (Earthshock) is
+      // not a hand strike, and this branch is now reached by both. Every
+      // card that existed before wave 76 is close-range here, so the
+      // narrowing changes nothing for them.
+      // docs/aggravated-damage-design.md §2, undodgeable-strikes §2
+      if (!strike.ranged) {
+        if (cf.handStrikesAggravated[from]) aggravated = true;
+        if (cf.handStrikesAggravatedCombat?.[from]) aggravated = true;
+      }
+    }
+    // "For the remainder of combat, all damaging strikes that require
+    // Potence made by this vampire inflict +1 damage" (Increased
+    // Strength). Read here, like ammo, because it reaches strikes that do
+    // not exist yet. On `amount`, so it is the strike's own type
+    // [RTR 19970630]. docs/commons-design.md §3.1
+    for (const b of cf.disciplineStrikeBonus?.[from] ?? []) {
+      if (strike.disciplines?.includes(b.discipline)) amount += b.amount;
+    }
+    // AMMO, read here rather than stamped on the Strike when it was
+    // loaded: "for the remainder of this combat" reaches strikes that
+    // do not exist yet, and this is the one place a strike becomes
+    // damage. docs/ammo-design.md §4
+    const load = strike.weaponCard ? cf.ammo[strike.weaponCard] : undefined;
+    if (load) {
+      // "+2 damage at close range and -2 at long" (Scattershot) — the
+      // range is the frame's, read now, because a gun loaded at close
+      // range can still be firing in a later long-range round.
+      const byRange = load.damageByRange
+        ? (cf.range === "close" ? load.damageByRange.close : load.damageByRange.long)
+        : (load.damage ?? 0);
+      // "Additional damage inherits all of the properties of the base
+      // damage" [TOM 19960225] — so it rides on `amount`, which already
+      // carries this strike's aggravated flag and its noPreventBy.
+      amount += byRange;
+    }
+    // "THE STRIKE DOES +2 DAMAGE" (Target Head) — part of what the
+    // strike deals, so it is added here and prevention eats it, unlike
+    // the aim RIDER's bonus, which is added at the chokepoint to damage
+    // that already got through. [RTR 19960221]: adding damage to a
+    // strike that deals none has no effect, which the `amount > 0` gate
+    // already is. docs/aim-design.md §3
+    amount += cf.aimStrikeBonus?.[from] ?? 0;
+    // "If more than N damage is INFLICTED with this strike, ignore the
+    // excess" (Quick Jab). Applied here, after every bonus and BEFORE
+    // the packet exists, which is [LSJ 20071117]: *"only one damage is
+    // inflicted means only one damage needs be prevented"* — a cap
+    // applied at prevention time would leave two points to prevent.
+    if (strike.capDamage !== undefined) amount = Math.min(amount, strike.capDamage);
+    return { amount, aggravated, load };
+  }
+
+  /**
+   * "…when an opposing minion attempts to inflict aggravated damage on him
+   * or her, whether the damage would be successfully inflicted or not"
+   * (Rötschreck). The `from` side's DECLARED strike, read as resolution
+   * would read it (`strikeDamageOf`): it must be a damaging strike that
+   * reaches at this range [RTR 19980928], deal more than 0, and be
+   * aggravated, printed or made so (Dawn Operation's `allDamageAggravated`,
+   * Dragon's Breath Rounds' extra packet). The victim's own strike is NOT
+   * asked: a dodge does not stop the play [LSJ 20011005], nor does treating
+   * aggravated as normal [ANK 20200130-1]. docs/commons-design.md §4.1
+   */
+  aggravatedStrikeDamage(cf: CombatFrame, from: "acting" | "opposing"): number {
+    const strike = cf.strikes[from];
+    if (!strike || strike.dodge || strike.combatEnds || strike.stealBlood > 0) return 0;
+    if (strike.incapacitate) return 0;
+    const source = findMinion(this.state, from === "acting" ? cf.acting : cf.opposing);
+    const victim = findMinion(this.state, from === "acting" ? cf.opposing : cf.acting);
+    if (!source || !victim || victim.kind !== "vampire") return 0;
+    // A strike that only burns, steals or attaches deals no damage unless
+    // it prints some too — the guard `inflict` uses.
+    const riderOnly =
+      (strike.attachToVictim || strike.burnEquipment || strike.stealEquipment) &&
+      !strike.handBonus &&
+      strike.damage === null;
+    if (riderOnly) return 0;
+    const dmg = this.strikeDamageOf(cf, from, strike);
+    if (!dmg) return 0;
+    const base = dmg.amount > 0 && (dmg.aggravated || !!cf.allDamageAggravated) ? dmg.amount : 0;
+    return base + Math.max(0, dmg.load?.aggravatedDamage ?? 0);
+  }
+
   private resolveStrikes(cf: CombatFrame, phase: "both" | "first" | "second" = "both"): void {
     // In an additional sub-round only the minions with additional strikes
     // strike (p. 32) — a non-striker's `strikes[side]` stays null.
@@ -5443,28 +5665,6 @@ export class VtesEngine implements EngineOps {
     // only; weapon strikes hit for fixed damage, at any range when
     // ranged (p. 30, p. 33). Resolution is simultaneous (p. 30);
     // prevention and mending run acting-minion-first (p. 29).
-    const strengthOf = (side: "acting" | "opposing"): number => {
-      const minion = getMinion(this.state, side === "acting" ? cf.acting : cf.opposing);
-      // Persistent +strength statics (Preternatural Strength) fold into the
-      // printed base; a "strength of N this combat" override replaces it.
-      let base = minion.strength;
-      for (const p of minion.attached) base += p.statics.strength ?? 0;
-      // Cards in play that radiate strength onto a clan (Gangrel Revel).
-      base += auraBonus(this.state, minion, "strength");
-      // "While you have the Edge, Anxo gets +1 strength" — a crypt card's
-      // conditional static. Read with NO action: a combat can outlive the
-      // action that started it (a rush pushes it after the frame pops),
-      // so only board conditions are meaningful here.
-      base += conditionalStaticNoAction(this.state, minion, "strength");
-      // "Brujah get +1 strength in combat with him" (Kevin Jackson) — a
-      // bonus granted by the OTHER combatant, read off the live frame.
-      base += opposingGrantedStrength(this.state, minion);
-      return (
-        (cf.strengthOverride[side] ?? base) +
-        cf.strengthBonus[side] +
-        cf.strengthBonusRound[side]
-      );
-    };
     const inflict = (from: "acting" | "opposing", strike: Strike | null): void => {
       if (!strike) return;
       // A dodge deals no damage; a minion whose own strike is a dodge is
@@ -5577,98 +5777,10 @@ export class VtesEngine implements EngineOps {
         this.sendToTorpor(victim, source);
         return;
       }
-      // "The opposing vampire's strikes with weapons inflict no damage
-      // this round" (Blood Fury, Blood Rage, Soul Burn). Keyed on the
-      // STRIKING side, and only a real weapon: a card-granted
-      // fixed-damage strike is not one. The strike still happens — it
-      // just inflicts nothing. docs/discipline-filtered-design.md §4
-      if (strike.source === "weapon" && cf.weaponDamageNullified[from]) return;
-      let amount: number;
-      // A hand strike is aggravated if the strike itself is, or if "this
-      // vampire's hand strikes are aggravated this round" (Claws of the
-      // Dead) — the latter only affects hand strikes, not weapon strikes.
-      let aggravated = strike.aggravated;
-      // "In combat with a <clan>, any damage he inflicts is aggravated"
-      // (Akhenaten). Read HERE, above the hand/weapon split, because the
-      // card says "any damage" — `handStrikesAggravated` below covers only
-      // half of it. docs/mummies-design.md §4
-      {
-        const striker = findMinion(this.state, from === "acting" ? cf.acting : cf.opposing);
-        const victim = findMinion(this.state, from === "acting" ? cf.opposing : cf.acting);
-        if (
-          striker &&
-          victim?.clan &&
-          striker.attached.some((p) => p.statics.allDamageAggravatedVsClan === victim.clan)
-        ) {
-          aggravated = true;
-        }
-      }
-      if (strike.damage !== null) {
-        if (cf.range === "long" && !strike.ranged) return;
-        amount = strike.damage;
-      } else {
-        // A strength-based strike is a HAND strike for every card that has
-        // printed one so far, and a hand strike does not reach (p. 29). But
-        // "Strike: STRENGTH RANGED damage" (Earthshock) does, so the gate
-        // consults `ranged` exactly as the fixed-damage branch above does —
-        // the two branches used to answer the same question differently.
-        // docs/undodgeable-strikes-design.md §2
-        if (cf.range !== "close" && !strike.ranged) return;
-        amount = strengthOf(from) + strike.handBonus;
-        // "…will be strike: HAND STRIKE AT +N DAMAGE" (Haymaker) — the
-        // bonus rides the round, not the Strike, because the card forces
-        // the strike rather than declaring one.
-        if (strike.source === "hand") amount += cf.forcedHandStrike?.[from] ?? 0;
-        // "This vampire's HAND damage is aggravated" — the round-scoped flag
-        // (Claws of the Dead) or the combat-long one (Bone Spur superior).
-        // `!strike.ranged` because a RANGED strength strike (Earthshock) is
-        // not a hand strike, and this branch is now reached by both. Every
-        // card that existed before wave 76 is close-range here, so the
-        // narrowing changes nothing for them.
-        // docs/aggravated-damage-design.md §2, undodgeable-strikes §2
-        if (!strike.ranged) {
-          if (cf.handStrikesAggravated[from]) aggravated = true;
-          if (cf.handStrikesAggravatedCombat?.[from]) aggravated = true;
-        }
-      }
-      // "For the remainder of combat, all damaging strikes that require
-      // Potence made by this vampire inflict +1 damage" (Increased
-      // Strength). Read here, like ammo, because it reaches strikes that do
-      // not exist yet. On `amount`, so it is the strike's own type
-      // [RTR 19970630]. docs/commons-design.md §3.1
-      for (const b of cf.disciplineStrikeBonus?.[from] ?? []) {
-        if (strike.disciplines?.includes(b.discipline)) amount += b.amount;
-      }
-      // AMMO, read here rather than stamped on the Strike when it was
-      // loaded: "for the remainder of this combat" reaches strikes that
-      // do not exist yet, and this is the one place a strike becomes
-      // damage. docs/ammo-design.md §4
-      const load = strike.weaponCard ? cf.ammo[strike.weaponCard] : undefined;
-      if (load) {
-        // "+2 damage at close range and -2 at long" (Scattershot) — the
-        // range is the frame's, read now, because a gun loaded at close
-        // range can still be firing in a later long-range round.
-        const byRange = load.damageByRange
-          ? (cf.range === "close" ? load.damageByRange.close : load.damageByRange.long)
-          : (load.damage ?? 0);
-        // "Additional damage inherits all of the properties of the base
-        // damage" [TOM 19960225] — so it rides on `amount`, which already
-        // carries this strike's aggravated flag and its noPreventBy.
-        amount += byRange;
-      }
-      // "THE STRIKE DOES +2 DAMAGE" (Target Head) — part of what the
-      // strike deals, so it is added here and prevention eats it, unlike
-      // the aim RIDER's bonus, which is added at the chokepoint to damage
-      // that already got through. [RTR 19960221]: adding damage to a
-      // strike that deals none has no effect, which the `amount > 0` gate
-      // below already is. docs/aim-design.md §3
-      amount += cf.aimStrikeBonus?.[from] ?? 0;
-      // "If more than N damage is INFLICTED with this strike, ignore the
-      // excess" (Quick Jab). Applied here, after every bonus and BEFORE
-      // the packet exists, which is [LSJ 20071117]: *"only one damage is
-      // inflicted means only one damage needs be prevented"* — a cap
-      // applied at prevention time would leave two points to prevent.
-      if (strike.capDamage !== undefined) amount = Math.min(amount, strike.capDamage);
+      // What the strike deals — the one computation (`strikeDamageOf`).
+      const dmg = this.strikeDamageOf(cf, from, strike);
+      if (!dmg) return;
+      const { amount, aggravated, load } = dmg;
       if (amount > 0) {
         this.pushPendingDamage(cf, {
           minion: victim,
@@ -6466,6 +6578,10 @@ export class VtesEngine implements EngineOps {
   private noteCardPlayedInCombat(seat: SeatId): void {
     const cf = this.combatFrame();
     if (!cf || (seat !== cf.actingSeat && seat !== cf.opposingSeat)) return;
+    // "If three rounds of combat pass with no cards played" (Undead
+    // Persistence) — the same signal, the same owner ruling (2026-12-01).
+    cf.cardPlayedThisRound = true;
+    cf.quietRounds = 0;
     for (const id of cf.traps ?? []) {
       const found = this.allEntries().find((e) => e.entry.card.id === id);
       if (!found) continue;
@@ -8750,8 +8866,13 @@ export class VtesEngine implements EngineOps {
    */
   private vampireToTorpor(id: MinionId, by: MinionId | null = null): void {
     const m = findMinion(this.state, id);
-    if (!m || m.inTorpor || m.torporPending) return;
-    if (this.torporWindowWanted(m)) {
+    // A vampire whose torpor waits for its combat's end (Undead
+    // Persistence) is not sent again — which is also why a second Undead
+    // Persistence is not playable [LSJ 20030214].
+    if (!m || m.inTorpor || m.torporPending || m.torporDeferred) return;
+    // Marked as GOING when anyone can answer it: a Minor Boon after the
+    // combat, or a card in the combat's own going-to-torpor step.
+    if (this.torporWindowWanted(m) || this.goingToTorporWanted(m)) {
       this.emit({
         type: "TorporPending",
         minion: id,
@@ -8783,6 +8904,84 @@ export class VtesEngine implements EngineOps {
     } finally {
       delete m.torporPending;
     }
+  }
+
+  /** Could any seat play into this combat's going-to-torpor step for `m`
+   *  (Amaranth, Undead Persistence)? Asked with `m` provisionally marked,
+   *  as `torporWindowWanted` does. Only for a combatant of the live combat.
+   *  docs/commons-design.md §4.1 */
+  private goingToTorporWanted(m: MinionState): boolean {
+    const cf = this.combatFrame();
+    if (!cf || (cf.acting !== m.id && cf.opposing !== m.id)) return false;
+    m.torporPending = { other: null };
+    try {
+      return this.state.seats.some(
+        (s) => !s.ousted && this.handlerOptions(s.id, "combat.goingToTorpor").length > 0,
+      );
+    } finally {
+      delete m.torporPending;
+    }
+  }
+
+  /**
+   * Open the going-to-torpor step for any combatant newly GOING, or say
+   * there is nothing to open. Like `openBeforeResolution`, it opens only
+   * when some seat can play into it, and each vampire is asked about once
+   * per combat. The step the combat was in is kept and restored when the
+   * step closes. docs/commons-design.md §4.1
+   */
+  private openGoingToTorpor(cf: CombatFrame): boolean {
+    const asked = cf.torporAsked ?? [];
+    const going = [cf.acting, cf.opposing].filter(
+      (id) => findMinion(this.state, id)?.torporPending && !asked.includes(id),
+    );
+    if (going.length === 0) return false;
+    cf.torporAsked = [...asked, ...going];
+    const order = sequencingOrder(this.state, cf.actingSeat, []).filter(
+      (s) => this.handlerOptions(s, "combat.goingToTorpor").length > 0,
+    );
+    if (order.length === 0) return false;
+    cf.torporReturn = { step: cf.step, order: cf.cycle.order };
+    cf.step = "goingToTorpor";
+    cf.cycle = newCycle(order);
+    return true;
+  }
+
+  /**
+   * "Instead, this vampire gets an optional press, will not go to torpor
+   * until combat ends but is still considered wounded" (Undead
+   * Persistence). The vampire is ready again, so it fights on; the press
+   * is this round's [TOM 19960521]; its torpor is taken at the combat's one
+   * `CombatEnded` site. docs/commons-design.md §4.1
+   */
+  deferTorpor(minionId: MinionId): void {
+    const cf = this.combatFrame();
+    const m = findMinion(this.state, minionId);
+    if (!cf || !m?.torporPending) return;
+    if (cf.acting !== m.id && cf.opposing !== m.id) return;
+    this.emit({ type: "TorporPrevented", minion: m.id });
+    m.torporDeferred = true;
+    (cf.persisting ??= []).push(m.id);
+    cf.presses[this.sideOf(cf, m.id)] += 1;
+    this.emit({ type: "PressGranted", minion: m.id });
+  }
+
+  /**
+   * "Combat ends" (Rötschreck): no strike resolves, no damage is
+   * prevented, and nothing more can be played into the round
+   * [LSJ 19990217]. End of Round still occurs (p. 32), as for every
+   * combat that ends early; the torpor follows at the `CombatEnded` site.
+   * docs/commons-design.md §4.1
+   */
+  endCombatByRotschreck(victim: MinionId): void {
+    const cf = this.combatFrame();
+    if (!cf || (cf.acting !== victim && cf.opposing !== victim)) return;
+    cf.strikes = { acting: null, opposing: null };
+    cf.pendingDamage = [];
+    cf.pendingSecondStrike = null;
+    cf.additionalStrikes = { acting: 0, opposing: 0 };
+    cf.rotschreck = victim;
+    this.endCombatFromOutside();
   }
 
   /** Push the `torpor` window once no combat is underway, for whoever is
@@ -11521,6 +11720,10 @@ export class VtesEngine implements EngineOps {
       })(),
       referendum: this.referendumFrame(),
       registry: this.registry,
+      aggravatedStrikeDamage: (from) => {
+        const cf = this.combatFrame();
+        return cf ? this.aggravatedStrikeDamage(cf, from) : 0;
+      },
     };
     const options: LegalOption[] = [];
     // "No more BOONS can be put in play" (Blood Trade) — a bar on a printed
@@ -11664,6 +11867,7 @@ export class VtesEngine implements EngineOps {
       case "beforeRange":
       case "beforeStrikes":
       case "beforeResolution":
+      case "goingToTorpor":
       case "endOfRound": {
         const window: WindowId =
           cf.step === "beforeRange"
@@ -11672,7 +11876,9 @@ export class VtesEngine implements EngineOps {
               ? "combat.beforeStrikes"
               : cf.step === "beforeResolution"
                 ? "combat.beforeResolution"
-                : "combat.endOfRound";
+                : cf.step === "goingToTorpor"
+                  ? "combat.goingToTorpor"
+                  : "combat.endOfRound";
         const seat = cycleSeat(cf.cycle);
         return this.dp(seat, window, [
           passOption(),
@@ -12711,6 +12917,7 @@ export class VtesEngine implements EngineOps {
       case "beforeRange":
       case "beforeStrikes":
       case "beforeResolution":
+      case "goingToTorpor":
       case "endOfRound":
         cyclePass(cf.cycle);
         return;
@@ -13012,8 +13219,10 @@ export class VtesEngine implements EngineOps {
       // Aggravated cannot be mended (p. 34). An already-wounded (in
       // torpor) vampire burns 1 blood per point to prevent destruction,
       // else is burned; otherwise it goes straight to torpor (wounded).
-      // One GOING to torpor is already wounded (Minor Boon's window).
-      if (m.inTorpor || m.torporPending) {
+      // One GOING to torpor is already wounded (Minor Boon's window), and
+      // so is one whose torpor waits for the combat's end (Undead
+      // Persistence: "still considered wounded and can be burned as normal").
+      if (m.inTorpor || m.torporPending || m.torporDeferred) {
         if (m.blood >= pd.amount) {
           if (pd.amount > 0) this.emit({ type: "BloodBurned", minion: m.id, amount: pd.amount });
         } else {

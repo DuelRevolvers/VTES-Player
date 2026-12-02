@@ -1650,6 +1650,17 @@ export class HeuristicAgent implements Agent {
       if (!kept || kept.seat !== predatorOf(view, me)) return w.selfOustGuard;
     }
 
+    // FLEEING AN AGGRAVATED STRIKE (Rötschreck) costs the vampire its next
+    // unlock and a trip to torpor, so it is worth it only on my own vampire
+    // and only when the strike would otherwise BURN it: the first point
+    // wounds, every point after it costs a blood (p. 32).
+    // docs/commons-design.md §4.1
+    const aggravated = o.params["aggravated"];
+    if (aggravated !== undefined) {
+      const t = findMinion(view, o.params["target"] ?? "");
+      if (!t || t.seat !== me || Number(aggravated) - 1 <= t.m.blood) return w.selfOustGuard;
+    }
+
     // NEVER CANCEL YOUR OWN CARD. Inside another card's as-played window a
     // "deny" play is a cancel of that card (p. 7), and Direct Intervention
     // or Hide the Mind will happily name one of this seat's own.

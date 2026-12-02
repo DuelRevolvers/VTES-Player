@@ -1,5 +1,5 @@
 {
- "fetchedAt": "2026-12-02T00:53:26.617Z",
+ "fetchedAt": "2026-12-02T01:21:59.581Z",
  "pool": [
   "Fifth Edition",
   "Fifth Edition (Anarch)",
@@ -384,6 +384,33 @@
     "sets": [
      "Final Nights",
      "Print on Demand"
+    ]
+   },
+   "supported": true
+  },
+  "100043": {
+   "card": {
+    "kind": "library",
+    "id": 100043,
+    "name": "Amaranth",
+    "types": [
+     "Combat"
+    ],
+    "clans": [],
+    "disciplines": [],
+    "poolCost": null,
+    "bloodCost": null,
+    "cardText": "Only usable by a vampire who can commit diablerie. Only usable when the opposing vampire should go to torpor. Diablerize the opposing vampire instead. Not usable by a vampire being burned or going to torpor.",
+    "burnOption": false,
+    "image": "https://static.krcg.org/card/amaranth.jpg",
+    "sets": [
+     "Jyhad",
+     "Vampire: The Eternal Struggle",
+     "Camarilla Edition",
+     "Anarchs",
+     "Black Hand",
+     "Third Edition",
+     "Keepers of Tradition"
     ]
    },
    "supported": true
@@ -14408,6 +14435,33 @@
    },
    "supported": true
   },
+  "101654": {
+   "card": {
+    "kind": "library",
+    "id": 101654,
+    "name": "Rötschreck",
+    "types": [
+     "Master"
+    ],
+    "clans": [],
+    "disciplines": [],
+    "poolCost": null,
+    "bloodCost": null,
+    "cardText": "Master: out-of-turn. Frenzy.\nPut this card on a vampire when an opposing minion attempts to inflict aggravated damage on him or her, whether the damage would be successfully inflicted or not. Combat ends. This vampire is locked and sent to torpor. This vampire does not unlock as normal. During this vampire's next unlock phase, burn this card.",
+    "burnOption": false,
+    "image": "https://static.krcg.org/card/rotschreck.jpg",
+    "sets": [
+     "Jyhad",
+     "Camarilla Edition",
+     "Anarchs",
+     "Black Hand",
+     "Kindred Most Wanted",
+     "Legacies of Blood",
+     "Third Edition"
+    ]
+   },
+   "supported": true
+  },
   "101656": {
    "card": {
     "kind": "library",
@@ -17491,6 +17545,33 @@
     "image": "https://static.krcg.org/card/uncontrolledimpulse.jpg",
     "sets": [
      "Legacies of Blood"
+    ]
+   },
+   "supported": true
+  },
+  "102060": {
+   "card": {
+    "kind": "library",
+    "id": 102060,
+    "name": "Undead Persistence",
+    "types": [
+     "Combat"
+    ],
+    "clans": [],
+    "disciplines": [
+     "for"
+    ],
+    "poolCost": null,
+    "bloodCost": null,
+    "cardText": "[for] Only usable when this vampire should go into torpor. Instead, this vampire gets an optional press,  will not go to torpor until combat ends but is still considered wounded and can be burned as normal. If three rounds of combat pass with no cards played, combat ends. This vampire is sent into torpor after combat.\n[FOR] Prevent 2 damage.",
+    "burnOption": false,
+    "image": "https://static.krcg.org/card/undeadpersistence.jpg",
+    "sets": [
+     "Jyhad",
+     "Vampire: The Eternal Struggle",
+     "Sabbat",
+     "Sabbat War",
+     "Anarchs"
     ]
    },
    "supported": true

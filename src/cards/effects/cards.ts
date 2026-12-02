@@ -7,7 +7,7 @@
  */
 
 import type { ActionFrame, CardHandler, CardInstanceId, CardPlayFrame, ChoiceFrame, ConditionalStatic, MinionId, EngineOps, GameState, HandlerRegistry, LegalOption, MinionState, PermanentInPlay, PermanentStatics, PlayContext, PlayCostCardType, SeatId, VampireTitle } from "../../engine/index.ts";
-import { blockEligibleSeats, blockWouldSucceed, bleedAnnounceTax, bleedBarred, canReact, mayAttemptBlock, canAct, isMinionCardPlay, playCostFor, canGainBlood, capacityOf, CITY_TITLES, disciplinesOf, handSizeOf, minionHasTag, currentBleed, currentIntercept, currentStealth, findMinion, getMinion, getSeat, hasVoice, isReady, maneuverBarred, playOptionId, predatorOf, preyOf, referendumOpenToPlay, untargetableBy, vampireMayVote, vampireVotes, equipmentMovable } from "../../engine/index.ts";
+import { barsFrenzyCards, cannotDiablerize, blockEligibleSeats, blockWouldSucceed, bleedAnnounceTax, bleedBarred, canReact, mayAttemptBlock, canAct, isMinionCardPlay, playCostFor, canGainBlood, capacityOf, CITY_TITLES, disciplinesOf, handSizeOf, minionHasTag, currentBleed, currentIntercept, currentStealth, findMinion, getMinion, getSeat, hasVoice, isReady, maneuverBarred, playOptionId, predatorOf, preyOf, referendumOpenToPlay, untargetableBy, vampireMayVote, vampireVotes, equipmentMovable } from "../../engine/index.ts";
 import {
   allocToParams,
   applyReferendumRiders,
@@ -19455,6 +19455,56 @@ export const cardSpecs: CardSpec[] = [
     usable: [],
     modes: [{ level: "basic", discipline: null, effects: [] }],
   },
+  // --- Going to torpor in combat (docs/commons-design.md §4, wave 126).
+  {
+    // "Only usable by a vampire who can commit diablerie. Only usable when
+    //  the opposing vampire should go to torpor. Diablerize the opposing
+    //  vampire instead. Not usable by a vampire being burned or going to
+    //  torpor."
+    // Played into the combat's going-to-torpor step. The bespoke `amaranth`.
+    krcgId: 100043,
+    name: "Amaranth",
+    cardType: "combat",
+    bloodCost: 0,
+    usable: [],
+    modes: [{ level: "basic", discipline: null, effects: [] }],
+  },
+  {
+    // "[for] Only usable when this vampire should go into torpor. Instead,
+    //  this vampire gets an optional press, will not go to torpor until
+    //  combat ends but is still considered wounded and can be burned as
+    //  normal. If three rounds of combat pass with no cards played, combat
+    //  ends. This vampire is sent into torpor after combat.
+    //  [FOR] Prevent 2 damage."
+    // Basic is the bespoke `undeadPersistence`; superior is the compiled
+    // prevent, usable only with damage to prevent [LSJ 20001114].
+    krcgId: 102060,
+    name: "Undead Persistence",
+    cardType: "combat",
+    bloodCost: 0,
+    usable: [],
+    modes: [
+      { level: "basic", discipline: "for", effects: [] },
+      { level: "superior", discipline: "for", effects: [{ kind: "prevent", base: 2, perBloodX: false }] },
+    ],
+  },
+  {
+    // "Master: out-of-turn. Frenzy. Put this card on a vampire when an
+    //  opposing minion attempts to inflict aggravated damage on him or her,
+    //  whether the damage would be successfully inflicted or not. Combat
+    //  ends. This vampire is locked and sent to torpor. This vampire does
+    //  not unlock as normal. During this vampire's next unlock phase, burn
+    //  this card."
+    // The bespoke `rotschreck`.
+    krcgId: 101654,
+    name: "Rötschreck",
+    cardType: "master",
+    bloodCost: 0,
+    poolCost: 0,
+    frenzy: true,
+    usable: [],
+    modes: [{ level: "basic", discipline: null, effects: [] }],
+  },
   {
     // "Master: out-of-turn. Boon. Only usable when you are being ousted.
     //  Other Methuselahs may bid pool to keep you in the game. If one does,
@@ -22824,6 +22874,201 @@ const minorBoon: CardHandler = {
       tags: [this.name],
       controller: play.seat,
     });
+  },
+};
+
+// ---------------------------------------------------------------------------
+// Going to torpor in combat (docs/commons-design.md §4, wave 126)
+// ---------------------------------------------------------------------------
+
+/** The combatants of a combat as `[side, minion]` pairs, skipping any that
+ *  has left play. */
+function combatantsOf(
+  state: GameState,
+  cf: NonNullable<PlayContext["combat"]>,
+): Array<["acting" | "opposing", MinionState]> {
+  const out: Array<["acting" | "opposing", MinionState]> = [];
+  for (const side of ["acting", "opposing"] as const) {
+    const m = findMinion(state, cf[side]);
+    if (m) out.push([side, m]);
+  }
+  return out;
+}
+
+/**
+ * Amaranth (100043): "Only usable by a vampire who can commit diablerie.
+ * Only usable when the opposing vampire should go to torpor. Diablerize the
+ * opposing vampire instead. Not usable by a vampire being burned or going
+ * to torpor."
+ *
+ * Played into `combat.goingToTorpor`, which opens after all the damage is
+ * handled (p. 32), so when both combatants are going neither can play it.
+ * The player must be ready ("only ready vampires can commit diablerie",
+ * p. 34). The torpor is replaced, not prevented: no Minor Boon or Bravo hook
+ * fires. `commitDiablerie` pushes the blood hunt at once (p. 35). §4.1
+ */
+const amaranth: CardHandler = {
+  ...compileSpec(specByName("Amaranth")),
+  options(card, ctx) {
+    const cf = ctx.combat;
+    if (ctx.window !== "combat.goingToTorpor" || !cf) return [];
+    const out: LegalOption[] = [];
+    for (const [side, m] of combatantsOf(ctx.state, cf)) {
+      if (m.controller !== ctx.seat || m.kind !== "vampire" || !isReady(m)) continue;
+      if (cannotDiablerize(m)) continue;
+      if (m.attached.some((p) => (p.statics.cannotPlayCardNames ?? []).includes(this.name))) continue;
+      const o = findMinion(ctx.state, side === "acting" ? cf.opposing : cf.acting);
+      if (!o || o.kind !== "vampire" || !o.torporPending) continue;
+      out.push({
+        id: playOptionId(this.name, "basic", m.id, card.id),
+        kind: "playCard",
+        label: `${this.name} — ${m.name} diablerizes ${o.name} instead`,
+        card: card.id,
+        name: this.name,
+        minion: m.id,
+        mode: "basic",
+        params: { victim: o.id },
+      });
+    }
+    return out;
+  },
+  resolve(play, ops) {
+    const cf = ops.state.frames.filter((f) => f.kind === "combat").pop();
+    if (!cf || cf.kind !== "combat" || !play.minion) return;
+    const m = findMinion(ops.state, play.minion);
+    const o = findMinion(ops.state, play.params["victim"] ?? "");
+    // Re-derived at resolution: either can have changed since the play.
+    if (!m || !o || !isReady(m) || cannotDiablerize(m) || !o.torporPending) return;
+    if (![cf.acting, cf.opposing].includes(m.id) || ![cf.acting, cf.opposing].includes(o.id)) return;
+    ops.emit({ type: "TorporPrevented", minion: o.id });
+    ops.commitDiablerie(m.id, o.id);
+  },
+};
+
+/**
+ * Undead Persistence (102060): "[for] Only usable when this vampire should
+ * go into torpor. Instead, this vampire gets an optional press, will not go
+ * to torpor until combat ends but is still considered wounded and can be
+ * burned as normal. If three rounds of combat pass with no cards played,
+ * combat ends. This vampire is sent into torpor after combat. [FOR] Prevent
+ * 2 damage."
+ *
+ * Basic is played into `combat.goingToTorpor` by the going vampire itself,
+ * so it is exempt from "the player must be ready". `deferTorpor` does the
+ * rest; the three-round clock and the torpor after combat are the combat
+ * frame's (`quietRounds`, the `CombatEnded` site). Superior is the compiled
+ * prevent. A second copy is not playable: a deferred vampire is not sent to
+ * torpor again [LSJ 20030214]. §4.1
+ */
+const undeadPersistenceBase = compileSpec(specByName("Undead Persistence"));
+const undeadPersistence: CardHandler = {
+  ...undeadPersistenceBase,
+  options(card, ctx) {
+    const superior = undeadPersistenceBase
+      .options(card, ctx)
+      .filter((o) => o.kind === "playCard" && o.mode === "superior");
+    const cf = ctx.combat;
+    if (ctx.window !== "combat.goingToTorpor" || !cf) return superior;
+    const out: LegalOption[] = [...superior];
+    for (const [, m] of combatantsOf(ctx.state, cf)) {
+      if (m.controller !== ctx.seat || m.kind !== "vampire" || !m.torporPending) continue;
+      if (disciplinesOf(m)["for"] === undefined) continue;
+      if (m.attached.some((p) => (p.statics.cannotPlayCardNames ?? []).includes(this.name))) continue;
+      out.push({
+        id: playOptionId(this.name, "basic", m.id, card.id),
+        kind: "playCard",
+        label: `${this.name} (basic) — ${m.name} fights on, torpor after combat`,
+        card: card.id,
+        name: this.name,
+        minion: m.id,
+        mode: "basic",
+        params: {},
+      });
+    }
+    return out;
+  },
+  resolve(play, ops) {
+    if (play.mode === "superior") {
+      undeadPersistenceBase.resolve?.(play, ops);
+      return;
+    }
+    if (play.minion) ops.deferTorpor(play.minion);
+  },
+};
+
+/**
+ * Rötschreck (101654): "Master: out-of-turn. Frenzy. Put this card on a
+ * vampire when an opposing minion attempts to inflict aggravated damage on
+ * him or her, whether the damage would be successfully inflicted or not.
+ * Combat ends. This vampire is locked and sent to torpor. This vampire does
+ * not unlock as normal. During this vampire's next unlock phase, burn this
+ * card."
+ *
+ * "After declaration of a strike, before resolution, before or after the
+ * opponent's strike is announced" [LSJ 19990217]: offered in
+ * `combat.chooseStrike` to the victim's controller once the opposing strike
+ * is declared and theirs is not, and in `combat.beforeResolution` to every
+ * Methuselah (owner, 2026-11-29). The strike is read by the engine's one
+ * strike-damage computation (`strikeAttemptsAggravated`). The torpor comes
+ * at the combat's end, through the one door; the card holds the vampire
+ * through one unlock and burns there (the Masquerade Endangered shape). §4.1
+ */
+const rotschreck: CardHandler = {
+  ...compileSpec(specByName("Rötschreck")),
+  isMasterCard: true,
+  isOutOfTurnMaster: true,
+  playEffects: () => [{ tag: "combat" }],
+  options(card, ctx) {
+    const cf = ctx.combat;
+    if (!cf || cf.rotschreck) return [];
+    if (ctx.window !== "combat.chooseStrike" && ctx.window !== "combat.beforeResolution") return [];
+    if (!outOfTurnOpen(ctx)) return [];
+    const out: LegalOption[] = [];
+    for (const [side, m] of combatantsOf(ctx.state, cf)) {
+      const from = side === "acting" ? "opposing" : "acting";
+      if (m.kind !== "vampire" || !isReady(m)) continue;
+      if (ctx.window === "combat.chooseStrike") {
+        // The "before" half: the victim's controller, deciding their own
+        // strike, with the opposing one already declared.
+        if (m.controller !== ctx.seat || cf.strikes[side] !== null || cf.strikes[from] === null) continue;
+      }
+      // "Frenzy cards cannot be used on this vampire" (Tranquility Shield,
+      // Gotsdam).
+      if (cf.frenzyImmune[side] || barsFrenzyCards(m)) continue;
+      const aggravated = ctx.aggravatedStrikeDamage?.(from) ?? 0;
+      if (aggravated <= 0) continue;
+      out.push({
+        id: playOptionId(this.name, null, m.id, card.id),
+        kind: "playCard",
+        label: `${this.name} — ${m.name} flees: combat ends, torpor`,
+        card: card.id,
+        name: this.name,
+        minion: null,
+        mode: null,
+        // What the strike attempts: public, and what a player weighs the
+        // card against (the bot plays it only when it would burn).
+        params: { target: m.id, aggravated: String(aggravated) },
+      });
+    }
+    return out;
+  },
+  resolve(play, ops) {
+    const cf = ops.state.frames.filter((f) => f.kind === "combat").pop();
+    const m = findMinion(ops.state, play.params["target"] ?? "");
+    if (!cf || cf.kind !== "combat" || !m || cf.rotschreck) return;
+    if (cf.acting !== m.id && cf.opposing !== m.id) return;
+    ops.putPermanentInPlay({
+      card: play.card,
+      seat: m.controller,
+      attachTo: m.id,
+      statics: { bearerDoesNotUnlock: true },
+      tags: [this.name],
+      controller: play.seat,
+    });
+    ops.endCombatByRotschreck(m.id);
+  },
+  onControllerUnlock(entry, _owner, ops) {
+    ops.burnPermanent(entry.card.id);
   },
 };
 
@@ -29286,6 +29531,9 @@ export function buildHandlerRegistry(): HandlerRegistry {
     lesserBoon,
     majorBoon,
     minorBoon,
+    amaranth,
+    undeadPersistence,
+    rotschreck,
     extremisBoon,
     hostileTakeover,
     malkavianTimeAuction,

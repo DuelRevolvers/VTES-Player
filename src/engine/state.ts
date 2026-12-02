@@ -259,6 +259,11 @@ export interface MinionState {
     by?: MinionId | null;
     rushBy?: MinionId | null;
   };
+  /** "…will not go to torpor until combat ends but is still considered
+   *  wounded" (Undead Persistence). Ready, so the vampire fights on, but
+   *  damage treats it as wounded and it cannot be sent to torpor again
+   *  until its combat ends. docs/commons-design.md §4.1 */
+  torporDeferred?: boolean;
   /** Discipline name -> level, e.g. { dom: "superior" }. */
   disciplines: Record<string, DisciplineLevel>;
   /** One bleed action per minion per turn (p. 20). */
@@ -2951,6 +2956,10 @@ export type CombatStep =
   | "chooseStrike"
   | "beforeResolution"
   | "damageResolution"
+  /** A combatant should go to torpor and some seat holds a card that
+   *  answers it (Amaranth, Undead Persistence). Opens after all the damage
+   *  is handled (p. 32), only when somebody can play. */
+  | "goingToTorpor"
   | "press"
   | "endOfRound";
 
@@ -3585,6 +3594,25 @@ export interface CombatFrame {
    *  moment the engine knows whether the second striker is still there.
    *  docs/first-strike-design.md §2 */
   pendingSecondStrike?: "acting" | "opposing" | null;
+  /** Combatants already offered to the `combat.goingToTorpor` step in this
+   *  combat, so the step opens once per vampire going down and not again
+   *  after everyone passed. docs/commons-design.md §4.1 */
+  torporAsked?: MinionId[];
+  /** Where the combat was when the going-to-torpor step opened: the step
+   *  and the order of its cycle, restored when the step closes. */
+  torporReturn?: { step: CombatStep; order: SeatId[] };
+  /** Vampires whose torpor waits for the end of THIS combat (Undead
+   *  Persistence: "will not go to torpor until combat ends"). */
+  persisting?: MinionId[];
+  /** Rounds of this combat in a row that ended with no card played by a
+   *  combatant's controller (Undead Persistence: "if three rounds of combat
+   *  pass with no cards played, combat ends"). */
+  quietRounds?: number;
+  /** A combatant's controller played a card this round. */
+  cardPlayedThisRound?: boolean;
+  /** Rötschreck ended this combat on this vampire: at the combat's end it
+   *  is locked and sent to torpor. */
+  rotschreck?: MinionId | null;
   /** "All damage inflicted on vampires during the resulting combat is
    *  aggravated" (Dawn Operation). Unlike `handStrikesAggravated` this is
    *  combat-scoped (never reset per round), covers BOTH sides, and applies

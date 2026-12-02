@@ -597,7 +597,10 @@ describe("frenzy classification (docs/round-recurring-combat-design.md §6)", ()
     // (docs/bearer-rush-grants-design.md §5).
     expect(
       frenzy.filter((s) => s.cardType !== "combat").map((s) => s.name).sort(),
-    ).toEqual(["Bloodlust", "Deep Song", "Enrage"]);
+    ).toEqual(["Bloodlust", "Deep Song", "Enrage", "Rötschreck"]);
+    // Rötschreck is a frenzy MASTER: it names the vampire it is put on, so
+    // Tranquility Shield and Meditative Grove read that target
+    // (docs/commons-design.md §4.1).
     const target = (name: string, level: string): string => {
       const spec = frenzy.find((s) => s.name === name)!;
       const mode = spec.modes.find((m) => m.level === level)!;

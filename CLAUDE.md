@@ -138,7 +138,7 @@ ever `.click()`s a button already on screen. The menu's Profile button is
 now **Settings** (tabs Profile / Bots / Controls); the table's Settings
 dialog has General / Controls.
 
-**Green baseline: 352 test files, 4135 tests**, with `npm run typecheck`,
+**Green baseline: 353 test files, 4151 tests**, with `npm run typecheck`,
 `vite build` and `npm run simulate` all clean. If a fresh session sees
 fewer, something regressed.
 
@@ -1085,7 +1085,11 @@ built 0.11.84: `trapPress`, one-direction combat bars read through
 `maneuverBarred`/`pressBarred`, a `pressStep` round damage, frenzy
 provenance for strength and round damage; wave 125 built 0.11.91:
 `Strike.disciplines`, `disciplineStrikeBonus`,
-`PendingDamage.fromInitialStrike` and the `prevent:initialStrike` buy),
+`PendingDamage.fromInitialStrike` and the `prevent:initialStrike` buy;
+wave 126 built 0.11.92: the `goingToTorpor` combat step, `torporDeferred`,
+Rötschreck's end of combat, and `strikeDamageOf`, the one strike-damage
+computation; a new combat cycle step must be listed in `settleCombat`,
+`combatDecision` AND `applyCombatPass`),
 x-cost-investments (wave 124, 0.11.90: `poolCostX` / `xPool`, stores sized
 by X, `onLeaveReady`'s `info.combat`, the `onCardPlayed` hook; Giovanni is
 owner-admitted in `clan-vocabulary.test.ts` for Swiss Cut).

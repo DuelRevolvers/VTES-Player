@@ -43,6 +43,9 @@ export type WindowId =
    *  docs/ammo-design.md §2 */
   | "combat.beforeResolution"
   | "combat.damageResolution"
+  /** A combatant should go to torpor (Amaranth, Undead Persistence).
+   *  Opens only when some seat can use it. docs/commons-design.md §4.1 */
+  | "combat.goingToTorpor"
   | "combat.press"
   | "combat.endOfRound"
   | "referendum.terms"

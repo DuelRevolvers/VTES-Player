@@ -309,6 +309,204 @@ replacement, rather than as an Amaranth special case. The "three rounds
 with no cards played" clock needs the same "a card was played this
 combat" signal as Trap's reset, so the two waves share it.
 
+### 4.1 Design, checked against the tree (2026-12-01)
+
+**What already exists, and is reused:**
+
+| Need | Already in the tree |
+|---|---|
+| One door to torpor | `vampireToTorpor` (`engine.ts`), which marks `torporPending` when a window wants it |
+| "Wounded" while going | `resolveCombatDamage` treats `torporPending` as wounded (p. 32) |
+| A window after strikes are declared | the `beforeResolution` step and its all-seat cycle, `openBeforeResolution` |
+| An out-of-turn master in combat | Warning Sirens' dodge mode, gated by `outOfTurnOpen` |
+| Locked through one unlock, then burned | Masquerade Endangered: `bearerDoesNotUnlock`, burned in the next unlock phase |
+| Frenzy bars | `barsFrenzyCards`, `frenzyImmune` |
+| Diablerie | `commitDiablerie`, `cannotDiablerize` |
+| "A card was played this combat" | `noteCardPlayedInCombat`, at both `CardPlayed` sites |
+| Per-round press credit | `cf.presses`, cleared at the round boundary |
+| A combat that continues or restarts | `startNewRound` (`willContinue`), `queueRematch` |
+
+**What is new:**
+
+1. **A going-to-torpor step inside combat.** The rulebook settles when it
+   opens: "If a vampire is wounded, they go to torpor after all the damage
+   is handled" (p. 32). So the step opens where damage resolution's queue
+   runs empty, before the first-strike second half and before the press
+   step. That is also what makes Amaranth's last sentence work. If both
+   combatants are going, both are marked by then, so neither can play
+   Amaranth.
+   - **New step:** `CombatFrame.step` gains `"goingToTorpor"` and a window
+     `combat.goingToTorpor`. Its cycle is every seat with an option,
+     the `openBeforeResolution` pattern.
+   - **The door:** `vampireToTorpor` marks the vampire `torporPending` if
+     either the existing `torpor` window or the new combat window wants
+     it. Both are asked with the vampire provisionally marked, the way
+     `torporWindowWanted` already asks.
+   - **Nobody plays:** the step closes and the vampire is still pending,
+     so the existing flow runs unchanged. Combat ends (p. 30), then the
+     Minor Boon window opens or the vampire is sent.
+   - **No card can answer:** the step is skipped entirely, so an ordinary
+     torpor asks nobody anything.
+2. **Amaranth** (a bespoke handler).
+   - **Offered:** in `combat.goingToTorpor`, to the controller of the
+     other combatant, when that combatant is a ready vampire that is not
+     pending and not `cannotDiablerize` ("only ready vampires can commit
+     diablerie", p. 34). The target must be a vampire going to torpor.
+   - **Resolves:** it clears the victim's `torporPending` and calls
+     `commitDiablerie`. The victim is burned, so combat ends (p. 30).
+   - **The blood hunt** is "automatically and immediately conducted"
+     (p. 35). `commitDiablerie` already pushes it, so it sits on top of
+     the combat and resolves before the combat's End of Round. This is a
+     recorded reading, not a question: the rulebook says "immediately".
+3. **Undead Persistence**, basic mode (a bespoke handler).
+   - **Offered:** in `combat.goingToTorpor`, to the going vampire's own
+     controller. That vampire is pending, so this card is exempt from the
+     usual "the player must be ready" gate.
+   - **Resolves:** it clears `torporPending` and sets a new
+     `MinionState.torporDeferred`. `isReady` ignores it, so the vampire
+     fights on. `resolveCombatDamage` counts it as wounded, the same as
+     `torporPending`: aggravated damage burns blood or destroys (p. 32),
+     and normal damage it cannot mend does nothing more.
+   - **The optional press:** +1 to `cf.presses`, which is this round only
+     [TOM 19960521].
+   - **Further torpor:** `vampireToTorpor` returns early for a deferred
+     vampire, as it does for a pending one. That is why a second Undead
+     Persistence is not playable [LSJ 20030214].
+   - **The clock:** `cf.quietRounds` counts rounds that end with no card
+     played. `noteCardPlayedInCombat` resets it. At 3 the combat ends
+     (question 2).
+   - **When combat ends:** the vampire goes through `vampireToTorpor`, so a
+     Minor Boon can still answer it.
+   - **A rematch** (Psyche! superior): the torpor waits for the new
+     combat [LSJ 20030214], [ANK 20190624], but the deferral does not
+     carry over. The new combat opens with the vampire going to torpor,
+     so the step offers a fresh Undead Persistence. If none is played,
+     that combat ends at once.
+   - **Superior mode:** prevent 2, the existing `prevent` effect. It is
+     usable only when there is damage to prevent [LSJ 20001114].
+4. **Rötschreck** (a bespoke handler beside Warning Sirens).
+   - **Offered:** to any Methuselah [owner, 2026-11-29], through
+     `outOfTurnOpen`. The target is the vampire facing a declared strike
+     from an opposing minion that meets all of these:
+     - it is aggravated, either printed or made so by
+       `allDamageAggravated` (Dawn Operation);
+     - it has damage greater than 0;
+     - it reaches at the current range [RTR 19980928].
+     The victim's own strike and any "treat aggravated as normal" effect
+     are ignored [LSJ 20011005], [ANK 20200130-1]. Frenzy bars apply.
+     One helper, `strikeAttemptsAggravated`, answers this for the gate
+     and for the tests.
+   - **When:** "after declaration of a strike, before resolution, before
+     or after the opponent's strike is announced" [LSJ 19990217]. So it
+     is offered in two places:
+     - in `chooseStrike`, to the victim's controller, beside their own
+       strike choices. This is the "before" half, and it lets them avoid
+       spending a strike card;
+     - in `beforeResolution`, to every seat. This is the "after" half.
+   - **Resolves:** the card goes on the vampire with
+     `bearerDoesNotUnlock` and burns in that vampire's next unlock phase
+     (the Masquerade Endangered shape). The engine then:
+     1. clears every declared strike and all pending damage;
+     2. ends combat (no strike, no prevention, no second Rötschreck
+        [LSJ 19990217]);
+     3. records `cf.rotschreck = victim`.
+   - **At the one `CombatEnded` site:** the vampire is locked and sent
+     through `vampireToTorpor`, unless the combat went on
+     (`willContinue`) or a rematch started with that vampire. Then the card
+     stays and nothing else happens [RTR 20020501].
+   - **Burning the card** ends the "does not unlock" effect
+     [ANK 20191025]. That falls out of the static living on the card.
+   - **In-combat torpor cards** cannot answer it, because combat is over
+     before the torpor [LSJ 20070709-2]. Whether a Minor Boon can is
+     question 1.
+
+**AI.** Amaranth and Undead Persistence are always worth playing when
+offered. Rötschreck is played on the bot's own vampire when the incoming
+aggravated damage would burn that vampire, and otherwise passed. Like
+every playstyle so far, this makes no strength claim.
+
+**Tests** go in `tests/cards/torpor-in-combat.test.ts`. Each card gets a
+positive case and its negative space:
+- **Amaranth:** not offered when both combatants are going, nor to an
+  ally or a `cannotDiablerize` vampire. Its blood hunt is called.
+- **Undead Persistence:**
+  - a second copy is not offered;
+  - the press is lost at the round boundary;
+  - the clock ends combat after three quiet rounds;
+  - a card played resets it;
+  - torpor comes at combat end, and Minor Boon can still answer it.
+- **Rötschreck:**
+  - not offered for a normal-damage strike, a strike that cannot reach,
+    or a 0-damage strike;
+  - offered against a dodge;
+  - no strike resolves;
+  - the vampire stays locked through one unlock, then the card burns;
+  - no torpor after a rematch.
+
+### 4.2 Questions for the owner (wave 126)
+
+1. **Rötschreck and Minor Boon.** Rötschreck ends combat with both minions
+   ready, so cards usable "when the opposing vampire is going to torpor /
+   should go into torpor / is not ready" cannot be used [LSJ 20070709-2].
+   Minor Boon is not one of those: it is played *after* combat, on "a
+   vampire controlled by another Methuselah [that] is going into torpor".
+   **Recommendation:** Rötschreck's torpor goes through the one torpor
+   door, so a Minor Boon can still save the vampire.
+2. **Undead Persistence's clock.** "If three rounds of combat pass with no
+   cards played, combat ends." You ruled that Trap counts only cards
+   played by the combatants' controllers. **Recommendation:** use the same
+   rule here, through the same `noteCardPlayedInCombat`, so a bystander's
+   card does not reset it.
+3. **Undead Persistence and a first strike.** A vampire knocked down by a
+   first strike has not yet struck. p. 33 says a minion "burned or sent to
+   torpor" loses its strike, but Undead Persistence says this vampire
+   "will not go to torpor until combat ends". **Recommendation:** his
+   strike still resolves, because the step opens before the second half
+   of a first-strike round.
+
+**Owner answers, 2026-12-01:** all three as recommended.
+1. Rötschreck's torpor goes through the one torpor door, so a Minor Boon
+   can save the vampire.
+2. Only cards played by the combatants' controllers reset Undead
+   Persistence's three-round clock, as with Trap.
+3. A vampire that plays Undead Persistence after a first strike still
+   makes its own strike that round.
+
+### 4.3 As built (0.11.92)
+
+Built as §4.1, with these changes of shape:
+- **The step opens from any combat step**, not only damage resolution:
+  `settleCombat` asks first, except in End of Round and while damage is
+  still queued. `cf.torporReturn` keeps the step and cycle order it left,
+  and closing the step restores them. `cf.torporAsked` makes each vampire
+  asked once per combat.
+- **One strike-damage computation.** The amount, aggravation, reach and
+  ammo of a strike were computed inside `resolveStrikes` only. They are
+  now `strikeDamageOf`, which resolution calls, and Rötschreck's gate
+  calls through `aggravatedStrikeDamage`. Card handlers reach it through
+  the optional `PlayContext.aggravatedStrikeDamage`.
+- **The Rötschreck option carries the aggravated amount** (`params.aggravated`).
+  The bot plays it only on its own vampire, and only when that amount
+  would burn it (amount − 1 > blood).
+- **Amaranth emits `TorporPrevented`** before `commitDiablerie`, so the
+  victim is no longer marked as going. No `onTorporPrevented` hook fires:
+  the torpor is replaced, not prevented.
+
+**Defects the wave found:**
+1. **A new combat cycle step must be added in three switches**:
+   `settleCombat`, `combatDecision` and `applyCombatPass`. The first test
+   run looped forever because `applyCombatPass` did not record a pass in
+   the new step. The fourth list, the rewind after an ability at about
+   line 12315, also omits `beforeResolution`. That was left as it is.
+2. **Meditative Grove's frenzy cancel picked the wrong vampire for a
+   frenzy master.** It worked out the target from the PLAYING minion. A
+   master has none, so it fell back to the opposing combatant. Rötschreck
+   is the first frenzy master in the pool. The cancel now reads
+   `params.target` when the play has no minion.
+
+Tests: `tests/cards/torpor-in-combat.test.ts` (16). Not tested: Undead
+Persistence followed by a Psyche! rematch.
+
 ## 5. Questions for the owner
 
 1. **Trap's reset.** "Each time a card is played this combat" — any card

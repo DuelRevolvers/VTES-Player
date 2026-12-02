@@ -128,6 +128,11 @@ function fourSeatGame(seed: number): GameState {
     "Wolf Companion",
     "Increased Strength",
     "Superior Mettle",
+    // Commons wave 126 (docs/commons-design.md §4): the going-to-torpor
+    // step and Rötschreck's end of combat.
+    "Amaranth",
+    "Undead Persistence",
+    "Rötschreck",
     "Raptor",
     "Feral Hound",
     "Szlachta Assistant",
