@@ -3149,6 +3149,11 @@ export interface PendingDamage {
    *  (Armor of Vitality superior). Set at the push chokepoint, beside
    *  `fromGun`, for the same reason. docs/keepers-of-tradition-design.md §1 */
   fromMeleeWeapon?: CardInstanceId;
+  /** This damage came from a strike in the round's NORMAL strike
+   *  sub-round, i.e. the striker's INITIAL strike, not an additional one —
+   *  the question Superior Mettle asks. Set at the push chokepoint for
+   *  strike damage only, beside `fromGun`. docs/commons-design.md §3.1 */
+  fromInitialStrike?: boolean;
   /**
    * "This vampire treats all aggravated damage from the opposing minion's
    * STRIKE as normal damage" (Adaptability basic) — recorded on the ITEM,
@@ -3207,6 +3212,10 @@ export interface Strike {
   name: string | null;
   /** Added to effective strength for hand-based damage (Roundhouse). */
   handBonus: number;
+  /** The disciplines the CARD that made this strike required ("strikes
+   *  that require Potence", Increased Strength). Absent on a plain hand
+   *  or weapon strike. docs/commons-design.md §3.1 */
+  disciplines?: string[];
   /** Fixed damage (weapons) — replaces strength-based damage. */
   damage: number | null;
   /** Ranged strikes work at any range (p. 30); hand-based only at close. */
@@ -3915,6 +3924,26 @@ export interface CombatFrame {
    *  (Rolling with the Punches superior) — per side, reset each round,
    *  checked at the `pushPendingDamage` chokepoint (§4). */
   preventAllFrom: { acting: boolean; opposing: boolean };
+  /** "For the remainder of combat, all damaging strikes that require
+   *  Potence made by this vampire inflict +1 damage" (Increased Strength)
+   *  — per side, combat-long, one entry per play so two plays stack. Read
+   *  against `Strike.disciplines` where a strike becomes damage.
+   *  Optional, so existing fixtures and saved logs are untouched.
+   *  docs/commons-design.md §3.1 */
+  disciplineStrikeBonus?: {
+    acting: Array<{ discipline: string; amount: number }>;
+    opposing: Array<{ discipline: string; amount: number }>;
+  };
+  /** "Each round of this combat, this vampire may burn N blood to prevent
+   *  all damage from the opposing minion's INITIAL strike for that round"
+   *  (Superior Mettle superior) — the price per side (0 = not granted),
+   *  and the ROUND it was last bought in, so the once-a-round latch is
+   *  derived from `round` rather than cleared at four combat endings.
+   *  docs/commons-design.md §3.1 */
+  initialStrikeBuy?: {
+    cost: { acting: number; opposing: number };
+    usedRound: { acting: number; opposing: number };
+  };
   /** "…the opposing minion CANNOT USE CARDS REQUIRING Protean [pro] or
    *  Vicissitude [vic] until the end of combat" (Powder of Rigidity). On
    *  the frame because it dies with the combat; read by the two option

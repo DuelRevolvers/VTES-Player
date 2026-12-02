@@ -288,6 +288,9 @@ export type LegalOption =
    *  (Beast Meld) — one point of prevention, repeatable while credit
    *  remains. */
   | { id: string; kind: "preventCredit"; label: string }
+  /** "…may burn 1 blood to prevent all damage from the opposing minion's
+   *  initial strike for that round" (Superior Mettle superior). */
+  | { id: string; kind: "initialStrikeBuy"; label: string; cost: number }
   /** "Burn 1 blood for +1 intercept during this action" (Eyes of the
    *  Wild) — a repeatable grant recorded on the action frame. */
   | {

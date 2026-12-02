@@ -124,6 +124,10 @@ function fourSeatGame(seed: number): GameState {
     // Retainers (docs/retainer-wave-design.md).
     "Crypt's Sons",
     "Owl Companion",
+    // Commons wave 125 (docs/commons-design.md §3).
+    "Wolf Companion",
+    "Increased Strength",
+    "Superior Mettle",
     "Raptor",
     "Feral Hound",
     "Szlachta Assistant",

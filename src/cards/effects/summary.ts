@@ -163,6 +163,8 @@ export const EFFECT_TAGS: Record<EffectPrimitive["kind"], PlayEffectTag | null> 
   prevent: "prevent",
   preventAll: "prevent",
   preventAllThisRound: "prevent",
+  initialStrikeBuy: "prevent",
+  disciplineStrikeBonus: "combat",
   preventEachRound: "prevent",
   treatAggravatedAsNormal: "prevent",
   treatOpposingStrikeAsNormal: "prevent",

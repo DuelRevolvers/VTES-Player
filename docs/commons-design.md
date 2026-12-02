@@ -179,6 +179,84 @@ Spirit shape. Its rulings (environmental, retainer is the source, lands
 through a dodge) are what that static already does; the wave's test
 asserts each one rather than assuming it.
 
+### 3.1 Design, checked against the tree (2026-12-01)
+
+**Increased Strength (100971) — new: the strike records its discipline.**
+A `Strike` today records `source` ("hand" / "card" / "weapon") and a name,
+but not which discipline the card that made it used. So:
+
+- `Strike.disciplines?: string[]` is stamped at the two places a CARD makes
+  a strike (`engine.ts`, the `source: "card"` branch and the card-made
+  weapon strike above it), from the played mode's discipline. A plain hand
+  strike, a plain weapon strike and an in-play ability's strike carry none.
+- `cf.disciplineStrikeBonus[side]: { discipline, amount }[]`, a combat-long
+  list. Increased Strength appends `{ "pot", 1 }` or `{ "pot", 2 }`, so two
+  plays stack.
+- At the one place a strike becomes damage (beside the ammo and Target
+  Head bonuses), each matching entry adds to `amount`. Because it rides on
+  `amount`, it inherits the strike's aggravated flag, which is
+  [RTR 19970630]. A steal-blood, dodge or combat-ends strike never reaches
+  that line, so "damaging strikes" needs no extra gate.
+- Spec: `{ kind: "disciplineStrikeBonus", discipline: "pot", amount }`,
+  window `combat.beforeRange` ("only usable before range is determined").
+  Added to `summary.ts` so the AI prices it as a combat card.
+
+**Superior Mettle (101905) — new: a per-round buy against the initial
+strike.**
+- Basic and the superior's first clause are the existing `preventAll`.
+- `PendingDamage.fromInitialStrike` is stamped at the push chokepoint
+  from `cf.strikeRound === "normal"`, beside `fromGun` and
+  `fromHandStrike`. A fact about an item belongs on the item.
+- The superior installs `cf.mettleBuy[side] = true` for the combat. In the
+  damage-resolution window, while a pending item on that vampire has
+  `fromInitialStrike` and a source that is the opposing minion, and this
+  round's buy is unused, the vampire is offered
+  `ability:Superior Mettle:<card>:burn` for 1 blood. Taking it prevents
+  all of that strike's damage and marks the round used. The mark lives in
+  `cf.usedThisRound`, the latch the round-reset already clears.
+- The superior is not offered when the vampire has no blood beyond the
+  card's own cost [ANK 20210226]. The 1 blood is not a card cost, so cost
+  reducers never touch it.
+- Neither mode is offered with nothing to prevent [LSJ 20001114]; this is
+  the window's existing rule.
+
+**Wolf Companion (102191) — data only, as above.** The test asserts the
+five rulings: the retainer is the damage source (retainer immunity stops
+it), it lands through a dodge, a "strike: combat ends" stops it, the
+recruiting level fixes its life, and it gains no additional strikes from
+its bearer.
+
+**Tests:** one file, `tests/cards/damage-in-and-out.test.ts`. The negative
+space: Increased Strength adds nothing to a hand strike, a non-Potence
+card strike or a plain weapon strike; Superior Mettle's burn is not
+offered against an additional strike, twice in one round, or with 0
+blood.
+
+### 3.3 As built (0.11.91)
+
+Built as §3.1 with two changes of shape. The buy is the built-in option
+`prevent:initialStrike` (kind `initialStrikeBuy`, beside `prevent:credit`)
+rather than an `ability:` option, because nothing of the card is in play;
+and its once-a-round latch is `cf.initialStrikeBuy.usedRound`, a round
+number, not `usedThisRound`. Taking it prevents every pending item on the
+vampire from the opponent's initial strike, not only the head one.
+Tests: `tests/cards/damage-in-and-out.test.ts` (13). Wolf Companion's
+dodge, combat-ends and retainer-immunity rulings are those of the shared
+`combatRoundDamage` static and are not re-asserted there.
+
+### 3.2 Questions for the owner (wave 125)
+
+Both answered **yes** on 2026-12-01.
+
+1. **A Potence card that strikes WITH A WEAPON.** Some cards make the
+   strike a weapon strike with a bonus. If such a card required Potence,
+   does Increased Strength add to it? The card says "strikes that require
+   Potence", and that strike needed a Potence card. **Recommendation: yes.**
+2. **Superior Mettle in the round it is played.** "Each round of this
+   combat" includes the current one. That matters only when the card was
+   played against an ADDITIONAL strike, because the initial strike can then
+   still be bought. **Recommendation: yes, the current round counts.**
+
 ## 4. Wave 126 — going to torpor in combat
 
 ### Rötschreck

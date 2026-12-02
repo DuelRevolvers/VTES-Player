@@ -784,6 +784,10 @@ export class HeuristicAgent implements Agent {
         return this.scoreManeuver(o, view);
 
       case "preventCredit":
+      // Superior Mettle's per-round buy: 1 blood against a whole strike,
+      // priced like the credits beside it. The engine only offers it when
+      // the vampire can pay.
+      case "initialStrikeBuy":
       case "burnForIntercept":
       case "burnForUnlock":
         // Credits already paid for: spending them is free value.

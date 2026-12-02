@@ -10626,6 +10626,77 @@ export const cardSpecs: CardSpec[] = [
     ],
   },
   {
+    // "Animal with 2 life. [ani] When the minion with this retainer is in
+    //  combat, the opposing minion takes 1 damage during strike resolution
+    //  (if the range is close). [ANI] As above, but Wolf Companion has 3
+    //  life."
+    // The Zombie / Vengeful Spirit shape: retainer output at close range,
+    // the retainer is the source [ANK 20180612], lands through a dodge
+    // [RTR 19941109]. The recruiting level fixes the life.
+    // docs/commons-design.md §3 (wave 125)
+    krcgId: 102191,
+    name: "Wolf Companion",
+    cardType: "retainer",
+    bloodCost: 1,
+    permanent: {
+      where: "bearer",
+      statics: { combatRoundDamage: { amount: 1, ranged: false } },
+      tags: ["animal"],
+    },
+    usable: [],
+    modes: [
+      { level: "basic", discipline: "ani", retainerLife: 2, effects: [] },
+      { level: "superior", discipline: "ani", retainerLife: 3, effects: [] },
+    ],
+  },
+  {
+    // "Only usable before range is determined.
+    //  [pot] For the remainder of combat, all damaging strikes that require
+    //  Potence made by this vampire inflict +1 damage.
+    //  [POT] As above, but those strikes inflict +2 damage."
+    // The extra damage is the strike's own type [RTR 19970630]. Two plays
+    // stack. docs/commons-design.md §3.1
+    krcgId: 100971,
+    name: "Increased Strength",
+    cardType: "combat",
+    bloodCost: 0,
+    usable: [],
+    modes: [
+      {
+        level: "basic",
+        discipline: "pot",
+        effects: [{ kind: "disciplineStrikeBonus", discipline: "pot", amount: 1 }],
+      },
+      {
+        level: "superior",
+        discipline: "pot",
+        effects: [{ kind: "disciplineStrikeBonus", discipline: "pot", amount: 2 }],
+      },
+    ],
+  },
+  {
+    // "[for] Prevent all damage from the opposing minion's strike.
+    //  [FOR] As above, and each round of this combat, this vampire may burn
+    //  1 blood to prevent all damage from the opposing minion's initial
+    //  strike for that round."
+    // Not usable with nothing to prevent [LSJ 20001114]; the burn is not a
+    // card cost and must be affordable at play [ANK 20210226]; the current
+    // round counts (owner ruling 2026-12-01). docs/commons-design.md §3.1
+    krcgId: 101905,
+    name: "Superior Mettle",
+    cardType: "combat",
+    bloodCost: 1,
+    usable: [],
+    modes: [
+      { level: "basic", discipline: "for", effects: [{ kind: "preventAll" }] },
+      {
+        level: "superior",
+        discipline: "for",
+        effects: [{ kind: "preventAll" }, { kind: "initialStrikeBuy", bloodCost: 1 }],
+      },
+    ],
+  },
+  {
     // "Animal with 1 life. [ani] The employer gets +1 intercept. [ANI] As
     // above, and while the employer is in combat, the opposing minion's
     // controller gets -1 hand size."

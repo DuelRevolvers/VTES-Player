@@ -1006,6 +1006,32 @@ than the 1,130 in the table above; the difference is 3 Conviction cards
 a slightly different discipline test. Re-derive it rather than trusting
 either number.
 
+### Wave 125 — damage in and out (3 library), 2026-12-01, 0.11.91
+
+`docs/commons-design.md` §3. Increased Strength, Superior Mettle and Wolf
+Companion; each is in four unfinished precons. No clan opening. Library
+953, crypt 284, total 1,237.
+
+- **New mechanics:** a strike now records the disciplines its CARD
+  required (`Strike.disciplines`, stamped once in `chooseCardStrike` from
+  the central `requiresDisciplines` query, so bespoke strike cards are
+  covered); a combat-long per-side bonus read where a strike becomes
+  damage (`disciplineStrikeBonus`); `PendingDamage.fromInitialStrike`,
+  stamped at the push from `cf.strikeRound`; and a built-in
+  `prevent:initialStrike` option, once a round, latched by ROUND NUMBER
+  rather than a flag cleared at round end.
+- **Wolf Companion needed nothing new**, as predicted: the Zombie shape.
+- **Owner question 2 had a hole in it.** "The current round counts" can
+  only matter when the initial strike left a SECOND packet after the card
+  prevented the first (Dragon's Breath Rounds): by the time an additional
+  strike lands, the round's initial strike has already resolved. The
+  ruling is built as given; it is just rarely reachable.
+- **Test trap, recorded:** `DamageInflicted` is emitted when a strike
+  RESOLVES, before the prevention window, so a count of it says nothing
+  about prevention. The tests subtract `DamagePrevented`. And a block is
+  declared before the combat frame exists, so "step while in combat" from
+  the block returns at once.
+
 ### Wave 124 — X costs and investments (3 library), 2026-12-01, 0.11.90
 
 `docs/x-cost-investments-design.md`. Secret Horde, Bounty and Swiss Cut.

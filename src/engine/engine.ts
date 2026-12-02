@@ -5631,6 +5631,14 @@ export class VtesEngine implements EngineOps {
           if (cf.handStrikesAggravatedCombat?.[from]) aggravated = true;
         }
       }
+      // "For the remainder of combat, all damaging strikes that require
+      // Potence made by this vampire inflict +1 damage" (Increased
+      // Strength). Read here, like ammo, because it reaches strikes that do
+      // not exist yet. On `amount`, so it is the strike's own type
+      // [RTR 19970630]. docs/commons-design.md §3.1
+      for (const b of cf.disciplineStrikeBonus?.[from] ?? []) {
+        if (strike.disciplines?.includes(b.discipline)) amount += b.amount;
+      }
       // AMMO, read here rather than stamped on the Strike when it was
       // loaded: "for the remainder of this combat" reaches strikes that
       // do not exist yet, and this is the one place a strike becomes
@@ -5671,6 +5679,7 @@ export class VtesEngine implements EngineOps {
           ...(this.isGunStrike(strike) ? { fromGun: true } : {}),
           ...(strike.source === "hand" ? { fromHandStrike: true } : {}),
           ...(this.meleeWeaponOf(strike) ? { fromMeleeWeapon: this.meleeWeaponOf(strike)! } : {}),
+          ...(cf.strikeRound === "normal" ? { fromInitialStrike: true } : {}),
         });
       }
       if (load?.aggravatedDamage) {
@@ -5686,6 +5695,7 @@ export class VtesEngine implements EngineOps {
           aggravated: true,
           ...(strike.noPreventBy?.length ? { noPreventBy: strike.noPreventBy } : {}),
           ...(this.isGunStrike(strike) ? { fromGun: true } : {}),
+          ...(cf.strikeRound === "normal" ? { fromInitialStrike: true } : {}),
         });
       }
       if (amount <= 0) return;
@@ -5920,6 +5930,16 @@ export class VtesEngine implements EngineOps {
   chooseCardStrike(play: CardPlayFrame, strike: CardStrikeParams): void {
     const cf = this.requireCombat();
     const side = this.sideOf(cf, play.minion);
+    // "Strikes that REQUIRE POTENCE" (Increased Strength) — the disciplines
+    // the card's played mode needed, asked of the one central query, so a
+    // bespoke strike card is covered too. Stamped on BOTH branches below:
+    // a weapon strike a Potence card made requires Potence (owner ruling
+    // 2026-12-01, docs/commons-design.md §3.2).
+    const required = this.handler(play.card.name).requiresDisciplines?.(
+      play.mode,
+      play.params["variant"],
+    ) ?? [];
+    const disciplines = required.length ? { disciplines: [...required] } : {};
     // "…OR USE A MELEE WEAPON STRIKE, at +N damage" (Anticipation): the
     // weapon's own strike, with the card's bonus added on top. It is a
     // WEAPON strike for every later question — `weaponDamageNullified`
@@ -5943,6 +5963,7 @@ export class VtesEngine implements EngineOps {
           source: "weapon",
           name: entry.card.name,
           handBonus: fixed === null ? (ws?.handBonus ?? 0) + cardBonus : 0,
+          ...disciplines,
           damage: fixed === null ? null : fixed + cardBonus,
           ranged: ws?.ranged ?? false,
           combatEnds: false,
@@ -5966,6 +5987,7 @@ export class VtesEngine implements EngineOps {
       source: "card",
       name: play.card.name,
       handBonus: strike.handBonus ?? 0,
+      ...disciplines,
       damage: strike.damage ?? null,
       ranged: strike.ranged ?? false,
       combatEnds: strike.combatEnds ?? false,
@@ -8881,6 +8903,56 @@ export class VtesEngine implements EngineOps {
       this.emit({ type: "DamagePrevented", minion: pd.minion, amount: pd.amount });
       cf.pendingDamage.splice(i, 1);
     }
+  }
+
+  /** "For the remainder of combat, all damaging strikes that require
+   *  <discipline> made by this vampire inflict +N damage" (Increased
+   *  Strength). One entry per play, so two plays stack.
+   *  docs/commons-design.md §3.1 */
+  addDisciplineStrikeBonus(play: CardPlayFrame, discipline: string, amount: number): void {
+    const cf = this.requireCombat();
+    const side = this.sideOf(cf, play.minion);
+    cf.disciplineStrikeBonus ??= { acting: [], opposing: [] };
+    cf.disciplineStrikeBonus[side].push({ discipline, amount });
+  }
+
+  /** "Each round of this combat, this vampire may burn N blood to prevent
+   *  all damage from the opposing minion's initial strike for that round"
+   *  (Superior Mettle superior). The current round counts (owner ruling
+   *  2026-12-01, docs/commons-design.md §3.2). */
+  grantInitialStrikeBuy(play: CardPlayFrame, cost: number): void {
+    const cf = this.requireCombat();
+    const side = this.sideOf(cf, play.minion);
+    cf.initialStrikeBuy ??= {
+      cost: { acting: 0, opposing: 0 },
+      usedRound: { acting: 0, opposing: 0 },
+    };
+    cf.initialStrikeBuy.cost[side] = cost;
+  }
+
+  /** The Superior Mettle buy, offered to the victim's seat against the
+   *  head damage item when it is the OPPOSING minion's initial strike,
+   *  the buy is unused this round, and the vampire can burn the blood. */
+  private initialStrikeBuyOption(
+    cf: CombatFrame,
+    side: "acting" | "opposing",
+    pd: PendingDamage,
+  ): LegalOption[] {
+    const buy = cf.initialStrikeBuy;
+    if (!buy || buy.cost[side] <= 0 || buy.usedRound[side] === cf.round) return [];
+    if (!pd.fromInitialStrike) return [];
+    const opponent = side === "acting" ? cf.opposing : cf.acting;
+    if (pd.source !== opponent) return [];
+    const victim = findMinion(this.state, pd.minion);
+    if (!victim || victim.kind !== "vampire" || victim.blood < buy.cost[side]) return [];
+    return [
+      {
+        id: "prevent:initialStrike",
+        kind: "initialStrikeBuy" as const,
+        label: `Burn ${buy.cost[side]} blood: prevent all damage from the opposing initial strike`,
+        cost: buy.cost[side],
+      },
+    ];
   }
 
   /** "The opposing vampire's strikes with weapons inflict no damage this
@@ -11885,6 +11957,7 @@ export class VtesEngine implements EngineOps {
                 },
               ]
             : []),
+          ...(seat === victimSeat ? this.initialStrikeBuyOption(cf, side, pd) : []),
           ...this.handlerOptions(seat, "combat.damageResolution"),
           // In-play prevention abilities (War Ghoul's each-round 1).
           ...this.abilityOptionsFor(seat, "combat.damageResolution"),
@@ -12399,6 +12472,28 @@ export class VtesEngine implements EngineOps {
         top.awaiting = side === "acting" ? "opposing" : "acting";
         top.declines = 0;
         this.emit({ type: "RangeSet", range: top.range });
+        return;
+      }
+      case "initialStrikeBuy": {
+        if (top.kind !== "combat") throw new Error("prevention outside combat");
+        const pd = top.pendingDamage[0];
+        if (!pd || !top.initialStrikeBuy) throw new Error("no initial strike to prevent");
+        const side = pd.minion === top.acting ? "acting" : "opposing";
+        top.initialStrikeBuy.usedRound[side] = top.round;
+        // "…this vampire may BURN 1 blood" — not a card cost, so no cost
+        // reducer touches it [ANK 20210226].
+        this.emit({ type: "BloodBurned", minion: pd.minion, amount: option.cost });
+        // "Prevent ALL damage from the opposing minion's initial strike":
+        // every item that strike made on this vampire, not only the head
+        // one (Dragon's Breath Rounds pushes a second, aggravated packet).
+        for (let i = top.pendingDamage.length - 1; i >= 0; i--) {
+          const item = top.pendingDamage[i]!;
+          if (item.minion !== pd.minion || item.source !== pd.source || !item.fromInitialStrike) {
+            continue;
+          }
+          this.emit({ type: "DamagePrevented", minion: item.minion, amount: item.amount });
+          top.pendingDamage.splice(i, 1);
+        }
         return;
       }
       case "preventCredit": {

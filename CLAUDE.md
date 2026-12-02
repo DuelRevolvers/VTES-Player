@@ -138,7 +138,7 @@ ever `.click()`s a button already on screen. The menu's Profile button is
 now **Settings** (tabs Profile / Bots / Controls); the table's Settings
 dialog has General / Controls.
 
-**Green baseline: 351 test files, 4122 tests**, with `npm run typecheck`,
+**Green baseline: 352 test files, 4135 tests**, with `npm run typecheck`,
 `vite build` and `npm run simulate` all clean. If a fresh session sees
 fewer, something regressed.
 
@@ -1083,7 +1083,9 @@ canceller on a cancel, `refPutInPlay` passing auras; wave 122 built
 commons (waves 123, 125–126, the cards most unfinished decks share; wave 123
 built 0.11.84: `trapPress`, one-direction combat bars read through
 `maneuverBarred`/`pressBarred`, a `pressStep` round damage, frenzy
-provenance for strength and round damage),
+provenance for strength and round damage; wave 125 built 0.11.91:
+`Strike.disciplines`, `disciplineStrikeBonus`,
+`PendingDamage.fromInitialStrike` and the `prevent:initialStrike` buy),
 x-cost-investments (wave 124, 0.11.90: `poolCostX` / `xPool`, stores sized
 by X, `onLeaveReady`'s `info.combat`, the `onCardPlayed` hook; Giovanni is
 owner-admitted in `clan-vocabulary.test.ts` for Swiss Cut).

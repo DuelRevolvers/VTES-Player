@@ -970,6 +970,17 @@ export type EffectPrimitive =
    *  than `preventAll`, which is one pending item.
    *  docs/after-combat-ends-design.md §4 */
   | { kind: "preventAllThisRound"; bloodCost: number }
+  /** "…and each round of this combat, this vampire may burn N blood to
+   *  prevent all damage from the opposing minion's INITIAL strike for that
+   *  round" (Superior Mettle superior). Played beside `preventAll`, in the
+   *  damage-resolution window; the blood is checked at play
+   *  [ANK 20210226]. docs/commons-design.md §3.1 */
+  | { kind: "initialStrikeBuy"; bloodCost: number }
+  /** "Only usable before range is determined. For the remainder of
+   *  combat, all damaging strikes that require <discipline> made by this
+   *  vampire inflict +N damage" (Increased Strength). Matches the
+   *  `Strike.disciplines` a strike card stamps. docs/commons-design.md §3.1 */
+  | { kind: "disciplineStrikeBonus"; discipline: string; amount: number }
   /** "Reaction cards cost +1 blood or life" (Consign to Oblivion), "the
    *  NEXT reaction card costs +1" (Unleashing the Bestial Soul superior)
    *  — a play-cost modifier scoped to this action.

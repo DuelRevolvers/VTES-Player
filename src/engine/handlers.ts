@@ -247,6 +247,12 @@ export interface EngineOps {
   /** "Prevent all damage from the opposing minion's strikes this round"
    *  (Rolling with the Punches superior). */
   preventAllFromOpponentThisRound(play: CardPlayFrame): void;
+  /** "All damaging strikes that require <discipline> made by this vampire
+   *  inflict +N damage" for the combat (Increased Strength). */
+  addDisciplineStrikeBonus(play: CardPlayFrame, discipline: string, amount: number): void;
+  /** "Each round of this combat, may burn N blood to prevent all damage
+   *  from the opposing minion's initial strike" (Superior Mettle). */
+  grantInitialStrikeBuy(play: CardPlayFrame, cost: number): void;
   /** "This combat, the opposing minion cannot maneuver to close range /
    *  press to continue / use equipment" (Terror Frenzy). A direction bars
    *  only that direction (Drawing Out the Beast). */

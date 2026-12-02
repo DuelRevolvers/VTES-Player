@@ -3099,6 +3099,8 @@ function combatWindowFor(mode: CardMode): WindowId | null {
       // "Only usable before range is determined" — the whole
       // round-recurring family (docs/round-recurring-combat-design.md).
       case "preventEachRound":
+      // "Only usable before range is determined" (Increased Strength).
+      case "disciplineStrikeBonus":
       case "roundDamage":
       case "autoPreventAfterFirst":
       case "frenzyShield":
@@ -3164,6 +3166,8 @@ function combatWindowFor(mode: CardMode): WindowId | null {
       case "preventAll":
       case "preventForOther":
       case "preventAllThisRound":
+      // Superior Mettle's per-round buy rides with its `preventAll`.
+      case "initialStrikeBuy":
       // Not prevention, but played in the same window and gated the same
       // way: "cannot be used if there is no damage to prevent"
       // [LSJ 20001114] is the window's own rule (Skin of Night).
@@ -3905,8 +3909,13 @@ function compileCombatCard(spec: CardSpec): CardHandler {
             );
             if (all) {
               // The extra blood some of them charge is on top of the
-              // card's own cost, so it gates the option.
-              const extra = all.kind === "preventAllThisRound" ? all.bloodCost : 0;
+              // card's own cost, so it gates the option. Superior Mettle's
+              // per-round burn counts too: "the card cannot be played if the
+              // minion cannot afford to burn the blood" [ANK 20210226].
+              const buy = mode.effects.find((e) => e.kind === "initialStrikeBuy");
+              const extra =
+                (all.kind === "preventAllThisRound" ? all.bloodCost : 0) +
+                (buy?.kind === "initialStrikeBuy" ? buy.bloodCost : 0);
               if (m.blood < costOf(spec, ctx, m, mode).blood + extra) continue;
               options.push(makeOption(spec, card, m, mode, {}));
               break;
@@ -4110,6 +4119,12 @@ function compileCombatCard(spec: CardSpec): CardHandler {
           }
           case "nullifyOpposingWeaponDamage":
             ops.nullifyOpposingWeaponDamage(play);
+            break;
+          case "initialStrikeBuy":
+            ops.grantInitialStrikeBuy(play, e.bloodCost);
+            break;
+          case "disciplineStrikeBonus":
+            ops.addDisciplineStrikeBonus(play, e.discipline, e.amount);
             break;
           case "preventAllThisRound":
             if (e.bloodCost > 0 && play.minion) {

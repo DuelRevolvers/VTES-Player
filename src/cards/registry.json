@@ -1,5 +1,5 @@
 {
- "fetchedAt": "2026-12-02T00:22:33.214Z",
+ "fetchedAt": "2026-12-02T00:53:26.617Z",
  "pool": [
   "Fifth Edition",
   "Fifth Edition (Anarch)",
@@ -8383,6 +8383,34 @@
    },
    "supported": true
   },
+  "100971": {
+   "card": {
+    "kind": "library",
+    "id": 100971,
+    "name": "Increased Strength",
+    "types": [
+     "Combat"
+    ],
+    "clans": [],
+    "disciplines": [
+     "pot"
+    ],
+    "poolCost": null,
+    "bloodCost": null,
+    "cardText": "Only usable before range is determined.\n[pot] For the remainder of combat, all damaging strikes that require Potence [pot] made by this vampire inflict +1 damage.\n[POT] As above, but those strikes inflict +2 damage.",
+    "burnOption": false,
+    "image": "https://static.krcg.org/card/increasedstrength.jpg",
+    "sets": [
+     "Ancient Hearts",
+     "Final Nights",
+     "Camarilla Edition",
+     "Black Hand",
+     "Legacies of Blood",
+     "Third Edition"
+    ]
+   },
+   "supported": true
+  },
   "100973": {
    "card": {
     "kind": "library",
@@ -16132,6 +16160,34 @@
    },
    "supported": true
   },
+  "101905": {
+   "card": {
+    "kind": "library",
+    "id": 101905,
+    "name": "Superior Mettle",
+    "types": [
+     "Combat"
+    ],
+    "clans": [],
+    "disciplines": [
+     "for"
+    ],
+    "poolCost": null,
+    "bloodCost": 1,
+    "cardText": "[for] Prevent all damage from the opposing minion's strike.\n[FOR] As above, and each round of this combat, this vampire may burn 1 blood to prevent all damage from the opposing minion's initial strike for that round.",
+    "burnOption": false,
+    "image": "https://static.krcg.org/card/superiormettle.jpg",
+    "sets": [
+     "Sabbat",
+     "Sabbat War",
+     "Final Nights",
+     "Anarchs",
+     "Kindred Most Wanted",
+     "Third Edition"
+    ]
+   },
+   "supported": true
+  },
   "101907": {
    "card": {
     "kind": "library",
@@ -18711,6 +18767,34 @@
     "image": "https://static.krcg.org/card/wolfclaws.jpg",
     "sets": [
      "New Blood II"
+    ]
+   },
+   "supported": true
+  },
+  "102191": {
+   "card": {
+    "kind": "library",
+    "id": 102191,
+    "name": "Wolf Companion",
+    "types": [
+     "Retainer"
+    ],
+    "clans": [],
+    "disciplines": [
+     "ani"
+    ],
+    "poolCost": null,
+    "bloodCost": 1,
+    "cardText": "Animal with 2 life.\n[ani] When the minion with this retainer is in combat, the opposing minion takes 1 damage during strike resolution (if the range is close).\n[ANI] As above, but Wolf Companion has 3 life.",
+    "burnOption": false,
+    "image": "https://static.krcg.org/card/wolfcompanion.jpg",
+    "sets": [
+     "Jyhad",
+     "Vampire: The Eternal Struggle",
+     "Sabbat",
+     "Sabbat War",
+     "Kindred Most Wanted",
+     "Third Edition"
     ]
    },
    "supported": true
