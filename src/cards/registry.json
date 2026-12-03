@@ -1,5 +1,5 @@
 {
- "fetchedAt": "2026-12-03T01:45:59.398Z",
+ "fetchedAt": "2026-12-03T05:09:23.787Z",
  "pool": [
   "Fifth Edition",
   "Fifth Edition (Anarch)",
@@ -3449,6 +3449,29 @@
    },
    "supported": true
   },
+  "100394": {
+   "card": {
+    "kind": "library",
+    "id": 100394,
+    "name": "Concoction of Vitality",
+    "types": [
+     "Equipment"
+    ],
+    "clans": [],
+    "disciplines": [],
+    "poolCost": 1,
+    "bloodCost": null,
+    "cardText": "Unique equipment.\nWhen the vampire with this card announces an action, he or she may burn this card to prevent vampires from blocking that action. If he or she does so, this vampire cannot play cards requiring Disciplines until the action is complete.",
+    "burnOption": false,
+    "image": "https://static.krcg.org/card/concoctionofvitality.jpg",
+    "sets": [
+     "Sabbat",
+     "Sabbat War",
+     "Third Edition"
+    ]
+   },
+   "supported": true
+  },
   "100401": {
    "card": {
     "kind": "library",
@@ -6239,6 +6262,33 @@
      "Anarchs",
      "Third Edition",
      "Keepers of Tradition"
+    ]
+   },
+   "supported": true
+  },
+  "100705": {
+   "card": {
+    "kind": "library",
+    "id": 100705,
+    "name": "Fast Reaction",
+    "types": [
+     "Reaction"
+    ],
+    "clans": [],
+    "disciplines": [
+     "aus"
+    ],
+    "poolCost": null,
+    "bloodCost": null,
+    "cardText": "Only usable after a combat between a blocking minion you control other than this vampire and the acting minion.\n[aus] Lock this vampire. This vampire enters combat with the acting minion. The first round of this new combat, the acting minion cannot strike.\n[AUS] As above, with an optional press.",
+    "burnOption": false,
+    "image": "https://static.krcg.org/card/fastreaction.jpg",
+    "sets": [
+     "Jyhad",
+     "Vampire: The Eternal Struggle",
+     "Camarilla Edition",
+     "Black Hand",
+     "Legacies of Blood"
     ]
    },
    "supported": true
@@ -16270,6 +16320,29 @@
    },
    "supported": true
   },
+  "101879": {
+   "card": {
+    "kind": "library",
+    "id": 101879,
+    "name": "Strained Vitae Supply",
+    "types": [
+     "Master"
+    ],
+    "clans": [],
+    "disciplines": [],
+    "poolCost": null,
+    "bloodCost": null,
+    "cardText": "Master.\nPut this card in play. Vampires do not get the normal +1 stealth when hunting. Any Methuselah may use a master phase action to put 1 blood counter on this card from his or her pool. If the number of counters on this card equals or exceeds the number of Methuselahs in the game, burn this card.",
+    "burnOption": false,
+    "image": "https://static.krcg.org/card/strainedvitaesupply.jpg",
+    "sets": [
+     "Dark Sovereigns",
+     "Final Nights",
+     "Third Edition"
+    ]
+   },
+   "supported": true
+  },
   "101891": {
    "card": {
     "kind": "library",
@@ -23684,6 +23757,30 @@
    },
    "supported": false
   },
+  "200877": {
+   "card": {
+    "kind": "crypt",
+    "id": 200877,
+    "name": "Lucubratio (G4)",
+    "clan": "Tremere antitribu",
+    "capacity": 10,
+    "group": 4,
+    "disciplines": {
+     "Aus": "superior",
+     "Dom": "superior",
+     "Pot": "superior",
+     "Pre": "superior",
+     "Tha": "superior"
+    },
+    "cardText": "Sabbat Archbishop of Brussels: Once each turn, when Lucubratio blocks, he may discard a card that requires Auspex [aus] from your hand instead of locking for the block.",
+    "advanced": false,
+    "image": "https://static.krcg.org/card/lucubratiog4.jpg",
+    "sets": [
+     "Third Edition"
+    ]
+   },
+   "supported": true
+  },
   "200949": {
    "card": {
     "kind": "crypt",
@@ -23822,6 +23919,30 @@
     ]
    },
    "supported": false
+  },
+  "201100": {
+   "card": {
+    "kind": "crypt",
+    "id": 201100,
+    "name": "Paul Cordwood (G4)",
+    "clan": "Tremere antitribu",
+    "capacity": 8,
+    "group": 4,
+    "disciplines": {
+     "Obf": "basic",
+     "Pre": "basic",
+     "Aus": "superior",
+     "Dom": "superior",
+     "Tha": "superior"
+    },
+    "cardText": "Sabbat bishop: Once each action, Paul can remove the top card of your crypt from the game to get +1 intercept or +1 stealth.",
+    "advanced": false,
+    "image": "https://static.krcg.org/card/paulcordwoodg4.jpg",
+    "sets": [
+     "Third Edition"
+    ]
+   },
+   "supported": true
   },
   "201116": {
    "card": {

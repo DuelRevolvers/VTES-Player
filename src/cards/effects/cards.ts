@@ -12859,6 +12859,73 @@ export const cardSpecs: CardSpec[] = [
     ],
   },
 
+  // --- Wave 129, blocks and the hunt (docs/tremere-antitribu-design.md §7) ---
+  {
+    // "Unique equipment. When the vampire with this card announces an
+    //  action, he or she may burn this card to prevent vampires from
+    //  blocking that action. If he or she does so, this vampire cannot play
+    //  cards requiring Disciplines until the action is complete."
+    // Flaming Candle's sentence at no blood, plus the bar. Usable after an
+    // action announced with a Discipline card [LSJ 20100402]: that card is
+    // already played. Allies can still block.
+    krcgId: 100394,
+    name: "Concoction of Vitality",
+    cardType: "equipment",
+    bloodCost: 0,
+    poolCost: 1,
+    unique: true,
+    permanent: {
+      where: "bearer",
+      statics: {},
+      equipmentAbilities: {
+        announceUnblockable: { blood: 0, who: "vampires", barsDisciplineCards: true },
+      },
+    },
+    usable: [],
+    modes: [{ level: "basic", discipline: null, effects: [] }],
+  },
+  {
+    // "Only usable after a combat between a blocking minion you control
+    //  other than this vampire and the acting minion.
+    //  [aus] Lock this vampire. This vampire enters combat with the acting
+    //  minion. The first round of this new combat, the acting minion cannot
+    //  strike.
+    //  [AUS] As above, with an optional press."
+    // Not if a combat is queued [RTR 20020501]; the first combat's "after
+    // combat" riders are lost [LSJ 19980109].
+    krcgId: 100705,
+    name: "Fast Reaction",
+    cardType: "reaction",
+    bloodCost: 0,
+    usable: ["afterBlockCombat"],
+    modes: [
+      { level: "basic", discipline: "aus", effects: [{ kind: "reactAfterBlockCombat", press: 0 }] },
+      { level: "superior", discipline: "aus", effects: [{ kind: "reactAfterBlockCombat", press: 1 }] },
+    ],
+  },
+  {
+    // "Put this card in play. Vampires do not get the normal +1 stealth
+    //  when hunting. Any Methuselah may use a master phase action to put 1
+    //  blood counter on this card from his or her pool. If the number of
+    //  counters on this card equals or exceeds the number of Methuselahs in
+    //  the game, burn this card."
+    // The DEFAULT hunt only [PIB 20120204]; the burn is a standing
+    // condition (owner ruling 2026-12-02).
+    krcgId: 101879,
+    name: "Strained Vitae Supply",
+    cardType: "master",
+    bloodCost: 0,
+    poolCost: 0,
+    permanent: {
+      where: "seat",
+      statics: { noDefaultHuntStealth: true, burnAtCountersPerSeat: true },
+      tags: ["Strained Vitae Supply"],
+      masterPhaseCounter: { pool: 1 },
+    },
+    usable: [],
+    modes: [{ level: "basic", discipline: null, effects: [] }],
+  },
+
   // --- Bleed payoffs (docs/bleed-payoffs-design.md) ---
   // Three directed BLEED actions whose superior changes what the bleed buys:
   // pool, cards, or an unlock. Two of them have the identical basic, which is
@@ -21219,6 +21286,21 @@ export const cryptSpecs: CardSpec[] = [
   // sentence, standing.
   flatCrypt(201182, "Reverend Blackwood (G2)", {
     strikeBonusForDiscipline: { discipline: "tha", amount: 1 },
+  }),
+
+  // --- Wave 129 (docs/tremere-antitribu-design.md §7) ---
+  // "Sabbat Archbishop of Brussels: Once each turn, when Lucubratio blocks,
+  // he may discard a card that requires Auspex [aus] from your hand instead
+  // of locking for the block." Once each PLAYER's turn [ANK 20180719-4];
+  // asked by `lockBlockerForBlocking`. A card counts if any of its modes
+  // requires Auspex (owner ruling 2026-12-02).
+  flatCrypt(200877, "Lucubratio (G4)", {
+    blockLockDiscard: { discipline: "aus" },
+  }),
+  // "Sabbat bishop: Once each action, Paul can remove the top card of your
+  // crypt from the game to get +1 intercept or +1 stealth."
+  cryptPerm(201100, "Paul Cordwood (G4)", {
+    cryptForStealthOrIntercept: { amount: 1 },
   }),
 ];
 

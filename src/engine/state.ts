@@ -1278,6 +1278,22 @@ export interface PermanentStatics {
    *  carried by a card on the BLOCKER and conditional on who they blocked.
    *  docs/lock-as-price-design.md §3 */
   noLockForBlocking?: { sameAgeOrYounger?: boolean };
+  /** "Once each turn, when \<this vampire\> blocks, he may DISCARD A CARD
+   *  THAT REQUIRES \<discipline\> from your hand instead of locking for the
+   *  block" (Lucubratio). A paid, optional replacement for the same lock
+   *  `noLockForBlocking` waives, asked by `lockBlockerForBlocking` as a
+   *  choice frame. Once each player's turn [ANK 20180719-4], latched on
+   *  the entry's `usedThisTurn`. docs/tremere-antitribu-design.md §7 */
+  blockLockDiscard?: { discipline: string };
+  /** "Vampires do not get the normal +1 stealth when hunting" (Strained
+   *  Vitae Supply) — the DEFAULT hunt's inherent stealth only
+   *  [PIB 20120204]; a hunt announced from a card keeps what it prints. */
+  noDefaultHuntStealth?: boolean;
+  /** "If the number of counters on this card equals or exceeds the number
+   *  of Methuselahs in the game, burn this card" (Strained Vitae Supply) —
+   *  a standing condition, checked whenever either number changes
+   *  (owner ruling 2026-12-02): `burnCountedOutCards`. */
+  burnAtCountersPerSeat?: boolean;
   /** "When a vampire you control blocks a \<sect\> vampire, you may lock
    *  THIS CARD instead of locking the blocking vampire" (Elysium: Sforzesco
    *  Castle) — the same price, paid by a card. §2 */
@@ -2141,8 +2157,7 @@ export type GameEvent =
    *  (Wider View) — removal, not burning (p. 16), and the uncontrolled
    *  region's counterpart to `MinionRemovedFromGame`, which only knows
    *  about minions in PLAY. */
-  | { type: "UncontrolledRemovedFromGame"; seat: SeatId; minion: MinionId }
-  | { type: "VampireEnteredPlay"; seat: SeatId; minion: MinionId; blood: number }
+  | { type: "UncontrolledRemovedFromGame"; seat: SeatId; minion: MinionId }  | { type: "VampireEnteredPlay"; seat: SeatId; minion: MinionId; blood: number }
   | { type: "LeftTorpor"; minion: MinionId }
   /** A vampire is going to torpor and a Minor Boon could still stop it
    *  (`MinionState.torporPending`). docs/boons-design.md §4 */
@@ -2553,6 +2568,10 @@ export type ActionStep =
   | "B"
   | "C"
   | "blocked"
+  /** The block combat is over and the action is still blocked: "only
+   *  usable after a combat between a blocking minion … and the acting
+   *  minion" (Fast Reaction). Opens only when some seat can use it. */
+  | "afterBlockCombat"
   | "rushCombat"
   | "beforeReferendum"
   | "referendum"
@@ -2958,6 +2977,21 @@ export interface ActionFrame {
    *  action is off the stack. Same shape as `afterResolutionDamage`.
    *  docs/other-vampire-modifiers-design.md */
   queuedCombats: Array<{ a: MinionId; b: MinionId; outcome?: AfterCombatRider }>;
+  /** The block combat has just ended and the "after a combat between a
+   *  blocking minion and the acting minion" window is open (Fast
+   *  Reaction). Cleared when a card there starts a new combat, so the
+   *  window answers once. docs/tremere-antitribu-design.md §7 */
+  blockCombatEnded?: { blocker: MinionId; blockerSeat: SeatId };
+  /** The block combat's after-combat riders, held while that window is
+   *  open: a card played there loses the ones that "do something else
+   *  after combat" [LSJ 19980109]. The frame is kept whole because a rider
+   *  reads its range. */
+  deferredAfterCombat?: CombatFrame;
+  /** "This vampire cannot play cards requiring Disciplines until the
+   *  action is complete" (Concoction of Vitality) — on the frame, so it
+   *  ends with the action and is never cleared by hand. Read by
+   *  `canPlayMode`. */
+  disciplineCardsBarred?: MinionId[];
   /** "Ⓓ Diablerize a vampire in torpor" (Cloak of Blood, Stealing Years) —
    *  queued like the combats above, because the diablerie's fifth step pushes
    *  the blood hunt REFERENDUM (p. 35), and a frame pushed while this action
@@ -3711,6 +3745,11 @@ export interface CombatFrame {
   /** "Neither combatant can strike during this round" (One With the Land) —
    *  the round number in which strikes are suppressed, else null. */
   suppressStrikesRound: number | null;
+  /** "The first round of this new combat, the acting minion cannot strike"
+   *  (Fast Reaction) — ONE combatant, by minion, so the side it sits on
+   *  never has to be remembered. Its strike is fixed to a no-op, as
+   *  `suppressStrikesRound` does for both. */
+  strikeBarred?: { minion: MinionId; round: number };
   /** Press credits granted by cards this round, spendable in the press
    *  step to continue — or to cancel a press to continue (p. 32). */
   presses: { acting: number; opposing: number };

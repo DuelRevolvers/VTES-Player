@@ -634,6 +634,13 @@ export interface EngineOps {
    *  optionally carrying an after-combat rider.
    *  docs/crypt-and-uncontrolled-design.md §5 */
   queueCombat(a: MinionId, b: MinionId, outcome?: AfterCombatRider): void;
+  /** Fast Reaction: lock the reactor, lose the held "after combat" riders
+   *  [LSJ 19980109], and enter combat with the acting minion, which cannot
+   *  strike in the first round. `press` optional presses for the reactor. */
+  reactAfterBlockCombat(reactor: MinionId, press: number): void;
+  /** Burn every `burnAtCountersPerSeat` card whose counters have reached
+   *  the number of Methuselahs in the game (Strained Vitae Supply). */
+  burnCountedOutCards(): void;
   /** The same combat entered NOW, on top of the asking action, which
    *  resumes when it pops — Yawp Court's ambush "before the referendum",
    *  with the rider that charges its own vampire for a failed ambush.

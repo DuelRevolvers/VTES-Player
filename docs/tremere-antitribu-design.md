@@ -459,3 +459,185 @@ Not changed, because the card prints "ready" or the rule is p. 34's:
 Banishment, the Justicars, the actor of any action, voters, blockers.
 The Louvre's lock of a torpid vampire is no longer a futile option: a
 lock now denies that vampire's lock-to-use abilities, which work in torpor.
+
+## 7. Wave 129 — design (blocks and the hunt)
+
+Status: **BUILT, 0.11.95** (approved and §7.5 answered by the owner,
+2026-12-02; what changed in the building is §7.6). The card text and rulings
+below are from `data/vtes-raw.json`. Each mechanic was checked against
+the tree on 2026-12-02; §7.2 says what already exists.
+
+### 7.1 The cards
+
+| Card | Text (short) | Rulings |
+| --- | --- | --- |
+| Lucubratio (G4, cap 10) | Once each turn, when he blocks, he may discard a card that requires Auspex from your hand instead of locking for the block. | "Once each turn" is once during each player's turn [ANK 20180719-4]. |
+| Paul Cordwood (G4, cap 8) | Once each action, Paul can remove the top card of your crypt from the game to get +1 intercept or +1 stealth. | None. |
+| Concoction of Vitality | Unique equipment. When the vampire with this card announces an action, he may burn it to stop vampires from blocking that action. He then cannot play cards requiring Disciplines until the action is complete. | Usable after declaring an action that uses a Discipline [LSJ 20100402]. |
+| Fast Reaction | `[aus]` Only after a combat between a blocking minion you control (not this vampire) and the acting minion. Lock this vampire; it enters combat with the acting minion, which cannot strike in the first round. `[AUS]` Adds an optional press. | Not playable if a combat is already queued [RTR 20020501]. An effect that ends combat and then continues the action is lost [LSJ 19980109]. A minion that cannot strike cannot use a strike's maneuver [LSJ 20001126]. |
+| Strained Vitae Supply | Master, in play. Vampires do not get the normal +1 stealth when hunting. Any Methuselah may use a master phase action to put 1 blood from their pool on it. Burn it when its counters equal or exceed the number of Methuselahs in the game. | Applies to the default hunt only [PIB 20120204]. |
+
+**Inert check:** all five are live. The pool has Auspex cards (Lucubratio's
+cost), crypts (Paul's cost), vampire blockers (Concoction) and hunts.
+
+### 7.2 What already exists, and what is new
+
+| Card | Reuses | New |
+| --- | --- | --- |
+| Lucubratio | `lockBlockerForBlocking` in `engine.ts`, the ONE place a blocker locks (block resolution AND `endAction({ lockBlocker })`, Mirror Walk). | An optional, paid replacement for that lock: a choice frame, a once-per-turn latch. |
+| Paul Cordwood | The action-scoped `modifyStealth` / intercept, offered only when needed (p. 26); `lockGrant`'s one-ability-two-answers shape (`grants: ["stealth","intercept"]`, Saatet-ta). | A crypt card as a COST: `removeCryptTopFromGame`, beside `drawFromCrypt`. |
+| Concoction | The as-announced window (`asAnnouncedOpen`, [ANK 20190425]); `restrictBlocking("vampires")`, which sets `blockRestrictions.noVampires`, already read by `mayAttemptBlock`. | An action-scoped bar: this vampire cannot play cards requiring Disciplines until the action ends. |
+| Fast Reaction | `queueCombat(a, b, rider)`; the `noStrikeFirstRound` rider (One With the Land), which sets `cf.suppressStrikesRound`; `press`. | A reaction window AFTER a block combat, before the action ends. |
+| Strained Vitae Supply | The default hunt's `inherentStealth = 1` in `engine.ts` (p. 21), which card hunts never reach. | A master-phase ability any seat can use on a card another seat controls; a burn at a count of Methuselahs. |
+
+### 7.3 How each is built
+
+**Lucubratio.** `lockBlockerForBlocking` gains one step before it emits
+the lock. If the blocker has the ability, has not used it this turn, and
+his controller holds a card that requires Auspex, raise a choice frame:
+discard one of those cards, or lock. Using it sets a latch keyed to the
+turn number. One helper, so Mirror Walk's "lock the blocker anyway" honours
+it too. He must still be unlocked to block (§5, answer 4): the block rules
+need an unlocked minion (p. 26), and the card replaces only the lock the
+block costs.
+
+**Paul Cordwood.** An in-play ability on Paul with two answers, +1 stealth
+and +1 intercept, once each action. Each is offered only where p. 26
+offers stealth or intercept: stealth while Paul acts, intercept while
+he could block. The cost is the top card of his controller's crypt,
+removed from the game; an empty crypt means no option.
+
+**Concoction of Vitality.** An option in the as-announced window, for a
+VAMPIRE bearer only (the card says "the vampire with this card"; an ally
+holding it cannot use it). Using it burns the card, calls
+`restrictBlocking("vampires")` (allies can still block), and sets a bar on
+the action frame. The bar is read by the one play gate for discipline
+cards, so it covers action modifiers, combat cards (if an ally blocks) and
+the after-resolution window, and it ends with the frame. Per [LSJ
+20100402], the action card itself was already played, so it is not
+affected.
+
+**Fast Reaction.** When a block combat ends and the action is still
+blocked (no "continue as if unblocked" effect), open a reaction window
+before the action ends. Fast Reaction is offered there to the blocker's
+controller, for one of their other unlocked vampires, when the acting
+minion is still in play and ready, and no combat is queued [RTR
+20020501]. It locks the vampire and queues combat with the acting minion,
+with the `noStrikeFirstRound` rider on the ACTING minion. At `[AUS]`, the
+reacting vampire gets one optional press.
+
+The window opens only when some seat can use it, like
+`action.afterResolution` (Known deviations).
+
+**Strained Vitae Supply.** Two parts:
+
+- **The hunt.** The default hunt's `inherentStealth = 1` becomes 0 while
+  the card is in play. Only that line changes, so a card hunt (any hunt
+  announced from a card) keeps whatever stealth it prints [PIB 20120204].
+- **The counters.** In each Methuselah's master phase, any Methuselah can
+  spend a master phase action and 1 pool to add a blood counter. Built on
+  the `anySeat` pattern (Blood Trade), which offers an in-play card to
+  every Methuselah in their own phase. When the counters equal or exceed
+  the number of Methuselahs in the game, the card burns (see question 2).
+
+### 7.4 Tests (scenario, per card)
+
+- **Lucubratio:** discards instead of locking; locks when you decline; locks
+  when no Auspex card is in hand (no choice is raised); the second block in
+  the same turn locks; a new turn resets it; Mirror Walk's end-and-lock path
+  offers the discard too; a locked Lucubratio is not offered a block.
+- **Paul:** +1 stealth on his own bleed and the crypt shrinks by one card,
+  removed from the game; +1 intercept on a block; not offered twice in one
+  action; not offered with an empty crypt; not offered when stealth is not
+  needed (p. 26).
+- **Concoction:** a vampire cannot block, an ally can; the acting vampire
+  is not offered a discipline action modifier; the bar is gone on the next
+  action; an ally bearer is not offered it; it works after a Discipline
+  action card [LSJ 20100402].
+- **Fast Reaction:** a new combat after the block combat; the acting minion
+  has no strike in round 1 and does in round 2; `[AUS]` press; not offered
+  when the blocker is the reacting vampire, when a combat is queued, when
+  the acting minion went to torpor, or when the action continued as if
+  unblocked.
+- **Strained Vitae Supply:** a default hunt has 0 stealth; a card hunt
+  keeps its printed stealth; another seat adds a counter in its master
+  phase and pays 1 pool; it burns at the count; the master phase action is
+  spent.
+
+### 7.5 Questions for the owner
+
+**Answered 2026-12-02: both as recommended.**
+
+1. **Lucubratio: which cards "require Auspex"?** Some cards have an Auspex
+   mode and a mode in another Discipline. Recommended: a card counts if
+   any of its modes requires Auspex, because playing it that way needs
+   Auspex. The other reading: count only cards whose every mode needs
+   Auspex.
+2. **Strained Vitae Supply: when is the burn checked?** The card says "if
+   the number of counters equals or exceeds the number of Methuselahs in
+   the game", with no timing. Recommended: check it whenever either number
+   changes, so an oust that drops the count to the counters burns the card.
+   The other reading: check only when a counter is added.
+
+Concoction's "the vampire with this card" is not a question: the card's
+own word wins, so an ally holding it cannot use it.
+
+### 7.6 Built (0.11.95)
+
+Tests: `tests/cards/tremere-antitribu-blocks.test.ts` (24). Library 966,
+crypt 290, total 1,256. Tremere antitribu (Black Hand) 88% → 90%, (Third
+Edition) 88% → 94%, Starter Kit 90% → 96%; Pact with Nephandi stays 97%.
+
+**What the tree already had, found before building (§7.2 was short):**
+
+- `cardRequiresDiscipline` in `derived.ts` already reads "requires X" as
+  ANY mode (Store-plays, `store-plays-design.md` §4) — the owner's answer
+  to question 1 matched an existing reading, so Lucubratio calls it.
+- `removeTopOfCryptFromGame` already existed (the `removeTopOfTargetCrypt`
+  bleed payoff); a second
+  op and event were written and then removed.
+- Flaming Candle's `announceUnblockable` IS Concoction's sentence; it took
+  a `blood: 0` and a `barsDisciplineCards` flag. Both cards print "THIS
+  VAMPIRE", so an ally bearer now gets neither (Flaming Candle's tests are
+  unchanged and green).
+
+**Corrections to §7.3, from the rulings:**
+
+- **Fast Reaction does not yield to "continue as if unblocked".** §7.3
+  said the window opens only when no such effect has fired. The card's
+  ruling says the opposite: such effects "will be lost" [LSJ 19980109]
+  [RTR 20020501]. So the block combat's after-combat riders are HELD while
+  the window is open (`af.deferredAfterCombat`) and run when it closes;
+  playing Fast Reaction drops the ones that "do something else after
+  combat" (`damage`, `attachSelf`, `continueAction`, `gainBlood`, `stun`)
+  and keeps the bookkeeping (`burnCard`, `returnStoredBlood`) and a rush's
+  `outcome`. Tested with Form of Mist, both ways.
+- **The window offers CARDS only.** An in-play ability that does not read
+  its window (Gathii's reveal) would otherwise have leaked into it and
+  opened it on its own.
+- **Lucubratio's question comes before the combat.** It is raised inside
+  `lockBlockerForBlocking`, the one lock helper, just before the block
+  combat is pushed, and the block path lifts it back above the combat
+  frame. (`CombatBegan` is emitted at that push, so "before the combat"
+  means before any combat step.) Mirror Walk's end-and-lock path asks it
+  too, with no combat.
+
+**New pieces:** `PermanentStatics.blockLockDiscard`,
+`noDefaultHuntStealth`, `burnAtCountersPerSeat`; spec clauses
+`cryptForStealthOrIntercept`, `masterPhaseCounter`; effect
+`reactAfterBlockCombat`; usable rule `afterBlockCombat`; action step and
+window `afterBlockCombat`; `CombatFrame.strikeBarred` (ONE side's strike
+fixed to the no-op, by minion); `ActionFrame.disciplineCardsBarred`, read
+by `canPlayMode`, which now takes the state (`null` only for
+`modesPlayableBy` and `combinedMode`, where no live action can bar the
+card — the latter is the announced action card itself, [LSJ 20100402]);
+`burnCountedOutCards`, called after a counter is added, after an oust
+batch and after a withdrawal; `defaultHuntStealthRemoved`,
+`methuselahsInGame`.
+
+**Not tested directly:** that a card hunt keeps its stealth under
+Strained Vitae Supply (the change is one line in the default hunt's
+branch, which card hunts never reach), and that the acting minion strikes
+in round 2 of a pressed Fast Reaction combat (the press is tested as
+offered). The fuzz decks carry all five cards and stay green; no tally of
+what the fuzz actually OFFERS was taken.

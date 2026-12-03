@@ -1518,6 +1518,11 @@ export type EffectPrimitive =
    *  is already a combat queued.)" (Psyche! superior). The same End of
    *  Round window as `startNewRound`. docs/keepers-of-tradition-design.md §1 */
   | { kind: "queueRematch" }
+  /** "Lock this vampire. This vampire enters combat with the acting minion.
+   *  The first round of this new combat, the acting minion cannot strike"
+   *  (Fast Reaction); `press` optional presses at superior. Played in the
+   *  `afterBlockCombat` window. */
+  | { kind: "reactAfterBlockCombat"; press: number }
   /** "Strikes that are not hand strikes cannot be used this round (by
    *  EITHER combatant)" (Immortal Grapple). §2 */
   | { kind: "handStrikesOnly"; skipNextRange?: boolean }
@@ -2376,6 +2381,11 @@ export type UsabilityRule =
   /** "Only usable during an action directed at you (or a card you control)"
    *  (The Warrens, Eyes of Argus). */
   | "actionDirectedAtYou"
+  /** "Only usable after a combat between a blocking minion you control
+   *  OTHER THAN THIS VAMPIRE and the acting minion" (Fast Reaction) — its
+   *  own window, `action.afterBlockCombat`, and no other. Not if a combat
+   *  is already queued [RTR 20020501]. */
+  | "afterBlockCombat"
   /** "Only usable if a minion controlled by your predator is bleeding you"
    *  and 3+ Methuselahs remain (My Enemy's Enemy). */
   /** "Only usable if a minion controlled by your predator is ACTING"
@@ -3329,7 +3339,14 @@ export interface CardSpec {
       /** "This vampire can burn N blood AND THIS CARD as they announce an
        *  action to make that action unblockable by \<who\>" (Flaming
        *  Candle) — the literal `action.announce` window. */
-      announceUnblockable?: { blood: number; who: "vampires" | "allies" | "titled" };
+      announceUnblockable?: {
+        blood: number;
+        who: "vampires" | "allies" | "titled";
+        /** "If he or she does so, this vampire cannot play cards requiring
+         *  Disciplines until the action is complete" (Concoction of
+         *  Vitality). */
+        barsDisciplineCards?: boolean;
+      };
       /** "They can burn this card before range is determined to end
        *  combat" (Living Manse). */
       burnToEndCombat?: boolean;
@@ -3695,6 +3712,12 @@ export interface CardSpec {
       /** "If your prey controls no vampires in torpor, burn this card." */
       whenPreyHasNoTorpor?: boolean;
     };
+    /** "Any Methuselah may use a master phase action to put N blood counter
+     *  on this card from his or her pool" (Strained Vitae Supply) — offered
+     *  to EVERY Methuselah in their own master phase, as `masterPhaseBurn`
+     *  is. Pair with `statics.burnAtCountersPerSeat`.
+     *  docs/tremere-antitribu-design.md §7.3 */
+    masterPhaseCounter?: { pool: number };
     /** "Methuselahs can … during their master phase to burn this card" —
      *  the printed removal price, offered to EVERY Methuselah and only
      *  when they can pay it. docs/pool-drain-design.md §7 */
@@ -4140,6 +4163,11 @@ export interface CardSpec {
     /** "During an action \<this vampire\> performs, you can REVEAL the top
      *  card of your library. If it is a \<type\> card, \<penalty\>;
      *  otherwise, \<bonus\>" (Gathii). docs/crypt-wave-7.md §4 */
+    /** "Once each action, \<this vampire\> can remove the top card of your
+     *  crypt from the game to get +N intercept or +N stealth" (Paul
+     *  Cordwood). Each answer is offered only where p. 26 offers it.
+     *  docs/tremere-antitribu-design.md §7.3 */
+    cryptForStealthOrIntercept?: { amount: number };
     revealTopCard?: {
       ifTypes: PlayCostCardType[];
       thenBurnBlood: number;

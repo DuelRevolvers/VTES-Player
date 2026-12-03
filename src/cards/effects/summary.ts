@@ -207,6 +207,7 @@ export const EFFECT_TAGS: Record<EffectPrimitive["kind"], PlayEffectTag | null> 
   setStrength: "combat",
   startNewRound: "combat",
   queueRematch: "combat",
+  reactAfterBlockCombat: "combat",
 
   // Politics.
   autoPassReferendum: "votes",

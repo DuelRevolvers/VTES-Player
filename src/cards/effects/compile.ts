@@ -149,6 +149,20 @@ function rulesHold(
       case "actionDirectedAtYou":
         if (!af.directed || af.target !== ctx.seat) return false;
         break;
+      case "afterBlockCombat": {
+        // "Only usable after a combat between a blocking minion YOU control
+        // … and the acting minion", while the action is still blocked.
+        if (af.step !== "afterBlockCombat") return false;
+        if (af.blockCombatEnded?.blockerSeat !== ctx.seat) return false;
+        // "…enters combat with the acting minion": it must still be there
+        // to fight (p. 28; torpor bars combat, p. 34).
+        const actor = findMinion(ctx.state, af.acting);
+        if (!actor || !isReady(actor)) return false;
+        // "Cannot be used to start a new combat if there is already a
+        // pending combat queued" [RTR 20020501].
+        if (af.queuedCombats.length > 0) return false;
+        break;
+      }
       case "predatorIsActing":
         // "Only usable if a minion controlled by your predator is
         // ACTING" (Instinctive Reaction) — the plain form of the rule
@@ -394,11 +408,21 @@ export function controllerMeetsRequirements(
  * of them learning a new rule and the other ten not is exactly how
  * `modifyVotes`/`restrictVotes` drifted (docs/ledger-closeout.md §2).
  */
-function canPlayMode(m: MinionState, mode: CardMode, spec: CardSpec): boolean {
+/** `state` is optional for ONE caller: `modesPlayableBy`, a handler query
+ *  asked outside any action, where the action-scoped bar cannot apply. */
+function canPlayMode(m: MinionState, mode: CardMode, spec: CardSpec, state: GameState | null): boolean {
   if (
     m.attached.some((p) => (p.statics.cannotPlayCardNames ?? []).includes(spec.name))
   ) {
     return false;
+  }
+  // "This vampire cannot play cards requiring Disciplines until the action
+  // is complete" (Concoction of Vitality) — read off the live action frame,
+  // so it ends with the action. A mode that requires no Discipline is not
+  // barred. docs/tremere-antitribu-design.md §7.3
+  if (mode.discipline !== null && state !== null) {
+    const af = state.frames.find((f) => f.kind === "action");
+    if (af?.kind === "action" && af.disciplineCardsBarred?.includes(m.id)) return false;
   }
   return disciplineOk(m, mode);
 }
@@ -1273,7 +1297,9 @@ function drainConditionHolds(
 function combinedMode(spec: CardSpec, m: MinionState): CardMode {
   const effects: EffectPrimitive[] = [];
   for (const mode of spec.modes) {
-    if (!canPlayMode(m, mode, spec)) continue;
+    // No state: this card is the ACTION already announced, and Concoction
+    // of Vitality's bar does not reach back to it [LSJ 20100402].
+    if (!canPlayMode(m, mode, spec, null)) continue;
     effects.push(...mode.effects);
   }
   return { level: "basic", discipline: null, effects };
@@ -1945,7 +1971,7 @@ function compileActionCard(spec: CardSpec): CardHandler {
         // "Requires a prince or justicar" / "…an Anarch" etc.
         if (!meetsRequirements(m, spec)) continue;
         for (const mode of modesFor(spec, m)) {
-          if (!canPlayMode(m, mode, spec)) continue;
+          if (!canPlayMode(m, mode, spec, ctx.state)) continue;
           const bleeds = mode.effects.some((e) => e.kind === "actionBleed");
           // An enhanced bleed is still a bleed action: once per turn (p. 20).
           if (bleeds && m.bledThisTurn) continue;
@@ -3454,7 +3480,7 @@ function compileCombatCard(spec: CardSpec): CardHandler {
           if (needsUnlocked && v.locked) continue;
           if (v.blood < costOf(spec, ctx, v, mode).blood) continue;
           if (!meetsRequirements(v, spec)) continue;
-          if (!canPlayMode(v, mode, spec)) continue;
+          if (!canPlayMode(v, mode, spec, ctx.state)) continue;
           outside.push(...outsidePreventOptions(spec, card, ctx, cf, v, mode));
           // "Put this card on a Nosferatu IN COMBAT. … You may play this
           // card even if you are not involved in the current combat."
@@ -3519,7 +3545,7 @@ function compileCombatCard(spec: CardSpec): CardHandler {
         ) {
           continue;
         }
-        if (!canPlayMode(m, mode, spec)) continue;
+        if (!canPlayMode(m, mode, spec, ctx.state)) continue;
         // "Frenzy cards cannot be used ON this vampire" (Tranquility
         // Shield). Which vampire a frenzy mode is used on comes from its
         // own effects, not a list of card names — see
@@ -4848,6 +4874,14 @@ function effectsLegal(
         if (!minion.locked) return false;
         break;
       }
+      case "reactAfterBlockCombat": {
+        // "…a blocking minion you control OTHER THAN THIS VAMPIRE" — and
+        // "this vampire", so never an ally. The window (`afterBlockCombat`)
+        // already says whose blocker it was.
+        if (minion.kind !== "vampire") return false;
+        if (minion.id === af.blockCombatEnded?.blocker) return false;
+        break;
+      }
       case "unlockAndAttemptBlock": {
         // Only while blocks may still be declared (state A, no attempt in
         // progress). Whether the vampire must be locked is governed by the
@@ -5038,7 +5072,7 @@ function compileModifierOrReaction(spec: CardSpec): CardHandler {
           const actor = findMinion(ctx.state, cf.acting);
           const blocker = findMinion(ctx.state, cf.opposing);
           if (!actor || !blocker) return [];
-          if (!canPlayMode(actor, cbcMode, spec)) return [];
+          if (!canPlayMode(actor, cbcMode, spec, ctx.state)) return [];
           if (actor.blood < costOf(spec, ctx, actor, cbcMode).blood) return [];
           if (
             eff?.kind === "cancelBlockCombat" &&
@@ -5054,7 +5088,7 @@ function compileModifierOrReaction(spec: CardSpec): CardHandler {
         const abrMode = spec.modes.find((mo) => mo.usable?.includes("afterBlockResolution"));
         if (!cf || !cf.fromBlock || !abrMode || ctx.seat !== cf.opposingSeat) return [];
         const m = getMinion(ctx.state, cf.opposing);
-        if (!m.locked || !canPlayMode(m, abrMode, spec)) return [];
+        if (!m.locked || !canPlayMode(m, abrMode, spec, ctx.state)) return [];
         if (m.blood < costOf(spec, ctx, m, abrMode).blood) return [];
         // "…blocks an ALLY OR A YOUNGER vampire" (Minor Irritation). This
         // branch never consulted a card's own conditions, because every
@@ -5132,7 +5166,7 @@ function compileModifierOrReaction(spec: CardSpec): CardHandler {
         for (const m of candidates) {
           if (!meetsRequirements(m, spec)) continue;
           for (const mode of voteModes) {
-            if (!canPlayMode(m, mode, spec)) continue;
+            if (!canPlayMode(m, mode, spec, ctx.state)) continue;
             if (m.blood < costOf(spec, ctx, m, mode).blood) continue;
             const abstain = mode.effects.find((e) => e.kind === "forceAbstain") as
               | Extract<EffectPrimitive, { kind: "forceAbstain" }>
@@ -5228,7 +5262,7 @@ function compileModifierOrReaction(spec: CardSpec): CardHandler {
           if (m.kind !== "vampire" || !canReact(m) || !meetsRequirements(m, spec)) continue;
           for (const mode of spec.modes) {
             if (!mode.usable?.includes("whenReferendumFails")) continue;
-            if (!canPlayMode(m, mode, spec)) continue;
+            if (!canPlayMode(m, mode, spec, ctx.state)) continue;
             if (m.blood < costOf(spec, ctx, m, mode).blood) continue;
             out.push(makeOption(spec, card, m, mode, {}));
           }
@@ -5248,7 +5282,7 @@ function compileModifierOrReaction(spec: CardSpec): CardHandler {
         const out: LegalOption[] = [];
         for (const mode of spec.modes) {
           if (!mode.usable?.includes("afterReferendumPassed")) continue;
-          if (!canPlayMode(caller, mode, spec)) continue;
+          if (!canPlayMode(caller, mode, spec, ctx.state)) continue;
           if (!meetsRequirements(caller, spec)) continue;
           if (caller.blood < costOf(spec, ctx, caller, mode).blood) continue;
           out.push(...referendumPayoutOptions(spec, card, caller, mode, rf, ctx));
@@ -5269,7 +5303,14 @@ function compileModifierOrReaction(spec: CardSpec): CardHandler {
       // offered at all (docs/reading-the-outcome-design.md §2).
       const afterOnly =
         wantsAfter("afterResolutionByActor") || wantsAfter("afterResolutionByTarget");
-      if (ctx.window === "action.afterResolution") {
+      // "Only usable after a combat between a blocking minion … and the
+      // acting minion" (Fast Reaction) lives in ITS window and nowhere else,
+      // the same partition as after-resolution.
+      const afterBlockOnly = wantsAfter("afterBlockCombat");
+      if (afterBlockOnly !== (ctx.window === "action.afterBlockCombat")) return [];
+      if (ctx.window === "action.afterBlockCombat") {
+        // its own window: nothing more to check here
+      } else if (ctx.window === "action.afterResolution") {
         if (!afterOnly) return [];
       } else {
         const windowOk =
@@ -5412,7 +5453,7 @@ function compileModifierOrReaction(spec: CardSpec): CardHandler {
           if (mode.effects.some((e) => POLLING_ONLY_EFFECTS.has(e.kind))) {
             continue;
           }
-          if (!canPlayMode(m, mode, spec)) continue;
+          if (!canPlayMode(m, mode, spec, ctx.state)) continue;
           // A dual-typed card's halves go to different minions: a MODIFIER
           // mode only to the acting minion, a REACTION mode only to
           // somebody else (design §5).
@@ -5985,6 +6026,11 @@ function compileModifierOrReaction(spec: CardSpec): CardHandler {
             if (e.unlockForBlood) riders.unlockForBlood = e.unlockForBlood;
             if (e.combatEndsStrike) riders.combatEndsStrike = true;
             ops.grantBlockerCombatRider(play.minion, riders);
+            break;
+          }
+          case "reactAfterBlockCombat": {
+            if (!play.minion) throw new Error(`${spec.name}: no playing minion`);
+            ops.reactAfterBlockCombat(play.minion, e.press);
             break;
           }
           case "unlockAndAttemptBlock": {
@@ -8996,7 +9042,7 @@ function permanentActionOptions(
     // cannot see a too-permissive option list.
     if (!meetsRequirements(m, spec)) continue;
     for (const mode of spec.modes) {
-      if (!canPlayMode(m, mode, spec)) continue;
+      if (!canPlayMode(m, mode, spec, ctx.state)) continue;
       // "Only a Methuselah with enough pool can play a card with a pool
       // cost" (p. 9); paid at resolution for action cards.
       const cost = costOf(spec, ctx, m, mode);
@@ -10722,7 +10768,7 @@ export function compileSpec(spec: CardSpec): CardHandler {
     if (!ignoreRequirements && !meetsRequirements(m, spec)) return [];
     if (spec.modes.length === 0) return ["basic"];
     return spec.modes
-      .filter((mode) => ignoreRequirements || canPlayMode(m, mode, spec))
+      .filter((mode) => ignoreRequirements || canPlayMode(m, mode, spec, null))
       .map((mode) => mode.level);
   };
   // The types a play-cost modifier can key on. Central for the same
@@ -12820,6 +12866,45 @@ export function compileSpec(spec: CardSpec): CardHandler {
       ops.burnPermanent(entry.card.id);
     };
   }
+  // "Any Methuselah may use a master phase action to put 1 blood counter on
+  // this card from his or her pool" (Strained Vitae Supply) — every seat,
+  // in its own master phase, the `masterPhaseBurn` shape. Grafted, so a
+  // card can carry other abilities beside it.
+  // docs/tremere-antitribu-design.md §7.3
+  if (perm?.masterPhaseCounter) {
+    const mpc = perm.masterPhaseCounter;
+    handler.abilityAnySeat = true;
+    const priorMpcOptions = handler.abilityOptions?.bind(handler);
+    handler.abilityOptions = (entry, owner, ctx) => {
+      const out: LegalOption[] = [...(priorMpcOptions?.(entry, owner, ctx) ?? [])];
+      if (ctx.window !== "turn.master" || ctx.seat !== ctx.turnSeat) return out;
+      const tf = ctx.state.frames.find((f) => f.kind === "turn");
+      if (tf?.kind !== "turn" || tf.masterActionsLeft <= 0) return out;
+      // Paid from pool: a seat cannot spend the pool it needs to stay in.
+      if (getSeat(ctx.state, ctx.seat).pool <= mpc.pool) return out;
+      out.push({
+        id: `ability:${spec.name}:${entry.card.id}:counter`,
+        kind: "useAbility",
+        label: `${spec.name} (${owner.seat}'s): use a master phase action to put ${mpc.pool} blood on it from your pool`,
+        source: entry.card.id,
+        params: { act: "masterCounter", seat: ctx.seat },
+      });
+      return out;
+    };
+    const priorMpcUse = handler.useAbility?.bind(handler);
+    handler.useAbility = (entry, owner, choice, ops) => {
+      if (choice.params["act"] !== "masterCounter") {
+        if (!priorMpcUse) throw new Error(`${spec.name} has no ability`);
+        priorMpcUse(entry, owner, choice, ops);
+        return;
+      }
+      const seatId = choice.params["seat"] ?? owner.seat;
+      ops.spendMasterAction();
+      ops.emit({ type: "PoolBurned", seat: seatId, amount: mpc.pool });
+      ops.addCounters(entry.card.id, mpc.pool);
+      ops.burnCountedOutCards();
+    };
+  }
   // Actions this card grants once in play, from independent spec clauses:
   // "minions can burn this card" (§4.5) and "<who> can enter combat with
   // <target>" (docs/granted-rush-design.md). A card can have both (Haven
@@ -14325,6 +14410,83 @@ function addCryptAbilities(
     };
   }
 
+  // "Once each action, Paul can remove the top card of your crypt from the
+  // game to get +1 intercept or +1 stealth" (Paul Cordwood). Stealth while
+  // he acts, intercept while he is the minion attempting the block — each
+  // only when it can still change the block (p. 26), which also keeps a
+  // crypt card from being thrown away for nothing.
+  // docs/tremere-antitribu-design.md §7.3
+  const cfsi = perm?.cryptForStealthOrIntercept;
+  if (cfsi) {
+    const priorCfOptions = handler.abilityOptions?.bind(handler);
+    handler.abilityOptions = (entry, owner, ctx) => {
+      const out: LegalOption[] = [...(priorCfOptions?.(entry, owner, ctx) ?? [])];
+      const controller = entry.controller ?? owner.seat;
+      if (ctx.seat !== controller || owner.minion === null) return out;
+      const af = ctx.action;
+      if (!af) return out;
+      // ONCE each action, across both answers.
+      if (af.usedInPlayAbilities.includes(entry.card.id)) return out;
+      // The cost: no crypt, no ability.
+      if (getSeat(ctx.state, controller).crypt.length === 0) return out;
+      const paul = findMinion(ctx.state, owner.minion);
+      if (!paul) return out;
+      if (af.acting === paul.id && stealthIsNeeded(ctx, af.actionId)) {
+        out.push({
+          id: `ability:${spec.name}:${entry.card.id}:cryptStealth`,
+          kind: "useAbility",
+          label: `${spec.name}: remove the top card of your crypt from the game for +${cfsi.amount} stealth`,
+          source: entry.card.id,
+          params: { act: "cryptCost", grant: "stealth" },
+        });
+      }
+      const ba = ctx.blockAttempt;
+      if (
+        ba?.blocker === paul.id &&
+        currentIntercept(ctx.state, af.actionId, paul.id) < currentStealth(ctx.state, af.actionId)
+      ) {
+        out.push({
+          id: `ability:${spec.name}:${entry.card.id}:cryptIntercept`,
+          kind: "useAbility",
+          label: `${spec.name}: remove the top card of your crypt from the game for +${cfsi.amount} intercept`,
+          source: entry.card.id,
+          params: { act: "cryptCost", grant: "intercept" },
+        });
+      }
+      return out;
+    };
+    const priorCfUse = handler.useAbility?.bind(handler);
+    handler.useAbility = (entry, owner, choice, ops) => {
+      if (choice.params["act"] !== "cryptCost") {
+        if (!priorCfUse) throw new Error(`${spec.name} has no ability`);
+        priorCfUse(entry, owner, choice, ops);
+        return;
+      }
+      const controller = entry.controller ?? owner.seat;
+      const af = ops.action();
+      if (!af || owner.minion === null) return;
+      if (getSeat(ops.state, controller).crypt.length === 0) return;
+      ops.markInPlayAbilityUsed(entry.card.id);
+      ops.removeTopOfCryptFromGame(controller);
+      if (choice.params["grant"] === "intercept") {
+        ops.emit({
+          type: "InterceptModified",
+          actionId: af.actionId,
+          minion: owner.minion,
+          delta: cfsi.amount,
+          source: spec.name,
+        });
+      } else {
+        ops.emit({
+          type: "StealthModified",
+          actionId: af.actionId,
+          delta: cfsi.amount,
+          source: spec.name,
+        });
+      }
+    };
+  }
+
   // "Once each turn, if <this vampire> is ready after a successful bleed
   // AGAINST YOU, she can look at the acting minion's controller's hand,
   // then she can discard 1 card at random from it" (Ilonka).
@@ -14977,11 +15139,17 @@ function addEquipmentAbilities(spec: CardSpec, handler: CardHandler): void {
     // that action unblockable by vampires" (§3).
     const au = eq.announceUnblockable;
     if (au && ctx.window === "action.announce" && ctx.action) {
-      if (ctx.action.acting === bearer.id && bearer.blood >= au.blood) {
+      // "THIS VAMPIRE" / "the VAMPIRE with this card" (Flaming Candle,
+      // Concoction of Vitality): an ally carrying it cannot use it.
+      if (bearer.kind === "vampire" && ctx.action.acting === bearer.id && bearer.blood >= au.blood) {
         out.push({
           id: `ability:${spec.name}:${entry.card.id}:unblockable`,
           kind: "useAbility",
-          label: `${spec.name}: burn ${au.blood} blood and this card — unblockable by ${au.who}`,
+          label:
+            au.blood > 0
+              ? `${spec.name}: burn ${au.blood} blood and this card — unblockable by ${au.who}`
+              : `${spec.name}: burn this card — unblockable by ${au.who}` +
+                (au.barsDisciplineCards ? `; ${bearer.name} cannot play Discipline cards this action` : ""),
           source: entry.card.id,
           params: { do: "unblockable" },
         });
@@ -15266,13 +15434,21 @@ function addEquipmentAbilities(spec: CardSpec, handler: CardHandler): void {
       return;
     }
     if (act === "unblockable" && eq.announceUnblockable && owner.minion) {
-      ops.emit({
-        type: "BloodBurned",
-        minion: owner.minion,
-        amount: eq.announceUnblockable.blood,
-      });
+      if (eq.announceUnblockable.blood > 0) {
+        ops.emit({
+          type: "BloodBurned",
+          minion: owner.minion,
+          amount: eq.announceUnblockable.blood,
+        });
+      }
       ops.burnPermanent(entry.card.id);
       ops.restrictBlocking(eq.announceUnblockable.who);
+      // "…this vampire cannot play cards requiring Disciplines until the
+      // action is complete" — on the frame, read by `canPlayMode`.
+      const afBar = ops.action();
+      if (eq.announceUnblockable.barsDisciplineCards && afBar) {
+        afBar.disciplineCardsBarred = [...(afBar.disciplineCardsBarred ?? []), owner.minion];
+      }
       return;
     }
     if (act === "endcombat" && eq.burnToEndCombat) {

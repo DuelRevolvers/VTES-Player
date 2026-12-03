@@ -152,6 +152,12 @@ function fourSeatGame(seed: number): GameState {
     // action that reaches allies, retainers and vampires in torpor.
     "Infernal Pact",
     "Cryptic Mission",
+    // Wave 129 (docs/tremere-antitribu-design.md §7): a reaction after
+    // the block combat, an equipment that bars vampire blocks, and a
+    // master that takes the default hunt's stealth.
+    "Fast Reaction",
+    "Concoction of Vitality",
+    "Strained Vitae Supply",
     // The end of the round (docs/round-end-design.md).
     "Hunting the Quarry",
     "Telepathic Tracking",
@@ -1638,6 +1644,10 @@ function fourSeatGame(seed: number): GameState {
             ["w1", "Ian Forestal (G2)", { aus: "basic" as const }],
             ["w2", "Uta Kovacs (G4)", { tha: "basic" as const, aus: "basic" as const }],
             ["w3", "Reverend Blackwood (G2)", { tha: "superior" as const, pot: "basic" as const }],
+            // Wave 129: Lucubratio (an Auspex card instead of the block's
+            // lock) and Paul Cordwood (a crypt card for stealth/intercept).
+            ["w4", "Lucubratio (G4)", { aus: "superior" as const, tha: "basic" as const }],
+            ["w5", "Paul Cordwood (G4)", { aus: "superior" as const, obf: "basic" as const }],
           ] as const
         ).map(([suffix, crypt, disciplines]) => {
           const m = makeMinion(`${id}${suffix}`, id, {

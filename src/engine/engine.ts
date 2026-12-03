@@ -60,6 +60,8 @@ import {
   bearerBarsCard,
   unlockSuppressed,
   cardRequiresDiscipline,
+  defaultHuntStealthRemoved,
+  methuselahsInGame,
   bloodVoteOfferFor,
   vampireMayVote,
   vampireMayVoteThatWay,
@@ -219,6 +221,11 @@ function actionTollFor(m: MinionState, kind: "hunt" | "enterCombat" | "other"): 
  */
 const AIM_SET_RANGE = "aimSetRange";
 const AIM_BURN_WEAPON = "aimBurnWeapon";
+/** "…discard a card that requires Auspex instead of locking for the block"
+ *  (Lucubratio): the blocker's lock, asked as a question. Built in, beside
+ *  the lock it replaces, so `lockBlockerForBlocking` stays the one place a
+ *  blocker locks. docs/tremere-antitribu-design.md §7.3 */
+const BLOCK_LOCK_DISCARD = "blockLockDiscard";
 /** Paying for, or yielding, a contest during your unlock phase (p. 17-18).
  *  Engine-owned for the same reason again: it is a rule of the game, and
  *  a contest can be over a card whose handler knows nothing about it — or
@@ -1659,6 +1666,12 @@ export class VtesEngine implements EngineOps {
           this.resolveAction(top, true);
           continue;
         }
+        if (top.step === "afterBlockCombat" && cycleQuiescent(top.cycle)) {
+          // Everyone has passed after the block combat (Fast Reaction):
+          // the held riders run now, then the blocked action fails as usual.
+          this.closeAfterBlockCombat(top);
+          continue;
+        }
         if (top.step === "blocked") {
           // Combat has finished; the blocked action fails (§3.5).
           this.resolveAction(top, false);
@@ -2200,6 +2213,7 @@ export class VtesEngine implements EngineOps {
       this.registry[entry.card.name]?.onSeatWithdrew?.(entry, owner, seatId, this);
     }
     this.emit({ type: "Withdrew", seat: seatId });
+    this.burnCountedOutCards();
     // "If you successfully withdraw, you receive 1 victory point" (p. 38).
     this.gainVictoryPoint(seatId);
   }
@@ -2688,6 +2702,8 @@ export class VtesEngine implements EngineOps {
       }
     });
     this.beingOusted = [];
+    // Fewer Methuselahs in the game (Strained Vitae Supply).
+    this.burnCountedOutCards();
   }
 
   /** The game is over: "at the end of the game" cards answer (Gambit
@@ -2830,6 +2846,14 @@ export class VtesEngine implements EngineOps {
           if (cf.suppressStrikesRound === cf.round) {
             const none = (): Strike => ({ ...HAND_STRIKE, damage: 0 });
             cf.strikes = { acting: none(), opposing: none() };
+          }
+          // "…the acting minion cannot strike" this round (Fast Reaction):
+          // the same no-op, on ONE side. Not asked for a strike, so it
+          // cannot use a strike's maneuver either [LSJ 20001126].
+          const sb = cf.strikeBarred;
+          if (sb && sb.round === cf.round) {
+            const side = cf.acting === sb.minion ? "acting" : cf.opposing === sb.minion ? "opposing" : null;
+            if (side) cf.strikes[side] = { ...HAND_STRIKE, damage: 0 };
           }
           cf.step = "chooseStrike";
           return true;
@@ -3090,7 +3114,10 @@ export class VtesEngine implements EngineOps {
             // combat frame in place — an infinite end-combat loop. The
             // combatants are read off the captured frame object, which
             // outlives its place on the stack (Monster).
-            this.applyAfterCombatRiders(cf);
+            // A BLOCK combat may open "after a combat between a blocking
+            // minion and the acting minion" (Fast Reaction); its riders
+            // wait for that window, which can make some of them lost.
+            if (!this.openAfterBlockCombat(cf)) this.applyAfterCombatRiders(cf);
             this.notifyCombatEnded(cf);
             // "…inflict N unpreventable environmental damage on the acting
             // vampire AFTER THE COMBAT ENDS" (FBI Special Affairs
@@ -4318,6 +4345,28 @@ export class VtesEngine implements EngineOps {
       );
     });
     if (exempt) return;
+    // "Once each turn, when Lucubratio blocks, he may discard a card that
+    // requires Auspex from your hand INSTEAD OF LOCKING for the block." A
+    // paid replacement, so it is a question — asked only when it has an
+    // answer besides "lock", and the lock waits for the answer.
+    // docs/tremere-antitribu-design.md §7.3
+    const swap = m.attached.find(
+      (p) => p.statics.blockLockDiscard !== undefined && !p.usedThisTurn,
+    );
+    if (swap) {
+      const d = swap.statics.blockLockDiscard!.discipline;
+      const hand = getSeat(this.state, m.controller).hand;
+      if (hand.some((c) => cardRequiresDiscipline(this.registry, c.name, [d]))) {
+        this.raiseChoice({
+          seat: m.controller,
+          cardName: swap.card.name,
+          cardId: swap.card.id,
+          key: BLOCK_LOCK_DISCARD,
+          params: { minion: m.id, discipline: d },
+        });
+        return;
+      }
+    }
     this.emit({ type: "MinionLocked", minion: blocker });
   }
 
@@ -5177,6 +5226,16 @@ export class VtesEngine implements EngineOps {
       // pushing a combat would read a minion that is gone.
       if (!findMinion(this.state, af.acting)) return;
       this.pushCombat(af.acting, af.actingSeat, ba.blocker, ba.blockerSeat, null, true);
+      // Lucubratio's "discard instead of locking" was raised by
+      // `lockBlockerForBlocking` just before this push. It is the lock FOR
+      // THE BLOCK, so it is answered before the combat, not after it: lift
+      // it back above the combat frame.
+      const fr = this.state.frames;
+      const under = fr[fr.length - 2];
+      if (under?.kind === "choice" && under.key === BLOCK_LOCK_DISCARD) {
+        fr.splice(fr.length - 2, 1);
+        fr.push(under);
+      }
       // "If this vampire blocks, it gets N maneuvers/presses" (Spirit's
       // Touch) — the blocker is the opposing side of this combat.
       const rider = af.blockerCombatRiders[ba.blocker];
@@ -7359,6 +7418,25 @@ export class VtesEngine implements EngineOps {
   /** "Remove a crypt card in your uncontrolled region from the game"
    *  (Wider View) — the uncontrolled region's counterpart to
    *  `removeMinionFromGame`, which only knows about minions in PLAY. */
+  /**
+   * "If the number of counters on this card equals or exceeds the number of
+   * Methuselahs in the game, burn this card" (Strained Vitae Supply). A
+   * standing condition, so it is checked whenever EITHER number changes
+   * (owner ruling 2026-12-02): after a counter is added, and after an oust
+   * or a withdrawal. One helper for all three.
+   */
+  burnCountedOutCards(): void {
+    const n = methuselahsInGame(this.state);
+    for (const seat of this.state.seats) {
+      if (seat.ousted) continue;
+      for (const p of [...seat.permanents]) {
+        if (p.statics.burnAtCountersPerSeat && (p.counters ?? 0) >= n) {
+          this.burnPermanent(p.card.id);
+        }
+      }
+    }
+  }
+
   removeUncontrolledFromGame(seatId: SeatId, minion: MinionId): void {
     this.emit({ type: "UncontrolledRemovedFromGame", seat: seatId, minion });
     this.notifyUncontrolledLeft(minion);
@@ -10571,6 +10649,85 @@ export class VtesEngine implements EngineOps {
    * Probed once per action. A rush continued as if unblocked (Go-getter)
    * fights after this window has already closed, and comes back here.
    */
+  /**
+   * "Only usable after a combat between a blocking minion you control … and
+   * the acting minion" (Fast Reaction): an impulse after the block combat,
+   * before the blocked action fails. Opened only when some seat can use it,
+   * the `openAfterResolution` deviation. The combat's after-combat riders
+   * are HELD while it is open: a card played here starts a new combat, and
+   * "effects that end combat and then do something else after combat
+   * (include continuing the action as if unblocked) will be lost"
+   * [LSJ 19980109] [RTR 20020501]. Returns whether the window opened.
+   * docs/tremere-antitribu-design.md §7.3
+   */
+  private openAfterBlockCombat(cf: CombatFrame): boolean {
+    if (!cf.fromBlock || cf.rematch) return false;
+    const af = this.action();
+    if (!af || this.top() !== af || af.step !== "blocked") return false;
+    if (af.blockedBy !== cf.opposing) return false;
+    af.blockCombatEnded = { blocker: cf.opposing, blockerSeat: cf.opposingSeat };
+    // Set BEFORE probing, as `openAfterResolution` does: a card's own
+    // usable rule asserts it is in this window.
+    af.step = "afterBlockCombat";
+    // Cards only, the same list the decision offers.
+    const anyCard = this.state.seats.some(
+      (s) => !s.ousted && this.handlerOptions(s.id, "action.afterBlockCombat").length > 0,
+    );
+    if (anyCard) {
+      af.deferredAfterCombat = cf;
+      cycleRewind(af.cycle);
+      return true;
+    }
+    af.step = "blocked";
+    delete af.blockCombatEnded;
+    return false;
+  }
+
+  /** The window closes: the held riders (what is left of them) run, and the
+   *  action is blocked again, which `settle` resolves as a failure. */
+  private closeAfterBlockCombat(af: ActionFrame): void {
+    af.step = "blocked";
+    delete af.blockCombatEnded;
+    const held = af.deferredAfterCombat;
+    delete af.deferredAfterCombat;
+    if (held) this.applyAfterCombatRiders(held);
+  }
+
+  /**
+   * "Lock this vampire. This vampire enters combat with the acting minion.
+   * The first round of this new combat, the acting minion cannot strike.
+   * [AUS] As above, with an optional press" (Fast Reaction).
+   *
+   * The held riders that "do something else after combat" are lost
+   * [LSJ 19980109]; the bookkeeping ones (a card burned or emptied at the
+   * end of combat) and a rush's own outcome are not. None is an unlock,
+   * the ruling's one exception. The window then answers no second time:
+   * the new combat is not one a BLOCKING minion fought.
+   */
+  reactAfterBlockCombat(reactor: MinionId, press: number): void {
+    const af = this.action();
+    if (!af) return;
+    const held = af.deferredAfterCombat;
+    if (held) {
+      const lost = new Set(["damage", "attachSelf", "continueAction", "gainBlood", "stun"]);
+      held.afterCombatEnds = held.afterCombatEnds.filter((r) => !lost.has(r.kind));
+    }
+    delete af.blockCombatEnded;
+    const m = findMinion(this.state, reactor);
+    if (!m) return;
+    if (!m.locked) this.emit({ type: "MinionLocked", minion: reactor });
+    const before = this.state.frames.length;
+    this.enterCombatNow(reactor, af.acting);
+    if (this.state.frames.length === before) return; // no combat (p. 28)
+    const cf = this.combatFrame();
+    if (!cf) return;
+    cf.strikeBarred = { minion: af.acting, round: cf.round };
+    if (press > 0) {
+      const side = cf.acting === reactor ? "acting" : "opposing";
+      cf.pressesCombat[side] += press;
+    }
+  }
+
   private openAfterResolution(af: ActionFrame, success: boolean): void {
     if (!af.afterResolutionOpened) {
       af.afterResolutionOpened = true;
@@ -10907,8 +11064,16 @@ export class VtesEngine implements EngineOps {
               ? "action.afterResolution"
               : top.step === "beforeReferendum"
                 ? "action.beforeReferendum"
-                : "action.effects";
+                : top.step === "afterBlockCombat"
+                  ? "action.afterBlockCombat"
+                  : "action.effects";
         const seat = cycleSeat(top.cycle);
+        if (top.step === "afterBlockCombat") {
+          // CARDS only: an in-play ability that does not read its window
+          // (Gathii's reveal reads only "during an action he performs")
+          // must not leak into a window opened for one card family.
+          return this.dp(seat, window, [passOption(), ...this.handlerOptions(seat, window)]);
+        }
         if (top.bleedBoonApplied && top.step === "C") {
           // "Only modifiers and reactions that can be played 'when the
           // action/bleed would be successful' can be played after Major Boon
@@ -13379,6 +13544,11 @@ export class VtesEngine implements EngineOps {
       (m.cannotRepeat ??= []).push("stealHunt");
     } else if (kind === "hunt" || kind === "leaveTorpor") {
       inherentStealth = 1; // +1 inherent stealth (p. 21, p. 24)
+      // "Vampires do not get the normal +1 stealth when hunting" (Strained
+      // Vitae Supply). Only here, the DEFAULT hunt: a hunt announced from a
+      // card never reaches this line, and keeps what it prints
+      // [PIB 20120204]. Leaving torpor keeps its +1.
+      if (kind === "hunt" && defaultHuntStealthRemoved(this.state)) inherentStealth = 0;
       // "…who did not hunt during that minion phase" (Thirst) is answered
       // by ANNOUNCING one: "the hunt need not be successful for a vampire
       // to avoid the effect" [LSJ 20050727].
@@ -14285,6 +14455,29 @@ export class VtesEngine implements EngineOps {
         params: { minion: id },
       }));
     }
+    if (frame.key === BLOCK_LOCK_DISCARD) {
+      const d = frame.params["discipline"] ?? "";
+      const who = findMinion(this.state, frame.params["minion"] ?? "");
+      const name = who?.name ?? frame.cardName;
+      // The discards first: keeping the blocker unlocked is what the card
+      // is for. "Lock" is always there, so the frame can never strand.
+      return [
+        ...getSeat(this.state, frame.seat)
+          .hand.filter((c) => cardRequiresDiscipline(this.registry, c.name, [d]))
+          .map((c) => ({
+            id: `choice:${frame.cardName}:${frame.cardId}:${BLOCK_LOCK_DISCARD}:${c.id}`,
+            kind: "answerChoice" as const,
+            label: `${name}: discard ${c.name} instead of locking for the block`,
+            params: { card: c.id },
+          })),
+        {
+          id: `choice:${frame.cardName}:${frame.cardId}:${BLOCK_LOCK_DISCARD}:lock`,
+          kind: "answerChoice" as const,
+          label: `${name}: lock for the block`,
+          params: { card: "lock" },
+        },
+      ];
+    }
     if (frame.key === HAND_SIZE_DOWN) {
       return getSeat(this.state, frame.seat).hand.map((c) => ({
         id: `choice:${frame.cardName}:${frame.cardId}:${HAND_SIZE_DOWN}:${c.id}`,
@@ -14459,6 +14652,21 @@ export class VtesEngine implements EngineOps {
       // Another pick owed? Ask it. Otherwise the play goes ahead with every
       // detail fixed, and the as-played window opens on it as usual.
       if (!this.raisePrePlayPick(next)) this.playCard(next);
+      return;
+    }
+    if (frame.key === BLOCK_LOCK_DISCARD) {
+      const minion = frame.params["minion"] ?? "";
+      const card = option.params["card"];
+      const blocker = findMinion(this.state, minion);
+      if (!blocker) return;
+      if (card && card !== "lock" && getSeat(this.state, frame.seat).hand.some((c) => c.id === card)) {
+        // "Once each turn" — spent only when he takes it.
+        const entry = blocker.attached.find((p) => p.card.id === frame.cardId);
+        if (entry) entry.usedThisTurn = true;
+        this.discardFromHand(frame.seat, card);
+        return;
+      }
+      if (!blocker.locked) this.emit({ type: "MinionLocked", minion });
       return;
     }
     if (frame.key === HAND_SIZE_DOWN) {

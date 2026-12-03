@@ -1964,6 +1964,20 @@ export function unlockSuppressed(state: GameState, minion: MinionId): boolean {
   return false;
 }
 
+/** "Vampires do not get the normal +1 stealth when hunting" (Strained
+ *  Vitae Supply) — any such card in play, on any seat. */
+export function defaultHuntStealthRemoved(state: GameState): boolean {
+  return state.seats.some(
+    (s) => !s.ousted && s.permanents.some((p) => p.statics.noDefaultHuntStealth === true),
+  );
+}
+
+/** Methuselahs still in the game — "the number of Methuselahs in the
+ *  game" (Strained Vitae Supply). An ousted or withdrawn seat is out. */
+export function methuselahsInGame(state: GameState): number {
+  return state.seats.filter((s) => !s.ousted).length;
+}
+
 /** "That minion's (non-bleed) actions cannot be blocked" (Toreador Grand
  *  Ball) — a card in play makes the acting minion's action unblockable. */
 export function actionUnblockable(state: GameState, af: ActionFrame): boolean {

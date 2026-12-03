@@ -1006,6 +1006,28 @@ than the 1,130 in the table above; the difference is 3 Conviction cards
 a slightly different discipline test. Re-derive it rather than trusting
 either number.
 
+### Wave 129 — blocks and the hunt (3 library, 2 crypt), 2026-12-02, 0.11.95
+
+`docs/tremere-antitribu-design.md` §7, Bundle B's third wave. Lucubratio
+(G4), Paul Cordwood (G4), Concoction of Vitality, Fast Reaction and
+Strained Vitae Supply. No clan opening. Library 966, crypt 290, total
+1,256. Tremere antitribu (Black Hand) 88% → 90%, (Third Edition) 88% →
+94%, Starter Kit 90% → 96%.
+
+- **New mechanics:** a paid, optional replacement for the block's lock,
+  asked inside the one lock helper; a crypt card as a cost; an
+  action-scoped bar on Discipline cards read by `canPlayMode`; a window
+  after the block combat that HOLDS the combat's after-combat riders, so a
+  card played there can make them lost [LSJ 19980109]; one combatant's
+  strike barred for a round; a master-phase ability any seat can use; a
+  burn at "counters ≥ Methuselahs", checked when either number changes.
+- **Found:** the design had Fast Reaction yielding to "continue as if
+  unblocked"; the card's ruling says the continuation is lost, and that
+  is what was built (§7.6). Three pieces the plan called new already
+  existed (`cardRequiresDiscipline`'s any-mode reading,
+  `removeTopOfCryptFromGame`, Flaming Candle's `announceUnblockable`) —
+  the "grep for the verb" lesson again.
+
 ### Wave 128 — plays as though (2 library, 3 crypt), 2026-12-02, 0.11.94
 
 `docs/tremere-antitribu-design.md` §6.6–§6.7, Bundle B's second wave.

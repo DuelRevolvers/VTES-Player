@@ -27,6 +27,10 @@ export type WindowId =
   /** After the action has resolved, before its frame leaves the stack
    *  (Freak Drive) — docs/after-resolution-design.md. */
   | "action.afterResolution"
+  /** A block combat has ended and the action is still blocked (Fast
+   *  Reaction). Opens only when some seat can use it.
+   *  docs/tremere-antitribu-design.md §7 */
+  | "action.afterBlockCombat"
   /** A political action has succeeded and its referendum is not yet
    *  called — "if a political action is successful, BEFORE THE REFERENDUM"
    *  (Yawp Court). Opens only when some seat can use it.
