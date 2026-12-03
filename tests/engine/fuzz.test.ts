@@ -174,6 +174,9 @@ function fourSeatGame(seed: number): GameState {
     "Year of Fortune",
     "Recruitment",
     "Soul Scan",
+    // Bundle C, wave 133 (docs/brujah-antitribu-design.md §5): burn a
+    // small Sabbat vampire put into play since your last turn.
+    "Toy Chest Test",
     // The end of the round (docs/round-end-design.md).
     "Hunting the Quarry",
     "Telepathic Tracking",
@@ -1682,6 +1685,14 @@ function fourSeatGame(seed: number): GameState {
             // Wave 132: Keith (his controller's prey burns the Edge in her
             // unlock phase to burn 1 blood from him).
             ["w13", "Keith Moody (G4)", { dom: "superior" as const }],
+            // Bundle C, wave 133: Father Juan (blood for stealth on his own
+            // bleed), Urraca (+1 bleed with the Edge) and Marcel (pool on a
+            // Gehenna card with the Edge). Their printed clan is Brujah
+            // antitribu; the roster's shared clan stands in, since none of
+            // the three reads its own clan.
+            ["w14", "Father Juan Carlos (G4)", { cel: "basic" as const, pot: "basic" as const }],
+            ["w15", "Urraca (G4)", { cel: "superior" as const, pot: "superior" as const }],
+            ["w16", "Marcel de Breau (G3)", { cel: "superior" as const, pot: "superior" as const }],
           ] as const
         ).map(([suffix, crypt, disciplines]) => {
           const m = makeMinion(`${id}${suffix}`, id, {

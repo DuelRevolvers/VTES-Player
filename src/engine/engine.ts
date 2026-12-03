@@ -947,6 +947,10 @@ export class VtesEngine implements EngineOps {
         entry.card.blood = ev.blood; // excess over capacity already drained
         entry.card.locked = false; // enters play face up, unlocked (p. 36)
         entry.card.owner ??= ev.seat; // p. 16: ownership, fixed for the game
+        // "Put into play since your last turn" (Toy Chest Test) — stamped
+        // here, like the diablerie stamp, so a replayed log stamps it too.
+        const enteredOn = this.state.frames[0];
+        if (enteredOn?.kind === "turn") entry.card.enteredPlayTurn = enteredOn.turnNumber;
         seat.minions.push(entry.card);
         break;
       }
@@ -1194,6 +1198,8 @@ export class VtesEngine implements EngineOps {
           const m = seat.minions.find((x) => x.id === ev.minion);
           if (!m) break;
           held.minion = m;
+          // "Has been contested" (Toy Chest Test) outlives the contest.
+          m.contested = true;
           seat.minions = seat.minions.filter((x) => x.id !== ev.minion);
         } else {
           const found = this.allEntries().find((e) => e.entry.card.id === ev.cardId);
@@ -1463,6 +1469,10 @@ export class VtesEngine implements EngineOps {
           nonUnique: true,
           clan: ev.clan,
           sect: ev.sect,
+          // Put into play (Toy Chest Test), like `VampireEnteredPlay`.
+          ...(this.state.frames[0]?.kind === "turn"
+            ? { enteredPlayTurn: this.state.frames[0].turnNumber }
+            : {}),
           // "…and cannot perform actions this turn" (Creation Rites) — the
           // flag recruited allies already use, cleared at the end of the turn.
           // Absent, the 0-blood vampire must hunt (p. 21), which is what the

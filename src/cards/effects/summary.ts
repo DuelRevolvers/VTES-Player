@@ -102,6 +102,7 @@ export const EFFECT_TAGS: Record<EffectPrimitive["kind"], PlayEffectTag | null> 
   actionGainPool: "poolGain",
   eachOwnReadyVampireBloodToPool: "poolGain",
   burnTorpidVampire: "deny",
+  burnRecentVampire: "deny",
   burnLocation: "deny",
   cryptToUncontrolled: null,
   lockAllMatching: "deny",

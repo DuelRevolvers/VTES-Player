@@ -44,6 +44,7 @@ import {
   actionRequiresClans,
   receivedVictoryPointSinceLastTurn,
   committedDiablerieSinceLastTurn,
+  enteredPlaySinceLastTurn,
   blockEligibleSeats,
   auraBlocksPolitical,
   bleedAnnounceTax,
@@ -374,11 +375,13 @@ export function controllerMeetsRequirements(
     | "requiresControlledClan"
     | "requiresControlledTitle"
     | "requiresControlledPath"
+    | "requiresControlledCapacityAbove"
   >,
 ): boolean {
   const reqSect = spec.requiresControlledSect;
   const reqClan = spec.requiresControlledClan;
   const reqTitle = spec.requiresControlledTitle;
+  const reqCapAbove = spec.requiresControlledCapacityAbove;
   // "Requires 2 OR MORE ready vampires who follow the Path of <x>"
   // (Privileged Position) — a COUNT, which the `.some()` below cannot
   // express, so it is its own test (docs/path-cards-design.md §4).
@@ -389,14 +392,34 @@ export function controllerMeetsRequirements(
     ).length;
     if (n < reqPath.count) return false;
   }
-  if (!reqSect && !reqClan && !reqTitle) return true;
+  if (!reqSect && !reqClan && !reqTitle && reqCapAbove === undefined) return true;
   return getSeat(state, seatId).minions.some(
     (m) =>
       m.kind === "vampire" &&
       isReady(m) &&
       (!reqSect || (m.sect !== null && reqSect.includes(m.sect))) &&
       (!reqClan || (m.clan !== null && reqClan.includes(m.clan))) &&
-      (!reqTitle || (m.title !== null && reqTitle.includes(m.title))),
+      (!reqTitle || (m.title !== null && reqTitle.includes(m.title))) &&
+      (reqCapAbove === undefined || capacityOf(m) > reqCapAbove),
+  );
+}
+
+/** Toy Chest Test's target: a vampire of the sect, below the capacity,
+ *  put into play since `seat`'s last turn and never contested. ANY
+ *  Methuselah's, ready or in torpor (owner, 2026-12-03). ONE predicate for
+ *  the offer and the resolution. docs/brujah-antitribu-design.md §5.2 */
+function recentVampireOk(
+  state: GameState,
+  m: MinionState,
+  seat: SeatId,
+  e: { sect: Sect; capacityBelow: number },
+): boolean {
+  return (
+    m.kind === "vampire" &&
+    m.sect === e.sect &&
+    capacityOf(m) < e.capacityBelow &&
+    m.contested !== true &&
+    enteredPlaySinceLastTurn(state, m, seat)
   );
 }
 
@@ -7256,6 +7279,16 @@ function compileMasterCard(spec: CardSpec): CardHandler {
               }
             }
             return options;
+          case "burnRecentVampire":
+            for (const s of ctx.state.seats) {
+              if (s.ousted) continue;
+              for (const m of s.minions) {
+                if (recentVampireOk(ctx.state, m, ctx.seat, e)) {
+                  options.push(makeMasterOption(spec, card, { target: m.id }, `Burn ${m.name}`));
+                }
+              }
+            }
+            return options;
           case "redeemVampireFromAsh":
             // "Choose A VAMPIRE in your ash heap" — `crypt` is the flag
             // that tells a burnt vampire from a burnt library card, and
@@ -7594,6 +7627,15 @@ function compileMasterCard(spec: CardSpec): CardHandler {
             // TOTAL, not `getMinion`: the chosen vampire was fixed when
             // the card was played and can have left play since.
             if (findMinion(ops.state, t)) ops.burnMinion(t);
+            break;
+          }
+          case "burnRecentVampire": {
+            const t = play.params["target"];
+            if (!t) throw new Error(`${spec.name}: no target`);
+            // Re-derived at resolution with the predicate that offered it:
+            // the vampire can have left play, or been contested, since.
+            const m = findMinion(ops.state, t);
+            if (m && recentVampireOk(ops.state, m, play.seat, e)) ops.burnMinion(t);
             break;
           }
           case "burnLocation": {
@@ -15271,17 +15313,24 @@ function addCryptAbilities(
       // reading recorded in docs/opposing-statics-design.md, where the
       // intersection would make the clause nearly inert (an ally has no
       // capacity to be younger *than*).
+      // `self` is the bearer's OWN action (Father Juan), never a
+      // stablemate's: the −1 bleed lands on whoever is acting.
       const eligible =
+        (sg.who.self === true && actor.id === bearer.id) ||
         (sg.who.allies === true && actor.kind === "ally") ||
         (sg.who.younger === true &&
           actor.kind === "vampire" &&
           capacityOf(actor) < capacityOf(bearer));
       if (!eligible) return out;
+      if (sg.actionKinds && !sg.actionKinds.includes(af.actionKind)) return out;
+      // No latch: the blood burn limits it, and p. 26 stops it once the
+      // stealth is no longer needed.
       if (!stealthIsNeeded(ctx, af.actionId)) return out;
+      const bleedNote = sg.bleed !== undefined ? ` and ${sg.bleed} bleed` : "";
       out.push({
         id: `ability:${spec.name}:${entry.card.id}:stealthGrant:${actor.id}`,
         kind: "useAbility",
-        label: `${spec.name}: burn ${sg.blood} blood for +${sg.amount} stealth on ${actor.name}`,
+        label: `${spec.name}: burn ${sg.blood} blood for +${sg.amount} stealth${bleedNote} on ${actor.name}`,
         source: entry.card.id,
         params: { act: "stealthGrant" },
       });
@@ -15308,6 +15357,17 @@ function addCryptAbilities(
         delta: sg.amount,
         source: spec.name,
       });
+      // "…to get −1 bleed and +1 stealth" (Father Juan): an ability of a
+      // card in play, not an action modifier card, so not limited (p. 20).
+      if (sg.bleed !== undefined) {
+        ops.emit({
+          type: "BleedAmountModified",
+          actionId: af.actionId,
+          delta: sg.bleed,
+          source: spec.name,
+          limited: false,
+        });
+      }
     };
   }
 

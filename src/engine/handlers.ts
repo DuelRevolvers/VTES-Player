@@ -2172,7 +2172,14 @@ export function minionCardRedirects(
  *  card is played (The Slow Withering, Servitor of Irad) and where it is
  *  stamped for a cancel (Emergency Preparations). */
 export function isGehennaCard(handler: CardHandler): boolean {
-  return (handler.permanentTags ?? []).includes("gehenna");
+  return isGehennaTags(handler.permanentTags ?? []);
+}
+
+/** The same question asked of a card's tags, for a reader handed the tags
+ *  rather than the handler — `onCardPlayed`'s `info.tags` (Marcel de
+ *  Breau). One spelling for both. docs/brujah-antitribu-design.md §5.2 */
+export function isGehennaTags(tags: readonly string[]): boolean {
+  return tags.includes("gehenna");
 }
 
 export function playOptionId(

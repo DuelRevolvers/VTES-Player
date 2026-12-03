@@ -7,7 +7,7 @@
  */
 
 import type { ActionFrame, CardHandler, CardInstanceId, CardPlayFrame, ChoiceFrame, ConditionalStatic, MinionId, EngineOps, GameState, HandlerRegistry, LegalOption, MinionState, PermanentInPlay, PermanentStatics, PlayContext, PlayCostCardType, SeatId, VampireTitle } from "../../engine/index.ts";
-import { barsFrenzyCards, cannotDiablerize, blockEligibleSeats, blockWouldSucceed, bleedAnnounceTax, bleedBarred, canReact, mayAttemptBlock, canAct, isMinionCardPlay, playCostFor, canGainBlood, capacityOf, CITY_TITLES, disciplinesOf, handSizeOf, minionHasTag, currentBleed, currentIntercept, currentStealth, findMinion, getMinion, getSeat, hasVoice, isReady, maneuverBarred, noTimingWindow, playOptionId, predatorOf, preyOf, referendumOpenToPlay, untargetableBy, vampireMayVote, vampireVotes, equipmentMovable, ALL_DISCIPLINES } from "../../engine/index.ts";
+import { barsFrenzyCards, cannotDiablerize, blockEligibleSeats, blockWouldSucceed, bleedAnnounceTax, bleedBarred, canReact, mayAttemptBlock, canAct, isMinionCardPlay, isGehennaTags, playCostFor, canGainBlood, capacityOf, CITY_TITLES, disciplinesOf, handSizeOf, minionHasTag, currentBleed, currentIntercept, currentStealth, findMinion, getMinion, getSeat, hasVoice, isReady, maneuverBarred, noTimingWindow, playOptionId, predatorOf, preyOf, referendumOpenToPlay, untargetableBy, vampireMayVote, vampireVotes, equipmentMovable, ALL_DISCIPLINES } from "../../engine/index.ts";
 import {
   allocToParams,
   applyReferendumRiders,
@@ -2444,6 +2444,29 @@ export const cardSpecs: CardSpec[] = [
     poolCost: 2,
     usable: [],
     modes: [{ level: "basic", discipline: null, effects: [{ kind: "searchCrypt" }] }],
+  },
+  {
+    // Bundle C, wave 133 (docs/brujah-antitribu-design.md §5).
+    // "Master. Requires a ready Sabbat vampire with a capacity above 4.
+    //  Burn a Sabbat vampire with a capacity below 4 that has been put into
+    //  play since your last turn (not usable on a vampire that has been
+    //  contested)." Any Methuselah's, ready or in torpor (owner, §5.4);
+    //  "since your last turn" includes this one [LSJ 20020429].
+    krcgId: 102002,
+    name: "Toy Chest Test",
+    cardType: "master",
+    bloodCost: 0,
+    poolCost: 1,
+    requiresControlledSect: ["sabbat"],
+    requiresControlledCapacityAbove: 4,
+    usable: [],
+    modes: [
+      {
+        level: "basic",
+        discipline: null,
+        effects: [{ kind: "burnRecentVampire", sect: "sabbat", capacityBelow: 4 }],
+      },
+    ],
   },
   {
     // "+1 stealth action.
@@ -21593,6 +21616,26 @@ export const cryptSpecs: CardSpec[] = [
   //  blood from Keith." Asked of the PREY, in Keith's controller's unlock
   //  phase; in torpor too [LSJ 20011022].
   cryptPerm(200767, "Keith Moody (G4)", { preyBurnsEdgeToBurnBlood: 1 }),
+  // Bundle C, wave 133 (docs/brujah-antitribu-design.md §5).
+  // "Sabbat: During a bleed action, Father Juan may burn a blood to get -1
+  //  bleed and +1 stealth." His own bleed only; again and again while he
+  //  has blood (owner ruling 2026-12-03, §5.4), each time only when
+  //  stealth is needed (p. 26).
+  cryptPerm(200458, "Father Juan Carlos (G4)", {
+    stealthGrant: {
+      blood: 1,
+      amount: 1,
+      who: { self: true },
+      actionKinds: ["bleed"],
+      bleed: -1,
+    },
+  }),
+  // "Sabbat bishop: While you control the Edge, Urraca gets +1 bleed."
+  condCrypt(201417, "Urraca (G4)", [{ bleed: 1, controller: { hasEdge: true } }]),
+  // "Sabbat Archbishop of Paris: If you have the Edge, you gain a pool when
+  //  any Methuselah plays a Gehenna card. +1 bleed." The pool half is the
+  //  bespoke `marcelDeBreau`, on the `onCardPlayed` hook.
+  flatCrypt(200909, "Marcel de Breau (G3)", { bleed: 1 }),
 ];
 
 /** A crypt card whose whole ability is unconditional statics. */
@@ -29446,6 +29489,33 @@ const swissCut: CardHandler = (() => {
   };
 })();
 
+/**
+ * Marcel de Breau (200909) — "If you have the Edge, you gain a pool when
+ * any Methuselah plays a Gehenna card. +1 bleed." The bleed compiles; the
+ * pool rides `onCardPlayed`, as Swiss Cut's growth does, so a cancelled
+ * Gehenna card still pays ("still considered played"). "You" is Marcel's
+ * controller, read off the vampire, and the Edge is asked as the card is
+ * played. Works in torpor [LSJ 20011022]. docs/brujah-antitribu-design.md §5.2
+ */
+const marcelDeBreau: CardHandler = (() => {
+  // A crypt spec, so it lives in `cryptSpecs`, which `specByName` does not
+  // search.
+  const spec = cryptSpecs.find((s) => s.name === "Marcel de Breau (G3)");
+  if (!spec) throw new Error("no crypt spec named Marcel de Breau (G3)");
+  const base = compileSpec(spec);
+  return {
+    ...base,
+    onCardPlayed(entry, owner, info, ops) {
+      base.onCardPlayed?.(entry, owner, info, ops);
+      if (!isGehennaTags(info.tags)) return;
+      const marcel = owner.minion === null ? null : findMinion(ops.state, owner.minion);
+      const you = marcel?.controller ?? owner.seat;
+      if (ops.state.edge !== you) return;
+      ops.emit({ type: "PoolGained", seat: you, amount: 1 });
+    },
+  };
+})();
+
 /** Find any card in play by instance id — seat-level or attached. */
 function findEntryById(state: GameState, cardId: string): PermanentInPlay | null {
   for (const s of state.seats) {
@@ -30304,6 +30374,7 @@ export function buildHandlerRegistry(): HandlerRegistry {
     auraOfInvincibility,
     bounty,
     swissCut,
+    marcelDeBreau,
   ]) {
     registry[bespoke.name] = bespoke;
   }

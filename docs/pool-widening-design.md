@@ -1006,6 +1006,24 @@ than the 1,130 in the table above; the difference is 3 Conviction cards
 a slightly different discipline test. Re-derive it rather than trusting
 either number.
 
+### Wave 133 — bleed, the Edge and "since your last turn" (1 library, 3 crypt), 2026-12-03, 0.12.00
+
+Bundle C's first wave (`docs/brujah-antitribu-design.md` §5). Brujah
+antitribu groups 2–4 opened just before it (0.11.99, owner approval),
+admitting 11 vampires that print no ability and making three of the
+kept-inert library cards live.
+
+- **Counts:** library 975 → 976, crypt 309 → 312, total 1,284 → 1,288;
+  supported 1,118. Before the opening: crypt 298, total 1,273.
+- **Cards:** Father Juan Carlos, Urraca, Marcel de Breau, Toy Chest Test.
+- **Mechanics:** `stealthGrant` learns the bearer's own action, an
+  action-kind filter and a paired bleed change; a vampire records the
+  turn it entered play and whether it was ever contested; a master
+  requirement can ask for capacity on the same vampire as the sect.
+- **Found:** no engine defect. `specByName` cannot see crypt specs (a
+  trap for bespoke crypt wrappers), and a fixture card id collision.
+  The owner reversed Father Juan's once-per-action ruling the same day.
+
 ### Wave 132 — the Edge, hand size and the crypt (4 library, 1 crypt), 2026-12-03, 0.11.98
 
 `docs/tremere-antitribu-design.md` §10, Bundle B's last wave. Hand

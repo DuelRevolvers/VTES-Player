@@ -53,6 +53,12 @@ existing seventeen; a NEW card that would be inert still stays out under
 §0, because the ruling keeps finished work rather than licensing more of
 it.
 
+**Since 0.11.99:** opening Brujah antitribu made Blood Brother Ambush,
+The Bruisers and Spoils of War live, so **fourteen** stay inert. **One
+owner exception (2026-12-03):** Mistaken Identity (Ventrue antitribu) is
+admitted inert so Sabbat War Brujah antitribu can reach 100%
+(`brujah-antitribu-design.md` §4).
+
 Sixty-eight scenario tests went red when the gate landed and every one
 was a fixture minion with no clan playing a card that prints one. Where a
 helper takes the card name, the fixture now reads the clan off the

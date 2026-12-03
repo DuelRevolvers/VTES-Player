@@ -1315,6 +1315,7 @@ Built as designed, with these readings taken in the build:
   tally, so all three are `bruiser`. Third Edition shares Black Hand's
   description by name; the Starter Kit and Pact have their own lines in
   `deckimport.ts`. **Bundle B is finished:** all four decks are at 100%.
+  The owner confirmed the three styles and both lines on 2026-12-03.
 - The fuzz roster gives Ayelea her printed cardinal title, so Hand
   Intervention has a caller, and adds Keith.
 

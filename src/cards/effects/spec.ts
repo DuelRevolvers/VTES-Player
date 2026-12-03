@@ -2190,6 +2190,13 @@ export type EffectPrimitive =
   /** "Burn a vampire in torpor" (Vulnerability) — ANY Methuselah's, and
    *  torpor is the whole filter: a vampire in torpor is still in play. */
   | { kind: "burnTorpidVampire" }
+  /** "Burn a Sabbat vampire with a capacity below 4 that has been put into
+   *  play since your last turn (not usable on a vampire that has been
+   *  contested)" (Toy Chest Test). ANY Methuselah's, ready or in torpor —
+   *  the card says neither "another" nor "ready" (owner, 2026-12-03).
+   *  The target is re-checked at resolution with the same predicate,
+   *  `recentVampireOk`. docs/brujah-antitribu-design.md §5.2 */
+  | { kind: "burnRecentVampire"; sect: Sect; capacityBelow: number }
   /** "Burn a location" (Unnatural Disaster) — any Methuselah's, keyed on
    *  the printed `location` tag rather than on the card type, because an
    *  equipment card can print "represents a location" (Living Manse,
@@ -4255,8 +4262,15 @@ export interface CardSpec {
       amount: number;
       /** Who may receive it. `allies` and `younger` are a UNION — the
        *  English "an ally OR younger vampire" reading recorded in
-       *  docs/opposing-statics-design.md. */
-      who: { allies?: boolean; younger?: boolean };
+       *  docs/opposing-statics-design.md. `self` is the bearer's own
+       *  action ("During a bleed action, Father Juan may burn a blood to
+       *  get −1 bleed and +1 stealth"). */
+      who: { allies?: boolean; younger?: boolean; self?: boolean };
+      /** Only during these action kinds ("during a BLEED action"). */
+      actionKinds?: ActionKind[];
+      /** A bleed change paid with the stealth (Father Juan's −1). A bleed
+       *  at or below 0 burns nothing, so no floor is needed here. */
+      bleed?: number;
     };
     /** "Once each turn, after resolution of an action performed by \<this
      *  vampire\> during which your prey burned 1 or more pool, you can
@@ -4774,6 +4788,12 @@ export interface CardSpec {
   requiresControlledSect?: Sect[];
   /** "Requires a ready [clan]" on a Master card — the clan sibling. */
   requiresControlledClan?: string[];
+  /** "Requires a ready Sabbat vampire WITH A CAPACITY ABOVE 4" (Toy Chest
+   *  Test) — read in the SAME `.some()` as the sect, clan and title, so
+   *  ONE vampire must meet them all; two checks would pass a small Sabbat
+   *  vampire and a big independent one together. Derived capacity.
+   *  docs/brujah-antitribu-design.md §5.2 */
+  requiresControlledCapacityAbove?: number;
   usable: UsabilityRule[];
   /** "If this action is blocked, there is no combat. If the blocking minion
    *  is a vampire who can commit diablerie, that vampire may diablerize the

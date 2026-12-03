@@ -141,6 +141,8 @@ export const TITLE_SECT: Record<VampireTitle, Sect> = {
 export const CLANS: string[] = [
   "Banu Haqim",
   "Brujah",
+  // Bundle C opened its groups 2–4 (0.11.99, config/crypt-groups.json).
+  "Brujah antitribu",
   "Gangrel",
   "Hecata",
   "Lasombra",
@@ -174,7 +176,8 @@ export const CLANS: string[] = [
  * `tests/cards/burn-the-equipment.test.ts` so a widening cannot drift it.
  * Wave 121's Johannes Castelein brought Dementation the same way, and
  * opening Tremere antitribu (0.11.88) brought Obtenebration with Elena
- * Mendoza Vasquez and Kij Dansky.
+ * Mendoza Vasquez and Kij Dansky. Opening Brujah antitribu (0.11.99)
+ * brought Quietus with Rodrigo.
  * docs/burn-the-equipment-design.md §3, docs/first-blood-tremere-design.md §4,
  * docs/keepers-of-tradition-design.md §0 item 2
  */
@@ -192,6 +195,7 @@ export const DISCIPLINES: string[] = [
   "pot",
   "pre",
   "pro",
+  "qui",
   "ser",
   "tha",
   "vic",
@@ -306,6 +310,16 @@ export interface MinionState {
    *  diablerie happens, because nothing else remembers who diablerized
    *  whom. docs/marked-vampires-design.md §3 */
   lastDiablerieTurn?: number;
+  /** The `turnNumber` this vampire was PUT INTO PLAY, for "put into play
+   *  since your last turn" (Toy Chest Test). Stamped where a vampire
+   *  enters play — from the uncontrolled region or as a token — and kept
+   *  through a change of control, which is not entering play.
+   *  docs/brujah-antitribu-design.md §5.2 */
+  enteredPlayTurn?: number;
+  /** "…not usable on a vampire that HAS BEEN contested" (Toy Chest Test):
+   *  set when a contest for this vampire begins, and never cleared, so a
+   *  vampire that won its contest still reads as contested. §5.2 */
+  contested?: true;
   /** "…unlocks at the end of the turn" (NRA PAC) — recorded on the minion
    *  when the equip succeeds, because the promise outlives the card that
    *  made it [LSJ 20080619]. docs/table-rule-events-design.md §2 */

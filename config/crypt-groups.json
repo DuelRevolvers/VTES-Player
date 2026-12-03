@@ -26,7 +26,7 @@
     "Empty `open` = no widening at all, and the registry is byte-identical to",
     "a V5-only build. It was emptied once because the 2026-09-08 widening",
     "admitted 1,104 vampires with inert abilities; wave 115 (0.11.64) reopened",
-    "it for one clan, Toreador antitribu groups 4–5; wave 116 (0.11.66) opened Nosferatu groups 4–5. Wave 117 (0.11.67) opened Ventrue groups 4–5. Wave 118 (0.11.68) opened Tremere groups 4–5. Wave 119 (0.11.69) opened Toreador groups 4–5. Bundle B (0.11.88, owner approval 2026-11-29) opened Tremere antitribu groups 2–4, ahead of that bundle's card waves: the builder admits only the vampires that are already whole."
+    "it for one clan, Toreador antitribu groups 4–5; wave 116 (0.11.66) opened Nosferatu groups 4–5. Wave 117 (0.11.67) opened Ventrue groups 4–5. Wave 118 (0.11.68) opened Tremere groups 4–5. Wave 119 (0.11.69) opened Toreador groups 4–5. Bundle B (0.11.88, owner approval 2026-11-29) opened Tremere antitribu groups 2–4, ahead of that bundle's card waves: the builder admits only the vampires that are already whole. Bundle C (0.11.99, owner approval 2026-12-03) opened Brujah antitribu groups 2–4, the same way."
   ],
   "open": [
     {
@@ -66,6 +66,14 @@
     },
     {
       "clan": "Tremere antitribu",
+      "groups": [
+        2,
+        3,
+        4
+      ]
+    },
+    {
+      "clan": "Brujah antitribu",
       "groups": [
         2,
         3,

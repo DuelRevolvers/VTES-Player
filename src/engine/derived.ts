@@ -288,6 +288,20 @@ export function committedDiablerieSinceLastTurn(
   return last === undefined || got > last;
 }
 
+/** "A vampire … that has been PUT INTO PLAY since your last turn" (Toy
+ *  Chest Test): the third sibling on the same [LSJ 20020429] window.
+ *  docs/brujah-antitribu-design.md §5.2 */
+export function enteredPlaySinceLastTurn(
+  state: GameState,
+  m: MinionState,
+  since: SeatId,
+): boolean {
+  const got = m.enteredPlayTurn;
+  if (got === undefined) return false;
+  const last = getSeat(state, since).lastTurnEnded;
+  return last === undefined || got > last;
+}
+
 /** Next standing seat clockwise — "when your prey is ousted, the next
  *  Methuselah to your left becomes your new prey" (p. 15). */
 export function preyOf(state: GameState, seat: SeatId): SeatId {

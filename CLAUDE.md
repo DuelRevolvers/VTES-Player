@@ -46,7 +46,9 @@ contradicts the rulebook, card text wins** (the Golden Rule, p. 16).
   4–5** (wave 116), **Ventrue groups 4–5** (wave 117), **Tremere
   groups 4–5** (wave 118), **Toreador groups 4–5** (wave 119) and
   **Tremere antitribu groups 2–4** (0.11.88, for Bundle B; 27 whole
-  vampires; Keith Moody added in 0.11.98, the bundle's last). Ask before opening each.
+  vampires; Keith Moody added in 0.11.98, the bundle's last) and
+  **Brujah antitribu groups 2–4** (0.11.99, for Bundle C; 11 whole
+  vampires at opening). Ask before opening each.
 - **Widening is a PIPELINE, not a switch** (`docs/pool-widening-design.md`).
   Opening a group admits only vampires that are already whole — the
   builder gates on it, so the pool can never get ahead of the card waves.
@@ -113,11 +115,13 @@ asserted over the whole registry by `tests/cards/no-partial-cards.test.ts`.
 - **Crypt: V5 plus the opened clans.** Some print an ability and have an implementation;
   the rest print none and need none. Both kinds are whole; there is no
   third kind.
-- **Seventeen library cards are whole-but-inert** (fourteen from wave 45,
-  three from 0.11.74): their printed clan icon names a clan no vampire in
-  the pool has. **The owner ruled to KEEP them** (2026-11-29,
-  `docs/plain-allies-design.md` §0); each goes live the day §7 opens a
-  clan that can play it. A NEW inert card still stays out.
+- **Fourteen library cards are whole-but-inert**: their printed clan icon
+  names a clan no vampire in the pool has (seventeen until the Brujah
+  antitribu opening made three live, 0.11.99). **The owner ruled to KEEP
+  them** (2026-11-29, `docs/plain-allies-design.md` §0); each goes live
+  the day §7 opens a clan that can play it. A NEW inert card still stays
+  out, with one owner exception: Mistaken Identity, for Sabbat War Brujah
+  antitribu (2026-12-03).
 - `docs/partial-support.md` is the ledger of cards with a known-missing
   clause. **Its "needs engine work" table is empty**, there are no
   `// PARTIAL:` markers in `cards.ts`, and the cut and blocked lists are
@@ -138,7 +142,7 @@ ever `.click()`s a button already on screen. The menu's Profile button is
 now **Settings** (tabs Profile / Bots / Controls); the table's Settings
 dialog has General / Controls.
 
-**Green baseline: 359 test files, 4298 tests**, with `npm run typecheck`,
+**Green baseline: 360 test files, 4315 tests**, with `npm run typecheck`,
 `vite build` and `npm run simulate` all clean. If a fresh session sees
 fewer, something regressed.
 
@@ -1117,7 +1121,12 @@ Tremere antitribu reached 100% and joined the chooser; wave 132 built
 0.11.98: hand size reconciled IN `emit` around every event that moves a
 card in play (p. 7, both directions), `refPutInPlayOnSeats` and
 `chosenSeats`, `noTimingWindow` (the one no-timing list), `searchCrypt`;
-**bundle B is FINISHED**, all four decks at 100%).
+**bundle B is FINISHED**, all four decks at 100%),
+brujah-antitribu (bundle C, waves 133–138; plan approved 2026-12-03, §1
+is the wave split; the clan opened 0.11.99; wave 133 built 0.12.00:
+`stealthGrant` on the bearer's own bleed, `enteredPlayTurn` and
+`contested` stamps, `requiresControlledCapacityAbove`; a bespoke wrapper
+over a CRYPT spec reads `cryptSpecs`, which `specByName` does not search).
 
 **Politics:** table-pool-swings, justicars, table-referendums,
 referendum-blood, referendum-riders, crusades, fee-stake,

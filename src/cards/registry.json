@@ -1,5 +1,5 @@
 {
- "fetchedAt": "2026-12-03T14:12:09.666Z",
+ "fetchedAt": "2026-12-03T19:21:01.874Z",
  "pool": [
   "Fifth Edition",
   "Fifth Edition (Anarch)",
@@ -17641,6 +17641,28 @@
    },
    "supported": true
   },
+  "102002": {
+   "card": {
+    "kind": "library",
+    "id": 102002,
+    "name": "Toy Chest Test",
+    "types": [
+     "Master"
+    ],
+    "clans": [],
+    "disciplines": [],
+    "poolCost": 1,
+    "bloodCost": null,
+    "cardText": "Master. Requires a ready Sabbat vampire with a capacity above 4.\nBurn a Sabbat vampire with a capacity below 4 that has been put into play since your last turn (not usable on a vampire that has been contested).",
+    "burnOption": false,
+    "image": "https://static.krcg.org/card/toychesttest.jpg",
+    "sets": [
+     "Bloodlines",
+     "Third Edition"
+    ]
+   },
+   "supported": true
+  },
   "102005": {
    "card": {
     "kind": "library",
@@ -22947,6 +22969,29 @@
    },
    "supported": true
   },
+  "200151": {
+   "card": {
+    "kind": "crypt",
+    "id": 200151,
+    "name": "Axel Von Anders (G4)",
+    "clan": "Brujah antitribu",
+    "capacity": 5,
+    "group": 4,
+    "disciplines": {
+     "Cel": "basic",
+     "Obf": "basic",
+     "Pot": "basic",
+     "Pre": "superior"
+    },
+    "cardText": "Sabbat.",
+    "advanced": false,
+    "image": "https://static.krcg.org/card/axelvonandersg4.jpg",
+    "sets": [
+     "Third Edition"
+    ]
+   },
+   "supported": false
+  },
   "200152": {
    "card": {
     "kind": "crypt",
@@ -23115,6 +23160,29 @@
    },
    "supported": false
   },
+  "200352": {
+   "card": {
+    "kind": "crypt",
+    "id": 200352,
+    "name": "Dodd (G2)",
+    "clan": "Brujah antitribu",
+    "capacity": 5,
+    "group": 2,
+    "disciplines": {
+     "Dom": "basic",
+     "Pre": "basic",
+     "Cel": "superior"
+    },
+    "cardText": "Sabbat.",
+    "advanced": false,
+    "image": "https://static.krcg.org/card/doddg2.jpg",
+    "sets": [
+     "Sabbat",
+     "Sabbat War"
+    ]
+   },
+   "supported": false
+  },
   "200408": {
    "card": {
     "kind": "crypt",
@@ -23256,6 +23324,28 @@
    },
    "supported": true
   },
+  "200446": {
+   "card": {
+    "kind": "crypt",
+    "id": 200446,
+    "name": "Evangeline (G2)",
+    "clan": "Brujah antitribu",
+    "capacity": 4,
+    "group": 2,
+    "disciplines": {
+     "Cel": "basic",
+     "Pot": "basic",
+     "Pre": "basic"
+    },
+    "cardText": "Sabbat.",
+    "advanced": false,
+    "image": "https://static.krcg.org/card/evangelineg2.jpg",
+    "sets": [
+     "Sabbat War"
+    ]
+   },
+   "supported": false
+  },
   "200451": {
    "card": {
     "kind": "crypt",
@@ -23299,6 +23389,30 @@
    },
    "supported": false
   },
+  "200458": {
+   "card": {
+    "kind": "crypt",
+    "id": 200458,
+    "name": "Father Juan Carlos (G4)",
+    "clan": "Brujah antitribu",
+    "capacity": 6,
+    "group": 4,
+    "disciplines": {
+     "Aus": "basic",
+     "Cel": "basic",
+     "Pot": "basic",
+     "Tha": "basic",
+     "Pre": "superior"
+    },
+    "cardText": "Sabbat: During a bleed action, Father Juan may burn a blood to get -1 bleed and +1 stealth.",
+    "advanced": false,
+    "image": "https://static.krcg.org/card/fatherjuancarlosg4.jpg",
+    "sets": [
+     "Third Edition"
+    ]
+   },
+   "supported": true
+  },
   "200473": {
    "card": {
     "kind": "crypt",
@@ -23341,6 +23455,27 @@
      "Keepers of Tradition Reprint",
      "Keepers of Tradition",
      "Heirs to the Blood"
+    ]
+   },
+   "supported": false
+  },
+  "200483": {
+   "card": {
+    "kind": "crypt",
+    "id": 200483,
+    "name": "Frederick the Weak (G2)",
+    "clan": "Brujah antitribu",
+    "capacity": 2,
+    "group": 2,
+    "disciplines": {
+     "Pre": "basic"
+    },
+    "cardText": "Sabbat.",
+    "advanced": false,
+    "image": "https://static.krcg.org/card/fredericktheweakg2.jpg",
+    "sets": [
+     "Sabbat",
+     "Sabbat War"
     ]
    },
    "supported": false
@@ -23677,6 +23812,28 @@
    },
    "supported": false
   },
+  "200662": {
+   "card": {
+    "kind": "crypt",
+    "id": 200662,
+    "name": "Jacob Bragg (G2)",
+    "clan": "Brujah antitribu",
+    "capacity": 3,
+    "group": 2,
+    "disciplines": {
+     "Cel": "basic",
+     "Pot": "basic"
+    },
+    "cardText": "Sabbat.",
+    "advanced": false,
+    "image": "https://static.krcg.org/card/jacobbraggg2.jpg",
+    "sets": [
+     "Sabbat",
+     "Sabbat War"
+    ]
+   },
+   "supported": false
+  },
   "200674": {
    "card": {
     "kind": "crypt",
@@ -23696,6 +23853,29 @@
     "sets": [
      "Third Edition",
      "Sabbat Preconstructed"
+    ]
+   },
+   "supported": false
+  },
+  "200692": {
+   "card": {
+    "kind": "crypt",
+    "id": 200692,
+    "name": "Jeremiah Noble (G3)",
+    "clan": "Brujah antitribu",
+    "capacity": 6,
+    "group": 3,
+    "disciplines": {
+     "Obt": "basic",
+     "Pre": "basic",
+     "Cel": "superior",
+     "Pot": "superior"
+    },
+    "cardText": "Sabbat.",
+    "advanced": false,
+    "image": "https://static.krcg.org/card/jeremiahnobleg3.jpg",
+    "sets": [
+     "Anarchs"
     ]
    },
    "supported": false
@@ -24121,6 +24301,31 @@
    },
    "supported": true
   },
+  "200909": {
+   "card": {
+    "kind": "crypt",
+    "id": 200909,
+    "name": "Marcel de Breau (G3)",
+    "clan": "Brujah antitribu",
+    "capacity": 9,
+    "group": 3,
+    "disciplines": {
+     "Ani": "basic",
+     "Pro": "basic",
+     "Cel": "superior",
+     "Pot": "superior",
+     "Pre": "superior"
+    },
+    "cardText": "Sabbat Archbishop of Paris: If you have the Edge, you gain a pool when any Methuselah plays a Gehenna card. +1 bleed.",
+    "advanced": false,
+    "image": "https://static.krcg.org/card/marceldebreaug3.jpg",
+    "sets": [
+     "Gehenna",
+     "Third Edition"
+    ]
+   },
+   "supported": true
+  },
   "200949": {
    "card": {
     "kind": "crypt",
@@ -24283,6 +24488,27 @@
    },
    "supported": false
   },
+  "201097": {
+   "card": {
+    "kind": "crypt",
+    "id": 201097,
+    "name": "Patrick (G4)",
+    "clan": "Brujah antitribu",
+    "capacity": 4,
+    "group": 4,
+    "disciplines": {
+     "Pre": "basic",
+     "Pot": "superior"
+    },
+    "cardText": "Sabbat.",
+    "advanced": false,
+    "image": "https://static.krcg.org/card/patrickg4.jpg",
+    "sets": [
+     "Third Edition"
+    ]
+   },
+   "supported": false
+  },
   "201100": {
    "card": {
     "kind": "crypt",
@@ -24401,6 +24627,29 @@
    },
    "supported": false
   },
+  "201197": {
+   "card": {
+    "kind": "crypt",
+    "id": 201197,
+    "name": "Rodrigo (G4)",
+    "clan": "Brujah antitribu",
+    "capacity": 5,
+    "group": 4,
+    "disciplines": {
+     "Pot": "basic",
+     "Pre": "basic",
+     "Qui": "basic",
+     "Cel": "superior"
+    },
+    "cardText": "Sabbat.",
+    "advanced": false,
+    "image": "https://static.krcg.org/card/rodrigog4.jpg",
+    "sets": [
+     "Third Edition"
+    ]
+   },
+   "supported": false
+  },
   "201213": {
    "card": {
     "kind": "crypt",
@@ -24492,6 +24741,51 @@
     ]
    },
    "supported": true
+  },
+  "201278": {
+   "card": {
+    "kind": "crypt",
+    "id": 201278,
+    "name": "Shawnda Dorrit (G4)",
+    "clan": "Brujah antitribu",
+    "capacity": 6,
+    "group": 4,
+    "disciplines": {
+     "Obt": "basic",
+     "Pot": "basic",
+     "Pre": "basic",
+     "Cel": "superior"
+    },
+    "cardText": "Sabbat priscus.",
+    "advanced": false,
+    "image": "https://static.krcg.org/card/shawndadorritg4.jpg",
+    "sets": [
+     "Gehenna",
+     "Third Edition"
+    ]
+   },
+   "supported": false
+  },
+  "201300": {
+   "card": {
+    "kind": "crypt",
+    "id": 201300,
+    "name": "Smash (G4)",
+    "clan": "Brujah antitribu",
+    "capacity": 3,
+    "group": 4,
+    "disciplines": {
+     "Pot": "basic",
+     "Pre": "basic"
+    },
+    "cardText": "Sabbat.",
+    "advanced": false,
+    "image": "https://static.krcg.org/card/smashg4.jpg",
+    "sets": [
+     "Third Edition"
+    ]
+   },
+   "supported": false
   },
   "201346": {
    "card": {
@@ -24636,6 +24930,29 @@
    },
    "supported": true
   },
+  "201417": {
+   "card": {
+    "kind": "crypt",
+    "id": 201417,
+    "name": "Urraca (G4)",
+    "clan": "Brujah antitribu",
+    "capacity": 7,
+    "group": 4,
+    "disciplines": {
+     "Pre": "basic",
+     "Ani": "superior",
+     "Cel": "superior",
+     "Pot": "superior"
+    },
+    "cardText": "Sabbat bishop: While you control the Edge, Urraca gets +1 bleed.",
+    "advanced": false,
+    "image": "https://static.krcg.org/card/urracag4.jpg",
+    "sets": [
+     "Third Edition"
+    ]
+   },
+   "supported": true
+  },
   "201418": {
    "card": {
     "kind": "crypt",
@@ -24707,6 +25024,27 @@
     ]
    },
    "supported": true
+  },
+  "201442": {
+   "card": {
+    "kind": "crypt",
+    "id": 201442,
+    "name": "Victor Tolliver (G2)",
+    "clan": "Brujah antitribu",
+    "capacity": 4,
+    "group": 2,
+    "disciplines": {
+     "Pot": "basic",
+     "Cel": "superior"
+    },
+    "cardText": "Sabbat.",
+    "advanced": false,
+    "image": "https://static.krcg.org/card/victortolliverg2.jpg",
+    "sets": [
+     "Sabbat War"
+    ]
+   },
+   "supported": false
   },
   "201501": {
    "card": {
