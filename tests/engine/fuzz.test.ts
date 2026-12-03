@@ -133,6 +133,16 @@ function fourSeatGame(seed: number): GameState {
     "Amaranth",
     "Undead Persistence",
     "Rötschreck",
+    // Wave 127 (docs/tremere-antitribu-design.md §4): opposing damage
+    // reduction, a standing aggravated hand strike, the life-for-bleed
+    // latch, the discard-phase burn and a kind-filtered aura. Nephandus and
+    // Succubus need the Tremere antitribu below; Talaq is the mage Antonio
+    // fetches out of the library.
+    "Nephandus",
+    "Succubus",
+    "Talaq, The Immortal",
+    "Carlton Van Wyk",
+    "The Unmasking",
     "Raptor",
     "Feral Hound",
     "Szlachta Assistant",
@@ -1591,6 +1601,29 @@ function fourSeatGame(seed: number): GameState {
           sect: "camarilla" as const,
           disciplines: { aus: "superior" as const, pre: "basic" as const },
         }),
+        // Wave 127: a Tremere antitribu, so Nephandus and Succubus have a
+        // recruiter, carrying Antonio d'Erlette's own text, so his 4-transfer
+        // search runs in the influence phase.
+        (() => {
+          const m = makeMinion(`${id}x`, id, {
+            blood: 3,
+            capacity: 5,
+            clan: "Tremere antitribu" as const,
+            sect: "sabbat" as const,
+            disciplines: { dom: "basic" as const, tha: "superior" as const },
+          });
+          const entry = testRegistry["Antonio d'Erlette (G4)"]!.cryptEntry!();
+          m.attached.push({
+            card: { id: m.id, name: "Antonio d'Erlette (G4)" },
+            controller: id,
+            owner: id,
+            locked: false,
+            usedThisPhase: false,
+            statics: entry.statics,
+            tags: entry.tags,
+          });
+          return m;
+        })(),
       ],
       // One vampire mid-influence and one still in the crypt, so random
       // play exercises transfers, crypt draws, and influencing out.

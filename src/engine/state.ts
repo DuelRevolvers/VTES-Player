@@ -1015,6 +1015,26 @@ export interface PermanentStatics {
    *  the card's "any damage" deliberately outruns.
    *  docs/mummies-design.md §4 */
   allDamageAggravatedVsClan?: string;
+  /** "Each strike or damaging effect made by the opposing minion against
+   *  \<this ally\> in combat inflicts N LESS damage" (Nephandus). Read at
+   *  `pushPendingDamage`, the one place combat damage is created, AFTER
+   *  every bonus, so an Aim card's extra damage is not reduced separately
+   *  [LSJ 20091123-2] and an unpreventable packet is reduced too
+   *  [LSJ 20100519]. Environmental damage has no source and is not
+   *  [PIB 20111017]. docs/tremere-antitribu-design.md §4 */
+  opposingDamageReduction?: number;
+  /** "Damage from \<this minion\>'s HAND strikes is aggravated" (Succubus)
+   *  — the standing form of the round-scoped `handStrikesAggravated` and
+   *  the combat-scoped `handStrikesAggravatedCombat`, read beside them in
+   *  `strikeDamageOf`. A weapon strike is not a hand strike.
+   *  docs/tremere-antitribu-design.md §4 */
+  aggravatedHandStrikes?: boolean;
+  /** "Once each turn, she may burn N life to get +M bleed for the current
+   *  action" (Succubus) — only during her own bleed, before Action
+   *  Resolution [ANK 20231124], and once during EACH player's turn
+   *  [ANK 20180719-4], so the latch is the entry's `usedThisTurn`.
+   *  docs/tremere-antitribu-design.md §4 */
+  burnLifeForBleed?: { life: number; amount: number };
   /** "A vampire burns 1 blood after using a press to continue combat with
    *  HER" (Petra) — read off the OTHER combatant by
    *  `pressToContinueToll`. docs/first-blood-nosferatu-design.md §5 */
@@ -1395,6 +1415,17 @@ export interface PermanentAura {
   /** Whose minions it reaches: only the card's controller's, or every
    *  Methuselah's ("Gangrel **you control**" vs a bare "Assamites"). */
   scope: "controller" | "global";
+  /** "ALLIES get +1 intercept against vampires" (The Unmasking) — the
+   *  first aura that reaches minions by KIND rather than by clan or sect.
+   *  Read in `auraReaches` with the other minion filters. */
+  kind?: MinionKind;
+  /** Conditional statics the aura gives every minion it reaches — "+1
+   *  intercept AGAINST VAMPIRES" (The Unmasking). Read by the same
+   *  `conditionHolds` as a card's own `statics.conditional`, against the
+   *  minion the aura reaches, so "against vampires" means the action's
+   *  acting minion exactly as it does on Carlton Van Wyk.
+   *  docs/tremere-antitribu-design.md §4 */
+  conditional?: ConditionalStatic[];
   clan?: string;
   sect?: Sect;
   /** "**Titled** Brujah get +1 bleed and +1 vote" (New Carthage) — the

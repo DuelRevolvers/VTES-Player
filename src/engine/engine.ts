@@ -16,6 +16,7 @@
 
 import {
   auraBonus,
+  opposingDamageReductionOf,
   mayAttemptBlock,
   conditionalStaticNoAction,
   opposingGrantedStrength,
@@ -4657,12 +4658,18 @@ export class VtesEngine implements EngineOps {
           // which is what the captured frame holds.
           if (r.closeRangeOnly && cf.range !== "close") break;
           const victim = r.source === cf.acting ? cf.opposing : cf.acting;
-          if (!findMinion(this.state, victim)) break;
+          const struck = findMinion(this.state, victim);
+          if (!struck) break;
+          // Damage after combat that comes from the opposing minion's
+          // strike is still reduced (Nephandus, [LSJ 20080630]) — the same
+          // read the in-combat chokepoint makes.
+          const amount = Math.max(0, r.amount - opposingDamageReductionOf(struck));
+          if (amount === 0) break;
           // Unpreventable needs no modelling: there is no combat frame
           // left, so there is no prevention window (Daring the Dawn).
           this.applyResolvedDamage({
             minion: victim,
-            amount: r.amount,
+            amount,
             source: r.source,
             aggravated: false,
           });
@@ -5532,6 +5539,13 @@ export class VtesEngine implements EngineOps {
       if (!strike.ranged) {
         if (cf.handStrikesAggravated[from]) aggravated = true;
         if (cf.handStrikesAggravatedCombat?.[from]) aggravated = true;
+        // "Damage from Succubus's HAND strikes is aggravated" — standing,
+        // on the minion. A melee weapon's strength strike is a WEAPON
+        // strike, so `source` decides, not the branch.
+        if (strike.source === "hand") {
+          const striker = findMinion(this.state, from === "acting" ? cf.acting : cf.opposing);
+          if (striker?.attached.some((p) => p.statics.aggravatedHandStrikes)) aggravated = true;
+        }
       }
     }
     // "For the remainder of combat, all damaging strikes that require
@@ -13022,6 +13036,25 @@ export class VtesEngine implements EngineOps {
       const side = pd.source === cf.acting ? "acting" : "opposing";
       if (striker && cf.strikes[side]?.ranged) {
         for (const p of striker.attached) amount += p.statics.rangedDamageBonus ?? 0;
+      }
+    }
+    // "Each strike or damaging effect made by the OPPOSING MINION against
+    // Nephandus in combat inflicts 1 less damage." Last, after every bonus
+    // above, so the strike is reduced ONCE however it was built — an Aim
+    // card's damage is not reduced separately [LSJ 20091123-2] — and an
+    // unpreventable packet is reduced too: reducing is not preventing
+    // [LSJ 20100519]. Environmental damage has a null source and is not
+    // reduced [PIB 20111017]. docs/tremere-antitribu-design.md §4
+    if (pd.source !== null && victim && amount > 0) {
+      const opposing = pd.minion === cf.acting ? cf.opposing : pd.minion === cf.opposing ? cf.acting : null;
+      if (opposing !== null && pd.source === opposing) {
+        const cut = opposingDamageReductionOf(victim);
+        if (cut > 0) {
+          amount = Math.max(0, amount - cut);
+          // A strike reduced to nothing inflicts nothing: no packet, and
+          // so no prevention window with nothing in it.
+          if (amount === 0) return;
+        }
       }
     }
     const resolved: PendingDamage = { ...pd, amount, aggravated };

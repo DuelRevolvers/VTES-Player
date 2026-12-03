@@ -1006,6 +1006,30 @@ than the 1,130 in the table above; the difference is 3 Conviction cards
 a slightly different discipline test. Re-derive it rather than trusting
 either number.
 
+### Wave 127 — mage and demon allies (5 library, 1 crypt), 2026-12-02, 0.11.93
+
+`docs/tremere-antitribu-design.md` §4, the first wave of Bundle B.
+Nephandus, Succubus, Talaq, Carlton Van Wyk, The Unmasking and Antonio
+d'Erlette (G4). No clan opening. Library 961, crypt 285, total 1,246.
+Pact with Nephandi goes from 80% to 97%.
+
+- **New mechanics:** `opposingDamageReduction`, read through one helper
+  (`opposingDamageReductionOf`) at both places damage from the opposing
+  minion is made; a standing `aggravatedHandStrikes`; `burnLifeForBleed`,
+  once each turn, only during her own bleed before resolution; an
+  `anyMinion` steal that reaches allies and empty vampires; a discard-phase
+  burn of a diablerist (`burnSelfBurnDiablerist`); a `fetchAlly` transfer
+  ability; and auras that filter by minion `kind` and carry `conditional`
+  statics.
+- **Conditional statics had two readers with two loops** (with an action
+  and without one). Both now read one list, `conditionalsOn`, so an aura's
+  conditional cannot reach one and miss the other.
+- **One gap found and closed:** Catatonic Fear's after-combat damage skips
+  the combat damage chokepoint, so Nephandus's reduction would have missed
+  it, against [LSJ 20080630]. Hence the one helper.
+- **A wrong test, not a wrong engine:** "while Antonio is READY" was tested
+  as "unlocked". Ready means out of torpor (p. 34); `isReady` was right.
+
 ### Wave 126 — going to torpor in combat (3 library), 2026-12-01, 0.11.92
 
 `docs/commons-design.md` §4. Amaranth, Undead Persistence and Rötschreck.

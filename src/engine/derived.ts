@@ -639,6 +639,8 @@ export function openHandsFor(state: GameState, viewer: SeatId): SeatId[] {
  * differently.
  */
 function auraReaches(aura: PermanentAura, minion: MinionState): boolean {
+  // "ALLIES get …" (The Unmasking).
+  if (aura.kind !== undefined && minion.kind !== aura.kind) return false;
   if (aura.clan !== undefined && minion.clan !== aura.clan) return false;
   if (aura.sect !== undefined && minion.sect !== aura.sect) return false;
   if (aura.titledOnly && minion.title === null) return false;
@@ -646,6 +648,44 @@ function auraReaches(aura: PermanentAura, minion: MinionState): boolean {
   // "PRIMOGEN … get one less vote" — one named title.
   if (aura.title !== undefined && minion.title !== aura.title) return false;
   return true;
+}
+
+/** "Each strike or damaging effect made by the opposing minion against
+ *  \<this minion\> inflicts N less damage" (Nephandus) — the total this
+ *  minion's cards take off damage from the OTHER combatant. ONE read for
+ *  both places that damage can come from the opposing minion: the combat
+ *  chokepoint and the after-combat riders (Catatonic Fear, [LSJ 20080630]).
+ *  docs/tremere-antitribu-design.md §4 */
+export function opposingDamageReductionOf(m: MinionState): number {
+  let cut = 0;
+  for (const p of m.attached) cut += p.statics.opposingDamageReduction ?? 0;
+  return cut;
+}
+
+/**
+ * The conditional statics that cards in play radiate onto this minion
+ * ("allies get +1 intercept against vampires" — The Unmasking). The same
+ * scan and the same filters as `auraBonus`; the caller decides whether
+ * each one holds, through the one `conditionHolds`.
+ */
+function auraConditionals(state: GameState, minion: MinionState): ConditionalStatic[] {
+  const out: ConditionalStatic[] = [];
+  const take = (entry: PermanentInPlay, holder: SeatId): void => {
+    const controller = entry.controller ?? holder;
+    for (const aura of [...(entry.aura ? [entry.aura] : []), ...(entry.auras ?? [])]) {
+      if (!aura.conditional) continue;
+      if (aura.scope === "controller" && minion.controller !== controller) continue;
+      if (!auraReaches(aura, minion)) continue;
+      out.push(...aura.conditional);
+    }
+  };
+  for (const seat of state.seats) {
+    for (const p of seat.permanents) take(p, seat.id);
+    for (const m of seat.minions) {
+      for (const p of m.attached) take(p, m.controller);
+    }
+  }
+  return out;
 }
 
 /**
@@ -1021,13 +1061,21 @@ export function conditionalStaticFor(
   field: "stealth" | "intercept" | "bleed" | "strength" | "votes",
 ): number {
   let total = 0;
-  for (const p of minion.attached) {
-    for (const c of p.statics.conditional ?? []) {
-      if (c[field] === undefined) continue;
-      if (conditionHolds(c, announced, minion, state)) total += c[field]!;
-    }
+  for (const c of conditionalsOn(state, minion)) {
+    if (c[field] === undefined) continue;
+    if (conditionHolds(c, announced, minion, state)) total += c[field]!;
   }
   return total;
+}
+
+/** Every conditional static that applies to this minion: its own cards'
+ *  and the auras that reach it. ONE list for both readers below, so an
+ *  aura cannot reach the action read and miss the no-action one. */
+function conditionalsOn(state: GameState, minion: MinionState): ConditionalStatic[] {
+  return [
+    ...minion.attached.flatMap((p) => p.statics.conditional ?? []),
+    ...auraConditionals(state, minion),
+  ];
 }
 
 /**
@@ -1041,11 +1089,9 @@ export function conditionalStaticNoAction(
   field: "stealth" | "intercept" | "bleed" | "strength" | "votes" | "handSize",
 ): number {
   let total = 0;
-  for (const p of minion.attached) {
-    for (const c of p.statics.conditional ?? []) {
-      if (c[field] === undefined) continue;
-      if (conditionHolds(c, null, minion, state)) total += c[field]!;
-    }
+  for (const c of conditionalsOn(state, minion)) {
+    if (c[field] === undefined) continue;
+    if (conditionHolds(c, null, minion, state)) total += c[field]!;
   }
   return total;
 }

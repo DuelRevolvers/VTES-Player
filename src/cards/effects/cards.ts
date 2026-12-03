@@ -3556,6 +3556,31 @@ export const cardSpecs: CardSpec[] = [
     modes: [{ level: "basic", discipline: null, effects: [] }],
   },
   {
+    // "Gehenna. Do not replace until your next discard phase.
+    //  Allies get +1 intercept against vampires."  No requirement. A
+    //  table-wide aura that reaches minions by KIND and carries a
+    //  CONDITIONAL static — Carlton Van Wyk's own clause, given to every
+    //  ally. docs/tremere-antitribu-design.md §4 (wave 127)
+    krcgId: 102079,
+    name: "The Unmasking",
+    cardType: "event",
+    bloodCost: 0,
+    poolCost: 0,
+    delayedReplace: "discard",
+    permanent: {
+      where: "seat",
+      statics: {},
+      tags: ["event", "gehenna"],
+      aura: {
+        scope: "global",
+        kind: "ally",
+        conditional: [{ intercept: 1, actingMinion: { kind: "vampire" } }],
+      },
+    },
+    usable: [],
+    modes: [{ level: "basic", discipline: null, effects: [] }],
+  },
+  {
     // "Gehenna. Requires 2 or more other Gehenna events in play. Do not
     //  replace as long as this card is in play. During each Methuselah's
     //  unlock phase, if that Methuselah controls 3 or more vampires of the
@@ -4616,6 +4641,107 @@ export const cardSpecs: CardSpec[] = [
       tags: [],
       grantedAction: { do: "burnBlood", amount: 1, steal: true, stealth: 1, directed: true },
       grantedActions: [{ do: "burnTorporVampire", gainLife: 2, directed: true }],
+    },
+    usable: [],
+    modes: [{ level: "basic", discipline: null, effects: [] }],
+  },
+  // --- Mage and demon allies (docs/tremere-antitribu-design.md §4, wave 127)
+  {
+    // "Mage with 2 life. 0 strength, 1 bleed.
+    //  Nephandus can strike: 1R damage. Nephandus gets 1 optional press
+    //  each combat. Nephandus can burn a vampire in torpor to gain 1 life
+    //  as a Ⓓ action. Each strike or damaging effect made by the opposing
+    //  minion against Nephandus in combat inflicts 1 less damage."
+    //  Tremere antitribu icon (p. 10).
+    krcgId: 101272,
+    name: "Nephandus",
+    cardType: "ally",
+    bloodCost: 0,
+    poolCost: 2,
+    requiresClan: ["Tremere antitribu"],
+    ally: { life: 2, strength: 0, bleed: 1, subtype: "mage", strike: { damage: 1, ranged: true } },
+    permanent: {
+      where: "bearer",
+      statics: { pressPerCombat: 1, opposingDamageReduction: 1 },
+      tags: [],
+      grantedAction: { do: "burnTorporVampire", gainLife: 1, directed: true },
+    },
+    usable: [],
+    modes: [{ level: "basic", discipline: null, effects: [] }],
+  },
+  {
+    // "Demon with 3 life. 1 strength, 0 bleed.
+    //  Damage from Succubus's hand strikes is aggravated. Succubus may
+    //  steal 1 blood or life (gaining a life) from a minion as a +1
+    //  stealth Ⓓ action. Once each turn, she may burn 1 life to get +1
+    //  bleed for the current action."  Tremere antitribu icon.
+    krcgId: 101892,
+    name: "Succubus",
+    cardType: "ally",
+    bloodCost: 0,
+    poolCost: 4,
+    requiresClan: ["Tremere antitribu"],
+    ally: { life: 3, strength: 1, bleed: 0, subtype: "demon" },
+    permanent: {
+      where: "bearer",
+      statics: { aggravatedHandStrikes: true, burnLifeForBleed: { life: 1, amount: 1 } },
+      tags: [],
+      grantedAction: {
+        do: "burnBlood",
+        amount: 1,
+        steal: true,
+        anyMinion: true,
+        stealth: 1,
+        directed: true,
+      },
+    },
+    usable: [],
+    modes: [{ level: "basic", discipline: null, effects: [] }],
+  },
+  {
+    // "Unique mage with 3 life. 0 strength, 0 bleed.
+    //  Talaq may strike for 1R damage. Talaq may play cards that require
+    //  basic Quietus [qui] or basic Blood Sorcery [tha] as a vampire with
+    //  a capacity of 3. Talaq gets an optional maneuver each combat."
+    //  No clan icon. "Capacity 3" is his starting life, which `capacityOf`
+    //  returns for an ally (docs/vozhd-allies-design.md §3).
+    krcgId: 101930,
+    name: "Talaq, The Immortal",
+    cardType: "ally",
+    bloodCost: 0,
+    poolCost: 3,
+    unique: true,
+    ally: {
+      life: 3,
+      strength: 0,
+      bleed: 0,
+      subtype: "mage",
+      strike: { damage: 1, ranged: true },
+      playsAsVampire: { qui: "basic", tha: "basic" },
+    },
+    permanent: { where: "bearer", statics: { maneuverPerCombat: 1 }, tags: [] },
+    usable: [],
+    modes: [{ level: "basic", discipline: null, effects: [] }],
+  },
+  {
+    // "Unique mortal with 2 life. 0 strength, 0 bleed.
+    //  Carlton can strike: 1R damage. Once each combat, he can strike:
+    //  dodge. Carlton gets +1 intercept against vampires. During your
+    //  discard phase, you can burn Carlton to burn a vampire who has
+    //  committed diablerie since your last turn."  No clan icon.
+    krcgId: 100298,
+    name: "Carlton Van Wyk",
+    cardType: "ally",
+    bloodCost: 0,
+    poolCost: 2,
+    unique: true,
+    ally: { life: 2, strength: 0, bleed: 0, subtype: "mortal", strike: { damage: 1, ranged: true } },
+    permanent: {
+      where: "bearer",
+      statics: { conditional: [{ intercept: 1, actingMinion: { kind: "vampire" } }] },
+      tags: [],
+      grantsStrikePerCombat: { kind: "dodge" },
+      discardPhaseChoice: { do: "burnSelfBurnDiablerist" },
     },
     usable: [],
     modes: [{ level: "basic", discipline: null, effects: [] }],
@@ -21002,6 +21128,14 @@ export const cryptSpecs: CardSpec[] = [
       oncePerTurn: true,
       requiresBearerReady: true,
     },
+  }),
+
+  // "Sabbat: While Antonio is ready, you can use 4 transfers to search
+  // your library (shuffle afterward) and/or hand for a mage ally he could
+  // play. Put that ally in play with life equal to its starting life and
+  // pay its cost as normal." docs/tremere-antitribu-design.md §4 (wave 127)
+  cryptPerm(200116, "Antonio d'Erlette (G4)", {
+    transferAbilities: { fetchAlly: { transfers: 4, tag: "mage" } },
   }),
 ];
 

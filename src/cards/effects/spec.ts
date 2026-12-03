@@ -3095,6 +3095,13 @@ export interface CardSpec {
        *  his or her library and put it in his or her hand (discarding and
        *  shuffling afterward)" (Inconnu Tutelage). §5 */
       tutor?: { transfers: number };
+      /** "While \<this vampire\> is ready, you can use 4 transfers to
+       *  search your library (shuffle afterward) and/or hand for a MAGE
+       *  ALLY HE COULD PLAY. Put that ally in play … and pay its cost as
+       *  normal" (Antonio d'Erlette). `tag` is the printed sub-type the
+       *  ally must carry; requirements are read on the bearer, and cost
+       *  cuts apply [LSJ 20090920-2]. docs/tremere-antitribu-design.md §4 */
+      fetchAlly?: { transfers: number; tag: string };
     };
     /** "Lock to get +1 hand size this turn" (Ennoia's Theater) — a grant
      *  on the TURN frame, which is what makes it lapse after the discard
@@ -4023,6 +4030,11 @@ export interface CardSpec {
       targetClan?: string;
       /** `burnBlood`: the blood becomes the actor's life. */
       steal?: boolean;
+      /** `burnBlood`: "…steal 1 blood OR LIFE … from a MINION" (Succubus)
+       *  — allies are targets too, losing life, and a vampire with NO
+       *  blood is still a legal target [RTR 20010711].
+       *  docs/tremere-antitribu-design.md §4 */
+      anyMinion?: boolean;
       /** `burnTorporVampire`: life the actor gains on success. */
       gainLife?: number;
       /** `stealEquipment`: "…from a vampire IN TORPOR" (Tutu). Gates the
@@ -4091,7 +4103,7 @@ export interface CardSpec {
        *  to the BOTTOM of your library" (Mora). `moveAnimalRetainer` —
        *  "move an animal retainer from a vampire you control to another
        *  vampire you control" (Luciano). */
-      do: "ashToLibraryBottom" | "moveAnimalRetainer";
+      do: "ashToLibraryBottom" | "moveAnimalRetainer" | "burnSelfBurnDiablerist";
       /** The printed sub-type the retainer must carry. */
       tag?: string;
     };
@@ -4364,7 +4376,7 @@ export interface CardSpec {
      *  declare its sub-type in one place and be filtered in another. The
      *  word carries no rules of its own: it appears nowhere in the
      *  rulebook, exactly like "ghoul". docs/wraith-zombie-design.md §§1–2 */
-    subtype?: "wraith" | "zombie" | "ghoul" | "mortal";
+    subtype?: "wraith" | "zombie" | "ghoul" | "mortal" | "mage" | "demon";
     /** "This ally cannot have or use equipment (or retainers)" (Bone
      *  Shambler, Gravebound Drone) — a gate on OPTIONS: the ally is not
      *  offered as a bearer. */

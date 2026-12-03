@@ -1,5 +1,5 @@
 {
- "fetchedAt": "2026-12-02T01:21:59.581Z",
+ "fetchedAt": "2026-12-03T00:17:29.506Z",
  "pool": [
   "Fifth Edition",
   "Fifth Edition (Anarch)",
@@ -2623,6 +2623,29 @@
     "image": "https://static.krcg.org/card/carfaxabbey.jpg",
     "sets": [
      "Fifth Edition (Anarch)"
+    ]
+   },
+   "supported": true
+  },
+  "100298": {
+   "card": {
+    "kind": "library",
+    "id": 100298,
+    "name": "Carlton Van Wyk",
+    "types": [
+     "Ally"
+    ],
+    "clans": [],
+    "disciplines": [],
+    "poolCost": 2,
+    "bloodCost": null,
+    "cardText": "Unique mortal with 2 life. 0 strength, 0 bleed.\nCarlton can strike: 1R damage. Once each combat, he can strike: dodge. Carlton gets +1 intercept against vampires. During your discard phase, you can burn Carlton to burn a vampire who has committed diablerie since your last turn.",
+    "burnOption": false,
+    "image": "https://static.krcg.org/card/carltonvanwyk.jpg",
+    "sets": [
+     "Tenth Anniversary",
+     "Anthology",
+     "Sabbat Preconstructed"
     ]
    },
    "supported": true
@@ -11066,6 +11089,32 @@
    },
    "supported": true
   },
+  "101272": {
+   "card": {
+    "kind": "library",
+    "id": 101272,
+    "name": "Nephandus",
+    "types": [
+     "Ally"
+    ],
+    "clans": [
+     "Tremere antitribu"
+    ],
+    "disciplines": [],
+    "poolCost": 2,
+    "bloodCost": null,
+    "cardText": "Mage with 2 life. 0 strength, 1 bleed.\nNephandus can strike: 1R damage. Nephandus gets 1 optional press each combat. Nephandus can burn a vampire in torpor to gain 1 life as a Ⓓ action. Each strike or damaging effect made by the opposing minion against Nephandus in combat inflicts 1 less damage.",
+    "burnOption": false,
+    "image": "https://static.krcg.org/card/nephandus.jpg",
+    "sets": [
+     "Sabbat",
+     "Tenth Anniversary",
+     "Third Edition",
+     "Sabbat Preconstructed"
+    ]
+   },
+   "supported": true
+  },
   "101273": {
    "card": {
     "kind": "library",
@@ -16193,6 +16242,31 @@
    },
    "supported": true
   },
+  "101892": {
+   "card": {
+    "kind": "library",
+    "id": 101892,
+    "name": "Succubus",
+    "types": [
+     "Ally"
+    ],
+    "clans": [
+     "Tremere antitribu"
+    ],
+    "disciplines": [],
+    "poolCost": 4,
+    "bloodCost": null,
+    "cardText": "Demon with 3 life. 1 strength, 0 bleed.\nDamage from Succubus's hand strikes is aggravated. Succubus may steal 1 blood or life (gaining a life) from a minion as a +1 stealth Ⓓ action. Once each turn, she may burn 1 life to get +1 bleed for the current action.",
+    "burnOption": false,
+    "image": "https://static.krcg.org/card/succubus.jpg",
+    "sets": [
+     "Sabbat",
+     "Black Hand",
+     "Third Edition"
+    ]
+   },
+   "supported": true
+  },
   "101896": {
    "card": {
     "kind": "library",
@@ -16362,6 +16436,29 @@
      "Ancient Hearts",
      "Tenth Anniversary",
      "Print on Demand"
+    ]
+   },
+   "supported": true
+  },
+  "101930": {
+   "card": {
+    "kind": "library",
+    "id": 101930,
+    "name": "Talaq, The Immortal",
+    "types": [
+     "Ally"
+    ],
+    "clans": [],
+    "disciplines": [],
+    "poolCost": 3,
+    "bloodCost": null,
+    "cardText": "Unique mage with 3 life. 0 strength, 0 bleed.\nTalaq may strike for 1R damage. Talaq may play cards that require basic Quietus [qui] or basic Blood Sorcery [tha] as a vampire with a capacity of 3. Talaq gets an optional maneuver each combat.",
+    "burnOption": false,
+    "image": "https://static.krcg.org/card/talaqtheimmortal.jpg",
+    "sets": [
+     "Ancient Hearts",
+     "Tenth Anniversary",
+     "Third Edition"
     ]
    },
    "supported": true
@@ -17773,6 +17870,30 @@
     "image": "https://static.krcg.org/card/unlicensedtaxicab.jpg",
     "sets": [
      "New Blood III"
+    ]
+   },
+   "supported": true
+  },
+  "102079": {
+   "card": {
+    "kind": "library",
+    "id": 102079,
+    "name": "The Unmasking",
+    "types": [
+     "Event"
+    ],
+    "clans": [],
+    "disciplines": [],
+    "poolCost": null,
+    "bloodCost": null,
+    "cardText": "Gehenna. Do not replace until your next discard phase.\nAllies get +1 intercept against vampires.",
+    "burnOption": false,
+    "image": "https://static.krcg.org/card/unmaskingthe.jpg",
+    "sets": [
+     "Gehenna",
+     "Keepers of Tradition",
+     "Anthology",
+     "Sabbat Preconstructed"
     ]
    },
    "supported": true
@@ -22407,6 +22528,30 @@
     ]
    },
    "supported": false
+  },
+  "200116": {
+   "card": {
+    "kind": "crypt",
+    "id": 200116,
+    "name": "Antonio d'Erlette (G4)",
+    "clan": "Tremere antitribu",
+    "capacity": 5,
+    "group": 4,
+    "disciplines": {
+     "Dom": "basic",
+     "For": "basic",
+     "Pot": "basic",
+     "Tha": "superior"
+    },
+    "cardText": "Sabbat: While Antonio is ready, you can use 4 transfers to search your library (shuffle afterward) and/or hand for a mage ally he could play. Put that ally in play with life equal to its starting life and pay its cost as normal.",
+    "advanced": false,
+    "image": "https://static.krcg.org/card/antonioderletteg4.jpg",
+    "sets": [
+     "Third Edition",
+     "Sabbat Preconstructed"
+    ]
+   },
+   "supported": true
   },
   "200132": {
    "card": {

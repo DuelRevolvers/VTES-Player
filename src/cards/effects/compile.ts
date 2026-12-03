@@ -709,6 +709,73 @@ export function playFromHandChoices(
   return out;
 }
 
+/** "A vampire who has committed diablerie since your last turn" — every
+ *  seat's, yours included (Carlton Van Wyk). The window is the one
+ *  `committedDiablerieSinceLastTurn` already keeps [LSJ 20020429]. */
+function diableristsSince(state: GameState, seat: SeatId): MinionState[] {
+  return state.seats.flatMap((s) =>
+    s.minions.filter(
+      (m) => m.kind === "vampire" && committedDiablerieSinceLastTurn(state, m, seat),
+    ),
+  );
+}
+
+/**
+ * "Search your library and/or hand for a \<sub-type\> ally HE COULD PLAY …
+ * and pay its cost as normal" (Antonio d'Erlette). The candidates, read on
+ * the BEARER: the ally's requirements through `modesPlayableBy` (the same
+ * gate a hand play uses), whatever refuses an incoming card, and a price
+ * this bearer and seat can pay — cost cuts included [LSJ 20090920-2],
+ * since `playCostFor` is the figure `playCardFromHand` will charge.
+ * One per card, in the pile it is in.
+ */
+function allyFetchCandidates(
+  state: GameState,
+  registry: HandlerRegistry,
+  seatId: SeatId,
+  bearer: MinionState,
+  tag: string,
+): Array<{ card: CardInstance; zone: "hand" | "library"; mode: DisciplineLevel | null }> {
+  const seat = getSeat(state, seatId);
+  const out: Array<{ card: CardInstance; zone: "hand" | "library"; mode: DisciplineLevel | null }> =
+    [];
+  for (const [zone, pile] of [
+    ["hand", seat.hand],
+    ["library", seat.library],
+  ] as const) {
+    for (const card of pile) {
+      const h = registry[card.name];
+      if (!h?.isAlly) continue;
+      const tags = h.permanentTags ?? [];
+      if (!tags.includes(tag)) continue;
+      const types = h.costTypes?.(null, undefined) ?? [];
+      if (bearerRefuses(state, seatId, bearer, h, card.name, tags, types)) continue;
+      for (const mode of h.modesPlayableBy?.(bearer) ?? []) {
+        const cost = playCostFor(
+          state,
+          {
+            name: h.name,
+            bloodCost: h.bloodCost,
+            poolCost: h.poolCost ?? 0,
+            types,
+            requires: h.requiresDisciplines?.(mode, undefined) ?? [],
+          },
+          bearer,
+          null,
+          null,
+          bearer.id,
+          seatId,
+        );
+        if (bearer.blood < cost.blood) continue;
+        if (seat.pool <= cost.pool) continue; // never oust yourself (p. 9)
+        out.push({ card, zone, mode });
+        break;
+      }
+    }
+  }
+  return out;
+}
+
 /** What refuses an incoming permanent whatever brought it in — from the
  *  hand (`playFromHandChoices`) or out of the library (Alastor's fetch) —
  *  so the two cannot disagree. */
@@ -13382,14 +13449,21 @@ function addCryptAbilities(
           for (const s of state.seats) {
             if (s.ousted || s.id === seat) continue;
             for (const m of s.minions) {
-              if (m.kind !== "vampire" || !isReady(m) || m.blood <= 0) continue;
+              // "…1 blood OR LIFE … from a MINION" (Succubus): an ally too,
+              // and a vampire with no blood is still a target
+              // [RTR 20010711]. Ready, by the arm's convention above.
+              if (ga.anyMinion) {
+                if (!isReady(m)) continue;
+              } else if (m.kind !== "vampire" || !isReady(m) || m.blood <= 0) continue;
               // "…from a LOCKED vampire with a capacity LESS THAN 8" (Young
               // Bloods) — filters on the target, so they gate the option.
               if (ga.lockedOnly && !m.locked) continue;
               if (ga.maxCapacity !== undefined && capacityOf(m) >= ga.maxCapacity) continue;
               out.push({
                 key: `blood:${m.id}`,
-                label: `burn ${ga.amount ?? 1} blood from ${m.name} (${s.id})`,
+                label: `${ga.steal ? "steal" : "burn"} ${ga.amount ?? 1} ${
+                  m.kind === "ally" ? "life" : "blood"
+                } from ${m.name} (${s.id})`,
                 params: { target: m.id },
                 targetMinion: m.id,
               });
@@ -13906,6 +13980,14 @@ function addCryptAbilities(
       if (turnSeat !== controller) return;
       const bearer = owner.minion === null ? null : findMinion(ops.state, owner.minion);
       if (!bearer || !isReady(bearer)) return;
+      // Carlton's question has an answer only when some vampire has
+      // diablerized in the window; an empty optional frame asks nothing.
+      if (
+        dpc.do === "burnSelfBurnDiablerist" &&
+        diableristsSince(ops.state, controller).length === 0
+      ) {
+        return;
+      }
       ops.raiseChoice({
         seat: controller,
         cardName: spec.name,
@@ -13920,6 +14002,19 @@ function addCryptAbilities(
     choiceByKey["discardPhaseChoice"] = {
       options: (frame, state, registry) => {
         const out: LegalOption[] = [];
+        if (dpc.do === "burnSelfBurnDiablerist") {
+          // "…burn Carlton to burn a vampire who has committed diablerie
+          // since your last turn" — any vampire, any seat, yours included.
+          for (const v of diableristsSince(state, frame.seat)) {
+            out.push({
+              id: `choice:${spec.name}:${frame.cardId}:discardPhaseChoice:${v.id}`,
+              kind: "answerChoice" as const,
+              label: `Burn ${spec.name} to burn ${v.name}`,
+              params: { victim: v.id },
+            });
+          }
+          return out;
+        }
         if (dpc.do === "ashToLibraryBottom") {
           for (const c of getSeat(state, frame.seat).ashHeap ?? []) {
             // "A LIBRARY card in your ash heap" — burnt vampires are in
@@ -13958,6 +14053,17 @@ function addCryptAbilities(
         return out;
       },
       apply: (frame, choice, ops) => {
+        if (dpc.do === "burnSelfBurnDiablerist") {
+          const victim = choice.params["victim"];
+          // Carlton IS the cost, so he burns first; both are re-read,
+          // since the frame was raised a moment ago and nothing promises
+          // either is still in play.
+          const self = bearerOf(ops.state, frame.cardId);
+          if (!self || !victim || !findMinion(ops.state, victim)) return;
+          ops.burnMinion(self.id);
+          ops.burnMinion(victim);
+          return;
+        }
         const card = choice.params["card"];
         if (!card) return;
         if (dpc.do === "ashToLibraryBottom") {
@@ -15774,7 +15880,12 @@ function addAllyAbilities(spec: CardSpec, handler: CardHandler): void {
   // inert — the failure this project keeps finding.
   const statics = [spec.permanent?.statics, ...spec.modes.map((m) => m.statics)];
   const usesStatics = statics.some(
-    (s) => s?.bleedFromCopy ?? s?.bleedFromClanBlood ?? s?.preventForCopy ?? s?.pressForLife,
+    (s) =>
+      s?.bleedFromCopy ??
+      s?.bleedFromClanBlood ??
+      s?.preventForCopy ??
+      s?.pressForLife ??
+      s?.burnLifeForBleed,
   );
   if (!strike && !ab && !usesStatics) return;
 
@@ -15842,6 +15953,29 @@ function addAllyAbilities(spec: CardSpec, handler: CardHandler): void {
           });
         }
       }
+    }
+    // "Once each turn, she may burn 1 life to get +1 bleed for the current
+    // action" (Succubus) — only during HER bleed and before Action
+    // Resolution [ANK 20231124]; once during each player's turn
+    // [ANK 20180719-4], latched on the entry when TAKEN.
+    if (
+      st.burnLifeForBleed &&
+      ctx.action?.actionKind === "bleed" &&
+      ctx.action.acting === me.id &&
+      ctx.action.resolvedSuccess === undefined &&
+      !ctx.combat &&
+      ctx.seat === owner.seat &&
+      !entry.usedThisTurn &&
+      me.blood >= st.burnLifeForBleed.life
+    ) {
+      const b = st.burnLifeForBleed;
+      out.push({
+        id: `ability:${spec.name}:${entry.card.id}:lifebleed`,
+        kind: "useAbility",
+        label: `${spec.name}: burn ${b.life} life for +${b.amount} bleed`,
+        source: entry.card.id,
+        params: { do: "lifebleed" },
+      });
     }
     if (st.bleedFromClanBlood && ctx.action?.actionKind === "bleed" && ctx.seat === owner.seat) {
       const b = st.bleedFromClanBlood;
@@ -16269,6 +16403,21 @@ function addAllyAbilities(spec: CardSpec, handler: CardHandler): void {
           type: "BleedAmountModified",
           actionId: af.actionId,
           delta: bfc.amount,
+          source: spec.name,
+          limited: false,
+        });
+        return;
+      }
+      case "lifebleed": {
+        const af = ops.action();
+        if (!af) return;
+        const b = entry.statics.burnLifeForBleed!;
+        entry.usedThisTurn = true;
+        ops.emit({ type: "BloodBurned", minion: me, amount: b.life });
+        ops.emit({
+          type: "BleedAmountModified",
+          actionId: af.actionId,
+          delta: b.amount,
           source: spec.name,
           limited: false,
         });
@@ -17906,6 +18055,21 @@ function addLocationAbilities(spec: CardSpec, handler: CardHandler): void {
           });
         }
       }
+      // "WHILE ANTONIO IS READY, you can use 4 transfers to search …" —
+      // offered on the transfers and the vampire alone: what the library
+      // holds is hidden until it is searched, and finding nothing is an
+      // answer (p. 48), the Inconnu Tutelage reading.
+      const fetch = transfers.fetchAlly;
+      const fetcher = owner.minion === null ? null : findMinion(ctx.state, owner.minion);
+      if (fetch && left >= fetch.transfers && fetcher && isReady(fetcher)) {
+        out.push({
+          id: `ability:${spec.name}:${entry.card.id}:fetchally`,
+          kind: "useAbility",
+          label: `${spec.name}: search for a ${fetch.tag} ally (${fetch.transfers} transfers)`,
+          source: entry.card.id,
+          params: { act: "fetchAlly" },
+        });
+      }
       const cash = transfers.cashOut;
       if (cash && left >= cash.transfers) {
         out.push({
@@ -18305,6 +18469,19 @@ function addLocationAbilities(spec: CardSpec, handler: CardHandler): void {
       // the target is in the UNCONTROLLED region, not in play.
       ops.removeUncontrolledFromGame(controller, choice.params["target"]!);
     };
+    extraUse["fetchAlly"] = (entry, owner, _choice, ops) => {
+      const controller = entry.controller ?? owner.seat;
+      ops.spendTransfers(transfers.fetchAlly!.transfers);
+      ops.raiseChoice({
+        seat: controller,
+        cardName: spec.name,
+        cardId: entry.card.id,
+        key: "fetchAlly",
+        // NOT optional: the library shuffle rides on the answer, and
+        // "find nothing" is one (p. 48).
+        optional: false,
+      });
+    };
     extraUse["cashOut"] = (entry, owner, _choice, ops) => {
       const controller = entry.controller ?? owner.seat;
       ops.spendTransfers(transfers.cashOut!.transfers);
@@ -18651,6 +18828,58 @@ function addLocationAbilities(spec: CardSpec, handler: CardHandler): void {
         return;
       }
       priorUncApply?.(frame, choice, ops);
+    };
+  }
+  // Antonio d'Erlette's search, grafted on the same way as the tutor below.
+  if (transfers?.fetchAlly) {
+    const fetch = transfers.fetchAlly;
+    const baseChoiceOptions = handler.choiceOptions?.bind(handler);
+    const baseApplyChoice = handler.applyChoice?.bind(handler);
+    handler.choiceOptions = (frame, state, registry) => {
+      if (frame.key !== "fetchAlly") {
+        return baseChoiceOptions ? baseChoiceOptions(frame, state, registry) : [];
+      }
+      const bearer = bearerOf(state, frame.cardId);
+      const found = bearer
+        ? allyFetchCandidates(state, registry, frame.seat, bearer, fetch.tag)
+        : [];
+      const out: LegalOption[] = found.map((f) => ({
+        id: `choice:${spec.name}:${frame.cardId}:fetchAlly:${f.card.id}`,
+        kind: "answerChoice" as const,
+        label: `Put ${f.card.name} in play (from your ${f.zone})`,
+        params: { pick: f.card.id, zone: f.zone, fmode: f.mode ?? "-" },
+      }));
+      out.push({
+        id: `choice:${spec.name}:${frame.cardId}:fetchAlly:none`,
+        kind: "answerChoice" as const,
+        label: "Find nothing",
+        params: { pick: "none" },
+      });
+      return out;
+    };
+    handler.applyChoice = (frame, choice, ops) => {
+      if (frame.key !== "fetchAlly") {
+        baseApplyChoice?.(frame, choice, ops);
+        return;
+      }
+      const pick = choice.params["pick"];
+      const zone = choice.params["zone"] === "hand" ? "hand" : "library";
+      const bearer = bearerOf(ops.state, frame.cardId);
+      if (pick && pick !== "none" && bearer) {
+        const fmode = choice.params["fmode"];
+        // "Put that ally in play … and pay its cost as normal" — the
+        // play-from-a-pile op prices it on Antonio, who is the vampire
+        // "he could play" names, and enters it as a recruit would.
+        ops.playCardFromHand({
+          cardId: pick,
+          seat: frame.seat,
+          minion: bearer.id,
+          mode: !fmode || fmode === "-" ? null : (fmode as DisciplineLevel),
+          from: { zone },
+        });
+      }
+      // "Search your library (SHUFFLE AFTERWARD)".
+      ops.shuffleLibrary(frame.seat);
     };
   }
   // "…to search for ANY CARD in his or her library and put it in his or her
