@@ -60,27 +60,68 @@ get a game going.
 
 The **Deck Builder** has three tabs:
 
-- **My decks**: every deck you have saved. Open one to read it as a list
-  or as card scans, then edit, rename or delete it.
-- **Build a deck**: start from one of the preconstructed decks, from one of
-  your own, or from scratch. Your deck sits on the left and a card search
-  on the right. The search can be narrowed to the disciplines, clans and
-  sects your crypt can actually use, and it points out any card in your
-  deck that none of your vampires can play. If you close with unsaved
-  changes, it asks first, and it always asks before saving over a deck.
+- **My decks**: every deck you have saved, as tiles that show the first
+  vampire's card, the card counts and the clans, or as a plain list. The
+  grid/list toggle remembers your choice. A tile shows a red line when a
+  deck can't be dealt here. Open a deck to read it as a list or as card
+  scans, with its notes, then edit, rename or delete it.
+- **Build a deck**: start from scratch, paste a deck list, open one of
+  your saved decks, or start from a preconstructed deck. Your deck sits on
+  one side and a card search on the other, with a divider you can drag.
+  More on the builder follows this list.
 - **Card search**: search all 4,149 cards ever printed. Each is marked as
   playable here, partly implemented, or not in the player yet. Hover a
   card to see it full size.
 
-You can also paste a deck list from VDB, Amaranth, ARDB, JOL, Lackey or the
-tournament archive, and the importer reads all of them. If a card isn't in
-the pool or isn't implemented yet, it tells you exactly which line, rather
-than quietly dropping it.
+The builder has the following features:
 
-There are **32 preconstructed decks** built straight from the official
-card data. 18 are complete decks you can play as printed; the rest are the
-New Blood starter half decks, which are offered too, clearly labelled. You
-can build your own half decks as well.
+- **Search that fits your deck.** Narrow the search to the disciplines,
+  clans and sects your crypt can use, or show only the vampires that can
+  play your library cards. The builder points out any card in your deck
+  that none of your vampires can play.
+- **Discipline totals.** Lines under the crypt and the library count each
+  discipline, basic and superior, with the discipline icons, and a table
+  compares what the crypt has with what the library needs.
+- **A sideboard.** Click **S** beside a card to move one copy to the
+  sideboard under the main deck, and **M** to move it back. Sideboard
+  cards don't count toward the deck, and a game never deals them.
+- **A description.** A box under the deck name holds your notes about the
+  deck. It folds away when you don't need it.
+- **Safe saving.** A **Save successful** message confirms each save. The
+  builder asks before it saves over a deck, and before it closes with
+  unsaved changes.
+
+**Paste a deck**, on the **Build a deck** tab, reads a deck list from VDB,
+Amaranth, ARDB, JOL, Lackey or the tournament archive, sideboard included,
+and opens it in the builder. A card that isn't in the player yet stays in
+the list and is marked, rather than being quietly dropped.
+
+There are **39 preconstructed decks** built straight from the official
+card data: all 32 from the V5 range, plus 7 older decks, each added once
+every card in it works. 21 are complete decks you can play as printed. The
+rest, mostly the New Blood starter half decks, are offered too, clearly
+labelled. You can build your own half decks as well.
+
+**Help building a deck**
+
+The Deck Builder can coach you while you build:
+
+- **Tips.** The **How could it be better?** panel compares your deck with
+  4,682 tournament-winning decks and suggests what to change, such as the
+  number of masters, or a discipline your crypt has that your library never
+  uses. It guesses what kind of deck you're building, works out the odds of
+  drawing what you need, lists
+  cards often played in decks like yours, and suggests a substitute for any
+  card that isn't in the player yet. A tip never stops you saving or
+  playing a deck. Turn tips off with the **Tips** switch.
+- **Guided build.** Six steps, each with a short lesson and the tips that
+  matter at that step. In the first step, pick a theme, such as bleed,
+  vote, wall, rush or stealth bleed, and **Card suggestions** shows the
+  cards that suit it. Starting from scratch asks whether you want the
+  guide. To stop the question, turn off the **Tutorial guide** switch.
+- **Winning-deck sorts.** Sort the search by **Most played in winning
+  decks** or **Often played with this deck**. A card's detail has a
+  **Winning decks** row too.
 
 **If you're new to the game**
 
@@ -91,12 +132,12 @@ box, and it covers the words that appear on cards but not in the rulebook.
 
 ## What's in it
 
-- **1,034 cards in the pool, and every one of them plays correctly**: 817
-  library cards and 217 vampires. That is the whole V5 range plus a growing
-  number of older cards from before V5, added a few at a time. A card only
-  goes in once it does everything it prints; there are no half-working
-  cards. (Exact numbers: 916 needed code written for them, and the other
-  118 are vampires whose card text is just their sect and title, so there
+- **1,256 cards in the pool, and every one of them plays correctly**: 966
+  library cards and 290 vampires. That is the whole V5 range plus a growing
+  number of older cards from before V5, added a few at a time. A card goes
+  in only once it does everything it prints; there are no half-working
+  cards. (Exact numbers: 1,097 needed code written for them, and the other
+  159 are vampires whose card text is just their sect and title, so there
   is nothing to implement.)
 - **Computer players** that see only what a real player in that seat would
   see, and choose only from legal moves. They vote sensibly in politics,
@@ -112,6 +153,10 @@ box, and it covers the words that appear on cards but not in the rulebook.
   a **Last game** slot that is updated every turn, so a closed tab never
   loses your game. A save remembers which seats were bots and how each one
   was playing.
+- **Backups.** **Settings > Backup** saves everything this game keeps in
+  your browser (your profile, decks, saved games, results and settings)
+  into one file, and loads it back. On Chrome and Edge it can also save
+  that file for you every few minutes.
 - **Keyboard shortcuts** for passing, picking options, undo, save, load and
   more. Change them in **Settings > Controls**.
 - **A pass clock** for online games (off by default, host only). It can
@@ -127,7 +172,8 @@ box, and it covers the words that appear on cards but not in the rulebook.
 - **There is no server.** No accounts, no matchmaking, and **no list of
   public games**: you play with people you send a code to. Your profile,
   your decks and your results all live in your own browser and nowhere
-  else. Clearing your browser data clears them.
+  else. Clearing your browser data clears them, so keep a backup in
+  **Settings > Backup**.
 - Online play connects the players' browsers directly to each other. A
   free public service is used only to introduce them at the start; nothing
   about your game passes through it.
@@ -137,8 +183,10 @@ box, and it covers the words that appear on cards but not in the rulebook.
 - The computer players are **decent, not clever**. They play a real game
   and follow the rules exactly, but they will not out-think an experienced
   player. The playstyles change how a bot plays, not how well.
-- The vampires are still **V5 only**. Older library cards are being added
-  steadily; older vampires come later.
+- **Most older vampires aren't in yet.** Older library cards are being
+  added steadily, and older vampires one clan at a time. So far the older
+  Toreador, Toreador antitribu, Nosferatu, Ventrue, Tremere and Tremere
+  antitribu vampires are in.
 
 ## Playing on your own machine
 
@@ -177,7 +225,7 @@ something, the reasoning behind nearly every decision is written down. The
 `docs/` folder holds a design note per mechanic, each quoting the rulebook
 page it came from, so you can tell a rules summary from an invention.
 
-The whole thing is covered by **over 3,100 automated tests**, including
+The whole thing is covered by **over 4,200 automated tests**, including
 computer-versus-computer games played to a finish, so the rules engine is
 checked rather than hoped for.
 
@@ -231,8 +279,9 @@ npm run bench              # fair mirror-match AI comparison, e.g. -- --style tu
 - `src/ui/`: the screens. Plain TypeScript and DOM, no framework.
 - `src/net/`: online play. The protocol is testable in-memory, without a
   network.
-- `config/`: which sets and cards are in the pool, and the playstyle
-  attached to each preconstructed deck.
+- `config/`: which sets, cards and groups of vampires are in the pool, the
+  playstyle attached to each preconstructed deck, and the Deck Builder's
+  tips and guided-build steps.
 - `docs/`: a design note per mechanic, with rulebook citations.
   `docs/card-status-by-set.md` shows every card by set and whether it is
   playable yet.
@@ -243,11 +292,15 @@ npm run bench              # fair mirror-match AI comparison, e.g. -- --style tu
 ```
 npm run cards:fetch      # download the KRCG snapshot -> data/vtes-raw.json
 npm run cards:sets       # list set keys -> config/v5-sets.json
-npm run cards:registry   # build src/cards/registry.json and src/cards/catalog.json
+npm run cards:twda       # optional: download the tournament-winning deck archive -> data/twda-raw.json
+npm run cards:registry   # build the registry, the catalogue and the deck norms in src/cards/
 ```
 
-`src/cards/registry.json` and `src/cards/catalog.json` are generated, so
-never edit them by hand. `config/supported.json` is hand-maintained, and a
+`src/cards/registry.json`, `src/cards/catalog.json` and
+`src/cards/deck-norms.json` are generated, so never edit them by hand. The
+deck norms are statistics only, and `data/twda-raw.json` stays out of git
+because it holds deck lists and player names. Without it, the build keeps
+the deck norms already committed. `config/supported.json` is hand-maintained, and a
 card is only flipped on there once it has an implementation *and* a
 passing test.
 
