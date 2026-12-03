@@ -925,7 +925,10 @@ function overlap(a: ReadonlySet<string>, b: ReadonlySet<string>): number {
 
 /** The crypt scope of a deck's rows, for `substitutesFor`. */
 export function scopeOfRows(rows: Row[]): CryptScope {
-  return scopeOf(rows.filter((r) => r.card.kind === "crypt").map((r) => r.card));
+  return scopeOf(
+    rows.filter((r) => r.card.kind === "crypt").map((r) => r.card),
+    rows.filter((r) => r.card.kind === "library").map((r) => r.card),
+  );
 }
 
 // ---------------------------------------------------------------------------

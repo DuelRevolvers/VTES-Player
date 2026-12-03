@@ -59,6 +59,7 @@ export const EFFECT_TAGS: Record<EffectPrimitive["kind"], PlayEffectTag | null> 
   actionUnlockMinion: "unlock",
   actionLockMinion: "deny",
   actionDamageMinion: "damage",
+  actionBurnBloodOrDamage: "damage",
   actionDrawThenDiscard: "board",
   eachUnlockedVampireGainsBlood: "bloodGain",
   otherMinionPaysBlood: "stealth",

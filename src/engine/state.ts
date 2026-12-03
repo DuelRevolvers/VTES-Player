@@ -197,6 +197,20 @@ export const DISCIPLINES: string[] = [
   "vic",
 ];
 
+/**
+ * EVERY Discipline in the game, pool or not: the 32 KRCG codes that are
+ * not imbued virtues (`DISCIPLINE_NAMES` minus `VIRTUE_CODES` in
+ * `src/cards/catalog.ts`, asserted equal in `tests/cards/as-though.test.ts`).
+ * Infernal Pact's "choose a Discipline" offers all of them (owner ruling
+ * 2026-12-02, docs/tremere-antitribu-design.md §6.5).
+ */
+export const ALL_DISCIPLINES: string[] = [
+  "abo", "ani", "aus", "cel", "chi", "dai", "dem", "dom", "flight", "for",
+  "mal", "mel", "myt", "nec", "obe", "obf", "obl", "obt", "pot", "pre",
+  "pro", "qui", "san", "ser", "spi", "str", "tem", "tha", "thn", "val",
+  "vic", "vis",
+];
+
 export const TITLE_VOTES: Record<VampireTitle, number> = {
   primogen: 1,
   prince: 2,
@@ -264,8 +278,14 @@ export interface MinionState {
    *  damage treats it as wounded and it cannot be sent to torpor again
    *  until its combat ends. docs/commons-design.md §4.1 */
   torporDeferred?: boolean;
-  /** Discipline name -> level, e.g. { dom: "superior" }. */
+  /** Discipline name -> level, e.g. { dom: "superior" }. What the minion
+   *  really HAS: an ally's "as a vampire" levels are `playsAsVampire`. */
   disciplines: Record<string, DisciplineLevel>;
+  /** "This ally may play cards that require basic Animalism AS A VAMPIRE"
+   *  (p. 11). A play permission, not a Discipline: "they do not actually
+   *  have those Disciplines" [LSJ 19980303]. Read only by
+   *  `asThoughGrants`. docs/tremere-antitribu-design.md §6.3 */
+  playsAsVampire?: Record<string, DisciplineLevel>;
   /** One bleed action per minion per turn (p. 20). */
   bledThisTurn: boolean;
   /** One political action per vampire per turn (p. 24). */
@@ -607,6 +627,10 @@ export interface ConditionalStatic {
    *  `handSizeOf`, which asks with NO action — so a static combining this
    *  with an action condition would never apply. */
   handSize?: number;
+  /** "WHILE <this vampire> IS READY" (Carmelita Neillson). A vampire's
+   *  ability works in torpor [LSJ 20011022], so ready is a condition only
+   *  where the card prints it — Khin Aye does not (tremere-antitribu §6.7). */
+  whileReady?: true;
   /** Built-in action kinds (bleed, hunt, diablerize, …). */
   actionKinds?: ActionKind[];
   /** "Recruit and employ actions" — an ally or retainer played as an
@@ -1093,6 +1117,24 @@ export interface PermanentStatics {
    *  optional [RTR 19980707].
    *  docs/discipline-granting-equipment-design.md §1 */
   disciplineGrant?: { discipline: string; level: DisciplineLevel };
+  /** "Ian MAY PLAY cards that require a Discipline AS THOUGH he has the
+   *  basic level of that Discipline" — a play permission, not a
+   *  Discipline [LSJ 19980303]; read only by `asThoughGrants`.
+   *  docs/tremere-antitribu-design.md §6.3 */
+  playsAnyDisciplineAsThough?: DisciplineLevel;
+  /** "…can play cards that require THAT Discipline as though … the
+   *  superior version" (Infernal Pact) — the Discipline is the entry's
+   *  `chosenDiscipline`, answered when the card enters play. §6.3 */
+  playsChosenDisciplineAsThough?: DisciplineLevel;
+  /** "Each Master: Discipline card placed on him gives him the SUPERIOR
+   *  level of that Discipline" (Ian Forestal) — a real level, so it is
+   *  read in `disciplinesOf`. §6.1 */
+  masterDisciplinesSuperior?: boolean;
+  /** "Damaging strikes made by <him> that require Blood Sorcery inflict
+   *  +1 damage" (Reverend Blackwood) — the standing form of Increased
+   *  Strength's per-combat `CombatFrame.disciplineStrikeBonus`, read in
+   *  the same loop. §6.1 */
+  strikeBonusForDiscipline?: { discipline: string; amount: number };
   /** "This minion cannot block" (Pentex™ Subversion) — a persistent
    *  restriction on the bearer, unlike the action-scoped
    *  `ActionFrame.blockRestrictions`. */
@@ -1560,6 +1602,9 @@ export interface PermanentInPlay {
   /** "Choose a location" — the CARD answer of the same kind (Guard Duty).
    *  docs/master-intercept-design.md §4 */
   chosenCard?: CardInstanceId;
+  /** "…and choose a Discipline" (Infernal Pact) — the DISCIPLINE answer
+   *  of the same kind. docs/tremere-antitribu-design.md §6.3 */
+  chosenDiscipline?: string;
   /** Whether this card was unlocked when its controller's turn began —
    *  written by the unlock sweep before it unlocks anything ("if Club
    *  Zombie is unlocked at the start of your turn"). */

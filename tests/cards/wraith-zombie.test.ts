@@ -430,8 +430,10 @@ describe("Spectral Servitor (102296)", () => {
     const { state, engine } = recruiting("basic");
     resolveRecruit(engine, state, "basic");
 
-    // It has [obl] on its MinionState, which is the whole of p. 11's rule…
-    expect(find(state, "ss").disciplines["obl"]).toBe("basic");
+    // It PLAYS AS a vampire with [obl] (playsAsVampire), which is the whole
+    // of p. 11's rule — it does not HAVE the Discipline (§6.1)…
+    expect(find(state, "ss").playsAsVampire?.["obl"]).toBe("basic");
+    expect(find(state, "ss").disciplines["obl"]).toBeUndefined();
     // …but an action card requiring it is not offered to the ally.
     seatOf(state, "Alice").hand.push({ id: "sv", name: "Split the Veil" });
     const ids = optionIds(engine).filter((o) => o.startsWith("play:Split the Veil"));

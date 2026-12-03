@@ -1,5 +1,5 @@
 {
- "fetchedAt": "2026-12-03T00:17:29.506Z",
+ "fetchedAt": "2026-12-03T01:45:59.398Z",
  "pool": [
   "Fifth Edition",
   "Fifth Edition (Anarch)",
@@ -4180,6 +4180,33 @@
     "image": "https://static.krcg.org/card/cryptssons.jpg",
     "sets": [
      "New Blood III"
+    ]
+   },
+   "supported": true
+  },
+  "100477": {
+   "card": {
+    "kind": "library",
+    "id": 100477,
+    "name": "Cryptic Mission",
+    "types": [
+     "Action"
+    ],
+    "clans": [],
+    "disciplines": [
+     "tha"
+    ],
+    "poolCost": null,
+    "bloodCost": null,
+    "cardText": "+1 stealth action.\n[tha] Ⓓ Burn 1 blood on a vampire, or do 1 unpreventable damage to any ally or retainer.\n[THA] As above, and the acting vampire gains 1 blood from the blood bank.",
+    "burnOption": false,
+    "image": "https://static.krcg.org/card/crypticmission.jpg",
+    "sets": [
+     "Jyhad",
+     "Vampire: The Eternal Struggle",
+     "Sabbat",
+     "Camarilla Edition",
+     "Black Hand"
     ]
    },
    "supported": true
@@ -8480,6 +8507,31 @@
     "image": "https://static.krcg.org/card/indomitability.jpg",
     "sets": [
      "Fifth Edition (Companion)"
+    ]
+   },
+   "supported": true
+  },
+  "100979": {
+   "card": {
+    "kind": "library",
+    "id": 100979,
+    "name": "Infernal Pact",
+    "types": [
+     "Master"
+    ],
+    "clans": [
+     "Tremere antitribu"
+    ],
+    "disciplines": [],
+    "poolCost": 1,
+    "bloodCost": null,
+    "cardText": "Unique master.\nPut this card on a Tremere antitribu you control and choose a Discipline. The vampire with this card can play cards that require that Discipline as though he or she has the superior version of that Discipline.",
+    "burnOption": false,
+    "image": "https://static.krcg.org/card/infernalpact.jpg",
+    "sets": [
+     "Sabbat",
+     "Black Hand",
+     "Third Edition"
     ]
    },
    "supported": true
@@ -23168,6 +23220,29 @@
    },
    "supported": false
   },
+  "200616": {
+   "card": {
+    "kind": "crypt",
+    "id": 200616,
+    "name": "Ian Forestal (G2)",
+    "clan": "Tremere antitribu",
+    "capacity": 8,
+    "group": 2,
+    "disciplines": {
+     "Aus": "superior",
+     "Dom": "superior",
+     "Tha": "superior"
+    },
+    "cardText": "Sabbat: Ian may play cards that require a Discipline as though he has the basic level of that Discipline. Each Master: Discipline card placed on him gives him the superior level of that Discipline.",
+    "advanced": false,
+    "image": "https://static.krcg.org/card/ianforestalg2.jpg",
+    "sets": [
+     "Sabbat",
+     "Black Hand"
+    ]
+   },
+   "supported": true
+  },
   "200657": {
    "card": {
     "kind": "crypt",
@@ -23797,6 +23872,29 @@
    },
    "supported": true
   },
+  "201182": {
+   "card": {
+    "kind": "crypt",
+    "id": 201182,
+    "name": "Reverend Blackwood (G2)",
+    "clan": "Tremere antitribu",
+    "capacity": 6,
+    "group": 2,
+    "disciplines": {
+     "Obf": "basic",
+     "Dom": "superior",
+     "Tha": "superior"
+    },
+    "cardText": "Sabbat bishop: Damaging strikes made by Reverend Blackwood that require Blood Sorcery [tha] inflict +1 damage.",
+    "advanced": false,
+    "image": "https://static.krcg.org/card/reverendblackwoodg2.jpg",
+    "sets": [
+     "Sabbat",
+     "Black Hand"
+    ]
+   },
+   "supported": true
+  },
   "201193": {
    "card": {
     "kind": "crypt",
@@ -24003,6 +24101,29 @@
      "Keepers of Tradition Reprint",
      "Keepers of Tradition",
      "First Blood"
+    ]
+   },
+   "supported": true
+  },
+  "201418": {
+   "card": {
+    "kind": "crypt",
+    "id": 201418,
+    "name": "Uta Kovacs (G4)",
+    "clan": "Tremere antitribu",
+    "capacity": 8,
+    "group": 4,
+    "disciplines": {
+     "Ser": "basic",
+     "Aus": "superior",
+     "Dom": "superior",
+     "Tha": "superior"
+    },
+    "cardText": "Sabbat: Uta can enter combat with a minion controlled by another Methuselah as a Ⓓ action. Cards that require Blood Sorcery [tha] cost her 1 less blood.",
+    "advanced": false,
+    "image": "https://static.krcg.org/card/utakovacsg4.jpg",
+    "sets": [
+     "Third Edition"
     ]
    },
    "supported": true

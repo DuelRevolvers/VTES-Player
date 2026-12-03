@@ -77,7 +77,9 @@ function allyInPlay(
     tags: stats?.tags ?? [],
   };
   m.attached.push(self);
-  if (stats?.disciplines) m.disciplines = { ...stats.disciplines };
+  // As the reducer does: "as a vampire" is a permission, not a Discipline
+  // (docs/tremere-antitribu-design.md §6.3).
+  if (stats?.disciplines) m.playsAsVampire = { ...stats.disciplines };
   seatOf(state, seat).minions.push(m);
   return m;
 }
@@ -223,8 +225,10 @@ describe("The Vozhd of Juiz de Fora (102364)", () => {
   it("PLAYS CARDS AS A VAMPIRE: it is offered an [ani] combat card", () => {
     const state = threeSeatGame();
     const vz = allyInPlay(state, "Alice", "VZ", "The Vozhd of Juiz de Fora", 5, 4);
-    // p. 11: the whole rule is these levels on the ally's MinionState.
-    expect(vz.disciplines).toEqual({ ani: "basic" });
+    // p. 11: the levels sit on the ally's MinionState as playsAsVampire —
+    // "plays as though", never "has" (tremere-antitribu-design.md §6.1).
+    expect(vz.playsAsVampire).toEqual({ ani: "basic" });
+    expect(vz.disciplines).toEqual({});
     seatOf(state, "Alice").hand.push({ id: "cc", name: "Carrion Crows" });
     const engine = new VtesEngine(state, testRegistry);
     const rush = optionIds(engine).find((o) => o.includes(":VZ:W"))!;

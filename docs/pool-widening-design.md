@@ -1006,6 +1006,27 @@ than the 1,130 in the table above; the difference is 3 Conviction cards
 a slightly different discipline test. Re-derive it rather than trusting
 either number.
 
+### Wave 128 — plays as though (2 library, 3 crypt), 2026-12-02, 0.11.94
+
+`docs/tremere-antitribu-design.md` §6.6–§6.7, Bundle B's second wave.
+Ian Forestal (G2), Infernal Pact, Uta Kovacs (G4), Reverend Blackwood
+(G2) and Cryptic Mission. No clan opening. Library 963, crypt 288, total
+1,251. Tremere antitribu (Black Hand) goes from 79% to 88%.
+
+- **New mechanics:** one "plays as though" predicate, `asThoughGrants`,
+  read only by `disciplineOk` (four rulings, §6.6); an ally's
+  "plays as a vampire" levels moved out of `m.disciplines` into
+  `playsAsVampire`; a Discipline chosen as a card enters play;
+  `actionBurnBloodOrDamage`; a standing strike bonus per Discipline; Master:
+  Discipline cards turned superior; the Deck Builder's as-though scope.
+- **Defects found:** retainers carried no "retainer" tag, so two cards that
+  read it were broken in play; `burnerOf` compared a seat id with a minion
+  id, so Young Bloods never paid; three test helpers put ally Disciplines
+  where the bug would have been invisible.
+- **The "ready" audit** (owner ruling: ready only where printed) changed
+  about 40 sites, from attach targets to Khin Aye's hand size, and added a
+  structural test over every attach spec (§6.7).
+
 ### Wave 127 — mage and demon allies (5 library, 1 crypt), 2026-12-02, 0.11.93
 
 `docs/tremere-antitribu-design.md` §4, the first wave of Bundle B.

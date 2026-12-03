@@ -16,7 +16,7 @@
  */
 
 import type { CatalogCard, CatalogFile, CatalogStatus } from "../cards/catalog.ts";
-import { disciplineName, VIRTUE_CODES } from "../cards/catalog.ts";
+import { DISCIPLINE_NAMES, disciplineName, VIRTUE_CODES } from "../cards/catalog.ts";
 import { scanUrl } from "./localcards.ts";
 import { disciplineLabel } from "./discicons.ts";
 import { NARROW_THEMES, THEME_IDS, type ThemeId } from "./deckthemes.ts";
@@ -223,10 +223,36 @@ export function asScope(lists: {
   };
 }
 
-/** The scope a set of crypt cards provides. */
-export function scopeOf(crypt: CatalogCard[]): CryptScope {
+/**
+ * Who in this deck plays Discipline cards they do not have: Ian Forestal
+ * (any, at basic) in the crypt, or Infernal Pact in the library with a
+ * vampire of its clan to go on (one chosen, at superior — so any could be
+ * chosen). `null` when nobody does. docs/tremere-antitribu-design.md §6.6
+ */
+export function asThoughCover(
+  crypt: CatalogCard[],
+  library: CatalogCard[],
+): { level: "basic" | "superior"; who: string } | null {
+  const pact = library.find(
+    (c) => c.asThough?.onClan && crypt.some((v) => v.clans.includes(c.asThough!.onClan!)),
+  );
+  if (pact) return { level: pact.asThough!.level, who: pact.name };
+  const vamp = crypt.find((c) => c.asThough);
+  return vamp ? { level: vamp.asThough!.level, who: vamp.name } : null;
+}
+
+/** Every Discipline code KRCG uses — everything that is not a virtue. */
+const ALL_DISCIPLINE_CODES = Object.keys(DISCIPLINE_NAMES).filter((c) => !VIRTUE_CODES.includes(c));
+
+/** The scope a set of crypt cards provides — plus every Discipline when
+ *  someone in the deck can play any of them as though (§6.6). */
+export function scopeOf(crypt: CatalogCard[], library: CatalogCard[] = []): CryptScope {
+  const asThough = asThoughCover(crypt, library) !== null;
   return {
-    disciplines: new Set(crypt.flatMap((c) => c.disciplines)),
+    disciplines: new Set([
+      ...crypt.flatMap((c) => c.disciplines),
+      ...(asThough ? ALL_DISCIPLINE_CODES : []),
+    ]),
     clans: new Set(crypt.flatMap((c) => c.clans)),
     // A vampire's sect is a single value, and some legacy vampires print
     // none at all.
@@ -444,8 +470,14 @@ export function searchCards(
     // coming.
     if (q.withinCrypt !== null && !withinScope(c, asScope(q.withinCrypt))) return false;
     // The mirror of the scope: it hides VAMPIRES, never library cards,
-    // and an empty list hides nothing (§20.3).
-    if (q.vampiresFor?.length && c.kind === "crypt" && !q.vampiresFor.some((d) => c.disciplines.includes(d))) {
+    // and an empty list hides nothing (§20.3). A vampire who plays any
+    // Discipline's cards as though (Ian Forestal) can play them all (§6.6).
+    if (
+      q.vampiresFor?.length &&
+      c.kind === "crypt" &&
+      !c.asThough &&
+      !q.vampiresFor.some((d) => c.disciplines.includes(d))
+    ) {
       return false;
     }
 

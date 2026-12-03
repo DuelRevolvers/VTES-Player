@@ -332,10 +332,18 @@ function counterOverlay(n: number | undefined): string {
 
 function disciplineList(m: MinionState): string {
   const entries = Object.entries(m.disciplines);
-  if (entries.length === 0) return `<span class="dim">no disciplines</span>`;
-  return entries
-    .map(([d, lvl]) => `<span class="disc ${lvl}">${esc(d)}${lvl === "superior" ? "◆" : "▪"}</span>`)
-    .join(" ");
+  // An ally's "as a vampire" levels are not Disciplines it has
+  // [LSJ 19980303], so they are drawn apart and labelled
+  // (docs/tremere-antitribu-design.md §6.3).
+  const asVampire = Object.entries(m.playsAsVampire ?? {});
+  const chip = ([d, lvl]: [string, string]): string =>
+    `<span class="disc ${lvl}">${esc(d)}${lvl === "superior" ? "◆" : "▪"}</span>`;
+  const playsAs =
+    asVampire.length > 0
+      ? `<span class="dim">plays as a vampire:</span> ${asVampire.map(chip).join(" ")}`
+      : "";
+  if (entries.length === 0) return playsAs || `<span class="dim">no disciplines</span>`;
+  return [entries.map(chip).join(" "), playsAs].filter(Boolean).join(" ");
 }
 
 /**

@@ -1325,10 +1325,13 @@ export class VtesEngine implements EngineOps {
           locked: false,
           awake: false,
           inTorpor: false,
-          // Normally none. "Plays cards requiring basic Animalism as a
-          // vampire" (p. 11) is exactly these levels: every enumerator
-          // picks its player with `disciplinesOf`, not `kind`.
-          disciplines: ev.disciplines ?? {},
+          // An ally HAS no Disciplines. "Plays cards requiring basic
+          // Animalism as a vampire" (p. 11) is a play permission, read by
+          // `asThoughGrants` alone: "they do not actually have those
+          // Disciplines" [LSJ 19980303]
+          // (docs/tremere-antitribu-design.md §6.3).
+          disciplines: {},
+          ...(ev.disciplines ? { playsAsVampire: ev.disciplines } : {}),
           bledThisTurn: false,
           calledPoliticalThisTurn: false,
           title: null, // only vampires hold the p. 28 titles
@@ -3286,7 +3289,8 @@ export class VtesEngine implements EngineOps {
           continue;
         }
         const m = findMinion(this.state, pt.minion);
-        if (m && isReady(m) && !m.locked) this.emit({ type: "MinionLocked", minion: m.id });
+        // "lock that vampire" — no "ready" (tremere-antitribu §6.7).
+        if (m && !m.locked) this.emit({ type: "MinionLocked", minion: m.id });
       } else if (pt.kind === "burnVotedForOnPass") {
         // "…any OTHER Methuselahs who cast votes or ballots in favor of the
         // referendum burn 1 pool when the votes are tallied" (Treachery
@@ -5555,6 +5559,14 @@ export class VtesEngine implements EngineOps {
     // [RTR 19970630]. docs/commons-design.md §3.1
     for (const b of cf.disciplineStrikeBonus?.[from] ?? []) {
       if (strike.disciplines?.includes(b.discipline)) amount += b.amount;
+    }
+    // The same sentence printed on a VAMPIRE, so standing rather than
+    // per-combat (Reverend Blackwood). Same loop, so the two cannot read
+    // "require" differently. docs/tremere-antitribu-design.md §6.1
+    const standing = findMinion(this.state, from === "acting" ? cf.acting : cf.opposing);
+    for (const p of standing?.attached ?? []) {
+      const b = p.statics.strikeBonusForDiscipline;
+      if (b && strike.disciplines?.includes(b.discipline)) amount += b.amount;
     }
     // AMMO, read here rather than stamped on the Strike when it was
     // loaded: "for the remainder of this combat" reaches strikes that
@@ -10407,7 +10419,8 @@ export class VtesEngine implements EngineOps {
     for (const p of af.blockPenalties) {
       if (af.blockedBy === p.minion) continue;
       const m = findMinion(this.state, p.minion);
-      if (!m || !isReady(m)) continue;
+      // No "ready" printed (tremere-antitribu §6.7).
+      if (!m) continue;
       if (p.kind === "lock") {
         this.emit({ type: "MinionLocked", minion: p.minion });
       } else {
@@ -10729,7 +10742,7 @@ export class VtesEngine implements EngineOps {
     // passes" (Under the Skin superior) — recorded at the tally, due now.
     for (const id of af.lockAtEndOfAction ?? []) {
       const m = findMinion(this.state, id);
-      if (m && isReady(m) && !m.locked) this.emit({ type: "MinionLocked", minion: id });
+      if (m && !m.locked) this.emit({ type: "MinionLocked", minion: id });
     }
     // "Do not replace until after this action" comes due now.
     for (const seatId of af.drawAfter) this.drawToReplace(seatId);
@@ -11134,7 +11147,8 @@ export class VtesEngine implements EngineOps {
         // from. It does NOT consume the discard phase action: the card does
         // not say "discard phase action" (docs/last-buildable-design.md §1).
         for (const m of getSeat(this.state, tf.seat).minions) {
-          if (!m.discardPhaseUnlock || !m.locked || !isReady(m) || m.blood < 1) continue;
+          // No "ready" printed (tremere-antitribu §6.7).
+          if (!m.discardPhaseUnlock || !m.locked || m.blood < 1) continue;
           options.push({
             id: `unlock:discard:${m.id}`,
             kind: "burnForUnlock",
@@ -11456,7 +11470,8 @@ export class VtesEngine implements EngineOps {
     // her own text defers to it. Derived on every read: the locked minion
     // that compels her can unlock, and then she is free again.
     // docs/crypt-wave-7.md §2
-    const controlsLocked = seat.minions.some((m) => isReady(m) && m.locked);
+    // "a locked minion" — torpid ones count (tremere-antitribu §6.7).
+    const controlsLocked = seat.minions.some((m) => m.locked);
     // A bleed goes at the prey unless something redirects it later
     // (p. 21), so that is the target its value is computed against.
     const preySeat = preyOf(this.state, tf.seat);

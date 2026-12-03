@@ -177,6 +177,13 @@ export function disciplinesOf(m: MinionState): Record<string, DisciplineLevel> {
   const boosts = m.attached.flatMap((p) =>
     p.statics.disciplineBoost ? [p.statics.disciplineBoost] : [],
   );
+  // "Each Master: Discipline card placed on him gives him the SUPERIOR
+  // level of that Discipline" (Ian Forestal). `disciplineBoost` is only
+  // ever a Master: Discipline card's, so each one is a superior grant here.
+  // Copied BEFORE the Vial's boost joins the list below: that is equipment.
+  const masterSuperior = m.attached.some((p) => p.statics.masterDisciplinesSuperior)
+    ? [...boosts]
+    : [];
   // The same +1 level, bought with a card that is now burnt, so it sits on
   // the minion until the controller's unlock sweep clears it
   // (docs/burn-the-equipment-design.md §3).
@@ -192,11 +199,51 @@ export function disciplinesOf(m: MinionState): Record<string, DisciplineLevel> {
   for (const d of boosts) {
     out[d] = out[d] === undefined ? "basic" : "superior";
   }
+  for (const d of masterSuperior) out[d] = "superior";
   // Grants apply AFTER boosts and as a floor: "+1 level" on top of a
   // granted superior has nowhere to go, and a printed superior is never
   // pushed down to a granted basic.
   for (const g of grants) {
     if (out[g.discipline] !== "superior") out[g.discipline] = g.level;
+  }
+  return out;
+}
+
+/** One "plays as though" effect: the Disciplines it covers ("any" for
+ *  Ian Forestal) and the level it plays them at. */
+export interface AsThoughGrant {
+  disciplines: string[] | "any";
+  level: DisciplineLevel;
+}
+
+/**
+ * Every effect that lets a minion PLAY cards requiring a Discipline it
+ * does not have: an ally's "as a vampire" (p. 11), Ian Forestal's "as
+ * though he has the basic level", Infernal Pact's chosen Discipline "as
+ * though … superior". None of them gives the Discipline [LSJ 19980303],
+ * so this is NOT folded into `disciplinesOf`, and the play gate
+ * (`disciplineOk` in compile.ts) is its only reader — which is what keeps
+ * a "vampire with Discipline X" filter from seeing them.
+ * docs/tremere-antitribu-design.md §6.3
+ */
+export function asThoughGrants(m: MinionState): AsThoughGrant[] {
+  const out: AsThoughGrant[] = [];
+  // One effect, however many Disciplines it lists: Talaq's "basic Quietus
+  // or basic Blood Sorcery" is one grant [LSJ 20011217].
+  if (m.playsAsVampire) {
+    const ds = Object.keys(m.playsAsVampire);
+    if (ds.length > 0) {
+      const sup = ds.every((d) => m.playsAsVampire![d] === "superior");
+      out.push({ disciplines: ds, level: sup ? "superior" : "basic" });
+    }
+  }
+  for (const p of m.attached) {
+    const any = p.statics.playsAnyDisciplineAsThough;
+    if (any) out.push({ disciplines: "any", level: any });
+    const chosen = p.statics.playsChosenDisciplineAsThough;
+    if (chosen && p.chosenDiscipline) {
+      out.push({ disciplines: [p.chosenDiscipline], level: chosen });
+    }
   }
   return out;
 }
@@ -365,7 +412,7 @@ function bleedOf(
     // no condition at all. The gate in `minionPhaseOptions` reads the
     // board before she locks and so agrees by construction.
     const controlsLocked = getSeat(state, acting.controller).minions.some(
-      (m) => m.id !== acting.id && isReady(m) && m.locked,
+      (m) => m.id !== acting.id && m.locked,
     );
     for (const p of acting.attached) {
       const mb = p.statics.mustBleed;
@@ -494,8 +541,9 @@ export function handSizeOf(state: GameState, seatId: SeatId): number {
   // the predator's ready minions to yours). Asked with no action, so a
   // static carrying an action condition correctly contributes nothing
   // (docs/crypt-wave-1.md §2).
+  // "While ready" is the card's own condition (`whileReady`), not this
+  // loop's: Khin Aye prints none, and works in torpor (§6.7).
   for (const m of getSeat(state, seatId).minions) {
-    if (!isReady(m)) continue;
     size += conditionalStaticNoAction(state, m, "handSize");
   }
   // "While the employer is in combat, the opposing minion's controller
@@ -1091,6 +1139,7 @@ export function conditionalStaticNoAction(
   let total = 0;
   for (const c of conditionalsOn(state, minion)) {
     if (c[field] === undefined) continue;
+    if (c.whileReady && !isReady(minion)) continue;
     if (conditionHolds(c, null, minion, state)) total += c[field]!;
   }
   return total;

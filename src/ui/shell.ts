@@ -72,6 +72,7 @@ import {
   cardDetailMarkup,
   DEFAULT_PAGE_SIZE,
   builderDefaultQuery,
+  asThoughCover,
   emptyQuery,
   facetsOf,
   hiddenCounts,
@@ -2403,7 +2404,13 @@ export class Shell {
             : group(crypt.map((r) => line(r.card, r.copies)).join(""))
         }
         <div class="dbsection big">Library <span class="dim">(${counts.library})</span></div>
-        ${this.libraryDisciplineLine(disc)}
+        ${this.libraryDisciplineLine(
+          disc,
+          asThoughCover(
+            crypt.map((r) => r.card),
+            library.map((r) => r.card),
+          ),
+        )}
         ${library.length === 0 ? `<p class="note dim">No library cards yet.</p>` : sections}
       </div>`;
   }
@@ -2428,13 +2435,28 @@ export class Shell {
    * with a basic effect and with a superior one, each marked by what the
    * crypt can do with it, and a fold-out table of both sides (§20.5).
    */
-  private libraryDisciplineLine(disc: DisciplineCounts[]): string {
+  private libraryDisciplineLine(
+    disc: DisciplineCounts[],
+    /** Ian Forestal or Infernal Pact in this deck (§6.6). */
+    asThough: ReturnType<typeof asThoughCover> = null,
+  ): string {
     const used = disc.filter((c) => c.libBasic + c.libSup > 0);
     if (used.length === 0) return "";
     const name = (c: DisciplineCounts): string => disciplineName(c.discipline);
     const state = (c: DisciplineCounts): { cls: string; says: string } => {
       const vamps = c.cryptBasic + c.cryptSup;
+      // NOT "has": they play the cards without having the Discipline
+      // [LSJ 19980303], so the sentence says so.
+      const asThoughSays = (): string =>
+        `${asThough!.who} lets a vampire play these cards as though at ${asThough!.level}.`;
+      if (vamps === 0 && asThough) {
+        const short = c.libSup > 0 && asThough.level === "basic";
+        return { cls: short ? "nosup" : "ok", says: `No vampire in your crypt has ${name(c)}. ${asThoughSays()}` };
+      }
       if (vamps === 0) return { cls: "none", says: `No vampire in your crypt has ${name(c)}.` };
+      if (c.libSup > 0 && c.cryptSup === 0 && asThough?.level === "superior") {
+        return { cls: "ok", says: `No vampire has superior ${name(c)}. ${asThoughSays()}` };
+      }
       if (c.libSup > 0 && c.cryptSup === 0) {
         return {
           cls: "nosup",

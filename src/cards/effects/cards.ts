@@ -7,7 +7,7 @@
  */
 
 import type { ActionFrame, CardHandler, CardInstanceId, CardPlayFrame, ChoiceFrame, ConditionalStatic, MinionId, EngineOps, GameState, HandlerRegistry, LegalOption, MinionState, PermanentInPlay, PermanentStatics, PlayContext, PlayCostCardType, SeatId, VampireTitle } from "../../engine/index.ts";
-import { barsFrenzyCards, cannotDiablerize, blockEligibleSeats, blockWouldSucceed, bleedAnnounceTax, bleedBarred, canReact, mayAttemptBlock, canAct, isMinionCardPlay, playCostFor, canGainBlood, capacityOf, CITY_TITLES, disciplinesOf, handSizeOf, minionHasTag, currentBleed, currentIntercept, currentStealth, findMinion, getMinion, getSeat, hasVoice, isReady, maneuverBarred, playOptionId, predatorOf, preyOf, referendumOpenToPlay, untargetableBy, vampireMayVote, vampireVotes, equipmentMovable } from "../../engine/index.ts";
+import { barsFrenzyCards, cannotDiablerize, blockEligibleSeats, blockWouldSucceed, bleedAnnounceTax, bleedBarred, canReact, mayAttemptBlock, canAct, isMinionCardPlay, playCostFor, canGainBlood, capacityOf, CITY_TITLES, disciplinesOf, handSizeOf, minionHasTag, currentBleed, currentIntercept, currentStealth, findMinion, getMinion, getSeat, hasVoice, isReady, maneuverBarred, playOptionId, predatorOf, preyOf, referendumOpenToPlay, untargetableBy, vampireMayVote, vampireVotes, equipmentMovable, ALL_DISCIPLINES } from "../../engine/index.ts";
 import {
   allocToParams,
   applyReferendumRiders,
@@ -5915,6 +5915,30 @@ export const cardSpecs: CardSpec[] = [
     modes: [{ level: "basic", discipline: null, effects: [] }],
   },
   {
+    // "Unique master.
+    //  Put this card on a Tremere antitribu you control and choose a
+    //  Discipline. The vampire with this card can play cards that require
+    //  that Discipline as though he or she has the superior version of
+    //  that Discipline."
+    // The choice is asked as it enters play (the bespoke handler below);
+    // the static reads it back off `entry.chosenDiscipline`.
+    // docs/tremere-antitribu-design.md §6.3
+    krcgId: 100979,
+    name: "Infernal Pact",
+    cardType: "master",
+    bloodCost: 0,
+    poolCost: 1,
+    unique: true,
+    permanent: {
+      where: "bearer",
+      statics: { playsChosenDisciplineAsThough: "superior" },
+      tags: [],
+      attach: { scope: "own", kind: "vampire", clan: "Tremere antitribu" },
+    },
+    usable: [],
+    modes: [{ level: "basic", discipline: null, effects: [] }],
+  },
+  {
     // "[for] [ACTION] +1 stealth action. Add 3 blood or life to a minion,
     //  not to exceed their starting life.
     //  [for] [COMBAT] Prevent all damage from the opposing minion's strike.
@@ -7227,7 +7251,7 @@ export const cardSpecs: CardSpec[] = [
       tags: ["Haven Uncovered"],
       // "A ready vampire" — anyone's; it stays controlled by its player
       // (p. 16), so the rush it grants is directed at that player.
-      attach: { scope: "any", kind: "vampire" },
+      attach: { scope: "any", kind: "vampire", readyOnly: true },
       rushGrant: { who: { scope: "any" }, target: { scope: "bearer" }, stealth: 1 },
       vulnerableTo: { who: { bearerOnly: true }, stealth: 1 },
     },
@@ -7375,7 +7399,7 @@ export const cardSpecs: CardSpec[] = [
       where: "bearer",
       statics: {},
       tags: ["Contract", "contract"],
-      attach: { scope: "any" },
+      attach: { scope: "any", readyOnly: true },
       rushGrant: {
         who: { scope: "chosen" },
         target: { scope: "bearer" },
@@ -8100,7 +8124,7 @@ export const cardSpecs: CardSpec[] = [
         cannotPlayCardTypes: ["ally", "retainer"],
       },
       tags: ["Depravity"],
-      attach: { scope: "own", kind: "vampire" },
+      attach: { scope: "own", kind: "vampire", readyOnly: true },
     },
     usable: [],
     modes: [{ level: "basic", discipline: null, effects: [] }],
@@ -8124,7 +8148,7 @@ export const cardSpecs: CardSpec[] = [
         ],
       },
       tags: ["Guardian Angel"],
-      attach: { scope: "own", kind: "vampire" },
+      attach: { scope: "own", kind: "vampire", readyOnly: true },
     },
     usable: [],
     modes: [{ level: "basic", discipline: null, effects: [] }],
@@ -8337,7 +8361,7 @@ export const cardSpecs: CardSpec[] = [
         },
       },
       tags: ["Charisma"],
-      attach: { scope: "own", kind: "vampire" },
+      attach: { scope: "own", kind: "vampire", readyOnly: true },
     },
     usable: [],
     modes: [{ level: "basic", discipline: null, effects: [] }],
@@ -9608,7 +9632,7 @@ export const cardSpecs: CardSpec[] = [
       where: "bearer",
       statics: {},
       tags: ["archetype"],
-      attach: { scope: "own", kind: "vampire" },
+      attach: { scope: "own", kind: "vampire", readyOnly: true },
       exclusiveKey: "archetype",
     },
     usable: [],
@@ -12117,7 +12141,7 @@ export const cardSpecs: CardSpec[] = [
       tags: ["Bounty"],
       // "Any ready vampire" — anyone's, your own included; it stays the
       // player's card (p. 16).
-      attach: { scope: "any", kind: "vampire" },
+      attach: { scope: "any", kind: "vampire", readyOnly: true },
       bloodStore: { start: { perX: 1, plus: 1 }, burnWhenEmpty: true },
     },
     usable: [],
@@ -12565,7 +12589,7 @@ export const cardSpecs: CardSpec[] = [
       {
         level: "basic",
         discipline: null,
-        effects: [{ kind: "refAttachToChosen", who: { sect: "sabbat" } }],
+        effects: [{ kind: "refAttachToChosen", who: { sect: "sabbat", ready: true } }],
       },
     ],
   },
@@ -12600,7 +12624,7 @@ export const cardSpecs: CardSpec[] = [
       tags: ["The Hunt Club"],
       // "Put this card on ANY ready vampire" — including another
       // Methuselah's, and the card still answers to whoever played it (p. 16).
-      attach: { scope: "any", kind: "vampire" },
+      attach: { scope: "any", kind: "vampire", readyOnly: true },
     },
     usable: [],
     modes: [{ level: "basic", discipline: null, effects: [] }],
@@ -12798,6 +12822,39 @@ export const cardSpecs: CardSpec[] = [
         level: "superior",
         discipline: "pot",
         effects: [{ kind: "actionDamageMinion", amount: 2, directed: true }],
+      },
+    ],
+  },
+  {
+    // "+1 stealth action.
+    //  [tha] Ⓓ Burn 1 blood on a vampire, or do 1 unpreventable damage to
+    //  any ally or retainer.
+    //  [THA] As above, and the acting vampire gains 1 blood from the blood
+    //  bank."
+    // One target list of minions and retainers; a vampire in torpor is a
+    // target (no "ready"). docs/tremere-antitribu-design.md §6.1
+    krcgId: 100477,
+    name: "Cryptic Mission",
+    cardType: "action",
+    bloodCost: 0,
+    usable: [],
+    modes: [
+      {
+        level: "basic",
+        discipline: "tha",
+        effects: [
+          { kind: "actionStealth", amount: 1 },
+          { kind: "actionBurnBloodOrDamage", blood: 1, damage: 1 },
+        ],
+      },
+      {
+        level: "superior",
+        discipline: "tha",
+        effects: [
+          { kind: "actionStealth", amount: 1 },
+          { kind: "actionBurnBloodOrDamage", blood: 1, damage: 1 },
+          { kind: "actionGainBlood", amount: 1 },
+        ],
       },
     ],
   },
@@ -14099,7 +14156,7 @@ export const cardSpecs: CardSpec[] = [
       statics: {},
       tags: ["Servitor of Irad"],
       exclusiveKey: "Servitor of Irad",
-      attach: { scope: "own", kind: "vampire" },
+      attach: { scope: "own", kind: "vampire", readyOnly: true },
       gehennaDraw: { cards: 2, requiresBearerReady: true },
     },
     usable: [],
@@ -14245,7 +14302,7 @@ export const cardSpecs: CardSpec[] = [
       carryTransfer: {
         window: "master",
         lock: true,
-        who: { sect: "sabbat" },
+        who: { sect: "sabbat", ready: true },
         blood: 1,
         equipment: true,
       },
@@ -14272,7 +14329,7 @@ export const cardSpecs: CardSpec[] = [
       tags: ["The Spawning Pool", "location"],
       carryTransfer: {
         window: "unlock",
-        who: { clan: "Nosferatu" },
+        who: { clan: "Nosferatu", ready: true },
         blood: 1,
         toCard: true,
       },
@@ -14622,7 +14679,7 @@ export const cardSpecs: CardSpec[] = [
       where: "bearer",
       statics: { cannotBeBlockedBy: { clans: ["Toreador"] } },
       tags: ["Artistically Inept"],
-      attach: { scope: "any", kind: "vampire", clan: "Brujah" },
+      attach: { scope: "any", kind: "vampire", clan: "Brujah", readyOnly: true },
       // The counter-play is the clan the card shuts out, which is the
       // card's own joke and a real gate: a table with no Toreador cannot
       // remove it.
@@ -14867,7 +14924,7 @@ export const cardSpecs: CardSpec[] = [
       where: "bearer",
       statics: {},
       tags: ["Social Ladder"],
-      attach: { scope: "own", kind: "vampire" },
+      attach: { scope: "own", kind: "vampire", readyOnly: true },
       uncontrolled: { spendBearer: { olderOnly: true } },
     },
     usable: [],
@@ -15234,7 +15291,7 @@ export const cardSpecs: CardSpec[] = [
         discipline: null,
         // Younger than the CALLING vampire; with none at the table the
         // card cannot be called [LSJ 20100129].
-        effects: [{ kind: "refAttachToChosen", who: { younger: true } }],
+        effects: [{ kind: "refAttachToChosen", who: { younger: true, ready: true } }],
       },
     ],
   },
@@ -15487,7 +15544,7 @@ export const cardSpecs: CardSpec[] = [
         effects: [
           {
             kind: "refAttachToChosen",
-            who: { sect: "camarilla", notHoldingTag: "Alastor" },
+            who: { sect: "camarilla", notHoldingTag: "Alastor", ready: true },
             fetchEquipment: true,
           },
         ],
@@ -17865,7 +17922,7 @@ export const cardSpecs: CardSpec[] = [
       where: "bearer",
       statics: {},
       tags: ["Vast Wealth"],
-      attach: { scope: "own" },
+      attach: { scope: "own", readyOnly: true },
       searchEquipGrant: { stealth: 1, cardTypes: ["equipment"] },
     },
     usable: [],
@@ -18366,7 +18423,7 @@ export const cardSpecs: CardSpec[] = [
       tags: ["Fame"],
       // "a ready vampire" — anyone's; the card stays controlled by the
       // Methuselah who played it (p. 16).
-      attach: { scope: "any", kind: "vampire" },
+      attach: { scope: "any", kind: "vampire", readyOnly: true },
       leaveReadyDrain: { amount: 3, how: "torpor", bearerOnly: true },
       // "…that Methuselah burns 1 pool": EVERY Methuselah, the card's own
       // controller included (design §3).
@@ -19395,7 +19452,7 @@ export const cardSpecs: CardSpec[] = [
       where: "bearer",
       statics: { blockedPoolToll: { amount: 1 } },
       tags: [],
-      attach: { scope: "own", kind: "vampire", path: "Cathari" },
+      attach: { scope: "own", kind: "vampire", path: "Cathari", readyOnly: true },
       exclusiveKey: "Terrifying Visage",
     },
     usable: [],
@@ -20552,7 +20609,7 @@ export const cryptSpecs: CardSpec[] = [
   condCrypt(201747, "Damian (G6)", [
     { bleed: 1, controller: { controlsReadyTitle: ["cardinal"] } },
   ]),
-  condCrypt(201625, "Carmelita Neillson (G7)", [{ handSize: 1 }]),
+  condCrypt(201625, "Carmelita Neillson (G7)", [{ handSize: 1, whileReady: true }]),
   condCrypt(201760, "Khin Aye (G6)", [
     { handSize: 1, controller: { predatorHasMoreReadyMinions: true } },
   ]),
@@ -21137,6 +21194,32 @@ export const cryptSpecs: CardSpec[] = [
   cryptPerm(200116, "Antonio d'Erlette (G4)", {
     transferAbilities: { fetchAlly: { transfers: 4, tag: "mage" } },
   }),
+
+  // --- Wave 128 (docs/tremere-antitribu-design.md §6) ---
+  // "Sabbat: Ian may play cards that require a Discipline as though he has
+  // the basic level of that Discipline. Each Master: Discipline card placed
+  // on him gives him the superior level of that Discipline." The first is
+  // a play permission (`asThoughGrants`), never a Discipline
+  // [LSJ 19980303]; the second is a real level (`disciplinesOf`).
+  flatCrypt(200616, "Ian Forestal (G2)", {
+    playsAnyDisciplineAsThough: "basic",
+    masterDisciplinesSuperior: true,
+  }),
+  // "Sabbat: Uta can enter combat with a minion controlled by another
+  // Methuselah as a Ⓓ action. Cards that require Blood Sorcery [tha] cost
+  // her 1 less blood." Gustaphe's rush and Ragnar's discount.
+  rushCrypt(
+    201418,
+    "Uta Kovacs (G4)",
+    { targets: "minion", othersOnly: true },
+    { playCostMod: { amount: -1, pays: "blood", requiresDiscipline: ["tha"], minions: "bearer" } },
+  ),
+  // "Sabbat bishop: Damaging strikes made by Reverend Blackwood that
+  // require Blood Sorcery [tha] inflict +1 damage." Increased Strength's
+  // sentence, standing.
+  flatCrypt(201182, "Reverend Blackwood (G2)", {
+    strikeBonusForDiscipline: { discipline: "tha", amount: 1 },
+  }),
 ];
 
 /** A crypt card whose whole ability is unconditional statics. */
@@ -21549,7 +21632,8 @@ const anarchTroublemaker: CardHandler = {
     const out: LegalOption[] = [];
     // "…lock up to two vampires they control": one option per unordered
     // choice of 1 or 2, the `combinations` shape.
-    const lockable = prey.minions.filter((m) => m.kind === "vampire" && !m.locked && isReady(m));
+    // No "ready" printed (§6.7).
+    const lockable = prey.minions.filter((m) => m.kind === "vampire" && !m.locked);
     for (const m of lockable) {
       out.push({
         id: `ability:${this.name}:${entry.card.id}:lock:${m.id}`,
@@ -24102,6 +24186,38 @@ const clubZombie: CardHandler = {
  * is offered, so a location stolen later still answers to it once won back.
  * docs/master-intercept-design.md §4
  */
+/**
+ * Infernal Pact (100979) — the compiled master (unique, on a Tremere
+ * antitribu you control) plus "choose a Discipline", asked as it enters
+ * play and recorded as `entry.chosenDiscipline`, which `asThoughGrants`
+ * reads. Every Discipline in the game is offered, pool or not (owner
+ * ruling 2026-12-02). docs/tremere-antitribu-design.md §6.3, §6.5
+ */
+const infernalPactCompiled = compileSpec(specByName("Infernal Pact"));
+const infernalPact: CardHandler = {
+  ...infernalPactCompiled,
+  onEnterPlay(entry, owner, ops) {
+    infernalPactCompiled.onEnterPlay?.(entry, owner, ops);
+    const seat = entry.controller ?? owner.seat;
+    ops.raiseChoice({ seat, cardName: "Infernal Pact", cardId: entry.card.id, key: "discipline" });
+  },
+  choiceOptions(frame) {
+    return ALL_DISCIPLINES.map((d) => ({
+      id: `choice:Infernal Pact:${frame.cardId}:discipline:${d}`,
+      kind: "answerChoice" as const,
+      label: `Infernal Pact: play ${d} cards as though superior`,
+      params: { discipline: d },
+    }));
+  },
+  applyChoice(frame, choice, ops) {
+    const d = choice.params["discipline"];
+    const entry = ops.state.seats
+      .flatMap((s) => s.minions.flatMap((m) => m.attached))
+      .find((p) => p.card.id === frame.cardId);
+    if (entry && d) entry.chosenDiscipline = d;
+  },
+};
+
 const guardDutyCompiled = compileSpec(specByName("Guard Duty"));
 const guardDuty: CardHandler = {
   ...guardDutyCompiled,
@@ -25346,7 +25462,9 @@ function titleGrant(opts: {
       const target = frame.terms["target"];
       const cardId = frame.cardInstanceId;
       const m = target ? findMinion(ops.state, target) : null;
-      if (!m || !isReady(m) || !cardId) {
+      // The chosen vampire must still qualify: `eligible` is the card's own
+      // clause, "ready" only where it prints it (the Justicars) (§6.7).
+      if (!m || !opts.eligible(m) || !cardId) {
         // No valid target (none chosen, or it left play): burn the held card.
         if (cardId) ops.emit({ type: "CardBurned", cardId, name: opts.name });
         return;
@@ -25381,7 +25499,7 @@ function titleGrant(opts: {
 const investiture: CardHandler = titleGrant({
   name: "Investiture",
   title: "priscus",
-  // "Choose a Sabbat vampire" — ready is re-checked when the title lands.
+  // "Choose a Sabbat vampire" — no "ready" (§6.7).
   eligible: (m) => m.sect === "sabbat",
   voteBonusTitle: "cardinal",
   banSect: "camarilla",
@@ -25404,7 +25522,8 @@ const JUSTICAR_HANDLERS: CardHandler[] = JUSTICAR_CLANS.map(([, clan, camarillaO
 const cardinalBenediction = titleGrant({
   name: "Cardinal Benediction",
   title: "cardinal",
-  eligible: (m) => isReady(m) && m.sect === "sabbat" && m.capacity >= 7,
+  // "Choose a Sabbat vampire with capacity 7 or more" — no "ready" (§6.7).
+  eligible: (m) => m.sect === "sabbat" && m.capacity >= 7,
   restrictSect: "sabbat", // "non-Sabbat vampires cannot cast votes or ballots"
 });
 
@@ -26354,11 +26473,12 @@ const brujahDebate: CardHandler = {
   },
 };
 
-/** The unlocked ready Brujah of highest capacity a seat controls — the
- *  candidates for Brujah Debate's forced lock ("one of the oldest"). */
+/** The unlocked Brujah of highest capacity a seat controls — the candidates
+ *  for Brujah Debate's forced lock ("one of the oldest"). No "ready" printed,
+ *  so a torpid Brujah counts (§6.7). */
 function oldestBrujah(state: GameState, seat: SeatId): MinionState[] {
   const brujah = getSeat(state, seat).minions.filter(
-    (m) => m.kind === "vampire" && m.clan === "Brujah" && isReady(m) && !m.locked,
+    (m) => m.kind === "vampire" && m.clan === "Brujah" && !m.locked,
   );
   if (brujah.length === 0) return [];
   const oldest = Math.max(...brujah.map((m) => m.capacity));
@@ -26587,9 +26707,10 @@ const theRack: CardHandler = {
     if (ctx.window !== "turn.unlock" || ctx.seat !== owner.seat) return [];
     if (ctx.turnSeat !== owner.seat || entry.usedThisPhase) return [];
     const chosen = entry.chosen ? findMinion(ctx.state, entry.chosen) : null;
-    // Only the chosen vampire, and only while it is still this seat's and
-    // in the ready region.
-    if (!chosen || chosen.controller !== owner.seat || !isReady(chosen)) return [];
+    // Only the chosen vampire, and only while it is still this seat's. It
+    // was chosen READY; the gain prints no "ready", so torpor does not stop
+    // it (§6.7).
+    if (!chosen || chosen.controller !== owner.seat) return [];
     return [
       {
         id: `ability:The Rack:${entry.card.id}:${chosen.id}`,
@@ -27305,7 +27426,8 @@ const wasserschloss: CardHandler = {
     // given turn" (p. 51). The offer was unlatched until 2026-09-02.
     if (ctx.window === "turn.master" && !entry.usedThisPhase) {
       for (const m of getSeat(ctx.state, owner.seat).minions) {
-        if (m.kind === "vampire" && m.clan === "Tremere" && isReady(m) && m.blood >= 1) {
+        // "a Tremere you control" — no "ready" (§6.7).
+        if (m.kind === "vampire" && m.clan === "Tremere" && m.blood >= 1) {
           opts.push({
             id: `ability:Wasserschloss Anif, Austria:${entry.card.id}:feed:${m.id}`,
             kind: "useAbility",
@@ -27557,8 +27679,8 @@ const priorityContract: CardHandler = {
     const prey = getSeat(ctx.state, preyOf(ctx.state, ctx.seat));
     const options: LegalOption[] = [];
     for (const a of assamites) {
+      // "a minion controlled by your prey" — no "ready" (§6.7).
       for (const t of prey.minions) {
-        if (!isReady(t)) continue;
         options.push({
           id: `play:Priority Contract:-:-:${a.id}:${t.id}:${card.id}`,
           kind: "playCard",
@@ -29656,6 +29778,7 @@ export function buildHandlerRegistry(): HandlerRegistry {
     warningSirens,
     clubZombie,
     guardDuty,
+    infernalPact,
     masqueradeEndangered,
     xtcLacedBlood,
     taintedVitae,

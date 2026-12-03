@@ -95,9 +95,11 @@ describe("Anarch Salon (100056)", () => {
     // …but Bob, with TWO Anarchs, gains ONE pool. That is the whole point.
     expect(seatOf(state, "Bob").pool).toBe(pools["Bob"]! + 1);
     expect(seatOf(state, "Alice").pool).toBe(pools["Alice"]! + 1);
-    // Carol's Anarch is in torpor: no blood, and no pool for her.
+    // Carol's Anarch is in torpor: no blood ("each READY Anarch"), but she
+    // still controls an Anarch, so she gains the pool — the pool half
+    // prints no "ready" (tremere-antitribu-design.md §6.7).
     expect(find(state, "N").blood).toBe(1);
-    expect(seatOf(state, "Carol").pool).toBe(pools["Carol"]!);
+    expect(seatOf(state, "Carol").pool).toBe(pools["Carol"]! + 1);
   });
 });
 

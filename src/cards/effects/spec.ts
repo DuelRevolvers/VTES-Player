@@ -1920,6 +1920,10 @@ export type EffectPrimitive =
         younger?: boolean;
         sameSectAsCaller?: boolean;
         notHoldingTag?: string;
+        /** "Choose a READY …" — printed (Sabbat Priest, Warrant,
+         *  Alastor). Without it a vampire in torpor may be chosen
+         *  (docs/tremere-antitribu-design.md §6.7). */
+        ready?: boolean;
       };
       /** "…put this card on the chosen vampire AND UNLOCK THIS ACTING
        *  VAMPIRE" (Scourge) — on a pass only. */
@@ -2225,6 +2229,13 @@ export type EffectPrimitive =
    *  environmental damage, so there is no prevention window to open and no
    *  combat. §4 */
   | { kind: "actionDamageMinion"; amount: number; directed: boolean }
+  /** "Ⓓ Burn 1 blood on a vampire, or do 1 unpreventable damage to any
+   *  ally or retainer" (Cryptic Mission) — ONE target list of minions and
+   *  retainers. A retainer is a card in play, so it rides as
+   *  `targetPermanent`; the rest as `targetMinion`. A vampire in torpor
+   *  is a target (no "ready", §6.2); a vampire with no blood is not, as
+   *  the burn would do nothing. docs/tremere-antitribu-design.md §6.1 */
+  | { kind: "actionBurnBloodOrDamage"; blood: number; damage: number }
   /** "Draw N cards. Discard down to your hand size afterward" (Distraction
    *  basic) — a draw with no target, kept beside the family because it is the
    *  other half of one of its cards. §3 */
@@ -2872,8 +2883,14 @@ export interface CardSpec {
        *  TURN" (Rogue) — "your current turn does" count [LSJ 20020429].
        *  docs/marked-vampires-design.md §3 */
       diablerizedSinceYourLastTurn?: boolean;
-      /** "…on a vampire", not "a ready vampire" (p. 44, "Target"). */
+      /** "…on a vampire", not "a ready vampire" (p. 44, "Target"). Now
+       *  the default for every attach (`readyOnly` is the exception);
+       *  kept so the specs that said it still read. */
       inTorporToo?: boolean;
+      /** "Put this card on a READY vampire" — the card prints it. Without
+       *  it, a vampire in torpor is a legal target (owner ruling
+       *  2026-12-02; docs/tremere-antitribu-design.md §6.7). */
+      readyOnly?: boolean;
     };
     /** "A vampire can have only one archetype" — at most one card
      *  carrying this key may sit on a given minion. */
@@ -3131,7 +3148,9 @@ export interface CardSpec {
        *  means the clause is free and p. 16's once-per-phase is the limit. */
       lock?: boolean;
       /** Who may give and receive. */
-      who?: { sect?: Sect; clan?: string };
+      /** `ready`: "…between any two READY Sabbat" (Cathedral) — printed;
+       *  Blood Trade's "a vampire they control" is not (§6.7). */
+      who?: { sect?: Sect; clan?: string; ready?: boolean };
       /** "…move N blood between them." */
       blood?: number;
       /** "…to THIS CARD" (The Spawning Pool): the blood becomes a counter on
@@ -4009,10 +4028,11 @@ export interface CardSpec {
          *  docs/destroyer-allies-design.md §1 */
         | "burnPermanent"
         /** `burnBlood` — "can burn 1 blood from a vampire as a +1 stealth
-         *  Ⓓ action" (Thadius Zho). Another Methuselah's ready vampire
-         *  with blood to burn; `amount` is how much, `steal` moves it to
-         *  the actor as life instead (Gregory Winter's shape, unbuilt).
-         *  docs/plain-allies-design.md §4 */
+         *  Ⓓ action" (Thadius Zho). Another Methuselah's vampire, in
+         *  torpor or not (§6.2), with blood to burn unless it is a
+         *  `steal`; `amount` is how much, `steal` moves it to the actor.
+         *  docs/plain-allies-design.md §4,
+         *  docs/tremere-antitribu-design.md §6.2 */
         | "burnBlood"
         /** `burnTorporVampire` — "can burn a vampire in torpor as a Ⓓ
          *  action" (ECTU Operative); `gainLife` for the shapes that feed

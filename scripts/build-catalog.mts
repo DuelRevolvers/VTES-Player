@@ -24,6 +24,28 @@ import type { CatalogCard, CatalogFile, CatalogStatus } from "../src/cards/catal
 import type { CardRegistry } from "../src/cards/types.ts";
 import { TITLE_SECT } from "../src/engine/state.ts";
 import type { VampireTitle } from "../src/engine/state.ts";
+import { cardSpecs } from "../src/cards/effects/cards.ts";
+
+/**
+ * "Plays cards requiring a Discipline as though…" (Ian Forestal, Infernal
+ * Pact), read off the CardSpec — the one place the engine states it — so
+ * the Deck Builder cannot keep a second list that drifts.
+ * docs/tremere-antitribu-design.md §6.6
+ */
+const AS_THOUGH = new Map<number, NonNullable<CatalogCard["asThough"]>>();
+for (const s of cardSpecs) {
+  const st = s.permanent?.statics;
+  if (st?.playsAnyDisciplineAsThough) {
+    AS_THOUGH.set(s.krcgId, { level: st.playsAnyDisciplineAsThough });
+  }
+  if (st?.playsChosenDisciplineAsThough) {
+    const onClan = s.permanent?.attach?.clan;
+    AS_THOUGH.set(s.krcgId, {
+      level: st.playsChosenDisciplineAsThough,
+      ...(onClan ? { onClan } : {}),
+    });
+  }
+}
 
 const RAW = path.join(process.cwd(), "data", "vtes-raw.json");
 const REGISTRY = path.join(process.cwd(), "src", "cards", "registry.json");
@@ -279,6 +301,7 @@ function toCatalog(
     sect: sectOf(card),
     requiresClans: requiredClans(card),
     requiresSects: requiredSects(card),
+    ...(AS_THOUGH.has(card.id) ? { asThough: AS_THOUGH.get(card.id)! } : {}),
     title: str(card["title"]),
     path: str(card.path),
     advanced: /advanced/i.test(String(card["adv"] ?? "")) || card["adv"] === true,

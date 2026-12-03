@@ -331,7 +331,12 @@ export function reviewDraft(draft: DeckDraft, byId: Map<number, CatalogCard>): D
   // a clan's "usual" disciplines are a guideline, not a fact about this
   // crypt.
   const crypt = rows.filter((r) => r.card.kind === "crypt").map((r) => r.card);
-  const scope = scopeOf(crypt);
+  // The library too: Infernal Pact lets one of its vampires play any
+  // Discipline (§6.6).
+  const scope = scopeOf(
+    crypt,
+    rows.filter((r) => r.card.kind === "library").map((r) => r.card),
+  );
   // Only worth asking once there IS a crypt — with none, every card in
   // the deck with any requirement would be reported and the warning
   // would be noise on a deck that is simply unfinished. `scopeMiss`

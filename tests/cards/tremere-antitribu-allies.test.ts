@@ -26,7 +26,9 @@ function allyInPlay(state: GameState, seat: string, id: string, name: string, li
     tags: stats?.tags ?? [],
   };
   const m = makeAlly(id, seat, life, { name, attached: [self], strength: 0 });
-  if (stats?.disciplines) m.disciplines = { ...stats.disciplines };
+  // As the reducer does: "as a vampire" is a permission, not a Discipline
+  // (docs/tremere-antitribu-design.md §6.3).
+  if (stats?.disciplines) m.playsAsVampire = { ...stats.disciplines };
   state.seats.find((s) => s.id === seat)!.minions.push(m);
   return m;
 }
@@ -235,7 +237,7 @@ describe("Succubus (101892)", () => {
     expect(acts.some((o) => o.endsWith("blood:V1"))).toBe(false);
   });
 
-  it("NEGATIVE SPACE: Gregory Winter's arm still refuses an ally and an empty vampire", () => {
+  it("NEGATIVE SPACE: Gregory Winter's arm still refuses an ally; a STEAL may name an empty vampire", () => {
     const state = threeSeatGame();
     allyInPlay(state, "Alice", "gw", "Gregory Winter", 4);
     allyInPlay(state, "Bob", "ba", "Nephandus", 2);
@@ -244,7 +246,9 @@ describe("Succubus (101892)", () => {
       o.startsWith("act:Gregory Winter:gw"),
     );
     expect(acts.some((o) => o.endsWith("blood:ba"))).toBe(false);
-    expect(acts.some((o) => o.endsWith("blood:M"))).toBe(false);
+    // A steal may target a vampire with no blood [RTR 20010711]; only a
+    // plain burn of one is futile (tremere-antitribu-design.md §6.7).
+    expect(acts.some((o) => o.endsWith("blood:M"))).toBe(true);
     expect(acts.some((o) => o.endsWith("blood:W"))).toBe(true);
   });
 

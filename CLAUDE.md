@@ -45,8 +45,9 @@ contradicts the rulebook, card text wins** (the Golden Rule, p. 16).
   **Toreador antitribu groups 4–5** (wave 115), **Nosferatu groups
   4–5** (wave 116), **Ventrue groups 4–5** (wave 117), **Tremere
   groups 4–5** (wave 118), **Toreador groups 4–5** (wave 119) and
-  **Tremere antitribu groups 2–4** (0.11.88, for Bundle B; 14 whole
-  vampires so far, Antonio d'Erlette added in 0.11.93). Ask before opening each.
+  **Tremere antitribu groups 2–4** (0.11.88, for Bundle B; 17 whole
+  vampires so far; Ian Forestal, Uta Kovacs and Reverend Blackwood
+  added in 0.11.94). Ask before opening each.
 - **Widening is a PIPELINE, not a switch** (`docs/pool-widening-design.md`).
   Opening a group admits only vampires that are already whole — the
   builder gates on it, so the pool can never get ahead of the card waves.
@@ -138,7 +139,7 @@ ever `.click()`s a button already on screen. The menu's Profile button is
 now **Settings** (tabs Profile / Bots / Controls); the table's Settings
 dialog has General / Controls.
 
-**Green baseline: 354 test files, 4178 tests**, with `npm run typecheck`,
+**Green baseline: 355 test files, 4208 tests**, with `npm run typecheck`,
 `vite build` and `npm run simulate` all clean. If a fresh session sees
 fewer, something regressed.
 
@@ -1097,7 +1098,10 @@ tremere-antitribu (bundle B, waves 127–132; §5 holds the owner's answers;
 wave 127 built 0.11.93: `opposingDamageReductionOf` at BOTH places damage
 from the opposing minion is made, auras with `kind` and `conditional`, one
 `conditionalsOn` list, `fetchAlly`; "ready" is out of torpor, not
-unlocked).
+unlocked); wave 128 built 0.11.94: `asThoughGrants`, the ONE
+"plays as though" predicate (an ally's levels are `playsAsVampire`, never
+`disciplines`), `actionBurnBloodOrDamage`, and §6.7's "ready" audit:
+a filter asks for ready only where the card prints it).
 
 **Politics:** table-pool-swings, justicars, table-referendums,
 referendum-blood, referendum-riders, crusades, fee-stake,

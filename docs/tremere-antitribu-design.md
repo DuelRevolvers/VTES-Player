@@ -246,3 +246,216 @@ approved the same day.**
    block rules still need an unlocked minion. The page is to be cited when
    wave 129 is designed.
 5. **The wave split and order in §1–§2:** approve or reorder.
+
+**Answered 2026-12-02, after wave 127:** a Ⓓ action that takes blood
+"from a minion" or "from a vampire" **can name a vampire in torpor** unless
+the card prints "ready". This is built in wave 128 (§6.2).
+
+## 6. Wave 128 — design
+
+Checked against the tree on 2026-12-02. Awaiting owner review; no kernel
+code is written yet.
+
+### 6.1 The cards
+
+| Card | Printed | Existing shape | New |
+| --- | --- | --- | --- |
+| Ian Forestal (G2) | Plays any Discipline's cards as though basic. Each Master: Discipline on him gives the superior level. | Discipline masters are a `disciplineBoost` static read by `disciplinesOf` (`discipline-masters-design.md`). | The as-though predicate (§6.3), and a static that turns a Master: Discipline's +1 level into superior on him. |
+| Infernal Pact | Unique master. Put on a Tremere antitribu you control; choose a Discipline. He plays its cards as though superior. | Unique masters on a vampire. | The chosen Discipline, stored on the card in play and read by §6.3. |
+| Uta Kovacs (G4) | Blood Sorcery cards cost her 1 less blood. Enters combat with another Methuselah's minion as a Ⓓ action. | `playCostMod` with `requiresDiscipline: ["tha"]`, `minions: "bearer"` (Ragnar Nordstrom); `rush: { targets: "minion", othersOnly: true }` (Muddled Vampire Hunter, Gustaphe Brunnelle). | None expected. |
+| Reverend Blackwood (G2) | His damaging strikes that require Blood Sorcery do +1 damage. | Increased Strength's identical sentence, read per combat frame in the strike-damage step (`cf.disciplineStrikeBonus`, wave 125). | The same bonus as a standing static on the minion, read in the same loop. |
+| Cryptic Mission | +1 stealth Ⓓ action. Basic: burn 1 blood on a vampire, or 1 unpreventable damage to an ally or retainer. Superior: also, the actor gains 1 blood. | Minion-target actions (`minion-target-actions-design.md`); the "burns an ally as a Ⓓ action" event from wave 127 [ANK 20220507]. | A target list that mixes minions and retainers, if one does not exist. To check when building. |
+
+Inert checks pass: groups 2 and 4 of the Tremere antitribu are open, and
+the pool has damaging Blood Sorcery strikes (Blood Fury, Blood Rage, Soul
+Burn, Soulgrinder) for Blackwood.
+
+### 6.2 Vampires in torpor as targets (your ruling)
+
+Rulebook p. 34 lists what torpor bars: actions other than leave torpor,
+blocks, reactions and votes. Nothing there bars being targeted, and the
+glossary defines "ready" only as "not in torpor". So a target filter says
+"ready" only where the card prints it.
+
+The `burnBlood` granted-action arm requires a ready target today. Four
+admitted cards use it, and none prints "ready":
+
+- **Thadius Zho:** "burn 1 blood from a vampire".
+- **Young Bloods:** "burn 2 blood from a locked vampire with a capacity
+  less than 8". A vampire in torpor can still be locked.
+- **Gregory Winter:** "steal 1 blood … from a vampire controlled by
+  another Methuselah".
+- **Succubus:** "steal 1 blood or life … from a minion".
+
+The change drops the ready check from that arm. **It also fixes a defect
+found while checking:** Gregory Winter's ruling says he "can use his
+action on a vampire with no blood" [RTR 20010711], but the arm drops any
+vampire with 0 blood unless the card uses `anyMinion`. A steal keeps a
+0-blood vampire as a target; a plain burn (Thadius Zho, Young Bloods)
+still drops it, because the option would do nothing
+(`futile-options-design.md`).
+
+Cryptic Mission follows the same ruling from the start.
+
+**Not in this wave:** other target filters may assume "ready" in the same
+way. An audit of every target filter against its printed text is a
+separate task (question 2).
+
+### 6.3 One "plays as though" predicate
+
+**Today:** an ally's `playsAsVampire` is copied into its
+`MinionState.disciplines`, so the ally *has* those Disciplines. Every
+`disciplinesOf` reader counts them, which breaks [LSJ 19980303]. One
+example is a filter on "the opposing minion with Discipline X".
+
+**The change:**
+
+- `disciplinesOf(m)` keeps meaning "really has". Ally grants move out of
+  `m.disciplines`.
+- A new `asThoughGrants(m)` lists every "plays as though" source on the
+  minion: the ally's `playsAsVampire` (with Spectral Servitor's
+  non-action scope folded in), Ian's "any Discipline at basic", and
+  Infernal Pact's chosen Discipline at superior.
+- `disciplineOk`, the single gate behind `canPlayMode`, is the only
+  reader of `asThoughGrants`. It applies the three rulings:
+  - A single or "or" requirement: met by a real level or by any one
+    grant at the needed level.
+  - An "all" requirement such as [pot][pre]: if the minion is missing
+    two or more of the listed Disciplines, the card is refused, because
+    one effect meets only one requirement [LSJ 20011217] and two effects
+    cannot be combined [LSJ 20020218]. If it is missing exactly one, one
+    grant may cover it.
+- [LSJ 20080205-2] says that meeting a requirement this way also meets it
+  for cards the first card brings in (Raven Spy employed by Muricia's
+  Call). To check when building: whether any effect in the pool
+  re-checks a second card's Discipline requirement. If none does, the
+  ruling already holds, and a test pins it.
+
+**Also checked:** Talaq's "as a vampire with a capacity of 3" is already
+`capacityOf` (wave 127), and costs that name "cards requiring X" (Uta,
+The Slow Withering) read the card, not the minion, so they are unaffected.
+
+### 6.4 Tests
+
+- **Ian:** plays a basic card of a Discipline he lacks, and is refused its
+  superior mode. With a Master: Animalism on him, plays superior
+  Animalism. A two-Discipline card missing two is refused; missing one is
+  allowed. A "vampire with Discipline X" filter does not see him as having
+  the as-though Discipline.
+- **Infernal Pact:** only on a Tremere antitribu you control. The chosen
+  Discipline plays at superior. Ian plus Infernal Pact cannot combine to
+  meet a card missing two Disciplines [LSJ 20020218].
+- **Allies:** Rafastio Ghoul still plays basic Blood Sorcery. An ally
+  with `playsAsVampire` no longer passes a "has Discipline" filter.
+  Spectral Servitor's action cards are still refused.
+- **Uta:** a Blood Sorcery card costs 1 less, a card without it does not.
+  Her rush names another Methuselah's minion, never her own.
+- **Blackwood:** +1 on a damaging Blood Sorcery strike; nothing on a
+  Potence strike or a hand strike.
+- **Cryptic Mission:** each target kind, basic and superior. A vampire in
+  torpor is a target. An ally burned by it raises the Ⓓ burn event.
+- **Torpor targets:** each of the four `burnBlood` cards can name a
+  vampire in torpor. Gregory can name a vampire with 0 blood; Thadius Zho
+  cannot.
+
+### 6.5 Questions for the owner
+
+**Answered 2026-12-02:** §6 approved. (1) **every Discipline in the
+game**, not only the pool's; (2) **inside wave 128**; (3) **fix the Deck
+Builder in wave 128**. Built as 0.11.94 (§6.6).
+
+1. **Infernal Pact: which Disciplines are offered?** The card says "choose
+   a Discipline". Recommended: every Discipline that some library card in
+   the pool requires, minus any he already has at superior, because a
+   choice that changes nothing is a futile option.
+2. **The wider "ready" audit:** run it as its own task after this wave, or
+   fold it into this wave? Recommended: its own task, so this wave stays
+   about one mechanic.
+3. **The Deck Builder:** its "Only cards my crypt can play" filter and its
+   "no vampire can play this" warning read printed Disciplines, so an Ian
+   Forestal deck shows false warnings. Recommended: leave it for now and
+   note it; it is advice, not legality.
+
+### 6.6 Built (0.11.94)
+
+Ian Forestal (G2), Infernal Pact, Uta Kovacs (G4), Reverend Blackwood
+(G2) and Cryptic Mission. No clan opening. Library 963, crypt 288,
+total 1,251. Tremere antitribu (Black Hand) goes from 79% to 88%, the
+Third Edition deck from 84% to 88%, and its starter kit from 88% to 90%.
+
+- **One "plays as though" predicate.** `asThoughGrants(m)` in
+  `derived.ts` lists every source: Ian's `playsAnyDisciplineAsThough`,
+  Infernal Pact's `playsChosenDisciplineAsThough` with the entry's
+  `chosenDiscipline`, and an ally's `MinionState.playsAsVampire` (one
+  grant for the whole record). `disciplineOk` in `compile.ts` is its only
+  reader. It applies [LSJ 19980303] (the effect does not give the
+  Discipline: `disciplinesOf` never sees it), [LSJ 20011217] (an "all"
+  requirement may have ONE missing Discipline covered), [LSJ 20020218]
+  (two effects do not combine) and [ANK 20180111] (each effect is checked
+  at its own level; they never stack to superior).
+- **An ally's Disciplines moved.** `AllyEnteredPlay` used to write them into
+  `m.disciplines`, so a "plays as a vampire" ally HAD the Discipline as far
+  as every reader knew. They now go to `playsAsVampire`; `disciplines` is
+  `{}`. Three test helpers set `m.disciplines` directly and so would have
+  hidden the regression; they were changed to set `playsAsVampire`.
+- **Infernal Pact** offers all 32 Disciplines in the game (`ALL_DISCIPLINES`,
+  §6.5 answer 1), as a choice frame raised as the card enters play.
+- **Ian's second clause** (`masterDisciplinesSuperior`) turns each
+  Master: Discipline boost to superior inside `disciplinesOf`, from a copy
+  taken before the Vial's boost is added.
+- **Reverend Blackwood** is a standing `strikeBonusForDiscipline`, read in
+  `strikeDamageOf` beside the one-shot `disciplineStrikeBonus`.
+- **Uta Kovacs** is a crypt rush plus a bearer `playCostMod` on [tha] cards.
+- **Cryptic Mission** is a new effect kind, `actionBurnBloodOrDamage`,
+  taught to all four places (`targetRider`, the enumerator, the params
+  switch and resolution): a vampire burns blood, an ally takes damage, a
+  retainer loses life.
+- **The Deck Builder** (§6.5 answer 3): the catalogue carries `asThough`
+  (built from the specs), `asThoughCover` finds Ian in the crypt or Infernal
+  Pact with a Tremere antitribu, and `scopeOf` then opens every Discipline.
+  The CRYPT/LIBRARY discipline line names who covers the cards.
+
+**Defects found:**
+
+1. **Retainers carried no "retainer" tag.** Every compiled retainer now
+   gets one (`retainerTags`). The Coven's [dom] retainer steal and Can't
+   Take It With You's count read that tag, so both were broken in play.
+2. **`burnerOf` compared a seat id with a minion id** (`af.target` for
+   `af.targetMinion`), so Young Bloods' bounty never paid a burner.
+3. **The ally-Discipline test fixtures** above.
+4. **The "ready" filters** in §6.7.
+
+### 6.7 The "ready" audit (0.11.94)
+
+Owner ruling 2026-12-02: a filter asks for "ready" only where the card
+prints it. P. 34 bars a vampire in torpor from actions, blocks, reactions,
+votes and title contests, and nothing else; a vampire's abilities work in
+torpor [LSJ 20011022]. A steal may name a vampire with 0 blood
+[RTR 20010711]; a plain burn from an empty vampire is futile and is
+dropped.
+
+`tests/cards/tremere-antitribu-pact.test.ts` checks every attached card
+against its printed "put this card on …" sentence, so a new attach spec
+cannot drift. Sites changed:
+
+| Where | Card(s) | Change |
+|---|---|---|
+| `attach.readyOnly` | 14 cards that print "ready" (Charisma, Fame, Bounty, …) | the default is now any vampire; `readyOnly: true` only where printed |
+| `refAttachToChosen.who.ready` | Warrant, Alastor | ready only where printed |
+| `carryTransfer.who.ready` | Sabbat Priest, Communal Haven: Cathedral, The Spawning Pool | as above; Blood Trade's cross-seat transfer takes any vampire |
+| `burnBlood` granted actions | Gregory Winter and kin | torpid vampires are targets; a steal may name an empty one |
+| action targets | Precognizant Mobility, Distraction, Mind Numb, Tier of Souls | the filter is the card's own condition (locked, unlocked, has blood) |
+| bleed riders | Break the Bonds, Misdirection | lock any unlocked vampire |
+| `refSectPayout` | Anarch Salon | blood to each READY Anarch; pool for controlling ANY Anarch |
+| location and title abilities | Praxis Seizure: Istanbul, Smiling Jack's toll, Luciano Carvalho, The Louvre, Cappadocian Crypt, Wasserschloss Anif, The Rack | no "ready" printed |
+| unlocks | Feral Hound, Crusade: Berlin/Istanbul, Fiendish Tongue | an unlock is not an action |
+| locks | Anarch Troublemaker, Brujah Debate, Under the Skin, Dogged Pursuit | no "ready" printed |
+| `titleGrant` | Investiture, Cardinal Benediction | the title lands if the vampire still meets the CARD's clause (`eligible`); the Justicars keep "ready" because they print it |
+| Priority Contract | its target | any minion of the prey; the Assamite stays "ready" |
+| Elen Kamjian | "a locked minion" | torpid locked minions count |
+| hand size | Khin Aye, Carmelita Neillson | `ConditionalStatic.whileReady` for Carmelita, who prints it; Khin Aye works in torpor |
+
+Not changed, because the card prints "ready" or the rule is p. 34's:
+Banishment, the Justicars, the actor of any action, voters, blockers.
+The Louvre's lock of a torpid vampire is no longer a futile option: a
+lock now denies that vampire's lock-to-use abilities, which work in torpor.

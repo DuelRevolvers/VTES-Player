@@ -147,6 +147,11 @@ function fourSeatGame(seed: number): GameState {
     "Feral Hound",
     "Szlachta Assistant",
     "Szlachta Bodyguard",
+    // Wave 128 (docs/tremere-antitribu-design.md §6): one chosen
+    // Discipline played as though superior, and the steal-or-damage
+    // action that reaches allies, retainers and vampires in torpor.
+    "Infernal Pact",
+    "Cryptic Mission",
     // The end of the round (docs/round-end-design.md).
     "Hunting the Quarry",
     "Telepathic Tracking",
@@ -1624,6 +1629,36 @@ function fourSeatGame(seed: number): GameState {
           });
           return m;
         })(),
+        // Wave 128: Ian Forestal (any Discipline as though basic, Master:
+        // Discipline cards superior), Uta Kovacs (a rush, Thaumaturgy one
+        // blood cheaper) and Reverend Blackwood (+1 on a damaging Blood
+        // Sorcery strike), each carrying their own crypt text.
+        ...(
+          [
+            ["w1", "Ian Forestal (G2)", { aus: "basic" as const }],
+            ["w2", "Uta Kovacs (G4)", { tha: "basic" as const, aus: "basic" as const }],
+            ["w3", "Reverend Blackwood (G2)", { tha: "superior" as const, pot: "basic" as const }],
+          ] as const
+        ).map(([suffix, crypt, disciplines]) => {
+          const m = makeMinion(`${id}${suffix}`, id, {
+            blood: 3,
+            capacity: 5,
+            clan: "Tremere antitribu" as const,
+            sect: "sabbat" as const,
+            disciplines: { ...disciplines },
+          });
+          const entry = testRegistry[crypt]!.cryptEntry!();
+          m.attached.push({
+            card: { id: m.id, name: crypt },
+            controller: id,
+            owner: id,
+            locked: false,
+            usedThisPhase: false,
+            statics: entry.statics,
+            tags: entry.tags,
+          });
+          return m;
+        }),
       ],
       // One vampire mid-influence and one still in the crypt, so random
       // play exercises transfers, crypt draws, and influencing out.

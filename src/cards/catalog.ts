@@ -94,6 +94,15 @@ export interface CatalogCard {
    * what the parse does and does not match.
    */
   requiresSects: string[];
+  /**
+   * "May play cards that require a Discipline AS THOUGH …": Ian Forestal
+   * (a vampire; any Discipline at basic) and Infernal Pact (a master put
+   * on a vampire of `onClan`; one chosen Discipline at superior). Read off
+   * the CardSpec by the catalogue script, so the Deck Builder keeps no
+   * list of its own. Absent on every other card.
+   * docs/tremere-antitribu-design.md §6.6
+   */
+  asThough?: { level: "basic" | "superior"; onClan?: string };
   /** "Prince", "Justicar", "1 vote"… A printed KRCG field, not parsed. */
   title: string | null;
   /** Path of Enlightenment, on the Sabbat V5 crypt and nowhere else. */

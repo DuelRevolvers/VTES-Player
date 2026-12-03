@@ -58,7 +58,9 @@ import {
   TITLE_SECT,
   CLANS,
   DISCIPLINES,
+  ALL_DISCIPLINES,
   disciplinesOf,
+  asThoughGrants,
   currentBleed,
   currentIntercept,
   isUndeadAlly,
@@ -401,18 +403,35 @@ function canPlayMode(m: MinionState, mode: CardMode, spec: CardSpec): boolean {
   return disciplineOk(m, mode);
 }
 
+/**
+ * The Discipline requirement, met by what the minion HAS or by one "plays
+ * as though" effect (`asThoughGrants`) — the only reader of those, so they
+ * stay a play permission and never a Discipline [LSJ 19980303].
+ *
+ * An "all" requirement ([pot][pre]) missing ONE Discipline may have it
+ * covered by one effect; missing two or more it is refused, because one
+ * effect meets only one requirement [LSJ 20011217] and two effects cannot
+ * be combined to meet a card missing more than one [LSJ 20020218]. Effects
+ * never stack to superior [ANK 20180111]: each is asked on its own.
+ * docs/tremere-antitribu-design.md §6.3
+ */
 function disciplineOk(m: MinionState, mode: CardMode): boolean {
   if (mode.discipline === null) return true;
-  const hasAt = (d: string): boolean => {
-    const lvl = disciplinesOf(m)[d];
-    if (!lvl) return false;
-    return mode.level === "basic" || lvl === "superior";
-  };
+  const has = disciplinesOf(m);
+  const atLevel = (lvl: DisciplineLevel | undefined): boolean =>
+    lvl !== undefined && (mode.level === "basic" || lvl === "superior");
+  const hasAt = (d: string): boolean => atLevel(has[d]);
+  const grants = asThoughGrants(m);
+  const grantedAt = (d: string): boolean =>
+    grants.some(
+      (g) => (g.disciplines === "any" || g.disciplines.includes(d)) && atLevel(g.level),
+    );
   if (typeof mode.discipline === "object" && !Array.isArray(mode.discipline)) {
-    return mode.discipline.all.every(hasAt);
+    const missing = mode.discipline.all.filter((d) => !hasAt(d));
+    return missing.length === 0 || (missing.length === 1 && grantedAt(missing[0]!));
   }
   const list = Array.isArray(mode.discipline) ? mode.discipline : [mode.discipline];
-  return list.some(hasAt);
+  return list.some((d) => hasAt(d) || grantedAt(d));
 }
 
 /** Which `PlayCostMod` types each spec card type counts as. A dual-typed
@@ -1380,6 +1399,7 @@ function targetRider(mode: CardMode): EffectPrimitive | null {
       e.kind === "actionUnlockMinion" ||
       e.kind === "actionLockMinion" ||
       e.kind === "actionDamageMinion" ||
+      e.kind === "actionBurnBloodOrDamage" ||
       e.kind === "attachToOpponent" ||
       // "Ⓓ Choose a vampire and put this card in play" (Distant Friend).
       (e.kind === "putInPlayOnSuccess" && e.chooseVampire === true)
@@ -1609,7 +1629,9 @@ function enumerateActionTargets(
   if (e.kind === "actionUnlockMinion") {
     for (const s of state.seats) {
       for (const m of s.minions) {
-        if (!isReady(m) || !m.locked) continue; // nothing to unlock
+        // No "ready" printed: a vampire in torpor can be unlocked (owner
+        // ruling 2026-12-02, docs/tremere-antitribu-design.md §6.7).
+        if (!m.locked) continue; // nothing to unlock
         if (e.scope === "anyVampire") {
           if (m.kind !== "vampire") continue;
         } else if (!(m.kind === "ally" || younger(capacityOf(m), true))) {
@@ -1627,7 +1649,8 @@ function enumerateActionTargets(
     for (const s of state.seats) {
       if (!near.includes(s.id)) continue;
       for (const m of s.minions) {
-        if (!isReady(m) || m.locked) continue; // already locked
+        // No "ready" printed: torpor is no bar to being locked (§6.7).
+        if (m.locked) continue; // already locked
         targets.push(m.id);
       }
     }
@@ -1639,6 +1662,26 @@ function enumerateActionTargets(
       for (const m of s.minions) {
         if (!isReady(m)) continue;
         targets.push(m.id);
+      }
+    }
+    return targets;
+  }
+  if (e.kind === "actionBurnBloodOrDamage") {
+    // "Burn 1 blood on a VAMPIRE, or do 1 unpreventable damage to any ALLY
+    // or RETAINER" (Cryptic Mission). Any seat's, as Horseshoes; no
+    // "ready", so a vampire in torpor is a target (owner ruling
+    // 2026-12-02); a vampire with no blood is not, as nothing would burn
+    // (docs/futile-options-design.md). A retainer is named by its CARD,
+    // the `actionSteal` shape. docs/tremere-antitribu-design.md §6.1
+    for (const s of state.seats) {
+      if (s.ousted) continue;
+      for (const m of s.minions) {
+        if (m.id === actor.id) continue;
+        if (untargetableBy(m, seatId, actor, cardDisciplines)) continue;
+        if (m.kind === "ally" || (m.kind === "vampire" && m.blood > 0)) targets.push(m.id);
+        for (const p of m.attached) {
+          if (p.tags.includes("retainer")) targets.push(p.card.id);
+        }
       }
     }
     return targets;
@@ -1702,7 +1745,8 @@ function enumerateActionTargets(
     for (const s of state.seats) {
       if (s.ousted) continue;
       for (const m of s.minions) {
-        if (m.kind !== "vampire" || !isReady(m) || m.locked) continue;
+        // "an unlocked vampire" — no "ready", so in torpor too (§6.7).
+        if (m.kind !== "vampire" || m.locked) continue;
         if (m.id === actor.id) continue;
         // "Cannot be the target of other Methuselahs' actions" (Secure
         // Haven) — asked wherever an action picks a minion target.
@@ -1747,7 +1791,8 @@ function enumerateActionTargets(
     for (const s of state.seats) {
       if (s.ousted || !from.includes(s.id)) continue;
       for (const m of s.minions) {
-        if (!isReady(m) || m.blood <= 0) continue;
+        // "…from a minion" — no "ready", so in torpor too (§6.7).
+        if (m.blood <= 0) continue;
         if (untargetableBy(m, seatId, actor)) continue;
         targets.push(m.id);
       }
@@ -2204,6 +2249,20 @@ function compileActionCard(spec: CardSpec): CardHandler {
           // them (p. 25).
           if (!e.directed) params.targetNotDirecting = true;
         }
+        if (e.kind === "actionBurnBloodOrDamage") {
+          // One list, two kinds of target: a minion rides as
+          // `targetMinion`, a retainer (a card in play) as
+          // `targetPermanent`. Both make the Ⓓ point at the controller
+          // (p. 25), and neither is fought. §6.1
+          const target = play.params["target"];
+          if (!target) throw new Error(`${spec.name}: no target`);
+          if (findMinion(ops.state, target)) {
+            params.targetMinion = target;
+            params.noCombat = true;
+          } else {
+            params.targetPermanent = target;
+          }
+        }
         if (e.kind === "actionStealPool") {
           const seat = play.params["seat"];
           if (!seat) throw new Error(`${spec.name}: no target Methuselah`);
@@ -2561,6 +2620,23 @@ function compileActionCard(spec: CardSpec): CardHandler {
             ops.applyEnvironmentalDamage(who, e.amount, false);
             break;
           }
+          case "actionBurnBloodOrDamage": {
+            // Fixed at announcement (p. 25), so either target can be gone
+            // by now — a TOTAL read. §6.1
+            const who = af.targetMinion ? findMinion(ops.state, af.targetMinion) : null;
+            if (who?.kind === "vampire") {
+              const n = Math.min(e.blood, who.blood);
+              if (n > 0) ops.emit({ type: "BloodBurned", minion: who.id, amount: n });
+            } else if (who) {
+              // "Unpreventable": environmental, so no prevention window
+              // opens. An ally it burns is burned by THIS Ⓓ action
+              // [ANK 20220507], which `burnerOf` reads off the frame.
+              ops.applyEnvironmentalDamage(who.id, e.damage, false);
+            } else if (af.targetPermanent && ops.controllerOfEntry(af.targetPermanent) !== null) {
+              ops.burnRetainerLife(af.targetPermanent, e.damage);
+            }
+            break;
+          }
           case "actionDrawThenDiscard":
             ops.drawCards(af.actingSeat, e.count);
             ops.discardDownToHandSize(
@@ -2821,7 +2897,8 @@ function compileActionCard(spec: CardSpec): CardHandler {
             // Methuselah": one legal answer means it is automatic, several
             // raise a choice — the Brujah Debate precedent.
             const seatOf = ops.state.seats.find((s) => s.id === af.target);
-            const targets = (seatOf?.minions ?? []).filter((m) => isReady(m) && !m.locked);
+            // "a minion" — no "ready", so in torpor too (§6.7).
+            const targets = (seatOf?.minions ?? []).filter((m) => !m.locked);
             if (targets.length === 0) break;
             if (targets.length === 1) {
               ops.emit({ type: "MinionLocked", minion: targets[0]!.id });
@@ -6291,7 +6368,10 @@ export function attachTargets(
   for (const s of seats) {
     if (s.ousted) continue;
     for (const m of s.minions) {
-      if (a.inTorporToo !== true && !isReady(m)) continue;
+      // "Ready" only where the card prints it (owner ruling 2026-12-02):
+      // p. 34 bars a vampire in torpor from acting, not from having a card
+      // put on it. docs/tremere-antitribu-design.md §6.7
+      if (a.readyOnly === true && !isReady(m)) continue;
       if (a.kind !== undefined && m.kind !== a.kind) continue;
       // "…a vampire who has committed diablerie since your last turn"
       // (Rogue), asked of the seat playing the card.
@@ -6948,7 +7028,8 @@ function compileMasterCard(spec: CardSpec): CardHandler {
             for (const s of ctx.state.seats) {
               if (s.ousted) continue;
               for (const m of s.minions) {
-                if (isReady(m) && !m.locked) {
+                // "Lock a minion" — no "ready" (§6.7).
+                if (!m.locked) {
                   options.push(makeMasterOption(spec, card, { target: m.id }, `Lock ${m.name}`));
                 }
               }
@@ -9038,6 +9119,19 @@ function allyEntryFor(spec: CardSpec): NonNullable<CardHandler["allyEntry"]> {
   };
 }
 
+/**
+ * A retainer's tags in play: whatever it declares, plus "retainer". Three
+ * readers ask for that tag — The Coven's "steal a retainer", Can't Take it
+ * with You's count and Cryptic Mission's target list — and until 0.11.94
+ * NO employed retainer carried it, only the test fixtures that built one
+ * by hand; so the first two found nothing in a real game. Found by wave
+ * 128 (docs/tremere-antitribu-design.md §6.6).
+ */
+function retainerTags(spec: CardSpec): string[] {
+  const tags = spec.permanent?.tags ?? [];
+  return tags.includes("retainer") ? tags : [...tags, "retainer"];
+}
+
 /** Retainers: played as an employ retainer action (undirected, +1
  *  stealth, p. 22); attaches to the acting minion with its mode's life. */
 function compileRetainer(spec: CardSpec): CardHandler {
@@ -9051,13 +9145,13 @@ function compileRetainer(spec: CardSpec): CardHandler {
     isRetainer: true,
     ...(spec.employOnAnyMinion ? { employOnTarget: true } : {}),
     permanentStatics: spec.permanent?.statics ?? {},
-    permanentTags: spec.permanent?.tags ?? [],
+    permanentTags: retainerTags(spec),
 
     permanentEntry(mode) {
       const m = spec.modes.find((x) => x.level === mode) ?? spec.modes[0];
       const entry: { statics: PermanentStatics; tags: string[]; life?: number } = {
         statics: { ...(spec.permanent?.statics ?? {}), ...(m?.statics ?? {}) },
-        tags: spec.permanent?.tags ?? [],
+        tags: retainerTags(spec),
       };
       if (m?.retainerLife !== undefined) entry.life = m.retainerLife;
       return entry;
@@ -9586,7 +9680,9 @@ function attachToChosenCandidates(
   for (const s of state.seats) {
     if (s.ousted) continue;
     for (const m of s.minions) {
-      if (m.kind !== "vampire" || !isReady(m)) continue;
+      // "Ready" only where printed (§6.7): Archon's "a Camarilla vampire"
+      // may name one in torpor, Warrant's "younger ready vampire" may not.
+      if (m.kind !== "vampire" || (who.ready === true && !isReady(m))) continue;
       if (who.sect !== undefined && m.sect !== who.sect) continue;
       if (who.clan !== undefined && m.clan !== who.clan) continue;
       if (who.younger && c && capacityOf(m) >= capacityOf(c)) continue;
@@ -9979,12 +10075,15 @@ function compilePoliticalAction(spec: CardSpec): CardHandler {
         case "refSectPayout": {
           for (const s of standing) {
             const anarchs = s.minions.filter(
-              (m) => m.kind === "vampire" && m.sect === primitive.sect && isReady(m),
+              (m) => m.kind === "vampire" && m.sect === primitive.sect,
             );
             // The two halves count DIFFERENT things: every qualifying
-            // vampire gains blood, but the Methuselah gains once (§3).
+            // vampire gains blood, but the Methuselah gains once (§3). And
+            // only the first prints "ready": "each READY Anarch gains 1
+            // blood", "each Methuselah controlling AN Anarch gains 1 pool"
+            // (Anarch Salon), so a torpid Anarch earns the pool (§6.7).
             for (const m of anarchs) {
-              if (primitive.blood > 0) {
+              if (primitive.blood > 0 && isReady(m)) {
                 ops.emit({ type: "BloodGained", minion: m.id, amount: primitive.blood });
               }
             }
@@ -10346,7 +10445,8 @@ function compilePoliticalAction(spec: CardSpec): CardHandler {
               for (const s of ops.state.seats) {
                 if (s.ousted) continue;
                 for (const m of s.minions) {
-                  if (m.kind === "vampire" && isReady(m) && !m.locked && m.clan === lockClan) {
+                  // "lock all Assamites" — no "ready" (§6.7).
+                  if (m.kind === "vampire" && !m.locked && m.clan === lockClan) {
                     ops.emit({ type: "MinionLocked", minion: m.id });
                   }
                 }
@@ -11235,7 +11335,8 @@ export function compileSpec(spec: CardSpec): CardHandler {
         for (const s of state.seats) {
           if (s.ousted) continue;
           for (const m of s.minions) {
-            if (!isReady(m) || m.locked) continue;
+            // "a minion" — no "ready" (§6.7); the auto-pick above agrees.
+            if (m.locked) continue;
             // The frame's seat is the ACTOR's; the lockable minions
             // belong to the bleed target, recorded when it was raised.
             if (s.id !== frame.params["target"]) continue;
@@ -11314,8 +11415,9 @@ export function compileSpec(spec: CardSpec): CardHandler {
           for (const m of seat.minions) {
             // "…or a VAMPIRE blood", and "failing to burn 1 blood from an
             // empty vampire will not lessen the obligation" (p. 50) — so
-            // an empty vampire is not a way to pay at all.
-            if (m.kind !== "vampire" || !isReady(m) || m.blood < 1) continue;
+            // an empty vampire is not a way to pay at all. No "ready": a
+            // cost is not an action, so a vampire in torpor pays (§6.7).
+            if (m.kind !== "vampire" || m.blood < 1) continue;
             out.push({
               id: `choice:${spec.name}:${frame.cardId}:unlockToll:blood:${m.id}`,
               kind: "answerChoice" as const,
@@ -13444,17 +13546,19 @@ function addCryptAbilities(
         }
         case "burnBlood": {
           // "…from a vampire" (Thadius Zho): a Ⓓ action, so another
-          // Methuselah's — the burnPermanent convention — and a ready
-          // vampire with blood to burn, or the action would do nothing.
+          // Methuselah's — the burnPermanent convention. NOT "ready": none
+          // of the four cards prints it, and p. 34 bars a vampire in
+          // torpor from acting, not from being a target (owner ruling
+          // 2026-12-02, docs/tremere-antitribu-design.md §6.2).
           for (const s of state.seats) {
             if (s.ousted || s.id === seat) continue;
             for (const m of s.minions) {
-              // "…1 blood OR LIFE … from a MINION" (Succubus): an ally too,
-              // and a vampire with no blood is still a target
-              // [RTR 20010711]. Ready, by the arm's convention above.
-              if (ga.anyMinion) {
-                if (!isReady(m)) continue;
-              } else if (m.kind !== "vampire" || !isReady(m) || m.blood <= 0) continue;
+              // "…1 blood OR LIFE … from a MINION" (Succubus): an ally too.
+              if (!ga.anyMinion && m.kind !== "vampire") continue;
+              // A STEAL names a vampire with no blood [RTR 20010711]
+              // (Gregory Winter); a plain burn of nothing is a futile
+              // option (docs/futile-options-design.md), so it is dropped.
+              if (!ga.steal && m.kind === "vampire" && m.blood <= 0) continue;
               // "…from a LOCKED vampire with a capacity LESS THAN 8" (Young
               // Bloods) — filters on the target, so they gate the option.
               if (ga.lockedOnly && !m.locked) continue;
@@ -14031,9 +14135,8 @@ function addCryptAbilities(
           // "Move an animal retainer FROM a vampire you control TO
           // ANOTHER vampire you control" — one option per (card, new
           // bearer) pair, the choice made in one decision.
-          const mine = getSeat(state, frame.seat).minions.filter(
-            (m) => m.kind === "vampire" && isReady(m),
-          );
+          // No "ready" printed (§6.7).
+          const mine = getSeat(state, frame.seat).minions.filter((m) => m.kind === "vampire");
           for (const from of mine) {
             for (const p of from.attached) {
               if (dpc.tag && !p.tags.includes(dpc.tag)) continue;
@@ -15434,7 +15537,9 @@ function addRetainerAbilities(spec: CardSpec, handler: CardHandler): void {
       if (entry.statics.unlockEmployerAt !== "discardPhase") return;
       if (seat !== (entry.controller ?? owner.seat)) return;
       const m = entry.chosen ? findMinion(ops.state, entry.chosen) : null;
-      if (!m || !m.locked || !isReady(m)) return;
+      // "unlock this vampire" — no "ready"; torpor does not stop an unlock
+      // (§6.7).
+      if (!m || !m.locked) return;
       delete entry.chosen;
       ops.emit({ type: "MinionUnlocked", minion: m.id });
     };
@@ -15866,7 +15971,10 @@ function burnerOf(state: GameState, victim: MinionId): MinionState | null {
     return findMinion(state, cf.acting === victim ? cf.opposing : cf.acting);
   }
   const af = [...state.frames].reverse().find((f) => f.kind === "action");
-  if (af?.kind === "action" && af.target === victim) return findMinion(state, af.acting);
+  // `targetMinion`, not `target`: `target` is the SEAT an action is
+  // directed at, so this compared a seat with a minion and no action ever
+  // paid Young Bloods' bounty until 0.11.94 (docs/tremere-antitribu-design.md §6.6).
+  if (af?.kind === "action" && af.targetMinion === victim) return findMinion(state, af.acting);
   return null;
 }
 
@@ -16942,7 +17050,8 @@ function addDiscardPhaseUnlock(spec: CardSpec, handler: CardHandler): void {
     if (id === undefined) return;
     delete entry.chosen;
     const m = findMinion(ops.state, id);
-    if (m && m.locked && isReady(m)) ops.emit({ type: "MinionUnlocked", minion: m.id });
+    // No "ready" printed (§6.7).
+    if (m && m.locked) ops.emit({ type: "MinionUnlocked", minion: m.id });
   };
 }
 
@@ -17351,7 +17460,8 @@ function addLocationAbilities(spec: CardSpec, handler: CardHandler): void {
         const who = carry.who ?? {};
         const eligible = getSeat(ctx.state, mine).minions.filter(
           (m) =>
-            isReady(m) &&
+            // "Ready" only where printed (Cathedral, Spawning Pool) (§6.7).
+            (who.ready !== true || isReady(m)) &&
             (who.sect === undefined || m.sect === who.sect) &&
             (who.clan === undefined || m.clan === who.clan),
         );
@@ -17375,7 +17485,9 @@ function addLocationAbilities(spec: CardSpec, handler: CardHandler): void {
               ? ctx.state.seats
                   .filter((s) => s.id !== mine && !s.ousted)
                   .flatMap((s) => s.minions)
-                  .filter((m) => m.kind === "vampire" && isReady(m))
+                  // "…to a vampire controlled by another Methuselah": no
+                  // "ready" (§6.7).
+                  .filter((m) => m.kind === "vampire")
               : eligible.filter((m) => m.id !== from.id);
             for (const to of targets) {
               // A vampire already at capacity gains nothing: the counter
@@ -17747,16 +17859,17 @@ function addLocationAbilities(spec: CardSpec, handler: CardHandler): void {
           getSeat(ctx.state, controller).minions.some(
             (m) =>
               m.kind === "vampire" &&
-              isReady(m) &&
               m.title === lockToLock.anyMinionIfTitle!.title &&
               m.titleCity === lockToLock.anyMinionIfTitle!.city,
           );
         for (const s of ctx.state.seats) {
           if (s.ousted) continue;
           for (const m of s.minions) {
-            // Locking a locked or torpid minion changes nothing and costs the
-            // location (docs/futile-options-design.md).
-            if (m.locked || !isReady(m)) continue;
+            // Locking a locked minion changes nothing and costs the location
+            // (docs/futile-options-design.md). A TORPID one is not futile:
+            // its abilities work in torpor [LSJ 20011022], and a lock denies
+            // the ones that lock it (§6.7).
+            if (m.locked) continue;
             if (!widened && m.clan !== lockToLock.clan) continue;
             out.push({
               id: `ability:${spec.name}:${entry.card.id}:lockMinion:${m.id}`,
@@ -17795,7 +17908,8 @@ function addLocationAbilities(spec: CardSpec, handler: CardHandler): void {
         })();
       if (ok) {
         for (const m of getSeat(ctx.state, controller).minions) {
-          if (m.kind !== "vampire" || !isReady(m)) continue;
+          // "a Hecata you control" — no "ready" (§6.7).
+          if (m.kind !== "vampire") continue;
           // A full vampire gains nothing, and this ability locks the card
           // to use (docs/futile-options-design.md).
           if (!canGainBlood(m)) continue;

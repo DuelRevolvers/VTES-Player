@@ -31,7 +31,9 @@ function allyInPlay(state: GameState, seat: string, id: string, name: string, li
     tags: stats?.tags ?? [],
   };
   const m = makeAlly(id, seat, life, { name, attached: [self] });
-  if (stats?.disciplines) m.disciplines = { ...stats.disciplines };
+  // As the reducer does: "as a vampire" is a permission, not a Discipline
+  // (docs/tremere-antitribu-design.md §6.3).
+  if (stats?.disciplines) m.playsAsVampire = { ...stats.disciplines };
   state.seats.find((s) => s.id === seat)!.minions.push(m);
   return m;
 }
