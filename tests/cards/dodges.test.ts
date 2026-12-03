@@ -45,6 +45,7 @@ function combat(state: GameState): {
   additionalStrikes: { acting: number; opposing: number };
   range: "close" | "long";
   playedThisRound: string[];
+  playedHistory?: Array<{ name: string; minion: string; round: number; mode?: string | null }>;
 } {
   const cf = state.frames.find((f) => f.kind === "combat");
   if (cf?.kind !== "combat") throw new Error("no combat frame");
@@ -205,8 +206,14 @@ describe("Sideslip (101779) — two modes, two windows, one per round", () => {
     const first = ids.find((x) => x.startsWith("play:Sideslip:superior"))!;
     a.engine.choose(first);
     settle(a.engine);
-    // The limit is recorded per NAME AND MODE, so the second copy is barred.
-    expect(combat(a.state).playedThisRound).toContain("Sideslip:superior");
+    // The limit is recorded per VAMPIRE, NAME AND MODE (wave 130), so the
+    // second copy is barred for V1.
+    const cf = combat(a.state);
+    expect(
+      (cf.playedHistory ?? []).some(
+        (h) => h.name === "Sideslip" && h.mode === "superior" && h.minion === "V1" && h.round === cf.round,
+      ),
+    ).toBe(true);
     const after = walkTo(a.engine, "combat.damageResolution", 4);
     // The window is STILL OPEN with damage left to answer, which is what
     // makes the next line a real negative.

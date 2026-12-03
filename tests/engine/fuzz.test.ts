@@ -158,6 +158,22 @@ function fourSeatGame(seed: number): GameState {
     "Fast Reaction",
     "Concoction of Vitality",
     "Strained Vitae Supply",
+    // Wave 130 (docs/tremere-antitribu-design.md §8): an open hand and
+    // +2 hand size held on the combat frame, and a melee weapon that
+    // grants a press and can be destroyed by either combatant.
+    "Aura Reading",
+    "Meat Hook",
+    // Wave 131 (§9): actions by a vampire in torpor — a block with no
+    // combat and a diablerie offer, Torpid Blood's tax paid on success.
+    "Recure of the Homeland",
+    "Rapid Healing",
+    "Regeneration",
+    // Wave 132 (§10): a referendum card in play that changes a CHOSEN
+    // seat's hand size, and a search of the crypt.
+    "Hand Intervention",
+    "Year of Fortune",
+    "Recruitment",
+    "Soul Scan",
     // The end of the round (docs/round-end-design.md).
     "Hunting the Quarry",
     "Telepathic Tracking",
@@ -1648,6 +1664,24 @@ function fourSeatGame(seed: number): GameState {
             // lock) and Paul Cordwood (a crypt card for stealth/intercept).
             ["w4", "Lucubratio (G4)", { aus: "superior" as const, tha: "basic" as const }],
             ["w5", "Paul Cordwood (G4)", { aus: "superior" as const, obf: "basic" as const }],
+            // Wave 130: Alejandro (locks to damage both combatants of a
+            // combat he is not in), Selena (werewolf damage aggravated) and
+            // Mosfair (Black Hand).
+            ["w6", "Alejandro Aguirre (G3)", { aus: "basic" as const, tha: "basic" as const }],
+            ["w7", "Selena (G3)", { aus: "superior" as const, tha: "superior" as const }],
+            ["w8", "Mosfair (G4)", { cel: "basic" as const, tha: "basic" as const }],
+            // Wave 131: Frondator (a rescue discount), Terrell (steals from
+            // a younger vampire), Ayelea (borrows a Tremere antitribu until
+            // the end of her controller's next turn) and Bryan (+1 bleed).
+            // Fortitude on two, so Rapid Healing and Regeneration have a
+            // torpid player.
+            ["w9", "Frondator (G4)", { aus: "superior" as const, for: "basic" as const }],
+            ["w10", "Terrell Harding (G3)", { aus: "superior" as const, cel: "basic" as const }],
+            ["w11", "Ayelea, The Manipulator (G2)", { dom: "superior" as const, tha: "superior" as const }],
+            ["w12", "Bryan Van Duesen (G2)", { dom: "superior" as const, for: "superior" as const }],
+            // Wave 132: Keith (his controller's prey burns the Edge in her
+            // unlock phase to burn 1 blood from him).
+            ["w13", "Keith Moody (G4)", { dom: "superior" as const }],
           ] as const
         ).map(([suffix, crypt, disciplines]) => {
           const m = makeMinion(`${id}${suffix}`, id, {
@@ -1656,6 +1690,9 @@ function fourSeatGame(seed: number): GameState {
             clan: "Tremere antitribu" as const,
             sect: "sabbat" as const,
             disciplines: { ...disciplines },
+            // Ayelea's printed title, so Hand Intervention (a titled Sabbat
+            // vampire) has a caller.
+            ...(crypt === "Ayelea, The Manipulator (G2)" ? { title: "cardinal" as const } : {}),
           });
           const entry = testRegistry[crypt]!.cryptEntry!();
           m.attached.push({

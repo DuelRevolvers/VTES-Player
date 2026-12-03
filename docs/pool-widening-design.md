@@ -1006,6 +1006,102 @@ than the 1,130 in the table above; the difference is 3 Conviction cards
 a slightly different discipline test. Re-derive it rather than trusting
 either number.
 
+### Wave 132 — the Edge, hand size and the crypt (4 library, 1 crypt), 2026-12-03, 0.11.98
+
+`docs/tremere-antitribu-design.md` §10, Bundle B's last wave. Hand
+Intervention, Recruitment, plus Year of Fortune and Soul Scan (added by the
+owner, §10.5), and Keith Moody (G4). No clan opening. Library 975, crypt
+298, total 1,273. **Bundle B is finished:** Pact with Nephandi, Tremere
+antitribu (Third Edition) and Starter Kit Tremere antitribu reach 100% and
+join the chooser (43 precons, all `bruiser`).
+
+- **New mechanics:** a referendum that puts a card in play naming one or
+  more seats (`refPutInPlayOnSeats`, `PermanentInPlay.chosenSeats`, and a
+  per-chosen-seat hand size); a named seat burning its Edge to burn the
+  card at any no-timing point (`noTimingWindow`, the ONE list of those
+  windows: now read by Dreams of the Sphinx and The Louvre too); the prey
+  burning its Edge at the bearer's unlock to burn a blood; a crypt search
+  (`searchCrypt`, `CryptCardSearched`, `CryptShuffled`) with "younger than
+  the actor" and Obfuscate filters.
+- **Found:**
+  - **Hand size was reconciled only on DRAW-UP, and only when a card
+    entered play.** p. 7 says draw up or discard down "immediately"
+    whenever hand size changes. Burning Elder Library left its controller
+    holding 8 of 7; a rival's Hand Intervention entering play changed a
+    seat that never got asked. The check moved into `emit`: around every
+    event that adds, removes or moves a card in play, each seat's size is
+    compared before and after, and the existing discard-down question is
+    raised once per seat.
+  - A vampire's own hand size from text ("while ready") is not covered by
+    that check yet, because entering or leaving the ready region is not
+    one of those events. Recorded as a follow-up.
+  - Recruitment's 2-pool cost was missing in the first build;
+    `supported.test.ts` caught it, the reason the printed-cost
+    cross-check exists.
+
+### Wave 131 — torpor, blood and control (3 library, 4 crypt), 2026-12-03, 0.11.97
+
+`docs/tremere-antitribu-design.md` §9, Bundle B's fifth wave. Recure of the
+Homeland, Rapid Healing, Regeneration (the owner added the two Fortitude
+cards, §9.5), Frondator (G4), Terrell Harding (G3), Ayelea (G2) and Bryan
+Van Duesen (G2). No clan opening. Library 971, crypt 297, total 1,268.
+**Tremere antitribu (Black Hand) 96% → 100%, so it joins the chooser**
+(40 precons; playstyle `bruiser`, read off its 21 combat cards and four
+Harass); Third Edition and the Starter Kit 96% → 98%.
+
+- **New mechanics:** an action card played by a vampire IN TORPOR
+  (`byTorporVampire`, the predicate `canActFromTorpor`); a card that takes
+  the default leave-torpor action's blocked branch (`blockedAsTorpor`); the
+  `leaveTorpor` effect; a fizzle for the whole family when the actor has
+  left torpor [ANK 20220218]; action-card tags (`actionTags`, Rapid
+  Healing's "is a leave torpor action"); a `youngerOnly` steal; a loan
+  until the end of the borrower's NEXT turn (`borrowerNextTurnEnd`, turned
+  into an end-of-turn loan at that turn's unlock — no turn counter).
+- **Found:**
+  - **The rescue discount offered splits that overpaid.** It came off the
+    rescuer's share only, so with Doc Martina the rescued vampire could be
+    charged 2 for a rescue that costs 1, and Saulot's Healing Touch let
+    the victim pay 2 for a rescue that costs 0. [PIB 20110918]: the
+    discount is the action's, whoever pays. Only the splits that add up to
+    the discounted total are offered now; the ids keep their meaning.
+  - **Torpid Blood's tax was charged at ANNOUNCEMENT** for every torpor
+    action but the default leave-torpor (p. 27: a cost is paid only on
+    success). Unreachable until this wave. It is now stamped on the frame
+    at announcement and paid with the cost on success, and its three
+    readers share one function (`torporActionTax`).
+  - **A blocked leave-torpor offered diablerie of a vampire no longer in
+    torpor** — reachable only through the new fizzle case. Gated on the
+    victim's torpor (p. 23).
+  - A legacy precon reaching 100% needs a playstyle and a play-style line
+    in the same pass: two UI tests catch it.
+
+### Wave 130 — before range, and the Black Hand (2 library, 3 crypt), 2026-12-02, 0.11.96
+
+`docs/tremere-antitribu-design.md` §8, Bundle B's fourth wave. Alejandro
+Aguirre (G3), Selena (G3), Mosfair (G4), Aura Reading and Meat Hook. No
+clan opening. Library 968, crypt 293, total 1,261. Tremere antitribu
+(Black Hand) 90% → 96%, (Third Edition) 94% → 96%; Starter Kit stays 96%.
+
+- **New mechanics:** an open hand held on the combat frame; a crypt
+  ability used from OUTSIDE a combat whose damage carries its own source;
+  a victim static that makes damage from a tagged source aggravated, read
+  through one helper at both places damage with a source is made; a press
+  granted when a weapon's strike lands undodged at close range; an
+  equipment destroy strike offered to either combatant.
+- **Found:**
+  - **Every non-null damage source was taken for a combatant.**
+    `pushPendingDamage` read "not the acting minion" as "the opposing
+    one", so damage from outside the combat would have tripped the
+    opposing side's prevent-all, Aim riders and ranged bonus. It now
+    works out the side, which can be neither.
+  - **p. 34 was unbuilt:** a weapon "stolen or destroyed with first
+    strike" means its strike is lost. Strikes resolved whatever happened
+    to the weapon in between. Meat Hook's first-strike destroy made it
+    reachable.
+  - **The per-mode combat limit was per frame**, the last known
+    combat-limit deviation. It now counts per vampire, as printed (owner
+    ruling 2026-12-02); Terror Frenzy and Sideslip moved with it.
+
 ### Wave 129 — blocks and the hunt (3 library, 2 crypt), 2026-12-02, 0.11.95
 
 `docs/tremere-antitribu-design.md` §7, Bundle B's third wave. Lucubratio

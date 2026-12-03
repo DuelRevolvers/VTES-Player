@@ -40,6 +40,13 @@ still uses them and `playedHistory` does not record modes. **That one is
 still per frame**, and is now the only part of the deviation left; it is
 recorded as such rather than quietly fixed halfway.
 
+**Closed in wave 130 (0.11.96).** `playedHistory` now records the MODE,
+and the per-mode limits (`oncePerCombatAtSuperior`,
+`oncePerRoundAtSuperior`) read it per vampire. `modeCombatLimit` and the
+`name:mode` entries in `playedThisRound`/`playedThisCombat` are gone, and
+so is the deviation. Aura Reading made it visible: two Auspex combatants
+each play one at superior (`docs/tremere-antitribu-design.md` §8).
+
 ## §2 — Death Seeker: a cancel one condition wider
 
 `cancelStrikeCard` already existed (Anticipation superior, The Vozhd of

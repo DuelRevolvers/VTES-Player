@@ -594,6 +594,22 @@ const PRECON_STYLE: Record<string, string> = {
   // --- Sabbat Preconstructed (legacy, whole since wave 115) ---
   "Libertine Ball":
     "Votes and Embraces — grows its crypt with new vampires, then wins referendums with a fat Consanguineous Boon.",
+  // --- Black Hand (legacy, whole since wave 131) --- Read off the deck: 21
+  // combat cards led by Theft of Vitae, four Harass and twenty Auspex
+  // reactions, so a fighting deck that blocks well.
+  // Third Edition's deck of the same name (whole since wave 132) shares the
+  // line: Harass ×4, Theft of Vitae ×6 and Auspex reactions, the same plan.
+  "Tremere antitribu":
+    "Blood magic at range — rushes with Harass, steals blood mid-fight, and blocks with sharp senses.",
+  // --- Third Edition and Sabbat Preconstructed (legacy, whole since wave
+  // 132) --- The Starter Kit is the Third Edition deck at half size, but
+  // its own name, so its own line.
+  "Starter Kit Tremere antitribu":
+    "A half-size fighting deck — Theft of Vitae and Walk of Flame in combat, Govern the Unaligned to bleed.",
+  // Read off the deck: 10 allies (8 Nephandus), 18 combat cards, and 6
+  // Computer Hacking bleeds with 6 Mirror Walk for stealth.
+  "Pact with Nephandi":
+    "Demon and mage allies do the fighting, while Mirror Walk slips Computer Hacking bleeds past blockers.",
   // --- Anarch ---
   "Banu Haqim": "Assassins: rushes your prey's minions down and bleeds through the gap they leave.",
   Brujah: "Aggressive Anarch beatdown — cheap vampires, rushes, and pressure from turn one.",

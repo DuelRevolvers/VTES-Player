@@ -641,3 +641,681 @@ branch, which card hunts never reach), and that the acting minion strikes
 in round 2 of a pressed Fast Reaction combat (the press is tested as
 offered). The fuzz decks carry all five cards and stay green; no tally of
 what the fuzz actually OFFERS was taken.
+
+## 8. Wave 130 — design (before range, and the Black Hand)
+
+Status: **BUILT, 0.11.96 (§8.6).** Approved 2026-12-02 (both §8.5 questions answered as
+recommended: per-vampire limit, and Alejandro in every combat he is not
+in). The card text and
+rulings are from `data/vtes-raw.json`. Each mechanic was checked against
+the tree on 2026-12-02; §8.2 says what already exists.
+
+### 8.1 The cards
+
+| Card | Text (short) | Rulings |
+| --- | --- | --- |
+| Alejandro Aguirre (G3, cap 5) | If ready, he may lock before range is determined in any combat that does not involve him, to inflict 1 unpreventable damage on each combatant. | A card that makes the damage he inflicts aggravated applies to this damage too [ANK 20210620]. |
+| Aura Reading | Combat. Only usable before range is chosen. `[aus]` The opposing minion's controller plays with an open hand for the rest of combat. `[AUS]` +2 hand size for the rest of this combat; a vampire can play only one at superior each combat. | None. |
+| Meat Hook | Melee weapon. Strike: strength+1, once each round. Once each combat, after a close-range strike with it that is not dodged, the bearer gets an optional press this round, only to continue. At close range, a vampire with Potence may destroy it as a first-strike strike that costs 1 blood. | A second copy gives a second use in the same round [ANK 20230316]. |
+| Selena (G3, cap 6) | Black Hand. Damage inflicted on Selena by a werewolf is aggravated. | Black Hand is a trait, not a title, and is not lost on a sect change [LSJ 20070322] [ANK 20180807]. |
+| Mosfair (G4, cap 4) | Black Hand. Nothing else. | As Selena. |
+
+**Inert check:** all five are live.
+
+- The pool has a werewolf: **Double Deuce**, an ally tagged `werewolf`.
+- The pool has Potence vampires and Auspex vampires.
+- No card in the pool READS Black Hand today. That doesn't make Selena or
+  Mosfair inert: the trait does nothing by itself (it is not a title, so it
+  gives no votes), and both vampires play correctly with it recorded.
+- No card in the pool makes the damage a VAMPIRE inflicts aggravated
+  (Akhenaten does it for his own damage only). The [ANK 20210620] ruling is
+  honoured by making Alejandro the damage's `source`, so a later card that
+  reads "damage he inflicts" finds it.
+
+All three vampires are in groups 3–4, already open for the Tremere
+antitribu. **No widening is needed.**
+
+### 8.2 What already exists, and what is new
+
+| Card | Reuses | New |
+| --- | --- | --- |
+| Alejandro | The `beforeRange` cycle already asks EVERY seat (`docs/outside-combat-design.md` §1); Saulot's Guiding Wisdom is an ability used there from outside the combat. Weather Control's unpreventable before-range damage: a `PendingDamage` with `unpreventable`, pushed and drained by `drainAutoPrevented`. | A crypt ability offered to a ready, unlocked vampire not in the combat. Its damage carries `source: Alejandro`, where Weather Control's carries `null`. |
+| Aura Reading | Rage of Apedemak's `handSizeBonus` on the combat frame, which expires with the frame. `openHandsFor`, the one read of whose hands are open, already used by the agent masking and the table. | An open hand held on the COMBAT FRAME, so the frame ending is the expiry. |
+| Meat Hook | `weapon.usableOnce: "round"`, per copy (Combat Shotgun). Righteous Blade's continue-only press pool; Mighty Grapple's round-scoped one (`pressesContinueOnlyRound`). The burn-equipment strike (`chooseBurnEquipmentStrike`, Heroic Might). `Strike.firstStrike`. | A press granted after the weapon's strike resolves undodged at close range. A destroy strike that the EQUIPMENT offers, to either combatant vampire with Potence, that costs 1 blood. |
+| Selena | Nephandus's pattern: one helper read at both places damage from a minion is made (the combat chokepoint and the after-combat damage rider). `minionHasTag(m, "werewolf")`. | A static on the victim: damage from a source with tag T is aggravated. |
+| Selena, Mosfair | Double Deuce's `tags: ["werewolf"]` on the crypt entry, read by `minionHasTag`. | Tag `blackHand`. No reader yet. |
+
+### 8.3 How each is built
+
+**Alejandro Aguirre.** A crypt ability in the `combat.beforeRange` window.
+It is offered when all of these hold:
+
+- he is not a combatant;
+- he is ready (not in torpor), as printed;
+- he is unlocked, because the ability locks him.
+
+Using it locks him, then pushes 1 damage on each combatant with
+`source: Alejandro` and `unpreventable: true`, then drains, as Weather
+Control does. It is offered in a combat between any seats, his own
+controller's included. Locking is what limits him to one use; the card
+prints no other limit. The damage is not reduced by Nephandus, which
+reduces damage only from the OPPOSING minion.
+
+**Aura Reading.**
+
+- **Basic:** add the opposing minion's controller to a new
+  `CombatFrame.openHands` list. `openHandsFor` reads every live combat
+  frame's list, so the hand closes when the frame goes, with nothing to
+  clear (CLAUDE.md, "Anything scoped to a live frame is DERIVED").
+- **Superior:** the existing `handSizeBonus` effect, amount 2, held on the
+  combat frame.
+- **"Only one at superior each combat"** is a per-VAMPIRE limit. The
+  existing per-mode limit (`oncePerCombatAtSuperior`, Terror Frenzy) is
+  per FRAME. That is the last part of a deviation CLAUDE.md still records
+  (`docs/one-each-round-design.md` §1). Aura Reading makes it visible: two
+  Auspex vampires in one combat could each play a superior Aura Reading,
+  and the second would be wrongly refused. **Fix it:** record `mode` in
+  `cf.playedHistory`, and gate the per-mode limits on `{name, minion,
+  mode}` there. Terror Frenzy and Sideslip move with it. Then delete the
+  deviation from CLAUDE.md.
+
+**Meat Hook.**
+
+- **The strike:** a weapon spec with `handBonus: 1`, `melee`, and
+  `usableOnce: "round"`. Two copies give two uses [ANK 20230316].
+- **The press:** at strike resolution, if this weapon made the strike,
+  the range is close, the opposing minion did not dodge, and this copy has
+  not granted its press this combat, add 1 to `pressesContinueOnlyRound`
+  for the bearer's side. The limit is per copy, because the "once each
+  combat" is this card's own.
+- **The destroy strike:** offered to EITHER combatant, if that combatant
+  is a vampire with Potence, the range is close, and they have 1 blood.
+  "A vampire with Potence" includes the bearer (owner answer, §5 item 3).
+  The strike has first strike, costs 1 blood when it is chosen, and burns
+  this Meat Hook when it resolves. `chooseBurnEquipmentStrike` today looks
+  for the card on the VICTIM only and sets `ranged: true`. It gains a total
+  read of the card wherever it is (`findEntry`), a `firstStrike` flag and a
+  cost.
+- **A dodge** stops the strike only when the hook is on the dodging
+  minion. A dodge protects "the dodging minion and their possessions from
+  the effects of the opposing strike", and "only cancels effects that are
+  directed at the dodging minion" (p. 33). So the opposing minion's dodge
+  does not stop a bearer from destroying their own hook.
+
+**Selena.** A static on her crypt entry, `aggravatedFrom: ["werewolf"]`.
+One helper, `damageAggravatedAgainst(victim, source)`, is read where
+`opposingDamageReductionOf` is read: the combat chokepoint and the
+after-combat damage rider. During the build, every other place that makes
+damage with a non-null `source` is checked, and each one calls the same
+helper. Any damage from a werewolf counts, in combat or out, because the
+card does not say "in combat".
+
+**Black Hand (Selena, Mosfair).** `tags: ["blackHand"]` on each crypt
+entry. Mosfair needs a spec only to carry the tag; without one, the
+registry's `isWhole` reads "Sabbat: Black Hand." as an ability and refuses
+him.
+
+### 8.4 Tests (scenario, per card)
+
+- **Alejandro:**
+  - He locks, and each combatant takes 1 damage that no prevention card is
+    offered for.
+  - He's offered in a combat between two OTHER seats.
+  - He's not offered: in his own combat, while locked, while in torpor, or
+    after range is chosen.
+  - Nephandus does not reduce his damage.
+- **Aura Reading:**
+  - Basic: the opposing seat's hand is in every other seat's view during
+    the combat, and not after it.
+  - Superior: hand size is +2 during the combat, and back after it.
+  - Two vampires in one combat each play one superior Aura Reading. The
+    same vampire is not offered a second.
+  - Not offered after range is chosen.
+  - Terror Frenzy and Sideslip keep their limits under the new key.
+- **Meat Hook:**
+  - Strength+1 damage. With two additional strikes, one copy is offered
+    once a round and two copies twice.
+  - The press is granted after an undodged close-range strike. It is not
+    granted at long range, after a dodge, or a second time in the combat.
+    It can only continue.
+  - The destroy strike: offered to the opposing Potence vampire and to a
+    Potence bearer. Not offered without Potence, to an ally, at long range
+    or with no blood. It costs 1 blood, has first strike and burns the
+    hook. The opposing minion's dodge stops it when the hook is the
+    dodger's, and not when the bearer destroys their own.
+- **Selena:**
+  - A strike from Double Deuce is aggravated against her.
+  - The same strike against another vampire is not.
+  - A non-werewolf strike against her is not.
+- **Black Hand:** Selena and Mosfair carry the tag. Both are admitted, and
+  `no-partial-cards` stays green.
+
+### 8.5 Questions for the owner
+
+1. **Approve the per-vampire fix** to the "only one at superior each
+   combat" limit (§8.3, Aura Reading), which also changes Terror Frenzy
+   and Sideslip and removes the last known deviation about combat-card
+   limits? Recommended: yes. The printed limit is per vampire, and leaving
+   it per frame is a house rule where the card speaks.
+2. **Alejandro in a combat between two other seats' minions:** the card
+   says "any combat that does not involve him". Recommended: offer it in
+   every such combat, whoever the combatants are, as printed.
+
+Both answered **yes** by the owner, 2026-12-02.
+
+### 8.6 Built (0.11.96)
+
+All five cards are admitted; tests are in
+`tests/cards/tremere-antitribu-before-range.test.ts` (21 cases). What
+changed in the building:
+
+- **A damage source can be on neither side.** `pushPendingDamage` took any
+  non-null source for a combatant, and anything not the acting minion for
+  the opposing one. Alejandro's damage would have tripped the opposing
+  side's `preventAllFrom`, its Aim riders and its ranged bonus. The side
+  is now worked out once (`srcSide`) and can be null.
+- **p. 34, a weapon destroyed with first strike loses its strike.** The
+  engine resolved a weapon strike whatever happened to the weapon. Now
+  `resolveStrikes` checks each side's weapon once, before anything in
+  that call resolves: a simultaneous burn does not stop the other strike,
+  and the second phase of a first-strike round sees the first blow.
+- **The destroy strike runs above the dodge check when the hook is the
+  striker's own,** since the dodge protects only the dodger's
+  possessions (p. 33). On the opposing minion's hook it runs below it,
+  as Heroic Might's always did.
+- **Meat Hook's abilities reach every seat** (`abilityAnySeat`), so the
+  weapon's own strike and maneuver now check that the deciding seat
+  controls the bearer. That check applies to every weapon, and it holds
+  for the others because they were only ever asked of that seat.
+- **`damageAggravatedAgainst` has two readers:** the combat chokepoint
+  and the after-combat damage rider. Every other damage path in the tree
+  uses `source: null`, so it has nothing to check.
+- **`modeCombatLimit` is deleted**, along with the `name:mode` entries in
+  `playedThisRound` and `playedThisCombat`. The Sideslip test pinned the
+  old key and now asserts the new record.
+
+## 9. Wave 131 — design (torpor, blood and control)
+
+Status: **APPROVED 2026-12-02** (answers in §9.5). Built as 0.11.97.
+
+### 9.1 The cards
+
+Card text is from `data/vtes-raw.json`.
+
+| Card | Text (short) | Rulings |
+| --- | --- | --- |
+| Recure of the Homeland (Tremere antitribu action) | +1 stealth action. Only usable by a vampire in torpor. Usable by a locked vampire. The acting vampire leaves torpor. If blocked, no combat; a blocking vampire who can commit diablerie may diablerize the actor. | Not the default action, so no blood is paid [ANK 20181017]. Fizzles if the actor leaves torpor first [ANK 20220218]. |
+| Frondator (G4, bishop) | Rescuing a vampire from torpor costs Frondator 1 fewer blood. | The discount applies to the action, whoever pays [PIB 20110918] [LSJ 20020304-2]. |
+| Terrell Harding (G3) | Can steal 1 blood from a younger vampire as a +1 stealth Ⓓ action. | None. |
+| Ayelea, The Manipulator (G2, cardinal) | May give you control of a Tremere antitribu until the end of your next turn as a Ⓓ action. | None. |
+| Bryan Van Duesen (G2) | +1 bleed. | None. |
+
+**Inert check.** All five are live. Recure needs a Tremere antitribu in
+torpor, Terrell needs a younger vampire, and Ayelea needs another
+Methuselah's Tremere antitribu (groups 2–5 are open). Ayelea prints
+Obtenebration, which no library card in the pool requires. That is data
+on a crypt card and doesn't make her ability inert.
+
+**Two cards outside the bundle share Recure's mechanic** (question 1 in
+§9.5). Both are Fortitude cards, and Fortitude is in the V5 crypt:
+
+- **Rapid Healing:** "Only usable by a vampire in torpor. [for] The
+  acting vampire leaves torpor", with the same blocked clause. [FOR] adds
+  1 blood. Rulings: no blood paid [ANK 20181017], "Is a 'leave torpor'
+  action" [LSJ 19980126], and the same fizzle [ANK 20220218].
+- **Regeneration:** "Only usable by a vampire in torpor. [for] The acting
+  vampire gains 4 blood (Remove excess blood.)", with the same blocked
+  clause. [FOR] gains 5. It does not leave torpor. Same fizzle ruling.
+
+Resume the Coil has the same shape but needs Necromancy, which nothing in
+the pool has. It stays out.
+
+### 9.2 What already exists, and what is new
+
+Checked against the tree by grepping for the verbs.
+
+| Need | In the tree | New |
+| --- | --- | --- |
+| A rescue discount | `statics.rescueDiscount`, read by `rescueDiscountFor` (Doc Martina, Saulot's Healing Touch) | A fix to how the discount is applied (§9.3) |
+| A blocked torpor action: no combat, a diablerie offer | The `leaveTorpor` branch of block resolution pushes a `diablerieOffer` frame if the blocker is a vampire that `cannotDiablerize` does not bar | A frame flag so card actions use the same branch |
+| An action card played by a vampire in torpor | Nothing. Every action-card enumerator filters on `canAct`, which requires a ready vampire | A usability rule and one predicate |
+| Torpid Blood's tax on a torpor action | Charged at announcement in the built-in action path. Unreachable today | A fix to when it's charged (§9.3) |
+| Steal blood as a granted Ⓓ action | `grantedAction: { do: "burnBlood", steal: true }` (Gregory Winter) | A `youngerOnly` target filter |
+| Borrowed control | `borrowMinion`, `controlRevertsTo`, `controlRevertsAt` (`borrowed-minions-design.md` §2) | A third moment: the end of the borrower's NEXT turn |
+| +1 bleed | `flatCrypt(..., { bleed: 1 })` | Nothing |
+
+### 9.3 How each is built
+
+**Frondator, and a defect in the rescue discount.** The payment site
+computes `max(0, fromActor - discount)`, so the discount comes off the
+rescuer's share only. The enumerator still offers splits where the
+rescued vampire pays more than the discounted total. With Doc Martina
+(discount 1), it offers "rescued vampire pays 2", which overpays a cost
+of 1. All three cards carry [PIB 20110918], "regardless of who pays", so
+the cost of the action is `2 - discount`, split as the players choose.
+The fix is to offer only the splits whose two payments add up to the
+discounted total (`fromActor >= discount`). The option ids keep their
+meaning (the rescuer's share of the printed 2), so the Saulot tests keep
+their ids. Torpid Blood's `olderRescueTax` stays on the rescuer, where
+it is today. Frondator is then `flatCrypt(..., { rescueDiscount: {
+amount: 1 } })`.
+
+**Recure (and Rapid Healing and Regeneration, if you add them).**
+
+- **Who can play it.** A new usability rule, `byTorporVampire`, with
+  `alsoByLockedMinion` for Recure. One predicate, `canActFromTorpor`, in
+  `state.ts` beside `canAct`: the vampire is in torpor, not barred from
+  acting this turn, unlocked unless the card allows locked, and not
+  `heldHostage` (Carver's Meat Packing bars moving to the ready region,
+  and Recure and Rapid Healing do that).
+- **The effect.** A new effect kind, `leaveTorpor`, that emits
+  `LeftTorpor` for the actor with no blood paid [ANK 20181017].
+  Regeneration uses the existing gain-blood op, capped at capacity
+  (p. 8: the excess goes to the bank).
+- **Blocked.** The spec field `blockedAsTorpor: true` becomes a flag on
+  the `ActionFrame`. The existing branch changes from
+  `af.actionKind === "leaveTorpor"` to that kind **or** the flag, so the
+  default action and the cards share one path: no combat, then a
+  diablerie offer if the blocker is a vampire that can diablerize.
+- **Fizzle.** At resolution, if the actor is no longer in torpor, the
+  action fizzles: the cost is paid, it counts as successful, and nothing
+  else happens [ANK 20220218].
+- **A defect in the Torpid Blood tax.** "Actions performed by vampires
+  in torpor cost +1 blood." The built-in action path charges this at
+  announcement for every torpor action except the default leave-torpor.
+  The rulebook says an action's cost "is only paid if the action
+  succeeds" (p. 27). The branch is unreachable today, and these cards
+  would make it live. The fix: the tax joins the action's cost, is
+  checked for affordability at enumeration, and is paid only on success
+  (and on a fizzle, which counts as success). One helper serves the
+  built-in path and the card path.
+
+**Terrell Harding.** A `cryptPerm` with `grantedAction: { do:
+"burnBlood", amount: 1, steal: true, stealth: 1, directed: true,
+youngerOnly: true }`. "Younger" uses `capacityOf`, strictly less, as the
+other younger filters do. Per your ruling (§5), a vampire in torpor is a
+legal target because the card doesn't print "ready". The stolen blood is
+capped at his capacity, and the excess goes to the bank (p. 8). A target
+that is no longer younger at resolution fizzles, like the other granted
+actions.
+
+**Ayelea.** A new granted action, `do: "takeControl"`, with a clan filter
+(Tremere antitribu), calling `borrowMinion` with a new duration,
+`borrowerNextTurnEnd`. It needs no turn counter: at the borrower's next
+unlock phase, `returnBorrowedMinions` turns `borrowerNextTurnEnd` into
+`endOfTurn`, and the existing end-of-turn sweep then returns the vampire
+at the end of that turn. Per your ruling (§5), a vampire in torpor is a
+legal target. The target must be controlled by another Methuselah (Ⓓ,
+and `borrowed-minions-design.md` §3). Two behaviours come from the tree
+as they are:
+
+- If the owner is ousted during the loan, the vampire stays with the
+  borrower.
+- If the borrower is ousted, the vampire is removed from the game with
+  the rest of the borrower's cards (p. 43).
+
+**Bryan Van Duesen.** `flatCrypt(..., { bleed: 1 })`.
+
+### 9.4 Tests (scenario, per card)
+
+- **Recure:**
+  - Offered to a locked Tremere antitribu in torpor and to an unlocked
+    one. Not offered to a ready vampire, to a vampire of another clan, or
+    to a vampire with a hostage counter.
+  - Success: he leaves torpor, pays no blood, and keeps his lock state.
+  - Blocked by a vampire: no combat, and the diablerie offer appears.
+    Blocked by an ally: no offer, and the action fails.
+  - Fizzle: he leaves torpor before resolution, and nothing else happens.
+  - With Torpid Blood: 1 blood paid on success, none when blocked, and
+    not offered to a vampire with 0 blood.
+- **Rapid Healing and Regeneration** (if added): not offered to a locked
+  vampire. Superior gains 1 blood (Rapid Healing) or 5 (Regeneration).
+  Regeneration stays in torpor and is capped at capacity.
+- **Frondator:** with 0 blood, he can rescue if the rescued vampire pays
+  1. No split charges more than 1 in total. Doc Martina gets the same
+  negative.
+- **Terrell:** steals 1 from a younger vampire, including one in torpor.
+  Not offered against an equal-capacity or older vampire, or his own
+  controller's. At capacity, the stolen blood goes to the bank.
+- **Ayelea:** takes control of another Methuselah's Tremere antitribu,
+  including one in torpor. Not offered for another clan or her own
+  controller's vampire. The vampire returns at the end of the borrower's
+  next turn, not at the end of this turn or at the next unlock phase.
+- **Bryan:** bleeds for 2.
+
+### 9.5 Questions for the owner
+
+1. **Should Rapid Healing and Regeneration join this wave?** They share
+   every clause of Recure's new mechanic and Fortitude is live, so the
+   primitive pays for them and the negative tests can compare them. That
+   makes 7 cards, one over the 3–6 guideline. Recommended: add them.
+   Option: leave them for a later wave.
+2. **Is Recure a "leave torpor" action?** Rapid Healing has a ruling
+   that it is [LSJ 19980126]. Recure has no such ruling, and today
+   nothing in the pool reads "a leave torpor action" except the engine's
+   own default path. Recommended: no for Recure and yes for Rapid
+   Healing, each as its rulings say, recorded as a card tag so a future
+   card that asks has an answer. The choice changes no behaviour today.
+
+**Owner's answers (2026-12-02).** (1) Add both: the wave is 7 cards.
+(2) Recure is not a "leave torpor" action; Rapid Healing is, as its
+ruling says. Each is recorded as a card tag.
+
+### 9.6 As built (0.11.97)
+
+Built as designed, with these readings taken in the build:
+
+- **`canActFromTorpor` lives in `derived.ts`, not `state.ts`,** beside
+  `heldHostage`, so the hostage bar is one read. The hostage bar applies
+  only to a card with a `leaveTorpor` effect: Regeneration moves nobody.
+- **The fizzle is one check for the family** at the top of the card's
+  resolution (`byTorporVampire` and the actor not in torpor), ahead of
+  every effect. It runs after the cost, so Torpid Blood's tax is paid on
+  a fizzle, as a success should be.
+- **The tax on the frame (`ActionFrame.torporTax`)** is stamped by one
+  engine helper, `torporTaxFor`, at the built-in and card announcement
+  sites, and paid at the top of `applySuccessEffects`. The default
+  leave-torpor now pays its printed 2 there and the tax separately — two
+  `BloodBurned` events where there was one.
+- **The blocked branch's diablerie offer** now also requires the actor to
+  be in torpor (p. 23).
+- **The rescue fix** skips splits with `fromActor < min(discount, 2)`.
+- **`leaveTorpor` is summarised as `board`**, the `torporRescue` tag: a
+  vampire back on the board.
+- **Ayelea's targets** also skip a vampire `untargetableBy` her (Secure
+  Haven), as every action that names a minion does.
+- Black Hand reached 100% and joined the chooser: playstyle `bruiser`
+  (`config/deck-playstyles.json`) and a play-style line in `deckimport.ts`.
+
+Tests: `tests/cards/tremere-antitribu-torpor.test.ts` (25).
+
+## 10. Wave 132 — design (the Edge, hand size and the crypt)
+
+Status: **APPROVED 2026-12-03** (answers in §10.5). Checked against the
+tree on December 3, 2026.
+
+### 10.1 The cards
+
+Card text and rulings are from `data/vtes-raw.json`.
+
+| Card | Text (short) | Rulings |
+| --- | --- | --- |
+| Hand Intervention (political action) | Requires a titled Sabbat vampire. Choose a Methuselah. If the referendum passes, put this card in play. The chosen Methuselah has −1 hand size, and may burn this card by burning the Edge. A Methuselah may be chosen for only one Hand Intervention at a time. | The play gate [LSJ 20100129] [ANK 20191228]. |
+| Keith Moody (G4) | Sabbat: Your prey can burn the Edge during your unlock phase to burn 1 blood from Keith. | None. |
+| Recruitment (master) | Search your crypt for a vampire. Show it to all players and put it face down in your uncontrolled region. Shuffle afterward. | None. |
+
+Hand Intervention is also in Black Hand Malkavian antitribu (51%), and
+Recruitment in Sabbat War Ventrue antitribu (76%).
+
+**Inert check.** All three are live:
+
+- Hand Intervention needs a titled Sabbat vampire. Frondator (bishop) and
+  Ayelea (cardinal) are in the pool.
+- Keith needs only a prey who holds the Edge.
+- Recruitment needs only a crypt.
+
+**Two cards outside the bundle share the wave's mechanics** (question 1
+in §10.5):
+
+- **Year of Fortune** (political action): "Choose one or more
+  Methuselahs who are not chosen for any other Year of Fortune in play. If
+  this referendum is successful, put this card into play. Each chosen
+  Methuselah gets +1 hand size. Any vampire can call a referendum to burn
+  this card as a +1 stealth political action." It's Hand Intervention
+  with the sign flipped and more than one seat. It's in two unfinished
+  precons: Keepers of Tradition Brujah (×2, 73%) and Legacies of Blood
+  Akunanse (60%). Rulings: the same play gate, and the bonus disappears
+  if the card is burned by a referendum or its controller is ousted
+  [PIB 20121028].
+- **Soul Scan** (action, Auspex): "[aus] Search your crypt for a younger
+  vampire without Obfuscate, reveal them, and move them to your
+  uncontrolled region (shuffle afterward). [AUS] As above, but … up to one
+  level of Obfuscate." Recruitment's search with a filter. No precon
+  holds it; its only listing is the Keepers of Tradition Reprint bundle,
+  which the status doc doesn't count as a deck.
+
+Considered and left out:
+
+- **Aggressive Tactics** (master) also gives a chosen Methuselah −1 hand
+  size, but a Ⓓ action burns it, which is a different second half. No
+  precon holds it.
+- **Eric Kressida** (Tremere antitribu G4) burns the Edge in another
+  Methuselah's discard phase. Only the unlock phase asks other seats
+  today, so he needs a new out-of-turn round. No precon holds him.
+- **Coroner's Contact** (a Samedi) and **Summon the Serpent** (a vampire
+  with Serpentis) would find nothing in the pool.
+
+### 10.2 What already exists, and what is new
+
+Checked against the tree by grepping for the verbs.
+
+| Need | In the tree | New |
+| --- | --- | --- |
+| A referendum that chooses Methuselahs | `refChooseSeatsBurn` enumerates seat subsets, with `chooseExactly` | Nothing for the terms |
+| A political action put in play on a pass | `refPutInPlay`, and its later burn by referendum (`vulnerableTo`, `fromCardInPlay`) | A record of the chosen seats on the entry |
+| The play gate [LSJ 20100129] | The political enumerator's gate (Lextalionis, `refAttachToChosen`) | One arm: no seat is free to be chosen |
+| Hand size from a card in play | `handSizeOf` counts the seat's own permanents, plus The Bitter and Sweet Story's loop over every seat | A term for a card that names other seats |
+| p. 7: "immediately discard down to or draw up to match your hand size" | Draw up when a hand-size card enters play (`reconcileHandSize`). Discard down when a temporary grant lapses (`reconcileHandSizeDown`) | Discard down on entry, and both directions on leaving play. See the defect in §10.3 |
+| An ability with no printed timing | Dreams of the Sphinx, Ennoia's Theater and The Louvre each spell out the same window list | One helper for the three and Hand Intervention |
+| Another seat acting in your unlock phase | `nextUnlockAbilitySeat` asks other seats (Life Boon, Homunculus). `abilityAnySeat` lets a seat use a card it doesn't control | Nothing |
+| Burning the Edge as a cost | `burnEdge` | Nothing |
+| A crypt search | Nothing. `CryptCardDrawn` moves only the top card, and nothing shuffles a crypt | A search event, a crypt shuffle, and the library search's choice frame |
+
+### 10.3 How each is built
+
+**Hand Intervention and Year of Fortune share one primitive,**
+`refPutInPlayOnSeats`:
+
+- **Terms.** `choose: "one"` (Hand Intervention) or `"oneOrMore"` (Year
+  of Fortune). The subset enumeration moves out of `refChooseSeatsBurn`
+  into one helper that both kinds call.
+- **The exclusion.** A seat already named by a card of the same name in
+  play isn't offered. "Not chosen for any other Year of Fortune in play"
+  and "only one Hand Intervention at a time" read the same way. The
+  caller is a legal choice, because the card says "a Methuselah".
+- **The play gate.** If no standing seat is free, the card can't be
+  played [LSJ 20100129]. The gate asks the same helper as the terms.
+- **On a pass.** The card enters play at the caller's seat level, under
+  the caller's control, with a new entry field `chosenSeats`.
+- **Hand size.** `permanent.statics.chosenSeatHandSize` is −1 or +1.
+  `handSizeOf` gains one term: every entry in play, at any seat, adds it
+  to each seat in its `chosenSeats`.
+- **Polarity.** The new kind declares itself in `referendumPolarity`,
+  which is a compile error until it does. One kind carries both signs, so
+  the AI reads the sign from the card's static, not from the kind.
+
+**Hand Intervention's burn:**
+
+- It's offered to the chosen seat, not the controller, so the handler sets
+  `abilityAnySeat`. The chosen seat must hold the Edge.
+- **When.** Your §5 answer was "whenever the Edge can be burned". The
+  card prints no timing, so the recommended reading is the project's
+  standing one for that case (`temporary-hand-size-design.md` §5): the
+  chosen seat's own master, minion and discard phases, plus any action's
+  announce and effects windows. Three cards spell that list out
+  separately today. It becomes one helper, `noTimingWindow(ctx, seat)`,
+  and the three move onto it with no change in behaviour. Question 2
+  confirms the reading.
+- **Use.** `burnEdge` for the chosen seat, then the card burns. It goes to
+  its owner's ash heap (the caller's, p. 16). The chosen seat then draws
+  up (p. 7).
+
+**Year of Fortune's burn** is the existing `vulnerableTo` referendum (a
++1 stealth political action by any vampire), as War of Ages has.
+
+**Ousting:**
+
+- If the chosen seat is ousted, the card stays in play and does nothing.
+  The card is silent, and the nearest ruling, on The Meddling of Semsith,
+  says the same [LSJ 20021008].
+- If the controller is ousted, the card leaves with the rest of their
+  cards (p. 43), and each chosen seat's hand size changes back.
+  [PIB 20121028] says this for Year of Fortune.
+
+**A defect: hand size that changes when a card leaves play.** p. 7 says
+to discard down or draw up immediately whenever an effect changes your
+hand size. Today the engine draws up when a hand-size card enters play,
+and discards down only when a temporary grant lapses. Nothing happens
+when a card that gives hand size leaves play, so burning Elder Library or
+Monastery of Shadows leaves its controller over hand size, and nothing
+asks them to discard. Hand Intervention's −1 also enters play with no
+discard-down, because the entry path only draws up, and only for the
+controller's seat.
+
+The fix is one engine helper around every permanent that enters play,
+leaves play or changes control. It reads each seat's hand size before and
+after, then draws up or raises the existing discard-down choice for each
+seat whose size changed. Today's draw-up at entry moves into it. The
+build greps every route by which a permanent leaves play (burn, removal
+from the game, ousting, a steal) — the "machinery documented as general"
+lesson.
+
+Hand size from a vampire's own text ("while Carmelita is ready, +1 hand
+size") has the same gap when she leaves the ready region. That's a
+different route, so it's a follow-up, not part of this wave.
+
+**Keith Moody.** A `cryptPerm` with a new clause, offered in `turn.unlock`
+when the turn seat is Keith's controller, to that seat's prey
+(`preyOf` in `derived.ts`):
+
+- The handler sets `abilityAnySeat`, and `nextUnlockAbilitySeat` already
+  asks the prey after the controller is done.
+- **Needs.** The prey holds the Edge, and Keith has at least 1 blood. With
+  0 blood the burn does nothing, so it isn't offered (futile-options).
+- **In torpor.** Offered. The card doesn't say "ready", and his ability
+  works in torpor [LSJ 20011022].
+- **Use.** The prey burns the Edge, and Keith burns 1 blood. In
+  `useAbility`, `owner.seat` is the deciding seat (the prey), so the
+  blood comes off the bearer, never off `owner`
+  (`hunting-ground-variants-design.md` §1).
+- **"Your" is Keith's current controller,** so a borrowed Keith answers
+  to the borrower's prey.
+- Burning the Edge already limits the burn to once. A `usedThisPhase`
+  latch is added anyway, because the unlock window re-offers until it's
+  empty.
+
+**Recruitment and Soul Scan share one crypt search,** on the library
+search's rules (`library-search-design.md` §2):
+
+- The vampire is chosen at resolution, in a non-optional choice frame.
+  "Find nothing" is always an answer, and the crypt is shuffled either
+  way (p. 14).
+- The answers are the searcher's own crypt, one per distinct vampire name,
+  filtered by the card. Only the searcher is asked, so only the searcher
+  sees the list.
+- `CryptCardSearched { seat, minion, name }` (new) moves that vampire from
+  the crypt to the uncontrolled region, face down. Its log line names the
+  vampire to every seat: "show it to all players" and "reveal them".
+- `CryptShuffled { seat }` (new) shuffles through the seeded RNG, as
+  `LibraryShuffled` does.
+- **Recruitment** is a master card. The filter is any vampire. It isn't
+  offered with an empty crypt, where it could only find nothing.
+- **Soul Scan** is a +1 stealth action. At basic, the filter is a
+  capacity below the acting vampire's (`capacityOf`, strictly less, as
+  the other "younger" filters read) and no Obfuscate. At superior, it's
+  younger, with at most basic Obfuscate. Both are read at resolution,
+  against the actor's capacity then.
+
+### 10.4 Tests (scenario, per card)
+
+- **Hand Intervention:**
+  - Offered with a titled Sabbat vampire. Not offered with an untitled
+    Sabbat vampire, or with a titled vampire of another sect.
+  - The terms offer each standing seat, the caller included, except a
+    seat already chosen for a Hand Intervention in play. With every seat
+    taken, the card isn't offered.
+  - On a pass, the chosen seat's hand size is 6 and they discard one card
+    at once. The caller's hand size doesn't change.
+  - The burn is offered to the chosen seat while they hold the Edge, in
+    the agreed windows. It's never offered to the caller or a third seat,
+    or to the chosen seat without the Edge. Using it burns the Edge and
+    the card, and the chosen seat draws back up to 7.
+  - If the caller is ousted, the card leaves play and the chosen seat
+    draws up.
+- **Year of Fortune** (if added): two chosen seats each draw 1 card. A
+  seat named by one Year of Fortune isn't offered by a second. Burned by
+  referendum, each chosen seat discards down.
+- **The defect:** burning Elder Library makes its controller discard down
+  to 7. This test fails today.
+- **Keith Moody:**
+  - In his controller's unlock phase, the prey who holds the Edge is
+    offered the burn. Using it costs Keith 1 blood, and the Edge is gone.
+  - Not offered to a prey without the Edge, to another seat that holds
+    the Edge, in any other seat's unlock phase, or when Keith has 0
+    blood.
+  - Offered when Keith is in torpor.
+- **Recruitment:**
+  - The search lists the crypt by name, plus "find nothing". The chosen
+    vampire goes to the uncontrolled region, and the log names it to every
+    seat. The crypt is shuffled after either answer.
+  - Not offered with an empty crypt.
+- **Soul Scan** (if added): an older or equal-capacity vampire isn't
+  listed. At basic, a vampire with basic Obfuscate isn't listed. At
+  superior, basic Obfuscate is listed and superior Obfuscate isn't.
+
+### 10.5 Questions for the owner
+
+1. **Should Year of Fortune and Soul Scan join this wave?** Year of
+   Fortune is the same primitive as Hand Intervention, and it moves two
+   unfinished precons. Soul Scan is the same search as Recruitment, and
+   its filter gives the search a negative test that Recruitment's "any
+   vampire" can't. Recommended: add both, for a wave of 5. Option: add
+   only Year of Fortune, which is the one in unfinished decks.
+2. **When can the chosen Methuselah burn Hand Intervention?** Your §5
+   answer was "whenever the Edge can be burned". Recommended: the
+   project's standing reading for an ability with no printed timing: the
+   chosen seat's own master, minion and discard phases, and any action's
+   announce and effects windows. Option: only where the engine already
+   offers some other Edge burn. For most decks, that's only a vote during
+   a referendum.
+
+**Owner's answers (2026-12-03).** (1) Add both: the wave is 5 cards.
+(2) The no-timing standard, through one helper. Black Hand's `bruiser`
+playstyle and its description (§9.6) stand as built.
+
+### 10.6 As built (0.11.98)
+
+Built as designed, with these readings taken in the build:
+
+- **The hand-size check lives in `emit`**, the one channel every change
+  passes through (the `burnBarredCards` precedent). `HAND_SIZE_EVENTS`
+  lists the 11 events that add, remove or move a card in play, including
+  `Ousted`, `ContestBegan` and `ControlChanged`. Around each, every
+  standing seat's hand size is read before and after; a seat whose size
+  grew draws up, and one whose size fell gets the existing discard-down
+  choice. The old draw-up inside the `PermanentEnteredPlay` reducer is
+  gone, so there is one copy.
+- **The discard-down question is asked once per seat at a time.** It
+  re-asks after each answer while the hand is over, so a second frame
+  raised before the first is answered would ask for a discard the hand
+  no longer owes.
+- **Polarity is `"other"`.** `REFERENDUM_POLARITY` measures pool, and the
+  new kind moves none. §10.3's sentence about the AI reading the sign
+  from the static was wrong about the table: no scorer weighs hand size.
+- **The burn referendum chooses nobody.** The terms step runs for Year of
+  Fortune's later "burn this card" referendum too, so the kind offers no
+  terms when `fromCardInPlay` is set.
+- **`noTimingWindow` moved two cards, not three.** Dreams of the Sphinx
+  and The Louvre spelled out the list. Ennoia's Theater has no window
+  check of its own (it's offered wherever its controller is asked), so
+  moving it would have changed its behaviour. It stays as it is.
+- **Both new clauses are small grafts** (`addChosenSeatEdgeBurn`,
+  `addPreyEdgeBurn`), not entries in `addLocationAbilities`. Each sets
+  `abilityAnySeat` and keeps the card's other abilities for its
+  controller only.
+- **Keith's burn finds the prey from his controller,** not from `owner`:
+  on an attached entry, `owner.seat` is the bearer's seat.
+- **Soul Scan costs 1 blood and Recruitment 2 pool.** The first build had
+  both at 0; `supported.test.ts` caught Recruitment.
+- **Soul Scan is gated like Recruitment:** not offered with no vampire in
+  the crypt.
+- **Three precons reached 100% and joined the chooser** (43 in all):
+  Tremere antitribu (Third Edition), Starter Kit Tremere antitribu and
+  Pact with Nephandi. All three lead with combat in the effect-family
+  tally, so all three are `bruiser`. Third Edition shares Black Hand's
+  description by name; the Starter Kit and Pact have their own lines in
+  `deckimport.ts`. **Bundle B is finished:** all four decks are at 100%.
+- The fuzz roster gives Ayelea her printed cardinal title, so Hand
+  Intervention has a caller, and adds Keith.
+
+Tests: `tests/cards/tremere-antitribu-edge.test.ts` (20).

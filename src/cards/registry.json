@@ -1,5 +1,5 @@
 {
- "fetchedAt": "2026-12-03T05:09:23.787Z",
+ "fetchedAt": "2026-12-03T14:12:09.666Z",
  "pool": [
   "Fifth Edition",
   "Fifth Edition (Anarch)",
@@ -1135,6 +1135,34 @@
     "image": "https://static.krcg.org/card/auraofinvincibility.jpg",
     "sets": [
      "Gehenna",
+     "Third Edition",
+     "Keepers of Tradition"
+    ]
+   },
+   "supported": true
+  },
+  "100113": {
+   "card": {
+    "kind": "library",
+    "id": 100113,
+    "name": "Aura Reading",
+    "types": [
+     "Combat"
+    ],
+    "clans": [],
+    "disciplines": [
+     "aus"
+    ],
+    "poolCost": null,
+    "bloodCost": null,
+    "cardText": "Only usable before range is chosen.\n[aus] The opposing minion's controller plays with an open hand for the remainder of combat.\n[AUS] You get +2 hand size for the remainder of this combat. A vampire can play only one Aura Reading at superior each combat.",
+    "burnOption": false,
+    "image": "https://static.krcg.org/card/aurareading.jpg",
+    "sets": [
+     "Jyhad",
+     "Vampire: The Eternal Struggle",
+     "Camarilla Edition",
+     "Black Hand",
      "Third Edition",
      "Keepers of Tradition"
     ]
@@ -7925,6 +7953,28 @@
    },
    "supported": true
   },
+  "100881": {
+   "card": {
+    "kind": "library",
+    "id": 100881,
+    "name": "Hand Intervention",
+    "types": [
+     "Political Action"
+    ],
+    "clans": [],
+    "disciplines": [],
+    "poolCost": null,
+    "bloodCost": null,
+    "cardText": "Requires a titled Sabbat vampire.\nChoose a Methuselah. If this referendum is successful, put this card in play. The chosen Methuselah has -1 hand size. That Methuselah may burn this card by burning the Edge. A Methuselah may be chosen for only one Hand Intervention at a time.",
+    "burnOption": false,
+    "image": "https://static.krcg.org/card/handintervention.jpg",
+    "sets": [
+     "Black Hand",
+     "Third Edition"
+    ]
+   },
+   "supported": true
+  },
   "100886": {
    "card": {
     "kind": "library",
@@ -10457,6 +10507,31 @@
      "Sabbat War",
      "Camarilla Edition",
      "Black Hand"
+    ]
+   },
+   "supported": true
+  },
+  "101191": {
+   "card": {
+    "kind": "library",
+    "id": 101191,
+    "name": "Meat Hook",
+    "types": [
+     "Equipment"
+    ],
+    "clans": [],
+    "disciplines": [],
+    "poolCost": null,
+    "bloodCost": null,
+    "cardText": "Melee weapon.\nStrike: strength+1 damage, only usable once each round. Once each combat, if this weapon is used to strike at close range and the opponent doesn't dodge the strike, the bearer gets an optional press this round, only usable to continue combat. At close range, a vampire with Potence [pot] may destroy this weapon as a strike with first strike that costs 1 blood.",
+    "burnOption": false,
+    "image": "https://static.krcg.org/card/meathook.jpg",
+    "sets": [
+     "Final Nights",
+     "Anarchs",
+     "Black Hand",
+     "Kindred Most Wanted",
+     "Keepers of Tradition"
     ]
    },
    "supported": true
@@ -13839,6 +13914,35 @@
    },
    "supported": true
   },
+  "101543": {
+   "card": {
+    "kind": "library",
+    "id": 101543,
+    "name": "Rapid Healing",
+    "types": [
+     "Action"
+    ],
+    "clans": [],
+    "disciplines": [
+     "for"
+    ],
+    "poolCost": null,
+    "bloodCost": null,
+    "cardText": "+1 stealth action. Only usable by a vampire in torpor.\n[for] The acting vampire leaves torpor. If the vampire is blocked, there is no combat. If the blocking minion is a vampire who can commit diablerie, that vampire may diablerize the acting vampire.\n[FOR] As above, and the acting vampire gains 1 blood from the blood bank.",
+    "burnOption": false,
+    "image": "https://static.krcg.org/card/rapidhealing.jpg",
+    "sets": [
+     "Jyhad",
+     "Vampire: The Eternal Struggle",
+     "Sabbat War",
+     "Final Nights",
+     "Camarilla Edition",
+     "Anarchs",
+     "Legacies of Blood"
+    ]
+   },
+   "supported": true
+  },
   "101544": {
    "card": {
     "kind": "library",
@@ -14071,6 +14175,53 @@
    },
    "supported": true
   },
+  "101569": {
+   "card": {
+    "kind": "library",
+    "id": 101569,
+    "name": "Recruitment",
+    "types": [
+     "Master"
+    ],
+    "clans": [],
+    "disciplines": [],
+    "poolCost": 2,
+    "bloodCost": null,
+    "cardText": "Master.\nSearch your crypt for a vampire. Show it to all players and place it face down in your uncontrolled region. Shuffle afterward.",
+    "burnOption": false,
+    "image": "https://static.krcg.org/card/recruitment.jpg",
+    "sets": [
+     "Sabbat",
+     "Sabbat War",
+     "Third Edition"
+    ]
+   },
+   "supported": true
+  },
+  "101571": {
+   "card": {
+    "kind": "library",
+    "id": 101571,
+    "name": "Recure of the Homeland",
+    "types": [
+     "Action"
+    ],
+    "clans": [
+     "Tremere antitribu"
+    ],
+    "disciplines": [],
+    "poolCost": null,
+    "bloodCost": null,
+    "cardText": "+1 stealth action. Only usable by a vampire in torpor. Usable by a locked vampire.\nThe acting vampire leaves torpor. If this action is blocked, there is no combat. If the blocking minion is a vampire who can commit diablerie, that vampire may diablerize the acting vampire.",
+    "burnOption": false,
+    "image": "https://static.krcg.org/card/recureofthehomeland.jpg",
+    "sets": [
+     "Black Hand",
+     "Third Edition"
+    ]
+   },
+   "supported": true
+  },
   "101577": {
    "card": {
     "kind": "library",
@@ -14136,6 +14287,30 @@
      "Jyhad",
      "Vampire: The Eternal Struggle",
      "Sabbat"
+    ]
+   },
+   "supported": true
+  },
+  "101585": {
+   "card": {
+    "kind": "library",
+    "id": 101585,
+    "name": "Regeneration",
+    "types": [
+     "Action"
+    ],
+    "clans": [],
+    "disciplines": [
+     "for"
+    ],
+    "poolCost": null,
+    "bloodCost": null,
+    "cardText": "+1 stealth action. Only usable by a vampire in torpor.\n[for] The acting vampire gains 4 blood from the blood bank. (Remove excess blood.) If this action is blocked, there is no combat; if the blocking minion is a vampire who can commit diablerie, that vampire may diablerize the acting vampire.\n[FOR] As above, but the acting vampire gains 5 blood from the blood bank.",
+    "burnOption": false,
+    "image": "https://static.krcg.org/card/regeneration.jpg",
+    "sets": [
+     "Sabbat",
+     "Sabbat War"
     ]
    },
    "supported": true
@@ -15992,6 +16167,30 @@
     "image": "https://static.krcg.org/card/soulburn.jpg",
     "sets": [
      "Fifth Edition (Anarch)"
+    ]
+   },
+   "supported": true
+  },
+  "101835": {
+   "card": {
+    "kind": "library",
+    "id": 101835,
+    "name": "Soul Scan",
+    "types": [
+     "Action"
+    ],
+    "clans": [],
+    "disciplines": [
+     "aus"
+    ],
+    "poolCost": null,
+    "bloodCost": 1,
+    "cardText": "+1 stealth action.\n[aus] Search your crypt for a younger vampire without Obfuscate [obf], reveal them, and move them to your uncontrolled region (shuffle afterward).\n[AUS] As above, but you can search for a younger vampire with up to one level of Obfuscate.",
+    "burnOption": false,
+    "image": "https://static.krcg.org/card/soulscan.jpg",
+    "sets": [
+     "Keepers of Tradition Reprint",
+     "Keepers of Tradition"
     ]
    },
    "supported": true
@@ -19167,6 +19366,29 @@
     "image": "https://static.krcg.org/card/yawpcourt.jpg",
     "sets": [
      "Sabbat V5"
+    ]
+   },
+   "supported": true
+  },
+  "102200": {
+   "card": {
+    "kind": "library",
+    "id": 102200,
+    "name": "Year of Fortune",
+    "types": [
+     "Political Action"
+    ],
+    "clans": [],
+    "disciplines": [],
+    "poolCost": null,
+    "bloodCost": null,
+    "cardText": "Choose one or more Methuselahs who are not chosen for any other Year of Fortune in play. If this referendum is successful, put this card into play. Each chosen Methuselah gets +1 hand size. Any vampire can call a referendum to burn this card as a +1 stealth political action.",
+    "burnOption": false,
+    "image": "https://static.krcg.org/card/yearoffortune.jpg",
+    "sets": [
+     "Anarchs",
+     "Legacies of Blood",
+     "Keepers of Tradition"
     ]
    },
    "supported": true
@@ -22632,6 +22854,31 @@
    },
    "supported": true
   },
+  "200044": {
+   "card": {
+    "kind": "crypt",
+    "id": 200044,
+    "name": "Alejandro Aguirre (G3)",
+    "clan": "Tremere antitribu",
+    "capacity": 5,
+    "group": 3,
+    "disciplines": {
+     "Ani": "basic",
+     "Aus": "basic",
+     "Dom": "basic",
+     "Tha": "basic"
+    },
+    "cardText": "Sabbat: If Alejandro is ready, he may lock before range is determined in any combat that does not involve him to inflict 1 unpreventable damage on each combatant.",
+    "advanced": false,
+    "image": "https://static.krcg.org/card/alejandroaguirreg3.jpg",
+    "sets": [
+     "Camarilla Edition",
+     "Third Edition",
+     "Blood Shadowed Court"
+    ]
+   },
+   "supported": true
+  },
   "200067": {
    "card": {
     "kind": "crypt",
@@ -22696,6 +22943,31 @@
     "image": "https://static.krcg.org/card/arianeg5.jpg",
     "sets": [
      "Fifth Edition (Anarch)"
+    ]
+   },
+   "supported": true
+  },
+  "200152": {
+   "card": {
+    "kind": "crypt",
+    "id": 200152,
+    "name": "Ayelea, The Manipulator (G2)",
+    "clan": "Tremere antitribu",
+    "capacity": 10,
+    "group": 2,
+    "disciplines": {
+     "Pre": "basic",
+     "Aus": "superior",
+     "Dom": "superior",
+     "Obt": "superior",
+     "Tha": "superior"
+    },
+    "cardText": "Sabbat cardinal: Ayelea may give you control of a Tremere antitribu until the end of your next turn as a Ⓓ action.",
+    "advanced": false,
+    "image": "https://static.krcg.org/card/ayeleathemanipulatorg2.jpg",
+    "sets": [
+     "Sabbat",
+     "Black Hand"
     ]
    },
    "supported": true
@@ -22769,6 +23041,30 @@
     ]
    },
    "supported": false
+  },
+  "200225": {
+   "card": {
+    "kind": "crypt",
+    "id": 200225,
+    "name": "Bryan Van Duesen (G2)",
+    "clan": "Tremere antitribu",
+    "capacity": 7,
+    "group": 2,
+    "disciplines": {
+     "Aus": "basic",
+     "Pre": "basic",
+     "Dom": "superior",
+     "Tha": "superior"
+    },
+    "cardText": "Sabbat: +1 bleed.",
+    "advanced": false,
+    "image": "https://static.krcg.org/card/bryanvandueseng2.jpg",
+    "sets": [
+     "Sabbat",
+     "Black Hand"
+    ]
+   },
+   "supported": true
   },
   "200280": {
    "card": {
@@ -23048,6 +23344,29 @@
     ]
    },
    "supported": false
+  },
+  "200485": {
+   "card": {
+    "kind": "crypt",
+    "id": 200485,
+    "name": "Frondator (G4)",
+    "clan": "Tremere antitribu",
+    "capacity": 5,
+    "group": 4,
+    "disciplines": {
+     "Dom": "basic",
+     "Tha": "basic",
+     "Aus": "superior"
+    },
+    "cardText": "Sabbat bishop: Rescuing a vampire from torpor costs Frondator 1 fewer blood.",
+    "advanced": false,
+    "image": "https://static.krcg.org/card/frondatorg4.jpg",
+    "sets": [
+     "Third Edition",
+     "Sabbat Preconstructed"
+    ]
+   },
+   "supported": true
   },
   "200530": {
    "card": {
@@ -23520,6 +23839,27 @@
    },
    "supported": true
   },
+  "200767": {
+   "card": {
+    "kind": "crypt",
+    "id": 200767,
+    "name": "Keith Moody (G4)",
+    "clan": "Tremere antitribu",
+    "capacity": 3,
+    "group": 4,
+    "disciplines": {
+     "Dom": "superior"
+    },
+    "cardText": "Sabbat: Your prey can burn the Edge during your unlock phase to burn 1 blood from Keith.",
+    "advanced": false,
+    "image": "https://static.krcg.org/card/keithmoodyg4.jpg",
+    "sets": [
+     "Third Edition",
+     "Sabbat Preconstructed"
+    ]
+   },
+   "supported": true
+  },
   "200782": {
    "card": {
     "kind": "crypt",
@@ -23849,6 +24189,29 @@
    },
    "supported": false
   },
+  "201013": {
+   "card": {
+    "kind": "crypt",
+    "id": 201013,
+    "name": "Mosfair (G4)",
+    "clan": "Tremere antitribu",
+    "capacity": 4,
+    "group": 4,
+    "disciplines": {
+     "Cel": "basic",
+     "Dom": "basic",
+     "Tha": "basic"
+    },
+    "cardText": "Sabbat: Black Hand.",
+    "advanced": false,
+    "image": "https://static.krcg.org/card/mosfairg4.jpg",
+    "sets": [
+     "Third Edition",
+     "Sabbat Preconstructed"
+    ]
+   },
+   "supported": true
+  },
   "201020": {
    "card": {
     "kind": "crypt",
@@ -24107,6 +24470,29 @@
    },
    "supported": false
   },
+  "201261": {
+   "card": {
+    "kind": "crypt",
+    "id": 201261,
+    "name": "Selena (G3)",
+    "clan": "Tremere antitribu",
+    "capacity": 6,
+    "group": 3,
+    "disciplines": {
+     "Aus": "superior",
+     "Dom": "superior",
+     "Tha": "superior"
+    },
+    "cardText": "Sabbat. Black Hand: Damage inflicted on Selena by a werewolf is aggravated.",
+    "advanced": false,
+    "image": "https://static.krcg.org/card/selenag3.jpg",
+    "sets": [
+     "Black Hand promo",
+     "Black Hand"
+    ]
+   },
+   "supported": true
+  },
   "201346": {
    "card": {
     "kind": "crypt",
@@ -24130,6 +24516,30 @@
     ]
    },
    "supported": false
+  },
+  "201356": {
+   "card": {
+    "kind": "crypt",
+    "id": 201356,
+    "name": "Terrell Harding (G3)",
+    "clan": "Tremere antitribu",
+    "capacity": 7,
+    "group": 3,
+    "disciplines": {
+     "Cel": "basic",
+     "Dom": "basic",
+     "Obf": "basic",
+     "Aus": "superior",
+     "Tha": "superior"
+    },
+    "cardText": "Sabbat: Terrell can steal 1 blood from a younger vampire as a +1 stealth Ⓓ action.",
+    "advanced": false,
+    "image": "https://static.krcg.org/card/terrellhardingg3.jpg",
+    "sets": [
+     "Black Hand"
+    ]
+   },
+   "supported": true
   },
   "201360": {
    "card": {
@@ -33752,6 +34162,180 @@
    ]
   },
   {
+   "set": "Black Hand",
+   "name": "Tremere antitribu",
+   "cards": [
+    {
+     "id": 100077,
+     "copies": 4
+    },
+    {
+     "id": 100113,
+     "copies": 2
+    },
+    {
+     "id": 100199,
+     "copies": 2
+    },
+    {
+     "id": 100201,
+     "copies": 2
+    },
+    {
+     "id": 100236,
+     "copies": 4
+    },
+    {
+     "id": 100273,
+     "copies": 2
+    },
+    {
+     "id": 100477,
+     "copies": 5
+    },
+    {
+     "id": 100518,
+     "copies": 4
+    },
+    {
+     "id": 100624,
+     "copies": 2
+    },
+    {
+     "id": 100644,
+     "copies": 4
+    },
+    {
+     "id": 100703,
+     "copies": 1
+    },
+    {
+     "id": 100705,
+     "copies": 2
+    },
+    {
+     "id": 100760,
+     "copies": 4
+    },
+    {
+     "id": 100886,
+     "copies": 4
+    },
+    {
+     "id": 100979,
+     "copies": 1
+    },
+    {
+     "id": 101191,
+     "copies": 2
+    },
+    {
+     "id": 101475,
+     "copies": 2
+    },
+    {
+     "id": 101571,
+     "copies": 1
+    },
+    {
+     "id": 101654,
+     "copies": 2
+    },
+    {
+     "id": 101698,
+     "copies": 4
+    },
+    {
+     "id": 101712,
+     "copies": 2
+    },
+    {
+     "id": 101801,
+     "copies": 2
+    },
+    {
+     "id": 101823,
+     "copies": 2
+    },
+    {
+     "id": 101850,
+     "copies": 4
+    },
+    {
+     "id": 101867,
+     "copies": 2
+    },
+    {
+     "id": 101892,
+     "copies": 1
+    },
+    {
+     "id": 101966,
+     "copies": 5
+    },
+    {
+     "id": 102075,
+     "copies": 1
+    },
+    {
+     "id": 102139,
+     "copies": 2
+    },
+    {
+     "id": 102164,
+     "copies": 2
+    },
+    {
+     "id": 200152,
+     "copies": 1
+    },
+    {
+     "id": 200221,
+     "copies": 1
+    },
+    {
+     "id": 200225,
+     "copies": 1
+    },
+    {
+     "id": 200418,
+     "copies": 1
+    },
+    {
+     "id": 200583,
+     "copies": 1
+    },
+    {
+     "id": 200616,
+     "copies": 1
+    },
+    {
+     "id": 200782,
+     "copies": 1
+    },
+    {
+     "id": 200796,
+     "copies": 1
+    },
+    {
+     "id": 201182,
+     "copies": 1
+    },
+    {
+     "id": 201261,
+     "copies": 1
+    },
+    {
+     "id": 201356,
+     "copies": 1
+    },
+    {
+     "id": 201360,
+     "copies": 1
+    }
+   ]
+  },
+  {
    "set": "First Blood",
    "name": "Nosferatu",
    "cards": [
@@ -34605,6 +35189,444 @@
     },
     {
      "id": 201515,
+     "copies": 2
+    }
+   ]
+  },
+  {
+   "set": "Sabbat Preconstructed",
+   "name": "Pact with Nephandi",
+   "cards": [
+    {
+     "id": 100298,
+     "copies": 1
+    },
+    {
+     "id": 100390,
+     "copies": 6
+    },
+    {
+     "id": 100401,
+     "copies": 3
+    },
+    {
+     "id": 100518,
+     "copies": 3
+    },
+    {
+     "id": 100519,
+     "copies": 2
+    },
+    {
+     "id": 100588,
+     "copies": 1
+    },
+    {
+     "id": 100598,
+     "copies": 2
+    },
+    {
+     "id": 100644,
+     "copies": 2
+    },
+    {
+     "id": 100680,
+     "copies": 2
+    },
+    {
+     "id": 100698,
+     "copies": 1
+    },
+    {
+     "id": 100794,
+     "copies": 2
+    },
+    {
+     "id": 100834,
+     "copies": 3
+    },
+    {
+     "id": 100855,
+     "copies": 1
+    },
+    {
+     "id": 100886,
+     "copies": 3
+    },
+    {
+     "id": 101067,
+     "copies": 1
+    },
+    {
+     "id": 101223,
+     "copies": 6
+    },
+    {
+     "id": 101235,
+     "copies": 3
+    },
+    {
+     "id": 101272,
+     "copies": 8
+    },
+    {
+     "id": 101321,
+     "copies": 6
+    },
+    {
+     "id": 101588,
+     "copies": 3
+    },
+    {
+     "id": 101896,
+     "copies": 2
+    },
+    {
+     "id": 101942,
+     "copies": 3
+    },
+    {
+     "id": 101966,
+     "copies": 3
+    },
+    {
+     "id": 102012,
+     "copies": 3
+    },
+    {
+     "id": 102075,
+     "copies": 1
+    },
+    {
+     "id": 102079,
+     "copies": 1
+    },
+    {
+     "id": 102113,
+     "copies": 3
+    },
+    {
+     "id": 102180,
+     "copies": 2
+    },
+    {
+     "id": 200116,
+     "copies": 5
+    },
+    {
+     "id": 200418,
+     "copies": 1
+    },
+    {
+     "id": 200485,
+     "copies": 1
+    },
+    {
+     "id": 200674,
+     "copies": 1
+    },
+    {
+     "id": 200767,
+     "copies": 1
+    },
+    {
+     "id": 200827,
+     "copies": 1
+    },
+    {
+     "id": 201013,
+     "copies": 1
+    },
+    {
+     "id": 201222,
+     "copies": 1
+    }
+   ]
+  },
+  {
+   "set": "Third Edition",
+   "name": "Starter Kit Tremere antitribu",
+   "cards": [
+    {
+     "id": 100077,
+     "copies": 4
+    },
+    {
+     "id": 100199,
+     "copies": 2
+    },
+    {
+     "id": 100208,
+     "copies": 2
+    },
+    {
+     "id": 100236,
+     "copies": 4
+    },
+    {
+     "id": 100572,
+     "copies": 1
+    },
+    {
+     "id": 100644,
+     "copies": 3
+    },
+    {
+     "id": 100845,
+     "copies": 3
+    },
+    {
+     "id": 100881,
+     "copies": 1
+    },
+    {
+     "id": 100886,
+     "copies": 2
+    },
+    {
+     "id": 101321,
+     "copies": 2
+    },
+    {
+     "id": 101578,
+     "copies": 3
+    },
+    {
+     "id": 101850,
+     "copies": 4
+    },
+    {
+     "id": 101879,
+     "copies": 1
+    },
+    {
+     "id": 101965,
+     "copies": 1
+    },
+    {
+     "id": 101966,
+     "copies": 4
+    },
+    {
+     "id": 101978,
+     "copies": 3
+    },
+    {
+     "id": 102075,
+     "copies": 1
+    },
+    {
+     "id": 102139,
+     "copies": 3
+    },
+    {
+     "id": 200437,
+     "copies": 1
+    },
+    {
+     "id": 200485,
+     "copies": 1
+    },
+    {
+     "id": 200674,
+     "copies": 1
+    },
+    {
+     "id": 200877,
+     "copies": 1
+    },
+    {
+     "id": 201100,
+     "copies": 1
+    },
+    {
+     "id": 201418,
+     "copies": 1
+    }
+   ]
+  },
+  {
+   "set": "Third Edition",
+   "name": "Tremere antitribu",
+   "cards": [
+    {
+     "id": 100077,
+     "copies": 5
+    },
+    {
+     "id": 100199,
+     "copies": 2
+    },
+    {
+     "id": 100208,
+     "copies": 3
+    },
+    {
+     "id": 100236,
+     "copies": 4
+    },
+    {
+     "id": 100394,
+     "copies": 1
+    },
+    {
+     "id": 100469,
+     "copies": 1
+    },
+    {
+     "id": 100572,
+     "copies": 1
+    },
+    {
+     "id": 100573,
+     "copies": 1
+    },
+    {
+     "id": 100582,
+     "copies": 1
+    },
+    {
+     "id": 100644,
+     "copies": 3
+    },
+    {
+     "id": 100666,
+     "copies": 1
+    },
+    {
+     "id": 100672,
+     "copies": 1
+    },
+    {
+     "id": 100842,
+     "copies": 1
+    },
+    {
+     "id": 100845,
+     "copies": 5
+    },
+    {
+     "id": 100852,
+     "copies": 1
+    },
+    {
+     "id": 100881,
+     "copies": 1
+    },
+    {
+     "id": 100886,
+     "copies": 4
+    },
+    {
+     "id": 100909,
+     "copies": 1
+    },
+    {
+     "id": 100979,
+     "copies": 1
+    },
+    {
+     "id": 101321,
+     "copies": 2
+    },
+    {
+     "id": 101522,
+     "copies": 1
+    },
+    {
+     "id": 101569,
+     "copies": 1
+    },
+    {
+     "id": 101571,
+     "copies": 1
+    },
+    {
+     "id": 101578,
+     "copies": 4
+    },
+    {
+     "id": 101591,
+     "copies": 1
+    },
+    {
+     "id": 101644,
+     "copies": 1
+    },
+    {
+     "id": 101664,
+     "copies": 1
+    },
+    {
+     "id": 101805,
+     "copies": 1
+    },
+    {
+     "id": 101850,
+     "copies": 5
+    },
+    {
+     "id": 101879,
+     "copies": 1
+    },
+    {
+     "id": 101930,
+     "copies": 1
+    },
+    {
+     "id": 101965,
+     "copies": 1
+    },
+    {
+     "id": 101966,
+     "copies": 6
+    },
+    {
+     "id": 101978,
+     "copies": 4
+    },
+    {
+     "id": 102075,
+     "copies": 1
+    },
+    {
+     "id": 102139,
+     "copies": 4
+    },
+    {
+     "id": 102164,
+     "copies": 3
+    },
+    {
+     "id": 200044,
+     "copies": 1
+    },
+    {
+     "id": 200437,
+     "copies": 2
+    },
+    {
+     "id": 200485,
+     "copies": 1
+    },
+    {
+     "id": 200674,
+     "copies": 1
+    },
+    {
+     "id": 200803,
+     "copies": 1
+    },
+    {
+     "id": 200877,
+     "copies": 2
+    },
+    {
+     "id": 201100,
+     "copies": 2
+    },
+    {
+     "id": 201418,
      "copies": 2
     }
    ]

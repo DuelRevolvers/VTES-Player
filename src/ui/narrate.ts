@@ -299,6 +299,14 @@ export function narrate(ev: GameEvent, state: GameState): LogLine | null {
       return { text: `${ev.seat} discards ${cardName(state, ev.cardId)}.`, weight: "minor" };
     case "CryptCardDrawn":
       return { text: `${ev.seat} draws a vampire from their crypt.`, weight: "minor" };
+    case "CryptCardSearched":
+      // Public by the card's own word: "show it to all players".
+      return {
+        text: `${ev.seat} finds ${ev.name} in their crypt and moves them to the uncontrolled region.`,
+        weight: "minor",
+      };
+    case "CryptShuffled":
+      return { text: `${ev.seat} shuffles their crypt.`, weight: "minor" };
     case "LibraryShuffled":
       return { text: `${ev.seat} shuffles their library.`, weight: "minor" };
     case "CardStored":

@@ -473,6 +473,10 @@ export type EffectPrimitive =
    *  she gains 4 blood" (Entrenching) — read at RESOLUTION on the actor,
    *  so blood spent getting there counts against the threshold. */
   | { kind: "actionGainBlood"; amount: number; ifActorBloodAtLeast?: number }
+  /** "The acting vampire leaves torpor" (Recure of the Homeland, Rapid
+   *  Healing) — to the ready region, lock state unchanged, and with no blood
+   *  paid: it is not the default action [ANK 20181017]. */
+  | { kind: "leaveTorpor" }
   /** "…and YOU gain N pool" (Spoils of War) — the acting minion's
    *  controller, the pool twin of `actionGainBlood`. */
   | { kind: "actionGainPool"; amount: number }
@@ -1424,6 +1428,10 @@ export type EffectPrimitive =
    *  lifts itself however the combat ended and p. 7's discard-down runs
    *  at the pop. docs/temporary-hand-size-design.md */
   | { kind: "handSizeBonus"; amount: number }
+  /** "The opposing minion's controller plays with an open hand for the
+   *  remainder of combat" (Aura Reading) — held on the combat frame.
+   *  docs/tremere-antitribu-design.md §8 */
+  | { kind: "openOpposingHand" }
   /** `onlyToLong` is the mirror of `onlyToClose` — "Maneuver, only usable
    *  to go to LONG range" (High Ground, Backstep). Same reasoning: worth
    *  nothing once the range is already long.
@@ -2025,6 +2033,19 @@ export type EffectPrimitive =
        *  (Assamite is Banu Haqim). docs/in-this-referendum-design.md §4 */
       lockAllOfClanUnlessBearer?: string;
     }
+  /** "Choose a Methuselah. If this referendum is successful, put this card
+   *  in play. The chosen Methuselah has −1 hand size" (Hand Intervention);
+   *  "Choose ONE OR MORE Methuselahs who are not chosen for any other Year
+   *  of Fortune in play … each chosen Methuselah gets +1 hand size" (Year
+   *  of Fortune).
+   *
+   *  The card enters play at the caller's seat level with the chosen seats
+   *  written on the entry (`chosenSeats`); what it does to them is its own
+   *  `permanent` clause (`statics.chosenSeatHandSize`). A seat already
+   *  named by a card of the SAME NAME in play is not offered — both cards
+   *  print that exclusion — and with no seat free the card cannot be
+   *  played [LSJ 20100129]. docs/tremere-antitribu-design.md §10.3 */
+  | { kind: "refPutInPlayOnSeats"; choose: "one" | "oneOrMore" }
   /** "Successful referendum means YOU steal 1 pool from each Methuselah
    *  who \<condition\>" (Transfer of Power, Tithings).
    *
@@ -2130,6 +2151,18 @@ export type EffectPrimitive =
   /** "Gain N pool" (Ascendance) — the whole card, and the simplest
    *  possible master (docs/pool-widening-design.md §6, tranche 3 wave 7). */
   | { kind: "gainPool"; amount: number }
+  /** "Search your crypt for a vampire. Show it to all players and place it
+   *  face down in your uncontrolled region. Shuffle afterward"
+   *  (Recruitment); "[aus] Search your crypt for a YOUNGER vampire WITHOUT
+   *  OBFUSCATE … [AUS] … with up to one level of Obfuscate" (Soul Scan).
+   *
+   *  The library search's rules (docs/library-search-design.md §2): the
+   *  vampire is chosen at RESOLUTION in a non-optional ChoiceFrame, "find
+   *  nothing" is always an answer, and the crypt is shuffled either way
+   *  (p. 14). `youngerThanActor` reads the acting vampire's capacity then;
+   *  `maxObfuscate: "none"` admits no Obfuscate, `"basic"` admits [obf]
+   *  but not [OBF]. docs/tremere-antitribu-design.md §10.3 */
+  | { kind: "searchCrypt"; youngerThanActor?: boolean; maxObfuscate?: "none" | "basic" }
   /** "Discard your hand and draw a new one" (Deal with the Devil) — the whole
    *  hand goes, and the replacement for THIS card is deferred so it is not
    *  drawn into the hand this card is about to throw away.
@@ -2427,6 +2460,13 @@ export type UsabilityRule =
    *  whichever `byOther…` rule says who may play it. */
   | "actingIsUndeadAlly"
   | "byLockedMinion"
+  /** "Only usable by a vampire in torpor" on an ACTION card (Recure of the
+   *  Homeland, Rapid Healing, Regeneration): the actor is a torpid vampire,
+   *  asked through `canActFromTorpor` instead of `canAct`. With
+   *  `alsoByLockedMinion` a locked one may play it too. The card fizzles —
+   *  cost paid, successful, nothing else — if the actor has left torpor by
+   *  resolution [ANK 20220218]. docs/tremere-antitribu-design.md §9.3 */
+  | "byTorporVampire"
   /** "USABLE by a locked vampire" (Fillip) — locked is ALLOWED, where
    *  `byLockedMinion` is "ONLY usable by a locked vampire" and excludes an
    *  unlocked one. docs/lock-as-currency-design.md §3 */
@@ -2538,8 +2578,8 @@ export type UsabilityRule =
    *  is per card and would wrongly restrict the basic mode too. */
   | "oncePerCombatAtSuperior"
   /** "A vampire can play only one <card> at superior each ROUND" (Sideslip)
-   *  — the same per-mode limit one scope shorter. `modeCombatLimit` already
-   *  accepted `"round"`; nothing had asked for it.
+   *  — the same per-mode limit one scope shorter. Both read
+   *  `CombatFrame.playedHistory` per VAMPIRE (wave 130).
    *  docs/dodges-design.md §3 */
   | "oncePerRoundAtSuperior"
   /** "A vampire can play only one <card> at superior each ACTION" (Form
@@ -4068,9 +4108,19 @@ export interface CardSpec {
          *  and the actor dies whether or not the target is still there.
          *  `targetClan`, `maxCapacity` and `scope` say who is legal.
          *  docs/mummies-design.md §4 */
-        | "burnSelfAndBurnMinion";
-      /** `burnSelfAndBurnMinion`: the clan the victim must be. */
+        | "burnSelfAndBurnMinion"
+        /** `takeControl` — "may give you control of a Tremere antitribu
+         *  until the end of your next turn as a Ⓓ action" (Ayelea). Another
+         *  Methuselah's vampire of `targetClan`, in torpor or not (§5);
+         *  borrowed with `borrowerNextTurnEnd`.
+         *  docs/tremere-antitribu-design.md §9.3 */
+        | "takeControl";
+      /** `burnSelfAndBurnMinion`, `takeControl`: the clan the victim must be. */
       targetClan?: string;
+      /** `burnBlood`: "…from a YOUNGER vampire" (Terrell Harding) — smaller
+       *  `capacityOf` than the actor, strictly. Re-read at resolution: a
+       *  target that is no longer younger fizzles. */
+      youngerOnly?: boolean;
       /** `burnBlood`: the blood becomes the actor's life. */
       steal?: boolean;
       /** `burnBlood`: "…steal 1 blood OR LIFE … from a MINION" (Succubus)
@@ -4266,6 +4316,18 @@ export interface CardSpec {
      *  own turn windows whenever they can pay.
      *  docs/combat-attachments-design.md §5 */
     bearerCanBurn?: { blood: number };
+    /** "That Methuselah may burn this card by burning the Edge" (Hand
+     *  Intervention) — a seat in the entry's `chosenSeats` who holds the
+     *  Edge, not the card's controller. No printed timing, so it is offered
+     *  in `noTimingWindow`. docs/tremere-antitribu-design.md §10.3 */
+    chosenSeatBurnsForEdge?: true;
+    /** "Your PREY can burn the Edge during YOUR unlock phase to burn N
+     *  blood from Keith" (Keith Moody) — offered to the bearer's
+     *  controller's prey, in that controller's unlock phase, while the prey
+     *  holds the Edge and the bearer has blood. No "ready": his ability
+     *  works in torpor [LSJ 20011022]. docs/tremere-antitribu-design.md
+     *  §10.3 */
+    preyBurnsEdgeToBurnBlood?: number;
     /** "Minions can burn this card as a Ⓓ action" and its variants — the
      *  counter-play clause on ~25 cards (docs/granted-actions-design.md
      *  §4.5). Any Methuselah's minions may take it; it is directed at this
@@ -4486,8 +4548,7 @@ export interface CardSpec {
      *  *"a second copy allows a second use in the same combat"*
      *  [ANK 20230316]. A bearer holding two Chainsaws gets two strikes;
      *  keying it to the bearer would silently take one away. Note this is
-     *  the opposite of `spec.combatLimit`, which is per combat FRAME —
-     *  see the known-deviations list in CLAUDE.md. */
+     *  not `spec.combatLimit`, which is per VAMPIRE (p. 32). */
     usableOnce?: "combat" | "round";
     /** "After the bearer strikes with this gun, they get 1 optional
      *  additional strike (limited), ONLY USABLE TO STRIKE WITH THIS GUN,
@@ -4561,6 +4622,16 @@ export interface CardSpec {
      *  each copy may maneuver once a combat, one copy a round.
      *  docs/keepers-of-tradition-design.md §1 */
     pairedWithAnother?: { damage: number };
+    /** "Once each combat, if this weapon is used to strike at close range
+     *  and the opponent doesn't dodge the strike, the bearer gets an
+     *  optional press this round, only usable to continue combat" (Meat
+     *  Hook). Once each combat PER COPY. docs/tremere-antitribu-design.md §8 */
+    pressOnCloseStrike?: boolean;
+    /** "At close range, a vampire with \<discipline\> may destroy this weapon
+     *  as a strike with first strike that costs N blood" (Meat Hook) —
+     *  offered to EITHER combatant vampire, the bearer included (owner
+     *  answer, tremere-antitribu-design §5 item 3). */
+    destroyStrike?: { discipline: string; blood: number };
   };
   /** Printed KEYWORDS — a line above the card text, like "Grapple." or
    *  "Aim.", which are neither card types nor Disciplines. Answered
@@ -4704,6 +4775,17 @@ export interface CardSpec {
   /** "Requires a ready [clan]" on a Master card — the clan sibling. */
   requiresControlledClan?: string[];
   usable: UsabilityRule[];
+  /** "If this action is blocked, there is no combat. If the blocking minion
+   *  is a vampire who can commit diablerie, that vampire may diablerize the
+   *  acting vampire" (Recure of the Homeland, Rapid Healing, Regeneration)
+   *  — rides to `ActionFrame.blockedAsTorpor`, so the card takes the default
+   *  leave-torpor action's blocked branch. docs/tremere-antitribu-design.md §9.3 */
+  blockedAsTorpor?: true;
+  /** Tags an ACTION card announces with (`ActionAnnounced.cardTags`), for a
+   *  card that asks what kind of action it is in. `leaveTorpor` is "is a
+   *  'leave torpor' action" [LSJ 19980126] (Rapid Healing); Recure has no
+   *  such ruling and so no tag (owner ruling 2026-12-02, §9.5). */
+  actionTags?: string[];
   /** "If this referendum FAILS, the acting vampire burns 1 blood" (The
    *  Final Nights) — the other half of a referendum, and the first card
    *  in the pool to have one.

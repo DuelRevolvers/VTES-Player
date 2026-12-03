@@ -392,7 +392,7 @@ export interface MinionState {
    *  the minion first and gives it back on the way into their following turn.
    *  A second field rather than a second mechanism: one return address, one
    *  sweep per moment. docs/borrowed-minions-design.md §2 */
-  controlRevertsAt?: "endOfTurn" | "borrowerUnlock";
+  controlRevertsAt?: "endOfTurn" | "borrowerUnlock" | "borrowerNextTurnEnd";
   /** "The chosen minions cannot play reaction cards, block or cast votes
    *  or ballots this turn" (Expulsion). It does NOT stop them acting —
    *  `canAct` is a separate predicate and the card does not say so.
@@ -825,6 +825,11 @@ export interface PermanentStatics {
    *  off whoever's card it is, but it pays out to every seat against
    *  their own victory points. docs/events-design.md §2 */
   handSizePerVictoryPointAll?: number;
+  /** "The chosen Methuselah has −1 hand size" (Hand Intervention), "each
+   *  chosen Methuselah gets +1 hand size" (Year of Fortune) — paid to each
+   *  seat in the entry's `chosenSeats`, whoever controls the card.
+   *  docs/tremere-antitribu-design.md §10.3 */
+  chosenSeatHandSize?: number;
   /** "A Methuselah cannot gain pool during their own turn unless they have
    *  the Edge or at least 1 victory point (instead, any pool they would
    *  gain goes to the blood bank)" (The Rising). Applies to EVERY seat,
@@ -1047,6 +1052,11 @@ export interface PermanentStatics {
    *  [LSJ 20100519]. Environmental damage has no source and is not
    *  [PIB 20111017]. docs/tremere-antitribu-design.md §4 */
   opposingDamageReduction?: number;
+  /** "Damage inflicted on \<this minion\> by a werewolf is aggravated"
+   *  (Selena) — the SOURCE's sub-types that make damage on this minion
+   *  aggravated. Read only through `damageAggravatedAgainst`, at every
+   *  place damage with a source is made. docs/tremere-antitribu-design.md §8 */
+  aggravatedFrom?: string[];
   /** "Damage from \<this minion\>'s HAND strikes is aggravated" (Succubus)
    *  — the standing form of the round-scoped `handStrikesAggravated` and
    *  the combat-scoped `handStrikesAggravatedCombat`, read beside them in
@@ -1679,6 +1689,12 @@ export interface PermanentInPlay {
    *  (p. 25) and written down as the card arrives.
    *  docs/bearer-rush-grants-design.md §3 */
   chosenMinions?: MinionId[];
+  /** The Methuselahs a referendum's terms NAMED, for a card the referendum
+   *  put in play — "the chosen Methuselah has −1 hand size" (Hand
+   *  Intervention), "each chosen Methuselah gets +1 hand size" (Year of
+   *  Fortune). Read by `handSizeOf` for `statics.chosenSeatHandSize`.
+   *  docs/tremere-antitribu-design.md §10.3 */
+  chosenSeats?: SeatId[];
   /** Face up (public) or face down — the owner may look at them at any
    *  time, nobody else may (Shilmulo Tarot). Masked in `redactFor`. */
   storedFaceUp?: boolean;
@@ -2103,7 +2119,7 @@ export type GameEvent =
    */
   | { type: "CardsRevealed"; to: SeatId; cards: CardInstanceId[] }
   // Influence phase (p. 35–36) and torpor transitions.
-  | { type: "PermanentEnteredPlay"; seat: SeatId; cardId: CardInstanceId; name: string; attachedTo: MinionId | null; statics: PermanentStatics; tags: string[]; life?: number; counters?: number; aura?: PermanentAura; auras?: PermanentAura[]; costSource?: PermanentCostSource; counterSink?: PermanentCounterSink; controller?: SeatId; preventsUnlock?: MinionId; unblockable?: { minion: MinionId; exceptBleed?: boolean }; againstSeat?: SeatId; linkedMinion?: MinionId; chosenMinion?: MinionId; chosenMinions?: MinionId[] }
+  | { type: "PermanentEnteredPlay"; seat: SeatId; cardId: CardInstanceId; name: string; attachedTo: MinionId | null; statics: PermanentStatics; tags: string[]; life?: number; counters?: number; aura?: PermanentAura; auras?: PermanentAura[]; costSource?: PermanentCostSource; counterSink?: PermanentCounterSink; controller?: SeatId; preventsUnlock?: MinionId; unblockable?: { minion: MinionId; exceptBleed?: boolean }; againstSeat?: SeatId; linkedMinion?: MinionId; chosenMinion?: MinionId; chosenMinions?: MinionId[]; chosenSeats?: SeatId[] }
   | { type: "CountersChanged"; cardId: CardInstanceId; delta: number }
   /** `removed`: the card leaves play WITHOUT reaching the ash heap —
    *  "removed from the game … cannot be retrieved or affected in any way"
@@ -2148,6 +2164,14 @@ export type GameEvent =
   | { type: "PoolMovedToUncontrolled"; seat: SeatId; minion: MinionId }
   | { type: "CounterMovedToPool"; seat: SeatId; minion: MinionId }
   | { type: "CryptCardDrawn"; seat: SeatId; minion: MinionId }
+  /** "Search your crypt for a vampire. Show it to all players and place it
+   *  face down in your uncontrolled region" (Recruitment, Soul Scan) — a
+   *  NAMED card out of the crypt, not its top. `name` is public: the card
+   *  says to show it. docs/tremere-antitribu-design.md §10.3 */
+  | { type: "CryptCardSearched"; seat: SeatId; minion: MinionId; name: string }
+  /** "If you search your library or crypt, you must shuffle it
+   *  afterwards" (p. 14) — through the seeded RNG, like `LibraryShuffled`. */
+  | { type: "CryptShuffled"; seat: SeatId }
   /** "…otherwise, move it to the BOTTOM of your crypt" (Family
    *  Gathering) — the crypt twin of `CardBuried`. The crypt is drawn from
    *  the FRONT (`shift`), so the bottom is `push`.
@@ -2655,6 +2679,16 @@ export interface ActionFrame {
    *  burn 1 pool" (Rumble) — read in `finishAction`, so a blocked Rumble
    *  pays too. docs/hand-rush-design.md §4.5 */
   poolBurnIfActorNotReady?: number;
+  /** "If this action is blocked, there is no combat. If the blocking minion
+   *  is a vampire who can commit diablerie, that vampire may diablerize the
+   *  acting vampire" (Recure of the Homeland, Rapid Healing, Regeneration)
+   *  — the default leave-torpor action's blocked branch, taken by a card.
+   *  docs/tremere-antitribu-design.md §9.3 */
+  blockedAsTorpor?: boolean;
+  /** "Actions performed by vampires in torpor cost +N blood" (Torpid
+   *  Blood): fixed at announcement, when the actor's torpor is read, and
+   *  PAID on success with the rest of the cost (p. 27). */
+  torporTax?: number;
   /** The after-resolution window has been probed for this action. A rush
    *  continued as if unblocked (Go-getter) fights AFTER that window, and
    *  must not open it a second time. */
@@ -3393,6 +3427,11 @@ export interface Strike {
    *  ends before it resolves"* [LSJ 19981006].
    *  docs/one-shot-weapons-design.md §1 */
   burnWeaponAfterStrike?: boolean;
+  /** "Once each combat, if this weapon is used to strike at close range
+   *  and the opponent doesn't dodge the strike, the bearer gets an optional
+   *  press this round, only usable to continue combat" (Meat Hook). Latched
+   *  per `weaponCard` in `usedThisCombat`. docs/tremere-antitribu-design.md §8 */
+  pressOnCloseStrike?: boolean;
   /** "If this weapon is used at close range, the minion with this weapon
    *  takes N damage" (Grenade) — environmental damage on the STRIKER
    *  [LSJ 19970801]. docs/one-shot-weapons-design.md §2 */
@@ -3615,6 +3654,11 @@ export interface CombatFrame {
    *  `notifyCombatEnded` does — after the pop, at the engine's single
    *  `CombatEnded` site. docs/temporary-hand-size-design.md §3 */
   handSizeBonus?: HandSizeGrant[];
+  /** "The opposing minion's controller plays with an open hand for the
+   *  remainder of combat" (Aura Reading) — seats whose hands are open to
+   *  the whole table while this frame lives. Read by `openHandsFor`.
+   *  docs/tremere-antitribu-design.md §8 */
+  openHands?: SeatId[];
   /** Additive "gets +N strength this combat" (Form of the Wolf) — stacks
    *  on top of the printed strength or the override, whole-combat scope. */
   strengthBonus: { acting: number; opposing: number };
@@ -3987,7 +4031,14 @@ export interface CombatFrame {
    *  WHICH ROUND — the only record that survives the round reset, and so
    *  the only one able to answer "not usable if this minion played a
    *  Haymaker LAST round". docs/first-strike-cards-design.md §3 */
-  playedHistory?: Array<{ name: string; minion: MinionId; round: number }>;
+  playedHistory?: Array<{
+    name: string;
+    minion: MinionId;
+    round: number;
+    /** The mode played, for the per-vampire per-MODE limits ("only one at
+     *  superior each combat", wave 130). Optional for old saves. */
+    mode?: DisciplineLevel | null;
+  }>;
   /** Using a weapon's maneuver commits that weapon's strike for the
    *  round (.44 ruling, p. 47); one weapon maneuver per combat. */
   committedStrike: { acting: CardInstanceId | null; opposing: CardInstanceId | null };

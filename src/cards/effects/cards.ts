@@ -7,7 +7,7 @@
  */
 
 import type { ActionFrame, CardHandler, CardInstanceId, CardPlayFrame, ChoiceFrame, ConditionalStatic, MinionId, EngineOps, GameState, HandlerRegistry, LegalOption, MinionState, PermanentInPlay, PermanentStatics, PlayContext, PlayCostCardType, SeatId, VampireTitle } from "../../engine/index.ts";
-import { barsFrenzyCards, cannotDiablerize, blockEligibleSeats, blockWouldSucceed, bleedAnnounceTax, bleedBarred, canReact, mayAttemptBlock, canAct, isMinionCardPlay, playCostFor, canGainBlood, capacityOf, CITY_TITLES, disciplinesOf, handSizeOf, minionHasTag, currentBleed, currentIntercept, currentStealth, findMinion, getMinion, getSeat, hasVoice, isReady, maneuverBarred, playOptionId, predatorOf, preyOf, referendumOpenToPlay, untargetableBy, vampireMayVote, vampireVotes, equipmentMovable, ALL_DISCIPLINES } from "../../engine/index.ts";
+import { barsFrenzyCards, cannotDiablerize, blockEligibleSeats, blockWouldSucceed, bleedAnnounceTax, bleedBarred, canReact, mayAttemptBlock, canAct, isMinionCardPlay, playCostFor, canGainBlood, capacityOf, CITY_TITLES, disciplinesOf, handSizeOf, minionHasTag, currentBleed, currentIntercept, currentStealth, findMinion, getMinion, getSeat, hasVoice, isReady, maneuverBarred, noTimingWindow, playOptionId, predatorOf, preyOf, referendumOpenToPlay, untargetableBy, vampireMayVote, vampireVotes, equipmentMovable, ALL_DISCIPLINES } from "../../engine/index.ts";
 import {
   allocToParams,
   applyReferendumRiders,
@@ -2430,6 +2430,52 @@ export const cardSpecs: CardSpec[] = [
     poolCost: 2,
     usable: [],
     modes: [{ level: "basic", discipline: null, effects: [{ kind: "burnLocation" }] }],
+  },
+  {
+    // "Master. Search your crypt for a vampire. Show it to all players and
+    //  place it face down in your uncontrolled region. Shuffle afterward."
+    // The library search's rules: chosen at resolution, "find nothing" is
+    // always an answer, shuffled either way (p. 14).
+    // docs/tremere-antitribu-design.md §10.3
+    krcgId: 101569,
+    name: "Recruitment",
+    cardType: "master",
+    bloodCost: 0,
+    poolCost: 2,
+    usable: [],
+    modes: [{ level: "basic", discipline: null, effects: [{ kind: "searchCrypt" }] }],
+  },
+  {
+    // "+1 stealth action.
+    //  [aus] Search your crypt for a younger vampire without Obfuscate
+    //  [obf], reveal them, and move them to your uncontrolled region
+    //  (shuffle afterward).
+    //  [AUS] As above, but you can search for a younger vampire with up to
+    //  one level of Obfuscate."
+    // "Younger" is measured against the acting vampire at resolution.
+    krcgId: 101835,
+    name: "Soul Scan",
+    cardType: "action",
+    bloodCost: 1,
+    usable: [],
+    modes: [
+      {
+        level: "basic",
+        discipline: "aus",
+        effects: [
+          { kind: "actionStealth", amount: 1 },
+          { kind: "searchCrypt", youngerThanActor: true, maxObfuscate: "none" },
+        ],
+      },
+      {
+        level: "superior",
+        discipline: "aus",
+        effects: [
+          { kind: "actionStealth", amount: 1 },
+          { kind: "searchCrypt", youngerThanActor: true, maxObfuscate: "basic" },
+        ],
+      },
+    ],
   },
   {
     // "Master. Move the top card from your crypt to your uncontrolled
@@ -10168,6 +10214,86 @@ export const cardSpecs: CardSpec[] = [
       },
     ],
   },
+  // --- Wave 131: actions by a vampire in torpor (docs/tremere-antitribu-design.md §9) ---
+  // All three: no blood paid, it is not the default action [ANK 20181017];
+  // fizzles if the actor leaves torpor first [ANK 20220218]; a block means
+  // no combat and, for a blocking vampire who can, a diablerie offer.
+  {
+    // "+1 stealth action. Only usable by a vampire in torpor. Usable by a
+    //  locked vampire. The acting vampire leaves torpor. If this action is
+    //  blocked, there is no combat. If the blocking minion is a vampire who
+    //  can commit diablerie, that vampire may diablerize the acting
+    //  vampire." Tremere antitribu icon. Not a "leave torpor" action: no
+    //  ruling says so (owner ruling 2026-12-02, §9.5).
+    krcgId: 101571,
+    name: "Recure of the Homeland",
+    cardType: "action",
+    bloodCost: 0,
+    requiresClan: ["Tremere antitribu"],
+    usable: ["byTorporVampire", "alsoByLockedMinion"],
+    blockedAsTorpor: true,
+    modes: [
+      {
+        level: "basic",
+        discipline: null,
+        effects: [{ kind: "actionStealth", amount: 1 }, { kind: "leaveTorpor" }],
+      },
+    ],
+  },
+  {
+    // "+1 stealth action. Only usable by a vampire in torpor. [for] The
+    //  acting vampire leaves torpor. If the vampire is blocked, there is no
+    //  combat. … [FOR] As above, and the acting vampire gains 1 blood from
+    //  the blood bank." "Is a 'leave torpor' action" [LSJ 19980126].
+    krcgId: 101543,
+    name: "Rapid Healing",
+    cardType: "action",
+    bloodCost: 0,
+    usable: ["byTorporVampire"],
+    blockedAsTorpor: true,
+    actionTags: ["leaveTorpor"],
+    modes: [
+      {
+        level: "basic",
+        discipline: "for",
+        effects: [{ kind: "actionStealth", amount: 1 }, { kind: "leaveTorpor" }],
+      },
+      {
+        level: "superior",
+        discipline: "for",
+        effects: [
+          { kind: "actionStealth", amount: 1 },
+          { kind: "leaveTorpor" },
+          { kind: "actionGainBlood", amount: 1 },
+        ],
+      },
+    ],
+  },
+  {
+    // "+1 stealth action. Only usable by a vampire in torpor. [for] The
+    //  acting vampire gains 4 blood from the blood bank. (Remove excess
+    //  blood.) If this action is blocked, there is no combat; … [FOR] As
+    //  above, but the acting vampire gains 5 blood." Stays in torpor; the
+    //  excess drains to the bank (p. 8) through `BloodGained`'s cap.
+    krcgId: 101585,
+    name: "Regeneration",
+    cardType: "action",
+    bloodCost: 0,
+    usable: ["byTorporVampire"],
+    blockedAsTorpor: true,
+    modes: [
+      {
+        level: "basic",
+        discipline: "for",
+        effects: [{ kind: "actionStealth", amount: 1 }, { kind: "actionGainBlood", amount: 4 }],
+      },
+      {
+        level: "superior",
+        discipline: "for",
+        effects: [{ kind: "actionStealth", amount: 1 }, { kind: "actionGainBlood", amount: 5 }],
+      },
+    ],
+  },
   {
     krcgId: 100782,
     name: "Fourth Tradition: The Accounting",
@@ -12857,6 +12983,63 @@ export const cardSpecs: CardSpec[] = [
         ],
       },
     ],
+  },
+
+  // --- Wave 130, before range (docs/tremere-antitribu-design.md §8) ---
+  {
+    // "Only usable before range is chosen.
+    //  [aus] The opposing minion's controller plays with an open hand for
+    //  the remainder of combat.
+    //  [AUS] You get +2 hand size for the remainder of this combat. A
+    //  vampire can play only one Aura Reading at superior each combat."
+    // Both halves are held on the combat frame, so the pop is the expiry.
+    // The superior limit is per VAMPIRE (owner ruling 2026-12-02).
+    krcgId: 100113,
+    name: "Aura Reading",
+    cardType: "combat",
+    bloodCost: 0,
+    usable: [],
+    modes: [
+      {
+        level: "basic",
+        discipline: "aus",
+        effects: [{ kind: "openOpposingHand" }],
+      },
+      {
+        level: "superior",
+        discipline: "aus",
+        usable: ["oncePerCombatAtSuperior"],
+        effects: [{ kind: "handSizeBonus", amount: 2 }],
+      },
+    ],
+  },
+  {
+    // "Melee weapon.
+    //  Strike: strength+1 damage, only usable once each round. Once each
+    //  combat, if this weapon is used to strike at close range and the
+    //  opponent doesn't dodge the strike, the bearer gets an optional press
+    //  this round, only usable to continue combat. At close range, a
+    //  vampire with Potence [pot] may destroy this weapon as a strike with
+    //  first strike that costs 1 blood."
+    // A second copy gives a second use in the same round [ANK 20230316]:
+    // `usableOnce` and the press latch are both per card instance.
+    krcgId: 101191,
+    name: "Meat Hook",
+    cardType: "equipment",
+    bloodCost: 0,
+    poolCost: 0,
+    weapon: {
+      damage: null,
+      handBonus: 1,
+      ranged: false,
+      aggravated: false,
+      usableOnce: "round",
+      pressOnCloseStrike: true,
+      destroyStrike: { discipline: "pot", blood: 1 },
+    },
+    permanent: { where: "bearer", statics: {}, tags: ["weapon", "melee"] },
+    usable: [],
+    modes: [{ level: "basic", discipline: null, effects: [] }],
   },
 
   // --- Wave 129, blocks and the hunt (docs/tremere-antitribu-design.md §7) ---
@@ -18377,6 +18560,65 @@ export const cardSpecs: CardSpec[] = [
     usable: [],
     modes: [{ level: "basic", discipline: null, effects: [{ kind: "refPutInPlay" }] }],
   },
+  // --- Wave 132: a referendum that names Methuselahs and changes their
+  //     hand size (docs/tremere-antitribu-design.md §10.3) ---
+  {
+    // "Requires a titled Sabbat vampire. | Choose a Methuselah. If this
+    //  referendum is successful, put this card in play. The chosen
+    //  Methuselah has -1 hand size. That Methuselah may burn this card by
+    //  burning the Edge. A Methuselah may be chosen for only one Hand
+    //  Intervention at a time."
+    // The play gate [LSJ 20100129] is `freeChosenSeats`, the terms' own
+    // helper. The caller is a legal choice: the card says "a Methuselah".
+    krcgId: 100881,
+    name: "Hand Intervention",
+    cardType: "politicalAction",
+    bloodCost: 0,
+    requiresSect: ["sabbat"],
+    requiresTitled: true,
+    permanent: {
+      where: "seat",
+      statics: { chosenSeatHandSize: -1 },
+      tags: ["Hand Intervention"],
+      chosenSeatBurnsForEdge: true,
+    },
+    usable: [],
+    modes: [
+      {
+        level: "basic",
+        discipline: null,
+        effects: [{ kind: "refPutInPlayOnSeats", choose: "one" }],
+      },
+    ],
+  },
+  {
+    // "Choose one or more Methuselahs who are not chosen for any other Year
+    //  of Fortune in play. If this referendum is successful, put this card
+    //  into play. Each chosen Methuselah gets +1 hand size. Any vampire can
+    //  call a referendum to burn this card as a +1 stealth political
+    //  action."
+    // "The bonus disappears if the card is burned (either burned by a
+    //  referendum or if the controller is ousted)" [PIB 20121028] — the
+    //  hand-size check in `emit` (§10.3).
+    krcgId: 102200,
+    name: "Year of Fortune",
+    cardType: "politicalAction",
+    bloodCost: 0,
+    permanent: {
+      where: "seat",
+      statics: { chosenSeatHandSize: 1 },
+      tags: ["Year of Fortune"],
+      vulnerableTo: { via: "politicalAction", stealth: 1 },
+    },
+    usable: [],
+    modes: [
+      {
+        level: "basic",
+        discipline: null,
+        effects: [{ kind: "refPutInPlayOnSeats", choose: "oneOrMore" }],
+      },
+    ],
+  },
   // --- Referendums that become a TABLE RULE
   //     (docs/table-referendums-design.md) ---
   {
@@ -21302,6 +21544,55 @@ export const cryptSpecs: CardSpec[] = [
   cryptPerm(201100, "Paul Cordwood (G4)", {
     cryptForStealthOrIntercept: { amount: 1 },
   }),
+
+  // --- Wave 130 (docs/tremere-antitribu-design.md §8) ---
+  // "Sabbat. Black Hand: Damage inflicted on Selena by a werewolf is
+  // aggravated." Black Hand is a trait, not a title [LSJ 20070322]; no
+  // card reads it yet, so it is a tag. Any damage from a werewolf, in
+  // combat or out: the card does not say "in combat".
+  cryptPerm(201261, "Selena (G3)", {
+    statics: { aggravatedFrom: ["werewolf"] },
+    tags: ["blackHand"],
+  }),
+  // "Sabbat: Black Hand." A spec only to carry the tag: without one the
+  // registry's `isWhole` reads "Black Hand." as an ability and refuses him.
+  cryptPerm(201013, "Mosfair (G4)", { tags: ["blackHand"] }),
+  // "Sabbat: If Alejandro is ready, he may lock before range is determined
+  // in any combat that does not involve him to inflict 1 unpreventable
+  // damage on each combatant." The ability is the bespoke `alejandroAguirre`.
+  cryptPerm(200044, "Alejandro Aguirre (G3)", {}),
+
+  // --- Wave 131 (docs/tremere-antitribu-design.md §9) ---
+  // "Sabbat bishop: Rescuing a vampire from torpor costs Frondator 1 fewer
+  // blood." Off the ACTION's cost, whoever pays [PIB 20110918]; Doc
+  // Martina's clause, with the split fix of §9.3.
+  flatCrypt(200485, "Frondator (G4)", { rescueDiscount: { amount: 1 } }),
+  // "Sabbat: Terrell can steal 1 blood from a younger vampire as a +1
+  // stealth Ⓓ action." Gregory Winter's steal, narrowed to younger; a
+  // vampire in torpor is a target (§5). The excess over his capacity
+  // drains to the bank (p. 8).
+  cryptPerm(201356, "Terrell Harding (G3)", {
+    grantedAction: {
+      do: "burnBlood",
+      amount: 1,
+      steal: true,
+      stealth: 1,
+      directed: true,
+      youngerOnly: true,
+    },
+  }),
+  // "Sabbat cardinal: Ayelea may give you control of a Tremere antitribu
+  // until the end of your next turn as a Ⓓ action."
+  cryptPerm(200152, "Ayelea, The Manipulator (G2)", {
+    grantedAction: { do: "takeControl", targetClan: "Tremere antitribu", directed: true },
+  }),
+  // "Sabbat: +1 bleed."
+  flatCrypt(200225, "Bryan Van Duesen (G2)", { bleed: 1 }),
+  // Wave 132 (docs/tremere-antitribu-design.md §10).
+  // "Sabbat: Your prey can burn the Edge during your unlock phase to burn 1
+  //  blood from Keith." Asked of the PREY, in Keith's controller's unlock
+  //  phase; in torpor too [LSJ 20011022].
+  cryptPerm(200767, "Keith Moody (G4)", { preyBurnsEdgeToBurnBlood: 1 }),
 ];
 
 /** A crypt card whose whole ability is unconditional statics. */
@@ -25697,13 +25988,7 @@ const dreamsOfTheSphinx: CardHandler = {
     // which are the only ones a NON-turn seat is asked in (the Szczecin
     // lesson) — locking it during a predator's turn to dig for a reaction
     // is a real play.
-    if (
-      ctx.window === "turn.master" ||
-      ctx.window === "turn.minion" ||
-      ctx.window === "turn.discard" ||
-      ctx.window === "action.announce" ||
-      ctx.window === "action.effects"
-    ) {
+    if (noTimingWindow(ctx.window)) {
       opts.push({
         id: `ability:Dreams of the Sphinx:${entry.card.id}:hand`,
         kind: "useAbility",
@@ -28810,6 +29095,45 @@ const victorDonaldson: CardHandler = {
  *   primogen (p. 39: one title only), and two claims to one city start the
  *   engine's own title contest (p. 18). docs/first-blood-tremere-design.md §1
  */
+/**
+ * Alejandro Aguirre (200044) — "If Alejandro is ready, he may lock before
+ * range is determined in any combat that does not involve him to inflict
+ * 1 unpreventable damage on each combatant."
+ *
+ * Offered in EVERY combat he is not in, whoever the combatants are, his
+ * own controller's included (owner ruling 2026-12-02). Ready (not in
+ * torpor) as printed, and unlocked because the ability locks him — which
+ * is also the only limit the card has. The damage is HIS (`source`), so a
+ * card making "damage he inflicts" aggravated reaches it [ANK 20210620];
+ * he is on neither side, so Nephandus's "from the opposing minion" does
+ * not. docs/tremere-antitribu-design.md §8
+ */
+const ALEJANDRO = "Alejandro Aguirre (G3)";
+const alejandroAguirre: CardHandler = {
+  ...compileSpec(cryptSpecByName(ALEJANDRO)),
+  abilityOptions(entry, owner, ctx) {
+    if (ctx.window !== "combat.beforeRange" || !owner.minion) return [];
+    const cf = ctx.combat;
+    if (!cf || cf.acting === owner.minion || cf.opposing === owner.minion) return [];
+    const him = findMinion(ctx.state, owner.minion);
+    if (!him || !isReady(him) || him.locked || him.controller !== ctx.seat) return [];
+    return [
+      {
+        id: `ability:${ALEJANDRO}:${entry.card.id}:damage`,
+        kind: "useAbility",
+        label: `${him.name}: lock to inflict 1 unpreventable damage on each combatant`,
+        source: entry.card.id,
+        params: {},
+      },
+    ];
+  },
+  useAbility(_entry, owner, _choice, ops) {
+    if (!owner.minion) throw new Error(`${ALEJANDRO}: no vampire`);
+    ops.emit({ type: "MinionLocked", minion: owner.minion });
+    ops.damageCombatantsFromOutside(owner.minion, 1);
+  },
+};
+
 const ZANE = "Zane (G5)";
 const zaneBase = compileSpec(cryptSpecByName(ZANE));
 function princesFor(state: GameState, zaneId: MinionId): MinionState[] {
@@ -29972,6 +30296,7 @@ export function buildHandlerRegistry(): HandlerRegistry {
     johannes,
     esgrima,
     zane,
+    alejandroAguirre,
     charnas,
     kateline,
     epikasta,

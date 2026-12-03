@@ -128,6 +128,8 @@ export const EFFECT_TAGS: Record<EffectPrimitive["kind"], PlayEffectTag | null> 
   // Blood.
   actionAddBloodToVampire: "bloodGain",
   actionGainBlood: "bloodGain",
+  // A vampire back on the board: the `torporRescue` classification.
+  leaveTorpor: "board",
   addBloodToReadyVampire: "bloodGain",
   addUncontrolledBlood: "bloodGain",
   bloodOnBleedSuccess: "bloodGain",
@@ -265,6 +267,8 @@ export const EFFECT_TAGS: Record<EffectPrimitive["kind"], PlayEffectTag | null> 
   refBurnPerMinion: "deny",
   refExpelMinions: "deny",
   restrictOpponent: "deny",
+  // Aura Reading's open hand — the effect form of `revealsOpposingHand`.
+  openOpposingHand: "deny",
   setBleedZero: "deny",
   strikeCombatEnds: "deny",
   targetDiscardsOnBleed: "deny",
@@ -292,12 +296,15 @@ export const EFFECT_TAGS: Record<EffectPrimitive["kind"], PlayEffectTag | null> 
   putInPlayOnSuccess: "board",
   refAttachToChosen: "board",
   refPutInPlay: "board",
+  refPutInPlayOnSeats: "board",
   strikeAttachToVictim: "board",
   // "Equip with a weapon from your hand, cost as normal" (Angel's Gift,
   // Contraband, Piper) — the card that arrives is what the play is for.
   playFromHand: "board",
 
   searchEquip: "search",
+  // A vampire from the crypt to the uncontrolled region (Recruitment).
+  searchCrypt: "search",
 
   // Real effects that a scoring policy has no way to weigh: they change
   // the price or the timing of something else rather than doing anything

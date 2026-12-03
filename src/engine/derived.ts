@@ -528,11 +528,13 @@ export function handSizeOf(state: GameState, seatId: SeatId): number {
   // seat's own permanents, which is right for every other hand-size
   // static and wrong for this one (docs/events-design.md §2).
   const vps = getSeat(state, seatId).victoryPoints;
-  if (vps > 0) {
-    for (const s of state.seats) {
-      for (const p of s.permanents) {
-        size += (p.statics.handSizePerVictoryPointAll ?? 0) * vps;
-      }
+  for (const s of state.seats) {
+    for (const p of s.permanents) {
+      if (vps > 0) size += (p.statics.handSizePerVictoryPointAll ?? 0) * vps;
+      // "The CHOSEN Methuselah has −1 hand size" (Hand Intervention) — a
+      // card controlled by the caller that pays out to the seats its
+      // referendum named (docs/tremere-antitribu-design.md §10.3).
+      if (p.chosenSeats?.includes(seatId)) size += p.statics.chosenSeatHandSize ?? 0;
     }
   }
   // "While Carmelita is ready, you get +1 hand size" — a crypt card's own
@@ -673,7 +675,13 @@ export function openHandsFor(state: GameState, viewer: SeatId): SeatId[] {
     // …and an open hand is open to the WHOLE TABLE, not only to the
     // controller of the card that opened it (owner ruling 2026-11-10, Harold
     // Tanner and Owl Companion; docs/first-blood-nosferatu-design.md §2).
-    if (open) out.push(s.id);
+    // "…plays with an open hand for the remainder of combat" (Aura
+    // Reading) — held on the COMBAT FRAME, so the frame ending is the
+    // expiry, with nothing to clear. docs/tremere-antitribu-design.md §8
+    const byFrame = state.frames.some(
+      (f) => f.kind === "combat" && (f.openHands ?? []).includes(s.id),
+    );
+    if ((open || byFrame) && !out.includes(s.id)) out.push(s.id);
   }
   return out;
 }
@@ -708,6 +716,24 @@ export function opposingDamageReductionOf(m: MinionState): number {
   let cut = 0;
   for (const p of m.attached) cut += p.statics.opposingDamageReduction ?? 0;
   return cut;
+}
+
+/** "Damage inflicted on Selena by a werewolf is aggravated" — does the
+ *  VICTIM's own text make damage from this source aggravated? ONE read for
+ *  every place damage with a source is made (the combat chokepoint and
+ *  the after-combat damage rider). A null source (environmental) never
+ *  qualifies, and a source that has left play is read as nothing.
+ *  docs/tremere-antitribu-design.md §8 */
+export function damageAggravatedAgainst(
+  state: GameState,
+  victim: MinionState,
+  source: MinionId | null,
+): boolean {
+  if (source === null) return false;
+  const from = victim.attached.flatMap((p) => p.statics.aggravatedFrom ?? []);
+  if (from.length === 0) return false;
+  const striker = findMinion(state, source);
+  return !!striker && minionHasTag(striker, ...from);
 }
 
 /**
@@ -1263,8 +1289,58 @@ export function canRepeatAction(
   return !(getSeat(state, m.controller).cannotRepeat ?? []).includes(key);
 }
 
+/**
+ * The windows an ability with NO PRINTED TIMING is offered in: the seat's
+ * own master, minion and discard phases, plus any action's announce and
+ * effects windows — the only ones a seat is asked in during somebody
+ * else's turn (the Szczecin lesson). `turn.*` windows ask only the turn
+ * seat, so the phases need no seat check here.
+ *
+ * Dreams of the Sphinx was the first to read it this way
+ * (docs/temporary-hand-size-design.md §5); The Louvre and Hand
+ * Intervention's Edge burn read the same list through this one helper
+ * (docs/tremere-antitribu-design.md §10.3).
+ */
+export function noTimingWindow(window: string): boolean {
+  return (
+    window === "turn.master" ||
+    window === "turn.minion" ||
+    window === "turn.discard" ||
+    window === "action.announce" ||
+    window === "action.effects"
+  );
+}
+
 export function heldHostage(m: MinionState): boolean {
   return (m.counters?.["hostage"] ?? 0) > 0;
+}
+
+/** "Actions performed by vampires in torpor cost +N blood" (Torpid Blood),
+ *  summed over the table's seat-level cards. The ONE read: the default
+ *  leave-torpor's enumeration, the action cards' enumeration and the
+ *  announcement stamp all ask here. docs/tremere-antitribu-design.md §9.3 */
+export function torporActionTax(state: GameState): number {
+  let n = 0;
+  for (const s of state.seats) {
+    for (const p of s.permanents) n += p.statics.torporActionTax ?? 0;
+  }
+  return n;
+}
+
+/** May take an action that is "only usable by a vampire in torpor"
+ *  (Recure of the Homeland, Rapid Healing, Regeneration) — `canAct`'s twin
+ *  for the one family of actions p. 34 lets a torpid vampire take. Unlocked
+ *  unless the card prints "usable by a locked vampire"; `leavesTorpor` adds
+ *  Carver's Meat Packing's bar on moving a hostage to the ready region.
+ *  docs/tremere-antitribu-design.md §9.3 */
+export function canActFromTorpor(
+  m: MinionState,
+  opts: { allowLocked: boolean; leavesTorpor: boolean },
+): boolean {
+  if (m.kind !== "vampire" || !m.inTorpor || m.cannotActThisTurn) return false;
+  if (m.locked && !opts.allowLocked) return false;
+  if (opts.leavesTorpor && heldHostage(m)) return false;
+  return true;
 }
 
 /** "The attached vampire cannot commit diablerie" (Alastor) — asked at

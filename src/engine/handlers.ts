@@ -205,6 +205,7 @@ export interface EngineOps {
     minion: MinionId,
     name: string,
     equipment: CardInstanceId,
+    opts?: { firstStrike?: boolean },
   ): void;
   addPlayCostMod(mod: PlayCostMod): void;
   /** A play-cost modifier held by a METHUSELAH rather than by a frame or
@@ -537,8 +538,13 @@ export interface EngineOps {
    *  in `endTurn`. docs/taking-actions-design.md §3 */
   /** `until` defaults to `"endOfTurn"`, which is what every borrow in the pool
    *  meant before "…until your next unlock phase" arrived (Malkavian Dementia).
-   *  docs/borrowed-minions-design.md §2 */
-  borrowMinion(minion: MinionId, to: SeatId, until?: "endOfTurn" | "borrowerUnlock"): void;
+   *  docs/borrowed-minions-design.md §2. `borrowerNextTurnEnd` is "until the
+   *  end of your NEXT turn" (Ayelea, docs/tremere-antitribu-design.md §9.3). */
+  borrowMinion(
+    minion: MinionId,
+    to: SeatId,
+    until?: "endOfTurn" | "borrowerUnlock" | "borrowerNextTurnEnd",
+  ): void;
   changePermanentControl(cardId: CardInstanceId, to: SeatId): void;
   /** The Methuselah controlling a card in play, or null if it has left. */
   controllerOfEntry(cardId: CardInstanceId): SeatId | null;
@@ -693,6 +699,10 @@ export interface EngineOps {
   /** "End a combat involving another minion you control", from outside it
    *  (Saulot's Guiding Wisdom). End of Round still runs (p. 32). */
   endCombatFromOutside(): void;
+  /** "…to inflict N unpreventable damage on each combatant" (Alejandro
+   *  Aguirre), from a minion OUTSIDE the combat. The damage is his, so it
+   *  carries him as `source`. docs/tremere-antitribu-design.md §8 */
+  damageCombatantsFromOutside(source: MinionId, amount: number): void;
   /** "…once results are tallied" — an effect that outlives the tally. */
   addPostTally(effect: NonNullable<ReferendumFrame["postTally"]>[number]): void;
   /** "…after the referendum effects are applied" — an effect that waits for
@@ -765,6 +775,9 @@ export interface EngineOps {
     /** A minion this card is ABOUT but not attached to (Slaughtering the
      *  Herd). docs/taking-actions-design.md §6 */
     linkedMinion?: MinionId;
+    /** The Methuselahs a referendum's terms named (Hand Intervention,
+     *  Year of Fortune). docs/tremere-antitribu-design.md §10.3 */
+    chosenSeats?: SeatId[];
   }): void;
   /** Ask one Methuselah a question as part of this card's resolution
    *  (docs/choice-frames-design.md). Optional questions get a decline. */
@@ -959,6 +972,9 @@ export interface EngineOps {
    *  after-resolution impulse of a passed blood hunt, the one moment a vampire
    *  is "about to be burned" by one. docs/blood-hunt-answers-design.md §2 */
   cancelBloodHunt(): void;
+  /** "The opposing minion's controller plays with an open hand for the
+   *  remainder of combat" (Aura Reading). */
+  openOpposingHand(play: CardPlayFrame): void;
   /** "+2 hand size until the end of the turn" (Dreams of the Sphinx),
    *  "this combat, you get +1 hand size" (Rage of Apedemak). The grant is
    *  recorded on the turn or combat frame whose lifetime it shares, so the
@@ -1033,6 +1049,8 @@ export interface EngineOps {
        *  striking with this gun, but only once each combat" (Zip Gun) —
        *  the same damage, at any range, latched per combat. */
       selfDamageOnStrike?: { amount: number; aggravated?: boolean; oncePerCombat?: boolean };
+      /** Meat Hook's continue-only press after an undodged close strike. */
+      pressOnCloseStrike?: boolean;
     },
   ): void;
 }
@@ -1154,6 +1172,10 @@ export interface CardActionParams {
   /** "If this acting vampire is not ready at the end of the action, you
    *  burn N pool" (Rumble). */
   poolBurnIfActorNotReady?: number;
+  /** "If this action is blocked, there is no combat; a blocking vampire who
+   *  can commit diablerie may diablerize the actor" (Recure of the
+   *  Homeland) — the default leave-torpor action's blocked branch. */
+  blockedAsTorpor?: boolean;
   /** "Unlock a vampire" (Precognizant Mobility) — this action names a minion
    *  but prints NO Ⓓ, so naming another Methuselah's vampire must not make it
    *  directed at them (p. 25: the Ⓓ is what directs an action, not the
@@ -1260,9 +1282,9 @@ export interface CardHandler {
   ammoLoad?(mode: DisciplineLevel | null): AmmoLoad | undefined;
   /** "A vampire can play only one X each round/combat" (p. 32). */
   combatLimit?: "round" | "combat";
-  /** The same limit scoped to ONE MODE ("only one at superior each
-   *  combat", Terror Frenzy), so the card's other mode stays free. */
-  modeCombatLimit?(mode: DisciplineLevel | null, variant?: string): "round" | "combat" | undefined;
+  // The same limit scoped to ONE MODE ("only one at superior each combat",
+  // Terror Frenzy; "…each round", Sideslip) is read by the card's own
+  // enumerator from `CombatFrame.playedHistory`, per VAMPIRE (wave 130).
   /** Printed type includes Reaction — set from `spec.cardType`, the
    *  counterpart of `isCombatCard`, so a cancel-as-played effect can name
    *  the type it cancels. docs/discipline-filtered-design.md §5 */

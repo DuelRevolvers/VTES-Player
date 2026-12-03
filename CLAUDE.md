@@ -45,8 +45,8 @@ contradicts the rulebook, card text wins** (the Golden Rule, p. 16).
   **Toreador antitribu groups 4–5** (wave 115), **Nosferatu groups
   4–5** (wave 116), **Ventrue groups 4–5** (wave 117), **Tremere
   groups 4–5** (wave 118), **Toreador groups 4–5** (wave 119) and
-  **Tremere antitribu groups 2–4** (0.11.88, for Bundle B; 19 whole
-  vampires so far; Lucubratio and Paul Cordwood added in 0.11.95). Ask before opening each.
+  **Tremere antitribu groups 2–4** (0.11.88, for Bundle B; 27 whole
+  vampires; Keith Moody added in 0.11.98, the bundle's last). Ask before opening each.
 - **Widening is a PIPELINE, not a switch** (`docs/pool-widening-design.md`).
   Opening a group admits only vampires that are already whole — the
   builder gates on it, so the pool can never get ahead of the card waves.
@@ -138,7 +138,7 @@ ever `.click()`s a button already on screen. The menu's Profile button is
 now **Settings** (tabs Profile / Bots / Controls); the table's Settings
 dialog has General / Controls.
 
-**Green baseline: 356 test files, 4232 tests**, with `npm run typecheck`,
+**Green baseline: 359 test files, 4298 tests**, with `npm run typecheck`,
 `vite build` and `npm run simulate` all clean. If a fresh session sees
 fewer, something regressed.
 
@@ -952,8 +952,6 @@ Each has cost an hour of "why is my card not offered":
   combat frame is pushed** — so "cannot use equipment" applied at block
   resolution cannot take back a maneuver credit already summed
   [RTR 20010710]. `docs/discipline-granting-equipment-design.md` §3.
-- `modeCombatLimit` is per COMBAT FRAME where the printed limit is per
-  VAMPIRE, because `cf.playedHistory` does not record modes.
 - Fuzz games end in a draw at `maxTurns` — an engine safeguard, not a
   rule.
 - The acting minion may legally unlock mid-action (superior Majesty);
@@ -1105,7 +1103,21 @@ a filter asks for ready only where the card prints it; wave 129 built
 `lockBlockerForBlocking`, the `afterBlockCombat` window that HOLDS the
 block combat's riders so Fast Reaction can make them lost [LSJ 19980109],
 `CombatFrame.strikeBarred`, `ActionFrame.disciplineCardsBarred` read by
-`canPlayMode` (which now takes the state), and `burnCountedOutCards`).
+`canPlayMode` (which now takes the state), and `burnCountedOutCards`;
+wave 130 built 0.11.96: per-vampire per-MODE combat limits off
+`playedHistory.mode`, `CombatFrame.openHands`, damage from a source on
+NEITHER side (`srcSide` in `pushPendingDamage`), `damageAggravatedAgainst`,
+an equipment destroy strike either combatant makes, and p. 34's weapon
+destroyed by first strike losing its strike; wave 131 built 0.11.97:
+action cards by a vampire IN TORPOR (`byTorporVampire`, `canActFromTorpor`,
+`blockedAsTorpor`, the family's fizzle), Torpid Blood's tax stamped at
+announcement and paid on success (`torporActionTax`), the rescue discount
+off the action's cost whoever pays, and `borrowerNextTurnEnd`; Black Hand
+Tremere antitribu reached 100% and joined the chooser; wave 132 built
+0.11.98: hand size reconciled IN `emit` around every event that moves a
+card in play (p. 7, both directions), `refPutInPlayOnSeats` and
+`chosenSeats`, `noTimingWindow` (the one no-timing list), `searchCrypt`;
+**bundle B is FINISHED**, all four decks at 100%).
 
 **Politics:** table-pool-swings, justicars, table-referendums,
 referendum-blood, referendum-riders, crusades, fee-stake,
