@@ -1176,7 +1176,8 @@ ai-ash-heap-reading, ai-playstyles, ai-pool-preservation.
 lobby-rework-2026-09-06, multiplayer, deck-import, fresh-game, game-log,
 futile-options, playtest-2026-09-05, table-ux-2026-09-11, table-ux-2026-09-18,
 table-ux-2026-09-20, pass-timeout, play-menu-steps, pages,
-cockatrice-lessons.
+cockatrice-lessons, meialua-comparison (another VTES table, studied from
+the outside: no licence, so patterns only, never its code).
 
 **Archive:** `project-memory-archive-2026-09-07.md`.
 
