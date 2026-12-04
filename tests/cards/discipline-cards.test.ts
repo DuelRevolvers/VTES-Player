@@ -155,7 +155,7 @@ describe("Discipline master cards", () => {
     expect(find(state, "V1").blood).toBe(5);
   });
 
-  it("covers all sixteen Disciplines, each with its capacity", () => {
+  it("covers all eighteen Disciplines, each with its capacity", () => {
     for (const [name, code] of [
       // WAVE D1 (docs/data-cards-plan.md §6.2).
       ["Dementation", "dem"],
@@ -163,6 +163,9 @@ describe("Discipline master cards", () => {
       ["Obtenebration", "obt"],
       ["Serpentis", "ser"],
       ["Quietus", "qui"],
+      // Owner ruling 2026-12-03: masters are never left out as inert.
+      ["Chimerstry", "chi"],
+      ["Necromancy", "nec"],
       ["Celerity", "cel"],
       ["Dominate", "dom"],
       ["Obfuscate", "obf"],
@@ -260,9 +263,12 @@ describe("Discipline master cards", () => {
       const m = /\+?1 level of [^[]*\[([a-z]+)\]/.exec(e.card.cardText);
       if (/^(Master: )?Discipline\./.test(e.card.cardText) && m) granted.add(m[1]!);
     }
-    // No master grants a Discipline nothing requires: that one would be
-    // whole and inert (§0).
-    expect([...granted].filter((d) => !required.has(d))).toEqual([]);
+    // A master MAY grant a Discipline nothing requires yet: the owner ruled
+    // on 2026-12-03 that Discipline masters are never left out as inert.
+    // Pinned by reason: each such Discipline is one no admitted library
+    // card asks for today. When a card requiring one is admitted, this
+    // list shrinks and the test names it.
+    expect([...granted].filter((d) => !required.has(d)).sort()).toEqual(["chi", "nec"]);
     // No Discipline the library asks for is left without its master: wave
     // D2 made five more required and wave D1 admitted their masters
     // (docs/data-cards-plan.md §6.2). A clan opening that adds a required

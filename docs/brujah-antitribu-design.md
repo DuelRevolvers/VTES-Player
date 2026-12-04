@@ -327,3 +327,97 @@ recommended. The design was approved.
   fixture's Conditioning instead.
 
 Tests: `tests/cards/brujah-antitribu-bleed.test.ts` (17).
+
+## 6. Wave 134 — design (entering combat as an action)
+
+### 6.1 The cards (printed text from `data/vtes-raw.json`)
+
+| Card | Text |
+| --- | --- |
+| Amelia (G2) | "Sabbat bishop: Amelia can enter combat with any vampire of capacity below 4 controlled by another Methuselah as a +1 stealth Ⓓ action." |
+| Salinger (G2) | "Sabbat Archbishop of Philadelphia: As a Ⓓ action, Salinger may enter combat with any ready Lasombra or Tzimisce controlled by another Methuselah. +1 bleed." |
+| Dogs of War | "If this referendum passes, put this card in play. Any Brujah antitribu may enter combat with a ready minion as a Ⓓ action. You may burn this card to cancel a blood hunt called on a Brujah antitribu. Any vampire may call a referendum to burn this card as a +1 stealth political action." [LSJ 20100909], [LSJ 20080604] |
+| Vendetta | "Only usable when you are successfully bled for more than 2 pool. Put this card on the acting minion. Brujah antitribu get +1 strength in combat with the minion with this card. Any ready Brujah antitribu may enter combat with this vampire as a Ⓓ action. Burn this card if this minion goes to torpor." [LSJ 20080604] |
+| Alessandro Garcia (G4) | "Sabbat: Alessandro gets +1 strength in combat with a Lasombra." |
+| Hugo (G2) | "Sabbat: Hugo gets -1 intercept against Lasombra and Tzimisce." |
+
+### 6.2 What already exists
+
+- **`rushGrant`** (`permanentRushGrant`) covers every rush in the wave:
+  bearer scope (Amelia, Salinger, as Templar), clan-filtered "any"
+  actors (Dogs of War, Vendetta, as Open War and Veneficorum Artum
+  Sanguis), a bearer target (Vendetta, as Hunting the Quarry),
+  `vampireMaxCapacity` (Amelia: 3), `othersOnly` and `stealth`. Targets
+  are ready by default. `grantRequirement` already marks a clan-filtered
+  grant as an action requiring that clan [LSJ 20080604].
+- **`inCombatWith: { clan }`** (Kevin Jackson) is Alessandro whole.
+- **`refPutInPlay`** puts Dogs of War in play; **`vulnerableTo`** with
+  `via: "politicalAction"` and `stealth: 1` is its burn referendum
+  (Templar's clause, with no sect filter). The two actions are separate
+  grants, so one minion may take each once a turn [LSJ 20100909].
+- **`ops.cancelBloodHunt()`** (Absolution) cancels a blood hunt's burn.
+- **`afterResolutionByTarget`** and **`currentBleed`** (Burnt Offerings,
+  Fever Pitch) give Vendetta its window and the bleed amount.
+- **`burnWhenBearerLeavesReady`** (Heroic Might) is "burn this card if
+  this minion goes to torpor".
+
+### 6.3 What is new
+
+1. **A target clan UNION on `rushGrant`** — Salinger's "Lasombra or
+   Tzimisce". `matches` already reads a list; only the spec type lacks
+   `target.clan`.
+2. **An acting-minion clan UNION on `ConditionalStatic`** — Hugo's
+   "against Lasombra and Tzimisce" is one condition, not two.
+   `actingMinion.clan` becomes `string | string[]`.
+3. **Dogs of War's blood hunt cancel** — a seat card that offers "burn
+   this card" in the blood hunt's `referendum.afterResolution` step when
+   the hunted vampire is Brujah antitribu, calling `cancelBloodHunt()`.
+   Absolution's handler is the model (`blood-hunt-answers-design.md` §1).
+4. **Vendetta's three pieces:**
+   - a usable condition `ifBledForMoreThan: 2`, read off `currentBleed`
+     beside `ifBleedSucceeded`;
+   - an effect that puts the reaction ON the acting minion, controlled
+     by the player who played it (Melange's `attachToActorOnBlock`, at
+     resolution instead of on a block);
+   - a bearer static `foeStrength: { clan, amount }` — "Brujah antitribu
+     get +1 strength in combat with the minion with this card" — read
+     where the OPPOSING combatant's strength is derived, so it lasts
+     exactly as long as the combat.
+
+### 6.4 Tests (scenario, per card)
+
+- **Amelia:** offered against another seat's vampire of capacity 3, with
+  +1 stealth; not against capacity 4, not against her own side's.
+- **Salinger:** offered against a ready Lasombra and a ready Tzimisce of
+  another seat; not against a Brujah antitribu, not against one in
+  torpor; +1 bleed.
+- **Dogs of War:** passes into play; a Brujah antitribu is offered the
+  rush, another clan isn't; the burn referendum is offered to any
+  vampire; the cancel is offered on a blood hunt against a Brujah
+  antitribu and not on one against another clan, and the vampire isn't
+  burned.
+- **Vendetta:** offered after a successful bleed for 3; not for 2, not
+  after a failed bleed; lands on the acting minion; a Brujah antitribu
+  gets +1 strength in combat with that minion and another clan doesn't;
+  the rush is offered to a ready Brujah antitribu of any seat; the card
+  burns when its minion goes to torpor.
+- **Alessandro:** +1 strength against a Lasombra only.
+- **Hugo:** −1 intercept against a Lasombra and a Tzimisce acting, none
+  against a Brujah acting.
+
+The fuzz roster gains the four vampires and both library cards.
+
+### 6.5 Questions for the owner
+
+1. **Dogs of War: when can you cancel the blood hunt?** The card says
+   "cancel a blood hunt called on a Brujah antitribu" and names no
+   moment. Recommended: after the votes, when it has passed and before
+   the vampire burns, as Absolution does. That's when the card matters,
+   and you don't burn it on a hunt that would have failed. The other
+   reading lets you cancel it as soon as it's called, before anyone
+   votes.
+2. **Vendetta: what counts as "bled for more than 2 pool"?**
+   Recommended: the bleed's amount when it resolves, after every
+   modifier, the reading Fever Pitch uses ("for 1 or more"). The other
+   reading is the pool you actually lose, which differs only when you
+   have less pool than the bleed.

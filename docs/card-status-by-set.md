@@ -31,13 +31,13 @@
 | ---------------------------------------- | ----: | ----: | -------: | --------------: | --------: | ---: | ---: | ---: | ------: | -------: | -----: |
 | Jyhad (1994)                             |   437 |   259 |  **59%** |               0 |       59% |   50 |   17 |    0 |      54 |       57 |      0 |
 | Vampire: The Eternal Struggle (1995)     |   436 |   258 |  **59%** |               0 |       59% |   50 |   17 |    0 |      54 |       57 |      0 |
-| Dark Sovereigns (1995)                   |   173 |    52 |  **30%** |               0 |       30% |   47 |    5 |   18 |      11 |       40 |      0 |
+| Dark Sovereigns (1995)                   |   173 |    54 |  **31%** |               0 |       31% |   45 |    5 |   18 |      11 |       40 |      0 |
 | 1996 Promo (1996)                        |     2 |     0 |   **0%** |               0 |        0% |    0 |    0 |    0 |       1 |        1 |      0 |
 | Ancient Hearts (1996)                    |   179 |    54 |  **30%** |               0 |       30% |   36 |   11 |   23 |      16 |       39 |      0 |
 | Sabbat (1996)                            |   410 |   199 |  **49%** |               8 |       50% |   59 |   21 |   25 |      40 |       58 |      0 |
 | Sabbat War (2000)                        |   437 |   220 |  **50%** |               5 |       51% |   61 |   19 |   38 |      35 |       59 |      0 |
 | Final Nights promo (2001)                |     3 |     0 |   **0%** |               0 |        0% |    0 |    0 |    0 |       0 |        3 |      0 |
-| Final Nights (2001)                      |   386 |   140 |  **36%** |               1 |       37% |   47 |   15 |   78 |      21 |       84 |      0 |
+| Final Nights (2001)                      |   386 |   142 |  **37%** |               1 |       37% |   45 |   15 |   78 |      21 |       84 |      0 |
 | Bloodlines promo (2001)                  |     1 |     0 |   **0%** |               0 |        0% |    0 |    0 |    0 |       0 |        1 |      0 |
 | Bloodlines (2001)                        |   196 |     5 |   **3%** |               0 |        3% |   32 |    7 |   89 |       4 |       59 |      0 |
 | Winter 2002 Storyline promo (2002)       |     1 |     0 |   **0%** |               0 |        0% |    1 |    0 |    0 |       0 |        0 |      0 |
@@ -73,7 +73,7 @@
 | Sword of Caine promo (2007)              |     1 |     0 |   **0%** |               0 |        0% |    0 |    0 |    0 |       0 |        1 |      0 |
 | Sword of Caine (2007)                    |    60 |     9 |  **15%** |               0 |       15% |   24 |    4 |    3 |       0 |       20 |      0 |
 | 2007 Promo (2007)                        |     1 |     0 |   **0%** |               0 |        0% |    1 |    0 |    0 |       0 |        0 |      0 |
-| Lords of the Night (2007)                |   295 |   102 |  **35%** |               0 |       35% |   47 |   22 |   60 |      16 |       48 |      0 |
+| Lords of the Night (2007)                |   295 |   104 |  **35%** |               0 |       35% |   45 |   22 |   60 |      16 |       48 |      0 |
 | 2008 Tournament promo (2008)             |    16 |     6 |  **38%** |               0 |       38% |    8 |    1 |    0 |       0 |        1 |      0 |
 | Blood Shadowed Court (2008)              |   100 |     1 |   **1%** |               0 |        1% |    0 |    0 |    0 |      35 |       64 |      0 |
 | Twilight Rebellion (2008)                |    60 |    13 |  **22%** |               1 |       23% |   17 |    0 |   10 |       2 |       17 |      0 |
@@ -138,16 +138,16 @@
 | 2025 CC Promo (2025)                     |     2 |     2 | **100%** |               0 |      100% |    0 |    0 |    0 |       0 |        0 |      0 |
 | ★ Sabbat V5 (2025)                       |   146 |   124 |  **85%** |              22 |      100% |    0 |    0 |    0 |       0 |        0 |      0 |
 | 2025 European GP Promo (2025)            |     1 |     1 | **100%** |               0 |      100% |    0 |    0 |    0 |       0 |        0 |      0 |
-| Print on Demand                          |   943 |    80 |   **8%** |               0 |        8% |  129 |    3 |  295 |      88 |      348 |      0 |
-| **All unique cards**                     |  4149 |  1130 |  **27%** |             170 |       31% |  759 |  139 |  478 |     334 |     1119 |     20 |
+| Print on Demand                          |   943 |    82 |   **9%** |               0 |        9% |  127 |    3 |  295 |      88 |      348 |      0 |
+| **All unique cards**                     |  4149 |  1132 |  **27%** |             170 |       31% |  757 |  139 |  478 |     334 |     1119 |     20 |
 
 ## Totals
 
 |                                            |    Cards |    % |
 | ------------------------------------------ | -------: | ---: |
-| Built                                      |     1130 |  27% |
+| Built                                      |     1132 |  27% |
 | Whole, no build (V5 crypt)                 |      170 |   4% |
-| Planned T1 (library, no discipline)        |      759 |  18% |
+| Planned T1 (library, no discipline)        |      757 |  18% |
 | Planned T2 (library, pool disciplines)     |      139 |   3% |
 | Planned T3 (library, legacy discipline)    |      478 |  12% |
 | Planned §7 gate (legacy vampire, whole)    |      334 |   8% |
@@ -290,8 +290,8 @@ Two decks are left out on purpose, at the owner's word (2026-09-15):
 | Tzimisce                        | Third Edition         | 2006 |    12 |      77 |       **60%** | yes         | —                             |
 | Assamite                        | Lords of the Night    | 2007 |    12 |      77 |       **35%** | yes         | —                             |
 | Followers of Set                | Lords of the Night    | 2007 |    12 |      77 |       **37%** | yes         | —                             |
-| Giovanni                        | Lords of the Night    | 2007 |    12 |      77 |       **46%** | yes         | —                             |
-| Ravnos                          | Lords of the Night    | 2007 |    12 |      77 |       **44%** | yes         | —                             |
+| Giovanni                        | Lords of the Night    | 2007 |    12 |      77 |       **47%** | yes         | —                             |
+| Ravnos                          | Lords of the Night    | 2007 |    12 |      77 |       **46%** | yes         | —                             |
 | Brujah                          | Keepers of Tradition  | 2008 |    12 |      77 |       **75%** | yes         | —                             |
 | Malkavian                       | Keepers of Tradition  | 2008 |    12 |      77 |       **56%** | yes         | —                             |
 | Toreador                        | Keepers of Tradition  | 2008 |    12 |      77 |      **100%** | yes         | —                             |

@@ -327,3 +327,41 @@ master's level and capacity, its refusal on a superior vampire, and Eyes
 of Chaos becoming playable on a vampire with no Dementation of its own.
 The §0 test's gap pin is empty again. Both data waves are done; next is
 Bundle C wave 134.
+
+## 7. Every Discipline master (owner ruling, 2026-12-03)
+
+> "Stop leaving disciplines out. They will all eventually get added so
+> they might as well get added when you can."
+
+Discipline masters are exempt from the inert-card rule (§0). The §0 test
+in `discipline-cards.test.ts` now pins the masters that grant a
+Discipline nothing requires yet (`chi`, `nec`) instead of forbidding
+them.
+
+### 7.1 Built: Chimerstry and Necromancy (0.12.03)
+
+Two more rows in the table; their text is Animalism's. Counts: library
+988 → 990, total 1,300 → 1,302, supported 1,130 → 1,132.
+
+### 7.2 Not yet built: Abombwe and Agent of Power
+
+Neither prints the table's shape, and each needs engine work, so each
+waits for owner review of this design.
+
+- **Abombwe** (100009): "Trifle. Put this card on a Laibon or on a
+  vampire with Protean [pro]. This vampire gains one level of Abombwe
+  [abo]. Capacity increases by 1 …" New: an attach filter that is a
+  UNION ("a Laibon OR a vampire with Protean"), and a `laibon` value in
+  the engine's `Sect` union. The registry excludes Laibon vampires by
+  name until that decision is taken (`build-registry.mts`, "we do not
+  relabel a Laibon as Independent"), so today only the Protean half can
+  match — correctly, since no Laibon is in the pool. Requirements are
+  ignored when it isn't played normally [LSJ 20051116-2]; nothing in the
+  pool puts a master in play another way.
+- **Agent of Power** (100025): "Trifle. Unique. Put this card on a
+  vampire you control and choose a Discipline. This vampire gains 1 level
+  of that Discipline. Burn this card during your discard phase." Reuses
+  Vial of Elder Vitae's any-Discipline picker (`DISCIPLINES`); new: the
+  chosen Discipline stored on the entry, read by `disciplinesOf`, and a
+  burn in its controller's discard phase. No capacity. Dual Form's ruling
+  [LSJ 20071005-1] waits on Dual Form, which isn't in the pool.

@@ -1,5 +1,5 @@
 {
- "fetchedAt": "2026-12-04T00:30:33.977Z",
+ "fetchedAt": "2026-12-04T05:13:04.066Z",
  "pool": [
   "Fifth Edition",
   "Fifth Edition (Anarch)",
@@ -3180,6 +3180,30 @@
     "image": "https://static.krcg.org/card/childrenofosiris.jpg",
     "sets": [
      "Ancient Hearts"
+    ]
+   },
+   "supported": true
+  },
+  "100342": {
+   "card": {
+    "kind": "library",
+    "id": 100342,
+    "name": "Chimerstry",
+    "types": [
+     "Master"
+    ],
+    "clans": [],
+    "disciplines": [],
+    "poolCost": null,
+    "bloodCost": null,
+    "cardText": "Discipline.\nPut this card on a vampire. This vampire gets +1 level of Chimerstry [chi] and +1 capacity. Cannot be put on a vampire with superior Chimerstry [CHI].",
+    "burnOption": false,
+    "image": "https://static.krcg.org/card/chimerstry.jpg",
+    "sets": [
+     "Dark Sovereigns",
+     "Final Nights",
+     "Lords of the Night",
+     "Print on Demand"
     ]
    },
    "supported": true
@@ -11376,6 +11400,30 @@
     "sets": [
      "Final Nights",
      "Keepers of Tradition"
+    ]
+   },
+   "supported": true
+  },
+  "101267": {
+   "card": {
+    "kind": "library",
+    "id": 101267,
+    "name": "Necromancy",
+    "types": [
+     "Master"
+    ],
+    "clans": [],
+    "disciplines": [],
+    "poolCost": null,
+    "bloodCost": null,
+    "cardText": "Discipline.\nPut this card on a vampire. This vampire gets +1 level of Necromancy [nec] and +1 capacity. Cannot be put on a vampire with superior Necromancy [NEC].",
+    "burnOption": false,
+    "image": "https://static.krcg.org/card/necromancy.jpg",
+    "sets": [
+     "Dark Sovereigns",
+     "Final Nights",
+     "Lords of the Night",
+     "Print on Demand"
     ]
    },
    "supported": true

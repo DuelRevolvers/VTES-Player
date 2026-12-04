@@ -61,19 +61,20 @@ function disciplineCards(): CardSpec[] {
     [100774, "Fortitude", "for"],
     [101480, "Presence", "pre"],
     [101965, "Thaumaturgy", "tha"],
-    // WAVE D1 (docs/data-cards-plan.md §6.2). The opened clans and wave D2
-    // brought library cards requiring these five, so each now grants a
-    // Discipline something in the pool asks for. Chimerstry, Necromancy,
-    // Abombwe and Agent of Power still grant one NO admitted card requires
-    // — the Tradition Upheld shape, whole and inert — so §0 keeps them out
-    // until §7 opens a clan that plays it. `discipline-cards.test.ts` §0
-    // pins both halves: no master grants an unrequired Discipline, and no
-    // required Discipline is left without its master.
+    // WAVE D1 (docs/data-cards-plan.md §6.2): the five wave D2's cards made
+    // required.
     [100521, "Dementation", "dem"],
     [102116, "Vicissitude", "vic"],
     [101312, "Obtenebration", "obt"],
     [101728, "Serpentis", "ser"],
     [101534, "Quietus", "qui"],
+    // OWNER RULING 2026-12-03: "Stop leaving disciplines out." A Discipline
+    // master is admitted even when nothing in the pool requires its
+    // Discipline yet — the inert-card rule (§0) does not apply to them.
+    // Abombwe and Agent of Power print a different shape and are not rows
+    // here (docs/data-cards-plan.md §7).
+    [100342, "Chimerstry", "chi"],
+    [101267, "Necromancy", "nec"],
   ];
   return all.map(([krcgId, name, code]) => ({
     krcgId,

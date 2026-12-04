@@ -121,7 +121,9 @@ asserted over the whole registry by `tests/cards/no-partial-cards.test.ts`.
   them** (2026-11-29, `docs/plain-allies-design.md` §0); each goes live
   the day §7 opens a clan that can play it. A NEW inert card still stays
   out, with one owner exception: Mistaken Identity, for Sabbat War Brujah
-  antitribu (2026-12-03).
+  antitribu (2026-12-03). **Discipline masters are never left out as
+  inert** (owner, 2026-12-03: "Stop leaving disciplines out"): build each
+  as soon as the engine can (`docs/data-cards-plan.md` §7).
 - `docs/partial-support.md` is the ledger of cards with a known-missing
   clause. **Its "needs engine work" table is empty**, there are no
   `// PARTIAL:` markers in `cards.ts`, and the cut and blocked lists are
@@ -325,7 +327,8 @@ CATALOGUE by data-zoomid, bound once in the constructor (see §16).
    cards and one clan opening, plus a cross-bundle commons wave. **Order
 (owner, 2026-12-03): waves D2 then D1 (`docs/data-cards-plan.md` §6),
 then the rest of Bundle C, then Bundle F (Malkavian), then D and E.**
-D2 (0.12.01) and D1 (0.12.02) are built; next is Bundle C wave 134.
+D2 (0.12.01), D1 (0.12.02) and the Chimerstry and Necromancy masters
+(0.12.03) are built; next is Bundle C wave 134.
 
 3. **AI.** Weight-tweaking is exhausted, demonstrably
    (`docs/richer-options-design.md` §5–§8). A search agent exists, is

@@ -510,6 +510,9 @@ function fourSeatGame(seed: number): GameState {
     "Obtenebration",
     "Serpentis",
     "Quietus",
+    // Owner ruling 2026-12-03: masters are never left out as inert.
+    "Chimerstry",
+    "Necromancy",
     // Hunting grounds (one-off sweep).
     "Academic Hunting Ground",
     "Park Hunting Ground",

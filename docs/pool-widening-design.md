@@ -1006,6 +1006,13 @@ than the 1,130 in the table above; the difference is 3 Conviction cards
 a slightly different discipline test. Re-derive it rather than trusting
 either number.
 
+### Chimerstry and Necromancy masters (2 library), 2026-12-03, 0.12.03
+
+On the owner's ruling that Discipline masters are never left out as inert
+(`docs/data-cards-plan.md` §7). Library 988 → 990, total 1,300 → 1,302,
+supported 1,130 → 1,132. Two table rows; no engine code, no defect.
+Abombwe and Agent of Power need engine work and wait for review (§7.2).
+
 ### Wave D1 — five Discipline masters (5 library), 2026-12-03, 0.12.02
 
 The second data wave (`docs/data-cards-plan.md` §6.2). Wave D2 made
