@@ -155,8 +155,14 @@ describe("Discipline master cards", () => {
     expect(find(state, "V1").blood).toBe(5);
   });
 
-  it("covers all eleven Disciplines", () => {
+  it("covers all sixteen Disciplines, each with its capacity", () => {
     for (const [name, code] of [
+      // WAVE D1 (docs/data-cards-plan.md §6.2).
+      ["Dementation", "dem"],
+      ["Vicissitude", "vic"],
+      ["Obtenebration", "obt"],
+      ["Serpentis", "ser"],
+      ["Quietus", "qui"],
       ["Celerity", "cel"],
       ["Dominate", "dom"],
       ["Obfuscate", "obf"],
@@ -170,10 +176,60 @@ describe("Discipline master cards", () => {
       ["Thaumaturgy", "tha"],
     ] as const) {
       const state = game(name);
+      const printed = state.seats[0]!.minions[0]!.capacity;
       const engine = new VtesEngine(state, testRegistry);
       playMaster(engine, `play:${name}`);
       expect(disciplinesOf(find(state, "V1"))[code], name).toBe("basic");
+      expect(capacityOf(find(state, "V1")), name).toBe(printed + 1);
     }
+  });
+
+  it("wave D1: refused on superior, taken on basic, for each of the five", () => {
+    for (const [name, code] of [
+      ["Dementation", "dem"],
+      ["Vicissitude", "vic"],
+      ["Obtenebration", "obt"],
+      ["Serpentis", "ser"],
+      ["Quietus", "qui"],
+    ] as const) {
+      // Superior already: not offered at all (the card's last sentence).
+      const sup = new VtesEngine(game(name, { [code]: "superior" }), testRegistry);
+      expect(sup.decision()!.options.some((o) => o.id.includes(name)), name).toBe(false);
+      // Basic: offered, and raises it to superior.
+      const state = game(name, { [code]: "basic" });
+      playMaster(new VtesEngine(state, testRegistry), `play:${name}`);
+      expect(disciplinesOf(find(state, "V1"))[code], name).toBe("superior");
+    }
+  });
+
+  it("wave D1: Dementation makes a [dem] card playable that was not", () => {
+    // Eyes of Chaos (wave D2) is a Dementation bleed modifier. V1 has no
+    // Dementation of its own, so the master is the only way it plays.
+    const offered = (withCard: boolean): boolean => {
+      const state = threeSeatGame();
+      const v1 = state.seats[0]!.minions[0]!;
+      v1.disciplines = {};
+      v1.blood = 4;
+      if (withCard) {
+        v1.attached.push({
+          card: { id: "dem1", name: "Dementation" },
+          locked: false,
+          usedThisPhase: false,
+          statics: { disciplineBoost: "dem", capacityBonus: 1 },
+          tags: ["discipline"],
+        });
+      }
+      state.seats[0]!.hand = [{ id: "eoc", name: "Eyes of Chaos" }];
+      const engine = new VtesEngine(state, testRegistry);
+      runTrace(engine, [
+        ["Alice", "bleed:V1"],
+        ["Alice", "pass"], ["Bob", "pass"], ["Carol", "pass"], // announce
+      ]);
+      expect(engine.decision()!.seat).toBe("Alice");
+      return engine.decision()!.options.some((o) => o.id.startsWith("play:Eyes of Chaos:basic:V1"));
+    };
+    expect(offered(false)).toBe(false);
+    expect(offered(true)).toBe(true);
   });
 
   /**
@@ -204,6 +260,13 @@ describe("Discipline master cards", () => {
       const m = /\+?1 level of [^[]*\[([a-z]+)\]/.exec(e.card.cardText);
       if (/^(Master: )?Discipline\./.test(e.card.cardText) && m) granted.add(m[1]!);
     }
-    expect([...granted].sort()).toEqual([...required].sort());
+    // No master grants a Discipline nothing requires: that one would be
+    // whole and inert (§0).
+    expect([...granted].filter((d) => !required.has(d))).toEqual([]);
+    // No Discipline the library asks for is left without its master: wave
+    // D2 made five more required and wave D1 admitted their masters
+    // (docs/data-cards-plan.md §6.2). A clan opening that adds a required
+    // Discipline fails here and names it.
+    expect([...required].filter((d) => !granted.has(d)).sort()).toEqual([]);
   });
 });

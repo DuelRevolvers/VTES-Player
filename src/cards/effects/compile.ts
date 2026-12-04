@@ -5457,6 +5457,16 @@ function compileModifierOrReaction(spec: CardSpec): CardHandler {
         // why nothing here filters on `isReady`.
         const actor = findMinion(ctx.state, af.acting);
         if (!actor) return [];
+        // "The bearer cannot have or be the target of cards requiring …
+        // Dementation or Serpentis" (Martinelli's Ring). An action modifier
+        // lands on the acting minion's own action, whoever plays it: the
+        // acting bearer would use it "on themselves" [LSJ 20080212], and
+        // another vampire's would make the bearer its target. Neither is
+        // offered (owner ruling 2026-11-25). Until wave D2 no such modifier
+        // was in the pool, so only retainers and equipment were gated
+        // (`meetsRequirements`). docs/keepers-of-tradition-design.md §0
+        // item 5; docs/data-cards-plan.md §6.5
+        if (bearerBarsCard(actor, specRequirement(spec))) return [];
         candidates = [actor];
         // Exception (p. 12): "some action modifier cards are played by
         // minions OTHER THAN the acting minion. Only minions controlled by

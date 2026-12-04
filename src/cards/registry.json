@@ -1,5 +1,5 @@
 {
- "fetchedAt": "2026-12-03T19:21:01.874Z",
+ "fetchedAt": "2026-12-04T00:30:33.977Z",
  "pool": [
   "Fifth Edition",
   "Fifth Edition (Anarch)",
@@ -1677,6 +1677,31 @@
    },
    "supported": true
   },
+  "100171": {
+   "card": {
+    "kind": "library",
+    "id": 100171,
+    "name": "Black Sunrise",
+    "types": [
+     "Reaction"
+    ],
+    "clans": [],
+    "disciplines": [
+     "qui"
+    ],
+    "poolCost": null,
+    "bloodCost": null,
+    "cardText": "Only usable by a locked vampire.\n[qui] Only usable during an action directed at you (or a card you control). This vampire unlocks and attempts to block.\n[QUI] This vampire unlocks and attempts to block.",
+    "burnOption": false,
+    "image": "https://static.krcg.org/card/blacksunrise.jpg",
+    "sets": [
+     "Kindred Most Wanted",
+     "Lords of the Night",
+     "Print on Demand"
+    ]
+   },
+   "supported": true
+  },
   "100172": {
    "card": {
     "kind": "library",
@@ -2929,6 +2954,33 @@
    },
    "supported": true
   },
+  "100324": {
+   "card": {
+    "kind": "library",
+    "id": 100324,
+    "name": "Changeling",
+    "types": [
+     "Action Modifier"
+    ],
+    "clans": [],
+    "disciplines": [
+     "vic"
+    ],
+    "poolCost": null,
+    "bloodCost": null,
+    "cardText": "[vic] Only usable during a bleed action. +1 bleed (limited).\n[VIC] +1 stealth.",
+    "burnOption": false,
+    "image": "https://static.krcg.org/card/changeling.jpg",
+    "sets": [
+     "Sabbat",
+     "Sabbat War",
+     "Third Edition",
+     "Sabbat Preconstructed",
+     "Print on Demand"
+    ]
+   },
+   "supported": true
+  },
   "100325": {
    "card": {
     "kind": "library",
@@ -3541,6 +3593,33 @@
     "image": "https://static.krcg.org/card/conflictofinterests.jpg",
     "sets": [
      "Dark Sovereigns"
+    ]
+   },
+   "supported": true
+  },
+  "100405": {
+   "card": {
+    "kind": "library",
+    "id": 100405,
+    "name": "Confusion",
+    "types": [
+     "Action Modifier"
+    ],
+    "clans": [],
+    "disciplines": [
+     "dem"
+    ],
+    "poolCost": null,
+    "bloodCost": null,
+    "cardText": "Only usable during a bleed action.\n[dem] +1 bleed (limited).\n[DEM] +1 stealth and +1 bleed (limited).",
+    "burnOption": false,
+    "image": "https://static.krcg.org/card/confusion.jpg",
+    "sets": [
+     "Sabbat",
+     "Camarilla Edition",
+     "Third Edition",
+     "First Blood",
+     "Print on Demand"
     ]
    },
    "supported": true
@@ -4591,6 +4670,32 @@
     "sets": [
      "Anarchs",
      "Keepers of Tradition"
+    ]
+   },
+   "supported": true
+  },
+  "100521": {
+   "card": {
+    "kind": "library",
+    "id": 100521,
+    "name": "Dementation",
+    "types": [
+     "Master"
+    ],
+    "clans": [],
+    "disciplines": [],
+    "poolCost": null,
+    "bloodCost": null,
+    "cardText": "Discipline.\nPut this card on a vampire. This vampire gets +1 level of Dementation [dem] and +1 capacity. Cannot be put on a vampire with superior Dementation [DEM].",
+    "burnOption": false,
+    "image": "https://static.krcg.org/card/dementation.jpg",
+    "sets": [
+     "Sabbat",
+     "Sabbat War",
+     "Camarilla Edition",
+     "Third Edition",
+     "Keepers of Tradition",
+     "Print on Demand"
     ]
    },
    "supported": true
@@ -6116,6 +6221,36 @@
      "Fifth Edition (Companion)",
      "New Blood III",
      "Sabbat V5"
+    ]
+   },
+   "supported": true
+  },
+  "100682": {
+   "card": {
+    "kind": "library",
+    "id": 100682,
+    "name": "Eyes of Chaos",
+    "types": [
+     "Action Modifier"
+    ],
+    "clans": [],
+    "disciplines": [
+     "dem"
+    ],
+    "poolCost": null,
+    "bloodCost": null,
+    "cardText": "Only usable during a bleed action.\n[dem] +1 bleed (limited).\n[DEM] +2 bleed (limited).",
+    "burnOption": false,
+    "image": "https://static.krcg.org/card/eyesofchaos.jpg",
+    "sets": [
+     "Sabbat",
+     "Sabbat War",
+     "Camarilla Edition",
+     "Black Hand",
+     "Third Edition",
+     "Keepers of Tradition",
+     "First Blood",
+     "Print on Demand"
     ]
    },
    "supported": true
@@ -11591,6 +11726,30 @@
    },
    "supported": true
   },
+  "101312": {
+   "card": {
+    "kind": "library",
+    "id": 101312,
+    "name": "Obtenebration",
+    "types": [
+     "Master"
+    ],
+    "clans": [],
+    "disciplines": [],
+    "poolCost": null,
+    "bloodCost": null,
+    "cardText": "Discipline.\nPut this card on a vampire. This vampire gets +1 level of Obtenebration [obt] and +1 capacity. Cannot be put on a vampire with superior Obtenebration [OBT].",
+    "burnOption": false,
+    "image": "https://static.krcg.org/card/obtenebration.jpg",
+    "sets": [
+     "Sabbat",
+     "Sabbat War",
+     "Heirs to the Blood",
+     "Print on Demand"
+    ]
+   },
+   "supported": true
+  },
   "101318": {
    "card": {
     "kind": "library",
@@ -13802,6 +13961,30 @@
    },
    "supported": true
   },
+  "101534": {
+   "card": {
+    "kind": "library",
+    "id": 101534,
+    "name": "Quietus",
+    "types": [
+     "Master"
+    ],
+    "clans": [],
+    "disciplines": [],
+    "poolCost": null,
+    "bloodCost": null,
+    "cardText": "Discipline.\nPut this card on a vampire. This vampire gets +1 level of Quietus [qui] and +1 capacity. Cannot be put on a vampire with superior Quietus [QUI].",
+    "burnOption": false,
+    "image": "https://static.krcg.org/card/quietus.jpg",
+    "sets": [
+     "Ancient Hearts",
+     "Final Nights",
+     "Lords of the Night",
+     "Print on Demand"
+    ]
+   },
+   "supported": true
+  },
   "101535": {
    "card": {
     "kind": "library",
@@ -15378,6 +15561,31 @@
    },
    "supported": true
   },
+  "101728": {
+   "card": {
+    "kind": "library",
+    "id": 101728,
+    "name": "Serpentis",
+    "types": [
+     "Master"
+    ],
+    "clans": [],
+    "disciplines": [],
+    "poolCost": null,
+    "bloodCost": null,
+    "cardText": "Discipline.\nPut this card on a vampire. This vampire gets +1 level of Serpentis [ser] and +1 capacity. Cannot be put on a vampire with superior Serpentis [SER].",
+    "burnOption": false,
+    "image": "https://static.krcg.org/card/serpentis.jpg",
+    "sets": [
+     "Ancient Hearts",
+     "Final Nights",
+     "Kindred Most Wanted",
+     "Lords of the Night",
+     "Print on Demand"
+    ]
+   },
+   "supported": true
+  },
   "101729": {
    "card": {
     "kind": "library",
@@ -15418,6 +15626,34 @@
     "image": "https://static.krcg.org/card/shadowofthewolf.jpg",
     "sets": [
      "Ancient Hearts"
+    ]
+   },
+   "supported": true
+  },
+  "101743": {
+   "card": {
+    "kind": "library",
+    "id": 101743,
+    "name": "Shadow Play",
+    "types": [
+     "Action Modifier"
+    ],
+    "clans": [],
+    "disciplines": [
+     "obt"
+    ],
+    "poolCost": null,
+    "bloodCost": 1,
+    "cardText": "[obt] +1 stealth.\n[OBT] +2 stealth.",
+    "burnOption": false,
+    "image": "https://static.krcg.org/card/shadowplay.jpg",
+    "sets": [
+     "Sabbat",
+     "Sabbat War",
+     "Third Edition",
+     "Heirs to the Blood",
+     "Sabbat Preconstructed",
+     "Print on Demand"
     ]
    },
    "supported": true
@@ -16921,6 +17157,32 @@
    },
    "supported": true
   },
+  "101944": {
+   "card": {
+    "kind": "library",
+    "id": 101944,
+    "name": "Taste of Death",
+    "types": [
+     "Combat"
+    ],
+    "clans": [],
+    "disciplines": [
+     "qui"
+    ],
+    "poolCost": null,
+    "bloodCost": 1,
+    "cardText": "Only usable at long range.\n[qui] Strike: 1R aggravated damage.\n[QUI] Strike: 2R aggravated damage.",
+    "burnOption": false,
+    "image": "https://static.krcg.org/card/tasteofdeath.jpg",
+    "sets": [
+     "Ancient Hearts",
+     "Final Nights",
+     "Lords of the Night",
+     "Print on Demand"
+    ]
+   },
+   "supported": true
+  },
   "101945": {
    "card": {
     "kind": "library",
@@ -17899,6 +18161,31 @@
    },
    "supported": true
   },
+  "102044": {
+   "card": {
+    "kind": "library",
+    "id": 102044,
+    "name": "Truth of a Thousand Lies",
+    "types": [
+     "Action Modifier"
+    ],
+    "clans": [],
+    "disciplines": [
+     "ser"
+    ],
+    "poolCost": null,
+    "bloodCost": 2,
+    "cardText": "[ser] Only usable during a bleed action. +2 bleed (limited).\n[SER] Only usable after resolution of a successful action. Unlock this vampire.",
+    "burnOption": false,
+    "image": "https://static.krcg.org/card/truthofathousandlies.jpg",
+    "sets": [
+     "Kindred Most Wanted",
+     "Lords of the Night",
+     "Print on Demand"
+    ]
+   },
+   "supported": true
+  },
   "102046": {
    "card": {
     "kind": "library",
@@ -18631,6 +18918,30 @@
     "sets": [
      "Dark Sovereigns",
      "Camarilla Edition"
+    ]
+   },
+   "supported": true
+  },
+  "102116": {
+   "card": {
+    "kind": "library",
+    "id": 102116,
+    "name": "Vicissitude",
+    "types": [
+     "Master"
+    ],
+    "clans": [],
+    "disciplines": [],
+    "poolCost": null,
+    "bloodCost": null,
+    "cardText": "Discipline.\nPut this card on a vampire. This vampire gets +1 level of Vicissitude [vic] and +1 capacity. Cannot be put on a vampire with superior Vicissitude [VIC].",
+    "burnOption": false,
+    "image": "https://static.krcg.org/card/vicissitude.jpg",
+    "sets": [
+     "Sabbat",
+     "Sabbat War",
+     "Third Edition",
+     "Print on Demand"
     ]
    },
    "supported": true

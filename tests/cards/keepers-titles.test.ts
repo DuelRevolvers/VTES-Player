@@ -387,6 +387,52 @@ describe("Martinelli's Ring", () => {
     expect(after).toContain("act:Muddled Vampire Hunter:mvh1:M");
   });
 
+  it("the bearer's own Dementation and Serpentis action modifiers are not offered; without the Ring they are (wave D2)", () => {
+    // "Cannot use [ser] or [dem] cards on themselves" [LSJ 20080212]: an
+    // action modifier lands on the acting minion's own action.
+    const table = (ring: boolean) => {
+      const state = threeSeatGame();
+      const v1 = state.seats[0]!.minions[0]!;
+      Object.assign(v1, { blood: 4, disciplines: { dem: "superior", ser: "superior" } });
+      for (const [id, name] of [["ec1", "Eyes of Chaos"], ["cf1", "Confusion"], ["tl1", "Truth of a Thousand Lies"]]) {
+        state.seats[0]!.hand.push({ id: id!, name: name! });
+      }
+      if (ring) onMinion(v1, "ring1", "Martinelli's Ring");
+      const engine = new VtesEngine(state, testRegistry);
+      runTrace(engine, [
+        ["Alice", "bleed:V1"],
+        ["Alice", "pass"], ["Bob", "pass"], ["Carol", "pass"], // announce
+      ]);
+      return engine;
+    };
+    const named = (engine: VtesEngine) =>
+      ["Eyes of Chaos", "Confusion", "Truth of a Thousand Lies"].filter((n) =>
+        ids(engine).some((i) => i.startsWith(`play:${n}:basic:V1`)),
+      );
+    expect(named(table(false))).toEqual(["Eyes of Chaos", "Confusion", "Truth of a Thousand Lies"]);
+    expect(named(table(true))).toEqual([]);
+  });
+
+  it("…nor Truth of a Thousand Lies' unlock after a successful action (wave D2)", () => {
+    const reaches = (ring: boolean) => {
+      const state = threeSeatGame();
+      const v1 = state.seats[0]!.minions[0]!;
+      Object.assign(v1, { blood: 4, disciplines: { ser: "superior" } });
+      state.seats[0]!.hand.push({ id: "tl1", name: "Truth of a Thousand Lies" });
+      if (ring) onMinion(v1, "ring1", "Martinelli's Ring");
+      const engine = new VtesEngine(state, testRegistry);
+      runTrace(engine, [["Alice", "bleed:V1"]]);
+      for (let i = 0; i < 40 && state.frames.some((f) => f.kind === "action"); i++) {
+        const o = ids(engine);
+        if (o.some((x) => x.startsWith("play:Truth of a Thousand Lies:superior"))) return true;
+        runTrace(engine, [[engine.decision()!.seat, o.find((x) => x === "pass") ?? o[0]!]]);
+      }
+      return false;
+    };
+    expect(reaches(false)).toBe(true);
+    expect(reaches(true)).toBe(false);
+  });
+
   it("every pool card the Ring can bar is one this file has checked", () => {
     // Pinned on purpose: a new card requiring Malkavian, Malkavian
     // antitribu, Dementation or Serpentis must be read against the Ring
@@ -406,8 +452,11 @@ describe("Martinelli's Ring", () => {
       .sort();
     expect(found).toEqual([
       "Childling Muse", // employ gate and arrival burn, tested above
+      "Confusion", // the bearer's own action modifier, tested above (wave D2)
+      "Eyes of Chaos", // the bearer's own action modifier, tested above (wave D2)
       "Malkavian Rider Clause", // a reaction on a referendum: no minion target
       "Muddled Vampire Hunter", // rush gate, tested above
+      "Truth of a Thousand Lies", // both levels, tested above (wave D2)
       "Walk through Arcadia", // Malkavian antitribu: no such vampire in the pool
     ]);
   });

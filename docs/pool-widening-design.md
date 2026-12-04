@@ -1006,6 +1006,48 @@ than the 1,130 in the table above; the difference is 3 Conviction cards
 a slightly different discipline test. Re-derive it rather than trusting
 either number.
 
+### Wave D1 — five Discipline masters (5 library), 2026-12-03, 0.12.02
+
+The second data wave (`docs/data-cards-plan.md` §6.2). Wave D2 made
+Dementation, Vicissitude, Obtenebration, Serpentis and Quietus required,
+so their masters are live rather than inert.
+
+- **Counts:** library 983 → 988, crypt 312, total 1,295 → 1,300;
+  supported 1,125 → 1,130.
+- **Cards:** Dementation, Vicissitude, Obtenebration, Serpentis, Quietus.
+  Five rows in the `disciplineCards` table; the printed text is
+  Animalism's word for word. No engine code.
+- **Still out:** Chimerstry, Necromancy, Abombwe and Agent of Power grant
+  a Discipline no admitted card requires (§0).
+- **Found:** nothing in the engine. The discipline-master test's §0 pin
+  is back to its binding form: no master grants an unrequired Discipline,
+  and no required Discipline lacks its master.
+
+### Wave D2 — bleed, stealth, block and strike in five more Disciplines (7 library), 2026-12-03, 0.12.01
+
+The first data wave (`docs/data-cards-plan.md` §6). It runs ahead of
+Bundle C's wave 134 on the owner's word, and it comes before D1 because
+no library card in the pool required Dementation, Vicissitude,
+Obtenebration, Serpentis or Quietus: their masters would have been inert.
+
+- **Counts:** library 976 → 983, crypt 312, total 1,288 → 1,295;
+  supported 1,118 → 1,125.
+- **Cards:** Eyes of Chaos, Changeling, Confusion, Shadow Play, Truth of
+  a Thousand Lies, Black Sunrise, Taste of Death. Every one is a spec
+  over built primitives and usable tags; no new primitive.
+- **Found:** Martinelli's Ring did not bar its bearer's own Dementation
+  and Serpentis ACTION MODIFIERS. The owner's 2026-11-25 ruling says a
+  card the bearer would play on themselves isn't offered, but the gate
+  lived in `meetsRequirements` for retainers and equipment only — no such
+  modifier had been in the pool. The pinned "every card the Ring can bar"
+  test caught it, which is the job it was written for. The action-modifier
+  enumerator now refuses any modifier whose requirement the ACTING minion
+  bears a bar against (§6.5 of the plan).
+- **Pinned-set tests moved, on purpose:** the discipline-master test
+  asserted granted = required; it now asserts the binding half (no master
+  grants an unrequired Discipline) and pins the gap to the five D1
+  masters. And a fuzz roster id clash (`${id}d` was taken).
+
 ### Wave 133 — bleed, the Edge and "since your last turn" (1 library, 3 crypt), 2026-12-03, 0.12.00
 
 Bundle C's first wave (`docs/brujah-antitribu-design.md` §5). Brujah

@@ -142,7 +142,7 @@ ever `.click()`s a button already on screen. The menu's Profile button is
 now **Settings** (tabs Profile / Bots / Controls); the table's Settings
 dialog has General / Controls.
 
-**Green baseline: 360 test files, 4315 tests**, with `npm run typecheck`,
+**Green baseline: 361 test files, 4345 tests**, with `npm run typecheck`,
 `vite build` and `npm run simulate` all clean. If a fresh session sees
 fewer, something regressed.
 
@@ -322,7 +322,10 @@ CATALOGUE by data-zoomid, bound once in the constructor (see §16).
    join a wave only when they share its mechanic. The mechanic rule above
    still decides how a wave is grouped. **`docs/precon-bundles-plan.md`**
    (2026-11-25) groups the unfinished decks into clan BUNDLES that share
-   cards and one clan opening, plus a cross-bundle commons wave.
+   cards and one clan opening, plus a cross-bundle commons wave. **Order
+(owner, 2026-12-03): waves D2 then D1 (`docs/data-cards-plan.md` §6),
+then the rest of Bundle C, then Bundle F (Malkavian), then D and E.**
+D2 (0.12.01) and D1 (0.12.02) are built; next is Bundle C wave 134.
 
 3. **AI.** Weight-tweaking is exhausted, demonstrably
    (`docs/richer-options-design.md` §5–§8). A search agent exists, is
@@ -821,7 +824,8 @@ of it, not the common case, not "that clause is rare".
 ### A WAVE (what the owner means by "onto the next")
 
 A wave is 3–6 cards that **share a mechanic**, not a letter of the
-alphabet. Picking the family is most of the work: one new primitive should
+alphabet. **A wave that needs no new engine code may hold up to 10**
+(owner ruling 2026-12-03, `docs/data-cards-plan.md` §5). Picking the family is most of the work: one new primitive should
 pay for the whole wave, and the cards should differ in ways worth
 asserting against each other.
 

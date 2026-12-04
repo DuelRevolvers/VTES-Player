@@ -177,6 +177,16 @@ function fourSeatGame(seed: number): GameState {
     // Bundle C, wave 133 (docs/brujah-antitribu-design.md §5): burn a
     // small Sabbat vampire put into play since your last turn.
     "Toy Chest Test",
+    // Wave D2 (docs/data-cards-plan.md §6.1): bleed, stealth, block and
+    // strike in Dementation, Vicissitude, Obtenebration, Serpentis and
+    // Quietus.
+    "Eyes of Chaos",
+    "Changeling",
+    "Confusion",
+    "Shadow Play",
+    "Truth of a Thousand Lies",
+    "Black Sunrise",
+    "Taste of Death",
     // The end of the round (docs/round-end-design.md).
     "Hunting the Quarry",
     "Telepathic Tracking",
@@ -493,6 +503,13 @@ function fourSeatGame(seed: number): GameState {
     "Potence",
     "Protean",
     "Oblivion",
+    // Wave D1 (docs/data-cards-plan.md §6.2): the five masters wave D2's
+    // cards made required.
+    "Dementation",
+    "Vicissitude",
+    "Obtenebration",
+    "Serpentis",
+    "Quietus",
     // Hunting grounds (one-off sweep).
     "Academic Hunting Ground",
     "Park Hunting Ground",
@@ -1630,6 +1647,20 @@ function fourSeatGame(seed: number): GameState {
           clan: "Toreador" as const,
           sect: "camarilla" as const,
           disciplines: { aus: "superior" as const, pre: "basic" as const },
+        }),
+        // Wave D2 (docs/data-cards-plan.md §6.1): no vampire here had
+        // Dementation, Vicissitude, Obtenebration, Serpentis or Quietus, so
+        // the wave's seven cards would be dealt and never played.
+        makeMinion(`${id}q`, id, {
+          blood: 4,
+          capacity: 6,
+          disciplines: {
+            dem: "superior" as const,
+            vic: "superior" as const,
+            obt: "superior" as const,
+            ser: "superior" as const,
+            qui: "superior" as const,
+          },
         }),
         // Wave 127: a Tremere antitribu, so Nephandus and Succubus have a
         // recruiter, carrying Antonio d'Erlette's own text, so his 4-transfer

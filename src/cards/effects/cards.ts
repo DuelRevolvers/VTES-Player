@@ -53,19 +53,27 @@ function disciplineCards(): CardSpec[] {
     [101424, "Potence", "pot"],
     [101498, "Protean", "pro"],
     [102277, "Oblivion", "obl"],
-    // WAVE 18. Which five is not a preference: the pool requires exactly
+    // WAVE 18. Which five is not a preference: the pool required exactly
     // eleven Disciplines, the six above covered six of them, and these are
-    // the other five. The nine remaining Discipline masters (Chimerstry,
-    // Dementation, Necromancy, Obtenebration, Quietus, Serpentis,
-    // Vicissitude, Abombwe, Agent of Power) grant a Discipline NO card in
-    // the pool requires, which is the Tradition Upheld shape — whole and
-    // inert — so §0 keeps them out until §7 opens the clans that use them.
-    // docs/discipline-masters-design.md
+    // the other five. docs/discipline-masters-design.md
     [100070, "Animalism", "ani"],
     [100114, "Auspex", "aus"],
     [100774, "Fortitude", "for"],
     [101480, "Presence", "pre"],
     [101965, "Thaumaturgy", "tha"],
+    // WAVE D1 (docs/data-cards-plan.md §6.2). The opened clans and wave D2
+    // brought library cards requiring these five, so each now grants a
+    // Discipline something in the pool asks for. Chimerstry, Necromancy,
+    // Abombwe and Agent of Power still grant one NO admitted card requires
+    // — the Tradition Upheld shape, whole and inert — so §0 keeps them out
+    // until §7 opens a clan that plays it. `discipline-cards.test.ts` §0
+    // pins both halves: no master grants an unrequired Discipline, and no
+    // required Discipline is left without its master.
+    [100521, "Dementation", "dem"],
+    [102116, "Vicissitude", "vic"],
+    [101312, "Obtenebration", "obt"],
+    [101728, "Serpentis", "ser"],
+    [101534, "Quietus", "qui"],
   ];
   return all.map(([krcgId, name, code]) => ({
     krcgId,
@@ -20702,6 +20710,146 @@ export const cardSpecs: CardSpec[] = [
           { kind: "modifyBleed", amount: 1, limited: true },
           { kind: "unlockAfterResolution", blood: 1, target: "actingMinion" },
         ],
+      },
+    ],
+  },
+
+  // --- Wave D2: bleed, stealth, block and strike in five more Disciplines
+  // (docs/data-cards-plan.md §6.1). Data only: every primitive and usable
+  // tag below is already built, and each card names its built sibling. ---
+  {
+    // "Only usable during a bleed action. [dem] +1 bleed (limited).
+    //  [DEM] +2 bleed (limited)." Aire of Elation without the clan bonus.
+    krcgId: 100682,
+    name: "Eyes of Chaos",
+    cardType: "actionModifier",
+    bloodCost: 0,
+    usable: ["onlyDuringBleed"],
+    modes: [
+      { level: "basic", discipline: "dem", effects: [{ kind: "modifyBleed", amount: 1, limited: true }] },
+      { level: "superior", discipline: "dem", effects: [{ kind: "modifyBleed", amount: 2, limited: true }] },
+    ],
+  },
+  {
+    // "[vic] Only usable during a bleed action. +1 bleed (limited).
+    //  [VIC] +1 stealth." Only the basic level is tied to a bleed (the Old
+    //  Friends layout); the superior is stealth on any action.
+    krcgId: 100324,
+    name: "Changeling",
+    cardType: "actionModifier",
+    bloodCost: 0,
+    usable: [],
+    modes: [
+      {
+        level: "basic",
+        discipline: "vic",
+        usable: ["onlyDuringBleed"],
+        effects: [{ kind: "modifyBleed", amount: 1, limited: true }],
+      },
+      { level: "superior", discipline: "vic", effects: [{ kind: "modifyStealth", amount: 1 }] },
+    ],
+  },
+  {
+    // "Only usable during a bleed action. [dem] +1 bleed (limited).
+    //  [DEM] +1 stealth and +1 bleed (limited)." [DEM] is bleed-only too
+    //  [ANK 20171023]. The superior is Revelation of the Serpent's
+    //  stealth-and-bleed mode: `effectsLegal` checks both effects, so it is
+    //  offered only when stealth is needed (p. 26) and only while no limited
+    //  bleed is on the action (p. 20).
+    krcgId: 100405,
+    name: "Confusion",
+    cardType: "actionModifier",
+    bloodCost: 0,
+    usable: ["onlyDuringBleed"],
+    modes: [
+      { level: "basic", discipline: "dem", effects: [{ kind: "modifyBleed", amount: 1, limited: true }] },
+      {
+        level: "superior",
+        discipline: "dem",
+        effects: [{ kind: "modifyStealth", amount: 1 }, { kind: "modifyBleed", amount: 1, limited: true }],
+      },
+    ],
+  },
+  {
+    // "[obt] +1 stealth. [OBT] +2 stealth."
+    krcgId: 101743,
+    name: "Shadow Play",
+    cardType: "actionModifier",
+    bloodCost: 1,
+    usable: [],
+    modes: [
+      { level: "basic", discipline: "obt", effects: [{ kind: "modifyStealth", amount: 1 }] },
+      { level: "superior", discipline: "obt", effects: [{ kind: "modifyStealth", amount: 2 }] },
+    ],
+  },
+  {
+    // "[ser] Only usable during a bleed action. +2 bleed (limited).
+    //  [SER] Only usable after resolution of a successful action. Unlock
+    //  this vampire." The superior is Freak Drive's basic level in Shadow
+    //  Cast's per-mode layout; [ANK 20190425] (only "after resolution"
+    //  cards may follow it) is that window's own rule.
+    krcgId: 102044,
+    name: "Truth of a Thousand Lies",
+    cardType: "actionModifier",
+    bloodCost: 2,
+    usable: [],
+    modes: [
+      {
+        level: "basic",
+        discipline: "ser",
+        usable: ["onlyDuringBleed"],
+        effects: [{ kind: "modifyBleed", amount: 2, limited: true }],
+      },
+      {
+        level: "superior",
+        discipline: "ser",
+        usable: ["afterResolutionByActor", "ifActionSucceeded"],
+        effects: [{ kind: "unlockActor" }],
+      },
+    ],
+  },
+  {
+    // "Only usable by a locked vampire. [qui] Only usable during an action
+    //  directed at you (or a card you control). This vampire unlocks and
+    //  attempts to block. [QUI] This vampire unlocks and attempts to
+    //  block." Eluding the Arms of Morpheus's effect, and its four rulings
+    //  word for word; the basic level's gate is The Warrens'.
+    krcgId: 100171,
+    name: "Black Sunrise",
+    cardType: "reaction",
+    bloodCost: 0,
+    usable: ["byLockedMinion", "byVampire"],
+    modes: [
+      {
+        level: "basic",
+        discipline: "qui",
+        usable: ["actionDirectedAtYou"],
+        effects: [{ kind: "unlockAndAttemptBlock" }],
+      },
+      { level: "superior", discipline: "qui", effects: [{ kind: "unlockAndAttemptBlock" }] },
+    ],
+  },
+  {
+    // "Only usable at long range. [qui] Strike: 1R aggravated damage.
+    //  [QUI] Strike: 2R aggravated damage." Walk of Flame's strike, with
+    //  the long-range gate on each mode as the built long-range cards do.
+    krcgId: 101944,
+    name: "Taste of Death",
+    cardType: "combat",
+    bloodCost: 1,
+    usable: [],
+    modes: [
+      {
+        level: "basic",
+        discipline: "qui",
+        usable: ["onlyAtLongRange"],
+        effects: [{ kind: "strikeDamage", amount: 1, ranged: true, aggravated: true }],
+      },
+      {
+        level: "superior",
+        discipline: "qui",
+        usable: ["onlyAtLongRange"],
+        effects: [{ kind: "strikeDamage", amount: 2, ranged: true, aggravated: true }],
       },
     ],
   },
