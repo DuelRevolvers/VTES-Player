@@ -142,7 +142,7 @@ ever `.click()`s a button already on screen. The menu's Profile button is
 now **Settings** (tabs Profile / Bots / Controls); the table's Settings
 dialog has General / Controls.
 
-**Green baseline: 360 test files, 4315 tests**, with `npm run typecheck`,
+**Green baseline: 361 test files, 4323 tests**, with `npm run typecheck`,
 `vite build` and `npm run simulate` all clean. If a fresh session sees
 fewer, something regressed.
 
@@ -749,7 +749,8 @@ The platform version shows in small text at the foot of the main menu.
   of truth. `package.json` carries the same string and
   `tests/ui/version.test.ts` fails if they drift.
 - **BUMP IT BY 0.0.1 EVERY TIME CHANGES ARE MADE** — a card wave, a bug
-  fix, a UI tweak each earn exactly one. This is a build counter people
+  fix, a UI tweak each earn exactly one, and so does a change that
+  touches only docs (owner rule, 2026-12-06). This is a build counter people
   can quote in a bug report, not semver: do not reserve the patch digit
   for "small" changes or save several up for one bump.
 - **THE PATCH DIGIT IS TWO DIGITS AND ROLLS OVER AT 99** (owner rule,
@@ -1169,6 +1170,9 @@ ai-ash-heap-reading, ai-playstyles, ai-pool-preservation.
 lobby-rework-2026-09-06, multiplayer, deck-import, fresh-game, game-log,
 futile-options, playtest-2026-09-05, table-ux-2026-09-11, table-ux-2026-09-18,
 table-ux-2026-09-20, pass-timeout, play-menu-steps, pages,
+in-page-dialogs (0.12.01: `dialog.ts`'s `askConfirm` / `askText` / `tell`
+replace every browser `confirm`, `prompt` and `alert`; they do NOT freeze
+the page, so read before asking and re-check after),
 cockatrice-lessons.
 
 **Archive:** `project-memory-archive-2026-09-07.md`.

@@ -25,6 +25,7 @@ import { NARROW_SAYS, NARROW_THEMES, THEME_IDS, type ThemeId } from "./decktheme
 import type { DeckListTab, DeckTileViews } from "./decktiles.ts";
 import { deckTileFacts, loadDeckTileViews, saveDeckTileViews } from "./decktiles.ts";
 import { showSaved } from "./notice.ts";
+import { askConfirm, askText } from "./dialog.ts";
 import {
   byCryptOrder,
   countsOf,
@@ -1050,12 +1051,17 @@ export class Shell {
       return;
     }
     const replacing = platformKeys(localStorage).length > 0;
-    const question = replacing
-      ? `${describeBackup(backup)}\n\nLoading it REPLACES the profile, decks, saved games, ` +
-        `results and settings in this browser. Download a backup first if you want to keep ` +
-        `them. Load it?`
-      : `${describeBackup(backup)}\n\nLoad it?`;
-    if (!confirm(question)) return;
+    const load = await askConfirm({
+      title: "Load this backup?",
+      body: replacing
+        ? `${describeBackup(backup)}\n\nLoading it REPLACES the profile, decks, saved games, ` +
+          `results and settings in this browser. Download a backup first if you want to keep ` +
+          `them.`
+        : describeBackup(backup),
+      ok: "Load",
+      danger: replacing,
+    });
+    if (!load) return;
     try {
       restoreBackup(localStorage, backup);
     } catch (err) {
@@ -3678,9 +3684,9 @@ export class Shell {
     });
     // Leaving the table screen has to hang up as well as navigate: an
     // online table has a room on the broker and, possibly, people in it.
-    this.on("#ng-back", () => {
+    this.on("#ng-back", async () => {
       if (this.lobbyHost || this.lobbyPeer) {
-        if (!confirm("Leave this table?")) return;
+        if (!(await askConfirm({ title: "Leave this table?", ok: "Leave" }))) return;
       }
       this.closeRoom();
       this.lobbyPeer?.leave();
@@ -3689,16 +3695,24 @@ export class Shell {
       clearChat();
       this.go("menu");
     });
-    this.on("#lb-clear", () => {
-      if (!confirm("Delete every recorded result? This cannot be undone.")) return;
+    this.on("#lb-clear", async () => {
+      const sure = await askConfirm({
+        title: "Delete every recorded result?",
+        body: "This cannot be undone.",
+        ok: "Delete",
+        danger: true,
+      });
+      if (!sure) return;
       clearResults();
       this.paint();
     });
 
     // The deck library on the Profile screen.
-    this.on(".deckdelete", (el) => {
+    this.on(".deckdelete", async (el) => {
       const name = el.dataset["deck"] ?? "";
-      if (!confirm(`Delete the deck "${name}"?`)) return;
+      if (!(await askConfirm({ title: `Delete the deck "${name}"?`, ok: "Delete", danger: true }))) {
+        return;
+      }
       deleteDeck(name);
       // THE VIEWER IS KEYED BY NAME, so deleting the deck you are looking
       // at leaves it pointing at nothing. Go back to the list rather than
@@ -3708,9 +3722,9 @@ export class Shell {
       this.deckError = "";
       this.paint();
     });
-    this.on(".deckrename", (el) => {
+    this.on(".deckrename", async (el) => {
       const from = el.dataset["deck"] ?? "";
-      const to = prompt("New name for this deck:", from);
+      const to = await askText({ title: "New name for this deck", value: from, ok: "Rename" });
       // Cancelled, or unchanged — not an error, and not a rename.
       if (to === null || to.trim() === from) return;
       this.deckError = renameDeck(from, to) ?? "";
@@ -3946,9 +3960,14 @@ export class Shell {
     // closes for real; "Save" saves and THEN closes — but only if the save
     // went through. A refused save (no name) or a cancelled overwrite
     // leaves the deck open with the reason on screen.
-    this.on("#db-close-save", () => {
+    //
+    // AWAITED, because the overwrite question is an in-page box now
+    // (dialog.ts) and does not stop the code while it waits. "Save, then
+    // close" is held here, by the await, until it is answered: Overwrite
+    // saves and closes, Cancel leaves the deck open.
+    this.on("#db-close-save", async () => {
       this.closeAsk = false;
-      if (this.saveDraft()) this.closeDraft();
+      if (await this.saveDraft()) this.closeDraft();
       else this.paint();
     });
     this.on("#db-close-discard", () => {
@@ -3961,7 +3980,7 @@ export class Shell {
       this.closeAsk = false;
       this.paint();
     });
-    this.on("#db-save", () => this.saveDraft());
+    this.on("#db-save", () => void this.saveDraft());
     this.on(".dbtipclose", (el) => {
       const id = el.getAttribute("data-tip");
       if (!this.draft || !id) return;
@@ -4024,13 +4043,20 @@ export class Shell {
       this.setCardQuery({ ...this.cardQuery, status: "playable" });
       this.paint();
     });
-    this.on("#db-stripunplayable", () => {
+    this.on("#db-stripunplayable", async () => {
       const draft = this.draft;
       if (!draft || !this.catalog) return;
       const { byId } = indexCatalog(this.catalog);
       const doomed = reviewDraft(draft, byId).unplayable;
       if (doomed.length === 0) return;
-      if (!confirm(`Remove ${doomed.length} card(s) this player cannot deal?`)) return;
+      const sure = await askConfirm({
+        title: `Remove ${doomed.length} card(s) this player cannot deal?`,
+        ok: "Remove",
+        danger: true,
+      });
+      // The question was about THIS draft. The page does not freeze while
+      // it is asked (dialog.ts), so make sure it is still the one open.
+      if (!sure || this.draft !== draft) return;
       let next = draft;
       for (const u of doomed) next = setCount(next, u.card.id, 0);
       this.draft = next;
@@ -4328,7 +4354,7 @@ export class Shell {
    * to know, because "Save" there means "save, and then close", and a
    * save that was refused or cancelled must leave the deck open.
    */
-  private saveDraft(): boolean {
+  private async saveDraft(): Promise<boolean> {
     const draft = this.draft;
     if (!draft || !this.catalog) return false;
     const box = this.root.querySelector<HTMLInputElement>("#db-name");
@@ -4364,12 +4390,18 @@ export class Shell {
       const question = sameDeck
         ? `Overwrite your saved deck "${replaced}" with these changes?`
         : `You already have a deck called "${replaced}". Overwrite it?`;
-      if (!confirm(question)) {
+      const overwrite = await askConfirm({ title: question, ok: "Overwrite", danger: true });
+      if (!overwrite) {
         // Answering no leaves the draft exactly as it was, still open and
         // still unsaved — it is a cancelled save, not a failed one, so it
         // does not set `draftError`.
         return false;
       }
+      // Everything below writes THIS draft under THIS name, both read
+      // before the question. The page does not freeze while it is asked
+      // (dialog.ts); if the deck was closed meanwhile, there is nothing
+      // left to save.
+      if (this.draft !== draft) return false;
     }
     const source: DeckSource = { kind: "paste", text: draftToText({ ...draft, name }, byId) };
     // ONLY ONE CASE NEEDS A DELETE: renaming this deck ONTO a different
@@ -4823,34 +4855,39 @@ export class Shell {
         this.paint();
         return;
       }
-      this.loadSavedGame(slot.game);
+      void this.loadSavedGame(slot.game);
     });
 
-    this.on(".savekeep", () => {
-      const name = prompt("Keep this game as:", "");
+    this.on(".savekeep", async () => {
+      const name = await askText({ title: "Keep this game as", ok: "Keep" });
       if (name === null) return; // cancelled — not an error
       this.saveError = keepAuto(name) ?? "";
       this.paint();
       if (this.saveError === "") showSaved(`The last game is kept as "${name.trim()}".`);
     });
 
-    this.on(".saverename", (el) => {
+    this.on(".saverename", async (el) => {
       const id = el.dataset["save"] ?? "";
       const from = findSave(id);
       if (!from) return;
-      const to = prompt("New name for this save:", from.name);
+      const to = await askText({ title: "New name for this save", value: from.name, ok: "Rename" });
       if (to === null || to.trim() === from.name) return;
       this.saveError = renameSave(id, to) ?? "";
       this.paint();
     });
 
-    this.on(".savedelete", (el) => {
+    this.on(".savedelete", async (el) => {
       const id = el.dataset["save"] ?? "";
       const slot = findSave(id);
       if (!slot) return;
       // A DELETED GAME IS GONE — there is no backend and no second copy,
       // so this is one of the few places a confirm is genuinely earned.
-      if (!confirm(`Delete the saved game "${slot.name}"?`)) return;
+      const sure = await askConfirm({
+        title: `Delete the saved game "${slot.name}"?`,
+        ok: "Delete",
+        danger: true,
+      });
+      if (!sure) return;
       deleteSave(id);
       this.saveError = "";
       this.paint();
@@ -4969,7 +5006,7 @@ export class Shell {
    * and left describing the lobby's table a loaded game would show the
    * wrong names on every mat and hand the local player the wrong seat.
    */
-  private loadSavedGame(game: SavedGame): void {
+  private async loadSavedGame(game: SavedGame): Promise<void> {
     const bots = botSeatsFor(game, this.profile?.name ?? null);
     // THE GUESS IS SAID OUT LOUD. A save from before `botSeats` existed —
     // an older file, or the slot adopted from the single-slot key — does
@@ -4981,12 +5018,15 @@ export class Shell {
     // Asked HERE rather than on the row, because there are two ways in
     // (a slot and a file) and only one of them has a row.
     if (bots.assumed && bots.seats.length > 0) {
-      const ok = confirm(
-        `This game was saved before bot seats were recorded, so it does ` +
+      const ok = await askConfirm({
+        title: "Load this game anyway?",
+        body:
+          `This game was saved before bot seats were recorded, so it does ` +
           `not say who the bots were.\n\n` +
           `Loading it will hand ${bots.seats.join(", ")} to the AI, and ` +
-          `leave you the rest.\n\nLoad it anyway?`,
-      );
+          `leave you the rest.`,
+        ok: "Load",
+      });
       if (!ok) return;
     }
     const botSet = new Set(bots.seats);

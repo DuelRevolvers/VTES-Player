@@ -622,7 +622,7 @@ describe("the deck builder screen", () => {
     // is an OVERWRITE of the only other copy there is. So the question
     // is driven by "is something saved being replaced", which covers the
     // clash AND the deck that was opened.
-    const save = section(shell, "private saveDraft", "private wireCardSearch");
+    const save = section(shell, "private async saveDraft", "private wireCardSearch");
     expect(save).toContain("const replaced = clash?.name ?? draft.savedAs;");
     expect(save).toContain("if (replaced !== null)");
     expect(save).not.toContain("isSelf");
@@ -632,13 +632,15 @@ describe("the deck builder screen", () => {
     // Cancelling is not a failure, so it must not leave an error behind.
     // (`return false`: a cancelled save reports that it did not save, so
     // the close dialog's Save leaves the deck open.)
-    expect(save).toMatch(/if \(!confirm\(question\)\) \{[\s\S]{0,300}return false;/);
+    expect(save).toMatch(
+      /const overwrite = await askConfirm\(\{ title: question[^}]*\}\);\s*if \(!overwrite\) \{[\s\S]{0,300}return false;/,
+    );
   });
 
   it("does NOT ask when a brand-new deck lands on nothing", () => {
     // The negative control. Nothing saved is replaced, so there is no
     // question to ask — a confirm here would be nagging.
-    const save = section(shell, "private saveDraft", "private wireCardSearch");
+    const save = section(shell, "private async saveDraft", "private wireCardSearch");
     // `replaced` is null exactly when there is no clash and no opened deck.
     expect(save).toMatch(/clash\?\.name \?\? draft\.savedAs/);
   });
@@ -1255,8 +1257,11 @@ describe("asking to save before closing a deck (owner request)", () => {
     // A refused save (no name) or a cancelled overwrite must leave the
     // deck OPEN with the reason on screen — closing anyway would lose the
     // very work the dialog exists to protect.
-    expect(shell).toMatch(/if \(this\.saveDraft\(\)\) this\.closeDraft\(\);\s*else this\.paint\(\);/);
-    expect(shell).toContain("private saveDraft(): boolean");
+    // AWAITED: the overwrite question is an in-page box (dialog.ts) that
+    // does not stop the code, so without the await the deck would close
+    // before Overwrite or Cancel was chosen.
+    expect(shell).toMatch(/if \(await this\.saveDraft\(\)\) this\.closeDraft\(\);\s*else this\.paint\(\);/);
+    expect(shell).toContain("private async saveDraft(): Promise<boolean>");
   });
 
   it("measures 'unsaved' against the deck as it was last opened or saved", () => {
