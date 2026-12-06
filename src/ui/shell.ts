@@ -25,6 +25,7 @@ import { NARROW_SAYS, NARROW_THEMES, THEME_IDS, type ThemeId } from "./decktheme
 import type { DeckListTab, DeckTileViews } from "./decktiles.ts";
 import { deckTileFacts, loadDeckTileViews, saveDeckTileViews } from "./decktiles.ts";
 import { showSaved } from "./notice.ts";
+import { askConfirm, askText } from "./dialog.ts";
 import {
   byCryptOrder,
   countsOf,
@@ -78,9 +79,12 @@ import {
   hiddenCounts,
   PAGE_SIZES,
   resultsMarkup,
+  freezeSuggestions,
   searchCards,
   searchPanelMarkup,
   statusBadge,
+  suggestionsKey,
+  suggestionsShown,
   traitLine,
 } from "./cardsearch.ts";
 import { MAX_LIBRARY, MIN_CRYPT, MIN_LIBRARY } from "./decks.ts";
@@ -124,15 +128,26 @@ const DECK_TABS: Array<{ id: DeckTab; label: string }> = [
   { id: "search", label: "Card search" },
 ];
 
-type SettingsTab = "profile" | "bots" | "controls" | "backup";
+type SettingsTab = "profile" | "bots" | "controls";
 const SETTINGS_TABS: Array<{ id: SettingsTab; label: string }> = [
   { id: "profile", label: "Profile" },
   { id: "bots", label: "Bots" },
   { id: "controls", label: "Controls" },
-  { id: "backup", label: "Backup" },
 ];
 const isSettingsTab = (t: string | undefined): t is SettingsTab =>
   SETTINGS_TABS.some((s) => s.id === t);
+
+/**
+ * The Load a game screen's tabs (owner request, 2026-12-06): Saved games
+ * moved here off Settings → Profile, and Backup off Settings, so the
+ * things that bring a game or a whole browser back are in one place.
+ */
+type LoadTab = "saves" | "backup";
+const LOAD_TABS: Array<{ id: LoadTab; label: string }> = [
+  { id: "saves", label: "Saved games" },
+  { id: "backup", label: "Backup" },
+];
+const isLoadTab = (t: string | undefined): t is LoadTab => LOAD_TABS.some((s) => s.id === t);
 import { LobbyHost, LobbyPeer } from "../net/lobby.ts";
 import type { HostSession } from "../net/host.ts";
 import { PeerTransport } from "../net/peer.ts";
@@ -267,6 +282,7 @@ type Screen =
   | "lobby"
   | "join"
   | "leaderboard"
+  | "loadgame"
   | "table";
 
 /**
@@ -381,6 +397,7 @@ export class Shell {
   /** Which tab of the Settings screen is showing, and the shortcut on its
    *  Controls tab waiting for a new key. View state. */
   private settingsTab: SettingsTab = "profile";
+  private loadTab: LoadTab = "saves";
   private keyCapturing: KeyAction | null = null;
   /**
    * The page of results, 1-based, and how many fit on one.
@@ -429,11 +446,23 @@ export class Shell {
   private guideStep: number | null = null;
   /**
    * The sort to put back when the theme suggestions view closes. The view
-   * itself is `CardQuery.theme` (deck-builder-design.md §20.1); its cards
-   * are DERIVED on every read (`suggestIds`), never stored, so adding one
-   * to the deck lets the next one in.
+   * itself is `CardQuery.theme` (deck-builder-design.md §20.1).
    */
   private sortBeforeSuggest: SortKey | null = null;
+  /**
+   * THE SUGGESTIONS ARE TAKEN ONCE (owner, 2026-12-06). Until 0.12.02 they
+   * were derived on every read, so adding a suggestion to the deck let the
+   * next one in, and the list never ran out. Now the view shows the first
+   * `THEME_SHOWN` its filters let through when it is OPENED, and adding
+   * cards never changes which cards are in it: a card you add stays, so
+   * you can add another copy, and nothing new arrives.
+   *
+   * `key` is the query with its deck-derived parts reduced to on/off (the
+   * crypt scope widens as vampires are added), so changing a filter,
+   * the theme or the tab takes a fresh list and adding a card does not.
+   * Opening the view again, or opening another deck, clears it.
+   */
+  private suggestFrozen: { key: string; ids: number[] } | null = null;
   /** "Only vampires that can play my cards" (§20.3). Off by default, like the scope. */
   private vampiresToLibrary = false;
   /** Start from scratch was clicked and is asking whether to guide (§9.4). */
@@ -657,6 +686,8 @@ export class Shell {
         return this.joinScreen();
       case "leaderboard":
         return this.leaderboardScreen();
+      case "loadgame":
+        return this.loadGameScreen();
       default:
         return "";
     }
@@ -752,9 +783,7 @@ export class Shell {
         ? this.botNamesPanel()
         : tab === "controls"
           ? `<div class="supported">${controlsPanel(loadSettings().keybinds, this.keyCapturing)}</div>`
-          : tab === "backup"
-            ? this.backupPanel()
-            : this.profileForm();
+          : this.profileForm();
     return `
       <div class="card">
         <div class="row cardhead">
@@ -839,27 +868,50 @@ export class Shell {
           p
             ? `<p class="note dim">
                  Your saved decks and the deck importer are in the
-                 <b>Deck Builder</b> now.
+                 <b>Library</b> now.
                  <button id="p-decks" class="linkish">Open it</button>
                </p>`
             : ""
         }
-        ${p ? this.savedGamesPanel() : ""}
+        ${
+          p
+            ? `<p class="note dim">
+                 Your saved games and backups are under <b>Load a game</b>
+                 on the main menu now.
+                 <button id="p-load" class="linkish">Open it</button>
+               </p>`
+            : ""
+        }
         ${p ? this.cardDatabasePanel() : ""}
       </div>`;
   }
 
   /**
-   * The games this browser is holding (docs/saved-games-design.md).
-   *
-   * On the Profile screen for the reason the deck library is: this is
-   * where the things that are YOURS live, and a saved game is one of them.
-   * It could equally have been a menu entry, and the menu is kept short
-   * on purpose (seven buttons since the Deck Builder and How to Play
-   * joined it) — an entry that is empty for most of a player's first
-   * session is a worse first screen than a section they find when they
-   * have something in it.
+   * The Load a game screen (owner request, 2026-12-06): Saved games and
+   * Backup, in two tabs. Both were in Settings until 0.12.02. The Profile
+   * tab keeps a pointer here, for the reason it keeps one to the Library:
+   * a feature that moved without a sign looks like one that was deleted.
    */
+  private loadGameScreen(): string {
+    const tab = this.loadTab;
+    return `
+      <div class="card">
+        <div class="row cardhead">
+          <h1>Load a game</h1>
+          <button id="lg-back">Back</button>
+        </div>
+        <div class="dbtabs" role="tablist">
+          ${LOAD_TABS.map(
+            (t) =>
+              `<button class="dbtab${tab === t.id ? " on" : ""}" role="tab"
+                       aria-selected="${tab === t.id}" data-ltab="${t.id}">${esc(t.label)}</button>`,
+          ).join("")}
+        </div>
+        <div class="dbbody">${tab === "backup" ? this.backupPanel() : this.savedGamesPanel()}</div>
+      </div>`;
+  }
+
+  /** The games this browser is holding (docs/saved-games-design.md). */
   private savedGamesPanel(): string {
     const saves = loadSaves();
     return `
@@ -970,7 +1022,7 @@ export class Shell {
       this.backupPermission = await filePermission(file, false);
       this.armAutosave();
     }
-    if (this.screen === "menu" || this.screen === "profile") this.paint();
+    if (this.screen === "menu" || this.screen === "loadgame") this.paint();
   }
 
   /** (Re)start the timer from the current setting. Safe to call any time. */
@@ -1030,7 +1082,7 @@ export class Shell {
   }
 
   private onBackupTab(): boolean {
-    return this.screen === "profile" && this.profile !== null && this.settingsTab === "backup";
+    return this.screen === "loadgame" && this.loadTab === "backup";
   }
 
   /**
@@ -1050,12 +1102,17 @@ export class Shell {
       return;
     }
     const replacing = platformKeys(localStorage).length > 0;
-    const question = replacing
-      ? `${describeBackup(backup)}\n\nLoading it REPLACES the profile, decks, saved games, ` +
-        `results and settings in this browser. Download a backup first if you want to keep ` +
-        `them. Load it?`
-      : `${describeBackup(backup)}\n\nLoad it?`;
-    if (!confirm(question)) return;
+    const load = await askConfirm({
+      title: "Load this backup?",
+      body: replacing
+        ? `${describeBackup(backup)}\n\nLoading it REPLACES the profile, decks, saved games, ` +
+          `results and settings in this browser. Download a backup first if you want to keep ` +
+          `them.`
+        : describeBackup(backup),
+      ok: "Load",
+      danger: replacing,
+    });
+    if (!load) return;
     try {
       restoreBackup(localStorage, backup);
     } catch (err) {
@@ -1176,7 +1233,7 @@ export class Shell {
     return "";
   }
 
-  /** Settings → Backup. */
+  /** Load a game → Backup. */
   private backupPanel(): string {
     const minutes = loadSettings().autosaveMinutes;
     const file = this.backupFile;
@@ -1259,8 +1316,8 @@ export class Shell {
       if (this.backupFile) void this.restoreFromLinked(this.backupFile);
     });
     this.on("#bk-open", () => {
-      this.settingsTab = "backup";
-      this.go("profile");
+      this.loadTab = "backup";
+      this.go("loadgame");
     });
     this.on("#bk-choose", () => {
       void (async () => {
@@ -1520,7 +1577,7 @@ export class Shell {
     return `
       <div class="card deckbuilder">
         <div class="row cardhead">
-          <h1>Deck Builder</h1>
+          <h1>Library</h1>
           <button id="db-back">Back</button>
         </div>
         <div class="row dbswitches">
@@ -1759,17 +1816,33 @@ export class Shell {
    * `builderQuery` and the Card search tab by `activeQuery`.
    */
   private withSuggestions(q: CardQuery): CardQuery {
-    const ids = this.suggestIds(q);
-    return ids ? { ...q, onlyCards: { ids, keep: THEME_SHOWN } } : q;
+    if (!q.theme || !this.catalog) {
+      this.suggestFrozen = null;
+      return q;
+    }
+    const rows = this.suggestRows();
+    const ids = themeCandidates(q.theme, rows, this.catalog.cards, this.adviceData?.norms ?? null);
+    const key = suggestionsKey(q, this.deckTab);
+    if (this.suggestFrozen?.key !== key) {
+      const frozen = freezeSuggestions(this.catalog.cards, q, ids, THEME_SHOWN);
+      // AN EMPTY LIST IS NOT KEPT: Toolbox and Combo have nothing to
+      // suggest until the deck has cards, and keeping "nothing" would
+      // leave the view empty after the first card went in.
+      if (frozen.length === 0) {
+        this.suggestFrozen = null;
+        return { ...q, onlyCards: { ids: [], keep: THEME_SHOWN } };
+      }
+      this.suggestFrozen = { key, ids: frozen };
+    }
+    // A card added from the list drops out of it (§11.7); nothing new comes in.
+    const inDeck = new Set(rows.map((r) => r.card.id));
+    return { ...q, onlyCards: { ids: suggestionsShown(this.suggestFrozen.ids, inDeck), keep: THEME_SHOWN } };
   }
 
-  /** The view's cards, best first, or null when no theme is chosen. */
-  private suggestIds(q: CardQuery): number[] | null {
-    if (!q.theme || !this.catalog) return null;
-    // Only the Build tab has a deck; the Card search tab suggests from none.
-    const { byId } = indexCatalog(this.catalog);
-    const rows = this.deckTab === "build" && this.draft ? draftCards(this.draft, byId) : [];
-    return themeCandidates(q.theme, rows, this.catalog.cards, this.adviceData?.norms ?? null);
+  /** The deck the suggestions are for: only the Build tab has one. */
+  private suggestRows(): ReturnType<typeof draftCards> {
+    if (this.deckTab !== "build" || !this.draft || !this.catalog) return [];
+    return draftCards(this.draft, indexCatalog(this.catalog).byId);
   }
 
   /**
@@ -1780,6 +1853,8 @@ export class Shell {
   private openSuggest(theme: ThemeId): void {
     const q = this.cardQuery;
     if (!q.theme) this.sortBeforeSuggest = q.sort;
+    // Opening it again is how to get a fresh list.
+    this.suggestFrozen = null;
     if (this.deckTab === "build") this.scopeToCrypt = true;
     this.setCardQuery({ ...q, theme, sort: "suggested" });
   }
@@ -1787,6 +1862,7 @@ export class Shell {
   /** Close it, putting the sort back if it is still the view's. */
   private closeSuggest(): void {
     const q = this.cardQuery;
+    this.suggestFrozen = null;
     if (!q.theme) return;
     this.setCardQuery({
       ...q,
@@ -1861,7 +1937,8 @@ export class Shell {
             }, most played in winning decks first`;
     const why =
       found > 0
-        ? `The first ${THEME_SHOWN} your filters let through, not counting cards already in your deck.`
+        ? `The first ${THEME_SHOWN} your filters let through, not counting cards already in your deck. ` +
+          "A card you add leaves this list, and no new one takes its place: open the suggestions again for a fresh one."
         : source === "withDeck"
           ? this.deckTab === "build"
             ? "Add a few cards to the deck first."
@@ -2877,7 +2954,8 @@ export class Shell {
         <div class="menubuttons">
           <button id="m-host" class="primary">Host a game</button>
           <button id="m-join">Join a game</button>
-          <button id="m-decks">Deck Builder</button>
+          <button id="m-load">Load a game</button>
+          <button id="m-decks">Library</button>
           <button id="m-profile">Settings</button>
           <button id="m-leaderboard">Leaderboard</button>
           <button id="m-help">How to Play</button>
@@ -3570,9 +3648,13 @@ export class Shell {
     // to do it — `go` does, for this screen.
     this.on("#m-decks, #p-decks", () => this.go("deckbuilder"));
     this.on("#m-profile", () => this.go("profile"));
+    this.on("#m-load, #p-load", () => {
+      this.loadTab = "saves";
+      this.go("loadgame");
+    });
     this.on("#m-leaderboard", () => this.go("leaderboard"));
     this.wireHelp();
-    this.on("#lb-back, #pback, #join-back, #db-back", () => this.go("menu"));
+    this.on("#lb-back, #pback, #join-back, #db-back, #lg-back", () => this.go("menu"));
     // The Tips switch at the top of the Deck Builder (owner, 2026-11-28).
     const tips = this.root.querySelector<HTMLInputElement>("#db-tips");
     tips?.addEventListener("change", () => {
@@ -3678,9 +3760,9 @@ export class Shell {
     });
     // Leaving the table screen has to hang up as well as navigate: an
     // online table has a room on the broker and, possibly, people in it.
-    this.on("#ng-back", () => {
+    this.on("#ng-back", async () => {
       if (this.lobbyHost || this.lobbyPeer) {
-        if (!confirm("Leave this table?")) return;
+        if (!(await askConfirm({ title: "Leave this table?", ok: "Leave" }))) return;
       }
       this.closeRoom();
       this.lobbyPeer?.leave();
@@ -3689,16 +3771,24 @@ export class Shell {
       clearChat();
       this.go("menu");
     });
-    this.on("#lb-clear", () => {
-      if (!confirm("Delete every recorded result? This cannot be undone.")) return;
+    this.on("#lb-clear", async () => {
+      const sure = await askConfirm({
+        title: "Delete every recorded result?",
+        body: "This cannot be undone.",
+        ok: "Delete",
+        danger: true,
+      });
+      if (!sure) return;
       clearResults();
       this.paint();
     });
 
     // The deck library on the Profile screen.
-    this.on(".deckdelete", (el) => {
+    this.on(".deckdelete", async (el) => {
       const name = el.dataset["deck"] ?? "";
-      if (!confirm(`Delete the deck "${name}"?`)) return;
+      if (!(await askConfirm({ title: `Delete the deck "${name}"?`, ok: "Delete", danger: true }))) {
+        return;
+      }
       deleteDeck(name);
       // THE VIEWER IS KEYED BY NAME, so deleting the deck you are looking
       // at leaves it pointing at nothing. Go back to the list rather than
@@ -3708,9 +3798,9 @@ export class Shell {
       this.deckError = "";
       this.paint();
     });
-    this.on(".deckrename", (el) => {
+    this.on(".deckrename", async (el) => {
       const from = el.dataset["deck"] ?? "";
-      const to = prompt("New name for this deck:", from);
+      const to = await askText({ title: "New name for this deck", value: from, ok: "Rename" });
       // Cancelled, or unchanged — not an error, and not a rename.
       if (to === null || to.trim() === from) return;
       this.deckError = renameDeck(from, to) ?? "";
@@ -3737,6 +3827,12 @@ export class Shell {
       if (!isSettingsTab(tab)) return;
       this.settingsTab = tab;
       this.keyCapturing = null;
+      this.paint();
+    });
+    this.on("[data-ltab]", (el) => {
+      const tab = el.dataset["ltab"];
+      if (!isLoadTab(tab)) return;
+      this.loadTab = tab;
       this.paint();
     });
     wireControls(
@@ -3946,9 +4042,14 @@ export class Shell {
     // closes for real; "Save" saves and THEN closes — but only if the save
     // went through. A refused save (no name) or a cancelled overwrite
     // leaves the deck open with the reason on screen.
-    this.on("#db-close-save", () => {
+    //
+    // AWAITED, because the overwrite question is an in-page box now
+    // (dialog.ts) and does not stop the code while it waits. "Save, then
+    // close" is held here, by the await, until it is answered: Overwrite
+    // saves and closes, Cancel leaves the deck open.
+    this.on("#db-close-save", async () => {
       this.closeAsk = false;
-      if (this.saveDraft()) this.closeDraft();
+      if (await this.saveDraft()) this.closeDraft();
       else this.paint();
     });
     this.on("#db-close-discard", () => {
@@ -3961,7 +4062,7 @@ export class Shell {
       this.closeAsk = false;
       this.paint();
     });
-    this.on("#db-save", () => this.saveDraft());
+    this.on("#db-save", () => void this.saveDraft());
     this.on(".dbtipclose", (el) => {
       const id = el.getAttribute("data-tip");
       if (!this.draft || !id) return;
@@ -4024,13 +4125,20 @@ export class Shell {
       this.setCardQuery({ ...this.cardQuery, status: "playable" });
       this.paint();
     });
-    this.on("#db-stripunplayable", () => {
+    this.on("#db-stripunplayable", async () => {
       const draft = this.draft;
       if (!draft || !this.catalog) return;
       const { byId } = indexCatalog(this.catalog);
       const doomed = reviewDraft(draft, byId).unplayable;
       if (doomed.length === 0) return;
-      if (!confirm(`Remove ${doomed.length} card(s) this player cannot deal?`)) return;
+      const sure = await askConfirm({
+        title: `Remove ${doomed.length} card(s) this player cannot deal?`,
+        ok: "Remove",
+        danger: true,
+      });
+      // The question was about THIS draft. The page does not freeze while
+      // it is asked (dialog.ts), so make sure it is still the one open.
+      if (!sure || this.draft !== draft) return;
       let next = draft;
       for (const u of doomed) next = setCount(next, u.card.id, 0);
       this.draft = next;
@@ -4328,7 +4436,7 @@ export class Shell {
    * to know, because "Save" there means "save, and then close", and a
    * save that was refused or cancelled must leave the deck open.
    */
-  private saveDraft(): boolean {
+  private async saveDraft(): Promise<boolean> {
     const draft = this.draft;
     if (!draft || !this.catalog) return false;
     const box = this.root.querySelector<HTMLInputElement>("#db-name");
@@ -4364,12 +4472,18 @@ export class Shell {
       const question = sameDeck
         ? `Overwrite your saved deck "${replaced}" with these changes?`
         : `You already have a deck called "${replaced}". Overwrite it?`;
-      if (!confirm(question)) {
+      const overwrite = await askConfirm({ title: question, ok: "Overwrite", danger: true });
+      if (!overwrite) {
         // Answering no leaves the draft exactly as it was, still open and
         // still unsaved — it is a cancelled save, not a failed one, so it
         // does not set `draftError`.
         return false;
       }
+      // Everything below writes THIS draft under THIS name, both read
+      // before the question. The page does not freeze while it is asked
+      // (dialog.ts); if the deck was closed meanwhile, there is nothing
+      // left to save.
+      if (this.draft !== draft) return false;
     }
     const source: DeckSource = { kind: "paste", text: draftToText({ ...draft, name }, byId) };
     // ONLY ONE CASE NEEDS A DELETE: renaming this deck ONTO a different
@@ -4823,34 +4937,39 @@ export class Shell {
         this.paint();
         return;
       }
-      this.loadSavedGame(slot.game);
+      void this.loadSavedGame(slot.game);
     });
 
-    this.on(".savekeep", () => {
-      const name = prompt("Keep this game as:", "");
+    this.on(".savekeep", async () => {
+      const name = await askText({ title: "Keep this game as", ok: "Keep" });
       if (name === null) return; // cancelled — not an error
       this.saveError = keepAuto(name) ?? "";
       this.paint();
       if (this.saveError === "") showSaved(`The last game is kept as "${name.trim()}".`);
     });
 
-    this.on(".saverename", (el) => {
+    this.on(".saverename", async (el) => {
       const id = el.dataset["save"] ?? "";
       const from = findSave(id);
       if (!from) return;
-      const to = prompt("New name for this save:", from.name);
+      const to = await askText({ title: "New name for this save", value: from.name, ok: "Rename" });
       if (to === null || to.trim() === from.name) return;
       this.saveError = renameSave(id, to) ?? "";
       this.paint();
     });
 
-    this.on(".savedelete", (el) => {
+    this.on(".savedelete", async (el) => {
       const id = el.dataset["save"] ?? "";
       const slot = findSave(id);
       if (!slot) return;
       // A DELETED GAME IS GONE — there is no backend and no second copy,
       // so this is one of the few places a confirm is genuinely earned.
-      if (!confirm(`Delete the saved game "${slot.name}"?`)) return;
+      const sure = await askConfirm({
+        title: `Delete the saved game "${slot.name}"?`,
+        ok: "Delete",
+        danger: true,
+      });
+      if (!sure) return;
       deleteSave(id);
       this.saveError = "";
       this.paint();
@@ -4969,7 +5088,7 @@ export class Shell {
    * and left describing the lobby's table a loaded game would show the
    * wrong names on every mat and hand the local player the wrong seat.
    */
-  private loadSavedGame(game: SavedGame): void {
+  private async loadSavedGame(game: SavedGame): Promise<void> {
     const bots = botSeatsFor(game, this.profile?.name ?? null);
     // THE GUESS IS SAID OUT LOUD. A save from before `botSeats` existed —
     // an older file, or the slot adopted from the single-slot key — does
@@ -4981,12 +5100,15 @@ export class Shell {
     // Asked HERE rather than on the row, because there are two ways in
     // (a slot and a file) and only one of them has a row.
     if (bots.assumed && bots.seats.length > 0) {
-      const ok = confirm(
-        `This game was saved before bot seats were recorded, so it does ` +
+      const ok = await askConfirm({
+        title: "Load this game anyway?",
+        body:
+          `This game was saved before bot seats were recorded, so it does ` +
           `not say who the bots were.\n\n` +
           `Loading it will hand ${bots.seats.join(", ")} to the AI, and ` +
-          `leave you the rest.\n\nLoad it anyway?`,
-      );
+          `leave you the rest.`,
+        ok: "Load",
+      });
       if (!ok) return;
     }
     const botSet = new Set(bots.seats);

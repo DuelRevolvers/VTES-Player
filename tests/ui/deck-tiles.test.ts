@@ -249,7 +249,7 @@ describe("Save successful (owner request, 2026-11-28)", () => {
   });
 
   it("follows every save that is clicked, the overwrite included", () => {
-    const save = section(shell, "private saveDraft", "private wireCardSearch");
+    const save = section(shell, "private async saveDraft", "private wireCardSearch");
     // After the store is written and the screen is clean.
     expect(save.indexOf("showSaved(")).toBeGreaterThan(save.indexOf("this.markDraftClean()"));
     expect(save).toMatch(/replaced === null[\s\S]{0,300}over the old copy/);
@@ -257,7 +257,7 @@ describe("Save successful (owner request, 2026-11-28)", () => {
     expect(shell).toMatch(/\.savekeep[\s\S]{0,400}showSaved\(/);
     expect(shell).toMatch(/#botnames-save[\s\S]{0,3000}showSaved\(/);
     expect(shell).toMatch(/\.decksave[\s\S]{0,700}showSaved\(/);
-    expect(loop).toMatch(/saveAs\(name[\s\S]{0,400}showSaved\(/);
+    expect(loop).toMatch(/saveAs\(name[\s\S]{0,600}showSaved\(/);
   });
 
   it("follows the downloads too (the owner's choice)", () => {

@@ -114,5 +114,13 @@ Paused until they do, so nothing is overwritten without their say.
   permission, writing, the download.
 - `src/ui/idb.ts` — the one IndexedDB key-value helper, shared with
   `localcards.ts` (which had its own copy).
-- `src/ui/shell.ts` — Settings → **Backup** tab, the Welcome prompt, the menu
-  banner, the timer.
+- `src/ui/shell.ts` — Load a game → **Backup** tab, the Welcome prompt, the
+  menu banner, the timer.
+
+## §5 Moved to Load a game (owner request, 2026-12-06, 0.12.02)
+
+The Backup tab left Settings for the main menu's new **Load a game**
+screen, beside Saved games: both bring something back, a game or a whole
+browser. The menu banner's **Backup settings** button opens that tab, and
+autosave's repaint checks `onBackupTab()`, which now asks for that screen.
+`tests/ui/load-a-game.test.ts` pins it.

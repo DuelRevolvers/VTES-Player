@@ -144,7 +144,7 @@ ever `.click()`s a button already on screen. The menu's Profile button is
 now **Settings** (tabs Profile / Bots / Controls); the table's Settings
 dialog has General / Controls.
 
-**Green baseline: 362 test files, 4375 tests**, with `npm run typecheck`,
+**Green baseline: 364 test files, 4393 tests**, with `npm run typecheck`,
 `vite build` and `npm run simulate` all clean. If a fresh session sees
 fewer, something regressed.
 
@@ -152,10 +152,12 @@ fewer, something regressed.
 (`docs/saved-games-design.md`): named slots plus a **Last game** slot the
 table rewrites every turn, loadable from there or from a `.json` file. A
 save records **which seats were bots** (`SavedGame.botSeats`) **and how
-each one was playing** (`botPlaystyles`, added 2026-09-19).
+each one was playing** (`botPlaystyles`, added 2026-09-19). Since 0.12.02
+they are under the menu's **Load a game** (tabs Saved games / Backup),
+no longer in Settings.
 
-**Backups and autosave** landed 0.11.75 (`docs/backup-design.md`): Settings
-→ Backup downloads/loads one file holding **every `vtes-` localStorage key**
+**Backups and autosave** landed 0.11.75 (`docs/backup-design.md`): Load a
+game → Backup (Settings until 0.12.02) downloads/loads one file holding **every `vtes-` localStorage key**
 (by prefix — a new store must use it; `tests/ui/backup.test.ts` enforces
 it), and autosaves it to a chosen file every N minutes on Chrome/Edge. A
 browser cannot be asked whether it was cleared; §3 lists the three signals
@@ -192,7 +194,10 @@ automatic ones.
 **theme buttons** (Codex's six plus Stealth bleed / Allies / Weenie /
 Bounce, `deckthemes.ts`), saved as a `Theme:` line in the deck text, and
 **Card suggestions** puts the builder search into a view of that theme's
-cards (`CardQuery.onlyCards`, `themeCandidates`). Archetype lists are
+cards (`CardQuery.onlyCards`, `themeCandidates`). Since 0.12.02 the view
+holds 35, taken once when it opens (`freezeSuggestions`, §11.7): adding
+cards never brings new ones in, and since 0.12.03 a card added drops out
+(`suggestionsShown`). Archetype lists are
 measured (`themes` in the norms file); the narrower labels measured no key
 cards of their own, so they list the cards that DO the thing.
 **0.11.83** (`deck-builder-design.md` §20): a **Theme suggestions** box in
@@ -218,7 +223,8 @@ mask in the text colour, because the SVGs are `currentColor`. A `<select>`
 option and a tooltip can't hold an image; §22.3 lists what has none.
 
 **The DECK BUILDER** landed 0.11.07 (`docs/deck-builder-design.md`): a
-fourth menu item that now owns the deck library and the importer (moved
+fourth menu item (its button and title read **Library** since 0.12.02;
+the code still says deckbuilder) that now owns the deck library and the importer (moved
 off Profile, which keeps a pointer), the **deck builder** (0.11.09; the
 panel was a reserved placeholder until then), and a **search over all
 4,149 cards** badged Playable /
@@ -756,7 +762,8 @@ The platform version shows in small text at the foot of the main menu.
   of truth. `package.json` carries the same string and
   `tests/ui/version.test.ts` fails if they drift.
 - **BUMP IT BY 0.0.1 EVERY TIME CHANGES ARE MADE** — a card wave, a bug
-  fix, a UI tweak each earn exactly one. This is a build counter people
+  fix, a UI tweak each earn exactly one, and so does a change that
+  touches only docs (owner rule, 2026-12-06). This is a build counter people
   can quote in a bug report, not semver: do not reserve the patch digit
   for "small" changes or save several up for one bump.
 - **THE PATCH DIGIT IS TWO DIGITS AND ROLLS OVER AT 99** (owner rule,
@@ -1180,6 +1187,9 @@ ai-ash-heap-reading, ai-playstyles, ai-pool-preservation.
 lobby-rework-2026-09-06, multiplayer, deck-import, fresh-game, game-log,
 futile-options, playtest-2026-09-05, table-ux-2026-09-11, table-ux-2026-09-18,
 table-ux-2026-09-20, pass-timeout, play-menu-steps, pages,
+in-page-dialogs (0.12.01: `dialog.ts`'s `askConfirm` / `askText` / `tell`
+replace every browser `confirm`, `prompt` and `alert`; they do NOT freeze
+the page, so read before asking and re-check after),
 cockatrice-lessons.
 
 **Archive:** `project-memory-archive-2026-09-07.md`.
