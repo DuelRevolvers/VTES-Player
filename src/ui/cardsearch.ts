@@ -416,6 +416,35 @@ function matchesText(c: CatalogCard, q: CardQuery): boolean {
 }
 
 /**
+ * The Card suggestions list, TAKEN ONCE (owner, 2026-12-06): of `ids`
+ * (best first), the first `keep` this query's filters let through, still
+ * best first. The screen keeps the answer and passes it back as
+ * `onlyCards`, so adding cards to the deck cannot bring new ones in.
+ */
+export function freezeSuggestions(cards: CatalogCard[], q: CardQuery, ids: number[], keep: number): number[] {
+  const shown = new Set(searchCards(cards, { ...q, onlyCards: { ids, keep } }).map((c) => c.id));
+  // The search re-sorts what it keeps, so the order comes from `ids`.
+  return ids.filter((id) => shown.has(id));
+}
+
+/**
+ * When the frozen suggestions are taken again: a change of theme, text,
+ * filter or tab. The deck-derived parts of the query (the crypt scope and
+ * "Only vampires that can play my cards") count as on or off only, since
+ * their CONTENTS change as cards are added; the sort only reorders.
+ */
+export function suggestionsKey(q: CardQuery, tab: string): string {
+  return JSON.stringify({
+    ...q,
+    sort: null,
+    withinCrypt: q.withinCrypt !== null,
+    vampiresFor: !!q.vampiresFor,
+    onlyCards: null,
+    tab,
+  });
+}
+
+/**
  * The search. Pure, total, and the only place a filter is applied.
  *
  * AN EMPTY LIST IN A FILTER MEANS "DO NOT FILTER", not "match nothing" —

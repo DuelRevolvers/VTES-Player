@@ -938,3 +938,28 @@ winners, so few of its cards are played 1.5 times as often as everyone's.
    played with this deck", so they need some cards in the deck first.
 4. **The crypt filter:** yes. The view turns it on.
 5. **Remembering the theme:** saved with the deck.
+
+### §11.7 The list is taken once, 35 cards (owner, 2026-12-06, 0.12.02)
+
+The owner reported that adding a suggested card brought a new one into
+the search every time. That was by design: the list was derived on every
+read and left out cards already in the deck, so the 21st card slid in.
+The owner asked for the top 35 and no more.
+
+- `THEME_SHOWN` is 35, and the list is **taken once**, when the view
+  opens: `freezeSuggestions` (`cardsearch.ts`) keeps the first 35 the
+  filters let through, best first, and the screen holds them
+  (`suggestFrozen`).
+- **Adding cards never changes which cards are in it.** A card you add
+  stays in the list, so you can add another copy. Nothing new arrives.
+- `suggestionsKey` says when to take it again: a change of theme, text,
+  filter or tab. The crypt scope and "Only vampires that can play my
+  cards" count as on or off only, because their contents grow as cards are
+  added. The sort only reorders. Opening the view again (the **Card
+  suggestions** button, or the Theme suggestions box) and opening another
+  deck take a fresh list.
+- **An empty list is not kept.** Toolbox and Combo suggest nothing until
+  the deck has cards; keeping "nothing" would leave the view empty after
+  the first card. Once they have something, it is kept like any other.
+- The banner says so: "Adding cards does not change this list: open the
+  suggestions again for a fresh one."

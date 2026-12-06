@@ -265,6 +265,16 @@ decisions live outside the screen and that is where the tests go. So:
   snapshot a game it does not run; the host could, and the slot would then
   hold a game the other players are not in. Left alone deliberately.
 - **The table's Load reads a file, not a slot.** The slot list is on the
-  Profile screen. Loading a slot mid-game is reachable by leaving first.
+  Load a game screen. Loading a slot mid-game is reachable by leaving first.
+
+## 11. Moved to Load a game (owner request, 2026-12-06, 0.12.02)
+
+The saved games left Settings → Profile for a main-menu button of their
+own, **Load a game**, whose two tabs are Saved games and Backup
+(`backup-design.md` §5). The menu had been kept short on purpose; the
+owner chose the button. The Profile tab keeps a one-line pointer with an
+**Open it** button, as it does for the decks that moved to the Library,
+and the two messages that named the old place (leaving a game, loading a
+save as a backup) name the new one.
 - **No screenshot or board thumbnail on a row.** The seat list and turn
   number are what tell two saves apart at a glance.

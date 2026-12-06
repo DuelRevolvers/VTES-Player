@@ -1413,7 +1413,7 @@ export class DebugApp {
       const sure = await askConfirm({
         title: "Leave this game?",
         body: kept
-          ? "It is kept in Saved games on your profile — you can pick " +
+          ? "It is kept under Load a game on the main menu — you can pick " +
             "it up from the start of this turn."
           : rewindable
             ? "Anything since your last save is lost."

@@ -601,9 +601,10 @@ describe("the deck builder screen", () => {
   // been copied, and a reserved place for the builder proper.
   const shell = readShell();
 
-  it("has a Deck Builder button on the main menu", () => {
-    expect(shell).toContain(`id="m-decks"`);
-    expect(shell).toContain("Deck Builder");
+  it("has a Library button on the main menu (renamed from Deck Builder, 2026-12-06)", () => {
+    expect(shell).toContain(`<button id="m-decks">Library</button>`);
+    expect(shell).toContain("<h1>Library</h1>");
+    expect(shell).not.toContain(">Deck Builder<");
   });
 
   it("holds the deck library and the importer, and the profile no longer does", () => {

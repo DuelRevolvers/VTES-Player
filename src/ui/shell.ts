@@ -79,9 +79,11 @@ import {
   hiddenCounts,
   PAGE_SIZES,
   resultsMarkup,
+  freezeSuggestions,
   searchCards,
   searchPanelMarkup,
   statusBadge,
+  suggestionsKey,
   traitLine,
 } from "./cardsearch.ts";
 import { MAX_LIBRARY, MIN_CRYPT, MIN_LIBRARY } from "./decks.ts";
@@ -125,15 +127,26 @@ const DECK_TABS: Array<{ id: DeckTab; label: string }> = [
   { id: "search", label: "Card search" },
 ];
 
-type SettingsTab = "profile" | "bots" | "controls" | "backup";
+type SettingsTab = "profile" | "bots" | "controls";
 const SETTINGS_TABS: Array<{ id: SettingsTab; label: string }> = [
   { id: "profile", label: "Profile" },
   { id: "bots", label: "Bots" },
   { id: "controls", label: "Controls" },
-  { id: "backup", label: "Backup" },
 ];
 const isSettingsTab = (t: string | undefined): t is SettingsTab =>
   SETTINGS_TABS.some((s) => s.id === t);
+
+/**
+ * The Load a game screen's tabs (owner request, 2026-12-06): Saved games
+ * moved here off Settings → Profile, and Backup off Settings, so the
+ * things that bring a game or a whole browser back are in one place.
+ */
+type LoadTab = "saves" | "backup";
+const LOAD_TABS: Array<{ id: LoadTab; label: string }> = [
+  { id: "saves", label: "Saved games" },
+  { id: "backup", label: "Backup" },
+];
+const isLoadTab = (t: string | undefined): t is LoadTab => LOAD_TABS.some((s) => s.id === t);
 import { LobbyHost, LobbyPeer } from "../net/lobby.ts";
 import type { HostSession } from "../net/host.ts";
 import { PeerTransport } from "../net/peer.ts";
@@ -268,6 +281,7 @@ type Screen =
   | "lobby"
   | "join"
   | "leaderboard"
+  | "loadgame"
   | "table";
 
 /**
@@ -382,6 +396,7 @@ export class Shell {
   /** Which tab of the Settings screen is showing, and the shortcut on its
    *  Controls tab waiting for a new key. View state. */
   private settingsTab: SettingsTab = "profile";
+  private loadTab: LoadTab = "saves";
   private keyCapturing: KeyAction | null = null;
   /**
    * The page of results, 1-based, and how many fit on one.
@@ -430,11 +445,23 @@ export class Shell {
   private guideStep: number | null = null;
   /**
    * The sort to put back when the theme suggestions view closes. The view
-   * itself is `CardQuery.theme` (deck-builder-design.md §20.1); its cards
-   * are DERIVED on every read (`suggestIds`), never stored, so adding one
-   * to the deck lets the next one in.
+   * itself is `CardQuery.theme` (deck-builder-design.md §20.1).
    */
   private sortBeforeSuggest: SortKey | null = null;
+  /**
+   * THE SUGGESTIONS ARE TAKEN ONCE (owner, 2026-12-06). Until 0.12.02 they
+   * were derived on every read, so adding a suggestion to the deck let the
+   * next one in, and the list never ran out. Now the view shows the first
+   * `THEME_SHOWN` its filters let through when it is OPENED, and adding
+   * cards never changes which cards are in it: a card you add stays, so
+   * you can add another copy, and nothing new arrives.
+   *
+   * `key` is the query with its deck-derived parts reduced to on/off (the
+   * crypt scope widens as vampires are added), so changing a filter,
+   * the theme or the tab takes a fresh list and adding a card does not.
+   * Opening the view again, or opening another deck, clears it.
+   */
+  private suggestFrozen: { key: string; ids: number[] } | null = null;
   /** "Only vampires that can play my cards" (§20.3). Off by default, like the scope. */
   private vampiresToLibrary = false;
   /** Start from scratch was clicked and is asking whether to guide (§9.4). */
@@ -658,6 +685,8 @@ export class Shell {
         return this.joinScreen();
       case "leaderboard":
         return this.leaderboardScreen();
+      case "loadgame":
+        return this.loadGameScreen();
       default:
         return "";
     }
@@ -753,9 +782,7 @@ export class Shell {
         ? this.botNamesPanel()
         : tab === "controls"
           ? `<div class="supported">${controlsPanel(loadSettings().keybinds, this.keyCapturing)}</div>`
-          : tab === "backup"
-            ? this.backupPanel()
-            : this.profileForm();
+          : this.profileForm();
     return `
       <div class="card">
         <div class="row cardhead">
@@ -840,27 +867,50 @@ export class Shell {
           p
             ? `<p class="note dim">
                  Your saved decks and the deck importer are in the
-                 <b>Deck Builder</b> now.
+                 <b>Library</b> now.
                  <button id="p-decks" class="linkish">Open it</button>
                </p>`
             : ""
         }
-        ${p ? this.savedGamesPanel() : ""}
+        ${
+          p
+            ? `<p class="note dim">
+                 Your saved games and backups are under <b>Load a game</b>
+                 on the main menu now.
+                 <button id="p-load" class="linkish">Open it</button>
+               </p>`
+            : ""
+        }
         ${p ? this.cardDatabasePanel() : ""}
       </div>`;
   }
 
   /**
-   * The games this browser is holding (docs/saved-games-design.md).
-   *
-   * On the Profile screen for the reason the deck library is: this is
-   * where the things that are YOURS live, and a saved game is one of them.
-   * It could equally have been a menu entry, and the menu is kept short
-   * on purpose (seven buttons since the Deck Builder and How to Play
-   * joined it) — an entry that is empty for most of a player's first
-   * session is a worse first screen than a section they find when they
-   * have something in it.
+   * The Load a game screen (owner request, 2026-12-06): Saved games and
+   * Backup, in two tabs. Both were in Settings until 0.12.02. The Profile
+   * tab keeps a pointer here, for the reason it keeps one to the Library:
+   * a feature that moved without a sign looks like one that was deleted.
    */
+  private loadGameScreen(): string {
+    const tab = this.loadTab;
+    return `
+      <div class="card">
+        <div class="row cardhead">
+          <h1>Load a game</h1>
+          <button id="lg-back">Back</button>
+        </div>
+        <div class="dbtabs" role="tablist">
+          ${LOAD_TABS.map(
+            (t) =>
+              `<button class="dbtab${tab === t.id ? " on" : ""}" role="tab"
+                       aria-selected="${tab === t.id}" data-ltab="${t.id}">${esc(t.label)}</button>`,
+          ).join("")}
+        </div>
+        <div class="dbbody">${tab === "backup" ? this.backupPanel() : this.savedGamesPanel()}</div>
+      </div>`;
+  }
+
+  /** The games this browser is holding (docs/saved-games-design.md). */
   private savedGamesPanel(): string {
     const saves = loadSaves();
     return `
@@ -971,7 +1021,7 @@ export class Shell {
       this.backupPermission = await filePermission(file, false);
       this.armAutosave();
     }
-    if (this.screen === "menu" || this.screen === "profile") this.paint();
+    if (this.screen === "menu" || this.screen === "loadgame") this.paint();
   }
 
   /** (Re)start the timer from the current setting. Safe to call any time. */
@@ -1031,7 +1081,7 @@ export class Shell {
   }
 
   private onBackupTab(): boolean {
-    return this.screen === "profile" && this.profile !== null && this.settingsTab === "backup";
+    return this.screen === "loadgame" && this.loadTab === "backup";
   }
 
   /**
@@ -1182,7 +1232,7 @@ export class Shell {
     return "";
   }
 
-  /** Settings → Backup. */
+  /** Load a game → Backup. */
   private backupPanel(): string {
     const minutes = loadSettings().autosaveMinutes;
     const file = this.backupFile;
@@ -1265,8 +1315,8 @@ export class Shell {
       if (this.backupFile) void this.restoreFromLinked(this.backupFile);
     });
     this.on("#bk-open", () => {
-      this.settingsTab = "backup";
-      this.go("profile");
+      this.loadTab = "backup";
+      this.go("loadgame");
     });
     this.on("#bk-choose", () => {
       void (async () => {
@@ -1526,7 +1576,7 @@ export class Shell {
     return `
       <div class="card deckbuilder">
         <div class="row cardhead">
-          <h1>Deck Builder</h1>
+          <h1>Library</h1>
           <button id="db-back">Back</button>
         </div>
         <div class="row dbswitches">
@@ -1766,7 +1816,23 @@ export class Shell {
    */
   private withSuggestions(q: CardQuery): CardQuery {
     const ids = this.suggestIds(q);
-    return ids ? { ...q, onlyCards: { ids, keep: THEME_SHOWN } } : q;
+    if (!ids || !this.catalog) {
+      this.suggestFrozen = null;
+      return q;
+    }
+    const key = suggestionsKey(q, this.deckTab);
+    if (this.suggestFrozen?.key !== key) {
+      const frozen = freezeSuggestions(this.catalog.cards, q, ids, THEME_SHOWN);
+      // AN EMPTY LIST IS NOT KEPT: Toolbox and Combo have nothing to
+      // suggest until the deck has cards, and keeping "nothing" would
+      // leave the view empty after the first card went in.
+      if (frozen.length === 0) {
+        this.suggestFrozen = null;
+        return { ...q, onlyCards: { ids: [], keep: THEME_SHOWN } };
+      }
+      this.suggestFrozen = { key, ids: frozen };
+    }
+    return { ...q, onlyCards: { ids: this.suggestFrozen.ids, keep: THEME_SHOWN } };
   }
 
   /** The view's cards, best first, or null when no theme is chosen. */
@@ -1786,6 +1852,8 @@ export class Shell {
   private openSuggest(theme: ThemeId): void {
     const q = this.cardQuery;
     if (!q.theme) this.sortBeforeSuggest = q.sort;
+    // Opening it again is how to get a fresh list.
+    this.suggestFrozen = null;
     if (this.deckTab === "build") this.scopeToCrypt = true;
     this.setCardQuery({ ...q, theme, sort: "suggested" });
   }
@@ -1793,6 +1861,7 @@ export class Shell {
   /** Close it, putting the sort back if it is still the view's. */
   private closeSuggest(): void {
     const q = this.cardQuery;
+    this.suggestFrozen = null;
     if (!q.theme) return;
     this.setCardQuery({
       ...q,
@@ -1867,7 +1936,8 @@ export class Shell {
             }, most played in winning decks first`;
     const why =
       found > 0
-        ? `The first ${THEME_SHOWN} your filters let through, not counting cards already in your deck.`
+        ? `The first ${THEME_SHOWN} your filters let through, not counting cards already in your deck. ` +
+          "Adding cards does not change this list: open the suggestions again for a fresh one."
         : source === "withDeck"
           ? this.deckTab === "build"
             ? "Add a few cards to the deck first."
@@ -2883,7 +2953,8 @@ export class Shell {
         <div class="menubuttons">
           <button id="m-host" class="primary">Host a game</button>
           <button id="m-join">Join a game</button>
-          <button id="m-decks">Deck Builder</button>
+          <button id="m-load">Load a game</button>
+          <button id="m-decks">Library</button>
           <button id="m-profile">Settings</button>
           <button id="m-leaderboard">Leaderboard</button>
           <button id="m-help">How to Play</button>
@@ -3576,9 +3647,13 @@ export class Shell {
     // to do it — `go` does, for this screen.
     this.on("#m-decks, #p-decks", () => this.go("deckbuilder"));
     this.on("#m-profile", () => this.go("profile"));
+    this.on("#m-load, #p-load", () => {
+      this.loadTab = "saves";
+      this.go("loadgame");
+    });
     this.on("#m-leaderboard", () => this.go("leaderboard"));
     this.wireHelp();
-    this.on("#lb-back, #pback, #join-back, #db-back", () => this.go("menu"));
+    this.on("#lb-back, #pback, #join-back, #db-back, #lg-back", () => this.go("menu"));
     // The Tips switch at the top of the Deck Builder (owner, 2026-11-28).
     const tips = this.root.querySelector<HTMLInputElement>("#db-tips");
     tips?.addEventListener("change", () => {
@@ -3751,6 +3826,12 @@ export class Shell {
       if (!isSettingsTab(tab)) return;
       this.settingsTab = tab;
       this.keyCapturing = null;
+      this.paint();
+    });
+    this.on("[data-ltab]", (el) => {
+      const tab = el.dataset["ltab"];
+      if (!isLoadTab(tab)) return;
+      this.loadTab = tab;
       this.paint();
     });
     wireControls(
