@@ -21,7 +21,21 @@ import { chatProblem, onChat } from "./chat.ts";
 import { DevServerSink, GameLog } from "./gamelog.ts";
 import { downloadSave, readSaveFile } from "./history.ts";
 import { autoSave, loadSaves, saveAs } from "./savedgames.ts";
-import { showSaved } from "./notice.ts";
+import { showNotice, showSaved } from "./notice.ts";
+import { alertFor, alertMessage, playAlertTone, startTitleBlink } from "./alert.ts";
+import { guardNow, type GuardKeep } from "./misclick.ts";
+import { stageWindowKey } from "./stagewindow.ts";
+import { livePlan, nudgePlan, runPlan, transfersLeft, type TransferPlan } from "./transferplan.ts";
+import { catchUp, sceneMs, type Playback, type Scene } from "./playback.ts";
+import {
+  endMotion,
+  flowsBetween,
+  flowValues,
+  motionAllowed,
+  playFlows,
+  playMoves,
+  snapshotCards,
+} from "./motion.ts";
 import { DEFAULT_CHAT_COLOR } from "./profile.ts";
 import type { FinishedView, ModerationView, SeatFace } from "./render.ts";
 import { DEFAULT_EMOJI_CATEGORY } from "./render.ts";
@@ -31,6 +45,7 @@ import {
   orderHand,
   playsByCard,
   render,
+  sceneBannerMarkup,
   stillOffered,
 } from "./render.ts";
 import type { UiSettings } from "./settings.ts";
@@ -45,8 +60,31 @@ import {
   wireControls,
   type KeyAction,
 } from "./keybinds.ts";
-import type { GameTransport } from "./transport.ts";
+import type { RewindView } from "./rewindask.ts";
+import { rewindBanner, runRewind } from "./rewindask.ts";
+import type { GameTransport, RewindKind } from "./transport.ts";
 import { LocalTransport } from "./transport.ts";
+
+/**
+ * Undo asks the table (docs/meialua-ideas-design.md §2.1), as the table
+ * sees it. The shell builds one from the host's session or the guest's
+ * transport; a private table has none, and rewinds at once as it always
+ * has.
+ */
+export interface TableRewind {
+  /** Another player is seated here: the rewind buttons ask, and Load and
+   *  the debug switch are hidden. */
+  shared(): boolean;
+  /** The open request as this client sees it, or null. */
+  view(): RewindView | null;
+  /** The host asks the table. Absent at a guest's table. */
+  ask?(kind: RewindKind): void;
+  /** A seated guest answers. Absent at the host's. */
+  answer?(accept: boolean): void;
+  /** Repaint when the request changes but the game does not — an answer
+   *  arriving at the host. */
+  onChanged?(cb: () => void): () => void;
+}
 
 /**
  * Who is at this table, as far as the SCREEN is concerned.
@@ -121,6 +159,8 @@ export interface TableIdentity {
    * so this does nothing there even when set.
    */
   autosave?: boolean;
+  /** Undo asks the table, when other players are here. See `TableRewind`. */
+  rewind?: TableRewind;
 }
 
 /** The decision on the table, or none. Named because `waitingFor` reads
@@ -219,7 +259,10 @@ export class DebugApp {
     // Preferences are stored by this client but ENFORCED by the authority,
     // so hand them to the transport rather than acting on them here.
     if (this.transport instanceof LocalTransport) {
-      this.transport.setOmniscient(this.settings.omniscient);
+      // Never while anybody else is seated: it would show the host their
+      // hands (§2.1). The session turns it off when a player sits down
+      // later; this covers a table built after they already had.
+      this.transport.setOmniscient(this.settings.omniscient && !this.shared());
       // One human here means the view is masked to THEM, not to whoever is
       // being asked — so their hand stays readable while a bot thinks.
       this.transport.setLocalSeat(this.table.localSeat ?? null);
@@ -267,7 +310,24 @@ export class DebugApp {
     // A chat line changes nothing about the GAME, so it arrives on its own
     // channel and has to ask for its own repaint.
     if (this.table.say) onChat(() => this.paint());
+    // Nor does an answer to the host's request to rewind.
+    this.table.rewind?.onChanged?.(() => this.paint());
     this.paint();
+  }
+
+  /** Another player is seated at this table (§2.1). */
+  private shared(): boolean {
+    return this.table.rewind?.shared() ?? false;
+  }
+
+  /** A rewind button: ask the table when it is shared, rewind at once when
+   *  it is not — hotseat and bot games keep their instant rewind. */
+  private rewindOrAsk(kind: RewindKind): void {
+    const history = this.transport.history;
+    if (!history) return;
+    const ask = this.table.rewind?.ask;
+    if (this.shared() && ask) ask(kind);
+    else void runRewind(history, kind);
   }
 
   /**
@@ -510,6 +570,33 @@ export class DebugApp {
     const state = this.transport.view();
     this.pruneSelection(dp, state);
     this.pruneAlloc(dp);
+    // A Minimize belongs to one window (§3.10): forget it once the stack
+    // would open another, or none.
+    if (this.stageWindowMin !== stageWindowKey(state)) this.stageWindowMin = null;
+    const guard = guardNow(this.guardKeep, dp, Date.now(), this.settings.misclickGuard);
+    this.guardKeep = guard.keep;
+    // EVENT PLAYBACK (§3.2): queue the scenes since the last paint. With
+    // the switch off the count still moves, so turning it on later never
+    // replays the past.
+    this.playback = catchUp(this.playback, state);
+    if (!this.settings.showEvents) this.playback.queue = [];
+    // CARD MOVEMENT (§3.5): where every card was, before the markup that
+    // holds them is thrown away. Any slide still running ends here.
+    endMotion();
+    const moving = motionAllowed(this.settings.motion);
+    const cardsBefore = moving ? snapshotCards(this.root) : null;
+    // BLOOD AND POOL FLOW (§3.6): from the difference between this view and
+    // the last one. The values are kept with the switch off too, so turning
+    // it on never shows a stale change.
+    const valuesNow = flowValues(state);
+    const flows = flowsBetween(this.flowBefore, valuesNow);
+    this.flowBefore = valuesNow;
+    // A spread stack (§3.4) closes again at the next decision.
+    const seq = dp?.seq ?? -1;
+    if (seq !== this.spreadSeq) {
+      this.spreadSeq = seq;
+      this.spreadStacks.clear();
+    }
     this.root.innerHTML = render({
       state,
       dp,
@@ -517,6 +604,8 @@ export class DebugApp {
       canUndo: this.transport.history?.canUndo() ?? false,
       canRewind: this.transport.history !== null,
       omniscient: this.transport instanceof LocalTransport && this.transport.isOmniscient,
+      shared: this.shared(),
+      rewind: this.rewindBannerNow(state),
       selectedCard: this.selectedCard,
       playNarrow: this.playNarrow,
       handOrder: this.handOrder[this.handSeat() ?? ""] ?? [],
@@ -572,14 +661,229 @@ export class DebugApp {
       emojiOpen: this.emojiOpen,
       emojiCategory: this.emojiCategory,
       moderation: this.modOpen ? (this.table.moderate?.() ?? null) : null,
+      alerts: this.settings.alerts,
+      alertSound: this.settings.alertSound,
+      misclickGuard: this.settings.misclickGuard,
+      guard: guard.remainingMs > 0 ? guard : null,
+      stageWindows: this.settings.stageWindows,
+      stageWindowMin: this.stageWindowMin,
+      transferPlan: this.transferPlan,
+      showEvents: this.settings.showEvents,
+      waitForEvents: this.settings.waitForEvents,
+      holdDecision: this.settings.waitForEvents && this.playback.queue.length > 0,
+      spreadStacks: [...this.spreadStacks],
+      motion: this.settings.motion,
+      glow: this.settings.glow,
+      matOpen: this.matOpen,
     });
     this.wire();
+    this.drawScene();
     this.numberOptions();
     this.restoreScroll();
-    // Keep the event log pinned to the newest entry.
+    // Keep the event log pinned to the newest entry, unless the reader had
+    // scrolled up (see `saveScroll`).
     const log = this.root.querySelector("#events");
-    if (log) log.scrollTop = log.scrollHeight;
+    if (log) log.scrollTop = this.logPinned ? log.scrollHeight : this.logTop;
+    // After the scroll is back, so a card is measured where it is drawn.
+    if (cardsBefore) playMoves(this.root, cardsBefore);
+    if (moving) playFlows(this.root, flows);
     this.startPassClock();
+    this.startRewindClock();
+    this.armGuardRelease(guard.remainingMs);
+    this.alertIfNew(dp, state);
+  }
+
+  /** The window this client minimized (§3.10, `stageWindowKey`), or null.
+   *  This client's alone: no message, nothing saved. Forgotten by the first
+   *  paint whose stack would open a different window, or none, so the
+   *  next combat or vote opens full size. */
+  private stageWindowMin: string | null = null;
+
+  /** What the table has seen of the log and the scenes still to play
+   *  (§3.2). Null until the first paint, which queues nothing. */
+  private playback: Playback | null = null;
+  /** The timer showing the scene at the head of the queue, and which scene
+   *  it is for: a repaint draws the banner again but must not restart the
+   *  scene's time, or a busy table would never move past it. */
+  private sceneTimer: ReturnType<typeof setTimeout> | null = null;
+  private sceneTimerFor: Scene | null = null;
+
+  /** Fill the banner with the scene at the head of the queue, without
+   *  repainting the table, and time it. */
+  private drawScene(): void {
+    const el = this.root.querySelector<HTMLDivElement>("#playback");
+    const queue = this.playback?.queue ?? [];
+    const scene = queue[0];
+    if (!scene) {
+      if (this.sceneTimer !== null) clearTimeout(this.sceneTimer);
+      this.sceneTimer = null;
+      this.sceneTimerFor = null;
+      if (el) el.hidden = true;
+      return;
+    }
+    if (el) {
+      el.innerHTML = sceneBannerMarkup(scene, queue.length - 1);
+      el.hidden = false;
+      el.querySelector("#pb-continue")?.addEventListener("click", () => this.skipScenes());
+    }
+    if (this.sceneTimerFor === scene) return;
+    if (this.sceneTimer !== null) clearTimeout(this.sceneTimer);
+    this.sceneTimerFor = scene;
+    this.sceneTimer = setTimeout(() => {
+      this.sceneTimer = null;
+      this.sceneTimerFor = null;
+      this.playback?.queue.shift();
+      this.afterScenes();
+    }, sceneMs(scene, queue.length - 1));
+  }
+
+  /** Continue: skip to the end of the queue. */
+  private skipScenes(): void {
+    if (this.playback) this.playback.queue = [];
+    this.afterScenes();
+  }
+
+  /** Show the next scene, or, once the queue is empty and the decision was
+   *  being held for it, repaint so the buttons appear. */
+  private afterScenes(): void {
+    if ((this.playback?.queue.length ?? 0) === 0 && this.settings.waitForEvents) this.paint();
+    else this.drawScene();
+  }
+
+  /** Whose area is open full width (§3.9), or null. View state. */
+  private matOpen: string | null = null;
+
+  /** The amounts at the last paint (§3.6), or null before the first. */
+  private flowBefore: Map<string, number> | null = null;
+
+  /** Stacks of copies the player clicked open (§3.4), by first copy, and
+   *  the decision they were opened on. View state only. */
+  private readonly spreadStacks = new Set<string>();
+  private spreadSeq = -1;
+
+  /** The transfer plan being made (§4.2), or null. View state: nothing
+   *  reaches the engine until Confirm sends its steps one by one. */
+  private transferPlan: TransferPlan | null = null;
+
+  /** Send the plan's steps, one `choose()` each, and say where it stopped
+   *  if a step had stopped being offered. */
+  private confirmPlan(): void {
+    const plan = livePlan(this.transferPlan, this.transport.decision());
+    this.transferPlan = null;
+    if (!plan || this.isThinking()) {
+      this.paint();
+      return;
+    }
+    this.setBusy(true);
+    void runPlan(plan.steps, plan.seat, this.transport)
+      .then((r) => {
+        if (r.stopped !== null) {
+          const name = this.transport
+            .view()
+            .seats.flatMap((s) => s.uncontrolled)
+            .find((u) => r.stopped?.endsWith(`:${u.card.id}`))?.card.name;
+          showNotice(
+            `Sent ${r.sent} of ${plan.steps.length} transfers. Stopped at ${
+              name ?? r.stopped
+            }: that transfer is no longer offered.`,
+          );
+        }
+      })
+      .catch((err: unknown) => {
+        alert(`Rejected a planned transfer:\n\n${(err as Error).message}`);
+        this.paint();
+      })
+      .finally(() => this.setBusy(false));
+  }
+
+  /** When the misclick guard on the decision on screen started (§4.3).
+   *  Kept across repaints, like scroll, so a repaint never restarts it. */
+  private guardKeep: GuardKeep | null = null;
+  private guardTimer: ReturnType<typeof setTimeout> | null = null;
+
+  /**
+   * Hand the held button back when the guard runs out.
+   *
+   * IT DOES NOT REPAINT, for the pass clock's reason: a repaint throws
+   * away a drag in progress and the open panels, and nothing about the
+   * table changed. It touches only the buttons the guard marked, and
+   * leaves them disabled if a submit is in flight.
+   */
+  private armGuardRelease(remainingMs: number): void {
+    if (this.guardTimer !== null) clearTimeout(this.guardTimer);
+    this.guardTimer = null;
+    if (remainingMs <= 0) return;
+    this.guardTimer = setTimeout(() => {
+      this.guardTimer = null;
+      for (const btn of Array.from(
+        this.root.querySelectorAll<HTMLButtonElement>("#decision button[data-guard]"),
+      )) {
+        delete btn.dataset["guard"];
+        btn.disabled = this.busy;
+        btn.querySelector(".guardbar")?.remove();
+      }
+    }, remainingMs);
+  }
+
+  /**
+   * The seq of the last decision this client could answer, for §5.1's
+   * alerts. NULL UNTIL THE FIRST PAINT: the decision on the table when the
+   * screen opens is one the player is already looking at. After that it
+   * is -1 while nothing of theirs has come yet.
+   */
+  private alertSeq: number | null = null;
+
+  /**
+   * Tell the player the table is waiting for them, if a NEW decision has
+   * come to this client (docs/meialua-ideas-design.md §5.1).
+   *
+   * "This client may answer it" is the same test the decision bar uses:
+   * not a bot's pause and not a remote player's seat. A peer is sent no
+   * decision that is not theirs, and a spectator none at all, so neither
+   * needs a rule of its own here.
+   */
+  private alertIfNew(dp: LegalDecision, state: GameState): void {
+    const mine = dp && !this.isThinking() && this.waitingFor(dp) === null ? dp : null;
+    const turn = state.frames.find((f) => f.kind === "turn");
+    const kinds = alertFor(this.alertSeq, mine, typeof document !== "undefined" && document.hidden, {
+      turnSeat: turn && turn.kind === "turn" ? turn.seat : null,
+      alerts: this.settings.alerts,
+      sound: this.settings.alertSound,
+    });
+    if (mine) this.alertSeq = mine.seq;
+    else if (this.alertSeq === null) this.alertSeq = -1;
+    if (kinds.includes("notice") && mine) showNotice(alertMessage(mine));
+    if (kinds.includes("tone")) playAlertTone();
+    if (kinds.includes("title")) startTitleBlink();
+  }
+
+  private rewindBannerNow(state: GameState) {
+    const view = this.table.rewind?.view() ?? null;
+    return view ? rewindBanner(view, Date.now(), state.eventLog.length) : null;
+  }
+
+  /**
+   * The rewind request's countdown, ticking one text node as the pass
+   * clock's does — never a repaint. Self-stopping when the banner goes.
+   */
+  private rewindTicker: ReturnType<typeof setInterval> | null = null;
+
+  private startRewindClock(): void {
+    if (this.rewindTicker !== null) {
+      clearInterval(this.rewindTicker);
+      this.rewindTicker = null;
+    }
+    if (!this.table.rewind?.view()) return;
+    this.rewindTicker = setInterval(() => {
+      const digits = this.root.querySelector<HTMLElement>("#rewindclock b");
+      const view = this.table.rewind?.view() ?? null;
+      if (!digits || !view) {
+        if (this.rewindTicker !== null) clearInterval(this.rewindTicker);
+        this.rewindTicker = null;
+        return;
+      }
+      digits.textContent = `${Math.max(0, Math.ceil((view.expiresAt - Date.now()) / 1000))}s`;
+    }, 250);
   }
 
   /**
@@ -651,7 +955,21 @@ export class DebugApp {
       const el = this.root.querySelector<HTMLElement>(`#${id}`);
       if (el) this.scrollTops[id] = { top: el.scrollTop, left: el.scrollLeft };
     }
+    // THE LOG KEEPS ITS PLACE while you are scrolled up to read it (§7.2).
+    // It used to be pinned to the newest line on every repaint, so a bot's
+    // move threw a reader back to the bottom. Pinned only when it was
+    // already at the bottom, within a few pixels.
+    const log = this.root.querySelector<HTMLElement>("#events");
+    if (log) {
+      this.logPinned = log.scrollTop + log.clientHeight >= log.scrollHeight - 8;
+      this.logTop = log.scrollTop;
+    }
   }
+
+  /** Whether the log was at its newest line at the last repaint, and where
+   *  it was scrolled to when it was not. */
+  private logPinned = true;
+  private logTop = 0;
 
   private restoreScroll(): void {
     for (const id of DebugApp.SCROLLED) {
@@ -789,11 +1107,21 @@ export class DebugApp {
    * watched. The decision on the table is that AI's, so the whole screen
    * goes read-only for the length of the pause.
    */
-  /** The action bar's option buttons, in the order they are drawn. */
+  /**
+   * The action bar's option buttons, in the order they are drawn.
+   *
+   * A button the MISCLICK GUARD holds is still in the list (§4.3). The
+   * numbers drawn on the buttons are fixed at paint, and the guard ends
+   * without a repaint, so leaving it out would shift every number by one
+   * the moment it came back — key 1 pressing No block where the button
+   * said Block. And the primary key must still SEE the Pass it would
+   * press, or with one block left it would press the block instead.
+   * `onKey` refuses a disabled target, which is what makes keys wait.
+   */
   private optionButtons(): HTMLButtonElement[] {
     return Array.from(
       this.root.querySelectorAll<HTMLButtonElement>("#decision button.opt[data-opt]"),
-    ).filter((b) => !b.disabled);
+    ).filter((b) => !b.disabled || b.dataset["guard"] !== undefined);
   }
 
   /**
@@ -851,6 +1179,7 @@ export class DebugApp {
   private submit(id: string): void {
     if (this.isThinking()) return;
     this.selectedCard = null;
+    this.transferPlan = null;
     this.setBusy(true);
     void this.transport
       .choose(id)
@@ -1075,6 +1404,9 @@ export class DebugApp {
    * alert have to be got right.
    */
   private submitOption(id: string): void {
+    // Any other answer clears the transfer plan (§4.2): a crypt draw or a
+    // vampire moved out changes what can be planned.
+    this.transferPlan = null;
     // Disable the whole bar while the submission is in flight: over a
     // network the answer does not come back on this tick, and a second
     // click would submit against a stale decision.
@@ -1176,6 +1508,16 @@ export class DebugApp {
   private wire(): void {
     this.wireHand();
     this.wireTable();
+    // MINIMIZE AND RESTORE the window over the table (§3.10). View state
+    // only: neither asks the engine anything.
+    this.root.querySelector("#stagewin-min")?.addEventListener("click", () => {
+      this.stageWindowMin = stageWindowKey(this.transport.view());
+      this.paint();
+    });
+    this.root.querySelector("#stagewin-restore")?.addEventListener("click", () => {
+      this.stageWindowMin = null;
+      this.paint();
+    });
     // Array.from rather than for..of: the project's tsconfig lib list is
     // ["ES2022", "DOM"] without DOM.Iterable, so a NodeList is not iterable.
     for (const btn of Array.from(this.root.querySelectorAll<HTMLButtonElement>("button.opt"))) {
@@ -1205,16 +1547,92 @@ export class DebugApp {
         this.paint();
       });
     }
+    // CARDS YOU CAN PLAY NOW (§4.1). A scan in the row selects its hand
+    // card, exactly as clicking the hand card does, so the menu that opens
+    // is that card's own. It carries `data-rowcard` and no `data-opt`: it
+    // plays nothing, and no key number lands on it.
+    for (const btn of Array.from(this.root.querySelectorAll<HTMLElement>("[data-rowcard]"))) {
+      btn.addEventListener("click", () => {
+        if (this.isThinking()) return;
+        const id = btn.dataset["rowcard"] ?? null;
+        this.selectedCard = this.selectedCard === id ? null : id;
+        this.paint();
+      });
+    }
+    // TRANSFER PLANNING (§4.2). +1 and −1 plan; they carry `data-tplan`
+    // and no `data-opt`, so nothing is sent until Confirm. They sit inside
+    // the vampire's tile, whose own click opens its menu, so the press
+    // stops there.
+    for (const btn of Array.from(this.root.querySelectorAll<HTMLButtonElement>("[data-tplan]"))) {
+      btn.addEventListener("click", (ev) => {
+        ev.stopPropagation();
+        if (this.isThinking()) return;
+        const raw = btn.dataset["tplan"] ?? "";
+        const at = raw.indexOf(":");
+        const dir = raw.slice(0, at) === "1" ? 1 : -1;
+        this.transferPlan = nudgePlan(
+          this.transferPlan,
+          this.transport.decision(),
+          raw.slice(at + 1),
+          dir,
+          transfersLeft(this.transport.view()),
+        );
+        this.paint();
+      });
+    }
+    // A STACK OF COPIES (§3.4) spreads out when clicked. It carries no
+    // option by construction, so this asks the engine nothing.
+    for (const tile of Array.from(this.root.querySelectorAll<HTMLElement>("[data-stack]"))) {
+      tile.addEventListener("click", () => {
+        this.spreadStacks.add(tile.dataset["stack"] ?? "");
+        this.paint();
+      });
+    }
+    // A PLAYER'S AREA, FULL WIDTH (§3.9): their name opens it.
+    for (const el of Array.from(this.root.querySelectorAll<HTMLElement>("[data-matview]"))) {
+      el.addEventListener("click", () => {
+        this.matOpen = el.dataset["matview"] ?? null;
+        this.paint();
+      });
+    }
+    for (const sel of ["#matview-close", "#matview-scrim"]) {
+      this.root.querySelector(sel)?.addEventListener("click", () => {
+        this.matOpen = null;
+        this.paint();
+      });
+    }
+    // THE CARDS A BUTTON NAMES (§3.9) are outlined while it is hovered.
+    for (const btn of Array.from(this.root.querySelectorAll<HTMLElement>("[data-targets]"))) {
+      const ids = (btn.dataset["targets"] ?? "").split(" ").filter(Boolean);
+      const mark = (on: boolean): void => {
+        for (const id of ids) {
+          for (const el of Array.from(this.root.querySelectorAll(`[data-tcard="${CSS.escape(id)}"]`))) {
+            el.classList.toggle("pointed", on);
+          }
+        }
+      };
+      btn.addEventListener("mouseenter", () => mark(true));
+      btn.addEventListener("mouseleave", () => mark(false));
+    }
+    this.root.querySelector("#tplan-confirm")?.addEventListener("click", () => this.confirmPlan());
+    this.root.querySelector("#tplan-clear")?.addEventListener("click", () => {
+      this.transferPlan = null;
+      this.paint();
+    });
     this.wireAlloc();
 
     const history = this.transport.history;
     const on = (sel: string, fn: () => void): void => {
       this.root.querySelector<HTMLButtonElement>(sel)?.addEventListener("click", fn);
     };
+    // A seated guest's answer to the host's request. Wired for every
+    // transport: the buttons exist only where `rewindBanner` drew them.
+    on("#rewind-accept", () => this.table.rewind?.answer?.(true));
+    on("#rewind-refuse", () => this.table.rewind?.answer?.(false));
     if (history) {
-      on("#undo", () => void history.undo(1));
-      on("#undo-action", () => void history.undoToActionStart());
-      on("#restart", () => void history.restart());
+      on("#undo", () => this.rewindOrAsk("undo"));
+      on("#undo-action", () => this.rewindOrAsk("undoAction"));
+      on("#restart", () => this.rewindOrAsk("restart"));
       on("#save", () => {
         // A NAME, because there is more than one slot now. Cancelling is
         // not an error and neither is an empty box — both mean "no, not
@@ -1235,6 +1653,8 @@ export class DebugApp {
         showSaved("This game's file is in your browser's downloads.");
       });
       on("#load", () => {
+        // Hidden while shared; refused too, in case a repaint is behind.
+        if (this.shared()) return;
         const input = document.createElement("input");
         input.type = "file";
         input.accept = "application/json";
@@ -1597,6 +2017,11 @@ export class DebugApp {
           this.settings.keybinds = binds;
           saveSettings(this.settings);
         },
+        setGuard: (on) => {
+          this.settings.misclickGuard = on;
+          saveSettings(this.settings);
+          this.paint();
+        },
       },
     );
     on("#settings-scrim", () => {
@@ -1613,6 +2038,40 @@ export class DebugApp {
       this.paint();
     });
 
+    // The alert switches (§5.1): this client's own preference, so wired
+    // for every transport, like the text size above.
+    const alertSwitch = (sel: string, set: (on: boolean) => void): void => {
+      const box = this.root.querySelector<HTMLInputElement>(sel);
+      box?.addEventListener("change", () => {
+        set(box.checked);
+        saveSettings(this.settings);
+      });
+    };
+    alertSwitch("#alerts", (on) => (this.settings.alerts = on));
+    alertSwitch("#alert-sound", (on) => (this.settings.alertSound = on));
+
+    // Combat and vote windows (§3.10): this client's own, so wired for
+    // every transport, and repainted at once so the window opens or shuts.
+    const windows = this.root.querySelector<HTMLInputElement>("#stage-windows");
+    windows?.addEventListener("change", () => {
+      this.settings.stageWindows = windows.checked;
+      saveSettings(this.settings);
+      this.paint();
+    });
+    // The two event switches (§3.2), this client's own like the windows.
+    const eventSwitch = (sel: string, set: (on: boolean) => void): void => {
+      const box = this.root.querySelector<HTMLInputElement>(sel);
+      box?.addEventListener("change", () => {
+        set(box.checked);
+        saveSettings(this.settings);
+        this.paint();
+      });
+    };
+    eventSwitch("#show-events", (on) => (this.settings.showEvents = on));
+    eventSwitch("#wait-events", (on) => (this.settings.waitForEvents = on));
+    eventSwitch("#motion", (on) => (this.settings.motion = on));
+    eventSwitch("#glow", (on) => (this.settings.glow = on));
+
     if (!(this.transport instanceof LocalTransport)) return;
     const t = this.transport;
 
@@ -1622,7 +2081,9 @@ export class DebugApp {
     omni?.addEventListener("change", () => {
       this.settings.omniscient = omni.checked;
       saveSettings(this.settings);
-      t.setOmniscient(omni.checked);
+      // The switch is not drawn while the game is shared; this is the
+      // second lock, for a click that races a player sitting down.
+      t.setOmniscient(omni.checked && !this.shared());
     });
 
     const setSeat = (seat: string, value: boolean): void => {
@@ -1734,9 +2195,17 @@ export class DebugApp {
     };
   }
 
+  /** A submit is in flight. Kept so the guard's release cannot enable a
+   *  button `setBusy` has disabled. */
+  private busy = false;
+
   private setBusy(busy: boolean): void {
+    this.busy = busy;
     for (const btn of Array.from(this.root.querySelectorAll<HTMLButtonElement>("button.opt"))) {
-      btn.disabled = busy;
+      // A button the misclick guard is holding stays held: the end of a
+      // submit is often the paint of a block question, and enabling
+      // everything here would hand its No block straight back (§4.3).
+      btn.disabled = busy || btn.dataset["guard"] !== undefined;
     }
   }
 }

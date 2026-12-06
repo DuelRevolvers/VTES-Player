@@ -55,12 +55,14 @@ const TRANSFER: LegalOption = {
   kind: "transferToVampire",
   label: "Transfer to U1",
   minion: "u1",
+  transfers: 1,
 };
 const TAKE_BACK: LegalOption = {
   id: "inf:take:u1",
   kind: "transferToPool",
   label: "Take a counter back from U1",
   minion: "u1",
+  transfers: 2,
 };
 
 /** Alice with a half-influenced vampire waiting, and a board unless

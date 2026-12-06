@@ -7,7 +7,7 @@
 import { describe, expect, it } from "vitest";
 import type { GameState, MinionState, PermanentInPlay } from "../../src/engine/index.ts";
 import { VtesEngine } from "../../src/engine/index.ts";
-import { runTrace, testRegistry, threeSeatGame } from "../engine/fixtures.ts";
+import { passCeremony, runTrace, testRegistry, threeSeatGame } from "../engine/fixtures.ts";
 
 function find(state: GameState, id: string): MinionState {
   return state.seats.flatMap((s) => s.minions).find((x) => x.id === id)!;
@@ -94,6 +94,9 @@ describe("Urban Jungle (102085)", () => {
       } as unknown as GameState["frames"][number]);
       const engine = new VtesEngine(state, testRegistry);
       engine.decision(); // drains the quiescent cycle → tally
+      // The after-referendum window always opens now (0.12.06); nobody can
+      // play in it here, so pass it to reach the resolution.
+      passCeremony(engine);
       return state.eventLog
         .filter((e) => e.type === "ReferendumResolved")
         .map((e) => (e.type === "ReferendumResolved" ? e.votesFor - e.votesAgainst : 0))

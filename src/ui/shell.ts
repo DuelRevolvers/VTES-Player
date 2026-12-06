@@ -255,6 +255,7 @@ import {
 import type { SavedGame } from "./history.ts";
 import { readSaveFile } from "./history.ts";
 import { LocalTransport } from "./transport.ts";
+import type { RewindKind } from "./transport.ts";
 
 const esc = (s: string): string =>
   s.replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]!);
@@ -751,7 +752,7 @@ export class Shell {
       tab === "bots"
         ? this.botNamesPanel()
         : tab === "controls"
-          ? `<div class="supported">${controlsPanel(loadSettings().keybinds, this.keyCapturing)}</div>`
+          ? `<div class="supported">${controlsPanel(loadSettings().keybinds, this.keyCapturing, loadSettings().misclickGuard)}</div>`
           : tab === "backup"
             ? this.backupPanel()
             : this.profileForm();
@@ -3748,6 +3749,7 @@ export class Shell {
       {
         get: () => loadSettings().keybinds,
         set: (binds) => saveSettings({ ...loadSettings(), keybinds: binds }),
+        setGuard: (on) => saveSettings({ ...loadSettings(), misclickGuard: on }),
       },
     );
     this.wireDeckBuild();
@@ -5482,6 +5484,27 @@ export class Shell {
       // page cannot disagree — and so a colour change actually reaches
       // the host, which is what stamps it onto the lines (applyChatColor).
       setChatColor: (color: string) => this.applyChatColor(color),
+      // UNDO ASKS THE TABLE (docs/meialua-ideas-design.md §2.1). The host
+      // asks through its session; a guest is told and answers through its
+      // transport. A private table has neither and rewinds at once.
+      ...(transport instanceof PeerTransport
+        ? {
+            rewind: {
+              shared: () => true,
+              view: () => transport.rewindView(),
+              answer: (accept: boolean) => transport.answerRewind(accept),
+            },
+          }
+        : session
+          ? {
+              rewind: {
+                shared: () => session.shared,
+                view: () => session.rewindView(),
+                ask: (kind: RewindKind) => void session.askRewind(kind),
+                onChanged: (cb: () => void) => session.onRewindChanged(cb),
+              },
+            }
+          : {}),
     });
 
     // BEING REMOVED HAS TO BE SAID OUT LOUD, and this has to be wired

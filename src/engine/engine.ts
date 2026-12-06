@@ -64,10 +64,11 @@ import {
   cardRequiresDiscipline,
   defaultHuntStealthRemoved,
   methuselahsInGame,
-  bloodVoteOfferFor,
-  vampireMayVote,
-  vampireMayVoteThatWay,
-  vampireVotes,
+  pollingOptionsFor,
+  referendumPasses,
+  referendumSettled,
+  referendumTally,
+  votesNotCast,
 } from "./derived.ts";
 import { rngInt } from "./rng.ts";
 import type {
@@ -79,7 +80,13 @@ import type {
   PlayContext,
   VoteGrantTo,
 } from "./handlers.ts";
-import { isGehennaCard, isMinionCardPlay, minionCardRedirects } from "./handlers.ts";
+import {
+  deckGatedIndex,
+  isGehennaCard,
+  isMinionCardPlay,
+  minionCardRedirects,
+  type DeckGatedWindow,
+} from "./handlers.ts";
 import type { DecisionPoint, LegalOption, WindowId } from "./options.ts";
 import { passOption } from "./options.ts";
 import type {
@@ -3288,18 +3295,14 @@ export class VtesEngine implements EngineOps {
    *  (like action resolution). */
   private resolveReferendum(rf: ReferendumFrame): void {
     if (rf.margin === undefined) {
-      let f = 0;
-      let a = 0;
-      for (const v of rf.votes) {
-        if (v.inFavor) f += v.count;
-        else a += v.count;
-      }
-      // Votes nobody owns (Urban Jungle, National Guard Support's
-      // counters): counted in the tally rather than cast by a seat, so
-      // nothing that reads or redirects a ballot can touch them.
-      const unowned = this.unownedVotes(rf);
-      f += unowned.for;
-      a += unowned.against;
+      // THE tally (`referendumTally`): the votes cast, plus the votes
+      // nobody owns (Urban Jungle, National Guard Support's counters),
+      // counted here rather than cast by a seat, so nothing that reads or
+      // redirects a ballot can touch them. The referendum window reads the
+      // same function (docs/meialua-ideas-design.md §3.11).
+      const tally = referendumTally(this.state, rf);
+      const f = tally.for;
+      const a = tally.against;
       // "Any vampire casting votes or ballots AGAINST this referendum
       // burns N blood WHEN THE RESULTS ARE TALLIED" (Cheval de Bataille).
       // Charged HERE rather than at each cast, because the card reaches
@@ -3321,7 +3324,7 @@ export class VtesEngine implements EngineOps {
       rf.margin = f - a;
       // Yoruba Shrine forces a FAILURE — the referendum still resolves, so
       // a title-granting card still burns (p. 27); not a cancellation.
-      rf.passed = !rf.forcedFail && f > a;
+      rf.passed = referendumPasses(rf, tally);
     }
     // "Only usable after resolution of a political action whose referendum
     // PASSED" — an impulse before the frame leaves the stack, offered only
@@ -3329,17 +3332,16 @@ export class VtesEngine implements EngineOps {
     // opens on a FAIL as well since wave 110 ("only usable when a
     // referendum fails", Political Backlash), so every card played here
     // checks `passed` itself (docs/referendum-outcomes-design.md §4.4). A
-    // cancelled referendum never reaches this function. The step is set
-    // BEFORE the probe: each card's usable rule asserts it is in this
-    // window, so asking first would always answer "nobody".
+    // cancelled referendum never reaches this function.
+    //
+    // ALWAYS OPENED (shape A, docs/meialua-ideas-design.md §2.2). It used
+    // to open only when some seat could play in it, so a window that opened
+    // with nothing in play to explain it told the table that somebody held
+    // a card for it. Measured at about one pass per player per game.
     if (rf.step !== "afterResolution") {
-      const previous = rf.step;
       rf.step = "afterResolution";
-      if (this.anyAfterReferendumPlay()) {
-        cycleRewind(rf.cycle);
-        return;
-      }
-      rf.step = previous;
+      cycleRewind(rf.cycle);
+      return;
     }
     const votesFor = rf.votesFor ?? 0;
     const votesAgainst = rf.votesAgainst ?? 0;
@@ -3702,234 +3704,57 @@ export class VtesEngine implements EngineOps {
    *  whole game to observe it would be a test about the fixture. Reading
    *  it changes nothing, so exposing it costs no invariant — the same
    *  argument that made `HeuristicAgent.score` public. */
-  /** Votes that belong to no Methuselah. "Blood hunt referendums get an
-   *  additional N votes AGAINST the referendum" (Urban Jungle), and "each
-   *  counter represents a vote in favor of burning the card" (National
-   *  Guard Support). ONE helper for the tally and `referendumDecided`:
-   *  until wave 121 only the tally counted Urban Jungle's votes, so a blood
-   *  hunt could be called settled while those votes still decided it.
-   *  docs/keepers-of-tradition-design.md §4.2 */
-  private unownedVotes(rf: ReferendumFrame): { for: number; against: number } {
-    return {
-      for: rf.unownedVotesFor ?? 0,
-      against: rf.variant === "bloodHunt" ? this.tableStatic("bloodHuntVotesAgainst") : 0,
-    };
+  /** The tally, the votes still to come and the settle test are ONE count
+   *  each, in `derived.ts` (`referendumTally`, `votesNotCast`,
+   *  `referendumSettled`), shared with the referendum window
+   *  (docs/meialua-ideas-design.md §3.11). The votes nobody owns (Urban
+   *  Jungle, National Guard Support) are inside the tally, so a blood hunt
+   *  is never called settled while those votes still decide it
+   *  (docs/keepers-of-tradition-design.md §4.2). */
+  /** `viewer` is the seat the flag is stamped for: its own hand is read
+   *  as it is. Every other seat's card vote is judged without its hand
+   *  (`cardVotesNotCast`), because the flag reaches remote voters and bots
+   *  (owner, question 16, December 5, 2026; docs/meialua-ideas-design.md
+   *  §12, docs/meialua-comparison-design.md §7.6). */
+  public referendumDecided(rf: ReferendumFrame, viewer?: SeatId): "pass" | "fail" | null {
+    const seen = votesNotCast(this.state, rf, () => false);
+    const cards = this.cardVotesNotCast(rf, viewer);
+    return referendumSettled(referendumTally(this.state, rf), {
+      for: seen.for + cards,
+      against: seen.against + cards,
+    });
   }
 
-  public referendumDecided(rf: ReferendumFrame): "pass" | "fail" | null {
-    const unowned = this.unownedVotes(rf);
-    let votesFor = unowned.for;
-    let votesAgainst = unowned.against;
-    for (const v of rf.votes) {
-      if (v.inFavor) votesFor += v.count;
-      else votesAgainst += v.count;
-    }
-    let couldSupport = 0;
-    let couldOppose = 0;
+  /** The votes from political action cards in hand that could still come
+   *  (p. 28: "no more than 1 vote from political action cards", one per
+   *  seat, either way). A seat counts when it has not spent that vote, has
+   *  a card in hand (hand size is public), and its hand OR library holds a
+   *  political action card by name, like `seatCouldPlayIn`: that says
+   *  something about a deck, never about a hand. The caller's calling-card
+   *  vote spends the same allowance and `votesNotCast` already counts it,
+   *  so the caller is skipped while it stands. */
+  private cardVotesNotCast(rf: ReferendumFrame, viewer?: SeatId): number {
+    let n = 0;
     for (const s of this.state.seats) {
-      if (s.ousted) continue;
-      /** Per SOURCE, because a flexible source is one vote block that
-       *  could land on either side — not two separate blocks. */
-      const bySource = new Map<string, { for: number; against: number }>();
-      for (const o of this.pollingOptions(rf, s.id)) {
-        if (o.kind !== "castVote") continue;
-        const seen = bySource.get(o.source) ?? { for: 0, against: 0 };
-        if (o.inFavor) seen.for = Math.max(seen.for, o.count);
-        else seen.against = Math.max(seen.against, o.count);
-        bySource.set(o.source, seen);
-      }
-      for (const seen of bySource.values()) {
-        couldSupport += seen.for;
-        couldOppose += seen.against;
-      }
+      if (s.ousted || s.hand.length === 0) continue;
+      if (rf.usedSources.includes(`cardvote:${s.id}`)) continue;
+      if (rf.variant === "political" && s.id === rf.caller) continue;
+      const could = s.id === viewer ? s.hand : [...s.hand, ...s.library];
+      if (could.some((c) => this.isPoliticalActionName(c.name))) n++;
     }
-    if (votesFor > votesAgainst + couldOppose) return "pass";
-    if (votesFor + couldSupport <= votesAgainst) return "fail";
-    return null;
+    return n;
   }
 
-  /** Vote sources available to `seat` right now (p. 28): each unused
-   *  ready titled vampire (locked is fine), the Edge, the calling card
-   *  (caller only), and one political action card from hand — at most
-   *  one card vote per Methuselah per referendum. */
+  /** A hand card's answer to "is this a political action?", for
+   *  `pollingOptionsFor`, which offers burning one for a vote. */
+  private readonly isPoliticalActionName = (name: string): boolean =>
+    !!this.registry[name]?.isPoliticalAction;
+
+  /** Vote sources available to `seat` right now (p. 28). The enumeration
+   *  lives in `derived.ts` (`pollingOptionsFor`) so the referendum window
+   *  walks the same one (docs/meialua-ideas-design.md §3.11). */
   private pollingOptions(rf: ReferendumFrame, seat: SeatId): LegalOption[] {
-    const options: LegalOption[] = [];
-    // "Vampires must burn 1 blood to cast votes AGAINST referendums called
-    // by Alexander Silverson" — a toll carried by the CALLING minion, paid
-    // by each voter. The block-tax shape one frame over: it gates the
-    // option as well as being charged (docs/crypt-wave-6.md §2).
-    const caller = rf.callingMinion ? findMinion(this.state, rf.callingMinion) : null;
-    const againstToll =
-      caller?.attached.reduce((n, p) => n + (p.statics.voteTollAgainst?.blood ?? 0), 0) ?? 0;
-    /** `voter` is the vampire casting, when the source is one — a toll is
-     *  paid in BLOOD, so only a minion can pay it, and a card or Edge vote
-     *  is untolled by construction. Once the voter has cast, its votes are
-     *  one group (p. 28): only its direction is offered, less what it has
-     *  already cast from this source. */
-    const both = (
-      source: string,
-      count: number,
-      label: string,
-      voter?: MinionState,
-      bonus?: { for: number; against: number },
-    ): void => {
-      const group = voter ? this.voteGroup(rf, voter.id) : null;
-      for (const inFavor of [true, false]) {
-        if (group && group.inFavor !== null && group.inFavor !== inFavor) continue;
-        // "Troius cannot cast votes or ballots AGAINST blood hunt
-        // referendums" — the direction bar, from the one helper the blood
-        // votes below ask too.
-        if (voter && !vampireMayVoteThatWay(rf, voter, inFavor)) continue;
-        const already = group ? group.castFrom(source) : 0;
-        const n = count + (inFavor ? (bonus?.for ?? 0) : (bonus?.against ?? 0)) - already;
-        if (n <= 0) continue;
-        const toll = !inFavor && voter ? againstToll : 0;
-        // A voter who cannot pay cannot vote that way — the option is not
-        // offered, rather than offered and then failing.
-        if (toll > 0 && voter!.blood < toll) continue;
-        options.push({
-          id: `vote:${source}:${inFavor ? "for" : "against"}`,
-          kind: "castVote",
-          label:
-            `${label}: ${n} vote${n > 1 ? "s" : ""} ${inFavor ? "for" : "against"}` +
-            (toll > 0 ? ` (burn ${toll} blood)` : ""),
-          source,
-          count: n,
-          inFavor,
-          ...(voter ? { minion: voter.id } : {}),
-          ...(toll > 0 ? { toll } : {}),
-        });
-      }
-    };
-    /** A source the card fixed the direction of. No `voter`, so no against
-     *  toll — a card-granted vote is untolled by construction, exactly as
-     *  the untolled branch of `both`. */
-    const oneWay = (source: string, count: number, label: string, inFavor: boolean): void => {
-      if (count <= 0) return;
-      options.push({
-        id: `vote:${source}:${inFavor ? "for" : "against"}`,
-        kind: "castVote",
-        label: `${label}: ${count} vote${count > 1 ? "s" : ""} ${inFavor ? "for" : "against"}`,
-        source,
-        count,
-        inFavor,
-      });
-    };
-    // "Each vampire with a capacity above N can burn blood to gain votes"
-    // (Mob Rule, Rant!). Offered to EVERY Methuselah's vampires, not just
-    // the card player's — and repeatable, so it does not spend a vote
-    // source. docs/referendum-blood-design.md §1
-    // The offer's INDEX rides in the option id. Two cards can each install a
-    // blood-vote offer (Mob Rule and Rant! together), and the same vampire then
-    // qualifies under both — which produced two options with the identical id
-    // `vote:blood:<minion>:for` and broke the unique-id invariant (found by the
-    // fuzz, wave 84). The id is what has to be unique; `source` stays
-    // `blood:<minion>` because it is the BOOKKEEPING key that
-    // `bloodVotesBought` and each offer's `maxBloodPerMinion` are counted
-    // against, and widening it would silently stop those caps matching.
-    // docs/conditional-reactions-design.md §5
-    for (const [offerIndex, offer] of (rf.bloodVoteOffers ?? []).entries()) {
-      for (const m of getSeat(this.state, seat).minions) {
-        if (!bloodVoteOfferFor(rf, offer, m)) continue;
-        // Bought votes are the vampire's own (owner ruling 2026-10-24): every
-        // bar on it bars them, and they go its group's way.
-        // docs/vampire-votes-design.md §4.5
-        if (!vampireMayVote(rf, m)) continue;
-        const direction = this.voteGroup(rf, m.id).inFavor;
-        const n =
-          offer.votesPerBlood +
-          (offer.bigCapacity !== undefined && capacityOf(m) > offer.bigCapacity
-            ? (offer.bigVotesPerBlood ?? 0)
-            : 0);
-        for (const inFavor of [true, false]) {
-          if (direction !== null && direction !== inFavor) continue;
-          if (!vampireMayVoteThatWay(rf, m, inFavor)) continue;
-          options.push({
-            id: `vote:blood:${m.id}:${offerIndex}:${inFavor ? "for" : "against"}`,
-            kind: "castVote",
-            label: `${m.name}: burn 1 blood for ${n} vote${n > 1 ? "s" : ""} ${
-              inFavor ? "for" : "against"
-            }`,
-            source: `blood:${m.id}`,
-            count: n,
-            inFavor,
-            minion: m.id,
-            toll: 1,
-            tollFrom: m.id,
-          });
-        }
-      }
-    }
-    for (const m of getSeat(this.state, seat).minions) {
-      if (!vampireMayVote(rf, m)) continue;
-      // THE count — the abstain cards and the forced cast read the same one
-      // (docs/vote-changing-design.md §3.1).
-      const { votes, ...bonus } = vampireVotes(this.state, rf, m);
-      if (votes + Math.max(bonus.for, bonus.against) <= 0) continue;
-      both(m.id, votes, `${m.name} (${m.title ?? "titled by a card"})`, m, bonus);
-    }
-    if (this.state.edge === seat && !rf.usedSources.includes("edge")) {
-      // "…burning the Edge is worth 1 ADDITIONAL vote" (Eat the Rich) — the
-      // count is the option's, so the tally reads it without knowing why.
-      // docs/in-this-referendum-design.md §2
-      both("edge", 1 + (rf.edgeVoteBonus ?? 0), "Burn the Edge");
-    }
-    // A Methuselah's card-granted votes ("you get +3 votes", Ventrue
-    // Headquarters): one source per granting card (p. 28, "or other
-    // source"), and per DIRECTION the card printed, each spent on its own.
-    // A vampire's grants are not here — they are in its group above.
-    // docs/vampire-votes-design.md §4.1
-    for (const [cardId, g] of Object.entries(rf.voteGrants)) {
-      if (g.seat !== seat) continue;
-      if (g.any > 0 && !rf.usedSources.includes(`grant:${cardId}`)) {
-        both(`grant:${cardId}`, g.any, g.name);
-      }
-      if (g.for > 0 && !rf.usedSources.includes(`grantFor:${cardId}`)) {
-        oneWay(`grantFor:${cardId}`, g.for, g.name, true);
-      }
-      if (g.against > 0 && !rf.usedSources.includes(`grantAgainst:${cardId}`)) {
-        oneWay(`grantAgainst:${cardId}`, g.against, g.name, false);
-      }
-    }
-    // "Any Camarilla vampire older than that anarch can lock to cancel that
-    // anarch's votes and ballots" (Emissary) — open to every seat, paid by
-    // locking, so only a ready unlocked vampire can take it.
-    for (const offer of rf.cancelVoteOffers ?? []) {
-      const target = findMinion(this.state, offer.target);
-      if (!target || rf.abstaining?.includes(target.id)) continue;
-      for (const m of getSeat(this.state, seat).minions) {
-        if (m.id === target.id || m.kind !== "vampire" || !isReady(m) || m.locked) continue;
-        if (m.sect !== offer.sect) continue;
-        // "Older" is derived capacity, as "younger" is (`blockerMatches`).
-        if (offer.olderOnly && capacityOf(m) <= capacityOf(target)) continue;
-        options.push({
-          id: `cancelvotes:${m.id}:${target.id}`,
-          kind: "cancelVotes",
-          label: `${m.name}: lock to cancel ${target.name}'s votes`,
-          minion: m.id,
-          target: target.id,
-          targetSeat: target.controller,
-        });
-      }
-    }
-    const cardVoteSpent = rf.usedSources.includes(`cardvote:${seat}`);
-    // A blood hunt has no calling card, so no caller vote (p. 35).
-    if (
-      rf.variant === "political" &&
-      seat === rf.caller &&
-      !rf.usedSources.includes("caller") &&
-      !cardVoteSpent
-    ) {
-      both("caller", 1, `${rf.cardName} (calling card)`);
-    }
-    if (!cardVoteSpent) {
-      for (const card of getSeat(this.state, seat).hand) {
-        const h = this.registry[card.name];
-        if (!h?.isPoliticalAction) continue;
-        both(`card:${card.id}`, 1, `Burn ${card.name}`);
-      }
-    }
-    return options;
+    return pollingOptionsFor(this.state, rf, seat, this.isPoliticalActionName);
   }
 
   /** "The same minion cannot play the same action modifier or reaction card
@@ -3966,25 +3791,6 @@ export class VtesEngine implements EngineOps {
           (t) => t === "reaction" || t === "actionModifier",
         ),
     );
-  }
-
-  /** A vampire's votes so far in `rf`: the direction its first cast fixed
-   *  for the whole group (p. 28; null before it casts, unless a card changed
-   *  its votes), and how many it has
-   *  cast from one source. DERIVED from `rf.votes`, so an abstention that
-   *  un-casts them frees the group again. docs/vampire-votes-design.md §4.5 */
-  private voteGroup(
-    rf: ReferendumFrame,
-    minion: MinionId,
-  ): { inFavor: boolean | null; castFrom(source: string): number } {
-    const mine = rf.votes.filter((v) => v.minion === minion);
-    return {
-      // A card that changed this vampire's votes fixed the direction for
-      // votes it has NOT cast yet as well [RTR 19991001] — so it is read
-      // first. docs/vote-changing-design.md §2
-      inFavor: rf.votesChangedTo?.[minion] ?? mine[0]?.inFavor ?? null,
-      castFrom: (source) => mine.filter((v) => v.source === source).reduce((n, v) => n + v.count, 0),
-    };
   }
 
   private combatantReady(minionId: MinionId): boolean {
@@ -10289,34 +10095,51 @@ export class VtesEngine implements EngineOps {
     return false;
   }
 
-  /** Can ANY seat play something in the after-resolution window? The
-   *  window is opened only then — an unconditional impulse after every
-   *  action would be a decision per seat per action for the whole game
-   *  (docs/after-resolution-design.md §3). */
   /**
-   * Does any seat have something to play in this window? Both probes ask
-   * cards in HAND and cards IN PLAY — the ability half was missing, so a
-   * window whose only user was a location (Cappadocian Crypt) would never
-   * have opened. That is the recurring failure of a question asked in two
-   * places where only one learns about a new case, so the two probes now
-   * share one body. docs/blood-locations-design.md §5
+   * Could this seat play something in a DECK-GATED window
+   * (`DeckGatedWindow`: after action resolution, and damage resolution's
+   * cycle)? THE ONE QUESTION both gates ask (docs/meialua-ideas-design.md
+   * §2.2, shape B).
+   *
+   * It used to ask whether a card in HAND was playable now, so a window
+   * that opened with nothing in play to explain it told the whole table
+   * that somebody held a card for it. Now it asks two things nobody can
+   * learn a hand from:
+   *
+   *  - an in-play ability for the window — public, so still asked live
+   *    (the ability half once went missing and Cappadocian Crypt's window
+   *    never opened; docs/blood-locations-design.md §5);
+   *  - whether the hand, the library or a store ("as if from your hand")
+   *    holds a card that can EVER be played there, by name off the static
+   *    index, whatever its conditions. Hand and library together say
+   *    something about a deck, never about a hand. Names only: the library
+   *    is face down even to its owner (p. 14), and a set question has no
+   *    order to read.
+   *
+   * The step must already be set when this is asked, as before: an
+   * ability's usable rule asserts it is in the window.
    */
-  private anyPlayIn(window: WindowId): boolean {
-    return this.state.seats.some(
-      (s) =>
-        !s.ousted &&
-        (this.handlerOptions(s.id, window).length > 0 ||
-          this.abilityOptionsFor(s.id, window).length > 0),
-    );
+  private seatCouldPlayIn(seat: SeatId, window: DeckGatedWindow): boolean {
+    if (this.abilityOptionsFor(seat, window).length > 0) return true;
+    const names = deckGatedIndex(this.registry)[window];
+    if (names.size === 0) return false;
+    const s = getSeat(this.state, seat);
+    if (s.hand.some((c) => names.has(c.name))) return true;
+    if (s.library.some((c) => names.has(c.name))) return true;
+    for (const { entry, owner } of this.allEntries()) {
+      if (owner.seat !== seat) continue;
+      if (!this.registry[entry.card.name]?.storePlay) continue;
+      if ((entry.stored ?? []).some((c) => names.has(c.name))) return true;
+    }
+    return false;
   }
 
-  /** The referendum sibling of `anyAfterResolutionPlay`. */
-  private anyAfterReferendumPlay(): boolean {
-    return this.anyPlayIn("referendum.afterResolution");
-  }
-
+  /** Does the after-resolution window open? For ANY seat that could play
+   *  in it, then every seat is asked, as before. */
   private anyAfterResolutionPlay(): boolean {
-    return this.anyPlayIn("action.afterResolution");
+    return this.state.seats.some(
+      (s) => !s.ousted && this.seatCouldPlayIn(s.id, "action.afterResolution"),
+    );
   }
 
   /** "\<This vampire\> can burn N blood to unlock … after action
@@ -11162,22 +10985,19 @@ export class VtesEngine implements EngineOps {
   /**
    * A successful political action's referendum is coming. First the
    * impulse "if a political action is successful, BEFORE THE REFERENDUM"
-   * (Yawp Court), opened only when some seat can use it — probed with the
-   * step already set, as `openAfterResolution` does. `settle` calls the
-   * referendum when that window closes; with nobody to use it, it is called
-   * now. Returns whether a referendum is coming at all.
+   * (Yawp Court). `settle` calls the referendum when that window closes.
+   * Returns whether a referendum is coming at all.
    * docs/hand-rush-design.md §5.3
+   *
+   * ALWAYS OPENED (shape A, docs/meialua-ideas-design.md §2.2): opening it
+   * only when some seat could use it told the table that somebody held a
+   * card for it. Measured at about one pass per player per game.
    */
   private beginReferendum(af: ActionFrame): boolean {
     if (!this.referendumSourceOf(af)) return false;
-    const previous = af.step;
     af.step = "beforeReferendum";
-    if (this.anyPlayIn("action.beforeReferendum")) {
-      cycleRewind(af.cycle);
-      return true;
-    }
-    af.step = previous;
-    return this.callReferendum(af);
+    cycleRewind(af.cycle);
+    return true;
   }
 
   /**
@@ -11374,7 +11194,7 @@ export class VtesEngine implements EngineOps {
         // toll into a referendum it cannot affect. Derived on every read
         // rather than stored: a referendum stops being decided the moment
         // somebody grants votes (docs/ai-vote-economy-design.md).
-        const decided = this.referendumDecided(top);
+        const decided = this.referendumDecided(top, seat);
         return this.dp(seat, "referendum.polling", [
           passOption("Done voting"),
           ...this.pollingOptions(top, seat).map((o) =>
@@ -11730,6 +11550,7 @@ export class VtesEngine implements EngineOps {
           label: `Move 1 pool onto ${u.card.name} (1 transfer)`,
           minion: u.card.id,
           playableCards: this.playableFromHand(seat, u.card),
+          transfers: 1,
         });
       }
       if (!barred && tf.transfersLeft >= 2 && u.counters >= 1) {
@@ -11738,6 +11559,7 @@ export class VtesEngine implements EngineOps {
           kind: "transferToPool",
           label: `Take 1 counter back from ${u.card.name} (2 transfers)`,
           minion: u.card.id,
+          transfers: 2,
         });
       }
       if (
@@ -12536,19 +12358,20 @@ export class VtesEngine implements EngineOps {
         // first (p. 31).
         //
         // RECORDED DEVIATION: the cycle carries the victim's seat plus
-        // only those other seats that actually HAVE something to play
-        // here, where beforeRange/beforeStrikes/endOfRound ask every seat
+        // only those other seats that COULD play something here, where
+        // beforeRange/beforeStrikes/endOfRound ask every seat
         // unconditionally. Damage resolution runs once per pending damage
         // item — several times a round — so cycling four seats through an
         // empty window each time multiplies decisions with no content and
-        // no outcome. No behaviour changes for a seat that could act.
-        // See docs/outside-combat-design.md §2.
+        // no outcome. See docs/outside-combat-design.md §2.
+        //
+        // "Could" is the deck-gated question (shape B,
+        // docs/meialua-ideas-design.md §2.2): an in-play ability, or a
+        // hand, library or store holding a prevention card at all. Asking
+        // whether the HAND held a playable one told the table so.
         if (!cf.damageCycle || cf.damageCycleLen !== cf.pendingDamage.length) {
           const order = sequencingOrder(this.state, victimSeat, []).filter(
-            (s) =>
-              s === victimSeat ||
-              this.handlerOptions(s, "combat.damageResolution").length > 0 ||
-              this.abilityOptionsFor(s, "combat.damageResolution").length > 0,
+            (s) => s === victimSeat || this.seatCouldPlayIn(s, "combat.damageResolution"),
           );
           cf.damageCycle = newCycle(order);
           cf.damageCycleLen = cf.pendingDamage.length;
@@ -15004,25 +14827,6 @@ export class VtesEngine implements EngineOps {
       return;
     }
     this.handler(frame.cardName).applyChoice?.(frame, option, this);
-  }
-}
-
-/**
- * The §9.4 policy layer, outside the engine core: advance to the next
- * decision the seat actually wants to see. With the per-seat toggle off
- * (the default, per owner decision) this returns every decision point.
- */
-export function nextDecision(engine: VtesEngine): DecisionPoint | null {
-  for (;;) {
-    const dp = engine.decision();
-    if (!dp) return null;
-    const seat = getSeat(engine.state, dp.seat);
-    const only = dp.options.length === 1 ? dp.options[0] : undefined;
-    if (seat.autoPassWhenOnlyPass && only && only.kind === "pass") {
-      engine.choose(only.id);
-      continue;
-    }
-    return dp;
   }
 }
 

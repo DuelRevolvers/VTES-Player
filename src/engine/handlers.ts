@@ -1187,6 +1187,14 @@ export interface CardActionParams {
 
 export interface CardHandler {
   name: string;
+  /** The deck-gated windows (`DeckGatedWindow`) this card can EVER be
+   *  played in from hand or a store, whatever its conditions. The engine
+   *  reads only the index built from it (`deckGatedIndex`) to decide
+   *  whether such a window opens for a seat. `compileSpec` fills it for a
+   *  spec card; a bespoke handler that offers a play in one of these
+   *  windows MUST declare it, or the window never opens for its deck.
+   *  docs/meialua-ideas-design.md §2.2 */
+  deckGatedWindows?: readonly DeckGatedWindow[];
   /** Cost burned from the playing minion. Non-action cards pay when
    *  played, win or lose; action cards pay at resolution, only on
    *  success (p. 27). */
@@ -2147,6 +2155,47 @@ export interface CardHandler {
 }
 
 export type HandlerRegistry = Record<string, CardHandler>;
+
+/**
+ * The windows that open for a seat only when its DECK could hold an answer
+ * (shape B, docs/meialua-ideas-design.md §2.2). Asking "is a card in this
+ * hand playable now?" before opening one told the whole table that somebody
+ * held one; asking "could a card in this hand or library ever be played
+ * here?" says something about a deck, never about a hand. The other two
+ * windows that used to be gated now always open (shape A).
+ */
+export type DeckGatedWindow = "action.afterResolution" | "combat.damageResolution";
+
+export const DECK_GATED_WINDOWS: readonly DeckGatedWindow[] = [
+  "action.afterResolution",
+  "combat.damageResolution",
+];
+
+export function isDeckGatedWindow(w: WindowId): w is DeckGatedWindow {
+  return (DECK_GATED_WINDOWS as readonly WindowId[]).includes(w);
+}
+
+/** Per window, the NAMES of the cards whose handler can ever offer a play
+ *  there from hand or a store, whatever its conditions. Built once per
+ *  registry from `CardHandler.deckGatedWindows`. A name, never an order:
+ *  the library is face down even to its owner (p. 14). */
+export type DeckGatedIndex = Readonly<Record<DeckGatedWindow, ReadonlySet<string>>>;
+
+const deckIndexCache = new WeakMap<HandlerRegistry, DeckGatedIndex>();
+
+export function deckGatedIndex(registry: HandlerRegistry): DeckGatedIndex {
+  const cached = deckIndexCache.get(registry);
+  if (cached) return cached;
+  const index: Record<DeckGatedWindow, Set<string>> = {
+    "action.afterResolution": new Set(),
+    "combat.damageResolution": new Set(),
+  };
+  for (const [name, handler] of Object.entries(registry)) {
+    for (const w of handler.deckGatedWindows ?? []) index[w].add(name);
+  }
+  deckIndexCache.set(registry, index);
+  return index;
+}
 
 /** Helper for handlers: stable, self-describing option ids. */
 /** "Minion Card: any library card that is not a master, or event card"

@@ -144,7 +144,7 @@ ever `.click()`s a button already on screen. The menu's Profile button is
 now **Settings** (tabs Profile / Bots / Controls); the table's Settings
 dialog has General / Controls.
 
-**Green baseline: 361 test files, 4345 tests**, with `npm run typecheck`,
+**Green baseline: 379 test files, 4486 tests**, with `npm run typecheck`,
 `vite build` and `npm run simulate` all clean. If a fresh session sees
 fewer, something regressed.
 
@@ -942,7 +942,10 @@ Each has cost an hour of "why is my card not offered":
   whoever places the fourth counter.
 - **The AI plays with what a player can see** (2026-09-06). Handing an
   agent the real `GameState` is out, permanently. It searches
-  `redactFor(state, seat)` — the same object a remote player receives.
+  `redactFor(state, seat)` — the same cards face up and face down that a
+  remote player receives (reworded by the owner 2026-12-04: a remote
+  player's card IDs are stand-ins and its log is masked, the bots' are
+  not; `stand-in-ids-design.md` §8).
 - **The AI knows its own deck** (2026-09-06): composition, never order.
   The library stays face down even to its owner (p. 14).
 - Five gates were unblocked by the owner and built: the ash heap,
@@ -967,8 +970,16 @@ Each has cost an hour of "why is my card not offered":
   rule.
 - The acting minion may legally unlock mid-action (superior Majesty);
   "locked at announcement" is the real invariant.
-- `combat.damageResolution` and `action.afterResolution` open **only when
-  some seat can actually use them**. Both reversible on the owner's word.
+- **Which windows open is a hidden-information rule** (owner,
+  2026-12-04; `meialua-ideas-design.md` §2.2, 0.12.06).
+  `action.beforeReferendum` and `referendum.afterResolution` ALWAYS
+  open. `action.afterResolution` opens, and `combat.damageResolution`
+  asks a seat, when that seat's in-play abilities, hand OR LIBRARY could
+  hold a card for it (`deckGatedIndex`, names only, never order;
+  `seatCouldPlayIn` is the one question). The engine no longer
+  auto-passes: `LocalTransport` answers a lone pass after 1–3 s of
+  `Math.random`, so speed gives nothing away. Trace tests skip the new
+  all-pass openings through `runTrace`'s `passCeremony`.
 
 ---
 
@@ -1177,7 +1188,35 @@ lobby-rework-2026-09-06, multiplayer, deck-import, fresh-game, game-log,
 futile-options, playtest-2026-09-05, table-ux-2026-09-11, table-ux-2026-09-18,
 table-ux-2026-09-20, pass-timeout, play-menu-steps, pages,
 cockatrice-lessons, meialua-comparison (another VTES table, studied from
-the outside: no licence, so patterns only, never its code).
+the outside: no licence, so patterns only, never its code; **§7 lists
+five hidden-information leaks in multiplayer, all FIXED: §7.1–§7.2 in
+0.12.04, §7.3 in 0.12.05, §7.4 in 0.12.06, §7.6 in 0.12.15 —
+`referendumDecided` judges a rival's card vote by hand OR library, by
+name, never by hand (`cardVotesNotCast`)**), meialua-ideas (a design
+for every idea the comparison recommends, in build order; phase 1 BUILT:
+§2.1 in 0.12.05 — a shared game's rewind asks the table
+(`src/ui/rewindask.ts`, `PROTOCOL_VERSION` 2) and the host's Show all
+hidden cards is forced off; §2.2 in 0.12.06; phase 2 BUILT in
+0.12.07–0.12.14: 3.12 phase bar and 3.1 trackers (`src/ui/steps.ts`),
+3.3 chain (`chain.ts`), 5.1 alert (`alert.ts`), 4.3 misclick guard
+(`misclick.ts`), 4.1 play row (`playrow.ts`), 3.10–3.11 windows
+(`stagewindow.ts`; the uncast-vote count is in `derived.ts`); phase 3
+BUILT in 0.12.16–0.12.24: 4.2 transfer plan (`transferplan.ts`; the
+engine states `transfers` on each transfer option), 3.2 events banner
+(`playback.ts`), 7.2 compact log (`compactlog.ts`), 3.4 stacks
+(`stacks.ts`), 3.5–3.6 motion (`motion.ts`), 3.7 seat badges
+(`seatbadge.ts`), 3.8 glow (`glow.ts`), 3.9 helpers (`pointers.ts`);
+next is phase 4, which waits on §8.1's KRCG question; the owner answered
+all 15 §12 questions 2026-12-04, and asked for §3.10–§3.12, the combat
+and referendum windows and the phase bar), stand-in-ids (built 0.12.04: `src/engine/wire.ts`
+rewrites every card ID a peer is sent and masks the log by a
+`Record<GameEvent["type"], Sight>`, so a NEW EVENT TYPE MUST DECLARE WHO
+SAW ITS CARD; `AliasBook` in `src/net/aliases.ts`; `redactFor` and the
+bots untouched; a peer is sent no command log, `rngState` or
+`knowledge`), hand-play
+(Any card tables: unbuilt cards played by hand; designed, not built;
+the owner answered all five §10 questions 2026-12-04, combat cards and
+any vampire IN; §6 and §7 wait for owner review).
 
 **Archive:** `project-memory-archive-2026-09-07.md`.
 

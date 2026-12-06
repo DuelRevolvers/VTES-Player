@@ -458,7 +458,6 @@ function dealSeat(deck: DeckList, rng: { rngState: number }): SeatState {
     delayedDraws: 0,
     outOfTurnMasterUsed: false,
     permanents: [],
-    autoPassWhenOnlyPass: false,
     // What this player brought: composition, not order. They built the
     // deck, so they know it (owner ruling 2026-09-06); the library itself
     // stays face down, so the ORDER is still hidden from them (p. 14).
@@ -500,7 +499,6 @@ export function buildGame(setup: GameSetup): GameState {
       delayedDraws: 0,
       outOfTurnMasterUsed: false,
       permanents: [],
-      autoPassWhenOnlyPass: false,
     };
   });
 

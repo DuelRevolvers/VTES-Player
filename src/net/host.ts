@@ -17,6 +17,12 @@
  *    hand.
  *  - **Refusing stale answers.** A click made against decision 41 must not
  *    be applied to decision 42.
+ *  - **Stand-in card IDs.** A dealt card's ID is its place in the deck
+ *    list, so every ID a peer is sent is rewritten first, and the event log
+ *    is masked per viewer (`AliasBook`, docs/stand-in-ids-design.md). An
+ *    answer comes back in stand-ins and is mapped to the real option here;
+ *    one that maps to nothing is refused, so a peer cannot test a guessed
+ *    real ID against the engine.
  *
  * Everything else was already true: the engine enumerates every legal
  * option and rejects anything else, so an intent from a peer is validated
@@ -27,9 +33,28 @@ import { HeuristicAgent } from "../ai/heuristic.ts";
 import type { SeatId } from "../engine/index.ts";
 import { addChat } from "../ui/chat.ts";
 import { colorProblem } from "../ui/profile.ts";
+import type { RewindRequest, RewindView } from "../ui/rewindask.ts";
+import {
+  answerRewind,
+  openRewind,
+  REWIND_ASK_MS,
+  refuser,
+  rewindNote,
+  rewinds,
+  rewindVerdict,
+  runRewind,
+} from "../ui/rewindask.ts";
 import { seatSeed } from "../ui/settings.ts";
-import type { LocalTransport } from "../ui/transport.ts";
-import type { ChooseMsg, HelloMsg, HostChannel, PeerMessage } from "./protocol.ts";
+import type { LocalTransport, RewindKind } from "../ui/transport.ts";
+import { AliasBook } from "./aliases.ts";
+import type {
+  ChooseMsg,
+  HelloMsg,
+  HostChannel,
+  HostMessage,
+  PeerMessage,
+  RewindAnswerMsg,
+} from "./protocol.ts";
 import { PROTOCOL_VERSION } from "./protocol.ts";
 
 interface Connected {
@@ -71,10 +96,38 @@ export class HostSession {
    */
   private readonly banned = new Set<SeatId>();
 
+  /** Every stand-in this table has handed out. A reload of the host's page
+   *  starts a new one, and peers then see every card under a new alias. */
+  private readonly aliases = new AliasBook();
+  /**
+   * Each seated peer's open decision, as it was SENT: the decision's `seq`
+   * and the way from each aliased option ID back to the real one. Replaced
+   * on every sync, so it can never answer a decision the peer was not shown.
+   */
+  private readonly answers = new Map<SeatId, { seq: number; real: Map<string, string> }>();
+
+  /**
+   * The rewind the table is being asked about, if any: the request, where
+   * the rewind lands, and the timer at which silence accepts. One at a
+   * time — the buttons are disabled while one is open.
+   */
+  private rewind: {
+    req: RewindRequest;
+    target: { commands: number; events: number };
+    timer: ReturnType<typeof setTimeout>;
+  } | null = null;
+  private nextRewindId = 1;
+  private readonly rewindListeners = new Set<() => void>();
+  /** How long the table has to refuse. A constructor option so the tests
+   *  need not wait 30 seconds. */
+  private readonly rewindAskMs: number;
+
   constructor(
     private readonly transport: LocalTransport,
     humanSeats: readonly SeatId[] = [],
+    opts: { rewindAskMs?: number } = {},
   ) {
+    this.rewindAskMs = opts.rewindAskMs ?? REWIND_ASK_MS;
     this.humanSeats = new Set(humanSeats);
     // One subscription for the whole session: every change — a local
     // click, a peer's intent, an AI seat's move, an auto-pass — reaches
@@ -90,6 +143,160 @@ export class HostSession {
   /** Who is at the table, for a lobby to show. */
   get roster(): Array<{ seat: SeatId; name: string }> {
     return [...this.peers.values()].map((p) => ({ seat: p.seat, name: p.name }));
+  }
+
+  /**
+   * Whether the game is SHARED: a connected peer holds at least one seat.
+   * While it is, a rewind asks the table, Load is hidden, and Show all
+   * hidden cards is off (docs/meialua-ideas-design.md §2.1). Spectators
+   * don't count: they hold no seat and have nothing to lose.
+   */
+  get shared(): boolean {
+    return [...this.peers.values()].some((p) => p.channel.open);
+  }
+
+  /** Called whenever the open request changes, so the host's banner
+   *  repaints when an answer arrives. */
+  onRewindChanged(cb: () => void): () => void {
+    this.rewindListeners.add(cb);
+    return () => this.rewindListeners.delete(cb);
+  }
+
+  /** The open request as the host's own screen sees it, or null. */
+  rewindView(): RewindView | null {
+    if (!this.rewind) return null;
+    const { req } = this.rewind;
+    return {
+      kind: req.kind,
+      toEvent: req.toEvent,
+      expiresAt: req.expiresAt,
+      role: "host",
+      mine: null,
+      waiting: req.asked.filter((s) => !(s in req.answers)).length,
+      asked: req.asked.length,
+    };
+  }
+
+  /**
+   * The host clicked Undo, Undo action or Restart.
+   *
+   * A game nobody else is seated at rewinds at once, as hotseat and bot
+   * games always have. A shared one asks every seated peer first; bots
+   * aren't asked, because a rewind can't harm a bot's interest.
+   */
+  async askRewind(kind: RewindKind): Promise<void> {
+    if (this.closed || this.rewind) return;
+    const history = this.transport.history;
+    if (!this.shared) {
+      await runRewind(history, kind);
+      return;
+    }
+    const target = history.rewindTarget
+      ? history.rewindTarget(kind)
+      : { commands: 0, events: 0 };
+    const asked = [...this.peers.values()].filter((p) => p.channel.open).map((p) => p.seat);
+    const req = openRewind(
+      this.nextRewindId++,
+      kind,
+      target.events,
+      asked,
+      Date.now(),
+      this.rewindAskMs,
+    );
+    const timer = setTimeout(() => void this.settleRewind(), this.rewindAskMs);
+    this.rewind = { req, target, timer };
+    this.sendAll({
+      type: "rewindAsk",
+      id: req.id,
+      kind,
+      toEvent: req.toEvent,
+      expiresInMs: this.rewindAskMs,
+    });
+    this.emitRewind();
+  }
+
+  private onRewindAnswer(channel: HostChannel, msg: RewindAnswerMsg): void {
+    const peer = [...this.peers.values()].find((p) => p.channel === channel);
+    if (!peer || !this.rewind || this.rewind.req.id !== msg.id) return;
+    this.rewind.req = answerRewind(this.rewind.req, peer.seat, msg.accept);
+    if (rewindVerdict(this.rewind.req, Date.now()) === "pending") this.emitRewind();
+    else void this.settleRewind();
+  }
+
+  /**
+   * End the open request, if its verdict is in. Every table is told first,
+   * so no banner is left marking lines the rewind has already removed;
+   * then the game rewinds, if it does; then every log gets the note, which
+   * lands after the rewind so it sits where the game now is.
+   */
+  private async settleRewind(): Promise<void> {
+    const open = this.rewind;
+    if (!open) return;
+    const outcome = rewindVerdict(open.req, Date.now());
+    if (outcome === "pending") return;
+    clearTimeout(open.timer);
+    this.rewind = null;
+    this.sendAll({ type: "rewindSettled", id: open.req.id, outcome });
+    if (rewinds(outcome)) await this.rewindTo(open.req.kind, open.target.commands);
+    const who = refuser(open.req);
+    this.transport.note(rewindNote(open.req.kind, outcome, who ? this.nameOf(who) : null));
+    this.emitRewind();
+  }
+
+  /**
+   * Rewind to where the request said, not one step back from wherever the
+   * game is now: if somebody moved while the table was answering, the
+   * marked lines grew to include it, and that is what the table agreed to.
+   */
+  private async rewindTo(kind: RewindKind, commands: number): Promise<void> {
+    const history = this.transport.history;
+    if (kind === "restart") {
+      await history.restart();
+      return;
+    }
+    const count = history.snapshot().commands.length - commands;
+    if (count > 0) await history.undo(count);
+  }
+
+  private nameOf(seat: SeatId): string {
+    return this.peers.get(seat)?.name ?? seat;
+  }
+
+  /** One message to every seated peer and every spectator. */
+  private sendAll(msg: HostMessage): void {
+    for (const p of this.peers.values()) if (p.channel.open) p.channel.send(msg);
+    for (const c of this.spectators) if (c.open) c.send(msg);
+  }
+
+  /** The open request again, for somebody who arrived while it was open —
+   *  with the time that is LEFT, as on the first send. */
+  private resendRewind(channel: HostChannel): void {
+    if (!this.rewind || !channel.open) return;
+    const { req } = this.rewind;
+    channel.send({
+      type: "rewindAsk",
+      id: req.id,
+      kind: req.kind,
+      toEvent: req.toEvent,
+      expiresInMs: Math.max(0, req.expiresAt - Date.now()),
+    });
+  }
+
+  private emitRewind(): void {
+    for (const cb of [...this.rewindListeners]) cb();
+  }
+
+  /**
+   * SHOW ALL HIDDEN CARDS IS OFF WHILE ANYBODY ELSE IS SEATED. The host's
+   * transport hands its own screen the whole state when the switch is on,
+   * so in a shared game it read every hand (docs/meialua-ideas-design.md
+   * §2.1). Turned off here, the moment a peer sits down, and said in every
+   * log; the table hides the switch while the game is shared.
+   */
+  private closeHiddenCards(): void {
+    if (!this.transport.isOmniscient) return;
+    this.transport.setOmniscient(false);
+    this.transport.note("Show all hidden cards is off: another player is seated at this table.");
   }
 
   /**
@@ -126,6 +333,7 @@ export class HostSession {
     // A peer that says goodbye mid-game leaves its seat to a bot rather
     // than to nobody — see `onLeave`.
     else if (msg.type === "leave") this.onLeave(channel);
+    else if (msg.type === "rewindAnswer") this.onRewindAnswer(channel, msg);
   }
 
   /** Seats whose chat the host is dropping. Not game state: it is about
@@ -278,6 +486,7 @@ export class HostSession {
         seats: this.transport.view().seats.map((s) => s.id),
       });
       this.syncSpectator(channel);
+      this.resendRewind(channel);
       return;
     }
     if (msg.version !== PROTOCOL_VERSION) {
@@ -340,7 +549,12 @@ export class HostSession {
       off,
     });
     channel.send({ type: "welcome", version: PROTOCOL_VERSION, seat: msg.seat, seats });
+    // Before the sync, so the note it may write goes out in it.
+    this.closeHiddenCards();
     this.syncOne(msg.seat);
+    // A player who dropped during an ask comes back to it, and may still
+    // answer: their seat was asked when the host asked.
+    if (this.rewind?.req.asked.includes(msg.seat)) this.resendRewind(channel);
     // A DROPPED CONNECTION IS A DEPARTURE TOO. Closing the tab or losing
     // the network sends no "leave", and without this the seat sat there
     // with nobody to answer it — the table stalled rather than a bot
@@ -386,8 +600,22 @@ export class HostSession {
       channel.send({ type: "ack", id: msg.id, error: `it is ${dp.seat}'s decision, not yours` });
       return;
     }
+    // BACK FROM STAND-INS. The peer answers in the IDs it was sent; only
+    // the options it was shown map to anything. A real ID, or anything else
+    // it made up, is refused here rather than tried — the engine's answer to
+    // a guessed `play:…:Carol-lib-12` would say whether the guess was right.
+    const sent = this.answers.get(peer.seat);
+    const option = sent && sent.seq === msg.seq ? sent.real.get(msg.option) : undefined;
+    if (option === undefined) {
+      channel.send({
+        type: "ack",
+        id: msg.id,
+        error: `illegal option "${msg.option}" for ${dp.seat}`,
+      });
+      return;
+    }
     void this.transport
-      .choose(msg.option)
+      .choose(option)
       .then(() => {
         // The sync goes out first (through onChanged), so by the time the
         // caller's promise settles their view is already current.
@@ -409,7 +637,7 @@ export class HostSession {
     if (!channel.open) return;
     channel.send({
       type: "sync",
-      state: this.transport.spectatorState(),
+      state: this.aliases.state(this.transport.spectatorState(), null),
       decision: null,
       deciding: this.transport.decision()?.seat ?? null,
       notices: this.transport.notices(),
@@ -426,12 +654,16 @@ export class HostSession {
     // waited on, and a countdown on somebody else's decision would be a
     // countdown they could not answer. See SyncMsg.passIn.
     const passIn = dp && dp.seat === seat ? this.transport.passClockMs() : null;
+    const redacted = this.transport.stateFor(seat);
+    // Theirs, or nothing. A DecisionPoint carries that seat's legal
+    // options, and another seat's options say what is in their hand.
+    const mine = dp && dp.seat === seat ? this.aliases.decision(dp, redacted) : null;
+    if (mine && dp) this.answers.set(seat, { seq: dp.seq, real: mine.answers });
+    else this.answers.delete(seat);
     peer.channel.send({
       type: "sync",
-      state: this.transport.stateFor(seat),
-      // Theirs, or nothing. A DecisionPoint carries that seat's legal
-      // options, and another seat's options say what is in their hand.
-      decision: dp && dp.seat === seat ? dp : null,
+      state: this.aliases.state(redacted, seat),
+      decision: mine?.decision ?? null,
       // …but WHO is being asked is public, exactly as it is at a real
       // table. This is the whole of the fix for an off-turn peer drawing
       // "Game over" (see SyncMsg.deciding).
@@ -459,6 +691,8 @@ export class HostSession {
   close(reason = "the table closed"): void {
     if (this.closed) return;
     this.closed = true;
+    if (this.rewind) clearTimeout(this.rewind.timer);
+    this.rewind = null;
     this.offChanged();
     for (const seat of [...this.peers.keys()]) this.disconnect(seat, reason);
     for (const channel of this.spectators.splice(0)) {

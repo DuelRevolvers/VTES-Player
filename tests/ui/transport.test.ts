@@ -121,6 +121,18 @@ describe("LocalTransport", () => {
 });
 
 describe("LocalTransport auto-pass", () => {
+  // An auto-pass waits 1 to 3 seconds before it answers (owner ruling
+  // 2026-12-04, docs/meialua-ideas-design.md §2.2), so these run on fake
+  // timers and let the waits elapse explicitly. The transport sets no other
+  // timer here (no AI delay, no pass clock, no opening beat), so
+  // `runAllTimers` is exactly "let every due auto-pass answer".
+  beforeEach(() => {
+    vi.useFakeTimers();
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
   /** Play until some seat's only legal option is Pass. */
   function playToLonePass(t: LocalTransport, rng = { n: 7 }): string | null {
     for (let i = 0; i < 4000; i++) {
@@ -142,16 +154,24 @@ describe("LocalTransport auto-pass", () => {
     expect(t.autoPassSeats[seat!] ?? false).toBe(false);
   });
 
-  it("answers a lone Pass for a seat that opted in", () => {
+  it("answers a lone Pass for a seat that opted in, after the wait", () => {
     const t = new LocalTransport({ setup });
     const seat = playToLonePass(t)!;
     const before = t.view().commandLog.length;
 
     t.setAutoPass(seat, true);
 
-    // It stepped past that decision by itself, and whatever it stopped on
-    // is either a real choice or another seat.
+    // Not at once: an instant pass tells the table the seat had nothing.
+    expect(t.view().commandLog.length).toBe(before);
+    vi.advanceTimersByTime(999);
+    expect(t.view().commandLog.length).toBe(before);
+    // Within the longest wait it has answered.
+    vi.advanceTimersByTime(2001);
     expect(t.view().commandLog.length).toBeGreaterThan(before);
+    // It stepped past that decision by itself, and whatever it stopped on
+    // (once every due auto-pass has answered) is a real choice or another
+    // seat.
+    vi.runAllTimers();
     const dp = t.decision();
     if (dp && dp.seat === seat) {
       expect(dp.options.length).toBeGreaterThan(1);
@@ -165,13 +185,22 @@ describe("LocalTransport auto-pass", () => {
       autoPass: Object.fromEntries(seats.map((s) => [s, true])),
     });
     const rng = { n: 13 };
+    let realChoices = 0;
     for (let i = 0; i < 400; i++) {
+      // Let every auto-pass that is due answer.
+      vi.runAllTimers();
       const dp = t.decision();
       if (!dp) break;
-      // With every seat auto-passing, the UI must never be shown a lone Pass.
+      // With every seat auto-passing, what is left on the table once the
+      // waits have run is never a lone Pass...
       expect(dp.options.length === 1 && dp.options[0]!.kind === "pass").toBe(false);
+      // ...and no amount of waiting answers a real choice for anybody.
+      vi.advanceTimersByTime(10_000);
+      expect(t.decision()!.seq).toBe(dp.seq);
+      realChoices += 1;
       await t.choose(dp.options[pick(rng, dp.options.length)]!.id);
     }
+    expect(realChoices).toBeGreaterThan(0);
   });
 
   it("keeps the auto-passes in the command log, so a replay is identical", async () => {
@@ -180,10 +209,12 @@ describe("LocalTransport auto-pass", () => {
     const t = new LocalTransport({ setup, autoPass });
     const rng = { n: 21 };
     for (let i = 0; i < 120; i++) {
+      vi.runAllTimers();
       const dp = t.decision();
       if (!dp) break;
       await t.choose(dp.options[pick(rng, dp.options.length)]!.id);
     }
+    vi.runAllTimers();
     const save = t.history!.snapshot();
     // The log is the whole record: replaying it WITHOUT auto-pass on must
     // reproduce the same game, because the passes are in the log as
@@ -200,12 +231,15 @@ describe("LocalTransport auto-pass", () => {
     });
     const rng = { n: 33 };
     for (let i = 0; i < 80; i++) {
+      vi.runAllTimers();
       const dp = t.decision();
       if (!dp) break;
       await t.choose(dp.options[pick(rng, dp.options.length)]!.id);
     }
+    vi.runAllTimers();
     const before = t.view().commandLog.length;
     await t.history!.undo(1);
+    vi.runAllTimers();
     const after = t.view().commandLog.length;
     // Strictly shorter: rewinding onto an auto-passed decision would be
     // re-answered instantly and the button would look broken.

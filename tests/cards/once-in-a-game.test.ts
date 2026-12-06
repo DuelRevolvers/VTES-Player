@@ -155,8 +155,9 @@ describe("the block-toll twins — one sect apart", () => {
     const id = optionIds(engine).find((o) => o.startsWith("play:Camarilla Exemplary"));
     expect(id, "not offered to the Camarilla caller").toBeDefined();
     engine.choose(id!);
-    // Walk to the terms.
-    for (let i = 0; i < 12; i++) {
+    // Walk to the terms (through the before-referendum window, which
+    // always opens since 0.12.06).
+    for (let i = 0; i < 24; i++) {
       const ids = optionIds(engine);
       if (ids.some((o) => o.startsWith("terms:"))) break;
       const pass = engine.decision()?.options.find((o) => o.id === "pass");
@@ -193,7 +194,7 @@ describe("the block-toll twins — one sect apart", () => {
     const id = optionIds(engine).find((o) => o.startsWith("play:Sabbat Priest"));
     expect(id, "not offered to the Sabbat caller").toBeDefined();
     engine.choose(id!);
-    for (let i = 0; i < 12; i++) {
+    for (let i = 0; i < 24; i++) {
       const ids = optionIds(engine);
       if (ids.some((o) => o.startsWith("terms:"))) break;
       const pass = engine.decision()?.options.find((o) => o.id === "pass");

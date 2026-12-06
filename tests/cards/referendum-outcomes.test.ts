@@ -317,7 +317,13 @@ describe("Political Backlash (101413)", () => {
     const seen = drive(engine, state, [CALL, ["Alice", "vote:V1:for"]]);
     expect(resolved(state).passed).toBe(true);
     expect(offered(seen, "Bob", "play:Political Backlash")).toBe(false);
-    expect(seen.some((s) => s.window === "referendum.afterResolution")).toBe(false);
+    // The window itself ALWAYS opens since 0.12.06 (shape A,
+    // docs/meialua-ideas-design.md §2.2), so the negative space is that
+    // Bob was asked there and had nothing but Pass — not that he was never
+    // asked, which would now be the wrong reason for the card to be absent.
+    const bobAfter = seen.filter((s) => s.seat === "Bob" && s.window === "referendum.afterResolution");
+    expect(bobAfter.length).toBeGreaterThan(0);
+    for (const s of bobAfter) expect(s.ids).toEqual(["pass"]);
   });
 
   it("is offered after Vox Domini's failure", () => {

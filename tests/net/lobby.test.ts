@@ -338,7 +338,9 @@ describe("starting the game from the lobby", () => {
       }
     }
     expect(steps).toBeGreaterThan(20);
-    expect(remote.view().commandLog.length).toBe(host.view().commandLog.length);
+    // The EVENT log: the command log is never sent (stand-in-ids §3.5), and
+    // the masked event log is exactly as long as the real one (§3.4).
+    expect(remote.view().eventLog.length).toBe(host.view().eventLog.length);
   });
 
   it("tells everyone when the table closes", async () => {

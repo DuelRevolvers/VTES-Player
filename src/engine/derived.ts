@@ -27,6 +27,7 @@ import type {
   SeatId,
 } from "./state.ts";
 import type { HandlerRegistry } from "./handlers.ts";
+import type { LegalOption } from "./options.ts";
 // No `getMinion` here on purpose: a derived read must be TOTAL. Everything
 // in this module is asked about a minion that may have left play mid-action
 // or mid-combat, and a throw from here surfaces as a game that cannot be
@@ -2386,6 +2387,331 @@ export function bloodVoteOfferFor(
   if (offer.sect !== undefined && m.sect !== offer.sect) return false;
   const spent = rf.bloodVotesBought?.[m.id] ?? 0;
   return !(offer.maxBloodPerMinion !== undefined && spent >= offer.maxBloodPerMinion);
+}
+
+/** A vampire's votes so far in `rf`: the direction its first cast fixed
+ *  for the whole group (p. 28; null before it casts, unless a card changed
+ *  its votes), and how many it has
+ *  cast from one source. DERIVED from `rf.votes`, so an abstention that
+ *  un-casts them frees the group again. docs/vampire-votes-design.md §4.5 */
+export function voteGroup(
+  rf: ReferendumFrame,
+  minion: MinionId,
+): { inFavor: boolean | null; castFrom(source: string): number } {
+  const mine = rf.votes.filter((v) => v.minion === minion);
+  return {
+    // A card that changed this vampire's votes fixed the direction for
+    // votes it has NOT cast yet as well [RTR 19991001] — so it is read
+    // first. docs/vote-changing-design.md §2
+    inFavor: rf.votesChangedTo?.[minion] ?? mine[0]?.inFavor ?? null,
+    castFrom: (source) => mine.filter((v) => v.source === source).reduce((n, v) => n + v.count, 0),
+  };
+}
+
+/** Votes that belong to no Methuselah. "Blood hunt referendums get an
+ *  additional N votes AGAINST the referendum" (Urban Jungle), and "each
+ *  counter represents a vote in favor of burning the card" (National
+ *  Guard Support). ONE helper for the tally and `referendumDecided`:
+ *  until wave 121 only the tally counted Urban Jungle's votes, so a blood
+ *  hunt could be called settled while those votes still decided it.
+ *  docs/keepers-of-tradition-design.md §4.2 */
+export function unownedVotesIn(
+  state: GameState,
+  rf: ReferendumFrame,
+): { for: number; against: number } {
+  let againstBloodHunt = 0;
+  if (rf.variant === "bloodHunt") {
+    for (const s of state.seats) {
+      for (const p of s.permanents) againstBloodHunt += p.statics.bloodHuntVotesAgainst ?? 0;
+    }
+  }
+  return { for: rf.unownedVotesFor ?? 0, against: againstBloodHunt };
+}
+
+/** The votes cast so far, with the votes no Methuselah owns: THE tally
+ *  `resolveReferendum` makes, and the one the referendum window reads
+ *  (docs/meialua-ideas-design.md §3.11), so the two cannot disagree. */
+export function referendumTally(
+  state: GameState,
+  rf: ReferendumFrame,
+): { for: number; against: number } {
+  const unowned = unownedVotesIn(state, rf);
+  let votesFor = unowned.for;
+  let votesAgainst = unowned.against;
+  for (const v of rf.votes) {
+    if (v.inFavor) votesFor += v.count;
+    else votesAgainst += v.count;
+  }
+  return { for: votesFor, against: votesAgainst };
+}
+
+/** "More for than against passes; ties FAIL" (p. 28). Yoruba Shrine
+ *  forces a failure (`forcedFail`). The one pass test. */
+export function referendumPasses(
+  rf: ReferendumFrame,
+  tally: { for: number; against: number },
+): boolean {
+  return !rf.forcedFail && tally.for > tally.against;
+}
+
+/** Vote sources available to `seat` right now (p. 28): each unused
+ *  ready titled vampire (locked is fine), the Edge, the calling card
+ *  (caller only), and one political action card from hand — at most
+ *  one card vote per Methuselah per referendum. Plus the openly offered
+ *  blood purchases and vote cancels.
+ *
+ *  `isPoliticalAction` answers for a card in hand. The engine passes its
+ *  registry's answer; the referendum window passes "no", because a hand
+ *  is hidden (docs/meialua-ideas-design.md §3.11). Moved here from the
+ *  engine so the engine and the window walk ONE enumeration of what a
+ *  vote source is. */
+export function pollingOptionsFor(
+  state: GameState,
+  rf: ReferendumFrame,
+  seat: SeatId,
+  isPoliticalAction: (cardName: string) => boolean,
+): LegalOption[] {
+  const options: LegalOption[] = [];
+  // "Vampires must burn 1 blood to cast votes AGAINST referendums called
+  // by Alexander Silverson" — a toll carried by the CALLING minion, paid
+  // by each voter. The block-tax shape one frame over: it gates the
+  // option as well as being charged (docs/crypt-wave-6.md §2).
+  const caller = rf.callingMinion ? findMinion(state, rf.callingMinion) : null;
+  const againstToll =
+    caller?.attached.reduce((n, p) => n + (p.statics.voteTollAgainst?.blood ?? 0), 0) ?? 0;
+  /** `voter` is the vampire casting, when the source is one — a toll is
+   *  paid in BLOOD, so only a minion can pay it, and a card or Edge vote
+   *  is untolled by construction. Once the voter has cast, its votes are
+   *  one group (p. 28): only its direction is offered, less what it has
+   *  already cast from this source. */
+  const both = (
+    source: string,
+    count: number,
+    label: string,
+    voter?: MinionState,
+    bonus?: { for: number; against: number },
+  ): void => {
+    const group = voter ? voteGroup(rf, voter.id) : null;
+    for (const inFavor of [true, false]) {
+      if (group && group.inFavor !== null && group.inFavor !== inFavor) continue;
+      // "Troius cannot cast votes or ballots AGAINST blood hunt
+      // referendums" — the direction bar, from the one helper the blood
+      // votes below ask too.
+      if (voter && !vampireMayVoteThatWay(rf, voter, inFavor)) continue;
+      const already = group ? group.castFrom(source) : 0;
+      const n = count + (inFavor ? (bonus?.for ?? 0) : (bonus?.against ?? 0)) - already;
+      if (n <= 0) continue;
+      const toll = !inFavor && voter ? againstToll : 0;
+      // A voter who cannot pay cannot vote that way — the option is not
+      // offered, rather than offered and then failing.
+      if (toll > 0 && voter!.blood < toll) continue;
+      options.push({
+        id: `vote:${source}:${inFavor ? "for" : "against"}`,
+        kind: "castVote",
+        label:
+          `${label}: ${n} vote${n > 1 ? "s" : ""} ${inFavor ? "for" : "against"}` +
+          (toll > 0 ? ` (burn ${toll} blood)` : ""),
+        source,
+        count: n,
+        inFavor,
+        ...(voter ? { minion: voter.id } : {}),
+        ...(toll > 0 ? { toll } : {}),
+      });
+    }
+  };
+  /** A source the card fixed the direction of. No `voter`, so no against
+   *  toll — a card-granted vote is untolled by construction, exactly as
+   *  the untolled branch of `both`. */
+  const oneWay = (source: string, count: number, label: string, inFavor: boolean): void => {
+    if (count <= 0) return;
+    options.push({
+      id: `vote:${source}:${inFavor ? "for" : "against"}`,
+      kind: "castVote",
+      label: `${label}: ${count} vote${count > 1 ? "s" : ""} ${inFavor ? "for" : "against"}`,
+      source,
+      count,
+      inFavor,
+    });
+  };
+  // "Each vampire with a capacity above N can burn blood to gain votes"
+  // (Mob Rule, Rant!). Offered to EVERY Methuselah's vampires, not just
+  // the card player's — and repeatable, so it does not spend a vote
+  // source. docs/referendum-blood-design.md §1
+  // The offer's INDEX rides in the option id. Two cards can each install a
+  // blood-vote offer (Mob Rule and Rant! together), and the same vampire then
+  // qualifies under both — which produced two options with the identical id
+  // `vote:blood:<minion>:for` and broke the unique-id invariant (found by the
+  // fuzz, wave 84). The id is what has to be unique; `source` stays
+  // `blood:<minion>` because it is the BOOKKEEPING key that
+  // `bloodVotesBought` and each offer's `maxBloodPerMinion` are counted
+  // against, and widening it would silently stop those caps matching.
+  // docs/conditional-reactions-design.md §5
+  for (const [offerIndex, offer] of (rf.bloodVoteOffers ?? []).entries()) {
+    for (const m of getSeat(state, seat).minions) {
+      if (!bloodVoteOfferFor(rf, offer, m)) continue;
+      // Bought votes are the vampire's own (owner ruling 2026-10-24): every
+      // bar on it bars them, and they go its group's way.
+      // docs/vampire-votes-design.md §4.5
+      if (!vampireMayVote(rf, m)) continue;
+      const direction = voteGroup(rf, m.id).inFavor;
+      const n =
+        offer.votesPerBlood +
+        (offer.bigCapacity !== undefined && capacityOf(m) > offer.bigCapacity
+          ? (offer.bigVotesPerBlood ?? 0)
+          : 0);
+      for (const inFavor of [true, false]) {
+        if (direction !== null && direction !== inFavor) continue;
+        if (!vampireMayVoteThatWay(rf, m, inFavor)) continue;
+        options.push({
+          id: `vote:blood:${m.id}:${offerIndex}:${inFavor ? "for" : "against"}`,
+          kind: "castVote",
+          label: `${m.name}: burn 1 blood for ${n} vote${n > 1 ? "s" : ""} ${
+            inFavor ? "for" : "against"
+          }`,
+          source: `blood:${m.id}`,
+          count: n,
+          inFavor,
+          minion: m.id,
+          toll: 1,
+          tollFrom: m.id,
+        });
+      }
+    }
+  }
+  for (const m of getSeat(state, seat).minions) {
+    if (!vampireMayVote(rf, m)) continue;
+    // THE count — the abstain cards and the forced cast read the same one
+    // (docs/vote-changing-design.md §3.1).
+    const { votes, ...bonus } = vampireVotes(state, rf, m);
+    if (votes + Math.max(bonus.for, bonus.against) <= 0) continue;
+    both(m.id, votes, `${m.name} (${m.title ?? "titled by a card"})`, m, bonus);
+  }
+  if (state.edge === seat && !rf.usedSources.includes("edge")) {
+    // "…burning the Edge is worth 1 ADDITIONAL vote" (Eat the Rich) — the
+    // count is the option's, so the tally reads it without knowing why.
+    // docs/in-this-referendum-design.md §2
+    both("edge", 1 + (rf.edgeVoteBonus ?? 0), "Burn the Edge");
+  }
+  // A Methuselah's card-granted votes ("you get +3 votes", Ventrue
+  // Headquarters): one source per granting card (p. 28, "or other
+  // source"), and per DIRECTION the card printed, each spent on its own.
+  // A vampire's grants are not here — they are in its group above.
+  // docs/vampire-votes-design.md §4.1
+  for (const [cardId, g] of Object.entries(rf.voteGrants)) {
+    if (g.seat !== seat) continue;
+    if (g.any > 0 && !rf.usedSources.includes(`grant:${cardId}`)) {
+      both(`grant:${cardId}`, g.any, g.name);
+    }
+    if (g.for > 0 && !rf.usedSources.includes(`grantFor:${cardId}`)) {
+      oneWay(`grantFor:${cardId}`, g.for, g.name, true);
+    }
+    if (g.against > 0 && !rf.usedSources.includes(`grantAgainst:${cardId}`)) {
+      oneWay(`grantAgainst:${cardId}`, g.against, g.name, false);
+    }
+  }
+  // "Any Camarilla vampire older than that anarch can lock to cancel that
+  // anarch's votes and ballots" (Emissary) — open to every seat, paid by
+  // locking, so only a ready unlocked vampire can take it.
+  for (const offer of rf.cancelVoteOffers ?? []) {
+    const target = findMinion(state, offer.target);
+    if (!target || rf.abstaining?.includes(target.id)) continue;
+    for (const m of getSeat(state, seat).minions) {
+      if (m.id === target.id || m.kind !== "vampire" || !isReady(m) || m.locked) continue;
+      if (m.sect !== offer.sect) continue;
+      // "Older" is derived capacity, as "younger" is (`blockerMatches`).
+      if (offer.olderOnly && capacityOf(m) <= capacityOf(target)) continue;
+      options.push({
+        id: `cancelvotes:${m.id}:${target.id}`,
+        kind: "cancelVotes",
+        label: `${m.name}: lock to cancel ${target.name}'s votes`,
+        minion: m.id,
+        target: target.id,
+        targetSeat: target.controller,
+      });
+    }
+  }
+  const cardVoteSpent = rf.usedSources.includes(`cardvote:${seat}`);
+  // A blood hunt has no calling card, so no caller vote (p. 35).
+  if (
+    rf.variant === "political" &&
+    seat === rf.caller &&
+    !rf.usedSources.includes("caller") &&
+    !cardVoteSpent
+  ) {
+    both("caller", 1, `${rf.cardName} (calling card)`);
+  }
+  if (!cardVoteSpent) {
+    for (const card of getSeat(state, seat).hand) {
+      if (!isPoliticalAction(card.name)) continue;
+      both(`card:${card.id}`, 1, `Burn ${card.name}`);
+    }
+  }
+  return options;
+}
+
+/** One vote source that hasn't been cast, and how far it could go each
+ *  way. A source that offers both directions counts on BOTH sides — it
+ *  could go either way — and one a card fixed counts only on its own. */
+export interface UncastSource {
+  seat: SeatId;
+  source: string;
+  for: number;
+  against: number;
+}
+
+/**
+ * THE VOTES STILL TO COME — the one count, read by `referendumDecided`
+ * and by the referendum window (docs/meialua-ideas-design.md §3.11).
+ *
+ * Counted by walking each standing seat's own polling options, so there
+ * is ONE enumeration of what a vote source is. Per SOURCE, because a
+ * flexible source is one vote block that could land on either side — not
+ * two separate blocks.
+ *
+ * `include` picks sources: the engine counts them all; the window keeps
+ * only what the whole table can see. Both pass an `isPoliticalAction`
+ * that answers "no", since a hand is hidden; the engine adds the card
+ * votes back by deck, never by hand (`cardVotesNotCast`, question 16 in
+ * docs/meialua-ideas-design.md §12).
+ */
+export function votesNotCast(
+  state: GameState,
+  rf: ReferendumFrame,
+  isPoliticalAction: (cardName: string) => boolean,
+  include: (source: string) => boolean = () => true,
+): { for: number; against: number; sources: UncastSource[] } {
+  let couldSupport = 0;
+  let couldOppose = 0;
+  const sources: UncastSource[] = [];
+  for (const s of state.seats) {
+    if (s.ousted) continue;
+    const bySource = new Map<string, { for: number; against: number }>();
+    for (const o of pollingOptionsFor(state, rf, s.id, isPoliticalAction)) {
+      if (o.kind !== "castVote" || !include(o.source)) continue;
+      const seen = bySource.get(o.source) ?? { for: 0, against: 0 };
+      if (o.inFavor) seen.for = Math.max(seen.for, o.count);
+      else seen.against = Math.max(seen.against, o.count);
+      bySource.set(o.source, seen);
+    }
+    for (const [source, seen] of bySource) {
+      couldSupport += seen.for;
+      couldOppose += seen.against;
+      sources.push({ seat: s.id, source, for: seen.for, against: seen.against });
+    }
+  }
+  return { for: couldSupport, against: couldOppose, sources };
+}
+
+/** Settled whatever anyone does from here (p. 28: ties fail): **pass**
+ *  when `for > against + everything that could oppose`, **fail** when
+ *  `for + everything that could support <= against`. */
+export function referendumSettled(
+  tally: { for: number; against: number },
+  notCast: { for: number; against: number },
+): "pass" | "fail" | null {
+  if (tally.for > tally.against + notCast.against) return "pass";
+  if (tally.for + notCast.for <= tally.against) return "fail";
+  return null;
 }
 
 /**

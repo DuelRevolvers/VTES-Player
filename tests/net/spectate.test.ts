@@ -133,7 +133,8 @@ describe("spectators", () => {
       await host.choose(dp.options[0]!.id);
     }
     await settle();
-    expect(watcher.view().commandLog.length).toBe(host.view().commandLog.length);
+    // The EVENT log: the command log is never sent (stand-in-ids §3.5).
+    expect(watcher.view().eventLog.length).toBe(host.view().eventLog.length);
   });
 
   it("does not take a seat, and does not stop a table filling up", async () => {

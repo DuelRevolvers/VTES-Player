@@ -34,8 +34,37 @@ import { minionName, narrate, owned } from "./narrate.ts";
 import type { RuleSection } from "./rules.ts";
 import { CREDITS, RULE_SECTIONS, searchRules } from "./rules.ts";
 import type { LogNotice } from "./transport.ts";
+import type { RewindBanner } from "./rewindask.ts";
+import { phaseBarFor, trackerFor, type Tracker } from "./steps.ts";
+import { chainFor, seatColorFor, type ChainLink } from "./chain.ts";
+import {
+  stageWindowFor,
+  voteBreakdown,
+  type CombatSide,
+  type SeatVotes,
+  type StageWindow,
+  type VoteSourceCount,
+  type VoteTally,
+} from "./stagewindow.ts";
 import { AI_SPEEDS, CARD_TEXT_SIZES, PASS_TIMEOUTS } from "./settings.ts";
 import { controlsPanel, DEFAULT_KEYBINDS, type KeyAction } from "./keybinds.ts";
+import { isGuarded } from "./misclick.ts";
+import { playRowFor, type RowCard } from "./playrow.ts";
+import {
+  livePlan,
+  planButtons,
+  planTransfers,
+  transferRows,
+  transfersLeft,
+  type PlanButtons,
+  type TransferPlan,
+} from "./transferplan.ts";
+import type { Scene } from "./playback.ts";
+import { compactLines, type CompactRow, type LogRow } from "./compactlog.ts";
+import { stackPermanents } from "./stacks.ts";
+import { BADGE_LABEL, seatBadge } from "./seatbadge.ts";
+import { glowingMinions } from "./glow.ts";
+import { groupByOwner, optionTargets, tableCardName, tableOwner } from "./pointers.ts";
 
 /**
  * Who is sitting in a seat, for the thumbnail on their mat.
@@ -137,6 +166,57 @@ export interface TableCtx {
   /** Answers given so far in the open card's stepped menu (`playMenu`).
    *  Pure view state; it never reaches the engine. */
   narrow: Record<string, string>;
+  /** Uncontrolled vampire → its transfer plan buttons (§4.2). Absent or
+   *  empty when the decision offers no transfer. */
+  plan?: Map<string, PlanButtons>;
+  /** The first copies of the stacks the player has spread out (§3.4). */
+  spread?: ReadonlySet<string>;
+  /** Minions offered an action in your own minion phase (§3.8). */
+  glow?: ReadonlySet<string>;
+}
+
+/** The +1 and −1 buttons under an uncontrolled vampire (§4.2). They carry
+ *  `data-tplan`, never `data-opt`: pressing one plans, it sends nothing. */
+function planButtonsMarkup(id: string, b: PlanButtons | undefined): string {
+  if (!b) return "";
+  const delta = b.delta === 0 ? "" : b.delta > 0 ? `+${b.delta}` : `−${-b.delta}`;
+  return `<div class="tplan">
+    <button class="tplanbtn" data-tplan="-1:${esc(id)}" ${b.down ? "" : "disabled"}
+      title="plan one fewer counter on this vampire">−1</button>
+    <span class="tplandelta">${delta}</span>
+    <button class="tplanbtn" data-tplan="1:${esc(id)}" ${b.up ? "" : "disabled"}
+      title="plan one more counter on this vampire">+1</button>
+  </div>`;
+}
+
+/** The plan and its one Confirm, over the decision bar (§4.2). Empty when
+ *  nothing is planned. */
+function planBarMarkup(
+  plan: TransferPlan | null,
+  dp: DecisionPoint | null,
+  state: GameState,
+): string {
+  const live = livePlan(plan, dp);
+  if (!live) return "";
+  const nameOf = (id: string): string => {
+    for (const s of state.seats) for (const u of s.uncontrolled) if (u.card.id === id) return u.card.name;
+    return id;
+  };
+  const rows = [...transferRows(dp, live).values()].filter((r) => r.delta !== 0);
+  const used = planTransfers(live, dp);
+  const left = transfersLeft(state);
+  return `<div class="tplanbar" id="tplanbar">
+    <b>Transfer plan</b>
+    ${rows
+      .map(
+        (r) =>
+          `<span class="tplanrow">${esc(nameOf(r.minion))} ${r.delta > 0 ? `+${r.delta}` : `−${-r.delta}`}</span>`,
+      )
+      .join("")}
+    <span class="dim">uses ${used} of ${left} transfer${left === 1 ? "" : "s"}</span>
+    <button id="tplan-confirm" class="primary">Confirm transfers</button>
+    <button id="tplan-clear">Clear</button>
+  </div>`;
 }
 
 /**
@@ -407,11 +487,13 @@ function minionTile(m: MinionState, highlight: boolean, ctx: TableCtx | null): s
         .join("")
     : "";
   return `
-    <div class="minion ${m.kind} ${m.inTorpor ? "in-torpor" : ""} ${highlight ? "acting" : ""} ${mark.cls}"
+    <div class="minion ${m.kind} ${m.inTorpor ? "in-torpor" : ""} ${highlight ? "acting" : ""} ${mark.cls}${
+      ctx?.glow?.has(m.id) ? " glow" : ""
+    }"
          data-minion="${esc(m.id)}" data-tcard="${esc(m.id)}">
       <div class="cardslot">
         ${cardImage(m.name, "minion-scan", m.locked)}
-        <div class="blood-overlay">${pips(m.blood)}</div>
+        <div class="blood-overlay" data-flow="blood:${esc(m.id)}">${pips(m.blood)}</div>
         ${m.kind === "vampire" ? `<div class="cap-overlay">${m.capacity}</div>` : ""}
         ${mark.body}
       </div>
@@ -426,10 +508,15 @@ function minionTile(m: MinionState, highlight: boolean, ctx: TableCtx | null): s
     </div>`;
 }
 
-function permanentTile(p: PermanentInPlay, ctx: TableCtx | null): string {
+function permanentTile(p: PermanentInPlay, ctx: TableCtx | null, copies = 1): string {
   const mark = tableActionMarks(p.card.id, ctx);
-  return `<div class="perm-card ${mark.cls}" data-tcard="${esc(p.card.id)}">
+  // A STACK (§3.4) carries `data-stack`; clicking it spreads it out until
+  // the next decision. It never has an option on it, by construction.
+  return `<div class="perm-card ${mark.cls}${copies > 1 ? " stacked" : ""}" data-tcard="${esc(p.card.id)}"${
+    copies > 1 ? ` data-stack="${esc(p.card.id)}" title="${copies} copies: click to spread them out"` : ""
+  }>
     ${cardImage(p.card.name, "small", p.locked)}
+    ${copies > 1 ? `<span class="stackcount">×${copies}</span>` : ""}
     ${counterOverlay(p.counters)}
     ${storeOverlay((p.stored ?? []).length)}
     ${boonOverlay(p.boonTarget, p.boonCreditor)}
@@ -506,7 +593,14 @@ function seatMat(
     <section class="mat ${seat.ousted ? "ousted" : ""} ${dp?.seat === seat.id ? "deciding" : ""}" data-seat="${esc(seat.id)}">
       <header>
         ${seatThumb(seat.id, face)}
-        <span class="seatname">${esc(face?.label ?? seat.id)}</span>
+        <span class="seatname" data-matview="${esc(seat.id)}" title="Show this player's area full width">${esc(
+          face?.label ?? seat.id,
+        )}</span>
+        ${(() => {
+          // THE SEAT'S RELATION TO YOU (§3.7); none for a spectator.
+          const b = seatBadge(state, localSeat, seat.id);
+          return b ? `<span class="relbadge ${b}">${BADGE_LABEL[b]}</span>` : "";
+        })()}
         ${
           // Who they bleed and who bleeds them, small and unbolded beside
           // the name. Read through `preyOf`/`predatorOf` rather than the
@@ -522,7 +616,7 @@ function seatMat(
         ${state.edge === seat.id ? `<span class="badge edge">EDGE</span>` : ""}
         ${seat.ousted ? `<span class="badge out">ousted</span>` : ""}
         <span class="spacer"></span>
-        <span class="pool" title="pool">🩸 ${seat.pool}</span>
+        <span class="pool" title="pool" data-flow="pool:${esc(seat.id)}">🩸 ${seat.pool}</span>
         <span class="vp" title="victory points">VP ${seat.victoryPoints}</span>
         ${
           // Temptation of Greater Power's credit: owed, and paid 1 a turn.
@@ -544,7 +638,7 @@ function seatMat(
                   <div class="cardslot">
                     ${cardImage(u.card.name, "minion-scan")}
                     ${mark.body}
-                    <div class="blood-overlay">${pips(u.counters)}</div>
+                    <div class="blood-overlay" data-flow="unc:${esc(u.card.id)}">${pips(u.counters)}</div>
                     ${isFaceDown(u.card) ? "" : `<div class="cap-overlay">${u.card.capacity}</div>`}
                   </div>
                   ${
@@ -555,6 +649,7 @@ function seatMat(
                       : `<div class="mline"><span class="mid">${u.counters}/${u.card.capacity} to control</span></div>
                          <div class="mdisc">${disciplineList(u.card)}</div>`
                   }
+                  ${planButtonsMarkup(u.card.id, ctx?.plan?.get(u.card.id))}
                 </div>`;
               })
               .join("")
@@ -563,7 +658,15 @@ function seatMat(
       ${zone(
         "CARDS IN PLAY",
         seat.permanents.length
-          ? seat.permanents.map((p) => permanentTile(p, ctx)).join("")
+          ? // STACKED COPIES (§3.4): identical plain copies are one tile.
+            stackPermanents(
+              seat.permanents,
+              (id) =>
+                (ctx?.actions.has(id) ?? false) || (ctx?.stores.has(id) ?? false) || ctx?.selected === id,
+              ctx?.spread,
+            )
+              .map((s) => permanentTile(s.entry, ctx, s.ids.length))
+              .join("")
           : `<span class="dim">empty</span>`,
       )}
 
@@ -630,7 +733,7 @@ function seatMat(
  * §3 says the same thing about putting them in `PlayerView`). So showing
  * them leaks nothing — it saves a player adding up the table by eye.
  */
-function actionStrip(state: GameState): string {
+function actionStrip(state: GameState, who: StepWho): string {
   const plays = state.frames.filter((f) => f.kind === "cardPlay");
   const af = state.frames.find((f) => f.kind === "action");
   if (plays.length === 0 && !af) return "";
@@ -666,7 +769,7 @@ function actionStrip(state: GameState): string {
         <span class="clabel">ACTION</span>
         <span>${esc(af.actionKind)}</span>
         ${af.target ? `<span>at <b>${esc(af.target)}</b></span>` : `<span class="dim">undirected</span>`}
-        <span class="dim">step ${esc(af.step)}</span>
+        ${stepTracker(af, who)}
       </span>
       <span class="actminions">
         <span class="am acting" title="the acting minion">
@@ -685,7 +788,35 @@ function actionStrip(state: GameState): string {
       </span>`;
   }
 
-  return `<div class="playstrip">${cards}${action}</div>`;
+  return `<div class="playstrip">${cards}${action}${chainRow(state)}</div>`;
+}
+
+/**
+ * The cards played into the current action, in order, each framed in its
+ * player's colour (docs/meialua-ideas-design.md §3.3). The combat's cards
+ * sit after a COMBAT label. Every one is public (`chainFor`).
+ */
+function chainRow(state: GameState): string {
+  const links = chainFor(state);
+  if (links.length === 0) return "";
+  const link = (l: ChainLink): string => {
+    const src = imageFor(l.card);
+    const by = `played by ${l.seat}${l.canceled ? ", cancelled" : ""}`;
+    return `<span class="chainlink${l.canceled ? " canceled" : ""}"
+        style="--seat-color:${seatColorFor(state, l.seat)}" title="${esc(by)}"
+        ${src ? `data-zoom="${esc(src)}"` : ""}>${esc(l.card)}${
+          l.mode ? `<span class="pmode">${esc(l.mode)}</span>` : ""
+        }</span>`;
+  };
+  const before = links.filter((l) => !l.inCombat);
+  const during = links.filter((l) => l.inCombat);
+  return `<span class="chain">
+      <span class="clabel">PLAYED</span>${before.map(link).join("")}${
+        during.length > 0
+          ? `<span class="clabel chaincombat">COMBAT</span>${during.map(link).join("")}`
+          : ""
+      }
+    </span>`;
 }
 
 /**
@@ -743,7 +874,7 @@ function termsSummary(rf: Extract<Frame, { kind: "referendum" }>): string {
   return rf.termsLabel ? `<span class="vterm">${esc(rf.termsLabel)}</span>` : "";
 }
 
-function voteStrip(state: GameState): string {
+function voteStrip(state: GameState, who: StepWho, restore = false): string {
   const rf = state.frames.find((f) => f.kind === "referendum");
   if (!rf || rf.kind !== "referendum") return "";
   const forBy = new Map<string, number>();
@@ -775,8 +906,16 @@ function voteStrip(state: GameState): string {
         return terms ? `<span class="voteterms">${terms}</span>` : "";
       })()}
       <span class="dim">called by ${esc(rf.caller)}</span>
-      <span class="dim">${esc(rf.step)}</span>
-      <span class="votetot ${passing ? "passing" : "failing"}">
+      ${stepTracker(rf, who)}
+      <span class="votetot ${passing ? "passing" : "failing"}" title="${esc(
+        // WHERE THE TOTAL COMES FROM (§3.9), from the one count.
+        (() => {
+          const b = voteBreakdown(state, rf);
+          const line = (l: VoteSourceCount[]): string =>
+            l.length === 0 ? "none" : l.map((e) => `${e.label} ${e.count}`).join(", ");
+          return `For: ${line(b.for)}\nAgainst: ${line(b.against)}`;
+        })(),
+      )}">
         <b class="vfor">${totalFor}</b> for
         <span class="dim">·</span>
         <b class="vagainst">${totalAgainst}</b> against
@@ -802,11 +941,18 @@ function voteStrip(state: GameState): string {
           })
           .join("")}
       </span>
+      ${restore ? RESTORE_BUTTON : ""}
     </div>`;
 }
 
-/** The battlefield strip — only while a combat frame is on the stack. */
-function combatStrip(state: GameState): string {
+/** The button a minimized window leaves on its strip (§3.10). One id for
+ *  both windows: only one window is ever open, and the key presses it. */
+const RESTORE_BUTTON = `<button id="stagewin-restore" class="gear swrestore"
+  title="Open the window over the table again">Restore</button>`;
+
+/** The battlefield strip — only while a combat frame is on the stack.
+ *  `restore`: the combat window is minimized to this strip. */
+function combatStrip(state: GameState, who: StepWho, restore = false): string {
   const cf = state.frames.find((f) => f.kind === "combat");
   if (!cf || cf.kind !== "combat") return "";
   const find = (id: string): MinionState | undefined =>
@@ -834,10 +980,11 @@ function combatStrip(state: GameState): string {
       <span class="clabel">COMBAT</span>
       <span>round ${cf.round}</span>
       <span>${esc(cf.range)} range</span>
-      <span>${esc(cf.step)}</span>
+      ${stepTracker(cf, who)}
       <span class="vs">${side(cf.acting, "acting")} <b>⚔</b> ${side(cf.opposing, "opposing")}</span>
       <span>strikes: ${strikeOf(cf.strikes.acting)} / ${strikeOf(cf.strikes.opposing)}</span>
       <span>pending damage: ${pending}</span>
+      ${restore ? RESTORE_BUTTON : ""}
     </div>`;
 }
 
@@ -856,16 +1003,204 @@ function combatStrip(state: GameState): string {
  * rather than a fixed one: a four-way vote with a combat under it is
  * taller than the floor, and clipping it would be worse than the jump.
  */
-function stage(state: GameState): string {
-  const body = `${actionStrip(state)}${voteStrip(state)}${combatStrip(state)}`;
+/**
+ * `win`: the combat or referendum the window over the table is showing
+ * (§3.10, §3.11). While it's open, that frame's strip leaves the band, and
+ * the band keeps its height and its action strip; minimized, the strip is
+ * back with a **Restore** button.
+ */
+function stage(
+  state: GameState,
+  who: StepWho,
+  win: { kind: StageWindow["kind"]; minimized: boolean } | null = null,
+): string {
+  const open = win !== null && !win.minimized;
+  const restore = (kind: StageWindow["kind"]): boolean =>
+    win !== null && win.minimized && win.kind === kind;
+  const body =
+    actionStrip(state, who) +
+    (open && win.kind === "referendum" ? "" : voteStrip(state, who, restore("referendum"))) +
+    (open && win.kind === "combat" ? "" : combatStrip(state, who, restore("combat")));
+  const idle = open
+    ? `the ${win.kind === "combat" ? "combat" : "vote"} is in the window over the table`
+    : "nothing on the stack";
   return `
     <div class="stage">
-      ${
-        body === ""
-          ? `<div class="stageidle"><span class="dim">nothing on the stack</span></div>`
-          : body
-      }
+      ${body === "" ? `<div class="stageidle"><span class="dim">${idle}</span></div>` : body}
     </div>`;
+}
+
+/** Blood as pips against capacity: filled for blood, hollow for the room
+ *  left. An ally has no capacity, so it gets plain pips. */
+function bloodAgainst(blood: number, capacity: number | null): string {
+  if (capacity === null || capacity > 12) {
+    return `${pips(blood)}<span class="dim"> ${blood}${capacity === null ? "" : ` / ${capacity}`}</span>`;
+  }
+  const room = Math.max(0, capacity - blood);
+  return `<span class="pips">${"●".repeat(blood)}<span class="pipempty">${"○".repeat(room)}</span></span>
+    <span class="dim"> ${blood} / ${capacity}</span>`;
+}
+
+/** An option drawn in a window: the decision bar's button markup and the
+ *  same option id, so the one handler that submits `data-opt` answers it. */
+function windowOption(o: LegalOption, state: GameState): string {
+  const p = describePlay(o, state);
+  return `<button class="opt ${o.kind}" data-opt="${esc(o.id)}" title="${esc(o.label)}"${targetsAttr(o, state)}>
+    <span class="pmain">${esc(p.main)}</span>
+    ${p.detail ? `<span class="pdetail">${esc(p.detail)}</span>` : ""}${costTag(o)}
+  </button>`;
+}
+
+/** The **On the table** row: options on table cards the window covers. */
+function coveredRow(covered: LegalOption[], state: GameState): string {
+  if (covered.length === 0) return "";
+  return `<div class="swcovered">
+    <span class="clabel" title="Options on cards the window covers">ON THE TABLE</span>
+    ${covered.map((o) => windowOption(o, state)).join("")}
+  </div>`;
+}
+
+/** One combatant in the combat window. Scans carry `data-zoom` (from
+ *  `cardImage`) and never `data-id`. */
+function combatSideMarkup(s: CombatSide, state: GameState): string {
+  const head = `<div class="swrole dim">${s.role === "acting" ? "Acting" : "Opposing"} · ${esc(s.seat)}</div>`;
+  const m = s.minion;
+  if (!m) {
+    return `<div class="swside gone">${head}<b>${esc(s.name)}</b>
+      <span class="dim">left combat</span></div>`;
+  }
+  const attached =
+    s.attached.length === 0
+      ? ""
+      : `<div class="swattached">${s.attached
+          .map((p) => `<span class="swatt">${cardImage(p.card.name, "tiny", p.locked)}</span>`)
+          .join("")}</div>`;
+  const damage = s.damage
+    .map(
+      (d) =>
+        `<div class="swdamage">${d.amount} damage waiting${d.aggravated ? ` <b class="agg">agg</b>` : ""}</div>`,
+    )
+    .join("");
+  return `<div class="swside">
+    ${head}
+    <div class="swscan">${cardImage(m.name, "swscan-img", m.locked)}</div>
+    <div><b>${esc(m.name)}</b>${m.locked ? ` <span class="dim">locked</span>` : ""}</div>
+    <div class="swblood">${bloodAgainst(m.blood, s.capacity)}</div>
+    ${attached}
+    <div class="swstrike">Strike: ${s.strike ? `<b>${esc(s.strike)}</b>` : `<span class="dim">not chosen</span>`}</div>
+    ${damage}
+    ${s.options.length > 0 ? `<div class="swopts">${s.options.map((o) => windowOption(o, state)).join("")}</div>` : ""}
+  </div>`;
+}
+
+/**
+ * THE WINDOW OVER THE TABLE (§3.10, §3.11). A sibling of the table
+ * scroller, so it stays put while the table scrolls, and not modal: the
+ * hand, the decision bar, the log and the chat stay usable, and answers
+ * stay in the decision bar.
+ */
+function stageWindowMarkup(win: StageWindow, state: GameState): string {
+  const tracker = win.tracker
+    ? `<div class="swtrack">${trackerMarkup(win.tracker, "steps")}<span class="trackline">${esc(
+        win.tracker.line,
+      )}</span></div>`
+    : "";
+  const head = `<div class="swhead"><b>${esc(win.header)}</b><span class="spacer"></span>
+    <button id="stagewin-min" class="gear" title="Shrink the window to a strip in the band">Minimize</button></div>`;
+  if (win.kind === "combat") {
+    const chain =
+      win.chain.length === 0
+        ? ""
+        : `<div class="swchain"><span class="clabel">PLAYED IN THIS COMBAT</span>${win.chain
+            .map((l) => {
+              const src = imageFor(l.card);
+              return `<span class="chainlink${l.canceled ? " canceled" : ""}"
+                style="--seat-color:${seatColorFor(state, l.seat)}"
+                title="${esc(`played by ${l.seat}${l.canceled ? ", cancelled" : ""}`)}"
+                ${src ? `data-zoom="${esc(src)}"` : ""}>${esc(l.card)}</span>`;
+            })
+            .join("")}</div>`;
+    return `<section class="stagewin combatwin" aria-label="Combat">
+      ${head}${tracker}
+      <div class="swsides">
+        ${combatSideMarkup(win.sides[0], state)}
+        <div class="swvs">⚔</div>
+        ${combatSideMarkup(win.sides[1], state)}
+      </div>
+      ${chain}${coveredRow(win.covered, state)}
+    </section>`;
+  }
+  return `<section class="stagewin votewin" aria-label="Referendum">
+    ${head}${voteTermsMarkup(win.frame)}${tracker}${voteTallyMarkup(win.tally)}
+    ${voteSeatsMarkup(win.seats)}${coveredRow(win.covered, state)}
+  </section>`;
+}
+
+/** The card's scan beside its terms, written out (§3.11). A blood hunt has
+ *  no calling card (p. 35). */
+function voteTermsMarkup(rf: Extract<Frame, { kind: "referendum" }>): string {
+  const scan =
+    rf.variant !== "bloodHunt" && rf.cardName
+      ? `<div class="swcard">${cardImage(rf.cardName, "swcard-img")}</div>`
+      : "";
+  const terms = termsSummary(rf);
+  return `<div class="swterms">${scan}<div class="swtermtext">${
+    terms || `<span class="dim">${rf.step === "terms" ? "terms not chosen yet" : "no terms to choose"}</span>`
+  }</div></div>`;
+}
+
+const NOT_CAST_TIP =
+  "Votes the whole table can see that haven't been cast yet. Cards in hand, " +
+  "and votes bought with blood, can add more.";
+
+/** For, Against and Not cast, as a bar and as numbers, with the reading
+ *  `resolveReferendum` would make now (ties fail, p. 28). */
+function voteTallyMarkup(t: VoteTally): string {
+  const unowned = t.unowned.for + t.unowned.against;
+  const note =
+    unowned === 0
+      ? ""
+      : `<div class="dim">Includes ${[
+          t.unowned.for > 0 ? `${t.unowned.for} for` : "",
+          t.unowned.against > 0 ? `${t.unowned.against} against` : "",
+        ]
+          .filter(Boolean)
+          .join(" and ")} that no Methuselah casts, added at the tally.</div>`;
+  return `<div class="swtally ${t.wouldPass ? "passing" : "failing"}">
+    <div class="swbar" aria-hidden="true">
+      <span class="bfor" style="flex:${t.for}"></span>
+      <span class="bagainst" style="flex:${t.against}"></span>
+      <span class="bnot" style="flex:${t.notCast}"></span>
+    </div>
+    <div class="swnums">
+      <b class="vfor">${t.for}</b> for <span class="dim">·</span>
+      <b class="vagainst">${t.against}</b> against <span class="dim">·</span>
+      <span title="${esc(NOT_CAST_TIP)}">${t.notCast} not cast (on the table)</span>
+      <span class="dim">—</span> <b>${t.wouldPass ? "Would pass" : "Would fail"}</b>
+    </div>
+    ${note}
+  </div>`;
+}
+
+/** A row for each seat still in the game, each direction split by source. */
+function voteSeatsMarkup(seats: SeatVotes[]): string {
+  const cell = (list: VoteSourceCount[], total: number): string =>
+    total === 0 && list.length === 0
+      ? `<span class="dim">0</span>`
+      : `<b>${total}</b> <span class="dim">${list
+          .map((e) => `${esc(e.label)} ${e.count}`)
+          .join(", ")}</span>`;
+  return `<table class="swseats">
+    <tr><th>Seat</th><th>For</th><th>Against</th><th title="${esc(NOT_CAST_TIP)}">Not cast</th></tr>
+    ${seats
+      .map(
+        (s) => `<tr><td>${esc(s.seat)}</td>
+          <td>${cell(s.for, s.totals.for)}</td>
+          <td>${cell(s.against, s.totals.against)}</td>
+          <td>${cell(s.notCast, s.totals.notCast)}</td></tr>`,
+      )
+      .join("")}
+  </table>`;
 }
 
 function frameLine(f: Frame): string {
@@ -897,14 +1232,15 @@ function frameLine(f: Frame): string {
   }
 }
 
-/** One log line in plain English (src/ui/narrate.ts). `raw` appends the
+/** One log line in plain English (src/ui/narrate.ts). A debug tag is the
  *  engine's own event name, for when you are debugging rather than
- *  playing. */
-function eventLine(ev: GameEvent, state: GameState, raw: boolean): string {
-  const line = narrate(ev, state);
-  if (!line) return "";
-  const tag = raw ? ` <span class="evtype">${esc(ev.type)}</span>` : "";
-  return `<div class="ev ${line.weight}">${linkifyCards(line.text)}${tag}</div>`;
+ *  playing; ×N marks a run of identical lines (§7.2). */
+function logRowMarkup(r: CompactRow): string {
+  if (r.kind === "note") return `<div class="ev notice">${esc(r.text)}</div>`;
+  const tag = r.tag ? ` <span class="evtype">${esc(r.tag)}</span>` : "";
+  const times = r.count > 1 ? ` <span class="times">×${r.count}</span>` : "";
+  const line = `<div class="ev ${r.weight}">${linkifyCards(r.text)}${tag}${times}</div>`;
+  return r.undoing ? `<div class="undoing">${line}</div>` : line;
 }
 
 /**
@@ -1142,12 +1478,53 @@ export function passClockChip(ms: number | null | undefined): string {
           </span>`;
 }
 
+/**
+ * The banner while the host asks the table to rewind
+ * (docs/meialua-ideas-design.md §2.1). Every client draws it: the host
+ * waiting, a seated player with Accept and Refuse, a spectator with
+ * neither. The words and the buttons are decided in `rewindBanner`; this
+ * only draws them. The countdown's `id` is fixed so the table's ticker
+ * can update its text between repaints, as it does the pass clock's.
+ */
+export function rewindBannerMarkup(banner: RewindBanner | null): string {
+  if (!banner) return "";
+  return `
+    <div class="rewindask" id="rewindask" role="status">
+      <b>${esc(banner.text)}</b>
+      <span class="dim">${esc(banner.status)}</span>
+      <span class="passclock" id="rewindclock" title="time left to refuse">
+        ⏳ <b>${banner.secondsLeft}s</b>
+      </span>
+      ${
+        banner.canAnswer
+          ? `<button id="rewind-accept">Accept</button>
+      <button id="rewind-refuse">Refuse</button>`
+          : ""
+      }
+    </div>`;
+}
+
+/** The bar's group for §4.1's row of playable cards. */
+const ROW_LABEL = "Cards you can play now";
+
+/** A hand card's name, by instance id, from the asked seat's hand. */
+function handCardName(state: GameState, seat: string | null, id: string): string | null {
+  return state.seats.find((s) => s.id === seat)?.hand.find((c) => c.id === id)?.name ?? null;
+}
+
 function decisionBar(
   dp: DecisionPoint | null,
   thinking: boolean,
   onTable: Set<LegalOption>,
   waitingFor: string | null,
   passClockMs: number | null | undefined,
+  /** The misclick guard in force on this decision, if any (§4.3). */
+  guard: { remainingMs: number; totalMs: number } | null = null,
+  /** Cards you can play now (§4.1), and the hand card that is open. */
+  row: RowCard[] = [],
+  selectedCard: string | null = null,
+  /** The table, so a button can name the cards it acts on (§3.9). */
+  state: GameState | null = null,
 ): string {
   // SOMEBODY ELSE IS BEING ASKED, and this client may not answer for them.
   //
@@ -1255,8 +1632,12 @@ function decisionBar(
     list.push(o);
     groups.set(label, list);
   }
+  // CARDS YOU CAN PLAY NOW (§4.1): in combat, a block or a vote, the
+  // playable cards themselves, in place of the "From hand" signpost. Each
+  // is a scan that selects its hand card, so the play menu that opens is
+  // the hand card's own — one menu, not a copy of it.
   if (cardPlays > 0) {
-    groups.set("From hand", []);
+    groups.set(row.length > 0 ? ROW_LABEL : "From hand", []);
   }
   if (tablePlays > 0) {
     groups.set("On the table", []);
@@ -1264,10 +1645,21 @@ function decisionBar(
   const body = [...groups.entries()]
     .map(
       ([label, opts]) => `
-      <div class="ogroup">
+      <div class="ogroup${label === ROW_LABEL ? " playrow" : ""}">
         <div class="olabel">${esc(label)}</div>
         <div class="obuttons">${
-          opts.length === 0
+          label === ROW_LABEL
+            ? row
+                .map(
+                  (r) => `<button class="rowcard${r.card === selectedCard ? " selected" : ""}"
+                     data-rowcard="${esc(r.card)}" data-name="${esc(r.name)}"
+                     title="${esc(r.name)}: ${r.plays} legal play${r.plays === 1 ? "" : "s"}">${cardImage(
+                       r.name,
+                       "small",
+                     )}</button>`,
+                )
+                .join("")
+            : opts.length === 0
             ? // Both empty groups are signposts to somewhere else on the
               // screen: the hand is directly above this bar, the table
               // further up again.
@@ -1287,9 +1679,19 @@ function decisionBar(
                     // (docs/richer-options-design.md §1).
                     `<button class="opt ${o.kind}${
                       o.kind === "declareBlock" && !o.wouldSucceed ? " wouldfail" : ""
-                    }" data-opt="${esc(o.id)}" title="${esc(o.id)}">${esc(
-                      o.label,
-                    )}</button>`,
+                    }" data-opt="${esc(o.id)}" title="${esc(o.id)}"${targetsAttr(o, state)}${
+                      guard && isGuarded(o) ? " disabled data-guard" : ""
+                    }>${esc(o.label)}${
+                      // THE MISCLICK GUARD (§4.3): held, with a bar that
+                      // fills over what is LEFT of the guard, starting from
+                      // how far it has already run — a repaint mid-guard
+                      // redraws the bar where it was, not from empty.
+                      guard && isGuarded(o)
+                        ? `<span class="guardbar" style="animation-duration:${Math.round(
+                            guard.remainingMs,
+                          )}ms;--from:${(1 - guard.remainingMs / guard.totalMs).toFixed(3)}"></span>`
+                        : ""
+                    }</button>`,
                 )
                 .join("")
         }</div>
@@ -1469,6 +1871,34 @@ function handStrip(
  * the one fully public zone in the game — so this opens for any seat and
  * `redactFor` deliberately never masks it.
  */
+/**
+ * A LARGE VIEW OF ONE PLAYER'S AREA (§3.9): their mat, drawn at full width
+ * in a dialog. For reading only, so it carries no moves: an option on a
+ * card stays on the table, where its menu opens.
+ */
+function matPanel(input: RenderInput): string {
+  const seatId = input.matOpen ?? null;
+  const seat = seatId ? input.state.seats.find((s) => s.id === seatId) : undefined;
+  if (!seat) return "";
+  const face = input.seatFaces[seat.id];
+  const viewOnly: TableCtx = {
+    actions: new Map(),
+    stores: new Map(),
+    selected: null,
+    state: input.state,
+    narrow: {},
+  };
+  return `
+    <div class="scrim" id="matview-scrim"></div>
+    <div class="settings matview" id="matview" role="dialog" aria-label="Player area">
+      <header>
+        <h3>${esc(face?.label ?? seat.id)}'s area</h3>
+        <button id="matview-close" title="Close">✕</button>
+      </header>
+      <section>${seatMat(input.state, seat, input.dp, face, viewOnly, input.localSeat)}</section>
+    </div>`;
+}
+
 function ashPanel(state: GameState, seatId: string | null): string {
   if (!seatId) return "";
   const seat = state.seats.find((s) => s.id === seatId);
@@ -1824,16 +2254,27 @@ function playMenu(
       const v = axisValue(o, axis)!;
       byValue.set(v, (byValue.get(v) ?? 0) + 1);
     }
-    return `<div class="playmenu ${grow} stepped">${peekItem}${trail}
-      <div class="pstep">${esc(AXIS_QUESTION[axis] ?? axis)}</div>
-      ${[...byValue.entries()]
-        .map(
-          ([value, count]) =>
-            `<button class="opt narrow" data-narrow="${esc(axis)}=${esc(value)}"
-                     title="${count} play${count === 1 ? "" : "s"}">
+    // TARGETS GROUPED BY OWNER (§3.9), each previewing its card on hover.
+    const groups = groupByOwner([...byValue.entries()], ([value]) => value, state);
+    const valueButton = ([value, count]: [string, number]): string => {
+      const name = tableCardName(state, value);
+      const src = name ? imageFor(name) : null;
+      return `<button class="opt narrow" data-narrow="${esc(axis)}=${esc(value)}"
+                     title="${count} play${count === 1 ? "" : "s"}"${
+                       src ? ` data-zoom="${esc(src)}" data-name="${esc(name ?? "")}"` : ""
+                     }${tableOwner(state, value) ? ` data-targets="${esc(value)}"` : ""}>
               <span class="pmain">${esc(axisLabel(axis, value, state))}</span>
               ${count > 1 ? `<span class="pdetail">${count} ways</span>` : ""}
-            </button>`,
+            </button>`;
+    };
+    return `<div class="playmenu ${grow} stepped">${peekItem}${trail}
+      <div class="pstep">${esc(AXIS_QUESTION[axis] ?? axis)}</div>
+      ${groups
+        .map(
+          (g) =>
+            `${groups.length > 1 ? `<div class="pgroup">${g.seat === null ? "Other" : esc(g.seat)}</div>` : ""}${g.items
+              .map(valueButton)
+              .join("")}`,
         )
         .join("")}
     </div>`;
@@ -1842,12 +2283,20 @@ function playMenu(
   return `<div class="playmenu ${grow}">${peekItem}${trail}${remaining
     .map((o) => {
       const p = describePlay(o, state);
-      return `<button class="opt ${o.kind}" data-opt="${esc(o.id)}" title="${esc(o.id)}">
+      return `<button class="opt ${o.kind}" data-opt="${esc(o.id)}" title="${esc(o.id)}"${targetsAttr(o, state)}>
         <span class="pmain">${esc(p.main)}</span>
         ${p.detail ? `<span class="pdetail">${esc(p.detail)}</span>` : ""}${costTag(o)}
       </button>`;
     })
     .join("")}</div>`;
+}
+
+/** ` data-targets="…"`: the table cards an option names, outlined while
+ *  its button is hovered (§3.9). Empty when it names none. */
+function targetsAttr(o: LegalOption, state: GameState | null): string {
+  if (!state) return "";
+  const ids = optionTargets(o, state);
+  return ids.length > 0 ? ` data-targets="${esc(ids.join(" "))}"` : "";
 }
 
 /** How each param reads in front of its value. An unlisted one falls back
@@ -1952,15 +2401,50 @@ function costTag(o: LegalOption): string {
   return parts.length > 0 ? ` <span class="ocost">${parts.join(" ")}</span>` : "";
 }
 
-/** The compact turn readout in the header — whose turn it is, and where. */
-function turnStatus(state: GameState): string {
-  const tf = state.frames.find((f) => f.kind === "turn");
-  if (!tf || tf.kind !== "turn") {
-    return `<span class="dim">no turn in progress</span>`;
-  }
-  return `<span class="tnum">Turn ${tf.turnNumber}</span>
-    <span class="tseat">${esc(tf.seat)}</span>
-    <span class="tphase">${esc(tf.phase)} phase</span>`;
+/**
+ * A row of step cells (src/ui/steps.ts): the phase bar in the header and
+ * the step trackers on the stage, one markup and one set of styles. Each
+ * cell carries its first letter too, which only a narrow header shows
+ * (docs/meialua-ideas-design.md §3.12), with the full name in the tooltip.
+ */
+export function trackerMarkup(t: Tracker, cls: string): string {
+  return `<span class="tracker ${cls}">${t.cells
+    .map(
+      (c) => `<span class="tcell ${c.state}"
+        title="${esc(c.label)}${c.count !== undefined ? ` (${c.count} left)` : ""}"
+        ><span class="tfull">${esc(c.label)}</span><span class="tshort">${esc(
+          c.label.charAt(0),
+        )}</span>${c.count !== undefined ? `<b class="tcount">${c.count}</b>` : ""}</span>`,
+    )
+    .join("")}</span>`;
+}
+
+/** What a step tracker needs beyond its frame: the decision on the table
+ *  and the seat this client holds, to say "Your decision". */
+interface StepWho {
+  dp: DecisionPoint | null;
+  you: string | null;
+}
+
+/** A frame's step tracker and its sentence, for the stage's strips
+ *  (docs/meialua-ideas-design.md §3.1). Empty for an untracked frame. */
+function stepTracker(f: Frame, who: StepWho): string {
+  const t = trackerFor(f, who.dp, who.you);
+  if (!t) return "";
+  return `<span class="steptrack">${trackerMarkup(t, "steps")}<span class="trackline">${esc(
+    t.line,
+  )}</span></span>`;
+}
+
+/** The header's turn readout: the phase bar, and whose turn it is under it
+ *  (docs/meialua-ideas-design.md §3.12). */
+function turnStatus(state: GameState, you: string | null): string {
+  const bar = phaseBarFor(state, you);
+  if (!bar) return `<span class="dim">No turn in progress</span>`;
+  return `${trackerMarkup(bar, "phasebar")}
+    <span class="tline">${esc(bar.line)}${
+      bar.yours ? ` <b class="yourturn">Your turn</b>` : ""
+    }</span>`;
 }
 
 /**
@@ -2016,7 +2500,7 @@ function settingsPanel(input: RenderInput): string {
       </div>
       ${
         input.settingsTab === "controls"
-          ? `<section>${controlsPanel(input.keybinds ?? DEFAULT_KEYBINDS, input.keyCapturing ?? null)}</section>`
+          ? `<section>${controlsPanel(input.keybinds ?? DEFAULT_KEYBINDS, input.keyCapturing ?? null, input.misclickGuard !== false)}</section>`
           : generalSettings(input, authority, allOn, seats, seatRow)
       }
     </div>`;
@@ -2070,19 +2554,97 @@ function generalSettings(
         </p>
       </section>
 
+      <section>
+        <div class="sethead">Alerts</div>
+        <label class="toggle">
+          <input type="checkbox" id="alerts" ${input.alerts === false ? "" : "checked"} />
+          Alerts
+        </label>
+        <label class="toggle">
+          <input type="checkbox" id="alert-sound" ${input.alertSound === false ? "" : "checked"} />
+          Alert sound
+        </label>
+        <p class="setnote">
+          Tells you when the table is waiting for you: a notice for a block,
+          a vote or a combat choice, and a blinking tab title while you're in
+          another tab. Alert sound adds a soft tone.
+        </p>
+      </section>
+
+      <section>
+        <div class="sethead">Windows</div>
+        <label class="toggle">
+          <input type="checkbox" id="stage-windows" ${input.stageWindows === true ? "checked" : ""} />
+          Combat and vote windows
+        </label>
+        <p class="setnote">
+          Opens a window over the table for each combat and each vote, and
+          closes it when they end. Off shows them as strips above the table.
+        </p>
+      </section>
+
+      <section>
+        <div class="sethead">Events</div>
+        <label class="toggle">
+          <input type="checkbox" id="show-events" ${input.showEvents === false ? "" : "checked"} />
+          Show events one at a time
+        </label>
+        <label class="toggle" title="This holds only your own screen. If the table has a pass clock, it keeps running while the events play, so waiting spends your clock time.">
+          <input type="checkbox" id="wait-events" ${input.waitForEvents === true ? "checked" : ""} />
+          Wait for events before my decision
+        </label>
+        <p class="setnote">
+          Plays what just happened as a banner over the table, one event at a
+          time; Continue skips to the end. Waiting holds your buttons until
+          the banner has played. With a pass clock, waiting spends your clock
+          time.
+        </p>
+      </section>
+
+      <section>
+        <div class="sethead">Motion</div>
+        <label class="toggle">
+          <input type="checkbox" id="motion" ${input.motion === false ? "" : "checked"} />
+          Motion
+        </label>
+        <p class="setnote">
+          Slides cards that move, and shows blood and pool moving between
+          cards. Your system's reduce-motion setting also turns it off.
+        </p>
+        <label class="toggle">
+          <input type="checkbox" id="glow" ${input.glow === true ? "checked" : ""} />
+          Glow
+        </label>
+        <p class="setnote">
+          In your minion phase, lights up each minion that has an action it
+          can take now.
+        </p>
+      </section>
+
       ${
         authority
           ? `<section>
         <div class="sethead">Debug</div>
-        <label class="toggle">
+        ${
+          // GONE WHILE ANYBODY ELSE IS SEATED: it would read their hands
+          // (docs/meialua-ideas-design.md §2.1). Said, not just removed — a
+          // switch that vanishes without a word reads as a bug.
+          input.shared
+            ? `<p class="setnote" id="omni-off">
+          Show all hidden cards is off while another player is seated at
+          this table, because it would show you their hands.
+        </p>`
+            : `<label class="toggle">
           <input type="checkbox" id="omni" ${input.omniscient ? "checked" : ""} />
           Show all hidden cards
         </label>
         <p class="setnote">
           Reveals every seat's hand, crypt and uncontrolled region, tags each
           log line with the engine event behind it, and shows the frame
-          stack. For debugging the engine — not for playing.
-        </p>
+          stack. For debugging the engine — not for playing. Off while
+          another player is seated at this table.
+        </p>`
+        }
       </section>`
           : ""
       }`;
@@ -2192,6 +2754,16 @@ export interface RenderInput {
   /** Debug view: show hidden information and tag each log line with the
    *  engine event name behind it. */
   omniscient: boolean;
+  /**
+   * Another player is seated at this table (docs/meialua-ideas-design.md
+   * §2.1). Load is hidden and the debug switch with it; the rewind buttons
+   * ask the table. Optional, so the existing fixtures keep their shape;
+   * absent reads as not shared.
+   */
+  shared?: boolean;
+  /** The open request to rewind, as this client's banner draws it, or
+   *  null. The pure half is `rewindBanner` in rewindask.ts. */
+  rewind?: RewindBanner | null;
   /** The hand card the player has clicked, if any — its legal plays are
    *  shown on the card itself. */
   selectedCard: string | null;
@@ -2322,6 +2894,57 @@ export interface RenderInput {
   /** Which half-of-the-choice context is selected, when the card asks
    *  one. Null means the first. */
   allocContext?: string | null;
+  /** The two alert switches, as stored (§5.1). Optional so the existing
+   *  render fixtures keep their shape; absent reads as on. */
+  alerts?: boolean;
+  alertSound?: boolean;
+  /** The misclick guard switch, as stored (§4.3), for the Controls tab. */
+  misclickGuard?: boolean;
+  /** The guard in force on the decision on screen, worked out by the loop
+   *  (`guardNow`), or null. View state: it never reaches the engine. */
+  guard?: { remainingMs: number; totalMs: number } | null;
+  /** The **Combat and vote windows** switch, as stored (§3.10). The loop
+   *  always passes the stored value, which defaults to on; ABSENT reads as
+   *  off, so a render that does not ask for the window draws the strips. */
+  stageWindows?: boolean;
+  /** The key of the window this client minimized (`StageWindow.key`), or
+   *  null. View state, kept by the loop: no message, nothing saved. */
+  stageWindowMin?: string | null;
+  /** The transfer plan being made (§4.2), or null. View state, kept by
+   *  the loop; dropped by `livePlan` once the decision moves on. */
+  transferPlan?: TransferPlan | null;
+  /** The two event switches, as stored (§3.2), for the General tab.
+   *  Optional so the existing render fixtures keep their shape. */
+  showEvents?: boolean;
+  waitForEvents?: boolean;
+  /** Events are playing and this player asked to wait for them (§3.2):
+   *  the decision bar says so instead of drawing its buttons. */
+  holdDecision?: boolean;
+  /** The stacks spread out by a click (§3.4), as their first copies' ids.
+   *  View state, kept by the loop until the next decision. */
+  spreadStacks?: string[];
+  /** The **Motion** switch, as stored (§3.5), for the General tab. */
+  motion?: boolean;
+  /** Whose area is open full width (§3.9), or null. View state. */
+  matOpen?: string | null;
+  /** The **Glow** switch, as stored (§3.8). The loop always passes the
+   *  stored value, which defaults to on; absent reads as off. */
+  glow?: boolean;
+}
+
+/**
+ * The events banner's markup for one scene (§3.2). The loop fills `#playback`
+ * with it on each scene, without repainting the table.
+ */
+export function sceneBannerMarkup(scene: Scene, waiting: number): string {
+  const src = scene.card ? imageFor(scene.card) : null;
+  return `${src ? `<img class="pbcard" src="${esc(src)}" alt="" data-zoom="${esc(src)}" data-name="${esc(scene.card ?? "")}" />` : ""}
+    <div class="pbtext">
+      <div class="pbline ${scene.line.weight}">${linkifyCards(scene.line.text)}</div>
+      ${scene.minor.map((t) => `<div class="pbminor">${linkifyCards(t)}</div>`).join("")}
+    </div>
+    ${waiting > 0 ? `<span class="dim">+${waiting} more</span>` : ""}
+    <button id="pb-continue" title="skip to the end (key C)">Continue</button>`;
 }
 
 export function render(input: RenderInput): string {
@@ -2344,9 +2967,23 @@ export function render(input: RenderInput): string {
     selected: input.selectedCard,
     state,
     narrow: input.playNarrow ?? {},
+    plan: deciding
+      ? planButtons(input.transferPlan ?? null, dp, transfersLeft(state))
+      : new Map(),
+    spread: new Set(input.spreadStacks ?? []),
+    // Only over a decision this client may answer (§3.8). ABSENT reads as
+    // off, so the existing render fixtures draw no glow.
+    glow: deciding && input.glow === true ? glowingMinions(dp, state) : new Set(),
   };
   const onTable = new Set<LegalOption>();
   for (const list of ctx?.actions.values() ?? []) for (const o of list) onTable.add(o);
+  // THE WINDOW OVER THE TABLE (§3.10, §3.11): derived from the stack on
+  // every paint, so it closes the moment its frame does.
+  const win =
+    input.stageWindows !== true
+      ? null
+      : stageWindowFor(state, dp, input.localSeat, ctx.actions);
+  const winMin = win !== null && input.stageWindowMin === win.key;
 
   // THE LOG IS EVENTS AND NOTICES, IN ORDER. A notice is not an engine
   // event — a seat changing hands changes nothing in the game — but it
@@ -2361,19 +2998,32 @@ export function render(input: RenderInput): string {
   for (const n of input.notices) {
     noticeAt.set(n.afterEvent, [...(noticeAt.get(n.afterEvent) ?? []), n.text]);
   }
-  const noticeLines = (afterEvent: number): string =>
-    (noticeAt.get(afterEvent) ?? [])
-      .map((t) => `<div class="ev notice">${esc(t)}</div>`)
-      .join("");
-  const lines: string[] = [];
+  const rows: LogRow[] = [];
+  const noticeRows = (afterEvent: number): void => {
+    for (const text of noticeAt.get(afterEvent) ?? []) rows.push({ kind: "note", text });
+  };
   // Anything written before the first event still belongs at the top.
-  lines.push(noticeLines(0));
+  noticeRows(0);
+  // THE LINES A REWIND WOULD UNDO are marked while the table is asked: the
+  // request names an event count, and this log is as long as the host's,
+  // so the same lines are marked on every screen (§2.1).
+  const undoFrom = input.rewind ? input.rewind.toEvent : Infinity;
   state.eventLog.forEach((ev, i) => {
-    lines.push(eventLine(ev, state, input.omniscient));
-    lines.push(noticeLines(i + 1));
+    const line = narrate(ev, state);
+    if (line) {
+      rows.push({
+        kind: "event",
+        text: line.text,
+        weight: line.weight,
+        ...(input.omniscient ? { tag: ev.type } : {}),
+        ...(i >= undoFrom ? { undoing: true } : {}),
+      });
+    }
+    noticeRows(i + 1);
   });
-  const events = lines
-    .filter((line) => line !== "")
+  // THE COMPACT LOG (§7.2): a run of identical lines is one line, ×N.
+  const events = compactLines(rows)
+    .map(logRowMarkup)
     .slice(-400)
     .filter((line) =>
       input.eventFilter
@@ -2388,17 +3038,23 @@ export function render(input: RenderInput): string {
   // rather than at opposite ends of the window.
   return `
     <div class="top">
-      <div class="turnstatus">${turnStatus(state)}</div>
+      <div class="turnstatus">${turnStatus(state, input.localSeat)}</div>
       <span class="spacer"></span>
       ${
         // A client without history (a peer, phase 6) cannot rewind a shared
         // game, so the group is absent rather than shown disabled.
         input.canRewind
           ? `<div class="controls">
-        <button id="undo" ${input.canUndo ? "" : "disabled"}>Undo</button>
-        <button id="undo-action" ${input.canUndo ? "" : "disabled"}>Undo action</button>
+        <button id="undo" ${input.canUndo && !input.rewind ? "" : "disabled"}
+          ${input.shared ? `title="asks the other players first"` : ""}>Undo</button>
+        <button id="undo-action" ${input.canUndo && !input.rewind ? "" : "disabled"}
+          ${input.shared ? `title="asks the other players first"` : ""}>Undo action</button>
         <button id="save">Save</button>
-        <button id="load">Load</button>
+        ${
+          // HIDDEN WHILE SHARED (owner ruling 2026-12-04): a save can deal a
+          // different table from the one the other players sat down at.
+          input.shared ? "" : `<button id="load">Load</button>`
+        }
         <!--
           SAVING AND DOWNLOADING ARE TWO THINGS, and Save used to be both:
           it wrote the browser's slot AND dropped a .json in Downloads, so
@@ -2416,7 +3072,8 @@ export function render(input: RenderInput): string {
         <button id="download" title="the game's full log as a .json, to attach to a bug report">
           Download Log
         </button>
-        <button id="restart">Restart</button>
+        <button id="restart" ${input.rewind ? "disabled" : ""}
+          ${input.shared ? `title="asks the other players first"` : ""}>Restart</button>
       </div>`
           : ""
       }
@@ -2433,7 +3090,9 @@ export function render(input: RenderInput): string {
       <button id="settings-btn" class="gear" title="Settings">⚙ Settings</button>
       ${input.canLeave ? `<button id="leave-btn" class="gear leave" title="Leave this game">⏻ Leave</button>` : ""}
     </div>
-    ${stage(state)}
+    ${rewindBannerMarkup(input.rewind ?? null)}
+    <div id="playback" class="playback" hidden></div>
+    ${stage(state, { dp, you: input.localSeat }, win ? { kind: win.kind, minimized: winMin } : null)}
     <!--
       THE SIDE COLUMN RUNS THE FULL HEIGHT, and the hand and action bar
       sit beside it rather than under it (owner request 2026-09-06:
@@ -2456,6 +3115,7 @@ export function render(input: RenderInput): string {
               )
               .join("")}
           </div>
+          ${win && !winMin ? stageWindowMarkup(win, state) : ""}
         </div>
         <div class="bottom">
           ${handStrip(
@@ -2467,7 +3127,28 @@ export function render(input: RenderInput): string {
             input.localSeat,
             input.playNarrow ?? {},
           )}
-          ${decisionBar(dp, input.thinking, onTable, input.waitingFor, input.passClockMs)}
+          ${deciding ? planBarMarkup(input.transferPlan ?? null, dp, state) : ""}
+          ${
+            // WAIT FOR EVENTS (§3.2): this player asked to see the banner
+            // through before their buttons appear. Still `#decision`, so the
+            // keys keep working, Continue included.
+            deciding && dp && input.holdDecision
+              ? `<div class="decision thinking" id="decision">
+                   <b>${esc(dp.seat)}</b>: your decision appears when the events
+                   banner finishes. <span class="dim">Continue skips it.</span>
+                 </div>`
+              : decisionBar(
+            dp,
+            input.thinking,
+            onTable,
+            input.waitingFor,
+            input.passClockMs,
+            input.guard ?? null,
+            playRowFor(dp, playsByCard(dp), (id) => handCardName(state, dp?.seat ?? null, id)),
+            input.selectedCard,
+            state,
+          )
+          }
         </div>
       </div>
       <aside class="side">
@@ -2489,6 +3170,7 @@ export function render(input: RenderInput): string {
     ${settingsPanel(input)}
     ${helpPanel(input)}
     ${ashPanel(state, input.ashOpen)}
+    ${matPanel(input)}
     ${deckPanel(state, input.deckOpen ?? null)}
     ${storePanel(state, input.storeOpen ?? null)}
     ${contestedPanel(state, input.contestedOpen ?? null)}

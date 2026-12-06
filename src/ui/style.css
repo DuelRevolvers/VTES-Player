@@ -40,14 +40,56 @@ body {
   padding: 6px 12px;
 }
 
-.turnstatus { display: flex; gap: 10px; align-items: baseline; }
-.tnum { font-weight: 700; color: var(--gold); }
-.tseat { font-weight: 700; }
-.tphase {
-  font-family: ui-monospace, Consolas, monospace;
-  background: var(--panel2); padding: 1px 6px; border-radius: 3px;
-  color: var(--dim);
+/* The phase bar, with "Turn N · seat" on a line under it
+   (docs/meialua-ideas-design.md §3.12). Always drawn, so the header's
+   height never changes during play. */
+.turnstatus {
+  display: flex; flex-direction: column; gap: 2px; align-items: flex-start;
 }
+.tline { font-size: 12px; color: var(--dim); }
+.tline .yourturn { color: var(--gold); margin-left: 4px; }
+
+/* One row of step cells: the phase bar and the stage's step trackers
+   (src/ui/steps.ts). Done cells are ticked, so the row does not rely on
+   colour alone. */
+.tracker { display: inline-flex; gap: 2px; flex-wrap: nowrap; }
+.tcell {
+  display: inline-flex; gap: 4px; align-items: baseline; white-space: nowrap;
+  padding: 1px 6px; border-radius: 3px; font-size: 12px;
+  background: var(--panel2); border: 1px solid var(--line); color: var(--dim);
+}
+.tcell.done { color: var(--ink); opacity: .65; }
+.tcell.done::before { content: "✓"; }
+.tcell.current {
+  background: var(--accent); border-color: var(--accent); color: var(--ink);
+  font-weight: 700;
+}
+.tcell .tcount {
+  background: rgba(0, 0, 0, .35); border-radius: 8px; padding: 0 5px;
+}
+.tshort { display: none; }
+/* At 1,280 px the host's full row of buttons leaves the bar about 390 px,
+   and the five full cells need about 330. Narrower than that, each cell
+   shrinks to its first letter; the tooltip keeps the full name. */
+@media (max-width: 1279px) {
+  .phasebar .tfull { display: none; }
+  .phasebar .tshort { display: inline; }
+}
+/* A step tracker on the stage (§3.1): the cells, then one plain sentence. */
+.steptrack { display: inline-flex; gap: 8px; align-items: baseline; flex-wrap: wrap; }
+.steptrack .tcell { font-size: 11px; }
+.trackline { font-size: 12px; color: var(--ink); }
+
+/* The card chain (§3.3): each card framed in its player's colour. */
+.chain { display: inline-flex; gap: 4px; align-items: baseline; flex-wrap: wrap; }
+.chainlink {
+  font-size: 12px; padding: 1px 6px; border-radius: 3px; cursor: default;
+  border: 1px solid var(--seat-color, var(--line));
+  border-left-width: 4px; background: var(--panel2);
+}
+.chainlink .pmode { margin-left: 4px; color: var(--dim); }
+.chainlink.canceled { text-decoration: line-through; opacity: .6; }
+.chaincombat { margin-left: 6px; }
 
 .gear {
   background: var(--panel2); color: var(--ink);
@@ -118,6 +160,15 @@ body {
 }
 .passclock.urgent { color: var(--blood); border-color: var(--blood); }
 .decision.thinking .passclock { margin-left: 8px; }
+
+/* Undo asks the table (docs/meialua-ideas-design.md §2.1). */
+.rewindask {
+  display: flex; gap: 12px; align-items: center; flex-wrap: wrap;
+  background: var(--panel2); border-bottom: 2px solid var(--gold);
+  padding: 6px 12px; font-size: 13px;
+}
+.rewindask .passclock { margin-left: auto; }
+.undoing { opacity: .5; text-decoration: line-through; border-left: 2px solid var(--gold); padding-left: 4px; }
 
 .ogroup { display: flex; gap: 8px; align-items: baseline; margin-bottom: 4px; }
 .olabel {
@@ -447,6 +498,63 @@ button.opt.declareBlock.wouldfail { border-color: var(--line); color: var(--dim)
 .minion.acting .scanwrap { border-color: var(--accent); box-shadow: 0 0 6px var(--accent); }
 .minion.in-torpor { opacity: .6; }
 .minion.uncontrolled .scanwrap { border-style: dashed; filter: grayscale(.45); }
+/* Transfer planning (meialua-ideas §4.2). */
+.tplan { display: flex; align-items: center; justify-content: center; gap: 6px; margin-top: 3px; }
+.tplanbtn { padding: 1px 8px; font-size: 12px; }
+.tplandelta { min-width: 2.2em; text-align: center; font-weight: 600; color: #e8c170; }
+.tplanbar { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; padding: 6px 10px;
+  margin: 4px 0; border: 1px solid #e8c170; border-radius: 6px; background: rgba(232, 193, 112, .08); }
+.tplanrow { font-weight: 600; }
+/* Event playback banner (meialua-ideas §3.2): over the table, never
+   blocking a click outside itself. */
+.playback { position: fixed; top: 64px; left: 50%; transform: translateX(-50%); z-index: 60;
+  display: flex; align-items: center; gap: 12px; max-width: min(720px, 90vw); padding: 8px 14px;
+  border: 1px solid #8a6d3b; border-radius: 8px; background: rgba(20, 14, 14, .94);
+  box-shadow: 0 6px 24px rgba(0, 0, 0, .5); }
+.playback[hidden] { display: none; }
+.playback .pbcard { width: 54px; border-radius: 4px; }
+.playback .pbtext { flex: 1; }
+.playback .pbline { font-size: 15px; }
+.playback .pbline.major { font-weight: 700; color: #f0d58a; }
+.playback .pbminor { font-size: 12px; opacity: .75; }
+/* Compact log (meialua-ideas §7.2): a run of identical lines, ×N. */
+.ev .times { font-size: 11px; font-weight: 700; opacity: .7; }
+/* Card movement (meialua-ideas §3.5): a card that left the table, fading
+   or sliding to its pile. Never in the way of a click. */
+.motion-ghost { position: fixed; margin: 0; pointer-events: none; z-index: 70; }
+/* Blood and pool flow (meialua-ideas §3.6). */
+.mat .pool { position: relative; }
+.flowdelta { position: absolute; left: 50%; top: -4px; transform: translateX(-50%); pointer-events: none;
+  font-size: 13px; font-weight: 800; text-shadow: 0 1px 2px #000; animation: flowrise 1.2s ease-out forwards; }
+.flowdelta.up { color: #7fe08a; }
+.flowdelta.down { color: #ff7a7a; }
+@keyframes flowrise { from { opacity: 1; margin-top: 0; } to { opacity: 0; margin-top: -22px; } }
+.flowdrop { width: 9px; height: 9px; margin: -4px 0 0 -4px; border-radius: 50% 50% 50% 0;
+  background: #c0161f; box-shadow: 0 0 4px rgba(255, 60, 60, .8); }
+/* Smaller helpers (meialua-ideas §3.9). */
+.seatname[data-matview] { cursor: pointer; text-decoration: underline dotted; }
+.settings.matview { width: min(1100px, 95vw); max-height: 90vh; overflow: auto; }
+.settings.matview .mat { width: 100%; }
+.minion.pointed > .cardslot, .perm-card.pointed { outline: 3px solid #6fd3ff; outline-offset: 2px; }
+.playmenu .pgroup { padding: 4px 8px 2px; font-size: 11px; font-weight: 700; opacity: .7;
+  text-transform: uppercase; letter-spacing: .04em; }
+/* Ready-minion glow (meialua-ideas §3.8). */
+.minion.glow .cardslot { box-shadow: 0 0 0 2px #f0d58a, 0 0 14px 3px rgba(240, 213, 138, .65);
+  border-radius: 6px; animation: readyglow 1.6s ease-in-out infinite alternate; }
+@keyframes readyglow { from { box-shadow: 0 0 0 2px #f0d58a, 0 0 6px 1px rgba(240, 213, 138, .4); }
+  to { box-shadow: 0 0 0 2px #f0d58a, 0 0 16px 4px rgba(240, 213, 138, .75); } }
+@media (prefers-reduced-motion: reduce) { .minion.glow .cardslot { animation: none; } }
+/* Seat badges relative to you (meialua-ideas §3.7): one colour per relation. */
+.relbadge { padding: 1px 6px; border-radius: 8px; font-size: 11px; font-weight: 700; color: #111; }
+.relbadge.prey { background: #e0645c; }
+.relbadge.grandprey { background: #e8a25c; }
+.relbadge.across { background: #b9b9b9; }
+.relbadge.grandpredator { background: #8fb3e0; }
+.relbadge.predator { background: #5c8ee0; }
+/* Stacked copies (meialua-ideas §3.4). */
+.perm-card.stacked { cursor: pointer; box-shadow: 3px 3px 0 -1px #555, 6px 6px 0 -2px #444; }
+.perm-card .stackcount { position: absolute; right: 2px; bottom: 2px; padding: 0 4px; border-radius: 4px;
+  background: rgba(0, 0, 0, .8); color: #f0d58a; font-size: 12px; font-weight: 700; }
 .minion.ally .scanwrap { border-left: 3px solid var(--good); }
 
 .mline { display: flex; gap: 3px; flex-wrap: wrap; align-items: center; margin-top: 2px; }
@@ -1106,6 +1214,39 @@ button.pile.opens:hover { border-color: var(--gold); color: var(--gold); }
   border-radius: 4px; padding: 7px 26px; cursor: pointer; font-size: 13px;
 }
 .savenoticecard button:focus-visible { outline: 2px solid var(--gold); outline-offset: 2px; }
+
+/* Cards you can play now (§4.1): small scans in the decision bar. A click
+   opens the hand card's own menu; the one open is ringed. */
+#decision .playrow .rowcard {
+  padding: 2px; background: transparent; border: 1px solid var(--line, #444);
+  border-radius: 5px; cursor: pointer; line-height: 0;
+}
+#decision .playrow .rowcard:hover { border-color: var(--gold); }
+#decision .playrow .rowcard.selected { border-color: var(--gold); box-shadow: 0 0 0 2px var(--gold); }
+#decision .playrow .rowcard .scanwrap { width: 54px; }
+
+/* The misclick guard (§4.3): No block, held, with a bar filling along its
+   foot. `--from` is how far it had run when this paint drew it. */
+#decision .opt[data-guard] { position: relative; overflow: hidden; }
+#decision .guardbar {
+  position: absolute; left: 0; bottom: 0; width: 100%; height: 3px;
+  background: var(--gold); transform-origin: left;
+  animation-name: guardfill; animation-timing-function: linear; animation-fill-mode: forwards;
+}
+@keyframes guardfill {
+  from { transform: scaleX(var(--from, 0)); }
+  to { transform: scaleX(1); }
+}
+
+/* "Your decision" (§5.1). Not a dialog: no scrim, no focus, nothing that
+   stands between the player and the decision it is telling them about. */
+.tablenotice {
+  position: fixed; top: 14px; left: 50%; transform: translateX(-50%);
+  z-index: 1000; cursor: pointer;
+  background: var(--panel); color: var(--gold); border: 1px solid var(--gold);
+  border-radius: 6px; padding: 8px 18px; font-size: 14px; font-weight: 600;
+  box-shadow: 0 8px 28px rgba(0, 0, 0, .55);
+}
 
 /* Saved games. The same row as a saved deck's, with one more column: when
    it was saved, which is what tells two games at the same table apart. */
@@ -2043,3 +2184,55 @@ button.keybind.capturing { color: var(--gold); border-color: var(--gold); }
   border: 1px solid var(--line); border-radius: 3px;
   font: 10px/1.4 monospace; color: var(--dim); text-align: center;
 }
+
+/* --- the window over the table (§3.10, §3.11) ---------------------------
+   A sibling of the table scroller inside .main, so it stays put while the
+   table scrolls and covers the table area only: the hand, the action bar,
+   the log and the chat stay usable. Not modal. */
+.lower .main { position: relative; }
+.stagewin {
+  position: absolute; z-index: 20;
+  top: 4%; left: 50%; transform: translateX(-50%);
+  width: min(760px, 94%); max-height: 92%; overflow: auto;
+  display: flex; flex-direction: column; gap: 8px;
+  padding: 10px 12px; border-radius: 6px;
+  background: rgba(20, 22, 31, .97);
+  border: 1px solid var(--gold); box-shadow: 0 8px 28px rgba(0, 0, 0, .6);
+}
+.stagewin .swhead { display: flex; align-items: center; gap: 8px; font-size: 14px; }
+.stagewin .swtrack { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.stagewin .swsides { display: flex; align-items: flex-start; justify-content: center; gap: 12px; }
+.stagewin .swvs { align-self: center; font-size: 22px; color: var(--gold); }
+.stagewin .swside {
+  flex: 1; min-width: 0; display: flex; flex-direction: column; align-items: center; gap: 4px;
+  text-align: center; font-size: 12px;
+}
+.stagewin .swside.gone { justify-content: center; min-height: 120px; }
+.stagewin .swscan { width: 170px; }
+.stagewin .swscan .scanwrap { width: 100%; }
+.stagewin .swattached { display: flex; flex-wrap: wrap; justify-content: center; gap: 4px; }
+.stagewin .swatt .scanwrap { width: 48px; }
+.stagewin .pipempty { opacity: .45; }
+.stagewin .swdamage .agg { color: var(--accent); }
+.stagewin .swopts,
+.stagewin .swcovered,
+.stagewin .swchain { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; justify-content: center; }
+.stagewin .swcovered { border-top: 1px solid var(--line); padding-top: 6px; }
+.swrestore { margin-left: auto; }
+.stagewin .swterms { display: flex; gap: 10px; align-items: flex-start; }
+.stagewin .swcard { width: 120px; flex: none; }
+.stagewin .swcard .scanwrap { width: 100%; }
+.stagewin .swtermtext { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; font-size: 13px; }
+.stagewin .swbar {
+  display: flex; height: 10px; border-radius: 5px; overflow: hidden;
+  background: var(--panel2); border: 1px solid var(--line);
+}
+.stagewin .swbar .bfor { background: #3f8f5a; }
+.stagewin .swbar .bagainst { background: var(--accent); }
+.stagewin .swbar .bnot { background: repeating-linear-gradient(45deg, #444 0 4px, #333 4px 8px); }
+.stagewin .swnums { margin-top: 4px; font-size: 13px; }
+.stagewin .swtally.passing .swnums > b:last-of-type { color: #6fcf8f; }
+.stagewin .swtally.failing .swnums > b:last-of-type { color: var(--accent); }
+.stagewin .swseats { border-collapse: collapse; font-size: 12px; width: 100%; }
+.stagewin .swseats th,
+.stagewin .swseats td { text-align: left; padding: 3px 6px; border-bottom: 1px solid var(--line); }

@@ -31,6 +31,8 @@ export const KEY_ACTIONS = [
   "moderation",
   "settings",
   "help",
+  "stageWindow",
+  "continueEvents",
 ] as const;
 export type KeyAction = (typeof KEY_ACTIONS)[number];
 
@@ -52,6 +54,8 @@ export const KEY_LABELS: Record<KeyAction, string> = {
   moderation: "Moderation",
   settings: "Settings",
   help: "How to Play",
+  stageWindow: "Minimize / restore the combat or vote window",
+  continueEvents: "Continue: skip the events banner to the end",
 };
 
 export const DEFAULT_KEYBINDS: Record<KeyAction, string> = {
@@ -72,6 +76,8 @@ export const DEFAULT_KEYBINDS: Record<KeyAction, string> = {
   moderation: "M",
   settings: "O",
   help: "H",
+  stageWindow: "W",
+  continueEvents: "C",
 };
 
 /** The button each non-option action presses. */
@@ -83,6 +89,10 @@ export const KEY_BUTTONS: Partial<Record<KeyAction, string>> = {
   moderation: "#mod-btn",
   settings: "#settings-btn",
   help: "#help-btn",
+  // Only one of the two is ever on screen (§3.10).
+  stageWindow: "#stagewin-min, #stagewin-restore",
+  // The banner's own Continue, or the held bar's (§3.2).
+  continueEvents: "#pb-continue",
 };
 
 /**
@@ -158,6 +168,9 @@ export function primaryOption(ids: readonly string[]): string | null {
 export function controlsPanel(
   binds: Record<KeyAction, string>,
   capturing: KeyAction | null,
+  /** The misclick guard switch (docs/meialua-ideas-design.md §4.3). Both
+   *  panels pass it, so it is in the one place a player looks for it. */
+  misclickGuard = true,
 ): string {
   const row = (a: KeyAction): string => `
     <label class="setrow keyrow">
@@ -182,6 +195,15 @@ export function controlsPanel(
       <div class="row">
         <button id="keybinds-reset">Reset to defaults</button>
       </div>
+      <label class="toggle">
+        <input type="checkbox" id="misclick-guard" ${misclickGuard ? "checked" : ""} />
+        Misclick guard
+      </label>
+      <p class="setnote">
+        When you can block, <b>No block</b> waits 1.5 seconds before it can
+        be pressed, so a click or key meant for something else can't throw
+        the block away. Keys wait too.
+      </p>
     </div>`;
 }
 
@@ -200,8 +222,12 @@ export function wireControls(
   store: {
     get(): Record<KeyAction, string>;
     set(binds: Record<KeyAction, string>): void;
+    /** Store the misclick guard switch (§4.3). */
+    setGuard?(on: boolean): void;
   },
 ): void {
+  const guardBox = root.querySelector<HTMLInputElement>("#misclick-guard");
+  guardBox?.addEventListener("change", () => store.setGuard?.(guardBox.checked));
   for (const btn of Array.from(root.querySelectorAll<HTMLButtonElement>("button.keybind"))) {
     btn.addEventListener("click", (ev) => {
       ev.preventDefault();

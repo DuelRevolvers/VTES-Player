@@ -444,8 +444,12 @@ export type LegalOption =
        * choices that have more than one candidate.
        */
       playableCards?: number;
+      /** The transfers this costs (p. 36). Stated by the engine so the
+       *  screen's transfer plan never works it out for itself
+       *  (docs/meialua-ideas-design.md §4.2). */
+      transfers: number;
     }
-  | { id: string; kind: "transferToPool"; label: string; minion: MinionId }
+  | { id: string; kind: "transferToPool"; label: string; minion: MinionId; transfers: number }
   | { id: string; kind: "cryptDraw"; label: string }
   | { id: string; kind: "influenceOut"; label: string; minion: MinionId };
 

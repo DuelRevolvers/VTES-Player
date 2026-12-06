@@ -23055,6 +23055,9 @@ const xtcLacedBlood: CardHandler = {
   ...compileSpec(specByName("XTC-Laced Blood")),
   isMasterCard: true,
   isOutOfTurnMaster: true,
+  // Played after a successful hunt resolves: the window opens for a deck
+  // that holds it (docs/meialua-ideas-design.md §2.2).
+  deckGatedWindows: ["action.afterResolution"],
   playEffects: () => [{ tag: "deny" }],
   options(card, ctx) {
     if (ctx.window !== "action.afterResolution") return [];

@@ -15,7 +15,13 @@
 
 import { describe, expect, it } from "vitest";
 import type { CardInstance, GameState } from "../../src/engine/index.ts";
-import { capacityOf, rngInt, VtesEngine } from "../../src/engine/index.ts";
+import {
+  capacityOf,
+  deckGatedIndex,
+  isDeckGatedWindow,
+  rngInt,
+  VtesEngine,
+} from "../../src/engine/index.ts";
 import { makeMinion, testRegistry } from "./fixtures.ts";
 
 const SEEDS = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10];
@@ -1765,7 +1771,6 @@ function fourSeatGame(seed: number): GameState {
       delayedDraws: 0,
       outOfTurnMasterUsed: false,
       permanents: [],
-      autoPassWhenOnlyPass: false,
     };
   });
   return {
@@ -1833,6 +1838,21 @@ function playFuzzGame(seed: number): void {
         `[seed ${seed}] step ${steps}: duplicate option ids in ${dp.window} ` +
           `(seat ${dp.seat}): ${[...dupes].join(", ")}`,
       );
+    }
+    // THE DECK-GATED INDEX IS COMPLETE (docs/meialua-ideas-design.md §2.2).
+    // Those windows open for a seat only when its hand, library or store
+    // holds a card the index names, so a card played there that the index
+    // does not name is one whose window can fail to open for it.
+    if (isDeckGatedWindow(dp.window)) {
+      const indexed = deckGatedIndex(testRegistry)[dp.window];
+      for (const o of dp.options) {
+        if (o.kind === "playCard" && !indexed.has(o.name)) {
+          throw new Error(
+            `[seed ${seed}] step ${steps}: ${o.name} is played in ${dp.window} ` +
+              `but is not in the deck-gated index (declare deckGatedWindows)`,
+          );
+        }
+      }
     }
     // NOTE: "the acting minion stays locked" is NOT an invariant — cards
     // like superior Majesty unlock a combatant mid-action. The real rule

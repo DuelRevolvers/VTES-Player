@@ -535,6 +535,9 @@ export const RULE_SECTIONS: RuleSection[] = [
         is lit and lifts when you hover it. Click it: one legal play
         resolves straight away, several open a chooser on the card
         itself.</li>
+        <li><b>In combat, a block or a vote</b>, the action bar also shows
+        <b>Cards you can play now</b>: click one to open the same chooser on
+        that card in your hand.</li>
         <li><b>Drag a hand card</b> onto a minion or mat to play it — only
         that card's legal targets light up. Drag it onto <b>another hand
         card</b> to sort your hand instead. Sorting is cosmetic and is never
@@ -546,9 +549,56 @@ export const RULE_SECTIONS: RuleSection[] = [
         <li><b>Hidden information is masked</b> — cards you may not see show
         as card backs. ⚙ Settings has a debug switch that reveals
         everything, plus per-seat <b>auto-pass</b> for seats with nothing to
-        decide.</li>
+        decide. The debug switch is off while another player is seated at
+        your table.</li>
         <li><b>Undo, Save and Load</b> replay the game from its command log,
         so a loaded game is the same game, not a snapshot.</li>
+        <li><b>In a game with other players</b>, Undo, Undo action and
+        Restart ask the table first. Each player sees the request, with the
+        log lines it would undo marked, and can accept or refuse. One
+        refusal cancels it; if nobody refuses before the time runs out, it
+        goes through. Load is hidden while other players are seated.</li>
+        <li><b>Alerts</b> tell you when the table is waiting for you: a
+        notice when you can block, vote or act in combat, and a blinking tab
+        title while you're in another tab. ⚙ Settings has <b>Alerts</b> and
+        <b>Alert sound</b>, both on to start.</li>
+        <li><b>When you can block</b>, No block waits 1.5 seconds before it
+        can be pressed, with a bar that fills until it's ready, so a stray
+        click or key can't throw the block away. Turn it off with
+        <b>Misclick guard</b> in ⚙ Settings → Controls.</li>
+        <li><b>A combat or a vote opens a window over the table</b>: the
+        combatants with their blood, cards and strikes, or the terms and the
+        votes so far. It closes the moment the combat or vote ends. Answer
+        in the action bar as usual; any move on a card the window covers is
+        listed in its <b>On the table</b> row. <b>Minimize</b> shrinks it to
+        a strip above the table, and <b>Restore</b> brings it back (key W).
+        Turn it off with <b>Combat and vote windows</b> in ⚙ Settings.</li>
+        <li><b>In your influence phase</b>, each uncontrolled vampire you can
+        transfer to has <b>+1</b> and <b>−1</b> buttons. Plan every transfer,
+        check the plan above the action bar, then press <b>Confirm
+        transfers</b>. The transfers are sent one at a time, so Undo steps
+        back one transfer.</li>
+        <li><b>What just happened plays as a banner</b> over the table, one
+        event at a time. <b>Continue</b> (key C) skips to the end. Turn it
+        off with <b>Show events one at a time</b> in ⚙ Settings. <b>Wait for
+        events before my decision</b> holds your buttons until the banner
+        has played.</li>
+        <li><b>In your minion phase, a minion glows</b> when it has an
+        action it can take now. Turn it off with <b>Glow</b> in ⚙
+        Settings.</li>
+        <li><b>Click a player's name</b> to see their whole area full width.
+        Hover a button to outline the cards it acts on, and hover a vote
+        total to see where its votes come from. A menu that asks for a
+        target groups the targets by player, and hovering one shows its
+        card.</li>
+        <li><b>Each mat has a coloured badge</b> naming that seat's relation
+        to you: your prey, grand-prey, across, grand-predator or your
+        predator. It follows the table when someone is ousted.</li>
+        <li><b>Cards slide</b> when they move, and a card that leaves the
+        table slides to its ash heap. Blood and pool that change show
+        +N or −N, and drops fly from one to the other when the move is
+        certain. Turn it off with <b>Motion</b> in ⚙
+        Settings; your system's reduce-motion setting turns it off too.</li>
         <li>The <b>game log</b> on the right narrates every event in plain
         English and can be filtered.</li>
       </ul>`,

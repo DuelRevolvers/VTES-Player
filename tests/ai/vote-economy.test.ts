@@ -223,6 +223,74 @@ describe("the engine's arithmetic, and the tie rule", () => {
   });
 });
 
+describe("the settled check reads no rival's hand (question 16)", () => {
+  // The flag rides on every vote option to remote voters and bots, so a
+  // rival's card vote is judged by hand OR library, by name, never by the
+  // hand alone. docs/meialua-ideas-design.md §12 question 16;
+  // docs/meialua-comparison-design.md §7.6.
+  const PA = "Kine Resources Contested";
+  const PLAIN = "Conditioning";
+  const decided = (
+    bob: { hand: string[]; library: string[] },
+    opts: { viewer?: string; votes?: ReferendumFrame["votes"]; used?: string[] } = {},
+  ): "pass" | "fail" | null => {
+    const s = state({
+      // The caller has voted, which spends Carol's card vote too (p. 28).
+      usedSources: ["caller", "cardvote:Carol", ...(opts.used ?? [])],
+      votes: opts.votes ?? [
+        { seat: "Carol", source: "c1", count: 3, inFavor: true },
+        { seat: "Alice", source: "a1", count: 3, inFavor: false },
+      ],
+    });
+    s.edge = null;
+    for (const seat of s.seats) {
+      seat.hand = [];
+      seat.library = [];
+    }
+    const b = s.seats.find((x) => x.id === "Bob")!;
+    b.hand = bob.hand.map((name, i) => ({ id: `bh${i}`, name }));
+    b.library = bob.library.map((name, i) => ({ id: `bl${i}`, name }));
+    const e = new VtesEngine(s, buildHandlerRegistry());
+    const rf = e.state.frames.find((f) => f.kind === "referendum") as ReferendumFrame;
+    return e.referendumDecided(rf, opts.viewer);
+  };
+
+  it("is settled when no rival's deck holds a vote card", () => {
+    expect(decided({ hand: [PLAIN], library: [PLAIN] })).toBe("fail");
+  });
+
+  it("stays live when the vote card is in the library, not the hand", () => {
+    expect(decided({ hand: [PLAIN], library: [PA] })).toBeNull();
+  });
+
+  it("gives the same answer wherever in the deck the vote card is", () => {
+    expect(decided({ hand: [PA], library: [PLAIN] })).toBeNull();
+    expect(decided({ hand: [PLAIN], library: [PA] })).toBeNull();
+  });
+
+  it("reads the viewer's own hand as it is", () => {
+    expect(decided({ hand: [PLAIN], library: [PA] }, { viewer: "Bob" })).toBe("fail");
+    expect(decided({ hand: [PA], library: [] }, { viewer: "Bob" })).toBeNull();
+    expect(decided({ hand: [PLAIN], library: [PA] }, { viewer: "Alice" })).toBeNull();
+  });
+
+  it("counts no card vote for an empty hand, which is public", () => {
+    expect(decided({ hand: [], library: [PA] })).toBe("fail");
+  });
+
+  it("counts one card vote per seat (p. 28), however many the hand holds", () => {
+    const votes = [
+      { seat: "Carol", source: "c1", count: 3, inFavor: true },
+      { seat: "Alice", source: "a1", count: 4, inFavor: false },
+    ];
+    expect(decided({ hand: [PA, PA], library: [] }, { votes })).toBe("fail");
+  });
+
+  it("counts none once the seat has spent its card vote", () => {
+    expect(decided({ hand: [PA], library: [PA] }, { used: ["cardvote:Bob"] })).toBe("fail");
+  });
+});
+
 describe("the policy's use of it", () => {
   // Driven through the policy, because `referendumDecided` is private and
   // the behaviour under test is what reaches an agent.

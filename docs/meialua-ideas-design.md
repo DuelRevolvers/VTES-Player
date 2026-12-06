@@ -1,0 +1,1981 @@
+# Ideas from Meia Lua: a design for each one
+
+**Status:** phases 1 to 3 built: §2.1 in 0.12.05, §2.2 in 0.12.06,
+phase 2 in 0.12.07 to 0.12.14 (3.12, 3.1, 3.3, 5.1, 4.3, 4.1, 3.10,
+3.11, in that order), and phase 3 in 0.12.16 to 0.12.24 (4.2, 3.2, 7.2,
+3.4, 3.5, 3.6, 3.7, 3.8, 3.9, in that order). The rest is design.
+Written December 4, 2026. §12 lists 16 owner questions, all answered.
+§3.10 to §3.12, the combat window, the referendum window, and the phase
+bar, were added the same day at the owner's request.
+
+`meialua-comparison-design.md` studied Meia Lua, another browser table
+for VTES, and recommended borrowing some of its ideas. This doc takes
+each recommended idea far enough to build: what the platform does
+today, what to change and where, the data shapes, the tests, and the
+cost.
+
+This doc covers the following:
+
+- The seven ideas in the comparison's §3.
+- The ideas in the comparison's §6, except the ones its §6.10 rules out.
+- The two hidden-information leaks the comparison's §7 left open, §7.3
+  and §7.4. 2.1 and 2.2 fixed them.
+
+This doc leaves out the following:
+
+- Leaks §7.1 and §7.2, which 0.12.04 fixed (`stand-in-ids-design.md`).
+- Playing unbuilt cards by hand, which has its own doc
+  (`hand-play-design.md`).
+- Everything the comparison's §4 and §6.10 rule out, such as manual play
+  for bots, a random answer when time runs out, supporter perks, and
+  smoother draws.
+
+A reference such as "comparison §3.1" points into
+`meialua-comparison-design.md`. Each idea gives its cost as low, medium,
+or high, and says whether it changes the engine or the messages between
+host and peer.
+
+---
+
+## 0. Rules every idea here follows
+
+These rules come from CLAUDE.md and the comparison. Every design in this
+doc assumes them, so the sections don't repeat them.
+
+- **Behaviour only, never code.** Meia Lua has no licence (comparison
+  §0). The pointers into `..\meialua-reference` show where to watch a
+  behaviour, not code to copy or translate.
+- **The screen draws what the engine says.** An idea that shows a legal
+  move draws options from the `DecisionPoint` the transport gives. None
+  of them works out the rules for itself, because one question asked in
+  two places drifts. An option drawn on a card is a claim that the card
+  can do it.
+- **Nothing chooses for a player.** Anything automatic is off by
+  default, belongs to one seat, and takes only an answer the engine
+  already offers (`pass-timeout-design.md` §0). The standing rule is
+  **Never auto-skip a player**.
+- **A peer sees only what passes through `wire.ts`.** A new event type
+  declares who saw its card in `EVENT_SIGHT`. A new message between host
+  and peer goes in `src/net/protocol.ts` and bumps `PROTOCOL_VERSION`.
+  Anything a bot says or shows names only public information.
+- **Settings live in `UiSettings`** (`src/ui/settings.ts`). A new store
+  uses a `vtes-` key, so **Backup** carries it; `tests/ui/backup.test.ts`
+  enforces the prefix.
+- **Screen logic is a tested function** (comparison §6.8). Each idea puts
+  its decisions in a pure function in its own module, with its own test,
+  and `render.ts` only draws the result. `render.ts` is 3,017 lines
+  today, and this set would grow it more than any card wave has.
+- **A vocabulary is one `Record` over its union.** Where an idea names
+  every step, window, or reason, it uses a `Record` keyed by the union
+  type, so a new member is a compile error until it's named.
+  `referendumPolarity` in `compile.ts` is the precedent.
+- **A feature that can't be found might as well not exist.** Each new
+  switch appears in **Settings** with one line saying what it does, and
+  the **How to play** panel (`howToPlayPanel`) mentions it.
+- **Each build bumps the version by 0.0.1** and runs `npm run
+  typecheck`, `npm test`, `npx vite build`, and `npm run simulate`.
+
+## 1. Build order
+
+The order follows the comparison's §5 and §6.10: the leaks first, then
+ideas that change only the screen, then 4.6, which changes the engine,
+then the rest. Each phase is a set of builds, one version each.
+
+| Phase | Ideas | Why here |
+| --- | --- | --- |
+| 1. Close the leaks | 2.1 Undo asks the table; 2.2 Windows that open only when used | Each lets a networked player learn what they shouldn't. |
+| 2. Read the table | 3.12 Phase bar; 3.1 Step trackers; 3.3 Card chain; 3.10 Combat window; 3.11 Referendum window; 5.1 Decision alert; 4.3 Misclick guard; 4.1 Playable cards beside the choice | Screen only: no rule, no message, no stored data. The owner asked for 3.10 to 3.12. The windows draw 3.1's tracker and 3.3's chain, so those come first. |
+| 3. Smoother flow and motion | 4.2 Transfer planning; 3.2 Event playback; 7.2 Compact log; 3.4 Stacked copies; 3.5 Card movement; 3.6 Blood and pool flow; 3.7 Seat badges; 3.8 Ready-minion glow; 3.9 Smaller helpers | UI state only. The owner asked for 3.4 to 3.9 on December 4, 2026, so they moved up from phase 8. |
+| 4. Explain the rules | 4.6 Why a card can't be played; 8.1 Rulings panel; 8.2 Judge tab | 4.6 changes the engine, as 2.2 does. The judge tab needs the other two. |
+| 5. Multiplayer | 6.1 Dropped seats; 5.2 Nudge; 6.3 Ping a card; 6.4 Card links in chat | Each adds a message between host and peer. |
+| 6. End of game | 9.1 Stats; 9.2 End screen and share image; 9.3 Copy a deck after the game | The stats feed the end screen. |
+| 7. Learning | 8.4 Phase tips; 7.3 Hint button; 8.3 Tutorial; 8.5 Report a problem | The tutorial uses the tips and the step tracker. |
+| 8. Polish | 11 Sound | Feel, not function. |
+| On request | 4.7 **Wait** button; 7.1 Bot explanations; 4.4 Standing auto-pass switches; 4.5 Hand copies together; 10.1 Import fixer; 10.3 Crypt makeup | Useful, but nobody has asked for them. |
+| Allowed, not scheduled | 4.8 Skipping empty phases; 9.4 Tournament options | The owner allowed both on December 4, 2026. 9.4 starts by reading the VEKN tournament rules. |
+| Measure first | 6.2 Connection banner; 10.2 Cancelling off-screen images | Probably covered already. |
+
+## 2. Hidden information
+
+### 2.1 Undo asks the table
+
+**From:** comparison §6.1 and §7.3. **Cost:** medium. **Engine:** no
+change. **Messages:** three new ones.
+
+**Built in 0.12.05.** `PROTOCOL_VERSION` is 2. The table has 30 seconds
+to answer (`REWIND_ASK_MS`). The build made these choices, which the
+design left open:
+
+- Only one request is open at a time, and the rewind buttons are
+  disabled while it is.
+- The rewind lands on the command count worked out when the host asked.
+  If someone moves during the ask, the marked log lines grow to cover it.
+- A seat's first answer stands. A peer who reconnects during an ask is
+  sent it again, if their seat was asked.
+- The refusal note names who refused.
+- **Show all hidden cards** stays off for the rest of the game once a
+  peer sits down, even if they leave.
+- `history.rewindTarget` in `transport.ts` previews the target with the
+  same walk-back as the real rewind (`pastAutomatic`), so the two can't
+  disagree.
+
+**Today:** in a shared game, the host's table has **Undo**, **Undo
+action**, **Restart**, and **Load**, because the host's `LocalTransport`
+keeps `history` (`canRewind` in `src/ui/loop.ts`). Nobody else is asked.
+An undo replays the command log from the same seed, so a host who draws
+a card can undo and play on knowing what comes.
+
+**Design:** in a shared game, the rewind buttons become requests. A game
+is shared while a connected peer holds at least one seat. The request
+goes like this:
+
+1. The host clicks **Undo**. The table asks the host session, instead of
+   calling `history.undo(1)` directly.
+2. The host session works out the event count the undo goes back to,
+   and sends `rewindAsk` to every seated peer.
+3. Each peer's table shows a banner: what the host asks, which log lines
+   it would undo, **Accept**, **Refuse**, and a countdown. Spectators see
+   the banner without the buttons.
+4. Each peer answers with `rewindAnswer`.
+5. The host rewinds when every connected peer has accepted, or when the
+   countdown ends with no refusal, and every log gets a note. Any
+   refusal cancels the request, and the logs note that too.
+
+The new messages:
+
+```ts
+// Host to peer: the host asks to rewind.
+interface RewindAsk {
+  type: "rewindAsk";
+  id: number;
+  kind: "undo" | "undoAction" | "restart";
+  /** The event count the game goes back to. */
+  toEvent: number;
+  expiresInMs: number;
+}
+// Peer to host.
+interface RewindAnswer { type: "rewindAnswer"; id: number; accept: boolean }
+// Host to peer: how it ended.
+interface RewindSettled {
+  type: "rewindSettled";
+  id: number;
+  outcome: "done" | "refused" | "expired";
+}
+```
+
+The design choices:
+
+- **The preview is an event count, not a description.** Each peer's
+  masked log has as many events as the host's; 0.12.04 keeps them
+  aligned, and the net tests compare `eventLog` lengths. So `toEvent`
+  lets each peer mark the lines it already has after that point. The
+  host sends no new text, so the preview can't leak.
+- **Silence accepts** (owner ruling, December 4, 2026, question 2). As
+  in Meia Lua, the undo goes through when the countdown ends and nobody
+  has refused, so an absent player can't hold up the table. This doc had
+  recommended the reverse, because a player who stepped away can't
+  object; the log note at least shows them afterwards what was undone.
+- **A peer who disconnects during the ask is silent,** so the undo goes
+  through when the countdown ends. Their seat is still theirs
+  (`humanSeats` in `host.ts`), and the note is in their log when they
+  come back.
+- **Bots don't vote.** A rewind can't harm a bot's interest.
+- **Load is hidden while the game is shared** (owner ruling, December
+  4, 2026, question 3). A save
+  can deal a different table from the one the peers sat down at, and
+  their seats are bound to this deal. Loading a shared game belongs in
+  the lobby, before anyone joins.
+- **The seed stays.** A replay draws the same cards, so a host who undoes
+  a draw still knows what comes. The comparison's §7.3 weighed moving
+  the random state forward through an undo instead; that lets an
+  accepted undo re-roll a bad shuffle. Consent makes the peek visible,
+  which is the most a table with no server can do. A table that minds
+  can refuse.
+- **Games with no peers don't change.** Hotseat and bot games keep their
+  instant rewind.
+
+**Checked December 4, 2026: it leaks.** The host's **Show all hidden
+cards** switch (`omniscient` in `UiSettings`) is drawn for any authority
+(`render.ts`, the Debug section), with no check for a shared game, and
+`LocalTransport` then hands the host's screen the full state
+(`if (this.omniscient) return this.engine.state`). Peers' views ignore
+it. So the host of a shared game can read every hand: the same leak in a
+simpler form. Force it off while a peer is seated, hide the switch, and
+say so in the log.
+
+**Files:**
+
+- `src/net/protocol.ts`, `src/net/host.ts`, and `src/net/peer.ts`: the
+  messages and the count of answers.
+- `src/ui/rewindask.ts` (new): the state of one request, as pure
+  functions.
+- `src/ui/loop.ts`: the buttons ask instead of rewinding. `render.ts`:
+  the banner.
+- `src/ui/transport.ts` held a literal NUL byte in `NO_SEAT`, so
+  file-editing tools refused the file. Since 0.12.05 it's written as the
+  `\u0000` escape: the same string, and the file is editable.
+
+**Tests** (`tests/net/rewind-consent.test.ts`, on the four-seat table
+`wire.test.ts` uses):
+
+- When every peer accepts, the game rewinds to `toEvent`, and each log
+  holds the note.
+- One refusal leaves the state and the command log as they were.
+- A request that expires with no refusal rewinds, as if everyone had
+  accepted.
+- A peer that disconnects during the ask doesn't stop the rewind when
+  the countdown ends.
+- A game with no peers rewinds at once, with no ask.
+- **Load** isn't offered while a peer is seated.
+
+### 2.2 Windows that open only when someone can use them
+
+**From:** comparison §6.1 and §7.4. **Cost:** low to medium, by shape.
+**Engine:** a gate change. **Messages:** none.
+
+**Built in 0.12.06.** `deckGatedIndex` in `handlers.ts` lists the cards
+for each shape-B window, filled at compile time by `deckGatedWindowsOf`
+with the same two tests the option code uses. `seatCouldPlayIn` in
+`engine.ts` is the one question both shape-B gates ask. The engine's
+`autoPassWhenOnlyPass` is gone, and `LocalTransport` answers a lone pass
+after `AUTO_PASS_DELAY_MS`, 1 to 3 seconds. The build made these
+choices, which the design left open:
+
+- The wait is on by default, so every table gets it. Tests pass
+  `[0, 0]` to turn it off.
+- The pass clock keeps running during the wait, as it would for a person
+  deciding. Stopping it would itself give the seat away.
+- The fuzz checks that every card played in a shape-B window is in the
+  index.
+- 212 tests in 43 files broke, because their traces leave out the new
+  openings. `runTrace` now skips them (`passCeremony`): only an opening
+  where every seat left has nothing but **Pass**, and a bystander's
+  pass-only damage question. It never skips a real option, or the passes
+  after a card is played in a window. Five tests were fixed by hand.
+
+**Measured cost** (20 games each): the default table went from 725 to
+730 decisions per game. The politics table went from 769 to 868, about
+33 more passes per player per game. Its decks hold after-resolution
+cards, so the after-action window now opens after most actions. That's
+close to what shape A measured on the default table.
+
+**Today:** `anyPlayIn` in `src/engine/engine.ts` opens a window only
+when some seat has a hand card or an in-play ability for it. Three
+windows use it: `action.afterResolution`, `referendum.afterResolution`,
+and `action.beforeReferendum`. `combat.damageResolution` has its own
+gate (`engine.ts`, near line 12546; `outside-combat-design.md` §2): its
+cycle always asks the damaged minion's controller, and asks another seat
+only when that seat has a hand card or an in-play ability for the
+window. It runs once per damage item, several times a round.
+
+When one of these windows opens and nothing in play explains it, the
+table learns that somebody holds a card for it. There's a second tell:
+the opt-in `autoPassWhenOnlyPass` passes at once, inside the engine
+(`engine.ts`, near line 15021), so a seat that passes instantly had
+nothing.
+
+**Design:** the owner chose a rule for each window on December 4, 2026
+(question 4), from these three shapes:
+
+| Shape | What opening reveals | Cost to players | Engine change |
+| --- | --- | --- | --- |
+| A. Always open | Nothing | A `pass` from every seat, every time | Remove the gate |
+| B. Open when a seat's hand or library holds a card for it | Something about a deck, never a hand | A `pass` only at tables whose decks hold such a card | A static index of cards by window |
+| C. Leave it | That someone holds such a card now | None | None |
+
+What shape A costs was measured on December 4, 2026: 20 games, seeds 7
+to 26, three seats, with each window forced open by a temporary switch
+(since removed). The referendum windows used the politics table, which
+holds 4.5 times the referendums of the default table. Mean turns didn't
+change (14.7 on the default table, 21.9 on the politics table), so the
+games played out the same, and every extra decision is a pass.
+
+| Window | Mean decisions per game, before and after | Extra passes per player per game |
+| --- | --- | --- |
+| `action.afterResolution` | 725 to 830 | 35 |
+| `combat.damageResolution` | 725 to 753 | 9 |
+| `referendum.afterResolution` | 769 to 772 | 1 |
+| `action.beforeReferendum` | 769 to 773 | 1 |
+
+A five-seat table asks more seats each time, so the cost per player
+grows with the table.
+
+The decision:
+
+- **Shape A for `referendum.afterResolution` and
+  `action.beforeReferendum`.** Each costs about one pass per player per
+  game.
+- **Shape B for `action.afterResolution` and `combat.damageResolution`.**
+  The window opens, or the damage cycle asks a seat, when that seat has
+  an in-play ability for it, which is public, or a hand or library that
+  holds a card for it. The damage cycle still always asks the damaged
+  minion's controller.
+
+Shape B asks a question the engine can't answer today: could any card
+in this seat's library be played in this window? `handlerOptions`
+answers only for cards in hand, with real parameters. For a library, add
+a static index, built when the cards compile: for each window, the names
+of the cards with a handler there. A card counts even if its handler
+plays only under some conditions, because the question is whether the
+deck could hold an answer. The library is face down even to its owner
+(p. 14), so the index reads names only, never order.
+
+**The auto-pass wait.** Whichever shape wins, an automatic pass mustn't
+answer faster than a person would. Move the auto-pass out of the engine
+and into the host's transport, which already runs the pass clock's
+timer:
+
+- The engine stops applying `autoPassWhenOnlyPass` itself. The host's
+  `LocalTransport` passes for that seat after a random wait, from 1 to 3
+  seconds (owner ruling, December 4, 2026, question 5).
+- The wait comes from `Math.random`, never from the game's random state.
+  The pass is still an ordinary `pass` command in the log, so replays
+  and saves don't change.
+- Bots keep their fixed pace (`aiDelayMs`). Their timing doesn't depend
+  on their hands, so it reveals nothing.
+- Some tests may set `autoPassWhenOnlyPass` on an engine directly. Find
+  them before building; they need the transport now.
+
+**Tests:**
+
+- Each referendum window opens when no seat holds a card for it, and
+  every seat is asked.
+- The after-action window opens, and the damage cycle asks a seat, when
+  one library holds a card for it, and not when no deck does. Assert
+  both, so an index that matches nothing can't pass.
+- The auto-pass waits within its range, under fake timers, and a replay
+  of the saved game matches.
+
+## 3. Seeing what happens
+
+### 3.1 Step trackers on the action and combat panels
+
+**From:** comparison §3.1. **Cost:** low. **Engine:** no change.
+
+**Built in 0.12.08.** `trackerFor`, `ACTION_CELL`, `COMBAT_CELL`, and
+`REFERENDUM_CELL` are in `src/ui/steps.ts`. The action, vote, and combat
+strips draw the tracker and its sentence where each printed its raw step
+id. The build made these choices, which the design left open:
+
+- Every step maps to a real cell, so the maps hold no `null`. Action
+  steps A and B are **Blocks**, C (everyone declined to block) is
+  **Resolve**, `blocked` and `afterBlockCombat` stay on **Blocks**, and
+  `rushCombat`, `beforeReferendum`, and `referendum` are **Resolve**.
+  Combat's `beforeStrikes` and `beforeResolution` are **Strikes**, and
+  `goingToTorpor` is **Damage**.
+- **Result** is the tally, which asks nobody, so it's never the current
+  cell. It shows done once `afterResolution` makes **After** current, and
+  the sentence gives the score: "Anarch Revolt: passed, 5 to 3."
+- The subject is the action card's name (face up from the announcement,
+  p. 25) or the action kind, with "at Bob" when the action is directed.
+- `trackerFor` takes a third argument, the client's seat. The sentence
+  names whose decision it is only when the decision's window belongs to
+  that frame ("combat.press" to the combat, not the action around it):
+  **Your decision** for this client, "Waiting on Bob" for another seat.
+  A guest who isn't asked has no decision, so the tracker names nobody;
+  the decision bar already says who is deciding.
+
+**Today:** `frameLine` in `render.ts` prints each frame's raw step id in
+the stack panel. `actionStrip`, `combatStrip`, and `voteStrip` draw the
+panels where a tracker goes.
+
+**Design:** a new module, `src/ui/steps.ts`, names each step once and
+maps it to a cell in a row:
+
+```ts
+/** Each step's cell. null: an internal step, drawn as the cell before it. */
+export const ACTION_CELL: Record<ActionFrame["step"], ActionCell | null>;
+export const COMBAT_CELL: Record<CombatFrame["step"], CombatCell | null>;
+export const REFERENDUM_CELL: Record<ReferendumFrame["step"], VoteCell | null>;
+
+export interface Tracker {
+  cells: { label: string; state: "done" | "current" | "next" }[];
+  /** One plain sentence: what is happening now. */
+  line: string;
+}
+export function trackerFor(frame: Frame, dp: DecisionPoint | null): Tracker | null;
+```
+
+- **The cells are the steps a player recognizes, not every engine
+  step.** An action has Announce, Blocks, Resolve, and After. Combat has
+  Before range, Range, Strikes, Damage, Press, and End of round. A
+  referendum has Terms, Votes, Result, and After. An internal step, such
+  as `goingToTorpor`, maps to the cell a player would say they're in.
+- **The `Record` types make a new step a compile error until it has a
+  cell.** A new combat step must already be listed in `settleCombat`,
+  `combatDecision`, and `applyCombatPass`. This is a fourth list, so it's
+  the one built so that it can't be forgotten.
+- **Derive the tracker on every paint, and never store it.** It's scoped
+  to a live frame.
+- **The sentence names the step in plain words**, such as "Anarch Revolt:
+  waiting for blocks." It names whose decision it is when this client is
+  asked. For other seats, check what the `sync` message tells a guest
+  before promising a name.
+- Keep `frameLine` as it is. The stack panel is the debug view.
+
+**Tests:** no cell label is empty, and `trackerFor` on a frame at each
+cell marks the cells before it done and the cells after it next.
+
+### 3.2 Event playback
+
+**From:** comparison §6.2. **Cost:** medium. **Engine:** no change.
+**Owner:** question 9.
+
+**Built in 0.12.17.** `scenesFrom`, `SCENE_MS` (a `Record` over
+`LogWeight`), `sceneMs` and `catchUp` are in `src/ui/playback.ts`; the loop
+fills `#playback` with `sceneBannerMarkup` without repainting the table.
+The build made these choices, which the design left open:
+
+- A minor line with no scene before it in the same batch is dropped.
+- **A long queue plays faster.** Bots move faster than a banner reads, so
+  with more than two scenes waiting, each shortens in proportion, never
+  below 400 ms. Otherwise the banner falls further behind the table.
+- **Continue** is the `continueEvents` key, C by default.
+- Both switches are in **Settings > General > Events**.
+
+**Today:** bots wait `aiDelayMs` before each move: **Instant**, **Fast**
+(400 ms), **Normal** (900 ms), **Slow** (1.8 s), or **Very slow** (3 s).
+So bot turns are already paced move by move. What isn't paced is one
+move that makes many events, such as a combat's damage, a torpor, and a
+burn, which all land in one repaint.
+
+**Design:** a queue of scenes, drawn as a banner over the table:
+
+```ts
+export interface Scene { firstEvent: number; line: LogLine; card?: string; ms: number }
+export function scenesFrom(events: readonly GameEvent[], from: number, state: GameState): Scene[];
+```
+
+- `scenesFrom` turns the events since the last paint into one scene per
+  narrated line, through `narrate`, so the words match the log. A minor
+  line joins the scene before it.
+- A scene's time comes from its `LogWeight`: 3 seconds for a major line,
+  1.5 seconds for a normal one.
+- **The banner never holds back a decision.** Meia Lua makes the next
+  prompt wait. Here, the pass clock runs on the host, so a guest whose
+  prompt waited behind a banner would lose time it never saw. The
+  decision bar appears at once, and the banner plays beside it.
+- **Continue** skips to the end of the queue, and has a key in
+  **Controls**.
+- A switch, **Show events one at a time**, on by default.
+- A second switch in the table's **Settings > General**, **Wait for
+  events before my decision**, off by default (owner, December 4,
+  2026). When it's on, the decision bar appears after the last scene or
+  after **Continue**. It's a setting on this client only: the pass clock
+  still runs on the host, so with the clock on, a player who turns it on
+  spends clock time watching. Say so in the switch's tooltip.
+- On a guest, the scenes come from the masked log, so the banner shows
+  only what that player may see.
+- Joining a game or reloading doesn't replay old events. The queue
+  starts at the event count of the first paint.
+
+**Tests:** `scenesFrom` on a recorded combat gives the scenes in event
+order; a first paint gives none; a masked log gives masked lines.
+
+### 3.3 The card chain
+
+**From:** comparison §6.2. **Cost:** low. **Engine:** no change.
+
+**Built in 0.12.09.** `chainFor`, `ChainLink`, and `seatColorFor` are in
+`src/ui/chain.ts`; `chainRow` in `render.ts` draws the chain at the end
+of the action strip, under a **PLAYED** label, with the combat's cards
+after a **COMBAT** label. The build made these choices, which the design
+left open:
+
+- A card that was cancelled stays in the chain, struck through, with
+  "cancelled" in its tooltip. `ChainLink` gained an optional `canceled`.
+- A combat inside the action is tracked by `CombatBegan` and
+  `CombatEnded`, so a card played after the combat ends is back outside
+  it.
+- **Seat colours are fixed by seat position, not chat colours.** Nothing
+  maps a chat sender to a seat today, and a colour that changed when
+  someone re-picked theirs mid-game would make the chain harder to read.
+- Each link carries `data-zoom`, so the card's scan shows on hover, as
+  in the log.
+- `chainFor` reads only `CardPlayed` and `CardCanceled`, which `wire.ts`
+  declares public, so it names no hidden card.
+
+**Design:** beside `actionStrip`, show the cards played into the current
+action, in order, each framed in its player's colour.
+
+```ts
+export interface ChainLink { card: string; seat: SeatId; mode: string | null; inCombat: boolean }
+export function chainFor(state: GameState): ChainLink[];
+```
+
+- `chainFor` walks the event log back to the event that announced the
+  innermost open action, and collects the card plays after it. Derive it
+  on every paint; never store it.
+- Cards played in the action's combat belong to the chain, grouped under
+  **Combat**.
+- The chain is empty when no action is open, and starts again at the
+  next action.
+- A seat's colour is its chat colour where it has one (`setColor` in the
+  protocol), and a fixed colour by seat position otherwise.
+- Every card played is public, so the chain reveals nothing new.
+
+**Tests:** an action with two modifiers and a reaction gives three links
+in order; a new action starts empty; a card played in that action's
+combat is marked `inCombat`.
+
+### 3.4 Stacked copies
+
+**From:** comparison §6.2. **Cost:** low. **Engine:** no change.
+
+**Built in 0.12.19.** `stackPermanents` is in `src/ui/stacks.ts`. The
+build made these choices, which the design left open:
+
+- Only cards in play stack. A minion carries blood, so it never would.
+- **Every field but the id must match**, not only name, controller and
+  lock state, so any state of a copy's own keeps it apart. The card that
+  is open draws alone too.
+- A spread stack closes at the next decision (`dp.seq`).
+
+**Design:** draw identical cards in play once, marked ×N, when nothing
+tells them apart.
+
+- Two entries stack only when they share name, controller, and lock
+  state, and have no counters, no attached cards, and no option in the
+  current decision.
+- **An entry with an option is drawn alone.** A stack hides which copy an
+  option belongs to, and an option drawn on a card is a claim about that
+  card.
+- Clicking a stack spreads it out until the next decision.
+
+**Tests:** two plain copies stack; a locked copy, a copy with a counter,
+and a copy with an option each stay apart.
+
+### 3.5 Card movement
+
+**From:** comparison §6.2. **Cost:** medium. **Engine:** no change.
+
+**Built in 0.12.20.** `movesBetween`, `snapshotCards`, `playMoves`,
+`endMotion` and `motionAllowed` are in `src/ui/motion.ts`. The build made
+these choices, which the design left open:
+
+- A card nested in another card (an attached card) rides with it and
+  isn't measured on its own.
+- A card that left the table slides to its mat's ash heap pile. A card
+  played from hand keeps its id, so it slides from the hand to the table.
+- **Motion** is in **Settings > General**.
+
+**Today:** each paint rebuilds the table (`paint()` replaces `.shell`),
+so a moved card jumps.
+
+**Design:** before a paint, record the position of every element that
+carries a card id (`data-id`). After the paint, start each one that
+moved at its old position and slide it to the new one with a CSS
+transform, over 250 ms.
+
+- A card that left the table slides to its pile when the pile is on
+  screen, and fades otherwise.
+- On a guest, a card that goes face down gets a new stand-in id (`rekey`
+  in `AliasBook`), so the animation can't follow it, and it fades. That's
+  correct: the table can't follow it either.
+- An animation never blocks input. A paint during an animation ends it
+  at once.
+- No motion under `prefers-reduced-motion`, or when the **Motion** switch
+  in **Settings** is off.
+- Keep scroll restoring as it is (`SCROLL_KEEPERS`).
+
+**Tests:** `movesBetween(before, after)`, a pure function over two maps
+of id to rectangle, returns the moved, added, and removed ids.
+
+### 3.6 Blood and pool flow
+
+**From:** comparison §6.2. **Cost:** low. **Engine:** no change.
+
+**Built in 0.12.21.** `flowValues`, `flowsBetween` and `playFlows` are
+in `src/ui/motion.ts`; the table marks each amount with `data-flow`. The
+build made these choices, which the design left open:
+
+- The values come from the view, never from the screen: pool per seat,
+  blood per minion, counters per uncontrolled vampire.
+- **A change shows as a rising +N or −N**, because blood is drawn as
+  pips, which have no number to count.
+- A fall pairs with a rise only when that rise is the only one of the
+  same amount and the fall is the only fall of that amount. At most five
+  drops fly.
+
+**Design:** when blood or pool changes between two paints, count each
+number to its new value. When one amount fell and another rose by the
+same amount in the same paint, send drops from the first to the second.
+
+- Work from the difference between two views, never from events, so a
+  first paint or a reload shows nothing moving.
+- When more than one pair could match, count the numbers and draw no
+  drops. A wrong arrow is worse than none.
+- The **Motion** switch from 3.5 covers it.
+
+**Tests:** `flowsBetween(before, after)` pairs a pool loss of two with a
+blood gain of two, and pairs nothing when two changes could match.
+
+### 3.7 Seat badges relative to you
+
+**From:** comparison §6.2. **Cost:** low. **Engine:** no change.
+
+**Built in 0.12.22.** `seatBadge` and `BADGE_LABEL` are in
+`src/ui/seatbadge.ts`. The build made these choices, which the design
+left open:
+
+- An ousted player sees no badges, like a spectator.
+- At four seats, the seat opposite you is both grand-prey and
+  grand-predator, and its badge reads "across".
+
+**Today:** the mats are drawn in table order starting from you
+(`seatsAroundTable`), and each mat has a "prey · predator" line.
+
+**Design:** a badge on each mat names the seat's relation to you, in a
+colour fixed per relation: prey, grand-prey, grand-predator, and
+predator. At a six-seat table, the seat opposite you is "across".
+
+- Compute the relation with `preyOf` and `predatorOf`, which `render.ts`
+  imports already, so it stays right after an oust.
+- A spectator sees no badges.
+
+**Tests:** after your prey is ousted, the old grand-prey's badge reads
+prey.
+
+### 3.8 Ready-minion glow
+
+**From:** comparison §6.2. **Cost:** low. **Engine:** no change.
+
+**Built in 0.12.23.** `glowingMinions` is in `src/ui/glow.ts`. The build
+made these choices, which the design left open:
+
+- Only `takeAction` options light a minion, and only when the turn frame
+  is on top of the stack.
+- **Glow** is in **Settings > General**, beside **Motion**, because Tips
+  (8.4) isn't built yet. The pulse stops under reduced motion.
+
+**Design:** in your own minion phase, a minion glows when the decision
+offers it an action.
+
+- Read the options `actionsByTableCard` already indexes, not the lock
+  state. A ready minion with no legal action doesn't glow.
+- Only your own decision lights anything. Another seat's options never
+  reach your table.
+- A **Glow** switch in **Settings**, beside **Tips** (8.4).
+
+### 3.9 Smaller helpers
+
+**From:** comparison §6.2. **Cost:** low each. **Engine:** no change.
+
+**Built in 0.12.24.** `tableOwner`, `tableCardName`, `optionTargets` and
+`groupByOwner` are in `src/ui/pointers.ts`, and `voteBreakdown` is in
+`src/ui/stagewindow.ts`, built on the window's own rows. The build made
+these choices, which the design left open:
+
+- The large view of a player's area is for reading only: it carries no
+  moves, so an option stays on the table where its menu opens.
+- Option buttons in the bar, the play menus, and the windows carry
+  `data-targets`, the table cards they name.
+- Targets are grouped only in a stepped menu's question, and only when
+  they belong to more than one seat.
+
+The comparison lists four smaller helpers, each render only:
+
+- **A large view of one player's area:** clicking a mat's name opens a
+  dialog that draws that `seatMat` at full width.
+- **Where a vote total comes from:** hovering the total in `voteStrip`
+  lists the votes by group, such as a vampire's title, a card, and the
+  Edge. Read the one vote count in `derived.ts`; don't count again. The
+  referendum window (3.11) shows the same split in its seat rows, so the
+  hover serves the minimized strip.
+- **The minion a button names:** hovering an option button outlines the
+  minion or card it acts on. Read the ids the way `whoPlays` and
+  `resolveId` do.
+- **Targets grouped by owner:** a play menu groups its targets by the
+  seat that controls them, and hovering one previews the card through
+  the hover preview's `data-zoom`.
+
+### 3.10 Combat window
+
+**From:** owner request, December 4, 2026, after Meia Lua's combat
+screen. **Cost:** medium. **Engine:** no change. **Messages:** no change.
+
+**Built in 0.12.13.** `stageWindowFor`, `stageWindowKey`, and
+`innerStageFrame` are in `src/ui/stagewindow.ts`; `stageWindowMarkup` in
+`render.ts` draws the window inside `.main`, beside the table scroller.
+The switch is `stageWindows` in `UiSettings`, and the key is **W**
+(`stageWindow` in `keybinds.ts`). The build made these choices, which the
+design left open:
+
+- **The window covers the whole table area**, so every option on a table
+  card counts as covered unless it's drawn on a combatant. A pure function
+  can't know which cards sit under a centred box, and treating them all as
+  covered is the reading that can't lose a move.
+- `stageWindowFor(state, dp, you, table)` takes the table index
+  (`actionsByTableCard`) instead of the design's `drawnInWindow`: the
+  module decides what it draws on the combatants, and `covered` is the
+  rest. `covered` holds options, not ids, so the row can draw them.
+- **A Minimize is remembered by a key**, the window's kind and its place
+  on the stack (`stageWindowKey`), and the loop forgets it on the first
+  paint whose stack would open a different window or none.
+- **A combatant that left play** shows its name from its owner's ash heap,
+  where its card went; a minion's card id is its minion id. Failing that,
+  the id.
+- An ally's life is drawn as plain pips with its number, because it has no
+  capacity to measure blood against.
+- While the window is open, an otherwise empty band says the combat is in
+  the window, instead of "nothing on the stack".
+
+**Today:** `combatStrip` in `render.ts` draws one line inside the stage
+band (`stage()`): the round, the range, the raw step id, both combatants
+as small scans with blood pips, the strikes, and the pending damage. The
+band keeps a minimum height so that the table never jumps when a frame
+opens or closes (owner request; the comment on `stage()` says why).
+
+**Design:** while a combat frame is on the stack, a window opens over the
+middle of the table.
+
+- **It covers the table area only.** The hand, the decision bar, the log,
+  and the chat stay visible and usable. The window is a sibling of the
+  table scroller, not a child, so it stays put when the table scrolls.
+- **It isn't modal, and it doesn't answer the decision.** Answers stay in
+  the decision bar, where 4.1 adds **Cards you can play now**. That keeps
+  one place to answer.
+- **Contents, top to bottom:**
+  - A header, such as "Combat · Round 2 · Close range", and
+    **Minimize**.
+  - The step tracker from 3.1 (`trackerFor` on the combat frame), with
+    its plain sentence.
+  - The acting minion on the left and the opposing minion on the right.
+    Each shows its scan at hover-preview size, its name, its
+    controller's seat, its blood as pips against its capacity, whether
+    it's locked, the cards attached to it (equipment and retainers), and
+    its strike this round. Damage waiting to land on a combatant shows
+    under it, marked "agg" when it's aggravated.
+  - The cards played in this combat: the `inCombat` links of 3.3's chain,
+    each framed in its player's colour.
+- **A combatant that left the table mid-combat** shows as "left combat"
+  with the name the frame holds. A derived read must be total, so read
+  it with `findMinion`, never `getMinion`.
+- **It shows nothing the strip doesn't, except public cards:** the cards
+  attached to the combatants and the chain. A guest's state is already
+  masked by `wire.ts`, so a guest sees nothing new.
+- **The window never hides a legal move.** A decision can draw an option
+  on a table card (`actionsByTableCard`), such as a weapon's strike, and
+  the window can cover that card. The window draws the combatants'
+  option buttons on their cards inside the window. It lists every other
+  option on a card it covers in a footer row, **On the table**. Both use
+  the same button markup and the same option id: it's one option from
+  the one `DecisionPoint`, drawn a second time, not a second rules
+  question.
+- **Minimize** shrinks the window to today's strip in the band, and the
+  strip gets a **Restore** button. Whether it's minimized belongs to this
+  client, not the game: no message, nothing saved. It resets when a paint
+  finds no combat frame, so the next combat opens full size.
+- **The window closes the moment the combat ends** (owner, December 4,
+  2026, §12 question 15). It's drawn only while a combat frame is on the
+  stack, so it never shows a finished combat as if it were current, and
+  closing it never needs a click. 3.2's banner then says what happened.
+- **A switch in the table's Settings > General, Combat and vote
+  windows,** on by default. Off draws the strips only, as today. A key in
+  **Controls** clicks **Minimize** or **Restore** (`keybinds.ts` only
+  clicks a button already on screen).
+- **The band keeps its height and its action strip** whether the window
+  is open or not, so opening and closing the window moves nothing else.
+- **Which frame:** the window reads the same combat frame `combatStrip`
+  reads. When a combat and a referendum are both on the stack, the inner
+  one gets the window and the other stays a strip (check the stack's
+  order, §13).
+- **Everyone at the table sees it**, spectators included, as they see the
+  strip today.
+- **Scans in the window carry `data-zoom`** for the hover preview and
+  never `data-id`, so 3.5 doesn't animate a combatant as a card that
+  moved.
+
+The decisions live in a new pure module, `src/ui/stagewindow.ts`, shared
+with 3.11; `render.ts` only draws the result:
+
+```ts
+export type StageWindow =
+  | { kind: "combat"; frame: CombatFrame; tracker: Tracker | null;
+      chain: ChainLink[]; covered: string[] }
+  | { kind: "referendum"; frame: ReferendumFrame; tracker: Tracker | null;
+      tally: VoteTally; covered: string[] };
+/** null when no combat or referendum is open. `covered`: the ids of the
+ *  options drawn on table cards the window hides. */
+export function stageWindowFor(
+  state: GameState,
+  dp: DecisionPoint | null,
+  drawnInWindow: ReadonlySet<string>,
+): StageWindow | null;
+```
+
+**Tests:** no combat frame gives `null`; a combat frame gives a combat
+window; with both a combat and a referendum open, the inner one wins. In
+a decision that offers a strike on a combatant's weapon and an ability
+on a card outside combat, the strike isn't in `covered` and the ability
+is. Every option the decision draws on a table card is either on a
+combatant or in `covered`, so none is lost. A combatant that left the
+table gives "left combat" without throwing.
+
+### 3.11 Referendum window
+
+**From:** owner request, December 4, 2026, after Meia Lua's voting
+screen. **Cost:** medium. **Engine:** no rule change; one count may move
+into `derived.ts`. **Messages:** no change.
+
+**Built in 0.12.14.** Choices made where this section is silent:
+
+- **Not cast** counts every vote the whole table can see: vampires'
+  votes, the Edge, votes granted by cards in play, and the calling card's
+  vote. It leaves out political action cards in hand and votes bought
+  with blood. The engine's count still includes those, for the settled
+  test.
+- A source that can vote either way is counted once, at its larger size.
+- The tally includes votes no Methuselah casts (a blood hunt's Urban
+  Jungle votes, and votes added for), the same total `resolveReferendum`
+  uses. A note under the bar names them only when there are some.
+- A referendum that must fail (`forcedFail`) shows **Would fail**
+  whatever the totals.
+- Every vote and cancel option on a table card goes to **On the table**
+  in the window. Answers stay in the decision bar.
+- The header reads "card name · called by seat", or "Blood hunt · called
+  by seat".
+- An ousted seat gets no row.
+- Sources are labelled by name: a vampire's name, "the Edge", "calling
+  card", the granting card's name, or "card from hand".
+- `RenderInput.stageWindows` absent reads as off, so older screen tests
+  keep drawing the strips. The loop always passes the stored switch,
+  which defaults to on.
+
+**Today:** `voteStrip` draws the card name, the terms (`termsSummary`),
+the caller, the raw step id, the totals with "would pass" or "would
+fail", and each seat's votes for and against.
+
+**Design:** the same window as 3.10, with the same position,
+**Minimize**, switch, key, and the same rule that it never hides a legal
+move. It also closes the moment the referendum ends, and 3.2's banner
+then gives the result (owner, December 4, 2026, §12 question 15). Its
+contents, top to bottom:
+
+- A header: the card name, or "Blood hunt", the caller, and
+  **Minimize**.
+- The card's scan beside its terms, written out in full
+  (`termsSummary`).
+- The step tracker from 3.1: Terms, Votes, Result, and After.
+- **The tally:** For, Against, and Not cast, as a bar and as numbers,
+  with "Would pass" or "Would fail". Keep `voteStrip`'s test: more for
+  than against passes, and ties fail (p. 28). It's the same test
+  `resolveReferendum` makes, so the window and the result can't
+  disagree.
+- **A row for each seat still in the game:** its votes for, against, and
+  not cast, each split by source, such as a vampire's title, a card, or
+  the Edge. This row replaces the hover that 3.9 designed for the strip.
+- In a blood hunt, keep the strip's note that "votes against blood hunts"
+  are added at the tally.
+
+**Not cast** needs care, because some votes are hidden:
+
+- It counts only votes the whole table can see: the votes of vampires
+  who could still vote and haven't, and the Edge's vote. A vampire that
+  is abstaining (`abstaining`) or has spent its votes (`usedSources`)
+  adds nothing, and a vampire in torpor can't vote (p. 34).
+- Cards in hand can add votes nobody else can see. The label reads **Not
+  cast (on the table)**, and its tooltip says that cards in hand can add
+  more. The window never says a referendum is settled.
+- **One count, not two.** `VtesEngine.referendumDecided` already counts
+  the votes still to come from public information. Move that count into
+  a pure function in `derived.ts`, beside the one vote count, and have
+  the engine and the window both call it. If the count is already there,
+  call it (check, §13).
+
+**Tests:** a titled vampire that hasn't voted counts under Not cast, and
+moves to For once it votes. An abstaining vampire counts nowhere. A tie
+reads "Would fail". The engine and `stageWindowFor` import the same
+not-cast count from `derived.ts`.
+
+### 3.12 Phase bar
+
+**From:** owner request, December 4, 2026. **Cost:** low. **Engine:** no
+change. **Messages:** no change.
+
+**Built in 0.12.07.** `phaseBarFor(state, you)` and `PHASE_LABEL` are in
+`src/ui/steps.ts`; `trackerMarkup` in `render.ts` draws every tracker.
+The build made these choices, which the design left open:
+
+- The row's order is the `Record`'s own key order, so the labels and the
+  order are one list.
+- A count rides on the current cell only, and 0 is still drawn ("no
+  transfers left" is a reading).
+- `phaseBarFor` takes the client's seat, and **Your turn** shows only
+  when the client holds exactly one seat; hotseat gets no badge.
+- Done cells carry a tick, so the bar doesn't rely on colour alone.
+- The narrow form is a CSS media query below 1,280 px wide, not a
+  measurement, because the estimate says the full bar fits at 1,280 px
+  (§13).
+
+**Today:** `turnStatus` in `render.ts` prints "Turn N · seat · phase" in
+the header (`.top`).
+
+**Design:** a bar of five cells across the header: Unlock, Master,
+Minion, Influence, and Discard.
+
+- The labels are a `Record<TurnPhase, string>`, so a new phase is a
+  compile error until it has a label.
+- The current phase is lit, earlier phases show as done, and later
+  phases show as next. That's the `Tracker` shape from 3.1, so one
+  function, `phaseBarFor(state): Tracker | null`, goes in `steps.ts`, and
+  one set of styles draws both.
+- The current cell carries the count the turn frame holds: master phase
+  actions left in the master phase, and transfers left in the influence
+  phase (`masterActionsLeft` and `transfersLeft`, which `frameLine`
+  already prints). Both are public.
+- Under the bar, one line reads "Turn N · seat name", with **Your turn**
+  when the seat is this client's.
+- The bar stays on the turn's phase while other seats act out of turn. A
+  combat or a referendum is the windows' job, not the bar's.
+- With no turn frame, the bar isn't drawn, and the line reads "No turn in
+  progress", as today.
+- The header grows by one line. It's always there, so it moves nothing
+  during play. Check that the bar fits at 1,280 px wide beside the host's
+  full row of buttons (**Undo**, **Undo action**, **Save**, **Load**,
+  **Download Log**, **Restart**, **How to Play**, **Moderation**,
+  **Settings**, and **Leave**). If it doesn't, each cell shrinks to its
+  first letter, with the full name in a tooltip.
+- A skipped phase (4.8) shows as done, like any finished phase.
+- 8.4's phase tips attach to these cells on hover.
+
+**Tests:** at each phase, the earlier cells are done and the later ones
+next; the master and influence cells carry their counts; no turn frame
+gives `null`.
+
+## 4. Making choices
+
+### 4.1 Playable cards beside the choice they change
+
+**From:** comparison §3.2. **Cost:** low. **Engine:** no change.
+
+**Built in 0.12.12.** `src/ui/playrow.ts` holds `PLAY_ROW`, `rowApplies`,
+and `playRowFor`. The build made these choices, which the design left
+open:
+
+- `PLAY_ROW` is a `Record` over every window, so a new window is a
+  compile error until someone decides whether the row belongs there. A
+  block question is recognised by its `declareBlock` option, not by a
+  window.
+- `playRowFor` takes `playsByCard(dp)` as an argument instead of calling
+  it, so the pure module doesn't import `render.ts`.
+- A click on a scan in the row selects its hand card, as clicking the hand
+  card does. The play menu opens on the hand card, so there's one menu,
+  not a second copy in the bar. The open card is ringed in the row.
+- The row replaces the bar's "From hand" hint in its windows, since it
+  names the cards the hint pointed at.
+- A row scan carries no `data-opt`, so it gets no key number and plays
+  nothing by itself.
+- A card whose only play is a discard takes its name from the hand.
+
+**Today:** a hand card with a legal play is lit and opens a play menu
+(`playsByCard` and `playMenu` in `render.ts`). In combat, the strike
+buttons sit in the decision bar and the cards sit in the hand. This doc
+didn't re-read how the strike window draws; read it before building.
+
+**Design:** in decisions where a card play answers the same question as
+the buttons, the decision bar gets a row, **Cards you can play now**.
+Each playable card shows as a small image that opens the same play menu
+as the hand card.
+
+- The windows are the combat windows (`combat.beforeRange`,
+  `combat.range`, `combat.beforeStrikes`, `combat.chooseStrike`, and
+  `combat.press`), the block decision, and votes.
+- Build the row from `playsByCard(dp)`, the index the hand uses. Don't
+  filter it: a row that leaves out a playable card is a false claim the
+  other way.
+- The hand card stays lit, so players still find it where they look.
+
+**Tests:** every `playCard` option in a combat decision appears in the
+row, once per card; a decision with no card plays has no row.
+
+### 4.2 Transfer planning with one confirmation
+
+**From:** comparison §3.3. **Cost:** medium. **Engine:** possibly one
+field on the transfer options.
+
+**Built in 0.12.16.** The engine states each transfer's cost as
+`transfers` on `transferToVampire` and `transferToPool`. `livePlan`,
+`transferRows`, `nudgePlan`, `planButtons` and `runPlan` are in
+`src/ui/transferplan.ts`. The build made these choices, which the design
+left open:
+
+- A press first undoes the opposite planned step on the same vampire, so
+  +1 then −1 is no plan, not a move and a take-back costing 3 transfers.
+- A plan never uses more transfers than are left, by the options' own
+  `transfers`. A button that would change nothing is drawn disabled.
+- Any other answer clears the plan. A plan that stops early says so in a
+  notice that names the vampire.
+
+**Today:** each transfer is its own decision and its own click, through
+the `inf:add` and `inf:take` options. The turn frame holds the transfers
+left (`transfersLeft`).
+
+**Design:** each vampire with an `inf:add` or `inf:take` option gets `+1`
+and `−1` buttons. The player plans every transfer, sees the plan, and
+confirms once.
+
+```ts
+interface TransferPlan {
+  /** The decision the plan was made on. */
+  seq: number;
+  /** Option ids, in the order they are sent. */
+  steps: string[];
+}
+```
+
+- The plan is UI state. **Confirm** sends the steps one at a time through
+  `choose()`, so the command log, undo, and replays stay as they are.
+- **Check each step is still offered before sending it**
+  (`stillOffered`). Over a network, the decision can move between two
+  sends. Stop at the first step that isn't offered, and say which.
+- **The preview doesn't compute rules.** It shows the planned change per
+  vampire and the transfers it uses. If the transfer options don't say
+  what they cost, add a `transfers` field to them in the engine, the way
+  `castVote` carries `toll`, rather than teaching the screen what a
+  transfer costs. Legacy cards can change that cost.
+- Plan only `inf:add` and `inf:take`. Drawing a crypt card (`inf:crypt`)
+  and moving a vampire out (`inf:out`) stay one click each, and clear
+  the plan, because each changes what can be planned.
+- **Undo** steps back one transfer, not a whole plan.
+- The plan is dropped when the decision moves to anything other than
+  this seat's influence phase.
+
+**Tests:** a three-step plan sends three commands; a plan whose second
+step stops being offered sends one and reports it; the preview's
+transfer count matches the options' `transfers` fields.
+
+### 4.3 Misclick guard
+
+**From:** comparison §6.3. **Cost:** low. **Engine:** no change.
+
+**Built in 0.12.11.** `src/ui/misclick.ts` holds `guardMs`, `isGuarded`,
+and `guardNow`. The build made these choices, which the design left open:
+
+- The guard holds only the decision's **Pass** (**No block**). Every
+  block stays clickable, and so does every card play.
+- The switch is drawn by the one `controlsPanel`, so it's in both the
+  menu's **Settings > Controls** and the table's.
+- The guard ends without a repaint: a timer re-enables the held button,
+  so a drag in progress isn't thrown away. `setBusy` leaves a held button
+  disabled, because the end of a submit is often the paint of a block
+  question.
+- The bar fills from how far the guard had run when the bar was drawn,
+  so a repaint during the guard doesn't restart it.
+
+**The design was wrong about keys needing no code.** `optionButtons`
+skipped every disabled button, and that changed what the keys press. The
+primary key, seeing only one block left, would have declared it. The
+numbers drawn on the buttons would have shifted by one when the guard
+ended. A held button now stays in that list, and `onKey` refuses it
+because it's disabled.
+
+**Design:** when a block question appears, **No block** stays disabled
+for 1.5 seconds, with a bar that fills until it's ready.
+
+- `guardMs(dp)` returns 1,500 for a decision with a `declareBlock`
+  option and 0 otherwise. It's a function so other windows can join
+  later.
+- The guard starts the first time a decision's `seq` is drawn, and a
+  repaint mustn't restart it. Keep `{ seq, startedAt }` in the loop, the
+  way `SCROLL_KEEPERS` keeps scroll: restoring a widget after a repaint
+  means restoring everything the repaint threw away.
+- Keys obey the guard with no extra code, because a key only clicks a
+  button already on screen, and a disabled button ignores the click.
+- The guard doesn't extend the pass clock.
+- A **Misclick guard** switch in **Settings > Controls**, on by default.
+
+**Tests:** `guardMs` for a block decision and for a minion-phase
+decision; the guard survives a repaint with the same `seq`, and starts
+again on a new one.
+
+### 4.4 Standing auto-pass switches
+
+**From:** comparison §6.3. **Cost:** medium. **Messages:** one.
+**Owner:** question 14.
+
+**Design:** three switches for your own seat, beside the existing
+auto-pass toggle, each off by default:
+
+- **Don't ask me to block undirected actions:** passes a block question
+  about an action not directed at you. Directed actions still ask.
+- **Only these minions block:** a set of your minions. A block question
+  that offers only the others passes.
+- **Don't wait on these cards:** marked hand cards. A question whose only
+  plays are marked cards passes.
+
+Each switch passes only when every non-`pass` option is one it excludes,
+and the pass goes through the random wait from 2.2. The switches run on
+the host, beside the pass clock; a guest sends its switches with a
+`setAutoPass` message. None changes the engine's rules: each takes the
+`pass` the engine offers.
+
+They sit beside **Never auto-skip a player** the way the existing toggle
+does: the player turns them on, for their own seat. They're still a new
+kind of automatic answer. The owner allowed them on December 4, 2026.
+
+### 4.5 Hand copies together
+
+**From:** comparison §6.3. **Cost:** low. **Engine:** no change.
+
+**Today:** built in large part. A player drags hand cards to reorder
+them (`orderHand` in `render.ts`), and a new card lands at the end.
+
+**Design:** a new card lands after the last copy of the same name, if
+there is one. `orderHand` needs the card names for that
+(`T extends { id: string; name: string }`). Check where the order is kept
+before adding anything to keep it across a reload.
+
+### 4.6 Why a card can't be played
+
+**From:** comparison §3.5. **Cost:** high. **Engine:** yes. **Messages:**
+a new field on the decision.
+
+**Today:** a hand card with no legal play is drawn greyed (the
+`unplayable` class in `handStrip`). Clicking it opens nothing. The
+option enumerators filter in silence, so only the engine knows why a
+card is missing.
+
+**Design:**
+
+```ts
+export type RefusalCode =
+  | "window"      // nothing lets it be played in this window or phase
+  | "actor"       // no minion of yours can play it now
+  | "discipline"  // no minion has the discipline at the level it needs
+  | "clan" | "sect" | "title" | "capacity"
+  | "cost"        // nothing can pay its cost
+  | "target"      // nothing it could target
+  | "limit"       // a once-per limit is used up
+  | "barred"      // a card in play forbids it
+  | "other";
+
+export interface Refusal { code: RefusalCode; detail?: string }
+
+export interface DecisionPoint {
+  // The four fields it has today, and:
+  /** Each of the deciding seat's hand cards with no option, and why. */
+  unplayable?: Record<CardInstanceId, Refusal>;
+}
+```
+
+The design points:
+
+1. **The reason comes from the gate that refuses.** Each gate that
+   returns a `boolean` today becomes a function that returns
+   `Refusal | null`, and the old boolean becomes a check that it returned
+   `null`. With one function, the reason and the refusal can't drift
+   apart. Start with `meetsRequirements`, which covers discipline, clan,
+   sect, title, and capacity, and has been forgotten four times.
+2. **One card, one reason.** Each minion can refuse a card for a
+   different reason. Report the reason of the minion that got furthest
+   through the gates, in this order: window, actor, requirements, cost,
+   target, limit, barred. A player who sees "Needs superior Animalism"
+   while one vampire has basic Animalism learns the useful thing.
+3. **Only the deciding seat gets reasons, and only for its own hand.** A
+   reason names card text and the public board, which that player can
+   see already.
+4. **The map passes through `wire.ts`.** Its keys are card ids, so a peer
+   must get them as stand-ins. Test that the rewrite reaches object keys.
+5. **Start with the commonest refusals.** First tally them: run `npm run
+   simulate` over 200 games with refusals counted by code. Build those
+   reasons, and report the rest as `other`, drawn as "Not playable now".
+6. **The fuzz gets a new invariant:** every hand card of the deciding
+   seat is either in an option or in `unplayable`. It catches a card
+   that vanishes with no recorded reason, which no test can see today.
+7. **Bots don't read it.** They choose from options, as they do today.
+
+**Render:** clicking a greyed card shows its reason in a small note on
+the card. The words live in one `Record<RefusalCode, (r: Refusal) =>
+string>`.
+
+**Before building:** this touches the option enumerators, the heart of
+the engine. Write a gate-by-gate plan, with each gate's file, line, and
+the reason it returns, and take it to the owner before kernel code.
+
+**Tests:** for each reason, one card refused for it and one card that
+isn't, on the same board, plus the fuzz invariant over the standing
+seeds.
+
+#### 4.6.1 Gate-by-gate plan (for owner review)
+
+Mapped from the tree on December 5, 2026. Line numbers are today's and
+will drift; the function names won't.
+
+**How a reason is recorded.** Point 1 says the reason comes from the gate
+that refuses. Most gates drop one minion, mode, or target rather than the
+whole card, so a card's reason is the best of many. The plan records each
+drop where it happens and keeps the best per card:
+
+- **`src/engine/refusals.ts`** (new, pure, with its own test) holds
+  `RefusalCode`, `Refusal`, a `Record<RefusalCode, number>` of ranks, and
+  `RefusalSink`. `record(cardId, refusal)` keeps the highest-ranked
+  reason for each card; on a tie, the first stays. The ranks follow
+  point 2: `other` 0, `window` 1, `actor` 2, the five requirement codes
+  3, `cost` 4, `target` 5, `limit` 6, `barred` 7.
+- **`PlayContext` gains `refuse?: (r: Refusal) => void`.** `handlerOptions`
+  points it at the hand card being asked. A gate calls it, then drops
+  exactly as it does today, so no option list changes.
+- **The three shared requirement gates return a reason.** Each boolean
+  becomes a `=== null` check over the new function, so every other caller
+  (the AI's `modesPlayableBy`, the deck advisor) is unchanged:
+  - `requirementRefusal(m, spec)` under `meetsRequirements`.
+  - `modeRefusal(m, mode, spec, state)` under `canPlayMode`. The detail
+    names the Discipline and level, such as superior Animalism.
+  - `controllerRefusal(state, seat, spec)` under
+    `controllerMeetsRequirements`. Its one `.some()` becomes a loop that
+    reports the first clause failed by the ready vampire who met the most
+    clauses. No ready vampire at all is `actor`.
+- **Inline gates call `ctx.refuse` on the line that drops.** About 40 of
+  them are cost checks written `m.blood < costOf(...)`.
+- **The sink opens in `decision()` after `settle()`.** The predicates
+  that decide whether a window opens call `handlerOptions` for every seat
+  (engine.ts 2753, 6289, 8981, 8998, 9020, 9073, 10711). They run inside
+  `settle()`, so they record nothing. A test pins this.
+- **`dp()` (engine.ts 11254) fills `unplayable`** for the deciding seat's
+  hand. A card that no `playCard`, `discard`, or `burnOptionDiscard`
+  option names gets its recorded reason. A card the decision never asked
+  about gets `window`. A card asked about but given no reason gets
+  `other`.
+- **`unplayable` is derived on every `decision()` and never stored**, so
+  saves, replays, and the command log don't change.
+
+**Shared gates in `compile.ts`:**
+
+| Gate | Lines | Code |
+| --- | --- | --- |
+| `meetsRequirements`: named title, any title | 301, 308 | `title` |
+| `meetsRequirements`: non-sterile | 313 | `other` |
+| `meetsRequirements`: sect; clan | 314; 317 | `sect`; `clan` |
+| `meetsRequirements`: capacity floor and ceiling | 320, 325 | `capacity` |
+| `meetsRequirements`: must be a vampire | 331 | `actor` |
+| `meetsRequirements`: needs an attached tag, such as a gun | 334 | `other` |
+| `meetsRequirements`: `bearerBarsCard` | 345 | `barred` |
+| `controllerMeetsRequirements`: Path count | 391 | `other` |
+| `controllerMeetsRequirements`: sect, clan, title, capacity | 398 | that code |
+| `canPlayMode`: barred by name; `disciplineCardsBarred` | 444; 453 | `barred` |
+| `canPlayMode`: `disciplineOk` | 457 | `discipline` |
+| `canAct`, `canReact`, `canActFromTorpor`, `playsNonActionOnly` | | `actor` |
+| `canRepeatAction` | | `limit` |
+| `cannotBeEquipped` | | `barred` |
+| `rulesHold` | | `window` |
+| `effectsLegal`; its limited-bleed rule (p. 10); an empty crypt | 4903; 4919; 4945 | `window`; `limit`; `target` |
+| The target builders, when they return nothing | | `target` |
+
+The target builders are `enumerateActionTargets`, `enumerateRushTargets`,
+`enumeratePermanentTargets`, `ashHeapPicks`, `pairCombatChoices`,
+`playFromHandChoices`, `attachTargets`, `employTargets`, `ammoTargetGun`,
+and `outsidePreventOptions`.
+
+**Inline gates in the compilers**, by the lines that record each code:
+
+| Compiler | `window` | `actor` | Requirements | `cost` | `target` | `limit` | `barred` | `other` |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| `compileActionCard` 1959 | 1960 | 1982, 1984 | 1968, 2014, 2016 | 2002, 2090 | 2023–2036, 2058–2079, 2097–2171 | 1964, 2008, 2012, 2019, 2043 | | |
+| `compileCombatCard` 3551 | 3553, 3565, 3627, 3688, 3696, 3715, 3721, 3779, 3923, 3936, 3958, 3962, 4090, 4101, 4113, 4123, 4243 | 3567–3569, 3597, 3602, 3630, 4102, 4164 | 3571, 3572, 3606, 3637 | 3570, 3683, 3756, 3785, 3918, 4137, 4187, 4202, 4220, 4231 | 3496–3505, 3583, 3700, 3823–3877, 3894–3913, 4001–4060, 4092, 4152, 4201–4229 | 3584, 3615–3623, 3653–3682, 3740, 3780, 4011, 4021, 4076 | 3642, 3731, 3762–3775, 3939–3971, 4168 | 3708, 3947, 3951, 3993, 4103–4134 |
+| `compileModifierOrReaction` 5156 | 5190, 5211–5249, 5282, 5284, 5357, 5359, 5375, 5377, 5394–5422, 5564, 5624 | 5175, 5192, 5226, 5229, 5258–5265, 5360, 5363, 5380, 5382, 5455–5519, 5573–5610 | 5176, 5232, 5268, 5270, 5363, 5366, 5386, 5387, 5532, 5567 | 5177, 5193, 5271, 5320, 5367, 5388, 5575, 5756 | 5178–5205, 5288–5316, 5389, 5664–5734 | 5226, 5534–5553, 5616–5645, 5649 | 5471, 5519 | 5427, 5431, 5628 |
+| `compileEventCard` 6642 | 6643 | | 6663 | | | 6645, 6648 | | 6662 |
+| `compileMasterCard` 7070, X-cost wrapper 7953 | 7073 | | 7087, 7117 (`clan`) | 7079, 7146, 7965 | 7109–7360 | 7080, 7090 | | 7096, 7181 |
+| `compileEquipment` 8753 | 8754 | 8762 | 8778 | 8794 | | 8756, 8763, 8769, 8783 | 8767 | |
+| `permanentActionOptions` 9208 (retainers, allies) | 9213 | 9221, 9226 | 9249, 9251 | 9255 | 9259, 9496–9502 | 9215, 9222 | 9231, 9241, 9259 | |
+| `compilePoliticalAction` 10008 | 10009 | 10062 | 10071 | 10084 | 10043–10059, 10076 | 10014, 10064–10070 | 10028, 10065 | |
+
+`compileModifierOrCombat` and `compileActionOrCombat` only join their two
+halves' options, so they have no gates of their own.
+
+**Gates in `engine.ts`:**
+
+| Where | Gate | Code |
+| --- | --- | --- |
+| `handlerOptions` 11981 | no handler | `other` |
+| `handlerOptions` 11982, 11983 | name barred this turn (Dark Influences); boon bar (Blood Trade) | `barred` |
+| `handlerOptions` 11987 | once per game | `limit` |
+| `handlerOptions` 11999 | `bannedInCombat` (Powder of Rigidity) | `barred` |
+| `notAfterModifiersClosed` 12041 | modifiers closed (Approximation of Loyalty) | `barred` |
+| 11120 | after Major Boon, only "would succeed" cards | `barred` |
+| `notPlayedTwice` 11188, 11204 | same minion, same card, same referendum | `limit` |
+| `notInBloodHunt` 11206 | modifiers and reactions in a blood hunt | `window` |
+| 11304 | master phase with no master action left | `limit` |
+| 11649, 11666 | a vampire must hunt | `actor` |
+| 11696 | a vampire must bleed (Elen Kamjian); the hand is never asked | `actor` |
+| 11755 | Restricted Vitae | `barred` |
+| 11850 | `affordsActionToll`; `stuckActs` | `cost`; `actor` |
+| 12230, 12245, 12267 | a forced dodge, hand strike, or weapon strike; the hand is never asked | `barred` |
+
+The filters at the call sites go through one helper that records a reason
+for each card it drops. The four sites that never ask the hand record a
+reason for every hand card, because `window` would mislead there.
+
+**The hand-written cards in `cards.ts`.** 61 handlers write their own
+`options`. Ten wrap a compiled handler and get its reasons for free:
+Flaming Candle, Aura of Invincibility, Emergency Preparations, Undead
+Persistence, Parity Shift, Día de los Muertos, Open War, Contract,
+Tribunal Judgment, and Weighted Walking Stick. The other 51 call none of
+the shared gates, so each reports `other` until it's instrumented. Point
+5's tally decides which come first.
+
+**Found while mapping: War Ghoul ignores its clan requirement.** Its
+handler (cards.ts 25771) checks no clan, so any ready minion can recruit
+it, and `tests/cards/rush-cards.test.ts` 193 asserts that an ally can.
+Its Tzimisce icon is a requirement (p. 10), and the pool has no Tzimisce
+vampire, so nobody should be offered it. The handler also skips
+Depravity's `cannotPlayCardTypes` and reads its 3-pool cost directly
+instead of through `costOf`, so a surcharge or discount misses it. The
+fix is to route it through `permanentActionOptions`' gates, as the
+compiled allies are.
+
+**Builds, one version each:**
+
+1. **0.12.25, War Ghoul.** The fix above, with its test corrected, and a
+   search of the 51 hand-written handlers for the same missing
+   requirement check.
+2. **0.12.26, reasons in the engine.** `refusals.ts`, the sink, the three
+   shared gates, every compiler gate in the tables, the engine filters,
+   `unplayable` on the decision, the fuzz invariant (point 6), the
+   `wire.ts` test that object keys get stand-ins (point 4), and the tally
+   (point 5): `npm run simulate` over 200 games, counted by code and, for
+   `other`, by card name.
+3. **0.12.27, the hand-written cards.** Instrument the 51 in the order
+   the tally gives.
+4. **0.12.28, the screen.** `src/ui/refusal.ts` holds the
+   `Record<RefusalCode, (r: Refusal) => string>`, and clicking a greyed
+   hand card shows the note. How to play mentions it.
+
+### 4.7 A Wait button on the pass clock
+
+**From:** comparison §3.4. **Cost:** low. **Messages:** one. **Owner:**
+question 6.
+
+**Today:** the pass clock runs on the host (`passTimer` in
+`LocalTransport`), off by default. A guest is told how long it has left
+(`passIn` in the `sync` message), and `passClockChip` draws it.
+
+**Design:** a **Wait** button on the clock chip gives one more full
+interval, once per decision.
+
+- The host keeps the `seq` of each decision it has extended. The button
+  is gone after the first press.
+- A guest sends `wait { seq }`. The host re-arms the timer only if `seq`
+  is still the open decision, so arming stays idempotent on the decision
+  (`pass-timeout-design.md` §3).
+- The log notes it: "Bea asked for more time."
+- It matters only at tables that turn the clock on.
+
+**Tests:** a press adds one interval; a second press doesn't; a press for
+a stale `seq` does nothing.
+
+### 4.8 Skipping empty phases
+
+**From:** comparison §3.7. **Cost:** low. **Owner:** question 8.
+
+**Before designing:** measure which phases already move on by
+themselves. Over 200 simulated games, tally the decisions whose only
+options are `end` or `pass`, by window and phase.
+
+**Design (the owner allowed it on December 4, 2026):** a switch for your own seat, **End my
+phase when there's nothing to do**, off by default. On your own turn, it
+answers `end` only when `end` is the only option, after the random wait
+from 2.2. It's the existing auto-pass shape, for `end` instead of
+`pass`.
+
+A phase that ends with no play tells the table the player had nothing to
+play there. The random wait hides how fast; it can't hide that nothing
+was played, but a player at a real table shows the same.
+
+## 5. Time and attention
+
+### 5.1 Your-decision alert
+
+**From:** comparison §6.4. **Cost:** low. **Engine:** no change.
+
+**Built in 0.12.10.** `src/ui/alert.ts` holds `alertFor`, the tone, and
+the title blink; `showNotice` is in `notice.ts`. The build made these
+choices, which the design left open:
+
+- `alertFor` takes a fourth argument, `{ turnSeat, alerts, sound }`: the
+  turn frame's seat, for "a decision on your own turn", and the two
+  switches.
+- A decision is "this client's" when the decision bar would draw its
+  buttons: not a bot's pause, not a remote player's seat. A spectator is
+  sent no decision, so it needs no rule of its own.
+- The decision on the table when the screen opens alerts nobody: the
+  player is already looking at it.
+- The notice says what kind of question it is ("You can block this
+  action.", "Cast your vote.", "Your move in combat."), never a card.
+- Unlike **Save successful**, the notice takes no keyboard, so the key
+  that answers the decision still works. It closes after 4 seconds or on
+  a click.
+- The tone is a 660 Hz sine, faded in over 20 ms and out over 350 ms.
+  It's silent where the browser hasn't allowed the page to play sound yet.
+- A second decision while the title blinks doesn't restart the blink.
+
+**Today:** nothing tells a player in another browser tab that the table
+is waiting for them.
+
+**Design:** when this client gets a new decision (a new `seq` for its own
+seat), it can alert the player in three ways:
+
+- **A notice on screen,** through a new `showNotice` beside `showSaved`
+  in `notice.ts`.
+- **A soft tone,** made with the Web Audio API: an oscillator with a
+  short fade, so it needs no sound file.
+- **A blinking tab title** while the page is hidden (`document.hidden`).
+  The title alternates with "Your decision" once a second until the page
+  is shown.
+
+When the page is in view, only a block, a vote, or a combat choice gets
+the notice and the tone; a decision on your own turn doesn't, because
+you're already playing. When the page is hidden, every decision gets the
+title and the tone.
+
+Settings: **Alerts** and **Alert sound**, both on by default. Spectators
+get no alerts. The browser's system notifications need a permission
+prompt and are left out.
+
+**Tests:** `alertFor(previousSeq, dp, hidden)` returns the right alerts
+for each case.
+
+### 5.2 Nudge a slow player
+
+**From:** comparison §6.4. **Cost:** low. **Messages:** two.
+
+**Design:** when a decision has been open for 20 seconds, the other
+players see **Nudge** on the asked seat's mat. A press sends `nudge {
+seq }` to the host, which plays the 5.1 alert on the asked player's
+table, whatever their alert settings, and notes it in the log.
+
+- A guest needs to know which seat is asked and for how long. Add both
+  to the `sync` message if it doesn't carry them; who is thinking is
+  public at a real table.
+- One nudge per player per decision. Bots can't be nudged.
+- A nudge does nothing else. Meia Lua's warnings end in removing the
+  player, which **Never auto-skip a player** rules out.
+
+## 6. Multiplayer
+
+### 6.1 Dropped seats
+
+**From:** comparison §6.5. **Cost:** medium. **Messages:** two. **Owner:**
+question 11.
+
+**Today:** a player who clicks **Leave** hands their seat to a bot ("A
+bot is playing your seat, so the game goes on without you", in
+`shell.ts`), and so does a player the host removes. A player whose
+connection drops keeps their seat and can come back to it, because the
+host re-sends the full state on a reconnect. Until they come back, the
+table waits on their decisions. Off their turn, the pass clock passes
+for them if it's on; on their turn, the game stops.
+
+**Design:**
+
+1. When a seated peer's connection closes without a **Leave**, the host
+   marks the seat dropped and starts a clock, shown beside that seat on
+   every table: 2 minutes by default, set in the lobby.
+2. If the player comes back, the clock stops.
+3. When the clock runs out, every connected player sees a vote: **Give
+   the seat to a bot** or **Wait longer**. A majority decides, and the
+   host breaks a tie. **Wait longer** starts the clock again.
+4. The bot takes the seat by the same path **Leave** uses, so it plays
+   with what that seat can see.
+5. If the player comes back after a bot took over, they get the seat
+   back at the next decision. A seat whose player left is still where
+   they come back to (`humanSeats` in `host.ts`).
+6. The log notes each step.
+
+There's no "play on without the seat". Removing a player from a game
+isn't a rule, and withdrawal is a tournament rule (9.4).
+
+The messages are `dropVoteAsk { seat, id }` from the host and `dropVote
+{ id, bot: boolean }` from a peer.
+
+**Before building:** find the host function that hands a removed seat to
+a bot. This design reuses it.
+
+**Tests:** a drop starts the clock; a return stops it; a vote for a bot
+seats one; a player who returns gets the seat back.
+
+### 6.2 Connection banner
+
+**From:** comparison §6.5. **Measure first.**
+
+Meia Lua numbers its updates and asks for a full copy when one goes
+missing. Here, every `sync` message carries the whole state, so a missed
+update can't leave a peer wrong, and no numbering is needed. What might
+be worth borrowing is the banner: "Connecting" only after 1.5 seconds
+with no `sync`, and "Reconnecting" in plain view when the connection is
+closed. Check what `peer.ts` and the table show today before building
+anything.
+
+### 6.3 Ping a card
+
+**From:** comparison §6.5. **Cost:** low. **Messages:** two.
+
+**Design:** Alt-clicking a card on the table, or a mat, spreads a ripple
+in your colour from it on every table for 1.5 seconds.
+
+- A guest sends `ping { id }` with its stand-in id. The host turns it
+  back into the real id, then sends each table that table's own stand-in
+  for the card (`AliasBook`).
+- Only face-up cards and mats can be pinged. A face-down card has no id
+  the others can follow, by design.
+- One ping per second per player. Pings aren't logged.
+
+### 6.4 Card links in chat
+
+**From:** comparison §6.5. **Cost:** low. **Engine:** no change.
+
+**Design:** typing `/` in the chat box suggests card names from the
+catalogue, and chat lines show card names as links with a hover preview.
+
+- `linkifyCards` in `render.ts` already does this for log lines. Check
+  whether chat lines go through it, and route them through it if not.
+- The suggestions read the catalogue (`src/cards/catalog.json`, 3.2 MB),
+  which loads in its own chunk, so load it on the first `/`.
+- Naming a card in chat is the player's choice, as at a real table.
+
+## 7. Log and bots
+
+### 7.1 Bots explain their moves
+
+**From:** comparison §3.6. **Cost:** medium. **Owner:** question 7.
+
+**Design:** the `Agent` interface gets an optional member:
+
+```ts
+export interface Agent {
+  decide(dp: DecisionPoint, options: LegalOption[], view: PlayerView, masked?: GameState): string;
+  /** Why the last decide chose what it did, in public words, or null. */
+  explain?(): string | null;
+}
+```
+
+- `explain` is optional, so human seats, `PassAgent`, and `SearchAgent`
+  satisfy the interface unchanged. The optional `passClockMs` on
+  `GameTransport` is the precedent.
+- `HeuristicAgent.decide` keeps the top two scores, which scoring
+  function decided (`scoreAction`, `scoreVote`, `scoreBlock`, and so
+  on), and the facts that function used.
+- **A reason is a template over public facts,** such as a target, a pool
+  count, or a card on the table: "Bleeds Bea, who is lowest on pool." A
+  template that would need a hand card is never written, so a reason
+  can't show a hand. A test checks each template's inputs against the
+  masked view.
+- **Explain only clear choices:** when the chosen option's score beats
+  the next one by a margin. Start at 25%, and measure how many lines per
+  game that gives.
+- Post reasons as the transport's log notes, so they reach every peer
+  and the log file.
+- A switch in **Settings > Bots**, **Bots explain some moves**, on by
+  default (owner, December 4, 2026).
+
+### 7.2 Compact log
+
+**From:** comparison §6.6. **Cost:** low. **Engine:** no change.
+
+**Built in 0.12.18.** `compactLines` is in `src/ui/compactlog.ts`. The
+debug tag and the rewind mark are part of the match. **The log didn't
+keep its place:** every repaint pinned it to the newest line. It's now
+pinned only when it was already at the bottom, a check in `saveScroll`
+rather than `SCROLL_KEEPERS`, which restores a position but can't pin.
+
+**Design:** `compactLines(lines)` merges consecutive identical log lines
+into one, marked ×N. Two lines are identical when their text and weight
+match and no note falls between them. Check that the log keeps its
+place while you're scrolled up, and add it to `SCROLL_KEEPERS` if not.
+
+### 7.3 Hint button
+
+**From:** comparison §6.6. **Cost:** medium. **Owner:** question 10.
+
+**Design:** a **Hint** button on the decision bar lists the bot's five
+best-scored options for your decision, best first, with a bar for each
+score.
+
+- It runs `HeuristicAgent.score` over this client's own options and this
+  client's own view, so it knows nothing the player doesn't.
+- On a guest, the view is the masked state from the host, with stand-in
+  ids. Check that `HeuristicAgent` reads card names, not ids, before
+  building.
+- The playstyle is the deck's, or Balanced.
+- Label it as a bot's opinion. No playstyle has beaten the default
+  (`ai-playstyles-design.md` §9.2), so the hint says how a bot would
+  play, not how to win.
+- In a shared game, the host decides whether hints are allowed: a table
+  setting, off by default in shared games and on in games with only you
+  and bots.
+
+## 8. Help and learning
+
+### 8.1 Rulings panel
+
+**From:** comparison §6.7. **Cost:** medium. **Engine:** no change.
+
+**Today:** the KRCG snapshot `data/vtes-raw.json`, in the main
+checkout, holds rulings: its `rulings` key appears 2,054 times, each a
+list of texts that end in a citation such as `[LSJ 20011022]`. The
+catalogue carries none of them.
+
+**Design:**
+
+- A build script, `scripts/build-rulings.mts`, writes
+  `src/cards/rulings.json`, a generated file of card id to rulings. Chain
+  it into `npm run cards:registry`, like the catalogue, so the two can't
+  drift.
+- The file loads in its own chunk the first time a panel opens. The
+  engine never imports it.
+- The panel sits in the card detail (`cardinfo.ts`) and in the table's
+  zoom: **Rulings (N)**, with card names linked the way `linkifyCards`
+  links them, and a **Back** button for cards opened through a link.
+- **Before shipping:** check that KRCG's permission covers the rulings
+  text, and name it in the attribution.
+
+### 8.2 Judge tab
+
+**From:** comparison §6.7. **Cost:** medium. **Needs:** 8.1, and 4.6 for
+its last part.
+
+**Design:** a search with no AI. You type a question; it finds the card
+names in it and answers with each card's text and rulings.
+
+- Find names by the longest match against the catalogue's names,
+  ignoring case and accents.
+- When a question names two cards, rulings that mention both come first.
+- During a game, a question about a card in your hand also says whether
+  you can play it now, with the 4.6 reason if not.
+- It lives in the table's help panel (`helpPanel`) and beside the card
+  search.
+- It doesn't quote the rulebook, which is Paradox's. It links to the
+  official PDF instead.
+
+### 8.3 Tutorial driven by the game state
+
+**From:** comparison §6.7. **Cost:** high. **Engine:** no change.
+
+**Design:** **Learn to play** deals a fixed game: a fixed seed, two fixed
+precons, you and one bot. A script leads it.
+
+```ts
+interface TutorialStep {
+  /** What to do, in plain words. */
+  text: string;
+  /** The id prefix of the option this step's button sends. */
+  option: string;
+  /** A named check over the state that says the step is done. */
+  doneWhen: TutorialCheck;
+}
+```
+
+- The script lives in `config/tutorial.json`, and the checks in one
+  `Record` of named functions over the state, such as `transferred`,
+  `bled`, and `blocked`.
+- The table dims except the step's text and button, and only that button
+  works. The engine still offers every option: the tutorial narrows what
+  you can click and never invents an option.
+- **The whole script is tested headlessly.** The game is deterministic,
+  so a test plays the script through the engine, with the bot's moves,
+  and asserts that each step's option is offered when its step comes. A
+  card wave that changes the deal or the bot then breaks a test, not the
+  tutorial.
+- Before building, check that the bot plays the same moves for a fixed
+  seed.
+- This isn't the deck builder's **Tutorial guide** (0.11.78), which helps
+  build a deck.
+
+### 8.4 Phase tips
+
+**From:** comparison §6.7. **Cost:** low. **Engine:** no change.
+
+**Design:** a short line for each phase and the main windows, in
+`config/phase-tips.json` keyed by window id, plus tips during other
+players' turns, such as "Methuselah 3 is bleeding you. A ready minion
+can block." A test asserts every key names a real window. A **Tips**
+switch in **Settings**, on by default, beside **Glow** (3.8).
+
+### 8.5 Report a problem
+
+**From:** comparison §6.7. **Cost:** low. **Engine:** no change.
+
+**Today:** a saved game holds the setup, the command log, and the bot
+seats and their styles (`SavedGame` in `history.ts`), so it replays
+exactly.
+
+**Design:** **Report a problem** in the table's settings downloads one
+`.json` file: the saved game, `PLATFORM_VERSION`, and what the player
+types about the problem. Nothing is sent anywhere; the player attaches
+the file to their report.
+
+- **Only the host can make a full report.** A guest gets no command log
+  (0.12.04), so a guest's report holds its masked state and log. The
+  button says so.
+- **A full report holds every hand and deck.** The dialog says so before
+  it downloads.
+- A read-only viewer opens a report and steps through it with the replay
+  that **Undo** uses.
+
+## 9. End of game
+
+### 9.1 Stats
+
+**From:** comparison §6.8. **Cost:** low. **Engine:** no change.
+
+**Design:** `statsFrom(eventLog)`, in a new `src/ui/stats.ts`, returns
+the following for each seat: the biggest single bleed, total pool bled,
+ousts, successful blocks, votes cast, referendums called and passed,
+diableries, and the turn the seat was ousted.
+
+- It reads events only, so it works on a guest's masked log: all of
+  these are public.
+- Use the event types `narrate` reads; its `switch` is the list.
+- A fixed-seed simulated game gives fixed numbers to test against.
+
+### 9.2 End screen and share image
+
+**From:** comparison §6.9. **Cost:** medium. **Engine:** no change.
+
+**Today:** `gameOverDialog` shows the winner and a table of seats, and
+`results.ts` keeps results locally.
+
+**Design:**
+
+- Add the 9.1 stats, when each seat was ousted, and the game's length in
+  turns and minutes.
+- **Share image:** draw the end screen to a canvas, 1200 × 630 px, and
+  download it as a PNG. Card scans come from static.krcg.org, and a
+  canvas that draws another site's picture can't be saved unless that
+  site allows it. Check its headers; if it doesn't allow it, the image
+  is text only.
+- The image carries the Dark Pack notice.
+
+### 9.3 Copy a deck after the game
+
+**From:** comparison §6.9. **Cost:** low. **Messages:** a field on the
+`sync` message. **Owner:** question 12.
+
+**Design:** after `GameEnded`, the end screen can copy each player's deck
+list to **My decks**.
+
+- The host holds every deck. Guests get the lists only after the game
+  ends, in the `sync` message.
+- Each player chooses in the lobby whether to share their list, on by
+  default. Bots' precons are public anyway.
+
+### 9.4 Tournament options
+
+**From:** comparison §6.8. **Owner ruling first:** question 13.
+
+Meia Lua offers a time limit that ends the game with ½ VP for each
+player still in, and withdrawal. These are VEKN tournament rules, not
+the rulebook's, so they'd be opt-in table settings in the lobby. Read
+the VEKN tournament rules before designing, and cite their sections.
+
+The owner wants them (December 4, 2026). The design point is that each becomes a command
+in the log, such as `timeUp` and `withdraw:<seat>`. The host's clock
+decides when to send `timeUp`, and the command records that it happened,
+not the clock, so a replay ends the same way.
+
+## 10. Deck builder
+
+### 10.1 Import fixer
+
+**From:** comparison §6.9. **Cost:** low. **Engine:** no change.
+
+**Today:** `importDeck` reports each line it can't read as an
+`ImportProblem`, with its line number, text, and reason.
+
+**Design:** each problem line becomes an editable box with up to three
+"did you mean" names, the catalogue's closest by edit distance on
+normalized names. Each edit runs the import again. Check which formats
+`importDeck` reads today (`deck-import-design.md`) before adding TWDA,
+Amaranth, or Lackey.
+
+### 10.2 Cancelling off-screen images
+
+**From:** comparison §6.9. **Measure first.**
+
+Images already load only when needed: the table, the card search, and
+the menus use `loading="lazy"`. Meia Lua also cancels requests for
+images scrolled out of view. Build that only if a slow search page is
+measured.
+
+### 10.3 Crypt makeup
+
+**From:** comparison §6.9. **Cost:** low. **Engine:** no change.
+
+Low value next to the discipline table: one line under CRYPT with each
+clan's share and the spread of capacities.
+
+## 11. Sound
+
+**From:** comparison §6.9. **Cost:** medium. **Engine:** no change.
+
+**Today:** the platform makes no sound.
+
+**Design:** `src/ui/sound.ts`, on the Web Audio API.
+
+- **Sounds come from comparing two views,** not from events: a draw,
+  blood lost, an oust, your decision. Joining a game or reloading
+  doesn't replay old sounds.
+- Each effect has two or three takes, played with a small random change
+  in pitch, so a repeat doesn't grate.
+- A volume slider and **Mute** in **Settings > General**. Sound is off
+  until the player turns it on, so nobody is surprised.
+- **Sound files come from Patch's asset library first** (the owner's
+  standing rule), CC0 where possible. Keep each file's licence and
+  credit in a credits file, shown beside the Dark Pack attribution.
+- Load sounds after the first paint, so first paint stays about 2.5 MB.
+- Music layers that cross-fade are left out until someone asks.
+
+## 12. Owner questions
+
+The comparison's §5 questions 1 to 4, 6, and 7 are folded in here;
+question 5 was answered with stand-in IDs.
+
+Questions 1 to 15 were answered on December 4, 2026, and question 16
+on December 5, 2026.
+
+1. **Answered.** The build order in §1 stands as written. (Comparison
+   question 1.)
+2. **Answered December 4, 2026.** A peer's silence on an undo request
+   accepts, as in Meia Lua (2.1). This doc had recommended that it
+   refuse. (Part of comparison question 7.)
+3. **Answered December 4, 2026.** **Load** is hidden while a game is
+   shared (2.1). (Part of comparison question 7.)
+4. **Answered December 4, 2026.** Shape A for the two referendum
+   windows, and shape B for the after-action and damage windows (2.2).
+   (Comparison question 6.)
+5. **Answered December 4, 2026.** An automatic pass waits a random 1 to
+   3 seconds (2.2).
+6. **Answered.** **Wait** gives one more interval, once per decision, as
+   recommended (4.7). (Comparison question 2.)
+7. **Answered.** Bot explanations go to the game log and are **on** by
+   default. This doc had recommended off (7.1). (Comparison question 3.)
+8. **Answered.** **Never auto-skip a player** allows **End my phase when
+   there's nothing to do**, an opt-in for your own seat, off by default
+   (4.8). (Comparison question 4.)
+9. **Answered.** A decision appears at once while events play, as
+   recommended. The owner added an in-game setting that makes the
+   decision wait for the events instead (3.2).
+10. **Answered.** Hints in a shared game are the host's choice, off by
+    default, as recommended (7.3).
+11. **Answered.** A dropped seat gets 2 minutes, then a majority vote
+    with the host breaking ties, as designed (6.1).
+12. **Answered.** Each player chooses in the lobby whether their deck
+    list is shared after the game, on by default (9.3).
+13. **Answered.** Build the tournament options, as opt-in lobby settings
+    (9.4).
+14. **Answered.** **Never auto-skip a player** allows the standing
+    auto-pass switches, as opt-in switches for your own seat (4.4).
+15. **Answered December 4, 2026.** When a combat or a referendum ends,
+    its window closes at once, as recommended, and 3.2's banner then
+    says what happened (3.10, 3.11).
+16. **Answered December 5, 2026: B, as recommended. Built in 0.12.15.**
+    The settled flag reads cards in hand. To decide whether
+    any remaining vote could change a referendum, `referendumDecided`
+    counts political action cards in other players' hands, and the
+    answer is stamped on every vote option (`castVote.decided`). Options
+    reach a remote voter, and the bots read the flag. So a flag that
+    stays off can tell a player that someone holds a vote card, and the
+    bots get information a player can't see. Found while building 3.11;
+    the comparison's §7.6 records it. The ways to fix it:
+    - **A.** Count any seat with cards in hand as possibly holding a vote
+      card. This uses only public information, but nearly every seat
+      always has cards, so the flag would almost never fire, and the bots
+      would pay into settled referendums again.
+    - **B.** Count a seat when its hand or library could hold a vote
+      card, by name, like 2.2's shape B. This reveals something about a
+      deck, never a hand.
+    - **C.** Leave it.
+
+    This doc recommends B, for the same reason the owner chose shape B
+    in 2.2.
+
+    **Built in 0.12.15.** `referendumDecided` no longer reads a rival's
+    hand. `votesNotCast` is now asked with no hand cards, and the new
+    `cardVotesNotCast` adds the card votes back, by deck. The build made
+    these choices where the question was silent:
+    - **One card vote per seat.** p. 28 allows "no more than 1 vote from
+      political action cards", and the engine already spends it as
+      `cardvote:<seat>`. The old count gave one vote per political
+      action card in hand, so it overcounted.
+    - **An empty hand counts no card vote.** Hand size is public.
+    - **The caller is skipped.** The calling card's vote spends the same
+      allowance, and `votesNotCast` already counts it.
+    - **The viewer's own hand is read as it is.** The flag is stamped for
+      the deciding seat (`referendumDecided(rf, seat)`), and a seat knows
+      its own hand.
+
+    Tests: `tests/ai/vote-economy.test.ts`, "the settled check reads no
+    rival's hand".
+
+## 13. What this doc didn't check
+
+Each item is marked "check" in its section. They're collected here so a
+build session can clear them first.
+
+- **Checked (3.1):** `actionStrip` draws each `cardPlay` frame's card,
+  then the action's kind, its target, the raw step id, the acting
+  minion's stealth, and each possible blocker's intercept. `combatStrip`
+  draws the round, the range, the raw step id, both combatants (scan,
+  blood, name), the strikes, and pending damage. `voteStrip` printed the
+  raw step id too. All three read the OUTERMOST frame of their kind
+  (`state.frames.find`); the inner frame is the last one
+  (`frames.at(-1)`). The tracker replaced the raw step ids.
+- **Checked (4.1):** the strike window draws its hand strike, maneuvers
+  and press as bar buttons, grouped **Strike**, **Maneuver** and
+  **Press**. A weapon's strike is a `useAbility` on the weapon, so it's
+  drawn on the weapon's card on the table and the bar says "click a lit
+  card on the table". A combat card in hand is lit on the hand card, and
+  the bar showed only the "From hand" hint, so nothing in the bar named
+  the card. §4.1's row replaces that hint in its windows.
+- **Checked (3.1):** the `sync` message tells a guest who is deciding,
+  by name (`SyncMsg.deciding`, public), and nothing else about a
+  decision that isn't theirs. "For how long" travels only for the
+  guest's own decision (`passIn`, the pass clock's time left). Still to
+  check for 5.2.
+- Whether the transfer options say what they cost (4.2).
+- **Checked:** the host's **Omniscient** switch works in a shared game,
+  so it leaks (2.1).
+- **Checked:** only `tests/engine/autopass.test.ts` turns
+  `autoPassWhenOnlyPass` on. The field is also set to `false` in
+  `src/ui/decks.ts`, `tests/engine/fixtures.ts` and
+  `tests/engine/fuzz.test.ts`, and read once in `engine.ts` (2.2).
+- Which phases already move on by themselves (4.8).
+- Where hand order is kept, and whether it survives a reload (4.5).
+- The host function that hands a removed seat to a bot (6.1).
+- What `peer.ts` and the table show while connecting (6.2).
+- Whether chat lines go through `linkifyCards` (6.4).
+- Whether `HeuristicAgent` runs on a guest's masked view with stand-in
+  ids, and whether the bot plays the same moves for a fixed seed (7.3,
+  8.3).
+- Whether KRCG's permission covers the rulings text (8.1).
+- Whether static.krcg.org lets a canvas save its scans (9.2).
+- Which formats `importDeck` reads (10.1).
+- **Checked:** the inner frame is `state.frames.at(-1)`. The engine's
+  `top()` reads it and `pop()` removes it. The strips read the outermost
+  frame of their kind (`frames.find`), so `innerStageFrame` walks from the
+  end on purpose (3.10).
+- **Checked:** `actionsByTableCard` indexes an option under the table card
+  it's about, and only a card the table draws: `takeAction`, blocks,
+  intercept and unlock burns, `cancelVotes`, transfers and `influenceOut`
+  under their minion, `useAbility` under its source, `useEntryAction`
+  under both, and `castVote` under its vampire or hand card (the Edge and
+  the calling card stay in the bar). `decisionBar` skips every option in
+  that index (`onTable`), so each one is drawn only on a table card. The
+  window takes the whole index: an option on a combatant or a card on it
+  is drawn on that side, and every other one is listed in **On the
+  table** (3.10).
+- **Checked:** `referendumDecided` counted the votes still to come by
+  walking the engine's private `pollingOptions` for every seat still in
+  the game, which reads hands and the engine's own `voteGroup` and
+  registry. The count moved whole into `derived.ts`: `pollingOptionsFor`
+  (the registry check passed in as a predicate), `votesNotCast`,
+  `referendumTally`, `referendumPasses`, `referendumSettled`,
+  `unownedVotesIn` and `voteGroup`. The engine and the window both call
+  `votesNotCast`. The move is behaviour-neutral: 3,564 tests in
+  `tests/engine`, `tests/cards` and `tests/ai` pass, and
+  `npm run simulate:politics` still plays 20 games with no errors (3.11).
+- **Checked, from the CSS only:** the header fits the phase bar at
+  1,280 px wide (3.12). The host's full row of buttons, the gaps, and the
+  padding take about 890 px, which leaves about 390 px; the five cells
+  with both counts need about 330 px. Not seen in a browser yet. Below
+  1,280 px, the cells shrink to their first letters.

@@ -35,8 +35,10 @@ import type {
   Sect,
   VampireTitle,
   WindowId,
+  DeckGatedWindow,
 } from "../../engine/index.ts";
 import {
+  isDeckGatedWindow,
   maneuverBarred,
   noTimingWindow,
   pressBarred,
@@ -19697,6 +19699,9 @@ function addLocationAbilities(spec: CardSpec, handler: CardHandler): void {
             seat: frame.seat,
             cardId: card.id,
             name: card.name,
+            // Inconnu Tutelage never says "reveal it", unlike Dominica and
+            // Sakhar: the table does not learn what was found.
+            hidden: true,
           });
         }
       }
@@ -19977,7 +19982,58 @@ function compileCrypt(spec: CardSpec): CardHandler {
   };
 }
 
+/**
+ * The deck-gated windows a spec card can ever be played in from hand
+ * (docs/meialua-ideas-design.md §2.2). Read off the SAME two tests the
+ * option enumerators use, so the index cannot disagree with them:
+ * `combatWindowFor` for a combat mode (`compileCombatCard`, both its
+ * combatant and its outside-the-combat halves), and the after-resolution
+ * usability rules for a modifier or reaction (`compileModifierOrReaction`,
+ * "either after-resolution rule opens that window"). Conditions are
+ * deliberately ignored: the question is whether the deck COULD hold an
+ * answer, not whether the hand holds a playable one.
+ */
+function deckGatedWindowsOf(spec: CardSpec): DeckGatedWindow[] {
+  const out = new Set<DeckGatedWindow>();
+  const combatType =
+    spec.cardType === "combat" ||
+    spec.cardType === "modifierOrCombat" ||
+    spec.cardType === "actionOrCombat";
+  if (combatType) {
+    for (const mode of spec.modes) {
+      const w = combatWindowFor(mode);
+      if (w && isDeckGatedWindow(w)) out.add(w);
+    }
+  }
+  // The family `compileByType` sends to `compileModifierOrReaction`: its
+  // fallthrough, plus the non-combat half of a Modifier/Combat card.
+  const explicit = new Set([
+    "crypt", "actionOrCombat", "combat", "master", "event", "equipment",
+    "retainer", "ally", "politicalAction", "action",
+  ]);
+  const modifierFamily = !explicit.has(spec.cardType);
+  if (modifierFamily) {
+    const modes =
+      spec.cardType === "modifierOrCombat"
+        ? spec.modes.filter((m) => combatWindowFor(m) === null)
+        : spec.modes;
+    const wants = (r: UsabilityRule): boolean =>
+      spec.usable.includes(r) || modes.some((mo) => mo.usable?.includes(r) ?? false);
+    if (wants("afterResolutionByActor") || wants("afterResolutionByTarget")) {
+      out.add("action.afterResolution");
+    }
+  }
+  return [...out];
+}
+
 function compileByType(spec: CardSpec): CardHandler {
+  const handler = compileHandlerByType(spec);
+  const gated = deckGatedWindowsOf(spec);
+  if (gated.length > 0) handler.deckGatedWindows = gated;
+  return handler;
+}
+
+function compileHandlerByType(spec: CardSpec): CardHandler {
   if (spec.cardType === "crypt") return compileCrypt(spec);
   if (spec.cardType === "actionOrCombat") return compileActionOrCombat(spec);
   if (spec.cardType === "modifierOrCombat") return compileModifierOrCombat(spec);

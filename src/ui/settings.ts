@@ -99,6 +99,49 @@ export interface UiSettings {
    * will not let a page write anywhere the player has not picked.
    */
   autosaveMinutes: number;
+  /**
+   * Tell this player when the table is waiting for them: a notice for a
+   * block, a vote or a combat choice, and a blinking tab title while the
+   * page is hidden (docs/meialua-ideas-design.md §5.1). On by default.
+   */
+  alerts: boolean;
+  /** A soft tone with those alerts. On by default; no effect while
+   *  `alerts` is off. */
+  alertSound: boolean;
+  /**
+   * Hold **No block** for 1.5 seconds when a block question appears, so a
+   * Pass pressed out of habit cannot throw the chance away
+   * (docs/meialua-ideas-design.md §4.3). On by default.
+   */
+  misclickGuard: boolean;
+  /**
+   * Open a window over the table for a combat or a referendum
+   * (docs/meialua-ideas-design.md §3.10, §3.11). On by default; off draws
+   * the strips in the band only.
+   */
+  stageWindows: boolean;
+  /**
+   * Play what just happened as a banner over the table, one event at a
+   * time (docs/meialua-ideas-design.md §3.2). On by default.
+   */
+  showEvents: boolean;
+  /**
+   * Hold this client's decision buttons until the banner has played (§3.2,
+   * owner, December 4, 2026). Off by default. This client's alone: the
+   * pass clock still runs on the host.
+   */
+  waitForEvents: boolean;
+  /**
+   * Slide cards that move, and show blood and pool moving
+   * (docs/meialua-ideas-design.md §3.5, §3.6). On by default; the system's
+   * reduced-motion setting turns it off too.
+   */
+  motion: boolean;
+  /**
+   * In your minion phase, light up each minion the decision offers an
+   * action (docs/meialua-ideas-design.md §3.8). On by default.
+   */
+  glow: boolean;
 }
 
 /** The autosave intervals offered in Settings → Backup. Off first. */
@@ -227,6 +270,14 @@ export const DEFAULT_SETTINGS: UiSettings = {
   keybinds: { ...DEFAULT_KEYBINDS },
   // On, so choosing a file is all it takes; it writes nothing until then.
   autosaveMinutes: 5,
+  alerts: true,
+  alertSound: true,
+  misclickGuard: true,
+  stageWindows: true,
+  showEvents: true,
+  waitForEvents: false,
+  motion: true,
+  glow: true,
 };
 
 /** A stable per-seat seed, so two AI seats do not make identical choices
@@ -319,6 +370,17 @@ export function loadSettings(): UiSettings {
       autosaveMinutes: AUTOSAVE_CHOICES.some((c) => c.minutes === parsed.autosaveMinutes)
         ? (parsed.autosaveMinutes as number)
         : DEFAULT_SETTINGS.autosaveMinutes,
+      // On unless stored OFF: a blob from before these existed keeps the
+      // defaults, and only an explicit `false` turns one off.
+      alerts: parsed.alerts !== false,
+      alertSound: parsed.alertSound !== false,
+      misclickGuard: parsed.misclickGuard !== false,
+      stageWindows: parsed.stageWindows !== false,
+      showEvents: parsed.showEvents !== false,
+      // Off unless stored ON.
+      waitForEvents: parsed.waitForEvents === true,
+      motion: parsed.motion !== false,
+      glow: parsed.glow !== false,
     };
   } catch {
     return { ...DEFAULT_SETTINGS, autoPass: {}, aiSeats: {}, botNames: [], botPlaystyles: [], keybinds: { ...DEFAULT_KEYBINDS } };

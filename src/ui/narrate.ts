@@ -18,6 +18,7 @@
 
 import type { GameEvent, GameState, MinionId } from "../engine/index.ts";
 import { isFaceDown } from "../engine/index.ts";
+import { PLACEHOLDER } from "../engine/wire.ts";
 
 /** How important a line is — the log dims the routine bookkeeping. */
 export type LogWeight = "major" | "normal" | "minor";
@@ -66,6 +67,10 @@ function cardName(state: GameState, cardId: string, known?: string): string {
   }
   return known && known.length > 0 ? known : "a card";
 }
+
+/** A name from an event, or "a card" when the wire masked it. */
+const seen = (name: string): string =>
+  name === PLACEHOLDER || isFaceDown({ name }) ? "a card" : name;
 
 const plural = (n: number, one: string, many = `${one}s`): string =>
   `${n} ${n === 1 ? one : many}`;
@@ -323,6 +328,68 @@ export function narrate(ev: GameEvent, state: GameState): LogLine | null {
     case "StoredCardDrawn":
       return {
         text: `${ev.seat} draws from ${cardName(state, ev.holder)} instead of their library.`,
+        weight: "minor",
+      };
+
+    // -- cards moving somewhere face down ----------------------------------
+    // A peer is sent these MASKED (docs/stand-in-ids-design.md §3.4): the
+    // card's ID is a placeholder and, where nobody was shown it, so is its
+    // name. `seen` reads either; none of these lines needs the ID.
+    case "CardBuried":
+      return {
+        text: `${ev.seat} puts ${seen(ev.name)} from their hand on the bottom of their library.`,
+        weight: "minor",
+      };
+    case "LibraryCardMoved":
+      return { text: `${ev.seat} rearranges their library.`, weight: "minor" };
+    case "CardToLibraryBottom":
+    case "AshHeapCardToLibrary":
+      return {
+        text: `${ev.seat} puts ${seen(ev.name)} from their ash heap into their library.`,
+        weight: "minor",
+      };
+    case "StoredCardToLibrary":
+      return {
+        text: `${ev.seat} puts ${seen(ev.name)} from ${cardName(state, ev.holder)} into their library.`,
+        weight: "minor",
+      };
+    case "PermanentShuffledIntoLibrary":
+      return {
+        text: `${ev.seat} shuffles ${seen(ev.name)} into their library.`,
+        weight: "minor",
+      };
+    case "CardTakenFromAshHeap":
+      return { text: `${ev.seat} takes a card from their ash heap into their hand.`, weight: "minor" };
+    case "CardSearchedToHand":
+      return {
+        text: `${ev.seat} searches their library and takes ${seen(ev.name)} into their hand.`,
+        weight: "minor",
+      };
+    case "CardReturnedToHand":
+      return { text: `${seen(ev.name)} returns to ${ev.seat}'s hand.`, weight: "minor" };
+    case "CryptCardBuried":
+      return {
+        text: `${ev.seat} puts a vampire from their uncontrolled region on the bottom of their crypt.`,
+        weight: "minor",
+      };
+    case "UncontrolledRemovedFromGame":
+      return {
+        text: `${ev.seat} removes a vampire in their uncontrolled region from the game.`,
+        weight: "minor",
+      };
+    case "MovedToUncontrolled":
+      return { text: `A vampire returns to ${ev.seat}'s uncontrolled region.`, weight: "normal" };
+    case "UncontrolledChosen":
+      return { text: `${cardName(state, ev.cardId)} chooses a vampire in an uncontrolled region.`, weight: "minor" };
+    case "UncontrolledBloodAdded":
+    case "PoolMovedToUncontrolled":
+      return {
+        text: `${ev.seat} moves blood onto a vampire in their uncontrolled region.`,
+        weight: "minor",
+      };
+    case "CounterMovedToPool":
+      return {
+        text: `${ev.seat} moves blood from a vampire in their uncontrolled region to their pool.`,
         weight: "minor",
       };
 

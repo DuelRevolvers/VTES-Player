@@ -272,7 +272,7 @@ describe("playing a whole game across the table", () => {
     expect(steps).toBeGreaterThan(100);
     // Everyone ended up looking at the same game.
     for (const seat of SEATS.slice(1)) {
-      expect(peers[seat]!.view().commandLog.length).toBe(host.view().commandLog.length);
+      expect(peers[seat]!.view().eventLog.length).toBe(host.view().eventLog.length);
     }
   });
 
@@ -287,7 +287,8 @@ describe("playing a whole game across the table", () => {
     }
     await settle();
     expect(painted).toBeGreaterThan(0);
-    expect(peers["Bob"]!.view().commandLog.length).toBe(host.view().commandLog.length);
+    // The EVENT log: the command log is never sent (stand-in-ids §3.5).
+    expect(peers["Bob"]!.view().eventLog.length).toBe(host.view().eventLog.length);
   });
 
   it("leaves the host playing when the table closes", async () => {

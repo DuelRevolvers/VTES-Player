@@ -27,11 +27,12 @@
  */
 
 import type { DecisionPoint, GameState, SeatId } from "../engine/index.ts";
-import type { LogNotice } from "../ui/transport.ts";
+import type { LogNotice, RewindKind } from "../ui/transport.ts";
 
 /** The protocol version. A peer on a different one is turned away with a
- *  message rather than left to fail in a confusing way later. */
-export const PROTOCOL_VERSION = 1;
+ *  message rather than left to fail in a confusing way later. 2: undo asks
+ *  the table (`rewindAsk`, `rewindAnswer`, `rewindSettled`). */
+export const PROTOCOL_VERSION = 2;
 
 // --- peer → host -----------------------------------------------------------
 
@@ -161,6 +162,14 @@ export interface ChatMsg {
   text: string;
 }
 
+/** A seated peer's answer to the host's `rewindAsk`. A spectator's is
+ *  ignored: only seated players are asked. */
+export interface RewindAnswerMsg {
+  type: "rewindAnswer";
+  id: number;
+  accept: boolean;
+}
+
 export type PeerMessage =
   | HelloMsg
   | ChooseMsg
@@ -169,7 +178,8 @@ export type PeerMessage =
   | SetNameMsg
   | SetColorMsg
   | LeaveMsg
-  | ChatMsg;
+  | ChatMsg
+  | RewindAnswerMsg;
 
 // --- host → peer -----------------------------------------------------------
 
@@ -310,6 +320,34 @@ export interface ChatLineMsg {
   color?: string;
 }
 
+/**
+ * The host asks to rewind a shared game (docs/meialua-ideas-design.md
+ * §2.1). Sent to every seated peer, and to spectators, who see the banner
+ * without the buttons.
+ *
+ * THE PREVIEW IS AN EVENT COUNT, not a description. Each peer's masked log
+ * is as long as the host's, so `toEvent` lets a peer mark the lines it
+ * already has after that point. The host sends no new text, so the preview
+ * cannot leak.
+ */
+export interface RewindAskMsg {
+  type: "rewindAsk";
+  id: number;
+  kind: RewindKind;
+  /** The event count the game goes back to. */
+  toEvent: number;
+  /** How long is LEFT, as `SyncMsg.passIn` is: two browsers' clocks are
+   *  not the same clock. */
+  expiresInMs: number;
+}
+
+/** How a `rewindAsk` ended. "expired" went through: silence accepts. */
+export interface RewindSettledMsg {
+  type: "rewindSettled";
+  id: number;
+  outcome: "done" | "refused" | "expired";
+}
+
 export type HostMessage =
   | WelcomeMsg
   | SyncMsg
@@ -317,7 +355,9 @@ export type HostMessage =
   | ByeMsg
   | LobbyMsg
   | StartedMsg
-  | ChatLineMsg;
+  | ChatLineMsg
+  | RewindAskMsg
+  | RewindSettledMsg;
 
 /**
  * A two-way link carrying one side's messages to the other.

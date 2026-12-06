@@ -1860,12 +1860,11 @@ export interface SeatState {
   referendumVampireChoice?: MinionId | null;
   /** Seat-level cards in play (locations and other masters). */
   permanents: PermanentInPlay[];
-  /**
-   * Owner decision (§9.4): the game never skips a player, even when their
-   * only option is Pass — unless this per-seat setting is toggled on.
-   * Honored by the runner layer (nextDecision), never by the engine core.
-   */
-  autoPassWhenOnlyPass: boolean;
+  // There is no auto-pass field here. The per-seat "pass when Pass is the
+  // only option" switch lives in `LocalTransport` (`autoPass`), which
+  // answers after a person-sized wait so the speed of a pass cannot tell
+  // the table the seat had nothing (docs/meialua-ideas-design.md §2.2).
+  // A second copy in the game state was read only by a test.
   /**
    * WHAT THIS METHUSELAH BROUGHT TO THE TABLE — the deck's composition,
    * one entry per copy, fixed at the deal and never changed afterwards.
@@ -2260,8 +2259,19 @@ export type GameEvent =
   /** "Search your library for a \<type\> card, REVEAL IT and move it to
    *  your hand" (Dominica, Sakhar). Distinct from a draw: the card is
    *  named, it is revealed to the table, and the library is shuffled
-   *  afterwards (p. 14). docs/crypt-wave-2.md §3 */
-  | { type: "CardSearchedToHand"; seat: SeatId; cardId: CardInstanceId; name: string }
+   *  afterwards (p. 14). docs/crypt-wave-2.md §3
+   *
+   *  `hidden`: a search that does NOT reveal what it found (Inconnu
+   *  Tutelage, "search for any card … and put it in his or her hand"). The
+   *  wire masks the name for everybody else (docs/stand-in-ids-design.md
+   *  §3.4). Optional, the `idSeq` precedent. */
+  | {
+      type: "CardSearchedToHand";
+      seat: SeatId;
+      cardId: CardInstanceId;
+      name: string;
+      hidden?: true;
+    }
   /** A card set aside for an action goes back to its OWNER's hand rather
    *  than to the ash heap (Telepathic Vote Counting cancelling a
    *  referendum). docs/abstain-gate-design.md */

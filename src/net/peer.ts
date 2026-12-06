@@ -22,7 +22,8 @@
 
 import type { DecisionPoint, GameState } from "../engine/index.ts";
 import { addChat } from "../ui/chat.ts";
-import type { GameHistory, GameTransport, LogNotice } from "../ui/transport.ts";
+import type { RewindView } from "../ui/rewindask.ts";
+import type { GameHistory, GameTransport, LogNotice, RewindKind } from "../ui/transport.ts";
 import type { HostMessage, PeerChannel } from "./protocol.ts";
 import { PROTOCOL_VERSION } from "./protocol.ts";
 
@@ -128,6 +129,40 @@ export class PeerTransport implements GameTransport {
   passClockMs(): number | null {
     if (this.passLeftMs === null) return null;
     return Math.max(0, this.passLeftMs - (Date.now() - this.passHeardAt));
+  }
+
+  /**
+   * The host's open request to rewind, as this client was told it, with
+   * the deadline moved onto THIS clock (the wire carries the time left,
+   * as `passIn` does), and this player's answer so far.
+   */
+  private asked: {
+    id: number;
+    kind: RewindKind;
+    toEvent: number;
+    expiresAt: number;
+    mine: boolean | null;
+  } | null = null;
+
+  /** The open request as this screen draws it, or null. */
+  rewindView(): RewindView | null {
+    if (!this.asked) return null;
+    return {
+      kind: this.asked.kind,
+      toEvent: this.asked.toEvent,
+      expiresAt: this.asked.expiresAt,
+      role: this.spectating ? "spectator" : "seated",
+      mine: this.asked.mine,
+    };
+  }
+
+  /** Accept or refuse the host's request. Once: the first answer stands,
+   *  and a spectator has none to give. */
+  answerRewind(accept: boolean): void {
+    if (!this.asked || this.asked.mine !== null || this.spectating) return;
+    this.asked = { ...this.asked, mine: accept };
+    if (this.channel.open) this.channel.send({ type: "rewindAnswer", id: this.asked.id, accept });
+    this.emit();
   }
 
   /** Seat id → what to call it, when a bot has taken it over. Display
@@ -236,6 +271,24 @@ export class PeerTransport implements GameTransport {
         // is what stops the UI sitting with its buttons disabled for ever.
         this.failPending(msg.reason);
         this.dp = null;
+        this.asked = null;
+        this.emit();
+        return;
+      case "rewindAsk":
+        this.asked = {
+          id: msg.id,
+          kind: msg.kind,
+          toEvent: msg.toEvent,
+          expiresAt: Date.now() + msg.expiresInMs,
+          // A request re-sent after a reconnect is the same request: an
+          // answer already given still stands.
+          mine: this.asked?.id === msg.id ? this.asked.mine : null,
+        };
+        this.emit();
+        return;
+      case "rewindSettled":
+        if (this.asked?.id !== msg.id) return;
+        this.asked = null;
         this.emit();
         return;
     }

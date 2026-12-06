@@ -73,3 +73,36 @@ export function showSaved(detail = ""): void {
   document.body.append(box);
   ok.focus();
 }
+
+let toastTimer: ReturnType<typeof setTimeout> | null = null;
+
+/**
+ * A short line that the table is waiting for you (docs/meialua-ideas-design.md
+ * §5.1).
+ *
+ * NOT `showSaved`'s box, and deliberately unlike it in two ways. It takes
+ * NO KEYBOARD: the notice is about a decision, and the shortcut that
+ * answers it must still reach the table. And it CLOSES ITSELF after four
+ * seconds, or on a click — it says something, it asks nothing. On
+ * `document.body` for the same reason as the box: a repaint is coming,
+ * and a notice inside the root would be thrown away by it.
+ */
+export function showNotice(text: string): void {
+  if (typeof document === "undefined") return;
+  document.querySelector(".tablenotice")?.remove();
+  if (toastTimer !== null) clearTimeout(toastTimer);
+  const toast = document.createElement("div");
+  toast.className = "tablenotice";
+  toast.setAttribute("role", "status");
+  toast.setAttribute("aria-live", "polite");
+  // textContent, never innerHTML, as above.
+  toast.textContent = text;
+  const remove = (): void => {
+    toast.remove();
+    if (toastTimer !== null) clearTimeout(toastTimer);
+    toastTimer = null;
+  };
+  toast.addEventListener("click", remove);
+  toastTimer = setTimeout(remove, 4000);
+  document.body.append(toast);
+}

@@ -8,7 +8,7 @@
  * auto-pass a property of an agent-driven seat by accident.
  */
 
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import playtestDecks from "../../config/playtest-decks.json";
 import { HeuristicAgent } from "../../src/ai/heuristic.ts";
 import type { DeckDef, GameSetup } from "../../src/ui/decks.ts";
@@ -37,19 +37,33 @@ function soloTable(autoPassHuman: boolean): LocalTransport {
 
 describe("auto-pass for the one human at the table", () => {
   it("answers the human's lone Pass — being a person is not the condition", async () => {
-    const t = soloTable(true);
-    let lonePasses = 0;
-    for (let i = 0; i < 400; i++) {
-      const dp = t.decision();
-      if (!dp) break;
-      // Only the human is ever asked (the bots are stepped by the
-      // authority), and they must never be shown a decision whose whole
-      // content is Pass.
-      expect(dp.seat).toBe(HUMAN);
-      if (dp.options.length === 1 && dp.options[0]!.kind === "pass") lonePasses += 1;
-      await t.choose(dp.options[0]!.id);
+    // The auto-pass waits 1 to 3 seconds (docs/meialua-ideas-design.md
+    // §2.2); fake timers let each wait elapse. With no AI delay or pass
+    // clock, the auto-pass is the only timer this table sets.
+    vi.useFakeTimers();
+    try {
+      const t = soloTable(true);
+      let lonePasses = 0;
+      let autoPassed = 0;
+      for (let i = 0; i < 400; i++) {
+        const before = t.view().commandLog.length;
+        vi.runAllTimers();
+        if (t.view().commandLog.length > before) autoPassed += 1;
+        const dp = t.decision();
+        if (!dp) break;
+        // Only the human is ever asked (the bots are stepped by the
+        // authority), and once the waits have run they are never left
+        // with a decision whose whole content is Pass.
+        expect(dp.seat).toBe(HUMAN);
+        if (dp.options.length === 1 && dp.options[0]!.kind === "pass") lonePasses += 1;
+        await t.choose(dp.options[0]!.id);
+      }
+      expect(lonePasses).toBe(0);
+      // The waits did answer something: this held for the right reason.
+      expect(autoPassed).toBeGreaterThan(0);
+    } finally {
+      vi.useRealTimers();
     }
-    expect(lonePasses).toBe(0);
   });
 
   it("...and the same table WITHOUT it is asked those passes", async () => {

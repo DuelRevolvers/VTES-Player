@@ -240,8 +240,13 @@ describe("the settings menu", () => {
     for (const deck of config.decks) {
       expect(html).toContain(`class="autopass-seat" data-seat="${deck.seat}"`);
     }
-    // Default off: nobody is skipped unless a seat opts in.
-    expect(html).not.toContain("checked");
+    // Default off: nobody is skipped unless a seat opts in. Asked of the
+    // auto-pass boxes themselves: other switches in the panel (Alerts,
+    // §5.1) are on by default, and are not what this test is about.
+    const seatBoxes = html.match(/<input[^>]*class="autopass-seat"[^>]*>/g) ?? [];
+    expect(seatBoxes.length).toBe(config.decks.length);
+    for (const box of seatBoxes) expect(box).not.toContain("checked");
+    expect(html.match(/<input[^>]*id="autopass-all"[^>]*>/)?.[0] ?? "").not.toContain("checked");
   });
 
   it("checks 'all seats' only when every seat is on", () => {
