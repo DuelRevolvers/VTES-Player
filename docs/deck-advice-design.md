@@ -950,8 +950,12 @@ The owner asked for the top 35 and no more.
   opens: `freezeSuggestions` (`cardsearch.ts`) keeps the first 35 the
   filters let through, best first, and the screen holds them
   (`suggestFrozen`).
-- **Adding cards never changes which cards are in it.** A card you add
-  stays in the list, so you can add another copy. Nothing new arrives.
+- **Adding cards never brings a new card in.** In 0.12.02 a card you
+  added stayed in the list. Since 0.12.03 (owner, 2026-12-06) **it drops
+  out**, leaving a gap that nothing fills: `suggestionsShown` hides the
+  deck's cards from the frozen list at every read. The frozen list keeps
+  the card, so taking it out of the deck puts it back in its place. More
+  copies are added from the deck column.
 - `suggestionsKey` says when to take it again: a change of theme, text,
   filter or tab. The crypt scope and "Only vampires that can play my
   cards" count as on or off only, because their contents grow as cards are
@@ -961,5 +965,5 @@ The owner asked for the top 35 and no more.
 - **An empty list is not kept.** Toolbox and Combo suggest nothing until
   the deck has cards; keeping "nothing" would leave the view empty after
   the first card. Once they have something, it is kept like any other.
-- The banner says so: "Adding cards does not change this list: open the
-  suggestions again for a fresh one."
+- The banner says so: "A card you add leaves this list, and no new one
+  takes its place: open the suggestions again for a fresh one."

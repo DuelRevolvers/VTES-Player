@@ -28,7 +28,7 @@ import { THEME_KEEP, themeKeyCards } from "../../src/ui/decknorms.ts";
 import { NARROW_SAYS, NARROW_THEMES, THEME_IDS, findTheme } from "../../src/ui/deckthemes.ts";
 import { draftToText, emptyDraft, indexCatalog, parseDraft } from "../../src/ui/deckbuild.ts";
 import { importDeck } from "../../src/ui/deckimport.ts";
-import { emptyQuery, freezeSuggestions, queryIsEmpty, searchCards, suggestionsKey } from "../../src/ui/cardsearch.ts";
+import { emptyQuery, freezeSuggestions, queryIsEmpty, searchCards, suggestionsKey, suggestionsShown } from "../../src/ui/cardsearch.ts";
 
 const catalog = catalogJson as unknown as CatalogFile;
 const norms = normsJson as unknown as DeckNorms;
@@ -255,12 +255,26 @@ describe("the suggestions are taken once, 35 of them (owner, 2026-12-06)", () =>
     expect(suggestionsKey(q, "search")).not.toBe(suggestionsKey(q, "build"));
   });
 
+  it("drops a card once it is in the deck, and nothing new comes in (0.12.03)", () => {
+    const ids = themeCandidates(measured, [], catalog.cards, norms);
+    const q = { ...emptyQuery(), theme: measured };
+    const frozen = freezeSuggestions(catalog.cards, q, ids, THEME_SHOWN);
+    const shown = suggestionsShown(frozen, new Set([frozen[0]!]));
+    expect(shown).toEqual(frozen.slice(1));
+    expect(shown).not.toContain(ids[THEME_SHOWN]);
+    // Through the search, the view holds the 34 left.
+    const view = searchCards(catalog.cards, { ...q, onlyCards: { ids: shown, keep: THEME_SHOWN } });
+    expect(view.map((c) => c.id).sort((a, b) => a - b)).toEqual([...shown].sort((a, b) => a - b));
+    // Taken out of the deck again, it is back in its place.
+    expect(suggestionsShown(frozen, new Set())).toEqual(frozen);
+  });
+
   it("is kept by the screen, and opening or closing the view takes a fresh one", () => {
     const shell = readFileSync(join(import.meta.dirname, "..", "..", "src", "ui", "shell.ts"), "utf8");
     const body = (from: string, to: string): string => shell.slice(shell.indexOf(from), shell.indexOf(to, shell.indexOf(from)));
-    const withSuggestions = body("private withSuggestions(", "private suggestIds(");
+    const withSuggestions = body("private withSuggestions(", "private suggestRows(");
     expect(withSuggestions).toContain("this.suggestFrozen?.key !== key");
-    expect(withSuggestions).toContain("onlyCards: { ids: this.suggestFrozen.ids");
+    expect(withSuggestions).toContain("onlyCards: { ids: suggestionsShown(this.suggestFrozen.ids, inDeck)");
     expect(body("private openSuggest(", "private closeSuggest(")).toContain("this.suggestFrozen = null");
     expect(body("private closeSuggest(", "private themeSays(")).toContain("this.suggestFrozen = null");
   });

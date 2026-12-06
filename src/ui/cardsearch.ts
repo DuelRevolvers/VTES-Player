@@ -428,6 +428,16 @@ export function freezeSuggestions(cards: CatalogCard[], q: CardQuery, ids: numbe
 }
 
 /**
+ * The frozen suggestions as shown: a card in the deck DROPS OUT, leaving
+ * a gap that nothing new fills (owner, 2026-12-06, 0.12.03). The frozen
+ * list itself keeps it, so a card taken out of the deck again is back in
+ * its place.
+ */
+export function suggestionsShown(frozen: number[], inDeck: ReadonlySet<number>): number[] {
+  return frozen.filter((id) => !inDeck.has(id));
+}
+
+/**
  * When the frozen suggestions are taken again: a change of theme, text,
  * filter or tab. The deck-derived parts of the query (the crypt scope and
  * "Only vampires that can play my cards") count as on or off only, since

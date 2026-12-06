@@ -142,7 +142,7 @@ ever `.click()`s a button already on screen. The menu's Profile button is
 now **Settings** (tabs Profile / Bots / Controls); the table's Settings
 dialog has General / Controls.
 
-**Green baseline: 362 test files, 4332 tests**, with `npm run typecheck`,
+**Green baseline: 362 test files, 4333 tests**, with `npm run typecheck`,
 `vite build` and `npm run simulate` all clean. If a fresh session sees
 fewer, something regressed.
 
@@ -194,7 +194,8 @@ Bounce, `deckthemes.ts`), saved as a `Theme:` line in the deck text, and
 **Card suggestions** puts the builder search into a view of that theme's
 cards (`CardQuery.onlyCards`, `themeCandidates`). Since 0.12.02 the view
 holds 35, taken once when it opens (`freezeSuggestions`, §11.7): adding
-cards never brings new ones in. Archetype lists are
+cards never brings new ones in, and since 0.12.03 a card added drops out
+(`suggestionsShown`). Archetype lists are
 measured (`themes` in the norms file); the narrower labels measured no key
 cards of their own, so they list the cards that DO the thing.
 **0.11.83** (`deck-builder-design.md` §20): a **Theme suggestions** box in

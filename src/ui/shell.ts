@@ -84,6 +84,7 @@ import {
   searchPanelMarkup,
   statusBadge,
   suggestionsKey,
+  suggestionsShown,
   traitLine,
 } from "./cardsearch.ts";
 import { MAX_LIBRARY, MIN_CRYPT, MIN_LIBRARY } from "./decks.ts";
@@ -1815,11 +1816,12 @@ export class Shell {
    * `builderQuery` and the Card search tab by `activeQuery`.
    */
   private withSuggestions(q: CardQuery): CardQuery {
-    const ids = this.suggestIds(q);
-    if (!ids || !this.catalog) {
+    if (!q.theme || !this.catalog) {
       this.suggestFrozen = null;
       return q;
     }
+    const rows = this.suggestRows();
+    const ids = themeCandidates(q.theme, rows, this.catalog.cards, this.adviceData?.norms ?? null);
     const key = suggestionsKey(q, this.deckTab);
     if (this.suggestFrozen?.key !== key) {
       const frozen = freezeSuggestions(this.catalog.cards, q, ids, THEME_SHOWN);
@@ -1832,16 +1834,15 @@ export class Shell {
       }
       this.suggestFrozen = { key, ids: frozen };
     }
-    return { ...q, onlyCards: { ids: this.suggestFrozen.ids, keep: THEME_SHOWN } };
+    // A card added from the list drops out of it (§11.7); nothing new comes in.
+    const inDeck = new Set(rows.map((r) => r.card.id));
+    return { ...q, onlyCards: { ids: suggestionsShown(this.suggestFrozen.ids, inDeck), keep: THEME_SHOWN } };
   }
 
-  /** The view's cards, best first, or null when no theme is chosen. */
-  private suggestIds(q: CardQuery): number[] | null {
-    if (!q.theme || !this.catalog) return null;
-    // Only the Build tab has a deck; the Card search tab suggests from none.
-    const { byId } = indexCatalog(this.catalog);
-    const rows = this.deckTab === "build" && this.draft ? draftCards(this.draft, byId) : [];
-    return themeCandidates(q.theme, rows, this.catalog.cards, this.adviceData?.norms ?? null);
+  /** The deck the suggestions are for: only the Build tab has one. */
+  private suggestRows(): ReturnType<typeof draftCards> {
+    if (this.deckTab !== "build" || !this.draft || !this.catalog) return [];
+    return draftCards(this.draft, indexCatalog(this.catalog).byId);
   }
 
   /**
@@ -1937,7 +1938,7 @@ export class Shell {
     const why =
       found > 0
         ? `The first ${THEME_SHOWN} your filters let through, not counting cards already in your deck. ` +
-          "Adding cards does not change this list: open the suggestions again for a fresh one."
+          "A card you add leaves this list, and no new one takes its place: open the suggestions again for a fresh one."
         : source === "withDeck"
           ? this.deckTab === "build"
             ? "Add a few cards to the deck first."
