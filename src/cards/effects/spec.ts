@@ -203,6 +203,16 @@ export type EffectPrimitive =
   /** "If this vampire blocks, put this card on the acting minion; you still
    *  control it" (Melange) — attached at block success. */
   | { kind: "attachToActorOnBlock" }
+  /** "Put this card on the acting minion" from a reaction (Vendetta) —
+   *  the card enters play on the ACTOR with `spec.permanent`'s clauses,
+   *  still controlled by the player who played it (p. 16). Melange's
+   *  sibling, at the moment the card resolves rather than on a block. */
+  | {
+      kind: "attachSelfToActor";
+      /** "Burn this card if this minion goes to torpor" — `attachSelf`'s
+       *  flag, wired by the same `onLeaveReady` hook. */
+      burnWhenBearerLeavesReady?: boolean;
+    }
   /** "Change the target of the bleed" (Deflection: to a chosen other
    *  Methuselah; My Enemy's Enemy: to your predator's predator). */
   | {
@@ -2571,6 +2581,10 @@ export type UsabilityRule =
   | "targetHasTheEdge"
   /** "…if the bleed is successful (for 1 or more)" (Fever Pitch). */
   | "ifBleedSucceeded"
+  /** "Only usable when you are successfully bled FOR MORE THAN 2 POOL"
+   *  (Vendetta) — the bleed amount at resolution, as Fever Pitch reads it
+   *  (owner ruling 2026-12-03, docs/brujah-antitribu-design.md §6.5). */
+  | "ifBledForMoreThanTwo"
   | "onlyAsAnnounced"
   /** "Only usable by a ready vampire NOT INVOLVED in the combat" (Touch of
    *  Valeren superior). p. 28: minions controlled by ANY Methuselah can
@@ -2936,6 +2950,11 @@ export interface CardSpec {
        *  Discipline master cards have nothing to give a vampire already at
        *  superior in that Discipline. */
       notSuperiorDiscipline?: string;
+      /** "Put this card on a LAIBON OR on a VAMPIRE WITH PROTEAN [pro]"
+       *  (Abombwe) — a UNION: the minion passes if any one entry matches.
+       *  A Discipline is at any level, read through `disciplinesOf`.
+       *  docs/data-cards-plan.md §7.2 */
+      anyOf?: Array<{ sect?: Sect; clan?: string; discipline?: string }>;
       /** "Play on a vampire WHO HAS COMMITTED DIABLERIE SINCE YOUR LAST
        *  TURN" (Rogue) — "your current turn does" count [LSJ 20020429].
        *  docs/marked-vampires-design.md §3 */
@@ -3816,6 +3835,9 @@ export interface CardSpec {
       target: {
         scope: "bearer" | "prey" | "any";
         kind?: "vampire" | "ally";
+        /** "…with any ready LASOMBRA OR TZIMISCE" (Salinger) — a list is
+         *  the union reading, as on `who.clan`. */
+        clan?: string | string[];
         notClan?: string;
         /** "…with a VAMPIRE WITH CAPACITY 4 OR LESS or with an ally"
          *  (Scourge) — bounds vampires only, so an ally passes. Current
@@ -3951,6 +3973,12 @@ export interface CardSpec {
      *  already opens only on a pass, so "passes" needs no test of its own.
      *  docs/path-cards-design.md §4 */
     afterReferendumBurn?: { amount: number; target: "prey" };
+    /** "You may burn this card to cancel a blood hunt called on a <clan>"
+     *  (Dogs of War) — offered to the card's controller once the blood
+     *  hunt has PASSED and before the vampire burns, Absolution of the
+     *  Diabolist's moment (owner ruling 2026-12-03,
+     *  docs/brujah-antitribu-design.md §6.5). */
+    cancelBloodHuntOn?: { clan: string };
     /**
      * "\<This vampire\> can unlock after performing a successful action
      * …" and its family — the largest shape in the crypt

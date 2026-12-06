@@ -2478,6 +2478,74 @@ export const cardSpecs: CardSpec[] = [
     ],
   },
   {
+    // Bundle C, wave 134 (docs/brujah-antitribu-design.md §6).
+    // "If this referendum passes, put this card in play. Any Brujah
+    //  antitribu may enter combat with a ready minion as a Ⓓ action. You
+    //  may burn this card to cancel a blood hunt called on a Brujah
+    //  antitribu. Any vampire may call a referendum to burn this card as a
+    //  +1 stealth political action."
+    //
+    // The rush and the burn referendum are separate actions one vampire
+    // may each take in a turn [LSJ 20100909]; the rush requires a Brujah
+    // antitribu [LSJ 20080604]. The cancel comes after the hunt passes and
+    // before the burn (owner ruling 2026-12-03, §6.5).
+    krcgId: 100569,
+    name: "Dogs of War",
+    requiresClan: ["Brujah antitribu"],
+    cardType: "politicalAction",
+    bloodCost: 0,
+    permanent: {
+      where: "seat",
+      statics: {},
+      tags: ["Dogs of War"],
+      rushGrant: {
+        who: { scope: "any", clan: "Brujah antitribu" },
+        target: { scope: "any" },
+      },
+      vulnerableTo: { who: { kind: "vampire" }, stealth: 1, via: "politicalAction" },
+      cancelBloodHuntOn: { clan: "Brujah antitribu" },
+    },
+    usable: [],
+    modes: [{ level: "basic", discipline: null, effects: [{ kind: "refPutInPlay" }] }],
+  },
+  {
+    // "Only usable when you are successfully bled for more than 2 pool.
+    //  Put this card on the acting minion. Brujah antitribu get +1
+    //  strength in combat with the minion with this card. Any ready Brujah
+    //  antitribu may enter combat with this vampire as a Ⓓ action. Burn
+    //  this card if this minion goes to torpor."
+    //
+    // "More than 2" is the bleed amount at resolution, Fever Pitch's read
+    // (owner ruling 2026-12-03, §6.5). The strength is Kevin Jackson's
+    // mirror static, read off the foe's attached cards; "any" Brujah
+    // antitribu means any Methuselah's [LSJ 20080604].
+    krcgId: 102101,
+    name: "Vendetta",
+    requiresClan: ["Brujah antitribu"],
+    cardType: "reaction",
+    bloodCost: 0,
+    permanent: {
+      where: "bearer",
+      statics: {
+        opposingStrengthBonus: { amount: 1, clan: "Brujah antitribu" },
+      },
+      tags: [],
+      rushGrant: {
+        who: { scope: "any", clan: "Brujah antitribu" },
+        target: { scope: "bearer" },
+      },
+    },
+    usable: [],
+    modes: [
+      {
+        level: "basic",
+        discipline: null,
+        usable: ["afterResolutionByTarget", "ifBleedSucceeded", "ifBledForMoreThanTwo"],
+        effects: [{ kind: "attachSelfToActor", burnWhenBearerLeavesReady: true }],
+      },
+    ],
+  },
+  {
     // "+1 stealth action.
     //  [aus] Search your crypt for a younger vampire without Obfuscate
     //  [obf], reveal them, and move them to your uncontrolled region
@@ -6012,6 +6080,65 @@ export const cardSpecs: CardSpec[] = [
       statics: { playsChosenDisciplineAsThough: "superior" },
       tags: [],
       attach: { scope: "own", kind: "vampire", clan: "Tremere antitribu" },
+    },
+    usable: [],
+    modes: [{ level: "basic", discipline: null, effects: [] }],
+  },
+  {
+    // "Master: Discipline. Trifle. Put this card on a Laibon or on a
+    //  vampire with Protean [pro]. This vampire gains one level of Abombwe
+    //  [abo]. Capacity increases by 1: the vampire is one generation
+    //  older. Cannot be placed on a vampire with superior Abombwe [ABO]."
+    //
+    // The Discipline masters' shape with a UNION attach filter. No Laibon
+    // is in the pool, so today only the Protean half can match.
+    // Requirements are ignored when it isn't played normally
+    // [LSJ 20051116-2]; nothing in the pool puts a master in play another
+    // way. docs/data-cards-plan.md §7.2
+    krcgId: 100009,
+    name: "Abombwe",
+    cardType: "master",
+    bloodCost: 0,
+    poolCost: 0,
+    trifle: true,
+    permanent: {
+      where: "bearer",
+      statics: { disciplineBoost: "abo", capacityBonus: 1 },
+      tags: ["discipline"],
+      attach: {
+        scope: "own",
+        kind: "vampire",
+        notSuperiorDiscipline: "abo",
+        anyOf: [{ sect: "laibon" }, { discipline: "pro" }],
+      },
+    },
+    usable: [],
+    modes: [{ level: "basic", discipline: null, effects: [] }],
+  },
+  {
+    // "Master: Discipline. Trifle. Unique. Put this card on a vampire you
+    //  control and choose a Discipline. This vampire gains 1 level of that
+    //  Discipline. Burn this card during your discard phase."
+    //
+    // The choice is asked as it enters play and written onto the entry as
+    // its `disciplineBoost`, the static every Discipline master already
+    // uses (the bespoke handler below). Every Discipline in the game is
+    // offered, Infernal Pact's reading of "choose a Discipline" (owner
+    // ruling 2026-12-02). Unique and a Discipline source even when not
+    // played normally [LSJ 20071001-1] [LSJ 20100422].
+    // docs/data-cards-plan.md §7.2
+    krcgId: 100025,
+    name: "Agent of Power",
+    cardType: "master",
+    bloodCost: 0,
+    poolCost: 0,
+    trifle: true,
+    unique: true,
+    permanent: {
+      where: "bearer",
+      statics: {},
+      tags: ["discipline"],
+      attach: { scope: "own", kind: "vampire" },
     },
     usable: [],
     modes: [{ level: "basic", discipline: null, effects: [] }],
@@ -21785,6 +21912,40 @@ export const cryptSpecs: CardSpec[] = [
   //  any Methuselah plays a Gehenna card. +1 bleed." The pool half is the
   //  bespoke `marcelDeBreau`, on the `onCardPlayed` hook.
   flatCrypt(200909, "Marcel de Breau (G3)", { bleed: 1 }),
+  // Bundle C, wave 134 (docs/brujah-antitribu-design.md §6).
+  // "Sabbat bishop: Amelia can enter combat with any vampire of capacity
+  //  below 4 controlled by another Methuselah as a +1 stealth Ⓓ action."
+  cryptPerm(200071, "Amelia (G2)", {
+    rushGrant: {
+      who: { scope: "bearer" },
+      target: { scope: "any", kind: "vampire", vampireMaxCapacity: 3, othersOnly: true },
+      stealth: 1,
+    },
+  }),
+  // "Sabbat Archbishop of Philadelphia: As a Ⓓ action, Salinger may enter
+  //  combat with any ready Lasombra or Tzimisce controlled by another
+  //  Methuselah. +1 bleed."
+  cryptPerm(201225, "Salinger (G2)", {
+    statics: { bleed: 1 },
+    rushGrant: {
+      who: { scope: "bearer" },
+      target: {
+        scope: "any",
+        kind: "vampire",
+        clan: ["Lasombra", "Tzimisce"],
+        othersOnly: true,
+      },
+    },
+  }),
+  // "Sabbat: Alessandro gets +1 strength in combat with a Lasombra."
+  condCrypt(200046, "Alessandro Garcia (G4)", [
+    { strength: 1, inCombatWith: { clan: "Lasombra" } },
+  ]),
+  // "Sabbat: Hugo gets -1 intercept against Lasombra and Tzimisce." One
+  // condition met by either clan — the union reading.
+  condCrypt(200610, "Hugo (G2)", [
+    { intercept: -1, actingMinion: { clan: ["Lasombra", "Tzimisce"] } },
+  ]),
 ];
 
 /** A crypt card whose whole ability is unconditional statics. */
@@ -24780,6 +24941,45 @@ const infernalPact: CardHandler = {
       .flatMap((s) => s.minions.flatMap((m) => m.attached))
       .find((p) => p.card.id === frame.cardId);
     if (entry && d) entry.chosenDiscipline = d;
+  },
+};
+
+/**
+ * Agent of Power (100025) — the compiled master (trifle, unique, on a
+ * vampire you control) plus "choose a Discipline", asked as it enters play
+ * like Infernal Pact's, and "burn this card during your discard phase".
+ * The answer becomes the entry's own `disciplineBoost` — a NEW statics
+ * object, since the spec's is shared by every copy.
+ * docs/data-cards-plan.md §7.2
+ */
+const agentOfPowerCompiled = compileSpec(specByName("Agent of Power"));
+const agentOfPower: CardHandler = {
+  ...agentOfPowerCompiled,
+  onEnterPlay(entry, owner, ops) {
+    agentOfPowerCompiled.onEnterPlay?.(entry, owner, ops);
+    const seat = entry.controller ?? owner.seat;
+    ops.raiseChoice({ seat, cardName: "Agent of Power", cardId: entry.card.id, key: "discipline" });
+  },
+  choiceOptions(frame) {
+    return ALL_DISCIPLINES.map((d) => ({
+      id: `choice:Agent of Power:${frame.cardId}:discipline:${d}`,
+      kind: "answerChoice" as const,
+      label: `Agent of Power: +1 level of ${d}`,
+      params: { discipline: d },
+    }));
+  },
+  applyChoice(frame, choice, ops) {
+    const d = choice.params["discipline"];
+    const entry = ops.state.seats
+      .flatMap((s) => s.minions.flatMap((m) => m.attached))
+      .find((p) => p.card.id === frame.cardId);
+    if (entry && d) entry.statics = { ...entry.statics, disciplineBoost: d };
+  },
+  onDiscardPhase(entry, owner, turnSeat, ops) {
+    agentOfPowerCompiled.onDiscardPhase?.(entry, owner, turnSeat, ops);
+    // "YOUR discard phase": the card's controller's.
+    if (turnSeat !== (entry.controller ?? owner.seat)) return;
+    ops.burnPermanent(entry.card.id);
   },
 };
 
@@ -30404,6 +30604,7 @@ export function buildHandlerRegistry(): HandlerRegistry {
     clubZombie,
     guardDuty,
     infernalPact,
+    agentOfPower,
     masqueradeEndangered,
     xtcLacedBlood,
     taintedVitae,

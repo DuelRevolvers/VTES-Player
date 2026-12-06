@@ -1006,6 +1006,29 @@ than the 1,130 in the table above; the difference is 3 Conviction cards
 a slightly different discipline test. Re-derive it rather than trusting
 either number.
 
+### Wave D3 — Abombwe and Agent of Power (2 library), 2026-12-03, 0.12.05
+
+`docs/data-cards-plan.md` §7.2. Library 992 → 994, total 1,308 → 1,310,
+supported 1,138 → 1,140. New: the union attach filter `attach.anyOf`
+and `laibon` in `Sect`. **Found:** the §0 Discipline-master test read
+only "+1 level of", so it could not see Abombwe's "one level of" — a
+master that grants a Discipline nothing requires would have slipped past
+the pin. Agent of Power offers every Discipline (Infernal Pact's ruling)
+and writes its choice as a fresh `statics` object, because the spec's
+object is shared by every copy in play.
+
+### Bundle C wave 134 — entering combat as an action (2 library, 4 crypt), 2026-12-03, 0.12.04
+
+`docs/brujah-antitribu-design.md` §6. Amelia, Salinger, Alessandro
+Garcia, Hugo, Dogs of War, Vendetta. Library 990 → 992, crypt 312 → 316,
+total 1,302 → 1,308, supported 1,132 → 1,138. **Found:** §6.3 planned a
+new `foeStrength` static that already existed as Kevin Jackson's
+`opposingStrengthBonus` (the "it does not exist" claim, inverted, again);
+`rushCrypt` cannot express a stealth, capacity or clan-filtered rush, so
+crypt rushes now also go through `rushGrant`; and the conditional
+`actingMinion.clan` could not say "Lasombra and Tzimisce" as one
+condition. The Brujah antitribu deck: 82% → 85%.
+
 ### Chimerstry and Necromancy masters (2 library), 2026-12-03, 0.12.03
 
 On the owner's ruling that Discipline masters are never left out as inert

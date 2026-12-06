@@ -1,5 +1,5 @@
 {
- "fetchedAt": "2026-12-04T05:13:04.066Z",
+ "fetchedAt": "2026-12-04T05:31:05.840Z",
  "pool": [
   "Fifth Edition",
   "Fifth Edition (Anarch)",
@@ -72,6 +72,27 @@
     "image": "https://static.krcg.org/card/abbot.jpg",
     "sets": [
      "Sabbat V5"
+    ]
+   },
+   "supported": true
+  },
+  "100009": {
+   "card": {
+    "kind": "library",
+    "id": 100009,
+    "name": "Abombwe",
+    "types": [
+     "Master"
+    ],
+    "clans": [],
+    "disciplines": [],
+    "poolCost": null,
+    "bloodCost": null,
+    "cardText": "Master: Discipline. Trifle.\nPut this card on a Laibon or on a vampire with Protean [pro]. This vampire gains one level of Abombwe [abo]. Capacity increases by 1: the vampire is one generation older. Cannot be placed on a vampire with superior Abombwe [ABO].",
+    "burnOption": false,
+    "image": "https://static.krcg.org/card/abombwe.jpg",
+    "sets": [
+     "Legacies of Blood"
     ]
    },
    "supported": true
@@ -222,6 +243,28 @@
     "sets": [
      "Sabbat",
      "Sabbat War"
+    ]
+   },
+   "supported": true
+  },
+  "100025": {
+   "card": {
+    "kind": "library",
+    "id": 100025,
+    "name": "Agent of Power",
+    "types": [
+     "Master"
+    ],
+    "clans": [],
+    "disciplines": [],
+    "poolCost": null,
+    "bloodCost": null,
+    "cardText": "Master: Discipline. Trifle. Unique.\nPut this card on a vampire you control and choose a Discipline. This vampire gains 1 level of that Discipline. Burn this card during your discard phase.",
+    "burnOption": false,
+    "image": "https://static.krcg.org/card/agentofpower.jpg",
+    "sets": [
+     "Lords of the Night",
+     "Heirs to the Blood"
     ]
    },
    "supported": true
@@ -5094,6 +5137,29 @@
     "image": "https://static.krcg.org/card/dogpack.jpg",
     "sets": [
      "New Blood II"
+    ]
+   },
+   "supported": true
+  },
+  "100569": {
+   "card": {
+    "kind": "library",
+    "id": 100569,
+    "name": "Dogs of War",
+    "types": [
+     "Political Action"
+    ],
+    "clans": [
+     "Brujah antitribu"
+    ],
+    "disciplines": [],
+    "poolCost": null,
+    "bloodCost": null,
+    "cardText": "If this referendum passes, put this card in play. Any Brujah antitribu may enter combat with a ready minion as a Ⓓ action. You may burn this card to cancel a blood hunt called on a Brujah antitribu. Any vampire may call a referendum to burn this card as a +1 stealth political action.",
+    "burnOption": false,
+    "image": "https://static.krcg.org/card/dogsofwar.jpg",
+    "sets": [
+     "Third Edition"
     ]
    },
    "supported": true
@@ -18786,6 +18852,30 @@
    },
    "supported": true
   },
+  "102101": {
+   "card": {
+    "kind": "library",
+    "id": 102101,
+    "name": "Vendetta",
+    "types": [
+     "Reaction"
+    ],
+    "clans": [
+     "Brujah antitribu"
+    ],
+    "disciplines": [],
+    "poolCost": null,
+    "bloodCost": null,
+    "cardText": "Only usable when you are successfully bled for more than 2 pool.\nPut this card on the acting minion. Brujah antitribu get +1 strength in combat with the minion with this card. Any ready Brujah antitribu may enter combat with this vampire as a Ⓓ action. Burn this card if this minion goes to torpor.",
+    "burnOption": false,
+    "image": "https://static.krcg.org/card/vendetta.jpg",
+    "sets": [
+     "Black Hand",
+     "Third Edition"
+    ]
+   },
+   "supported": true
+  },
   "102102": {
    "card": {
     "kind": "library",
@@ -23260,6 +23350,28 @@
    },
    "supported": true
   },
+  "200046": {
+   "card": {
+    "kind": "crypt",
+    "id": 200046,
+    "name": "Alessandro Garcia (G4)",
+    "clan": "Brujah antitribu",
+    "capacity": 4,
+    "group": 4,
+    "disciplines": {
+     "Pot": "basic",
+     "Pre": "basic",
+     "Pro": "basic"
+    },
+    "cardText": "Sabbat: Alessandro gets +1 strength in combat with a Lasombra.",
+    "advanced": false,
+    "image": "https://static.krcg.org/card/alessandrogarciag4.jpg",
+    "sets": [
+     "Third Edition"
+    ]
+   },
+   "supported": true
+  },
   "200067": {
    "card": {
     "kind": "crypt",
@@ -23281,6 +23393,28 @@
     ]
    },
    "supported": false
+  },
+  "200071": {
+   "card": {
+    "kind": "crypt",
+    "id": 200071,
+    "name": "Amelia (G2)",
+    "clan": "Brujah antitribu",
+    "capacity": 7,
+    "group": 2,
+    "disciplines": {
+     "Cel": "superior",
+     "Pot": "superior",
+     "Pre": "superior"
+    },
+    "cardText": "Sabbat bishop: Amelia can enter combat with any vampire of capacity below 4 controlled by another Methuselah as a +1 stealth Ⓓ action.",
+    "advanced": false,
+    "image": "https://static.krcg.org/card/ameliag2.jpg",
+    "sets": [
+     "Sabbat War"
+    ]
+   },
+   "supported": true
   },
   "200116": {
    "card": {
@@ -24105,6 +24239,29 @@
     ]
    },
    "supported": false
+  },
+  "200610": {
+   "card": {
+    "kind": "crypt",
+    "id": 200610,
+    "name": "Hugo (G2)",
+    "clan": "Brujah antitribu",
+    "capacity": 4,
+    "group": 2,
+    "disciplines": {
+     "Pre": "basic",
+     "Vic": "basic",
+     "Pot": "superior"
+    },
+    "cardText": "Sabbat: Hugo gets -1 intercept against Lasombra and Tzimisce.",
+    "advanced": false,
+    "image": "https://static.krcg.org/card/hugog2.jpg",
+    "sets": [
+     "Sabbat",
+     "Sabbat War"
+    ]
+   },
+   "supported": true
   },
   "200616": {
    "card": {
@@ -25056,6 +25213,30 @@
     ]
    },
    "supported": false
+  },
+  "201225": {
+   "card": {
+    "kind": "crypt",
+    "id": 201225,
+    "name": "Salinger (G2)",
+    "clan": "Brujah antitribu",
+    "capacity": 9,
+    "group": 2,
+    "disciplines": {
+     "Tha": "basic",
+     "Cel": "superior",
+     "Pot": "superior",
+     "Pre": "superior"
+    },
+    "cardText": "Sabbat Archbishop of Philadelphia: As a Ⓓ action, Salinger may enter combat with any ready Lasombra or Tzimisce controlled by another Methuselah. +1 bleed.",
+    "advanced": false,
+    "image": "https://static.krcg.org/card/salingerg2.jpg",
+    "sets": [
+     "Sabbat",
+     "Sabbat War"
+    ]
+   },
+   "supported": true
   },
   "201254": {
    "card": {

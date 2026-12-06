@@ -177,6 +177,14 @@ function fourSeatGame(seed: number): GameState {
     // Bundle C, wave 133 (docs/brujah-antitribu-design.md §5): burn a
     // small Sabbat vampire put into play since your last turn.
     "Toy Chest Test",
+    // Bundle C, wave 134 (§6): a rush grant in play, a blood hunt cancel,
+    // and a reaction that puts itself on the bleeder.
+    "Dogs of War",
+    "Vendetta",
+    // Wave D3 (docs/data-cards-plan.md §7.2): the union-filter master and
+    // the chosen-Discipline trifle.
+    "Abombwe",
+    "Agent of Power",
     // Wave D2 (docs/data-cards-plan.md §6.1): bleed, stealth, block and
     // strike in Dementation, Vicissitude, Obtenebration, Serpentis and
     // Quietus.
@@ -1727,6 +1735,14 @@ function fourSeatGame(seed: number): GameState {
             ["w14", "Father Juan Carlos (G4)", { cel: "basic" as const, pot: "basic" as const }],
             ["w15", "Urraca (G4)", { cel: "superior" as const, pot: "superior" as const }],
             ["w16", "Marcel de Breau (G3)", { cel: "superior" as const, pot: "superior" as const }],
+            // Bundle C, wave 134: two rushes, a strength and an intercept
+            // keyed to the opposing clan. These four keep their printed
+            // clan, so Dogs of War and Vendetta (both require a Brujah
+            // antitribu) have someone to play them.
+            ["w17", "Amelia (G2)", { cel: "superior" as const, pot: "superior" as const }],
+            ["w18", "Salinger (G2)", { cel: "superior" as const, pot: "superior" as const }],
+            ["w19", "Alessandro Garcia (G4)", { pot: "basic" as const, pro: "basic" as const }],
+            ["w20", "Hugo (G2)", { pot: "superior" as const, pre: "basic" as const }],
           ] as const
         ).map(([suffix, crypt, disciplines]) => {
           const m = makeMinion(`${id}${suffix}`, id, {
@@ -1738,6 +1754,9 @@ function fourSeatGame(seed: number): GameState {
             // Ayelea's printed title, so Hand Intervention (a titled Sabbat
             // vampire) has a caller.
             ...(crypt === "Ayelea, The Manipulator (G2)" ? { title: "cardinal" as const } : {}),
+            ...(suffix === "w17" || suffix === "w18" || suffix === "w19" || suffix === "w20"
+              ? { clan: "Brujah antitribu" as const }
+              : {}),
           });
           const entry = testRegistry[crypt]!.cryptEntry!();
           m.attached.push({

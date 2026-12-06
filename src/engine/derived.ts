@@ -1043,7 +1043,10 @@ function conditionHolds(
       if (!a) return false;
       if (f.titled === true && a.title === null) return false;
       if (f.titled === false && a.title !== null) return false;
-      if (f.clan !== undefined && a.clan !== f.clan) return false;
+      if (f.clan !== undefined) {
+        const want = Array.isArray(f.clan) ? f.clan : [f.clan];
+        if (a.clan === null || !want.includes(a.clan)) return false;
+      }
       if (f.kind !== undefined && a.kind !== f.kind) return false;
       if (f.maxCapacity !== undefined && capacityOf(a) > f.maxCapacity) return false;
       // Relative to the BEARER's DERIVED capacity, so a granted point

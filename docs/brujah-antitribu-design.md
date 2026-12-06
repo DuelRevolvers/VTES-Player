@@ -421,3 +421,28 @@ The fuzz roster gains the four vampires and both library cards.
    modifier, the reading Fever Pitch uses ("for 1 or more"). The other
    reading is the pool you actually lose, which differs only when you
    have less pool than the bleed.
+
+**Owner's answers (2026-12-03):** both as recommended. Dogs of War
+cancels after the hunt passes and before the burn; Vendetta reads the
+bleed amount at resolution.
+
+### 6.6 Built (0.12.04)
+
+All six cards, 23 scenario tests in `tests/cards/brujah-antitribu-rush.test.ts`.
+
+- **Less new than §6.3 said.** Vendetta's strength is Kevin Jackson's
+  `opposingStrengthBonus`, which already reads the foe's ATTACHED cards,
+  so no `foeStrength` static was built.
+- **New:** `rushGrant.target.clan` (a list is the union),
+  `actingMinion.clan` as a union (Hugo), the usable rule
+  `ifBledForMoreThanTwo`, the reaction effect `attachSelfToActor` (puts
+  the played card on the actor, still controlled by its player, p. 16,
+  with `attachSelf`'s `burnWhenBearerLeavesReady` wired by the same
+  `onLeaveReady` hook), and the `permanent.cancelBloodHuntOn` clause
+  (Dogs of War's burn-to-cancel in `referendum.afterResolution`).
+- Amelia and Salinger are `cryptPerm` with a bearer `rushGrant`, the
+  first crypt cards to use it rather than `rushCrypt`, which has no
+  stealth, capacity or clan filter.
+- The fuzz roster keeps the four vampires' printed clan, so Dogs of War
+  and Vendetta have a Brujah antitribu to play them.
+- The Brujah antitribu deck (Sabbat War) went from 82% to 85%.

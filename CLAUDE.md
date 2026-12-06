@@ -144,7 +144,7 @@ ever `.click()`s a button already on screen. The menu's Profile button is
 now **Settings** (tabs Profile / Bots / Controls); the table's Settings
 dialog has General / Controls.
 
-**Green baseline: 361 test files, 4345 tests**, with `npm run typecheck`,
+**Green baseline: 362 test files, 4375 tests**, with `npm run typecheck`,
 `vite build` and `npm run simulate` all clean. If a fresh session sees
 fewer, something regressed.
 
@@ -327,8 +327,9 @@ CATALOGUE by data-zoomid, bound once in the constructor (see §16).
    cards and one clan opening, plus a cross-bundle commons wave. **Order
 (owner, 2026-12-03): waves D2 then D1 (`docs/data-cards-plan.md` §6),
 then the rest of Bundle C, then Bundle F (Malkavian), then D and E.**
-D2 (0.12.01), D1 (0.12.02) and the Chimerstry and Necromancy masters
-(0.12.03) are built; next is Bundle C wave 134.
+D2 (0.12.01), D1 (0.12.02), the Chimerstry and Necromancy masters
+(0.12.03), Bundle C wave 134 (0.12.04) and Abombwe and Agent of Power
+(D3, 0.12.05) are built; next is Bundle C wave 135.
 
 3. **AI.** Weight-tweaking is exhausted, demonstrably
    (`docs/richer-options-design.md` §5–§8). A search agent exists, is
@@ -1133,7 +1134,10 @@ brujah-antitribu (bundle C, waves 133–138; plan approved 2026-12-03, §1
 is the wave split; the clan opened 0.11.99; wave 133 built 0.12.00:
 `stealthGrant` on the bearer's own bleed, `enteredPlayTurn` and
 `contested` stamps, `requiresControlledCapacityAbove`; a bespoke wrapper
-over a CRYPT spec reads `cryptSpecs`, which `specByName` does not search).
+over a CRYPT spec reads `cryptSpecs`, which `specByName` does not search;
+wave 134 built 0.12.04: crypt rushes through `rushGrant` (target clan
+union), `attachSelfToActor`, `ifBledForMoreThanTwo`,
+`cancelBloodHuntOn`).
 
 **Politics:** table-pool-swings, justicars, table-referendums,
 referendum-blood, referendum-riders, crusades, fee-stake,

@@ -230,7 +230,9 @@ export const TITLE_VOTES: Record<VampireTitle, number> = {
 
 /** V5 sects (p. 39). A minion's sect and clan are static facts, set by
  *  fixtures now and parsed from crypt card text at deck import (phase 7). */
-export type Sect = "camarilla" | "anarch" | "sabbat" | "independent";
+/** `laibon` is a printed sect (owner ruling 2026-12-03, Abombwe's "a
+ *  Laibon"); no Laibon vampire is in the pool yet. */
+export type Sect = "camarilla" | "anarch" | "sabbat" | "independent" | "laibon";
 
 export interface MinionState {
   id: MinionId;
@@ -680,7 +682,9 @@ export interface ConditionalStatic {
    *  a granted point of capacity counts on both sides. */
   actingMinion?: {
     titled?: boolean;
-    clan?: string;
+    /** A list is the UNION reading: "against Lasombra AND Tzimisce"
+     *  (Hugo) is one condition met by either clan, not two. */
+    clan?: string | string[];
     kind?: MinionKind;
     younger?: boolean;
     older?: boolean;

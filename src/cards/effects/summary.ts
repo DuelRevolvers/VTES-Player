@@ -290,6 +290,7 @@ export const EFFECT_TAGS: Record<EffectPrimitive["kind"], PlayEffectTag | null> 
   attachSelfWeapon: "board",
   strikeAttachSelfWeapon: "board",
   attachToActorOnBlock: "board",
+  attachSelfToActor: "board",
   attachToOpponent: "board",
   becomesVampire: "board",
   burnAttachedToAttach: "board",

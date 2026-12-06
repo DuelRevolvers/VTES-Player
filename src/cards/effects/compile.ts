@@ -262,6 +262,11 @@ function rulesHold(
         if (af.actionKind !== "bleed" || af.resolvedSuccess !== true) return false;
         if (currentBleed(ctx.state, af) < 1) return false;
         break;
+      case "ifBledForMoreThanTwo":
+        // The same read, a higher bar: the amount, not the pool lost.
+        if (af.actionKind !== "bleed" || af.resolvedSuccess !== true) return false;
+        if (currentBleed(ctx.state, af) <= 2) return false;
+        break;
       case "onlyIfNoActionsYet": {
         // "Not usable if any NON-MANDATORY actions have been performed this
         // turn" (Uncontrolled Impulse). THIS action is already counted — it has
@@ -6199,6 +6204,24 @@ function compileModifierOrReaction(spec: CardSpec): CardHandler {
             ops.attachToActorOnBlock(play.minion, play.card.id, spec.name, play.seat);
             break;
           }
+          case "attachSelfToActor": {
+            // TOTAL read: the actor can have left play during the action.
+            // Then the card has nothing to sit on and goes to the ash heap
+            // as any played reaction does.
+            const actor = findMinion(ops.state, af.acting);
+            if (!actor) break;
+            ops.putPermanentInPlay({
+              card: play.card,
+              seat: actor.controller,
+              attachTo: actor.id,
+              statics: { ...(spec.permanent?.statics ?? {}) },
+              tags: [spec.name, ...(spec.permanent?.tags ?? [])],
+              // p. 16: a card on another Methuselah's minion still
+              // answers to the player who played it.
+              controller: play.seat,
+            });
+            break;
+          }
           case "burnIfNotBlocking":
             ops.registerNotBlockPenalty(play, e.amount);
             break;
@@ -6539,6 +6562,19 @@ export function attachTargets(
       // Visage) — a printed crypt trait, like the two filters above it.
       if (a.path !== undefined && m.path !== a.path) continue;
       if (a.minCapacity !== undefined && capacityOf(m) < a.minCapacity) continue;
+      // "…on a Laibon OR on a vampire with Protean" (Abombwe): one match
+      // among the alternatives is enough.
+      if (
+        a.anyOf !== undefined &&
+        !a.anyOf.some(
+          (alt) =>
+            (alt.sect === undefined || m.sect === alt.sect) &&
+            (alt.clan === undefined || m.clan === alt.clan) &&
+            (alt.discipline === undefined || disciplinesOf(m)[alt.discipline] !== undefined),
+        )
+      ) {
+        continue;
+      }
       // "Cannot be put on a vampire with superior Celerity [CEL]" — the
       // Discipline master cards, which raise a level and so have nothing
       // left to give once the vampire is already at superior.
@@ -12754,6 +12790,38 @@ export function compileSpec(spec: CardSpec): CardHandler {
       ops.emit({ type: "MinionUnlocked", minion: af.acting });
     };
   }
+  if (perm?.cancelBloodHuntOn) {
+    const cb = perm.cancelBloodHuntOn;
+    const priorOptions = handler.abilityOptions?.bind(handler);
+    handler.abilityOptions = (entry, owner, ctx) => {
+      const out: LegalOption[] = [...(priorOptions?.(entry, owner, ctx) ?? [])];
+      // "YOU may burn this card": the controller, nobody else.
+      if (ctx.window !== "referendum.afterResolution" || ctx.seat !== owner.seat) return out;
+      const rf = ctx.referendum;
+      if (!rf || rf.variant !== "bloodHunt" || rf.passed !== true) return out;
+      if (rf.step !== "afterResolution" || rf.bloodHuntCanceled === true) return out;
+      // TOTAL read: the hunted vampire can already have left play.
+      const victim = rf.bloodHuntTarget ? findMinion(ctx.state, rf.bloodHuntTarget) : null;
+      if (!victim || victim.clan !== cb.clan) return out;
+      out.push({
+        id: `ability:${spec.name}:${entry.card.id}:cancelHunt`,
+        kind: "useAbility",
+        label: `${spec.name}: burn this card to cancel the blood hunt on ${victim.name}`,
+        source: entry.card.id,
+        params: { do: "cancelBloodHunt" },
+      });
+      return out;
+    };
+    const priorUse = handler.useAbility?.bind(handler);
+    handler.useAbility = (entry, owner, choice, ops) => {
+      if (choice.params["do"] !== "cancelBloodHunt") {
+        priorUse?.(entry, owner, choice, ops);
+        return;
+      }
+      ops.burnPermanent(entry.card.id);
+      ops.cancelBloodHunt();
+    };
+  }
   if (perm?.afterReferendumBurn) {
     const arb = perm.afterReferendumBurn;
     const priorOptions = handler.abilityOptions?.bind(handler);
@@ -17633,9 +17701,14 @@ function addAttachedCardBehaviour(spec: CardSpec, handler: CardHandler): void {
     .flatMap((m) => m.effects)
     .some((e) => e.kind === "afterResolutionAttach" && e.burnInUnlockPhase === true);
   if (burnsAtUnlock) burnAtControllerUnlock(handler);
-  if (!eff && !unlockAbility) return;
+  // The reaction that puts itself on the ACTOR (Vendetta) prints the same
+  // clause as `attachSelf`; one hook serves both.
+  const onActorBurns = spec.modes
+    .flatMap((m) => m.effects)
+    .some((e) => e.kind === "attachSelfToActor" && e.burnWhenBearerLeavesReady === true);
+  if (!eff && !unlockAbility && !onActorBurns) return;
 
-  if (eff?.burnWhenBearerLeavesReady) {
+  if (eff?.burnWhenBearerLeavesReady || onActorBurns) {
     // "Burn this card if this vampire is in torpor" (Heroic Might) — the
     // hook already distinguishes torpor from being burned.
     handler.onLeaveReady = (entry, owner, info, ops) => {

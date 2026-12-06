@@ -260,7 +260,8 @@ describe("Discipline master cards", () => {
     }
     const granted = new Set<string>();
     for (const e of entries) {
-      const m = /\+?1 level of [^[]*\[([a-z]+)\]/.exec(e.card.cardText);
+      // "+1 level of", "1 level of" or Abombwe's "ONE level of".
+      const m = /(?:\+?1|one) level of [^[]*\[([a-z]+)\]/.exec(e.card.cardText);
       if (/^(Master: )?Discipline\./.test(e.card.cardText) && m) granted.add(m[1]!);
     }
     // A master MAY grant a Discipline nothing requires yet: the owner ruled
@@ -268,11 +269,121 @@ describe("Discipline master cards", () => {
     // Pinned by reason: each such Discipline is one no admitted library
     // card asks for today. When a card requiring one is admitted, this
     // list shrinks and the test names it.
-    expect([...granted].filter((d) => !required.has(d)).sort()).toEqual(["chi", "nec"]);
+    expect([...granted].filter((d) => !required.has(d)).sort()).toEqual(["abo", "chi", "nec"]);
     // No Discipline the library asks for is left without its master: wave
     // D2 made five more required and wave D1 admitted their masters
     // (docs/data-cards-plan.md §6.2). A clan opening that adds a required
     // Discipline fails here and names it.
     expect([...required].filter((d) => !granted.has(d)).sort()).toEqual([]);
+  });
+});
+
+// ---------------------------------------------------------------------------
+// Abombwe and Agent of Power (docs/data-cards-plan.md §7.2)
+// ---------------------------------------------------------------------------
+
+/** Step, preferring to do nothing, until it is no longer Alice's turn. */
+function finishAlicesTurn(engine: VtesEngine, state: GameState, limit = 200): void {
+  for (let i = 0; i < limit; i++) {
+    const tf = state.frames[0];
+    if (tf?.kind === "turn" && tf.seat !== "Alice") return;
+    const dp = engine.decision();
+    if (!dp) return;
+    const pick =
+      dp.options.find((o) => o.id === "pass") ??
+      dp.options.find((o) => o.id === "end") ??
+      dp.options[0]!;
+    runTrace(engine, [[dp.seat, pick.id]]);
+  }
+  throw new Error("Alice's turn never ended");
+}
+
+function masterActionsLeft(state: GameState): number {
+  const tf = state.frames[0];
+  return tf?.kind === "turn" ? tf.masterActionsLeft : -1;
+}
+
+describe("Abombwe (100009) — a Laibon or a vampire with Protean", () => {
+  it("goes on a vampire with Protean: +1 Abombwe, +1 capacity, and it is a trifle", () => {
+    const state = game("Abombwe", { pro: "basic" });
+    const printed = find(state, "V1").capacity;
+    const engine = new VtesEngine(state, testRegistry);
+    playMaster(engine, "play:Abombwe");
+    const v1 = find(state, "V1");
+    expect(v1.attached.map((p) => p.card.name)).toContain("Abombwe");
+    expect(disciplinesOf(v1)["abo"]).toBe("basic");
+    expect(capacityOf(v1)).toBe(printed + 1);
+    // A trifle gives the master phase action back.
+    expect(masterActionsLeft(state)).toBe(1);
+  });
+
+  it("goes on a Laibon without Protean — the other half of the union", () => {
+    const state = game("Abombwe");
+    find(state, "V1").sect = "laibon";
+    const engine = new VtesEngine(state, testRegistry);
+    playMaster(engine, "play:Abombwe");
+    expect(disciplinesOf(find(state, "V1"))["abo"]).toBe("basic");
+  });
+
+  it("NEGATIVE SPACE: not on a vampire that is neither, nor on superior Abombwe", () => {
+    const neither = new VtesEngine(game("Abombwe", { dom: "basic" }), testRegistry);
+    expect(neither.decision()!.options.some((o) => o.id.includes("Abombwe"))).toBe(false);
+    const sup = new VtesEngine(game("Abombwe", { pro: "basic", abo: "superior" }), testRegistry);
+    expect(sup.decision()!.options.some((o) => o.id.includes("Abombwe"))).toBe(false);
+  });
+});
+
+describe("Agent of Power (100025) — a chosen Discipline until your discard phase", () => {
+  function played(disc: string) {
+    const state = game("Agent of Power");
+    const engine = new VtesEngine(state, testRegistry);
+    playMaster(engine, "play:Agent of Power");
+    const ids = engine.decision()?.options.map((o) => o.id) ?? [];
+    // Every Discipline in the game, pool or not (Infernal Pact's reading).
+    expect(ids).toContain("choice:Agent of Power:c:discipline:abo");
+    expect(ids).toContain(`choice:Agent of Power:c:discipline:${disc}`);
+    runTrace(engine, [["Alice", `choice:Agent of Power:c:discipline:${disc}`]]);
+    return { state, engine };
+  }
+
+  it("grants a level of the chosen Discipline and nothing else, as a trifle", () => {
+    const { state } = played("obt");
+    const v1 = find(state, "V1");
+    const before = v1.capacity;
+    expect(disciplinesOf(v1)["obt"]).toBe("basic");
+    expect(disciplinesOf(v1)["dom"]).toBeUndefined();
+    expect(capacityOf(v1)).toBe(before);
+    expect(masterActionsLeft(state)).toBe(1);
+  });
+
+  it("the choice lives on THIS copy's entry, not on the shared spec", () => {
+    played("obt");
+    const { state } = played("ser");
+    expect(disciplinesOf(find(state, "V1"))["ser"]).toBe("basic");
+    expect(disciplinesOf(find(state, "V1"))["obt"]).toBeUndefined();
+  });
+
+  it("burns during its controller's discard phase", () => {
+    const { state, engine } = played("obt");
+    finishAlicesTurn(engine, state);
+    const v1 = find(state, "V1");
+    expect(v1.attached.some((p) => p.card.name === "Agent of Power")).toBe(false);
+    expect(disciplinesOf(v1)["obt"]).toBeUndefined();
+  });
+
+  it("NEGATIVE SPACE: not in another Methuselah's discard phase", () => {
+    const state = threeSeatGame();
+    find(state, "W").attached.push({
+      card: { id: "aop", name: "Agent of Power" },
+      controller: "Bob",
+      owner: "Bob",
+      locked: false,
+      usedThisPhase: false,
+      statics: { disciplineBoost: "obt" },
+      tags: ["Agent of Power", "discipline"],
+    });
+    const engine = new VtesEngine(state, testRegistry);
+    finishAlicesTurn(engine, state);
+    expect(find(state, "W").attached.some((p) => p.card.id === "aop")).toBe(true);
   });
 });
