@@ -104,11 +104,13 @@ describe("Angel's Gift (102349)", () => {
 
   it("is refused when the seat cannot pay the weapon's cost", () => {
     const { state, engine } = intoCombat(hand, { clan: "Salubri" });
-    // Enumeration is re-run each decision, so shrinking the pool now is
-    // enough: 2 pool cannot buy a 2-pool weapon (never oust yourself, p. 9).
+    // Enumeration is re-run each decision, so changing the pool now is
+    // enough. 2 pool buys a 2-pool weapon and ousts the seat (owner ruling
+    // 2026-12-05, p. 9, p. 44); 1 pool cannot.
     state.seats[0]!.pool = 2;
-    const dp = engine.decision()!;
-    expect(dp.options.some((o) => o.id.includes(":equip:kf:"))).toBe(false);
+    expect(engine.decision()!.options.some((o) => o.id.includes(":equip:kf:"))).toBe(true);
+    state.seats[0]!.pool = 1;
+    expect(engine.decision()!.options.some((o) => o.id.includes(":equip:kf:"))).toBe(false);
   });
 
   it("its close-range maneuver is worth nothing at close range, and live at long", () => {

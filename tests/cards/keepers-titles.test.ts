@@ -185,6 +185,19 @@ describe("Approximation of Loyalty", () => {
     expect(t).not.toContain("V1"); // the actor
   });
 
+  it("NEGATIVE SPACE: it costs 1 blood, so an actor with none is offered neither mode (0.12.26)", () => {
+    const state = table();
+    const engine = new VtesEngine(state, testRegistry);
+    runTrace(engine, [
+      ["Alice", "bleed:V1"],
+      ["Alice", "pass"], ["Bob", "pass"], ["Carol", "pass"],
+    ]);
+    expect(basicTargets(engine).length).toBeGreaterThan(0); // the positive control
+    // Until 0.12.26 the handler never read its cost.
+    state.seats[0]!.minions[0]!.blood = 0;
+    expect(ids(engine).some((i) => i.startsWith("play:Approximation of Loyalty"))).toBe(false);
+  });
+
   it("basic: the chosen minion cannot block, and another can", () => {
     const engine = new VtesEngine(table(), testRegistry);
     runTrace(engine, [

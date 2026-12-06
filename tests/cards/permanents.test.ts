@@ -9,7 +9,7 @@
 import { describe, expect, it } from "vitest";
 import type { GameState, PermanentInPlay } from "../../src/engine/index.ts";
 import { VtesEngine } from "../../src/engine/index.ts";
-import { runTrace, testRegistry, threeSeatGame } from "../engine/fixtures.ts";
+import { makeAlly, runTrace, testRegistry, threeSeatGame } from "../engine/fixtures.ts";
 
 function masterPhaseGame(aliceCards: string[]): { state: GameState; engine: VtesEngine } {
   const state = threeSeatGame();
@@ -296,5 +296,76 @@ describe(".44 Magnum (100001)", () => {
     expect(dmg).toMatchObject({ minion: "V1", amount: 2 });
     const range = state.eventLog.find((e) => e.type === "RangeSet")!;
     expect(range).toMatchObject({ range: "long" });
+  });
+});
+
+// The hand-written handlers' gates (docs/meialua-ideas-design.md §4.6.1).
+describe("Blood Doll and Vessel — vampires only (0.12.26)", () => {
+  it("NEGATIVE SPACE: neither goes on an ally, yours or a rival's", () => {
+    const { state, engine } = masterPhaseGame(["Blood Doll", "Vessel"]);
+    state.seats[0]!.minions.push(makeAlly("pa0", "Alice", 2));
+    state.seats[1]!.minions.push(makeAlly("BA", "Bob", 2));
+    const ids = engine.decision()!.options.map((o) => o.id);
+    // The positive controls: both go on Alice's vampire.
+    expect(ids).toContain("play:Blood Doll:-:V1:mc0");
+    expect(ids.some((i) => i.startsWith("play:Vessel:-:V1:"))).toBe(true);
+    for (const ally of ["pa0", "BA"]) {
+      expect(ids.filter((i) => i.split(":")[3] === ally)).toEqual([]);
+    }
+  });
+});
+
+describe(".44 Magnum — the compiled equipment gate (0.12.26)", () => {
+  it("NEGATIVE SPACE: a minion that cannot act, or cannot have equipment, is not offered it", () => {
+    const state = threeSeatGame();
+    state.seats[0]!.hand.push({ id: "mag1", name: ".44 Magnum" });
+    const ally = makeAlly("pa0", "Alice", 2, { attached: [entry("pa0", "Test Ally")] });
+    state.seats[0]!.minions.push(ally);
+    const engine = new VtesEngine(state, testRegistry);
+    const bearers = () =>
+      engine
+        .decision()!
+        .options.filter((o) => o.id.startsWith("play:.44 Magnum"))
+        .map((o) => (o.kind === "playCard" ? o.minion : null));
+    expect(bearers()).toContain("pa0"); // the positive control
+    // A just-recruited ally (p. 22). Until 0.12.26 the handler read only
+    // `inTorpor || locked`.
+    ally.cannotActThisTurn = true;
+    expect(bearers()).not.toContain("pa0");
+    ally.cannotActThisTurn = false;
+    // "This ally cannot have or use equipment" (Bone Shambler).
+    ally.attached[0]!.statics = { cannotBeEquipped: {} };
+    expect(bearers()).not.toContain("pa0");
+    expect(bearers()).toContain("V1");
+  });
+});
+
+describe("The last pool (owner ruling 2026-12-05, 0.12.27)", () => {
+  it("a master may take a seat's last pool, and the seat is ousted (p. 9, p. 44)", () => {
+    const { state, engine } = masterPhaseGame(["Vessel"]);
+    const alice = state.seats[0]!;
+    alice.pool = 1;
+    runTrace(engine, [["Alice", "play:Vessel:-:V1:none"]]);
+    for (let i = 0; i < 12 && !alice.ousted; i++) {
+      const d = engine.decision();
+      if (!d || !d.options.some((o) => o.id === "pass")) break;
+      runTrace(engine, [[d.seat, "pass"]]);
+    }
+    expect(alice.pool).toBe(0);
+    expect(alice.ousted).toBe(true);
+  });
+});
+
+describe("Temptation of Greater Power — it costs 3 pool (0.12.26)", () => {
+  it("NEGATIVE SPACE: a seat that cannot pay is not offered it", () => {
+    const { state, engine } = masterPhaseGame(["Temptation of Greater Power"]);
+    state.seats[0]!.minions[0]!.title = "justicar"; // "Requires a ready justicar"
+    const offered = () =>
+      engine
+        .decision()!
+        .options.some((o) => o.id.startsWith("play:Temptation of Greater Power"));
+    expect(offered()).toBe(true); // the positive control
+    state.seats[0]!.pool = 2;
+    expect(offered()).toBe(false);
   });
 });

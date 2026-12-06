@@ -65,4 +65,25 @@ describe("Organized Resistance (102230)", () => {
       ),
     ).toBe(true);
   });
+
+  it("NEGATIVE SPACE: a baron barred from reaction cards is offered neither use (0.12.26)", () => {
+    const state = bobWithBaron();
+    state.seats[1]!.minions.find((x) => x.id === "M")!.locked = true;
+    const engine = new VtesEngine(state, testRegistry);
+    runTrace(engine, [
+      ["Alice", "bleed:V1"],
+      ["Alice", "pass"], ["Bob", "pass"], ["Carol", "pass"], // announce
+      ["Alice", "pass"], // state A
+    ]);
+    const offered = () =>
+      engine.decision()!.options.some((o) => o.id.startsWith("play:Organized Resistance"));
+    expect(offered()).toBe(true); // the positive control
+    // "The chosen minion cannot play reaction cards this action"
+    // (Unleashing the Bestial Soul), which only the compiled reactions read
+    // until 0.12.26.
+    const af = state.frames.find((f) => f.kind === "action");
+    if (af?.kind !== "action") throw new Error("fixture: no action frame");
+    af.noReactionsFrom.push("W");
+    expect(offered()).toBe(false);
+  });
 });

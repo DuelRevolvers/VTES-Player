@@ -201,18 +201,18 @@ describe("War Ghoul (102144)", () => {
       }),
     );
     alice.hand.push({ id: "wg1", name: "War Ghoul" });
+    // The Tzimisce icon is a requirement (p. 10).
+    alice.minions.find((m) => m.id === "V1")!.clan = "Tzimisce";
     const engine = new VtesEngine(state, testRegistry);
 
-    // Both the existing ally and "self" are offered as the burn victim —
-    // and the Political Ally is itself a legal recruiter ("any ready
-    // minion", p. 22).
+    // Both the existing ally and "self" are offered as the burn victim.
+    // The Political Ally is NOT a recruiter: it is not a Tzimisce. Until
+    // 0.12.25 the handler skipped the requirement and offered it.
     const dp = engine.decision()!;
     const plays = dp.options.filter((o) => o.id.startsWith("play:War Ghoul"));
     expect(plays.map((o) => o.id).sort()).toEqual([
       "play:War Ghoul:basic:V1:pa0:wg1",
       "play:War Ghoul:basic:V1:self:wg1",
-      "play:War Ghoul:basic:pa0:pa0:wg1",
-      "play:War Ghoul:basic:pa0:self:wg1",
     ]);
 
     runTrace(engine, [
@@ -226,6 +226,27 @@ describe("War Ghoul (102144)", () => {
     expect(alice.pool).toBe(7); // 3 pool
     expect(alice.minions.some((m) => m.id === "wg1")).toBe(true);
     expect(alice.minions.some((m) => m.id === "pa0")).toBe(false); // eaten
+  });
+
+  it("NEGATIVE SPACE: no Tzimisce, or a Tzimisce under Depravity, recruits nothing", () => {
+    const state = threeSeatGame();
+    const alice = state.seats[0]!;
+    alice.hand.push({ id: "wg1", name: "War Ghoul" });
+    const v1 = alice.minions.find((m) => m.id === "V1")!;
+    v1.clan = "Ventrue";
+    const engine = new VtesEngine(state, testRegistry);
+    const offered = () =>
+      engine.decision()!.options.filter((o) => o.id.startsWith("play:War Ghoul"));
+    // The positive control first: the same seat with a Tzimisce is offered it.
+    expect(alice.pool).toBeGreaterThanOrEqual(3);
+    v1.clan = "Tzimisce";
+    expect(offered().length).toBeGreaterThan(0);
+    // "This vampire cannot recruit allies" (Depravity's static).
+    v1.attached.push(entry("dp1", "Depravity", { statics: { cannotPlayCardTypes: ["ally"] } }));
+    expect(offered()).toEqual([]);
+    v1.attached.pop();
+    v1.clan = "Ventrue";
+    expect(offered()).toEqual([]);
   });
 
   it("rushes vampires only, and its prevention ability caps at 1 per round", () => {

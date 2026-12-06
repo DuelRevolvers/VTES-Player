@@ -1854,6 +1854,34 @@ function playFuzzGame(seed: number): void {
         }
       }
     }
+    // EVERY HAND CARD IS PLAYABLE OR SAYS WHY (docs/meialua-ideas-design.md
+    // §4.6 point 6): each of the deciding seat's hand cards is named by an
+    // option or has a reason in `unplayable` — never both, never neither —
+    // and `unplayable` holds nothing but that hand.
+    {
+      const hand = state.seats.find((s) => s.id === dp.seat)!.hand.map((c) => c.id);
+      const named = new Set(
+        dp.options.flatMap((o) =>
+          o.kind === "playCard" || o.kind === "discard" || o.kind === "burnOptionDiscard"
+            ? [o.card]
+            : [],
+        ),
+      );
+      const reasons = dp.unplayable ?? {};
+      for (const id of hand) {
+        if (named.has(id) === (id in reasons)) {
+          throw new Error(
+            `[seed ${seed}] step ${steps}: hand card ${id} in ${dp.window} is ` +
+              (named.has(id) ? "both offered and refused" : "neither offered nor refused"),
+          );
+        }
+      }
+      for (const id of Object.keys(reasons)) {
+        if (!hand.includes(id)) {
+          throw new Error(`[seed ${seed}] step ${steps}: unplayable names ${id}, not in ${dp.seat}'s hand`);
+        }
+      }
+    }
     // NOTE: "the acting minion stays locked" is NOT an invariant — cards
     // like superior Majesty unlock a combatant mid-action. The real rule
     // (locked AT announcement) is checked over the event log after the

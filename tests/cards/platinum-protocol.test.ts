@@ -30,4 +30,19 @@ describe("The Platinum Protocol (102232)", () => {
     const m = state.seats[1]!.minions.find((x) => x.id === "M")!;
     expect(m.corruption?.["Alice"]).toBe(1);
   });
+
+  it("NEGATIVE SPACE: an Anarch with none of obf, pre or pro is not offered it (0.12.26)", () => {
+    const state = threeSeatGame();
+    const v1 = state.seats[0]!.minions[0]!;
+    v1.sect = "anarch";
+    v1.disciplines = { pre: "basic" };
+    state.seats[0]!.hand.push({ id: "pp1", name: "The Platinum Protocol" });
+    const engine = new VtesEngine(state, testRegistry);
+    const offered = () =>
+      engine.decision()!.options.some((o) => o.id.startsWith("play:The Platinum Protocol"));
+    expect(offered()).toBe(true); // the positive control
+    // "More than one Discipline can be used" still needs ONE of the three.
+    v1.disciplines = { dom: "superior" };
+    expect(offered()).toBe(false);
+  });
 });

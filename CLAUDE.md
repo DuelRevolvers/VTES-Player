@@ -144,7 +144,7 @@ ever `.click()`s a button already on screen. The menu's Profile button is
 now **Settings** (tabs Profile / Bots / Controls); the table's Settings
 dialog has General / Controls.
 
-**Green baseline: 379 test files, 4486 tests**, with `npm run typecheck`,
+**Green baseline: 381 test files, 4512 tests**, with `npm run typecheck`,
 `vite build` and `npm run simulate` all clean. If a fresh session sees
 fewer, something regressed.
 
@@ -328,7 +328,9 @@ CATALOGUE by data-zoomid, bound once in the constructor (see §16).
 (owner, 2026-12-03): waves D2 then D1 (`docs/data-cards-plan.md` §6),
 then the rest of Bundle C, then Bundle F (Malkavian), then D and E.**
 D2 (0.12.01), D1 (0.12.02) and the Chimerstry and Necromancy masters
-(0.12.03) are built; next is Bundle C wave 134.
+(0.12.03) are built. **Next (owner, 2026-12-05): finish
+`meialua-ideas-design.md` §4.6 (0.12.28–0.12.30), then
+`hand-play-design.md` §9 steps 1–3, then Bundle C wave 134.**
 
 3. **AI.** Weight-tweaking is exhausted, demonstrably
    (`docs/richer-options-design.md` §5–§8). A search agent exists, is
@@ -938,6 +940,13 @@ Each has cost an hour of "why is my card not offered":
   or effect must come before any "regular" action modifier or reaction
   card, from ANY seat; another as-announced card does not close it. One
   helper, `asAnnouncedOpen` (`docs/as-announced-design.md`, 0.11.89).
+- **A Methuselah MAY PAY THEIR LAST POOL** (2026-12-05): "Only a
+  Methuselah with enough pool can play a card with a pool cost" (p. 9)
+  means pool ≥ cost, and the payment ousts them (p. 44). Every pool gate,
+  card cost or effect cost, reads `seat.pool < cost` → refuse. The old
+  "never oust yourself" reading is gone from the engine; the AI's
+  `selfOustGuard` is a policy choice and stays (0.12.27; four missed
+  gates fixed in 0.12.28).
 - **Open War's 4-counter payout goes to the card's CONTROLLER**, not to
   whoever places the fourth counter.
 - **The AI plays with what a player can see** (2026-09-06). Handing an
@@ -1206,7 +1215,10 @@ engine states `transfers` on each transfer option), 3.2 events banner
 (`playback.ts`), 7.2 compact log (`compactlog.ts`), 3.4 stacks
 (`stacks.ts`), 3.5–3.6 motion (`motion.ts`), 3.7 seat badges
 (`seatbadge.ts`), 3.8 glow (`glow.ts`), 3.9 helpers (`pointers.ts`);
-next is phase 4, which waits on §8.1's KRCG question; the owner answered
+phase 4 is under way with §4.6, why a card can't be played: 0.12.28
+BUILT the engine half (`refusals.ts`, `DecisionPoint.unplayable`, a
+`refuse` at every compiler gate, the fuzz invariant); §8.1–§8.2 wait on
+the KRCG question; the owner answered
 all 15 §12 questions 2026-12-04, and asked for §3.10–§3.12, the combat
 and referendum windows and the phase bar), stand-in-ids (built 0.12.04: `src/engine/wire.ts`
 rewrites every card ID a peer is sent and masks the log by a
@@ -1216,7 +1228,8 @@ bots untouched; a peer is sent no command log, `rngState` or
 `knowledge`), hand-play
 (Any card tables: unbuilt cards played by hand; designed, not built;
 the owner answered all five §10 questions 2026-12-04, combat cards and
-any vampire IN; §6 and §7 wait for owner review).
+any vampire IN; §6 and §7 wait for owner review; §9 steps 1–3 come
+right after 0.12.30, owner 2026-12-05).
 
 **Archive:** `project-memory-archive-2026-09-07.md`.
 

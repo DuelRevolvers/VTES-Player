@@ -1324,20 +1324,161 @@ instead of through `costOf`, so a surcharge or discount misses it. The
 fix is to route it through `permanentActionOptions`' gates, as the
 compiled allies are.
 
+**BUILT 0.12.25.** War Ghoul's spec now carries `ally.enterPlayBurn`
+(The Vozhd's shape), so the compiled ally enumerator offers it, burn
+victim and all, and its bespoke `options` and `resolveCardAction` are
+gone. That also fixed a fourth defect: the old resolution called
+`burnPermanent` on a victim that might have left play. The test now
+recruits with a Tzimisce and asserts that no ally, no non-Tzimisce and
+no vampire under Depravity is offered it.
+
+**The audit of the hand-written handlers (0.12.25).** `cards.ts` has 60
+hand-play `options` sites. Nine delegate to a compiled spec; 51 build by
+hand. None of the 51 can call `meetsRequirements`, `canPlayMode` or
+`costOf`, because `cards.ts` does not import them. Findings, checked
+against the card text where it decides:
+
+- **Offered to a minion the rules forbid, with ordinary cards on the
+  table:** The Platinum Protocol (no discipline gate: an anarch with none
+  of obf, pre or pro gets it), .44 Magnum (`inTorpor || locked` instead
+  of `canAct`, so an ally recruited this turn is offered it, and no
+  `cannotBeEquipped`), Blood Doll ("a vampire you control", offered on
+  allies) and Vessel ("a vampire", offered on allies).
+- **The same, but only with Concoction of Vitality or Unleashing the
+  Bestial Soul in play:** Approximation of Loyalty (also never checks its
+  1-blood cost), Hide the Mind, Disarming Presence, Undead Persistence's
+  basic mode and Organized Resistance.
+- **Unaffordable:** Temptation of Greater Power costs 3 pool and checks
+  none, so a seat on 1 or 2 pool is offered it.
+- **Too narrow, not too wide:** eleven handlers test `pool <= cost`.
+  Page 9 says "Only a Methuselah with enough pool can play a card with a
+  pool cost", so paying your last pool is legal and ousts you (glossary,
+  p. 44: "ousted if their pool is empty"), which is what the compiled gate
+  (`seat.pool < cost.pool`) has always done. These hide a legal play.
+- **Raw costs that no modifier in today's pool changes:** nine more. They
+  matter the day a discount or surcharge reaches their card type.
+
+**BUILT 0.12.26: the audit's wrong offers.** `cards.ts` now reaches the
+shared gates through three exports from `compile.ts`, all reading the
+handler itself:
+
+- `handPlayCost` prices a play with `pricedCardOf`, the assembly the
+  engine's own `priceOf` now uses too, so a gate and its payment cannot
+  differ.
+- `handMinionCanPlay` asks `canPlayMode` (Discipline, "plays as though",
+  "cannot play cards named", Concoction of Vitality's bar) and then the
+  price, reading pool as the compiled minion-card gates do.
+- `handMasterAffordable` reads pool as `compileMasterCard` does.
+
+The ten cards fixed, each with a negative-space test beside its old one:
+The Platinum Protocol (one of obf, pre or pro; its riders now read
+`disciplinesOf`, so a granted Discipline counts), .44 Magnum (`canAct`,
+`cannotBeEquipped`, the price and `paymentSplits`), Blood Doll and Vessel
+(vampires only, priced per target), Temptation of Greater Power (its 3
+pool), Approximation of Loyalty (its 1 blood), Hide the Mind, Disarming
+Presence, Undead Persistence's basic mode, and Organized Resistance
+(`noReactionsFrom`, and the first baron who may play it rather than the
+first baron).
+
+**Left as it was, on purpose: the nine raw-cost handlers.** No card in
+the pool changes their cost today, and 0.12.29 instruments all 51
+handlers, which reaches them.
+
+**BUILT 0.12.27: the last pool.** The audit called the eleven
+`pool <= cost` handlers too narrow against the action gate. But
+`compileMasterCard`, library search, play from hand, hunting-ground rent,
+upkeep, ransom, the cost-source burn and the engine's pay-to-cancel all
+refused the last pool too, as "never oust yourself (p. 9)", so the
+project held two readings of one sentence. **The owner ruled on
+2026-12-05: paying your last pool is legal and ousts you** (p. 9 "enough
+pool", p. 44 "ousted if their pool is empty"). Every gate now refuses
+only `seat.pool < cost`: 16 sites in `compile.ts`, 10 in `cards.ts` and
+1 in `engine.ts`. Five tests that pinned the old reading moved their boundary
+to the new one, and one new test plays a master with the last pool and
+sees the seat ousted. The AI's `selfOustGuard` is untouched: the bots may
+still choose not to oust themselves.
+
+**BUILT 0.12.28: reasons in the engine.**
+
+- `src/engine/refusals.ts` holds the codes, their ranks and `RefusalSink`.
+  `record` keeps the highest rank. `set` replaces it, for a filter that
+  drops every option the gates gave a card: the gates let that card
+  through, so their reason isn't why it's missing.
+- `decision()` opens the sink after `settle()`. `choose()` validates
+  through `decide(false)`, which collects nothing. `dp()` fills
+  `unplayable` for the deciding seat's hand.
+- The three shared gates are `requirementRefusal`, `modeRefusal` and
+  `controllerRefusal`. The old booleans are `=== null` checks over them. A
+  Discipline detail is the level and the codes, such as `basic dom`; the
+  screen names them in 0.12.30.
+- `compile.ts` exports `refuse`, `refuseAll` and `refused`, and about 340
+  compiler gates record a reason: 104 in `compileCombatCard`, 132 in
+  `effectsRefusal` (which `effectsLegal` became) and
+  `compileModifierOrReaction`, and about 107 in the action, event, master,
+  equipment, permanent and political compilers. A gate inside a target
+  builder with no `ctx` is recorded as `target` where the builder is
+  called.
+- The engine's filters go through `keepOptions`, and the sites that never
+  ask the hand go through `refuseHand`: Major Boon, `notPlayedTwice`,
+  `notInBloodHunt`, no master action left, must hunt, must bleed,
+  Restricted Vitae, the action toll, a stuck vampire,
+  `notAfterModifiersClosed`, and a forced or committed strike.
+- Tests: `tests/engine/refusals.test.ts`;
+  `tests/engine/refusals-decision.test.ts`, one card for each reason the
+  engine itself gives, each beside a positive control, including a card
+  never asked staying `window`; the fuzz invariant (point 6); and
+  `tests/net/wire.test.ts` test 9 (point 4).
+
+Codes that were a judgment call, open to review: a card "already
+attached" is `limit`; a clause about the blocked or blocking minion is
+`target`; The Sleeping Mind ("minions cannot unlock") is `barred`;
+Leverage's Edge requirement and Legwork's "only if no intercept" are
+`other`, though `cost` and `actor` would also fit them.
+
+**Found while building: four gates the 0.12.27 ruling missed.** Each
+still refused a seat's last pool, against the owner's 2026-12-05 ruling:
+the X-cost master wrapper (`pool > printed + x`), the pool-for-intercept
+burn (`pool > 1`), Camarilla Threat's discard tax and Masquerade
+Enforcement's influence-out tax. Each now reads `pool >= cost`; the
+payment sites never re-checked. Secret Horde's and Camarilla Threat's
+tests moved to the new limit, and `master-intercept.test.ts` gained a
+test that Special Report's intercept takes the last pool. The
+influence-out tax has no test at the limit yet.
+
+**The tally (point 5):** `npm run simulate -- --games 200 --refusals`,
+on the default table, counts each hand card once per decision:
+
+| Code | Share |
+| --- | --- |
+| `window` | 83.9% |
+| `other` | 7.4% |
+| `actor` | 5.7% |
+| `discipline` | 1.2% |
+| `clan` | 1.0% |
+| `capacity` | 0.4% |
+| `limit` | 0.2% |
+| `title`, `cost`, `target`, `barred` | 0.1% or less each |
+
+Every `other` came from one of 11 cards whose options are written by
+hand, in this order: Powerbase: Madrid, Blood Doll, .44 Magnum, Sudden
+Reversal, Week of Nightmares, Wasserschloss Anif, The Barrens, Vessel,
+Dreams of the Sphinx, Organized Resistance and Parity Shift. That is
+0.12.29's first order. The other hand-written cards aren't in the default
+table's decks, so the tally can't rank them.
+
 **Builds, one version each:**
 
 1. **0.12.25, War Ghoul.** The fix above, with its test corrected, and a
    search of the 51 hand-written handlers for the same missing
    requirement check.
-2. **0.12.26, reasons in the engine.** `refusals.ts`, the sink, the three
-   shared gates, every compiler gate in the tables, the engine filters,
-   `unplayable` on the decision, the fuzz invariant (point 6), the
-   `wire.ts` test that object keys get stand-ins (point 4), and the tally
-   (point 5): `npm run simulate` over 200 games, counted by code and, for
-   `other`, by card name.
-3. **0.12.27, the hand-written cards.** Instrument the 51 in the order
+2. **0.12.26, the audit's wrong offers.** Built; see the preceding
+   paragraphs.
+3. **0.12.27, the last pool.** Built; see the preceding paragraphs.
+4. **0.12.28, reasons in the engine.** Built; see the preceding
+   paragraphs.
+5. **0.12.29, the hand-written cards.** Instrument the 51 in the order
    the tally gives.
-4. **0.12.28, the screen.** `src/ui/refusal.ts` holds the
+6. **0.12.30, the screen.** `src/ui/refusal.ts` holds the
    `Record<RefusalCode, (r: Refusal) => string>`, and clicking a greyed
    hand card shows the note. How to play mentions it.
 

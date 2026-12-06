@@ -85,9 +85,19 @@ describe("Camarilla Threat (100285)", () => {
     expect(ids(rich.engine)).toContain("discard:h1");
     runTrace(rich.engine, [["Alice", "discard:h1"]]);
     expect(rich.state.seats[0]!.pool).toBe(4);
-    // NEGATIVE SPACE: the pool must SURVIVE the payment — nobody ousts
-    // themselves to discard, so at 1 pool the option is gone.
-    expect(ids(build(1).engine)).not.toContain("discard:h1");
+    // At 1 pool the last pool pays the tax and ousts (p. 44; owner,
+    // 2026-12-05). NEGATIVE SPACE: at 0 pool nothing can pay it.
+    const last = build(1);
+    runTrace(last.engine, [["Alice", "discard:h1"]]);
+    // Pass the oust window, as the 0.12.27 test in permanents.test.ts does.
+    for (let i = 0; i < 12 && !last.state.seats[0]!.ousted; i++) {
+      const d = last.engine.decision();
+      if (!d || !d.options.some((o) => o.id === "pass")) break;
+      runTrace(last.engine, [[d.seat, "pass"]]);
+    }
+    expect(last.state.seats[0]!.pool).toBe(0);
+    expect(last.state.seats[0]!.ousted).toBe(true);
+    expect(ids(build(0).engine)).not.toContain("discard:h1");
   });
 
   it("a FAILED referendum to burn it leaves it in play and files nothing", () => {

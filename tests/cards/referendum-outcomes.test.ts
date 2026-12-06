@@ -515,17 +515,19 @@ describe("Vox Domini (102132)", () => {
     expect(offered(seen, "Carol", "play:Vox Domini")).toBe(true);
   });
 
-  it("NEGATIVE SPACE: not on your own turn, and not at 1 pool", () => {
+  it("NEGATIVE SPACE: not on your own turn, though the last pool may pay for it", () => {
     const state = votingGame();
     state.seats[0]!.hand.push({ id: "vd0", name: "Vox Domini" });
     state.seats[1]!.hand.push({ id: "vd1", name: "Vox Domini" });
+    // Bob's last pool pays its 1-pool cost and ousts him, which is legal
+    // (owner ruling 2026-12-05, p. 9, p. 44). Until 0.12.27 it was refused.
     state.seats[1]!.pool = 1;
     state.seats[2]!.hand.push({ id: "vd2", name: "Vox Domini" });
     const engine = new VtesEngine(state, testRegistry);
     const seen = drive(engine, state, [CALL, ["Alice", "vote:V1:for"]]);
     expect(offered(seen, "Alice", "play:Vox Domini")).toBe(false);
-    expect(offered(seen, "Bob", "play:Vox Domini")).toBe(false);
-    // The positive control: Carol, on 10 pool, could have.
+    expect(offered(seen, "Bob", "play:Vox Domini")).toBe(true);
+    // Carol, on 10 pool, could have too.
     expect(offered(seen, "Carol", "play:Vox Domini")).toBe(true);
   });
 });

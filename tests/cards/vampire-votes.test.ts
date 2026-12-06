@@ -353,6 +353,17 @@ describe("Disarming Presence (100550)", () => {
     return { state, engine: toPolling(state) };
   }
 
+  it("NEGATIVE SPACE: Concoction of Vitality's bar on the caller takes both levels away (0.12.26)", () => {
+    const { state, engine } = game("superior");
+    const offered = () =>
+      engine.decision()!.options.filter((o) => o.id.startsWith("play:Disarming Presence"));
+    expect(offered().length).toBe(2); // the positive control: basic and superior
+    const af = state.frames.find((f) => f.kind === "action");
+    if (af?.kind !== "action") throw new Error("fixture: no action frame");
+    af.disciplineCardsBarred = ["V1"];
+    expect(offered()).toEqual([]);
+  });
+
   it("[pre] locks every vampire as it votes", () => {
     const { state, engine } = game("basic");
     runTrace(engine, [["Alice", "play:Disarming Presence:basic"], ...pass3]);

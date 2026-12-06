@@ -304,6 +304,25 @@ describe("Hide the Mind (100921)", () => {
     expect(state.eventLog.some((e) => e.type === "BleedAmountModified")).toBe(false);
   });
 
+  it("NEGATIVE SPACE: Concoction of Vitality's bar on the actor takes it away (0.12.26)", () => {
+    const { state, engine } = reactionGame("Telepathic Counter");
+    runTrace(engine, [
+      ["Alice", "bleed:V1"],
+      ["Alice", "pass"], ["Bob", "pass"], ["Carol", "pass"], // announce
+      ["Alice", "pass"], // state A opens with the acting seat
+      ["Bob", "play:Telepathic Counter:superior:M:bob1"],
+    ]);
+    const offered = () =>
+      engine.decision()!.options.some((o) => o.id.startsWith("play:Hide the Mind"));
+    expect(offered()).toBe(true); // the positive control
+    // "…cannot play cards requiring Disciplines until the action is
+    // complete." Until 0.12.26 the handler read Obfuscate by itself.
+    const af = state.frames.find((f) => f.kind === "action");
+    if (af?.kind !== "action") throw new Error("fixture: no action frame");
+    af.disciplineCardsBarred = ["V1"];
+    expect(offered()).toBe(false);
+  });
+
   it("does NOT offer against a reaction that requires something else", () => {
     // Deflection requires [dom], not [aus]. The gate is the Discipline
     // the pending card requires, not merely its being a reaction — so

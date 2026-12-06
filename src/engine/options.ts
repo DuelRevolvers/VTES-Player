@@ -13,6 +13,7 @@ import type {
   SeatId,
   StrikeKind,
 } from "./state.ts";
+import type { Refusal } from "./refusals.ts";
 
 /** Stable public window names — the vocabulary card handlers register
  *  against (design §2.3). */
@@ -458,6 +459,11 @@ export interface DecisionPoint {
   seat: SeatId;
   window: WindowId;
   options: LegalOption[];
+  /** Each of the deciding seat's hand cards that no option names, and
+   *  why. Derived on every `decision()`, never stored. Only the deciding
+   *  seat's own hand: a reason names card text and the public board.
+   *  docs/meialua-ideas-design.md §4.6 */
+  unplayable?: Record<CardInstanceId, Refusal>;
 }
 
 export function passOption(label = "Pass"): LegalOption {

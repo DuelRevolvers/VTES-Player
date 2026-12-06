@@ -292,11 +292,14 @@ describe("Alastor (100038)", () => {
     expect(state.eventLog.some((e) => e.type === "LibraryShuffled" && e.seat === "Alice")).toBe(true);
   });
 
-  it("a card whose halved cost cannot be paid is not offered", () => {
+  it("a card whose halved cost takes the last pool is still offered", () => {
     const { engine } = alastorGame((s) => (seatOf(s, "Alice").pool = 1));
     passTo(engine, "V1");
-    // The Eye's 1 pool would oust Alice; the Vest's halved cost is 0.
-    expect(has(engine, `${fetchKey}lib-eye`)).toBe(false);
+    // The Eye's 1 pool is Alice's last, which she may pay and be ousted
+    // (owner ruling 2026-12-05, p. 9, p. 44); the Vest's halved cost is 0.
+    // A seat cannot hold less than 1 pool and stay in, so the unaffordable
+    // case is Angel's Gift's (tests/cards/play-from-hand.test.ts).
+    expect(has(engine, `${fetchKey}lib-eye`)).toBe(true);
     expect(has(engine, `${fetchKey}lib-kv`)).toBe(true);
   });
 
@@ -431,16 +434,19 @@ describe("Eye of Hazimel (100678)", () => {
     expect(find(state, "V1").blood).toBe(1);
   });
 
-  it("…with no pool to spare there is no question: the Eye burns", () => {
+  it("…and on the last pool the question is still asked: paying it is legal and ousts", () => {
+    // Owner ruling 2026-12-05 (p. 9, p. 44): until 0.12.27 a seat on 1
+    // pool was never asked, and the Eye burned.
     const state = minionPhase("Carol", (s) => {
       equip(s, "V1", "eye", "Eye of Hazimel");
       seatOf(s, "Alice").pool = 1;
     });
     const engine = new VtesEngine(state, testRegistry);
     endTurn(engine, state);
-    expect(has(engine, "choice:Eye of Hazimel:")).toBe(false);
-    expect(find(state, "V1").attached.some((p) => p.card.id === "eye")).toBe(false);
-    expect(seatOf(state, "Alice").pool).toBe(1);
+    expect(ids(engine).sort()).toEqual([
+      "choice:Eye of Hazimel:eye:upkeep:burn",
+      "choice:Eye of Hazimel:eye:upkeep:pay",
+    ]);
   });
 });
 

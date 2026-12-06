@@ -201,6 +201,26 @@ describe("Amaranth (100043)", () => {
 });
 
 describe("Undead Persistence (102060)", () => {
+  it("NEGATIVE SPACE: the basic asks the shared gate, so a Discipline bar takes it away (0.12.26)", () => {
+    const { state, v1, m } = setup();
+    v1.strength = 3;
+    m.blood = 1;
+    m.disciplines = { for: "basic" };
+    state.seats[1]!.hand.push({ id: "up1", name: "Undead Persistence" });
+    const engine = new VtesEngine(state, testRegistry);
+    toCombat(engine, state);
+    walkToWindow(engine, "Bob", "combat.goingToTorpor");
+    const offered = () =>
+      optionIds(engine).some((id) => id.startsWith("play:Undead Persistence:basic:M"));
+    expect(offered()).toBe(true); // the positive control
+    // The frame field Concoction of Vitality writes; until 0.12.26 the
+    // basic mode read Fortitude by itself and never saw it.
+    const af = state.frames.find((f) => f.kind === "action");
+    if (af?.kind !== "action") throw new Error("fixture: no action frame");
+    af.disciplineCardsBarred = ["M"];
+    expect(offered()).toBe(false);
+  });
+
   it("keeps the vampire fighting with a press for this round, then sends it to torpor after combat", () => {
     const { state, v1, m } = setup();
     v1.strength = 3;

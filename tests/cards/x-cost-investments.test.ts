@@ -89,17 +89,17 @@ function torporM(state: GameState, engine: VtesEngine): void {
 // ---------------------------------------------------------------------------
 
 describe("Secret Horde (101707) — X pool for 2X blood", () => {
-  it("offers X from 0 to pool − 1, and no more (never oust yourself, p. 9)", () => {
+  it("offers X from 0 to all of the pool, and no more (p. 9; the last pool ousts, owner 2026-12-05)", () => {
     const state = threeSeatGame();
     masterPhase(state);
     state.seats[0]!.hand.push({ id: "sh", name: "Secret Horde" });
     const ids = optionIds(new VtesEngine(state, testRegistry)).filter((o) =>
       o.startsWith("play:Secret Horde"),
     );
-    expect(ids).toHaveLength(10);
+    expect(ids).toHaveLength(11);
     expect(ids).toContain("play:Secret Horde:-:0:sh");
-    expect(ids).toContain("play:Secret Horde:-:9:sh");
-    expect(ids).not.toContain("play:Secret Horde:-:10:sh");
+    expect(ids).toContain("play:Secret Horde:-:10:sh");
+    expect(ids).not.toContain("play:Secret Horde:-:11:sh");
   });
 
   it("X = 3 costs 3 pool and holds 6 blood; a master phase action moves 1", () => {

@@ -84,11 +84,12 @@ import {
   deckGatedIndex,
   isGehennaCard,
   isMinionCardPlay,
-  minionCardRedirects,
+  pricedCardOf,
   type DeckGatedWindow,
 } from "./handlers.ts";
 import type { DecisionPoint, LegalOption, WindowId } from "./options.ts";
 import { passOption } from "./options.ts";
+import { RefusalSink, type Refusal } from "./refusals.ts";
 import type {
   ActionFrame,
   ActionKind,
@@ -309,6 +310,12 @@ function usableRoundCredits(
   const barred = pd?.noPreventBy;
   if (!barred || barred.length === 0) return pool;
   return pool.filter((ds) => !ds.some((d) => barred.includes(d)));
+}
+
+/** A combat card, by its printed type line: the hand cards a forced or
+ *  committed strike shuts out (docs/meialua-ideas-design.md §4.6.1). */
+function isCombatCard(h: CardHandler): boolean {
+  return (h.costTypes?.(null, undefined) ?? []).includes("combat");
 }
 
 export class VtesEngine implements EngineOps {
@@ -3765,13 +3772,15 @@ export class VtesEngine implements EngineOps {
   private notPlayedTwice(rf: ReferendumFrame, options: LegalOption[]): LegalOption[] {
     const played = rf.played ?? [];
     if (played.length === 0) return options;
-    return options.filter(
+    return this.keepOptions(
+      options,
       (o) =>
         !(
           o.kind === "playCard" &&
           o.minion !== null &&
           played.some((p) => p.minion === o.minion && p.card === o.name)
         ),
+      { code: "limit", detail: "once per minion in this referendum" },
     );
   }
 
@@ -3784,12 +3793,14 @@ export class VtesEngine implements EngineOps {
    *  text wins (p. 16). docs/referendum-outcomes-design.md §7 */
   private notInBloodHunt(rf: ReferendumFrame, options: LegalOption[]): LegalOption[] {
     if (rf.variant !== "bloodHunt") return options;
-    return options.filter(
+    return this.keepOptions(
+      options,
       (o) =>
         o.kind !== "playCard" ||
         !(this.handler(o.name).costTypes?.(o.mode, o.params["variant"]) ?? []).some(
           (t) => t === "reaction" || t === "actionModifier",
         ),
+      { code: "window", detail: "blood hunt" },
     );
   }
 
@@ -4381,9 +4392,10 @@ export class VtesEngine implements EngineOps {
         },
       ];
     }
-    // Never oust yourself to cancel: the pool must survive the payment,
-    // the same gate every master's own cost uses.
-    if (getSeat(this.state, seat).pool <= p.pool) return [];
+    // The pool must cover the payment, the last of it included: that is
+    // legal and ousts the seat (p. 9, p. 44; owner ruling 2026-12-05), the
+    // same gate every master's own cost uses.
+    if (getSeat(this.state, seat).pool < p.pool) return [];
     return [
       {
         id: `cancelpay:${cp.card.id}`,
@@ -4435,10 +4447,11 @@ export class VtesEngine implements EngineOps {
         minion: ba.blocker,
       });
     }
-    // Pool: the granting Methuselah's, who must survive paying it.
+    // Pool: the granting Methuselah's. The last pool may pay it, and ousts
+    // the payer (p. 44; owner, 2026-12-05).
     if (
       grants.some((g) => g.currency === "pool" && g.payer === seat) &&
-      getSeat(this.state, seat).pool > 1
+      getSeat(this.state, seat).pool >= 1
     ) {
       out.push({
         id: `burn:intercept:${ba.blocker}:pool`,
@@ -7758,19 +7771,7 @@ export class VtesEngine implements EngineOps {
   ): { blood: number; pool: number } {
     return playCostFor(
       this.state,
-      {
-        name: handler.name,
-        bloodCost: handler.bloodCost,
-        poolCost: handler.poolCost ?? 0,
-        types: handler.costTypes?.(mode, variant) ?? [],
-        requires: handler.requiresDisciplines?.(mode, variant) ?? [],
-        requiresClans: handler.requiresClans?.() ?? [],
-        tags: handler.permanentTags ?? [],
-        ...(minionCardRedirects(handler, mode, variant) ? { redirectsBleed: true } : {}),
-        ...(handler.requiresSuperiorDiscipline?.(mode, variant)
-          ? { requiresSuperior: true }
-          : {}),
-      },
+      pricedCardOf(handler, mode, variant),
       minion,
       this.action(),
       this.combatFrame(),
@@ -7790,17 +7791,7 @@ export class VtesEngine implements EngineOps {
     mode: DisciplineLevel | null,
     variant: string | undefined,
   ): void {
-    const card = {
-      name: handler.name,
-      bloodCost: handler.bloodCost,
-      poolCost: handler.poolCost ?? 0,
-      types: handler.costTypes?.(mode, variant) ?? [],
-      requires: handler.requiresDisciplines?.(mode, variant) ?? [],
-      requiresClans: handler.requiresClans?.() ?? [],
-      tags: handler.permanentTags ?? [],
-      ...(minionCardRedirects(handler, mode, variant) ? { redirectsBleed: true } : {}),
-      ...(handler.requiresSuperiorDiscipline?.(mode, variant) ? { requiresSuperior: true } : {}),
-    };
+    const card = pricedCardOf(handler, mode, variant);
     for (const frame of [this.action(), this.combatFrame()]) {
       if (!frame) continue;
       const i = frame.playCostMods.findIndex(
@@ -11083,7 +11074,27 @@ export class VtesEngine implements EngineOps {
   // -- decision building ----------------------------------------------------
 
   decision(): DecisionPoint | null {
+    return this.decide(true);
+  }
+
+  /** Why the deciding seat's hand cards have no option, while a decision
+   *  is being built. Opened AFTER `settle()`, so the predicates that decide
+   *  whether a window opens record nothing; null everywhere else.
+   *  docs/meialua-ideas-design.md §4.6.1 */
+  private refusals: RefusalSink | null = null;
+
+  /** `choose` validates against a decision and needs no reasons. */
+  private decide(withReasons: boolean): DecisionPoint | null {
     this.settle();
+    this.refusals = withReasons ? new RefusalSink() : null;
+    try {
+      return this.decisionAfterSettle();
+    } finally {
+      this.refusals = null;
+    }
+  }
+
+  private decisionAfterSettle(): DecisionPoint | null {
     const top = this.top();
     if (!top) return null;
 
@@ -11117,10 +11128,12 @@ export class VtesEngine implements EngineOps {
           // fire. docs/boons-design.md §3
           return this.dp(seat, window, [
             passOption(),
-            ...this.handlerOptions(seat, window).filter(
+            ...this.keepOptions(
+              this.handlerOptions(seat, window),
               (o) =>
                 o.kind === "playCard" &&
                 this.registry[o.name]?.playableWhenActionWouldSucceed?.(o.mode) === true,
+              { code: "barred", detail: "Major Boon" },
             ),
           ]);
         }
@@ -11252,7 +11265,56 @@ export class VtesEngine implements EngineOps {
   }
 
   private dp(seat: SeatId, window: WindowId, options: LegalOption[]): DecisionPoint {
-    return { seq: this.state.decisionSeq, seat, window, options };
+    const dp: DecisionPoint = { seq: this.state.decisionSeq, seat, window, options };
+    const sink = this.refusals;
+    if (!sink) return dp;
+    // A hand card is named by a play, a discard or a burn-option discard;
+    // every other hand card of the deciding seat gets its reason (§4.6.1).
+    const named = new Set<string>();
+    for (const o of options) {
+      if (o.kind === "playCard" || o.kind === "discard" || o.kind === "burnOptionDiscard") {
+        named.add(o.card);
+      }
+    }
+    const unplayable: Record<string, Refusal> = {};
+    let any = false;
+    for (const c of getSeat(this.state, seat).hand) {
+      if (named.has(c.id)) continue;
+      unplayable[c.id] = sink.reasonFor(c.id);
+      any = true;
+    }
+    if (any) dp.unplayable = unplayable;
+    return dp;
+  }
+
+  /** A filter over card options at a call site: each hand card it drops
+   *  ENTIRELY gets the filter's reason, which replaces the gates' — the
+   *  gates let it through (docs/meialua-ideas-design.md §4.6.1). */
+  private keepOptions(
+    options: LegalOption[],
+    keep: (o: LegalOption) => boolean,
+    r: Refusal,
+  ): LegalOption[] {
+    const out = options.filter(keep);
+    const sink = this.refusals;
+    if (sink && out.length !== options.length) {
+      const kept = new Set(out.flatMap((o) => (o.kind === "playCard" ? [o.card] : [])));
+      for (const o of options) {
+        if (o.kind === "playCard" && !kept.has(o.card)) sink.set(o.card, r);
+      }
+    }
+    return out;
+  }
+
+  /** A site that never asks the hand: give the reason to each hand card
+   *  `which` picks, so it does not read as "not this window". */
+  private refuseHand(seat: SeatId, which: (h: CardHandler) => boolean, r: Refusal): void {
+    const sink = this.refusals;
+    if (!sink) return;
+    for (const c of getSeat(this.state, seat).hand) {
+      const h = this.registry[c.name];
+      if (h && which(h)) sink.record(c.id, r);
+    }
   }
 
   private turnDecision(tf: TurnFrame): DecisionPoint {
@@ -11297,6 +11359,13 @@ export class VtesEngine implements EngineOps {
         ]);
       }
       case "master":
+        if (tf.masterActionsLeft <= 0) {
+          this.refuseHand(
+            tf.seat,
+            (h) => (h.costTypes?.(null, undefined) ?? []).includes("master"),
+            { code: "limit", detail: "no master phase action left" },
+          );
+        }
         return this.dp(tf.seat, "turn.master", [
           passOption("End master phase"),
           // Master cards are only offered while an action remains;
@@ -11321,12 +11390,12 @@ export class VtesEngine implements EngineOps {
         // "Each Methuselah must pay an ADDITIONAL POOL to use a discard
         // phase action to discard a card" (Camarilla Threat). Asked at
         // the option gate and again where it is paid — the pair
-        // docs/play-cost-design.md §3 says must not drift. Nobody ousts
-        // themselves to discard, so the pool must SURVIVE the payment.
+        // docs/play-cost-design.md §3 says must not drift. Paying the last
+        // pool is legal and ousts the payer (p. 44; owner, 2026-12-05).
         const discardTax = this.tableStatic("discardActionPoolTax");
         if (
           (tf.discardActionsLeft ?? 1) > 0 &&
-          (discardTax === 0 || getSeat(this.state, tf.seat).pool > discardTax)
+          (discardTax === 0 || getSeat(this.state, tf.seat).pool >= discardTax)
         ) {
           for (const card of getSeat(this.state, tf.seat).hand) {
             options.push({
@@ -11565,7 +11634,8 @@ export class VtesEngine implements EngineOps {
       if (
         u.counters >= capacityOf(u.card) &&
         (this.tableStatic("influenceOutPoolTax") === 0 ||
-          seat.pool > this.tableStatic("influenceOutPoolTax"))
+          // The last pool may pay it, and ousts (owner, 2026-12-05).
+          seat.pool >= this.tableStatic("influenceOutPoolTax"))
       ) {
         options.push({
           id: `inf:out:${u.card.id}`,
@@ -11646,7 +11716,8 @@ export class VtesEngine implements EngineOps {
       // obligation too — offered to the hungry minion only.
       // docs/hunt-success-design.md §1
       const hungryIds = new Set(hungry.map((m) => m.id));
-      for (const o of this.handlerOptions(tf.seat, "turn.minion")) {
+      const cardOptions = this.handlerOptions(tf.seat, "turn.minion");
+      for (const o of cardOptions) {
         if (o.kind === "playCard" && o.minion !== null && hungryIds.has(o.minion) &&
             this.registry[o.name]?.huntAction === true) {
           options.push(o);
@@ -11663,7 +11734,16 @@ export class VtesEngine implements EngineOps {
       for (const m of hungry) {
         if (!options.some((o) => "minion" in o && o.minion === m.id)) stuck.add(m.id);
       }
-      if (options.length > 0) return options;
+      if (options.length > 0) {
+        // Every card the mandatory hunt crowds out says so (§4.6.1). Only
+        // here, where it returns: a stuck vampire falls through and the
+        // hand is asked again below.
+        this.keepOptions(cardOptions, (o) => options.includes(o), {
+          code: "actor",
+          detail: "a vampire must hunt",
+        });
+        return options;
+      }
     }
     // "If you control a LOCKED MINION, <this vampire> MUST bleed as a Ⓓ
     // action unless she must hunt" (Elen Kamjian) — the second instance of
@@ -11705,6 +11785,11 @@ export class VtesEngine implements EngineOps {
           bleed: amount,
         });
       }
+      // The hand is never asked here: each action card says why (§4.6.1).
+      this.refuseHand(tf.seat, (h) => h.isActionCard === true, {
+        code: "actor",
+        detail: "a vampire must bleed",
+      });
       return options;
     }
     for (const m of actors) {
@@ -11752,8 +11837,10 @@ export class VtesEngine implements EngineOps {
     // basic one (docs/hunt-success-design.md §5).
     const restricted = huntingRestricted(this.state);
     options.push(
-      ...this.handlerOptions(tf.seat, "turn.minion").filter(
+      ...this.keepOptions(
+        this.handlerOptions(tf.seat, "turn.minion"),
         (o) => !(restricted && o.kind === "playCard" && this.registry[o.name]?.huntAction === true),
+        { code: "barred", detail: "Restricted Vitae" },
       ),
     );
     // Actions granted by cards in play (rush design §2.5) and in-play
@@ -11847,7 +11934,14 @@ export class VtesEngine implements EngineOps {
     // every action the phase offers, whichever enumerator built it. A stuck
     // vampire "cannot perform any action" (p. 19), whichever enumerator
     // offered it one; an in-play ability is not an action and stays.
-    return options.filter((o) => this.affordsActionToll(o) && !this.stuckActs(o, stuck));
+    const affordable = this.keepOptions(options, (o) => this.affordsActionToll(o), {
+      code: "cost",
+      detail: "action toll",
+    });
+    return this.keepOptions(affordable, (o) => !this.stuckActs(o, stuck), {
+      code: "actor",
+      detail: "stuck",
+    });
   }
 
   /** Whether `o` is an ACTION by a stuck vampire (p. 19). */
@@ -11976,11 +12070,21 @@ export class VtesEngine implements EngineOps {
     // docs/out-of-turn-cancels-design.md §4
     const turnFrame = this.state.frames[0];
     const barred = turnFrame?.kind === "turn" ? (turnFrame.barredNames ?? []) : [];
+    // Each hand card's refusals go to that card (§4.6.1). A card asked
+    // with no reason recorded is `other`, so "no handler" needs no record.
+    const sink = this.refusals;
     for (const card of getSeat(this.state, seat).hand) {
+      sink?.asked(card.id);
       const handler = this.registry[card.name];
       if (!handler) continue;
-      if (barred.includes(card.name)) continue;
-      if (boonsBarred && (handler.cardKeywords?.() ?? []).includes("boon")) continue;
+      if (barred.includes(card.name)) {
+        sink?.record(card.id, { code: "barred", detail: "cannot be played again this turn" });
+        continue;
+      }
+      if (boonsBarred && (handler.cardKeywords?.() ?? []).includes("boon")) {
+        sink?.record(card.id, { code: "barred", detail: "no more boons" });
+        continue;
+      }
       // "Only one X may be played in a game" — a query over the log, not a
       // latch: nothing to reset, nothing to serialize, and no gap between
       // "played" and "called" (docs/hand-churn-design.md §4).
@@ -11990,16 +12094,23 @@ export class VtesEngine implements EngineOps {
           (ev) => ev.type === "CardPlayed" && ev.name === handler.oncePerGameName,
         )
       ) {
+        sink?.record(card.id, { code: "limit", detail: "once per game" });
         continue;
       }
+      if (sink) ctx.refuse = (r) => sink.record(card.id, r);
       // "…cannot use cards requiring Protean" (Powder of Rigidity) — on the
       // minion the option names, so a card the same seat plays with another
       // minion is untouched. docs/equip-unlocks-design.md §4
       for (const opt of handler.options(card, ctx)) {
-        if (opt.kind === "playCard" && this.bannedInCombat(opt.minion, card.name)) continue;
+        if (opt.kind === "playCard" && this.bannedInCombat(opt.minion, card.name)) {
+          sink?.record(card.id, { code: "barred" });
+          continue;
+        }
         options.push(opt);
       }
     }
+    // Stored cards are not hand cards: nothing records for them.
+    delete ctx.refuse;
     // "…can play cards from this card AS IF FROM YOUR HAND" (Gift of
     // Proteus, Mokolé Blood, Fleshforge Chamber). The same enumerator with
     // the pile swapped — which is the whole point: a stored combat card is
@@ -12041,12 +12152,16 @@ export class VtesEngine implements EngineOps {
   private notAfterModifiersClosed(ctx: PlayContext, options: LegalOption[]): LegalOption[] {
     const af = ctx.action;
     if (!af?.modifiersClosed || ctx.combat) return options;
-    return options.filter((o) => {
-      if (o.kind !== "playCard") return true;
-      const types = this.handler(o.name).costTypes?.(o.mode, o.params["variant"]) ?? [];
-      if (!types.includes("actionModifier")) return true;
-      return types.includes("reaction") && o.minion !== af.acting;
-    });
+    return this.keepOptions(
+      options,
+      (o) => {
+        if (o.kind !== "playCard") return true;
+        const types = this.handler(o.name).costTypes?.(o.mode, o.params["variant"]) ?? [];
+        if (!types.includes("actionModifier")) return true;
+        return types.includes("reaction") && o.minion !== af.acting;
+      },
+      { code: "barred", detail: "no more action modifiers" },
+    );
   }
 
   /**
@@ -12235,6 +12350,7 @@ export class VtesEngine implements EngineOps {
             strike: "dodge",
           });
           options.push(...this.abilityOptionsFor(seat, "combat.chooseStrike"));
+          this.refuseHand(seat, isCombatCard, { code: "barred", detail: "the strike is forced: dodge" });
           return this.dp(seat, "combat.chooseStrike", options);
         }
         // "This minion's INITIAL STRIKE this round WILL BE strike: hand
@@ -12250,6 +12366,10 @@ export class VtesEngine implements EngineOps {
             strike: "hand",
           });
           options.push(...this.abilityOptionsFor(seat, "combat.chooseStrike"));
+          this.refuseHand(seat, isCombatCard, {
+            code: "barred",
+            detail: "the strike is forced: hand strike",
+          });
           return this.dp(seat, "combat.chooseStrike", options);
         }
         // A used weapon maneuver commits that weapon's strike (.44
@@ -12330,6 +12450,11 @@ export class VtesEngine implements EngineOps {
             }
           }
           options.push(...this.handlerOptions(seat, "combat.chooseStrike"));
+        } else {
+          this.refuseHand(seat, isCombatCard, {
+            code: "barred",
+            detail: "the strike is committed to a weapon",
+          });
         }
         options.push(...this.abilityOptionsFor(seat, "combat.chooseStrike"));
         // WHICH OF THESE ACTUALLY REACHES. A weapon's strike arrives as an
@@ -12414,7 +12539,7 @@ export class VtesEngine implements EngineOps {
   // -- applying choices -----------------------------------------------------
 
   choose(optionId: string): void {
-    const dp = this.decision();
+    const dp = this.decide(false);
     if (!dp) throw new Error("no decision pending");
     const option = dp.options.find((o) => o.id === optionId);
     if (!option) {

@@ -209,10 +209,12 @@ describe("KRCG News Radio (101067) — helping someone else block", () => {
     expect(state.seats[2]!.permanents[0]!.locked).toBe(true);
   });
 
-  it("cannot help another Methuselah when the pool would not survive it", () => {
+  it("can help another Methuselah with its last pool, which ousts it", () => {
     const state = threeSeatGame();
     state.seats[2]!.permanents.push(loc("krcg", "KRCG News Radio"));
-    state.seats[2]!.pool = 1; // burning 1 would oust Carol
+    // Burning 1 ousts Carol, which is legal (owner ruling 2026-12-05,
+    // p. 9, p. 44). Until 0.12.27 this was refused.
+    state.seats[2]!.pool = 1;
     const engine = new VtesEngine(state, testRegistry);
     runTrace(engine, [
       ["Alice", "hunt:V1"],
@@ -221,7 +223,7 @@ describe("KRCG News Radio (101067) — helping someone else block", () => {
       ["Bob", "block:M"],
       ["Alice", "pass"], ["Bob", "pass"],
     ]);
-    expect(engine.decision()!.options.some((o) => o.id.startsWith("ability:KRCG"))).toBe(false);
+    expect(engine.decision()!.options.some((o) => o.id.startsWith("ability:KRCG"))).toBe(true);
   });
 });
 

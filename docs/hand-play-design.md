@@ -4,6 +4,9 @@
 answered all five §10 questions on December 4, 2026. §6 (combat cards)
 and §7 (unbuilt vampires) were written from those answers and wait for
 owner review, because design docs get owner review before kernel code.
+On December 5, 2026, the owner scheduled §9 steps 1 to 3 right after
+`meialua-ideas-design.md` §4.6 is finished (0.12.30), ahead of Bundle C
+wave 134. Steps 4 and 5 still wait on the review of §6 and §7.
 
 The card waves stay the way every card joins the pool. This doc adds a
 second kind of table where you can also play a card that isn't built

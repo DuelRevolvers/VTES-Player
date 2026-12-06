@@ -4,6 +4,7 @@
  *   npm run simulate                 -- 20 games, seed 1
  *   npm run simulate -- --games 200 --seed 7
  *   npm run simulate -- --games 50 --verbose
+ *   npm run simulate -- --games 200 --refusals
  *   npm run simulate:politics        -- the politics table
  *   npm run simulate -- --decks config/playtest-decks-politics.json
  *
@@ -41,6 +42,10 @@ function str(name: string): string | null {
   return process.argv[i + 1] ?? null;
 }
 const VERBOSE = process.argv.includes("--verbose");
+/** Tally why hand cards could not be played, by code and, for `other`, by
+ *  card name (docs/meialua-ideas-design.md §4.6 point 5). Counted once per
+ *  card per decision: how often a player would see that reason. */
+const REFUSALS = process.argv.includes("--refusals");
 
 async function main() {
   const games = arg("games", 20);
@@ -79,8 +84,27 @@ async function main() {
       `table: ${path.basename(cfgPath)}`,
   );
 
+  const byCode = new Map<string, number>();
+  const otherByName = new Map<string, number>();
+  const bump = (m: Map<string, number>, k: string): void => {
+    m.set(k, (m.get(k) ?? 0) + 1);
+  };
+
   const started = Date.now();
   const summary = runBatch({
+    ...(REFUSALS
+      ? {
+          onDecision: (dp, state) => {
+            const hand = state.seats.find((s) => s.id === dp.seat)?.hand ?? [];
+            for (const [id, r] of Object.entries(dp.unplayable ?? {})) {
+              bump(byCode, r.code);
+              if (r.code !== "other") continue;
+              const name = hand.find((c) => c.id === id)?.name ?? id;
+              bump(otherByName, r.detail ? `${name} (${r.detail})` : name);
+            }
+          },
+        }
+      : {}),
     games,
     seed,
     registry,
@@ -113,6 +137,19 @@ async function main() {
   console.log(formatSummary(summary));
   console.log();
   console.log(`${secs.toFixed(1)}s  (${(summary.games / secs).toFixed(1)} games/sec)`);
+
+  if (REFUSALS) {
+    const total = [...byCode.values()].reduce((a, b) => a + b, 0);
+    const rows = (m: Map<string, number>, limit: number): string[] =>
+      [...m.entries()]
+        .sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))
+        .slice(0, limit)
+        .map(([k, n]) => `  ${String(n).padStart(8)}  ${((100 * n) / Math.max(total, 1)).toFixed(1).padStart(5)}%  ${k}`);
+    console.log(`\nrefusals by code (${total} hand cards across all decisions):`);
+    console.log(rows(byCode, 99).join("\n"));
+    console.log(`\n"other" by card (top 60 of ${otherByName.size}):`);
+    console.log(rows(otherByName, 60).join("\n"));
+  }
 
   // A run with errors is a failing run: the point of the harness is to
   // find them, so exit non-zero for CI.

@@ -302,4 +302,26 @@ describe("stand-in card IDs on the wire", () => {
     }
     expect(seen).toBeGreaterThan(100);
   });
+
+  it("9. keys a seat's unplayable cards by the stand-ins of its own hand", async () => {
+    // `unplayable` is keyed BY card ID, so the rewrite must reach object
+    // keys, not only values (docs/meialua-ideas-design.md §4.6 point 4).
+    const t = await table();
+    const re = idPattern(t.real);
+    let keyed = 0;
+    await play(t, 200, () => {
+      for (const seat of REMOTE) {
+        const mine = t.peers[seat]!.decision();
+        if (!mine?.unplayable || mine.seat !== seat) continue;
+        const hand = new Set(seatOf(t.peers[seat]!.view(), seat).hand.map((c) => c.id));
+        for (const k of Object.keys(mine.unplayable)) {
+          expect(re.exec(k)?.[0], `${seat} was sent a real ID as a key`).toBeUndefined();
+          expect(hand.has(k), `${seat}'s unplayable ${k} is not in its hand`).toBe(true);
+          keyed += 1;
+        }
+      }
+    });
+    // A check over no keys proves nothing.
+    expect(keyed).toBeGreaterThan(0);
+  });
 });

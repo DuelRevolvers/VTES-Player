@@ -6,6 +6,8 @@
  */
 
 import type { WindowId, LegalOption, PlayEffect } from "./options.ts";
+import type { PricedCard } from "./derived.ts";
+import type { Refusal } from "./refusals.ts";
 import type {
   ActionFrame,
   ActionId,
@@ -89,6 +91,11 @@ export interface PlayContext {
    *  gate and the resolution cannot disagree. Present while a combat is
    *  underway. docs/commons-design.md §4.1 */
   aggravatedStrikeDamage?: (from: "acting" | "opposing") => number;
+  /** Why a gate dropped a minion, mode or target of THIS hand card. Set by
+   *  the engine only while it builds a decision for the card's own seat;
+   *  absent everywhere else, so a gate calls it and then drops exactly as
+   *  it did before. docs/meialua-ideas-design.md §4.6.1 */
+  refuse?: (r: Refusal) => void;
 }
 
 /** What a handler may do when resolving. emit() is the only mutation
@@ -2215,6 +2222,28 @@ export function minionCardRedirects(
 ): boolean {
   if (handler.isMasterCard || handler.isEventCard) return false;
   return handler.redirectsBleed?.(mode, variant) === true;
+}
+
+/** What `playCostFor` is asked about a handler's card: the one assembly for
+ *  the engine's payment (`priceOf`), its one-shot spend, and a hand-written
+ *  handler's own affordability gate, so the gate and the payment cannot
+ *  price the same play differently. docs/meialua-ideas-design.md §4.6.1 */
+export function pricedCardOf(
+  handler: CardHandler,
+  mode: DisciplineLevel | null,
+  variant: string | undefined,
+): PricedCard {
+  return {
+    name: handler.name,
+    bloodCost: handler.bloodCost,
+    poolCost: handler.poolCost ?? 0,
+    types: handler.costTypes?.(mode, variant) ?? [],
+    requires: handler.requiresDisciplines?.(mode, variant) ?? [],
+    requiresClans: handler.requiresClans?.() ?? [],
+    tags: handler.permanentTags ?? [],
+    ...(minionCardRedirects(handler, mode, variant) ? { redirectsBleed: true } : {}),
+    ...(handler.requiresSuperiorDiscipline?.(mode, variant) ? { requiresSuperior: true } : {}),
+  };
 }
 
 /** A Gehenna card: the one spelling of the question, read where a Gehenna

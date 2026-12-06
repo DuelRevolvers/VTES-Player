@@ -78,6 +78,23 @@ describe("Special Report (101841)", () => {
     expect(inCombat(state)).toBe(true);
   });
 
+  it("the last pool may buy the intercept (p. 44; owner, 2026-12-05)", () => {
+    const state = threeSeatGame();
+    state.seats[1]!.minions[0]!.locked = true; // W
+    state.seats[1]!.hand.push({ id: "sr", name: "Special Report" });
+    const engine = new VtesEngine(state, testRegistry);
+    runTrace(engine, [
+      ["Alice", "hunt:V1"], ["Alice", "pass"], ["Bob", "pass"], ["Carol", "pass"], ["Alice", "pass"],
+      ["Bob", "play:Special Report:-:W"], ["Alice", "pass"], ["Bob", "pass"], ["Carol", "pass"],
+      ["Alice", "pass"],
+    ]);
+    // Before 0.12.28 this gate read `pool > 1`, so 1 pool hid the option.
+    state.seats[1]!.pool = 1;
+    expect(ids(engine)).toContain("burn:intercept:W:pool");
+    runTrace(engine, [["Bob", "burn:intercept:W:pool"]]);
+    expect(state.seats[1]!.pool).toBe(0);
+  });
+
   it("names the vampire already attempting to block; then only the pool is new", () => {
     const state = threeSeatGame();
     state.seats[1]!.hand.push({ id: "sr", name: "Special Report" });

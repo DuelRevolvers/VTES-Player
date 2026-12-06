@@ -16,6 +16,7 @@ import type { Agent } from "../engine/agent.ts";
 import { redactFor, viewFor } from "../engine/agent.ts";
 import { VtesEngine } from "../engine/engine.ts";
 import type { HandlerRegistry } from "../engine/handlers.ts";
+import type { DecisionPoint } from "../engine/options.ts";
 import type { GameState, SeatId } from "../engine/state.ts";
 
 export interface GameResult {
@@ -50,6 +51,9 @@ export interface BatchOptions {
   maxDecisions?: number;
   /** Called after each game, for progress reporting. */
   onGame?: (r: GameResult, index: number) => void;
+  /** Called with each decision before its agent answers, for a tally
+   *  (`npm run simulate -- --refusals`). Reads; never changes the game. */
+  onDecision?: (dp: DecisionPoint, state: GameState) => void;
 }
 
 export interface BatchSummary {
@@ -74,6 +78,7 @@ export function runGame(
   agents: Record<SeatId, Agent>,
   registry: HandlerRegistry,
   maxDecisions = 20000,
+  onDecision?: (dp: DecisionPoint, state: GameState) => void,
 ): GameResult {
   const engine = new VtesEngine(state, registry);
   let decisions = 0;
@@ -86,6 +91,7 @@ export function runGame(
         error = `exceeded ${maxDecisions} decisions`;
         break;
       }
+      onDecision?.(dp, engine.state);
       const agent = agents[dp.seat];
       if (!agent) throw new Error(`no agent for seat ${dp.seat}`);
       // The agent sees the MASKED view, never the state. This is the one
@@ -140,6 +146,7 @@ export function runBatch(opts: BatchOptions): BatchSummary {
       opts.agents(seed),
       opts.registry,
       opts.maxDecisions,
+      opts.onDecision,
     );
     results.push(r);
     opts.onGame?.(r, i);
