@@ -335,6 +335,8 @@ const CRUSADES: CardSpec[] = (
     // ANTITRIBU clan or Lucita, which it still does not.
     [100455, "Berlin", "Lasombra"],
     [100463, "Istanbul", "Tzimisce"],
+    // Bundle C wave 136: Brujah antitribu opened 0.11.99.
+    [100471, "Rome", "Brujah antitribu"],
   ] as Array<[number, string, string?]>
 ).map(([id, city, clan]) => crusade(id, city, clan));
 
@@ -18871,6 +18873,28 @@ export const cardSpecs: CardSpec[] = [
       },
     ],
   },
+  {
+    // "Requires a titled vampire. Choose one or more Methuselahs.
+    //  Successful referendum means each chosen Methuselah chooses up to
+    //  three library cards in their ash heap and shuffles them into their
+    //  library. Remove this card from the game, even if the action or the
+    //  referendum fails or is canceled." Bundle C wave 136
+    //  (docs/brujah-antitribu-design.md §8).
+    krcgId: 101590,
+    name: "Reinforcements",
+    cardType: "politicalAction",
+    bloodCost: 0,
+    requiresTitled: true,
+    removedFromGameAfterPlay: true,
+    usable: [],
+    modes: [
+      {
+        level: "basic",
+        discipline: null,
+        effects: [{ kind: "refAshHeapToLibrary", upTo: 3 }],
+      },
+    ],
+  },
   // --- Referendums that become a TABLE RULE
   //     (docs/table-referendums-design.md) ---
   {
@@ -22052,6 +22076,24 @@ export const cryptSpecs: CardSpec[] = [
   }),
   // "Sabbat: +1 strength."
   flatCrypt(201187, "Richter, The Templar of Du Mont (G2)", { strength: 1 }),
+  // Bundle C, wave 136 (docs/brujah-antitribu-design.md §8).
+  // "Sabbat Archbishop of Washington, D.C.: When a referendum Armin calls
+  //  passes, you gain 1 pool after resolving the referendum." The pool is
+  //  the bespoke `arminBrenner`, on Guru's hook.
+  flatCrypt(200138, "Armin Brenner (G4)", {}),
+  // "Sabbat bishop: If Sela becomes an archbishop, each ready bishop
+  //  controlled by your prey burns 1 blood. +1 bleed." The burn is the
+  //  bespoke `sela`, on `onTitleGained`.
+  flatCrypt(201259, "Sela (G2)", { bleed: 1 }),
+  // "Sabbat: Sarah gets -1 stealth during actions directed at a Methuselah
+  //  who controls a ready bishop or archbishop."
+  condCrypt(201237, "Sarah Brando (G2)", [
+    { stealth: -1, controller: { targetControlsReadyTitle: ["bishop", "archbishop"] } },
+  ]),
+  // "Sabbat: If Rigby attempts to block a Sabbat vampire and fails, and any
+  //  of your predator's bishops are not at full capacity, move 1 blood from
+  //  Rigby to one of those bishops." The bespoke `rigby`, on `onBlockFailed`.
+  flatCrypt(201190, "Rigby, Crusade Vanguard (G2)", {}),
 ];
 
 /** A crypt card whose whole ability is unconditional statics. */
@@ -30082,6 +30124,129 @@ const marcelDeBreau: CardHandler = (() => {
   };
 })();
 
+/** A crypt spec's compiled handler — `cryptSpecs`, which `specByName` does
+ *  not search. */
+function compileCrypt(name: string): CardHandler {
+  const spec = cryptSpecs.find((s) => s.name === name);
+  if (!spec) throw new Error(`no crypt spec named ${name}`);
+  return compileSpec(spec);
+}
+
+/**
+ * Armin Brenner (200138) — "When a referendum Armin calls passes, you gain
+ * 1 pool after resolving the referendum." After the effects, including any
+ * oust [LSJ 20090115-2], which is where `onReferendumPassed` fires (Guru).
+ * "You" is Armin's controller. docs/brujah-antitribu-design.md §8
+ */
+const arminBrenner: CardHandler = (() => {
+  const base = compileCrypt("Armin Brenner (G4)");
+  return {
+    ...base,
+    onReferendumPassed(entry, owner, info, ops) {
+      base.onReferendumPassed?.(entry, owner, info, ops);
+      if (owner.minion === null || info.callingMinion !== owner.minion) return;
+      const armin = findMinion(ops.state, owner.minion);
+      if (!armin) return;
+      const you = getSeat(ops.state, armin.controller);
+      if (you.ousted) return;
+      ops.emit({ type: "PoolGained", seat: you.id, amount: 1 });
+    },
+  };
+})();
+
+/**
+ * Sela (201259) — "If Sela becomes an archbishop, each ready bishop
+ * controlled by your prey burns 1 blood." Each time she gains an
+ * archbishop title she did not hold, even one contested at once; a title
+ * RESTORED as a contest ends is not a new one (owner, 2026-12-06).
+ * docs/brujah-antitribu-design.md §8
+ */
+const sela: CardHandler = (() => {
+  const base = compileCrypt("Sela (G2)");
+  return {
+    ...base,
+    onTitleGained(entry, owner, info, ops) {
+      base.onTitleGained?.(entry, owner, info, ops);
+      if (owner.minion === null || info.minion !== owner.minion) return;
+      if (info.title !== "archbishop" || info.before === "archbishop" || info.restored) return;
+      const me = findMinion(ops.state, owner.minion);
+      if (!me) return;
+      const prey = getSeat(ops.state, preyOf(ops.state, me.controller));
+      if (prey.id === me.controller) return;
+      for (const m of [...prey.minions]) {
+        if (m.title !== "bishop" || !isReady(m) || m.blood <= 0) continue;
+        ops.emit({ type: "BloodBurned", minion: m.id, amount: 1 });
+      }
+    },
+  };
+})();
+
+/** The predator's bishops below full capacity Rigby may feed. A bishop in
+ *  torpor counts: the card does not say ready. */
+function rigbyBishops(state: GameState, rigbySeat: SeatId): MinionState[] {
+  const pred = predatorOf(state, rigbySeat);
+  if (pred === rigbySeat) return [];
+  return getSeat(state, pred).minions.filter(
+    (m) => m.kind === "vampire" && m.title === "bishop" && m.blood < capacityOf(m),
+  );
+}
+
+/**
+ * Rigby, Crusade Vanguard (201190) — "If Rigby attempts to block a Sabbat
+ * vampire and fails, and any of your predator's bishops are not at full
+ * capacity, move 1 blood from Rigby to one of those bishops." One bishop
+ * takes it at once; two or more raise a choice for Rigby's controller.
+ * docs/brujah-antitribu-design.md §8
+ */
+const rigby: CardHandler = (() => {
+  const base = compileCrypt("Rigby, Crusade Vanguard (G2)");
+  const move = (ops: EngineOps, from: MinionId, to: MinionId): void => {
+    ops.emit({ type: "BloodBurned", minion: from, amount: 1 });
+    ops.emit({ type: "BloodGained", minion: to, amount: 1 });
+  };
+  return {
+    ...base,
+    onBlockFailed(entry, owner, info, ops) {
+      base.onBlockFailed?.(entry, owner, info, ops);
+      if (owner.minion === null || info.blocker !== owner.minion) return;
+      const me = findMinion(ops.state, owner.minion);
+      const actor = findMinion(ops.state, info.acting);
+      if (!me || me.blood <= 0) return;
+      if (!actor || actor.kind !== "vampire" || actor.sect !== "sabbat") return;
+      const bishops = rigbyBishops(ops.state, me.controller);
+      if (bishops.length === 0) return;
+      if (bishops.length === 1) {
+        move(ops, me.id, bishops[0]!.id);
+        return;
+      }
+      ops.raiseChoice({
+        seat: me.controller,
+        cardName: this.name,
+        cardId: entry.card.id,
+        key: "bishop",
+        params: { rigby: me.id },
+        optional: false,
+      });
+    },
+    choiceOptions(frame, state) {
+      const me = findMinion(state, frame.params["rigby"] ?? "");
+      if (!me) return [];
+      return rigbyBishops(state, me.controller).map((m) => ({
+        id: `choice:${this.name}:${frame.cardId}:bishop:${m.id}`,
+        kind: "answerChoice" as const,
+        label: `${this.name}: move 1 blood to ${m.name}`,
+        params: { minion: m.id },
+      }));
+    },
+    applyChoice(frame, choice, ops) {
+      const me = findMinion(ops.state, frame.params["rigby"] ?? "");
+      const to = choice.params["minion"] ?? "";
+      if (!me || me.blood <= 0 || !findMinion(ops.state, to)) return;
+      move(ops, me.id, to);
+    },
+  };
+})();
+
 /** Find any card in play by instance id — seat-level or attached. */
 function findEntryById(state: GameState, cardId: string): PermanentInPlay | null {
   for (const s of state.seats) {
@@ -30944,6 +31109,9 @@ export function buildHandlerRegistry(): HandlerRegistry {
     bounty,
     swissCut,
     marcelDeBreau,
+    arminBrenner,
+    sela,
+    rigby,
   ]) {
     registry[bespoke.name] = bespoke;
   }

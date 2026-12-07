@@ -731,6 +731,10 @@ export interface ConditionalStatic {
      *  torpor. Osvaldo's wording has no "ready", so his stays the wider
      *  set; a minion in torpor is still controlled. */
     targetControlsReadyClan?: string[];
+    /** "…during actions directed at a Methuselah who controls a READY
+     *  bishop or archbishop" (Sarah Brando) — the same target-seat read,
+     *  on the minion's TITLE. docs/brujah-antitribu-design.md §8.3 */
+    targetControlsReadyTitle?: VampireTitle[];
   };
 }
 
@@ -2038,7 +2042,16 @@ export type GameEvent =
    *  what makes the title contestable: `titleContestKey` keys prince,
    *  baron and archbishop on the city alone, so a granted title without
    *  one answers null and contests with nothing (p. 39, p. 41). */
-  | { type: "TitleGranted"; minion: MinionId; title: VampireTitle; city?: string }
+  | {
+      type: "TitleGranted";
+      minion: MinionId;
+      title: VampireTitle;
+      city?: string;
+      /** The title comes back with a card whose contest ended (p. 17) —
+       *  not a new title, so "if Sela BECOMES an archbishop" does not fire
+       *  a second time for one Crusade. docs/brujah-antitribu-design.md §8 */
+      restored?: true;
+    }
   /** The card that carried a title left play (docs/granted-rush-design.md
    *  §7) — a title held by a card does not outlive it. */
   | { type: "TitleLost"; minion: MinionId }

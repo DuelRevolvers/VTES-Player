@@ -187,6 +187,11 @@ function fourSeatGame(seed: number): GameState {
     "Stunt Cycle",
     "Decapitate",
     "Starshell Grenade Launcher",
+    // Bundle C, wave 136 (§8): a Crusade whose rider names the roster's
+    // Brujah antitribu, and a referendum removed from the game on any
+    // outcome whose answer is one card at a time from the ash heap.
+    "Crusade: Rome",
+    "Reinforcements",
     // Wave D3 (docs/data-cards-plan.md §7.2): the union-filter master and
     // the chosen-Discipline trifle.
     "Abombwe",
@@ -1755,6 +1760,13 @@ function fourSeatGame(seed: number): GameState {
             ["w21", "Bronwen (G2)", { cel: "superior" as const, pot: "superior" as const }],
             ["w22", "Hektor (G4)", { cel: "superior" as const, pot: "superior" as const }],
             ["w23", "Richter, The Templar of Du Mont (G2)", { cel: "superior" as const, pot: "superior" as const }],
+            // Bundle C, wave 136: a pool payout after a referendum, a
+            // title-gained burn, a stealth read off the target's bishops,
+            // and a failed-block blood move. Printed clan and titles.
+            ["w24", "Armin Brenner (G4)", { cel: "superior" as const, pot: "superior" as const, pre: "superior" as const }],
+            ["w25", "Sela (G2)", { cel: "basic" as const, pot: "superior" as const, pre: "superior" as const }],
+            ["w26", "Sarah Brando (G2)", { cel: "superior" as const }],
+            ["w27", "Rigby, Crusade Vanguard (G2)", { cel: "superior" as const, pot: "basic" as const, pre: "superior" as const }],
           ] as const
         ).map(([suffix, crypt, disciplines]) => {
           const m = makeMinion(`${id}${suffix}`, id, {
@@ -1766,7 +1778,11 @@ function fourSeatGame(seed: number): GameState {
             // Ayelea's printed title, so Hand Intervention (a titled Sabbat
             // vampire) has a caller.
             ...(crypt === "Ayelea, The Manipulator (G2)" ? { title: "cardinal" as const } : {}),
-            ...((["w17", "w18", "w19", "w20", "w21", "w22", "w23"] as string[]).includes(suffix)
+            ...(crypt === "Armin Brenner (G4)"
+              ? { title: "archbishop" as const, titleCity: "Washington, D.C." }
+              : {}),
+            ...(crypt === "Sela (G2)" ? { title: "bishop" as const } : {}),
+            ...((["w17", "w18", "w19", "w20", "w21", "w22", "w23", "w24", "w25", "w26", "w27"] as string[]).includes(suffix)
               ? { clan: "Brujah antitribu" as const }
               : {}),
           });

@@ -1,5 +1,5 @@
 {
- "fetchedAt": "2026-12-07T04:08:02.178Z",
+ "fetchedAt": "2026-12-07T04:40:08.230Z",
  "pool": [
   "Fifth Edition",
   "Fifth Edition (Anarch)",
@@ -4333,6 +4333,28 @@
     "sets": [
      "Sabbat",
      "Sabbat War",
+     "Third Edition"
+    ]
+   },
+   "supported": true
+  },
+  "100471": {
+   "card": {
+    "kind": "library",
+    "id": 100471,
+    "name": "Crusade: Rome",
+    "types": [
+     "Political Action"
+    ],
+    "clans": [],
+    "disciplines": [],
+    "poolCost": null,
+    "bloodCost": null,
+    "cardText": "Requires a Sabbat vampire. Title.\nIf this referendum is successful, put this card on the acting vampire to represent the unique Sabbat title of Archbishop of Rome. This could lead to a contested title. If this vampire is Brujah antitribu, he or she unlocks during your next discard phase.",
+    "burnOption": false,
+    "image": "https://static.krcg.org/card/crusaderome.jpg",
+    "sets": [
+     "Black Hand",
      "Third Edition"
     ]
    },
@@ -14682,6 +14704,29 @@
    },
    "supported": true
   },
+  "101590": {
+   "card": {
+    "kind": "library",
+    "id": 101590,
+    "name": "Reinforcements",
+    "types": [
+     "Political Action"
+    ],
+    "clans": [],
+    "disciplines": [],
+    "poolCost": null,
+    "bloodCost": null,
+    "cardText": "Requires a titled vampire.\nChoose one or more Methuselahs. Successful referendum means each chosen Methuselah chooses up to three library cards in their ash heap and shuffles them into their library. Remove this card from the game, even if the action or the referendum fails or is canceled.",
+    "burnOption": false,
+    "image": "https://static.krcg.org/card/reinforcements.jpg",
+    "sets": [
+     "Final Nights",
+     "Third Edition",
+     "Thirtieth Anniversary"
+    ]
+   },
+   "supported": true
+  },
   "101591": {
    "card": {
     "kind": "library",
@@ -23535,6 +23580,31 @@
    },
    "supported": true
   },
+  "200138": {
+   "card": {
+    "kind": "crypt",
+    "id": 200138,
+    "name": "Armin Brenner (G4)",
+    "clan": "Brujah antitribu",
+    "capacity": 10,
+    "group": 4,
+    "disciplines": {
+     "Ani": "basic",
+     "Obf": "basic",
+     "Cel": "superior",
+     "For": "superior",
+     "Pot": "superior",
+     "Pre": "superior"
+    },
+    "cardText": "Sabbat Archbishop of Washington, D.C.: When a referendum Armin calls passes, you gain 1 pool after resolving the referendum.",
+    "advanced": false,
+    "image": "https://static.krcg.org/card/arminbrennerg4.jpg",
+    "sets": [
+     "Third Edition"
+    ]
+   },
+   "supported": true
+  },
   "200151": {
    "card": {
     "kind": "crypt",
@@ -25267,6 +25337,30 @@
    },
    "supported": true
   },
+  "201190": {
+   "card": {
+    "kind": "crypt",
+    "id": 201190,
+    "name": "Rigby, Crusade Vanguard (G2)",
+    "clan": "Brujah antitribu",
+    "capacity": 5,
+    "group": 2,
+    "disciplines": {
+     "Aus": "basic",
+     "Pot": "basic",
+     "Cel": "superior",
+     "Pre": "superior"
+    },
+    "cardText": "Sabbat: If Rigby attempts to block a Sabbat vampire and fails, and any of your predator's bishops are not at full capacity, move 1 blood from Rigby to one of those bishops.",
+    "advanced": false,
+    "image": "https://static.krcg.org/card/rigbycrusadevanguardg2.jpg",
+    "sets": [
+     "Sabbat",
+     "Sabbat War"
+    ]
+   },
+   "supported": true
+  },
   "201193": {
    "card": {
     "kind": "crypt",
@@ -25384,6 +25478,27 @@
    },
    "supported": true
   },
+  "201237": {
+   "card": {
+    "kind": "crypt",
+    "id": 201237,
+    "name": "Sarah Brando (G2)",
+    "clan": "Brujah antitribu",
+    "capacity": 3,
+    "group": 2,
+    "disciplines": {
+     "Cel": "superior"
+    },
+    "cardText": "Sabbat: Sarah gets -1 stealth during actions directed at a Methuselah who controls a ready bishop or archbishop.",
+    "advanced": false,
+    "image": "https://static.krcg.org/card/sarahbrandog2.jpg",
+    "sets": [
+     "Sabbat",
+     "Sabbat War"
+    ]
+   },
+   "supported": true
+  },
   "201254": {
    "card": {
     "kind": "crypt",
@@ -25404,6 +25519,30 @@
     ]
    },
    "supported": false
+  },
+  "201259": {
+   "card": {
+    "kind": "crypt",
+    "id": 201259,
+    "name": "Sela (G2)",
+    "clan": "Brujah antitribu",
+    "capacity": 6,
+    "group": 2,
+    "disciplines": {
+     "Cel": "basic",
+     "Obt": "basic",
+     "Pot": "superior",
+     "Pre": "superior"
+    },
+    "cardText": "Sabbat bishop: If Sela becomes an archbishop, each ready bishop controlled by your prey burns 1 blood. +1 bleed.",
+    "advanced": false,
+    "image": "https://static.krcg.org/card/selag2.jpg",
+    "sets": [
+     "Sabbat",
+     "Sabbat War"
+    ]
+   },
+   "supported": true
   },
   "201261": {
    "card": {
@@ -36363,6 +36502,124 @@
     },
     {
      "id": 201222,
+     "copies": 1
+    }
+   ]
+  },
+  {
+   "set": "Third Edition",
+   "name": "Starter Kit Brujah antitribu",
+   "cards": [
+    {
+     "id": 100020,
+     "copies": 2
+    },
+    {
+     "id": 100049,
+     "copies": 1
+    },
+    {
+     "id": 100157,
+     "copies": 2
+    },
+    {
+     "id": 100199,
+     "copies": 2
+    },
+    {
+     "id": 100251,
+     "copies": 2
+    },
+    {
+     "id": 100312,
+     "copies": 1
+    },
+    {
+     "id": 100410,
+     "copies": 2
+    },
+    {
+     "id": 100557,
+     "copies": 1
+    },
+    {
+     "id": 100744,
+     "copies": 4
+    },
+    {
+     "id": 100971,
+     "copies": 2
+    },
+    {
+     "id": 101008,
+     "copies": 3
+    },
+    {
+     "id": 101056,
+     "copies": 4
+    },
+    {
+     "id": 101081,
+     "copies": 1
+    },
+    {
+     "id": 101288,
+     "copies": 2
+    },
+    {
+     "id": 101321,
+     "copies": 2
+    },
+    {
+     "id": 101424,
+     "copies": 1
+    },
+    {
+     "id": 101667,
+     "copies": 1
+    },
+    {
+     "id": 101707,
+     "copies": 1
+    },
+    {
+     "id": 101888,
+     "copies": 2
+    },
+    {
+     "id": 101993,
+     "copies": 2
+    },
+    {
+     "id": 102061,
+     "copies": 4
+    },
+    {
+     "id": 102131,
+     "copies": 2
+    },
+    {
+     "id": 200046,
+     "copies": 1
+    },
+    {
+     "id": 200138,
+     "copies": 1
+    },
+    {
+     "id": 200458,
+     "copies": 1
+    },
+    {
+     "id": 200584,
+     "copies": 1
+    },
+    {
+     "id": 201300,
+     "copies": 1
+    },
+    {
+     "id": 201417,
      "copies": 1
     }
    ]

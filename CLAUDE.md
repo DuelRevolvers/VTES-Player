@@ -144,7 +144,7 @@ ever `.click()`s a button already on screen. The menu's Profile button is
 now **Settings** (tabs Profile / Bots / Controls); the table's Settings
 dialog has General / Controls.
 
-**Green baseline: 365 test files, 4414 tests**, with `npm run typecheck`,
+**Green baseline: 366 test files, 4438 tests**, with `npm run typecheck`,
 `vite build` and `npm run simulate` all clean. If a fresh session sees
 fewer, something regressed.
 
@@ -335,8 +335,8 @@ CATALOGUE by data-zoomid, bound once in the constructor (see §16).
 then the rest of Bundle C, then Bundle F (Malkavian), then D and E.**
 D2 (0.12.01), D1 (0.12.02), the Chimerstry and Necromancy masters
 (0.12.03), Bundle C wave 134 (0.12.04), Abombwe and Agent of Power
-(D3, 0.12.05) and Bundle C wave 135 (0.12.07) are built; next is Bundle C
-wave 136.
+(D3, 0.12.05) and Bundle C waves 135 (0.12.07) and 136 (0.12.09) are
+built; next is Bundle C wave 137.
 
 3. **AI.** Weight-tweaking is exhausted, demonstrably
    (`docs/richer-options-design.md` §5–§8). A search agent exists, is
@@ -1148,7 +1148,12 @@ union), `attachSelfToActor`, `ifBledForMoreThanTwo`,
 `cancelBloodHuntOn`; wave 135 built 0.12.07: `strikeDamage` riders
 `preventOpposing` and `celerityEscape` (`prevent:escape`), and an aura
 on a vampire's own card now reaches the table — `cryptEntry` carries
-`aura` and `bleedAuraAgainst` walks attached cards).
+`aura` and `bleedAuraAgainst` walks attached cards; wave 136 built
+0.12.09: `onTitleGained` (fired from `emit`, `restored` titles skipped)
+and `onBlockFailed` hooks, `targetControlsReadyTitle`,
+`refAshHeapToLibrary`, and `removedFromGameAfterPlay`, one check on
+`CardBurned` in `emit` plus the cancel branch; the Starter Kit Brujah
+antitribu reached 100% and joined the chooser).
 
 **Politics:** table-pool-swings, justicars, table-referendums,
 referendum-blood, referendum-riders, crusades, fee-stake,

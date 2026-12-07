@@ -621,6 +621,19 @@ export class VtesEngine implements EngineOps {
     // proves pool conservation by replaying the log, and a logged gain
     // that never landed would make the replay disagree with the table.
     if (ev.type === "PoolGained" && this.poolGainBarred(ev.seat)) return;
+    // "Remove this card from the game, even if the action or the
+    // referendum fails or is canceled" (Reinforcements). `CardBurned` files
+    // a card that is NOT in play — a played card on every outcome but a
+    // cancel, which the cancel branch handles — so one check here covers
+    // every burn site. docs/brujah-antitribu-design.md §8.3
+    if (
+      ev.type === "CardBurned" &&
+      ev.seat !== undefined &&
+      this.registry[ev.name]?.removedFromGameAfterPlay
+    ) {
+      this.emit({ type: "CardRemovedFromGame", seat: ev.seat, cardId: ev.cardId, name: ev.name });
+      return;
+    }
     // "Do not replace until <condition>" comes due BEFORE the event is
     // applied: "until your prey is ousted" has to read the seating ring
     // as it was when the oust happened.
@@ -637,15 +650,39 @@ export class VtesEngine implements EngineOps {
       if (lost > 0) aftermath.lost[ev.seat] = (aftermath.lost[ev.seat] ?? 0) + lost;
     }
     const sizesBefore = HAND_SIZE_EVENTS.has(ev.type) ? this.handSizesBefore(ev) : null;
+    // "If Sela BECOMES an archbishop": the title held before the grant,
+    // read here because every `TitleGranted` passes through this point.
+    const titleBefore =
+      ev.type === "TitleGranted" ? (findMinion(this.state, ev.minion)?.title ?? null) : null;
     this.state.eventLog.push(ev);
     this.applyToEntities(ev);
     this.applyToFrames(ev);
     if (sizesBefore) this.reconcileHandSizes(sizesBefore);
+    if (ev.type === "TitleGranted") this.fireTitleGained(ev, titleBefore);
     // A withdrawal in progress is broken by losing blood or pool, or by a
     // minion entering combat (p. 38). Checked at the one point every event
     // passes through, so no future emit site can forget it.
     this.checkWithdrawal(ev);
     this.burnBarredCards(ev);
+  }
+
+  /** A minion gained a title (Sela). Every card in play is asked, so a
+   *  crypt ability is reached as well as a card on the minion.
+   *  docs/brujah-antitribu-design.md §8.3 */
+  private fireTitleGained(
+    ev: Extract<GameEvent, { type: "TitleGranted" }>,
+    before: MinionState["title"],
+  ): void {
+    if (!findMinion(this.state, ev.minion)) return;
+    const info = {
+      minion: ev.minion,
+      title: ev.title,
+      before,
+      restored: ev.restored === true,
+    };
+    for (const { entry, owner } of this.allEntries()) {
+      this.registry[entry.card.name]?.onTitleGained?.(entry, owner, info, this);
+    }
   }
 
   /** "The bearer cannot have … cards requiring Malkavian, Malkavian
@@ -1250,7 +1287,12 @@ export class VtesEngine implements EngineOps {
             // again, so it grants what it granted before (p. 17, "the
             // card is turned face up, ending the contest").
             if (held.title !== undefined) {
-              this.emit({ type: "TitleGranted", minion: bearer.id, title: held.title });
+              this.emit({
+                type: "TitleGranted",
+                minion: bearer.id,
+                title: held.title,
+                restored: true,
+              });
             }
           } else {
             // The bearer is gone, so an attached card has nowhere to
@@ -1602,6 +1644,14 @@ export class VtesEngine implements EngineOps {
       const af = this.action();
       if (af && af.lockFailedBlockers && af.actionId === ev.actionId) {
         (af.failedBlockersToLock ??= []).push(ev.blocker);
+      }
+      // "If Rigby attempts to block … and fails" — asked here for the
+      // same reason: all three failure sites pass through this point.
+      if (af && af.actionId === ev.actionId) {
+        const info = { actionId: ev.actionId, blocker: ev.blocker, acting: af.acting };
+        for (const { entry, owner } of this.allEntries()) {
+          this.registry[entry.card.name]?.onBlockFailed?.(entry, owner, info, this);
+        }
       }
     }
     if (ev.type === "ActionAnnounced") {
@@ -4070,7 +4120,15 @@ export class VtesEngine implements EngineOps {
       // file it nowhere: the card left the hand at play and simply ceased
       // to exist. An action card too; "can play the same action card
       // again" means another copy. docs/out-of-turn-cancels-design.md §5
-      if (!this.allEntries().some((e) => e.entry.card.id === cp.card.id)) {
+      if (this.registry[cp.card.name]?.removedFromGameAfterPlay) {
+        // "…even if the action … is canceled" (Reinforcements).
+        this.emit({
+          type: "CardRemovedFromGame",
+          seat: cp.seat,
+          cardId: cp.card.id,
+          name: cp.card.name,
+        });
+      } else if (!this.allEntries().some((e) => e.entry.card.id === cp.card.id)) {
         this.toAshHeap(cp.seat, cp.card);
       }
       // Cards in play hear the cancel once the card is in the ash heap

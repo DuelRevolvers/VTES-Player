@@ -623,3 +623,143 @@ All six cards, 21 scenario tests in
   §7.1 as the record, beside Swiss Cut's Giovanni.
 - `canPlayMode` is exported from `compile.ts` for the superior check.
 - The Brujah antitribu deck (Sabbat War) went from 85% to 89%.
+
+## 8. Wave 136 — design (bishops and archbishops)
+
+Six cards. After this wave the Starter Kit is at 100% (§2).
+
+### 8.1 The cards (printed text from `data/vtes-raw.json`)
+
+| Card | Id | Text |
+| --- | --- | --- |
+| Crusade: Rome | 100471 | Requires a Sabbat vampire. Title. If this referendum is successful, put this card on the acting vampire to represent the unique Sabbat title of Archbishop of Rome. This could lead to a contested title. If this vampire is Brujah antitribu, he or she unlocks during your next discard phase. |
+| Armin Brenner (G4) | 200138 | Sabbat Archbishop of Washington, D.C.: When a referendum Armin calls passes, you gain 1 pool after resolving the referendum. Ruling: after the referendum effects, including any oust and pool gained from it [LSJ 20090115-2]. |
+| Sela (G2) | 201259 | Sabbat bishop: If Sela becomes an archbishop, each ready bishop controlled by your prey burns 1 blood. +1 bleed. |
+| Sarah Brando (G2) | 201237 | Sabbat: Sarah gets -1 stealth during actions directed at a Methuselah who controls a ready bishop or archbishop. |
+| Rigby, Crusade Vanguard (G2) | 201190 | Sabbat: If Rigby attempts to block a Sabbat vampire and fails, and any of your predator's bishops are not at full capacity, move 1 blood from Rigby to one of those bishops. |
+| Reinforcements | 101590 | Requires a titled vampire. Choose one or more Methuselahs. Successful referendum means each chosen Methuselah chooses up to three library cards in their ash heap and shuffles them into their library. Remove this card from the game, even if the action or the referendum fails or is canceled. |
+
+Sela's advanced card (201260) isn't in any of these decks or the pool, so
+no merge can make her an archbishop here.
+
+### 8.2 What already exists
+
+- **Crusade: Rome** is one row of the `crusade` factory in `cards.ts`:
+  `[100471, "Rome", "Brujah antitribu"]`. The factory already carries the
+  "unlocks during your next discard phase if this clan" rider
+  (`unlockBearerAtNextDiscardIfClan`, Berlin and Istanbul). No new code.
+- **Armin Brenner** uses `onReferendumPassed`, which already fires at the
+  point [LSJ 20090115-2] names: in `closeReferendumAftermath`, after any
+  oust. Guru is the model. It walks `allEntries`, so a crypt card's entry
+  is reached. The handler wraps a crypt spec, so it reads `cryptSpecs`,
+  not `specByName` (wave 133's lesson).
+- **Sela's +1 bleed** is an existing static.
+- **Sarah Brando's stealth** is a conditional static. `controller.
+  targetControlsReadyClan` is the sibling it copies.
+- **Rigby's trigger point** exists: every failed block passes through the
+  `BlockFailed` branch of `applyToFrames` (Faceless Night uses it).
+- **Reinforcements:** `chosenSeats` (wave 132) for "choose one or more
+  Methuselahs", `ashToLibrary` and `shuffleLibrary` for the move, and the
+  `CardRemovedFromGame` event for the removal.
+
+### 8.3 What is new
+
+1. **A title-gained hook, `onTitleGained`, for Sela.** `TitleGranted` is
+   emitted at four sites in `engine.ts`. The hook fires once, from the
+   one point every `TitleGranted` passes through, and it hands the
+   handler the title the minion held **before** the grant. Sela's
+   handler acts only when the new title is archbishop and the old one
+   wasn't (question 1). Her controller's prey at that moment is the one
+   whose ready bishops each burn 1 blood. A bishop with no blood burns
+   nothing.
+2. **`targetControlsReadyTitle`, for Sarah Brando.** A new condition
+   beside `targetControlsReadyClan`: the action is directed (p. 25) and
+   its target seat controls a ready minion whose title is in the list
+   (`["bishop", "archbishop"]`). It's read every time stealth is
+   computed, so a bishop going to torpor mid-action changes it. "Ready"
+   means not in torpor, as everywhere in this bundle (§6.7).
+3. **A failed-block hook, `onBlockFailed`, for Rigby.** It fires from the
+   `BlockFailed` branch of `applyToFrames`, so all three failure sites
+   reach it. Rigby's handler checks that he's the blocker, the acting
+   minion is a Sabbat vampire, Rigby has blood, and his controller's
+   predator has at least one bishop below capacity. With one such
+   bishop, 1 blood moves. With two or more, Rigby's controller picks
+   one in a choice frame. Torpid bishops count; the card doesn't say
+   ready.
+4. **A played card removed from the game on any outcome, for
+   Reinforcements.** A new spec flag, `removedFromGameAfterPlay`. A
+   played card reaches the ash heap through eight `CardBurned` emit sites
+   (resolved, blocked, referendum failed, canceled, and others). Rather
+   than teach all eight, they're routed through one helper that emits
+   `CardRemovedFromGame` instead when the flag is set. The other cards
+   that go through these sites are unchanged; a test pins that.
+5. **A new referendum effect, `refAshHeapToLibrary`, for
+   Reinforcements.** For each chosen seat, starting with the caller and
+   going to the left (question 2), that seat picks up to three library
+   cards from its own ash heap, one at a time, with `pass` to stop early
+   (the sequential-picker pattern, `cheap-tail-design.md` §1). Crypt
+   cards in the ash heap aren't offered. The library is shuffled once
+   after the moves, and only if at least one card moved. It moves no
+   pool, so `referendumPolarity` records it as neutral.
+
+### 8.4 Tests (scenario, per card)
+
+- **Crusade: Rome:** a Brujah antitribu bearer unlocks in the next discard
+  phase; a Sabbat vampire of another clan doesn't; a second Archbishop of
+  Rome contests it.
+- **Armin Brenner:** a passing referendum he called gives 1 pool after its
+  effects; one he called that fails gives nothing; one another vampire
+  called gives nothing.
+- **Sela:** Crusade: Rome on Sela burns 1 blood from each ready prey
+  bishop; a torpid prey bishop and a bishop of a seat other than the prey
+  keep their blood; a Crusade on another vampire triggers nothing.
+- **Sarah Brando:** -1 stealth on a bleed at a seat with a ready bishop or
+  archbishop; no change when the bishop is in torpor; no change on an
+  undirected action.
+- **Rigby:** a failed block of a Sabbat vampire moves 1 blood to the
+  predator's bishop below capacity; a bishop at full capacity gets
+  nothing; a failed block of a non-Sabbat vampire moves nothing; a
+  successful block moves nothing; two eligible bishops raise a choice.
+- **Reinforcements:** each chosen seat moves up to three library cards and
+  shuffles; a crypt card isn't offered; the card is removed from the
+  game after success, after a block, after a failed referendum and
+  after a cancel; it needs a titled vampire to play.
+
+### 8.5 Questions for the owner
+
+1. **Sela: what counts as "becomes an archbishop"?** I recommend that it
+   fires each time she gains an archbishop title she didn't hold before,
+   and that it fires even if the new title is contested at once. The
+   grant happens first and the contest follows it (p. 39), and the card
+   asks only whether she became one. The other reading is that a title
+   she can't use (contested) doesn't count.
+2. **Reinforcements: in what order do the chosen seats choose?** The card
+   doesn't say. I recommend the caller first, then to the left, because
+   the choices are private to each seat and the order can't change
+   anyone's options. Any fixed order is equally legal.
+3. **Reinforcements: does a seat that moves no cards still shuffle?** I
+   recommend no shuffle, because "shuffles them into their library" has
+   nothing to shuffle in. A shuffle with nothing added changes only the
+   order of a face-down library.
+
+**Owner, 2026-12-06: all three as recommended.**
+
+### 8.6 Built (0.12.09)
+
+All six cards, 24 scenario tests in
+`tests/cards/brujah-antitribu-bishops.test.ts`.
+
+- **Sela's trigger ignores a RESTORED title.** A contested card's title
+  comes back as its contest ends (p. 17) through a second `TitleGranted`;
+  that event now carries `restored`, so one Crusade burns once.
+- **Removal is one check, not nine.** `emit` turns a `CardBurned` of a
+  `removedFromGameAfterPlay` card into `CardRemovedFromGame`, and the
+  cancel branch does the same. A discard still files the card; a test
+  pins it.
+- **Reinforcements' "done" answer** makes the choice mandatory: the
+  shuffle follows the last pick, and a declined optional choice never
+  reaches its handler.
+- **Rigby moves blood as a burn and a gain**, the same two events every
+  other blood move uses.
+- **The Starter Kit is at 100%** and joins the chooser as a bruiser, with
+  its own play-style line in `src/ui/deckimport.ts`.

@@ -1021,7 +1021,8 @@ function conditionHolds(
     c.actionDirected !== undefined ||
     c.actingMinion !== undefined ||
     c.controller?.targetControlsClan !== undefined ||
-    c.controller?.targetControlsReadyClan !== undefined;
+    c.controller?.targetControlsReadyClan !== undefined ||
+    c.controller?.targetControlsReadyTitle !== undefined;
   if (needsAction && !announced) return false;
   if (announced) {
     if (c.actionKinds && !c.actionKinds.includes(announced.actionKind)) return false;
@@ -1072,6 +1073,15 @@ function conditionHolds(
       const seat = state.seats.find((s) => s.id === announced.target);
       const has = seat?.minions.some(
         (m) => m.clan !== null && clans.includes(m.clan) && (!readyOnly || isReady(m)),
+      );
+      if (!has) return false;
+    }
+    const titles = c.controller?.targetControlsReadyTitle;
+    if (titles) {
+      if (announced.target === null) return false;
+      const seat = state.seats.find((s) => s.id === announced.target);
+      const has = seat?.minions.some(
+        (m) => m.title !== null && titles.includes(m.title) && isReady(m),
       );
       if (!has) return false;
     }

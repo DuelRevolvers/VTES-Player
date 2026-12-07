@@ -2063,6 +2063,13 @@ export type EffectPrimitive =
    *  print that exclusion — and with no seat free the card cannot be
    *  played [LSJ 20100129]. docs/tremere-antitribu-design.md §10.3 */
   | { kind: "refPutInPlayOnSeats"; choose: "one" | "oneOrMore" }
+  /** "Choose one or more Methuselahs. Successful referendum means each
+   *  chosen Methuselah chooses up to three library cards in their ash heap
+   *  and shuffles them into their library" (Reinforcements). Each chosen
+   *  seat picks one card at a time, from the caller to the left; the
+   *  library is shuffled only if a card moved (owner, 2026-12-06).
+   *  docs/brujah-antitribu-design.md §8.3 */
+  | { kind: "refAshHeapToLibrary"; upTo: number }
   /** "Successful referendum means YOU steal 1 pool from each Methuselah
    *  who \<condition\>" (Transfer of Power, Tithings).
    *
@@ -4743,6 +4750,12 @@ export interface CardSpec {
    *  a different question from the named list above.
    *  docs/referendum-terms-design.md */
   requiresTitled?: boolean;
+  /** "Remove this card from the game, even if the action or the referendum
+   *  fails or is canceled" (Reinforcements): wherever a PLAYED copy would
+   *  be filed in the ash heap, it leaves the game instead. A copy
+   *  discarded from hand is not played and goes to the ash heap as usual.
+   *  docs/brujah-antitribu-design.md §8.3 */
+  removedFromGameAfterPlay?: true;
   /** "Requires a NON-STERILE \<x\>" (Waters of Duat, Childe of the
    *  Revolution). "Sterile vampires cannot perform actions to put new
    *  vampires in play" (glossary, p. 42) — a real rulebook trait that no

@@ -1006,6 +1006,27 @@ than the 1,130 in the table above; the difference is 3 Conviction cards
 a slightly different discipline test. Re-derive it rather than trusting
 either number.
 
+### Bundle C wave 136 — bishops and archbishops (2 library, 4 crypt), 2026-12-06, 0.12.09
+
+`docs/brujah-antitribu-design.md` §8. Crusade: Rome, Reinforcements,
+Armin Brenner, Sela, Sarah Brando, Rigby. Library 997 → 999, crypt
+319 → 323, total 1,316 → 1,322. **The Starter Kit Brujah antitribu is at
+100% and joins the chooser** (bruiser; its own play-style line).
+
+- **New hooks:** `onTitleGained` (fired from `emit`, with the title held
+  before and a `restored` flag for a title coming back as a contest
+  ends) and `onBlockFailed` (fired from `applyToFrames`, where every
+  `BlockFailed` passes).
+- **New vocabulary:** `controller.targetControlsReadyTitle`, the
+  `refAshHeapToLibrary` referendum, and `removedFromGameAfterPlay`.
+- **What it found:** a played card reaches the ash heap through eight
+  `CardBurned` sites and the cancel branch. The removal is one check in
+  `emit` on `CardBurned` plus the cancel branch, not nine edits; a discard
+  is not a play and still files the card.
+- The "raise in reverse to ask in table order from the caller" comment on
+  `refEachSeatChoosesVampire` reverses the SEAT order, not an order
+  rotated to the caller. Reinforcements rotates explicitly.
+
 ### Bundle C wave 135 — strikes (3 library, 3 crypt), 2026-12-06, 0.12.07
 
 `docs/brujah-antitribu-design.md` §7. Stunt Cycle, Decapitate, Starshell

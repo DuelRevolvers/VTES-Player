@@ -1605,6 +1605,10 @@ export interface CardHandler {
    *  abilities reuse the permanent machinery). */
   /** This card is a VAMPIRE (a crypt card), not a library card. */
   isCryptCard?: boolean;
+  /** A played copy is removed from the game instead of filed in the ash
+   *  heap, on every outcome (Reinforcements). Read in `emit` and in the
+   *  cancel branch. docs/brujah-antitribu-design.md §8.3 */
+  removedFromGameAfterPlay?: boolean;
   /** What a crypt card's own text puts on its vampire, as a self-attached
    *  entry — the ally treatment (`allyEntry` below), which is what lets
    *  the whole `permanent` vocabulary reach crypt abilities without a
@@ -2063,6 +2067,25 @@ export interface CardHandler {
     entry: PermanentInPlay,
     owner: { seat: SeatId; minion: MinionId | null },
     info: { actionId: ActionId; callingMinion: MinionId | null },
+    ops: EngineOps,
+  ): void;
+  /** A minion gained a title (Sela: "if Sela becomes an archbishop").
+   *  `before` is the title it held just before; `restored` marks a title
+   *  coming back as a card's contest ends (p. 17), which is not a new one.
+   *  docs/brujah-antitribu-design.md §8.3 */
+  onTitleGained?(
+    entry: PermanentInPlay,
+    owner: { seat: SeatId; minion: MinionId | null },
+    info: { minion: MinionId; title: VampireTitle; before: VampireTitle | null; restored: boolean },
+    ops: EngineOps,
+  ): void;
+  /** A block attempt failed (Rigby: "if Rigby attempts to block a Sabbat
+   *  vampire and fails"). Fired at the one point every failure passes.
+   *  docs/brujah-antitribu-design.md §8.3 */
+  onBlockFailed?(
+    entry: PermanentInPlay,
+    owner: { seat: SeatId; minion: MinionId | null },
+    info: { actionId: ActionId; blocker: MinionId; acting: MinionId },
     ops: EngineOps,
   ): void;
   /** "During your influence phase, …" (Frontal Assault) — the influence
