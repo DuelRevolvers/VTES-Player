@@ -2326,6 +2326,22 @@ export type EffectPrimitive =
    * tool reaches that card (§9.4 gap 4).
    */
   | { kind: "handWindow"; beforeBurn?: true; polling?: true; asPlayed?: true }
+  /** A COMBAT card played by hand (docs/hand-play-design.md §9.5 step 4):
+   *  played in `window`, as `combatWindowFor` reads it, where its player's
+   *  hand window opens with the combat tools. `strike`: the line is the
+   *  combatant's strike for the round, handed to `ops.chooseCardStrike` at
+   *  Done. */
+  | {
+      kind: "handCombat";
+      window:
+        | "combat.beforeRange"
+        | "combat.range"
+        | "combat.beforeStrikes"
+        | "combat.chooseStrike"
+        | "combat.press"
+        | "combat.damageResolution";
+      strike?: true;
+    }
   /** "Ⓓ Burn a location" / "Ⓓ Burn an equipment" / "Ⓓ Steal a location" —
    *  an action card from hand that targets a CARD IN PLAY, chosen at
    *  announcement and directed at its controller (Conceal, Rewilding,
@@ -2603,6 +2619,22 @@ export type UsabilityRule =
   /** "…if the bleed is successful (for 1 or more)" (Fever Pitch). */
   | "ifBleedSucceeded"
   | "onlyAsAnnounced"
+  /** "As above, but usable if a minion is attempting to block" (Nightshades
+   *  superior): as announced, or during a block attempt on this action.
+   *  docs/hand-play-design.md §9.6 pattern C */
+  | "asAnnouncedOrBlockAttempt"
+  /** "Only usable if this vampire is about to enter combat with …"
+   *  (Obedience, Gift of Sleep): a block attempt on this action is open,
+   *  as for `endAction` (docs/end-action-design.md). Which minion may play
+   *  it, the actor or the blocker, and what the other one must be, is the
+   *  mode's `opposingIf`. docs/hand-play-design.md §9.6 pattern D */
+  | "aboutToEnterCombat"
+  /** "Only usable when another vampire you control enters combat" (Legacy
+   *  of Power): the first window of round 1 of any combat, to a ready
+   *  unlocked minion of yours not in it, while a vampire of yours is, and
+   *  only as a reaction (not the acting Methuselah). Its own branch in
+   *  `combat.beforeRange`. §9.6 pattern D */
+  | "whenYourVampireEntersCombat"
   /** "Only usable by a ready vampire NOT INVOLVED in the combat" (Touch of
    *  Valeren superior). p. 28: minions controlled by ANY Methuselah can
    *  play such a card, so this is not restricted to a combatant's seat.
@@ -2654,8 +2686,93 @@ export type UsabilityRule =
    *  per candidate, beside the lock gate (§9.4 gap 1). */
   | "byBlockingMinion";
 
+/**
+ * A condition on another party to the action (the acting minion or the
+ * blocker), as `CardMode.actingIf` and `blockerIf` print it. Every field is
+ * ANDed. "Younger" and "older" are capacity (p. 5), compared with the
+ * minion PLAYING the card. docs/hand-play-design.md §9.6 pattern A
+ */
+export interface PartyCondition {
+  /** "…a VAMPIRE": an ally fails. */
+  vampire?: true;
+  /** "…an ally or a younger vampire". */
+  allyOrYounger?: true;
+  /** "…a younger vampire": a vampire of lower capacity. */
+  younger?: true;
+  /** "…is an OLDER vampire", as a bar: an ally, or a vampire of capacity
+   *  no higher, passes. */
+  notOlder?: true;
+  sects?: Sect[];
+  notSects?: Sect[];
+  /** Registry clan names. */
+  clans?: string[];
+  /** Has any of these Disciplines, at either level. */
+  hasDiscipline?: string[];
+  /** Has none of these Disciplines. */
+  lacksDiscipline?: string[];
+  /** Has none of these Disciplines at SUPERIOR ("…has superior Celerity
+   *  [CEL]", Rooftop Shadow). */
+  lacksSuperior?: string[];
+  /** "…who is not Black Hand": the `blackHand` tag on an attached entry. */
+  notBlackHand?: true;
+  /** "…about to enter combat with an ALLY" (Gift of Sleep). */
+  ally?: true;
+  /** Prints one of these sub-types ("the acting wraith"). */
+  tags?: string[];
+  /** `blockerIf` only: holds when no block is being attempted. */
+  ifAny?: true;
+}
+
+/** What an action IS, for `CardMode.actionIf`: a bleed or hunt by its
+ *  kind, a political action by its flag, and equip / recruit / employ by
+ *  the announcing card's type (p. 21–24). */
+export type ActionSort = "bleed" | "hunt" | "equip" | "political" | "recruit" | "employ";
+
+/** A condition on the current action (§9.6 pattern B). Every field is
+ *  ANDed; a list inside one field is an OR. */
+export interface ActionCondition {
+  /** The action is one of these. */
+  kinds?: ActionSort[];
+  /** The action is none of these. */
+  notKinds?: ActionSort[];
+  /** true: directed (p. 25); false: undirected. */
+  directed?: boolean;
+  /** "…directed at a MINION you control" (`minion`), or "…at a minion or
+   *  LOCATION you control" (`minionOrLocation`). */
+  atYours?: "minion" | "minionOrLocation";
+  /** "…an action to recruit or employ a WRAITH": the announcing card
+   *  prints one of these sub-types. */
+  announcedTags?: string[];
+  /** "…an action requiring Necromancy [nec] or Giovanni": the announcing
+   *  card requires one of these Disciplines or clans. */
+  requiresAny?: { disciplines?: string[]; clans?: string[] };
+}
+
 export interface CardMode {
   level: DisciplineLevel;
+  /** "Only usable if a YOUNGER vampire is acting" (Sense the Sin), "…when a
+   *  non-anarch minion is acting" (The Mole): a condition on the acting
+   *  minion, which may be relative to the minion playing this mode. Per
+   *  mode, because a hand card's timing is per line.
+   *  docs/hand-play-design.md §9.6 pattern A */
+  actingIf?: PartyCondition;
+  /** "…if an ally or younger vampire attempts to block" (Mole's
+   *  Tunneling): the same, on the minion attempting the block. Fails with
+   *  no block attempt unless `ifAny` says the clause is a bar ("NOT usable
+   *  if the blocking minion is an older vampire", Phantom Speaker). */
+  blockerIf?: PartyCondition;
+  /** "Only usable on an UNDIRECTED action" (Soar), "…during a bleed,
+   *  hunt, or equip action" (The Guruhi Are the Land): a condition on the
+   *  action itself. docs/hand-play-design.md §9.6 pattern B */
+  actionIf?: ActionCondition;
+  /** "Not usable by a blocking minion" (Babble superior): not by the minion
+   *  attempting to block this action. §9.6 pattern C */
+  notByBlocker?: true;
+  /** "…about to enter combat with an acting younger vampire" (Obedience):
+   *  played only by the acting minion or the minion attempting to block
+   *  this action, and the OTHER of the two must meet this. `{}` asks only
+   *  the first half. docs/hand-play-design.md §9.6 pattern D */
+  opposingIf?: PartyCondition;
   /** KRCG discipline abbreviation(s): a string or array = "any one of
    *  these" ("[cel] or [pre]"); `{ all: [...] }` = "requires all"
    *  ("[pot][pre]", Iron Glare); null = no requirement. */

@@ -29,10 +29,11 @@ import { capacityOf, deckGatedIndex, isDeckGatedWindow, rngInt, VtesEngine } fro
 import { makeAlly, makeMinion, testRegistry } from "./fixtures.ts";
 
 const WIDE = Number(process.env["HAND_FUZZ_SEEDS"] ?? "0");
-// Eight standing seeds since 0.12.36: the gap 4 tools changed the walk, and
-// seeds 1–6 alone no longer play the polling card (the coverage test below
-// says so when that happens again).
-const SEEDS = WIDE > 0 ? Array.from({ length: WIDE }, (_, i) => i + 1) : [1, 2, 3, 4, 5, 6, 7, 8];
+// Ten standing seeds since 0.12.37: the gap 4 tools changed the walk in
+// 0.12.36 (seeds 1–6 alone no longer played the polling card), and the
+// combat defs changed the deal again, so seeds 1–8 no longer reached a
+// limit (the coverage test below says so when that happens again).
+const SEEDS = WIDE > 0 ? Array.from({ length: WIDE }, (_, i) => i + 1) : [1, 2, 3, 4, 5, 6, 7, 8, 9, 10];
 const DECISION_CAP = 100_000;
 
 type HandMode = HandCardDef["modes"][number];
@@ -104,6 +105,25 @@ const HAND_DEFS: HandCardDef[] = [
     limits: [{ scope: "turn", per: "table", level: "superior" }],
   }),
   def("Fuzz Limited Reaction", ["Reaction"], [{}], { limits: [{ scope: "action", per: "table" }] }),
+  // 0.12.37 (§9.5 step 4): a combat card in each step a shape names, one
+  // under a printed timing and a limit, and a rush.
+  def("Fuzz Strike", ["Combat"], [
+    { combat: { window: "chooseStrike", strike: true } },
+    { level: "superior", disciplines: ["aus"], combat: { window: "chooseStrike", strike: true } },
+  ]),
+  // Prints a press that lasts the combat, so the walker can reach the
+  // pressCombat tool (owner, §9.5 answer 11: only such a card offers it).
+  def("Fuzz Before Range", ["Combat"], [{ disciplines: ["obf"], combat: { window: "beforeRange" } }], {
+    text: "This minion gets 1 optional press this combat.",
+  }),
+  def("Fuzz Before Strikes", ["Combat"], [{ combat: { window: "beforeStrikes" } }], { timing: ["closeRange"] }),
+  def("Fuzz Prevent", ["Combat"], [{ combat: { window: "damageResolution" } }]),
+  def("Fuzz Maneuver", ["Combat"], [{ combat: { window: "range" } }]),
+  def("Fuzz Press", ["Combat"], [{ combat: { window: "press" } }], { combatLimit: "combat" }),
+  def("Fuzz Rush", ["Action"], [
+    { directed: true, stealth: 1, rush: { targets: "minion", othersOnly: true, riders: { maneuver: 1 } } },
+    { level: "superior", disciplines: ["pre"], directed: true, rush: { targets: "vampire", youngerOnly: true } },
+  ]),
 ];
 
 /** The type each def stands for, for the coverage check. */
@@ -133,6 +153,13 @@ const KIND: Record<string, string> = {
   "Fuzz Limited Modifier": "limited",
   "Fuzz Limited Action": "limited",
   "Fuzz Limited Reaction": "limited",
+  "Fuzz Strike": "combat",
+  "Fuzz Before Range": "combat",
+  "Fuzz Before Strikes": "combat",
+  "Fuzz Prevent": "combat",
+  "Fuzz Maneuver": "combat",
+  "Fuzz Press": "combat",
+  "Fuzz Rush": "rush",
 };
 
 const BUILT = [
@@ -246,9 +273,24 @@ function anyCardTable(seed: number): GameState {
 function toolFollowedBy(used: Extract<GameEvent, { type: "HandToolUsed" }>, rest: GameEvent[]): boolean {
   const d = used.delta ?? 0;
   const next = rest[0];
+  // Step 4's frame tools (0.12.37): each sets a credit, a bonus or a flag
+  // on the combat frame through its op, and emits nothing itself; the
+  // strike tool shapes the window's own strike until Done.
+  const COMBAT_FRAME_TOOLS = [
+    "strike",
+    "maneuver",
+    "pressCombat",
+    "additionalStrike",
+    "strength",
+    "firstStrike",
+    "range",
+    "endCombat",
+  ];
   if (!next) {
     // Tools that change a frame, not the log.
-    return ["endAction", "failAction", "blockFails", "unblocked", "cancel", "votes"].includes(used.tool);
+    return ["endAction", "failAction", "blockFails", "unblocked", "cancel", "votes", "use", ...COMBAT_FRAME_TOOLS].includes(
+      used.tool,
+    );
   }
   const later = (ok: (e: GameEvent) => boolean): boolean => rest.some(ok);
   switch (used.tool) {
@@ -311,6 +353,22 @@ function toolFollowedBy(used: Extract<GameEvent, { type: "HandToolUsed" }>, rest
     case "look":
     case "show":
       return next.type === "CardsRevealed";
+    // Step 5: opening a hand vampire's window changes no state itself.
+    case "use":
+      return true;
+    case "strike":
+    case "maneuver":
+    case "pressCombat":
+    case "additionalStrike":
+    case "strength":
+    case "firstStrike":
+    case "range":
+    case "endCombat":
+      return true;
+    case "press":
+      return next.type === "PressGranted" && next.minion === used.target;
+    case "prevent":
+      return next.type === "DamagePrevented" && next.minion === used.target && next.amount === 1;
     case "move": {
       const pile = used.target;
       switch (`${used.from}>${used.to}`) {
@@ -459,7 +517,19 @@ function playHandFuzzGame(seed: number, cov: Coverage): void {
         // hundreds of ash heap options don't drown the one-option tools
         // (end the action, cancel, the Edge).
         const families = [...new Set(tools.map((o) => (o.kind === "answerChoice" ? o.params["tool"] : o.kind)))];
-        const family = families[pick(families.length)];
+        // The card's own strike is offered only at the strike step, in a
+        // window that opens rarely; shaping it first when it is offered keeps
+        // the coverage below from hanging on the random walk. Likewise a
+        // family no seed has used yet comes before the rest: every new
+        // option shifts the walk, and a rare tool (pressCombat) fell out of
+        // the coverage twice that way (0.12.38, 0.12.42).
+        const unseen = families.filter((f) => f !== undefined && (cov.tools.get(f) ?? 0) === 0);
+        const family =
+          families.includes("strike") && used === 0
+            ? "strike"
+            : unseen.length > 0
+              ? unseen[pick(unseen.length)]
+              : families[pick(families.length)];
         const inFamily = tools.filter((o) => (o.kind === "answerChoice" ? o.params["tool"] : o.kind) === family);
         choice = inFamily[pick(inFamily.length)]!.id;
         toolUses.set(window, used + 1);
@@ -553,8 +623,17 @@ describe("random-playout fuzzing of an Any card table (seeded)", () => {
   it("the seeds between them played every type and used the tools", () => {
     const kinds = new Set([...cov.played].map((n) => KIND[n]));
     expect([...kinds].sort()).toEqual(
-      ["action", "after", "asPlayed", "bleed", "directed", "limited", "master", "modifier", "modifierOrReaction", "political", "polling", "reaction", "timed", "trifle"],
+      ["action", "after", "asPlayed", "bleed", "combat", "directed", "limited", "master", "modifier", "modifierOrReaction", "political", "polling", "reaction", "rush", "timed", "trifle"],
     );
+    // §9.5 step 4: a combat card in every step a shape names, and each
+    // combat tool used, so the strike and the credits went through their
+    // ops in a real game and not only in a scenario.
+    for (const n of ["Fuzz Strike", "Fuzz Before Range", "Fuzz Before Strikes", "Fuzz Prevent", "Fuzz Maneuver", "Fuzz Press", "Fuzz Rush"]) {
+      expect(cov.played.has(n), n).toBe(true);
+    }
+    for (const t of ["strike", "maneuver", "press", "pressCombat", "additionalStrike", "strength", "prevent", "firstStrike", "endCombat"]) {
+      expect(cov.tools.get(t) ?? 0, t).toBeGreaterThan(0);
+    }
     expect(cov.windows.size).toBeGreaterThanOrEqual(6);
     for (const t of ["pool", "blood", "lock"]) expect(cov.tools.get(t) ?? 0, t).toBeGreaterThan(0);
     // An action's own totals were changed in a live window at least once.

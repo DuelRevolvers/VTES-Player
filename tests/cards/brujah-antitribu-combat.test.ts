@@ -662,7 +662,7 @@ describe("Vendetta (102101)", () => {
     expect(find(state, "V1").attached.some((p) => p.card.id === "vd1")).toBe(true);
   });
 
-  it("on an ally it still lands and still gives the strength, but 'this vampire' offers no rush", () => {
+  it("on an ally it still lands, and the ally can be rushed (owner, §9.5 answer 13)", () => {
     const { state, engine } = (() => {
       const state = threeSeatGame();
       Object.assign(find(state, "W"), BA);
@@ -681,7 +681,9 @@ describe("Vendetta (102101)", () => {
     })();
     const ally = find(state, "A1");
     expect(ally.attached.some((p) => p.card.id === "vd1")).toBe(true);
-    expect(optionIds(engine).some((o) => o.startsWith("act:Vendetta:"))).toBe(false);
+    // "Any ready Brujah antitribu": Alice's V2 is one, and the rush is
+    // offered against the ally that carries the card.
+    expect(optionIds(engine)).toContain("act:Vendetta:vd1:rush:V2:A1");
   });
 });
 

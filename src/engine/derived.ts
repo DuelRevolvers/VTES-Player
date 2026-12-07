@@ -80,6 +80,7 @@ export function rushTargetOk(
   if (f.lockedOnly && !m.locked) return false;
   if (f.othersOnly && m.controller === actor.controller) return false;
   if (f.controlledBy === "prey" && m.controller !== preyOf(state, actor.controller)) return false;
+  if (f.preyOfSeat !== undefined && m.controller !== preyOf(state, f.preyOfSeat)) return false;
   if (
     f.controlledBy === "predatorOrPrey" &&
     m.controller !== preyOf(state, actor.controller) &&

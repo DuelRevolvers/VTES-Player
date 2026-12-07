@@ -181,6 +181,10 @@ export interface EngineOps {
        *  `rushTargetOk` again (the [LSJ 20070411] fizzle).
        *  docs/first-blood-nosferatu-design.md §4 */
       rushTargetFilter?: RushTargetFilter;
+      /** A Ⓓ action aimed at a Methuselah rather than at a minion or a
+       *  card: a hand vampire's printed action (docs/hand-play-design.md
+       *  §9.5 step 5). Directed at that seat when it is another's. */
+      targetSeat?: SeatId | null;
     },
   ): void;
   /** Ability-based prevention (War Ghoul's "prevent 1 each round"):

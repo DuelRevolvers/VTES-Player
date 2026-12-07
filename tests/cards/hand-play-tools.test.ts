@@ -273,10 +273,10 @@ describe("cancel as it is played", () => {
     const w = walk(engine, isWindow(CANCEL));
     const t = (a: string): string => tool(CANCEL, "b1", a);
     expect(ids(w)).toContain(t("cancel"));
-    // The minion still playing a card can't be burned by hand (what its card
-    // does then is in no rule), but can be sent to torpor; the reacting
-    // minion, whose card is resolving, can be burned.
-    expect(ids(w)).not.toContain(t("burn:V1"));
+    // The minion still playing a card can be burned by hand: that card then
+    // fails as it resolves (owner ruling, §9.5 answer 8, 0.12.37). The
+    // reacting minion, whose card is resolving, can be burned too.
+    expect(ids(w)).toContain(t("burn:V1"));
     expect(ids(w)).toContain(t("torpor:V1"));
     expect(ids(w)).toContain(t("burn:W"));
     const after = use(engine, "Bob", t("cancel"));
@@ -290,6 +290,29 @@ describe("cancel as it is played", () => {
       return actionGone(state)();
     });
     expect(state.eventLog.some((e) => e.type === "CardCanceled" && e.cardId === "h1")).toBe(true);
+  });
+
+  it("burning the minion whose card is being played: that card FAILS, filed as played (answer 8)", () => {
+    const state = setup();
+    const engine = engineFor(state);
+    runTrace(engine, [["Alice", "bleed:V1"]]);
+    walk(engine, (d) => d.options.some((o) => o.id === `play:${MOD}:basic:V1:h1`));
+    runTrace(engine, [["Alice", `play:${MOD}:basic:V1:h1`]]);
+    walk(engine, (d) => d.options.some((o) => o.id.startsWith(`play:${CANCEL}:`)));
+    runTrace(engine, [["Bob", `play:${CANCEL}:basic:W:b1`]]);
+    walk(engine, isWindow(CANCEL));
+    use(engine, "Bob", tool(CANCEL, "b1", "burn:V1"));
+    runTrace(engine, [["Bob", tool(CANCEL, "b1", "done")]]);
+    walk(engine, (d) => {
+      // The failed card never opens its window.
+      expect(isWindow(MOD)(d)).toBe(false);
+      return actionGone(state)();
+    });
+    expect(state.eventLog.some((e) => e.type === "CardFailed" && e.cardId === "h1" && e.minion === "V1")).toBe(true);
+    expect(state.eventLog.some((e) => e.type === "CardResolved" && e.cardId === "h1")).toBe(false);
+    expect(state.seats[0]!.ashHeap?.some((c) => c.id === "h1")).toBe(true);
+    // NEGATIVE: the canceller's own card, whose minion is still in play, resolved.
+    expect(state.eventLog.some((e) => e.type === "CardResolved" && e.cardId === "b1")).toBe(true);
   });
 
   it("NEGATIVE: a card with no as-played tag offers no cancel", () => {
@@ -642,10 +665,13 @@ describe("handCardDef: cancelling as it is played", () => {
 
 describe("handCardDef: effects no tool applies (§9.4 gap 4)", () => {
   it.each([
-    ["Sense Death", /starts a combat/],
+    // Sense Death is a plain rush, admitted in 0.12.37; Big Game's combat
+    // is no Discipline line, so it can't be read as one.
+    ["Big Game", /starts a combat/],
     ["Legend of the Leopard", /taking control/],
     ["Corruption", /taking control|counters that mean something/],
-    ["Velvet Tongue", /counters that mean something/],
+    // Its [SER] vote bar is read first since 0.12.44; its counters refuse it too.
+    ["Velvet Tongue", /counters that mean something|restricts an opponent.*cannot cast votes/],
     ["Inquisition", /title change/],
     ["Gestalt", /Discipline grant/],
     ["Children of Stone", /into play/],
@@ -665,7 +691,7 @@ describe("handCardDef: effects no tool applies (§9.4 gap 4)", () => {
   });
 
   it("keeps a timing refusal a timing refusal ('Only usable … enters combat' is a timing)", () => {
-    expect(why("Legacy of Power")).toMatch(/its timing can't be read yet/);
+    expect(why("Winged Second")).toMatch(/its timing can't be read yet/);
   });
 
   it("admits the cards a move path now reaches", () => {

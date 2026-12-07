@@ -9,8 +9,17 @@
  * card and returns a def or a reason.
  */
 
-import type { HandCardDef, HandLimit, HandRestriction, HandTiming } from "../engine/index.ts";
+import type {
+  HandCardDef,
+  HandVampireDef,
+  HandCombatWindow,
+  HandLimit,
+  HandRestriction,
+  HandRush,
+  HandTiming,
+} from "../engine/index.ts";
 import { VIRTUE_CODES, type CatalogCard } from "../cards/catalog.ts";
+import { readCryptClause } from "./cardinfo.ts";
 
 /** The one-shot types steps 1 and 2 play by hand (§9). A card may print
  *  two of them, such as Action Modifier/Reaction. */
@@ -20,6 +29,10 @@ export const HAND_TYPES: ReadonlySet<string> = new Set([
   "Reaction",
   "Political Action",
   "Master",
+  // Step 4 (0.12.37): played in the combat step its printed shape names
+  // (`readCombatCard`). Only on its own: a Combat card with a second type
+  // is refused by the DUAL_OK check below.
+  "Combat",
 ]);
 
 const TITLE_WORDS: Record<string, string> = {
@@ -174,10 +187,88 @@ const TIMING: ReadonlyMap<string, readonly HandTiming[]> = new Map<string, reado
   ["Usable by a ready unlocked vampire other than the acting minion.", ["byOtherUnlocked"]],
   ["Only usable by a ready vampire other than the acting minion if a minion attempts to block.", ["byOther", "duringBlockAttempt"]],
   ["Only usable by a ready unlocked vampire other than the acting minion if a minion attempts to block.", ["byOtherUnlocked", "duringBlockAttempt"]],
+  // §9.6 pattern A (0.12.39): who is acting or blocking. "Younger" is
+  // younger than the minion playing the card (p. 5).
+  ["Only usable if a younger vampire is acting.", ["actingYounger"]],
+  [
+    "Only usable if an ally or younger vampire is taking an action directed at you (or a card you control).",
+    ["directedAtYou", "actingAllyOrYounger"],
+  ],
+  ["Only usable when a non-anarch minion is acting.", ["actingNotAnarch"]],
+  ["Only usable when a vampire who is not Black Hand is bleeding you.", ["bleedingYou", "actingNotBlackHandVampire"]],
+  ["Not usable if the acting minion has Celerity [cel].", ["actingNoCelerity"]],
+  ["Not usable if the acting minion has superior Celerity [CEL].", ["actingNoSuperiorCelerity"]],
+  ["Only usable when you are being bled by a younger vampire.", ["bleedingYou", "actingYounger"]],
+  ["Only usable by a ready vampire other than the acting wraith.", ["byOther", "actingWraith"]],
+  ["Only usable if a younger vampire attempts to block this vampire.", ["blockerYounger"]],
+  ["Only usable if an ally or younger vampire attempts to block.", ["blockerAllyOrYounger"]],
+  ["Only usable if an ally or younger vampire blocks, before block resolution.", ["blockerAllyOrYounger"]],
+  ["Only usable when a Sabbat vampire attempts to block.", ["blockerSabbat"]],
+  ["Not usable if the blocking minion is an older vampire.", ["blockerNotOlder"]],
+  [
+    "Only usable when a vampire who does not have Fortitude [for] attempts to block this acting minion.",
+    ["blockerNoFortitude"],
+  ],
+  // §9.6 pattern B (0.12.40): what kind of action.
+  ["Only usable on an undirected action.", ["actionUndirected"]],
+  ["Only usable on an undirected action as the action is announced.", ["asAnnounced", "actionUndirected"]],
+  ["Only usable as a directed action is announced.", ["asAnnounced", "actionDirected"]],
+  ["Only usable as a bleed action is announced.", ["asAnnounced", "duringBleed"]],
+  ["Not usable during a bleed or political action.", ["actionNotBleedOrPolitical"]],
+  ["Only usable during a bleed, hunt, or equip action.", ["actionBleedHuntEquip"]],
+  ["Only usable during an equip action.", ["actionEquip"]],
+  ["Only usable during a political action, after blocks are declined.", ["actionPolitical", "afterBlocksDeclined"]],
+  ["Only usable during an action directed at a minion or location you control.", ["actionAtYourMinionOrLocation"]],
+  [
+    "Only usable if an ally or younger vampire is performing an action directed at a minion you control.",
+    ["actingAllyOrYounger", "actionAtYourMinion"],
+  ],
+  ["Only usable as an action to recruit or employ a wraith is announced.", ["asAnnounced", "recruitEmployWraith"]],
+  ["Only usable as an action to recruit or employ an animal is announced.", ["asAnnounced", "recruitEmployAnimal"]],
+  ["Only usable as an action requiring Necromancy [nec] or Giovanni is announced.", ["asAnnounced", "actionRequiresNecOrGiovanni"]],
+  ["Only usable if a Ventrue antitribu is hunting.", ["ventrueAntitribuHunting"]],
+  // §9.6 pattern C (0.12.41): your minion's block. "When attempting to
+  // block" is the blocker during the attempt, where intercept is played
+  // (p. 26).
+  [
+    "Only usable if this vampire blocks an action directed at you (or a card you control), before block resolution.",
+    ["byBlockingMinion", "directedAtYou"],
+  ],
+  ["Only usable when attempting to block a directed action.", ["byBlockingMinion", "actionDirected"]],
+  ["Only usable if this vampire blocks an employ retainer action, before block resolution.", ["byBlockingMinion", "actionEmploy"]],
+  ["Only usable if this vampire blocks a recruit ally action, before block resolution.", ["byBlockingMinion", "actionRecruit"]],
+  ["Not usable by a blocking minion.", ["notByBlocker"]],
+  // After a successful block, before its combat: the blocker, in the
+  // combat's first window, as the built Minor Irritation is played.
+  ["Only usable by a vampire who successfully blocks an action.", ["successfulBlockByVampire"]],
+  [
+    "Only usable when this vampire successfully blocks an ally or younger vampire.",
+    ["successfulBlockByVampire", "actingAllyOrYounger"],
+  ],
+  // "This vampire" / "this Baali" is the blocker playing the card.
+  ["Only usable if this vampire blocks an ally or younger vampire, before block resolution.", ["byBlockingMinion", "actingAllyOrYounger"]],
+  ["Only usable if this Baali blocks an ally or younger vampire, before block resolution.", ["byBlockingMinion", "actingAllyOrYounger"]],
+  // §9.6 pattern D: entering combat. "About to enter combat" is the block
+  // attempt, as for Obedience; the actor or the blocker plays it.
+  ["Only usable if this vampire is about to enter combat with an ally.", ["aboutToEnterCombatWithAlly"]],
+  ["Only usable when another vampire you control enters combat.", ["whenYourVampireEntersCombat"]],
+  // §9.6 pattern E: a success payoff, played by the actor after its
+  // action resolves (p. 27), as the built Freak Drive family is.
+  ["Only usable on a successful bleed.", ["afterSuccessfulBleed"]],
+  ["Only usable when this vampire successfully bleeds a Methuselah.", ["afterSuccessfulBleed"]],
+  ["Only usable when this Akunanse successfully hunts.", ["afterSuccessfulHunt"]],
+  // §9.6 pattern F: the board. A referendum passing automatically has no
+  // votes, so "before votes are cast" already refuses it [PIB 20150105].
+  ["Not usable on a referendum that is automatically passing.", ["polling", "beforeVotesCast"]],
+  // §9.6 pattern G: who may play it.
+  ["Only usable during a bleed action by a ready unlocked vampire other than the acting minion.", ["duringBleed", "byOtherUnlocked"]],
+  [", not usable during a bleed action.", ["notDuringBleed"]],
 ]);
 
 /** A printed timing sentence (p. 10's "Only usable…"). */
-const TIMING_SENTENCE = /(?:Only usable|Usable|Not usable)[^.]*\./g;
+// ", not usable during a bleed action." ends Shroud of Night's "+1 stealth"
+// clause (§9.6 pattern G): read as its own sentence, comma included.
+const TIMING_SENTENCE = /(?:Only usable|Usable|Not usable|, not usable)[^.]*\./g;
 
 /** The tags that put a card in the polling step, and the one tag that may
  *  stand beside them there: the polling branch asks nothing else. */
@@ -223,6 +314,10 @@ const LOOSENING: ReadonlyArray<[RegExp, string]> = [
   [/(?:can|may) (?:attempt to )?block[^.]*(?:other Methuselahs?|any Methuselah|directed at (?:another|any))/i, "loosens"],
   [/even if (?:intercept|stealth) is not (?:yet )?needed/i, "loosens"],
   [/cannot be blocked|can(?:no|')t block (?:this|him|her)|(?:minions?|vampires?) [^.]*cannot (?:attempt to )?block/i, "restricts"],
+  // "The acting vampire cannot cast any votes or ballots in this
+  // referendum" (Confusion of the Eye): no vote bar is placed by hand.
+  // Found when §9.6 pattern F read its timing (0.12.44).
+  [/\bcannot cast\b[^.]*\b(?:votes?|ballots?)\b/i, "restricts"],
 ];
 
 /**
@@ -306,7 +401,10 @@ const NO_TOOL: ReadonlyArray<[RegExp, string]> = [
     /\bas a \+\d+ stealth (?:Ⓓ\s*)?action\b|\bas (?:your|his or her|their) next action\b/i,
     "a further action can't be played by hand",
   ],
-  [/\benters? combat\b/i, "a card whose effect starts a combat waits for combat played by hand"],
+  // A line that is only "Ⓓ Enter combat with …" and its riders is played
+  // as the built rush (`readRush`, step 4) and taken out before this runs;
+  // any other way of starting a combat is not.
+  [/\benters? combat\b/i, "a card that starts a combat is played by hand only as a plain rush"],
   // The move tool's missing paths: nothing moves a card there today.
   [
     /uncontrolled regions?[^.]*\bto (?:the bottom of )?(?:his or her|their|its|your|the) crypts?\b/i,
@@ -321,8 +419,12 @@ const NO_TOOL: ReadonlyArray<[RegExp, string]> = [
     "no move tool burns a vampire in an uncontrolled region yet",
   ],
   [/\bresearch area\b/i, "no move tool reaches a research area"],
+  // Goodnight, Sweet Prince: no path moves a crypt card to an ash heap.
+  [/\btop card (?:in|of) the crypt\b[^.]*\bash heap\b/i, "no move tool puts a crypt card in an ash heap yet"],
   [
-    /\blook at (?:the top|up to \w+ cards? from the top)\b/i,
+    // "Look at the next 7 cards in that Methuselah's library" (Scrying of
+    // Secrets) is the same look, and was admitted without it (0.12.43).
+    /\blook at (?:the top|the next \w+ cards?|up to \w+ cards? from the top)\b/i,
     "no tool shows one player a card in a library yet",
   ],
   [
@@ -442,9 +544,524 @@ export function readLimits(name: string, text: string): { limits: HandLimit[] } 
   return { limits };
 }
 
+// ---------------------------------------------------------------------------
+// Step 4 (0.12.37): rushes and combat cards
+// ---------------------------------------------------------------------------
+
+/** "Ⓓ Enter combat with <target>." */
+const RUSH = /Ⓓ\s*Enter combat with ([^.]+)\./;
+/** "As [spi] above, but enter combat with <target>." */
+const BUT_RUSH = /,?\s*but enter combat with ([^.]+)\./i;
+/** "This acting minion gets an optional maneuver in that combat." / "…,
+ *  with an additional optional maneuver during that combat." / "…, and this
+ *  acting vampire gets an optional maneuver during this combat." */
+const RUSH_RIDER =
+  /(?:,?\s*and this acting (?:minion|vampire) gets|This acting (?:minion|vampire) gets|,?\s*with) an? (?:additional )?optional (maneuver|press) (?:in|during) (?:that|this) combat\.?/gi;
+/** The target terms `rushTargetOk` reads: "a ready locked minion controlled
+ *  by another Methuselah", "a younger vampire", "any minion". */
+const RUSH_TARGET =
+  /^(?:a|an|any) (?:ready )?(?:(locked|younger|older) )?(?:ready )?(minion|vampire|ally)( controlled by another Methuselah)?$/;
+
+/**
+ * A line that is a rush (owner answer 4): its target terms and riders, the
+ * spans read, or why the line can't be one. Null when the line starts no
+ * combat. A line repeating a rush ("As [aus] above, …") starts from that
+ * rush. Anything else the line says is refused, quoted: a rush's effect is
+ * the combat, and no window opens for more.
+ */
+function readRush(body: string, repeats: HandRush | undefined): { rush: HandRush; spans: string[] } | { refused: string } | null {
+  let rest = body;
+  const spans: string[] = [];
+  let rush: HandRush | undefined = repeats ? { ...repeats, ...(repeats.riders ? { riders: { ...repeats.riders } } : {}) } : undefined;
+  const target = RUSH.exec(rest) ?? (rush ? BUT_RUSH.exec(rest) : null);
+  if (target) {
+    const t = RUSH_TARGET.exec(target[1]!.trim());
+    if (!t) return { refused: `its rush target can't be checked yet: "${target[0].trim()}"` };
+    rush = {
+      targets: t[2] as HandRush["targets"],
+      ...(t[1] === "locked" ? { lockedOnly: true } : {}),
+      ...(t[1] === "younger" ? { youngerOnly: true } : {}),
+      ...(t[1] === "older" ? { olderOnly: true } : {}),
+      ...(t[3] ? { othersOnly: true } : {}),
+      ...(rush?.riders ? { riders: rush.riders } : {}),
+    };
+    spans.push(target[0]);
+    rest = rest.replace(target[0], " ");
+  }
+  if (!rush) return null;
+  for (const r of rest.matchAll(RUSH_RIDER)) {
+    const kind = r[1] as "maneuver" | "press";
+    rush.riders = { ...rush.riders, [kind]: (rush.riders?.[kind] ?? 0) + 1 };
+    spans.push(r[0]);
+  }
+  rest = rest.replace(RUSH_RIDER, " ").replace(AS_ABOVE, " ");
+  const left = rest.replace(/[\s,.]+/g, " ").trim();
+  if (left !== "") return { refused: `a rush that does more than enter combat can't be played by hand yet: "${body.trim()}"` };
+  return { rush, spans };
+}
+
+/**
+ * Combat timing sentences (owner answer 4): each a window the built
+ * `combatWindowFor` would give, or a rule `compileCombatCard` enforces.
+ * Exact sentences, as the catalogue prints them; anything else is refused.
+ */
+const COMBAT_TIMING: ReadonlyMap<string, { window?: HandCombatWindow; tags?: HandTiming[] }> = new Map<
+  string,
+  { window?: HandCombatWindow; tags?: HandTiming[] }
+>([
+  ["Only usable before range is determined.", { window: "beforeRange" }],
+  ["Only usable before range is chosen.", { window: "beforeRange" }],
+  ["Play before range is determined.", { window: "beforeRange" }],
+  ["Only usable before range is determined during the first round.", { window: "beforeRange", tags: ["firstRound"] }],
+  ["Only usable before range is determined on the first round.", { window: "beforeRange", tags: ["firstRound"] }],
+  ["Only usable before range is determined in the first round.", { window: "beforeRange", tags: ["firstRound"] }],
+  ["Only usable during the first round of combat.", { tags: ["firstRound"] }],
+  ["Only usable on the first round of combat.", { tags: ["firstRound"] }],
+  ["Only usable in the first round of combat.", { tags: ["firstRound"] }],
+  ["Not usable during the first round of combat.", { tags: ["notFirstRound"] }],
+  ["Not usable on the first round of combat.", { tags: ["notFirstRound"] }],
+  ["Not usable in the first round of combat.", { tags: ["notFirstRound"] }],
+  ["Not usable the first round of combat.", { tags: ["notFirstRound"] }],
+  ["Not usable first round of combat.", { tags: ["notFirstRound"] }],
+  ["Only usable at long range.", { tags: ["longRange"] }],
+  ["Only usable at close range.", { tags: ["closeRange"] }],
+  ["Only usable at close range before strikes are chosen.", { window: "beforeStrikes", tags: ["closeRange"] }],
+  ["Only usable at close range, before strikes are chosen.", { window: "beforeStrikes", tags: ["closeRange"] }],
+  ["Only usable before strikes are chosen.", { window: "beforeStrikes" }],
+  ["Only usable after range is determined and before strikes are chosen.", { window: "beforeStrikes" }],
+  ["Play after range is determined and before strikes are chosen.", { window: "beforeStrikes" }],
+]);
+
+/** "with first strike", "with 1 optional press, only usable to end combat",
+ *  "with an additional strike (limited)": what the combat tools add beside
+ *  a strike, each a credit the engine still decides on. */
+const COMBAT_RIDER =
+  /^,?\s*(?:with|and) (?:first strike|(?:an|1|one) (?:additional )?optional (?:maneuver|press)(?:,? only usable to (?:end|continue) combat|,? only usable to (?:get|go) to (?:close|long) range)?|(?:an|1|one) additional strike(?: \(limited\))?)/i;
+
+/** The strike itself: a hand strike (at +N, aggravated), N damage (ranged,
+ *  aggravated), a dodge, combat ends, steal N blood — the five the strike
+ *  tool shapes. */
+const STRIKE_CORE =
+  /^(?:hand strike(?: at \+\d+ damage)?(?:,? aggravated)?|\d+R? (?:aggravated )?damage(?:,? aggravated)?|dodge|combat ends|steal \d+ blood(?: or life)?(?: \(becoming blood\))?(?: from the opposing (?:minion|vampire))?)/i;
+
+/** One shape sentence of a combat line: the step it names, or `fx` for an
+ *  effect any combat window's tools apply (strength, first strike, an
+ *  optional credit, combat ends), whose step is the card's timing. */
+type CombatShape = "strike" | "addl" | "range" | "press" | "both" | "prevent" | "setRange" | "fx";
+
+const SHAPES: ReadonlyArray<[RegExp, CombatShape]> = [
+  [/^(?:(?:1|One|An) optional )?[Mm]aneuver(?:,? only usable to (?:get|go) to (?:close|long) range)?\.$/, "range"],
+  [/^Press(?:,? only usable to (?:end|continue) combat)?\.$/, "press"],
+  [/^(?:Maneuver or press|Press or maneuver)\.$/, "both"],
+  [/^Prevent (?:\d+|up to \d+|all) (?:non-aggravated )?damage(?: from (?:the opposing minion's|the opponent's) strike)?\.$/, "prevent"],
+  [/^This (?:vampire|minion) gets (?:an|1|one) additional strike(?: \(limited\))?(?: this round)?\.$/, "addl"],
+  [/^Set the range for (?:this|the) round to (?:close|long)\.$/, "setRange"],
+  [/^This (?:vampire|minion) sets the range for this round\.$/, "setRange"],
+  [/^This (?:vampire|minion) gets \+\d+ strength(?: this round| this combat| for the remainder of (?:the )?combat)?\.$/, "fx"],
+  [/^The opposing (?:minion|vampire) gets -\d+ strength(?: this round| this combat| for the remainder of (?:the )?combat)?\.$/, "fx"],
+  [/^This (?:vampire|minion) gets first strike(?: on (?:his or her|their) initial strike)?(?: this round)?\.$/, "fx"],
+  [/^This (?:vampire|minion) gets (?:an|1|one) optional (?:maneuver|press)(?:,? only usable to (?:end|continue) combat)?(?: this round| this combat| during this combat)?\.$/, "fx"],
+  [/^Combat ends\.$/, "fx"],
+];
+
+/** "Strike: …" — a strike the tool can shape, with riders the tools apply. */
+function readStrike(sentence: string): boolean {
+  const m = /^Strike: (.+)\.$/.exec(sentence);
+  if (!m) return false;
+  const core = STRIKE_CORE.exec(m[1]!);
+  if (!core) return false;
+  let rest = m[1]!.slice(core[0].length);
+  for (let r = COMBAT_RIDER.exec(rest); r; r = COMBAT_RIDER.exec(rest)) rest = rest.slice(r[0].length);
+  return rest.trim() === "";
+}
+
+/** "As above, with first strike." / "As [obe] above, but for 3 damage.":
+ *  the repeated line, plus what the tools add or reshape. */
+const AS_ABOVE_TAIL =
+  /^(?:,?\s*(?:with|and) (?:first strike|(?:an|1|one) (?:additional )?optional (?:maneuver|press)(?:,? only usable to (?:end|continue) combat)?|(?:an|1|one) additional strike(?: \(limited\))?)|,?\s*but (?:for |at |the strike is at |this strike is at )?\+?\d+R? (?:aggravated )?damage|,?\s*but (?:it is |the damage is )?aggravated)/i;
+
+/** "A vampire can play only one Blight each combat." */
+const COMBAT_LIMIT = /^A (?:vampire|minion) (?:can|may) play only (?:one|1) (.+?)( at superior)? (?:each|per) (round|combat)\.$/;
+
+/** A combat card's sentences, the timing taken out. */
+const sentencesOf = (s: string): string[] =>
+  s
+    .split(/(?<=\.)\s+/)
+    .map((x) => x.trim())
+    .filter((x) => x !== "");
+
+type CombatRead =
+  | {
+      modes: HandCardDef["modes"];
+      timing: HandTiming[];
+      combatLimit?: "round" | "combat";
+      keywords: string[];
+    }
+  | { refused: string };
+
+/**
+ * A Combat card's lines (owner answer 4): the window each plays in, from
+ * its printed shape as `combatWindowFor` maps a built card's, or from its
+ * printed timing; a line that names neither is refused, and so is any
+ * sentence the combat tools and the built rules can't play, quoted.
+ */
+export function readCombatCard(name: string, text: string, hasDisciplines: boolean): CombatRead {
+  const cardTiming: HandTiming[] = [];
+  let cardWindow: HandCombatWindow | undefined;
+  let combatLimit: "round" | "combat" | undefined;
+  const superiorTags: HandTiming[] = [];
+  const keywords: string[] = [];
+  const iconLines = text.split("\n").filter((l) => ICONS.test(l));
+  const bodies: Array<{ codes: string[]; body: string }> = [];
+
+  /** Reads timing, limit and keyword sentences out of `s`; what is left
+   *  is the shape. `into` gathers the line's own tags. */
+  const readSentences = (
+    s: string,
+    into: HandTiming[],
+  ): { window?: HandCombatWindow; shape: string[]; refused?: string } => {
+    let window: HandCombatWindow | undefined;
+    const shape: string[] = [];
+    for (const sentence of sentencesOf(s)) {
+      const t = COMBAT_TIMING.get(sentence);
+      if (t) {
+        if (t.window) {
+          if (window && window !== t.window) return { shape, refused: `its timing names two combat steps: "${s.trim()}"` };
+          window = t.window;
+        }
+        for (const tag of t.tags ?? []) if (!into.includes(tag)) into.push(tag);
+        continue;
+      }
+      const lim = COMBAT_LIMIT.exec(sentence);
+      if (lim) {
+        if (lim[1] !== name) return { shape, refused: `it limits another card's plays: "${sentence}"` };
+        if (lim[2]) superiorTags.push(lim[3] === "round" ? "oncePerRoundAtSuperior" : "oncePerCombatAtSuperior");
+        else combatLimit = lim[3] as "round" | "combat";
+        continue;
+      }
+      if (sentence === "Grapple.") {
+        if (!keywords.includes("grapple")) keywords.push("grapple");
+        continue;
+      }
+      if (/^Requires /.test(sentence)) continue;
+      if (/^(?:Frenzy|Aim)\.$/.test(sentence)) {
+        return { shape, refused: `${sentence.slice(0, -1).toLowerCase()} cards can't be played by hand yet` };
+      }
+      if (/^(?:Only usable|Usable|Not usable|Play |Do not replace)/.test(sentence)) {
+        return { shape, refused: `its combat timing can't be read yet: "${sentence}"` };
+      }
+      shape.push(sentence);
+    }
+    return { ...(window ? { window } : {}), shape };
+  };
+
+  // The card's own lines (no icons): timing for every line, or, on a card
+  // with no Discipline line at all, the one mode's body.
+  const plain = text.split("\n").filter((l) => !ICONS.test(l));
+  if (iconLines.length === 0) {
+    if (hasDisciplines) return { refused: "its Disciplines can't be read from its text" };
+    bodies.push({ codes: [], body: plain.join(" ") });
+  } else {
+    for (const l of plain) {
+      const r = readSentences(l, cardTiming);
+      if (r.refused) return { refused: r.refused };
+      if (r.shape.length > 0) return { refused: `an effect printed for the whole card can't be read yet: "${r.shape.join(" ")}"` };
+      if (r.window) cardWindow = r.window;
+    }
+    for (const l of iconLines) {
+      const m = ICONS.exec(l)!;
+      bodies.push({ codes: [...m[1]!.matchAll(/\[([a-zA-Z]{3})\]/g)].map((x) => x[1]!), body: l.slice(m[0].length) });
+    }
+  }
+
+  const modes: HandCardDef["modes"] = [];
+  for (const { codes, body: raw } of bodies) {
+    const superior = codes.length > 0 && codes.every((c) => c === c.toUpperCase());
+    const basic = codes.every((c) => c === c.toLowerCase());
+    if (!superior && !basic) return { refused: "a mode that mixes basic and superior can't be read" };
+    const level = superior ? ("superior" as const) : ("basic" as const);
+    let body = raw.trim();
+    // "As [obe] above, with first strike." repeats that line's step.
+    let repeats: HandCardDef["modes"] | undefined;
+    const asAbove = AS_ABOVE.exec(body);
+    if (asAbove && asAbove.index === 0) {
+      const named = [...asAbove[1]!.matchAll(/\[([a-zA-Z]{3})\]/g)].map((x) => x[1]!.toLowerCase()).sort().join();
+      const prev = [...modes].reverse().find((p) => named === "" || [...p.disciplines].sort().join() === named);
+      if (!prev) return { refused: "a mode that repeats another line can't be read" };
+      // "Maneuver or press" made two lines from one; repeat both.
+      repeats = modes.filter((p) => p.disciplines.join() === prev.disciplines.join() && p.level === prev.level);
+      body = body.slice(asAbove[0].length);
+      const tail = AS_ABOVE_TAIL.exec(body);
+      if (tail) body = body.slice(tail[0].length);
+      body = body.replace(/^[\s.]+/, "");
+    }
+    const lineTags: HandTiming[] = [];
+    const r = readSentences(body, lineTags);
+    if (r.refused) return { refused: r.refused };
+    const shapes: CombatShape[] = [];
+    for (const s of r.shape) {
+      if (readStrike(s)) {
+        shapes.push("strike");
+        continue;
+      }
+      const hit = SHAPES.find(([re]) => re.test(s));
+      if (!hit) return { refused: `a combat effect no tool applies yet: "${s}"` };
+      shapes.push(hit[1]);
+    }
+    const timing = [...(repeats?.[0]?.timing ?? []), ...lineTags.filter((t) => !(repeats?.[0]?.timing ?? []).includes(t))];
+    if (superior) for (const t of superiorTags) if (!timing.includes(t)) timing.push(t);
+    const timed = r.window ?? cardWindow;
+    // The step the shape names, as `combatWindowFor` maps a built effect.
+    const named = new Set<HandCombatWindow>();
+    for (const s of shapes) {
+      if (s === "strike" || s === "addl") named.add("chooseStrike");
+      if (s === "range") named.add("range");
+      if (s === "press") named.add("press");
+      if (s === "prevent") named.add("damageResolution");
+      if (s === "setRange") named.add("beforeRange");
+    }
+    const base = {
+      level,
+      disciplines: codes.map((c) => c.toLowerCase()),
+      directed: false,
+      bleed: false,
+      ...(timing.length > 0 ? { timing } : {}),
+    };
+    if (repeats && shapes.length === 0) {
+      // A repeat that only adds what the tools add: the repeated step(s).
+      for (const p of repeats) if (p.combat) modes.push({ ...base, combat: { ...p.combat } });
+      continue;
+    }
+    if (shapes.includes("both")) {
+      if (shapes.length > 1 || named.size > 0 || timed) {
+        return { refused: `a combat line played in two steps can't be read yet: "${raw.trim()}"` };
+      }
+      modes.push({ ...base, combat: { window: "range" } }, { ...base, combat: { window: "press" } });
+      continue;
+    }
+    if (named.size > 1) return { refused: `a combat line played in two steps can't be read yet: "${raw.trim()}"` };
+    const shapeWindow = [...named][0];
+    if (shapeWindow && timed && shapeWindow !== timed) {
+      return { refused: `its timing and its effect name two combat steps: "${raw.trim()}"` };
+    }
+    if (shapes.includes("strike") && shapes.filter((s) => s === "strike").length > 1) {
+      return { refused: `a combat line with two strikes can't be read yet: "${raw.trim()}"` };
+    }
+    // An effect any window's tools apply, with no step of its own, plays in
+    // the card's timing; with none printed, before range, where the built
+    // strength, first-strike and combat-ends cards play.
+    const window = shapeWindow ?? timed ?? (shapes.length > 0 ? "beforeRange" : undefined);
+    if (!window) return { refused: `a combat card that names no combat step can't be played by hand: "${raw.trim()}"` };
+    modes.push({ ...base, combat: { window, ...(shapes.includes("strike") ? { strike: true as const } : {}) } });
+  }
+  if (modes.length === 0) return { refused: "a combat card that names no combat step can't be played by hand" };
+  return { modes, timing: cardTiming, ...(combatLimit ? { combatLimit } : {}), keywords };
+}
+
+// ---------------------------------------------------------------------------
+// Vampires (docs/hand-play-design.md §7, §9.5 step 5)
+// ---------------------------------------------------------------------------
+
+export type HandVampireVerdict = { def: HandVampireDef } | { refused: string };
+
+/** A trait sentence the engine models, and what it sets. "Scarce." is a
+ *  deck-building rule only. Any other one-word trait sentence is refused. */
+const VAMPIRE_TRAITS: Record<string, "blackHand" | "sterile" | "nonUnique" | null> = {
+  "Black Hand.": "blackHand",
+  "Sterile.": "sterile",
+  "Non-unique.": "nonUnique",
+  "Scarce.": null,
+};
+/** Traits the catalogue prints, as a sentence or a "Red List:" prefix, that
+ *  no engine rule reads yet. */
+const UNMODELLED_TRAIT = /^(?:Blood cursed|Infernal|Red List|Seraph|Tremere slave|[A-Z][a-z]+ circle)[.:]/;
+
+/** Loosening a vampire prints in its own name, which the library list
+ *  (written for "this vampire") misses: "as if Angelo were a member",
+ *  "may play cards that require Sanguinus". */
+const VAMPIRE_LOOSENING = /\bas (?:if|though) \p{Lu}[\p{L}'-]+ (?:were|was|had|has)\b|\b(?:can|may) play cards? that requires?\b/u;
+
+/** "…as a Ⓓ action that costs 1 pool": paid on success (p. 27), as a
+ *  built grant's cost is. */
+const ACTION_COST = /\baction that costs (\d+) (pool|blood)\b/;
+
+/** "+1 hand size." / "While she is ready, you get +1 hand size." / "If
+ *  Cassandra is ready, your hand size is increased by one.": the shapes the
+ *  built `conditional` static spells (Carmelita Neillson). Any other hand
+ *  size sentence is left for `LOOSENING` to refuse. */
+const HAND_SIZE_PLAIN = /^\+(\d+) hand size\.$/;
+const HAND_SIZE_READY =
+  /^(?:While|If) (?:he|she|it|they|\p{Lu}[\p{L}'-]+) is ready, (?:you get \+(\d+) hand size|your hand size is increased by (\d+|one))\.$/u;
+
+/**
+ * A vampire's lasting clause that changes something the engine does BY
+ * ITSELF, so the table can't honour it by declining a move or with a tool
+ * (answer 5): a replacement it skips, a contest, a title or haven it
+ * refuses, an effect that doesn't reach it, a cost or lock it waives.
+ * Found when the step 5 tests met Hagar Stone (0.12.46).
+ */
+const VAMPIRE_FORCED: readonly RegExp[] = [
+  /\bdo(?:es)? not replace\b/i,
+  /\bcannot be contested\b/i,
+  /\bcannot (?:receive|have) (?:any |a )?(?:title|haven)\b/i,
+  /\bdo(?:es)? not affect (?:him|her|his|its)\b/i,
+  /\bdo(?:es)? not (?:lock|tap)\b/i,
+  /\bdo(?:es)? not burn blood to pay\b/i,
+];
+
+/** "Princes cannot block Ellison", "Minions in combat with her cannot press
+ *  to continue combat": a "cannot" whose subject is not the vampire itself
+ *  restricts an opponent (answer 5). A subject that is a pronoun, or only
+ *  words of the vampire's own name, tightens the vampire, which the table
+ *  honours by declining the move. */
+const CANNOT = /^(.*?)\b(?:cannot|can't|may not)\b/i;
+function restrictsAnother(sentence: string, name: string): boolean {
+  const m = CANNOT.exec(sentence.replace(/^Black Hand:\s*/, ""));
+  if (!m) return false;
+  const subject = m[1]!.split(",").pop()!.trim().replace(/\/|\./g, "");
+  if (/^(?:he|she|it|they)$/i.test(subject)) return false;
+  const own = new Set(name.replace(/\s*\(.*$/, "").split(/[\s,]+/).filter((w) => w !== ""));
+  const words = subject.split(/\s+/).filter((w) => w !== "");
+  return words.length === 0 || !words.every((w) => own.has(w));
+}
+
+/** "…as a +1 stealth Ⓓ action", "…as an action": the action a vampire's
+ *  ability prints, played as a granted action whose success opens the
+ *  window. Group 1 is the stealth, group 2 the "Ⓓ". */
+const VAMPIRE_ACTION = /\bas an? (?:\+(\d+) stealth )?(Ⓓ\s*)?action\b/g;
+/** An action of a kind a plain granted action can't be (p. 21–24). */
+const VAMPIRE_ACTION_KIND = /\b(?:political|hunt|bleed|equip|employ|recruit|rescue|diablerize|enter combat)\b/i;
+
+/**
+ * A vampire the registry lacks, as an Any card table deals it: its stats,
+ * which the engine enforces, and its ability, which its player plays by
+ * hand. Refused when its sect, title or a trait can't be modelled, or its
+ * ability loosens a rule or needs a tool there isn't (owner answer 5).
+ * Advanced vampires are dealt plain, so their merged text never applies
+ * (owner answer 6).
+ */
+export function handVampireDef(card: CatalogCard): HandVampireVerdict {
+  if (card.kind !== "crypt" || !card.types.includes("Vampire")) {
+    return { refused: "imbued are out of scope" };
+  }
+  if (card.sect === "Laibon") return { refused: "the engine has no Laibon sect yet" };
+  if (card.capacity === null || card.group === null || card.clans.length !== 1) {
+    return { refused: "its capacity, group or clan can't be read" };
+  }
+  const clause = readCryptClause(card.text);
+  // The parse must agree with KRCG's own title field, or the vampire would
+  // be dealt with the wrong votes.
+  const printed = card.title?.toLowerCase().replace(/\s+/g, "") ?? null;
+  if (printed !== null && /vote/.test(printed)) return { refused: `a "${card.title}" title can't be read yet` };
+  if ((printed ?? null) !== (clause.title?.toLowerCase() ?? null)) {
+    return { refused: `its title can't be read: "${card.title ?? "none"}"` };
+  }
+  const disciplines: Record<string, "basic" | "superior"> = {};
+  for (const [code, level] of Object.entries(card.levels)) disciplines[code.toLowerCase()] = level;
+
+  let blackHand = false;
+  let sterile = false;
+  let nonUnique = false;
+  let handSize: HandVampireDef["handSize"];
+  const kept: string[] = [];
+  // Merged text never applies (answer 6), so it is not read at all.
+  const lines = (clause.ability ?? "").split("\n").filter((l) => !/^\s*\[MERGED\]/.test(l));
+  for (const s of lines.join("\n").split(/(?<=\.)\s+|\n/)) {
+    const t = s.trim();
+    if (t === "") continue;
+    if (t in VAMPIRE_TRAITS) {
+      const trait = VAMPIRE_TRAITS[t];
+      if (trait === "blackHand") blackHand = true;
+      else if (trait === "sterile") sterile = true;
+      else if (trait === "nonUnique") nonUnique = true;
+      continue;
+    }
+    if (UNMODELLED_TRAIT.test(t)) return { refused: `its trait isn't modelled yet: "${t}"` };
+    const plain = HAND_SIZE_PLAIN.exec(t);
+    const ready = HAND_SIZE_READY.exec(t);
+    if ((plain || ready) && handSize === undefined) {
+      const n = plain ? plain[1]! : (ready![1] ?? ready![2]!);
+      handSize = { amount: n === "one" ? 1 : Number(n), whileReady: ready !== null };
+      continue;
+    }
+    kept.push(t);
+  }
+  const ability = kept.join(" ");
+
+  // The printed action, if any: one, of a plain kind.
+  let action: HandVampireDef["action"];
+  const actions = [...ability.matchAll(VAMPIRE_ACTION)];
+  if (actions.length > 1) return { refused: "a vampire that prints two actions can't be played by hand yet" };
+  if (actions.length === 1) {
+    const sentence = ability.split(/(?<=\.)\s+/).find((x) => x.includes(actions[0]![0])) ?? "";
+    const kind = VAMPIRE_ACTION_KIND.exec(sentence);
+    if (kind) return { refused: `its ${kind[0]} action is played as a plain action by hand, so its kind can't be kept yet` };
+    const stealth = actions[0]![1] !== undefined ? Number(actions[0]![1]) : 0;
+    const cost = ACTION_COST.exec(sentence);
+    action = {
+      directed: actions[0]![2] !== undefined,
+      ...(stealth > 0 ? { stealth } : {}),
+      ...(cost ? { cost: { [cost[2]!]: Number(cost[1]) } as { pool?: number; blood?: number } } : {}),
+    };
+  }
+  const loose = VAMPIRE_LOOSENING.exec(ability);
+  if (loose) return { refused: `it loosens a rule in a way the engine can't apply to a hand vampire yet: "${loose[0]}"` };
+
+  // Loosening clauses and unenforced restrictions on an opponent, then the
+  // effects no tool applies: the library reader's own lists (answer 5).
+  let scan = ability;
+  for (const re of NOT_LOOSENING) scan = scan.replace(re, " ");
+  for (const s of scan.split(/(?<=\.)\s+/)) {
+    const hit = LOOSENING.find(([re]) => re.test(s));
+    if (!hit) continue;
+    return {
+      refused:
+        hit[1] === "restricts"
+          ? `it restricts an opponent in a way no block bar enforces yet: "${s.trim()}"`
+          : `it loosens a rule in a way the engine can't apply to a hand vampire yet: "${s.trim()}"`,
+    };
+  }
+  for (const s of scan.split(/(?<=\.)\s+/)) {
+    if (VAMPIRE_FORCED.some((re) => re.test(s))) {
+      return { refused: `it changes a rule the engine applies by itself, so the table can't honour it yet: "${s.trim()}"` };
+    }
+    if (restrictsAnother(s, card.name)) {
+      return { refused: `it restricts an opponent in a way no block bar enforces yet: "${s.trim()}"` };
+    }
+  }
+  const effects = actions.length === 1 ? ability.replace(actions[0]![0], " ") : ability;
+  for (const [re, why] of NO_TOOL) {
+    const hit = re.exec(effects);
+    if (hit) return { refused: `${why}: "${hit[0].trim()}"` };
+  }
+
+  return {
+    def: {
+      id: card.id,
+      name: card.name,
+      clan: card.clans[0]!,
+      capacity: card.capacity,
+      group: card.group === "ANY" ? "ANY" : Number(card.group),
+      disciplines,
+      sect: clause.sect,
+      title: clause.title,
+      ...(clause.titleCity !== undefined ? { titleCity: clause.titleCity } : {}),
+      ...(card.path ? { path: card.path } : {}),
+      ...(nonUnique ? { nonUnique: true as const } : {}),
+      ...(sterile ? { sterile: true as const } : {}),
+      ...(blackHand ? { blackHand: true as const } : {}),
+      ...(ability !== "" ? { ability } : {}),
+      ...(action ? { action } : {}),
+      ...(handSize ? { handSize } : {}),
+      text: card.text,
+      ...(card.image ? { image: card.image } : {}),
+    },
+  };
+}
+
 export function handCardDef(card: CatalogCard): HandVerdict {
   if (card.kind !== "library") {
-    return { refused: "vampires that aren't in the pool can't be dealt yet" };
+    return { refused: "a vampire is read by handVampireDef" };
   }
   const types = card.types;
   if (types.length === 0 || !types.every((t) => HAND_TYPES.has(t))) {
@@ -566,6 +1183,35 @@ export function handCardDef(card: CatalogCard): HandVerdict {
   if (/\bbecomes? (?:Sabbat|Camarilla|Anarch|Independent|Laibon)\b/.test(text)) {
     return { refused: "sect changes are out of scope" };
   }
+  // A Combat card (step 4, 0.12.37): its own reader, an allow-list of the
+  // shapes and timings the combat tools and the built rules can play.
+  if (types.length === 1 && types[0] === "Combat") {
+    const read = readCombatCard(card.name, text, card.disciplines.length > 0);
+    if ("refused" in read) return read;
+    return {
+      def: {
+        name: card.name,
+        types: [...types],
+        poolCost: card.poolCost ?? 0,
+        bloodCost: card.bloodCost ?? 0,
+        modes: read.modes,
+        ...(read.timing.length > 0 ? { timing: read.timing } : {}),
+        requiresClans: [...card.requiresClans],
+        requiresSects: [...card.requiresSects],
+        requiresTitles: [...requiresTitles],
+        requiresTitled,
+        ...(requiresVampire ? { requiresVampire } : {}),
+        ...(requiresNonSterile ? { requiresNonSterile } : {}),
+        ...(requiresCapacity !== undefined ? { requiresCapacity } : {}),
+        ...(requiresMaxCapacity !== undefined ? { requiresMaxCapacity } : {}),
+        ...(requiresBlackHand ? { requiresBlackHand } : {}),
+        ...(read.combatLimit ? { combatLimit: read.combatLimit } : {}),
+        ...(read.keywords.length > 0 ? { keywords: read.keywords } : {}),
+        text,
+        ...(card.image ? { image: card.image } : {}),
+      },
+    };
+  }
   if (types.includes("Action")) {
     const kind = OTHER_KIND_ACTION.exec(text);
     if (kind) {
@@ -600,6 +1246,11 @@ export function handCardDef(card: CatalogCard): HandVerdict {
   // lowercase is basic, uppercase superior).
   const modes: HandCardDef["modes"] = [];
   const looseningText: string[] = [];
+  /** Lines (by index in `modes`) whose "but usable by a ready locked
+   *  vampire" drops the card's "unlocked" (§9.6 pattern G). */
+  const lockedOkModes = new Set<number>();
+  /** The rush clauses `readRush` read, taken out before `NO_TOOL`. */
+  const rushSpans: string[] = [];
   for (const line of text.split("\n")) {
     const m = ICONS.exec(line);
     if (!m) {
@@ -635,6 +1286,28 @@ export function handCardDef(card: CatalogCard): HandVerdict {
           : [...modes].reverse().find((p) => [...p.disciplines].sort().join() === named.join());
       if (!repeats) return { refused: "a mode that repeats another line can't be read" };
     }
+    // "As above, but usable if a minion is attempting to block" (Nightshades,
+    // Day Operation superior): the repeated line's as-announced window,
+    // widened to a block attempt (§9.6 pattern C).
+    const orBlock = /\bbut usable if a minion (?:is attempting|attempts) to block\./i.exec(body);
+    if (orBlock) {
+      if (!repeats?.timing?.includes("asAnnounced")) return { refused: `its timing can't be read yet: "${orBlock[0]}"` };
+      body = body.replace(orBlock[0], " ");
+      timingSentences.push(orBlock[0]);
+    }
+    // "As above, but usable by a ready locked vampire" (Empowering the
+    // Puppet King superior): the card's "ready unlocked vampire other than
+    // the acting minion", with the unlocked dropped for this line (§9.6
+    // pattern G). Moved onto each line after the loop.
+    const lockedOk = /\bbut usable by a ready locked vampire\./i.exec(body);
+    if (lockedOk) {
+      if (!repeats || !cardTiming.includes("byOtherUnlocked")) {
+        return { refused: `its timing can't be read yet: "${lockedOk[0]}"` };
+      }
+      body = body.replace(lockedOk[0], " ");
+      timingSentences.push(lockedOk[0]);
+      lockedOkModes.add(modes.length);
+    }
     const t = readTiming(body);
     if (t.refused !== undefined) return { refused: t.refused };
     timingSentences.push(...t.sentences);
@@ -646,7 +1319,9 @@ export function handCardDef(card: CatalogCard): HandVerdict {
     if (ap.tag) timingSentences.push(AS_PLAYED.exec(body)![0]);
     // The line's own timing, plus what it repeats (As above inherits it,
     // as it inherits directed and bleed).
-    const timing = [...(repeats?.timing ?? [])];
+    const timing = [...(repeats?.timing ?? [])].map((tag): HandTiming =>
+      orBlock && tag === "asAnnounced" ? "asAnnouncedOrBlockAttempt" : tag,
+    );
     for (const tag of [...t.tags, ...(ap.tag ? [ap.tag] : [])]) if (!timing.includes(tag)) timing.push(tag);
     // Restrictions on an opponent a block bar enforces (owner answer 5).
     const restrictions = [...(repeats?.restrictions ?? [])];
@@ -655,7 +1330,17 @@ export function handCardDef(card: CatalogCard): HandVerdict {
       if (!restrictions.includes(r)) restrictions.push(r);
       body = body.replace(re, " ");
     }
-    looseningText.push(body);
+    // "Ⓓ Enter combat with …": the built rush (step 4, owner answer 4).
+    let rush: HandRush | undefined;
+    if (types.length === 1 && types[0] === "Action") {
+      const r = readRush(body, repeats?.rush);
+      if (r && "refused" in r) return { refused: r.refused };
+      if (r) {
+        rush = r.rush;
+        rushSpans.push(...r.spans);
+      }
+    }
+    looseningText.push(rush ? "" : body);
     // Starting stealth (p. 24; owner answer 2): the line's own, else what
     // it repeats, else the card's.
     const inherited = repeats ? (repeats.stealth ?? 0) : (cardStealth ?? 0);
@@ -679,8 +1364,9 @@ export function handCardDef(card: CatalogCard): HandVerdict {
     modes.push({
       level: superior ? "superior" : "basic",
       disciplines: codes.map((c) => c.toLowerCase()),
-      directed: body.includes("Ⓓ") || (repeats?.directed ?? false),
+      directed: rush !== undefined || body.includes("Ⓓ") || (repeats?.directed ?? false),
       bleed,
+      ...(rush ? { rush } : {}),
       ...(types.includes("Action") && stealth > 0 ? { stealth } : {}),
       ...(timing.length > 0 ? { timing } : {}),
       ...(bleed && bleedAt ? { bleedAt } : {}),
@@ -711,6 +1397,17 @@ export function handCardDef(card: CatalogCard): HandVerdict {
     } else {
       modes.push({ ...one, directed: text.includes("Ⓓ") });
     }
+  }
+  // A line that drops the card's "unlocked": the card's timing goes onto
+  // every line, that line's with `byOther` for `byOtherUnlocked`, since a
+  // line can add to the card's tags but not take one away.
+  if (lockedOkModes.size > 0) {
+    modes.forEach((md, i) => {
+      const own = cardTiming.map((tg): HandTiming => (lockedOkModes.has(i) && tg === "byOtherUnlocked" ? "byOther" : tg));
+      const timing = [...own, ...(md.timing ?? []).filter((tg) => !own.includes(tg))];
+      md.timing = timing;
+    });
+    cardTiming.length = 0;
   }
 
   // The timing read is only enforced on the modifier/reaction family; on
@@ -759,7 +1456,8 @@ export function handCardDef(card: CatalogCard): HandVerdict {
   // refused for its timing or a loosening keeps that reason, and with the
   // timing sentences taken out, so "Only usable … enters combat" is a
   // timing, not an effect.
-  const effects = text.replace(TIMING_SENTENCE, " ");
+  let effects = text.replace(TIMING_SENTENCE, " ");
+  for (const s of rushSpans) effects = effects.replace(s, " ");
   for (const [re, why] of NO_TOOL) {
     const hit = re.exec(effects);
     if (hit) return { refused: `${why}: "${hit[0].trim()}"` };

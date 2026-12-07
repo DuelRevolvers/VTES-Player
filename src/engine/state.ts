@@ -1969,6 +1969,10 @@ export type GameEvent =
   | { type: "CardPlayed"; cardId: CardInstanceId; name: string; seat: SeatId; minion: MinionId | null; mode: DisciplineLevel | null; variant?: string }
   | { type: "CardResolved"; cardId: CardInstanceId; name: string; seat?: SeatId }
   | { type: "CardCanceled"; cardId: CardInstanceId; name: string }
+  /** The minion playing the card left play before it resolved, so the card
+   *  FAILS: no effect, and a cost already paid stays paid (owner ruling,
+   *  December 7, 2026; docs/hand-play-design.md §9.5, answer 8). */
+  | { type: "CardFailed"; cardId: CardInstanceId; name: string; minion: MinionId }
   | { type: "CardDrawn"; seat: SeatId; cardId: CardInstanceId }
   /** "You must shuffle it afterwards" (p. 14) — emitted after EVERY
    *  search, including one that found nothing. */
@@ -2048,6 +2052,12 @@ export type GameEvent =
       name?: string;
       pile?: SeatId;
       random?: true;
+      /** The strength tool's span (step 4). */
+      scope?: "round" | "combat";
+      /** An additional strike "(limited)" (p. 32; step 4). */
+      limited?: true;
+      /** The window a hand vampire's `use` was taken in (step 5). */
+      latch?: string;
     }
   | { type: "TargetChanged"; actionId: ActionId; from: SeatId; to: SeatId }
   | { type: "BlocksDeclined"; actionId: ActionId; seat: SeatId }
@@ -3274,6 +3284,10 @@ export interface RushTargetFilter {
    *  `predatorOrPrey`: "…a minion controlled by your predator or prey"
    *  (Gustaphe Brunnelle). */
   controlledBy?: "prey" | "predatorOrPrey";
+  /** "…your prey" said by a card IN PLAY: the prey of the card's
+   *  CONTROLLER, who need not be the actor's. Asked again at resolution,
+   *  so a prey changed by an oust mid-action fizzles the rush. */
+  preyOfSeat?: SeatId;
   /** "…a Sabbat vampire" (Monomancy) — lowercase, as `MinionState.sect`. */
   sect?: string;
   /** "…any ready LASOMBRA OR TZIMISCE" (Salinger) — a UNION. An ally has
@@ -4798,7 +4812,96 @@ export type HandTool =
   | "burnCard"
   | "move"
   | "look"
-  | "show";
+  | "show"
+  // Step 4 (0.12.37): the combat tools, offered only in a combat card's
+  // window, for its combatant, each through the op a built card uses.
+  // `strike` shapes the card's own strike (its `target` names the aspect:
+  // `kind:<hand|damage|dodge|ends|steal>`, `amount`, `ranged`,
+  // `aggravated`, `first`), which Done hands to `ops.chooseCardStrike`.
+  | "strike"
+  | "maneuver"
+  | "press"
+  | "pressCombat"
+  | "additionalStrike"
+  | "strength"
+  | "prevent"
+  | "firstStrike"
+  | "range"
+  | "endCombat"
+  // Step 5 (0.12.46): a hand vampire's ability, used where a built crypt
+  // ability is offered. Its line opens the vampire's window; `target` is
+  // the vampire and `latch` the window it was used in, so it is offered
+  // at most once there (docs/hand-play-design.md §2, the Shilmulo Tarot
+  // bug).
+  | "use";
+
+/**
+ * The printed data of a vampire dealt on an Any card table though the
+ * registry lacks it (docs/hand-play-design.md §7, §9.5 step 5). It rides
+ * with the deck and then on `GameState.handPlay.vampires`, so a replay
+ * needs no catalogue. Its stats are the engine's to enforce, as any
+ * vampire's are; its ability is the player's, through `hand:use` and, when
+ * it prints an action, `act:…:hand`.
+ */
+export interface HandVampireDef {
+  /** KRCG id, the key a deck's crypt names it by. */
+  id: number;
+  name: string;
+  clan: string;
+  capacity: number;
+  group: number | "ANY";
+  /** Lowercase codes, as `importCryptCard` returns them. */
+  disciplines: Record<string, DisciplineLevel>;
+  sect: Sect | null;
+  title: VampireTitle | null;
+  titleCity?: string;
+  path?: string;
+  /** "Non-unique." */
+  nonUnique?: true;
+  /** "Sterile." (p. 42), read by `requiresNonSterile`. */
+  sterile?: true;
+  /** "Black Hand.": a trait, carried as the `blackHand` tag a built Black
+   *  Hand vampire's crypt entry carries [LSJ 20070322]. */
+  blackHand?: true;
+  /** The ability text past the sect and title clause; absent when it
+   *  prints none, and then no `hand:use` is offered. */
+  ability?: string;
+  /** The action its ability prints ("as a +1 stealth Ⓓ action"). */
+  action?: {
+    stealth?: number;
+    directed: boolean;
+    /** "…an action that costs 1 pool": paid on success (p. 27). */
+    cost?: { pool?: number; blood?: number };
+  };
+  /** "While she is ready, you get +1 hand size": ENFORCED through the
+   *  conditional static a built crypt card uses (owner answer 5). */
+  handSize?: { amount: number; whileReady: boolean };
+  text: string;
+  image?: string;
+}
+
+/** The combat step a hand combat card is played in (docs/hand-play-design.md
+ *  §9.5 step 4, owner answer 4): read from its printed shape, as
+ *  `combatWindowFor` reads a built card's effects. */
+export type HandCombatWindow =
+  | "beforeRange"
+  | "range"
+  | "beforeStrikes"
+  | "chooseStrike"
+  | "press"
+  | "damageResolution";
+
+/** "Ⓓ Enter combat with …" played by hand as the built rush
+ *  (`actionEnterCombat`; owner answer 4): the target terms `rushTargetOk`
+ *  reads, and the "optional maneuver / press during that combat" riders. */
+export interface HandRush {
+  targets: "minion" | "vampire" | "ally";
+  lockedOnly?: boolean;
+  othersOnly?: boolean;
+  olderOnly?: boolean;
+  youngerOnly?: boolean;
+  riders?: { maneuver?: number; press?: number };
+}
 
 /** The zones the move tool reaches (docs/hand-play-design.md §9.4 gap 4).
  *  `library` as a destination is "shuffled into the library"; as a source
@@ -4862,7 +4965,95 @@ export type HandTiming =
    *  line is played only in another card's as-played window (p. 7), where
    *  the window's cancel tool reaches the card being played (§9.4 gap 4,
    *  0.12.36). */
-  | "asPlayed";
+  | "asPlayed"
+  // Combat timing (step 4, 0.12.37), each a rule `compileCombatCard`
+  // already enforces for built cards.
+  /** "Only usable at long range." */
+  | "longRange"
+  /** "Only usable at close range." */
+  | "closeRange"
+  /** "Only usable during (on) the first round of combat." */
+  | "firstRound"
+  /** "Not usable during (on) the first round of combat." */
+  | "notFirstRound"
+  /** "A vampire can play only one X at superior each combat." */
+  | "oncePerCombatAtSuperior"
+  /** "A vampire can play only one X at superior each round." */
+  | "oncePerRoundAtSuperior"
+  // §9.6 pattern A (0.12.39): who is acting or blocking, read through
+  // `CardMode.actingIf` / `blockerIf`. "Younger" is younger than the
+  // minion playing the card.
+  /** "…if a younger vampire is acting." */
+  | "actingYounger"
+  /** "…if an ally or younger vampire is taking an action …" / "…if this
+   *  vampire blocks an ally or younger vampire …" */
+  | "actingAllyOrYounger"
+  /** "…when a non-anarch minion is acting." */
+  | "actingNotAnarch"
+  /** "…when a vampire who is not Black Hand is bleeding you." */
+  | "actingNotBlackHandVampire"
+  /** "Not usable if the acting minion has Celerity [cel]." */
+  | "actingNoCelerity"
+  /** "Not usable if the acting minion has superior Celerity [CEL]." */
+  | "actingNoSuperiorCelerity"
+  /** "…other than the acting wraith." */
+  | "actingWraith"
+  /** "…if a younger vampire attempts to block …" */
+  | "blockerYounger"
+  /** "…if an ally or younger vampire attempts to block / blocks …" */
+  | "blockerAllyOrYounger"
+  /** "…when a Sabbat vampire attempts to block." */
+  | "blockerSabbat"
+  /** "Not usable if the blocking minion is an older vampire." */
+  | "blockerNotOlder"
+  /** "…when a vampire who does not have Fortitude [for] attempts to block …" */
+  | "blockerNoFortitude"
+  // §9.6 pattern B (0.12.40): what kind of action, through
+  // `CardMode.actionIf`.
+  /** "Only usable on an undirected action." */
+  | "actionUndirected"
+  /** "…as a directed action is announced." */
+  | "actionDirected"
+  /** "Not usable during a bleed or political action." */
+  | "actionNotBleedOrPolitical"
+  /** "Only usable during a bleed, hunt, or equip action." */
+  | "actionBleedHuntEquip"
+  /** "Only usable during an equip action." */
+  | "actionEquip"
+  /** "Only usable during a political action …" */
+  | "actionPolitical"
+  /** "…after blocks are declined." */
+  | "afterBlocksDeclined"
+  /** "…an action directed at a minion you control." */
+  | "actionAtYourMinion"
+  /** "…an action directed at a minion or location you control." */
+  | "actionAtYourMinionOrLocation"
+  /** "…an action to recruit or employ a wraith …" */
+  | "recruitEmployWraith"
+  /** "…an action to recruit or employ an animal …" */
+  | "recruitEmployAnimal"
+  /** "…an action requiring Necromancy [nec] or Giovanni …" */
+  | "actionRequiresNecOrGiovanni"
+  /** "Only usable if a Ventrue antitribu is hunting." */
+  | "ventrueAntitribuHunting"
+  // §9.6 pattern C (0.12.41): your minion's block.
+  /** "…blocks an employ retainer action …" */
+  | "actionEmploy"
+  /** "…blocks a recruit ally action …" */
+  | "actionRecruit"
+  /** "Not usable by a blocking minion." */
+  | "notByBlocker"
+  /** "As above, but usable if a minion is attempting to block." on a line
+   *  repeating an as-announced one. */
+  | "asAnnouncedOrBlockAttempt"
+  /** "Only usable by a vampire who successfully blocks …" / "…when this
+   *  vampire successfully blocks …": the first window of the block's
+   *  combat, by the blocking vampire. */
+  | "successfulBlockByVampire"
+  | "aboutToEnterCombatWithAlly"
+  | "whenYourVampireEntersCombat"
+  | "afterSuccessfulHunt"
+  | "notDuringBleed";
 
 /** A restriction on an OPPONENT a hand card prints that one of the
  *  engine's block bars enforces (docs/hand-play-design.md §9.5, answer 5).
@@ -4929,7 +5120,17 @@ export interface HandCardDef {
     /** Restrictions on an opponent the mode prints and a block bar
      *  enforces (§9.5, answer 5). */
     restrictions?: HandRestriction[];
+    /** A Combat card's line: the step it is played in, and whether it is
+     *  the minion's strike for the round (step 4, 0.12.37). */
+    combat?: { window: HandCombatWindow; strike?: true };
+    /** An Action line that is "Ⓓ Enter combat with …": a rush (step 4). */
+    rush?: HandRush;
   }>;
+  /** "A vampire can play only one X each round / combat" (p. 32), per
+   *  vampire, by the built `combatLimit` (step 4). */
+  combatLimit?: "round" | "combat";
+  /** "Grapple." — what a grapple cancel reads off the play (step 4). */
+  keywords?: string[];
   /** Timing printed for the whole card, before its first Discipline line. */
   timing?: HandTiming[];
   /** A clan icon on a minion card is a requirement (p. 10). */
@@ -4967,7 +5168,12 @@ export interface GameState {
   /** An Any card table, where cards not built yet are played by hand, and
    *  the printed data of each such card in the game. Absent on a Whole
    *  cards only table. docs/hand-play-design.md §3, §9.1 */
-  handPlay?: { cards: Record<string, HandCardDef> };
+  handPlay?: {
+    cards: Record<string, HandCardDef>;
+    /** Vampires dealt though not built, by KRCG id (step 5). Optional, so
+     *  a game saved before 0.12.46 still loads. */
+    vampires?: Record<string, HandVampireDef>;
+  };
   edge: SeatId | null;
   frames: Frame[];
   eventLog: GameEvent[];

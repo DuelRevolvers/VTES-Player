@@ -3825,7 +3825,20 @@ export class VtesEngine implements EngineOps {
     this.pop();
     const parent = this.top();
     const handler = this.handler(cp.card.name);
-    if (!cp.canceled) {
+    if (!cp.canceled && this.cardPlayerGone(cp)) {
+      // The card-player-gone ruling (`cardPlayerGone`): no effect. The card
+      // was played, so it goes where a played card goes (p. 8) — an action
+      // card too, which no action will ever burn now — and a cost already
+      // paid stays paid. A held "do not replace until" waits on an effect
+      // that will never happen, so it is released, as a cancel's is.
+      this.emit({ type: "CardFailed", cardId: cp.card.id, name: cp.card.name, minion: cp.minion! });
+      if (!this.allEntries().some((e) => e.entry.card.id === cp.card.id)) {
+        this.toAshHeap(cp.seat, cp.card);
+      }
+      if (cp.heldReplacement && this.releaseHeldReplacement(cp.seat, cp.card.id, cp.heldReplacement)) {
+        this.drawToReplace(cp.seat);
+      }
+    } else if (!cp.canceled) {
       // Held for `cancelPendingCard`'s check that a card cancelling
       // another declared that it does (docs/out-of-turn-cancels-design.md §4).
       const outer = this.resolvingPlay;
@@ -4005,8 +4018,22 @@ export class VtesEngine implements EngineOps {
     // the ally is not in play yet to be asked.
     // docs/wraith-zombie-design.md §4
     const announcedTags = this.handler(play.card.name).permanentTags ?? [];
+    this.emit({
+      type: "ActionAnnounced",
+      actionId,
+      actionKind: params.actionKind,
+      acting: m.id,
+      seat,
+      target,
+      directed,
+      cardName: play.card.name,
+      ...(params.targetMinion ? { targetMinion: params.targetMinion } : {}),
+      ...(announcedTypes.length > 0 ? { cardTypes: announcedTypes } : {}),
+      ...(announcedTags.length > 0 ? { cardTags: announcedTags } : {}),
+    });
     // Reached only once the card has survived its as-played window, so a
-    // card cancelled as played pays no toll [LSJ 20090208].
+    // card cancelled as played pays no toll [LSJ 20090208]. After the
+    // announcement, which the lock is part of (p. 25; owner, §9.5 answer 14).
     this.chargeActionTolls(
       m,
       directed,
@@ -4021,19 +4048,6 @@ export class VtesEngine implements EngineOps {
           ? "enterCombat"
           : "other",
     );
-    this.emit({
-      type: "ActionAnnounced",
-      actionId,
-      actionKind: params.actionKind,
-      acting: m.id,
-      seat,
-      target,
-      directed,
-      cardName: play.card.name,
-      ...(params.targetMinion ? { targetMinion: params.targetMinion } : {}),
-      ...(announcedTypes.length > 0 ? { cardTypes: announcedTypes } : {}),
-      ...(announcedTags.length > 0 ? { cardTags: announcedTags } : {}),
-    });
     // Reached only once the card has survived its as-played window, which
     // is Tainted Vitae's "(if it is not canceled as played)".
     if (params.actionKind === "bleed") this.chargeBleedAnnounceTax(m, target);
@@ -6745,6 +6759,7 @@ export class VtesEngine implements EngineOps {
       referendumSource?: { cardName: string; cardInstanceId: CardInstanceId };
       requires?: { clans: string[] };
       rushTargetFilter?: RushTargetFilter;
+      targetSeat?: SeatId | null;
     },
   ): void {
     const m = getMinion(this.state, minionId);
@@ -6789,27 +6804,11 @@ export class VtesEngine implements EngineOps {
         ? getMinion(this.state, targetMinion).controller
         : targetPermanent !== null
           ? this.controllerOfEntry(targetPermanent)
-          : null;
+          : (args.targetSeat ?? null);
     if (targetController !== null && targetController !== seat) {
       target = targetController;
       directed = true;
     }
-    // A granted action is an action (p. 20): Kaymakli Barrier's surcharge
-    // and Enrage superior's toll reach it. Both were charged only on the
-    // built-in path, which this one never calls.
-    this.chargeActionTolls(
-      m,
-      directed,
-      actionKind === "hunt"
-        ? "hunt"
-        : entersCombat({
-              actionKind,
-              targetMinion,
-              grantedEffect: args.effect ? { key: args.effect.key } : null,
-            })
-          ? "enterCombat"
-          : "other",
-    );
     this.emit({
       type: "ActionAnnounced",
       actionId,
@@ -6825,6 +6824,23 @@ export class VtesEngine implements EngineOps {
       // (Oluwafunmilayo's "+1 intercept against political actions").
       ...(args.political ? { cardTypes: ["politicalAction" as const] } : {}),
     });
+    // A granted action is an action (p. 20): Kaymakli Barrier's surcharge
+    // and Enrage superior's toll reach it. Both were charged only on the
+    // built-in path, which this one never calls. After the announcement
+    // (p. 25; owner, §9.5 answer 14).
+    this.chargeActionTolls(
+      m,
+      directed,
+      actionKind === "hunt"
+        ? "hunt"
+        : entersCombat({
+              actionKind,
+              targetMinion,
+              grantedEffect: args.effect ? { key: args.effect.key } : null,
+            })
+          ? "enterCombat"
+          : "other",
+    );
     if (actionKind === "bleed") this.chargeBleedAnnounceTax(m, target);
     const frame: ActionFrame = {
       kind: "action",
@@ -10212,7 +10228,29 @@ export class VtesEngine implements EngineOps {
    * and as a blocked action continues as if unblocked.
    */
   private actorGone(af: ActionFrame): boolean {
-    return findMinion(this.state, af.acting) === null;
+    return this.leftPlay(af.acting);
+  }
+
+  /**
+   * OWNER RULING (December 7, 2026; docs/hand-play-design.md §9.5, answer
+   * 8), the actor-gone ruling widened from actions to EVERY card a minion
+   * plays: modifiers, reactions, combat cards, action cards in their
+   * as-played window, political actions. A card whose playing minion has
+   * left play before it resolves FAILS — no effect, a paid cost stays paid —
+   * built and hand cards alike. A master or an event is played by a
+   * Methuselah, not a minion (an option's minion there names a target), so
+   * neither is asked.
+   */
+  private cardPlayerGone(cp: CardPlayFrame): boolean {
+    if (cp.minion === null || cp.isMaster || cp.isEvent === true) return false;
+    return this.leftPlay(cp.minion);
+  }
+
+  /** "Left play": `findMinion` finds nothing — burned, removed from the
+   *  game, back in a crypt or a hand. A vampire in torpor is still in play.
+   *  The one question both rulings ask. */
+  private leftPlay(minion: MinionId): boolean {
+    return findMinion(this.state, minion) === null;
   }
 
   private resolveAction(af: ActionFrame, success: boolean): void {
@@ -10487,16 +10525,23 @@ export class VtesEngine implements EngineOps {
         if (actorPays > 0) {
           this.emit({ type: "BloodBurned", minion: af.acting, amount: actorPays });
         }
-        if (split.fromVictim > 0) {
-          this.emit({ type: "BloodBurned", minion: af.targetMinion, amount: split.fromVictim });
-        }
-        // The rescued vampire moves to the ready region, no longer
-        // wounded, and does NOT change lock state (p. 23).
-        this.emit({ type: "LeftTorpor", minion: af.targetMinion });
-        // "…and if the action is successful, the rescued vampire gains 1
-        // blood" — after they are out of torpor.
-        if (bonusBlood > 0) {
-          this.emit({ type: "BloodGained", minion: af.targetMinion, amount: bonusBlood });
+        // A victim that has left play since announcement (burned by a hand
+        // tool in an action window: the hand fuzz, seeds 61 and 90 of 100,
+        // 0.12.37) has nothing to pay and nothing to leave: the derived
+        // read must be total. The actor's share is paid as before; whether
+        // it should be is an open owner question (§9.5, 0.12.37 note).
+        if (victimM) {
+          if (split.fromVictim > 0) {
+            this.emit({ type: "BloodBurned", minion: af.targetMinion, amount: split.fromVictim });
+          }
+          // The rescued vampire moves to the ready region, no longer
+          // wounded, and does NOT change lock state (p. 23).
+          this.emit({ type: "LeftTorpor", minion: af.targetMinion });
+          // "…and if the action is successful, the rescued vampire gains 1
+          // blood" — after they are out of torpor.
+          if (bonusBlood > 0) {
+            this.emit({ type: "BloodGained", minion: af.targetMinion, amount: bonusBlood });
+          }
         }
         // "Burn this card if this vampire rescues a vampire YOU control from
         // torpor" (Minor Boon) — "you" being the boon's controller.
@@ -13749,8 +13794,9 @@ export class VtesEngine implements EngineOps {
   }
 
   /**
-   * The tolls a minion's own cards charge it for ATTEMPTING an action, at
-   * announcement — ONE helper for all three announce paths (built-in
+   * The tolls a minion's own cards charge it for ATTEMPTING an action, just
+   * after `ActionAnnounced` (owner, hand-play-design.md §9.5 answer 14) —
+   * ONE helper for all three announce paths (built-in
    * actions, action cards, granted actions), because a toll written into
    * one path is skipped by the other two. Kaymakli Barrier's was, for every
    * directed action card and every granted rush, since it arrived.
@@ -13851,8 +13897,6 @@ export class VtesEngine implements EngineOps {
         rescueSplit = { fromActor, fromVictim: 2 - fromActor };
       }
     }
-    // No built-in action enters combat; a hunt is exempt by name.
-    this.chargeActionTolls(m, directed, kind === "hunt" ? "hunt" : "other");
     this.emit({
       type: "ActionAnnounced",
       actionId,
@@ -13863,6 +13907,9 @@ export class VtesEngine implements EngineOps {
       directed,
       ...(targetMinion !== null ? { targetMinion } : {}),
     });
+    // No built-in action enters combat; a hunt is exempt by name. After the
+    // announcement (p. 25; owner, §9.5 answer 14).
+    this.chargeActionTolls(m, directed, kind === "hunt" ? "hunt" : "other");
     if (kind === "bleed") this.chargeBleedAnnounceTax(m, target);
     const frame: ActionFrame = {
       kind: "action",

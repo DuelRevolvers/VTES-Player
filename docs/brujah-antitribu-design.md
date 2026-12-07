@@ -530,7 +530,14 @@ ally, such as Political Ally, makes this reachable. If you'd rather let
 Brujah antitribu rush an ally that has Vendetta, the change is one line:
 the rush's target `kind`.
 
-**Found and not fixed:**
+**Found here, all fixed in 0.12.38** (owner answers 12–14 in
+`hand-play-design.md` §9.5). Vendetta's rush now takes any bearer, an
+ally included (the one-line `kind` change). Secure Haven guards the
+bearer branch. A prey-scope rush carries `preyOfSeat`, which is asked
+again at resolution. Tolls are charged just after `ActionAnnounced` on all
+three paths, so an `onActionAnnounced` hook sees the actor's blood before
+the toll; seeds 17 and 88 joined the standing fuzz seeds. The entries that
+follow are the record of what was found:
 
 - **Secure Haven on a bearer.** The bearer-scope branch of
   `permanentRushGrant` doesn't ask `untargetableBy`, while the any and

@@ -79,6 +79,9 @@ export const EFFECT_TAGS: Record<EffectPrimitive["kind"], PlayEffectTag | null> 
   // (§4). Not `null`: the untagged kinds are capped, deliberately.
   handWindow: "board",
   actionTargetSeat: "board",
+  // A combat card played by hand (§9.5 step 4): a combat card, whatever
+  // its player applies.
+  handCombat: "combat",
 
   // Bleeding.
   actionBleed: "bleed",

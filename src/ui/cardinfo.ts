@@ -10,7 +10,7 @@
 
 import registry from "../cards/registry.json";
 import type { CardRegistry, CryptCardDef } from "../cards/types.ts";
-import type { DisciplineLevel, HandCardDef, Sect, VampireTitle } from "../engine/index.ts";
+import type { DisciplineLevel, HandCardDef, HandVampireDef, Sect, VampireTitle } from "../engine/index.ts";
 import { CITY_TITLES } from "../engine/index.ts";
 import { scanUrl } from "./localcards.ts";
 
@@ -42,10 +42,15 @@ for (const entry of Object.values(reg.entries)) {
 const handByName = new Map<string, { image: string | null; cardText: string }>();
 
 export function rememberHandCards(
-  handPlay: { cards: Record<string, HandCardDef> } | undefined,
+  handPlay: { cards: Record<string, HandCardDef>; vampires?: Record<string, HandVampireDef> } | undefined,
 ): void {
   if (!handPlay) return;
-  for (const def of Object.values(handPlay.cards)) {
+  // A hand vampire's face too (step 5): its scan and text, by its name.
+  const faces: Array<{ name: string; image?: string; text: string }> = [
+    ...Object.values(handPlay.cards),
+    ...Object.values(handPlay.vampires ?? {}),
+  ];
+  for (const def of faces) {
     if (byName.has(def.name)) continue;
     // A def saved before step 3 carries no scan; a text tile stands in.
     const next = { image: def.image ?? null, cardText: def.text };
@@ -161,7 +166,39 @@ export function importCryptCard(id: number): CryptImport {
   for (const [key, level] of Object.entries(card.disciplines)) {
     disciplines[key.toLowerCase()] = level;
   }
+  const { sect, title, titleCity, ability } = readCryptClause(card.cardText);
+  const hasUnimplementedAbility = ability !== null && !isSupported(card.name);
 
+  const out: CryptImport = {
+    id: card.id,
+    name: card.name,
+    capacity: card.capacity,
+    clan: card.clan,
+    disciplines,
+    sect,
+    title,
+    image: card.image,
+    cardText: card.cardText,
+    hasUnimplementedAbility,
+  };
+  if (card.path !== undefined) out.path = card.path;
+  if (titleCity !== undefined) out.titleCity = titleCity;
+  return out;
+}
+
+/**
+ * A crypt card's sect, title and city, and the ability text after them:
+ * THE one reading of the clause, for a built vampire (`importCryptCard`)
+ * and a hand-played one (`handVampireDef`), so the two can't drift
+ * (docs/hand-play-design.md §9.5 step 5). Pure: it reads the printed text.
+ * `ability` is null when the card prints nothing past the clause.
+ */
+export function readCryptClause(cardText: string): {
+  sect: Sect | null;
+  title: VampireTitle | null;
+  titleCity?: string;
+  ability: string | null;
+} {
   // AN ADVANCED VAMPIRE'S TEXT OPENS "Advanced, Sabbat bishop", and the
   // sect clause is anchored to the start — so the prefix hid the sect AND
   // the title on every advanced card in the pool. It cost nothing while
@@ -171,7 +208,7 @@ export function importCryptCard(id: number): CryptImport {
   // (p. 6, "An advanced card is a type of vampire card for your crypt"),
   // so it is stripped before the clause is read rather than being taught
   // to the regex. docs/pool-widening-design.md §5
-  const text = card.cardText.trim().replace(/^Advanced,\s*/i, "");
+  const text = cardText.trim().replace(/^Advanced,\s*/i, "");
   const prefix = /^(Camarilla|Sabbat|Anarch|Independent|Laibon)\b([^.:]*)/.exec(text);
   const sect = prefix ? (SECTS[prefix[1]!] ?? null) : null;
 
@@ -216,21 +253,13 @@ export function importCryptCard(id: number): CryptImport {
   // its ability for real and must not be reported as inert
   // (docs/crypt-wave-2.md §5).
   const hasText = !/^[^.:]*\.\s*$/.test(text);
-  const hasUnimplementedAbility = hasText && !isSupported(card.name);
-
-  const out: CryptImport = {
-    id: card.id,
-    name: card.name,
-    capacity: card.capacity,
-    clan: card.clan,
-    disciplines,
+  // The ability starts after the clause's own ":" or "."; a card with no
+  // sect clause is all ability.
+  const ability = !hasText ? null : prefix ? text.slice(prefix[0].length + 1).trim() : text;
+  return {
     sect,
     title,
-    image: card.image,
-    cardText: card.cardText,
-    hasUnimplementedAbility,
+    ...(titleCity !== undefined ? { titleCity } : {}),
+    ability: ability === "" ? null : ability,
   };
-  if (card.path !== undefined) out.path = card.path;
-  if (titleCity !== undefined) out.titleCity = titleCity;
-  return out;
 }

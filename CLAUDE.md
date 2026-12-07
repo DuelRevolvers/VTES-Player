@@ -144,7 +144,7 @@ ever `.click()`s a button already on screen. The menu's Profile button is
 now **Settings** (tabs Profile / Bots / Controls); the table's Settings
 dialog has General / Controls.
 
-**Green baseline: 390 test files, 4769 tests**, with `npm run typecheck`,
+**Green baseline: 395 test files, 4863 tests** (0.12.46), with `npm run typecheck`,
 `vite build` and `npm run simulate` all clean. If a fresh session sees
 fewer, something regressed.
 
@@ -332,8 +332,12 @@ D2 (0.12.01), D1 (0.12.02) and the Chimerstry and Necromancy masters
 §4.6 is finished (0.12.28–0.12.30) and `hand-play-design.md` §9 steps
 1–3 are built (0.12.31–0.12.33; §9.3 lists what is left open), and
 Bundle C wave 134 is built (0.12.34), and the §9.4 gap fixes
-(0.12.35–0.12.36: the tools, the move tool, self-limits enforced). Hand
-play steps 4–7 (§9.5, answered) are next.** **Then (owner,
+(0.12.35–0.12.36: the tools, the move tool, self-limits enforced), and hand play
+step 4, combat cards (0.12.37, only 16 combat cards admitted), the
+§9.5 rule fixes (0.12.38) and the §9.6 timing reader, patterns A–G
+(0.12.39–0.12.45; admitted 194 → 228), and step 5, unbuilt vampires
+(0.12.46; 1,023 of 1,469 dealt). Next (owner, 2026-12-07): steps
+6–7 as planned, then Meia Lua phases 5–8.** **Then (owner,
 2026-12-06): ALL of hand play — the §9.3 gaps, then steps 4–7 once the
 owner has reviewed §6 and §7 — then `meialua-ideas-design.md` phases
 5–8 (8.1–8.2 wait on KRCG's permission for the rulings text). The rest
@@ -959,8 +963,10 @@ Each has cost an hour of "why is my card not offered":
   Boon keep stopping at `pool - 1`.
 - **ANY CARD WHOSE PLAYING MINION HAS LEFT PLAY BEFORE IT RESOLVES
   FAILS** (owner, 2026-12-07, extending the next rule to every card): no
-  effect, a cost already paid stays paid. And p. 16: a cancelled ACTION
-  card does not spend its own limit; any other cancelled card does.
+  effect, a cost already paid stays paid — never an action's OWN cost,
+  which p. 26 pays only on success. And p. 16: a cancelled ACTION card
+  does not lock, pay or spend its own limit; any other cancelled card
+  pays unless its canceller prints "no cost is paid".
 - **AN ACTION WHOSE ACTOR HAS LEFT PLAY FAILS** (2026-12-06; the
   rulebook is silent, p. 18 and p. 27). At resolution it is
   unsuccessful and no effect takes place; a cost already paid stays
@@ -1284,7 +1290,15 @@ with `effectsRefusal` (p. 26); admitted 367 → 243). Part 2 BUILT
 0.12.36: the gap 4 tools and the move tool (each move goes through an op
 or event that already declares its sight), self-limits enforced
 (`withHandLimits`, by the log, like `oncePerGameByName`); admitted 243
-→ 176).
+→ 176). Step 4 BUILT 0.12.37: combat cards by hand through
+`handCombat` and the existing credits, no new combat step; ruling 8 in
+ONE place, `cardPlayerGone` in `resolveCardPlay` (sharing `leftPlay`
+with `actorGone`), emitting the public `CardFailed`; admitted 194).
+Step 5 BUILT 0.12.46: `HandVampireDef` in `GameState.handPlay.vampires`,
+`readCryptClause` the one sect/title parse, `handVampireHandler`'s
+`hand:use` and printed action; a vampire's "cannot" is dealt only when
+its subject is the vampire itself, and a clause the engine applies by
+itself (no replacement, no contest) is refused).
 
 **Archive:** `project-memory-archive-2026-09-07.md`.
 

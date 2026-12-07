@@ -20,25 +20,32 @@ import type {
   BlockAttemptFrame,
   CardHandler,
   CardPlayFrame,
+  CardStrikeParams,
   ChoiceFrame,
+  CombatFrame,
   EngineOps,
   GameState,
   HandCardDef,
   HandLimit,
+  HandVampireDef,
   HandlerRegistry,
+  PermanentInPlay,
+  PlayContext,
   HandRestriction,
   HandTiming,
   HandTool,
   HandZone,
   LegalOption,
+  MinionState,
   Sect,
   SeatId,
   VampireTitle,
 } from "../../engine/index.ts";
-import { TITLE_SECT, capacityOf, currentBleed, findMinion, isReady } from "../../engine/index.ts";
+import { TITLE_SECT, canAct, capacityOf, currentBleed, findMinion, isReady, newCycle } from "../../engine/index.ts";
 import { backfillCentralQueries } from "./cards.ts";
 import {
   HAND_WINDOW_KEY,
+  combatEndsBarred,
   compileSpec,
   hasLimitedBleedIncrease,
   interceptNeeded,
@@ -46,7 +53,7 @@ import {
   refuse,
   stealthNeeded,
 } from "./compile.ts";
-import type { CardMode, CardSpec, EffectPrimitive, UsabilityRule } from "./spec.ts";
+import type { ActionCondition, CardMode, CardSpec, EffectPrimitive, PartyCondition, UsabilityRule } from "./spec.ts";
 
 // ---------------------------------------------------------------------------
 // The spec, by type
@@ -78,6 +85,9 @@ function cardTypeOf(def: HandCardDef): CardSpec["cardType"] {
     if (t.has("Reaction")) return "reaction";
     if (t.has("Political Action")) return "politicalAction";
     if (t.has("Master")) return "master";
+    // Step 4 (0.12.37): a Combat card, played in the window its printed
+    // shape names (`HandCardDef` modes' `combat`).
+    if (t.has("Combat")) return "combat";
   }
   // `handCardDef` refuses every other type line, so a def carrying one was
   // never dealt by the setup this engine was built from.
@@ -107,6 +117,29 @@ function disciplineOf(codes: string[]): CardMode["discipline"] {
 function actionEffects(mode: HandMode): EffectPrimitive[] {
   const stealth: EffectPrimitive[] =
     mode.stealth !== undefined && mode.stealth > 0 ? [{ kind: "actionStealth", amount: mode.stealth }] : [];
+  // "Ⓓ Enter combat with …" (step 4, owner answer 4): the built rush, its
+  // target chosen at announcement (p. 25) and checked again at resolution
+  // by `rushTargetOk`. Its effect IS the combat, so no window opens: the
+  // reader admits a rush line only when it says nothing else.
+  if (mode.rush) {
+    const r = mode.rush;
+    const riders = {
+      ...(r.riders?.maneuver ? { maneuver: r.riders.maneuver } : {}),
+      ...(r.riders?.press ? { press: r.riders.press } : {}),
+    };
+    return [
+      {
+        kind: "actionEnterCombat",
+        targets: r.targets,
+        ...(r.lockedOnly ? { lockedOnly: true } : {}),
+        ...(r.othersOnly ? { othersOnly: true } : {}),
+        ...(r.olderOnly ? { olderOnly: true } : {}),
+        ...(r.youngerOnly ? { youngerOnly: true } : {}),
+        ...(Object.keys(riders).length > 0 ? { riders } : {}),
+      },
+      ...stealth,
+    ];
+  }
   if (mode.bleed) {
     const aim: EffectPrimitive[] =
       mode.bleedAt === "any"
@@ -131,7 +164,20 @@ function actionEffects(mode: HandMode): EffectPrimitive[] {
  */
 export const HAND_TIMING_RULES: Record<
   HandTiming,
-  { rules: readonly UsabilityRule[]; polling?: true; asPlayed?: true }
+  {
+    rules: readonly UsabilityRule[];
+    polling?: true;
+    asPlayed?: true;
+    /** §9.6 pattern A: merged into the mode's `actingIf` / `blockerIf`. */
+    acting?: PartyCondition;
+    blocker?: PartyCondition;
+    /** §9.6 pattern B: merged into the mode's `actionIf`. */
+    action?: ActionCondition;
+    /** §9.6 pattern D: merged into the mode's `opposingIf`. */
+    opposing?: PartyCondition;
+    /** §9.6 pattern C: the mode's `notByBlocker`. */
+    notByBlocker?: true;
+  }
 > = {
   duringBleed: { rules: ["onlyDuringBleed"] },
   asAnnounced: { rules: ["onlyAsAnnounced"] },
@@ -150,7 +196,69 @@ export const HAND_TIMING_RULES: Record<
   byOther: { rules: ["byOtherVampire"] },
   byOtherUnlocked: { rules: ["byOtherUnlockedVampire"] },
   asPlayed: { rules: [], asPlayed: true },
+  // Step 4 (0.12.37): the combat rules `compileCombatCard` asks of `usable`.
+  longRange: { rules: ["onlyAtLongRange"] },
+  closeRange: { rules: ["onlyAtCloseRange"] },
+  firstRound: { rules: ["onlyFirstRound"] },
+  notFirstRound: { rules: ["onlyAfterFirstRound"] },
+  oncePerCombatAtSuperior: { rules: ["oncePerCombatAtSuperior"] },
+  oncePerRoundAtSuperior: { rules: ["oncePerRoundAtSuperior"] },
+  // §9.6 pattern A (0.12.39).
+  actingYounger: { rules: [], acting: { vampire: true, younger: true } },
+  actingAllyOrYounger: { rules: [], acting: { allyOrYounger: true } },
+  actingNotAnarch: { rules: [], acting: { notSects: ["anarch"] } },
+  actingNotBlackHandVampire: { rules: [], acting: { vampire: true, notBlackHand: true } },
+  actingNoCelerity: { rules: [], acting: { lacksDiscipline: ["cel"] } },
+  actingNoSuperiorCelerity: { rules: [], acting: { lacksSuperior: ["cel"] } },
+  actingWraith: { rules: [], acting: { tags: ["wraith"] } },
+  blockerYounger: { rules: ["duringBlockAttempt"], blocker: { vampire: true, younger: true } },
+  blockerAllyOrYounger: { rules: ["duringBlockAttempt"], blocker: { allyOrYounger: true } },
+  blockerSabbat: { rules: ["duringBlockAttempt"], blocker: { vampire: true, sects: ["sabbat"] } },
+  blockerNotOlder: { rules: [], blocker: { notOlder: true, ifAny: true } },
+  blockerNoFortitude: { rules: ["duringBlockAttempt"], blocker: { vampire: true, lacksDiscipline: ["for"] } },
+  // §9.6 pattern B (0.12.40).
+  actionUndirected: { rules: [], action: { directed: false } },
+  actionDirected: { rules: [], action: { directed: true } },
+  actionNotBleedOrPolitical: { rules: [], action: { notKinds: ["bleed", "political"] } },
+  actionBleedHuntEquip: { rules: [], action: { kinds: ["bleed", "hunt", "equip"] } },
+  actionEquip: { rules: [], action: { kinds: ["equip"] } },
+  actionPolitical: { rules: [], action: { kinds: ["political"] } },
+  afterBlocksDeclined: { rules: ["afterBlocksDeclined"] },
+  actionAtYourMinion: { rules: [], action: { atYours: "minion" } },
+  actionAtYourMinionOrLocation: { rules: [], action: { atYours: "minionOrLocation" } },
+  recruitEmployWraith: { rules: [], action: { kinds: ["recruit", "employ"], announcedTags: ["wraith"] } },
+  recruitEmployAnimal: { rules: [], action: { kinds: ["recruit", "employ"], announcedTags: ["animal"] } },
+  actionRequiresNecOrGiovanni: { rules: [], action: { requiresAny: { disciplines: ["nec"], clans: ["Giovanni"] } } },
+  ventrueAntitribuHunting: {
+    rules: [],
+    acting: { clans: ["Ventrue antitribu"] },
+    action: { kinds: ["hunt"] },
+  },
+  // §9.6 pattern C (0.12.41).
+  actionEmploy: { rules: [], action: { kinds: ["employ"] } },
+  actionRecruit: { rules: [], action: { kinds: ["recruit"] } },
+  notByBlocker: { rules: [], notByBlocker: true },
+  asAnnouncedOrBlockAttempt: { rules: ["asAnnouncedOrBlockAttempt"] },
+  successfulBlockByVampire: { rules: ["afterBlockResolution", "byVampire"] },
+  aboutToEnterCombatWithAlly: { rules: ["aboutToEnterCombat"], opposing: { ally: true } },
+  whenYourVampireEntersCombat: { rules: ["whenYourVampireEntersCombat"] },
+  afterSuccessfulHunt: { rules: ["afterResolutionByActor", "ifActionSucceeded"], action: { kinds: ["hunt"] } },
+  notDuringBleed: { rules: ["notDuringBleed"] },
 };
+
+/** The tags' `acting` / `blocker` / `action` conditions, merged (fields
+ *  ANDed). */
+function partyOf<K extends "acting" | "blocker" | "action" | "opposing">(
+  tags: readonly HandTiming[],
+  key: K,
+): (typeof HAND_TIMING_RULES)[HandTiming][K] | undefined {
+  let out: (typeof HAND_TIMING_RULES)[HandTiming][K] | undefined;
+  for (const t of tags) {
+    const c = HAND_TIMING_RULES[t][key];
+    if (c) out = { ...(out ?? {}), ...c };
+  }
+  return out;
+}
 
 function rulesOf(tags: readonly HandTiming[] | undefined): UsabilityRule[] {
   const out: UsabilityRule[] = [];
@@ -194,19 +302,43 @@ export function handSpecFor(def: HandCardDef): CardSpec {
     const effects: EffectPrimitive[] =
       cardType === "action"
         ? actionEffects(m)
-        : [
-            ...bars,
-            {
-              kind: "handWindow",
-              ...(polling ? { polling: true as const } : {}),
-              ...(asPlayed ? { asPlayed: true as const } : {}),
-            },
-          ];
-    const usable = rulesOf(m.timing);
+        : cardType === "combat"
+          ? [
+              {
+                kind: "handCombat",
+                // `handCardDef` gives every Combat line its window; a def
+                // with none was not dealt by that reader.
+                window: `combat.${m.combat?.window ?? "beforeRange"}` as const,
+                ...(m.combat?.strike ? { strike: true as const } : {}),
+              },
+            ]
+          : [
+              ...bars,
+              {
+                kind: "handWindow",
+                ...(polling ? { polling: true as const } : {}),
+                ...(asPlayed ? { asPlayed: true as const } : {}),
+              },
+            ];
+    // `compileCombatCard` reads a combat card's rules off its MODES only,
+    // so the card's own timing rides on every line there.
+    const usable = cardType === "combat" ? rulesOf([...(def.timing ?? []), ...(m.timing ?? [])]) : rulesOf(m.timing);
+    // §9.6 pattern A: the card's and the line's conditions on who acts or
+    // blocks, per mode.
+    const allTags = [...(def.timing ?? []), ...(m.timing ?? [])];
+    const actingIf = partyOf(allTags, "acting");
+    const blockerIf = partyOf(allTags, "blocker");
+    const actionIf = partyOf(allTags, "action");
+    const opposingIf = partyOf(allTags, "opposing");
     const base = {
       level: m.level,
       discipline: disciplineOf(m.disciplines),
       ...(usable.length > 0 ? { usable } : {}),
+      ...(actingIf ? { actingIf } : {}),
+      ...(blockerIf ? { blockerIf } : {}),
+      ...(actionIf ? { actionIf } : {}),
+      ...(opposingIf ? { opposingIf } : {}),
+      ...(allTags.some((t) => HAND_TIMING_RULES[t].notByBlocker) ? { notByBlocker: true as const } : {}),
     };
     if (cardType === "modifierOrReaction") {
       // Each printed mode either way: by the acting minion as a modifier,
@@ -277,7 +409,9 @@ export function handSpecFor(def: HandCardDef): CardSpec {
     ...((def.limits ?? []).some((l) => builtLimit(cardType, l) === "oncePerTurnPerVampire")
       ? { oncePerTurnPerVampire: true }
       : {}),
-    usable: rulesOf(def.timing),
+    ...(def.combatLimit ? { combatLimit: def.combatLimit } : {}),
+    ...(def.keywords && def.keywords.length > 0 ? { keywords: [...def.keywords] } : {}),
+    usable: cardType === "combat" ? [] : rulesOf(def.timing),
     modes,
   };
 }
@@ -531,13 +665,6 @@ export function handToolOptions(frame: ChoiceFrame, state: GameState): LegalOpti
   opt("done", "done", { tool: "done" });
 
   const standing = state.seats.filter((s) => !s.ousted);
-  // A minion whose card is still being played (its as-played window is
-  // open). What that card does once its player has left play is in no rule
-  // (the rulebook is silent; the owner's actor-gone ruling covers ACTIONS
-  // only, §9.5 answer 1), so the burn tool isn't offered for it.
-  const playingACard = new Set(
-    state.frames.flatMap((f) => (f.kind === "cardPlay" && !f.canceled && f.minion !== null ? [f.minion] : [])),
-  );
   for (const s of standing) {
     opt(`pool:${s.id}:+1`, `+1 pool to ${s.id}`, tool("pool", s.id, 1));
     if (s.pool > 0) opt(`pool:${s.id}:-1`, `-1 pool from ${s.id}`, tool("pool", s.id, -1));
@@ -561,7 +688,9 @@ export function handToolOptions(frame: ChoiceFrame, state: GameState): LegalOpti
       if (m.kind === "vampire" && !m.inTorpor && !m.torporPending) {
         opt(`torpor:${m.id}`, `send ${m.name} to torpor`, tool("torpor", m.id, null));
       }
-      if (!playingACard.has(m.id)) opt(`burn:${m.id}`, `burn ${m.name}`, tool("burnMinion", m.id, null));
+      // Offered for a minion whose own card is still being played too: that
+      // card then fails as it resolves (owner ruling, §9.5 answer 8).
+      opt(`burn:${m.id}`, `burn ${m.name}`, tool("burnMinion", m.id, null));
     }
   }
   // Blood on a vampire in an uncontrolled region ("add 2 blood to a … in
@@ -698,6 +827,248 @@ export function handToolOptions(frame: ChoiceFrame, state: GameState): LegalOpti
   if (voter !== undefined && pollingOpen(state)) {
     const v = findMinion(state, voter);
     if (v && isReady(v)) opt(`votes:${voter}:+1`, `+1 vote to ${v.name}`, tool("votes", voter, 1));
+  }
+  combatToolOptions(frame, state, opt, tool);
+  return out;
+}
+
+// ---------------------------------------------------------------------------
+// The combat tools (§9.5 step 4, 0.12.37)
+// ---------------------------------------------------------------------------
+
+/** The combat a combat card's window was opened in, while its combatant is
+ *  still in it: the innermost combat, which every combat op reaches. */
+function windowCombat(
+  state: GameState,
+  frame: ChoiceFrame,
+): { cf: CombatFrame; side: "acting" | "opposing"; m: MinionState } | null {
+  const id = frame.params["combatant"];
+  if (id === undefined) return null;
+  let cf: CombatFrame | null = null;
+  for (let i = state.frames.length - 1; i >= 0; i--) {
+    const f = state.frames[i]!;
+    if (f.kind === "combat") {
+      cf = f;
+      break;
+    }
+  }
+  if (!cf) return null;
+  const side = cf.acting === id ? "acting" : cf.opposing === id ? "opposing" : null;
+  const m = findMinion(state, id);
+  return side && m ? { cf, side, m } : null;
+}
+
+/** The strike a strike card's window is shaping, from the window's params.
+ *  `hand`: a hand strike at +`n` (p. 29: melee, so nothing at long range);
+ *  `damage`: `n` damage; `dodge`; `ends`: combat ends; `steal`: steal `n`
+ *  blood. The floor is where a smaller number would be another kind. */
+type StrikeKind = "hand" | "damage" | "dodge" | "ends" | "steal";
+const STRIKE_KINDS: readonly StrikeKind[] = ["hand", "damage", "dodge", "ends", "steal"];
+const STRIKE_FLOOR: Record<StrikeKind, number> = { hand: 0, damage: 1, dodge: 0, ends: 0, steal: 1 };
+const STRIKE_LABEL: Record<StrikeKind, string> = {
+  hand: "a hand strike",
+  damage: "a damage strike",
+  dodge: "a dodge",
+  ends: "combat ends",
+  steal: "steal blood",
+};
+const COMBAT_PARAMS = ["combatant", "window", "mode", "variant", "disciplines", "strike", "sk", "sn", "sr", "sa", "sf"];
+
+function strikeOf(frame: ChoiceFrame): { kind: StrikeKind; n: number; ranged: boolean; agg: boolean; first: boolean } {
+  const kind = (frame.params["sk"] ?? "hand") as StrikeKind;
+  return {
+    kind: STRIKE_KINDS.includes(kind) ? kind : "hand",
+    n: Number(frame.params["sn"] ?? "0"),
+    ranged: frame.params["sr"] === "1",
+    agg: frame.params["sa"] === "1",
+    first: frame.params["sf"] === "1",
+  };
+}
+
+/** A press printed to last past this round: "1 optional press this combat"
+ *  (Form of the Wolf), "each combat", "during that combat". "Only usable
+ *  to continue combat" names no span and stays this round. */
+const PRESS_ALL_COMBAT = /optional press(?:es)?\b[^.]*?\b(?:this|each|that|the) combat/i;
+
+/** Before strikes resolve: the steps first strike still orders (p. 33). */
+const BEFORE_RESOLUTION = new Set(["beforeRange", "range", "beforeStrikes", "chooseStrike"]);
+
+/**
+ * The combat tools, offered only in a combat card's window, for its
+ * combatant, while the combat goes on (§9.5 step 4). Each credit is handed
+ * to the engine, which still decides whether it can be used: a maneuver
+ * credit is spent through the range step's own option, which
+ * `maneuverBarred` gates; a press through the press step's. Damage is not
+ * a tool: a strike's damage is the engine's, from the strike Done hands it.
+ */
+function combatToolOptions(
+  frame: ChoiceFrame,
+  state: GameState,
+  opt: (answer: string, label: string, params: Record<string, string>) => void,
+  tool: (t: HandTool, target: string | null, delta: number | null) => Record<string, string>,
+): void {
+  const wc = windowCombat(state, frame);
+  if (!wc) {
+    // A card played in a combat by a minion not in it ("Lock this reacting
+    // vampire and end combat", Legacy of Power, §9.6 pattern D): only
+    // "combat ends", and only when that combat is the innermost frame, so
+    // nothing played in an action inside it reaches out to it.
+    if (frame.params["combatant"] !== undefined) return;
+    for (let i = state.frames.length - 1; i >= 0; i--) {
+      const f = state.frames[i]!;
+      if (f.kind === "choice" || f.kind === "cardPlay") continue;
+      if (f.kind === "combat" && f.step !== "endOfRound" && !f.endedPrematurely) {
+        opt("endcombat", "combat ends", tool("endCombat", null, null));
+      }
+      break;
+    }
+    return;
+  }
+  const { cf, side, m } = wc;
+  if (cf.step === "endOfRound" || cf.endedPrematurely) return;
+  // The card's own strike, while it can still be the strike (p. 30).
+  if (frame.params["strike"] === "1" && cf.step === "chooseStrike" && cf.strikes[side] === null) {
+    const s = strikeOf(frame);
+    // "Strikes that are not hand strikes cannot be used this round" (Immortal
+    // Grapple) and the combat-ends bars hold for a strike by hand too.
+    const kinds = cf.handStrikesOnly ? (["hand"] as const) : STRIKE_KINDS;
+    for (const k of kinds) {
+      if (k === s.kind || (k === "ends" && combatEndsBarred(state, cf, side))) continue;
+      opt(`strike:kind:${k}`, `the strike is ${STRIKE_LABEL[k]}`, tool("strike", `kind:${k}`, null));
+    }
+    if (s.kind === "hand" || s.kind === "damage" || s.kind === "steal") {
+      opt("strike:amount:+1", "+1 to the strike", tool("strike", "amount", 1));
+      if (s.n > STRIKE_FLOOR[s.kind]) opt("strike:amount:-1", "-1 to the strike", tool("strike", "amount", -1));
+    }
+    if (s.kind === "damage" || s.kind === "steal") {
+      opt("strike:ranged", s.ranged ? "the strike is not ranged" : "the strike is ranged", tool("strike", "ranged", s.ranged ? -1 : 1));
+    }
+    if (s.kind === "hand" || s.kind === "damage") {
+      opt("strike:aggravated", s.agg ? "the damage is not aggravated" : "the damage is aggravated", tool("strike", "aggravated", s.agg ? -1 : 1));
+    }
+    opt("strike:first", s.first ? "no first strike" : "with first strike", tool("strike", "first", s.first ? -1 : 1));
+  }
+  const who = m.name;
+  opt(`maneuver:${m.id}`, `an optional maneuver for ${who} this combat`, tool("maneuver", m.id, null));
+  opt(`press:${m.id}`, `an optional press for ${who} this round`, tool("press", m.id, null));
+  // "With an optional press" is this round only (owner, §9.5 answer 11);
+  // a press that lasts is offered only when the card prints one that does.
+  const def = Object.values(state.handPlay?.cards ?? {}).find((d) => d.name === frame.cardName);
+  if (def && PRESS_ALL_COMBAT.test(def.text)) {
+    opt(`press:${m.id}:combat`, `an optional press for ${who} this combat`, tool("pressCombat", m.id, null));
+  }
+  // p. 32: additional strikes come in the normal strike pair, and a minion
+  // barred from them (Target Head) gets none; one "(limited)" each round.
+  if (cf.strikeRound === "normal" && !cf.noAdditionalStrikes?.[side]) {
+    opt(`strikes:${m.id}:+1`, `an additional strike for ${who}`, tool("additionalStrike", m.id, 1));
+    if (!cf.usedLimitedAddl[side]) {
+      opt(`strikes:${m.id}:+1:limited`, `an additional strike (limited) for ${who}`, {
+        ...tool("additionalStrike", m.id, 1),
+        limited: "1",
+      });
+    }
+  }
+  // Strength, this round or this combat, for either combatant ("the
+  // opposing minion gets -1 strength"); never below 0.
+  for (const id of [cf.acting, cf.opposing]) {
+    const x = findMinion(state, id);
+    if (!x) continue;
+    const s = id === cf.acting ? "acting" : "opposing";
+    const now = x.strength + cf.strengthBonus[s] + cf.strengthBonusRound[s];
+    for (const scope of ["round", "combat"] as const) {
+      const span = scope === "round" ? "this round" : "this combat";
+      opt(`strength:${id}:+1:${scope}`, `+1 strength to ${x.name} ${span}`, { ...tool("strength", id, 1), scope });
+      if (now > 0) opt(`strength:${id}:-1:${scope}`, `-1 strength to ${x.name} ${span}`, { ...tool("strength", id, -1), scope });
+    }
+  }
+  // Prevention: only the minion taking damage prevents it (p. 31), only
+  // while it is pending, and not damage the card's Disciplines can't touch.
+  const pd = cf.pendingDamage[0];
+  if (cf.step === "damageResolution" && pd && pd.minion === m.id) {
+    const discs = (frame.params["disciplines"] ?? "").split(",").filter((d) => d !== "");
+    if (!discs.some((d) => pd.noPreventBy?.includes(d))) {
+      opt(`prevent:${m.id}:+1`, `prevent 1 damage to ${who}`, tool("prevent", m.id, 1));
+    }
+  }
+  if (BEFORE_RESOLUTION.has(cf.step) && !cf.firstStrikeRound?.[side]) {
+    opt(`firststrike:${m.id}`, `${who} gets first strike this round`, tool("firstStrike", m.id, null));
+  }
+  // "Set the range for this round": before it is determined (p. 29).
+  if (cf.step === "beforeRange") {
+    const to = cf.range === "close" ? "long" : "close";
+    opt(`range:${to}`, `the range is ${to}`, tool("range", to, null));
+  }
+  opt("endcombat", "combat ends", tool("endCombat", null, null));
+}
+
+/** The play a combat op reads (`chooseCardStrike`, `grantPress`), rebuilt
+ *  from the window: the card's own play was popped as it resolved. */
+function rebuiltPlay(frame: ChoiceFrame, minion: string): CardPlayFrame {
+  const variant = frame.params["variant"];
+  const mode = frame.params["mode"];
+  return {
+    kind: "cardPlay",
+    card: { id: frame.cardId, name: frame.cardName },
+    seat: frame.seat,
+    minion,
+    mode: mode === "basic" || mode === "superior" ? mode : null,
+    params: variant !== undefined ? { variant } : {},
+    asAction: false,
+    isMaster: false,
+    isCombat: true,
+    isReaction: false,
+    isStrike: frame.params["strike"] === "1",
+    isFrenzy: false,
+    requires: [],
+    paid: { blood: 0, pool: 0 },
+    canceled: false,
+    cycle: newCycle([]),
+  };
+}
+
+/** Done in a strike card's window: the strike it shaped, through the op a
+ *  built strike card uses, while it can still be this minion's strike. */
+function submitStrike(frame: ChoiceFrame, ops: EngineOps): void {
+  const wc = windowCombat(ops.state, frame);
+  if (!wc || wc.cf.step !== "chooseStrike" || wc.cf.strikes[wc.side] !== null) return;
+  const s = strikeOf(frame);
+  const first = s.first ? { firstStrike: true } : {};
+  const params: CardStrikeParams =
+    s.kind === "hand"
+      ? { handBonus: s.n, ...(s.agg ? { aggravated: true } : {}), ...first }
+      : s.kind === "damage"
+        ? { damage: s.n, ...(s.ranged ? { ranged: true } : {}), ...(s.agg ? { aggravated: true } : {}), ...first }
+        : s.kind === "dodge"
+          ? { dodge: true, ...first }
+          : s.kind === "ends"
+            ? { combatEnds: true, ...first }
+            : { stealBlood: s.n, ...(s.ranged ? { ranged: true } : {}), ...first };
+  ops.chooseCardStrike(rebuiltPlay(frame, wc.m.id), params);
+}
+
+/** The window's combat params after a strike tool: what the re-raised
+ *  window carries. A new kind starts at its floor, plain. */
+function nextCombatParams(frame: ChoiceFrame, choice: Extract<LegalOption, { kind: "answerChoice" }>): Record<string, string> {
+  const out: Record<string, string> = {};
+  for (const k of COMBAT_PARAMS) {
+    const v = frame.params[k];
+    if (v !== undefined) out[k] = v;
+  }
+  if (choice.params["tool"] !== "strike") return out;
+  const aspect = choice.params["target"] ?? "";
+  const delta = Number(choice.params["delta"] ?? "0");
+  if (aspect.startsWith("kind:")) {
+    const k = aspect.slice("kind:".length) as StrikeKind;
+    out["sk"] = k;
+    out["sn"] = String(STRIKE_FLOOR[k] ?? 0);
+    delete out["sr"];
+    delete out["sa"];
+  } else if (aspect === "amount") {
+    out["sn"] = String(Number(out["sn"] ?? "0") + delta);
+  } else {
+    const key = aspect === "ranged" ? "sr" : aspect === "aggravated" ? "sa" : "sf";
+    if (delta > 0) out[key] = "1";
+    else delete out[key];
   }
   return out;
 }
@@ -923,7 +1294,11 @@ export function applyHandTool(
   ops: EngineOps,
 ): void {
   const t = choice.params["tool"];
-  if (t === "done" || t === undefined) return;
+  if (t === "done" || t === undefined) {
+    // A strike card's Done hands its strike to the engine (§9.5 step 4).
+    if (t === "done" && frame.params["strike"] === "1") submitStrike(frame, ops);
+    return;
+  }
   const tool = t as HandTool;
   const target = choice.params["target"];
   const delta = Number(choice.params["delta"] ?? "0");
@@ -940,6 +1315,9 @@ export function applyHandTool(
     beforeBurn: frame.params["beforeBurn"] === "1",
     ...(voter !== undefined ? { voter } : {}),
     ...(pending !== undefined ? { pending } : {}),
+    // A combat card's window keeps its combatant and the strike it is
+    // shaping, which a strike tool changes (§9.5 step 4).
+    ...(frame.params["combatant"] !== undefined ? { combat: nextCombatParams(frame, choice) } : {}),
   });
   // A move's line names zones and the seat whose pile it is, never the
   // card, unless the card was public where it came from (an ash heap);
@@ -969,6 +1347,8 @@ export function applyHandTool(
     ...(fromAsh !== undefined ? { name: fromAsh } : {}),
     ...(p["pile"] !== undefined ? { pile: p["pile"] } : {}),
     ...(p["random"] === "1" ? { random: true as const } : {}),
+    ...(tool === "strength" ? { scope: p["scope"] === "combat" ? ("combat" as const) : ("round" as const) } : {}),
+    ...(tool === "additionalStrike" && p["limited"] === "1" ? { limited: true as const } : {}),
   });
   const source = frame.cardName;
   switch (tool) {
@@ -1102,6 +1482,42 @@ export function applyHandTool(
       }
       return;
     }
+    // §9.5 step 4. Each was offered only while `windowCombat` held, so the
+    // combat the ops reach is the window's own.
+    case "strike":
+      // Shapes the strike the re-raised window carries; Done submits it.
+      return;
+    case "maneuver":
+      if (target) ops.grantManeuverCreditTo(target);
+      return;
+    case "press":
+      if (target) ops.grantPress(rebuiltPlay(frame, target));
+      return;
+    case "pressCombat":
+      if (target) ops.grantCombatPressToMinion(target);
+      return;
+    case "additionalStrike":
+      if (target) ops.grantAdditionalStrikeTo(target, 1, p["limited"] === "1");
+      return;
+    case "strength":
+      if (!target) return;
+      if (p["scope"] === "combat") ops.addCombatStrengthTo(target, delta);
+      else ops.addRoundStrengthTo(target, delta);
+      return;
+    case "prevent":
+      if (target) ops.preventDamageFor(target, 1);
+      return;
+    case "firstStrike": {
+      const wc = windowCombat(ops.state, frame);
+      if (wc && target) ops.grantFirstStrike(wc.cf.acting === target ? "acting" : "opposing");
+      return;
+    }
+    case "range":
+      if (target === "close" || target === "long") ops.setCombatRange(target);
+      return;
+    case "endCombat":
+      ops.endCombatFromOutside();
+      return;
   }
 }
 
@@ -1117,6 +1533,169 @@ function withHandWindow(h: CardHandler): CardHandler {
     else apply?.(frame, choice, ops);
   };
   return h;
+}
+
+// ---------------------------------------------------------------------------
+// Vampires played by hand (docs/hand-play-design.md §7, §9.5 step 5)
+// ---------------------------------------------------------------------------
+
+/**
+ * The window a `hand:use` is taken in, as a key: the turn, the engine
+ * window, the action and the combat round it sits in, and how many actions
+ * this turn has announced, so the minion phase's window opens afresh after
+ * each action. The unlock and master windows are asked until they are
+ * empty, and an option that consumes nothing is offered again forever (§2,
+ * the Shilmulo Tarot bug), so `hand:use` is offered once per key. A QUERY
+ * over the log back to the turn's start, like `oncePerGameByName`, not a
+ * latch stored on the entry.
+ */
+function useLatch(ctx: PlayContext): { key: string; used: Set<string> } {
+  const used = new Set<string>();
+  let actions = 0;
+  let turn = 0;
+  for (let i = ctx.state.eventLog.length - 1; i >= 0; i--) {
+    const ev = ctx.state.eventLog[i]!;
+    if (ev.type === "TurnBegan") {
+      turn = ev.turnNumber;
+      break;
+    }
+    if (ev.type === "ActionAnnounced") actions++;
+    if (ev.type === "HandToolUsed" && ev.tool === "use" && ev.target && ev.latch) used.add(`${ev.target}#${ev.latch}`);
+  }
+  const key = [
+    turn,
+    ctx.window,
+    actions,
+    ctx.action?.actionId ?? "",
+    ctx.combat ? `r${ctx.combat.round}` : "",
+    ctx.referendum ? "ref" : "",
+  ].join("|");
+  return { key, used };
+}
+
+/** The live combat this vampire is in, for the window's combat tools. */
+function combatantParams(state: GameState, id: string): Record<string, string> {
+  for (let i = state.frames.length - 1; i >= 0; i--) {
+    const f = state.frames[i]!;
+    if (f.kind !== "combat") continue;
+    return f.acting === id || f.opposing === id ? { combatant: id, window: f.step } : {};
+  }
+  return {};
+}
+
+/**
+ * The handler of a vampire dealt by hand. Its crypt entry carries what the
+ * engine enforces (the hand-size static, the Black Hand tag); its ability
+ * opens the hand window for its controller wherever a built crypt ability
+ * is offered (`hand:use`, latched by `useLatch`), and a printed action is a
+ * granted action whose success opens the window (`act:…:hand`). Abilities
+ * work in torpor [LSJ 20011022], so `hand:use` is offered there too; the
+ * action is not, as no action is (p. 34).
+ */
+function handVampireHandler(def: HandVampireDef): CardHandler {
+  const conditional = def.handSize
+    ? [{ handSize: def.handSize.amount, ...(def.handSize.whileReady ? { whileReady: true as const } : {}) }]
+    : [];
+  const h = compileSpec({
+    krcgId: 0,
+    name: def.name,
+    cardType: "crypt",
+    bloodCost: 0,
+    poolCost: 0,
+    permanent: {
+      where: "bearer",
+      statics: conditional.length > 0 ? { conditional } : {},
+      tags: def.blackHand ? [BLACK_HAND_TAG] : [],
+    },
+    usable: [],
+    modes: [],
+  });
+  const vampireOf = (entry: PermanentInPlay, owner: { minion: string | null }, state: GameState): MinionState | null =>
+    owner.minion !== null && owner.minion === entry.card.id ? findMinion(state, owner.minion) : null;
+  const ability = h.abilityOptions;
+  const use = h.useAbility;
+  h.abilityOptions = (entry, owner, ctx) => {
+    const built = ability?.(entry, owner, ctx) ?? [];
+    const m = vampireOf(entry, owner, ctx.state);
+    if (!def.ability || !m || m.controller !== ctx.seat) return built;
+    const { key, used } = useLatch(ctx);
+    if (used.has(`${m.id}#${key}`)) return built;
+    return [
+      ...built,
+      {
+        id: `ability:${def.name}:${m.id}:hand`,
+        kind: "useAbility",
+        label: `${m.name}: use its ability by hand`,
+        source: entry.card.id,
+        params: { hand: "1", latch: key },
+      },
+    ];
+  };
+  h.useAbility = (entry, owner, choice, ops) => {
+    if (choice.params["hand"] !== "1") {
+      use?.(entry, owner, choice, ops);
+      return;
+    }
+    const m = findMinion(ops.state, entry.card.id);
+    if (!m) return;
+    ops.emit({
+      type: "HandToolUsed",
+      seat: m.controller,
+      card: def.name,
+      tool: "use",
+      target: m.id,
+      latch: choice.params["latch"] ?? "",
+    });
+    raiseHandWindow(ops, {
+      seat: m.controller,
+      cardName: def.name,
+      cardId: m.id,
+      actionId: innermostAction(ops.state)?.actionId ?? null,
+      combat: combatantParams(ops.state, m.id),
+    });
+  };
+  if (def.action) {
+    const act = def.action;
+    h.actionOptions = (entry, owner, ctx) => {
+      const m = vampireOf(entry, owner, ctx.state);
+      if (ctx.window !== "turn.minion" || !m || m.controller !== ctx.seat || !canAct(m)) return [];
+      // Per minion, per action, per copy (p. 20), as every granted action.
+      if ((entry.grantedActionUses ?? []).some((u) => u.minion === m.id && u.key === "hand")) return [];
+      // Its printed cost, paid on success, must be payable (p. 27).
+      if (m.blood < (act.cost?.blood ?? 0)) return [];
+      if ((ctx.state.seats.find((s) => s.id === ctx.seat)?.pool ?? 0) < (act.cost?.pool ?? 0)) return [];
+      const base = `act:${def.name}:${m.id}:hand:${m.id}`;
+      const at = (seat: SeatId | null): LegalOption => ({
+        id: seat === null ? base : `${base}:${seat}`,
+        kind: "useEntryAction",
+        label: `${m.name}: take its action by hand${seat === null ? "" : ` at ${seat}`}`,
+        source: entry.card.id,
+        minion: m.id,
+        params: { hand: "1", minion: m.id, ...(seat === null ? {} : { seat }) },
+      });
+      if (!act.directed) return [at(null)];
+      return ctx.state.seats.filter((s) => !s.ousted && s.id !== ctx.seat).map((s) => at(s.id));
+    };
+    h.useActionOption = (entry, _owner, choice, ops) => {
+      const minion = choice.params["minion"];
+      if (!minion) throw new Error(`${def.name}: no acting minion`);
+      ops.announceEntryAction(entry, minion, {
+        effect: { key: "hand" },
+        ...(act.stealth ? { stealth: act.stealth } : {}),
+        ...(act.cost ? { cost: act.cost } : {}),
+        ...(choice.params["seat"] ? { targetSeat: choice.params["seat"] } : {}),
+      });
+    };
+    h.resolveGrantedAction = (entry, af, ops) => {
+      raiseHandWindow(ops, {
+        seat: af.actingSeat,
+        cardName: def.name,
+        cardId: entry.card.id,
+        actionId: af.actionId,
+      });
+    };
+  }
+  return withHandWindow(h);
 }
 
 // ---------------------------------------------------------------------------
@@ -1158,6 +1737,8 @@ export function botOptions(
       return !(h !== undefined && handHandlers.has(h));
     }
     if (inWindow && o.kind === "answerChoice") return o.params["tool"] === "done";
+    // A hand vampire's ability and action are its player's to apply (step 5).
+    if ((o.kind === "useAbility" || o.kind === "useEntryAction") && o.params["hand"] === "1") return false;
     return true;
   });
   // Never empty in practice: a hand window always offers Done, and a play
@@ -1176,7 +1757,8 @@ export function registryFor(state: GameState, base: HandlerRegistry): HandlerReg
   const hand = state.handPlay;
   if (!hand) return base;
   const defs = Object.values(hand.cards).filter((d) => base[d.name] === undefined);
-  if (defs.length === 0) return base;
+  const vampires = Object.values(hand.vampires ?? {}).filter((d) => base[d.name] === undefined);
+  if (defs.length === 0 && vampires.length === 0) return base;
   let byGame = cache.get(base);
   if (!byGame) {
     byGame = new WeakMap();
@@ -1191,6 +1773,9 @@ export function registryFor(state: GameState, base: HandlerRegistry): HandlerReg
     handHandlers.add(h);
     registry[def.name] = h;
   }
+  // A vampire whose id the registry lacks (step 5). A def named like a
+  // built vampire keeps the built handler, as for cards.
+  for (const def of vampires) registry[def.name] = handVampireHandler(def);
   byGame.set(hand, registry);
   return registry;
 }

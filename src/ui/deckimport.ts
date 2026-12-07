@@ -25,9 +25,9 @@ import registry from "../cards/registry.json";
 import type { CardDef, CardRegistry, CryptCardDef, PreconDeck } from "../cards/types.ts";
 import { importCryptCard } from "./cardinfo.ts";
 import type { DeckList } from "./decks.ts";
-import type { HandCardDef } from "../engine/index.ts";
+import type { HandCardDef, HandVampireDef } from "../engine/index.ts";
 import type { CatalogCard } from "../cards/catalog.ts";
-import { handCardDef } from "./handcards.ts";
+import { handCardDef, handVampireDef } from "./handcards.ts";
 import { cryptGroupProblem, MAX_LIBRARY, MIN_CRYPT, MIN_LIBRARY } from "./decks.ts";
 
 const reg = registry as unknown as CardRegistry;
@@ -247,7 +247,7 @@ export interface HandPlayCatalog {
  * question asked in two places will drift, and this one had already been
  * asked twice.
  */
-function groupProblem(cards: CryptCardDef[]): { problem: string | null; groups: Array<number | "ANY"> } {
+function groupProblem(cards: ReadonlyArray<{ group: number | "ANY" }>): { problem: string | null; groups: Array<number | "ANY"> } {
   const seen = new Set<number | "ANY">();
   for (const c of cards) seen.add(c.group);
   const groups = [...seen].sort((a, b) =>
@@ -335,6 +335,7 @@ export function importDeck(
   const library: ImportedCard[] = [];
   const byHand: ImportedCard[] = [];
   const handDefs = new Map<string, HandCardDef>();
+  const handVampires = new Map<number, HandVampireDef>();
   const cryptDefs: CryptCardDef[] = [];
   const unknown: ImportProblem[] = [];
   const unsupported: ImportedCard[] = [];
@@ -402,6 +403,25 @@ export function importDeck(
       // An Any card table: a card the registry lacks may still be dealt,
       // to be played by hand, when the engine can check what §1 lists.
       const card = handPlay.byName.get(rest.toLowerCase());
+      // A vampire the registry lacks (§9.5 step 5): its stats are dealt and
+      // enforced, its ability played by hand.
+      if (card && card.kind === "crypt") {
+        const verdict = handVampireDef(card);
+        if ("refused" in verdict) {
+          unknown.push({ line: i + 1, text: line, reason: `can't be played by hand: ${verdict.refused}` });
+          return;
+        }
+        const def = verdict.def;
+        const already = crypt.find((c) => c.id === def.id);
+        if (already) {
+          already.copies += copies;
+          return;
+        }
+        crypt.push({ id: def.id, name: def.name, copies });
+        handVampires.set(def.id, def);
+        if (typeof def.group === "number") knownGroups.add(def.group);
+        return;
+      }
       if (card) {
         const verdict = handCardDef(card);
         if ("refused" in verdict) {
@@ -475,7 +495,7 @@ export function importDeck(
       `library has ${libraryCount} cards; it must hold between ${MIN_LIBRARY} and ${MAX_LIBRARY} (p. 14)`,
     );
   }
-  const { problem, groups } = groupProblem(cryptDefs);
+  const { problem, groups } = groupProblem([...cryptDefs, ...handVampires.values()]);
   if (problem) illegal.push(problem);
 
   const report: ImportReport = {
@@ -497,6 +517,7 @@ export function importDeck(
   if (!report.ok) return { deck: null, report };
   const deck = toDeckList(seat, crypt, library);
   if (handDefs.size > 0) deck.handCards = [...handDefs.values()];
+  if (handVampires.size > 0) deck.handVampires = [...handVampires.values()];
   return { deck, report };
 }
 

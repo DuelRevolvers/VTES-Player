@@ -170,6 +170,8 @@ export function narrate(ev: GameEvent, state: GameState): LogLine | null {
       };
     case "CardCanceled":
       return { text: `${ev.name} is cancelled.`, weight: "major" };
+    case "CardFailed":
+      return { text: `${ev.name} fails: the minion playing it left play.`, weight: "major" };
     case "TargetChanged":
       return { text: `The action is redirected from ${ev.from} to ${ev.to}.`, weight: "major" };
 
@@ -252,6 +254,34 @@ export function narrate(ev: GameEvent, state: GameState): LogLine | null {
             return `look at ${ev.target ?? "someone"}'s hand`;
           case "show":
             return `show a card from their hand to the table`;
+          // §9.5 step 4 (0.12.37): the combat tools.
+          case "strike": {
+            const aspect = ev.target ?? "";
+            if (aspect.startsWith("kind:")) return `the strike is ${aspect.slice("kind:".length)}`;
+            if (aspect === "amount") return `${n} to the strike`;
+            return `${d > 0 ? "" : "no longer "}${aspect === "first" ? "first strike" : aspect}`;
+          }
+          case "maneuver":
+            return `an optional maneuver for ${M(ev.target)} this combat`;
+          case "press":
+            return `an optional press for ${M(ev.target)} this round`;
+          case "pressCombat":
+            return `an optional press for ${M(ev.target)} this combat`;
+          case "additionalStrike":
+            return `an additional strike${ev.limited ? " (limited)" : ""} for ${M(ev.target)}`;
+          case "strength":
+            return `${n} strength to ${M(ev.target)} ${ev.scope === "combat" ? "this combat" : "this round"}`;
+          case "prevent":
+            return `prevent ${d} damage to ${M(ev.target)}`;
+          case "firstStrike":
+            return `${M(ev.target)} gets first strike this round`;
+          case "range":
+            return `the range is ${ev.target ?? "set"}`;
+          case "endCombat":
+            return "combat ends";
+          // §9.5 step 5: a hand vampire's ability opens its window.
+          case "use":
+            return `use ${M(ev.target)}'s ability`;
         }
       })();
       return { text: `${ev.seat} applied ${seen(ev.card)} by hand: ${what}.`, weight: "normal" };

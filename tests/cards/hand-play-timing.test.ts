@@ -146,9 +146,18 @@ const why = (name: string): string => {
 // ---------------------------------------------------------------------------
 
 describe("gap 1: a hand card's printed timing, enforced through the built rules", () => {
-  it("every timing tag maps to a built rule, the polling branch or the as-played window", () => {
+  it("every timing tag maps to a built rule, the polling branch, the as-played window or a party condition", () => {
     for (const [tag, entry] of Object.entries(HAND_TIMING_RULES)) {
-      expect(entry.rules.length > 0 || entry.polling === true || entry.asPlayed === true, tag).toBe(true);
+      expect(
+        entry.rules.length > 0 ||
+          entry.polling === true ||
+          entry.asPlayed === true ||
+          entry.acting !== undefined ||
+          entry.blocker !== undefined ||
+          entry.action !== undefined ||
+          entry.notByBlocker === true,
+        tag,
+      ).toBe(true);
     }
   });
 
@@ -255,9 +264,9 @@ describe("gap 1: a hand card's printed timing, enforced through the built rules"
   });
 
   it("an unmatched timing sentence is refused with that sentence, and so are the ante and torpor cards", () => {
-    expect(why("Phantom Speaker")).toBe(
-      `its timing can't be read yet: "Not usable if the blocking minion is an older vampire."`,
-    );
+    // Phantom Speaker's bar was the example until §9.6 pattern A read it
+    // (0.12.39); Power of All's sentence is pattern H, which stays refused.
+    expect(why("Power of All")).toBe(`its timing can't be read yet: "Usable even if there is no action."`);
     expect(why("Cunctator Motion")).toBe(`its timing can't be read yet: "Only usable if playing for ante."`);
     expect(why("High Stakes")).toBe(`its timing can't be read yet: "Only usable if playing for ante."`);
     expect(why("Movement of the Slow Body")).toBe(
@@ -518,12 +527,13 @@ describe("gap 2: a modifier played by a vampire other than the acting minion", (
     expect(modifiers.length).toBeGreaterThan(0);
   });
 
-  it("refuses the three the rules here can't check", () => {
+  it("refuses the ones the rules here can't check", () => {
     expect(why("Mask of a Thousand Faces")).toMatch(/^its timing can't be read yet: "Only usable by a ready, unlocked vampire other than the acting minion who is capable/);
     expect(why("Make an Example")).toMatch(/^its timing can't be read yet: "Only usable by a non-acting Guruhi/);
-    expect(why("Shroud Mastery")).toBe(
-      `its timing can't be read yet: "Only usable by a ready vampire other than the acting wraith."`,
-    );
+    // Shroud Mastery was the third until §9.6 read both its lines: "other
+    // than the acting wraith" (pattern A) and the recruit-or-employ timing
+    // (pattern B, 0.12.40).
+    expect(why("Shroud Mastery")).toBe("ADMITTED");
   });
 });
 

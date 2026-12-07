@@ -2531,7 +2531,8 @@ export const cardSpecs: CardSpec[] = [
     // unlocked Brujah antitribu of the bled Methuselah (the clan icon,
     // p. 10), and controlled by that player on the actor (p. 16). The
     // strength is Kevin Jackson's `opposingStrengthBonus`, on the card. The
-    // rush reads "this VAMPIRE": an ally carrying the card offers none.
+    // rush reads "this vampire", but an ally carrying the card can be rushed
+    // too (owner, December 7, 2026: hand-play-design.md §9.5 answer 13).
     krcgId: 102101,
     name: "Vendetta",
     cardType: "reaction",
@@ -2544,7 +2545,7 @@ export const cardSpecs: CardSpec[] = [
       tags: [],
       rushGrant: {
         who: { scope: "any", kind: "vampire", clan: "Brujah antitribu" },
-        target: { scope: "bearer", kind: "vampire" },
+        target: { scope: "bearer" },
       },
       burnWhenBearerToTorpor: true,
     },
@@ -18193,16 +18194,22 @@ export const cardSpecs: CardSpec[] = [
     name: "Obedience",
     cardType: "reaction",
     bloodCost: 0,
-    usable: [],
+    // "This vampire is about to enter combat with an acting younger
+    // vampire": only the blocker, and only against a younger acting
+    // vampire. Until 0.12.42 any reacting minion could play it on any
+    // block attempt (docs/hand-play-design.md §9.6 pattern D).
+    usable: ["aboutToEnterCombat"],
     modes: [
       {
         level: "basic",
         discipline: "dom",
+        opposingIf: { vampire: true, younger: true },
         effects: [{ kind: "endAction", unlockActor: true, barRepeat: "minion" }],
       },
       {
         level: "superior",
         discipline: "dom",
+        opposingIf: { vampire: true, younger: true },
         effects: [{ kind: "endAction", barRepeat: "minion" }],
       },
     ],

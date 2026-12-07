@@ -24,7 +24,11 @@ import {
 } from "../../src/engine/index.ts";
 import { makeMinion, testRegistry } from "./fixtures.ts";
 
-const SEEDS = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10];
+// 17 and 88 failed "ActionAnnounced not preceded by its lock" while action
+// tolls were charged between the two; kept as the regression guard for
+// tolls charged after the announcement (owner, hand-play-design.md §9.5
+// answer 14, 0.12.38).
+const SEEDS = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 17, 88];
 const DECISION_CAP = 100_000;
 
 /** Wave 134's vampires, dealt with their printed clan, Brujah antitribu. */

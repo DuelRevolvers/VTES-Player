@@ -100,7 +100,10 @@ import type {
   CardMode,
   CardSpec,
   EffectPrimitive,
+  ActionCondition,
+  ActionSort,
   ModifierCondition,
+  PartyCondition,
   PlayFromHandFilter,
   UsabilityRule,
 } from "./spec.ts";
@@ -165,6 +168,10 @@ export function raiseHandWindow(
     beforeBurn?: boolean;
     voter?: MinionId;
     pending?: CardInstanceId;
+    /** A combat card's window (step 4): its combatant, the window, the
+     *  strike being shaped, and what Done needs to rebuild the play. Plain
+     *  strings, carried from one raise of the window to the next. */
+    combat?: Record<string, string>;
   },
 ): void {
   ops.raiseChoice({
@@ -178,6 +185,7 @@ export function raiseHandWindow(
       ...(args.beforeBurn ? { beforeBurn: "1" } : {}),
       ...(args.voter ? { voter: args.voter } : {}),
       ...(args.pending ? { pending: args.pending } : {}),
+      ...(args.combat ?? {}),
     },
     optional: false,
   });
@@ -350,6 +358,15 @@ function rulesHold(
       case "onlyAsAnnounced":
         if (!asAnnouncedOpen(ctx, af)) return false;
         break;
+      case "asAnnouncedOrBlockAttempt":
+        // "[OBT] As above, but usable if a minion is attempting to block"
+        // (Nightshades, Day Operation): the line above's as-announced
+        // window, OR while a block attempt on this action is underway.
+        // docs/hand-play-design.md §9.6 pattern C
+        if (!asAnnouncedOpen(ctx, af) && !(ctx.blockAttempt && ctx.blockAttempt.actionId === af.actionId)) {
+          return false;
+        }
+        break;
       case "afterResolutionByActor":
         // The window gate itself is structural (the option enumerator);
         // this only asserts we are actually in it.
@@ -392,6 +409,7 @@ function rulesHold(
         if ((af.resolvedBleed ?? 0) < 1) return false;
         break;
       case "duringBlockAttempt":
+      case "aboutToEnterCombat":
       case "byBlockingMinion":
         // A block attempt on this action is underway: the field the
         // `endAction` and `modifyStealth` effect gates read. Which minion
@@ -423,6 +441,7 @@ function rulesHold(
       case "onlyVsVampire":
       case "onlyIfMoreBloodThanFoe":
       case "afterBlockResolution":
+      case "whenYourVampireEntersCombat":
         break; // per-minion / combat rules, checked elsewhere
     }
   }
@@ -1692,6 +1711,104 @@ function actingConditionHolds(
   if (cond.notUndeadAlly && isUndeadAlly(a)) return false;
   if (cond.notTags?.some((t) => minionHasTag(a, t))) return false;
   return true;
+}
+
+/** Whether `party` (the acting minion or the blocker) meets `c`, where
+ *  "younger" and "older" compare with `player`, the minion playing the
+ *  card (p. 5: capacity). docs/hand-play-design.md §9.6 pattern A */
+function partyHolds(c: PartyCondition, party: MinionState, player: MinionState): boolean {
+  const vampire = party.kind === "vampire";
+  const younger = vampire && capacityOf(party) < capacityOf(player);
+  if (c.vampire && !vampire) return false;
+  if (c.ally && party.kind !== "ally") return false;
+  if (c.younger && !younger) return false;
+  if (c.allyOrYounger && !(party.kind === "ally" || younger)) return false;
+  if (c.notOlder && vampire && capacityOf(party) > capacityOf(player)) return false;
+  if (c.sects && !(party.sect !== null && c.sects.includes(party.sect))) return false;
+  if (c.notSects && party.sect !== null && c.notSects.includes(party.sect)) return false;
+  if (c.clans && !(party.clan !== null && c.clans.includes(party.clan))) return false;
+  const discs = disciplinesOf(party);
+  if (c.hasDiscipline && !c.hasDiscipline.some((d) => discs[d] !== undefined)) return false;
+  if (c.lacksDiscipline?.some((d) => discs[d] !== undefined)) return false;
+  if (c.lacksSuperior?.some((d) => discs[d] === "superior")) return false;
+  if (c.notBlackHand && party.attached.some((e) => e.tags.includes("blackHand"))) return false;
+  if (c.tags && !minionHasTag(party, ...c.tags)) return false;
+  return true;
+}
+
+/** Whether the current action meets `c` (§9.6 pattern B). An equip,
+ *  recruit or employ action is known by its announcing card's type
+ *  (p. 21–24), a political action by the frame's flag. */
+function actionHolds(c: ActionCondition, af: ActionFrame, ctx: PlayContext): boolean {
+  const types = actionCardTypes(af, ctx.registry);
+  const sorts: ActionSort[] = [];
+  if (af.actionKind === "bleed") sorts.push("bleed");
+  if (af.actionKind === "hunt") sorts.push("hunt");
+  if (af.political || types.includes("politicalAction")) sorts.push("political");
+  if (types.includes("equipment")) sorts.push("equip");
+  if (types.includes("ally")) sorts.push("recruit");
+  if (types.includes("retainer")) sorts.push("employ");
+  if (c.kinds && !c.kinds.some((k) => sorts.includes(k))) return false;
+  if (c.notKinds?.some((k) => sorts.includes(k))) return false;
+  if (c.directed !== undefined && af.directed !== c.directed) return false;
+  if (c.atYours) {
+    const t = af.targetMinion === null ? null : findMinion(ctx.state, af.targetMinion);
+    const minionOk = t !== null && t.controller === ctx.seat;
+    const locationOk =
+      c.atYours === "minionOrLocation" &&
+      af.targetPermanent !== null &&
+      getSeat(ctx.state, ctx.seat).permanents.some(
+        (p) => p.card.id === af.targetPermanent && p.tags.includes("location"),
+      );
+    if (!minionOk && !locationOk) return false;
+  }
+  if (c.announcedTags) {
+    const ann = ctx.state.eventLog.find((e) => e.type === "ActionAnnounced" && e.actionId === af.actionId);
+    const tags = ann && ann.type === "ActionAnnounced" ? (ann.cardTags ?? []) : [];
+    if (!c.announcedTags.some((t) => tags.includes(t))) return false;
+  }
+  if (c.requiresAny) {
+    const card = af.card;
+    const discs = card
+      ? (ctx.registry[card.instance.name]?.requiresDisciplines?.(card.mode, card.params["variant"]) ?? [])
+      : [];
+    const clans = actionRequiresClans(af, ctx.registry);
+    const ok =
+      (c.requiresAny.disciplines ?? []).some((d) => discs.includes(d)) ||
+      (c.requiresAny.clans ?? []).some((k) => clans.includes(k));
+    if (!ok) return false;
+  }
+  return true;
+}
+
+/** A mode's `actingIf`, `blockerIf` and `actionIf`, for the minion `player`
+ *  playing it. Total: a party that has left play fails the condition. */
+function partyRefusal(mode: CardMode, player: MinionState, af: ActionFrame, ctx: PlayContext): Refusal | null {
+  if (mode.actionIf && !actionHolds(mode.actionIf, af, ctx)) return { code: "window", detail: "the action" };
+  if (mode.notByBlocker && ctx.blockAttempt?.actionId === af.actionId && ctx.blockAttempt.blocker === player.id) {
+    return { code: "actor", detail: "a minion not attempting to block" };
+  }
+  if (mode.actingIf) {
+    const a = findMinion(ctx.state, af.acting);
+    if (!a || !partyHolds(mode.actingIf, a, player)) return { code: "window", detail: "the acting minion" };
+  }
+  if (mode.blockerIf) {
+    const ba = ctx.blockAttempt && ctx.blockAttempt.actionId === af.actionId ? ctx.blockAttempt : null;
+    const b = ba ? findMinion(ctx.state, ba.blocker) : null;
+    if (b ? !partyHolds(mode.blockerIf, b, player) : !mode.blockerIf.ifAny) {
+      return { code: "window", detail: "the blocking minion" };
+    }
+  }
+  // "…this vampire is about to enter combat with …" (§9.6 pattern D): the
+  // actor or the blocker plays it, and the other one is what it names.
+  if (mode.opposingIf) {
+    const ba = ctx.blockAttempt && ctx.blockAttempt.actionId === af.actionId ? ctx.blockAttempt : null;
+    const other = !ba ? null : player.id === af.acting ? ba.blocker : player.id === ba.blocker ? af.acting : null;
+    if (other === null) return { code: "actor", detail: "a minion about to enter combat" };
+    const o = findMinion(ctx.state, other);
+    if (!o || !partyHolds(mode.opposingIf, o, player)) return { code: "target", detail: "the opposing minion" };
+  }
+  return null;
 }
 
 /** "Choose X minions and put this card in play" (Bloodlust), if this mode
@@ -3690,6 +3807,14 @@ export function frenzyTargetSide(
 function combatWindowFor(mode: CardMode): WindowId | null {
   for (const e of mode.effects) {
     switch (e.kind) {
+      // A combat card played by hand: its window is DATA, read from the
+      // printed shape by `handCardDef` the way this switch reads a built
+      // card's effects (docs/hand-play-design.md §9.5 step 4, answer 4).
+      // Through here, `deckGatedWindowsOf` indexes it by name in the
+      // per-game registry, so `combat.damageResolution` opens for a seat
+      // that could hold it.
+      case "handCombat":
+        return e.window;
       case "strikeHandBonus":
       case "strikeCombatEnds":
       case "strikeDodge":
@@ -3903,6 +4028,56 @@ function outsidePreventOptions(
     }
   }
   return out;
+}
+
+/**
+ * A combat card played by hand, in its window (docs/hand-play-design.md
+ * §9.5 step 4): the gate a built card of the same shape meets there, and
+ * nothing else. The window is the card's own (`combatWindowFor`), checked
+ * by the caller; the range, round and superior-limit gates above the
+ * caller's window switch already ran, from the mode's `usable`.
+ *
+ * - The strike step: this minion's strike not chosen yet (p. 30).
+ * - The range and press steps: this side's turn (`cf.awaiting`), and the
+ *   bars a built maneuver or press card meets (`maneuverBarred`, Target
+ *   Leg's Discipline filter).
+ * - Damage resolution: damage pending on THIS minion (p. 31), which the
+ *   card's Disciplines may prevent (`blockedByNoPrevent`).
+ */
+function handCombatRefusal(
+  hc: Extract<EffectPrimitive, { kind: "handCombat" }>,
+  mode: CardMode,
+  cf: CombatFrame,
+  side: "acting" | "opposing",
+  m: MinionState,
+): Refusal | null {
+  switch (hc.window) {
+    case "combat.chooseStrike":
+      return cf.strikes[side] !== null ? { code: "window", detail: "strike already chosen" } : null;
+    case "combat.range":
+      if (cf.awaiting !== side) return { code: "window" };
+      if (maneuverBarred(cf, side)) return { code: "barred", detail: "cannot maneuver" };
+      if (!modeRequiresOneOf(mode, cf.moveDisciplines?.[side])) {
+        return { code: "barred", detail: "maneuver needs a named Discipline" };
+      }
+      return null;
+    case "combat.press":
+      if (cf.awaiting !== side) return { code: "window" };
+      if (!modeRequiresOneOf(mode, cf.moveDisciplines?.[side])) {
+        return { code: "barred", detail: "press needs a named Discipline" };
+      }
+      return null;
+    case "combat.damageResolution": {
+      const pd = cf.pendingDamage[0];
+      if (!pd) return { code: "window", detail: "no damage to prevent" };
+      if (pd.minion !== m.id) return { code: "actor", detail: "not the minion taking damage" };
+      if (blockedByNoPrevent(mode, pd)) return { code: "barred", detail: "this damage" };
+      return null;
+    }
+    case "combat.beforeRange":
+    case "combat.beforeStrikes":
+      return null;
+  }
 }
 
 function compileCombatCard(spec: CardSpec): CardHandler {
@@ -4147,6 +4322,19 @@ function compileCombatCard(spec: CardSpec): CardHandler {
             refuse(ctx, "other", "needs more blood than the opposing vampire");
             continue;
           }
+        }
+        // A combat card played by hand (docs/hand-play-design.md §9.5 step
+        // 4): its window's own gate, the one a built card of the same
+        // shape meets, and nothing about the effect, which is its player's.
+        const hc = mode.effects.find((e) => e.kind === "handCombat");
+        if (hc?.kind === "handCombat") {
+          const why = handCombatRefusal(hc, mode, cf, side, m);
+          if (why) {
+            refuse(ctx, why.code, why.detail);
+            continue;
+          }
+          options.push(makeOption(spec, card, m, mode, {}));
+          continue;
         }
         switch (ctx.window) {
           case "combat.chooseStrike": {
@@ -4818,6 +5006,27 @@ function compileCombatCard(spec: CardSpec): CardHandler {
       const mode = modeOf(spec, play.mode, play.params["variant"]);
       for (const e of mode.effects) {
         switch (e.kind) {
+          case "handCombat": {
+            // A combat card played by hand: its player's window opens on top
+            // of the combat, which waits for Done. Everything Done needs to
+            // hand a strike to `chooseCardStrike` rides in the window.
+            if (!play.minion) break;
+            const variant = play.params["variant"];
+            raiseHandWindow(ops, {
+              seat: play.seat,
+              cardName: spec.name,
+              cardId: play.card.id,
+              combat: {
+                combatant: play.minion,
+                window: e.window,
+                ...(play.mode ? { mode: play.mode } : {}),
+                ...(variant !== undefined ? { variant } : {}),
+                ...(mode.discipline !== null ? { disciplines: modeDisciplines(mode).join(",") } : {}),
+                ...(e.strike ? { strike: "1", sk: "hand", sn: "0" } : {}),
+              },
+            });
+            break;
+          }
           case "strikeHandBonus":
             ops.chooseCardStrike(play, {
               // "…at +1 damage OR use a melee weapon strike AT +2" (Brute
@@ -5786,29 +5995,92 @@ function compileModifierOrReaction(spec: CardSpec): CardHandler {
           }
           return [makeOption(spec, card, actor, cbcMode, {})];
         }
-        const abrMode = spec.modes.find((mo) => mo.usable?.includes("afterBlockResolution"));
-        if (!cf || !cf.fromBlock || !abrMode) return refuseAll(ctx, "window");
+        // "Only usable when another vampire you control enters combat"
+        // (Legacy of Power, §9.6 pattern D): round 1's first window, any
+        // combat, a reaction by a ready unlocked minion of yours outside it.
+        const entryModes = spec.usable.includes("whenYourVampireEntersCombat")
+          ? spec.modes
+          : spec.modes.filter((mo) => mo.usable?.includes("whenYourVampireEntersCombat"));
+        if (entryModes.length > 0) {
+          if (!cf || cf.round !== 1) return refuseAll(ctx, "window");
+          if (ctx.seat === cf.actingSeat) return refuseAll(ctx, "actor", "a reacting minion");
+          const ours = [cf.acting, cf.opposing].some((id) => {
+            const v = findMinion(ctx.state, id);
+            return v !== null && v.controller === ctx.seat && v.kind === "vampire";
+          });
+          if (!ours) return refuseAll(ctx, "window", "a vampire you control entering combat");
+          const entryOptions: LegalOption[] = [];
+          for (const m of getSeat(ctx.state, ctx.seat).minions) {
+            if (m.id === cf.acting || m.id === cf.opposing) continue;
+            if (!isReady(m) || m.locked) {
+              refuse(ctx, "actor", "a ready unlocked minion");
+              continue;
+            }
+            for (const em of entryModes) {
+              if (refused(ctx, modeRefusal(m, em, spec, ctx.state))) continue;
+              const emCost = costOf(spec, ctx, m, em).blood;
+              if (m.blood < emCost) {
+                refuse(ctx, "cost", `${emCost} blood`);
+                continue;
+              }
+              entryOptions.push(makeOption(spec, card, m, em, {}));
+            }
+          }
+          return entryOptions;
+        }
+        // The modes that carry the rule: each its own, or every mode when the
+        // card prints it once for all its lines ("Only usable when this
+        // vampire successfully blocks …" above [for] and [FOR], Hard Case,
+        // played by hand; §9.6 pattern C). The built cards carry it on one
+        // mode each.
+        const abrModes = spec.usable.includes("afterBlockResolution")
+          ? spec.modes
+          : spec.modes.filter((mo) => mo.usable?.includes("afterBlockResolution"));
+        if (!cf || !cf.fromBlock || abrModes.length === 0) return refuseAll(ctx, "window");
         if (ctx.seat !== cf.opposingSeat) return refuseAll(ctx, "actor", "the blocking minion");
         const m = getMinion(ctx.state, cf.opposing);
         if (!m.locked) return refuseAll(ctx, "actor", "locked blocker");
-        if (refused(ctx, modeRefusal(m, abrMode, spec, ctx.state))) return [];
-        const abrCost = costOf(spec, ctx, m, abrMode).blood;
-        if (m.blood < abrCost) return refuseAll(ctx, "cost", `${abrCost} blood`);
-        // "…blocks an ALLY OR A YOUNGER vampire" (Minor Irritation). This
-        // branch never consulted a card's own conditions, because every
-        // card that reached it was unconditional. It still does not call
-        // `effectsLegal` wholesale: the effect gates there are written for
-        // state A (an `unlockAndAttemptBlock` is illegal once a combat has
-        // started, and Cats' Guidance would fail its own window). So the
-        // condition is asked directly. docs/lock-as-currency-design.md §1
-        if (abrMode.effects.some((e) => e.kind === "noLockForBlocking")) {
-          const actor = findMinion(ctx.state, cf.acting);
-          if (!actor) return refuseAll(ctx, "target");
-          if (actor.kind === "vampire" && capacityOf(actor) >= capacityOf(m)) {
-            return refuseAll(ctx, "target", "ally or younger vampire");
+        // "Only usable by a VAMPIRE who successfully blocks" (Veil of Silence).
+        if (spec.usable.includes("byVampire") && m.kind !== "vampire") return refuseAll(ctx, "actor", "vampire");
+        const abrOptions: LegalOption[] = [];
+        for (const abrMode of abrModes) {
+          if (refused(ctx, modeRefusal(m, abrMode, spec, ctx.state))) continue;
+          if (abrMode.usable?.includes("byVampire") && m.kind !== "vampire") {
+            refuse(ctx, "actor", "vampire");
+            continue;
           }
+          const abrCost = costOf(spec, ctx, m, abrMode).blood;
+          if (m.blood < abrCost) {
+            refuse(ctx, "cost", `${abrCost} blood`);
+            continue;
+          }
+          const actor = findMinion(ctx.state, cf.acting);
+          // "…blocks an ALLY OR A YOUNGER vampire" (Minor Irritation). This
+          // branch never consulted a card's own conditions, because every
+          // card that reached it was unconditional. It still does not call
+          // `effectsLegal` wholesale: the effect gates there are written for
+          // state A (an `unlockAndAttemptBlock` is illegal once a combat has
+          // started, and Cats' Guidance would fail its own window). So the
+          // condition is asked directly. docs/lock-as-currency-design.md §1
+          if (abrMode.effects.some((e) => e.kind === "noLockForBlocking")) {
+            if (!actor) {
+              refuse(ctx, "target");
+              continue;
+            }
+            if (actor.kind === "vampire" && capacityOf(actor) >= capacityOf(m)) {
+              refuse(ctx, "target", "ally or younger vampire");
+              continue;
+            }
+          }
+          // The same question in its general form (§9.6 pattern A): Hard
+          // Case's "…blocks an ally or younger vampire", played by hand.
+          if (abrMode.actingIf && !(actor && partyHolds(abrMode.actingIf, actor, m))) {
+            refuse(ctx, "target", "the acting minion");
+            continue;
+          }
+          abrOptions.push(makeOption(spec, card, m, abrMode, {}));
         }
-        return [makeOption(spec, card, m, abrMode, {})];
+        return abrOptions;
       }
       // Vote-granting cards live in the polling step (p. 28).
       if (ctx.window === "referendum.polling") {
@@ -6252,7 +6524,22 @@ function compileModifierOrReaction(spec: CardSpec): CardHandler {
             refuse(ctx, "window");
             continue;
           }
+          // "When this vampire successfully blocks" belongs to the first
+          // window of the block's combat (`afterBlockResolution`, its own
+          // branch), never to the action's windows. The built cards were
+          // kept out by their effects being illegal here; a hand card's
+          // window has no such effect (§9.6 pattern C).
+          if (
+            spec.usable.includes("afterBlockResolution") ||
+            mode.usable?.includes("afterBlockResolution") ||
+            spec.usable.includes("whenYourVampireEntersCombat") ||
+            mode.usable?.includes("whenYourVampireEntersCombat")
+          ) {
+            refuse(ctx, "window");
+            continue;
+          }
           if (refused(ctx, modeRefusal(m, mode, spec, ctx.state))) continue;
+          if (refused(ctx, partyRefusal(mode, m, af, ctx))) continue;
           // A dual-typed card's halves go to different minions: a MODIFIER
           // mode only to the acting minion, a REACTION mode only to
           // somebody else (design §5).
@@ -9172,8 +9459,8 @@ export function permanentRushGrant(
   // docs/brujah-antitribu-design.md §6
   const targetFilter: RushTargetFilter | null = g
     ? {
-        // "…enter combat with THIS VAMPIRE" (Vendetta): a bearer that is
-        // an ally is not one, so it offers no rush (the card's own word).
+        // A printed target kind; none means any minion. Vendetta prints
+        // "this vampire" and takes any bearer (owner, §9.5 answer 13).
         targets: g.target.kind ?? "minion",
         ...(g.target.notClan !== undefined ? { notClan: g.target.notClan } : {}),
         // "…with a vampire with capacity 4 or less OR WITH AN ALLY"
@@ -9194,7 +9481,14 @@ export function permanentRushGrant(
     if (!g || !targetFilter) return [];
     if (g.target.scope === "bearer") {
       const b = owner.minion === null ? null : findMinion(state, owner.minion);
-      return b && b.id !== actor.id && isReady(b) && rushTargetOk(state, actor, b, targetFilter)
+      // Secure Haven protects the bearer too (owner, §9.5 answer 12): Blood
+      // Hunt's, Haven Uncovered's and Vendetta's rushes are other
+      // Methuselahs' actions like any other.
+      return b &&
+        b.id !== actor.id &&
+        isReady(b) &&
+        rushTargetOk(state, actor, b, targetFilter) &&
+        !untargetableBy(b, actor.controller, actor)
         ? [b]
         : [];
     }
@@ -9274,7 +9568,14 @@ export function permanentRushGrant(
       if (stealth !== 0) args.stealth = stealth;
       if (g?.cost) args.cost = g.cost;
       // The same terms the option was offered on, asked again at resolution.
-      if (targetFilter) args.rushTargetFilter = targetFilter;
+      // "Your prey" too: the card controller's prey, whom an oust during
+      // the action can change.
+      if (targetFilter) {
+        args.rushTargetFilter =
+          g?.target.scope === "prey"
+            ? { ...targetFilter, preyOfSeat: entry.controller ?? _owner.seat }
+            : targetFilter;
+      }
       ops.announceEntryAction(entry, choice.minion, { ...args, ...grantRequirement(g?.who) });
       // "Vampires you control can BURN THIS CARD to attempt to enter
       // combat with the attached minion" (Hunting the Quarry) — the
@@ -14543,6 +14844,16 @@ function saleGrantNoun(grant: string): string {
  * always the bearer's (p. 16 — the `controllerOfEntry` reading).
  * docs/crypt-wave-5.md §3
  */
+/** May `side` strike "combat ends" now? The two bars the built strike
+ *  gate asks (a card on the opponent; Hunter's Mark's first round), for a
+ *  strike shaped by hand (docs/hand-play-design.md §9.5 step 4). */
+export function combatEndsBarred(state: GameState, cf: CombatFrame, side: "acting" | "opposing"): boolean {
+  const me = findMinion(state, side === "acting" ? cf.acting : cf.opposing);
+  const foe = findMinion(state, side === "acting" ? cf.opposing : cf.acting);
+  if (me && foe?.attached.some((p) => barsCombatEnds(p, me))) return true;
+  return cf.noCombatEndsFirstRound[side] && cf.round === 1;
+}
+
 function barsCombatEnds(entry: PermanentInPlay, me: MinionState): boolean {
   const bar = entry.statics.opposingCannotCombatEnds;
   if (bar === undefined || bar === false) return false;

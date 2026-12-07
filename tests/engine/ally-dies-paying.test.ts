@@ -67,6 +67,10 @@ describe("an ally that burns its last life to play a card", () => {
 
     expect(engine.state.seats.flatMap((s) => s.minions).some((m) => m.id === "A1")).toBe(false);
     walkOut(engine);
+    // OWNER RULING (December 7, 2026; §9.5 answer 8): the ally that played
+    // it has left play, so Sentry Signal FAILS rather than resolving.
+    expect(engine.state.eventLog.some((e) => e.type === "CardFailed" && e.cardId === "ss1")).toBe(true);
+    expect(engine.state.eventLog.some((e) => e.type === "CardResolved" && e.cardId === "ss1")).toBe(false);
   });
 
   it("survives being the ACTING minion — the case that broke", () => {
@@ -111,5 +115,8 @@ describe("an ally that burns its last life to play a card", () => {
     const before = log.slice(0, log.indexOf(resolved!));
     expect(before.some((e) => e.type === "EdgeTaken" || (e.type === "PoolBurned" && e.seat === "Bob"))).toBe(false);
     expect(before.some((e) => e.type === "BloodBurned" && e.minion === "A1")).toBe(true);
+    // Answer 8 (December 7, 2026): Seeds of Terror itself fails too.
+    expect(log.some((e) => e.type === "CardFailed" && e.cardId === "st1")).toBe(true);
+    expect(log.some((e) => e.type === "CardResolved" && e.cardId === "st1")).toBe(false);
   });
 });

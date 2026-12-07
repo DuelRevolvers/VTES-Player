@@ -13,17 +13,20 @@
 
 import registry from "../cards/registry.json";
 import type { CardRegistry } from "../cards/types.ts";
-import { importCryptCard } from "./cardinfo.ts";
+import { importCryptCard, type CryptImport } from "./cardinfo.ts";
 import type {
   CardInstance,
   GameState,
   HandCardDef,
+  HandlerRegistry,
+  HandVampireDef,
   MinionState,
   PermanentInPlay,
   SeatState,
 } from "../engine/index.ts";
 import { rngInt } from "../engine/rng.ts";
 import { buildHandlerRegistry } from "../cards/effects/cards.ts";
+import { registryFor } from "../cards/effects/handplay.ts";
 
 const reg = registry as unknown as CardRegistry;
 /** Built once: the crypt self-entry lookup runs per vampire per game. */
@@ -63,6 +66,9 @@ export interface DeckList {
    *  in the setup so a replay needs no catalogue.
    *  docs/hand-play-design.md §9.1 */
   handCards?: HandCardDef[];
+  /** On an Any card table, the printed data of each vampire in this crypt
+   *  that the registry lacks, one per KRCG id (§9.5 step 5). */
+  handVampires?: HandVampireDef[];
 }
 
 /**
@@ -250,7 +256,13 @@ export function validateDecks(
       if (!found) unknown.add(name);
       else if (!found.supported) unsupported.add(name);
     }
+    // A vampire the registry lacks, likewise, when its deck carries its
+    // printed data (step 5); played by hand, so never reported as inert.
+    const vampiresByHand = new Set(
+      handPlay && isDeckList(deck) ? (deck.handVampires ?? []).map((d) => d.id) : [],
+    );
     for (const v of allVampires(deck)) {
+      if (reg.entries[v.id] === undefined && vampiresByHand.has(v.id)) continue;
       try {
         const card = importCryptCard(v.id);
         if (card.hasUnimplementedAbility) inertAbilities.add(card.name);
@@ -295,8 +307,11 @@ export function validateDecks(
     // unreadable id has no group, and reporting a group problem on top of
     // an unknown-card problem would name the wrong cause.
     if (badCryptIds.size === 0) {
+      const hand = new Map((deck.handVampires ?? []).map((d) => [d.id, d.group] as const));
       const problem = cryptGroupProblem(
-        deck.crypt.map((v) => cryptGroupOf(v.id)).filter((g): g is number | string => g !== null),
+        deck.crypt
+          .map((v) => cryptGroupOf(v.id) ?? hand.get(v.id) ?? null)
+          .filter((g): g is number | string => g !== null),
       );
       if (problem) illegalDecks.push({ seat: deck.seat, problem });
     }
@@ -318,8 +333,53 @@ export function validateDecks(
   };
 }
 
-function makeVampire(v: DeckVampire, id: string, seat: string, inCrypt: boolean): MinionState {
-  const card = importCryptCard(v.id);
+/** Where a deal reads its vampires: the registry first, then the game's
+ *  hand vampires, so a def never shadows a built vampire (§9.5 step 5);
+ *  and the registry a crypt card's own entry comes from, the per-game one
+ *  when the table deals hand vampires. */
+interface DealContext {
+  hand: ReadonlyMap<number, HandVampireDef>;
+  registry: HandlerRegistry;
+}
+
+const PLAIN_DEAL: DealContext = { hand: new Map(), registry: registryHandlers };
+
+/** A vampire's printed stats, from the registry or a hand def. */
+function cryptCardFor(
+  vid: number,
+  hand: ReadonlyMap<number, HandVampireDef>,
+): Omit<CryptImport, "image" | "cardText" | "hasUnimplementedAbility" | "id"> & {
+  nonUnique?: true;
+  sterile?: true;
+} {
+  const def = reg.entries[vid] === undefined ? hand.get(vid) : undefined;
+  if (!def) return importCryptCard(vid);
+  return {
+    name: def.name,
+    capacity: def.capacity,
+    clan: def.clan,
+    disciplines: { ...def.disciplines },
+    sect: def.sect,
+    title: def.title,
+    ...(def.titleCity !== undefined ? { titleCity: def.titleCity } : {}),
+    ...(def.path !== undefined ? { path: def.path } : {}),
+    ...(def.nonUnique ? { nonUnique: true as const } : {}),
+    ...(def.sterile ? { sterile: true as const } : {}),
+  };
+}
+
+function makeVampire(
+  v: DeckVampire,
+  id: string,
+  seat: string,
+  inCrypt: boolean,
+  deal: DealContext = PLAIN_DEAL,
+): MinionState {
+  const card = cryptCardFor(v.id, deal.hand);
+  const traits = {
+    ...(card.nonUnique ? { nonUnique: true } : {}),
+    ...(card.sterile ? { sterile: true } : {}),
+  };
   // A Path is a printed trait, so it travels with clan/sect/title rather
   // than being granted by anything in play (docs/path-cards-design.md §1).
   // Spread-in, because `path` is optional and an explicit `undefined` would
@@ -332,6 +392,7 @@ function makeVampire(v: DeckVampire, id: string, seat: string, inCrypt: boolean)
   return {
     ...path,
     ...titleCity,
+    ...traits,
     id,
     name: card.name,
     kind: "vampire",
@@ -357,13 +418,13 @@ function makeVampire(v: DeckVampire, id: string, seat: string, inCrypt: boolean)
     // the whole `permanent` vocabulary reach it (docs/crypt-plan.md §2).
     // A vampire whose card is a bare sect/title line has no spec and gets
     // no entry, which is most of the crypt.
-    attached: cryptSelfEntry(card.name, id, seat),
+    attached: cryptSelfEntry(card.name, id, seat, deal.registry),
   };
 }
 
 /** The self-attached entry a crypt card puts on its own vampire, or none. */
-function cryptSelfEntry(name: string, id: string, seat: string): PermanentInPlay[] {
-  const handler = registryHandlers[name];
+function cryptSelfEntry(name: string, id: string, seat: string, registry: HandlerRegistry): PermanentInPlay[] {
+  const handler = registry[name];
   const entry = handler?.cryptEntry?.();
   if (!entry) return [];
   return [
@@ -454,9 +515,9 @@ export interface GameSetup {
  * owner by `redactFor`, which is where that rule already lives
  * (docs/debug-ui-design.md, PlayerView).
  */
-function dealSeat(deck: DeckList, rng: { rngState: number }): SeatState {
+function dealSeat(deck: DeckList, rng: { rngState: number }, deal: DealContext): SeatState {
   const crypt = shuffle(
-    deck.crypt.map((v, k) => makeVampire(v, `${deck.seat}-c${k}`, deck.seat, true)),
+    deck.crypt.map((v, k) => makeVampire(v, `${deck.seat}-c${k}`, deck.seat, true, deal)),
     rng,
   );
   const library = shuffle(
@@ -496,9 +557,18 @@ function dealSeat(deck: DeckList, rng: { rngState: number }): SeatState {
  */
 export function buildGame(setup: GameSetup): GameState {
   const rng = { rngState: setup.seed };
+  // An Any card table's hand defs, built first: the deal reads the hand
+  // vampires, and their crypt entries come from the per-game registry.
+  const handPlay = setup.handPlay ? handPlayOf(setup.decks) : undefined;
+  const deal: DealContext = handPlay
+    ? {
+        hand: new Map(Object.values(handPlay.vampires ?? {}).map((d) => [d.id, d] as const)),
+        registry: registryFor({ handPlay } as GameState, registryHandlers),
+      }
+    : PLAIN_DEAL;
   const dealt: SeatState[] = setup.decks.map((deck) => {
     // A real deck is DEALT (p. 14); a snapshot is placed as written.
-    if (isDeckList(deck)) return dealSeat(deck, rng);
+    if (isDeckList(deck)) return dealSeat(deck, rng, deal);
     const shuffled = shuffle(
       deck.library.map((name, k) => ({ id: `${deck.seat}-lib-${k}`, name }) as CardInstance),
       rng,
@@ -506,12 +576,12 @@ export function buildGame(setup: GameSetup): GameState {
     return {
       id: deck.seat,
       pool: deck.pool,
-      minions: deck.ready.map((v, k) => makeVampire(v, `${deck.seat}-v${k}`, deck.seat, false)),
+      minions: deck.ready.map((v, k) => makeVampire(v, `${deck.seat}-v${k}`, deck.seat, false, deal)),
       uncontrolled: deck.uncontrolled.map((u, k) => ({
-        card: makeVampire(u.vampire, `${deck.seat}-u${k}`, deck.seat, true),
+        card: makeVampire(u.vampire, `${deck.seat}-u${k}`, deck.seat, true, deal),
         counters: u.counters,
       })),
-      crypt: deck.crypt.map((v, k) => makeVampire(v, `${deck.seat}-c${k}`, deck.seat, true)),
+      crypt: deck.crypt.map((v, k) => makeVampire(v, `${deck.seat}-c${k}`, deck.seat, true, deal)),
       hand: shuffled.slice(0, 7),
       library: shuffled.slice(7),
       ousted: false,
@@ -576,16 +646,20 @@ export function buildGame(setup: GameSetup): GameState {
     decisionSeq: 0,
     rngState: rng.rngState,
     maxTurns: setup.maxTurns,
-    ...(setup.handPlay ? { handPlay: { cards: handCardsOf(setup.decks) } } : {}),
+    ...(handPlay ? { handPlay } : {}),
   };
 }
 
-/** Every deck's hand-played cards, one def per name. */
-function handCardsOf(decks: DeckDef[]): Record<string, HandCardDef> {
-  const out: Record<string, HandCardDef> = {};
+/** Every deck's hand-played cards, one def per name, and its hand
+ *  vampires, one per KRCG id (absent when no deck has one, so a game
+ *  dealt with none looks as it did before step 5). */
+function handPlayOf(decks: DeckDef[]): NonNullable<GameState["handPlay"]> {
+  const cards: Record<string, HandCardDef> = {};
+  const vampires: Record<string, HandVampireDef> = {};
   for (const deck of decks) {
     if (!isDeckList(deck)) continue;
-    for (const def of deck.handCards ?? []) out[def.name] = def;
+    for (const def of deck.handCards ?? []) cards[def.name] = def;
+    for (const def of deck.handVampires ?? []) vampires[String(def.id)] = def;
   }
-  return out;
+  return Object.keys(vampires).length > 0 ? { cards, vampires } : { cards };
 }

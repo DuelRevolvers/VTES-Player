@@ -230,6 +230,34 @@ describe("Obedience (101309)", () => {
     expect(find(state, "V1").locked).toBe(true);
     expect(find(state, "V1").cannotRepeat).toContain("bleed");
   });
+
+  // 0.12.42 (§9.6 pattern D): "THIS vampire is about to enter combat with
+  // an acting YOUNGER vampire". Until then any reacting minion was offered
+  // it on any block attempt.
+  it("NEGATIVE: not offered to a reacting vampire that is not blocking", () => {
+    const { state, engine } = game("basic");
+    Object.assign(find(state, "W"), { capacity: 9, disciplines: { dom: "basic" } });
+    runTrace(engine, [["Alice", "pass"]]);
+    const ids = engine.decision()!.options.map((o) => o.id);
+    expect(ids.some((id) => id.startsWith("play:Obedience:basic:M:"))).toBe(true);
+    expect(ids.some((id) => id.startsWith("play:Obedience:basic:W:"))).toBe(false);
+    void state;
+  });
+
+  it("NEGATIVE: not offered when the acting vampire is not younger", () => {
+    const state = threeSeatGame();
+    Object.assign(find(state, "V1"), { blood: 3, capacity: 8 });
+    Object.assign(find(state, "M"), { capacity: 8, disciplines: { dom: "basic" } });
+    state.seats[1]!.hand.push({ id: "ob", name: "Obedience" });
+    const engine = new VtesEngine(state, testRegistry);
+    runTrace(engine, [
+      ["Alice", "bleed:V1"],
+      ["Alice", "pass"], ["Bob", "pass"], ["Carol", "pass"],
+      ["Alice", "pass"], ["Bob", "block:M"],
+      ["Alice", "pass"],
+    ]);
+    expect(engine.decision()!.options.some((o) => o.id.startsWith("play:Obedience"))).toBe(false);
+  });
 });
 
 describe("Delaying Tactics (100519)", () => {

@@ -1298,6 +1298,74 @@ Tests:
 - `CombatStep` keeps its members, so `settleCombat`, `combatDecision`
   and `applyCombatPass` need no change.
 
+**BUILT 0.12.37.** As planned, with owner answer 4 and these details
+settled at build time:
+
+- **The reader is an allow-list** (`readCombatCard` in
+  `src/ui/handcards.ts`). Every sentence of a combat line must be a known
+  timing (`COMBAT_TIMING`, exact sentences), a self-limit ("A vampire can
+  play only one X each combat"), "Grapple.", a "Requires" sentence, a
+  strike `STRIKE_CORE` and the tools can shape (hand strike at +N,
+  N[R] damage, dodge, combat ends, steal N blood) with its riders, or one
+  of `SHAPES`. Anything else is refused, quoting the sentence. A line
+  whose timing and shape name two different steps is refused, and so is
+  "Maneuver or press" beside anything else. A line with no step-naming
+  shape (strength, first strike, combat ends) plays in the card's timing,
+  or before range when the card prints none, where the built cards of
+  those shapes play.
+- **Timing tags** read by the built gates: `longRange`, `closeRange`,
+  `firstRound`, `notFirstRound`, and the at-superior once-per-round and
+  once-per-combat limits. They go into the mode's `usable`, which
+  `compileCombatCard` reads from modes only. `spec.combatLimit` carries
+  "only one X each round/combat".
+- **The window opens after the card resolves**, on top of the combat
+  frame, so the combat waits for Done. `handCombatRefusal` in
+  `compile.ts` gives each step's gate: a strike only while the side's
+  strike is unchosen; the range and press steps only for the side being
+  asked, under `maneuverBarred` and the moving Discipline rule; prevention
+  only while damage is pending on that minion and not barred to the
+  card's Disciplines. Each refusal has its reason.
+- **The strike** is shaped in the window (`strike:kind:*`,
+  `strike:amount:±1`, `strike:ranged`, `strike:aggravated`,
+  `strike:first`) and submitted at Done through `ops.chooseCardStrike`,
+  with a rebuilt play frame. Only a hand strike is offered under
+  `handStrikesOnly`, and "combat ends" is not offered where
+  `barsCombatEnds` holds. Nothing in `resolveStrikes` changed.
+- **Damage is not a tool.** Plan item 4's `applyEnvironmentalDamage` was
+  dropped, so a card that inflicts damage outside its strike is refused.
+  `combat.endOfRound` is not a hand window either: no tool acts at the
+  end of a round, so "at the end of a round" cards are refused.
+- **A rush** (`readRush`): "Ⓓ Enter combat with <terms>." is read into
+  `HandRush`, mapped by `actionEffects` to the built `actionEnterCombat`
+  with its riders ("an optional maneuver/press in that combat"). The
+  terms `rushTargetOk` reads: locked, older, and the new `youngerOnly`
+  (Sense Death [ani]), plus "controlled by another Methuselah". A rush
+  that does more than enter combat is refused.
+- **Still refused by type:** Action Modifier/Combat (20), Combat/Reaction
+  (11) and Action/Combat (4). Their two halves play in different frames.
+- **The player applies the card's numbers and riders.** For example,
+  "Maneuver, only usable to get to long range" and "a press, only usable
+  to end combat" are kept by the player, as printed amounts are. "With an
+  optional press" is this round's (`press`); a press for the combat
+  (`pressCombat`) is offered only when the card prints one, such as "this
+  combat" or "each combat" (`PRESS_ALL_COMBAT`, §9.5 answer 11, 0.12.38).
+- **Answer 8 is built in the same pass:** `cardPlayerGone` in
+  `resolveCardPlay` (beside `actorGone`, one `leftPlay`) fails every card
+  whose playing minion has left play. It emits `CardFailed` (public),
+  leaves the cost paid and files the card. `hand:burn` is offered again
+  for a minion whose own card is still being played.
+
+Admitted: 176 → 194 (Combat 0 → 16; Action 70 → 72, Nose of the Hound
+and Sense Death). The hand fuzz has seven combat and rush defs and ten
+standing seeds.
+
+**Engine defect found by the wide hand fuzz** (seeds 61 and 90 of 100):
+a rescue whose torpid TARGET had left play during the action threw on
+`LeftTorpor` (and on the victim's share of the cost). The victim's events
+now need the victim; the actor's share is still paid. **Answered**
+(§9.5 answer 10): a rescue whose target has left play still costs its
+actor, on the rush fizzle reading [LSJ 20070411].
+
 #### Step 5: unbuilt vampires
 
 1. **A def that rides with the deck.** `state.ts` gets `HandVampireDef`:
@@ -1353,6 +1421,35 @@ Tests:
 - A vampire with no ability text gets no `ability:` or `act:` option,
   and one with no printed action gets no `act:`.
 - A vampire whose id is in the registry is read from the registry.
+
+**Step 5 BUILT (0.12.46).** As planned above, with these readings:
+- `handVampireDef` admits **1,023 of the 1,469** vampires the registry
+  lacks. Refused: 103 for a trait the engine doesn't model (Red List,
+  Infernal, Blood cursed and the like), 83 Laibon, 45 for a clause
+  that loosens a rule with no engine rule to apply it, 41 for a "1
+  vote" or "2 votes" title (no `VampireTitle` holds one), plus two
+  printed actions, an action of a kind a plain action can't keep, and
+  the effects no tool applies.
+- Hand size is read in the shapes the built `conditional` static
+  spells: "+N hand size.", "While X is ready, you get +N hand size.",
+  "If X is ready, your hand size is increased by N." Any other hand
+  size sentence is refused. A Unicode name matches (André the
+  Manipulator was missed by `[A-Z][\w'-]+`).
+- **Two refusals the tests found.** A clause that changes what the
+  engine does by itself can't be honoured by declining a move:
+  "you do not replace cards" (Hagar Stone, Skidmark), "cannot be
+  contested", "cannot receive any title", "cannot have a haven",
+  "do not affect her", "do not lock", "does not burn blood to pay".
+  And a "cannot" whose subject isn't the vampire ("Princes cannot block
+  Ellison", "Minions in combat with her cannot press") restricts an
+  opponent with no bar (answer 5). Both are refused. A "cannot" whose
+  subject is the vampire's own name or a pronoun ("Gillian cannot
+  perform political actions", "He cannot use cards requiring
+  Celerity") tightens the vampire, and the table honours it by
+  declining the move, so it is dealt. 28 vampires left the pool.
+- A vampire's other lasting effects (+1 bleed, "does not unlock as
+  normal") are honoured through `hand:use` and the tools. Its printed
+  action's cost is enforced by the engine (p. 27, paid on success).
 
 #### Step 6: permanents by hand
 
@@ -1483,10 +1580,220 @@ Only what the rules and the code can't settle:
 8. **A card whose playing minion leaves play before it resolves (owner,
    December 7, 2026):** the same as answer 1, for EVERY card, not only
    actions. The card fails and has no effect; a cost already paid stays
-   paid. Built and hand cards alike.
+   paid. Built and hand cards alike. "A cost already paid" never
+   includes an ACTION's own cost: p. 26 says it "is only paid if the
+   action succeeds", and the engine pays it at resolution, so a failed
+   action pays none. What stays paid is an action modifier's, a
+   reaction's, a combat card's or a toll's, which p. 26 says "are always
+   paid when the cards are played" (re-checked against p. 16 and p. 26,
+   December 7, 2026; no ruling changed).
 9. **p. 16, confirmed (December 7, 2026):** a cancelled ACTION card "can
    be played again", so it doesn't spend its own limit; any other
    cancelled card "is still considered played" and does.
+10. **A rescue whose target has left play (owner, December 7, 2026):**
+    the rescuer still pays its share, as built, on the rush fizzle
+    reading [LSJ 20070411].
+11. **"With an optional press" (owner, December 7, 2026):** this round
+    only. The hand tools stop offering the rest-of-combat press.
+12. **Secure Haven (owner, December 7, 2026):** it protects its vampire
+    from the rushes that Blood Hunt, Haven Uncovered and Vendetta grant,
+    as from any other rush.
+13. **Vendetta on any minion (owner, December 7, 2026, changed the same
+    day):** every minion holding Vendetta gets its rush, an ally
+    included, though the card prints "this vampire". An owner exception
+    to the card's-own-word rule, like Mistaken Identity's admission.
+14. **Action tolls (owner, December 7, 2026):** charged AFTER the
+    announcement. p. 25 makes the lock part of the announcement; p. 26
+    says the action's own cost is paid only on success, so a toll is a
+    consequence of the announcement, not part of it. This fixes main fuzz
+    seed 17 and wave 134's seed 88 without relaxing the check.
+15. **Scope (owner, December 7, 2026):** finishing hand play includes
+    teaching the timing reader the 81 refused sentences, and steps 5–7
+    are built as planned here. Meia Lua 8.1–8.2 may use KRCG's rulings
+    text: the owner confirmed KRCG's permission covers it.
+
+### 9.6 The timing reader, widened (design, December 7, 2026: for owner review)
+
+Answer 15 asks to teach the reader the refused timing sentences before
+the Meia Lua work. Counted over the unbuilt library cards at 0.12.38
+(the catalogue's `status` is not `playable`), **83 cards are refused
+for timing, across 81 different sentences**. Only Cunctator Motion and
+High Stakes, and Mental Maze and Voice of Madness, share a sentence.
+So the reader can't learn them as a list of exact sentences, as §9.4
+gap 2 did. Each new sentence needs a rule the engine enforces, and
+almost none of those rules exist yet. A sentence that maps onto an
+existing rule (Walk of Caine's "as a bleed action is announced", for
+example) belongs to a card that another gate refuses anyway.
+
+**The proposal: a few rules that take parameters, read by a small
+grammar, built pattern by pattern.** Each pattern is one new
+`UsabilityRule` with a parameter, enforced for built and hand cards
+alike, so a later card wave uses it too:
+
+| Pattern | What it reads | Cards (about) | Examples |
+|---|---|---|---|
+| A. Who is acting, bleeding or blocking | A filter on that minion: younger, ally or younger, sect, clan, not anarch, not Black Hand, has or lacks a Discipline | 19 | Sense the Sin, Mole's Tunneling, Truth in Ink, Rooftop Shadow, Mental Maze |
+| B. What kind of action | Directed or undirected, and bleed, hunt, equip, political, employ or recruit, as the action is announced or during it | 14 | Soar, Din of the Damned, Smoke and Mirrors, Hag's Wrinkles, Ophidian Gaze |
+| C. Your minion's block | "If a minion you control blocks", "if an ally you control is blocked", "not by a blocking minion" | 9 | Shilmulo Deception, Malleable Visage, Peacemaker, Babble |
+| D. Entering or after combat | "About to enter combat with an ally", "after a combat involving this vampire and …" | 9 | Gift of Sleep, Legacy of Power, Hidden Lurker, Transfusion |
+| E. A success payoff | "When this vampire successfully bleeds", "…hunts", "…equips with a weapon" | 9 | Scrying of Secrets, Wanderer's Counsel, Gift of Bellona |
+| F. The board | You control the Edge, a card is contested, a crypt is empty, an ally was burned since your last turn | 8 | Patsy, Praxis Solomon, Petra Resonance, Resurrection |
+| G. Who may play it | In torpor, a locked vampire in torpor, a named clan or title, "acting or not" | 8 | Resume the Coil, Movement of the Slow Body, Edge of the World |
+| H. Out of scope | Ante, which the rules no longer use; sentences that join three conditions with "or" | 5 | Cunctator Motion, High Stakes, Promise of 1528 |
+
+**Cost and order.** A and B are filters on the action frame and its
+actor, so they're the cheapest; I recommend building them first. C and
+G follow the block and torpor rules that already exist. D, E and F each
+touch their own step, so they're closer to a card wave each. A card
+still passes every other gate after its timing is read, so the number
+admitted is lower than the table's counts: a card stays refused for its
+effect if no tool applies it.
+
+**Owner questions:**
+1. Build patterns A–G in that order, one version each, before step 5?
+   Or build A and B now, and leave C–G for the card-wave session?
+2. Pattern H: keep the ante cards and the three-way "or" sentences
+   refused?
+
+**Answered (owner, December 7, 2026):** (1) build all of A–G now, one
+version each, in that order, before step 5. (2) Pattern H stays refused.
+
+**Pattern A BUILT (0.12.39).** `CardMode.actingIf` and `blockerIf`, both
+a `PartyCondition`, asked by `partyRefusal` once per candidate and mode in
+the modifier and reaction compiler, so built cards can use them too.
+"Younger" compares with the minion playing the card (p. 5). A bar ("NOT
+usable if the blocking minion is an older vampire") carries `ifAny`, so it
+holds with no block attempt. The hand reader maps each sentence to tags in
+`HAND_TIMING_RULES`, whose `acting` / `blocker` conditions merge per mode.
+Admitted 194 → 205.
+
+**Pattern B BUILT (0.12.40).** `CardMode.actionIf`, an `ActionCondition`:
+the action's sort (bleed and hunt by kind, political by the frame's flag,
+equip / recruit / employ by the announcing card's type, p. 21–24),
+directed or not, aimed at a minion or location you control, the
+announcing card's sub-types, and what it requires. Admitted 205 → 217.
+Tests: `tests/cards/hand-play-party.test.ts`, each with its negative.
+
+**Pattern C BUILT (0.12.41).** Your minion's block:
+
+- `notByBlocker` on the mode: refused for the minion attempting the
+  block on this action. Before the attempt, that minion isn't a blocker.
+- The `asAnnouncedOrBlockAttempt` rule: as announced (the one
+  `asAnnouncedOpen`), or while any minion attempts to block this action.
+  Nightshades' superior line reads "…but usable if a minion attempts to
+  block" as this rule. A plain as-announced card is still closed then.
+- "A vampire who successfully blocks" maps to `afterBlockResolution`
+  plus `byVampire`, offered in the block combat's `combat.beforeRange`
+  window only. Two fixes to the built branch came with it: the per-mode
+  action loop now skips every `afterBlockResolution` mode (it was
+  reachable from the action windows by a mode-level tag), and the branch
+  returns every passing mode with mode-level `byVampire` and `actingIf`,
+  where it took only the first. "Blocks an ally or younger vampire" is
+  that `actingIf`.
+
+Admitted 217 → 223. Still refused here: Malleable Visage (an ally of
+yours is blocked), Shilmulo Deception, Make an Example and Eyes of the
+Dead; Set's Call and Day Operation pass timing and stop at their effects.
+
+**Pattern D BUILT (0.12.42).** Entering combat:
+
+- The `aboutToEnterCombat` rule and `CardMode.opposingIf`: "this
+  vampire is about to enter combat with …" is the open block attempt,
+  the same moment `endAction` already uses (`end-action-design.md`).
+  Only the actor or the blocker plays it, and the other one must meet
+  `opposingIf` (Gift of Sleep: an ally).
+- **A built card was wrong:** Obedience had `usable: []`, so any
+  reacting minion could play it on any block attempt, blocking or not,
+  against an older actor too. It now carries the rule, with
+  `opposingIf: { vampire, younger }`. Two negatives in
+  `tests/cards/end-action.test.ts`.
+- The `whenYourVampireEntersCombat` rule (Legacy of Power): its own
+  branch in `combat.beforeRange`, round 1, any combat, a reaction by a
+  ready unlocked minion of yours outside the combat while a vampire of
+  yours is in it. The action windows refuse it, as they refuse
+  `afterBlockResolution`.
+- A non-combat hand card played in a combat by a minion outside it gets
+  one combat tool, "combat ends", when that combat is the innermost
+  frame.
+
+Admitted 223 → 225. Still refused, for effects no tool applies or a
+window the engine doesn't have: Hidden Lurker and Follow the Alpha
+(start a new combat), Pocket Out of Time superior (a lasting new-combat
+rule), Transfusion superior (counters and a steal), Winged Second (a
+strike from outside the combat), Provision of the Silsila (contracts),
+Momentary Delay (counts rounds and blood lost this action) and Cardinal
+Sin: Insubordination. "After a combat involving this vampire" needs a
+window after EVERY combat, and the engine opens one only after a block
+combat (`action.afterBlockCombat`); building it for a rush's combat too
+is a card-wave job, not a reader one.
+
+The hand-play fuzz walker now tries a tool family no seed has used yet
+before a random one: each new option shifts the walk, and `pressCombat`
+fell out of the coverage that way twice. Sixty seeds pass.
+
+**Pattern E BUILT (0.12.43).** Success payoffs need no new rule: they
+are the actor's after-resolution window (`afterResolutionByActor`) with
+`ifBleedSucceeded`, or `ifActionSucceeded` plus `actionIf` hunt. New
+sentences: "on a successful bleed", "when this vampire successfully
+bleeds a Methuselah", "when this Akunanse successfully hunts" (the
+`afterSuccessfulHunt` tag). Admitted 225 → 226 (Dirty Little Secrets).
+
+**A hole the reader had:** Scrying of Secrets' "Look at the next 7
+cards in that Methuselah's library" matched no no-tool sentence, so the
+card passed the moment its timing could be read, with no tool to look at
+a library. The look rule now covers "the next N cards". Still refused:
+Scrying of Secrets (that look), Wanderer's Counsel (a line marked one way
+needs its Disciplines), Gift of Bellona (hand size, equipping from the
+hand), Follow the Blood (starts a combat), and Foul Blood, Final
+Loosening and Touch of Pain, whose sentences join two windows ("a bleed
+against you is successful or a referendum passes") or change an amount
+the engine has no tool for ("-1 hunt", "would gain 1 or more blood").
+
+**Pattern F (0.12.44): no card to build it for.** Seven of the eight
+cards are Actions, Political Actions or Masters, and each stops at an
+effect after its board condition: Patsy (a title change), Praxis
+Solomon (a yield chosen for every contested card), Petra Resonance (a
+crypt reveal), Resurrection (a card put in play from an ash heap),
+Goodnight, Sweet Prince (a crypt card to an ash heap), Thicker than
+Blood and Camaraderie (circles). A board-condition rule for those types
+would admit none of them, so it isn't built; the card wave that builds
+their effects builds it. The eighth, Confusion of the Eye, reads now
+("Not usable on a referendum that is automatically passing" is the
+`beforeVotesCast` rule, [PIB 20150105]). That exposed two holes, both
+closed:
+- "The acting vampire cannot cast any votes or ballots" restricted an
+  opponent with nothing to enforce it, and no reader sentence caught it.
+  It is now a "restricts" clause, so the card is refused (owner answer:
+  a restriction with no rule is refused).
+- "Move the top card in the crypt … to … ash heap" had no move path and
+  no no-tool sentence. It has one now, so Goodnight, Sweet Prince can't
+  pass the day its timing reads.
+
+Admitted stays 226.
+
+**Pattern G BUILT (0.12.45).** Who may play it, read into rules that
+exist:
+- "Only usable during a bleed action by a ready unlocked vampire other
+  than the acting minion" is `duringBleed` plus `byOtherUnlocked`.
+- "As above, but usable by a ready locked vampire" (Empowering the
+  Puppet King superior) drops the unlocked for that line. A line can
+  add to the card's tags but not take one away, so the card's timing
+  moves onto every line, with `byOther` on that one.
+- ", not usable during a bleed action" (Shroud of Night basic) is
+  `notDuringBleed`. The sentence reader now takes a lowercase "not
+  usable" after a comma.
+
+Admitted 226 → 228. Still refused: Mask of a Thousand Faces (the action
+changes actor), Resume the Coil and Movement of the Slow Body (Actions
+with "leave torpor", "no combat" and diablerie), Edge of the World (a
+victory point gained this action), Unleash the Hounds (slave
+Gargoyles), Echo of Harmonies (a card played from out of play), Divine
+Image (+1 bleed outside the limit, a lasting combat change) and Walk of
+Caine and Open Dossier (circles, contracts).
+
+**§9.6 is finished.** A–G took the admitted count from 194 to 228, and
+the timing refusals from 83 cards to 40. What is left is effects, not
+timing: each card above names the tool or window it waits for.
 
 ### The play count
 

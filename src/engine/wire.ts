@@ -35,6 +35,7 @@ import type {
   GameEvent,
   GameState,
   HandCardDef,
+  HandVampireDef,
   MinionState,
   SeatId,
 } from "./state.ts";
@@ -102,6 +103,8 @@ export const EVENT_SIGHT: { [K in GameEvent["type"]]: Sight<EventOf<K>> } = {
   CardPlayed: PUBLIC,
   CardResolved: PUBLIC,
   CardCanceled: PUBLIC,
+  // The card was face up as it was played, and so was its minion.
+  CardFailed: PUBLIC,
   // Draws: only the drawer knows what they drew — even with an open hand,
   // where the card is visible in the hand but the log still says "a card"
   // (§3.4). A fresh alias, so the drawn card cannot be matched to the card
@@ -475,7 +478,11 @@ function handPlaySeenIn(
   walk(rest);
   const cards: Record<string, HandCardDef> = {};
   for (const [name, def] of Object.entries(all.cards)) if (strings.has(name)) cards[name] = def;
-  return { cards };
+  // A hand vampire's def by the same rule (step 5): face down in a crypt or
+  // another seat's uncontrolled region, so sent once its name is.
+  const vampires: Record<string, HandVampireDef> = {};
+  for (const [id, def] of Object.entries(all.vampires ?? {})) if (strings.has(def.name)) vampires[id] = def;
+  return Object.keys(vampires).length > 0 ? { cards, vampires } : { cards };
 }
 
 /**
