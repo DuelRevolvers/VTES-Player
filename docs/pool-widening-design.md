@@ -1006,6 +1006,25 @@ than the 1,130 in the table above; the difference is 3 Conviction cards
 a slightly different discipline test. Re-derive it rather than trusting
 either number.
 
+### Bundle C wave 135 — strikes (3 library, 3 crypt), 2026-12-06, 0.12.07
+
+`docs/brujah-antitribu-design.md` §7. Stunt Cycle, Decapitate, Starshell
+Grenade Launcher, Bronwen, Hektor, Richter. Library 994 → 997, crypt
+316 → 319, total 1,310 → 1,316, supported 1,140 → 1,146. Brujah antitribu
+(Sabbat War) 85% → 89%. New: the `strikeDamage` riders `preventOpposing`
+(automatic, stamped on the opposing strike's damage at the push
+chokepoint, so it covers a first strike) and `celerityEscape` (the
+`prevent:escape` option, open to any minion with Celerity — owner,
+2026-12-06), the bespoke `decapitate` and `starshellGrenadeLauncher`.
+**Found:** two places an aura on a vampire's OWN card was invisible.
+`bleedAuraAgainst` walked seat permanents only, and `cryptEntry` returned
+statics and tags only, so a crypt card's `aura` was dropped before it
+reached the table. Either alone would have let Hektor's Baali clause pass a
+test that put the aura on a seat card and never fire in a game. Also: a
+vampire whose aggravated damage sends it to torpor is `inTorpor` at once,
+not `torporPending`, so "not usable by a vampire going into torpor" has to
+ask `isReady`.
+
 ### Wave D3 — Abombwe and Agent of Power (2 library), 2026-12-03, 0.12.05
 
 `docs/data-cards-plan.md` §7.2. Library 992 → 994, total 1,308 → 1,310,

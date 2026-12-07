@@ -443,7 +443,12 @@ function recentVampireOk(
  */
 /** `state` is optional for ONE caller: `modesPlayableBy`, a handler query
  *  asked outside any action, where the action-scoped bar cannot apply. */
-function canPlayMode(m: MinionState, mode: CardMode, spec: CardSpec, state: GameState | null): boolean {
+export function canPlayMode(
+  m: MinionState,
+  mode: CardMode,
+  spec: CardSpec,
+  state: GameState | null,
+): boolean {
   if (
     m.attached.some((p) => (p.statics.cannotPlayCardNames ?? []).includes(spec.name))
   ) {
@@ -4518,6 +4523,8 @@ function compileCombatCard(spec: CardSpec): CardHandler {
               ...(play.params["weapon"] ? { useWeapon: play.params["weapon"] } : {}),
               ...(e.riders?.noPreventBy ? { noPreventBy: e.riders.noPreventBy } : {}),
               ...(e.riders?.selfDamage ? { selfDamage: e.riders.selfDamage } : {}),
+              ...(e.riders?.preventOpposing ? { preventOpposing: e.riders.preventOpposing } : {}),
+              ...(e.riders?.celerityEscape ? { escapeBlood: e.riders.celerityEscape } : {}),
             });
             if (e.riders?.maneuver) {
               for (let i = 0; i < e.riders.maneuver; i++) ops.grantManeuverCredit(play);
@@ -20039,6 +20046,7 @@ function compileCrypt(spec: CardSpec): CardHandler {
       return {
         statics: spec.permanent?.statics ?? {},
         tags: spec.permanent?.tags ?? [],
+        ...(spec.permanent?.aura ? { aura: spec.permanent.aura } : {}),
       };
     },
     // "\<This vampire\> can enter combat with a minion as a Ⓓ action"

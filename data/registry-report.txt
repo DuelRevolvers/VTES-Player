@@ -1,20 +1,20 @@
-V5 pool registry — built 2026-12-04T05:31:05.840Z
+V5 pool registry — built 2026-12-07T04:08:02.178Z
 Sets: Fifth Edition, Fifth Edition (Anarch), Fifth Edition (Companion), Sabbat V5, New Blood, New Blood II, New Blood III
 
-Unique cards:   1310
-  Crypt:        316
-  Library:      994
-Supported:      1140 / 1310
+Unique cards:   1316
+  Crypt:        319
+  Library:      997
+Supported:      1146 / 1316
 Precon decks:   43
 
 Library by type:
   Master             264
-  Combat             171
+  Combat             173
   Action             121
   Political Action   113
   Action Modifier    100
   Reaction           74
-  Equipment          67
+  Equipment          68
   Ally               48
   Retainer           30
   Event              22
@@ -25,11 +25,11 @@ Crypt by clan:
   Toreador           26
   Tremere            25
   Nosferatu          24
+  Brujah antitribu   21
   Lasombra           19
   Brujah             19
   Ministry           18
   Hecata             18
-  Brujah antitribu   18
   Tzimisce           15
   Banu Haqim         15
   Malkavian          14

@@ -20,6 +20,8 @@ import {
   vulnerableGrant,
   employTargets,
   asAnnouncedOpen,
+  canPlayMode,
+  meetsRequirements,
 } from "./compile.ts";
 import type { CardSpec } from "./spec.ts";
 
@@ -2544,6 +2546,97 @@ export const cardSpecs: CardSpec[] = [
         effects: [{ kind: "attachSelfToActor", burnWhenBearerLeavesReady: true }],
       },
     ],
+  },
+  // Bundle C, wave 135 — strikes (docs/brujah-antitribu-design.md §7).
+  {
+    // "Only usable at long range. [pot] Strike: 3R damage, and prevent 1
+    //  damage from the opposing minion's strike during this strike
+    //  resolution. If the opposing minion has Celerity [cel], he or she can
+    //  burn 1 blood to prevent all damage from this strike. [POT] As above,
+    //  but for 4R damage and prevent 2 damage from the opposing minion's
+    //  strike."
+    // The prevention is automatic and covers a first strike too; the escape
+    // is open to any minion with Celerity (owner, 2026-12-06, §7.5).
+    krcgId: 101888,
+    name: "Stunt Cycle",
+    cardType: "combat",
+    bloodCost: 0,
+    usable: [],
+    modes: [
+      {
+        level: "basic",
+        discipline: "pot",
+        usable: ["onlyAtLongRange"],
+        effects: [
+          {
+            kind: "strikeDamage",
+            amount: 3,
+            ranged: true,
+            aggravated: false,
+            riders: { preventOpposing: 1, celerityEscape: 1 },
+          },
+        ],
+      },
+      {
+        level: "superior",
+        discipline: "pot",
+        usable: ["onlyAtLongRange"],
+        effects: [
+          {
+            kind: "strikeDamage",
+            amount: 4,
+            ranged: true,
+            aggravated: false,
+            riders: { preventOpposing: 2, celerityEscape: 1 },
+          },
+        ],
+      },
+    ],
+  },
+  {
+    // "[pot] Strike: hand strike or use a melee weapon strike. This strike
+    //  is at +2 damage. [POT] Only usable when the opposing vampire is going
+    //  into torpor; not usable by a vampire being burned or going into
+    //  torpor. Burn the opposing vampire instead of sending that vampire to
+    //  torpor."
+    // Basic is Anticipation's shape; superior is the bespoke `decapitate`,
+    // played into the going-to-torpor step (Amaranth's).
+    krcgId: 100511,
+    name: "Decapitate",
+    cardType: "combat",
+    bloodCost: 2,
+    usable: [],
+    modes: [
+      {
+        level: "basic",
+        discipline: "pot",
+        effects: [{ kind: "strikeHandBonus", bonus: 2, orMeleeWeapon: true }],
+      },
+      { level: "superior", discipline: "pot", effects: [] },
+    ],
+  },
+  {
+    // "Weapon. 1R aggravated damage each strike, only usable once per
+    //  combat, and only usable at long range. The minion with this
+    //  equipment may lock to give an acting minion -1 stealth for the
+    //  current action."
+    // Not a gun: the card does not say so (RPG Launcher's reading). The
+    // lock is the bespoke `starshellGrenadeLauncher`.
+    krcgId: 101860,
+    name: "Starshell Grenade Launcher",
+    cardType: "equipment",
+    bloodCost: 0,
+    poolCost: 2,
+    weapon: {
+      damage: 1,
+      ranged: true,
+      aggravated: true,
+      onlyAtLongRange: true,
+      usableOnce: "combat",
+    },
+    permanent: { where: "bearer", statics: {}, tags: ["weapon"] },
+    usable: [],
+    modes: [{ level: "basic", discipline: null, effects: [] }],
   },
   {
     // "+1 stealth action.
@@ -21946,6 +22039,19 @@ export const cryptSpecs: CardSpec[] = [
   condCrypt(200610, "Hugo (G2)", [
     { intercept: -1, actingMinion: { clan: ["Lasombra", "Tzimisce"] } },
   ]),
+  // Bundle C, wave 135 (docs/brujah-antitribu-design.md §7).
+  // "Sabbat priscus: Once each combat, Bronwen may dodge as a strike." —
+  // Eugene's clause.
+  cryptPerm(200220, "Bronwen (G2)", { grantsStrikePerCombat: { kind: "dodge" } }),
+  // "Sabbat priscus: Damage from Hektor's hand strikes is aggravated. Baali
+  //  get +1 bleed when bleeding you." The second is Aranthebes' aura with
+  //  the sign turned; whole but unreachable until a Baali is in the pool.
+  cryptPerm(200584, "Hektor (G4)", {
+    statics: { aggravatedHandStrikes: true },
+    aura: { scope: "global", clan: "Baali", bleedAgainstController: 1 },
+  }),
+  // "Sabbat: +1 strength."
+  flatCrypt(201187, "Richter, The Templar of Du Mont (G2)", { strength: 1 }),
 ];
 
 /** A crypt card whose whole ability is unconditional statics. */
@@ -23937,6 +24043,117 @@ const undeadPersistence: CardHandler = {
       return;
     }
     if (play.minion) ops.deferTorpor(play.minion);
+  },
+};
+
+/**
+ * Decapitate (100511), superior: "Only usable when the opposing vampire is
+ * going into torpor; not usable by a vampire being burned or going into
+ * torpor. Burn the opposing vampire instead of sending that vampire to
+ * torpor." Amaranth's shape: played into `combat.goingToTorpor`, the torpor
+ * REPLACED (`TorporPrevented`, so no Minor Boon or Bravo hook fires). A card
+ * played first that stops the torpor (Undead Persistence basic) clears
+ * `torporPending`, so it is no longer offered [RTR 20010711]. The player
+ * is whoever can play superior Potence: the card does not say vampire.
+ * Basic is the compiled `strikeHandBonus`. docs/brujah-antitribu-design.md §7.3
+ */
+const decapitateBase = compileSpec(specByName("Decapitate"));
+const decapitate: CardHandler = {
+  ...decapitateBase,
+  options(card, ctx) {
+    const basic = decapitateBase
+      .options(card, ctx)
+      .filter((o) => o.kind === "playCard" && o.mode === "basic");
+    const cf = ctx.combat;
+    if (ctx.window !== "combat.goingToTorpor" || !cf) return basic;
+    const spec = specByName(this.name);
+    const sup = spec.modes.find((m) => m.level === "superior")!;
+    const out: LegalOption[] = [...basic];
+    for (const [side, m] of combatantsOf(ctx.state, cf)) {
+      // "Not usable by a vampire being burned or going into torpor": not
+      // ready covers both `torporPending` and a vampire whose aggravated
+      // damage already put it there (`inTorpor`).
+      if (m.controller !== ctx.seat || !isReady(m)) continue;
+      if (m.blood < spec.bloodCost) continue;
+      if (!meetsRequirements(m, spec) || !canPlayMode(m, sup, spec, ctx.state)) continue;
+      const o = findMinion(ctx.state, side === "acting" ? cf.opposing : cf.acting);
+      if (!o || o.kind !== "vampire" || !o.torporPending) continue;
+      out.push({
+        id: playOptionId(this.name, "superior", m.id, card.id),
+        kind: "playCard",
+        label: `${this.name} (superior) — burn ${o.name} instead of torpor`,
+        card: card.id,
+        name: this.name,
+        minion: m.id,
+        mode: "superior",
+        params: { victim: o.id },
+      });
+    }
+    return out;
+  },
+  resolve(play, ops) {
+    if (play.mode !== "superior") {
+      decapitateBase.resolve(play, ops);
+      return;
+    }
+    const cf = ops.state.frames.filter((f) => f.kind === "combat").pop();
+    if (!cf || cf.kind !== "combat" || !play.minion) return;
+    const m = findMinion(ops.state, play.minion);
+    const o = findMinion(ops.state, play.params["victim"] ?? "");
+    // Re-derived at resolution: either can have changed since the play.
+    if (!m || !o || !isReady(m) || !o.torporPending) return;
+    if (![cf.acting, cf.opposing].includes(m.id) || ![cf.acting, cf.opposing].includes(o.id)) return;
+    ops.emit({ type: "TorporPrevented", minion: o.id });
+    ops.burnMinion(o.id);
+  },
+};
+
+/**
+ * Starshell Grenade Launcher (101860): "The minion with this equipment may
+ * lock to give an acting minion -1 stealth for the current action."
+ * Aranthebes' lock, except it locks the BEARER and any acting minion will
+ * do. No block attempt is needed [LSJ 20020612]; it is usable again if the
+ * bearer unlocks [LSJ 20011023-2], so the lock is the only limit; and it
+ * does not commit the bearer to the Launcher's strike [LSJ 19971215]. The
+ * weapon half is the compiled spec. docs/brujah-antitribu-design.md §7.3
+ */
+const starshellBase = compileSpec(specByName("Starshell Grenade Launcher"));
+const starshellGrenadeLauncher: CardHandler = {
+  ...starshellBase,
+  abilityOptions(entry, owner, ctx) {
+    const base = starshellBase.abilityOptions?.(entry, owner, ctx) ?? [];
+    if (ctx.window !== "action.effects" || ctx.seat !== owner.seat || !owner.minion) return base;
+    const bearer = findMinion(ctx.state, owner.minion);
+    if (!bearer || bearer.locked || !isReady(bearer)) return base;
+    const af = ctx.action;
+    if (!af || af.step !== "A") return base;
+    const actor = findMinion(ctx.state, af.acting);
+    if (!actor) return base;
+    return [
+      ...base,
+      {
+        id: `ability:Starshell Grenade Launcher:${entry.card.id}:stealth`,
+        kind: "useAbility",
+        label: `Starshell Grenade Launcher: lock ${bearer.name} to give ${actor.name} -1 stealth`,
+        source: entry.card.id,
+        params: { starshell: "stealth" },
+      },
+    ];
+  },
+  useAbility(entry, owner, choice, ops) {
+    if (choice.params["starshell"] !== "stealth") {
+      starshellBase.useAbility?.(entry, owner, choice, ops);
+      return;
+    }
+    const af = ops.action();
+    if (!af || !owner.minion) return;
+    ops.emit({ type: "MinionLocked", minion: owner.minion });
+    ops.emit({
+      type: "StealthModified",
+      actionId: af.actionId,
+      delta: -1,
+      source: "Starshell Grenade Launcher",
+    });
   },
 };
 
@@ -30616,6 +30833,8 @@ export function buildHandlerRegistry(): HandlerRegistry {
     minorBoon,
     amaranth,
     undeadPersistence,
+    decapitate,
+    starshellGrenadeLauncher,
     rotschreck,
     extremisBoon,
     hostileTakeover,

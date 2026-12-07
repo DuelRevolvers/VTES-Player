@@ -1109,6 +1109,12 @@ export interface CardStrikeParams {
   /** "If more than N damage is inflicted with this strike, ignore the
    *  excess" (Quick Jab). */
   capDamage?: number;
+  /** "…and prevent N damage from the opposing minion's strike during this
+   *  strike resolution" (Stunt Cycle). */
+  preventOpposing?: number;
+  /** "If the opposing minion has Celerity, he or she can burn N blood to
+   *  prevent all damage from this strike" (Stunt Cycle). */
+  escapeBlood?: number;
 }
 
 /** Parameters an action-card handler passes back to the engine to
@@ -1604,7 +1610,10 @@ export interface CardHandler {
    *  the whole `permanent` vocabulary reach crypt abilities without a
    *  second set of rules. A vampire with a bare sect/title line has no
    *  spec at all and gets no entry (docs/crypt-plan.md §2). */
-  cryptEntry?(): { statics: PermanentStatics; tags: string[] };
+  /** The self-attached entry a crypt card puts on its vampire. `aura` is
+   *  "Baali get +1 bleed when bleeding you" (Hektor): it used to be
+   *  dropped here, so no crypt card could carry one (§7.3). */
+  cryptEntry?(): { statics: PermanentStatics; tags: string[]; aura?: PermanentAura };
   allyEntry?(mode: DisciplineLevel | null): {
     life: number;
     strength: number;

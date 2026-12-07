@@ -356,6 +356,7 @@ entering play, offers ALL 32 Disciplines (Infernal Pact's reading of
 "choose a Discipline", owner ruling 2026-12-02, rather than the pool-only
 `DISCIPLINES` named below), writes the answer as a NEW `statics` object
 with `disciplineBoost`, and burns in its controller's discard phase.
+The owner confirmed all 32 for Agent of Power on 2026-12-06.
 Tests: the last two `describe` blocks of
 `tests/cards/discipline-cards.test.ts`. The §0 test's regex now reads
 "one level of" too, and pins `["abo", "chi", "nec"]`.

@@ -788,6 +788,7 @@ export class HeuristicAgent implements Agent {
       // priced like the credits beside it. The engine only offers it when
       // the vampire can pay.
       case "initialStrikeBuy":
+      case "strikeEscape":
       case "burnForIntercept":
       case "burnForUnlock":
         // Credits already paid for: spending them is free value.

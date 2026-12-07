@@ -935,6 +935,13 @@ export type EffectPrimitive =
          *  used to be reachable only from a weapon.
          *  docs/aggravated-damage-design.md §4 */
         selfDamage?: { amount: number; aggravated?: boolean };
+        /** "…and prevent N damage from the opposing minion's strike during
+         *  this strike resolution" (Stunt Cycle).
+         *  docs/brujah-antitribu-design.md §7.3 */
+        preventOpposing?: number;
+        /** "If the opposing minion has Celerity, he or she can burn N blood
+         *  to prevent all damage from this strike" (Stunt Cycle). */
+        celerityEscape?: number;
       };
     }
   /** "The opposing vampire's strikes with weapons inflict no damage this

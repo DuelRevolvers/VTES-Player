@@ -1,5 +1,5 @@
 {
- "fetchedAt": "2026-12-04T05:31:05.840Z",
+ "fetchedAt": "2026-12-07T04:08:02.178Z",
  "pool": [
   "Fifth Edition",
   "Fifth Edition (Anarch)",
@@ -4615,6 +4615,31 @@
     "sets": [
      "Heirs to the Blood Reprint",
      "Heirs to the Blood"
+    ]
+   },
+   "supported": true
+  },
+  "100511": {
+   "card": {
+    "kind": "library",
+    "id": 100511,
+    "name": "Decapitate",
+    "types": [
+     "Combat"
+    ],
+    "clans": [],
+    "disciplines": [
+     "pot"
+    ],
+    "poolCost": null,
+    "bloodCost": 2,
+    "cardText": "[pot] Strike: hand strike or use a melee weapon strike. This strike is at +2 damage.\n[POT] Only usable when the opposing vampire is going into torpor; not usable by a vampire being burned or going into torpor. Burn the opposing vampire instead of sending that vampire to torpor.",
+    "burnOption": false,
+    "image": "https://static.krcg.org/card/decapitate.jpg",
+    "sets": [
+     "Sabbat",
+     "Sabbat War",
+     "Third Edition"
     ]
    },
    "supported": true
@@ -16735,6 +16760,28 @@
    },
    "supported": true
   },
+  "101860": {
+   "card": {
+    "kind": "library",
+    "id": 101860,
+    "name": "Starshell Grenade Launcher",
+    "types": [
+     "Equipment"
+    ],
+    "clans": [],
+    "disciplines": [],
+    "poolCost": 2,
+    "bloodCost": null,
+    "cardText": "Weapon.\n1R aggravated damage each strike, only usable once per combat, and only usable at long range. The minion with this equipment may lock to give an acting minion -1 stealth for the current action.",
+    "burnOption": false,
+    "image": "https://static.krcg.org/card/starshellgrenadelauncher.jpg",
+    "sets": [
+     "Final Nights",
+     "Third Edition"
+    ]
+   },
+   "supported": true
+  },
   "101864": {
    "card": {
     "kind": "library",
@@ -16888,6 +16935,32 @@
      "Dark Sovereigns",
      "Final Nights",
      "Third Edition"
+    ]
+   },
+   "supported": true
+  },
+  "101888": {
+   "card": {
+    "kind": "library",
+    "id": 101888,
+    "name": "Stunt Cycle",
+    "types": [
+     "Combat"
+    ],
+    "clans": [],
+    "disciplines": [
+     "pot"
+    ],
+    "poolCost": null,
+    "bloodCost": null,
+    "cardText": "Only usable at long range.\n[pot] Strike: 3R damage, and prevent 1 damage from the opposing minion's strike during this strike resolution. If the opposing minion has Celerity [cel], he or she can burn 1 blood to prevent all damage from this strike.\n[POT] As above, but for 4R damage and prevent 2 damage from the opposing minion's strike.",
+    "burnOption": false,
+    "image": "https://static.krcg.org/card/stuntcycle.jpg",
+    "sets": [
+     "Gehenna",
+     "Kindred Most Wanted",
+     "Third Edition",
+     "Keepers of Tradition"
     ]
    },
    "supported": true
@@ -23558,6 +23631,31 @@
    },
    "supported": true
   },
+  "200220": {
+   "card": {
+    "kind": "crypt",
+    "id": 200220,
+    "name": "Bronwen (G2)",
+    "clan": "Brujah antitribu",
+    "capacity": 10,
+    "group": 2,
+    "disciplines": {
+     "Dom": "basic",
+     "Obt": "basic",
+     "Cel": "superior",
+     "Pot": "superior",
+     "Pre": "superior"
+    },
+    "cardText": "Sabbat priscus: Once each combat, Bronwen may dodge as a strike.",
+    "advanced": false,
+    "image": "https://static.krcg.org/card/bronweng2.jpg",
+    "sets": [
+     "Sabbat",
+     "Sabbat War"
+    ]
+   },
+   "supported": true
+  },
   "200221": {
    "card": {
     "kind": "crypt",
@@ -24239,6 +24337,30 @@
     ]
    },
    "supported": false
+  },
+  "200584": {
+   "card": {
+    "kind": "crypt",
+    "id": 200584,
+    "name": "Hektor (G4)",
+    "clan": "Brujah antitribu",
+    "capacity": 9,
+    "group": 4,
+    "disciplines": {
+     "For": "basic",
+     "Cel": "superior",
+     "Pot": "superior",
+     "Pre": "superior",
+     "Qui": "superior"
+    },
+    "cardText": "Sabbat priscus: Damage from Hektor's hand strikes is aggravated. Baali get +1 bleed when bleeding you.",
+    "advanced": false,
+    "image": "https://static.krcg.org/card/hektorg4.jpg",
+    "sets": [
+     "Third Edition"
+    ]
+   },
+   "supported": true
   },
   "200610": {
    "card": {
@@ -25117,6 +25239,30 @@
     "sets": [
      "Sabbat",
      "Black Hand"
+    ]
+   },
+   "supported": true
+  },
+  "201187": {
+   "card": {
+    "kind": "crypt",
+    "id": 201187,
+    "name": "Richter, The Templar of Du Mont (G2)",
+    "clan": "Brujah antitribu",
+    "capacity": 7,
+    "group": 2,
+    "disciplines": {
+     "For": "basic",
+     "Pre": "basic",
+     "Cel": "superior",
+     "Pot": "superior"
+    },
+    "cardText": "Sabbat: +1 strength.",
+    "advanced": false,
+    "image": "https://static.krcg.org/card/richterthetemplarofdumontg2.jpg",
+    "sets": [
+     "Sabbat",
+     "Sabbat War"
     ]
    },
    "supported": true

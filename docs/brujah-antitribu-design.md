@@ -446,3 +446,180 @@ All six cards, 23 scenario tests in `tests/cards/brujah-antitribu-rush.test.ts`.
 - The fuzz roster keeps the four vampires' printed clan, so Dogs of War
   and Vendetta have a Brujah antitribu to play them.
 - The Brujah antitribu deck (Sabbat War) went from 82% to 85%.
+
+## 7. Wave 135 — design (strikes)
+
+### 7.1 The cards (printed text from `data/vtes-raw.json`)
+
+| Card | Text |
+| --- | --- |
+| Stunt Cycle | "Only usable at long range. [pot] Strike: 3R damage, and prevent 1 damage from the opposing minion's strike during this strike resolution. If the opposing minion has Celerity [cel], he or she can burn 1 blood to prevent all damage from this strike. [POT] As above, but for 4R damage and prevent 2 damage from the opposing minion's strike." [ANK 20210226], [RTR 20041202], [ANK 20200318] |
+| Decapitate | "[pot] Strike: hand strike or use a melee weapon strike. This strike is at +2 damage. [POT] Only usable when the opposing vampire is going into torpor; not usable by a vampire being burned or going into torpor. Burn the opposing vampire instead of sending that vampire to torpor." [RTR 19960221], [RTR 19970630], [RTR 20010711] |
+| Starshell Grenade Launcher | "Weapon. 1R aggravated damage each strike, only usable once per combat, and only usable at long range. The minion with this equipment may lock to give an acting minion -1 stealth for the current action." [LSJ 19971215], [LSJ 20011023-2], [ANK 20230316], [LSJ 20020612] |
+| Bronwen (G2) | "Sabbat priscus: Once each combat, Bronwen may dodge as a strike." |
+| Hektor (G4) | "Sabbat priscus: Damage from Hektor's hand strikes is aggravated. Baali get +1 bleed when bleeding you." |
+| Richter, The Templar of Du Mont (G2) | "Sabbat: +1 strength." |
+
+All six are live in today's pool except one clause. Stunt Cycle and
+Decapitate need Potence, which the pool has. **Hektor's Baali clause
+can't fire yet** because no Baali vampire is open. It is still built
+and tested with a fixture Baali ("we can't half-ass any card"), the
+same way wave 133 handled unreachable clauses.
+
+### 7.2 What already exists
+
+- **Bronwen** is Eugene (G4) whole: `grantsStrikePerCombat: { kind:
+  "dodge" }`.
+- **Richter** is `statics: { strength: 1 }`.
+- **Hektor's first sentence** is the `aggravatedHandStrikes` static
+  (already on a crypt card). **His second** is an aura with `clan:
+  "Baali"` and `bleedAgainstController: 1`, the shape Aranthebes uses
+  with the opposite sign.
+- **Starshell's weapon** is all existing fields: `damage: 1`, `ranged`,
+  `aggravated`, `onlyAtLongRange`, and `usableOnce: "combat"`. That last
+  field is already keyed on the card instance, so a second copy gives a
+  second use [ANK 20230316]. Like RPG Launcher, it isn't tagged `gun`,
+  because its text doesn't say gun.
+- **Starshell's lock** copies the Aranthebes handler, which already
+  offers "lock to give an acting minion −1 stealth" in `action.effects`
+  and emits `StealthModified` with delta −1.
+- **Decapitate basic** is `strikeHandBonus` with `bonus: 2` and
+  `orMeleeWeapon` (the Anticipation shape). Extra damage inherits the
+  strike's properties [RTR 19970630], and a strike that deals no damage
+  still deals none [RTR 19960221]. Both are already true of the
+  primitive.
+- **Decapitate superior** is Amaranth's shape: played into
+  `combat.goingToTorpor`, the torpor replaced rather than prevented
+  (`TorporPrevented`, so no Minor Boon or Bravo hook fires).
+- **Stunt Cycle's gate and damage** are `onlyAtLongRange` and
+  `strikeDamage` (3R, or 4R at superior).
+
+### 7.3 What is new
+
+1. **Bug: `bleedAuraAgainst` reads only seat permanents.** It walks
+   `getSeat(state, target).permanents` (`derived.ts:517`), and a
+   vampire's own card is ATTACHED to the vampire. So Hektor's clause
+   would compile, pass a test that puts the aura on a seat card, and
+   never fire in a game. The fix walks every entry the target seat
+   controls (its seat cards and the cards on its minions), with the
+   existing `controller` check unchanged. Aranthebes keeps working,
+   because it is a seat card.
+2. **Stunt Cycle's prevention.** A rider on `strikeDamage`:
+   `preventOpposing: n`. It records on the opposing strike's damage
+   item, at the push chokepoint (beside `fromGun` and
+   `fromInitialStrike`), an automatic prevention of n, applied before
+   the damage window opens. If fewer points are left, it prevents them
+   all [RTR 20041202]. Unused points are lost and don't carry over
+   [ANK 20200318]. It applies to aggravated damage too, since the card
+   doesn't exclude it.
+3. **Stunt Cycle's Celerity escape.** The rider `celerityEscape` stamps
+   the item with `escape: { discipline: "cel", blood: 1 }`. The damage
+   window then offers the victim's seat a sibling of
+   `initialStrikeBuyOption`: `prevent:escape`, "Burn 1 blood: prevent
+   all damage from this strike". It's offered only when the victim has
+   Celerity at any level and at least 1 blood. Card cost reducers don't
+   reduce this blood [ANK 20210226], because it isn't the card's cost.
+4. **Decapitate superior.** A bespoke handler beside Amaranth's. It's
+   offered in `combat.goingToTorpor` to a combatant who:
+   - is a vampire with superior Potence;
+   - is not going to torpor or being burned;
+   - faces an opposing vampire with `torporPending`.
+
+   It re-checks the requirements through `meetsRequirements`. On
+   resolution it re-checks both vampires, emits `TorporPrevented`, and
+   burns the opposing vampire. Sequencing follows [RTR 20010711]: a card
+   played first that stops the torpor (Undead Persistence basic) clears
+   `torporPending`, so Decapitate isn't offered.
+5. **Starshell's lock.** An `abilityOptions` handler on the equipment
+   entry. It's offered to the bearer's controller in `action.effects`
+   while the bearer is unlocked and some minion is acting, and it locks
+   the BEARER, not the card. The rulings each map to something:
+   - No block attempt is needed [LSJ 20020612], so the option doesn't
+     read `blockAttempt`.
+   - It can be used again if the bearer unlocks [LSJ 20011023-2], so
+     there's no latch, because the lock is the limit.
+   - Using it doesn't commit the bearer to striking with the Launcher
+     [LSJ 19971215]. Nothing is built for this; a test asserts it.
+
+### 7.4 Tests (scenario, per card)
+
+- **Stunt Cycle:**
+  - not offered at close range;
+  - at long range, 3R damage lands, and the opposing hand strike of 2
+    deals 1;
+  - superior deals 4R and prevents 2, and a strike of 1 is fully
+    prevented with nothing carried over;
+  - an opposing vampire with Celerity is offered the escape, and taking
+    it burns 1 blood and stops all of the strike's damage;
+  - one without Celerity isn't offered it, nor is one with 0 blood.
+- **Decapitate:**
+  - basic offers a hand strike and one option per melee weapon at +2,
+    with no gun option;
+  - superior burns an opposing vampire going to torpor;
+  - it isn't offered when the player is also going to torpor, against
+    an ally, or with only basic Potence;
+  - after Undead Persistence basic, it isn't offered.
+- **Starshell Grenade Launcher:**
+  - 1R aggravated at long range, once each combat; a second copy strikes
+    again;
+  - not offered at close range;
+  - the bearer locks to give −1 stealth during another seat's action,
+    with no block attempt, and isn't offered while locked;
+  - unlocked again, it's offered again;
+  - a blocking bearer may still hand strike.
+- **Bronwen:** a dodge strike once each combat, and not twice.
+- **Hektor:**
+  - his hand strikes are aggravated, and a weapon strike isn't;
+  - a fixture Baali bleeding his controller gets +1 bleed;
+  - a Brujah bleeding his controller doesn't;
+  - a Baali bleeding another seat doesn't;
+  - the bonus still applies while Hektor is in torpor [LSJ 20011022].
+- **Richter:** strength 2 in combat.
+- **Aranthebes** keeps passing unchanged, which is the regression check
+  for item 1.
+
+The fuzz roster gains the three vampires, with their printed clan, and
+the three library cards.
+
+### 7.5 Questions for the owner
+
+1. **Stunt Cycle against a first strike.** "Prevent 1 damage from the
+   opposing minion's strike during this strike resolution." When the
+   opposing strike has first strike, it resolves before Stunt Cycle's
+   strike in the same strike resolution (p. 33). Recommended: the
+   prevention still applies to it. The card names the strike resolution,
+   not the order inside it, and Forearm Block already works this way
+   ("including any currently-resolving hand strike"). The other reading
+   applies it only when the two strikes resolve together.
+2. **Stunt Cycle's escape for an ally.** "If the opposing minion has
+   Celerity, he or she can burn 1 blood." An ally has life, not blood.
+   Recommended: vampires only, with Celerity read from the vampire's
+   own Disciplines, not from a card that lets it play cards as though
+   it had them. The other reading lets an ally with Celerity burn 1
+   life.
+
+**Answers (owner, 2026-12-06):** 1. Yes, the prevention works against a
+first strike. 2. **Any minion with Celerity** can escape: a vampire's own
+Disciplines, or an ally's "as a vampire" levels, burning 1 life.
+
+**Agent of Power** (owner, 2026-12-06): keep all 32 Disciplines, as
+built (`data-cards-plan.md` §7.2).
+
+### 7.6 Built (0.12.07)
+
+All six cards, 21 scenario tests in
+`tests/cards/brujah-antitribu-strikes.test.ts`.
+
+- **A second defect beside item 1:** `cryptEntry` returned only statics
+  and tags, so a crypt card's `aura` never reached its vampire. It now
+  carries `aura`, and `src/ui/decks.ts`, the fuzz roster and the test
+  helper copy it.
+- **Decapitate's "not going into torpor" asks `isReady`.** A vampire whose
+  aggravated damage sends it to torpor is `inTorpor` at once, not
+  `torporPending`, so the narrower check offered the card to it. The
+  player is anyone who can play superior Potence; the card doesn't say
+  vampire.
+- **Baali** joins `OWNER_ADMITTED` in `clan-vocabulary.test.ts`, with
+  §7.1 as the record, beside Swiss Cut's Giovanni.
+- `canPlayMode` is exported from `compile.ts` for the superior check.
+- The Brujah antitribu deck (Sabbat War) went from 85% to 89%.

@@ -181,6 +181,12 @@ function fourSeatGame(seed: number): GameState {
     // and a reaction that puts itself on the bleeder.
     "Dogs of War",
     "Vendetta",
+    // Bundle C, wave 135 (§7): a long-range strike with prevention and an
+    // escape, a torpor-to-burn replacement, and a weapon whose bearer locks
+    // for -1 stealth.
+    "Stunt Cycle",
+    "Decapitate",
+    "Starshell Grenade Launcher",
     // Wave D3 (docs/data-cards-plan.md §7.2): the union-filter master and
     // the chosen-Discipline trifle.
     "Abombwe",
@@ -1693,6 +1699,7 @@ function fourSeatGame(seed: number): GameState {
             usedThisPhase: false,
             statics: entry.statics,
             tags: entry.tags,
+            ...(entry.aura ? { aura: entry.aura } : {}),
           });
           return m;
         })(),
@@ -1743,6 +1750,11 @@ function fourSeatGame(seed: number): GameState {
             ["w18", "Salinger (G2)", { cel: "superior" as const, pot: "superior" as const }],
             ["w19", "Alessandro Garcia (G4)", { pot: "basic" as const, pro: "basic" as const }],
             ["w20", "Hugo (G2)", { pot: "superior" as const, pre: "basic" as const }],
+            // Bundle C, wave 135: a dodge once each combat, aggravated hand
+            // strikes with a Baali bleed aura, and +1 strength. Printed clan.
+            ["w21", "Bronwen (G2)", { cel: "superior" as const, pot: "superior" as const }],
+            ["w22", "Hektor (G4)", { cel: "superior" as const, pot: "superior" as const }],
+            ["w23", "Richter, The Templar of Du Mont (G2)", { cel: "superior" as const, pot: "superior" as const }],
           ] as const
         ).map(([suffix, crypt, disciplines]) => {
           const m = makeMinion(`${id}${suffix}`, id, {
@@ -1754,7 +1766,7 @@ function fourSeatGame(seed: number): GameState {
             // Ayelea's printed title, so Hand Intervention (a titled Sabbat
             // vampire) has a caller.
             ...(crypt === "Ayelea, The Manipulator (G2)" ? { title: "cardinal" as const } : {}),
-            ...(suffix === "w17" || suffix === "w18" || suffix === "w19" || suffix === "w20"
+            ...((["w17", "w18", "w19", "w20", "w21", "w22", "w23"] as string[]).includes(suffix)
               ? { clan: "Brujah antitribu" as const }
               : {}),
           });
@@ -1767,6 +1779,7 @@ function fourSeatGame(seed: number): GameState {
             usedThisPhase: false,
             statics: entry.statics,
             tags: entry.tags,
+            ...(entry.aura ? { aura: entry.aura } : {}),
           });
           return m;
         }),

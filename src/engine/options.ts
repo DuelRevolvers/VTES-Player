@@ -298,6 +298,9 @@ export type LegalOption =
   /** "…may burn 1 blood to prevent all damage from the opposing minion's
    *  initial strike for that round" (Superior Mettle superior). */
   | { id: string; kind: "initialStrikeBuy"; label: string; cost: number }
+  /** "If the opposing minion has Celerity, he or she can burn 1 blood to
+   *  prevent all damage from this strike" (Stunt Cycle). */
+  | { id: string; kind: "strikeEscape"; label: string; cost: number }
   /** "Burn 1 blood for +1 intercept during this action" (Eyes of the
    *  Wild) — a repeatable grant recorded on the action frame. */
   | {

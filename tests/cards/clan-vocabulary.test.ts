@@ -54,6 +54,10 @@ const OWNER_ADMITTED: Record<string, string> = {
   // Swiss Cut pays your pool and grows without one; only its "or to a
   // ready Giovanni you control" payout waits for a Giovanni group.
   Giovanni: "Swiss Cut, owner ruling 2026-12-01 (docs/x-cost-investments-design.md §6)",
+  // Hektor's aggravated hand strikes play today; only "Baali get +1 bleed
+  // when bleeding you" waits for a Baali group. Built and tested with a
+  // stand-in Baali, as reviewed (docs/brujah-antitribu-design.md §7.1).
+  Baali: "Hektor (G4), wave 135 design 2026-12-06 (docs/brujah-antitribu-design.md §7.1)",
 };
 
 function source(relative: string): string {

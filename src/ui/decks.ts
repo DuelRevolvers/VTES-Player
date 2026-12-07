@@ -362,6 +362,7 @@ function cryptSelfEntry(name: string, id: string, seat: string): PermanentInPlay
       usedThisPhase: false,
       statics: entry.statics,
       tags: entry.tags,
+      ...(entry.aura ? { aura: entry.aura } : {}),
     },
   ];
 }

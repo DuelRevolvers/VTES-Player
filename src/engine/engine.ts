@@ -17,6 +17,7 @@
 import {
   auraBonus,
   damageAggravatedAgainst,
+  disciplinesOf,
   opposingDamageReductionOf,
   mayAttemptBlock,
   conditionalStaticNoAction,
@@ -6019,6 +6020,17 @@ export class VtesEngine implements EngineOps {
       const dmg = this.strikeDamageOf(cf, from, strike);
       if (!dmg) return;
       const { amount, aggravated, load } = dmg;
+      // "…and prevent 1 damage from the opposing minion's strike during
+      // this strike resolution" (Stunt Cycle) — the VICTIM's chosen strike
+      // asks it of this one. Read off the strike already chosen, so a
+      // first strike that resolves before Stunt Cycle's own is covered too
+      // (owner, 2026-12-06). Once per strike: it rides the first packet
+      // only (Dragon's Breath Rounds pushes a second).
+      // docs/brujah-antitribu-design.md §7.3
+      let preventAuto = victimStrike?.preventOpposing ?? 0;
+      // "…he or she can burn 1 blood to prevent all damage from THIS
+      // strike" — every packet this strike makes.
+      const escape = strike.escapeBlood ? { escapeBlood: strike.escapeBlood } : {};
       if (amount > 0) {
         this.pushPendingDamage(cf, {
           minion: victim,
@@ -6030,7 +6042,10 @@ export class VtesEngine implements EngineOps {
           ...(strike.source === "hand" ? { fromHandStrike: true } : {}),
           ...(this.meleeWeaponOf(strike) ? { fromMeleeWeapon: this.meleeWeaponOf(strike)! } : {}),
           ...(cf.strikeRound === "normal" ? { fromInitialStrike: true } : {}),
+          ...(preventAuto > 0 ? { preventAuto } : {}),
+          ...escape,
         });
+        preventAuto = 0;
       }
       if (load?.aggravatedDamage) {
         // Dragon's Breath Rounds: "+2 AGGRAVATED damage each strike". A
@@ -6046,6 +6061,8 @@ export class VtesEngine implements EngineOps {
           ...(strike.noPreventBy?.length ? { noPreventBy: strike.noPreventBy } : {}),
           ...(this.isGunStrike(strike) ? { fromGun: true } : {}),
           ...(cf.strikeRound === "normal" ? { fromInitialStrike: true } : {}),
+          ...(preventAuto > 0 ? { preventAuto } : {}),
+          ...escape,
         });
       }
       if (amount <= 0) return;
@@ -6348,6 +6365,9 @@ export class VtesEngine implements EngineOps {
       ...(strike.undodgeable ? { undodgeable: true } : {}),
           ...(strike.firstStrike ? { firstStrike: true } : {}),
           ...(strike.capDamage !== undefined ? { capDamage: strike.capDamage } : {}),
+      // Stunt Cycle's two riders (docs/brujah-antitribu-design.md §7.3).
+      ...(strike.preventOpposing ? { preventOpposing: strike.preventOpposing } : {}),
+      ...(strike.escapeBlood ? { escapeBlood: strike.escapeBlood } : {}),
       // "Strike: destroy equipment" / "steal weapon" — the chosen card
       // rides in the option id (§2).
       ...(strike.burnEquipment ? { burnEquipment: strike.burnEquipment } : {}),
@@ -9423,6 +9443,34 @@ export class VtesEngine implements EngineOps {
         kind: "initialStrikeBuy" as const,
         label: `Burn ${buy.cost[side]} blood: prevent all damage from the opposing initial strike`,
         cost: buy.cost[side],
+      },
+    ];
+  }
+
+  /**
+   * "If the opposing minion has Celerity [cel], he or she can burn 1 blood
+   * to prevent all damage from this strike" (Stunt Cycle), offered to the
+   * struck minion's seat against an item the strike stamped. Any minion
+   * with Celerity (owner, 2026-12-06): a vampire's own Disciplines, or an
+   * ally's "as a vampire" levels (p. 11), whose blood is its life. Not a
+   * card cost, so no cost reducer touches it [ANK 20210226].
+   * docs/brujah-antitribu-design.md §7.3
+   */
+  private strikeEscapeOption(pd: PendingDamage): LegalOption[] {
+    const cost = pd.escapeBlood ?? 0;
+    if (cost <= 0) return [];
+    const victim = findMinion(this.state, pd.minion);
+    if (!victim || victim.blood < cost) return [];
+    const celerity =
+      disciplinesOf(victim)["cel"] !== undefined ||
+      (victim.kind === "ally" && victim.playsAsVampire?.["cel"] !== undefined);
+    if (!celerity) return [];
+    return [
+      {
+        id: "prevent:escape",
+        kind: "strikeEscape" as const,
+        label: `Burn ${cost} ${victim.kind === "ally" ? "life" : "blood"}: prevent all damage from this strike`,
+        cost,
       },
     ];
   }
@@ -12580,6 +12628,7 @@ export class VtesEngine implements EngineOps {
               ]
             : []),
           ...(seat === victimSeat ? this.initialStrikeBuyOption(cf, side, pd) : []),
+          ...(seat === victimSeat ? this.strikeEscapeOption(pd) : []),
           ...this.handlerOptions(seat, "combat.damageResolution"),
           // In-play prevention abilities (War Ghoul's each-round 1).
           ...this.abilityOptionsFor(seat, "combat.damageResolution"),
@@ -13118,6 +13167,23 @@ export class VtesEngine implements EngineOps {
         }
         return;
       }
+      case "strikeEscape": {
+        if (top.kind !== "combat") throw new Error("prevention outside combat");
+        const pd = top.pendingDamage[0];
+        if (!pd?.escapeBlood) throw new Error("no strike to escape");
+        this.emit({ type: "BloodBurned", minion: pd.minion, amount: option.cost });
+        // "Prevent ALL damage from THIS strike": every packet it stamped on
+        // this minion (the Superior Mettle sweep above).
+        for (let i = top.pendingDamage.length - 1; i >= 0; i--) {
+          const item = top.pendingDamage[i]!;
+          if (item.minion !== pd.minion || item.source !== pd.source || !item.escapeBlood) continue;
+          this.emit({ type: "DamagePrevented", minion: item.minion, amount: item.amount });
+          top.pendingDamage.splice(i, 1);
+        }
+        delete top.damageCycle;
+        delete top.damageCycleLen;
+        return;
+      }
       case "preventCredit": {
         if (top.kind !== "combat") throw new Error("prevention outside combat");
         const pd = top.pendingDamage[0];
@@ -13548,6 +13614,25 @@ export class VtesEngine implements EngineOps {
       const pd = cf.pendingDamage[0];
       if (!pd) return moved;
       const side = pd.minion === cf.acting ? "acting" : pd.minion === cf.opposing ? "opposing" : null;
+      // "…and prevent 1 damage from the opposing minion's strike during
+      // this strike resolution" (Stunt Cycle) — stamped on the item when
+      // it was pushed. Automatic, the Forearm Block rule below: fewer
+      // points are all prevented [RTR 20041202] and the rest is lost
+      // [ANK 20200318]. docs/brujah-antitribu-design.md §7.3
+      if ((pd.preventAuto ?? 0) > 0) {
+        const stopped = Math.min(pd.preventAuto!, pd.amount);
+        delete pd.preventAuto;
+        this.emit({ type: "DamagePrevented", minion: pd.minion, amount: stopped });
+        if (stopped >= pd.amount) {
+          cf.pendingDamage.shift();
+        } else {
+          pd.amount -= stopped;
+        }
+        delete cf.damageCycle;
+        delete cf.damageCycleLen;
+        moved = true;
+        continue;
+      }
       // "Prevent N damage from the opposing minion's next HAND STRIKE
       // this round" (Forearm Block). Automatic, like every other
       // prevention the engine applies without asking: the card was

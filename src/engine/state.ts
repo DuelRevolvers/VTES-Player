@@ -3325,6 +3325,18 @@ export interface PendingDamage {
    *  the question Superior Mettle asks. Set at the push chokepoint for
    *  strike damage only, beside `fromGun`. docs/commons-design.md §3.1 */
   fromInitialStrike?: boolean;
+  /** "…and prevent 1 damage from the opposing minion's strike during this
+   *  strike resolution" (Stunt Cycle) — stamped at the push chokepoint
+   *  from the VICTIM's chosen strike, and spent automatically in
+   *  `drainAutoPrevented` before the damage window opens. Fewer points
+   *  are all prevented [RTR 20041202]; the rest is lost [ANK 20200318].
+   *  Applies to a first strike too (owner, 2026-12-06).
+   *  docs/brujah-antitribu-design.md §7.3 */
+  preventAuto?: number;
+  /** "If the opposing minion has Celerity, he or she can burn 1 blood to
+   *  prevent all damage from this strike" (Stunt Cycle) — the blood the
+   *  struck minion may burn. Offered as `prevent:escape` (§7.3). */
+  escapeBlood?: number;
   /**
    * "This vampire treats all aggravated damage from the opposing minion's
    * STRIKE as normal damage" (Adaptability basic) — recorded on the ITEM,
@@ -3401,6 +3413,14 @@ export interface Strike {
   dodge: boolean;
   /** Damage this strike inflicts is aggravated (p. 34). */
   aggravated: boolean;
+  /** "…prevent N damage from the opposing minion's strike during this
+   *  strike resolution" (Stunt Cycle). Read when the OPPOSING strike's
+   *  damage is pushed (`PendingDamage.preventAuto`). */
+  preventOpposing?: number;
+  /** "If the opposing minion has Celerity, he or she can burn N blood to
+   *  prevent all damage from this strike" (Stunt Cycle). Stamped on this
+   *  strike's damage as `PendingDamage.escapeBlood`. */
+  escapeBlood?: number;
   /** "This strike CANNOT BE DODGED" (Dust Up) — a property of the blow,
    *  not of the round. It defeats only the dodge's cancellation of THIS
    *  strike; everything else about the dodge is unchanged.
