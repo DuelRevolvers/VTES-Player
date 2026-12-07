@@ -232,6 +232,31 @@ describe("Tainted Vitae (101926)", () => {
     expect(tv.controller).toBe("Bob");
   });
 
+  it("NEGATIVE: one Ministry vampire plays it once per action (p. 10)", () => {
+    const state = threeSeatGame();
+    withMinistry(state);
+    minion(state, "W").blood = 5;
+    state.seats[1]!.hand.push({ id: "tv2", name: "Tainted Vitae" });
+    const engine = new VtesEngine(state, testRegistry);
+    runTrace(engine, HUNT_TO_C);
+    runTrace(engine, [["Alice", "pass"]]);
+    expect(ids(engine)).toContain("play:Tainted Vitae:-:W:tv2");
+    runTrace(engine, [["Bob", "play:Tainted Vitae:-:W:tv"]]);
+    // Bob is asked again in the same window: the second copy is refused
+    // for the limit, not for the timing, so the gate is what drops it.
+    let asked = false;
+    while (action(state)) {
+      const dp = engine.decision()!;
+      if (dp.seat === "Bob" && dp.window === "action.effects") {
+        asked = true;
+        expect(dp.options.map((o) => o.id)).not.toContain("play:Tainted Vitae:-:W:tv2");
+        expect(dp.unplayable?.["tv2"]?.code).toBe("limit");
+      }
+      runTrace(engine, [[dp.seat, "pass"]]);
+    }
+    expect(asked).toBe(true);
+  });
+
   it("NEGATIVE: not your predator, a locked or poor Ministry vampire, or a stripped hunt", () => {
     const carol = threeSeatGame();
     Object.assign(minion(carol, "N"), { clan: "Ministry", blood: 3 });

@@ -14,6 +14,7 @@
 
 import type { Agent } from "../engine/agent.ts";
 import { redactFor, viewFor } from "../engine/agent.ts";
+import { registryFor } from "../cards/effects/handplay.ts";
 import { VtesEngine } from "../engine/engine.ts";
 import type { HandlerRegistry } from "../engine/handlers.ts";
 import type { DecisionPoint } from "../engine/options.ts";
@@ -80,7 +81,9 @@ export function runGame(
   maxDecisions = 20000,
   onDecision?: (dp: DecisionPoint, state: GameState) => void,
 ): GameResult {
-  const engine = new VtesEngine(state, registry);
+  // An Any card table's cards played by hand join the registry for this
+  // game only (docs/hand-play-design.md §9.2); otherwise it is `registry`.
+  const engine = new VtesEngine(state, registryFor(state, registry));
   let decisions = 0;
   let error: string | undefined;
   try {

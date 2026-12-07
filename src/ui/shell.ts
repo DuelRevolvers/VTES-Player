@@ -2847,7 +2847,12 @@ export class Shell {
         this.catalog = file;
         this.catalogFacets = facetsOf(file);
         this.catalogIndex = indexCatalog(file);
-        if (this.screen === "deckbuilder") this.paint();
+        // An Any card table waits on the catalogue to deal unbuilt cards.
+        if (this.lobbyHost) {
+          this.lobbyHost.catalog = this.catalogIndex;
+          this.lobbyHost.update(this.table);
+        }
+        if (this.screen === "deckbuilder" || this.table.handPlay) this.paint();
       })
       .catch((err: unknown) => {
         this.catalogError = `could not load the card list: ${(err as Error).message}`;
@@ -2951,7 +2956,7 @@ export class Shell {
         <p class="note">Waiting for the host to send the table.</p>
         <div class="row"><button id="ng-back">Leave</button></div></div>`;
     }
-    const build = buildTable(this.table);
+    const build = buildTable(this.table, this.catalogIndex ?? undefined);
     // Legal-as-printed decks AND the half decks. A New Blood starter is
     // fully implemented — every card in it plays — it is simply half a
     // deck, which is a thing to LABEL rather than a thing to hide.
@@ -3009,6 +3014,7 @@ export class Shell {
             }
             ${this.spectators > 0 ? `<p class="note">${this.spectators} watching.</p>` : ""}
             ${this.seatingNote()}
+            ${this.tableKindNote(guest ? guest.handPlay : null)}
           </div>
           <aside class="lobbychat">${this.chatPanel()}</aside>
         </div>
@@ -3080,6 +3086,23 @@ export class Shell {
    * then — and saying nothing would look like an omission, so the lobby
    * says so instead.
    */
+  /**
+   * Which cards this table allows (docs/hand-play-design.md §3). The host
+   * gets the switch; a guest is told, so nobody joins an Any card table by
+   * surprise. `guestHandPlay` is null on the host's own screen.
+   */
+  private tableKindNote(guestHandPlay: boolean | null): string {
+    const what = `Cards that aren't built yet are dealt too, and you apply each
+      one's effect by hand. Bots hold built cards only.`;
+    if (guestHandPlay !== null) {
+      return guestHandPlay ? `<p class="note"><b>Any card table.</b> ${what}</p>` : "";
+    }
+    return `<label class="note tablekind">
+      <input type="checkbox" id="ng-handplay" ${this.table.handPlay ? "checked" : ""} />
+      <b>Any card table.</b> ${what}
+    </label>`;
+  }
+
   private seatingNote(): string {
     return `<p class="note dim">
       Seating is drawn at random when the game starts — the order of these
@@ -3098,7 +3121,7 @@ export class Shell {
     const remote = seat.kind === "remote";
     const deckLabel =
       seat.deck === null ? "choose a deck" : labelForDeck(seat.deck);
-    const hash = seatDeckHash(seat);
+    const hash = seatDeckHash(seat, this.table.handPlay ? (this.catalogIndex ?? undefined) : undefined);
     return `
       <div class="seatbox ${isHost ? "host" : ""} ${remote ? "remote" : ""}" data-i="${i}">
         ${
@@ -5153,6 +5176,18 @@ export class Shell {
       if (this.deckError === "") showSaved(`"${nameBox.value.trim()}" is saved in My decks.`);
     });
 
+    // Whole cards only or Any card (hand-play-design §3). Switching on
+    // loads the catalogue, which the deal needs for unbuilt cards.
+    const handPlayBox = this.root.querySelector<HTMLInputElement>("#ng-handplay");
+    // A table that was already switched on still needs the catalogue.
+    if (handPlayBox?.checked && !this.catalogIndex) this.ensureCatalog();
+    handPlayBox?.addEventListener("change", () => {
+      this.table.handPlay = handPlayBox.checked;
+      if (this.table.handPlay) this.ensureCatalog();
+      this.lobbyHost?.update(this.table);
+      this.paint();
+    });
+
     // The + box.
     this.on("#seat-add", () => {
       if (this.table.seats.length >= MAX_SEATS) return;
@@ -5223,7 +5258,7 @@ export class Shell {
       this.paint();
       return;
     }
-    const build = buildTable(this.table);
+    const build = buildTable(this.table, this.catalogIndex ?? undefined);
     if (!build.setup) {
       this.paint();
       return;
@@ -5296,6 +5331,8 @@ export class Shell {
     // renaming or choosing a deck left this screen showing the state
     // before it (owner-reported 2026-09-06).
     this.lobbyHost.onChanged(() => this.paint());
+    // An Any card table deals from the catalogue (hand-play-design §9.1).
+    this.lobbyHost.catalog = this.catalogIndex ?? undefined;
     this.error = "";
     this.paint();
     try {

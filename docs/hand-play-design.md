@@ -1,6 +1,8 @@
 # Playing unbuilt cards by hand
 
-**Status:** design, nothing built. Written December 4, 2026. The owner
+**Status:** §9 steps 1–3 BUILT in 0.12.31–0.12.33 (§9.1–§9.3; step 2
+approved December 6, 2026). §9.3 lists what is left open.
+Written December 4, 2026. The owner
 answered all five §10 questions on December 4, 2026. §6 (combat cards)
 and §7 (unbuilt vampires) were written from those answers and wait for
 owner review, because design docs get owner review before kernel code.
@@ -303,6 +305,1188 @@ is checked at build time.
 
 Combat comes before vampires because a vampire's ability often works in
 combat, and its tools come from §6.
+
+### 9.1 Build plan for steps 1 to 3
+
+Mapped from the tree on December 6, 2026. Three findings change the
+design, and none of them is a rules question:
+
+- **A crypt card's def doesn't ride with the deck**, so §5's model
+  doesn't exist yet. `importDeck` keeps its `CryptCardDef`s for the group
+  check only. A `DeckList` holds crypt ids and library names, and
+  `buildGame` derives every vampire again from `registry.json`. A
+  hand-played card has no registry entry, so its def must travel in the
+  setup itself, or a replay couldn't rebuild the game.
+- **An action card's cost is paid when the action succeeds**, not on
+  play (`engine.ts`, the action's resolution). §1's table says "paid on
+  play". A hand-played action follows the engine.
+- **Nothing adds the undirected +1 stealth (p. 22) by itself.** Each
+  compiled action card states its own stealth. The generic handler
+  states it from the def.
+
+**Step 1, the table setting and the deck path (0.12.31):**
+
+- `HandCardDef` (`state.ts`): name, types, pool and blood cost, the
+  modes (each a level and a Discipline code, or one mode with none), the
+  clan and sect requirements, whether the text marks it directed, and
+  the text. It's built from a `CatalogCard` by one function in
+  `src/ui/handcards.ts`, which also says whether a type can be played by
+  hand yet. Steps 1 and 2 take Action, Action Modifier, Reaction,
+  Political Action and Master. Every other type is refused with a
+  reason (§8).
+- `GameSetup.handPlay?: true` and `DeckList.handCards?: HandCardDef[]`,
+  so a save replays without the catalogue. `buildGame` copies the defs
+  into `GameState.handPlay`, `{ cards: Record<name, HandCardDef> }`. The
+  engine and the screen read the table kind from the state, because a
+  peer never receives the setup.
+- `importDeck` takes an optional catalogue index. With one, a library
+  card that isn't in the registry is kept, listed in a new `byHand`
+  report field, and its def added to the deck. Without one, nothing
+  changes. `validateDecks` accepts such a card only when its deck carries
+  its def and the table is an Any card table.
+- `TableConfig.handPlay` and a switch in the new-game screen.
+  `buildTable` takes the catalogue index, and on an Any card table it
+  asks the screen to load the catalogue first. A bot seat whose deck
+  holds a hand card is a seat problem, with the reason (§4).
+- The lobby sends `handPlay` to guests, and the lobby and the table
+  header show **Any card table**.
+
+**BUILT 0.12.31.** As planned, with these details settled at build time:
+
+- **The catalogue shaped the def.** Of the 908 unbuilt cards of the
+  five one-shot types, 31 need two Disciplines at once ("[ani][obf]"),
+  so a mode holds a list of codes. "Ⓓ" marks a mode, not a card:
+  Feline Saboteur's basic mode is directed and its superior mode isn't.
+  So `directed` is per mode, and the def has no card-wide flag.
+- **`handCardDef` refuses, with a reason the import report shows:** a
+  type other than the five; imbued cards; out-of-turn masters; a card
+  that says "put this card in play" or "on"; a master whose subtype
+  stays in play (location, unique location, archetype, watchtower,
+  Discipline, hunter-list; a trifle is allowed); an X cost; a mode that
+  mixes basic and superior; a "Requires" sentence on one mode only; 11
+  cards with Disciplines but no icon lines; and a "Requires" sentence
+  with a word the engine can't check. The words it can check are the
+  sects the catalogue already parses, the titles, and "ready",
+  "vampire" and "titled". Black Hand, Seraph, infernal, capacity and the
+  rest wait for step 3.
+- **The catalogue loads on demand.** Turning the switch on calls
+  `ensureCatalog`, and the table reports "loading the card list for an
+  Any card table" until it lands. `LobbyHost.catalog` holds it for an
+  online table, and every `buildTable` call there goes through one
+  `build()` helper.
+- `src/ui/newgame.ts` holds literal NUL characters that the Edit tool
+  refuses, so its edits went through a script of exact replacements,
+  each required to match once.
+- Tests: `tests/ui/handplay-setup.test.ts` (the def, the refusals, the
+  import with and without the catalogue, `validateDecks`, `buildGame`
+  and `buildTable`, including the bot seat).
+
+**Step 2, hand play for one-shot types (0.12.32):** superseded by §9.2,
+which corrects this plan after the compilers were mapped.
+
+**Step 3, hardening (0.12.33):** the audit of lookups by name (the
+mapping found the AI reads only option fields, so it can't throw on a
+hand card), a fuzz deck with hand cards and a walker that answers the
+window, and negative-space tests for each §1 check.
+
+### 9.2 Step 2 plan, corrected (for owner review)
+
+Mapped from `compile.ts` and `engine.ts` on December 6, 2026. The §9.1
+plan for step 2 had four faults, each found in the code:
+
+- **The engine can't compile a spec.** `engine.ts` imports nothing from
+  `src/cards`, and `compile.ts` imports about 55 values from the engine,
+  so compiling in `VtesEngine`'s constructor makes an import cycle.
+- **The registry is shared.** Every engine in a process is handed the
+  same registry object, including the search agent's simulated engines,
+  and `deckGatedIndex` caches by that object. Adding hand handlers to it
+  would leak one table's cards into another and miss the cached index.
+- **No spec targets a seat you choose.** Only Bleed and pool-stealing
+  actions name a seat today, and each is wired in both the options and
+  the resolution. A directed action by hand needs a third, generic
+  branch.
+- **A bleed's pool is burned before the success effects run.** A window
+  opened "after a successful action" is too late for the bleed tool on a
+  hand-played bleed action.
+
+The corrected plan:
+
+1. **A per-game registry.** `src/cards/effects/handplay.ts` exports
+   `registryFor(state, base)`, which returns `base` unchanged on a Whole
+   cards only table, and otherwise a NEW object with one compiled
+   handler per def. Each place that builds an engine for a game calls it:
+   `LocalTransport` (three sites), `GameHistory`'s replay, the batch
+   runner and the search agent. The engine and the loop don't change.
+2. **One spec per def, built by TYPE.** Each mode becomes a `CardMode`
+   with `{ all: codes }` for its Disciplines, and a `variant` when two
+   modes share a level. Masters read their requirements through the
+   `requiresControlled*` fields, since `compileMasterCard` checks only
+   those. Political actions get `referendumEffect: "other"`.
+3. **A new effect, `handWindow`,** in each executor: action success,
+   modifier and reaction resolution, master resolution, and the passed
+   referendum. It raises the hand window (§2) as a choice frame, answered
+   by the def's handler. `EFFECT_TAGS` gives it a real tag, because a
+   test caps the untagged kinds at nine and there are nine today.
+4. **Directed actions.** A mode marked "Ⓓ" offers one play per other
+   standing seat, sets `targetSeat`, and the engine's existing
+   directedness reads it. A mode without "Ⓓ" gets `actionStealth` 1, as
+   p. 22 says and the card prints.
+5. **The tools are choice options,** each applied through an event a
+   reducer or a derived total already reads: `PoolGained`, `PoolBurned`,
+   `BloodGained`, `BloodBurned`, `MinionLocked`, `MinionUnlocked`,
+   `CountersChanged`, `StealthModified`, `InterceptModified` and
+   `BleedAmountModified`. Draw and discard go through `ops.drawCards` and
+   `ops.discardFromHand`, because `CardDrawn` and `CardDiscarded` have no
+   reducer. One new event, `HandToolUsed`, names each use for the log,
+   and `wire.ts` declares it public. **Move is left out of step 2:** a
+   card move between zones has no one event that does it, so it comes
+   with step 6, when permanents need it anyway.
+
+**The owner's question.** A hand-played BLEED action, such as "Ⓓ Bleed
+with +2 bleed", needs its +2 applied before the bleed's pool is burned.
+Pick one:
+
+- **(a) A window before the burn (recommended).** A mode whose line
+  says "Bleed" is played as a bleed at the prey. When it succeeds, the
+  hand window opens BEFORE the pool is burned, so the player adds the +2
+  with the bleed tool. The engine still reads only the card's outside.
+- **(b) Read the number from the text.** The engine parses "+2 bleed"
+  from the line and adds it. That's less to click, but it starts the
+  engine reading card effects, which §0 says a hand-played card doesn't
+  have.
+
+**Answered December 6, 2026: (a), a window before the burn.** The owner
+approved the rest of §9.2 with it.
+
+**BUILT 0.12.32.** As planned, with these details settled at build time:
+
+- **Files.** `src/cards/effects/handplay.ts` holds `handSpecFor`, the
+  tools (`handToolOptions`, `applyHandTool`) and `registryFor`. The
+  engine gained one hook, `beforeActionSuccess`, asked by
+  `askBeforeSuccess` in `settle` at step C once the action is quiet,
+  with a latch (`ActionFrame.beforeSuccessAsked`) so it opens once.
+  `freshEngine(setup)` in `history.ts` is now the one way the UI builds
+  an engine; `ai/batch.ts` and `ai/search.ts` call `registryFor`.
+- **Two new effects,** `actionTargetSeat` (one option per other seat;
+  it shares `actionStealPool`'s branch) and `handWindow { beforeBurn? }`,
+  both tagged `"board"`.
+- **The window.** Done is the FIRST option, so a walker that answers in
+  offered order closes it. The window is re-raised before a tool acts,
+  so a choice the tool raises (a draw from a store) sits above it and is
+  asked first. An ousted player gets no window.
+- **Tool bounds.** Stealth and intercept only while the action is
+  unresolved (intercept only to untorpid minions of non-acting seats);
+  bleed −1 only while the bleed is above 0; blood +1 only below
+  capacity; draw only from a library. Lock, unlock and counters reach
+  seat and attached cards, never a minion's own ability entry.
+- **Action Modifier/Reaction** compiles each printed mode twice, roles
+  `modifier` and `reaction`. Two modes at one level get a variant named
+  by their Disciplines (`dom+pre`). A master's "a titled vampire" is
+  `requiresControlledTitle` over every title. Specs use `krcgId: 0`.
+- **`handCardDef` now refuses** every two-type line except Action
+  Modifier/Reaction, and a Laibon requirement (the engine has no Laibon
+  sect). Each mode carries `bleed` (the line prints "Ⓓ Bleed").
+- **`compilePoliticalAction` now asks `modeRefusal`,** so a by-name bar
+  applies to a political action too. No built political action prints a
+  Discipline, so nothing in play changes.
+- **A probe over the catalogue** admits 413 cards (138 Action, 88 Action
+  Modifier, 62 Reaction, 15 Action Modifier/Reaction, 37 Political
+  Action, 73 Master); all 413 compile.
+
+**Found at build time, for step 3:**
+
+1. About 65 cards print "As above" on a superior line after a "Ⓓ" line.
+   The superior mode reads as undirected and not a bleed.
+2. A directed action's printed "+N stealth" isn't applied; the player
+   uses the stealth tool. That's §0's rule, so it stays.
+3. Go-getter's continue-as-unblocked path skips the before-burn window.
+4. Anathema prints "this card is put on", which the stays-in-play
+   refusal doesn't catch.
+5. Fanfare for Elysium and Lily Prelude are political actions with two
+   modes, and `compilePoliticalAction` reads only `modes[0]`.
+
+### 9.3 Step 3, hardening (BUILT 0.12.33)
+
+- **Lookups by name.** The engine, the AI and the net were already total:
+  every engine is built on `registryFor`, and the heuristic AI reads only
+  option fields. The SCREEN was not: `cardinfo.ts` now remembers the
+  defs (`rememberHandCards`, at the top of `render()`), so a hand card
+  zooms and shows its text in the hand and the ash heap.
+- **Bots.** `buildTable` was the only guard, and a host takeover, the
+  AI-seat toggle, a saved `aiSeats` setting or a saved-game load can each
+  hand a seat holding hand cards to a bot. `botOptions` in `handplay.ts`
+  drops hand plays and leaves only Done in a hand window;
+  `LocalTransport` applies it to every agent.
+- **The step 2 findings.** (1) "As above" inherits directed and bleed
+  from the line it names. (3) The continue-as-unblocked path asks the
+  before-burn window, and `continueActionUnblocked` now defers choices:
+  the window was pushed onto the action frame and popped with it, so the
+  action finished twice. (4) The stays-in-play refusal reads more
+  phrasings and the master header (trophy, location, unique and the
+  like). (5) `compilePoliticalAction` offers every mode; all 112 built
+  political specs have one, so no option id changed.
+- **Requirements now checked:** capacity floor and ceiling, "vampire"
+  (an ally may not play it), non-sterile, and Black Hand (the
+  `blackHand` attached tag the crypt specs carry). Still refused, because
+  the engine has no model of them: Laibon (25 cards), Red List (4),
+  Seraph (2), unmerged (2), non-Anarch (2), a requirement on one mode
+  (3), and one card each for infernal, magaji, Inquisitor, Kerrie, Blood
+  Brother circle and mortal/ghoul/mage.
+- **Admitted:** 413 → 367 cards (58 newly refused as staying in play,
+  12 newly admitted by the requirements above). All 367 compile.
+- **Fuzz.** `tests/engine/hand-play-fuzz.test.ts` deals ten hand defs of
+  every type; the walker uses up to three tools, then Done. It found one
+  throw: an ally that bleeds by hand and is burned by its own player's
+  blood tool in the before-burn window left the action's cost to a minion
+  no longer in play. `applySuccessEffects` now finds the minion first.
+  300 seeds pass; seeds 1–6 stand.
+- **A hidden-information leak, fixed.** `state.handPlay` holds every
+  deck's unbuilt card names and was sent whole to every peer.
+  `wireState` now sends each viewer only the defs of cards whose name is
+  already in what that viewer is sent (`handPlaySeenIn`). Bots never read
+  the defs: they hold no hand cards, and the per-game `deckGatedIndex`
+  indexes no hand card.
+
+**Left open, for a later step:**
+
+1. Printed timing isn't enforced. "Only usable after resolution" and "as
+   the action is announced" aren't read, and a hand card declares no
+   gated window, so an after-resolution hand card can't be played at its
+   printed time.
+2. "Other than the acting minion" modifiers are offered to the wrong
+   minion.
+3. "Bleed any Methuselah" is aimed only at the prey.
+4. Some admitted effects have no tool, such as Momentary Delay's
+   "continues as if unblocked".
+5. A "Ⓓ" in the middle of a line marks the mode directed.
+6. With its actor burned in the window, an action resolves with no cost
+   paid and burns nothing. That's the engine's answer, not a checked
+   ruling.
+
+### 9.4 The §9.3 gaps, plan
+
+Mapped from the tree on December 6, 2026, over the 367 cards
+`handCardDef` admits today: 136 Action, 90 Action Modifier, 65 Reaction,
+37 Master, 24 Political Action and 15 Action Modifier/Reaction. The
+counts come from a probe over `catalog.json`. A card counts in every
+family its text matches, so families overlap. §9.3 item 5, the mid-line
+"Ⓓ", is settled under gap 1, because it's a reading of the printed
+outside like the rest of gap 1.
+
+#### Gap 1: printed timing
+
+**What the admitted cards print.** 141 print an "Only usable" sentence
+and 16 a "Not usable" one. The sentences that recur, with the built rule
+that already says the same thing:
+
+| Printed sentence | Cards | Built rule |
+| --- | --- | --- |
+| "Only usable during a bleed action." | 19 | `onlyDuringBleed` |
+| "Only usable as the action is announced." / "…when the action is announced." | 13 + 6 | `onlyAsAnnounced`, read through `asAnnouncedOpen` [ANK 20190425] |
+| "Only usable during the polling step of a political action." / "…during a referendum", with or without "before votes and ballots are cast" | 9 + 6 + 4 | The polling branch of `compileModifierOrReaction`, plus `beforeVotesCast` |
+| "Usable by a locked vampire." | 7 | `alsoByLockedMinion` (a wake) |
+| "Only usable by a locked vampire." | 4 | `byLockedMinion` |
+| "Only usable after resolution of a successful action.", and the variants for a successful bleed, a political action, and "successful or not" | 4 + 4 | `afterResolutionByActor`, with `ifActionSucceeded` or `ifBleedSucceeded` |
+| "Only usable after a vampire successfully bleeds you." | 1 | `afterResolutionByTarget` with `ifBleedSucceeded` |
+| "…if a minion attempts to block", "…if this vampire is blocked, before block resolution" | 3 + 3, plus about 6 other wordings | None. Built specs gate the EFFECT on `ctx.blockAttempt` (`endAction`, `modifyStealth`) |
+| "…if this vampire blocks, before block resolution", "Only usable by a blocking vampire." | 2 + 2, plus about 5 other wordings | None; the same gate, from the blocker's side |
+| "Only usable by a ready (unlocked) vampire other than the acting minion." | 4, plus 4 other wordings | `byOtherVampire`, `byOtherUnlockedVampire` (gap 2) |
+| "Only usable by a (locked) vampire in torpor." | 2 | `byTorporVampire` |
+| "Only usable if playing for ante." | 2 | None; V5 has no ante |
+
+About 60 more sentences appear once each, such as "Only usable when a
+hunt action is successful, after resolution".
+
+**The plan:**
+
+1. **A closed timing vocabulary.** `state.ts` gets `HandTiming`, a
+   string union with one value per row of the table that has a built
+   rule, plus `duringBlockAttempt` and `byBlockingMinion`. `HandCardDef`
+   gets `timing?: HandTiming[]` for a sentence before the first
+   Discipline line, and each mode gets its own `timing?` for a sentence
+   on its line. "As above" inherits a mode's timing, as it has inherited
+   `directed` and `bleed` since 0.12.33.
+2. **`handCardDef` reads the sentences as data.** A table in
+   `handcards.ts` maps each exact sentence shape to its tags. A timing
+   sentence ("Only usable…", "Usable by…", "Not usable…") that matches
+   no row makes the card refused, with the sentence quoted as the
+   reason. Today such a card is admitted and its timing silently
+   dropped. After this, every admitted card's timing is either enforced
+   or the card isn't admitted.
+3. **One map from tags to rules.** `handSpecFor` reads
+   `HAND_TIMING_RULES: Record<HandTiming, …>`, each entry naming the
+   usable rules and, for polling and as-played, the window. A `Record`,
+   so a new tag is a compile error until it's mapped, the
+   `referendumPolarity` pattern.
+4. **Two new rules,** `duringBlockAttempt` and `byBlockingMinion`, asked
+   in `rulesHold`. Both read `ctx.blockAttempt`, the field the
+   `endAction` and `modifyStealth` effect gates already read, so a hand
+   card and a built card agree on when a block attempt is open.
+5. **Polling.** The polling branch offers only modes with an effect in
+   `POLLING_ONLY_EFFECTS`. A polling tag compiles the mode's window as
+   `{ kind: "handWindow", polling: true }`, and the set gains that
+   shape, so the hand card reaches the polling step with the calling
+   vampire and reactor candidates the branch already picks. Its window
+   gets a votes tool, `hand:votes:<minion>:+1`, through
+   `ops.grantVotes({ minion }, 1)`, offered only in the polling step and
+   only for the card's own vampire.
+6. **After resolution, and the gated index.** An after-resolution tag
+   compiles to `afterResolutionByActor` or `afterResolutionByTarget`.
+   `compileByType` then sets the handler's `deckGatedWindows`, because
+   `deckGatedWindowsOf` reads exactly those rules. The per-game registry
+   from `registryFor` is a new object, and `deckGatedIndex` caches per
+   registry object, so each game builds its own index with its own hand
+   cards in it. `seatCouldPlayIn` then opens `action.afterResolution`
+   for a seat whose hand, library or stores hold the card's NAME: the
+   question it already asks for a built card, by name and never by
+   order. Nothing new reaches a peer. The index lives on the host, and
+   `LocalTransport`'s 1–3 s delay on a lone pass still hides why a window
+   opened. Bots hold no hand cards, so no bot seat ever matches a hand
+   name.
+7. **Refused, with a reason:** the two ante cards (Cunctator Motion,
+   High Stakes), and the two torpor actions (Movement of the Slow Body,
+   Resume the Coil), whose "if this action is blocked, there is no
+   combat" is the built `blockedAsTorpor` effect, which no tool can
+   apply.
+
+**Text shapes the survey found wrong, fixed in the same step:**
+
+- **Starting stealth.** p. 24, for action cards: "Default stealth:
+  Unless otherwise noted on the card, these actions are at 0 stealth."
+  `actionEffects` gives every undirected mode +1 and every directed mode
+  0, whatever the card prints. A rough parse finds 94 of the 262 Action
+  modes wrong, in 57 cards: 63 directed modes print "+1 stealth" and
+  start at 0, 22 undirected modes print no stealth and start at +1, and
+  9 print +2 or +3 and start lower (Anonymous Freight prints +3). §1's
+  "Undirected gets +1 stealth (p. 22)" read the basic actions of pp.
+  21–22 (equip, employ, recruit), which do default to +1, as a rule for
+  action cards. Proposed: read the printed "+N stealth action" into
+  `mode.stealth`, default 0, compiled as `actionStealth`. It's the
+  card's outside, like its cost (owner question 2). If approved, §9.2
+  finding 2 is withdrawn: the stealth tool can't stand in for the
+  printed stealth, because an action's own hand window opens only at
+  success, after every block attempt.
+- **The stealth and intercept tools ignore p. 26:** "Stealth can be
+  added during an action only when needed". `handToolOptions` offers
+  both while the action is unresolved. Built cards ask
+  `effectsRefusal`: stealth only during a block attempt whose blocker's
+  intercept is at least the stealth, and intercept only for the
+  blocking minion while the stealth is higher. Proposed: move both
+  checks into `stealthNeeded` and `interceptNeeded` in `compile.ts`,
+  called by `effectsRefusal` and by `handToolOptions`, so the two
+  can't drift.
+- **The bleed tool can't say "(limited)".** p. 20: an action modifier
+  "cannot be played to increase the bleed if the bleed amount is
+  already being increased by another action modifier card".
+  `applyHandTool` emits `BleedAmountModified` with `limited: false`, so
+  `hasLimitedBleedIncrease` never sees a hand +1 bleed, and a built
+  limited modifier can follow it. Proposed: a `hand:bleed:+1:limited`
+  option, emitted with `limited: true` and offered only while
+  `hasLimitedBleedIncrease` is false.
+- **"More than one Discipline can be used to play this card"** (5 cards:
+  Guardian Vigil, Illegalism, Keystone Kine, Memory Rift, Ni Dieu ni
+  Maître). A mode is one Discipline line, and these cards add lines
+  together. Illegalism's and Keystone Kine's "Ⓓ Bleed" also sits on the
+  requirement line, so their modes play as undirected actions that
+  aren't bleeds. Refuse all five.
+- **The mid-line "Ⓓ"** (§9.3 item 5; 11 cards). For 8 it's right: in
+  "+1 stealth action. Ⓓ Burn an equipment", the action is directed.
+  Black Hand Ritual prints "Unlock a younger Black Hand vampire or Ⓓ
+  burn any Gehenna card": split it into two variants, one undirected and
+  one directed. Nosferatu Hosting is a master that stays in play, and
+  its "Ⓓ" is inside an action it grants: refuse it with the
+  stays-in-play group. Illegalism and Keystone Kine are refused in the
+  preceding item.
+- **Actions of another kind.** Bujo and Charming Lobby print "political
+  action" and play as plain actions. Ghost-Eater and Soul Feasting hunt,
+  and play as card effects, the Psychophagia trap
+  (`hunt-success-design.md` §1). Anonymous Freight prints "equip
+  action". Refuse all five until the def records the action's kind.
+- **Sect changes.** Into the Fire and Out of the Frying Pan change a
+  vampire's sect, which is out of scope (Known deviations in
+  `CLAUDE.md`). Refuse both.
+
+**Tests.** Two tests in `tests/cards/hand-play-hardening.test.ts` pin
+today's gap and must be rewritten, not deleted. "Index the same built
+cards as the shared registry, and no hand card" becomes "…plus exactly
+the hand cards whose timing is deck-gated". "NEGATIVE: a hand reaction
+never opens, or is played in, the after-resolution window" becomes
+"…unless it prints an after-resolution timing". New negative space:
+
+- A during-bleed hand modifier isn't offered on a hunt.
+- An as-announced hand card isn't offered after a regular modifier.
+- A hand after-resolution card opens the window for its holder's seat,
+  and not for a seat that holds no card of that name.
+- A card with an unmatched timing sentence is refused with that
+  sentence.
+- No stealth tool in state A, or when the stealth already beats the
+  intercept.
+- No limited bleed tool after a built limited modifier, and the reverse.
+
+#### Gap 2: "other than the acting minion"
+
+Twelve admitted modifiers are played by a vampire other than the actor:
+Blanket of Night (superior only), Echo of Harmonies ([mel] only),
+Empowering the Puppet King, Hidden Lurker, Inspire Greatness, Malleable
+Visage, Mask of a Thousand Faces, Mouthpiece (superior only), Shroud
+Mastery, Siren's Lure ([mel] only), Touch of Clarity (Action
+Modifier/Reaction) and Make an Example ("a non-acting Guruhi"). Coterie
+Tactics and Legacy of Power match the phrase too, but they're reactions
+whose second vampire is part of the effect, so they're gap 4.
+
+The plan:
+
+1. Two more tags, `byOther` and `byOtherUnlocked`, mapped through the
+   gap 1 map to the built `byOtherVampire` and `byOtherUnlockedVampire`.
+   Five of the twelve print it on one line only, so the tag is per mode.
+2. `compileModifierOrReaction` already picks other-vampire candidates
+   for a card-level rule, but applies a per-mode rule only when
+   `cardType === "actionModifier"`. A hand Action Modifier/Reaction
+   compiles as `modifierOrReaction`, so Touch of Clarity would be offered
+   to the acting minion. The per-mode check extends to a
+   `modifierOrReaction` mode with role `modifier`. No built card can
+   change, because no built `modifierOrReaction` mode carries either
+   rule today; a test counts them.
+3. The tools don't change: stealth and bleed act on the current action,
+   whoever played the card.
+4. Refused: Mask of a Thousand Faces (it makes another vampire the
+   actor, which the engine has no model of), Make an Example (an acting
+   Laibon; the engine has no Laibon sect, which §9.3 already refuses in
+   requirements) and Shroud Mastery (the actor must be a wraith, which no
+   rule here checks).
+
+Tests: a second ready vampire of the acting seat is offered the modifier
+and the acting minion isn't; the unlocked variant isn't offered to a
+locked vampire; on Mouthpiece, the basic mode goes to the actor and the
+superior mode only to the others.
+
+#### Gap 3: "Bleed any Methuselah"
+
+Three admitted cards bleed someone other than the prey: Cat Burglary
+("[CEL] Ⓓ Bleed any Methuselah"; its basic line bleeds the prey),
+Kindred Spirits (both modes; the superior line says "As above") and
+Night Moves ("Ⓓ Bleed your predator or prey", both modes). Feline
+Saboteur's "Choose any Methuselah" isn't a bleed, and `actionTargetSeat`
+already aims it at any seat.
+
+The plan:
+
+1. Each mode gets `bleedAt?: "any" | "predatorOrPrey"`, read from those
+   two phrasings. "As above" inherits it.
+2. `actionEffects` adds `actionTargetSeat` beside `actionBleed` for such
+   a mode. The option branch already emits one option per other
+   standing seat; it gains a `seats: "predatorOrPrey"` filter.
+3. Nothing else changes. `announceCardAction` already turns
+   `targetSeat` into the bleed's target and marks the action directed,
+   so the pool burned, the Edge and who may block (p. 24: "Target
+   Methuselah(s) may try to block") follow the chosen seat.
+
+Tests: Kindred Spirits offers one bleed per other standing seat, and the
+chosen seat is the only one offered a block and the one whose pool
+burns; Cat Burglary's basic mode offers only the prey; Night Moves
+offers the predator and the prey and nobody else, and one option at a
+two-seat table, where they're the same seat.
+
+#### Gap 4: effects with no tool
+
+A rough classification of the 367 by what their effect does, with the
+timing and requirement sentences removed. 70 need nothing beyond the §2
+tools: most are "+1 stealth", "+1 intercept", "+1 bleed" or "gain N
+blood". The rest, by category (a card counts in each category it
+matches):
+
+| Category | Cards | Proposal |
+| --- | --- | --- |
+| End the action, or the action fails | 17 | Tools `hand:endaction` through `ops.endAction` (p. 27: an action ended before block resolution has neither consequence) and `hand:failaction` through `ops.failAction`, offered only while the action is unresolved |
+| Continues as if unblocked (Momentary Delay, Peacemaker) | 2 | Tool `hand:unblocked` through `ops.continueActionAsUnblocked`, only in `action.afterResolution` of a blocked action, as the built `continueAsUnblocked` gate does |
+| A block attempt fails | 23 | Tool `hand:blockfails` through `ops.failBlockAttempt`, only during an open block attempt. A "cannot block" half is a lasting effect (last row) |
+| Cancel a card as it's played | 18 | A timing tag, `asPlayed`, puts the card in the `card.asPlayed` window, and tool `hand:cancel` cancels through `ops.cancelPendingCard(false)` |
+| Votes and ballots | 24 | The votes tool from gap 1 |
+| The Edge | 8 | Tools `hand:edge:take` and `hand:edge:burn` through `ops.takeEdge` and `ops.burnEdge` |
+| Send to torpor, burn a minion | 28 | Tools `hand:torpor:<minion>` and `hand:burn:<minion>` through `ops.sendToTorpor` and `ops.burnMinion`, so attached cards burn with the minion as they do today |
+| Burn a card in play | 15 | Tool `hand:burncard:<card>` through `ops.burnPermanent` |
+| Combat | 77 | Step 4 (§9.5). Until it's built, a non-combat card whose effect starts a combat is refused |
+| Zones: hand, library, ash heap, crypt, search, reveal | 85 (36 touch a crypt) | The move tool, moved forward from step 6 because this many admitted cards need it (following paragraph) |
+| Take control of a minion or card | 19 | Refuse. A loan reverts at a time the card names; `controlRevertsTo` exists, but a tool can't name the time |
+| Counters on a minion that mean something (corruption, Mistrust) | 12 | Refuse. The counter tool reaches seat and attached cards, and a counter on a minion means nothing to the engine |
+| Hand size, Discipline grants, sect or title changes | 3 + 1 + 4 | Refuse: rule changes the engine can't be made to allow, and sect change is out of scope |
+| Equip, employ, recruit, put into play | 5 | Refuse until step 6 |
+| A further action (The Portrait) | 1 | Refuse |
+| Lasting effects ("this turn", "cannot", "until the end of") | 65 | Owner question 5 |
+
+**The move tool.** `hand:move:<card>:<zone>` is a table from each
+(from, to) pair to the op or event the engine already uses for that
+move: `ops.drawCards`, `ops.discardFromHand`, `CardToAshHeap`,
+`CardRemovedFromGame`, `CardReturnedToHand`, `CardSearchedToHand`,
+`AshHeapCardToLibrary`, `LibraryCardMoved` and the like. Each of those
+already declares its sight in `EVENT_SIGHT`, so stand-in IDs and the
+masked log hold with no new rule. A pair with no existing path isn't
+offered. If the build wants one, its new event declares its sight in
+`EVENT_SIGHT`, which is a `Record` over every event type and fails to
+compile until it does. A reveal, or a look at a hand, goes through the
+existing `CardsRevealed`, which already says who saw. A search shuffles
+through the engine's seeded shuffle.
+
+**Every tool is offered only inside the window of a hand card, to its
+player** (§2), and logs `HandToolUsed`, which `wire.ts` already declares
+public. New tools add values to `HandTool`, not event types.
+
+Tests: each tool's negative space (no `hand:endaction` once the action
+has resolved, no `hand:blockfails` with no block attempt, no
+`hand:unblocked` on an unblocked action); a move out of a hand is seen
+by name by its owner only, through `wireState`; the fuzz walker uses the
+new tools, and pool and blood conservation still adds up.
+
+#### Gap 5: the actor leaves play in the before-burn window
+
+**What the rulebook says.** Nothing on this case. The nearest sentences
+are on p. 27: "If the action is successful (all block attempts were
+unsuccessful), then the cost of the action is paid and the effects of
+the successful action take place", and "Note that the action's cost, if
+any, is only paid if the action succeeds". And on p. 18: "An action is
+successful only if it is not blocked. Each action must be resolved
+(successful or blocked) before another action can be performed." No
+sentence says what happens when the acting minion leaves play before
+its action resolves.
+
+**What the engine does, for built and hand cards alike.** The action
+frame stays on the stack and resolves as successful once blocks are
+declined. `applySuccessEffects` pays the pool cost and skips the blood
+cost when `findMinion` finds no actor (the 0.12.33 fix). `currentBleed`
+returns 0 with no actor ("A bleed with nobody doing the bleeding is
+worth NOTHING"), so no pool burns and no Edge moves, because both need a
+bleed of 1 or more. The hand case adds no rule of its own: a built
+action reaches the same code when an ally pays its last life as a cost
+mid-action, which is the case `currentBleed`'s comment was written for.
+It also matches the fizzle the engine models for the torpor actions
+[ANK 20220218]: "a fizzle resolves and is recorded as successful", with
+its cost paid.
+
+**Recommended:** keep the engine's answer as one rule for every action,
+and record it as a ruling (owner question 1). It fits p. 27, which ties
+the cost to success and success to blocks alone. A blood cost with no
+minion to pay it can't be paid, so skipping it is the only reading
+left. The hardening test "a bleed's blood cost is not taken from an ally
+that has left play" pins half of it. A second test pins the rest: no
+`PoolBurned`, no `EdgeTaken`, the pool cost paid, and the action
+recorded as successful.
+
+**Order.** Gap 1 first, because gaps 2 and 4 add tags and tools to what
+it builds; then gaps 2 and 3, which are small; then gap 4. Gap 5 is a
+test. All of it comes before step 4, which needs gap 1's timing for its
+combat windows.
+
+#### BUILT 0.12.35: the gap fixes, part 1
+
+Built to the owner's answers of December 6, 2026 (§9.5), which override
+this section's recommendations where they differ. Gap 4's tools and the
+move tool aren't in this build.
+
+**What was built:**
+
+1. **Gap 5, the actor-gone ruling (answer 1).** `VtesEngine.actorGone`
+   is the one question: `findMinion` can't find the acting minion. It's
+   asked in three places. `resolveAction` turns a success into a failure
+   before anything resolves. `askBeforeSuccess` opens no before-burn
+   window. `continueActionUnblocked` finishes the action as failed. The
+   rule is the same for built and hand actions. A cost paid before the
+   minion left stays paid, and a cost due on success (p. 27) is never
+   paid. The [ANK 20220218] torpor fizzle is untouched, because its
+   actor is still in play.
+2. **Starting stealth (answer 2).** A mode's `stealth` comes from the
+   printed "+N stealth action", "at +N stealth", or "As above, but with
+   +N stealth". The default is 0 (p. 24). The blanket +1 on undirected
+   modes is gone, and §9.2 finding 2 is withdrawn.
+3. **Printed timing (answer 3).** `HandTiming` is a closed union of 16
+   tags. `HAND_TIMING_RULES` is a `Record` from each tag to built rules,
+   so a new tag doesn't compile until it's mapped. `readTiming` matches
+   each "Only usable", "Usable" and "Not usable" sentence against a table
+   of exact sentences. A sentence the table lacks refuses the card, and
+   the refusal quotes it. Other parts of gap 1:
+   - Two new rules, `duringBlockAttempt` and `byBlockingMinion`.
+   - A polling `handWindow` with a votes tool, `hand:votes:<minion>:+1`.
+     It's offered only in the polling step, and only for the card's own
+     vampire.
+   - After-resolution tags join the per-game `deckGatedIndex`.
+   - The after-resolution window offers only modes that carry an
+     after-resolution rule.
+4. **Gap 2.** `byOther` and `byOtherUnlocked` can be set per mode. The
+   per-mode gate now covers the modifier half of an Action
+   Modifier/Reaction. A test counts the built Action Modifier/Reaction
+   cards that carry either rule: there are none, so no built card
+   changed.
+5. **Gap 3.** A mode's `bleedAt` can be `any` or `predatorOrPrey`.
+   `actionTargetSeat` gains `seats: "predatorOrPrey"`, and the options
+   come from the `predatorOf` and `preyOf` ring walk.
+6. **The tool faults.**
+   - The stealth and intercept tools ask `stealthNeeded` and
+     `interceptNeeded`, which `effectsRefusal` now asks too (p. 26).
+   - `hand:bleed:+1:limited` emits a limited increase. It's offered only
+     while `hasLimitedBleedIncrease` is false (p. 20).
+7. **Restrictions on an opponent (answer 5).** Deed the Heart's Desire's
+   restrictions are read into `restrictions`. They're enforced through
+   two built bars, Seduction's chosen-younger block bar and
+   `noReactionsFromChosen`. Any other restriction on an opponent, and
+   any loosening clause, refuses the card with the sentence quoted.
+
+**Admissions:** 367 before, 243 after. 124 cards are newly refused, and
+no card is newly admitted. The newly refused cards, by reason:
+
+| Reason | Cards |
+| --- | --- |
+| A timing sentence the table lacks. Includes the ante cards, the torpor actions, Mask of a Thousand Faces, Make an Example and Shroud Mastery | 81 |
+| A restriction on an opponent that no bar enforces | 8 |
+| An action of another kind: hunt 3, political 2, equip 1, employ 1 | 7 |
+| A loosening clause | 5 |
+| More than one Discipline at once | 5 |
+| A reflex | 4 |
+| An icon that isn't a Discipline | 4 |
+| Starting stealth that depends on the board | 3 |
+| A line played one way only, with no Disciplines | 2 |
+| A sect change | 2 |
+| A timing on an Action | 1 |
+| A referendum timing mixed with "Usable by a locked vampire" (Loyalist) | 1 |
+| Stays in play (Nosferatu Hosting) | 1 |
+
+The 243 are 112 Action, 45 Action Modifier, 27 Reaction, 31 Master, 20
+Political Action and 8 Action Modifier/Reaction cards. Requirement
+sentences are read before the new checks, so a card that fails both is
+refused for its requirement, as before.
+
+**Found while building:**
+
+- **Built cards that the actor-gone ruling changes.** One kind of case
+  changes: an acting ally that spends its last life on a card during its
+  own action. Seeds of Terror is the tested one. Its bleed used to
+  resolve as successful and worth 0; now it fails. A probe found no other
+  case in 200 `simulate` games, 200 politics games, the main fuzz or the
+  full suite. Built cards that burn the actor already fail the action
+  explicitly (Archon Investigation calls `failAction`).
+- **"Opens the window for a seat" (item 6 above) isn't quite how the
+  engine works.** `anyAfterResolutionPlay` opens the window when any seat
+  could play in it, then asks every seat. A hand card opens the window
+  for the whole table when someone holds it. The tests assert that
+  behaviour.
+- **Read the Winds is rightly refused, but its reason quotes the wrong
+  sentence.** The quoted sentence, "This vampire does not lock for the
+  block", has a built rule, `noLockForBlocking`. Its superior line, "even
+  if intercept is not yet needed", has no rule, so the card stays refused
+  either way.
+- **Mouthpiece's "as a vampire" has no built rule that fits.**
+  `asThoughGrants` reads only static and attached grants, not a grant
+  that lasts until the end of an action.
+
+**Not fixed:**
+
+- Hand cards that limit their own plays aren't enforced: "only one X each
+  turn", "at superior each turn", "per game". 14 admitted cards print
+  one, including Forced March, Domain of Evernight and Tajdid. Built
+  rules such as `oncePerAction` and `oncePerUnlockPhase` exist for some
+  of these limits.
+- The −1 stealth and −1 intercept tools aren't gated, because p. 26
+  restricts only adding.
+- A compound timing sentence built from existing rules is refused rather
+  than mapped, for example "as a bleed action is announced".
+
+#### BUILT 0.12.36: the gap fixes, part 2
+
+Gap 4's tools, the move tool, and the self-limits of owner answer 7
+(§9.5, December 7, 2026). Built to the §9.5 answers where they differ
+from this section.
+
+**What was built:**
+
+1. **The action tools.** Each is offered only in a hand card's window, to
+   its player, and only while its op would change something:
+   - `hand:endaction` (`ops.endAction`) and `hand:failaction`
+     (`ops.failAction`) while the innermost action is unresolved.
+     `failaction` isn't offered while a block attempt is open, because a
+     failed block attempt sends the action back to state A.
+   - `hand:unblocked` (`ops.continueActionAsUnblocked`) in
+     `action.afterResolution` of a blocked action.
+   - `hand:blockfails` (`ops.failBlockAttempt`) during an open block
+     attempt, once.
+2. **Cancel as played.** A timing tag, `asPlayed`, read from "Cancel a …
+   card as it is played" on an action modifier or reaction line. The
+   line is offered only in another card's `card.asPlayed` window, where
+   `hand:cancel` calls `ops.cancelPendingCard`. A cancel of an action
+   card, a political action, a master, a combat card or an event is
+   refused (Scry, Touch of Clarity).
+3. **The Edge, minions and cards in play.** `hand:edge:take` and
+   `hand:edge:burn`; `hand:torpor:<minion>` (`ops.sendToTorpor`);
+   `hand:burn:<minion>` (`ops.burnMinion`, so attached cards burn with
+   it); `hand:burncard:<card>` (`ops.burnPermanent`).
+4. **The move tool**, `hand:move:<card>:<zone>`, with a `HandZone` union.
+   The full pair table is the comment on `handToolOptions` in
+   `handplay.ts`. Every pair goes through an op or event the engine
+   already has, so each one already declares its sight in `EVENT_SIGHT`:
+   hand to ash heap or library (top or bottom), another hand's card at
+   random to its ash heap, a library search to hand or to the top
+   (shuffled with the seeded shuffle, p. 14), the top of a library to its
+   ash heap, the ash heap to hand, library or out of the game, a crypt
+   search or the top of a crypt to the uncontrolled region, and a crypt
+   or uncontrolled card out of the game. A pair with no path isn't
+   offered. A look at, or a show of, a hand goes through `CardsRevealed`.
+   A move out of a hand is masked by `CardBuried` for every seat but its
+   owner, which the tests check through `AliasBook`.
+5. **New `HandTool` values, no new event types.** `HandToolUsed` gains
+   `from`, `to`, `name`, `pile` and `random`, and `narrate.ts` gives each
+   tool its line. `botOptions` still leaves a bot only Done.
+6. **Refusals for effects no tool applies**, read last with the timing
+   sentences taken out: take control, counters on a minion, a
+   Discipline grant, a title change, into play, removing a minion from
+   the game, out of torpor (rescue), diablerie, moving a card between
+   minions, a blood hunt referendum, a further action, a non-combat card
+   that starts a combat, crypt and uncontrolled moves with no path, a
+   research area, a private look at a library, a reveal from a crypt,
+   and return to hand. Vulture's Buffet ("If this hunt is successful") is
+   refused as a hunt.
+7. **Self-limits (owner answer 7).** `handCardDef` reads "A vampire / A
+   Methuselah / You can play only one X …" and "Only one X can be played
+   …" into `HandCardDef.limits` (`HandLimit`: scope action, turn or
+   game; counted per table, seat or vampire; optionally one level or one
+   Discipline line). A limit naming another card, or a limit sentence
+   neither shape reads, refuses the card. Enforcement:
+   - Through the built rule where one spells the limit exactly:
+     `oncePerGameByName` for "once in a game" by the table (Fortschritt
+     Library, Great Symposium, Out of Control, Tajdid), and
+     `oncePerTurnPerVampire` (Fillip's) for "a vampire can play only one
+     X each turn" on an action modifier (Forced March).
+   - Through `withHandLimits` for the rest (Domain of Evernight,
+     Instantaneous Transformation, Dream World, Hide the Heart, Hive
+     Mind, Patronage, Siphon, Retribution). It is a query over the log,
+     like `oncePerGameByName`: `CardPlayed` events since the last
+     `TurnBegan`, since the action's `ActionAnnounced`, or ever, matched
+     by seat, minion, level and variant. `CardPlayed` now carries the
+     option's `variant`, so two lines at one level are told apart. A
+     spent limit drops the option with refusal code `limit`.
+   - p. 16: a cancelled action card doesn't count, because "they can
+     play the same action card again"; any other cancelled card "is still
+     considered played" and does.
+
+**Admissions:** 243 before, 176 after. 67 cards are newly refused, none
+newly admitted, and 4 are newly tagged `asPlayed` (False Resonance's
+basic line, I am Legion's [dai][obf] lines, Iron Heart and
+Pseudo-Blindness). The 13 cards with a self-limit stay admitted, now
+with their limits. The newly refused cards, by reason:
+
+| Reason | Cards |
+| --- | --- |
+| Take control of a minion or card | 13 |
+| Puts a card into play | 10 |
+| A non-combat card that starts a combat | 6 |
+| Moves a card between minions (Fleecing the Gaje, Nod, Rave, Redistribution, Sacrificial Lamb, Shadow of Taint) | 6 |
+| Out of torpor (Healing Touch, Root of Vitality, Sense Vitality, Warding the Beast) | 4 |
+| A minion to the uncontrolled region | 3 |
+| Counters on a minion | 3 |
+| A research area | 2 |
+| A title change | 2 |
+| A further action | 2 |
+| Back into a crypt | 2 |
+| A reveal from a crypt (Mesu Bedshet, Recruitment Exercise) | 2 |
+| A look at a library | 2 |
+| The card an action was announced with | 2 |
+| A cancel outside an action (Scry, Touch of Clarity) | 2 |
+| Removes a minion from the game (Chair of Hades) | 1 |
+| A Discipline grant (Gestalt) | 1 |
+| Advanced (Gift of Experience) | 1 |
+| Burns a vampire in an uncontrolled region (Might of the Camarilla) | 1 |
+| A blood hunt referendum (Veles' Hunt) | 1 |
+| A hunt (Vulture's Buffet) | 1 |
+
+**Found while building:**
+
+- **An engine defect, built cards too.** A not-block penalty
+  (Forced Awakening's) burned blood from a minion that had already left
+  play, and `BloodBurned` threw. The 100-seed hand fuzz found it (seed
+  63). `resolveActionInner` now emits it only when `findMinion` finds
+  the minion; a regression test fails without the fix.
+- **A card's playing minion can leave play before the card resolves**
+  (fuzz seed 39: a wake resolving for a minion burned in its as-played
+  window). The rulebook is silent; answer 1 covers actions only (p. 27).
+  Until the owner rules, `hand:burn` isn't offered for a minion whose
+  card is still being played; `hand:torpor` still is. **Owner question.**
+- **A hand card is in the ash heap during its own window** (p. 8), and its
+  replacement is already drawn (p. 7), so the move tool lists the card
+  itself. The tests assert it.
+- **The hand fuzz's standing seeds are now 8**, not 6: with the new
+  defs, seeds 1–6 no longer played the polling card. The fuzz now also
+  checks every limit from the log on its own and asserts that a `limit`
+  refusal was reached at least once.
+- **0.12.35's first "Not fixed" item, the self-limits, is fixed** (item 7).
+
+**Not fixed:**
+
+- Effects another player chooses (Celestial Harmony, Reinforcements,
+  Pandora's Whisper's draws for the others, the Malkavian games): the
+  card's player applies them by hand.
+- "Burn the Edge to …" as a cost isn't gated.
+- `hand:cancel` relies on the player for what the card names and for
+  refunds ("its cost is not paid").
+- Delayed and conditional later effects (The Art of Memory's "If the
+  action is successful", Reinforcements' "even if it fails") are applied
+  by hand when they happen.
+- Tajdid's Blood Curse rule: the card is played and limited, and its
+  lasting effect is the players' to honour.
+- No path exists for uncontrolled to crypt, minion to uncontrolled, hand
+  to out of the game, a private look at a library, or a crypt reveal, so
+  cards that need them are refused.
+- The uncontrolled-blood tool (`hand:blood:<uncontrolled card>:±1`) goes
+  beyond this section's table; it uses the existing blood events.
+
+### 9.5 Steps 4–7 plan, mapped (for owner review)
+
+Mapped from `engine.ts`, `compile.ts`, `handlers.ts`, `state.ts`,
+`wire.ts`, `src/ui/decks.ts`, `src/ui/cardinfo.ts`,
+`scripts/build-registry.mts` and the catalogue on December 6, 2026. The
+catalogue holds 239 unbuilt library cards with the Combat type, 97
+Equipment, 24 Retainer and 18 Event, and 1,469 unbuilt crypt cards, 65
+of them advanced.
+
+**Faults in §5, §6, §7, §9 and "The play count", each found in the
+code:**
+
+1. **§6 offers a hand combat card "at every combat decision".** Two
+   combat steps open only when someone can play in them.
+   `combat.damageResolution` is deck-gated: it asks a seat only when
+   `seatCouldPlayIn` finds a card for it, and a hand card that declares
+   no window is never in the index. So a hand prevention card can't be
+   played at the one step where damage is prevented.
+   `combat.beforeResolution` opens when any seat has an option there
+   (`openBeforeResolution`), so a hand card offered at every step would
+   open it twice a round, every round, the cost that step's recorded
+   deviation exists to avoid. And "its player picks the moment" lets a
+   card that prints "before range is determined" be played at the press
+   step, where the engine places nothing.
+2. **§6 opens the hand window "when strikes resolve … in place of
+   computing its damage".** `resolveStrikes` resolves both strikes in
+   one pass: it computes each with `strikeDamageOf`, sorts the pending
+   damage at the end, and moves to `damageResolution`. p. 30: "Strike
+   resolution occurs simultaneously, except for a few special cases". A
+   choice frame raised mid-pass would have to stop the pass and resume
+   it, which is a new combat step in all but name, the thing §8 says the
+   window avoids. And `pushPendingDamage` is a private engine method
+   that no `EngineOps` reaches.
+3. **§6's credits are "checked at build time".** They're checked now,
+   and every one exists: maneuver (`maneuverCredits`,
+   `ops.grantManeuverCreditTo`), press (`presses`,
+   `ops.grantCombatPressToMinion`), additional strike
+   (`additionalStrikes`, `ops.grantAdditionalStrikeTo(minion, count,
+   limited)`), strength for the round or the combat
+   (`strengthBonusRound` and `strengthBonus`, `ops.addRoundStrengthTo`
+   and `ops.addCombatStrengthTo`), prevention (`ops.preventDamage(play,
+   amount)` for a combatant's card, `ops.preventDamageFor(minion,
+   amount)` from outside), first strike (`ops.grantFirstStrike`), range
+   (`ops.setCombatRange`) and ending a combat
+   (`ops.endCombatFromOutside`, which still runs End of Round). Damage
+   and aggravated damage aren't credits: a strike's damage enters only
+   through `pushPendingDamage`, so they can't be window tools.
+4. **§5 and §7 say a crypt card's def "rides into the game with the
+   deck".** It doesn't. `DeckList.crypt` holds `{ id }` only, and
+   `makeVampire` reads every vampire through `importCryptCard(v.id)`,
+   which looks the id up in the registry and throws for any other. §9.1
+   found the same for library cards and built `DeckList.handCards`. A
+   vampire needs its own path.
+5. **§7 builds the def "from the catalogue: capacity, disciplines and
+   their levels, clan, sect, title and group".** `CryptCardDef` has no
+   sect or title field. `importCryptCard` parses both, plus `titleCity`
+   and `path`, from the first clause of the card text, and that parse is
+   what gives a title its votes and a city its title contest. The
+   catalogue keeps sect and title as separate fields and Discipline
+   levels in `levels`, so a def built from the catalogue and a vampire
+   built from the registry would read the same card two ways.
+6. **§7 marks "a vampire from a clan that isn't open".** The registry's
+   line isn't the clan. `widenedCrypt` admits a vampire only when its
+   clan's group is open AND it's whole, so an open clan's vampire with
+   an unbuilt ability isn't in the registry either. The line is "not in
+   the registry".
+7. **§7's `act:hand:<vampire>` breaks the option-id convention.** A
+   built crypt action is `act:<VampireName>:<cardId>:<what>:<actor>`
+   (Theo Bell, Nathaniel Bordruff), so `act:hand:` reads as a card named
+   "hand". A built crypt ability is `ability:<VampireName>:…` (Kalinda).
+8. **§7 leaves advanced vampires to "if merging works from the def
+   alone".** Merging doesn't exist: the engine has no merge transfer,
+   and no advanced vampire is in the registry (0 of 316 crypt cards).
+   The V5 rulebook, p. 6, says only that an advanced card "is a vampire
+   card in all respects, so it can be influenced in the normal manner".
+   The merge rule, 4 transfers and 1 pool, is in the VEKN online
+   rulebook, not in V5. That's owner question 6, not a build-time check.
+9. **`cryptSelfEntry` reads the shared registry.** A vampire's ability
+   entry is attached at the deal by `cryptSelfEntry` in `decks.ts`,
+   which reads the module's `registryHandlers`, not the per-game
+   registry from `registryFor`. A hand vampire's handler would exist and
+   its entry wouldn't.
+10. **§9 step 6 puts permanents in play "with no automatic rules".**
+    p. 20: "An equipment card is brought into play with an equip
+    action", and a retainer "with the employ retainer action". pp. 21–22
+    make both undirected at +1 stealth, and say a retainer "receives
+    blood counters from the blood bank to represent its life". So a hand
+    equipment card is an action with an actor, and a hand retainer has
+    life that combat damages. "No automatic rules" would deal a retainer
+    that can't be hurt and a weapon that can't strike.
+11. **"The play count" counts which vampires "were dealt".** On a shared
+    table, the host's browser holds every deck. Counting what was dealt
+    would record other players' crypts, which `results.ts` refuses on
+    principle: "A LABEL, never the list: what is in a deck is its
+    owner's business".
+
+**The corrected plan.** No new event type is needed in steps 4 to 7:
+each step reuses an event that already declares its sight
+(`HandToolUsed`, `PermanentEnteredPlay`, `VampireEnteredPlay`,
+`RetainerLifeBurned`). If the build finds it needs one, the new event
+declares its sight in `EVENT_SIGHT`, which won't compile until it does.
+
+#### Step 4: combat cards by hand
+
+1. **The window comes from the card.** Each combat mode gets
+   `combatWindow?`, one of the `combat.*` window ids. `handCardDef`
+   reads a printed timing clause first ("before range is determined"
+   gives `combat.beforeRange`, "at the end of the round" gives
+   `combat.endOfRound`). Otherwise it reads the shape the way
+   `combatWindowFor` maps built effects: a "Strike:" line or "additional
+   strike" gives `combat.chooseStrike`, "maneuver" gives `combat.range`,
+   "press" gives `combat.press`, "prevent" gives
+   `combat.damageResolution`, and a strength or damage bonus gives
+   `combat.beforeRange`. A rough count finds 36 of the 239 naming none
+   of these. They're refused (owner question 4).
+2. **One compile path.** `handSpecFor` builds `cardType: "combat"` with
+   one effect, `{ kind: "handCombat", window }`, and `combatWindowFor`
+   gets one case returning its window. That case makes
+   `deckGatedWindowsOf` index the hand card at `combat.damageResolution`
+   in the per-game registry, so the gated step opens for a seat that
+   could hold the card, by name, as for a built prevention card. The
+   rest is §1: cost, Discipline level, and "is this minion a combatant".
+3. **A strike by hand is chosen by hand, and resolved by the engine.** A
+   "Strike:" mode is played at `combat.chooseStrike` as the combatant's
+   strike (p. 30: "the acting minion first, then their opponent"). Its
+   hand window opens while the card's play frame is live and offers
+   strike tools: damage ±1, aggravated, ranged, first strike, dodge,
+   combat ends and steal blood ±1. **Done** calls
+   `ops.chooseCardStrike(play, params)`; `CardStrikeParams` already has
+   `damage`, `ranged`, `aggravated`, `firstStrike`, `dodge`,
+   `combatEnds` and `stealBlood`. `resolveStrikes` then resolves the
+   strike as it resolves a weapon's fixed-damage strike: `strikeDamageOf`,
+   p. 33's hand strike "at close range", p. 34's first strike order, the
+   dodge and the prevention step all run unchanged. **No new combat step
+   is added, so §8's "three places don't change" holds for this plan.**
+4. **Credit tools** in a combat card's window, each through the op in
+   fault 3: `hand:maneuver`, `hand:press`, `hand:strikes:+1`,
+   `hand:strength:+1:round` and `:combat`, `hand:prevent:+1` (only in
+   `combat.damageResolution`, and only while damage is pending on that
+   minion), `hand:firststrike`, `hand:range:close` and `:long` (only in
+   `combat.beforeRange`), and `hand:endcombat`. Damage outside a strike
+   ("inflict 1 damage") goes through
+   `ops.applyEnvironmentalDamage(minion, amount, aggravated)`. The
+   engine still decides whether a credit can be used.
+5. **Events.** Every tool logs `HandToolUsed`, which is public, and a
+   combat card is played face up. The new tools add values to
+   `HandTool` only, so `EVENT_SIGHT` gains no row.
+6. **A non-combat card that starts a combat** ("enter combat with a
+   ready minion") is the built rush shape (`hand-rush-design.md`). It's
+   admitted with step 4 as a rush, its target chosen at announcement
+   (p. 25), as part of owner question 4.
+
+Tests:
+
+- A hand strike that isn't ranged deals nothing at long range.
+- A first-strike hand strike resolves before a normal one.
+- A dodge against a hand strike cancels it.
+- A hand prevention card opens `combat.damageResolution` for its holder,
+  and not for a seat without one.
+- A card that prints "before range" isn't offered at the press step.
+- A combat card that names no window is refused, with a reason.
+- `CombatStep` keeps its members, so `settleCombat`, `combatDecision`
+  and `applyCombatPass` need no change.
+
+#### Step 5: unbuilt vampires
+
+1. **A def that rides with the deck.** `state.ts` gets `HandVampireDef`:
+   `id`, `name`, `clan`, `capacity`, `group`, `disciplines` (lowercase
+   codes to `"basic" | "superior"`, the shape `importCryptCard`
+   returns), `sect`, `title`, `titleCity?`, `path?`, `text` and
+   `image?`. `DeckList.handVampires?` carries one per id, and
+   `GameState.handPlay` gains `vampires`, keyed by KRCG id, beside
+   `cards`.
+2. **One parse.** The sect, title, city and path parse inside
+   `importCryptCard` becomes a pure `readCryptClause(cardText)`, called
+   by `importCryptCard` and by a new `handVampireDef(card)` in
+   `src/ui/handcards.ts`. One question asked in two places will drift.
+3. **The deal.** `makeVampire` takes a lookup that reads the registry
+   first and `state.handPlay.vampires` second, so a def never shadows a
+   registry vampire. `cryptSelfEntry` is handed the per-game registry
+   (fault 9).
+4. **The gate.** On an Any card table only, `importDeck` builds a
+   `HandVampireDef` for a crypt id the registry lacks, as it builds a
+   `HandCardDef` today. A Whole cards only table still reports and
+   refuses the vampire. The registry, `widenedCrypt`,
+   `config/crypt-groups.json` and `no-partial-cards.test.ts` don't
+   change, because nothing enters the registry. `buildTable` refuses a
+   bot seat whose deck has `handVampires`, as it does for `handCards`.
+   Refused: an advanced vampire until owner question 6 is answered, and
+   a Laibon one (the engine has no Laibon sect, as `widenedCrypt`'s
+   `excludeSects` already says).
+5. **Abilities.** `registryFor` adds one crypt handler per hand vampire,
+   under the vampire's own name. It offers
+   `ability:<Vampire>:<vampireId>:hand`, which opens the hand window for
+   its controller, latched once per window (§2), wherever a built crypt
+   `ability:` is offered. When the text prints an action ("+1 stealth
+   action", "Ⓓ"), it also offers
+   `act:<Vampire>:<vampireId>:hand:<vampireId>`, announced like a
+   hand-played action: printed stealth or a chosen seat, the vampire
+   locks, blocks run, and success opens the window. Each use logs
+   `HandToolUsed` with a new `HandTool` value, `"use"`.
+6. **Hidden information.** A vampire in a crypt or an uncontrolled
+   region is face down. `wireState` sends a viewer a vampire def only
+   when that vampire's name is already in what the viewer is sent, the
+   `handPlaySeenIn` rule. A peer needs the def for the screen only,
+   because the vampire's `MinionState` already carries its clan, sect,
+   title, capacity and Disciplines.
+
+Tests:
+
+- A hand vampire's title gives its votes, and its city contests a
+  built prince of the same city.
+- A peer is sent no def for a vampire in another seat's crypt or
+  uncontrolled region, and is sent it once the vampire is in play.
+- A Whole cards only table refuses the deck an Any card table deals.
+- A bot seat can't take the deck.
+- A vampire with no ability text gets no `ability:` or `act:` option,
+  and one with no printed action gets no `act:`.
+- A vampire whose id is in the registry is read from the registry.
+
+#### Step 6: permanents by hand
+
+1. **Equipment and retainers are actions** (fault 10): an equip or
+   employ action, undirected at +1 stealth (pp. 21–22). On success, the
+   card goes on the acting minion through `PermanentEnteredPlay`. A
+   retainer's life is read from its first line ("Retainer with 1 life",
+   "Ghoul with 1 life") into the def and passed as the event's `life`,
+   so combat damages it and it burns at 0. Allies stay out (§8).
+2. **Locations, events and masters that stay in play** enter through the
+   same event with `attachedTo: null`, from the master path or the built
+   `event` branch.
+3. **`hand:use`** on each hand permanent opens its window, latched once
+   per window (§2). A weapon offers a step 4 strike at
+   `combat.chooseStrike`, with the same strike tools.
+4. **The 58 cards step 3 refused as staying in play** come back through
+   this path, each checked against the gap 4 refusals.
+5. **The move tool** is already built by gap 4.
+
+Tests: a hand equipment card is played only as an action by a ready
+minion and goes on the actor; a hand retainer takes combat damage and
+burns at 0 life; `hand:use` is offered once per window and not again in
+the same window (the Shilmulo Tarot bug); a weapon's hand strike passes
+step 4's tests.
+
+#### Step 7: the play count
+
+1. **What's counted:** only what the browser's own view shows (fault
+   11): a `CardPlayed` whose name is in `state.handPlay.cards`, and a
+   `VampireEnteredPlay` for a hand vampire, both public, plus the
+   viewer's own deck. A peer counts from the wire state it's sent, so it
+   can't count more than it saw.
+2. **Where:** a new `src/ui/handcounts.ts`, with a pure
+   `handPlaysIn(state, viewer)` and guarded `loadHandCounts` and
+   `recordHandCounts` under `vtes-hand-play-counts`, called at game end
+   beside `recordResult` in `shell.ts`, as results are. The `vtes-`
+   prefix puts the key in backups, and `tests/ui/backup.test.ts`
+   enforces the prefix.
+3. **The Deck Builder:** `SortKey` gains `"handPlays"`, ranked through
+   `searchCards`'s existing `rank` callback, the path the norm sorts
+   use. It's offered only when the store holds a count. The count shows
+   beside the **Not in the player** badge, on unbuilt cards only.
+
+Tests: a peer's count never includes a card another seat never
+revealed; a built card has no count; the sort is absent with an empty
+store.
+
+#### Owner questions
+
+Only what the rules and the code can't settle:
+
+1. **The actor leaves play before its action resolves** (gap 5). p. 27:
+   "If the action is successful (all block attempts were unsuccessful),
+   then the cost of the action is paid and the effects of the successful
+   action take place." Nothing covers an actor who is gone. Keep the
+   engine's answer (successful, pool cost paid, blood cost not, a bleed
+   worth 0, no Edge) as one rule for built and hand actions?
+   **Recommended: yes.**
+2. **Starting stealth from the printed line** (gap 1). p. 24: "Unless
+   otherwise noted on the card, these actions are at 0 stealth." Read
+   "+N stealth action" into the def as part of the card's outside, like
+   its cost, and withdraw §9.2 finding 2? **Recommended: yes.** It's
+   what p. 24 says, and the stealth tool can't do it.
+3. **Printed timing read into the def, and an unknown timing sentence
+   refused** (gap 1). This reads more of the card than §0's "outside",
+   but each tag maps to a rule the engine already enforces for built
+   cards. **Recommended: yes.**
+4. **Combat timing from the printed shape** (step 4), in place of §6's
+   "the player picks the moment", with a combat card that names no
+   window refused (36 of 239), and "enter combat with" played as a
+   rush. **Recommended: yes.**
+5. **Lasting effects that loosen an engine gate** (gap 4, steps 5 and
+   6). A card that tightens ("cannot block", "−1 intercept") can be
+   honoured by the table, because a player can always decline a move
+   the engine offers. A card that loosens ("can block even if locked",
+   "+1 hand size", "cannot be blocked") can't be, because the engine
+   never offers the move. Refuse library cards that print a loosening
+   effect? **Recommended: yes for library cards, since a deck can swap
+   the card. For vampires, deal them and name the clause on the card as
+   one the table can't play, since you chose "any vampire".**
+6. **Advanced vampires** (step 5). The V5 rulebook, p. 6: "The advanced
+   card is a vampire card in all respects, so it can be influenced in
+   the normal manner." It has no merge rule, and the engine has no
+   merge. Deal advanced vampires as plain vampires, with no merge
+   offered and their merged text never applying, or refuse them?
+   **Recommended: deal them as plain vampires, which follows the V5
+   rulebook as written.**
+
+**Answered December 6, 2026:**
+
+1. **Not as recommended: the action FAILS.** An action whose acting
+   minion has left play by resolution is unsuccessful, and no effect
+   takes place. A cost already paid before the minion left stays paid;
+   nothing is refunded. This is one rule for built and hand actions, so
+   it changes built cards too. It doesn't touch the [ANK 20220218]
+   fizzle, whose actor is still in play (it only left torpor).
+2. **As recommended:** starting stealth comes from the printed "+N
+   stealth action", 0 otherwise (p. 24); §9.2 finding 2 is withdrawn.
+3. **As recommended:** printed timing is read into the def and enforced
+   through the built rules; an unknown timing sentence is refused.
+4. **As recommended:** a combat card's window comes from its printed
+   shape; one that names none is refused; "enter combat with" is a rush.
+5. **Re-asked after a survey, then: read and enforce, refuse the rest.**
+   (The first answer, "refuse vampires too", was not what the owner
+   meant.) The survey (regex over the text, so counts are approximate):
+   of the 367 dealable library cards, 9 loosen a gate — hand size 3,
+   doesn't lock 2, plays as though 2, ignores a requirement 2; of the
+   1,449 unbuilt vampires, 68 do — +1 hand size 43, plays as though 12,
+   +1 master phase action 5, +1 transfer 4, doesn't lock 4, and three
+   one-offs (Helena blocking while locked, Anneke blocking for other
+   Methuselahs, Darius Styx ignoring a requirement). A clause that
+   matches a rule the engine already has for built cards (the hand-size
+   static, `asThoughGrants`, the master-action and transfer grants, the
+   doesn't-lock rule, pay-to-unlock) is read into the def and ENFORCED
+   by the engine, as stealth and timing are. A card whose clause has no
+   such rule is refused, library or crypt.
+   **And a restriction on an OPPONENT** ("cannot be blocked", "minions
+   cannot block this vampire": 23 library cards, 5 vampires) is read into
+   the def and enforced through the engine's existing block bars where
+   one fits, so a bot is bound as a person is; a card with no matching
+   bar is refused. Which bars exist is checked first, at build time.
+6. **As recommended:** advanced vampires are dealt as plain vampires,
+   with no merge.
+7. **Self-limits (asked December 7, 2026, after 0.12.35):** the 14 hand
+   cards that limit their own plays ("only one X each turn", once per
+   game) have those limits ENFORCED through the rules built cards use
+   (`oncePerAction`, `oncePerUnlockPhase` and the like), not refused.
+8. **A card whose playing minion leaves play before it resolves (owner,
+   December 7, 2026):** the same as answer 1, for EVERY card, not only
+   actions. The card fails and has no effect; a cost already paid stays
+   paid. Built and hand cards alike.
+9. **p. 16, confirmed (December 7, 2026):** a cancelled ACTION card "can
+   be played again", so it doesn't spend its own limit; any other
+   cancelled card "is still considered played" and does.
 
 ### The play count
 

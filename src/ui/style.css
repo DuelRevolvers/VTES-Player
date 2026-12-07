@@ -47,6 +47,12 @@ body {
   display: flex; flex-direction: column; gap: 2px; align-items: flex-start;
 }
 .tline { font-size: 12px; color: var(--dim); }
+/* The table kind, when it isn't Whole cards only (hand-play-design §3). */
+.top .tablekind {
+  font-size: 11px; color: var(--gold); border: 1px solid var(--gold);
+  border-radius: 9px; padding: 1px 8px; white-space: nowrap;
+}
+label.tablekind { display: block; cursor: pointer; }
 .tline .yourturn { color: var(--gold); margin-left: 4px; }
 
 /* One row of step cells: the phase bar and the stage's step trackers
@@ -572,6 +578,8 @@ button.opt.declareBlock.wouldfail { border-color: var(--line); color: var(--dim)
   border-radius: 6px; padding: 6px; box-shadow: 0 8px 32px rgba(0, 0, 0, .7);
 }
 .zoom img { width: 100%; display: block; border-radius: 4px; }
+/* A hand card saved with no scan zooms as text alone (hand-play §9). */
+.zoom img[hidden] { display: none; }
 /* THE NAME FADES (owner request). It replaces the browser's own tooltip,
    which sat over the table for as long as the pointer rested on a card —
    on a board made entirely of cards, that is a name permanently in the
@@ -688,6 +696,16 @@ button.opt.declareBlock.wouldfail { border-color: var(--line); color: var(--dim)
 }
 /* An unplayable card stays visible but clearly out of reach. */
 .handslot.unplayable .scanwrap { filter: grayscale(.7) brightness(.62); }
+/* Clicked open, it says why, in a note where the play menu would be. */
+.handslot.noted .scanwrap { border-color: var(--dim); }
+.refusalnote {
+  position: absolute; bottom: 100%; left: 50%; transform: translateX(-50%);
+  margin-bottom: 10px; z-index: 20;
+  background: var(--panel); border: 1px solid var(--dim);
+  border-radius: 5px; padding: 6px 9px; width: max-content; max-width: 240px;
+  white-space: normal; line-height: 1.35; font-size: 12px; text-align: left;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, .75);
+}
 
 .playdot {
   position: absolute; right: -5px; top: -5px; z-index: 3;

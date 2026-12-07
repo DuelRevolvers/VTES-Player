@@ -100,5 +100,16 @@ describe("an ally that burns its last life to play a card", () => {
 
     expect(engine.state.seats.flatMap((s) => s.minions).some((m) => m.id === "A1")).toBe(false);
     walkOut(engine);
+    // OWNER RULING (December 6, 2026; docs/hand-play-design.md §9.5,
+    // answer 1): an action whose acting minion has left play by resolution
+    // FAILS, with no effect. Until 0.12.35 this bleed resolved as
+    // successful, worth 0. Seeds of Terror's blood, paid as it was played,
+    // stays paid: nothing is refunded.
+    const log = engine.state.eventLog;
+    const resolved = log.find((e) => e.type === "ActionResolved");
+    expect(resolved).toEqual({ type: "ActionResolved", actionId: "action-1", success: false });
+    const before = log.slice(0, log.indexOf(resolved!));
+    expect(before.some((e) => e.type === "EdgeTaken" || (e.type === "PoolBurned" && e.seat === "Bob"))).toBe(false);
+    expect(before.some((e) => e.type === "BloodBurned" && e.minion === "A1")).toBe(true);
   });
 });

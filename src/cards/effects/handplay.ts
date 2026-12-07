@@ -1,0 +1,1196 @@
+/**
+ * Cards played by hand on an Any card table (docs/hand-play-design.md §2,
+ * §9.2).
+ *
+ * The engine enforces a hand card's TYPE, cost, Disciplines and
+ * requirements exactly as it does a built card's, because each def is
+ * compiled into an ordinary `CardSpec` by its type and run through the
+ * same `compileSpec`. Only the card's EFFECT is left to its player: when
+ * it is due, the player gets a hand window, a choice frame whose options
+ * are the tools of §2, each an event, until Done.
+ *
+ * The defs are per game (they travel in the setup and sit on
+ * `GameState.handPlay`), so the registry is too: `registryFor` returns the
+ * shared registry plus one handler per def, in a NEW object, and never
+ * writes to the shared one.
+ */
+
+import type {
+  ActionFrame,
+  BlockAttemptFrame,
+  CardHandler,
+  CardPlayFrame,
+  ChoiceFrame,
+  EngineOps,
+  GameState,
+  HandCardDef,
+  HandLimit,
+  HandlerRegistry,
+  HandRestriction,
+  HandTiming,
+  HandTool,
+  HandZone,
+  LegalOption,
+  Sect,
+  SeatId,
+  VampireTitle,
+} from "../../engine/index.ts";
+import { TITLE_SECT, capacityOf, currentBleed, findMinion, isReady } from "../../engine/index.ts";
+import { backfillCentralQueries } from "./cards.ts";
+import {
+  HAND_WINDOW_KEY,
+  compileSpec,
+  hasLimitedBleedIncrease,
+  interceptNeeded,
+  raiseHandWindow,
+  refuse,
+  stealthNeeded,
+} from "./compile.ts";
+import type { CardMode, CardSpec, EffectPrimitive, UsabilityRule } from "./spec.ts";
+
+// ---------------------------------------------------------------------------
+// The spec, by type
+// ---------------------------------------------------------------------------
+
+const SECTS: Record<string, Sect> = {
+  Camarilla: "camarilla",
+  Anarch: "anarch",
+  Sabbat: "sabbat",
+  Independent: "independent",
+};
+
+const ALL_TITLES = Object.keys(TITLE_SECT) as VampireTitle[];
+
+/** The tag a Black Hand vampire's crypt spec carries (cards.ts, wave 130). */
+export const BLACK_HAND_TAG = "blackHand";
+
+/** "Master: trifle." / "Master: unique trifle." (p. 10). */
+const TRIFLE = /^Master: (?:unique )?trifle/i;
+
+type HandMode = HandCardDef["modes"][number];
+
+function cardTypeOf(def: HandCardDef): CardSpec["cardType"] {
+  const t = new Set(def.types);
+  if (t.size === 2 && t.has("Action Modifier") && t.has("Reaction")) return "modifierOrReaction";
+  if (t.size === 1) {
+    if (t.has("Action")) return "action";
+    if (t.has("Action Modifier")) return "actionModifier";
+    if (t.has("Reaction")) return "reaction";
+    if (t.has("Political Action")) return "politicalAction";
+    if (t.has("Master")) return "master";
+  }
+  // `handCardDef` refuses every other type line, so a def carrying one was
+  // never dealt by the setup this engine was built from.
+  throw new Error(`${def.name}: ${def.types.join("/")} cards can't be played by hand`);
+}
+
+/** "[ani][obf]" needs both (p. 7); no icon needs nothing. */
+function disciplineOf(codes: string[]): CardMode["discipline"] {
+  if (codes.length === 0) return null;
+  if (codes.length === 1) return codes[0]!;
+  return { all: [...codes] };
+}
+
+/**
+ * What the engine does for an ACTION, before the player's window: the
+ * action's shape (p. 22, p. 25). A bleed is a bleed at the prey, whose
+ * window opens BEFORE the pool is burned so the bleed tool can change the
+ * amount (owner's answer (a), §9.2) — or at the seat chosen, when the line
+ * says "any Methuselah" or "your predator or prey" (§9.4 gap 3). A
+ * directed action names the Methuselah it is aimed at, who alone may
+ * block. Its starting stealth is the printed "+N stealth action", and 0
+ * when it prints none, directed or not (p. 24: "Unless otherwise noted on
+ * the card, these actions are at 0 stealth"; owner answer 2, December 6,
+ * 2026). Until 0.12.35 an undirected mode got a blanket +1, read from the
+ * basic actions of pp. 21–22.
+ */
+function actionEffects(mode: HandMode): EffectPrimitive[] {
+  const stealth: EffectPrimitive[] =
+    mode.stealth !== undefined && mode.stealth > 0 ? [{ kind: "actionStealth", amount: mode.stealth }] : [];
+  if (mode.bleed) {
+    const aim: EffectPrimitive[] =
+      mode.bleedAt === "any"
+        ? [{ kind: "actionTargetSeat" }]
+        : mode.bleedAt === "predatorOrPrey"
+          ? [{ kind: "actionTargetSeat", seats: "predatorOrPrey" }]
+          : [];
+    return [{ kind: "actionBleed", bonus: 0 }, ...aim, ...stealth, { kind: "handWindow", beforeBurn: true }];
+  }
+  if (mode.directed) return [{ kind: "actionTargetSeat" }, ...stealth, { kind: "handWindow" }];
+  return [...stealth, { kind: "handWindow" }];
+}
+
+/**
+ * Each printed timing tag, as the built rules that say the same thing
+ * (docs/hand-play-design.md §9.4 gaps 1 and 2; owner answer 3). A
+ * `Record`, so a new tag is a compile error until it is mapped — the
+ * `referendumPolarity` pattern. `polling` puts the mode's window in the
+ * polling step of a referendum instead of an action's windows; `asPlayed`
+ * in another card's as-played window, where the cancel tool reaches that
+ * card (§9.4 gap 4).
+ */
+export const HAND_TIMING_RULES: Record<
+  HandTiming,
+  { rules: readonly UsabilityRule[]; polling?: true; asPlayed?: true }
+> = {
+  duringBleed: { rules: ["onlyDuringBleed"] },
+  asAnnounced: { rules: ["onlyAsAnnounced"] },
+  polling: { rules: [], polling: true },
+  beforeVotesCast: { rules: ["beforeVotesCast"], polling: true },
+  alsoByLocked: { rules: ["alsoByLockedMinion"] },
+  byLocked: { rules: ["byLockedMinion"] },
+  afterSuccessfulAction: { rules: ["afterResolutionByActor", "ifActionSucceeded"] },
+  afterSuccessfulBleed: { rules: ["afterResolutionByActor", "ifBleedSucceeded"] },
+  afterAction: { rules: ["afterResolutionByActor"] },
+  afterBledYou: { rules: ["afterResolutionByTarget", "ifBleedSucceeded"] },
+  directedAtYou: { rules: ["actionDirectedAtYou"] },
+  bleedingYou: { rules: ["bleedTargetsYou"] },
+  duringBlockAttempt: { rules: ["duringBlockAttempt"] },
+  byBlockingMinion: { rules: ["byBlockingMinion"] },
+  byOther: { rules: ["byOtherVampire"] },
+  byOtherUnlocked: { rules: ["byOtherUnlockedVampire"] },
+  asPlayed: { rules: [], asPlayed: true },
+};
+
+function rulesOf(tags: readonly HandTiming[] | undefined): UsabilityRule[] {
+  const out: UsabilityRule[] = [];
+  for (const t of tags ?? []) for (const r of HAND_TIMING_RULES[t].rules) if (!out.includes(r)) out.push(r);
+  return out;
+}
+
+const polls = (tags: readonly HandTiming[] | undefined): boolean =>
+  (tags ?? []).some((t) => HAND_TIMING_RULES[t].polling === true);
+
+const cancelsAsPlayed = (tags: readonly HandTiming[] | undefined): boolean =>
+  (tags ?? []).some((t) => HAND_TIMING_RULES[t].asPlayed === true);
+
+/** The engine half of a restriction on an opponent (owner answer 5): the
+ *  built bars, put before the window so they bind every seat, bots too. */
+const RESTRICTION_EFFECTS: Record<HandRestriction, EffectPrimitive> = {
+  chosenYoungerCannotBlock: { kind: "blockRestriction", who: "chosen", chosenScope: "younger" },
+  chosenNoReactions: { kind: "noReactionsFromChosen" },
+};
+
+/** The spec a def compiles to. Pure: the same def gives the same spec. */
+export function handSpecFor(def: HandCardDef): CardSpec {
+  const cardType = cardTypeOf(def);
+  // Two modes at one level ("[aus] … [dom] …") need a variant to tell them
+  // apart in the option id; the Disciplines name it.
+  const repeats = new Set(def.modes.map((m) => m.level)).size < def.modes.length;
+  const used = new Set<string>();
+  const variantOf = (stem: string): string => {
+    let v = stem;
+    for (let i = 2; used.has(v); i++) v = `${stem}${i}`;
+    used.add(v);
+    return v;
+  };
+  const modes: CardMode[] = [];
+  for (const m of def.modes) {
+    const discs = m.disciplines.join("+") || "any";
+    // A card's timing applies to every line; a line's to itself (§9.4).
+    const polling = polls(def.timing) || polls(m.timing);
+    const asPlayed = cancelsAsPlayed(def.timing) || cancelsAsPlayed(m.timing);
+    const bars = (m.restrictions ?? []).map((r) => RESTRICTION_EFFECTS[r]);
+    const effects: EffectPrimitive[] =
+      cardType === "action"
+        ? actionEffects(m)
+        : [
+            ...bars,
+            {
+              kind: "handWindow",
+              ...(polling ? { polling: true as const } : {}),
+              ...(asPlayed ? { asPlayed: true as const } : {}),
+            },
+          ];
+    const usable = rulesOf(m.timing);
+    const base = {
+      level: m.level,
+      discipline: disciplineOf(m.disciplines),
+      ...(usable.length > 0 ? { usable } : {}),
+    };
+    if (cardType === "modifierOrReaction") {
+      // Each printed mode either way: by the acting minion as a modifier,
+      // by another Methuselah's minion as a reaction (p. 12) — or the one
+      // way its line is marked, "[ACTION MODIFIER]" or "[REACTION]".
+      for (const role of m.role ? [m.role] : (["modifier", "reaction"] as const)) {
+        const variant = variantOf(repeats ? `${role}-${discs}` : role);
+        modes.push({ ...base, role, variant, effects: [...effects] });
+      }
+      continue;
+    }
+    modes.push({ ...base, ...(repeats ? { variant: variantOf(discs) } : {}), effects });
+  }
+
+  const sects = def.requiresSects.map((s) => SECTS[s]).filter((s): s is Sect => s !== undefined);
+  const titles = def.requiresTitles.filter((t): t is VampireTitle => t in TITLE_SECT);
+  const requirements: Partial<CardSpec> =
+    cardType === "master"
+      ? // A master's "Requires a ready …" is a condition on its Methuselah:
+        // a ready vampire they control must meet it, one vampire all of it.
+        // `handCardDef` refuses the clauses `controllerRefusal` can't ask.
+        {
+          ...(def.requiresClans.length > 0 ? { requiresControlledClan: [...def.requiresClans] } : {}),
+          ...(sects.length > 0 ? { requiresControlledSect: sects } : {}),
+          ...(titles.length > 0
+            ? { requiresControlledTitle: titles }
+            : def.requiresTitled
+              ? { requiresControlledTitle: [...ALL_TITLES] }
+              : {}),
+          // "…capacity N or more" is "above N − 1".
+          ...(def.requiresCapacity !== undefined
+            ? { requiresControlledCapacityAbove: def.requiresCapacity - 1 }
+            : {}),
+        }
+      : // Everything else: the minion playing it (p. 10).
+        {
+          ...(def.requiresClans.length > 0 ? { requiresClan: [...def.requiresClans] } : {}),
+          ...(sects.length > 0 ? { requiresSect: sects } : {}),
+          ...(titles.length > 0 ? { requiresTitle: titles } : {}),
+          ...(def.requiresTitled ? { requiresTitled: true } : {}),
+          ...(def.requiresVampire ? { requiresVampire: true } : {}),
+          ...(def.requiresNonSterile ? { requiresNonSterile: true } : {}),
+          ...(def.requiresCapacity !== undefined ? { requiresCapacity: def.requiresCapacity } : {}),
+          ...(def.requiresMaxCapacity !== undefined ? { requiresMaxCapacity: def.requiresMaxCapacity } : {}),
+          // Black Hand rides on the vampire's own crypt entry, which is an
+          // attached entry like any other (Mosfair, Selena).
+          ...(def.requiresBlackHand ? { requiresAttachedTag: [BLACK_HAND_TAG] } : {}),
+        };
+
+  return {
+    // Not a KRCG id the registry holds: a hand card has no entry there,
+    // and nothing compiles or looks one up by it.
+    krcgId: 0,
+    name: def.name,
+    cardType,
+    bloodCost: cardType === "master" ? 0 : def.bloodCost,
+    ...(def.poolCost > 0 ? { poolCost: def.poolCost } : {}),
+    ...(cardType === "master" && TRIFLE.test(def.text) ? { trifle: true } : {}),
+    // The terms are the player's, so the bots' vote scorer reads the
+    // referendum as one it cannot price (ai-vote-scoring-design.md §5.1).
+    ...(cardType === "politicalAction" ? { referendumEffect: "other" as const } : {}),
+    ...requirements,
+    // A printed self-limit the built rules already spell rides on the
+    // built flag (owner answer 7, §9.5); the rest go to `withHandLimits`.
+    ...((def.limits ?? []).some((l) => builtLimit(cardType, l) === "oncePerGameByName")
+      ? { oncePerGameByName: true }
+      : {}),
+    ...((def.limits ?? []).some((l) => builtLimit(cardType, l) === "oncePerTurnPerVampire")
+      ? { oncePerTurnPerVampire: true }
+      : {}),
+    usable: rulesOf(def.timing),
+    modes,
+  };
+}
+
+// ---------------------------------------------------------------------------
+// Self-limits (owner answer 7, §9.5): "only one X each turn" and the like
+// ---------------------------------------------------------------------------
+
+/**
+ * The built rule a limit IS, when one spells it exactly:
+ * - "Only one X can be played in a game" (Political Stranglehold's
+ *   `oncePerGameByName`, a query over the log the engine's one hand
+ *   enumerator asks), for every card type.
+ * - "A vampire can play only one X each turn" (Fillip's
+ *   `oncePerTurnPerVampire`, read off `playedSinceUnlock`), for an ACTION
+ *   MODIFIER only: it is played on its own controller's turn, so "since
+ *   the unlock phase" and "this turn" are the same span. A reaction is
+ *   played on other turns too, where they are not.
+ * Anything narrower (a level, a Discipline line, a seat) has no built rule
+ * and is enforced by `withHandLimits`.
+ */
+function builtLimit(
+  cardType: CardSpec["cardType"],
+  l: HandLimit,
+): "oncePerGameByName" | "oncePerTurnPerVampire" | null {
+  if (l.level !== undefined || l.disciplines !== undefined) return null;
+  if (l.scope === "game" && l.per === "table") return "oncePerGameByName";
+  if (l.scope === "turn" && l.per === "vampire" && cardType === "actionModifier") return "oncePerTurnPerVampire";
+  return null;
+}
+
+const modeKeyOf = (level: string | null, variant: string | undefined): string => `${level ?? ""}|${variant ?? ""}`;
+
+/**
+ * The modes (level and variant, as `CardPlayed` records them) a limit
+ * names, or null when it names the whole card. Walks the def's lines and
+ * the spec's modes together: `handSpecFor` makes one mode per line, or one
+ * per role for a card that is either a modifier or a reaction.
+ */
+function limitedModeKeys(def: HandCardDef, l: HandLimit): Set<string> | null {
+  if (l.level === undefined && l.disciplines === undefined) return null;
+  const spec = handSpecFor(def);
+  const keys = new Set<string>();
+  let i = 0;
+  for (const m of def.modes) {
+    const n = spec.cardType === "modifierOrReaction" ? (m.role ? 1 : 2) : 1;
+    const named =
+      (l.level === undefined || m.level === l.level) &&
+      (l.disciplines === undefined || l.disciplines.some((d) => m.disciplines.includes(d)));
+    for (let k = 0; k < n; k++) {
+      const sm = spec.modes[i++];
+      if (named && sm) keys.add(modeKeyOf(sm.level, sm.variant));
+    }
+  }
+  return keys;
+}
+
+/** Has this limit already been spent for an option by `minion`? A query
+ *  over the log, like `oncePerGameByName`: nothing to reset or serialize. */
+function limitReached(
+  state: GameState,
+  ctx: { seat: SeatId; action: ActionFrame | null },
+  def: HandCardDef,
+  l: HandLimit,
+  keys: Set<string> | null,
+  minion: string | null,
+): boolean {
+  const log = state.eventLog;
+  let from = 0;
+  if (l.scope === "turn") {
+    for (let i = log.length - 1; i >= 0; i--) {
+      if (log[i]?.type === "TurnBegan") {
+        from = i;
+        break;
+      }
+    }
+  } else if (l.scope === "action") {
+    if (!ctx.action) return false;
+    from = log.length;
+    for (let i = log.length - 1; i >= 0; i--) {
+      const ev = log[i];
+      if (ev?.type === "ActionAnnounced" && ev.actionId === ctx.action.actionId) {
+        from = i;
+        break;
+      }
+    }
+  }
+  // p. 16: "If an action card is cancelled … they can play the same action
+  // card again." Any other cancelled card "is still considered played".
+  const canceled = new Set<string>();
+  if (cardTypeOf(def) === "action") {
+    for (let i = from; i < log.length; i++) {
+      const ev = log[i];
+      if (ev?.type === "CardCanceled") canceled.add(ev.cardId);
+    }
+  }
+  for (let i = from; i < log.length; i++) {
+    const ev = log[i];
+    if (ev?.type !== "CardPlayed" || ev.name !== def.name) continue;
+    if (canceled.has(ev.cardId)) continue;
+    if (l.per === "seat" && ev.seat !== ctx.seat) continue;
+    if (l.per === "vampire" && ev.minion !== minion) continue;
+    if (keys !== null && !keys.has(modeKeyOf(ev.mode, ev.variant))) continue;
+    return true;
+  }
+  return false;
+}
+
+function limitDetail(l: HandLimit): string {
+  const scope = l.scope === "action" ? "each action" : l.scope === "turn" ? "each turn" : "per game";
+  const per = l.per === "vampire" ? " per vampire" : l.per === "seat" ? " per Methuselah" : "";
+  const at =
+    l.level === "superior" ? " at superior" : l.disciplines !== undefined ? ` at [${l.disciplines.join("/")}]` : "";
+  return `once ${scope}${per}${at}`;
+}
+
+/** Enforces the limits no built rule spells: a play whose limit is spent
+ *  is not offered, and the refusal says why (code `limit`). */
+function withHandLimits(def: HandCardDef, h: CardHandler): CardHandler {
+  const type = cardTypeOf(def);
+  const limits = (def.limits ?? []).filter((l) => builtLimit(type, l) === null);
+  if (limits.length === 0) return h;
+  const keys = limits.map((l) => limitedModeKeys(def, l));
+  const options = h.options;
+  h.options = (card, ctx) =>
+    options(card, ctx).filter((o) => {
+      if (o.kind !== "playCard") return true;
+      for (let i = 0; i < limits.length; i++) {
+        const l = limits[i];
+        const k = keys[i] ?? null;
+        if (!l) continue;
+        if (k !== null && !k.has(modeKeyOf(o.mode, o.params["variant"]))) continue;
+        if (limitReached(ctx.state, ctx, def, l, k, o.minion)) {
+          refuse(ctx, "limit", limitDetail(l));
+          return false;
+        }
+      }
+      return true;
+    });
+  return h;
+}
+
+// ---------------------------------------------------------------------------
+// The hand window's tools (§2)
+// ---------------------------------------------------------------------------
+
+/** The action the window was opened in, while it is still on the stack. */
+function windowAction(state: GameState, frame: ChoiceFrame) {
+  const id = frame.params["actionId"];
+  if (!id) return null;
+  const af = state.frames.find((f) => f.kind === "action" && f.actionId === id);
+  return af?.kind === "action" ? af : null;
+}
+
+/** Stealth and intercept matter only while a block can still be declared. */
+function blockOpen(af: ActionFrame): boolean {
+  return af.resolvedSuccess === undefined && (af.step === "announce" || af.step === "A" || af.step === "B");
+}
+
+/** The bleed amount matters until it is burned: through state C, or in the
+ *  window a bleed opens just before its burn — which a blocked bleed
+ *  continued as if unblocked reaches after its failed resolution. */
+function bleedOpen(af: ActionFrame, frame: ChoiceFrame): boolean {
+  if (af.actionKind !== "bleed") return false;
+  if (frame.params["beforeBurn"] === "1") return true;
+  return af.resolvedSuccess === undefined && (blockOpen(af) || af.step === "C");
+}
+
+/** The innermost action on the stack: the one `ops.endAction`,
+ *  `ops.failAction`, `ops.failBlockAttempt` and
+ *  `ops.continueActionAsUnblocked` act on. */
+function innermostAction(state: GameState): ActionFrame | null {
+  for (let i = state.frames.length - 1; i >= 0; i--) {
+    const f = state.frames[i]!;
+    if (f.kind === "action") return f;
+  }
+  return null;
+}
+
+/** The window's action, while it is also the one those ops reach, so a
+ *  tool can never end or fail some other action than the card's. */
+function reachableAction(state: GameState, frame: ChoiceFrame): ActionFrame | null {
+  const af = windowAction(state, frame);
+  return af !== null && innermostAction(state) === af ? af : null;
+}
+
+/** p. 27: not resolved yet — announced, open to blocks, or past them and
+ *  about to succeed (state C, where a bleed's before-burn window opens). */
+function unresolved(af: ActionFrame): boolean {
+  return (
+    af.resolvedSuccess === undefined &&
+    (af.step === "announce" || af.step === "A" || af.step === "B" || af.step === "C")
+  );
+}
+
+/** The play of the card the window may cancel (`pending`): the frame right
+ *  under the window, while that card is still being played and is not
+ *  cancelled yet. Gone once its play resolves, so the tool is too. */
+function pendingPlay(state: GameState, frame: ChoiceFrame): CardPlayFrame | null {
+  const id = frame.params["pending"];
+  if (id === undefined) return null;
+  const at = state.frames.lastIndexOf(frame);
+  const below = state.frames[(at >= 0 ? at : state.frames.length - 1) - 1];
+  return below?.kind === "cardPlay" && below.card.id === id && !below.canceled ? below : null;
+}
+
+/** The name of a card in play: a seat's, or on a minion. */
+function inPlayEntryName(state: GameState, id: string): string | undefined {
+  for (const s of state.seats) {
+    const p =
+      s.permanents.find((x) => x.card.id === id) ?? s.minions.flatMap((m) => m.attached).find((x) => x.card.id === id);
+    if (p) return p.card.name;
+  }
+  return undefined;
+}
+
+/** Each distinct name in a pile, sorted: what its owner may know of a
+ *  face-down pile is its composition, never its order (`redactFor`'s
+ *  `ownPiles`), so a search is offered by name and never by place. */
+const namesIn = (cards: ReadonlyArray<{ name: string }>): string[] =>
+  [...new Set(cards.map((c) => c.name))].sort((a, b) => a.localeCompare(b));
+
+const sign = (d: number): string => (d > 0 ? `+${d}` : `${d}`);
+
+/**
+ * Every tool the window offers now. Done is FIRST: a walker that answers
+ * in offered order closes the window instead of pumping a tool forever.
+ * Each bound is the rulebook's or the reducer's, so a tool never offers a
+ * move that would change nothing (docs/futile-options-design.md): no
+ * blood past a vampire's capacity (p. 11), nothing below zero.
+ */
+export function handToolOptions(frame: ChoiceFrame, state: GameState): LegalOption[] {
+  const me = state.seats.find((s) => s.id === frame.seat);
+  // An ousted player has no window: a mandatory frame with no options is
+  // popped, so the effect simply ends.
+  if (!me || me.ousted) return [];
+  const out: LegalOption[] = [];
+  const opt = (answer: string, label: string, params: Record<string, string>): void => {
+    out.push({
+      id: `choice:${frame.cardName}:${frame.cardId}:${HAND_WINDOW_KEY}:${answer}`,
+      kind: "answerChoice",
+      label: `${frame.cardName} by hand: ${label}`,
+      params,
+    });
+  };
+  const tool = (t: HandTool, target: string | null, delta: number | null): Record<string, string> => ({
+    tool: t,
+    ...(target !== null ? { target } : {}),
+    ...(delta !== null ? { delta: String(delta) } : {}),
+  });
+  opt("done", "done", { tool: "done" });
+
+  const standing = state.seats.filter((s) => !s.ousted);
+  // A minion whose card is still being played (its as-played window is
+  // open). What that card does once its player has left play is in no rule
+  // (the rulebook is silent; the owner's actor-gone ruling covers ACTIONS
+  // only, §9.5 answer 1), so the burn tool isn't offered for it.
+  const playingACard = new Set(
+    state.frames.flatMap((f) => (f.kind === "cardPlay" && !f.canceled && f.minion !== null ? [f.minion] : [])),
+  );
+  for (const s of standing) {
+    opt(`pool:${s.id}:+1`, `+1 pool to ${s.id}`, tool("pool", s.id, 1));
+    if (s.pool > 0) opt(`pool:${s.id}:-1`, `-1 pool from ${s.id}`, tool("pool", s.id, -1));
+  }
+  for (const s of standing) {
+    if (s.library.length > 0) opt(`draw:${s.id}`, `${s.id} draws a card`, tool("draw", s.id, null));
+  }
+  for (const s of standing) {
+    for (const m of s.minions) {
+      // An ally's life is its blood and has no capacity (p. 11).
+      if (m.kind !== "vampire" || m.blood < capacityOf(m)) {
+        opt(`blood:${m.id}:+1`, `+1 blood to ${m.name}`, tool("blood", m.id, 1));
+      }
+      if (m.blood > 0) opt(`blood:${m.id}:-1`, `-1 blood from ${m.name}`, tool("blood", m.id, -1));
+      if (m.locked) opt(`unlock:${m.id}`, `unlock ${m.name}`, tool("unlock", m.id, null));
+      else opt(`lock:${m.id}`, `lock ${m.name}`, tool("lock", m.id, null));
+      // §9.4 gap 4: torpor and burning, through the ops a built card uses,
+      // so attached cards burn with the minion (p. 11) and a combat it was
+      // in ends (p. 30). Torpor is a vampire's, and not one already there
+      // or on the way (`sendToTorpor` would change nothing).
+      if (m.kind === "vampire" && !m.inTorpor && !m.torporPending) {
+        opt(`torpor:${m.id}`, `send ${m.name} to torpor`, tool("torpor", m.id, null));
+      }
+      if (!playingACard.has(m.id)) opt(`burn:${m.id}`, `burn ${m.name}`, tool("burnMinion", m.id, null));
+    }
+  }
+  // Blood on a vampire in an uncontrolled region ("add 2 blood to a … in
+  // your uncontrolled region"): face down to everyone but its owner
+  // (p. 14), so another seat's is named by its place.
+  for (const s of standing) {
+    s.uncontrolled.forEach((u, i) => {
+      const who = s.id === me.id ? u.card.name : `vampire ${i + 1} in ${s.id}'s uncontrolled region`;
+      const params = (d: number): Record<string, string> => ({ ...tool("blood", u.card.id, d), pile: s.id });
+      opt(`blood:${u.card.id}:+1`, `+1 blood to ${who}`, params(1));
+      if (u.counters > 0) opt(`blood:${u.card.id}:-1`, `-1 blood from ${who}`, params(-1));
+    });
+  }
+  // Cards in play: a seat's, and those on its minions — never a minion's
+  // own ability entry, which is the minion itself.
+  for (const s of standing) {
+    const entries = [
+      ...s.permanents,
+      ...s.minions.flatMap((m) => m.attached.filter((p) => p.card.id !== m.id)),
+    ];
+    for (const p of entries) {
+      const name = p.card.name;
+      if (p.locked) opt(`unlock:${p.card.id}`, `unlock ${name}`, tool("unlock", p.card.id, null));
+      else opt(`lock:${p.card.id}`, `lock ${name}`, tool("lock", p.card.id, null));
+      opt(`counter:${p.card.id}:+1`, `+1 counter on ${name}`, tool("counter", p.card.id, 1));
+      if ((p.counters ?? 0) > 0) {
+        opt(`counter:${p.card.id}:-1`, `-1 counter from ${name}`, tool("counter", p.card.id, -1));
+      }
+      opt(`burncard:${p.card.id}`, `burn ${name}`, tool("burnCard", p.card.id, null));
+    }
+  }
+
+  // The Edge (p. 28): the player takes it, or burns it when they hold it.
+  if (state.edge !== me.id) opt("edge:take", "take the Edge", tool("takeEdge", me.id, null));
+  else opt("edge:burn", "burn the Edge", tool("burnEdge", me.id, null));
+
+  // The live action's own totals, so the ENGINE still decides the block
+  // and the bleed (§2). Stealth and intercept matter only while a block
+  // can still be declared; the bleed amount until it is burned.
+  const af = windowAction(state, frame);
+  if (af) {
+    if (blockOpen(af)) {
+      // Stealth and intercept are ADDED only when needed (p. 26), asked
+      // through the helpers `effectsRefusal` asks for a built card, so the
+      // two can't drift (docs/hand-play-design.md §9.4). Taking them away
+      // is not "adding", and p. 26 says nothing of it.
+      const ba = blockAttemptOn(state, af);
+      if (stealthNeeded(state, af, ba)) opt("stealth:+1", "+1 stealth", tool("stealth", null, 1));
+      opt("stealth:-1", "-1 stealth", tool("stealth", null, -1));
+      for (const s of standing) {
+        if (s.id === af.actingSeat) continue;
+        for (const m of s.minions) {
+          if (m.inTorpor) continue;
+          if (interceptNeeded(state, af, ba, m.id)) {
+            opt(`intercept:${m.id}:+1`, `+1 intercept to ${m.name}`, tool("intercept", m.id, 1));
+          }
+          opt(`intercept:${m.id}:-1`, `-1 intercept to ${m.name}`, tool("intercept", m.id, -1));
+        }
+      }
+    }
+    if (bleedOpen(af, frame)) {
+      opt("bleed:+1", "+1 bleed", tool("bleed", null, 1));
+      // "+1 bleed (limited)": one limited increase per action (p. 20),
+      // asked and recorded as a built modifier's is.
+      if (!hasLimitedBleedIncrease(state, af)) {
+        opt("bleed:+1:limited", "+1 bleed (limited)", { ...tool("bleed", null, 1), limited: "1" });
+      }
+      if (currentBleed(state, af) > 0) opt("bleed:-1", "-1 bleed", tool("bleed", null, -1));
+    }
+  }
+
+  // §9.4 gap 4: the action's outcome, each only while the op it calls
+  // would change something, as the built cards' gates are.
+  const live = reachableAction(state, frame);
+  if (live) {
+    const ba = blockAttemptOn(state, live);
+    if (unresolved(live)) {
+      // "End the action" (p. 27: before block resolution it has neither
+      // consequence); an open block attempt is cancelled with it, as
+      // Change of Target's is (`ops.endAction`).
+      opt("endaction", "end the action", tool("endAction", null, null));
+      // "The action fails": not while a block attempt is open, whose
+      // failure would send the action back to state A and undo it.
+      if (!ba) opt("failaction", "the action fails", tool("failAction", null, null));
+    }
+    // "That block attempt fails, and the blocking minion cannot attempt to
+    // block this action again" (`ops.failBlockAttempt`): only while one is
+    // open and nothing has settled it yet.
+    if (ba && !ba.forceFail && !ba.cancelled && !ba.asIfUnblocked) {
+      const blocker = findMinion(state, ba.blocker);
+      opt("blockfails", `${blocker?.name ?? "the blocker"}'s block attempt fails`, tool("blockFails", ba.blocker, null));
+    }
+    // "Continue the action as if unblocked": the built `continueAsUnblocked`
+    // gate — after resolution of a BLOCKED action, by its actor's player
+    // (`afterResolutionByActor` and `ifActionBlocked`), once.
+    if (
+      live.step === "afterResolution" &&
+      live.resolvedSuccess === false &&
+      live.blockedBy !== null &&
+      live.continueUnblocked !== true &&
+      live.actingSeat === me.id &&
+      findMinion(state, live.acting) !== null
+    ) {
+      opt("unblocked", "continue the action as if unblocked", tool("unblocked", null, null));
+    }
+  }
+
+  // "Cancel … as it is played" (p. 7): the card whose as-played window the
+  // card was played in, while it is still being played.
+  const pend = pendingPlay(state, frame);
+  if (pend) opt("cancel", `cancel ${pend.card.name} as it is played`, tool("cancel", pend.card.id, null));
+
+  // The move tool (§9.4 gap 4): each pair through the op or event the
+  // engine already moves a card with, so its sight is already declared in
+  // `EVENT_SIGHT`. A pair with no such path is not offered.
+  out.push(...moveOptions(frame, state, me, standing));
+
+  // Looking at a hand, and showing a card from your own: `CardsRevealed`,
+  // which records who saw what (docs/knowledge-design.md). Not offered
+  // when every card in it is already known, which would change nothing.
+  const known = new Set(state.knowledge?.[me.id] ?? []);
+  for (const s of standing) {
+    if (s.id === me.id || s.hand.length === 0 || s.hand.every((c) => known.has(c.id))) continue;
+    opt(`look:${s.id}`, `look at ${s.id}'s hand`, tool("look", s.id, null));
+  }
+  const others = standing.filter((s) => s.id !== me.id);
+  for (const c of me.hand) {
+    if (others.length === 0 || others.every((s) => (state.knowledge?.[s.id] ?? []).includes(c.id))) continue;
+    opt(`show:${c.id}`, `show ${c.name} to the table`, { ...tool("show", me.id, null), card: c.id });
+  }
+  // The polling step: "This vampire gets +N votes", one at a time, for the
+  // vampire that played the card while it can still cast them (§9.4 gap 1).
+  const voter = frame.params["voter"];
+  if (voter !== undefined && pollingOpen(state)) {
+    const v = findMinion(state, voter);
+    if (v && isReady(v)) opt(`votes:${voter}:+1`, `+1 vote to ${v.name}`, tool("votes", voter, 1));
+  }
+  return out;
+}
+
+/**
+ * The move tool's options (docs/hand-play-design.md §9.4 gap 4): one per
+ * (card, destination) pair that has a path the engine already uses.
+ * `hand:move:<card>:<zone>`, where a card in a pile its player may not
+ * read is named by what they may know of it: a hand by its place, their
+ * own library and crypt by name (a search), a library or crypt by its top,
+ * a hand at random. Each option's params carry the seat whose pile it is
+ * (`target`), `from` and `to`, and the card or the name.
+ *
+ * | From | To | Path |
+ * | --- | --- | --- |
+ * | your hand | ash heap | `ops.discardFromHand`, no replacement (p. 7) |
+ * | your hand | bottom of your library | `ops.buryInLibrary` |
+ * | your hand | top of your library | `ops.buryInLibrary`, then `ops.moveLibraryCardTo` (position 0) |
+ * | another hand, by place or at random | its ash heap | `ops.discardFromHand` (`ops.randomIndex`) |
+ * | your library, by name | your hand | `CardSearchedToHand`, then `ops.shuffleLibrary` (p. 14) |
+ * | your library, by name | its top, revealed | `ops.shuffleLibrary`, `ops.moveLibraryCardTo`, `LibraryTopRevealed` |
+ * | the top of any library | its ash heap | `LibraryTopBurned` |
+ * | a library card in your ash heap | your hand | `ops.takeFromAshHeap` |
+ * | a library card in your ash heap | top, bottom, or shuffled into your library | `ops.ashToLibrary` (and `ops.shuffleLibrary`) |
+ * | any card in any ash heap | out of the game | `ops.removeFromAshHeap` |
+ * | your crypt, by name | your uncontrolled region | `CryptCardSearched`, then `CryptShuffled` (p. 14) |
+ * | the top of your crypt | your uncontrolled region | `ops.drawFromCrypt` |
+ * | the top of any crypt | out of the game | `ops.removeTopOfCryptFromGame` |
+ * | a card in any uncontrolled region | out of the game | `ops.removeUncontrolledFromGame` |
+ *
+ * Not offered, because no path exists: an uncontrolled vampire back to a
+ * crypt, a card from a hand out of the game, a library card onto a minion
+ * or into play (step 6), and a minion in play to an uncontrolled region.
+ */
+function moveOptions(
+  frame: ChoiceFrame,
+  state: GameState,
+  me: GameState["seats"][number],
+  standing: ReadonlyArray<GameState["seats"][number]>,
+): LegalOption[] {
+  const out: LegalOption[] = [];
+  const move = (
+    key: string,
+    label: string,
+    pile: SeatId,
+    from: HandZone,
+    to: HandZone,
+    extra: Record<string, string> = {},
+  ): void => {
+    out.push({
+      id: `choice:${frame.cardName}:${frame.cardId}:${HAND_WINDOW_KEY}:move:${key}:${to}`,
+      kind: "answerChoice",
+      label: `${frame.cardName} by hand: ${label}`,
+      params: { tool: "move", target: pile, from, to, ...extra },
+    });
+  };
+  // Hands. Your own by name; another's by place, since its player may not
+  // read it; any at random.
+  for (const c of me.hand) {
+    move(c.id, `discard ${c.name}`, me.id, "hand", "ashHeap", { card: c.id });
+    move(c.id, `put ${c.name} on top of your library`, me.id, "hand", "libraryTop", { card: c.id });
+    move(c.id, `put ${c.name} on the bottom of your library`, me.id, "hand", "libraryBottom", { card: c.id });
+  }
+  for (const s of standing) {
+    if (s.id === me.id) continue;
+    s.hand.forEach((c, i) => {
+      move(c.id, `${s.id} discards card ${i + 1} of their hand`, s.id, "hand", "ashHeap", { card: c.id });
+    });
+  }
+  for (const s of standing) {
+    if (s.hand.length > 0) move(`random:${s.id}`, `${s.id} discards a card at random`, s.id, "hand", "ashHeap", { random: "1" });
+  }
+  // Libraries: a search of your own, by name; the top of any.
+  for (const name of namesIn(me.library)) {
+    move(`library:${name}`, `search your library for ${name}`, me.id, "library", "hand", { name });
+    move(`library:${name}`, `search your library for ${name} and reveal it on top`, me.id, "library", "libraryTop", {
+      name,
+    });
+  }
+  for (const s of standing) {
+    if (s.library.length > 0) {
+      move(`top:${s.id}`, `burn the top card of ${s.id}'s library`, s.id, "library", "ashHeap", { top: "1" });
+    }
+  }
+  // Ash heaps: public (p. 16), so every card by name. A library card of
+  // your own goes back; any card in any ash heap can leave the game.
+  for (const c of me.ashHeap ?? []) {
+    if (c.crypt) continue;
+    move(c.id, `take ${c.name} from your ash heap into your hand`, me.id, "ashHeap", "hand", { card: c.id });
+    move(c.id, `put ${c.name} on top of your library`, me.id, "ashHeap", "libraryTop", { card: c.id });
+    move(c.id, `put ${c.name} on the bottom of your library`, me.id, "ashHeap", "libraryBottom", { card: c.id });
+    move(c.id, `shuffle ${c.name} into your library`, me.id, "ashHeap", "library", { card: c.id });
+  }
+  for (const s of standing) {
+    for (const c of s.ashHeap ?? []) {
+      move(c.id, `remove ${c.name} in ${s.id}'s ash heap from the game`, s.id, "ashHeap", "removed", { card: c.id });
+    }
+  }
+  // Crypts and uncontrolled regions.
+  for (const name of namesIn(me.crypt)) {
+    move(`crypt:${name}`, `search your crypt for ${name}`, me.id, "crypt", "uncontrolled", { name });
+  }
+  if (me.crypt.length > 0) {
+    move(`cryptTop:${me.id}`, "draw a vampire from your crypt", me.id, "crypt", "uncontrolled", { top: "1" });
+  }
+  for (const s of standing) {
+    if (s.crypt.length > 0) {
+      move(`cryptTop:${s.id}`, `remove the top card of ${s.id}'s crypt from the game`, s.id, "crypt", "removed", {
+        top: "1",
+      });
+    }
+    s.uncontrolled.forEach((u, i) => {
+      const who = s.id === me.id ? u.card.name : `vampire ${i + 1} in ${s.id}'s uncontrolled region`;
+      move(u.card.id, `remove ${who} from the game`, s.id, "uncontrolled", "removed", { card: u.card.id });
+    });
+  }
+  return out;
+}
+
+/** One move, through its path (see `moveOptions`). */
+function applyMove(choice: Extract<LegalOption, { kind: "answerChoice" }>, ops: EngineOps): void {
+  const p = choice.params;
+  const pile = p["target"];
+  if (pile === undefined) return;
+  const seat = ops.state.seats.find((s) => s.id === pile);
+  if (!seat) return;
+  const from = p["from"] as HandZone;
+  const to = p["to"] as HandZone;
+  const card = p["card"];
+  switch (from) {
+    case "hand": {
+      const id =
+        p["random"] === "1" ? seat.hand[ops.randomIndex(seat.hand.length)]?.id : seat.hand.find((c) => c.id === card)?.id;
+      if (id === undefined) return;
+      if (to === "ashHeap") ops.discardFromHand(pile, id, false);
+      else if (to === "libraryBottom") ops.buryInLibrary(pile, id);
+      else if (to === "libraryTop") {
+        // To the bottom, then to the top: two moves the engine already
+        // makes, each seen by name by its owner only.
+        ops.buryInLibrary(pile, id);
+        ops.moveLibraryCardTo(pile, id, 0);
+      }
+      return;
+    }
+    case "library": {
+      if (p["top"] === "1") {
+        const top = seat.library[0];
+        if (top && to === "ashHeap") ops.emit({ type: "LibraryTopBurned", seat: pile, cardId: top.id, name: top.name });
+        return;
+      }
+      const found = seat.library.find((c) => c.name === p["name"]);
+      // "Searching can result in not finding the card" (p. 14); the search
+      // is shuffled afterwards either way.
+      if (found && to === "hand") {
+        ops.emit({ type: "CardSearchedToHand", seat: pile, cardId: found.id, name: found.name, hidden: true });
+      }
+      ops.shuffleLibrary(pile);
+      // "Search your library for a minion card (shuffle afterward), reveal
+      // it, and move it to the top of your library" (Scarlet Lore): after
+      // the shuffle, so the shuffle can't bury it again.
+      if (found && to === "libraryTop") {
+        ops.moveLibraryCardTo(pile, found.id, 0);
+        ops.emit({ type: "LibraryTopRevealed", seat: pile, name: found.name });
+      }
+      return;
+    }
+    case "ashHeap":
+      if (card === undefined) return;
+      if (to === "removed") ops.removeFromAshHeap(pile, card);
+      else if (to === "hand") ops.takeFromAshHeap(pile, card);
+      else if (to === "libraryTop") ops.ashToLibrary(pile, card, "top");
+      else if (to === "libraryBottom") ops.ashToLibrary(pile, card, "bottom");
+      else if (to === "library") {
+        ops.ashToLibrary(pile, card, "top");
+        ops.shuffleLibrary(pile);
+      }
+      return;
+    case "crypt": {
+      if (p["top"] === "1") {
+        if (to === "uncontrolled") ops.drawFromCrypt(pile);
+        else if (to === "removed") ops.removeTopOfCryptFromGame(pile);
+        return;
+      }
+      const found = seat.crypt.find((c) => c.name === p["name"]);
+      if (found && to === "uncontrolled") {
+        // "Show it to all players and place it face down in your
+        // uncontrolled region": the built search's two events.
+        ops.emit({ type: "CryptCardSearched", seat: pile, minion: found.id, name: found.name });
+      }
+      ops.emit({ type: "CryptShuffled", seat: pile });
+      return;
+    }
+    case "uncontrolled":
+      if (card !== undefined && to === "removed") ops.removeUncontrolledFromGame(pile, card);
+      return;
+    default:
+      return;
+  }
+}
+
+/** The block attempt underway on this action, if any. */
+function blockAttemptOn(state: GameState, af: ActionFrame): BlockAttemptFrame | null {
+  for (let i = state.frames.length - 1; i >= 0; i--) {
+    const f = state.frames[i]!;
+    if (f.kind === "blockAttempt" && f.actionId === af.actionId) return f;
+  }
+  return null;
+}
+
+/** A referendum is in its polling step, where votes can still be cast. */
+function pollingOpen(state: GameState): boolean {
+  for (let i = state.frames.length - 1; i >= 0; i--) {
+    const f = state.frames[i]!;
+    if (f.kind === "referendum") return f.step === "polling";
+  }
+  return false;
+}
+
+/** One tool use: its public log line, then its own state event. */
+export function applyHandTool(
+  frame: ChoiceFrame,
+  choice: Extract<LegalOption, { kind: "answerChoice" }>,
+  ops: EngineOps,
+): void {
+  const t = choice.params["tool"];
+  if (t === "done" || t === undefined) return;
+  const tool = t as HandTool;
+  const target = choice.params["target"];
+  const delta = Number(choice.params["delta"] ?? "0");
+  // The window stays open until Done. Raised again BEFORE the tool acts,
+  // so a choice the tool itself raises (a draw a store may supply) sits
+  // above it and is asked first — choice frames are a stack.
+  const voter = frame.params["voter"];
+  const pending = frame.params["pending"];
+  raiseHandWindow(ops, {
+    seat: frame.seat,
+    cardName: frame.cardName,
+    cardId: frame.cardId,
+    actionId: frame.params["actionId"] ?? null,
+    beforeBurn: frame.params["beforeBurn"] === "1",
+    ...(voter !== undefined ? { voter } : {}),
+    ...(pending !== undefined ? { pending } : {}),
+  });
+  // A move's line names zones and the seat whose pile it is, never the
+  // card, unless the card was public where it came from (an ash heap);
+  // the move's own event names it to whoever saw it (`EVENT_SIGHT`). A
+  // card burned or cancelled is named too: it was face up in play or being
+  // played, and once gone the log could not find its name any more.
+  const p = choice.params;
+  const fromAsh =
+    tool === "move" && p["from"] === "ashHeap"
+      ? ops.state.seats.find((s) => s.id === target)?.ashHeap?.find((c) => c.id === p["card"])?.name
+      : tool === "burnMinion" && target
+        ? findMinion(ops.state, target)?.name
+        : tool === "burnCard" && target
+          ? inPlayEntryName(ops.state, target)
+          : tool === "cancel"
+            ? ops.state.frames.find((f): f is CardPlayFrame => f.kind === "cardPlay" && f.card.id === target)?.card
+                .name
+            : undefined;
+  ops.emit({
+    type: "HandToolUsed",
+    seat: frame.seat,
+    card: frame.cardName,
+    tool,
+    ...(target !== undefined ? { target } : {}),
+    ...(delta !== 0 ? { delta } : {}),
+    ...(tool === "move" ? { from: p["from"] as HandZone, to: p["to"] as HandZone } : {}),
+    ...(fromAsh !== undefined ? { name: fromAsh } : {}),
+    ...(p["pile"] !== undefined ? { pile: p["pile"] } : {}),
+    ...(p["random"] === "1" ? { random: true as const } : {}),
+  });
+  const source = frame.cardName;
+  switch (tool) {
+    case "pool":
+      if (!target) return;
+      ops.emit(
+        delta > 0
+          ? { type: "PoolGained", seat: target, amount: delta }
+          : { type: "PoolBurned", seat: target, amount: -delta },
+      );
+      return;
+    case "blood":
+      if (!target) return;
+      // A vampire in an uncontrolled region holds its blood as counters
+      // (p. 36): the event the built cards add them with, both ways.
+      if (p["pile"] !== undefined) {
+        ops.emit({ type: "UncontrolledBloodAdded", seat: p["pile"], minion: target, amount: delta });
+        return;
+      }
+      ops.emit(
+        delta > 0
+          ? { type: "BloodGained", minion: target, amount: delta }
+          : { type: "BloodBurned", minion: target, amount: -delta },
+      );
+      return;
+    case "lock":
+    case "unlock": {
+      if (!target) return;
+      const isMinion = ops.state.seats.some((s) => s.minions.some((m) => m.id === target));
+      if (isMinion) {
+        ops.emit({ type: tool === "lock" ? "MinionLocked" : "MinionUnlocked", minion: target });
+      } else {
+        ops.emit({ type: tool === "lock" ? "PermanentLocked" : "PermanentUnlocked", cardId: target });
+      }
+      return;
+    }
+    case "counter":
+      if (!target) return;
+      ops.emit({ type: "CountersChanged", cardId: target, delta });
+      return;
+    case "draw":
+      if (!target) return;
+      // The engine's own draw, so a store that supplies draws is honoured.
+      ops.drawCards(target, 1);
+      return;
+    case "stealth":
+    case "intercept":
+    case "bleed": {
+      // Offered only while `blockOpen` / `bleedOpen` held; the choice was
+      // validated against those options, so the frame is the same one.
+      const af = windowAction(ops.state, frame);
+      if (!af) return;
+      if (tool === "stealth") {
+        ops.emit({ type: "StealthModified", actionId: af.actionId, delta, source });
+      } else if (tool === "intercept") {
+        if (!target) return;
+        ops.emit({ type: "InterceptModified", actionId: af.actionId, minion: target, delta, source });
+      } else {
+        // Plain: the card's own printed amount (an action card's bleed),
+        // not p. 10's one limited bonus. Limited: a "+1 bleed (limited)"
+        // modifier, which `hasLimitedBleedIncrease` then sees, both ways.
+        const limited = choice.params["limited"] === "1";
+        ops.emit({ type: "BleedAmountModified", actionId: af.actionId, delta, source, limited });
+      }
+      return;
+    }
+    case "votes":
+      // Offered only in the polling step, for the card's own vampire; the
+      // grant sits on the referendum frame, as `modifyVotes`'s does.
+      if (!target) return;
+      ops.grantVotes({ minion: target }, delta);
+      return;
+    // §9.4 gap 4. Each was offered only while `reachableAction` held, so
+    // the innermost action and block attempt the ops reach are the
+    // window's own: nothing between the option and here moved them.
+    case "endAction":
+      ops.endAction();
+      return;
+    case "failAction":
+      ops.failAction();
+      return;
+    case "blockFails":
+      ops.failBlockAttempt();
+      return;
+    case "unblocked":
+      ops.continueActionAsUnblocked();
+      return;
+    case "cancel": {
+      // The window was raised again above the card being played, so that
+      // card's play is named rather than read off the top of the stack;
+      // the canceller is this card's player (Johannes Castelein reads it).
+      const cp = ops.state.frames.find(
+        (f): f is CardPlayFrame => f.kind === "cardPlay" && f.card.id === target && !f.canceled,
+      );
+      if (cp) ops.cancelPendingCard(false, cp, frame.seat);
+      return;
+    }
+    case "takeEdge":
+      ops.takeEdge(frame.seat);
+      return;
+    case "burnEdge":
+      ops.burnEdge(frame.seat);
+      return;
+    case "torpor":
+      if (target) ops.sendToTorpor(target);
+      return;
+    case "burnMinion":
+      if (target) ops.burnMinion(target);
+      return;
+    case "burnCard":
+      if (target) ops.burnPermanent(target);
+      return;
+    case "move":
+      applyMove(choice, ops);
+      return;
+    case "look": {
+      const seat = ops.state.seats.find((s) => s.id === target);
+      if (seat && seat.hand.length > 0) {
+        ops.emit({ type: "CardsRevealed", to: frame.seat, cards: seat.hand.map((c) => c.id) });
+      }
+      return;
+    }
+    case "show": {
+      // "Show it to all players": one look per other seat, so each records
+      // that it saw the card (docs/knowledge-design.md).
+      const shown = p["card"];
+      if (shown === undefined) return;
+      for (const s of ops.state.seats) {
+        if (s.id === frame.seat || s.ousted) continue;
+        ops.emit({ type: "CardsRevealed", to: s.id, cards: [shown] });
+      }
+      return;
+    }
+  }
+}
+
+/** Puts the window's tools on a compiled handler, beside whatever choice
+ *  frames its spec raises under other keys. */
+function withHandWindow(h: CardHandler): CardHandler {
+  const options = h.choiceOptions;
+  const apply = h.applyChoice;
+  h.choiceOptions = (frame, state, registry) =>
+    frame.key === HAND_WINDOW_KEY ? handToolOptions(frame, state) : (options?.(frame, state, registry) ?? []);
+  h.applyChoice = (frame, choice, ops) => {
+    if (frame.key === HAND_WINDOW_KEY) applyHandTool(frame, choice, ops);
+    else apply?.(frame, choice, ops);
+  };
+  return h;
+}
+
+// ---------------------------------------------------------------------------
+// The per-game registry
+// ---------------------------------------------------------------------------
+
+/** Per shared registry, per game's `handPlay` object: a search agent
+ *  builds an engine for every option it weighs, from a state that shares
+ *  the game's `handPlay`, so it compiles the defs once, not every time. */
+const cache = new WeakMap<HandlerRegistry, WeakMap<object, HandlerRegistry>>();
+
+/** Every handler `registryFor` built from a def, so a reader can tell a
+ *  card played by hand from a built one by its handler alone — a def named
+ *  like a built card keeps the built handler, so the name can't tell. */
+const handHandlers = new WeakSet<CardHandler>();
+
+/**
+ * The options a BOT chooses from (docs/hand-play-design.md §4): never a
+ * card played by hand, and in a hand window only Done, because only the
+ * card's player applies its effect.
+ *
+ * `buildTable` keeps hand cards out of a bot's deck, but a seat can change
+ * hands mid-game — a player leaves and the host's bot takes over, or a seat
+ * is handed to the AI from the table — and its hand comes with it. The
+ * engine can't know who answers a seat, so the transport asks this before
+ * it asks any agent. A Whole cards only table is returned untouched.
+ */
+export function botOptions(
+  state: GameState,
+  registry: HandlerRegistry,
+  options: LegalOption[],
+): LegalOption[] {
+  if (!state.handPlay) return options;
+  const top = state.frames.at(-1);
+  const inWindow = top?.kind === "choice" && top.key === HAND_WINDOW_KEY;
+  const kept = options.filter((o) => {
+    if (o.kind === "playCard") {
+      const h = registry[o.name];
+      return !(h !== undefined && handHandlers.has(h));
+    }
+    if (inWindow && o.kind === "answerChoice") return o.params["tool"] === "done";
+    return true;
+  });
+  // Never empty in practice: a hand window always offers Done, and a play
+  // is never a decision's only option (pass or end is beside it). Kept
+  // total anyway, so a live game is never handed an empty list.
+  return kept.length > 0 ? kept : options;
+}
+
+/**
+ * The registry an engine for `state` runs on: `base` itself on a Whole
+ * cards only table, else a NEW object holding `base`'s handlers plus one
+ * per hand card. A def whose name `base` already has (a card built since
+ * the game was saved) keeps the built handler.
+ */
+export function registryFor(state: GameState, base: HandlerRegistry): HandlerRegistry {
+  const hand = state.handPlay;
+  if (!hand) return base;
+  const defs = Object.values(hand.cards).filter((d) => base[d.name] === undefined);
+  if (defs.length === 0) return base;
+  let byGame = cache.get(base);
+  if (!byGame) {
+    byGame = new WeakMap();
+    cache.set(base, byGame);
+  }
+  const hit = byGame.get(hand);
+  if (hit) return hit;
+  const registry: HandlerRegistry = { ...base };
+  for (const def of defs) {
+    const h = withHandLimits(def, withHandWindow(compileSpec(handSpecFor(def))));
+    backfillCentralQueries(h);
+    handHandlers.add(h);
+    registry[def.name] = h;
+  }
+  byGame.set(hand, registry);
+  return registry;
+}

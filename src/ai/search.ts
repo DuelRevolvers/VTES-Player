@@ -33,6 +33,7 @@
 
 import type { Agent, PlayerView } from "../engine/agent.ts";
 import { viewFor } from "../engine/agent.ts";
+import { registryFor } from "../cards/effects/handplay.ts";
 import { VtesEngine } from "../engine/engine.ts";
 import type { HandlerRegistry } from "../engine/handlers.ts";
 import type { DecisionPoint, LegalOption } from "../engine/options.ts";
@@ -257,7 +258,10 @@ export class SearchAgent implements Agent {
   private simulate(masked: GameState, dp: DecisionPoint, o: LegalOption): number | null {
     this.simulationsRun++;
     try {
-      const sim = new VtesEngine(structuredClone(masked), this.registry);
+      // The game's registry is read off `masked` BEFORE it is cloned: the
+      // clone's `handPlay` is a new object, and the per-game cache is keyed
+      // on the game's own (docs/hand-play-design.md §9.2).
+      const sim = new VtesEngine(structuredClone(masked), registryFor(masked, this.registry));
       const seen = sim.decision();
       // The masked state must be offering the same decision, or we would
       // be searching a different game than the one being played.

@@ -690,6 +690,8 @@ export type EffectPrimitive =
       controlledBy?: "prey";
       sect?: string;
       olderOnly?: boolean;
+      /** "…a younger vampire" (Sense Death `[ani]`, played by hand). */
+      youngerOnly?: boolean;
       maxBlood?: number;
       orAnyLocked?: boolean;
       /** "If this acting vampire is not ready at the end of the action, you
@@ -1144,6 +1146,10 @@ export type EffectPrimitive =
       recordTarget?: boolean;
       /** "During your unlock phase, burn this card" (Shadow Cloak). */
       burnInUnlockPhase?: boolean;
+      /** "Put this card on THE ACTING MINION" (Vendetta) rather than on
+       *  the minion that played it. The player who played it still
+       *  controls it (p. 16). docs/brujah-antitribu-design.md §6 */
+      onActor?: boolean;
     }
   /** "Search your library for an equipment card and equip this vampire
    *  with it (shuffle afterward)" (Magic of the Smith). Resolved at
@@ -2295,6 +2301,31 @@ export type EffectPrimitive =
    *  burns it and the acting Methuselah gains it, on success.
    *  docs/bleed-riders-sweep.md */
   | { kind: "actionStealPool"; amount: number }
+  /** "Ⓓ …" naming nothing the engine knows: an action aimed at a SEAT the
+   *  player chooses, one option per other standing Methuselah, fixed at
+   *  announcement (p. 25) and directed at them, so only they may block.
+   *  The generic branch beside `actionStealPool`, in the options AND the
+   *  resolution. Built for a card played by hand, whose effect the player
+   *  applies (docs/hand-play-design.md §9.2). `seats: "predatorOrPrey"`
+   *  narrows it to those two ("Ⓓ Bleed your predator or prey", §9.4 gap
+   *  3); at a two-seat table they are one seat, offered once. */
+  | { kind: "actionTargetSeat"; seats?: "predatorOrPrey" }
+  /**
+   * The HAND WINDOW of a card played by hand on an Any card table
+   * (docs/hand-play-design.md §2): its player applies the card's effect
+   * with the hand tools, at the point the card says it happens — action
+   * success, the card's resolution, a passed referendum. A choice frame,
+   * key `HAND_WINDOW_KEY`, answered by the def's handler (`handplay.ts`).
+   * `beforeBurn`: an action's window opens as it is about to succeed,
+   * before its bleed's pool is burned, instead of at success — the owner's
+   * option (a), §9.2. `polling`: a modifier or reaction played in the
+   * polling step of a referendum, whose window has the votes tool and no
+   * action to touch (§9.4 gap 1); `isPollingOnly` keeps it out of the
+   * action windows. `asPlayed`: "Cancel … as it is played" — played only
+   * in another card's as-played window (p. 7), and the window's cancel
+   * tool reaches that card (§9.4 gap 4).
+   */
+  | { kind: "handWindow"; beforeBurn?: true; polling?: true; asPlayed?: true }
   /** "Ⓓ Burn a location" / "Ⓓ Burn an equipment" / "Ⓓ Steal a location" —
    *  an action card from hand that targets a CARD IN PLAY, chosen at
    *  announcement and directed at its controller (Conceal, Rewilding,
@@ -2610,7 +2641,18 @@ export type UsabilityRule =
   /** "Not usable by a vampire being burned or going to torpor" (Disarm).
    *  End of Round runs even when a combatant has just left the ready
    *  region (p. 32), so this case really arises. */
-  | "byStillReadyCombatant";
+  | "byStillReadyCombatant"
+  /** "Only usable if a minion attempts to block" / "…if this vampire is
+   *  blocked, before block resolution": a block attempt on this action is
+   *  underway. Reads `ctx.blockAttempt`, the field the `endAction` and
+   *  `modifyStealth` effect gates read, so a hand card and a built card
+   *  agree on when one is open (docs/hand-play-design.md §9.4 gap 1). */
+  | "duringBlockAttempt"
+  /** "Only usable if this vampire blocks, before block resolution" / "Only
+   *  usable by a blocking vampire": a block attempt is underway and the
+   *  minion playing the card is the one attempting it. The minion half is
+   *  per candidate, beside the lock gate (§9.4 gap 1). */
+  | "byBlockingMinion";
 
 export interface CardMode {
   level: DisciplineLevel;
@@ -3301,6 +3343,12 @@ export interface CardSpec {
      *  (King's Rising) — a card that pays out and then leaves the moment
      *  its controller is doing well. §3 */
     burnWhenControllerHasEdgeAtUnlock?: boolean;
+    /** "Burn this card if this minion goes to torpor" (Vendetta) — the
+     *  bearer going to torpor only, which is the clause Secure Haven and
+     *  Guardian Angel hand-roll. Not when the bearer is burned (the card
+     *  goes with it) or leaves for the uncontrolled region.
+     *  docs/brujah-antitribu-design.md §6 */
+    burnWhenBearerToTorpor?: boolean;
     /** "Reveal the top card of your crypt. If it is a \<clan\>, draw it
      *  and add N blood to it; otherwise, move it to the bottom of your
      *  crypt" (Family Gathering) — an instruction, not a choice. §1 */
@@ -4676,6 +4724,14 @@ export interface CardSpec {
     /** "…a minion controlled by your PREDATOR OR PREY" (Gustaphe
      *  Brunnelle). docs/first-blood-nosferatu-design.md §4 */
     controlledBy?: "prey" | "predatorOrPrey";
+    /** "…any vampire OF CAPACITY BELOW 4" (Amelia, as 3). Derived capacity,
+     *  re-read at resolution by `rushTargetOk`.
+     *  docs/brujah-antitribu-design.md §6 */
+    vampireMaxCapacity?: number;
+    /** "…any ready LASOMBRA OR TZIMISCE" (Salinger) — the union. */
+    clans?: string[];
+    /** "…as a +1 STEALTH Ⓓ action" (Amelia). */
+    stealth?: number;
   };
   /** "Requires a prince or justicar" — the acting vampire's title must be
    *  one of these (p. 28 titles). */
@@ -4754,6 +4810,13 @@ export interface CardSpec {
      *  the card prints it and a clause that is not built is not built. */
     notTags?: string[];
   };
+  /** "Only usable when you are successfully bled for MORE THAN 2 pool"
+   *  (Vendetta) — the bleed's amount as it resolved, after every modifier
+   *  (owner ruling 2026-12-06), read off `ActionFrame.resolvedBleed`. Pair
+   *  with `afterResolutionByTarget` and `ifBleedSucceeded`. A number, so it
+   *  sits beside `rulesHold` rather than in the `UsabilityRule` union.
+   *  docs/brujah-antitribu-design.md §6 */
+  ifBledForMoreThan?: number;
   /** "…with capacity N or more". */
   requiresCapacity?: number;
   /** "Requires a vampire with capacity 5 OR LESS" (Atonement) — the ceiling

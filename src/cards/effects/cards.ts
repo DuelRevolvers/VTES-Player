@@ -13,7 +13,6 @@ import {
   applyReferendumRiders,
   cannotBeEquipped,
   compileSpec,
-  controllerMeetsRequirements,
   enumerateAllocations,
   parseAlloc,
   seatControlsCopy,
@@ -24,6 +23,10 @@ import {
   handMinionCanPlay,
   handPlayCost,
   paymentSplits,
+  refuse,
+  refuseAll,
+  refused,
+  controllerRefusal,
 } from "./compile.ts";
 import type { CardSpec } from "./spec.ts";
 
@@ -2478,6 +2481,86 @@ export const cardSpecs: CardSpec[] = [
         level: "basic",
         discipline: null,
         effects: [{ kind: "burnRecentVampire", sect: "sabbat", capacityBelow: 4 }],
+      },
+    ],
+  },
+  {
+    // Bundle C, wave 134 (docs/brujah-antitribu-design.md §6).
+    // "If this referendum passes, put this card in play. Any Brujah
+    //  antitribu may enter combat with a ready minion as a Ⓓ action. You
+    //  may burn this card to cancel a blood hunt called on a Brujah
+    //  antitribu. Any vampire may call a referendum to burn this card as a
+    //  +1 stealth political action."
+    //
+    // The clan icon is the caller's requirement (p. 10). "Any Brujah
+    // antitribu" is any Methuselah's, Open War's shape; the action counts as
+    // one requiring Brujah antitribu [LSJ 20080604]. The rush and the burn
+    // referendum are separate grants, each once a turn per minion
+    // [LSJ 20100909]. The blood hunt cancel is the bespoke `dogsOfWar`,
+    // after the votes (owner ruling 2026-12-06, §6.5). Not unique, so no
+    // own-name tag.
+    krcgId: 100569,
+    name: "Dogs of War",
+    cardType: "politicalAction",
+    bloodCost: 0,
+    requiresClan: ["Brujah antitribu"],
+    permanent: {
+      where: "seat",
+      statics: {},
+      tags: [],
+      rushGrant: {
+        who: { scope: "any", kind: "vampire", clan: "Brujah antitribu" },
+        // "…with a READY minion": every rush target is ready (p. 30).
+        target: { scope: "any" },
+      },
+      vulnerableTo: { who: { kind: "vampire" }, stealth: 1, via: "politicalAction" },
+    },
+    usable: [],
+    modes: [{ level: "basic", discipline: null, effects: [{ kind: "refPutInPlay" }] }],
+  },
+  {
+    // Bundle C, wave 134 (docs/brujah-antitribu-design.md §6).
+    // "Only usable when you are successfully bled for more than 2 pool.
+    //  Put this card on the acting minion. Brujah antitribu get +1 strength
+    //  in combat with the minion with this card. Any ready Brujah antitribu
+    //  may enter combat with this vampire as a Ⓓ action. Burn this card if
+    //  this minion goes to torpor."
+    //
+    // "Bled for more than 2" is the bleed's amount as it resolved, after
+    // every modifier (owner ruling 2026-12-06, §6.5). Played by a ready
+    // unlocked Brujah antitribu of the bled Methuselah (the clan icon,
+    // p. 10), and controlled by that player on the actor (p. 16). The
+    // strength is Kevin Jackson's `opposingStrengthBonus`, on the card. The
+    // rush reads "this VAMPIRE": an ally carrying the card offers none.
+    krcgId: 102101,
+    name: "Vendetta",
+    cardType: "reaction",
+    bloodCost: 0,
+    requiresClan: ["Brujah antitribu"],
+    ifBledForMoreThan: 2,
+    permanent: {
+      where: "bearer",
+      statics: {},
+      tags: [],
+      rushGrant: {
+        who: { scope: "any", kind: "vampire", clan: "Brujah antitribu" },
+        target: { scope: "bearer", kind: "vampire" },
+      },
+      burnWhenBearerToTorpor: true,
+    },
+    usable: ["afterResolutionByTarget", "ifBleedSucceeded"],
+    modes: [
+      {
+        level: "basic",
+        discipline: null,
+        effects: [
+          {
+            kind: "afterResolutionAttach",
+            onActor: true,
+            tags: [],
+            statics: { opposingStrengthBonus: { amount: 1, clan: "Brujah antitribu" } },
+          },
+        ],
       },
     ],
   },
@@ -21792,6 +21875,38 @@ export const cryptSpecs: CardSpec[] = [
   //  any Methuselah plays a Gehenna card. +1 bleed." The pool half is the
   //  bespoke `marcelDeBreau`, on the `onCardPlayed` hook.
   flatCrypt(200909, "Marcel de Breau (G3)", { bleed: 1 }),
+  // Bundle C, wave 134 (docs/brujah-antitribu-design.md §6) — entering
+  // combat as an action, and the clans on the other side of it.
+  // "Sabbat bishop: Amelia can enter combat with any vampire of capacity
+  //  below 4 controlled by another Methuselah as a +1 stealth Ⓓ action."
+  //  Uta Kovacs's rush, narrowed to small vampires; "ready" is the rule
+  //  for any rush (p. 30), and capacity is re-read at resolution.
+  rushCrypt(200071, "Amelia (G2)", {
+    targets: "vampire",
+    othersOnly: true,
+    vampireMaxCapacity: 3,
+    stealth: 1,
+  }),
+  // "Sabbat Archbishop of Philadelphia: As a Ⓓ action, Salinger may enter
+  //  combat with any ready Lasombra or Tzimisce controlled by another
+  //  Methuselah. +1 bleed." The two clans are one target set.
+  rushCrypt(
+    201225,
+    "Salinger (G2)",
+    { targets: "vampire", othersOnly: true, clans: ["Lasombra", "Tzimisce"] },
+    { bleed: 1 },
+  ),
+  // "Sabbat: Alessandro gets +1 strength in combat with a Lasombra."
+  //  Kevin Jackson's first half, read off the live combat frame.
+  condCrypt(200046, "Alessandro Garcia (G4)", [
+    { strength: 1, inCombatWith: { clan: "Lasombra" } },
+  ]),
+  // "Sabbat: Hugo gets -1 intercept against Lasombra and Tzimisce." Bret
+  //  Stryker's shape; "Lasombra and Tzimisce" is one condition either clan
+  //  meets, so the clan is a union.
+  condCrypt(200610, "Hugo (G2)", [
+    { intercept: -1, actingMinion: { clan: ["Lasombra", "Tzimisce"] } },
+  ]),
 ];
 
 /** A crypt card whose whole ability is unconditional statics. */
@@ -21896,7 +22011,7 @@ const flamingCandle: CardHandler = {
         (ev) => ev.type === "CardPlayed" && ev.name === "Flaming Candle",
       )
     ) {
-      return [];
+      return refuseAll(ctx, "limit", "once per game");
     }
     return flamingCandleBase.options?.(card, ctx) ?? [];
   },
@@ -21918,13 +22033,13 @@ const flamingCandle: CardHandler = {
 const giantsBlood: CardHandler = {
   ...compileSpec(specByName("Giant's Blood")),
   options(card, ctx) {
-    if (ctx.window !== "turn.master") return [];
+    if (ctx.window !== "turn.master") return refuseAll(ctx, "window");
     if (
       ctx.state.eventLog.some(
         (ev) => ev.type === "CardPlayed" && ev.name === "Giant's Blood",
       )
     ) {
-      return [];
+      return refuseAll(ctx, "limit", "once per game");
     }
     const out: LegalOption[] = [];
     for (const s of ctx.state.seats) {
@@ -21944,6 +22059,7 @@ const giantsBlood: CardHandler = {
         });
       }
     }
+    if (out.length === 0) refuse(ctx, "target", "a vampire below capacity");
     return out;
   },
   resolve(play, ops) {
@@ -21970,7 +22086,7 @@ const giantsBlood: CardHandler = {
 const golcondaInnerPeace: CardHandler = {
   ...compileSpec(specByName("Golconda: Inner Peace")),
   options(card, ctx) {
-    if (ctx.window !== "turn.master") return [];
+    if (ctx.window !== "turn.master") return refuseAll(ctx, "window");
     const out: LegalOption[] = [];
     for (const s of ctx.state.seats) {
       if (s.ousted) continue;
@@ -21991,6 +22107,7 @@ const golcondaInnerPeace: CardHandler = {
         });
       }
     }
+    if (out.length === 0) refuse(ctx, "target", "a vampire with capacity 8 or more");
     return out;
   },
   payToCancelFor(state, _seat, params) {
@@ -22032,20 +22149,25 @@ const archonInvestigation: CardHandler = {
   ...compileSpec(specByName("Archon Investigation")),
   isOutOfTurnMaster: true,
   options(card, ctx) {
-    if (ctx.window !== "action.effects") return [];
+    if (ctx.window !== "action.effects") return refuseAll(ctx, "window");
     const af = ctx.action;
-    if (!af || af.actionKind !== "bleed") return [];
+    if (!af || af.actionKind !== "bleed") return refuseAll(ctx, "window", "a bleed against you");
     // "…bleeding YOU".
-    if (af.target !== ctx.seat) return [];
+    if (af.target !== ctx.seat) return refuseAll(ctx, "window", "a bleed against you");
     // "…after blocks are declined": state C, no attempt underway.
-    if (af.step !== "C") return [];
-    if (currentBleed(ctx.state, af) < 4) return [];
+    if (af.step !== "C") return refuseAll(ctx, "window", "after blocks are declined");
+    if (currentBleed(ctx.state, af) < 4) return refuseAll(ctx, "window", "a bleed of 4 or more");
     const seat = getSeat(ctx.state, ctx.seat);
-    if (seat.outOfTurnMasterUsed) return [];
-    if (seat.pool < 3) return []; // p. 9: the last pool may pay it (owner, 2026-12-05)
+    if (seat.outOfTurnMasterUsed) {
+      return refuseAll(ctx, "limit", "one out-of-turn master between your master phases");
+    }
+    // p. 9: the last pool may pay it (owner, 2026-12-05)
+    if (seat.pool < 3) return refuseAll(ctx, "cost", "3 pool");
     // Out-of-turn: only during another Methuselah's turn (p. 8).
     const turn = ctx.state.frames[0];
-    if (turn && turn.kind === "turn" && turn.seat === ctx.seat) return [];
+    if (turn && turn.kind === "turn" && turn.seat === ctx.seat) {
+      return refuseAll(ctx, "window", "not on your turn");
+    }
     const actor = findMinion(ctx.state, af.acting);
     return [
       {
@@ -22089,15 +22211,18 @@ const voxDomini: CardHandler = {
   ...compileSpec(specByName("Vox Domini")),
   isOutOfTurnMaster: true,
   options(card, ctx) {
-    if (ctx.window !== "referendum.polling") return [];
+    if (ctx.window !== "referendum.polling") return refuseAll(ctx, "window");
     const ref = ctx.referendum;
     // "…the referendum of a POLITICAL ACTION": never a blood hunt.
-    if (!ref || ref.variant === "bloodHunt" || !referendumOpenToPlay(ref)) return [];
-    if (!outOfTurnOpen(ctx)) return [];
-    if (getSeat(ctx.state, ctx.seat).pool < 1) return []; // p. 9: the last pool may pay it
+    if (!ref || ref.variant === "bloodHunt" || !referendumOpenToPlay(ref)) {
+      return refuseAll(ctx, "window");
+    }
+    if (!outOfTurnOpen(ctx)) return refuseOutOfTurn(ctx);
+    // p. 9: the last pool may pay it
+    if (getSeat(ctx.state, ctx.seat).pool < 1) return refuseAll(ctx, "cost", "1 pool");
     const name = this.name;
     if (ctx.state.eventLog.some((ev) => ev.type === "CardPlayed" && ev.name === name && ev.seat === ctx.seat)) {
-      return [];
+      return refuseAll(ctx, "limit", "once per game");
     }
     return [
       {
@@ -22140,7 +22265,11 @@ const auraOfInvincibility: CardHandler = {
   ...auraOfInvincibilityBase,
   options(card, ctx) {
     const caller = beforeVotesCaller(ctx);
-    if (!caller || caller.attached.some((p) => p.card.name === this.name)) return [];
+    // Not a referendum you called, before votes: not its window.
+    if (!caller) return refuseAll(ctx, "window");
+    if (caller.attached.some((p) => p.card.name === this.name)) {
+      return refuseAll(ctx, "limit", "a vampire can have only one");
+    }
     return auraOfInvincibilityBase.options?.(card, ctx) ?? [];
   },
   onReferendumPassed(entry, owner, info, ops) {
@@ -22169,8 +22298,10 @@ const auraOfInvincibility: CardHandler = {
 const anarchTroublemaker: CardHandler = {
   ...compileSpec(specByName("Anarch Troublemaker")),
   options(card, ctx) {
-    if (ctx.window !== "turn.master") return [];
-    if (seatControlsCopy(ctx.state, ctx.seat, this.name)) return [];
+    if (ctx.window !== "turn.master") return refuseAll(ctx, "window");
+    if (seatControlsCopy(ctx.state, ctx.seat, this.name)) {
+      return refuseAll(ctx, "limit", "unique, already in play");
+    }
     return [
       {
         id: playOptionId(this.name, null, card.id),
@@ -22283,8 +22414,10 @@ const theCoven: CardHandler = {
   // summary is correctly empty and the overlay states the real one.
   playEffects: () => [{ tag: "board" }, { tag: "bloodGain", amount: 2 }],
   options(card, ctx) {
-    if (ctx.window !== "turn.master") return [];
-    if (seatControlsCopy(ctx.state, ctx.seat, this.name)) return [];
+    if (ctx.window !== "turn.master") return refuseAll(ctx, "window");
+    if (seatControlsCopy(ctx.state, ctx.seat, this.name)) {
+      return refuseAll(ctx, "limit", "unique, already in play");
+    }
     return [
       {
         id: playOptionId(this.name, null, card.id),
@@ -22390,16 +22523,16 @@ const absolutionOfTheDiabolist: CardHandler = {
   isOutOfTurnMaster: true,
   playEffects: () => [{ tag: "deny" }],
   options(card, ctx) {
-    if (ctx.window !== "referendum.afterResolution") return [];
+    if (ctx.window !== "referendum.afterResolution") return refuseAll(ctx, "window");
     const victim = bloodHuntVictim(ctx);
-    if (!victim) return [];
+    if (!victim) return refuseAll(ctx, "window", "a vampire about to be burned by a blood hunt");
     const seat = getSeat(ctx.state, ctx.seat);
-    if (seat.pool < 1) return [];
+    if (seat.pool < 1) return refuseAll(ctx, "cost", "1 pool");
     // The out-of-turn master budget (p. 8), the same gate Sudden Reversal
     // uses — but NOT Sudden Reversal's "another Methuselah's turn only":
     // "this card is playable during your minion phase" is the card buying
     // itself out of exactly that restriction.
-    if (!outOfTurnOpen(ctx, { ownTurn: true })) return [];
+    if (!outOfTurnOpen(ctx, { ownTurn: true })) return refuseOutOfTurn(ctx);
     // "Requires a ready justicar or Inner Circle member" — one you control,
     // and READY: the requirement is about who can grant absolution, not about
     // who is being burned, so it is never the victim.
@@ -22409,7 +22542,11 @@ const absolutionOfTheDiabolist: CardHandler = {
         isReady(m) &&
         (m.title === "justicar" || m.title === "innerCircle"),
     );
-    if (!ok) return [];
+    if (!ok) {
+      return seat.minions.some((m) => m.kind === "vampire" && isReady(m))
+        ? refuseAll(ctx, "title", "justicar or Inner Circle member")
+        : refuseAll(ctx, "actor", "ready vampire");
+    }
     return [
       {
         id: playOptionId(this.name, null, card.id),
@@ -22428,6 +22565,51 @@ const absolutionOfTheDiabolist: CardHandler = {
   },
 };
 
+/**
+ * Dogs of War (100569) — the compiled card (its put-in-play referendum, the
+ * Brujah antitribu rush and the burn referendum) plus:
+ *
+ *   "You may burn this card to cancel a blood hunt called on a Brujah
+ *    antitribu."
+ *
+ * The card names no moment. Owner ruling (2026-12-06,
+ * docs/brujah-antitribu-design.md §6.5): after the votes, when the hunt has
+ * PASSED and before the vampire burns — Absolution's moment, read through
+ * the same `bloodHuntVictim`, so the two answers cannot disagree about when
+ * a vampire is "about to be burned". "You" is the card's controller, whoever
+ * controls the hunted vampire. Not a master, so no out-of-turn budget; not
+ * locked by use, because burning it is the price.
+ */
+const dogsOfWar: CardHandler = (() => {
+  const base = compileSpec(specByName("Dogs of War"));
+  return {
+    ...base,
+    abilityOptions(entry, owner, ctx) {
+      const out = [...(base.abilityOptions?.(entry, owner, ctx) ?? [])];
+      if (ctx.window !== "referendum.afterResolution") return out;
+      if (ctx.seat !== (entry.controller ?? owner.seat)) return out;
+      const victim = bloodHuntVictim(ctx);
+      if (!victim || victim.clan !== "Brujah antitribu") return out;
+      out.push({
+        id: `ability:Dogs of War:${entry.card.id}:cancelBloodHunt`,
+        kind: "useAbility",
+        label: `Dogs of War: burn it to cancel the blood hunt on ${victim.name}`,
+        source: entry.card.id,
+        params: { do: "cancelBloodHunt" },
+      });
+      return out;
+    },
+    useAbility(entry, owner, choice, ops) {
+      if (choice.params["do"] !== "cancelBloodHunt") {
+        base.useAbility?.(entry, owner, choice, ops);
+        return;
+      }
+      ops.burnPermanent(entry.card.id);
+      ops.cancelBloodHunt();
+    },
+  };
+})();
+
 const layLow: CardHandler = {
   name: "Lay Low",
   bloodCost: 1,
@@ -22438,13 +22620,17 @@ const layLow: CardHandler = {
   costTypes: () => ["actionModifier", "combat"],
   playEffects: () => [{ tag: "board" }],
   options(card, ctx) {
-    if (ctx.window !== "referendum.afterResolution") return [];
+    if (ctx.window !== "referendum.afterResolution") return refuseAll(ctx, "window");
     const victim = bloodHuntVictim(ctx);
     // "…would burn THIS anarch": the card is played BY the victim, so the
     // option belongs to its controller and to nobody else.
-    if (!victim || victim.controller !== ctx.seat) return [];
-    if (victim.kind !== "vampire" || victim.sect !== "anarch") return [];
-    if (victim.blood < 1) return []; // the card costs the anarch 1 blood
+    if (!victim) return refuseAll(ctx, "window", "a blood hunt about to burn your anarch");
+    if (victim.controller !== ctx.seat) return refuseAll(ctx, "actor", "the vampire being burned");
+    if (victim.kind !== "vampire" || victim.sect !== "anarch") {
+      return refuseAll(ctx, "sect", "anarch");
+    }
+    // the card costs the anarch 1 blood
+    if (victim.blood < 1) return refuseAll(ctx, "cost", "1 blood");
     return [
       {
         id: playOptionId(this.name, victim.id, card.id),
@@ -22486,6 +22672,14 @@ function outOfTurnOpen(ctx: PlayContext, opts: { ownTurn?: boolean } = {}): bool
   return !(turn && turn.kind === "turn" && turn.seat === ctx.seat);
 }
 
+/** Why `outOfTurnOpen` said no (§4.6.1): the p. 9 budget is spent, or it
+ *  is this seat's own turn. Records it and offers nothing. */
+function refuseOutOfTurn(ctx: PlayContext): LegalOption[] {
+  return getSeat(ctx.state, ctx.seat).outOfTurnMasterUsed
+    ? refuseAll(ctx, "limit", "one out-of-turn master between your master phases")
+    : refuseAll(ctx, "window", "not on your turn");
+}
+
 interface OutOfTurnCancel {
   name: string;
   poolCost: number;
@@ -22523,13 +22717,18 @@ function outOfTurnCancel(d: OutOfTurnCancel): CardHandler {
     playEffects: () => [{ tag: "deny" }],
     cancelsAsPlayed: () => true,
     options(card, ctx) {
-      if (ctx.window !== "card.asPlayed") return [];
+      if (ctx.window !== "card.asPlayed") return refuseAll(ctx, "window");
       const pending = ctx.pendingCard;
-      if (!pending || pending.canceled || !d.cancels(pending, ctx)) return [];
-      if (!outOfTurnOpen(ctx, { ownTurn: d.ownTurn === true })) return [];
+      if (!pending) return refuseAll(ctx, "window");
+      // A card being played that this one cannot cancel (or one already
+      // cancelled) is nothing to aim it at.
+      if (pending.canceled || !d.cancels(pending, ctx)) return refuseAll(ctx, "target");
+      if (!outOfTurnOpen(ctx, { ownTurn: d.ownTurn === true })) return refuseOutOfTurn(ctx);
       // The pool must cover the card AND the burn; the last of it may pay
       // (p. 9, p. 44; owner ruling 2026-12-05).
-      if (getSeat(ctx.state, ctx.seat).pool < d.poolCost + (d.burnPool ?? 0)) return [];
+      if (getSeat(ctx.state, ctx.seat).pool < d.poolCost + (d.burnPool ?? 0)) {
+        return refuseAll(ctx, "cost", `${d.poolCost + (d.burnPool ?? 0)} pool`);
+      }
       return [
         {
           id: playOptionId(d.name, null, card.id),
@@ -22691,16 +22890,27 @@ const emergencyPreparations: CardHandler = {
   // "deny", so a bot's give-nothing-away guard sees it as one.
   playEffects: (_mode, variant) => [{ tag: variant === "unlock" ? "unlock" : "deny" }],
   options(card, ctx) {
+    // The cancel half records its own reasons (`window` off its window).
     const out = emergencyPreparationsCancel.options(card, ctx);
     if (ctx.window !== "turn.minion" || ctx.turnSeat !== ctx.seat) return out;
-    if (!outOfTurnOpen(ctx, { ownTurn: true })) return out;
-    if (gehennaCardsInPlay(ctx.state) < 2) return out;
+    if (!outOfTurnOpen(ctx, { ownTurn: true })) {
+      refuseOutOfTurn(ctx);
+      return out;
+    }
+    // "If there are at least two Gehenna cards in play, you may play this
+    // card during your minion phase": without them, this is not its window.
+    if (gehennaCardsInPlay(ctx.state) < 2) {
+      refuse(ctx, "window", "two Gehenna cards in play");
+      return out;
+    }
+    let unlockTargets = 0;
     for (const s of ctx.state.seats) {
       if (s.ousted) continue;
       for (const m of s.minions) {
         // "A vampire" — anyone's, ready or in torpor; an unlocked one would
         // be a futile option.
         if (m.kind !== "vampire" || !m.locked || capacityOf(m) <= 7) continue;
+        unlockTargets++;
         out.push({
           id: playOptionId("Emergency Preparations", null, "unlock", m.id, card.id),
           kind: "playCard",
@@ -22713,6 +22923,7 @@ const emergencyPreparations: CardHandler = {
         });
       }
     }
+    if (unlockTargets === 0) refuse(ctx, "target", "a locked vampire with capacity above 7");
     return out;
   },
   resolve(play, ops) {
@@ -22773,18 +22984,24 @@ const twoWrongs: CardHandler = {
   playEffects: () => [{ tag: "deny" }],
   redirectsBleed: () => true,
   options(card, ctx) {
-    if (ctx.window !== "action.effects") return [];
+    if (ctx.window !== "action.effects") return refuseAll(ctx, "window");
     const af = ctx.action;
-    if (!af || af.actionKind !== "bleed" || af.target !== ctx.seat) return [];
+    if (!af || af.actionKind !== "bleed" || af.target !== ctx.seat) {
+      return refuseAll(ctx, "window", "a bleed against you");
+    }
     // "…after blocks are declined": state C, no attempt underway.
-    if (af.step !== "C") return [];
-    if (af.actingSeat === predatorOf(ctx.state, ctx.seat)) return [];
-    if (!outOfTurnOpen(ctx)) return [];
+    if (af.step !== "C") return refuseAll(ctx, "window", "after blocks are declined");
+    if (af.actingSeat === predatorOf(ctx.state, ctx.seat)) {
+      return refuseAll(ctx, "window", "a bleed by someone other than your predator");
+    }
+    if (!outOfTurnOpen(ctx)) return refuseOutOfTurn(ctx);
     const to = preyOf(ctx.state, af.actingSeat);
-    if (to === ctx.seat || to === af.actingSeat) return [];
+    if (to === ctx.seat || to === af.actingSeat) {
+      return refuseAll(ctx, "target", "the bleeder's prey");
+    }
     // "…cannot be redirected to you either" (Minor Boon) [PIB 20130711].
     const bleeder = findMinion(ctx.state, af.acting);
-    if (bleeder && bleedBarred(bleeder, to)) return [];
+    if (bleeder && bleedBarred(bleeder, to)) return refuseAll(ctx, "barred");
     return [
       {
         id: playOptionId(this.name, null, card.id),
@@ -22848,9 +23065,10 @@ const specialReport: CardHandler = {
   isOutOfTurnMaster: true,
   playEffects: () => [{ tag: "intercept", amount: 1 }],
   options(card, ctx) {
-    if (ctx.window !== "action.effects") return [];
+    if (ctx.window !== "action.effects") return refuseAll(ctx, "window");
     const af = ctx.action;
-    if (!af || !outOfTurnOpen(ctx)) return [];
+    if (!af) return refuseAll(ctx, "window");
+    if (!outOfTurnOpen(ctx)) return refuseOutOfTurn(ctx);
     const mk = (m: MinionState): LegalOption => ({
       id: playOptionId(this.name, null, m.id, card.id),
       kind: "playCard",
@@ -22864,13 +23082,25 @@ const specialReport: CardHandler = {
     const ba = ctx.blockAttempt;
     if (ba) {
       const m = findMinion(ctx.state, ba.blocker);
-      if (!m || m.kind !== "vampire" || m.controller !== ctx.seat) return [];
+      if (!m || m.kind !== "vampire" || m.controller !== ctx.seat) {
+        return refuseAll(ctx, "target", "your vampire attempting the block");
+      }
       return [mk(m)];
     }
-    if (af.step !== "A" || af.pendingAutoBlock) return [];
-    return getSeat(ctx.state, ctx.seat)
+    if (af.step !== "A" || af.pendingAutoBlock) return refuseAll(ctx, "window");
+    const out = getSeat(ctx.state, ctx.seat)
       .minions.filter((m) => m.kind === "vampire" && canForceBlock(ctx, af, ctx.seat, m))
       .map(mk);
+    if (out.length === 0) {
+      // `canForceBlock`'s seat half (may this seat block at all) is timing;
+      // its minion half is the target.
+      const seatMay =
+        blockEligibleSeats(ctx.state, af).includes(ctx.seat) &&
+        !af.declinedBlocks.includes(ctx.seat);
+      if (seatMay) refuse(ctx, "target", "a ready vampire that can block");
+      else refuse(ctx, "window", "you cannot block this action");
+    }
+    return out;
   },
   resolve(play, ops) {
     const af = ops.action();
@@ -22909,7 +23139,7 @@ const warningSirens: CardHandler = {
   playEffects: (_mode, variant) =>
     variant === "dodge" ? [{ tag: "combat" }] : [{ tag: "intercept", amount: 1 }],
   options(card, ctx) {
-    if (!outOfTurnOpen(ctx)) return [];
+    if (!outOfTurnOpen(ctx)) return refuseOutOfTurn(ctx);
     const mk = (m: MinionState, variant: "intercept" | "dodge"): LegalOption => ({
       id: playOptionId(this.name, null, variant, m.id, card.id),
       kind: "playCard",
@@ -22926,22 +23156,28 @@ const warningSirens: CardHandler = {
     if (ctx.window === "action.effects") {
       const af = ctx.action;
       const ba = ctx.blockAttempt;
-      if (!af || !ba || !af.directed || af.targetMinion !== ba.blocker) return [];
+      if (!af || !ba || !af.directed || af.targetMinion !== ba.blocker) {
+        return refuseAll(ctx, "window", "a block by the minion a directed action targets");
+      }
       const m = findMinion(ctx.state, ba.blocker);
-      if (!m) return [];
+      if (!m) return refuseAll(ctx, "target");
       if (currentIntercept(ctx.state, af.actionId, m.id) >= currentStealth(ctx.state, af.actionId)) {
-        return [];
+        return refuseAll(ctx, "window", "intercept not needed");
       }
       return [mk(m, "intercept")];
     }
-    if (ctx.window !== "combat.beforeRange" && ctx.window !== "combat.beforeStrikes") return [];
+    if (ctx.window !== "combat.beforeRange" && ctx.window !== "combat.beforeStrikes") {
+      return refuseAll(ctx, "window");
+    }
     const cf = ctx.combat;
-    if (!cf) return [];
+    if (!cf) return refuseAll(ctx, "window");
     const out: LegalOption[] = [];
     for (const side of ["acting", "opposing"] as const) {
       const m = findMinion(ctx.state, cf[side]);
       // A second copy on the same minion this round adds nothing.
       if (!m || (cf.grantedStrikes?.[side] ?? []).some((g) => g.kind === "dodge" && g.roundOnly)) {
+        if (m) refuse(ctx, "limit", "one each round on a minion");
+        else refuse(ctx, "target");
         continue;
       }
       out.push(mk(m, "dodge"));
@@ -23011,12 +23247,14 @@ const masqueradeEndangered: CardHandler = {
   isOutOfTurnMaster: true,
   playEffects: () => [{ tag: "deny" }],
   options(card, ctx) {
-    if (ctx.window !== "action.effects" || ctx.blockAttempt) return [];
+    if (ctx.window !== "action.effects" || ctx.blockAttempt) return refuseAll(ctx, "window");
     const af = ctx.action;
-    if (!af || af.step !== "C" || !huntWouldSucceed(ctx.state, af)) return [];
-    if (!outOfTurnOpen(ctx)) return [];
+    if (!af || af.step !== "C" || !huntWouldSucceed(ctx.state, af)) {
+      return refuseAll(ctx, "window", "a vampire who successfully hunts");
+    }
+    if (!outOfTurnOpen(ctx)) return refuseOutOfTurn(ctx);
     const hunter = findMinion(ctx.state, af.acting);
-    if (!hunter) return [];
+    if (!hunter) return refuseAll(ctx, "target");
     return [
       {
         id: playOptionId(this.name, null, hunter.id, card.id),
@@ -23068,12 +23306,14 @@ const xtcLacedBlood: CardHandler = {
   deckGatedWindows: ["action.afterResolution"],
   playEffects: () => [{ tag: "deny" }],
   options(card, ctx) {
-    if (ctx.window !== "action.afterResolution") return [];
+    if (ctx.window !== "action.afterResolution") return refuseAll(ctx, "window");
     const af = ctx.action;
-    if (!af || af.actionKind !== "hunt" || af.huntSucceeded !== true) return [];
-    if (!outOfTurnOpen(ctx)) return [];
+    if (!af || af.actionKind !== "hunt" || af.huntSucceeded !== true) {
+      return refuseAll(ctx, "window", "a vampire who successfully hunts");
+    }
+    if (!outOfTurnOpen(ctx)) return refuseOutOfTurn(ctx);
     const hunter = findMinion(ctx.state, af.acting);
-    if (!hunter || hunter.kind !== "vampire") return [];
+    if (!hunter || hunter.kind !== "vampire") return refuseAll(ctx, "target");
     return [
       {
         id: playOptionId("XTC-Laced Blood", null, hunter.id, card.id),
@@ -23121,17 +23361,36 @@ const taintedVitae: CardHandler = {
   requiresClans: () => ["Ministry"],
   playEffects: () => [{ tag: "deny" }],
   options(card, ctx) {
-    if (ctx.window !== "action.effects" || ctx.blockAttempt) return [];
+    if (ctx.window !== "action.effects" || ctx.blockAttempt) return refuseAll(ctx, "window");
     const af = ctx.action;
     if (!af || af.step !== "C" || af.huntGainsNoBlood || !huntWouldSucceed(ctx.state, af)) {
-      return [];
+      return refuseAll(ctx, "window", "a vampire about to successfully hunt");
     }
     // "…a vampire controlled by YOUR PREDATOR".
-    if (predatorOf(ctx.state, ctx.seat) !== af.actingSeat || ctx.seat === af.actingSeat) return [];
+    if (predatorOf(ctx.state, ctx.seat) !== af.actingSeat || ctx.seat === af.actingSeat) {
+      return refuseAll(ctx, "window", "a hunt by your predator's vampire");
+    }
     const out: LegalOption[] = [];
+    if (getSeat(ctx.state, ctx.seat).minions.length === 0) refuse(ctx, "actor");
     for (const m of getSeat(ctx.state, ctx.seat).minions) {
-      if (m.kind !== "vampire" || m.clan !== "Ministry" || !canReact(m)) continue;
-      if (af.noReactionsFrom.includes(m.id)) continue;
+      if (m.kind !== "vampire" || m.clan !== "Ministry") {
+        refuse(ctx, "clan", "Ministry");
+        continue;
+      }
+      if (!canReact(m)) {
+        refuse(ctx, "actor");
+        continue;
+      }
+      if (af.noReactionsFrom.includes(m.id)) {
+        refuse(ctx, "barred");
+        continue;
+      }
+      // Same reaction card once per action per minion (p. 10), as every
+      // compiled reaction checks. This hand-written one never did.
+      if (af.played.some((p) => p.minion === m.id && p.card === this.name)) {
+        refuse(ctx, "limit", "once per action");
+        continue;
+      }
       const price = playCostFor(
         ctx.state,
         {
@@ -23148,7 +23407,10 @@ const taintedVitae: CardHandler = {
         null,
         ctx.seat,
       );
-      if (m.blood < price.blood) continue;
+      if (m.blood < price.blood) {
+        refuse(ctx, "cost", `${price.blood} blood`);
+        continue;
+      }
       out.push({
         id: playOptionId(this.name, null, m.id, card.id),
         kind: "playCard",
@@ -23219,9 +23481,13 @@ function vpMasterOption(name: string, card: { id: string }, label: string): Lega
 const momentumsEdge: CardHandler = {
   ...compileSpec(specByName("Momentum's Edge")),
   options(card, ctx) {
-    if (ctx.window !== "turn.master") return [];
-    if (getSeat(ctx.state, ctx.seat).victoryPoints < 1) return [];
-    if (seatControlsCopy(ctx.state, ctx.seat, this.name)) return [];
+    if (ctx.window !== "turn.master") return refuseAll(ctx, "window");
+    if (getSeat(ctx.state, ctx.seat).victoryPoints < 1) {
+      return refuseAll(ctx, "other", "one or more victory points");
+    }
+    if (seatControlsCopy(ctx.state, ctx.seat, this.name)) {
+      return refuseAll(ctx, "limit", "unique, already in play");
+    }
     return [vpMasterOption(this.name, card, this.name)];
   },
   resolve(play, ops) {
@@ -23266,8 +23532,10 @@ const momentumsEdge: CardHandler = {
 const gambitAccepted: CardHandler = {
   ...compileSpec(specByName("Gambit Accepted")),
   options(card, ctx) {
-    if (ctx.window !== "turn.master") return [];
-    if (getSeat(ctx.state, ctx.seat).victoryPoints < 1) return [];
+    if (ctx.window !== "turn.master") return refuseAll(ctx, "window");
+    if (getSeat(ctx.state, ctx.seat).victoryPoints < 1) {
+      return refuseAll(ctx, "other", "at least 1 victory point");
+    }
     return [vpMasterOption(this.name, card, `${this.name} — lose 1 victory point`)];
   },
   resolve(play, ops) {
@@ -23345,15 +23613,22 @@ const lifeBoon: CardHandler = {
   ...compileSpec(specByName("Life Boon")),
   isOutOfTurnMaster: true,
   options(card, ctx) {
-    if (ctx.window !== "oust") return [];
+    if (ctx.window !== "oust") return refuseAll(ctx, "window");
     // Out-of-turn: only during another Methuselah's turn (p. 8).
-    if (ctx.turnSeat === ctx.seat) return [];
+    if (ctx.turnSeat === ctx.seat) return refuseAll(ctx, "window", "not on your turn");
     const seat = getSeat(ctx.state, ctx.seat);
-    if (seat.outOfTurnMasterUsed) return [];
+    if (seat.outOfTurnMasterUsed) {
+      return refuseAll(ctx, "limit", "one out-of-turn master between your master phases");
+    }
     const out: LegalOption[] = [];
+    let debtors = 0;
     for (const v of ctx.state.seats) {
       if (v.ousted || v.pool > 0 || v.id === ctx.seat) continue;
-      if (lifeBoonMost(ctx.state, ctx.seat) < lifeBoonLeast(v.pool)) continue;
+      debtors++;
+      if (lifeBoonMost(ctx.state, ctx.seat) < lifeBoonLeast(v.pool)) {
+        refuse(ctx, "cost", `${lifeBoonLeast(v.pool)} pool to give`);
+        continue;
+      }
       out.push({
         id: playOptionId(this.name, null, v.id, card.id),
         kind: "playCard",
@@ -23365,6 +23640,7 @@ const lifeBoon: CardHandler = {
         params: { seat: v.id },
       });
     }
+    if (debtors === 0) refuse(ctx, "target", "a Methuselah with no pool");
     return out;
   },
   resolve(play, ops) {
@@ -23471,17 +23747,22 @@ const lesserBoon: CardHandler = {
   ...compileSpec(specByName("Lesser Boon")),
   isOutOfTurnMaster: true,
   options(card, ctx) {
-    if (ctx.window !== "action.effects") return [];
+    if (ctx.window !== "action.effects") return refuseAll(ctx, "window");
     const ba = ctx.blockAttempt;
     const af = ctx.action;
-    if (!ba || !af || ba.asIfUnblocked || ba.cancelled || ba.forceFail) return [];
+    const when = "a minion you control would successfully block";
+    if (!ba || !af || ba.asIfUnblocked || ba.cancelled || ba.forceFail) {
+      return refuseAll(ctx, "window", when);
+    }
     // "…a minion YOU CONTROL would successfully block."
     const blocker = findMinion(ctx.state, ba.blocker);
-    if (!blocker || blocker.controller !== ctx.seat) return [];
-    if (!blockWouldSucceed(ctx.state, ba.actionId, ba.blocker)) return [];
-    if (!outOfTurnOpen(ctx)) return [];
+    if (!blocker || blocker.controller !== ctx.seat) return refuseAll(ctx, "window", when);
+    if (!blockWouldSucceed(ctx.state, ba.actionId, ba.blocker)) {
+      return refuseAll(ctx, "window", when);
+    }
+    if (!outOfTurnOpen(ctx)) return refuseOutOfTurn(ctx);
     const actor = findMinion(ctx.state, af.acting);
-    if (!actor) return [];
+    if (!actor) return refuseAll(ctx, "target");
     return [
       {
         id: playOptionId(this.name, null, actor.id, card.id),
@@ -23545,18 +23826,21 @@ const majorBoon: CardHandler = {
   ...compileSpec(specByName("Major Boon")),
   isOutOfTurnMaster: true,
   options(card, ctx) {
-    if (ctx.window !== "action.effects" || ctx.blockAttempt) return [];
+    if (ctx.window !== "action.effects" || ctx.blockAttempt) return refuseAll(ctx, "window");
     const af = ctx.action;
-    if (!af || af.actionKind !== "bleed" || af.target === null) return [];
+    const when = "another Methuselah bled by a minion you do not control";
+    if (!af || af.actionKind !== "bleed" || af.target === null) return refuseAll(ctx, "window", when);
     // "…after blocks are declined": state C.
-    if (af.step !== "C" || af.bleedBoonApplied) return [];
+    if (af.step !== "C") return refuseAll(ctx, "window", "after blocks are declined");
+    // No second boon on the same bleed [LSJ 20090205], [RTR 19970630].
+    if (af.bleedBoonApplied) return refuseAll(ctx, "limit", "one boon on a bleed");
     // "ANOTHER Methuselah is being bled by a minion YOU DO NOT CONTROL."
-    if (af.target === ctx.seat) return [];
+    if (af.target === ctx.seat) return refuseAll(ctx, "window", when);
     const actor = findMinion(ctx.state, af.acting);
-    if (!actor || actor.controller === ctx.seat) return [];
+    if (!actor || actor.controller === ctx.seat) return refuseAll(ctx, "window", when);
     // "…and the bleed amount is 1 or more."
-    if (currentBleed(ctx.state, af) < 1) return [];
-    if (!outOfTurnOpen(ctx)) return [];
+    if (currentBleed(ctx.state, af) < 1) return refuseAll(ctx, "window", "a bleed of 1 or more");
+    if (!outOfTurnOpen(ctx)) return refuseOutOfTurn(ctx);
     const pays = boonedBleed(ctx.state, af);
     return [
       {
@@ -23633,7 +23917,8 @@ const minorBoon: CardHandler = {
   isOutOfTurnMaster: true,
   playEffects: () => [{ tag: "deny" }],
   options(card, ctx) {
-    if (ctx.window !== "torpor" || !outOfTurnOpen(ctx)) return [];
+    if (ctx.window !== "torpor") return refuseAll(ctx, "window");
+    if (!outOfTurnOpen(ctx)) return refuseOutOfTurn(ctx);
     const out: LegalOption[] = [];
     for (const s of ctx.state.seats) {
       if (s.ousted) continue;
@@ -23651,6 +23936,9 @@ const minorBoon: CardHandler = {
           params: { target: m.id },
         });
       }
+    }
+    if (out.length === 0) {
+      refuse(ctx, "target", "another Methuselah's vampire going to torpor");
     }
     return out;
   },
@@ -23705,14 +23993,27 @@ const amaranth: CardHandler = {
   ...compileSpec(specByName("Amaranth")),
   options(card, ctx) {
     const cf = ctx.combat;
-    if (ctx.window !== "combat.goingToTorpor" || !cf) return [];
+    if (ctx.window !== "combat.goingToTorpor" || !cf) return refuseAll(ctx, "window");
     const out: LegalOption[] = [];
     for (const [side, m] of combatantsOf(ctx.state, cf)) {
-      if (m.controller !== ctx.seat || m.kind !== "vampire" || !isReady(m)) continue;
-      if (cannotDiablerize(m)) continue;
-      if (m.attached.some((p) => (p.statics.cannotPlayCardNames ?? []).includes(this.name))) continue;
+      // Your own ready vampire in this combat — not one going to torpor.
+      if (m.controller !== ctx.seat || m.kind !== "vampire" || !isReady(m)) {
+        refuse(ctx, "actor");
+        continue;
+      }
+      if (cannotDiablerize(m)) {
+        refuse(ctx, "barred", "cannot commit diablerie");
+        continue;
+      }
+      if (m.attached.some((p) => (p.statics.cannotPlayCardNames ?? []).includes(this.name))) {
+        refuse(ctx, "barred");
+        continue;
+      }
       const o = findMinion(ctx.state, side === "acting" ? cf.opposing : cf.acting);
-      if (!o || o.kind !== "vampire" || !o.torporPending) continue;
+      if (!o || o.kind !== "vampire" || !o.torporPending) {
+        refuse(ctx, "target", "the opposing vampire going to torpor");
+        continue;
+      }
       out.push({
         id: playOptionId(this.name, "basic", m.id, card.id),
         kind: "playCard",
@@ -23765,7 +24066,10 @@ const undeadPersistence: CardHandler = {
     if (ctx.window !== "combat.goingToTorpor" || !cf) return superior;
     const out: LegalOption[] = [...superior];
     for (const [, m] of combatantsOf(ctx.state, cf)) {
-      if (m.controller !== ctx.seat || m.kind !== "vampire" || !m.torporPending) continue;
+      if (m.controller !== ctx.seat || m.kind !== "vampire" || !m.torporPending) {
+        refuse(ctx, "actor", "your vampire going to torpor");
+        continue;
+      }
       // The shared gate (§4.6.1): Fortitude, "cannot play cards named",
       // Concoction of Vitality's bar, and the live price.
       if (!handMinionCanPlay(ctx, this, m, "basic", "for")) continue;
@@ -23815,23 +24119,39 @@ const rotschreck: CardHandler = {
   playEffects: () => [{ tag: "combat" }],
   options(card, ctx) {
     const cf = ctx.combat;
-    if (!cf || cf.rotschreck) return [];
-    if (ctx.window !== "combat.chooseStrike" && ctx.window !== "combat.beforeResolution") return [];
-    if (!outOfTurnOpen(ctx)) return [];
+    if (!cf) return refuseAll(ctx, "window");
+    // The combat it ends has already been ended by one.
+    if (cf.rotschreck) return refuseAll(ctx, "limit", "one each combat");
+    if (ctx.window !== "combat.chooseStrike" && ctx.window !== "combat.beforeResolution") {
+      return refuseAll(ctx, "window");
+    }
+    if (!outOfTurnOpen(ctx)) return refuseOutOfTurn(ctx);
     const out: LegalOption[] = [];
     for (const [side, m] of combatantsOf(ctx.state, cf)) {
       const from = side === "acting" ? "opposing" : "acting";
-      if (m.kind !== "vampire" || !isReady(m)) continue;
+      if (m.kind !== "vampire" || !isReady(m)) {
+        refuse(ctx, "target", "a vampire");
+        continue;
+      }
       if (ctx.window === "combat.chooseStrike") {
         // The "before" half: the victim's controller, deciding their own
         // strike, with the opposing one already declared.
-        if (m.controller !== ctx.seat || cf.strikes[side] !== null || cf.strikes[from] === null) continue;
+        if (m.controller !== ctx.seat || cf.strikes[side] !== null || cf.strikes[from] === null) {
+          refuse(ctx, "window");
+          continue;
+        }
       }
       // "Frenzy cards cannot be used on this vampire" (Tranquility Shield,
       // Gotsdam).
-      if (cf.frenzyImmune[side] || barsFrenzyCards(m)) continue;
+      if (cf.frenzyImmune[side] || barsFrenzyCards(m)) {
+        refuse(ctx, "barred", "frenzy cards");
+        continue;
+      }
       const aggravated = ctx.aggravatedStrikeDamage?.(from) ?? 0;
-      if (aggravated <= 0) continue;
+      if (aggravated <= 0) {
+        refuse(ctx, "window", "an aggravated strike against them");
+        continue;
+      }
       out.push({
         id: playOptionId(this.name, null, m.id, card.id),
         kind: "playCard",
@@ -24110,12 +24430,15 @@ const extremisBoon: CardHandler = {
   // The steal is the HIGH BIDDER's, on a card the victim controls.
   abilityAnySeat: true,
   options(card, ctx) {
-    if (ctx.window !== "oust") return [];
+    if (ctx.window !== "oust") return refuseAll(ctx, "window");
     // "Only usable when YOU are being ousted."
     const me = getSeat(ctx.state, ctx.seat);
-    if (me.ousted || me.pool > 0 || !outOfTurnOpen(ctx)) return [];
+    if (me.ousted || me.pool > 0) return refuseAll(ctx, "window", "when you are being ousted");
+    if (!outOfTurnOpen(ctx)) return refuseOutOfTurn(ctx);
     // A table that cannot bid would leave the card doing nothing.
-    if (extremisBidders(ctx.state, ctx.seat).length === 0) return [];
+    if (extremisBidders(ctx.state, ctx.seat).length === 0) {
+      return refuseAll(ctx, "target", "a Methuselah able to bid");
+    }
     return [
       {
         id: playOptionId(this.name, null, card.id),
@@ -24254,7 +24577,7 @@ const hostileTakeover: CardHandler = {
   // Aimed at a rival's vampire, it is a bid to take it.
   playEffects: () => [{ tag: "steal" }],
   options(card, ctx) {
-    if (ctx.window !== "turn.master") return [];
+    if (ctx.window !== "turn.master") return refuseAll(ctx, "window");
     const out: LegalOption[] = [];
     for (const s of ctx.state.seats) {
       if (s.ousted) continue;
@@ -24272,6 +24595,7 @@ const hostileTakeover: CardHandler = {
         });
       }
     }
+    if (out.length === 0) refuse(ctx, "target", "a vampire with capacity 6 or less");
     return out;
   },
   resolve(play, ops) {
@@ -24396,10 +24720,14 @@ const timeAuctionRules: AuctionRules = {
 const malkavianTimeAuction: CardHandler = {
   ...compileSpec(specByName("Malkavian Time Auction")),
   options(card, ctx) {
-    if (ctx.window !== "turn.master") return [];
+    if (ctx.window !== "turn.master") return refuseAll(ctx, "window");
     // "OTHER Methuselahs may bid": a table of one has nobody to sell to.
-    if (seatsFrom(ctx.state, ctx.seat).length < 2) return [];
-    return cardsControlledBy(ctx.state, ctx.seat).map((c) => ({
+    if (seatsFrom(ctx.state, ctx.seat).length < 2) {
+      return refuseAll(ctx, "target", "another Methuselah to bid");
+    }
+    const mine = cardsControlledBy(ctx.state, ctx.seat);
+    if (mine.length === 0) refuse(ctx, "target", "a card you control");
+    return mine.map((c) => ({
       id: playOptionId(this.name, null, c.id, card.id),
       kind: "playCard" as const,
       label: `${this.name} — the table bids for ${c.name}`,
@@ -24513,11 +24841,11 @@ const temptationOfGreaterPower: CardHandler = {
   ...compileSpec(specByName("Temptation of Greater Power")),
   playEffects: () => [{ tag: "steal" }],
   options(card, ctx) {
-    if (ctx.window !== "turn.master") return [];
-    if (!controllerMeetsRequirements(ctx.state, ctx.seat, specByName(this.name))) return [];
+    if (ctx.window !== "turn.master") return refuseAll(ctx, "window");
+    if (refused(ctx, controllerRefusal(ctx.state, ctx.seat, specByName(this.name)))) return [];
     // It costs 3 pool and never asked (§4.6.1). Priced as the compiled
     // master gate prices it, without a target: the vampire is chosen, not
-    // played on.
+    // played on. The price gate records `cost` itself.
     if (!handMasterAffordable(ctx, this)) return [];
     const out: LegalOption[] = [];
     for (const s of ctx.state.seats) {
@@ -24536,6 +24864,7 @@ const temptationOfGreaterPower: CardHandler = {
         });
       }
     }
+    if (out.length === 0) refuse(ctx, "target", "a vampire");
     return out;
   },
   resolve(play, ops) {
@@ -24901,23 +25230,35 @@ const hideTheMind: CardHandler = {
   // Both modes cancel (docs/out-of-turn-cancels-design.md §4).
   cancelsAsPlayed: () => true,
   options(card, ctx) {
-    if (ctx.window !== "card.asPlayed") return [];
+    if (ctx.window !== "card.asPlayed") return refuseAll(ctx, "window");
     const pending = ctx.pendingCard;
-    if (!pending || pending.canceled) return [];
+    if (!pending) return refuseAll(ctx, "window");
+    if (pending.canceled) return refuseAll(ctx, "target");
     // "…requiring Auspex" — the enabling query, cached on the frame.
-    if (!pending.requires.includes("aus")) return [];
+    if (!pending.requires.includes("aus")) return refuseAll(ctx, "target", "a card requiring Auspex");
     // Never cancel your own card, and never cancel a Hide the Mind that
     // is itself mid-play.
-    if (pending.card.id === card.id) return [];
+    if (pending.card.id === card.id) return refuseAll(ctx, "target");
 
     const out: LegalOption[] = [];
     const seat = getSeat(ctx.state, ctx.seat);
+    // Neither mode cancels this kind of card (both branches below need one).
+    if (!pending.isCombat && !pending.isReaction) {
+      refuse(ctx, "target", "a combat or reaction card requiring Auspex");
+    }
+    if (seat.minions.length === 0) refuse(ctx, "actor");
     for (const m of seat.minions) {
-      if (m.kind !== "vampire" || !isReady(m)) continue;
+      if (m.kind !== "vampire" || !isReady(m)) {
+        refuse(ctx, "actor", "a ready vampire");
+        continue;
+      }
       // Basic [obf]: a combat card, cancelled by a vampire in the combat.
       // Each mode asks the shared gate (§4.6.1), which also reads Concoction
-      // of Vitality's bar and the live price.
+      // of Vitality's bar and the live price — and records its own reason.
       const cf = ctx.combat;
+      if (pending.isCombat && cf && !(cf.acting === m.id || cf.opposing === m.id)) {
+        refuse(ctx, "actor", "a vampire in this combat");
+      }
       if (
         pending.isCombat &&
         cf &&
@@ -24938,6 +25279,9 @@ const hideTheMind: CardHandler = {
       // Superior [OBF]: a reaction card, cancelled by the acting minion —
       // the card is printed as an ACTION MODIFIER, and p. 12 makes those
       // the acting minion's to play.
+      if (pending.isReaction && !(ctx.action && ctx.action.acting === m.id)) {
+        refuse(ctx, "actor", "the acting minion");
+      }
       if (
         pending.isReaction &&
         ctx.action &&
@@ -24998,10 +25342,20 @@ function approximationActor(
   handler: CardHandler,
 ): MinionState | null {
   const af = ctx.action;
-  if (!af) return null;
+  if (!af) {
+    refuse(ctx, "window");
+    return null;
+  }
   const m = findMinion(ctx.state, af.acting);
-  if (!m || m.controller !== ctx.seat || m.kind !== "vampire") return null;
-  if (capacityOf(m) < 7) return null;
+  if (!m || m.controller !== ctx.seat || m.kind !== "vampire") {
+    refuse(ctx, "actor", "your acting vampire");
+    return null;
+  }
+  if (capacityOf(m) < 7) {
+    refuse(ctx, "capacity", "7 or more");
+    return null;
+  }
+  // The shared gate records its own reason.
   if (!handMinionCanPlay(ctx, handler, m, superior ? "superior" : "basic", "pre")) return null;
   return m;
 }
@@ -25018,11 +25372,11 @@ const approximationOfLoyalty: CardHandler = {
   playedAsAnnounced: (mode) => mode !== "superior",
   options(card, ctx) {
     const af = ctx.action;
-    if (!af) return [];
+    if (!af) return refuseAll(ctx, "window");
     if (ctx.window === "action.effects") {
       // "Only usable as the action is announced" — the shared window
       // [ANK 20190425] (docs/as-announced-design.md).
-      if (!asAnnouncedOpen(ctx, af)) return [];
+      if (!asAnnouncedOpen(ctx, af)) return refuseAll(ctx, "window", "as the action is announced");
       const m = approximationActor(ctx, false, this);
       if (!m) return [];
       const out: LegalOption[] = [];
@@ -25042,14 +25396,18 @@ const approximationOfLoyalty: CardHandler = {
           });
         }
       }
+      if (out.length === 0) refuse(ctx, "target", "a vampire with capacity 6 or less or an ally");
       return out;
     }
     if (ctx.window === "card.asPlayed") {
       const pending = ctx.pendingCard;
-      if (!pending || pending.canceled || !pending.isReaction) return [];
-      if (pending.card.id === card.id || pending.minion === null) return [];
+      if (!pending) return refuseAll(ctx, "window");
+      if (pending.canceled || !pending.isReaction) return refuseAll(ctx, "target", "a reaction card");
+      if (pending.card.id === card.id || pending.minion === null) return refuseAll(ctx, "target");
       const player = findMinion(ctx.state, pending.minion);
-      if (!player || !smallOrAlly(player)) return [];
+      if (!player || !smallOrAlly(player)) {
+        return refuseAll(ctx, "target", "played by a vampire with capacity 6 or less or an ally");
+      }
       const m = approximationActor(ctx, true, this);
       if (!m) return [];
       return [
@@ -25065,7 +25423,7 @@ const approximationOfLoyalty: CardHandler = {
         },
       ];
     }
-    return [];
+    return refuseAll(ctx, "window");
   },
   resolve(play, ops) {
     if (play.mode === "basic") {
@@ -25092,8 +25450,10 @@ const theBarrens: CardHandler = {
   poolCost: 0,
   isMasterCard: true,
   options(card, ctx) {
-    if (ctx.window !== "turn.master") return [];
-    if (seatControlsCopy(ctx.state, ctx.seat, this.name)) return [];
+    if (ctx.window !== "turn.master") return refuseAll(ctx, "window");
+    if (seatControlsCopy(ctx.state, ctx.seat, this.name)) {
+      return refuseAll(ctx, "limit", "unique, already in play");
+    }
     return [
       {
         id: playOptionId(this.name, null, card.id),
@@ -25219,9 +25579,13 @@ const bloodDoll: CardHandler = {
   // directions, which is exactly what the AI is choosing between.
   playEffects: () => [{ tag: "board" }, { tag: "poolGain", amount: 1 }, { tag: "bloodGain", amount: 1 }],
   options(card, ctx) {
-    if (ctx.window !== "turn.master") return [];
+    if (ctx.window !== "turn.master") return refuseAll(ctx, "window");
     // "Put this card on a VAMPIRE you control" — never an ally. Priced per
-    // target, because a modifier can name the vampire (§4.6.1).
+    // target, because a modifier can name the vampire (§4.6.1); the price
+    // gate records `cost` itself.
+    if (!getSeat(ctx.state, ctx.seat).minions.some((m) => m.kind === "vampire")) {
+      return refuseAll(ctx, "target", "a vampire you control");
+    }
     return getSeat(ctx.state, ctx.seat)
       .minions.filter((m) => m.kind === "vampire" && handMasterAffordable(ctx, this, m.id))
       .map(
@@ -25262,7 +25626,12 @@ const vessel: CardHandler = {
   isTrifle: true,
   playEffects: () => [{ tag: "board" }, { tag: "poolGain", amount: 1 }, { tag: "bloodGain", amount: 1 }],
   options(card, ctx) {
-    if (ctx.window !== "turn.master") return [];
+    if (ctx.window !== "turn.master") return refuseAll(ctx, "window");
+    // "Put this card on a VAMPIRE" — any Methuselah's. None at all is
+    // `target`; the price gate below records `cost` itself.
+    if (!ctx.state.seats.some((s) => !s.ousted && s.minions.some((m) => m.kind === "vampire"))) {
+      return refuseAll(ctx, "target", "a vampire");
+    }
     const bloodDolls: string[] = [];
     for (const s of ctx.state.seats) {
       for (const m of s.minions) {
@@ -25327,19 +25696,37 @@ const magnum44: CardHandler = {
   // (docs/ai-combat-range-design.md §5.1). 2R: two damage, at any range.
   weaponProfile: { damage: 2, aggravated: false, ranged: true },
   options(card, ctx) {
-    if (ctx.window !== "turn.minion") return [];
+    if (ctx.window !== "turn.minion") return refuseAll(ctx, "window");
     const seat = getSeat(ctx.state, ctx.seat);
     const options: LegalOption[] = [];
     // The compiled equipment gate's checks, in its order (§4.6.1): `canAct`
     // (an ally recruited this turn cannot), "cannot have or use equipment",
     // and the live price, which a cost source (Ravnos Cache) may help pay.
+    // Each refusal is the one that gate records.
+    if (seat.minions.length === 0) refuse(ctx, "actor");
     for (const m of seat.minions) {
-      if (!canAct(m)) continue;
-      if (m.playedSinceUnlock.includes(this.name)) continue;
-      if (cannotBeEquipped(m, "equipment")) continue;
+      if (!canAct(m)) {
+        refuse(ctx, "actor");
+        continue;
+      }
+      if (m.playedSinceUnlock.includes(this.name)) {
+        refuse(ctx, "limit", "once per turn");
+        continue;
+      }
+      if (cannotBeEquipped(m, "equipment")) {
+        refuse(ctx, "barred", m.name);
+        continue;
+      }
       const cost = handPlayCost(ctx, this, m, null);
       for (const split of paymentSplits(ctx, m, cost, "equipment")) {
-        if (m.blood < split.blood || seat.pool < split.pool) continue;
+        if (m.blood < split.blood || seat.pool < split.pool) {
+          refuse(
+            ctx,
+            "cost",
+            seat.pool < split.pool ? `${split.pool} pool` : `${split.blood} blood`,
+          );
+          continue;
+        }
         options.push({
           id: playOptionId(this.name, null, m.id, ...Object.values(split.params), card.id),
           kind: "playCard",
@@ -25888,7 +26275,15 @@ const parityShift: CardHandler = {
   options(card, ctx) {
     const me = getSeat(ctx.state, ctx.seat);
     const richer = ctx.state.seats.some((s) => !s.ousted && s.id !== ctx.seat && s.pool > me.pool);
-    if (!richer) return [];
+    if (!richer) {
+      // The compiled gates (window, prince or justicar, …) come first in
+      // the reason: only a card they would offer is refused for want of a
+      // richer Methuselah. Their options are discarded, as before.
+      if ((parityShiftBase.options?.(card, ctx) ?? []).length > 0) {
+        refuse(ctx, "target", "a Methuselah with more pool than you");
+      }
+      return [];
+    }
     return parityShiftBase.options?.(card, ctx) ?? [];
   },
   referendumTerms(frame, state) {
@@ -26112,8 +26507,10 @@ const dreamsOfTheSphinx: CardHandler = {
   // are in it are what this reports.
   playEffects: () => [{ tag: "board" }, { tag: "poolGain", amount: 1 }, { tag: "bloodGain", amount: 1 }],
   options(card, ctx) {
-    if (ctx.window !== "turn.master") return [];
-    if (seatControlsCopy(ctx.state, ctx.seat, this.name)) return [];
+    if (ctx.window !== "turn.master") return refuseAll(ctx, "window");
+    if (seatControlsCopy(ctx.state, ctx.seat, this.name)) {
+      return refuseAll(ctx, "limit", "unique, already in play");
+    }
     return [
       {
         id: playOptionId(this.name, null, card.id),
@@ -26262,23 +26659,40 @@ const organizedResistance: CardHandler = {
   isReactionCard: true,
   options(card, ctx) {
     const af = ctx.action;
-    if (ctx.window !== "action.effects" || !af || ctx.seat === af.actingSeat) return [];
+    if (ctx.window !== "action.effects" || !af || ctx.seat === af.actingSeat) {
+      return refuseAll(ctx, "window");
+    }
     const seat = getSeat(ctx.state, ctx.seat);
     // "Usable by a locked baron" — the baron reacts while locked. The first
     // baron who may play it: not barred from reaction cards (Unleashing the
     // Bestial Soul, which the compiled reactions read), not already played
     // this action (p. 10), and able to pay the live price, which
-    // Unleashing's superior raises (§4.6.1).
-    const baron = seat.minions.find(
-      (m) =>
-        m.kind === "vampire" &&
-        m.title === "baron" &&
-        isReady(m) &&
-        m.locked &&
-        !af.noReactionsFrom.includes(m.id) &&
-        !af.played.some((p) => p.minion === m.id && p.card === "Organized Resistance") &&
-        handMinionCanPlay(ctx, this, m, "basic", null),
-    );
+    // Unleashing's superior raises (§4.6.1). Each clause records its reason;
+    // the price gate records its own.
+    if (seat.minions.length === 0) refuse(ctx, "actor");
+    const baron = seat.minions.find((m) => {
+      if (!(m.kind === "vampire" && m.title === "baron")) {
+        refuse(ctx, "title", "baron");
+        return false;
+      }
+      if (!isReady(m)) {
+        refuse(ctx, "actor", "in torpor");
+        return false;
+      }
+      if (!m.locked) {
+        refuse(ctx, "actor", "a locked baron");
+        return false;
+      }
+      if (af.noReactionsFrom.includes(m.id)) {
+        refuse(ctx, "barred");
+        return false;
+      }
+      if (af.played.some((p) => p.minion === m.id && p.card === "Organized Resistance")) {
+        refuse(ctx, "limit", "once per action");
+        return false;
+      }
+      return handMinionCanPlay(ctx, this, m, "basic", null);
+    });
     if (!baron) return [];
     const mk = (params: Record<string, string>, label: string): LegalOption => ({
       id: playOptionId("Organized Resistance", "basic", baron.id, ...Object.values(params), card.id),
@@ -26306,15 +26720,25 @@ const organizedResistance: CardHandler = {
           currentStealth(ctx.state, af.actionId)
       ) {
         opts.push(mk({ use: "intercept", target: ba.blocker }, `+1 intercept to ${blocker.name}`));
+      } else if (!blocker || blocker.sect !== "anarch") {
+        refuse(ctx, "target", "a blocking Anarch you control");
+      } else {
+        refuse(ctx, "window", "intercept not needed");
       }
     }
     // Use 2: unlock a locked Anarch you control → force-block with +1.
     if (af.step === "A" && !ba && blockEligibleSeats(ctx.state, af).includes(ctx.seat)) {
+      let anarchs = 0;
       for (const m of seat.minions) {
         if (m.kind === "vampire" && m.sect === "anarch" && isReady(m) && m.locked) {
+          anarchs++;
           opts.push(mk({ use: "unlock", target: m.id }, `unlock ${m.name} to block (+1 intercept)`));
         }
       }
+      if (anarchs === 0) refuse(ctx, "target", "a locked Anarch you control");
+    } else if (!(ba && ba.blockerSeat === ctx.seat)) {
+      // Neither use: no block of yours under way, and no block to start.
+      refuse(ctx, "window");
     }
     return opts;
   },
@@ -26432,9 +26856,11 @@ const powerbaseMadrid: CardHandler = {
   poolCost: 1,
   isMasterCard: true,
   options(card, ctx) {
-    if (ctx.window !== "turn.master") return [];
-    if (seatControlsCopy(ctx.state, ctx.seat, this.name)) return [];
-    if (getSeat(ctx.state, ctx.seat).pool < 1) return [];
+    if (ctx.window !== "turn.master") return refuseAll(ctx, "window");
+    if (seatControlsCopy(ctx.state, ctx.seat, this.name)) {
+      return refuseAll(ctx, "limit", "unique, already in play");
+    }
+    if (getSeat(ctx.state, ctx.seat).pool < 1) return refuseAll(ctx, "cost", "1 pool");
     return [
       {
         id: playOptionId(this.name, null, card.id),
@@ -26587,12 +27013,13 @@ const aranthebes: CardHandler = {
 const toreadorGrandBall: CardHandler = {
   ...compileSpec(specByName("Toreador Grand Ball")),
   options(card, ctx) {
-    if (ctx.window !== "turn.master") return [];
+    if (ctx.window !== "turn.master") return refuseAll(ctx, "window");
     const seat = getSeat(ctx.state, ctx.seat);
-    if (seat.pool < 1) return [];
+    if (seat.pool < 1) return refuseAll(ctx, "cost", "1 pool");
     const toreador = seat.minions.filter(
       (m) => m.kind === "vampire" && m.clan === "Toreador" && isReady(m),
     );
+    if (toreador.length < 2) refuse(ctx, "target", "two ready Toreador you control");
     const opts: LegalOption[] = [];
     for (const locked of toreador) {
       for (const other of toreador) {
@@ -26797,7 +27224,7 @@ const diaDeLosMuertos: CardHandler = {
     const everPlayed = ctx.state.eventLog.some(
       (ev) => ev.type === "CardPlayed" && ev.name === "Día de los Muertos",
     );
-    if (everPlayed) return [];
+    if (everPlayed) return refuseAll(ctx, "limit", "once per game");
     return compileSpec(specByName("Día de los Muertos")).options?.(card, ctx) ?? [];
   },
 };
@@ -26809,7 +27236,7 @@ const openWar: CardHandler = {
     const everPlayed = ctx.state.eventLog.some(
       (ev) => ev.type === "CardPlayed" && ev.name === "Open War",
     );
-    if (everPlayed) return [];
+    if (everPlayed) return refuseAll(ctx, "limit", "once per game");
     return compileSpec(specByName("Open War")).options?.(card, ctx) ?? [];
   },
 
@@ -27741,9 +28168,11 @@ const alamut: CardHandler = {
   poolCost: 1,
   isMasterCard: true,
   options(card, ctx) {
-    if (ctx.window !== "turn.master") return [];
-    if (seatControlsCopy(ctx.state, ctx.seat, this.name)) return [];
-    if (getSeat(ctx.state, ctx.seat).pool < 1) return [];
+    if (ctx.window !== "turn.master") return refuseAll(ctx, "window");
+    if (seatControlsCopy(ctx.state, ctx.seat, this.name)) {
+      return refuseAll(ctx, "limit", "unique, already in play");
+    }
+    if (getSeat(ctx.state, ctx.seat).pool < 1) return refuseAll(ctx, "cost", "1 pool");
     return [
       {
         id: playOptionId(this.name, null, card.id),
@@ -27822,8 +28251,10 @@ const deadPool: CardHandler = {
   poolCost: 0,
   isMasterCard: true,
   options(card, ctx) {
-    if (ctx.window !== "turn.master") return [];
-    if (seatControlsCopy(ctx.state, ctx.seat, this.name)) return [];
+    if (ctx.window !== "turn.master") return refuseAll(ctx, "window");
+    if (seatControlsCopy(ctx.state, ctx.seat, this.name)) {
+      return refuseAll(ctx, "limit", "unique, already in play");
+    }
     return [
       {
         id: playOptionId(this.name, null, card.id),
@@ -27960,8 +28391,10 @@ const wasserschloss: CardHandler = {
   poolCost: 0,
   isMasterCard: true,
   options(card, ctx) {
-    if (ctx.window !== "turn.master") return [];
-    if (seatControlsCopy(ctx.state, ctx.seat, this.name)) return [];
+    if (ctx.window !== "turn.master") return refuseAll(ctx, "window");
+    if (seatControlsCopy(ctx.state, ctx.seat, this.name)) {
+      return refuseAll(ctx, "limit", "unique, already in play");
+    }
     return [
       {
         id: playOptionId(this.name, null, card.id),
@@ -28037,19 +28470,39 @@ const platinumProtocol: CardHandler = {
   bloodCost: 0,
   isActionCard: true,
   options(card, ctx) {
-    if (ctx.window !== "turn.minion") return [];
+    if (ctx.window !== "turn.minion") return refuseAll(ctx, "window");
     const seat = getSeat(ctx.state, ctx.seat);
     const prey = getSeat(ctx.state, preyOf(ctx.state, ctx.seat));
     const opts: LegalOption[] = [];
+    if (seat.minions.length === 0) refuse(ctx, "actor");
     for (const m of seat.minions) {
-      if (m.kind !== "vampire" || !canAct(m) || m.bledThisTurn || m.sect !== "anarch") continue;
+      // The four skips in their order, each with its reason.
+      if (m.kind !== "vampire") {
+        refuse(ctx, "actor", "a vampire");
+        continue;
+      }
+      if (!canAct(m)) {
+        refuse(ctx, "actor");
+        continue;
+      }
+      if (m.bledThisTurn) {
+        refuse(ctx, "limit", "one bleed a turn");
+        continue;
+      }
+      if (m.sect !== "anarch") {
+        refuse(ctx, "sect", "anarch");
+        continue;
+      }
       // "More than one Discipline can be used" — so ANY one of the three
       // plays it, and none does not (§4.6.1); the shared gate also reads
-      // "plays as though" grants and the live price.
+      // "plays as though" grants and the live price, and records its reason.
       if (!handMinionCanPlay(ctx, this, m, "basic", ["obf", "pre", "pro"])) continue;
       // Tainted Vitae's announcement tax (docs/hunt-success-design.md §3),
       // on top of the price, as `costOf` asks for both.
-      if (m.blood < handPlayCost(ctx, this, m, "basic").blood + bleedAnnounceTax(m, prey.id)) continue;
+      if (m.blood < handPlayCost(ctx, this, m, "basic").blood + bleedAnnounceTax(m, prey.id)) {
+        refuse(ctx, "cost", "blood for the bleed tax");
+        continue;
+      }
       const mk = (params: Record<string, string>): LegalOption => ({
         id: playOptionId("The Platinum Protocol", "basic", m.id, ...Object.values(params), card.id),
         kind: "playCard",
@@ -28097,8 +28550,10 @@ const dummyCorporation: CardHandler = {
   poolCost: 0,
   isMasterCard: true,
   options(card, ctx) {
-    if (ctx.window !== "turn.master") return [];
-    if (seatControlsCopy(ctx.state, ctx.seat, this.name)) return [];
+    if (ctx.window !== "turn.master") return refuseAll(ctx, "window");
+    if (seatControlsCopy(ctx.state, ctx.seat, this.name)) {
+      return refuseAll(ctx, "limit", "unique, already in play");
+    }
     return [
       {
         id: playOptionId(this.name, null, card.id),
@@ -28197,8 +28652,15 @@ const contract: CardHandler = {
   ...contractBase,
   options(card, ctx) {
     // "Choose an Assamite" — with none in play there is nothing to choose,
-    // so the card cannot be played.
-    if (assamitesInPlay(ctx.state).length === 0) return [];
+    // so the card cannot be played. The compiled gates' reasons come first:
+    // only a card they would offer is refused for want of an Assamite, and
+    // their options are discarded as before.
+    if (assamitesInPlay(ctx.state).length === 0) {
+      if ((contractBase.options?.(card, ctx) ?? []).length > 0) {
+        refuse(ctx, "target", "an Assamite in play");
+      }
+      return [];
+    }
     return contractBase.options?.(card, ctx) ?? [];
   },
   resolve(play, ops) {
@@ -28233,17 +28695,20 @@ const contract: CardHandler = {
 const priorityContract: CardHandler = {
   ...compileSpec(specByName("Priority Contract")),
   options(card, ctx) {
-    if (ctx.window !== "turn.master") return [];
+    if (ctx.window !== "turn.master") return refuseAll(ctx, "window");
     const seat = getSeat(ctx.state, ctx.seat);
-    if (seatControlsCopy(ctx.state, ctx.seat, "Priority Contract")) return [];
+    if (seatControlsCopy(ctx.state, ctx.seat, "Priority Contract")) {
+      return refuseAll(ctx, "limit", "unique, already in play");
+    }
     const assamites = seat.minions.filter(
       // "Assamite" is the V5 Banu Haqim clan — the name the registry and
       // the phase-7 crypt importer use. Filtering on the legacy name
       // matched no imported vampire (docs/lock-grant-locations-design.md §7).
       (m) => m.kind === "vampire" && m.clan === "Banu Haqim" && isReady(m),
     );
-    if (assamites.length === 0) return [];
+    if (assamites.length === 0) return refuseAll(ctx, "target", "a ready Assamite you control");
     const prey = getSeat(ctx.state, preyOf(ctx.state, ctx.seat));
+    if (prey.minions.length === 0) refuse(ctx, "target", "a minion controlled by your prey");
     const options: LegalOption[] = [];
     for (const a of assamites) {
       // "a minion controlled by your prey" — no "ready" (§6.7).
@@ -28754,7 +29219,14 @@ const tribunalJudgment: CardHandler = {
   options(card, ctx) {
     // "Cannot be used or played if the conditions for the terms … cannot be
     // met (e.g. no legal selection)" [LSJ 20100129].
-    if (tribunalTargets(ctx.state, ctx.seat).length === 0) return [];
+    // The compiled gates' reasons come first: only a card they would offer
+    // is refused for want of a target, and their options are discarded.
+    if (tribunalTargets(ctx.state, ctx.seat).length === 0) {
+      if ((tribunalBase.options?.call(this, card, ctx) ?? []).length > 0) {
+        refuse(ctx, "target", "a vampire who voted in the last referendum since your last turn");
+      }
+      return [];
+    }
     return tribunalBase.options?.call(this, card, ctx) ?? [];
   },
   referendumTerms(frame, state) {
@@ -28801,13 +29273,17 @@ const emissary: CardHandler = {
   ...compileSpec(specByName("Emissary")),
   options(card, ctx) {
     const caller = beforeVotesCaller(ctx);
-    if (!caller) return [];
+    // Not a referendum you called, before votes: not its window.
+    if (!caller) return refuseAll(ctx, "window");
     const seat = getSeat(ctx.state, ctx.seat);
     if (!seat.minions.some((m) => m.kind === "vampire" && isReady(m) && m.title === "baron")) {
-      return [];
+      return refuseAll(ctx, "title", "ready baron");
     }
-    return seat.minions
-      .filter((m) => m.kind === "vampire" && m.sect === "anarch" && isReady(m) && !m.locked)
+    const anarchs = seat.minions.filter(
+      (m) => m.kind === "vampire" && m.sect === "anarch" && isReady(m) && !m.locked,
+    );
+    if (anarchs.length === 0) refuse(ctx, "target", "a ready unlocked anarch you control");
+    return anarchs
       .map((m) => ({
         id: playOptionId(this.name, null, caller.id, m.id, card.id),
         kind: "playCard" as const,
@@ -28844,9 +29320,11 @@ const disarmingPresence: CardHandler = {
   ...compileSpec(specByName("Disarming Presence")),
   options(card, ctx) {
     const caller = beforeVotesCaller(ctx);
-    if (!caller) return [];
+    // Not a referendum you called, before votes: not its window.
+    if (!caller) return refuseAll(ctx, "window");
     // Each level asks the shared gate (§4.6.1): Presence, Concoction of
-    // Vitality's bar on the caller, and the live price.
+    // Vitality's bar on the caller, and the live price. It records its own
+    // reason.
     const levels = (["basic", "superior"] as const).filter((level) =>
       handMinionCanPlay(ctx, this, caller, level, "pre"),
     );
@@ -29706,10 +30184,13 @@ const ravnosCarnival: CardHandler = {
   poolCost: 1,
   isMasterCard: true,
   options(card, ctx) {
-    if (ctx.window !== "turn.master") return [];
+    if (ctx.window !== "turn.master") return refuseAll(ctx, "window");
     const seat = getSeat(ctx.state, ctx.seat);
-    if (seat.pool < 1) return []; // p. 9: the last pool may pay it (owner, 2026-12-05)
-    if (seatControlsCopy(ctx.state, ctx.seat, this.name)) return [];
+    // p. 9: the last pool may pay it (owner, 2026-12-05)
+    if (seat.pool < 1) return refuseAll(ctx, "cost", "1 pool");
+    if (seatControlsCopy(ctx.state, ctx.seat, this.name)) {
+      return refuseAll(ctx, "limit", "unique, already in play");
+    }
     return [
       {
         id: playOptionId(this.name, null, card.id),
@@ -29762,8 +30243,10 @@ const ravnosCache: CardHandler = {
   poolCost: 0,
   isMasterCard: true,
   options(card, ctx) {
-    if (ctx.window !== "turn.master") return [];
-    if (seatControlsCopy(ctx.state, ctx.seat, this.name)) return [];
+    if (ctx.window !== "turn.master") return refuseAll(ctx, "window");
+    if (seatControlsCopy(ctx.state, ctx.seat, this.name)) {
+      return refuseAll(ctx, "limit", "unique, already in play");
+    }
     return [
       {
         id: playOptionId(this.name, null, card.id),
@@ -29828,8 +30311,10 @@ const visitFromTheCapuchin: CardHandler = {
   poolCost: 0,
   isMasterCard: true,
   options(card, ctx) {
-    if (ctx.window !== "turn.master") return [];
-    if (seatControlsCopy(ctx.state, ctx.seat, this.name)) return [];
+    if (ctx.window !== "turn.master") return refuseAll(ctx, "window");
+    if (seatControlsCopy(ctx.state, ctx.seat, this.name)) {
+      return refuseAll(ctx, "limit", "unique, already in play");
+    }
     return [
       {
         id: playOptionId(this.name, null, card.id),
@@ -29875,7 +30360,9 @@ const weightedWalkingStick: CardHandler = (() => {
       return (base.options?.(card, ctx) ?? []).filter((o) => {
         if (o.kind !== "playCard" || !o.minion) return true;
         const m = findMinion(ctx.state, o.minion);
-        return !m?.attached.some((p) => p.tags.includes("Weighted Walking Stick"));
+        const keep = !m?.attached.some((p) => p.tags.includes("Weighted Walking Stick"));
+        if (!keep) refuse(ctx, "limit", "one per minion");
+        return keep;
       });
     },
     abilityOptions(entry, owner, ctx) {
@@ -30015,9 +30502,11 @@ const carversMeatPacking: CardHandler = {
   // counters": this card answers to every Methuselah, not just its owner.
   abilityAnySeat: true,
   options(card, ctx) {
-    if (ctx.window !== "turn.master") return [];
-    if (getSeat(ctx.state, ctx.seat).pool < 1) return [];
-    if (seatControlsCopy(ctx.state, ctx.seat, this.name)) return [];
+    if (ctx.window !== "turn.master") return refuseAll(ctx, "window");
+    if (getSeat(ctx.state, ctx.seat).pool < 1) return refuseAll(ctx, "cost", "1 pool");
+    if (seatControlsCopy(ctx.state, ctx.seat, this.name)) {
+      return refuseAll(ctx, "limit", "unique, already in play");
+    }
     return [
       {
         id: playOptionId(this.name, null, card.id),
@@ -30146,13 +30635,13 @@ const weekOfNightmares: CardHandler = {
   isMasterCard: true,
   abilityAnySeat: true, // "during EACH Methuselah's unlock phase"
   options(card, ctx) {
-    if (ctx.window !== "turn.master") return [];
+    if (ctx.window !== "turn.master") return refuseAll(ctx, "window");
     // "Only one Week of Nightmares can be played in a game" — game-wide,
     // not per-Methuselah, so the event log is the authority.
     const everPlayed = ctx.state.eventLog.some(
       (ev) => ev.type === "CardPlayed" && ev.name === "Week of Nightmares",
     );
-    if (everPlayed) return [];
+    if (everPlayed) return refuseAll(ctx, "limit", "once per game");
     return [
       {
         id: playOptionId(this.name, null, card.id),
@@ -30298,8 +30787,11 @@ const weekOfNightmares: CardHandler = {
  * A hand-rolled card with a real requirement or a "Unique." line still
  * has to say so itself; `tests/cards/central-queries.test.ts` pins that
  * every registered handler at least answers with a type.
+ *
+ * Exported for the one other place handlers are built: a game's hand-played
+ * cards (`handplay.ts`), so they reach the registry the same way.
  */
-function backfillCentralQueries(h: CardHandler): void {
+export function backfillCentralQueries(h: CardHandler): void {
   if (!h.costTypes) {
     const types: PlayCostCardType[] = [];
     if (h.isEquipment) types.push("equipment");
@@ -30535,6 +31027,7 @@ export function buildHandlerRegistry(): HandlerRegistry {
     bounty,
     swissCut,
     marcelDeBreau,
+    dogsOfWar,
   ]) {
     registry[bespoke.name] = bespoke;
   }

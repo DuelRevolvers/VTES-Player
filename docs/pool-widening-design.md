@@ -1006,6 +1006,62 @@ than the 1,130 in the table above; the difference is 3 Conviction cards
 a slightly different discipline test. Re-derive it rather than trusting
 either number.
 
+### Wave 134 — entering combat as an action (2 library, 4 crypt), 2026-12-06, 0.12.34
+
+Bundle C's second wave (`docs/brujah-antitribu-design.md` §6, built
+note §6.6). It follows the owner's December 6 answers to §6.5: Dogs of
+War cancels a blood hunt after the votes, and Vendetta reads the
+bleed's amount when it resolves.
+
+- **Counts:** library 990 → 992, crypt 312 → 316, total 1,302 → 1,308;
+  supported 1,132 → 1,138. Bundle C's decks: Sabbat War 82% → 85%,
+  Third Edition 83% → 87%, Starter Kit 90% → 92%.
+- **Cards:** Amelia, Salinger, Alessandro Garcia, Hugo, Dogs of War,
+  Vendetta.
+- **Mechanics:**
+  - The crypt rush gains `stealth`, a `vampireMaxCapacity` bound and a
+    clan union, all on `RushTargetFilter`.
+  - A conditional static's acting-minion clan can be a union.
+  - Dogs of War wraps its spec to cancel a blood hunt after the votes,
+    using Absolution's `cancelBloodHunt`.
+  - Vendetta gets a reaction gate on the bleed's amount
+    (`ifBledForMoreThan`), an attach onto the acting minion that stays
+    under the player's control (`onActor`), and a burn on torpor only
+    (`burnWhenBearerToTorpor`).
+- **Found:** three engine defects.
+  1. **A rush granted by a card IN PLAY was never re-asked at
+     resolution.** Wave 116 fixed the crypt and ally rush and not
+     `permanentRushGrant`, so Scourge's capacity bound and Templar's
+     "another Methuselah" were asked only when the option was offered.
+     One target filter now serves both.
+  2. **After-resolution bleed readers re-derived the bleed from a board
+     the bleed had already changed.** A successful bleed takes the
+     Edge, so Urraca's bleed of 2 read 3 a moment later.
+     `ActionFrame.resolvedBleed` stamps what the bleed WAS for, and
+     `ifBleedSucceeded` reads it too.
+  3. **The end of an action could hang the game for good.** This was
+     found by a 120-seed sweep and predates the wave. A delayed
+     replacement draw (Arson) asked "draw from Black Market Cache
+     instead?", and `finishAction`'s `pop()` took that question instead
+     of the action. `settle` then finished the same action forever.
+     `finishAction` now removes its own frame.
+- **The design doc was wrong in four places**, each found by checking
+  the tree before building:
+  - the crypt rush primitive, not the in-play one;
+  - `foeStrength` already existed as `opposingStrengthBonus`;
+  - Heroic Might's burn fires on any leave-ready, not only torpor;
+  - `currentBleed` isn't safe after resolution.
+- **For the owner:** Vendetta on an ally offers no rush, because the card
+  says "this vampire". Flipping that is one line.
+- **Not fixed:**
+  - A bearer-scope granted rush doesn't ask Secure Haven's
+    `untargetableBy`. That's a rules question, not a typo.
+  - The same sweep's seed 88 fails the fuzz's lock-then-announce
+    invariant. Every announcement path charges action tolls (Enrage
+    superior, Kaymakli Barrier) between the two events. That's a
+    sequencing choice for the owner (`brujah-antitribu-design.md`
+    §6.6).
+
 ### Chimerstry and Necromancy masters (2 library), 2026-12-03, 0.12.03
 
 On the owner's ruling that Discipline masters are never left out as inert

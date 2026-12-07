@@ -12,13 +12,15 @@
 
 import { describe, expect, it } from "vitest";
 import playtestDecks from "../../config/playtest-decks.json";
-import type { GameState } from "../../src/engine/index.ts";
+import type { GameState, HandCardDef } from "../../src/engine/index.ts";
 import { currentIntercept, currentStealth, redactFor } from "../../src/engine/index.ts";
 import { HostSession } from "../../src/net/host.ts";
 import { PeerTransport } from "../../src/net/peer.ts";
 import type { HostMessage, SyncMsg } from "../../src/net/protocol.ts";
 import { loopback } from "../../src/net/protocol.ts";
 import type { DeckDef, GameSetup } from "../../src/ui/decks.ts";
+import { buildGame } from "../../src/ui/decks.ts";
+import { AliasBook } from "../../src/net/aliases.ts";
 import { LocalTransport } from "../../src/ui/transport.ts";
 
 const config = playtestDecks as unknown as { seed: number; decks: DeckDef[] };
@@ -323,5 +325,42 @@ describe("stand-in card IDs on the wire", () => {
     });
     // A check over no keys proves nothing.
     expect(keyed).toBeGreaterThan(0);
+  });
+});
+
+describe("hand-card defs on the wire (hand-play-design §9.3)", () => {
+  const def = (name: string): HandCardDef => ({
+    name,
+    types: ["Action"],
+    poolCost: 0,
+    bloodCost: 0,
+    modes: [{ level: "basic", disciplines: [], directed: false, bleed: false }],
+    requiresClans: [],
+    requiresSects: [],
+    requiresTitles: [],
+    requiresTitled: false,
+    text: "",
+  });
+
+  it("sends a viewer only the defs of the cards it can see", () => {
+    const real = buildGame({ decks, seed: config.seed, maxTurns: null });
+    const [alice, bob] = real.seats;
+    const inHand = "Hand Card In Alice's Hand";
+    const inLibrary = "Hand Card In Bob's Library";
+    alice!.hand[0] = { ...alice!.hand[0]!, name: inHand };
+    bob!.library[0] = { ...bob!.library[0]!, name: inLibrary };
+    const state: GameState = {
+      ...real,
+      handPlay: { cards: { [inHand]: def(inHand), [inLibrary]: def(inLibrary) } },
+    };
+    const sentTo = (seat: string): string[] =>
+      Object.keys(new AliasBook().state(redactFor(state, seat), seat).handPlay?.cards ?? {});
+    // Each seat gets the defs of its own cards (a player knows their own
+    // deck, p. 14) and never another seat's hidden ones.
+    expect(sentTo(SEATS[0]!)).toEqual([inHand]);
+    expect(sentTo(SEATS[1]!)).toEqual([inLibrary]);
+    expect(sentTo(SEATS[2]!)).toEqual([]);
+    // NEGATIVE: the host's own state still holds both.
+    expect(Object.keys(state.handPlay!.cards).sort()).toEqual([inLibrary, inHand].sort());
   });
 });

@@ -25,6 +25,9 @@ import registry from "../cards/registry.json";
 import type { CardDef, CardRegistry, CryptCardDef, PreconDeck } from "../cards/types.ts";
 import { importCryptCard } from "./cardinfo.ts";
 import type { DeckList } from "./decks.ts";
+import type { HandCardDef } from "../engine/index.ts";
+import type { CatalogCard } from "../cards/catalog.ts";
+import { handCardDef } from "./handcards.ts";
 import { cryptGroupProblem, MAX_LIBRARY, MIN_CRYPT, MIN_LIBRARY } from "./decks.ts";
 
 const reg = registry as unknown as CardRegistry;
@@ -223,6 +226,16 @@ export interface ImportReport {
   halfDeck: boolean;
   /** The crypt groups the deck uses, in order. */
   groups: Array<number | "ANY">;
+  /** On an Any card table, the library cards that aren't built and are
+   *  dealt to be played by hand. Each is also in `library`. NOT fatal.
+   *  docs/hand-play-design.md §9.1 */
+  byHand?: ImportedCard[];
+}
+
+/** What an Any card table hands `importDeck`: the catalogue, by lowercase
+ *  name (`indexCatalog`'s `byName`). */
+export interface HandPlayCatalog {
+  byName: ReadonlyMap<string, CatalogCard>;
 }
 
 /**
@@ -312,10 +325,16 @@ export function sideboardLine(line: string): string | null {
  * the lobby's business — but `DeckList` carries the seat, so the caller
  * says which one.
  */
-export function importDeck(text: string, seat: string): { deck: DeckList | null; report: ImportReport } {
+export function importDeck(
+  text: string,
+  seat: string,
+  handPlay?: HandPlayCatalog,
+): { deck: DeckList | null; report: ImportReport } {
   const lines = text.split(/\r?\n/);
   const crypt: ImportedCard[] = [];
   const library: ImportedCard[] = [];
+  const byHand: ImportedCard[] = [];
+  const handDefs = new Map<string, HandCardDef>();
   const cryptDefs: CryptCardDef[] = [];
   const unknown: ImportProblem[] = [];
   const unsupported: ImportedCard[] = [];
@@ -379,6 +398,31 @@ export function importDeck(text: string, seat: string): { deck: DeckList | null;
     if (!Number.isFinite(copies) || copies <= 0 || rest === "") return;
 
     const candidates = resolveLine(rest);
+    if (candidates.length === 0 && handPlay) {
+      // An Any card table: a card the registry lacks may still be dealt,
+      // to be played by hand, when the engine can check what §1 lists.
+      const card = handPlay.byName.get(rest.toLowerCase());
+      if (card) {
+        const verdict = handCardDef(card);
+        if ("refused" in verdict) {
+          unknown.push({ line: i + 1, text: line, reason: `can't be played by hand: ${verdict.refused}` });
+          return;
+        }
+        const def = verdict.def;
+        const already = byHand.find((c) => c.name === def.name);
+        if (already) {
+          already.copies += copies;
+          return;
+        }
+        const item: ImportedCard = { id: card.id, name: def.name, copies };
+        // One object in both lists, so a second line of the same card
+        // counts in both.
+        library.push(item);
+        byHand.push(item);
+        handDefs.set(def.name, def);
+        return;
+      }
+    }
     if (candidates.length === 0) {
       unknown.push({
         line: i + 1,
@@ -447,9 +491,13 @@ export function importDeck(text: string, seat: string): { deck: DeckList | null;
     illegal,
     halfDeck,
     groups,
+    ...(handPlay ? { byHand } : {}),
   };
 
-  return { deck: report.ok ? toDeckList(seat, crypt, library) : null, report };
+  if (!report.ok) return { deck: null, report };
+  const deck = toDeckList(seat, crypt, library);
+  if (handDefs.size > 0) deck.handCards = [...handDefs.values()];
+  return { deck, report };
 }
 
 /** Expand counts into the one-entry-per-copy shape a `DeckList` holds. */

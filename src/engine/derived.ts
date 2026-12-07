@@ -88,8 +88,21 @@ export function rushTargetOk(
     return false;
   }
   if (f.sect !== undefined && m.sect !== f.sect) return false;
+  // "…a Lasombra OR Tzimisce" (Salinger): the union. An ally has no clan.
+  if (f.clans !== undefined && (m.clan === null || !f.clans.includes(m.clan))) return false;
+  if (f.notClan !== undefined && m.clan === f.notClan) return false;
+  // "…a vampire of capacity below 4" (Amelia): the bound is on vampires;
+  // whether an ally may be the target at all is `targets`' question.
+  if (
+    f.vampireMaxCapacity !== undefined &&
+    m.kind === "vampire" &&
+    capacityOf(m) > f.vampireMaxCapacity
+  ) {
+    return false;
+  }
   // "Older" is a higher capacity (p. 5) — the derived one.
   if (f.olderOnly && capacityOf(m) <= capacityOf(actor)) return false;
+  if (f.youngerOnly && capacityOf(m) >= capacityOf(actor)) return false;
   // "…cannot be the target of cards requiring Malkavian" (Martinelli's
   // Ring): Muddled Vampire Hunter's rush is such a card.
   if (bearerBarsCard(m, f.sourceRequires)) return false;
@@ -1044,7 +1057,10 @@ function conditionHolds(
       if (!a) return false;
       if (f.titled === true && a.title === null) return false;
       if (f.titled === false && a.title !== null) return false;
-      if (f.clan !== undefined && a.clan !== f.clan) return false;
+      if (f.clan !== undefined) {
+        const want = Array.isArray(f.clan) ? f.clan : [f.clan];
+        if (a.clan === null || !want.includes(a.clan)) return false;
+      }
       if (f.kind !== undefined && a.kind !== f.kind) return false;
       if (f.maxCapacity !== undefined && capacityOf(a) > f.maxCapacity) return false;
       // Relative to the BEARER's DERIVED capacity, so a granted point

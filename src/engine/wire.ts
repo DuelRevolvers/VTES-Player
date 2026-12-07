@@ -30,7 +30,14 @@
 
 import { isFaceDown } from "./agent.ts";
 import type { DecisionPoint } from "./options.ts";
-import type { CardInstance, GameEvent, GameState, MinionState, SeatId } from "./state.ts";
+import type {
+  CardInstance,
+  GameEvent,
+  GameState,
+  HandCardDef,
+  MinionState,
+  SeatId,
+} from "./state.ts";
 
 /** Who a message is for. `null` is a spectator: no seat, sees no hand. */
 export type Viewer = SeatId | null;
@@ -123,6 +130,9 @@ export const EVENT_SIGHT: { [K in GameEvent["type"]]: Sight<EventOf<K>> } = {
   BleedAmountModified: PUBLIC,
   StealthModified: PUBLIC,
   InterceptModified: PUBLIC,
+  // A hand tool's use: the card's name is public (it was played face up),
+  // and so is what the tool did, which the table checks it by.
+  HandToolUsed: PUBLIC,
   TargetChanged: PUBLIC,
   BlocksDeclined: PUBLIC,
   BlockDeclared: PUBLIC,
@@ -439,7 +449,33 @@ export function wireState(
   // `rngState` is left OFF, not zeroed: a peer runs no engine, and a field
   // that is absent cannot be mistaken for a real seed. The cast is the one
   // place that says so.
-  return { ...walked, eventLog: maskedLog, commandLog: [] } as unknown as GameState;
+  const sent = { ...walked, eventLog: maskedLog, commandLog: [] } as unknown as GameState;
+  return redacted.handPlay ? { ...sent, handPlay: handPlaySeenIn(sent, redacted.handPlay) } : sent;
+}
+
+/**
+ * The hand-card defs one viewer is sent (docs/hand-play-design.md §9.3):
+ * only those whose name is already somewhere in what that viewer is sent.
+ * `handPlay` holds every deck's unbuilt cards, so sending it whole would
+ * tell each peer what the other decks hold. A def arrives with the first
+ * state that shows its card: a draw into the viewer's own hand, a play,
+ * an ash heap. A peer runs no engine, so a def is only ever drawn.
+ */
+function handPlaySeenIn(
+  sent: GameState,
+  all: NonNullable<GameState["handPlay"]>,
+): NonNullable<GameState["handPlay"]> {
+  const strings = new Set<string>();
+  const walk = (v: unknown): void => {
+    if (typeof v === "string") strings.add(v);
+    else if (Array.isArray(v)) for (const x of v) walk(x);
+    else if (v !== null && typeof v === "object") for (const x of Object.values(v)) walk(x);
+  };
+  const { handPlay: _all, ...rest } = sent;
+  walk(rest);
+  const cards: Record<string, HandCardDef> = {};
+  for (const [name, def] of Object.entries(all.cards)) if (strings.has(name)) cards[name] = def;
+  return { cards };
 }
 
 /**

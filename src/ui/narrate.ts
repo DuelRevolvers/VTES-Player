@@ -16,7 +16,7 @@
  * thing to swallow.
  */
 
-import type { GameEvent, GameState, MinionId } from "../engine/index.ts";
+import type { GameEvent, GameState, HandZone, MinionId } from "../engine/index.ts";
 import { isFaceDown } from "../engine/index.ts";
 import { PLACEHOLDER } from "../engine/wire.ts";
 
@@ -68,12 +68,56 @@ function cardName(state: GameState, cardId: string, known?: string): string {
   return known && known.length > 0 ? known : "a card";
 }
 
+/** A minion's owned name, or a card in play's name, for an id that may be
+ *  either (a hand tool's lock and counter reach both). */
+function inPlayName(state: GameState, id: string | undefined): string {
+  if (!id) return "a card";
+  for (const seat of state.seats) {
+    if (seat.minions.some((x) => x.id === id)) return owned(state, id);
+    const p =
+      seat.permanents.find((x) => x.card.id === id) ??
+      seat.minions.flatMap((x) => x.attached).find((x) => x.card.id === id);
+    if (p) return isFaceDown(p.card) ? "a card" : p.card.name;
+  }
+  return "a card";
+}
+
 /** A name from an event, or "a card" when the wire masked it. */
 const seen = (name: string): string =>
   name === PLACEHOLDER || isFaceDown({ name }) ? "a card" : name;
 
 const plural = (n: number, one: string, many = `${one}s`): string =>
   `${n} ${n === 1 ? one : many}`;
+
+/** A hand tool's move, in words: which pile, where to, and the card only
+ *  when the line names it (it came from a public ash heap). The move's own
+ *  event names it to whoever saw it (docs/hand-play-design.md §9.4 gap 4). */
+function handMove(ev: Extract<GameEvent, { type: "HandToolUsed" }>): string {
+  const card = ev.name !== undefined ? seen(ev.name) : ev.random ? "a card at random" : "a card";
+  const pile = ev.target ?? "someone";
+  const from: Record<HandZone, string> = {
+    hand: "hand",
+    library: "library",
+    libraryTop: "library",
+    libraryBottom: "library",
+    ashHeap: "ash heap",
+    removed: "removed cards",
+    crypt: "crypt",
+    uncontrolled: "uncontrolled region",
+  };
+  const to: Record<HandZone, string> = {
+    hand: "the hand",
+    library: "shuffled into the library",
+    libraryTop: "the top of the library",
+    libraryBottom: "the bottom of the library",
+    ashHeap: "the ash heap",
+    removed: "out of the game",
+    crypt: "the crypt",
+    uncontrolled: "the uncontrolled region",
+  };
+  const where = ev.to === "library" ? to.library : `to ${to[ev.to ?? "ashHeap"]}`;
+  return `move ${card} from ${pile}'s ${from[ev.from ?? "hand"]} ${where}`;
+}
 
 /**
  * One event as a sentence, or null to omit it — used only for events that
@@ -149,6 +193,69 @@ export function narrate(ev: GameEvent, state: GameState): LogLine | null {
         text: `${m(ev.minion)}: intercept ${ev.delta >= 0 ? "+" : ""}${ev.delta} (${ev.source}).`,
         weight: "minor",
       };
+    case "HandToolUsed": {
+      // The line the table checks a hand-played card by
+      // (docs/hand-play-design.md §2): who applied what, to whom.
+      const d = ev.delta ?? 0;
+      const n = `${d > 0 ? "+" : ""}${d}`;
+      const to = d > 0 ? "to" : "from";
+      const what = ((): string => {
+        switch (ev.tool) {
+          case "pool":
+            return `${n} pool ${to} ${ev.target ?? "someone"}`;
+          case "blood": {
+            if (ev.pile === undefined) return `${n} blood ${to} ${M(ev.target)}`;
+            // Face down to all but its owner (p. 14): named only to them.
+            const nm = minionName(state, ev.target);
+            const named = nm !== ev.target && nm !== "a face-down vampire" && nm !== PLACEHOLDER;
+            return `${n} blood ${to} ${named ? nm : `a vampire in ${ev.pile}'s uncontrolled region`}`;
+          }
+          case "lock":
+          case "unlock":
+            return `${ev.tool} ${inPlayName(state, ev.target)}`;
+          case "counter":
+            return `${n} counter ${d > 0 ? "on" : "from"} ${inPlayName(state, ev.target)}`;
+          case "draw":
+            return `${ev.target ?? "someone"} draws a card`;
+          case "stealth":
+            return `${n} stealth`;
+          case "intercept":
+            return `${n} intercept to ${M(ev.target)}`;
+          case "bleed":
+            return `${n} bleed`;
+          case "votes":
+            return `${n} ${Math.abs(d) === 1 ? "vote" : "votes"} to ${M(ev.target)}`;
+          // §9.4 gap 4 (0.12.36).
+          case "endAction":
+            return "the action ends";
+          case "failAction":
+            return "the action fails";
+          case "blockFails":
+            return `${M(ev.target)}'s block attempt fails`;
+          case "unblocked":
+            return "the action continues as if unblocked";
+          case "cancel":
+            return `cancel ${ev.name !== undefined ? seen(ev.name) : "a card"} as it is played`;
+          case "takeEdge":
+            return "take the Edge";
+          case "burnEdge":
+            return "burn the Edge";
+          case "torpor":
+            return `send ${M(ev.target)} to torpor`;
+          case "burnMinion":
+            return `burn ${ev.name !== undefined ? seen(ev.name) : M(ev.target)}`;
+          case "burnCard":
+            return `burn ${ev.name !== undefined ? seen(ev.name) : inPlayName(state, ev.target)}`;
+          case "move":
+            return handMove(ev);
+          case "look":
+            return `look at ${ev.target ?? "someone"}'s hand`;
+          case "show":
+            return `show a card from their hand to the table`;
+        }
+      })();
+      return { text: `${ev.seat} applied ${seen(ev.card)} by hand: ${what}.`, weight: "normal" };
+    }
     case "ActionInterceptModified":
       return {
         text: `All minions: intercept ${ev.delta >= 0 ? "+" : ""}${ev.delta} (${ev.source}).`,

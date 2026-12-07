@@ -463,8 +463,12 @@ export interface EngineOps {
    *  (Backstep). docs/cancel-in-combat-design.md §4 */
   grantPressToStrikerIfDamaged(play: CardPlayFrame): void;
   /** Cancel the card whose as-played window we are in (p. 7). With
-   *  refund, its already-paid cost is returned (Sudden Reversal). */
-  cancelPendingCard(refundCost: boolean): void;
+   *  refund, its already-paid cost is returned (Sudden Reversal).
+   *  `frame` names that card's play when it is no longer the top frame,
+   *  and `payer` is the Methuselah cancelling it when no card is
+   *  resolving (a card played by hand cancels from its window, after its
+   *  own play has resolved; docs/hand-play-design.md §9.4 gap 4). */
+  cancelPendingCard(refundCost: boolean, frame?: CardPlayFrame, payer?: SeatId): void;
   /** "(Cost is still paid)" (Meditative Grove) when the pending card is an
    *  ACTION card, whose cost is otherwise deferred to resolution (p. 27)
    *  and never paid once it is cancelled (p. 16). Card text wins (p. 16).
@@ -2159,6 +2163,17 @@ export interface CardHandler {
   /** Action cards only: the card's own resolution effect, run when the
    *  action succeeds (after generic effects like the bleed itself). */
   resolveCardAction?(af: ActionFrame, ops: EngineOps): void;
+  /**
+   * Action cards only: asked ONCE, when the action announced with this card
+   * is about to succeed — every Methuselah has passed at state C (p. 27) —
+   * and BEFORE its cost is paid or its bleed's pool is burned. A choice
+   * raised here is pushed at once, not deferred, and the success waits for
+   * the stack to come back to the action; `ActionFrame.beforeSuccessAsked`
+   * is the latch that makes it once. The hand window of a bleed played by
+   * hand, where "+2 bleed" has to land before the burn
+   * (docs/hand-play-design.md §9.2, the owner's option (a)).
+   */
+  beforeActionSuccess?(af: ActionFrame, ops: EngineOps): void;
 }
 
 export type HandlerRegistry = Record<string, CardHandler>;

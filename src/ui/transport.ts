@@ -24,7 +24,6 @@
  * which is the whole of the host-authoritative half.
  */
 
-import { buildHandlerRegistry } from "../cards/effects/cards.ts";
 import type {
   Agent,
   CommandLogEntry,
@@ -32,13 +31,13 @@ import type {
   GameState,
   SeatId,
 } from "../engine/index.ts";
-import { redactFor, turnSeatOf, VtesEngine, viewFor } from "../engine/index.ts";
+import { botOptions } from "../cards/effects/handplay.ts";
+import { redactFor, turnSeatOf, type VtesEngine, viewFor } from "../engine/index.ts";
 import type { GameSetup } from "./decks.ts";
-import { buildGame } from "./decks.ts";
 import type { GameLog } from "./gamelog.ts";
 import type { SavedGame } from "./history.ts";
 import { playstyleOf } from "./botagent.ts";
-import { replay, toSave, undo, undoToActionStart } from "./history.ts";
+import { freshEngine, replay, toSave, undo, undoToActionStart } from "./history.ts";
 import type { GameResult } from "./results.ts";
 import { resultFrom } from "./results.ts";
 
@@ -377,7 +376,7 @@ export class LocalTransport implements GameTransport {
     this.results = opts.onResult ?? null;
     this.engine = opts.commands?.length
       ? replay(this.setup, opts.commands)
-      : new VtesEngine(buildGame(this.setup), buildHandlerRegistry());
+      : freshEngine(this.setup);
     this.openingOwed = this.openingDelayMs > 0;
     this.stepAutomatic();
     this.record();
@@ -703,7 +702,7 @@ export class LocalTransport implements GameTransport {
       this.emit();
     },
     restart: async () => {
-      this.engine = new VtesEngine(buildGame(this.setup), buildHandlerRegistry());
+      this.engine = freshEngine(this.setup);
       this.recorded = false;
       this.cancelPassClock();
       // A restart IS a new game — it deals the same setup from the top —
@@ -719,7 +718,7 @@ export class LocalTransport implements GameTransport {
     rewindTarget: (kind: RewindKind) => {
       const engine =
         kind === "restart"
-          ? new VtesEngine(buildGame(this.setup), buildHandlerRegistry())
+          ? freshEngine(this.setup)
           : this.pastAutomatic(
               kind === "undo"
                 ? undo(this.setup, this.commands(), 1)
@@ -840,9 +839,11 @@ export class LocalTransport implements GameTransport {
         // The masked state alongside the view: the same information, in
         // the form a SEARCH agent can apply a move to, and the same object
         // `stateFor` sends a peer (docs/ai-v2-design.md §2).
+        // A bot never plays a card by hand, and closes a hand window it
+        // finds itself in (hand-play §4): a seat can change hands mid-game.
         const id = agent.decide(
           dp,
-          dp.options,
+          botOptions(this.engine.state, this.engine.registry, dp.options),
           viewFor(this.engine.state, dp.seat),
           redactFor(this.engine.state, dp.seat),
         );

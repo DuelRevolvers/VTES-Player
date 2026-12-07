@@ -28,7 +28,7 @@ import { currentIntercept, currentStealth, predatorOf, preyOf } from "../engine/
 // writes it (`allocToParams` beside it), so the picker below cannot drift
 // from the option ids the engine enumerates.
 import { parseAlloc } from "../cards/effects/compile.ts";
-import { cardNamePattern, cardText, imageFor } from "./cardinfo.ts";
+import { cardNamePattern, cardText, imageFor, rememberHandCards } from "./cardinfo.ts";
 import { chatLines, MAX_CHAT_TEXT } from "./chat.ts";
 import { minionName, narrate, owned } from "./narrate.ts";
 import type { RuleSection } from "./rules.ts";
@@ -64,6 +64,7 @@ import { compactLines, type CompactRow, type LogRow } from "./compactlog.ts";
 import { stackPermanents } from "./stacks.ts";
 import { BADGE_LABEL, seatBadge } from "./seatbadge.ts";
 import { glowingMinions } from "./glow.ts";
+import { refusalText } from "./refusal.ts";
 import { groupByOwner, optionTargets, tableCardName, tableOwner } from "./pointers.ts";
 
 /**
@@ -126,7 +127,12 @@ function cardImage(name: string, cls: string, locked = false): string {
   // hides the <img> and the name shows through — so an offline session
   // degrades to the readable text tile instead of an empty box.
   const fallback = `<span class="scanfallback">${label}</span>`;
-  if (!src) return `<div class="scanwrap ${cls} ${locked ? "locked" : ""}">${fallback}</div>`;
+  if (!src) {
+    // A card with text but no scan (a hand card saved before its def held
+    // one) still zooms: the panel shows its text with no picture.
+    const zoom = cardText(name) !== null ? ` data-zoom="" data-name="${label}"` : "";
+    return `<div class="scanwrap ${cls} ${locked ? "locked" : ""}"${zoom}>${fallback}</div>`;
+  }
   return `<div class="scanwrap ${cls} ${locked ? "locked" : ""}">
     ${fallback}
     <img class="scan" src="${esc(src)}" alt="${label}"
@@ -1258,8 +1264,9 @@ function logRowMarkup(r: CompactRow): string {
 function linkifyCards(text: string): string {
   return esc(text).replace(cardNamePattern(), (name) => {
     const src = imageFor(name);
-    if (!src) return name;
-    return `<span class="cardref" data-zoom="${esc(src)}" data-name="${esc(name)}">${name}</span>`;
+    // A hand card with no scan still has text to zoom.
+    if (!src && cardText(name) === null) return name;
+    return `<span class="cardref" data-zoom="${esc(src ?? "")}" data-name="${esc(name)}">${name}</span>`;
   });
 }
 
@@ -1830,12 +1837,17 @@ function handStrip(
     // — after the decision moved on and greyed it out, so the table showed
     // a highlighted card with nothing behind it.
     const isSelected = playable && selected === c.id;
+    // A greyed card clicked open says why it can't be played
+    // (docs/meialua-ideas-design.md §4.6). The engine gives reasons only
+    // for the deciding seat's own hand.
+    const why = !playable && mine && selected === c.id ? dp?.unplayable?.[c.id] : undefined;
     return `
-      <div class="handslot ${playable ? "playable" : "unplayable"} ${isSelected ? "selected" : ""}"
+      <div class="handslot ${playable ? "playable" : "unplayable"} ${isSelected ? "selected" : ""}${why ? " noted" : ""}"
            data-card="${esc(c.id)}" data-hand-index="${i}" draggable="true">
         ${cardImage(c.name, "hand-card")}
         ${playable ? `<span class="playdot" title="${plays.length} legal play(s)">${plays.length}</span>` : ""}
         ${isSelected && plays.length > 0 ? playMenu(plays, state, "up", null, narrow) : ""}
+        ${why ? `<div class="refusalnote" role="status">${esc(refusalText(why))}</div>` : ""}
       </div>`;
   };
 
@@ -2949,6 +2961,9 @@ export function sceneBannerMarkup(scene: Scene, waiting: number): string {
 
 export function render(input: RenderInput): string {
   const { state, dp } = input;
+  // A card played by hand has no registry entry: its scan and text ride in
+  // the state, read before anything below asks for them (hand-play §9).
+  rememberHandCards(state.handPlay);
 
   // While an AI's move is paced — or while the seat being asked belongs to
   // somebody else entirely — the decision on the table is THEIRS, and
@@ -3039,6 +3054,13 @@ export function render(input: RenderInput): string {
   return `
     <div class="top">
       <div class="turnstatus">${turnStatus(state, input.localSeat)}</div>
+      ${
+        // Nobody plays an Any card table by surprise (hand-play-design §3).
+        // Read from the state, because a peer never receives the setup.
+        state.handPlay
+          ? `<span class="tablekind" title="Cards that aren't built yet are played by hand at this table.">Any card table</span>`
+          : ""
+      }
       <span class="spacer"></span>
       ${
         // A client without history (a peer, phase 6) cannot rewind a shared

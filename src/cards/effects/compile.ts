@@ -9,6 +9,7 @@
 
 import type {
   ActionFrame,
+  BlockAttemptFrame,
   CardActionParams,
   CardHandler,
   CardInstance,
@@ -132,6 +133,61 @@ export function refused(ctx: PlayContext, r: Refusal | null): boolean {
 }
 
 // ---------------------------------------------------------------------------
+// The hand window (docs/hand-play-design.md §2, §9.2)
+// ---------------------------------------------------------------------------
+
+/** The choice key of a hand window. Raised here by the `handWindow` effect
+ *  in each executor; answered by the def's handler in `handplay.ts`. */
+export const HAND_WINDOW_KEY = "hand";
+
+/**
+ * Open the hand window of a card played by hand: a MANDATORY choice for the
+ * card's player alone (§2, owner question 4), answered by the def's handler,
+ * which raises it again after every tool until Done. Done is always offered,
+ * so the frame can never strand the loop. `actionId` names the action the
+ * stealth, intercept and bleed tools may touch while it is still live.
+ * `beforeBurn` marks the window a bleed opens BEFORE its pool is burned:
+ * the bleed tool is offered there however the action came to succeed, the
+ * Go-getter continuation included (docs/hand-play-design.md §9, step 3).
+ * `voter` marks a window opened in the polling step: the vampire whose
+ * votes the votes tool adds to (§9.4 gap 1). `pending` marks a window
+ * opened in another card's as-played window: the card being played, which
+ * the cancel tool may cancel while its play is still on the stack (§9.4
+ * gap 4).
+ */
+export function raiseHandWindow(
+  ops: EngineOps,
+  args: {
+    seat: SeatId;
+    cardName: string;
+    cardId: CardInstanceId;
+    actionId?: string | null;
+    beforeBurn?: boolean;
+    voter?: MinionId;
+    pending?: CardInstanceId;
+  },
+): void {
+  ops.raiseChoice({
+    seat: args.seat,
+    cardName: args.cardName,
+    cardId: args.cardId,
+    key: HAND_WINDOW_KEY,
+    params: {
+      card: args.cardName,
+      ...(args.actionId ? { actionId: args.actionId } : {}),
+      ...(args.beforeBurn ? { beforeBurn: "1" } : {}),
+      ...(args.voter ? { voter: args.voter } : {}),
+      ...(args.pending ? { pending: args.pending } : {}),
+    },
+    optional: false,
+  });
+}
+
+/** A line played by hand only in another card's as-played window. */
+export const isHandAsPlayed = (m: CardMode): boolean =>
+  m.effects.some((e) => e.kind === "handWindow" && e.asPlayed === true);
+
+// ---------------------------------------------------------------------------
 // Shared helpers
 // ---------------------------------------------------------------------------
 
@@ -162,6 +218,48 @@ export function asAnnouncedOpen(ctx: PlayContext, af: ActionFrame): boolean {
     return false;
   }
   return true;
+}
+
+/** The rules that put a modifier or reaction in `action.afterResolution`. */
+const AFTER_RESOLUTION_RULES: readonly UsabilityRule[] = ["afterResolutionByActor", "afterResolutionByTarget"];
+
+/**
+ * p. 26: "Stealth can be added during an action only when needed, that
+ * is, only if the action is currently being blocked and the blocking
+ * minion has enough intercept to block the acting minion." THE one
+ * reading, asked by `effectsRefusal` for a built card and by the hand
+ * window's stealth tool (docs/hand-play-design.md §9.4), so the two can't
+ * drift.
+ */
+export function stealthNeeded(state: GameState, af: ActionFrame, ba: BlockAttemptFrame | null): boolean {
+  if (!ba || ba.actionId !== af.actionId) return false;
+  return currentIntercept(state, af.actionId, ba.blocker) >= currentStealth(state, af.actionId);
+}
+
+/**
+ * p. 26: "…intercept can be added during an action only when needed,
+ * only by a blocking minion when the acting minion's stealth exceeds their
+ * intercept." The partner of `stealthNeeded`, with the same two readers.
+ */
+export function interceptNeeded(
+  state: GameState,
+  af: ActionFrame,
+  ba: BlockAttemptFrame | null,
+  minion: MinionId,
+): boolean {
+  if (!ba || ba.actionId !== af.actionId || ba.blocker !== minion) return false;
+  return currentStealth(state, af.actionId) > currentIntercept(state, af.actionId, minion);
+}
+
+/**
+ * A mode effect that belongs to the polling step of a referendum and
+ * nowhere else: the kinds in `POLLING_ONLY_EFFECTS`, and the hand window of
+ * a card played by hand with a polling timing (§9.4 gap 1). The one
+ * predicate both readers ask — the polling branch, and the action loop that
+ * keeps such a mode out of the action windows.
+ */
+function isPollingOnly(e: EffectPrimitive): boolean {
+  return POLLING_ONLY_EFFECTS.has(e.kind) || (e.kind === "handWindow" && e.polling === true);
 }
 
 function rulesHold(
@@ -287,9 +385,19 @@ function rulesHold(
         break;
       }
       case "ifBleedSucceeded":
-        // "…if the bleed is successful (for 1 or more)" (Fever Pitch).
+        // "…if the bleed is successful (for 1 or more)" (Fever Pitch). What
+        // the bleed WAS for, stamped as it resolved: re-deriving it here
+        // reads a board the bleed has already changed (§6, wave 134).
         if (af.actionKind !== "bleed" || af.resolvedSuccess !== true) return false;
-        if (currentBleed(ctx.state, af) < 1) return false;
+        if ((af.resolvedBleed ?? 0) < 1) return false;
+        break;
+      case "duringBlockAttempt":
+      case "byBlockingMinion":
+        // A block attempt on this action is underway: the field the
+        // `endAction` and `modifyStealth` effect gates read. Which minion
+        // is attempting it is `byBlockingMinion`'s per-candidate half.
+        // docs/hand-play-design.md §9.4 gap 1
+        if (!ctx.blockAttempt || ctx.blockAttempt.actionId !== af.actionId) return false;
         break;
       case "onlyIfNoActionsYet": {
         // "Not usable if any NON-MANDATORY actions have been performed this
@@ -694,9 +802,13 @@ export function handMinionCanPlay(
   discipline: CardMode["discipline"],
   target?: MinionId | null,
 ): boolean {
-  if (!canPlayMode(m, { level, discipline, effects: [] }, handler, ctx.state)) return false;
+  if (refused(ctx, modeRefusal(m, { level, discipline, effects: [] }, handler, ctx.state))) {
+    return false;
+  }
   const cost = handPlayCost(ctx, handler, m, level, target);
-  return m.blood >= cost.blood && getSeat(ctx.state, ctx.seat).pool >= cost.pool;
+  if (m.blood >= cost.blood && getSeat(ctx.state, ctx.seat).pool >= cost.pool) return true;
+  refuse(ctx, "cost");
+  return false;
 }
 
 /** Can the seat pay for a hand-written MASTER? "Only a Methuselah with
@@ -707,7 +819,11 @@ export function handMasterAffordable(
   handler: CardHandler,
   target?: MinionId | null,
 ): boolean {
-  return getSeat(ctx.state, ctx.seat).pool >= handPlayCost(ctx, handler, null, null, target).pool;
+  if (getSeat(ctx.state, ctx.seat).pool >= handPlayCost(ctx, handler, null, null, target).pool) {
+    return true;
+  }
+  refuse(ctx, "cost");
+  return false;
 }
 
 /**
@@ -743,10 +859,12 @@ function blockedByNoPrevent(mode: CardMode, pd: { noPreventBy?: string[] }): boo
   return modeDisciplines(mode).some((d) => pd.noPreventBy!.includes(d));
 }
 
-function hasLimitedBleedIncrease(state: GameState, af: ActionFrame): boolean {
+export function hasLimitedBleedIncrease(state: GameState, af: ActionFrame): boolean {
   // "(limited)": an action modifier cannot increase the bleed if it is
   // already being increased by another modifier (p. 20). An action card's
   // own bonus (Govern) does not count — its event carries limited: false.
+  // The hand window's limited bleed tool is asked the same question and
+  // writes the same event (docs/hand-play-design.md §9.4).
   return state.eventLog.some(
     (ev) =>
       ev.type === "BleedAmountModified" &&
@@ -1654,6 +1772,7 @@ function rushTargetFilterOf(
     ...(e.controlledBy ? { controlledBy: e.controlledBy } : {}),
     ...(e.sect !== undefined ? { sect: e.sect } : {}),
     ...(e.olderOnly ? { olderOnly: true } : {}),
+    ...(e.youngerOnly ? { youngerOnly: true } : {}),
     ...(e.maxBlood !== undefined ? { maxBlood: e.maxBlood } : {}),
     ...(e.orAnyLocked ? { orAnyLocked: true } : {}),
   };
@@ -2339,11 +2458,28 @@ function compileActionCard(spec: CardSpec): CardHandler {
             const handChoices = playFromHandChoices(ctx, eff, m);
             if (handChoices.length === 0) refuse(ctx, "target");
             for (const c of handChoices) push(mode, c.params);
-          } else if (mode.effects.some((e) => e.kind === "actionStealPool")) {
+          } else if (
+            mode.effects.some((e) => e.kind === "actionStealPool" || e.kind === "actionTargetSeat")
+          ) {
             // "…from another Methuselah": a SEAT target, one option each,
-            // fixed at announcement like any other target (p. 25).
+            // fixed at announcement like any other target (p. 25). The
+            // generic `actionTargetSeat` shares the branch, and its
+            // resolution below sets `targetSeat` the same way, so the two
+            // lists cannot answer the question differently.
+            // "…your predator or prey" narrows it (§9.4 gap 3); the ring walk
+            // is the one in `predatorOf`/`preyOf`, and at two seats the two
+            // are one seat, offered once.
+            const ts = mode.effects.find((e) => e.kind === "actionTargetSeat");
+            const near =
+              ts?.kind === "actionTargetSeat" && ts.seats === "predatorOrPrey"
+                ? new Set([predatorOf(ctx.state, ctx.seat), preyOf(ctx.state, ctx.seat)])
+                : null;
             for (const s of ctx.state.seats) {
               if (s.ousted || s.id === ctx.seat) continue;
+              if (near && !near.has(s.id)) {
+                refuse(ctx, "target", "your predator or prey");
+                continue;
+              }
               push(mode, { seat: s.id });
             }
           } else if (removeFromAsh) {
@@ -2554,7 +2690,7 @@ function compileActionCard(spec: CardSpec): CardHandler {
             params.targetPermanent = target;
           }
         }
-        if (e.kind === "actionStealPool") {
+        if (e.kind === "actionStealPool" || e.kind === "actionTargetSeat") {
           const seat = play.params["seat"];
           if (!seat) throw new Error(`${spec.name}: no target Methuselah`);
           params.targetSeat = seat;
@@ -3291,11 +3427,47 @@ function compileActionCard(spec: CardSpec): CardHandler {
             }
             break;
           }
+          case "handWindow": {
+            // A card played by hand: success is when its effect is due
+            // (docs/hand-play-design.md §2). A bleed's window already
+            // opened before the burn (`beforeActionSuccess`), so not twice.
+            // Raised while choices are deferred, it is asked the moment
+            // the action's resolution is over.
+            if (e.beforeBurn || !af.card) break;
+            raiseHandWindow(ops, {
+              seat: af.actingSeat,
+              cardName: spec.name,
+              cardId: af.card.instance.id,
+              actionId: af.actionId,
+            });
+            break;
+          }
           default:
             break;
         }
       }
     },
+
+    // "When it succeeds, the hand window opens BEFORE the pool is burned"
+    // (docs/hand-play-design.md §9.2, the owner's option (a)): a bleed played
+    // by hand prints its own "+N bleed", and the player adds it with the
+    // bleed tool while the engine still has the burn to do.
+    ...(spec.modes.some((m) => m.effects.some((e) => e.kind === "handWindow" && e.beforeBurn))
+      ? {
+          beforeActionSuccess(af: ActionFrame, ops: EngineOps): void {
+            if (!af.card) return;
+            const mode = modeOf(spec, af.card.mode, af.card.params["variant"]);
+            if (!mode.effects.some((e) => e.kind === "handWindow" && e.beforeBurn)) return;
+            raiseHandWindow(ops, {
+              seat: af.actingSeat,
+              cardName: spec.name,
+              cardId: af.card.instance.id,
+              actionId: af.actionId,
+              beforeBurn: true,
+            });
+          },
+        }
+      : {}),
 
     /**
      * Choices raised by an action's own effects. Generic rather than
@@ -5341,10 +5513,7 @@ function effectsRefusal(
         // blocker currently has enough intercept (p. 26).
         const ba = ctx.blockAttempt;
         if (!ba) return { code: "window", detail: "no block attempt" };
-        if (
-          currentIntercept(ctx.state, af.actionId, ba.blocker) <
-          currentStealth(ctx.state, af.actionId)
-        ) {
+        if (!stealthNeeded(ctx.state, af, ba)) {
           return { code: "window", detail: "stealth not needed" };
         }
         break;
@@ -5366,10 +5535,7 @@ function effectsRefusal(
         const ba = ctx.blockAttempt;
         if (!ba) return { code: "window", detail: "no block attempt" };
         if (ba.blocker !== minion.id) return { code: "actor", detail: "the blocking minion" };
-        if (
-          currentStealth(ctx.state, af.actionId) <=
-          currentIntercept(ctx.state, af.actionId, minion.id)
-        ) {
+        if (!interceptNeeded(ctx.state, af, ba, minion.id)) {
           return { code: "window", detail: "intercept not needed" };
         }
         break;
@@ -5680,9 +5846,7 @@ function compileModifierOrReaction(spec: CardSpec): CardHandler {
         // just above and returned early.
         const voteModes = spec.modes.filter(
           (mode) =>
-            mode.effects.some(
-              (e) => POLLING_ONLY_EFFECTS.has(e.kind) && e.kind !== "restrictVotes",
-            ) &&
+            mode.effects.some((e) => isPollingOnly(e) && e.kind !== "restrictVotes") &&
             // A rider that charges or joins "the vampire calling the
             // referendum" has nothing to act on without one — a blood hunt
             // has no calling vampire (docs/referendum-outcomes-design.md §2).
@@ -5711,6 +5875,20 @@ function compileModifierOrReaction(spec: CardSpec): CardHandler {
           if (refused(ctx, requirementRefusal(m, spec))) continue;
           for (const mode of voteModes) {
             if (refused(ctx, modeRefusal(m, mode, spec, ctx.state))) continue;
+            // The same clause printed on one line only (a card played by
+            // hand; no built mode carries it). §9.4 gap 1
+            if (mode.usable?.includes("beforeVotesCast") && !referendumOpenToPlay(ref, { beforeVotes: true })) {
+              refuse(ctx, "window", "before votes are cast");
+              continue;
+            }
+            // A dual-typed line marked "[REACTION]" or "[ACTION MODIFIER]"
+            // (Madrigal, played by hand) is played that one way: by the
+            // caller as a modifier, by anyone else as a reaction. No built
+            // polling mode carries a role, so none changes.
+            if (spec.cardType === "modifierOrReaction" && mode.role !== undefined && (mode.role === "modifier") !== isCaller) {
+              refuse(ctx, "actor");
+              continue;
+            }
             const voteCost = costOf(spec, ctx, m, mode).blood;
             if (m.blood < voteCost) {
               refuse(ctx, "cost", `${voteCost} blood`);
@@ -5896,12 +6074,24 @@ function compileModifierOrReaction(spec: CardSpec): CardHandler {
       } else if (ctx.window === "action.afterResolution") {
         if (!afterOnly) return refuseAll(ctx, "window");
       } else {
+        // A card played by hand whose line cancels "as it is played" is
+        // also legal there: a cancel is the other thing p. 7 allows inside
+        // that window (§9.4 gap 4). Which line, is gated per mode below.
         const windowOk =
           ctx.window === "action.effects" ||
-          (hasWake && ctx.window === "card.asPlayed");
+          ((hasWake || spec.modes.some(isHandAsPlayed)) && ctx.window === "card.asPlayed");
         if (!windowOk) return refuseAll(ctx, "window");
       }
       if (!rulesHold(spec.usable, ctx, af)) return refuseAll(ctx, "window");
+      // "…successfully bled for MORE THAN 2 pool" (Vendetta): what the bleed
+      // was for as it resolved — never re-derived, because the bleed itself
+      // moved the Edge (owner ruling 2026-12-06).
+      if (
+        spec.ifBledForMoreThan !== undefined &&
+        (af.actionKind !== "bleed" || (af.resolvedBleed ?? 0) <= spec.ifBledForMoreThan)
+      ) {
+        return refuseAll(ctx, "window", `a bleed for more than ${spec.ifBledForMoreThan}`);
+      }
       // "BURN THE EDGE to …" (Leverage) — you cannot burn what you do not
       // hold, so this is a gate on the option. Same shape as the blood
       // gate on a cancel: in a legal-move engine "you may only play this
@@ -6057,8 +6247,8 @@ function compileModifierOrReaction(spec: CardSpec): CardHandler {
           // they would resolve with no referendum to touch. This list has
           // now been the source of the same bug three times (modifyVotes,
           // then restrictVotes, then the abstain family), so it lives in
-          // ONE place — see POLLING_ONLY_EFFECTS.
-          if (mode.effects.some((e) => POLLING_ONLY_EFFECTS.has(e.kind))) {
+          // ONE place — see POLLING_ONLY_EFFECTS and `isPollingOnly`.
+          if (mode.effects.some(isPollingOnly)) {
             refuse(ctx, "window");
             continue;
           }
@@ -6082,8 +6272,15 @@ function compileModifierOrReaction(spec: CardSpec): CardHandler {
           // ONLY to a non-acting vampire, and a mode without it goes ONLY
           // to the acting minion. Cloak the Gathering carries the rule on
           // its superior mode alone, so one card offers both shapes at
-          // once — hence the gate is per mode, not per card.
-          if (spec.cardType === "actionModifier") {
+          // once — hence the gate is per mode, not per card. A dual-typed
+          // card's MODIFIER half obeys it too (Touch of Clarity, played by
+          // hand; docs/hand-play-design.md §9.4 gap 2): no built
+          // `modifierOrReaction` mode carries either rule, which
+          // `tests/cards/hand-play-timing.test.ts` counts.
+          if (
+            spec.cardType === "actionModifier" ||
+            (spec.cardType === "modifierOrReaction" && modeRole(mode) === "modifier")
+          ) {
             const readyOther =
               spec.usable.includes("byOtherVampire") ||
               (mode.usable?.includes("byOtherVampire") ?? false);
@@ -6140,6 +6337,45 @@ function compileModifierOrReaction(spec: CardSpec): CardHandler {
           }
           if (!rulesHold(mode.usable, ctx, af)) {
             refuse(ctx, "window");
+            continue;
+          }
+          // The after-resolution window is for the modes that ask for it.
+          // A built card's other modes never got this far there, because
+          // their EFFECTS refuse it (stealth, intercept and bleed are over
+          // once the action has resolved); a hand card's effect is its
+          // window, which refuses nothing, so the window says it here
+          // (docs/hand-play-design.md §9.4 gap 1).
+          if (
+            ctx.window === "action.afterResolution" &&
+            !AFTER_RESOLUTION_RULES.some((r) => spec.usable.includes(r) || (mode.usable?.includes(r) ?? false))
+          ) {
+            refuse(ctx, "window");
+            continue;
+          }
+          // A hand line that cancels "as it is played" is played in another
+          // card's as-played window and nowhere else, while that card can
+          // still be cancelled; in that window, it is the only line offered
+          // (p. 7: only cancels and wakes there). docs/hand-play-design.md
+          // §9.4 gap 4
+          if (spec.modes.some(isHandAsPlayed)) {
+            const inAsPlayed = ctx.window === "card.asPlayed";
+            if (inAsPlayed !== isHandAsPlayed(mode)) {
+              refuse(ctx, "window");
+              continue;
+            }
+            if (inAsPlayed && (!ctx.pendingCard || ctx.pendingCard.canceled)) {
+              refuse(ctx, "target", "no card being played to cancel");
+              continue;
+            }
+          }
+          // "Only usable if THIS vampire blocks" / "by a blocking vampire":
+          // the minion attempting the block, which `rulesHold` (asked per
+          // card, not per minion) cannot see.
+          if (
+            (spec.usable.includes("byBlockingMinion") || (mode.usable?.includes("byBlockingMinion") ?? false)) &&
+            ctx.blockAttempt?.blocker !== m.id
+          ) {
+            refuse(ctx, "actor", "the blocking minion");
             continue;
           }
           // "Not usable by a vampire with more than 0 intercept"
@@ -6490,6 +6726,19 @@ function compileModifierOrReaction(spec: CardSpec): CardHandler {
         }
         return;
       }
+      // A card played by hand in the polling step (§9.4 gap 1): its window
+      // has no action to touch, and its votes tool grants to the vampire
+      // that played it — "This vampire gets +N votes" — as `modifyVotes`
+      // does just above.
+      if (mode.effects.some((e) => e.kind === "handWindow" && e.polling)) {
+        raiseHandWindow(ops, {
+          seat: play.seat,
+          cardName: spec.name,
+          cardId: play.card.id,
+          ...(play.minion !== null ? { voter: play.minion } : {}),
+        });
+        return;
+      }
       // Polling-step "vampires who do not follow the Path of X get −1
       // vote" — a modifier on EVERY vampire, not a grant to the player.
       if (mode.effects.some((e) => e.kind === "modifyAllVotes")) {
@@ -6524,6 +6773,26 @@ function compileModifierOrReaction(spec: CardSpec): CardHandler {
       if (!af) throw new Error(`${spec.name} resolved outside an action`);
       for (const e of mode.effects) {
         switch (e.kind) {
+          case "handWindow": {
+            // A modifier or reaction played by hand: its effect is due as it
+            // resolves, and its PLAYER applies it — the acting Methuselah for
+            // a modifier, the reacting one for a reaction
+            // (docs/hand-play-design.md §2). The action is live, so the
+            // stealth, intercept and bleed tools can reach it. Played in an
+            // as-played window, its own play is popped and the card being
+            // played is the top frame: the window names it, so the cancel
+            // tool reaches that card and no other (§9.4 gap 4).
+            const top = ops.state.frames.at(-1);
+            const pending = e.asPlayed && top?.kind === "cardPlay" && !top.canceled ? top.card.id : undefined;
+            raiseHandWindow(ops, {
+              seat: play.seat,
+              cardName: spec.name,
+              cardId: play.card.id,
+              actionId: af.actionId,
+              ...(pending !== undefined ? { pending } : {}),
+            });
+            break;
+          }
           case "cancelBlockCombat": {
             const cf2 = ops.state.frames.find((f) => f.kind === "combat");
             const blocker =
@@ -6906,6 +7175,23 @@ function compileModifierOrReaction(spec: CardSpec): CardHandler {
           case "afterResolutionAttach": {
             const af3 = ops.action();
             if (!af3 || !play.minion) break;
+            if (e.onActor) {
+              // "Put this card on the ACTING minion" (Vendetta): on another
+              // Methuselah's minion, still answering to the player who
+              // played it (p. 16) — `attachInCombat`'s shape. An actor
+              // that has left play has nothing to carry it.
+              const bearer = findMinion(ops.state, af3.acting);
+              if (!bearer) break;
+              ops.putPermanentInPlay({
+                card: play.card,
+                seat: bearer.controller,
+                attachTo: bearer.id,
+                statics: e.statics ?? {},
+                tags: [spec.name, ...e.tags],
+                controller: play.seat,
+              });
+              break;
+            }
             ops.putPermanentInPlay({
               card: play.card,
               seat: play.seat,
@@ -8071,6 +8357,11 @@ function compileMasterCard(spec: CardSpec): CardHandler {
       if (!mode) return;
       for (const e of mode.effects) {
         switch (e.kind) {
+          case "handWindow":
+            // A master played by hand: its effect is due as it resolves,
+            // and only its player applies it (docs/hand-play-design.md §2).
+            raiseHandWindow(ops, { seat: play.seat, cardName: spec.name, cardId: play.card.id });
+            break;
           case "lockMinion": {
             const t = play.params["target"];
             if (!t) throw new Error(`${spec.name}: no target`);
@@ -8871,16 +9162,41 @@ export function permanentRushGrant(
         m.blood >= (g.cost?.blood ?? 0),
     );
   };
+  // The printed target terms, as the ONE predicate reads them — here, as
+  // the option is offered, and again at resolution (`startRushCombat`), so
+  // a target that stopped qualifying fizzles the action [LSJ 20070411].
+  // Until wave 134 a rush granted by a card IN PLAY passed no terms to its
+  // action, so Scourge's capacity bound and Templar's "controlled by another
+  // Methuselah" were asked only when offered: wave 116 had fixed the ally
+  // and crypt rush (`rushGrant`) and not this one.
+  // docs/brujah-antitribu-design.md §6
+  const targetFilter: RushTargetFilter | null = g
+    ? {
+        // "…enter combat with THIS VAMPIRE" (Vendetta): a bearer that is
+        // an ally is not one, so it offers no rush (the card's own word).
+        targets: g.target.kind ?? "minion",
+        ...(g.target.notClan !== undefined ? { notClan: g.target.notClan } : {}),
+        // "…with a vampire with capacity 4 or less OR WITH AN ALLY"
+        // (Scourge): the bound is on vampires, so an ally passes it.
+        ...(g.target.vampireMaxCapacity !== undefined
+          ? { vampireMaxCapacity: g.target.vampireMaxCapacity }
+          : {}),
+        // "…a ready vampire CONTROLLED BY ANOTHER METHUSELAH" (Templar).
+        ...(g.target.othersOnly ? { othersOnly: true } : {}),
+      }
+    : null;
   const targets = (
     entry: PermanentInPlay,
     owner: { seat: SeatId; minion: MinionId | null },
     actor: MinionState,
     state: GameState,
   ): MinionState[] => {
-    if (!g) return [];
+    if (!g || !targetFilter) return [];
     if (g.target.scope === "bearer") {
       const b = owner.minion === null ? null : findMinion(state, owner.minion);
-      return b && b.id !== actor.id && isReady(b) ? [b] : [];
+      return b && b.id !== actor.id && isReady(b) && rushTargetOk(state, actor, b, targetFilter)
+        ? [b]
+        : [];
     }
     // "Your prey" is the card controller's prey (§3).
     const seats =
@@ -8892,18 +9208,7 @@ export function permanentRushGrant(
       if (s.ousted) continue;
       for (const m of s.minions) {
         if (m.id === actor.id || !isReady(m)) continue;
-        if (!matches(m, g.target)) continue;
-        // "…with a vampire with capacity 4 or less OR WITH AN ALLY"
-        // (Scourge): the bound is on vampires, so an ally passes it.
-        if (
-          g.target.vampireMaxCapacity !== undefined &&
-          m.kind === "vampire" &&
-          capacityOf(m) > g.target.vampireMaxCapacity
-        ) {
-          continue;
-        }
-        // "…a ready vampire CONTROLLED BY ANOTHER METHUSELAH" (Templar).
-        if (g.target.othersOnly && m.controller === actor.controller) continue;
+        if (!rushTargetOk(state, actor, m, targetFilter)) continue;
         // "…cannot be the target of other Methuselahs' actions" (Secure
         // Haven). The hand rush (`enumerateRushTargets`) always asked; this
         // granted one never did, so Archon could rush into a Secure Haven.
@@ -8968,6 +9273,8 @@ export function permanentRushGrant(
       const stealth = stealthFor(getMinion(ops.state, target), getMinion(ops.state, choice.minion));
       if (stealth !== 0) args.stealth = stealth;
       if (g?.cost) args.cost = g.cost;
+      // The same terms the option was offered on, asked again at resolution.
+      if (targetFilter) args.rushTargetFilter = targetFilter;
       ops.announceEntryAction(entry, choice.minion, { ...args, ...grantRequirement(g?.who) });
       // "Vampires you control can BURN THIS CARD to attempt to enter
       // combat with the attached minion" (Hunting the Quarry) — the
@@ -9904,10 +10211,29 @@ export function employTargets(state: GameState): MinionState[] {
 function rushGrant(
   spec: CardSpec,
 ): Pick<CardHandler, "actionOptions" | "useActionOption"> {
+  // The printed target terms, built ONCE: the option list and the
+  // resolution re-ask read this same object, so a term added to one
+  // (Amelia's capacity bound, Salinger's clans — wave 134) cannot be
+  // missing from the other. Until then the offer spread the whole spec
+  // field and the re-ask listed its terms by hand.
+  const rushSpec = spec.rush;
+  const filter: RushTargetFilter | null = rushSpec
+    ? {
+        targets: rushSpec.targets,
+        ...(rushSpec.lockedOnly ? { lockedOnly: true } : {}),
+        ...(rushSpec.othersOnly ? { othersOnly: true } : {}),
+        ...(rushSpec.controlledBy ? { controlledBy: rushSpec.controlledBy } : {}),
+        ...(rushSpec.vampireMaxCapacity !== undefined
+          ? { vampireMaxCapacity: rushSpec.vampireMaxCapacity }
+          : {}),
+        ...(rushSpec.clans ? { clans: rushSpec.clans } : {}),
+        sourceRequires: specRequirement(spec),
+      }
+    : null;
   return {
     actionOptions(entry, owner, ctx) {
       const rush = spec.rush;
-      if (!rush) return [];
+      if (!rush || !filter) return [];
       if (ctx.window !== "turn.minion") return [];
       if (owner.minion === null || ctx.seat !== owner.seat) return [];
       // One rush per minion per copy per turn (p. 20).
@@ -9921,7 +10247,6 @@ function rushGrant(
       const actor = getMinion(ctx.state, owner.minion);
       if (!canAct(actor)) return [];
       const options: LegalOption[] = [];
-      const filter = { ...rush, sourceRequires: specRequirement(spec) };
       for (const t of enumerateRushTargets(ctx.state, actor, filter)) {
         const target = getMinion(ctx.state, t);
         options.push({
@@ -9946,20 +10271,12 @@ function rushGrant(
         // "…as a Ⓓ action that costs 1 life" (Rotting Behemoth) — paid at
         // resolution, only on success (p. 27).
         ...(rush?.cost ? { cost: rush.cost } : {}),
+        // "…as a +1 stealth Ⓓ action" (Amelia).
+        ...(rush?.stealth ? { stealth: rush.stealth } : {}),
         // The printed target terms, asked again at resolution: a target
         // that stopped qualifying fizzles the rush [LSJ 20070411]. Before
         // 0.11.66 a granted rush was never re-asked.
-        ...(rush
-          ? {
-              rushTargetFilter: {
-                targets: rush.targets,
-                ...(rush.lockedOnly ? { lockedOnly: true } : {}),
-                ...(rush.othersOnly ? { othersOnly: true } : {}),
-                ...(rush.controlledBy ? { controlledBy: rush.controlledBy } : {}),
-                sourceRequires: specRequirement(spec),
-              },
-            }
-          : {}),
+        ...(filter ? { rushTargetFilter: filter } : {}),
       });
     },
   };
@@ -10716,13 +11033,29 @@ function compilePoliticalAction(spec: CardSpec): CardHandler {
           refuse(ctx, "target");
           continue;
         }
-        const mode = spec.modes[0] ?? { level: "basic" as const, discipline: null, effects: [] };
-        const cost = costOf(spec, ctx, m, mode);
-        if (seat.pool < cost.pool || m.blood < cost.blood) {
-          refuse(ctx, "cost", seat.pool < cost.pool ? `${cost.pool} pool` : `${cost.blood} blood`);
-          continue;
+        // EVERY printed mode the vampire qualifies for, as every other
+        // compiler offers them: "[mel] … / [MEL] As above, and …" (Lily
+        // Prelude) is two plays, and a vampire with superior Melpominee may
+        // call either. Read `modes[0]` alone, the superior mode was never
+        // offered (docs/hand-play-design.md §9, step 3). Every built
+        // political action prints one mode, so its options are unchanged.
+        const modes: CardMode[] =
+          spec.modes.length > 0 ? spec.modes : [{ level: "basic", discipline: null, effects: [] }];
+        for (const mode of modes) {
+          // The Discipline the mode prints, and any card that bars this one
+          // by name — the one per-minion gate every other compiler asks
+          // (p. 10). Never asked here before: no built political action
+          // prints a Discipline, so it was empty for the right reason until
+          // a political action could be played by hand ("[mel] …", Lily
+          // Prelude). docs/hand-play-design.md §9.2
+          if (refused(ctx, modeRefusal(m, mode, spec, ctx.state))) continue;
+          const cost = costOf(spec, ctx, m, mode);
+          if (seat.pool < cost.pool || m.blood < cost.blood) {
+            refuse(ctx, "cost", seat.pool < cost.pool ? `${cost.pool} pool` : `${cost.blood} blood`);
+            continue;
+          }
+          options.push(makeOption(spec, card, m, mode, {}));
         }
-        options.push(makeOption(spec, card, m, mode, {}));
       }
       return options;
     },
@@ -10992,6 +11325,18 @@ function compilePoliticalAction(spec: CardSpec): CardHandler {
       if (!primitive) return;
       const standing = ops.state.seats.filter((s) => !s.ousted);
       switch (primitive.kind) {
+        case "handWindow":
+          // A political action played by hand: its effect is due when the
+          // referendum PASSES, and the caller applies it
+          // (docs/hand-play-design.md §2). This runs inside the passed
+          // referendum's aftermath scope, so the window is part of the
+          // effect and the referendum waits for Done.
+          raiseHandWindow(ops, {
+            seat: frame.caller,
+            cardName: spec.name,
+            cardId: frame.cardInstanceId ?? "",
+          });
+          break;
         case "refBurnPerMinion": {
           for (const s of standing) {
             const n = s.minions.filter((m) => !primitive.lockedOnly || m.locked).length;
@@ -11709,6 +12054,13 @@ export function compileSpec(spec: CardSpec): CardHandler {
   if (spec.modes.some((m) => m.effects.some((e) => cancelKinds.has(e.kind)))) {
     handler.cancelsAsPlayed = (mode) =>
       modeOf(spec, mode, undefined).effects.some((e) => cancelKinds.has(e.kind));
+  }
+  // A card played by hand whose line cancels "as it is played" says so too,
+  // so Dark Influences' shield sees it as it sees a built cancel. Any line
+  // at the level: only such a line is offered in an as-played window, and
+  // `cancels` is stamped only there (§9.4 gap 4).
+  if (spec.modes.some(isHandAsPlayed)) {
+    handler.cancelsAsPlayed = (mode) => spec.modes.some((m) => m.level === mode && isHandAsPlayed(m));
   }
   // Played "as the action is announced" — per MODE, since Form of the
   // Cobra's superior is and its strike is not [ANK 20190425].
@@ -13237,6 +13589,17 @@ export function compileSpec(spec: CardSpec): CardHandler {
       const controller = entry.controller ?? owner.seat;
       if (unlockingSeat !== controller) return;
       if (ops.state.edge !== controller) return;
+      ops.burnPermanent(entry.card.id);
+    };
+  }
+  // "Burn this card if this minion goes to torpor" (Vendetta). Fired
+  // before the event, so the bearer is still where the hook can see them;
+  // composed, so a card with another leave-ready clause keeps it.
+  if (perm?.burnWhenBearerToTorpor) {
+    const priorLeave = handler.onLeaveReady?.bind(handler);
+    handler.onLeaveReady = (entry, owner, info, ops) => {
+      priorLeave?.(entry, owner, info, ops);
+      if (info.minion !== owner.minion || info.how !== "torpor") return;
       ops.burnPermanent(entry.card.id);
     };
   }

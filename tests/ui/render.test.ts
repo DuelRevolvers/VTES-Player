@@ -20,6 +20,7 @@ import {
   playsByCard,
   render,
 } from "../../src/ui/render.ts";
+import { refusalText } from "../../src/ui/refusal.ts";
 import { RULE_SECTIONS, ruleText, searchRules } from "../../src/ui/rules.ts";
 import { AI_SPEEDS, PASS_TIMEOUTS } from "../../src/ui/settings.ts";
 import { LocalTransport } from "../../src/ui/transport.ts";
@@ -200,6 +201,24 @@ describe("the rendered table", () => {
     const slots = html.match(/class="handslot[^"]*"[^>]*/g) ?? [];
     expect(slots.length).toBe(seat.hand.length);
     for (const slot of slots) expect(slot).toContain('draggable="true"');
+  });
+});
+
+describe("the note on a greyed hand card (meialua-ideas §4.6)", () => {
+  it("shows the reason only after the card is clicked", () => {
+    const t = new LocalTransport({ setup });
+    const dp = t.decision()!;
+    // The fixture must hold a greyed card with a reason.
+    const entry = Object.entries(dp.unplayable ?? {})[0];
+    expect(entry).toBeDefined();
+    const [id, why] = entry!;
+    expect(playsByCard(dp).has(id)).toBe(false);
+
+    expect(screen()).not.toContain("refusalnote");
+    const html = screen({ selectedCard: id });
+    expect(html).toContain("refusalnote");
+    expect(html).toContain(refusalText(why));
+    expect(html).toMatch(new RegExp(`handslot unplayable  noted"\\s+data-card="${id}"`));
   });
 });
 

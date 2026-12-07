@@ -421,3 +421,158 @@ The fuzz roster gains the four vampires and both library cards.
    modifier, the reading Fever Pitch uses ("for 1 or more"). The other
    reading is the pool you actually lose, which differs only when you
    have less pool than the bleed.
+
+**Answered December 6, 2026, both as recommended:** (1) Dogs of War
+cancels after the votes, when the blood hunt has passed and before the
+vampire burns; (2) Vendetta reads the bleed's amount when it resolves,
+after every modifier.
+
+### 6.6 Built (0.12.34)
+
+**What was built:**
+
+- **Amelia and Salinger** are `rushCrypt`, the crypt rush Uta Kovacs and
+  Gustaphe use, not `permanent.rushGrant` with bearer scope. `spec.rush`
+  gains `stealth`, `vampireMaxCapacity` and `clans` (a union). All three
+  go through `RushTargetFilter`, so `rushTargetOk` asks them as the
+  option is offered and again at resolution: a target that has grown to
+  capacity 4 by then fizzles Amelia's action [LSJ 20070411].
+  `RushTargetFilter` gains `clans`, `notClan` and `vampireMaxCapacity`.
+- **Alessandro Garcia** is `condCrypt` with `inCombatWith: { clan:
+  "Lasombra" }`, Kevin Jackson's condition.
+- **Hugo** is `condCrypt` with `actingMinion: { clan: ["Lasombra",
+  "Tzimisce"] }`. `ConditionalStatic.actingMinion.clan` is now `string |
+  string[]`, read as a union.
+- **Dogs of War** is a spec: `refPutInPlay`, a seat permanent whose
+  `rushGrant` lets any Brujah antitribu rush any ready minion, and
+  `vulnerableTo` for the +1 stealth burn referendum. The rush and the
+  referendum are separate actions [LSJ 20100909], and the rush requires
+  Brujah antitribu [LSJ 20080604]. The bespoke `dogsOfWar` wraps the spec
+  to add the blood hunt cancel. Its controller is offered it in the
+  blood hunt's `referendum.afterResolution` step, when the hunted
+  vampire is Brujah antitribu. Taking it burns the card and calls
+  Absolution's `ops.cancelBloodHunt()`. "You" is the card's controller,
+  whoever controls the hunted vampire.
+- **Vendetta** is a reaction with two usability rules,
+  `afterResolutionByTarget` and `ifBleedSucceeded`. It also has a new
+  `ifBledForMoreThan: 2` gate, read off the bleed's amount as it
+  resolved. `afterResolutionAttach` gains `onActor`: the card goes on
+  the acting minion and is controlled by the player who played it
+  (p. 16). Two more pieces:
+  - The strength is Kevin Jackson's `opposingStrengthBonus` with a clan
+    filter. §6.3's "new `foeStrength`" already existed under that name.
+  - The new permanent clause `burnWhenBearerToTorpor` burns the card on
+    `onLeaveReady` with `how: "torpor"` only. A burn or a removal takes
+    the card with the minion anyway.
+
+**Where §6.2 and §6.3 were wrong.** Each item was checked against the tree.
+
+- **The rush primitive.** Amelia and Salinger are crypt rushes
+  (`spec.rush`), not `permanent.rushGrant` with bearer scope "as
+  Templar".
+- **The rush's target clan.** `rushGrant` didn't need a `target.clan`,
+  because Salinger's union lives on `RushTargetFilter.clans`.
+- **The strength static.** `foeStrength` already existed as
+  `opposingStrengthBonus`.
+- **The burn clause.** `burnWhenBearerLeavesReady` is an `attachSelf`
+  clause that fires on any leave-ready, not only torpor. Vendetta says
+  torpor, so it needed its own clause.
+- **The bleed amount.** `currentBleed` isn't safe for Vendetta's window
+  (defect 2 below).
+
+**Three engine defects:**
+
+1. **A rush granted by a card in play was never re-asked at
+   resolution.** `permanentRushGrant` built its own target test and
+   passed no `rushTargetFilter` to its action, so `startRushCombat` had
+   nothing to re-check. Wave 116 fixed the crypt and ally rush
+   (`rushGrant`) and not this one. As a result, Scourge's capacity bound
+   and Templar's "controlled by another Methuselah" were asked only when
+   the option was offered. Now one `targetFilter` goes through
+   `rushTargetOk` for the offer and the resolution. `rushGrant` also
+   built its filter twice, a spread at the offer and a hand list at the
+   re-ask; it now builds one object.
+2. **After-resolution bleed readers re-derived the bleed from the board
+   as it is now.** A successful bleed takes the Edge, so Urraca, who has
+   "+1 bleed while you control the Edge", bleeds for 2 and then reads 3
+   in the window after. If Vendetta had used `currentBleed`, it would
+   have been offered for a 2-pool bleed. `ActionFrame.resolvedBleed`
+   stamps the amount as the bleed resolves: after every modifier, before
+   `bleedPoolCap`, as ruled. `ifBleedSucceeded` now reads it too. Its
+   other readers are Fever Pitch, Burnt Offerings and Innocent
+   Bystander. The test pins the drift: the stamp is 2 while
+   `currentBleed` reads 3.
+3. **The end of an action could hang the game.** This one predates the
+   wave; the new deck dealt it in. A 120-seed fuzz sweep (the standing
+   ten seeds are a guard, not a search) hung on seed 57.
+   - **The sequence:** Arson's "do not replace until after the action"
+     draws in `finishAction`. The seat held a Black Market Cache with
+     cards on it, so the draw raised "draw from the Cache instead?".
+     `finishAction` then called `pop()`, which took that question off
+     the stack instead of the action.
+   - **The loop:** the action stayed at `afterResolution`, and `settle`
+     finished it again, forever, emitting nothing.
+   - **The fix:** `finishAction` now removes its own frame by identity.
+     The question stays on the stack and is answered after the action
+     has ended, which is when the delayed replacement draws.
+   - **Why the fuzz never saw it:** it needs the after-resolution
+     window to have opened (a seat holding a card for it). With the
+     window closed, the action ends inside resolution, where choices are
+     deferred until after the pop.
+   - **The test:** "ending an action whose replacement draw asks a
+     question" fails on the old code and passes now.
+
+**A reading taken, for the owner to confirm.** On an ALLY, Vendetta
+still lands, and its strength clause, which names "the minion with this
+card", still applies. It offers no rush, because the card says "enter combat with this vampire"
+and an ally is not one (the card's own word, p. 16). A bleed of 3 by an
+ally, such as Political Ally, makes this reachable. If you'd rather let
+Brujah antitribu rush an ally that has Vendetta, the change is one line:
+the rush's target `kind`.
+
+**Found and not fixed:**
+
+- **Secure Haven on a bearer.** The bearer-scope branch of
+  `permanentRushGrant` doesn't ask `untargetableBy`, while the any and
+  prey branches do. Blood Hunt, Haven Uncovered and Vendetta all grant a
+  rush on the bearer. Whether a bearer in a Secure Haven can still be
+  rushed through such a card is a rules question, not a typo, so it's
+  left for its own look.
+- **The prey seat.** A prey-scope rush's target seat isn't re-asked at
+  resolution.
+- **An action toll sits between the lock and the announcement.** Seed 88
+  of the sweep fails the fuzz invariant "every `ActionAnnounced` is
+  immediately preceded by its actor's `MinionLocked`".
+  - **What happened:** Salinger put Enrage superior on a Tremere, which
+    must burn 2 blood to attempt any action except hunts and actions to
+    enter combat. That Tremere then stole a location.
+  - **Why it trips:** all three announcement paths (built-in, from a
+    card, granted by a card in play) call `chargeActionTolls` between the
+    lock and the announcement. The rule is kept, because the toll is
+    paid as the action is attempted. Only the invariant's "immediately"
+    breaks. Kaymakli Barrier's surcharge does the same.
+  - **Two ways to settle it:**
+    - Move the tolls after `ActionAnnounced` on all three paths, as
+      `chargeBleedAnnounceTax` already is. This changes what an
+      `onActionAnnounced` hook sees of the actor's blood.
+    - Teach the invariant to allow the actor's own toll between the two
+      events.
+
+    It's a sequencing choice for the owner, so it's left as it is. The
+    standing ten seeds never deal it.
+
+**The wider sweep:** seeds 11 to 120. All pass except seed 88 above,
+once the hang is fixed. Across seeds 58 to 120:
+
+- Amelia's and Salinger's rushes were offered thousands of times.
+- Dogs of War was offered as a play 29 times, and its burn referendum
+  30 times.
+- Its rush, its blood hunt cancel and Vendetta never came up, so the
+  scenario tests are their coverage.
+
+**Tests:** `tests/cards/brujah-antitribu-combat.test.ts` (35 tests: 33
+for the six cards, 2 for the end-of-action hang). The
+fuzz roster adds the four vampires as Brujah antitribu, with Amelia's
+and Salinger's titles. Its `q` minion becomes a Lasombra on two seats
+and a Tzimisce on the other two. Dogs of War and Vendetta join the
+library.

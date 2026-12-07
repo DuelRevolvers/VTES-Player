@@ -532,9 +532,10 @@ export const RULE_SECTIONS: RuleSection[] = [
       knowing:</p>
       <ul>
         <li><b>Your hand is the interface.</b> A card you can legally play
-        is lit and lifts when you hover it. Click it: one legal play
-        resolves straight away, several open a chooser on the card
-        itself.</li>
+        is lit and lifts when you hover it. Click it to open a chooser on
+        the card itself, even when it has only one legal play. A greyed card
+        can't be played now: click it to see why, such as the Discipline it
+        needs or a cost you can't pay.</li>
         <li><b>In combat, a block or a vote</b>, the action bar also shows
         <b>Cards you can play now</b>: click one to open the same chooser on
         that card in your hand.</li>

@@ -3,7 +3,9 @@
 **Status:** phases 1 to 3 built: §2.1 in 0.12.05, §2.2 in 0.12.06,
 phase 2 in 0.12.07 to 0.12.14 (3.12, 3.1, 3.3, 5.1, 4.3, 4.1, 3.10,
 3.11, in that order), and phase 3 in 0.12.16 to 0.12.24 (4.2, 3.2, 7.2,
-3.4, 3.5, 3.6, 3.7, 3.8, 3.9, in that order). The rest is design.
+3.4, 3.5, 3.6, 3.7, 3.8, 3.9, in that order). Phase 4's 4.6 is built
+in 0.12.28 to 0.12.30; 8.1 and 8.2 wait on whether KRCG's permission
+covers the rulings text. The rest is design.
 Written December 4, 2026. §12 lists 16 owner questions, all answered.
 §3.10 to §3.12, the combat window, the referendum window, and the phase
 bar, were added the same day at the owner's request.
@@ -1476,11 +1478,85 @@ table's decks, so the tally can't rank them.
 3. **0.12.27, the last pool.** Built; see the preceding paragraphs.
 4. **0.12.28, reasons in the engine.** Built; see the preceding
    paragraphs.
-5. **0.12.29, the hand-written cards.** Instrument the 51 in the order
-   the tally gives.
-6. **0.12.30, the screen.** `src/ui/refusal.ts` holds the
-   `Record<RefusalCode, (r: Refusal) => string>`, and clicking a greyed
-   hand card shows the note. How to play mentions it.
+5. **0.12.29, the hand-written cards.** Built; see the following
+   paragraphs.
+6. **0.12.30, the screen.** Built; see the following paragraphs.
+
+**BUILT 0.12.29: the hand-written cards.**
+
+- All 60 hand-written `options` sites in `cards.ts` record a reason,
+  including the `outOfTurnCancel` factory (Sudden Reversal, Direct
+  Intervention, Dark Influences and four more). No handler offers
+  anything different: the 200-game run has the same wins and mean turns
+  as before.
+- `handMinionCanPlay` and `handMasterAffordable` record their own
+  reasons (the mode bar, the Discipline, then `cost`), so their callers
+  add none.
+- A new local `refuseOutOfTurn` gives the twelve out-of-turn masters one
+  answer: `limit` when the seat's out-of-turn master is spent, `window`
+  on its own turn.
+- Parity Shift, Contract and Tribunal Judgment ask their compiled
+  handler for its reasons when their own check fails, and record
+  `target` only if the compiled handler would have offered the card.
+- More judgment calls, open to review: timing conditions such as "a
+  bleed of 4 or more" or "after blocks are declined" are `window`; a
+  Sudden Reversal family card with nothing it can cancel is `target`;
+  Lay Low's vampire not yours is `actor` and not an anarch is `sect`;
+  Toreador Grand Ball without two ready Toreador is `target`; Major Boon
+  after a boon is on the bleed is `limit`. Momentum's Edge and Gambit
+  Accepted without a victory point are the only `other` left.
+- **Found: Tainted Vitae ignored p. 10's "same card once per action per
+  minion".** One Ministry vampire could play two copies on one hunt,
+  because the handler never read `af.played`, which every compiled
+  reaction checks. Fixed, with a test in `hunt-success.test.ts`.
+- **Found, not changed: Life Boon and Extremis Boon** still stop a
+  Methuselah giving or bidding their last pool (`pool - 1`). **The owner
+  ruled on December 6, 2026 to keep it:** giving pool away on these
+  boons is an effect, not a cost, so the last-pool ruling doesn't reach
+  it.
+- Tests: three in `refusals-decision.test.ts` (Powerbase: Madrid,
+  Blood Doll and .44 Magnum, each beside a positive control).
+
+The tally after 0.12.29, counting 956,796 hand cards over 200 games:
+
+| Code | Before | After |
+| --- | --- | --- |
+| `window` | 803,046 | 872,824 (91.2%) |
+| `other` | 70,887 | 0 |
+| `actor` | 54,544 | 54,829 |
+| `target` | 410 | 992 |
+| `title` | 665 | 883 |
+| `cost` | 610 | 634 |
+| `discipline`, `clan`, `capacity`, `limit`, `barred` | unchanged | unchanged |
+
+**BUILT 0.12.30: the screen.**
+
+- `src/ui/refusal.ts` holds `REFUSAL_TEXT`, the one
+  `Record<RefusalCode, (r: Refusal) => string>`, and `refusalText`. Each
+  code reads correctly without a detail. A detail is used only where it
+  helps: a Discipline detail becomes its name and level ("Needs superior
+  Presence."), and a clan, sect or title detail is title-cased ("Needs
+  the title Prince or Inner Circle.").
+- Clicking a greyed hand card opens a note where the play menu would
+  be, and a second click closes it. The note reuses the hand's one
+  selected card. `pruneSelection` in `src/ui/loop.ts` keeps that
+  selection while the card is still in `unplayable`, and drops it when
+  the card is neither offered nor refused. **Found in the browser, not
+  by a test:** the first build drew nothing, because `pruneSelection`
+  cleared every selected card that had no play before the note could be
+  drawn. The render test can't see that, since it calls `render` with
+  the selection already set.
+- A card gets a note only when the decision names it in `unplayable`.
+  That map holds only the deciding seat's hand, so a card in another
+  seat's hand, or in your hand on someone else's decision, stays inert.
+- How to play's **Playing in this client** section says so. The same
+  bullet no longer claims that one legal play resolves on the click,
+  because the chooser opens for every play (`wireHand` in
+  `src/ui/loop.ts`).
+- Tests: `tests/ui/refusal.test.ts` (a sentence for every code, and the
+  Discipline, clan, sect, title and capacity wording) and a test in
+  `tests/ui/render.test.ts` (no note until the card is clicked, then the
+  note with the reason).
 
 ### 4.7 A Wait button on the pass clock
 

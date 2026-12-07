@@ -73,6 +73,13 @@ export const EFFECT_TAGS: Record<EffectPrimitive["kind"], PlayEffectTag | null> 
   setStealthZero: "intercept",
   unlockAndAttemptBlock: "intercept",
 
+  // A card played by hand (docs/hand-play-design.md §9.2): what it does is
+  // applied by its player, so the engine knows only that it touches the
+  // board. `board` is the most neutral family, and a bot never holds one
+  // (§4). Not `null`: the untagged kinds are capped, deliberately.
+  handWindow: "board",
+  actionTargetSeat: "board",
+
   // Bleeding.
   actionBleed: "bleed",
   modifyBleed: "bleed",

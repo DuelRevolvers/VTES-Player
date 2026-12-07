@@ -10,6 +10,7 @@
 
 import { isPlaystyle } from "../ai/playstyles.ts";
 import { buildHandlerRegistry } from "../cards/effects/cards.ts";
+import { registryFor } from "../cards/effects/handplay.ts";
 import type { CommandLogEntry } from "../engine/index.ts";
 import { VtesEngine } from "../engine/index.ts";
 import type { GameSetup } from "./decks.ts";
@@ -57,9 +58,17 @@ export interface SavedGame {
   botPlaystyles?: Record<string, string>;
 }
 
+/** A brand new engine dealt from `setup`. On an Any card table it runs on
+ *  the game's own registry, the shared one plus the cards played by hand
+ *  (docs/hand-play-design.md §9.2) — the one place the UI builds one. */
+export function freshEngine(setup: GameSetup): VtesEngine {
+  const state = buildGame(setup);
+  return new VtesEngine(state, registryFor(state, buildHandlerRegistry()));
+}
+
 /** Replay `commands` (or a prefix of them) into a brand new engine. */
 export function replay(setup: GameSetup, commands: CommandLogEntry[]): VtesEngine {
-  const engine = new VtesEngine(buildGame(setup), buildHandlerRegistry());
+  const engine = freshEngine(setup);
   for (const cmd of commands) {
     // A prefix of a valid log is always itself valid; if it ever is not,
     // that is a determinism bug worth surfacing loudly rather than

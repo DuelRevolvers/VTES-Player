@@ -10,7 +10,7 @@
 
 import registry from "../cards/registry.json";
 import type { CardRegistry, CryptCardDef } from "../cards/types.ts";
-import type { DisciplineLevel, Sect, VampireTitle } from "../engine/index.ts";
+import type { DisciplineLevel, HandCardDef, Sect, VampireTitle } from "../engine/index.ts";
 import { CITY_TITLES } from "../engine/index.ts";
 import { scanUrl } from "./localcards.ts";
 
@@ -28,15 +28,44 @@ for (const entry of Object.values(reg.entries)) {
   if (entry.card.kind === "crypt") cryptById.set(entry.card.id, entry.card);
 }
 
-/** KRCG scan URL for a card, by exact registry name. */
+/**
+ * THE CARDS PLAYED BY HAND at the table on screen (docs/hand-play-design.md
+ * §9, step 3). A hand card has no registry entry, so every lookup in this
+ * file missed it: its scan, its zoom text and its name in the log. Its
+ * printed face rides in the game state instead (`GameState.handPlay`, public
+ * to every seat), and `render` hands it here on every paint.
+ *
+ * The registry still wins for a name it has, so a hand def can never
+ * repaint a built card. Names are kept across games: a def is a card's
+ * printed face, the same in every game that deals it.
+ */
+const handByName = new Map<string, { image: string | null; cardText: string }>();
+
+export function rememberHandCards(
+  handPlay: { cards: Record<string, HandCardDef> } | undefined,
+): void {
+  if (!handPlay) return;
+  for (const def of Object.values(handPlay.cards)) {
+    if (byName.has(def.name)) continue;
+    // A def saved before step 3 carries no scan; a text tile stands in.
+    const next = { image: def.image ?? null, cardText: def.text };
+    const had = handByName.get(def.name);
+    if (had && had.image === next.image && had.cardText === next.cardText) continue;
+    // A NEW name must reach the log's link pattern, which is built once.
+    if (!had) namePattern = null;
+    handByName.set(def.name, next);
+  }
+}
+
+/** KRCG scan URL for a card, by exact registry name, or a hand card's. */
 export function imageFor(name: string): string | null {
-  const url = byName.get(name)?.image;
+  const url = byName.get(name)?.image ?? handByName.get(name)?.image ?? null;
   // Through the card-database switch, so a local folder serves the table.
   return url ? scanUrl(url) : null;
 }
 
 export function cardText(name: string): string | null {
-  return byName.get(name)?.cardText ?? null;
+  return byName.get(name)?.cardText ?? handByName.get(name)?.cardText ?? null;
 }
 
 /**
@@ -54,7 +83,7 @@ export function cardText(name: string): string | null {
 let namePattern: RegExp | null = null;
 export function cardNamePattern(): RegExp {
   if (!namePattern) {
-    const names = [...byName.keys()]
+    const names = [...byName.keys(), ...handByName.keys()]
       .filter((n) => n.length >= 4)
       .sort((a, b) => b.length - a.length)
       .map((n) => n.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"));

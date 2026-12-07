@@ -1768,6 +1768,10 @@ export class VtesEngine implements EngineOps {
           continue;
         }
         if (top.step === "C" && cycleQuiescent(top.cycle)) {
+          // The announcing card may ask its question before the success
+          // (a bleed played by hand). Once: the latch is on the frame, and
+          // the action resumes here when the question is answered.
+          if (this.askBeforeSuccess(top)) continue;
           this.resolveAction(top, true);
           continue;
         }
@@ -1802,6 +1806,12 @@ export class VtesEngine implements EngineOps {
           // closes — `resolveActionInner` only opens it — so anything that
           // acts on what was played in it belongs here.
           if (top.continueUnblocked) {
+            // Continued as if unblocked, it is about to SUCCEED, so the
+            // announcing card's before-success question comes first, as it
+            // does at state C: the latch makes it once per action, however
+            // the action reaches its success (docs/hand-play-design.md §9,
+            // step 3). The flag stays set while it is answered.
+            if (this.askBeforeSuccess(top)) continue;
             this.continueActionUnblocked(top);
             continue;
           }
@@ -10165,9 +10175,51 @@ export class VtesEngine implements EngineOps {
     af.huntBonusBlood = [...(af.huntBonusBlood ?? []), { minion, amount }];
   }
 
+  /**
+   * The announcing card's `beforeActionSuccess`, asked once per action as it
+   * is about to succeed (docs/hand-play-design.md §9.2). Not deferred: the
+   * action has not started resolving, so a choice it raises goes straight
+   * on the stack and is asked before the success — which is the point of
+   * asking here, ahead of the bleed's burn in `applySuccessEffects`.
+   * Returns true when it was asked, so `settle` looks again: the action
+   * resolves once the stack is back to it, or at once if nothing was raised.
+   */
+  private askBeforeSuccess(af: ActionFrame): boolean {
+    if (af.beforeSuccessAsked || !af.card) return false;
+    // An action whose actor is gone will not succeed, so there is nothing
+    // to ask before its success (`actorGone`).
+    if (this.actorGone(af)) return false;
+    const handler = this.registry[af.card.instance.name];
+    if (!handler?.beforeActionSuccess) return false;
+    af.beforeSuccessAsked = true;
+    handler.beforeActionSuccess(af, this);
+    return true;
+  }
+
+  /**
+   * OWNER RULING (December 6, 2026; docs/hand-play-design.md §9.5, answer
+   * 1): an action whose acting minion has left play by resolution FAILS.
+   * It is unsuccessful and no effect takes place; a cost already paid
+   * before the minion left stays paid, and nothing is refunded. p. 27 ties
+   * success to blocks alone and says nothing of an actor who is gone, so
+   * this is the owner's reading, for built and hand actions alike.
+   *
+   * "Left play" is `findMinion` finding nothing: burned, removed from the
+   * game, or back in a crypt or hand. A vampire in torpor is still in play,
+   * so the [ANK 20220218] fizzle (a torpor action whose actor already left
+   * torpor) is untouched. The ONE question, asked where an action could
+   * still succeed: before its before-success question, as it resolves,
+   * and as a blocked action continues as if unblocked.
+   */
+  private actorGone(af: ActionFrame): boolean {
+    return findMinion(this.state, af.acting) === null;
+  }
+
   private resolveAction(af: ActionFrame, success: boolean): void {
     this.deferChoices = true;
     try {
+      // The actor-gone ruling (`actorGone`): no actor, no success.
+      if (success && this.actorGone(af)) success = false;
       this.resolveActionInner(af, success);
       // A successful rush is still fighting, or a political action has its
       // referendum still to come, and its offers wait for that to end
@@ -10336,7 +10388,12 @@ export class VtesEngine implements EngineOps {
         const xBlood = Number(af.card.params["xBlood"] ?? "0");
         const blood = Math.max(0, price.blood + xBlood - paid.blood);
         const pool = Math.max(0, price.pool - paid.pool);
-        if (blood > 0) {
+        // An actor that has left play has no blood to pay with, as the
+        // torpor tax above already says. Since 0.12.35 an action whose
+        // actor is gone never reaches here (`actorGone`, the owner's
+        // ruling); the guard stays so this read is total
+        // (hand-play §9, step 3, found by the fuzz).
+        if (blood > 0 && findMinion(this.state, af.acting)) {
           this.emit({ type: "BloodBurned", minion: af.acting, amount: blood });
         }
         if (pool > 0) {
@@ -10347,7 +10404,12 @@ export class VtesEngine implements EngineOps {
         // "If more than 1 pool is bled in this action, ignore the excess"
         // (Contingency Planning): what is BLED is capped, so every reader
         // below — the burn and the success hooks — sees the capped figure.
-        const bleed = Math.min(currentBleed(this.state, af), af.bleedPoolCap ?? Infinity);
+        // The AMOUNT is written down first, uncapped: an after-resolution
+        // card asks what the bleed was for, and re-deriving it there reads a
+        // board the bleed itself has changed (taking the Edge raises
+        // Urraca's bleed). docs/brujah-antitribu-design.md §6
+        af.resolvedBleed = currentBleed(this.state, af);
+        const bleed = Math.min(af.resolvedBleed, af.bleedPoolCap ?? Infinity);
         // "You burn pool for this bleed INSTEAD of the target Methuselah
         // (and the bleed is still successful)" (Major Boon): only the payer
         // changes — the target, the Edge and every success hook below are
@@ -10515,8 +10577,12 @@ export class VtesEngine implements EngineOps {
         // A seat-charged penalty bills a Methuselah's pool instead of the
         // minion's blood (WMRH Talk Radio); the minion still names whose
         // failure to block triggers it.
+        // A minion that has left play since the action was announced has no
+        // blood to burn (the `blockPenalties` loop below asks the same).
         if (p.seat) this.emit({ type: "PoolBurned", seat: p.seat, amount: p.amount });
-        else this.emit({ type: "BloodBurned", minion: p.minion, amount: p.amount });
+        else if (findMinion(this.state, p.minion)) {
+          this.emit({ type: "BloodBurned", minion: p.minion, amount: p.amount });
+        }
       }
     }
     // "If this vampire did not block this action, lock / attach it"
@@ -10891,16 +10957,34 @@ export class VtesEngine implements EngineOps {
    */
   private continueActionUnblocked(af: ActionFrame): void {
     af.continueUnblocked = false;
+    // The actor-gone ruling (`actorGone`): an action whose actor has left
+    // play cannot go on to succeed. It already resolved as blocked, so it
+    // only finishes, as the failure it was.
+    if (this.actorGone(af)) {
+      this.finishAction(af, false);
+      return;
+    }
     af.blockedBy = null;
     this.emit({ type: "ActionContinued", actionId: af.actionId, acting: af.acting });
-    this.applySuccessEffects(af);
-    // Cards keyed on "after a SUCCESSFUL action" read this.
-    af.resolvedSuccess = true;
-    if (this.startRushCombat(af)) return;
-    // A political action continued as if unblocked calls its referendum,
-    // still inside the action (§5.3); `afterActionPayoff` only finishes it.
-    if (this.beginReferendum(af)) return;
-    this.finishAction(af, true);
+    // Choices raised by the success effects wait for the action to be
+    // over, exactly as in `resolveAction`. Pushed at once, a choice sat on
+    // the action frame and `finishAction`'s pop took IT instead: the
+    // question vanished, and the action stayed to finish a second time
+    // (the hand window of an action played by hand, continued by
+    // Go-getter; docs/hand-play-design.md §9, step 3).
+    this.deferChoices = true;
+    try {
+      this.applySuccessEffects(af);
+      // Cards keyed on "after a SUCCESSFUL action" read this.
+      af.resolvedSuccess = true;
+      if (this.startRushCombat(af)) return;
+      // A political action continued as if unblocked calls its referendum,
+      // still inside the action (§5.3); `afterActionPayoff` only finishes it.
+      if (this.beginReferendum(af)) return;
+      this.finishAction(af, true);
+    } finally {
+      this.flushDeferredChoices();
+    }
   }
 
   /**
@@ -10935,7 +11019,17 @@ export class VtesEngine implements EngineOps {
     for (const seat of this.state.seats) {
       for (const m of seat.minions) m.awake = false;
     }
-    this.pop();
+    // Take THIS action off the stack, not whatever is on top. The tail
+    // above can raise a question — the draw just made asks "draw from
+    // Black Market Cache instead?" when a store holds cards — and `pop()`
+    // took that question instead. The action stayed at afterResolution,
+    // `settle` finished it again, and the game hung for good (wave 134's
+    // wide fuzz sweep, seed 57: Arson's delayed replacement). The question
+    // stays on the stack and is answered next, after the action has ended,
+    // which is when "do not replace until after this action" draws.
+    // docs/brujah-antitribu-design.md §6.6
+    const at = this.state.frames.lastIndexOf(af);
+    if (at >= 0) this.state.frames.splice(at, 1);
     // "…or this card if you don't burn at least 1 pool" (Major Boon) — the
     // bleed was reduced to nothing, or did not succeed at all. Here because
     // every way out of an action passes through this function.
@@ -14241,6 +14335,7 @@ export class VtesEngine implements EngineOps {
         else cf.playedThisCombat.push(card.name);
       }
     }
+    const variant = option.params["variant"];
     this.emit({
       type: "CardPlayed",
       cardId: card.id,
@@ -14248,6 +14343,9 @@ export class VtesEngine implements EngineOps {
       seat: seat.id,
       minion: option.minion,
       mode: option.mode,
+      // Which line, when two share a level: a hand card's "only one at
+      // [val] each action" reads it (docs/hand-play-design.md §9.5 answer 7).
+      ...(variant !== undefined ? { variant } : {}),
     });
     this.noteCardPlayedInCombat(seat.id);
     this.notifyCardPlayed(card, seat.id);

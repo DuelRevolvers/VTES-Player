@@ -7,7 +7,7 @@
 
 import { describe, expect, it } from "vitest";
 import { VtesEngine, type GameState } from "../../src/engine/index.ts";
-import { makeMinion, testRegistry, threeSeatGame } from "./fixtures.ts";
+import { makeAlly, makeMinion, testRegistry, threeSeatGame } from "./fixtures.ts";
 
 const alice = (s: GameState) => s.seats[0]!;
 const v1 = (s: GameState) => alice(s).minions[0]!;
@@ -123,5 +123,56 @@ describe("unplayable: why a hand card has no option", () => {
     expect(keys).toContain("c1");
     expect(keys).not.toContain("d1"); // Bob's Deflection
     for (const k of keys) expect(alice(s).hand.some((c) => c.id === k)).toBe(true);
+  });
+});
+
+/** The hand-written handlers in cards.ts (0.12.29): each gate that drops an
+ *  option now says why, so none of these reads "other" any more. */
+describe("unplayable: hand-written handlers give a reason", () => {
+  it("Powerbase: Madrid — window outside the master phase; limit when a copy is in play", () => {
+    const s = threeSeatGame();
+    alice(s).hand.push({ id: "pm", name: "Powerbase: Madrid" });
+    const engine = new VtesEngine(s, testRegistry);
+    // The fixture's minion phase.
+    expect(reasonOf(engine, "pm")?.code).toBe("window");
+    masterPhase(s, 1);
+    alice(s).permanents.push({
+      card: { id: "pm0", name: "Powerbase: Madrid" },
+      controller: "Alice",
+      owner: "Alice",
+      statics: {},
+      tags: ["location"],
+      locked: false,
+      usedThisPhase: false,
+      counters: 0,
+    });
+    expect(reasonOf(engine, "pm")).toEqual({ code: "limit", detail: "unique, already in play" });
+    alice(s).permanents.length = 0;
+    expect(offered(engine, "pm")).toBe(true);
+    expect(reasonOf(engine, "pm")).toBeUndefined();
+  });
+
+  it("Blood Doll — target when no vampire of yours can carry it (an ally is not one)", () => {
+    const s = threeSeatGame();
+    alice(s).hand.push({ id: "bd", name: "Blood Doll" });
+    alice(s).minions[0] = makeAlly("A1", "Alice", 2);
+    masterPhase(s, 1);
+    const engine = new VtesEngine(s, testRegistry);
+    expect(reasonOf(engine, "bd")).toEqual({ code: "target", detail: "a vampire you control" });
+    alice(s).minions.push(makeMinion("V1", "Alice"));
+    expect(offered(engine, "bd")).toBe(true);
+  });
+
+  it(".44 Magnum — cost when the pool cannot pay 2; actor when the only minion is locked", () => {
+    const s = threeSeatGame();
+    alice(s).hand.push({ id: "mg", name: ".44 Magnum" });
+    alice(s).pool = 1;
+    const engine = new VtesEngine(s, testRegistry);
+    expect(reasonOf(engine, "mg")).toEqual({ code: "cost", detail: "2 pool" });
+    alice(s).pool = 10;
+    v1(s).locked = true;
+    expect(reasonOf(engine, "mg")?.code).toBe("actor");
+    v1(s).locked = false;
+    expect(offered(engine, "mg")).toBe(true);
   });
 });

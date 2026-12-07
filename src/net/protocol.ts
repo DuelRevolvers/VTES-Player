@@ -300,6 +300,10 @@ export interface LobbyMsg {
    *  ask why the button is greyed out. */
   problems: string[];
   canStart: boolean;
+  /** An Any card table, where unbuilt cards are played by hand. Absent
+   *  from an older host, which is a Whole cards only table.
+   *  docs/hand-play-design.md §3, §9.1 */
+  handPlay?: boolean;
 }
 
 /** The lobby is over; the game messages start now. */

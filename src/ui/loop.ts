@@ -480,6 +480,8 @@ export class DebugApp {
     if (!img || !text) return;
     const name = under.dataset["name"] ?? (under as HTMLImageElement).alt ?? "";
     img.src = under.dataset["zoom"] ?? "";
+    // A hand card may have text and no scan (hand-play §9, step 3).
+    img.hidden = !under.dataset["zoom"];
     text.textContent = cardText(name) ?? "";
     this.hovering = { zoom: under.dataset["zoom"] ?? "", name };
     // Deliberately NOT restarting the name's fade: the card has not
@@ -513,7 +515,10 @@ export class DebugApp {
    * wants.
    */
   private pruneSelection(dp: LegalDecision, state: GameState): void {
-    if (this.selectedCard && !stillOffered(this.selectedCard, dp, state)) {
+    // A greyed card clicked open asks the same question, and its answer is
+    // the reason on the decision (docs/meialua-ideas-design.md §4.6).
+    const noted = this.selectedCard !== null && dp?.unplayable?.[this.selectedCard] !== undefined;
+    if (this.selectedCard && !noted && !stillOffered(this.selectedCard, dp, state)) {
       this.selectedCard = null;
     }
     // THE ANSWERS BELONG TO ONE CARD ON ONE DECISION. Half-answering
@@ -1038,6 +1043,8 @@ export class DebugApp {
       const cardName =
         target.dataset["name"] ?? (target as HTMLImageElement).alt ?? "";
       img.src = target.dataset["zoom"] ?? "";
+      // A hand card may have text and no scan (hand-play §9, step 3).
+      img.hidden = !target.dataset["zoom"];
       text.textContent = cardText(cardName) ?? "";
       this.hovering = { zoom: target.dataset["zoom"] ?? "", name: cardName };
       // THE NAME FADES (owner request). It answers "what is this?" in the
@@ -1224,6 +1231,14 @@ export class DebugApp {
           // legal play is often not the one they had in mind (a mode they
           // cannot afford, a target they did not expect). The click means
           // "show me", never "do it".
+          this.selectedCard = this.selectedCard === cardId ? null : cardId;
+          this.paint();
+        });
+      } else if (dp?.unplayable?.[cardId]) {
+        // A greyed card says why it can't be played; a second click hides
+        // the note (docs/meialua-ideas-design.md §4.6). Only the deciding
+        // seat's hand has reasons, so another seat's card stays inert.
+        slot.addEventListener("click", () => {
           this.selectedCard = this.selectedCard === cardId ? null : cardId;
           this.paint();
         });

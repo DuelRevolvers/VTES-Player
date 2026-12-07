@@ -144,7 +144,7 @@ ever `.click()`s a button already on screen. The menu's Profile button is
 now **Settings** (tabs Profile / Bots / Controls); the table's Settings
 dialog has General / Controls.
 
-**Green baseline: 381 test files, 4512 tests**, with `npm run typecheck`,
+**Green baseline: 390 test files, 4769 tests**, with `npm run typecheck`,
 `vite build` and `npm run simulate` all clean. If a fresh session sees
 fewer, something regressed.
 
@@ -328,9 +328,17 @@ CATALOGUE by data-zoomid, bound once in the constructor (see §16).
 (owner, 2026-12-03): waves D2 then D1 (`docs/data-cards-plan.md` §6),
 then the rest of Bundle C, then Bundle F (Malkavian), then D and E.**
 D2 (0.12.01), D1 (0.12.02) and the Chimerstry and Necromancy masters
-(0.12.03) are built. **Next (owner, 2026-12-05): finish
-`meialua-ideas-design.md` §4.6 (0.12.28–0.12.30), then
-`hand-play-design.md` §9 steps 1–3, then Bundle C wave 134.**
+(0.12.03) are built. **Next (owner, 2026-12-05): `meialua-ideas-design.md`
+§4.6 is finished (0.12.28–0.12.30) and `hand-play-design.md` §9 steps
+1–3 are built (0.12.31–0.12.33; §9.3 lists what is left open), and
+Bundle C wave 134 is built (0.12.34), and the §9.4 gap fixes
+(0.12.35–0.12.36: the tools, the move tool, self-limits enforced). Hand
+play steps 4–7 (§9.5, answered) are next.** **Then (owner,
+2026-12-06): ALL of hand play — the §9.3 gaps, then steps 4–7 once the
+owner has reviewed §6 and §7 — then `meialua-ideas-design.md` phases
+5–8 (8.1–8.2 wait on KRCG's permission for the rulings text). The rest
+of Bundle C, and Bundles F, D and E, are built in a SEPARATE card-wave
+session, not this one.**
 
 3. **AI.** Weight-tweaking is exhausted, demonstrably
    (`docs/richer-options-design.md` §5–§8). A search agent exists, is
@@ -946,7 +954,20 @@ Each has cost an hour of "why is my card not offered":
   card cost or effect cost, reads `seat.pool < cost` → refuse. The old
   "never oust yourself" reading is gone from the engine; the AI's
   `selfOustGuard` is a policy choice and stays (0.12.27; four missed
-  gates fixed in 0.12.28).
+  gates fixed in 0.12.28). **Not a cost, so not covered (owner,
+  2026-12-06):** pool GIVEN or BID as an effect — Life Boon and Extremis
+  Boon keep stopping at `pool - 1`.
+- **ANY CARD WHOSE PLAYING MINION HAS LEFT PLAY BEFORE IT RESOLVES
+  FAILS** (owner, 2026-12-07, extending the next rule to every card): no
+  effect, a cost already paid stays paid. And p. 16: a cancelled ACTION
+  card does not spend its own limit; any other cancelled card does.
+- **AN ACTION WHOSE ACTOR HAS LEFT PLAY FAILS** (2026-12-06; the
+  rulebook is silent, p. 18 and p. 27). At resolution it is
+  unsuccessful and no effect takes place; a cost already paid stays
+  paid. Built and hand actions alike. Not the [ANK 20220218] fizzle,
+  whose actor is still in play (`hand-play-design.md` §9.5). Built
+  0.12.35: ONE check, `actorGone`, asked in `resolveAction`,
+  `askBeforeSuccess` and `continueActionUnblocked`.
 - **Open War's 4-counter payout goes to the card's CONTROLLER**, not to
   whoever places the fourth counter.
 - **The AI plays with what a player can see** (2026-09-06). Handing an
@@ -1153,7 +1174,13 @@ brujah-antitribu (bundle C, waves 133–138; plan approved 2026-12-03, §1
 is the wave split; the clan opened 0.11.99; wave 133 built 0.12.00:
 `stealthGrant` on the bearer's own bleed, `enteredPlayTurn` and
 `contested` stamps, `requiresControlledCapacityAbove`; a bespoke wrapper
-over a CRYPT spec reads `cryptSpecs`, which `specByName` does not search).
+over a CRYPT spec reads `cryptSpecs`, which `specByName` does not search;
+wave 134 built 0.12.34: `ActionFrame.resolvedBleed`, the bleed STAMPED as
+it resolves — a reader after the bleed must not recompute it, because a
+successful bleed takes the Edge (Urraca read 2 as 3); a rush granted by
+a card in play now re-checks its target at resolution; `finishAction`
+removes ITS OWN frame, not the top of the stack, which hung a game when
+a choice was raised at the end of an action).
 
 **Politics:** table-pool-swings, justicars, table-referendums,
 referendum-blood, referendum-riders, crusades, fee-stake,
@@ -1215,9 +1242,12 @@ engine states `transfers` on each transfer option), 3.2 events banner
 (`playback.ts`), 7.2 compact log (`compactlog.ts`), 3.4 stacks
 (`stacks.ts`), 3.5–3.6 motion (`motion.ts`), 3.7 seat badges
 (`seatbadge.ts`), 3.8 glow (`glow.ts`), 3.9 helpers (`pointers.ts`);
-phase 4 is under way with §4.6, why a card can't be played: 0.12.28
-BUILT the engine half (`refusals.ts`, `DecisionPoint.unplayable`, a
-`refuse` at every compiler gate, the fuzz invariant); §8.1–§8.2 wait on
+phase 4 is under way; §4.6, why a card can't be played, is BUILT:
+0.12.28 the engine half (`refusals.ts`, `DecisionPoint.unplayable`, a
+`refuse` at every compiler gate, the fuzz invariant), 0.12.29 every
+hand-written handler in `cards.ts` (no `other` left in the tally),
+0.12.30 the note on a greyed hand card (`src/ui/refusal.ts`, kept open
+by `pruneSelection`); §8.1–§8.2 wait on
 the KRCG question; the owner answered
 all 15 §12 questions 2026-12-04, and asked for §3.10–§3.12, the combat
 and referendum windows and the phase bar), stand-in-ids (built 0.12.04: `src/engine/wire.ts`
@@ -1226,10 +1256,35 @@ rewrites every card ID a peer is sent and masks the log by a
 SAW ITS CARD; `AliasBook` in `src/net/aliases.ts`; `redactFor` and the
 bots untouched; a peer is sent no command log, `rngState` or
 `knowledge`), hand-play
-(Any card tables: unbuilt cards played by hand; designed, not built;
-the owner answered all five §10 questions 2026-12-04, combat cards and
-any vampire IN; §6 and §7 wait for owner review; §9 steps 1–3 come
-right after 0.12.30, owner 2026-12-05).
+(Any card tables: unbuilt cards played by hand; the owner answered all
+five §10 questions 2026-12-04, combat cards and any vampire IN; §6 and
+§7 wait for owner review; §9.1 is step 1's plan, §9.2 step 2's (approved 2026-12-06), §9.4 the gap fixes and §9.5 steps 4–7 (both answered 2026-12-06: a lasting clause that loosens a gate or restricts an opponent is read into the def and ENFORCED through the rule built cards use; a clause with no such rule is refused). Step 1
+BUILT 0.12.31: `GameSetup.handPlay`, `HandCardDef` carried by
+`DeckList.handCards` in the setup and copied to `GameState.handPlay`,
+because a crypt def does NOT ride with a deck and a peer never gets the
+setup; `src/ui/handcards.ts` decides which cards can be dealt and says
+why not; `importDeck`'s optional catalogue; `buildTable` refuses a bot
+holding a hand card; the lobby switch and the **Any card table** label).
+Step 2 BUILT 0.12.32: `src/cards/effects/handplay.ts` compiles each def
+by TYPE through `compileSpec` and adds the hand window's tools;
+**`registryFor(state, base)` is the per-game registry** (a NEW object,
+never the shared one), so every place that builds an engine must call it
+— the UI through `freshEngine(setup)` in `history.ts`; a bleed's window
+opens BEFORE the burn through the `beforeActionSuccess` hook). Step 3
+BUILT 0.12.33: `botOptions` keeps a bot off hand plays however it got
+the seat; `cardinfo.ts` draws a hand card from its def; **`wireState`
+sends each viewer only the defs of cards it can already see**
+(`handPlaySeenIn`), because `state.handPlay` lists every deck's
+unbuilt cards). §9.4 part 1 BUILT 0.12.35: starting stealth from the
+printed line (p. 24), printed TIMING read into the def through a
+`Record` of tags to built rules (`HAND_TIMING_RULES`; an unknown
+sentence refuses the card), after-resolution hand cards in the per-game
+`deckGatedIndex`, one `stealthNeeded`/`interceptNeeded` helper shared
+with `effectsRefusal` (p. 26); admitted 367 → 243). Part 2 BUILT
+0.12.36: the gap 4 tools and the move tool (each move goes through an op
+or event that already declares its sight), self-limits enforced
+(`withHandLimits`, by the log, like `oncePerGameByName`); admitted 243
+→ 176).
 
 **Archive:** `project-memory-archive-2026-09-07.md`.
 

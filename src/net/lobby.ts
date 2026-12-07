@@ -22,6 +22,7 @@ import { addChat } from "../ui/chat.ts";
 import { DevServerSink, GameLog } from "../ui/gamelog.ts";
 import type { SeatConfig, TableConfig } from "../ui/newgame.ts";
 import { botSeats, buildTable, deckLabel, MAX_SEATS, seatDeckHash } from "../ui/newgame.ts";
+import type { HandPlayCatalog } from "../ui/deckimport.ts";
 import { avatarProblem, colorProblem, nameProblem } from "../ui/profile.ts";
 import type { GameResult } from "../ui/results.ts";
 import { recordResult } from "../ui/results.ts";
@@ -61,6 +62,16 @@ export class LobbyHost {
 
   private started = false;
 
+  /** The catalogue, once the host's screen has loaded it. An Any card
+   *  table needs it to deal unbuilt cards; until it lands, `buildTable`
+   *  reports the table not ready (docs/hand-play-design.md §9.1). */
+  catalog: HandPlayCatalog | undefined = undefined;
+
+  /** Every table question goes through here, with the catalogue. */
+  private build(): ReturnType<typeof buildTable> {
+    return buildTable(this.table, this.catalog);
+  }
+
   constructor(
     public readonly code: string,
     private table: TableConfig,
@@ -84,12 +95,12 @@ export class LobbyHost {
   }
 
   get canStart(): boolean {
-    return !this.started && buildTable(this.table).setup !== null;
+    return !this.started && this.build().setup !== null;
   }
 
   /** Why not, for the host's screen and for every guest. */
   get problems(): string[] {
-    return buildTable(this.table).problems.map((p) =>
+    return this.build().problems.map((p) =>
       p.seat ? `${p.seat}: ${p.problem}` : p.problem,
     );
   }
@@ -363,7 +374,7 @@ export class LobbyHost {
   }
 
   private lobbyFor(guest: LobbyGuest | null): HostMessage {
-    const build = buildTable(this.table);
+    const build = this.build();
     const seats: LobbySeat[] = this.table.seats.map((s) => ({
       name: s.name,
       kind: s.kind,
@@ -373,7 +384,7 @@ export class LobbyHost {
       deck: s.deck === null ? null : deckLabel(s.deck, "a pasted deck list"),
       // The fingerprint IS shared, and that is the point of it: it says
       // two decks are the same without saying what either contains.
-      deckHash: seatDeckHash(s),
+      deckHash: seatDeckHash(s, this.table.handPlay ? this.catalog : undefined),
       ready: s.deck !== null,
       avatar: s.avatar ?? null,
     }));
@@ -384,6 +395,8 @@ export class LobbyHost {
       you: guest?.seat ?? null,
       problems: build.problems.map((p) => (p.seat ? `${p.seat}: ${p.problem}` : p.problem)),
       canStart: build.setup !== null,
+      // Nobody joins an Any card table by surprise (hand-play-design §3).
+      ...(this.table.handPlay ? { handPlay: true } : {}),
     };
   }
 
@@ -407,7 +420,7 @@ export class LobbyHost {
    * rendering a lobby before the first `sync` lands on it.
    */
   start(): { transport: LocalTransport; session: HostSession } | null {
-    const build = buildTable(this.table);
+    const build = this.build();
     if (!build.setup || this.started) return null;
     this.started = true;
 
@@ -577,6 +590,7 @@ export class LobbyPeer {
         you: msg.you,
         problems: msg.problems,
         canStart: msg.canStart,
+        handPlay: msg.handPlay === true,
       };
       this.emit();
     } else if (msg.type === "chatLine") {
@@ -609,4 +623,6 @@ export interface LobbyState {
   you: string | null;
   problems: string[];
   canStart: boolean;
+  /** The host's table is an Any card table. */
+  handPlay: boolean;
 }

@@ -17,6 +17,7 @@ import { importCryptCard } from "./cardinfo.ts";
 import type {
   CardInstance,
   GameState,
+  HandCardDef,
   MinionState,
   PermanentInPlay,
   SeatState,
@@ -57,6 +58,11 @@ export interface DeckList {
   crypt: DeckVampire[];
   /** Library card names, one entry per copy. Between 60 and 90 (p. 14). */
   library: string[];
+  /** On an Any card table, the printed data of each library card in this
+   *  deck that isn't built and is played by hand, one per name. It rides
+   *  in the setup so a replay needs no catalogue.
+   *  docs/hand-play-design.md §9.1 */
+  handCards?: HandCardDef[];
 }
 
 /**
@@ -226,14 +232,21 @@ for (const entry of Object.values(reg.entries)) {
 export function validateDecks(
   decks: DeckDef[],
   halfDeckSeats: ReadonlySet<string> = new Set(),
+  handPlay = false,
 ): DeckValidation {
   const unknown = new Set<string>();
   const unsupported = new Set<string>();
   const badCryptIds = new Set<number>();
   const inertAbilities = new Set<string>();
   for (const deck of decks) {
+    // On an Any card table, a card the registry lacks is admitted only
+    // when its own deck carries its printed data (hand-play-design §9.1).
+    const byHand = new Set(
+      handPlay && isDeckList(deck) ? (deck.handCards ?? []).map((d) => d.name) : [],
+    );
     for (const name of deck.library) {
       const found = libraryByName.get(name);
+      if (!found && byHand.has(name)) continue;
       if (!found) unknown.add(name);
       else if (!found.supported) unsupported.add(name);
     }
@@ -410,6 +423,13 @@ export interface GameSetup {
    * `buildTable` sets it.
    */
   randomSeating?: boolean;
+  /**
+   * An Any card table: a deck may hold library cards that aren't built,
+   * and their player applies each one's effect by hand. In the setup, not
+   * in preferences, because it changes the rules and a replay must know
+   * it. docs/hand-play-design.md §3, §9.1
+   */
+  handPlay?: true;
 }
 
 /**
@@ -556,5 +576,16 @@ export function buildGame(setup: GameSetup): GameState {
     decisionSeq: 0,
     rngState: rng.rngState,
     maxTurns: setup.maxTurns,
+    ...(setup.handPlay ? { handPlay: { cards: handCardsOf(setup.decks) } } : {}),
   };
+}
+
+/** Every deck's hand-played cards, one def per name. */
+function handCardsOf(decks: DeckDef[]): Record<string, HandCardDef> {
+  const out: Record<string, HandCardDef> = {};
+  for (const deck of decks) {
+    if (!isDeckList(deck)) continue;
+    for (const def of deck.handCards ?? []) out[def.name] = def;
+  }
+  return out;
 }

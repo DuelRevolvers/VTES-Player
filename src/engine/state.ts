@@ -680,7 +680,9 @@ export interface ConditionalStatic {
    *  a granted point of capacity counts on both sides. */
   actingMinion?: {
     titled?: boolean;
-    clan?: string;
+    /** A list is the UNION: "−1 intercept against Lasombra AND Tzimisce"
+     *  (Hugo) is one condition met by either clan, never both at once. */
+    clan?: string | string[];
     kind?: MinionKind;
     younger?: boolean;
     older?: boolean;
@@ -1962,7 +1964,9 @@ export type GameEvent =
    *  said which — the commonest line in the game, saying the least
    *  (owner report). */
   | { type: "ActionAnnounced"; actionId: ActionId; actionKind: ActionKind; acting: MinionId; seat: SeatId; target: SeatId | null; directed: boolean; targetMinion?: MinionId | null; cardName?: string; cardTypes?: PlayCostCardType[]; cardTags?: string[] }
-  | { type: "CardPlayed"; cardId: CardInstanceId; name: string; seat: SeatId; minion: MinionId | null; mode: DisciplineLevel | null }
+  /** `variant`: which of two lines at one level was played ("[aus]" or
+   *  "[val]"), when the card has two; a limit "at [val]" reads it. */
+  | { type: "CardPlayed"; cardId: CardInstanceId; name: string; seat: SeatId; minion: MinionId | null; mode: DisciplineLevel | null; variant?: string }
   | { type: "CardResolved"; cardId: CardInstanceId; name: string; seat?: SeatId }
   | { type: "CardCanceled"; cardId: CardInstanceId; name: string }
   | { type: "CardDrawn"; seat: SeatId; cardId: CardInstanceId }
@@ -2017,6 +2021,34 @@ export type GameEvent =
   | { type: "BleedAmountModified"; actionId: ActionId; delta: number; source: string; limited: boolean }
   | { type: "StealthModified"; actionId: ActionId; delta: number; source: string }
   | { type: "InterceptModified"; actionId: ActionId; minion: MinionId; delta: number; source: string }
+  /** One use of a hand tool, in the hand window of a card played by hand
+   *  on an Any card table (docs/hand-play-design.md §2): the log line the
+   *  table checks the effect by. It changes nothing itself: the tool's own
+   *  event, emitted beside it, is what a reducer or a derived total reads.
+   *  `card` is the card's NAME, public like the card itself; `target` is a
+   *  seat, a minion or a card in play, as the tool names it.
+   *
+   *  The move, look and show tools (§9.4 gap 4, 0.12.36) never name the
+   *  card they move: `target` is the SEAT whose pile it is, `from` and
+   *  `to` are the zones, and `name` is set only when the card was public
+   *  where it came from (an ash heap). The move's own event, which
+   *  declares its sight in `EVENT_SIGHT`, is what names the card to the
+   *  seats that saw it, so this line stays public and leaks nothing.
+   *  `pile` is the seat whose uncontrolled region the blood tool reached.
+   *  `random`: the card was picked by the seeded RNG. */
+  | {
+      type: "HandToolUsed";
+      seat: SeatId;
+      card: string;
+      tool: HandTool;
+      target?: string;
+      delta?: number;
+      from?: HandZone;
+      to?: HandZone;
+      name?: string;
+      pile?: SeatId;
+      random?: true;
+    }
   | { type: "TargetChanged"; actionId: ActionId; from: SeatId; to: SeatId }
   | { type: "BlocksDeclined"; actionId: ActionId; seat: SeatId }
   | { type: "BlockDeclared"; actionId: ActionId; seat: SeatId; blocker: MinionId }
@@ -2717,6 +2749,11 @@ export interface ActionFrame {
    *  continued as if unblocked (Go-getter) fights AFTER that window, and
    *  must not open it a second time. */
   afterResolutionOpened?: boolean;
+  /** The announcing card's `beforeActionSuccess` has been asked. The latch
+   *  that makes it once: the action waits at state C while the question it
+   *  raised is answered, and resumes into its success the next time
+   *  `settle` finds it there (docs/hand-play-design.md §9.2). */
+  beforeSuccessAsked?: boolean;
   /** How the action turned out, recorded as it resolves so a card played
    *  in the after-resolution window can gate on "only usable if the
    *  action was successful" / "…was blocked" after the fact. */
@@ -2739,6 +2776,16 @@ export interface ActionFrame {
    *  bleed amount, so a card reading the amount still sees it.
    *  docs/bleed-redirects-design.md §3 */
   bleedPoolCap?: number;
+  /** What this bleed was FOR when it resolved, after every modifier and
+   *  before `bleedPoolCap` (a ceiling on the pool burned, not on the
+   *  amount). Stamped once, by the one bleed burn, so an after-resolution
+   *  reader asks what happened rather than re-deriving it: a bleed that
+   *  takes the Edge raises Urraca's bleed AFTER it lands, so `currentBleed`
+   *  read in that window can be one more than the bleed was. Read by
+   *  "if the bleed is successful (for 1 or more)" (Fever Pitch) and "when
+   *  you are successfully bled for more than 2 pool" (Vendetta; owner
+   *  ruling 2026-12-06). docs/brujah-antitribu-design.md §6 */
+  resolvedBleed?: number;
   /** "You burn pool for this bleed instead of the target Methuselah (and the
    *  bleed is still successful)" (Major Boon) — the seat that pays. The
    *  target, the Edge and every success hook are unchanged.
@@ -3229,8 +3276,22 @@ export interface RushTargetFilter {
   controlledBy?: "prey" | "predatorOrPrey";
   /** "…a Sabbat vampire" (Monomancy) — lowercase, as `MinionState.sect`. */
   sect?: string;
+  /** "…any ready LASOMBRA OR TZIMISCE" (Salinger) — a UNION. An ally has
+   *  no clan, so it never passes. */
+  clans?: string[];
+  /** "…a NON-Salubri vampire" (Saulot's Avenging Fist): an untagged minion
+   *  is not of that clan, so it passes. */
+  notClan?: string;
+  /** "…a VAMPIRE OF CAPACITY BELOW 4" (Amelia, as 3), "…a vampire with
+   *  capacity 4 or less or with an ally" (Scourge, as 4) — bounds vampires
+   *  only, so an ally passes unless `targets` says "vampire". Derived
+   *  capacity, read at announcement and again at resolution. */
+  vampireMaxCapacity?: number;
   /** "…an OLDER vampire" (Games of Instinct): a higher capacity (p. 5). */
   olderOnly?: boolean;
+  /** "…a YOUNGER vampire" (Sense Death `[ani]`, played by hand, 0.12.37):
+   *  a lower capacity (p. 5). */
+  youngerOnly?: boolean;
   /** "…a vampire who has 3 or fewer blood" (Harass), and with
    *  `orAnyLocked`, "…or a locked minion". */
   maxBlood?: number;
@@ -4705,10 +4766,208 @@ export interface CommandLogEntry {
   option: string;
 }
 
+/** The tools of a hand window (docs/hand-play-design.md §2). `votes` is
+ *  the polling step's: +1 vote for the card's own vampire (§9.4 gap 1).
+ *  The rest are gap 4's (0.12.36), each through the op a built card uses:
+ *  `endAction` (`ops.endAction`, p. 27), `failAction`, `unblocked`
+ *  (`ops.continueActionAsUnblocked`), `blockFails`, `cancel` (a card as it
+ *  is played, `ops.cancelPendingCard`), `takeEdge` and `burnEdge`,
+ *  `torpor`, `burnMinion`, `burnCard` (a card in play), `move` (a card
+ *  between zones, `HandZone`), `look` (at a seat's hand) and `show` (a card
+ *  in your hand, to every other seat). */
+export type HandTool =
+  | "pool"
+  | "blood"
+  | "lock"
+  | "unlock"
+  | "counter"
+  | "draw"
+  | "stealth"
+  | "intercept"
+  | "bleed"
+  | "votes"
+  | "endAction"
+  | "failAction"
+  | "unblocked"
+  | "blockFails"
+  | "cancel"
+  | "takeEdge"
+  | "burnEdge"
+  | "torpor"
+  | "burnMinion"
+  | "burnCard"
+  | "move"
+  | "look"
+  | "show";
+
+/** The zones the move tool reaches (docs/hand-play-design.md §9.4 gap 4).
+ *  `library` as a destination is "shuffled into the library"; as a source
+ *  it is a search. `removed` is out of the game (p. 16). */
+export type HandZone =
+  | "hand"
+  | "library"
+  | "libraryTop"
+  | "libraryBottom"
+  | "ashHeap"
+  | "removed"
+  | "crypt"
+  | "uncontrolled";
+
+/**
+ * A hand card's printed timing (docs/hand-play-design.md §9.4 gaps 1 and
+ * 2): one value per printed sentence that a rule the engine already
+ * enforces for built cards says the same way, plus the two block-attempt
+ * rules built for it. `handSpecFor` maps each through one `Record`, so a
+ * new value is a compile error until it is mapped. A sentence that matches
+ * none is not read as a tag: the card is refused.
+ */
+export type HandTiming =
+  /** "Only usable during a bleed action." */
+  | "duringBleed"
+  /** "Only usable as (when) the action is announced." [ANK 20190425] */
+  | "asAnnounced"
+  /** "Only usable during the polling step of a political action." /
+   *  "Only usable during a referendum." */
+  | "polling"
+  /** "…before (any) votes and ballots are cast"; always with `polling`. */
+  | "beforeVotesCast"
+  /** "Usable by a locked vampire." (as well as an unlocked one). */
+  | "alsoByLocked"
+  /** "Only usable by a locked vampire." */
+  | "byLocked"
+  /** "Only usable after resolution of a successful action." */
+  | "afterSuccessfulAction"
+  /** "Only usable after resolution of a successful bleed." */
+  | "afterSuccessfulBleed"
+  /** "Only usable after action resolution (successful or not)." */
+  | "afterAction"
+  /** "Only usable after a vampire successfully bleeds you." */
+  | "afterBledYou"
+  /** "Only usable during an action directed at you (or a card you control)." */
+  | "directedAtYou"
+  /** "Only usable if a minion is bleeding you." */
+  | "bleedingYou"
+  /** "Only usable if a minion attempts to block." / "…if this vampire is
+   *  blocked, before block resolution." */
+  | "duringBlockAttempt"
+  /** "Only usable if this vampire blocks, before block resolution." /
+   *  "Only usable by a blocking vampire." */
+  | "byBlockingMinion"
+  /** "Only usable by a ready vampire other than the acting minion." */
+  | "byOther"
+  /** "(Only) usable by a ready unlocked vampire other than the acting
+   *  minion." */
+  | "byOtherUnlocked"
+  /** "Cancel an action modifier (a reaction card) … as it is played": the
+   *  line is played only in another card's as-played window (p. 7), where
+   *  the window's cancel tool reaches the card being played (§9.4 gap 4,
+   *  0.12.36). */
+  | "asPlayed";
+
+/** A restriction on an OPPONENT a hand card prints that one of the
+ *  engine's block bars enforces (docs/hand-play-design.md §9.5, answer 5).
+ *  `chosenYoungerCannotBlock`: "Choose a younger vampire. The chosen
+ *  vampire cannot block this action." `chosenNoReactions`: "…and the
+ *  chosen vampire cannot play reaction cards during this action." */
+export type HandRestriction = "chosenYoungerCannotBlock" | "chosenNoReactions";
+
+/**
+ * A limit a hand card prints on its own plays (owner answer 7, December 7,
+ * 2026; docs/hand-play-design.md §9.5): ENFORCED, not refused. `scope` is
+ * "each action", "each turn" or "in a game". `per` is whose plays count:
+ * anyone's ("Only one Siphon can be played each turn"), the Methuselah's
+ * ("A Methuselah can play only 1 Retribution in a game", "You may play
+ * only one Patronage per turn") or the vampire's ("A vampire can play only
+ * one Forced March each turn"). `level` and `disciplines` are "at
+ * superior" and "at [val]": only plays of that line count, and only that
+ * line is limited.
+ */
+export interface HandLimit {
+  scope: "action" | "turn" | "game";
+  per: "table" | "seat" | "vampire";
+  level?: "basic" | "superior";
+  disciplines?: string[];
+}
+
+/**
+ * The printed data of a card played by hand on an Any card table
+ * (docs/hand-play-design.md §5, §9.1). It travels in the game's setup and
+ * then here, so the engine never reads the catalogue and a replay needs
+ * none. Plain data, public to every seat: it is the card's printed face.
+ */
+export interface HandCardDef {
+  name: string;
+  /** Printed card types, such as "Action" or "Action Modifier". */
+  types: string[];
+  /** Printed costs; 0 when the card prints none. */
+  poolCost: number;
+  bloodCost: number;
+  /** Each way to play it, one per Discipline line of the text: the codes
+   *  it needs, all of them ("[ani][obf]" needs both), at one level. A
+   *  card that needs no Discipline has one mode with none. `directed` is
+   *  the line's "Ⓓ": Govern the Unaligned's basic mode is directed and
+   *  its superior mode isn't. `bleed` is the line's "Ⓓ Bleed": an Action
+   *  mode played as a bleed at the prey, whose hand window opens before
+   *  the bleed's pool is burned (docs/hand-play-design.md §9.2). */
+  modes: Array<{
+    level: "basic" | "superior";
+    disciplines: string[];
+    directed: boolean;
+    bleed: boolean;
+    /** An action's starting stealth, from its printed "+N stealth action"
+     *  (p. 24: "Unless otherwise noted on the card, these actions are at 0
+     *  stealth"). Absent is 0. Since 0.12.35 (§9.4, owner answer 2). */
+    stealth?: number;
+    /** The timing printed on this mode's own line, beside the card's. */
+    timing?: HandTiming[];
+    /** "Ⓓ Bleed any Methuselah" / "Ⓓ Bleed your predator or prey": the
+     *  seats the bleed may aim at instead of the prey (§9.4 gap 3). */
+    bleedAt?: "any" | "predatorOrPrey";
+    /** An Action Modifier/Reaction line marked "[ACTION MODIFIER]" or
+     *  "[REACTION]": the one way that line is played. Absent is both. */
+    role?: "modifier" | "reaction";
+    /** Restrictions on an opponent the mode prints and a block bar
+     *  enforces (§9.5, answer 5). */
+    restrictions?: HandRestriction[];
+  }>;
+  /** Timing printed for the whole card, before its first Discipline line. */
+  timing?: HandTiming[];
+  /** A clan icon on a minion card is a requirement (p. 10). */
+  requiresClans: string[];
+  requiresSects: string[];
+  /** Named titles from a "Requires" sentence; `requiresTitled` is "a
+   *  titled vampire", any title. */
+  requiresTitles: string[];
+  requiresTitled: boolean;
+  /** "Requires a (ready) vampire": an ally may not play it. Optional, as
+   *  are the three below, so a def saved before step 3 still loads
+   *  (docs/hand-play-design.md §9, step 3). */
+  requiresVampire?: boolean;
+  /** "Requires a non-sterile vampire" (p. 42). */
+  requiresNonSterile?: boolean;
+  /** "…with capacity 7 or more" / "…above 7": the least capacity, inclusive. */
+  requiresCapacity?: number;
+  /** "…of capacity less than 3" / "…5 or less": the most, inclusive. */
+  requiresMaxCapacity?: number;
+  /** "Requires a Black Hand vampire": a trait, not a title [LSJ 20070322],
+   *  carried as a `blackHand` tag on the vampire's own crypt entry. */
+  requiresBlackHand?: boolean;
+  /** The limits it prints on its own plays (`HandLimit`). Since 0.12.36. */
+  limits?: HandLimit[];
+  text: string;
+  /** The card's KRCG scan, for the screen only: a hand card has no
+   *  registry entry to take it from. Absent on a def saved before step 3. */
+  image?: string;
+}
+
 export interface GameState {
   /** Clockwise table order; the prey of seats[i] is the next standing seat
    *  clockwise (p. 15). */
   seats: SeatState[];
+  /** An Any card table, where cards not built yet are played by hand, and
+   *  the printed data of each such card in the game. Absent on a Whole
+   *  cards only table. docs/hand-play-design.md §3, §9.1 */
+  handPlay?: { cards: Record<string, HandCardDef> };
   edge: SeatId | null;
   frames: Frame[];
   eventLog: GameEvent[];
