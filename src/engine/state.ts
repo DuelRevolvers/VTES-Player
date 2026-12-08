@@ -4913,6 +4913,9 @@ export type HandTool =
   | "torpor"
   | "burnMinion"
   | "burnCard"
+  // Step 6 (0.12.55): one life from a retainer in play, through
+  // `burnRetainerLife`, which burns it at 0 (p. 22).
+  | "life"
   | "move"
   | "look"
   | "show"
@@ -5294,6 +5297,22 @@ export interface HandCardDef {
   requiresTag?: "seraph" | "infernal";
   /** The limits it prints on its own plays (`HandLimit`). Since 0.12.36. */
   limits?: HandLimit[];
+  /** Step 6 (0.12.55), an Equipment or Retainer card: put on the acting
+   *  minion by an equip or employ action (pp. 20–22). `life` is a
+   *  retainer's printed "with N life" (p. 22), its blood counters in play;
+   *  `unique` its printed "Unique" (p. 17); `weapon` its printed weapon
+   *  line, whose `melee` and `gun` become the entry's tags, as a built
+   *  weapon's are. */
+  life?: number;
+  unique?: true;
+  weapon?: { melee?: true; gun?: true };
+  /** Step 6: the text a permanent prints past its header. While it is in
+   *  play its controller may open the hand window from it (`hand:use`),
+   *  as a hand vampire's ability does. Absent when it prints nothing. */
+  ability?: string;
+  /** Step 6: the action it grants the minion carrying it ("may … as a +1
+   *  stealth Ⓓ action"), played as a hand vampire's printed action is. */
+  action?: HandVampireDef["action"];
   text: string;
   /** The card's KRCG scan, for the screen only: a hand card has no
    *  registry entry to take it from. Absent on a def saved before step 3. */

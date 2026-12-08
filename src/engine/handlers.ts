@@ -1118,6 +1118,11 @@ export interface CardStrikeParams {
   /** Use this WEAPON instead of a hand strike, keeping the card's bonus
    *  (Anticipation: "hand strike OR use a melee weapon strike"). */
   useWeapon?: CardInstanceId;
+  /** A strike shaped by hand for a WEAPON played by hand (step 6,
+   *  docs/hand-play-design.md §9.8): the params are the strike as its
+   *  player shaped it, and it is a weapon strike made with this card for
+   *  every later question (`isGunStrike`, `meleeWeaponOf`, Kevlar Vest). */
+  weaponCard?: CardInstanceId;
   /** "Strike: … WITH FIRST STRIKE" (Quick Jab) — this strike resolves
    *  before a normal one (p. 33). docs/first-strike-design.md §1 */
   firstStrike?: boolean;

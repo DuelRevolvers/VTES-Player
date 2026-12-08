@@ -89,6 +89,10 @@ function cardTypeOf(def: HandCardDef): CardSpec["cardType"] {
     // Step 4 (0.12.37): a Combat card, played in the window its printed
     // shape names (`HandCardDef` modes' `combat`).
     if (t.has("Combat")) return "combat";
+    // Step 6 (0.12.55): put on the acting minion by an equip or employ
+    // action (pp. 20–22), through the built compilers.
+    if (t.has("Equipment")) return "equipment";
+    if (t.has("Retainer")) return "retainer";
   }
   // `handCardDef` refuses every other type line, so a def carrying one was
   // never dealt by the setup this engine was built from.
@@ -294,8 +298,22 @@ export function handSpecFor(def: HandCardDef): CardSpec {
     return v;
   };
   const modes: CardMode[] = [];
+  // A permanent (step 6): the equip or employ action is the built
+  // compiler's, and the card does nothing by itself once it is on its
+  // minion, so its modes carry no effects; a retainer's carry its life.
+  const permanent = cardType === "equipment" || cardType === "retainer";
   for (const m of def.modes) {
     const discs = m.disciplines.join("+") || "any";
+    if (permanent) {
+      modes.push({
+        level: m.level,
+        discipline: disciplineOf(m.disciplines),
+        ...(repeats ? { variant: variantOf(discs) } : {}),
+        ...(cardType === "retainer" && def.life !== undefined ? { retainerLife: def.life } : {}),
+        effects: [],
+      });
+      continue;
+    }
     // A card's timing applies to every line; a line's to itself (§9.4).
     const polling = polls(def.timing) || polls(m.timing);
     const asPlayed = cancelsAsPlayed(def.timing) || cancelsAsPlayed(m.timing);
@@ -414,6 +432,21 @@ export function handSpecFor(def: HandCardDef): CardSpec {
       : {}),
     ...(def.combatLimit ? { combatLimit: def.combatLimit } : {}),
     ...(def.keywords && def.keywords.length > 0 ? { keywords: [...def.keywords] } : {}),
+    // Step 6: "Unique" (p. 17), and what the entry is in play. A weapon
+    // carries the tags a built weapon's entry does, so every rule that asks
+    // "is this a weapon / a gun / melee" sees it.
+    ...(permanent && def.unique ? { unique: true } : {}),
+    ...(permanent
+      ? {
+          permanent: {
+            where: "bearer" as const,
+            statics: {},
+            tags: def.weapon
+              ? ["weapon", ...(def.weapon.melee ? ["melee"] : []), ...(def.weapon.gun ? ["gun"] : [])]
+              : [],
+          },
+        }
+      : {}),
     usable: cardType === "combat" ? [] : rulesOf(def.timing),
     modes,
   };
@@ -723,6 +756,9 @@ export function handToolOptions(frame: ChoiceFrame, state: GameState): LegalOpti
         opt(`counter:${p.card.id}:-1`, `-1 counter from ${name}`, tool("counter", p.card.id, -1));
       }
       opt(`burncard:${p.card.id}`, `burn ${name}`, tool("burnCard", p.card.id, null));
+      // A retainer's life (step 6): only down, as damage takes it; it burns
+      // at 0 through the engine's own path.
+      if (p.life !== undefined && p.life > 0) opt(`life:${p.card.id}:-1`, `-1 life from ${name}`, tool("life", p.card.id, -1));
     }
   }
 
@@ -875,7 +911,7 @@ const STRIKE_LABEL: Record<StrikeKind, string> = {
   ends: "combat ends",
   steal: "steal blood",
 };
-const COMBAT_PARAMS = ["combatant", "window", "mode", "variant", "disciplines", "strike", "sk", "sn", "sr", "sa", "sf"];
+const COMBAT_PARAMS = ["combatant", "window", "mode", "variant", "disciplines", "strike", "weapon", "sk", "sn", "sr", "sa", "sf"];
 
 function strikeOf(frame: ChoiceFrame): { kind: StrikeKind; n: number; ranged: boolean; agg: boolean; first: boolean } {
   const kind = (frame.params["sk"] ?? "hand") as StrikeKind;
@@ -943,7 +979,9 @@ function combatToolOptions(
       opt("strike:amount:+1", "+1 to the strike", tool("strike", "amount", 1));
       if (s.n > STRIKE_FLOOR[s.kind]) opt("strike:amount:-1", "-1 to the strike", tool("strike", "amount", -1));
     }
-    if (s.kind === "damage" || s.kind === "steal") {
+    // A melee weapon's strike is never ranged (p. 29).
+    const melee = m.attached.some((p) => p.card.id === frame.params["weapon"] && p.tags.includes("melee"));
+    if ((s.kind === "damage" || s.kind === "steal") && !melee) {
       opt("strike:ranged", s.ranged ? "the strike is not ranged" : "the strike is ranged", tool("strike", "ranged", s.ranged ? -1 : 1));
     }
     if (s.kind === "hand" || s.kind === "damage") {
@@ -1046,7 +1084,9 @@ function submitStrike(frame: ChoiceFrame, ops: EngineOps): void {
           : s.kind === "ends"
             ? { combatEnds: true, ...first }
             : { stealBlood: s.n, ...(s.ranged ? { ranged: true } : {}), ...first };
-  ops.chooseCardStrike(rebuiltPlay(frame, wc.m.id), params);
+  // A weapon played by hand strikes as that weapon (step 6).
+  const weapon = frame.params["weapon"];
+  ops.chooseCardStrike(rebuiltPlay(frame, wc.m.id), weapon !== undefined ? { ...params, weaponCard: weapon } : params);
 }
 
 /** The window's combat params after a strike tool: what the re-raised
@@ -1333,7 +1373,7 @@ export function applyHandTool(
       ? ops.state.seats.find((s) => s.id === target)?.ashHeap?.find((c) => c.id === p["card"])?.name
       : tool === "burnMinion" && target
         ? findMinion(ops.state, target)?.name
-        : tool === "burnCard" && target
+        : (tool === "burnCard" || tool === "life") && target
           ? inPlayEntryName(ops.state, target)
           : tool === "cancel"
             ? ops.state.frames.find((f): f is CardPlayFrame => f.kind === "cardPlay" && f.card.id === target)?.card
@@ -1463,6 +1503,9 @@ export function applyHandTool(
       return;
     case "burnCard":
       if (target) ops.burnPermanent(target);
+      return;
+    case "life":
+      if (target) ops.burnRetainerLife(target, 1);
       return;
     case "move":
       applyMove(choice, ops);
@@ -1657,90 +1700,139 @@ function handVampireHandler(def: HandVampireDef): CardHandler {
   });
   const vampireOf = (entry: PermanentInPlay, owner: { minion: string | null }, state: GameState): MinionState | null =>
     owner.minion !== null && owner.minion === entry.card.id ? findMinion(state, owner.minion) : null;
+  addHandUse(h, def.name, def.ability !== undefined, def.action, vampireOf, false);
+  return withHandWindow(h);
+}
+
+/**
+ * `hand:use` and a printed action, on whatever a hand card puts in play: a
+ * hand vampire's own entry (step 5) or a permanent on its minion (step 6).
+ * `holderOf` is the minion whose controller uses it, who takes the printed
+ * action, and whose combat the window's tools reach: the vampire itself,
+ * or the minion carrying the card. The option is `ability:<Name>:<entry
+ * id>:hand`, latched once per window by `useLatch`; a WEAPON carried into a
+ * combat also offers `ability:<Name>:<entry id>:strike` while its holder
+ * can still choose a strike, whose Done is that strike, made with the
+ * weapon (`weaponCard`). Choosing the strike is its own limit.
+ */
+function addHandUse(
+  h: CardHandler,
+  name: string,
+  hasAbility: boolean,
+  act: HandVampireDef["action"],
+  holderOf: (entry: PermanentInPlay, owner: { minion: string | null }, state: GameState) => MinionState | null,
+  weapon: boolean,
+): void {
   const ability = h.abilityOptions;
   const use = h.useAbility;
   h.abilityOptions = (entry, owner, ctx) => {
     const built = ability?.(entry, owner, ctx) ?? [];
-    const m = vampireOf(entry, owner, ctx.state);
-    if (!def.ability || !m || m.controller !== ctx.seat) return built;
+    const m = holderOf(entry, owner, ctx.state);
+    if (!m || m.controller !== ctx.seat) return built;
+    const out = [...built];
     const { key, used } = useLatch(ctx);
-    if (used.has(`${m.id}#${key}`)) return built;
-    return [
-      ...built,
-      {
-        id: `ability:${def.name}:${m.id}:hand`,
+    if (hasAbility && !used.has(`${entry.card.id}#${key}`)) {
+      out.push({
+        id: `ability:${name}:${entry.card.id}:hand`,
         kind: "useAbility",
-        label: `${m.name}: use its ability by hand`,
+        label: m.id === entry.card.id ? `${m.name}: use its ability by hand` : `${m.name}: use ${name} by hand`,
         source: entry.card.id,
         params: { hand: "1", latch: key },
-      },
-    ];
+      });
+    }
+    // The weapon's strike, while its holder is a combatant who has not
+    // chosen one (p. 30).
+    const cf = ctx.combat;
+    const side = cf ? (cf.acting === m.id ? "acting" : cf.opposing === m.id ? "opposing" : null) : null;
+    if (weapon && cf && side && cf.step === "chooseStrike" && cf.strikes[side] === null && !cf.endedPrematurely) {
+      out.push({
+        id: `ability:${name}:${entry.card.id}:strike`,
+        kind: "useAbility",
+        label: `${m.name}: strike with ${name} by hand`,
+        source: entry.card.id,
+        params: { hand: "1", strike: "1" },
+      });
+    }
+    return out;
   };
   h.useAbility = (entry, owner, choice, ops) => {
     if (choice.params["hand"] !== "1") {
       use?.(entry, owner, choice, ops);
       return;
     }
-    const m = findMinion(ops.state, entry.card.id);
+    const m = holderOf(entry, owner, ops.state);
     if (!m) return;
+    const strike = choice.params["strike"] === "1";
     ops.emit({
       type: "HandToolUsed",
       seat: m.controller,
-      card: def.name,
+      card: name,
       tool: "use",
-      target: m.id,
-      latch: choice.params["latch"] ?? "",
+      target: entry.card.id,
+      latch: strike ? "" : (choice.params["latch"] ?? ""),
     });
     raiseHandWindow(ops, {
       seat: m.controller,
-      cardName: def.name,
-      cardId: m.id,
+      cardName: name,
+      cardId: entry.card.id,
       actionId: innermostAction(ops.state)?.actionId ?? null,
-      combat: combatantParams(ops.state, m.id),
+      // In the polling step its holder is the voter, so "+1 vote" (Agate
+      // Talisman) has the votes tool, which asks only that it is ready.
+      ...(pollingOpen(ops.state) ? { voter: m.id } : {}),
+      combat: {
+        ...combatantParams(ops.state, m.id),
+        ...(strike ? { strike: "1", weapon: entry.card.id } : {}),
+      },
     });
   };
-  if (def.action) {
-    const act = def.action;
-    h.actionOptions = (entry, owner, ctx) => {
-      const m = vampireOf(entry, owner, ctx.state);
-      if (ctx.window !== "turn.minion" || !m || m.controller !== ctx.seat || !canAct(m)) return [];
-      // Per minion, per action, per copy (p. 20), as every granted action.
-      if ((entry.grantedActionUses ?? []).some((u) => u.minion === m.id && u.key === "hand")) return [];
-      // Its printed cost, paid on success, must be payable (p. 27).
-      if (m.blood < (act.cost?.blood ?? 0)) return [];
-      if ((ctx.state.seats.find((s) => s.id === ctx.seat)?.pool ?? 0) < (act.cost?.pool ?? 0)) return [];
-      const base = `act:${def.name}:${m.id}:hand:${m.id}`;
-      const at = (seat: SeatId | null): LegalOption => ({
-        id: seat === null ? base : `${base}:${seat}`,
-        kind: "useEntryAction",
-        label: `${m.name}: take its action by hand${seat === null ? "" : ` at ${seat}`}`,
-        source: entry.card.id,
-        minion: m.id,
-        params: { hand: "1", minion: m.id, ...(seat === null ? {} : { seat }) },
-      });
-      if (!act.directed) return [at(null)];
-      return ctx.state.seats.filter((s) => !s.ousted && s.id !== ctx.seat).map((s) => at(s.id));
-    };
-    h.useActionOption = (entry, _owner, choice, ops) => {
-      const minion = choice.params["minion"];
-      if (!minion) throw new Error(`${def.name}: no acting minion`);
-      ops.announceEntryAction(entry, minion, {
-        effect: { key: "hand" },
-        ...(act.stealth ? { stealth: act.stealth } : {}),
-        ...(act.cost ? { cost: act.cost } : {}),
-        ...(choice.params["seat"] ? { targetSeat: choice.params["seat"] } : {}),
-      });
-    };
-    h.resolveGrantedAction = (entry, af, ops) => {
-      raiseHandWindow(ops, {
-        seat: af.actingSeat,
-        cardName: def.name,
-        cardId: entry.card.id,
-        actionId: af.actionId,
-      });
-    };
-  }
-  return withHandWindow(h);
+  if (!act) return;
+  h.actionOptions = (entry, owner, ctx) => {
+    const m = holderOf(entry, owner, ctx.state);
+    if (ctx.window !== "turn.minion" || !m || m.controller !== ctx.seat || !canAct(m)) return [];
+    // Per minion, per action, per copy (p. 20), as every granted action.
+    if ((entry.grantedActionUses ?? []).some((u) => u.minion === m.id && u.key === "hand")) return [];
+    // Its printed cost, paid on success, must be payable (p. 27).
+    if (m.blood < (act.cost?.blood ?? 0)) return [];
+    if ((ctx.state.seats.find((s) => s.id === ctx.seat)?.pool ?? 0) < (act.cost?.pool ?? 0)) return [];
+    const base = `act:${name}:${entry.card.id}:hand:${m.id}`;
+    const at = (seat: SeatId | null): LegalOption => ({
+      id: seat === null ? base : `${base}:${seat}`,
+      kind: "useEntryAction",
+      label: `${m.name}: take ${m.id === entry.card.id ? "its" : `${name}'s`} action by hand${seat === null ? "" : ` at ${seat}`}`,
+      source: entry.card.id,
+      minion: m.id,
+      params: { hand: "1", minion: m.id, ...(seat === null ? {} : { seat }) },
+    });
+    if (!act.directed) return [at(null)];
+    return ctx.state.seats.filter((s) => !s.ousted && s.id !== ctx.seat).map((s) => at(s.id));
+  };
+  h.useActionOption = (entry, _owner, choice, ops) => {
+    const minion = choice.params["minion"];
+    if (!minion) throw new Error(`${name}: no acting minion`);
+    ops.announceEntryAction(entry, minion, {
+      effect: { key: "hand" },
+      ...(act.stealth ? { stealth: act.stealth } : {}),
+      ...(act.cost ? { cost: act.cost } : {}),
+      ...(choice.params["seat"] ? { targetSeat: choice.params["seat"] } : {}),
+    });
+  };
+  h.resolveGrantedAction = (entry, af, ops) => {
+    raiseHandWindow(ops, {
+      seat: af.actingSeat,
+      cardName: name,
+      cardId: entry.card.id,
+      actionId: af.actionId,
+    });
+  };
+}
+
+/** The minion a permanent played by hand sits on, and whose controller
+ *  uses it (step 6). Its holder may change hands with it; the card's own
+ *  controller is the minion's. */
+function bearerOf(entry: PermanentInPlay, owner: { minion: string | null }, state: GameState): MinionState | null {
+  if (owner.minion === null) return null;
+  const m = findMinion(state, owner.minion);
+  return m && m.id !== entry.card.id && m.attached.some((p) => p.card.id === entry.card.id) ? m : null;
 }
 
 // ---------------------------------------------------------------------------
@@ -1814,6 +1906,11 @@ export function registryFor(state: GameState, base: HandlerRegistry): HandlerReg
   const registry: HandlerRegistry = { ...base };
   for (const def of defs) {
     const h = withHandLimits(def, withHandWindow(compileSpec(handSpecFor(def))));
+    // A permanent (step 6): `hand:use`, its printed action and, for a
+    // weapon, its strike, from the minion carrying it.
+    if (def.types.length === 1 && (def.types[0] === "Equipment" || def.types[0] === "Retainer")) {
+      addHandUse(h, def.name, def.ability !== undefined, def.action, bearerOf, def.weapon !== undefined);
+    }
     backfillCentralQueries(h);
     handHandlers.add(h);
     registry[def.name] = h;

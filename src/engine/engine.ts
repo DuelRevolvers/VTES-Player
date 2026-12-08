@@ -6498,7 +6498,9 @@ export class VtesEngine implements EngineOps {
       }
     }
     cf.strikes[side] = {
-      source: "card",
+      // A weapon played by hand strikes as that weapon (step 6), by CARD.
+      source: strike.weaponCard ? "weapon" : "card",
+      ...(strike.weaponCard ? { weaponCard: strike.weaponCard } : {}),
       name: play.card.name,
       handBonus: strike.handBonus ?? 0,
       ...disciplines,

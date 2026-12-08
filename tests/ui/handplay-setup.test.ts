@@ -113,7 +113,7 @@ describe("handCardDef", () => {
       expect("refused" in v, name).toBe(true);
       return "refused" in v ? v.refused : "";
     };
-    expect(why("Agate Talisman")).toMatch(/Equipment cards can't be played by hand yet/);
+    expect(why("Abyssal Hunter")).toMatch(/Ally cards can't be played by hand yet/);
     // Its Seraph requirement is checked since 0.12.48; its timing is not.
     expect(why("Council of Seraphim")).toMatch(/timing can't be read yet/);
     expect(why("Angel of Berlin")).toMatch(/out-of-turn/);
@@ -234,9 +234,9 @@ describe("importDeck on an Any card table", () => {
   });
 
   it("NEGATIVE: a card that can't be played by hand is unknown, with the reason", () => {
-    const { deck, report } = importDeck(deckText(["1 Agate Talisman"]), "Alice", hand);
+    const { deck, report } = importDeck(deckText(["1 Abyssal Hunter"]), "Alice", hand);
     expect(deck).toBeNull();
-    expect(report.unknown[0]!.reason).toMatch(/^can't be played by hand: Equipment/);
+    expect(report.unknown[0]!.reason).toMatch(/^can't be played by hand: Ally/);
   });
 });
 

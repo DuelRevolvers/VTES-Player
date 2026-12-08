@@ -110,9 +110,15 @@ describe("reading a limit on the card's own plays", () => {
     ["Hive Mind", [{ scope: "turn", per: "table", level: "basic", disciplines: ["san"] }]],
     ["Patronage", [{ scope: "turn", per: "seat" }]],
     ["Siphon", [{ scope: "turn", per: "table" }]],
-    ["Retribution", [{ scope: "game", per: "seat" }]],
   ])("%s", (name, want) => {
     expect(limitsOf(name)).toEqual(want);
+  });
+
+  // Retribution is refused since 0.12.55 for its damage outside a strike;
+  // its limit sentence still reads the same.
+  it("Retribution's limit, read from its text", () => {
+    const text = catalog.cards.find((c) => c.name === "Retribution")!.text;
+    expect(readLimits("Retribution", text)).toEqual({ limits: [{ scope: "game", per: "seat" }] });
   });
 
   it("NEGATIVE: a card with no such sentence has no limits", () => {

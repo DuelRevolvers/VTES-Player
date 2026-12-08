@@ -144,7 +144,7 @@ ever `.click()`s a button already on screen. The menu's Profile button is
 now **Settings** (tabs Profile / Bots / Controls); the table's Settings
 dialog has General / Controls.
 
-**Green baseline: 397 test files, 4925 tests** (0.12.54), with `npm run typecheck`,
+**Green baseline: 398 test files, 4950 tests** (0.12.55), with `npm run typecheck`,
 `vite build` and `npm run simulate` all clean. If a fresh session sees
 fewer, something regressed.
 
@@ -341,7 +341,10 @@ step 4, combat cards (0.12.37, only 16 combat cards admitted), the
 BUILT (0.12.47–0.12.54: vote titles, Laibon on Any card tables,
 Infernal, Tremere slaves, the
 loosenings, the Red List and all 13 trophies; 1,222 of 1,449 dealt).
-Next: steps 6–7 as planned, then Meia Lua phases 5–8.** **Then (owner,
+Step 6 is UNDER WAY (§9.8): equipment and retainers BUILT 0.12.55 (23
+of 121 dealt; damage outside a strike is now refused, vampires 1,209
+dealt, one-shot library 223). Next: step 6's masters, events and
+self-placing cards, then step 7, then Meia Lua phases 5–8.** **Then (owner,
 2026-12-06): ALL of hand play — the §9.3 gaps, then steps 4–7 once the
 owner has reviewed §6 and §7 — then `meialua-ideas-design.md` phases
 5–8 (8.1–8.2 wait on KRCG's permission for the rulings text). The rest

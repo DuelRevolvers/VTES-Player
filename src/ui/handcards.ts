@@ -34,6 +34,10 @@ export const HAND_TYPES: ReadonlySet<string> = new Set([
   // (`readCombatCard`). Only on its own: a Combat card with a second type
   // is refused by the DUAL_OK check below.
   "Combat",
+  // Step 6 (0.12.55): put on the acting minion by an equip or employ
+  // action, and used by hand from there (`readPermanent`). Only on its own.
+  "Equipment",
+  "Retainer",
 ]);
 
 const TITLE_WORDS: Record<string, string> = {
@@ -320,7 +324,13 @@ const LOOSENING: ReadonlyArray<[RegExp, string]> = [
   [/hand size/i, "loosens"],
   [/(?:additional|extra|\+\d) master phase actions?/i, "loosens"],
   [/(?:additional|extra|\+\d) transfers?/i, "loosens"],
-  [/as (?:if|though) (?:he|she|it|they|this (?:vampire|minion)) (?:had|has|were)|(?:can|may) play [^.]*cards? requiring/i, "loosens"],
+  // "…as if he or she had the basic level" and "can play a card that
+  // requires" (Infernal Familiar) slipped past the first spelling; found
+  // by step 6 (0.12.55).
+  [
+    /as (?:if|though) (?:he or she|he|she|it|they|this (?:vampire|minion)) (?:had|has|were)|(?:can|may) play [^.]*cards? (?:requiring|that requires?)/i,
+    "loosens",
+  ],
   [/(?:even if|regardless of|ignor\w*)[^.]*requirement/i, "loosens"],
   [/(?:can|may) (?:attempt to )?block[^.]*(?:other Methuselahs?|any Methuselah|directed at (?:another|any))/i, "loosens"],
   [/even if (?:intercept|stealth) is not (?:yet )?needed/i, "loosens"],
@@ -449,6 +459,14 @@ const NO_TOOL: ReadonlyArray<[RegExp, string]> = [
   [
     /\breturn it to its owner's hand\b|\btake it back in(?:to)? your hand\b/i,
     "no move tool reaches the card an action was announced with",
+  ],
+  // Found by step 6 (0.12.55): damage is not a window tool (§9.5 fault 3:
+  // a strike's damage enters only through `pushPendingDamage`), so a card
+  // that inflicts it outside a strike was dealt with an effect nothing
+  // applies — 9 library cards and 13 vampires until then.
+  [
+    /\b(?:inflicts?|takes?|deals?) (?:\d+|X|an?|one|two|three)R? (?:additional |unpreventable |aggravated |non-aggravated )*damage\b/i,
+    "damage outside a strike has no tool yet",
   ],
 ];
 
@@ -1162,6 +1180,217 @@ export function handVampireDef(card: CatalogCard): HandVampireVerdict {
   };
 }
 
+// ---------------------------------------------------------------------------
+// Equipment and retainers (docs/hand-play-design.md §9.8, step 6)
+// ---------------------------------------------------------------------------
+
+/** A sentence of a permanent's header: what it is, not what it does.
+ *  "Unique melee weapon.", "Weapon: gun.", "Vehicle.", "Ghoul with 2 life.",
+ *  "Gargoyle creature with 2 life.", "1 strength.", "Requires a Laibon." */
+const HEADER_SENTENCE =
+  /^(?:Unique\.|Equipment\.|Electronic\.|Vehicle\.|Haven\.|Gun\.|Weapon: gun\.|\d+ strength\.|Requires [^.]*\.|(?:Unique )?(?:[A-Za-z-]+ ){0,3}(?:equipment|weapon|vehicle|haven|fragment)\.|(?:Unique )?(?:[A-Za-z'-]+ ){0,3}with \d+ life\.)$/i;
+
+/** Where the equip action puts a card that is not the actor ("Put this
+ *  equipment on any minion", "Put the Swarm on any ready minion"): the
+ *  built `employOnAnyMinion`, which needs a target the def doesn't carry. */
+const PUT_ON_ANOTHER = /\b[Pp]ut (?:this (?:equipment|retainer|card)|the [\w'-]+|[A-Z][\w'-]+) on (?:any|a|another)\b/;
+
+/** A weapon's strike sentence the strike tool can shape: strength (+N),
+ *  N damage (ranged), aggravated, or a hand strike at +N, with the riders
+ *  the combat tools add. */
+const WEAPON_STRIKE_OK =
+  /^(?:Strike: )?(?:hand strike at \+\d+ damage|[Ss]trength(?:\+\d+)? (?:aggravated )?damage|\d+R? (?:aggravated )?damage)(?: each strike| as a strike)?(?:,? only usable at (?:close|long) range)?(?:,? with (?:1|an|one) optional (?:maneuver|press)(?: each (?:combat|round))?)?\.$/;
+/** A sentence that IS a weapon's strike. */
+const WEAPON_STRIKE_SENTENCE = /\b[Ss]trike:|\b(?:each strike|as a strike)\b/;
+
+/**
+ * What a permanent prints that the engine applies by itself, or that no
+ * tool or move path reaches, so the table can't honour it from play (owner
+ * answer 5; §9.4 gap 4). Found by reading every equipment card and
+ * retainer the step 6 reader first dealt.
+ */
+const PERMANENT_REFUSED: ReadonlyArray<[RegExp, string]> = [
+  [/\bimmune to\b/i, "an immunity is one the engine would have to apply by itself"],
+  [/\binstead\b/i, "a replacement is one the engine would have to apply by itself"],
+  [
+    /\bcosts? [^.]*\b(?:additional|fewer|less|more|twice|[+-]\d+) (?:blood|pool)\b|\bhalf as much\b/i,
+    "a change to what a card costs is one the engine charges by itself",
+  ],
+  [/[+-]\d+ capacity\b|\bgains? \d+ capacity\b/i, "a capacity change can't be played by hand"],
+  [/\blevels? of (?:the chosen|a) Discipline\b|\badditional level of\b|\bconsidered to have\b/i, "a Discipline grant can't be played by hand"],
+  [/\bconsidered (?:a |an )?(?:Camarilla|Sabbat|Anarch|Independent|Laibon)\b/, "sect changes are out of scope"],
+  [
+    /\bout of play\b|\bas if from (?:your|his or her|their) hand\b|\bput (?:that card|it|them|those cards|the card) on this\b/i,
+    "no move tool puts a card on a card in play yet",
+  ],
+  [
+    /\bshuffle (?:this|the) [^.]*\binto [^.]*\blibrary\b|\bback into (?:his|her|its|their|your|his or her) (?:owner's )?library\b/i,
+    "no move tool returns a card in play to a library yet",
+  ],
+  [/\bremove (?:this|that) [^.]*\bfrom the game\b/i, "removing a minion in play from the game can't be played by hand yet"],
+  [/\bdo(?:es)?(?:n't| not) unlock as normal\b/i, "the engine unlocks a minion by itself, so the table can't stop it"],
+  [/\b(?:is|are) transferred to\b/i, "no tool moves a card in play from one minion to another yet"],
+  [/\bcancel\b/i, "a cancel from a card in play can't be played by hand yet"],
+  [/\bto heal\b/i, "healing is applied by the engine by itself"],
+];
+
+type HandRequirements = Pick<
+  HandCardDef,
+  | "requiresClans"
+  | "requiresSects"
+  | "requiresTitles"
+  | "requiresTitled"
+  | "requiresVampire"
+  | "requiresNonSterile"
+  | "requiresCapacity"
+  | "requiresMaxCapacity"
+  | "requiresBlackHand"
+  | "requiresTag"
+>;
+
+/**
+ * An Equipment or Retainer card played by hand (step 6). The engine plays
+ * its outside: the equip or employ action (pp. 20–22: undirected, +1
+ * stealth, by a ready unlocked minion that then carries it), its cost and
+ * requirements, "Unique" (p. 17), a retainer's life, and a weapon's tags.
+ * The rest of its text is used by hand from play (`hand:use`), and an
+ * action it prints is its carrier's to take (`action`), read as a hand
+ * vampire's is. Refused, with the sentence: a card that is a location in
+ * play, one put on a minion other than the actor, an equipment card's
+ * Discipline line, a retainer whose life can't be read, a strike no strike
+ * tool shapes, and every clause the vampire reader refuses (owner answer 5).
+ */
+function readPermanent(card: CatalogCard, reqs: HandRequirements): HandVerdict {
+  const text = card.text;
+  const equipment = card.types[0] === "Equipment";
+  if (/\brepresents a location\b|\bdoes not count as equipment\b/i.test(text)) {
+    return { refused: "an equipment card that is a location in play can't be played by hand yet" };
+  }
+  const put = PUT_ON_ANOTHER.exec(text);
+  if (put) return { refused: `a card put on a minion other than the acting one can't be played by hand yet: "${put[0]}"` };
+  if (equipment && card.disciplines.length > 0) {
+    return { refused: "an equipment card that requires a Discipline can't be played by hand yet" };
+  }
+  const lines = text.split("\n");
+  // The header: the leading sentences of the first line that say what the
+  // card is. Everything after them is its ability.
+  const first = sentencesOf(lines[0] ?? "");
+  let h = 0;
+  while (h < first.length && HEADER_SENTENCE.test(first[h]!)) h++;
+  const header = first.slice(0, h).join(" ");
+  const rest = [first.slice(h).join(" "), ...lines.slice(1)].filter((l) => l.trim() !== "");
+
+  const unique = /\bUnique\b/.test(header);
+  const weapon = /\bweapon\b/i.test(header) || /^Gun\.$/m.test(header)
+    ? {
+        ...(/\bmelee weapon\b/i.test(header) ? { melee: true as const } : {}),
+        ...(/\bgun\b/i.test(header) ? { gun: true as const } : {}),
+      }
+    : undefined;
+  let life: number | undefined;
+  if (!equipment) {
+    const l = /\bwith (\d+) life\b/.exec(header);
+    if (!l) return { refused: "its life can't be read" };
+    life = Number(l[1]);
+  }
+
+  // A retainer's version is chosen as it is employed (p. 22): one mode per
+  // Discipline line. Its ability is the whole text past the header, icons
+  // and all, for the table to read.
+  const modes: HandCardDef["modes"] = [];
+  const body: string[] = [];
+  for (const line of rest) {
+    const m = ICONS.exec(line);
+    if (!m) {
+      body.push(line);
+      continue;
+    }
+    const codes = [...m[1]!.matchAll(/\[([a-zA-Z]{3})\]/g)].map((x) => x[1]!);
+    const superior = codes.every((c) => c === c.toUpperCase());
+    const basic = codes.every((c) => c === c.toLowerCase());
+    if (!superior && !basic) return { refused: "a mode that mixes basic and superior can't be read" };
+    // "[NEC] As above, but Masquer has 2 life": one life per def.
+    if (/\bhas \d+ life\b/.test(line)) return { refused: "a retainer whose life differs by version can't be played by hand yet" };
+    modes.push({ level: superior ? "superior" : "basic", disciplines: codes.map((c) => c.toLowerCase()), directed: false, bleed: false });
+    body.push(line.slice(m[0].length));
+  }
+  if (modes.length === 0) {
+    if (card.disciplines.length > 0) return { refused: "its Disciplines can't be read from its text" };
+    modes.push({ level: "basic", disciplines: [], directed: false, bleed: false });
+  }
+  const ability = body.join(" ").replace(/\s+/g, " ").trim();
+
+  // The weapon's strike: one the strike tool shapes, or refused.
+  for (const s of sentencesOf(ability)) {
+    if (!WEAPON_STRIKE_SENTENCE.test(s)) continue;
+    if (!weapon) return { refused: `a strike from a card that is not a weapon can't be played by hand yet: "${s}"` };
+    if (!WEAPON_STRIKE_OK.test(s)) return { refused: `a weapon strike no strike tool shapes yet: "${s}"` };
+  }
+
+  // The action it grants its carrier, as a hand vampire's is read.
+  let action: HandCardDef["action"];
+  const actions = [...ability.matchAll(VAMPIRE_ACTION)];
+  if (actions.length > 1) return { refused: "a card that prints two actions can't be played by hand yet" };
+  if (actions.length === 1) {
+    const sentence = ability.split(/(?<=\.)\s+/).find((x) => x.includes(actions[0]![0])) ?? "";
+    const kind = VAMPIRE_ACTION_KIND.exec(sentence);
+    if (kind) return { refused: `its ${kind[0]} action is played as a plain action by hand, so its kind can't be kept yet` };
+    const stealth = actions[0]![1] !== undefined ? Number(actions[0]![1]) : 0;
+    const cost = ACTION_COST.exec(sentence);
+    action = {
+      directed: actions[0]![2] !== undefined,
+      ...(stealth > 0 ? { stealth } : {}),
+      ...(cost ? { cost: { [cost[2]!]: Number(cost[1]) } as { pool?: number; blood?: number } } : {}),
+    };
+  }
+
+  // Loosenings, unenforced restrictions on an opponent, rules the engine
+  // applies by itself, and effects no tool applies: the vampire reader's
+  // own lists (owner answer 5).
+  let scan = ability;
+  for (const re of NOT_LOOSENING) scan = scan.replace(re, " ");
+  for (const s of scan.split(/(?<=\.)\s+/)) {
+    const hit = LOOSENING.find(([re]) => re.test(s));
+    if (hit) {
+      return {
+        refused:
+          hit[1] === "restricts"
+            ? `it restricts an opponent in a way no block bar enforces yet: "${s.trim()}"`
+            : `it loosens a rule in a way the engine can't apply to a hand card yet: "${s.trim()}"`,
+      };
+    }
+    if (VAMPIRE_FORCED.some((re) => re.test(s))) {
+      return { refused: `it changes a rule the engine applies by itself, so the table can't honour it yet: "${s.trim()}"` };
+    }
+    if (restrictsAnother(s, card.name)) {
+      return { refused: `it restricts an opponent in a way no block bar enforces yet: "${s.trim()}"` };
+    }
+  }
+  const effects = actions.length === 1 ? ability.replace(actions[0]![0], " ") : ability;
+  for (const [re, why] of [...NO_TOOL, ...PERMANENT_REFUSED]) {
+    const hit = re.exec(effects);
+    if (hit) return { refused: `${why}: "${hit[0].trim()}"` };
+  }
+
+  return {
+    def: {
+      name: card.name,
+      types: [...card.types],
+      poolCost: card.poolCost ?? 0,
+      bloodCost: card.bloodCost ?? 0,
+      modes,
+      ...reqs,
+      ...(life !== undefined ? { life } : {}),
+      ...(unique ? { unique: true as const } : {}),
+      ...(weapon ? { weapon } : {}),
+      ...(ability !== "" ? { ability } : {}),
+      ...(action ? { action } : {}),
+      text,
+      ...(card.image ? { image: card.image } : {}),
+    },
+  };
+}
+
 export function handCardDef(card: CatalogCard): HandVerdict {
   if (card.kind !== "library") {
     return { refused: "a vampire is read by handVampireDef" };
@@ -1185,6 +1414,9 @@ export function handCardDef(card: CatalogCard): HandVerdict {
     return { refused: "imbued cards are out of scope" };
   }
   const text = card.text;
+  // Equipment and retainers stay in play by their type (step 6), so the
+  // "stays in play" refusals below are not theirs.
+  const permanent = types.length === 1 && (types[0] === "Equipment" || types[0] === "Retainer");
   if (/out-of-turn/i.test(text)) return { refused: "out-of-turn masters can't be played by hand" };
   // "Master: unique location.", "Unique location.", "Master. Trophy." and
   // the like stay in play; only a plain master or a trifle is one-shot.
@@ -1198,7 +1430,7 @@ export function handCardDef(card: CatalogCard): HandVerdict {
       return { refused: `${kinds.join(" ")} masters stay in play and can't be played by hand yet` };
     }
   }
-  if (STAYS_IN_PLAY.some((re) => re.test(text))) {
+  if (!permanent && STAYS_IN_PLAY.some((re) => re.test(text))) {
     return { refused: "cards that stay in play can't be played by hand yet" };
   }
   if (card.rawCost !== null && /X/.test(card.rawCost)) {
@@ -1283,6 +1515,22 @@ export function handCardDef(card: CatalogCard): HandVerdict {
     }
   }
 
+  // Step 6: an equipment card or a retainer, read by its own reader with
+  // the requirements read above.
+  if (permanent) {
+    return readPermanent(card, {
+      requiresClans: [...card.requiresClans],
+      requiresSects: [...card.requiresSects],
+      requiresTitles: [...requiresTitles],
+      requiresTitled,
+      ...(requiresVampire ? { requiresVampire } : {}),
+      ...(requiresNonSterile ? { requiresNonSterile } : {}),
+      ...(requiresCapacity !== undefined ? { requiresCapacity } : {}),
+      ...(requiresMaxCapacity !== undefined ? { requiresMaxCapacity } : {}),
+      ...(requiresBlackHand ? { requiresBlackHand } : {}),
+      ...(requiresTag ? { requiresTag } : {}),
+    });
+  }
   // A card that names itself to be burned is in play to be burned
   // (Nosferatu Hosting's "may burn Nosferatu Hosting as a Ⓓ action").
   if (new RegExp(`\\bburn ${card.name.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}\\b`, "i").test(text)) {

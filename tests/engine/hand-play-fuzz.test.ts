@@ -124,6 +124,18 @@ const HAND_DEFS: HandCardDef[] = [
     { directed: true, stealth: 1, rush: { targets: "minion", othersOnly: true, riders: { maneuver: 1 } } },
     { level: "superior", disciplines: ["pre"], directed: true, rush: { targets: "vampire", youngerOnly: true } },
   ]),
+  // 0.12.55 (step 6): equipment with an action, a weapon, and a retainer
+  // with two versions, each used from play by `hand:use`.
+  def("Fuzz Gear", ["Equipment"], [{}], {
+    poolCost: 1,
+    ability: "The minion with this equipment gets +1 stealth.",
+    action: { directed: true, stealth: 1 },
+  }),
+  def("Fuzz Gun", ["Equipment"], [{}], { unique: true, weapon: { gun: true }, ability: "Strike: 2R damage." }),
+  def("Fuzz Ghoul", ["Retainer"], [{ disciplines: ["dom"] }, { level: "superior", disciplines: ["dom"] }], {
+    life: 2,
+    ability: "The employer gets +1 intercept.",
+  }),
 ];
 
 /** The type each def stands for, for the coverage check. */
@@ -160,6 +172,9 @@ const KIND: Record<string, string> = {
   "Fuzz Maneuver": "combat",
   "Fuzz Press": "combat",
   "Fuzz Rush": "rush",
+  "Fuzz Gear": "permanent",
+  "Fuzz Gun": "permanent",
+  "Fuzz Ghoul": "permanent",
 };
 
 const BUILT = [
@@ -350,6 +365,8 @@ function toolFollowedBy(used: Extract<GameEvent, { type: "HandToolUsed" }>, rest
       return later((e) => e.type === "MinionBurned" && e.minion === used.target);
     case "burnCard":
       return later((e) => e.type === "PermanentBurned" && e.cardId === used.target);
+    case "life":
+      return next.type === "RetainerLifeBurned" && next.cardId === used.target && next.amount === 1;
     case "look":
     case "show":
       return next.type === "CardsRevealed";
@@ -538,8 +555,13 @@ function playHandFuzzGame(seed: number, cov: Coverage): void {
         toolUses.delete(window);
       }
     } else {
-      const handPlays = dp.options.filter((o) => o.kind === "playCard" && handNames.has(o.name));
-      if (handPlays.length > 0 && pick(3) === 0) {
+      const offered = dp.options.filter((o) => o.kind === "playCard" && handNames.has(o.name));
+      // A card no seed has played yet comes first, as an unused tool family
+      // does above: the polling cards fell out of the coverage when step 6's
+      // permanents shifted the walk (0.12.55).
+      const fresh = offered.filter((o) => o.kind === "playCard" && !cov.played.has(o.name));
+      const handPlays = fresh.length > 0 ? fresh : offered;
+      if (handPlays.length > 0 && (fresh.length > 0 || pick(3) === 0)) {
         const o = handPlays[pick(handPlays.length)]!;
         choice = o.id;
         if (o.kind === "playCard") cov.played.add(o.name);
@@ -623,8 +645,12 @@ describe("random-playout fuzzing of an Any card table (seeded)", () => {
   it("the seeds between them played every type and used the tools", () => {
     const kinds = new Set([...cov.played].map((n) => KIND[n]));
     expect([...kinds].sort()).toEqual(
-      ["action", "after", "asPlayed", "bleed", "combat", "directed", "limited", "master", "modifier", "modifierOrReaction", "political", "polling", "reaction", "rush", "timed", "trifle"],
+      ["action", "after", "asPlayed", "bleed", "combat", "directed", "limited", "master", "modifier", "modifierOrReaction", "permanent", "political", "polling", "reaction", "rush", "timed", "trifle"],
     );
+    // Step 6 (0.12.55): each permanent went into play, was used from there,
+    // and a retainer's life went through `burnRetainerLife`.
+    for (const n of ["Fuzz Gear", "Fuzz Gun", "Fuzz Ghoul"]) expect(cov.played.has(n), n).toBe(true);
+    for (const t of ["use", "life"]) expect(cov.tools.get(t) ?? 0, t).toBeGreaterThan(0);
     // §9.5 step 4: a combat card in every step a shape names, and each
     // combat tool used, so the strike and the credits went through their
     // ops in a real game and not only in a scenario.

@@ -2192,6 +2192,94 @@ Each through a static a built card already uses:
   which logs `CardPlayed`, as Antonio does. No built card reacts to that
   play from the unlock phase, so nothing differs on the table today.
 
+### 9.8 Step 6: permanents by hand (December 7, 2026)
+
+§9.5's step 6, as built. It splits into versions by card family:
+
+| Version | Family |
+| --- | --- |
+| 0.12.55 | Equipment and retainers (built, below) |
+| next | Masters that stay in play: locations and other kinds |
+| next | Events |
+| next | One-shot cards that put themselves in play (step 3's "stays in play" refusals) |
+
+#### BUILT 0.12.55: equipment and retainers
+
+**What the engine plays.** A hand Equipment or Retainer card compiles
+through the built `compileEquipment` and `compileRetainer`, so the engine
+enforces its outside as it does a built card's:
+
+- The equip or employ action: undirected at +1 stealth, by a ready
+  unlocked minion in the minion phase, which then carries the card
+  (pp. 20–22). The cost is paid on success.
+- Requirements, read as for any hand card. "Unique" is the built
+  `unique` (p. 17).
+- A retainer's life, from its header ("Ghoul with 2 life"), is its
+  `life` in play (p. 22).
+- A weapon's header gives its entry the tags a built weapon carries:
+  `weapon`, plus `melee` or `gun`. So every rule that asks "is this a
+  weapon / gun / melee weapon" sees it.
+
+**What its player does.** The rest of the text is used from play:
+
+- `ability:<Name>:<card>:hand` opens the hand window for the controller
+  of the minion carrying it. It's latched once per window (§2), as a hand
+  vampire's ability is. `addHandUse` now serves both.
+- In the polling step, the window's voter is the carrier, so "+1 vote"
+  (Agate Talisman) has the votes tool.
+- A printed action ("may burn a location as a Ⓓ action") is the
+  carrier's: `act:<Name>:<card>:hand:<minion>`, read and played as a hand
+  vampire's printed action.
+- A weapon offers `ability:<Name>:<card>:strike` while its carrier can
+  still choose a strike (p. 30). The window shapes the strike with the
+  step 4 tools. Done hands it to `chooseCardStrike` with the new
+  `weaponCard`, so it's a weapon strike made with that card for every
+  later question (`isGunStrike`, `meleeWeaponOf`). A melee weapon's strike
+  can't be made ranged (p. 29).
+- A new tool, `life:<card>:-1`, takes one life from a retainer in play
+  through `burnRetainerLife`, which burns it at 0.
+
+**What is refused**, each with the sentence (owner answer 5, §9.4
+gap 4):
+
+- Equipment that's a location in play.
+- A card put on a minion other than the actor (Bloodstone, Swarm).
+- Equipment with a Discipline line.
+- A retainer whose life differs by version (Masquer).
+- A weapon strike no strike tool shapes.
+- Two printed actions, or one of another kind (bleed, enter combat).
+- Every clause the vampire reader refuses.
+- `PERMANENT_REFUSED`, found by reading every card the reader first
+  dealt: an immunity, an "instead" replacement, a cost change, a
+  capacity change, a Discipline grant in other words, "is considered a
+  Camarilla vampire", a card put "out of play" on the card, a return to
+  the library, removing a minion from the game, "does not unlock as
+  normal", a card transferred to another minion, a cancel, and healing.
+
+Of the 121 unbuilt Equipment and Retainer cards, 23 are dealt.
+
+**Defects found:**
+
+1. **Damage outside a strike had no tool, and 22 dealt cards printed
+   it.** §9.5 fault 3 says damage isn't a window tool. But no reader
+   refused it, so 9 library cards (Shattering, Edged Illusion,
+   Retribution and others) and 13 vampires (Nostoket, Lazarus and others)
+   were dealt with an effect nothing applies. They are refused now, in
+   all three readers. Dealt totals: library one-shot cards 232 → 223,
+   vampires 1,222 → 1,209.
+2. **The loosening list missed "as if he or she had"** and "can play a
+   card that requires" (Infernal Familiar). Both are matched now; no
+   dealt card changed.
+3. **The hand fuzz's coverage depended on the walk.** Adding the
+   permanents shifted it, and the polling cards stopped being played on
+   the ten standing seeds. The walker now plays a hand card no seed has
+   played yet first, as it already did for tool families.
+
+**Known limit.** A built card that says "use a melee weapon strike"
+(Anticipation) builds its strike from the weapon's `weaponStrike`
+profile. A hand weapon has none, so that strike is a plain
+strength-based one. The weapon's own `strike` option is unaffected.
+
 ### The play count
 
 Each browser counts which unbuilt cards were played by hand at its
