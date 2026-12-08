@@ -5313,6 +5313,18 @@ export interface HandCardDef {
   /** Step 6: the action it grants the minion carrying it ("may … as a +1
    *  stealth Ⓓ action"), played as a hand vampire's printed action is. */
   action?: HandVampireDef["action"];
+  /** Step 6: "A minion can have only one vehicle", "A vampire can have
+   *  only one archetype": the built `exclusiveKey` (0.12.56). */
+  exclusive?: string;
+  /** Step 6 (0.12.56), a Master card that stays in play: its kind's tags
+   *  ("location", "huntingGround", "archetype", "investment"), and where
+   *  it goes. With no `attach` it goes into its controller's region; with
+   *  one, on a vampire or minion chosen as it is played, the built master
+   *  `attach` (p. 17). */
+  staysInPlay?: {
+    tags: string[];
+    attach?: { scope: "own" | "any"; kind?: "vampire"; readyOnly?: true };
+  };
   text: string;
   /** The card's KRCG scan, for the screen only: a hand card has no
    *  registry entry to take it from. Absent on a def saved before step 3. */

@@ -460,9 +460,17 @@ describe("the reader, on the real cards", () => {
   };
 
   it("admits the pattern A cards", () => {
-    for (const n of ["Faerie Wards", "Truth in Ink", "Mole's Tunneling", "Psychomachia", "The Kiss of Ra", "Mental Maze", "Phantom Speaker", "Circumspect Revelation"]) {
+    for (const n of ["Truth in Ink", "Mole's Tunneling", "The Kiss of Ra", "Mental Maze", "Phantom Speaker", "Circumspect Revelation"]) {
       expect(read(n).name).toBe(n);
     }
+  });
+
+  it("NEGATIVE: Faerie Wards is refused since 0.12.56 for its superior line's 'does not unlock as normal'", () => {
+    const v = handCardDef(index.byName.get("faerie wards")!);
+    expect("refused" in v ? v.refused : "dealt").toMatch(/unlocks a minion by itself/);
+    // And Psychomachia for "takes 1 unpreventable environmental damage".
+    const p = handCardDef(index.byName.get("psychomachia")!);
+    expect("refused" in p ? p.refused : "dealt").toMatch(/damage outside a strike/);
   });
 
   it("puts a line's condition on that line only (Phantom Speaker's [mel] bar)", () => {

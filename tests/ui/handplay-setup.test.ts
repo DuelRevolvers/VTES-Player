@@ -117,7 +117,9 @@ describe("handCardDef", () => {
     // Its Seraph requirement is checked since 0.12.48; its timing is not.
     expect(why("Council of Seraphim")).toMatch(/timing can't be read yet/);
     expect(why("Angel of Berlin")).toMatch(/out-of-turn/);
-    expect(why("Al's Army Apparatus")).toMatch(/unique location masters stay in play/);
+    // Masters that stay in play are read since 0.12.56; a location's combat
+    // clause has no combatant to give the tools.
+    expect(why("Police Department")).toMatch(/combat tools need a combatant/);
     // Two types: only Action Modifier/Reaction has a compiler that splits it.
     expect(why("Consume the Dead")).toMatch(/Action\/Reaction cards can't be played by hand yet/);
     // Laibon is a sect since 0.12.47 (§9.7); its Aye count is not checked.
@@ -133,10 +135,11 @@ describe("handCardDef", () => {
     expect(why("Anathema")).toBe("cards that stay in play can't be played by hand yet");
     // "…put this card into play" on a political action.
     expect(why("Fanfare for Elysium")).toBe("cards that stay in play can't be played by hand yet");
-    // The master header names the kind. (The trophies that pinned this were
-    // built in 0.12.52.)
-    expect(why("Tower of London")).toBe("unique location masters stay in play and can't be played by hand yet");
-    expect(why("Hackerspace")).toBe("location masters stay in play and can't be played by hand yet");
+    // The master header names the kind. Since 0.12.56 a location is read
+    // by `readMaster` (Tower of London is dealt), so what still waits is a
+    // kind with rules of its own, or a placement the engine doesn't make.
+    expect(why("Abombwe")).toBe("discipline masters have rules of their own, so they can't be played by hand yet");
+    expect(why("Hackerspace")).toMatch(/^a master placed this way can't be played by hand yet: "This card comes into play with/);
   });
 
   it("reads a capacity requirement as a bound on a vampire", () => {

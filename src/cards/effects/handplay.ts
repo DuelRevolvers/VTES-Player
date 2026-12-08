@@ -301,7 +301,10 @@ export function handSpecFor(def: HandCardDef): CardSpec {
   // A permanent (step 6): the equip or employ action is the built
   // compiler's, and the card does nothing by itself once it is on its
   // minion, so its modes carry no effects; a retainer's carry its life.
-  const permanent = cardType === "equipment" || cardType === "retainer";
+  // A master that stays in play (0.12.56) is one too: the built master
+  // path puts it in its controller's region or on the vampire chosen.
+  const stays = cardType === "master" ? def.staysInPlay : undefined;
+  const permanent = cardType === "equipment" || cardType === "retainer" || stays !== undefined;
   for (const m of def.modes) {
     const discs = m.disciplines.join("+") || "any";
     if (permanent) {
@@ -439,11 +442,25 @@ export function handSpecFor(def: HandCardDef): CardSpec {
     ...(permanent
       ? {
           permanent: {
-            where: "bearer" as const,
+            where: stays && !stays.attach ? ("seat" as const) : ("bearer" as const),
             statics: {},
-            tags: def.weapon
-              ? ["weapon", ...(def.weapon.melee ? ["melee"] : []), ...(def.weapon.gun ? ["gun"] : [])]
-              : [],
+            tags: stays
+              ? [...stays.tags]
+              : def.weapon
+                ? ["weapon", ...(def.weapon.melee ? ["melee"] : []), ...(def.weapon.gun ? ["gun"] : [])]
+                : [],
+            ...(stays?.attach
+              ? {
+                  attach: {
+                    scope: stays.attach.scope,
+                    ...(stays.attach.kind ? { kind: stays.attach.kind } : {}),
+                    ...(stays.attach.readyOnly ? { readyOnly: true } : {}),
+                  },
+                }
+              : {}),
+            // "Only one vehicle / archetype / Secret Passage" (p. 17's
+            // built rule for a second copy on one minion).
+            ...(def.exclusive ? { exclusiveKey: def.exclusive } : {}),
           },
         }
       : {}),
@@ -1698,8 +1715,8 @@ function handVampireHandler(def: HandVampireDef): CardHandler {
     usable: [],
     modes: [],
   });
-  const vampireOf = (entry: PermanentInPlay, owner: { minion: string | null }, state: GameState): MinionState | null =>
-    owner.minion !== null && owner.minion === entry.card.id ? findMinion(state, owner.minion) : null;
+  const vampireOf = (entry: PermanentInPlay, owner: { minion: string | null }, state: GameState): Holder | null =>
+    holding(owner.minion !== null && owner.minion === entry.card.id ? findMinion(state, owner.minion) : null);
   addHandUse(h, def.name, def.ability !== undefined, def.action, vampireOf, false);
   return withHandWindow(h);
 }
@@ -1720,26 +1737,32 @@ function addHandUse(
   name: string,
   hasAbility: boolean,
   act: HandVampireDef["action"],
-  holderOf: (entry: PermanentInPlay, owner: { minion: string | null }, state: GameState) => MinionState | null,
+  holderOf: (entry: PermanentInPlay, owner: { seat: SeatId; minion: string | null }, state: GameState) => Holder | null,
   weapon: boolean,
 ): void {
   const ability = h.abilityOptions;
   const use = h.useAbility;
   h.abilityOptions = (entry, owner, ctx) => {
     const built = ability?.(entry, owner, ctx) ?? [];
-    const m = holderOf(entry, owner, ctx.state);
-    if (!m || m.controller !== ctx.seat) return built;
+    const hd = holderOf(entry, owner, ctx.state);
+    if (!hd || hd.seat !== ctx.seat) return built;
+    const m = hd.minion;
     const out = [...built];
     const { key, used } = useLatch(ctx);
     if (hasAbility && !used.has(`${entry.card.id}#${key}`)) {
       out.push({
         id: `ability:${name}:${entry.card.id}:hand`,
         kind: "useAbility",
-        label: m.id === entry.card.id ? `${m.name}: use its ability by hand` : `${m.name}: use ${name} by hand`,
+        label: !m
+          ? `${name}: use it by hand`
+          : m.id === entry.card.id
+            ? `${m.name}: use its ability by hand`
+            : `${m.name}: use ${name} by hand`,
         source: entry.card.id,
         params: { hand: "1", latch: key },
       });
     }
+    if (!m) return out;
     // The weapon's strike, while its holder is a combatant who has not
     // chosen one (p. 30).
     const cf = ctx.combat;
@@ -1760,35 +1783,39 @@ function addHandUse(
       use?.(entry, owner, choice, ops);
       return;
     }
-    const m = holderOf(entry, owner, ops.state);
-    if (!m) return;
+    const hd = holderOf(entry, owner, ops.state);
+    if (!hd) return;
+    const m = hd.minion;
     const strike = choice.params["strike"] === "1";
     ops.emit({
       type: "HandToolUsed",
-      seat: m.controller,
+      seat: hd.seat,
       card: name,
       tool: "use",
       target: entry.card.id,
       latch: strike ? "" : (choice.params["latch"] ?? ""),
     });
     raiseHandWindow(ops, {
-      seat: m.controller,
+      seat: hd.seat,
       cardName: name,
       cardId: entry.card.id,
       actionId: innermostAction(ops.state)?.actionId ?? null,
       // In the polling step its holder is the voter, so "+1 vote" (Agate
-      // Talisman) has the votes tool, which asks only that it is ready.
-      ...(pollingOpen(ops.state) ? { voter: m.id } : {}),
+      // Talisman) has the votes tool, which asks only that it is ready. A
+      // card in the region has no holder, so no votes tool and no combat
+      // tools (`readMaster` refuses a card that needs them).
+      ...(m && pollingOpen(ops.state) ? { voter: m.id } : {}),
       combat: {
-        ...combatantParams(ops.state, m.id),
+        ...(m ? combatantParams(ops.state, m.id) : {}),
         ...(strike ? { strike: "1", weapon: entry.card.id } : {}),
       },
     });
   };
   if (!act) return;
   h.actionOptions = (entry, owner, ctx) => {
-    const m = holderOf(entry, owner, ctx.state);
-    if (ctx.window !== "turn.minion" || !m || m.controller !== ctx.seat || !canAct(m)) return [];
+    const hd = holderOf(entry, owner, ctx.state);
+    const m = hd?.minion ?? null;
+    if (ctx.window !== "turn.minion" || !hd || !m || hd.seat !== ctx.seat || !canAct(m)) return [];
     // Per minion, per action, per copy (p. 20), as every granted action.
     if ((entry.grantedActionUses ?? []).some((u) => u.minion === m.id && u.key === "hand")) return [];
     // Its printed cost, paid on success, must be payable (p. 27).
@@ -1829,11 +1856,28 @@ function addHandUse(
 /** The minion a permanent played by hand sits on, and whose controller
  *  uses it (step 6). Its holder may change hands with it; the card's own
  *  controller is the minion's. */
-function bearerOf(entry: PermanentInPlay, owner: { minion: string | null }, state: GameState): MinionState | null {
+function bearerOf(entry: PermanentInPlay, owner: { minion: string | null }, state: GameState): Holder | null {
   if (owner.minion === null) return null;
   const m = findMinion(state, owner.minion);
-  return m && m.id !== entry.card.id && m.attached.some((p) => p.card.id === entry.card.id) ? m : null;
+  if (!m || m.id === entry.card.id || !m.attached.some((p) => p.card.id === entry.card.id)) return null;
+  // A master on a vampire is its own player's, not the bearer's (p. 16);
+  // an equipment card or a retainer has no controller of its own.
+  return { seat: entry.controller ?? m.controller, minion: m };
 }
+
+/** A master that stays in its controller's region (0.12.56): used by that
+ *  Methuselah, with no minion holding it. */
+function regionOf(entry: PermanentInPlay, owner: { seat: SeatId; minion: string | null }): Holder | null {
+  return owner.minion === null ? { seat: entry.controller ?? owner.seat, minion: null } : null;
+}
+
+/** Who uses a hand card in play: the deciding seat, and the minion whose
+ *  combat and vote its window reaches, if any. */
+interface Holder {
+  seat: SeatId;
+  minion: MinionState | null;
+}
+const holding = (m: MinionState | null): Holder | null => (m ? { seat: m.controller, minion: m } : null);
 
 // ---------------------------------------------------------------------------
 // The per-game registry
@@ -1910,6 +1954,11 @@ export function registryFor(state: GameState, base: HandlerRegistry): HandlerReg
     // weapon, its strike, from the minion carrying it.
     if (def.types.length === 1 && (def.types[0] === "Equipment" || def.types[0] === "Retainer")) {
       addHandUse(h, def.name, def.ability !== undefined, def.action, bearerOf, def.weapon !== undefined);
+    }
+    // A master that stays in play (0.12.56): from its controller's region,
+    // or from the vampire it is on.
+    if (def.types[0] === "Master" && def.staysInPlay) {
+      addHandUse(h, def.name, def.ability !== undefined, def.action, def.staysInPlay.attach ? bearerOf : regionOf, false);
     }
     backfillCentralQueries(h);
     handHandlers.add(h);

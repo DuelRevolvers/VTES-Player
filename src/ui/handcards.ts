@@ -465,9 +465,31 @@ const NO_TOOL: ReadonlyArray<[RegExp, string]> = [
   // that inflicts it outside a strike was dealt with an effect nothing
   // applies — 9 library cards and 13 vampires until then.
   [
-    /\b(?:inflicts?|takes?|deals?) (?:\d+|X|an?|one|two|three)R? (?:additional |unpreventable |aggravated |non-aggravated )*damage\b/i,
+    /\b(?:inflicts?|takes?|deals?) (?:\d+|X|an?|one|two|three)R? (?:additional |unpreventable |aggravated |non-aggravated |environmental )*damage\b/i,
     "damage outside a strike has no tool yet",
   ],
+  // Found by step 6's masters (0.12.56), in all three readers:
+  // - A printed action of a kind ("as a +1 stealth political action"): the
+  //   action readers match only a plain one, so the action was never
+  //   offered at all (Bernard, the Scourge; Theo Bell; Montecalme).
+  [
+    /\bas an? (?:\+\d+ stealth )?(?:Ⓓ\s*)?(?:political|hunt|bleed|equip|employ|recruit|rescue) action\b/i,
+    "a printed action of a kind a plain action can't be is not offered by hand yet",
+  ],
+  // - "Does not unlock as normal", in every spelling: the engine unlocks a
+  //   minion by itself (p. 19), so the table can't keep one locked.
+  [/\bunlock as normal\b/i, "the engine unlocks a minion by itself, so the table can't stop it"],
+  // - A phase of another Methuselah's turn in which its player is never
+  //   asked anything, so no window opens for the clause.
+  [
+    /\b(?:your (?:prey|predator)'s|each Methuselah's|another Methuselah's|that Methuselah's) (?:unlock|master|influence|discard) phase\b/i,
+    "its player is asked nothing in another Methuselah's unlock, master, influence or discard phase",
+  ],
+  // - A card whose control passes by itself.
+  [/\bcontrol of [^.]*\bpasses\b/i, "taking control of a minion or a card can't be played by hand"],
+  // Paying conviction (The Rose Foundation); a card that only names
+  // conviction cards (Din of the Damned) is not barred by it.
+  [/\bburn (?:a|\d+) conviction\b/i, "imbued cards are out of scope"],
 ];
 
 /** Taken out of the text before `LOOSENING` reads it (see there). */
@@ -1228,7 +1250,6 @@ const PERMANENT_REFUSED: ReadonlyArray<[RegExp, string]> = [
     "no move tool returns a card in play to a library yet",
   ],
   [/\bremove (?:this|that) [^.]*\bfrom the game\b/i, "removing a minion in play from the game can't be played by hand yet"],
-  [/\bdo(?:es)?(?:n't| not) unlock as normal\b/i, "the engine unlocks a minion by itself, so the table can't stop it"],
   [/\b(?:is|are) transferred to\b/i, "no tool moves a card in play from one minion to another yet"],
   [/\bcancel\b/i, "a cancel from a card in play can't be played by hand yet"],
   [/\bto heal\b/i, "healing is applied by the engine by itself"],
@@ -1318,8 +1339,99 @@ function readPermanent(card: CatalogCard, reqs: HandRequirements): HandVerdict {
     if (card.disciplines.length > 0) return { refused: "its Disciplines can't be read from its text" };
     modes.push({ level: "basic", disciplines: [], directed: false, bleed: false });
   }
-  const ability = body.join(" ").replace(/\s+/g, " ").trim();
+  const read = readExclusive(body.join(" ").replace(/\s+/g, " ").trim(), card.name);
+  if ("refused" in read) return read;
+  const scanned = scanAbility(card, read.ability, weapon !== undefined, true);
+  if ("refused" in scanned) return scanned;
+  const { ability } = read;
+  const { action } = scanned;
+  const exclusive = read.exclusive;
 
+  return {
+    def: {
+      name: card.name,
+      types: [...card.types],
+      poolCost: card.poolCost ?? 0,
+      bloodCost: card.bloodCost ?? 0,
+      modes,
+      ...reqs,
+      ...(life !== undefined ? { life } : {}),
+      ...(unique ? { unique: true as const } : {}),
+      ...(weapon ? { weapon } : {}),
+      ...(ability !== "" ? { ability } : {}),
+      ...(action ? { action } : {}),
+      ...(exclusive ? { exclusive } : {}),
+      text,
+      ...(card.image ? { image: card.image } : {}),
+    },
+  };
+}
+
+/** "A minion can have only one vehicle", "A vampire can have only one
+ *  archetype": the built `exclusiveKey`, so the engine refuses a second
+ *  one, hand or built, as it does for a built card (0.12.56). Taken out of
+ *  the ability, since the engine applies it. */
+const EXCLUSIVE = /\bA (?:minion|vampire) (?:may|can) (?:only have|have only) one ([^.]+)\.\s*/i;
+function readExclusive(ability: string, name: string): { ability: string; exclusive?: string } | { refused: string } {
+  const m = EXCLUSIVE.exec(ability);
+  if (!m) return { ability };
+  // A kind built cards share the key of, or the card's own name ("A
+  // minion can have only one Secret Passage").
+  const what = m[1]!.trim();
+  // KRCG files "An Anarch Manifesto" as "Anarch Manifesto, An".
+  const bare = name.replace(/, (?:An|A|The)$/, "");
+  const key = /^(?:vehicle|archetype)$/i.test(what) ? what.toLowerCase() : what === bare ? name : null;
+  if (key === null) return { refused: `a limit no built rule enforces: "${m[0].trim()}"` };
+  return { ability: ability.replace(m[0], "").trim(), exclusive: key };
+}
+
+/**
+ * What a master in play prints that its player can't apply from the
+ * window `hand:use` opens (step 6, 0.12.56). `seat` lists are for a card in
+ * its controller's region, whose window has no minion: no voter for the
+ * votes tool, and no combatant for the combat tools.
+ */
+const MASTER_REFUSED: ReadonlyArray<[RegExp, string, "seat" | "all"]> = [
+  [/\bvotes?\b/i, "votes from a card in its controller's region have no tool yet", "seat"],
+  [
+    /\b(?:strikes?|strength|press(?:es)?|combat|range|maneuvers?)\b/i,
+    "the combat tools need a combatant, and a card in its controller's region has none",
+    "seat",
+  ],
+  [
+    /\bWhen [^.]*\b(?:is burned|is ousted|leaves the ready region)\b/i,
+    "a clause that answers a card leaving play has no window for its player yet",
+    "all",
+  ],
+  [/\bneither your turn nor\b/i, "its player is asked nothing at that moment, so no window opens for it", "all"],
+  [
+    /\b(?:use|as) a master phase action\b/i,
+    "spending a master phase action from a card in play has no tool yet",
+    "all",
+  ],
+  [/\bthe chosen (?:vampire|minion) may\b/i, "a choice another Methuselah's minion may make can't be played by hand yet", "all"],
+  [/\bmake [^.]*\b(?:Anarch|Sabbat|Camarilla|Independent|Laibon)\b/, "sect changes are out of scope", "all"],
+  [/\bA Methuselah (?:may|can) (?:only have|have only) one\b/i, "a limit no built rule enforces", "all"],
+  [/\bOnly one [^.]* (?:may|can) be played\b/i, "a limit no built rule enforces on a master that stays in play", "all"],
+];
+/** "Each Laibon gets +X stealth": an effect on minions its player doesn't
+ *  control, used in their controllers' actions, where its player may not
+ *  be asked. Group 1 the subject. */
+const EACH_GETS = /^(?:Each|All|Any) ([^.]*?) (?:gets?|gains?|has|have)\b/;
+
+/**
+ * What a card in play prints past its header, read for the table to use
+ * by hand (step 6): a weapon's strike, the action it grants, and every
+ * clause the vampire reader refuses (owner answer 5). Shared by equipment,
+ * retainers and masters that stay in play. `actions` false: a printed
+ * action is refused, because no single minion takes it.
+ */
+function scanAbility(
+  card: CatalogCard,
+  ability: string,
+  weapon: boolean,
+  actions: boolean,
+): { action?: HandCardDef["action"] } | { refused: string } {
   // The weapon's strike: one the strike tool shapes, or refused.
   for (const s of sentencesOf(ability)) {
     if (!WEAPON_STRIKE_SENTENCE.test(s)) continue;
@@ -1329,16 +1441,19 @@ function readPermanent(card: CatalogCard, reqs: HandRequirements): HandVerdict {
 
   // The action it grants its carrier, as a hand vampire's is read.
   let action: HandCardDef["action"];
-  const actions = [...ability.matchAll(VAMPIRE_ACTION)];
-  if (actions.length > 1) return { refused: "a card that prints two actions can't be played by hand yet" };
-  if (actions.length === 1) {
-    const sentence = ability.split(/(?<=\.)\s+/).find((x) => x.includes(actions[0]![0])) ?? "";
+  const printed = [...ability.matchAll(VAMPIRE_ACTION)];
+  if (printed.length > 1) return { refused: "a card that prints two actions can't be played by hand yet" };
+  if (printed.length === 1 && !actions) {
+    return { refused: "an action a card in its controller's region gives a minion can't be played by hand yet" };
+  }
+  if (printed.length === 1) {
+    const sentence = ability.split(/(?<=\.)\s+/).find((x) => x.includes(printed[0]![0])) ?? "";
     const kind = VAMPIRE_ACTION_KIND.exec(sentence);
     if (kind) return { refused: `its ${kind[0]} action is played as a plain action by hand, so its kind can't be kept yet` };
-    const stealth = actions[0]![1] !== undefined ? Number(actions[0]![1]) : 0;
+    const stealth = printed[0]![1] !== undefined ? Number(printed[0]![1]) : 0;
     const cost = ACTION_COST.exec(sentence);
     action = {
-      directed: actions[0]![2] !== undefined,
+      directed: printed[0]![2] !== undefined,
       ...(stealth > 0 ? { stealth } : {}),
       ...(cost ? { cost: { [cost[2]!]: Number(cost[1]) } as { pool?: number; blood?: number } } : {}),
     };
@@ -1366,25 +1481,119 @@ function readPermanent(card: CatalogCard, reqs: HandRequirements): HandVerdict {
       return { refused: `it restricts an opponent in a way no block bar enforces yet: "${s.trim()}"` };
     }
   }
-  const effects = actions.length === 1 ? ability.replace(actions[0]![0], " ") : ability;
+  const effects = printed.length === 1 ? ability.replace(printed[0]![0], " ") : ability;
   for (const [re, why] of [...NO_TOOL, ...PERMANENT_REFUSED]) {
     const hit = re.exec(effects);
     if (hit) return { refused: `${why}: "${hit[0].trim()}"` };
   }
+  return action ? { action } : {};
+}
 
+/** A master's kinds that stay in play and how each is read (step 6,
+ *  0.12.56): its tags in play. A kind not here is refused by name. */
+const MASTER_KIND_TAGS: Record<string, readonly string[]> = {
+  unique: [],
+  location: ["location"],
+  "hunting ground": ["huntingGround"],
+  archetype: ["archetype"],
+  investment: ["investment"],
+};
+
+/** "Put this card in play." — the region, which is where a master with no
+ *  target goes anyway. */
+const PUT_IN_PLAY = /^Put this card (?:in|into) play\.$/i;
+/** "Put this card on a [ready] vampire [you control]": the built master
+ *  `attach`. Group 1 "ready", 2 the kind, 3 "you control". */
+const PUT_ON = /^Put this card on (?:a|any) (ready )?(vampire|minion)( you control)?\.$/i;
+
+/**
+ * A Master card that stays in play (step 6, 0.12.56). The engine plays its
+ * outside: the master phase action and its pool cost (p. 17), "unique"
+ * (p. 17), the requirement on its Methuselah, where it goes (the region,
+ * or a vampire or minion chosen as it is played), its kind's tags, and
+ * "only one archetype". The rest is used by hand from play, by its
+ * controller (`hand:use`); an action it gives the vampire it is on is that
+ * vampire's to take. Refused, with the sentence: a kind with rules of its
+ * own (Discipline, path, contract, watchtower and the rest), any other
+ * placement, an action a card in the region gives, and every clause the
+ * permanent reader refuses.
+ */
+function readMaster(card: CatalogCard, reqs: HandRequirements, kinds: string[]): HandVerdict {
+  const text = card.text;
+  // "hunting ground" is two words the header reader splits.
+  const named = kinds.join(" ").replace(/\bhunting ground\b/, "hunting-ground").split(" ").filter((k) => k !== "");
+  const tags: string[] = [];
+  for (const k of named) {
+    const key = k === "hunting-ground" ? "hunting ground" : k;
+    const t = MASTER_KIND_TAGS[key];
+    if (!t) return { refused: `${key} masters have rules of their own, so they can't be played by hand yet` };
+    for (const x of t) if (!tags.includes(x)) tags.push(x);
+  }
+  if (tags.includes("huntingGround") && !tags.includes("location")) tags.unshift("location");
+  if (card.disciplines.length > 0) return { refused: "a master that requires a Discipline can't be played by hand yet" };
+  const lines = text.split("\n");
+  const header = MASTER_HEADER.exec(lines[0] ?? "")?.[0] ?? "";
+  const body = [lines[0]!.slice(header.length), ...lines.slice(1)].join(" ");
+  // "Requires …" is read already; the placement sentence is the engine's.
+  let attach: NonNullable<HandCardDef["staysInPlay"]>["attach"];
+  const kept: string[] = [];
+  for (const s of sentencesOf(body)) {
+    if (/^Requires\b/.test(s) || PUT_IN_PLAY.test(s)) continue;
+    const on = PUT_ON.exec(s);
+    if (on && attach === undefined) {
+      attach = {
+        scope: on[3] ? "own" : "any",
+        ...(on[2]!.toLowerCase() === "vampire" ? { kind: "vampire" as const } : {}),
+        ...(on[1] ? { readyOnly: true as const } : {}),
+      };
+      continue;
+    }
+    kept.push(s);
+  }
+  const rest = kept.join(" ");
+  if (/\b(?:put|place|move) this card\b|\bthis card (?:is put|is placed|comes into play|enters play)\b/i.test(rest)) {
+    const s = sentencesOf(rest).find((x) => /\bthis card\b/i.test(x)) ?? rest;
+    return { refused: `a master placed this way can't be played by hand yet: "${s}"` };
+  }
+  // On a rival's vampire, its controller's choices and phases are another
+  // Methuselah's (Society of Leopold), which the window can't give them.
+  if (attach?.scope === "any") {
+    return { refused: "a master put on another Methuselah's minion can't be played by hand yet" };
+  }
+  // An archetype goes on a vampire, which then may have only one.
+  const read = readExclusive(rest.replace(/\s+/g, " ").trim(), card.name);
+  if ("refused" in read) return read;
+  if (tags.includes("archetype") && (attach === undefined || read.exclusive !== "archetype")) {
+    return { refused: "an archetype that doesn't go on one vampire can't be read" };
+  }
+  for (const [re, why, where] of MASTER_REFUSED) {
+    if (where === "seat" && attach !== undefined) continue;
+    const hit = re.exec(read.ability);
+    if (hit) return { refused: `${why}: "${hit[0].trim()}"` };
+  }
+  for (const s of sentencesOf(read.ability)) {
+    const each = EACH_GETS.exec(s);
+    if (each && !/\byou control\b/i.test(each[1]!)) {
+      return { refused: `an effect on minions its player doesn't control can't be played by hand yet: "${s}"` };
+    }
+  }
+  const scanned = scanAbility(card, read.ability, false, attach !== undefined);
+  if ("refused" in scanned) return scanned;
+  const { action } = scanned;
+  const ability = read.ability;
   return {
     def: {
       name: card.name,
       types: [...card.types],
       poolCost: card.poolCost ?? 0,
       bloodCost: card.bloodCost ?? 0,
-      modes,
+      modes: [{ level: "basic", disciplines: [], directed: false, bleed: false }],
       ...reqs,
-      ...(life !== undefined ? { life } : {}),
-      ...(unique ? { unique: true as const } : {}),
-      ...(weapon ? { weapon } : {}),
+      ...(/\bunique\b/i.test(header) ? { unique: true as const } : {}),
       ...(ability !== "" ? { ability } : {}),
       ...(action ? { action } : {}),
+      ...(read.exclusive ? { exclusive: read.exclusive } : {}),
+      staysInPlay: { tags, ...(attach ? { attach } : {}) },
       text,
       ...(card.image ? { image: card.image } : {}),
     },
@@ -1420,17 +1629,21 @@ export function handCardDef(card: CatalogCard): HandVerdict {
   if (/out-of-turn/i.test(text)) return { refused: "out-of-turn masters can't be played by hand" };
   // "Master: unique location.", "Unique location.", "Master. Trophy." and
   // the like stay in play; only a plain master or a trifle is one-shot.
+  // Step 6 (0.12.56): such a master is read by `readMaster` below.
+  let masterKinds: string[] | null = null;
   if (types.includes("Master")) {
     const header = MASTER_HEADER.exec(text.split("\n")[0] ?? "")?.[0] ?? "";
     const kinds = header
       .toLowerCase()
       .split(/[ :.]+/)
       .filter((w) => w !== "" && !ONE_SHOT_MASTER_WORDS.has(w));
-    if (kinds.length > 0) {
-      return { refused: `${kinds.join(" ")} masters stay in play and can't be played by hand yet` };
+    if (kinds.length > 0 || STAYS_IN_PLAY.some((re) => re.test(text))) {
+      // "Master: trifle." stays one-shot; a trifle that stays in play is
+      // still a trifle (p. 17), which the master spec reads off the text.
+      masterKinds = kinds;
     }
   }
-  if (!permanent && STAYS_IN_PLAY.some((re) => re.test(text))) {
+  if (!permanent && masterKinds === null && STAYS_IN_PLAY.some((re) => re.test(text))) {
     return { refused: "cards that stay in play can't be played by hand yet" };
   }
   if (card.rawCost !== null && /X/.test(card.rawCost)) {
@@ -1515,10 +1728,11 @@ export function handCardDef(card: CatalogCard): HandVerdict {
     }
   }
 
-  // Step 6: an equipment card or a retainer, read by its own reader with
-  // the requirements read above.
-  if (permanent) {
-    return readPermanent(card, {
+  // Step 6: an equipment card or a retainer, or a master that stays in
+  // play, read by its own reader with the requirements read above.
+  if (permanent || masterKinds !== null) {
+    const read = permanent ? readPermanent : (c: CatalogCard, r: HandRequirements) => readMaster(c, r, masterKinds!);
+    return read(card, {
       requiresClans: [...card.requiresClans],
       requiresSects: [...card.requiresSects],
       requiresTitles: [...requiresTitles],

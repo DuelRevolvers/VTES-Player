@@ -136,6 +136,19 @@ const HAND_DEFS: HandCardDef[] = [
     life: 2,
     ability: "The employer gets +1 intercept.",
   }),
+  // 0.12.56 (step 6): masters that stay in play, one in the region and one
+  // on a vampire, each used from play by `hand:use`.
+  def("Fuzz Location", ["Master"], [{}], {
+    poolCost: 1,
+    unique: true,
+    ability: "Lock to add 1 blood from the blood bank to a vampire in your uncontrolled region.",
+    staysInPlay: { tags: ["location"] },
+  }),
+  def("Fuzz Archetype", ["Master"], [{}], {
+    ability: "During your influence phase, this vampire gains 1 blood.",
+    exclusive: "archetype",
+    staysInPlay: { tags: ["archetype"], attach: { scope: "own", kind: "vampire" } },
+  }),
 ];
 
 /** The type each def stands for, for the coverage check. */
@@ -175,6 +188,8 @@ const KIND: Record<string, string> = {
   "Fuzz Gear": "permanent",
   "Fuzz Gun": "permanent",
   "Fuzz Ghoul": "permanent",
+  "Fuzz Location": "permanent",
+  "Fuzz Archetype": "permanent",
 };
 
 const BUILT = [
@@ -649,7 +664,7 @@ describe("random-playout fuzzing of an Any card table (seeded)", () => {
     );
     // Step 6 (0.12.55): each permanent went into play, was used from there,
     // and a retainer's life went through `burnRetainerLife`.
-    for (const n of ["Fuzz Gear", "Fuzz Gun", "Fuzz Ghoul"]) expect(cov.played.has(n), n).toBe(true);
+    for (const n of ["Fuzz Gear", "Fuzz Gun", "Fuzz Ghoul", "Fuzz Location", "Fuzz Archetype"]) expect(cov.played.has(n), n).toBe(true);
     for (const t of ["use", "life"]) expect(cov.tools.get(t) ?? 0, t).toBeGreaterThan(0);
     // §9.5 step 4: a combat card in every step a shape names, and each
     // combat tool used, so the strike and the credits went through their

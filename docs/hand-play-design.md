@@ -2199,7 +2199,7 @@ Each through a static a built card already uses:
 | Version | Family |
 | --- | --- |
 | 0.12.55 | Equipment and retainers (built, below) |
-| next | Masters that stay in play: locations and other kinds |
+| 0.12.56 | Masters that stay in play (built, below) |
 | next | Events |
 | next | One-shot cards that put themselves in play (step 3's "stays in play" refusals) |
 
@@ -2279,6 +2279,75 @@ Of the 121 unbuilt Equipment and Retainer cards, 23 are dealt.
 (Anticipation) builds its strike from the weapon's `weaponStrike`
 profile. A hand weapon has none, so that strike is a plain
 strength-based one. The weapon's own `strike` option is unaffected.
+
+#### BUILT 0.12.56: masters that stay in play
+
+**What the engine plays.** A master whose header names a kind that stays
+in play, or whose text puts it in play, is read by `readMaster` and
+compiled through the built master path:
+
+- The master phase action and its pool cost (p. 17). "Unique" (p. 17).
+  The requirement on its Methuselah, as for a one-shot master.
+- Where it goes. With no target, into its controller's region
+  (`where: "seat"`). "Put this card on a [ready] vampire/minion you
+  control" is the built master `attach`, chosen as it is played.
+- Its kind's tags: `location`, `huntingGround` (a hunting ground is a
+  location too), `archetype`, `investment`. Every built rule that asks
+  "is this a location" sees it.
+- "A vampire can have only one archetype", "A minion can have only one
+  vehicle" and "only one <its own name>" are the built `exclusiveKey`,
+  so the engine refuses a second one, built or by hand. The new
+  `HandCardDef.exclusive` carries it for equipment too.
+
+**What its player does.** `hand:use` opens the hand window for the card's
+controller, latched once per window, as for equipment. `addHandUse` now
+takes a holder (`{ seat, minion }`): for a card in the region the minion
+is null, so its window has no voter and no combatant. A master on a
+vampire is its own player's (p. 16), not the bearer's. An action it gives
+that vampire is the vampire's to take.
+
+**What is refused**, each with the sentence (owner answer 5):
+
+- A kind with rules of its own: Discipline, path, contract, watchtower,
+  hunter list, title, trophy.
+- Any other placement: on a vampire with a clan or capacity filter, on a
+  rival's vampire, "comes into play with N counters", "under the control
+  of the chosen Methuselah".
+- For a card in the region: votes (no voter), anything in combat (no
+  combatant), and an action it gives your minions (no single actor).
+- For any master: a clause that answers a card leaving play, a moment its
+  player isn't asked anything ("neither your turn nor your prey's"),
+  spending a master phase action, a choice a rival's minion makes, a sect
+  change, "A Methuselah may have only one", "Only one … may be played",
+  and an effect on minions its player doesn't control ("Each Laibon
+  gets…", "Any minion may burn this card").
+- Every clause the permanent reader refuses (`scanAbility`, now shared).
+
+Of the 250 unbuilt masters, 43 are dealt: the 20 one-shot masters as
+before, and 23 that stay in play.
+
+**Defects found:**
+
+1. **A hand vehicle didn't carry "only one vehicle".** 0.12.55 dealt
+   Ambulance with no `exclusiveKey`, so a minion could equip two vehicles.
+   Fixed by `exclusive`.
+2. **A printed action of a kind was never offered.** The action readers
+   match only "as a (+N stealth) (Ⓓ) action", so "as a +1 stealth
+   political action" was read as no action at all. Seven vampires lost
+   the action they print (Bernard, the Scourge; Theo Bell; Montecalme;
+   Kai Simmons; Mamadou Keita; Dmitra Ilyanova; Undele). Refused now.
+3. **"Does not unlock as normal" had other spellings.** "Do not unlock as
+   normal", "cause him not to unlock as normal", "neither … unlock as
+   normal". Refused in all three readers now: 8 vampires (Eddie Gaines,
+   Yitzak and others) and Faerie Wards.
+4. **A phase of another Methuselah's turn has no window for its player.**
+   "During your prey's unlock phase" and the like. Refused: 3 vampires
+   (Arika, Donatello Giovanni, Giotto Verducci).
+5. **"Environmental damage" slipped past 0.12.55's damage refusal.**
+   Refused: 3 vampires (Mambo Jeanne, Portia, Shemti) and Psychomachia.
+
+Dealt totals: one-shot library cards (masters included) 223 → 221,
+vampires 1,209 → 1,189, equipment and retainers 23 of 121.
 
 ### The play count
 
