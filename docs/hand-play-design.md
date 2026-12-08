@@ -2200,7 +2200,7 @@ Each through a static a built card already uses:
 | --- | --- |
 | 0.12.55 | Equipment and retainers (built, below) |
 | 0.12.56 | Masters that stay in play (built, below) |
-| next | Events |
+| 0.12.57 | Events (built, below) |
 | next | One-shot cards that put themselves in play (step 3's "stays in play" refusals) |
 
 #### BUILT 0.12.55: equipment and retainers
@@ -2348,6 +2348,37 @@ before, and 23 that stay in play.
 
 Dealt totals: one-shot library cards (masters included) 223 → 221,
 vampires 1,209 → 1,189, equipment and retainers 23 of 121.
+
+#### BUILT 0.12.57: events
+
+**What the engine plays.** An Event card is read by `readEvent` and
+compiled through the built `compileEventCard`: a discard phase action,
+once a game by name (`eventsPlayed`), into its player's region with the
+`event` tag and its subtypes (`gehenna`, `inquisition`, `government`,
+`transient`), so every rule that counts Gehenna events counts it. Its
+text is used by hand from play, as a master in the region is
+(`regionOf`).
+
+**What is refused**, each with the sentence:
+
+- A requirement ("Requires 1 or more other Gehenna events in play").
+  The built gate exists (`requiresOtherGehennaEvents`), but every event
+  that prints one is refused for another clause too, so it isn't read.
+- "Do not replace …", and a "Not usable …" timing line.
+- "Put this card in play with N counters".
+- A clause another Methuselah uses ("Other Methuselahs can use a discard
+  phase action…").
+- Every clause a master in the region is refused for, and every clause the
+  permanent reader refuses.
+
+Of the 18 unbuilt events, 1 is dealt: White Nights Massacre. Most events
+change a rule for the whole table (Fall of the Camarilla, Veil of
+Darkness, Wormwood), which the engine would have to apply by itself.
+
+**Fuzz walk.** Adding the event to the hand fuzz decks shifted the walk,
+and the `pressCombat` tool went unused on the ten seeds, a third time
+(0.12.38, 0.12.42). An unused tool family now skips the walker's coin
+toss, not only the choice of family.
 
 ### The play count
 

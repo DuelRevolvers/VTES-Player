@@ -46,6 +46,7 @@ const HAUNT = "Hand Haunt";
 const ARCH = "Hand Archetype";
 const ARCH2 = "Hand Archetype Two";
 const VAN = "Hand Van";
+const OMEN = "Hand Omen";
 const DEFS: HandCardDef[] = [
   def(HAUNT, ["Master"], {
     poolCost: 1,
@@ -64,6 +65,10 @@ const DEFS: HandCardDef[] = [
     staysInPlay: { tags: ["archetype"], attach: { scope: "own", kind: "vampire" } },
   }),
   def(VAN, ["Equipment"], { exclusive: "vehicle", ability: "This minion gets +1 stealth." }),
+  def(OMEN, ["Event"], {
+    ability: "During your next discard phase, you must burn this card.",
+    staysInPlay: { tags: ["event", "transient"] },
+  }),
 ];
 
 function game(hand: string[]): GameState {
@@ -279,5 +284,61 @@ describe("'A minion can have only one vehicle' on a hand vehicle (0.12.56)", () 
 
   it("and is equipped by one that has none", () => {
     expect(plays(engineFor(game([VAN])).decision(), VAN).length).toBeGreaterThan(0);
+  });
+});
+
+// ---------------------------------------------------------------------------
+// Events (0.12.57)
+// ---------------------------------------------------------------------------
+
+describe("the reader deals an event by its outside", () => {
+  it("White Nights Massacre: into the region with its subtype, its text used by hand", () => {
+    const v = handCardDef(card("White Nights Massacre"));
+    expect("def" in v && v.def.staysInPlay).toEqual({ tags: ["event", "transient"] });
+    expect("def" in v && v.def.ability).toMatch(/^During your next discard phase, you must burn this card/);
+  });
+
+  it.each([
+    ["Wormwood", /event's requirement/],
+    ["Veil of Darkness", /"do not replace"/],
+    ["Waiting Game", /placed with counters/],
+    ["NSA Trio", /another Methuselah uses/],
+    ["Break the Code", /combat tools need a combatant/],
+    ["Scourge of the Enochians", /taking control/],
+  ])("NEGATIVE: %s is refused for its clause", (name, why) => {
+    const v = handCardDef(card(name));
+    expect("refused" in v ? v.refused : "dealt").toMatch(why);
+  });
+});
+
+describe("an event by hand is a discard phase action, once a game", () => {
+  function discardPhase(state: GameState): GameState {
+    const tf = state.frames[0];
+    if (tf?.kind !== "turn") throw new Error("no turn frame");
+    tf.phase = "discard";
+    return state;
+  }
+
+  it("goes into its player's region with its tags, and is used from there by hand", () => {
+    const engine = engineFor(discardPhase(game([OMEN])));
+    const dp = walk(engine, (d) => d.seat === "Alice" && plays(d, OMEN).length > 0);
+    engine.choose(plays(dp, OMEN)[0]!);
+    walk(engine, () => engine.state.seats[0]!.permanents.some((p) => p.card.name === OMEN));
+    const p = engine.state.seats[0]!.permanents.find((x) => x.card.name === OMEN)!;
+    expect(p.tags).toEqual(expect.arrayContaining(["event", "transient"]));
+    expect(engine.state.eventsPlayed).toContain(OMEN);
+    const use = walk(engine, (d) => ids(d).includes(`ability:${OMEN}:${p.card.id}:hand`));
+    expect(use.seat).toBe("Alice");
+  });
+
+  it("NEGATIVE: not outside the discard phase", () => {
+    expect(plays(engineFor(game([OMEN])).decision(), OMEN)).toEqual([]);
+  });
+
+  it("NEGATIVE: not a second time in a game, by name", () => {
+    const state = discardPhase(game([OMEN]));
+    state.eventsPlayed = [OMEN];
+    const engine = engineFor(state);
+    expect(plays(engine.decision(), OMEN)).toEqual([]);
   });
 });

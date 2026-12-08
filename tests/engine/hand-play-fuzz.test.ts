@@ -149,6 +149,11 @@ const HAND_DEFS: HandCardDef[] = [
     exclusive: "archetype",
     staysInPlay: { tags: ["archetype"], attach: { scope: "own", kind: "vampire" } },
   }),
+  // 0.12.57: an event, played in the discard phase once a game.
+  def("Fuzz Event", ["Event"], [{}], {
+    ability: "During your next discard phase, you must burn this card.",
+    staysInPlay: { tags: ["event", "transient"] },
+  }),
 ];
 
 /** The type each def stands for, for the coverage check. */
@@ -190,6 +195,7 @@ const KIND: Record<string, string> = {
   "Fuzz Ghoul": "permanent",
   "Fuzz Location": "permanent",
   "Fuzz Archetype": "permanent",
+  "Fuzz Event": "permanent",
 };
 
 const BUILT = [
@@ -544,7 +550,14 @@ function playHandFuzzGame(seed: number, cov: Coverage): void {
       cov.windows.add(window.split(":")[1]!);
       const used = toolUses.get(window) ?? 0;
       const tools = dp.options.filter((o) => o !== done);
-      if (used < 3 && tools.length > 0 && pick(2) === 0) {
+      // An unused family skips the coin toss too: a rare tool offered in a
+      // window that opens rarely was lost to it when the event joined the
+      // decks (pressCombat, 0.12.57).
+      const anyUnseen = tools.some((o) => {
+        const f = o.kind === "answerChoice" ? o.params["tool"] : o.kind;
+        return f !== undefined && (cov.tools.get(f) ?? 0) === 0;
+      });
+      if (used < 3 && tools.length > 0 && (anyUnseen || pick(2) === 0)) {
         // A tool FAMILY first, then one of its options, so the move tool's
         // hundreds of ash heap options don't drown the one-option tools
         // (end the action, cancel, the Edge).
@@ -664,7 +677,7 @@ describe("random-playout fuzzing of an Any card table (seeded)", () => {
     );
     // Step 6 (0.12.55): each permanent went into play, was used from there,
     // and a retainer's life went through `burnRetainerLife`.
-    for (const n of ["Fuzz Gear", "Fuzz Gun", "Fuzz Ghoul", "Fuzz Location", "Fuzz Archetype"]) expect(cov.played.has(n), n).toBe(true);
+    for (const n of ["Fuzz Gear", "Fuzz Gun", "Fuzz Ghoul", "Fuzz Location", "Fuzz Archetype", "Fuzz Event"]) expect(cov.played.has(n), n).toBe(true);
     for (const t of ["use", "life"]) expect(cov.tools.get(t) ?? 0, t).toBeGreaterThan(0);
     // §9.5 step 4: a combat card in every step a shape names, and each
     // combat tool used, so the strike and the credits went through their

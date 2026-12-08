@@ -38,6 +38,9 @@ export const HAND_TYPES: ReadonlySet<string> = new Set([
   // action, and used by hand from there (`readPermanent`). Only on its own.
   "Equipment",
   "Retainer",
+  // Step 6 (0.12.57): played as a discard phase action into its player's
+  // region, once a game (`readEvent`). Only on its own.
+  "Event",
 ]);
 
 const TITLE_WORDS: Record<string, string> = {
@@ -1600,6 +1603,78 @@ function readMaster(card: CatalogCard, reqs: HandRequirements, kinds: string[]):
   };
 }
 
+/** An event's subtypes, on its first line ("Gehenna.", "Transient."):
+ *  tags on its entry, as a built event's ("event", "gehenna"), so every
+ *  rule that counts Gehenna events counts it. */
+const EVENT_SUBTYPE = /^(Gehenna|Inquisition|Government|Transient)\.$/;
+/** "Other Methuselahs can …", "A Methuselah may use a discard phase action
+ *  to burn this card": a clause another player uses, whom the card's
+ *  window never reaches. */
+const OTHER_METHUSELAH = /\b(?:Other Methuselahs|An?y? Methuselah|Each Methuselah|that Methuselah)\b[^.]*\b(?:can|may|must)\b/i;
+
+/**
+ * An Event card (step 6, 0.12.57). The engine plays its outside, as a built
+ * event's: a discard phase action, once a game by name, into its player's
+ * region with the `event` tag and its subtypes. The rest is used by hand
+ * from play by its controller (`hand:use`), as a master in the region is.
+ * Refused, with the sentence: a requirement, "do not replace", a timing
+ * line, a placement with counters, a clause another Methuselah uses, and
+ * every clause a master in the region is refused for. Most events change a
+ * rule for the whole table, which the engine would have to apply itself.
+ */
+function readEvent(card: CatalogCard): HandVerdict {
+  const lines = card.text.split("\n");
+  const tags = ["event"];
+  const kept: string[] = [];
+  for (const [i, line] of lines.entries()) {
+    for (const s of sentencesOf(line)) {
+      const sub = i === 0 ? EVENT_SUBTYPE.exec(s) : null;
+      if (sub) {
+        tags.push(sub[1]!.toLowerCase());
+        continue;
+      }
+      if (/^Requires\b/.test(s)) return { refused: `an event's requirement can't be checked by hand yet: "${s}"` };
+      if (/^Do not replace\b/i.test(s)) return { refused: `an event's "do not replace" can't be played by hand yet: "${s}"` };
+      if (/^Not usable\b/i.test(s)) return { refused: `its timing can't be read yet: "${s}"` };
+      kept.push(s);
+    }
+  }
+  const ability = kept.join(" ").replace(/\s+/g, " ").trim();
+  const placed = /\b(?:put|place) this card in play with\b|\bthis card comes into play with\b/i.exec(ability);
+  if (placed) return { refused: `an event placed with counters can't be played by hand yet: "${placed[0]}"` };
+  const other = sentencesOf(ability).find((s) => OTHER_METHUSELAH.test(s));
+  if (other) return { refused: `a clause another Methuselah uses can't be played by hand yet: "${other}"` };
+  for (const [re, why] of MASTER_REFUSED) {
+    const hit = re.exec(ability);
+    if (hit) return { refused: `${why}: "${hit[0].trim()}"` };
+  }
+  for (const s of sentencesOf(ability)) {
+    const each = EACH_GETS.exec(s);
+    if (each && !/\byou control\b/i.test(each[1]!)) {
+      return { refused: `an effect on minions its player doesn't control can't be played by hand yet: "${s}"` };
+    }
+  }
+  const scanned = scanAbility(card, ability, false, false);
+  if ("refused" in scanned) return scanned;
+  return {
+    def: {
+      name: card.name,
+      types: [...card.types],
+      poolCost: 0,
+      bloodCost: 0,
+      modes: [{ level: "basic", disciplines: [], directed: false, bleed: false }],
+      requiresClans: [],
+      requiresSects: [],
+      requiresTitles: [],
+      requiresTitled: false,
+      ...(ability !== "" ? { ability } : {}),
+      staysInPlay: { tags },
+      text: card.text,
+      ...(card.image ? { image: card.image } : {}),
+    },
+  };
+}
+
 export function handCardDef(card: CatalogCard): HandVerdict {
   if (card.kind !== "library") {
     return { refused: "a vampire is read by handVampireDef" };
@@ -1629,6 +1704,9 @@ export function handCardDef(card: CatalogCard): HandVerdict {
   if (/out-of-turn/i.test(text)) return { refused: "out-of-turn masters can't be played by hand" };
   // "Master: unique location.", "Unique location.", "Master. Trophy." and
   // the like stay in play; only a plain master or a trifle is one-shot.
+  // Step 6 (0.12.57): an event has its own header, and no requirement
+  // the requirement reader below knows.
+  if (types.length === 1 && types[0] === "Event") return readEvent(card);
   // Step 6 (0.12.56): such a master is read by `readMaster` below.
   let masterKinds: string[] | null = null;
   if (types.includes("Master")) {

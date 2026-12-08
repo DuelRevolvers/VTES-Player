@@ -93,6 +93,9 @@ function cardTypeOf(def: HandCardDef): CardSpec["cardType"] {
     // action (pp. 20–22), through the built compilers.
     if (t.has("Equipment")) return "equipment";
     if (t.has("Retainer")) return "retainer";
+    // Step 6 (0.12.57): a discard phase action into its player's region,
+    // once a game, through the built `compileEventCard`.
+    if (t.has("Event")) return "event";
   }
   // `handCardDef` refuses every other type line, so a def carrying one was
   // never dealt by the setup this engine was built from.
@@ -303,7 +306,7 @@ export function handSpecFor(def: HandCardDef): CardSpec {
   // minion, so its modes carry no effects; a retainer's carry its life.
   // A master that stays in play (0.12.56) is one too: the built master
   // path puts it in its controller's region or on the vampire chosen.
-  const stays = cardType === "master" ? def.staysInPlay : undefined;
+  const stays = cardType === "master" || cardType === "event" ? def.staysInPlay : undefined;
   const permanent = cardType === "equipment" || cardType === "retainer" || stays !== undefined;
   for (const m of def.modes) {
     const discs = m.disciplines.join("+") || "any";
@@ -1955,9 +1958,10 @@ export function registryFor(state: GameState, base: HandlerRegistry): HandlerReg
     if (def.types.length === 1 && (def.types[0] === "Equipment" || def.types[0] === "Retainer")) {
       addHandUse(h, def.name, def.ability !== undefined, def.action, bearerOf, def.weapon !== undefined);
     }
-    // A master that stays in play (0.12.56): from its controller's region,
+    // A master that stays in play (0.12.56), or an event (0.12.57, always
+    // in the region): from its controller's region,
     // or from the vampire it is on.
-    if (def.types[0] === "Master" && def.staysInPlay) {
+    if ((def.types[0] === "Master" || def.types[0] === "Event") && def.staysInPlay) {
       addHandUse(h, def.name, def.ability !== undefined, def.action, def.staysInPlay.attach ? bearerOf : regionOf, false);
     }
     backfillCentralQueries(h);
