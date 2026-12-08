@@ -130,7 +130,7 @@ export function parseBackup(text: string): Backup {
   // The likeliest wrong file: they look alike in a Downloads folder.
   if (isSavedGame(parsed)) {
     throw new Error(
-      "That file is a saved game, not a backup. Load it from Settings → Profile → Saved games.",
+      "That file is a saved game, not a backup. Load it from Load a game → Saved games.",
     );
   }
   if (typeof parsed !== "object" || parsed === null) {

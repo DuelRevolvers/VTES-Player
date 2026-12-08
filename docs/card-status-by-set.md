@@ -34,10 +34,10 @@
 | Dark Sovereigns (1995)                   |   173 |    54 |  **31%** |               0 |       31% |   45 |    5 |   18 |      11 |       40 |      0 |
 | 1996 Promo (1996)                        |     2 |     0 |   **0%** |               0 |        0% |    0 |    0 |    0 |       1 |        1 |      0 |
 | Ancient Hearts (1996)                    |   179 |    54 |  **30%** |               0 |       30% |   36 |   11 |   23 |      16 |       39 |      0 |
-| Sabbat (1996)                            |   410 |   201 |  **49%** |               8 |       51% |   59 |   21 |   25 |      40 |       56 |      0 |
-| Sabbat War (2000)                        |   437 |   223 |  **51%** |               5 |       52% |   61 |   19 |   38 |      35 |       56 |      0 |
+| Sabbat (1996)                            |   410 |   207 |  **50%** |               8 |       52% |   59 |   20 |   25 |      40 |       51 |      0 |
+| Sabbat War (2000)                        |   437 |   229 |  **52%** |               5 |       54% |   61 |   18 |   38 |      35 |       51 |      0 |
 | Final Nights promo (2001)                |     3 |     0 |   **0%** |               0 |        0% |    0 |    0 |    0 |       0 |        3 |      0 |
-| Final Nights (2001)                      |   386 |   142 |  **37%** |               1 |       37% |   45 |   15 |   78 |      21 |       84 |      0 |
+| Final Nights (2001)                      |   386 |   144 |  **37%** |               1 |       38% |   43 |   15 |   78 |      21 |       84 |      0 |
 | Bloodlines promo (2001)                  |     1 |     0 |   **0%** |               0 |        0% |    0 |    0 |    0 |       0 |        1 |      0 |
 | Bloodlines (2001)                        |   196 |     5 |   **3%** |               0 |        3% |   32 |    7 |   89 |       4 |       59 |      0 |
 | Winter 2002 Storyline promo (2002)       |     1 |     0 |   **0%** |               0 |        0% |    1 |    0 |    0 |       0 |        0 |      0 |
@@ -50,38 +50,38 @@
 | Anarchs (2003)                           |   260 |   129 |  **50%** |               3 |       51% |   39 |    9 |    1 |      18 |       61 |      0 |
 | Summer 2003 Storyline promo (2003)       |     2 |     0 |   **0%** |               0 |        0% |    1 |    0 |    0 |       0 |        1 |      0 |
 | Black Hand promo (2003)                  |     1 |     1 | **100%** |               0 |      100% |    0 |    0 |    0 |       0 |        0 |      0 |
-| Black Hand (2003)                        |   286 |   116 |  **41%** |               6 |       43% |   57 |   16 |   13 |      21 |       57 |      0 |
+| Black Hand (2003)                        |   286 |   117 |  **41%** |               6 |       43% |   56 |   16 |   13 |      21 |       57 |      0 |
 | Prophecies league promo (2004)           |     2 |     1 |  **50%** |               0 |       50% |    1 |    0 |    0 |       0 |        0 |      0 |
 | 2004 promo (2004)                        |     3 |     0 |   **0%** |               0 |        0% |    0 |    0 |    0 |       0 |        3 |      0 |
 | Gehenna promo (2004)                     |     1 |     0 |   **0%** |               0 |        0% |    1 |    0 |    0 |       0 |        0 |      0 |
-| Gehenna (2004)                           |   150 |    47 |  **31%** |               5 |       35% |   36 |    4 |   16 |       1 |       41 |      0 |
+| Gehenna (2004)                           |   150 |    48 |  **32%** |               5 |       35% |   36 |    3 |   16 |       1 |       41 |      0 |
 | Fall 2004 Storyline promo (2004)         |     2 |     1 |  **50%** |               0 |       50% |    0 |    0 |    0 |       0 |        1 |      0 |
 | Tenth Anniversary (2004)                 |   190 |    17 |   **9%** |               0 |        9% |   30 |    3 |    4 |      60 |       76 |      0 |
 | Kindred Most Wanted promo (2005)         |     1 |     0 |   **0%** |               0 |        0% |    0 |    0 |    0 |       0 |        1 |      0 |
 | 2005 Tournament promo (2005)             |     2 |     0 |   **0%** |               0 |        0% |    2 |    0 |    0 |       0 |        0 |      0 |
-| Kindred Most Wanted (2005)               |   314 |   135 |  **43%** |               1 |       43% |   47 |   16 |   34 |      17 |       64 |      0 |
+| Kindred Most Wanted (2005)               |   314 |   136 |  **43%** |               1 |       44% |   47 |   15 |   34 |      17 |       64 |      0 |
 | Legacies of Blood promo (2005)           |     2 |     0 |   **0%** |               0 |        0% |    0 |    0 |    0 |       0 |        2 |      0 |
 | 2005 Storyline promo (2005)              |     3 |     0 |   **0%** |               0 |        0% |    0 |    0 |    0 |       0 |        3 |      0 |
-| Legacies of Blood (2005)                 |   461 |   106 |  **23%** |               0 |       23% |  117 |   15 |  124 |      24 |       75 |      0 |
+| Legacies of Blood (2005)                 |   461 |   107 |  **23%** |               0 |       23% |  116 |   15 |  124 |      24 |       75 |      0 |
 | 2006 Tournament promo (2006)             |     7 |     3 |  **43%** |               0 |       43% |    2 |    1 |    0 |       0 |        1 |      0 |
 | Nights of Reckoning (2006)               |    60 |     0 |   **0%** |               0 |        0% |   14 |    0 |   26 |       0 |        0 |     20 |
 | 2006 Championship promo (2006)           |     1 |     0 |   **0%** |               0 |        0% |    0 |    0 |    0 |       0 |        1 |      0 |
 | Third Edition promo (2006)               |     2 |     0 |   **0%** |               0 |        0% |    0 |    0 |    0 |       0 |        2 |      0 |
-| Third Edition (2006)                     |   537 |   280 |  **52%** |              14 |       55% |   80 |   21 |   35 |      34 |       73 |      0 |
+| Third Edition (2006)                     |   537 |   287 |  **53%** |              14 |       56% |   77 |   19 |   35 |      34 |       71 |      0 |
 | 2006 Storyline promo (2006)              |     1 |     0 |   **0%** |               0 |        0% |    0 |    0 |    0 |       0 |        1 |      0 |
 | 2006 EC Tournament promo (2006)          |     1 |     0 |   **0%** |               0 |        0% |    1 |    0 |    0 |       0 |        0 |      0 |
 | Sword of Caine promo (2007)              |     1 |     0 |   **0%** |               0 |        0% |    0 |    0 |    0 |       0 |        1 |      0 |
 | Sword of Caine (2007)                    |    60 |    10 |  **17%** |               0 |       17% |   23 |    4 |    3 |       0 |       20 |      0 |
 | 2007 Promo (2007)                        |     1 |     0 |   **0%** |               0 |        0% |    1 |    0 |    0 |       0 |        0 |      0 |
-| Lords of the Night (2007)                |   295 |   107 |  **36%** |               0 |       36% |   42 |   22 |   60 |      16 |       48 |      0 |
+| Lords of the Night (2007)                |   295 |   108 |  **37%** |               0 |       37% |   41 |   22 |   60 |      16 |       48 |      0 |
 | 2008 Tournament promo (2008)             |    16 |     6 |  **38%** |               0 |       38% |    8 |    1 |    0 |       0 |        1 |      0 |
 | Blood Shadowed Court (2008)              |   100 |     1 |   **1%** |               0 |        1% |    0 |    0 |    0 |      35 |       64 |      0 |
 | Twilight Rebellion (2008)                |    60 |    13 |  **22%** |               1 |       23% |   17 |    0 |   10 |       2 |       17 |      0 |
 | 2008 Storyline promo (2008)              |     2 |     0 |   **0%** |               0 |        0% |    2 |    0 |    0 |       0 |        0 |      0 |
-| Keepers of Tradition (2008)              |   457 |   250 |  **55%** |              13 |       58% |   70 |   27 |    9 |      13 |       75 |      0 |
+| Keepers of Tradition (2008)              |   457 |   251 |  **55%** |              13 |       58% |   70 |   26 |    9 |      13 |       75 |      0 |
 | 2009 Tournament / Storyline promo (2009) |    13 |     2 |  **15%** |               0 |       15% |    9 |    0 |    0 |       0 |        2 |      0 |
 | Ebony Kingdom (2009)                     |    62 |     1 |   **2%** |               0 |        2% |   31 |    5 |    5 |       6 |       14 |      0 |
-| Heirs to the Blood (2010)                |   324 |    73 |  **23%** |               4 |       24% |   64 |    8 |   85 |      15 |       75 |      0 |
+| Heirs to the Blood (2010)                |   324 |    74 |  **23%** |               4 |       24% |   63 |    8 |   85 |      15 |       75 |      0 |
 | 2010 Storyline promo (2010)              |     5 |     0 |   **0%** |               0 |        0% |    3 |    0 |    0 |       0 |        2 |      0 |
 | Danse Macabre (2013)                     |    34 |     3 |   **9%** |               1 |       12% |    5 |    3 |    1 |       3 |       18 |      0 |
 | The Unaligned (2014)                     |    76 |     9 |  **12%** |               0 |       12% |    7 |    0 |   10 |      11 |       39 |      0 |
@@ -133,25 +133,25 @@
 | 2023 Zaragosa Promo (2023)               |     1 |     1 | **100%** |               0 |      100% |    0 |    0 |    0 |       0 |        0 |      0 |
 | 2023 Mineiro Promo (2023)                |     1 |     1 | **100%** |               0 |      100% |    0 |    0 |    0 |       0 |        0 |      0 |
 | ★ Fifth Edition (Companion) (2024)       |   115 |   103 |  **90%** |              12 |      100% |    0 |    0 |    0 |       0 |        0 |      0 |
-| Thirtieth Anniversary (2024)             |    55 |    30 |  **55%** |               0 |       55% |    8 |    3 |    0 |       2 |       12 |      0 |
+| Thirtieth Anniversary (2024)             |    55 |    31 |  **56%** |               0 |       56% |    7 |    3 |    0 |       2 |       12 |      0 |
 | ★ New Blood III (2025)                   |   131 |   123 |  **94%** |               8 |      100% |    0 |    0 |    0 |       0 |        0 |      0 |
 | 2025 CC Promo (2025)                     |     2 |     2 | **100%** |               0 |      100% |    0 |    0 |    0 |       0 |        0 |      0 |
 | ★ Sabbat V5 (2025)                       |   146 |   124 |  **85%** |              22 |      100% |    0 |    0 |    0 |       0 |        0 |      0 |
 | 2025 European GP Promo (2025)            |     1 |     1 | **100%** |               0 |      100% |    0 |    0 |    0 |       0 |        0 |      0 |
 | Print on Demand                          |   943 |    82 |   **9%** |               0 |        9% |  127 |    3 |  295 |      88 |      348 |      0 |
-| **All unique cards**                     |  4149 |  1151 |  **28%** |             170 |       32% |  742 |  139 |  478 |     334 |     1115 |     20 |
+| **All unique cards**                     |  4149 |  1165 |  **28%** |             170 |       32% |  737 |  137 |  478 |     334 |     1108 |     20 |
 
 ## Totals
 
 |                                            |    Cards |    % |
 | ------------------------------------------ | -------: | ---: |
-| Built                                      |     1151 |  28% |
+| Built                                      |     1165 |  28% |
 | Whole, no build (V5 crypt)                 |      170 |   4% |
-| Planned T1 (library, no discipline)        |      742 |  18% |
-| Planned T2 (library, pool disciplines)     |      139 |   3% |
+| Planned T1 (library, no discipline)        |      737 |  18% |
+| Planned T2 (library, pool disciplines)     |      137 |   3% |
 | Planned T3 (library, legacy discipline)    |      478 |  12% |
 | Planned §7 gate (legacy vampire, whole)    |      334 |   8% |
-| Planned §7 build (legacy vampire, ability) |     1115 |  27% |
+| Planned §7 build (legacy vampire, ability) |     1108 |  27% |
 | Imbued (out of scope)                      |       20 |   0% |
 | **Total**                                  | **4149** | 100% |
 
@@ -161,7 +161,7 @@ planned buckets, except the Imbued. No date is attached to a bucket — waves la
 
 ## Precon decks
 
-The 43 preconstructed decks the registry derives from the KRCG
+The 44 preconstructed decks the registry derives from the KRCG
 snapshot. **Implemented %** counts CARD COPIES whose card is in the pool and
 built. **Playable as printed** is the deck importer's own verdict: a crypt of
 12+, a library of 60–90, one crypt group or two
@@ -214,11 +214,12 @@ half decks, sold in pairs, and not a defect in the pool.
 | Ventrue                           | Keepers of Tradition      |    12 |      77 |      **100%** | yes                 | —                             |
 | Libertine Ball                    | Sabbat Preconstructed     |    12 |      77 |      **100%** | yes                 | —                             |
 | Pact with Nephandi                | Sabbat Preconstructed     |    12 |      77 |      **100%** | yes                 | —                             |
+| Starter Kit Brujah antitribu      | Third Edition             |     6 |      44 |      **100%** | no                  | crypt 6 < 12; library 44 < 60 |
 | Starter Kit Tremere antitribu     | Third Edition             |     6 |      44 |      **100%** | no                  | crypt 6 < 12; library 44 < 60 |
 | Tremere antitribu                 | Third Edition             |    12 |      77 |      **100%** | yes                 | —                             |
 
-**24 of 43 playable as printed**, and **43 of
-43 at 100% implemented**. Every card in every precon is a V5 card, so this
+**24 of 44 playable as printed**, and **44 of
+44 at 100% implemented**. Every card in every precon is a V5 card, so this
 table moves only if the V5 pool does — the library waves of §6 widen the pool
 AROUND these decks, not inside them.
 
@@ -260,7 +261,7 @@ Two decks are left out on purpose, at the owner's word (2026-09-15):
 
 | Deck                            | Set                   | Year | Crypt | Library | Implemented % | Legal shape | Why not                       |
 | ------------------------------- | --------------------- | ---: | ----: | ------: | ------------: | ----------- | ----------------------------- |
-| Brujah antitribu                | Sabbat War            | 2000 |    12 |      77 |       **85%** | yes         | —                             |
+| Brujah antitribu                | Sabbat War            | 2000 |    12 |      77 |       **92%** | yes         | —                             |
 | Lasombra                        | Sabbat War            | 2000 |    12 |      77 |       **60%** | yes         | —                             |
 | Tzimisce                        | Sabbat War            | 2000 |    12 |      77 |       **62%** | yes         | —                             |
 | Ventrue antitribu               | Sabbat War            | 2000 |    12 |      77 |       **78%** | yes         | —                             |
@@ -273,16 +274,16 @@ Two decks are left out on purpose, at the owner's word (2026-09-15):
 | Toreador antitribu              | Black Hand            | 2003 |    12 |      77 |       **72%** | yes         | —                             |
 | Tremere antitribu               | Black Hand            | 2003 |    12 |      77 |      **100%** | yes         | —                             |
 | Alastors                        | Kindred Most Wanted   | 2005 |    12 |      77 |       **74%** | yes         | —                             |
-| Anathema                        | Kindred Most Wanted   | 2005 |    12 |      77 |       **70%** | yes         | —                             |
+| Anathema                        | Kindred Most Wanted   | 2005 |    12 |      77 |       **73%** | yes         | —                             |
 | Baali                           | Kindred Most Wanted   | 2005 |    12 |      77 |       **47%** | yes         | —                             |
 | Gangrel antitribu               | Kindred Most Wanted   | 2005 |    12 |      77 |       **66%** | yes         | —                             |
-| Akunanse                        | Legacies of Blood     | 2005 |    12 |      77 |       **61%** | yes         | —                             |
+| Akunanse                        | Legacies of Blood     | 2005 |    12 |      77 |       **62%** | yes         | —                             |
 | Guruhi                          | Legacies of Blood     | 2005 |    12 |      77 |       **66%** | yes         | —                             |
 | Ishtarri                        | Legacies of Blood     | 2005 |    12 |      77 |       **65%** | yes         | —                             |
 | Osebo                           | Legacies of Blood     | 2005 |    12 |      77 |       **61%** | yes         | —                             |
-| Brujah antitribu                | Third Edition         | 2006 |    12 |      77 |       **87%** | yes         | —                             |
+| Brujah antitribu                | Third Edition         | 2006 |    12 |      77 |       **98%** | yes         | —                             |
 | Malkavian antitribu             | Third Edition         | 2006 |    12 |      77 |       **67%** | yes         | —                             |
-| Starter Kit Brujah antitribu    | Third Edition         | 2006 |     6 |      44 |       **92%** | no          | crypt 6 < 12; library 44 < 60 |
+| Starter Kit Brujah antitribu    | Third Edition         | 2006 |     6 |      44 |      **100%** | no          | crypt 6 < 12; library 44 < 60 |
 | Starter Kit Malkavian antitribu | Third Edition         | 2006 |     5 |      43 |       **75%** | no          | crypt 5 < 12; library 43 < 60 |
 | Starter Kit Tremere antitribu   | Third Edition         | 2006 |     6 |      44 |      **100%** | no          | crypt 6 < 12; library 44 < 60 |
 | Starter Kit Tzimisce            | Third Edition         | 2006 |     6 |      44 |       **68%** | no          | crypt 6 < 12; library 44 < 60 |
@@ -299,7 +300,7 @@ Two decks are left out on purpose, at the owner's word (2026-09-15):
 | Gargoyles                       | Heirs to the Blood    | 2010 |    12 |      77 |       **53%** | yes         | —                             |
 | Kiasyd                          | Heirs to the Blood    | 2010 |    12 |      77 |       **45%** | yes         | —                             |
 | Salubri antitribu               | Heirs to the Blood    | 2010 |    12 |      77 |       **66%** | yes         | —                             |
-| Samedi                          | Heirs to the Blood    | 2010 |    12 |      77 |       **52%** | yes         | —                             |
+| Samedi                          | Heirs to the Blood    | 2010 |    12 |      77 |       **56%** | yes         | —                             |
 | Den of Fiends                   | Sabbat Preconstructed | 2019 |    12 |      77 |       **63%** | yes         | —                             |
 | Libertine Ball                  | Sabbat Preconstructed | 2019 |    12 |      77 |      **100%** | yes         | —                             |
 | Pact with Nephandi              | Sabbat Preconstructed | 2019 |    12 |      77 |      **100%** | yes         | —                             |

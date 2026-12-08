@@ -28,6 +28,8 @@ import {
   refused,
   controllerRefusal,
   allyFetchCandidates,
+  canPlayMode,
+  meetsRequirements,
 } from "./compile.ts";
 import type { CardSpec } from "./spec.ts";
 
@@ -341,6 +343,8 @@ const CRUSADES: CardSpec[] = (
     // ANTITRIBU clan or Lucita, which it still does not.
     [100455, "Berlin", "Lasombra"],
     [100463, "Istanbul", "Tzimisce"],
+    // Bundle C wave 136: Brujah antitribu opened 0.11.99.
+    [100471, "Rome", "Brujah antitribu"],
   ] as Array<[number, string, string?]>
 ).map(([id, city, clan]) => crusade(id, city, clan));
 
@@ -2565,6 +2569,97 @@ export const cardSpecs: CardSpec[] = [
         ],
       },
     ],
+  },
+  // Bundle C, wave 135 — strikes (docs/brujah-antitribu-design.md §7).
+  {
+    // "Only usable at long range. [pot] Strike: 3R damage, and prevent 1
+    //  damage from the opposing minion's strike during this strike
+    //  resolution. If the opposing minion has Celerity [cel], he or she can
+    //  burn 1 blood to prevent all damage from this strike. [POT] As above,
+    //  but for 4R damage and prevent 2 damage from the opposing minion's
+    //  strike."
+    // The prevention is automatic and covers a first strike too; the escape
+    // is open to any minion with Celerity (owner, 2026-12-06, §7.5).
+    krcgId: 101888,
+    name: "Stunt Cycle",
+    cardType: "combat",
+    bloodCost: 0,
+    usable: [],
+    modes: [
+      {
+        level: "basic",
+        discipline: "pot",
+        usable: ["onlyAtLongRange"],
+        effects: [
+          {
+            kind: "strikeDamage",
+            amount: 3,
+            ranged: true,
+            aggravated: false,
+            riders: { preventOpposing: 1, celerityEscape: 1 },
+          },
+        ],
+      },
+      {
+        level: "superior",
+        discipline: "pot",
+        usable: ["onlyAtLongRange"],
+        effects: [
+          {
+            kind: "strikeDamage",
+            amount: 4,
+            ranged: true,
+            aggravated: false,
+            riders: { preventOpposing: 2, celerityEscape: 1 },
+          },
+        ],
+      },
+    ],
+  },
+  {
+    // "[pot] Strike: hand strike or use a melee weapon strike. This strike
+    //  is at +2 damage. [POT] Only usable when the opposing vampire is going
+    //  into torpor; not usable by a vampire being burned or going into
+    //  torpor. Burn the opposing vampire instead of sending that vampire to
+    //  torpor."
+    // Basic is Anticipation's shape; superior is the bespoke `decapitate`,
+    // played into the going-to-torpor step (Amaranth's).
+    krcgId: 100511,
+    name: "Decapitate",
+    cardType: "combat",
+    bloodCost: 2,
+    usable: [],
+    modes: [
+      {
+        level: "basic",
+        discipline: "pot",
+        effects: [{ kind: "strikeHandBonus", bonus: 2, orMeleeWeapon: true }],
+      },
+      { level: "superior", discipline: "pot", effects: [] },
+    ],
+  },
+  {
+    // "Weapon. 1R aggravated damage each strike, only usable once per
+    //  combat, and only usable at long range. The minion with this
+    //  equipment may lock to give an acting minion -1 stealth for the
+    //  current action."
+    // Not a gun: the card does not say so (RPG Launcher's reading). The
+    // lock is the bespoke `starshellGrenadeLauncher`.
+    krcgId: 101860,
+    name: "Starshell Grenade Launcher",
+    cardType: "equipment",
+    bloodCost: 0,
+    poolCost: 2,
+    weapon: {
+      damage: 1,
+      ranged: true,
+      aggravated: true,
+      onlyAtLongRange: true,
+      usableOnce: "combat",
+    },
+    permanent: { where: "bearer", statics: {}, tags: ["weapon"] },
+    usable: [],
+    modes: [{ level: "basic", discipline: null, effects: [] }],
   },
   {
     // "+1 stealth action.
@@ -6101,6 +6196,65 @@ export const cardSpecs: CardSpec[] = [
       statics: { playsChosenDisciplineAsThough: "superior" },
       tags: [],
       attach: { scope: "own", kind: "vampire", clan: "Tremere antitribu" },
+    },
+    usable: [],
+    modes: [{ level: "basic", discipline: null, effects: [] }],
+  },
+  {
+    // "Master: Discipline. Trifle. Put this card on a Laibon or on a
+    //  vampire with Protean [pro]. This vampire gains one level of Abombwe
+    //  [abo]. Capacity increases by 1: the vampire is one generation
+    //  older. Cannot be placed on a vampire with superior Abombwe [ABO]."
+    //
+    // The Discipline masters' shape with a UNION attach filter. No Laibon
+    // is in the pool, so today only the Protean half can match.
+    // Requirements are ignored when it isn't played normally
+    // [LSJ 20051116-2]; nothing in the pool puts a master in play another
+    // way. docs/data-cards-plan.md §7.2
+    krcgId: 100009,
+    name: "Abombwe",
+    cardType: "master",
+    bloodCost: 0,
+    poolCost: 0,
+    trifle: true,
+    permanent: {
+      where: "bearer",
+      statics: { disciplineBoost: "abo", capacityBonus: 1 },
+      tags: ["discipline"],
+      attach: {
+        scope: "own",
+        kind: "vampire",
+        notSuperiorDiscipline: "abo",
+        anyOf: [{ sect: "laibon" }, { discipline: "pro" }],
+      },
+    },
+    usable: [],
+    modes: [{ level: "basic", discipline: null, effects: [] }],
+  },
+  {
+    // "Master: Discipline. Trifle. Unique. Put this card on a vampire you
+    //  control and choose a Discipline. This vampire gains 1 level of that
+    //  Discipline. Burn this card during your discard phase."
+    //
+    // The choice is asked as it enters play and written onto the entry as
+    // its `disciplineBoost`, the static every Discipline master already
+    // uses (the bespoke handler below). Every Discipline in the game is
+    // offered, Infernal Pact's reading of "choose a Discipline" (owner
+    // ruling 2026-12-02). Unique and a Discipline source even when not
+    // played normally [LSJ 20071001-1] [LSJ 20100422].
+    // docs/data-cards-plan.md §7.2
+    krcgId: 100025,
+    name: "Agent of Power",
+    cardType: "master",
+    bloodCost: 0,
+    poolCost: 0,
+    trifle: true,
+    unique: true,
+    permanent: {
+      where: "bearer",
+      statics: {},
+      tags: ["discipline"],
+      attach: { scope: "own", kind: "vampire" },
     },
     usable: [],
     modes: [{ level: "basic", discipline: null, effects: [] }],
@@ -18749,6 +18903,28 @@ export const cardSpecs: CardSpec[] = [
       },
     ],
   },
+  {
+    // "Requires a titled vampire. Choose one or more Methuselahs.
+    //  Successful referendum means each chosen Methuselah chooses up to
+    //  three library cards in their ash heap and shuffles them into their
+    //  library. Remove this card from the game, even if the action or the
+    //  referendum fails or is canceled." Bundle C wave 136
+    //  (docs/brujah-antitribu-design.md §8).
+    krcgId: 101590,
+    name: "Reinforcements",
+    cardType: "politicalAction",
+    bloodCost: 0,
+    requiresTitled: true,
+    removedFromGameAfterPlay: true,
+    usable: [],
+    modes: [
+      {
+        level: "basic",
+        discipline: null,
+        effects: [{ kind: "refAshHeapToLibrary", upTo: 3 }],
+      },
+    ],
+  },
   // --- Referendums that become a TABLE RULE
   //     (docs/table-referendums-design.md) ---
   {
@@ -22013,6 +22189,37 @@ export const cryptSpecs: CardSpec[] = [
   condCrypt(200610, "Hugo (G2)", [
     { intercept: -1, actingMinion: { clan: ["Lasombra", "Tzimisce"] } },
   ]),
+  // Bundle C, wave 135 (docs/brujah-antitribu-design.md §7).
+  // "Sabbat priscus: Once each combat, Bronwen may dodge as a strike." —
+  // Eugene's clause.
+  cryptPerm(200220, "Bronwen (G2)", { grantsStrikePerCombat: { kind: "dodge" } }),
+  // "Sabbat priscus: Damage from Hektor's hand strikes is aggravated. Baali
+  //  get +1 bleed when bleeding you." The second is Aranthebes' aura with
+  //  the sign turned; whole but unreachable until a Baali is in the pool.
+  cryptPerm(200584, "Hektor (G4)", {
+    statics: { aggravatedHandStrikes: true },
+    aura: { scope: "global", clan: "Baali", bleedAgainstController: 1 },
+  }),
+  // "Sabbat: +1 strength."
+  flatCrypt(201187, "Richter, The Templar of Du Mont (G2)", { strength: 1 }),
+  // Bundle C, wave 136 (docs/brujah-antitribu-design.md §8).
+  // "Sabbat Archbishop of Washington, D.C.: When a referendum Armin calls
+  //  passes, you gain 1 pool after resolving the referendum." The pool is
+  //  the bespoke `arminBrenner`, on Guru's hook.
+  flatCrypt(200138, "Armin Brenner (G4)", {}),
+  // "Sabbat bishop: If Sela becomes an archbishop, each ready bishop
+  //  controlled by your prey burns 1 blood. +1 bleed." The burn is the
+  //  bespoke `sela`, on `onTitleGained`.
+  flatCrypt(201259, "Sela (G2)", { bleed: 1 }),
+  // "Sabbat: Sarah gets -1 stealth during actions directed at a Methuselah
+  //  who controls a ready bishop or archbishop."
+  condCrypt(201237, "Sarah Brando (G2)", [
+    { stealth: -1, controller: { targetControlsReadyTitle: ["bishop", "archbishop"] } },
+  ]),
+  // "Sabbat: If Rigby attempts to block a Sabbat vampire and fails, and any
+  //  of your predator's bishops are not at full capacity, move 1 blood from
+  //  Rigby to one of those bishops." The bespoke `rigby`, on `onBlockFailed`.
+  flatCrypt(201190, "Rigby, Crusade Vanguard (G2)", {}),
 ];
 
 /** A crypt card whose whole ability is unconditional statics. */
@@ -24202,6 +24409,117 @@ const undeadPersistence: CardHandler = {
 };
 
 /**
+ * Decapitate (100511), superior: "Only usable when the opposing vampire is
+ * going into torpor; not usable by a vampire being burned or going into
+ * torpor. Burn the opposing vampire instead of sending that vampire to
+ * torpor." Amaranth's shape: played into `combat.goingToTorpor`, the torpor
+ * REPLACED (`TorporPrevented`, so no Minor Boon or Bravo hook fires). A card
+ * played first that stops the torpor (Undead Persistence basic) clears
+ * `torporPending`, so it is no longer offered [RTR 20010711]. The player
+ * is whoever can play superior Potence: the card does not say vampire.
+ * Basic is the compiled `strikeHandBonus`. docs/brujah-antitribu-design.md §7.3
+ */
+const decapitateBase = compileSpec(specByName("Decapitate"));
+const decapitate: CardHandler = {
+  ...decapitateBase,
+  options(card, ctx) {
+    const basic = decapitateBase
+      .options(card, ctx)
+      .filter((o) => o.kind === "playCard" && o.mode === "basic");
+    const cf = ctx.combat;
+    if (ctx.window !== "combat.goingToTorpor" || !cf) return basic;
+    const spec = specByName(this.name);
+    const sup = spec.modes.find((m) => m.level === "superior")!;
+    const out: LegalOption[] = [...basic];
+    for (const [side, m] of combatantsOf(ctx.state, cf)) {
+      // "Not usable by a vampire being burned or going into torpor": not
+      // ready covers both `torporPending` and a vampire whose aggravated
+      // damage already put it there (`inTorpor`).
+      if (m.controller !== ctx.seat || !isReady(m)) continue;
+      if (m.blood < spec.bloodCost) continue;
+      if (!meetsRequirements(m, spec) || !canPlayMode(m, sup, spec, ctx.state)) continue;
+      const o = findMinion(ctx.state, side === "acting" ? cf.opposing : cf.acting);
+      if (!o || o.kind !== "vampire" || !o.torporPending) continue;
+      out.push({
+        id: playOptionId(this.name, "superior", m.id, card.id),
+        kind: "playCard",
+        label: `${this.name} (superior) — burn ${o.name} instead of torpor`,
+        card: card.id,
+        name: this.name,
+        minion: m.id,
+        mode: "superior",
+        params: { victim: o.id },
+      });
+    }
+    return out;
+  },
+  resolve(play, ops) {
+    if (play.mode !== "superior") {
+      decapitateBase.resolve(play, ops);
+      return;
+    }
+    const cf = ops.state.frames.filter((f) => f.kind === "combat").pop();
+    if (!cf || cf.kind !== "combat" || !play.minion) return;
+    const m = findMinion(ops.state, play.minion);
+    const o = findMinion(ops.state, play.params["victim"] ?? "");
+    // Re-derived at resolution: either can have changed since the play.
+    if (!m || !o || !isReady(m) || !o.torporPending) return;
+    if (![cf.acting, cf.opposing].includes(m.id) || ![cf.acting, cf.opposing].includes(o.id)) return;
+    ops.emit({ type: "TorporPrevented", minion: o.id });
+    ops.burnMinion(o.id);
+  },
+};
+
+/**
+ * Starshell Grenade Launcher (101860): "The minion with this equipment may
+ * lock to give an acting minion -1 stealth for the current action."
+ * Aranthebes' lock, except it locks the BEARER and any acting minion will
+ * do. No block attempt is needed [LSJ 20020612]; it is usable again if the
+ * bearer unlocks [LSJ 20011023-2], so the lock is the only limit; and it
+ * does not commit the bearer to the Launcher's strike [LSJ 19971215]. The
+ * weapon half is the compiled spec. docs/brujah-antitribu-design.md §7.3
+ */
+const starshellBase = compileSpec(specByName("Starshell Grenade Launcher"));
+const starshellGrenadeLauncher: CardHandler = {
+  ...starshellBase,
+  abilityOptions(entry, owner, ctx) {
+    const base = starshellBase.abilityOptions?.(entry, owner, ctx) ?? [];
+    if (ctx.window !== "action.effects" || ctx.seat !== owner.seat || !owner.minion) return base;
+    const bearer = findMinion(ctx.state, owner.minion);
+    if (!bearer || bearer.locked || !isReady(bearer)) return base;
+    const af = ctx.action;
+    if (!af || af.step !== "A") return base;
+    const actor = findMinion(ctx.state, af.acting);
+    if (!actor) return base;
+    return [
+      ...base,
+      {
+        id: `ability:Starshell Grenade Launcher:${entry.card.id}:stealth`,
+        kind: "useAbility",
+        label: `Starshell Grenade Launcher: lock ${bearer.name} to give ${actor.name} -1 stealth`,
+        source: entry.card.id,
+        params: { starshell: "stealth" },
+      },
+    ];
+  },
+  useAbility(entry, owner, choice, ops) {
+    if (choice.params["starshell"] !== "stealth") {
+      starshellBase.useAbility?.(entry, owner, choice, ops);
+      return;
+    }
+    const af = ops.action();
+    if (!af || !owner.minion) return;
+    ops.emit({ type: "MinionLocked", minion: owner.minion });
+    ops.emit({
+      type: "StealthModified",
+      actionId: af.actionId,
+      delta: -1,
+      source: "Starshell Grenade Launcher",
+    });
+  },
+};
+
+/**
  * Rötschreck (101654): "Master: out-of-turn. Frenzy. Put this card on a
  * vampire when an opposing minion attempts to inflict aggravated damage on
  * him or her, whether the damage would be successfully inflicted or not.
@@ -25421,6 +25739,45 @@ const trophyRetainers: CardHandler = {
     }
     // "…search your library (SHUFFLE AFTERWARD) or hand".
     ops.shuffleLibrary(frame.seat);
+  },
+};
+
+/**
+ * Agent of Power (100025) — the compiled master (trifle, unique, on a
+ * vampire you control) plus "choose a Discipline", asked as it enters play
+ * like Infernal Pact's, and "burn this card during your discard phase".
+ * The answer becomes the entry's own `disciplineBoost` — a NEW statics
+ * object, since the spec's is shared by every copy.
+ * docs/data-cards-plan.md §7.2
+ */
+const agentOfPowerCompiled = compileSpec(specByName("Agent of Power"));
+const agentOfPower: CardHandler = {
+  ...agentOfPowerCompiled,
+  onEnterPlay(entry, owner, ops) {
+    agentOfPowerCompiled.onEnterPlay?.(entry, owner, ops);
+    const seat = entry.controller ?? owner.seat;
+    ops.raiseChoice({ seat, cardName: "Agent of Power", cardId: entry.card.id, key: "discipline" });
+  },
+  choiceOptions(frame) {
+    return ALL_DISCIPLINES.map((d) => ({
+      id: `choice:Agent of Power:${frame.cardId}:discipline:${d}`,
+      kind: "answerChoice" as const,
+      label: `Agent of Power: +1 level of ${d}`,
+      params: { discipline: d },
+    }));
+  },
+  applyChoice(frame, choice, ops) {
+    const d = choice.params["discipline"];
+    const entry = ops.state.seats
+      .flatMap((s) => s.minions.flatMap((m) => m.attached))
+      .find((p) => p.card.id === frame.cardId);
+    if (entry && d) entry.statics = { ...entry.statics, disciplineBoost: d };
+  },
+  onDiscardPhase(entry, owner, turnSeat, ops) {
+    agentOfPowerCompiled.onDiscardPhase?.(entry, owner, turnSeat, ops);
+    // "YOUR discard phase": the card's controller's.
+    if (turnSeat !== (entry.controller ?? owner.seat)) return;
+    ops.burnPermanent(entry.card.id);
   },
 };
 
@@ -30449,6 +30806,129 @@ const marcelDeBreau: CardHandler = (() => {
   };
 })();
 
+/** A crypt spec's compiled handler — `cryptSpecs`, which `specByName` does
+ *  not search. */
+function compileCrypt(name: string): CardHandler {
+  const spec = cryptSpecs.find((s) => s.name === name);
+  if (!spec) throw new Error(`no crypt spec named ${name}`);
+  return compileSpec(spec);
+}
+
+/**
+ * Armin Brenner (200138) — "When a referendum Armin calls passes, you gain
+ * 1 pool after resolving the referendum." After the effects, including any
+ * oust [LSJ 20090115-2], which is where `onReferendumPassed` fires (Guru).
+ * "You" is Armin's controller. docs/brujah-antitribu-design.md §8
+ */
+const arminBrenner: CardHandler = (() => {
+  const base = compileCrypt("Armin Brenner (G4)");
+  return {
+    ...base,
+    onReferendumPassed(entry, owner, info, ops) {
+      base.onReferendumPassed?.(entry, owner, info, ops);
+      if (owner.minion === null || info.callingMinion !== owner.minion) return;
+      const armin = findMinion(ops.state, owner.minion);
+      if (!armin) return;
+      const you = getSeat(ops.state, armin.controller);
+      if (you.ousted) return;
+      ops.emit({ type: "PoolGained", seat: you.id, amount: 1 });
+    },
+  };
+})();
+
+/**
+ * Sela (201259) — "If Sela becomes an archbishop, each ready bishop
+ * controlled by your prey burns 1 blood." Each time she gains an
+ * archbishop title she did not hold, even one contested at once; a title
+ * RESTORED as a contest ends is not a new one (owner, 2026-12-06).
+ * docs/brujah-antitribu-design.md §8
+ */
+const sela: CardHandler = (() => {
+  const base = compileCrypt("Sela (G2)");
+  return {
+    ...base,
+    onTitleGained(entry, owner, info, ops) {
+      base.onTitleGained?.(entry, owner, info, ops);
+      if (owner.minion === null || info.minion !== owner.minion) return;
+      if (info.title !== "archbishop" || info.before === "archbishop" || info.restored) return;
+      const me = findMinion(ops.state, owner.minion);
+      if (!me) return;
+      const prey = getSeat(ops.state, preyOf(ops.state, me.controller));
+      if (prey.id === me.controller) return;
+      for (const m of [...prey.minions]) {
+        if (m.title !== "bishop" || !isReady(m) || m.blood <= 0) continue;
+        ops.emit({ type: "BloodBurned", minion: m.id, amount: 1 });
+      }
+    },
+  };
+})();
+
+/** The predator's bishops below full capacity Rigby may feed. A bishop in
+ *  torpor counts: the card does not say ready. */
+function rigbyBishops(state: GameState, rigbySeat: SeatId): MinionState[] {
+  const pred = predatorOf(state, rigbySeat);
+  if (pred === rigbySeat) return [];
+  return getSeat(state, pred).minions.filter(
+    (m) => m.kind === "vampire" && m.title === "bishop" && m.blood < capacityOf(m),
+  );
+}
+
+/**
+ * Rigby, Crusade Vanguard (201190) — "If Rigby attempts to block a Sabbat
+ * vampire and fails, and any of your predator's bishops are not at full
+ * capacity, move 1 blood from Rigby to one of those bishops." One bishop
+ * takes it at once; two or more raise a choice for Rigby's controller.
+ * docs/brujah-antitribu-design.md §8
+ */
+const rigby: CardHandler = (() => {
+  const base = compileCrypt("Rigby, Crusade Vanguard (G2)");
+  const move = (ops: EngineOps, from: MinionId, to: MinionId): void => {
+    ops.emit({ type: "BloodBurned", minion: from, amount: 1 });
+    ops.emit({ type: "BloodGained", minion: to, amount: 1 });
+  };
+  return {
+    ...base,
+    onBlockFailed(entry, owner, info, ops) {
+      base.onBlockFailed?.(entry, owner, info, ops);
+      if (owner.minion === null || info.blocker !== owner.minion) return;
+      const me = findMinion(ops.state, owner.minion);
+      const actor = findMinion(ops.state, info.acting);
+      if (!me || me.blood <= 0) return;
+      if (!actor || actor.kind !== "vampire" || actor.sect !== "sabbat") return;
+      const bishops = rigbyBishops(ops.state, me.controller);
+      if (bishops.length === 0) return;
+      if (bishops.length === 1) {
+        move(ops, me.id, bishops[0]!.id);
+        return;
+      }
+      ops.raiseChoice({
+        seat: me.controller,
+        cardName: this.name,
+        cardId: entry.card.id,
+        key: "bishop",
+        params: { rigby: me.id },
+        optional: false,
+      });
+    },
+    choiceOptions(frame, state) {
+      const me = findMinion(state, frame.params["rigby"] ?? "");
+      if (!me) return [];
+      return rigbyBishops(state, me.controller).map((m) => ({
+        id: `choice:${this.name}:${frame.cardId}:bishop:${m.id}`,
+        kind: "answerChoice" as const,
+        label: `${this.name}: move 1 blood to ${m.name}`,
+        params: { minion: m.id },
+      }));
+    },
+    applyChoice(frame, choice, ops) {
+      const me = findMinion(ops.state, frame.params["rigby"] ?? "");
+      const to = choice.params["minion"] ?? "";
+      if (!me || me.blood <= 0 || !findMinion(ops.state, to)) return;
+      move(ops, me.id, to);
+    },
+  };
+})();
+
 /** Find any card in play by instance id — seat-level or attached. */
 function findEntryById(state: GameState, cardId: string): PermanentInPlay | null {
   for (const s of state.seats) {
@@ -31207,6 +31687,7 @@ export function buildHandlerRegistry(): HandlerRegistry {
     trophyDiscipline,
     trophyChosen,
     trophyRetainers,
+    agentOfPower,
     masqueradeEndangered,
     xtcLacedBlood,
     taintedVitae,
@@ -31218,6 +31699,8 @@ export function buildHandlerRegistry(): HandlerRegistry {
     minorBoon,
     amaranth,
     undeadPersistence,
+    decapitate,
+    starshellGrenadeLauncher,
     rotschreck,
     extremisBoon,
     hostileTakeover,
@@ -31328,6 +31811,9 @@ export function buildHandlerRegistry(): HandlerRegistry {
     swissCut,
     marcelDeBreau,
     dogsOfWar,
+    arminBrenner,
+    sela,
+    rigby,
   ]) {
     registry[bespoke.name] = bespoke;
   }

@@ -1061,6 +1061,72 @@ bleed's amount when it resolves.
     superior, Kaymakli Barrier) between the two events. That's a
     sequencing choice for the owner (`brujah-antitribu-design.md`
     §6.6).
+### Bundle C wave 136 — bishops and archbishops (2 library, 4 crypt), 2026-12-06, 0.12.09
+
+`docs/brujah-antitribu-design.md` §8. Crusade: Rome, Reinforcements,
+Armin Brenner, Sela, Sarah Brando, Rigby. Library 997 → 999, crypt
+319 → 323, total 1,316 → 1,322. **The Starter Kit Brujah antitribu is at
+100% and joins the chooser** (bruiser; its own play-style line).
+
+- **New hooks:** `onTitleGained` (fired from `emit`, with the title held
+  before and a `restored` flag for a title coming back as a contest
+  ends) and `onBlockFailed` (fired from `applyToFrames`, where every
+  `BlockFailed` passes).
+- **New vocabulary:** `controller.targetControlsReadyTitle`, the
+  `refAshHeapToLibrary` referendum, and `removedFromGameAfterPlay`.
+- **What it found:** a played card reaches the ash heap through eight
+  `CardBurned` sites and the cancel branch. The removal is one check in
+  `emit` on `CardBurned` plus the cancel branch, not nine edits; a discard
+  is not a play and still files the card.
+- The "raise in reverse to ask in table order from the caller" comment on
+  `refEachSeatChoosesVampire` reverses the SEAT order, not an order
+  rotated to the caller. Reinforcements rotates explicitly.
+
+### Bundle C wave 135 — strikes (3 library, 3 crypt), 2026-12-06, 0.12.07
+
+`docs/brujah-antitribu-design.md` §7. Stunt Cycle, Decapitate, Starshell
+Grenade Launcher, Bronwen, Hektor, Richter. Library 994 → 997, crypt
+316 → 319, total 1,310 → 1,316, supported 1,140 → 1,146. Brujah antitribu
+(Sabbat War) 85% → 89%. New: the `strikeDamage` riders `preventOpposing`
+(automatic, stamped on the opposing strike's damage at the push
+chokepoint, so it covers a first strike) and `celerityEscape` (the
+`prevent:escape` option, open to any minion with Celerity — owner,
+2026-12-06), the bespoke `decapitate` and `starshellGrenadeLauncher`.
+**Found:** two places an aura on a vampire's OWN card was invisible.
+`bleedAuraAgainst` walked seat permanents only, and `cryptEntry` returned
+statics and tags only, so a crypt card's `aura` was dropped before it
+reached the table. Either alone would have let Hektor's Baali clause pass a
+test that put the aura on a seat card and never fire in a game. Also: a
+vampire whose aggravated damage sends it to torpor is `inTorpor` at once,
+not `torporPending`, so "not usable by a vampire going into torpor" has to
+ask `isReady`.
+
+### Wave D3 — Abombwe and Agent of Power (2 library), 2026-12-03, 0.12.05
+
+`docs/data-cards-plan.md` §7.2. Library 992 → 994, total 1,308 → 1,310,
+supported 1,138 → 1,140. New: the union attach filter `attach.anyOf`
+and `laibon` in `Sect`. **Found:** the §0 Discipline-master test read
+only "+1 level of", so it could not see Abombwe's "one level of" — a
+master that grants a Discipline nothing requires would have slipped past
+the pin. Agent of Power offers every Discipline (Infernal Pact's ruling)
+and writes its choice as a fresh `statics` object, because the spec's
+object is shared by every copy in play.
+
+### Bundle C wave 134 — entering combat as an action (2 library, 4 crypt), 2026-12-03, 0.12.04
+
+**Superseded at the merge (0.12.58).** The same six cards were built again
+as 0.12.34 (above), and the merge kept that build. Its three primitives no
+card used afterwards were removed (`brujah-antitribu-design.md` §6.7).
+
+`docs/brujah-antitribu-design.md` §6. Amelia, Salinger, Alessandro
+Garcia, Hugo, Dogs of War, Vendetta. Library 990 → 992, crypt 312 → 316,
+total 1,302 → 1,308, supported 1,132 → 1,138. **Found:** §6.3 planned a
+new `foeStrength` static that already existed as Kevin Jackson's
+`opposingStrengthBonus` (the "it does not exist" claim, inverted, again);
+`rushCrypt` cannot express a stealth, capacity or clan-filtered rush, so
+crypt rushes now also go through `rushGrant`; and the conditional
+`actingMinion.clan` could not say "Lasombra and Tzimisce" as one
+condition. The Brujah antitribu deck: 82% → 85%.
 
 ### Chimerstry and Necromancy masters (2 library), 2026-12-03, 0.12.03
 

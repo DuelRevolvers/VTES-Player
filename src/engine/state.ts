@@ -261,7 +261,9 @@ export const TITLE_VOTES: Record<VampireTitle, number> = {
 };
 
 /** V5 sects (p. 39). A minion's sect and clan are static facts, set by
- *  fixtures now and parsed from crypt card text at deck import (phase 7). */
+ *  fixtures now and parsed from crypt card text at deck import (phase 7).
+ *  `laibon` is a printed sect (owner ruling 2026-12-03, Abombwe's "a
+ *  Laibon"); a Laibon vampire reaches a table only by hand play (§9.7). */
 export type Sect = "camarilla" | "anarch" | "sabbat" | "independent" | "laibon";
 
 export interface MinionState {
@@ -765,6 +767,10 @@ export interface ConditionalStatic {
      *  torpor. Osvaldo's wording has no "ready", so his stays the wider
      *  set; a minion in torpor is still controlled. */
     targetControlsReadyClan?: string[];
+    /** "…during actions directed at a Methuselah who controls a READY
+     *  bishop or archbishop" (Sarah Brando) — the same target-seat read,
+     *  on the minion's TITLE. docs/brujah-antitribu-design.md §8.3 */
+    targetControlsReadyTitle?: VampireTitle[];
   };
 }
 
@@ -2150,7 +2156,16 @@ export type GameEvent =
    *  what makes the title contestable: `titleContestKey` keys prince,
    *  baron and archbishop on the city alone, so a granted title without
    *  one answers null and contests with nothing (p. 39, p. 41). */
-  | { type: "TitleGranted"; minion: MinionId; title: VampireTitle; city?: string }
+  | {
+      type: "TitleGranted";
+      minion: MinionId;
+      title: VampireTitle;
+      city?: string;
+      /** The title comes back with a card whose contest ended (p. 17) —
+       *  not a new title, so "if Sela BECOMES an archbishop" does not fire
+       *  a second time for one Crusade. docs/brujah-antitribu-design.md §8 */
+      restored?: true;
+    }
   /** The card that carried a title left play (docs/granted-rush-design.md
    *  §7) — a title held by a card does not outlive it. */
   | { type: "TitleLost"; minion: MinionId }
@@ -3509,6 +3524,18 @@ export interface PendingDamage {
    *  the question Superior Mettle asks. Set at the push chokepoint for
    *  strike damage only, beside `fromGun`. docs/commons-design.md §3.1 */
   fromInitialStrike?: boolean;
+  /** "…and prevent 1 damage from the opposing minion's strike during this
+   *  strike resolution" (Stunt Cycle) — stamped at the push chokepoint
+   *  from the VICTIM's chosen strike, and spent automatically in
+   *  `drainAutoPrevented` before the damage window opens. Fewer points
+   *  are all prevented [RTR 20041202]; the rest is lost [ANK 20200318].
+   *  Applies to a first strike too (owner, 2026-12-06).
+   *  docs/brujah-antitribu-design.md §7.3 */
+  preventAuto?: number;
+  /** "If the opposing minion has Celerity, he or she can burn 1 blood to
+   *  prevent all damage from this strike" (Stunt Cycle) — the blood the
+   *  struck minion may burn. Offered as `prevent:escape` (§7.3). */
+  escapeBlood?: number;
   /**
    * "This vampire treats all aggravated damage from the opposing minion's
    * STRIKE as normal damage" (Adaptability basic) — recorded on the ITEM,
@@ -3585,6 +3612,14 @@ export interface Strike {
   dodge: boolean;
   /** Damage this strike inflicts is aggravated (p. 34). */
   aggravated: boolean;
+  /** "…prevent N damage from the opposing minion's strike during this
+   *  strike resolution" (Stunt Cycle). Read when the OPPOSING strike's
+   *  damage is pushed (`PendingDamage.preventAuto`). */
+  preventOpposing?: number;
+  /** "If the opposing minion has Celerity, he or she can burn N blood to
+   *  prevent all damage from this strike" (Stunt Cycle). Stamped on this
+   *  strike's damage as `PendingDamage.escapeBlood`. */
+  escapeBlood?: number;
   /** "This strike CANNOT BE DODGED" (Dust Up) — a property of the blow,
    *  not of the round. It defeats only the dodge's cancellation of THIS
    *  strike; everything else about the dodge is unchanged.

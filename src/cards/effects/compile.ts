@@ -643,7 +643,7 @@ function recentVampireOk(
  */
 /** `state` is optional for ONE caller: `modesPlayableBy`, a handler query
  *  asked outside any action, where the action-scoped bar cannot apply. */
-function canPlayMode(
+export function canPlayMode(
   m: MinionState,
   mode: CardMode,
   spec: Pick<CardSpec, "name">,
@@ -5303,6 +5303,8 @@ function compileCombatCard(spec: CardSpec): CardHandler {
               ...(play.params["weapon"] ? { useWeapon: play.params["weapon"] } : {}),
               ...(e.riders?.noPreventBy ? { noPreventBy: e.riders.noPreventBy } : {}),
               ...(e.riders?.selfDamage ? { selfDamage: e.riders.selfDamage } : {}),
+              ...(e.riders?.preventOpposing ? { preventOpposing: e.riders.preventOpposing } : {}),
+              ...(e.riders?.celerityEscape ? { escapeBlood: e.riders.celerityEscape } : {}),
             });
             if (e.riders?.maneuver) {
               for (let i = 0; i < e.riders.maneuver; i++) ops.grantManeuverCredit(play);
@@ -7666,6 +7668,19 @@ export function attachTargets(
       // Visage) — a printed crypt trait, like the two filters above it.
       if (a.path !== undefined && m.path !== a.path) continue;
       if (a.minCapacity !== undefined && capacityOf(m) < a.minCapacity) continue;
+      // "…on a Laibon OR on a vampire with Protean" (Abombwe): one match
+      // among the alternatives is enough.
+      if (
+        a.anyOf !== undefined &&
+        !a.anyOf.some(
+          (alt) =>
+            (alt.sect === undefined || m.sect === alt.sect) &&
+            (alt.clan === undefined || m.clan === alt.clan) &&
+            (alt.discipline === undefined || disciplinesOf(m)[alt.discipline] !== undefined),
+        )
+      ) {
+        continue;
+      }
       // "Cannot be put on a vampire with superior Celerity [CEL]" — the
       // Discipline master cards, which raise a level and so have nothing
       // left to give once the vampire is already at superior.
@@ -7704,6 +7719,12 @@ function gehennaEventsInPlay(state: GameState): PermanentInPlay[] {
 
 /** The ready vampires one seat controls — the region a "chooses a ready
  *  vampire" clause reads. docs/gehenna-unlock-design.md §3 */
+/** The LIBRARY cards in a seat's ash heap — a burned vampire is a crypt
+ *  card and is never offered (Reinforcements). */
+function ashLibraryCards(state: GameState, seat: SeatId): CardInstance[] {
+  return (getSeat(state, seat).ashHeap ?? []).filter((c) => !c.crypt);
+}
+
 function readyVampiresOf(state: GameState, seat: SeatId): MinionState[] {
   return getSeat(state, seat).minions.filter((m) => m.kind === "vampire" && isReady(m));
 }
@@ -11026,6 +11047,8 @@ const REFERENDUM_POLARITY: Record<ReferendumPrimitive["kind"], ReferendumEffectK
   // Hand size, not pool: the sign a scorer weighs is pool, and this moves
   // none (docs/tremere-antitribu-design.md §10.6).
   refPutInPlayOnSeats: "other",
+  // Library cards back from the ash heap: no pool moves.
+  refAshHeapToLibrary: "other",
   refRemoveChosenMinion: "other",
   // Decided by its own `effect` field rather than by its kind — see below.
   refPerMinion: "other",
@@ -11569,6 +11592,17 @@ function compilePoliticalAction(spec: CardSpec): CardHandler {
             kind: "chooseTerms",
             label: `Choose ${s}`,
             params: { seats: s },
+          });
+        }
+      } else if (primitive.kind === "refAshHeapToLibrary") {
+        // "Choose one or more Methuselahs" (Reinforcements) — the caller
+        // included, since the card does not say "other".
+        for (const chosen of seatSubsets(standing)) {
+          options.push({
+            id: `terms:${chosen.join(",")}`,
+            kind: "chooseTerms",
+            label: `Choose: ${chosen.join(", ")}`,
+            params: { seats: chosen.join(",") },
           });
         }
       } else if (primitive.kind === "refChooseSeatsBurn") {
@@ -12158,6 +12192,32 @@ function compilePoliticalAction(spec: CardSpec): CardHandler {
           }
           break;
         }
+        case "refAshHeapToLibrary": {
+          // Re-read at resolution: a chosen seat can be ousted during the
+          // polling. Asked from the caller to the left (owner, 2026-12-06);
+          // a STACK, so raised in reverse. A seat with no library card in
+          // its ash heap has nothing to choose and is not asked.
+          const chosen = new Set((frame.terms["seats"] ?? "").split(",").filter(Boolean));
+          const ring = ops.state.seats.map((s) => s.id);
+          const from = Math.max(0, ring.indexOf(frame.caller));
+          const order = [...ring.slice(from), ...ring.slice(0, from)].filter(
+            (id) =>
+              chosen.has(id) &&
+              !getSeat(ops.state, id).ousted &&
+              ashLibraryCards(ops.state, id).length > 0,
+          );
+          for (const s of [...order].reverse()) {
+            ops.raiseChoice({
+              seat: s,
+              cardName: frame.cardName,
+              cardId: frame.cardInstanceId ?? frame.actionId,
+              key: "ashToLibrary",
+              params: { left: String(primitive.upTo), moved: "0" },
+              optional: false,
+            });
+          }
+          break;
+        }
         case "refEachSeatChoosesVampire": {
           // Ask every seat that HAS a ready vampire; the payout then runs for
           // every standing seat, asked or not — "each Methuselah … then burns
@@ -12669,6 +12729,54 @@ export function compileSpec(spec: CardSpec): CardHandler {
     .find((e) => e.kind === "refEachSeatChoosesVampire") as
     | Extract<EffectPrimitive, { kind: "refEachSeatChoosesVampire" }>
     | undefined;
+  // "Each chosen Methuselah chooses up to three library cards in their ash
+  // heap and shuffles them into their library" (Reinforcements). One card
+  // per answer, re-raised while picks remain; MANDATORY with a "done"
+  // answer, because the shuffle comes after the last pick and a declined
+  // optional choice never reaches the handler.
+  if (spec.modes.some((m) => m.effects.some((e) => e.kind === "refAshHeapToLibrary"))) {
+    choiceByKey["ashToLibrary"] = {
+      options: (frame, state) => {
+        const opts: LegalOption[] = ashLibraryCards(state, frame.seat).map((c) => ({
+          id: `choice:${spec.name}:${frame.cardId}:ashToLibrary:${c.id}`,
+          kind: "answerChoice" as const,
+          label: `${spec.name}: shuffle ${c.name} into your library`,
+          params: { card: c.id },
+        }));
+        opts.push({
+          id: `choice:${spec.name}:${frame.cardId}:ashToLibrary:done`,
+          kind: "answerChoice" as const,
+          label: `${spec.name}: done`,
+          params: { card: "" },
+        });
+        return opts;
+      },
+      apply: (frame, choice, ops) => {
+        const card = choice.params["card"] ?? "";
+        let moved = Number(frame.params["moved"] ?? "0");
+        const left = Number(frame.params["left"] ?? "0") - (card === "" ? 0 : 1);
+        if (card !== "") {
+          ops.ashToLibrary(frame.seat, card, "bottom");
+          moved += 1;
+          if (left > 0 && ashLibraryCards(ops.state, frame.seat).length > 0) {
+            ops.raiseChoice({
+              seat: frame.seat,
+              cardName: frame.cardName,
+              cardId: frame.cardId,
+              key: "ashToLibrary",
+              params: { left: String(left), moved: String(moved) },
+              optional: false,
+            });
+            return;
+          }
+        }
+        // "…and shuffles them into their library": nothing to shuffle in
+        // when nothing moved (owner, 2026-12-06).
+        if (moved > 0) ops.shuffleLibrary(frame.seat);
+      },
+    };
+  }
+
   if (eachSeatChoice) {
     choiceByKey["tableVampireChoice"] = {
       options: (frame, state) => {
@@ -13843,6 +13951,7 @@ export function compileSpec(spec: CardSpec): CardHandler {
   ) {
     handler.holdsCardForReferendum = true;
   }
+  if (spec.removedFromGameAfterPlay) handler.removedFromGameAfterPlay = true;
   // A card in play whose removal clause is a referendum needs to know what
   // a passed one means. A political action CARD already has its own
   // `applyReferendum` (War of Ages handles both of its referendums there),
@@ -21385,6 +21494,7 @@ function compileCrypt(spec: CardSpec): CardHandler {
       return {
         statics: spec.permanent?.statics ?? {},
         tags: spec.permanent?.tags ?? [],
+        ...(spec.permanent?.aura ? { aura: spec.permanent.aura } : {}),
       };
     },
     // "\<This vampire\> can enter combat with a minion as a Ⓓ action"

@@ -343,10 +343,23 @@ them.
 Two more rows in the table; their text is Animalism's. Counts: library
 988 → 990, total 1,300 → 1,302, supported 1,130 → 1,132.
 
-### 7.2 Not yet built: Abombwe and Agent of Power
+### 7.2 Abombwe and Agent of Power (built 0.12.05, wave D3)
 
-Neither prints the table's shape, and each needs engine work, so each
-waits for owner review of this design.
+Neither prints the table's shape, and each needed engine work. The owner
+approved this design, `laibon` in the `Sect` union included, on
+2026-12-03.
+
+**As built:** Abombwe is a spec with `attach.anyOf` (the union filter,
+read in `attachTargets`). Agent of Power is a spec plus a bespoke
+handler beside Infernal Pact's: it raises the Discipline choice on
+entering play, offers ALL 32 Disciplines (Infernal Pact's reading of
+"choose a Discipline", owner ruling 2026-12-02, rather than the pool-only
+`DISCIPLINES` named below), writes the answer as a NEW `statics` object
+with `disciplineBoost`, and burns in its controller's discard phase.
+The owner confirmed all 32 for Agent of Power on 2026-12-06.
+Tests: the last two `describe` blocks of
+`tests/cards/discipline-cards.test.ts`. The §0 test's regex now reads
+"one level of" too, and pins `["abo", "chi", "nec"]`.
 
 - **Abombwe** (100009): "Trifle. Put this card on a Laibon or on a
   vampire with Protean [pro]. This vampire gains one level of Abombwe

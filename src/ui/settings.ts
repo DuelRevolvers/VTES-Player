@@ -144,7 +144,7 @@ export interface UiSettings {
   glow: boolean;
 }
 
-/** The autosave intervals offered in Settings → Backup. Off first. */
+/** The autosave intervals offered in Load a game → Backup. Off first. */
 export const AUTOSAVE_CHOICES: { minutes: number; label: string }[] = [
   { minutes: 0, label: "Off" },
   { minutes: 1, label: "Every minute" },

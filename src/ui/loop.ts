@@ -36,6 +36,7 @@ import {
   playMoves,
   snapshotCards,
 } from "./motion.ts";
+import { askConfirm, askText, tell } from "./dialog.ts";
 import { DEFAULT_CHAT_COLOR } from "./profile.ts";
 import type { FinishedView, ModerationView, SeatFace } from "./render.ts";
 import { DEFAULT_EMOJI_CATEGORY } from "./render.ts";
@@ -795,7 +796,7 @@ export class DebugApp {
         }
       })
       .catch((err: unknown) => {
-        alert(`Rejected a planned transfer:\n\n${(err as Error).message}`);
+        void tell({ title: "Rejected a planned transfer", body: (err as Error).message });
         this.paint();
       })
       .finally(() => this.setBusy(false));
@@ -1191,7 +1192,7 @@ export class DebugApp {
     void this.transport
       .choose(id)
       .catch((err: unknown) => {
-        alert(`Rejected "${id}":\n\n${(err as Error).message}`);
+        void tell({ title: `Rejected "${id}"`, body: (err as Error).message });
         this.paint();
       })
       .finally(() => this.setBusy(false));
@@ -1431,7 +1432,7 @@ export class DebugApp {
       .catch((err: unknown) => {
         // A rejected option means an engine or UI bug (or, later, that
         // the host disagreed). Surface it rather than swallowing it.
-        alert(`Rejected "${id}":\n\n${(err as Error).message}`);
+        void tell({ title: `Rejected "${id}"`, body: (err as Error).message });
         this.paint();
       })
       .finally(() => this.setBusy(false));
@@ -1648,19 +1649,25 @@ export class DebugApp {
       on("#undo", () => this.rewindOrAsk("undo"));
       on("#undo-action", () => this.rewindOrAsk("undoAction"));
       on("#restart", () => this.rewindOrAsk("restart"));
-      on("#save", () => {
+      on("#save", async () => {
         // A NAME, because there is more than one slot now. Cancelling is
         // not an error and neither is an empty box — both mean "no, not
         // after all", and the automatic slot has this turn anyway.
         const suggested = loadSaves().filter((s) => !s.auto).length + 1;
-        const name = prompt("Save this game as:", `Game ${suggested}`);
+        // THE GAME AS IT WAS AT THE CLICK. The name box does not freeze
+        // the table the way the browser's did (dialog.ts): bots go on
+        // playing while it is open, and the save is of the moment you
+        // asked for, not of whenever you finished typing.
+        const snapshot = history.snapshot();
+        const label = this.saveLabel();
+        const name = await askText({ title: "Save this game as", value: `Game ${suggested}`, ok: "Save" });
         if (name === null || name.trim() === "") return;
-        const problem = saveAs(name, history.snapshot(), this.saveLabel());
+        const problem = saveAs(name, snapshot, label);
         // Unlike the autosave, this was asked for — so a refusal is said
         // out loud rather than swallowed, and so is a success (owner
         // request, 2026-11-28). The Last game slot rewritten every turn
         // says nothing: a box each turn would interrupt play.
-        if (problem) alert(problem);
+        if (problem) void tell({ title: "This game was not saved", body: problem });
         else showSaved(`This game is saved as "${name.trim()}".`);
       });
       on("#download", () => {
@@ -1703,7 +1710,9 @@ export class DebugApp {
                 }
               }
             })
-            .catch((err: unknown) => alert((err as Error).message));
+            .catch((err: unknown) =>
+              tell({ title: "That file could not be loaded", body: (err as Error).message }),
+            );
         });
         input.click();
       });
@@ -1749,16 +1758,19 @@ export class DebugApp {
       this.paint();
     });
     for (const el of Array.from(this.root.querySelectorAll<HTMLElement>(".mod-kick"))) {
-      el.addEventListener("click", () => {
+      el.addEventListener("click", async () => {
         const seat = el.dataset["seat"] ?? "";
         // ASK FOR A REASON, and send it to the person it is about. Being
         // removed from a game with no explanation is the thing worth
-        // avoiding; `prompt` returning null is a cancelled kick, which is
-        // different from an empty reason.
-        const reason = prompt(
-          `Remove ${seat} from the game? A bot will play their seat.\n\nWhy? (they will be told)`,
-          "",
-        );
+        // avoiding; a null answer is a cancelled kick, which is different
+        // from an empty reason.
+        const reason = await askText({
+          title: `Remove ${seat} from the game?`,
+          body: "A bot will play their seat.\n\nWhy? (they will be told)",
+          label: "Why? (they will be told)",
+          ok: "Remove",
+          danger: true,
+        });
         if (reason === null) return;
         this.table.kick?.(seat, reason.trim() || "no reason given");
         this.paint();
@@ -1823,7 +1835,7 @@ export class DebugApp {
     const chatLinesEl = this.root.querySelector<HTMLElement>("#chatlines");
     if (chatLinesEl) chatLinesEl.scrollTop = chatLinesEl.scrollHeight;
 
-    on("#leave-btn", () => {
+    on("#leave-btn", async () => {
       const leave = this.table.onLeave;
       if (!leave) return;
       // WHAT LEAVING COSTS depends on whether this client keeps the game.
@@ -1833,19 +1845,17 @@ export class DebugApp {
       // now frighten a player out of a door that is safe to use.
       const kept = this.table.autosave === true && this.transport.history !== null;
       const rewindable = this.transport.history !== null;
-      if (
-        !confirm(
-          "Leave this game?\n\n" +
-            (kept
-              ? "It is kept in Saved games on your profile — you can pick " +
-                "it up from the start of this turn."
-              : rewindable
-                ? "Anything since your last save is lost."
-                : "This game will not be kept."),
-        )
-      ) {
-        return;
-      }
+      const sure = await askConfirm({
+        title: "Leave this game?",
+        body: kept
+          ? "It is kept under Load a game on the main menu — you can pick " +
+            "it up from the start of this turn."
+          : rewindable
+            ? "Anything since your last save is lost."
+            : "This game will not be kept.",
+        ok: "Leave",
+      });
+      if (!sure) return;
       leave();
     });
 

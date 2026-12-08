@@ -17,6 +17,7 @@
 import {
   auraBonus,
   damageAggravatedAgainst,
+  disciplinesOf,
   opposingDamageReductionOf,
   mayAttemptBlock,
   conditionalStaticNoAction,
@@ -645,6 +646,19 @@ export class VtesEngine implements EngineOps {
     // proves pool conservation by replaying the log, and a logged gain
     // that never landed would make the replay disagree with the table.
     if (ev.type === "PoolGained" && this.poolGainBarred(ev.seat)) return;
+    // "Remove this card from the game, even if the action or the
+    // referendum fails or is canceled" (Reinforcements). `CardBurned` files
+    // a card that is NOT in play — a played card on every outcome but a
+    // cancel, which the cancel branch handles — so one check here covers
+    // every burn site. docs/brujah-antitribu-design.md §8.3
+    if (
+      ev.type === "CardBurned" &&
+      ev.seat !== undefined &&
+      this.registry[ev.name]?.removedFromGameAfterPlay
+    ) {
+      this.emit({ type: "CardRemovedFromGame", seat: ev.seat, cardId: ev.cardId, name: ev.name });
+      return;
+    }
     // "Do not replace until <condition>" comes due BEFORE the event is
     // applied: "until your prey is ousted" has to read the seating ring
     // as it was when the oust happened.
@@ -661,15 +675,39 @@ export class VtesEngine implements EngineOps {
       if (lost > 0) aftermath.lost[ev.seat] = (aftermath.lost[ev.seat] ?? 0) + lost;
     }
     const sizesBefore = HAND_SIZE_EVENTS.has(ev.type) ? this.handSizesBefore(ev) : null;
+    // "If Sela BECOMES an archbishop": the title held before the grant,
+    // read here because every `TitleGranted` passes through this point.
+    const titleBefore =
+      ev.type === "TitleGranted" ? (findMinion(this.state, ev.minion)?.title ?? null) : null;
     this.state.eventLog.push(ev);
     this.applyToEntities(ev);
     this.applyToFrames(ev);
     if (sizesBefore) this.reconcileHandSizes(sizesBefore);
+    if (ev.type === "TitleGranted") this.fireTitleGained(ev, titleBefore);
     // A withdrawal in progress is broken by losing blood or pool, or by a
     // minion entering combat (p. 38). Checked at the one point every event
     // passes through, so no future emit site can forget it.
     this.checkWithdrawal(ev);
     this.burnBarredCards(ev);
+  }
+
+  /** A minion gained a title (Sela). Every card in play is asked, so a
+   *  crypt ability is reached as well as a card on the minion.
+   *  docs/brujah-antitribu-design.md §8.3 */
+  private fireTitleGained(
+    ev: Extract<GameEvent, { type: "TitleGranted" }>,
+    before: MinionState["title"],
+  ): void {
+    if (!findMinion(this.state, ev.minion)) return;
+    const info = {
+      minion: ev.minion,
+      title: ev.title,
+      before,
+      restored: ev.restored === true,
+    };
+    for (const { entry, owner } of this.allEntries()) {
+      this.registry[entry.card.name]?.onTitleGained?.(entry, owner, info, this);
+    }
   }
 
   /** "The bearer cannot have … cards requiring Malkavian, Malkavian
@@ -1274,7 +1312,12 @@ export class VtesEngine implements EngineOps {
             // again, so it grants what it granted before (p. 17, "the
             // card is turned face up, ending the contest").
             if (held.title !== undefined) {
-              this.emit({ type: "TitleGranted", minion: bearer.id, title: held.title });
+              this.emit({
+                type: "TitleGranted",
+                minion: bearer.id,
+                title: held.title,
+                restored: true,
+              });
             }
           } else {
             // The bearer is gone, so an attached card has nowhere to
@@ -1652,6 +1695,14 @@ export class VtesEngine implements EngineOps {
       const af = this.action();
       if (af && af.lockFailedBlockers && af.actionId === ev.actionId) {
         (af.failedBlockersToLock ??= []).push(ev.blocker);
+      }
+      // "If Rigby attempts to block … and fails" — asked here for the
+      // same reason: all three failure sites pass through this point.
+      if (af && af.actionId === ev.actionId) {
+        const info = { actionId: ev.actionId, blocker: ev.blocker, acting: af.acting };
+        for (const { entry, owner } of this.allEntries()) {
+          this.registry[entry.card.name]?.onBlockFailed?.(entry, owner, info, this);
+        }
       }
     }
     if (ev.type === "ActionAnnounced") {
@@ -3970,7 +4021,15 @@ export class VtesEngine implements EngineOps {
       // file it nowhere: the card left the hand at play and simply ceased
       // to exist. An action card too; "can play the same action card
       // again" means another copy. docs/out-of-turn-cancels-design.md §5
-      if (!this.allEntries().some((e) => e.entry.card.id === cp.card.id)) {
+      if (this.registry[cp.card.name]?.removedFromGameAfterPlay) {
+        // "…even if the action … is canceled" (Reinforcements).
+        this.emit({
+          type: "CardRemovedFromGame",
+          seat: cp.seat,
+          cardId: cp.card.id,
+          name: cp.card.name,
+        });
+      } else if (!this.allEntries().some((e) => e.entry.card.id === cp.card.id)) {
         this.toAshHeap(cp.seat, cp.card);
       }
       // Cards in play hear the cancel once the card is in the ash heap
@@ -6183,6 +6242,17 @@ export class VtesEngine implements EngineOps {
       const dmg = this.strikeDamageOf(cf, from, strike);
       if (!dmg) return;
       const { amount, aggravated, load } = dmg;
+      // "…and prevent 1 damage from the opposing minion's strike during
+      // this strike resolution" (Stunt Cycle) — the VICTIM's chosen strike
+      // asks it of this one. Read off the strike already chosen, so a
+      // first strike that resolves before Stunt Cycle's own is covered too
+      // (owner, 2026-12-06). Once per strike: it rides the first packet
+      // only (Dragon's Breath Rounds pushes a second).
+      // docs/brujah-antitribu-design.md §7.3
+      let preventAuto = victimStrike?.preventOpposing ?? 0;
+      // "…he or she can burn 1 blood to prevent all damage from THIS
+      // strike" — every packet this strike makes.
+      const escape = strike.escapeBlood ? { escapeBlood: strike.escapeBlood } : {};
       if (amount > 0) {
         this.pushPendingDamage(cf, {
           minion: victim,
@@ -6194,7 +6264,10 @@ export class VtesEngine implements EngineOps {
           ...(strike.source === "hand" ? { fromHandStrike: true } : {}),
           ...(this.meleeWeaponOf(strike) ? { fromMeleeWeapon: this.meleeWeaponOf(strike)! } : {}),
           ...(cf.strikeRound === "normal" ? { fromInitialStrike: true } : {}),
+          ...(preventAuto > 0 ? { preventAuto } : {}),
+          ...escape,
         });
+        preventAuto = 0;
       }
       if (load?.aggravatedDamage) {
         // Dragon's Breath Rounds: "+2 AGGRAVATED damage each strike". A
@@ -6210,6 +6283,8 @@ export class VtesEngine implements EngineOps {
           ...(strike.noPreventBy?.length ? { noPreventBy: strike.noPreventBy } : {}),
           ...(this.isGunStrike(strike) ? { fromGun: true } : {}),
           ...(cf.strikeRound === "normal" ? { fromInitialStrike: true } : {}),
+          ...(preventAuto > 0 ? { preventAuto } : {}),
+          ...escape,
         });
       }
       if (amount <= 0) return;
@@ -6514,6 +6589,9 @@ export class VtesEngine implements EngineOps {
       ...(strike.undodgeable ? { undodgeable: true } : {}),
           ...(strike.firstStrike ? { firstStrike: true } : {}),
           ...(strike.capDamage !== undefined ? { capDamage: strike.capDamage } : {}),
+      // Stunt Cycle's two riders (docs/brujah-antitribu-design.md §7.3).
+      ...(strike.preventOpposing ? { preventOpposing: strike.preventOpposing } : {}),
+      ...(strike.escapeBlood ? { escapeBlood: strike.escapeBlood } : {}),
       // "Strike: destroy equipment" / "steal weapon" — the chosen card
       // rides in the option id (§2).
       ...(strike.burnEquipment ? { burnEquipment: strike.burnEquipment } : {}),
@@ -9569,6 +9647,34 @@ export class VtesEngine implements EngineOps {
         kind: "initialStrikeBuy" as const,
         label: `Burn ${buy.cost[side]} blood: prevent all damage from the opposing initial strike`,
         cost: buy.cost[side],
+      },
+    ];
+  }
+
+  /**
+   * "If the opposing minion has Celerity [cel], he or she can burn 1 blood
+   * to prevent all damage from this strike" (Stunt Cycle), offered to the
+   * struck minion's seat against an item the strike stamped. Any minion
+   * with Celerity (owner, 2026-12-06): a vampire's own Disciplines, or an
+   * ally's "as a vampire" levels (p. 11), whose blood is its life. Not a
+   * card cost, so no cost reducer touches it [ANK 20210226].
+   * docs/brujah-antitribu-design.md §7.3
+   */
+  private strikeEscapeOption(pd: PendingDamage): LegalOption[] {
+    const cost = pd.escapeBlood ?? 0;
+    if (cost <= 0) return [];
+    const victim = findMinion(this.state, pd.minion);
+    if (!victim || victim.blood < cost) return [];
+    const celerity =
+      disciplinesOf(victim)["cel"] !== undefined ||
+      (victim.kind === "ally" && victim.playsAsVampire?.["cel"] !== undefined);
+    if (!celerity) return [];
+    return [
+      {
+        id: "prevent:escape",
+        kind: "strikeEscape" as const,
+        label: `Burn ${cost} ${victim.kind === "ally" ? "life" : "blood"}: prevent all damage from this strike`,
+        cost,
       },
     ];
   }
@@ -13084,6 +13190,7 @@ export class VtesEngine implements EngineOps {
               ]
             : []),
           ...(seat === victimSeat ? this.initialStrikeBuyOption(cf, side, pd) : []),
+          ...(seat === victimSeat ? this.strikeEscapeOption(pd) : []),
           ...this.handlerOptions(seat, "combat.damageResolution"),
           // In-play prevention abilities (War Ghoul's each-round 1).
           ...this.abilityOptionsFor(seat, "combat.damageResolution"),
@@ -13633,6 +13740,23 @@ export class VtesEngine implements EngineOps {
         }
         return;
       }
+      case "strikeEscape": {
+        if (top.kind !== "combat") throw new Error("prevention outside combat");
+        const pd = top.pendingDamage[0];
+        if (!pd?.escapeBlood) throw new Error("no strike to escape");
+        this.emit({ type: "BloodBurned", minion: pd.minion, amount: option.cost });
+        // "Prevent ALL damage from THIS strike": every packet it stamped on
+        // this minion (the Superior Mettle sweep above).
+        for (let i = top.pendingDamage.length - 1; i >= 0; i--) {
+          const item = top.pendingDamage[i]!;
+          if (item.minion !== pd.minion || item.source !== pd.source || !item.escapeBlood) continue;
+          this.emit({ type: "DamagePrevented", minion: item.minion, amount: item.amount });
+          top.pendingDamage.splice(i, 1);
+        }
+        delete top.damageCycle;
+        delete top.damageCycleLen;
+        return;
+      }
       case "preventCredit": {
         if (top.kind !== "combat") throw new Error("prevention outside combat");
         const pd = top.pendingDamage[0];
@@ -14063,6 +14187,25 @@ export class VtesEngine implements EngineOps {
       const pd = cf.pendingDamage[0];
       if (!pd) return moved;
       const side = pd.minion === cf.acting ? "acting" : pd.minion === cf.opposing ? "opposing" : null;
+      // "…and prevent 1 damage from the opposing minion's strike during
+      // this strike resolution" (Stunt Cycle) — stamped on the item when
+      // it was pushed. Automatic, the Forearm Block rule below: fewer
+      // points are all prevented [RTR 20041202] and the rest is lost
+      // [ANK 20200318]. docs/brujah-antitribu-design.md §7.3
+      if ((pd.preventAuto ?? 0) > 0) {
+        const stopped = Math.min(pd.preventAuto!, pd.amount);
+        delete pd.preventAuto;
+        this.emit({ type: "DamagePrevented", minion: pd.minion, amount: stopped });
+        if (stopped >= pd.amount) {
+          cf.pendingDamage.shift();
+        } else {
+          pd.amount -= stopped;
+        }
+        delete cf.damageCycle;
+        delete cf.damageCycleLen;
+        moved = true;
+        continue;
+      }
       // "Prevent N damage from the opposing minion's next HAND STRIKE
       // this round" (Forearm Block). Automatic, like every other
       // prevention the engine applies without asking: the card was

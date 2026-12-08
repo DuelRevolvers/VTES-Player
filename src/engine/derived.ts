@@ -523,18 +523,27 @@ function bleedOf(
 /** "Vampires with capacity 4 or less get -1 bleed against you"
  *  (Aranthebes) — an aura on the bleed TARGET's cards in play, so it is
  *  resolved here rather than through auraBonus (which keys off the acting
- *  minion alone). */
+ *  minion alone).
+ *
+ *  EVERY entry the target controls: its seat cards AND the cards on
+ *  minions. This walked seat permanents only, so "Baali get +1 bleed when
+ *  bleeding you" (Hektor) — a crypt card, attached to its own vampire —
+ *  could never fire. docs/brujah-antitribu-design.md §7.3 */
 export function bleedAuraAgainst(
   state: GameState,
   acting: MinionState,
   target: SeatId,
 ): number {
   let total = 0;
-  for (const p of getSeat(state, target).permanents) {
+  const entries = state.seats.flatMap((s) => [
+    ...s.permanents.map((p) => ({ p, holder: s.id })),
+    ...s.minions.flatMap((m) => m.attached.map((p) => ({ p, holder: s.id }))),
+  ]);
+  for (const { p, holder } of entries) {
     const aura = p.aura;
     if (!aura?.bleedAgainstController) continue;
     if (aura.requiresUnlocked && p.locked) continue;
-    if ((p.controller ?? target) !== target) continue;
+    if ((p.controller ?? holder) !== target) continue;
     if (aura.clan !== undefined && acting.clan !== aura.clan) continue;
     if (aura.sect !== undefined && acting.sect !== aura.sect) continue;
     if (aura.maxCapacity !== undefined && capacityOf(acting) > aura.maxCapacity) continue;
@@ -1066,7 +1075,8 @@ function conditionHolds(
     c.actionDirected !== undefined ||
     c.actingMinion !== undefined ||
     c.controller?.targetControlsClan !== undefined ||
-    c.controller?.targetControlsReadyClan !== undefined;
+    c.controller?.targetControlsReadyClan !== undefined ||
+    c.controller?.targetControlsReadyTitle !== undefined;
   if (needsAction && !announced) return false;
   if (announced) {
     if (c.actionKinds && !c.actionKinds.includes(announced.actionKind)) return false;
@@ -1117,6 +1127,15 @@ function conditionHolds(
       const seat = state.seats.find((s) => s.id === announced.target);
       const has = seat?.minions.some(
         (m) => m.clan !== null && clans.includes(m.clan) && (!readyOnly || isReady(m)),
+      );
+      if (!has) return false;
+    }
+    const titles = c.controller?.targetControlsReadyTitle;
+    if (titles) {
+      if (announced.target === null) return false;
+      const seat = state.seats.find((s) => s.id === announced.target);
+      const has = seat?.minions.some(
+        (m) => m.title !== null && titles.includes(m.title) && isReady(m),
       );
       if (!has) return false;
     }

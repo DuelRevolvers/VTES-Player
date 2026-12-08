@@ -1071,8 +1071,12 @@ export function sortScore(
 // Themes: the guide's first step (§11)
 // ---------------------------------------------------------------------------
 
-/** How many suggestions the Card suggestions view shows: key cards, not a deck (§11.4). */
-export const THEME_SHOWN = 20;
+/**
+ * How many suggestions the Card suggestions view shows: key cards, not a
+ * deck (§11.4). 35 since 0.12.02 (owner, 2026-12-06), when the list
+ * stopped refilling as cards are added.
+ */
+export const THEME_SHOWN = 35;
 
 /**
  * Where a theme's suggestions come from (§11.2):

@@ -675,6 +675,11 @@ const PRECON_STYLE: Record<string, string> = {
   // its own name, so its own line.
   "Starter Kit Tremere antitribu":
     "A half-size fighting deck — Theft of Vitae and Walk of Flame in combat, Govern the Unaligned to bleed.",
+  // --- Third Edition (legacy, whole since Bundle C wave 136) --- Read off
+  // the deck: 18 combat cards led by Undead Strength and Flash, and 8
+  // political actions with Voter Captivation behind them.
+  "Starter Kit Brujah antitribu":
+    "A half-size brawler — Undead Strength and Torn Signpost up close, with Kine Resources Contested votes on the side.",
   // Read off the deck: 10 allies (8 Nephandus), 18 combat cards, and 6
   // Computer Hacking bleeds with 6 Mirror Walk for stealth.
   "Pact with Nephandi":

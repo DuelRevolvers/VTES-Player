@@ -212,10 +212,25 @@ function fourSeatGame(seed: number): GameState {
     // Bundle C, wave 133 (docs/brujah-antitribu-design.md §5): burn a
     // small Sabbat vampire put into play since your last turn.
     "Toy Chest Test",
-    // Bundle C, wave 134 (§6): a referendum card in play granting a rush
-    // and cancelling a blood hunt, and a reaction that lands on the bleeder.
+    // Bundle C, wave 134 (§6): a rush grant in play, a blood hunt cancel,
+    // and a reaction that puts itself on the bleeder.
     "Dogs of War",
     "Vendetta",
+    // Bundle C, wave 135 (§7): a long-range strike with prevention and an
+    // escape, a torpor-to-burn replacement, and a weapon whose bearer locks
+    // for -1 stealth.
+    "Stunt Cycle",
+    "Decapitate",
+    "Starshell Grenade Launcher",
+    // Bundle C, wave 136 (§8): a Crusade whose rider names the roster's
+    // Brujah antitribu, and a referendum removed from the game on any
+    // outcome whose answer is one card at a time from the ash heap.
+    "Crusade: Rome",
+    "Reinforcements",
+    // Wave D3 (docs/data-cards-plan.md §7.2): the union-filter master and
+    // the chosen-Discipline trifle.
+    "Abombwe",
+    "Agent of Power",
     // Wave D2 (docs/data-cards-plan.md §6.1): bleed, stealth, block and
     // strike in Dementation, Vicissitude, Obtenebration, Serpentis and
     // Quietus.
@@ -1728,6 +1743,7 @@ function fourSeatGame(seed: number): GameState {
             usedThisPhase: false,
             statics: entry.statics,
             tags: entry.tags,
+            ...(entry.aura ? { aura: entry.aura } : {}),
           });
           return m;
         })(),
@@ -1770,15 +1786,26 @@ function fourSeatGame(seed: number): GameState {
             ["w14", "Father Juan Carlos (G4)", { cel: "basic" as const, pot: "basic" as const }],
             ["w15", "Urraca (G4)", { cel: "superior" as const, pot: "superior" as const }],
             ["w16", "Marcel de Breau (G3)", { cel: "superior" as const, pot: "superior" as const }],
-            // Bundle C, wave 134: Amelia (a +1 stealth rush on a small
-            // vampire), Salinger (a rush on a Lasombra or Tzimisce),
-            // Alessandro (+1 strength against a Lasombra) and Hugo (-1
-            // intercept against both). These four carry their printed clan,
-            // because Dogs of War and Vendetta need a Brujah antitribu.
+            // Bundle C, wave 134: two rushes, a strength and an intercept
+            // keyed to the opposing clan. These four keep their printed
+            // clan, so Dogs of War and Vendetta (both require a Brujah
+            // antitribu) have someone to play them.
             ["w17", "Amelia (G2)", { cel: "superior" as const, pot: "superior" as const, pre: "superior" as const }],
-            ["w18", "Salinger (G2)", { cel: "superior" as const, pot: "superior" as const, pre: "superior" as const }],
-            ["w19", "Alessandro Garcia (G4)", { cel: "basic" as const, pot: "basic" as const }],
+            ["w18", "Salinger (G2)", { tha: "basic" as const, cel: "superior" as const, pot: "superior" as const, pre: "superior" as const }],
+            ["w19", "Alessandro Garcia (G4)", { pot: "basic" as const, pre: "basic" as const, pro: "basic" as const }],
             ["w20", "Hugo (G2)", { pot: "superior" as const, pre: "basic" as const }],
+            // Bundle C, wave 135: a dodge once each combat, aggravated hand
+            // strikes with a Baali bleed aura, and +1 strength. Printed clan.
+            ["w21", "Bronwen (G2)", { cel: "superior" as const, pot: "superior" as const }],
+            ["w22", "Hektor (G4)", { cel: "superior" as const, pot: "superior" as const }],
+            ["w23", "Richter, The Templar of Du Mont (G2)", { cel: "superior" as const, pot: "superior" as const }],
+            // Bundle C, wave 136: a pool payout after a referendum, a
+            // title-gained burn, a stealth read off the target's bishops,
+            // and a failed-block blood move. Printed clan and titles.
+            ["w24", "Armin Brenner (G4)", { cel: "superior" as const, pot: "superior" as const, pre: "superior" as const }],
+            ["w25", "Sela (G2)", { cel: "basic" as const, pot: "superior" as const, pre: "superior" as const }],
+            ["w26", "Sarah Brando (G2)", { cel: "superior" as const }],
+            ["w27", "Rigby, Crusade Vanguard (G2)", { cel: "superior" as const, pot: "basic" as const, pre: "superior" as const }],
           ] as const
         ).map(([suffix, crypt, disciplines]) => {
           const brujahAntitribu = WAVE_134_CRYPT.has(crypt);
@@ -1794,6 +1821,13 @@ function fourSeatGame(seed: number): GameState {
             ...(crypt === "Ayelea, The Manipulator (G2)" ? { title: "cardinal" as const } : {}),
             ...(crypt === "Amelia (G2)" ? { title: "bishop" as const } : {}),
             ...(crypt === "Salinger (G2)" ? { title: "archbishop" as const } : {}),
+            ...(crypt === "Armin Brenner (G4)"
+              ? { title: "archbishop" as const, titleCity: "Washington, D.C." }
+              : {}),
+            ...(crypt === "Sela (G2)" ? { title: "bishop" as const } : {}),
+            ...((["w17", "w18", "w19", "w20", "w21", "w22", "w23", "w24", "w25", "w26", "w27"] as string[]).includes(suffix)
+              ? { clan: "Brujah antitribu" as const }
+              : {}),
           });
           const entry = testRegistry[crypt]!.cryptEntry!();
           m.attached.push({
@@ -1804,6 +1838,7 @@ function fourSeatGame(seed: number): GameState {
             usedThisPhase: false,
             statics: entry.statics,
             tags: entry.tags,
+            ...(entry.aura ? { aura: entry.aura } : {}),
           });
           return m;
         }),

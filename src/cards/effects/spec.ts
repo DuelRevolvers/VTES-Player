@@ -927,6 +927,13 @@ export type EffectPrimitive =
          *  used to be reachable only from a weapon.
          *  docs/aggravated-damage-design.md §4 */
         selfDamage?: { amount: number; aggravated?: boolean };
+        /** "…and prevent N damage from the opposing minion's strike during
+         *  this strike resolution" (Stunt Cycle).
+         *  docs/brujah-antitribu-design.md §7.3 */
+        preventOpposing?: number;
+        /** "If the opposing minion has Celerity, he or she can burn N blood
+         *  to prevent all damage from this strike" (Stunt Cycle). */
+        celerityEscape?: number;
       };
     }
   /** "The opposing vampire's strikes with weapons inflict no damage this
@@ -2052,6 +2059,13 @@ export type EffectPrimitive =
    *  print that exclusion — and with no seat free the card cannot be
    *  played [LSJ 20100129]. docs/tremere-antitribu-design.md §10.3 */
   | { kind: "refPutInPlayOnSeats"; choose: "one" | "oneOrMore" }
+  /** "Choose one or more Methuselahs. Successful referendum means each
+   *  chosen Methuselah chooses up to three library cards in their ash heap
+   *  and shuffles them into their library" (Reinforcements). Each chosen
+   *  seat picks one card at a time, from the caller to the left; the
+   *  library is shuffled only if a card moved (owner, 2026-12-06).
+   *  docs/brujah-antitribu-design.md §8.3 */
+  | { kind: "refAshHeapToLibrary"; upTo: number }
   /** "Successful referendum means YOU steal 1 pool from each Methuselah
    *  who \<condition\>" (Transfer of Power, Tithings).
    *
@@ -3114,6 +3128,11 @@ export interface CardSpec {
        *  Discipline master cards have nothing to give a vampire already at
        *  superior in that Discipline. */
       notSuperiorDiscipline?: string;
+      /** "Put this card on a LAIBON OR on a VAMPIRE WITH PROTEAN [pro]"
+       *  (Abombwe) — a UNION: the minion passes if any one entry matches.
+       *  A Discipline is at any level, read through `disciplinesOf`.
+       *  docs/data-cards-plan.md §7.2 */
+      anyOf?: Array<{ sect?: Sect; clan?: string; discipline?: string }>;
       /** "Play on a vampire WHO HAS COMMITTED DIABLERIE SINCE YOUR LAST
        *  TURN" (Rogue) — "your current turn does" count [LSJ 20020429].
        *  docs/marked-vampires-design.md §3 */
@@ -4019,6 +4038,9 @@ export interface CardSpec {
       target: {
         scope: "bearer" | "prey" | "any";
         kind?: "vampire" | "ally";
+        /** "…with any ready LASOMBRA OR TZIMISCE" (Salinger) — a list is
+         *  the union reading, as on `who.clan`. */
+        clan?: string | string[];
         notClan?: string;
         /** "…with a VAMPIRE WITH CAPACITY 4 OR LESS or with an ally"
          *  (Scourge) — bounds vampires only, so an ally passes. Current
@@ -4931,6 +4953,12 @@ export interface CardSpec {
    *  a different question from the named list above.
    *  docs/referendum-terms-design.md */
   requiresTitled?: boolean;
+  /** "Remove this card from the game, even if the action or the referendum
+   *  fails or is canceled" (Reinforcements): wherever a PLAYED copy would
+   *  be filed in the ash heap, it leaves the game instead. A copy
+   *  discarded from hand is not played and goes to the ash heap as usual.
+   *  docs/brujah-antitribu-design.md §8.3 */
+  removedFromGameAfterPlay?: true;
   /** "Requires a NON-STERILE \<x\>" (Waters of Duat, Childe of the
    *  Revolution). "Sterile vampires cannot perform actions to put new
    *  vampires in play" (glossary, p. 42) — a real rulebook trait that no

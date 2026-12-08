@@ -1,5 +1,5 @@
 {
- "fetchedAt": "2026-12-08T00:50:06.877Z",
+ "fetchedAt": "2026-12-08T05:16:43.524Z",
  "pool": [
   "Fifth Edition",
   "Fifth Edition (Anarch)",
@@ -72,6 +72,27 @@
     "image": "https://static.krcg.org/card/abbot.jpg",
     "sets": [
      "Sabbat V5"
+    ]
+   },
+   "supported": true
+  },
+  "100009": {
+   "card": {
+    "kind": "library",
+    "id": 100009,
+    "name": "Abombwe",
+    "types": [
+     "Master"
+    ],
+    "clans": [],
+    "disciplines": [],
+    "poolCost": null,
+    "bloodCost": null,
+    "cardText": "Master: Discipline. Trifle.\nPut this card on a Laibon or on a vampire with Protean [pro]. This vampire gains one level of Abombwe [abo]. Capacity increases by 1: the vampire is one generation older. Cannot be placed on a vampire with superior Abombwe [ABO].",
+    "burnOption": false,
+    "image": "https://static.krcg.org/card/abombwe.jpg",
+    "sets": [
+     "Legacies of Blood"
     ]
    },
    "supported": true
@@ -222,6 +243,28 @@
     "sets": [
      "Sabbat",
      "Sabbat War"
+    ]
+   },
+   "supported": true
+  },
+  "100025": {
+   "card": {
+    "kind": "library",
+    "id": 100025,
+    "name": "Agent of Power",
+    "types": [
+     "Master"
+    ],
+    "clans": [],
+    "disciplines": [],
+    "poolCost": null,
+    "bloodCost": null,
+    "cardText": "Master: Discipline. Trifle. Unique.\nPut this card on a vampire you control and choose a Discipline. This vampire gains 1 level of that Discipline. Burn this card during your discard phase.",
+    "burnOption": false,
+    "image": "https://static.krcg.org/card/agentofpower.jpg",
+    "sets": [
+     "Lords of the Night",
+     "Heirs to the Blood"
     ]
    },
    "supported": true
@@ -4295,6 +4338,28 @@
    },
    "supported": true
   },
+  "100471": {
+   "card": {
+    "kind": "library",
+    "id": 100471,
+    "name": "Crusade: Rome",
+    "types": [
+     "Political Action"
+    ],
+    "clans": [],
+    "disciplines": [],
+    "poolCost": null,
+    "bloodCost": null,
+    "cardText": "Requires a Sabbat vampire. Title.\nIf this referendum is successful, put this card on the acting vampire to represent the unique Sabbat title of Archbishop of Rome. This could lead to a contested title. If this vampire is Brujah antitribu, he or she unlocks during your next discard phase.",
+    "burnOption": false,
+    "image": "https://static.krcg.org/card/crusaderome.jpg",
+    "sets": [
+     "Black Hand",
+     "Third Edition"
+    ]
+   },
+   "supported": true
+  },
   "100472": {
    "card": {
     "kind": "library",
@@ -4572,6 +4637,31 @@
     "sets": [
      "Heirs to the Blood Reprint",
      "Heirs to the Blood"
+    ]
+   },
+   "supported": true
+  },
+  "100511": {
+   "card": {
+    "kind": "library",
+    "id": 100511,
+    "name": "Decapitate",
+    "types": [
+     "Combat"
+    ],
+    "clans": [],
+    "disciplines": [
+     "pot"
+    ],
+    "poolCost": null,
+    "bloodCost": 2,
+    "cardText": "[pot] Strike: hand strike or use a melee weapon strike. This strike is at +2 damage.\n[POT] Only usable when the opposing vampire is going into torpor; not usable by a vampire being burned or going into torpor. Burn the opposing vampire instead of sending that vampire to torpor.",
+    "burnOption": false,
+    "image": "https://static.krcg.org/card/decapitate.jpg",
+    "sets": [
+     "Sabbat",
+     "Sabbat War",
+     "Third Edition"
     ]
    },
    "supported": true
@@ -14614,6 +14704,29 @@
    },
    "supported": true
   },
+  "101590": {
+   "card": {
+    "kind": "library",
+    "id": 101590,
+    "name": "Reinforcements",
+    "types": [
+     "Political Action"
+    ],
+    "clans": [],
+    "disciplines": [],
+    "poolCost": null,
+    "bloodCost": null,
+    "cardText": "Requires a titled vampire.\nChoose one or more Methuselahs. Successful referendum means each chosen Methuselah chooses up to three library cards in their ash heap and shuffles them into their library. Remove this card from the game, even if the action or the referendum fails or is canceled.",
+    "burnOption": false,
+    "image": "https://static.krcg.org/card/reinforcements.jpg",
+    "sets": [
+     "Final Nights",
+     "Third Edition",
+     "Thirtieth Anniversary"
+    ]
+   },
+   "supported": true
+  },
   "101591": {
    "card": {
     "kind": "library",
@@ -16692,6 +16805,28 @@
    },
    "supported": true
   },
+  "101860": {
+   "card": {
+    "kind": "library",
+    "id": 101860,
+    "name": "Starshell Grenade Launcher",
+    "types": [
+     "Equipment"
+    ],
+    "clans": [],
+    "disciplines": [],
+    "poolCost": 2,
+    "bloodCost": null,
+    "cardText": "Weapon.\n1R aggravated damage each strike, only usable once per combat, and only usable at long range. The minion with this equipment may lock to give an acting minion -1 stealth for the current action.",
+    "burnOption": false,
+    "image": "https://static.krcg.org/card/starshellgrenadelauncher.jpg",
+    "sets": [
+     "Final Nights",
+     "Third Edition"
+    ]
+   },
+   "supported": true
+  },
   "101864": {
    "card": {
     "kind": "library",
@@ -16845,6 +16980,32 @@
      "Dark Sovereigns",
      "Final Nights",
      "Third Edition"
+    ]
+   },
+   "supported": true
+  },
+  "101888": {
+   "card": {
+    "kind": "library",
+    "id": 101888,
+    "name": "Stunt Cycle",
+    "types": [
+     "Combat"
+    ],
+    "clans": [],
+    "disciplines": [
+     "pot"
+    ],
+    "poolCost": null,
+    "bloodCost": null,
+    "cardText": "Only usable at long range.\n[pot] Strike: 3R damage, and prevent 1 damage from the opposing minion's strike during this strike resolution. If the opposing minion has Celerity [cel], he or she can burn 1 blood to prevent all damage from this strike.\n[POT] As above, but for 4R damage and prevent 2 damage from the opposing minion's strike.",
+    "burnOption": false,
+    "image": "https://static.krcg.org/card/stuntcycle.jpg",
+    "sets": [
+     "Gehenna",
+     "Kindred Most Wanted",
+     "Third Edition",
+     "Keepers of Tradition"
     ]
    },
    "supported": true
@@ -23692,6 +23853,31 @@
    },
    "supported": true
   },
+  "200138": {
+   "card": {
+    "kind": "crypt",
+    "id": 200138,
+    "name": "Armin Brenner (G4)",
+    "clan": "Brujah antitribu",
+    "capacity": 10,
+    "group": 4,
+    "disciplines": {
+     "Ani": "basic",
+     "Obf": "basic",
+     "Cel": "superior",
+     "For": "superior",
+     "Pot": "superior",
+     "Pre": "superior"
+    },
+    "cardText": "Sabbat Archbishop of Washington, D.C.: When a referendum Armin calls passes, you gain 1 pool after resolving the referendum.",
+    "advanced": false,
+    "image": "https://static.krcg.org/card/arminbrennerg4.jpg",
+    "sets": [
+     "Third Edition"
+    ]
+   },
+   "supported": true
+  },
   "200151": {
    "card": {
     "kind": "crypt",
@@ -23784,6 +23970,31 @@
      "Keepers of Tradition Reprint",
      "Keepers of Tradition",
      "First Blood"
+    ]
+   },
+   "supported": true
+  },
+  "200220": {
+   "card": {
+    "kind": "crypt",
+    "id": 200220,
+    "name": "Bronwen (G2)",
+    "clan": "Brujah antitribu",
+    "capacity": 10,
+    "group": 2,
+    "disciplines": {
+     "Dom": "basic",
+     "Obt": "basic",
+     "Cel": "superior",
+     "Pot": "superior",
+     "Pre": "superior"
+    },
+    "cardText": "Sabbat priscus: Once each combat, Bronwen may dodge as a strike.",
+    "advanced": false,
+    "image": "https://static.krcg.org/card/bronweng2.jpg",
+    "sets": [
+     "Sabbat",
+     "Sabbat War"
     ]
    },
    "supported": true
@@ -24469,6 +24680,30 @@
     ]
    },
    "supported": false
+  },
+  "200584": {
+   "card": {
+    "kind": "crypt",
+    "id": 200584,
+    "name": "Hektor (G4)",
+    "clan": "Brujah antitribu",
+    "capacity": 9,
+    "group": 4,
+    "disciplines": {
+     "For": "basic",
+     "Cel": "superior",
+     "Pot": "superior",
+     "Pre": "superior",
+     "Qui": "superior"
+    },
+    "cardText": "Sabbat priscus: Damage from Hektor's hand strikes is aggravated. Baali get +1 bleed when bleeding you.",
+    "advanced": false,
+    "image": "https://static.krcg.org/card/hektorg4.jpg",
+    "sets": [
+     "Third Edition"
+    ]
+   },
+   "supported": true
   },
   "200610": {
    "card": {
@@ -25351,6 +25586,54 @@
    },
    "supported": true
   },
+  "201187": {
+   "card": {
+    "kind": "crypt",
+    "id": 201187,
+    "name": "Richter, The Templar of Du Mont (G2)",
+    "clan": "Brujah antitribu",
+    "capacity": 7,
+    "group": 2,
+    "disciplines": {
+     "For": "basic",
+     "Pre": "basic",
+     "Cel": "superior",
+     "Pot": "superior"
+    },
+    "cardText": "Sabbat: +1 strength.",
+    "advanced": false,
+    "image": "https://static.krcg.org/card/richterthetemplarofdumontg2.jpg",
+    "sets": [
+     "Sabbat",
+     "Sabbat War"
+    ]
+   },
+   "supported": true
+  },
+  "201190": {
+   "card": {
+    "kind": "crypt",
+    "id": 201190,
+    "name": "Rigby, Crusade Vanguard (G2)",
+    "clan": "Brujah antitribu",
+    "capacity": 5,
+    "group": 2,
+    "disciplines": {
+     "Aus": "basic",
+     "Pot": "basic",
+     "Cel": "superior",
+     "Pre": "superior"
+    },
+    "cardText": "Sabbat: If Rigby attempts to block a Sabbat vampire and fails, and any of your predator's bishops are not at full capacity, move 1 blood from Rigby to one of those bishops.",
+    "advanced": false,
+    "image": "https://static.krcg.org/card/rigbycrusadevanguardg2.jpg",
+    "sets": [
+     "Sabbat",
+     "Sabbat War"
+    ]
+   },
+   "supported": true
+  },
   "201193": {
    "card": {
     "kind": "crypt",
@@ -25468,6 +25751,27 @@
    },
    "supported": true
   },
+  "201237": {
+   "card": {
+    "kind": "crypt",
+    "id": 201237,
+    "name": "Sarah Brando (G2)",
+    "clan": "Brujah antitribu",
+    "capacity": 3,
+    "group": 2,
+    "disciplines": {
+     "Cel": "superior"
+    },
+    "cardText": "Sabbat: Sarah gets -1 stealth during actions directed at a Methuselah who controls a ready bishop or archbishop.",
+    "advanced": false,
+    "image": "https://static.krcg.org/card/sarahbrandog2.jpg",
+    "sets": [
+     "Sabbat",
+     "Sabbat War"
+    ]
+   },
+   "supported": true
+  },
   "201254": {
    "card": {
     "kind": "crypt",
@@ -25488,6 +25792,30 @@
     ]
    },
    "supported": false
+  },
+  "201259": {
+   "card": {
+    "kind": "crypt",
+    "id": 201259,
+    "name": "Sela (G2)",
+    "clan": "Brujah antitribu",
+    "capacity": 6,
+    "group": 2,
+    "disciplines": {
+     "Cel": "basic",
+     "Obt": "basic",
+     "Pot": "superior",
+     "Pre": "superior"
+    },
+    "cardText": "Sabbat bishop: If Sela becomes an archbishop, each ready bishop controlled by your prey burns 1 blood. +1 bleed.",
+    "advanced": false,
+    "image": "https://static.krcg.org/card/selag2.jpg",
+    "sets": [
+     "Sabbat",
+     "Sabbat War"
+    ]
+   },
+   "supported": true
   },
   "201261": {
    "card": {
@@ -36447,6 +36775,124 @@
     },
     {
      "id": 201222,
+     "copies": 1
+    }
+   ]
+  },
+  {
+   "set": "Third Edition",
+   "name": "Starter Kit Brujah antitribu",
+   "cards": [
+    {
+     "id": 100020,
+     "copies": 2
+    },
+    {
+     "id": 100049,
+     "copies": 1
+    },
+    {
+     "id": 100157,
+     "copies": 2
+    },
+    {
+     "id": 100199,
+     "copies": 2
+    },
+    {
+     "id": 100251,
+     "copies": 2
+    },
+    {
+     "id": 100312,
+     "copies": 1
+    },
+    {
+     "id": 100410,
+     "copies": 2
+    },
+    {
+     "id": 100557,
+     "copies": 1
+    },
+    {
+     "id": 100744,
+     "copies": 4
+    },
+    {
+     "id": 100971,
+     "copies": 2
+    },
+    {
+     "id": 101008,
+     "copies": 3
+    },
+    {
+     "id": 101056,
+     "copies": 4
+    },
+    {
+     "id": 101081,
+     "copies": 1
+    },
+    {
+     "id": 101288,
+     "copies": 2
+    },
+    {
+     "id": 101321,
+     "copies": 2
+    },
+    {
+     "id": 101424,
+     "copies": 1
+    },
+    {
+     "id": 101667,
+     "copies": 1
+    },
+    {
+     "id": 101707,
+     "copies": 1
+    },
+    {
+     "id": 101888,
+     "copies": 2
+    },
+    {
+     "id": 101993,
+     "copies": 2
+    },
+    {
+     "id": 102061,
+     "copies": 4
+    },
+    {
+     "id": 102131,
+     "copies": 2
+    },
+    {
+     "id": 200046,
+     "copies": 1
+    },
+    {
+     "id": 200138,
+     "copies": 1
+    },
+    {
+     "id": 200458,
+     "copies": 1
+    },
+    {
+     "id": 200584,
+     "copies": 1
+    },
+    {
+     "id": 201300,
+     "copies": 1
+    },
+    {
+     "id": 201417,
      "copies": 1
     }
    ]

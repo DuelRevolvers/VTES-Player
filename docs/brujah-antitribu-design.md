@@ -583,3 +583,341 @@ fuzz roster adds the four vampires as Brujah antitribu, with Amelia's
 and Salinger's titles. Its `q` minion becomes a Lasombra on two seats
 and a Tzimisce on the other two. Dogs of War and Vendetta join the
 library.
+
+### 6.7 Two builds, merged (0.12.58)
+
+Wave 134 was built twice, in two sessions: 0.12.04 on `main` and 0.12.34
+on the hand play branch. The merge in 0.12.58 keeps the 0.12.34 build
+(§6.6), whose readings carry the December 6 answers above and the
+December 7 ruling that an ally carrying Vendetta can be rushed
+(`hand-play-design.md` §9.5 answer 13).
+
+- **Removed:** 0.12.04's `attachSelfToActor`, `ifBledForMoreThanTwo` and
+  `permanent.cancelBloodHuntOn`. No card used them after the merge, and
+  each was a second model of a rule the 0.12.34 build already has
+  (`afterResolutionAttach` with `onActor`, `ifBledForMoreThan`, the
+  bespoke `dogsOfWar`).
+- **Kept from 0.12.04:** `rushGrant.target.clan` and the union
+  `actingMinion.clan`, which other cards share.
+- **Tests:** both files run against the one build.
+  `brujah-antitribu-rush.test.ts` now asks for the 0.12.34 option ids:
+  `act:Amelia (G2):V1:<target>` and `cancelBloodHunt`.
+- **Fuzz:** the four vampires carry their printed Disciplines (neither
+  build had them all).
+
+## 7. Wave 135 — design (strikes)
+
+### 7.1 The cards (printed text from `data/vtes-raw.json`)
+
+| Card | Text |
+| --- | --- |
+| Stunt Cycle | "Only usable at long range. [pot] Strike: 3R damage, and prevent 1 damage from the opposing minion's strike during this strike resolution. If the opposing minion has Celerity [cel], he or she can burn 1 blood to prevent all damage from this strike. [POT] As above, but for 4R damage and prevent 2 damage from the opposing minion's strike." [ANK 20210226], [RTR 20041202], [ANK 20200318] |
+| Decapitate | "[pot] Strike: hand strike or use a melee weapon strike. This strike is at +2 damage. [POT] Only usable when the opposing vampire is going into torpor; not usable by a vampire being burned or going into torpor. Burn the opposing vampire instead of sending that vampire to torpor." [RTR 19960221], [RTR 19970630], [RTR 20010711] |
+| Starshell Grenade Launcher | "Weapon. 1R aggravated damage each strike, only usable once per combat, and only usable at long range. The minion with this equipment may lock to give an acting minion -1 stealth for the current action." [LSJ 19971215], [LSJ 20011023-2], [ANK 20230316], [LSJ 20020612] |
+| Bronwen (G2) | "Sabbat priscus: Once each combat, Bronwen may dodge as a strike." |
+| Hektor (G4) | "Sabbat priscus: Damage from Hektor's hand strikes is aggravated. Baali get +1 bleed when bleeding you." |
+| Richter, The Templar of Du Mont (G2) | "Sabbat: +1 strength." |
+
+All six are live in today's pool except one clause. Stunt Cycle and
+Decapitate need Potence, which the pool has. **Hektor's Baali clause
+can't fire yet** because no Baali vampire is open. It is still built
+and tested with a fixture Baali ("we can't half-ass any card"), the
+same way wave 133 handled unreachable clauses.
+
+### 7.2 What already exists
+
+- **Bronwen** is Eugene (G4) whole: `grantsStrikePerCombat: { kind:
+  "dodge" }`.
+- **Richter** is `statics: { strength: 1 }`.
+- **Hektor's first sentence** is the `aggravatedHandStrikes` static
+  (already on a crypt card). **His second** is an aura with `clan:
+  "Baali"` and `bleedAgainstController: 1`, the shape Aranthebes uses
+  with the opposite sign.
+- **Starshell's weapon** is all existing fields: `damage: 1`, `ranged`,
+  `aggravated`, `onlyAtLongRange`, and `usableOnce: "combat"`. That last
+  field is already keyed on the card instance, so a second copy gives a
+  second use [ANK 20230316]. Like RPG Launcher, it isn't tagged `gun`,
+  because its text doesn't say gun.
+- **Starshell's lock** copies the Aranthebes handler, which already
+  offers "lock to give an acting minion −1 stealth" in `action.effects`
+  and emits `StealthModified` with delta −1.
+- **Decapitate basic** is `strikeHandBonus` with `bonus: 2` and
+  `orMeleeWeapon` (the Anticipation shape). Extra damage inherits the
+  strike's properties [RTR 19970630], and a strike that deals no damage
+  still deals none [RTR 19960221]. Both are already true of the
+  primitive.
+- **Decapitate superior** is Amaranth's shape: played into
+  `combat.goingToTorpor`, the torpor replaced rather than prevented
+  (`TorporPrevented`, so no Minor Boon or Bravo hook fires).
+- **Stunt Cycle's gate and damage** are `onlyAtLongRange` and
+  `strikeDamage` (3R, or 4R at superior).
+
+### 7.3 What is new
+
+1. **Bug: `bleedAuraAgainst` reads only seat permanents.** It walks
+   `getSeat(state, target).permanents` (`derived.ts:517`), and a
+   vampire's own card is ATTACHED to the vampire. So Hektor's clause
+   would compile, pass a test that puts the aura on a seat card, and
+   never fire in a game. The fix walks every entry the target seat
+   controls (its seat cards and the cards on its minions), with the
+   existing `controller` check unchanged. Aranthebes keeps working,
+   because it is a seat card.
+2. **Stunt Cycle's prevention.** A rider on `strikeDamage`:
+   `preventOpposing: n`. It records on the opposing strike's damage
+   item, at the push chokepoint (beside `fromGun` and
+   `fromInitialStrike`), an automatic prevention of n, applied before
+   the damage window opens. If fewer points are left, it prevents them
+   all [RTR 20041202]. Unused points are lost and don't carry over
+   [ANK 20200318]. It applies to aggravated damage too, since the card
+   doesn't exclude it.
+3. **Stunt Cycle's Celerity escape.** The rider `celerityEscape` stamps
+   the item with `escape: { discipline: "cel", blood: 1 }`. The damage
+   window then offers the victim's seat a sibling of
+   `initialStrikeBuyOption`: `prevent:escape`, "Burn 1 blood: prevent
+   all damage from this strike". It's offered only when the victim has
+   Celerity at any level and at least 1 blood. Card cost reducers don't
+   reduce this blood [ANK 20210226], because it isn't the card's cost.
+4. **Decapitate superior.** A bespoke handler beside Amaranth's. It's
+   offered in `combat.goingToTorpor` to a combatant who:
+   - is a vampire with superior Potence;
+   - is not going to torpor or being burned;
+   - faces an opposing vampire with `torporPending`.
+
+   It re-checks the requirements through `meetsRequirements`. On
+   resolution it re-checks both vampires, emits `TorporPrevented`, and
+   burns the opposing vampire. Sequencing follows [RTR 20010711]: a card
+   played first that stops the torpor (Undead Persistence basic) clears
+   `torporPending`, so Decapitate isn't offered.
+5. **Starshell's lock.** An `abilityOptions` handler on the equipment
+   entry. It's offered to the bearer's controller in `action.effects`
+   while the bearer is unlocked and some minion is acting, and it locks
+   the BEARER, not the card. The rulings each map to something:
+   - No block attempt is needed [LSJ 20020612], so the option doesn't
+     read `blockAttempt`.
+   - It can be used again if the bearer unlocks [LSJ 20011023-2], so
+     there's no latch, because the lock is the limit.
+   - Using it doesn't commit the bearer to striking with the Launcher
+     [LSJ 19971215]. Nothing is built for this; a test asserts it.
+
+### 7.4 Tests (scenario, per card)
+
+- **Stunt Cycle:**
+  - not offered at close range;
+  - at long range, 3R damage lands, and the opposing hand strike of 2
+    deals 1;
+  - superior deals 4R and prevents 2, and a strike of 1 is fully
+    prevented with nothing carried over;
+  - an opposing vampire with Celerity is offered the escape, and taking
+    it burns 1 blood and stops all of the strike's damage;
+  - one without Celerity isn't offered it, nor is one with 0 blood.
+- **Decapitate:**
+  - basic offers a hand strike and one option per melee weapon at +2,
+    with no gun option;
+  - superior burns an opposing vampire going to torpor;
+  - it isn't offered when the player is also going to torpor, against
+    an ally, or with only basic Potence;
+  - after Undead Persistence basic, it isn't offered.
+- **Starshell Grenade Launcher:**
+  - 1R aggravated at long range, once each combat; a second copy strikes
+    again;
+  - not offered at close range;
+  - the bearer locks to give −1 stealth during another seat's action,
+    with no block attempt, and isn't offered while locked;
+  - unlocked again, it's offered again;
+  - a blocking bearer may still hand strike.
+- **Bronwen:** a dodge strike once each combat, and not twice.
+- **Hektor:**
+  - his hand strikes are aggravated, and a weapon strike isn't;
+  - a fixture Baali bleeding his controller gets +1 bleed;
+  - a Brujah bleeding his controller doesn't;
+  - a Baali bleeding another seat doesn't;
+  - the bonus still applies while Hektor is in torpor [LSJ 20011022].
+- **Richter:** strength 2 in combat.
+- **Aranthebes** keeps passing unchanged, which is the regression check
+  for item 1.
+
+The fuzz roster gains the three vampires, with their printed clan, and
+the three library cards.
+
+### 7.5 Questions for the owner
+
+1. **Stunt Cycle against a first strike.** "Prevent 1 damage from the
+   opposing minion's strike during this strike resolution." When the
+   opposing strike has first strike, it resolves before Stunt Cycle's
+   strike in the same strike resolution (p. 33). Recommended: the
+   prevention still applies to it. The card names the strike resolution,
+   not the order inside it, and Forearm Block already works this way
+   ("including any currently-resolving hand strike"). The other reading
+   applies it only when the two strikes resolve together.
+2. **Stunt Cycle's escape for an ally.** "If the opposing minion has
+   Celerity, he or she can burn 1 blood." An ally has life, not blood.
+   Recommended: vampires only, with Celerity read from the vampire's
+   own Disciplines, not from a card that lets it play cards as though
+   it had them. The other reading lets an ally with Celerity burn 1
+   life.
+
+**Answers (owner, 2026-12-06):** 1. Yes, the prevention works against a
+first strike. 2. **Any minion with Celerity** can escape: a vampire's own
+Disciplines, or an ally's "as a vampire" levels, burning 1 life.
+
+**Agent of Power** (owner, 2026-12-06): keep all 32 Disciplines, as
+built (`data-cards-plan.md` §7.2).
+
+### 7.6 Built (0.12.07)
+
+All six cards, 21 scenario tests in
+`tests/cards/brujah-antitribu-strikes.test.ts`.
+
+- **A second defect beside item 1:** `cryptEntry` returned only statics
+  and tags, so a crypt card's `aura` never reached its vampire. It now
+  carries `aura`, and `src/ui/decks.ts`, the fuzz roster and the test
+  helper copy it.
+- **Decapitate's "not going into torpor" asks `isReady`.** A vampire whose
+  aggravated damage sends it to torpor is `inTorpor` at once, not
+  `torporPending`, so the narrower check offered the card to it. The
+  player is anyone who can play superior Potence; the card doesn't say
+  vampire.
+- **Baali** joins `OWNER_ADMITTED` in `clan-vocabulary.test.ts`, with
+  §7.1 as the record, beside Swiss Cut's Giovanni.
+- `canPlayMode` is exported from `compile.ts` for the superior check.
+- The Brujah antitribu deck (Sabbat War) went from 85% to 89%.
+
+## 8. Wave 136 — design (bishops and archbishops)
+
+Six cards. After this wave the Starter Kit is at 100% (§2).
+
+### 8.1 The cards (printed text from `data/vtes-raw.json`)
+
+| Card | Id | Text |
+| --- | --- | --- |
+| Crusade: Rome | 100471 | Requires a Sabbat vampire. Title. If this referendum is successful, put this card on the acting vampire to represent the unique Sabbat title of Archbishop of Rome. This could lead to a contested title. If this vampire is Brujah antitribu, he or she unlocks during your next discard phase. |
+| Armin Brenner (G4) | 200138 | Sabbat Archbishop of Washington, D.C.: When a referendum Armin calls passes, you gain 1 pool after resolving the referendum. Ruling: after the referendum effects, including any oust and pool gained from it [LSJ 20090115-2]. |
+| Sela (G2) | 201259 | Sabbat bishop: If Sela becomes an archbishop, each ready bishop controlled by your prey burns 1 blood. +1 bleed. |
+| Sarah Brando (G2) | 201237 | Sabbat: Sarah gets -1 stealth during actions directed at a Methuselah who controls a ready bishop or archbishop. |
+| Rigby, Crusade Vanguard (G2) | 201190 | Sabbat: If Rigby attempts to block a Sabbat vampire and fails, and any of your predator's bishops are not at full capacity, move 1 blood from Rigby to one of those bishops. |
+| Reinforcements | 101590 | Requires a titled vampire. Choose one or more Methuselahs. Successful referendum means each chosen Methuselah chooses up to three library cards in their ash heap and shuffles them into their library. Remove this card from the game, even if the action or the referendum fails or is canceled. |
+
+Sela's advanced card (201260) isn't in any of these decks or the pool, so
+no merge can make her an archbishop here.
+
+### 8.2 What already exists
+
+- **Crusade: Rome** is one row of the `crusade` factory in `cards.ts`:
+  `[100471, "Rome", "Brujah antitribu"]`. The factory already carries the
+  "unlocks during your next discard phase if this clan" rider
+  (`unlockBearerAtNextDiscardIfClan`, Berlin and Istanbul). No new code.
+- **Armin Brenner** uses `onReferendumPassed`, which already fires at the
+  point [LSJ 20090115-2] names: in `closeReferendumAftermath`, after any
+  oust. Guru is the model. It walks `allEntries`, so a crypt card's entry
+  is reached. The handler wraps a crypt spec, so it reads `cryptSpecs`,
+  not `specByName` (wave 133's lesson).
+- **Sela's +1 bleed** is an existing static.
+- **Sarah Brando's stealth** is a conditional static. `controller.
+  targetControlsReadyClan` is the sibling it copies.
+- **Rigby's trigger point** exists: every failed block passes through the
+  `BlockFailed` branch of `applyToFrames` (Faceless Night uses it).
+- **Reinforcements:** `chosenSeats` (wave 132) for "choose one or more
+  Methuselahs", `ashToLibrary` and `shuffleLibrary` for the move, and the
+  `CardRemovedFromGame` event for the removal.
+
+### 8.3 What is new
+
+1. **A title-gained hook, `onTitleGained`, for Sela.** `TitleGranted` is
+   emitted at four sites in `engine.ts`. The hook fires once, from the
+   one point every `TitleGranted` passes through, and it hands the
+   handler the title the minion held **before** the grant. Sela's
+   handler acts only when the new title is archbishop and the old one
+   wasn't (question 1). Her controller's prey at that moment is the one
+   whose ready bishops each burn 1 blood. A bishop with no blood burns
+   nothing.
+2. **`targetControlsReadyTitle`, for Sarah Brando.** A new condition
+   beside `targetControlsReadyClan`: the action is directed (p. 25) and
+   its target seat controls a ready minion whose title is in the list
+   (`["bishop", "archbishop"]`). It's read every time stealth is
+   computed, so a bishop going to torpor mid-action changes it. "Ready"
+   means not in torpor, as everywhere in this bundle (§6.7).
+3. **A failed-block hook, `onBlockFailed`, for Rigby.** It fires from the
+   `BlockFailed` branch of `applyToFrames`, so all three failure sites
+   reach it. Rigby's handler checks that he's the blocker, the acting
+   minion is a Sabbat vampire, Rigby has blood, and his controller's
+   predator has at least one bishop below capacity. With one such
+   bishop, 1 blood moves. With two or more, Rigby's controller picks
+   one in a choice frame. Torpid bishops count; the card doesn't say
+   ready.
+4. **A played card removed from the game on any outcome, for
+   Reinforcements.** A new spec flag, `removedFromGameAfterPlay`. A
+   played card reaches the ash heap through eight `CardBurned` emit sites
+   (resolved, blocked, referendum failed, canceled, and others). Rather
+   than teach all eight, they're routed through one helper that emits
+   `CardRemovedFromGame` instead when the flag is set. The other cards
+   that go through these sites are unchanged; a test pins that.
+5. **A new referendum effect, `refAshHeapToLibrary`, for
+   Reinforcements.** For each chosen seat, starting with the caller and
+   going to the left (question 2), that seat picks up to three library
+   cards from its own ash heap, one at a time, with `pass` to stop early
+   (the sequential-picker pattern, `cheap-tail-design.md` §1). Crypt
+   cards in the ash heap aren't offered. The library is shuffled once
+   after the moves, and only if at least one card moved. It moves no
+   pool, so `referendumPolarity` records it as neutral.
+
+### 8.4 Tests (scenario, per card)
+
+- **Crusade: Rome:** a Brujah antitribu bearer unlocks in the next discard
+  phase; a Sabbat vampire of another clan doesn't; a second Archbishop of
+  Rome contests it.
+- **Armin Brenner:** a passing referendum he called gives 1 pool after its
+  effects; one he called that fails gives nothing; one another vampire
+  called gives nothing.
+- **Sela:** Crusade: Rome on Sela burns 1 blood from each ready prey
+  bishop; a torpid prey bishop and a bishop of a seat other than the prey
+  keep their blood; a Crusade on another vampire triggers nothing.
+- **Sarah Brando:** -1 stealth on a bleed at a seat with a ready bishop or
+  archbishop; no change when the bishop is in torpor; no change on an
+  undirected action.
+- **Rigby:** a failed block of a Sabbat vampire moves 1 blood to the
+  predator's bishop below capacity; a bishop at full capacity gets
+  nothing; a failed block of a non-Sabbat vampire moves nothing; a
+  successful block moves nothing; two eligible bishops raise a choice.
+- **Reinforcements:** each chosen seat moves up to three library cards and
+  shuffles; a crypt card isn't offered; the card is removed from the
+  game after success, after a block, after a failed referendum and
+  after a cancel; it needs a titled vampire to play.
+
+### 8.5 Questions for the owner
+
+1. **Sela: what counts as "becomes an archbishop"?** I recommend that it
+   fires each time she gains an archbishop title she didn't hold before,
+   and that it fires even if the new title is contested at once. The
+   grant happens first and the contest follows it (p. 39), and the card
+   asks only whether she became one. The other reading is that a title
+   she can't use (contested) doesn't count.
+2. **Reinforcements: in what order do the chosen seats choose?** The card
+   doesn't say. I recommend the caller first, then to the left, because
+   the choices are private to each seat and the order can't change
+   anyone's options. Any fixed order is equally legal.
+3. **Reinforcements: does a seat that moves no cards still shuffle?** I
+   recommend no shuffle, because "shuffles them into their library" has
+   nothing to shuffle in. A shuffle with nothing added changes only the
+   order of a face-down library.
+
+**Owner, 2026-12-06: all three as recommended.**
+
+### 8.6 Built (0.12.09)
+
+All six cards, 24 scenario tests in
+`tests/cards/brujah-antitribu-bishops.test.ts`.
+
+- **Sela's trigger ignores a RESTORED title.** A contested card's title
+  comes back as its contest ends (p. 17) through a second `TitleGranted`;
+  that event now carries `restored`, so one Crusade burns once.
+- **Removal is one check, not nine.** `emit` turns a `CardBurned` of a
+  `removedFromGameAfterPlay` card into `CardRemovedFromGame`, and the
+  cancel branch does the same. A discard still files the card; a test
+  pins it.
+- **Reinforcements' "done" answer** makes the choice mandatory: the
+  shuffle follows the last pick, and a declined optional choice never
+  reaches its handler.
+- **Rigby moves blood as a burn and a gain**, the same two events every
+  other blood move uses.
+- **The Starter Kit is at 100%** and joins the chooser as a bruiser, with
+  its own play-style line in `src/ui/deckimport.ts`.

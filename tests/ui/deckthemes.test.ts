@@ -16,17 +16,22 @@ import {
   doesTheme,
   guessArchetype,
   markersOf,
+  THEME_SHOWN,
   themeCandidates,
   themeSource,
   type DeckNorms,
 } from "../../src/ui/deckadvice.ts";
+import normsJson from "../../src/cards/deck-norms.json";
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
 import { THEME_KEEP, themeKeyCards } from "../../src/ui/decknorms.ts";
 import { NARROW_SAYS, NARROW_THEMES, THEME_IDS, findTheme } from "../../src/ui/deckthemes.ts";
 import { draftToText, emptyDraft, indexCatalog, parseDraft } from "../../src/ui/deckbuild.ts";
 import { importDeck } from "../../src/ui/deckimport.ts";
-import { emptyQuery, queryIsEmpty, searchCards } from "../../src/ui/cardsearch.ts";
+import { emptyQuery, freezeSuggestions, queryIsEmpty, searchCards, suggestionsKey, suggestionsShown } from "../../src/ui/cardsearch.ts";
 
 const catalog = catalogJson as unknown as CatalogFile;
+const norms = normsJson as unknown as DeckNorms;
 const { byId, byName } = indexCatalog(catalog);
 type Row = { card: CatalogCard; copies: number };
 const named = (n: string): CatalogCard => {
@@ -205,5 +210,72 @@ describe("the search's suggestions view (§11.4)", () => {
     const byName = view(3, { sort: "name" }).map((x) => x.name);
     expect(byName).toEqual([...byName].sort((p, q) => p.localeCompare(q, "en")));
     expect(queryIsEmpty({ ...emptyQuery(), onlyCards: { ids: [], keep: 20 } })).toBe(false);
+  });
+});
+
+describe("the suggestions are taken once, 35 of them (owner, 2026-12-06)", () => {
+  const measured = THEME_IDS.find((t) => themeSource(t) === "measured" && themeCandidates(t, [], catalog.cards, norms).length > THEME_SHOWN)!;
+
+  it("shows 35", () => {
+    expect(THEME_SHOWN).toBe(35);
+  });
+
+  it("freezes the first 35 the filters let through, best first", () => {
+    expect(measured, "fixture: a measured theme with more than 35 candidates").toBeDefined();
+    const ids = themeCandidates(measured, [], catalog.cards, norms);
+    const q = { ...emptyQuery(), theme: measured, sort: "name" as const };
+    const frozen = freezeSuggestions(catalog.cards, q, ids, THEME_SHOWN);
+    expect(frozen).toEqual(ids.slice(0, THEME_SHOWN));
+    // A filter is applied before the 35 are counted.
+    const playable = freezeSuggestions(catalog.cards, { ...q, status: "playable" }, ids, THEME_SHOWN);
+    expect(playable.length).toBeGreaterThan(0);
+    expect(playable.every((id) => byId.get(id)!.status === "playable")).toBe(true);
+    expect(playable).toEqual(ids.filter((id) => playable.includes(id)));
+  });
+
+  it("is the list that adding a suggestion used to refill, and now does not", () => {
+    const ids = themeCandidates(measured, [], catalog.cards, norms);
+    const q = { ...emptyQuery(), theme: measured };
+    const frozen = freezeSuggestions(catalog.cards, q, ids, THEME_SHOWN);
+    // Add the first suggestion to the deck. Derived afresh, the 36th
+    // card comes in: the behaviour the owner asked to stop.
+    const added: Row[] = [{ card: byId.get(frozen[0]!)!, copies: 1 }];
+    const after = freezeSuggestions(catalog.cards, q, themeCandidates(measured, added, catalog.cards, norms), THEME_SHOWN);
+    expect(after).toContain(ids[THEME_SHOWN]);
+    // So the screen keeps `frozen` while the key is unchanged, and adding
+    // a card does not change the key.
+    const crypt = { disciplines: ["dom"], clans: [], sects: [] };
+    const wider = { disciplines: ["dom", "pre"], clans: ["Ventrue"], sects: [] };
+    expect(suggestionsKey({ ...q, withinCrypt: crypt }, "build")).toBe(suggestionsKey({ ...q, withinCrypt: wider }, "build"));
+    expect(suggestionsKey({ ...q, vampiresFor: ["dom"] }, "build")).toBe(suggestionsKey({ ...q, vampiresFor: ["dom", "pre"] }, "build"));
+    expect(suggestionsKey({ ...q, sort: "name" }, "build")).toBe(suggestionsKey(q, "build"));
+    // A change the person makes takes a fresh list.
+    expect(suggestionsKey({ ...q, withinCrypt: crypt }, "build")).not.toBe(suggestionsKey(q, "build"));
+    expect(suggestionsKey({ ...q, text: "blood" }, "build")).not.toBe(suggestionsKey(q, "build"));
+    expect(suggestionsKey(q, "search")).not.toBe(suggestionsKey(q, "build"));
+  });
+
+  it("drops a card once it is in the deck, and nothing new comes in (0.12.03)", () => {
+    const ids = themeCandidates(measured, [], catalog.cards, norms);
+    const q = { ...emptyQuery(), theme: measured };
+    const frozen = freezeSuggestions(catalog.cards, q, ids, THEME_SHOWN);
+    const shown = suggestionsShown(frozen, new Set([frozen[0]!]));
+    expect(shown).toEqual(frozen.slice(1));
+    expect(shown).not.toContain(ids[THEME_SHOWN]);
+    // Through the search, the view holds the 34 left.
+    const view = searchCards(catalog.cards, { ...q, onlyCards: { ids: shown, keep: THEME_SHOWN } });
+    expect(view.map((c) => c.id).sort((a, b) => a - b)).toEqual([...shown].sort((a, b) => a - b));
+    // Taken out of the deck again, it is back in its place.
+    expect(suggestionsShown(frozen, new Set())).toEqual(frozen);
+  });
+
+  it("is kept by the screen, and opening or closing the view takes a fresh one", () => {
+    const shell = readFileSync(join(import.meta.dirname, "..", "..", "src", "ui", "shell.ts"), "utf8");
+    const body = (from: string, to: string): string => shell.slice(shell.indexOf(from), shell.indexOf(to, shell.indexOf(from)));
+    const withSuggestions = body("private withSuggestions(", "private suggestRows(");
+    expect(withSuggestions).toContain("this.suggestFrozen?.key !== key");
+    expect(withSuggestions).toContain("onlyCards: { ids: suggestionsShown(this.suggestFrozen.ids, inDeck)");
+    expect(body("private openSuggest(", "private closeSuggest(")).toContain("this.suggestFrozen = null");
+    expect(body("private closeSuggest(", "private themeSays(")).toContain("this.suggestFrozen = null");
   });
 });

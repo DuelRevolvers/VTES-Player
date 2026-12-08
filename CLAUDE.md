@@ -144,7 +144,7 @@ ever `.click()`s a button already on screen. The menu's Profile button is
 now **Settings** (tabs Profile / Bots / Controls); the table's Settings
 dialog has General / Controls.
 
-**Green baseline: 399 test files, 4987 tests** (0.12.57), with `npm run typecheck`,
+**Green baseline: 404 test files, 5080 tests** (0.12.58), with `npm run typecheck`,
 `vite build` and `npm run simulate` all clean. If a fresh session sees
 fewer, something regressed.
 
@@ -152,10 +152,12 @@ fewer, something regressed.
 (`docs/saved-games-design.md`): named slots plus a **Last game** slot the
 table rewrites every turn, loadable from there or from a `.json` file. A
 save records **which seats were bots** (`SavedGame.botSeats`) **and how
-each one was playing** (`botPlaystyles`, added 2026-09-19).
+each one was playing** (`botPlaystyles`, added 2026-09-19). Since 0.12.02
+they are under the menu's **Load a game** (tabs Saved games / Backup),
+no longer in Settings.
 
-**Backups and autosave** landed 0.11.75 (`docs/backup-design.md`): Settings
-→ Backup downloads/loads one file holding **every `vtes-` localStorage key**
+**Backups and autosave** landed 0.11.75 (`docs/backup-design.md`): Load a
+game → Backup (Settings until 0.12.02) downloads/loads one file holding **every `vtes-` localStorage key**
 (by prefix — a new store must use it; `tests/ui/backup.test.ts` enforces
 it), and autosaves it to a chosen file every N minutes on Chrome/Edge. A
 browser cannot be asked whether it was cleared; §3 lists the three signals
@@ -192,7 +194,10 @@ automatic ones.
 **theme buttons** (Codex's six plus Stealth bleed / Allies / Weenie /
 Bounce, `deckthemes.ts`), saved as a `Theme:` line in the deck text, and
 **Card suggestions** puts the builder search into a view of that theme's
-cards (`CardQuery.onlyCards`, `themeCandidates`). Archetype lists are
+cards (`CardQuery.onlyCards`, `themeCandidates`). Since 0.12.02 the view
+holds 35, taken once when it opens (`freezeSuggestions`, §11.7): adding
+cards never brings new ones in, and since 0.12.03 a card added drops out
+(`suggestionsShown`). Archetype lists are
 measured (`themes` in the norms file); the narrower labels measured no key
 cards of their own, so they list the cards that DO the thing.
 **0.11.83** (`deck-builder-design.md` §20): a **Theme suggestions** box in
@@ -218,7 +223,8 @@ mask in the text colour, because the SVGs are `currentColor`. A `<select>`
 option and a tooltip can't hold an image; §22.3 lists what has none.
 
 **The DECK BUILDER** landed 0.11.07 (`docs/deck-builder-design.md`): a
-fourth menu item that now owns the deck library and the importer (moved
+fourth menu item (its button and title read **Library** since 0.12.02;
+the code still says deckbuilder) that now owns the deck library and the importer (moved
 off Profile, which keeps a pointer), the **deck builder** (0.11.09; the
 panel was a reserved placeholder until then), and a **search over all
 4,149 cards** badged Playable /
@@ -328,29 +334,19 @@ CATALOGUE by data-zoomid, bound once in the constructor (see §16).
 (owner, 2026-12-03): waves D2 then D1 (`docs/data-cards-plan.md` §6),
 then the rest of Bundle C, then Bundle F (Malkavian), then D and E.**
 D2 (0.12.01), D1 (0.12.02) and the Chimerstry and Necromancy masters
-(0.12.03) are built. **Next (owner, 2026-12-05): `meialua-ideas-design.md`
-§4.6 is finished (0.12.28–0.12.30) and `hand-play-design.md` §9 steps
-1–3 are built (0.12.31–0.12.33; §9.3 lists what is left open), and
-Bundle C wave 134 is built (0.12.34), and the §9.4 gap fixes
-(0.12.35–0.12.36: the tools, the move tool, self-limits enforced), and hand play
-step 4, combat cards (0.12.37, only 16 combat cards admitted), the
-§9.5 rule fixes (0.12.38) and the §9.6 timing reader, patterns A–G
-(0.12.39–0.12.45; admitted 194 → 228), and step 5, unbuilt vampires
-(0.12.46; 1,023 of 1,469 dealt). Next (owner, 2026-12-07):
-`hand-play-design.md` §9.7, the rules refused vampires wait for, is
-BUILT (0.12.47–0.12.54: vote titles, Laibon on Any card tables,
-Infernal, Tremere slaves, the
-loosenings, the Red List and all 13 trophies; 1,222 of 1,449 dealt).
-Step 6 is UNDER WAY (§9.8): equipment and retainers BUILT 0.12.55 (23
-of 121 dealt), masters that stay in play BUILT 0.12.56 (23 dealt; five
-reader defects refused, vampires 1,189 dealt, one-shot library 221),
-events BUILT 0.12.57 (1 of 18 dealt). Next: step 6's self-placing
-cards, then step 7, then Meia Lua phases 5–8.** **Then (owner,
-2026-12-06): ALL of hand play — the §9.3 gaps, then steps 4–7 once the
-owner has reviewed §6 and §7 — then `meialua-ideas-design.md` phases
-5–8 (8.1–8.2 wait on KRCG's permission for the rulings text). The rest
-of Bundle C, and Bundles F, D and E, are built in a SEPARATE card-wave
-session, not this one.**
+(0.12.03) are built. **Two sessions then numbered in parallel and were
+merged at 0.12.58:** the card-wave session built Bundle C wave 134
+(0.12.04, superseded), Abombwe and Agent of Power (D3, 0.12.05) and
+Bundle C waves 135 (0.12.07) and 136 (0.12.09); this one built
+`meialua-ideas-design.md` phases 1–4 (§4.6 finished 0.12.28–0.12.30),
+Bundle C wave 134 (0.12.34, the build kept), and hand play
+(`hand-play-design.md` §9): steps 1–5 (0.12.31–0.12.46), the §9.7 rules
+refused vampires wait for (0.12.47–0.12.54), and step 6 (§9.8) so far:
+equipment and retainers (0.12.55), masters that stay in play (0.12.56),
+events (0.12.57). **Next (owner, 2026-12-07): step 6's self-placing
+action cards, then step 7, then Meia Lua phases 5–8 (8.1–8.2 wait on
+KRCG's permission for the rulings text). Bundle C wave 137, and Bundles
+F, D and E, are built in the SEPARATE card-wave session.**
 
 3. **AI.** Weight-tweaking is exhausted, demonstrably
    (`docs/richer-options-design.md` §5–§8). A search agent exists, is
@@ -777,7 +773,8 @@ The platform version shows in small text at the foot of the main menu.
   of truth. `package.json` carries the same string and
   `tests/ui/version.test.ts` fails if they drift.
 - **BUMP IT BY 0.0.1 EVERY TIME CHANGES ARE MADE** — a card wave, a bug
-  fix, a UI tweak each earn exactly one. This is a build counter people
+  fix, a UI tweak each earn exactly one, and so does a change that
+  touches only docs (owner rule, 2026-12-06). This is a build counter people
   can quote in a bug report, not semver: do not reserve the patch digit
   for "small" changes or save several up for one bump.
 - **THE PATCH DIGIT IS TWO DIGITS AND ROLLS OVER AT 99** (owner rule,
@@ -1195,7 +1192,18 @@ it resolves — a reader after the bleed must not recompute it, because a
 successful bleed takes the Edge (Urraca read 2 as 3); a rush granted by
 a card in play now re-checks its target at resolution; `finishAction`
 removes ITS OWN frame, not the top of the stack, which hung a game when
-a choice was raised at the end of an action).
+a choice was raised at the end of an action; a second build of wave 134,
+0.12.04, was merged away at 0.12.58, keeping only `rushGrant`'s target
+clan union, §6.7);
+wave 135 built 0.12.07: `strikeDamage` riders
+`preventOpposing` and `celerityEscape` (`prevent:escape`), and an aura
+on a vampire's own card now reaches the table — `cryptEntry` carries
+`aura` and `bleedAuraAgainst` walks attached cards; wave 136 built
+0.12.09: `onTitleGained` (fired from `emit`, `restored` titles skipped)
+and `onBlockFailed` hooks, `targetControlsReadyTitle`,
+`refAshHeapToLibrary`, and `removedFromGameAfterPlay`, one check on
+`CardBurned` in `emit` plus the cancel branch; the Starter Kit Brujah
+antitribu reached 100% and joined the chooser).
 
 **Politics:** table-pool-swings, justicars, table-referendums,
 referendum-blood, referendum-riders, crusades, fee-stake,
@@ -1308,6 +1316,9 @@ Step 5 BUILT 0.12.46: `HandVampireDef` in `GameState.handPlay.vampires`,
 `hand:use` and printed action; a vampire's "cannot" is dealt only when
 its subject is the vampire itself, and a clause the engine applies by
 itself (no replacement, no contest) is refused).
+in-page-dialogs (0.12.01: `dialog.ts`'s `askConfirm` / `askText` / `tell`
+replace every browser `confirm`, `prompt` and `alert`; they do NOT freeze
+the page, so read before asking and re-check after).
 
 **Archive:** `project-memory-archive-2026-09-07.md`.
 

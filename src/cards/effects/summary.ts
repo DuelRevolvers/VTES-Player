@@ -308,6 +308,8 @@ export const EFFECT_TAGS: Record<EffectPrimitive["kind"], PlayEffectTag | null> 
   refAttachToChosen: "board",
   refPutInPlay: "board",
   refPutInPlayOnSeats: "board",
+  // Cards back from the ash heap: no "cards" currency, so `board`.
+  refAshHeapToLibrary: "board",
   strikeAttachToVictim: "board",
   // "Equip with a weapon from your hand, cost as normal" (Angel's Gift,
   // Contraband, Piper) — the card that arrives is what the play is for.

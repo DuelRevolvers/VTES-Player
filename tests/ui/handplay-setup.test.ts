@@ -138,7 +138,8 @@ describe("handCardDef", () => {
     // The master header names the kind. Since 0.12.56 a location is read
     // by `readMaster` (Tower of London is dealt), so what still waits is a
     // kind with rules of its own, or a placement the engine doesn't make.
-    expect(why("Abombwe")).toBe("discipline masters have rules of their own, so they can't be played by hand yet");
+    // Abombwe, the case here until wave D3 built it (merged 0.12.58).
+    expect(why("Path of the Void")).toBe("path masters have rules of their own, so they can't be played by hand yet");
     expect(why("Hackerspace")).toMatch(/^a master placed this way can't be played by hand yet: "This card comes into play with/);
   });
 
