@@ -6,6 +6,7 @@
  */
 
 import type {
+  VampireTitle,
   ActionFrame,
   ActionId,
   ActionKind,
@@ -598,7 +599,45 @@ export function handSizeOf(state: GameState, seatId: SeatId): number {
   // "…until the end of the game" — held on the seat, since no frame lives
   // that long (docs/first-blood-nosferatu-design.md §3).
   for (const g of getSeat(state, seatId).handSizeBonus ?? []) size += g.amount;
+  // A vampire's standing hand-size effect on a seat that may not be its
+  // controller's: "each Methuselah gets", "your prey gets" (§9.7 group 4).
+  for (const s of state.seats) {
+    if (s.ousted) continue;
+    for (const m of s.minions) {
+      for (const p of m.attached) {
+        const a = p.statics.handSizeAura;
+        if (!a) continue;
+        const reaches =
+          a.who === "each" || (a.who === "you" ? s.id === seatId : preyOf(state, s.id) === seatId);
+        if (!reaches) continue;
+        if (a.whileReady && !isReady(m)) continue;
+        if (a.whileInCombat && !state.frames.some((f) => f.kind === "combat" && (f.acting === m.id || f.opposing === m.id))) {
+          continue;
+        }
+        const n = a.perLocation ? s.permanents.filter((x) => x.tags.includes("location")).length : 1;
+        size += a.amount * n;
+      }
+    }
+  }
   return size;
+}
+
+/** "You and Gem can play cards requiring a Ventrue as if she were a
+ *  Ventrue" (§9.7 group 4): does `m` meet a requirement for one of
+ *  `clans`, as itself or, when `asController`, as the Methuselah's ready
+ *  vampire a master asks for? */
+export function meetsClanAsThough(m: MinionState, clans: readonly string[], asController = false): boolean {
+  if (m.clan !== null && m.clan !== undefined && clans.includes(m.clan)) return true;
+  return m.attached.some((p) => {
+    const g = p.statics.playsAsClan;
+    return g !== undefined && (!asController || g.controllerToo === true) && g.clans.some((c) => clans.includes(c));
+  });
+}
+
+/** "Karl can play cards requiring a justicar as if he were a justicar". */
+export function meetsTitleAsThough(m: MinionState, titles: readonly VampireTitle[]): boolean {
+  if (m.title !== null && titles.includes(m.title)) return true;
+  return m.attached.some((p) => (p.statics.playsAsTitle ?? []).some((t) => titles.includes(t)));
 }
 
 /**
@@ -1192,7 +1231,7 @@ function conditionalsOn(state: GameState, minion: MinionState): ConditionalStati
 export function conditionalStaticNoAction(
   state: GameState,
   minion: MinionState,
-  field: "stealth" | "intercept" | "bleed" | "strength" | "votes" | "handSize",
+  field: "stealth" | "intercept" | "bleed" | "strength" | "votes" | "handSize" | "transfers",
 ): number {
   let total = 0;
   for (const c of conditionalsOn(state, minion)) {
@@ -1384,6 +1423,44 @@ export function cannotDiablerize(m: MinionState): boolean {
   return m.attached.some((p) => p.statics.cannotDiablerize === true);
 }
 
+/** The tag a slave's crypt entry carries: `slave:<clan>` ("Tremere
+ *  slave.", p. 41). */
+export const SLAVE_TAG_PREFIX = "slave:";
+
+/** "Red List." (p. 41) rides as a tag on the minion's own card. */
+export const RED_LIST_TAG = "redList";
+
+/** Every master trophy in play carries this tag (p. 9). */
+export const TROPHY_TAG = "trophy";
+/** A trophy on a vampire: "it cannot be awarded again" (p. 9). An
+ *  unawarded one sits in its controller's play area with no effect. */
+export const TROPHY_AWARDED_TAG = "trophyAwarded";
+
+/** Is this minion Red List (p. 41)? */
+export function isRedList(m: MinionState): boolean {
+  return m.attached.some((p) => p.tags.includes(RED_LIST_TAG));
+}
+
+/** The clan a minion is a slave to (p. 41), or null for a free minion. */
+export function slaveClanOf(m: MinionState): string | null {
+  for (const p of m.attached) {
+    const tag = p.tags.find((t) => t.startsWith(SLAVE_TAG_PREFIX));
+    if (tag) return tag.slice(SLAVE_TAG_PREFIX.length);
+  }
+  return null;
+}
+
+/** "A slave cannot perform a directed action if their controller does not
+ *  control a ready member of the specified clan" (p. 41). Derived on every
+ *  read: a Tremere leaving play or going to torpor bars the slave at once.
+ *  docs/hand-play-design.md §9.7 */
+export function slaveBarred(state: GameState, m: MinionState): boolean {
+  const clan = slaveClanOf(m);
+  if (clan === null) return false;
+  const seat = state.seats.find((s) => s.id === m.controller);
+  return !(seat?.minions ?? []).some((x) => x.id !== m.id && x.clan === clan && isReady(x));
+}
+
 /** "…pay half the cost rounded down of the equipment" (Alastor) — ONE
  *  place for the arithmetic, read where the fetch is offered and again
  *  where `playCardFromHand` pays it. docs/equipment-rush-design.md §3 */
@@ -1541,6 +1618,8 @@ export function titleContestKey(m: MinionState): string | null {
       return claim.city ? `city:${claim.city.toLowerCase()}` : null;
     case "justicar":
     case "innerCircle":
+    // "Clan kholo titles … each is unique to that clan" (p. 40).
+    case "kholo":
       return m.clan ? `${claim.title}:${m.clan.toLowerCase()}` : null;
     case "regent":
       return "regent";
@@ -2008,6 +2087,7 @@ export function untargetableBy(
 ): boolean {
   if (target.controller === actorSeat) return false;
   if (target.attached.some((p) => p.statics.untargetableByOthers)) return true;
+  if (isReady(target) && target.attached.some((p) => p.statics.untargetableByOthersWhileReady)) return true;
   if (cardDisciplines && cardDisciplines.length > 0) {
     const barred = target.attached.flatMap((p) => p.statics.untargetableByDisciplines ?? []);
     if (barred.some((d) => cardDisciplines.includes(d))) return true;

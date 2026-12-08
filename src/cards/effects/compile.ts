@@ -50,6 +50,7 @@ import {
   committedDiablerieSinceLastTurn,
   enteredPlaySinceLastTurn,
   blockEligibleSeats,
+  mayAttemptBlock,
   auraBlocksPolitical,
   bleedAnnounceTax,
   bleedBarred,
@@ -91,8 +92,12 @@ import {
   predatorOf,
   preyOf,
   rushTargetOk,
+  TROPHY_AWARDED_TAG,
+  TROPHY_TAG,
   playOptionId,
   cannotDiablerize,
+  meetsClanAsThough,
+  meetsTitleAsThough,
   equipmentMovable,
   halvedCost,
 } from "../../engine/index.ts";
@@ -459,7 +464,8 @@ export function meetsRequirements(m: MinionState, spec: CardSpec): boolean {
  *  null. ONE function, so the reason and the refusal cannot drift
  *  (docs/meialua-ideas-design.md §4.6.1). */
 export function requirementRefusal(m: MinionState, spec: CardSpec): Refusal | null {
-  if (spec.requiresTitle && (m.title === null || !spec.requiresTitle.includes(m.title))) {
+  // "…as if he were a justicar" (Karl Schrekt) meets it too (§9.7).
+  if (spec.requiresTitle && !meetsTitleAsThough(m, spec.requiresTitle)) {
     return { code: "title", detail: spec.requiresTitle.join(" or ") };
   }
   // "Requires a TITLED Camarilla vampire" — any title at all, which is
@@ -475,7 +481,8 @@ export function requirementRefusal(m: MinionState, spec: CardSpec): Refusal | nu
   if (spec.requiresSect && (m.sect === null || !spec.requiresSect.includes(m.sect))) {
     return { code: "sect", detail: spec.requiresSect.join(" or ") };
   }
-  if (spec.requiresClan && (m.clan === null || !spec.requiresClan.includes(m.clan))) {
+  // "…as if he were a Tremere" (Abraham Mellon) meets it too (§9.7).
+  if (spec.requiresClan && !meetsClanAsThough(m, spec.requiresClan)) {
     return { code: "clan", detail: spec.requiresClan.join(" or ") };
   }
   if (spec.requiresCapacity !== undefined && capacityOf(m) < spec.requiresCapacity) {
@@ -584,7 +591,9 @@ export function controllerRefusal(
     if (reqSect && (m.sect === null || !reqSect.includes(m.sect))) {
       failed.push({ code: "sect", detail: reqSect.join(" or ") });
     }
-    if (reqClan && (m.clan === null || !reqClan.includes(m.clan))) {
+    // "YOU and Gem can play cards requiring a Ventrue": the controller's
+    // master counts her as one (§9.7).
+    if (reqClan && !meetsClanAsThough(m, reqClan, true)) {
       failed.push({ code: "clan", detail: reqClan.join(" or ") });
     }
     if (reqTitle && (m.title === null || !reqTitle.includes(m.title))) {
@@ -909,7 +918,9 @@ export function paymentSplits(
 ): Array<{ params: Record<string, string>; blood: number; pool: number }> {
   const splits = [{ params: {} as Record<string, string>, ...cost }];
   if (cost.blood === 0 && cost.pool === 0) return splits;
-  for (const entry of getSeat(ctx.state, ctx.seat).permanents) {
+  // "THE VAMPIRE WITH THIS CARD can use these counters" (Trophy: Wealth):
+  // a source on the paying minion itself, beside the seat's own.
+  for (const entry of [...getSeat(ctx.state, ctx.seat).permanents, ...minion.attached]) {
     const src = entry.costSource;
     if (!src || src.for !== cardType) continue;
     if (src.clan !== undefined && minion.clan !== src.clan) continue;
@@ -1089,11 +1100,13 @@ function diableristsSince(state: GameState, seat: SeatId): MinionState[] {
  * since `playCostFor` is the figure `playCardFromHand` will charge.
  * One per card, in the pile it is in.
  */
-function allyFetchCandidates(
+export function allyFetchCandidates(
   state: GameState,
   registry: HandlerRegistry,
   seatId: SeatId,
   bearer: MinionState,
+  /** The printed sub-type an ally must carry (Antonio d'Erlette), or
+   *  `"retainer"` for any retainer (Trophy: Retainers). */
   tag: string,
 ): Array<{ card: CardInstance; zone: "hand" | "library"; mode: DisciplineLevel | null }> {
   const seat = getSeat(state, seatId);
@@ -1105,9 +1118,8 @@ function allyFetchCandidates(
   ] as const) {
     for (const card of pile) {
       const h = registry[card.name];
-      if (!h?.isAlly) continue;
-      const tags = h.permanentTags ?? [];
-      if (!tags.includes(tag)) continue;
+      const tags = h?.permanentTags ?? [];
+      if (!h || (tag === "retainer" ? !h.isRetainer : !h.isAlly || !tags.includes(tag))) continue;
       const types = h.costTypes?.(null, undefined) ?? [];
       if (bearerRefuses(state, seatId, bearer, h, card.name, tags, types)) continue;
       for (const mode of h.modesPlayableBy?.(bearer) ?? []) {
@@ -8611,6 +8623,20 @@ function compileMasterCard(spec: CardSpec): CardHandler {
         if (spec.permanent.attachAnyMinion || foreign) {
           args.controller = play.seat;
         }
+        // "A trophy may be put into play using a master phase action … It
+        // has no effect until it is moved to a vampire" (p. 9): in play
+        // with nothing but its tag, until `TrophyAwarded` gives it the rest.
+        if (spec.trophy) {
+          args.statics = {};
+          // Its printed kind stays ("Trophy: Hunting Ground … is a hunting
+          // ground even if not active yet" [ANK 20170430]); only its effects
+          // wait for the award.
+          args.tags = [TROPHY_TAG, ...(spec.permanent.tags ?? [])];
+          delete args.aura;
+          delete args.auras;
+          delete args.costSource;
+          delete args.counters;
+        }
         ops.putPermanentInPlay(args);
         // "If put into play with no counters (X=0), it burns immediately"
         // [LSJ 20070308]. Only a store sized by X: Powerbase: New York
@@ -8919,7 +8945,9 @@ function compileMasterCard(spec: CardSpec): CardHandler {
         let x = 0;
         for (const s of state.seats) {
           if (s.ousted || s.id === seat) continue;
-          for (const p of s.permanents) {
+          // A trophy hunting ground on a vampire counts, and so does one not
+          // yet awarded [ANK 20170430] [LSJ 20080610].
+          for (const p of [...s.permanents, ...s.minions.flatMap((m) => m.attached)]) {
             if (p.tags.includes("huntingGround") && !p.tags.includes("derivative")) x += 1;
           }
         }
@@ -9002,7 +9030,9 @@ function compileMasterCard(spec: CardSpec): CardHandler {
         return options;
       }
       for (const m of getSeat(ctx.state, owner.seat).minions) {
-        if (m.kind !== "vampire" || !isReady(m)) continue;
+        // "THE VAMPIRE WITH THIS CARD gains 2 blood" (Trophy: Hunting
+        // Ground): the bearer, ready or not.
+        if (hg.bearerOnly ? m.id !== owner.minion || m.kind !== "vampire" : m.kind !== "vampire" || !isReady(m)) continue;
         // "…who follows the Path of <x>" (Burial Site Hunting Ground) — a
         // printed crypt trait, filtered like the clan and sect tests
         // below (docs/path-cards-design.md §6).
@@ -9533,8 +9563,13 @@ export function permanentRushGrant(
       // "[pre] … may enter combat with any minion" — the inferior Enrage
       // grants it, the superior on the same card in play does not.
       if (g.requiresTag !== undefined && !entry.tags.includes(g.requiresTag)) return [];
+      const tf = ctx.state.frames[0];
+      if (g.whileMarked && !(tf?.kind === "turn" && owner.minion !== null && tf.redListMarked?.includes(owner.minion))) {
+        return [];
+      }
       const options: LegalOption[] = [];
       for (const actor of actors(entry, owner, ctx)) {
+        if (g.oncePerTurnPerVampire && tf?.kind === "turn" && tf.redListActed?.includes(actor.id)) continue;
         // One use per minion per copy per turn (p. 20).
         if (
           entry.grantedActionUses?.some(
@@ -9575,6 +9610,11 @@ export function permanentRushGrant(
           g?.target.scope === "prey"
             ? { ...targetFilter, preyOfSeat: entry.controller ?? _owner.seat }
             : targetFilter;
+      }
+      // Spent at ANNOUNCEMENT: "perform this action" is the attempt (p. 41).
+      if (g?.oncePerTurnPerVampire) {
+        const tf = ops.state.frames[0];
+        if (tf?.kind === "turn") tf.redListActed = [...(tf.redListActed ?? []), choice.minion];
       }
       ops.announceEntryAction(entry, choice.minion, { ...args, ...grantRequirement(g?.who) });
       // "Vampires you control can BURN THIS CARD to attempt to enter
@@ -12434,6 +12474,17 @@ export function compileSpec(spec: CardSpec): CardHandler {
   // Printed keywords ("Grapple.", "Aim."), central for the same reason as
   // the queries above (docs/weapon-riders-design.md §5).
   handler.cardKeywords = () => spec.keywords ?? [];
+  if (spec.trophy) {
+    const t = spec.trophy;
+    handler.trophy = () => ({
+      statics: spec.permanent?.statics ?? {},
+      tags: [TROPHY_TAG, TROPHY_AWARDED_TAG, ...(spec.permanent?.tags ?? [])],
+      ...(t.maxPerVampire !== undefined ? { maxPerVampire: t.maxPerVampire } : {}),
+      ...(t.counters !== undefined ? { counters: t.counters } : {}),
+      ...(spec.permanent?.costSource ? { costSource: spec.permanent.costSource } : {}),
+      ...(t.becomesVampire ? { becomesVampire: t.becomesVampire } : {}),
+    });
+  }
   // "Only usable if a bleed WOULD BE SUCCESSFUL" (Spying Mission superior) —
   // what a Major Boon leaves playable [LSJ 20090205]. Central for the same
   // reason, and per mode. docs/boons-design.md §3
@@ -12505,7 +12556,7 @@ export function compileSpec(spec: CardSpec): CardHandler {
   handler.requiresSects = () => [
     ...new Set([
       ...(spec.requiresSect ?? []),
-      ...(spec.requiresTitle ?? []).map((t) => TITLE_SECT[t]),
+      ...(spec.requiresTitle ?? []).map((t) => TITLE_SECT[t]).filter((s): s is Sect => s !== null),
     ]),
   ];
   // Recurring pool drains and their removal clauses
@@ -13603,7 +13654,12 @@ export function compileSpec(spec: CardSpec): CardHandler {
   // at once, which no earlier search reads. The Discipline masters carry
   // `tags: ["discipline"]`, so this is a tag test rather than a list of
   // six card names that could rot. docs/token-vampire-design.md §6
-  if (spec.modes.some((m) => m.effects.some((e) => e.kind === "becomesVampire"))) {
+  // Trophy: Progeny asks the same search: "…to find a Discipline card for
+  // this new vampire" (docs/hand-play-design.md §9.7).
+  if (
+    spec.trophy?.becomesVampire ||
+    spec.modes.some((m) => m.effects.some((e) => e.kind === "becomesVampire"))
+  ) {
     const zones: Array<"library" | "hand" | "ashHeap"> = ["library", "hand", "ashHeap"];
     const pileOf = (state: GameState, seat: SeatId, zone: (typeof zones)[number]) => {
       const s = getSeat(state, seat);
@@ -16843,12 +16899,18 @@ function addEquipmentAbilities(spec: CardSpec, handler: CardHandler): void {
     if (au && ctx.window === "action.announce" && ctx.action) {
       // "THIS VAMPIRE" / "the VAMPIRE with this card" (Flaming Candle,
       // Concoction of Vitality): an ally carrying it cannot use it.
-      if (bearer.kind === "vampire" && ctx.action.acting === bearer.id && bearer.blood >= au.blood) {
+      if (
+        bearer.kind === "vampire" &&
+        ctx.action.acting === bearer.id &&
+        bearer.blood >= au.blood &&
+        (!au.counter || (entry.counters ?? 0) >= 1)
+      ) {
         out.push({
           id: `ability:${spec.name}:${entry.card.id}:unblockable`,
           kind: "useAbility",
-          label:
-            au.blood > 0
+          label: au.counter
+            ? `${spec.name}: burn a counter — unblockable`
+            : au.blood > 0
               ? `${spec.name}: burn ${au.blood} blood and this card — unblockable by ${au.who}`
               : `${spec.name}: burn this card — unblockable by ${au.who}` +
                 (au.barsDisciplineCards ? `; ${bearer.name} cannot play Discipline cards this action` : ""),
@@ -17143,7 +17205,10 @@ function addEquipmentAbilities(spec: CardSpec, handler: CardHandler): void {
           amount: eq.announceUnblockable.blood,
         });
       }
-      ops.burnPermanent(entry.card.id);
+      if (eq.announceUnblockable.counter) {
+        ops.addCounters(entry.card.id, -1);
+        if ((entry.counters ?? 0) <= 0) ops.burnPermanent(entry.card.id);
+      } else ops.burnPermanent(entry.card.id);
       ops.restrictBlocking(eq.announceUnblockable.who);
       // "…this vampire cannot play cards requiring Disciplines until the
       // action is complete" — on the frame, read by `canPlayMode`.
@@ -19412,13 +19477,40 @@ function addLocationAbilities(spec: CardSpec, handler: CardHandler): void {
           // Nothing to buy for a vampire who is already unlocked, a vampire
           // in torpor is not ready (p. 6), and a price that cannot be paid
           // is not an option.
-          if (!c.unlocks.locked || c.unlocks.inTorpor) continue;
+          if (!c.unlocks.locked || (c.unlocks.inTorpor && payUnlock.evenInTorpor !== true)) continue;
           if (c.payer.blood < payUnlock.blood) continue;
+          const af = ctx.action;
+          if (payUnlock.oncePerAction && af && entry.payUnlockAction === af.actionId) continue;
+          // "…to unlock AND ATTEMPT TO BLOCK" is only for a vampire that may
+          // attempt to block this action: not your own, not past the prey
+          // and predator limits [ANK 20180623], not after your seat declined
+          // [LSJ 20010714-2]. Asked in state A, as Guard Duty's is. Eternal
+          // Vigilance was offered all of these until 0.12.52.
+          if (
+            payUnlock.andBlock === true &&
+            (!af ||
+              af.step !== "A" ||
+              ctx.blockAttempt ||
+              af.pendingAutoBlock ||
+              !blockEligibleSeats(ctx.state, af).includes(ctx.seat) ||
+              af.declinedBlocks.includes(ctx.seat) ||
+              !mayAttemptBlock(ctx.state, af, c.unlocks))
+          ) {
+            continue;
+          }
+          // Paying your last pool is legal and ousts you (p. 9, p. 44;
+          // owner ruling 2026-12-05).
+          const poolPrice = payUnlock.pool ?? 0;
+          if (getSeat(ctx.state, ctx.seat).pool < poolPrice) continue;
+          const price = [
+            ...(payUnlock.blood > 0 ? [`${c.payer.name}: burn ${payUnlock.blood} blood`] : []),
+            ...(poolPrice > 0 ? [`burn ${poolPrice} pool`] : []),
+          ].join(" and ");
           out.push({
             id: `ability:${spec.name}:${entry.card.id}:payunlock:${c.unlocks.id}`,
             kind: "useAbility",
             label:
-              `${c.payer.name}: burn ${payUnlock.blood} blood to unlock ${c.unlocks.name}` +
+              `${price} to unlock ${c.unlocks.name}` +
               (payUnlock.andBlock === true ? " and attempt to block" : ""),
             source: entry.card.id,
             params: { act: "payUnlock", target: c.unlocks.id, payer: c.payer.id },
@@ -20702,7 +20794,12 @@ function addLocationAbilities(spec: CardSpec, handler: CardHandler): void {
       const target = choice.params["target"];
       const payer = choice.params["payer"];
       if (!target || !payer) return;
-      ops.emit({ type: "BloodBurned", minion: payer, amount: payUnlock.blood });
+      const af = ops.action();
+      if (payUnlock.oncePerAction && af) _entry.payUnlockAction = af.actionId;
+      if (payUnlock.blood > 0) ops.emit({ type: "BloodBurned", minion: payer, amount: payUnlock.blood });
+      const poolPrice = payUnlock.pool ?? 0;
+      const seat = findMinion(ops.state, target)?.controller;
+      if (poolPrice > 0 && seat !== undefined) ops.emit({ type: "PoolBurned", seat, amount: poolPrice });
       if (payUnlock.andBlock === true) {
         // The op emits the unlock AND registers the block attempt — and it
         // charges Burden the Mind's surcharge on the way through, which is

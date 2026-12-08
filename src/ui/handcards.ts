@@ -10,6 +10,7 @@
  */
 
 import type {
+  VampireTitle,
   HandCardDef,
   HandVampireDef,
   HandCombatWindow,
@@ -45,6 +46,8 @@ const TITLE_WORDS: Record<string, string> = {
   priscus: "priscus",
   cardinal: "cardinal",
   regent: "regent",
+  magaji: "magaji",
+  kholo: "kholo",
 };
 
 /** Words a "Requires" sentence may hold and still be checked: the sect
@@ -88,6 +91,14 @@ const CAPACITY =
  *  20070322], which the engine carries as a `blackHand` tag on the
  *  vampire's own crypt entry (Mosfair, Selena). */
 const BLACK_HAND = /\bblack hand\b/i;
+
+/** Trait requirements read as a tag on the playing vampire's crypt entry
+ *  (§9.7 group 3, 0.12.48). "Infernal minion" too: only a vampire carries
+ *  the tag, and no ally prints the trait. */
+const TRAIT_REQUIREMENTS: ReadonlyArray<[RegExp, NonNullable<HandCardDef["requiresTag"]>]> = [
+  [/\bseraph\b/i, "seraph"],
+  [/\binfernal\b/i, "infernal"],
+];
 
 /** What a capacity clause asks, as an inclusive floor or ceiling. */
 function capacityBound(m: RegExpExecArray): { min?: number; max?: number } {
@@ -138,7 +149,7 @@ const AS_ABOVE = /\bas ((?:\[[a-zA-Z]{3}\])*)\s*above\b/i;
 const DUAL_OK = ["Action Modifier", "Reaction"];
 
 /** The catalogue's sects the engine has (`Sect`, lower-cased). */
-const SECT_CODES: ReadonlySet<string> = new Set(["Camarilla", "Anarch", "Sabbat", "Independent"]);
+const SECT_CODES: ReadonlySet<string> = new Set(["Camarilla", "Anarch", "Sabbat", "Independent", "Laibon"]);
 
 /** "Ⓓ Bleed": a mode played as a bleed at the prey (§9.2). */
 const DIRECTED_BLEED = /Ⓓ\s*Bleed\b/;
@@ -353,6 +364,10 @@ function readAsPlayed(line: string): { tag?: "asPlayed"; refused?: string } {
  * refused first, so its reason stays the one it was.
  */
 const NO_TOOL: ReadonlyArray<[RegExp, string]> = [
+  // The `votes` tool only adds votes to the card's own vampire; nothing
+  // takes another vampire's away (Knotted Cord, admissible once its
+  // infernal requirement was, 0.12.48).
+  [/\babstain\b|\bcancel (?:their|his|her|its|that vampire's) votes\b/i, "forcing a vampire to abstain has no tool yet"],
   [
     /\b(?:take|takes|gains?) control of\b|\bsteals? (?:a|an|the|any|that|this|target|equipment)\b/i,
     "taking control of a minion or a card can't be played by hand",
@@ -441,6 +456,9 @@ const NO_TOOL: ReadonlyArray<[RegExp, string]> = [
 const NOT_LOOSENING: readonly RegExp[] = [
   /[^.]*cannot attempt to block this action again\.?/gi,
   /discard down to your hand size/gi,
+  // "Draw (back) up to your hand size afterward" restates p. 7 after a
+  // discard; it changes no rule (§9.7 group 4, 0.12.50).
+  /draw (?:back )?up to your hand size(?: afterward)?/gi,
   /Requires [^.]*\./g,
 ];
 
@@ -866,15 +884,26 @@ export type HandVampireVerdict = { def: HandVampireDef } | { refused: string };
 
 /** A trait sentence the engine models, and what it sets. "Scarce." is a
  *  deck-building rule only. Any other one-word trait sentence is refused. */
-const VAMPIRE_TRAITS: Record<string, "blackHand" | "sterile" | "nonUnique" | null> = {
+type VampireTrait = "blackHand" | "sterile" | "nonUnique" | "seraph" | "bloodCursed" | "infernal" | "redList";
+const VAMPIRE_TRAITS: Record<string, VampireTrait | null> = {
   "Black Hand.": "blackHand",
   "Sterile.": "sterile",
   "Non-unique.": "nonUnique",
   "Scarce.": null,
+  // §9.7 group 3, 0.12.48.
+  "Seraph.": "seraph",
+  "Blood cursed.": "bloodCursed",
+  "Infernal.": "infernal",
+  // §9.7 group 5, 0.12.51 (p. 41).
+  "Red List.": "redList",
 };
-/** Traits the catalogue prints, as a sentence or a "Red List:" prefix, that
- *  no engine rule reads yet. */
-const UNMODELLED_TRAIT = /^(?:Blood cursed|Infernal|Red List|Seraph|Tremere slave|[A-Z][a-z]+ circle)[.:]/;
+/** A trait printed as a prefix to the ability: "Black Hand. Seraph:
+ *  Elimelech strikes with first strike." */
+const TRAIT_PREFIX = /^(Black Hand|Seraph|Red List):\s+/;
+/** "Budapest circle." (p. 41): a Blood Brother's circle. */
+const CIRCLE = /^([A-Z][a-z]+) circle\.$/;
+/** "Tremere slave." or "Tremere slave: <ability>" (p. 41), §9.7 0.12.49. */
+const SLAVE = /^([A-Z][a-z]+) slave(?:\.$|:\s+)/;
 
 /** Loosening a vampire prints in its own name, which the library list
  *  (written for "this vampire") misses: "as if Angelo were a member",
@@ -889,6 +918,55 @@ const ACTION_COST = /\baction that costs (\d+) (pool|blood)\b/;
  *  Cassandra is ready, your hand size is increased by one.": the shapes the
  *  built `conditional` static spells (Carmelita Neillson). Any other hand
  *  size sentence is left for `LOOSENING` to refuse. */
+/** A vampire naming itself: "he", "Lady Scarlett", "The Capuchin". */
+const SELF = String.raw`(?:[Hh]e|[Ss]he|[Ii]t|\p{Lu}[\p{L}'-]+(?: \p{Lu}[\p{L}'-]+)*)`;
+const LOOSE_TRANSFERS = new RegExp(String.raw`^If ${SELF} is ready at the start of your influence phase, you get \+(\d+) transfers?\.$`, "u");
+const LOOSE_NO_LOCK_BELOW = new RegExp(String.raw`^${SELF} does not lock when (?:he|she) successfully blocks a vampire with a capacity below (\d+)\.$`, "u");
+const LOOSE_NO_LOCK_ALLY = new RegExp(String.raw`^${SELF} does not lock for blocking an ally or a vampire with capacity (\d+) or less\.$`, "u");
+const LOOSE_PLAYS_AS = new RegExp(
+  String.raw`^(You and )?${SELF} can play cards requiring (.+?) as if (?:he|she|it) were (?:of that required clan|an? [^.]+)\.$`,
+  "u",
+);
+const LOOSE_HAND_EACH = new RegExp(String.raw`^While ${SELF} is ready, each Methuselah gets ([+-]\d+) hand size\.$`, "u");
+const LOOSE_HAND_EVERY_LESS = new RegExp(String.raw`^While ${SELF} is ready, every Methuselah's hand size is reduced by (\d+)\.$`, "u");
+const LOOSE_HAND_PREY = new RegExp(String.raw`^While ${SELF} is ready, your prey gets ([+-]\d+) hand size\.$`, "u");
+const LOOSE_HAND_LOCATION = new RegExp(String.raw`^While ${SELF} is ready, you get \+(\d+) hand size for each location you control\.$`, "u");
+const LOOSE_HAND_COMBAT = new RegExp(String.raw`^While ${SELF} is in combat, you get \+(\d+) hand size\.$`, "u");
+const SECT_WORDS = new Set(["Camarilla", "Sabbat", "Anarch", "Independent", "Laibon"]);
+
+/**
+ * A loosening a hand vampire prints that the engine ENFORCES through the
+ * static a built card uses (owner answer 5; §9.7 group 4, 0.12.50). Null
+ * for any other sentence, which the loosening lists then judge.
+ */
+function readLoosening(t: string): Partial<HandVampireDef> | null {
+  let m = LOOSE_TRANSFERS.exec(t);
+  if (m) return { transfers: Number(m[1]) };
+  if ((m = LOOSE_NO_LOCK_BELOW.exec(t))) return { noLockForBlocking: { vampireCapacityAtMost: Number(m[1]) - 1 } };
+  if ((m = LOOSE_NO_LOCK_ALLY.exec(t))) return { noLockForBlocking: { allies: true, vampireCapacityAtMost: Number(m[1]) } };
+  if ((m = LOOSE_PLAYS_AS.exec(t))) {
+    const items = m[2]!.split(/ or /).map((x) => x.replace(/^an? /, "").trim());
+    const you = m[1] ? { controllerToo: true as const } : {};
+    if (items.every((x) => TITLE_WORDS[x.toLowerCase()] !== undefined)) {
+      return { playsAs: { titles: items.map((x) => TITLE_WORDS[x.toLowerCase()] as VampireTitle), ...you } };
+    }
+    // A clan: one capitalised word, or "<Clan> antitribu". A sect or "a
+    // Camarilla vampire" (Victor Gerard) is not one, and stays refused.
+    if (items.every((x) => /^\p{Lu}[\p{L}-]+(?: antitribu)?$/u.test(x) && !SECT_WORDS.has(x))) {
+      return { playsAs: { clans: items, ...you } };
+    }
+    return null;
+  }
+  if ((m = LOOSE_HAND_EACH.exec(t))) return { handSizeAura: { amount: Number(m[1]), who: "each", whileReady: true } };
+  if ((m = LOOSE_HAND_EVERY_LESS.exec(t))) return { handSizeAura: { amount: -Number(m[1]), who: "each", whileReady: true } };
+  if ((m = LOOSE_HAND_PREY.exec(t))) return { handSizeAura: { amount: Number(m[1]), who: "prey", whileReady: true } };
+  if ((m = LOOSE_HAND_LOCATION.exec(t))) {
+    return { handSizeAura: { amount: Number(m[1]), who: "you", whileReady: true, perLocation: true } };
+  }
+  if ((m = LOOSE_HAND_COMBAT.exec(t))) return { handSizeAura: { amount: Number(m[1]), who: "you", whileInCombat: true } };
+  return null;
+}
+
 const HAND_SIZE_PLAIN = /^\+(\d+) hand size\.$/;
 const HAND_SIZE_READY =
   /^(?:While|If) (?:he|she|it|they|\p{Lu}[\p{L}'-]+) is ready, (?:you get \+(\d+) hand size|your hand size is increased by (\d+|one))\.$/u;
@@ -944,44 +1022,62 @@ export function handVampireDef(card: CatalogCard): HandVampireVerdict {
   if (card.kind !== "crypt" || !card.types.includes("Vampire")) {
     return { refused: "imbued are out of scope" };
   }
-  if (card.sect === "Laibon") return { refused: "the engine has no Laibon sect yet" };
   if (card.capacity === null || card.group === null || card.clans.length !== 1) {
     return { refused: "its capacity, group or clan can't be read" };
   }
   const clause = readCryptClause(card.text);
   // The parse must agree with KRCG's own title field, or the vampire would
   // be dealt with the wrong votes.
-  const printed = card.title?.toLowerCase().replace(/\s+/g, "") ?? null;
-  if (printed !== null && /vote/.test(printed)) return { refused: `a "${card.title}" title can't be read yet` };
+  // KRCG writes a printed vote count as "1 vote" / "2 votes"; the engine
+  // calls those titles `votes1` / `votes2` (p. 40).
+  const squeezed = card.title?.toLowerCase().replace(/\s+/g, "") ?? null;
+  const printed = squeezed === "1vote" ? "votes1" : squeezed === "2votes" ? "votes2" : squeezed;
   if ((printed ?? null) !== (clause.title?.toLowerCase() ?? null)) {
     return { refused: `its title can't be read: "${card.title ?? "none"}"` };
   }
   const disciplines: Record<string, "basic" | "superior"> = {};
   for (const [code, level] of Object.entries(card.levels)) disciplines[code.toLowerCase()] = level;
 
-  let blackHand = false;
-  let sterile = false;
-  let nonUnique = false;
+  const traits = new Set<VampireTrait>();
+  let circle: string | undefined;
+  let slaveOf: string | undefined;
+  const loosened: Partial<HandVampireDef> = {};
   let handSize: HandVampireDef["handSize"];
   const kept: string[] = [];
   // Merged text never applies (answer 6), so it is not read at all.
   const lines = (clause.ability ?? "").split("\n").filter((l) => !/^\s*\[MERGED\]/.test(l));
   for (const s of lines.join("\n").split(/(?<=\.)\s+|\n/)) {
-    const t = s.trim();
+    let t = s.trim();
+    for (let p = TRAIT_PREFIX.exec(t); p; p = TRAIT_PREFIX.exec(t)) {
+      traits.add(VAMPIRE_TRAITS[`${p[1]}.`]!);
+      t = t.slice(p[0].length).trim();
+    }
+    const slave = SLAVE.exec(t);
+    if (slave) {
+      slaveOf = slave[1]!;
+      t = t.slice(slave[0].length).trim();
+    }
     if (t === "") continue;
     if (t in VAMPIRE_TRAITS) {
       const trait = VAMPIRE_TRAITS[t];
-      if (trait === "blackHand") blackHand = true;
-      else if (trait === "sterile") sterile = true;
-      else if (trait === "nonUnique") nonUnique = true;
+      if (trait) traits.add(trait);
       continue;
     }
-    if (UNMODELLED_TRAIT.test(t)) return { refused: `its trait isn't modelled yet: "${t}"` };
+    const c = CIRCLE.exec(t);
+    if (c) {
+      circle = c[1]!;
+      continue;
+    }
     const plain = HAND_SIZE_PLAIN.exec(t);
     const ready = HAND_SIZE_READY.exec(t);
     if ((plain || ready) && handSize === undefined) {
       const n = plain ? plain[1]! : (ready![1] ?? ready![2]!);
       handSize = { amount: n === "one" ? 1 : Number(n), whileReady: ready !== null };
+      continue;
+    }
+    const loose = readLoosening(t);
+    if (loose) {
+      Object.assign(loosened, loose);
       continue;
     }
     kept.push(t);
@@ -1047,9 +1143,16 @@ export function handVampireDef(card: CatalogCard): HandVampireVerdict {
       title: clause.title,
       ...(clause.titleCity !== undefined ? { titleCity: clause.titleCity } : {}),
       ...(card.path ? { path: card.path } : {}),
-      ...(nonUnique ? { nonUnique: true as const } : {}),
-      ...(sterile ? { sterile: true as const } : {}),
-      ...(blackHand ? { blackHand: true as const } : {}),
+      ...(traits.has("nonUnique") ? { nonUnique: true as const } : {}),
+      ...(traits.has("sterile") ? { sterile: true as const } : {}),
+      ...(traits.has("blackHand") ? { blackHand: true as const } : {}),
+      ...(traits.has("seraph") ? { seraph: true as const } : {}),
+      ...(traits.has("bloodCursed") ? { bloodCursed: true as const } : {}),
+      ...(traits.has("infernal") ? { infernal: true as const } : {}),
+      ...(traits.has("redList") ? { redList: true as const } : {}),
+      ...(circle !== undefined ? { circle } : {}),
+      ...(slaveOf !== undefined ? { slaveOf } : {}),
+      ...loosened,
       ...(ability !== "" ? { ability } : {}),
       ...(action ? { action } : {}),
       ...(handSize ? { handSize } : {}),
@@ -1073,8 +1176,8 @@ export function handCardDef(card: CatalogCard): HandVerdict {
   if (types.length > 1 && !(types.length === 2 && DUAL_OK.every((t) => types.includes(t)))) {
     return { refused: `${types.join("/")} cards can't be played by hand yet` };
   }
-  // The engine has no Laibon sect (no Laibon vampire is in the pool), so the
-  // requirement could never be told apart from one nobody meets.
+  // A sect the engine has no value for could never be told apart from one
+  // nobody meets. Laibon joined `Sect` in 0.12.47 (§9.7 group 2).
   if (card.requiresSects.some((s) => !SECT_CODES.has(s))) {
     return { refused: `its requirement can't be checked yet: ${card.requiresSects.join(" or ")}` };
   }
@@ -1113,6 +1216,7 @@ export function handCardDef(card: CatalogCard): HandVerdict {
   let requiresCapacity: number | undefined;
   let requiresMaxCapacity: number | undefined;
   let requiresBlackHand = false;
+  let requiresTag: HandCardDef["requiresTag"];
   // "Requires a non-sterile Gargoyle": the clan the icon already requires.
   const clanWords = new Set(card.requiresClans.flatMap((c) => c.toLowerCase().split(/\s+/)));
   for (const s of text.matchAll(/Requires ([^.]*)\./g)) {
@@ -1127,6 +1231,18 @@ export function handCardDef(card: CatalogCard): HandVerdict {
     if (BLACK_HAND.test(sentence)) {
       requiresBlackHand = true;
       sentence = sentence.replace(BLACK_HAND, " ");
+    }
+    // "Requires a ready Seraph", "Requires an infernal vampire": the trait
+    // tag on the vampire's crypt entry (§9.7 group 3). One tag a card: the
+    // engine's tag list is "any of", so two would be read as either.
+    for (const [re, tag] of TRAIT_REQUIREMENTS) {
+      if (!re.test(sentence)) continue;
+      if (requiresTag !== undefined || requiresBlackHand) {
+        return { refused: `its requirement can't be checked yet: "${s[0]}"` };
+      }
+      requiresTag = tag;
+      requiresVampire = true;
+      sentence = sentence.replace(re, " ");
     }
     const words = sentence.toLowerCase().replace(/[,.]/g, " ").split(/\s+/).filter((w) => w !== "");
     const unknown = words.filter((w) => !REQUIREMENT_WORDS.has(w) && !clanWords.has(w));
@@ -1160,6 +1276,7 @@ export function handCardDef(card: CatalogCard): HandVerdict {
       requiresMaxCapacity !== undefined ||
       requiresNonSterile ||
       requiresBlackHand ||
+      requiresTag !== undefined ||
       (requiresVampire && !asked)
     ) {
       return { refused: "its requirement can't be checked on a master yet" };
@@ -1205,6 +1322,7 @@ export function handCardDef(card: CatalogCard): HandVerdict {
         ...(requiresCapacity !== undefined ? { requiresCapacity } : {}),
         ...(requiresMaxCapacity !== undefined ? { requiresMaxCapacity } : {}),
         ...(requiresBlackHand ? { requiresBlackHand } : {}),
+        ...(requiresTag ? { requiresTag } : {}),
         ...(read.combatLimit ? { combatLimit: read.combatLimit } : {}),
         ...(read.keywords.length > 0 ? { keywords: read.keywords } : {}),
         text,
@@ -1483,6 +1601,7 @@ export function handCardDef(card: CatalogCard): HandVerdict {
       ...(requiresCapacity !== undefined ? { requiresCapacity } : {}),
       ...(requiresMaxCapacity !== undefined ? { requiresMaxCapacity } : {}),
       ...(requiresBlackHand ? { requiresBlackHand } : {}),
+      ...(requiresTag ? { requiresTag } : {}),
       ...(limits.limits.length > 0 ? { limits: limits.limits } : {}),
       text,
       ...(card.image ? { image: card.image } : {}),

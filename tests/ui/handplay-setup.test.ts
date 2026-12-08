@@ -114,13 +114,14 @@ describe("handCardDef", () => {
       return "refused" in v ? v.refused : "";
     };
     expect(why("Agate Talisman")).toMatch(/Equipment cards can't be played by hand yet/);
-    expect(why("Council of Seraphim")).toMatch(/requirement can't be checked yet/);
+    // Its Seraph requirement is checked since 0.12.48; its timing is not.
+    expect(why("Council of Seraphim")).toMatch(/timing can't be read yet/);
     expect(why("Angel of Berlin")).toMatch(/out-of-turn/);
     expect(why("Al's Army Apparatus")).toMatch(/unique location masters stay in play/);
     // Two types: only Action Modifier/Reaction has a compiler that splits it.
     expect(why("Consume the Dead")).toMatch(/Action\/Reaction cards can't be played by hand yet/);
-    // The engine has no Laibon sect to check.
-    expect(why("Dusk Work")).toMatch(/requirement can't be checked yet: Laibon/);
+    // Laibon is a sect since 0.12.47 (§9.7); its Aye count is not checked.
+    expect(why("Dusk Work")).toMatch(/requirement can't be checked yet: "Requires a Laibon with three or more Aye\."/);
   });
 
   it("NEGATIVE: a card that stays in play waits, whatever its text calls it (step 3, finding 4)", () => {
@@ -132,11 +133,8 @@ describe("handCardDef", () => {
     expect(why("Anathema")).toBe("cards that stay in play can't be played by hand yet");
     // "…put this card into play" on a political action.
     expect(why("Fanfare for Elysium")).toBe("cards that stay in play can't be played by hand yet");
-    // The master header names the kind.
-    expect(why("Trophy: Domain")).toBe("trophy masters stay in play and can't be played by hand yet");
-    expect(why("Trophy: Hunting Ground")).toBe(
-      "trophy hunting ground masters stay in play and can't be played by hand yet",
-    );
+    // The master header names the kind. (The trophies that pinned this were
+    // built in 0.12.52.)
     expect(why("Tower of London")).toBe("unique location masters stay in play and can't be played by hand yet");
     expect(why("Hackerspace")).toBe("location masters stay in play and can't be played by hand yet");
   });
@@ -186,10 +184,17 @@ describe("handCardDef", () => {
       const v = handCardDef(card(name));
       return "refused" in v ? v.refused : "ADMITTED";
     };
-    expect(why("Council of Seraphim")).toBe(`its requirement can't be checked yet: "Requires a Seraph."`);
-    expect(why("Knotted Cord")).toBe(`its requirement can't be checked yet: "Requires an infernal vampire."`);
+    // Seraph and infernal are tags since 0.12.48 (§9.7 group 3): the
+    // requirement is read, and each card is refused for what is left.
+    expect(why("Council of Seraphim")).toMatch(/^its timing can't be read yet/);
+    expect(why("Knotted Cord")).toBe(`forcing a vampire to abstain has no tool yet: "abstain"`);
+    const seraphCard = handCardDef({ ...card("Knotted Cord"), text: "Requires a ready Seraph.\nGain 1 pool." });
+    expect("def" in seraphCard && seraphCard.def.requiresTag).toBe("seraph");
+    const both = handCardDef({ ...card("Knotted Cord"), text: "Requires a Black Hand Seraph.\nGain 1 pool." });
+    expect("refused" in both && both.refused).toMatch(/requirement can't be checked yet/);
     expect(why("Rebirth")).toBe(`its requirement can't be checked yet: "Requires a Red List minion."`);
-    expect(why("Belonging Grants Protection")).toBe(`its requirement can't be checked yet: "Requires a ready magaji."`);
+    // Magaji is a title since 0.12.47 (§9.7 group 2), so it is checked now.
+    expect(why("Belonging Grants Protection")).toBe("ADMITTED");
     expect(why("Auto-da-fé")).toMatch(/Inquisitor/);
     expect(why("Liberty Club Intrigue")).toMatch(/non-Anarch/);
   });

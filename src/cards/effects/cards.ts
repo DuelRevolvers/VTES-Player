@@ -7,7 +7,7 @@
  */
 
 import type { ActionFrame, CardHandler, CardInstanceId, CardPlayFrame, ChoiceFrame, ConditionalStatic, MinionId, EngineOps, GameState, HandlerRegistry, LegalOption, MinionState, PermanentInPlay, PermanentStatics, PlayContext, PlayCostCardType, SeatId, VampireTitle } from "../../engine/index.ts";
-import { barsFrenzyCards, cannotDiablerize, blockEligibleSeats, blockWouldSucceed, bleedAnnounceTax, bleedBarred, canReact, mayAttemptBlock, canAct, isMinionCardPlay, isGehennaTags, playCostFor, canGainBlood, capacityOf, CITY_TITLES, disciplinesOf, handSizeOf, minionHasTag, currentBleed, currentIntercept, currentStealth, findMinion, getMinion, getSeat, hasVoice, isReady, maneuverBarred, noTimingWindow, playOptionId, predatorOf, preyOf, referendumOpenToPlay, untargetableBy, vampireMayVote, vampireVotes, equipmentMovable, ALL_DISCIPLINES } from "../../engine/index.ts";
+import { barsFrenzyCards, cannotDiablerize, blockEligibleSeats, blockWouldSucceed, bleedAnnounceTax, bleedBarred, canReact, mayAttemptBlock, canAct, isMinionCardPlay, isGehennaTags, playCostFor, canGainBlood, capacityOf, CITY_TITLES, disciplinesOf, handSizeOf, minionHasTag, currentBleed, currentIntercept, currentStealth, findMinion, getMinion, getSeat, hasVoice, isReady, maneuverBarred, noTimingWindow, playOptionId, predatorOf, preyOf, referendumOpenToPlay, untargetableBy, vampireMayVote, vampireVotes, equipmentMovable, ALL_DISCIPLINES, ALL_CLANS } from "../../engine/index.ts";
 import {
   allocToParams,
   applyReferendumRiders,
@@ -27,6 +27,7 @@ import {
   refuseAll,
   refused,
   controllerRefusal,
+  allyFetchCandidates,
 } from "./compile.ts";
 import type { CardSpec } from "./spec.ts";
 
@@ -20951,7 +20952,105 @@ export const cardSpecs: CardSpec[] = [
       },
     ],
   },
+  // -------------------------------------------------------------------------
+  // Master trophies (p. 9, p. 41), 0.12.52. Played, a trophy enters play
+  // unawarded with no effect; a Red List award puts it on a vampire with
+  // everything below. docs/hand-play-design.md §9.7
+  // -------------------------------------------------------------------------
+  trophy(102037, "Trophy: Revered", { statics: { bleed: 2 } }, 1),
+  // "The controller of this vampire gets +2 hand size" — no "ready", so the
+  // conditional static with no condition, which `handSizeOf` reads off the
+  // minion. "No more than two Trophy: Libraries".
+  trophy(102033, "Trophy: Library", { statics: { conditional: [{ handSize: 2 }] } }, 2),
+  trophy(102038, "Trophy: Safe Passage", { statics: { untargetableByOthersWhileReady: true } }),
+  // "+1 intercept. Once each action, this vampire can burn 1 blood to unlock
+  // and attempt to block."
+  trophy(102031, "Trophy: Domain", {
+    statics: { intercept: 1 },
+    payToUnlock: { blood: 1, window: "action", who: "bearer", andBlock: true, oncePerAction: true },
+  }),
+  // "During your unlock phase, the vampire with this card gains 2 blood from
+  // the blood bank. A vampire can gain blood from only one hunting ground
+  // card each turn."
+  trophy(102032, "Trophy: Hunting Ground", {
+    statics: {},
+    tags: ["huntingGround"],
+    huntingGround: { amount: 2, bearerOnly: true },
+  }),
+  // "When this card enters play, choose a clan/Discipline": the bespoke
+  // wrappers ask and write the static (`trophyChoice`).
+  trophy(102028, "Trophy: Clan Respect", { statics: {} }),
+  trophy(102030, "Trophy: Discipline", { statics: {} }),
+  // 0.12.53. "+2 stealth when attempting diablerie. Blood hunts cannot be
+  // called against this vampire. If this vampire successfully diablerizes
+  // another vampire, burn this card at the end of the action."
+  trophy(102029, "Trophy: Diablerie", {
+    statics: {
+      conditional: [{ stealth: 2, actionKinds: ["diablerize"] }],
+      noBloodHunt: true,
+      burnAfterDiablerie: true,
+    },
+  }),
+  // "Put 2 counters on this card. When the vampire with this card announces
+  // an action, he or she may burn a counter from it to make the action
+  // unblockable. Burn this card when it has no counters."
+  {
+    ...trophy(102034, "Trophy: No Questions", {
+      statics: {},
+      equipmentAbilities: { announceUnblockable: { blood: 0, who: "all", counter: true } },
+    }),
+    trophy: { counters: 2 },
+  },
+  // "When this card is placed on a vampire, put five counters on it. The
+  // vampire with this card can use these counters to pay some or all of the
+  // blood or pool cost of equipment. Burn this card when the last counter
+  // is removed."
+  {
+    ...trophy(102039, "Trophy: Wealth", {
+      statics: {},
+      costSource: { pays: ["blood", "pool"], for: "equipment", burnWhenEmpty: true },
+    }),
+    trophy: { counters: 5 },
+  },
+  // "The vampire with this card is Black Hand." The rest is `trophyChosen`.
+  trophy(102027, "Trophy: Chosen", { statics: {}, tags: ["blackHand"] }),
+  // "If this card would be moved to a non-sterile vampire, that vampire's
+  // controller takes control of it instead, and it becomes a non-unique
+  // vampire of the same clan and sect as that vampire with 2 capacity. He
+  // or she may go through his or her library (shuffle afterward), ash heap
+  // or hand to find a Discipline card for this new vampire. Move 2 blood
+  // from the blood bank to this new vampire." The engine's award does it.
+  {
+    ...trophy(102035, "Trophy: Progeny", { statics: {} }),
+    trophy: { becomesVampire: { capacity: 2, blood: 2 } },
+  },
+  // "During your unlock phase, if this card is on a vampire, you may search
+  // your library (shuffle afterward) or hand for a retainer. This vampire
+  // employs that retainer … Pay the cost as normal. This is not an
+  // action." The rest is `trophyRetainers`.
+  trophy(102036, "Trophy: Retainers", { statics: {} }),
 ];
+
+/** A master trophy: no cost, no play window of its own, `permanent` is what
+ *  it does once awarded (p. 9). */
+function trophy(
+  krcgId: number,
+  name: string,
+  permanent: Omit<NonNullable<CardSpec["permanent"]>, "where">,
+  maxPerVampire?: number,
+): CardSpec {
+  return {
+    krcgId,
+    name,
+    cardType: "master",
+    bloodCost: 0,
+    poolCost: 0,
+    trophy: maxPerVampire === undefined ? {} : { maxPerVampire },
+    permanent: { where: "bearer", tags: [], ...permanent },
+    usable: [],
+    modes: [{ level: "basic", discipline: null, effects: [] }],
+  };
+}
 
 /**
  * THE CRYPT (docs/crypt-plan.md, docs/crypt-wave-1.md).
@@ -25132,6 +25231,196 @@ const infernalPact: CardHandler = {
       .flatMap((s) => s.minions.flatMap((m) => m.attached))
       .find((p) => p.card.id === frame.cardId);
     if (entry && d) entry.chosenDiscipline = d;
+  },
+};
+
+/**
+ * Trophy: Clan Respect (102028) and Trophy: Discipline (102030): "When this
+ * card enters play, choose a clan [a Discipline]." Asked as it enters play,
+ * awarded or not, and kept on the entry (`chosenClan`, `chosenDiscipline`).
+ * The effect is the static a built card already uses — `cannotBeBlockedBy`
+ * and `disciplineGrant` — written onto the entry when it is awarded, and
+ * built by `trophy(entry)` when an unawarded one is moved later. Every clan
+ * and every Discipline is offered, as Infernal Pact's ruling has it.
+ * docs/hand-play-design.md §9.7
+ */
+function trophyChoice(
+  name: string,
+  key: "clan" | "discipline",
+  values: string[],
+  label: (v: string) => string,
+  staticsFor: (v: string) => PermanentStatics,
+): CardHandler {
+  const compiled = compileSpec(specByName(name));
+  const chosen = (entry: PermanentInPlay): string | undefined =>
+    key === "clan" ? entry.chosenClan : entry.chosenDiscipline;
+  return {
+    ...compiled,
+    trophy(entry) {
+      const base = compiled.trophy!(entry);
+      const v = entry ? chosen(entry) : undefined;
+      return v ? { ...base, statics: { ...base.statics, ...staticsFor(v) } } : base;
+    },
+    onEnterPlay(entry, owner, ops) {
+      compiled.onEnterPlay?.(entry, owner, ops);
+      ops.raiseChoice({ seat: entry.controller ?? owner.seat, cardName: name, cardId: entry.card.id, key });
+    },
+    choiceOptions(frame) {
+      return values.map((v) => ({
+        id: `choice:${name}:${frame.cardId}:${key}:${v}`,
+        kind: "answerChoice" as const,
+        label: `${name}: ${label(v)}`,
+        params: { [key]: v },
+      }));
+    },
+    applyChoice(frame, choice, ops) {
+      const v = choice.params[key];
+      const entry = ops.state.seats
+        .flatMap((s) => [...s.permanents, ...s.minions.flatMap((m) => m.attached)])
+        .find((p) => p.card.id === frame.cardId);
+      if (!entry || !v) return;
+      if (key === "clan") entry.chosenClan = v;
+      else entry.chosenDiscipline = v;
+      if (entry.tags.includes("trophyAwarded")) entry.statics = { ...entry.statics, ...staticsFor(v) };
+    },
+  };
+}
+
+const trophyClanRespect = trophyChoice(
+  "Trophy: Clan Respect",
+  "clan",
+  ALL_CLANS,
+  (c) => `${c} vampires cannot block the vampire with this card`,
+  (c) => ({ cannotBeBlockedBy: { clans: [c] } }),
+);
+const trophyDiscipline = trophyChoice(
+  "Trophy: Discipline",
+  "discipline",
+  ALL_DISCIPLINES,
+  (d) => `the vampire with this card has superior ${d}`,
+  (d) => ({ disciplineGrant: { discipline: d, level: "superior" } }),
+);
+
+/**
+ * Trophy: Chosen (102027): "When this card is moved to a vampire, that
+ * vampire gains 4 blood, becomes Sabbat and unlocks, or that vampire can
+ * choose to burn this card instead. The vampire with this card is Black
+ * Hand. If he or she was already Black Hand when receiving this card, he or
+ * she is a Seraph." Burning it has no other effect [LSJ 20070309-1]; Black
+ * Hand is a trait, kept if the sect changes [LSJ 20070322]. "Becomes
+ * Sabbat" is the one sect change in the pool (`MinionSectChanged`).
+ * docs/hand-play-design.md §9.7
+ */
+const trophyChosenCompiled = compileSpec(specByName("Trophy: Chosen"));
+const trophyChosen: CardHandler = {
+  ...trophyChosenCompiled,
+  onTrophyAwarded(entry, bearer, ops) {
+    const m = findMinion(ops.state, bearer);
+    if (!m) return;
+    // Asked before this card's own tag counts: Black Hand from another card.
+    const already = m.attached.some((p) => p.card.id !== entry.card.id && p.tags.includes("blackHand"));
+    if (already && !entry.tags.includes("seraph")) entry.tags = [...entry.tags, "seraph"];
+    ops.raiseChoice({ seat: m.controller, cardName: "Trophy: Chosen", cardId: entry.card.id, key: "chosen", params: { bearer } });
+  },
+  choiceOptions(frame) {
+    return [
+      {
+        id: `choice:Trophy: Chosen:${frame.cardId}:chosen:accept`,
+        kind: "answerChoice" as const,
+        label: "Trophy: Chosen: gain 4 blood, become Sabbat and unlock",
+        params: { accept: "1" },
+      },
+      {
+        id: `choice:Trophy: Chosen:${frame.cardId}:chosen:burn`,
+        kind: "answerChoice" as const,
+        label: "Trophy: Chosen: burn this card instead",
+        params: { accept: "" },
+      },
+    ];
+  },
+  applyChoice(frame, choice, ops) {
+    const m = findMinion(ops.state, frame.params["bearer"] ?? "");
+    if (!choice.params["accept"]) {
+      if (m?.attached.some((p) => p.card.id === frame.cardId)) ops.burnPermanent(frame.cardId);
+      return;
+    }
+    if (!m) return;
+    ops.emit({ type: "BloodGained", minion: m.id, amount: 4 });
+    if (m.sect !== "sabbat") ops.emit({ type: "MinionSectChanged", minion: m.id, sect: "sabbat" });
+    if (m.locked) ops.emit({ type: "MinionUnlocked", minion: m.id });
+  },
+};
+
+const trophyRetainersCompiled = compileSpec(specByName("Trophy: Retainers"));
+const trophyRetainers: CardHandler = {
+  ...trophyRetainersCompiled,
+  abilityOptions(entry, owner, ctx) {
+    const controller = entry.controller ?? owner.seat;
+    // "During YOUR unlock phase" — the window is offered to every seat.
+    if (ctx.window !== "turn.unlock") return [];
+    if (ctx.seat !== controller || ctx.turnSeat !== controller) return [];
+    // "…if this card is on a vampire": an unawarded trophy has no effect.
+    const bearer = bearerOf(ctx.state, entry.card.id);
+    if (!bearer || bearer.kind !== "vampire" || entry.usedThisPhase) return [];
+    // Offered on the vampire alone: what the library holds is hidden until
+    // it is searched, and finding nothing is an answer (p. 48).
+    return [
+      {
+        id: `ability:Trophy: Retainers:${entry.card.id}:search`,
+        kind: "useAbility",
+        label: `Trophy: Retainers: search for a retainer for ${bearer.name}`,
+        source: entry.card.id,
+        params: {},
+      },
+    ];
+  },
+  useAbility(entry, owner, _choice, ops) {
+    entry.usedThisPhase = true;
+    ops.raiseChoice({
+      seat: entry.controller ?? owner.seat,
+      cardName: "Trophy: Retainers",
+      cardId: entry.card.id,
+      key: "fetchRetainer",
+      // NOT optional: the library shuffle rides on the answer.
+      optional: false,
+    });
+  },
+  choiceOptions(frame, state, registry) {
+    const bearer = bearerOf(state, frame.cardId);
+    // Requirements apply, and cost cuts tied to an action do not: this is
+    // not an action [LSJ 20100725] [LSJ 20090115-1] — `playCostFor` is
+    // asked with no action.
+    const found = bearer ? allyFetchCandidates(state, registry, frame.seat, bearer, "retainer") : [];
+    const out: LegalOption[] = found.map((f) => ({
+      id: `choice:Trophy: Retainers:${frame.cardId}:fetchRetainer:${f.card.id}`,
+      kind: "answerChoice" as const,
+      label: `Employ ${f.card.name} (from your ${f.zone})`,
+      params: { pick: f.card.id, zone: f.zone, fmode: f.mode ?? "-" },
+    }));
+    out.push({
+      id: `choice:Trophy: Retainers:${frame.cardId}:fetchRetainer:none`,
+      kind: "answerChoice" as const,
+      label: "Find nothing",
+      params: { pick: "none" },
+    });
+    return out;
+  },
+  applyChoice(frame, choice, ops) {
+    const pick = choice.params["pick"];
+    const zone = choice.params["zone"] === "hand" ? "hand" : "library";
+    const bearer = bearerOf(ops.state, frame.cardId);
+    if (pick && pick !== "none" && bearer) {
+      const fmode = choice.params["fmode"];
+      ops.playCardFromHand({
+        cardId: pick,
+        seat: frame.seat,
+        minion: bearer.id,
+        mode: !fmode || fmode === "-" ? null : (fmode as "basic" | "superior"),
+        from: { zone },
+      });
+    }
+    // "…search your library (SHUFFLE AFTERWARD) or hand".
+    ops.shuffleLibrary(frame.seat);
   },
 };
 
@@ -30914,6 +31203,10 @@ export function buildHandlerRegistry(): HandlerRegistry {
     clubZombie,
     guardDuty,
     infernalPact,
+    trophyClanRespect,
+    trophyDiscipline,
+    trophyChosen,
+    trophyRetainers,
     masqueradeEndangered,
     xtcLacedBlood,
     taintedVitae,

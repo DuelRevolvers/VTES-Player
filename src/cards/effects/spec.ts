@@ -2901,6 +2901,25 @@ export interface CardSpec {
      *  as it is played" (Target Vitals). docs/round-end-design.md §3 */
     discardCombatCards?: number;
   };
+  /** A master TROPHY (p. 9, p. 41). `permanent` says what it does on a
+   *  vampire; played by a master phase action it enters play unawarded,
+   *  with none of it, and an award gives it the rest. "A vampire may have
+   *  no more than two Trophy: Libraries" is `maxPerVampire`.
+   *  docs/hand-play-design.md §9.7 */
+  trophy?: {
+    maxPerVampire?: number;
+    /** "Put 2 counters on this card" (No Questions), "when this card is
+     *  placed on a vampire, put five counters on it" (Wealth): put on at
+     *  the award, since an unawarded trophy has no effect (p. 9). */
+    counters?: number;
+    /** "If this card would be moved to a non-sterile vampire, that
+     *  vampire's controller takes control of it instead, and it becomes a
+     *  non-unique vampire of the same clan and sect as that vampire with 2
+     *  capacity … Move 2 blood from the blood bank to this new vampire"
+     *  (Trophy: Progeny). The Discipline search is `searchDiscipline`,
+     *  the token vampires' own. */
+    becomesVampire?: { capacity: number; blood: number };
+  };
   /** Masters/equipment/retainers that stay in play: their statics and
    *  tags. For allies this is the self-attached entry carrying the ally's
    *  own card text. */
@@ -3404,7 +3423,17 @@ export interface CardSpec {
      * their blood and their unlock. §3
      */
     payToUnlock?: {
+      /** The price in the payer's blood (Detection's 1). */
       blood: number;
+      /** The price in the CONTROLLER'S pool instead (Infernal, p. 40: "they
+       *  may burn 1 pool to unlock that Infernal minion"). A cost, so a
+       *  Methuselah may pay their last pool and be ousted (owner ruling
+       *  2026-12-05; hand-play §9.7 answer 1). */
+      pool?: number;
+      /** The unlock may be bought for a minion in torpor. Infernal prints
+       *  no "ready", so a torpid infernal minion stays locked until paid
+       *  for; Detection's bearer must be ready. */
+      evenInTorpor?: boolean;
       /** Which window it is offered in: the controller's unlock phase
        *  (Detection, Children of Osiris), their minion phase (Firebrand) or
        *  any action, to block into it (Eternal Vigilance). */
@@ -3417,6 +3446,10 @@ export interface CardSpec {
         | { sect: Sect; youngerThanBearer?: boolean };
       /** "…to unlock AND ATTEMPT TO BLOCK" (Eternal Vigilance). */
       andBlock?: boolean;
+      /** "ONCE EACH ACTION, this vampire can burn 1 blood to unlock and
+       *  attempt to block" (Trophy: Domain): latched on the entry by the
+       *  action's id (`payUnlockAction`). */
+      oncePerAction?: boolean;
     };
     /**
      * The UNCONTROLLED REGION as something a card in play works on
@@ -3553,11 +3586,16 @@ export interface CardSpec {
        *  Candle) — the literal `action.announce` window. */
       announceUnblockable?: {
         blood: number;
-        who: "vampires" | "allies" | "titled";
+        /** "all" is "unblockable" (Trophy: No Questions). */
+        who: "vampires" | "allies" | "titled" | "all";
         /** "If he or she does so, this vampire cannot play cards requiring
          *  Disciplines until the action is complete" (Concoction of
          *  Vitality). */
         barsDisciplineCards?: boolean;
+        /** "…may burn a COUNTER from it to make the action unblockable.
+         *  Burn this card when it has no counters" (Trophy: No Questions):
+         *  the price is a counter, and the card burns only when empty. */
+        counter?: boolean;
       };
       /** "They can burn this card before range is determined to end
        *  combat" (Living Manse). */
@@ -4004,6 +4042,15 @@ export interface CardSpec {
        *  grant spends the card that offers it.
        *  docs/round-end-design.md §5 */
       burnsCard?: boolean;
+      /** Red List (p. 41): "Any ready vampire they control may enter combat
+       *  with a MARKED Red List minion". Offered only while the bearer is
+       *  on the turn frame's `redListMarked`; only the turn's Methuselah
+       *  can have marked it, so "they control" is the acting seat. */
+      whileMarked?: boolean;
+      /** "Each vampire can perform this action only once each turn" (p. 41):
+       *  across every copy, so it is kept per vampire on the turn frame
+       *  (`redListActed`), not per copy as `enterCombat` is. */
+      oncePerTurnPerVampire?: boolean;
     };
     /** "This vampire can BLEED as a Ⓓ action that costs 1 blood" (Codex
      *  of the Edenic Groundskeepers) — the granted-action sibling of
@@ -4083,6 +4130,9 @@ export interface CardSpec {
        *  by OTHER Methuselahs" (Poacher's Hunting Ground) — the per-phase
        *  allowance read off the rest of the table. §4 */
       allowanceFromOthersGrounds?: boolean;
+      /** "During your unlock phase, THE VAMPIRE WITH THIS CARD gains 2
+       *  blood" (Trophy: Hunting Ground): only the bearer, and no "ready". */
+      bearerOnly?: boolean;
     };
     /** "After a ZOMBIE (ally or retainer) you control is burned, you can
      *  add 1 counter to this location" (Cursed Abattoir). Both halves are

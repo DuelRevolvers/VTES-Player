@@ -46,6 +46,11 @@ import {
   heldHostage,
   torporActionTax,
   cannotDiablerize,
+  isRedList,
+  TROPHY_AWARDED_TAG,
+  TROPHY_TAG,
+  slaveBarred,
+  slaveClanOf,
   halvedCost,
   playCostFor,
   untargetableBy,
@@ -258,6 +263,12 @@ const AIM_BURN_WEAPON = "aimBurnWeapon";
  *  the lock it replaces, so `lockBlockerForBlocking` stays the one place a
  *  blocker locks. docs/tremere-antitribu-design.md §7.3 */
 const BLOCK_LOCK_DISCARD = "blockLockDiscard";
+/** "Tremere slave" (p. 41): a blocked Tremere's controller may lock a
+ *  slave to fight the blocker in its place. Engine-owned: a rule of the
+ *  game, asked before the block's combat begins. */
+const SLAVE_SWAP = "slaveSwap";
+const TROPHY_AWARD = "trophyAward";
+const TROPHY_MOVE = "trophyMove";
 /** Paying for, or yielding, a contest during your unlock phase (p. 17-18).
  *  Engine-owned for the same reason again: it is a rule of the game, and
  *  a contest can be over a card whose handler knows nothing about it — or
@@ -1017,7 +1028,7 @@ export class VtesEngine implements EngineOps {
         // p. 16: a master is controlled by the Methuselah who played it,
         // even on another Methuselah's minion.
         if (ev.controller !== undefined) entry.controller = ev.controller;
-        entry.owner = ev.controller ?? ev.seat;
+        entry.owner = ev.owner ?? ev.controller ?? ev.seat;
         if (ev.attachedTo !== null) {
           getMinion(this.state, ev.attachedTo).attached.push(entry);
         } else {
@@ -1368,6 +1379,29 @@ export class VtesEngine implements EngineOps {
         getMinion(this.state, ev.to).attached.push(moved);
         break;
       }
+      case "MinionSectChanged": {
+        getMinion(this.state, ev.minion).sect = ev.sect;
+        break;
+      }
+      case "RedListMarked": {
+        const tf = this.state.frames[0];
+        if (tf?.kind === "turn") tf.redListMarked = [...(tf.redListMarked ?? []), ev.minion];
+        break;
+      }
+      case "TrophyAwarded": {
+        let moved: PermanentInPlay | null = null;
+        for (const seat of this.state.seats) {
+          const si = seat.permanents.findIndex((p) => p.card.id === ev.cardId);
+          if (si >= 0) moved = seat.permanents.splice(si, 1)[0] ?? null;
+        }
+        if (!moved) throw new Error(`no unawarded trophy: ${ev.cardId}`);
+        moved.controller = ev.controller;
+        moved.statics = ev.statics;
+        moved.tags = [...ev.tags];
+        if (ev.costSource !== undefined) moved.costSource = ev.costSource;
+        getMinion(this.state, ev.to).attached.push(moved);
+        break;
+      }
       case "PermanentSetAside": {
         let held: PermanentInPlay | null = null;
         for (const seat of this.state.seats) {
@@ -1456,12 +1490,15 @@ export class VtesEngine implements EngineOps {
         // .md §2). Ready, unlocked and able to act — p. 22's "cannot act
         // the turn it is recruited" is an ALLY rule, and it has to be able
         // to act or "must hunt this turn" could not be satisfied.
+        if (ev.fromPermanent) {
+          for (const s of this.state.seats) s.permanents = s.permanents.filter((p) => p.card.id !== ev.cardId);
+        }
         getSeat(this.state, ev.seat).minions.push({
           id: ev.minion,
           name: ev.name,
           kind: "vampire",
           controller: ev.seat,
-          owner: ev.seat, // p. 16 — ownership never moves
+          owner: ev.owner ?? ev.seat, // p. 16 — ownership never moves
           // 0 blood: the card says it must hunt, and a vampire that
           // arrived with blood would have no reason to (§3).
           blood: 0,
@@ -2161,6 +2198,9 @@ export class VtesEngine implements EngineOps {
 
   burnMinion(minionId: MinionId): void {
     const m = getMinion(this.state, minionId);
+    // Red List (p. 41): who burned it, read while the frames still say so.
+    // A diablerie names its diablerist itself and owes a blood hunt after.
+    const redListBurner = isRedList(m) && !this.diablerieBurning ? this.redListBurner(minionId) : null;
     // "About to leave the ready region" — cards get their say first
     // (docs/granted-rush-design.md §6); a minion already in torpor is not
     // leaving the ready region, it left when it went there.
@@ -2194,7 +2234,12 @@ export class VtesEngine implements EngineOps {
       this.emit({ type: "PermanentBurned", cardId: p.card.id, name: p.card.name });
     }
     this.emit({ type: "MinionBurned", minion: minionId });
+    if (redListBurner && findMinion(this.state, redListBurner.id)) this.startTrophyAward(redListBurner, null);
   }
+
+  /** Set while `commitDiablerie` burns its victim: the Red List award is
+   *  then the diablerie's step 5 (p. 34), asked before the blood hunt. */
+  private diablerieBurning = false;
 
   /**
    * "Remove a vampire from the game" (Golconda: Inner Peace).
@@ -2373,9 +2418,16 @@ export class VtesEngine implements EngineOps {
     // 2. The diablerist takes the victim's equipment — BEFORE the burn,
     //    or there would be nothing left to take.
     this.takeDiablerieEquipment(diablerist, v);
-    // 5. Red List trophies: Red List is unmodelled, and no V5 card grants
-    //    it — still deferred (docs/diablerie-design.md §6).
+    // 5. "If the victim was Red List, the diablerist may receive trophies"
+    //    — asked below, before the blood hunt (p. 41).
+    const victimRedList = isRedList(v);
     this.emit({ type: "DiablerieCommitted", diablerist, victim });
+    // Trophy: Diablerie burns "at the end of the action" in which its
+    // vampire diablerized: recorded on the action, burned as it ends.
+    {
+      const af = this.action();
+      if (af) af.diablerists = [...(af.diablerists ?? []), diablerist];
+    }
     // "Vampires who commit diablerie ignore this effect until a Gehenna
     // event is played" (The Slow Withering) — a mark on the vampire, not
     // on the card, because it outlives the card that granted it.
@@ -2396,7 +2448,12 @@ export class VtesEngine implements EngineOps {
     }
     // 3. The victim is burned; its cards and counters go with it.
     const victimCapacity = capacityOf(v);
-    this.burnMinion(victim);
+    this.diablerieBurning = true;
+    try {
+      this.burnMinion(victim);
+    } finally {
+      this.diablerieBurning = false;
+    }
     // "Blood hunts cannot be called on vampires with capacity GREATER THAN
     // the number of counters on this card who diablerize a YOUNGER
     // vampire" (Fueled by Heart's Blood). Read here, where both capacities
@@ -2410,8 +2467,12 @@ export class VtesEngine implements EngineOps {
           (p) => p.statics.barsBloodHuntAboveCounters && capacityOf(dm) > (p.counters ?? 0),
         ),
       );
-    // The blood hunt: an automatic, immediate referendum (p. 35).
-    if (!shielded) this.pushBloodHunt(diablerist);
+    // The blood hunt: an automatic, immediate referendum (p. 35). After a
+    // Red List victim, the trophies come first and the award pushes the
+    // hunt at its end — so a trophy received then is on the diablerist
+    // when the hunt is called (Trophy: Diablerie [LSJ 20050222]).
+    if (victimRedList && dm) this.startTrophyAward(dm, shielded ? null : diablerist, true);
+    else if (!shielded) this.pushBloodHunt(diablerist);
     // 4. "If the victim was older, the diablerist may gain a master
     //    Discipline card." A search, so it is a question — raised AFTER the
     //    hunt is pushed because choice frames are a stack: raised last, it
@@ -4280,6 +4341,13 @@ export class VtesEngine implements EngineOps {
     const exempt = m.attached.some((p) => {
       const nl = p.statics.noLockForBlocking;
       if (!nl) return false;
+      // "…for blocking an ally or a vampire with capacity 4 or less" (Durga
+      // Syn), "…a vampire with a capacity below 4" (Justine): §9.7.
+      if (nl.allies !== undefined || nl.vampireCapacityAtMost !== undefined) {
+        if (blocked === null) return false;
+        if (blocked.kind === "ally") return nl.allies === true;
+        return nl.vampireCapacityAtMost !== undefined && capacityOf(blocked) <= nl.vampireCapacityAtMost;
+      }
       if (nl.sameAgeOrYounger !== true) return true;
       return (
         blocked !== null &&
@@ -4630,6 +4698,7 @@ export class VtesEngine implements EngineOps {
     for (const id of spent) {
       if (this.findEntry(id)) this.burnPermanent(id);
     }
+    this.burnDiablerieTrophies(af.diablerists ?? []);
   }
 
   /**
@@ -5178,20 +5247,30 @@ export class VtesEngine implements EngineOps {
       // is then nobody to fight: the action is blocked and over, and
       // pushing a combat would read a minion that is gone.
       if (!findMinion(this.state, af.acting)) return;
-      this.pushCombat(af.acting, af.actingSeat, ba.blocker, ba.blockerSeat, null, true);
+      // A Tremere slave may take the blocked Tremere's place (p. 41): a
+      // question to the actor's controller, asked before the combat
+      // begins, so the combat it cancels never starts.
+      if (this.offerSlaveSwap(af, ba.blocker, ba.blockerSeat)) return;
+      this.startBlockCombat(af, ba.blocker, ba.blockerSeat);
+      return;
+    }
+    this.failOrdinaryBlock(af, ba);
+  }
+
+  /** The combat a successful block begins (p. 27), with both sides' block
+   *  riders. Its own method since 0.12.49, so a declined slave swap begins
+   *  it after the question (p. 41; docs/hand-play-design.md §9.7). */
+  private startBlockCombat(af: ActionFrame, blocker: MinionId, blockerSeat: SeatId): void {
+    {
+      this.pushCombat(af.acting, af.actingSeat, blocker, blockerSeat, null, true);
       // Lucubratio's "discard instead of locking" was raised by
       // `lockBlockerForBlocking` just before this push. It is the lock FOR
       // THE BLOCK, so it is answered before the combat, not after it: lift
       // it back above the combat frame.
-      const fr = this.state.frames;
-      const under = fr[fr.length - 2];
-      if (under?.kind === "choice" && under.key === BLOCK_LOCK_DISCARD) {
-        fr.splice(fr.length - 2, 1);
-        fr.push(under);
-      }
+      this.liftBlockLockChoice();
       // "If this vampire blocks, it gets N maneuvers/presses" (Spirit's
       // Touch) — the blocker is the opposing side of this combat.
-      const rider = af.blockerCombatRiders[ba.blocker];
+      const rider = af.blockerCombatRiders[blocker];
       if (rider) {
         const cf = this.combatFrame();
         if (cf) {
@@ -5229,7 +5308,249 @@ export class VtesEngine implements EngineOps {
         // during the resulting combat is aggravated" (Dawn Operation).
         if (own.combatAggravated) cf.allDamageAggravated = true;
       }
+    }
+  }
+
+  /** Lucubratio's "discard instead of locking", raised by
+   *  `lockBlockerForBlocking` before the block's combat was pushed, is the
+   *  lock FOR THE BLOCK: lift it back above the combat frame. */
+  private liftBlockLockChoice(): void {
+    const fr = this.state.frames;
+    const under = fr[fr.length - 2];
+    if (under?.kind === "choice" && under.key === BLOCK_LOCK_DISCARD) {
+      fr.splice(fr.length - 2, 1);
+      fr.push(under);
+    }
+  }
+
+  /** The actor's ready, unlocked slaves to its clan (p. 41): who could
+   *  lock to take its place against the blocker. */
+  private slavesFor(actor: MinionState): MinionState[] {
+    if (!actor.clan) return [];
+    return getSeat(this.state, actor.controller).minions.filter(
+      (m) => m.id !== actor.id && slaveClanOf(m) === actor.clan && !m.locked && isReady(m),
+    );
+  }
+
+  /** "If a member of the specified clan controlled by the same Methuselah
+   *  is blocked, the controller can lock the slave to cancel the combat and
+   *  to unlock the acting vampire and have the slave enter combat with the
+   *  blocking minion instead" (p. 41). Asked before the block's combat
+   *  begins; "fight" is always an answer, so the frame never strands.
+   *  docs/hand-play-design.md §9.7 */
+  private offerSlaveSwap(af: ActionFrame, blocker: MinionId, blockerSeat: SeatId): boolean {
+    const actor = findMinion(this.state, af.acting);
+    if (!actor || this.slavesFor(actor).length === 0) return false;
+    this.state.frames.push({
+      kind: "choice",
+      seat: actor.controller,
+      cardName: "Slave",
+      cardId: actor.id,
+      key: SLAVE_SWAP,
+      params: { blocker, blockerSeat, action: af.actionId },
+      optional: false,
+    });
+    return true;
+  }
+
+  /**
+   * Who burned a Red List minion "in combat or as a directed action"
+   * (p. 41), from the live frames: the other combatant, else the actor of
+   * a directed action aimed at it. Diablerie names its diablerist itself
+   * (`commitDiablerie`). Only a VAMPIRE earns a trophy.
+   */
+  private redListBurner(victim: MinionId): MinionState | null {
+    const cf = this.state.frames.find((f) => f.kind === "combat");
+    let by: MinionState | null = null;
+    if (cf?.kind === "combat" && (cf.acting === victim || cf.opposing === victim)) {
+      by = findMinion(this.state, cf.acting === victim ? cf.opposing : cf.acting);
     } else {
+      const af = [...this.state.frames].reverse().find((f) => f.kind === "action");
+      if (af?.kind === "action" && af.directed && af.targetMinion === victim) {
+        by = findMinion(this.state, af.acting);
+      }
+    }
+    return by && by.kind === "vampire" && by.id !== victim ? by : null;
+  }
+
+  /** Room for one more copy of this trophy on `bearer` ("A vampire may
+   *  have no more than two Trophy: Libraries"). */
+  private trophyFits(name: string, bearer: MinionState): boolean {
+    const max = this.registry[name]?.trophy?.().maxPerVampire;
+    return max === undefined || bearer.attached.filter((p) => p.card.name === name).length < max;
+  }
+
+  /** The trophies the burner's controller may search out (p. 41: "their
+   *  library, ash heap, and/or hand"), one per name per zone. */
+  private trophyFinds(burner: MinionState): Array<{ card: CardInstance; zone: "library" | "ashHeap" | "hand" }> {
+    const seat = getSeat(this.state, burner.controller);
+    const out: Array<{ card: CardInstance; zone: "library" | "ashHeap" | "hand" }> = [];
+    const seen = new Set<string>();
+    const zones: Array<["library" | "ashHeap" | "hand", CardInstance[]]> = [
+      ["library", seat.library],
+      ["ashHeap", seat.ashHeap ?? []],
+      ["hand", seat.hand],
+    ];
+    for (const [zone, pile] of zones) {
+      for (const card of pile) {
+        if (!this.registry[card.name]?.trophy || seen.has(`${zone}:${card.name}`)) continue;
+        if (!this.trophyFits(card.name, burner)) continue;
+        seen.add(`${zone}:${card.name}`);
+        out.push({ card, zone });
+      }
+    }
+    return out;
+  }
+
+  /**
+   * The Red List award (p. 41): "their controller may search their library,
+   * ash heap, and/or hand for a master trophy card to put on that vampire
+   * … Other trophies in play that have not been awarded yet may be moved to
+   * this vampire as well, as the controller of each trophy wishes. This is
+   * done before the blood hunt referendum is called, if any." So `hunt`, the
+   * diablerist owed a blood hunt, is carried through the questions and the
+   * hunt pushed after the last one. Every question has a "none" answer, so
+   * the chain always reaches its end.
+   */
+  private startTrophyAward(burner: MinionState, hunt: MinionId | null, diablerie = false): void {
+    if (this.trophyFinds(burner).length > 0) {
+      this.raiseChoice({
+        seat: burner.controller,
+        cardName: "Red List",
+        cardId: burner.id,
+        key: TROPHY_AWARD,
+        params: { hunt: hunt ?? "", diablerie: diablerie ? "1" : "" },
+      });
+      return;
+    }
+    this.nextTrophyMove(burner.id, hunt, [], diablerie);
+  }
+
+  private nextTrophyMove(burner: MinionId, hunt: MinionId | null, asked: CardInstanceId[], diablerie = false): void {
+    const b = findMinion(this.state, burner);
+    if (b) {
+      for (const s of this.state.seats) {
+        if (s.ousted) continue;
+        for (const p of s.permanents) {
+          if (!p.tags.includes(TROPHY_TAG) || p.tags.includes(TROPHY_AWARDED_TAG)) continue;
+          if (asked.includes(p.card.id) || !this.trophyFits(p.card.name, b)) continue;
+          this.raiseChoice({
+            seat: p.controller ?? s.id,
+            cardName: "Red List",
+            cardId: b.id,
+            key: TROPHY_MOVE,
+            params: { hunt: hunt ?? "", diablerie: diablerie ? "1" : "", trophy: p.card.id, asked: [...asked, p.card.id].join(",") },
+          });
+          return;
+        }
+      }
+    }
+    if (hunt && findMinion(this.state, hunt)) this.pushBloodHunt(hunt);
+    // A Trophy: Diablerie received in this diablerie protected the vampire
+    // in that blood hunt — by barring it — "then burned at the end of that
+    // action" [LSJ 20050222]. The award's questions are asked once the
+    // action frame is gone, so its end has already passed by now.
+    if (diablerie) this.burnDiablerieTrophies([burner]);
+  }
+
+  /** "When this card is moved to a vampire …" (Trophy: Chosen). */
+  private notifyTrophyAwarded(cardId: CardInstanceId, bearer: MinionId): void {
+    const found = this.allEntries().find((e) => e.entry.card.id === cardId);
+    if (found) this.registry[found.entry.card.name]?.onTrophyAwarded?.(found.entry, bearer, this);
+  }
+
+  /** "…burn this card at the end of the action" (Trophy: Diablerie), for
+   *  every copy on a vampire that diablerized [LSJ 20050222]. */
+  private burnDiablerieTrophies(diablerists: MinionId[]): void {
+    for (const id of diablerists) {
+      const m = findMinion(this.state, id);
+      for (const p of [...(m?.attached ?? [])]) {
+        if (p.statics.burnAfterDiablerie && this.findEntry(p.card.id)) this.burnPermanent(p.card.id);
+      }
+    }
+  }
+
+  /** Put a trophy found in a zone on the vampire, awarded (p. 9). */
+  /** "If this card would be moved to a non-sterile vampire, that vampire's
+   *  controller takes control of it instead, and it becomes a non-unique
+   *  vampire of the same clan and sect as that vampire with 2 capacity …
+   *  Move 2 blood from the blood bank to this new vampire" (Trophy:
+   *  Progeny). The token vampires' machinery, the card riding as its own
+   *  self-attached entry. Returns the Discipline search for the caller to
+   *  raise LAST, so it is asked before the award chain goes on (choice
+   *  frames are a stack). Null when the card is moved as normal: no such
+   *  clause, or a sterile vampire. docs/hand-play-design.md §9.7 */
+  private trophyBecomesVampire(
+    card: CardInstance,
+    bearer: MinionState,
+    owner: SeatId,
+    fromPermanent: boolean,
+  ): Parameters<VtesEngine["raiseChoice"]>[0] | null {
+    const becomes = this.registry[card.name]?.trophy?.()?.becomesVampire;
+    if (!becomes || bearer.sterile === true) return null;
+    const seat = bearer.controller;
+    this.emit({
+      type: "VampireTokenEnteredPlay",
+      seat,
+      minion: card.id,
+      cardId: card.id,
+      name: card.name,
+      capacity: becomes.capacity,
+      clan: bearer.clan,
+      sect: bearer.sect,
+      ...(owner !== seat ? { owner } : {}),
+      ...(fromPermanent ? { fromPermanent: true as const } : {}),
+    });
+    this.emit({
+      type: "PermanentEnteredPlay",
+      seat,
+      cardId: card.id,
+      name: card.name,
+      attachedTo: card.id,
+      statics: {},
+      tags: ["vampire"],
+      ...(owner !== seat ? { owner } : {}),
+    });
+    this.notifyEnterPlay(card.id);
+    if (becomes.blood > 0) this.emit({ type: "BloodGained", minion: card.id, amount: becomes.blood });
+    return { seat, cardName: card.name, cardId: card.id, key: "searchDiscipline", params: { minion: card.id }, optional: false };
+  }
+
+  private awardTrophyFromZone(
+    burner: MinionState,
+    card: CardInstance,
+    zone: "library" | "ashHeap" | "hand",
+  ): Parameters<VtesEngine["raiseChoice"]>[0] | null {
+    const t = this.registry[card.name]?.trophy?.();
+    if (!t) return null;
+    const seat = burner.controller;
+    this.emit({ type: "CardLeftZone", seat, cardId: card.id, name: card.name, zone });
+    const search = this.trophyBecomesVampire(card, burner, seat, false);
+    if (search) {
+      if (zone === "library") this.shuffleLibrary(seat);
+      if (zone === "hand") this.drawUpToHandSize(seat);
+      return search;
+    }
+    this.putPermanentInPlay({
+      card,
+      seat,
+      attachTo: burner.id,
+      statics: t.statics,
+      tags: t.tags,
+      ...(t.counters !== undefined ? { counters: t.counters } : {}),
+      ...(t.costSource !== undefined ? { costSource: t.costSource } : {}),
+    });
+    this.notifyTrophyAwarded(card.id, burner.id);
+    // "…and then reshuffle their library or draw back up to her hand size
+    // as necessary" (p. 41).
+    if (zone === "library") this.shuffleLibrary(seat);
+    if (zone === "hand") this.drawUpToHandSize(seat);
+    return null;
+  }
+
+  /** An ordinary failed block attempt (p. 25, p. 27 B.4). */
+  private failOrdinaryBlock(af: ActionFrame, ba: BlockAttemptFrame): void {
+    {
       // A failed attempt does not lock the blocker; back to state A; the
       // same Methuselah may attempt again with ANOTHER minion (p. 25,
       // p. 27 B.4).
@@ -11403,7 +11724,79 @@ export class VtesEngine implements EngineOps {
     }
   }
 
+  /** True on a throwaway copy that `announcesBarredDirected` drives: the
+   *  copy answers unfiltered, and the caller does the recursion. */
+  private speculating = false;
+
+  /**
+   * "A slave cannot perform a directed action if their controller does not
+   * control a ready member of the specified clan" (p. 41).
+   *
+   * Whether an option announces a DIRECTED action is decided at
+   * announcement, from parameters each of three announcing paths reads its
+   * own way (a bleed, a seat target, a rush whose target belongs to
+   * someone else). Re-deriving that here would be a second copy of the
+   * rule, and one question asked in two places drifts. So each candidate
+   * is TRIED on a copy of the engine (state is serializable, the RNG
+   * seeded) and dropped if the copy announces a directed action by a
+   * barred slave. A pre-play question that comes first is followed: the
+   * option stays if any answer leads somewhere legal.
+   *
+   * Asked only before an action is announced, on the turn seat's minion
+   * phase, when it controls a slave that could act and is barred, so a
+   * table with no slave pays nothing. docs/hand-play-design.md §9.7
+   */
+  private withoutBarredSlaveActions(seat: SeatId, options: LegalOption[]): LegalOption[] {
+    if (this.speculating) return options;
+    const tf = this.state.frames[0];
+    if (tf?.kind !== "turn" || tf.phase !== "minion" || tf.seat !== seat) return options;
+    if (this.state.frames.some((f) => f.kind === "action")) return options;
+    const barred = new Set(
+      getSeat(this.state, seat)
+        .minions.filter((m) => canAct(m) && slaveBarred(this.state, m))
+        .map((m) => m.id),
+    );
+    if (barred.size === 0) return options;
+    return this.keepOptions(
+      options,
+      (o) => {
+        if (o.kind === "pass" || o.kind === "endMinionPhase") return true;
+        // An option naming its acting minion names a free one: nothing to try.
+        const actor =
+          o.kind === "takeAction" || o.kind === "useEntryAction" || o.kind === "playCard" ? o.minion : null;
+        if (actor !== null && !barred.has(actor)) return true;
+        return !this.announcesBarredDirected(o.id, seat, 0);
+      },
+      { code: "barred", detail: "a slave with no ready member of its clan" },
+    );
+  }
+
+  /** Does choosing this option, on a copy, announce a directed action by a
+   *  barred slave — on every path through the questions it raises first? */
+  private announcesBarredDirected(optionId: string, seat: SeatId, depth: number): boolean {
+    const copy = new VtesEngine(structuredClone(this.state), this.registry);
+    copy.speculating = true;
+    const from = copy.state.eventLog.length;
+    try {
+      copy.choose(optionId);
+    } catch {
+      return false;
+    }
+    for (const ev of copy.state.eventLog.slice(from)) {
+      if (ev.type !== "ActionAnnounced") continue;
+      const m = findMinion(copy.state, ev.acting);
+      return ev.directed && m !== null && slaveBarred(copy.state, m);
+    }
+    // No action yet: a question the same seat answers first (a pre-play
+    // pick). Follow it a few levels; past that, keep the option.
+    if (depth >= 3 || copy.state.frames[copy.state.frames.length - 1]?.kind !== "choice") return false;
+    const next = copy.decision();
+    if (!next || next.seat !== seat || next.options.length === 0) return false;
+    return next.options.every((o) => copy.announcesBarredDirected(o.id, seat, depth + 1));
+  }
+
   private dp(seat: SeatId, window: WindowId, options: LegalOption[]): DecisionPoint {
+    options = this.withoutBarredSlaveActions(seat, options);
     const dp: DecisionPoint = { seq: this.state.decisionSeq, seat, window, options };
     const sink = this.refusals;
     if (!sink) return dp;
@@ -11512,6 +11905,7 @@ export class VtesEngine implements EngineOps {
           ...(tf.masterActionsLeft > 0
             ? this.handlerOptions(tf.seat, "turn.master")
             : []),
+          ...(tf.masterActionsLeft > 0 ? this.redListMarkOptions(tf) : []),
           ...this.abilityOptionsFor(tf.seat, "turn.master"),
         ]);
       case "minion":
@@ -11572,6 +11966,27 @@ export class VtesEngine implements EngineOps {
         return this.dp(tf.seat, "turn.discard", options);
       }
     }
+  }
+
+  /**
+   * "Any Methuselah may use a master phase action to mark a Red List minion
+   * for the current turn. Any ready vampire they control may enter combat
+   * with a marked Red List minion" (p. 41). Only another Methuselah's
+   * minion is offered: the combat is a Ⓓ action, which cannot be directed
+   * at your own minion, so marking your own spends a master phase action
+   * on nothing (docs/futile-options-design.md). The action itself rides on
+   * the Red List minion's own card (`rushGrant.whileMarked`).
+   */
+  private redListMarkOptions(tf: TurnFrame): LegalOption[] {
+    const out: LegalOption[] = [];
+    for (const s of this.state.seats) {
+      if (s.ousted || s.id === tf.seat) continue;
+      for (const m of s.minions) {
+        if (!isRedList(m) || tf.redListMarked?.includes(m.id)) continue;
+        out.push({ id: `redlist:mark:${m.id}`, kind: "markRedList", label: `Mark ${m.name} (Red List)`, minion: m.id });
+      }
+    }
+    return out;
   }
 
   /** In-play activated/phase abilities available to `seat` right now.
@@ -12746,6 +13161,11 @@ export class VtesEngine implements EngineOps {
         for (const p of getSeat(this.state, tf.seat).permanents) {
           bonus += p.statics.transfers ?? 0;
         }
+        // "If Ingrid is ready at the start of your influence phase, you get
+        // +2 transfers": this IS that start (§9.7 group 4).
+        for (const m of getSeat(this.state, tf.seat).minions) {
+          bonus += conditionalStaticNoAction(this.state, m, "transfers");
+        }
         tf.transfersLeft = Math.min(tf.turnNumber, 4) + bonus;
         // "During your influence phase, …" (Frontal Assault) — every card
         // in play sees the phase begin (docs/granted-rush-design.md §6).
@@ -12987,6 +13407,12 @@ export class VtesEngine implements EngineOps {
         // a repeatable grant may be burned again on the blocker's next turn
         // in the cycle.
         cycleRewind(top.cycle);
+        return;
+      }
+      case "markRedList": {
+        const tf = top as TurnFrame;
+        tf.masterActionsLeft -= 1;
+        this.emit({ type: "RedListMarked", seat: tf.seat, minion: option.minion });
         return;
       }
       case "burnForUnlock": {
@@ -14818,6 +15244,65 @@ export class VtesEngine implements EngineOps {
         },
       ];
     }
+    if (frame.key === TROPHY_AWARD) {
+      const b = findMinion(this.state, frame.cardId);
+      const zoneName = { library: "library", ashHeap: "ash heap", hand: "hand" } as const;
+      return [
+        ...(b ? this.trophyFinds(b) : []).map(({ card, zone }) => ({
+          id: `choice:${frame.cardName}:${frame.cardId}:${TROPHY_AWARD}:${card.id}`,
+          kind: "answerChoice" as const,
+          label: `Put ${card.name} (from your ${zoneName[zone]}) on ${b!.name}`,
+          params: { card: card.id, zone },
+        })),
+        {
+          id: `choice:${frame.cardName}:${frame.cardId}:${TROPHY_AWARD}:none`,
+          kind: "answerChoice" as const,
+          label: "Take no trophy",
+          params: { card: "" },
+        },
+      ];
+    }
+    if (frame.key === TROPHY_MOVE) {
+      const b = findMinion(this.state, frame.cardId);
+      const t = this.allEntries().find((e) => e.entry.card.id === frame.params["trophy"]);
+      return [
+        ...(b && t
+          ? [
+              {
+                id: `choice:${frame.cardName}:${frame.cardId}:${TROPHY_MOVE}:move`,
+                kind: "answerChoice" as const,
+                label: `Move ${t.entry.card.name} to ${b.name}`,
+                params: { move: "1" },
+              },
+            ]
+          : []),
+        {
+          id: `choice:${frame.cardName}:${frame.cardId}:${TROPHY_MOVE}:keep`,
+          kind: "answerChoice" as const,
+          label: "Keep it unawarded",
+          params: { move: "" },
+        },
+      ];
+    }
+    if (frame.key === SLAVE_SWAP) {
+      const actor = findMinion(this.state, frame.cardId);
+      const blocker = findMinion(this.state, frame.params["blocker"] ?? "");
+      const slaves = actor && blocker ? this.slavesFor(actor) : [];
+      return [
+        ...slaves.map((s) => ({
+          id: `choice:${frame.cardName}:${frame.cardId}:${SLAVE_SWAP}:${s.id}`,
+          kind: "answerChoice" as const,
+          label: `${s.name}: lock to fight ${blocker!.name} in ${actor!.name}'s place`,
+          params: { slave: s.id },
+        })),
+        {
+          id: `choice:${frame.cardName}:${frame.cardId}:${SLAVE_SWAP}:fight`,
+          kind: "answerChoice" as const,
+          label: `${actor?.name ?? "The acting minion"} fights the blocker`,
+          params: { slave: "" },
+        },
+      ];
+    }
     if (frame.key === HAND_SIZE_DOWN) {
       return getSeat(this.state, frame.seat).hand.map((c) => ({
         id: `choice:${frame.cardName}:${frame.cardId}:${HAND_SIZE_DOWN}:${c.id}`,
@@ -15007,6 +15492,70 @@ export class VtesEngine implements EngineOps {
         return;
       }
       if (!blocker.locked) this.emit({ type: "MinionLocked", minion });
+      return;
+    }
+    if (frame.key === TROPHY_AWARD || frame.key === TROPHY_MOVE) {
+      const hunt = frame.params["hunt"] || null;
+      const b = findMinion(this.state, frame.cardId);
+      if (frame.key === TROPHY_AWARD) {
+        const seat = b ? getSeat(this.state, b.controller) : null;
+        const zone = option.params["zone"] as "library" | "ashHeap" | "hand" | undefined;
+        const pile = !seat || !zone ? [] : zone === "hand" ? seat.hand : zone === "library" ? seat.library : (seat.ashHeap ?? []);
+        const card = pile.find((c) => c.id === option.params["card"]);
+        const search = b && card && zone ? this.awardTrophyFromZone(b, card, zone) : null;
+        this.nextTrophyMove(frame.cardId, hunt, [], frame.params["diablerie"] === "1");
+        if (search) this.raiseChoice(search);
+        return;
+      }
+      const trophy = frame.params["trophy"] ?? "";
+      // The entry goes in: a trophy that chose a clan or a Discipline as it
+      // entered play (Clan Respect) takes effect with that choice.
+      const held = this.allEntries().find((e) => e.entry.card.id === trophy)?.entry;
+      const t = held ? this.registry[held.card.name]?.trophy?.(held) : undefined;
+      const search =
+        b && held && t && option.params["move"]
+          ? this.trophyBecomesVampire(held.card, b, held.owner ?? held.controller ?? b.controller, true)
+          : null;
+      if (b && t && option.params["move"] && !search) {
+        this.emit({
+          type: "TrophyAwarded",
+          cardId: trophy,
+          to: b.id,
+          controller: b.controller,
+          statics: t.statics,
+          tags: t.tags,
+          ...(t.costSource !== undefined ? { costSource: t.costSource } : {}),
+        });
+        if (t.counters !== undefined) this.addCounters(trophy, t.counters);
+        this.notifyTrophyAwarded(trophy, b.id);
+      }
+      this.nextTrophyMove(frame.cardId, hunt, (frame.params["asked"] ?? "").split(",").filter(Boolean), frame.params["diablerie"] === "1");
+      if (search) this.raiseChoice(search);
+      return;
+    }
+    if (frame.key === SLAVE_SWAP) {
+      const af = this.action();
+      const blocker = frame.params["blocker"] ?? "";
+      const blockerSeat = frame.params["blockerSeat"] ?? "";
+      // Nothing between the question and here moves either side, but a
+      // gone blocker leaves nobody to fight: the action is blocked and over.
+      if (!af || af.actionId !== frame.params["action"] || !findMinion(this.state, blocker)) return;
+      const slave = option.params["slave"] ? findMinion(this.state, option.params["slave"]) : null;
+      if (slave && !slave.locked && isReady(slave)) {
+        // Lock the slave, cancel the combat (it never began), unlock the
+        // acting vampire, and the slave enters combat with the blocker.
+        // The cancelled combat's riders were "the resulting combat"'s, so
+        // the new one begins bare (§9.7 reading, for the owner).
+        this.emit({ type: "MinionLocked", minion: slave.id });
+        if (findMinion(this.state, af.acting)?.locked) {
+          this.emit({ type: "MinionUnlocked", minion: af.acting });
+        }
+        this.pushCombat(slave.id, slave.controller, blocker, blockerSeat, null, true);
+        this.liftBlockLockChoice();
+        return;
+      }
+      if (!findMinion(this.state, af.acting)) return;
+      this.startBlockCombat(af, blocker, blockerSeat);
       return;
     }
     if (frame.key === HAND_SIZE_DOWN) {

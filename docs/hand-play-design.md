@@ -1795,6 +1795,403 @@ Caine and Open Dossier (circles, contracts).
 the timing refusals from 83 cards to 40. What is left is effects, not
 timing: each card above names the tool or window it waits for.
 
+### 9.7 Refused vampires: the rules they wait for (design, December 7, 2026: for owner review)
+
+Step 5 refused four groups of vampires because the engine has no rule
+to apply to them. The owner asked for a plan to build just enough rules
+to admit them, before step 6. Counts were re-derived from
+`handVampireDef` over the catalogue on December 7, 2026. Each count is
+an upper bound, because a vampire admitted past one refusal is still
+read by every other reader and can be refused there.
+
+| Group | Vampires | Rule source |
+|---|---|---|
+| A "1 vote" or "2 votes" title | 41 (39 Independent, 2 Camarilla) | p. 40 |
+| Laibon | 83 | p. 40 |
+| A trait the engine doesn't model | 103 | p. 41 |
+| A clause that loosens a rule | 48 | Card text |
+
+Everything here applies to **hand vampires only**. It opens no crypt
+group and admits no card to the registry; widening still needs the
+owner's say-so.
+
+#### Group 1: vote titles (41)
+
+P. 40: "Some Independent vampires may start with votes, as listed on
+card text. Treat these vampires as if they had titles of their own.
+These titles are not tied to a sect."
+
+- Add one `VampireTitle` value for a printed vote count:
+  `"votes1"` and `"votes2"`. The one vote count in `derived.ts` gives
+  each its number. Any filter that asks "titled" counts it.
+- Not unique, so never contested (p. 18 covers unique titles only).
+- `readCryptClause` reads "1 vote" and "2 votes" and must agree with
+  KRCG's `title` field, as it does for every other title. The two
+  Camarilla vampires take the same value; the rulebook names no
+  Camarilla title they would be.
+
+#### Group 2: Laibon (83)
+
+P. 40: "Only Laibon can hold the laibon titles kholo and magaji. The
+magaji title is not unique and cannot be contested. Clan kholo titles
+can only be held by a vampire of the appropriate clan, and each is
+unique to that clan." Each ready kholo or magaji gives 2 votes.
+
+- Add `"laibon"` to `Sect`. Every `Record<Sect, …>` then fails to
+  compile until it says what a Laibon vampire is, which is the point.
+  String comparisons on sect don't fail, so the build greps for every
+  sect literal and checks each site.
+- Add `"magaji"` and `"kholo"` to `VampireTitle`.
+  `contested-design.md` already records the reading: magaji is never
+  contested, and kholo is contested by clan through `titleContestKey`.
+- Laibon vampires carry legacy Discipline codes (`abo`, `obt`, `dem`,
+  `nec`, `qui`, `vic`). A hand vampire already stores codes as printed,
+  so this needs no new work.
+
+#### Group 3: traits (103)
+
+| Trait | Vampires | Rule (p. 41) | Build |
+|---|---|---|---|
+| Blood cursed | 43 | "cannot commit diablerie" | Drop every `diablerize:` and `diablerize:offer:` option for that vampire. One check, in the diablerie option generator. |
+| Infernal | 18 | Does not unlock as normal. "During its controller's unlock phase, they may burn 1 pool to unlock" it. | One unlock-phase option per infernal minion, through the existing unlock-toll machinery (`unlock-tolls-design.md`, `pay-to-unlock-design.md`). Never automatic: the controller chooses. |
+| Red List | 18 | A master phase action marks a Red List minion for the turn. Any ready vampire may then enter combat with it as a +1 stealth Ⓓ action costing 1 blood, once per vampire each turn. A vampire that burns any Red List minion in combat or by a directed action (diablerie included) lets its controller search library, ash heap or hand for a master trophy card and put it on that vampire, before any blood hunt referendum. | The largest piece. See question 2. |
+| Seraph | 8 | Not in the rulebook. Printed beside "Black Hand." on Sabbat vampires; 13 library cards ask for it. | A `seraph` tag beside `blackHand`. |
+| Circle (Budapest, Kiev) | 10 | "Each Blood Brother is identified with a particular circle. A vampire without a circle designation is their own circle." | A `circle` field on the def. No built card reads it; it lets the circle cards §9.6 still refuses be read later. |
+| Tremere slave | 6 | Can't perform a directed action unless its controller controls a ready Tremere. When a Tremere of the same controller is blocked, the controller may lock the slave to cancel the combat, unlock the acting vampire, and have the slave enter combat with the blocker instead. | The directed-action bar goes in the option generator. The swap is a new choice after a block succeeds, before combat starts. It also unblocks Unleash the Hounds, which §9.6 refuses for slave Gargoyles. |
+
+#### Group 4: clauses that loosen a rule (48)
+
+Answer 5 still holds: a loosening is admitted only when the engine
+enforces it through the rule built cards use.
+
+| Family | Vampires | Build |
+|---|---|---|
+| Plays cards requiring a clan "as if" a member | 9 (Abraham, Gem, Lady Scarlett, Lisandro, Philip, Tatiana, Victor, and two "may play cards that require Sanguinus") | A clan grant in `asThoughGrants` (wave 128's one "plays as though" predicate), read by `meetsRequirements`. "You and X" also covers the Methuselah's own master cards. |
+| Hand size, other shapes | 16 | Counts (per location, resource, research counter, ready vampire), every Methuselah ±1, and "while in combat" extend the `conditional` static. Grants that last until a later phase (after a bleed or a passed referendum, by an action, a master phase action or a lock: Benjamin, Edward, Fotini, Juliet, Nitidas, Shahid) go through `temporary-hand-size-design.md`'s machinery. |
+| Extra transfers | 3 (Ingrid, Len, Tarbaby) | "If ready at the start of your influence phase, +N transfers", through the existing transfer count. |
+| Does not lock | 3 (Justine, Marlena, and one "she" for blocking an ally or a capacity 4+ vampire) | The paid-replacement hook in `lockBlockerForBlocking`, and the recruit-ally lock. |
+| Reader false positive | 2 | "Draw back up to your hand size afterward." isn't a loosening. Add it to `NOT_LOOSENING`; each vampire is then judged on its other text. |
+| One-offs | About 15 (Anneke, Dan, Darius, Isanwayen, Jest, Louhi, Sarrasine, Sascha, The Capuchin, Tho, Tomaine, Unmada, Vestgeir, and a Giovanni who reacts to another Giovanni's action) | Each is a bespoke ability, the same work as building the vampire. **Left refused**; they belong in the card-wave session. |
+
+#### Build order
+
+Cheapest per vampire first. Each version runs the four gates and
+re-derives the admitted count.
+
+1. **0.12.47:** vote titles and Laibon (groups 1 and 2). Both are the
+   title and sect model.
+2. **0.12.48:** Blood cursed, Infernal, Seraph and circles.
+3. **0.12.49:** Tremere slave.
+4. **0.12.50:** loosening families, as-though clan through does-not-lock,
+   and the `NOT_LOOSENING` fix.
+5. **0.12.51:** Red List, if question 2 is answered (a) or (b).
+
+Then step 6, as the owner set on December 7, 2026.
+
+Tests, per version: a positive and a negative for each rule (a Blood
+cursed vampire is offered no diablerie and a plain one is; an infernal
+vampire stays locked until paid and unlocks when paid; a slave gets no
+directed action without a ready Tremere and gets one with). Plus the
+hand-play fuzz with the new vampires dealt.
+
+#### Owner questions
+
+1. **Infernal's 1 pool.** Is it a cost under the December 5 ruling, so
+   a Methuselah on 1 pool may pay it and be ousted (p. 44)? Recommended:
+   yes. It's a payment the controller chooses, the same shape as a card
+   cost.
+2. **Red List trophies.** The 13 trophy cards are legacy masters and
+   none is built. Options:
+   - (a) Build the mark, the action and the trophy search. A trophy is
+     a hand card on an Any card table, so the search offers trophy
+     cards and the player plays the trophy's effect by hand.
+     Recommended.
+   - (b) Build the trophy cards as well. This is card-wave work and
+     much larger.
+   - (c) Leave Red List refused (18 vampires).
+3. **Laibon on hand tables only.** Admitting Laibon hand vampires opens
+   no Laibon clan for Whole cards only tables. Is that what you want?
+   Recommended: yes. Opening a clan stays a separate decision.
+
+**Owner answers (December 7, 2026):** 1, yes: Infernal's 1 pool is a
+cost, and paying the last pool ousts. 2, **(b)**: build the mark, the
+action, the trophy search **and all 13 trophy cards**. 3, yes: Laibon
+is admitted on Any card tables only. §9.7 is approved as planned.
+
+#### BUILT 0.12.47: vote titles and Laibon
+
+- `VampireTitle` gains `votes1`, `votes2`, `magaji` and `kholo`;
+  `TITLE_VOTES` gives 1, 2, 2 and 2. `TITLE_SECT` is now
+  `Record<VampireTitle, Sect | null>`: a vote title maps to null (p. 40,
+  "not tied to a sect"), so the two readers that turn a required title
+  into a required sect (`compile.ts`, `build-catalog.mts`) drop the null.
+- `Sect` gains `"laibon"`. No `Record<Sect, …>` exists, so nothing
+  failed to compile; every sect comparison in `src/` was read, and each
+  is a match ("is X") or a "non-X" test, both right for a Laibon.
+- `titleContestKey` keys a kholo by clan. Magaji and the vote titles
+  fall to the default, never contested.
+- `readCryptClause` reads both printed vote shapes off the front of the
+  ability: "Independent. 2 votes (titled): …" and "Xaviar has 2 votes
+  (titled). …". No registry vampire prints either, so no built vampire
+  changes. KRCG's crypt has no kholo; `kholo` is there for the library
+  cards that name one.
+- `handVampireDef` drops both refusals. Library hand cards may now
+  require Laibon or a magaji (Belonging Grants Protection is admitted).
+- The table's title badge says "1 vote", "2 votes" and "Inner Circle"
+  instead of the engine's value.
+- Dealt now: 72 of 83 Laibon and 24 of 41 vote-titled vampires; the
+  rest are refused by later groups or by their own abilities.
+
+#### BUILT 0.12.48: Blood cursed, Infernal, Seraph and circles
+
+- `HandVampireDef` gains `bloodCursed`, `infernal`, `seraph` and
+  `circle`. The reader takes each as a trait sentence, and "Seraph:" or
+  "Black Hand:" as a prefix to the ability ("Black Hand. Seraph:
+  Elimelech strikes with first strike.").
+- Blood cursed is the `cannotDiablerize` static every diablerie option
+  already asks. Infernal is Detection's pair: `bearerDoesNotUnlock`, and
+  `payToUnlock`, which gains `pool` (paid from the controller's pool; the
+  last pool may be paid, answer 1) and `evenInTorpor` (p. 40 prints no
+  "ready", so a torpid infernal minion stays locked until paid for).
+- Seraph and infernal are also tags on the crypt entry. `handCardDef`
+  reads "Requires a (ready) Seraph" and "Requires an infernal vampire"
+  into `HandCardDef.requiresTag`, enforced through `requiresAttachedTag`.
+  The engine's tag list is "any of", so a card that needs two trait tags
+  (Black Hand and Seraph) is refused. No such library card is admitted
+  yet: each also stays in play or has an unread timing, so they wait for
+  step 6.
+- **Found:** Knotted Cord ("force a younger vampire to abstain") would
+  have been admitted the moment its requirement was readable, with no
+  tool to make anyone abstain. "Abstain" joins `NO_TOOL`.
+- No built vampire prints any of these traits, so no built card changes.
+- Dealt now: 1,184 of the 1,449 unbuilt vampires.
+
+#### BUILT 0.12.49: Tremere slave
+
+- `HandVampireDef.slaveOf` ("Tremere slave." or "Tremere slave: …"),
+  carried as a `slave:<clan>` tag. `slaveClanOf` and `slaveBarred` in
+  `derived.ts` are the one reading: barred while its controller controls
+  no ready member of the clan, derived on every read.
+- **The directed-action bar.** Whether an option announces a directed
+  action is decided at announcement, by three paths that each read their
+  own parameters. A second copy of that rule at enumeration would drift,
+  so `withoutBarredSlaveActions` (in `dp`) tries each candidate on a copy
+  of the engine and drops it if the copy announces a directed action by a
+  barred slave. A pre-play question is followed up to three levels: the
+  option stays if any answer leads somewhere legal. It runs only before
+  an action is announced, in the turn seat's minion phase, when a slave
+  that could act is barred, so a table with no slave pays nothing. A hand
+  card it drops entirely gets the reason "a slave with no ready member of
+  its clan".
+- **The swap.** `resolveBlockAttempt`'s success path now ends in
+  `startBlockCombat`, and the ordinary failure in `failOrdinaryBlock`. Before
+  the combat begins, `offerSlaveSwap` asks the actor's controller
+  (engine-owned key `slaveSwap`): one answer per ready, unlocked slave of
+  the actor's clan, plus "fight", so the frame never strands. A swap locks
+  the slave, unlocks the actor and begins the slave's combat with the
+  blocker.
+- **Reading, for the owner:** the swapped combat begins bare. The
+  cancelled combat was "the resulting combat" that block riders (Spirit's
+  Touch, Beast Meld) name, so neither side's riders carry over. The
+  rulebook doesn't say; it's one call in `applyChoiceFor` to change.
+- **Not unblocked after all:** Unleash the Hounds. Its superior line is
+  "Only usable by a unique slave Gargoyle", a requirement on one mode,
+  which the timing reader can't hold yet.
+- Dealt now: 1,190 of the 1,449 unbuilt vampires (all 6 slaves).
+
+#### BUILT 0.12.50: loosening families
+
+Each family is read into the def and enforced through a static that
+built cards already use, per owner answer 5.
+
+- **+N transfers** if ready at the start of the influence phase
+  (Ingrid Rossler, Len, Tarbaby Jack): a `transfers` conditional static,
+  summed in the influence phase through `conditionalStaticNoAction`.
+- **Does not lock for blocking** a vampire of capacity N or less, or an
+  ally (Justine): `noLockForBlocking`, extended with
+  `vampireCapacityAtMost` and `allies`, read by
+  `lockBlockerForBlocking`.
+- **Plays cards as though of a clan or title** (Abraham Mellon, Gem
+  Ghastly, Lady Scarlett, Lisandro, Philip, Tatiana, Karl Schrekt):
+  `playsAsClan` and `playsAsTitle`, read through `meetsClanAsThough`
+  and `meetsTitleAsThough` by the requirement gate. "You and" sets
+  `controllerToo`, which the master's controller gate also reads.
+- **Hand-size auras**: each Methuselah (Aristotle de Laurent, Jan
+  Pieterzoon), your prey (Angra Mainyu), per location, and while in
+  combat (Henri Lavenant). `handSizeAura`, read by `handSizeOf`.
+- **Not a loosening:** "draw up to your hand size afterward" is p. 7.
+- **Still refused, and why:**
+  - Victor Gerard: "as if a Camarilla vampire" is a sect, and no sect
+    gate reads an as-though.
+  - Marlena: a per-turn cap on recruit actions has no counter.
+  - Servius Marius Pustula: X counts controlled vampires; no aura has a
+    count.
+  - Temporary grants until end of turn or action (Benjamin, Edward,
+    Juliet, Luc, Nitidas, Shahid, Sascha, Thucimia, Babalawo): no tool
+    grants a lasting effect for a window.
+  - Research counters (Kanimana, Nahir), master-phase actions, and the
+    one-offs (Beckett, Tomaine, Nana, Unmada, Vlad, Phagian).
+  - Durga Syn steals equipment; Guillaume recruits.
+- Dealt now: 1,208 of the 1,449 unbuilt vampires; 73 of 83 Laibon and 31
+  of 41 vote-titled.
+
+#### BUILT 0.12.51: the Red List and the trophy type
+
+The rules of p. 9 and p. 41, and the reader. The 13 trophy cards follow
+in 0.12.52 and 0.12.53.
+
+- **Red List** is a `redList` tag on the minion's own card, read by
+  `isRedList`. The reader takes "Red List." and the "Red List:" prefix.
+- **The mark** is a built-in master phase option,
+  `redlist:mark:<minion>`. It spends a master phase action and records the
+  minion on the turn frame's `redListMarked`. Only the turn's Methuselah
+  has a master phase, so every mark there is theirs.
+- **The action** rides on the Red List minion's own card, as a
+  `rushGrant` with two new gates: `whileMarked` and
+  `oncePerTurnPerVampire`. It's a +1 stealth Ⓓ action that costs 1
+  blood, by a ready vampire of the acting Methuselah. The once-per-turn
+  limit is kept per vampire on the turn frame (`redListActed`) and spent
+  at announcement, because it holds across every Red List minion.
+- **The award.** `burnMinion` reads the burner from the live frames: the
+  other combatant, else the actor of a directed action aimed at the
+  minion. Only a vampire earns a trophy. The burner's controller is asked
+  for one trophy from their library, ash heap or hand. Then each
+  Methuselah with an unawarded trophy in play is asked whether to move it.
+  Every question has a "none" answer, so the chain always ends.
+- **Diablerie.** Step 5 (p. 34) is built. After a Red List victim, the
+  award carries the blood hunt and pushes it after the last question, so
+  a trophy received then is on the diablerist when the hunt is called
+  (Trophy: Diablerie, [LSJ 20050222]).
+- **The trophy type.** `CardSpec.trophy`: played by a master phase
+  action, a trophy enters play with only its `trophy` tag and no
+  effect. The award gives it its statics and the `trophyAwarded` tag,
+  through `PermanentEnteredPlay` from a zone or the new `TrophyAwarded`
+  event for one in play. `maxPerVampire` keeps "no more than two Trophy:
+  Libraries" at the award.
+- **Readings, for the owner:**
+  - Only another Methuselah's minion is offered to mark. The action is
+    Ⓓ, so marking your own spends a master phase action on nothing.
+  - The action needs a READY target: "vampires in torpor cannot enter
+    combat" (p. 24).
+  - "Draw back up to her hand size" after a trophy taken from hand draws
+    to the full hand size, as the words say.
+- Dealt now: 1,222 of the 1,449 unbuilt vampires (14 more Red List).
+  Still refused among the Red List vampires, each for another clause:
+  Alexis Sorokin and Valerius (steal), Angelo and Mata Hari (plays as a
+  sect or circle), Enkidu (an enter-combat action by hand), Lorenzo and
+  Petaniqua (G4 ADV) (put into play), Lord Fianna (allies cannot block
+  him, which the reader doesn't map yet).
+
+#### BUILT 0.12.52: the seven static trophies
+
+Each through a static a built card already uses:
+
+| Trophy | Effect, as built |
+|---|---|
+| Revered | `bleed: 2`; one per vampire |
+| Library | a `conditional` hand size of +2, no condition; two per vampire |
+| Safe Passage | `untargetableByOthersWhileReady`, a new "while ready" form of `untargetableByOthers` read in the same place |
+| Domain | `intercept: 1`, and `payToUnlock` with `andBlock` and the new `oncePerAction` latch |
+| Hunting Ground | `huntingGround` with the new `bearerOnly`: the bearer, ready or not |
+| Clan Respect | asks a clan on entering play; `cannotBeBlockedBy.clans` |
+| Discipline | asks a Discipline on entering play; `disciplineGrant` at superior |
+
+- Every clan and every Discipline is offered, as Infernal Pact's ruling
+  has it. The answer is kept on the entry, so an unawarded trophy moved
+  later takes effect with it (`trophy(entry)`).
+- An unawarded trophy keeps its printed tags: Trophy: Hunting Ground "is a
+  non-derivative hunting ground … even if not active yet" [ANK 20170430],
+  so Poacher's Hunting Ground now counts it, and counts trophies on
+  vampires too.
+- **Engine defect found:** `payToUnlock.andBlock` never asked whether the
+  vampire may block the action. Eternal Vigilance was offered on its own
+  controller's actions, past the prey and predator limits, and after the
+  seat had declined. It now asks what Guard Duty asks: state A, an
+  eligible seat that hasn't declined, and `mayAttemptBlock` [ANK
+  20180623] [LSJ 20010714-2].
+- **Readings, for the owner:**
+  - Trophy: Hunting Ground prints "gains", not "can gain". It's offered
+    as the other hunting grounds are, once per turn, because "only one
+    hunting ground card each turn" leaves the controller the choice of
+    which.
+  - Trophy: Domain's ruling that it "can be used by a vampire who is
+    already attempting to block" [ANK 20181122-2] isn't built: a vampire
+    already attempting is unlocked, so there's nothing to buy.
+- **Inert on Whole cards only tables.** With no Red List minion in the
+  registry, a trophy there can only be played unawarded. It's live on
+  Any card tables, where Red List hand vampires are dealt. Admitted on the
+  owner's answer (b).
+
+#### BUILT 0.12.53: four trophies with their own mechanics
+
+- **Trophy: Diablerie.** +2 stealth on a diablerie action, as a
+  conditional static on `actionKinds: ["diablerize"]`. It bars the blood
+  hunt (`noBloodHunt`) and burns at the end of the action
+  (`burnAfterDiablerie`) [LSJ 20050222]:
+  - If it was already on the diablerist, it burns when the action ends.
+    `ActionFrame.diablerists` records who diablerized.
+  - If it was awarded during the diablerie, it bars that hunt and burns
+    when the award chain ends.
+- **Trophy: No Questions.** Enters with 2 counters. As an action is
+  announced, burn a counter to make the action unblockable. The card
+  burns with its last counter. This uses `announceUnblockable` with the
+  new `who: "all"` and `counter: true`.
+- **Trophy: Wealth.** Enters with 5 counters. They pay the bearer's
+  equipment costs in blood or pool, and the card burns when they run out
+  (`costSource`). To make this work, `paymentSplits` now reads the acting
+  vampire's attached cards as well as the seat's permanents.
+- **Trophy: Chosen.** Makes its vampire Black Hand, or a Seraph if the
+  vampire was already Black Hand from another card. When it's awarded,
+  its controller chooses:
+  - Accept: the vampire gains 4 blood, becomes Sabbat and unlocks.
+  - Decline: the card burns.
+
+  The new `onTrophyAwarded` hook asks the question. It fires on every
+  award, from a zone or moved.
+- **One sect change.** `MinionSectChanged` is the engine's first sect
+  change, and so far Trophy: Chosen's alone. The deviation "sect-change
+  is out of scope" still covers every other card.
+- Tested in `tests/cards/trophies.test.ts`. A test in
+  `red-list.test.ts` drives the real award chain into Chosen's question.
+
+#### BUILT 0.12.54: Progeny and Retainers; all 13 trophies are in
+
+- **Trophy: Progeny** becomes a vampire in place of being moved, through
+  the token vampires' machinery (`token-vampire-design.md` §2). This
+  happens on both paths: an award from library, ash heap or hand, and a
+  move of an unawarded trophy.
+  - It's a 2-capacity, non-unique vampire, with the clan and sect of the
+    vampire it would have gone to, and 2 blood from the bank. That
+    vampire's controller takes control of it.
+  - The controller then searches library, ash heap and hand for a
+    Discipline master. This is `searchDiscipline`, the search the token
+    vampires use.
+  - Ownership never moves (p. 16). A moved Progeny keeps its owner, so
+    `VampireTokenEnteredPlay` and `PermanentEnteredPlay` can now carry an
+    `owner` that differs from the controller.
+  - The search is raised after the award chain's next step, so it's
+    asked first (choice frames are a stack), before the blood hunt.
+  - A sterile vampire takes it as an ordinary trophy, with no effect.
+  - "If it would be put into the crypt, it is burned instead" [LSJ
+    20041201-2] needs no code: nothing in the engine puts a vampire into
+    a crypt. Banishment moves it to the uncontrolled region, where it
+    stays a vampire, as [RTR 19990712] rules.
+- **Trophy: Retainers.** In its controller's unlock phase, once per
+  phase, its vampire may search library or hand for a retainer. The
+  vampire employs it and pays the cost.
+  - This reuses Antonio d'Erlette's search, `allyFetchCandidates`, which
+    now also takes `"retainer"`. Requirements apply, and the cost is
+    priced with no action, so action-tied cost cuts don't apply [LSJ
+    20100725] [LSJ 20090115-1].
+  - The library is always shuffled, as on Antonio: the search may look
+    at it.
+  - Not offered while the trophy is unawarded, outside the unlock phase,
+    or on another seat's turn.
+- **Reading, for the owner.** [ANK 20201229] says the retainer is "not
+  played" by the vampire. The engine plays it through `playCardFromHand`,
+  which logs `CardPlayed`, as Antonio does. No built card reacts to that
+  play from the unlock phase, so nothing differs on the table today.
+
 ### The play count
 
 Each browser counts which unbuilt cards were played by hand at its

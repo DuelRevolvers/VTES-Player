@@ -110,9 +110,16 @@ const SECTS: Record<string, Sect> = {
   Sabbat: "sabbat",
   Anarch: "anarch",
   Independent: "independent",
+  Laibon: "laibon",
 };
 
+/** "1 vote (titled):", "The Baron has 2 votes (titled).": a printed vote
+ *  count, which p. 40 treats as a title. Anchored to the ability's start. */
+const PRINTED_VOTES = /^(?:[^.:]*? has )?([12]) votes? \(titled\)[.:]?\s*/;
+
 const TITLES: Record<string, VampireTitle> = {
+  magaji: "magaji",
+  kholo: "kholo",
   primogen: "primogen",
   prince: "prince",
   baron: "baron",
@@ -255,7 +262,16 @@ export function readCryptClause(cardText: string): {
   const hasText = !/^[^.:]*\.\s*$/.test(text);
   // The ability starts after the clause's own ":" or "."; a card with no
   // sect clause is all ability.
-  const ability = !hasText ? null : prefix ? text.slice(prefix[0].length + 1).trim() : text;
+  let ability = !hasText ? null : prefix ? text.slice(prefix[0].length + 1).trim() : text;
+  // "Independent. 2 votes (titled):" and "Xaviar has 2 votes (titled).":
+  // a title of its own, not tied to a sect (p. 40). Read off the front of
+  // the ability, so the rest is the ability alone (docs/hand-play-design.md
+  // §9.7 group 1).
+  const votes = ability === null || title !== null ? null : PRINTED_VOTES.exec(ability);
+  if (votes) {
+    title = votes[1] === "1" ? "votes1" : "votes2";
+    ability = ability!.slice(votes[0].length).trim();
+  }
   return {
     sect,
     title,

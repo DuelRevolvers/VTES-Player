@@ -1372,6 +1372,22 @@ export interface CardHandler {
    *  `CardPlayFrame.keywords` at push, so a card filtering on one never
    *  reads another card's spec. docs/weapon-riders-design.md §5 */
   cardKeywords?(): string[];
+  /** A master trophy (p. 9): what it does once on a vampire. Read by the
+   *  engine's Red List award (`awardTrophy`), which puts it there from a
+   *  library, ash heap or hand, or moves an unawarded one already in play.
+   *  docs/hand-play-design.md §9.7 */
+  trophy?(entry?: PermanentInPlay): {
+    statics: PermanentStatics;
+    tags: string[];
+    counters?: number;
+    costSource?: PermanentCostSource;
+    maxPerVampire?: number;
+    /** Trophy: Progeny: it becomes a vampire instead (spec.ts `trophy`). */
+    becomesVampire?: { capacity: number; blood: number };
+  };
+  /** "When this card is moved to a vampire …" (Trophy: Chosen): fired
+   *  after a trophy is awarded, by either path. */
+  onTrophyAwarded?(entry: PermanentInPlay, bearer: MinionId, ops: EngineOps): void;
   /** Equipment: played as an equip action; attaches on success. */
   isEquipment?: boolean;
   /** Retainer: played as an employ retainer action (undirected, +1

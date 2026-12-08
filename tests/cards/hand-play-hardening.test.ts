@@ -844,6 +844,33 @@ describe("§1: who can play a hand card", () => {
     expect(plays(engineFor(state).decision(), card)).toEqual([`play:${card}:superior:V9:h1`]);
   });
 
+  it("a magaji requirement: met by a Laibon magaji, refused to a plain Laibon (§9.7, 0.12.47)", () => {
+    const card = "Hand Magaji";
+    const state = handGame(def(card, ["Action"], [{}], { requiresTitles: ["magaji"] }));
+    state.seats[0]!.hand = [{ id: "h1", name: card }];
+    state.seats[0]!.minions.push(makeMinion("V8", "Alice", { sect: "laibon", title: null }));
+    state.seats[0]!.minions.push(makeMinion("V9", "Alice", { sect: "laibon", title: "magaji" }));
+    expect(plays(engineFor(state).decision(), card)).toEqual([`play:${card}:basic:V9:h1`]);
+  });
+
+  it("a Seraph requirement: met only by a vampire whose crypt entry carries the tag (§9.7, 0.12.48)", () => {
+    const card = "Hand Seraph";
+    const state = handGame(def(card, ["Action"], [{}], { requiresTag: "seraph" }));
+    state.seats[0]!.hand = [{ id: "h1", name: card }];
+    const tagged = makeMinion("V9", "Alice", {});
+    tagged.attached.push({
+      card: { id: "V9", name: "Tagged" },
+      controller: "Alice",
+      owner: "Alice",
+      locked: false,
+      usedThisPhase: false,
+      statics: {},
+      tags: ["seraph"],
+    });
+    state.seats[0]!.minions.push(tagged);
+    expect(plays(engineFor(state).decision(), card)).toEqual([`play:${card}:basic:V9:h1`]);
+  });
+
   it("a requirement on a reaction is the reacting minion's", () => {
     const card = "Hand Clan Reaction";
     const state = handGame(def(card, ["Reaction"], [{}], { requiresClans: ["Nosferatu"] }));

@@ -1,6 +1,6 @@
 # Card status by set
 
-> **Generated 2026-12-06 from `data/vtes-raw.json` and `src/cards/registry.json`** by
+> **Generated 2026-12-08 from `data/vtes-raw.json` and `src/cards/registry.json`** by
 > the script in this doc's footer. Re-run it rather than editing the numbers.
 > A card printed in several sets is counted in each of them; the totals row
 > counts unique cards.
@@ -59,7 +59,7 @@
 | Tenth Anniversary (2004)                 |   190 |    17 |   **9%** |               0 |        9% |   30 |    3 |    4 |      60 |       76 |      0 |
 | Kindred Most Wanted promo (2005)         |     1 |     0 |   **0%** |               0 |        0% |    0 |    0 |    0 |       0 |        1 |      0 |
 | 2005 Tournament promo (2005)             |     2 |     0 |   **0%** |               0 |        0% |    2 |    0 |    0 |       0 |        0 |      0 |
-| Kindred Most Wanted (2005)               |   314 |   126 |  **40%** |               1 |       40% |   56 |   16 |   34 |      17 |       64 |      0 |
+| Kindred Most Wanted (2005)               |   314 |   135 |  **43%** |               1 |       43% |   47 |   16 |   34 |      17 |       64 |      0 |
 | Legacies of Blood promo (2005)           |     2 |     0 |   **0%** |               0 |        0% |    0 |    0 |    0 |       0 |        2 |      0 |
 | 2005 Storyline promo (2005)              |     3 |     0 |   **0%** |               0 |        0% |    0 |    0 |    0 |       0 |        3 |      0 |
 | Legacies of Blood (2005)                 |   461 |   106 |  **23%** |               0 |       23% |  117 |   15 |  124 |      24 |       75 |      0 |
@@ -71,9 +71,9 @@
 | 2006 Storyline promo (2006)              |     1 |     0 |   **0%** |               0 |        0% |    0 |    0 |    0 |       0 |        1 |      0 |
 | 2006 EC Tournament promo (2006)          |     1 |     0 |   **0%** |               0 |        0% |    1 |    0 |    0 |       0 |        0 |      0 |
 | Sword of Caine promo (2007)              |     1 |     0 |   **0%** |               0 |        0% |    0 |    0 |    0 |       0 |        1 |      0 |
-| Sword of Caine (2007)                    |    60 |     9 |  **15%** |               0 |       15% |   24 |    4 |    3 |       0 |       20 |      0 |
+| Sword of Caine (2007)                    |    60 |    10 |  **17%** |               0 |       17% |   23 |    4 |    3 |       0 |       20 |      0 |
 | 2007 Promo (2007)                        |     1 |     0 |   **0%** |               0 |        0% |    1 |    0 |    0 |       0 |        0 |      0 |
-| Lords of the Night (2007)                |   295 |   104 |  **35%** |               0 |       35% |   45 |   22 |   60 |      16 |       48 |      0 |
+| Lords of the Night (2007)                |   295 |   107 |  **36%** |               0 |       36% |   42 |   22 |   60 |      16 |       48 |      0 |
 | 2008 Tournament promo (2008)             |    16 |     6 |  **38%** |               0 |       38% |    8 |    1 |    0 |       0 |        1 |      0 |
 | Blood Shadowed Court (2008)              |   100 |     1 |   **1%** |               0 |        1% |    0 |    0 |    0 |      35 |       64 |      0 |
 | Twilight Rebellion (2008)                |    60 |    13 |  **22%** |               1 |       23% |   17 |    0 |   10 |       2 |       17 |      0 |
@@ -139,15 +139,15 @@
 | ★ Sabbat V5 (2025)                       |   146 |   124 |  **85%** |              22 |      100% |    0 |    0 |    0 |       0 |        0 |      0 |
 | 2025 European GP Promo (2025)            |     1 |     1 | **100%** |               0 |      100% |    0 |    0 |    0 |       0 |        0 |      0 |
 | Print on Demand                          |   943 |    82 |   **9%** |               0 |        9% |  127 |    3 |  295 |      88 |      348 |      0 |
-| **All unique cards**                     |  4149 |  1138 |  **27%** |             170 |       32% |  755 |  139 |  478 |     334 |     1115 |     20 |
+| **All unique cards**                     |  4149 |  1151 |  **28%** |             170 |       32% |  742 |  139 |  478 |     334 |     1115 |     20 |
 
 ## Totals
 
 |                                            |    Cards |    % |
 | ------------------------------------------ | -------: | ---: |
-| Built                                      |     1138 |  27% |
+| Built                                      |     1151 |  28% |
 | Whole, no build (V5 crypt)                 |      170 |   4% |
-| Planned T1 (library, no discipline)        |      755 |  18% |
+| Planned T1 (library, no discipline)        |      742 |  18% |
 | Planned T2 (library, pool disciplines)     |      139 |   3% |
 | Planned T3 (library, legacy discipline)    |      478 |  12% |
 | Planned §7 gate (legacy vampire, whole)    |      334 |   8% |

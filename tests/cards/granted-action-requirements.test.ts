@@ -292,6 +292,11 @@ describe("a card requiring a title requires that title's sect (pp. 39–40)", ()
       priscus: "sabbat",
       cardinal: "sabbat",
       regent: "sabbat",
+      // p. 40: Laibon titles; Independent votes "are not tied to a sect".
+      magaji: "laibon",
+      kholo: "laibon",
+      votes1: null,
+      votes2: null,
     });
   });
 

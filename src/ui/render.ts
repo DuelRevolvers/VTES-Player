@@ -97,6 +97,14 @@ function seatThumb(seat: string, face: SeatFace | undefined): string {
   return `<span class="${cls}">${face?.bot ? "🤖" : initial}</span>`;
 }
 
+/** A title badge in words where the engine's value isn't one: a printed
+ *  vote count (p. 40) and the one two-word title. */
+const TITLE_BADGE: Record<string, string> = {
+  votes1: "1 vote",
+  votes2: "2 votes",
+  innerCircle: "Inner Circle",
+};
+
 const esc = (s: string): string =>
   s.replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]!);
 
@@ -311,6 +319,7 @@ export function actionsByTableCard(
       case "declareBlock":
       case "burnForIntercept":
       case "burnForUnlock":
+      case "markRedList":
       case "cancelBlock":
       case "cancelVotes":
       case "transferToVampire":
@@ -478,7 +487,7 @@ function minionTile(m: MinionState, highlight: boolean, ctx: TableCtx | null): s
   const badges = [
     m.inTorpor ? `<span class="badge torpor">torpor</span>` : "",
     m.awake ? `<span class="badge awake">awake</span>` : "",
-    m.title ? `<span class="badge title">${esc(m.title)}</span>` : "",
+    m.title ? `<span class="badge title">${esc(TITLE_BADGE[m.title] ?? m.title)}</span>` : "",
   ].join("");
   const counters = m.counters
     ? Object.entries(m.counters)

@@ -170,6 +170,23 @@ function fourSeatGame(seed: number): GameState {
     // action that reaches allies, retainers and vampires in torpor.
     "Infernal Pact",
     "Cryptic Mission",
+    // 0.12.52 (docs/hand-play-design.md §9.7): trophies. With no Red List
+    // minion in these decks they are only ever played unawarded, which is
+    // the path that must give them no effect; Clan Respect and Discipline
+    // still ask their question on entering play.
+    "Trophy: Revered",
+    "Trophy: Library",
+    "Trophy: Safe Passage",
+    "Trophy: Domain",
+    "Trophy: Hunting Ground",
+    "Trophy: Clan Respect",
+    "Trophy: Discipline",
+    "Trophy: Diablerie",
+    "Trophy: No Questions",
+    "Trophy: Wealth",
+    "Trophy: Chosen",
+    "Trophy: Progeny",
+    "Trophy: Retainers",
     // Wave 129 (docs/tremere-antitribu-design.md §7): a reaction after
     // the block combat, an equipment that bars vampire blocks, and a
     // master that takes the default hunt's stealth.

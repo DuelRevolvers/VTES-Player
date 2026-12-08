@@ -75,8 +75,11 @@ describe("what the widening admits", () => {
 
   it("admits no sect the engine cannot represent", () => {
     // A sect outside `Sect` parses to null, and a sectless vampire is
-    // quietly wrong rather than loudly wrong — so Laibon is excluded
-    // rather than relabelled (docs/pool-widening-design.md §4a).
+    // quietly wrong rather than loudly wrong — so Laibon was excluded
+    // rather than relabelled (docs/pool-widening-design.md §4a). Laibon
+    // joined `Sect` in 0.12.47 for Any card tables only; no Laibon clan
+    // is open, so the registry still admits none (hand-play §9.7, owner
+    // answer 3).
     const laibon = crypt.filter((c) => /^Laibon\b/i.test(c.cardText.trim()));
     expect(laibon.map((c) => c.name)).toEqual([]);
   });

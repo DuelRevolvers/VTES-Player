@@ -315,6 +315,9 @@ export type LegalOption =
    *  action card that granted it was burnt at resolution.
    *  docs/last-buildable-design.md §1 */
   | { id: string; kind: "burnForUnlock"; label: string; minion: MinionId }
+  /** "Any Methuselah may use a master phase action to mark a Red List
+   *  minion for the current turn" (p. 41). `redlist:mark:<minion>`. */
+  | { id: string; kind: "markRedList"; label: string; minion: MinionId }
   /** The blocking seat withdrawing an attempt already underway (Dawn
    *  Operation) — not a failure: they may attempt again. */
   | { id: string; kind: "cancelBlock"; label: string; minion: MinionId }

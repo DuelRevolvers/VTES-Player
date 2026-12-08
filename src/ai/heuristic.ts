@@ -792,6 +792,10 @@ export class HeuristicAgent implements Agent {
       case "burnForUnlock":
         // Credits already paid for: spending them is free value.
         return w.playCard;
+      case "markRedList":
+        // Spends the master phase action a master card would have used,
+        // for a combat the bot may never take: below a card, above passing.
+        return w.playCard / 2;
 
       case "payToCancel":
         // Never pay to cancel your own card, and when the card names a

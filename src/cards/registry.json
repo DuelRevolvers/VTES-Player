@@ -1,5 +1,5 @@
 {
- "fetchedAt": "2026-12-06T22:20:26.646Z",
+ "fetchedAt": "2026-12-08T00:50:06.877Z",
  "pool": [
   "Fifth Edition",
   "Fifth Edition (Anarch)",
@@ -18204,6 +18204,279 @@
      "Sabbat War",
      "Third Edition",
      "Promo"
+    ]
+   },
+   "supported": true
+  },
+  "102027": {
+   "card": {
+    "kind": "library",
+    "id": 102027,
+    "name": "Trophy: Chosen",
+    "types": [
+     "Master"
+    ],
+    "clans": [],
+    "disciplines": [],
+    "poolCost": null,
+    "bloodCost": null,
+    "cardText": "Master. Trophy.\nWhen this card is moved to a vampire, that vampire gains 4 blood, becomes Sabbat and unlocks, or that vampire can choose to burn this card instead. The vampire with this card is Black Hand. If he or she was already Black Hand when receiving this card, he or she is a Seraph.",
+    "burnOption": false,
+    "image": "https://static.krcg.org/card/trophychosen.jpg",
+    "sets": [
+     "Sword of Caine"
+    ]
+   },
+   "supported": true
+  },
+  "102028": {
+   "card": {
+    "kind": "library",
+    "id": 102028,
+    "name": "Trophy: Clan Respect",
+    "types": [
+     "Master"
+    ],
+    "clans": [],
+    "disciplines": [],
+    "poolCost": null,
+    "bloodCost": null,
+    "cardText": "Master. Trophy.\nWhen this card enters play, choose a clan. Vampires of the chosen clan cannot block the vampire with this card.",
+    "burnOption": false,
+    "image": "https://static.krcg.org/card/trophyclanrespect.jpg",
+    "sets": [
+     "Kindred Most Wanted"
+    ]
+   },
+   "supported": true
+  },
+  "102029": {
+   "card": {
+    "kind": "library",
+    "id": 102029,
+    "name": "Trophy: Diablerie",
+    "types": [
+     "Master"
+    ],
+    "clans": [],
+    "disciplines": [],
+    "poolCost": null,
+    "bloodCost": null,
+    "cardText": "Master. Trophy.\nThe vampire with this card gets +2 stealth when attempting diablerie. Blood hunts cannot be called against this vampire. If this vampire successfully diablerizes another vampire, burn this card at the end of the action.",
+    "burnOption": false,
+    "image": "https://static.krcg.org/card/trophydiablerie.jpg",
+    "sets": [
+     "Kindred Most Wanted"
+    ]
+   },
+   "supported": true
+  },
+  "102030": {
+   "card": {
+    "kind": "library",
+    "id": 102030,
+    "name": "Trophy: Discipline",
+    "types": [
+     "Master"
+    ],
+    "clans": [],
+    "disciplines": [],
+    "poolCost": null,
+    "bloodCost": null,
+    "cardText": "Master. Trophy.\nWhen this card enters play, choose a Discipline. The vampire with this card has the chosen Discipline at the superior level.",
+    "burnOption": false,
+    "image": "https://static.krcg.org/card/trophydiscipline.jpg",
+    "sets": [
+     "Kindred Most Wanted"
+    ]
+   },
+   "supported": true
+  },
+  "102031": {
+   "card": {
+    "kind": "library",
+    "id": 102031,
+    "name": "Trophy: Domain",
+    "types": [
+     "Master"
+    ],
+    "clans": [],
+    "disciplines": [],
+    "poolCost": null,
+    "bloodCost": null,
+    "cardText": "Master. Trophy.\nThe vampire with this card has +1 intercept. Once each action, this vampire can burn 1 blood to unlock and attempt to block.",
+    "burnOption": false,
+    "image": "https://static.krcg.org/card/trophydomain.jpg",
+    "sets": [
+     "Kindred Most Wanted"
+    ]
+   },
+   "supported": true
+  },
+  "102032": {
+   "card": {
+    "kind": "library",
+    "id": 102032,
+    "name": "Trophy: Hunting Ground",
+    "types": [
+     "Master"
+    ],
+    "clans": [],
+    "disciplines": [],
+    "poolCost": null,
+    "bloodCost": null,
+    "cardText": "Master. Trophy. Hunting ground.\nDuring your unlock phase, the vampire with this card gains 2 blood from the blood bank. A vampire can gain blood from only one hunting ground card each turn.",
+    "burnOption": false,
+    "image": "https://static.krcg.org/card/trophyhuntingground.jpg",
+    "sets": [
+     "Kindred Most Wanted"
+    ]
+   },
+   "supported": true
+  },
+  "102033": {
+   "card": {
+    "kind": "library",
+    "id": 102033,
+    "name": "Trophy: Library",
+    "types": [
+     "Master"
+    ],
+    "clans": [],
+    "disciplines": [],
+    "poolCost": null,
+    "bloodCost": null,
+    "cardText": "Master. Trophy.\nThe controller of this vampire gets +2 hand size. A vampire may have no more than two Trophy: Libraries.",
+    "burnOption": false,
+    "image": "https://static.krcg.org/card/trophylibrary.jpg",
+    "sets": [
+     "Lords of the Night"
+    ]
+   },
+   "supported": true
+  },
+  "102034": {
+   "card": {
+    "kind": "library",
+    "id": 102034,
+    "name": "Trophy: No Questions",
+    "types": [
+     "Master"
+    ],
+    "clans": [],
+    "disciplines": [],
+    "poolCost": null,
+    "bloodCost": null,
+    "cardText": "Master. Trophy.\nPut 2 counters on this card. When the vampire with this card announces an action, he or she may burn a counter from it to make the action unblockable. Burn this card when it has no counters.",
+    "burnOption": false,
+    "image": "https://static.krcg.org/card/trophynoquestions.jpg",
+    "sets": [
+     "Lords of the Night"
+    ]
+   },
+   "supported": true
+  },
+  "102035": {
+   "card": {
+    "kind": "library",
+    "id": 102035,
+    "name": "Trophy: Progeny",
+    "types": [
+     "Master"
+    ],
+    "clans": [],
+    "disciplines": [],
+    "poolCost": null,
+    "bloodCost": null,
+    "cardText": "Master. Trophy.\nIf this card would be moved to a non-sterile vampire, that vampire's controller takes control of it instead, and it becomes a non-unique vampire of the same clan and sect as that vampire with 2 capacity. He or she may go through his or her library (shuffle afterward), ash heap or hand to find a Discipline card for this new vampire. Move 2 blood from the blood bank to this new vampire.",
+    "burnOption": false,
+    "image": "https://static.krcg.org/card/trophyprogeny.jpg",
+    "sets": [
+     "Kindred Most Wanted"
+    ]
+   },
+   "supported": true
+  },
+  "102036": {
+   "card": {
+    "kind": "library",
+    "id": 102036,
+    "name": "Trophy: Retainers",
+    "types": [
+     "Master"
+    ],
+    "clans": [],
+    "disciplines": [],
+    "poolCost": null,
+    "bloodCost": null,
+    "cardText": "Master. Trophy.\nDuring your unlock phase, if this card is on a vampire, you may search your library (shuffle afterward) or hand for a retainer. This vampire employs that retainer (he or she must meet the requirements, if any). Pay the cost as normal. This is not an action.",
+    "burnOption": false,
+    "image": "https://static.krcg.org/card/trophyretainers.jpg",
+    "sets": [
+     "Kindred Most Wanted"
+    ]
+   },
+   "supported": true
+  },
+  "102037": {
+   "card": {
+    "kind": "library",
+    "id": 102037,
+    "name": "Trophy: Revered",
+    "types": [
+     "Master"
+    ],
+    "clans": [],
+    "disciplines": [],
+    "poolCost": null,
+    "bloodCost": null,
+    "cardText": "Master. Trophy.\nThe vampire with this card gets +2 bleed. A vampire may have only one Trophy: Revered.",
+    "burnOption": false,
+    "image": "https://static.krcg.org/card/trophyrevered.jpg",
+    "sets": [
+     "Lords of the Night"
+    ]
+   },
+   "supported": true
+  },
+  "102038": {
+   "card": {
+    "kind": "library",
+    "id": 102038,
+    "name": "Trophy: Safe Passage",
+    "types": [
+     "Master"
+    ],
+    "clans": [],
+    "disciplines": [],
+    "poolCost": null,
+    "bloodCost": null,
+    "cardText": "Master. Trophy.\nWhile the vampire with this card is ready, he or she cannot be the target of other Methuselahs' actions.",
+    "burnOption": false,
+    "image": "https://static.krcg.org/card/trophysafepassage.jpg",
+    "sets": [
+     "Kindred Most Wanted"
+    ]
+   },
+   "supported": true
+  },
+  "102039": {
+   "card": {
+    "kind": "library",
+    "id": 102039,
+    "name": "Trophy: Wealth",
+    "types": [
+     "Master"
+    ],
+    "clans": [],
+    "disciplines": [],
+    "poolCost": null,
+    "bloodCost": null,
+    "cardText": "Master. Trophy.\nWhen this card is placed on a vampire, put five counters on it. The vampire with this card can use these counters to pay some or all of the blood or pool cost of equipment. Burn this card when the last counter is removed.",
+    "burnOption": false,
+    "image": "https://static.krcg.org/card/trophywealth.jpg",
+    "sets": [
+     "Kindred Most Wanted"
     ]
    },
    "supported": true

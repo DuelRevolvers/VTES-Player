@@ -13,8 +13,16 @@ import registry from "../../src/cards/registry.json";
 import type { CatalogCard, CatalogFile } from "../../src/cards/catalog.ts";
 import type { CardRegistry } from "../../src/cards/types.ts";
 import { botOptions, registryFor } from "../../src/cards/effects/handplay.ts";
-import type { DecisionPoint, GameState, HandVampireDef, MinionState } from "../../src/engine/index.ts";
-import { VtesEngine, handSizeOf, redactFor } from "../../src/engine/index.ts";
+import type { DecisionPoint, GameState, HandVampireDef, MinionState, ReferendumFrame, VampireTitle } from "../../src/engine/index.ts";
+import {
+  VtesEngine,
+  handSizeOf,
+  meetsClanAsThough,
+  meetsTitleAsThough,
+  redactFor,
+  titleContestKey,
+  vampireVotes,
+} from "../../src/engine/index.ts";
 import { AliasBook } from "../../src/net/aliases.ts";
 import { indexCatalog } from "../../src/ui/deckbuild.ts";
 import { importDeck } from "../../src/ui/deckimport.ts";
@@ -82,11 +90,64 @@ const USE = (name: string): string => `ability:${name}:V1:hand`;
 // ---------------------------------------------------------------------------
 
 describe("which vampires an Any card table deals", () => {
-  it("refuses a Laibon vampire and a votes title, and says why", () => {
-    const laibon = handVampireDef(vampire((c) => c.sect === "Laibon", "Laibon"));
-    expect("refused" in laibon && laibon.refused).toMatch(/Laibon/);
-    const votes = handVampireDef(vampire((c) => c.title === "2 votes", "a 2 votes title"));
-    expect("refused" in votes && votes.refused).toMatch(/2 votes/);
+  // §9.7 groups 1 and 2, built 0.12.47.
+  it("deals a Laibon magaji as Laibon with the magaji title", () => {
+    const card = vampire((c) => c.sect === "Laibon" && c.title === "Magaji" && "def" in handVampireDef(c), "a dealable magaji");
+    const v = handVampireDef(card);
+    if (!("def" in v)) throw new Error(v.refused);
+    expect(v.def.sect).toBe("laibon");
+    expect(v.def.title).toBe("magaji");
+    const plain = handVampireDef(vampire((c) => c.sect === "Laibon" && c.title === null && "def" in handVampireDef(c), "an untitled Laibon"));
+    if (!("def" in plain)) throw new Error(plain.refused);
+    expect(plain.def.sect).toBe("laibon");
+    expect(plain.def.title).toBeNull();
+  });
+
+  it("reads a printed vote count as a title, in both of its printed shapes", () => {
+    // "Independent. 2 votes (titled): …"
+    const lead = vampire((c) => /^Independent\. 2 votes \(titled\):/.test(c.text) && "def" in handVampireDef(c), "a dealable '2 votes (titled):'");
+    const a = handVampireDef(lead);
+    if (!("def" in a)) throw new Error(a.refused);
+    expect(a.def.sect).toBe("independent");
+    expect(a.def.title).toBe("votes2");
+    expect(a.def.ability ?? "").not.toMatch(/titled/);
+    // "Independent: Xaviar has 2 votes (titled). …": stripped from the ability.
+    const has = vampire((c) => /has [12] votes? \(titled\)\./.test(c.text) && "def" in handVampireDef(c), "a dealable 'has N votes (titled).'");
+    const b = handVampireDef(has);
+    if (!("def" in b)) throw new Error(b.refused);
+    expect(b.def.title).toMatch(/^votes[12]$/);
+    expect(b.def.ability ?? "").not.toMatch(/titled/);
+    const one = handVampireDef(vampire((c) => c.title === "1 vote" && "def" in handVampireDef(c), "a dealable 1 vote"));
+    expect("def" in one && one.def.title).toBe("votes1");
+  });
+
+  it("NEGATIVE: an untitled Independent stays untitled", () => {
+    const v = handVampireDef(vampire((c) => c.sect === "Independent" && c.title === null && "def" in handVampireDef(c), "an untitled Independent"));
+    expect("def" in v && v.def.title).toBeNull();
+  });
+
+  it("a vote title casts its votes; magaji and kholo cast 2 (p. 40)", () => {
+    const rf = { kind: "referendum" } as unknown as ReferendumFrame;
+    const votesOf = (title: VampireTitle | null): number => {
+      const state = threeSeatGame();
+      const m = state.seats[0]!.minions[0]!;
+      m.title = title;
+      return vampireVotes(state, rf, m).votes;
+    };
+    expect(votesOf("votes1")).toBe(1);
+    expect(votesOf("votes2")).toBe(2);
+    expect(votesOf("magaji")).toBe(2);
+    expect(votesOf("kholo")).toBe(2);
+    expect(votesOf(null)).toBe(0);
+  });
+
+  it("a kholo is contested by clan; magaji and vote titles never are (p. 40)", () => {
+    const m = (title: VampireTitle, clan: string): MinionState => makeMinion("X", "Alice", { title, clan });
+    expect(titleContestKey(m("kholo", "Guruhi"))).toBe("kholo:guruhi");
+    expect(titleContestKey(m("kholo", "Osebo"))).not.toBe(titleContestKey(m("kholo", "Guruhi")));
+    expect(titleContestKey(m("magaji", "Guruhi"))).toBeNull();
+    expect(titleContestKey(m("votes2", "Brujah"))).toBeNull();
+    expect(titleContestKey(m("votes1", "Brujah"))).toBeNull();
   });
 
   it("reads a prince's title and city through the one clause parse", () => {
@@ -113,8 +174,8 @@ describe("which vampires an Any card table deals", () => {
   });
 
   it("refuses a vampire whose ability loosens a rule no engine rule applies", () => {
-    const card = vampire((c) => /each Methuselah gets \+1 hand size/.test(c.text), "a table-wide hand size");
-    const v = handVampireDef(card);
+    // "as if Victor were a Camarilla vampire" is a sect; no sect gate reads an as-though.
+    const v = handVampireDef(vampire((c) => c.name === "Victor Gerard (G2)", "Victor Gerard"));
     expect("refused" in v && v.refused).toMatch(/loosens a rule/);
   });
 
@@ -286,6 +347,262 @@ describe("a hand vampire's ability", () => {
     expect(ids(dp)).toContain(USE(def.name));
     const kept = botOptions(state, engine.registry, dp.options).map((o) => o.id);
     expect(kept.some((id) => id.includes(":hand"))).toBe(false);
+  });
+});
+
+// ---------------------------------------------------------------------------
+// §9.7 group 3: traits (0.12.48)
+// ---------------------------------------------------------------------------
+
+/** Walk to Alice's next turn: Carol's discard phase ends, Alice's unlock
+ *  sweep runs, and her unlock phase asks her. */
+function toAliceUnlock(state: GameState, engine: VtesEngine): void {
+  const tf = state.frames[0]!;
+  if (tf.kind !== "turn") throw new Error("no turn frame");
+  tf.seat = "Carol";
+  tf.phase = "discard";
+  for (let i = 0; i < 80; i++) {
+    const t = state.frames[0]!;
+    if (t.kind === "turn" && t.seat === "Alice") return;
+    const dp = engine.decision()!;
+    const pick = dp.options.find((o) => o.id === "pass") ?? dp.options.find((o) => o.id === "end") ?? dp.options[0]!;
+    engine.choose(pick.id);
+  }
+  throw new Error("never reached Alice's turn");
+}
+
+describe("hand vampire traits (§9.7 group 3)", () => {
+  it("reads Blood cursed, Infernal, Seraph and a circle off real vampires", () => {
+    const read = (trait: RegExp, what: string): HandVampireDef => {
+      const v = handVampireDef(vampire((c) => trait.test(c.text) && "def" in handVampireDef(c), what));
+      if (!("def" in v)) throw new Error(v.refused);
+      return v.def;
+    };
+    expect(read(/Blood cursed\./, "a dealable Blood cursed").bloodCursed).toBe(true);
+    expect(read(/Infernal\./, "a dealable Infernal").infernal).toBe(true);
+    const seraph = read(/Seraph[.:]/, "a dealable Seraph");
+    expect(seraph.seraph).toBe(true);
+    expect(seraph.ability ?? "").not.toMatch(/^Seraph/);
+    expect(read(/Budapest circle\./, "a Budapest Blood Brother").circle).toBe("Budapest");
+    // A vampire printing none of them carries none.
+    const plain = read(/^Camarilla Prince/, "a dealable prince");
+    expect([plain.bloodCursed, plain.infernal, plain.seraph, plain.circle]).toEqual([undefined, undefined, undefined, undefined]);
+  });
+
+  it("a Blood cursed vampire is offered no diablerie; a plain one is (p. 41)", () => {
+    const setUp = (extra: Partial<HandVampireDef>): string[] => {
+      const { state, engine } = handVampireGame(vdef("Cursed Vampire", extra));
+      state.seats[1]!.minions[0]!.inTorpor = true;
+      return ids(engine.decision()).filter((id) => id.startsWith("diablerize:V1:"));
+    };
+    expect(setUp({}).length).toBeGreaterThan(0);
+    expect(setUp({ bloodCursed: true })).toEqual([]);
+  });
+
+  it("an infernal vampire stays locked in the sweep, and its controller may burn 1 pool to unlock it (p. 40)", () => {
+    const { state, engine } = handVampireGame(vdef("Infernal Vampire", { infernal: true }));
+    state.seats[0]!.minions[0]!.locked = true;
+    state.seats[0]!.minions.push(makeMinion("V2", "Alice", { locked: true }));
+    toAliceUnlock(state, engine);
+    const v1 = state.seats[0]!.minions.find((m) => m.id === "V1")!;
+    expect(v1.locked).toBe(true);
+    expect(state.seats[0]!.minions.find((m) => m.id === "V2")!.locked).toBe(false);
+    const pay = ids(engine.decision()).filter((id) => id.includes(":payunlock:"));
+    expect(pay).toEqual(["ability:Infernal Vampire:V1:payunlock:V1"]);
+    const pool = state.seats[0]!.pool;
+    engine.choose(pay[0]!);
+    expect(v1.locked).toBe(false);
+    expect(state.seats[0]!.pool).toBe(pool - 1);
+    // Unlocked: nothing more to buy.
+    expect(ids(engine.decision()).some((id) => id.includes(":payunlock:"))).toBe(false);
+  });
+
+  it("an infernal vampire's unlock may be bought in torpor, and with the last pool (answer 1)", () => {
+    const { state, engine } = handVampireGame(vdef("Infernal Vampire", { infernal: true }));
+    Object.assign(state.seats[0]!.minions[0]!, { locked: true, inTorpor: true });
+    toAliceUnlock(state, engine);
+    state.seats[0]!.pool = 1;
+    expect(ids(engine.decision())).toContain("ability:Infernal Vampire:V1:payunlock:V1");
+  });
+
+  it("NEGATIVE: a plain vampire unlocks in the sweep and is offered no purchase", () => {
+    const { state, engine } = handVampireGame(vdef("Plain Vampire"));
+    state.seats[0]!.minions[0]!.locked = true;
+    toAliceUnlock(state, engine);
+    expect(state.seats[0]!.minions[0]!.locked).toBe(false);
+    expect(ids(engine.decision()).some((id) => id.includes(":payunlock:"))).toBe(false);
+  });
+
+  it("a slave with no ready Tremere is offered no directed action; one with is (p. 41)", () => {
+    const slave = vdef("Slave Gargoyle", {
+      clan: "Gargoyle",
+      slaveOf: "Tremere",
+      ability: "Slave Gargoyle can burn 1 pool from a Methuselah as a Ⓓ action.",
+      action: { directed: true },
+    });
+    const offered = (tremere: Partial<MinionState> | null): string[] => {
+      const { state, engine } = handVampireGame(slave);
+      if (tremere) state.seats[0]!.minions.push(makeMinion("V2", "Alice", { clan: "Tremere", ...tremere }));
+      return ids(engine.decision());
+    };
+    const free = offered({});
+    expect(free).toContain("bleed:V1");
+    expect(free.filter((id) => id.startsWith("act:Slave Gargoyle:V1:hand:V1:"))).toHaveLength(2);
+    for (const barred of [offered(null), offered({ inTorpor: true })]) {
+      expect(barred).not.toContain("bleed:V1");
+      expect(barred.some((id) => id.startsWith("act:Slave Gargoyle:"))).toBe(false);
+      // Undirected actions stay.
+      expect(barred).toContain("hunt:V1");
+    }
+  });
+
+  it("NEGATIVE: a free vampire with no Tremere keeps its directed actions", () => {
+    const { engine } = handVampireGame(vdef("Free Gargoyle", { clan: "Gargoyle" }));
+    expect(ids(engine.decision())).toContain("bleed:V1");
+  });
+
+  /** Alice's Tremere V2 bleeds Bob; Bob's W blocks; walk to the question. */
+  function blockedTremere(withSlave: boolean): { state: GameState; engine: VtesEngine } {
+    const { state, engine } = handVampireGame(
+      vdef(withSlave ? "Slave Gargoyle" : "Free Gargoyle", { clan: "Gargoyle", ...(withSlave ? { slaveOf: "Tremere" } : {}) }),
+    );
+    state.seats[0]!.minions.push(makeMinion("V2", "Alice", { clan: "Tremere" }));
+    engine.choose("bleed:V2");
+    for (let i = 0; i < 40; i++) {
+      const dp = engine.decision()!;
+      if (state.frames.some((f) => f.kind === "combat")) return { state, engine };
+      if (dp.options.some((o) => o.id.includes(":slaveSwap:"))) return { state, engine };
+      const block = dp.options.find((o) => o.id === "block:W");
+      engine.choose(block ? block.id : dp.options.some((o) => o.id === "pass") ? "pass" : dp.options[0]!.id);
+    }
+    throw new Error("the block never resolved");
+  }
+
+  it("a blocked Tremere's controller may lock a slave to fight the blocker instead (p. 41)", () => {
+    const { state, engine } = blockedTremere(true);
+    const dp = engine.decision()!;
+    expect(dp.seat).toBe("Alice");
+    expect(ids(dp).sort()).toEqual(["choice:Slave:V2:slaveSwap:V1", "choice:Slave:V2:slaveSwap:fight"]);
+    expect(state.frames.some((f) => f.kind === "combat")).toBe(false);
+    engine.choose("choice:Slave:V2:slaveSwap:V1");
+    const find = (id: string): MinionState => state.seats[0]!.minions.find((m) => m.id === id)!;
+    expect(find("V1").locked).toBe(true);
+    expect(find("V2").locked).toBe(false);
+    const cf = state.frames.find((f) => f.kind === "combat");
+    expect(cf?.kind === "combat" && [cf.acting, cf.opposing]).toEqual(["V1", "W"]);
+  });
+
+  it("declining the swap fights as normal, the Tremere against the blocker", () => {
+    const { state, engine } = blockedTremere(true);
+    engine.choose("choice:Slave:V2:slaveSwap:fight");
+    const cf = state.frames.find((f) => f.kind === "combat");
+    expect(cf?.kind === "combat" && [cf.acting, cf.opposing]).toEqual(["V2", "W"]);
+  });
+
+  it("NEGATIVE: with no slave, a blocked Tremere is asked nothing and fights", () => {
+    const { state, engine } = blockedTremere(false);
+    expect(ids(engine.decision()).some((id) => id.includes(":slaveSwap:"))).toBe(false);
+    const cf = state.frames.find((f) => f.kind === "combat");
+    expect(cf?.kind === "combat" && cf.acting).toBe("V2");
+  });
+
+  it("reads 'Tremere slave' as a sentence and as a prefix", () => {
+    const sentence = handVampireDef(vampire((c) => /Tremere slave\./.test(c.text) && "def" in handVampireDef(c), "a dealable slave"));
+    expect("def" in sentence && sentence.def.slaveOf).toBe("Tremere");
+    const prefix = handVampireDef(vampire((c) => /Tremere slave:/.test(c.text), "a 'Tremere slave:' vampire"));
+    if (!("def" in prefix)) throw new Error(prefix.refused);
+    expect(prefix.def.slaveOf).toBe("Tremere");
+    expect(prefix.def.ability ?? "").not.toMatch(/slave/);
+  });
+
+  it("the Seraph and infernal tags ride on the crypt entry", () => {
+    const { state } = handVampireGame(vdef("Tagged Vampire", { seraph: true, infernal: true, blackHand: true }));
+    expect(state.seats[0]!.minions[0]!.attached[0]!.tags.sort()).toEqual(["blackHand", "infernal", "seraph"]);
+  });
+});
+
+// ---------------------------------------------------------------------------
+// §9.7 group 4: loosenings enforced through built statics (0.12.50)
+// ---------------------------------------------------------------------------
+
+describe("hand vampire loosenings (§9.7 group 4)", () => {
+  const read = (name: string): HandVampireDef => {
+    const v = handVampireDef(vampire((c) => c.name === name, name));
+    if (!("def" in v)) throw new Error(v.refused);
+    return v.def;
+  };
+
+  it("reads each family off a real vampire", () => {
+    expect(read("Gem Ghastly (G5)").playsAs).toEqual({ clans: ["Ventrue"], controllerToo: true });
+    expect(read("Abraham Mellon (G6)").playsAs).toEqual({ clans: ["Tremere"] });
+    expect(read("Lisandro Giovanni (G3)").playsAs?.clans).toEqual(["Samedi", "Ventrue antitribu"]);
+    expect(read("Karl Schrekt (G6)").playsAs).toEqual({ titles: ["justicar"] });
+    expect(read("Ingrid Rossler (G2)").transfers).toBe(2);
+    expect(read("Justine, Elder of Dallas (G1)").noLockForBlocking).toEqual({ vampireCapacityAtMost: 3 });
+    expect(read("Aristotle de Laurent (G3)").handSizeAura).toEqual({ amount: 1, who: "each", whileReady: true });
+    expect(read("High Priest Angra Mainyu (G2)").handSizeAura).toEqual({ amount: -1, who: "prey", whileReady: true });
+    expect(read("Henri Lavenant (G3)").handSizeAura).toEqual({ amount: 1, who: "you", whileInCombat: true });
+    // "Draw back up to your hand size afterward" is p. 7, not a loosening.
+    expect("def" in handVampireDef(vampire((c) => c.name === "Uchenna (G4)", "Uchenna"))).toBe(true);
+  });
+
+  it("plays as a clan: his own cards, and with 'You and', his Methuselah's masters", () => {
+    const own = handVampireGame(vdef("Clan Vampire", { clan: "Malkavian", playsAs: { clans: ["Tremere"] } }));
+    const m = own.state.seats[0]!.minions[0]!;
+    expect(meetsClanAsThough(m, ["Tremere"])).toBe(true);
+    expect(meetsClanAsThough(m, ["Tremere"], true)).toBe(false);
+    expect(meetsClanAsThough(m, ["Ventrue"])).toBe(false);
+    const you = handVampireGame(vdef("You Vampire", { clan: "Malkavian", playsAs: { clans: ["Ventrue"], controllerToo: true } }));
+    expect(meetsClanAsThough(you.state.seats[0]!.minions[0]!, ["Ventrue"], true)).toBe(true);
+    const karl = handVampireGame(vdef("Title Vampire", { playsAs: { titles: ["justicar"] } }));
+    expect(meetsTitleAsThough(karl.state.seats[0]!.minions[0]!, ["justicar"])).toBe(true);
+    expect(meetsTitleAsThough(karl.state.seats[0]!.minions[0]!, ["prince"])).toBe(false);
+  });
+
+  it("+N transfers if ready at the start of the influence phase; none in torpor", () => {
+    const transfers = (torpor: boolean): number => {
+      const { state, engine } = handVampireGame(vdef("Transfer Vampire", { transfers: 2 }), { inTorpor: torpor });
+      engine.choose("end");
+      const tf = state.frames[0]!;
+      return tf.kind === "turn" ? tf.transfersLeft : -1;
+    };
+    expect(transfers(false)).toBe(3);
+    expect(transfers(true)).toBe(1);
+  });
+
+  it("does not lock for blocking a vampire of capacity 3 or less; locks for a bigger one", () => {
+    const blockerLockedAfter = (actorCapacity: number): boolean => {
+      const { state, engine } = handVampireGame(vdef("Durable Blocker", { noLockForBlocking: { vampireCapacityAtMost: 3 } }), {
+        capacity: actorCapacity,
+      });
+      // Move the crypt entry onto Bob's W: W blocks Alice's bleed.
+      const w = state.seats[1]!.minions.find((x) => x.id === "W")!;
+      w.attached.push(state.seats[0]!.minions[0]!.attached.pop()!);
+      engine.choose("bleed:V1");
+      for (let i = 0; i < 40; i++) {
+        if (state.frames.some((f) => f.kind === "combat")) return w.locked;
+        const dp = engine.decision()!;
+        const block = dp.options.find((o) => o.id === "block:W");
+        engine.choose(block ? block.id : dp.options.some((o) => o.id === "pass") ? "pass" : dp.options[0]!.id);
+      }
+      throw new Error("no combat");
+    };
+    expect(blockerLockedAfter(3)).toBe(false);
+    expect(blockerLockedAfter(4)).toBe(true);
+  });
+
+  it("hand-size auras: each Methuselah, your prey, and while in combat", () => {
+    const sizes = (aura: NonNullable<HandVampireDef["handSizeAura"]>, v1: Partial<MinionState> = {}): number[] => {
+      const { state } = handVampireGame(vdef("Aura Vampire", { handSizeAura: aura }), v1);
+      return ["Alice", "Bob", "Carol"].map((s) => handSizeOf(state, s));
+    };
+    expect(sizes({ amount: 1, who: "each", whileReady: true })).toEqual([8, 8, 8]);
+    expect(sizes({ amount: 1, who: "each", whileReady: true }, { inTorpor: true })).toEqual([7, 7, 7]);
+    expect(sizes({ amount: -1, who: "prey", whileReady: true })).toEqual([7, 6, 7]);
+    expect(sizes({ amount: 1, who: "you", whileInCombat: true })).toEqual([7, 7, 7]);
+    const { state } = handVampireGame(vdef("Aura Vampire", { handSizeAura: { amount: 1, who: "you", whileInCombat: true } }));
+    state.frames.push({ kind: "combat", acting: "V1", opposing: "W" } as unknown as GameState["frames"][number]);
+    expect(handSizeOf(state, "Alice")).toBe(8);
   });
 });
 

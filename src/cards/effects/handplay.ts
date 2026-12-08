@@ -41,7 +41,7 @@ import type {
   SeatId,
   VampireTitle,
 } from "../../engine/index.ts";
-import { TITLE_SECT, canAct, capacityOf, currentBleed, findMinion, isReady, newCycle } from "../../engine/index.ts";
+import { RED_LIST_TAG, SLAVE_TAG_PREFIX, TITLE_SECT, canAct, capacityOf, currentBleed, findMinion, isReady, newCycle } from "../../engine/index.ts";
 import { backfillCentralQueries } from "./cards.ts";
 import {
   HAND_WINDOW_KEY,
@@ -64,6 +64,7 @@ const SECTS: Record<string, Sect> = {
   Anarch: "anarch",
   Sabbat: "sabbat",
   Independent: "independent",
+  Laibon: "laibon",
 };
 
 const ALL_TITLES = Object.keys(TITLE_SECT) as VampireTitle[];
@@ -386,6 +387,8 @@ export function handSpecFor(def: HandCardDef): CardSpec {
           // Black Hand rides on the vampire's own crypt entry, which is an
           // attached entry like any other (Mosfair, Selena).
           ...(def.requiresBlackHand ? { requiresAttachedTag: [BLACK_HAND_TAG] } : {}),
+          // `handCardDef` never sets both: the tag list is "any of".
+          ...(def.requiresTag ? { requiresAttachedTag: [def.requiresTag] } : {}),
         };
 
   return {
@@ -1593,9 +1596,12 @@ function combatantParams(state: GameState, id: string): Record<string, string> {
  * action is not, as no action is (p. 34).
  */
 function handVampireHandler(def: HandVampireDef): CardHandler {
-  const conditional = def.handSize
-    ? [{ handSize: def.handSize.amount, ...(def.handSize.whileReady ? { whileReady: true as const } : {}) }]
-    : [];
+  const conditional = [
+    ...(def.handSize
+      ? [{ handSize: def.handSize.amount, ...(def.handSize.whileReady ? { whileReady: true as const } : {}) }]
+      : []),
+    ...(def.transfers ? [{ transfers: def.transfers, whileReady: true as const }] : []),
+  ];
   const h = compileSpec({
     krcgId: 0,
     name: def.name,
@@ -1604,8 +1610,47 @@ function handVampireHandler(def: HandVampireDef): CardHandler {
     poolCost: 0,
     permanent: {
       where: "bearer",
-      statics: conditional.length > 0 ? { conditional } : {},
-      tags: def.blackHand ? [BLACK_HAND_TAG] : [],
+      statics: {
+        ...(conditional.length > 0 ? { conditional } : {}),
+        // Blood cursed (p. 41) and Infernal (p. 40): the statics a built
+        // card uses, so every reader of them sees a hand vampire too.
+        ...(def.bloodCursed ? { cannotDiablerize: true } : {}),
+        ...(def.infernal ? { bearerDoesNotUnlock: true } : {}),
+        // §9.7 group 4: each loosening through the static a built card uses.
+        ...(def.noLockForBlocking ? { noLockForBlocking: { ...def.noLockForBlocking } } : {}),
+        ...(def.playsAs?.clans
+          ? { playsAsClan: { clans: [...def.playsAs.clans], ...(def.playsAs.controllerToo ? { controllerToo: true } : {}) } }
+          : {}),
+        ...(def.playsAs?.titles ? { playsAsTitle: [...def.playsAs.titles] } : {}),
+        ...(def.handSizeAura ? { handSizeAura: { ...def.handSizeAura } } : {}),
+      },
+      tags: [
+        ...(def.blackHand ? [BLACK_HAND_TAG] : []),
+        ...(def.seraph ? ["seraph"] : []),
+        ...(def.infernal ? ["infernal"] : []),
+        ...(def.redList ? [RED_LIST_TAG] : []),
+        ...(def.slaveOf ? [`${SLAVE_TAG_PREFIX}${def.slaveOf}`] : []),
+      ],
+      // "Any ready vampire they control may enter combat with a marked Red
+      // List minion as a +1 stealth Ⓓ action that costs 1 blood. Each
+      // vampire can perform this action only once each turn" (p. 41).
+      ...(def.redList
+        ? {
+            rushGrant: {
+              who: { scope: "any" as const, kind: "vampire" as const, othersOnly: true },
+              cost: { blood: 1 },
+              target: { scope: "bearer" as const },
+              stealth: 1,
+              whileMarked: true,
+              oncePerTurnPerVampire: true,
+            },
+          }
+        : {}),
+      // "During its controller's unlock phase, they may burn 1 pool to
+      // unlock that Infernal minion" (p. 40): no "ready", so in torpor too.
+      ...(def.infernal
+        ? { payToUnlock: { blood: 0, pool: 1, window: "unlock" as const, who: "bearer" as const, evenInTorpor: true } }
+        : {}),
     },
     usable: [],
     modes: [],

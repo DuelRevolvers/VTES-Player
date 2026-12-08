@@ -84,7 +84,16 @@ export type VampireTitle =
   | "archbishop"
   | "priscus"
   | "cardinal"
-  | "regent";
+  | "regent"
+  // Independent votes (p. 40): "Treat these vampires as if they had
+  // titles of their own. These titles are not tied to a sect." Printed
+  // "1 vote (titled)" / "2 votes (titled)"; not unique, never contested.
+  | "votes1"
+  | "votes2"
+  // Laibon titles (p. 40): magaji is not unique and cannot be contested;
+  // a kholo is unique to its clan. Each gives 2 votes.
+  | "magaji"
+  | "kholo";
 
 /**
  * Titles "associated with a particular city" (p. 39–40) — the three the
@@ -103,10 +112,10 @@ export const CITY_TITLES: VampireTitle[] = ["prince", "baron", "archbishop"];
  * five Sabbat titles. So a card that requires a title requires that sect
  * too [LSJ 20080603: Open War "requires an Anarch, for eg. Powerbase: Los
  * Angeles"]. A `Record`, so a new title is a compile error until it says.
- * Independent votes "are not tied to a sect" and are not titles here.
+ * Independent votes "are not tied to a sect" (p. 40), so they map to null.
  * docs/granted-action-requirements-design.md §5
  */
-export const TITLE_SECT: Record<VampireTitle, Sect> = {
+export const TITLE_SECT: Record<VampireTitle, Sect | null> = {
   primogen: "camarilla",
   prince: "camarilla",
   justicar: "camarilla",
@@ -117,6 +126,10 @@ export const TITLE_SECT: Record<VampireTitle, Sect> = {
   priscus: "sabbat",
   cardinal: "sabbat",
   regent: "sabbat",
+  votes1: null,
+  votes2: null,
+  magaji: "laibon",
+  kholo: "laibon",
 };
 
 /**
@@ -215,6 +228,21 @@ export const ALL_DISCIPLINES: string[] = [
   "vic", "vis",
 ];
 
+/** Every vampire clan the KRCG data prints (imbued creeds left out), for
+ *  "choose a clan" (Trophy: Clan Respect). Every one is offered, in the
+ *  pool or not, as Infernal Pact offers every Discipline (owner ruling
+ *  2026-12-02). */
+export const ALL_CLANS: string[] = [
+  "Abomination", "Ahrimane", "Akunanse", "Baali", "Banu Haqim", "Blood Brother",
+  "Brujah", "Brujah antitribu", "Caitiff", "Daughter of Cacophony", "Gangrel",
+  "Gangrel antitribu", "Gargoyle", "Giovanni", "Guruhi", "Harbinger of Skulls",
+  "Hecata", "Ishtarri", "Kiasyd", "Lasombra", "Malkavian", "Malkavian antitribu",
+  "Ministry", "Nagaraja", "Nosferatu", "Nosferatu antitribu", "Osebo", "Pander",
+  "Ravnos", "Salubri", "Salubri antitribu", "Samedi", "Toreador",
+  "Toreador antitribu", "Tremere", "Tremere antitribu", "True Brujah", "Tzimisce",
+  "Ventrue", "Ventrue antitribu",
+];
+
 export const TITLE_VOTES: Record<VampireTitle, number> = {
   primogen: 1,
   prince: 2,
@@ -226,11 +254,15 @@ export const TITLE_VOTES: Record<VampireTitle, number> = {
   priscus: 1,
   cardinal: 3,
   regent: 4,
+  votes1: 1,
+  votes2: 2,
+  magaji: 2,
+  kholo: 2,
 };
 
 /** V5 sects (p. 39). A minion's sect and clan are static facts, set by
  *  fixtures now and parsed from crypt card text at deck import (phase 7). */
-export type Sect = "camarilla" | "anarch" | "sabbat" | "independent";
+export type Sect = "camarilla" | "anarch" | "sabbat" | "independent" | "laibon";
 
 export interface MinionState {
   id: MinionId;
@@ -641,6 +673,10 @@ export interface ConditionalStatic {
    *  `handSizeOf`, which asks with NO action — so a static combining this
    *  with an action condition would never apply. */
   handSize?: number;
+  /** "If Ingrid is ready at the start of your influence phase, you get +2
+   *  transfers": read once, as the influence phase grants transfers
+   *  (§9.7 group 4). */
+  transfers?: number;
   /** "WHILE <this vampire> IS READY" (Carmelita Neillson). A vampire's
    *  ability works in torpor [LSJ 20011022], so ready is a condition only
    *  where the card prints it — Khin Aye does not (tremere-antitribu §6.7). */
@@ -1303,7 +1339,14 @@ export interface PermanentStatics {
    *  younger" (Atonement) — an exemption from the lock a block costs (p. 25),
    *  carried by a card on the BLOCKER and conditional on who they blocked.
    *  docs/lock-as-price-design.md §3 */
-  noLockForBlocking?: { sameAgeOrYounger?: boolean };
+  noLockForBlocking?: {
+    sameAgeOrYounger?: boolean;
+    /** "…for blocking an ally" (Durga Syn). */
+    allies?: boolean;
+    /** "…a vampire with capacity 4 or less" (Durga Syn) / "below 4"
+     *  (Justine), inclusive. With `allies`, either one exempts. */
+    vampireCapacityAtMost?: number;
+  };
   /** "Once each turn, when \<this vampire\> blocks, he may DISCARD A CARD
    *  THAT REQUIRES \<discipline\> from your hand instead of locking for the
    *  block" (Lucubratio). A paid, optional replacement for the same lock
@@ -1404,6 +1447,10 @@ export interface PermanentStatics {
   rangedDamageBonus?: number;
   /** "Blood hunts cannot be called on the attached vampire" (Archon). */
   noBloodHunt?: boolean;
+  /** "If this vampire successfully diablerizes another vampire, burn this
+   *  card at the end of the action" (Trophy: Diablerie). Read off the
+   *  action's `diablerists` as the action ends. */
+  burnAfterDiablerie?: boolean;
   /** "Your prey plays with an OPEN HAND" (Revelations superior) — a
    *  seat-level card in play, read by `openHandsFor` alongside Owl
    *  Companion's combat-scoped version. Structural and continuous, which
@@ -1416,6 +1463,9 @@ export interface PermanentStatics {
    *  does not stop bleeds — that falls out of the model.
    *  docs/granted-bleed-and-target-costs-design.md §3 */
   untargetableByOthers?: boolean;
+  /** "WHILE THE VAMPIRE WITH THIS CARD IS READY, he or she cannot be the
+   *  target of other Methuselahs' actions" (Trophy: Safe Passage). */
+  untargetableByOthersWhileReady?: boolean;
   /** "Allies cannot block this Anarch" (Libertas) — the PERSISTENT form
    *  of `ActionFrame.blockRestrictions.noAllies`, keyed on the bearer
    *  rather than on one action, so it covers every action they take.
@@ -1433,6 +1483,25 @@ export interface PermanentStatics {
   /** "The attached vampire cannot commit diablerie" (Alastor), read
    *  through `cannotDiablerize`. */
   cannotDiablerize?: boolean;
+  /** "You and Gem can play cards requiring a Ventrue as if she were a
+   *  Ventrue": a clan requirement met by this minion, and by its
+   *  controller's master cards when `controllerToo` ("You and …"). Read by
+   *  `playsAsClan` (docs/hand-play-design.md §9.7 group 4). */
+  playsAsClan?: { clans: string[]; controllerToo?: boolean };
+  /** "Karl can play cards requiring a justicar as if he were a justicar":
+   *  a title requirement met by this minion. Gives no votes. */
+  playsAsTitle?: VampireTitle[];
+  /** A standing hand-size effect of a vampire's own text that is not "you
+   *  get +N" (that is `conditional`): "each Methuselah gets", "your prey
+   *  gets", "+1 for each location you control", "while in combat". Read
+   *  by `handSizeOf` over every seat's minions (§9.7 group 4). */
+  handSizeAura?: {
+    amount: number;
+    who: "you" | "each" | "prey";
+    whileReady?: boolean;
+    whileInCombat?: boolean;
+    perLocation?: boolean;
+  };
   /** "While the bearer is ready, this equipment cannot be moved or stolen"
    *  (Eye of Hazimel), read through `equipmentMovable` by every option
    *  that moves equipment. */
@@ -1647,6 +1716,12 @@ export interface PermanentInPlay {
   /** "…and choose a Discipline" (Infernal Pact) — the DISCIPLINE answer
    *  of the same kind. docs/tremere-antitribu-design.md §6.3 */
   chosenDiscipline?: string;
+  /** "When this card enters play, choose a clan" (Trophy: Clan Respect). */
+  chosenClan?: string;
+  /** The action in which a `payToUnlock.oncePerAction` was last used
+   *  ("Once each action, this vampire can burn 1 blood to unlock and
+   *  attempt to block", Trophy: Domain). */
+  payUnlockAction?: string;
   /** Whether this card was unlocked when its controller's turn began —
    *  written by the unlock sweep before it unlocks anything ("if Club
    *  Zombie is unlocked at the start of your turn"). */
@@ -2088,6 +2163,18 @@ export type GameEvent =
    *  `PermanentMoved` or a `PermanentBurned`.
    *  docs/first-blood-tremere-design.md §1 */
   | { type: "PermanentSetAside"; cardId: CardInstanceId; seat: SeatId }
+  /** "Use a master phase action to mark a Red List minion for the current
+   *  turn" (p. 41). Reduced onto the turn frame's `redListMarked`. */
+  | { type: "RedListMarked"; seat: SeatId; minion: MinionId }
+  /** A trophy ALREADY IN PLAY, not yet awarded, moved to a vampire (p. 9,
+   *  p. 41). It takes the effects it had none of while unawarded, is
+   *  controlled by the vampire's controller and "cannot be awarded again".
+   *  A trophy found in a library, ash heap or hand enters play awarded,
+   *  through `PermanentEnteredPlay`. docs/hand-play-design.md §9.7 */
+  | { type: "TrophyAwarded"; cardId: CardInstanceId; to: MinionId; controller: SeatId; statics: PermanentStatics; tags: string[]; costSource?: PermanentCostSource }
+  /** "…becomes Sabbat" (Trophy: Chosen). A minion's sect is otherwise a
+   *  printed fact; this is the one event that changes it. */
+  | { type: "MinionSectChanged"; minion: MinionId; sect: Sect }
   | { type: "HuntingGroundUsed"; minion: MinionId }
   | { type: "CorruptionChanged"; minion: MinionId; seat: SeatId; delta: number }
   /** A named counter on a minion changed (hostage, nightmare). */
@@ -2174,7 +2261,7 @@ export type GameEvent =
    */
   | { type: "CardsRevealed"; to: SeatId; cards: CardInstanceId[] }
   // Influence phase (p. 35–36) and torpor transitions.
-  | { type: "PermanentEnteredPlay"; seat: SeatId; cardId: CardInstanceId; name: string; attachedTo: MinionId | null; statics: PermanentStatics; tags: string[]; life?: number; counters?: number; aura?: PermanentAura; auras?: PermanentAura[]; costSource?: PermanentCostSource; counterSink?: PermanentCounterSink; controller?: SeatId; preventsUnlock?: MinionId; unblockable?: { minion: MinionId; exceptBleed?: boolean }; againstSeat?: SeatId; linkedMinion?: MinionId; chosenMinion?: MinionId; chosenMinions?: MinionId[]; chosenSeats?: SeatId[] }
+  | { type: "PermanentEnteredPlay"; seat: SeatId; cardId: CardInstanceId; name: string; attachedTo: MinionId | null; statics: PermanentStatics; tags: string[]; life?: number; counters?: number; aura?: PermanentAura; auras?: PermanentAura[]; costSource?: PermanentCostSource; counterSink?: PermanentCounterSink; controller?: SeatId; owner?: SeatId; preventsUnlock?: MinionId; unblockable?: { minion: MinionId; exceptBleed?: boolean }; againstSeat?: SeatId; linkedMinion?: MinionId; chosenMinion?: MinionId; chosenMinions?: MinionId[]; chosenSeats?: SeatId[] }
   | { type: "CountersChanged"; cardId: CardInstanceId; delta: number }
   /** `removed`: the card leaves play WITHOUT reaching the ash heap —
    *  "removed from the game … cannot be retrieved or affected in any way"
@@ -2368,6 +2455,13 @@ export type GameEvent =
       disciplines?: Record<string, "basic" | "superior">;
       /** "…and cannot perform actions this turn" (Creation Rites). §3 */
       cannotActThisTurn?: boolean;
+      /** Who owns the card, where that is not `seat` (p. 16): an
+       *  unawarded Trophy: Progeny moved to a rival's vampire changes
+       *  control, never ownership. docs/hand-play-design.md §9.7 */
+      owner?: SeatId;
+      /** Trophy: Progeny: the card leaves the seat permanents it sat in,
+       *  unawarded, to become this vampire. */
+      fromPermanent?: true;
     }
   | { type: "MinionBurned"; minion: MinionId }
   /** "Remove a vampire from the game" (Golconda: Inner Peace) — p. 16
@@ -2577,6 +2671,12 @@ export interface TurnFrame {
   transfersLeft: number;
   /** Master phase actions remaining (default 1, minus out-of-turn debt). */
   masterActionsLeft: number;
+  /** Red List minions marked this turn (p. 41). Only the turn's Methuselah
+   *  has a master phase, so every mark here is theirs. */
+  redListMarked?: MinionId[];
+  /** Vampires that performed the Red List action this turn (p. 41: "only
+   *  once each turn"), spent at announcement. */
+  redListActed?: MinionId[];
   /** Seats owed a replacement draw once THIS turn is over ("do not replace
    *  until after the current turn", Sonar). Drained at the turn's end beside
    *  the hand-size expiry. docs/conditional-reactions-design.md §3 */
@@ -3107,6 +3207,9 @@ export interface ActionFrame {
    *  ends with the action and is never cleared by hand. Read by
    *  `canPlayMode`. */
   disciplineCardsBarred?: MinionId[];
+  /** Vampires that committed diablerie during this action, for
+   *  `burnAfterDiablerie` at its end. */
+  diablerists?: MinionId[];
   /** "Ⓓ Diablerize a vampire in torpor" (Cloak of Blood, Stealing Years) —
    *  queued like the combats above, because the diablerie's fifth step pushes
    *  the blood hunt REFERENDUM (p. 35), and a frame pushed while this action
@@ -4863,6 +4966,39 @@ export interface HandVampireDef {
   /** "Black Hand.": a trait, carried as the `blackHand` tag a built Black
    *  Hand vampire's crypt entry carries [LSJ 20070322]. */
   blackHand?: true;
+  /** "Seraph.": a Black Hand rank the rulebook doesn't define; carried as
+   *  a `seraph` tag, which "Requires a Seraph" reads (§9.7 group 3). */
+  seraph?: true;
+  /** "Blood cursed." (p. 41): "cannot commit diablerie", through the
+   *  `cannotDiablerize` static every diablerie option already asks. */
+  bloodCursed?: true;
+  /** "Infernal." (p. 40): does not unlock as normal; during its
+   *  controller's unlock phase they may burn 1 pool to unlock it. Also an
+   *  `infernal` tag, which "Requires an infernal vampire" reads. */
+  infernal?: true;
+  /** "Red List." (p. 41): a `redList` tag, which the mark, the Red List
+   *  action and the trophy award read (`isRedList`). */
+  redList?: true;
+  /** "Budapest circle." (p. 41): the Blood Brother's circle. A vampire
+   *  without one is its own circle. Read by no card yet. */
+  circle?: string;
+  /** "Tremere slave." (p. 41): the clan it is a slave to, carried as a
+   *  `slave:<clan>` tag that `slaveBarred` and the block swap read. */
+  slaveOf?: string;
+  /** §9.7 group 4, 0.12.50: loosenings a hand vampire prints, each
+   *  ENFORCED through the static a built card would use (answer 5). */
+  /** "If … is ready at the start of your influence phase, you get +N
+   *  transfers." */
+  transfers?: number;
+  /** "Does not lock for blocking an ally or a vampire with capacity 4 or
+   *  less" / "…when she successfully blocks a vampire with a capacity
+   *  below 4". */
+  noLockForBlocking?: { allies?: true; vampireCapacityAtMost: number };
+  /** "(You and) X can play cards requiring a Y as if …". */
+  playsAs?: { clans?: string[]; titles?: VampireTitle[]; controllerToo?: true };
+  /** "Each Methuselah gets", "your prey gets", "for each location you
+   *  control", "while … is in combat". */
+  handSizeAura?: { amount: number; who: "you" | "each" | "prey"; whileReady?: true; whileInCombat?: true; perLocation?: true };
   /** The ability text past the sect and title clause; absent when it
    *  prints none, and then no `hand:use` is offered. */
   ability?: string;
@@ -5153,6 +5289,9 @@ export interface HandCardDef {
   /** "Requires a Black Hand vampire": a trait, not a title [LSJ 20070322],
    *  carried as a `blackHand` tag on the vampire's own crypt entry. */
   requiresBlackHand?: boolean;
+  /** "Requires a Seraph" / "Requires an infernal vampire": the trait tag
+   *  on the vampire's own crypt entry (§9.7 group 3, 0.12.48). */
+  requiresTag?: "seraph" | "infernal";
   /** The limits it prints on its own plays (`HandLimit`). Since 0.12.36. */
   limits?: HandLimit[];
   text: string;
