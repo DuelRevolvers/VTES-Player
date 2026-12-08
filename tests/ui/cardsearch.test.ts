@@ -295,11 +295,13 @@ describe("the filters", () => {
   });
 
   it("filter on what this platform can play", () => {
-    const playable = searchCards(cards, { ...emptyQuery(), status: "playable" });
-    const absent = searchCards(cards, { ...emptyQuery(), status: "absent" });
-    expect(playable.length + absent.length).toBe(cards.length);
-    for (const c of playable) expect(reg.entries[c.id]).toBeDefined();
-    for (const c of absent) expect(reg.entries[c.id]).toBeUndefined();
+    const built = searchCards(cards, { ...emptyQuery(), status: "built" });
+    const unbuilt = (["hand", "absent", "scope"] as const).flatMap((status) =>
+      searchCards(cards, { ...emptyQuery(), status }),
+    );
+    expect(built.length + unbuilt.length).toBe(cards.length);
+    for (const c of built) expect(reg.entries[c.id]).toBeDefined();
+    for (const c of unbuilt) expect(reg.entries[c.id]).toBeUndefined();
   });
 
   it("combine, rather than one filter winning", () => {
@@ -352,8 +354,8 @@ describe("what the screen says about a card", () => {
   it("badges a playable card and an absent one differently", () => {
     const playable = cards.find((c) => c.status === "playable")!;
     const absent = cards.find((c) => c.status === "absent")!;
-    expect(statusBadge(playable)).toContain("Playable");
-    expect(statusBadge(absent)).toContain("Not in the player");
+    expect(statusBadge(playable)).toContain("Fully built");
+    expect(statusBadge(absent)).not.toContain("Fully built");
   });
 
   it("writes a vampire's traits and a library card's cost", () => {
@@ -443,12 +445,12 @@ describe("what the screen says about a card", () => {
     });
     const exact = (x: CardQuery) => searchCards(cards, x).filter((c) => c.name === card.name).length;
     expect(exact(q("any", null)), "fixture: the name search finds it with both filters off").toBe(1);
-    const hidden = hiddenCounts(cards.filter((c) => c.name === card.name), q("playable", notDom));
+    const hidden = hiddenCounts(cards.filter((c) => c.name === card.name), q("built", notDom));
     expect(hidden).toEqual({ byStatus: 0, byScope: 0, byBoth: 1, byVampires: 0 });
     // A playable Dominate card is hidden by the scope alone.
     const playable = cards.find((c) => c.kind === "library" && c.status === "playable" && c.disciplines.length === 1 && c.disciplines[0] === "dom" && c.requiresClans.length === 0 && c.requiresSects.length === 0)!;
     const only = [playable];
-    expect(hiddenCounts(only, { ...q("playable", notDom), text: playable.name })).toEqual({ byStatus: 0, byScope: 1, byBoth: 0, byVampires: 0 });
+    expect(hiddenCounts(only, { ...q("built", notDom), text: playable.name })).toEqual({ byStatus: 0, byScope: 1, byBoth: 0, byVampires: 0 });
     // Nothing on, nothing counted.
     expect(hiddenCounts(only, { ...q("any", null), text: "zzzz-no-such-card" })).toEqual({ byStatus: 0, byScope: 0, byBoth: 0, byVampires: 0 });
   });
@@ -1162,7 +1164,7 @@ describe("the status sentences are gone (owner request, 2026-09-22)", () => {
       const badge = statusBadge(c);
       expect(badge).not.toContain("title=");
       // The label itself stays — that is the part that was asked to keep.
-      expect(badge).toMatch(status === "playable" ? /Playable/ : /Not in the player/);
+      expect(badge).toMatch(status === "playable" ? /Fully built/ : /Hand playable|Not in the player|Out of scope/);
     }
   });
 

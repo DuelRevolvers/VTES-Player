@@ -21,6 +21,7 @@ import { findDeckName, findHalfDeck, isSideboardHeader, sideboardLine } from "./
 import { findTheme, type ThemeId } from "./deckthemes.ts";
 import type { ScopeMiss } from "./cardsearch.ts";
 import { scopeMiss, scopeOf } from "./cardsearch.ts";
+import { cardState } from "./cardstate.ts";
 
 /**
  * A deck being edited.
@@ -223,8 +224,10 @@ export interface DraftReview {
    * rulebook. Neither may be reported as illegality.
    */
   cautions: string[];
-  /** Cards this platform cannot deal, with how many copies. */
+  /** Cards this platform cannot deal at any table, with how many copies. */
   unplayable: Array<{ card: CatalogCard; copies: number }>;
+  /** Unbuilt cards an Any card table deals, to be played by hand. */
+  handOnly: Array<{ card: CatalogCard; copies: number }>;
   /** Vampires whose printed ability is not implemented. Never fatal. */
   inert: string[];
   /** What the crypt brings: discipline codes, clans and sects. */
@@ -252,8 +255,10 @@ export interface DraftReview {
   halfDeck: boolean;
   /** Legal by the rules of the game. */
   legal: boolean;
-  /** …and this platform can actually deal every card in it. */
+  /** …and this platform can actually deal every card in it, at any table. */
   dealable: boolean;
+  /** …legal, and every card is dealt, but only at an Any card table. */
+  anyCardTable: boolean;
 }
 
 /**
@@ -356,7 +361,13 @@ export function reviewDraft(draft: DeckDraft, byId: Map<number, CatalogCard>): D
   // matching on its words — is a vocabulary kept in a regex, which is a
   // list nobody greps (CLAUDE.md).
 
-  const unplayable = rows.filter((r) => r.card.status !== "playable");
+  // Hand playable cards are dealt, at an Any card table only, so they are
+  // not "unplayable" (owner request, 2026-12-07; src/ui/cardstate.ts).
+  const handOnly = rows.filter((r) => cardState(r.card) === "hand");
+  const unplayable = rows.filter((r) => {
+    const s = cardState(r.card);
+    return s !== "built" && s !== "hand";
+  });
   const inert = rows
     .filter((r) => r.card.kind === "crypt" && r.card.status === "pool")
     .map((r) => r.card.name);
@@ -366,6 +377,7 @@ export function reviewDraft(draft: DeckDraft, byId: Map<number, CatalogCard>): D
     illegal,
     cautions,
     unplayable,
+    handOnly,
     inert,
     cryptScope: {
       disciplines: [...scope.disciplines].sort(),
@@ -375,7 +387,8 @@ export function reviewDraft(draft: DeckDraft, byId: Map<number, CatalogCard>): D
     offScope,
     halfDeck: draft.halfDeck,
     legal: illegal.length === 0,
-    dealable: illegal.length === 0 && unplayable.length === 0,
+    dealable: illegal.length === 0 && unplayable.length === 0 && handOnly.length === 0,
+    anyCardTable: illegal.length === 0 && unplayable.length === 0 && handOnly.length > 0,
   };
 }
 

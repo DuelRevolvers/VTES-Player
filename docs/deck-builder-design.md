@@ -1489,3 +1489,37 @@ Some places still show names without icons:
 - A vampire's superior disciplines get the superior icon.
 - The detail panel leaves its discipline row unescaped and escapes every
   other row.
+
+## §23 — Card states: the badge and the filter (0.12.60)
+
+Owner request, 2026-12-07. Hand play made the old badge wrong: "Not in
+the player" covered cards an Any card table deals. `src/ui/cardstate.ts`
+now answers one question for the badge, the filter and the deck panel.
+
+| State | Label | Color | Cards (0.12.60) |
+|---|---|---|---|
+| `built` | Fully built | Green | 1,335 |
+| `hand` | Hand playable | Light orange | 1,462 |
+| `absent` | Not in the player | Grey | 1,300 |
+| `scope` | Out of scope | Dark grey | 52 |
+| `partial` | Partly built | Blood | 0, and must stay 0 |
+
+- **`hand` is read in the browser, not generated.** It is the verdict of
+  `handCardDef` / `handVampireDef`, the readers the deck importer uses, so
+  the badge can't call a card hand playable that the importer refuses.
+  Each card is read once and cached.
+- **`scope`** is an imbued card (types Imbued, Power, Conviction) or a
+  refusal that says "out of scope" (sect changes).
+- **`partial` has a badge and no filter option.** Nothing is in it
+  (`no-partial-cards.test.ts`); an option that always finds nothing is a
+  test that lies. The old "Partly implemented" option is gone.
+- **Filter options:** Any, Fully built, Hand playable, Fully built or hand
+  playable, Not in the player, Out of scope. The Build tab still starts on
+  Fully built. **Search only what plays here** picks Fully built or hand
+  playable when the deck already holds a hand playable card.
+- **The 14 whole-but-inert library cards stay Fully built.** At an Any
+  card table a hand-played vampire of their clan can play them.
+- **Deck panel.** `reviewDraft` splits `handOnly` from `unplayable`.
+  `dealable` still means every table; `anyCardTable` means legal and
+  dealt only at an Any card table, with its own verdict and a note
+  listing the hand cards. **Remove them** removes only `unplayable`.

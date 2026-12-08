@@ -1819,15 +1819,19 @@ button.pile.opens:hover { border-color: var(--gold); color: var(--gold); }
 .shell .cscard.selected, .shell .csrow.selected { border-color: var(--gold); }
 
 /* THE BADGE IS THE POINT OF THE PANEL: "can this platform play it?" is
-   the question a deck builder asks first. Green for yes, dim for not
-   added, blood for the state that should never occur — a card that is
-   dealt but not whole (src/cards/catalog.ts). */
+   the question a deck builder asks first (src/ui/cardstate.ts). Green
+   for fully built, light orange for hand playable, grey for not in the
+   player, dark grey for out of scope, and blood for the state that
+   should never occur — a card that is dealt but not whole. */
 .cstat {
   font-size: 10px; border-radius: 3px; padding: 1px 6px;
   border: 1px solid var(--line); color: var(--dim); white-space: nowrap;
 }
-.cstat.playable { color: var(--good); border-color: var(--good); }
-.cstat.pool { color: var(--blood); border-color: var(--blood); }
+.cstat.built { color: var(--good); border-color: var(--good); }
+.cstat.hand { color: #f0a868; border-color: #f0a868; }
+.cstat.absent { color: var(--dim); border-color: var(--dim); }
+.cstat.scope { color: #5c596b; border-color: #47455a; }
+.cstat.partial { color: var(--blood); border-color: var(--blood); }
 
 /* --- one card, in full ------------------------------------------------- */
 
@@ -1950,6 +1954,7 @@ button.pile.opens:hover { border-color: var(--gold); color: var(--gold); }
 }
 .dbverdict.ok { color: var(--good); border-color: var(--good); }
 .dbverdict.warn { color: var(--gold); border-color: var(--gold); }
+.dbverdict.hand { color: #f0a868; border-color: #f0a868; }
 .dbverdict.short { color: var(--blood); border-color: var(--blood); }
 .dbissue { margin: 8px 0 0; }
 /* A CAUTION IS NOT AN ERROR. The rulebook's own word for a duplicated
@@ -2017,7 +2022,8 @@ button.pile.opens:hover { border-color: var(--gold); color: var(--gold); }
 /* A card the player cannot deal is marked in the deck itself, not only
    in the summary — the summary is a list of names, and this is where you
    are actually looking. */
-.dbrow.absent .dbcard, .dbrow.pool .dbcard { color: var(--blood); }
+.dbrow.absent .dbcard, .dbrow.scope .dbcard, .dbrow.partial .dbcard { color: var(--blood); }
+.dbrow.hand .dbcard { color: #f0a868; }
 
 /* --- adding from the search ------------------------------------------- */
 
@@ -2197,7 +2203,8 @@ button.pile.opens:hover { border-color: var(--gold); color: var(--gold); }
 .dkadd { display: flex; gap: 3px; justify-content: center; }
 .shell .dkadd button { padding: 0 8px; line-height: 1.5; }
 /* A card the player cannot deal, marked in the grid as well as the list. */
-.dkcell.absent .dkpic, .dkcell.pool .dkpic { border-color: var(--blood); }
+.dkcell.absent .dkpic, .dkcell.scope .dkpic, .dkcell.partial .dkpic { border-color: var(--blood); }
+.dkcell.hand .dkpic { border-color: #f0a868; }
 
 
 /* --- "save before closing?" -------------------------------------------- */

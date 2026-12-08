@@ -203,7 +203,7 @@ describe("the search's suggestions view (§11.4)", () => {
     expect(view(3).map((x) => x.id)).toEqual([a.id, b.id, c.id]);
     expect(view(2).map((x) => x.id)).toEqual([a.id, b.id]);
     // A filtered-out suggestion lets the next one in.
-    expect(view(2, { status: "playable" }).map((x) => x.id)).toEqual([a.id, c.id]);
+    expect(view(2, { status: "built" }).map((x) => x.id)).toEqual([a.id, c.id]);
   });
 
   it("can be re-sorted, and is never an empty query", () => {
@@ -227,7 +227,7 @@ describe("the suggestions are taken once, 35 of them (owner, 2026-12-06)", () =>
     const frozen = freezeSuggestions(catalog.cards, q, ids, THEME_SHOWN);
     expect(frozen).toEqual(ids.slice(0, THEME_SHOWN));
     // A filter is applied before the 35 are counted.
-    const playable = freezeSuggestions(catalog.cards, { ...q, status: "playable" }, ids, THEME_SHOWN);
+    const playable = freezeSuggestions(catalog.cards, { ...q, status: "built" }, ids, THEME_SHOWN);
     expect(playable.length).toBeGreaterThan(0);
     expect(playable.every((id) => byId.get(id)!.status === "playable")).toBe(true);
     expect(playable).toEqual(ids.filter((id) => playable.includes(id)));

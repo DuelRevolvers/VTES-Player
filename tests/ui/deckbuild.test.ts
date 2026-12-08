@@ -26,6 +26,7 @@ import catalog from "../../src/cards/catalog.json";
 import type { CatalogCard, CatalogFile } from "../../src/cards/catalog.ts";
 import { MAX_LIBRARY, MIN_CRYPT, MIN_LIBRARY } from "../../src/ui/decks.ts";
 import { importDeck } from "../../src/ui/deckimport.ts";
+import { cardState } from "../../src/ui/cardstate.ts";
 import { buildTable, defaultTable } from "../../src/ui/newgame.ts";
 import {
   countsOf,
@@ -245,7 +246,7 @@ describe("what this platform can deal", () => {
     // player has not implemented is a LEGAL deck that cannot be dealt.
     // Merging the two would either hide the gap or call the rulebook
     // wrong.
-    const absent = file.cards.find((c) => c.kind === "library" && c.status === "absent")!;
+    const absent = file.cards.find((c) => c.kind === "library" && cardState(c) === "absent")!;
     let d = legalDeck();
     const lib = draftCards(d, byId).find((r) => r.card.kind === "library")!.card;
     d = setCount(setCount(d, lib.id, 6), absent.id, 4);

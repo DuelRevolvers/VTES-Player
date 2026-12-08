@@ -15,7 +15,8 @@
  * the negative space (CLAUDE.md, "Tests that lie").
  */
 
-import type { CatalogCard, CatalogFile, CatalogStatus } from "../cards/catalog.ts";
+import type { CatalogCard, CatalogFile } from "../cards/catalog.ts";
+import { cardState, matchesState, STATE_FILTERS, STATE_LABEL, type StateFilter } from "./cardstate.ts";
 import { DISCIPLINE_NAMES, disciplineName, VIRTUE_CODES } from "../cards/catalog.ts";
 import { scanUrl } from "./localcards.ts";
 import { disciplineLabel } from "./discicons.ts";
@@ -93,8 +94,8 @@ export interface CardQuery {
   /** Pool or blood — whichever the card charges. */
   costMin: number | null;
   costMax: number | null;
-  /** "any", or only what this platform plays, or only what it does not. */
-  status: "any" | CatalogStatus;
+  /** "any", or one card state (`cardstate.ts`), or built-or-hand. */
+  status: StateFilter;
   sort: SortKey;
   sortDir: SortDir;
   /**
@@ -138,7 +139,7 @@ export interface CardQuery {
 
 /** The Build tab's starting query: only cards this player can deal. */
 export function builderDefaultQuery(): CardQuery {
-  return { ...emptyQuery(), status: "playable" };
+  return { ...emptyQuery(), status: "built" };
 }
 
 export function emptyQuery(): CardQuery {
@@ -475,7 +476,7 @@ export function searchCards(
   const out = cards.filter((c) => {
     if (only && !only.has(c.id)) return false;
     if (q.pile !== "any" && c.kind !== q.pile) return false;
-    if (q.status !== "any" && c.status !== q.status) return false;
+    if (!matchesState(c, q.status)) return false;
     if (q.types.length > 0 && !q.types.some((t) => c.types.includes(t))) return false;
     if (q.clans.length > 0 && !q.clans.some((t) => c.clans.includes(t))) return false;
     if (q.sects.length > 0 && (c.sect === null || !q.sects.includes(c.sect))) return false;
@@ -660,21 +661,17 @@ export function pageWindow(page: number, pages: number): Array<number | null> {
 // Markup
 // ---------------------------------------------------------------------------
 
-const STATUS_LABEL: Record<CatalogStatus, string> = {
-  playable: "Playable",
-  pool: "Partly implemented",
-  absent: "Not in the player",
-};
-
 /**
  * The badge is the label and nothing else (owner request, 2026-09-22).
  *
  * It used to carry an explanatory sentence — as a tooltip on every badge
  * and as a line under every card's detail — and the owner asked for both
- * gone. The label already says it: "Playable", "Not in the player".
+ * gone. The label already says it. The states and their labels are
+ * `cardstate.ts`'s (owner request, 2026-12-07).
  */
 export function statusBadge(c: CatalogCard): string {
-  return `<span class="cstat ${c.status}">${esc(STATUS_LABEL[c.status])}</span>`;
+  const s = cardState(c);
+  return `<span class="cstat ${s}">${esc(STATE_LABEL[s])}</span>`;
 }
 
 /**
@@ -1095,10 +1092,9 @@ export function filtersMarkup(
           </select></label>
         <label class="csfield"><span>In this player</span>
           <select id="cs-status">
-            <option value="any"${q.status === "any" ? " selected" : ""}>Any</option>
-            <option value="playable"${q.status === "playable" ? " selected" : ""}>Playable here</option>
-            <option value="absent"${q.status === "absent" ? " selected" : ""}>Not added yet</option>
-            <option value="pool"${q.status === "pool" ? " selected" : ""}>Partly implemented</option>
+            ${STATE_FILTERS.map(
+              ([v, label]) => `<option value="${v}"${q.status === v ? " selected" : ""}>${label}</option>`,
+            ).join("")}
           </select></label>
         <label class="csfield"><span>Theme suggestions</span>
           <select id="cs-theme">

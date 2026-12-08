@@ -144,7 +144,7 @@ ever `.click()`s a button already on screen. The menu's Profile button is
 now **Settings** (tabs Profile / Bots / Controls); the table's Settings
 dialog has General / Controls.
 
-**Green baseline: 405 test files, 5108 tests** (0.12.59), with `npm run typecheck`,
+**Green baseline: 406 test files, 5116 tests** (0.12.60), with `npm run typecheck`,
 `vite build` and `npm run simulate` all clean. If a fresh session sees
 fewer, something regressed.
 
@@ -227,8 +227,8 @@ fourth menu item (its button and title read **Library** since 0.12.02;
 the code still says deckbuilder) that now owns the deck library and the importer (moved
 off Profile, which keeps a pointer), the **deck builder** (0.11.09; the
 panel was a reserved placeholder until then), and a **search over all
-4,149 cards** badged Playable /
-Partly implemented / Not in the player. `src/cards/catalog.json` is a
+4,149 cards** badged by state (since 0.12.60: Fully built / Hand
+playable / Not in the player / Out of scope). `src/cards/catalog.json` is a
 SECOND GENERATED FILE beside the registry — all cards, browsing data only,
 built by `scripts/build-catalog.mts`, which `npm run cards:registry` now
 chains so the two cannot drift. It is **lazily imported** (3.2MB, its own
@@ -344,7 +344,10 @@ Bundle C wave 134 (0.12.34, the build kept), and hand play
 refused vampires wait for (0.12.47–0.12.54), and step 6 (§9.8) so far:
 equipment and retainers (0.12.55), masters that stay in play (0.12.56),
 events (0.12.57), self-placing action cards (0.12.59, 14 dealt; other
-types that stay in play still wait). **Next (owner, 2026-12-07): step
+types that stay in play still wait). The Library's card states (badge
+and filter: Fully built / Hand playable / Not in the player / Out of
+scope, `src/ui/cardstate.ts`, `deck-builder-design.md` §23) landed
+0.12.60. **Next (owner, 2026-12-07): step
 7, then Meia Lua phases 5–8 (8.1–8.2 wait on
 KRCG's permission for the rulings text). Bundle C wave 137, and Bundles
 F, D and E, are built in the SEPARATE card-wave session.**

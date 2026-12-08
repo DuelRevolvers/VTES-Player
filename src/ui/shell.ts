@@ -87,6 +87,7 @@ import {
   suggestionsShown,
   traitLine,
 } from "./cardsearch.ts";
+import { cardState } from "./cardstate.ts";
 import { MAX_LIBRARY, MIN_CRYPT, MIN_LIBRARY } from "./decks.ts";
 
 /**
@@ -2230,16 +2231,18 @@ export class Shell {
               <span class="dim">in ${s.decks.toLocaleString("en-US")} winning decks</span>
               ${s.banned ? `<br><span class="note dim">${esc(s.banned)}</span>` : ""}
               ${s.age ? `<br><span class="note dim">${esc(s.age)}</span>` : ""}
-              ${
-                s.card.status === "playable"
-                  ? ""
-                  : s.substitutes.length > 0
-                    ? `<br><span class="note">Not in this player yet. Playable cards that might fill
+              ${(() => {
+                const state = cardState(s.card);
+                if (state === "built") return "";
+                const why =
+                  state === "hand" ? "Only at an Any card table, played by hand." : "Not in this player yet.";
+                return s.substitutes.length > 0
+                  ? `<br><span class="note">${why} Fully built cards that might fill
                        the same role: ${s.substitutes
                          .map((c) => `<span class="dbsuggestname" data-zoomid="${c.id}">${esc(c.name)}</span>`)
                          .join(", ")}</span>`
-                    : `<br><span class="note dim">Not in this player yet.</span>`
-              }
+                  : `<br><span class="note dim">${why}</span>`;
+              })()}
             </li>`,
             )
             .join("")}
@@ -2301,15 +2304,19 @@ export class Shell {
           ${meter("crypt", c.crypt, cryptOk, `need ${MIN_CRYPT}+`)}
           ${meter("library", c.library, libOk, `need ${MIN_LIBRARY}–${MAX_LIBRARY}`)}
           <span class="dbverdict ${
-            review.dealable ? "ok" : review.legal ? "warn" : "short"
+            review.dealable ? "ok" : review.anyCardTable ? "hand" : review.legal ? "warn" : "short"
           }">${
             review.dealable
               ? review.halfDeck
                 ? "Half deck — playable here"
                 : "Legal, and playable here"
-              : review.legal
-                ? "Legal — but not all of it plays here"
-                : "Not a legal deck yet"
+              : review.anyCardTable
+                ? review.halfDeck
+                  ? "Half deck — plays at an Any card table"
+                  : "Legal — plays at an Any card table"
+                : review.legal
+                  ? "Legal — but not all of it plays here"
+                  : "Not a legal deck yet"
           }</span>
         </div>
         ${review.illegal
@@ -2333,6 +2340,19 @@ export class Shell {
                  <button id="db-onlyplayable">Search only what plays here</button>
                  <button id="db-stripunplayable" class="danger">Remove them</button>
                </div>`
+            : ""
+        }
+        ${
+          review.handOnly.length > 0
+            ? `<p class="note dbhandonly">${(() => {
+                const n = review.handOnly.reduce((sum, u) => sum + u.copies, 0);
+                return `${n} card${n === 1 ? "" : "s"} in this deck ${
+                  n === 1 ? "is" : "are"
+                } played by hand, so it can be dealt only at an Any card table:`;
+              })()}</p>
+               <p class="note">${review.handOnly
+                 .map((u) => `${esc(u.card.name)} ×${u.copies}`)
+                 .join(" · ")}</p>`
             : ""
         }
         ${this.offScopePanel(review)}
@@ -2400,7 +2420,7 @@ export class Shell {
         // size the picture is the thing you are scanning for, and four
         // copies of a card should read as one entry with a 4 on it.
         return `
-          <span class="dkcell ${card.status}">
+          <span class="dkcell ${cardState(card)}">
             <button class="dbcard dkpic" data-card="${card.id}" data-zoomid="${card.id}">
               <img loading="lazy" src="${esc(scanUrl(card.image))}" alt="${esc(card.name)}" />
               <span class="dkcopies">${copies}</span>
@@ -2418,7 +2438,7 @@ export class Shell {
           </span>`;
       }
       return `
-        <div class="dbrow ${card.status}">
+        <div class="dbrow ${cardState(card)}">
           ${
             editable
               ? `<button class="${less}" data-card="${card.id}" aria-label="One fewer">−</button>`
@@ -2432,7 +2452,7 @@ export class Shell {
           }
           <button class="dbcard" data-card="${card.id}" data-zoomid="${card.id}">${esc(card.name)}</button>
           <span class="dbtraits">${esc(traitLine(card))}</span>
-          ${card.status === "playable" ? "" : statusBadge(card)}
+          ${cardState(card) === "built" ? "" : statusBadge(card)}
         </div>`;
     };
     const group = (cells: string): string =>
@@ -2710,9 +2730,10 @@ export class Shell {
         <div class="sethead">Card search</div>
         <p class="note">
           All ${file.cards.length} cards in the game. Each one says whether this
-          platform plays it — ${file.cards.filter((c) => c.status === "playable").length}
-          of them do, and the rest are here so you can see what a list of
-          yours would be missing.
+          platform plays it — ${file.cards.filter((c) => cardState(c) === "built").length}
+          are fully built, ${file.cards.filter((c) => cardState(c) === "hand").length}
+          more can be played by hand at an Any card table, and the rest are
+          here so you can see what a list of yours would be missing.
         </p>
         ${searchPanelMarkup(this.cardQuery, facets, this.advancedOpen, this.cardView, undefined, {
           played: this.hasCardNorms(),
@@ -4147,7 +4168,12 @@ export class Shell {
       // The search filter the warning is about, applied for you. It is a
       // normal query change, so it goes through the one setter and
       // resets the page like any other.
-      this.setCardQuery({ ...this.cardQuery, status: "playable" });
+      // A deck that already holds hand playable cards is being built for
+      // an Any card table, so its search keeps them.
+      const draft = this.draft;
+      const hand =
+        draft && this.catalog ? reviewDraft(draft, indexCatalog(this.catalog).byId).handOnly.length > 0 : false;
+      this.setCardQuery({ ...this.cardQuery, status: hand ? "builtOrHand" : "built" });
       this.paint();
     });
     this.on("#db-stripunplayable", async () => {
