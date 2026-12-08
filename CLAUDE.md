@@ -144,7 +144,7 @@ ever `.click()`s a button already on screen. The menu's Profile button is
 now **Settings** (tabs Profile / Bots / Controls); the table's Settings
 dialog has General / Controls.
 
-**Green baseline: 404 test files, 5080 tests** (0.12.58), with `npm run typecheck`,
+**Green baseline: 405 test files, 5108 tests** (0.12.59), with `npm run typecheck`,
 `vite build` and `npm run simulate` all clean. If a fresh session sees
 fewer, something regressed.
 
@@ -343,8 +343,9 @@ Bundle C wave 134 (0.12.34, the build kept), and hand play
 (`hand-play-design.md` §9): steps 1–5 (0.12.31–0.12.46), the §9.7 rules
 refused vampires wait for (0.12.47–0.12.54), and step 6 (§9.8) so far:
 equipment and retainers (0.12.55), masters that stay in play (0.12.56),
-events (0.12.57). **Next (owner, 2026-12-07): step 6's self-placing
-action cards, then step 7, then Meia Lua phases 5–8 (8.1–8.2 wait on
+events (0.12.57), self-placing action cards (0.12.59, 14 dealt; other
+types that stay in play still wait). **Next (owner, 2026-12-07): step
+7, then Meia Lua phases 5–8 (8.1–8.2 wait on
 KRCG's permission for the rulings text). Bundle C wave 137, and Bundles
 F, D and E, are built in the SEPARATE card-wave session.**
 

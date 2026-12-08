@@ -288,6 +288,27 @@ const RESTRICTION_EFFECTS: Record<HandRestriction, EffectPrimitive> = {
 };
 
 /** The spec a def compiles to. Pure: the same def gives the same spec. */
+/**
+ * Where an action card that stays in play goes on success (step 6,
+ * 0.12.58): on the acting minion through the built `attachSelf`, which
+ * bars a second copy by name (owner, 2026-10-28), or into its player's
+ * region through the built `putInPlayOnSuccess`. Tagged with its name
+ * only: `putInPlayOnSuccess` would otherwise call it a location.
+ */
+function placementOf(def: HandCardDef): EffectPrimitive[] {
+  const s = def.staysInPlay;
+  if (!s) return [];
+  if (s.onActor) return [{ kind: "attachSelf", ...(s.locked ? { locked: true } : {}) }];
+  return [
+    {
+      kind: "putInPlayOnSuccess",
+      tags: [def.name],
+      ...(s.counters !== undefined ? { counters: s.counters } : {}),
+      ...(s.locked ? { locked: true } : {}),
+    },
+  ];
+}
+
 export function handSpecFor(def: HandCardDef): CardSpec {
   const cardType = cardTypeOf(def);
   // Two modes at one level ("[aus] … [dom] …") need a variant to tell them
@@ -326,7 +347,7 @@ export function handSpecFor(def: HandCardDef): CardSpec {
     const bars = (m.restrictions ?? []).map((r) => RESTRICTION_EFFECTS[r]);
     const effects: EffectPrimitive[] =
       cardType === "action"
-        ? actionEffects(m)
+        ? [...actionEffects(m), ...(m.oneShot ? [] : placementOf(def))]
         : cardType === "combat"
           ? [
               {
@@ -441,7 +462,7 @@ export function handSpecFor(def: HandCardDef): CardSpec {
     // Step 6: "Unique" (p. 17), and what the entry is in play. A weapon
     // carries the tags a built weapon's entry does, so every rule that asks
     // "is this a weapon / a gun / melee" sees it.
-    ...(permanent && def.unique ? { unique: true } : {}),
+    ...((permanent || cardType === "action") && def.unique ? { unique: true } : {}),
     ...(permanent
       ? {
           permanent: {
@@ -1963,6 +1984,11 @@ export function registryFor(state: GameState, base: HandlerRegistry): HandlerReg
     // or from the vampire it is on.
     if ((def.types[0] === "Master" || def.types[0] === "Event") && def.staysInPlay) {
       addHandUse(h, def.name, def.ability !== undefined, def.action, def.staysInPlay.attach ? bearerOf : regionOf, false);
+    }
+    // An action card that put itself in play (0.12.58): from the acting
+    // minion it went on, or from its player's region.
+    if (def.types.length === 1 && def.types[0] === "Action" && def.staysInPlay) {
+      addHandUse(h, def.name, def.ability !== undefined, def.action, def.staysInPlay.onActor ? bearerOf : regionOf, false);
     }
     backfillCentralQueries(h);
     handHandlers.add(h);

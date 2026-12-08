@@ -154,6 +154,17 @@ const HAND_DEFS: HandCardDef[] = [
     ability: "During your next discard phase, you must burn this card.",
     staysInPlay: { tags: ["event", "transient"] },
   }),
+  // 0.12.59: action cards that put themselves in play on success, one on
+  // the actor and one in the region with counters beside a one-shot line.
+  def("Fuzz Self Attach", ["Action"], [{ stealth: 1 }], {
+    ability: "This vampire may burn this card to get +1 stealth.",
+    staysInPlay: { tags: [], onActor: true },
+  }),
+  def("Fuzz Self Region", ["Action"], [{ oneShot: true }, { level: "superior", disciplines: ["dom"] }], {
+    unique: true,
+    ability: "Lock this card to move 1 counter from this card to your pool.",
+    staysInPlay: { tags: [], counters: 2 },
+  }),
 ];
 
 /** The type each def stands for, for the coverage check. */
@@ -196,6 +207,8 @@ const KIND: Record<string, string> = {
   "Fuzz Location": "permanent",
   "Fuzz Archetype": "permanent",
   "Fuzz Event": "permanent",
+  "Fuzz Self Attach": "permanent",
+  "Fuzz Self Region": "permanent",
 };
 
 const BUILT = [

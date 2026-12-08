@@ -415,7 +415,11 @@ const NO_TOOL: ReadonlyArray<[RegExp, string]> = [
   ],
   // Found while building 0.12.36: effects of admitted cards that no tool
   // in the §9.4 table applies either.
-  [/\bRescue (?:a|an|the) [^.]*?\bfrom torpor\b/i, "no tool takes a vampire out of torpor yet"],
+  [
+    // "Move a vampire from torpor to …" too (0.12.58, Renewed Vigor).
+    /\bRescue (?:a|an|the) [^.]*?\bfrom torpor\b|\bmoves? (?:\w+ ){0,3}from torpor\b/i,
+    "no tool takes a vampire out of torpor yet",
+  ],
   [/\bDiablerize (?:a|an|the)\b/, "diablerie can't be played by hand yet"],
   [
     /\b(?:move|transfer)s? (?:[^.]*?\b)?(?:equipment|retainers?|a card played)\b[^.]*?\bto (?:this|another|any|a|an)\b|\bequipment among\b|\brearrange the equipment\b/i,
@@ -468,7 +472,8 @@ const NO_TOOL: ReadonlyArray<[RegExp, string]> = [
   // that inflicts it outside a strike was dealt with an effect nothing
   // applies — 9 library cards and 13 vampires until then.
   [
-    /\b(?:inflicts?|takes?|deals?) (?:\d+|X|an?|one|two|three)R? (?:additional |unpreventable |aggravated |non-aggravated |environmental )*damage\b/i,
+    // "Takes one point of aggravated damage" too (0.12.58, Sunrise Service).
+    /\b(?:inflicts?|takes?|deals?) (?:\d+|X|an?|one|two|three)R? (?:points? of )?(?:additional |unpreventable |aggravated |non-aggravated |environmental )*damage\b/i,
     "damage outside a strike has no tool yet",
   ],
   // Found by step 6's masters (0.12.56), in all three readers:
@@ -481,11 +486,12 @@ const NO_TOOL: ReadonlyArray<[RegExp, string]> = [
   ],
   // - "Does not unlock as normal", in every spelling: the engine unlocks a
   //   minion by itself (p. 19), so the table can't keep one locked.
-  [/\bunlock as normal\b/i, "the engine unlocks a minion by itself, so the table can't stop it"],
+  //   "Choose not to unlock this minion as normal" too (0.12.58).
+  [/\bunlock (?:\w+ ){0,2}as normal\b/i, "the engine unlocks a minion by itself, so the table can't stop it"],
   // - A phase of another Methuselah's turn in which its player is never
   //   asked anything, so no window opens for the clause.
   [
-    /\b(?:your (?:prey|predator)'s|each Methuselah's|another Methuselah's|that Methuselah's) (?:unlock|master|influence|discard) phase\b/i,
+    /\b(?:your (?:prey|predator)'s|each Methuselah's|any Methuselah's|another Methuselah's|that Methuselah's) (?:unlock|master|influence|discard) phase\b/i,
     "its player is asked nothing in another Methuselah's unlock, master, influence or discard phase",
   ],
   // - A card whose control passes by itself.
@@ -1238,7 +1244,7 @@ const PERMANENT_REFUSED: ReadonlyArray<[RegExp, string]> = [
   [/\bimmune to\b/i, "an immunity is one the engine would have to apply by itself"],
   [/\binstead\b/i, "a replacement is one the engine would have to apply by itself"],
   [
-    /\bcosts? [^.]*\b(?:additional|fewer|less|more|twice|[+-]\d+) (?:blood|pool)\b|\bhalf as much\b/i,
+    /\bcosts? [^.]*\b(?:additional|fewer|less|more|twice|[+-]\d+) (?:blood|pool)\b|\bhalf as much\b|\breduce [^.]*\bcost\b/i,
     "a change to what a card costs is one the engine charges by itself",
   ],
   [/[+-]\d+ capacity\b|\bgains? \d+ capacity\b/i, "a capacity change can't be played by hand"],
@@ -1255,7 +1261,19 @@ const PERMANENT_REFUSED: ReadonlyArray<[RegExp, string]> = [
   [/\bremove (?:this|that) [^.]*\bfrom the game\b/i, "removing a minion in play from the game can't be played by hand yet"],
   [/\b(?:is|are) transferred to\b/i, "no tool moves a card in play from one minion to another yet"],
   [/\bcancel\b/i, "a cancel from a card in play can't be played by hand yet"],
-  [/\bto heal\b/i, "healing is applied by the engine by itself"],
+  // "May heal" too, not only "to heal" (0.12.58, Repair the Undead Flesh).
+  [/\bheals?\b/i, "healing is applied by the engine by itself"],
+  // Found by the self-placing actions (0.12.58): rules the engine would
+  // have to apply by itself, which no tool reaches.
+  [/\bhas no effect\b/i, "making a card have no effect is one the engine would have to apply by itself"],
+  [/\b(?:attempt|action) fails\b|\bto fail\b/i, "making an action or a block fail is one the engine would have to apply by itself"],
+  [/\bunblockable\b/i, "an unblockable action is one the engine would have to apply by itself"],
+  [/\bflight\b/i, "flight is a rule the engine applies by itself"],
+  [/\b(?:it|this card) (?:becomes|represents) an?\b/i, "a card that becomes a minion can't be played by hand yet"],
+  [/\bis (?:Black Hand|a Seraph|Red List|infernal)\b/i, "a trait a card gives its bearer can't be played by hand yet"],
+  [/\bYour (?:prey|predator) (?:can|may|must)\b/i, "a clause another Methuselah uses can't be played by hand yet"],
+  [/\bcosts? X\b/i, "a cost of X can't be paid by hand yet"],
+  [/\bfor the remainder of the game\b|\buntil the end of the game\b/i, "an effect that lasts the rest of the game has no tool yet"],
 ];
 
 type HandRequirements = Pick<
@@ -1675,6 +1693,184 @@ function readEvent(card: CatalogCard): HandVerdict {
   };
 }
 
+/** Where an action card puts itself on success (0.12.58), as the first
+ *  clause of a sentence. "Put this card in play[ with N counters][,
+ *  locked]": the built `putInPlayOnSuccess`. Group 1 the counters, 2
+ *  "locked". Anything after ", and" or " and" is a rider at resolution. */
+const PLACE_REGION = /^Put this card (?:in|into) play(?: with (\d+) counters?)?(, locked)?(?:\.$|,? and |; )/i;
+/** "Put this card on (this|the) [acting] vampire / minion / <the clan or
+ *  trait the card requires>[, locked]": the built `attachSelf`, on the
+ *  acting minion. Group 1 "locked". */
+const PLACE_ACTOR =
+  /^Put this card on (?:this|the) (?:acting )?(?:vampire|minion|\p{Lu}[\p{L}'-]+(?: of)?(?: \p{Lu}[\p{L}'-]+)*)(, locked)?(?:\.$|,? and |; )/u;
+/** A sentence that places the card some other way. */
+const PLACE_OTHER = /\b(?:put|place|move|give) this card\b|\bthis card (?:is put|is placed|comes into play|enters play|contests)\b|\bput the [\w'-]+ (?:in|into) play\b/i;
+/** The header sentences of an action card that stays in play. */
+const ACTION_HEADER = /^(?:\+\d+ stealth action\.|Unique\.|Requires [^.]*\.)$/;
+
+type Placement = { onActor: boolean; counters?: number; locked?: true };
+
+/** One sentence's placement and the rider left after it, or null. */
+function readPlacement(s: string): { place: Placement; rider: string } | null {
+  const r = PLACE_REGION.exec(s);
+  if (r) {
+    return {
+      place: { onActor: false, ...(r[1] ? { counters: Number(r[1]) } : {}), ...(r[2] ? { locked: true as const } : {}) },
+      rider: s.slice(r[0].length).trim(),
+    };
+  }
+  const a = PLACE_ACTOR.exec(s);
+  if (a) return { place: { onActor: true, ...(a[1] ? { locked: true as const } : {}) }, rider: s.slice(a[0].length).trim() };
+  return null;
+}
+
+/**
+ * An Action card that puts itself in play on success (step 6, 0.12.58).
+ * The engine plays its outside: the action (undirected, its printed
+ * stealth), its cost and requirements, "Unique" (p. 17), and where it goes
+ * on success (p. 27): into its player's region (`putInPlayOnSuccess`,
+ * with its counters and "locked"), or on the acting minion (`attachSelf`).
+ * A rider in the same sentence ("…and unlock this vampire") is applied at
+ * resolution from the hand window, as a one-shot action's effect is; the
+ * rest is used by hand from play (`hand:use`). Refused, with the sentence:
+ * a directed action (the card goes on another Methuselah's minion), any
+ * other placement, a printed timing, and every clause a master in play is
+ * refused for.
+ */
+function readSelfPlacing(card: CatalogCard, reqs: HandRequirements): HandVerdict {
+  const text = card.text;
+  if (text.includes("Ⓓ")) {
+    return { refused: "a directed action that puts itself in play can't be played by hand yet" };
+  }
+  const kind = OTHER_KIND_ACTION.exec(text);
+  if (kind) return { refused: `its kind of action can't be kept by hand yet: "${kind[0]}"` };
+  if (CONDITIONAL_STEALTH.test(text) || AS_ABOVE_STEALTH.test(text) || AS_ABOVE_PLUS_STEALTH.test(text)) {
+    return { refused: "its starting stealth differs by version or by the board, which can't be read yet" };
+  }
+  if (/\bbecomes? (?:Sabbat|Camarilla|Anarch|Independent|Laibon)\b/.test(text)) {
+    return { refused: "sect changes are out of scope" };
+  }
+  const t = new RegExp(TIMING_SENTENCE.source).exec(text);
+  if (t) return { refused: `its timing can't be read yet: "${t[0]}"` };
+
+  let stealth = 0;
+  let unique = false;
+  let place: Placement | undefined;
+  const modes: HandCardDef["modes"] = [];
+  const kept: string[] = [];
+  /** Placed by a line that isn't a mode: every mode places. Else, by
+   *  mode: its own line, or the line "As above" repeats. */
+  let cardPlaced = false;
+  const modePlaced: boolean[] = [];
+  /** Take the placement out of one sentence; false if it disagrees. */
+  const take = (s: string): string | false | null => {
+    const p = readPlacement(s);
+    if (!p) return null;
+    if (place && JSON.stringify(place) !== JSON.stringify(p.place)) return false;
+    place = p.place;
+    return p.rider;
+  };
+  for (const [i, line] of text.split("\n").entries()) {
+    const icons = ICONS.exec(line);
+    let body = icons ? line.slice(icons[0].length) : line;
+    if (icons) {
+      const codes = [...icons[1]!.matchAll(/\[([a-zA-Z]{3})\]/g)].map((x) => x[1]!);
+      const superior = codes.every((c) => c === c.toUpperCase());
+      if (!superior && !codes.every((c) => c === c.toLowerCase())) {
+        return { refused: "a mode that mixes basic and superior can't be read" };
+      }
+      if (/Requires /.test(body)) return { refused: "a requirement on one mode can't be checked yet" };
+      modes.push({ level: superior ? "superior" : "basic", disciplines: codes.map((c) => c.toLowerCase()), directed: false, bleed: false });
+      // "As above, but …": the line before, placement and all. A named
+      // line ("As [tem] above") is not read: which line it repeats matters.
+      const asAbove = /^As (?:(\[[a-zA-Z]{3}\])*\s*)?above[,.]\s*/i.exec(body);
+      if (asAbove?.[1]) return { refused: "a line that repeats a named line can't be read yet" };
+      modePlaced.push(asAbove !== null && modePlaced.at(-1) === true);
+      if (asAbove) body = body.slice(asAbove[0].length);
+    }
+    const out: string[] = [];
+    for (const s of sentencesOf(body)) {
+      if (i === 0 && !icons && ACTION_HEADER.test(s)) {
+        const st = STEALTH_ACTION.exec(s);
+        if (st) stealth = Number(st[1]);
+        if (s === "Unique.") unique = true;
+        continue;
+      }
+      const rider = take(s);
+      if (rider === false) return { refused: "a card that goes to a different place by version can't be played by hand yet" };
+      if (rider !== null) {
+        if (icons) modePlaced[modePlaced.length - 1] = true;
+        else cardPlaced = true;
+        if (rider !== "") out.push(rider);
+        continue;
+      }
+      if (/^Requires\b/.test(s)) continue;
+      if (PLACE_OTHER.test(s)) return { refused: `a card placed this way can't be played by hand yet: "${s}"` };
+      out.push(s);
+    }
+    if (out.length > 0) kept.push(icons ? `${icons[0].trim()} ${out.join(" ")}` : out.join(" "));
+  }
+  if (!place) return { refused: "cards that stay in play can't be played by hand yet" };
+  if (modes.length === 0) {
+    if (card.disciplines.length > 0) return { refused: "its Disciplines can't be read from its text" };
+    modes.push({ level: "basic", disciplines: [], directed: false, bleed: false });
+  }
+  for (const [i, m] of modes.entries()) {
+    if (stealth > 0) m.stealth = stealth;
+    if (!cardPlaced && !modePlaced[i]) m.oneShot = true;
+  }
+  // A one-shot line's effect that outlasts its window: the window closes,
+  // and no card in play is left to open another (Pulse of the Canaille).
+  const lasting = /\bfor the remainder of (?:this|the) turn\b/i.exec(text);
+  if (lasting && modes.some((m) => m.oneShot)) {
+    return { refused: `an effect that outlasts its window, from a line that doesn't stay in play, has no tool yet: "${lasting[0]}"` };
+  }
+
+  const read = readExclusive(kept.join(" ").replace(/\s+/g, " ").trim(), card.name);
+  if ("refused" in read) return read;
+  // The built `attachSelf` bars a second copy on one minion by name
+  // (owner, 2026-10-28), which is the only "only one" it can keep.
+  if (read.exclusive !== undefined && !(place.onActor && read.exclusive === card.name)) {
+    return { refused: "a limit no built rule enforces on an action card in play" };
+  }
+  for (const [re, why, where] of MASTER_REFUSED) {
+    if (where === "seat" && place.onActor) continue;
+    const hit = re.exec(read.ability);
+    if (hit) return { refused: `${why}: "${hit[0].trim()}"` };
+  }
+  for (const s of sentencesOf(read.ability)) {
+    const each = EACH_GETS.exec(s);
+    if (each && !/\byou control\b/i.test(each[1]!)) {
+      return { refused: `an effect on minions its player doesn't control can't be played by hand yet: "${s}"` };
+    }
+  }
+  const scanned = scanAbility(card, read.ability, false, place.onActor);
+  if ("refused" in scanned) return scanned;
+  const { action } = scanned;
+  const ability = read.ability;
+  return {
+    def: {
+      name: card.name,
+      types: [...card.types],
+      poolCost: card.poolCost ?? 0,
+      bloodCost: card.bloodCost ?? 0,
+      modes,
+      ...reqs,
+      ...(unique ? { unique: true as const } : {}),
+      ...(ability !== "" ? { ability } : {}),
+      ...(action ? { action } : {}),
+      staysInPlay: {
+        tags: [],
+        ...(place.onActor ? { onActor: true as const } : {}),
+        ...(place.counters !== undefined ? { counters: place.counters } : {}),
+        ...(place.locked ? { locked: true as const } : {}),
+      },
+      text,
+      ...(card.image ? { image: card.image } : {}),
+    },
+  };
+}
+
 export function handCardDef(card: CatalogCard): HandVerdict {
   if (card.kind !== "library") {
     return { refused: "a vampire is read by handVampireDef" };
@@ -1721,7 +1917,10 @@ export function handCardDef(card: CatalogCard): HandVerdict {
       masterKinds = kinds;
     }
   }
-  if (!permanent && masterKinds === null && STAYS_IN_PLAY.some((re) => re.test(text))) {
+  // Step 6 (0.12.58): an action card that puts itself in play is read by
+  // `readSelfPlacing` below; every other type still waits.
+  const selfPlacing = !permanent && masterKinds === null && STAYS_IN_PLAY.some((re) => re.test(text));
+  if (selfPlacing && !(types.length === 1 && types[0] === "Action")) {
     return { refused: "cards that stay in play can't be played by hand yet" };
   }
   if (card.rawCost !== null && /X/.test(card.rawCost)) {
@@ -1808,8 +2007,12 @@ export function handCardDef(card: CatalogCard): HandVerdict {
 
   // Step 6: an equipment card or a retainer, or a master that stays in
   // play, read by its own reader with the requirements read above.
-  if (permanent || masterKinds !== null) {
-    const read = permanent ? readPermanent : (c: CatalogCard, r: HandRequirements) => readMaster(c, r, masterKinds!);
+  if (permanent || masterKinds !== null || selfPlacing) {
+    const read = permanent
+      ? readPermanent
+      : selfPlacing
+        ? readSelfPlacing
+        : (c: CatalogCard, r: HandRequirements) => readMaster(c, r, masterKinds!);
     return read(card, {
       requiresClans: [...card.requiresClans],
       requiresSects: [...card.requiresSects],

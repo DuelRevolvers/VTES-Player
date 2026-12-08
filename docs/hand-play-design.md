@@ -2201,7 +2201,7 @@ Each through a static a built card already uses:
 | 0.12.55 | Equipment and retainers (built, below) |
 | 0.12.56 | Masters that stay in play (built, below) |
 | 0.12.57 | Events (built, below) |
-| next | One-shot cards that put themselves in play (step 3's "stays in play" refusals) |
+| 0.12.59 | Action cards that put themselves in play (built, below) |
 
 #### BUILT 0.12.55: equipment and retainers
 
@@ -2379,6 +2379,84 @@ Darkness, Wormwood), which the engine would have to apply by itself.
 and the `pressCombat` tool went unused on the ten seeds, a third time
 (0.12.38, 0.12.42). An unused tool family now skips the walker's coin
 toss, not only the choice of family.
+
+#### BUILT 0.12.59: action cards that put themselves in play
+
+**What the engine plays.** An Action card whose text puts it in play is
+read by `readSelfPlacing` and compiled through the built action path. The
+engine plays:
+
+- The action, its printed stealth, cost and requirements, and "Unique"
+  (p. 17).
+- Where the card goes on success (p. 27). "Put this card on this [acting]
+  vampire" (or minion, or the clan the card requires) is the built
+  `attachSelf`, which bars a second copy on one minion by name (owner,
+  2026-10-28). "Put this card in play [with N counters][, locked]" is the
+  built `putInPlayOnSuccess`, tagged with the card's name only, since it
+  otherwise calls a card a location.
+- A line that doesn't place the card ("[obf] Draw 1 card from your
+  crypt" on Clotho's Gift) is `HandMode.oneShot`. It resolves as a
+  one-shot action, and the card burns. "As above" places the card as the
+  line it repeats does.
+
+**What its player does.** A rider in the placing sentence ("…and unlock
+this vampire") is applied at resolution from the hand window, as a
+one-shot action's effect is. The rest is used by hand from play
+(`hand:use`): from the actor it went on, or from its player's region.
+
+**What is refused**, each with the sentence:
+
+- A directed action: the card goes on another Methuselah's minion (79
+  cards).
+- Any other placement: "on a slave Gargoyle you control", "on that
+  vampire", "comes into play with 2 counters" by version.
+- A printed timing, a stealth that differs by version, and a line that
+  repeats a named line ("As [tem] above").
+- An effect from a one-shot line that outlasts its window ("For the
+  remainder of this turn").
+- Every clause a master in play is refused for, and every clause the
+  permanent reader refuses.
+
+Of the 274 cards step 3 refused as staying in play, 14 are dealt now
+(Ablative Skin, Black Metamorphosis, Clotho's Gift, Concert Tour,
+Ecstatic Agony, Emergency Powers, Enforcer, Marked Territory, SchreckNET,
+Shadow of the Beast, Tattoo Signal, Well-Marked, Zillah's Tears, Zip
+Line). Political actions (36, the Crusades among them), reactions,
+action modifiers and combat cards that stay in play still wait.
+
+**Defects found.** Reading the 30 cards the reader first dealt found 16
+it couldn't honour. One was in the new reader itself: a one-shot line put
+the card in play too (Clotho's Gift), which `oneShot` fixes. The rest are
+clauses no shared list caught. Each is refused now, in every reader that
+shares the list:
+
+1. **Healing:** "may heal", not only "to heal" (Repair the Undead Flesh).
+2. **A cost reduced:** "reduce that card's blood cost" (Masochism).
+3. **Damage:** "takes one point of aggravated damage" (Sunrise Service).
+4. **"Unlock as normal":** "choose not to unlock this minion as normal"
+   (Anima Gathering).
+5. **Another Methuselah's phase:** "any Methuselah's discard phase"
+   (Victim of Habit). This also refuses two vampires that 0.12.56's
+   defect 4 missed: Masika and Owain Evans.
+6. **Out of torpor:** "move from torpor" (Renewed Vigor).
+7. **Rules the engine applies by itself:** "has no effect" (Resilient
+   Mind), a block that fails (Vaulderie), an action made to fail
+   (Ahrimane Protectorate), "unblockable", and flight (Patagia).
+8. **Other cases:**
+   - A card that becomes a minion (Dual Form).
+   - A trait given to the bearer ("is Black Hand", Blooding).
+   - "Your prey can" (419 Operation).
+   - An action that costs X (Despiral).
+   - "For the remainder of the game" (Masai Blood Milk).
+
+Dealt totals, after the merge with `main` (0.12.58, where Bundle C waves
+135–136 and wave D3 built some cards that were dealt by hand before):
+
+- One-shot library cards, masters included: 220.
+- Vampires: 1,183 → 1,181.
+- Equipment and retainers: 23 of 120.
+- Masters and events in play: 24.
+- Self-placing actions: 14.
 
 ### The play count
 

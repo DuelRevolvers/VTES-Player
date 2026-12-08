@@ -5285,6 +5285,10 @@ export interface HandCardDef {
     stealth?: number;
     /** The timing printed on this mode's own line, beside the card's. */
     timing?: HandTiming[];
+    /** A line of an action card that stays in play which doesn't put it
+     *  there ("[obf] Draw 1 card from your crypt" on Clotho's Gift): it
+     *  resolves as a one-shot action, and the card burns (0.12.58). */
+    oneShot?: true;
     /** "Ⓓ Bleed any Methuselah" / "Ⓓ Bleed your predator or prey": the
      *  seats the bleed may aim at instead of the prey (§9.4 gap 3). */
     bleedAt?: "any" | "predatorOrPrey";
@@ -5359,6 +5363,15 @@ export interface HandCardDef {
   staysInPlay?: {
     tags: string[];
     attach?: { scope: "own" | "any"; kind?: "vampire"; readyOnly?: true };
+    /** An action card that puts itself in play on success (0.12.58):
+     *  "Put this card on this acting vampire" is the built `attachSelf`;
+     *  without it, "Put this card in play" is the built
+     *  `putInPlayOnSuccess`, into its player's region. */
+    onActor?: true;
+    /** "…in play with N counters". */
+    counters?: number;
+    /** "…, locked." */
+    locked?: true;
   };
   text: string;
   /** The card's KRCG scan, for the screen only: a hand card has no
