@@ -34,6 +34,8 @@ import { minionName, narrate, owned } from "./narrate.ts";
 import type { RuleSection } from "./rules.ts";
 import { CREDITS, RULE_SECTIONS, searchRules } from "./rules.ts";
 import type { LogNotice } from "./transport.ts";
+import type { DropBanner } from "./dropseat.ts";
+import { clockText } from "./dropseat.ts";
 import type { RewindBanner } from "./rewindask.ts";
 import { phaseBarFor, trackerFor, type Tracker } from "./steps.ts";
 import { chainFor, seatColorFor, type ChainLink } from "./chain.ts";
@@ -1521,6 +1523,38 @@ export function rewindBannerMarkup(banner: RewindBanner | null): string {
     </div>`;
 }
 
+/**
+ * One banner per dropped seat (docs/meialua-ideas-design.md §6.1). Every
+ * client draws it: the clock while the table waits, then the vote, with
+ * the two buttons for a player who hasn't voted. The words are decided in
+ * `dropBanner`; the clock's `data-ends` lets the table's ticker count it
+ * down between repaints.
+ */
+export function dropBannerMarkup(banners: readonly DropBanner[]): string {
+  return banners
+    .map(
+      (b) => `
+    <div class="rewindask dropask" role="status" data-seat="${esc(b.seat)}">
+      <b>${esc(b.text)}</b>
+      <span class="dim">${esc(b.status)}</span>
+      ${
+        b.endsAt !== null
+          ? `<span class="passclock dropclock" data-ends="${b.endsAt}" title="time left to come back">
+        ⏳ <b>${clockText(b.endsAt - Date.now())}</b>
+      </span>`
+          : ""
+      }
+      ${
+        b.canVote
+          ? `<button class="dropvote" data-seat="${esc(b.seat)}" data-bot="1">Give the seat to a bot</button>
+      <button class="dropvote" data-seat="${esc(b.seat)}" data-bot="0">Wait longer</button>`
+          : ""
+      }
+    </div>`,
+    )
+    .join("");
+}
+
 /** The bar's group for §4.1's row of playable cards. */
 const ROW_LABEL = "Cards you can play now";
 
@@ -2843,6 +2877,8 @@ export interface RenderInput {
   /** The open request to rewind, as this client's banner draws it, or
    *  null. The pure half is `rewindBanner` in rewindask.ts. */
   rewind?: RewindBanner | null;
+  /** Dropped seats' banners (§6.1), from `dropBanner` in dropseat.ts. */
+  drops?: DropBanner[];
   /** The hand card the player has clicked, if any — its legal plays are
    *  shown on the card itself. */
   selectedCard: string | null;
@@ -3185,6 +3221,7 @@ export function render(input: RenderInput): string {
       ${input.canLeave ? `<button id="leave-btn" class="gear leave" title="Leave this game">⏻ Leave</button>` : ""}
     </div>
     ${rewindBannerMarkup(input.rewind ?? null)}
+    ${dropBannerMarkup(input.drops ?? [])}
     <div id="playback" class="playback" hidden></div>
     ${stage(state, { dp, you: input.localSeat }, win ? { kind: win.kind, minimized: winMin } : null)}
     <!--

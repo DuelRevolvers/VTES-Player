@@ -63,6 +63,8 @@ import {
   wireControls,
   type KeyAction,
 } from "./keybinds.ts";
+import type { DropView } from "./dropseat.ts";
+import { clockText, dropBanner } from "./dropseat.ts";
 import type { RewindView } from "./rewindask.ts";
 import { rewindBanner, runRewind } from "./rewindask.ts";
 import type { GameTransport, RewindKind } from "./transport.ts";
@@ -86,6 +88,18 @@ export interface TableRewind {
   answer?(accept: boolean): void;
   /** Repaint when the request changes but the game does not — an answer
    *  arriving at the host. */
+  onChanged?(cb: () => void): () => void;
+}
+
+/**
+ * Dropped seats (docs/meialua-ideas-design.md §6.1), as the table sees
+ * them. The shell builds one from the host's session or the guest's
+ * transport; a private table has none.
+ */
+export interface TableDrops {
+  views(): DropView[];
+  vote(seat: string, bot: boolean): void;
+  /** Repaint when a vote arrives but the game does not change. */
   onChanged?(cb: () => void): () => void;
 }
 
@@ -164,6 +178,8 @@ export interface TableIdentity {
   autosave?: boolean;
   /** Undo asks the table, when other players are here. See `TableRewind`. */
   rewind?: TableRewind;
+  /** Dropped seats' clocks and votes. See `TableDrops`. */
+  drops?: TableDrops;
 }
 
 /** The decision on the table, or none. Named because `waitingFor` reads
@@ -317,6 +333,8 @@ export class DebugApp {
     if (this.table.say) onChat(() => this.paint());
     // Nor does an answer to the host's request to rewind.
     this.table.rewind?.onChanged?.(() => this.paint());
+    // Nor does a vote on a dropped seat.
+    this.table.drops?.onChanged?.(() => this.paint());
     this.paint();
   }
 
@@ -618,6 +636,7 @@ export class DebugApp {
       omniscient: this.transport instanceof LocalTransport && this.transport.isOmniscient,
       shared: this.shared(),
       rewind: this.rewindBannerNow(state),
+      drops: (this.table.drops?.views() ?? []).map(dropBanner),
       selectedCard: this.selectedCard,
       playNarrow: this.playNarrow,
       handOrder: this.handOrder[this.handSeat() ?? ""] ?? [],
@@ -888,16 +907,26 @@ export class DebugApp {
       clearInterval(this.rewindTicker);
       this.rewindTicker = null;
     }
-    if (!this.table.rewind?.view()) return;
+    const drops = this.root.querySelectorAll<HTMLElement>(".dropclock[data-ends]");
+    if (!this.table.rewind?.view() && drops.length === 0) return;
     this.rewindTicker = setInterval(() => {
       const digits = this.root.querySelector<HTMLElement>("#rewindclock b");
       const view = this.table.rewind?.view() ?? null;
-      if (!digits || !view) {
+      // A dropped seat's clock (§6.1) ticks the same way, from the
+      // deadline its banner was drawn with.
+      const clocks = this.root.querySelectorAll<HTMLElement>(".dropclock[data-ends]");
+      if ((!digits || !view) && clocks.length === 0) {
         if (this.rewindTicker !== null) clearInterval(this.rewindTicker);
         this.rewindTicker = null;
         return;
       }
-      digits.textContent = `${Math.max(0, Math.ceil((view.expiresAt - Date.now()) / 1000))}s`;
+      if (digits && view) {
+        digits.textContent = `${Math.max(0, Math.ceil((view.expiresAt - Date.now()) / 1000))}s`;
+      }
+      clocks.forEach((clock) => {
+        const b = clock.querySelector("b");
+        if (b) b.textContent = clockText(Number(clock.dataset.ends) - Date.now());
+      });
     }, 250);
   }
 
@@ -1658,6 +1687,13 @@ export class DebugApp {
     // transport: the buttons exist only where `rewindBanner` drew them.
     on("#rewind-accept", () => this.table.rewind?.answer?.(true));
     on("#rewind-refuse", () => this.table.rewind?.answer?.(false));
+    // A vote on a dropped seat (§6.1): the buttons exist only where
+    // `dropBanner` drew them, one pair per seat.
+    this.root.querySelectorAll<HTMLButtonElement>("button.dropvote").forEach((btn) => {
+      btn.addEventListener("click", () =>
+        this.table.drops?.vote(btn.dataset.seat ?? "", btn.dataset.bot === "1"),
+      );
+    });
     if (history) {
       on("#undo", () => this.rewindOrAsk("undo"));
       on("#undo-action", () => this.rewindOrAsk("undoAction"));

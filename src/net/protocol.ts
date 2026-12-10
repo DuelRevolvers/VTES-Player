@@ -31,8 +31,9 @@ import type { LogNotice, RewindKind } from "../ui/transport.ts";
 
 /** The protocol version. A peer on a different one is turned away with a
  *  message rather than left to fail in a confusing way later. 2: undo asks
- *  the table (`rewindAsk`, `rewindAnswer`, `rewindSettled`). */
-export const PROTOCOL_VERSION = 2;
+ *  the table (`rewindAsk`, `rewindAnswer`, `rewindSettled`). 3: dropped
+ *  seats wait and the table votes (`SyncMsg.drops`, `dropVote`). */
+export const PROTOCOL_VERSION = 3;
 
 // --- peer → host -----------------------------------------------------------
 
@@ -170,6 +171,15 @@ export interface RewindAnswerMsg {
   accept: boolean;
 }
 
+/** A seated peer's vote on a dropped seat (docs/meialua-ideas-design.md
+ *  §6.1): `bot` gives it to a bot, false waits longer. `id` is the vote's,
+ *  from `SyncMsg.drops`. A spectator's is ignored. */
+export interface DropVoteMsg {
+  type: "dropVote";
+  id: number;
+  bot: boolean;
+}
+
 export type PeerMessage =
   | HelloMsg
   | ChooseMsg
@@ -179,7 +189,24 @@ export type PeerMessage =
   | SetColorMsg
   | LeaveMsg
   | ChatMsg
-  | RewindAnswerMsg;
+  | RewindAnswerMsg
+  | DropVoteMsg;
+
+/**
+ * One dropped seat, as `SyncMsg.drops` carries it. IN THE SYNC rather than
+ * in a message of its own, for the reason `botNames` is: a player who
+ * reconnects mid-vote then needs no catch-up.
+ */
+export interface WireDrop {
+  seat: SeatId;
+  /** The player who dropped. */
+  name: string;
+  /** Milliseconds left on the clock, as `passIn` is; absent while the
+   *  table votes. */
+  clockMs?: number;
+  /** The open vote; absent while the clock runs. */
+  voteId?: number;
+}
 
 // --- host → peer -----------------------------------------------------------
 
@@ -250,6 +277,9 @@ export interface SyncMsg {
    * theirs.
    */
   passIn?: number;
+  /** Seats whose player dropped and hasn't come back yet, with each one's
+   *  clock or vote (docs/meialua-ideas-design.md §6.1). Absent when none. */
+  drops?: WireDrop[];
 }
 
 /** The answer to one `choose`. `error` means the host refused it. */

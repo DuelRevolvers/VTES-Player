@@ -22,9 +22,10 @@
 
 import type { DecisionPoint, GameState } from "../engine/index.ts";
 import { addChat } from "../ui/chat.ts";
+import type { DropView } from "../ui/dropseat.ts";
 import type { RewindView } from "../ui/rewindask.ts";
 import type { GameHistory, GameTransport, LogNotice, RewindKind } from "../ui/transport.ts";
-import type { HostMessage, PeerChannel } from "./protocol.ts";
+import type { HostMessage, PeerChannel, WireDrop } from "./protocol.ts";
 import { PROTOCOL_VERSION } from "./protocol.ts";
 
 export class PeerTransport implements GameTransport {
@@ -165,6 +166,37 @@ export class PeerTransport implements GameTransport {
     this.emit();
   }
 
+  /**
+   * Dropped seats as the last sync said, stamped with when it arrived, so
+   * each clock counts down on THIS clock (as `passLeftMs` does), and this
+   * player's vote on each open vote, by its id.
+   */
+  private drops: WireDrop[] = [];
+  private dropsHeardAt = 0;
+  private readonly myDropVotes = new Map<number, boolean>();
+
+  /** Every dropped seat as this screen draws it
+   *  (docs/meialua-ideas-design.md §6.1). */
+  dropViews(): DropView[] {
+    return this.drops.map((d) => ({
+      seat: d.seat,
+      name: d.name,
+      endsAt: d.clockMs === undefined ? null : this.dropsHeardAt + d.clockMs,
+      voteId: d.voteId ?? null,
+      mine: d.voteId === undefined ? null : (this.myDropVotes.get(d.voteId) ?? null),
+      canVote: d.voteId !== undefined && !this.spectating,
+    }));
+  }
+
+  /** Vote on a dropped seat. Once: the first vote stands. */
+  voteDrop(seat: string, bot: boolean): void {
+    const id = this.drops.find((d) => d.seat === seat)?.voteId;
+    if (id === undefined || this.spectating || this.myDropVotes.has(id)) return;
+    this.myDropVotes.set(id, bot);
+    if (this.channel.open) this.channel.send({ type: "dropVote", id, bot });
+    this.emit();
+  }
+
   /** Seat id → what to call it, when a bot has taken it over. Display
    *  only: the ids in `view()` are untouched. */
   private labels: Record<string, string> = {};
@@ -245,6 +277,8 @@ export class PeerTransport implements GameTransport {
         // Stamped with the arrival, not with the send: see `passLeftMs`.
         this.passLeftMs = msg.passIn ?? null;
         this.passHeardAt = Date.now();
+        this.drops = msg.drops ?? [];
+        this.dropsHeardAt = this.passHeardAt;
         this.emit();
         return;
       case "ack": {

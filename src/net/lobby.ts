@@ -19,6 +19,7 @@
 
 import { HeuristicAgent } from "../ai/heuristic.ts";
 import { addChat } from "../ui/chat.ts";
+import { dropWaitOf } from "../ui/dropseat.ts";
 import { DevServerSink, GameLog } from "../ui/gamelog.ts";
 import type { SeatConfig, TableConfig } from "../ui/newgame.ts";
 import { botSeats, buildTable, deckLabel, MAX_SEATS, seatDeckHash } from "../ui/newgame.ts";
@@ -458,6 +459,9 @@ export class LobbyHost {
     const session = new HostSession(
       transport,
       this.table.seats.filter((s) => s.kind === "remote").map((s) => s.name),
+      // Only a wait the lobby offers: this decides when a seat may change
+      // hands (§6.1).
+      { dropWaitMs: dropWaitOf(this.table.dropWaitMs) },
     );
 
     for (const guest of this.guests) {

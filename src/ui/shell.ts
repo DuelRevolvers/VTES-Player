@@ -91,6 +91,7 @@ import {
 } from "./cardsearch.ts";
 import { cardState } from "./cardstate.ts";
 import { MAX_LIBRARY, MIN_CRYPT, MIN_LIBRARY } from "./decks.ts";
+import { DROP_WAIT_CHOICES, dropWaitOf, waitWords } from "./dropseat.ts";
 
 /**
  * The Deck Builder's three tabs, in the order the owner asked for them:
@@ -3162,6 +3163,7 @@ export class Shell {
             ${this.spectators > 0 ? `<p class="note">${this.spectators} watching.</p>` : ""}
             ${this.seatingNote()}
             ${this.tableKindNote(guest ? guest.handPlay : null)}
+            ${online && !guest ? this.dropWaitNote() : ""}
           </div>
           <aside class="lobbychat">${this.chatPanel()}</aside>
         </div>
@@ -3247,6 +3249,24 @@ export class Shell {
     return `<label class="note tablekind">
       <input type="checkbox" id="ng-handplay" ${this.table.handPlay ? "checked" : ""} />
       <b>Any card table.</b> ${what}
+    </label>`;
+  }
+
+  /**
+   * How long the table waits for a player whose connection drops
+   * (docs/meialua-ideas-design.md §6.1). The host's choice: the host's
+   * session runs the clock.
+   */
+  private dropWaitNote(): string {
+    const now = dropWaitOf(this.table.dropWaitMs);
+    return `<label class="note">
+      If a player's connection drops, wait
+      <select id="ng-dropwait">
+        ${DROP_WAIT_CHOICES.map(
+          (ms) => `<option value="${ms}" ${ms === now ? "selected" : ""}>${waitWords(ms)}</option>`,
+        ).join("")}
+      </select>
+      for them, then vote on giving their seat to a bot.
     </label>`;
   }
 
@@ -5410,6 +5430,12 @@ export class Shell {
       this.lobbyHost?.update(this.table);
       this.paint();
     });
+    // The wait for a dropped player (§6.1).
+    const dropWait = this.root.querySelector<HTMLSelectElement>("#ng-dropwait");
+    dropWait?.addEventListener("change", () => {
+      this.table.dropWaitMs = dropWaitOf(Number(dropWait.value));
+      this.lobbyHost?.update(this.table);
+    });
 
     // The + box.
     this.on("#seat-add", () => {
@@ -5762,6 +5788,24 @@ export class Shell {
                 view: () => session.rewindView(),
                 ask: (kind: RewindKind) => void session.askRewind(kind),
                 onChanged: (cb: () => void) => session.onRewindChanged(cb),
+              },
+            }
+          : {}),
+      // DROPPED SEATS (§6.1): the host counts the votes in its session; a
+      // guest is told in each sync and votes through its transport.
+      ...(transport instanceof PeerTransport
+        ? {
+            drops: {
+              views: () => transport.dropViews(),
+              vote: (seat: string, bot: boolean) => transport.voteDrop(seat, bot),
+            },
+          }
+        : session
+          ? {
+              drops: {
+                views: () => session.dropViews(),
+                vote: (seat: string, bot: boolean) => session.voteDrop(seat, bot),
+                onChanged: (cb: () => void) => session.onDropChanged(cb),
               },
             }
           : {}),

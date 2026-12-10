@@ -32,6 +32,16 @@
 import { HeuristicAgent } from "../ai/heuristic.ts";
 import type { SeatId } from "../engine/index.ts";
 import { addChat } from "../ui/chat.ts";
+import type { DropView, DropVote } from "../ui/dropseat.ts";
+import {
+  castDropVote,
+  dropVerdict,
+  dropVoter,
+  dropWaitOf,
+  HOST_VOTER,
+  openDropVote,
+  waitWords,
+} from "../ui/dropseat.ts";
 import { colorProblem } from "../ui/profile.ts";
 import type { RewindRequest, RewindView } from "../ui/rewindask.ts";
 import {
@@ -49,11 +59,13 @@ import type { LocalTransport, RewindKind } from "../ui/transport.ts";
 import { AliasBook } from "./aliases.ts";
 import type {
   ChooseMsg,
+  DropVoteMsg,
   HelloMsg,
   HostChannel,
   HostMessage,
   PeerMessage,
   RewindAnswerMsg,
+  WireDrop,
 } from "./protocol.ts";
 import { PROTOCOL_VERSION } from "./protocol.ts";
 
@@ -122,12 +134,38 @@ export class HostSession {
    *  need not wait 30 seconds. */
   private readonly rewindAskMs: number;
 
+  /**
+   * Seats whose connection closed without Leave, and the player waited for
+   * (docs/meialua-ideas-design.md §6.1). While the clock runs, `timer` ends
+   * it and `vote` is null; once it has run out, the table votes and
+   * `timer` is null. A seat here is in no `peers` entry and has no bot.
+   */
+  private readonly drops = new Map<
+    SeatId,
+    {
+      name: string;
+      endsAt: number;
+      timer: ReturnType<typeof setTimeout> | null;
+      vote: DropVote | null;
+    }
+  >();
+  private nextDropId = 1;
+  private readonly dropListeners = new Set<() => void>();
+  /** How long the table waits for a dropped player. Set in the lobby; a
+   *  constructor option, so the tests need not wait two minutes. */
+  private readonly dropWaitMs: number;
+
   constructor(
     private readonly transport: LocalTransport,
     humanSeats: readonly SeatId[] = [],
-    opts: { rewindAskMs?: number } = {},
+    opts: { rewindAskMs?: number; dropWaitMs?: number } = {},
   ) {
     this.rewindAskMs = opts.rewindAskMs ?? REWIND_ASK_MS;
+    // Any length a test asks for, but only a lobby choice from a setting.
+    this.dropWaitMs =
+      typeof opts.dropWaitMs === "number" && opts.dropWaitMs > 0
+        ? opts.dropWaitMs
+        : dropWaitOf(undefined);
     this.humanSeats = new Set(humanSeats);
     // One subscription for the whole session: every change — a local
     // click, a peer's intent, an AI seat's move, an auto-pass — reaches
@@ -334,6 +372,143 @@ export class HostSession {
     // than to nobody — see `onLeave`.
     else if (msg.type === "leave") this.onLeave(channel);
     else if (msg.type === "rewindAnswer") this.onRewindAnswer(channel, msg);
+    else if (msg.type === "dropVote") this.onDropVote(channel, msg);
+  }
+
+  // --- dropped seats (docs/meialua-ideas-design.md §6.1) -----------------
+
+  /** Called whenever a dropped seat's clock or vote changes, so the host's
+   *  banner repaints when a vote arrives. */
+  onDropChanged(cb: () => void): () => void {
+    this.dropListeners.add(cb);
+    return () => this.dropListeners.delete(cb);
+  }
+
+  /** Every dropped seat as the host's own screen sees it. */
+  dropViews(): DropView[] {
+    return [...this.drops].map(([seat, d]) => ({
+      seat,
+      name: d.name,
+      endsAt: d.vote ? null : d.endsAt,
+      voteId: d.vote?.id ?? null,
+      mine: d.vote?.votes[HOST_VOTER] ?? null,
+      canVote: d.vote !== null,
+    }));
+  }
+
+  /** The host's own vote. */
+  voteDrop(seat: SeatId, bot: boolean): void {
+    this.castDrop(seat, HOST_VOTER, bot);
+  }
+
+  /**
+   * A seated peer's connection closed without Leave. The seat waits for
+   * them, with no bot: a bot now would play the turns of somebody whose
+   * router blinked. Every table sees the clock.
+   */
+  private onDrop(peer: Connected): void {
+    peer.off();
+    this.peers.delete(peer.seat);
+    // A voter who dropped no longer counts in anybody else's vote.
+    this.leaveVotes(peer.seat);
+    this.drops.set(peer.seat, { name: peer.name, endsAt: 0, timer: null, vote: null });
+    this.startDropClock(peer.seat);
+    this.transport.note(
+      `${peer.name} lost connection. The table waits ${waitWords(this.dropWaitMs)} for them to come back.`,
+    );
+    this.emitDrop();
+  }
+
+  private startDropClock(seat: SeatId): void {
+    const drop = this.drops.get(seat);
+    if (!drop) return;
+    drop.endsAt = Date.now() + this.dropWaitMs;
+    drop.vote = null;
+    drop.timer = setTimeout(() => this.openDropVote(seat), this.dropWaitMs);
+  }
+
+  /** The clock ran out: every connected player votes, the host included. */
+  private openDropVote(seat: SeatId): void {
+    const drop = this.drops.get(seat);
+    if (!drop || this.closed) return;
+    drop.timer = null;
+    const voters = [HOST_VOTER, ...[...this.peers.values()].filter((p) => p.channel.open).map((p) => p.seat)];
+    drop.vote = openDropVote(this.nextDropId++, voters);
+    this.transport.note(
+      `${drop.name} hasn't come back. The table votes: give ${seat} to a bot, or wait longer.`,
+    );
+    this.emitDrop();
+  }
+
+  private onDropVote(channel: HostChannel, msg: DropVoteMsg): void {
+    const peer = [...this.peers.values()].find((p) => p.channel === channel);
+    if (!peer) return;
+    const seat = [...this.drops].find(([, d]) => d.vote?.id === msg.id)?.[0];
+    if (seat !== undefined) this.castDrop(seat, peer.seat, msg.bot);
+  }
+
+  private castDrop(seat: SeatId, voter: string, bot: boolean): void {
+    const drop = this.drops.get(seat);
+    if (!drop?.vote) return;
+    drop.vote = castDropVote(drop.vote, voter, bot);
+    this.settleDrop(seat);
+  }
+
+  /** Take a departed voter out of every open vote, then see where each
+   *  stands: a vote they were holding up may now be decided. */
+  private leaveVotes(voter: string): void {
+    for (const [seat, drop] of this.drops) {
+      if (!drop.vote) continue;
+      drop.vote = dropVoter(drop.vote, voter);
+      this.settleDrop(seat);
+    }
+  }
+
+  /** End a vote whose verdict is in. A bot takes the seat by the same path
+   *  Leave uses; waiting longer starts the clock again. */
+  private settleDrop(seat: SeatId): void {
+    const drop = this.drops.get(seat);
+    if (!drop?.vote) return;
+    const verdict = dropVerdict(drop.vote);
+    if (verdict === "pending") {
+      this.emitDrop();
+      // A vote changes no game state, so the peers' banners need a sync.
+      this.broadcast();
+      return;
+    }
+    if (verdict === "bot") {
+      this.drops.delete(seat);
+      this.takeOver(seat, drop.name, "lost connection and the table voted for a bot");
+    } else {
+      this.startDropClock(seat);
+      this.transport.note(
+        `The table voted to wait ${waitWords(this.dropWaitMs)} more for ${drop.name}.`,
+      );
+    }
+    this.emitDrop();
+  }
+
+  /** A dropped player is back: the clock or vote ends. */
+  private endDrop(seat: SeatId): boolean {
+    const drop = this.drops.get(seat);
+    if (!drop) return false;
+    if (drop.timer) clearTimeout(drop.timer);
+    this.drops.delete(seat);
+    this.emitDrop();
+    return true;
+  }
+
+  private wireDrops(): WireDrop[] {
+    const now = Date.now();
+    return [...this.drops].map(([seat, d]) =>
+      d.vote
+        ? { seat, name: d.name, voteId: d.vote.id }
+        : { seat, name: d.name, clockMs: Math.max(0, d.endsAt - now) },
+    );
+  }
+
+  private emitDrop(): void {
+    for (const cb of [...this.dropListeners]) cb();
   }
 
   /** Seats whose chat the host is dropping. Not game state: it is about
@@ -377,6 +552,8 @@ export class HostSession {
       }, 0);
     }
     this.banned.add(peer.seat);
+    this.peers.delete(peer.seat);
+    this.leaveVotes(peer.seat);
     this.takeOver(peer.seat, peer.name, `was removed by the host: ${reason}`);
   }
 
@@ -424,6 +601,8 @@ export class HostSession {
     const peer = [...this.peers.values()].find((p) => p.channel === channel);
     if (!peer) return;
     peer.off();
+    this.peers.delete(peer.seat);
+    this.leaveVotes(peer.seat);
     this.takeOver(peer.seat, peer.name, "left");
   }
 
@@ -531,6 +710,11 @@ export class HostSession {
     // every change anyway, so a returning peer needs no catch-up
     // machinery: it just gets the next sync, which is the whole game.
     if (existing) existing.off();
+    // BACK BEFORE THE TABLE GAVE UP ON THEM: the clock or vote ends, and
+    // the seat, which no bot took, is theirs as it was.
+    if (this.endDrop(msg.seat)) {
+      this.transport.note(`${msg.name ?? msg.seat} is back.`);
+    }
     // TAKE THE SEAT BACK OFF THE BOT. A seat whose player left is handed
     // to a `HeuristicAgent` (`takeOver`), and that agent goes on
     // answering for it — so without this a returning player would sit
@@ -555,18 +739,16 @@ export class HostSession {
     // A player who dropped during an ask comes back to it, and may still
     // answer: their seat was asked when the host asked.
     if (this.rewind?.req.asked.includes(msg.seat)) this.resendRewind(channel);
-    // A DROPPED CONNECTION IS A DEPARTURE TOO. Closing the tab or losing
-    // the network sends no "leave", and without this the seat sat there
-    // with nobody to answer it — the table stalled rather than a bot
-    // stepping in (owner report 2026-09-25). Only while this channel is
-    // still the seat's: a kick, a Leave or a reconnect has already moved
-    // the seat on, and must not be taken over twice.
+    // A DROPPED CONNECTION. Closing the tab or losing the network sends no
+    // "leave", and the seat once sat there with nobody to answer it (owner
+    // report 2026-09-25). It waits on a clock, then the table votes
+    // (§6.1). Only while this channel is still the seat's: a kick, a Leave
+    // or a reconnect has already moved the seat on.
     channel.onClose?.(() => {
       if (this.closed) return;
       const peer = this.peers.get(msg.seat);
       if (!peer || peer.channel !== channel) return;
-      peer.off();
-      this.takeOver(peer.seat, peer.name, "lost connection");
+      this.onDrop(peer);
     });
   }
 
@@ -642,7 +824,12 @@ export class HostSession {
       deciding: this.transport.decision()?.seat ?? null,
       notices: this.transport.notices(),
       botNames: this.transport.botNames(),
+      ...this.dropsField(),
     });
+  }
+
+  private dropsField(): { drops?: WireDrop[] } {
+    return this.drops.size > 0 ? { drops: this.wireDrops() } : {};
   }
 
   private syncOne(seat: SeatId): void {
@@ -671,6 +858,7 @@ export class HostSession {
       notices: this.transport.notices(),
       botNames: this.transport.botNames(),
       ...(passIn === null ? {} : { passIn }),
+      ...this.dropsField(),
     });
   }
 
@@ -693,6 +881,8 @@ export class HostSession {
     this.closed = true;
     if (this.rewind) clearTimeout(this.rewind.timer);
     this.rewind = null;
+    for (const d of this.drops.values()) if (d.timer) clearTimeout(d.timer);
+    this.drops.clear();
     this.offChanged();
     for (const seat of [...this.peers.keys()]) this.disconnect(seat, reason);
     for (const channel of this.spectators.splice(0)) {

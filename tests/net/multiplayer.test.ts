@@ -409,10 +409,11 @@ describe("relabelling a seat a bot took over", () => {
 
   // Owner report 2026-09-25: a player left mid-game and nobody took the
   // seat. Closing a tab or losing the network sends no "leave" — only the
-  // channel closing says they have gone.
-  it("hands a seat to a bot when its connection DROPS, and back on rejoin", async () => {
+  // channel closing says they have gone. Since §6.1 the seat waits on a
+  // clock and the table votes; here the host is the only voter.
+  it("hands a seat to a bot when its connection DROPS and the table votes, and back on rejoin", async () => {
     const host = new LocalTransport({ setup });
-    const session = new HostSession(host, ["Bob"]);
+    const session = new HostSession(host, ["Bob"], { dropWaitMs: 20 });
     const { host: h, peer: p } = loopback();
     session.accept(h);
     new PeerTransport(p, "Bob", "Bob");
@@ -421,8 +422,11 @@ describe("relabelling a seat a bot took over", () => {
 
     p.close(); // no goodbye message — the wire just goes
     await settle();
-    expect(host.botNames()["Bob"]).toBe("Bob Bot");
+    expect(host.botNames()["Bob"]).toBeUndefined();
     expect(session.connectedSeats).not.toContain("Bob");
+    await new Promise((r) => setTimeout(r, 40));
+    session.voteDrop("Bob", true);
+    expect(host.botNames()["Bob"]).toBe("Bob Bot");
 
     const { host: h2, peer: p2 } = loopback();
     session.accept(h2);

@@ -1712,6 +1712,25 @@ a bot. This design reuses it.
 **Tests:** a drop starts the clock; a return stops it; a vote for a bot
 seats one; a player who returns gets the seat back.
 
+**As built (0.12.70).** The pure rules are in `src/ui/dropseat.ts`; the
+clocks and votes are in `HostSession` (`host.ts`); the bot comes from
+`takeOver`, the function Leave and a kick already use. Changes from the
+design above:
+
+- **No `dropVoteAsk` message.** Each dropped seat rides in every `sync`
+  as `drops: [{ seat, name, clockMs? , voteId? }]`, as `botNames` does,
+  so a player who reconnects mid-vote needs no catch-up. Peers vote with
+  `dropVote { id, bot }`. The protocol is now version 3.
+- **The voters** are the host and every seated peer still connected when
+  the clock runs out. Spectators watch. A voter who drops, leaves or is
+  removed is taken out of the count. A vote stays open until one side has
+  more than half, or until everyone has voted and the count is even, when
+  the host's vote decides. It has no timer of its own.
+- **The lobby** offers 1, 2, 5 or 10 minutes (default 2), on the host's
+  lobby screen only. Any other value falls back to 2 minutes.
+- **Leave** still hands the seat to a bot at once; only a connection that
+  closes without Leave waits.
+
 ### 6.2 Connection banner
 
 **From:** comparison §6.5. **Measure first.**
