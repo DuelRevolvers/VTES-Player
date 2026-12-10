@@ -70,6 +70,7 @@ import { glowingMinions } from "./glow.ts";
 import { refusalText } from "./refusal.ts";
 import { judgeDataNow, judgeMarkup, type HelpTab } from "./judge.ts";
 import { groupByOwner, optionTargets, tableCardName, tableOwner } from "./pointers.ts";
+import type { SeatStats } from "./stats.ts";
 
 /**
  * Who is sitting in a seat, for the thumbnail on their mat.
@@ -3362,6 +3363,8 @@ export interface FinishedView {
   winner: string | null;
   /** Every seat, best first, for the final tally. */
   standings: Array<{ seat: string; victoryPoints: number; ousted: boolean }>;
+  /** Each seat's numbers from the log (`statsFrom`, §9.1). */
+  stats: SeatStats[];
 }
 
 /**
@@ -3377,22 +3380,44 @@ export interface FinishedView {
 function gameOverDialog(input: RenderInput): string {
   const f = input.finished;
   if (!f) return "";
+  const statOf = new Map(f.stats.map((s) => [s.seat, s]));
   const rows = f.standings
-    .map(
-      (s) => `<tr class="${s.seat === f.winner ? "won" : ""}">
+    .map((s) => {
+      const st = statOf.get(s.seat);
+      const out = !st?.left
+        ? ""
+        : `${st.left === "withdrew" ? "withdrew" : "ousted"}${st.leftOnTurn ? `, turn ${st.leftOnTurn}` : ""}`;
+      return `<tr class="${s.seat === f.winner ? "won" : ""}">
         <td>${esc(s.seat)}</td>
         <td>${s.victoryPoints} VP</td>
-        <td class="dim">${s.ousted ? "ousted" : ""}</td>
-      </tr>`,
-    )
+        <td>${st?.poolBled ?? 0}</td>
+        <td>${st?.biggestBleed ?? 0}</td>
+        <td>${st?.preyOusted ?? 0}</td>
+        <td>${st?.blocks ?? 0}</td>
+        <td>${st?.votesCast ?? 0}</td>
+        <td>${st?.referendumsPassed ?? 0} / ${st?.referendumsCalled ?? 0}</td>
+        <td>${st?.diableries ?? 0}</td>
+        <td class="dim">${out}</td>
+      </tr>`;
+    })
     .join("");
   return `
     <div class="scrim" id="over-scrim"></div>
     <div class="modal overmodal" role="dialog" aria-label="The game is over">
       <div class="modalcard">
         <h2>${f.winner ? `${esc(f.winner)} wins` : "A draw"}</h2>
-        <table class="lbtable">
-          <thead><tr><th>Player</th><th>VP</th><th></th></tr></thead>
+        <table class="lbtable overstats">
+          <thead><tr>
+            <th>Player</th><th>VP</th>
+            <th title="All the pool this player's successful bleeds burned">Pool bled</th>
+            <th title="The most pool one successful bleed burned">Best bleed</th>
+            <th title="Prey ousted while this player was their predator (p. 37)">Prey ousted</th>
+            <th title="Block attempts that succeeded">Blocks</th>
+            <th title="Every vote cast, for or against">Votes</th>
+            <th title="Referendums passed / called">Referendums</th>
+            <th>Diableries</th>
+            <th></th>
+          </tr></thead>
           <tbody>${rows}</tbody>
         </table>
         <p class="note">

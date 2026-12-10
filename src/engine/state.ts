@@ -2196,7 +2196,11 @@ export type GameEvent =
   | { type: "MinionCountersChanged"; minion: MinionId; kind: string; delta: number }
   | { type: "BloodBurned"; minion: MinionId; amount: number }
   | { type: "BloodGained"; minion: MinionId; amount: number }
-  | { type: "PoolBurned"; seat: SeatId; amount: number }
+  /** `bleedBy` is set on the ONE burn a successful bleed causes (p. 21):
+   *  the acting minion's controller. Every other burn (costs, taxes,
+   *  referendum terms) leaves it unset. Read by the end-of-game stats
+   *  (docs/meialua-ideas-design.md §9.1). */
+  | { type: "PoolBurned"; seat: SeatId; amount: number; bleedBy?: SeatId }
   | { type: "PoolGained"; seat: SeatId; amount: number }
   | { type: "EdgeTaken"; seat: SeatId }
   | { type: "ActionResolved"; actionId: ActionId; success: boolean }

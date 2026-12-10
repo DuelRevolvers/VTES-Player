@@ -74,6 +74,7 @@ import type { RewindView } from "./rewindask.ts";
 import { rewindBanner, runRewind } from "./rewindask.ts";
 import type { GameTransport, RewindKind } from "./transport.ts";
 import { LocalTransport } from "./transport.ts";
+import { statsFrom } from "./stats.ts";
 
 /**
  * Undo asks the table (docs/meialua-ideas-design.md §2.1), as the table
@@ -549,6 +550,7 @@ export class DebugApp {
       standings: [...state.seats]
         .map((s) => ({ seat: s.id, victoryPoints: s.victoryPoints, ousted: s.ousted }))
         .sort((a, b) => b.victoryPoints - a.victoryPoints || a.seat.localeCompare(b.seat)),
+      stats: statsFrom(state.eventLog, state.seats.map((s) => s.id), state),
     };
   }
 

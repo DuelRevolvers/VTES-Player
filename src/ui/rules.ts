@@ -568,6 +568,10 @@ export const RULE_SECTIONS: RuleSection[] = [
         <li><b>Type / in the chat</b>, then a few letters of a card's name,
         to pick the card from a list (arrow keys and Enter, or click).
         Card names in chat lines are links: hover one to see the card.</li>
+        <li><b>When the game ends</b>, the end screen shows each player's
+        stats: pool bled, their best single bleed, prey ousted, successful
+        blocks, votes cast, referendums passed and called, diableries, and
+        the turn they left. Hover a column's heading for what it counts.</li>
         <li><b>Alerts</b> tell you when the table is waiting for you: a
         notice when you can block, vote or act in combat, and a blinking tab
         title while you're in another tab. ⚙ Settings has <b>Alerts</b> and

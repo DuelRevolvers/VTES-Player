@@ -1639,6 +1639,12 @@ button.pile.opens:hover { border-color: var(--gold); color: var(--gold); }
 .overmodal { z-index: 60; }
 .overmodal .modalcard { width: min(420px, 92vw); }
 .overmodal .lbtable tr.won td { color: var(--gold); font-weight: 600; }
+/* §9.1: ten stat columns need more room than the old three. */
+.overmodal .modalcard:has(.overstats) { width: min(860px, 94vw); }
+.overstats th, .overstats td { text-align: right; white-space: nowrap; }
+.overstats th:first-child, .overstats td:first-child,
+.overstats th:last-child, .overstats td:last-child { text-align: left; }
+.overstats th[title] { cursor: help; }
 #over-scrim { z-index: 59; }
 
 .card.removed { border-color: var(--accent); }

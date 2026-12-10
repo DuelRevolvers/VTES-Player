@@ -635,7 +635,29 @@ describe("the end-of-game prompt", () => {
       { seat: "Alice", victoryPoints: 2, ousted: false },
       { seat: "Bob", victoryPoints: 0, ousted: true },
     ],
+    stats: [
+      {
+        seat: "Alice", biggestBleed: 4, poolBled: 9, preyOusted: 1, blocks: 2, votesCast: 5,
+        referendumsCalled: 3, referendumsPassed: 2, diableries: 1, left: null, leftOnTurn: null,
+      },
+      {
+        seat: "Bob", biggestBleed: 0, poolBled: 0, preyOusted: 0, blocks: 0, votesCast: 0,
+        referendumsCalled: 0, referendumsPassed: 0, diableries: 0,
+        left: "ousted" as const, leftOnTurn: 7,
+      },
+    ],
   };
+
+  it("draws each seat's stats and when it was ousted (§9.1)", () => {
+    const html = screen({ finished });
+    const alice = html.slice(html.indexOf("<td>Alice</td>"), html.indexOf("<td>Bob</td>"));
+    expect(alice).toContain("<td>9</td>");
+    expect(alice).toContain("<td>4</td>");
+    expect(alice).toContain("<td>2 / 3</td>");
+    expect(alice).not.toContain("ousted");
+    expect(html).toContain("ousted, turn 7");
+    expect(html).toContain("Prey ousted");
+  });
 
   it("offers both answers and names the winner", () => {
     const html = screen({ finished });

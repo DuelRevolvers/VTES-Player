@@ -10887,7 +10887,10 @@ export class VtesEngine implements EngineOps {
             ? af.bleedPayer
             : af.target;
         if (bleed > 0) {
-          this.emit({ type: "PoolBurned", seat: payer, amount: bleed });
+          // `bleedBy` marks THIS burn as the bleed's (p. 21), so a reader
+          // never has to guess it from timing. Major Boon's payer still
+          // counts: "the bleed is still successful".
+          this.emit({ type: "PoolBurned", seat: payer, amount: bleed, bleedBy: af.actingSeat });
           if (payer === af.bleedPayer) af.bleedBoonPaid = true;
         }
         if (bleed >= 1) {

@@ -2108,6 +2108,43 @@ diableries, and the turn the seat was ousted.
 - Use the event types `narrate` reads; its `switch` is the list.
 - A fixed-seed simulated game gives fixed numbers to test against.
 
+**As built (0.12.74).** The owner chose the engine field over guessing
+(December 10, 2026).
+
+- **Engine:** one optional field, `bleedBy`, on the `PoolBurned` that a
+  successful bleed causes (`engine.ts`, the bleed branch of resolution).
+  It names the acting minion's controller. No rule changed, and no event
+  type was added. It's set only when the burn is more than 0, so a bleed
+  for 0 never counts (FAQ p. 46). Major Boon's payer burns, but the
+  bleed is still the acting seat's ("the bleed is still successful").
+- **Prey ousted, not "ousts":** the rules give the point to the predator
+  "no matter how or by whom your prey was ousted" (p. 37). `statsFrom`
+  reads the predator from the seating, skipping seats already gone.
+  Seats ousted together arrive as back-to-back `Ousted` events
+  (`oustBatch`), and each one's predator is read before any of them
+  leaves, so a predator going out in the same oust still gets the credit.
+  A withdrawn seat's predator gets nothing (p. 38), and the seat counts as
+  gone after that.
+- **Which seat a minion belongs to** comes from the log first
+  (`ActionAnnounced`, `BlockDeclared`, `CardPlayed`, `VoteCast`,
+  `AllyEnteredPlay`, then `ControlChanged`), so a minion that changed
+  hands counts for whoever controlled it at the time. The final state is
+  only a fallback, because an ousted seat's minions are cleared from it.
+- **Signature:** `statsFrom(events, seats, state?)` returns one
+  `SeatStats` for each seat, in seating order. `left` is `"ousted"`,
+  `"withdrew"` or `null`, and `leftOnTurn` is the last `TurnBegan` before
+  the seat left.
+- **Screen:** the game-over dialog has a column for each stat, with a
+  tooltip on each heading. 9.2 builds on this dialog.
+- **Tests** (`tests/ui/stats.test.ts`): a hand-built log for each rule,
+  including what must not count (a cost paid during a bleed, a failed
+  block, a failed referendum, the seat that did the damage in an oust).
+  Three simulated games check the stats against the engine: one prey
+  ousted for each `Ousted` event, and `left` matching `seat.ousted`.
+  They also check that every guest's masked log gives the host's
+  numbers, and that the same seed gives the same stats. The checks pin
+  rules, not fixed numbers, so a change to the AI doesn't break them.
+
 ### 9.2 End screen and share image
 
 **From:** comparison §6.9. **Cost:** medium. **Engine:** no change.
