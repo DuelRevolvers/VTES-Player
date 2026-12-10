@@ -32,8 +32,9 @@ import type { LogNotice, RewindKind } from "../ui/transport.ts";
 /** The protocol version. A peer on a different one is turned away with a
  *  message rather than left to fail in a confusing way later. 2: undo asks
  *  the table (`rewindAsk`, `rewindAnswer`, `rewindSettled`). 3: dropped
- *  seats wait and the table votes (`SyncMsg.drops`, `dropVote`). */
-export const PROTOCOL_VERSION = 3;
+ *  seats wait and the table votes (`SyncMsg.drops`, `dropVote`). 4: a
+ *  slow player can be nudged (`SyncMsg.asking`, `nudge`, `nudged`). */
+export const PROTOCOL_VERSION = 4;
 
 // --- peer → host -----------------------------------------------------------
 
@@ -180,6 +181,13 @@ export interface DropVoteMsg {
   bot: boolean;
 }
 
+/** "Nudge the player deciding `seq`" (docs/meialua-ideas-design.md
+ *  §5.2). The host checks it and refuses quietly: a nudge is a courtesy. */
+export interface NudgeMsg {
+  type: "nudge";
+  seq: number;
+}
+
 export type PeerMessage =
   | HelloMsg
   | ChooseMsg
@@ -190,7 +198,8 @@ export type PeerMessage =
   | LeaveMsg
   | ChatMsg
   | RewindAnswerMsg
-  | DropVoteMsg;
+  | DropVoteMsg
+  | NudgeMsg;
 
 /**
  * One dropped seat, as `SyncMsg.drops` carries it. IN THE SYNC rather than
@@ -280,6 +289,15 @@ export interface SyncMsg {
   /** Seats whose player dropped and hasn't come back yet, with each one's
    *  clock or vote (docs/meialua-ideas-design.md §6.1). Absent when none. */
   drops?: WireDrop[];
+  /**
+   * The open decision, for Nudge (docs/meialua-ideas-design.md §5.2): its
+   * `seq`, whose it is, how long it has been open (measured as this
+   * message was built, as `passIn` is), and whether THIS peer has nudged
+   * it. Who is thinking, and for how long, is public at a real table.
+   * Absent when no PERSON is asked: a bot, a dropped seat, or a finished
+   * game.
+   */
+  asking?: { seq: number; seat: SeatId; forMs: number; nudged: boolean };
 }
 
 /** The answer to one `choose`. `error` means the host refused it. */
@@ -382,6 +400,12 @@ export interface RewindSettledMsg {
   outcome: "done" | "refused" | "expired";
 }
 
+/** "Somebody nudged you" (§5.2): play the alert, whatever the settings. */
+export interface NudgedMsg {
+  type: "nudged";
+  from: string;
+}
+
 export type HostMessage =
   | WelcomeMsg
   | SyncMsg
@@ -391,7 +415,8 @@ export type HostMessage =
   | StartedMsg
   | ChatLineMsg
   | RewindAskMsg
-  | RewindSettledMsg;
+  | RewindSettledMsg
+  | NudgedMsg;
 
 /**
  * A two-way link carrying one side's messages to the other.

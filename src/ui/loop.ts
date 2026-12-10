@@ -23,6 +23,8 @@ import { downloadSave, readSaveFile } from "./history.ts";
 import { autoSave, loadSaves, saveAs } from "./savedgames.ts";
 import { showNotice, showSaved } from "./notice.ts";
 import { alertFor, alertMessage, playAlertTone, startTitleBlink } from "./alert.ts";
+import type { NudgeView } from "./nudge.ts";
+import { nudgeButton, nudgedMessage } from "./nudge.ts";
 import { guardNow, type GuardKeep } from "./misclick.ts";
 import { stageWindowKey } from "./stagewindow.ts";
 import { livePlan, nudgePlan, runPlan, transfersLeft, type TransferPlan } from "./transferplan.ts";
@@ -104,6 +106,20 @@ export interface TableDrops {
 }
 
 /**
+ * Nudge a slow player (docs/meialua-ideas-design.md §5.2). The shell
+ * builds one from the host's session or the guest's transport; a private
+ * table has none.
+ */
+export interface TableNudge {
+  /** The open decision, or null when no person is asked. */
+  view(): NudgeView | null;
+  /** Nudge the player deciding now. */
+  nudge(): void;
+  /** Somebody nudged THIS player; `from` is their name. */
+  onNudged(cb: (from: string) => void): () => void;
+}
+
+/**
  * Who is at this table, as far as the SCREEN is concerned.
  *
  * None of it is game state — the engine knows seats by id and nothing
@@ -180,6 +196,8 @@ export interface TableIdentity {
   rewind?: TableRewind;
   /** Dropped seats' clocks and votes. See `TableDrops`. */
   drops?: TableDrops;
+  /** Nudge a slow player. See `TableNudge`. */
+  nudge?: TableNudge;
 }
 
 /** The decision on the table, or none. Named because `waitingFor` reads
@@ -335,6 +353,9 @@ export class DebugApp {
     this.table.rewind?.onChanged?.(() => this.paint());
     // Nor does a vote on a dropped seat.
     this.table.drops?.onChanged?.(() => this.paint());
+    // Somebody nudged this player (§5.2): the alert plays whatever the
+    // alert settings say, because a person asked for it.
+    this.table.nudge?.onNudged((from) => this.nudged(from));
     this.paint();
   }
 
@@ -637,6 +658,7 @@ export class DebugApp {
       shared: this.shared(),
       rewind: this.rewindBannerNow(state),
       drops: (this.table.drops?.views() ?? []).map(dropBanner),
+      nudge: nudgeButton(this.table.nudge?.view() ?? null, this.table.localSeat ?? null),
       selectedCard: this.selectedCard,
       playNarrow: this.playNarrow,
       handOrder: this.handOrder[this.handSeat() ?? ""] ?? [],
@@ -889,6 +911,40 @@ export class DebugApp {
     if (kinds.includes("notice") && mine) showNotice(alertMessage(mine));
     if (kinds.includes("tone")) playAlertTone();
     if (kinds.includes("title")) startTitleBlink();
+  }
+
+  /** Somebody nudged this player (§5.2): the §5.1 alert, all of it, with
+   *  neither switch asked — a person asked for it. */
+  private nudged(from: string): void {
+    showNotice(nudgedMessage(from));
+    playAlertTone();
+    if (typeof document !== "undefined" && document.hidden) startTitleBlink();
+  }
+
+  /**
+   * The Nudge button is drawn hidden until the decision has been open 20
+   * seconds; this shows it then, without a repaint. Replaced on every
+   * paint, which draws the button afresh.
+   */
+  private nudgeTimer: ReturnType<typeof setTimeout> | null = null;
+
+  private armNudge(): void {
+    if (this.nudgeTimer !== null) clearTimeout(this.nudgeTimer);
+    this.nudgeTimer = null;
+    const btn = this.root.querySelector<HTMLButtonElement>("button.nudge[data-due]");
+    if (!btn) return;
+    btn.addEventListener("click", () => {
+      btn.disabled = true;
+      this.table.nudge?.nudge();
+    });
+    if (!btn.hidden) return;
+    const show = (): void => {
+      this.nudgeTimer = null;
+      btn.hidden = false;
+    };
+    const wait = Number(btn.dataset.due) - Date.now();
+    if (wait <= 0) show();
+    else this.nudgeTimer = setTimeout(show, wait);
   }
 
   private rewindBannerNow(state: GameState) {
@@ -1694,6 +1750,8 @@ export class DebugApp {
         this.table.drops?.vote(btn.dataset.seat ?? "", btn.dataset.bot === "1"),
       );
     });
+    // Nudge (§5.2): drawn only where `nudgeButton` said so.
+    this.armNudge();
     if (history) {
       on("#undo", () => this.rewindOrAsk("undo"));
       on("#undo-action", () => this.rewindOrAsk("undoAction"));

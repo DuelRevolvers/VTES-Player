@@ -5809,6 +5809,29 @@ export class Shell {
               },
             }
           : {}),
+      // NUDGE (§5.2): the host checks and delivers every nudge in its
+      // session; a guest is told who is asked in each sync.
+      ...(transport instanceof PeerTransport
+        ? {
+            nudge: {
+              view: () => transport.nudgeView(),
+              nudge: () => transport.nudge(),
+              onNudged: (cb: (from: string) => void) => transport.onNudged(cb),
+            },
+          }
+        : session
+          ? {
+              nudge: {
+                view: () => session.nudgeView(this.mySeat()),
+                nudge: () => {
+                  const dp = transport.decision();
+                  const me = this.mySeat();
+                  if (dp && me !== null) session.nudge(dp.seq, me);
+                },
+                onNudged: (cb: (from: string) => void) => session.onNudged(cb),
+              },
+            }
+          : {}),
     });
 
     // BEING REMOVED HAS TO BE SAID OUT LOUD, and this has to be wired

@@ -30,7 +30,7 @@
  */
 
 import { HeuristicAgent } from "../ai/heuristic.ts";
-import type { SeatId } from "../engine/index.ts";
+import type { DecisionPoint, SeatId } from "../engine/index.ts";
 import { addChat } from "../ui/chat.ts";
 import type { DropView, DropVote } from "../ui/dropseat.ts";
 import {
@@ -42,6 +42,8 @@ import {
   openDropVote,
   waitWords,
 } from "../ui/dropseat.ts";
+import type { Asking, NudgeView } from "../ui/nudge.ts";
+import { NUDGE_AFTER_MS, nudgeNote, nudgeRefusal, trackAsking, withNudge } from "../ui/nudge.ts";
 import { colorProblem } from "../ui/profile.ts";
 import type { RewindRequest, RewindView } from "../ui/rewindask.ts";
 import {
@@ -63,7 +65,9 @@ import type {
   HelloMsg,
   HostChannel,
   HostMessage,
+  NudgeMsg,
   PeerMessage,
+  SyncMsg,
   RewindAnswerMsg,
   WireDrop,
 } from "./protocol.ts";
@@ -155,12 +159,25 @@ export class HostSession {
    *  constructor option, so the tests need not wait two minutes. */
   private readonly dropWaitMs: number;
 
+  /**
+   * The open decision, for Nudge (docs/meialua-ideas-design.md §5.2): when
+   * it was first asked, on this clock, and who has nudged it. Kept current
+   * on every change, so a new decision starts its clock when it opens.
+   */
+  private asking: Asking | null = null;
+  private readonly nudgedListeners = new Set<(from: string) => void>();
+  /** How long a decision is open before the table may nudge. A
+   *  constructor option, so the tests need not wait 20 seconds. */
+  private readonly nudgeAfterMs: number;
+
   constructor(
     private readonly transport: LocalTransport,
     humanSeats: readonly SeatId[] = [],
-    opts: { rewindAskMs?: number; dropWaitMs?: number } = {},
+    opts: { rewindAskMs?: number; dropWaitMs?: number; nudgeAfterMs?: number } = {},
   ) {
     this.rewindAskMs = opts.rewindAskMs ?? REWIND_ASK_MS;
+    this.nudgeAfterMs = opts.nudgeAfterMs ?? NUDGE_AFTER_MS;
+    this.trackAsking();
     // Any length a test asks for, but only a lobby choice from a setting.
     this.dropWaitMs =
       typeof opts.dropWaitMs === "number" && opts.dropWaitMs > 0
@@ -373,6 +390,106 @@ export class HostSession {
     else if (msg.type === "leave") this.onLeave(channel);
     else if (msg.type === "rewindAnswer") this.onRewindAnswer(channel, msg);
     else if (msg.type === "dropVote") this.onDropVote(channel, msg);
+    else if (msg.type === "nudge") this.onNudge(channel, msg);
+  }
+
+  // --- nudge (docs/meialua-ideas-design.md §5.2) --------------------------
+
+  /** The open decision, brought up to date: a new `seq` starts the clock
+   *  and the nudges again. */
+  private trackAsking(dp: DecisionPoint | null = this.closed ? null : this.transport.decision()): Asking | null {
+    this.asking = trackAsking(this.asking, this.closed ? null : dp, Date.now());
+    return this.asking;
+  }
+
+  /**
+   * Whether a PERSON who can hear a nudge plays this seat: a connected
+   * peer, or the host's own screen. Not a bot, and not a dropped seat,
+   * whose player can't hear it (§6.1).
+   */
+  private isPerson(seat: SeatId): boolean {
+    if (this.transport.agentSeats[seat] || this.drops.has(seat)) return false;
+    const peer = this.peers.get(seat);
+    if (peer) return peer.channel.open;
+    // A seat no peer holds is the host's own, unless a guest was dealt it
+    // and hasn't sat down yet.
+    return !this.humanSeats.has(seat);
+  }
+
+  /** Called when somebody nudges the host's own seat, with their name. */
+  onNudged(cb: (from: string) => void): () => void {
+    this.nudgedListeners.add(cb);
+    return () => this.nudgedListeners.delete(cb);
+  }
+
+  /** The open decision as the host's own screen sees it, or null when no
+   *  person is asked. `localSeat` is the host's seat. */
+  nudgeView(localSeat: SeatId | null): NudgeView | null {
+    // Kept current by `broadcast`, which runs on every change: building
+    // the decision again on every repaint would cost a decision each time.
+    const asking = this.asking;
+    if (!asking || !this.isPerson(asking.seat)) return null;
+    return {
+      seat: asking.seat,
+      askedAt: asking.at,
+      sent: localSeat !== null && asking.nudgedBy.has(localSeat),
+    };
+  }
+
+  /** The host nudges the player deciding `seq`, from its own seat. */
+  nudge(seq: number, from: SeatId): void {
+    this.playNudge(seq, from);
+  }
+
+  private onNudge(channel: HostChannel, msg: NudgeMsg): void {
+    const peer = [...this.peers.values()].find((p) => p.channel === channel);
+    // A spectator holds no seat, so has nobody to nudge as.
+    if (peer) this.playNudge(msg.seq, peer.seat);
+  }
+
+  /**
+   * Check a nudge and play it: the alert on the asked player's table, and
+   * a line in every log. Refused quietly: a nudge is a courtesy, and the
+   * only one who could be told is somebody pressing a button too soon.
+   */
+  private playNudge(seq: number, from: SeatId): void {
+    if (this.closed) return;
+    const asking = this.trackAsking();
+    if (!asking) return;
+    const refused = nudgeRefusal(
+      asking,
+      seq,
+      from,
+      this.isPerson(asking.seat),
+      Date.now(),
+      this.nudgeAfterMs,
+    );
+    if (refused !== null) return;
+    this.asking = withNudge(asking, from);
+    const fromName = this.nameOf(from);
+    const target = this.peers.get(asking.seat);
+    if (target) {
+      target.channel.send({ type: "nudged", from: fromName });
+    } else {
+      for (const cb of [...this.nudgedListeners]) cb(fromName);
+    }
+    // The note emits on the transport, so every table repaints and the
+    // button the nudger pressed shows it was sent.
+    this.transport.note(nudgeNote(fromName, this.nameOf(asking.seat)));
+  }
+
+  /** The open decision as one peer's sync carries it, or nothing. */
+  private askingField(seat: SeatId | null): Pick<SyncMsg, "asking"> {
+    const asking = this.asking;
+    if (!asking || !this.isPerson(asking.seat)) return {};
+    return {
+      asking: {
+        seq: asking.seq,
+        seat: asking.seat,
+        forMs: Math.max(0, Date.now() - asking.at),
+        nudged: seat !== null && asking.nudgedBy.has(seat),
+      },
+    };
   }
 
   // --- dropped seats (docs/meialua-ideas-design.md §6.1) -----------------
@@ -810,21 +927,31 @@ export class HostSession {
   }
 
   private broadcast(): void {
-    for (const seat of this.peers.keys()) this.syncOne(seat);
-    for (const channel of this.spectators) this.syncSpectator(channel);
+    // ONE DECISION FOR THE WHOLE BROADCAST. `decision()` builds the legal
+    // options afresh on every call, so asking it once per peer made a
+    // broadcast cost a decision per connection.
+    const dp = this.transport.decision();
+    // Before any sync, so a decision that just opened starts its clock now.
+    this.trackAsking(dp);
+    for (const seat of this.peers.keys()) this.syncOne(seat, dp);
+    for (const channel of this.spectators) this.syncSpectator(channel, dp);
   }
 
   /** Everything face down, and never a decision. */
-  private syncSpectator(channel: HostChannel): void {
+  private syncSpectator(
+    channel: HostChannel,
+    dp: DecisionPoint | null = this.transport.decision(),
+  ): void {
     if (!channel.open) return;
     channel.send({
       type: "sync",
       state: this.aliases.state(this.transport.spectatorState(), null),
       decision: null,
-      deciding: this.transport.decision()?.seat ?? null,
+      deciding: dp?.seat ?? null,
       notices: this.transport.notices(),
       botNames: this.transport.botNames(),
       ...this.dropsField(),
+      ...this.askingField(null),
     });
   }
 
@@ -832,10 +959,9 @@ export class HostSession {
     return this.drops.size > 0 ? { drops: this.wireDrops() } : {};
   }
 
-  private syncOne(seat: SeatId): void {
+  private syncOne(seat: SeatId, dp: DecisionPoint | null = this.transport.decision()): void {
     const peer = this.peers.get(seat);
     if (!peer || !peer.channel.open) return;
-    const dp = this.transport.decision();
     // HOW LONG THEY HAVE LEFT, when the pass clock is running on their
     // decision. Only theirs: the clock is a courtesy to the player being
     // waited on, and a countdown on somebody else's decision would be a
@@ -859,6 +985,7 @@ export class HostSession {
       botNames: this.transport.botNames(),
       ...(passIn === null ? {} : { passIn }),
       ...this.dropsField(),
+      ...this.askingField(seat),
     });
   }
 

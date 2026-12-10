@@ -32,8 +32,10 @@ import { LocalTransport } from "../../src/ui/transport.ts";
 const config = playtestDecks as unknown as { seed: number; decks: DeckDef[] };
 const decks: DeckDef[] = [...config.decks, { ...config.decks[1]!, seat: "Dave" }];
 const SEATS = decks.map((d) => d.seat);
-/** The clock in these tests. */
-const WAIT_MS = 30;
+/** The clock in these tests. Long enough that a check made just after the
+ *  clock restarts can't race it: a broadcast to four tables builds the
+ *  decision for each, and 30 ms was not always enough. */
+const WAIT_MS = 150;
 
 const settle = async (): Promise<void> => {
   for (let i = 0; i < 3; i++) await new Promise((r) => setTimeout(r, 0));

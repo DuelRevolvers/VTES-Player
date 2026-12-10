@@ -1657,6 +1657,36 @@ for each case.
 
 **From:** comparison §6.4. **Cost:** low. **Messages:** two.
 
+**Built in 0.12.71.** The rules are pure functions in `src/ui/nudge.ts`
+(`trackAsking`, `nudgeRefusal`, `nudgeButton`); the host's checks are in
+`HostSession.playNudge`; the tests are in `tests/net/nudge.test.ts`. The
+build made these choices, which the design left open:
+
+- The wire carries `nudge { seq }` up and `nudged { from }` down, only to
+  the asked player. `PROTOCOL_VERSION` is 4.
+- Each sync carries `asking { seq, seat, forMs, nudged }`: how long the
+  decision has been open, measured as the message was built (as `passIn`
+  is), and whether this peer has nudged it. A guest turns it into "asked
+  at" on its own clock. It's absent when no PERSON is asked: a bot, a
+  dropped seat (§6.1), or a finished game.
+- The host's own seat can nudge and be nudged. A seat no peer holds is the
+  host's, unless a guest was dealt it and hasn't sat down yet.
+- The button sits beside the seat's name on its mat. It's drawn hidden and
+  shown at 20 seconds without a repaint. After a press it reads
+  **Nudged** and can't be pressed again.
+- The nudged player gets the notice ("Bob nudged you: the table is waiting
+  for your decision."), the tone, and the blinking title if the tab is
+  hidden. Neither Alerts nor Alert sound is checked.
+- A refused nudge (too soon, stale, twice, at yourself, from a spectator)
+  is dropped without a reply: the button only shows when a nudge would be
+  played.
+- The log says "Bob nudged Alice." on every table.
+- A broadcast now builds the decision ONCE and hands it to every peer's
+  sync. `decision()` builds the legal options afresh on each call, so
+  before this a broadcast built one per connection. The dropped-seat
+  tests' clock went from 30 ms to 150 ms: at 30 ms a check made just
+  after the clock restarted could race it, at 0.12.70 as well.
+
 **Design:** when a decision has been open for 20 seconds, the other
 players see **Nudge** on the asked seat's mat. A press sends `nudge {
 seq }` to the host, which plays the 5.1 alert on the asked player's

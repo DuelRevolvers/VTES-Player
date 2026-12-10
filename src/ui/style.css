@@ -386,6 +386,9 @@ button.opt.declareBlock.wouldfail { border-color: var(--line); color: var(--dim)
   padding: 5px 8px; border-bottom: 1px solid var(--line); background: var(--panel2);
 }
 .seatname { font-weight: 700; font-size: 14px; }
+/* Nudge a slow player (§5.2): small, beside the asked seat's name. */
+.mat header button.nudge { padding: 1px 8px; font-size: 11px; }
+.mat header button.nudge[hidden] { display: none; }
 .spacer { flex: 1; }
 
 /* Who is in this seat. A player's own picture; a bot gets a glyph rather

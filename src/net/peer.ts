@@ -23,9 +23,10 @@
 import type { DecisionPoint, GameState } from "../engine/index.ts";
 import { addChat } from "../ui/chat.ts";
 import type { DropView } from "../ui/dropseat.ts";
+import type { NudgeView } from "../ui/nudge.ts";
 import type { RewindView } from "../ui/rewindask.ts";
 import type { GameHistory, GameTransport, LogNotice, RewindKind } from "../ui/transport.ts";
-import type { HostMessage, PeerChannel, WireDrop } from "./protocol.ts";
+import type { HostMessage, PeerChannel, SyncMsg, WireDrop } from "./protocol.ts";
 import { PROTOCOL_VERSION } from "./protocol.ts";
 
 export class PeerTransport implements GameTransport {
@@ -197,6 +198,46 @@ export class PeerTransport implements GameTransport {
     this.emit();
   }
 
+  /**
+   * The open decision as the last sync said, for Nudge
+   * (docs/meialua-ideas-design.md §5.2), and when it was asked on THIS
+   * clock: the wire carries how long it has been open, as `passIn` carries
+   * what is left. `sentSeq` is the decision this player nudged, so the
+   * button shows it before the host's next sync says so.
+   */
+  private asking: NonNullable<SyncMsg["asking"]> | null = null;
+  private askedAt = 0;
+  private sentSeq: number | null = null;
+  private readonly nudgedListeners = new Set<(from: string) => void>();
+
+  /** The open decision as this screen draws Nudge, or null. */
+  nudgeView(): NudgeView | null {
+    const a = this.asking;
+    if (!a) return null;
+    return {
+      seat: a.seat,
+      askedAt: this.askedAt,
+      sent: a.nudged || this.sentSeq === a.seq,
+    };
+  }
+
+  /** Nudge the player deciding now. Once per decision; a spectator has
+   *  no seat to nudge as. The host checks it again. */
+  nudge(): void {
+    const a = this.asking;
+    if (!a || this.spectating || a.seat === this.seatId) return;
+    if (a.nudged || this.sentSeq === a.seq) return;
+    this.sentSeq = a.seq;
+    if (this.channel.open) this.channel.send({ type: "nudge", seq: a.seq });
+    this.emit();
+  }
+
+  /** Called when somebody nudges this player, with their name. */
+  onNudged(cb: (from: string) => void): () => void {
+    this.nudgedListeners.add(cb);
+    return () => this.nudgedListeners.delete(cb);
+  }
+
   /** Seat id → what to call it, when a bot has taken it over. Display
    *  only: the ids in `view()` are untouched. */
   private labels: Record<string, string> = {};
@@ -279,6 +320,13 @@ export class PeerTransport implements GameTransport {
         this.passHeardAt = Date.now();
         this.drops = msg.drops ?? [];
         this.dropsHeardAt = this.passHeardAt;
+        // "Asked at", on THIS clock. The same decision keeps the earliest
+        // reading: a sync that was slow to arrive must not move it later.
+        if (msg.asking) {
+          const at = this.passHeardAt - msg.asking.forMs;
+          this.askedAt = msg.asking.seq === this.asking?.seq ? Math.min(this.askedAt, at) : at;
+        }
+        this.asking = msg.asking ?? null;
         this.emit();
         return;
       case "ack": {
@@ -324,6 +372,9 @@ export class PeerTransport implements GameTransport {
         if (this.asked?.id !== msg.id) return;
         this.asked = null;
         this.emit();
+        return;
+      case "nudged":
+        for (const cb of [...this.nudgedListeners]) cb(msg.from);
         return;
     }
   }

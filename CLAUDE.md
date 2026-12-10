@@ -106,7 +106,7 @@ asserted by `tests/cards/no-partial-cards.test.ts`.
 - **Any new `vtes-` localStorage key** must use that prefix; the backup
   takes keys by prefix (`tests/ui/backup.test.ts`).
 
-**Green baseline: 411 test files, 5260 tests** (0.12.70), with
+**Green baseline: 412 test files, 5270 tests** (0.12.71), with
 `npm run typecheck`, `vite build` and `npm run simulate` all clean. If a
 fresh session sees fewer, something regressed.
 
@@ -114,8 +114,8 @@ fresh session sees fewer, something regressed.
 
 1. **NOW (owner, 2026-12-09): Meia Lua phases 5–8**
    (`docs/meialua-ideas-design.md`). Phase 5 is under way: 6.1 Dropped
-   seats is done (0.12.70); next are 5.2 Nudge, 6.3 Ping a card and 6.4
-   Card links in chat, one version each. **Hand play is done** (`docs/hand-play-design.md`
+   seats (0.12.70) and 5.2 Nudge (0.12.71) are done; next are 6.3 Ping a
+   card and 6.4 Card links in chat, one version each. **Hand play is done** (`docs/hand-play-design.md`
    §9, steps 1–7, through 0.12.68); the four kholos are refused, as they
    need an engine rule that moves a card by itself (§9.8).
 2. **Card waves — SEPARATE SESSION.** Bundle C wave 137, then Bundles F,

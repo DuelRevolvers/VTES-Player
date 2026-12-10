@@ -36,6 +36,7 @@ import { CREDITS, RULE_SECTIONS, searchRules } from "./rules.ts";
 import type { LogNotice } from "./transport.ts";
 import type { DropBanner } from "./dropseat.ts";
 import { clockText } from "./dropseat.ts";
+import type { NudgeButton } from "./nudge.ts";
 import type { RewindBanner } from "./rewindask.ts";
 import { phaseBarFor, trackerFor, type Tracker } from "./steps.ts";
 import { chainFor, seatColorFor, type ChainLink } from "./chain.ts";
@@ -589,6 +590,19 @@ function seatsAroundTable(state: GameState, localSeat: string | null): Array<Sea
   return grid;
 }
 
+/**
+ * Nudge on the asked seat's mat (docs/meialua-ideas-design.md §5.2).
+ * Drawn HIDDEN until the decision has been open 20 seconds — `data-due` is
+ * when, and the table shows it then without a repaint. Once this player
+ * has nudged, it says so and can't be pressed again.
+ */
+export function nudgeMarkup(b: NudgeButton, now = Date.now()): string {
+  if (b.sent) {
+    return `<button class="nudge" data-due="${b.dueAt}" disabled title="You nudged this player">Nudged</button>`;
+  }
+  return `<button class="nudge" data-due="${b.dueAt}"${now < b.dueAt ? " hidden" : ""} title="Play an alert on this player's screen">Nudge</button>`;
+}
+
 /** One player mat, with every zone the physical table has (design §4). */
 function seatMat(
   state: GameState,
@@ -598,6 +612,8 @@ function seatMat(
   ctx: TableCtx | null,
   /** This viewer's own seat — the only one whose decks open. */
   localSeat: string | null,
+  /** The Nudge button (§5.2), drawn on this mat when it is the asked seat's. */
+  nudge: NudgeButton | null = null,
 ): string {
   const ready = seat.minions.filter((m) => !m.inTorpor);
   const torpor = seat.minions.filter((m) => m.inTorpor);
@@ -633,6 +649,7 @@ function seatMat(
         }
         ${state.edge === seat.id ? `<span class="badge edge">EDGE</span>` : ""}
         ${seat.ousted ? `<span class="badge out">ousted</span>` : ""}
+        ${nudge?.seat === seat.id ? nudgeMarkup(nudge) : ""}
         <span class="spacer"></span>
         <span class="pool" title="pool" data-flow="pool:${esc(seat.id)}">🩸 ${seat.pool}</span>
         <span class="vp" title="victory points">VP ${seat.victoryPoints}</span>
@@ -2879,6 +2896,8 @@ export interface RenderInput {
   rewind?: RewindBanner | null;
   /** Dropped seats' banners (§6.1), from `dropBanner` in dropseat.ts. */
   drops?: DropBanner[];
+  /** The Nudge button (§5.2), from `nudgeButton` in nudge.ts. */
+  nudge?: NudgeButton | null;
   /** The hand card the player has clicked, if any — its legal plays are
    *  shown on the card itself. */
   selectedCard: string | null;
@@ -3242,7 +3261,7 @@ export function render(input: RenderInput): string {
               .map((s) =>
                 s === null
                   ? `<div class="matgap"></div>`
-                  : seatMat(state, s, dp, input.seatFaces[s.id], ctx, input.localSeat),
+                  : seatMat(state, s, dp, input.seatFaces[s.id], ctx, input.localSeat, input.nudge ?? null),
               )
               .join("")}
           </div>
