@@ -1475,13 +1475,27 @@ burns at 0 life; `hand:use` is offered once per window and not again in
 the same window (the Shilmulo Tarot bug); a weapon's hand strike passes
 step 4's tests.
 
-#### Step 7: the play count
+#### Step 7: the play count (BUILT, 0.12.63)
 
 1. **What's counted:** only what the browser's own view shows (fault
    11): a `CardPlayed` whose name is in `state.handPlay.cards`, and a
    `VampireEnteredPlay` for a hand vampire, both public, plus the
    viewer's own deck. A peer counts from the wire state it's sent, so it
    can't count more than it saw.
+
+   **As built**, vampires are counted from where they are at game end,
+   not from `VampireEnteredPlay`: the event carries only a minion id,
+   and a burned vampire's id no longer names it. So a hand vampire
+   counts once per copy face up in play or torpor, in any ash heap (the
+   one fully public zone, p. 16), or in the viewer's OWN uncontrolled
+   region ("plus the viewer's own deck"). Another seat's uncontrolled
+   region and every crypt are left out. A vampire removed from the game
+   is missed, which undercounts and never leaks. A library card counts
+   once per `CardPlayed`. Counts are keyed by printed name, the key a
+   `HandCardDef` has. They are saved when the player saves the result,
+   as results are. `tests/ui/handcounts.test.ts` checks that a peer's
+   masked view (`redactFor`) counts exactly what the host counts for
+   that seat.
 2. **Where:** a new `src/ui/handcounts.ts`, with a pure
    `handPlaysIn(state, viewer)` and guarded `loadHandCounts` and
    `recordHandCounts` under `vtes-hand-play-counts`, called at game end

@@ -19,6 +19,7 @@ import type { CatalogCard, CatalogFile } from "../cards/catalog.ts";
 import { cardState, matchesState, STATE_FILTERS, STATE_LABEL, type StateFilter } from "./cardstate.ts";
 import { DISCIPLINE_NAMES, disciplineName, VIRTUE_CODES } from "../cards/catalog.ts";
 import { scanUrl } from "./localcards.ts";
+import { handCountOf } from "./handcounts.ts";
 import { disciplineLabel } from "./discicons.ts";
 import { NARROW_THEMES, THEME_IDS, type ThemeId } from "./deckthemes.ts";
 
@@ -34,6 +35,10 @@ export type CardView = "grid" | "list";
  * the deck being built. The norms are not the catalogue's, so the caller
  * passes the number in (`searchCards`'s `rank`); without one they fall
  * back to the name.
+ *
+ * `handPlays` ranks by the play count (hand-play-design.md, step 7): how
+ * often an unbuilt card was played by hand, or an unbuilt vampire dealt,
+ * at this browser's tables. Passed in the same way, from `handcounts.ts`.
  */
 export type SortKey =
   | "name"
@@ -43,6 +48,7 @@ export type SortKey =
   | "newest"
   | "played"
   | "withDeck"
+  | "handPlays"
   // The order of `CardQuery.onlyCards` (§11): the Card suggestions view.
   | "suggested";
 
@@ -54,6 +60,8 @@ export interface NormSorts {
   withDeck?: boolean;
   /** The Card suggestions view is open, so its own order means something. */
   suggested?: boolean;
+  /** The play count holds at least one card (hand-play-design.md, step 7). */
+  handPlays?: boolean;
 }
 
 /** Which way a NUMERIC sort runs. Ignored by the others — see `SORTS_WITH_DIRECTION`. */
@@ -564,7 +572,8 @@ export function searchCards(
     case "newest":
       return out.sort((a, b) => b.firstPrinted.localeCompare(a.firstPrinted) || byName(a, b));
     case "played":
-    case "withDeck": {
+    case "withDeck":
+    case "handPlays": {
       if (!rank) return out.sort(byName);
       // Scored once per card, not once per comparison.
       const score = new Map(out.map((c) => [c.id, rank(c)]));
@@ -671,7 +680,13 @@ export function pageWindow(page: number, pages: number): Array<number | null> {
  */
 export function statusBadge(c: CatalogCard): string {
   const s = cardState(c);
-  return `<span class="cstat ${s}">${esc(STATE_LABEL[s])}</span>`;
+  const badge = `<span class="cstat ${s}">${esc(STATE_LABEL[s])}</span>`;
+  // The play count, beside the badge of an unbuilt card only: a built
+  // card is never played by hand, so a number there would mean nothing.
+  const n = s === "built" ? 0 : handCountOf(c.name);
+  if (n === 0) return badge;
+  const what = c.kind === "crypt" ? "Dealt" : "Played by hand";
+  return `${badge}<span class="csplays" title="${what} ${n} ${n === 1 ? "time" : "times"} at your tables">${what} ×${n}</span>`;
 }
 
 /**
@@ -1026,6 +1041,7 @@ export function sortMarkup(q: CardQuery, sorts: NormSorts = {}): string {
           ${opt("oldest", "Oldest set")}
           ${sorts.played ? opt("played", "Most played in winning decks") : ""}
           ${sorts.withDeck ? opt("withDeck", "Often played with this deck") : ""}
+          ${sorts.handPlays ? opt("handPlays", "Most played by hand here") : ""}
         </select></label>
       ${
         // Only for the sorts it means something for. Offering it beside

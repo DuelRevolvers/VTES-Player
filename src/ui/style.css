@@ -1832,6 +1832,8 @@ button.pile.opens:hover { border-color: var(--gold); color: var(--gold); }
 .cstat.absent { color: var(--dim); border-color: var(--dim); }
 .cstat.scope { color: #5c596b; border-color: #47455a; }
 .cstat.partial { color: var(--blood); border-color: var(--blood); }
+/* The play count beside an unbuilt card's badge (hand-play-design.md, step 7). */
+.csplays { font-size: 10px; color: var(--dim); margin-left: 6px; white-space: nowrap; }
 
 /* --- one card, in full ------------------------------------------------- */
 

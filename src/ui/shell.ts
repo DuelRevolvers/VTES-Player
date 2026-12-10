@@ -181,6 +181,7 @@ import {
   resultFrom,
   standings,
 } from "./results.ts";
+import { handCountOf, handCountsNow, handPlaysIn, recordHandCounts } from "./handcounts.ts";
 import { DebugApp } from "./loop.ts";
 import type { ModerationView, SeatFace } from "./render.ts";
 import {
@@ -1776,6 +1777,7 @@ export class Shell {
                     played: this.hasCardNorms(),
                     withDeck: this.hasCardNorms(),
                     suggested: !!query.theme,
+                    handPlays: Object.keys(handCountsNow()).length > 0,
                   },
                   this.scopeChecks(review),
                 )
@@ -2738,6 +2740,7 @@ export class Shell {
         ${searchPanelMarkup(this.cardQuery, facets, this.advancedOpen, this.cardView, undefined, {
           played: this.hasCardNorms(),
           suggested: !!this.cardQuery.theme,
+          handPlays: Object.keys(handCountsNow()).length > 0,
         })}
         ${selected ? cardDetailMarkup(selected, this.normRows(selected)) : ""}
         <div id="cs-results">${this.cardResultsMarkup()}</div>
@@ -2804,6 +2807,8 @@ export class Shell {
    * same order the sort box shows there, since it doesn't offer it.
    */
   private sortRank(query: CardQuery): ((c: CatalogCard) => number) | undefined {
+    // The play count needs no norms: it is this browser's own store.
+    if (query.sort === "handPlays") return (c) => (cardState(c) === "built" ? 0 : handCountOf(c.name));
     const norms = this.adviceData?.norms ?? null;
     if (!norms?.cards) return undefined;
     if (query.sort === "played") return sortScore("played", [], norms);
@@ -5738,6 +5743,9 @@ export class Shell {
           decks: this.guestDecks,
         });
       if (result) recordResult(result);
+      // The play count, saved with the result and from this seat's view:
+      // `handPlaysIn` reads only what this seat could see (fault 11).
+      recordHandCounts(handPlaysIn(transport.view(), this.mySeat()));
     }
     this.pendingResult = null;
     this.leaveTable();
