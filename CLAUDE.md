@@ -106,22 +106,17 @@ asserted by `tests/cards/no-partial-cards.test.ts`.
 - **Any new `vtes-` localStorage key** must use that prefix; the backup
   takes keys by prefix (`tests/ui/backup.test.ts`).
 
-**Green baseline: 408 test files, 5148 tests** (0.12.63), with
+**Green baseline: 409 test files, 5226 tests** (0.12.68), with
 `npm run typecheck`, `vite build` and `npm run simulate` all clean. If a
 fresh session sees fewer, something regressed.
 
 ### The queue
 
-1. **NOW (owner, 2026-12-09): hand play** (`docs/hand-play-design.md`
-   §9). Steps 1–5 are built. **Step 6** (cards that stay in play, §9.8):
-   equipment and retainers, masters, events, self-placing actions and
-   political actions are built; **action modifiers, reactions, combat
-   cards and the kholos/Laibon titles still wait**, one version each
-   (being built in a separate worktree as 0.12.64–0.12.67).
-   **Step 7** (the play count, `src/ui/handcounts.ts`) is built
-   (0.12.63). Then **Meia Lua phases 5–8**
+1. **NOW (owner, 2026-12-09): Meia Lua phases 5–8**
    (`docs/meialua-ideas-design.md`; 8.1–8.2 wait on KRCG's permission for
-   the rulings text).
+   the rulings text). **Hand play is done** (`docs/hand-play-design.md`
+   §9, steps 1–7, through 0.12.68); the four kholos are refused, as they
+   need an engine rule that moves a card by itself (§9.8).
 2. **Card waves — SEPARATE SESSION.** Bundle C wave 137, then Bundles F,
    D and E (`docs/precon-bundles-plan.md`). Not built here.
 3. **PHASE 9 — PUBLISH.** Groundwork done (`docs/pages-design.md`).

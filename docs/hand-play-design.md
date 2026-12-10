@@ -2217,7 +2217,10 @@ Each through a static a built card already uses:
 | 0.12.57 | Events (built, below) |
 | 0.12.59 | Action cards that put themselves in play (built, below) |
 | 0.12.61 | Political actions that put themselves in play (built, below) |
-| next | Action modifiers, reactions and combat cards that stay in play |
+| 0.12.64 | Action modifiers that stay in play (built, below) |
+| 0.12.65 | Reactions that stay in play (built, below; none dealt) |
+| 0.12.66 | Combat cards that stay in play (built, below; none dealt) |
+| 0.12.67 | The kholo titles: stopped on a missing engine rule, refused with the sentence (below) |
 
 #### BUILT 0.12.55: equipment and retainers
 
@@ -2543,6 +2546,219 @@ No card another reader deals changed.
 Dealt totals: one-shot library cards 220, vampires 1,181, equipment and
 retainers 23 of 120, masters and events in play 24, self-placing actions
 14, political actions in play 8.
+
+#### BUILT 0.12.64: action modifiers that stay in play
+
+Of the 20 unbuilt Action Modifier cards that stay in play (the three
+Action Modifier/Combat cards and the four Action Modifier/Reaction kholos
+are other families), 1 is dealt: Under My Skin.
+
+**What the engine plays.** An Action Modifier whose text puts it in play is
+read by `readModifierPlacing`:
+
+- The modifier itself, read by the one-shot reader with the placement and
+  the card in play taken out of the text: its timing, its lines and their
+  Disciplines, its requirements and its limits, as a one-shot modifier's.
+- Where the card goes. "…and put this card on this vampire" (or "the
+  acting vampire", "this acting vampire") is the built
+  `afterResolutionAttach`, as the built Shadow Cast and Fever Pitch use it:
+  as the modifier resolves, after its hand window opens, the card goes on
+  the minion that played it, which is the acting minion (p. 12).
+- A line that doesn't place the card ("[obf] +1 stealth." on Under My Skin)
+  is a `oneShot` mode: the card burns as a one-shot modifier's does. "As
+  [thn] above" places the card as the line it repeats does.
+- "A vampire can have only one <its name>" is the built `exclusiveKey`,
+  which the modifier's enumerator reads, as for Fever Pitch.
+
+**What its player does.** What the line does before "…and put this card
+on…" is applied from the hand window as the card resolves. What follows
+the placement is the card in play, used by hand (`hand:use`) from the
+minion carrying it.
+
+**What is refused**, each with the sentence:
+
+- Any other placement: into its player's region ("Put this card in play":
+  CrimethInc., Loup, Propaganda of the Deed; no built rule puts a modifier
+  there), on another minion ("on the ally": Command, Ghouled, Lobotomy;
+  No Confidence's "titled non-Anarch vampire controlled by the target"), on
+  a card (Forger's Hammer's weapon, Permanency's action card), or with a
+  combat cancelled (Bear-Baiting, Conscripted Statue, Massassi's Honor).
+- A card in play that differs by version. Marked Path's "[OBF] As above,
+  but for +2 stealth." changes the card in play, and the entry doesn't
+  record which line placed it. Under My Skin's "but for +2 stealth THIS
+  ACTION" is the window's, so it is read.
+- A modifier played in a referendum that stays in play: the built attach
+  needs an action.
+- The one-shot reader's own refusals: timing it can't read (Enkil Cog's
+  "…a successful bleed against your prey", Succulent Vitae, Repulsion's
+  "if this action is blocked"), a requirement (The Red Question's
+  "non-titled non-Anarch").
+- Every clause a master in play is refused for, and every clause the
+  permanent reader refuses.
+
+**Defects found.** Reading the cards the reader first dealt found two
+clauses no shared list refused. Each is in `PERMANENT_REFUSED` now, so
+every reader that shares it refuses it:
+
+1. **A burn at a set moment or on a condition**: "Burn this card during
+   your unlock phase" (Safe Passage), "…if this vampire is in torpor".
+   Its player is not asked at that moment, or would not choose it. It had
+   let **Glass Walker Pact** through ("Burn this card if another
+   Methuselah controls a werewolf"), which 0.12.56 dealt. "Burn this card
+   when it has no counters" (Cooler, Ablative Skin) stays dealt: a card
+   with none left does nothing, and its player burns it with the move
+   tool.
+2. **A penalty on the minion carrying it**: "This vampire gets -1
+   stealth". Its own player would have to apply it against himself. It had
+   let **Banshee Ironwail** through ("Bearer gets -1 stealth on each
+   action"), which 0.12.55 dealt. A penalty on an opponent's minion
+   (Priestess of Sekhmet's "Camarilla vampires get -1 intercept") is the
+   player's tool to use, and stays dealt.
+
+Dealt totals: unbuilt library and crypt cards dealt by hand 1,470 → 1,469
+(Under My Skin in; Banshee Ironwail and Glass Walker Pact out).
+
+#### BUILT 0.12.65: reactions that stay in play
+
+`readModifierPlacing` reads a single-type Reaction that stays in play as
+it reads an action modifier, with one difference: the minion that plays a
+reaction is the reacting one (p. 12), so "…and put this card on this
+vampire" (or "this reacting vampire") puts it there, through the same
+built `afterResolutionAttach`. The card in play is used by hand from that
+vampire, by the player who controls it.
+
+**None of the 13 unbuilt reactions that stay in play is dealt.** Each is
+refused with its sentence:
+
+| Why | Cards |
+|---|---|
+| Put on the acting minion, another Methuselah's ("Put this card on the acting minion", "…on that vampire") | Aversion, Cardinal Sin: Failure of Mission, Darksight, Extortion, Immaculate Vitae, Shattered Mirror, Sins of the Cauchemar, Undying Thirst |
+| Given to another Methuselah ("Give this card to the controller of the acting minion") | Elder Michaelis's Hold |
+| Placed elsewhere (a location; into play after a referendum passes by a margin) | Salt of Thoth, King's Favor |
+| A burn at a set moment ("Burn this card during your discard phase") | Eyes of the Beast |
+| A card in play that differs by version ("As above, and this vampire gets an optional maneuver each combat") | Taking the Skin: Vulture |
+
+**Why the first row is refused, not built.** Every one of the eight
+prints a lasting clause that binds the minion it goes on ("This minion
+gets -1 bleed when bleeding you", "that vampire cannot block this reacting
+vampire", "burns 1 additional blood to unlock", "cannot perform any action
+other than diablerie"). That is a restriction on an opponent, so hand play
+must enforce it through a rule built cards use, or refuse the card (§10).
+The built attach for a reaction on the acting minion (Melange's
+`attachToActorOnBlock`) carries no statics, and no reader turns these
+sentences into the built statics (`cannotBlockControllersMinions` and the
+like) by hand. Each would be a card to build, not to play by hand.
+
+Only two cards go on the reacting vampire itself: Eyes of the Beast and
+Taking the Skin: Vulture, and both are refused above. The reader is
+built, and tested with a made-up reaction, so the next printed reaction
+of the shape is dealt by its text.
+
+Also read here: an "As above" line whose addition is "…during the
+resulting combat if this vampire blocks" is the window's, not the card in
+play's, as "…this action" is.
+
+Dealt totals: unchanged at 1,469.
+
+#### BUILT 0.12.66: combat cards that stay in play
+
+`readModifierPlacing` reads a single-type Combat card that stays in play
+too. "Put this card on this vampire" on a line that is not a strike is the
+built `attachInCombat` with `to: "self"` (as Wall of Filth and Focus the
+Blood use it): as the card resolves, after its hand window opens, it goes
+on the combatant that played it, answering to its player (p. 16). A
+printed "A vampire can have only one <its name>" is the built
+`exclusiveKey`, asked in the hand combat branch of `compileCombatCard` as
+the built self-attaching cards ask it by tag. The card in play is used by
+hand from that vampire.
+
+**None of the 21 unbuilt combat cards that stay in play is dealt.** Each
+is refused with its sentence:
+
+| Why | Cards |
+|---|---|
+| Put on the opposing minion, whose clauses it binds ("-1 strength", "-1 stealth", "cannot block", "cannot hunt", burns at its unlock) | Bonecraft, Creeping Infection, Fleshcraft, Infection, Mercy for Seth, Morphean Blow, Pulled Fangs, Putrefaction, Scorpion's Touch, Serpent's Numbing Kiss, Tracker's Mark, Unholy Penance, Withering |
+| Put into its player's region, with effects the engine would run by itself each round or at the unlock phase ("Put this card in play with 3 counters") | Conquer the Beast, Darkness Within, Vitae Block |
+| Given to another Methuselah | Chiram's Hold |
+| Placed with a strike that also sends this vampire to torpor ("…goes into torpor; put this card on the vampire") | Mummify |
+| Its requirement ("Requires a ready Blood Brother of the same circle as another one in combat") | Brother's Blood |
+| Its timing ("Only usable if this vampire is ready and the opposing minion is not"; "…in combat with a Camarilla vampire") | Righteous Aura, The Black Beast |
+
+**Why the first row is refused, not built.** The built cards of the shape
+attach through `strikeAttachToVictim`, whose statics are each card's own,
+and the hand strike is handed to `chooseCardStrike` from the hand window
+with no attachment. Every one of the 13 prints a lasting clause on the
+opposing minion, which hand play must enforce or refuse (§10).
+
+**A strike that places the card is refused** ("a strike that puts its card
+in play"), for the same reason: the hand strike carries no attachment.
+
+**Defects found.**
+
+1. `readExclusive` compared the printed "only one" with the card's name
+   exactly, so "A vampire can have only one Black Beast" didn't name The
+   Black Beast. An article dropped from the name now counts as the card's
+   own. No dealt verdict changed: The Black Beast is refused for its
+   timing.
+2. The check for a card in play that places itself again read "The vampire
+   with this card…" (Brother's Blood) as a placement, and refused the card
+   with the wrong sentence. It reads a verb that moves the card now, and
+   Brother's Blood is refused for its requirement, with that sentence.
+
+Dealt totals: unchanged at 1,469.
+
+#### 0.12.67: the kholo titles wait on an engine rule (family stopped)
+
+The last family is the four Action Modifier/Reaction cards that put a
+Laibon title in play: Akunanse Kholo, Guruhi Kholo, Ishtarri Kholo and
+Osebo Kholo. Re-derived from the text, nothing else in the library is an
+Action Modifier/Reaction that stays in play (The Eldest Are Kholo is a
+one-shot vote bonus). Each prints:
+
+> Only usable during a referendum. Usable by a locked vampire. Title.
+> Put this card on this Laibon Akunanse to represent the unique Laibon
+> title of Akunanse Kholo (worth 2 votes). Not usable if there are any
+> older ready untitled Laibon Akunanse. Whenever this vampire is not a
+> ready Laibon Akunanse or there is an older ready untitled Laibon
+> Akunanse, move this card to (one of) the oldest ready untitled Laibon
+> Akunanse (if any).
+
+**The family is stopped, not half-built.** Three clauses need rules the
+engine doesn't have, and no built card uses:
+
+1. **A title granted by a modifier or a reaction in a referendum.** The
+   engine's title cards are political actions (Justicars, Praxis Seizures,
+   Crusades), masters (Regent) and actions (Fee Stakes), each granting the
+   title as its own effect resolves. None is played in the polling step.
+   `kholo` is a `VampireTitle` (0.12.47) keyed by clan in
+   `titleContestKey`, but nothing puts one in play.
+2. **"Not usable if there are any older ready untitled Laibon X."** A gate
+   on every vampire at the table, by age and title. No built usability rule
+   compares the player's vampire with the oldest of a clan.
+3. **"Whenever …, move this card to (one of) the oldest ready untitled
+   Laibon X (if any)."** A standing rule that moves the card by itself,
+   across Methuselahs, whenever the board changes. The nearest built
+   reads (Brujah Debate's "one of the oldest Brujah", Gurchon Hall's "the
+   two oldest ready vampires you control") are asked once, at a set
+   moment, among one player's vampires; none watches the whole table.
+
+Each kholo is now refused with the moving sentence quoted
+("a card that moves itself to another vampire has no built rule yet"), in
+place of the generic "cards that stay in play" refusal.
+
+**Open rule questions** (for whoever builds the kholos as cards):
+
+- When the card moves to a vampire another Methuselah controls, who
+  controls the card? P. 16 keeps a card put on another Methuselah's minion
+  with the player who played it, but a title card "represents" its
+  bearer's title, and the card says "move", not "put".
+- "Only usable during a referendum": does the 2-vote title count in the
+  referendum it is played in? The card is played in the polling step,
+  where a titled vampire's votes are cast. Not checked against the
+  rulings here; read them before building.
+
+Dealt totals: unchanged at 1,469. Step 6 is complete: every family that
+stays in play has its reader, or a recorded stop.
 
 ### The play count
 

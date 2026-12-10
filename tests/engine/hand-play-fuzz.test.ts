@@ -176,6 +176,23 @@ const HAND_DEFS: HandCardDef[] = [
     ability: "Lock this card to move 1 blood from the blood bank to a vampire you control.",
     staysInPlay: { tags: [], burnable: {} },
   }),
+  // 0.12.64: an action modifier that goes on the acting minion as it
+  // resolves, beside a line that is a one-shot.
+  def("Fuzz Placed Modifier", ["Action Modifier"], [{ oneShot: true }, { level: "superior", disciplines: ["dom"] }], {
+    ability: "During any action after this one, this vampire can burn this card to get +1 stealth.",
+    staysInPlay: { tags: [], onActor: true },
+  }),
+  // 0.12.65: a reaction that goes on the reacting vampire as it resolves.
+  def("Fuzz Placed Reaction", ["Reaction"], [{}], {
+    ability: "This vampire may burn this card to get +1 intercept.",
+    staysInPlay: { tags: [], onActor: true },
+  }),
+  // 0.12.66: a combat card that goes on the combatant before range.
+  def("Fuzz Placed Combat", ["Combat"], [{ combat: { window: "beforeRange" } }], {
+    ability: "In combat, this vampire gets +1 strength.",
+    exclusive: "Fuzz Placed Combat",
+    staysInPlay: { tags: [], onActor: true },
+  }),
 ];
 
 /** The type each def stands for, for the coverage check. */
@@ -222,6 +239,9 @@ const KIND: Record<string, string> = {
   "Fuzz Self Region": "permanent",
   "Fuzz Crusade": "permanent",
   "Fuzz Edict": "permanent",
+  "Fuzz Placed Modifier": "permanent",
+  "Fuzz Placed Reaction": "permanent",
+  "Fuzz Placed Combat": "permanent",
 };
 
 const BUILT = [
@@ -703,7 +723,19 @@ describe("random-playout fuzzing of an Any card table (seeded)", () => {
     );
     // Step 6 (0.12.55): each permanent went into play, was used from there,
     // and a retainer's life went through `burnRetainerLife`.
-    for (const n of ["Fuzz Gear", "Fuzz Gun", "Fuzz Ghoul", "Fuzz Location", "Fuzz Archetype", "Fuzz Event", "Fuzz Crusade", "Fuzz Edict"]) {
+    for (const n of [
+      "Fuzz Gear",
+      "Fuzz Gun",
+      "Fuzz Ghoul",
+      "Fuzz Location",
+      "Fuzz Archetype",
+      "Fuzz Event",
+      "Fuzz Crusade",
+      "Fuzz Edict",
+      "Fuzz Placed Modifier",
+      "Fuzz Placed Reaction",
+      "Fuzz Placed Combat",
+    ]) {
       expect(cov.played.has(n), n).toBe(true);
     }
     for (const t of ["use", "life"]) expect(cov.tools.get(t) ?? 0, t).toBeGreaterThan(0);
