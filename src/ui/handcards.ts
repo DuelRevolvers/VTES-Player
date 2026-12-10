@@ -2374,6 +2374,17 @@ export function handCardDef(card: CatalogCard): HandVerdict {
     return readModifierPlacing(card, types[0]);
   }
   const political = types.length === 1 && types[0] === "Political Action";
+  // The kholo titles (0.12.67, family stopped): "Whenever this vampire is
+  // not a ready Laibon X …, move this card to (one of) the oldest ready
+  // untitled Laibon X (if any)". No built rule moves a card by itself
+  // across the table (docs/hand-play-design.md §9.8, 0.12.67).
+  if (selfPlacing) {
+    const moves = text
+      .split("\n")
+      .flatMap((l) => sentencesOf(l))
+      .find((s) => /\bWhenever\b[^.]*\bmove this card to\b/i.test(s));
+    if (moves) return { refused: `a card that moves itself to another vampire has no built rule yet: "${moves}"` };
+  }
   if (selfPlacing && !(types.length === 1 && types[0] === "Action") && !political) {
     return { refused: "cards that stay in play can't be played by hand yet" };
   }

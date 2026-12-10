@@ -2206,7 +2206,7 @@ Each through a static a built card already uses:
 | 0.12.64 | Action modifiers that stay in play (built, below) |
 | 0.12.65 | Reactions that stay in play (built, below; none dealt) |
 | 0.12.66 | Combat cards that stay in play (built, below; none dealt) |
-| next | The kholo titles (Action Modifier/Reaction) |
+| 0.12.67 | The kholo titles: stopped on a missing engine rule, refused with the sentence (below) |
 
 #### BUILT 0.12.55: equipment and retainers
 
@@ -2692,6 +2692,59 @@ in play"), for the same reason: the hand strike carries no attachment.
    Brother's Blood is refused for its requirement, with that sentence.
 
 Dealt totals: unchanged at 1,469.
+
+#### 0.12.67: the kholo titles wait on an engine rule (family stopped)
+
+The last family is the four Action Modifier/Reaction cards that put a
+Laibon title in play: Akunanse Kholo, Guruhi Kholo, Ishtarri Kholo and
+Osebo Kholo. Re-derived from the text, nothing else in the library is an
+Action Modifier/Reaction that stays in play (The Eldest Are Kholo is a
+one-shot vote bonus). Each prints:
+
+> Only usable during a referendum. Usable by a locked vampire. Title.
+> Put this card on this Laibon Akunanse to represent the unique Laibon
+> title of Akunanse Kholo (worth 2 votes). Not usable if there are any
+> older ready untitled Laibon Akunanse. Whenever this vampire is not a
+> ready Laibon Akunanse or there is an older ready untitled Laibon
+> Akunanse, move this card to (one of) the oldest ready untitled Laibon
+> Akunanse (if any).
+
+**The family is stopped, not half-built.** Three clauses need rules the
+engine doesn't have, and no built card uses:
+
+1. **A title granted by a modifier or a reaction in a referendum.** The
+   engine's title cards are political actions (Justicars, Praxis Seizures,
+   Crusades), masters (Regent) and actions (Fee Stakes), each granting the
+   title as its own effect resolves. None is played in the polling step.
+   `kholo` is a `VampireTitle` (0.12.47) keyed by clan in
+   `titleContestKey`, but nothing puts one in play.
+2. **"Not usable if there are any older ready untitled Laibon X."** A gate
+   on every vampire at the table, by age and title. No built usability rule
+   compares the player's vampire with the oldest of a clan.
+3. **"Whenever …, move this card to (one of) the oldest ready untitled
+   Laibon X (if any)."** A standing rule that moves the card by itself,
+   across Methuselahs, whenever the board changes. The nearest built
+   reads (Brujah Debate's "one of the oldest Brujah", Gurchon Hall's "the
+   two oldest ready vampires you control") are asked once, at a set
+   moment, among one player's vampires; none watches the whole table.
+
+Each kholo is now refused with the moving sentence quoted
+("a card that moves itself to another vampire has no built rule yet"), in
+place of the generic "cards that stay in play" refusal.
+
+**Open rule questions** (for whoever builds the kholos as cards):
+
+- When the card moves to a vampire another Methuselah controls, who
+  controls the card? P. 16 keeps a card put on another Methuselah's minion
+  with the player who played it, but a title card "represents" its
+  bearer's title, and the card says "move", not "put".
+- "Only usable during a referendum": does the 2-vote title count in the
+  referendum it is played in? The card is played in the polling step,
+  where a titled vampire's votes are cast. Not checked against the
+  rulings here; read them before building.
+
+Dealt totals: unchanged at 1,469. Step 6 is complete: every family that
+stays in play has its reader, or a recorded stop.
 
 ### The play count
 

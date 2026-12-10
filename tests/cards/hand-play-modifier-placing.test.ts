@@ -445,6 +445,26 @@ describe("the reader deals a combat card that stays in play the same way", () =>
   });
 });
 
+// ---------------------------------------------------------------------------
+// The kholo titles (0.12.67): the family is stopped
+// ---------------------------------------------------------------------------
+
+describe("the kholo titles wait on an engine rule", () => {
+  it.each(["Akunanse", "Guruhi", "Ishtarri", "Osebo"])("NEGATIVE: %s Kholo is refused with its moving sentence", (clan) => {
+    const c = card(`${clan} Kholo`);
+    expect(c.types).toEqual(["Action Modifier", "Reaction"]);
+    const v = handCardDef(c);
+    expect("refused" in v && v.refused).toBe(
+      `a card that moves itself to another vampire has no built rule yet: "Whenever this vampire is not a ready Laibon ${clan} or there is an older ready untitled Laibon ${clan}, move this card to (one of) the oldest ready untitled Laibon ${clan} (if any)."`,
+    );
+  });
+
+  it("positive control: The Eldest Are Kholo, a one-shot vote bonus that names the title, isn't refused for it", () => {
+    const v = handCardDef(card("The Eldest Are Kholo"));
+    expect("refused" in v ? v.refused : "").not.toMatch(/moves itself/);
+  });
+});
+
 describe("a combat card on the combatant that played it (the built attachInCombat self)", () => {
   const inCombat = (state: GameState): boolean => state.frames.some((f) => f.kind === "combat");
   /** Pass, a hand strike, end the press or Done, until `until` holds. */
