@@ -106,7 +106,7 @@ asserted by `tests/cards/no-partial-cards.test.ts`.
 - **Any new `vtes-` localStorage key** must use that prefix; the backup
   takes keys by prefix (`tests/ui/backup.test.ts`).
 
-**Green baseline: 408 test files, 5187 tests** (0.12.65), with
+**Green baseline: 408 test files, 5212 tests** (0.12.66), with
 `npm run typecheck`, `vite build` and `npm run simulate` all clean. If a
 fresh session sees fewer, something regressed.
 
@@ -115,8 +115,8 @@ fresh session sees fewer, something regressed.
 1. **NOW (owner, 2026-12-09): hand play** (`docs/hand-play-design.md`
    §9). Steps 1–5 are built. **Step 6** (cards that stay in play, §9.8):
    equipment and retainers, masters, events, self-placing actions,
-   political actions, action modifiers and reactions are built; **combat
-   cards and the kholos/Laibon titles still wait**, one version each.
+   political actions, action modifiers, reactions and combat cards are
+   built; **the kholos/Laibon titles still wait**.
    Then **step 7** (the play count), then **Meia Lua phases 5–8**
    (`docs/meialua-ideas-design.md`; 8.1–8.2 wait on KRCG's permission for
    the rulings text).

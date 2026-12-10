@@ -383,6 +383,10 @@ export function handSpecFor(def: HandCardDef): CardSpec {
   // `afterResolutionAttach`, after its hand window opens. A reaction
   // (0.12.65) the same: the minion that played it is the reacting one.
   const modStays = cardType === "actionModifier" || cardType === "reaction" ? def.staysInPlay : undefined;
+  // A combat card that stays in play (0.12.66): a line that places it goes
+  // on the combatant that played it as it resolves, through the built
+  // `attachInCombat` (`to: "self"`), after its hand window opens.
+  const combatStays = cardType === "combat" ? def.staysInPlay : undefined;
   for (const m of def.modes) {
     const discs = m.disciplines.join("+") || "any";
     if (polStays) {
@@ -415,6 +419,9 @@ export function handSpecFor(def: HandCardDef): CardSpec {
                 window: `combat.${m.combat?.window ?? "beforeRange"}` as const,
                 ...(m.combat?.strike ? { strike: true as const } : {}),
               },
+              ...(combatStays?.onActor && !m.oneShot
+                ? [{ kind: "attachInCombat" as const, to: "self" as const, when: "beforeRange" as const, tags: [] }]
+                : []),
             ]
           : [
               ...bars,
@@ -526,7 +533,8 @@ export function handSpecFor(def: HandCardDef): CardSpec {
     // "A vampire can have only one <its name>": the built `exclusiveKey`,
     // which the modifier's enumerator reads off the minion's entries, as
     // for the built Fever Pitch.
-    ...(modStays && def.exclusive
+    // A combat card's (0.12.66) is asked in the hand combat branch.
+    ...((modStays || combatStays) && def.exclusive
       ? { permanent: { where: "bearer" as const, statics: {}, tags: [def.name], exclusiveKey: def.exclusive } }
       : {}),
     // "In this referendum, each ready <clan> gets +1 vote" (Praxis Seizure:
@@ -2066,9 +2074,11 @@ export function registryFor(state: GameState, base: HandlerRegistry): HandlerReg
       const onMinion = def.staysInPlay.onActor === true || def.staysInPlay.chosen !== undefined;
       addHandUse(h, def.name, def.ability !== undefined, def.action, onMinion ? bearerOf : regionOf, false);
     }
-    // An action modifier (0.12.64) or a reaction (0.12.65) that put itself
-    // on the minion that played it: from that minion.
-    if (def.types.length === 1 && (def.types[0] === "Action Modifier" || def.types[0] === "Reaction") && def.staysInPlay) {
+    // An action modifier (0.12.64), a reaction (0.12.65) or a combat card
+    // (0.12.66) that put itself on the minion that played it: from that
+    // minion.
+    const placedOnPlayer = ["Action Modifier", "Reaction", "Combat"];
+    if (def.types.length === 1 && placedOnPlayer.includes(def.types[0]!) && def.staysInPlay) {
       addHandUse(h, def.name, def.ability !== undefined, def.action, bearerOf, false);
     }
     backfillCentralQueries(h);

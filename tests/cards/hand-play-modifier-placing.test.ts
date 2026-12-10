@@ -1,7 +1,8 @@
 /**
- * Any card tables, step 6: action modifiers (built 0.12.64) and reactions
- * (built 0.12.65) that stay in play, by hand (docs/hand-play-design.md §9.8).
- * A reaction's "this vampire" is the reacting one, the minion that played it.
+ * Any card tables, step 6: action modifiers (built 0.12.64), reactions
+ * (built 0.12.65) and combat cards (built 0.12.66) that stay in play, by
+ * hand (docs/hand-play-design.md §9.8). A reaction's "this vampire" is the
+ * reacting one, a combat card's the combatant: the minion that played it.
  *
  * The engine plays the card's OUTSIDE: the modifier itself, read as a
  * one-shot one is, and, on a line that places it, the built
@@ -31,6 +32,7 @@ const card = (name: string): CatalogCard => {
 /** A catalogue card with its text replaced: a shape no printed card has. */
 const reworded = (text: string): CatalogCard => ({ ...card("Under My Skin"), text });
 const rewordedReaction = (text: string): CatalogCard => ({ ...card("Aversion"), text });
+const rewordedCombat = (text: string): CatalogCard => ({ ...card("The Black Beast"), text });
 
 function def(name: string, modes: Array<Partial<HandMode>>, extra: Partial<HandCardDef> = {}): HandCardDef {
   return {
@@ -51,7 +53,14 @@ function def(name: string, modes: Array<Partial<HandMode>>, extra: Partial<HandC
 const SKIN = "Hand Skin";
 const COG = "Hand Cog";
 const VEIL = "Hand Veil";
+const BEAST = "Hand Beast";
 const DEFS: HandCardDef[] = [
+  def(BEAST, [{ combat: { window: "beforeRange" } }], {
+    types: ["Combat"],
+    ability: "In combat, this vampire gets +1 strength.",
+    exclusive: BEAST,
+    staysInPlay: { tags: [], onActor: true },
+  }),
   def(VEIL, [{ disciplines: ["dom"] }], {
     types: ["Reaction"],
     ability: "This vampire may burn this card to get +1 intercept.",
@@ -363,5 +372,150 @@ describe("a reaction on the vampire that played it", () => {
       return d.seat === "Bob" && ids(d).includes(use);
     });
     expect(dp.seat).toBe("Bob");
+  });
+});
+
+// ---------------------------------------------------------------------------
+// Combat cards that stay in play (0.12.66)
+// ---------------------------------------------------------------------------
+
+describe("the reader deals a combat card that stays in play the same way", () => {
+  it("'Put this card on this vampire' on a line that isn't a strike is the built attachInCombat self", () => {
+    const v = handCardDef(
+      rewordedCombat(
+        "Only usable before range is determined.\nPut this card on this vampire. In combat, this vampire gets +1 strength. A vampire can have only one Black Beast.",
+      ),
+    );
+    if (!("def" in v)) throw new Error(v.refused);
+    expect(v.def.staysInPlay).toEqual({ tags: [], onActor: true });
+    expect(v.def.ability).toBe("In combat, this vampire gets +1 strength.");
+    // "only one Black Beast" names The Black Beast: the article dropped.
+    expect(v.def.exclusive).toBe("The Black Beast");
+    const spec = handSpecFor(v.def);
+    expect(spec.modes.map((m) => m.effects)).toEqual([
+      [
+        { kind: "handCombat", window: "combat.beforeRange" },
+        { kind: "attachInCombat", to: "self", when: "beforeRange", tags: [] },
+      ],
+    ]);
+    expect(spec.permanent?.exclusiveKey).toBe("The Black Beast");
+  });
+
+  it("NEGATIVE: a strike that places the card is refused; a strike line that doesn't is a one-shot", () => {
+    const strike = handCardDef(rewordedCombat("Strike: hand strike, and put this card on this vampire. This vampire may burn this card to get +1 strength."));
+    expect("refused" in strike && strike.refused).toMatch(/^a strike that puts its card in play can't be played by hand yet: "Strike: hand strike\."/);
+    const w = handCardDef({
+      ...card("Withering"),
+      text: "[ani] Strike: 1R damage.\n[thn] Only usable before range is determined. Put this card on this vampire. This vampire may burn this card to get +1 strength.",
+    });
+    if (!("def" in w)) throw new Error(w.refused);
+    expect(w.def.modes.map((m) => [m.disciplines.join(), m.combat?.strike === true, m.oneShot === true])).toEqual([
+      ["ani", true, true],
+      ["thn", false, false],
+    ]);
+  });
+
+  // Every unbuilt combat card that stays in play, re-derived from the text:
+  // none is dealt. Each refusal names its sentence.
+  it.each([
+    ["Bonecraft", /^a combat card put on the opposing minion .*"Strike: 1 damage and put this card on the opposing minion\."/],
+    ["Creeping Infection", /^a combat card put on the opposing minion/],
+    ["Fleshcraft", /^a combat card put on the opposing minion/],
+    ["Infection", /^a combat card put on the opposing minion .*"Put this card on the opposing vampire\."/],
+    ["Mercy for Seth", /^a combat card put on the opposing minion/],
+    ["Morphean Blow", /^a combat card put on the opposing minion/],
+    ["Pulled Fangs", /^a combat card put on the opposing minion/],
+    ["Putrefaction", /^a combat card put on the opposing minion/],
+    ["Scorpion's Touch", /^a combat card put on the opposing minion/],
+    ["Serpent's Numbing Kiss", /^a combat card put on the opposing minion .*"As above, and if the range is close, this vampire burns 1 blood to put this card on the opposing minion and lock them\."/],
+    ["Tracker's Mark", /^a combat card put on the opposing minion/],
+    ["Unholy Penance", /^a combat card put on the opposing minion/],
+    ["Withering", /^a combat card put on the opposing minion .*"Place this card on the opposing minion\."/],
+    ["Chiram's Hold", /^a card given to another Methuselah .*"Give this card to the controller of the acting minion/],
+    ["Conquer the Beast", /^no built rule puts a combat card in its player's region yet: "Put this card in play with 3 counters\."/],
+    ["Darkness Within", /^no built rule puts a combat card in its player's region yet: "Put this card in play\."/],
+    ["Vitae Block", /^no built rule puts a combat card in its player's region yet/],
+    ["Mummify", /^a card placed this way .*"This vampire unlocks and goes into torpor; put this card on the vampire\."/],
+    ["Brother's Blood", /^its requirement can't be checked yet: "Requires a ready Blood Brother of the same circle as another one in combat\."/],
+    ["Righteous Aura", /^its combat timing can't be read yet: "Only usable if this vampire is ready and the opposing minion is not\."/],
+    ["The Black Beast", /^its combat timing can't be read yet: "Only usable before range is determined in combat with a Camarilla vampire\."/],
+  ])("NEGATIVE: %s is refused with its sentence", (name, why) => {
+    const v = handCardDef(card(name));
+    expect("refused" in v && v.refused).toMatch(why);
+  });
+});
+
+describe("a combat card on the combatant that played it (the built attachInCombat self)", () => {
+  const inCombat = (state: GameState): boolean => state.frames.some((f) => f.kind === "combat");
+  /** Pass, a hand strike, end the press or Done, until `until` holds. */
+  function walk(engine: VtesEngine, until: (dp: DecisionPoint) => boolean): DecisionPoint {
+    for (let i = 0; i < 400; i++) {
+      const dp = engine.decision();
+      if (!dp) throw new Error("no decision pending");
+      if (until(dp)) return dp;
+      const answer =
+        ["pass", "strike:hand", "press:end"].find((id) => dp.options.some((o) => o.id === id)) ??
+        dp.options.find((o) => o.id.endsWith(":hand:done"))?.id;
+      if (!answer) throw new Error(`${dp.seat} in ${dp.window}: ${ids(dp).join(", ")}`);
+      engine.choose(answer);
+    }
+    throw new Error("never reached");
+  }
+  /** Alice bleeds with V1, W blocks: the combat, up to Alice's first
+   *  decision in it. */
+  function toCombat(state: GameState): { engine: VtesEngine; dp: DecisionPoint } {
+    const engine = engineFor(state);
+    runTrace(engine, [["Alice", "bleed:V1"]]);
+    walk(engine, (d) => d.options.some((o) => o.id === "block:W"));
+    engine.choose("block:W");
+    const dp = walk(engine, (d) => inCombat(state) && d.seat === "Alice");
+    return { engine, dp };
+  }
+
+  it("goes on V1 before range, answering to Alice, and stays after the combat", () => {
+    const state = game([BEAST]);
+    const { engine, dp } = toCombat(state);
+    expect(plays(dp, BEAST)).toEqual([`play:${BEAST}:basic:V1:h0`]);
+    engine.choose(`play:${BEAST}:basic:V1:h0`);
+    const w = walk(engine, (d) => d.options.some((o) => o.id === `choice:${BEAST}:h0:hand:done`));
+    expect(w.seat).toBe("Alice");
+    const entry = onV1(state, BEAST);
+    expect(entry).toBeDefined();
+    expect(entry!.controller ?? "Alice").toBe("Alice");
+    // NEGATIVE: not on the opposing W.
+    expect(findMinion(state, "W")!.attached.some((p) => p.card.name === BEAST)).toBe(false);
+    engine.choose(`choice:${BEAST}:h0:hand:done`);
+    walk(engine, () => !inCombat(state));
+    expect(onV1(state, BEAST)).toBeDefined();
+    expect(inAshHeap(state, BEAST)).toBe(false);
+  });
+
+  it("NEGATIVE: 'only one' is the built check: a vampire carrying one isn't offered another; a bot is offered none", () => {
+    const state = game([BEAST]);
+    findMinion(state, "V1")!.attached.push({
+      card: { id: "c0", name: BEAST },
+      locked: false,
+      usedThisPhase: false,
+      statics: {},
+      tags: [BEAST],
+    });
+    const engine = engineFor(state);
+    runTrace(engine, [["Alice", "bleed:V1"]]);
+    walk(engine, (d) => d.options.some((o) => o.id === "block:W"));
+    engine.choose("block:W");
+    let alice = 0;
+    walk(engine, (d) => {
+      if (inCombat(state) && d.seat === "Alice") alice++;
+      expect(plays(d, BEAST)).toEqual([]);
+      return !inCombat(state) && alice > 0;
+    });
+    expect(alice).toBeGreaterThan(0);
+
+    // Positive control: without one it is offered, but never to a bot.
+    const fresh = game([BEAST]);
+    const { engine: e2, dp } = toCombat(fresh);
+    expect(plays(dp, BEAST).length).toBe(1);
+    const kept = botOptions(e2.state, registryFor(e2.state, testRegistry), dp.options);
+    expect(kept.some((o) => o.id.startsWith(`play:${BEAST}:`))).toBe(false);
   });
 });

@@ -187,6 +187,12 @@ const HAND_DEFS: HandCardDef[] = [
     ability: "This vampire may burn this card to get +1 intercept.",
     staysInPlay: { tags: [], onActor: true },
   }),
+  // 0.12.66: a combat card that goes on the combatant before range.
+  def("Fuzz Placed Combat", ["Combat"], [{ combat: { window: "beforeRange" } }], {
+    ability: "In combat, this vampire gets +1 strength.",
+    exclusive: "Fuzz Placed Combat",
+    staysInPlay: { tags: [], onActor: true },
+  }),
 ];
 
 /** The type each def stands for, for the coverage check. */
@@ -235,6 +241,7 @@ const KIND: Record<string, string> = {
   "Fuzz Edict": "permanent",
   "Fuzz Placed Modifier": "permanent",
   "Fuzz Placed Reaction": "permanent",
+  "Fuzz Placed Combat": "permanent",
 };
 
 const BUILT = [
@@ -727,6 +734,7 @@ describe("random-playout fuzzing of an Any card table (seeded)", () => {
       "Fuzz Edict",
       "Fuzz Placed Modifier",
       "Fuzz Placed Reaction",
+      "Fuzz Placed Combat",
     ]) {
       expect(cov.played.has(n), n).toBe(true);
     }

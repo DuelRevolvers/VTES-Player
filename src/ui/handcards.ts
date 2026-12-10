@@ -1428,9 +1428,12 @@ function readExclusive(ability: string, name: string): { ability: string; exclus
   // A kind built cards share the key of, or the card's own name ("A
   // minion can have only one Secret Passage").
   const what = m[1]!.trim();
-  // KRCG files "An Anarch Manifesto" as "Anarch Manifesto, An".
+  // KRCG files "An Anarch Manifesto" as "Anarch Manifesto, An". And a
+  // card's sentence can drop its article: "A vampire can have only one
+  // Black Beast" is The Black Beast's own (found by 0.12.66).
   const bare = name.replace(/, (?:An|A|The)$/, "");
-  const key = /^(?:vehicle|archetype)$/i.test(what) ? what.toLowerCase() : what === bare ? name : null;
+  const own = what === bare || what === bare.replace(/^(?:An|A|The) /, "");
+  const key = /^(?:vehicle|archetype)$/i.test(what) ? what.toLowerCase() : own ? name : null;
   if (key === null) return { refused: `a limit no built rule enforces: "${m[0].trim()}"` };
   return { ability: ability.replace(m[0], "").trim(), exclusive: key };
 }
@@ -2129,6 +2132,11 @@ const REACT_PLACE = /^(?:(.*?),? and )?[Pp]ut this card on (?:this|this reacting
  *  reaction, is the acting one too: the one this vampire blocked (Cardinal
  *  Sin: Failure of Mission) or the one hunting (Immaculate Vitae). */
 const REACT_ON_ACTOR = /\b[Pp]ut this card on (?:the acting|that acting|that) (?:vampire|minion)\b/;
+/** The same on a combat card (0.12.66): the combatant playing it. */
+const COMBAT_PLACE = /^(?:(.*?),? and )?[Pp]ut this card on this (?:vampire|minion)\.$/;
+/** "…put this card on the opposing minion": a combat card on the other
+ *  combatant, whose clauses bind that minion. */
+const COMBAT_ON_OPPOSING = /\b(?:[Pp]ut|[Pp]lace) this card on the opposing (?:vampire|minion)\b/;
 /** "As above" / "As [thn] above", opening a line. */
 const LINE_AS_ABOVE = /^As ((?:\[[a-zA-Z]{3}\])*)\s*above(?:[,.]\s*|$)/i;
 
@@ -2152,11 +2160,20 @@ const LINE_AS_ABOVE = /^As ((?:\[[a-zA-Z]{3}\])*)\s*above(?:[,.]\s*|$)/i;
  * acting minion, which is another Methuselah's (p. 12), and one given to
  * another Methuselah: what either prints binds a minion or a player its
  * own player doesn't control, which no built rule applies from hand text.
+ *
+ * A Combat card that stays in play (0.12.66) too: "Put this card on this
+ * vampire" on a line that is not a strike is the built `attachInCombat`
+ * (`to: "self"`), as Wall of Filth and Focus the Blood use it, on
+ * the combatant that played it, as it resolves. Refused besides, with the
+ * sentence: a card put on the opposing minion (its clauses bind that
+ * minion), and a strike that places the card (the hand strike is handed
+ * to the built strike with no attachment).
  */
-function readModifierPlacing(card: CatalogCard, type: "Action Modifier" | "Reaction"): HandVerdict {
+function readModifierPlacing(card: CatalogCard, type: "Action Modifier" | "Reaction" | "Combat"): HandVerdict {
   const reaction = type === "Reaction";
-  const PLACE = reaction ? REACT_PLACE : MOD_PLACE;
-  const what = reaction ? "a reaction" : "an action modifier";
+  const combat = type === "Combat";
+  const PLACE = reaction ? REACT_PLACE : combat ? COMBAT_PLACE : MOD_PLACE;
+  const what = reaction ? "a reaction" : combat ? "a combat card" : "an action modifier";
   const lines = card.text.split("\n");
   /** Per line: whether it places the card, its window text, its in-play
    *  text. A line with no icons is the whole card's. */
@@ -2205,6 +2222,9 @@ function readModifierPlacing(card: CatalogCard, type: "Action Modifier" | "React
         if (p[1] !== undefined && p[1].trim() !== "") window.push(`${p[1].trim()}.`);
         continue;
       }
+      if (combat && COMBAT_ON_OPPOSING.test(s)) {
+        return { refused: `a combat card put on the opposing minion can't be played by hand yet: "${s}"` };
+      }
       if (reaction && REACT_ON_ACTOR.test(s)) {
         return { refused: `a reaction put on the acting minion, another Methuselah's, can't be played by hand yet: "${s}"` };
       }
@@ -2229,7 +2249,9 @@ function readModifierPlacing(card: CatalogCard, type: "Action Modifier" | "React
   }
   const ability0 = [...inPlays][0] ?? "";
   // A sentence of the card in play that places it again, or anywhere else.
-  const again = sentencesOf(ability0).find((s) => STAYS_IN_PLAY.some((re) => re.test(s)) || PLACE_OTHER.test(s));
+  // "The vampire with this card…" names its bearer (Brother's Blood), so
+  // only a verb that moves the card counts.
+  const again = sentencesOf(ability0).find((s) => PLACE_OTHER.test(s));
   if (again) return { refused: `a card placed this way can't be played by hand yet: "${again}"` };
 
   // The modifier itself, read as a one-shot one: the text with the
@@ -2251,6 +2273,13 @@ function readModifierPlacing(card: CatalogCard, type: "Action Modifier" | "React
   const polled = (t: HandTiming[] | undefined): boolean => (t ?? []).some((x) => POLLING_TAGS.has(x));
   if (modes.some((m) => !m.oneShot && (polled(m.timing) || polled(oneShot.def.timing)))) {
     return { refused: "a card played in a referendum that stays in play can't be played by hand yet" };
+  }
+  // A strike is handed to the built strike from the hand window, which
+  // carries no attachment.
+  const strikes = modes.find((m) => !m.oneShot && m.combat?.strike);
+  if (strikes) {
+    const line = iconLines.length > 0 ? iconLines[modes.indexOf(strikes)] : read.find((r) => r.places);
+    return { refused: `a strike that puts its card in play can't be played by hand yet${line ? `: "${line.window}"` : ""}` };
   }
 
   const ex = readExclusive(ability0, card.name);
@@ -2341,7 +2370,7 @@ export function handCardDef(card: CatalogCard): HandVerdict {
   // An action modifier (0.12.64) or a reaction (0.12.65) by
   // `readModifierPlacing`, which reads the card itself through this
   // function, the placement taken out.
-  if (selfPlacing && types.length === 1 && (types[0] === "Action Modifier" || types[0] === "Reaction")) {
+  if (selfPlacing && types.length === 1 && (types[0] === "Action Modifier" || types[0] === "Reaction" || types[0] === "Combat")) {
     return readModifierPlacing(card, types[0]);
   }
   const political = types.length === 1 && types[0] === "Political Action";

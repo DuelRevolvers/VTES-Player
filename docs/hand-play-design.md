@@ -2205,7 +2205,8 @@ Each through a static a built card already uses:
 | 0.12.61 | Political actions that put themselves in play (built, below) |
 | 0.12.64 | Action modifiers that stay in play (built, below) |
 | 0.12.65 | Reactions that stay in play (built, below; none dealt) |
-| next | Combat cards, and the kholo titles that stay in play |
+| 0.12.66 | Combat cards that stay in play (built, below; none dealt) |
+| next | The kholo titles (Action Modifier/Reaction) |
 
 #### BUILT 0.12.55: equipment and retainers
 
@@ -2642,6 +2643,53 @@ of the shape is dealt by its text.
 Also read here: an "As above" line whose addition is "…during the
 resulting combat if this vampire blocks" is the window's, not the card in
 play's, as "…this action" is.
+
+Dealt totals: unchanged at 1,469.
+
+#### BUILT 0.12.66: combat cards that stay in play
+
+`readModifierPlacing` reads a single-type Combat card that stays in play
+too. "Put this card on this vampire" on a line that is not a strike is the
+built `attachInCombat` with `to: "self"` (as Wall of Filth and Focus the
+Blood use it): as the card resolves, after its hand window opens, it goes
+on the combatant that played it, answering to its player (p. 16). A
+printed "A vampire can have only one <its name>" is the built
+`exclusiveKey`, asked in the hand combat branch of `compileCombatCard` as
+the built self-attaching cards ask it by tag. The card in play is used by
+hand from that vampire.
+
+**None of the 21 unbuilt combat cards that stay in play is dealt.** Each
+is refused with its sentence:
+
+| Why | Cards |
+|---|---|
+| Put on the opposing minion, whose clauses it binds ("-1 strength", "-1 stealth", "cannot block", "cannot hunt", burns at its unlock) | Bonecraft, Creeping Infection, Fleshcraft, Infection, Mercy for Seth, Morphean Blow, Pulled Fangs, Putrefaction, Scorpion's Touch, Serpent's Numbing Kiss, Tracker's Mark, Unholy Penance, Withering |
+| Put into its player's region, with effects the engine would run by itself each round or at the unlock phase ("Put this card in play with 3 counters") | Conquer the Beast, Darkness Within, Vitae Block |
+| Given to another Methuselah | Chiram's Hold |
+| Placed with a strike that also sends this vampire to torpor ("…goes into torpor; put this card on the vampire") | Mummify |
+| Its requirement ("Requires a ready Blood Brother of the same circle as another one in combat") | Brother's Blood |
+| Its timing ("Only usable if this vampire is ready and the opposing minion is not"; "…in combat with a Camarilla vampire") | Righteous Aura, The Black Beast |
+
+**Why the first row is refused, not built.** The built cards of the shape
+attach through `strikeAttachToVictim`, whose statics are each card's own,
+and the hand strike is handed to `chooseCardStrike` from the hand window
+with no attachment. Every one of the 13 prints a lasting clause on the
+opposing minion, which hand play must enforce or refuse (§10).
+
+**A strike that places the card is refused** ("a strike that puts its card
+in play"), for the same reason: the hand strike carries no attachment.
+
+**Defects found.**
+
+1. `readExclusive` compared the printed "only one" with the card's name
+   exactly, so "A vampire can have only one Black Beast" didn't name The
+   Black Beast. An article dropped from the name now counts as the card's
+   own. No dealt verdict changed: The Black Beast is refused for its
+   timing.
+2. The check for a card in play that places itself again read "The vampire
+   with this card…" (Brother's Blood) as a placement, and refused the card
+   with the wrong sentence. It reads a verb that moves the card now, and
+   Brother's Blood is refused for its requirement, with that sentence.
 
 Dealt totals: unchanged at 1,469.
 

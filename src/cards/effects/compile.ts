@@ -4345,6 +4345,18 @@ function compileCombatCard(spec: CardSpec): CardHandler {
             refuse(ctx, why.code, why.detail);
             continue;
           }
+          // "A vampire can have only one <its name>" on a hand combat card
+          // that puts itself on this vampire (0.12.66): the gate the built
+          // `attachInCombat` self cards meet below, by the same tag.
+          const exKey = spec.permanent?.exclusiveKey;
+          if (
+            exKey !== undefined &&
+            mode.effects.some((e) => e.kind === "attachInCombat" && e.to === "self") &&
+            m.attached.some((p) => p.tags.includes(exKey))
+          ) {
+            refuse(ctx, "limit", "already has one");
+            continue;
+          }
           options.push(makeOption(spec, card, m, mode, {}));
           continue;
         }
