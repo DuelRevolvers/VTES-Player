@@ -27,6 +27,7 @@
  */
 
 import type { DecisionPoint, GameState, SeatId } from "../engine/index.ts";
+import type { DeckToCopy } from "../ui/deckcopy.ts";
 import type { PingTarget } from "../ui/ping.ts";
 import type { LogNotice, RewindKind } from "../ui/transport.ts";
 
@@ -116,6 +117,14 @@ export interface SetDeckMsg {
     | { kind: "paste"; text: string; name?: string };
 }
 
+/** "Let the table copy my deck list once the game is over" — or not.
+ *  On by default; refused once the game has started, because the others
+ *  sat down knowing the answer (docs/meialua-ideas-design.md §9.3). */
+export interface SetShareMsg {
+  type: "setShare";
+  share: boolean;
+}
+
 /**
  * "Call me this instead."
  *
@@ -203,6 +212,7 @@ export type PeerMessage =
   | ChooseMsg
   | JoinMsg
   | SetDeckMsg
+  | SetShareMsg
   | SetNameMsg
   | SetColorMsg
   | LeaveMsg
@@ -309,6 +319,13 @@ export interface SyncMsg {
    * game.
    */
   asking?: { seq: number; seat: SeatId; forMs: number; nudged: boolean };
+  /**
+   * Seat id → the deck that seat was dealt, for Copy deck
+   * (docs/meialua-ideas-design.md §9.3). ONLY once the game has ended,
+   * and only the seats whose player chose to share; a bot's always.
+   * Before `GameEnded` a deck list is hidden information.
+   */
+  decks?: Record<string, DeckToCopy>;
 }
 
 /** The answer to one `choose`. `error` means the host refused it. */
@@ -342,6 +359,9 @@ export interface LobbySeat {
    */
   deckHash: string | null;
   ready: boolean;
+  /** Whether this seat's deck list can be copied after the game (§9.3).
+   *  Absent from an older host; a bot's is always true. */
+  share?: boolean;
   /** This player's avatar, as a data URI, or null (a bot, or a player
    *  with no picture). Shown in the lobby and on the mat in game. */
   avatar?: string | null;

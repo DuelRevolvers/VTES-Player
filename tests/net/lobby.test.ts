@@ -455,3 +455,90 @@ describe("a guest's own name and face", () => {
     expect(host.seats.find((s) => s.name === liar.state!.you)!.avatar).toBeNull();
   });
 });
+
+/**
+ * Copy a deck after the game (docs/meialua-ideas-design.md §9.3). Each
+ * player says in the lobby whether their list may be copied; the host
+ * sends the shared lists only once the game has ended.
+ */
+describe("sharing deck lists after the game", () => {
+  /** Two seats, the host and Bob, capped at one turn so it ends fast. */
+  async function twoSeatRoom(bobShares: boolean | null) {
+    const table = hostingTable(1);
+    table.seats = table.seats.slice(0, 2);
+    table.maxTurns = 1;
+    const lobby = new LobbyHost("K7M2QP", table, () => {}, () => {});
+    const bob = await guest(lobby, "Bob");
+    bob.peer.setDeck(deckFor(1));
+    if (bobShares !== null) bob.peer.setShare(bobShares);
+    await settle();
+    return { lobby, bob };
+  }
+
+  /** Play every decision with the first `pass`, then `end`, then anything. */
+  async function playOut(t: LocalTransport): Promise<void> {
+    for (let i = 0; i < 2000; i++) {
+      const dp = t.decision();
+      if (!dp) return;
+      const ids = dp.options.map((o) => o.id);
+      await t.choose(ids.find((id) => id === "pass") ?? ids.find((id) => id === "end") ?? ids[0]!);
+    }
+    throw new Error("the game did not end");
+  }
+
+  it("is on by default, and every seat sees each player's answer", async () => {
+    const { lobby, bob } = await twoSeatRoom(null);
+    const seats = bob.peer.state!.seats;
+    expect(seats.find((s) => s.name === "Bob")!.share).toBe(true);
+    expect(seats.find((s) => s.name === "Aaron")!.share).toBe(true);
+    bob.peer.setShare(false);
+    await settle();
+    expect(bob.peer.state!.seats.find((s) => s.name === "Bob")!.share).toBe(false);
+    expect(lobby.seats.find((s) => s.name === "Bob")!.share).toBe(false);
+  });
+
+  it("refuses a share answer that is not a yes or a no", async () => {
+    const { lobby, bob } = await twoSeatRoom(null);
+    bob.channel.peer.send({ type: "setShare", share: "no" as never });
+    await settle();
+    expect(lobby.seats.find((s) => s.name === "Bob")!.share).toBeUndefined();
+  });
+
+  it("sends nothing before the game ends, then only the shared lists", async () => {
+    const { lobby, bob } = await twoSeatRoom(false);
+    const game = lobby.start()!;
+    const transport = new PeerTransport(bob.channel.peer, "Bob");
+    await settle();
+    // A deck list is hidden information while the game runs.
+    expect(game.session.copyableDecks()).toEqual({});
+    expect(transport.copyableDecks()).toEqual({});
+
+    await playOut(game.transport);
+    await settle();
+    expect(game.transport.view().eventLog.some((e) => e.type === "GameEnded")).toBe(true);
+    // Bob kept his to himself — from the host too (owner, 2026-12-10).
+    expect(Object.keys(game.session.copyableDecks())).toEqual(["Aaron"]);
+    expect(Object.keys(transport.copyableDecks())).toEqual(["Aaron"]);
+    const dealt = game.transport.dealtDecks()["Aaron"]!;
+    expect(transport.copyableDecks()["Aaron"]!.library).toEqual(dealt.library);
+  });
+
+  it("sends every list when everyone shares", async () => {
+    const { lobby, bob } = await twoSeatRoom(true);
+    const game = lobby.start()!;
+    const transport = new PeerTransport(bob.channel.peer, "Bob");
+    await settle();
+    await playOut(game.transport);
+    await settle();
+    expect(Object.keys(transport.copyableDecks()).sort()).toEqual(["Aaron", "Bob"]);
+  });
+
+  it("refuses a change of mind once the game has started", async () => {
+    const { lobby, bob } = await twoSeatRoom(true);
+    lobby.start();
+    await settle();
+    bob.channel.peer.send({ type: "setShare", share: false });
+    await settle();
+    expect(lobby.seats.find((s) => s.name === "Bob")!.share).toBe(true);
+  });
+});

@@ -159,6 +159,7 @@ describe("what the image says", () => {
     ],
     turns: 12,
     playedMs: 48 * 60_000,
+    copyable: [],
   };
   const state = game(
     [{ id: "A", minions: [vamp("a1", "Scanned", 8)] }, { id: "B", minions: [vamp("b1", "Unscanned", 4)] }, { id: "C" }],

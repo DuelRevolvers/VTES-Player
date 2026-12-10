@@ -3370,6 +3370,8 @@ export interface FinishedView {
   turns: number;
   /** How long it was played, from the table's `PlayClock` (§9.2). */
   playedMs: number;
+  /** The seats whose deck this client may copy to My decks (§9.3). */
+  copyable: string[];
 }
 
 /**
@@ -3386,6 +3388,13 @@ function gameOverDialog(input: RenderInput): string {
   const f = input.finished;
   if (!f) return "";
   const statOf = new Map(f.stats.map((s) => [s.seat, s]));
+  const copyable = new Set(f.copyable);
+  // `data-copy`, not `data-seat`: the table's pointer handlers read every
+  // `[data-seat]` as a mat.
+  const copyCell = (seat: string): string =>
+    copyable.has(seat)
+      ? `<td><button class="copydeck" data-copy="${esc(seat)}" title="Save ${esc(seat)}'s deck list to My decks">Copy deck</button></td>`
+      : `<td class="dim" title="This deck list wasn't shared">—</td>`;
   const rows = f.standings
     .map((s) => {
       const st = statOf.get(s.seat);
@@ -3403,6 +3412,7 @@ function gameOverDialog(input: RenderInput): string {
         <td>${st?.referendumsPassed ?? 0} / ${st?.referendumsCalled ?? 0}</td>
         <td>${st?.diableries ?? 0}</td>
         <td class="dim">${out}</td>
+        ${copyCell(s.seat)}
       </tr>`;
     })
     .join("");
@@ -3423,6 +3433,7 @@ function gameOverDialog(input: RenderInput): string {
             <th title="Referendums passed / called">Referendums</th>
             <th>Diableries</th>
             <th></th>
+            <th title="Save a player's deck list to My decks">Deck</th>
           </tr></thead>
           <tbody>${rows}</tbody>
         </table>

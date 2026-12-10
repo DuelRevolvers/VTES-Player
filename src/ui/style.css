@@ -1058,6 +1058,11 @@ button.opt.declareBlock.wouldfail { border-color: var(--line); color: var(--dim)
   font-family: ui-monospace, Consolas, monospace; font-size: 11px;
   color: var(--dim); letter-spacing: .04em;
 }
+/* Whether this seat's list can be copied after the game (§9.3). */
+.sbshare { display: flex; align-items: center; gap: 6px; font-size: 12px; }
+.sbshare input { margin: 0; }
+/* Copy deck in the end-of-game table: a row button, not a call to action. */
+.overstats .copydeck { padding: 2px 8px; font-size: 12px; white-space: nowrap; }
 
 /* --- looking through a pile of cards ----------------------------------- */
 

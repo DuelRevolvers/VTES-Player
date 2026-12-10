@@ -198,6 +198,7 @@ import {
 } from "./render.ts";
 import type { DeckSource, SeatConfig, TableConfig } from "./newgame.ts";
 import { deckLabel as labelForDeck } from "./newgame.ts";
+import { sharesDeck } from "./deckcopy.ts";
 import {
   cardDatabase,
   pickCardFolder,
@@ -3364,6 +3365,12 @@ export class Shell {
                </div>`
         }
         ${hash ? `<span class="dhash" title="deck fingerprint">${esc(hash)}</span>` : ""}
+        ${
+          // Only where somebody else could copy it: an online table.
+          (this.lobbyHost !== null || isOnlineTable(this.table)) && (isHost || remote)
+            ? shareMarkup(sharesDeck(seat), isHost)
+            : ""
+        }
       </div>`;
   }
 
@@ -3390,6 +3397,7 @@ export class Shell {
             : `<span class="ldeck ${s.deck ? "ready" : ""}">${esc(s.deck ?? "no deck yet")}</span>`
         }
         ${s.deckHash ? `<span class="dhash" title="deck fingerprint">${esc(s.deckHash)}</span>` : ""}
+        ${s.kind === "you" || s.kind === "remote" ? shareMarkup(s.share !== false, s.mine) : ""}
       </div>`;
   }
 
@@ -3754,6 +3762,18 @@ export class Shell {
   }
 
   // --- wiring --------------------------------------------------------------
+
+  /** "Share my deck list after the game" (§9.3). A guest SENDS it — the
+   *  host keeps the table — and the host writes it on their own seat. */
+  private setShare(share: boolean): void {
+    if (this.lobbyPeer) this.lobbyPeer.setShare(share);
+    else {
+      const mine = this.table.seats[0];
+      if (mine) mine.share = share;
+      this.lobbyHost?.update(this.table);
+    }
+    this.paint();
+  }
 
   private on(sel: string, fn: (el: HTMLElement) => void): void {
     for (const el of Array.from(this.root.querySelectorAll<HTMLElement>(sel))) {
@@ -5008,6 +5028,7 @@ export class Shell {
       }
       if (wanted !== this.lobbyPeer?.state?.you) this.lobbyPeer?.setName(wanted);
     });
+    this.on("#share-deck", (el) => this.setShare((el as HTMLInputElement).checked));
 
     // The HOST may still change a seat they own while people are arriving
     // — a bot's deck, or turning a bot into another open seat. A seat a
@@ -5382,6 +5403,7 @@ export class Shell {
       this.editingDeck = null;
       this.paint();
     };
+    this.on("#share-deck", (el) => this.setShare((el as HTMLInputElement).checked));
 
     // `[data-i]`: the Build tab draws the same precon buttons with no
     // seat (`preconSetsMarkup`), and they must not seat anybody.
@@ -5742,6 +5764,20 @@ export class Shell {
       // THE END OF THE GAME. Both answers leave; the difference is only
       // whether it goes on this device's leaderboard (owner request).
       onFinished: (save: boolean) => this.finishGame(transport, save),
+      // COPY A DECK (§9.3). Who may copy what is decided at the source:
+      // the host's session holds the lobby's share answers, a guest has
+      // only what the host's sync sent, and a private table is all yours
+      // and the bots'. Labels are the lobby's, when this client knew them.
+      decksToCopy: () => {
+        const decks =
+          transport instanceof PeerTransport
+            ? transport.copyableDecks()
+            : (session?.copyableDecks() ?? transport.dealtDecks());
+        const labels = transport instanceof PeerTransport ? this.guestDecks : this.deckLabels();
+        return Object.fromEntries(
+          Object.entries(decks).map(([seat, deck]) => [seat, { deck, label: labels[seat] ?? null }]),
+        );
+      },
       // The conversation carries on at the table. Who relays it depends on
       // which end this client is, and the table does not need to know:
       // it is handed one function that says something.
@@ -6089,6 +6125,19 @@ export async function shrinkImage(file: Blob, size = 128): Promise<string> {
   ctx.drawImage(bitmap, (size - w) / 2, (size - h) / 2, w, h);
   bitmap.close();
   return canvas.toDataURL("image/webp", 0.8);
+}
+
+/**
+ * Whether a seat's deck list can be copied after the game (§9.3): a
+ * checkbox on your own seat, a plain line on anybody else's, so nobody
+ * sits down without knowing.
+ */
+export function shareMarkup(share: boolean, mine: boolean): string {
+  if (mine) {
+    return `<label class="sbshare" title="Let the other players copy your deck list to their decks when the game is over">
+      <input type="checkbox" id="share-deck" ${share ? "checked" : ""} /> Share my deck list after the game</label>`;
+  }
+  return `<span class="sbshare dim">${share ? "Deck list shared after the game" : "Deck list kept private"}</span>`;
 }
 
 /**

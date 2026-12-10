@@ -575,7 +575,11 @@ export const RULE_SECTIONS: RuleSection[] = [
         Under the winner is how long the game ran, in turns and in minutes
         played (time with the table open; a saved game carries its time
         with it). <b>Save image</b> downloads the result as a picture to
-        share, with each player's biggest vampire.</li>
+        share, with each player's biggest vampire. <b>Copy deck</b> saves a
+        player's deck list to My decks. Online, each player chooses in the
+        lobby whether others can copy their list: <b>Share my deck list
+        after the game</b> is on to start. Bots' decks can always be
+        copied.</li>
         <li><b>Alerts</b> tell you when the table is waiting for you: a
         notice when you can block, vote or act in combat, and a blinking tab
         title while you're in another tab. ⚙ Settings has <b>Alerts</b> and

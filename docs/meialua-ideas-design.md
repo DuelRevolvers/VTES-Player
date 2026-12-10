@@ -2207,6 +2207,37 @@ list to **My decks**.
 - Each player chooses in the lobby whether to share their list, on by
   default. Bots' precons are public anyway.
 
+**As built (0.12.76).** Owner choices, 2026-12-10: the copy is rebuilt
+from the decks that were dealt, and the share choice binds the host too.
+
+- **One source.** `src/ui/deckcopy.ts` reads `GameSetup.decks`
+  (`dealtDecks`), which every table has: private, hotseat, host, loaded
+  save. `deckListText` writes it as deck-list text that `importDeck`
+  reads back into the same deck; every supported precon is tested
+  through that round trip. The cost is that a copy loses the original
+  paste's formatting and comments. A deck under p. 14's minimums is
+  written with `Half deck: yes`, or it wouldn't import.
+- **Name.** The lobby label and whose it was ("Brujah — Fifth Edition
+  (Bea)"), or "Bea's deck" when the label isn't known (a loaded save).
+  Cut to 40 characters, then numbered on a clash (`copyName`).
+- **Who may copy what** is decided at the source, through
+  `TableIdentity.decksToCopy`:
+  - A private table: every seat (`LocalTransport.dealtDecks`).
+  - The host: `HostSession.copyableDecks()`, which is empty until
+    `GameEnded` and holds only the seats in `sharedSeats`, fixed at the
+    deal from `sharesDeck` (a bot always; a person unless they unticked
+    it). A seat that later changes hands keeps its player's answer.
+  - A guest: `SyncMsg.decks`, the same answer, checked on arrival
+    (`cleanDecks`) because it becomes text in My decks.
+- **Lobby.** `SeatConfig.share` (absent means yes), sent by a guest as
+  `setShare` and refused after the deal. `LobbySeat.share` shows every
+  player's answer, so nobody sits down without knowing. The checkbox
+  appears only on an online table.
+- **End screen.** A **Copy deck** button per shared row (`data-copy`, not
+  `data-seat`, which the table's pointer handlers read as a mat), and a
+  dash with a tooltip for a list that wasn't shared. It leaves the dialog
+  open, like **Save image**.
+
 ### 9.4 Tournament options
 
 **From:** comparison §6.8. **Owner ruling first:** question 13.

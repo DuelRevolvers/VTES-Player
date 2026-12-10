@@ -33,7 +33,8 @@ import type {
 } from "../engine/index.ts";
 import { botOptions } from "../cards/effects/handplay.ts";
 import { redactFor, turnSeatOf, type VtesEngine, viewFor } from "../engine/index.ts";
-import type { GameSetup } from "./decks.ts";
+import type { DeckList, GameSetup } from "./decks.ts";
+import { dealtDecks } from "./deckcopy.ts";
 import type { GameLog } from "./gamelog.ts";
 import type { SavedGame } from "./history.ts";
 import { playstyleOf } from "./botagent.ts";
@@ -419,6 +420,13 @@ export class LocalTransport implements GameTransport {
 
   decision(): DecisionPoint | null {
     return this.engine.decision();
+  }
+
+  /** Every seat's deck as it was dealt, for Copy deck (§9.3). Read from
+   *  the live setup, which `load` replaces. Who may SEE them is the
+   *  caller's question, not this one's. */
+  dealtDecks(): Record<string, DeckList> {
+    return dealtDecks(this.setup.decks);
   }
 
   /**

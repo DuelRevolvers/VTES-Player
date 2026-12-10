@@ -19,6 +19,7 @@
 
 import { HeuristicAgent } from "../ai/heuristic.ts";
 import { addChat } from "../ui/chat.ts";
+import { sharesDeck } from "../ui/deckcopy.ts";
 import { dropWaitOf } from "../ui/dropseat.ts";
 import { DevServerSink, GameLog } from "../ui/gamelog.ts";
 import type { SeatConfig, TableConfig } from "../ui/newgame.ts";
@@ -38,6 +39,7 @@ import type {
   JoinMsg,
   PeerMessage,
   SetDeckMsg,
+  SetShareMsg,
   SetNameMsg,
 } from "./protocol.ts";
 import { PROTOCOL_VERSION } from "./protocol.ts";
@@ -161,6 +163,7 @@ export class LobbyHost {
   private handle(channel: HostChannel, msg: PeerMessage, off: () => void): void {
     if (msg.type === "join") this.onJoin(channel, msg, off);
     else if (msg.type === "setDeck") this.onSetDeck(channel, msg);
+    else if (msg.type === "setShare") this.onSetShare(channel, msg);
     else if (msg.type === "setName") this.onSetName(channel, msg);
     else if (msg.type === "setColor") {
       // The colour the host stamps on this player's lines from now on.
@@ -329,6 +332,18 @@ export class LobbyHost {
     this.broadcast();
   }
 
+  /** A guest choosing whether their list can be copied after the game
+   *  (§9.3). Theirs to set, and only before the deal. */
+  private onSetShare(channel: HostChannel, msg: SetShareMsg): void {
+    const guest = this.guests.find((g) => g.channel === channel);
+    if (!guest || !guest.seat || this.started) return;
+    if (typeof msg.share !== "boolean") return;
+    const seat = this.table.seats.find((s) => s.name === guest.seat);
+    if (!seat) return;
+    seat.share = msg.share;
+    this.broadcast();
+  }
+
   /**
    * A guest renaming themselves.
    *
@@ -387,6 +402,7 @@ export class LobbyHost {
       // two decks are the same without saying what either contains.
       deckHash: seatDeckHash(s, this.table.handPlay ? this.catalog : undefined),
       ready: s.deck !== null,
+      share: sharesDeck(s),
       avatar: s.avatar ?? null,
     }));
     return {
@@ -461,7 +477,12 @@ export class LobbyHost {
       this.table.seats.filter((s) => s.kind === "remote").map((s) => s.name),
       // Only a wait the lobby offers: this decides when a seat may change
       // hands (§6.1).
-      { dropWaitMs: dropWaitOf(this.table.dropWaitMs) },
+      {
+        dropWaitMs: dropWaitOf(this.table.dropWaitMs),
+        // Whose decks the table may copy once it ends (§9.3), fixed at the
+        // deal: a seat that later changes hands keeps its player's answer.
+        sharedSeats: this.table.seats.filter(sharesDeck).map((s) => s.name),
+      },
     );
 
     for (const guest of this.guests) {
@@ -555,6 +576,11 @@ export class LobbyPeer {
    *  and everyone sees the result. */
   setDeck(deck: SetDeckMsg["deck"]): void {
     this.channel.send({ type: "setDeck", deck });
+  }
+
+  /** Say whether the table may copy your deck list after the game. */
+  setShare(share: boolean): void {
+    this.channel.send({ type: "setShare", share });
   }
 
   /** Ask to be called something else. The HOST decides the final name —

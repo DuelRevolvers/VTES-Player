@@ -22,6 +22,8 @@
 
 import type { DecisionPoint, GameState } from "../engine/index.ts";
 import { addChat } from "../ui/chat.ts";
+import { cleanDecks } from "../ui/deckcopy.ts";
+import type { DeckToCopy } from "../ui/deckcopy.ts";
 import type { DropView } from "../ui/dropseat.ts";
 import type { NudgeView } from "../ui/nudge.ts";
 import type { Ping, PingTarget } from "../ui/ping.ts";
@@ -77,6 +79,12 @@ export class PeerTransport implements GameTransport {
    *  always null for a spectator. */
   get seat(): string | null {
     return this.seatId;
+  }
+
+  /** The decks this table may copy (§9.3): empty until the host's sync
+   *  after the game ends carries the shared ones. */
+  copyableDecks(): Record<string, DeckToCopy> {
+    return this.decks;
   }
 
   /** Set once the host has sent anything at all. Until then there is
@@ -175,6 +183,8 @@ export class PeerTransport implements GameTransport {
    * player's vote on each open vote, by its id.
    */
   private drops: WireDrop[] = [];
+  /** The decks the host let this table copy, once the game is over (§9.3). */
+  private decks: Record<string, DeckToCopy> = {};
   private dropsHeardAt = 0;
   private readonly myDropVotes = new Map<number, boolean>();
 
@@ -343,6 +353,7 @@ export class PeerTransport implements GameTransport {
         this.passLeftMs = msg.passIn ?? null;
         this.passHeardAt = Date.now();
         this.drops = msg.drops ?? [];
+        this.decks = cleanDecks(msg.decks);
         this.dropsHeardAt = this.passHeardAt;
         // "Asked at", on THIS clock. The same decision keeps the earliest
         // reading: a sync that was slow to arrive must not move it later.

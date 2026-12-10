@@ -648,7 +648,24 @@ describe("the end-of-game prompt", () => {
     ],
     turns: 12,
     playedMs: 48 * 60_000,
+    // Bob's player kept their list to themselves.
+    copyable: ["Alice"],
   };
+
+  it("offers Copy deck only for a seat whose list was shared (§9.3)", () => {
+    const html = screen({ finished });
+    const alice = html.slice(html.indexOf("<td>Alice</td>"), html.indexOf("<td>Bob</td>"));
+    const bob = html.slice(html.indexOf("<td>Bob</td>"), html.indexOf("</tbody>"));
+    expect(alice).toContain('class="copydeck" data-copy="Alice"');
+    expect(bob).not.toContain("copydeck");
+    expect(bob).toContain("This deck list wasn't shared");
+    // Never `data-seat`: the table's pointer handlers read that as a mat.
+    expect(html).not.toMatch(/copydeck[^>]*data-seat/);
+  });
+
+  it("offers no Copy deck at all when nothing was shared", () => {
+    expect(screen({ finished: { ...finished, copyable: [] } })).not.toContain("copydeck");
+  });
 
   it("says how long the game ran and offers the share image (§9.2)", () => {
     const html = screen({ finished });

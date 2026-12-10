@@ -23,6 +23,7 @@ import { DevServerSink, GameLog } from "./gamelog.ts";
 import { downloadSave, readSaveFile } from "./history.ts";
 import { autoSave, loadSaves, saveAs } from "./savedgames.ts";
 import { showNotice, showSaved } from "./notice.ts";
+import { copyDeck, type CopyableDeck } from "./deckcopy.ts";
 import { alertFor, alertMessage, playAlertTone, startTitleBlink } from "./alert.ts";
 import type { NudgeView } from "./nudge.ts";
 import { nudgeButton, nudgedMessage } from "./nudge.ts";
@@ -172,6 +173,12 @@ export interface TableIdentity {
    * where there is nowhere to go and nothing to record.
    */
   onFinished?: (save: boolean) => void;
+  /**
+   * The decks this client may copy to My decks, by seat (§9.3). The
+   * shell decides who may see what; the end screen only draws a button
+   * for each. Absent: nothing to copy.
+   */
+  decksToCopy?: () => Record<string, CopyableDeck>;
   /** The seat the person at this client holds, if exactly one. */
   localSeat?: string | null;
   /** Called when they leave the game, if there is anywhere to go back to. */
@@ -566,6 +573,7 @@ export class DebugApp {
       stats: statsFrom(state.eventLog, state.seats.map((s) => s.id), state),
       turns: turnsPlayed(state.eventLog),
       playedMs: this.clock.ms(),
+      copyable: Object.keys(this.table.decksToCopy?.() ?? {}),
     };
   }
 
@@ -1958,6 +1966,17 @@ export class DebugApp {
         )
         .catch((err: unknown) => tell({ title: "The image was not saved", body: (err as Error).message }));
     });
+    // Copy a deck (§9.3). Not an answer either: the dialog stays up.
+    for (const el of Array.from(this.root.querySelectorAll<HTMLElement>(".copydeck"))) {
+      el.addEventListener("click", () => {
+        const seat = el.dataset["copy"] ?? "";
+        const copy = this.table.decksToCopy?.()[seat];
+        if (!copy) return;
+        const r = copyDeck(seat, copy);
+        if (r.ok) showSaved(`${seat}'s deck is in My decks as "${r.name}".`);
+        else tell({ title: "The deck was not copied", body: r.problem });
+      });
+    }
 
     // Moderation — host only, and the buttons only exist there.
     on("#mod-btn", () => {

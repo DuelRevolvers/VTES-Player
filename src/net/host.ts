@@ -32,6 +32,8 @@
 import { HeuristicAgent } from "../ai/heuristic.ts";
 import type { DecisionPoint, SeatId } from "../engine/index.ts";
 import { addChat } from "../ui/chat.ts";
+import { gameEnded } from "../ui/deckcopy.ts";
+import type { DeckList } from "../ui/decks.ts";
 import type { DropView, DropVote } from "../ui/dropseat.ts";
 import {
   castDropVote,
@@ -177,12 +179,42 @@ export class HostSession {
   private readonly lastPing = new Map<SeatId, number>();
   private readonly pingListeners = new Set<(p: Ping) => void>();
   private readonly pingGapMs: number;
+  private readonly sharedSeats: ReadonlySet<SeatId>;
+
+  /**
+   * The decks the table may copy (docs/meialua-ideas-design.md §9.3):
+   * the shared seats' dealt decks, and NOTHING until the game has ended —
+   * before that a deck list is hidden information. The one answer for
+   * the host's own end screen and every guest's sync.
+   */
+  copyableDecks(): Record<string, DeckList> {
+    if (!gameEnded(this.transport.spectatorState().eventLog)) return {};
+    const out: Record<string, DeckList> = {};
+    for (const [seat, deck] of Object.entries(this.transport.dealtDecks())) {
+      if (this.sharedSeats.has(seat)) out[seat] = deck;
+    }
+    return out;
+  }
+
+  private decksField(): { decks?: Record<string, DeckList> } {
+    const decks = this.copyableDecks();
+    return Object.keys(decks).length > 0 ? { decks } : {};
+  }
 
   constructor(
     private readonly transport: LocalTransport,
     humanSeats: readonly SeatId[] = [],
-    opts: { rewindAskMs?: number; dropWaitMs?: number; nudgeAfterMs?: number; pingGapMs?: number } = {},
+    opts: {
+      rewindAskMs?: number;
+      dropWaitMs?: number;
+      nudgeAfterMs?: number;
+      pingGapMs?: number;
+      /** Seats whose deck the table may copy after the game (§9.3).
+       *  Absent means none: a session nobody configured shares nothing. */
+      sharedSeats?: readonly SeatId[];
+    } = {},
   ) {
+    this.sharedSeats = new Set(opts.sharedSeats ?? []);
     this.rewindAskMs = opts.rewindAskMs ?? REWIND_ASK_MS;
     this.nudgeAfterMs = opts.nudgeAfterMs ?? NUDGE_AFTER_MS;
     this.pingGapMs = opts.pingGapMs ?? PING_GAP_MS;
@@ -1016,6 +1048,7 @@ export class HostSession {
       botNames: this.transport.botNames(),
       ...this.dropsField(),
       ...this.askingField(null),
+      ...this.decksField(),
     });
   }
 
@@ -1050,6 +1083,7 @@ export class HostSession {
       ...(passIn === null ? {} : { passIn }),
       ...this.dropsField(),
       ...this.askingField(seat),
+      ...this.decksField(),
     });
   }
 
