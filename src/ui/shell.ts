@@ -18,6 +18,8 @@ import { PLAYSTYLES_LIST, PLAYSTYLE_LABELS } from "../ai/playstyles.ts";
 import { botAgentFor, playstyleOf } from "./botagent.ts";
 import type { CatalogCard, CatalogFile } from "../cards/catalog.ts";
 import { disciplineName, loadCatalog } from "../cards/catalog.ts";
+import { loadRulings, rulingsFor, type RulingsFile } from "../cards/rulings.ts";
+import { judgeDataNow, judgeMarkup, wireHelpTabs, type JudgeState } from "./judge.ts";
 import type { CardQuery, CardView, Facets, SearchScope, SortDir, SortKey } from "./cardsearch.ts";
 import type { DeckDraft } from "./deckbuild.ts";
 import { disciplineLabel } from "./discicons.ts";
@@ -395,6 +397,11 @@ export class Shell {
   private advancedOpen = false;
   /** The card whose detail panel is open, by KRCG id. */
   private selectedCardId: number | null = null;
+  /** Cards the detail came from through rulings links, newest last (§8.1). */
+  private cardBackStack: number[] = [];
+  /** KRCG's rulings, once loaded (§8.1). */
+  private rulings: RulingsFile | null = null;
+  private rulingsLoading = false;
   /** Which tab of the Deck Builder is showing (owner request, 2026-09-22). */
   private deckTab: DeckTab = "decks";
   /** Which tab of the Settings screen is showing, and the shortcut on its
@@ -485,6 +492,8 @@ export class Shell {
    */
   private helpOpen = false;
   private helpQuery = "";
+  /** The How to Play tab and the Judge's question (§8.2). */
+  private judge: JudgeState = { tab: "rules", query: "", back: [] };
   private helpOpenSections = new Set<string>();
   /** The saved deck being READ on the My decks tab, by name. */
   private viewingDeck: string | null = null;
@@ -678,7 +687,7 @@ export class Shell {
       case "menu":
         return this.menuScreen();
       case "deckbuilder":
-        return this.deckBuilderScreen();
+        return this.deckBuilderScreen() + this.helpMarkup();
       // One screen, both cases. Building a table and waiting in a lobby
       // show the same thing, so opening a seat adds a room code rather
       // than throwing the host to a second page.
@@ -1783,7 +1792,7 @@ export class Shell {
                 )
               : ""
           }
-          ${this.selectedCard() ? cardDetailMarkup(this.selectedCard()!, this.normRows(this.selectedCard()!)) : ""}
+          ${this.selectedCard() ? this.detailMarkup(this.selectedCard()!) : ""}
           <div id="cs-results">${this.cardResultsMarkup(query)}</div>
         </div>
       </div>`;
@@ -2657,7 +2666,7 @@ export class Shell {
             : ""
         }
         ${this.legalityPanel(review)}
-        ${this.selectedCard() ? cardDetailMarkup(this.selectedCard()!, this.normRows(this.selectedCard()!)) : ""}
+        ${this.selectedCard() ? this.detailMarkup(this.selectedCard()!) : ""}
         ${this.mainAndSideMarkup(draft, byId, false)}
       </div>`;
   }
@@ -2742,12 +2751,35 @@ export class Shell {
           suggested: !!this.cardQuery.theme,
           handPlays: Object.keys(handCountsNow()).length > 0,
         })}
-        ${selected ? cardDetailMarkup(selected, this.normRows(selected)) : ""}
+        ${selected ? this.detailMarkup(selected) : ""}
         <div id="cs-results">${this.cardResultsMarkup()}</div>
       </div>`;
   }
 
   /** The card whose detail is open, or null — re-derived, never stored. */
+  /**
+   * The card detail, with its rulings (docs/meialua-ideas-design.md §8.1).
+   * The rulings are a lazy chunk: the first detail opened shows
+   * "Loading rulings…" and repaints when they arrive.
+   */
+  private detailMarkup(c: CatalogCard): string {
+    if (!this.rulings && !this.rulingsLoading) {
+      this.rulingsLoading = true;
+      void loadRulings()
+        .then((file) => {
+          this.rulings = file;
+          this.paint();
+        })
+        .catch(() => {
+          this.rulingsLoading = false;
+        });
+    }
+    return cardDetailMarkup(c, this.normRows(c), {
+      list: this.rulings ? rulingsFor(this.rulings, c.id) : null,
+      canGoBack: this.cardBackStack.length > 0,
+    });
+  }
+
   private selectedCard(): CatalogCard | null {
     if (this.selectedCardId === null) return null;
     return this.catalog?.cards.find((c) => c.id === this.selectedCardId) ?? null;
@@ -3027,8 +3059,19 @@ export class Shell {
       ${
         // The table's own panel, drawn by the same function (render.ts),
         // so the rules on the menu and at the table cannot drift apart.
-        this.helpOpen ? howToPlayPanel(this.helpQuery, [...this.helpOpenSections]) : ""
+        this.helpMarkup()
       }`;
+  }
+
+  /** How to Play, with its Judge tab (§8.2). Drawn on the menu and in the
+   *  Deck Builder, whose ⚖ Judge button opens it on the Judge tab. */
+  private helpMarkup(): string {
+    if (!this.helpOpen) return "";
+    const judge =
+      this.judge.tab === "judge"
+        ? judgeMarkup(this.judge.query, judgeDataNow(), new Map(), this.judge.back.length > 0)
+        : "";
+    return howToPlayPanel(this.helpQuery, [...this.helpOpenSections], this.judge.tab, judge);
   }
 
   // --- new game ------------------------------------------------------------
@@ -3759,6 +3802,7 @@ export class Shell {
       const id = Number(el.dataset["card"]);
       if (!Number.isFinite(id)) return;
       this.selectedCardId = this.selectedCardId === id ? null : id;
+      this.cardBackStack = [];
       this.paint();
     });
     this.on("#dk-grid", () => {
@@ -3947,6 +3991,7 @@ export class Shell {
       this.paint();
     });
 
+    wireHelpTabs(this.root, this.judge, () => this.paint());
     // Searching repaints on every keystroke, so the caret is put back
     // afterwards — or the second letter would land before the first.
     const search = this.root.querySelector<HTMLInputElement>("#help-search");
@@ -4698,6 +4743,30 @@ export class Shell {
     });
     this.on("#cs-close", () => {
       this.selectedCardId = null;
+      this.cardBackStack = [];
+      this.paint();
+    });
+    // The Judge beside the card search (§8.2). With a card open and no
+    // question yet, it asks about that card.
+    this.on("#cs-judge", () => {
+      this.helpOpen = true;
+      this.judge.tab = "judge";
+      const open = this.selectedCard();
+      if (open && this.judge.query.trim() === "") this.judge.query = open.name;
+      this.paint();
+    });
+    // A card named in a ruling opens that card; Back returns (§8.1).
+    this.on(".rulecard", (el) => {
+      const id = Number(el.dataset["ruleCard"]);
+      if (!Number.isFinite(id) || id === this.selectedCardId) return;
+      if (this.selectedCardId !== null) this.cardBackStack.push(this.selectedCardId);
+      this.selectedCardId = id;
+      this.paint();
+    });
+    this.on("#cs-back", () => {
+      const back = this.cardBackStack.pop();
+      if (back === undefined) return;
+      this.selectedCardId = back;
       this.paint();
     });
     this.wireCardResults();
@@ -4774,6 +4843,7 @@ export class Shell {
       // Clicking the open card closes it — the same toggle the seat deck
       // panel uses, so the two behave alike.
       this.selectedCardId = this.selectedCardId === id ? null : id;
+      this.cardBackStack = [];
       this.paint();
     });
   }

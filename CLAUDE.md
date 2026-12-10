@@ -106,15 +106,16 @@ asserted by `tests/cards/no-partial-cards.test.ts`.
 - **Any new `vtes-` localStorage key** must use that prefix; the backup
   takes keys by prefix (`tests/ui/backup.test.ts`).
 
-**Green baseline: 409 test files, 5226 tests** (0.12.68), with
+**Green baseline: 410 test files, 5246 tests** (0.12.69), with
 `npm run typecheck`, `vite build` and `npm run simulate` all clean. If a
 fresh session sees fewer, something regressed.
 
 ### The queue
 
 1. **NOW (owner, 2026-12-09): Meia Lua phases 5–8**
-   (`docs/meialua-ideas-design.md`; 8.1–8.2 wait on KRCG's permission for
-   the rulings text). **Hand play is done** (`docs/hand-play-design.md`
+   (`docs/meialua-ideas-design.md`). Phase 4 is done (8.1 Rulings panel
+   and 8.2 Judge tab in 0.12.69; KRCG's permission covers the rulings
+   text). **Hand play is done** (`docs/hand-play-design.md`
    §9, steps 1–7, through 0.12.68); the four kholos are refused, as they
    need an engine rule that moves a card by itself (§9.8).
 2. **Card waves — SEPARATE SESSION.** Bundle C wave 137, then Bundles F,

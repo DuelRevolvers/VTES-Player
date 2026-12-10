@@ -3,9 +3,10 @@
 **Status:** phases 1 to 3 built: §2.1 in 0.12.05, §2.2 in 0.12.06,
 phase 2 in 0.12.07 to 0.12.14 (3.12, 3.1, 3.3, 5.1, 4.3, 4.1, 3.10,
 3.11, in that order), and phase 3 in 0.12.16 to 0.12.24 (4.2, 3.2, 7.2,
-3.4, 3.5, 3.6, 3.7, 3.8, 3.9, in that order). Phase 4's 4.6 is built
-in 0.12.28 to 0.12.30; 8.1 and 8.2 wait on whether KRCG's permission
-covers the rulings text. The rest is design.
+3.4, 3.5, 3.6, 3.7, 3.8, 3.9, in that order). Phase 4 is built: 4.6
+in 0.12.28 to 0.12.30, and 8.1 and 8.2 in 0.12.69, once the owner
+confirmed that KRCG's permission covers the rulings text (2026-12-09).
+The rest is design.
 Written December 4, 2026. §12 lists 16 owner questions, all answered.
 §3.10 to §3.12, the combat window, the referendum window, and the phase
 bar, were added the same day at the owner's request.
@@ -1846,6 +1847,27 @@ catalogue carries none of them.
 - **Before shipping:** check that KRCG's permission covers the rulings
   text, and name it in the attribution.
 
+**Built in 0.12.69.** The owner confirmed the permission on 2026-12-09,
+and `CREDITS` (src/ui/rules.ts) now names "card rulings".
+
+- `scripts/build-rulings.mts` writes `src/cards/rulings.json`: 5,309
+  rulings on 2,054 cards at build time. Each ruling keeps its text, its
+  citations (text and URL) and the cards it names (text and id). The
+  file also maps card name to id, for the table. `npm run cards:rulings`
+  runs it alone; `npm run cards:registry` chains it.
+- `src/cards/rulings.ts` loads the file in its own chunk and splits a
+  ruling into text, cards and citations **by position**, so a link is
+  never drawn inside another link. Only `http(s)` citations become links.
+- **The card detail** (`cardDetailMarkup` in cardsearch.ts, the Deck
+  Builder's detail panel) shows **Rulings (N)**. A card a ruling names
+  is a button that opens that card, and **‹ Back** returns along the
+  chain. Opening a card from the results or a deck list clears the chain.
+- **Changed while building: the table zoom shows only the count.** The
+  zoom follows the pointer and can't be clicked, so it says
+  "Rulings (N): read them in ❔ How to Play → Judge." The first hover
+  starts the download, so that card shows its count from the next hover.
+- Tests: `tests/ui/judge.test.ts`.
+
 ### 8.2 Judge tab
 
 **From:** comparison §6.7. **Cost:** medium. **Needs:** 8.1, and 4.6 for
@@ -1863,6 +1885,29 @@ names in it and answers with each card's text and rulings.
   search.
 - It doesn't quote the rulebook, which is Paradox's. It links to the
   official PDF instead.
+
+**Built in 0.12.69** (`src/ui/judge.ts`).
+
+- **Where:** a **Judge** tab beside **Rules** in How to Play, which is
+  one renderer (`howToPlayPanel`) for the table's ❔ button and the main
+  menu. In the Deck Builder, **⚖ Judge** beside the search box opens the
+  same panel on the Judge tab, asking about the open card if there is
+  no question yet.
+- **Names a question can use:** the full name, the printed name, the
+  name without a crypt group or "(ADV)", "The X" for "X, The", and the
+  part before a comma ("Agaitas" for "Agaitas, The Scholar of
+  Antiquities (G2)"). Names under 3 characters are skipped. A bare crypt
+  name answers every group's card.
+- **At most 6 cards** are answered; the rest are counted.
+- A card a ruling names is a button that asks about that card, with
+  **‹ Back** to the earlier question.
+- **The hand line** (`judgeHandNotes` in render.ts) reads the hand the
+  hand strip shows. "You can play it now" needs a `playCard` option: a
+  card the decision only lets you discard can't be played now. On another
+  seat's decision it says so; otherwise it adds the §4.6 reason.
+- **Changed while building: the rulebook link is `vekn.net`**, where the
+  official rulebook is published, rather than a direct PDF address that
+  could move.
 
 ### 8.3 Tutorial driven by the game state
 

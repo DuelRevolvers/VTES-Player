@@ -65,6 +65,7 @@ import { stackPermanents } from "./stacks.ts";
 import { BADGE_LABEL, seatBadge } from "./seatbadge.ts";
 import { glowingMinions } from "./glow.ts";
 import { refusalText } from "./refusal.ts";
+import { judgeDataNow, judgeMarkup, type HelpTab } from "./judge.ts";
 import { groupByOwner, optionTargets, tableCardName, tableOwner } from "./pointers.ts";
 
 /**
@@ -2678,8 +2679,48 @@ function generalSettings(
  */
 function helpPanel(input: RenderInput): string {
   if (!input.helpOpen) return "";
-  return howToPlayPanel(input.helpQuery, input.helpOpenSections);
+  const tab = input.helpTab ?? "rules";
+  const judge =
+    tab === "judge"
+      ? judgeMarkup(input.judgeQuery ?? "", judgeDataNow(), judgeHandNotes(input), input.judgeCanGoBack ?? false)
+      : "";
+  return howToPlayPanel(input.helpQuery, input.helpOpenSections, tab, judge);
 }
+
+/**
+ * For the Judge (§8.2): a sentence per card name in this client's hand,
+ * saying whether it can be played now, with the §4.6 reason if not.
+ * The hand is the one the hand strip shows.
+ */
+export function judgeHandNotes(
+  input: Pick<RenderInput, "state" | "dp" | "localSeat" | "thinking" | "waitingFor">,
+): Map<string, string> {
+  const owner = input.localSeat ?? input.dp?.seat ?? null;
+  const seat = owner ? input.state.seats.find((s) => s.id === owner) : undefined;
+  const out = new Map<string, string>();
+  if (!seat) return out;
+  const mine = !input.thinking && !input.waitingFor && input.dp?.seat === owner;
+  const byCard = mine ? playsByCard(input.dp) : new Map<string, LegalOption[]>();
+  // PLAYED, not discarded: a card the decision only lets you discard
+  // can't be played now, whatever the hand strip lights.
+  const playable = new Set<string>();
+  for (const c of seat.hand) {
+    if ((byCard.get(c.id) ?? []).some((o) => o.kind === "playCard")) playable.add(c.name);
+  }
+  for (const c of seat.hand) {
+    if (out.has(c.name) && !playable.has(c.name)) continue;
+    if (playable.has(c.name)) {
+      out.set(c.name, "In your hand: you can play it now.");
+    } else if (!mine) {
+      out.set(c.name, "In your hand: you can't play it now, because the decision isn't yours.");
+    } else {
+      const why = input.dp?.unplayable?.[c.id];
+      out.set(c.name, `In your hand: you can't play it now.${why ? ` ${refusalText(why)}` : ""}`);
+    }
+  }
+  return out;
+}
+
 
 /**
  * The How to Play panel itself — ONE renderer for the table's ❔ button
@@ -2691,7 +2732,23 @@ function helpPanel(input: RenderInput): string {
  * the panel for it would be the one that fell behind when a rule section
  * was added.
  */
-export function howToPlayPanel(helpQuery: string, openSections: readonly string[]): string {
+export function howToPlayPanel(
+  helpQuery: string,
+  openSections: readonly string[],
+  tab: HelpTab = "rules",
+  /** The Judge tab's body, from `judgeMarkup`; read only on that tab. */
+  judgeBody = "",
+): string {
+  const tabs = `
+      <div class="dbtabs" role="tablist">
+        ${(["rules", "judge"] as const)
+          .map(
+            (t) =>
+              `<button class="dbtab helptab${tab === t ? " on" : ""}" role="tab"
+                       aria-selected="${tab === t}" data-helptab="${t}">${t === "rules" ? "Rules" : "Judge"}</button>`,
+          )
+          .join("")}
+      </div>`;
   // Which sections are expanded is remembered by the caller: the screen
   // fully re-renders on every state change, and an agent or auto-passing
   // seat can step while the panel is open, which would otherwise collapse
@@ -2719,7 +2776,8 @@ export function howToPlayPanel(helpQuery: string, openSections: readonly string[
         <h3>How to Play</h3>
         <button id="help-close" title="Close">✕</button>
       </header>
-      <section>
+      ${tabs}
+      ${tab === "judge" ? `<section class="judge">${judgeBody}</section>` : `<section>
         <p class="setnote">
           A summary of the official Fifth Edition rules, with the rulebook
           page beside each section. When a card contradicts the rules, the
@@ -2736,7 +2794,7 @@ export function howToPlayPanel(helpQuery: string, openSections: readonly string[
             : ""
         }
         ${matches.map(section).join("")}
-      </section>
+      </section>`}
       <section class="credits">${CREDITS}</section>
     </div>`;
 }
@@ -2806,6 +2864,11 @@ export interface RenderInput {
   /** The How to Play search box contents. View state, like the rest of
    *  the panel: it never reaches the command log. */
   helpQuery: string;
+  /** Which tab of How to Play is showing; Rules when absent. */
+  helpTab?: HelpTab;
+  /** The Judge tab's question (§8.2), and whether Back has somewhere to go. */
+  judgeQuery?: string;
+  judgeCanGoBack?: boolean;
   /** Seat id → auto-pass when Pass is the only option. */
   autoPass: Record<string, boolean>;
   /** Seats an AI is playing (phase 5). */
@@ -3217,7 +3280,7 @@ export function render(input: RenderInput): string {
            need in the first second of a hover and clutter after that. The
            scan below it says the same thing permanently. -->
       <div class="zoomname"></div>
-      <img alt="" /><div class="zoomtext"></div>
+      <img alt="" /><div class="zoomtext"></div><div class="zoomrulings"></div>
     </div>
     ${gameOverDialog(input)}
   `;

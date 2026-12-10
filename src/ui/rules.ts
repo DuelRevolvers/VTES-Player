@@ -613,9 +613,9 @@ export const RULE_SECTIONS: RuleSection[] = [
  */
 export const CREDITS = `
   <p>Rules summarised from the official <i>Vampire: The Eternal Struggle</i>
-  Fifth Edition rulebook; page citations point back to it. Card text and
-  scans come from <b>KRCG</b> (static.krcg.org), the official VEKN data,
-  used with permission.</p>
+  Fifth Edition rulebook; page citations point back to it. Card text,
+  scans and card rulings come from <b>KRCG</b> (static.krcg.org), the
+  official VEKN data, used with permission.</p>
   <p>Portions of the materials are the copyrights and trademarks of Paradox
   Interactive AB, and are used with permission. All rights reserved. For
   more information please visit

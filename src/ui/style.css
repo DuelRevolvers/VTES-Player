@@ -2298,3 +2298,28 @@ button.keybind.capturing { color: var(--gold); border-color: var(--gold); }
 .stagewin .swseats { border-collapse: collapse; font-size: 12px; width: 100%; }
 .stagewin .swseats th,
 .stagewin .swseats td { text-align: left; padding: 3px 6px; border-bottom: 1px solid var(--line); }
+
+/* Rulings (docs/meialua-ideas-design.md §8.1) and the Judge (§8.2). */
+.csrulings { margin-top: 0.75rem; }
+.csrulings summary { cursor: pointer; font-weight: 600; }
+.rulings { margin: 0.4rem 0 0; padding-left: 1.1rem; }
+.rulings li { margin: 0.35rem 0; line-height: 1.4; }
+/* Written as `button.x` so they outrank `.shell button`, which would
+   otherwise draw every card name in a ruling as a bordered button. */
+button.rulecard, button.judgelink {
+  background: none; border: none; padding: 0; font: inherit;
+  color: var(--gold); text-decoration: underline dotted; cursor: pointer;
+}
+button.rulecard:hover:not(:disabled), button.judgelink:hover:not(:disabled) {
+  background: none; text-decoration: underline;
+}
+.ruleref { font-size: 0.85em; color: var(--dim); white-space: nowrap; }
+.csback, .judgeback { margin-right: 0.5rem; }
+.judgerow { gap: 0.5rem; align-items: center; }
+.judgerow .helpsearch { flex: 1; }
+.judgecard { margin: 0.9rem 0; padding-top: 0.6rem; border-top: 1px solid rgba(255, 255, 255, 0.12); }
+.judgecard h4 { margin: 0 0 0.4rem; }
+.judgecard h5 { margin: 0.6rem 0 0; }
+.judgeplay { margin: 0.2rem 0 0.4rem; font-weight: 600; }
+.zoomrulings { font-size: 0.8em; opacity: 0.8; margin-top: 0.3rem; }
+.zoomrulings:empty { display: none; }

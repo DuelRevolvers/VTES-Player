@@ -40,6 +40,8 @@ import { askConfirm, askText, tell } from "./dialog.ts";
 import { DEFAULT_CHAT_COLOR } from "./profile.ts";
 import type { FinishedView, ModerationView, SeatFace } from "./render.ts";
 import { DEFAULT_EMOJI_CATEGORY } from "./render.ts";
+import { wireHelpTabs, zoomRulingsLine, type JudgeState } from "./judge.ts";
+import { rulingsNow } from "../cards/rulings.ts";
 import {
   allocationChoices,
   allocKey,
@@ -198,6 +200,8 @@ export class DebugApp {
   private helpOpenSections = new Set<string>();
   /** The How to Play search box. View state like the rest of the panel. */
   private helpQuery = "";
+  /** The How to Play tab and the Judge's question (§8.2). */
+  private judge: JudgeState = { tab: "rules", query: "", back: [] };
   /** Whose ash heap is open. The zone is public (p. 16), so any seat's. */
   private ashOpen: string | null = null;
   /** The pointer is down on a card — the hover preview stays out of the
@@ -484,6 +488,8 @@ export class DebugApp {
     // A hand card may have text and no scan (hand-play §9, step 3).
     img.hidden = !under.dataset["zoom"];
     text.textContent = cardText(name) ?? "";
+    const rulings = p.querySelector<HTMLDivElement>(".zoomrulings");
+    if (rulings) rulings.textContent = zoomRulingsLine(name, rulingsNow());
     this.hovering = { zoom: under.dataset["zoom"] ?? "", name };
     // Deliberately NOT restarting the name's fade: the card has not
     // changed, so neither should its label — re-announcing it on every
@@ -622,6 +628,9 @@ export class DebugApp {
       helpOpen: this.helpOpen,
       helpOpenSections: [...this.helpOpenSections],
       helpQuery: this.helpQuery,
+      helpTab: this.judge.tab,
+      judgeQuery: this.judge.query,
+      judgeCanGoBack: this.judge.back.length > 0,
       autoPass:
         this.transport instanceof LocalTransport
           ? this.transport.autoPassSeats
@@ -1047,6 +1056,10 @@ export class DebugApp {
       // A hand card may have text and no scan (hand-play §9, step 3).
       img.hidden = !target.dataset["zoom"];
       text.textContent = cardText(cardName) ?? "";
+      // How many rulings it has (§8.1). The first hover starts the
+      // download, so that card shows its count from the next hover.
+      const rulings = p.querySelector<HTMLDivElement>(".zoomrulings");
+      if (rulings) rulings.textContent = zoomRulingsLine(cardName, rulingsNow());
       this.hovering = { zoom: target.dataset["zoom"] ?? "", name: cardName };
       // THE NAME FADES (owner request). It answers "what is this?" in the
       // first second and is clutter after that — the scan underneath says
@@ -1980,6 +1993,7 @@ export class DebugApp {
     // pure function of its query like everything else here — so the
     // caret has to be put back afterwards, or typing the second letter
     // would land at the start of the box.
+    wireHelpTabs(this.root, this.judge, () => this.paint());
     const search = this.root.querySelector<HTMLInputElement>("#help-search");
     search?.addEventListener("input", () => {
       this.helpQuery = search.value;

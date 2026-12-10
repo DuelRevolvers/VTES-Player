@@ -22,6 +22,8 @@ import { scanUrl } from "./localcards.ts";
 import { handCountOf } from "./handcounts.ts";
 import { disciplineLabel } from "./discicons.ts";
 import { NARROW_THEMES, THEME_IDS, type ThemeId } from "./deckthemes.ts";
+import type { Ruling } from "../cards/rulings.ts";
+import { rulingMarkup } from "./judge.ts";
 
 const esc = (s: string): string =>
   s.replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]!);
@@ -944,6 +946,9 @@ export function cardDetailMarkup(
   c: CatalogCard,
   /** Rows from outside the catalogue, such as how often winning decks play it. */
   extra: Array<[string, string]> = [],
+  /** The card's rulings (§8.1): null while they load. `canGoBack` when the
+   *  card was opened from a link in another card's rulings. */
+  rulings: { list: Ruling[] | null; canGoBack: boolean } = { list: null, canGoBack: false },
 ): string {
   const rows: Array<[string, string]> = [];
   const push = (k: string, v: string | number | null | undefined): void => {
@@ -978,6 +983,7 @@ export function cardDetailMarkup(
   return `
     <div class="csdetail">
       <div class="csdetailhead">
+        ${rulings.canGoBack ? `<button type="button" id="cs-back" class="csback">‹ Back</button>` : ""}
         <h2>${esc(c.name)}</h2>
         ${statusBadge(c)}
         <button id="cs-close" class="csclose" aria-label="Close">&times;</button>
@@ -992,9 +998,26 @@ export function cardDetailMarkup(
           </table>
           <div class="cstext">${esc(c.text).replace(/\n/g, "<br />")}</div>
           ${c.flavor ? `<p class="csflavor">${esc(c.flavor).replace(/\n/g, "<br />")}</p>` : ""}
+          ${rulingsSection(rulings.list)}
         </div>
       </div>
     </div>`;
+}
+
+/**
+ * The Rulings (N) section of the card detail (§8.1). A card a ruling
+ * names is a button that opens that card; citations open their source.
+ */
+export function rulingsSection(list: Ruling[] | null): string {
+  if (list === null) return `<p class="setnote csrulings">Loading rulings…</p>`;
+  if (list.length === 0) return "";
+  const link = (id: number, label: string): string =>
+    `<button type="button" class="rulecard" data-rule-card="${id}">${esc(label)}</button>`;
+  return `
+    <details class="csrulings" open>
+      <summary>Rulings (${list.length})</summary>
+      <ul class="rulings">${list.map((r) => `<li>${rulingMarkup(r, link)}</li>`).join("")}</ul>
+    </details>`;
 }
 
 // ---------------------------------------------------------------------------
@@ -1193,6 +1216,7 @@ export function searchPanelMarkup(
              placeholder="Search every card — name or text…" />
       <button id="cs-grid" class="csview${view === "grid" ? " on" : ""}">Grid</button>
       <button id="cs-list" class="csview${view === "list" ? " on" : ""}">List</button>
+      <button id="cs-judge" class="csview" title="Ask about cards and read their rulings">⚖ Judge</button>
     </div>
     ${filtersMarkup(q, f, advancedOpen, base, sorts, extra)}`;
 }

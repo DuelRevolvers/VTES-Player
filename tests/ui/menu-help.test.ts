@@ -54,10 +54,11 @@ describe("one panel, two screens", () => {
   });
 
   it("draws the menu's panel with the TABLE's renderer, not a copy of it", () => {
-    expect(shell).toContain("howToPlayPanel(this.helpQuery, [...this.helpOpenSections])");
-    // The table's own entry point delegates to the same function.
+    expect(shell).toContain("howToPlayPanel(this.helpQuery, [...this.helpOpenSections], this.judge.tab, judge)");
+    // The table's own entry point delegates to the same function. Both
+    // pass the Judge tab (docs/meialua-ideas-design.md §8.2).
     expect(render).toMatch(
-      /function helpPanel\(input: RenderInput\)[\s\S]{0,160}return howToPlayPanel\(input\.helpQuery, input\.helpOpenSections\);/,
+      /function helpPanel\(input: RenderInput\)[\s\S]{0,400}return howToPlayPanel\(input\.helpQuery, input\.helpOpenSections, tab, judge\);/,
     );
     // And there is exactly one place the panel's markup is written.
     expect((render.match(/aria-label="How to play"/g) ?? []).length).toBe(1);
