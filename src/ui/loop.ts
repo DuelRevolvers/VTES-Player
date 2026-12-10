@@ -77,6 +77,8 @@ import type { GameTransport, RewindKind } from "./transport.ts";
 import { LocalTransport } from "./transport.ts";
 import { statsFrom, turnsPlayed } from "./stats.ts";
 import { PlayClock } from "./playclock.ts";
+import type { DrawView } from "./tournament.ts";
+import { clockFace, tournamentEnding } from "./tournament.ts";
 import type { SavedGame } from "./history.ts";
 import { saveShareImage, shareInputFrom } from "./shareimage.ts";
 
@@ -86,6 +88,23 @@ import { saveShareImage, shareInputFrom } from "./shareimage.ts";
  * transport; a private table has none, and rewinds at once as it always
  * has.
  */
+/**
+ * Draw by agreement on an online tournament table
+ * (docs/meialua-ideas-design.md §9.4.5). The host's session or the
+ * guest's transport answers; a private table has none, because a bot never
+ * agrees to a draw.
+ */
+export interface TableDraw {
+  /** This client's seat may offer one now. */
+  canOffer(): boolean;
+  offer(): void;
+  /** The open offer as this client sees it, or null. */
+  view(): DrawView | null;
+  answer(accept: boolean): void;
+  /** Repaint when the offer changes but the game does not. */
+  onChanged?(cb: () => void): () => void;
+}
+
 export interface TableRewind {
   /** Another player is seated here: the rewind buttons ask, and Load and
    *  the debug switch are hidden. */
@@ -226,6 +245,8 @@ export interface TableIdentity {
   nudge?: TableNudge;
   /** Ping a card or mat. See `TablePing`. */
   ping?: TablePing;
+  /** Draw by agreement. See `TableDraw`. */
+  draw?: TableDraw;
   /** Time already played, when this table resumes a saved game. The
    *  table's `PlayClock` starts from it (§9.2). */
   playedMs?: number;
@@ -388,6 +409,8 @@ export class DebugApp {
     this.table.rewind?.onChanged?.(() => this.paint());
     // Nor does a vote on a dropped seat.
     this.table.drops?.onChanged?.(() => this.paint());
+    // Nor does a draw offer, until it is agreed (§9.4.5).
+    this.table.draw?.onChanged?.(() => this.paint());
     // Somebody nudged this player (§5.2): the alert plays whatever the
     // alert settings say, because a person asked for it.
     this.table.nudge?.onNudged((from) => this.nudged(from));
@@ -574,6 +597,7 @@ export class DebugApp {
       turns: turnsPlayed(state.eventLog),
       playedMs: this.clock.ms(),
       copyable: Object.keys(this.table.decksToCopy?.() ?? {}),
+      ...(state.tournament ? { tournament: tournamentEnding(state) } : {}),
     };
   }
 
@@ -750,6 +774,9 @@ export class DebugApp {
       shared: this.shared(),
       rewind: this.rewindBannerNow(state),
       drops: (this.table.drops?.views() ?? []).map(dropBanner),
+      timeLeft: this.transport.timeLeft?.() ?? null,
+      draw: this.table.draw?.view() ?? null,
+      canOfferDraw: this.table.draw?.canOffer() ?? false,
       nudge: nudgeButton(this.table.nudge?.view() ?? null, this.table.localSeat ?? null),
       selectedCard: this.selectedCard,
       playNarrow: this.playNarrow,
@@ -837,6 +864,7 @@ export class DebugApp {
     if (moving) playFlows(this.root, flows);
     this.startPassClock();
     this.startRewindClock();
+    this.startTimeClock();
     this.armGuardRelease(guard.remainingMs);
     this.alertIfNew(dp, state);
   }
@@ -1076,6 +1104,36 @@ export class DebugApp {
         if (b) b.textContent = clockText(Number(clock.dataset.ends) - Date.now());
       });
     }, 250);
+  }
+
+  /**
+   * The time limit's chip and the draw offer's countdown (§9.4.4, §9.4.5),
+   * ticked as the pass clock is: one text node each, never a repaint.
+   * Self-stopping when neither is on the screen. Time running out repaints
+   * on its own, because calling time changes the game.
+   */
+  private timeTicker: ReturnType<typeof setInterval> | null = null;
+
+  private startTimeClock(): void {
+    if (this.timeTicker !== null) clearInterval(this.timeTicker);
+    this.timeTicker = null;
+    const tick = (): void => {
+      const chip = this.root.querySelector<HTMLElement>("#timelimit b");
+      const draw = this.root.querySelector<HTMLElement>("#drawclock");
+      const left = this.transport.timeLeft?.() ?? null;
+      if ((!chip || !left) && !draw) {
+        if (this.timeTicker !== null) clearInterval(this.timeTicker);
+        this.timeTicker = null;
+        return;
+      }
+      if (chip && left && left.running && left.ms > 0) chip.textContent = clockFace(left.ms);
+      const b = draw?.querySelector("b");
+      if (draw && b) {
+        b.textContent = `${Math.max(0, Math.ceil((Number(draw.dataset.ends) - Date.now()) / 1000))}s`;
+      }
+    };
+    if (!this.root.querySelector("#timelimit, #drawclock")) return;
+    this.timeTicker = setInterval(tick, 250);
   }
 
   /**
@@ -1835,6 +1893,10 @@ export class DebugApp {
     // transport: the buttons exist only where `rewindBanner` drew them.
     on("#rewind-accept", () => this.table.rewind?.answer?.(true));
     on("#rewind-refuse", () => this.table.rewind?.answer?.(false));
+    // Draw by agreement (§9.4.5): drawn only where the table said so.
+    on("#offer-draw", () => this.table.draw?.offer());
+    on("#draw-accept", () => this.table.draw?.answer(true));
+    on("#draw-refuse", () => this.table.draw?.answer(false));
     // A vote on a dropped seat (§6.1): the buttons exist only where
     // `dropBanner` drew them, one pair per seat.
     this.root.querySelectorAll<HTMLButtonElement>("button.dropvote").forEach((btn) => {

@@ -29,6 +29,7 @@
 import type { DecisionPoint, GameState, SeatId } from "../engine/index.ts";
 import type { DeckToCopy } from "../ui/deckcopy.ts";
 import type { PingTarget } from "../ui/ping.ts";
+import type { TimeLeft } from "../ui/tournament.ts";
 import type { LogNotice, RewindKind } from "../ui/transport.ts";
 
 /** The protocol version. A peer on a different one is turned away with a
@@ -207,8 +208,23 @@ export interface PingMsg {
   target: PingTarget;
 }
 
+/** "I offer a draw" (docs/meialua-ideas-design.md §9.4.5), from a seated
+ *  player still in. The host checks it and refuses quietly. */
+export interface DrawOfferMsg {
+  type: "drawOffer";
+}
+
+/** A seated player's answer to the open draw offer, `SyncMsg.draw.id`. */
+export interface DrawAnswerMsg {
+  type: "drawAnswer";
+  id: number;
+  accept: boolean;
+}
+
 export type PeerMessage =
   | HelloMsg
+  | DrawOfferMsg
+  | DrawAnswerMsg
   | ChooseMsg
   | JoinMsg
   | SetDeckMsg
@@ -326,6 +342,28 @@ export interface SyncMsg {
    * Before `GameEnded` a deck list is hidden information.
    */
   decks?: Record<string, DeckToCopy>;
+  /** A tournament table's time limit (docs/meialua-ideas-design.md
+   *  §9.4.4): what is LEFT as this message was built, as `passIn` is, and
+   *  whether it runs. Absent on a table without a limit. */
+  timeLeft?: TimeLeft;
+  /** The open draw offer (§9.4.5), as `drops` is: in the sync, so a peer
+   *  who reconnects mid-offer needs no catch-up. Absent when none. */
+  draw?: WireDraw;
+  /** The host says this seat may offer a draw now (`drawAsks`): one
+   *  question, asked where every seat's player is known. */
+  mayOfferDraw?: true;
+}
+
+/** An open draw offer, as `SyncMsg.draw` carries it. */
+export interface WireDraw {
+  id: number;
+  /** Who offered it. */
+  from: SeatId;
+  /** Seats still to answer, and seats that accepted. */
+  waiting: SeatId[];
+  accepted: SeatId[];
+  /** Milliseconds left, measured as the message was built. */
+  expiresInMs: number;
 }
 
 /** The answer to one `choose`. `error` means the host refused it. */
@@ -383,6 +421,11 @@ export interface LobbyMsg {
    *  from an older host, which is a Whole cards only table.
    *  docs/hand-play-design.md §3, §9.1 */
   handPlay?: boolean;
+  /** Tournament rules and the time limit, null for none (§9.4.2). Absent
+   *  when Off, and from an older host. */
+  tournament?: { timeLimitMs: number | null };
+  /** Tournament-legal decks only (§9.4.2). */
+  legalDecks?: boolean;
 }
 
 /** The lobby is over; the game messages start now. */

@@ -2252,6 +2252,133 @@ in the log, such as `timeUp` and `withdraw:<seat>`. The host's clock
 decides when to send `timeUp`, and the command records that it happened,
 not the clock, so a replay ends the same way.
 
+**Approved December 10, 2026:** all five recommendations below, plus a
+**No time limit** choice.
+
+#### 9.4.1 What the VEKN rules say
+
+From the VEKN Tournament Rules (updated November 12, 2026):
+
+- **3.1.1 Round time limits.** At least two hours. When time is called,
+  the game ends with the current minion action, or at the end of the
+  current phase outside the minion phase.
+- **3.7.2 Victory points.** A player still in when time runs out scores
+  ½ VP. A player who withdraws scores ½ VP. The last player standing
+  scores a full VP, as in any game.
+- **3.6 Intentional draw.** A draw everyone agrees to scores as if time
+  had run out.
+- **3.7.1 Game win.** At least 2 VP and more VP than anyone else at the
+  table. A tie is no game win.
+- **3.7.3 Tournament points.** 60, 48, 36, 24, 12 at a five-player
+  table. At four players the third place is a "table bye", so 60, 48,
+  24, 12. Tied players share the average of their places.
+- **3.5 Conceding** needs all but one player to agree. Left out (below).
+- **4.1, 6.2 Deck rules.** Library 60 to 90, crypt at least 12, and no
+  banned card.
+
+**Withdrawal already exists.** The rulebook's withdrawal (p. 38) is built
+and scores 1 VP, with nothing to the predator. VEKN scores it ½ VP. So
+`withdraw:<seat>` above is not needed: the tournament option changes the
+payout, and a player who leaves mid-game is the dropped seat (6.1).
+
+#### 9.4.2 The lobby settings
+
+Two controls under **Tournament rules**, on every table, private or
+online:
+
+- **Tournament rules:** Off (the default), No time limit, 2 hours,
+  2½ hours, or 3 hours. Only VEKN lengths (3.1.1). Any choice but Off
+  turns on tournament scoring.
+- **Tournament-legal decks:** off by default. Refuses a banned card
+  (KRCG's `banned` date, read from the catalogue, so no hand-kept list)
+  and removes the half-deck exemption, so every deck meets 6.2.
+
+`GameSetup.tournament` and `GameState.tournament` carry
+`{ timeLimitMs: number | null }`. Present means tournament scoring. It's
+in the setup because it changes the rules, as `handPlay` is.
+
+#### 9.4.3 Table commands
+
+A time call and a draw aren't any seat's decision, so they aren't
+options. They're **table commands**, `table:timeUp` and `table:draw`,
+sent through `engine.choose` and written to the command log like any
+choice, so a replay, an undo and a load all end the same way. A peer's
+`choose` can't send one: the host checks a peer's choice against its
+legal options, and a table command is never among them.
+
+- **`table:timeUp`** sets `state.timeCalled` (the turn and phase it was
+  called in) and logs `TimeCalled`. The game then ends at the first of:
+  the minion phase with no action on the stack, a different phase, or
+  the end of the turn. `endTurn` checks first, so the next turn never
+  begins.
+- **`table:draw`** logs `DrawAgreed` and ends the game at once.
+- **Both score the same way (3.6, 3.7.2):** each seat still in gains
+  ½ VP through `gainVictoryPoint`, so a Life Boon takes it as it takes
+  any point. `GameEnded.winner` is the game winner (3.7.1), or null.
+- **Withdrawal** under tournament scoring gains ½ VP instead of 1.
+- `VictoryPointGained` gains a `half` flag; VPs can now be x.5.
+
+#### 9.4.4 The clock
+
+- **The authority's clock.** `LocalTransport` runs it, so a private table
+  and the host of an online one work the same way. It counts only while
+  the table is open, and a save keeps the time used.
+- **It pauses while a seat is dropped** (6.1), as a judge extends a
+  table's time for a ruling or a break (2.8, 3.3.3).
+- At zero, the transport sends `table:timeUp` once.
+- `SyncMsg.timeLeft` carries what's left and whether it's running,
+  measured as the message is built, as `passIn` is.
+- The table header shows the time left, and the log says when time is
+  called.
+
+#### 9.4.5 Draw by agreement
+
+- **Offer a draw** is in the table's menu when tournament scoring is on,
+  the game is online, and every seat still in is played by a person.
+- Any seated player can offer. Every other seat still in is asked, with
+  30 seconds to answer. **Silence refuses** (3.6 needs agreement); one
+  refusal cancels it. When everyone accepts, the host sends `table:draw`.
+- **Bots don't agree to draws.** A bot plays to win (4.8), so a table
+  with a bot still in has no draw button. A private table always has
+  one, so its draw button never appears.
+
+#### 9.4.6 The end screen
+
+Under tournament scoring, the end screen marks the game win, shows
+½ VPs as "½", and adds a **TP** column at a four- or five-player table
+(3.7.3). The heading says "Time ran out" or "A draw by agreement" when
+the game ended that way.
+
+#### 9.4.7 Left out
+
+- **Concession (3.5).** It needs all but one player to agree, and a draw
+  covers the same ground.
+- **Seating rules (3.1.2).** The deal already seats players at random.
+- **Final-round rules (3.1.3, 3.7.5).** A single game has no rounds.
+
+#### 9.4.8 As built (0.12.77)
+
+- **Engine:** `TIME_UP`, `AGREED_DRAW`, `isTableCommand` and `gameWinner`
+  in `state.ts`. `tableCommand`, `timeIsUp` and `endOnTime` in
+  `engine.ts`. Time is checked in `settleTurn` after `processOusts`, so a
+  seat the last action ousted isn't paid as still in, and at the top of
+  `endTurn`. Under tournament scoring, `endGame` always names the game
+  win, so a last seat standing with fewer than 2 VP doesn't win.
+- **A table command keeps `decisionSeq`.** The seat that was asked is
+  still asked the same question, so a peer's pending click isn't refused.
+- **Clock:** `TimeLimitClock` in `src/ui/tournament.ts`, run by
+  `LocalTransport` (`timeLeft`, `pauseTimeLimit`, `close`). The host
+  pauses it in `emitDrop`. A save carries `timeUsedMs`.
+- **`LocalTransport.close()`** is new: leaving a table now stops its
+  bots, pass clock and time limit, so no timer ends a game nobody is at.
+- **Draw:** `drawAsks` is the one question, asked by the host for every
+  seat and sent as `SyncMsg.mayOfferDraw`. A drop calls off an open
+  offer. On a tournament table, a player joining re-syncs everyone,
+  because who is a person decides whether a draw can be offered.
+- **Deck check:** `bannedCards` in `newgame.ts` reads KRCG's `banned`
+  dates from the catalogue. Twenty cards are banned; Temptation of
+  Greater Power, Gypsies and Rom Gypsy are the three in our pool.
+
 ## 10. Deck builder
 
 ### 10.1 Import fixer

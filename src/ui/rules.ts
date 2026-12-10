@@ -580,6 +580,19 @@ export const RULE_SECTIONS: RuleSection[] = [
         lobby whether others can copy their list: <b>Share my deck list
         after the game</b> is on to start. Bots' decks can always be
         copied.</li>
+        <li><b>Tournament rules</b> are a lobby setting, off to start. Pick
+        <b>No time limit</b>, <b>2 hours</b>, <b>2½ hours</b> or <b>3
+        hours</b> to play by the VEKN tournament rules: a withdrawal
+        scores ½ VP, and the end screen shows the game win (at least 2 VP
+        and more than anyone else) and tournament points. With a time
+        limit, the clock is in the table's header; it pauses while a
+        player is disconnected. When it runs out, the game ends after the
+        current minion action, or at the end of the current phase, and
+        each player still in scores ½ VP. Online, when every player still
+        in is a person, <b>Offer a draw</b> asks the others: if everyone
+        accepts within 30 seconds, the game ends that way too. Bots never
+        agree to a draw. <b>Tournament-legal decks</b> refuses banned cards
+        and half decks.</li>
         <li><b>Alerts</b> tell you when the table is waiting for you: a
         notice when you can block, vote or act in combat, and a blinking tab
         title while you're in another tab. ⚙ Settings has <b>Alerts</b> and

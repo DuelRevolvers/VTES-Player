@@ -84,6 +84,47 @@ export interface TableConfig {
   /** How long an online table waits for a player whose connection drops,
    *  before it votes on a bot. docs/meialua-ideas-design.md §6.1 */
   dropWaitMs?: number;
+  /** Tournament rules (VEKN 3.7, 3.1.1): absent or null is Off; otherwise
+   *  the time limit, null for none. docs/meialua-ideas-design.md §9.4.2 */
+  tournament?: { timeLimitMs: number | null } | null;
+  /** Tournament-legal decks only (VEKN 4.1, 6.2): no banned card, and no
+   *  half deck. Reads the catalogue, as an Any card table does. §9.4.2 */
+  legalDecks?: boolean;
+}
+
+/** The Tournament rules choices (VEKN 3.1.1: "a minimum of two hours").
+ *  `undefined` is Off; null is tournament scoring with no time limit. */
+export const TIME_LIMITS: ReadonlyArray<{ label: string; ms: number | null | undefined }> = [
+  { label: "Off", ms: undefined },
+  { label: "No time limit", ms: null },
+  { label: "2 hours", ms: 2 * 3_600_000 },
+  { label: "2½ hours", ms: 2.5 * 3_600_000 },
+  { label: "3 hours", ms: 3 * 3_600_000 },
+];
+
+const bannedIds = new WeakMap<HandPlayCatalog, Map<number, string>>();
+
+/**
+ * The cards in `deck` that VEKN bans (4.1), by KRCG's `banned` date in the
+ * catalogue, so there is no list here to fall behind. A vampire by id; a
+ * library card by name, which also finds a card played by hand.
+ */
+export function bannedCards(deck: DeckList, catalog: HandPlayCatalog): string[] {
+  let ids = bannedIds.get(catalog);
+  if (!ids) {
+    ids = new Map();
+    for (const c of catalog.byName.values()) if (c.banned) ids.set(c.id, c.name);
+    bannedIds.set(catalog, ids);
+  }
+  const found = new Set<string>();
+  for (const v of deck.crypt) {
+    const name = ids.get(v.id);
+    if (name) found.add(name);
+  }
+  for (const name of deck.library) {
+    if (catalog.byName.get(name.toLowerCase())?.banned) found.add(name);
+  }
+  return [...found];
 }
 
 export interface TableProblem {
@@ -266,6 +307,8 @@ export function buildTable(config: TableConfig, catalog?: HandPlayCatalog): Tabl
   const handPlay = config.handPlay ? catalog : undefined;
   if (config.handPlay && !catalog) {
     problems.push({ seat: null, problem: "loading the card list for an Any card table" });
+  } else if (config.legalDecks && !catalog) {
+    problems.push({ seat: null, problem: "loading the card list for tournament-legal decks" });
   }
 
   const decks: DeckList[] = [];
@@ -299,11 +342,21 @@ export function buildTable(config: TableConfig, catalog?: HandPlayCatalog): Tabl
   // The registry check the playtest decks already go through, so an
   // imported deck and a hand-authored one are held to one standard.
   if (problems.length === 0) {
-    const check = validateDecks(decks, halfDeckSeats(config), config.handPlay === true);
+    // Tournament-legal decks have no half-deck exemption (VEKN 6.2).
+    const half = config.legalDecks ? new Set<string>() : halfDeckSeats(config);
+    const check = validateDecks(decks, half, config.handPlay === true);
     for (const d of check.illegalDecks) problems.push({ seat: d.seat, problem: d.problem });
     for (const name of check.unknown) problems.push({ seat: null, problem: `unknown card: ${name}` });
     for (const name of check.unsupported) {
       problems.push({ seat: null, problem: `not implemented: ${name}` });
+    }
+    if (config.legalDecks && catalog) {
+      for (const deck of decks) {
+        const banned = bannedCards(deck, catalog);
+        if (banned.length > 0) {
+          problems.push({ seat: deck.seat, problem: `banned in tournaments: ${banned.join(", ")}` });
+        }
+      }
     }
   }
 
@@ -320,6 +373,7 @@ export function buildTable(config: TableConfig, catalog?: HandPlayCatalog): Tabl
       // this table is shuffled by `buildGame` with the seeded RNG.
       randomSeating: true,
       ...(config.handPlay ? { handPlay: true as const } : {}),
+      ...(config.tournament ? { tournament: { timeLimitMs: config.tournament.timeLimitMs } } : {}),
     },
     problems,
     reports,

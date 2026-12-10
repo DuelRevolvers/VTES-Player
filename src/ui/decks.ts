@@ -492,6 +492,12 @@ export interface GameSetup {
    * it. docs/hand-play-design.md §3, §9.1
    */
   handPlay?: true;
+  /**
+   * Tournament scoring and its time limit (VEKN 3.7, 3.1.1; null: no
+   * limit). In the setup for the reason `handPlay` is: it changes the
+   * rules. docs/meialua-ideas-design.md §9.4.2
+   */
+  tournament?: { timeLimitMs: number | null };
 }
 
 /**
@@ -648,6 +654,7 @@ export function buildGame(setup: GameSetup): GameState {
     rngState: rng.rngState,
     maxTurns: setup.maxTurns,
     ...(handPlay ? { handPlay } : {}),
+    ...(setup.tournament ? { tournament: { timeLimitMs: setup.tournament.timeLimitMs } } : {}),
   };
 }
 

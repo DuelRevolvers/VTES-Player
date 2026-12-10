@@ -154,6 +154,7 @@ const LOAD_TABS: Array<{ id: LoadTab; label: string }> = [
   { id: "backup", label: "Backup" },
 ];
 const isLoadTab = (t: string | undefined): t is LoadTab => LOAD_TABS.some((s) => s.id === t);
+import type { LobbyState } from "../net/lobby.ts";
 import { LobbyHost, LobbyPeer } from "../net/lobby.ts";
 import type { HostSession } from "../net/host.ts";
 import { PeerTransport } from "../net/peer.ts";
@@ -217,6 +218,7 @@ import {
   MAX_SEATS,
   MIN_SEATS,
   RECOMMENDED_SEATS,
+  TIME_LIMITS,
 } from "./newgame.ts";
 import type { Ping, PingTarget } from "./ping.ts";
 import type { Profile } from "./profile.ts";
@@ -3004,7 +3006,7 @@ export class Shell {
           this.lobbyHost.catalog = this.catalogIndex;
           this.lobbyHost.update(this.table);
         }
-        if (this.screen === "deckbuilder" || this.table.handPlay) this.paint();
+        if (this.screen === "deckbuilder" || this.table.handPlay || this.table.legalDecks) this.paint();
       })
       .catch((err: unknown) => {
         this.catalogError = `could not load the card list: ${(err as Error).message}`;
@@ -3179,6 +3181,7 @@ export class Shell {
             ${this.spectators > 0 ? `<p class="note">${this.spectators} watching.</p>` : ""}
             ${this.seatingNote()}
             ${this.tableKindNote(guest ? guest.handPlay : null)}
+            ${this.tournamentNote(guest ?? null)}
             ${online && !guest ? this.dropWaitNote() : ""}
           </div>
           <aside class="lobbychat">${this.chatPanel()}</aside>
@@ -3274,6 +3277,42 @@ export class Shell {
       <input type="checkbox" id="ng-handplay" ${this.table.handPlay ? "checked" : ""} />
       <b>Any card table.</b> ${what}
     </label>`;
+  }
+
+  /**
+   * Tournament rules (docs/meialua-ideas-design.md §9.4.2): the host's
+   * choice, told to a guest, so nobody joins a tournament table by
+   * surprise. `guest` is the lobby a guest was sent, or null on the
+   * host's own screen.
+   */
+  private tournamentNote(guest: LobbyState | null): string {
+    const rules = guest ? guest.tournament : (this.table.tournament ?? null);
+    const legal = guest ? guest.legalDecks : this.table.legalDecks === true;
+    const what = `VEKN scoring: ½ VP for a withdrawal, ½ VP to each player still in when time runs out or a draw is agreed, and the game win and tournament points on the end screen.`;
+    if (guest) {
+      if (!rules && !legal) return "";
+      const limit = rules ? TIME_LIMITS.find((t) => t.ms === rules.timeLimitMs)?.label ?? "a time limit" : null;
+      return `<p class="note">
+        ${rules ? `<b>Tournament rules${rules.timeLimitMs === null ? "" : `, ${esc(limit!)}`}.</b> ${what}` : ""}
+        ${legal ? `<b>Tournament-legal decks:</b> no banned cards and no half decks.` : ""}
+      </p>`;
+    }
+    const now = rules ? rules.timeLimitMs : undefined;
+    return `<div class="note tournament">
+      <label>
+        <b>Tournament rules:</b>
+        <select id="ng-tournament">
+          ${TIME_LIMITS.map(
+            (t, i) => `<option value="${i}" ${t.ms === now ? "selected" : ""}>${t.label}</option>`,
+          ).join("")}
+        </select>
+        ${rules ? what : ""}
+      </label>
+      <label class="tablekind">
+        <input type="checkbox" id="ng-legaldecks" ${legal ? "checked" : ""} />
+        <b>Tournament-legal decks.</b> No banned cards, and no half decks.
+      </label>
+    </div>`;
   }
 
   /**
@@ -5322,6 +5361,7 @@ export class Shell {
     const transport = new LocalTransport({
       setup: game.setup,
       commands: game.commands,
+      ...(game.timeUsedMs !== undefined ? { timeUsedMs: game.timeUsedMs } : {}),
       log: new GameLog(new DevServerSink(), game.setup),
       onResult: (r) => {
         this.pendingResult = r;
@@ -5475,6 +5515,23 @@ export class Shell {
     handPlayBox?.addEventListener("change", () => {
       this.table.handPlay = handPlayBox.checked;
       if (this.table.handPlay) this.ensureCatalog();
+      this.lobbyHost?.update(this.table);
+      this.paint();
+    });
+    // Tournament rules and tournament-legal decks (§9.4.2). The deck check
+    // reads banned dates from the catalogue, so switching it on loads it.
+    const tournament = this.root.querySelector<HTMLSelectElement>("#ng-tournament");
+    tournament?.addEventListener("change", () => {
+      const ms = TIME_LIMITS[Number(tournament.value)]?.ms;
+      this.table.tournament = ms === undefined ? null : { timeLimitMs: ms };
+      this.lobbyHost?.update(this.table);
+      this.paint();
+    });
+    const legalBox = this.root.querySelector<HTMLInputElement>("#ng-legaldecks");
+    if (legalBox?.checked && !this.catalogIndex) this.ensureCatalog();
+    legalBox?.addEventListener("change", () => {
+      this.table.legalDecks = legalBox.checked;
+      if (this.table.legalDecks) this.ensureCatalog();
       this.lobbyHost?.update(this.table);
       this.paint();
     });
@@ -5858,6 +5915,38 @@ export class Shell {
               },
             }
           : {}),
+      // DRAW BY AGREEMENT (§9.4.5): the host runs the offer in its session;
+      // a guest is told in each sync and answers through its transport. A
+      // private table has neither: its bots never agree.
+      ...(transport instanceof PeerTransport
+        ? {
+            draw: {
+              canOffer: () => transport.canOfferDraw(),
+              offer: () => transport.offerDraw(),
+              view: () => transport.drawView(),
+              answer: (accept: boolean) => transport.answerDraw(accept),
+            },
+          }
+        : session
+          ? {
+              draw: {
+                canOffer: () => {
+                  const me = this.mySeat();
+                  return me !== null && session.drawAsksFor(me) !== null;
+                },
+                offer: () => {
+                  const me = this.mySeat();
+                  if (me !== null) session.offerDraw(me);
+                },
+                view: () => session.drawView(this.mySeat()),
+                answer: (accept: boolean) => {
+                  const me = this.mySeat();
+                  if (me !== null) session.answerDraw(me, accept);
+                },
+                onChanged: (cb: () => void) => session.onDrawChanged(cb),
+              },
+            }
+          : {}),
       // DROPPED SEATS (§6.1): the host counts the votes in its session; a
       // guest is told in each sync and votes through its transport.
       ...(transport instanceof PeerTransport
@@ -6094,6 +6183,8 @@ export class Shell {
     this.guestBots = {};
     this.guestDecks = {};
     this.guestSeats = [];
+    // No bot, pass clock or time limit fires for a table nobody is at.
+    if (this.tableTransport instanceof LocalTransport) this.tableTransport.close();
     this.tableTransport = null;
     this.spectators = 0;
     this.screen = "menu";

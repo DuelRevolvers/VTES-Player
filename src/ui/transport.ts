@@ -32,7 +32,16 @@ import type {
   SeatId,
 } from "../engine/index.ts";
 import { botOptions } from "../cards/effects/handplay.ts";
-import { redactFor, turnSeatOf, type VtesEngine, viewFor } from "../engine/index.ts";
+import {
+  AGREED_DRAW,
+  TIME_UP,
+  redactFor,
+  turnSeatOf,
+  type VtesEngine,
+  viewFor,
+} from "../engine/index.ts";
+import type { TimeLeft } from "./tournament.ts";
+import { TimeLimitClock } from "./tournament.ts";
 import type { DeckList, GameSetup } from "./decks.ts";
 import { dealtDecks } from "./deckcopy.ts";
 import type { GameLog } from "./gamelog.ts";
@@ -112,6 +121,9 @@ export interface GameTransport {
    * one) satisfies the interface unchanged.
    */
   passClockMs?(): number | null;
+  /** What is left of a tournament table's time limit, or null with none
+   *  (docs/meialua-ideas-design.md §9.4.4). */
+  timeLeft?(): TimeLeft | null;
   /**
    * Lines for the on-screen game log that are not engine events.
    *
@@ -359,7 +371,11 @@ export class LocalTransport implements GameTransport {
     /** Seat id → the deck label they brought, for the leaderboard row.
      *  A label, never a list — see `SeatResult.deck`. */
     deckLabels?: Record<string, string>;
+    /** Time already used on a tournament table's clock, from a save
+     *  (docs/meialua-ideas-design.md §9.4.4). Default 0. */
+    timeUsedMs?: number;
   }) {
+    this.timeClock = new TimeLimitClock(opts.timeUsedMs ?? 0);
     this.deckLabels = opts.deckLabels ?? {};
     this.setup = opts.setup;
     this.agents = opts.agents ?? {};
@@ -381,6 +397,81 @@ export class LocalTransport implements GameTransport {
     this.openingOwed = this.openingDelayMs > 0;
     this.stepAutomatic();
     this.record();
+    this.syncTimeLimit();
+  }
+
+  /**
+   * The tournament time limit's clock (docs/meialua-ideas-design.md
+   * §9.4.4). THE AUTHORITY'S ALONE, as the pass clock is: a guest is told
+   * what is left. At zero it calls time once, through the table command,
+   * so the log, a replay and a save all say when.
+   */
+  private timeClock: TimeLimitClock;
+  private timeTimer: ReturnType<typeof setTimeout> | null = null;
+  private closed = false;
+
+  /** What is left of the time limit, or null on a table without one. */
+  timeLeft(): TimeLeft | null {
+    const limit = this.engine.state.tournament?.timeLimitMs;
+    if (limit === undefined || limit === null) return null;
+    const called = this.engine.state.timeCalled !== undefined;
+    return {
+      ms: called ? 0 : Math.max(0, limit - this.timeClock.used()),
+      running: this.timeClock.running && !called && this.engine.decision() !== null,
+    };
+  }
+
+  /** Stop or restart the clock: the host does while a seat is dropped, as
+   *  a judge extends a table's time (VEKN 2.8, 3.3.3). */
+  pauseTimeLimit(paused: boolean): void {
+    if (paused === !this.timeClock.running) return;
+    if (paused) this.timeClock.pause();
+    else this.timeClock.resume();
+    this.syncTimeLimit();
+    this.emit();
+  }
+
+  /** Every seat still in agreed to a draw (VEKN 3.6, §9.4.5). */
+  agreeDraw(): Promise<void> {
+    return this.choose(AGREED_DRAW);
+  }
+
+  /** The table is left: no clock, bot or pass fires after this. */
+  close(): void {
+    this.closed = true;
+    if (this.timeTimer !== null) clearTimeout(this.timeTimer);
+    this.timeTimer = null;
+    this.cancelPump();
+    this.cancelPassClock();
+  }
+
+  /** Arm the timer for what is left. Re-armed on every change; stopped
+   *  once time is called, the game is over, or the clock is paused. */
+  private syncTimeLimit(): void {
+    if (this.timeTimer !== null) clearTimeout(this.timeTimer);
+    this.timeTimer = null;
+    const limit = this.engine.state.tournament?.timeLimitMs;
+    if (limit === undefined || limit === null || this.closed) return;
+    if (!this.engine.decision()) {
+      this.timeClock.pause();
+      return;
+    }
+    if (this.engine.state.timeCalled || !this.timeClock.running) return;
+    const left = Math.max(0, limit - this.timeClock.used());
+    this.timeTimer = setTimeout(() => this.timeExpired(), left);
+  }
+
+  private timeExpired(): void {
+    this.timeTimer = null;
+    const left = this.timeLeft();
+    if (this.closed || !left || this.engine.state.timeCalled || !this.engine.decision()) return;
+    if (left.ms > 0) {
+      this.syncTimeLimit();
+      return;
+    }
+    this.engine.choose(TIME_UP);
+    this.stepAutomatic();
+    this.emit();
   }
 
   /** Write down whatever has happened, and close the file once the game
@@ -740,22 +831,26 @@ export class LocalTransport implements GameTransport {
     // WHO THE BOTS WERE goes in the save, because only this side knows.
     // The transport is what agents are attached to, so a save built
     // anywhere else would have to be told — and would one day not be.
-    snapshot: () =>
-        toSave(
-          this.setup,
-          this.commands(),
-          Object.keys(this.agentSeats),
-          // How each bot was PLAYING, so a load resumes the same game
-          // rather than the same board (docs/ai-playstyles-design.md §9.1).
-          Object.fromEntries(
-            Object.entries(this.agentSeats)
-              .map(([seat, agent]) => [seat, playstyleOf(agent)])
-              .filter((e): e is [string, string] => e[1] !== null),
-          ),
+    snapshot: () => ({
+      ...toSave(
+        this.setup,
+        this.commands(),
+        Object.keys(this.agentSeats),
+        // How each bot was PLAYING, so a load resumes the same game
+        // rather than the same board (docs/ai-playstyles-design.md §9.1).
+        Object.fromEntries(
+          Object.entries(this.agentSeats)
+            .map(([seat, agent]) => [seat, playstyleOf(agent)])
+            .filter((e): e is [string, string] => e[1] !== null),
         ),
+      ),
+      // Where the time limit's clock was (§9.4.4); only with a limit.
+      ...(this.timeLeft() ? { timeUsedMs: Math.round(this.timeClock.used()) } : {}),
+    }),
     load: async (save: SavedGame) => {
       this.setup = save.setup;
       this.engine = replay(save.setup, save.commands);
+      this.timeClock = new TimeLimitClock(save.timeUsedMs ?? 0);
       this.recorded = false;
       this.cancelPassClock();
       this.stepAutomatic();
@@ -1074,6 +1169,8 @@ export class LocalTransport implements GameTransport {
     // the log has to be brought up to date. `record()` is keyed on how far
     // it has already got, so the calls that changed nothing cost nothing.
     this.record();
+    // …and the one place the time limit is re-armed (§9.4.4).
+    this.syncTimeLimit();
     for (const cb of [...this.listeners]) cb();
   }
 }

@@ -72,6 +72,8 @@ import { judgeDataNow, judgeMarkup, type HelpTab } from "./judge.ts";
 import { groupByOwner, optionTargets, tableCardName, tableOwner } from "./pointers.ts";
 import type { SeatStats } from "./stats.ts";
 import { lengthText } from "./stats.ts";
+import type { DrawView, TimeLeft } from "./tournament.ts";
+import { clockFace, vpText } from "./tournament.ts";
 
 /**
  * Who is sitting in a seat, for the thumbnail on their mat.
@@ -1543,6 +1545,57 @@ export function rewindBannerMarkup(banner: RewindBanner | null): string {
 }
 
 /**
+ * A tournament table's clock (docs/meialua-ideas-design.md §9.4.4), in
+ * the header. Its `id` is fixed so the table's ticker can update the time
+ * between repaints. Empty on a table without a time limit.
+ */
+export function timeLimitChip(left: TimeLeft | null): string {
+  if (!left) return "";
+  const urgent = left.ms <= 10 * 60_000;
+  const title =
+    left.ms === 0
+      ? "Time is up: the game ends at the end of this minion action or phase (VEKN 3.1.1)"
+      : left.running
+        ? "Time left in this tournament game (VEKN 3.1.1)"
+        : "The clock is paused while a player is disconnected";
+  return `<span class="timelimit${urgent ? " urgent" : ""}${left.running ? "" : " paused"}"
+            id="timelimit" title="${title}">
+            ⌛ <b>${left.ms === 0 ? "Time" : clockFace(left.ms)}</b>${left.running || left.ms === 0 ? "" : " (paused)"}
+          </span>`;
+}
+
+/**
+ * The banner while a draw is offered (§9.4.5). Every client draws it;
+ * a player still to answer gets Accept and Refuse. The countdown's `id`
+ * is fixed for the table's ticker, as the rewind banner's is.
+ */
+export function drawBannerMarkup(draw: DrawView | null): string {
+  if (!draw) return "";
+  const who = draw.mine ? "You offered a draw." : `${esc(draw.from)} offers a draw.`;
+  const status =
+    draw.answered === true
+      ? "You accepted. Waiting for the rest of the table."
+      : draw.answered === false
+        ? "You refused."
+        : `Everyone still in must agree; silence refuses. Waiting for ${draw.waiting} ${draw.waiting === 1 ? "player" : "players"}.`;
+  const seconds = Math.max(0, Math.ceil((draw.expiresAt - Date.now()) / 1000));
+  return `
+    <div class="rewindask drawask" id="drawask" role="status">
+      <b>${who}</b>
+      <span class="dim">${esc(status)} Each player still in scores ½ VP (VEKN 3.6).</span>
+      <span class="passclock" id="drawclock" data-ends="${draw.expiresAt}" title="time left to answer">
+        ⏳ <b>${seconds}s</b>
+      </span>
+      ${
+        draw.canAnswer
+          ? `<button id="draw-accept">Accept</button>
+      <button id="draw-refuse">Refuse</button>`
+          : ""
+      }
+    </div>`;
+}
+
+/**
  * One banner per dropped seat (docs/meialua-ideas-design.md §6.1). Every
  * client draws it: the clock while the table waits, then the vote, with
  * the two buttons for a player who hasn't voted. The words are decided in
@@ -2898,6 +2951,11 @@ export interface RenderInput {
   rewind?: RewindBanner | null;
   /** Dropped seats' banners (§6.1), from `dropBanner` in dropseat.ts. */
   drops?: DropBanner[];
+  /** A tournament table's time limit (§9.4.4), or null without one. */
+  timeLeft?: TimeLeft | null;
+  /** The open draw offer (§9.4.5), and whether this client may offer one. */
+  draw?: DrawView | null;
+  canOfferDraw?: boolean;
   /** The Nudge button (§5.2), from `nudgeButton` in nudge.ts. */
   nudge?: NudgeButton | null;
   /** The hand card the player has clicked, if any — its legal plays are
@@ -3190,7 +3248,14 @@ export function render(input: RenderInput): string {
           ? `<span class="tablekind" title="Cards that aren't built yet are played by hand at this table.">Any card table</span>`
           : ""
       }
+      ${timeLimitChip(input.timeLeft ?? null)}
       <span class="spacer"></span>
+      ${
+        input.canOfferDraw
+          ? `<button id="offer-draw" ${input.draw ? "disabled" : ""}
+              title="VEKN 3.6: if everyone still in agrees, the game ends and each of you scores ½ VP">Offer a draw</button>`
+          : ""
+      }
       ${
         // A client without history (a peer, phase 6) cannot rewind a shared
         // game, so the group is absent rather than shown disabled.
@@ -3243,6 +3308,7 @@ export function render(input: RenderInput): string {
     </div>
     ${rewindBannerMarkup(input.rewind ?? null)}
     ${dropBannerMarkup(input.drops ?? [])}
+    ${drawBannerMarkup(input.draw ?? null)}
     <div id="playback" class="playback" hidden></div>
     ${stage(state, { dp, you: input.localSeat }, win ? { kind: win.kind, minimized: winMin } : null)}
     <!--
@@ -3372,6 +3438,13 @@ export interface FinishedView {
   playedMs: number;
   /** The seats whose deck this client may copy to My decks (§9.3). */
   copyable: string[];
+  /**
+   * Under tournament scoring (§9.4.6): whether time ran out or a draw was
+   * agreed, and each seat's tournament points at a four- or five-player
+   * table (null at any other size). Absent on every other game, whose
+   * `winner` is the last seat standing; here it is the game win.
+   */
+  tournament?: { ending: "time" | "draw" | null; points: Record<string, number> | null };
 }
 
 /**
@@ -3389,6 +3462,20 @@ function gameOverDialog(input: RenderInput): string {
   if (!f) return "";
   const statOf = new Map(f.stats.map((s) => [s.seat, s]));
   const copyable = new Set(f.copyable);
+  const points = f.tournament?.points ?? null;
+  // Under tournament scoring the winner is the game win (VEKN 3.7.1), and
+  // a game can end with none; otherwise no winner is the engine's cap.
+  const ending =
+    f.tournament?.ending === "time"
+      ? "Time ran out. "
+      : f.tournament?.ending === "draw"
+        ? "A draw by agreement. "
+        : "";
+  const heading = f.winner
+    ? `${ending}${f.winner} wins`
+    : f.tournament
+      ? `${ending}No game win`
+      : "A draw";
   // `data-copy`, not `data-seat`: the table's pointer handlers read every
   // `[data-seat]` as a mat.
   const copyCell = (seat: string): string =>
@@ -3403,7 +3490,8 @@ function gameOverDialog(input: RenderInput): string {
         : `${st.left === "withdrew" ? "withdrew" : "ousted"}${st.leftOnTurn ? `, turn ${st.leftOnTurn}` : ""}`;
       return `<tr class="${s.seat === f.winner ? "won" : ""}">
         <td>${esc(s.seat)}</td>
-        <td>${s.victoryPoints} VP</td>
+        <td>${vpText(s.victoryPoints)} VP</td>
+        ${points ? `<td>${points[s.seat] ?? 0}</td>` : ""}
         <td>${st?.poolBled ?? 0}</td>
         <td>${st?.biggestBleed ?? 0}</td>
         <td>${st?.preyOusted ?? 0}</td>
@@ -3420,11 +3508,12 @@ function gameOverDialog(input: RenderInput): string {
     <div class="scrim" id="over-scrim"></div>
     <div class="modal overmodal" role="dialog" aria-label="The game is over">
       <div class="modalcard">
-        <h2>${f.winner ? `${esc(f.winner)} wins` : "A draw"}</h2>
+        <h2>${esc(heading)}</h2>
         <p class="overlength dim">${esc(lengthText(f.turns, f.playedMs))}</p>
         <table class="lbtable overstats">
           <thead><tr>
             <th>Player</th><th>VP</th>
+            ${points ? `<th title="Tournament points, by VP at the table (VEKN 3.7.3)">TP</th>` : ""}
             <th title="All the pool this player's successful bleeds burned">Pool bled</th>
             <th title="The most pool one successful bleed burned">Best bleed</th>
             <th title="Prey ousted while this player was their predator (p. 37)">Prey ousted</th>

@@ -66,6 +66,12 @@ export interface SavedGame {
    * resumes the clock from 0.
    */
   playedMs?: number;
+  /**
+   * Time used on a tournament table's clock (docs/meialua-ideas-design.md
+   * §9.4.4), so a load resumes the time limit where it was. Not replay
+   * state: when time was CALLED is in `commands`. Absent with no limit.
+   */
+  timeUsedMs?: number;
 }
 
 /** A brand new engine dealt from `setup`. On an Any card table it runs on
@@ -166,6 +172,9 @@ export function isSavedGame(value: unknown): value is SavedGame {
   }
   if (s.playedMs !== undefined) {
     if (typeof s.playedMs !== "number" || !Number.isFinite(s.playedMs) || s.playedMs < 0) return false;
+  }
+  if (s.timeUsedMs !== undefined) {
+    if (typeof s.timeUsedMs !== "number" || !Number.isFinite(s.timeUsedMs) || s.timeUsedMs < 0) return false;
   }
   return true;
 }

@@ -141,7 +141,14 @@ import type {
   TurnFrame,
   VoteGrants,
 } from "./state.ts";
-import { HAND_STRIKE, TITLE_VOTES, resolvePerSeat } from "./state.ts";
+import {
+  HAND_STRIKE,
+  TIME_UP,
+  TITLE_VOTES,
+  gameWinner,
+  isTableCommand,
+  resolvePerSeat,
+} from "./state.ts";
 import {
   canAct,
   canReact,
@@ -908,7 +915,7 @@ export class VtesEngine implements EngineOps {
       }
       case "VictoryPointGained": {
         const seat = getSeat(this.state, ev.seat);
-        seat.victoryPoints += 1;
+        seat.victoryPoints += ev.half ? 0.5 : 1;
         // The receipt, for "has received a victory point since your last
         // turn" (Lextalionis) — stamped here so a replayed log stamps it too.
         const turn = this.state.frames[0];
@@ -927,6 +934,9 @@ export class VtesEngine implements EngineOps {
       }
       case "VictoryPointLost":
         getSeat(this.state, ev.seat).victoryPoints -= 1;
+        break;
+      case "TimeCalled":
+        this.state.timeCalled = { turnNumber: ev.turnNumber, phase: ev.phase };
         break;
       case "PoolDebtChanged": {
         const s = getSeat(this.state, ev.seat);
@@ -2413,20 +2423,69 @@ export class VtesEngine implements EngineOps {
    * victory point nor the pool an oust would hand them. That asymmetry is
    * the whole point of withdrawing rather than being ousted, so it is
    * spelled out here rather than routed through `processOusts`.
+   *
+   * Under tournament scoring it is worth ½ VP instead: "only a half
+   * Victory Point for withdrawing" (VEKN 3.7.2). §9.4.3
    */
   private resolveWithdrawal(seatId: SeatId): void {
     const seat = getSeat(this.state, seatId);
     if (!seat.withdrawing || seat.ousted) return;
     seat.withdrawing = false;
+    const half = this.state.tournament !== undefined;
     // Before the event, while "your predator" still names a neighbour
     // (Gambit Accepted, [RTR 20040501]).
     for (const { entry, owner } of this.allEntries()) {
       this.registry[entry.card.name]?.onSeatWithdrew?.(entry, owner, seatId, this);
     }
-    this.emit({ type: "Withdrew", seat: seatId });
+    this.emit({ type: "Withdrew", seat: seatId, ...(half ? { half: true as const } : {}) });
     this.burnCountedOutCards();
     // "If you successfully withdraw, you receive 1 victory point" (p. 38).
-    this.gainVictoryPoint(seatId);
+    this.gainVictoryPoint(seatId, half);
+  }
+
+  /**
+   * A table command (docs/meialua-ideas-design.md §9.4.3): time is called,
+   * or the table agreed a draw. Logged like a choice, with the seat whose
+   * decision was pending, so `decisionSeq` is unchanged: the question that
+   * seat was asked is still the question.
+   */
+  private tableCommand(id: string): void {
+    const dp = this.decide(false);
+    if (!dp) throw new Error(`${id}: the game is over`);
+    if (!this.state.tournament) throw new Error(`${id}: this table has no tournament rules`);
+    if (id === TIME_UP && this.state.timeCalled) throw new Error(`${id}: time was already called`);
+    this.state.commandLog.push({ seq: this.state.decisionSeq, seat: dp.seat, option: id });
+    const tf = this.state.frames[0] as TurnFrame;
+    if (id === TIME_UP) {
+      this.emit({ type: "TimeCalled", turnNumber: tf.turnNumber, phase: tf.phase });
+    } else {
+      // "Agreeing to an intentional draw is the same as playing to the
+      // time limit" (VEKN 3.6): ended now, scored as a time-out.
+      this.emit({ type: "DrawAgreed" });
+      this.endOnTime();
+    }
+    this.settle();
+  }
+
+  /** Has the action or phase time was called in ended (VEKN 3.1.1)? Asked
+   *  with the turn frame on top, so no action is on the stack. */
+  private timeIsUp(tf: TurnFrame): boolean {
+    const at = this.state.timeCalled;
+    if (!at) return false;
+    return tf.phase === "minion" || tf.phase !== at.phase || tf.turnNumber !== at.turnNumber;
+  }
+
+  /**
+   * End a game on time, or on an agreed draw: each seat still in gains
+   * ½ VP (VEKN 3.7.2) and the game win goes to whoever has it (3.7.1),
+   * if anyone does. A seat at 0 pool whose oust is not processed yet is
+   * not still in.
+   */
+  private endOnTime(): void {
+    for (const s of this.state.seats) {
+      if (!s.ousted && s.pool > 0) this.gainVictoryPoint(s.id, true);
+    }
+    this.endGame(gameWinner(this.state.seats));
   }
 
   /** The seats leaving in the oust being processed — "until you are BEING
@@ -2434,7 +2493,10 @@ export class VtesEngine implements EngineOps {
    *  `oustBatch`, so it is never part of the saved state. */
   private beingOusted: SeatId[] = [];
 
-  gainVictoryPoint(seatId: SeatId): void {
+  /** `half`: a tournament ½ VP (VEKN 3.7.2), which a claimant such as
+   *  Life Boon takes as it takes a whole one. */
+  gainVictoryPoint(seatId: SeatId, half = false): void {
+    const amount = half ? { half: true as const } : {};
     // "You gain any victory point gained by that Methuselah instead of
     // them" (Life Boon). Asked of every card in play, in the order the
     // cards were PLAYED, because several boons on one Methuselah "reserve
@@ -2449,14 +2511,14 @@ export class VtesEngine implements EngineOps {
     for (const { entry, owner } of claimants) {
       const h = this.registry[entry.card.name];
       if (h?.claimsVictoryPoint?.(entry, owner, seatId, this.beingOusted, this.state)) {
-        this.emit({ type: "VictoryPointGained", seat: owner.seat });
+        this.emit({ type: "VictoryPointGained", seat: owner.seat, ...amount });
         // "Burn this card after you have gained 1 victory point from this
         // card" — every claimant so far takes exactly one.
         this.burnPermanent(entry.card.id);
         return;
       }
     }
-    this.emit({ type: "VictoryPointGained", seat: seatId });
+    this.emit({ type: "VictoryPointGained", seat: seatId, ...amount });
   }
 
   commitDiablerie(diablerist: MinionId, victim: MinionId): void {
@@ -2637,6 +2699,13 @@ export class VtesEngine implements EngineOps {
     // game end are checked whenever the turn frame surfaces.
     if (this.processOusts()) return true;
     if (this.state.frames.length === 0) return false;
+
+    // After the ousts, so a seat the action took out isn't paid as still
+    // in. The turn frame is on top, so no action is underway. §9.4.3
+    if (this.timeIsUp(tf)) {
+      this.endOnTime();
+      return true;
+    }
 
     if (getSeat(this.state, tf.seat).ousted) {
       this.endTurn(tf);
@@ -2948,11 +3017,21 @@ export class VtesEngine implements EngineOps {
     for (const { entry, owner } of this.allEntries()) {
       this.registry[entry.card.name]?.onGameEnd?.(entry, owner, this);
     }
+    // Under tournament scoring the winner is the game win (VEKN 3.7.1),
+    // however the game ended: the last seat standing with fewer than 2 VP,
+    // or tied, has none. Read after the cards above, which can move VPs.
+    if (this.state.tournament) winner = gameWinner(this.state.seats);
     this.emit({ type: "GameEnded", winner });
     this.state.frames.length = 0;
   }
 
   private endTurn(tf: TurnFrame): void {
+    // Time was called this turn: its last phase is over, and the next turn
+    // never begins (VEKN 3.1.1). §9.4.3
+    if (this.state.timeCalled) {
+      this.endOnTime();
+      return;
+    }
     // "Cannot act this turn" (recruited allies, p. 22) expires now.
     for (const seat of this.state.seats) {
       for (const m of seat.minions) m.cannotActThisTurn = false;
@@ -13205,6 +13284,10 @@ export class VtesEngine implements EngineOps {
   // -- applying choices -----------------------------------------------------
 
   choose(optionId: string): void {
+    if (isTableCommand(optionId)) {
+      this.tableCommand(optionId);
+      return;
+    }
     const dp = this.decide(false);
     if (!dp) throw new Error("no decision pending");
     const option = dp.options.find((o) => o.id === optionId);

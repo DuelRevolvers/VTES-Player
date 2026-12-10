@@ -2252,7 +2252,10 @@ export type GameEvent =
    *  was no combat. docs/no-combat-design.md §1 */
   | { type: "CombatCancelled"; acting: MinionId; opposing: MinionId }
   | { type: "Ousted"; seat: SeatId }
-  | { type: "VictoryPointGained"; seat: SeatId }
+  /** `half`: ½ VP under tournament scoring — a withdrawal, or a seat
+   *  still in when time runs out or a draw is agreed (VEKN 3.7.2).
+   *  docs/meialua-ideas-design.md §9.4.3 */
+  | { type: "VictoryPointGained"; seat: SeatId; half?: true }
   /** "Lose 1 victory point" (Gambit Accepted) — the first card that spends
    *  one. docs/victory-points-design.md §3 */
   | { type: "VictoryPointLost"; seat: SeatId }
@@ -2267,7 +2270,14 @@ export type GameEvent =
   | { type: "WithdrawalFailed"; seat: SeatId; why: string }
   /** …or it did. Worth 1 victory point, and the predator gets NOTHING —
    *  neither a victory point nor pool, unlike an oust (p. 38). */
-  | { type: "Withdrew"; seat: SeatId }
+  | { type: "Withdrew"; seat: SeatId; half?: true }
+  /** Time was called on a tournament table (VEKN 3.1.1): the game ends at
+   *  the end of the current minion action, or of this phase outside the
+   *  minion phase. The table command `table:timeUp`; the reducer records
+   *  where, in `GameState.timeCalled`. docs/meialua-ideas-design.md §9.4.3 */
+  | { type: "TimeCalled"; turnNumber: number; phase: TurnPhase }
+  /** Every seat still in agreed to a draw (VEKN 3.6): `table:draw`. */
+  | { type: "DrawAgreed" }
   /**
    * One seat was SHOWN cards it does not own (Revelations' "look at your
    * prey's hand"). An event rather than a direct write, so the knowledge
@@ -5501,6 +5511,37 @@ export interface GameState {
   /** Engine safeguard (not a game rule): a turn limit after which the game
    *  ends with no winner. Used by the fuzz harness; null = unlimited. */
   maxTurns: number | null;
+  /**
+   * Tournament scoring (VEKN 3.7), and the time limit the table was set
+   * up with (null: none). Absent on every other game. In the state, as
+   * `handPlay` is, because it changes the rules a replay plays by.
+   * docs/meialua-ideas-design.md §9.4.2
+   */
+  tournament?: { timeLimitMs: number | null };
+  /** Where time was called (`TimeCalled`), so the engine can tell when
+   *  that action or phase is over. Absent until then. */
+  timeCalled?: { turnNumber: number; phase: TurnPhase };
+}
+
+/** The table commands (docs/meialua-ideas-design.md §9.4.3): not any
+ *  seat's decision, so never among the options, but sent through `choose`
+ *  and kept in the command log, so a replay ends the same way. */
+export const TIME_UP = "table:timeUp";
+export const AGREED_DRAW = "table:draw";
+export function isTableCommand(id: string): boolean {
+  return id === TIME_UP || id === AGREED_DRAW;
+}
+
+/**
+ * The game win (VEKN 3.7.1): "at least 2 VP and more VP than any other
+ * player". A tie at the top is no game win. Under tournament scoring this
+ * is the winner, whatever ended the game.
+ */
+export function gameWinner(seats: readonly SeatState[]): SeatId | null {
+  const best = Math.max(...seats.map((s) => s.victoryPoints));
+  if (best < 2) return null;
+  const top = seats.filter((s) => s.victoryPoints === best);
+  return top.length === 1 ? top[0]!.id : null;
 }
 
 // ---------------------------------------------------------------------------

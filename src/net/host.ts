@@ -61,10 +61,13 @@ import {
 import { seatSeed } from "../ui/settings.ts";
 import type { Ping, PingTarget } from "../ui/ping.ts";
 import { PING_GAP_MS, isPingTarget, pingColor, pingRefusal } from "../ui/ping.ts";
+import type { DrawOffer, DrawOutcome, DrawView, TimeLeft } from "../ui/tournament.ts";
+import { DRAW_ASK_MS, answerDraw, drawAsks, drawNote, drawVerdict, openDraw } from "../ui/tournament.ts";
 import type { LocalTransport, RewindKind } from "../ui/transport.ts";
 import { AliasBook } from "./aliases.ts";
 import type {
   ChooseMsg,
+  DrawAnswerMsg,
   DropVoteMsg,
   HelloMsg,
   HostChannel,
@@ -74,6 +77,7 @@ import type {
   PingMsg,
   SyncMsg,
   RewindAnswerMsg,
+  WireDraw,
   WireDrop,
 } from "./protocol.ts";
 import { PROTOCOL_VERSION } from "./protocol.ts";
@@ -212,9 +216,12 @@ export class HostSession {
       /** Seats whose deck the table may copy after the game (§9.3).
        *  Absent means none: a session nobody configured shares nothing. */
       sharedSeats?: readonly SeatId[];
+      /** How long a draw offer waits for answers (§9.4.5). */
+      drawAskMs?: number;
     } = {},
   ) {
     this.sharedSeats = new Set(opts.sharedSeats ?? []);
+    this.drawAskMs = opts.drawAskMs ?? DRAW_ASK_MS;
     this.rewindAskMs = opts.rewindAskMs ?? REWIND_ASK_MS;
     this.nudgeAfterMs = opts.nudgeAfterMs ?? NUDGE_AFTER_MS;
     this.pingGapMs = opts.pingGapMs ?? PING_GAP_MS;
@@ -433,6 +440,8 @@ export class HostSession {
     else if (msg.type === "dropVote") this.onDropVote(channel, msg);
     else if (msg.type === "nudge") this.onNudge(channel, msg);
     else if (msg.type === "ping") this.onPing(channel, msg);
+    else if (msg.type === "drawOffer") this.onDrawOffer(channel);
+    else if (msg.type === "drawAnswer") this.onDrawAnswer(channel, msg);
   }
 
   // --- ping (docs/meialua-ideas-design.md §6.3) ---------------------------
@@ -721,7 +730,130 @@ export class HostSession {
   }
 
   private emitDrop(): void {
+    // The time limit stops while anybody is dropped, as a judge extends a
+    // table's time (VEKN 2.8, 3.3.3; §9.4.4). It emits only on a change.
+    if (!this.closed) this.transport.pauseTimeLimit(this.drops.size > 0);
+    // A person who dropped can't answer a draw offer, and a bot taking the
+    // seat never agrees: the offer is off (§9.4.5).
+    if (this.drawOpen && this.drops.size > 0) this.endDraw("refused", null);
     for (const cb of [...this.dropListeners]) cb();
+  }
+
+  // --- draw by agreement (docs/meialua-ideas-design.md §9.4.5) -------------
+
+  private readonly drawAskMs: number;
+  private drawOpen: { offer: DrawOffer; timer: ReturnType<typeof setTimeout> } | null = null;
+  private nextDrawId = 1;
+  private readonly drawListeners = new Set<() => void>();
+
+  onDrawChanged(cb: () => void): () => void {
+    this.drawListeners.add(cb);
+    return () => this.drawListeners.delete(cb);
+  }
+
+  /** The seats an offer from `from` would ask, or null when it can't be
+   *  made (`drawAsks`). The one question, for the button and the message. */
+  drawAsksFor(from: SeatId): SeatId[] | null {
+    if (this.closed || this.drawOpen) return null;
+    const state = this.transport.view();
+    return drawAsks(state.seats, from, {
+      tournament: state.tournament !== undefined,
+      over: this.transport.decision() === null,
+      isPerson: (s) => this.isPerson(s),
+    });
+  }
+
+  /** `from` offers a draw. The host's own seat calls this directly. */
+  offerDraw(from: SeatId): void {
+    const asked = this.drawAsksFor(from);
+    if (!asked) return;
+    const offer = openDraw(this.nextDrawId++, from, asked, Date.now(), this.drawAskMs);
+    const timer = setTimeout(() => this.settleDraw(), this.drawAskMs);
+    this.drawOpen = { offer, timer };
+    this.transport.note(`${this.nameOf(from)} offers a draw (VEKN 3.6). Everyone still in must agree.`);
+    this.emitDraw();
+  }
+
+  /** An answer to the open offer. The host's own seat calls this directly. */
+  answerDraw(seat: SeatId, accept: boolean): void {
+    if (!this.drawOpen) return;
+    this.drawOpen.offer = answerDraw(this.drawOpen.offer, seat, accept);
+    this.settleDraw();
+  }
+
+  /** The open offer as one client's table shows it. */
+  drawView(local: SeatId | null): DrawView | null {
+    if (!this.drawOpen) return null;
+    const { offer } = this.drawOpen;
+    const answered = local !== null && local in offer.answers ? offer.answers[local]! : null;
+    return {
+      from: this.nameOf(offer.from),
+      mine: offer.from === local,
+      canAnswer: local !== null && offer.asked.includes(local) && answered === null,
+      answered,
+      waiting: offer.asked.filter((s) => !(s in offer.answers)).length,
+      expiresAt: offer.expiresAt,
+    };
+  }
+
+  private onDrawOffer(channel: HostChannel): void {
+    const peer = [...this.peers.values()].find((p) => p.channel === channel);
+    if (peer) this.offerDraw(peer.seat);
+  }
+
+  private onDrawAnswer(channel: HostChannel, msg: DrawAnswerMsg): void {
+    const peer = [...this.peers.values()].find((p) => p.channel === channel);
+    if (!peer || this.drawOpen?.offer.id !== msg.id || typeof msg.accept !== "boolean") return;
+    this.answerDraw(peer.seat, msg.accept);
+  }
+
+  private settleDraw(): void {
+    if (!this.drawOpen) return;
+    const verdict = drawVerdict(this.drawOpen.offer, Date.now());
+    if (verdict === "pending") {
+      this.emitDraw();
+      return;
+    }
+    const { offer } = this.drawOpen;
+    const refusedBy = offer.asked.find((s) => offer.answers[s] === false) ?? null;
+    this.endDraw(verdict, refusedBy);
+  }
+
+  /** Close the offer, say how it ended, and on agreement end the game. */
+  private endDraw(outcome: DrawOutcome, refusedBy: SeatId | null): void {
+    const open = this.drawOpen;
+    if (!open) return;
+    clearTimeout(open.timer);
+    this.drawOpen = null;
+    this.transport.note(drawNote(outcome, this.nameOf(open.offer.from), refusedBy ? this.nameOf(refusedBy) : null));
+    // Still a game to end: a draw agreed as the last oust landed is moot.
+    if (outcome === "agreed" && this.transport.decision() !== null) void this.transport.agreeDraw();
+    this.emitDraw();
+  }
+
+  /** The offer changes no game state, so the peers' banners need a sync. */
+  private emitDraw(): void {
+    for (const cb of [...this.drawListeners]) cb();
+    this.broadcast();
+  }
+
+  private drawField(): { draw?: WireDraw } {
+    if (!this.drawOpen) return {};
+    const { offer } = this.drawOpen;
+    return {
+      draw: {
+        id: offer.id,
+        from: offer.from,
+        waiting: offer.asked.filter((s) => !(s in offer.answers)),
+        accepted: offer.asked.filter((s) => offer.answers[s] === true),
+        expiresInMs: Math.max(0, offer.expiresAt - Date.now()),
+      },
+    };
+  }
+
+  private timeField(): { timeLeft?: TimeLeft } {
+    const left = this.transport.timeLeft();
+    return left ? { timeLeft: left } : {};
   }
 
   /** Seats whose chat the host is dropping. Not game state: it is about
@@ -948,7 +1080,11 @@ export class HostSession {
     channel.send({ type: "welcome", version: PROTOCOL_VERSION, seat: msg.seat, seats });
     // Before the sync, so the note it may write goes out in it.
     this.closeHiddenCards();
-    this.syncOne(msg.seat);
+    // On a tournament table everyone is told, not just the arrival: who
+    // is a person decides whether a draw can be offered (§9.4.5), and the
+    // seats synced before this player sat down were told no.
+    if (this.transport.view().tournament) this.broadcast();
+    else this.syncOne(msg.seat);
     // A player who dropped during an ask comes back to it, and may still
     // answer: their seat was asked when the host asked.
     if (this.rewind?.req.asked.includes(msg.seat)) this.resendRewind(channel);
@@ -1049,6 +1185,8 @@ export class HostSession {
       ...this.dropsField(),
       ...this.askingField(null),
       ...this.decksField(),
+      ...this.timeField(),
+      ...this.drawField(),
     });
   }
 
@@ -1084,6 +1222,9 @@ export class HostSession {
       ...this.dropsField(),
       ...this.askingField(seat),
       ...this.decksField(),
+      ...this.timeField(),
+      ...this.drawField(),
+      ...(this.drawAsksFor(seat) ? { mayOfferDraw: true as const } : {}),
     });
   }
 
@@ -1106,8 +1247,12 @@ export class HostSession {
     this.closed = true;
     if (this.rewind) clearTimeout(this.rewind.timer);
     this.rewind = null;
+    if (this.drawOpen) clearTimeout(this.drawOpen.timer);
+    this.drawOpen = null;
     for (const d of this.drops.values()) if (d.timer) clearTimeout(d.timer);
     this.drops.clear();
+    // Everyone else has gone; the host plays on alone, on a clock that runs.
+    this.transport.pauseTimeLimit(false);
     this.offChanged();
     for (const seat of [...this.peers.keys()]) this.disconnect(seat, reason);
     for (const channel of this.spectators.splice(0)) {

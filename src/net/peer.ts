@@ -29,8 +29,10 @@ import type { NudgeView } from "../ui/nudge.ts";
 import type { Ping, PingTarget } from "../ui/ping.ts";
 import { PING_GAP_MS } from "../ui/ping.ts";
 import type { RewindView } from "../ui/rewindask.ts";
+import type { DrawView, TimeLeft } from "../ui/tournament.ts";
+import { timeLeftOf } from "../ui/tournament.ts";
 import type { GameHistory, GameTransport, LogNotice, RewindKind } from "../ui/transport.ts";
-import type { HostMessage, PeerChannel, SyncMsg, WireDrop } from "./protocol.ts";
+import type { HostMessage, PeerChannel, SyncMsg, WireDraw, WireDrop } from "./protocol.ts";
 import { PROTOCOL_VERSION } from "./protocol.ts";
 
 export class PeerTransport implements GameTransport {
@@ -143,6 +145,16 @@ export class PeerTransport implements GameTransport {
     return Math.max(0, this.passLeftMs - (Date.now() - this.passHeardAt));
   }
 
+  /** The host's time limit, as `passIn` is told (§9.4.4): what was left
+   *  when the sync was built, counted down from its arrival while it runs. */
+  private timeHeard: TimeLeft | null = null;
+
+  timeLeft(): TimeLeft | null {
+    if (!this.timeHeard) return null;
+    const { ms, running } = this.timeHeard;
+    return { ms: running ? Math.max(0, ms - (Date.now() - this.passHeardAt)) : ms, running };
+  }
+
   /**
    * The host's open request to rewind, as this client was told it, with
    * the deadline moved onto THIS clock (the wire carries the time left,
@@ -174,6 +186,49 @@ export class PeerTransport implements GameTransport {
     if (!this.asked || this.asked.mine !== null || this.spectating) return;
     this.asked = { ...this.asked, mine: accept };
     if (this.channel.open) this.channel.send({ type: "rewindAnswer", id: this.asked.id, accept });
+    this.emit();
+  }
+
+  /** The open draw offer as the last sync said it, its deadline on THIS
+   *  clock, and whether the host says this seat may offer one (§9.4.5). */
+  private drawHeard: WireDraw | null = null;
+  private drawExpiresAt = 0;
+  private drawAnswered: { id: number; accept: boolean } | null = null;
+  private mayOffer = false;
+
+  canOfferDraw(): boolean {
+    return this.mayOffer && !this.spectating;
+  }
+
+  offerDraw(): void {
+    if (this.canOfferDraw() && this.channel.open) this.channel.send({ type: "drawOffer" });
+  }
+
+  drawView(): DrawView | null {
+    const d = this.drawHeard;
+    if (!d) return null;
+    const me = this.spectating ? null : this.seatId;
+    const answered =
+      this.drawAnswered?.id === d.id
+        ? this.drawAnswered.accept
+        : me !== null && d.accepted.includes(me)
+          ? true
+          : null;
+    return {
+      from: this.labels[d.from] ?? d.from,
+      mine: d.from === me,
+      canAnswer: me !== null && d.waiting.includes(me) && answered === null,
+      answered,
+      waiting: d.waiting.length,
+      expiresAt: this.drawExpiresAt,
+    };
+  }
+
+  answerDraw(accept: boolean): void {
+    const view = this.drawView();
+    if (!this.drawHeard || !view?.canAnswer) return;
+    this.drawAnswered = { id: this.drawHeard.id, accept };
+    if (this.channel.open) this.channel.send({ type: "drawAnswer", id: this.drawHeard.id, accept });
     this.emit();
   }
 
@@ -352,6 +407,10 @@ export class PeerTransport implements GameTransport {
         // Stamped with the arrival, not with the send: see `passLeftMs`.
         this.passLeftMs = msg.passIn ?? null;
         this.passHeardAt = Date.now();
+        this.timeHeard = timeLeftOf(msg.timeLeft);
+        this.drawHeard = msg.draw ?? null;
+        if (msg.draw) this.drawExpiresAt = this.passHeardAt + msg.draw.expiresInMs;
+        this.mayOffer = msg.mayOfferDraw === true;
         this.drops = msg.drops ?? [];
         this.decks = cleanDecks(msg.decks);
         this.dropsHeardAt = this.passHeardAt;

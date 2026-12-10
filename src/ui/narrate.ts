@@ -572,9 +572,19 @@ export function narrate(ev: GameEvent, state: GameState): LogLine | null {
       return { text: `${ev.seat}'s withdrawal fails: ${ev.why}.`, weight: "major" };
     case "Withdrew":
       return {
-        text: `${ev.seat} withdraws from the game for 1 victory point. Their predator gets nothing.`,
+        text: `${ev.seat} withdraws from the game for ${ev.half ? "½ victory point" : "1 victory point"}. Their predator gets nothing.`,
         weight: "major",
       };
+    case "TimeCalled":
+      return {
+        text:
+          ev.phase === "minion"
+            ? "Time is called. The game ends when the current minion action does."
+            : `Time is called. The game ends at the end of the ${ev.phase} phase.`,
+        weight: "major",
+      };
+    case "DrawAgreed":
+      return { text: "Every Methuselah still in agrees to a draw.", weight: "major" };
     case "CardsRevealed":
       // WHAT was seen is deliberately not named: the log is read by
       // whoever is at the screen, and the look is the actor's alone.
@@ -583,7 +593,10 @@ export function narrate(ev: GameEvent, state: GameState): LogLine | null {
         weight: "normal",
       };
     case "VictoryPointGained":
-      return { text: `${ev.seat} gains a victory point.`, weight: "major" };
+      return {
+        text: ev.half ? `${ev.seat} gains ½ victory point.` : `${ev.seat} gains a victory point.`,
+        weight: "major",
+      };
     case "PoolDebtChanged":
       return {
         text:

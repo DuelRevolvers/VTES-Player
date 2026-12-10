@@ -174,6 +174,18 @@ label.tablekind { display: block; cursor: pointer; }
   padding: 6px 12px; font-size: 13px;
 }
 .rewindask .passclock { margin-left: auto; }
+
+/* A tournament table's time limit, in the header (§9.4.4). */
+.timelimit {
+  color: var(--gold); background: var(--panel2); border: 1px solid var(--line);
+  padding: 1px 7px; border-radius: 3px; font-size: 12px;
+  font-variant-numeric: tabular-nums; white-space: nowrap;
+}
+.timelimit.urgent { color: var(--blood); border-color: var(--blood); }
+.timelimit.paused { opacity: .7; }
+/* The lobby's Tournament rules (§9.4.2). */
+.note.tournament label { display: block; }
+.note.tournament select { margin: 0 6px; }
 .undoing { opacity: .5; text-decoration: line-through; border-left: 2px solid var(--gold); padding-left: 4px; }
 
 .ogroup { display: flex; gap: 8px; align-items: baseline; margin-bottom: 4px; }

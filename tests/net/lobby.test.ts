@@ -542,3 +542,23 @@ describe("sharing deck lists after the game", () => {
     expect(lobby.seats.find((s) => s.name === "Bob")!.share).toBe(true);
   });
 });
+
+describe("tournament rules in the lobby (docs/meialua-ideas-design.md §9.4.2)", () => {
+  it("tells a guest the host's tournament rules and deck check, and Off when off", async () => {
+    const { lobby } = room();
+    const bob = await guest(lobby, "Bob");
+    // The control: an ordinary table says nothing.
+    expect(bob.peer.state?.tournament).toBeNull();
+    expect(bob.peer.state?.legalDecks).toBe(false);
+
+    lobby.update({ ...hostingTable(1), tournament: { timeLimitMs: 7_200_000 }, legalDecks: true });
+    await settle();
+    expect(bob.peer.state?.tournament).toEqual({ timeLimitMs: 7_200_000 });
+    expect(bob.peer.state?.legalDecks).toBe(true);
+
+    lobby.update({ ...hostingTable(1), tournament: { timeLimitMs: null } });
+    await settle();
+    expect(bob.peer.state?.tournament).toEqual({ timeLimitMs: null });
+    expect(bob.peer.state?.legalDecks).toBe(false);
+  });
+});

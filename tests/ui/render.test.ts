@@ -697,6 +697,39 @@ describe("the end-of-game prompt", () => {
     expect(screen({ finished: { ...finished, winner: null } })).toContain("A draw");
   });
 
+  it("under tournament scoring, names the ending, writes ½ VP and adds TP (§9.4.6)", () => {
+    const html = screen({
+      finished: {
+        ...finished,
+        winner: null,
+        standings: [
+          { seat: "Alice", victoryPoints: 1.5, ousted: false },
+          { seat: "Bob", victoryPoints: 0.5, ousted: false },
+        ],
+        tournament: { ending: "time", points: { Alice: 60, Bob: 48 } },
+      },
+    });
+    expect(html).toContain("Time ran out. No game win");
+    expect(html).toContain("1½ VP");
+    expect(html).toContain(">TP</th>");
+    expect(html).toContain("<td>48</td>");
+    // Never "A draw": that is the engine's cap, not a time-out.
+    expect(html).not.toContain("A draw<");
+  });
+
+  it("has no TP column where VEKN doesn't score the table size", () => {
+    const html = screen({
+      finished: { ...finished, tournament: { ending: "draw", points: null } },
+    });
+    expect(html).toContain("A draw by agreement. Alice wins");
+    expect(html).not.toContain(">TP</th>");
+  });
+
+  it("without tournament scoring, keeps the plain heading and no TP", () => {
+    expect(screen({ finished })).toContain("<h2>Alice wins</h2>");
+    expect(screen({ finished })).not.toContain(">TP</th>");
+  });
+
   it("is absent while the game is running", () => {
     expect(screen()).not.toContain('id="over-save"');
     expect(screen()).not.toContain('id="over-image"');

@@ -414,6 +414,9 @@ export class LobbyHost {
       canStart: build.setup !== null,
       // Nobody joins an Any card table by surprise (hand-play-design §3).
       ...(this.table.handPlay ? { handPlay: true } : {}),
+      // Nor a tournament table (docs/meialua-ideas-design.md §9.4.2).
+      ...(this.table.tournament ? { tournament: { timeLimitMs: this.table.tournament.timeLimitMs } } : {}),
+      ...(this.table.legalDecks ? { legalDecks: true } : {}),
     };
   }
 
@@ -621,6 +624,8 @@ export class LobbyPeer {
         problems: msg.problems,
         canStart: msg.canStart,
         handPlay: msg.handPlay === true,
+        tournament: tournamentOf(msg.tournament),
+        legalDecks: msg.legalDecks === true,
       };
       this.emit();
     } else if (msg.type === "chatLine") {
@@ -655,4 +660,16 @@ export interface LobbyState {
   canStart: boolean;
   /** The host's table is an Any card table. */
   handPlay: boolean;
+  /** The host's tournament rules (§9.4.2), or null for Off. */
+  tournament: { timeLimitMs: number | null } | null;
+  /** The host's table takes tournament-legal decks only. */
+  legalDecks: boolean;
+}
+
+/** Wire data, checked: a time limit is a positive number or null. */
+function tournamentOf(raw: unknown): { timeLimitMs: number | null } | null {
+  if (typeof raw !== "object" || raw === null) return null;
+  const ms = (raw as { timeLimitMs?: unknown }).timeLimitMs;
+  if (ms === null) return { timeLimitMs: null };
+  return typeof ms === "number" && Number.isFinite(ms) && ms > 0 ? { timeLimitMs: ms } : null;
 }
