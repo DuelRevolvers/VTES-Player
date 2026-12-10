@@ -5372,6 +5372,26 @@ export interface HandCardDef {
     counters?: number;
     /** "…, locked." */
     locked?: true;
+    /** A political action that puts itself in play when its referendum
+     *  passes (0.12.61), through the built `refPutInPlay` (on the calling
+     *  vampire with `onActor`, else into the caller's region) or, with
+     *  `chosen`, the built `refAttachToChosen` on the vampire the terms
+     *  name. */
+    chosen?: { sect?: Sect; clan?: string; ready?: true };
+    /** "…to represent the unique Sabbat title of Archbishop of <city>"
+     *  (Crusade), "…Camarilla title of Prince of <city>" (Praxis Seizure):
+     *  the built `grantsTitle` and `grantsTitleCity`. */
+    title?: { title: "prince" | "archbishop"; city: string };
+    /** "If this vampire is <clan>, they unlock during your next discard
+     *  phase": the built `unlockBearerAtNextDiscardIfClan`. */
+    unlockIfClan?: string;
+    /** "…and if this vampire is not <clan>, lock all <clan>. In this
+     *  referendum, each ready <clan> gets +1 vote" (Praxis Seizure: Venice):
+     *  the built `lockAllOfClanUnlessBearer` and `voteBonusClan`. */
+    clanRider?: string;
+    /** "<Who> may call a referendum to burn this card as a +1 stealth
+     *  political action": the built `vulnerableTo`. */
+    burnable?: { sect?: Sect; titled?: true };
   };
   text: string;
   /** The card's KRCG scan, for the screen only: a hand card has no

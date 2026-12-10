@@ -2202,6 +2202,8 @@ Each through a static a built card already uses:
 | 0.12.56 | Masters that stay in play (built, below) |
 | 0.12.57 | Events (built, below) |
 | 0.12.59 | Action cards that put themselves in play (built, below) |
+| 0.12.61 | Political actions that put themselves in play (built, below) |
+| next | Action modifiers, reactions and combat cards that stay in play |
 
 #### BUILT 0.12.55: equipment and retainers
 
@@ -2421,8 +2423,8 @@ Of the 274 cards step 3 refused as staying in play, 14 are dealt now
 (Ablative Skin, Black Metamorphosis, Clotho's Gift, Concert Tour,
 Ecstatic Agony, Emergency Powers, Enforcer, Marked Territory, SchreckNET,
 Shadow of the Beast, Tattoo Signal, Well-Marked, Zillah's Tears, Zip
-Line). Political actions (36, the Crusades among them), reactions,
-action modifiers and combat cards that stay in play still wait.
+Line). Political actions (built 0.12.61, below), reactions, action
+modifiers and combat cards that stay in play still waited.
 
 **Defects found.** Reading the 30 cards the reader first dealt found 16
 it couldn't honour. One was in the new reader itself: a one-shot line put
@@ -2457,6 +2459,76 @@ Dealt totals, after the merge with `main` (0.12.58, where Bundle C waves
 - Equipment and retainers: 23 of 120.
 - Masters and events in play: 24.
 - Self-placing actions: 14.
+
+#### BUILT 0.12.61: political actions that put themselves in play
+
+Of the 34 unbuilt political actions that stay in play, 8 are dealt: seven
+Crusades (Amsterdam, Barcelona, Brussels, Dublin, Geneva, London,
+Washington, D.C.) and Praxis Seizure: Venice. Each is the shape of a built
+factory with a clan rider that names a clan the pool doesn't have yet. At
+an Any card table any vampire can be dealt, so the rider can matter.
+
+**What the engine plays.** A Political Action card whose referendum puts
+it in play is read by `readPoliticalPlacing` and compiled through the
+built political path:
+
+- The referendum, with the card held aside until it resolves
+  (`holdsCardForReferendum`). On a fail it goes to the ash heap.
+- Where it goes on a pass. "Put this card on the acting vampire" or "this
+  card is put in play" is the built `refPutInPlay`. "Put this card on the
+  chosen vampire", with a "Choose a [ready] [sect] vampire" or "Choose any
+  <clan>" sentence, is the built `refAttachToChosen`, which answers to the
+  caller (p. 16).
+- A Crusade or a Praxis Seizure compiles to the built factory's spec, and
+  a test compares the two. The title and its city, which the engine
+  contests (p. 39), and "unique" (p. 17). "If this vampire is <clan>, they
+  unlock during your next discard phase" is the built
+  `unlockBearerAtNextDiscardIfClan`. Istanbul's "lock all <clan>" with
+  "each ready <clan> gets +1 vote" is the built pair
+  `lockAllOfClanUnlessBearer` and `voteBonusClan`. "This could lead to a
+  contested title" is reminder text, as the built Crusades read it.
+- "<Who> may call a referendum to burn this card as a +1 stealth political
+  action" is the built `vulnerableTo`, with its sect or "titled".
+
+**What its player does.** The rest is used by hand from play (`hand:use`):
+from the vampire it went on, or from the caller's region.
+
+**What is refused**, each with the sentence:
+
+- Discipline lines (Fanfare for Elysium places only on its superior line,
+  and the political compiler reads one placement for the card).
+- Any other clause of the referendum itself: other terms ("Choose a
+  Camarilla vampire with capacity 8 or more"), votes in it ("In this
+  referendum, each Gangrel gets an extra vote"), and riders on its result.
+- Any other title, or any other placement ("If Lucita is in play…, put
+  this card on her instead").
+- A card on a chosen vampire with text to use by hand. Its caller controls
+  it (p. 16), but the engine asks a card's abilities of the seat whose
+  minion carries it, so the caller would never be offered `hand:use`. This
+  matches 0.12.56, which refuses a master on a rival's vampire.
+- Sect changes ("each Giovanni can choose to become Camarilla").
+- Every clause a master in play is refused for, and every clause the
+  permanent reader refuses.
+
+**Defects found.** Reading the 12 cards the reader first dealt found 4 it
+couldn't honour. Each is refused now, in every reader that shares the list.
+No card another reader deals changed.
+
+1. **A city with a full stop in it.** "Washington, D.C." ended its
+   sentence at "D.C.", so the title sentence didn't match. The reader takes
+   the city from the card's name and out of the text first.
+2. **A replacement for torpor with no "instead":** "If the attached
+   vampire's blood is reduced to 0 in combat, the attached vampire is
+   burned" (Anathema).
+3. **A rule every Methuselah keeps:** "Each Methuselah must burn 2 pool",
+   "can choose to skip his or her entire turn" (First Tradition: The
+   Masquerade).
+4. **A toll on another Methuselah's blocker:** "the blocking vampire burns
+   1 blood" (Hierophant).
+
+Dealt totals: one-shot library cards 220, vampires 1,181, equipment and
+retainers 23 of 120, masters and events in play 24, self-placing actions
+14, political actions in play 8.
 
 ### The play count
 

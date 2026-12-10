@@ -309,6 +309,52 @@ function placementOf(def: HandCardDef): EffectPrimitive[] {
   ];
 }
 
+type Stays = NonNullable<HandCardDef["staysInPlay"]>;
+
+/**
+ * Where a political action that stays in play goes when its referendum
+ * passes (step 6, 0.12.61): on the vampire the terms name (the built
+ * `refAttachToChosen`), or through the built `refPutInPlay` on the calling
+ * vampire or into the caller's region, with a Crusade's or a Praxis
+ * Seizure's title and city as the built factories grant them. The one
+ * referendum primitive, so the political compiler reads it as `effects[0]`.
+ */
+function politicalPlacement(s: Stays): EffectPrimitive {
+  if (s.chosen) return { kind: "refAttachToChosen", who: { ...s.chosen } };
+  return {
+    kind: "refPutInPlay",
+    ...(s.onActor ? { onActor: true } : {}),
+    ...(s.title ? { grantsTitle: s.title.title, grantsTitleCity: s.title.city } : {}),
+    ...(s.clanRider !== undefined ? { lockAllOfClanUnlessBearer: s.clanRider } : {}),
+  };
+}
+
+/** The entry a political action leaves in play, as the built Crusade and
+ *  Praxis Seizure factories write it: the title's tag, the unlock rider,
+ *  and "<who> may call a referendum to burn this card" (`vulnerableTo`). */
+function politicalPermanent(s: Stays): NonNullable<CardSpec["permanent"]> {
+  const named = s.title ? s.title.title[0]!.toUpperCase() + s.title.title.slice(1) : "";
+  return {
+    where: s.onActor || s.chosen ? "bearer" : "seat",
+    statics: {},
+    tags: s.title ? [`${named} of ${s.title.city}`] : [],
+    ...(s.unlockIfClan !== undefined ? { unlockBearerAtNextDiscardIfClan: s.unlockIfClan } : {}),
+    ...(s.burnable
+      ? {
+          vulnerableTo: {
+            who: {
+              kind: "vampire" as const,
+              ...(s.burnable.sect ? { sect: s.burnable.sect } : {}),
+              ...(s.burnable.titled ? { titled: true } : {}),
+            },
+            stealth: 1,
+            via: "politicalAction" as const,
+          },
+        }
+      : {}),
+  };
+}
+
 export function handSpecFor(def: HandCardDef): CardSpec {
   const cardType = cardTypeOf(def);
   // Two modes at one level ("[aus] … [dom] …") need a variant to tell them
@@ -329,8 +375,15 @@ export function handSpecFor(def: HandCardDef): CardSpec {
   // path puts it in its controller's region or on the vampire chosen.
   const stays = cardType === "master" || cardType === "event" ? def.staysInPlay : undefined;
   const permanent = cardType === "equipment" || cardType === "retainer" || stays !== undefined;
+  // A political action that stays in play (0.12.61): its referendum's one
+  // effect is where the card goes; the rest is used by hand from play.
+  const polStays = cardType === "politicalAction" ? def.staysInPlay : undefined;
   for (const m of def.modes) {
     const discs = m.disciplines.join("+") || "any";
+    if (polStays) {
+      modes.push({ level: m.level, discipline: disciplineOf(m.disciplines), effects: [politicalPlacement(polStays)] });
+      continue;
+    }
     if (permanent) {
       modes.push({
         level: m.level,
@@ -462,7 +515,11 @@ export function handSpecFor(def: HandCardDef): CardSpec {
     // Step 6: "Unique" (p. 17), and what the entry is in play. A weapon
     // carries the tags a built weapon's entry does, so every rule that asks
     // "is this a weapon / a gun / melee" sees it.
-    ...((permanent || cardType === "action") && def.unique ? { unique: true } : {}),
+    ...((permanent || cardType === "action" || polStays) && def.unique ? { unique: true } : {}),
+    ...(polStays ? { permanent: politicalPermanent(polStays) } : {}),
+    // "In this referendum, each ready <clan> gets +1 vote" (Praxis Seizure:
+    // Venice), as the built Istanbul carries it.
+    ...(polStays?.clanRider !== undefined ? { referendumRiders: { voteBonusClan: polStays.clanRider } } : {}),
     ...(permanent
       ? {
           permanent: {
@@ -1989,6 +2046,13 @@ export function registryFor(state: GameState, base: HandlerRegistry): HandlerReg
     // minion it went on, or from its player's region.
     if (def.types.length === 1 && def.types[0] === "Action" && def.staysInPlay) {
       addHandUse(h, def.name, def.ability !== undefined, def.action, def.staysInPlay.onActor ? bearerOf : regionOf, false);
+    }
+    // A political action put in play by its referendum (0.12.61): from the
+    // vampire it went on, which answers to the caller (p. 16), or from the
+    // caller's region.
+    if (def.types.length === 1 && def.types[0] === "Political Action" && def.staysInPlay) {
+      const onMinion = def.staysInPlay.onActor === true || def.staysInPlay.chosen !== undefined;
+      addHandUse(h, def.name, def.ability !== undefined, def.action, onMinion ? bearerOf : regionOf, false);
     }
     backfillCentralQueries(h);
     handHandlers.add(h);

@@ -165,6 +165,17 @@ const HAND_DEFS: HandCardDef[] = [
     ability: "Lock this card to move 1 counter from this card to your pool.",
     staysInPlay: { tags: [], counters: 2 },
   }),
+  // 0.12.61: political actions put in play by their referendum, a title on
+  // the caller (contested by city) and a card in the region that any
+  // vampire may call a referendum to burn.
+  def("Fuzz Crusade", ["Political Action"], [{}], {
+    unique: true,
+    staysInPlay: { tags: [], onActor: true, title: { title: "archbishop", city: "Fuzzton" } },
+  }),
+  def("Fuzz Edict", ["Political Action"], [{}], {
+    ability: "Lock this card to move 1 blood from the blood bank to a vampire you control.",
+    staysInPlay: { tags: [], burnable: {} },
+  }),
 ];
 
 /** The type each def stands for, for the coverage check. */
@@ -209,6 +220,8 @@ const KIND: Record<string, string> = {
   "Fuzz Event": "permanent",
   "Fuzz Self Attach": "permanent",
   "Fuzz Self Region": "permanent",
+  "Fuzz Crusade": "permanent",
+  "Fuzz Edict": "permanent",
 };
 
 const BUILT = [
@@ -690,7 +703,9 @@ describe("random-playout fuzzing of an Any card table (seeded)", () => {
     );
     // Step 6 (0.12.55): each permanent went into play, was used from there,
     // and a retainer's life went through `burnRetainerLife`.
-    for (const n of ["Fuzz Gear", "Fuzz Gun", "Fuzz Ghoul", "Fuzz Location", "Fuzz Archetype", "Fuzz Event"]) expect(cov.played.has(n), n).toBe(true);
+    for (const n of ["Fuzz Gear", "Fuzz Gun", "Fuzz Ghoul", "Fuzz Location", "Fuzz Archetype", "Fuzz Event", "Fuzz Crusade", "Fuzz Edict"]) {
+      expect(cov.played.has(n), n).toBe(true);
+    }
     for (const t of ["use", "life"]) expect(cov.tools.get(t) ?? 0, t).toBeGreaterThan(0);
     // §9.5 step 4: a combat card in every step a shape names, and each
     // combat tool used, so the strike and the credits went through their

@@ -18,6 +18,7 @@ import type {
   HandRestriction,
   HandRush,
   HandTiming,
+  Sect,
 } from "../engine/index.ts";
 import { VIRTUE_CODES, type CatalogCard } from "../cards/catalog.ts";
 import { readCryptClause } from "./cardinfo.ts";
@@ -1243,6 +1244,16 @@ const WEAPON_STRIKE_SENTENCE = /\b[Ss]trike:|\b(?:each strike|as a strike)\b/;
 const PERMANENT_REFUSED: ReadonlyArray<[RegExp, string]> = [
   [/\bimmune to\b/i, "an immunity is one the engine would have to apply by itself"],
   [/\binstead\b/i, "a replacement is one the engine would have to apply by itself"],
+  // Found reading the political actions 0.12.61 first dealt. Burned at 0
+  // blood is a replacement for torpor (p. 34) with no "instead" (Anathema);
+  // a rule every Methuselah keeps (First Tradition); a toll on another
+  // Methuselah's blocker (Hierophant).
+  [/\bblood is reduced to 0\b/i, "a replacement for going to torpor is one the engine would have to apply by itself"],
+  [
+    /\b(?:Each|Every|Any|A) Methuselah (?:must|can|may)\b|\bskip (?:his or her|their|your) (?:entire )?turn\b/i,
+    "a rule every Methuselah keeps is one the engine would have to apply by itself",
+  ],
+  [/\bthe blocking (?:vampire|minion|ally) (?:burns|pays|loses)\b/i, "a toll on another Methuselah's blocker is one the engine would have to charge by itself"],
   [
     /\bcosts? [^.]*\b(?:additional|fewer|less|more|twice|[+-]\d+) (?:blood|pool)\b|\bhalf as much\b|\breduce [^.]*\bcost\b/i,
     "a change to what a card costs is one the engine charges by itself",
@@ -1871,6 +1882,221 @@ function readSelfPlacing(card: CatalogCard, reqs: HandRequirements): HandVerdict
   };
 }
 
+/** A referendum's pass, as the political actions that stay in play print
+ *  it: "If this referendum passes / is successful / succeeds, put this
+ *  card …" and "Successful referendum means this card is put …". */
+const REF_PASS = String.raw`(?:If (?:this|the) referendum (?:passes|is successful|succeeds), put this card|Successful referendum means this card is put)`;
+const POL_REGION = new RegExp(String.raw`^${REF_PASS} (?:in|into) play\.$`);
+const POL_ACTOR = new RegExp(String.raw`^${REF_PASS} on (?:the acting (?:vampire|\p{Lu}[\p{L}'-]+)|this vampire)\.$`, "u");
+const POL_CHOSEN = new RegExp(String.raw`^${REF_PASS} on (?:the chosen|that) (?:vampire|\p{Lu}[\p{L}'-]+|anarch)\.$`, "u");
+/** The Crusade and Praxis Seizure shape, the city taken out first (its
+ *  full stops, "Washington, D.C.", would split the sentence). Group 1 the
+ *  sect, 2 the title, 3 and 4 Istanbul's clan rider. */
+const POL_TITLE = new RegExp(
+  String.raw`^(?:If this referendum (?:passes|is successful|succeeds), put this card on the acting vampire|Successful referendum means this card is put on this vampire) to represent the unique (Camarilla|Sabbat) title of (Prince|Archbishop) of @CITY(?:, and if this vampire is not (?:an? )?(\p{Lu}[\p{L} ]*?), lock all (\p{Lu}[\p{L} ]*?))?\.$`,
+  "u",
+);
+/** "This could lead to a contested title": reminder text for p. 39's rule,
+ *  which applies whether or not a printing repeats it (as the built
+ *  Crusades read it). */
+const CONTESTED_REMINDER = /^This could lead to a contested title\.$/;
+const UNLOCK_IF_CLAN = /^If this vampire is (?:an? )?(\p{Lu}[\p{L} ]*?), (?:he or she|they) unlocks? during your next discard phase\.$/u;
+const VOTE_IF_CLAN = /^In this referendum, each ready (\p{Lu}[\p{L} ]*?) gets \+1 vote\.$/u;
+/** "Choose a [ready] [<sect>] vampire.", "Choose any <clan>.": the terms
+ *  the built `refAttachToChosen` offers. Group 1 "ready", 2 the sect, 3 a
+ *  clan. */
+const POL_CHOOSE =
+  /^Choose (?:a|any) (ready )?(?:(Camarilla|Sabbat|Anarch|Independent|Laibon) vampire|vampire|(\p{Lu}[\p{L} ]*?))\.$/u;
+/** "<Who> may call a referendum to burn this card as a +1 stealth
+ *  political action": the built `vulnerableTo`. Group 1 the caller. */
+const POL_BURN =
+  /^((?:Any )?(?:titled |Sabbat |Camarilla |Anarch )?vampires?) (?:may|can) call a referendum to burn this card as a \+1 stealth political action\.$/i;
+/** The card text's clan names the registry spells otherwise (CLAUDE.md,
+ *  "The registry's clan names are not the card's"). */
+const CLAN_ALIASES: Record<string, string> = {
+  Assamite: "Banu Haqim",
+  Assamites: "Banu Haqim",
+  "Follower of Set": "Ministry",
+  "Followers of Set": "Ministry",
+};
+const clanOf = (s: string): string => CLAN_ALIASES[s] ?? s;
+
+/**
+ * A Political Action card that puts itself in play when its referendum
+ * passes (step 6, 0.12.61). The engine plays its outside through the built
+ * political path: the referendum, the card held aside until it resolves,
+ * and where it goes on a pass: on the calling vampire or into the caller's
+ * region (`refPutInPlay`), or on the vampire the terms name
+ * (`refAttachToChosen`). A Crusade or a Praxis Seizure is the built
+ * factories' shape exactly: the title and its city, which the engine
+ * contests (p. 39), and its clan rider. "<Who> may call a referendum to
+ * burn this card" is the built `vulnerableTo`. The rest is used by hand
+ * from play (`hand:use`). Refused, with the sentence: Discipline lines,
+ * any other clause of the referendum itself, any other placement or title,
+ * and every clause a master in play is refused for.
+ */
+function readPoliticalPlacing(card: CatalogCard, reqs: HandRequirements): HandVerdict {
+  if (card.disciplines.length > 0 || /^\s*\[[a-zA-Z]{3}\]/m.test(card.text)) {
+    return { refused: "a political action with Discipline lines that stays in play can't be played by hand yet" };
+  }
+  if (/\bbecomes? (?:Sabbat|Camarilla|Anarch|Independent|Laibon)\b|\bchoose to become\b/.test(card.text)) {
+    return { refused: "sect changes are out of scope" };
+  }
+  // The city a Crusade or a Praxis Seizure names, out of the text first.
+  const cityName = /^(?:Crusade|Praxis Seizure): (.+)$/.exec(card.name)?.[1];
+  // A city ending in a full stop ("Washington, D.C.") ends its sentence
+  // with that stop too, so the placeholder keeps it.
+  const text =
+    cityName === undefined ? card.text : card.text.split(cityName).join(cityName.endsWith(".") ? "@CITY." : "@CITY");
+
+  let unique = false;
+  let placement: "region" | "actor" | "chosen" | undefined;
+  let chosen: NonNullable<HandCardDef["staysInPlay"]>["chosen"];
+  let title: NonNullable<HandCardDef["staysInPlay"]>["title"];
+  let unlockIfClan: string | undefined;
+  let clanRider: string | undefined;
+  let voteClan: string | undefined;
+  let burnable: NonNullable<HandCardDef["staysInPlay"]>["burnable"];
+  const kept: string[] = [];
+  const place = (p: typeof placement): boolean => {
+    if (placement !== undefined) return false;
+    placement = p;
+    return true;
+  };
+  for (const line of text.split("\n")) {
+    for (const s of sentencesOf(line)) {
+      if (s === "Title." || s === "Unique." || /^Requires\b/.test(s) || CONTESTED_REMINDER.test(s)) {
+        if (s === "Unique.") unique = true;
+        continue;
+      }
+      const t = POL_TITLE.exec(s);
+      if (t) {
+        const sect = t[1]!;
+        const kind = t[2]!.toLowerCase() as "prince" | "archbishop";
+        // The two built factories, by name: a prince of the Camarilla, an
+        // archbishop of the Sabbat.
+        const shape = card.name.startsWith("Crusade: ") ? "archbishop" : "prince";
+        if (cityName === undefined || kind !== shape || (kind === "prince") !== (sect === "Camarilla")) {
+          return { refused: `a title only the built Crusade and Praxis Seizure shapes grant by hand: "${s.replace("@CITY", cityName ?? "")}"` };
+        }
+        if (t[3] !== undefined && t[3] !== t[4]) {
+          return { refused: `a clan rider that names two clans can't be read: "${s.replace("@CITY", cityName)}"` };
+        }
+        if (!place("actor")) return { refused: "a card that goes to two places can't be played by hand yet" };
+        title = { title: kind, city: cityName };
+        if (t[3] !== undefined) clanRider = clanOf(t[3]);
+        continue;
+      }
+      const u = UNLOCK_IF_CLAN.exec(s);
+      if (u) {
+        unlockIfClan = clanOf(u[1]!);
+        continue;
+      }
+      const v = VOTE_IF_CLAN.exec(s);
+      if (v) {
+        voteClan = clanOf(v[1]!);
+        continue;
+      }
+      const c = POL_CHOOSE.exec(s);
+      if (c) {
+        chosen = {
+          ...(c[1] ? { ready: true as const } : {}),
+          ...(c[2] ? { sect: c[2].toLowerCase() as Sect } : {}),
+          ...(c[3] ? { clan: clanOf(c[3]) } : {}),
+        };
+        continue;
+      }
+      const b = POL_BURN.exec(s);
+      if (b) {
+        const who = b[1]!.toLowerCase();
+        const sect = /\b(sabbat|camarilla|anarch)\b/.exec(who)?.[1] as Sect | undefined;
+        burnable = { ...(sect ? { sect } : {}), ...(/\btitled\b/.test(who) ? { titled: true as const } : {}) };
+        continue;
+      }
+      const p = POL_REGION.test(s) ? "region" : POL_ACTOR.test(s) ? "actor" : POL_CHOSEN.test(s) ? "chosen" : undefined;
+      if (p) {
+        if (!place(p)) return { refused: "a card that goes to two places can't be played by hand yet" };
+        continue;
+      }
+      if (/\bto represent\b/.test(s)) {
+        return { refused: `a title only the built Crusade and Praxis Seizure shapes grant by hand: "${s}"` };
+      }
+      // A clause of the referendum itself: its terms, its votes, its
+      // result. The window opens on a pass only, and the engine places the
+      // card there, so nothing else of the referendum is applied.
+      if (/^Choose\b|\b(?:this|the) referendum\b|\bSuccessful referendum\b|\bvotes? or ballots?\b.*\bthis referendum\b/i.test(s)) {
+        return { refused: `a clause of the referendum itself can't be played by hand on a card that stays in play yet: "${s}"` };
+      }
+      if (PLACE_OTHER.test(s)) return { refused: `a card placed this way can't be played by hand yet: "${s}"` };
+      kept.push(s);
+    }
+  }
+  if (placement === undefined) return { refused: "cards that stay in play can't be played by hand yet" };
+  if ((placement === "chosen") !== (chosen !== undefined)) {
+    return { refused: "a card put on a chosen vampire needs its terms to name one, which can't be read here" };
+  }
+  // Istanbul's two halves name one clan, as the built rider keeps them.
+  if (voteClan !== undefined && voteClan !== clanRider) {
+    return { refused: "a vote rider with no lock beside it can't be read" };
+  }
+  if (unlockIfClan !== undefined && title === undefined) {
+    return { refused: "an unlock rider on a card that isn't a title can't be read" };
+  }
+
+  const read = readExclusive(kept.join(" ").replace(/\s+/g, " ").trim(), card.name);
+  if ("refused" in read) return read;
+  if (read.exclusive !== undefined) return { refused: "a limit no built rule enforces on a political action in play" };
+  const onMinion = placement !== "region";
+  for (const [re, why, where] of MASTER_REFUSED) {
+    if (where === "seat" && onMinion) continue;
+    const hit = re.exec(read.ability);
+    if (hit) return { refused: `${why}: "${hit[0].trim()}"` };
+  }
+  for (const s of sentencesOf(read.ability)) {
+    const each = EACH_GETS.exec(s);
+    if (each && !/\byou control\b/i.test(each[1]!)) {
+      return { refused: `an effect on minions its player doesn't control can't be played by hand yet: "${s}"` };
+    }
+  }
+  const scanned = scanAbility(card, read.ability, false, onMinion);
+  if ("refused" in scanned) return scanned;
+  const { action } = scanned;
+  const ability = read.ability;
+  // On another Methuselah's vampire, the card is its caller's (p. 16), but
+  // the engine asks a card's abilities of the seat whose minion carries it,
+  // so its caller would never be offered `hand:use` (as 0.12.56 refuses a
+  // master on a rival's vampire). Only a card with nothing to use goes there.
+  if (placement === "chosen" && (ability !== "" || action)) {
+    return { refused: "a card put on a vampire another Methuselah may control can't be used by hand from there yet" };
+  }
+  return {
+    def: {
+      name: card.name,
+      types: [...card.types],
+      poolCost: card.poolCost ?? 0,
+      bloodCost: card.bloodCost ?? 0,
+      modes: [{ level: "basic", disciplines: [], directed: false, bleed: false }],
+      ...reqs,
+      // "The UNIQUE … title" is a claim on the card too (p. 17), as the
+      // built factories set it.
+      ...(unique || title ? { unique: true as const } : {}),
+      ...(ability !== "" ? { ability } : {}),
+      ...(action ? { action } : {}),
+      staysInPlay: {
+        tags: [],
+        ...(placement === "actor" ? { onActor: true as const } : {}),
+        ...(chosen ? { chosen } : {}),
+        ...(title ? { title } : {}),
+        ...(unlockIfClan !== undefined ? { unlockIfClan } : {}),
+        ...(clanRider !== undefined ? { clanRider } : {}),
+        ...(burnable ? { burnable } : {}),
+      },
+      text: card.text,
+      ...(card.image ? { image: card.image } : {}),
+    },
+  };
+}
+
 export function handCardDef(card: CatalogCard): HandVerdict {
   if (card.kind !== "library") {
     return { refused: "a vampire is read by handVampireDef" };
@@ -1918,9 +2144,11 @@ export function handCardDef(card: CatalogCard): HandVerdict {
     }
   }
   // Step 6 (0.12.58): an action card that puts itself in play is read by
-  // `readSelfPlacing` below; every other type still waits.
+  // `readSelfPlacing` below, and a political action (0.12.61) by
+  // `readPoliticalPlacing`; every other type still waits.
   const selfPlacing = !permanent && masterKinds === null && STAYS_IN_PLAY.some((re) => re.test(text));
-  if (selfPlacing && !(types.length === 1 && types[0] === "Action")) {
+  const political = types.length === 1 && types[0] === "Political Action";
+  if (selfPlacing && !(types.length === 1 && types[0] === "Action") && !political) {
     return { refused: "cards that stay in play can't be played by hand yet" };
   }
   if (card.rawCost !== null && /X/.test(card.rawCost)) {
@@ -2011,7 +2239,9 @@ export function handCardDef(card: CatalogCard): HandVerdict {
     const read = permanent
       ? readPermanent
       : selfPlacing
-        ? readSelfPlacing
+        ? political
+          ? readPoliticalPlacing
+          : readSelfPlacing
         : (c: CatalogCard, r: HandRequirements) => readMaster(c, r, masterKinds!);
     return read(card, {
       requiresClans: [...card.requiresClans],

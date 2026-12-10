@@ -131,10 +131,12 @@ describe("handCardDef", () => {
       const v = handCardDef(card(name));
       return "refused" in v ? v.refused : "ADMITTED";
     };
-    // "Successful referendum means this card is put on the chosen vampire."
-    expect(why("Anathema")).toBe("cards that stay in play can't be played by hand yet");
-    // "…put this card into play" on a political action.
-    expect(why("Fanfare for Elysium")).toBe("cards that stay in play can't be played by hand yet");
+    // Since 0.12.61 a political action is read by `readPoliticalPlacing`
+    // (Anathema and Fanfare for Elysium are refused there, each with its
+    // sentence: tests/cards/hand-play-political-placing.test.ts). A
+    // reaction and a combat card that stay in play still wait.
+    expect(why("Aversion")).toBe("cards that stay in play can't be played by hand yet");
+    expect(why("Putrefaction")).toBe("cards that stay in play can't be played by hand yet");
     // The master header names the kind. Since 0.12.56 a location is read
     // by `readMaster` (Tower of London is dealt), so what still waits is a
     // kind with rules of its own, or a placement the engine doesn't make.
