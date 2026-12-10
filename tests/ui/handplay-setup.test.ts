@@ -133,9 +133,11 @@ describe("handCardDef", () => {
     };
     // Since 0.12.61 a political action is read by `readPoliticalPlacing`
     // (Anathema and Fanfare for Elysium are refused there, each with its
-    // sentence: tests/cards/hand-play-political-placing.test.ts). A
-    // reaction and a combat card that stay in play still wait.
-    expect(why("Aversion")).toBe("cards that stay in play can't be played by hand yet");
+    // sentence: tests/cards/hand-play-political-placing.test.ts), and since
+    // 0.12.65 a reaction by `readModifierPlacing`, each refusal with its
+    // sentence (tests/cards/hand-play-modifier-placing.test.ts). A combat
+    // card that stays in play still waits.
+    expect(why("Aversion")).toMatch(/^a reaction put on the acting minion, another Methuselah's, .*"Put this card on the acting minion\."/);
     expect(why("Putrefaction")).toBe("cards that stay in play can't be played by hand yet");
     // The master header names the kind. Since 0.12.56 a location is read
     // by `readMaster` (Tower of London is dealt), so what still waits is a

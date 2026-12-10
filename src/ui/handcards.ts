@@ -2120,6 +2120,15 @@ function readPoliticalPlacing(card: CatalogCard, reqs: HandRequirements): HandVe
  *  "this acting" name the same vampire. Group 1 is what the line does
  *  before it, applied from the hand window as the card resolves. */
 const MOD_PLACE = /^(?:(.*?),? and )?[Pp]ut this card on (?:this|the acting|this acting) (?:vampire|minion)\.$/;
+/** The same on a reaction (0.12.65): the minion playing it is the
+ *  reacting one, "this" or "this reacting" vampire. */
+const REACT_PLACE = /^(?:(.*?),? and )?[Pp]ut this card on (?:this|this reacting) (?:vampire|minion)\.$/;
+/** "Put this card on the acting minion" on a reaction: on another
+ *  Methuselah's minion (p. 12), the card still answering to its player
+ *  (p. 16). What it prints binds that minion. "That vampire", on a
+ *  reaction, is the acting one too: the one this vampire blocked (Cardinal
+ *  Sin: Failure of Mission) or the one hunting (Immaculate Vitae). */
+const REACT_ON_ACTOR = /\b[Pp]ut this card on (?:the acting|that acting|that) (?:vampire|minion)\b/;
 /** "As above" / "As [thn] above", opening a line. */
 const LINE_AS_ABOVE = /^As ((?:\[[a-zA-Z]{3}\])*)\s*above(?:[,.]\s*|$)/i;
 
@@ -2136,8 +2145,18 @@ const LINE_AS_ABOVE = /^As ((?:\[[a-zA-Z]{3}\])*)\s*above(?:[,.]\s*|$)/i;
  * minion. Refused, with the sentence: any other placement (its player's
  * region, another minion, a card), a repeated line whose card in play
  * would differ by version, and every clause a card in play is refused for.
+ *
+ * A Reaction that stays in play (0.12.65) is read the same way: "…and put
+ * this card on this vampire" puts it on the reacting vampire, the minion
+ * that played it. Refused besides, with the sentence: a reaction put on the
+ * acting minion, which is another Methuselah's (p. 12), and one given to
+ * another Methuselah: what either prints binds a minion or a player its
+ * own player doesn't control, which no built rule applies from hand text.
  */
-function readModifierPlacing(card: CatalogCard): HandVerdict {
+function readModifierPlacing(card: CatalogCard, type: "Action Modifier" | "Reaction"): HandVerdict {
+  const reaction = type === "Reaction";
+  const PLACE = reaction ? REACT_PLACE : MOD_PLACE;
+  const what = reaction ? "a reaction" : "an action modifier";
   const lines = card.text.split("\n");
   /** Per line: whether it places the card, its window text, its in-play
    *  text. A line with no icons is the whole card's. */
@@ -2164,7 +2183,10 @@ function readModifierPlacing(card: CatalogCard): HandVerdict {
         );
       if (prev?.places) {
         const added = body.slice(asAbove[0].length).trim();
-        if (added !== "" && !/\bthis action\.$/.test(added) && !MOD_PLACE.test(added)) {
+        // "…this action." and "…during the resulting combat if this vampire
+        // blocks." (Eyes of the Beast) are the window's, not the card's.
+        const windowOnly = /\b(?:this action|the resulting combat(?: if this (?:vampire|minion) blocks)?)\.$/;
+        if (added !== "" && !windowOnly.test(added) && !PLACE.test(added)) {
           return { refused: `a card in play that differs by version can't be played by hand yet: "${body}"` };
         }
         places = true;
@@ -2176,15 +2198,21 @@ function readModifierPlacing(card: CatalogCard): HandVerdict {
         inPlay.push(s);
         continue;
       }
-      const p = MOD_PLACE.exec(s);
+      const p = PLACE.exec(s);
       if (p) {
         placed = true;
         places = true;
         if (p[1] !== undefined && p[1].trim() !== "") window.push(`${p[1].trim()}.`);
         continue;
       }
+      if (reaction && REACT_ON_ACTOR.test(s)) {
+        return { refused: `a reaction put on the acting minion, another Methuselah's, can't be played by hand yet: "${s}"` };
+      }
+      if (/\bgive this card to\b|\bin play under the control of\b/i.test(s)) {
+        return { refused: `a card given to another Methuselah can't be played by hand yet: "${s}"` };
+      }
       if (/^Put this card (?:in|into) play\b/i.test(s)) {
-        return { refused: `no built rule puts an action modifier in its player's region yet: "${s}"` };
+        return { refused: `no built rule puts ${what} in its player's region yet: "${s}"` };
       }
       if (STAYS_IN_PLAY.some((re) => re.test(s)) || PLACE_OTHER.test(s)) {
         return { refused: `a card placed this way can't be played by hand yet: "${s}"` };
@@ -2230,7 +2258,7 @@ function readModifierPlacing(card: CatalogCard): HandVerdict {
   // `afterResolutionAttach` obeys the built `exclusiveKey`, which the
   // modifier's enumerator reads off its tags: its own name only.
   if (ex.exclusive !== undefined && ex.exclusive !== card.name) {
-    return { refused: "a limit no built rule enforces on an action modifier in play" };
+    return { refused: `a limit no built rule enforces on ${what} in play` };
   }
   const ability = ex.ability;
   for (const [re, why, where] of MASTER_REFUSED) {
@@ -2310,9 +2338,12 @@ export function handCardDef(card: CatalogCard): HandVerdict {
   // `readSelfPlacing` below, and a political action (0.12.61) by
   // `readPoliticalPlacing`; every other type still waits.
   const selfPlacing = !permanent && masterKinds === null && STAYS_IN_PLAY.some((re) => re.test(text));
-  // An action modifier (0.12.64) by `readModifierPlacing`, which reads the
-  // modifier itself through this function, the placement taken out.
-  if (selfPlacing && types.length === 1 && types[0] === "Action Modifier") return readModifierPlacing(card);
+  // An action modifier (0.12.64) or a reaction (0.12.65) by
+  // `readModifierPlacing`, which reads the card itself through this
+  // function, the placement taken out.
+  if (selfPlacing && types.length === 1 && (types[0] === "Action Modifier" || types[0] === "Reaction")) {
+    return readModifierPlacing(card, types[0]);
+  }
   const political = types.length === 1 && types[0] === "Political Action";
   if (selfPlacing && !(types.length === 1 && types[0] === "Action") && !political) {
     return { refused: "cards that stay in play can't be played by hand yet" };

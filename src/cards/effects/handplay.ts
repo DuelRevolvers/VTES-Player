@@ -380,8 +380,9 @@ export function handSpecFor(def: HandCardDef): CardSpec {
   const polStays = cardType === "politicalAction" ? def.staysInPlay : undefined;
   // An action modifier that stays in play (0.12.64): a line that places it
   // goes on the minion that played it as it resolves, through the built
-  // `afterResolutionAttach`, after its hand window opens.
-  const modStays = cardType === "actionModifier" ? def.staysInPlay : undefined;
+  // `afterResolutionAttach`, after its hand window opens. A reaction
+  // (0.12.65) the same: the minion that played it is the reacting one.
+  const modStays = cardType === "actionModifier" || cardType === "reaction" ? def.staysInPlay : undefined;
   for (const m of def.modes) {
     const discs = m.disciplines.join("+") || "any";
     if (polStays) {
@@ -2065,9 +2066,9 @@ export function registryFor(state: GameState, base: HandlerRegistry): HandlerReg
       const onMinion = def.staysInPlay.onActor === true || def.staysInPlay.chosen !== undefined;
       addHandUse(h, def.name, def.ability !== undefined, def.action, onMinion ? bearerOf : regionOf, false);
     }
-    // An action modifier that put itself on the minion that played it
-    // (0.12.64): from that minion.
-    if (def.types.length === 1 && def.types[0] === "Action Modifier" && def.staysInPlay) {
+    // An action modifier (0.12.64) or a reaction (0.12.65) that put itself
+    // on the minion that played it: from that minion.
+    if (def.types.length === 1 && (def.types[0] === "Action Modifier" || def.types[0] === "Reaction") && def.staysInPlay) {
       addHandUse(h, def.name, def.ability !== undefined, def.action, bearerOf, false);
     }
     backfillCentralQueries(h);

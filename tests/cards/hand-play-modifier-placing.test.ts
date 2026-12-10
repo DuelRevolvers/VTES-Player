@@ -1,6 +1,7 @@
 /**
- * Any card tables, step 6: action modifiers that stay in play, by hand
- * (docs/hand-play-design.md §9.8, built 0.12.64).
+ * Any card tables, step 6: action modifiers (built 0.12.64) and reactions
+ * (built 0.12.65) that stay in play, by hand (docs/hand-play-design.md §9.8).
+ * A reaction's "this vampire" is the reacting one, the minion that played it.
  *
  * The engine plays the card's OUTSIDE: the modifier itself, read as a
  * one-shot one is, and, on a line that places it, the built
@@ -29,6 +30,7 @@ const card = (name: string): CatalogCard => {
 };
 /** A catalogue card with its text replaced: a shape no printed card has. */
 const reworded = (text: string): CatalogCard => ({ ...card("Under My Skin"), text });
+const rewordedReaction = (text: string): CatalogCard => ({ ...card("Aversion"), text });
 
 function def(name: string, modes: Array<Partial<HandMode>>, extra: Partial<HandCardDef> = {}): HandCardDef {
   return {
@@ -48,7 +50,13 @@ function def(name: string, modes: Array<Partial<HandMode>>, extra: Partial<HandC
 
 const SKIN = "Hand Skin";
 const COG = "Hand Cog";
+const VEIL = "Hand Veil";
 const DEFS: HandCardDef[] = [
+  def(VEIL, [{ disciplines: ["dom"] }], {
+    types: ["Reaction"],
+    ability: "This vampire may burn this card to get +1 intercept.",
+    staysInPlay: { tags: [], onActor: true },
+  }),
   def(SKIN, [{ disciplines: ["dom"], oneShot: true }, { level: "superior", disciplines: ["dom"] }], {
     ability: "During any action after this one, this vampire can burn this card to get +1 stealth.",
     staysInPlay: { tags: [], onActor: true },
@@ -272,5 +280,88 @@ describe("on the minion that played it (the built afterResolutionAttach)", () =>
     const dp = passUntil(fresh, (d) => plays(d, COG).length > 0);
     const kept = botOptions(fresh.state, registryFor(fresh.state, testRegistry), dp.options);
     expect(kept.some((o) => o.id.startsWith(`play:${COG}:`))).toBe(false);
+  });
+});
+
+// ---------------------------------------------------------------------------
+// Reactions that stay in play (0.12.65)
+// ---------------------------------------------------------------------------
+
+describe("the reader deals a reaction that stays in play the same way", () => {
+  it("'…and put this card on this vampire' is the reacting vampire, through the same attach", () => {
+    const v = handCardDef(
+      rewordedReaction("[cel] +1 intercept, and put this card on this vampire. This vampire may burn this card to get +1 intercept."),
+    );
+    if (!("def" in v)) throw new Error(v.refused);
+    expect(v.def.types).toEqual(["Reaction"]);
+    expect(v.def.staysInPlay).toEqual({ tags: [], onActor: true });
+    expect(v.def.ability).toBe("This vampire may burn this card to get +1 intercept.");
+    expect(handSpecFor(v.def).modes.map((m) => m.effects.map((e) => e.kind))).toEqual([["handWindow", "afterResolutionAttach"]]);
+  });
+
+  it("NEGATIVE: 'the acting vampire' on a reaction is another Methuselah's minion, not the one playing it", () => {
+    const v = handCardDef(rewordedReaction("[cel] +1 intercept, and put this card on the acting vampire. This vampire gets +1 bleed."));
+    expect("refused" in v && v.refused).toMatch(/^a reaction put on the acting minion, another Methuselah's/);
+  });
+
+  // Every unbuilt reaction that stays in play, re-derived from the text:
+  // none is dealt. Each refusal names its sentence.
+  it.each([
+    ["Aversion", /^a reaction put on the acting minion, another Methuselah's, .*"Put this card on the acting minion\."/],
+    ["Darksight", /^a reaction put on the acting minion, another Methuselah's, .*"As above, and if this vampire blocks, put this card on the acting minion\."/],
+    ["Extortion", /^a reaction put on the acting minion, another Methuselah's/],
+    ["Shattered Mirror", /^a reaction put on the acting minion, another Methuselah's, .*"Put this card on the acting minion, lock this vampire, and end the action\."/],
+    ["Sins of the Cauchemar", /^a reaction put on the acting minion, another Methuselah's, .*"Put this card on the acting vampire\."/],
+    ["Undying Thirst", /^a reaction put on the acting minion, another Methuselah's/],
+    ["Cardinal Sin: Failure of Mission", /^a reaction put on the acting minion, another Methuselah's, .*"Put this card on that vampire\."/],
+    ["Immaculate Vitae", /^a reaction put on the acting minion, another Methuselah's, .*"Put this card on that vampire; that vampire cannot block/],
+    ["Elder Michaelis's Hold", /^a card given to another Methuselah .*"Give this card to the controller of the acting minion/],
+    ["Salt of Thoth", /^a card placed this way .*"Cause an action directed at a location you control to fail and put this card on that location\."/],
+    ["King's Favor", /^a card placed this way .*put this card in play\."/],
+    ["Eyes of the Beast", /^a burn at a set moment or on a condition .*"Burn this card during your discard phase\."/],
+    ["Taking the Skin: Vulture", /^a card in play that differs by version .*"As above, and this vampire gets an optional maneuver each combat\."/],
+  ])("NEGATIVE: %s is refused with its sentence", (name, why) => {
+    const v = handCardDef(card(name));
+    expect("refused" in v && v.refused).toMatch(why);
+  });
+});
+
+describe("a reaction on the vampire that played it", () => {
+  /** Alice bleeds with V1; Bob's W plays the reaction and closes its window. */
+  function react(state: GameState): VtesEngine {
+    state.seats[1]!.hand = [{ id: "b1", name: VEIL }];
+    const engine = engineFor(state);
+    runTrace(engine, [["Alice", "bleed:V1"]]);
+    const dp = passUntil(engine, (d) => plays(d, VEIL).length > 0);
+    expect(dp.seat).toBe("Bob");
+    // NEGATIVE: the acting V1 is never offered a reaction (p. 12).
+    expect(plays(dp, VEIL)).toEqual([`play:${VEIL}:basic:W:b1`]);
+    engine.choose(`play:${VEIL}:basic:W:b1`);
+    const w = passUntil(engine, (d) => d.options.some((o) => o.id === `choice:${VEIL}:b1:hand:done`));
+    engine.choose(w.options.find((o) => o.id === `choice:${VEIL}:b1:hand:done`)!.id);
+    return engine;
+  }
+  const onW = (state: GameState): PermanentInPlay | undefined =>
+    findMinion(state, "W")?.attached.find((p) => p.card.name === VEIL);
+
+  it("goes on the reacting vampire, Bob's W, not on the acting V1, and stays after the action", () => {
+    const state = game([]);
+    const engine = react(state);
+    expect(onW(state)).toBeDefined();
+    expect(onV1(state, VEIL)).toBeUndefined();
+    passUntil(engine, () => !state.frames.some((f) => f.kind === "action"));
+    expect(onW(state)).toBeDefined();
+    expect((state.seats[1]!.ashHeap ?? []).some((c) => c.name === VEIL)).toBe(false);
+  });
+
+  it("is used by hand by Bob, never offered to Alice", () => {
+    const state = game([]);
+    const engine = react(state);
+    const use = `ability:${VEIL}:${onW(state)!.card.id}:hand`;
+    const dp = passUntil(engine, (d) => {
+      if (d.seat !== "Bob") expect(ids(d)).not.toContain(use);
+      return d.seat === "Bob" && ids(d).includes(use);
+    });
+    expect(dp.seat).toBe("Bob");
   });
 });

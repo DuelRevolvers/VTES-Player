@@ -182,6 +182,11 @@ const HAND_DEFS: HandCardDef[] = [
     ability: "During any action after this one, this vampire can burn this card to get +1 stealth.",
     staysInPlay: { tags: [], onActor: true },
   }),
+  // 0.12.65: a reaction that goes on the reacting vampire as it resolves.
+  def("Fuzz Placed Reaction", ["Reaction"], [{}], {
+    ability: "This vampire may burn this card to get +1 intercept.",
+    staysInPlay: { tags: [], onActor: true },
+  }),
 ];
 
 /** The type each def stands for, for the coverage check. */
@@ -229,6 +234,7 @@ const KIND: Record<string, string> = {
   "Fuzz Crusade": "permanent",
   "Fuzz Edict": "permanent",
   "Fuzz Placed Modifier": "permanent",
+  "Fuzz Placed Reaction": "permanent",
 };
 
 const BUILT = [
@@ -720,6 +726,7 @@ describe("random-playout fuzzing of an Any card table (seeded)", () => {
       "Fuzz Crusade",
       "Fuzz Edict",
       "Fuzz Placed Modifier",
+      "Fuzz Placed Reaction",
     ]) {
       expect(cov.played.has(n), n).toBe(true);
     }

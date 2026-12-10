@@ -2204,7 +2204,8 @@ Each through a static a built card already uses:
 | 0.12.59 | Action cards that put themselves in play (built, below) |
 | 0.12.61 | Political actions that put themselves in play (built, below) |
 | 0.12.64 | Action modifiers that stay in play (built, below) |
-| next | Reactions, combat cards, and the kholo titles that stay in play |
+| 0.12.65 | Reactions that stay in play (built, below; none dealt) |
+| next | Combat cards, and the kholo titles that stay in play |
 
 #### BUILT 0.12.55: equipment and retainers
 
@@ -2601,6 +2602,48 @@ every reader that shares it refuses it:
 
 Dealt totals: unbuilt library and crypt cards dealt by hand 1,470 → 1,469
 (Under My Skin in; Banshee Ironwail and Glass Walker Pact out).
+
+#### BUILT 0.12.65: reactions that stay in play
+
+`readModifierPlacing` reads a single-type Reaction that stays in play as
+it reads an action modifier, with one difference: the minion that plays a
+reaction is the reacting one (p. 12), so "…and put this card on this
+vampire" (or "this reacting vampire") puts it there, through the same
+built `afterResolutionAttach`. The card in play is used by hand from that
+vampire, by the player who controls it.
+
+**None of the 13 unbuilt reactions that stay in play is dealt.** Each is
+refused with its sentence:
+
+| Why | Cards |
+|---|---|
+| Put on the acting minion, another Methuselah's ("Put this card on the acting minion", "…on that vampire") | Aversion, Cardinal Sin: Failure of Mission, Darksight, Extortion, Immaculate Vitae, Shattered Mirror, Sins of the Cauchemar, Undying Thirst |
+| Given to another Methuselah ("Give this card to the controller of the acting minion") | Elder Michaelis's Hold |
+| Placed elsewhere (a location; into play after a referendum passes by a margin) | Salt of Thoth, King's Favor |
+| A burn at a set moment ("Burn this card during your discard phase") | Eyes of the Beast |
+| A card in play that differs by version ("As above, and this vampire gets an optional maneuver each combat") | Taking the Skin: Vulture |
+
+**Why the first row is refused, not built.** Every one of the eight
+prints a lasting clause that binds the minion it goes on ("This minion
+gets -1 bleed when bleeding you", "that vampire cannot block this reacting
+vampire", "burns 1 additional blood to unlock", "cannot perform any action
+other than diablerie"). That is a restriction on an opponent, so hand play
+must enforce it through a rule built cards use, or refuse the card (§10).
+The built attach for a reaction on the acting minion (Melange's
+`attachToActorOnBlock`) carries no statics, and no reader turns these
+sentences into the built statics (`cannotBlockControllersMinions` and the
+like) by hand. Each would be a card to build, not to play by hand.
+
+Only two cards go on the reacting vampire itself: Eyes of the Beast and
+Taking the Skin: Vulture, and both are refused above. The reader is
+built, and tested with a made-up reaction, so the next printed reaction
+of the shape is dealt by its text.
+
+Also read here: an "As above" line whose addition is "…during the
+resulting combat if this vampire blocks" is the window's, not the card in
+play's, as "…this action" is.
+
+Dealt totals: unchanged at 1,469.
 
 ### The play count
 

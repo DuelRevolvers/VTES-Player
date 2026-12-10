@@ -5369,8 +5369,9 @@ export interface HandCardDef {
      *  "Put this card on this acting vampire" is the built `attachSelf`;
      *  without it, "Put this card in play" is the built
      *  `putInPlayOnSuccess`, into its player's region. On an action
-     *  modifier (0.12.64), "…and put this card on this vampire" is the
-     *  built `afterResolutionAttach`, on the minion that played it. */
+     *  modifier (0.12.64) or a reaction (0.12.65), "…and put this card on
+     *  this vampire" is the built `afterResolutionAttach`, on the minion
+     *  that played it: the acting one, or the reacting one. */
     onActor?: true;
     /** "…in play with N counters". */
     counters?: number;
