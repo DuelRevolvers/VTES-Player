@@ -57,6 +57,8 @@ import {
   runRewind,
 } from "../ui/rewindask.ts";
 import { seatSeed } from "../ui/settings.ts";
+import type { Ping, PingTarget } from "../ui/ping.ts";
+import { PING_GAP_MS, isPingTarget, pingColor, pingRefusal } from "../ui/ping.ts";
 import type { LocalTransport, RewindKind } from "../ui/transport.ts";
 import { AliasBook } from "./aliases.ts";
 import type {
@@ -67,6 +69,7 @@ import type {
   HostMessage,
   NudgeMsg,
   PeerMessage,
+  PingMsg,
   SyncMsg,
   RewindAnswerMsg,
   WireDrop,
@@ -169,14 +172,20 @@ export class HostSession {
   /** How long a decision is open before the table may nudge. A
    *  constructor option, so the tests need not wait 20 seconds. */
   private readonly nudgeAfterMs: number;
+  /** Ping (docs/meialua-ideas-design.md §6.3): when each seat last
+   *  pinged, on this clock, and who hears about it on the host's screen. */
+  private readonly lastPing = new Map<SeatId, number>();
+  private readonly pingListeners = new Set<(p: Ping) => void>();
+  private readonly pingGapMs: number;
 
   constructor(
     private readonly transport: LocalTransport,
     humanSeats: readonly SeatId[] = [],
-    opts: { rewindAskMs?: number; dropWaitMs?: number; nudgeAfterMs?: number } = {},
+    opts: { rewindAskMs?: number; dropWaitMs?: number; nudgeAfterMs?: number; pingGapMs?: number } = {},
   ) {
     this.rewindAskMs = opts.rewindAskMs ?? REWIND_ASK_MS;
     this.nudgeAfterMs = opts.nudgeAfterMs ?? NUDGE_AFTER_MS;
+    this.pingGapMs = opts.pingGapMs ?? PING_GAP_MS;
     this.trackAsking();
     // Any length a test asks for, but only a lobby choice from a setting.
     this.dropWaitMs =
@@ -391,6 +400,61 @@ export class HostSession {
     else if (msg.type === "rewindAnswer") this.onRewindAnswer(channel, msg);
     else if (msg.type === "dropVote") this.onDropVote(channel, msg);
     else if (msg.type === "nudge") this.onNudge(channel, msg);
+    else if (msg.type === "ping") this.onPing(channel, msg);
+  }
+
+  // --- ping (docs/meialua-ideas-design.md §6.3) ---------------------------
+
+  /** Called for every ping played, with a card under its REAL id: the
+   *  host's own screen draws the real state. */
+  onPinged(cb: (p: Ping) => void): () => void {
+    this.pingListeners.add(cb);
+    return () => this.pingListeners.delete(cb);
+  }
+
+  /** The host pings from its own seat. A card is named by its real id. */
+  ping(target: PingTarget, from: SeatId, color: string | null): void {
+    if ("seat" in target) return this.playPing(target, from, color);
+    const alias = this.aliases.known(target.card);
+    if (alias !== undefined) this.playPing({ card: alias }, from, color);
+  }
+
+  private onPing(channel: HostChannel, msg: PingMsg): void {
+    const peer = [...this.peers.values()].find((p) => p.channel === channel);
+    // A spectator holds no seat, so has no colour at the table to ping in.
+    if (!peer || !isPingTarget(msg.target)) return;
+    this.playPing(msg.target, peer.seat, peer.chatColor);
+  }
+
+  /**
+   * Check a ping and send it to every table. `target` names a card by its
+   * stable alias, which is the id every guest and spectator knows a
+   * face-up card by; only the host's own screen needs the real id back.
+   * Refused quietly, and never logged.
+   */
+  private playPing(target: PingTarget, from: SeatId, color: string | null): void {
+    if (this.closed) return;
+    const now = Date.now();
+    const spectator = this.transport.spectatorState();
+    const refused = pingRefusal(
+      target,
+      {
+        lastAt: this.lastPing.get(from) ?? null,
+        now,
+        seats: spectator.seats.map((s) => s.id),
+        isPublic: (alias) => this.aliases.publicAliases(spectator).has(alias),
+      },
+      this.pingGapMs,
+    );
+    if (refused !== null) return;
+    this.lastPing.set(from, now);
+    const ping: Ping = { target, from: this.nameOf(from), color: pingColor(color) };
+    const msg: HostMessage = { type: "pinged", ...ping };
+    for (const p of this.peers.values()) if (p.channel.open) p.channel.send(msg);
+    for (const c of this.spectators) if (c.open) c.send(msg);
+    const real = "card" in target ? this.aliases.real(target.card) : undefined;
+    const mine: Ping = real === undefined ? ping : { ...ping, target: { card: real } };
+    for (const cb of [...this.pingListeners]) cb(mine);
   }
 
   // --- nudge (docs/meialua-ideas-design.md §5.2) --------------------------

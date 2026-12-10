@@ -58,8 +58,41 @@ export class AliasBook implements StandIns {
     let alias = this.fresh();
     while (this.used.has(alias)) alias = this.fresh();
     this.used.add(alias);
+    const old = this.stableOf.get(id);
+    if (old !== undefined) this.realOf.delete(old);
     this.stableOf.set(id, alias);
+    this.realOf.set(alias, id);
     return alias;
+  }
+
+  /** Stable alias → real ID, for the aliases in use now. A card renamed
+   *  when it went face down loses its old one. */
+  private readonly realOf = new Map<string, string>();
+
+  /** The real ID behind a stable alias, or undefined. */
+  real(alias: string): string | undefined {
+    return this.realOf.get(alias);
+  }
+
+  /** The alias a real card ID goes out under, or undefined for a string
+   *  that names no card. Unlike `stable`, it never makes one up. */
+  known(id: string): string | undefined {
+    return this.ids.has(id) ? this.stable(id) : undefined;
+  }
+
+  /**
+   * The cards face up to EVERY player, by alias, for Ping
+   * (docs/meialua-ideas-design.md §6.3): the stable aliases in the state a
+   * spectator is sent, the log left out. `spectator` is `redactFor` of the
+   * real state for nobody.
+   */
+  publicAliases(spectator: GameState): Set<string> {
+    const found = new Set<string>();
+    // `collectCardIds` leaves the log out: a card named there may be face
+    // down now.
+    collectCardIds(this.state(spectator, null), found);
+    for (const id of found) if (!this.realOf.has(id)) found.delete(id);
+    return found;
   }
 
   /** The state one viewer is sent. `redacted` is `redactFor` of the real

@@ -559,6 +559,12 @@ export const RULE_SECTIONS: RuleSection[] = [
         log lines it would undo marked, and can accept or refuse. One
         refusal cancels it; if nobody refuses before the time runs out, it
         goes through. Load is hidden while other players are seated.</li>
+        <li><b>Nudge</b> appears on a player's mat when the table has
+        waited 20 seconds for them. It plays an alert on their screen, once
+        per decision.</li>
+        <li><b>Alt-click a card or a player's mat</b> to ping it: a ring in
+        your name colour spreads from it on every player's screen. Only
+        face-up cards can be pinged, once a second.</li>
         <li><b>Alerts</b> tell you when the table is waiting for you: a
         notice when you can block, vote or act in combat, and a blinking tab
         title while you're in another tab. ⚙ Settings has <b>Alerts</b> and

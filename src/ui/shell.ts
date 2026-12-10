@@ -215,6 +215,7 @@ import {
   MIN_SEATS,
   RECOMMENDED_SEATS,
 } from "./newgame.ts";
+import type { Ping, PingTarget } from "./ping.ts";
 import type { Profile } from "./profile.ts";
 import {
   clearProfile,
@@ -5829,6 +5830,26 @@ export class Shell {
                   if (dp && me !== null) session.nudge(dp.seq, me);
                 },
                 onNudged: (cb: (from: string) => void) => session.onNudged(cb),
+              },
+            }
+          : {}),
+      // PING (§6.3): the host checks every ping and sends it to every
+      // table; the host's own screen names cards by their real ids.
+      ...(transport instanceof PeerTransport
+        ? {
+            ping: {
+              ping: (target: PingTarget) => transport.ping(target),
+              onPinged: (cb: (p: Ping) => void) => transport.onPinged(cb),
+            },
+          }
+        : session
+          ? {
+              ping: {
+                ping: (target: PingTarget) => {
+                  const me = this.mySeat();
+                  if (me !== null) session.ping(target, me, this.profile?.chatColor ?? null);
+                },
+                onPinged: (cb: (p: Ping) => void) => session.onPinged(cb),
               },
             }
           : {}),

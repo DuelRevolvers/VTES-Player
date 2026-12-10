@@ -25,6 +25,8 @@ import { showNotice, showSaved } from "./notice.ts";
 import { alertFor, alertMessage, playAlertTone, startTitleBlink } from "./alert.ts";
 import type { NudgeView } from "./nudge.ts";
 import { nudgeButton, nudgedMessage } from "./nudge.ts";
+import type { Ping, PingTarget } from "./ping.ts";
+import { PING_MAX_PX, PING_MS, pingSelector, pingTargetOf } from "./ping.ts";
 import { guardNow, type GuardKeep } from "./misclick.ts";
 import { stageWindowKey } from "./stagewindow.ts";
 import { livePlan, nudgePlan, runPlan, transfersLeft, type TransferPlan } from "./transferplan.ts";
@@ -120,6 +122,18 @@ export interface TableNudge {
 }
 
 /**
+ * Ping a card (docs/meialua-ideas-design.md §6.3). The shell builds one
+ * from the host's session or the guest's transport; a private table has
+ * none, and a spectator's ignores `ping`.
+ */
+export interface TablePing {
+  /** Ping a card, by the id this table draws it under, or a mat. */
+  ping(target: PingTarget): void;
+  /** Every ping on this table, the player's own included. */
+  onPinged(cb: (p: Ping) => void): () => void;
+}
+
+/**
  * Who is at this table, as far as the SCREEN is concerned.
  *
  * None of it is game state — the engine knows seats by id and nothing
@@ -198,6 +212,8 @@ export interface TableIdentity {
   drops?: TableDrops;
   /** Nudge a slow player. See `TableNudge`. */
   nudge?: TableNudge;
+  /** Ping a card or mat. See `TablePing`. */
+  ping?: TablePing;
 }
 
 /** The decision on the table, or none. Named because `waitingFor` reads
@@ -356,7 +372,51 @@ export class DebugApp {
     // Somebody nudged this player (§5.2): the alert plays whatever the
     // alert settings say, because a person asked for it.
     this.table.nudge?.onNudged((from) => this.nudged(from));
+    // Ping (§6.3): Alt-click a card or mat. Caught on the way DOWN, so the
+    // card's own click (open its menu) never sees it; one listener on the
+    // root, because every paint replaces what is inside it.
+    const ping = this.table.ping;
+    if (ping) {
+      this.root.addEventListener(
+        "click",
+        (ev) => {
+          if (!ev.altKey || !(ev.target instanceof Element)) return;
+          const tcard = ev.target.closest<HTMLElement>("[data-tcard]");
+          const mat = ev.target.closest<HTMLElement>("section.mat[data-seat]");
+          const target = pingTargetOf(tcard?.dataset["tcard"], mat?.dataset["seat"]);
+          if (!target) return;
+          ev.preventDefault();
+          ev.stopPropagation();
+          ping.ping(target);
+        },
+        true,
+      );
+      ping.onPinged((p) => this.showPing(p));
+    }
     this.paint();
+  }
+
+  /**
+   * One ripple (§6.3), in a layer over the page rather than inside the
+   * card: a repaint replaces the card, and the ripple has to outlive it.
+   * A card this table doesn't show (another view, a closed window) draws
+   * nothing.
+   */
+  private showPing(p: Ping): void {
+    if (typeof document === "undefined" || !this.root.isConnected) return;
+    const el = this.root.querySelector(pingSelector(p.target, (s) => CSS.escape(s)));
+    if (!el) return;
+    const r = el.getBoundingClientRect();
+    const ring = document.createElement("div");
+    ring.className = "ping-ripple";
+    ring.setAttribute("aria-hidden", "true");
+    ring.style.left = `${r.left + r.width / 2}px`;
+    ring.style.top = `${r.top + r.height / 2}px`;
+    ring.style.setProperty("--ping-color", p.color);
+    ring.style.setProperty("--ping-size", `${Math.min(Math.max(r.width, r.height), PING_MAX_PX)}px`);
+    ring.style.animationDuration = `${PING_MS}ms`;
+    document.body.appendChild(ring);
+    setTimeout(() => ring.remove(), PING_MS);
   }
 
   /** Another player is seated at this table (§2.1). */

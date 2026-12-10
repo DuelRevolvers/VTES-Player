@@ -27,14 +27,16 @@
  */
 
 import type { DecisionPoint, GameState, SeatId } from "../engine/index.ts";
+import type { PingTarget } from "../ui/ping.ts";
 import type { LogNotice, RewindKind } from "../ui/transport.ts";
 
 /** The protocol version. A peer on a different one is turned away with a
  *  message rather than left to fail in a confusing way later. 2: undo asks
  *  the table (`rewindAsk`, `rewindAnswer`, `rewindSettled`). 3: dropped
  *  seats wait and the table votes (`SyncMsg.drops`, `dropVote`). 4: a
- *  slow player can be nudged (`SyncMsg.asking`, `nudge`, `nudged`). */
-export const PROTOCOL_VERSION = 4;
+ *  slow player can be nudged (`SyncMsg.asking`, `nudge`, `nudged`). 5: a
+ *  card or mat can be pinged (`ping`, `pinged`). */
+export const PROTOCOL_VERSION = 5;
 
 // --- peer → host -----------------------------------------------------------
 
@@ -188,6 +190,14 @@ export interface NudgeMsg {
   seq: number;
 }
 
+/** "Look at this" (docs/meialua-ideas-design.md §6.3): a face-up card,
+ *  by this peer's stand-in id, or a mat. The host checks it and refuses
+ *  quietly. */
+export interface PingMsg {
+  type: "ping";
+  target: PingTarget;
+}
+
 export type PeerMessage =
   | HelloMsg
   | ChooseMsg
@@ -199,7 +209,8 @@ export type PeerMessage =
   | ChatMsg
   | RewindAnswerMsg
   | DropVoteMsg
-  | NudgeMsg;
+  | NudgeMsg
+  | PingMsg;
 
 /**
  * One dropped seat, as `SyncMsg.drops` carries it. IN THE SYNC rather than
@@ -406,6 +417,16 @@ export interface NudgedMsg {
   from: string;
 }
 
+/** Somebody pinged a card or mat (§6.3), sent to every table. A card is
+ *  named by the id THIS table knows it by; `color` is stamped by the host
+ *  from what it knows about the pinger, as a chat line's is. */
+export interface PingedMsg {
+  type: "pinged";
+  target: PingTarget;
+  from: string;
+  color: string;
+}
+
 export type HostMessage =
   | WelcomeMsg
   | SyncMsg
@@ -416,7 +437,8 @@ export type HostMessage =
   | ChatLineMsg
   | RewindAskMsg
   | RewindSettledMsg
-  | NudgedMsg;
+  | NudgedMsg
+  | PingedMsg;
 
 /**
  * A two-way link carrying one side's messages to the other.

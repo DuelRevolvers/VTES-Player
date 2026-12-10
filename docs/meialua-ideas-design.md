@@ -1777,6 +1777,42 @@ anything.
 
 **From:** comparison §6.5. **Cost:** low. **Messages:** two.
 
+**Built in 0.12.72.** The rules are pure functions in `src/ui/ping.ts`
+(`pingRefusal`, `pingTargetOf`, `pingSelector`, `pingColor`,
+`isPingTarget`); the host's checks are in `HostSession.playPing`; the
+tests are in `tests/net/ping.test.ts`. The build made these choices,
+which the design left open:
+
+- The wire carries `ping { target }` up and `pinged { target, from,
+  color }` down to every table, the pinger's own included: nothing shows
+  until the host sends it back. `target` is `{ card }` or `{ seat }`.
+  `PROTOCOL_VERSION` is 5.
+- "Face up" means face up to EVERY player: the card's stable alias is in
+  the state a spectator is sent, the log left out
+  (`AliasBook.publicAliases`). A face-up card goes out under one stable
+  alias to every guest and spectator, so the host relays the alias it was
+  sent; only its own screen gets the real id back (`AliasBook.real`). A
+  card face up only to its owner (a hand card, their own uncontrolled
+  vampire) is refused, because a ping on it would tie that alias to what
+  the card later turns out to be.
+- The host's own ping names a card by its real id; `AliasBook.known`
+  turns it into the alias without inventing one for a string that names
+  no card.
+- A spectator can't ping: it holds no seat, as with Nudge.
+- The one-second gap is checked at the guest and again at the host. A
+  refused ping is dropped without a reply.
+- The colour is the pinger's name colour, stamped by the host from what
+  it recorded, as a chat line's is; the default name colour when none.
+- The click is caught on the way down on the table's root, so an
+  Alt-click never also opens the card's menu. The innermost card wins;
+  anywhere else on a mat pings the mat.
+- The ripple is a ring in a layer fixed over the page, centred on the
+  card (on a mat, on the seat's name), at most 180 px across. A repaint
+  replaces the card, so a ring drawn inside it would be cut short. With
+  reduced motion it fades without growing.
+- **How to play** gained a line for Ping, and one for Nudge, which 0.12.71
+  left out.
+
 **Design:** Alt-clicking a card on the table, or a mat, spreads a ripple
 in your colour from it on every table for 1.5 seconds.
 

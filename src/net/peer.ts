@@ -24,6 +24,8 @@ import type { DecisionPoint, GameState } from "../engine/index.ts";
 import { addChat } from "../ui/chat.ts";
 import type { DropView } from "../ui/dropseat.ts";
 import type { NudgeView } from "../ui/nudge.ts";
+import type { Ping, PingTarget } from "../ui/ping.ts";
+import { PING_GAP_MS } from "../ui/ping.ts";
 import type { RewindView } from "../ui/rewindask.ts";
 import type { GameHistory, GameTransport, LogNotice, RewindKind } from "../ui/transport.ts";
 import type { HostMessage, PeerChannel, SyncMsg, WireDrop } from "./protocol.ts";
@@ -238,6 +240,28 @@ export class PeerTransport implements GameTransport {
     return () => this.nudgedListeners.delete(cb);
   }
 
+  // --- ping (docs/meialua-ideas-design.md §6.3) ---------------------------
+
+  private lastPingAt: number | null = null;
+  private readonly pingListeners = new Set<(p: Ping) => void>();
+
+  /** Ping a card, by this table's id for it, or a mat. A spectator has no
+   *  seat to ping from. One a second: the host checks that, and the rest,
+   *  again. Nothing shows until the host sends it back. */
+  ping(target: PingTarget): void {
+    if (this.spectating || !this.channel.open) return;
+    const now = Date.now();
+    if (this.lastPingAt !== null && now - this.lastPingAt < PING_GAP_MS) return;
+    this.lastPingAt = now;
+    this.channel.send({ type: "ping", target });
+  }
+
+  /** Called for every ping on this table. */
+  onPinged(cb: (p: Ping) => void): () => void {
+    this.pingListeners.add(cb);
+    return () => this.pingListeners.delete(cb);
+  }
+
   /** Seat id → what to call it, when a bot has taken it over. Display
    *  only: the ids in `view()` are untouched. */
   private labels: Record<string, string> = {};
@@ -376,6 +400,11 @@ export class PeerTransport implements GameTransport {
       case "nudged":
         for (const cb of [...this.nudgedListeners]) cb(msg.from);
         return;
+      case "pinged": {
+        const ping: Ping = { target: msg.target, from: msg.from, color: msg.color };
+        for (const cb of [...this.pingListeners]) cb(ping);
+        return;
+      }
     }
   }
 

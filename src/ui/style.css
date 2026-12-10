@@ -2326,3 +2326,29 @@ button.rulecard:hover:not(:disabled), button.judgelink:hover:not(:disabled) {
 .judgeplay { margin: 0.2rem 0 0.4rem; font-weight: 600; }
 .zoomrulings { font-size: 0.8em; opacity: 0.8; margin-top: 0.3rem; }
 .zoomrulings:empty { display: none; }
+
+/* Ping a card (docs/meialua-ideas-design.md §6.3): a ring in the pinger's
+   colour spreads from the card's centre. Fixed to the page, not the card,
+   so a repaint can't cut it short; it never takes a click. */
+.ping-ripple {
+  position: fixed;
+  width: var(--ping-size, 120px);
+  height: var(--ping-size, 120px);
+  margin: calc(var(--ping-size, 120px) / -2) 0 0 calc(var(--ping-size, 120px) / -2);
+  border: 3px solid var(--ping-color, #c9a227);
+  border-radius: 50%;
+  box-shadow: 0 0 12px var(--ping-color, #c9a227);
+  pointer-events: none;
+  z-index: 9000;
+  animation: ping-ripple 1.5s ease-out 1 forwards;
+}
+@keyframes ping-ripple {
+  0% { transform: scale(0.3); opacity: 1; }
+  70% { opacity: 0.8; }
+  100% { transform: scale(1.6); opacity: 0; }
+}
+/* Reduced motion: the ring holds still and fades. */
+@media (prefers-reduced-motion: reduce) {
+  .ping-ripple { animation-name: ping-fade; }
+  @keyframes ping-fade { from { opacity: 1; } to { opacity: 0; } }
+}
