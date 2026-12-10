@@ -1836,6 +1836,39 @@ catalogue, and chat lines show card names as links with a hover preview.
   which loads in its own chunk, so load it on the first `/`.
 - Naming a card in chat is the player's choice, as at a real table.
 
+**As built (0.12.73).**
+
+- **Chat lines didn't go through `linkifyCards`.** They do now, in
+  `chatLinesMarkup` (render.ts), which the table and the lobby share.
+  System lines stay plain. `linkifyCards` escapes first, so a line can name
+  a card but can't forge a tag (tested).
+- **Nothing is marked on the wire.** A picked name is plain text, and each
+  screen links the names it knows: the registry's, plus this table's
+  hand-played cards. No protocol change, so `PROTOCOL_VERSION` stays 5.
+- **The suggestions list every catalogue card, but only pool and hand
+  cards link.** A player may name any card; a card outside the pool has
+  no registry entry, so it stays plain text. That's the same on every
+  screen, because every client has the registry. Linking from the
+  catalogue would make a line link on one screen and not on another.
+- **The rules are pure** (`src/ui/cardlinks.ts`): `slashQuery` (the slash
+  must start the line or follow a space, so "and/or" and URLs never open
+  the box), `suggestCards` (starts-with, then word-start, then substring;
+  case and accents ignored; 2 letters minimum; 8 at most) and
+  `applySuggestion` (replaces `/query`, adds a space).
+- **The box** (`wireCardSuggest`) is DOM drawn straight under the input,
+  not through a paint. Arrow keys move, Enter or Tab picks, Escape closes
+  until a new `/`, and a click picks. Its keydown runs in the capture
+  phase and stops the event, so the Enter that picks never sends the line
+  and never reaches the table's keybinds. The catalogue loads on the
+  first `/`, with "Loading cards…" until it arrives.
+- **The lobby's hover preview.** The lobby (`newgame` and `lobby`
+  screens) had no `#zoom` panel. It now has the deck builder's, and
+  `wireZoom` reads `data-zoom` and `data-name` there, with the text from
+  the registry. The table's own hover already served any `[data-zoom]`.
+- Tests: `tests/ui/cardlinks.test.ts` (15). Checked in the browser on the
+  host's lobby screen: `/govern` then Enter picks the name, a second Enter
+  sends, and hovering the link opens the card.
+
 ## 7. Log and bots
 
 ### 7.1 Bots explain their moves

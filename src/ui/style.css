@@ -1396,7 +1396,19 @@ button.pile.opens:hover { border-color: var(--gold); color: var(--gold); }
 .chatline { font-size: 12px; }
 .chatline b { color: var(--gold); }
 .chatline.system { color: var(--dim); font-style: italic; }
-.chatbox .row { margin-top: 0; }
+.chatbox .row { margin-top: 0; position: relative; }
+
+/* `/` in the chat suggests card names (§6.4). It opens ABOVE the input,
+   since the chat sits at the bottom of its column. */
+.cardsuggest {
+  position: absolute; left: 0; right: 0; bottom: 100%; z-index: 30;
+  max-height: 16em; overflow-y: auto;
+  background: var(--panel); border: 1px solid var(--line);
+  border-radius: 4px; box-shadow: 0 -4px 14px rgba(0, 0, 0, 0.45);
+}
+.cardsuggest-item { padding: 3px 8px; cursor: pointer; }
+.cardsuggest-item.active, .cardsuggest-item:hover { background: var(--line); color: var(--gold); }
+.cardsuggest-note { padding: 3px 8px; opacity: 0.7; font-style: italic; }
 .chatbox #chatinput { flex: 1 1 auto; }
 
 /* At the table it is a panel in the side column rather than a card. */

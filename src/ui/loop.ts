@@ -17,6 +17,7 @@ import type { DecisionPoint, GameState, LegalOption } from "../engine/index.ts";
 import type { DeckDef, GameSetup } from "./decks.ts";
 import { validateDecks } from "./decks.ts";
 import { cardText } from "./cardinfo.ts";
+import { wireCardSuggest } from "./cardlinks.ts";
 import { chatProblem, onChat } from "./chat.ts";
 import { DevServerSink, GameLog } from "./gamelog.ts";
 import { downloadSave, readSaveFile } from "./history.ts";
@@ -1889,6 +1890,9 @@ export class DebugApp {
     // Table chat. The same panel as the lobby's, over the same store, so
     // the conversation carries on rather than starting again.
     const chatBox = this.root.querySelector<HTMLInputElement>("#chatinput");
+    // `/` suggests card names (§6.4). Wired before the Enter that sends, so
+    // the Enter that picks a name is caught first.
+    if (chatBox) wireCardSuggest(chatBox);
     const sayIt = (): void => {
       const say = this.table.say;
       if (!chatBox || !say || chatProblem(chatBox.value)) return;

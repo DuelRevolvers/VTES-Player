@@ -565,6 +565,9 @@ export const RULE_SECTIONS: RuleSection[] = [
         <li><b>Alt-click a card or a player's mat</b> to ping it: a ring in
         your name colour spreads from it on every player's screen. Only
         face-up cards can be pinged, once a second.</li>
+        <li><b>Type / in the chat</b>, then a few letters of a card's name,
+        to pick the card from a list (arrow keys and Enter, or click).
+        Card names in chat lines are links: hover one to see the card.</li>
         <li><b>Alerts</b> tell you when the table is waiting for you: a
         notice when you can block, vote or act in combat, and a blinking tab
         title while you're in another tab. ⚙ Settings has <b>Alerts</b> and

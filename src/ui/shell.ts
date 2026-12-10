@@ -18,6 +18,8 @@ import { PLAYSTYLES_LIST, PLAYSTYLE_LABELS } from "../ai/playstyles.ts";
 import { botAgentFor, playstyleOf } from "./botagent.ts";
 import type { CatalogCard, CatalogFile } from "../cards/catalog.ts";
 import { disciplineName, loadCatalog } from "../cards/catalog.ts";
+import { cardText } from "./cardinfo.ts";
+import { wireCardSuggest } from "./cardlinks.ts";
 import { loadRulings, rulingsFor, type RulingsFile } from "../cards/rulings.ts";
 import { judgeDataNow, judgeMarkup, wireHelpTabs, type JudgeState } from "./judge.ts";
 import type { CardQuery, CardView, Facets, SearchScope, SortDir, SortKey } from "./cardsearch.ts";
@@ -2898,7 +2900,13 @@ export class Shell {
    * not start moving that one around.
    */
   private wireZoom(): void {
-    const active = (): boolean => this.screen === "deckbuilder" && this.catalogIndex !== null;
+    // THE LOBBY'S CHAT names cards too (§6.4), and links them as the table
+    // does: `data-zoom` (a scan URL) and `data-name`, from the registry.
+    // So on the lobby screen the same panel reads those instead.
+    // `newgame` is the host's side of the same screen (`lobbyScreen`).
+    const lobby = (): boolean => this.screen === "lobby" || this.screen === "newgame";
+    const active = (): boolean => lobby() || (this.screen === "deckbuilder" && this.catalogIndex !== null);
+    const selector = (): string => (lobby() ? "[data-zoom]" : "[data-zoomid]");
     const panel = (): HTMLDivElement | null => this.root.querySelector<HTMLDivElement>("#zoom");
     const place = (p: HTMLDivElement): void => {
       // The table's own arithmetic: beside the pointer, never off screen.
@@ -2913,15 +2921,21 @@ export class Shell {
 
     this.root.addEventListener("mouseover", (ev) => {
       if (!active()) return;
-      const target = (ev.target as HTMLElement).closest<HTMLElement>("[data-zoomid]");
+      const target = (ev.target as HTMLElement).closest<HTMLElement>(selector());
       const p = panel();
       if (!target || !p) return;
-      const card = this.catalogIndex!.byId.get(Number(target.dataset["zoomid"]));
+      const linked = target.dataset["name"] ?? "";
+      const card = lobby()
+        ? { image: target.dataset["zoom"] ?? "", text: cardText(linked) ?? "", name: linked }
+        : this.catalogIndex!.byId.get(Number(target.dataset["zoomid"]));
       const img = p.querySelector("img");
       const text = p.querySelector<HTMLDivElement>(".zoomtext");
       const name = p.querySelector<HTMLDivElement>(".zoomname");
       if (!card || !img || !text || !name) return;
-      img.src = scanUrl(card.image);
+      // A linked name's scan already went through `scanUrl` (cardinfo's
+      // `imageFor`), and a hand card may have none: a text tile stands in.
+      img.src = lobby() ? card.image : scanUrl(card.image);
+      img.hidden = !card.image;
       text.textContent = card.text;
       // The name fades, as on the table; restarting the animation is what
       // makes it fade again for the NEXT card, not only the first.
@@ -2936,7 +2950,7 @@ export class Shell {
     });
     this.root.addEventListener("mouseout", (ev) => {
       if (!active()) return;
-      if (!(ev.target as HTMLElement).closest("[data-zoomid]")) return;
+      if (!(ev.target as HTMLElement).closest(selector())) return;
       const p = panel();
       if (!p) return;
       p.hidden = true;
@@ -3167,6 +3181,14 @@ export class Shell {
             ${online && !guest ? this.dropWaitNote() : ""}
           </div>
           <aside class="lobbychat">${this.chatPanel()}</aside>
+          <!-- The hover preview for card names in the chat (§6.4): the
+               deck builder's panel, position: fixed, so where it sits in
+               the markup does not matter. -->
+          <div id="zoom" class="zoom" hidden
+               style="--cardtext:${loadSettings().cardTextPx}px">
+            <div class="zoomname"></div>
+            <img alt="" /><div class="zoomtext"></div>
+          </div>
         </div>
 
         <div class="row">
@@ -4892,6 +4914,8 @@ export class Shell {
     // relays, so nothing is added locally and everyone lists one
     // conversation in one order (src/ui/chat.ts).
     const chatBox = this.root.querySelector<HTMLInputElement>("#chatinput");
+    // `/` suggests card names (§6.4), wired before the Enter that sends.
+    if (chatBox) wireCardSuggest(chatBox);
     const send = (): void => {
       const text = chatBox?.value ?? "";
       if (!chatBox || chatProblem(text)) return;

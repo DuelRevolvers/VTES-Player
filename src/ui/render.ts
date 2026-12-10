@@ -3452,9 +3452,13 @@ export function chatLinesMarkup(): string {
                   : // The colour was validated as `#rrggbb` on the way into
                     // the store (src/ui/chat.ts), which is why it can go in
                     // a style attribute at all.
+                    //
+                    // CARD NAMES LINK, as in the log (§6.4): the same
+                    // `linkifyCards`, which escapes first and matches after,
+                    // so a chat line can name a card but never forge a tag.
                     `<div class="chatline"><b${
                       l.color ? ` style="color:${esc(l.color)}"` : ""
-                    }>${esc(l.from)}</b> ${esc(l.text)}</div>`,
+                    }>${esc(l.from)}</b> ${linkifyCards(l.text)}</div>`,
               )
               .join("")
       }
