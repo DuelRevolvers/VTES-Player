@@ -2163,6 +2163,37 @@ diableries, and the turn the seat was ousted.
   is text only.
 - The image carries the Dark Pack notice.
 
+**As built (0.12.75).** Owner choices, 2026-12-10: minutes count only
+while a table is open, and each seat's picture is its highest-capacity
+vampire that came into play.
+
+- **Scans are allowed.** static.krcg.org sends
+  `Access-Control-Allow-Origin: *` on every scan (checked 2026-12-10), so
+  `shareimage.ts` loads them with `crossOrigin = "anonymous"` and the
+  canvas can be saved. If `toBlob` refuses anyway, a clean canvas is drawn
+  with the vampires' names on plain tiles, and the player is told.
+- **The clock** is `src/ui/playclock.ts`, owned by the table
+  (`DebugApp.clock`), not the transport, because a guest's table has one
+  too. It goes into every save as `SavedGame.playedMs` (optional, checked
+  by `isSavedGame`; `version` stays 1), and `finished()` stops it. A load
+  from the menu passes it through `TableIdentity.playedMs`; a load from a
+  file at the table restarts the clock from the file's value. Each client
+  times its own game.
+- **Turns** are the last `TurnBegan`'s number (`turnsPlayed`), the same
+  count `leftOnTurn` uses. The line reads "12 turns · 48 minutes"
+  (`lengthText`).
+- **Which vampire:** `bestVampires` reads `VampireEnteredPlay` (public, so
+  a guest picks the same one) and credits the seat that brought it out,
+  even if another seat controls it now. Name and capacity come from play
+  (printed capacity) or, once burned, the ash heap card (capacity as it
+  burned). Ties go to the first out. A face-down minion, an ash-heap
+  library card and a vampire that left play another way are skipped.
+- **Layout:** one column per seat, in standings order, at most 220 px
+  wide, centred; the winner's column is outlined in gold. The footer has
+  the Dark Pack notice and the KRCG credit. `DARK_PACK_NOTICE` in
+  `rules.ts` is now the one wording; `CREDITS` is built from it.
+- **Save image** leaves the dialog open: it is not one of the two answers.
+
 ### 9.3 Copy a deck after the game
 
 **From:** comparison §6.9. **Cost:** low. **Messages:** a field on the

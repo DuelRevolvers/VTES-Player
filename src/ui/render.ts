@@ -71,6 +71,7 @@ import { refusalText } from "./refusal.ts";
 import { judgeDataNow, judgeMarkup, type HelpTab } from "./judge.ts";
 import { groupByOwner, optionTargets, tableCardName, tableOwner } from "./pointers.ts";
 import type { SeatStats } from "./stats.ts";
+import { lengthText } from "./stats.ts";
 
 /**
  * Who is sitting in a seat, for the thumbnail on their mat.
@@ -3365,6 +3366,10 @@ export interface FinishedView {
   standings: Array<{ seat: string; victoryPoints: number; ousted: boolean }>;
   /** Each seat's numbers from the log (`statsFrom`, §9.1). */
   stats: SeatStats[];
+  /** How many turns the game ran (`turnsPlayed`, §9.2). */
+  turns: number;
+  /** How long it was played, from the table's `PlayClock` (§9.2). */
+  playedMs: number;
 }
 
 /**
@@ -3406,6 +3411,7 @@ function gameOverDialog(input: RenderInput): string {
     <div class="modal overmodal" role="dialog" aria-label="The game is over">
       <div class="modalcard">
         <h2>${f.winner ? `${esc(f.winner)} wins` : "A draw"}</h2>
+        <p class="overlength dim">${esc(lengthText(f.turns, f.playedMs))}</p>
         <table class="lbtable overstats">
           <thead><tr>
             <th>Player</th><th>VP</th>
@@ -3420,6 +3426,9 @@ function gameOverDialog(input: RenderInput): string {
           </tr></thead>
           <tbody>${rows}</tbody>
         </table>
+        <div class="row overshare">
+          <button id="over-image" title="Download this result as a 1200 × 630 picture, to share">Save image</button>
+        </div>
         <p class="note">
           Add this game to your leaderboard? It is kept
           <b>in this browser only</b> — there is no server to share it

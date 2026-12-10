@@ -646,7 +646,15 @@ describe("the end-of-game prompt", () => {
         left: "ousted" as const, leftOnTurn: 7,
       },
     ],
+    turns: 12,
+    playedMs: 48 * 60_000,
   };
+
+  it("says how long the game ran and offers the share image (§9.2)", () => {
+    const html = screen({ finished });
+    expect(html).toContain("12 turns · 48 minutes");
+    expect(html).toContain('id="over-image"');
+  });
 
   it("draws each seat's stats and when it was ousted (§9.1)", () => {
     const html = screen({ finished });
@@ -674,6 +682,7 @@ describe("the end-of-game prompt", () => {
 
   it("is absent while the game is running", () => {
     expect(screen()).not.toContain('id="over-save"');
+    expect(screen()).not.toContain('id="over-image"');
   });
 });
 

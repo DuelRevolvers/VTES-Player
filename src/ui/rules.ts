@@ -571,7 +571,11 @@ export const RULE_SECTIONS: RuleSection[] = [
         <li><b>When the game ends</b>, the end screen shows each player's
         stats: pool bled, their best single bleed, prey ousted, successful
         blocks, votes cast, referendums passed and called, diableries, and
-        the turn they left. Hover a column's heading for what it counts.</li>
+        the turn they left. Hover a column's heading for what it counts.
+        Under the winner is how long the game ran, in turns and in minutes
+        played (time with the table open; a saved game carries its time
+        with it). <b>Save image</b> downloads the result as a picture to
+        share, with each player's biggest vampire.</li>
         <li><b>Alerts</b> tell you when the table is waiting for you: a
         notice when you can block, vote or act in combat, and a blinking tab
         title while you're in another tab. ⚙ Settings has <b>Alerts</b> and
@@ -620,17 +624,28 @@ export const RULE_SECTIONS: RuleSection[] = [
 ];
 
 /**
- * The Dark Pack notice. This project is a non-commercial fan work, and the
- * card data and scans are KRCG's; the How to Play panel is the natural
- * place for both to be stated.
+ * The Dark Pack notice as plain text, for places that are not HTML — the
+ * share image (§9.2). ONE COPY of the wording: `CREDITS` is built from it,
+ * so it is declared first.
+ */
+export const DARK_PACK_NOTICE =
+  "Portions of the materials are the copyrights and trademarks of Paradox " +
+  "Interactive AB, and are used with permission. All rights reserved. For " +
+  "more information please visit worldofdarkness.com. This is a " +
+  "non-commercial fan project under the Dark Pack agreement.";
+
+/** The KRCG credit, plain text, for the share image. */
+export const KRCG_NOTICE =
+  "Card data and scans: KRCG (static.krcg.org), the official VEKN data, used with permission.";
+
+/**
+ * The credits. This project is a non-commercial fan work, and the card
+ * data and scans are KRCG's; the How to Play panel is the natural place
+ * for both to be stated.
  */
 export const CREDITS = `
   <p>Rules summarised from the official <i>Vampire: The Eternal Struggle</i>
   Fifth Edition rulebook; page citations point back to it. Card text,
   scans and card rulings come from <b>KRCG</b> (static.krcg.org), the
   official VEKN data, used with permission.</p>
-  <p>Portions of the materials are the copyrights and trademarks of Paradox
-  Interactive AB, and are used with permission. All rights reserved. For
-  more information please visit
-  <b>worldofdarkness.com</b>. This is a non-commercial fan project under the
-  Dark Pack agreement.</p>`;
+  <p>${DARK_PACK_NOTICE.replace("worldofdarkness.com", "<b>worldofdarkness.com</b>")}</p>`;

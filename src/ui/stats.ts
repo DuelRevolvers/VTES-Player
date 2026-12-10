@@ -57,6 +57,29 @@ function blank(seat: SeatId): SeatStats {
   };
 }
 
+/** How many turns the game ran: the last `TurnBegan`'s number, the same
+ *  count `leftOnTurn` uses (§9.2). 0 before the first turn. */
+export function turnsPlayed(events: readonly GameEvent[]): number {
+  for (let i = events.length - 1; i >= 0; i--) {
+    const e = events[i]!;
+    if (e.type === "TurnBegan") return e.turnNumber;
+  }
+  return 0;
+}
+
+/** "12 turns · 48 minutes", for the end screen and the share image. */
+export function lengthText(turns: number, playedMs: number): string {
+  const t = `${turns} ${turns === 1 ? "turn" : "turns"}`;
+  const mins = Math.round(playedMs / 60_000);
+  if (mins < 1) return `${t} · under a minute`;
+  const h = Math.floor(mins / 60);
+  const m = mins % 60;
+  const minText = (n: number): string => `${n} ${n === 1 ? "minute" : "minutes"}`;
+  if (h === 0) return `${t} · ${minText(m)}`;
+  const hText = `${h} ${h === 1 ? "hour" : "hours"}`;
+  return `${t} · ${m === 0 ? hText : `${hText} ${minText(m)}`}`;
+}
+
 /**
  * Each seat's stats, in `seats` order (the table's seating, which is the
  * prey order: a seat's prey is the next seat still in).

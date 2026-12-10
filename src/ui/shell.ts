@@ -5323,7 +5323,8 @@ export class Shell {
       );
     }
     this.saveError = "";
-    this.toTable(transport);
+    // The time already played carries on from the save (§9.2).
+    this.toTable(transport, undefined, game.playedMs);
   }
 
   private wireNewGame(): void {
@@ -5708,7 +5709,11 @@ export class Shell {
   }
 
   /** Hand the root over to the table. The shell paints nothing after this. */
-  private toTable(transport: LocalTransport | PeerTransport, session?: HostSession): void {
+  private toTable(
+    transport: LocalTransport | PeerTransport,
+    session?: HostSession,
+    playedMs?: number,
+  ): void {
     this.screen = "table";
     this.tableTransport = transport;
     this.root.innerHTML = "";
@@ -5727,6 +5732,7 @@ export class Shell {
       // `TableIdentity.autosave`. A guest sets it and nothing happens:
       // they have no history to snapshot.
       autosave: true,
+      ...(playedMs !== undefined ? { playedMs } : {}),
       // THE HOST MAY NOT PLAY OTHER PEOPLE'S TURNS (owner report). The
       // host runs the engine, so it holds a live option list for every
       // seat at the table; these are the ones that are not its to answer.

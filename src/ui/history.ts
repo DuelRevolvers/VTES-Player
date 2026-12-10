@@ -56,6 +56,16 @@ export interface SavedGame {
    * backwards-compatible path and the correct path are the same path.
    */
   botPlaystyles?: Record<string, string>;
+  /**
+   * How long the game has been PLAYED, in milliseconds — the table's
+   * `PlayClock`, which counts only while a table is open
+   * (docs/meialua-ideas-design.md §9.2).
+   *
+   * Not game state, for the same reason as the two fields above: replay
+   * never reads it. Optional, and `version` stays 1 — an older save just
+   * resumes the clock from 0.
+   */
+  playedMs?: number;
 }
 
 /** A brand new engine dealt from `setup`. On an Any card table it runs on
@@ -153,6 +163,9 @@ export function isSavedGame(value: unknown): value is SavedGame {
     if (typeof s.botPlaystyles !== "object" || s.botPlaystyles === null) return false;
     if (Array.isArray(s.botPlaystyles)) return false;
     if (!Object.values(s.botPlaystyles).every((v) => isPlaystyle(v))) return false;
+  }
+  if (s.playedMs !== undefined) {
+    if (typeof s.playedMs !== "number" || !Number.isFinite(s.playedMs) || s.playedMs < 0) return false;
   }
   return true;
 }

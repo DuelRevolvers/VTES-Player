@@ -74,7 +74,10 @@ import type { RewindView } from "./rewindask.ts";
 import { rewindBanner, runRewind } from "./rewindask.ts";
 import type { GameTransport, RewindKind } from "./transport.ts";
 import { LocalTransport } from "./transport.ts";
-import { statsFrom } from "./stats.ts";
+import { statsFrom, turnsPlayed } from "./stats.ts";
+import { PlayClock } from "./playclock.ts";
+import type { SavedGame } from "./history.ts";
+import { saveShareImage, shareInputFrom } from "./shareimage.ts";
 
 /**
  * Undo asks the table (docs/meialua-ideas-design.md §2.1), as the table
@@ -216,6 +219,9 @@ export interface TableIdentity {
   nudge?: TableNudge;
   /** Ping a card or mat. See `TablePing`. */
   ping?: TablePing;
+  /** Time already played, when this table resumes a saved game. The
+   *  table's `PlayClock` starts from it (§9.2). */
+  playedMs?: number;
 }
 
 /** The decision on the table, or none. Named because `waitingFor` reads
@@ -303,6 +309,9 @@ export class DebugApp {
   /** Which emoji tab is showing. View state, like the pad itself. */
   private emojiCategory: string = DEFAULT_EMOJI_CATEGORY;
   private settings: UiSettings;
+  /** How long this game has been played (§9.2). Runs while the table is
+   *  open; `finished()` stops it. */
+  private clock: PlayClock;
 
   constructor(
     private readonly root: HTMLElement,
@@ -313,6 +322,7 @@ export class DebugApp {
     private readonly table: TableIdentity = {},
   ) {
     this.settings = loadSettings();
+    this.clock = new PlayClock(this.table.playedMs ?? 0);
     // Preferences are stored by this client but ENFORCED by the authority,
     // so hand them to the transport rather than acting on them here.
     if (this.transport instanceof LocalTransport) {
@@ -545,13 +555,24 @@ export class DebugApp {
     const state = this.transport.view();
     const ended = [...state.eventLog].reverse().find((e) => e.type === "GameEnded");
     if (!ended || ended.type !== "GameEnded") return null;
+    // The game is over, so its clock is too. Idempotent: this runs on
+    // every paint of the finished table.
+    this.clock.stop();
     return {
       winner: ended.winner,
       standings: [...state.seats]
         .map((s) => ({ seat: s.id, victoryPoints: s.victoryPoints, ousted: s.ousted }))
         .sort((a, b) => b.victoryPoints - a.victoryPoints || a.seat.localeCompare(b.seat)),
       stats: statsFrom(state.eventLog, state.seats.map((s) => s.id), state),
+      turns: turnsPlayed(state.eventLog),
+      playedMs: this.clock.ms(),
     };
+  }
+
+  /** The transport's save plus this table's clock (§9.2). The clock is the
+   *  table's, not the transport's, because a guest's table has one too. */
+  private snapshot(history: NonNullable<GameTransport["history"]>): SavedGame {
+    return { ...history.snapshot(), playedMs: Math.round(this.clock.ms()) };
   }
 
   /** Answered once. Guards against a late repaint re-opening the prompt
@@ -1828,7 +1849,7 @@ export class DebugApp {
         // the table the way the browser's did (dialog.ts): bots go on
         // playing while it is open, and the save is of the moment you
         // asked for, not of whenever you finished typing.
-        const snapshot = history.snapshot();
+        const snapshot = this.snapshot(history);
         const label = this.saveLabel();
         const name = await askText({ title: "Save this game as", value: `Game ${suggested}`, ok: "Save" });
         if (name === null || name.trim() === "") return;
@@ -1841,7 +1862,7 @@ export class DebugApp {
         else showSaved(`This game is saved as "${name.trim()}".`);
       });
       on("#download", () => {
-        downloadSave(history.snapshot());
+        downloadSave(this.snapshot(history));
         showSaved("This game's file is in your browser's downloads.");
       });
       on("#load", () => {
@@ -1856,6 +1877,8 @@ export class DebugApp {
           void readSaveFile(file)
             .then((save) => {
               void history.load(save);
+              // A different game, so its own clock (§9.2).
+              this.clock = new PlayClock(save.playedMs ?? 0);
               // THE AGENTS DO NOT COME WITH IT. `load` replaces the engine
               // and leaves the transport's agents alone — which is right
               // when the seats are the same game's and wrong when they are
@@ -1920,6 +1943,21 @@ export class DebugApp {
     };
     on("#over-save", () => finish(true));
     on("#over-discard", () => finish(false));
+    // The share image (§9.2). Not an answer: it saves a picture and leaves
+    // the dialog up, so the player still chooses about the leaderboard.
+    on("#over-image", () => {
+      const f = this.finished();
+      if (!f) return;
+      void saveShareImage(shareInputFrom(this.transport.view(), f, new Date()))
+        .then((kind) =>
+          showSaved(
+            kind === "scans"
+              ? "The image is in your browser's downloads."
+              : "The image is in your browser's downloads. It shows the vampires' names, because the card scans could not be used.",
+          ),
+        )
+        .catch((err: unknown) => tell({ title: "The image was not saved", body: (err as Error).message }));
+    });
 
     // Moderation — host only, and the buttons only exist there.
     on("#mod-btn", () => {
@@ -2375,7 +2413,7 @@ export class DebugApp {
     const turn = frame && frame.kind === "turn" ? frame.turnNumber : 0;
     if (turn === this.autosavedTurn) return;
     this.autosavedTurn = turn;
-    autoSave(history.snapshot(), { turn, seats: view.seats.map((s) => s.id) });
+    autoSave(this.snapshot(history), { turn, seats: view.seats.map((s) => s.id) });
   }
 
   /** The turn already written to the automatic slot. -1 so turn 0 — a

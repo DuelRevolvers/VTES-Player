@@ -1645,6 +1645,9 @@ button.pile.opens:hover { border-color: var(--gold); color: var(--gold); }
 .overstats th:first-child, .overstats td:first-child,
 .overstats th:last-child, .overstats td:last-child { text-align: left; }
 .overstats th[title] { cursor: help; }
+/* §9.2: the game's length under the title, and the share button. */
+.overmodal .overlength { margin: -4px 0 8px; }
+.overmodal .overshare { justify-content: flex-end; margin-top: 6px; }
 #over-scrim { z-index: 59; }
 
 .card.removed { border-color: var(--accent); }
