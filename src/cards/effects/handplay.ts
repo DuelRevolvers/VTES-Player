@@ -378,6 +378,10 @@ export function handSpecFor(def: HandCardDef): CardSpec {
   // A political action that stays in play (0.12.61): its referendum's one
   // effect is where the card goes; the rest is used by hand from play.
   const polStays = cardType === "politicalAction" ? def.staysInPlay : undefined;
+  // An action modifier that stays in play (0.12.64): a line that places it
+  // goes on the minion that played it as it resolves, through the built
+  // `afterResolutionAttach`, after its hand window opens.
+  const modStays = cardType === "actionModifier" ? def.staysInPlay : undefined;
   for (const m of def.modes) {
     const discs = m.disciplines.join("+") || "any";
     if (polStays) {
@@ -418,6 +422,7 @@ export function handSpecFor(def: HandCardDef): CardSpec {
                 ...(polling ? { polling: true as const } : {}),
                 ...(asPlayed ? { asPlayed: true as const } : {}),
               },
+              ...(modStays?.onActor && !m.oneShot ? [{ kind: "afterResolutionAttach" as const, tags: [] }] : []),
             ];
     // `compileCombatCard` reads a combat card's rules off its MODES only,
     // so the card's own timing rides on every line there.
@@ -517,6 +522,12 @@ export function handSpecFor(def: HandCardDef): CardSpec {
     // "is this a weapon / a gun / melee" sees it.
     ...((permanent || cardType === "action" || polStays) && def.unique ? { unique: true } : {}),
     ...(polStays ? { permanent: politicalPermanent(polStays) } : {}),
+    // "A vampire can have only one <its name>": the built `exclusiveKey`,
+    // which the modifier's enumerator reads off the minion's entries, as
+    // for the built Fever Pitch.
+    ...(modStays && def.exclusive
+      ? { permanent: { where: "bearer" as const, statics: {}, tags: [def.name], exclusiveKey: def.exclusive } }
+      : {}),
     // "In this referendum, each ready <clan> gets +1 vote" (Praxis Seizure:
     // Venice), as the built Istanbul carries it.
     ...(polStays?.clanRider !== undefined ? { referendumRiders: { voteBonusClan: polStays.clanRider } } : {}),
@@ -2053,6 +2064,11 @@ export function registryFor(state: GameState, base: HandlerRegistry): HandlerReg
     if (def.types.length === 1 && def.types[0] === "Political Action" && def.staysInPlay) {
       const onMinion = def.staysInPlay.onActor === true || def.staysInPlay.chosen !== undefined;
       addHandUse(h, def.name, def.ability !== undefined, def.action, onMinion ? bearerOf : regionOf, false);
+    }
+    // An action modifier that put itself on the minion that played it
+    // (0.12.64): from that minion.
+    if (def.types.length === 1 && def.types[0] === "Action Modifier" && def.staysInPlay) {
+      addHandUse(h, def.name, def.ability !== undefined, def.action, bearerOf, false);
     }
     backfillCentralQueries(h);
     handHandlers.add(h);

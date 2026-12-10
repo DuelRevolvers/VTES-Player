@@ -1285,6 +1285,24 @@ const PERMANENT_REFUSED: ReadonlyArray<[RegExp, string]> = [
   [/\bYour (?:prey|predator) (?:can|may|must)\b/i, "a clause another Methuselah uses can't be played by hand yet"],
   [/\bcosts? X\b/i, "a cost of X can't be paid by hand yet"],
   [/\bfor the remainder of the game\b|\buntil the end of the game\b/i, "an effect that lasts the rest of the game has no tool yet"],
+  // Found reading the action modifiers 0.12.64 first dealt, and then in
+  // two cards other readers dealt (Glass Walker Pact, Banshee Ironwail). A
+  // burn at a set moment or on a condition ("Burn this card during your
+  // discard phase", "…if another Methuselah controls a werewolf"): its
+  // player is not asked then, or would not choose it. "Burn this card when
+  // it has no counters" stays: a card with none left does nothing, and its
+  // player burns it with the move tool. And a penalty on the minion
+  // carrying it ("Bearer gets -1 stealth on each action"), which its own
+  // player would have to apply against himself. One on an opponent's minion
+  // ("Camarilla vampires get -1 intercept") is the player's tool to use.
+  [
+    /\bBurn this card (?:during|at|after|if|whenever)\b[^.]*\./i,
+    "a burn at a set moment or on a condition is one the engine would have to make by itself",
+  ],
+  [
+    /\b(?:[Tt]his (?:vampire|minion|ally)|[Tt]he (?:bearer|employer|attached (?:minion|vampire|ally))|Bearer|[Tt]he (?:minion|vampire|ally) with this (?:card|equipment|retainer)) (?:gets?|has) -\d+ (?:stealth|bleed|strength|intercept|votes?|hunt)\b/,
+    "a penalty on the minion carrying it is one the engine would have to apply by itself",
+  ],
 ];
 
 type HandRequirements = Pick<
@@ -2097,6 +2115,151 @@ function readPoliticalPlacing(card: CatalogCard, reqs: HandRequirements): HandVe
   };
 }
 
+/** "[…,] and put this card on this vampire." on an action modifier: the
+ *  minion playing it is the acting one (p. 12), so "this", "the acting" and
+ *  "this acting" name the same vampire. Group 1 is what the line does
+ *  before it, applied from the hand window as the card resolves. */
+const MOD_PLACE = /^(?:(.*?),? and )?[Pp]ut this card on (?:this|the acting|this acting) (?:vampire|minion)\.$/;
+/** "As above" / "As [thn] above", opening a line. */
+const LINE_AS_ABOVE = /^As ((?:\[[a-zA-Z]{3}\])*)\s*above(?:[,.]\s*|$)/i;
+
+/**
+ * An Action Modifier that stays in play (step 6, 0.12.64). The engine plays
+ * its outside: the modifier itself, read as a one-shot one is (its timing,
+ * its lines and their Disciplines, its requirements and limits), and, on a
+ * line that places it, the built `afterResolutionAttach` as it resolves:
+ * the card goes on the minion that played it, the acting one (p. 12), and
+ * stays there. A printed "A vampire can have only one <its name>" is the
+ * built `exclusiveKey`. What the line does before "and put this card on…"
+ * is applied from the hand window as it resolves; what follows the
+ * placement is the card in play, used by hand (`hand:use`) from that
+ * minion. Refused, with the sentence: any other placement (its player's
+ * region, another minion, a card), a repeated line whose card in play
+ * would differ by version, and every clause a card in play is refused for.
+ */
+function readModifierPlacing(card: CatalogCard): HandVerdict {
+  const lines = card.text.split("\n");
+  /** Per line: whether it places the card, its window text, its in-play
+   *  text. A line with no icons is the whole card's. */
+  const read: Array<{ icons: string; places: boolean; window: string; inPlay: string }> = [];
+  for (const line of lines) {
+    const icons = ICONS.exec(line)?.[0] ?? "";
+    const body = line.slice(icons.length).trim();
+    let places = false;
+    const window: string[] = [];
+    const inPlay: string[] = [];
+    // "As [thn] above, …": the line it repeats, placement and all. What it
+    // adds is the window's when it says so ("…for +2 stealth this action");
+    // anything else would change the card in play by version, which the
+    // entry doesn't record.
+    const asAbove = icons !== "" ? LINE_AS_ABOVE.exec(body) : null;
+    if (asAbove) {
+      const named = [...asAbove[1]!.matchAll(/\[([a-zA-Z]{3})\]/g)].map((x) => x[1]!.toLowerCase()).sort().join();
+      const prev = [...read]
+        .reverse()
+        .find(
+          (r) =>
+            r.icons !== "" &&
+            (named === "" || [...r.icons.matchAll(/\[([a-zA-Z]{3})\]/g)].map((x) => x[1]!.toLowerCase()).sort().join() === named),
+        );
+      if (prev?.places) {
+        const added = body.slice(asAbove[0].length).trim();
+        if (added !== "" && !/\bthis action\.$/.test(added) && !MOD_PLACE.test(added)) {
+          return { refused: `a card in play that differs by version can't be played by hand yet: "${body}"` };
+        }
+        places = true;
+      }
+    }
+    let placed = false;
+    for (const s of sentencesOf(body)) {
+      if (placed) {
+        inPlay.push(s);
+        continue;
+      }
+      const p = MOD_PLACE.exec(s);
+      if (p) {
+        placed = true;
+        places = true;
+        if (p[1] !== undefined && p[1].trim() !== "") window.push(`${p[1].trim()}.`);
+        continue;
+      }
+      if (/^Put this card (?:in|into) play\b/i.test(s)) {
+        return { refused: `no built rule puts an action modifier in its player's region yet: "${s}"` };
+      }
+      if (STAYS_IN_PLAY.some((re) => re.test(s)) || PLACE_OTHER.test(s)) {
+        return { refused: `a card placed this way can't be played by hand yet: "${s}"` };
+      }
+      window.push(s);
+    }
+    read.push({ icons, places, window: window.join(" "), inPlay: inPlay.join(" ") });
+  }
+  if (!read.some((r) => r.places)) return { refused: "cards that stay in play can't be played by hand yet" };
+  // One card in play, whichever line placed it.
+  const inPlays = new Set(read.filter((r) => r.inPlay !== "").map((r) => r.inPlay));
+  if (inPlays.size > 1) {
+    return { refused: `a card in play that differs by version can't be played by hand yet: "${[...inPlays][1]}"` };
+  }
+  const ability0 = [...inPlays][0] ?? "";
+  // A sentence of the card in play that places it again, or anywhere else.
+  const again = sentencesOf(ability0).find((s) => STAYS_IN_PLAY.some((re) => re.test(s)) || PLACE_OTHER.test(s));
+  if (again) return { refused: `a card placed this way can't be played by hand yet: "${again}"` };
+
+  // The modifier itself, read as a one-shot one: the text with the
+  // placement and the card in play taken out.
+  const windowText = read.map((r) => `${r.icons}${r.window}`.trim()).join("\n");
+  const oneShot = handCardDef({ ...card, text: windowText });
+  if ("refused" in oneShot) return oneShot;
+  const iconLines = read.filter((r) => r.icons !== "");
+  const cardPlaced = read.some((r) => r.icons === "" && r.places);
+  const modes = oneShot.def.modes.map((m, i) => {
+    const places = cardPlaced || (iconLines[i]?.places ?? false);
+    return places ? m : { ...m, oneShot: true as const };
+  });
+  if (iconLines.length > 0 && modes.length !== iconLines.length) {
+    return { refused: "its lines can't be matched to the ways it is played" };
+  }
+  // A modifier played in the polling step has no action to resolve in,
+  // and the built attach needs one.
+  const polled = (t: HandTiming[] | undefined): boolean => (t ?? []).some((x) => POLLING_TAGS.has(x));
+  if (modes.some((m) => !m.oneShot && (polled(m.timing) || polled(oneShot.def.timing)))) {
+    return { refused: "a card played in a referendum that stays in play can't be played by hand yet" };
+  }
+
+  const ex = readExclusive(ability0, card.name);
+  if ("refused" in ex) return ex;
+  // `afterResolutionAttach` obeys the built `exclusiveKey`, which the
+  // modifier's enumerator reads off its tags: its own name only.
+  if (ex.exclusive !== undefined && ex.exclusive !== card.name) {
+    return { refused: "a limit no built rule enforces on an action modifier in play" };
+  }
+  const ability = ex.ability;
+  for (const [re, why, where] of MASTER_REFUSED) {
+    if (where === "seat") continue;
+    const hit = re.exec(ability);
+    if (hit) return { refused: `${why}: "${hit[0].trim()}"` };
+  }
+  for (const s of sentencesOf(ability)) {
+    const each = EACH_GETS.exec(s);
+    if (each && !/\byou control\b/i.test(each[1]!)) {
+      return { refused: `an effect on minions its player doesn't control can't be played by hand yet: "${s}"` };
+    }
+  }
+  const scanned = scanAbility(card, ability, false, true);
+  if ("refused" in scanned) return scanned;
+  const { action } = scanned;
+  return {
+    def: {
+      ...oneShot.def,
+      modes,
+      ...(ability !== "" ? { ability } : {}),
+      ...(action ? { action } : {}),
+      ...(ex.exclusive !== undefined ? { exclusive: ex.exclusive } : {}),
+      staysInPlay: { tags: [], onActor: true },
+      text: card.text,
+    },
+  };
+}
+
 export function handCardDef(card: CatalogCard): HandVerdict {
   if (card.kind !== "library") {
     return { refused: "a vampire is read by handVampireDef" };
@@ -2147,6 +2310,9 @@ export function handCardDef(card: CatalogCard): HandVerdict {
   // `readSelfPlacing` below, and a political action (0.12.61) by
   // `readPoliticalPlacing`; every other type still waits.
   const selfPlacing = !permanent && masterKinds === null && STAYS_IN_PLAY.some((re) => re.test(text));
+  // An action modifier (0.12.64) by `readModifierPlacing`, which reads the
+  // modifier itself through this function, the placement taken out.
+  if (selfPlacing && types.length === 1 && types[0] === "Action Modifier") return readModifierPlacing(card);
   const political = types.length === 1 && types[0] === "Political Action";
   if (selfPlacing && !(types.length === 1 && types[0] === "Action") && !political) {
     return { refused: "cards that stay in play can't be played by hand yet" };

@@ -2203,7 +2203,8 @@ Each through a static a built card already uses:
 | 0.12.57 | Events (built, below) |
 | 0.12.59 | Action cards that put themselves in play (built, below) |
 | 0.12.61 | Political actions that put themselves in play (built, below) |
-| next | Action modifiers, reactions and combat cards that stay in play |
+| 0.12.64 | Action modifiers that stay in play (built, below) |
+| next | Reactions, combat cards, and the kholo titles that stay in play |
 
 #### BUILT 0.12.55: equipment and retainers
 
@@ -2529,6 +2530,77 @@ No card another reader deals changed.
 Dealt totals: one-shot library cards 220, vampires 1,181, equipment and
 retainers 23 of 120, masters and events in play 24, self-placing actions
 14, political actions in play 8.
+
+#### BUILT 0.12.64: action modifiers that stay in play
+
+Of the 20 unbuilt Action Modifier cards that stay in play (the three
+Action Modifier/Combat cards and the four Action Modifier/Reaction kholos
+are other families), 1 is dealt: Under My Skin.
+
+**What the engine plays.** An Action Modifier whose text puts it in play is
+read by `readModifierPlacing`:
+
+- The modifier itself, read by the one-shot reader with the placement and
+  the card in play taken out of the text: its timing, its lines and their
+  Disciplines, its requirements and its limits, as a one-shot modifier's.
+- Where the card goes. "…and put this card on this vampire" (or "the
+  acting vampire", "this acting vampire") is the built
+  `afterResolutionAttach`, as the built Shadow Cast and Fever Pitch use it:
+  as the modifier resolves, after its hand window opens, the card goes on
+  the minion that played it, which is the acting minion (p. 12).
+- A line that doesn't place the card ("[obf] +1 stealth." on Under My Skin)
+  is a `oneShot` mode: the card burns as a one-shot modifier's does. "As
+  [thn] above" places the card as the line it repeats does.
+- "A vampire can have only one <its name>" is the built `exclusiveKey`,
+  which the modifier's enumerator reads, as for Fever Pitch.
+
+**What its player does.** What the line does before "…and put this card
+on…" is applied from the hand window as the card resolves. What follows
+the placement is the card in play, used by hand (`hand:use`) from the
+minion carrying it.
+
+**What is refused**, each with the sentence:
+
+- Any other placement: into its player's region ("Put this card in play":
+  CrimethInc., Loup, Propaganda of the Deed; no built rule puts a modifier
+  there), on another minion ("on the ally": Command, Ghouled, Lobotomy;
+  No Confidence's "titled non-Anarch vampire controlled by the target"), on
+  a card (Forger's Hammer's weapon, Permanency's action card), or with a
+  combat cancelled (Bear-Baiting, Conscripted Statue, Massassi's Honor).
+- A card in play that differs by version. Marked Path's "[OBF] As above,
+  but for +2 stealth." changes the card in play, and the entry doesn't
+  record which line placed it. Under My Skin's "but for +2 stealth THIS
+  ACTION" is the window's, so it is read.
+- A modifier played in a referendum that stays in play: the built attach
+  needs an action.
+- The one-shot reader's own refusals: timing it can't read (Enkil Cog's
+  "…a successful bleed against your prey", Succulent Vitae, Repulsion's
+  "if this action is blocked"), a requirement (The Red Question's
+  "non-titled non-Anarch").
+- Every clause a master in play is refused for, and every clause the
+  permanent reader refuses.
+
+**Defects found.** Reading the cards the reader first dealt found two
+clauses no shared list refused. Each is in `PERMANENT_REFUSED` now, so
+every reader that shares it refuses it:
+
+1. **A burn at a set moment or on a condition**: "Burn this card during
+   your unlock phase" (Safe Passage), "…if this vampire is in torpor".
+   Its player is not asked at that moment, or would not choose it. It had
+   let **Glass Walker Pact** through ("Burn this card if another
+   Methuselah controls a werewolf"), which 0.12.56 dealt. "Burn this card
+   when it has no counters" (Cooler, Ablative Skin) stays dealt: a card
+   with none left does nothing, and its player burns it with the move
+   tool.
+2. **A penalty on the minion carrying it**: "This vampire gets -1
+   stealth". Its own player would have to apply it against himself. It had
+   let **Banshee Ironwail** through ("Bearer gets -1 stealth on each
+   action"), which 0.12.55 dealt. A penalty on an opponent's minion
+   (Priestess of Sekhmet's "Camarilla vampires get -1 intercept") is the
+   player's tool to use, and stays dealt.
+
+Dealt totals: unbuilt library and crypt cards dealt by hand 1,470 → 1,469
+(Under My Skin in; Banshee Ironwail and Glass Walker Pact out).
 
 ### The play count
 
