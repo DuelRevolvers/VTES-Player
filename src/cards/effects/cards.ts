@@ -21351,9 +21351,9 @@ export const cryptSpecs: CardSpec[] = [
   // Edge to unlock." Kalinda's clause, narrowed to one window.
   cryptPerm(200421, "Emily Carson (G5)", { unlockForEdge: "discardPhase" }),
   // "While João has no title, he cannot block titled vampires. He gets +1
-  // stealth during actions to put vampires in play." The second clause is
-  // whole but inert: no action in the pool carries the tag (owner ruling
-  // 2026-11-10, §1).
+  // stealth during actions to put vampires in play." The tag is derived by
+  // `actionTagsOf` (compile.ts) for the six Embrace-style actions; it was
+  // missing until 0.12.99 (docs/hand-play-design.md §12.5 path 2).
   condCrypt(
     200707,
     "João Bilé (G4)",

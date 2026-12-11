@@ -173,7 +173,8 @@ describe("João Bilé — while untitled, he cannot block titled vampires", () =
 
 describe("João Bilé — +1 stealth during actions to put vampires in play", () => {
   /** Alice's João bleeds; the announcement is TAGGED as a tagged action
-   *  card's would be (no card in the pool carries the tag yet). */
+   *  card's would be. The real cards (The Embrace and its kin) are played
+   *  in tests/cards/puts-vampire-in-play.test.ts. */
   function stealth(tags: string[] | null): number {
     const state = threeSeatGame();
     asVampire(must(state, "V1"), "João Bilé (G4)");

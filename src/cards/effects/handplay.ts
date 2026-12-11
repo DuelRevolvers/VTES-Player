@@ -32,6 +32,7 @@ import type {
   HandlerRegistry,
   PermanentInPlay,
   PlayContext,
+  PlayCostCardType,
   HandRestriction,
   HandTiming,
   HandTool,
@@ -1863,6 +1864,13 @@ function handVampireHandler(def: HandVampireDef): CardHandler {
       ? [{ handSize: def.handSize.amount, ...(def.handSize.whileReady ? { whileReady: true as const } : {}) }]
       : []),
     ...(def.transfers ? [{ transfers: def.transfers, whileReady: true as const }] : []),
+    // §12.5 path 2: João Bilé's stealth static, and its ally/retainer twin.
+    ...(def.recruitOrPutStealth
+      ? [
+          { stealth: def.recruitOrPutStealth, actionCardTypes: ["ally", "retainer"] as PlayCostCardType[] },
+          { stealth: def.recruitOrPutStealth, actionCardTags: ["putsVampireInPlay"] },
+        ]
+      : []),
   ];
   const h = compileSpec({
     krcgId: 0,
@@ -1887,6 +1895,20 @@ function handVampireHandler(def: HandVampireDef): CardHandler {
           : {}),
         ...(def.playsAs?.titles ? { playsAsTitle: [...def.playsAs.titles] } : {}),
         ...(def.handSizeAura ? { handSizeAura: { ...def.handSizeAura } } : {}),
+        // §12.5 path 2: Máddji's and Kuyén's shape, so the engine charges
+        // the cut and its gate.
+        ...(def.costCut
+          ? {
+              playCostMod: {
+                amount: -def.costCut.amount,
+                pays: "bloodOrPool" as const,
+                minions: "bearer" as const,
+                ...(def.costCut.on === "allyRetainer"
+                  ? { cardTypes: ["ally", "retainer"] as PlayCostCardType[] }
+                  : { cardTypes: ["action"] as PlayCostCardType[], tags: ["putsVampireInPlay"] }),
+              },
+            }
+          : {}),
         // §12.3: a bar on who may block it, through the statics the built
         // Libertas and Rexton use, so `mayAttemptBlock` binds every seat.
         ...(def.alliesCannotBlock ? { alliesCannotBlock: true } : {}),

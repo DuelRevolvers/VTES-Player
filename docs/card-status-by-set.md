@@ -65,10 +65,10 @@
 | Tenth Anniversary (2004)                 |   190 |    17 |   **9%** |               0 |        9% |       127 |   30 |    3 |    4 |      60 |       76 |      0 |
 | Kindred Most Wanted promo (2005)         |     1 |     0 |   **0%** |               0 |        0% |         1 |    0 |    0 |    0 |       0 |        1 |      0 |
 | 2005 Tournament promo (2005)             |     2 |     0 |   **0%** |               0 |        0% |         1 |    2 |    0 |    0 |       0 |        0 |      0 |
-| Kindred Most Wanted (2005)               |   314 |   136 |  **43%** |               1 |       44% |        77 |   47 |   15 |   34 |      17 |       64 |      0 |
+| Kindred Most Wanted (2005)               |   314 |   136 |  **43%** |               1 |       44% |        78 |   47 |   15 |   34 |      17 |       64 |      0 |
 | Legacies of Blood promo (2005)           |     2 |     0 |   **0%** |               0 |        0% |         1 |    0 |    0 |    0 |       0 |        2 |      0 |
 | 2005 Storyline promo (2005)              |     3 |     0 |   **0%** |               0 |        0% |         3 |    0 |    0 |    0 |       0 |        3 |      0 |
-| Legacies of Blood (2005)                 |   461 |   107 |  **23%** |               0 |       23% |       148 |  116 |   15 |  124 |      24 |       75 |      0 |
+| Legacies of Blood (2005)                 |   461 |   107 |  **23%** |               0 |       23% |       149 |  116 |   15 |  124 |      24 |       75 |      0 |
 | 2006 Tournament promo (2006)             |     7 |     3 |  **43%** |               0 |       43% |         2 |    2 |    1 |    0 |       0 |        1 |      0 |
 | Nights of Reckoning (2006)               |    60 |     0 |   **0%** |               0 |        0% |         0 |   14 |    0 |   26 |       0 |        0 |     20 |
 | 2006 Championship promo (2006)           |     1 |     0 |   **0%** |               0 |        0% |         1 |    0 |    0 |    0 |       0 |        1 |      0 |
@@ -144,8 +144,8 @@
 | 2025 CC Promo (2025)                     |     2 |     2 | **100%** |               0 |      100% |         0 |    0 |    0 |    0 |       0 |        0 |      0 |
 | ★ Sabbat V5 (2025)                       |   146 |   124 |  **85%** |              22 |      100% |         0 |    0 |    0 |    0 |       0 |        0 |      0 |
 | 2025 European GP Promo (2025)            |     1 |     1 | **100%** |               0 |      100% |         0 |    0 |    0 |    0 |       0 |        0 |      0 |
-| Print on Demand                          |   943 |    82 |   **9%** |               0 |        9% |       465 |  127 |    3 |  295 |      88 |      348 |      0 |
-| **All unique cards**                     |  4149 |  1165 |  **28%** |             170 |       32% |      1513 |  737 |  137 |  478 |     334 |     1108 |     20 |
+| Print on Demand                          |   943 |    82 |   **9%** |               0 |        9% |       466 |  127 |    3 |  295 |      88 |      348 |      0 |
+| **All unique cards**                     |  4149 |  1165 |  **28%** |             170 |       32% |      1515 |  737 |  137 |  478 |     334 |     1108 |     20 |
 
 ## Totals
 
@@ -160,7 +160,7 @@
 | Planned §7 build (legacy vampire, ability)                                 |     1108 |  27% |
 | Imbued (out of scope)                                                      |       20 |   0% |
 | **Total**                                                                  | **4149** | 100% |
-| Hand play (not built, dealt at Any card tables; overlaps the planned rows) |     1513 |  36% |
+| Hand play (not built, dealt at Any card tables; overlaps the planned rows) |     1515 |  37% |
 
 Nothing is cut or blocked: every card not yet built is in one of the five
 planned buckets, except the Imbued. No date is attached to a bucket — waves land on the owner's
@@ -285,11 +285,11 @@ Two decks are left out on purpose, at the owner's word (2026-09-15):
 | Tremere antitribu               | Black Hand            | 2003 |    12 |      77 |      **100%** |         0 | yes         | —                             |
 | Alastors                        | Kindred Most Wanted   | 2005 |    12 |      77 |       **74%** |        10 | yes         | —                             |
 | Anathema                        | Kindred Most Wanted   | 2005 |    12 |      77 |       **73%** |        12 | yes         | —                             |
-| Baali                           | Kindred Most Wanted   | 2005 |    12 |      77 |       **47%** |        20 | yes         | —                             |
+| Baali                           | Kindred Most Wanted   | 2005 |    12 |      77 |       **47%** |        21 | yes         | —                             |
 | Gangrel antitribu               | Kindred Most Wanted   | 2005 |    12 |      77 |       **66%** |        12 | yes         | —                             |
 | Akunanse                        | Legacies of Blood     | 2005 |    12 |      77 |       **62%** |        13 | yes         | —                             |
 | Guruhi                          | Legacies of Blood     | 2005 |    12 |      77 |       **66%** |        19 | yes         | —                             |
-| Ishtarri                        | Legacies of Blood     | 2005 |    12 |      77 |       **65%** |        24 | yes         | —                             |
+| Ishtarri                        | Legacies of Blood     | 2005 |    12 |      77 |       **65%** |        26 | yes         | —                             |
 | Osebo                           | Legacies of Blood     | 2005 |    12 |      77 |       **61%** |        25 | yes         | —                             |
 | Brujah antitribu                | Third Edition         | 2006 |    12 |      77 |       **98%** |         2 | yes         | —                             |
 | Malkavian antitribu             | Third Edition         | 2006 |    12 |      77 |       **67%** |        22 | yes         | —                             |

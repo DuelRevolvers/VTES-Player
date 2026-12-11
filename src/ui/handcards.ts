@@ -1185,6 +1185,8 @@ const VAMPIRE_FORCED: readonly RegExp[] = [
   /\bdo(?:es)? not affect (?:him|her|his|its)\b/i,
   /\bdo(?:es)? not (?:lock|tap)\b/i,
   /\bdo(?:es)? not burn blood to pay\b/i,
+  // No cost pattern yet: one would take 54 dealt vampires out of hand play
+  // (§12.5 path 2, §12.10 question 7).
 ];
 
 /** "Princes cannot block Ellison", "Minions in combat with her cannot press
@@ -1419,6 +1421,29 @@ export function handVampireDef(card: CatalogCard): HandVampireVerdict {
     ability = ability.replace(s, " ").trim();
   }
 
+  // §12.5 path 2: "an action to put a vampire in play" names an action (the
+  // six Embrace-style cards, tagged `putsVampireInPlay`); it puts nothing in
+  // play itself. Each sentence becomes the built static a pool card uses, so
+  // it's taken out before `NO_TOOL` and the cost pattern see it. Exact
+  // wording only.
+  const putStealth = new RegExp(
+    `^${who} gets \\+(\\d) stealth when recruiting, employing, or taking an action to put a vampire in play\\.$`,
+  );
+  const allyCut = new RegExp(`^Allies and retainers cost (?:him|her|them|${who}) (\\d) less blood or pool\\.$`);
+  const putCut = new RegExp(`^Actions to put vampires in play cost ${who} -(\\d) blood or pool\\.$`);
+  let recruitOrPutStealth: number | undefined;
+  let costCut: HandVampireDef["costCut"];
+  for (const s of ability.split(/(?<=\.)\s+/)) {
+    const st = putStealth.exec(s);
+    const ac = allyCut.exec(s);
+    const pc = putCut.exec(s);
+    if (st) recruitOrPutStealth = Number(st[1]);
+    else if ((ac || pc) && costCut === undefined) {
+      costCut = { amount: Number((ac ?? pc)![1]), on: ac ? "allyRetainer" : "putsVampireInPlay" };
+    } else continue;
+    ability = ability.replace(s, " ").trim();
+  }
+
   // The printed action, if any: one, of a plain kind.
   let action: HandVampireDef["action"];
   const actions = [...ability.matchAll(VAMPIRE_ACTION)];
@@ -1506,6 +1531,8 @@ export function handVampireDef(card: CatalogCard): HandVampireVerdict {
       ...(bars.cannotBeBlockedBy ? { cannotBeBlockedBy: bars.cannotBeBlockedBy } : {}),
       ...(entersCombat ? { entersCombat: true as const } : {}),
       ...(torporToReady ? { torporToReady: true as const } : {}),
+      ...(recruitOrPutStealth !== undefined ? { recruitOrPutStealth } : {}),
+      ...(costCut ? { costCut } : {}),
       text: card.text,
       ...(card.image ? { image: card.image } : {}),
     },

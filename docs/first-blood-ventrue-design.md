@@ -32,6 +32,8 @@ Graham prints no ability and enters free when the groups open.
 3. **João, second sentence.** "Actions to put vampires in play" is read as
    an action whose effect moves a vampire into a controlled region (an
    Embrace-style action). **No action in the current pool does this.**
+   (Wrong when written: The Embrace was in the pool. Fixed 0.12.99; see
+   `docs/hand-play-design.md` §12.5 path 2.)
    Kindred Intelligence moves a card to the uncontrolled region, which is
    not in play. Gather is a vampire-moving card, but its action puts the
    Gather card in play, and the move happens later, in the influence
@@ -111,8 +113,11 @@ positive case and the negative space for each card:
     block obeys it too.
   - `ConditionalStatic.actionCardTags`, read off
     `ActionAnnounced.cardTags`, which carries the announcing handler's
-    `permanentTags`. The tag is `putsVampireInPlay`. A future action card
-    that puts a vampire in play declares that tag in `permanent.tags`.
+    `permanentTags`. The tag is `putsVampireInPlay`. **Corrected 0.12.99:**
+    the tag is derived by `actionTagsOf` (`compile.ts`) for every action
+    whose card becomes a vampire, and six were already built (The Embrace
+    among them), so item 3's "no action in the current pool does this" was
+    wrong. See `docs/hand-play-design.md` §12.5 path 2.
 - **Lodin:** `preventByStrikeSource` (Kevlar Vest) gained
   `opposingStrikesOnly`. The option requires the damage item's `source`
   to be the other combatant; `source` is null for environmental damage.

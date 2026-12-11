@@ -765,6 +765,23 @@ const COST_TYPES_BY_CARD_TYPE: Record<CardSpec["cardType"], PlayCostCardType[]> 
 };
 
 /**
+ * An action card's announced tags (`ActionAnnounced.cardTags`): its printed
+ * `actionTags`, and `putsVampireInPlay` for a card that becomes a vampire
+ * (The Embrace and its five kin — "actions to put vampires in play", João
+ * Bilé, Azaneal, Jibade). Gather stays out: its vampire moves later, in the
+ * influence phase. ONE helper for the handler, which payment reads, and for
+ * `costOf`, the gate: the gate read the spec's permanent tags alone, so
+ * Azaneal's discount was charged but never reachable.
+ * docs/hand-play-design.md §12.5 path 2
+ */
+function actionTagsOf(spec: CardSpec): string[] {
+  const tags = [...(spec.actionTags ?? [])];
+  const becomes = spec.modes.some((m) => m.effects.some((e) => e.kind === "becomesVampire"));
+  if (spec.cardType === "action" && becomes && !tags.includes("putsVampireInPlay")) tags.push("putsVampireInPlay");
+  return tags;
+}
+
+/**
  * What a card costs the given minion to play right now — the printed cost
  * put through `playCostFor` (docs/play-cost-design.md §3). Every
  * affordability gate in this file calls this rather than reading
@@ -800,7 +817,7 @@ function costOf(
       types,
       requires: mode ? modeDisciplines(mode) : [],
       requiresClans: spec.requiresClan ?? [],
-      tags: spec.permanent?.tags ?? [],
+      tags: [...(spec.permanent?.tags ?? []), ...(spec.cardType === "action" ? actionTagsOf(spec) : [])],
     },
     minion,
     ctx.action,
@@ -2376,7 +2393,7 @@ function compileActionCard(spec: CardSpec): CardHandler {
     // never charged, and the fuzz cannot see a cost that is not taken.
     poolCost: spec.poolCost ?? 0,
     isActionCard: true,
-    ...(spec.actionTags ? { permanentTags: spec.actionTags } : {}),
+    ...(actionTagsOf(spec).length > 0 ? { permanentTags: actionTagsOf(spec) } : {}),
 
     options(card, ctx) {
       if (ctx.window !== "turn.minion") return refuseAll(ctx, "window");

@@ -3141,14 +3141,112 @@ of these are true:
 No action frame is pushed, so nothing can block it (p. 34). Tests:
 `tests/cards/hand-play-torpor.test.ts`.
 
-**Path 2 is not built: the shape above doesn't fit its cards.** Jibade
-el-Bahrawi and Azaneal don't move a vampire. Their text changes an action
-that does: "gets +1 stealth when … taking an action to put a vampire in
-play", and "Actions to put vampires in play cost Azaneal -1 blood or
-pool". A move tool from the uncontrolled region wouldn't make either card
-do what it prints. The only catalogue card that prints the move itself is
-Thicker than Blood, and its Blood Brother circle has no reader. This
-waits on the owner (§12.10, question 4).
+**Path 2: the shape above doesn't fit its cards.** Jibade el-Bahrawi and
+Azaneal don't move a vampire. Their text changes an action that does:
+"gets +1 stealth when … taking an action to put a vampire in play", and
+"Actions to put vampires in play cost Azaneal -1 blood or pool". A move
+tool from the uncontrolled region wouldn't make either card do what it
+prints. The owner's answer to question 4 (December 11, 2026) was "Build
+the action". The design for that is below and waits on questions 5 and 6.
+
+**Path 2 design (0.12.98, for owner review).**
+
+*The action is already in the pool.* The 0.12.97 note above and
+`docs/first-blood-ventrue-design.md` §1 item 3 both say that no action in
+the pool puts a vampire in play. That's wrong, and it was wrong when it was
+written. Six built action cards do it, each with "Put this card in play.
+It becomes a … vampire":
+
+| Card | Admitted |
+| --- | --- |
+| The Embrace | 2026-10-06, before João Bilé's tag (2026-11-10) |
+| Third Tradition: Progeny | built |
+| Creation Rites | built |
+| Tumnimos | built |
+| Waters of Duat | built |
+| Childe of the Revolution | built |
+
+The first-blood note itself reads the phrase as "an Embrace-style action",
+so this is the reading already on record, applied to cards it missed.
+Gather stays out, as that note says: its action puts Gather in play, and
+the vampire moves later, in the influence phase.
+
+*A defect in a pool card.* João Bilé (G4) is in the pool. His "+1 stealth
+during actions to put vampires in play" reads the `putsVampireInPlay` tag,
+and none of the six actions carries it. His stealth has never applied.
+
+*The build.*
+
+1. **The tag is derived, not written six times.** The spec compiler adds
+   `putsVampireInPlay` to `permanentTags` for every handler whose mode
+   has a `becomesVampire` effect. That's the same central place that adds
+   `equipment` (`cards.ts`, the `isEquipment` block), so a seventh such
+   card can't forget it. This fixes João Bilé.
+2. **Hand play reads the action's name as a name.** `NO_TOOL`'s "put … in
+   play" pattern fires on "an action to put a vampire in play", which
+   names an action and does nothing itself. That exact phrase is taken out
+   first, as `recruits?(?! action)` already does for recruit actions.
+3. **Jibade's two sentences become built statics,** read on their exact
+   wording only:
+   - "Jibade gets +1 stealth when recruiting, employing, or taking an
+     action to put a vampire in play" becomes two conditional stealth
+     statics: `{ stealth: 1, actionCardTypes: ["ally", "retainer"] }` and
+     `{ stealth: 1, actionCardTags: ["putsVampireInPlay"] }`. One action
+     card can't match both, so the bonus is never +2.
+   - "Allies and retainers cost him 1 less blood or pool" becomes
+     Máddji's `playCostMod`: `{ amount: -1, pays: "bloodOrPool",
+     cardTypes: ["ally", "retainer"], minions: "bearer" }`.
+4. **Azaneal's sentence becomes a built `playCostMod`:** `{ amount: -1,
+   pays: "bloodOrPool", cardTypes: ["action"], tags: ["putsVampireInPlay"],
+   minions: "bearer" }`. "Infernal" is already read.
+5. **A cost change is enforced, never left to the table.** A cost cut
+   loosens a gate: Azaneal with 1 blood can play The Embrace (2 blood), so
+   by owner answer 5 it has to go through a built rule. `VAMPIRE_FORCED`
+   has no cost pattern today, so any other hand vampire that prints one is
+   left for the table to honour. The build adds the pattern after steps 3
+   and 4 take their sentences, and reports which dealt vampires it newly
+   refuses.
+
+Jack Drake (G4) stays refused: "When you put a younger vampire in play
+from your uncontrolled region" is influencing, not an action. Thicker
+than Blood stays refused: its Blood Brother circle has no reader.
+
+*Tests* (`tests/cards/puts-vampire-in-play.test.ts`):
+
+- The tag is on all six handlers and on no other handler in the registry.
+- João gets +1 stealth on The Embrace. He gets nothing extra on a bleed
+  or on Gather. A vampire without his ability gets only the card's own +1.
+- Jibade (by hand) gets +1 on The Embrace and +1 on an ally, never +2, and
+  nothing on a bleed. An ally costs him 1 less.
+- Azaneal (by hand) pays 1 blood for The Embrace, and can play it with 1
+  blood. Azaneal pays full price for an action card without the tag.
+- Each verdict: Jibade and Azaneal are dealt. A changed wording of either
+  sentence is still refused.
+
+**Built (0.12.99), path 2, with questions 5 and 6 as recommended.** Two
+departures from the design above:
+
+- **The tag lives in the compiler, not in `backfillCentralQueries`.**
+  `actionTagsOf(spec)` in `compile.ts` returns an action card's printed
+  `actionTags` plus `putsVampireInPlay` when a mode has `becomesVampire`.
+  The handler's `permanentTags` and `costOf` both read it. Building it
+  first in `backfillCentralQueries` found a second defect: **the gate and
+  the payment read different tags.** `costOf`, which decides whether a
+  play is offered, read only `spec.permanent.tags`, while payment
+  (`pricedCardOf`) reads the handler's `permanentTags`. Azaneal was charged
+  1 blood for The Embrace but wasn't offered it with 1 blood. This is the
+  Aranthebes pool-cost defect's shape (2026-08-31). `costOf` now reads the
+  union of both tag lists for an action card.
+- **Step 5 isn't built.** The audit found that a cost pattern in
+  `VAMPIRE_FORCED` takes **54** dealt vampires out of hand play (1,513 to
+  1,461). Most print a shape a built `playCostMod` already has, such as
+  "Cards requiring Quietus [qui] cost Izhim 1 fewer blood" (Libertas's
+  `requiresDiscipline`) or "Allies and retainers cost Regina 1 fewer blood
+  or pool" (Máddji's). Those cost sentences stay for the table to honour,
+  as they did before 0.12.99. This waits on the owner (§12.10, question 7).
+
+`docs/first-blood-ventrue-design.md` §1 is corrected. Hand play went from
+1,513 to 1,515: Jibade el-Bahrawi and Azaneal.
 
 ### 12.6 "Does not unlock as normal"
 
@@ -3245,7 +3343,9 @@ regenerated `docs/card-status-by-set.md`.
 5. Restrictions mapped to existing rules (§12.3). **BUILT 0.12.96**
    (see "Built" in §12.3).
 6. Move paths 1 and 2 (§12.5). Path 3 after question 3. **Path 1 BUILT
-   0.12.97** (see "Built" in §12.5). Path 2 waits on §12.10 question 4.
+   0.12.97** (see "Built" in §12.5). **Path 2 BUILT 0.12.99** (see
+   "Built (0.12.99)" in §12.5); its cost-pattern step waits on §12.10
+   question 7.
 
 ### 12.9 Tests
 
@@ -3299,3 +3399,32 @@ fetched permanents come after steps 1 to 6.
    actions, or should both stay refused until a card that takes that
    action is built? **Recommended: stay refused.** No action of that kind
    can be played by hand yet, so a rule on it would have no reader.
+   **Owner answer (December 11, 2026): "Build the action".** Building it
+   found that six such actions are already built (§12.5, "Path 2
+   design"), which raises questions 5 and 6.
+5. **The reading.** "An action to put a vampire in play" covers the six
+   Embrace-style actions, whose card becomes a vampire, and not Gather,
+   whose vampire moves later in the influence phase. Is that right?
+   **Recommended: yes.** It's the reading already written down for João
+   Bilé.
+6. **João Bilé, a pool card.** His +1 stealth on those actions has never
+   applied. Fix it in this step? **Recommended: yes.** A card in the pool
+   has to do everything it prints.
+
+**Owner answers (December 11, 2026): 5 and 6 as recommended.** Built
+0.12.99.
+
+7. **Cost changes on hand vampires (found building path 2, 0.12.99).** 54
+   dealt vampires print a change to what a card costs, and the table
+   honours it by hand, though by owner answer 5 a loosened gate must go
+   through a built rule. Three ways:
+   - **A.** Read the shapes a built `playCostMod` already has (by
+     Discipline, by clan, by type, by sub-type, on the bearer) into that
+     static, as path 2 did for Jibade and Azaneal, and refuse the rest.
+     The list of shapes and what each keeps comes first, for review.
+   - **B.** Refuse all 54 now (1,513 to 1,461), then bring them back as A
+     builds the shapes.
+   - **C.** Leave them as they are.
+
+   **Recommended: A.** It keeps most of them and closes the gap; B drops
+   precons from Any card tables in the meantime.

@@ -692,7 +692,9 @@ export interface ConditionalStatic {
   /** "…during actions to PUT VAMPIRES IN PLAY" (João Bilé) — a property of
    *  the announcing card, read off `ActionAnnounced.cardTags` (the
    *  announcing handler's `permanentTags`). The tag is `putsVampireInPlay`.
-   *  No action in the pool carries it yet. docs/first-blood-ventrue-design.md §1 */
+   *  `actionTagsOf` (compile.ts) derives it for every action whose card becomes
+   *  a vampire. docs/first-blood-ventrue-design.md §1,
+   *  docs/hand-play-design.md §12.5 path 2 */
   actionCardTags?: string[];
   /** "…during actions directed at their controller" (Abbot, Guardian
    *  Angel) — read against the minion this static sits on. */
@@ -5120,6 +5122,16 @@ export interface HandVampireDef {
    *  to move to your ready region" (§12.5 path 1): an ability, not the
    *  leave-torpor action (p. 34), so it can't be blocked. */
   torporToReady?: true;
+  /** "Jibade gets +1 stealth when recruiting, employing, or taking an
+   *  action to put a vampire in play" (§12.5 path 2): two conditional
+   *  stealth statics, on ally/retainer actions and on `putsVampireInPlay`
+   *  actions. One action card can't match both. */
+  recruitOrPutStealth?: number;
+  /** "Allies and retainers cost him 1 less blood or pool" (Jibade) or
+   *  "Actions to put vampires in play cost Azaneal -1 blood or pool"
+   *  (Azaneal): a built `playCostMod` on the bearer, so the engine charges
+   *  it and its gate (§12.5 path 2). `amount` is the cut, positive. */
+  costCut?: { amount: number; on: "allyRetainer" | "putsVampireInPlay" };
   text: string;
   image?: string;
 }
