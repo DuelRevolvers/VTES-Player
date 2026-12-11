@@ -174,6 +174,44 @@ describe("the reader deals a master that stays in play by its outside", () => {
   });
 });
 
+describe("the reader defects §12.7 found (0.12.92)", () => {
+  const reason = (c: CatalogCard): string => {
+    const v = handCardDef(c);
+    return "refused" in v ? v.refused : "dealt";
+  };
+
+  it("NEGATIVE: another Methuselah's phase spelt 'his or her' is refused for that, with its damage refusal lifted", () => {
+    // §12.8 step 2 lifts the damage refusal; simulate it, so the clause
+    // that remains is the one pinned.
+    const deploy = card("Deploy the Hand");
+    const lifted = { ...deploy, text: deploy.text.replace(/, who takes 2 unpreventable damage/, "") };
+    expect(lifted.text).not.toMatch(/damage/);
+    expect(reason(lifted)).toMatch(/another Methuselah's unlock/);
+    expect(reason(lifted)).toMatch(/During his or her unlock phase, a Methuselah/);
+    // Sabbat Threat was dealt before this fix: its pool burn falls in other
+    // Methuselahs' unlock phases.
+    expect(reason(card("Sabbat Threat"))).toMatch(/another Methuselah's unlock/);
+  });
+
+  it("a minion's or controller's 'his or her' phase is not that clause", () => {
+    // Corporal Reservoir: "This vampire may burn a blood to unlock this card
+    // during his or her unlock phase." Its own refusal, if any, is not this.
+    expect(reason(card("Corporal Reservoir"))).not.toMatch(/another Methuselah's/);
+  });
+
+  it("Heidelberg Castle's 'Cannot be used during an action' is a timing on hand:use, not a restriction", () => {
+    const v = handCardDef(card("Heidelberg Castle, Germany"));
+    expect("refused" in v ? v.refused : "dealt").toBe("dealt");
+    expect("def" in v && v.def.useNotDuringAction).toBe(true);
+    expect("def" in v && v.def.ability).toBe(
+      "Lock to move blood, equipment and/or retainers between any two ready vampires you control.",
+    );
+    // NEGATIVE: a master without the sentence carries no such limit.
+    const m = handCardDef(card("Mbare Market, Harare"));
+    expect("def" in m && m.def.useNotDuringAction).toBeUndefined();
+  });
+});
+
 // ---------------------------------------------------------------------------
 // The engine
 // ---------------------------------------------------------------------------
@@ -220,6 +258,43 @@ describe("a master in its controller's region (p. 17)", () => {
     engine.choose(ids(win).find((id) => id.endsWith(":hand:done"))!);
     // Latched for the rest of this window (the Shilmulo Tarot bug).
     expect(ids(engine.decision())).not.toContain(`ability:${HAUNT}:m1:hand`);
+  });
+
+  it("'Cannot be used during an action': hand:use is offered outside an action and NEVER during one", () => {
+    const CASTLE = "Hand Castle";
+    const state = game([]);
+    state.handPlay!.cards[CASTLE] = def(CASTLE, ["Master"], {
+      unique: true,
+      ability: "Lock to move blood between any two ready vampires you control.",
+      useNotDuringAction: true,
+      staysInPlay: { tags: ["location"] },
+    });
+    for (const [id, name] of [["m1", HAUNT], ["m2", CASTLE]] as const) {
+      state.seats[0]!.permanents.push({
+        card: { id, name },
+        locked: false,
+        usedThisPhase: false,
+        statics: {},
+        tags: ["location"],
+      });
+    }
+    const engine = engineFor(state);
+    // Outside an action, both are offered.
+    const first = engine.decision()!;
+    expect(ids(first)).toContain(`ability:${HAUNT}:m1:hand`);
+    expect(ids(first)).toContain(`ability:${CASTLE}:m2:hand`);
+    // Bleed, then reach a decision of Alice's inside the action where the
+    // control master (no limit) is offered.
+    const bleedDp = walk(engine, (d) => d.seat === "Alice" && ids(d).some((id) => id.startsWith("bleed:")));
+    engine.choose(ids(bleedDp).find((id) => id.startsWith("bleed:"))!);
+    const inAction = walk(
+      engine,
+      (d) =>
+        d.seat === "Alice" &&
+        engine.state.frames.some((f) => f.kind === "action") &&
+        ids(d).includes(`ability:${HAUNT}:m1:hand`),
+    );
+    expect(ids(inAction)).not.toContain(`ability:${CASTLE}:m2:hand`);
   });
 
   it("NEGATIVE: a bot is never offered it", () => {

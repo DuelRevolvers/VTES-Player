@@ -5369,6 +5369,10 @@ export interface HandCardDef {
    *  play its controller may open the hand window from it (`hand:use`),
    *  as a hand vampire's ability does. Absent when it prints nothing. */
   ability?: string;
+  /** "Cannot be used during an action" (Heidelberg Castle, Germany): a
+   *  timing limit on the card's own ability, so `hand:use` isn't offered
+   *  while an action is under way (docs/hand-play-design.md §12.7). */
+  useNotDuringAction?: true;
   /** Step 6: the action it grants the minion carrying it ("may … as a +1
    *  stealth Ⓓ action"), played as a hand vampire's printed action is. */
   action?: HandVampireDef["action"];

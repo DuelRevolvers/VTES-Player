@@ -2842,3 +2842,274 @@ fall below p. 14's minimums.
   bundle or re-released original is listed. They also check that the deck
   reads back copy for copy, deals at an Any card table, and is refused to
   a bot and by a Whole cards only table.
+
+## 12. Five more tools for the half-built precons (design, December 11, 2026: APPROVED, §12.10)
+
+**The request (owner, December 11, 2026):** make more cards in the
+unfinished legacy precons playable by hand.
+
+**What blocks the precons.** 34 half-built precons have a legal deck
+shape. Hand play deals one of them (§11). In the other 33, the most
+common refusals are these, counted over the whole catalogue (the precon
+cards are a subset):
+
+| Refusal | Catalogue | In a precon |
+| --- | --- | --- |
+| Damage outside a strike | 37 | 12 |
+| A restriction on an opponent that no rule enforces | 67 | 14 |
+| A vampire's printed "enter combat" action, and other ways to start a combat | 45 + 11 | 13 + 5 |
+| Putting a card into play | 45 | 11 |
+| "Does not unlock as normal" | 13 | 2 |
+
+Allies (11 precon cards) stay out by the owner's answer in §10. The
+catch-all "a combat effect no tool applies" (33 precon cards) is 33
+different effects, so no single tool shortens it.
+
+### 12.1 A correction to the first estimate
+
+The first estimate said these five tools would make Black Hand
+*Toreador antitribu* fully playable. **They don't.** The estimate read
+only each card's first refusal. Read again with that clause taken out:
+
+- **Deploy the Hand** puts target counters on Methuselahs. Then, in each
+  of those Methuselahs' own unlock phases, *they* choose a minion to take
+  the damage. Only the card's player gets a hand window (§2), so no
+  window reaches that choice. The reader misses this today, because "During
+  his or her unlock phase" isn't in the other-Methuselah's-phase pattern
+  (§9.8, 0.12.56 defect 4). It's refused only because the damage comes
+  first. See §12.7.
+- **Wooden Stake** is also transferred to the vampire it sends to torpor,
+  and "no tool moves a card in play from one minion to another". Its
+  "doesn't unlock as normal" lasts only "as long as he or she remains in
+  torpor", a condition no built rule checks.
+- **Venere Carboni** is freed by §12.5.
+
+So this section frees cards across many precons but, on its own, **no
+whole deck**. The deck closest after it is still *Toreador antitribu*,
+blocked by Deploy the Hand and Wooden Stake. Those two are better built as
+real cards in the card-wave session (question 1).
+
+### 12.2 Damage outside a strike
+
+**The rule.** "Any damage not inflicted by a minion either as a strike,
+or by an explicit effect ('this minion inflicts...') is environmental"
+(p. 31). Damage that isn't a strike can't be dodged (p. 31). A vampire
+mends damage with blood, and one that can't mend it all goes to torpor
+(p. 31, p. 34).
+
+**What the engine has.** `ops.applyEnvironmentalDamage(minion, amount,
+aggravated)` lands damage outside combat with `source: null` and no
+prevention window, through the same `applyResolvedDamage` that combat
+uses. Combat damage enters only through the private `pushPendingDamage`
+(§9.5 fault 3).
+
+**Two shapes, two answers:**
+
+1. **Outside combat, in a window the card's player already gets**
+   (action resolution, a master, a reaction, an after-resolution
+   ability). Precon cards: Edged Illusion, Brick Laying `[POT]`,
+   Illegal Search and Seizure, Bloodstorm of Chorazin, The Crocodile
+   Temple, Jaroslav Pascek and Tanginé (their printed actions).
+   - **New tool:** `hand:damage:<minion>`, one point per use, offered up
+     to the amount the card prints. The reader stores the amount and
+     whether it's aggravated in the def, so the table can't deal more or
+     different damage than the card says.
+   - **New op:** `ops.applyDamageOutsideCombat(minion, amount, aggravated,
+     source)`. `applyEnvironmentalDamage` becomes its `source: null`
+     case. "This minion inflicts" (Jaroslav, Tanginé) passes the minion
+     as `source`, because "immune to damage from …" reads it.
+   - **Preventable damage.** No built card prevents damage outside
+     combat (checked on December 11, 2026, by text). So preventable and
+     unpreventable damage land the same way today. A guard test fails the
+     day a built card can prevent damage outside combat, so the
+     difference can't go unnoticed (question 2).
+2. **In combat, each round, from a card in play** (Razor Bat, Elephant
+   Guardian, Petaniqua). No tool: it's read into the existing
+   `combatRoundDamage` static where the sentence matches it exactly, so
+   the engine applies it through `pushPendingDamage` as it does for built
+   retainers. Razor Bat matches (`{ amount: 1, ranged: true }`). Elephant
+   Guardian ("the acting minion … if the range is close") and Petaniqua
+   ("before range is determined", rounds after the first) don't, and stay
+   refused.
+
+Damage the reader can't place in either shape stays refused.
+
+### 12.3 Restrictions on an opponent
+
+**What §9.5 answer 5 already says:** a restriction on an opponent is read
+into the def and enforced by an existing engine rule where one fits, so a
+bot is bound as a person is. A card with no matching rule is refused.
+The 67 cards are many shapes, not one. These have a rule already:
+
+| Sentence shape | Existing rule | Precon cards |
+| --- | --- | --- |
+| "Allies cannot block her" | `alliesCannotBlock` | Stanislava |
+| "He cannot block vampires of those clans" | `cannotBlockClans` | Reginald Moore (with §12.4) |
+| "… cannot act this turn" | `cannotActThisTurn` | Brother in Arms, Create Gargoyle, Hatchling (each has another refusal) |
+| "… cannot cast any votes or ballots" | `cannotCastVotes` (the scope "in this referendum" is checked at build time) | Confusion of the Eye |
+| "… cannot block or play reaction cards" | `blockRestrictions.cannotBlock`, `noReactionsFrom` | Blind Spot |
+
+Each mapping is confirmed against the rule's readers at build time
+(lesson: "a field at TWO levels needs its READER checked"). Shapes with
+no rule stay refused: "Contracts cannot be placed on Iliana", "Frenzy
+cards cannot be played on Aleister", "cannot gain blood" (Ex Nihilo), and
+"Minions with any of your corruption counters cannot block him".
+
+**Not a restriction on an opponent:** Heidelberg Castle's "Cannot be
+used during an action" limits the card's own ability. It's misfiled, and
+it's read as a timing limit on `hand:use` instead.
+
+### 12.4 Vampires and cards that start a combat
+
+**Printed rush actions (45 vampires, 13 in precons).** "Faruq may enter
+combat with any Assamite controlled by another Methuselah as a Ⓓ
+action." Library cards with "Ⓓ Enter combat with …" are already played
+by hand as a rush (`readRush`, step 4, `hand-rush-design.md`). A vampire's
+printed action is read only as a plain action, so it's refused to keep its
+kind. **The change:** the vampire reader sends a printed "enter combat
+with … as a Ⓓ action" to `readRush`'s target reader, and the vampire
+offers it as a rush, its target chosen at announcement (p. 25). Seven
+built vampires already work this way (such as Theo Bell (G6) and Uta
+Kovacs). An "in that combat" rider is read only where a built credit
+fits ("+1 strength" is `addCombatStrengthTo`). Anything else keeps the
+vampire refused.
+
+**Other "enters combat" sentences (11 cards).** The regex catches three
+different things:
+
+- **A trigger** ("When Michael enters combat, you may draw 1 card"): a
+  `hand:use` offer to the vampire's player when the combat frame is
+  pushed. It's a choice frame, not a combat step, so `settleCombat`,
+  `combatDecision` and `applyCombatPass` don't change.
+- **A restriction** ("cannot … take actions to enter combat with them"):
+  read into a rush-target bar if the engine has one, checked at build
+  time, or refused.
+- **Another way to start a combat** (Blithe Acceptance, Michael
+  diCarlo): stays refused. Big Game waits on its Red List branch, as in
+  `hand-rush-design.md`.
+
+### 12.5 Putting a card into play
+
+The move tool (`handplay.ts`) has no path into a ready region. Three
+shapes:
+
+1. **Your own vampire, from torpor to your ready region** (Venere
+   Carboni: "If Venere is in torpor during your unlock phase, he may burn
+   1 blood to move to your ready region"). This isn't the leave-torpor
+   action (p. 34), so it's not an action and can't be blocked. **New
+   path:** `hand:move:<minion>:ready` from your own torpor, through a new
+   `ops.moveTorporToReady(minion)`.
+2. **A vampire from your uncontrolled region to your ready region**
+   (Jibade el-Bahrawi, Azaneal). **New path** to the existing
+   `ops.moveUncontrolledToReady(seat, minion)`.
+3. **A card fetched into play onto a minion** (equip, employ, recruit:
+   Topaz, White Lily, Guillaume Giovanni, The Summoning, Jack of Both
+   Sides, Goblinism, Possession). The fetched card must itself be built or
+   dealt by hand, and then come into play through step 6's compiler, as
+   if played. That's a larger piece (question 3). Until then, it stays
+   refused.
+
+### 12.6 "Does not unlock as normal"
+
+**The rule.** "At the beginning of your unlock phase, you must unlock all
+of your cards" (p. 17). The engine does this by itself, which is why the
+clause was refused (0.12.56 defect 3).
+
+**What the engine has.** `MinionState.skipNextUnlock`, the one-shot form
+("during their next unlock phase", Stolen Police Cruiser), spent by the
+unlock sweep. `PermanentStatics.bearerDoesNotUnlock`, the persistent form
+on a card in play (Detection). Both are read through
+`unlockSuppressed` and the sweep, so stun's counters are untouched.
+
+**The change:**
+
+- **One-shot** (Eddie Gaines: "If Eddie successfully hunts, he does not
+  unlock as normal during his next unlock phase"): a new tool
+  `hand:skipunlock:<minion>`, which sets `skipNextUnlock`. Eddie's
+  window is the built `afterSuccessfulHunt` one (Pattern E).
+- **Persistent and unconditional, on the bearer:** read into
+  `bearerDoesNotUnlock`.
+- **Conditional** (Wooden Stake: "as long as he or she remains in
+  torpor"): stays refused.
+
+### 12.7 Reader defects found
+
+1. **Deploy the Hand would be dealt with an effect no window reaches.**
+   With its damage refusal lifted, "During his or her unlock phase, a
+   Methuselah with a target counter chooses …" passes every reader. The
+   other-Methuselah's-phase pattern matches "your prey's", "each
+   Methuselah's" and the like, but not "his or her" when the subject is
+   another Methuselah. **Fix first,** before the damage tool lands, with a
+   test that Deploy the Hand stays refused for that reason.
+2. **Heidelberg Castle's own timing limit** is filed as a restriction on
+   an opponent (§12.3).
+
+**Both fixed (0.12.92).** A new `NO_TOOL` entry matches "his or her" or
+"their" unlock, master, influence or discard phase only where the
+sentence's subject is a Methuselah, so a minion's or a controller's phase
+(Corporal Reservoir) isn't caught. A catalogue sweep found one more card
+it catches: **Sabbat Threat**, dealt before the fix, whose pool burn falls
+in other Methuselahs' unlock phases. Heidelberg Castle's sentence is read
+by the master reader into `HandCardDef.useNotDuringAction`, and
+`addHandUse` doesn't offer `hand:use` while an action frame is live. Tests:
+`tests/cards/hand-play-masters.test.ts`.
+
+### 12.8 Build order
+
+Each step lands with its tests, the four checks, a version bump and the
+regenerated `docs/card-status-by-set.md`.
+
+1. The §12.7 reader fixes. **BUILT 0.12.92.**
+2. The damage tool and op (§12.2 shape 1), and `combatRoundDamage` for
+   matching cards (shape 2).
+3. `hand:skipunlock` and `bearerDoesNotUnlock` (§12.6).
+4. Printed rush actions on vampires, and the "enters combat" trigger
+   (§12.4).
+5. Restrictions mapped to existing rules (§12.3).
+6. Move paths 1 and 2 (§12.5). Path 3 after question 3.
+
+### 12.9 Tests
+
+- **Damage:** a hand card deals exactly its printed amount and no more;
+  aggravated damage can't be mended (p. 31); a vampire that can't mend
+  goes to torpor; damage "this minion inflicts" carries the minion as its
+  source, and environmental damage carries none; no dodge is offered.
+- **The prevention guard:** no built card prevents damage outside
+  combat. The test names the reason, so it fails with a message, not a
+  count.
+- **Combat-round damage:** Razor Bat's damage arrives at long and close
+  range; Elephant Guardian stays refused, pinned to its reason.
+- **Skip unlock:** Eddie stays locked through exactly one unlock phase,
+  and only after a *successful* hunt; a stun counter on him is untouched.
+- **Rushes:** a vampire's rush offers only the printed targets; a target
+  outside them is never offered (negative space); the action is directed.
+- **Restrictions:** Stanislava can't be blocked by an ally, including by
+  a bot; she can be blocked by a vampire.
+- **Moves:** Venere moves only from torpor, only in his controller's
+  unlock phase, only by burning 1 blood, and is never blocked; a vampire
+  in another seat's torpor can't be moved.
+- **Deploy the Hand** stays refused for its other-Methuselah's-phase
+  clause; Wooden Stake stays refused for its transfer.
+- **The precon list:** `tests/ui/handprecons.test.ts` keeps Third
+  Edition *Brujah antitribu* as the positive control; Black Hand
+  *Toreador antitribu* stays greyed out, pinned to Deploy the Hand and
+  Wooden Stake.
+
+### 12.10 Owner questions
+
+1. **Toreador antitribu.** These tools leave it blocked by Deploy the
+   Hand and Wooden Stake. Should those two go to the card-wave session to
+   be built as real cards, so the deck can be dealt once both pieces
+   land? **Recommended: yes.**
+2. **Preventable damage outside combat.** No built card can prevent it,
+   so it lands as unpreventable damage does, guarded by a test. Is that
+   all right? **Recommended: yes.** The alternative is a prevention
+   window that nothing in the game can use yet.
+3. **Fetched permanents (§12.5 path 3).** Build them now, or after steps
+   1 to 6? **Recommended: after**, because it depends on step 6's
+   compiler being reached from a card other than the one played.
+
+**Owner answers (December 11, 2026): all three as recommended.** Deploy
+the Hand and Wooden Stake go to the card-wave session; preventable damage
+outside combat lands as unpreventable damage does, under the guard test;
+fetched permanents come after steps 1 to 6.

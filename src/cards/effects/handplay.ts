@@ -1840,6 +1840,7 @@ function addHandUse(
   act: HandVampireDef["action"],
   holderOf: (entry: PermanentInPlay, owner: { seat: SeatId; minion: string | null }, state: GameState) => Holder | null,
   weapon: boolean,
+  notDuringAction = false,
 ): void {
   const ability = h.abilityOptions;
   const use = h.useAbility;
@@ -1850,7 +1851,9 @@ function addHandUse(
     const m = hd.minion;
     const out = [...built];
     const { key, used } = useLatch(ctx);
-    if (hasAbility && !used.has(`${entry.card.id}#${key}`)) {
+    // "Cannot be used during an action" (§12.7): not while one is under way.
+    const barred = notDuringAction && ctx.action !== null;
+    if (hasAbility && !barred && !used.has(`${entry.card.id}#${key}`)) {
       out.push({
         id: `ability:${name}:${entry.card.id}:hand`,
         kind: "useAbility",
@@ -2060,7 +2063,15 @@ export function registryFor(state: GameState, base: HandlerRegistry): HandlerReg
     // in the region): from its controller's region,
     // or from the vampire it is on.
     if ((def.types[0] === "Master" || def.types[0] === "Event") && def.staysInPlay) {
-      addHandUse(h, def.name, def.ability !== undefined, def.action, def.staysInPlay.attach ? bearerOf : regionOf, false);
+      addHandUse(
+        h,
+        def.name,
+        def.ability !== undefined,
+        def.action,
+        def.staysInPlay.attach ? bearerOf : regionOf,
+        false,
+        def.useNotDuringAction === true,
+      );
     }
     // An action card that put itself in play (0.12.58): from the acting
     // minion it went on, or from its player's region.

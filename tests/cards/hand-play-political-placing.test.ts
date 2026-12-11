@@ -153,11 +153,21 @@ describe("the reader deals a political action that stays in play by its outside"
     ["Fanfare for Elysium", /^a political action with Discipline lines/],
     ["Giovanni Acceptance", /^sect changes are out of scope/],
     ["Anathema", /^a replacement for going to torpor .*"blood is reduced to 0"/],
-    ["First Tradition: The Masquerade", /^a rule every Methuselah keeps .*"Each Methuselah must"/],
+    // Since 0.12.92 (§12.7) its burn "during his or her unlock phase" is
+    // reported first; the test below keeps the older reader covered.
+    ["First Tradition: The Masquerade", /^its player is asked nothing in another Methuselah's unlock.*"Each Methuselah must burn 2 pool during his or her unlock phase"/],
     ["Hierophant", /^a toll on another Methuselah's blocker .*"the blocking vampire burns"/],
   ])("NEGATIVE: %s is refused with its sentence", (name, why) => {
     const v = handCardDef(card(name));
     expect("refused" in v && v.refused).toMatch(why);
+  });
+
+  it("NEGATIVE: a rule every Methuselah keeps is refused for that, with no phase clause to report first", () => {
+    const ft = card("First Tradition: The Masquerade");
+    const text = ft.text.replace(" during his or her unlock phase", "");
+    expect(text).not.toMatch(/phase/);
+    const v = handCardDef({ ...ft, text });
+    expect("refused" in v && v.refused).toMatch(/^a rule every Methuselah keeps .*"Each Methuselah must"/);
   });
 });
 

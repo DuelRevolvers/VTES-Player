@@ -495,6 +495,16 @@ const NO_TOOL: ReadonlyArray<[RegExp, string]> = [
     /\b(?:your (?:prey|predator)'s|each Methuselah's|any Methuselah's|another Methuselah's|that Methuselah's) (?:unlock|master|influence|discard) phase\b/i,
     "its player is asked nothing in another Methuselah's unlock, master, influence or discard phase",
   ],
+  // - The same phase as "his or her" or "their", where the sentence's
+  //   subject is a Methuselah ("During his or her unlock phase, a
+  //   Methuselah with a target counter chooses …", Deploy the Hand; "Each
+  //   Methuselah burns 1 pool … during his or her unlock phase", Sabbat
+  //   Threat). Found by §12.7 (0.12.92). A minion's or a controller's "his
+  //   or her" phase isn't matched here.
+  [
+    /\b(?:a|each|any|every|another|that) Methuselah\b[^.]*\b(?:his or her|their) (?:unlock|master|influence|discard) phase\b|\bDuring (?:his or her|their) (?:unlock|master|influence|discard) phase, (?:a|each|any|every|another|that) Methuselah\b/i,
+    "its player is asked nothing in another Methuselah's unlock, master, influence or discard phase",
+  ],
   // - A card whose control passes by itself.
   [/\bcontrol of [^.]*\bpasses\b/i, "taking control of a minion or a card can't be played by hand"],
   // Paying conviction (The Rose Foundation); a card that only names
@@ -1589,9 +1599,16 @@ function readMaster(card: CatalogCard, reqs: HandRequirements, kinds: string[]):
   const body = [lines[0]!.slice(header.length), ...lines.slice(1)].join(" ");
   // "Requires …" is read already; the placement sentence is the engine's.
   let attach: NonNullable<HandCardDef["staysInPlay"]>["attach"];
+  // "Cannot be used during an action" limits the card's own ability, so
+  // it's a timing on `hand:use`, not a restriction on an opponent (§12.7).
+  let notDuringAction = false;
   const kept: string[] = [];
   for (const s of sentencesOf(body)) {
     if (/^Requires\b/.test(s) || PUT_IN_PLAY.test(s)) continue;
+    if (/^Cannot be used during an action\.$/.test(s)) {
+      notDuringAction = true;
+      continue;
+    }
     const on = PUT_ON.exec(s);
     if (on && attach === undefined) {
       attach = {
@@ -1644,6 +1661,7 @@ function readMaster(card: CatalogCard, reqs: HandRequirements, kinds: string[]):
       ...reqs,
       ...(/\bunique\b/i.test(header) ? { unique: true as const } : {}),
       ...(ability !== "" ? { ability } : {}),
+      ...(notDuringAction ? { useNotDuringAction: true as const } : {}),
       ...(action ? { action } : {}),
       ...(read.exclusive ? { exclusive: read.exclusive } : {}),
       staysInPlay: { tags, ...(attach ? { attach } : {}) },
