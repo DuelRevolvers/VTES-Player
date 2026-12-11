@@ -3,6 +3,12 @@ const raw=JSON.parse(fs.readFileSync("data/vtes-raw.json","utf8"));
 const cards=Array.isArray(raw)?raw:(raw.cards??Object.values(raw));
 const reg=JSON.parse(fs.readFileSync("src/cards/registry.json","utf8")).entries;
 const v5=new Set(JSON.parse(fs.readFileSync("config/v5-sets.json","utf8")));
+// Cards hand play deals at an Any card table (hand-play-design.md): not
+// built, and not refused. Asked of the TypeScript verdict through
+// hand-play-ids.mts, because this .cjs script can't import it, and a copy
+// of the verdict here would drift.
+const handIds=new Set(JSON.parse(require("child_process").execFileSync(process.execPath,
+  ["--import","tsx",require("path").join(__dirname,"hand-play-ids.mts")],{encoding:"utf8",maxBuffer:1<<26})));
 const isCrypt=c=>c.types.includes("Vampire")||c.types.includes("Imbued");
 // pool disciplines = those printed on V5 crypt cards
 const poolDisc=new Set();
@@ -17,10 +23,11 @@ const cat=c=>{const e=reg[c.id];
 const sets={};const rel={};
 for(const c of cards){const k=cat(c);
   for(const [s,ps] of Object.entries(c.sets)){
-    (sets[s]??={n:0,built:0,whole:0,t1:0,t2:0,t3:0,c7w:0,c7a:0,imb:0});sets[s].n++;sets[s][k]++;
+    (sets[s]??={n:0,built:0,whole:0,hand:0,t1:0,t2:0,t3:0,c7w:0,c7a:0,imb:0});sets[s].n++;sets[s][k]++;
+    if(handIds.has(c.id)) sets[s].hand++;
     const d=ps.find(p=>p.release_date)?.release_date;if(d&&(!rel[s]||d<rel[s]))rel[s]=d;}}
-const tot={n:0,built:0,whole:0,t1:0,t2:0,t3:0,c7w:0,c7a:0,imb:0};
-for(const c of cards){tot.n++;tot[cat(c)]++;}
+const tot={n:0,built:0,whole:0,hand:0,t1:0,t2:0,t3:0,c7w:0,c7a:0,imb:0};
+for(const c of cards){tot.n++;tot[cat(c)]++;if(handIds.has(c.id))tot.hand++;}
 const pct=(a,b)=>b?Math.round(100*a/b)+"%":"–";
 // --- Precon decks -----------------------------------------------------------
 // The deck-legality numbers and the crypt-group rule are src/ui/decks.ts's
@@ -33,9 +40,10 @@ let legacyIllegal=0;
 const precons=JSON.parse(fs.readFileSync("src/cards/registry.json","utf8")).precons;
 let playableCount=0,fullyImplemented=0;
 const preconRows=precons.map(p=>{
-  let crypt=0,lib=0,copies=0,built=0;const groups=new Set();const unbuilt=new Set();
+  let crypt=0,lib=0,copies=0,built=0,hand=0;const groups=new Set();const unbuilt=new Set();
   for(const {id,copies:n} of p.cards){
     const e=reg[id];copies+=n;
+    if(handIds.has(Number(id))) hand+=n;
     // A card the registry does not carry is not in the pool at all — it can
     // never be built, so it counts against the deck rather than being skipped.
     if(!e) {unbuilt.add(String(id));continue;}
@@ -51,7 +59,7 @@ const preconRows=precons.map(p=>{
   if(unbuilt.size>0) why.push(`${unbuilt.size} not implemented`);
   if(why.length===0) playableCount++;
   if(built===copies) fullyImplemented++;
-  return `| ${p.name} | ${p.set} | ${crypt} | ${lib} | **${pct(built,copies)}** | ${why.length===0?"yes":"no"} | ${why.join("; ")||"—"} |`;
+  return `| ${p.name} | ${p.set} | ${crypt} | ${lib} | **${pct(built,copies)}** | ${hand} | ${why.length===0?"yes":"no"} | ${why.join("; ")||"—"} |`;
 });
 // --- Precon decks OUTSIDE V5 ------------------------------------------------
 // The registry's `precons` are V5-only BY CONSTRUCTION (build-registry.mts
@@ -91,7 +99,7 @@ for (const c of cards) {
       const key = `${set} :: ${p.precon}`;
       let d = legacyDecks.get(key);
       if (!d) {
-        d = { set, name: p.precon, crypt: 0, lib: 0, copies: 0, built: 0, groups: new Set() };
+        d = { set, name: p.precon, crypt: 0, lib: 0, copies: 0, built: 0, hand: 0, groups: new Set() };
         legacyDecks.set(key, d);
       }
       d.copies += p.copies;
@@ -101,6 +109,7 @@ for (const c of cards) {
       // registry is whole by definition, a library card must be `supported`.
       const e = reg[c.id];
       if (e && (e.card.kind === "crypt" || e.supported)) d.built += p.copies;
+      if (handIds.has(c.id)) d.hand += p.copies;
     }
   }
 }
@@ -126,9 +135,9 @@ const legacyRows = [...legacyDecks.values()]
     // LEGALITY alone — the size and group rules — with implementation in the
     // column beside it. Two questions, two names, so they cannot be read as
     // one (CLAUDE.md: one question asked in two places will drift).
-    return `| ${d.name} | ${d.set} | ${(rel[d.set] ?? "").slice(0, 4)} | ${d.crypt} | ${d.lib} | **${pct(d.built, d.copies)}** | ${legal ? "yes" : "no"} | ${why.join("; ") || "—"} |`;
+    return `| ${d.name} | ${d.set} | ${(rel[d.set] ?? "").slice(0, 4)} | ${d.crypt} | ${d.lib} | **${pct(d.built, d.copies)}** | ${d.hand} | ${legal ? "yes" : "no"} | ${why.join("; ") || "—"} |`;
   });
-const row=(name,s)=>`| ${name} | ${s.n} | ${s.built} | **${pct(s.built,s.n)}** | ${s.whole} | ${pct(s.built+s.whole,s.n)} | ${s.t1} | ${s.t2} | ${s.t3} | ${s.c7w} | ${s.c7a} | ${s.imb} |`;
+const row=(name,s)=>`| ${name} | ${s.n} | ${s.built} | **${pct(s.built,s.n)}** | ${s.whole} | ${pct(s.built+s.whole,s.n)} | ${s.hand} | ${s.t1} | ${s.t2} | ${s.t3} | ${s.c7w} | ${s.c7a} | ${s.imb} |`;
 const order=Object.keys(sets).sort((a,b)=>(rel[a]??"9999").localeCompare(rel[b]??"9999")||a.localeCompare(b));
 let out=`# Card status by set
 
@@ -155,12 +164,18 @@ let out=`# Card status by set
     implementation. Clan-by-clan waves after the library.
 - **Imbued** — a different card type (life, conviction, powers) the engine
   has no model for. Out of scope; no wave is planned.
+- **Hand play** — not built, but dealt at an **Any card** table, where the
+  engine checks what it can and the player applies the effect by hand
+  (\`docs/hand-play-design.md\`). Counted by the same verdict the Any card
+  chooser uses. It overlaps the planned buckets: a hand-play card is still
+  waiting for its wave. In the precon tables it counts card COPIES, as
+  Implemented % does.
 - The **V5 product line** (\`config/v5-sets.json\`) is marked ★ — 100% in pool.
 
 ## By set
 
-| Set | Cards | Built | Built % | Whole, no build | In pool % | T1 | T2 | T3 | §7 gate | §7 build | Imbued |
-|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| Set | Cards | Built | Built % | Whole, no build | In pool % | Hand play | T1 | T2 | T3 | §7 gate | §7 build | Imbued |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
 `;
 for(const s of order) out+=row((v5.has(s)?"★ ":"")+s+(rel[s]?` (${rel[s].slice(0,4)})`:""),sets[s])+"\n";
 out+=row("**All unique cards**",tot)+"\n";
@@ -178,6 +193,7 @@ out+=`
 | Planned §7 build (legacy vampire, ability) | ${tot.c7a} | ${pct(tot.c7a,tot.n)} |
 | Imbued (out of scope) | ${tot.imb} | ${pct(tot.imb,tot.n)} |
 | **Total** | **${tot.n}** | 100% |
+| Hand play (not built, dealt at Any card tables; overlaps the planned rows) | ${tot.hand} | ${pct(tot.hand,tot.n)} |
 
 Nothing is cut or blocked: every card not yet built is in one of the five
 planned buckets, except the Imbued. No date is attached to a bucket — waves land on the owner's
@@ -195,8 +211,8 @@ consecutive (p. 4, p. 14), and nothing unimplemented.
 be a legal deck on its own — which is exactly what the New Blood starters are:
 half decks, sold in pairs, and not a defect in the pool.
 
-| Deck | Set | Crypt | Library | Implemented % | Playable as printed | Why not |
-|---|---|---:|---:|---:|---|---|
+| Deck | Set | Crypt | Library | Implemented % | Hand play | Playable as printed | Why not |
+|---|---|---:|---:|---:|---:|---|---|
 ${preconRows.join("\n")}
 
 **${playableCount} of ${precons.length} playable as printed**, and **${fullyImplemented} of
@@ -243,8 +259,8 @@ Two decks are left out on purpose, at the owner's word (2026-09-15):
   *Brujah* has no First Blood counterpart, so it is not the original OF
   anything and stays.
 
-| Deck | Set | Year | Crypt | Library | Implemented % | Legal shape | Why not |
-|---|---|---:|---:|---:|---:|---|---|
+| Deck | Set | Year | Crypt | Library | Implemented % | Hand play | Legal shape | Why not |
+|---|---|---:|---:|---:|---:|---:|---|---|
 ${legacyRows.join("\n")}
 
 **${legacyRows.length - legacyIllegal} of ${legacyRows.length} are a legal deck shape.** The ${legacyIllegal} that are not are half decks
