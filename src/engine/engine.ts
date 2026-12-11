@@ -142,6 +142,7 @@ import type {
   VoteGrants,
 } from "./state.ts";
 import {
+  CONCEDE,
   HAND_STRIKE,
   TIME_UP,
   TITLE_VOTES,
@@ -2454,10 +2455,22 @@ export class VtesEngine implements EngineOps {
     if (!dp) throw new Error(`${id}: the game is over`);
     if (!this.state.tournament) throw new Error(`${id}: this table has no tournament rules`);
     if (id === TIME_UP && this.state.timeCalled) throw new Error(`${id}: time was already called`);
+    const winner = id.startsWith(CONCEDE) ? id.slice(CONCEDE.length) : null;
+    if (winner !== null) {
+      // The remaining player must be a Methuselah still in, and someone
+      // must be left to concede to them.
+      const seat = this.state.seats.find((s) => s.id === winner);
+      if (!seat || seat.ousted || seat.pool <= 0) throw new Error(`${id}: ${winner} isn't still in`);
+      if (!this.state.seats.some((s) => !s.ousted && s.id !== winner)) {
+        throw new Error(`${id}: nobody is left to concede`);
+      }
+    }
     this.state.commandLog.push({ seq: this.state.decisionSeq, seat: dp.seat, option: id });
     const tf = this.state.frames[0] as TurnFrame;
     if (id === TIME_UP) {
       this.emit({ type: "TimeCalled", turnNumber: tf.turnNumber, phase: tf.phase });
+    } else if (winner !== null) {
+      this.endByConcession(winner);
     } else {
       // "Agreeing to an intentional draw is the same as playing to the
       // time limit" (VEKN 3.6): ended now, scored as a time-out.
@@ -2486,6 +2499,35 @@ export class VtesEngine implements EngineOps {
       if (!s.ousted && s.pool > 0) this.gainVictoryPoint(s.id, true);
     }
     this.endGame(gameWinner(this.state.seats));
+  }
+
+  /**
+   * End a game by concession (VEKN 3.5, docs/meialua-ideas-design.md
+   * §9.4.9): "recorded as if the remaining player had succeeded in ousting
+   * the conceding players in sequence". Each conceder is the remaining
+   * player's prey in turn, so it scores 1 VP per conceder (p. 44), and
+   * 1 more as the last Methuselah (VEKN 3.7.2). The conceders score no
+   * ½ VP: they are ousted, not still in.
+   *
+   * Left out of a real oust, by the owner's ruling: the 6 pool (p. 37),
+   * `onSeatOusted` and `burnCountedOutCards`. The game is over, so they
+   * would change nothing but the log.
+   */
+  private endByConcession(winner: SeatId): void {
+    const seats = this.state.seats;
+    const at = seats.findIndex((s) => s.id === winner);
+    const conceded = [...seats.slice(at + 1), ...seats.slice(0, at)].filter((s) => !s.ousted).map((s) => s.id);
+    this.emit({ type: "ConcessionAgreed", winner, conceded });
+    // "…until you are BEING ousted" (Life Boon): a conceder's boon on the
+    // remaining player takes none of these points.
+    this.beingOusted = [...conceded];
+    for (const seat of conceded) {
+      this.emit({ type: "Ousted", seat });
+      this.gainVictoryPoint(winner);
+    }
+    this.gainVictoryPoint(winner);
+    this.beingOusted = [];
+    this.endGame(winner);
   }
 
   /** The seats leaving in the oust being processed — "until you are BEING

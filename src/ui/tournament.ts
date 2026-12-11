@@ -49,19 +49,29 @@ export class TimeLimitClock {
  * an agreed draw, or neither; and each seat's tournament points, or null
  * at a table size VEKN doesn't score.
  */
+/** A concession is checked first: "at any time" (VEKN 3.5) includes
+ *  after time was called. */
+export type TournamentEnding = "time" | "draw" | "concession" | null;
+
 export function tournamentEnding(state: {
   seats: ReadonlyArray<{ id: string; victoryPoints: number }>;
   eventLog: ReadonlyArray<{ type: string }>;
-}): { ending: "time" | "draw" | null; points: Record<string, number> | null } {
-  const ending = state.eventLog.some((e) => e.type === "DrawAgreed")
-    ? "draw"
-    : state.eventLog.some((e) => e.type === "TimeCalled")
-      ? "time"
-      : null;
+}): { ending: TournamentEnding; points: Record<string, number> | null; concededTo?: string } {
+  const concession = state.eventLog.find((e) => e.type === "ConcessionAgreed") as { winner?: unknown } | undefined;
+  const ending = concession
+    ? "concession"
+    : state.eventLog.some((e) => e.type === "DrawAgreed")
+      ? "draw"
+      : state.eventLog.some((e) => e.type === "TimeCalled")
+        ? "time"
+        : null;
   const tp = tournamentPoints(state.seats.map((s) => s.victoryPoints));
   return {
     ending,
     points: tp ? Object.fromEntries(state.seats.map((s, i) => [s.id, tp[i]!])) : null,
+    // The remaining player, who isn't always the game win: a conceder
+    // with more VP has it (3.7.1).
+    ...(typeof concession?.winner === "string" ? { concededTo: concession.winner } : {}),
   };
 }
 
@@ -70,13 +80,19 @@ export function tournamentEnding(state: {
 /** How long the table has to answer a draw offer. */
 export const DRAW_ASK_MS = 30_000;
 
-/** One open offer: who made it, who is asked, and the answers so far. */
+/**
+ * One open offer: who made it, who is asked, and the answers so far. A
+ * draw (VEKN 3.6) or a concession (3.5, §9.4.9) to `winner`; the two
+ * share the one slot, so a table has at most one offer open.
+ */
 export interface DrawOffer {
   id: number;
   from: string;
   asked: string[];
   answers: Record<string, boolean>;
   expiresAt: number;
+  /** A concession's remaining player. Absent on a draw. */
+  winner?: string;
 }
 
 export type DrawOutcome = "agreed" | "refused" | "expired";
@@ -87,8 +103,9 @@ export function openDraw(
   asked: readonly string[],
   now: number,
   ms: number = DRAW_ASK_MS,
+  winner?: string,
 ): DrawOffer {
-  return { id, from, asked: [...asked], answers: {}, expiresAt: now + ms };
+  return { id, from, asked: [...asked], answers: {}, expiresAt: now + ms, ...(winner ? { winner } : {}) };
 }
 
 /** An answer from a seat that was asked and hasn't answered; any other
@@ -110,11 +127,19 @@ export function drawVerdict(offer: DrawOffer, now: number): DrawOutcome | "pendi
   return "pending";
 }
 
-/** The log line for how an offer ended. */
-export function drawNote(outcome: DrawOutcome, from: string, refusedBy: string | null): string {
-  if (outcome === "agreed") return `Everyone agreed to ${from}'s offer of a draw.`;
-  if (outcome === "refused") return `${refusedBy ?? "A player"} refused ${from}'s offer of a draw.`;
-  return `Not everyone answered in time, so ${from}'s offer of a draw lapsed.`;
+/** The log line for how an offer ended. `winner`: a concession's
+ *  remaining player, by name. An agreed concession has no line here: the
+ *  engine's own (`ConcessionAgreed`) says it. */
+export function drawNote(
+  outcome: DrawOutcome,
+  from: string,
+  refusedBy: string | null,
+  winner: string | null = null,
+): string | null {
+  const what = winner ? `offer to concede to ${winner}` : "offer of a draw";
+  if (outcome === "agreed") return winner ? null : `Everyone agreed to ${from}'s ${what}.`;
+  if (outcome === "refused") return `${refusedBy ?? "A player"} refused ${from}'s ${what}.`;
+  return `Not everyone answered in time, so ${from}'s ${what} lapsed.`;
 }
 
 /**
@@ -135,8 +160,41 @@ export function drawAsks(
   return inGame.filter((s) => s !== from);
 }
 
-/** A draw offer as one client's table shows it. */
+/**
+ * The seats an offer from `from` to concede to `winner` asks (VEKN 3.5,
+ * §9.4.9), or null when it can't be made. Everyone still in but `winner`
+ * concedes, so each must agree; the offerer has, and `winner` isn't
+ * asked. A bot plays to win (4.8), so it never concedes; a bot can be
+ * the remaining player. With two left, nobody is asked.
+ */
+export function concedeAsks(
+  seats: ReadonlyArray<{ id: string; ousted: boolean }>,
+  from: string,
+  winner: string,
+  opts: { tournament: boolean; over: boolean; isPerson: (seat: string) => boolean },
+): string[] | null {
+  if (!opts.tournament || opts.over || from === winner) return null;
+  const inGame = seats.filter((s) => !s.ousted).map((s) => s.id);
+  if (!inGame.includes(from) || !inGame.includes(winner)) return null;
+  const conceding = inGame.filter((s) => s !== winner);
+  if (!conceding.every(opts.isPerson)) return null;
+  return conceding.filter((s) => s !== from);
+}
+
+/** Every seat `from` may offer to concede to, in seat order: the
+ *  remaining-player list shows only choices the table could agree to. */
+export function concedeTargets(
+  seats: ReadonlyArray<{ id: string; ousted: boolean }>,
+  from: string,
+  opts: { tournament: boolean; over: boolean; isPerson: (seat: string) => boolean },
+): string[] {
+  return seats.map((s) => s.id).filter((w) => concedeAsks(seats, from, w, opts) !== null);
+}
+
+/** A draw or concession offer as one client's table shows it. */
 export interface DrawView {
+  /** A concession's remaining player, by name; null on a draw. */
+  winner: string | null;
   from: string;
   /** This client's own offer. */
   mine: boolean;

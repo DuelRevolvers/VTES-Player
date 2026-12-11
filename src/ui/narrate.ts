@@ -585,6 +585,14 @@ export function narrate(ev: GameEvent, state: GameState): LogLine | null {
       };
     case "DrawAgreed":
       return { text: "Every Methuselah still in agrees to a draw.", weight: "major" };
+    case "ConcessionAgreed": {
+      // "Bea, Carl and Dee concede to Ann." (VEKN 3.5)
+      const who =
+        ev.conceded.length < 2
+          ? ev.conceded.join("")
+          : `${ev.conceded.slice(0, -1).join(", ")} and ${ev.conceded[ev.conceded.length - 1]}`;
+      return { text: `${who} ${ev.conceded.length === 1 ? "concedes" : "concede"} to ${ev.winner}.`, weight: "major" };
+    }
     case "CardsRevealed":
       // WHAT was seen is deliberately not named: the log is read by
       // whoever is at the screen, and the look is the actor's alone.

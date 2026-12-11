@@ -2524,7 +2524,7 @@ the game ended that way.
   (owner, December 11, 2026) after 8.5: a draw splits the result, but a
   concession gives the win to one player, so a draw does not cover it.
   It can reuse the draw's agreement step. Bots refuse it, as they refuse
-  a draw. Present a design for review before building.
+  a draw. **Built in 0.12.85 (§9.4.9).**
 - **Seating rules (3.1.2).** The deal already seats players at random.
 - **Final-round rules (3.1.3, 3.7.5).** A single game has no rounds.
   **Kept on record** (owner, December 11, 2026): revisit them if the
@@ -2552,6 +2552,182 @@ the game ended that way.
 - **Deck check:** `bannedCards` in `newgame.ts` reads KRCG's `banned`
   dates from the catalogue. Twenty cards are banned; Temptation of
   Greater Power, Gypsies and Rom Gypsy are the three in our pool.
+
+#### 9.4.9 Concession
+
+**Status:** drafted December 11, 2026. The owner approved all four
+recommendations the same day, and it was built in 0.12.85 (see "As
+built", at the end of this section).
+
+##### What VEKN 3.5 says
+
+From the VEKN Tournament Rules, "Conceding Games" (3.5):
+
+- Any player may concede at any time, provided all but one of the
+  players agree to concede.
+- The concession must not break the play-to-win rule (4.8).
+- The game is recorded "as if the remaining player had succeeded in
+  ousting the conceding players in sequence."
+- Bribing, coercing or otherwise improperly inducing an opponent to
+  concede falls under the VEKN Penalty Guidelines.
+
+3.5 doesn't list the points. They follow from the oust:
+
+- The remaining player gains 1 VP for each conceding player (p. 44,
+  3.7.2), because each is the remaining player's prey when it goes out
+  "in sequence".
+- The remaining player gains 1 more VP for being the last Methuselah in
+  the game (p. 44, 3.7.2).
+- Each conceding player keeps the VPs they already have, and gains no
+  ½ VP, because they are ousted, not still in.
+- The game win follows 3.7.1 as always: at least 2 VP and more than
+  anyone else. **The remaining player doesn't always have it.** A
+  conceding player with 4 VP has the game win over a remaining player who
+  reaches 3, and a tie at the top is no game win. `gameWinner` already
+  answers this.
+
+##### Recommendations
+
+1. **Tournament scoring only.** 3.5 is a VEKN rule, not a rulebook rule,
+   so it's offered only when **Tournament rules** is on, like the draw.
+   Without it, the rulebook's withdrawal (p. 38) and leaving the table
+   are the ways out.
+2. **The player who offers is always a conceding player.** The menu item
+   is **Concede to…**, and the offerer picks the remaining player from
+   the seats still in. A player can't ask everyone else to concede to
+   them, which is the inducement 3.5 warns about.
+3. **The agreement step is the draw's (§9.4.5).**
+   - It asks every seat still in except the offerer and the remaining
+     player.
+   - Each seat has 30 seconds to answer. Silence refuses, and one
+     refusal cancels it.
+   - The remaining player isn't asked, because 3.5 asks agreement only
+     of the players who concede. They see the offer and its progress.
+   - With two players left, nobody is asked. The offerer confirms in a
+     dialog, and the game ends.
+   - One offer at a time: a draw offer and a concession offer share the
+     slot, and a drop calls off either (§9.4.8).
+4. **Bots never concede, but a bot can be the remaining player.** A bot
+   plays to win (4.8), so it refuses, and the menu item appears only when
+   every seat still in, except the remaining player, is a person.
+   - On a private table this means one case: you and one bot are left,
+     and you concede to the bot. It ends the game as the bot ousting you
+     would.
+   - The remaining-player list shows only the seats that make the offer
+     possible, so you can't pick a choice that a bot would refuse.
+5. **It ends the game at once**, mid-action included, like the draw.
+   "At any time" (3.5) includes after time is called and before the game
+   has ended on time (§9.4.3).
+
+##### The engine
+
+- **A third table command:** `table:concede:<seat>`, where `<seat>` is
+  the remaining player. Everyone else still in concedes. It goes through
+  `tableCommand`, so it's logged like any choice, keeps `decisionSeq`,
+  and is refused when the table has no tournament rules or the game is
+  over. A peer can't send it, for the same reason it can't send the
+  other two (§9.4.3).
+- `isTableCommand` gains the `table:concede:` prefix. It also refuses a
+  `<seat>` that is ousted or isn't a seat.
+- **`endByConcession(winner)`** does this:
+  1. Logs `ConcessionAgreed { winner, conceded: SeatId[] }`. The list is
+     in prey order from the remaining player, which is the "sequence".
+     `wire.ts` marks it `PUBLIC`.
+  2. Sets `beingOusted` to every conceding seat, so a Life Boon its
+     controller holds stops claiming, as it does in a real oust ("until
+     you are BEING ousted").
+  3. For each conceding seat in order: emits `Ousted`, then
+     `gainVictoryPoint(winner)`, the one path every VP takes. Every
+     other seat still in is conceding, so step 2 means no boon claims.
+  4. Calls `gainVictoryPoint(winner)` for the last Methuselah.
+  5. Calls `endGame(winner)`, which runs the "at the end of the game"
+     cards (Gambit Accepted) and then names the game win (3.7.1).
+- **Left out of the oust:** the 6 pool (p. 37), `onSeatOusted` (War of
+  Ages' pool) and `burnCountedOutCards`. The game is over, so pool
+  changes nothing, and 3.5 says the game is *recorded* as ousted.
+  Running them would only add log lines.
+
+##### The table
+
+- **`src/ui/tournament.ts`:** `drawAsks` becomes `agreementAsks(kind,
+  …)`. For a concession it takes the remaining player and applies
+  recommendation 4. `DrawOffer` and `DrawView` gain `kind` and, for a
+  concession, `winner`. `drawVerdict` and `drawNote` keep their logic,
+  with the note's wording per kind.
+- **Network:** `DrawOfferMsg` gains an optional `concedeTo`. `WireDraw`
+  gains `kind` and `winner`. `SyncMsg.mayOfferDraw` gets a sibling,
+  `mayConcedeTo: SeatId[]`, so the host stays the one place that
+  decides.
+- **`LocalTransport.concede(winner)`** sends the command, as the draw's
+  method does.
+- **Menu:** **Concede to…** opens a picker of the allowed seats, with
+  the line "You and every other player except them concede. They win
+  as if they had ousted you all."
+- **Log:** "Bea, Carl and Dee concede to Ann."
+- **End screen:** the heading reads "Ann wins by concession", or "A
+  concession" when nobody has the game win. The VP and TP columns are
+  unchanged (§9.4.6).
+- **Report viewer:** nothing new, because the command replays.
+
+##### Tests
+
+- **Scoring at 5, 4, 3 and 2 seats.**
+  - The remaining player gains conceders + 1 VP.
+  - Conceders keep their VPs and gain no ½ VP.
+- **No game win.** A conceder with more VP leaves `GameEnded.winner`
+  null.
+- **Life Boon.** A boon a conceding seat played on the remaining player
+  doesn't claim, and the remaining player gets every point.
+- **Refusals.**
+  - No tournament rules.
+  - The game is over.
+  - The remaining player is ousted.
+  - A peer sends it as a choice.
+- **Agreement.**
+  - Silence refuses, and one refusal cancels.
+  - The remaining player isn't asked.
+  - With two players left, nobody is asked.
+  - A bot seat as a conceder hides the item; a bot as the remaining
+    player doesn't.
+- **Replay.** A saved game with a concession ends the same way when
+  loaded and in the report viewer.
+
+##### Owner decisions (December 11, 2026)
+
+The owner answered yes to all four:
+
+1. Tournament scoring only (recommendation 1).
+2. The offerer is always a conceding player (recommendation 2).
+3. On a private table, you may concede to the last bot
+   (recommendation 4).
+4. The oust's pool and card hooks are skipped, and Life Boon's rule is
+   kept ("The engine", above).
+
+##### As built (0.12.85)
+
+- **Engine:** `CONCEDE`, `concedeTo` and the `table:concede:` prefix in
+  `isTableCommand` (`state.ts`). `tableCommand` refuses a remaining player
+  who is ousted, at 0 pool or not a seat. `endByConcession` in
+  `engine.ts`; `ConcessionAgreed` is `PUBLIC` in `wire.ts`.
+- **Agreement:** a sibling of `drawAsks` rather than a rename:
+  `concedeAsks` and `concedeTargets` in `src/ui/tournament.ts`.
+  `DrawOffer` and `DrawView` carry `winner`, which is absent or null on a
+  draw. `drawNote` returns null for an agreed concession, because the
+  engine's `ConcessionAgreed` line says it.
+- **Host:** `concedeAsksFor`, `concedeTargetsFor` and `offerConcession`
+  in `src/net/host.ts`. An offer that asks nobody settles at once.
+  `DrawOfferMsg.concedeTo`, `WireDraw.winner` and `SyncMsg.mayConcedeTo`.
+- **Guest:** `PeerTransport.concedeTargets()` and `concede(winner)`.
+- **Private table:** `privateConcedeTargets` in `shell.ts` offers only
+  the seats that ask nobody, and sends `LocalTransport.concede` at once.
+- **Table:** **Concede to…** and `concedeDialog` in `render.ts`; the
+  draw banner names the remaining player. The end-screen heading is
+  "Bob wins by concession", "A concession to Bob. Alice wins" when a
+  conceder has the game win, or "A concession. No game win".
+  `tournamentEnding` returns `concededTo`.
+- **Tests:** `tests/engine/concession.test.ts`, and new cases in
+  `tests/net/tournament.test.ts`, `tests/ui/tournament.test.ts` and
+  `tests/ui/render.test.ts`.
 
 ## 10. Deck builder
 

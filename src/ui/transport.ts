@@ -35,6 +35,7 @@ import { botOptions } from "../cards/effects/handplay.ts";
 import {
   AGREED_DRAW,
   TIME_UP,
+  concedeTo,
   redactFor,
   turnSeatOf,
   type VtesEngine,
@@ -434,6 +435,12 @@ export class LocalTransport implements GameTransport {
   /** Every seat still in agreed to a draw (VEKN 3.6, §9.4.5). */
   agreeDraw(): Promise<void> {
     return this.choose(AGREED_DRAW);
+  }
+
+  /** Every seat still in but `winner` concedes to it (VEKN 3.5,
+   *  §9.4.9). */
+  concede(winner: SeatId): Promise<void> {
+    return this.choose(concedeTo(winner));
   }
 
   /** The table is left: no clock, bot or pass fires after this. */

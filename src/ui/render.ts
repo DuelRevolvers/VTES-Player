@@ -73,7 +73,7 @@ import { judgeDataNow, judgeMarkup, type HelpTab } from "./judge.ts";
 import { groupByOwner, optionTargets, tableCardName, tableOwner } from "./pointers.ts";
 import type { SeatStats } from "./stats.ts";
 import { lengthText } from "./stats.ts";
-import type { DrawView, TimeLeft } from "./tournament.ts";
+import type { DrawView, TimeLeft, TournamentEnding } from "./tournament.ts";
 import { clockFace, vpText } from "./tournament.ts";
 import type { HintEntry } from "./hint.ts";
 import type { TutorialView } from "./tutorial.ts";
@@ -1579,18 +1579,28 @@ export function timeLimitChip(left: TimeLeft | null): string {
  */
 export function drawBannerMarkup(draw: DrawView | null): string {
   if (!draw) return "";
-  const who = draw.mine ? "You offered a draw." : `${esc(draw.from)} offers a draw.`;
+  const winner = draw.winner;
+  const who = winner
+    ? draw.mine
+      ? `You offered to concede to ${esc(winner)}.`
+      : `${esc(draw.from)} offers to concede to ${esc(winner)}.`
+    : draw.mine
+      ? "You offered a draw."
+      : `${esc(draw.from)} offers a draw.`;
   const status =
     draw.answered === true
       ? "You accepted. Waiting for the rest of the table."
       : draw.answered === false
         ? "You refused."
-        : `Everyone still in must agree; silence refuses. Waiting for ${draw.waiting} ${draw.waiting === 1 ? "player" : "players"}.`;
+        : `Everyone ${winner ? "else " : ""}still in must agree; silence refuses. Waiting for ${draw.waiting} ${draw.waiting === 1 ? "player" : "players"}.`;
+  const score = winner
+    ? `${winner} wins as if they had ousted everyone who concedes (VEKN 3.5).`
+    : "Each player still in scores ½ VP (VEKN 3.6).";
   const seconds = Math.max(0, Math.ceil((draw.expiresAt - Date.now()) / 1000));
   return `
     <div class="rewindask drawask" id="drawask" role="status">
       <b>${who}</b>
-      <span class="dim">${esc(status)} Each player still in scores ½ VP (VEKN 3.6).</span>
+      <span class="dim">${esc(status)} ${esc(score)}</span>
       <span class="passclock" id="drawclock" data-ends="${draw.expiresAt}" title="time left to answer">
         ⏳ <b>${seconds}s</b>
       </span>
@@ -3024,6 +3034,10 @@ export interface RenderInput {
   /** The open draw offer (§9.4.5), and whether this client may offer one. */
   draw?: DrawView | null;
   canOfferDraw?: boolean;
+  /** The seats this client may concede to (§9.4.9), and whether the
+   *  picker is open. */
+  concedeTo?: string[];
+  concedeOpen?: boolean;
   /** The Nudge button (§5.2), from `nudgeButton` in nudge.ts. */
   nudge?: NudgeButton | null;
   /** The hand card the player has clicked, if any — its legal plays are
@@ -3480,6 +3494,12 @@ export function render(input: RenderInput): string {
               title="VEKN 3.6: if everyone still in agrees, the game ends and each of you scores ½ VP">Offer a draw</button>`
           : ""
       }
+      ${
+        (input.concedeTo?.length ?? 0) > 0
+          ? `<button id="concede-open" ${input.draw ? "disabled" : ""}
+              title="VEKN 3.5: you and everyone else still in concede to one player">Concede to…</button>`
+          : ""
+      }
       <!--
         REPORT A PROBLEM (§8.5) is outside the Undo group on purpose: a
         guest has no history and so no group, and a guest can still make
@@ -3667,6 +3687,7 @@ export function render(input: RenderInput): string {
       <img alt="" /><div class="zoomtext"></div><div class="zoomrulings"></div>
     </div>
     ${gameOverDialog(input)}
+    ${concedeDialog(input)}
   `;
 }
 
@@ -3704,7 +3725,30 @@ export interface FinishedView {
    * table (null at any other size). Absent on every other game, whose
    * `winner` is the last seat standing; here it is the game win.
    */
-  tournament?: { ending: "time" | "draw" | null; points: Record<string, number> | null };
+  tournament?: { ending: TournamentEnding; points: Record<string, number> | null; concededTo?: string };
+}
+
+/**
+ * The Concede to… picker (VEKN 3.5, §9.4.9). It lists only the seats the
+ * table could agree to, and picking one is the offerer's confirmation.
+ */
+export function concedeDialog(
+  input: Pick<RenderInput, "concedeTo" | "concedeOpen" | "draw"> & Partial<Pick<RenderInput, "finished">>,
+): string {
+  const seats = input.concedeTo ?? [];
+  if (!input.concedeOpen || seats.length === 0 || input.draw || input.finished) return "";
+  return `
+    <div class="scrim" id="concede-scrim"></div>
+    <div class="modal" role="dialog" aria-label="Concede to">
+      <div class="modalcard">
+        <h2>Concede to…</h2>
+        <p>You and every other player except them concede. They win as if they had ousted you all.</p>
+        <div class="row">
+          ${seats.map((s) => `<button data-concede="${esc(s)}">${esc(s)}</button>`).join("")}
+          <button id="concede-cancel">Cancel</button>
+        </div>
+      </div>
+    </div>`;
 }
 
 /**
@@ -3731,11 +3775,18 @@ function gameOverDialog(input: RenderInput): string {
       : f.tournament?.ending === "draw"
         ? "A draw by agreement. "
         : "";
-  const heading = f.winner
-    ? `${ending}${f.winner} wins`
-    : f.tournament
-      ? `${ending}No game win`
-      : "A draw";
+  const heading =
+    f.tournament?.ending === "concession"
+      ? f.winner && f.winner === f.tournament.concededTo
+        ? `${f.winner} wins by concession`
+        : f.winner
+          ? `A concession to ${f.tournament.concededTo ?? "a player"}. ${f.winner} wins`
+          : "A concession. No game win"
+      : f.winner
+        ? `${ending}${f.winner} wins`
+        : f.tournament
+          ? `${ending}No game win`
+          : "A draw";
   // `data-copy`, not `data-seat`: the table's pointer handlers read every
   // `[data-seat]` as a mat.
   const copyCell = (seat: string): string =>

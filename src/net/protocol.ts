@@ -212,6 +212,9 @@ export interface PingMsg {
  *  player still in. The host checks it and refuses quietly. */
 export interface DrawOfferMsg {
   type: "drawOffer";
+  /** An offer to concede to this seat (VEKN 3.5, §9.4.9) instead of a
+   *  draw. The host checks it as it checks a draw. */
+  concedeTo?: SeatId;
 }
 
 /** A seated player's answer to the open draw offer, `SyncMsg.draw.id`. */
@@ -352,6 +355,9 @@ export interface SyncMsg {
   /** The host says this seat may offer a draw now (`drawAsks`): one
    *  question, asked where every seat's player is known. */
   mayOfferDraw?: true;
+  /** The seats this seat may offer to concede to now (`concedeAsks`,
+   *  §9.4.9). Absent when none. */
+  mayConcedeTo?: SeatId[];
   /** The host allows the Hint button at this table
    *  (docs/meialua-ideas-design.md §7.3). Absent means no, as from an
    *  older host. */
@@ -368,6 +374,8 @@ export interface WireDraw {
   accepted: SeatId[];
   /** Milliseconds left, measured as the message was built. */
   expiresInMs: number;
+  /** A concession's remaining player (§9.4.9). Absent on a draw. */
+  winner?: SeatId;
 }
 
 /** The answer to one `choose`. `error` means the host refused it. */

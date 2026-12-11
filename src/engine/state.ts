@@ -2278,6 +2278,10 @@ export type GameEvent =
   | { type: "TimeCalled"; turnNumber: number; phase: TurnPhase }
   /** Every seat still in agreed to a draw (VEKN 3.6): `table:draw`. */
   | { type: "DrawAgreed" }
+  /** Every seat still in but `winner` conceded to it (VEKN 3.5):
+   *  `table:concede:<winner>`. `conceded` is in prey order from `winner`,
+   *  the "sequence" they are recorded as ousted in. */
+  | { type: "ConcessionAgreed"; winner: SeatId; conceded: SeatId[] }
   /**
    * One seat was SHOWN cards it does not own (Revelations' "look at your
    * prey's hand"). An event rather than a direct write, so the knowledge
@@ -5528,8 +5532,14 @@ export interface GameState {
  *  and kept in the command log, so a replay ends the same way. */
 export const TIME_UP = "table:timeUp";
 export const AGREED_DRAW = "table:draw";
+/** `table:concede:<seat>` (VEKN 3.5, §9.4.9): every seat still in but
+ *  `<seat>` concedes to it. */
+export const CONCEDE = "table:concede:";
+export function concedeTo(winner: SeatId): string {
+  return `${CONCEDE}${winner}`;
+}
 export function isTableCommand(id: string): boolean {
-  return id === TIME_UP || id === AGREED_DRAW;
+  return id === TIME_UP || id === AGREED_DRAW || id.startsWith(CONCEDE);
 }
 
 /**

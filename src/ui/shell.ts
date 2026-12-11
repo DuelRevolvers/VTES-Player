@@ -283,6 +283,7 @@ import { readSaveFile } from "./history.ts";
 import type { OpenedReport } from "./report.ts";
 import { guestStateOf, readReportFile } from "./report.ts";
 import { ReplayTransport } from "./replay.ts";
+import { concedeAsks, concedeTargets } from "./tournament.ts";
 import { LocalTransport } from "./transport.ts";
 import type { RewindKind } from "./transport.ts";
 import { TUTORIAL, TUTORIAL_BOTS, tutorialAgents, tutorialSeat, tutorialSetup } from "./tutorial.ts";
@@ -6080,6 +6081,32 @@ export class Shell {
               },
             }
           : {}),
+      // CONCESSION (§9.4.9): online, an offer through the draw's agreement
+      // step; on a private table, only when nobody need be asked (you and
+      // the last bot), and the game ends at once.
+      concession:
+        transport instanceof PeerTransport
+          ? {
+              targets: () => transport.concedeTargets(),
+              concede: (winner: string) => transport.concede(winner),
+            }
+          : session
+            ? {
+                targets: () => {
+                  const me = this.mySeat();
+                  return me === null ? [] : session.concedeTargetsFor(me);
+                },
+                concede: (winner: string) => {
+                  const me = this.mySeat();
+                  if (me !== null) session.offerConcession(me, winner);
+                },
+              }
+            : {
+                targets: () => this.privateConcedeTargets(transport),
+                concede: (winner: string) => {
+                  if (this.privateConcedeTargets(transport).includes(winner)) void transport.concede(winner);
+                },
+              },
       // DROPPED SEATS (§6.1): the host counts the votes in its session; a
       // guest is told in each sync and votes through its transport.
       ...(transport instanceof PeerTransport
@@ -6302,6 +6329,21 @@ export class Shell {
    * game the shell starts has exactly one local player, so this is
    * normally a name.
    */
+  /** On a private table, the seats this player may concede to: only where
+   *  nobody else need agree, because a private table has no agreement
+   *  step. With bots that is you and the last bot (§9.4.9). */
+  private privateConcedeTargets(transport: LocalTransport): string[] {
+    const me = this.mySeat();
+    if (me === null) return [];
+    const state = transport.view();
+    const rules = {
+      tournament: state.tournament !== undefined,
+      over: transport.decision() === null,
+      isPerson: (s: string) => !transport.agentSeats[s],
+    };
+    return concedeTargets(state.seats, me, rules).filter((w) => concedeAsks(state.seats, me, w, rules)?.length === 0);
+  }
+
   private mySeat(): string | null {
     if (this.lobbyPeer) return this.lobbyPeer.state?.you ?? null;
     const seats = this.lobbyHost?.seats ?? this.table.seats;

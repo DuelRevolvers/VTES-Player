@@ -186,6 +186,7 @@ export const EVENT_SIGHT: { [K in GameEvent["type"]]: Sight<EventOf<K>> } = {
   Withdrew: PUBLIC,
   TimeCalled: PUBLIC,
   DrawAgreed: PUBLIC,
+  ConcessionAgreed: PUBLIC,
   // "Look at your prey's hand" (Revelations): the look is the actor's alone.
   // Not a move, so no new alias — the victim's own hand keeps its keys.
   CardsRevealed: { saw: (e, v) => e.to === v, ids: ["cards"], names: [], rekey: false },

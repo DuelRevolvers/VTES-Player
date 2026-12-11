@@ -29,6 +29,7 @@ import type { NudgeView } from "../ui/nudge.ts";
 import type { Ping, PingTarget } from "../ui/ping.ts";
 import { PING_GAP_MS } from "../ui/ping.ts";
 import type { RewindView } from "../ui/rewindask.ts";
+import type { SeatId } from "../engine/index.ts";
 import type { DrawView, TimeLeft } from "../ui/tournament.ts";
 import { timeLeftOf } from "../ui/tournament.ts";
 import type { GameHistory, GameTransport, LogNotice, RewindKind } from "../ui/transport.ts";
@@ -211,6 +212,19 @@ export class PeerTransport implements GameTransport {
     if (this.canOfferDraw() && this.channel.open) this.channel.send({ type: "drawOffer" });
   }
 
+  /** The seats the host says this seat may concede to now (§9.4.9). */
+  private concedeHeard: SeatId[] = [];
+
+  concedeTargets(): SeatId[] {
+    return this.spectating ? [] : this.concedeHeard;
+  }
+
+  concede(winner: SeatId): void {
+    if (this.concedeTargets().includes(winner) && this.channel.open) {
+      this.channel.send({ type: "drawOffer", concedeTo: winner });
+    }
+  }
+
   drawView(): DrawView | null {
     const d = this.drawHeard;
     if (!d) return null;
@@ -222,6 +236,7 @@ export class PeerTransport implements GameTransport {
           ? true
           : null;
     return {
+      winner: d.winner ? (this.labels[d.winner] ?? d.winner) : null,
       from: this.labels[d.from] ?? d.from,
       mine: d.from === me,
       canAnswer: me !== null && d.waiting.includes(me) && answered === null,
@@ -418,6 +433,9 @@ export class PeerTransport implements GameTransport {
         this.drawHeard = msg.draw ?? null;
         if (msg.draw) this.drawExpiresAt = this.passHeardAt + msg.draw.expiresInMs;
         this.mayOffer = msg.mayOfferDraw === true;
+        this.concedeHeard = Array.isArray(msg.mayConcedeTo)
+          ? msg.mayConcedeTo.filter((s): s is SeatId => typeof s === "string")
+          : [];
         this.hintsHeard = msg.hints === true;
         this.drops = msg.drops ?? [];
         this.decks = cleanDecks(msg.decks);

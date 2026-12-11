@@ -62,12 +62,22 @@ import { seatSeed } from "../ui/settings.ts";
 import type { Ping, PingTarget } from "../ui/ping.ts";
 import { PING_GAP_MS, isPingTarget, pingColor, pingRefusal } from "../ui/ping.ts";
 import type { DrawOffer, DrawOutcome, DrawView, TimeLeft } from "../ui/tournament.ts";
-import { DRAW_ASK_MS, answerDraw, drawAsks, drawNote, drawVerdict, openDraw } from "../ui/tournament.ts";
+import {
+  DRAW_ASK_MS,
+  answerDraw,
+  concedeAsks,
+  concedeTargets,
+  drawAsks,
+  drawNote,
+  drawVerdict,
+  openDraw,
+} from "../ui/tournament.ts";
 import type { LocalTransport, RewindKind } from "../ui/transport.ts";
 import { AliasBook } from "./aliases.ts";
 import type {
   ChooseMsg,
   DrawAnswerMsg,
+  DrawOfferMsg,
   DropVoteMsg,
   HelloMsg,
   HostChannel,
@@ -447,7 +457,7 @@ export class HostSession {
     else if (msg.type === "dropVote") this.onDropVote(channel, msg);
     else if (msg.type === "nudge") this.onNudge(channel, msg);
     else if (msg.type === "ping") this.onPing(channel, msg);
-    else if (msg.type === "drawOffer") this.onDrawOffer(channel);
+    else if (msg.type === "drawOffer") this.onDrawOffer(channel, msg);
     else if (msg.type === "drawAnswer") this.onDrawAnswer(channel, msg);
   }
 
@@ -781,6 +791,44 @@ export class HostSession {
     this.emitDraw();
   }
 
+  /** The seats an offer from `from` to concede to `winner` would ask, or
+   *  null when it can't be made (`concedeAsks`, §9.4.9). */
+  concedeAsksFor(from: SeatId, winner: SeatId): SeatId[] | null {
+    if (this.closed || this.drawOpen) return null;
+    return concedeAsks(this.transport.view().seats, from, winner, this.agreementRules());
+  }
+
+  /** Every seat `from` may offer to concede to now. */
+  concedeTargetsFor(from: SeatId): SeatId[] {
+    if (this.closed || this.drawOpen) return [];
+    return concedeTargets(this.transport.view().seats, from, this.agreementRules());
+  }
+
+  private agreementRules(): { tournament: boolean; over: boolean; isPerson: (s: SeatId) => boolean } {
+    return {
+      tournament: this.transport.view().tournament !== undefined,
+      over: this.transport.decision() === null,
+      isPerson: (s) => this.isPerson(s),
+    };
+  }
+
+  /** `from` offers to concede to `winner` (VEKN 3.5). It shares the draw's
+   *  slot and agreement step; with two left nobody is asked, and it ends
+   *  the game at once. The host's own seat calls this directly. */
+  offerConcession(from: SeatId, winner: SeatId): void {
+    const asked = this.concedeAsksFor(from, winner);
+    if (!asked) return;
+    const offer = openDraw(this.nextDrawId++, from, asked, Date.now(), this.drawAskMs, winner);
+    const timer = setTimeout(() => this.settleDraw(), this.drawAskMs);
+    this.drawOpen = { offer, timer };
+    if (asked.length > 0) {
+      this.transport.note(
+        `${this.nameOf(from)} offers to concede to ${this.nameOf(winner)} (VEKN 3.5). Everyone else still in must agree.`,
+      );
+    }
+    this.settleDraw();
+  }
+
   /** An answer to the open offer. The host's own seat calls this directly. */
   answerDraw(seat: SeatId, accept: boolean): void {
     if (!this.drawOpen) return;
@@ -794,6 +842,7 @@ export class HostSession {
     const { offer } = this.drawOpen;
     const answered = local !== null && local in offer.answers ? offer.answers[local]! : null;
     return {
+      winner: offer.winner ? this.nameOf(offer.winner) : null,
       from: this.nameOf(offer.from),
       mine: offer.from === local,
       canAnswer: local !== null && offer.asked.includes(local) && answered === null,
@@ -803,9 +852,11 @@ export class HostSession {
     };
   }
 
-  private onDrawOffer(channel: HostChannel): void {
+  private onDrawOffer(channel: HostChannel, msg: DrawOfferMsg): void {
     const peer = [...this.peers.values()].find((p) => p.channel === channel);
-    if (peer) this.offerDraw(peer.seat);
+    if (!peer) return;
+    if (msg.concedeTo === undefined) this.offerDraw(peer.seat);
+    else if (typeof msg.concedeTo === "string") this.offerConcession(peer.seat, msg.concedeTo);
   }
 
   private onDrawAnswer(channel: HostChannel, msg: DrawAnswerMsg): void {
@@ -832,9 +883,18 @@ export class HostSession {
     if (!open) return;
     clearTimeout(open.timer);
     this.drawOpen = null;
-    this.transport.note(drawNote(outcome, this.nameOf(open.offer.from), refusedBy ? this.nameOf(refusedBy) : null));
+    const { winner } = open.offer;
+    const note = drawNote(
+      outcome,
+      this.nameOf(open.offer.from),
+      refusedBy ? this.nameOf(refusedBy) : null,
+      winner ? this.nameOf(winner) : null,
+    );
+    if (note) this.transport.note(note);
     // Still a game to end: a draw agreed as the last oust landed is moot.
-    if (outcome === "agreed" && this.transport.decision() !== null) void this.transport.agreeDraw();
+    if (outcome === "agreed" && this.transport.decision() !== null) {
+      void (winner ? this.transport.concede(winner) : this.transport.agreeDraw());
+    }
     this.emitDraw();
   }
 
@@ -842,6 +902,11 @@ export class HostSession {
   private emitDraw(): void {
     for (const cb of [...this.drawListeners]) cb();
     this.broadcast();
+  }
+
+  private concedeField(seat: SeatId): { mayConcedeTo?: SeatId[] } {
+    const targets = this.concedeTargetsFor(seat);
+    return targets.length > 0 ? { mayConcedeTo: targets } : {};
   }
 
   private drawField(): { draw?: WireDraw } {
@@ -854,6 +919,7 @@ export class HostSession {
         waiting: offer.asked.filter((s) => !(s in offer.answers)),
         accepted: offer.asked.filter((s) => offer.answers[s] === true),
         expiresInMs: Math.max(0, offer.expiresAt - Date.now()),
+        ...(offer.winner ? { winner: offer.winner } : {}),
       },
     };
   }
@@ -1232,6 +1298,7 @@ export class HostSession {
       ...this.timeField(),
       ...this.drawField(),
       ...(this.drawAsksFor(seat) ? { mayOfferDraw: true as const } : {}),
+      ...this.concedeField(seat),
       ...(this.hints ? { hints: true as const } : {}),
     });
   }

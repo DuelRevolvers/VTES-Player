@@ -11,11 +11,14 @@ import { supportedPrecons } from "../../src/ui/deckimport.ts";
 import type { DeckDef, DeckList, GameSetup } from "../../src/ui/decks.ts";
 import type { HandPlayCatalog } from "../../src/ui/deckimport.ts";
 import { bannedCards, buildTable, defaultTable, TIME_LIMITS } from "../../src/ui/newgame.ts";
-import { drawBannerMarkup, timeLimitChip } from "../../src/ui/render.ts";
+import { concedeDialog, drawBannerMarkup, timeLimitChip } from "../../src/ui/render.ts";
 import {
   answerDraw,
   clockFace,
+  concedeAsks,
+  concedeTargets,
   drawAsks,
+  drawNote,
   drawVerdict,
   openDraw,
   timeLeftOf,
@@ -124,10 +127,74 @@ describe("a draw offer's rules (VEKN 3.6, 4.8)", () => {
   });
 
   it("draws Accept and Refuse only for a seat still to answer", () => {
-    const view = { from: "Bob", mine: false, canAnswer: true, answered: null, waiting: 2, expiresAt: 0 };
+    const view = { winner: null, from: "Bob", mine: false, canAnswer: true, answered: null, waiting: 2, expiresAt: 0 };
     expect(drawBannerMarkup(view)).toContain('id="draw-accept"');
     expect(drawBannerMarkup({ ...view, canAnswer: false, answered: true })).not.toContain("draw-accept");
     expect(drawBannerMarkup(null)).toBe("");
+  });
+});
+
+describe("a concession offer's rules (VEKN 3.5, 4.8, §9.4.9)", () => {
+  const seats = ["A", "B", "C", "D"].map((id) => ({ id, ousted: id === "D" }));
+  const opts = { tournament: true, over: false, isPerson: () => true };
+
+  it("asks every seat still in but the offerer and the remaining player", () => {
+    expect(concedeAsks(seats, "A", "B", opts)).toEqual(["C"]);
+    expect(concedeTargets(seats, "A", opts)).toEqual(["B", "C"]);
+  });
+
+  it("asks nobody with two left", () => {
+    const two = seats.map((s) => ({ ...s, ousted: s.id !== "A" && s.id !== "B" }));
+    expect(concedeAsks(two, "A", "B", opts)).toEqual([]);
+  });
+
+  it("can be made to a bot, but never asks a bot to concede", () => {
+    const botC = { ...opts, isPerson: (s: string) => s !== "C" };
+    expect(concedeAsks(seats, "A", "C", botC)).toEqual(["B"]);
+    expect(concedeAsks(seats, "A", "B", botC)).toBeNull();
+    expect(concedeTargets(seats, "A", botC)).toEqual(["C"]);
+  });
+
+  it("can't be made to yourself, to a seat out, by a seat out, without tournament rules, or once over", () => {
+    expect(concedeAsks(seats, "A", "A", opts)).toBeNull();
+    expect(concedeAsks(seats, "A", "D", opts)).toBeNull();
+    expect(concedeAsks(seats, "D", "A", opts)).toBeNull();
+    expect(concedeAsks(seats, "A", "B", { ...opts, tournament: false })).toBeNull();
+    expect(concedeAsks(seats, "A", "B", { ...opts, over: true })).toBeNull();
+    expect(concedeTargets(seats, "D", opts)).toEqual([]);
+  });
+
+  it("says how an offer ended; an agreed one is the engine's line", () => {
+    expect(drawNote("refused", "Ann", "Bea", "Carl")).toBe("Bea refused Ann's offer to concede to Carl.");
+    expect(drawNote("expired", "Ann", null, "Carl")).toContain("offer to concede to Carl lapsed");
+    expect(drawNote("agreed", "Ann", null, "Carl")).toBeNull();
+    expect(drawNote("agreed", "Ann", null)).toBe("Everyone agreed to Ann's offer of a draw.");
+  });
+
+  it("names the remaining player on the banner, and scores as an oust, not ½ VP", () => {
+    const view = { winner: "Carl", from: "Ann", mine: false, canAnswer: true, answered: null, waiting: 1, expiresAt: 0 };
+    const html = drawBannerMarkup(view);
+    expect(html).toContain("Ann offers to concede to Carl.");
+    expect(html).toContain("Everyone else still in must agree");
+    expect(html).not.toContain("½ VP");
+  });
+
+  it("lists only the allowed seats in the picker, and hides it while an offer is open", () => {
+    const html = concedeDialog({ concedeTo: ["Bob", "Dave"], concedeOpen: true });
+    expect(html).toContain('data-concede="Bob"');
+    expect(html).toContain('data-concede="Dave"');
+    expect(html).not.toContain('data-concede="Carol"');
+    expect(html).toContain("They win as if they had ousted you all.");
+    expect(concedeDialog({ concedeTo: ["Bob"], concedeOpen: false })).toBe("");
+    expect(concedeDialog({ concedeTo: [], concedeOpen: true })).toBe("");
+    const draw = { winner: null, from: "Ann", mine: false, canAnswer: false, answered: null, waiting: 1, expiresAt: 0 };
+    expect(concedeDialog({ concedeTo: ["Bob"], concedeOpen: true, draw })).toBe("");
+  });
+
+  it("is checked before a time call as the game's ending", () => {
+    const s = [{ id: "A", victoryPoints: 0 }];
+    const log = [{ type: "TimeCalled" }, { type: "ConcessionAgreed", winner: "A" }];
+    expect(tournamentEnding({ seats: s, eventLog: log })).toMatchObject({ ending: "concession", concededTo: "A" });
   });
 });
 

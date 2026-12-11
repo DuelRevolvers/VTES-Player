@@ -113,6 +113,18 @@ export interface TableDraw {
 }
 
 /**
+ * Concession on a tournament table (VEKN 3.5,
+ * docs/meialua-ideas-design.md §9.4.9). Online, the offer goes through the
+ * draw's agreement step (`TableDraw` shows it); on a private table it is
+ * offered only when nobody need be asked, and ends the game at once.
+ */
+export interface TableConcession {
+  /** The seats this client's player may concede to now. */
+  targets(): string[];
+  concede(winner: string): void;
+}
+
+/**
  * The Hint button (docs/meialua-ideas-design.md §7.3): whether this table
  * allows hints, and which bot style a seat's hint plays by. Absent: a
  * table with no say, where the Hints switch alone decides, and every
@@ -267,6 +279,8 @@ export interface TableIdentity {
   ping?: TablePing;
   /** Draw by agreement. See `TableDraw`. */
   draw?: TableDraw;
+  /** Concede to another player. See `TableConcession`. */
+  concession?: TableConcession;
   /** The Hint button. See `TableHints`. */
   hints?: TableHints;
   /** Learn to play (§8.3): this table is the tutorial's game, and the
@@ -303,6 +317,9 @@ export class DebugApp {
    */
   private handOrder: Record<string, string[]> = {};
   private settingsOpen = false;
+  /** The Concede to… picker is open (§9.4.9). Picking a seat in it is
+   *  the offerer's confirmation. */
+  private concedeOpen = false;
   /** Which tab of the settings dialog is showing. View state. */
   private settingsTab: "general" | "controls" = "general";
   /** The shortcut waiting for its new key on the Controls tab. */
@@ -843,6 +860,8 @@ export class DebugApp {
       timeLeft: this.transport.timeLeft?.() ?? null,
       draw: this.table.draw?.view() ?? null,
       canOfferDraw: this.table.draw?.canOffer() ?? false,
+      concedeTo: this.table.concession?.targets() ?? [],
+      concedeOpen: this.concedeOpen,
       nudge: nudgeButton(this.table.nudge?.view() ?? null, this.table.localSeat ?? null),
       selectedCard: this.selectedCard,
       playNarrow: this.playNarrow,
@@ -2011,6 +2030,22 @@ export class DebugApp {
     on("#rewind-refuse", () => this.table.rewind?.answer?.(false));
     // Draw by agreement (§9.4.5): drawn only where the table said so.
     on("#offer-draw", () => this.table.draw?.offer());
+    // Concession (§9.4.9): the picker, then the offer.
+    on("#concede-open", () => {
+      this.concedeOpen = true;
+      this.paint();
+    });
+    on("#concede-cancel", () => {
+      this.concedeOpen = false;
+      this.paint();
+    });
+    for (const b of Array.from(this.root.querySelectorAll<HTMLButtonElement>("[data-concede]"))) {
+      b.addEventListener("click", () => {
+        this.concedeOpen = false;
+        this.table.concession?.concede(b.dataset.concede!);
+        this.paint();
+      });
+    }
     // Report a problem (§8.5). THE GAME AS IT WAS AT THE CLICK, as with
     // Save: the dialog does not stop the table, so the report is of the
     // moment the player saw the problem, not of when they finished typing.

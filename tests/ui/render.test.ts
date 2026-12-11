@@ -842,6 +842,22 @@ describe("the end-of-game prompt", () => {
     expect(html).not.toContain(">TP</th>");
   });
 
+  it("names a concession, and who has the game win when it isn't the remaining player (§9.4.9)", () => {
+    const concession = (winner: string | null) =>
+      screen({ finished: { ...finished, winner, tournament: { ending: "concession", points: null, concededTo: "Bob" } } });
+    expect(concession("Bob")).toContain("Bob wins by concession");
+    expect(concession("Alice")).toContain("A concession to Bob. Alice wins");
+    expect(concession("Alice")).not.toContain("Alice wins by concession");
+    expect(concession(null)).toContain("A concession. No game win");
+  });
+
+  it("writes the concession's log line", () => {
+    const line = (conceded: string[]) =>
+      narrate({ type: "ConcessionAgreed", winner: "Ann", conceded }, {} as never)?.text;
+    expect(line(["Bea", "Carl", "Dee"])).toBe("Bea, Carl and Dee concede to Ann.");
+    expect(line(["Bea"])).toBe("Bea concedes to Ann.");
+  });
+
   it("without tournament scoring, keeps the plain heading and no TP", () => {
     expect(screen({ finished })).toContain("<h2>Alice wins</h2>");
     expect(screen({ finished })).not.toContain(">TP</th>");

@@ -193,3 +193,73 @@ describe("the time limit (VEKN 3.1.1, §9.4.4)", () => {
     done(t);
   });
 });
+
+describe("concession (VEKN 3.5, §9.4.9)", () => {
+  it("asks everyone else still in but the remaining player, and ends the game on agreement", async () => {
+    const t = await table({ timeLimitMs: null });
+    expect(t.peers["Bob"]!.concedeTargets()).toEqual(["Alice", "Carol", "Dave"]);
+    t.session.offerConcession("Alice", "Bob");
+    await settle();
+    // The remaining player sees the offer but isn't asked.
+    expect(t.peers["Bob"]!.drawView()).toMatchObject({ winner: "Bob", from: "Alice", canAnswer: false });
+    expect(t.peers["Carol"]!.drawView()?.canAnswer).toBe(true);
+    expect(t.peers["Dave"]!.drawView()?.canAnswer).toBe(true);
+    // One offer at a time: no draw, no second concession.
+    expect(t.peers["Carol"]!.canOfferDraw()).toBe(false);
+    expect(t.peers["Carol"]!.concedeTargets()).toEqual([]);
+    t.peers["Carol"]!.answerDraw(true);
+    t.peers["Dave"]!.answerDraw(true);
+    await settle();
+    expect(types(t.host)).toContain("ConcessionAgreed");
+    expect(types(t.host)).not.toContain("DrawAgreed");
+    expect(t.host.decision()).toBeNull();
+    expect(t.host.view().seats.map((s) => s.victoryPoints)).toEqual([0, 4, 0, 0]);
+    done(t);
+  });
+
+  it("is cancelled by one refusal, and lapses in silence", async () => {
+    const t = await table({ timeLimitMs: null }, { drawAskMs: 60 });
+    t.peers["Bob"]!.concede("Dave");
+    await settle();
+    expect(t.session.drawView("Alice")?.winner).toBe("Dave");
+    t.session.answerDraw("Alice", false);
+    await settle();
+    expect(notes(t.host).some((n) => n.startsWith("Alice refused Bob's offer to concede to Dave"))).toBe(true);
+    t.session.offerConcession("Alice", "Bob");
+    t.peers["Carol"]!.answerDraw(true);
+    await wait(120);
+    await settle();
+    expect(notes(t.host).some((n) => n.includes("offer to concede to Bob lapsed"))).toBe(true);
+    expect(types(t.host)).not.toContain("ConcessionAgreed");
+    expect(t.host.decision()).not.toBeNull();
+    done(t);
+  });
+
+  it("can be made to a bot, but never by asking a bot to concede (VEKN 4.8)", async () => {
+    const t = await table({ timeLimitMs: null });
+    t.host.setAgent("Dave", botAgentFor("Dave"));
+    await settle();
+    // Dave still in as a bot: only Dave can be the remaining player.
+    expect(t.session.concedeTargetsFor("Alice")).toEqual(["Dave"]);
+    expect(t.peers["Bob"]!.concedeTargets()).toEqual(["Dave"]);
+    t.peers["Bob"]!.concede("Carol");
+    await settle();
+    expect(t.session.drawView("Alice")).toBeNull();
+    done(t);
+  });
+
+  it("can't be offered without tournament rules, or sent by a peer as a choice", async () => {
+    const t = await table(undefined);
+    expect(t.session.concedeTargetsFor("Alice")).toEqual([]);
+    expect(t.peers["Bob"]!.concedeTargets()).toEqual([]);
+    t.session.offerConcession("Alice", "Bob");
+    await settle();
+    expect(t.session.drawView("Alice")).toBeNull();
+    const t2 = await table({ timeLimitMs: null });
+    await t2.peers["Bob"]!.choose("table:concede:Bob").catch(() => {});
+    await settle();
+    expect(types(t2.host)).not.toContain("ConcessionAgreed");
+    done(t);
+    done(t2);
+  });
+});
