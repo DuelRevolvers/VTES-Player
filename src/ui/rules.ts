@@ -554,6 +554,12 @@ export const RULE_SECTIONS: RuleSection[] = [
         your table.</li>
         <li><b>Undo, Save and Load</b> replay the game from its command log,
         so a loaded game is the same game, not a snapshot.</li>
+        <li><b>Report a problem</b>, in the table's top bar, downloads a file
+        to attach to a bug report, with what you type about the problem.
+        Nothing is sent anywhere. If you're hosting or playing alone, the
+        file holds the whole game, including every player's hand and deck,
+        and <b>Load</b> opens it at the moment you made it. If you joined
+        someone else's game, it holds only what your seat can see.</li>
         <li><b>In a game with other players</b>, Undo, Undo action and
         Restart ask the table first. Each player sees the request, with the
         log lines it would undo marked, and can accept or refuse. One

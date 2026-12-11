@@ -24,6 +24,7 @@ import { wireCardSuggest } from "./cardlinks.ts";
 import { chatProblem, onChat } from "./chat.ts";
 import { DevServerSink, GameLog } from "./gamelog.ts";
 import { downloadSave, readSaveFile } from "./history.ts";
+import { downloadReport, guestReport, hostReport } from "./report.ts";
 import { autoSave, loadSaves, saveAs } from "./savedgames.ts";
 import { showNotice, showSaved } from "./notice.ts";
 import { copyDeck, type CopyableDeck } from "./deckcopy.ts";
@@ -1969,6 +1970,30 @@ export class DebugApp {
     on("#rewind-refuse", () => this.table.rewind?.answer?.(false));
     // Draw by agreement (§9.4.5): drawn only where the table said so.
     on("#offer-draw", () => this.table.draw?.offer());
+    // Report a problem (§8.5). THE GAME AS IT WAS AT THE CLICK, as with
+    // Save: the dialog does not stop the table, so the report is of the
+    // moment the player saw the problem, not of when they finished typing.
+    on("#report", async () => {
+      const state = this.transport.view();
+      const save = history ? this.snapshot(history) : null;
+      const seat = this.table.localSeat ?? null;
+      const text = await askText({
+        title: "Report a problem",
+        // The question goes last, right over the box: the box itself has
+        // only a screen-reader label (as the kick dialog does it).
+        body:
+          "This downloads a file about this game. Nothing is sent anywhere: attach the file to your report.\n\n" +
+          (save
+            ? "The file holds the whole game, including every player's hand and deck."
+            : "You don't hold the game's full record, so the file holds only what your seat can see.") +
+          "\n\nWhat went wrong?",
+        label: "What went wrong?",
+        ok: "Download report",
+      });
+      if (text === null) return;
+      downloadReport(save ? hostReport(save, state, text.trim()) : guestReport(seat, state, text.trim()));
+      showSaved("The report is in your browser's downloads.");
+    });
     // The Hint panel (§7.3). A row points at its option; it never plays it.
     on("#hint-btn", () => {
       const seq = this.transport.decision()?.seq ?? null;

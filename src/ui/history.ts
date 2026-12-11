@@ -179,18 +179,43 @@ export function isSavedGame(value: unknown): value is SavedGame {
   return true;
 }
 
-/** Offer the save as a .json download — the file to hand over with a bug. */
-export function downloadSave(save: SavedGame): void {
-  const blob = new Blob([JSON.stringify(save, null, 2)], { type: "application/json" });
+/** Offer any value as a .json download, named `<prefix>-<time>.json`. */
+export function downloadJson(value: unknown, prefix: string): void {
+  const blob = new Blob([JSON.stringify(value, null, 2)], { type: "application/json" });
   const url = URL.createObjectURL(blob);
   const a = document.createElement("a");
   a.href = url;
-  a.download = `vtes-game-${new Date().toISOString().replace(/[:.]/g, "-")}.json`;
+  a.download = `${prefix}-${new Date().toISOString().replace(/[:.]/g, "-")}.json`;
   a.click();
   URL.revokeObjectURL(url);
 }
 
-/** Read a save back from a file input. */
+/** Offer the save as a .json download — the file to hand over with a bug. */
+export function downloadSave(save: SavedGame): void {
+  downloadJson(save, "vtes-game");
+}
+
+/**
+ * The game inside a file: a saved game as it is, or the `save` a host's
+ * problem report carries (§8.5, `report.ts`). The report's kind is checked
+ * by its string here rather than by importing `report.ts`, which imports
+ * this file.
+ */
+export function savedGameFrom(parsed: unknown): SavedGame {
+  if (isSavedGame(parsed)) return parsed;
+  if (typeof parsed === "object" && parsed !== null && (parsed as { kind?: unknown }).kind === "vtes-report") {
+    const { save, guest } = parsed as { save?: unknown; guest?: unknown };
+    if (isSavedGame(save)) return save;
+    // A GUEST'S REPORT holds only what that seat could see, and no
+    // command log, so there is no game in it to load.
+    if (save === undefined && guest !== undefined) {
+      throw new Error("that report is from a guest's seat, so it holds no game to load");
+    }
+  }
+  throw new Error("that file is not a saved game");
+}
+
+/** Read a save back from a file input: a saved game or a host's report. */
 export async function readSaveFile(file: File): Promise<SavedGame> {
   const text = await file.text();
   // A file is whatever somebody chose in a picker, so JSON.parse throwing
@@ -201,6 +226,5 @@ export async function readSaveFile(file: File): Promise<SavedGame> {
   } catch {
     throw new Error("that file is not a saved game");
   }
-  if (!isSavedGame(parsed)) throw new Error("that file is not a saved game");
-  return parsed;
+  return savedGameFrom(parsed);
 }

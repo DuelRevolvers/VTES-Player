@@ -3403,6 +3403,12 @@ export function render(input: RenderInput): string {
               title="VEKN 3.6: if everyone still in agrees, the game ends and each of you scores ½ VP">Offer a draw</button>`
           : ""
       }
+      <!--
+        REPORT A PROBLEM (§8.5) is outside the Undo group on purpose: a
+        guest has no history and so no group, and a guest can still make
+        a report of what their seat saw.
+      -->
+      <button id="report" title="download a file about this game to attach to a bug report">Report a problem</button>
       ${
         // A client without history (a peer, phase 6) cannot rewind a shared
         // game, so the group is absent rather than shown disabled.

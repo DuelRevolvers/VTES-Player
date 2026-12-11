@@ -106,7 +106,7 @@ asserted by `tests/cards/no-partial-cards.test.ts`.
 - **Any new `vtes-` localStorage key** must use that prefix; the backup
   takes keys by prefix (`tests/ui/backup.test.ts`).
 
-**Green baseline: 424 test files, 5507 tests** (0.12.80), with
+**Green baseline: 425 test files, 5515 tests** (0.12.82), with
 `npm run typecheck`, `vite build` and `npm run simulate` all clean. If a
 fresh session sees fewer, something regressed.
 
@@ -117,9 +117,9 @@ fresh session sees fewer, something regressed.
    0.12.70–0.12.73. Phase 6 (End of game) is done, 0.12.74–0.12.76, and so
    is 9.4 Tournament options (0.12.77, opt-in lobby settings cited to
    the VEKN tournament rules in §9.4). Phase 7, Learning: 8.4 Phase tips
-   is done (0.12.78), 7.3 Hint button (0.12.79) and 8.3 Tutorial
-   (0.12.80); next is 8.5 Report a problem, then Concession (§9.4.7;
-   see the §1 build order). **Hand play is done** (`docs/hand-play-design.md`
+   is done (0.12.78), 7.3 Hint button (0.12.79), 8.3 Tutorial
+   (0.12.80) and 8.5 Report a problem (0.12.82); next is 8.5's report
+   viewer, then Concession (§9.4.7; see the §1 build order). **Hand play is done** (`docs/hand-play-design.md`
    §9, steps 1–7, through 0.12.68); the four kholos are refused, as they
    need an engine rule that moves a card by itself (§9.8).
 2. **Card waves — SEPARATE SESSION.** Bundle C wave 137, then Bundles F,
