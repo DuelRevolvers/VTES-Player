@@ -1570,6 +1570,13 @@ button.pile.opens:hover { border-color: var(--gold); color: var(--gold); }
 .precon:hover .pset { color: var(--ink); }
 .precon .pstyle { font-size: 11px; color: var(--dim); line-height: 1.35; white-space: normal; }
 .precon:hover .pstyle { color: var(--ink); }
+/* A half-built precon hand play can't deal yet (hand-play-design.md §11):
+   listed so it can be found, greyed so it can't be picked. A div, not a
+   disabled button, so its tooltip of reasons still shows. */
+.precon.blocked {
+  border: 1px dashed var(--line); border-radius: 4px; opacity: 0.6; cursor: help;
+}
+.precon.blocked:hover .pset, .precon.blocked:hover .pstyle { color: var(--dim); }
 
 /* --- moderation --------------------------------------------------------- */
 

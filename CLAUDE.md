@@ -106,7 +106,7 @@ asserted by `tests/cards/no-partial-cards.test.ts`.
 - **Any new `vtes-` localStorage key** must use that prefix; the backup
   takes keys by prefix (`tests/ui/backup.test.ts`).
 
-**Green baseline: 427 test files, 5559 tests** (0.12.85), with
+**Green baseline: 428 test files, 5566 tests** (0.12.86), with
 `npm run typecheck`, `vite build` and `npm run simulate` all clean. If a
 fresh session sees fewer, something regressed.
 
@@ -121,7 +121,9 @@ fresh session sees fewer, something regressed.
    (0.12.80) and 8.5 Report a problem with its viewer (0.12.82–0.12.83).
    Concession (VEKN 3.5) is done, §9.4.9 (0.12.84–0.12.85). **Hand play is done** (`docs/hand-play-design.md`
    §9, steps 1–7, through 0.12.68); the four kholos are refused, as they
-   need an engine rule that moves a card by itself (§9.8).
+   need an engine rule that moves a card by itself (§9.8). Half-built
+   legacy precons are offered at Any card tables, the blocked ones greyed
+   out (§11, 0.12.86).
 2. **Card waves — SEPARATE SESSION.** Bundle C wave 137, then Bundles F,
    D and E (`docs/precon-bundles-plan.md`). Not built here.
 3. **PHASE 9 — PUBLISH.** Groundwork done (`docs/pages-design.md`).

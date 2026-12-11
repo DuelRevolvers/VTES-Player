@@ -83,6 +83,9 @@ Owner ruling 2026-11-08: a legacy precon joins the chooser when it is
 time over the legacy sets, and keeps a deck only if every card in it is in
 the registry and every library card is `supported`. A half-built deck
 still stays out, which was the original reason precons were V5-only.
+At an Any card table, a half-built deck that hand play can carry is
+offered, and the rest are listed greyed out (`hand-play-design.md` §11,
+0.12.86).
 
 - Libertine Ball plays as **Politician** (`config/deck-playstyles.json`)
   and has a chooser line in `PRECON_STYLE`.

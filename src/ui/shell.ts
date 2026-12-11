@@ -188,6 +188,7 @@ import {
   standings,
 } from "./results.ts";
 import { handCountOf, handCountsNow, handPlaysIn, recordHandCounts } from "./handcounts.ts";
+import { handPreconCards, handPrecons, handPreconSource, type HandPreconSummary } from "./handprecons.ts";
 import { DebugApp } from "./loop.ts";
 import type { ModerationView, SeatFace } from "./render.ts";
 import {
@@ -1703,7 +1704,7 @@ export class Shell {
 
         <div class="sethead">Preconstructed decks</div>
         <p class="note dim">Opening one makes a copy for you to change. The printed deck stays as it is.</p>
-        <div class="deckpanel">${this.preconSetsMarkup(precons, null)}</div>
+        <div class="deckpanel">${this.preconSetsMarkup(precons, null)}${this.handPreconsMarkup(null)}</div>
       </div>`;
   }
 
@@ -3012,7 +3013,7 @@ export class Shell {
           this.lobbyHost.catalog = this.catalogIndex;
           this.lobbyHost.update(this.table);
         }
-        if (this.screen === "deckbuilder" || this.table.handPlay || this.table.legalDecks) this.paint();
+        if (this.screen === "deckbuilder" || this.table.handPlay || this.table.legalDecks || this.editingDeck !== null) this.paint();
       })
       .catch((err: unknown) => {
         this.catalogError = `could not load the card list: ${(err as Error).message}`;
@@ -3216,22 +3217,32 @@ export class Shell {
         // left the others empty beside it. As a modal it is the size it
         // wants to be and the grid never moves.
         this.editingDeck !== null && this.editingDeck >= 0
-          ? this.deckModal(this.editingDeck, precons)
+          ? this.deckModal(this.editingDeck, precons, this.handSeat(this.editingDeck, guest))
           : ""
       }`;
   }
 
   /** The deck picker, over the screen rather than inside a box. Same
    *  chrome as the in-game settings dialog, which is what it is. */
-  private deckModal(i: number, precons: PreconSummary[]): string {
+  private deckModal(i: number, precons: PreconSummary[], hand: boolean): string {
     return `
       <div class="scrim" id="deck-scrim"></div>
       <div class="modal deckmodal" role="dialog" aria-label="Choose a deck">
         <div class="modalcard">
           <h2>Choose a deck</h2>
-          ${this.deckPanel(i, precons)}
+          ${this.deckPanel(i, precons, hand)}
         </div>
       </div>`;
+  }
+
+  /**
+   * Does seat `i`'s deck picker offer the half-built precons? Only at an
+   * Any card table, and only to a person's seat: a bot never holds a card
+   * played by hand (hand-play-design.md §4). A guest picks only their own.
+   */
+  private handSeat(i: number, guest: LobbyState | null): boolean {
+    if (guest) return guest.handPlay && guest.seats[i]?.mine === true;
+    return this.table.handPlay === true && this.table.seats[i]?.kind !== "ai";
   }
 
   private roomBar(code: string): string {
@@ -3585,7 +3596,84 @@ export class Shell {
       .join("");
   }
 
-  private deckPanel(i: number, precons: PreconSummary[]): string {
+  /**
+   * The half-built legacy precons (hand-play-design.md §11, owner
+   * 2026-12-11): the ones hand play can deal as buttons, the rest greyed
+   * out with the cards that block them.
+   *
+   * `seat` as in `preconSetsMarkup`: a lobby seat, or null for the Build
+   * tab. A lobby offers this only to a person's seat at an Any card table
+   * (`deckPanel`), since a bot never holds a card played by hand (§4).
+   * Neither kind carries the `precon` handler's pair of `.precon[data-i]`
+   * without `.hprecon`, so a click here never seats a registry precon.
+   */
+  private handPreconsMarkup(seat: number | null): string {
+    if (!this.catalog) return `<p class="note dim">Loading the older decks…</p>`;
+    const list = handPrecons(this.catalog);
+    if (list.length === 0) return "";
+    const ok = list.filter((p) => p.dealable);
+    const blocked = list.filter((p) => !p.dealable);
+    const prefix = seat === null ? "build:" : "";
+    // The Build tab's `.dbprecon` handler opens either kind (`openPreconDraft`).
+    const cls = seat === null ? "precon hprecon dbprecon" : "precon hprecon";
+    const seatAttr = seat === null ? "" : ` data-i="${seat}"`;
+    const button = (p: HandPreconSummary): string => {
+      const style = preconStyle(p.name);
+      const hand = `${p.byHand} ${p.byHand === 1 ? "card" : "cards"} played by hand`;
+      return `<button class="${cls}"${seatAttr} data-set="${esc(p.set)}" data-name="${esc(p.name)}"
+                      title="${esc(`${p.name} — ${p.set}. ${hand}${style ? `. ${style}` : ""}`)}">
+                <span class="ptitle">
+                  <span class="pname">${esc(p.name)}</span>
+                  <span class="pset">${esc(p.set)} · ${esc(hand)}</span>
+                </span>
+                ${style ? `<span class="pstyle">${esc(style)}</span>` : ""}
+              </button>`;
+    };
+    const greyed = (p: HandPreconSummary): string => {
+      const why = [
+        ...p.problems,
+        ...(p.blocked.length > 0
+          ? [`${p.blocked.length} ${p.blocked.length === 1 ? "card" : "cards"} can't be played by hand yet`]
+          : []),
+      ];
+      const names = p.blocked.slice(0, 3).map((b) => b.name);
+      const more = p.blocked.length > 3 ? ` +${p.blocked.length - 3} more` : "";
+      const detail = [...p.problems, ...p.blocked.map((b) => `${b.name}: ${b.reason}`)].join("\n");
+      return `<div class="precon hprecon blocked" aria-disabled="true"
+                   title="${esc(`${p.name} — ${p.set}\n${detail}`)}">
+                <span class="ptitle">
+                  <span class="pname">${esc(p.name)}</span>
+                  <span class="pset">${esc(p.set)}</span>
+                </span>
+                <span class="pstyle">${esc(why.join("; "))}${
+                  names.length > 0 ? `: ${esc(names.join(", "))}${more}` : ""
+                }</span>
+              </div>`;
+    };
+    return `
+      <div class="sethead">Older decks, played partly by hand</div>
+      <p class="note dim">
+        ${
+          seat === null
+            ? "Older preconstructed decks this platform hasn't fully built. Only an <b>Any card</b> table deals them, with the unbuilt cards played by hand."
+            : "Older preconstructed decks this platform hasn't fully built. Their unbuilt cards are played by hand. Bots can't use them."
+        }
+      </p>
+      ${this.deckSection(
+        `${prefix}hand:ok`,
+        `Ready to deal (${ok.length})`,
+        `<div class="preconset">${
+          ok.length > 0 ? ok.map(button).join("") : `<p class="dim">None yet.</p>`
+        }</div>`,
+      )}
+      ${this.deckSection(
+        `${prefix}hand:blocked`,
+        `Not dealable yet (${blocked.length})`,
+        `<div class="preconset">${blocked.map(greyed).join("")}</div>`,
+      )}`;
+  }
+
+  private deckPanel(i: number, precons: PreconSummary[], hand = false): string {
     // Your own decks come FIRST. This panel serves the new-game screen and
     // a guest in a lobby through one code path, so saving a deck once puts
     // it everywhere a deck is chosen — which is the point of a library.
@@ -3613,6 +3701,7 @@ export class Shell {
         }
         <div class="sethead">Preconstructed decks</div>
         ${this.preconSetsMarkup(precons, i)}
+        ${hand ? this.handPreconsMarkup(i) : ""}
         ${this.deckSection(
           "paste",
           "…or paste a deck list",
@@ -4586,8 +4675,19 @@ export class Shell {
     return draft;
   }
 
+  /** A half-built legacy precon as a draft, from the catalogue (§11). */
+  private handPreconDraft(set: string, name: string): DeckDraft | null {
+    const cards = this.catalog ? handPreconCards(this.catalog, set, name) : null;
+    if (!cards) return null;
+    let draft = emptyDraft(name);
+    for (const { card, copies } of cards) draft = withCard(draft, card.id, copies);
+    return draft;
+  }
+
   private openPreconDraft(set: string, name: string): void {
-    const built = this.preconDraft(set, name);
+    // A half-built legacy precon (hand-play-design.md §11) is read from the
+    // catalogue, not the registry, then opens the same way.
+    const built = this.preconDraft(set, name) ?? this.handPreconDraft(set, name);
     if (!built) {
       this.draftError = "that precon could not be read";
       this.paint();
@@ -5488,6 +5588,8 @@ export class Shell {
     this.on(".deckbtn", (el) => {
       const i = seatAt(el);
       this.editingDeck = this.editingDeck === i ? null : i;
+      // A guest at an Any card table needs the catalogue for the older decks.
+      if (this.editingDeck !== null && this.lobbyPeer?.state?.handPlay) this.ensureCatalog();
       this.paint();
     });
     this.on(".deckclose", () => {
@@ -5519,13 +5621,20 @@ export class Shell {
 
     // `[data-i]`: the Build tab draws the same precon buttons with no
     // seat (`preconSetsMarkup`), and they must not seat anybody.
-    this.on(".precon[data-i]", (el) =>
+    this.on(".precon[data-i]:not(.hprecon)", (el) =>
       chooseDeck(seatAt(el), {
         kind: "precon",
         set: el.dataset["set"] ?? "",
         name: el.dataset["name"] ?? "",
       }),
     );
+    // A half-built precon (hand-play-design.md §11) travels as its list,
+    // named as the precon is, so the Any card importer deals it.
+    this.on(".hprecon[data-i]", (el) => {
+      if (!this.catalog) return;
+      const source = handPreconSource(this.catalog, el.dataset["set"] ?? "", el.dataset["name"] ?? "");
+      if (source) chooseDeck(seatAt(el), source);
+    });
 
     // THE DIE. Playable-as-printed precons only: a New Blood starter is
     // half a deck by design (p. 14's two minimums), so handing one to a

@@ -184,7 +184,10 @@ describe("the Build tab's start screen (owner's order, 2026-11-28)", () => {
     // Builder buttons carry no seat, and the lobby binds only seated ones.
     const sets = section(shell, "private preconSetsMarkup", "private deckPanel");
     expect(sets).toContain(`seat === null ? "precon dbprecon" : "precon"`);
-    expect(shell).toContain(`this.on(".precon[data-i]"`);
+    // A half-built precon (`.hprecon`, hand-play-design.md §11) is bound
+    // apart, so this handler never seats one as a registry precon.
+    expect(shell).toContain(`this.on(".precon[data-i]:not(.hprecon)"`);
+    expect(shell).toContain(`this.on(".hprecon[data-i]"`);
     // Its own folds, all shut until opened.
     expect(sets).toContain("`build:set:${set}`");
   });

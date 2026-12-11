@@ -74,18 +74,14 @@ const preconRows=precons.map(p=>{
 //    and Final Nights (2001) → Lords of the Night (2007). Camarilla
 //    Edition's Brujah has no First Blood counterpart, so it is not the
 //    original OF anything and stays.
-const NOT_DECKS = new Set([
-  "2018 Humble Bundle",
-  "Anthology",
-  "Heirs to the Blood Reprint",
-  "Keepers of Tradition Reprint",
-  "Print on Demand",
-  "Tenth Anniversary",
-  "The Unaligned",
-]);
+//
+// Both lists live in config/legacy-precons.json, which build-catalog.mts
+// reads too: the Any card chooser and this report list the same decks.
+const LEGACY = JSON.parse(fs.readFileSync(require("path").join(__dirname, "..", "config", "legacy-precons.json"), "utf-8"));
+const NOT_DECKS = new Set(LEGACY.notDecks);
 // set -> the set that re-released it; a deck is dropped only when a deck of
 // the SAME NAME exists there.
-const RERELEASED_BY = { "Camarilla Edition": "First Blood", "Final Nights": "Lords of the Night" };
+const RERELEASED_BY = LEGACY.rereleasedBy;
 const legacyDecks = new Map();
 for (const c of cards) {
   for (const [set, printings] of Object.entries(c.sets ?? {})) {
@@ -213,7 +209,10 @@ AROUND these decks, not inside them.
 The ${legacyRows.length} preconstructed decks the rest of the KRCG snapshot ships.
 **A deck here reaches the precon chooser only at 100%**: \`build-registry.mts\`
 adds a legacy precon to the registry when every card in it is implemented
-(owner ruling 2026-11-08), so a half-built one never reaches the chooser. This
+(owner ruling 2026-11-08), so a half-built one never reaches the WHOLE-cards
+chooser. At an **Any card** table a half-built deck is offered when hand play can
+carry every unbuilt card in it, and the rest are listed greyed out
+(\`hand-play-design.md\` §11). This
 table is a REPORT — it admits nothing and changes no config. It is here to answer one question the V5 table cannot:
 **how far is the pool from dealing a real legacy deck?**
 

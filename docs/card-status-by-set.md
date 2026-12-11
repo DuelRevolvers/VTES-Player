@@ -1,6 +1,6 @@
 # Card status by set
 
-> **Generated 2026-12-08 from `data/vtes-raw.json` and `src/cards/registry.json`** by
+> **Generated 2026-12-11 from `data/vtes-raw.json` and `src/cards/registry.json`** by
 > the script in this doc's footer. Re-run it rather than editing the numbers.
 > A card printed in several sets is counted in each of them; the totals row
 > counts unique cards.
@@ -228,7 +228,10 @@ AROUND these decks, not inside them.
 The 49 preconstructed decks the rest of the KRCG snapshot ships.
 **A deck here reaches the precon chooser only at 100%**: `build-registry.mts`
 adds a legacy precon to the registry when every card in it is implemented
-(owner ruling 2026-11-08), so a half-built one never reaches the chooser. This
+(owner ruling 2026-11-08), so a half-built one never reaches the WHOLE-cards
+chooser. At an **Any card** table a half-built deck is offered when hand play can
+carry every unbuilt card in it, and the rest are listed greyed out
+(`hand-play-design.md` §11). This
 table is a REPORT — it admits nothing and changes no config. It is here to answer one question the V5 table cannot:
 **how far is the pool from dealing a real legacy deck?**
 

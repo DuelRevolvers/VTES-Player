@@ -1,0 +1,108 @@
+/**
+ * Half-built legacy precons at an Any card table (hand-play-design.md §11,
+ * owner 2026-12-11): the ones hand play can carry are offered, the rest are
+ * listed greyed out with what blocks them.
+ */
+import { describe, expect, it } from "vitest";
+import catalogJson from "../../src/cards/catalog.json";
+import type { CatalogFile } from "../../src/cards/catalog.ts";
+import legacy from "../../config/legacy-precons.json";
+import { indexCatalog } from "../../src/ui/deckbuild.ts";
+import { importDeck, supportedPrecons } from "../../src/ui/deckimport.ts";
+import { handPreconCards, handPrecons, handPreconSource } from "../../src/ui/handprecons.ts";
+import { buildTable, type TableConfig } from "../../src/ui/newgame.ts";
+
+const file = catalogJson as unknown as CatalogFile;
+const index = indexCatalog(file);
+const all = handPrecons(file);
+const find = (set: string, name: string) => all.find((p) => p.set === set && p.name === name);
+
+// Positive control: 98% built, its last cards are ones hand play accepts.
+const DEALABLE = { set: "Third Edition", name: "Brujah antitribu" };
+// Negative control: 92% built, and Survivalist is an ally (allies stay out, §10 q. 2).
+const BLOCKED = { set: "Sabbat War", name: "Brujah antitribu" };
+
+describe("the half-built legacy precons", () => {
+  it("offers a deck whose every card is built or played by hand", () => {
+    const p = find(DEALABLE.set, DEALABLE.name);
+    expect(p).toBeDefined();
+    expect(p!.blocked).toEqual([]);
+    expect(p!.problems).toEqual([]);
+    expect(p!.byHand).toBeGreaterThan(0);
+    expect(p!.dealable).toBe(true);
+  });
+
+  it("NEGATIVE: greys out a deck with a card hand play refuses, and says why", () => {
+    const p = find(BLOCKED.set, BLOCKED.name);
+    expect(p).toBeDefined();
+    expect(p!.dealable).toBe(false);
+    expect(p!.problems).toEqual([]);
+    const survivalist = p!.blocked.find((b) => b.name === "Survivalist");
+    expect(survivalist?.reason).toBe("Ally cards can't be played by hand yet");
+    expect(handPreconSource(file, BLOCKED.set, BLOCKED.name)).toBeNull();
+  });
+
+  it("NEGATIVE: a deck short of p. 14's minimums is greyed out for its shape", () => {
+    const starter = all.find((p) => p.name.startsWith("Starter Kit"));
+    expect(starter).toBeDefined();
+    expect(starter!.dealable).toBe(false);
+    expect(starter!.problems.some((x) => x.startsWith("only "))).toBe(true);
+  });
+
+  it("NEGATIVE: lists no whole precon, no bundle, and no original of a re-release", () => {
+    const whole = new Set(supportedPrecons().map((p) => `${p.set}|${p.name}`));
+    for (const p of all) expect(whole.has(`${p.set}|${p.name}`), `${p.set} ${p.name}`).toBe(false);
+    expect(all.filter((p) => legacy.notDecks.includes(p.set))).toEqual([]);
+    for (const [old, newer] of Object.entries(legacy.rereleasedBy)) {
+      const names = new Set(all.filter((p) => p.set === newer).map((p) => p.name));
+      const whole2 = supportedPrecons().filter((p) => p.set === newer).map((p) => p.name);
+      for (const n of whole2) names.add(n);
+      expect(all.filter((p) => p.set === old && names.has(p.name))).toEqual([]);
+    }
+    // Camarilla Edition's Brujah has no First Blood counterpart, so it stays.
+    expect(find("Camarilla Edition", "Brujah")).toBeDefined();
+  });
+});
+
+describe("dealing one", () => {
+  const source = handPreconSource(file, DEALABLE.set, DEALABLE.name)!;
+  const config = (kind: "you" | "ai", handPlay: boolean): TableConfig => ({
+    seats: [
+      { name: "Alice", kind, deck: source },
+      { name: "Bob", kind: "ai", deck: { kind: "precon", set: supportedPrecons()[0]!.set, name: supportedPrecons()[0]!.name } },
+    ],
+    seed: 1,
+    maxTurns: null,
+    privateGame: true,
+    ...(handPlay ? { handPlay: true as const } : {}),
+  });
+
+  it("reads back as the printed deck, every copy, named as the precon is", () => {
+    expect(source.kind).toBe("paste");
+    expect(source.name).toBe("Brujah antitribu — Third Edition");
+    const { deck, report } = importDeck(source.kind === "paste" ? source.text : "", "Alice", index);
+    expect(report.unknown).toEqual([]);
+    expect(deck).not.toBeNull();
+    const cards = handPreconCards(file, DEALABLE.set, DEALABLE.name)!;
+    const want = (crypt: boolean) =>
+      cards.filter((c) => (c.card.kind === "crypt") === crypt).reduce((n, c) => n + c.copies, 0);
+    expect(deck!.crypt.length).toBe(want(true));
+    expect(deck!.library.length).toBe(want(false));
+    expect(report.byHand!.reduce((n, c) => n + c.copies, 0)).toBe(find(DEALABLE.set, DEALABLE.name)!.byHand);
+  });
+
+  it("deals at an Any card table", () => {
+    const build = buildTable(config("you", true), index);
+    expect(build.problems).toEqual([]);
+    expect(build.setup!.handPlay).toBe(true);
+  });
+
+  it("NEGATIVE: a bot can't hold it, and a Whole cards only table won't deal it", () => {
+    const bot = buildTable(config("ai", true), index);
+    expect(bot.setup).toBeNull();
+    expect(bot.problems.map((p) => p.problem).some((p) => p.startsWith("a bot can't hold a card played by hand: "))).toBe(true);
+    const whole = buildTable(config("you", false), index);
+    expect(whole.setup).toBeNull();
+    expect(whole.problems.some((p) => p.seat === "Alice")).toBe(true);
+  });
+});

@@ -1,0 +1,16 @@
+{
+  "_note": "Owner rulings 2026-09-15. notDecks: precon entries in the KRCG snapshot that are bundles, tins or print-on-demand singles lists, not decks. rereleasedBy: set -> the set that re-released its decks; a deck is dropped only when a deck of the SAME NAME exists there. Read by scripts/card-status-by-set.cjs and scripts/build-catalog.mts, so the report and the Any card chooser list the same decks.",
+  "notDecks": [
+    "2018 Humble Bundle",
+    "Anthology",
+    "Heirs to the Blood Reprint",
+    "Keepers of Tradition Reprint",
+    "Print on Demand",
+    "Tenth Anniversary",
+    "The Unaligned"
+  ],
+  "rereleasedBy": {
+    "Camarilla Edition": "First Blood",
+    "Final Nights": "Lords of the Night"
+  }
+}

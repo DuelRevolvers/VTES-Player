@@ -2789,3 +2789,58 @@ All five were answered on December 4, 2026.
 5. **Bots at Any card tables.** Can a person play by hand at a table
    with bots, as long as the bots hold built cards only? **Yes; bots
    stay built.**
+
+## 11. Half-built precons at an Any card table (BUILT 0.12.86)
+
+**The report (owner, December 11, 2026):** the half-built precons that
+hand play can deal weren't in the lobby's or the Deck Builder's precon
+list.
+
+**Why:** `build-registry.mts` puts a legacy precon in the registry only
+when it's whole (`libertine-ball-design.md` §5), and both lists read the
+registry. A half-built deck never reached them.
+
+**What hand play can deal:** a deck is dealable when every card in it is
+built or passes the importer's own checks (`handCardDef`,
+`handVampireDef`), and its shape is legal (p. 4, p. 14). On December 11,
+2026, that was **one** deck of 36: Third Edition *Brujah antitribu*, with
+2 cards played by hand. Each of the others has at least one card hand
+play refuses. Allies, enter-combat vampires, stealing and damage outside a
+strike are the commonest.
+
+**The owner's choice:** list the dealable decks, and also list the rest
+**greyed out** with what blocks them. Dealing a deck with its refused
+cards left out was declined: it isn't the printed deck, and most would
+fall below p. 14's minimums.
+
+### As built
+
+- **Data:** `build-catalog.mts` writes the half-built legacy precons to
+  `catalog.json` as `handPrecons`. The engine never imports that file.
+  They're filtered by the same owner rulings (2026-09-15) as the "Precon
+  decks outside V5" report: bundles and singles lists aren't decks, and an
+  original gives way to its re-release. Both scripts now read those lists
+  from `config/legacy-precons.json`, so the two can't drift.
+- **Verdict:** `handPrecons` in `src/ui/handprecons.ts` sorts each deck into
+  dealable or blocked, with the blocking cards and reasons.
+- **Dealing:** `handPreconSource` turns a dealable deck into a `paste`
+  source named as the precon is ("Brujah antitribu — Third Edition"). So
+  it goes through `importDeck` with the catalogue, the path every Any card
+  deck takes. That path deals the unbuilt cards by hand, refuses them to a
+  bot (§4), and reaches a host unchanged. No new kind of deck source was
+  needed.
+- **Lobby:** the deck picker shows **Older decks, played partly by hand**
+  only at an Any card table, and only for a person's seat. A guest sees it
+  for their own seat. Bot seats never see it.
+- **Deck Builder:** the Build tab shows the same section. A dealable deck
+  opens as a copy. Its note says only an Any card table deals these decks.
+- **Greyed out:** a blocked deck is a `div`, not a disabled button, so its
+  tooltip with every blocking card and reason still shows. The button text
+  names the first three blocking cards.
+- **Tests:** `tests/ui/handprecons.test.ts`. Third Edition *Brujah
+  antitribu* is the positive control. Sabbat War *Brujah antitribu* is the
+  negative, pinned to Survivalist's reason. The tests also check that a
+  Starter Kit is greyed out for its shape, and that no whole precon,
+  bundle or re-released original is listed. They also check that the deck
+  reads back copy for copy, deals at an Any card table, and is refused to
+  a bot and by a Whole cards only table.

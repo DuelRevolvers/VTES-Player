@@ -42,6 +42,8 @@ export type CatalogKind = "crypt" | "library";
  *   exists so that a regression is VISIBLE rather than unrepresentable.
  * - `absent` — not in the pool. Real card, real text, not dealt here.
  */
+import type { PreconDeck } from "./types.ts";
+
 export type CatalogStatus = "playable" | "pool" | "absent";
 
 export interface CatalogCard {
@@ -203,6 +205,13 @@ export interface CatalogFile {
   cards: CatalogCard[];
   /** Set name → its release date, ISO. */
   sets: Record<string, string>;
+  /**
+   * The legacy precons that aren't whole, so the registry leaves them out:
+   * an Any card table may deal the ones hand play can carry
+   * (`src/ui/handprecons.ts`, hand-play-design.md §11). Optional, so a
+   * test's hand-made catalogue needs none.
+   */
+  handPrecons?: PreconDeck[];
 }
 
 /**

@@ -21,7 +21,7 @@ import { readFile, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { loadRawCards, isCryptRaw, parseCost, type RawKrcgCard } from "./krcg-common.mts";
 import type { CatalogCard, CatalogFile, CatalogStatus } from "../src/cards/catalog.ts";
-import type { CardRegistry } from "../src/cards/types.ts";
+import type { CardRegistry, PreconDeck } from "../src/cards/types.ts";
 import { TITLE_SECT } from "../src/engine/state.ts";
 import type { VampireTitle } from "../src/engine/state.ts";
 import { cardSpecs } from "../src/cards/effects/cards.ts";
@@ -48,6 +48,7 @@ for (const s of cardSpecs) {
 }
 
 const RAW = path.join(process.cwd(), "data", "vtes-raw.json");
+const LEGACY_PRECONS = path.join(process.cwd(), "config", "legacy-precons.json");
 const REGISTRY = path.join(process.cwd(), "src", "cards", "registry.json");
 const OUT = path.join(process.cwd(), "src", "cards", "catalog.json");
 
@@ -322,6 +323,54 @@ function toCatalog(
   };
 }
 
+/**
+ * The legacy precons the registry leaves out because they aren't whole
+ * (`build-registry.mts`, libertine-ball-design.md §5), for an Any card
+ * table to deal by hand (hand-play-design.md §11).
+ *
+ * The same filters as the "Precon decks outside V5" report, read from the
+ * same file (`config/legacy-precons.json`, owner 2026-09-15): bundles and
+ * singles lists aren't decks, and an original gives way to its re-release.
+ * Which of these can actually be dealt is the UI's question
+ * (`handPrecons` in `src/ui/handprecons.ts`), because the answer comes
+ * from the hand-play refusals, which live in the UI.
+ */
+async function halfBuiltPrecons(raw: RawKrcgCard[], reg: CardRegistry): Promise<PreconDeck[]> {
+  const legacy = JSON.parse(await readFile(LEGACY_PRECONS, "utf-8")) as {
+    notDecks: string[];
+    rereleasedBy: Record<string, string>;
+  };
+  const notDecks = new Set(legacy.notDecks);
+  const pool = new Set(reg.pool);
+  const whole = new Set(reg.precons.map((p) => `${p.set} ${p.name}`));
+  const byKey = new Map<string, PreconDeck>();
+  for (const card of raw) {
+    for (const [set, printings] of Object.entries(card.sets ?? {})) {
+      if (pool.has(set) || notDecks.has(set)) continue;
+      for (const printing of printings as Array<{ precon?: string; copies?: number }>) {
+        const name = printing.precon;
+        const copies = printing.copies;
+        if (typeof name !== "string" || name === "" || typeof copies !== "number") continue;
+        const key = `${set} ${name}`;
+        let deck = byKey.get(key);
+        if (!deck) {
+          deck = { set, name, cards: [] };
+          byKey.set(key, deck);
+        }
+        deck.cards.push({ id: card.id, copies });
+      }
+    }
+  }
+  const out = [...byKey.values()].filter((d) => {
+    if (whole.has(`${d.set} ${d.name}`)) return false;
+    const newer = legacy.rereleasedBy[d.set];
+    return !(newer && byKey.has(`${newer} ${d.name}`));
+  });
+  out.sort((a, b) => a.set.localeCompare(b.set) || a.name.localeCompare(b.name));
+  for (const deck of out) deck.cards.sort((a, b) => a.id - b.id);
+  return out;
+}
+
 async function main(): Promise<void> {
   const raw = await loadRawCards(RAW);
   const reg = JSON.parse(await readFile(REGISTRY, "utf-8")) as CardRegistry;
@@ -334,6 +383,7 @@ async function main(): Promise<void> {
   const file: CatalogFile = {
     cards,
     sets: Object.fromEntries([...setDates].sort((a, b) => a[0].localeCompare(b[0]))),
+    handPrecons: await halfBuiltPrecons(raw, reg),
   };
   await writeFile(OUT, JSON.stringify(file), "utf-8");
 
