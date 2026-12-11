@@ -121,8 +121,9 @@ fresh session sees fewer, something regressed.
    legacy precons are offered at Any card tables, the blocked ones greyed
    out (§11, 0.12.86). **§12, five more hand tools for those precons,
    is approved** (§12.10); steps 1–6 of §12.8 are built, step 6's paths
-   1 and 2 through 0.12.99. **Cost changes on hand vampires wait on
-   §12.10 question 7**, path 3 comes next, and three
+   1 and 2 through 0.12.99. **Cost changes on hand vampires: owner
+   chose A, the 39/27 split is in §12.10.1 (0.13.00), and building it
+   waits on the owner**; path 3 comes next, and three
    §12.3 shapes found no fitting rule and wait on the owner (§12.3
    "Built").
 2. **Card waves — SEPARATE SESSION.** Bundle C wave 137, then Bundles F,

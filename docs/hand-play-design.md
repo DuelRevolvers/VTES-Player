@@ -3243,7 +3243,8 @@ departures from the design above:
   "Cards requiring Quietus [qui] cost Izhim 1 fewer blood" (Libertas's
   `requiresDiscipline`) or "Allies and retainers cost Regina 1 fewer blood
   or pool" (Máddji's). Those cost sentences stay for the table to honour,
-  as they did before 0.12.99. This waits on the owner (§12.10, question 7).
+  as they did before 0.12.99. The owner chose A; the split is in §12.10.1
+  (0.13.00), and building it waits on the owner.
 
 `docs/first-blood-ventrue-design.md` §1 is corrected. Hand play went from
 1,513 to 1,515: Jibade el-Bahrawi and Azaneal.
@@ -3428,3 +3429,48 @@ fetched permanents come after steps 1 to 6.
 
    **Recommended: A.** It keeps most of them and closes the gap; B drops
    precons from Any card tables in the meantime.
+
+**Owner answer (December 11, 2026): A.** The list below was recorded in
+0.13.00. **Building it waits on the owner.**
+
+#### 12.10.1 The cost-change list (question 7)
+
+A fresh audit (0.13.00) runs `handVampireDef` over every crypt card in
+`src/cards/catalog.json`. It keeps the vampires that aren't refused and
+that aren't in the pool, and matches a cost sentence in their text. It
+finds **66**, not the 54 above, because the earlier search was narrower.
+Jibade and Azaneal, built in 0.12.99, aren't counted. Re-derive the list
+from the tree before building: it is a claim about the code as it was.
+
+**Fit: 39.** Each one reads into a `playCostMod` shape that a built card
+already uses, charged to the bearer unless the row says otherwise.
+
+| Shape (built card that uses it) | Vampires |
+|---|---|
+| Cards requiring a Discipline, ±1 blood (`requiresDiscipline`; Ragnar Nordstrom, Uta Kovacs) | Ági, Badr, Gabrin, Horrock, Jann Berger, Lord Tremere, Ludmijla Rakoczy, Marconius, Margaret Milliner, Meshenka, Miller Delmardigan, Mitru the Hunter, Montano, Omme Enberbenight, Sajid al Misbah, The Dracon, Tom, Tupdog (18) |
+| A card type, optionally with a Discipline (`cardTypes`, plus `requiresDiscipline`) | Adana de Sforza, Antoinette DuChamp, Ghede, Magdelena Schaefer, Rex, Scout Youngwood, Una (7) |
+| Equipment, −1 pool (`cardTypes: ["equipment"]`, `pays: "pool"`) | Anne-Marie Bourgeois, Black Cat (2) |
+| Allies and retainers, by sub-type, clan or Discipline (`tags`, `requiresClan`, `clanOrDiscipline`; Kuyén, Máddji, Roger de Camden) | Chalcedony, Darlene Killian, Dr. Oliver Genet, Erebus (the `wraith` tag), Inyanga, Little Tailor of Prague, Regina Giovanni, Sébastien Goulet (8) |
+| Two clauses, each a built shape | Izhim abd Azrael: Quietus cards, and weapons (`tags: ["weapon"]`) (1) |
+| Strike cards played against the vampire (`opposingBearer`; Djeneba) | Lucian, the Perfect (1) |
+| Master cards targeting the vampire cost its controller (`onTarget` with `controllerOnly`; Secure Haven, Villein) | Walker Grimes (1) |
+| Rescuing a vampire from torpor (`rescueDiscount`; Doc Martina) | Miriam Benyona (1) |
+
+**Refused: 27.** Each one needs a piece the engine lacks. The reason
+string names the piece.
+
+| Missing piece | Vampires |
+|---|---|
+| A cost on an action, not a card: bleed, directed, non-hunt, burn a location, leave torpor | Ambrosio Luis Monçada, Daria, Étienne Fauberge, Hiram "Hide" DeVries, Lorrie Dunsirn, Marciana Giovanni, Tryphosa, Zhara (8) |
+| A rescue cost for rescuing THIS vampire, or an older one (`rescueDiscount` is the rescuer's) | Adelino Da Silva, Ankla Hotep, Mitchell, The Headhunter (3) |
+| A contest cost charged to the other vampire (`contestSurchargeUnlessEdge` is the vampire's own) | Wilhelm Waldburg (1) |
+| A negated filter, or one on the card's own cost | Jane Sims ("Non-combat cards"), Rosemarie ("do not require Fortitude"), Jenna Cross ("Cards that cost blood") (3) |
+| "While ready" or "while /another vampire/ is ready" on a cost (`whileReady` exists only on conditional statics) | Menele, Tarautas (2) |
+| A payer chosen by clan or sect: Nosferatu, Harbingers of Skulls, Anarchs, Followers of Set | Angelique, Marcellus, Murat, Salvador Garcia (4) |
+| "While acting" alone (`whileBearerEngaged` also counts blocking and combat) | Conrad Adoula, Nergal, Strohmann (3) |
+| An opposing VAMPIRE only (`opposingBearer` also charges an ally) | Claudio Severino (1) |
+| A card kind with no tag: frenzy cards; a haven "played on or by" the vampire | Lord Aaron Wesley Wilkshire, Guillermo Arsuaga (2) |
+
+When this is built, each fit shape lands with a test that asserts the
+negative space: the cost moves for the named cards and stays put for the
+rest.
