@@ -28,7 +28,8 @@ import { downloadReport, guestReport, hostReport } from "./report.ts";
 import { autoSave, loadSaves, saveAs } from "./savedgames.ts";
 import { showNotice, showSaved } from "./notice.ts";
 import { copyDeck, type CopyableDeck } from "./deckcopy.ts";
-import { alertFor, alertMessage, playAlertTone, startTitleBlink } from "./alert.ts";
+import { alertFor, alertMessage, startTitleBlink } from "./alert.ts";
+import { cuesBetween, loadSounds, playCues, soundSnap, wakeSound, type SoundSnap } from "./sound.ts";
 import type { NudgeView } from "./nudge.ts";
 import { nudgeButton, nudgedMessage } from "./nudge.ts";
 import type { Ping, PingTarget } from "./ping.ts";
@@ -838,6 +839,10 @@ export class DebugApp {
     const valuesNow = flowValues(state);
     const flows = flowsBetween(this.flowBefore, valuesNow);
     this.flowBefore = valuesNow;
+    // SOUND (§11): from the same two views.
+    const soundNow = soundSnap(state, this.handSeat());
+    const cues = cuesBetween(this.soundBefore, soundNow);
+    this.soundBefore = soundNow;
     // A spread stack (§3.4) closes again at the next decision.
     const seq = dp?.seq ?? -1;
     if (seq !== this.spreadSeq) {
@@ -922,7 +927,8 @@ export class DebugApp {
       emojiCategory: this.emojiCategory,
       moderation: this.modOpen ? (this.table.moderate?.() ?? null) : null,
       alerts: this.settings.alerts,
-      alertSound: this.settings.alertSound,
+      sound: this.settings.sound,
+      volume: this.settings.volume,
       misclickGuard: this.settings.misclickGuard,
       guard: guard.remainingMs > 0 ? guard : null,
       stageWindows: this.settings.stageWindows,
@@ -960,6 +966,10 @@ export class DebugApp {
     // After the scroll is back, so a card is measured where it is drawn.
     if (cardsBefore) playMoves(this.root, cardsBefore);
     if (moving) playFlows(this.root, flows);
+    if (this.settings.sound) {
+      loadSounds();
+      playCues(cues, this.settings.volume);
+    }
     this.startPassClock();
     this.startRewindClock();
     this.startTimeClock();
@@ -1037,6 +1047,10 @@ export class DebugApp {
 
   /** The amounts at the last paint (§3.6), or null before the first. */
   private flowBefore: Map<string, number> | null = null;
+
+  /** What the sounds follow, at the last paint (§11), or null before the
+   *  first. Kept with Sound off too, so turning it on replays nothing. */
+  private soundBefore: SoundSnap | null = null;
 
   /** Stacks of copies the player clicked open (§3.4), by first copy, and
    *  the decision they were opened on. View state only. */
@@ -1130,20 +1144,21 @@ export class DebugApp {
     const kinds = alertFor(this.alertSeq, mine, typeof document !== "undefined" && document.hidden, {
       turnSeat: turn && turn.kind === "turn" ? turn.seat : null,
       alerts: this.settings.alerts,
-      sound: this.settings.alertSound,
+      sound: this.settings.sound,
     });
     if (mine) this.alertSeq = mine.seq;
     else if (this.alertSeq === null) this.alertSeq = -1;
     if (kinds.includes("notice") && mine) showNotice(alertMessage(mine));
-    if (kinds.includes("tone")) playAlertTone();
+    if (kinds.includes("tone")) playCues(["decision"], this.settings.volume);
     if (kinds.includes("title")) startTitleBlink();
   }
 
-  /** Somebody nudged this player (§5.2): the §5.1 alert, all of it, with
-   *  neither switch asked — a person asked for it. */
+  /** Somebody nudged this player (§5.2): the §5.1 alert, with the Alerts
+   *  switch not asked — a person asked for it. The chime plays only while
+   *  Sound is on (§11.2): every sound is under that one switch. */
   private nudged(from: string): void {
     showNotice(nudgedMessage(from));
-    playAlertTone();
+    if (this.settings.sound) playCues(["decision"], this.settings.volume);
     if (typeof document !== "undefined" && document.hidden) startTitleBlink();
   }
 
@@ -2595,7 +2610,26 @@ export class DebugApp {
       });
     };
     alertSwitch("#alerts", (on) => (this.settings.alerts = on));
-    alertSwitch("#alert-sound", (on) => (this.settings.alertSound = on));
+
+    // Sound (§11): the switch is a click, which is what a browser needs
+    // before it lets the page make sound. Repainted so the slider follows.
+    const sound = this.root.querySelector<HTMLInputElement>("#sound");
+    sound?.addEventListener("change", () => {
+      this.settings.sound = sound.checked;
+      saveSettings(this.settings);
+      if (sound.checked) {
+        wakeSound();
+        loadSounds();
+      }
+      this.paint();
+    });
+    const volume = this.root.querySelector<HTMLInputElement>("#volume");
+    volume?.addEventListener("change", () => {
+      this.settings.volume = Math.max(0, Math.min(1, Number(volume.value) / 100));
+      saveSettings(this.settings);
+      // A sample at the new level, so the player hears what they chose.
+      playCues(["decision"], this.settings.volume);
+    });
 
     // Combat and vote windows (§3.10): this client's own, so wired for
     // every transport, and repainted at once so the window opens or shuts.

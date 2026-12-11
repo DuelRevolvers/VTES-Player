@@ -19,7 +19,9 @@ function dp(seq: number, window: string, options: LegalOption[] = [pass], seat =
   return { seq, seat, window, options } as DecisionPoint;
 }
 
-const opts = { turnSeat: "Alice" };
+/** Sound on: the tone needs it since §11 folded it in (sound.test.ts
+ *  pins the default). */
+const opts = { turnSeat: "Alice", sound: true };
 
 describe("alertFor", () => {
   it("is silent before the first paint and on the same decision again", () => {

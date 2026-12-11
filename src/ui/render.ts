@@ -2724,14 +2724,28 @@ function generalSettings(
           <input type="checkbox" id="alerts" ${input.alerts === false ? "" : "checked"} />
           Alerts
         </label>
-        <label class="toggle">
-          <input type="checkbox" id="alert-sound" ${input.alertSound === false ? "" : "checked"} />
-          Alert sound
-        </label>
         <p class="setnote">
           Tells you when the table is waiting for you: a notice for a block,
           a vote or a combat choice, and a blinking tab title while you're in
-          another tab. Alert sound adds a soft tone.
+          another tab. With Sound on, a soft chime plays too.
+        </p>
+      </section>
+
+      <section>
+        <div class="sethead">Sound</div>
+        <label class="toggle">
+          <input type="checkbox" id="sound" ${input.sound === true ? "checked" : ""} />
+          Sound
+        </label>
+        <label class="toggle">
+          Volume
+          <input type="range" id="volume" min="0" max="100" step="5"
+                 value="${Math.round((input.volume ?? 0.6) * 100)}"
+                 aria-label="Volume" ${input.sound === true ? "" : "disabled"} />
+        </label>
+        <p class="setnote">
+          Cards drawn and played, blood and pool, combat hits, ousts and the
+          alert chime. Off until you turn it on. Sounds by Kenney (CC0).
         </p>
       </section>
 
@@ -3175,10 +3189,12 @@ export interface RenderInput {
   /** Which half-of-the-choice context is selected, when the card asks
    *  one. Null means the first. */
   allocContext?: string | null;
-  /** The two alert switches, as stored (§5.1). Optional so the existing
-   *  render fixtures keep their shape; absent reads as on. */
+  /** The alert switch, as stored (§5.1). Optional so the existing render
+   *  fixtures keep their shape; absent reads as on. */
   alerts?: boolean;
-  alertSound?: boolean;
+  /** The Sound switch and volume (§11). Absent reads as off and 0.6. */
+  sound?: boolean;
+  volume?: number;
   /** The misclick guard switch, as stored (§4.3), for the Controls tab. */
   misclickGuard?: boolean;
   /** The guard in force on the decision on screen, worked out by the loop

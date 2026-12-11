@@ -39,6 +39,9 @@ function screen(
     selectedCard?: string | null;
     handOrder?: string[];
     settingsOpen?: boolean;
+    /** The Sound switch and volume (§11). */
+    sound?: boolean;
+    volume?: number;
     autoPass?: Record<string, boolean>;
     aiSeats?: Record<string, boolean>;
     helpQuery?: string;
@@ -114,6 +117,8 @@ function screen(
     selectedCard: opts.selectedCard ?? null,
     handOrder: opts.handOrder ?? [],
     settingsOpen: opts.settingsOpen ?? false,
+    sound: opts.sound ?? false,
+    volume: opts.volume ?? 0.6,
     autoPass: opts.autoPass ?? {},
     aiSeats: opts.aiSeats ?? {},
     thinking: opts.thinking ?? false,
@@ -377,6 +382,18 @@ describe("the settings menu", () => {
   it("is closed until asked for", () => {
     expect(screen()).not.toContain('id="settings"');
     expect(screen({ settingsOpen: true })).toContain('id="settings"');
+  });
+
+  it("offers Sound off, with its volume slider disabled until it is on (§11)", () => {
+    const off = screen({ settingsOpen: true });
+    expect(off).toMatch(/<input type="checkbox" id="sound"\s*\/>/);
+    expect(off).toMatch(/id="volume"[^>]*value="60"[^>]*disabled/);
+    const on = screen({ settingsOpen: true, sound: true, volume: 0.25 });
+    expect(on).toMatch(/id="sound" checked/);
+    expect(on).toMatch(/id="volume"[^>]*value="25"/);
+    expect(on).not.toMatch(/id="volume"[^>]*disabled/);
+    // The alert's own sound switch is gone: Sound covers it.
+    expect(off).not.toContain('id="alert-sound"');
   });
 
   it("offers auto-pass per seat, unchecked by default", () => {

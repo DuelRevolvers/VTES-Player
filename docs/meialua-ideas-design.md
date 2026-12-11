@@ -2781,6 +2781,47 @@ clan's share and the spread of capacities.
 - Load sounds after the first paint, so first paint stays about 2.5 MB.
 - Music layers that cross-fade are left out until someone asks.
 
+### 11.1 Owner answers (December 11, 2026)
+
+- **Every group of sounds offered is in:** draws and cards played, blood
+  and pool, ousts and the game start, and combat hits.
+- **The decision alert's tone (5.1) is folded in.** It becomes the
+  **decision** sound, under the same **Sound** switch and volume as the
+  rest, so it is off until the player turns sound on. Its own switch
+  (`alertSound`) goes away. It still plays only when 5.1 would have
+  played its tone, so the **Alerts** switch still silences it.
+
+### 11.2 As built (0.12.88)
+
+`src/ui/sound.ts`. Each cue is worked out by `cuesBetween`, from two
+snapshots of the painted view (`soundSnap`), never from events:
+
+| Cue | When | Sound (Kenney, CC0) |
+| --- | --- | --- |
+| draw | The viewing seat's library got smaller. | Card slide |
+| place | A card id is in play that wasn't (minions, seat permanents, cards on minions), or an ash heap grew. | Card place |
+| lose / gain / move | A pool or a minion's blood fell, rose, or both. | Poker chips |
+| hit | A minion's blood or life fell while a combat frame was open, in either view. It replaces the chips for that paint. | Punch |
+| oust | A seat became ousted. | Heavy bell |
+| shuffle | The first paint, while the game is still in its first turn (one `TurnBegan` or none). Reloading in turn 1 plays it again; nothing tells a reload from a new game there. | Card shuffle |
+| decision | 5.1's tone. | Glass chime |
+
+- **Each kind plays at most once a paint,** in one of 1 to 3 takes, at a
+  random pitch between 0.94 and 1.06.
+- **The viewing seat** is the table's local seat, else the seat being
+  asked (hotseat), as for the hand strip. With no viewing seat
+  (a spectator), no draw sound plays.
+- **A nudge (5.2)** still shows its notice and blinks the tab, but plays
+  the decision sound only while sound is on. 5.2 played the tone with
+  no switch asked; the owner's fold-in puts every sound under one switch.
+- **Loading:** the files are fetched only after sound is turned on, after
+  the first paint. A cue that comes before its file is loaded is skipped.
+- **Settings > General** has a **Sound** switch (off by default) and a
+  **Volume** slider (default 60%). A browser that can't decode Ogg
+  Vorbis plays nothing and reports no error.
+- **Credits:** `src/ui/sounds/CREDITS.md`, and one line in the How to
+  Play credits.
+
 ## 12. Owner questions
 
 The comparison's §5 questions 1 to 4, 6, and 7 are folded in here;

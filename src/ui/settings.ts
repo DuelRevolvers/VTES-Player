@@ -105,9 +105,14 @@ export interface UiSettings {
    * page is hidden (docs/meialua-ideas-design.md §5.1). On by default.
    */
   alerts: boolean;
-  /** A soft tone with those alerts. On by default; no effect while
-   *  `alerts` is off. */
-  alertSound: boolean;
+  /**
+   * Every sound the table makes, the alert's included
+   * (docs/meialua-ideas-design.md §11). Off by default, so nobody is
+   * surprised. Replaces 5.1's `alertSound`, which is no longer read.
+   */
+  sound: boolean;
+  /** The volume of those sounds, 0 to 1. */
+  volume: number;
   /**
    * Hold **No block** for 1.5 seconds when a block question appears, so a
    * Pass pressed out of habit cannot throw the chance away
@@ -281,7 +286,8 @@ export const DEFAULT_SETTINGS: UiSettings = {
   // On, so choosing a file is all it takes; it writes nothing until then.
   autosaveMinutes: 5,
   alerts: true,
-  alertSound: true,
+  sound: false,
+  volume: 0.6,
   misclickGuard: true,
   stageWindows: true,
   showEvents: true,
@@ -385,7 +391,12 @@ export function loadSettings(): UiSettings {
       // On unless stored OFF: a blob from before these existed keeps the
       // defaults, and only an explicit `false` turns one off.
       alerts: parsed.alerts !== false,
-      alertSound: parsed.alertSound !== false,
+      // Off unless stored ON (§11); the old `alertSound` is not read.
+      sound: parsed.sound === true,
+      volume:
+        typeof parsed.volume === "number" && parsed.volume >= 0 && parsed.volume <= 1
+          ? parsed.volume
+          : DEFAULT_SETTINGS.volume,
       misclickGuard: parsed.misclickGuard !== false,
       stageWindows: parsed.stageWindows !== false,
       showEvents: parsed.showEvents !== false,

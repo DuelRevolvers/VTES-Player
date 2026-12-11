@@ -6,8 +6,8 @@
  * This says so in up to three ways, each off a switch in Settings:
  *
  *  - a NOTICE on screen (`showNotice` in notice.ts),
- *  - a soft TONE, made here with the Web Audio API — an oscillator with a
- *    short fade, so there is no sound file to ship or fetch,
+ *  - a soft TONE: the **decision** sound (sound.ts, §11), so it plays
+ *    only while Sound is on,
  *  - a blinking tab TITLE while the page is hidden.
  *
  * WHICH ONES is a pure question (`alertFor`), asked of the decision and
@@ -28,7 +28,7 @@ export interface AlertOptions {
    *  turns. A decision on your OWN turn alerts only while the page is
    *  hidden: you are already playing. */
   turnSeat: SeatId | null;
-  /** The two switches in Settings. Both default on. */
+  /** The two switches in Settings: Alerts defaults on, Sound off (§11). */
   alerts?: boolean;
   sound?: boolean;
 }
@@ -67,7 +67,7 @@ export function alertFor(
 ): AlertKind[] {
   if (opts.alerts === false) return [];
   if (!dp || previousSeq === null || dp.seq === previousSeq) return [];
-  const sound = opts.sound !== false;
+  const sound = opts.sound === true;
   if (hidden) return sound ? ["title", "tone"] : ["title"];
   if (dp.seat === opts.turnSeat || !isUrgent(dp)) return [];
   return sound ? ["notice", "tone"] : ["notice"];
@@ -87,36 +87,6 @@ export const TITLE_ALERT = "Your decision";
 
 // ── What the browser does with it. Untested by design: each is one call
 // into an API the test environment does not have. ─────────────────────
-
-let audio: AudioContext | null = null;
-
-/**
- * A soft tone: a sine at 660 Hz, faded in over 20 ms and out over 350 ms
- * so it starts and stops without a click. Silent, not an error, where the
- * browser has no Web Audio or has not let this page make sound yet (most
- * hold audio until the page has had a click).
- */
-export function playAlertTone(): void {
-  try {
-    const Ctx = (globalThis as { AudioContext?: typeof AudioContext }).AudioContext;
-    if (!Ctx) return;
-    audio ??= new Ctx();
-    if (audio.state === "suspended") void audio.resume().catch(() => {});
-    const now = audio.currentTime;
-    const osc = audio.createOscillator();
-    const gain = audio.createGain();
-    osc.type = "sine";
-    osc.frequency.value = 660;
-    gain.gain.setValueAtTime(0, now);
-    gain.gain.linearRampToValueAtTime(0.08, now + 0.02);
-    gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.37);
-    osc.connect(gain).connect(audio.destination);
-    osc.start(now);
-    osc.stop(now + 0.4);
-  } catch {
-    // A tone is a courtesy; a browser that refuses one loses nothing.
-  }
-}
 
 let blinkTimer: ReturnType<typeof setInterval> | null = null;
 let blinkBase = "";

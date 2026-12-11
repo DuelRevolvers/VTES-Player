@@ -692,4 +692,6 @@ export const CREDITS = `
   Fifth Edition rulebook; page citations point back to it. Card text,
   scans and card rulings come from <b>KRCG</b> (static.krcg.org), the
   official VEKN data, used with permission.</p>
+  <p>Sound effects by <b>Kenney</b> (kenney.nl), released under CC0 1.0
+  Universal, from Patch's asset library.</p>
   <p>${DARK_PACK_NOTICE.replace("worldofdarkness.com", "<b>worldofdarkness.com</b>")}</p>`;
