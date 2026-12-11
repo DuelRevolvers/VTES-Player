@@ -465,9 +465,10 @@ describe("the reader, on the real cards", () => {
     }
   });
 
-  it("NEGATIVE: Faerie Wards is refused since 0.12.56 for its superior line's 'does not unlock as normal'", () => {
+  it("Faerie Wards, refused 0.12.56 to 0.12.93, is dealt: its superior line's 'does not unlock as normal' is the skipUnlock tool (§12.6)", () => {
     const v = handCardDef(index.byName.get("faerie wards")!);
-    expect("refused" in v ? v.refused : "dealt").toMatch(/unlocks a minion by itself/);
+    if ("refused" in v) throw new Error(`Faerie Wards refused: ${v.refused}`);
+    expect(v.def.modes.map((m) => m.skipUnlock)).toEqual([undefined, undefined, true]);
     // Psychomachia's "takes 1 unpreventable environmental damage" is dealt
     // since 0.12.93 (§12.2): on its superior line only.
     const p = handCardDef(index.byName.get("psychomachia")!);

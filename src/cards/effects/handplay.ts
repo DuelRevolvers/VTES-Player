@@ -126,8 +126,12 @@ function disciplineOf(codes: string[]): CardMode["discipline"] {
 function actionEffects(mode: HandMode): EffectPrimitive[] {
   const stealth: EffectPrimitive[] =
     mode.stealth !== undefined && mode.stealth > 0 ? [{ kind: "actionStealth", amount: mode.stealth }] : [];
-  // The damage the line prints outside a strike (§12.2).
-  const dmg = mode.damage ? { damage: mode.damage } : {};
+  // The damage the line prints outside a strike (§12.2), and its one-shot
+  // "does not unlock as normal" (§12.6).
+  const dmg = {
+    ...(mode.damage ? { damage: mode.damage } : {}),
+    ...(mode.skipUnlock ? { skipUnlock: true as const } : {}),
+  };
   // "Ⓓ Enter combat with …" (step 4, owner answer 4): the built rush, its
   // target chosen at announcement (p. 25) and checked again at resolution
   // by `rushTargetOk`. Its effect IS the combat, so no window opens: the
@@ -433,6 +437,7 @@ export function handSpecFor(def: HandCardDef): CardSpec {
                 ...(polling ? { polling: true as const } : {}),
                 ...(asPlayed ? { asPlayed: true as const } : {}),
                 ...(m.damage ? { damage: m.damage } : {}),
+                ...(m.skipUnlock ? { skipUnlock: true as const } : {}),
               },
               ...(modStays?.onActor && !m.oneShot ? [{ kind: "afterResolutionAttach" as const, tags: [] }] : []),
             ];
@@ -550,7 +555,13 @@ export function handSpecFor(def: HandCardDef): CardSpec {
             where: stays && !stays.attach ? ("seat" as const) : ("bearer" as const),
             // "The opposing minion takes 1R damage … each round" (Razor
             // Bat): the built retainers' static (§12.2 shape 2).
-            statics: def.combatRoundDamage ? { combatRoundDamage: { ...def.combatRoundDamage } } : {},
+            statics: {
+              ...(def.combatRoundDamage ? { combatRoundDamage: { ...def.combatRoundDamage } } : {}),
+              // "The vampire with this card does not unlock as normal"
+              // (Detection's static, §12.6): the reader sets it only on a
+              // card that goes on a minion.
+              ...(def.bearerDoesNotUnlock && !(stays && !stays.attach) ? { bearerDoesNotUnlock: true } : {}),
+            },
             tags: stays
               ? [...stays.tags]
               : def.weapon
@@ -899,6 +910,18 @@ export function handToolOptions(frame: ChoiceFrame, state: GameState): LegalOpti
     for (const s of standing) {
       for (const m of s.minions) {
         if ((dealt.get(m.id) ?? 0) < dmg.amount) opt(`damage:${m.id}`, `1 ${kind} to ${m.name}`, tool("damage", m.id, 1));
+      }
+    }
+  }
+  // §12.6: "does not unlock as normal during their next unlock phase", the
+  // one-shot `skipNextUnlock`, only where the window's card prints it. Not
+  // on a minion that already has it: setting it again would change nothing.
+  if (frame.params["skipUnlock"] === "1") {
+    for (const s of standing) {
+      for (const m of s.minions) {
+        if (m.skipNextUnlock !== true) {
+          opt(`skipunlock:${m.id}`, `${m.name} does not unlock as normal next unlock phase`, tool("skipUnlock", m.id, null));
+        }
       }
     }
   }
@@ -1537,6 +1560,7 @@ export function applyHandTool(
     actor: frame.params["actor"] ?? null,
     ...(damage ? { damage } : {}),
     ...(dealt ? { dealt } : {}),
+    skipUnlock: frame.params["skipUnlock"] === "1",
     // A combat card's window keeps its combatant and the strike it is
     // shaping, which a strike tool changes (§9.5 step 4).
     ...(frame.params["combatant"] !== undefined ? { combat: nextCombatParams(frame, choice) } : {}),
@@ -1695,6 +1719,13 @@ export function applyHandTool(
         ops.applyDamageOutsideCombat(target, 1, damage.aggravated === true, source);
       }
       return;
+    case "skipUnlock": {
+      // §12.6: the one-shot form a built card sets (Stolen Police Cruiser),
+      // spent by the unlock sweep; a stun counter is untouched.
+      const m = target ? findMinion(ops.state, target) : null;
+      if (m) m.skipNextUnlock = true;
+      return;
+    }
     case "move":
       applyMove(choice, ops);
       return;
@@ -1888,7 +1919,7 @@ function handVampireHandler(def: HandVampireDef): CardHandler {
   });
   const vampireOf = (entry: PermanentInPlay, owner: { minion: string | null }, state: GameState): Holder | null =>
     holding(owner.minion !== null && owner.minion === entry.card.id ? findMinion(state, owner.minion) : null);
-  addHandUse(h, def.name, def.ability !== undefined, def.action, vampireOf, false, false, def.damage);
+  addHandUse(h, def.name, def.ability !== undefined, def.action, vampireOf, false, false, def);
   return withHandWindow(h);
 }
 
@@ -1911,10 +1942,14 @@ function addHandUse(
   holderOf: (entry: PermanentInPlay, owner: { seat: SeatId; minion: string | null }, state: GameState) => Holder | null,
   weapon: boolean,
   notDuringAction = false,
-  /** The damage its ability prints outside a strike (§12.2). */
-  damage?: HandDamage,
+  /** What its ability prints that a gated tool applies: damage outside a
+   *  strike (§12.2) and a one-shot "does not unlock as normal" (§12.6). */
+  printed?: { damage?: HandDamage; skipUnlock?: true },
 ): void {
-  const dmg = damage ? { damage } : {};
+  const dmg = {
+    ...(printed?.damage ? { damage: printed.damage } : {}),
+    ...(printed?.skipUnlock ? { skipUnlock: true } : {}),
+  };
   const ability = h.abilityOptions;
   const use = h.useAbility;
   h.abilityOptions = (entry, owner, ctx) => {
@@ -2135,7 +2170,7 @@ export function registryFor(state: GameState, base: HandlerRegistry): HandlerReg
     // A permanent (step 6): `hand:use`, its printed action and, for a
     // weapon, its strike, from the minion carrying it.
     if (def.types.length === 1 && (def.types[0] === "Equipment" || def.types[0] === "Retainer")) {
-      addHandUse(h, def.name, def.ability !== undefined, def.action, bearerOf, def.weapon !== undefined, false, def.damage);
+      addHandUse(h, def.name, def.ability !== undefined, def.action, bearerOf, def.weapon !== undefined, false, def);
     }
     // A master that stays in play (0.12.56), or an event (0.12.57, always
     // in the region): from its controller's region,
@@ -2149,27 +2184,27 @@ export function registryFor(state: GameState, base: HandlerRegistry): HandlerReg
         def.staysInPlay.attach ? bearerOf : regionOf,
         false,
         def.useNotDuringAction === true,
-        def.damage,
+        def,
       );
     }
     // An action card that put itself in play (0.12.58): from the acting
     // minion it went on, or from its player's region.
     if (def.types.length === 1 && def.types[0] === "Action" && def.staysInPlay) {
-      addHandUse(h, def.name, def.ability !== undefined, def.action, def.staysInPlay.onActor ? bearerOf : regionOf, false, false, def.damage);
+      addHandUse(h, def.name, def.ability !== undefined, def.action, def.staysInPlay.onActor ? bearerOf : regionOf, false, false, def);
     }
     // A political action put in play by its referendum (0.12.61): from the
     // vampire it went on, which answers to the caller (p. 16), or from the
     // caller's region.
     if (def.types.length === 1 && def.types[0] === "Political Action" && def.staysInPlay) {
       const onMinion = def.staysInPlay.onActor === true || def.staysInPlay.chosen !== undefined;
-      addHandUse(h, def.name, def.ability !== undefined, def.action, onMinion ? bearerOf : regionOf, false, false, def.damage);
+      addHandUse(h, def.name, def.ability !== undefined, def.action, onMinion ? bearerOf : regionOf, false, false, def);
     }
     // An action modifier (0.12.64), a reaction (0.12.65) or a combat card
     // (0.12.66) that put itself on the minion that played it: from that
     // minion.
     const placedOnPlayer = ["Action Modifier", "Reaction", "Combat"];
     if (def.types.length === 1 && placedOnPlayer.includes(def.types[0]!) && def.staysInPlay) {
-      addHandUse(h, def.name, def.ability !== undefined, def.action, bearerOf, false, false, def.damage);
+      addHandUse(h, def.name, def.ability !== undefined, def.action, bearerOf, false, false, def);
     }
     backfillCentralQueries(h);
     handHandlers.add(h);

@@ -164,9 +164,11 @@ describe("the reader deals a master that stays in play by its outside", () => {
     };
     // A printed political action was never offered at all.
     expect(refused(card("Theo Bell (G2 ADV)"))).toMatch(/printed action of a kind/);
-    // "Does not unlock as normal" in its other spellings.
-    expect(refused(card("Eddie Gaines (G3)"))).toMatch(/unlocks a minion by itself/);
-    expect(refused(card("Faerie Wards"))).toMatch(/unlocks a minion by itself/);
+    // "Does not unlock as normal" in its other spellings: the one-shot form
+    // is dealt since 0.12.94 (§12.6); a clan's stays refused.
+    expect(refused(card("Eddie Gaines (G3)"))).toBe("dealt");
+    expect(refused(card("Faerie Wards"))).toBe("dealt");
+    expect(refused(card("Fida'i (G2)"))).toMatch(/unlocks a minion by itself/);
     // Another Methuselah's phase, where its player is asked nothing.
     expect(refused(card("Arika (G2)"))).toMatch(/another Methuselah's unlock/);
     // "Inflict 1 environmental damage" is dealt since 0.12.93 (§12.2).

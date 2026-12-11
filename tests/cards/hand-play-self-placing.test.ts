@@ -145,7 +145,9 @@ describe("the reader deals an action card that puts itself in play by its outsid
     ["Blooding", /^a trait a card gives its bearer .*"is Black Hand"/],
     ["Pulse of the Canaille", /^an effect that outlasts its window/],
     ["Masai Blood Milk", /^an effect that lasts the rest of the game/],
-    ["Anima Gathering", /^the engine unlocks a minion by itself.*"unlock this minion as normal"/],
+    // Since 0.12.94 "does not unlock" is read after `NO_TOOL` (§12.6), so
+    // its burn sentence is named first; "choose not to unlock" stays refused.
+    ["Anima Gathering", /^a burn at a set moment or on a condition is one the engine would have to make by itself/],
     // Its damage is read since 0.12.93 (§12.2); "unblockable" still refuses it.
     ["Sunrise Service", /^an unblockable action is one the engine would have to apply by itself/],
     ["Renewed Vigor", /^no tool takes a vampire out of torpor/],

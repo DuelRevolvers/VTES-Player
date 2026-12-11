@@ -3061,6 +3061,37 @@ on a card in play (Detection). Both are read through
 - **Conditional** (Wooden Stake: "as long as he or she remains in
   torpor"): stays refused.
 
+**Built (0.12.94).** `readUnlock` in `src/ui/handcards.ts` replaces the
+`NO_TOOL` entry and runs after that list in all three readers:
+
+- **The one-shot form,** "does not unlock as normal during/on
+  his/her/their/your next unlock phase", sets `skipUnlock` on the vampire,
+  on the line (a line that repeats one keeps it), or on a card in play's
+  ability. The window carries it as the `skipUnlock` param.
+  `hand:skipunlock:<minion>` is offered only there, on each minion without
+  `skipNextUnlock` already. A combat card's window doesn't carry it, so
+  the combat reader keeps refusing those.
+- **The lasting form,** "The (attached) vampire/minion/ally (with this
+  card) does not unlock as normal" or "This vampire does not unlock as
+  normal", is read only on an equipment card, a retainer, or a master put
+  on your own minion. It becomes `bearerDoesNotUnlock` on the entry. It is
+  refused, with that sentence, when another sentence unlocks the minion,
+  as Detection's "may burn 1 blood to unlock" does: no window opens in an
+  unlock phase.
+- **Anything else** keeps the 0.12.56 reason: a clan's (Fida'i), a
+  condition's (Raphael Catarari), a card's (House of Sorrow), a
+  Methuselah's minions (Lextalionis), and "cause him not to" (Falhu).
+
+Newly dealt: Eddie Gaines, Gengis, Lubomira Hradok, Yitzak, Faerie
+Wards (superior line), Spike-Thrower and Stolen Police Cruiser. **One
+departure from the text above:** a hand vampire's ability opens with
+`hand:use` at any moment, as every hand vampire's does, so Eddie's tool
+isn't tied to the `afterSuccessfulHunt` window. The table applies it
+after his successful hunt, just as it applies Lubomira's after her bleed.
+Spike-Thrower's tool sits in its window outside the strike, since the
+damage that triggers it is known only after the strike resolves. Tests:
+`tests/cards/hand-play-unlock.test.ts`.
+
 ### 12.7 Reader defects found
 
 1. **Deploy the Hand would be dealt with an effect no window reaches.**
@@ -3091,7 +3122,8 @@ regenerated `docs/card-status-by-set.md`.
 1. The §12.7 reader fixes. **BUILT 0.12.92.**
 2. The damage tool and op (§12.2 shape 1), and `combatRoundDamage` for
    matching cards (shape 2). **BUILT 0.12.93** (see "Built" in §12.2).
-3. `hand:skipunlock` and `bearerDoesNotUnlock` (§12.6).
+3. `hand:skipunlock` and `bearerDoesNotUnlock` (§12.6). **BUILT 0.12.94**
+   (see "Built" in §12.6).
 4. Printed rush actions on vampires, and the "enters combat" trigger
    (§12.4).
 5. Restrictions mapped to existing rules (§12.3).

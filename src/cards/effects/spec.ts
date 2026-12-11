@@ -2341,7 +2341,7 @@ export type EffectPrimitive =
    */
   /** `damage`: the damage the line prints outside a strike, which the
    *  window's damage tool deals (docs/hand-play-design.md §12.2). */
-  | { kind: "handWindow"; beforeBurn?: true; polling?: true; asPlayed?: true; damage?: HandDamage }
+  | { kind: "handWindow"; beforeBurn?: true; polling?: true; asPlayed?: true; damage?: HandDamage; skipUnlock?: true }
   /** A COMBAT card played by hand (docs/hand-play-design.md §9.5 step 4):
    *  played in `window`, as `combatWindowFor` reads it, where its player's
    *  hand window opens with the combat tools. `strike`: the line is the

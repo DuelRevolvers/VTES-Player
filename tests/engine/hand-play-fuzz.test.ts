@@ -419,6 +419,8 @@ function toolFollowedBy(used: Extract<GameEvent, { type: "HandToolUsed" }>, rest
     case "blockFails":
     case "unblocked":
     case "cancel":
+    // §12.6: a flag on the minion, spent by the unlock sweep; no event.
+    case "skipUnlock":
       return true;
     case "takeEdge":
       return next.type === "EdgeTaken" && next.seat === used.target;

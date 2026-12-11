@@ -186,6 +186,9 @@ export function raiseHandWindow(
     /** The damage the card prints outside a strike: what the damage tool
      *  may deal (§12.2). */
     damage?: HandDamage;
+    /** The card's one-shot "does not unlock as normal during their next
+     *  unlock phase": the window offers the `skipUnlock` tool (§12.6). */
+    skipUnlock?: boolean;
   },
 ): void {
   const d = args.damage;
@@ -206,6 +209,7 @@ export function raiseHandWindow(
             ...(d.byMinion ? { damageBy: "1" } : {}),
           }
         : {}),
+      ...(args.skipUnlock ? { skipUnlock: "1" } : {}),
       ...(args.beforeBurn ? { beforeBurn: "1" } : {}),
       ...(args.voter ? { voter: args.voter } : {}),
       ...(args.pending ? { pending: args.pending } : {}),
@@ -3589,6 +3593,7 @@ function compileActionCard(spec: CardSpec): CardHandler {
               actionId: af.actionId,
               actor: af.acting,
               ...(e.damage ? { damage: e.damage } : {}),
+              ...(e.skipUnlock ? { skipUnlock: true } : {}),
             });
             break;
           }
@@ -3617,6 +3622,7 @@ function compileActionCard(spec: CardSpec): CardHandler {
               beforeBurn: true,
               actor: af.acting,
               ...(w.damage ? { damage: w.damage } : {}),
+              ...(w.skipUnlock ? { skipUnlock: true } : {}),
             });
           },
         }
@@ -7129,6 +7135,7 @@ function compileModifierOrReaction(spec: CardSpec): CardHandler {
               ...(pending !== undefined ? { pending } : {}),
               actor: play.minion,
               ...(e.damage ? { damage: e.damage } : {}),
+              ...(e.skipUnlock ? { skipUnlock: true } : {}),
             });
             break;
           }
@@ -8738,6 +8745,7 @@ function compileMasterCard(spec: CardSpec): CardHandler {
               cardId: play.card.id,
               actor: play.minion,
               ...(e.damage ? { damage: e.damage } : {}),
+              ...(e.skipUnlock ? { skipUnlock: true } : {}),
             });
             break;
           case "lockMinion": {
@@ -11755,6 +11763,7 @@ function compilePoliticalAction(spec: CardSpec): CardHandler {
             cardName: spec.name,
             cardId: frame.cardInstanceId ?? "",
             ...(primitive.damage ? { damage: primitive.damage } : {}),
+            ...(primitive.skipUnlock ? { skipUnlock: true } : {}),
           });
           break;
         case "refBurnPerMinion": {

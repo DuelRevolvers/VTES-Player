@@ -258,6 +258,8 @@ export function narrate(ev: GameEvent, state: GameState): LogLine | null {
             return `-1 life from ${ev.name !== undefined ? seen(ev.name) : inPlayName(state, ev.target)}`;
           case "damage":
             return `1 damage to ${M(ev.target)}`;
+          case "skipUnlock":
+            return `${M(ev.target)} does not unlock as normal next unlock phase`;
           case "move":
             return handMove(ev);
           case "look":

@@ -479,10 +479,8 @@ const NO_TOOL: ReadonlyArray<[RegExp, string]> = [
     /\bas an? (?:\+\d+ stealth )?(?:Ⓓ\s*)?(?:political|hunt|bleed|equip|employ|recruit|rescue) action\b/i,
     "a printed action of a kind a plain action can't be is not offered by hand yet",
   ],
-  // - "Does not unlock as normal", in every spelling: the engine unlocks a
-  //   minion by itself (p. 19), so the table can't keep one locked.
-  //   "Choose not to unlock this minion as normal" too (0.12.58).
-  [/\bunlock (?:\w+ ){0,2}as normal\b/i, "the engine unlocks a minion by itself, so the table can't stop it"],
+  // - "Does not unlock as normal" is read by `readUnlock` after this list
+  //   (§12.6, 0.12.94), which refuses every form it doesn't deal.
   // - A phase of another Methuselah's turn in which its player is never
   //   asked anything, so no window opens for the clause.
   [
@@ -596,6 +594,55 @@ function mergeDamage(read: DamageRead, other: HandDamage | undefined): DamageRea
     return { refused: "it prints damage in more than one way, which the damage tool can't bound yet" };
   }
   return read;
+}
+
+/** "Does not unlock as normal", in every spelling, and "choose not to
+ *  unlock this minion as normal" (found by step 6, 0.12.56 and 0.12.58). */
+const UNLOCK_AS_NORMAL = /\bunlock (?:\w+ ){0,2}as normal\b/i;
+/** The one-shot form on a minion, `MinionState.skipNextUnlock`. */
+const UNLOCK_ONE_SHOT =
+  /\b(?:does|do)(?: not|n't) unlock as normal (?:during|on) (?:his or her|his|her|their|its|your) next unlock phase\b/i;
+/** The lasting form on the minion the card is on, the built
+ *  `bearerDoesNotUnlock` (Detection). */
+const UNLOCK_BEARER =
+  /^(?:The (?:attached )?(?:vampire|minion|ally)(?: with this card)?|This (?:vampire|minion|ally)) does(?: not|n't) unlock as normal\.$/i;
+
+interface UnlockRead {
+  skipUnlock?: true;
+  bearerDoesNotUnlock?: true;
+  refused?: string;
+}
+
+/**
+ * "Does not unlock as normal" (docs/hand-play-design.md §12.6): the
+ * engine unlocks every minion by itself (p. 17), so the table can't keep
+ * one locked unless a built rule does. The one-shot form ("during their
+ * next unlock phase") is the `skipUnlock` tool where `oneShotOk`; the
+ * lasting form on the card's own minion is `bearerDoesNotUnlock` where
+ * `bearer`, and only when no other sentence unlocks it, as no window opens
+ * in an unlock phase. Anything else keeps the 0.12.56 refusal.
+ */
+function readUnlock(text: string, opts: { oneShotOk: boolean; bearer?: boolean }): UnlockRead {
+  const sentences = text.split(/(?<=\.)\s+|\n/).map((s) => s.trim()).filter((s) => s !== "");
+  const out: UnlockRead = {};
+  for (const s of sentences) {
+    const hit = UNLOCK_AS_NORMAL.exec(s);
+    if (!hit) continue;
+    if (opts.oneShotOk && UNLOCK_ONE_SHOT.test(s)) {
+      out.skipUnlock = true;
+      continue;
+    }
+    if (opts.bearer && UNLOCK_BEARER.test(s)) {
+      const other = sentences.find((x) => x !== s && /\bunlock/i.test(x));
+      if (other !== undefined) {
+        return { refused: `no window opens in an unlock phase, so its own way to unlock can't be played by hand: "${other}"` };
+      }
+      out.bearerDoesNotUnlock = true;
+      continue;
+    }
+    return { refused: `the engine unlocks a minion by itself, so the table can't stop it: "${hit[0]}"` };
+  }
+  return out;
 }
 
 /** Taken out of the text before `LOOSENING` reads it (see there). */
@@ -1280,6 +1327,10 @@ export function handVampireDef(card: CatalogCard): HandVampireVerdict {
   // vampire's own, its source in the window of its ability or action.
   const dr = readDamage(effects, { byMinionOk: true });
   if (dr.refused !== undefined) return { refused: dr.refused };
+  // "If Eddie successfully hunts, he does not unlock as normal during his
+  // next unlock phase" (§12.6): the one-shot form only.
+  const ur = readUnlock(effects, { oneShotOk: true });
+  if (ur.refused !== undefined) return { refused: ur.refused };
 
   return {
     def: {
@@ -1307,6 +1358,7 @@ export function handVampireDef(card: CatalogCard): HandVampireVerdict {
       ...(action ? { action } : {}),
       ...(handSize ? { handSize } : {}),
       ...(dr.damage ? { damage: dr.damage } : {}),
+      ...(ur.skipUnlock ? { skipUnlock: true as const } : {}),
       text: card.text,
       ...(card.image ? { image: card.image } : {}),
     },
@@ -1586,8 +1638,14 @@ function scanAbility(
   ability: string,
   weapon: boolean,
   actions: boolean,
+  /** A master put on a minion (Detection): its "this vampire" is the
+   *  minion it is on, as an equipment card's or a retainer's is. */
+  onMinionMaster = false,
 ):
-  | { action?: HandCardDef["action"]; extra: Pick<HandCardDef, "damage" | "combatRoundDamage"> }
+  | {
+      action?: HandCardDef["action"];
+      extra: Pick<HandCardDef, "damage" | "combatRoundDamage" | "skipUnlock" | "bearerDoesNotUnlock">;
+    }
   | { refused: string } {
   // The weapon's strike: one the strike tool shapes, or refused.
   for (const s of sentencesOf(ability)) {
@@ -1650,9 +1708,15 @@ function scanAbility(
   const onMinion = card.types.length === 1 && (card.types[0] === "Retainer" || card.types[0] === "Equipment");
   const dr = readDamage(effects, { byMinionOk: false, roundOk: onMinion });
   if (dr.refused !== undefined) return { refused: dr.refused };
+  // "Does not unlock as normal" (§12.6): the one-shot form in its window,
+  // and the lasting form on the minion it is on.
+  const ur = readUnlock(effects, { oneShotOk: true, bearer: onMinion || onMinionMaster });
+  if (ur.refused !== undefined) return { refused: ur.refused };
   const extra = {
     ...(dr.damage ? { damage: dr.damage } : {}),
     ...(dr.round ? { combatRoundDamage: dr.round } : {}),
+    ...(ur.skipUnlock ? { skipUnlock: true as const } : {}),
+    ...(ur.bearerDoesNotUnlock ? { bearerDoesNotUnlock: true as const } : {}),
   };
   return action ? { action, extra } : { extra };
 }
@@ -1752,7 +1816,7 @@ function readMaster(card: CatalogCard, reqs: HandRequirements, kinds: string[]):
       return { refused: `an effect on minions its player doesn't control can't be played by hand yet: "${s}"` };
     }
   }
-  const scanned = scanAbility(card, read.ability, false, attach !== undefined);
+  const scanned = scanAbility(card, read.ability, false, attach !== undefined, attach !== undefined);
   if ("refused" in scanned) return scanned;
   const { action } = scanned;
   const ability = read.ability;
@@ -2715,6 +2779,12 @@ export function handCardDef(card: CatalogCard): HandVerdict {
     inCombat: types.includes("Combat"),
   };
   let damageRefused: string | undefined;
+  // "Does not unlock as normal during their next unlock phase" (§12.6): the
+  // `skipUnlock` tool in the line's window. A combat card's window doesn't
+  // carry it, so there it keeps the 0.12.56 refusal. A refusal waits until
+  // `NO_TOOL` has run, as damage's does.
+  const unlockOpts = { oneShotOk: !types.includes("Combat") };
+  let unlockRefused: string | undefined;
   /** The lines that aren't a mode, read for damage every mode deals. */
   const cardLines: string[] = [];
   for (const line of text.split("\n")) {
@@ -2812,6 +2882,9 @@ export function handCardDef(card: CatalogCard): HandVerdict {
     // damage on that minion" adds to a line that dealt none).
     const lineDamage = mergeDamage(readDamage(rush ? "" : body, damageOpts), repeats?.damage);
     if (lineDamage.refused !== undefined) damageRefused ??= lineDamage.refused;
+    const lineUnlock = readUnlock(rush ? "" : body, unlockOpts);
+    if (lineUnlock.refused !== undefined) unlockRefused ??= lineUnlock.refused;
+    const skipUnlock = lineUnlock.skipUnlock ?? repeats?.skipUnlock;
     // Starting stealth (p. 24; owner answer 2): the line's own, else what
     // it repeats, else the card's.
     const inherited = repeats ? (repeats.stealth ?? 0) : (cardStealth ?? 0);
@@ -2844,6 +2917,7 @@ export function handCardDef(card: CatalogCard): HandVerdict {
       ...(ownRole ? { role: ownRole } : {}),
       ...(restrictions.length > 0 ? { restrictions } : {}),
       ...(lineDamage.damage ? { damage: lineDamage.damage } : {}),
+      ...(skipUnlock ? { skipUnlock: true as const } : {}),
     });
   }
   if (modes.length === 0) {
@@ -2923,6 +2997,12 @@ export function handCardDef(card: CatalogCard): HandVerdict {
       modes[i] = { ...modes[i]!, ...(merged.damage ? { damage: merged.damage } : {}) };
     }
   }
+  // And a one-shot "does not unlock as normal" there (§12.6).
+  const cardUnlock = readUnlock(cardLines.join("\n"), unlockOpts);
+  if (cardUnlock.refused !== undefined) unlockRefused ??= cardUnlock.refused;
+  else if (cardUnlock.skipUnlock) {
+    for (let i = 0; i < modes.length; i++) modes[i] = { ...modes[i]!, skipUnlock: true };
+  }
   // Loosening clauses, and restrictions on an opponent no bar enforces
   // (owner answer 5): refused, with the sentence.
   let scan = looseningText.join("\n");
@@ -2948,6 +3028,7 @@ export function handCardDef(card: CatalogCard): HandVerdict {
     if (hit) return { refused: `${why}: "${hit[0].trim()}"` };
   }
   if (damageRefused !== undefined) return { refused: damageRefused };
+  if (unlockRefused !== undefined) return { refused: unlockRefused };
   // A limit on the card's own plays is ENFORCED (owner answer 7, §9.5).
   const limits = readLimits(card.name, text);
   if ("refused" in limits) return { refused: limits.refused };

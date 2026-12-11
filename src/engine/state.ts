@@ -4995,7 +4995,10 @@ export type HandTool =
   | "use"
   // §12.2 (0.12.93): one point of the damage its card prints, outside
   // combat, through `ops.applyDamageOutsideCombat` (`HandDamage`).
-  | "damage";
+  | "damage"
+  // §12.6 (0.12.94): "does not unlock as normal during their next unlock
+  // phase", the one-shot `MinionState.skipNextUnlock`, on one minion.
+  | "skipUnlock";
 
 /**
  * The damage a hand card or vampire prints outside a strike
@@ -5086,6 +5089,9 @@ export interface HandVampireDef {
   handSize?: { amount: number; whileReady: boolean };
   /** The damage its ability prints outside a strike (§12.2). */
   damage?: HandDamage;
+  /** "He does not unlock as normal during his next unlock phase" (§12.6):
+   *  the window offers the `skipUnlock` tool. */
+  skipUnlock?: true;
   text: string;
   image?: string;
 }
@@ -5343,6 +5349,8 @@ export interface HandCardDef {
     rush?: HandRush;
     /** The damage the line prints outside a strike (§12.2). */
     damage?: HandDamage;
+    /** The line's one-shot "does not unlock as normal" (§12.6). */
+    skipUnlock?: true;
   }>;
   /** "A vampire can play only one X each round / combat" (p. 32), per
    *  vampire, by the built `combatLimit` (step 4). */
@@ -5396,6 +5404,13 @@ export interface HandCardDef {
   /** The damage it prints outside a strike, which the `damage` tool deals
    *  (docs/hand-play-design.md §12.2). */
   damage?: HandDamage;
+  /** Its one-shot "does not unlock as normal during their next unlock
+   *  phase", which the `skipUnlock` tool applies (§12.6). */
+  skipUnlock?: true;
+  /** "The vampire with this card does not unlock as normal", on a card
+   *  that goes on a minion: the built `bearerDoesNotUnlock` static
+   *  (§12.6). */
+  bearerDoesNotUnlock?: true;
   /** "When the … with this retainer is in combat, the opposing minion
    *  takes 1R damage during the initial strike resolution phase of each
    *  round, at long or close range" (Razor Bat): the built retainers'
