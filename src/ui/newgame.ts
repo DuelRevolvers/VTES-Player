@@ -90,6 +90,9 @@ export interface TableConfig {
   /** Tournament-legal decks only (VEKN 4.1, 6.2): no banned card, and no
    *  half deck. Reads the catalogue, as an Any card table does. §9.4.2 */
   legalDecks?: boolean;
+  /** The host allows the Hint button (docs/meialua-ideas-design.md §7.3).
+   *  Off unless set, and always off under tournament rules. */
+  hints?: boolean;
 }
 
 /** The Tournament rules choices (VEKN 3.1.1: "a minimum of two hours").

@@ -75,6 +75,7 @@ import type { SeatStats } from "./stats.ts";
 import { lengthText } from "./stats.ts";
 import type { DrawView, TimeLeft } from "./tournament.ts";
 import { clockFace, vpText } from "./tournament.ts";
+import type { HintEntry } from "./hint.ts";
 
 /**
  * Who is sitting in a seat, for the thumbnail on their mat.
@@ -196,6 +197,9 @@ export interface TableCtx {
   spread?: ReadonlySet<string>;
   /** Minions offered an action in your own minion phase (§3.8). */
   glow?: ReadonlySet<string>;
+  /** The option a hint points at (§7.3): the table card that offers it
+   *  is marked. Absent or null marks nothing. */
+  hinted?: string | null;
 }
 
 /** The +1 and −1 buttons under an uncontrolled vampire (§4.2). They carry
@@ -369,8 +373,9 @@ function tableActionMarks(id: string, ctx: TableCtx | null): { cls: string; body
   const count = opts.length + (stored.length > 0 ? 1 : 0);
   if (count === 0) return { cls: "", body: "" };
   const open = ctx!.selected === id;
+  const hinted = ctx!.hinted != null && opts.some((o) => o.id === ctx!.hinted);
   return {
-    cls: `actionable${open ? " selected" : ""}`,
+    cls: `actionable${open ? " selected" : ""}${hinted ? " hinted" : ""}`,
     body:
       `<span class="playdot" title="${count} action(s)">${count}</span>` +
       (open
@@ -1649,7 +1654,14 @@ function decisionBar(
   selectedCard: string | null = null,
   /** The table, so a button can name the cards it acts on (§3.9). */
   state: GameState | null = null,
+  /** The Hint button (§7.3), or null where hints aren't on. `picked` is
+   *  the option a hint points at; `cards`, the hand cards that offer it. */
+  hint: { picked: string | null; cards: ReadonlySet<string> } | null = null,
 ): string {
+  const hinted = (id: string): string => (hint?.picked === id ? " hinted" : "");
+  const hintButton = hint
+    ? `<button id="hint-btn" class="hintbtn" title="How a bot would play this decision">💡 Hint</button>`
+    : "";
   // SOMEBODY ELSE IS BEING ASKED, and this client may not answer for them.
   //
   // Two cases, one bar. A peer is sent no DecisionPoint at all when the
@@ -1703,11 +1715,12 @@ function decisionBar(
           <span class="dwindow">${esc(dp.window)}</span>
           <span class="dim">seq ${dp.seq}</span>
           ${passClockChip(passClockMs)}
+          ${hintButton}
         </div>
         <div class="cardgrid picker">
           ${picks
             .map(
-              (o) => `<button class="opt gridcard" data-opt="${esc(o.id)}" title="${esc(o.label)}">
+              (o) => `<button class="opt gridcard${hinted(o.id)}" data-opt="${esc(o.id)}" title="${esc(o.label)}">
                 ${cardImage(o.kind === "answerChoice" ? (o.card ?? "") : "", "small")}
                 <span class="gcname">${esc(o.label)}</span>
               </button>`,
@@ -1717,7 +1730,7 @@ function decisionBar(
         <div class="obuttons">${rest
           .map(
             (o) =>
-              `<button class="opt ${o.kind}" data-opt="${esc(o.id)}" title="${esc(
+              `<button class="opt ${o.kind}${hinted(o.id)}" data-opt="${esc(o.id)}" title="${esc(
                 o.id,
               )}">${esc(o.label)}</button>`,
           )
@@ -1775,7 +1788,9 @@ function decisionBar(
           label === ROW_LABEL
             ? row
                 .map(
-                  (r) => `<button class="rowcard${r.card === selectedCard ? " selected" : ""}"
+                  (r) => `<button class="rowcard${r.card === selectedCard ? " selected" : ""}${
+                    hint?.cards.has(r.card) ? " hinted" : ""
+                  }"
                      data-rowcard="${esc(r.card)}" data-name="${esc(r.name)}"
                      title="${esc(r.name)}: ${r.plays} legal play${r.plays === 1 ? "" : "s"}">${cardImage(
                        r.name,
@@ -1803,7 +1818,7 @@ function decisionBar(
                     // (docs/richer-options-design.md §1).
                     `<button class="opt ${o.kind}${
                       o.kind === "declareBlock" && !o.wouldSucceed ? " wouldfail" : ""
-                    }" data-opt="${esc(o.id)}" title="${esc(o.id)}"${targetsAttr(o, state)}${
+                    }${hinted(o.id)}" data-opt="${esc(o.id)}" title="${esc(o.id)}"${targetsAttr(o, state)}${
                       guard && isGuarded(o) ? " disabled data-guard" : ""
                     }>${esc(o.label)}${
                       // THE MISCLICK GUARD (§4.3): held, with a bar that
@@ -1829,6 +1844,7 @@ function decisionBar(
         <span class="dwindow">${esc(dp.window)}</span>
         <span class="dim">seq ${dp.seq}</span>
         ${passClockChip(passClockMs)}
+        ${hintButton}
       </div>
       ${
         allocs.length > 0 && allocs[0]
@@ -1927,6 +1943,9 @@ function handStrip(
   thinking = false,
   localSeat: string | null = null,
   narrow: Record<string, string> = {},
+  /** The option a hint points at (§7.3): the hand card that offers it is
+   *  marked. */
+  hinted: string | null = null,
 ): string {
   // WHOSE HAND. With one human at this client (playing bots, or online)
   // the answer is always theirs: a player wants to read their own hand
@@ -1959,7 +1978,9 @@ function handStrip(
     // for the deciding seat's own hand.
     const why = !playable && mine && selected === c.id ? dp?.unplayable?.[c.id] : undefined;
     return `
-      <div class="handslot ${playable ? "playable" : "unplayable"} ${isSelected ? "selected" : ""}${why ? " noted" : ""}"
+      <div class="handslot ${playable ? "playable" : "unplayable"} ${isSelected ? "selected" : ""}${why ? " noted" : ""}${
+        hinted !== null && plays.some((o) => o.id === hinted) ? " hinted" : ""
+      }"
            data-card="${esc(c.id)}" data-hand-index="${i}" draggable="true">
         ${cardImage(c.name, "hand-card")}
         ${playable ? `<span class="playdot" title="${plays.length} legal play(s)">${plays.length}</span>` : ""}
@@ -2756,6 +2777,14 @@ function generalSettings(
           Shows a line under the header saying what the current step is for,
           and what at the table involves you on other players' turns.
         </p>
+        <label class="toggle">
+          <input type="checkbox" id="hints" ${input.hintsSetting === true ? "checked" : ""} />
+          Hints
+        </label>
+        <p class="setnote">
+          Shows a 💡 Hint button on your decisions: the five options a bot
+          would rate best. In a shared game, only when the host allows hints.
+        </p>
       </section>
 
       ${
@@ -3141,6 +3170,59 @@ export interface RenderInput {
   /** The **Tips** switch, as stored (§8.4). Absent reads as off, so the
    *  existing render fixtures draw no tip. */
   tips?: boolean;
+  /**
+   * The Hint button (§7.3), when this client may show one: the Hints
+   * switch is on and the table allows them. Absent or null hides it.
+   * `entries` are the hints for the open panel (`hintsFor`), or null
+   * while it's closed; `picked` is the option a hint points at, or null.
+   * The panel never names the bot's style: nothing labels a deck with
+   * its style (owner rule; docs/meialua-ideas-design.md §7.3).
+   */
+  hint?: { entries: HintEntry[] | null; picked: string | null } | null;
+  /** The **Hints** switch, as stored (§7.3), for the Settings box. Apart
+   *  from `hint`, which is null when the table doesn't allow hints. */
+  hintsSetting?: boolean;
+}
+
+/**
+ * The Hint panel (§7.3): the bot's best options for `dp`, best first, each
+ * with a bar and where on the screen it is. A row carries `data-hint`,
+ * never `data-opt`: clicking one points at the option, it never plays it.
+ */
+export function hintPanelMarkup(
+  dp: DecisionPoint,
+  entries: readonly HintEntry[],
+  picked: string | null,
+  onTable: ReadonlySet<LegalOption>,
+): string {
+  const allocIds = new Set<string>();
+  for (const c of allocationChoices(dp)) for (const id of c.byAlloc.values()) allocIds.add(id);
+  const where = (id: string): string => {
+    const o = dp.options.find((x) => x.id === id);
+    if (!o) return "";
+    if (o.kind === "playCard" || o.kind === "discard" || o.kind === "burnOptionDiscard") return "a card in your hand";
+    if (onTable.has(o)) return "a card on the table";
+    if (allocIds.has(id)) return "Allocate…";
+    return "the decision bar";
+  };
+  const rows = entries
+    .map(
+      (e) => `<li><button class="hintrow${e.id === picked ? " picked" : ""}" data-hint="${esc(e.id)}"
+          title="Show where this is">
+        <span class="hintlabel">${esc(e.label)}</span>
+        <span class="hintwhere">${esc(where(e.id))}</span>
+        <span class="hintbar"><i style="width:${Math.max(2, Math.round(e.bar * 100))}%"></i></span>
+      </button></li>`,
+    )
+    .join("");
+  return `<div class="hintpanel" id="hint-panel">
+      <div class="hinthead">
+        <b>How a bot would play this</b>
+        <span class="dim">A bot's opinion, not a way to win.</span>
+        <button id="hint-close" class="hintclose" title="Close the hint">×</button>
+      </div>
+      <ol>${rows}</ol>
+    </div>`;
 }
 
 /** The tip line under the header (§8.4), or nothing. */
@@ -3181,6 +3263,14 @@ export function render(input: RenderInput): string {
   // 2026-09-22). Looking changes nothing and asks the engine nothing, so
   // it has no business waiting for a turn — only `actions` is emptied.
   const deciding = !(input.thinking || input.waitingFor);
+  // THE HINT (§7.3): only over a decision this client may answer, and
+  // never while the events banner holds the bar back.
+  const hint =
+    deciding && dp && dp.options.length > 0 && input.hint && !input.holdDecision ? input.hint : null;
+  const hintCards = new Set<string>();
+  if (hint?.picked) {
+    for (const [card, plays] of playsByCard(dp)) if (plays.some((o) => o.id === hint.picked)) hintCards.add(card);
+  }
   const ctx: TableCtx = {
     actions: deciding ? actionsByTableCard(dp, state) : new Map(),
     stores: readableStores(state),
@@ -3194,6 +3284,7 @@ export function render(input: RenderInput): string {
     // Only over a decision this client may answer (§3.8). ABSENT reads as
     // off, so the existing render fixtures draw no glow.
     glow: deciding && input.glow === true ? glowingMinions(dp, state) : new Set(),
+    hinted: hint?.picked ?? null,
   };
   const onTable = new Set<LegalOption>();
   for (const list of ctx?.actions.values() ?? []) for (const o of list) onTable.add(o);
@@ -3363,8 +3454,10 @@ export function render(input: RenderInput): string {
             input.thinking || input.waitingFor !== null,
             input.localSeat,
             input.playNarrow ?? {},
+            hint?.picked ?? null,
           )}
           ${deciding ? planBarMarkup(input.transferPlan ?? null, dp, state) : ""}
+          ${hint?.entries && dp ? hintPanelMarkup(dp, hint.entries, hint.picked, onTable) : ""}
           ${
             // WAIT FOR EVENTS (§3.2): this player asked to see the banner
             // through before their buttons appear. Still `#decision`, so the
@@ -3384,6 +3477,7 @@ export function render(input: RenderInput): string {
             playRowFor(dp, playsByCard(dp), (id) => handCardName(state, dp?.seat ?? null, id)),
             input.selectedCard,
             state,
+            hint ? { picked: hint.picked, cards: hintCards } : null,
           )
           }
         </div>

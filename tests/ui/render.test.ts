@@ -75,6 +75,9 @@ function screen(
     advance?: number;
     /** The **Tips** switch (§8.4). Absent reads as off. */
     tips?: boolean;
+    /** The Hint button (§7.3), and the Hints switch as stored. */
+    hint?: { entries: Array<{ id: string; label: string; bar: number }> | null; picked: string | null } | null;
+    hintsSetting?: boolean;
   } = {},
 ): string {
   const t = new LocalTransport({ setup, ...(opts.omniscient ? { omniscient: true } : {}) });
@@ -121,8 +124,50 @@ function screen(
     helpOpen: opts.helpOpen ?? false,
     helpOpenSections: opts.helpOpenSections ?? [],
     ...(opts.tips !== undefined ? { tips: opts.tips } : {}),
+    ...(opts.hint !== undefined ? { hint: opts.hint } : {}),
+    ...(opts.hintsSetting !== undefined ? { hintsSetting: opts.hintsSetting } : {}),
   });
 }
+
+describe("the Hint button (§7.3)", () => {
+  const off = { entries: null, picked: null };
+  const open = { ...off, entries: [{ id: "pass", label: "Pass", bar: 1 }] };
+
+  it("is drawn only where the loop allows it, and only on your own decision", () => {
+    expect(screen({ hint: off })).toContain('id="hint-btn"');
+    expect(screen({ hint: null })).not.toContain('id="hint-btn"');
+    expect(screen()).not.toContain('id="hint-btn"');
+    // Somebody else's decision, or a bot's held move: no hint.
+    expect(screen({ hint: off, waitingFor: "someone" })).not.toContain('id="hint-btn"');
+    expect(screen({ hint: off, thinking: true })).not.toContain('id="hint-btn"');
+  });
+
+  it("the panel lists hints that point, never play", () => {
+    expect(screen({ hint: off })).not.toContain('id="hint-panel"');
+    const html = screen({ hint: open });
+    expect(html).toContain('id="hint-panel"');
+    expect(html).toContain("A bot's opinion, not a way to win.");
+    // Nothing labels a deck with its style: the panel names none.
+    expect(html).not.toContain(" style.");
+    const panel = html.slice(html.indexOf('id="hint-panel"'));
+    const rows = panel.slice(0, panel.indexOf("</ol>"));
+    expect(rows).toMatch(/data-hint="/);
+    // A row is not a button that answers the decision.
+    expect(rows).not.toContain("data-opt=");
+  });
+
+  it("a picked hint marks its option, and nothing else", () => {
+    const html = screen({ hint: { ...open, picked: "pass" } });
+    expect((html.match(/ hinted"/g) ?? []).length).toBe(1);
+    expect(html).toMatch(/class="opt pass hinted" data-opt="pass"/);
+    expect(screen({ hint: open })).not.toMatch(/ hinted"/);
+  });
+
+  it("has its switch in Settings", () => {
+    expect(screen({ settingsOpen: true, hintsSetting: true })).toMatch(/id="hints" checked/);
+    expect(screen({ settingsOpen: true, hintsSetting: false })).not.toMatch(/id="hints" checked/);
+  });
+});
 
 describe("the phase tip line (§8.4)", () => {
   it("is drawn with Tips on, and not at all with Tips off", () => {

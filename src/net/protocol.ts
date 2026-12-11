@@ -352,6 +352,10 @@ export interface SyncMsg {
   /** The host says this seat may offer a draw now (`drawAsks`): one
    *  question, asked where every seat's player is known. */
   mayOfferDraw?: true;
+  /** The host allows the Hint button at this table
+   *  (docs/meialua-ideas-design.md §7.3). Absent means no, as from an
+   *  older host. */
+  hints?: true;
 }
 
 /** An open draw offer, as `SyncMsg.draw` carries it. */
@@ -426,6 +430,8 @@ export interface LobbyMsg {
   tournament?: { timeLimitMs: number | null };
   /** Tournament-legal decks only (§9.4.2). */
   legalDecks?: boolean;
+  /** The host allows the Hint button (§7.3). Absent means no. */
+  hints?: boolean;
 }
 
 /** The lobby is over; the game messages start now. */

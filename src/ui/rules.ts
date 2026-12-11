@@ -625,6 +625,12 @@ export const RULE_SECTIONS: RuleSection[] = [
         is for, and on other players' turns, tells you when something
         involves you, such as a bleed you can block. Turn it off with
         <b>Tips</b> in ⚙ Settings.</li>
+        <li><b>💡 Hint</b>, on your decision bar, lists the five options a
+        bot would rate best, with a bar for each. Click one to see where it
+        is; you still make the move. It's how a bot plays, not a way to
+        win. In a shared game, the host chooses whether to <b>Allow
+        hints</b> (never under tournament rules). Turn the button off with
+        <b>Hints</b> in ⚙ Settings.</li>
         <li><b>Click a player's name</b> to see their whole area full width.
         Hover a button to outline the cards it acts on, and hover a vote
         total to see where its votes come from. A menu that asks for a

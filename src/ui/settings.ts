@@ -147,6 +147,11 @@ export interface UiSettings {
    * (docs/meialua-ideas-design.md §8.4). On by default.
    */
   tips: boolean;
+  /**
+   * The 💡 Hint button on your decisions (docs/meialua-ideas-design.md
+   * §7.3). On by default; a shared game also needs the host to allow it.
+   */
+  hints: boolean;
 }
 
 /** The autosave intervals offered in Load a game → Backup. Off first. */
@@ -284,6 +289,7 @@ export const DEFAULT_SETTINGS: UiSettings = {
   motion: true,
   glow: true,
   tips: true,
+  hints: true,
 };
 
 /** A stable per-seat seed, so two AI seats do not make identical choices
@@ -388,6 +394,7 @@ export function loadSettings(): UiSettings {
       motion: parsed.motion !== false,
       glow: parsed.glow !== false,
       tips: parsed.tips !== false,
+      hints: parsed.hints !== false,
     };
   } catch {
     return { ...DEFAULT_SETTINGS, autoPass: {}, aiSeats: {}, botNames: [], botPlaystyles: [], keybinds: { ...DEFAULT_KEYBINDS } };

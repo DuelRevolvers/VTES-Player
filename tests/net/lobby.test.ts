@@ -7,7 +7,7 @@
  */
 
 import { describe, expect, it } from "vitest";
-import { LobbyHost, LobbyPeer } from "../../src/net/lobby.ts";
+import { LobbyHost, LobbyPeer, hintsAllowed } from "../../src/net/lobby.ts";
 import { loopback, PROTOCOL_VERSION } from "../../src/net/protocol.ts";
 import { PeerTransport } from "../../src/net/peer.ts";
 import {
@@ -560,5 +560,31 @@ describe("tournament rules in the lobby (docs/meialua-ideas-design.md §9.4.2)",
     await settle();
     expect(bob.peer.state?.tournament).toEqual({ timeLimitMs: null });
     expect(bob.peer.state?.legalDecks).toBe(false);
+  });
+});
+
+describe("hints in the lobby (docs/meialua-ideas-design.md §7.3)", () => {
+  it("tells a guest the host allows hints; off by default, and never under tournament rules", async () => {
+    const { lobby } = room();
+    const bob = await guest(lobby, "Bob");
+    // Off by default.
+    expect(bob.peer.state?.hints).toBe(false);
+
+    lobby.update({ ...hostingTable(1), hints: true });
+    await settle();
+    expect(bob.peer.state?.hints).toBe(true);
+
+    // Tournament rules turn them off, whatever the box says.
+    lobby.update({ ...hostingTable(1), hints: true, tournament: { timeLimitMs: null } });
+    await settle();
+    expect(bob.peer.state?.hints).toBe(false);
+  });
+
+  it("hintsAllowed is the one question", () => {
+    expect(hintsAllowed({})).toBe(false);
+    expect(hintsAllowed({ hints: false })).toBe(false);
+    expect(hintsAllowed({ hints: true })).toBe(true);
+    expect(hintsAllowed({ hints: true, tournament: { timeLimitMs: null } })).toBe(false);
+    expect(hintsAllowed({ hints: true, tournament: null })).toBe(true);
   });
 });

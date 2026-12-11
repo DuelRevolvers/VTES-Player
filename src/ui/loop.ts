@@ -13,7 +13,9 @@
  * the far side of the seam.
  */
 
-import type { DecisionPoint, GameState, LegalOption } from "../engine/index.ts";
+import type { DecisionPoint, GameState, LegalOption, SeatId } from "../engine/index.ts";
+import type { Playstyle } from "../ai/playstyles.ts";
+import { hintsFor } from "./hint.ts";
 import type { DeckDef, GameSetup } from "./decks.ts";
 import { validateDecks } from "./decks.ts";
 import { cardText } from "./cardinfo.ts";
@@ -103,6 +105,19 @@ export interface TableDraw {
   answer(accept: boolean): void;
   /** Repaint when the offer changes but the game does not. */
   onChanged?(cb: () => void): () => void;
+}
+
+/**
+ * The Hint button (docs/meialua-ideas-design.md §7.3): whether this table
+ * allows hints, and which bot style a seat's hint plays by. Absent: a
+ * table with no say, where the Hints switch alone decides, and every
+ * hint is Balanced.
+ */
+export interface TableHints {
+  /** A private table always; a shared one when its host allows them. */
+  allowed(): boolean;
+  /** The seat's deck's style, or Balanced (`deckPlaystyle`). */
+  style(seat: SeatId): Playstyle;
 }
 
 export interface TableRewind {
@@ -247,6 +262,8 @@ export interface TableIdentity {
   ping?: TablePing;
   /** Draw by agreement. See `TableDraw`. */
   draw?: TableDraw;
+  /** The Hint button. See `TableHints`. */
+  hints?: TableHints;
   /** Time already played, when this table resumes a saved game. The
    *  table's `PlayClock` starts from it (§9.2). */
   playedMs?: number;
@@ -740,6 +757,10 @@ export class DebugApp {
     // A Minimize belongs to one window (§3.10): forget it once the stack
     // would open another, or none.
     if (this.stageWindowMin !== stageWindowKey(state)) this.stageWindowMin = null;
+    // The Hint panel and its pointer belong to one decision (§7.3).
+    if (this.hintSeq !== (dp?.seq ?? null)) this.hintSeq = null;
+    if (this.hintPick && this.hintPick.seq !== dp?.seq) this.hintPick = null;
+    const hintsOn = this.settings.hints && (this.table.hints?.allowed() ?? true);
     const guard = guardNow(this.guardKeep, dp, Date.now(), this.settings.misclickGuard);
     this.guardKeep = guard.keep;
     // EVENT PLAYBACK (§3.2): queue the scenes since the last paint. With
@@ -850,6 +871,17 @@ export class DebugApp {
       motion: this.settings.motion,
       glow: this.settings.glow,
       tips: this.settings.tips,
+      hintsSetting: this.settings.hints,
+      hint:
+        hintsOn && dp
+          ? {
+              // Derived on every paint while open, so it can't describe a
+              // decision that has moved on.
+              entries:
+                this.hintSeq !== null ? hintsFor(state, dp, this.table.hints?.style(dp.seat) ?? "balanced") : null,
+              picked: this.hintPick?.id ?? null,
+            }
+          : null,
       matOpen: this.matOpen,
     });
     this.wire();
@@ -929,6 +961,14 @@ export class DebugApp {
 
   /** Whose area is open full width (§3.9), or null. View state. */
   private matOpen: string | null = null;
+
+  /**
+   * The Hint panel (§7.3), as the decision `seq` it was opened on, and the
+   * option a hint points at, on its `seq`. Keyed to the decision so both
+   * close the moment it moves on: view state, never a stored answer.
+   */
+  private hintSeq: number | null = null;
+  private hintPick: { seq: number; id: string } | null = null;
 
   /** The amounts at the last paint (§3.6), or null before the first. */
   private flowBefore: Map<string, number> | null = null;
@@ -1896,6 +1936,27 @@ export class DebugApp {
     on("#rewind-refuse", () => this.table.rewind?.answer?.(false));
     // Draw by agreement (§9.4.5): drawn only where the table said so.
     on("#offer-draw", () => this.table.draw?.offer());
+    // The Hint panel (§7.3). A row points at its option; it never plays it.
+    on("#hint-btn", () => {
+      const seq = this.transport.decision()?.seq ?? null;
+      this.hintSeq = this.hintSeq === null ? seq : null;
+      if (this.hintSeq === null) this.hintPick = null;
+      this.paint();
+    });
+    on("#hint-close", () => {
+      this.hintSeq = null;
+      this.hintPick = null;
+      this.paint();
+    });
+    this.root.querySelectorAll<HTMLButtonElement>("[data-hint]").forEach((row) => {
+      row.addEventListener("click", () => {
+        const seq = this.transport.decision()?.seq;
+        const id = row.dataset["hint"]!;
+        if (seq === undefined) return;
+        this.hintPick = this.hintPick?.id === id ? null : { seq, id };
+        this.paint();
+      });
+    });
     on("#draw-accept", () => this.table.draw?.answer(true));
     on("#draw-refuse", () => this.table.draw?.answer(false));
     // A vote on a dropped seat (§6.1): the buttons exist only where
@@ -2391,6 +2452,7 @@ export class DebugApp {
     eventSwitch("#motion", (on) => (this.settings.motion = on));
     eventSwitch("#glow", (on) => (this.settings.glow = on));
     eventSwitch("#tips", (on) => (this.settings.tips = on));
+    eventSwitch("#hints", (on) => (this.settings.hints = on));
 
     if (!(this.transport instanceof LocalTransport)) return;
     const t = this.transport;

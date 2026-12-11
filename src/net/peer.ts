@@ -200,6 +200,13 @@ export class PeerTransport implements GameTransport {
     return this.mayOffer && !this.spectating;
   }
 
+  /** The host allows the Hint button (§7.3), as the last sync said. */
+  private hintsHeard = false;
+
+  hintsAllowed(): boolean {
+    return this.hintsHeard;
+  }
+
   offerDraw(): void {
     if (this.canOfferDraw() && this.channel.open) this.channel.send({ type: "drawOffer" });
   }
@@ -411,6 +418,7 @@ export class PeerTransport implements GameTransport {
         this.drawHeard = msg.draw ?? null;
         if (msg.draw) this.drawExpiresAt = this.passHeardAt + msg.draw.expiresInMs;
         this.mayOffer = msg.mayOfferDraw === true;
+        this.hintsHeard = msg.hints === true;
         this.drops = msg.drops ?? [];
         this.decks = cleanDecks(msg.decks);
         this.dropsHeardAt = this.passHeardAt;

@@ -14,8 +14,8 @@
  * the table, which owns the game from then on.
  */
 
-import { PLAYSTYLES_LIST, PLAYSTYLE_LABELS } from "../ai/playstyles.ts";
-import { botAgentFor, playstyleOf } from "./botagent.ts";
+import { PLAYSTYLES_LIST, PLAYSTYLE_LABELS, type Playstyle } from "../ai/playstyles.ts";
+import { botAgentFor, deckPlaystyle, playstyleOf } from "./botagent.ts";
 import type { CatalogCard, CatalogFile } from "../cards/catalog.ts";
 import { disciplineName, loadCatalog } from "../cards/catalog.ts";
 import { cardText } from "./cardinfo.ts";
@@ -155,7 +155,7 @@ const LOAD_TABS: Array<{ id: LoadTab; label: string }> = [
 ];
 const isLoadTab = (t: string | undefined): t is LoadTab => LOAD_TABS.some((s) => s.id === t);
 import type { LobbyState } from "../net/lobby.ts";
-import { LobbyHost, LobbyPeer } from "../net/lobby.ts";
+import { LobbyHost, LobbyPeer, hintsAllowed } from "../net/lobby.ts";
 import type { HostSession } from "../net/host.ts";
 import { PeerTransport } from "../net/peer.ts";
 import type { RoomHandle } from "../net/peerjs.ts";
@@ -3289,14 +3289,19 @@ export class Shell {
     const rules = guest ? guest.tournament : (this.table.tournament ?? null);
     const legal = guest ? guest.legalDecks : this.table.legalDecks === true;
     const what = `VEKN scoring: ½ VP for a withdrawal, ½ VP to each player still in when time runs out or a draw is agreed, and the game win and tournament points on the end screen.`;
+    // THE HINT BUTTON (§7.3): the host's choice, off by default, and
+    // never under tournament rules. Told to a guest like the rest.
+    const hintText = `The 💡 Hint button shows the options a bot would rate best.`;
     if (guest) {
-      if (!rules && !legal) return "";
+      if (!rules && !legal && !guest.hints) return "";
       const limit = rules ? TIME_LIMITS.find((t) => t.ms === rules.timeLimitMs)?.label ?? "a time limit" : null;
       return `<p class="note">
         ${rules ? `<b>Tournament rules${rules.timeLimitMs === null ? "" : `, ${esc(limit!)}`}.</b> ${what}` : ""}
         ${legal ? `<b>Tournament-legal decks:</b> no banned cards and no half decks.` : ""}
+        ${guest.hints ? `<b>Hints allowed.</b> ${hintText}` : ""}
       </p>`;
     }
+    const shared = this.lobbyHost !== null || isOnlineTable(this.table);
     const now = rules ? rules.timeLimitMs : undefined;
     return `<div class="note tournament">
       <label>
@@ -3312,6 +3317,14 @@ export class Shell {
         <input type="checkbox" id="ng-legaldecks" ${legal ? "checked" : ""} />
         <b>Tournament-legal decks.</b> No banned cards, and no half decks.
       </label>
+      ${
+        shared
+          ? `<label class="tablekind" ${rules ? `title="Not under tournament rules: a bot's advice is outside help."` : ""}>
+        <input type="checkbox" id="ng-hints" ${hintsAllowed(this.table) ? "checked" : ""} ${rules ? "disabled" : ""} />
+        <b>Allow hints.</b> ${hintText}${rules ? " Off under tournament rules." : ""}
+      </label>`
+          : ""
+      }
     </div>`;
   }
 
@@ -5434,8 +5447,10 @@ export class Shell {
     // lobby. A guest SENDS their choice — they have no local table to
     // write it into, and the host is the one that validates it.
     const chooseDeck = (i: number, deck: DeckSource): void => {
-      if (this.lobbyPeer) this.lobbyPeer.setDeck(deck);
-      else {
+      if (this.lobbyPeer) {
+        this.lobbyPeer.setDeck(deck);
+        this.guestDeck = deck;
+      } else {
         const seat = this.table.seats[i];
         if (seat) seat.deck = deck;
         this.lobbyHost?.update(this.table);
@@ -5524,6 +5539,12 @@ export class Shell {
     tournament?.addEventListener("change", () => {
       const ms = TIME_LIMITS[Number(tournament.value)]?.ms;
       this.table.tournament = ms === undefined ? null : { timeLimitMs: ms };
+      this.lobbyHost?.update(this.table);
+      this.paint();
+    });
+    const hintsBox = this.root.querySelector<HTMLInputElement>("#ng-hints");
+    hintsBox?.addEventListener("change", () => {
+      this.table.hints = hintsBox.checked;
       this.lobbyHost?.update(this.table);
       this.paint();
     });
@@ -5915,6 +5936,14 @@ export class Shell {
               },
             }
           : {}),
+      // THE HINT BUTTON (§7.3): a private table always allows it; a shared
+      // one only when its host did, which the host's session holds and a
+      // guest is told in each sync.
+      hints: {
+        allowed: () =>
+          transport instanceof PeerTransport ? transport.hintsAllowed() : session ? session.hints : true,
+        style: (seat: string) => this.hintStyle(seat),
+      },
       // DRAW BY AGREEMENT (§9.4.5): the host runs the offer in its session;
       // a guest is told in each sync and answers through its transport. A
       // private table has neither: its bots never agree.
@@ -6072,6 +6101,20 @@ export class Shell {
    *  and both belong on a leaderboard row. */
   private guestBots: Record<string, boolean> = {};
   private guestDecks: Record<string, string> = {};
+  /** The deck a GUEST chose in the lobby, for its hint's bot style (§7.3):
+   *  a guest's own `table` describes a table it isn't sitting at. */
+  private guestDeck: DeckSource | null = null;
+
+  /**
+   * The bot style a seat's hint plays by (§7.3): its deck's, or Balanced.
+   * A guest knows only its own deck; the host and a private table know
+   * every seat's.
+   */
+  private hintStyle(seat: string): Playstyle {
+    if (this.lobbyPeer) return seat === this.mySeat() ? (deckPlaystyle(this.guestDeck) ?? "balanced") : "balanced";
+    const seats = this.lobbyHost?.seats ?? this.table.seats;
+    return deckPlaystyle(seats.find((s) => s.name === seat)?.deck) ?? "balanced";
+  }
   /** The lobby's last seat list, kept by a GUEST for the same reason: at
    *  the table the lobby is gone, and this client's own `table` describes
    *  a table it is not sitting at. */
@@ -6182,6 +6225,7 @@ export class Shell {
     this.pendingResult = null;
     this.guestBots = {};
     this.guestDecks = {};
+    this.guestDeck = null;
     this.guestSeats = [];
     // No bot, pass clock or time limit fires for a table nobody is at.
     if (this.tableTransport instanceof LocalTransport) this.tableTransport.close();

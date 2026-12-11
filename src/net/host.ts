@@ -200,6 +200,10 @@ export class HostSession {
     return out;
   }
 
+  /** The host allowed the Hint button at this table (§7.3), fixed at the
+   *  deal. Every seat is told in each sync, the host's own screen here. */
+  readonly hints: boolean;
+
   private decksField(): { decks?: Record<string, DeckList> } {
     const decks = this.copyableDecks();
     return Object.keys(decks).length > 0 ? { decks } : {};
@@ -218,8 +222,11 @@ export class HostSession {
       sharedSeats?: readonly SeatId[];
       /** How long a draw offer waits for answers (§9.4.5). */
       drawAskMs?: number;
+      /** The table allows the Hint button (§7.3). Absent means no. */
+      hints?: boolean;
     } = {},
   ) {
+    this.hints = opts.hints === true;
     this.sharedSeats = new Set(opts.sharedSeats ?? []);
     this.drawAskMs = opts.drawAskMs ?? DRAW_ASK_MS;
     this.rewindAskMs = opts.rewindAskMs ?? REWIND_ASK_MS;
@@ -1225,6 +1232,7 @@ export class HostSession {
       ...this.timeField(),
       ...this.drawField(),
       ...(this.drawAsksFor(seat) ? { mayOfferDraw: true as const } : {}),
+      ...(this.hints ? { hints: true as const } : {}),
     });
   }
 

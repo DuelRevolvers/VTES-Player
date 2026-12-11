@@ -1940,6 +1940,37 @@ score.
   setting, off by default in shared games and on in games with only you
   and bots.
 
+**Built in 0.12.79.** The owner approved two choices on 2026-12-10:
+tournament rules turn hints off, and clicking a hint points at the option
+rather than playing it.
+
+- `src/ui/hint.ts`: `hintsFor(state, dp, style)` scores every option
+  with `HeuristicAgent.score` over `viewFor(state, dp.seat)` and returns
+  the top five. The scorer reads card names, never ids, so a guest's
+  stand-in ids are no problem. Ties keep the engine's order (a hint has no
+  seeded stream to break them with). The bar is the distance from the
+  lowest score of all the options to the best, because a raw score means
+  nothing from one decision to the next.
+- **The button** is on the decision bar, only over a decision this client
+  may answer. **The panel** is derived on every paint and closes when the
+  decision's `seq` moves on. A row carries `data-hint`, never `data-opt`:
+  clicking it marks the option (a bar button, a hand card, a play-row card
+  or a table card, class `hinted`), and says where it is.
+- **The style** is the seat's deck's (`deckPlaystyle`), or Balanced. A
+  guest knows only its own deck. **Changed while building: the panel
+  doesn't name the style.** Nothing may label a deck with its style
+  (owner rule, `tests/ui/playstyles.test.ts`), so the loop scores the
+  hints and `render.ts` gets only the entries.
+- **Where it shows:** the **Hints** switch in Settings (on by default),
+  and the table: a private table always allows it; a shared one only when
+  the host ticks **Allow hints** in the lobby (`hintsAllowed`, off by
+  default, and off under tournament rules). The host's session holds it
+  (`HostSession.hints`) and each sync tells a guest (`SyncMsg.hints`).
+  This hides the button only: a modified client could still compute
+  hints, because there's no server to stop it.
+- Tests: `tests/ui/hint.test.ts`, `tests/net/hints.test.ts`, and cases
+  in `tests/ui/render.test.ts` and `tests/net/lobby.test.ts`.
+
 ## 8. Help and learning
 
 ### 8.1 Rulings panel

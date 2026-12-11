@@ -417,6 +417,8 @@ export class LobbyHost {
       // Nor a tournament table (docs/meialua-ideas-design.md §9.4.2).
       ...(this.table.tournament ? { tournament: { timeLimitMs: this.table.tournament.timeLimitMs } } : {}),
       ...(this.table.legalDecks ? { legalDecks: true } : {}),
+      // Nor a table with hints (§7.3).
+      ...(hintsAllowed(this.table) ? { hints: true } : {}),
     };
   }
 
@@ -485,6 +487,7 @@ export class LobbyHost {
         // Whose decks the table may copy once it ends (§9.3), fixed at the
         // deal: a seat that later changes hands keeps its player's answer.
         sharedSeats: this.table.seats.filter(sharesDeck).map((s) => s.name),
+        hints: hintsAllowed(this.table),
       },
     );
 
@@ -626,6 +629,7 @@ export class LobbyPeer {
         handPlay: msg.handPlay === true,
         tournament: tournamentOf(msg.tournament),
         legalDecks: msg.legalDecks === true,
+        hints: msg.hints === true,
       };
       this.emit();
     } else if (msg.type === "chatLine") {
@@ -664,6 +668,18 @@ export interface LobbyState {
   tournament: { timeLimitMs: number | null } | null;
   /** The host's table takes tournament-legal decks only. */
   legalDecks: boolean;
+  /** The host allows the Hint button (§7.3). */
+  hints: boolean;
+}
+
+/**
+ * Whether a shared table allows the Hint button
+ * (docs/meialua-ideas-design.md §7.3): only when the host ticked it, and
+ * never under tournament rules, where a bot's advice is outside help.
+ * The one question, for the lobby message and the session alike.
+ */
+export function hintsAllowed(table: { hints?: boolean; tournament?: unknown }): boolean {
+  return table.hints === true && !table.tournament;
 }
 
 /** Wire data, checked: a time limit is a positive number or null. */
