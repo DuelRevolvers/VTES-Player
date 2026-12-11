@@ -849,6 +849,7 @@ export class DebugApp {
       spreadStacks: [...this.spreadStacks],
       motion: this.settings.motion,
       glow: this.settings.glow,
+      tips: this.settings.tips,
       matOpen: this.matOpen,
     });
     this.wire();
@@ -2389,6 +2390,7 @@ export class DebugApp {
     eventSwitch("#wait-events", (on) => (this.settings.waitForEvents = on));
     eventSwitch("#motion", (on) => (this.settings.motion = on));
     eventSwitch("#glow", (on) => (this.settings.glow = on));
+    eventSwitch("#tips", (on) => (this.settings.tips = on));
 
     if (!(this.transport instanceof LocalTransport)) return;
     const t = this.transport;

@@ -73,6 +73,8 @@ function screen(
     /** Play this many decisions before rendering, so the log has events in
  *  it. A freshly dealt table has none at all. */
     advance?: number;
+    /** The **Tips** switch (§8.4). Absent reads as off. */
+    tips?: boolean;
   } = {},
 ): string {
   const t = new LocalTransport({ setup, ...(opts.omniscient ? { omniscient: true } : {}) });
@@ -118,8 +120,27 @@ function screen(
     helpQuery: opts.helpQuery ?? "",
     helpOpen: opts.helpOpen ?? false,
     helpOpenSections: opts.helpOpenSections ?? [],
+    ...(opts.tips !== undefined ? { tips: opts.tips } : {}),
   });
 }
+
+describe("the phase tip line (§8.4)", () => {
+  it("is drawn with Tips on, and not at all with Tips off", () => {
+    expect(screen({ tips: true })).toContain('class="phasetip window"');
+    expect(screen({ tips: false })).not.toContain("phasetip");
+    expect(screen()).not.toContain("phasetip");
+  });
+
+  it("speaks only of a decision this client may answer", () => {
+    // Somebody else's seat is being asked: no window tip on this screen.
+    expect(screen({ tips: true, waitingFor: "someone" })).not.toContain("phasetip window");
+  });
+
+  it("has its switch in Settings", () => {
+    expect(screen({ settingsOpen: true, tips: true })).toMatch(/id="tips" checked/);
+    expect(screen({ settingsOpen: true, tips: false })).not.toMatch(/id="tips" checked/);
+  });
+});
 
 describe("the rendered table", () => {
   it("shows other seats' uncontrolled vampires as card backs, not names", () => {

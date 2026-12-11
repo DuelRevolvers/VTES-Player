@@ -2071,6 +2071,43 @@ players' turns, such as "Methuselah 3 is bleeding you. A ready minion
 can block." A test asserts every key names a real window. A **Tips**
 switch in **Settings**, on by default, beside **Glow** (3.8).
 
+**Built in 0.12.78.** The owner approved four recommendations on
+December 10, 2026:
+
+1. **The tips are TypeScript, not JSON.** `WINDOW_TIP` in
+   `src/ui/phasetips.ts` is a `Record<WindowId, string>`, per §0's
+   vocabulary rule: a new window fails the build until it has a tip, so
+   the "every key names a real window" test isn't needed.
+2. **All 27 windows have a tip**, the rare ones (`oust`, `torpor`,
+   `choice`, `combat.goingToTorpor`) included.
+3. **Four tips on other players' turns**, read innermost frame first:
+   - Being bled: "Alice is bleeding you. A ready minion can block.", or
+     "You have no ready minion to block with."
+   - Another action you may block. Who may block comes from
+     `blockEligibleSeats`: the target for a directed action, the prey and
+     predator for an undirected one (p. 25).
+   - A referendum. The tip names your votes on the table (titled
+     vampires that may vote, the Edge), or says you have none.
+   - Your minion in combat. Combat between two other seats shows nothing.
+4. **Tips don't stop by themselves.** The switch turns them off.
+
+The build made these choices, which the design left open:
+
+- **The line sits under the header**, above the banners' playback strip,
+  as `phaseTipMarkup` in `render.ts`. A tip about you on someone else's
+  turn is tinted red; a window tip is gold.
+- **A window tip shows only for a decision this client may answer** (the
+  same `deciding` test as the glow). Another seat's options are never
+  read, so a tip leaks nothing.
+- **A block decision names the action**: "Alice is bleeding you. Block
+  with a ready minion, or pass to let it through."
+- **A turn window answered out of turn** says whose phase it is, not
+  what the phase is for.
+- **In hotseat** the deciding seat is "you", and nobody is spoken to while
+  a bot thinks.
+- Tests: `tests/ui/phasetips.test.ts`, and the switch and the line in
+  `tests/ui/render.test.ts`.
+
 ### 8.5 Report a problem
 
 **From:** comparison §6.7. **Cost:** low. **Engine:** no change.

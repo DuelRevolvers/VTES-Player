@@ -142,6 +142,11 @@ export interface UiSettings {
    * action (docs/meialua-ideas-design.md §3.8). On by default.
    */
   glow: boolean;
+  /**
+   * A plain line under the header saying what the current step is for
+   * (docs/meialua-ideas-design.md §8.4). On by default.
+   */
+  tips: boolean;
 }
 
 /** The autosave intervals offered in Load a game → Backup. Off first. */
@@ -278,6 +283,7 @@ export const DEFAULT_SETTINGS: UiSettings = {
   waitForEvents: false,
   motion: true,
   glow: true,
+  tips: true,
 };
 
 /** A stable per-seat seed, so two AI seats do not make identical choices
@@ -381,6 +387,7 @@ export function loadSettings(): UiSettings {
       waitForEvents: parsed.waitForEvents === true,
       motion: parsed.motion !== false,
       glow: parsed.glow !== false,
+      tips: parsed.tips !== false,
     };
   } catch {
     return { ...DEFAULT_SETTINGS, autoPass: {}, aiSeats: {}, botNames: [], botPlaystyles: [], keybinds: { ...DEFAULT_KEYBINDS } };

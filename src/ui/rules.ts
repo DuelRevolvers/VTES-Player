@@ -621,6 +621,10 @@ export const RULE_SECTIONS: RuleSection[] = [
         <li><b>In your minion phase, a minion glows</b> when it has an
         action it can take now. Turn it off with <b>Glow</b> in ⚙
         Settings.</li>
+        <li><b>A tip line under the header</b> says what the current step
+        is for, and on other players' turns, tells you when something
+        involves you, such as a bleed you can block. Turn it off with
+        <b>Tips</b> in ⚙ Settings.</li>
         <li><b>Click a player's name</b> to see their whole area full width.
         Hover a button to outline the cards it acts on, and hover a vote
         total to see where its votes come from. A menu that asks for a

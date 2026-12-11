@@ -67,6 +67,7 @@ import { compactLines, type CompactRow, type LogRow } from "./compactlog.ts";
 import { stackPermanents } from "./stacks.ts";
 import { BADGE_LABEL, seatBadge } from "./seatbadge.ts";
 import { glowingMinions } from "./glow.ts";
+import { phaseTipFor, type PhaseTip } from "./phasetips.ts";
 import { refusalText } from "./refusal.ts";
 import { judgeDataNow, judgeMarkup, type HelpTab } from "./judge.ts";
 import { groupByOwner, optionTargets, tableCardName, tableOwner } from "./pointers.ts";
@@ -2747,6 +2748,14 @@ function generalSettings(
           In your minion phase, lights up each minion that has an action it
           can take now.
         </p>
+        <label class="toggle">
+          <input type="checkbox" id="tips" ${input.tips === true ? "checked" : ""} />
+          Tips
+        </label>
+        <p class="setnote">
+          Shows a line under the header saying what the current step is for,
+          and what at the table involves you on other players' turns.
+        </p>
       </section>
 
       ${
@@ -3129,6 +3138,15 @@ export interface RenderInput {
   /** The **Glow** switch, as stored (§3.8). The loop always passes the
    *  stored value, which defaults to on; absent reads as off. */
   glow?: boolean;
+  /** The **Tips** switch, as stored (§8.4). Absent reads as off, so the
+   *  existing render fixtures draw no tip. */
+  tips?: boolean;
+}
+
+/** The tip line under the header (§8.4), or nothing. */
+export function phaseTipMarkup(tip: PhaseTip | null): string {
+  if (!tip) return "";
+  return `<div class="phasetip ${tip.kind}"><span class="tipmark">Tip</span> ${esc(tip.text)}</div>`;
 }
 
 /**
@@ -3309,6 +3327,7 @@ export function render(input: RenderInput): string {
     ${rewindBannerMarkup(input.rewind ?? null)}
     ${dropBannerMarkup(input.drops ?? [])}
     ${drawBannerMarkup(input.draw ?? null)}
+    ${input.tips === true ? phaseTipMarkup(phaseTipFor(state, dp, input.localSeat, deciding)) : ""}
     <div id="playback" class="playback" hidden></div>
     ${stage(state, { dp, you: input.localSeat }, win ? { kind: win.kind, minimized: winMin } : null)}
     <!--
