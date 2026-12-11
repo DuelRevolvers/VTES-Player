@@ -10641,6 +10641,8 @@ function rushGrant(
           ? { vampireMaxCapacity: rushSpec.vampireMaxCapacity }
           : {}),
         ...(rushSpec.clans ? { clans: rushSpec.clans } : {}),
+        ...(rushSpec.youngerOnly ? { youngerOnly: true } : {}),
+        ...(rushSpec.olderOnly ? { olderOnly: true } : {}),
         sourceRequires: specRequirement(spec),
       }
     : null;

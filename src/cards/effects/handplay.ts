@@ -1870,6 +1870,8 @@ function handVampireHandler(def: HandVampireDef): CardHandler {
     cardType: "crypt",
     bloodCost: 0,
     poolCost: 0,
+    // §12.4: its printed rush, as the built Theo Bell (G6) carries it.
+    ...(def.rush ? { rush: { ...def.rush, ...(def.rush.cost ? { cost: { ...def.rush.cost } } : {}) } } : {}),
     permanent: {
       where: "bearer",
       statics: {
@@ -1920,6 +1922,24 @@ function handVampireHandler(def: HandVampireDef): CardHandler {
   const vampireOf = (entry: PermanentInPlay, owner: { minion: string | null }, state: GameState): Holder | null =>
     holding(owner.minion !== null && owner.minion === entry.card.id ? findMinion(state, owner.minion) : null);
   addHandUse(h, def.name, def.ability !== undefined, def.action, vampireOf, false, false, def);
+  // §12.4: "When Michael enters combat, you may draw 1 card". Its window
+  // opens for its controller as each combat it is in begins, above the
+  // combat frame; Done lets the combat go on. Its own entry only, and not
+  // while it is uncontrolled (no owner minion).
+  if (def.entersCombat) {
+    h.onCombatBegan = (entry, owner, info, ops) => {
+      if (owner.minion === null || owner.minion !== entry.card.id) return;
+      if (info.acting !== owner.minion && info.opposing !== owner.minion) return;
+      raiseHandWindow(ops, {
+        seat: owner.seat,
+        cardName: def.name,
+        cardId: entry.card.id,
+        actor: owner.minion,
+        ...(def.damage ? { damage: def.damage } : {}),
+        ...(def.skipUnlock ? { skipUnlock: true } : {}),
+      });
+    };
+  }
   return withHandWindow(h);
 }
 

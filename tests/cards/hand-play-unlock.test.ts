@@ -129,7 +129,7 @@ describe("the reader deals 'does not unlock as normal' where a built rule keeps 
     expect(registryFor(state, testRegistry)[d.name]?.permanentStatics?.bearerDoesNotUnlock).toBe(true);
   });
 
-  it("NEGATIVE: the lasting form with its own way to unlock is refused, as no window opens in an unlock phase", () => {
+  it("NEGATIVE: the lasting form with its own way to unlock is refused, as that sentence isn't read", () => {
     const base = card("Detection");
     expect(
       refusal({
@@ -138,7 +138,7 @@ describe("the reader deals 'does not unlock as normal' where a built rule keeps 
           "Master.\nPut this card on a vampire you control. The vampire with this card does not unlock as normal. During his or her controller's unlock phase, this vampire may burn 1 blood to unlock.",
       }),
     ).toBe(
-      `no window opens in an unlock phase, so its own way to unlock can't be played by hand: "During his or her controller's unlock phase, this vampire may burn 1 blood to unlock."`,
+      `its own way to unlock the minion it is on can't be read yet: "During his or her controller's unlock phase, this vampire may burn 1 blood to unlock."`,
     );
   });
 

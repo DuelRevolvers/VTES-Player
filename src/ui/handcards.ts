@@ -619,8 +619,10 @@ interface UnlockRead {
  * one locked unless a built rule does. The one-shot form ("during their
  * next unlock phase") is the `skipUnlock` tool where `oneShotOk`; the
  * lasting form on the card's own minion is `bearerDoesNotUnlock` where
- * `bearer`, and only when no other sentence unlocks it, as no window opens
- * in an unlock phase. Anything else keeps the 0.12.56 refusal.
+ * `bearer`, and only when no other sentence unlocks it: that sentence may
+ * be one the engine would have to apply by itself ("burns 1 blood to
+ * unlock or is burned", Obsession), so it isn't guessed at. Anything else
+ * keeps the 0.12.56 refusal.
  */
 function readUnlock(text: string, opts: { oneShotOk: boolean; bearer?: boolean }): UnlockRead {
   const sentences = text.split(/(?<=\.)\s+|\n/).map((s) => s.trim()).filter((s) => s !== "");
@@ -635,7 +637,7 @@ function readUnlock(text: string, opts: { oneShotOk: boolean; bearer?: boolean }
     if (opts.bearer && UNLOCK_BEARER.test(s)) {
       const other = sentences.find((x) => x !== s && /\bunlock/i.test(x));
       if (other !== undefined) {
-        return { refused: `no window opens in an unlock phase, so its own way to unlock can't be played by hand: "${other}"` };
+        return { refused: `its own way to unlock the minion it is on can't be read yet: "${other}"` };
       }
       out.bearerDoesNotUnlock = true;
       continue;
@@ -1200,6 +1202,15 @@ function restrictsAnother(sentence: string, name: string): boolean {
  *  ability prints, played as a granted action whose success opens the
  *  window. Group 1 is the stealth, group 2 the "Ⓓ". */
 const VAMPIRE_ACTION = /\bas an? (?:\+(\d+) stealth )?(Ⓓ\s*)?action\b/g;
+/** `VAMPIRE_ACTION` as a plain test (that one is global). */
+const VAMPIRE_ACTION_SENTENCE = /\bas an? (?:\+\d+ stealth )?(?:Ⓓ\s*)?action\b/;
+/** A printed rush's target terms the built crypt rush reads (§12.4):
+ *  "a locked minion", "any ready minion controlled by another Methuselah",
+ *  "a younger vampire", "a vampire of capacity below 4 controlled by your
+ *  predator or prey". Group 1 the state or age, 2 the kind, 3 the
+ *  capacity bound, 4 whose. */
+const VAMPIRE_RUSH_TARGET =
+  /^(?:a|an|any) (?:ready )?(?:(locked|younger|older) )?(?:ready )?(minion|vampire)(?: of capacity below (\d+))?(?: controlled by (another Methuselah|your predator or prey))?$/;
 /** An action of a kind a plain granted action can't be (p. 21–24). */
 const VAMPIRE_ACTION_KIND = /\b(?:political|hunt|bleed|equip|employ|recruit|rescue|diablerize|enter combat)\b/i;
 
@@ -1275,7 +1286,53 @@ export function handVampireDef(card: CatalogCard): HandVampireVerdict {
     }
     kept.push(t);
   }
-  const ability = kept.join(" ");
+  let ability = kept.join(" ");
+
+  // §12.4: a printed rush ("Theo can enter combat with a minion as a Ⓓ
+  // action") is the built crypt rush, and "When Michael enters combat, …"
+  // opens its window as each combat it is in begins. Both are taken out of
+  // the ability first, so the plain-action and `NO_TOOL` readers never see
+  // them. The subject must be the vampire itself.
+  const who = `(?:${/^[^\s,(]+/.exec(card.name)![0].replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}|He|She|They)`;
+  const ownRush = new RegExp(
+    `^${who} (?:can|may) enter combat with (.+?) as an? (?:\\+(\\d+) stealth )?Ⓓ\\s*action(?: that costs (\\d+) (blood|pool))?\\.$`,
+  );
+  const ownTrigger = new RegExp(`^(?:When|After) ${who} enters combat, (.+)$`);
+  let rush: HandVampireDef["rush"];
+  let entersCombat = false;
+  for (const s of ability.split(/(?<=\.)\s+/)) {
+    if (new RegExp(`^${who} (?:can|may) enter combat with\\b`).test(s) && VAMPIRE_ACTION_SENTENCE.test(s)) {
+      const r = ownRush.exec(s);
+      const t = r ? VAMPIRE_RUSH_TARGET.exec(r[1]!) : null;
+      if (!r || !t) return { refused: `its rush target can't be checked yet: "${s}"` };
+      rush = {
+        targets: t[2] as "minion" | "vampire",
+        ...(t[1] === "locked" ? { lockedOnly: true as const } : {}),
+        ...(t[1] === "younger" ? { youngerOnly: true as const } : {}),
+        ...(t[1] === "older" ? { olderOnly: true as const } : {}),
+        // "Of capacity below 4" is a capacity of 3 or less.
+        ...(t[3] !== undefined ? { vampireMaxCapacity: Number(t[3]) - 1 } : {}),
+        ...(t[4] === "another Methuselah" ? { othersOnly: true as const } : {}),
+        ...(t[4] === "your predator or prey" ? { controlledBy: "predatorOrPrey" as const } : {}),
+        ...(r[2] !== undefined ? { stealth: Number(r[2]) } : {}),
+        ...(r[3] !== undefined ? { cost: { [r[4]!]: Number(r[3]) } as { blood?: number; pool?: number } } : {}),
+      };
+      ability = ability.replace(s, " ").trim();
+      continue;
+    }
+    const trigger = ownTrigger.exec(s);
+    if (trigger) {
+      entersCombat = true;
+      ability = ability.replace(s, trigger[1]!).trim();
+    }
+  }
+  // "If that action is successful, she gets an optional maneuver in the
+  // first round of the resulting combat" (Massassi): a rider of the rush,
+  // which the built crypt rush carries no credit for. §12.4: refused.
+  if (rush) {
+    const rider = ability.split(/(?<=\.)\s+/).find((s) => /\b(?:resulting|that|this) combat\b/i.test(s));
+    if (rider !== undefined) return { refused: `a rider on its rush that no built credit carries can't be played by hand yet: "${rider}"` };
+  }
 
   // The printed action, if any: one, of a plain kind.
   let action: HandVampireDef["action"];
@@ -1359,6 +1416,8 @@ export function handVampireDef(card: CatalogCard): HandVampireVerdict {
       ...(handSize ? { handSize } : {}),
       ...(dr.damage ? { damage: dr.damage } : {}),
       ...(ur.skipUnlock ? { skipUnlock: true as const } : {}),
+      ...(rush ? { rush } : {}),
+      ...(entersCombat ? { entersCombat: true as const } : {}),
       text: card.text,
       ...(card.image ? { image: card.image } : {}),
     },

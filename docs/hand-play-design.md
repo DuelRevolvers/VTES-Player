@@ -3017,6 +3017,41 @@ different things:
   diCarlo): stays refused. Big Game waits on its Red List branch, as in
   `hand-rush-design.md`.
 
+**Built (0.12.95).** In `handVampireDef`, before the plain-action
+reader:
+
+- **The rush.** "<Name/He/She> can|may enter combat with <target> as a
+  (+N stealth) Ⓓ action (that costs N blood|pool)." becomes
+  `HandVampireDef.rush`. The hand vampire's spec then carries it as
+  `CardSpec.rush`, so the crypt compiler's `rushGrant` offers
+  `act:<name>:<id>:<target>` and re-asks the target at resolution, as
+  for the built Theo Bell (G6). The target terms read are: a, an or any;
+  ready; locked, younger or older; minion or vampire; "of capacity below
+  N"; and "controlled by another Methuselah" or "controlled by your
+  predator or prey". `CardSpec.rush` gains `youngerOnly` and `olderOnly`,
+  which `rushTargetOk` already checked for a library rush. Any other term
+  (a clan, a sect, an ally, "who is not …") is refused with its sentence.
+  So is a rider "in the resulting combat" (Massassi), because the crypt
+  rush carries no credit for one. Another minion's rush at this vampire
+  (Giangaleazzo) keeps its old refusal.
+- **The trigger.** "When|After <Name> enters combat, <effect>" sets
+  `entersCombat`, and the effect stays as the ability. A new kernel hook,
+  `CardHandler.onCombatBegan`, is fired from `pushCombat` for every card
+  in play (`allEntries()`, so a crypt card's own entry is reached). The
+  hand vampire's handler raises its window there for its controller,
+  above the combat frame, when it is a combatant. That is a choice frame,
+  not a combat step, so `settleCombat`, `combatDecision` and
+  `applyCombatPass` are untouched.
+- **Restrictions and other combat starts** (Reginald Moore, Michael
+  diCarlo, Radeyah's "As a Ⓓ action, …" word order) keep the `NO_TOOL`
+  refusal.
+
+Newly dealt include Amelia, Barachiel, Beast, Dafina Hanganu, Dorka,
+Ebanezer Roush, Ellen Fence, Ghede, Glycon, Gustaphe Brunnelle, Jeremy
+MacNeil, Langa, Nathaniel Bordruff, Pariah, Roxanne, Shiloh Marie, Tupdog
+and Wynn (rushes), and Michael Luther and Daliah (triggers). Tests:
+`tests/cards/hand-play-rush.test.ts`.
+
 ### 12.5 Putting a card into play
 
 The move tool (`handplay.ts`) has no path into a ready region. Three
@@ -3076,8 +3111,12 @@ on a card in play (Detection). Both are read through
   normal", is read only on an equipment card, a retainer, or a master put
   on your own minion. It becomes `bearerDoesNotUnlock` on the entry. It is
   refused, with that sentence, when another sentence unlocks the minion,
-  as Detection's "may burn 1 blood to unlock" does: no window opens in an
-  unlock phase.
+  as Detection's "may burn 1 blood to unlock" does. That sentence isn't
+  read, and it may be one the engine would have to apply by itself
+  (Obsession's "burns 1 blood to unlock or is burned"). **Corrected
+  0.12.95:** the reason given in 0.12.94, "no window opens in an unlock
+  phase", was wrong. `hand:use` is offered in the unlock window
+  (`unlockWindowOptions`). The refusal itself stands.
 - **Anything else** keeps the 0.12.56 reason: a clan's (Fida'i), a
   condition's (Raphael Catarari), a card's (House of Sorrow), a
   Methuselah's minions (Lextalionis), and "cause him not to" (Falhu).
@@ -3125,7 +3164,7 @@ regenerated `docs/card-status-by-set.md`.
 3. `hand:skipunlock` and `bearerDoesNotUnlock` (§12.6). **BUILT 0.12.94**
    (see "Built" in §12.6).
 4. Printed rush actions on vampires, and the "enters combat" trigger
-   (§12.4).
+   (§12.4). **BUILT 0.12.95** (see "Built" in §12.4).
 5. Restrictions mapped to existing rules (§12.3).
 6. Move paths 1 and 2 (§12.5). Path 3 after question 3.
 

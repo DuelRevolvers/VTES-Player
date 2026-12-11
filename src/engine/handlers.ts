@@ -1812,6 +1812,17 @@ export interface CardHandler {
     },
     ops: EngineOps,
   ): void;
+  /** A combat has begun, its frame just pushed: "When Michael enters
+   *  combat, you may draw 1 card" (docs/hand-play-design.md §12.4). Fired
+   *  for every card in play, from a block's combat and a rush's alike. A
+   *  hook may raise a choice, which sits above the combat frame and is
+   *  asked first; it is not a combat step. */
+  onCombatBegan?(
+    entry: PermanentInPlay,
+    owner: { seat: SeatId; minion: MinionId | null },
+    info: { acting: MinionId; opposing: MinionId },
+    ops: EngineOps,
+  ): void;
   /** A combat has ended (Monster). The `CombatEnded` event carries only
    *  the round count, so the combatants come from the frame, read before
    *  it pops. */

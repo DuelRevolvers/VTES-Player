@@ -5092,6 +5092,23 @@ export interface HandVampireDef {
   /** "He does not unlock as normal during his next unlock phase" (§12.6):
    *  the window offers the `skipUnlock` tool. */
   skipUnlock?: true;
+  /** "Theo can enter combat with a minion as a Ⓓ action" (§12.4): the
+   *  built crypt rush (`CardSpec.rush`), its target chosen at announcement
+   *  (p. 25) and re-asked at resolution. */
+  rush?: {
+    targets: "minion" | "vampire";
+    lockedOnly?: true;
+    othersOnly?: true;
+    controlledBy?: "predatorOrPrey";
+    vampireMaxCapacity?: number;
+    youngerOnly?: true;
+    olderOnly?: true;
+    stealth?: number;
+    cost?: { blood?: number; pool?: number };
+  };
+  /** "When Michael enters combat, you may draw 1 card" (§12.4): its window
+   *  opens for its player as each combat it is in begins. */
+  entersCombat?: true;
   text: string;
   image?: string;
 }

@@ -5906,6 +5906,13 @@ export class VtesEngine implements EngineOps {
       endedPrematurely: false,
       cycle: newCycle(sequencingOrder(this.state, actingSeat, [opposingSeat])),
     });
+    // Cards triggered as a combat begins (a hand vampire's "When Michael
+    // enters combat", docs/hand-play-design.md §12.4). `allEntries()`, so a
+    // crypt card's own entry is reached (hunt-payouts-design.md §5).
+    const began = { acting, opposing };
+    for (const { entry, owner } of this.allEntries()) {
+      this.registry[entry.card.name]?.onCombatBegan?.(entry, owner, began, this);
+    }
   }
 
   /** Does `side` strike this sub-round? Both minions in the normal pair;

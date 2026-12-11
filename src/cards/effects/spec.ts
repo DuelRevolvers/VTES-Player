@@ -4921,6 +4921,11 @@ export interface CardSpec {
     vampireMaxCapacity?: number;
     /** "…any ready LASOMBRA OR TZIMISCE" (Salinger) — the union. */
     clans?: string[];
+    /** "…a YOUNGER vampire" / "…an OLDER vampire": the capacity terms
+     *  `rushTargetOk` already reads for a library rush; a hand vampire's
+     *  printed rush prints them (docs/hand-play-design.md §12.4). */
+    youngerOnly?: boolean;
+    olderOnly?: boolean;
     /** "…as a +1 STEALTH Ⓓ action" (Amelia). */
     stealth?: number;
   };
