@@ -106,7 +106,7 @@ asserted by `tests/cards/no-partial-cards.test.ts`.
 - **Any new `vtes-` localStorage key** must use that prefix; the backup
   takes keys by prefix (`tests/ui/backup.test.ts`).
 
-**Green baseline: 433 test files, 5629 tests** (0.12.95), with
+**Green baseline: 434 test files, 5642 tests** (0.12.96), with
 `npm run typecheck`, `vite build` and `npm run simulate` all clean. If a
 fresh session sees fewer, something regressed.
 
@@ -120,8 +120,9 @@ fresh session sees fewer, something regressed.
    need an engine rule that moves a card by itself (§9.8). Half-built
    legacy precons are offered at Any card tables, the blocked ones greyed
    out (§11, 0.12.86). **§12, five more hand tools for those precons,
-   is approved** (§12.10); steps 1–4 of §12.8 are built (0.12.95),
-   **step 5, restrictions mapped to existing rules (§12.3), is next**.
+   is approved** (§12.10); steps 1–5 of §12.8 are built (0.12.96),
+   **step 6, move paths 1 and 2 (§12.5), is next**. Three §12.3 shapes
+   found no fitting rule and wait on the owner (§12.3 "Built").
 2. **Card waves — SEPARATE SESSION.** Bundle C wave 137, then Bundles F,
    D and E (`docs/precon-bundles-plan.md`). Not built here.
 3. **PHASE 9 — PUBLISH.** Groundwork done (`docs/pages-design.md`).

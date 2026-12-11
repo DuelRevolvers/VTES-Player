@@ -21,6 +21,7 @@ import type {
   HandTiming,
   Sect,
 } from "../engine/index.ts";
+import { ALL_CLANS } from "../engine/index.ts";
 import { VIRTUE_CODES, type CatalogCard } from "../cards/catalog.ts";
 import { readCryptClause } from "./cardinfo.ts";
 
@@ -383,6 +384,10 @@ const NO_TOOL: ReadonlyArray<[RegExp, string]> = [
   // takes another vampire's away (Knotted Cord, admissible once its
   // infernal requirement was, 0.12.48).
   [/\babstain\b|\bcancel (?:their|his|her|its|that vampire's) votes\b/i, "forcing a vampire to abstain has no tool yet"],
+  // "Retainers employed by minions opposing Stanislava in combat lose their
+  // abilities": no rule takes a card's abilities away, so a bot's retainer
+  // would keep them. Found when §12.3 lifted her block bar (0.12.96).
+  [/\blose (?:their|its|his|her|all) abilities\b/i, "taking a card's abilities away has no rule yet"],
   [
     /\b(?:take|takes|gains?) control of\b|\bsteals? (?:a|an|the|any|that|this|target|equipment)\b/i,
     "taking control of a minion or a card can't be played by hand",
@@ -1198,6 +1203,64 @@ function restrictsAnother(sentence: string, name: string): boolean {
   return words.length === 0 || !words.every((w) => own.has(w));
 }
 
+/**
+ * A hand vampire's bar on who may block it (§12.3), read into the statics
+ * built cards use: "Allies cannot block <it>" is Libertas's
+ * `alliesCannotBlock`; a clan list or a capacity bound is Rexton's and
+ * Cloak of the Abalone's `cannotBeBlockedBy`. `<it>` is "him", "her",
+ * "them", the vampire's first name or its full name. A sentence of this
+ * shape with a term the statics can't check (a title, "younger", a named
+ * vampire) is left in the ability, for the restriction readers to refuse.
+ */
+function readBlockBars(
+  ability: string,
+  name: string,
+): {
+  rest: string;
+  alliesCannotBlock?: true;
+  cannotBeBlockedBy?: NonNullable<HandVampireDef["cannotBeBlockedBy"]>;
+} {
+  const full = name.replace(/\s*\(.*$/, "");
+  const esc = (s: string): string => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  const it = `(?:him|her|them|${esc(full)}|${esc(/^[^\s,]+/.exec(full)![0])})`;
+  const bar = new RegExp(`^(.+?) cannot (?:attempt to )?block ${it}\\.$`);
+  let rest = ability;
+  let alliesCannotBlock: true | undefined;
+  const by: NonNullable<HandVampireDef["cannotBeBlockedBy"]> = {};
+  for (const s of ability.split(/(?<=\.)\s+/)) {
+    const m = bar.exec(s.trim());
+    if (!m) continue;
+    const who = m[1]!;
+    let read = false;
+    if (who === "Allies") {
+      alliesCannotBlock = true;
+      read = true;
+    } else if (/^(?:Allies and v|V)ampires with capacity \d+ or (?:less|more)$/.test(who)) {
+      const c = /capacity (\d+) or (less|more)$/.exec(who)!;
+      if (who.startsWith("Allies")) {
+        if (c[2] !== "less") continue;
+        by.kinds = ["ally"];
+      }
+      if (c[2] === "less") by.maxCapacity = Number(c[1]);
+      else by.minCapacity = Number(c[1]);
+      read = true;
+    } else {
+      const clans = who.split(/,\s*|\s+(?:and|or)\s+/).map(clanOf);
+      if (clans.length > 0 && clans.every((c) => ALL_CLANS.includes(c))) {
+        by.clans = clans;
+        read = true;
+      }
+    }
+    if (read) rest = rest.replace(s, " ").replace(/\s+/g, " ").trim();
+  }
+  if ((by.kinds?.length ?? 0) > 0 && alliesCannotBlock) delete by.kinds;
+  return {
+    rest,
+    ...(alliesCannotBlock ? { alliesCannotBlock } : {}),
+    ...(Object.keys(by).length > 0 ? { cannotBeBlockedBy: by } : {}),
+  };
+}
+
 /** "…as a +1 stealth Ⓓ action", "…as an action": the action a vampire's
  *  ability prints, played as a granted action whose success opens the
  *  window. Group 1 is the stealth, group 2 the "Ⓓ". */
@@ -1334,6 +1397,14 @@ export function handVampireDef(card: CatalogCard): HandVampireVerdict {
     if (rider !== undefined) return { refused: `a rider on its rush that no built credit carries can't be played by hand yet: "${rider}"` };
   }
 
+  // §12.3: "Allies cannot block her", "Toreador and Toreador antitribu
+  // cannot block Antoinette", "Vampires with capacity 3 or less cannot
+  // block Sha-Ennu": a bar on its blockers that a built static enforces
+  // for every seat, bots included. Taken out of the ability, so the
+  // restriction readers below never see it.
+  const bars = readBlockBars(ability, card.name);
+  ability = bars.rest;
+
   // The printed action, if any: one, of a plain kind.
   let action: HandVampireDef["action"];
   const actions = [...ability.matchAll(VAMPIRE_ACTION)];
@@ -1417,6 +1488,8 @@ export function handVampireDef(card: CatalogCard): HandVampireVerdict {
       ...(dr.damage ? { damage: dr.damage } : {}),
       ...(ur.skipUnlock ? { skipUnlock: true as const } : {}),
       ...(rush ? { rush } : {}),
+      ...(bars.alliesCannotBlock ? { alliesCannotBlock: true as const } : {}),
+      ...(bars.cannotBeBlockedBy ? { cannotBeBlockedBy: bars.cannotBeBlockedBy } : {}),
       ...(entersCombat ? { entersCombat: true as const } : {}),
       text: card.text,
       ...(card.image ? { image: card.image } : {}),

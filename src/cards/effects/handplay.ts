@@ -1887,6 +1887,18 @@ function handVampireHandler(def: HandVampireDef): CardHandler {
           : {}),
         ...(def.playsAs?.titles ? { playsAsTitle: [...def.playsAs.titles] } : {}),
         ...(def.handSizeAura ? { handSizeAura: { ...def.handSizeAura } } : {}),
+        // §12.3: a bar on who may block it, through the statics the built
+        // Libertas and Rexton use, so `mayAttemptBlock` binds every seat.
+        ...(def.alliesCannotBlock ? { alliesCannotBlock: true } : {}),
+        ...(def.cannotBeBlockedBy
+          ? {
+              cannotBeBlockedBy: {
+                ...def.cannotBeBlockedBy,
+                ...(def.cannotBeBlockedBy.kinds ? { kinds: [...def.cannotBeBlockedBy.kinds] } : {}),
+                ...(def.cannotBeBlockedBy.clans ? { clans: [...def.cannotBeBlockedBy.clans] } : {}),
+              },
+            }
+          : {}),
       },
       tags: [
         ...(def.blackHand ? [BLACK_HAND_TAG] : []),

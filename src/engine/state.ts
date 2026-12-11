@@ -5109,6 +5109,13 @@ export interface HandVampireDef {
   /** "When Michael enters combat, you may draw 1 card" (§12.4): its window
    *  opens for its player as each combat it is in begins. */
   entersCombat?: true;
+  /** "Allies cannot block her" (Stanislava, §12.3): the static Libertas
+   *  uses, so `mayAttemptBlock` bars a bot's ally as it bars a person's. */
+  alliesCannotBlock?: true;
+  /** "Toreador and Toreador antitribu cannot block Antoinette", "Vampires
+   *  with capacity 3 or less cannot block Sha-Ennu" (§12.3): the static
+   *  Rexton and Cloak of the Abalone use. */
+  cannotBeBlockedBy?: { kinds?: Array<"ally" | "vampire">; clans?: string[]; maxCapacity?: number; minCapacity?: number };
   text: string;
   image?: string;
 }

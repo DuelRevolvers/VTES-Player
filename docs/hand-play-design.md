@@ -2988,6 +2988,51 @@ cards cannot be played on Aleister", "cannot gain blood" (Ex Nihilo), and
 used during an action" limits the card's own ability. It's misfiled, and
 it's read as a timing limit on `hand:use` instead.
 
+**Built (0.12.96).** `readBlockBars` in `src/ui/handcards.ts` runs in
+`handVampireDef` after the rush reader. It takes out a sentence "<who>
+cannot (attempt to) block <him|her|them|name>." where <who> is:
+
+- "Allies": `HandVampireDef.alliesCannotBlock`, carried as Libertas's
+  `alliesCannotBlock` static.
+- A clan list ("Toreador and Toreador antitribu"), each name in
+  `ALL_CLANS` after the registry's aliases, or "(Allies and) vampires with
+  capacity N or less|more": `HandVampireDef.cannotBeBlockedBy`, carried
+  as Rexton's and Cloak of the Abalone's static.
+
+Both statics are read by `mayAttemptBlock`, which builds every seat's
+block options, so a bot is bound as a person is. Any other <who> (a
+title, "younger", a named vampire) stays in the ability for the
+restriction readers to refuse. Newly dealt: Antoinette Dubois, Lord
+Fianna and Sha-Ennu. Tests: `tests/cards/hand-play-restrictions.test.ts`.
+
+**Checked against the tree, the table above was wrong for most of its
+precon cards** (the §12.1 mistake again: it read each card's first
+refusal only):
+
+- **Stanislava** stays refused. Her bar is read, but "Retainers employed
+  by minions opposing Stanislava in combat lose their abilities" has no
+  rule, so a bot's retainer would keep them. A new `NO_TOOL` entry
+  refuses "lose their abilities". **Defect found:** it also catches
+  **Midget**, dealt before 0.12.96, whose "animal retainers lose their
+  abilities" binds every seat's retainers with nothing enforcing it.
+- **Reginald Moore** stays refused. `cannotBlockClans` fits his block
+  bar, but "or take actions to enter combat with them" is a bar on his
+  own rush targets, and `rushTargetOk` has no actor-side bar (§12.4 says
+  refuse in that case).
+- **Blind Spot** stays refused. `blockRestrictions.cannotBlock` and
+  `noReactionsFrom` last one action; its bar lasts "this turn", for every
+  action the first vampire takes. No turn-long bar on one minion exists
+  (Clan Loyalty's `clanBlockBars` is by clan).
+- **Confusion of the Eye** stays refused. Its scope is one referendum,
+  which is `ReferendumFrame.abstaining` (Scalpel Tongue), not the lasting
+  `cannotCastVotes`. It also prints "If the referendum requires a titled
+  vampire, the referendum fails" and "Not usable on a referendum that is
+  automatically passing", which no hand tool applies.
+- **Brother in Arms, Create Gargoyle and Hatchling** put a card into
+  play (§12.5 path 3), so their "cannot act this turn" waits on that.
+
+Each of the first four needs new kernel code, so it waits on the owner.
+
 ### 12.4 Vampires and cards that start a combat
 
 **Printed rush actions (45 vampires, 13 in precons).** "Faruq may enter
@@ -3165,7 +3210,8 @@ regenerated `docs/card-status-by-set.md`.
    (see "Built" in §12.6).
 4. Printed rush actions on vampires, and the "enters combat" trigger
    (§12.4). **BUILT 0.12.95** (see "Built" in §12.4).
-5. Restrictions mapped to existing rules (§12.3).
+5. Restrictions mapped to existing rules (§12.3). **BUILT 0.12.96**
+   (see "Built" in §12.3).
 6. Move paths 1 and 2 (§12.5). Path 3 after question 3.
 
 ### 12.9 Tests
