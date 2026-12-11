@@ -2092,6 +2092,9 @@ interface TutorialStep {
 - This isn't the deck builder's **Tutorial guide** (0.11.78), which helps
   build a deck.
 
+**Kept as built (owner, December 11, 2026):** the decks below, Toreador
+against two Ministry bots, stay as they are.
+
 **Built in 0.12.80.** The owner approved, on 2026-12-11: two bots, so
 your prey and predator are different players; about two of your turns;
 precons chosen by a seed search.
@@ -2552,6 +2555,9 @@ the game ended that way.
 - **Deck check:** `bannedCards` in `newgame.ts` reads KRCG's `banned`
   dates from the catalogue. Twenty cards are banned; Temptation of
   Greater Power, Gypsies and Rom Gypsy are the three in our pool.
+- **Confirmed by the owner, December 11, 2026:** bots never agree to a
+  draw, and under tournament scoring `endGame` always names the game win
+  (3.7.1), as built here. Both stay.
 
 #### 9.4.9 Concession
 

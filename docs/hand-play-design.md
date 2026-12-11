@@ -1,14 +1,12 @@
 # Playing unbuilt cards by hand
 
-**Status:** §9 steps 1–3 BUILT in 0.12.31–0.12.33 (§9.1–§9.3; step 2
-approved December 6, 2026). §9.3 lists what is left open.
-Written December 4, 2026. The owner
-answered all five §10 questions on December 4, 2026. §6 (combat cards)
-and §7 (unbuilt vampires) were written from those answers and wait for
-owner review, because design docs get owner review before kernel code.
-On December 5, 2026, the owner scheduled §9 steps 1 to 3 right after
-`meialua-ideas-design.md` §4.6 is finished (0.12.30), ahead of Bundle C
-wave 134. Steps 4 and 5 still wait on the review of §6 and §7.
+**Status: FINISHED.** §9 steps 1–7 are BUILT, 0.12.31–0.12.68, and §11
+(half-built precons at an Any card table) in 0.12.86. Every owner
+question in §9 and §10 is answered. The one stop is the four kholo
+titles, refused until the engine has a rule for a card that moves
+itself (§9.8, 0.12.67); they would join as a card wave, not as hand
+play. Written December 4, 2026; the owner answered all five §10
+questions that day.
 
 The card waves stay the way every card joins the pool. This doc adds a
 second kind of table where you can also play a card that isn't built
