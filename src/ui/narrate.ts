@@ -38,7 +38,13 @@ export function minionName(state: GameState, id: MinionId | null | undefined): s
     }
     for (const m of seat.crypt) if (m.id === id) return "a vampire in the crypt";
   }
-  // Burned or otherwise gone: the log still has to name it.
+  // Burned or otherwise gone: the log still has to name it. The log is
+  // narrated against the CURRENT state, so a vampire that came into play
+  // and has since burned is in its owner's ash heap — the one fully public
+  // zone (p. 16) — and keeps its id there.
+  for (const seat of state.seats) {
+    for (const c of seat.ashHeap ?? []) if (c.id === id) return c.name;
+  }
   for (const ev of state.eventLog) {
     if (ev.type === "AllyEnteredPlay" && ev.minion === id) return ev.name;
     if (ev.type === "VampireTokenEnteredPlay" && ev.minion === id) return ev.name;

@@ -258,6 +258,14 @@ describe("the rendered table", () => {
     expect(screen({ omniscient: true })).not.toContain("cardback");
   });
 
+  it("draws the frame stack only with the debug toggle on", () => {
+    // A `hidden` attribute lost to `.panel { display: flex }`, so the panel
+    // showed at every table. Not rendered at all is the fix.
+    expect(screen()).not.toContain("Frame stack");
+    expect(screen()).not.toContain('class="frames"');
+    expect(screen({ omniscient: true })).toContain("Frame stack");
+  });
+
   it("makes playable hand cards clickable and draggable", () => {
     const t = new LocalTransport({ setup });
     const plays = playsByCard(t.decision());

@@ -3650,12 +3650,19 @@ export function render(input: RenderInput): string {
         </div>
       </div>
       <aside class="side">
-        <div class="panel" ${input.omniscient ? "" : "hidden"}>
+        ${
+          // Debug only. Not rendered at all otherwise: a `hidden` attribute
+          // lost to `.panel { display: flex }`, and the frames are not the
+          // seat's to see.
+          input.omniscient
+            ? `<div class="panel">
           <h3>Frame stack <span class="dim">(debug)</span></h3>
           <div class="frames">
             ${state.frames.map((f) => `<div class="frame">${frameLine(f)}</div>`).join("")}
           </div>
-        </div>
+        </div>`
+            : ""
+        }
         <div class="panel log">
           <h3>Game log <input id="evfilter" placeholder="filter…" value="${esc(input.eventFilter)}" /></h3>
           <!-- Events and notices are interleaved above, in order. -->
