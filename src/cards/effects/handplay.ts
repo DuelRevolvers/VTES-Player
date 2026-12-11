@@ -26,6 +26,7 @@ import type {
   EngineOps,
   GameState,
   HandCardDef,
+  HandDamage,
   HandLimit,
   HandVampireDef,
   HandlerRegistry,
@@ -125,6 +126,8 @@ function disciplineOf(codes: string[]): CardMode["discipline"] {
 function actionEffects(mode: HandMode): EffectPrimitive[] {
   const stealth: EffectPrimitive[] =
     mode.stealth !== undefined && mode.stealth > 0 ? [{ kind: "actionStealth", amount: mode.stealth }] : [];
+  // The damage the line prints outside a strike (§12.2).
+  const dmg = mode.damage ? { damage: mode.damage } : {};
   // "Ⓓ Enter combat with …" (step 4, owner answer 4): the built rush, its
   // target chosen at announcement (p. 25) and checked again at resolution
   // by `rushTargetOk`. Its effect IS the combat, so no window opens: the
@@ -155,10 +158,10 @@ function actionEffects(mode: HandMode): EffectPrimitive[] {
         : mode.bleedAt === "predatorOrPrey"
           ? [{ kind: "actionTargetSeat", seats: "predatorOrPrey" }]
           : [];
-    return [{ kind: "actionBleed", bonus: 0 }, ...aim, ...stealth, { kind: "handWindow", beforeBurn: true }];
+    return [{ kind: "actionBleed", bonus: 0 }, ...aim, ...stealth, { kind: "handWindow", beforeBurn: true, ...dmg }];
   }
-  if (mode.directed) return [{ kind: "actionTargetSeat" }, ...stealth, { kind: "handWindow" }];
-  return [...stealth, { kind: "handWindow" }];
+  if (mode.directed) return [{ kind: "actionTargetSeat" }, ...stealth, { kind: "handWindow", ...dmg }];
+  return [...stealth, { kind: "handWindow", ...dmg }];
 }
 
 /**
@@ -429,6 +432,7 @@ export function handSpecFor(def: HandCardDef): CardSpec {
                 kind: "handWindow",
                 ...(polling ? { polling: true as const } : {}),
                 ...(asPlayed ? { asPlayed: true as const } : {}),
+                ...(m.damage ? { damage: m.damage } : {}),
               },
               ...(modStays?.onActor && !m.oneShot ? [{ kind: "afterResolutionAttach" as const, tags: [] }] : []),
             ];
@@ -544,7 +548,9 @@ export function handSpecFor(def: HandCardDef): CardSpec {
       ? {
           permanent: {
             where: stays && !stays.attach ? ("seat" as const) : ("bearer" as const),
-            statics: {},
+            // "The opposing minion takes 1R damage … each round" (Razor
+            // Bat): the built retainers' static (§12.2 shape 2).
+            statics: def.combatRoundDamage ? { combatRoundDamage: { ...def.combatRoundDamage } } : {},
             tags: stays
               ? [...stays.tags]
               : def.weapon
@@ -790,6 +796,35 @@ const namesIn = (cards: ReadonlyArray<{ name: string }>): string[] =>
 
 const sign = (d: number): string => (d > 0 ? `+${d}` : `${d}`);
 
+/** The damage the window's card prints outside a strike, carried in its
+ *  params by `raiseHandWindow` (§12.2). */
+function windowDamage(frame: ChoiceFrame): HandDamage | undefined {
+  const n = Number(frame.params["damage"] ?? "0");
+  if (!(n > 0)) return undefined;
+  return {
+    amount: n,
+    ...(frame.params["damageAgg"] === "1" ? { aggravated: true as const } : {}),
+    ...(frame.params["damageBy"] === "1" ? { byMinion: true as const } : {}),
+  };
+}
+
+/** The damage tool's tally in this window, per minion. */
+function dealtIn(frame: ChoiceFrame): Map<string, number> {
+  const out = new Map<string, number>();
+  for (const pair of (frame.params["dealt"] ?? "").split(",")) {
+    const at = pair.lastIndexOf(":");
+    if (at > 0) out.set(pair.slice(0, at), Number(pair.slice(at + 1)));
+  }
+  return out;
+}
+
+/** The tally after one more point on `minion`. */
+function dealtAfter(frame: ChoiceFrame, minion: string): string {
+  const d = dealtIn(frame);
+  d.set(minion, (d.get(minion) ?? 0) + 1);
+  return [...d].map(([m, n]) => `${m}:${n}`).join(",");
+}
+
 /**
  * Every tool the window offers now. Done is FIRST: a walker that answers
  * in offered order closes the window instead of pumping a tool forever.
@@ -845,6 +880,26 @@ export function handToolOptions(frame: ChoiceFrame, state: GameState): LegalOpti
       // Offered for a minion whose own card is still being played too: that
       // card then fails as it resolves (owner ruling, §9.5 answer 8).
       opt(`burn:${m.id}`, `burn ${m.name}`, tool("burnMinion", m.id, null));
+    }
+  }
+  // §12.2: the damage its card prints outside a strike, one point a use, up
+  // to the printed amount on each minion, so the table can't deal more or
+  // other damage than the card says. Not while a combat is on: damage there
+  // that isn't a strike enters only through `pushPendingDamage` (§9.5
+  // fault 3). Damage "this minion inflicts" needs that minion still in play.
+  const dmg = windowDamage(frame);
+  const actor = frame.params["actor"];
+  if (
+    dmg &&
+    !state.frames.some((f) => f.kind === "combat") &&
+    (!dmg.byMinion || (actor !== undefined && findMinion(state, actor)))
+  ) {
+    const dealt = dealtIn(frame);
+    const kind = dmg.aggravated ? "aggravated damage" : "damage";
+    for (const s of standing) {
+      for (const m of s.minions) {
+        if ((dealt.get(m.id) ?? 0) < dmg.amount) opt(`damage:${m.id}`, `1 ${kind} to ${m.name}`, tool("damage", m.id, 1));
+      }
     }
   }
   // Blood on a vampire in an uncontrolled region ("add 2 blood to a … in
@@ -1468,6 +1523,8 @@ export function applyHandTool(
   // above it and is asked first — choice frames are a stack.
   const voter = frame.params["voter"];
   const pending = frame.params["pending"];
+  const damage = windowDamage(frame);
+  const dealt = tool === "damage" && target ? dealtAfter(frame, target) : frame.params["dealt"];
   raiseHandWindow(ops, {
     seat: frame.seat,
     cardName: frame.cardName,
@@ -1476,6 +1533,10 @@ export function applyHandTool(
     beforeBurn: frame.params["beforeBurn"] === "1",
     ...(voter !== undefined ? { voter } : {}),
     ...(pending !== undefined ? { pending } : {}),
+    // The damage tool's bound and tally, and whose damage it is (§12.2).
+    actor: frame.params["actor"] ?? null,
+    ...(damage ? { damage } : {}),
+    ...(dealt ? { dealt } : {}),
     // A combat card's window keeps its combatant and the strike it is
     // shaping, which a strike tool changes (§9.5 step 4).
     ...(frame.params["combatant"] !== undefined ? { combat: nextCombatParams(frame, choice) } : {}),
@@ -1624,6 +1685,15 @@ export function applyHandTool(
       return;
     case "life":
       if (target) ops.burnRetainerLife(target, 1);
+      return;
+    case "damage":
+      // Offered only within the printed bound, outside combat (§12.2):
+      // "this minion inflicts" carries the minion as its source; any other
+      // damage is environmental (p. 31). Mended, or torpor, by the engine.
+      if (target && damage) {
+        const source = damage.byMinion ? (frame.params["actor"] ?? null) : null;
+        ops.applyDamageOutsideCombat(target, 1, damage.aggravated === true, source);
+      }
       return;
     case "move":
       applyMove(choice, ops);
@@ -1818,7 +1888,7 @@ function handVampireHandler(def: HandVampireDef): CardHandler {
   });
   const vampireOf = (entry: PermanentInPlay, owner: { minion: string | null }, state: GameState): Holder | null =>
     holding(owner.minion !== null && owner.minion === entry.card.id ? findMinion(state, owner.minion) : null);
-  addHandUse(h, def.name, def.ability !== undefined, def.action, vampireOf, false);
+  addHandUse(h, def.name, def.ability !== undefined, def.action, vampireOf, false, false, def.damage);
   return withHandWindow(h);
 }
 
@@ -1841,7 +1911,10 @@ function addHandUse(
   holderOf: (entry: PermanentInPlay, owner: { seat: SeatId; minion: string | null }, state: GameState) => Holder | null,
   weapon: boolean,
   notDuringAction = false,
+  /** The damage its ability prints outside a strike (§12.2). */
+  damage?: HandDamage,
 ): void {
+  const dmg = damage ? { damage } : {};
   const ability = h.abilityOptions;
   const use = h.useAbility;
   h.abilityOptions = (entry, owner, ctx) => {
@@ -1909,6 +1982,9 @@ function addHandUse(
       // card in the region has no holder, so no votes tool and no combat
       // tools (`readMaster` refuses a card that needs them).
       ...(m && pollingOpen(ops.state) ? { voter: m.id } : {}),
+      actor: m?.id ?? null,
+      // Not on a strike: the weapon's strike is the engine's damage.
+      ...(strike ? {} : dmg),
       combat: {
         ...(m ? combatantParams(ops.state, m.id) : {}),
         ...(strike ? { strike: "1", weapon: entry.card.id } : {}),
@@ -1953,6 +2029,8 @@ function addHandUse(
       cardName: name,
       cardId: entry.card.id,
       actionId: af.actionId,
+      actor: af.acting,
+      ...dmg,
     });
   };
 }
@@ -2057,7 +2135,7 @@ export function registryFor(state: GameState, base: HandlerRegistry): HandlerReg
     // A permanent (step 6): `hand:use`, its printed action and, for a
     // weapon, its strike, from the minion carrying it.
     if (def.types.length === 1 && (def.types[0] === "Equipment" || def.types[0] === "Retainer")) {
-      addHandUse(h, def.name, def.ability !== undefined, def.action, bearerOf, def.weapon !== undefined);
+      addHandUse(h, def.name, def.ability !== undefined, def.action, bearerOf, def.weapon !== undefined, false, def.damage);
     }
     // A master that stays in play (0.12.56), or an event (0.12.57, always
     // in the region): from its controller's region,
@@ -2071,26 +2149,27 @@ export function registryFor(state: GameState, base: HandlerRegistry): HandlerReg
         def.staysInPlay.attach ? bearerOf : regionOf,
         false,
         def.useNotDuringAction === true,
+        def.damage,
       );
     }
     // An action card that put itself in play (0.12.58): from the acting
     // minion it went on, or from its player's region.
     if (def.types.length === 1 && def.types[0] === "Action" && def.staysInPlay) {
-      addHandUse(h, def.name, def.ability !== undefined, def.action, def.staysInPlay.onActor ? bearerOf : regionOf, false);
+      addHandUse(h, def.name, def.ability !== undefined, def.action, def.staysInPlay.onActor ? bearerOf : regionOf, false, false, def.damage);
     }
     // A political action put in play by its referendum (0.12.61): from the
     // vampire it went on, which answers to the caller (p. 16), or from the
     // caller's region.
     if (def.types.length === 1 && def.types[0] === "Political Action" && def.staysInPlay) {
       const onMinion = def.staysInPlay.onActor === true || def.staysInPlay.chosen !== undefined;
-      addHandUse(h, def.name, def.ability !== undefined, def.action, onMinion ? bearerOf : regionOf, false);
+      addHandUse(h, def.name, def.ability !== undefined, def.action, onMinion ? bearerOf : regionOf, false, false, def.damage);
     }
     // An action modifier (0.12.64), a reaction (0.12.65) or a combat card
     // (0.12.66) that put itself on the minion that played it: from that
     // minion.
     const placedOnPlayer = ["Action Modifier", "Reaction", "Combat"];
     if (def.types.length === 1 && placedOnPlayer.includes(def.types[0]!) && def.staysInPlay) {
-      addHandUse(h, def.name, def.ability !== undefined, def.action, bearerOf, false);
+      addHandUse(h, def.name, def.ability !== undefined, def.action, bearerOf, false, false, def.damage);
     }
     backfillCentralQueries(h);
     handHandlers.add(h);

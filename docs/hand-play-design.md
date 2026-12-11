@@ -2934,6 +2934,35 @@ uses. Combat damage enters only through the private `pushPendingDamage`
 
 Damage the reader can't place in either shape stays refused.
 
+**Built (0.12.93).**
+
+- **Reader:** `readDamage` in `src/ui/handcards.ts` replaces the old
+  `NO_TOOL` damage entry and runs after `NO_TOOL`, so a card refused for
+  another reason keeps it. It stores `HandDamage` (amount, `aggravated`,
+  `byMinion`) per mode on a library card (Brick Laying deals it only at
+  superior; a line that isn't a mode gives it to every mode), on the def
+  for a permanent's ability, and on a hand vampire.
+- **Who inflicts it:** no subject (an imperative, "to inflict", "an action
+  that inflicts") or "takes" is environmental. A minion subject ("He can
+  inflict", "This Baali inflicts") is `byMinion`, accepted only where the
+  window knows that minion: a hand vampire, and Action, Action Modifier
+  and Reaction cards. A card subject ("this weapon inflicts") is refused.
+- **Refused, with the sentence:** damage in a combat sentence ("combat",
+  "strike", "round", "range"), "R" or "additional" damage, an "X" amount,
+  and damage printed in more than one way.
+- **Window:** `raiseHandWindow` carries the damage, the card's minion
+  (`actor`) and a per-minion tally (`dealt`) from one raise to the next.
+  The tool offers 1 point on each minion still under the printed amount,
+  never while a combat frame is on the stack, and for `byMinion` only
+  while that minion is in play.
+- **Op:** `ops.applyDamageOutsideCombat`; `applyEnvironmentalDamage` is
+  its `source: null` case.
+- **Razor Bat:** `ROUND_DAMAGE` matches its sentence exactly, on a
+  retainer or equipment only, into `HandCardDef.combatRoundDamage`, which
+  the permanent's statics carry.
+- **Tests:** `tests/cards/hand-play-damage.test.ts`, with the prevention
+  guard.
+
 ### 12.3 Restrictions on an opponent
 
 **What §9.5 answer 5 already says:** a restriction on an opponent is read
@@ -3061,7 +3090,7 @@ regenerated `docs/card-status-by-set.md`.
 
 1. The §12.7 reader fixes. **BUILT 0.12.92.**
 2. The damage tool and op (§12.2 shape 1), and `combatRoundDamage` for
-   matching cards (shape 2).
+   matching cards (shape 2). **BUILT 0.12.93** (see "Built" in §12.2).
 3. `hand:skipunlock` and `bearerDoesNotUnlock` (§12.6).
 4. Printed rush actions on vampires, and the "enters combat" trigger
    (§12.4).

@@ -256,6 +256,8 @@ export function narrate(ev: GameEvent, state: GameState): LogLine | null {
             return `burn ${ev.name !== undefined ? seen(ev.name) : inPlayName(state, ev.target)}`;
           case "life":
             return `-1 life from ${ev.name !== undefined ? seen(ev.name) : inPlayName(state, ev.target)}`;
+          case "damage":
+            return `1 damage to ${M(ev.target)}`;
           case "move":
             return handMove(ev);
           case "look":

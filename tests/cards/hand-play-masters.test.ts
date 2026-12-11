@@ -169,8 +169,8 @@ describe("the reader deals a master that stays in play by its outside", () => {
     expect(refused(card("Faerie Wards"))).toMatch(/unlocks a minion by itself/);
     // Another Methuselah's phase, where its player is asked nothing.
     expect(refused(card("Arika (G2)"))).toMatch(/another Methuselah's unlock/);
-    // "Inflict 1 environmental damage".
-    expect(refused(card("The Crocodile Temple"))).toMatch(/damage outside a strike/);
+    // "Inflict 1 environmental damage" is dealt since 0.12.93 (§12.2).
+    expect(refused(card("The Crocodile Temple"))).not.toMatch(/damage/);
   });
 });
 

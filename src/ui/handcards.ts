@@ -12,6 +12,7 @@
 import type {
   VampireTitle,
   HandCardDef,
+  HandDamage,
   HandVampireDef,
   HandCombatWindow,
   HandLimit,
@@ -468,15 +469,8 @@ const NO_TOOL: ReadonlyArray<[RegExp, string]> = [
     /\breturn it to its owner's hand\b|\btake it back in(?:to)? your hand\b/i,
     "no move tool reaches the card an action was announced with",
   ],
-  // Found by step 6 (0.12.55): damage is not a window tool (§9.5 fault 3:
-  // a strike's damage enters only through `pushPendingDamage`), so a card
-  // that inflicts it outside a strike was dealt with an effect nothing
-  // applies — 9 library cards and 13 vampires until then.
-  [
-    // "Takes one point of aggravated damage" too (0.12.58, Sunrise Service).
-    /\b(?:inflicts?|takes?|deals?) (?:\d+|X|an?|one|two|three)R? (?:points? of )?(?:additional |unpreventable |aggravated |non-aggravated |environmental )*damage\b/i,
-    "damage outside a strike has no tool yet",
-  ],
+  // Damage outside a strike is read by `readDamage` after this list
+  // (§12.2, 0.12.93), so a card refused here keeps its reason.
   // Found by step 6's masters (0.12.56), in all three readers:
   // - A printed action of a kind ("as a +1 stealth political action"): the
   //   action readers match only a plain one, so the action was never
@@ -511,6 +505,98 @@ const NO_TOOL: ReadonlyArray<[RegExp, string]> = [
   // conviction cards (Din of the Damned) is not barred by it.
   [/\bburn (?:a|\d+) conviction\b/i, "imbued cards are out of scope"],
 ];
+
+/** Damage outside a strike (docs/hand-play-design.md §12.2). Found by step
+ *  6 (0.12.55), refused until 0.12.93; "takes one point of aggravated
+ *  damage" too (0.12.58, Sunrise Service). Group 1 the verb, 2 the amount,
+ *  3 "R" (ranged), 4 the words before "damage". */
+const DAMAGE =
+  /\b(inflicts?|takes?|deals?) (\d+|X|an?|one|two|three)(R?) (?:points? of )?((?:additional |unpreventable |aggravated |non-aggravated |environmental )*)damage\b/gi;
+const DAMAGE_WORDS: Readonly<Record<string, number>> = { a: 1, an: 1, one: 1, two: 2, three: 3 };
+/** A sentence about a combat: damage there that isn't a strike enters
+ *  only through `pushPendingDamage` (§9.5 fault 3), not a hand tool. */
+const DAMAGE_IN_COMBAT = /\b(?:combat|strikes?|rounds?|range)\b/i;
+/** Razor Bat's sentence, exactly: the built `combatRoundDamage`, which
+ *  lands at long and close range in each round's normal strike resolution
+ *  (§12.2 shape 2). */
+const ROUND_DAMAGE =
+  /^When the [\w-]+ with this retainer is in combat, the opposing minion takes (\d+)R damage during the initial strike resolution phase of each round, at long or close range\.$/;
+/** No one inflicts it: an imperative ("Inflict 1 damage", "…and inflict"),
+ *  "to inflict", or "an action that inflicts". Then it is environmental
+ *  (p. 31). */
+const DAMAGE_NO_SUBJECT = /(?:^|[,;:Ⓓ]|\b(?:and|or|to|then|that|which|As above))$/i;
+/** A card in play is what inflicts it. */
+const DAMAGE_CARD_SUBJECT = /\b(?:weapon|card|equipment|retainer|location|event|power)$/i;
+
+interface DamageRead {
+  damage?: HandDamage;
+  round?: { amount: number; ranged: boolean };
+  refused?: string;
+}
+
+/**
+ * The damage a text prints outside a strike, for the `damage` tool
+ * (§12.2): its amount, whether it is aggravated, and whether "this minion
+ * inflicts" it (`byMinionOk` where the window knows that minion). Refused,
+ * with the sentence: damage in a combat (except Razor Bat's sentence where
+ * `roundOk`), an amount the card doesn't fix, damage a card in play
+ * inflicts, and damage printed in more than one way.
+ */
+function readDamage(text: string, opts: { byMinionOk: boolean; roundOk?: boolean; inCombat?: boolean }): DamageRead {
+  const found: HandDamage[] = [];
+  let round: DamageRead["round"];
+  for (const raw of text.split(/(?<=\.)\s+|\n/)) {
+    const s = raw.trim();
+    if (s === "") continue;
+    const r = opts.roundOk ? ROUND_DAMAGE.exec(s) : null;
+    if (r) {
+      round = { amount: Number(r[1]), ranged: true };
+      continue;
+    }
+    for (const m of s.matchAll(DAMAGE)) {
+      if (opts.inCombat || DAMAGE_IN_COMBAT.test(s) || m[3] === "R" || /additional/i.test(m[4]!)) {
+        return { refused: `damage in a combat outside a strike has no tool yet: "${s}"` };
+      }
+      const word = m[2]!.toLowerCase();
+      if (word === "x") return { refused: `an amount of damage the card doesn't fix can't be dealt by hand: "${s}"` };
+      const amount = DAMAGE_WORDS[word] ?? Number(word);
+      const aggravated = /(?:^|\s)aggravated/i.test(m[4]!);
+      let byMinion = false;
+      if (!/^takes?$/i.test(m[1]!)) {
+        let before = s.slice(0, m.index).trim();
+        for (let p = before; ; p = before) {
+          before = before.replace(/\s*\b(?:can|may|also|then|will|must)$/i, "").trim();
+          if (before === p) break;
+        }
+        if (DAMAGE_CARD_SUBJECT.test(before)) {
+          return { refused: `damage a card in play inflicts can't be dealt by hand yet: "${s}"` };
+        }
+        if (!DAMAGE_NO_SUBJECT.test(before)) byMinion = true;
+      }
+      if (byMinion && !opts.byMinionOk) {
+        return { refused: `damage a minion inflicts can't be dealt by hand from this card yet: "${s}"` };
+      }
+      found.push({ amount, ...(aggravated ? { aggravated: true as const } : {}), ...(byMinion ? { byMinion: true as const } : {}) });
+    }
+  }
+  const first = found[0];
+  if (first && found.some((d) => d.amount !== first.amount || d.aggravated !== first.aggravated || d.byMinion !== first.byMinion)) {
+    return { refused: "it prints damage in more than one way, which the damage tool can't bound yet" };
+  }
+  return { ...(first ? { damage: first } : {}), ...(round ? { round } : {}) };
+}
+
+/** A line's damage with what it repeats, or the card's with a line's:
+ *  either alone, or both when they agree. */
+function mergeDamage(read: DamageRead, other: HandDamage | undefined): DamageRead {
+  if (read.refused !== undefined || !other) return read;
+  const d = read.damage;
+  if (!d) return { ...read, damage: other };
+  if (d.amount !== other.amount || d.aggravated !== other.aggravated || d.byMinion !== other.byMinion) {
+    return { refused: "it prints damage in more than one way, which the damage tool can't bound yet" };
+  }
+  return read;
+}
 
 /** Taken out of the text before `LOOSENING` reads it (see there). */
 const NOT_LOOSENING: readonly RegExp[] = [
@@ -1190,6 +1276,10 @@ export function handVampireDef(card: CatalogCard): HandVampireVerdict {
     const hit = re.exec(effects);
     if (hit) return { refused: `${why}: "${hit[0].trim()}"` };
   }
+  // Damage it prints outside a strike (§12.2): "he can inflict" is the
+  // vampire's own, its source in the window of its ability or action.
+  const dr = readDamage(effects, { byMinionOk: true });
+  if (dr.refused !== undefined) return { refused: dr.refused };
 
   return {
     def: {
@@ -1216,6 +1306,7 @@ export function handVampireDef(card: CatalogCard): HandVampireVerdict {
       ...(ability !== "" ? { ability } : {}),
       ...(action ? { action } : {}),
       ...(handSize ? { handSize } : {}),
+      ...(dr.damage ? { damage: dr.damage } : {}),
       text: card.text,
       ...(card.image ? { image: card.image } : {}),
     },
@@ -1421,6 +1512,7 @@ function readPermanent(card: CatalogCard, reqs: HandRequirements): HandVerdict {
       ...(ability !== "" ? { ability } : {}),
       ...(action ? { action } : {}),
       ...(exclusive ? { exclusive } : {}),
+      ...scanned.extra,
       text,
       ...(card.image ? { image: card.image } : {}),
     },
@@ -1494,7 +1586,9 @@ function scanAbility(
   ability: string,
   weapon: boolean,
   actions: boolean,
-): { action?: HandCardDef["action"] } | { refused: string } {
+):
+  | { action?: HandCardDef["action"]; extra: Pick<HandCardDef, "damage" | "combatRoundDamage"> }
+  | { refused: string } {
   // The weapon's strike: one the strike tool shapes, or refused.
   for (const s of sentencesOf(ability)) {
     if (!WEAPON_STRIKE_SENTENCE.test(s)) continue;
@@ -1549,7 +1643,18 @@ function scanAbility(
     const hit = re.exec(effects);
     if (hit) return { refused: `${why}: "${hit[0].trim()}"` };
   }
-  return action ? { action } : {};
+  // Damage it prints outside a strike (§12.2): no single minion uses a
+  // card in play, so damage "this minion inflicts" is refused here.
+  // Each round's damage is the built static on a minion's retainer or
+  // equipment only: the engine reads it off the combatant's cards.
+  const onMinion = card.types.length === 1 && (card.types[0] === "Retainer" || card.types[0] === "Equipment");
+  const dr = readDamage(effects, { byMinionOk: false, roundOk: onMinion });
+  if (dr.refused !== undefined) return { refused: dr.refused };
+  const extra = {
+    ...(dr.damage ? { damage: dr.damage } : {}),
+    ...(dr.round ? { combatRoundDamage: dr.round } : {}),
+  };
+  return action ? { action, extra } : { extra };
 }
 
 /** A master's kinds that stay in play and how each is read (step 6,
@@ -1665,6 +1770,7 @@ function readMaster(card: CatalogCard, reqs: HandRequirements, kinds: string[]):
       ...(action ? { action } : {}),
       ...(read.exclusive ? { exclusive: read.exclusive } : {}),
       staysInPlay: { tags, ...(attach ? { attach } : {}) },
+      ...scanned.extra,
       text,
       ...(card.image ? { image: card.image } : {}),
     },
@@ -1737,6 +1843,7 @@ function readEvent(card: CatalogCard): HandVerdict {
       requiresTitled: false,
       ...(ability !== "" ? { ability } : {}),
       staysInPlay: { tags },
+      ...scanned.extra,
       text: card.text,
       ...(card.image ? { image: card.image } : {}),
     },
@@ -1915,6 +2022,7 @@ function readSelfPlacing(card: CatalogCard, reqs: HandRequirements): HandVerdict
         ...(place.counters !== undefined ? { counters: place.counters } : {}),
         ...(place.locked ? { locked: true as const } : {}),
       },
+      ...scanned.extra,
       text,
       ...(card.image ? { image: card.image } : {}),
     },
@@ -2130,6 +2238,7 @@ function readPoliticalPlacing(card: CatalogCard, reqs: HandRequirements): HandVe
         ...(clanRider !== undefined ? { clanRider } : {}),
         ...(burnable ? { burnable } : {}),
       },
+      ...scanned.extra,
       text: card.text,
       ...(card.image ? { image: card.image } : {}),
     },
@@ -2330,6 +2439,7 @@ function readModifierPlacing(card: CatalogCard, type: "Action Modifier" | "React
       ...(action ? { action } : {}),
       ...(ex.exclusive !== undefined ? { exclusive: ex.exclusive } : {}),
       staysInPlay: { tags: [], onActor: true },
+      ...scanned.extra,
       text: card.text,
     },
   };
@@ -2597,10 +2707,21 @@ export function handCardDef(card: CatalogCard): HandVerdict {
   const lockedOkModes = new Set<number>();
   /** The rush clauses `readRush` read, taken out before `NO_TOOL`. */
   const rushSpans: string[] = [];
+  // Damage outside a strike (§12.2): "this minion inflicts" only where the
+  // window knows the minion that played the card; none on a combat card.
+  // A refusal waits until `NO_TOOL` has run, so its reasons come first.
+  const damageOpts = {
+    byMinionOk: types.every((ty) => ty === "Action" || ty === "Action Modifier" || ty === "Reaction"),
+    inCombat: types.includes("Combat"),
+  };
+  let damageRefused: string | undefined;
+  /** The lines that aren't a mode, read for damage every mode deals. */
+  const cardLines: string[] = [];
   for (const line of text.split("\n")) {
     const m = ICONS.exec(line);
     if (!m) {
       looseningText.push(line.replace(TIMING_SENTENCE, " "));
+      cardLines.push(line.replace(TIMING_SENTENCE, " "));
       continue;
     }
     const codes = [...m[1]!.matchAll(/\[([a-zA-Z]{3})\]/g)].map((x) => x[1]!);
@@ -2687,6 +2808,10 @@ export function handCardDef(card: CatalogCard): HandVerdict {
       }
     }
     looseningText.push(rush ? "" : body);
+    // The line's damage, and what it repeats ("As above, and inflict 1
+    // damage on that minion" adds to a line that dealt none).
+    const lineDamage = mergeDamage(readDamage(rush ? "" : body, damageOpts), repeats?.damage);
+    if (lineDamage.refused !== undefined) damageRefused ??= lineDamage.refused;
     // Starting stealth (p. 24; owner answer 2): the line's own, else what
     // it repeats, else the card's.
     const inherited = repeats ? (repeats.stealth ?? 0) : (cardStealth ?? 0);
@@ -2718,6 +2843,7 @@ export function handCardDef(card: CatalogCard): HandVerdict {
       ...(bleed && bleedAt ? { bleedAt } : {}),
       ...(ownRole ? { role: ownRole } : {}),
       ...(restrictions.length > 0 ? { restrictions } : {}),
+      ...(lineDamage.damage ? { damage: lineDamage.damage } : {}),
     });
   }
   if (modes.length === 0) {
@@ -2784,6 +2910,19 @@ export function handCardDef(card: CatalogCard): HandVerdict {
       return { refused: "its restriction on an opponent names no chosen vampire" };
     }
   }
+  // Damage on a line that isn't a mode is dealt by every mode (§12.2).
+  const cardDamage = readDamage(cardLines.join("\n"), damageOpts);
+  if (cardDamage.refused !== undefined) damageRefused ??= cardDamage.refused;
+  else if (cardDamage.damage) {
+    for (let i = 0; i < modes.length; i++) {
+      const merged = mergeDamage(cardDamage, modes[i]!.damage);
+      if (merged.refused !== undefined) {
+        damageRefused ??= merged.refused;
+        break;
+      }
+      modes[i] = { ...modes[i]!, ...(merged.damage ? { damage: merged.damage } : {}) };
+    }
+  }
   // Loosening clauses, and restrictions on an opponent no bar enforces
   // (owner answer 5): refused, with the sentence.
   let scan = looseningText.join("\n");
@@ -2808,6 +2947,7 @@ export function handCardDef(card: CatalogCard): HandVerdict {
     const hit = re.exec(effects);
     if (hit) return { refused: `${why}: "${hit[0].trim()}"` };
   }
+  if (damageRefused !== undefined) return { refused: damageRefused };
   // A limit on the card's own plays is ENFORCED (owner answer 7, §9.5).
   const limits = readLimits(card.name, text);
   if ("refused" in limits) return { refused: limits.refused };

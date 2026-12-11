@@ -434,6 +434,8 @@ function toolFollowedBy(used: Extract<GameEvent, { type: "HandToolUsed" }>, rest
       return later((e) => e.type === "PermanentBurned" && e.cardId === used.target);
     case "life":
       return next.type === "RetainerLifeBurned" && next.cardId === used.target && next.amount === 1;
+    case "damage":
+      return next.type === "DamageInflicted" && next.minion === used.target && next.amount === 1;
     case "look":
     case "show":
       return next.type === "CardsRevealed";

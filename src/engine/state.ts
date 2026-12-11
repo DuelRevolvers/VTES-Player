@@ -4992,7 +4992,23 @@ export type HandTool =
   // the vampire and `latch` the window it was used in, so it is offered
   // at most once there (docs/hand-play-design.md §2, the Shilmulo Tarot
   // bug).
-  | "use";
+  | "use"
+  // §12.2 (0.12.93): one point of the damage its card prints, outside
+  // combat, through `ops.applyDamageOutsideCombat` (`HandDamage`).
+  | "damage";
+
+/**
+ * The damage a hand card or vampire prints outside a strike
+ * (docs/hand-play-design.md §12.2): the most the `damage` tool deals to any
+ * one minion in its window, whether it is aggravated, and whether "this
+ * minion inflicts" it (then its source is the card's minion; otherwise it
+ * is environmental, p. 31).
+ */
+export interface HandDamage {
+  amount: number;
+  aggravated?: true;
+  byMinion?: true;
+}
 
 /**
  * The printed data of a vampire dealt on an Any card table though the
@@ -5068,6 +5084,8 @@ export interface HandVampireDef {
   /** "While she is ready, you get +1 hand size": ENFORCED through the
    *  conditional static a built crypt card uses (owner answer 5). */
   handSize?: { amount: number; whileReady: boolean };
+  /** The damage its ability prints outside a strike (§12.2). */
+  damage?: HandDamage;
   text: string;
   image?: string;
 }
@@ -5323,6 +5341,8 @@ export interface HandCardDef {
     combat?: { window: HandCombatWindow; strike?: true };
     /** An Action line that is "Ⓓ Enter combat with …": a rush (step 4). */
     rush?: HandRush;
+    /** The damage the line prints outside a strike (§12.2). */
+    damage?: HandDamage;
   }>;
   /** "A vampire can play only one X each round / combat" (p. 32), per
    *  vampire, by the built `combatLimit` (step 4). */
@@ -5373,6 +5393,14 @@ export interface HandCardDef {
    *  timing limit on the card's own ability, so `hand:use` isn't offered
    *  while an action is under way (docs/hand-play-design.md §12.7). */
   useNotDuringAction?: true;
+  /** The damage it prints outside a strike, which the `damage` tool deals
+   *  (docs/hand-play-design.md §12.2). */
+  damage?: HandDamage;
+  /** "When the … with this retainer is in combat, the opposing minion
+   *  takes 1R damage during the initial strike resolution phase of each
+   *  round, at long or close range" (Razor Bat): the built retainers'
+   *  `combatRoundDamage` static (§12.2 shape 2). */
+  combatRoundDamage?: { amount: number; ranged: boolean };
   /** Step 6: the action it grants the minion carrying it ("may … as a +1
    *  stealth Ⓓ action"), played as a hand vampire's printed action is. */
   action?: HandVampireDef["action"];

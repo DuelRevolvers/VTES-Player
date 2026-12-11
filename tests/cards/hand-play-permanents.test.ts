@@ -145,7 +145,7 @@ describe("the reader deals an equipment card or retainer by its outside", () => 
     ["Masquer", "life differs by version"],
     ["Garrote", "replacement"],
     ["Karavalanisha Vrana", "what a card costs"],
-    ["Duma Rafiki", "damage outside a strike"],
+    ["Duma Rafiki", "damage in a combat outside a strike"],
     ["Infernal Familiar", "loosens a rule"],
     ["Writ of Acceptance", "sect changes"],
     ["Rowan Ring", "weapon strike no strike tool shapes"],
@@ -155,11 +155,13 @@ describe("the reader deals an equipment card or retainer by its outside", () => 
     expect("refused" in v && v.refused).toContain(why);
   });
 
-  it("NEGATIVE: damage outside a strike is refused on a one-shot card and a vampire too", () => {
+  it("damage outside a strike is dealt on a one-shot card and a vampire too since 0.12.93 (§12.2)", () => {
     const lib = handCardDef(card("Shattering"));
-    expect("refused" in lib && lib.refused).toContain("damage outside a strike");
+    if ("refused" in lib) throw new Error(lib.refused);
+    expect(lib.def.modes.map((m) => m.damage)).toEqual([undefined, undefined, { amount: 2 }]);
     const vamp = handVampireDef(card("Nostoket (G4)"));
-    expect("refused" in vamp && vamp.refused).toContain("damage outside a strike");
+    if ("refused" in vamp) throw new Error(vamp.refused);
+    expect(vamp.def.damage).toEqual({ amount: 2, byMinion: true });
   });
 });
 

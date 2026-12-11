@@ -146,7 +146,8 @@ describe("the reader deals an action card that puts itself in play by its outsid
     ["Pulse of the Canaille", /^an effect that outlasts its window/],
     ["Masai Blood Milk", /^an effect that lasts the rest of the game/],
     ["Anima Gathering", /^the engine unlocks a minion by itself.*"unlock this minion as normal"/],
-    ["Sunrise Service", /^damage outside a strike .*"takes one point of aggravated damage"/],
+    // Its damage is read since 0.12.93 (§12.2); "unblockable" still refuses it.
+    ["Sunrise Service", /^an unblockable action is one the engine would have to apply by itself/],
     ["Renewed Vigor", /^no tool takes a vampire out of torpor/],
     ["Despiral", /^a cost of X can't be paid by hand/],
   ])("NEGATIVE: %s is refused with its sentence", (name, why) => {

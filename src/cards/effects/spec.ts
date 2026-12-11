@@ -4,7 +4,7 @@
  * data; compileSpec() turns it into the engine's CardHandler.
  */
 
-import type { ActionKind, DelayedDrawCondition, ConditionalStatic, DisciplineLevel, OutcomeCondition, PermanentAura, PermanentCostSource, PermanentCounterSink, PermanentStatics, PlayCostCardType, PlayCostMod, Sect, VampireTitle } from "../../engine/index.ts";
+import type { ActionKind, DelayedDrawCondition, HandDamage,ConditionalStatic, DisciplineLevel, OutcomeCondition, PermanentAura, PermanentCostSource, PermanentCounterSink, PermanentStatics, PlayCostCardType, PlayCostMod, Sect, VampireTitle } from "../../engine/index.ts";
 
 /**
  * Which cards in hand a `playFromHand` effect may bring into play, and on
@@ -2339,7 +2339,9 @@ export type EffectPrimitive =
    * in another card's as-played window (p. 7), and the window's cancel
    * tool reaches that card (§9.4 gap 4).
    */
-  | { kind: "handWindow"; beforeBurn?: true; polling?: true; asPlayed?: true }
+  /** `damage`: the damage the line prints outside a strike, which the
+   *  window's damage tool deals (docs/hand-play-design.md §12.2). */
+  | { kind: "handWindow"; beforeBurn?: true; polling?: true; asPlayed?: true; damage?: HandDamage }
   /** A COMBAT card played by hand (docs/hand-play-design.md §9.5 step 4):
    *  played in `window`, as `combatWindowFor` reads it, where its player's
    *  hand window opens with the combat tools. `strike`: the line is the

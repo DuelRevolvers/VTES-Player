@@ -749,6 +749,13 @@ export interface EngineOps {
    *  a card answering a pay-to-opt-out question lands it the same way the
    *  engine would have (docs/ledger-closeout.md §10). */
   applyEnvironmentalDamage(minion: MinionId, amount: number, aggravated: boolean): void;
+  /** Damage outside combat that is not a strike (p. 31), from `source`
+   *  ("this minion inflicts …") or none (environmental). No built card
+   *  prevents damage outside combat, so preventable and unpreventable
+   *  damage land alike (owner, docs/hand-play-design.md §12.10 answer 2;
+   *  guarded by tests/cards/hand-play-damage.test.ts).
+   *  `applyEnvironmentalDamage` is its `source: null` case. */
+  applyDamageOutsideCombat(minion: MinionId, amount: number, aggravated: boolean, source: MinionId | null): void;
   /** "Continue the action as if unblocked" (Go-getter superior) — flags
    *  the action frame; the engine runs its success effects (and not its
    *  tail) when the after-resolution window closes.

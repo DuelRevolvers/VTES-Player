@@ -9309,9 +9309,15 @@ export class VtesEngine implements EngineOps {
    *  damage behind a question (Rutor's Hand superior) lands it exactly the
    *  way the engine's own loop would. */
   applyEnvironmentalDamage(minion: MinionId, amount: number, aggravated: boolean): void {
+    this.applyDamageOutsideCombat(minion, amount, aggravated, null);
+  }
+
+  /** Damage outside combat that is not a strike, from a minion ("this
+   *  minion inflicts …") or none. docs/hand-play-design.md §12.2 */
+  applyDamageOutsideCombat(minion: MinionId, amount: number, aggravated: boolean, source: MinionId | null): void {
     if (!findMinion(this.state, minion)) return;
-    this.emit({ type: "DamageInflicted", minion, amount, source: null, aggravated });
-    this.applyResolvedDamage({ minion, amount, source: null, aggravated });
+    this.emit({ type: "DamageInflicted", minion, amount, source, aggravated });
+    this.applyResolvedDamage({ minion, amount, source, aggravated });
   }
 
   setCombatStrength(play: CardPlayFrame, value: number): void {

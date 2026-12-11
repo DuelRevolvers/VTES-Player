@@ -19,6 +19,7 @@ import type {
   DisciplineLevel,
   EngineOps,
   GameState,
+  HandDamage,
   HandlerRegistry,
   LegalOption,
   MinionId,
@@ -177,8 +178,17 @@ export function raiseHandWindow(
      *  strike being shaped, and what Done needs to rebuild the play. Plain
      *  strings, carried from one raise of the window to the next. */
     combat?: Record<string, string>;
+    /** The minion that played the card or used the ability, the source of
+     *  damage "this minion inflicts" (§12.2). */
+    actor?: MinionId | null;
+    /** The damage tool's tally in this window, "<minion>:<n>,…" (§12.2). */
+    dealt?: string;
+    /** The damage the card prints outside a strike: what the damage tool
+     *  may deal (§12.2). */
+    damage?: HandDamage;
   },
 ): void {
+  const d = args.damage;
   ops.raiseChoice({
     seat: args.seat,
     cardName: args.cardName,
@@ -187,6 +197,15 @@ export function raiseHandWindow(
     params: {
       card: args.cardName,
       ...(args.actionId ? { actionId: args.actionId } : {}),
+      ...(args.actor ? { actor: args.actor } : {}),
+      ...(args.dealt ? { dealt: args.dealt } : {}),
+      ...(d
+        ? {
+            damage: String(d.amount),
+            ...(d.aggravated ? { damageAgg: "1" } : {}),
+            ...(d.byMinion ? { damageBy: "1" } : {}),
+          }
+        : {}),
       ...(args.beforeBurn ? { beforeBurn: "1" } : {}),
       ...(args.voter ? { voter: args.voter } : {}),
       ...(args.pending ? { pending: args.pending } : {}),
@@ -3568,6 +3587,8 @@ function compileActionCard(spec: CardSpec): CardHandler {
               cardName: spec.name,
               cardId: af.card.instance.id,
               actionId: af.actionId,
+              actor: af.acting,
+              ...(e.damage ? { damage: e.damage } : {}),
             });
             break;
           }
@@ -3586,13 +3607,16 @@ function compileActionCard(spec: CardSpec): CardHandler {
           beforeActionSuccess(af: ActionFrame, ops: EngineOps): void {
             if (!af.card) return;
             const mode = modeOf(spec, af.card.mode, af.card.params["variant"]);
-            if (!mode.effects.some((e) => e.kind === "handWindow" && e.beforeBurn)) return;
+            const w = mode.effects.find((e) => e.kind === "handWindow" && e.beforeBurn);
+            if (w?.kind !== "handWindow") return;
             raiseHandWindow(ops, {
               seat: af.actingSeat,
               cardName: spec.name,
               cardId: af.card.instance.id,
               actionId: af.actionId,
               beforeBurn: true,
+              actor: af.acting,
+              ...(w.damage ? { damage: w.damage } : {}),
             });
           },
         }
@@ -7103,6 +7127,8 @@ function compileModifierOrReaction(spec: CardSpec): CardHandler {
               cardId: play.card.id,
               actionId: af.actionId,
               ...(pending !== undefined ? { pending } : {}),
+              actor: play.minion,
+              ...(e.damage ? { damage: e.damage } : {}),
             });
             break;
           }
@@ -8706,7 +8732,13 @@ function compileMasterCard(spec: CardSpec): CardHandler {
           case "handWindow":
             // A master played by hand: its effect is due as it resolves,
             // and only its player applies it (docs/hand-play-design.md §2).
-            raiseHandWindow(ops, { seat: play.seat, cardName: spec.name, cardId: play.card.id });
+            raiseHandWindow(ops, {
+              seat: play.seat,
+              cardName: spec.name,
+              cardId: play.card.id,
+              actor: play.minion,
+              ...(e.damage ? { damage: e.damage } : {}),
+            });
             break;
           case "lockMinion": {
             const t = play.params["target"];
@@ -11722,6 +11754,7 @@ function compilePoliticalAction(spec: CardSpec): CardHandler {
             seat: frame.caller,
             cardName: spec.name,
             cardId: frame.cardInstanceId ?? "",
+            ...(primitive.damage ? { damage: primitive.damage } : {}),
           });
           break;
         case "refBurnPerMinion": {
