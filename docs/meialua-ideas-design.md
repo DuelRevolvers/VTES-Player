@@ -92,7 +92,7 @@ then the rest. Each phase is a set of builds, one version each.
 | 4. Explain the rules | 4.6 Why a card can't be played; 8.1 Rulings panel; 8.2 Judge tab | 4.6 changes the engine, as 2.2 does. The judge tab needs the other two. |
 | 5. Multiplayer | 6.1 Dropped seats; 5.2 Nudge; 6.3 Ping a card; 6.4 Card links in chat | Each adds a message between host and peer. |
 | 6. End of game | 9.1 Stats; 9.2 End screen and share image; 9.3 Copy a deck after the game | The stats feed the end screen. |
-| 7. Learning | 8.4 Phase tips; 7.3 Hint button; 8.3 Tutorial; 8.5 Report a problem | The tutorial uses the tips and the step tracker. |
+| 7. Learning | 8.4 Phase tips; 7.3 Hint button; 8.3 Tutorial; 8.5 Report a problem; then 9.4.7 Concession | The tutorial uses the tips and the step tracker. The owner queued concession after 8.5 on December 11, 2026. |
 | 8. Polish | 11 Sound | Feel, not function. |
 | On request | 4.7 **Wait** button; 7.1 Bot explanations; 4.4 Standing auto-pass switches; 4.5 Hand copies together; 10.1 Import fixer; 10.3 Crypt makeup | Useful, but nobody has asked for them. |
 | Allowed, not scheduled | 4.8 Skipping empty phases; 9.4 Tournament options | The owner allowed both on December 4, 2026. 9.4 starts by reading the VEKN tournament rules. |
@@ -2465,10 +2465,15 @@ the game ended that way.
 
 #### 9.4.7 Left out
 
-- **Concession (3.5).** It needs all but one player to agree, and a draw
-  covers the same ground.
+- **Concession (3.5).** It needs all but one player to agree. **Queued**
+  (owner, December 11, 2026) after 8.5: a draw splits the result, but a
+  concession gives the win to one player, so a draw does not cover it.
+  It can reuse the draw's agreement step. Bots refuse it, as they refuse
+  a draw. Present a design for review before building.
 - **Seating rules (3.1.2).** The deal already seats players at random.
 - **Final-round rules (3.1.3, 3.7.5).** A single game has no rounds.
+  **Kept on record** (owner, December 11, 2026): revisit them if the
+  platform gains a multi-round tournament mode.
 
 #### 9.4.8 As built (0.12.77)
 
