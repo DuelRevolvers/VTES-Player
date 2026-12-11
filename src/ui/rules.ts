@@ -560,6 +560,12 @@ export const RULE_SECTIONS: RuleSection[] = [
         file holds the whole game, including every player's hand and deck,
         and <b>Load</b> opens it at the moment you made it. If you joined
         someone else's game, it holds only what your seat can see.</li>
+        <li><b>Open a report…</b>, on the main menu under your saved games,
+        shows a report without playing it: every card is face up, and
+        <b>Back</b>, <b>Forward</b>, <b>Start</b> and <b>End</b> step
+        through the game one decision at a time. Nobody can choose and no
+        bot plays. A report from someone who joined a game shows only what
+        their seat could see, and can't be stepped through.</li>
         <li><b>In a game with other players</b>, Undo, Undo action and
         Restart ask the table first. Each player sees the request, with the
         log lines it would undo marked, and can accept or refuse. One

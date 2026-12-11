@@ -565,6 +565,15 @@ button.opt.declareBlock.wouldfail { border-color: var(--line); color: var(--dim)
 .phasetip.watch { background: rgba(200, 60, 60, .12); border-bottom-color: rgba(200, 60, 60, .35); }
 .phasetip .tipmark { font-size: 11px; font-weight: 700; text-transform: uppercase;
   letter-spacing: .04em; opacity: .7; margin-right: 4px; }
+/* The report viewer's bar (meialua-ideas §8.5). */
+.replaybar { padding: 6px 12px; font-size: 13px; background: rgba(120, 160, 220, .08);
+  border-bottom: 1px solid rgba(120, 160, 220, .25); display: flex; flex-direction: column; gap: 4px; }
+.replaybar .rv-row { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.replaybar .rv-count { font-weight: 700; min-width: 140px; text-align: center; }
+.replaybar .rv-next { margin-left: 8px; }
+.replaybar .rv-note { color: #f0b070; }
+.replaybar .rv-note.dim { color: inherit; }
+.replaybar .rv-hand.on { outline: 2px solid rgba(120, 160, 220, .8); }
 /* The Hint button and panel (meialua-ideas §7.3). */
 .hintbtn { margin-left: auto; font-size: 12px; padding: 2px 8px; }
 .hintpanel { margin: 4px 0; padding: 6px 10px; border: 1px solid rgba(240, 213, 138, .35);

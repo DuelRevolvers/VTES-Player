@@ -92,7 +92,7 @@ then the rest. Each phase is a set of builds, one version each.
 | 4. Explain the rules | 4.6 Why a card can't be played; 8.1 Rulings panel; 8.2 Judge tab | 4.6 changes the engine, as 2.2 does. The judge tab needs the other two. |
 | 5. Multiplayer | 6.1 Dropped seats; 5.2 Nudge; 6.3 Ping a card; 6.4 Card links in chat | Each adds a message between host and peer. |
 | 6. End of game | 9.1 Stats; 9.2 End screen and share image; 9.3 Copy a deck after the game | The stats feed the end screen. |
-| 7. Learning | 8.4 Phase tips; 7.3 Hint button; 8.3 Tutorial; 8.5 Report a problem; then 8.5's report viewer and 9.4.7 Concession | The tutorial uses the tips and the step tracker. The owner queued concession after 8.5 on December 11, 2026, and split the report viewer from the report the same day. |
+| 7. Learning | 8.4 Phase tips; 7.3 Hint button; 8.3 Tutorial; 8.5 Report a problem and its viewer (0.12.83); then 9.4.7 Concession | The tutorial uses the tips and the step tracker. The owner queued concession after 8.5 on December 11, 2026, and split the report viewer from the report the same day. |
 | 8. Polish | 11 Sound | Feel, not function. |
 | On request | 4.7 **Wait** button; 7.1 Bot explanations; 4.4 Standing auto-pass switches; 4.5 Hand copies together; 10.1 Import fixer; 10.3 Crypt makeup | Useful, but nobody has asked for them. |
 | Allowed, not scheduled | 4.8 Skipping empty phases; 9.4 Tournament options | The owner allowed both on December 4, 2026. 9.4 starts by reading the VEKN tournament rules. |
@@ -2228,10 +2228,38 @@ into its own release.
   same position; a guest's holds no command log, no RNG, no saved game and
   no card another seat keeps hidden; a broken report is refused.
 
-**Still to build:** the read-only viewer, with **Back**, **Forward**,
-**Start** and **End**, a "decision N of M" counter and every card face
-up. Until then, a host's report opens through **Load**, and **Undo** steps
-back through it.
+**The viewer: built (0.12.83).** The owner approved the plan on December
+11, 2026, with three defaults: hands, uncontrolled vampires and
+face-down cards in play open, while libraries and crypts stay as counts;
+one step is one command, passes included; and a plain saved game opens
+too.
+
+- **Open a report…** sits beside **Load from file…** on the main menu.
+  `openedReportFrom` (`report.ts`) sorts the file: a host's report or a
+  saved game is a game to step through, a guest's report is a still
+  picture, and anything else is refused with a reason.
+- **`ReplayTransport`** (`replay.ts`) is a read-only `GameTransport`:
+  `decision()` is always null, `choose()` refuses, `history` is null and
+  no agent is attached, so nobody chooses and no bot acts. `view()` is the
+  whole state, unredacted.
+- **Stepping is Undo's replay.** The opening pass replays the log once,
+  keeps a copy of the state every 50 decisions and opens at End. Forward
+  applies one command; Back and the jumps replay from the nearest copy.
+  The engine keeps nothing outside `GameState` between decisions, so this
+  is exact; the tests pin it against a straight replay.
+- **A command that won't replay** stops the viewer at the decision before
+  it, and the bar says which one failed and why. A report from another
+  platform version gets a warning that the replay may not match.
+- **The bar** (`replayBarMarkup` in `render.ts`) shows what the player
+  wrote, **Start**, **Back**, **Forward** and **End**, "Decision N of M",
+  the next decision as the table offered it, and a button per seat for
+  whose hand is open. Until one is picked, the hand follows the seat that
+  decides next. Report a problem and Leave give way to **Close**.
+- One step forward plays its events; a jump doesn't queue the scenes.
+- **Tests** (`tests/ui/reportviewer.test.ts`): every position matches a
+  replay to that point, across checkpoints; no decision, no choice, no
+  history and no movement on its own; a broken command stops at the right
+  decision; a guest's report doesn't step; the bar's buttons and notes.
 
 ## 9. End of game
 

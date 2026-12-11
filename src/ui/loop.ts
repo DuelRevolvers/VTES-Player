@@ -79,6 +79,9 @@ import type { RewindView } from "./rewindask.ts";
 import { rewindBanner, runRewind } from "./rewindask.ts";
 import type { GameTransport, RewindKind } from "./transport.ts";
 import { LocalTransport } from "./transport.ts";
+import { ReplayTransport } from "./replay.ts";
+import { PLATFORM_VERSION } from "../version.ts";
+import type { ReplayBarView } from "./render.ts";
 import { statsFrom, turnsPlayed } from "./stats.ts";
 import { PlayClock } from "./playclock.ts";
 import type { DrawView } from "./tournament.ts";
@@ -272,6 +275,9 @@ export interface TableIdentity {
   /** Time already played, when this table resumes a saved game. The
    *  table's `PlayClock` starts from it (§9.2). */
   playedMs?: number;
+  /** The report this table is showing (§8.5), with a `ReplayTransport`:
+   *  what the player wrote, and the platform and time that wrote it. */
+  report?: { description: string; platformVersion: string; createdAt: string };
 }
 
 /** The decision on the table, or none. Named because `waitingFor` reads
@@ -799,6 +805,11 @@ export class DebugApp {
     // replays the past.
     this.playback = catchUp(this.playback, state);
     if (!this.settings.showEvents) this.playback.queue = [];
+    // THE REPORT VIEWER (§8.5) plays one step forward as events; a jump
+    // (Back, Start, End) would otherwise queue the whole game's scenes.
+    if (this.transport instanceof ReplayTransport && this.transport.lastMove !== "forward") {
+      this.playback.queue = [];
+    }
     // CARD MOVEMENT (§3.5): where every card was, before the markup that
     // holds them is thrown away. Any slide still running ends here.
     endMotion();
@@ -816,9 +827,12 @@ export class DebugApp {
       this.spreadSeq = seq;
       this.spreadStacks.clear();
     }
+    const replay = this.replayBar(state);
     this.root.innerHTML = render({
       state,
       dp,
+      replay,
+      handSeat: replay?.handSeat ?? null,
       eventFilter: this.eventFilter,
       canUndo: this.transport.history?.canUndo() ?? false,
       canRewind: this.transport.history !== null,
@@ -1502,6 +1516,33 @@ export class DebugApp {
     target.click();
   }
 
+  /**
+   * The report viewer's bar (§8.5), or null on any other table. The hand
+   * shown is the one the viewer picked; until they pick, it follows the
+   * seat that decides next, as a hotseat table's strip follows the turn.
+   */
+  private replayBar(state: GameState): ReplayBarView | null {
+    const t = this.transport;
+    if (!(t instanceof ReplayTransport)) return null;
+    const seats = state.seats.map((s) => s.id);
+    const report = this.table.report;
+    return {
+      position: t.position,
+      total: t.total,
+      still: t.still,
+      next: t.nextMove(),
+      failure: t.failure,
+      description: report?.description ?? "",
+      platformVersion: report?.platformVersion ?? PLATFORM_VERSION,
+      createdAt: report?.createdAt ?? "",
+      seats: t.still ? [] : seats,
+      handSeat: this.viewHand ?? t.nextSeat() ?? this.table.localSeat ?? seats[0] ?? null,
+    };
+  }
+
+  /** The hand the report viewer picked to show, or null to follow the turn. */
+  private viewHand: string | null = null;
+
   private isThinking(): boolean {
     return this.transport instanceof LocalTransport && this.transport.isThinking;
   }
@@ -1973,6 +2014,22 @@ export class DebugApp {
     // Report a problem (§8.5). THE GAME AS IT WAS AT THE CLICK, as with
     // Save: the dialog does not stop the table, so the report is of the
     // moment the player saw the problem, not of when they finished typing.
+    // THE REPORT VIEWER (§8.5). The transport moves and says so; the
+    // table repaints on its notice, as it does for any game.
+    if (this.transport instanceof ReplayTransport) {
+      const rv = this.transport;
+      on("#rv-start", () => rv.start());
+      on("#rv-back", () => rv.back());
+      on("#rv-fwd", () => rv.forward());
+      on("#rv-end", () => rv.end());
+      on("#rv-close", () => this.table.onLeave?.());
+      for (const el of Array.from(this.root.querySelectorAll<HTMLElement>(".rv-hand"))) {
+        el.addEventListener("click", () => {
+          this.viewHand = el.dataset["seat"] ?? null;
+          this.paint();
+        });
+      }
+    }
     on("#report", async () => {
       const state = this.transport.view();
       const save = history ? this.snapshot(history) : null;

@@ -77,6 +77,7 @@ import type { DrawView, TimeLeft } from "./tournament.ts";
 import { clockFace, vpText } from "./tournament.ts";
 import type { HintEntry } from "./hint.ts";
 import type { TutorialView } from "./tutorial.ts";
+import { PLATFORM_VERSION } from "../version.ts";
 
 /**
  * Who is sitting in a seat, for the thumbnail on their mat.
@@ -2968,9 +2969,35 @@ function highlight(body: string, query: string): string {
     .join("");
 }
 
+/** The report viewer's bar (§8.5), from `ReplayTransport` in replay.ts. */
+export interface ReplayBarView {
+  /** Decisions applied, and how many the report holds. */
+  position: number;
+  total: number;
+  /** A guest's report: a still picture, with no step buttons. */
+  still: boolean;
+  /** The next decision in the report, or null at End. */
+  next: { seat: string; label: string } | null;
+  /** The first command that would not replay, or null. */
+  failure: { at: number; reason: string } | null;
+  /** What the player wrote, and the platform and time that wrote it. */
+  description: string;
+  platformVersion: string;
+  createdAt: string;
+  /** The seats whose hand can be opened, and the one that is. */
+  seats: string[];
+  handSeat: string | null;
+}
+
 export interface RenderInput {
   state: GameState;
   dp: DecisionPoint | null;
+  /** The report viewer (§8.5). Present only on a report's table: the
+   *  buttons that act on a game go, and the viewer's bar is drawn. */
+  replay?: ReplayBarView | null;
+  /** Whose hand the strip shows, when that is not `localSeat` — the
+   *  viewer's pick. */
+  handSeat?: string | null;
   /** Substring filter for the event log. */
   eventFilter: string;
   canUndo: boolean;
@@ -3280,6 +3307,56 @@ export function sceneBannerMarkup(scene: Scene, waiting: number): string {
     <button id="pb-continue" title="skip to the end (key C)">Continue</button>`;
 }
 
+/**
+ * THE REPORT VIEWER'S BAR (§8.5): what the player wrote, where the replay
+ * stands, the four step buttons, and whose hand is open. A guest's report
+ * is a still picture, so it gets the words and no buttons.
+ */
+export function replayBarMarkup(v: ReplayBarView): string {
+  const made = v.createdAt.slice(0, 16).replace("T", " ");
+  const words = v.description.trim()
+    ? `<div class="rv-words"><b>What went wrong:</b> ${esc(v.description.trim())}</div>`
+    : `<div class="rv-words dim">The player wrote nothing about the problem.</div>`;
+  const version =
+    v.platformVersion === PLATFORM_VERSION
+      ? ""
+      : `<div class="rv-note">Made with platform v${esc(v.platformVersion)}; this is v${esc(PLATFORM_VERSION)}, so the replay may not match the game as it was played.</div>`;
+  const failed = v.failure
+    ? `<div class="rv-note">The replay stops at decision ${v.total}: decision ${v.failure.at + 1} would not replay (${esc(v.failure.reason)}).</div>`
+    : "";
+  if (v.still) {
+    return `<div class="replaybar" id="replaybar">
+      <div class="rv-head"><b>Report</b> <span class="dim">from a guest's seat, ${esc(made)}</span></div>
+      ${words}${version}
+      <div class="rv-note dim">A guest's report holds only what their seat could see, so it can't be stepped through.</div>
+    </div>`;
+  }
+  const atStart = v.position === 0;
+  const atEnd = v.position >= v.total;
+  const next = v.next
+    ? `<span class="rv-next">Next: <b>${esc(v.next.seat)}</b> — ${esc(v.next.label)}</span>`
+    : `<span class="rv-next dim">This is where the report was made.</span>`;
+  const hands = v.seats
+    .map(
+      (s) =>
+        `<button class="rv-hand ${s === v.handSeat ? "on" : ""}" data-seat="${esc(s)}" title="show ${esc(s)}'s hand">${esc(s)}</button>`,
+    )
+    .join("");
+  return `<div class="replaybar" id="replaybar">
+    <div class="rv-head"><b>Report</b> <span class="dim">${esc(made)}</span></div>
+    ${words}${version}${failed}
+    <div class="rv-row">
+      <button id="rv-start" ${atStart ? "disabled" : ""} title="the deal">⏮ Start</button>
+      <button id="rv-back" ${atStart ? "disabled" : ""} title="one decision back">◀ Back</button>
+      <span class="rv-count">Decision ${v.position} of ${v.total}</span>
+      <button id="rv-fwd" ${atEnd ? "disabled" : ""} title="one decision forward">Forward ▶</button>
+      <button id="rv-end" ${atEnd ? "disabled" : ""} title="where the report was made">End ⏭</button>
+      ${next}
+    </div>
+    <div class="rv-row"><span class="dim">Hand shown:</span> ${hands}</div>
+  </div>`;
+}
+
 export function render(input: RenderInput): string {
   const { state, dp } = input;
   // A card played by hand has no registry entry: its scan and text ride in
@@ -3408,7 +3485,12 @@ export function render(input: RenderInput): string {
         guest has no history and so no group, and a guest can still make
         a report of what their seat saw.
       -->
-      <button id="report" title="download a file about this game to attach to a bug report">Report a problem</button>
+      ${
+        // Not on a report's own table (§8.5): it is already a report.
+        input.replay
+          ? ""
+          : `<button id="report" title="download a file about this game to attach to a bug report">Report a problem</button>`
+      }
       ${
         // A client without history (a peer, phase 6) cannot rewind a shared
         // game, so the group is absent rather than shown disabled.
@@ -3457,8 +3539,15 @@ export function render(input: RenderInput): string {
           : ""
       }
       <button id="settings-btn" class="gear" title="Settings">⚙ Settings</button>
-      ${input.canLeave ? `<button id="leave-btn" class="gear leave" title="Leave this game">⏻ Leave</button>` : ""}
+      ${
+        input.replay
+          ? `<button id="rv-close" class="gear leave" title="Close the report">✕ Close</button>`
+          : input.canLeave
+            ? `<button id="leave-btn" class="gear leave" title="Leave this game">⏻ Leave</button>`
+            : ""
+      }
     </div>
+    ${input.replay ? replayBarMarkup(input.replay) : ""}
     ${rewindBannerMarkup(input.rewind ?? null)}
     ${dropBannerMarkup(input.drops ?? [])}
     ${drawBannerMarkup(input.draw ?? null)}
@@ -3497,13 +3586,22 @@ export function render(input: RenderInput): string {
             input.selectedCard,
             input.handOrder,
             input.thinking || input.waitingFor !== null,
-            input.localSeat,
+            input.handSeat ?? input.localSeat,
             input.playNarrow ?? {},
             picked,
           )}
           ${deciding ? planBarMarkup(input.transferPlan ?? null, dp, state) : ""}
           ${hint?.entries && dp ? hintPanelMarkup(dp, hint.entries, hint.picked, onTable) : ""}
           ${
+            // A REPORT (§8.5) has no decision on purpose; "Game over" would
+            // be wrong about a game that is still going in it.
+            input.replay
+              ? `<div class="decision" id="decision"><span class="dim">${
+                  input.replay.still
+                    ? "A report from a guest's seat. Nobody plays here."
+                    : "A report. Step through it with the bar at the top; nobody plays here."
+                }</span></div>`
+              :
             // WAIT FOR EVENTS (§3.2): this player asked to see the banner
             // through before their buttons appear. Still `#decision`, so the
             // keys keep working, Continue included.

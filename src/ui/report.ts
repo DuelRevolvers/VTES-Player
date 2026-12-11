@@ -109,6 +109,41 @@ export function isGameReport(value: unknown): value is GameReport {
   return true;
 }
 
+/**
+ * What **Open a report** found in a file (§8.5): a game to step through
+ * (a host's report, or a plain saved game, which a host's report holds
+ * anyway), or a guest's report, which is a still picture.
+ */
+export type OpenedReport =
+  | { kind: "game"; save: SavedGame; report: GameReport | null }
+  | { kind: "guest"; report: GameReport & { guest: NonNullable<GameReport["guest"]> } };
+
+export function openedReportFrom(parsed: unknown): OpenedReport {
+  if (isGameReport(parsed)) {
+    if (parsed.save) return { kind: "game", save: parsed.save, report: parsed };
+    return { kind: "guest", report: parsed as GameReport & { guest: NonNullable<GameReport["guest"]> } };
+  }
+  if (isSavedGame(parsed)) return { kind: "game", save: parsed, report: null };
+  throw new Error("that file is not a report or a saved game");
+}
+
+/** Read a picked file for the viewer. */
+export async function readReportFile(file: File): Promise<OpenedReport> {
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(await file.text());
+  } catch {
+    throw new Error("that file is not a report or a saved game");
+  }
+  return openedReportFrom(parsed);
+}
+
+/** A guest's masked state, made whole enough to draw: it travelled with
+ *  no command log, and a table that is only looked at needs none. */
+export function guestStateOf(report: { guest: NonNullable<GameReport["guest"]> }): GameState {
+  return { ...report.guest.state, commandLog: [] } as unknown as GameState;
+}
+
 /** Offer the report as a .json download. */
 export function downloadReport(report: GameReport): void {
   downloadJson(report, "vtes-report");

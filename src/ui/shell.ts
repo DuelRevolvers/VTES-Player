@@ -280,6 +280,9 @@ import {
 } from "./savedgames.ts";
 import type { SavedGame } from "./history.ts";
 import { readSaveFile } from "./history.ts";
+import type { OpenedReport } from "./report.ts";
+import { guestStateOf, readReportFile } from "./report.ts";
+import { ReplayTransport } from "./replay.ts";
 import { LocalTransport } from "./transport.ts";
 import type { RewindKind } from "./transport.ts";
 import { TUTORIAL, TUTORIAL_BOTS, tutorialAgents, tutorialSeat, tutorialSetup } from "./tutorial.ts";
@@ -950,6 +953,7 @@ export class Shell {
         }
         <div class="row">
           <button id="save-file">Load from file…</button>
+          <button id="report-file" title="step through a report or a saved game; nobody plays">Open a report…</button>
         </div>
         <p class="note dim">
           A save holds the whole game — every deck and every decision — so
@@ -5237,6 +5241,24 @@ export class Shell {
     this.on("#carddb-pick", () => carddb(pickCardFolder));
     this.on("#carddb-reconnect", () => carddb(reconnectCardFolder));
     this.on("#carddb-krcg", () => carddb(useKrcg));
+    // OPEN A REPORT (§8.5): the same picker, but the game opens in the
+    // read-only viewer rather than at a table anybody plays at.
+    this.on("#report-file", () => {
+      const input = document.createElement("input");
+      input.type = "file";
+      input.accept = "application/json";
+      input.addEventListener("change", () => {
+        const file = input.files?.[0];
+        if (!file) return;
+        void readReportFile(file)
+          .then((opened) => this.openReport(opened))
+          .catch((err: unknown) => {
+            this.saveError = (err as Error).message;
+            this.paint();
+          });
+      });
+      input.click();
+    });
     this.on("#save-file", () => {
       const input = document.createElement("input");
       input.type = "file";
@@ -5335,6 +5357,37 @@ export class Shell {
    * and left describing the lobby's table a loaded game would show the
    * wrong names on every mat and hand the local player the wrong seat.
    */
+  /**
+   * THE REPORT VIEWER (§8.5). No bot, no seat of yours, nothing autosaved
+   * and no result recorded: the table is only looked at. Close comes back
+   * here through `leaveTable`, which has nothing of this table's to close.
+   */
+  private openReport(opened: OpenedReport): void {
+    const transport =
+      opened.kind === "game"
+        ? new ReplayTransport({ save: opened.save })
+        : new ReplayTransport({ state: guestStateOf(opened.report) });
+    const report = opened.report;
+    this.saveError = "";
+    this.screen = "table";
+    this.root.innerHTML = "";
+    new DebugApp(this.root, transport, {
+      // A guest's report is drawn from their seat, which is the only one
+      // whose hand it holds; a whole game is drawn from nobody's.
+      localSeat: opened.kind === "guest" ? opened.report.guest.seat : null,
+      onLeave: () => this.leaveTable(),
+      ...(report
+        ? {
+            report: {
+              description: report.description,
+              platformVersion: report.platformVersion,
+              createdAt: report.createdAt,
+            },
+          }
+        : {}),
+    });
+  }
+
   private async loadSavedGame(game: SavedGame): Promise<void> {
     const bots = botSeatsFor(game, this.profile?.name ?? null);
     // THE GUESS IS SAID OUT LOUD. A save from before `botSeats` existed —
