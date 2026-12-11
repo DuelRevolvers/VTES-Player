@@ -92,7 +92,7 @@ then the rest. Each phase is a set of builds, one version each.
 | 4. Explain the rules | 4.6 Why a card can't be played; 8.1 Rulings panel; 8.2 Judge tab | 4.6 changes the engine, as 2.2 does. The judge tab needs the other two. |
 | 5. Multiplayer | 6.1 Dropped seats; 5.2 Nudge; 6.3 Ping a card; 6.4 Card links in chat | Each adds a message between host and peer. |
 | 6. End of game | 9.1 Stats; 9.2 End screen and share image; 9.3 Copy a deck after the game | The stats feed the end screen. |
-| 7. Learning | 8.4 Phase tips; 7.3 Hint button; 8.3 Tutorial; 8.5 Report a problem; then 9.4.7 Concession | The tutorial uses the tips and the step tracker. The owner queued concession after 8.5 on December 11, 2026. |
+| 7. Learning | 8.4 Phase tips; 7.3 Hint button; 8.3 Tutorial; 8.5 Report a problem; then 8.5's report viewer and 9.4.7 Concession | The tutorial uses the tips and the step tracker. The owner queued concession after 8.5 on December 11, 2026, and split the report viewer from the report the same day. |
 | 8. Polish | 11 Sound | Feel, not function. |
 | On request | 4.7 **Wait** button; 7.1 Bot explanations; 4.4 Standing auto-pass switches; 4.5 Hand copies together; 10.1 Import fixer; 10.3 Crypt makeup | Useful, but nobody has asked for them. |
 | Allowed, not scheduled | 4.8 Skipping empty phases; 9.4 Tournament options | The owner allowed both on December 4, 2026. 9.4 starts by reading the VEKN tournament rules. |
@@ -2205,6 +2205,33 @@ the file to their report.
   it downloads.
 - A read-only viewer opens a report and steps through it with the replay
   that **Undo** uses.
+
+**Built (0.12.82).** The owner approved the plan on December 11, 2026,
+with **Download Log** kept beside the new button and the viewer split
+into its own release.
+
+- **Report a problem** is on the table's top bar, outside the Undo group,
+  so a guest has it too. It asks **What went wrong?** in the platform's
+  own dialog, and the dialog says what the file will hold. The report is
+  taken at the click, as **Save** is.
+- **The file** (`report.ts`) is `vtes-report-<time>.json`: `kind`,
+  `reportVersion`, `platformVersion`, `createdAt`, the player's words, and
+  `log`, the log lines as that player's screen narrated them. A host's
+  report adds `save`, the whole saved game. A guest's adds `guest`: the
+  seat and the state the host sent it, with `commandLog` and `rngState`
+  taken off again so the file doesn't depend on the sender.
+- **Load opens a host's report** at the moment it was made, from the
+  table and from the main menu, through `savedGameFrom` in `history.ts`.
+  Load refuses a guest's report and says why.
+- **How to play** describes the button.
+- **Tests** (`tests/ui/report.test.ts`): a host's report replays to the
+  same position; a guest's holds no command log, no RNG, no saved game and
+  no card another seat keeps hidden; a broken report is refused.
+
+**Still to build:** the read-only viewer, with **Back**, **Forward**,
+**Start** and **End**, a "decision N of M" counter and every card face
+up. Until then, a host's report opens through **Load**, and **Undo** steps
+back through it.
 
 ## 9. End of game
 
