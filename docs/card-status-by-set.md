@@ -56,7 +56,7 @@
 | Anarchs (2003)                           |   260 |   129 |  **50%** |               3 |       51% |        82 |   39 |    9 |    1 |      18 |       61 |      0 |
 | Summer 2003 Storyline promo (2003)       |     2 |     0 |   **0%** |               0 |        0% |         0 |    1 |    0 |    0 |       0 |        1 |      0 |
 | Black Hand promo (2003)                  |     1 |     1 | **100%** |               0 |      100% |         0 |    0 |    0 |    0 |       0 |        0 |      0 |
-| Black Hand (2003)                        |   286 |   117 |  **41%** |               6 |       43% |        97 |   56 |   16 |   13 |      21 |       57 |      0 |
+| Black Hand (2003)                        |   286 |   117 |  **41%** |               6 |       43% |        98 |   56 |   16 |   13 |      21 |       57 |      0 |
 | Prophecies league promo (2004)           |     2 |     1 |  **50%** |               0 |       50% |         0 |    1 |    0 |    0 |       0 |        0 |      0 |
 | 2004 promo (2004)                        |     3 |     0 |   **0%** |               0 |        0% |         3 |    0 |    0 |    0 |       0 |        3 |      0 |
 | Gehenna promo (2004)                     |     1 |     0 |   **0%** |               0 |        0% |         0 |    1 |    0 |    0 |       0 |        0 |      0 |
@@ -145,7 +145,7 @@
 | ★ Sabbat V5 (2025)                       |   146 |   124 |  **85%** |              22 |      100% |         0 |    0 |    0 |    0 |       0 |        0 |      0 |
 | 2025 European GP Promo (2025)            |     1 |     1 | **100%** |               0 |      100% |         0 |    0 |    0 |    0 |       0 |        0 |      0 |
 | Print on Demand                          |   943 |    82 |   **9%** |               0 |        9% |       465 |  127 |    3 |  295 |      88 |      348 |      0 |
-| **All unique cards**                     |  4149 |  1165 |  **28%** |             170 |       32% |      1512 |  737 |  137 |  478 |     334 |     1108 |     20 |
+| **All unique cards**                     |  4149 |  1165 |  **28%** |             170 |       32% |      1513 |  737 |  137 |  478 |     334 |     1108 |     20 |
 
 ## Totals
 
@@ -160,7 +160,7 @@
 | Planned §7 build (legacy vampire, ability)                                 |     1108 |  27% |
 | Imbued (out of scope)                                                      |       20 |   0% |
 | **Total**                                                                  | **4149** | 100% |
-| Hand play (not built, dealt at Any card tables; overlaps the planned rows) |     1512 |  36% |
+| Hand play (not built, dealt at Any card tables; overlaps the planned rows) |     1513 |  36% |
 
 Nothing is cut or blocked: every card not yet built is in one of the five
 planned buckets, except the Imbued. No date is attached to a bucket — waves land on the owner's
@@ -281,7 +281,7 @@ Two decks are left out on purpose, at the owner's word (2026-09-15):
 | Gangrel                         | Anarchs               | 2003 |    12 |      77 |       **81%** |        11 | yes         | —                             |
 | Malkavian antitribu             | Black Hand            | 2003 |    12 |      77 |       **56%** |        22 | yes         | —                             |
 | Nosferatu antitribu             | Black Hand            | 2003 |    12 |      77 |       **74%** |        14 | yes         | —                             |
-| Toreador antitribu              | Black Hand            | 2003 |    12 |      77 |       **72%** |        20 | yes         | —                             |
+| Toreador antitribu              | Black Hand            | 2003 |    12 |      77 |       **72%** |        21 | yes         | —                             |
 | Tremere antitribu               | Black Hand            | 2003 |    12 |      77 |      **100%** |         0 | yes         | —                             |
 | Alastors                        | Kindred Most Wanted   | 2005 |    12 |      77 |       **74%** |        10 | yes         | —                             |
 | Anathema                        | Kindred Most Wanted   | 2005 |    12 |      77 |       **73%** |        12 | yes         | —                             |

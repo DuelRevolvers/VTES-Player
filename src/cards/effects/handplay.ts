@@ -1934,6 +1934,46 @@ function handVampireHandler(def: HandVampireDef): CardHandler {
   const vampireOf = (entry: PermanentInPlay, owner: { minion: string | null }, state: GameState): Holder | null =>
     holding(owner.minion !== null && owner.minion === entry.card.id ? findMinion(state, owner.minion) : null);
   addHandUse(h, def.name, def.ability !== undefined, def.action, vampireOf, false, false, def);
+  // §12.5 path 1: "If Venere is in torpor during your unlock phase, he may
+  // burn 1 blood to move to your ready region". An ability, not the
+  // leave-torpor action (p. 34), so nothing can block it. Offered only in
+  // its controller's own unlock phase, only from that seat's torpor, and
+  // only with the blood to pay. `LeftTorpor` returns it to its own
+  // controller's ready region, as the built rescues use it.
+  if (def.torporToReady) {
+    const priorOptions = h.abilityOptions;
+    const priorUse = h.useAbility;
+    const mayMove = (entry: PermanentInPlay, seat: SeatId, state: GameState): boolean => {
+      const tf = state.frames[0];
+      if (tf?.kind !== "turn" || tf.phase !== "unlock" || tf.seat !== seat) return false;
+      const controller = state.seats.find((s) => s.minions.some((x) => x.id === entry.card.id));
+      const m = findMinion(state, entry.card.id);
+      return controller?.id === seat && m !== null && m.inTorpor === true && m.blood >= 1;
+    };
+    h.abilityOptions = (entry, owner, ctx) => {
+      const out = priorOptions?.(entry, owner, ctx) ?? [];
+      if (ctx.window !== "turn.unlock" || owner.minion !== entry.card.id || !mayMove(entry, ctx.seat, ctx.state)) return out;
+      return [
+        ...out,
+        {
+          id: `ability:${def.name}:${entry.card.id}:ready`,
+          kind: "useAbility",
+          label: `${def.name}: burn 1 blood to move from torpor to your ready region`,
+          source: entry.card.id,
+          params: { ready: "1" },
+        },
+      ];
+    };
+    h.useAbility = (entry, owner, choice, ops) => {
+      if (choice.params["ready"] !== "1") {
+        priorUse?.(entry, owner, choice, ops);
+        return;
+      }
+      if (!mayMove(entry, owner.seat, ops.state)) return;
+      ops.emit({ type: "BloodBurned", minion: entry.card.id, amount: 1 });
+      ops.emit({ type: "LeftTorpor", minion: entry.card.id });
+    };
+  }
   // §12.4: "When Michael enters combat, you may draw 1 card". Its window
   // opens for its controller as each combat it is in begins, above the
   // combat frame; Done lets the combat go on. Its own entry only, and not

@@ -3118,6 +3118,38 @@ shapes:
    if played. That's a larger piece (question 3). Until then, it stays
    refused.
 
+**Built (0.12.97), path 1.** `handVampireDef` in `src/ui/handcards.ts`
+reads the exact sentence "If <name> is in torpor during your unlock
+phase, he may burn 1 blood to move to your ready region" into
+`HandVampireDef.torporToReady` and takes it out of the ability, so
+`NO_TOOL`'s "to your ready region" never sees it. Any other cost, phase or
+wording keeps the "into play" refusal.
+
+This is a departure from the shape above. It isn't a move-tool option in
+a hand window. It's a built ability option on the vampire,
+`ability:<name>:<id>:ready`, that `handVampireHandler` offers in the
+`turn.unlock` window, so the table can't use it outside its timing.
+`ops.moveTorporToReady` wasn't needed: the option burns 1 blood and emits
+`LeftTorpor`, as the built rescues do, and that event returns the vampire
+to its own controller's ready region. The option is offered only when all
+of these are true:
+
+- it's the unlock phase of the vampire's controller;
+- the vampire is in that seat's torpor;
+- the vampire has 1 blood to burn.
+
+No action frame is pushed, so nothing can block it (p. 34). Tests:
+`tests/cards/hand-play-torpor.test.ts`.
+
+**Path 2 is not built: the shape above doesn't fit its cards.** Jibade
+el-Bahrawi and Azaneal don't move a vampire. Their text changes an action
+that does: "gets +1 stealth when … taking an action to put a vampire in
+play", and "Actions to put vampires in play cost Azaneal -1 blood or
+pool". A move tool from the uncontrolled region wouldn't make either card
+do what it prints. The only catalogue card that prints the move itself is
+Thicker than Blood, and its Blood Brother circle has no reader. This
+waits on the owner (§12.10, question 4).
+
 ### 12.6 "Does not unlock as normal"
 
 **The rule.** "At the beginning of your unlock phase, you must unlock all
@@ -3212,7 +3244,8 @@ regenerated `docs/card-status-by-set.md`.
    (§12.4). **BUILT 0.12.95** (see "Built" in §12.4).
 5. Restrictions mapped to existing rules (§12.3). **BUILT 0.12.96**
    (see "Built" in §12.3).
-6. Move paths 1 and 2 (§12.5). Path 3 after question 3.
+6. Move paths 1 and 2 (§12.5). Path 3 after question 3. **Path 1 BUILT
+   0.12.97** (see "Built" in §12.5). Path 2 waits on §12.10 question 4.
 
 ### 12.9 Tests
 
@@ -3259,3 +3292,10 @@ regenerated `docs/card-status-by-set.md`.
 the Hand and Wooden Stake go to the card-wave session; preventable damage
 outside combat lands as unpreventable damage does, under the guard test;
 fetched permanents come after steps 1 to 6.
+
+4. **Path 2 (found while building step 6, 0.12.97).** Jibade and Azaneal
+   change the cost and stealth of "an action to put a vampire in play".
+   They don't move a vampire. Should their clause be enforced on such
+   actions, or should both stay refused until a card that takes that
+   action is built? **Recommended: stay refused.** No action of that kind
+   can be played by hand yet, so a rule on it would have no reader.

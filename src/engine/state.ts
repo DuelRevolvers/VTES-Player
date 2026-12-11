@@ -5116,6 +5116,10 @@ export interface HandVampireDef {
    *  with capacity 3 or less cannot block Sha-Ennu" (§12.3): the static
    *  Rexton and Cloak of the Abalone use. */
   cannotBeBlockedBy?: { kinds?: Array<"ally" | "vampire">; clans?: string[]; maxCapacity?: number; minCapacity?: number };
+  /** "If Venere is in torpor during your unlock phase, he may burn 1 blood
+   *  to move to your ready region" (§12.5 path 1): an ability, not the
+   *  leave-torpor action (p. 34), so it can't be blocked. */
+  torporToReady?: true;
   text: string;
   image?: string;
 }

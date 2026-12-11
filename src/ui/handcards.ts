@@ -1405,6 +1405,20 @@ export function handVampireDef(card: CatalogCard): HandVampireVerdict {
   const bars = readBlockBars(ability, card.name);
   ability = bars.rest;
 
+  // §12.5 path 1: "If Venere is in torpor during your unlock phase, he may
+  // burn 1 blood to move to your ready region". The built ability option
+  // enforces the region, the phase and the cost, so it's taken out of the
+  // ability before `NO_TOOL` sees "to your ready region".
+  const ownTorpor = new RegExp(
+    `^If ${who} is in torpor during your unlock phase, (?:he|she|they) may burn 1 blood to move to your ready region\\.$`,
+  );
+  let torporToReady = false;
+  for (const s of ability.split(/(?<=\.)\s+/)) {
+    if (!ownTorpor.test(s)) continue;
+    torporToReady = true;
+    ability = ability.replace(s, " ").trim();
+  }
+
   // The printed action, if any: one, of a plain kind.
   let action: HandVampireDef["action"];
   const actions = [...ability.matchAll(VAMPIRE_ACTION)];
@@ -1491,6 +1505,7 @@ export function handVampireDef(card: CatalogCard): HandVampireVerdict {
       ...(bars.alliesCannotBlock ? { alliesCannotBlock: true as const } : {}),
       ...(bars.cannotBeBlockedBy ? { cannotBeBlockedBy: bars.cannotBeBlockedBy } : {}),
       ...(entersCombat ? { entersCombat: true as const } : {}),
+      ...(torporToReady ? { torporToReady: true as const } : {}),
       text: card.text,
       ...(card.image ? { image: card.image } : {}),
     },
