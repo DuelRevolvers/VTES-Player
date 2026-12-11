@@ -16,6 +16,7 @@
 import type { DecisionPoint, GameState, LegalOption, SeatId } from "../engine/index.ts";
 import type { Playstyle } from "../ai/playstyles.ts";
 import { hintsFor } from "./hint.ts";
+import { TUTORIAL_SEAT, TutorialRunner } from "./tutorial.ts";
 import type { DeckDef, GameSetup } from "./decks.ts";
 import { validateDecks } from "./decks.ts";
 import { cardText } from "./cardinfo.ts";
@@ -264,6 +265,9 @@ export interface TableIdentity {
   draw?: TableDraw;
   /** The Hint button. See `TableHints`. */
   hints?: TableHints;
+  /** Learn to play (§8.3): this table is the tutorial's game, and the
+   *  script in `config/tutorial.json` leads it. */
+  tutorial?: boolean;
   /** Time already played, when this table resumes a saved game. The
    *  table's `PlayClock` starts from it (§9.2). */
   playedMs?: number;
@@ -354,6 +358,9 @@ export class DebugApp {
   /** Which emoji tab is showing. View state, like the pad itself. */
   private emojiCategory: string = DEFAULT_EMOJI_CATEGORY;
   private settings: UiSettings;
+  /** Learn to play's script (§8.3), while it runs; null at any other table
+   *  and once it ends. */
+  private tutor: TutorialRunner | null = null;
   /** How long this game has been played (§9.2). Runs while the table is
    *  open; `finished()` stops it. */
   private clock: PlayClock;
@@ -367,6 +374,23 @@ export class DebugApp {
     private readonly table: TableIdentity = {},
   ) {
     this.settings = loadSettings();
+    // LEARN TO PLAY (§8.3). The script was written against one exact game,
+    // so the preferences that would change what reaches you are held for
+    // it, IN MEMORY ONLY — nothing here is saved, and `endTutorial` puts
+    // your own back. Auto-pass answers the one-option passes, so every
+    // step is a real choice; no hints and no pass clock; no seat handed
+    // to a bot, which would rebuild one mid-game.
+    if (this.table.tutorial) {
+      const you = this.table.localSeat ?? TUTORIAL_SEAT;
+      this.tutor = new TutorialRunner(you);
+      this.settings = {
+        ...this.settings,
+        autoPass: { [you]: true },
+        aiSeats: {},
+        passTimeoutMs: 0,
+        hints: false,
+      };
+    }
     this.clock = new PlayClock(this.table.playedMs ?? 0);
     // Preferences are stored by this client but ENFORCED by the authority,
     // so hand them to the transport rather than acting on them here.
@@ -761,6 +785,12 @@ export class DebugApp {
     if (this.hintSeq !== (dp?.seq ?? null)) this.hintSeq = null;
     if (this.hintPick && this.hintPick.seq !== dp?.seq) this.hintPick = null;
     const hintsOn = this.settings.hints && (this.table.hints?.allowed() ?? true);
+    // Learn to play (§8.3): a step with a check finishes when the game
+    // says so, on whichever paint first sees it.
+    this.tutor?.sync(state);
+    if (this.tutor?.ended) this.endTutorial();
+    const tutorial =
+      this.tutor?.view(dp, this.busy || this.isThinking() || this.waitingFor(dp) !== null) ?? null;
     const guard = guardNow(this.guardKeep, dp, Date.now(), this.settings.misclickGuard);
     this.guardKeep = guard.keep;
     // EVENT PLAYBACK (§3.2): queue the scenes since the last paint. With
@@ -883,6 +913,7 @@ export class DebugApp {
             }
           : null,
       matOpen: this.matOpen,
+      tutorial,
     });
     this.wire();
     this.drawScene();
@@ -1448,6 +1479,8 @@ export class DebugApp {
   onKey(ev: KeyboardEvent): void {
     if (!this.root.isConnected || !this.root.querySelector("#decision")) return;
     if (ev.repeat || typingIn(ev.target)) return;
+    // While the tutorial's script runs, only its panel answers (§8.3).
+    if (this.tutor) return;
     const name = keyName(ev);
     if (name === null) return;
     const action = actionForKey(this.settings.keybinds, name);
@@ -1956,6 +1989,23 @@ export class DebugApp {
         this.hintPick = this.hintPick?.id === id ? null : { seq, id };
         this.paint();
       });
+    });
+    // Learn to play (§8.3). The button sends the step's option — one the
+    // engine offered — or moves past a step that only explains.
+    on("#tut-go", () => {
+      const tutor = this.tutor;
+      if (!tutor) return;
+      const dp = this.transport.decision();
+      const busy = this.busy || this.isThinking() || this.waitingFor(dp) !== null;
+      const view = tutor.view(dp, busy);
+      if (!view?.button.enabled) return;
+      tutor.pressed();
+      if (view.pointAt !== null) this.submit(view.pointAt);
+      else this.paint();
+    });
+    on("#tut-skip", () => {
+      this.tutor?.end();
+      this.paint();
     });
     on("#draw-accept", () => this.table.draw?.answer(true));
     on("#draw-refuse", () => this.table.draw?.answer(false));
@@ -2581,8 +2631,29 @@ export class DebugApp {
    *  button `setBusy` has disabled. */
   private busy = false;
 
+  /**
+   * The script is over (finished or skipped): the game carries on as a
+   * normal one, under YOUR preferences again. Auto-pass for the tutorial's
+   * seat goes back to what you have stored for it, off unless you set it.
+   */
+  private endTutorial(): void {
+    const you = this.tutor?.you ?? TUTORIAL_SEAT;
+    this.tutor = null;
+    this.settings = loadSettings();
+    if (this.transport instanceof LocalTransport) {
+      this.transport.setAutoPass(you, this.settings.autoPass[you] ?? false);
+      this.transport.setPassTimeout(this.settings.passTimeoutMs);
+    }
+  }
+
   private setBusy(busy: boolean): void {
     this.busy = busy;
+    // The tutorial's button follows the same flag. Its label and state come
+    // from the step, so the end of a move repaints rather than guessing.
+    if (this.tutor) {
+      if (busy) this.root.querySelector<HTMLButtonElement>("#tut-go")?.setAttribute("disabled", "");
+      else this.paint();
+    }
     for (const btn of Array.from(this.root.querySelectorAll<HTMLButtonElement>("button.opt"))) {
       // A button the misclick guard is holding stays held: the end of a
       // submit is often the paint of a block question, and enabling

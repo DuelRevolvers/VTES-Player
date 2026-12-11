@@ -282,6 +282,7 @@ import type { SavedGame } from "./history.ts";
 import { readSaveFile } from "./history.ts";
 import { LocalTransport } from "./transport.ts";
 import type { RewindKind } from "./transport.ts";
+import { TUTORIAL, TUTORIAL_BOTS, tutorialAgents, tutorialSeat, tutorialSetup } from "./tutorial.ts";
 
 const esc = (s: string): string =>
   s.replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]!);
@@ -3036,6 +3037,7 @@ export class Shell {
         <p class="note">Playing as <b>${esc(this.profile?.name ?? "")}</b></p>
         <div class="menubuttons">
           <button id="m-host" class="primary">Host a game</button>
+          <button id="m-learn" title="A short guided game against two bots">Learn to play</button>
           <button id="m-join">Join a game</button>
           <button id="m-load">Load a game</button>
           <button id="m-decks">Library</button>
@@ -3849,6 +3851,7 @@ export class Shell {
       this.removedReason = "";
       this.go("newgame");
     });
+    this.on("#m-learn", () => this.startTutorial());
     this.on("#m-join", () => this.go("join"));
     // TWO WAYS IN, ONE PATH: the menu button and the pointer left behind
     // on the Profile screen where the decks used to be. Both have to
@@ -5681,6 +5684,50 @@ export class Shell {
   }
 
   /**
+   * Learn to play (docs/meialua-ideas-design.md §8.3): deal the tutorial's
+   * fixed game and hand it to the table, which runs the script.
+   *
+   * The seats are named by the script, not by your profile, because the
+   * option ids it sends carry the seat's name. The bots come from
+   * `tutorialAgents`, the same ones the test plays against. NOT AUTOSAVED:
+   * the automatic slot holds your last real game, and a tutorial must
+   * never overwrite it.
+   */
+  private startTutorial(): void {
+    const you = tutorialSeat(this.profile?.name);
+    const setup = tutorialSetup(you);
+    clearChat();
+    this.table = {
+      seats: [you, ...TUTORIAL_BOTS].map((name) => ({
+        name,
+        kind: name === you ? ("you" as const) : ("ai" as const),
+        deck: {
+          kind: "precon" as const,
+          ...(name === you ? TUTORIAL.you : TUTORIAL.bots),
+        },
+      })),
+      seed: setup.seed,
+      maxTurns: setup.maxTurns,
+      privateGame: true,
+    };
+    const transport = new LocalTransport({
+      setup,
+      log: new GameLog(new DevServerSink(), setup),
+      onResult: (r) => {
+        this.pendingResult = r;
+      },
+      deckLabels: this.deckLabels(),
+      aiDelayMs: loadSettings().aiDelayMs,
+      // Only the one-option passes: every step of the script is a real
+      // choice. The table holds this for as long as the script runs.
+      autoPass: { [you]: true },
+      openingDelayMs: OPENING_DELAY_MS,
+    });
+    for (const [seat, agent] of Object.entries(tutorialAgents())) transport.setAgent(seat, agent);
+    this.toTable(transport, undefined, undefined, true);
+  }
+
+  /**
    * Register a room with the broker, ON THE SAME SCREEN.
    *
    * Called when a seat first goes online, not when Start is pressed: the
@@ -5813,6 +5860,9 @@ export class Shell {
     transport: LocalTransport | PeerTransport,
     session?: HostSession,
     playedMs?: number,
+    /** Learn to play's game (§8.3): the table runs the script, and the
+     *  game isn't autosaved. */
+    tutorial = false,
   ): void {
     this.screen = "table";
     this.tableTransport = transport;
@@ -5831,7 +5881,8 @@ export class Shell {
       // its table without a shell and does not ask for this — see
       // `TableIdentity.autosave`. A guest sets it and nothing happens:
       // they have no history to snapshot.
-      autosave: true,
+      autosave: !tutorial,
+      ...(tutorial ? { tutorial: true } : {}),
       ...(playedMs !== undefined ? { playedMs } : {}),
       // THE HOST MAY NOT PLAY OTHER PEOPLE'S TURNS (owner report). The
       // host runs the engine, so it holds a live option list for every

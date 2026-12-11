@@ -24,6 +24,7 @@ import { refusalText } from "../../src/ui/refusal.ts";
 import { RULE_SECTIONS, ruleText, searchRules } from "../../src/ui/rules.ts";
 import { AI_SPEEDS, PASS_TIMEOUTS } from "../../src/ui/settings.ts";
 import { LocalTransport } from "../../src/ui/transport.ts";
+import type { TutorialView } from "../../src/ui/tutorial.ts";
 
 const config = playtestDecks as unknown as {
   seed: number;
@@ -78,6 +79,8 @@ function screen(
     /** The Hint button (§7.3), and the Hints switch as stored. */
     hint?: { entries: Array<{ id: string; label: string; bar: number }> | null; picked: string | null } | null;
     hintsSetting?: boolean;
+    /** Learn to play's panel (§8.3). */
+    tutorial?: TutorialView | null;
   } = {},
 ): string {
   const t = new LocalTransport({ setup, ...(opts.omniscient ? { omniscient: true } : {}) });
@@ -126,8 +129,56 @@ function screen(
     ...(opts.tips !== undefined ? { tips: opts.tips } : {}),
     ...(opts.hint !== undefined ? { hint: opts.hint } : {}),
     ...(opts.hintsSetting !== undefined ? { hintsSetting: opts.hintsSetting } : {}),
+    ...(opts.tutorial !== undefined ? { tutorial: opts.tutorial } : {}),
   });
 }
+
+describe("the Learn to play panel (§8.3)", () => {
+  const step = {
+    step: 2,
+    total: 20,
+    text: "Skip it <this> time.",
+    button: { label: "End master phase", enabled: true },
+    pointAt: "pass",
+    lost: false,
+  };
+
+  it("veils the table and outlines only the step's option, with no Hint button", () => {
+    const html = screen({ tutorial: step, hint: null });
+    expect(html).toContain('id="tut-veil"');
+    expect(html).toMatch(/id="tut-go" class="primary">End master phase</);
+    expect(html).toContain("Step 2 of 20");
+    // Text from the script is escaped like any other.
+    expect(html).toContain("Skip it &lt;this&gt; time.");
+    expect((html.match(/ hinted"/g) ?? []).length).toBe(1);
+    expect(html).toMatch(/class="opt pass hinted" data-opt="pass"/);
+    expect(html).not.toContain('id="hint-btn"');
+  });
+
+  it("moves the phase tip into the panel", () => {
+    const html = screen({ tutorial: step, tips: true });
+    expect(html).toContain('class="tuttip"');
+    expect(html).not.toContain('class="phasetip');
+  });
+
+  it("disables its button while you wait, and outlines nothing", () => {
+    const html = screen({ tutorial: { ...step, button: { label: "Waiting for the bots…", enabled: false }, pointAt: null } });
+    expect(html).toMatch(/id="tut-go" class="primary" disabled>/);
+    expect(html).not.toMatch(/ hinted"/);
+  });
+
+  it("offers only Play on your own when it has lost its place", () => {
+    const html = screen({ tutorial: { ...step, lost: true, pointAt: null } });
+    expect(html).toContain("lost its place");
+    expect(html).toContain('id="tut-skip" class="primary">Play on your own');
+    expect(html).not.toContain('id="tut-go"');
+    expect(html).not.toContain("Skip it");
+  });
+
+  it("is absent at any other table", () => {
+    expect(screen()).not.toContain("tut-");
+  });
+});
 
 describe("the Hint button (§7.3)", () => {
   const off = { entries: null, picked: null };

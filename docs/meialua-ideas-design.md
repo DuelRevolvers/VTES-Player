@@ -2092,6 +2092,52 @@ interface TutorialStep {
 - This isn't the deck builder's **Tutorial guide** (0.11.78), which helps
   build a deck.
 
+**Built in 0.12.80.** The owner approved, on 2026-12-11: two bots, so
+your prey and predator are different players; about two of your turns;
+precons chosen by a seed search.
+
+- **The game:** seed 1, your Toreador (Fifth Edition) against two
+  Ministry bots (Fifth Edition (Anarch)). A scratch search over the 11
+  core V5 precons, seeds 1–6, with a stand-in heuristic player, ranked
+  games by how early they reached a new vampire, a bleed and combat. This
+  one does all three by your second turn: 3 transfers and Nik Sikko out;
+  a bleed on Bot 1 that wins the Edge; 4 transfers and Massimo Falconi
+  out; then Massimo blocks Bot 2's Milton Fox (bleeding you with
+  Revelation of the Serpent) and they trade hand strikes at close range.
+  20 steps, 15 of them choices.
+- **`config/tutorial.json`** holds the steps. `option` is an id prefix
+  (an exact id wins over a longer one), `doneWhen` is `name:arg:…` over
+  `TUTORIAL_CHECKS` in `src/ui/tutorial.ts` (`counters`, `inPlay`,
+  `edge`), and a step with no `option` is a Next. A step with `doneWhen`
+  keeps its button, so "3 transfers onto Nik Sikko" is one step. Ids say
+  `{you}`: your seat is your profile name (`tutorialSeat`), because a seat
+  named "You" read "You's hand".
+- **`TutorialRunner`** is pure; the loop holds one. A step's button works
+  only on your decision with nothing in flight, and **never on a decision
+  whose only option is Pass**: auto-pass answers those after 1–3 s, and
+  in a browser a quick click spent a `pass` step on that wait, putting
+  the script a step behind (found playing it; the test now plays with a
+  real wait). Next and Play on wait for your decision too, so their words
+  describe the table you see; Play on also closes an ended game. If your
+  decision lacks the step's option, the panel says it lost its place and
+  offers **Play on your own**.
+- **The table** (`tutorialMarkup` in `render.ts`): a veil takes every
+  click and keys are ignored, so only the panel's buttons act. The step's
+  option is outlined the way a hint's is, raised over the veil, with no
+  Hint button. The phase tip moves into the panel.
+- **Preferences** are held in memory while the script runs: auto-pass on
+  for your seat (so every step is a real choice), no hints, no pass clock,
+  no seat handed to a bot. Nothing is saved. When the script ends or is
+  skipped, your stored preferences come back. **Not autosaved**: the
+  automatic slot keeps your last real game.
+- **Bots** come from `tutorialAgents()`, Balanced with no deck style, the
+  same for the app and the test.
+- **Tests:** `tests/ui/tutorial.test.ts` plays the whole script through
+  `LocalTransport` with the real bots, seated as "You", "Alice" and "Zed
+  Q", and pins each step's window, what happened (both vampires in play,
+  the bleed on Bot 1, the Edge, the block, combat), and the lone-pass
+  wait. `tests/ui/render.test.ts` covers the panel.
+
 ### 8.4 Phase tips
 
 **From:** comparison §6.7. **Cost:** low. **Engine:** no change.

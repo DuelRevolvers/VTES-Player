@@ -76,6 +76,7 @@ import { lengthText } from "./stats.ts";
 import type { DrawView, TimeLeft } from "./tournament.ts";
 import { clockFace, vpText } from "./tournament.ts";
 import type { HintEntry } from "./hint.ts";
+import type { TutorialView } from "./tutorial.ts";
 
 /**
  * Who is sitting in a seat, for the thumbnail on their mat.
@@ -1656,10 +1657,12 @@ function decisionBar(
   state: GameState | null = null,
   /** The Hint button (§7.3), or null where hints aren't on. `picked` is
    *  the option a hint points at; `cards`, the hand cards that offer it. */
-  hint: { picked: string | null; cards: ReadonlySet<string> } | null = null,
+  hint: { picked: string | null; cards: ReadonlySet<string>; button?: boolean } | null = null,
 ): string {
   const hinted = (id: string): string => (hint?.picked === id ? " hinted" : "");
-  const hintButton = hint
+  // `button: false` outlines the option without the Hint button: the
+  // tutorial points at what its step sends (§8.3).
+  const hintButton = hint && hint.button !== false
     ? `<button id="hint-btn" class="hintbtn" title="How a bot would play this decision">💡 Hint</button>`
     : "";
   // SOMEBODY ELSE IS BEING ASKED, and this client may not answer for them.
@@ -3182,6 +3185,37 @@ export interface RenderInput {
   /** The **Hints** switch, as stored (§7.3), for the Settings box. Apart
    *  from `hint`, which is null when the table doesn't allow hints. */
   hintsSetting?: boolean;
+  /**
+   * Learn to play (§8.3): the step on screen, or absent/null once the
+   * script is over. While it's up, the table is veiled — only the panel's
+   * buttons answer — and the option the step sends is outlined, as a
+   * hint's is. The phase tip moves into the panel.
+   */
+  tutorial?: TutorialView | null;
+}
+
+/**
+ * The Learn to play panel and the veil under it (§8.3). The veil takes
+ * every click meant for the table: only `#tut-go` and `#tut-skip` act.
+ */
+export function tutorialMarkup(view: TutorialView, tip: PhaseTip | null): string {
+  const go = view.lost
+    ? `<button id="tut-skip" class="primary">Play on your own</button>`
+    : `<button id="tut-go" class="primary"${view.button.enabled ? "" : " disabled"}>${esc(view.button.label)}</button>`;
+  return `<div class="tutveil" id="tut-veil"></div>
+    <div class="tutpanel" id="tut-panel" role="dialog" aria-label="Learn to play">
+      <div class="tuthead"><b>Learn to play</b> <span class="dim">Step ${view.step} of ${view.total}</span></div>
+      <p class="tuttext">${
+        view.lost
+          ? "The tutorial lost its place in this game. The game carries on as a normal one."
+          : esc(view.text)
+      }</p>
+      ${tip && !view.lost ? `<p class="tuttip"><span class="tipmark">Tip</span> ${esc(tip.text)}</p>` : ""}
+      <div class="tutbuttons">
+        ${go}
+        ${view.lost || view.step === view.total ? "" : `<button id="tut-skip" class="tutskip">Skip tutorial</button>`}
+      </div>
+    </div>`;
 }
 
 /**
@@ -3267,9 +3301,13 @@ export function render(input: RenderInput): string {
   // never while the events banner holds the bar back.
   const hint =
     deciding && dp && dp.options.length > 0 && input.hint && !input.holdDecision ? input.hint : null;
+  // LEARN TO PLAY (§8.3): the step's option is outlined the way a hint's
+  // is, and while a script runs it is the only thing that is.
+  const tut = input.tutorial ?? null;
+  const picked = tut ? (deciding ? tut.pointAt : null) : (hint?.picked ?? null);
   const hintCards = new Set<string>();
-  if (hint?.picked) {
-    for (const [card, plays] of playsByCard(dp)) if (plays.some((o) => o.id === hint.picked)) hintCards.add(card);
+  if (picked) {
+    for (const [card, plays] of playsByCard(dp)) if (plays.some((o) => o.id === picked)) hintCards.add(card);
   }
   const ctx: TableCtx = {
     actions: deciding ? actionsByTableCard(dp, state) : new Map(),
@@ -3284,7 +3322,7 @@ export function render(input: RenderInput): string {
     // Only over a decision this client may answer (§3.8). ABSENT reads as
     // off, so the existing render fixtures draw no glow.
     glow: deciding && input.glow === true ? glowingMinions(dp, state) : new Set(),
-    hinted: hint?.picked ?? null,
+    hinted: picked,
   };
   const onTable = new Set<LegalOption>();
   for (const list of ctx?.actions.values() ?? []) for (const o of list) onTable.add(o);
@@ -3418,7 +3456,8 @@ export function render(input: RenderInput): string {
     ${rewindBannerMarkup(input.rewind ?? null)}
     ${dropBannerMarkup(input.drops ?? [])}
     ${drawBannerMarkup(input.draw ?? null)}
-    ${input.tips === true ? phaseTipMarkup(phaseTipFor(state, dp, input.localSeat, deciding)) : ""}
+    ${input.tips === true && !tut ? phaseTipMarkup(phaseTipFor(state, dp, input.localSeat, deciding)) : ""}
+    ${tut ? tutorialMarkup(tut, phaseTipFor(state, dp, input.localSeat, deciding)) : ""}
     <div id="playback" class="playback" hidden></div>
     ${stage(state, { dp, you: input.localSeat }, win ? { kind: win.kind, minimized: winMin } : null)}
     <!--
@@ -3454,7 +3493,7 @@ export function render(input: RenderInput): string {
             input.thinking || input.waitingFor !== null,
             input.localSeat,
             input.playNarrow ?? {},
-            hint?.picked ?? null,
+            picked,
           )}
           ${deciding ? planBarMarkup(input.transferPlan ?? null, dp, state) : ""}
           ${hint?.entries && dp ? hintPanelMarkup(dp, hint.entries, hint.picked, onTable) : ""}
@@ -3477,7 +3516,11 @@ export function render(input: RenderInput): string {
             playRowFor(dp, playsByCard(dp), (id) => handCardName(state, dp?.seat ?? null, id)),
             input.selectedCard,
             state,
-            hint ? { picked: hint.picked, cards: hintCards } : null,
+            hint
+              ? { picked, cards: hintCards }
+              : tut && picked
+                ? { picked, cards: hintCards, button: false }
+                : null,
           )
           }
         </div>

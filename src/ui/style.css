@@ -581,6 +581,21 @@ button.opt.declareBlock.wouldfail { border-color: var(--line); color: var(--dim)
 .hintbar { height: 8px; background: rgba(255, 255, 255, .08); border-radius: 4px; overflow: hidden; }
 .hintbar i { display: block; height: 100%; background: #f0d58a; }
 .hinted { outline: 3px solid #f0d58a !important; outline-offset: 2px; }
+/* Learn to play (meialua-ideas §8.3). The veil takes every click meant for
+   the table; the panel sits above it. The option the step sends keeps its
+   outline, raised over the veil so it reads as the thing to look at. */
+.tutveil { position: fixed; inset: 0; background: rgba(0, 0, 0, .62); z-index: 900; }
+.tutpanel { position: fixed; top: 56px; left: 50%; transform: translateX(-50%); z-index: 901;
+  width: min(560px, 92vw); padding: 12px 16px; border: 1px solid rgba(240, 213, 138, .6);
+  border-radius: 8px; background: #1d1418; box-shadow: 0 8px 28px rgba(0, 0, 0, .6); }
+.tutpanel .tuthead { display: flex; justify-content: space-between; font-size: 13px; }
+.tutpanel .tuttext { margin: 8px 0; line-height: 1.45; }
+.tutpanel .tuttip { margin: 0 0 8px; font-size: 12px; opacity: .85; }
+.tutpanel .tuttip .tipmark { font-size: 11px; font-weight: 700; text-transform: uppercase;
+  letter-spacing: .04em; opacity: .7; margin-right: 4px; }
+.tutpanel .tutbuttons { display: flex; gap: 8px; align-items: center; }
+.tutpanel .tutskip { margin-left: auto; font-size: 12px; }
+body:has(#tut-veil) .hinted { position: relative; z-index: 902; pointer-events: none; }
 /* Ready-minion glow (meialua-ideas §3.8). */
 .minion.glow .cardslot { box-shadow: 0 0 0 2px #f0d58a, 0 0 14px 3px rgba(240, 213, 138, .65);
   border-radius: 6px; animation: readyglow 1.6s ease-in-out infinite alternate; }

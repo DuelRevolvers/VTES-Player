@@ -631,6 +631,11 @@ export const RULE_SECTIONS: RuleSection[] = [
         win. In a shared game, the host chooses whether to <b>Allow
         hints</b> (never under tournament rules). Turn the button off with
         <b>Hints</b> in ⚙ Settings.</li>
+        <li><b>New to the game?</b> Choose <b>Learn to play</b> on the main
+        menu. It deals a short guided game, your Toreador against two bots'
+        Ministry, and a panel walks you through two turns: transfers, a
+        bleed, a block and a round of combat. Only the panel's button works
+        while it runs; <b>Skip tutorial</b> hands you the game early.</li>
         <li><b>Click a player's name</b> to see their whole area full width.
         Hover a button to outline the cards it acts on, and hover a vote
         total to see where its votes come from. A menu that asks for a

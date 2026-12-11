@@ -1,0 +1,86 @@
+{
+  "seed": 1,
+  "you": { "set": "Fifth Edition", "name": "Toreador" },
+  "bots": { "set": "Fifth Edition (Anarch)", "name": "Ministry" },
+  "steps": [
+    {
+      "text": "Welcome to Vampire: The Eternal Struggle. You play the Toreador deck against two bots playing the Ministry deck. To win, you oust other players by reducing their pool, their life total, to 0. Your prey is Bot 1, the player after you; your predator is Bot 2, who is trying to oust you. The bots took the first two turns. Choose Next when it's your turn."
+    },
+    {
+      "text": "A turn has five phases: unlock, master, minion, influence and discard. In the master phase, you can play one master card, such as Society Hunting Ground from your hand. Skip it this time.",
+      "option": "pass"
+    },
+    {
+      "text": "In the minion phase, your ready vampires take actions. You don't have any in play yet, so end the phase.",
+      "option": "end"
+    },
+    {
+      "text": "In the influence phase, you move pool onto the vampires in your uncontrolled region. Each move is a transfer. You usually get 4 transfers a turn, but the third player gets 3 on their first turn. Nik Sikko has a capacity of 3, so put all 3 on him: choose the button three times.",
+      "option": "inf:add:{you}-c10",
+      "doneWhen": "counters:{you}-c10:3"
+    },
+    {
+      "text": "Nik Sikko has as many blood counters as his capacity. Move him to your ready region: he's now in play, and he can act on your next turn.",
+      "option": "inf:out:{you}-c10",
+      "doneWhen": "inPlay:{you}-c10"
+    },
+    {
+      "text": "You've used every transfer, so the influence phase ended by itself. In the discard phase, you can discard a card and draw a new one. Keep your hand this time.",
+      "option": "pass"
+    },
+    {
+      "text": "The bots took their turns. It's your turn again. Your unlock phase has already happened, so Nik Sikko is unlocked and ready to act."
+    },
+    {
+      "text": "Skip the master phase again.",
+      "option": "pass"
+    },
+    {
+      "text": "Now Nik Sikko can take an action. A bleed targets your prey: if nobody blocks it, they burn pool equal to the bleed amount, which is 1 for most vampires. Bleed Bot 1.",
+      "option": "bleed:{you}-c10"
+    },
+    {
+      "text": "Bot 1 didn't block, so they burned 1 pool. A successful bleed also gives you the Edge. While you have it, you can gain 1 pool in each of your unlock phases, or burn it for 1 vote."
+    },
+    {
+      "text": "Taking the action locked Nik Sikko, so he can't act again this turn. End the minion phase.",
+      "option": "end"
+    },
+    {
+      "text": "This turn you get all 4 transfers. Massimo Falconi has a capacity of 4: put all 4 on him.",
+      "option": "inf:add:{you}-c6",
+      "doneWhen": "counters:{you}-c6:4"
+    },
+    {
+      "text": "Move Massimo Falconi into play. A vampire that just came into play is unlocked, so he can block on the bots' turns.",
+      "option": "inf:out:{you}-c6",
+      "doneWhen": "inPlay:{you}-c6"
+    },
+    {
+      "text": "End the discard phase. The bots take their turns next.",
+      "option": "pass"
+    },
+    {
+      "text": "Bot 2 is your predator, so its actions can target you. Its vampire Milton Fox is bleeding you, and Bot 2 played Revelation of the Serpent for +1 bleed. You can block an action that targets you with a ready, unlocked minion."
+    },
+    {
+      "text": "Block with Massimo Falconi. A successful block stops the action, and the two vampires go into combat.",
+      "option": "block:{you}-c6"
+    },
+    {
+      "text": "Combat starts with range: close or long. A card with a maneuver, such as Resist Earth's Grasp, can change it. Hand strikes need close range, so don't maneuver.",
+      "option": "pass"
+    },
+    {
+      "text": "Choose a strike. A hand strike deals damage equal to the vampire's strength, which is 1 here. Both vampires strike at the same time.",
+      "option": "strike:hand"
+    },
+    {
+      "text": "Each vampire burns 1 blood to mend each point of damage. A press would start another round of combat. Choose not to press, which ends combat.",
+      "option": "pass"
+    },
+    {
+      "text": "That's the heart of the game: bring out vampires with transfers, take actions, and block your predator. It's your turn again, and because you have the Edge, you can start by gaining 1 pool from it. The tutorial ends here, and the game is yours: keep playing against the bots, or leave from the top bar. How to Play has the full rules."
+    }
+  ]
+}
