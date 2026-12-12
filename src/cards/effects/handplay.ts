@@ -1871,6 +1871,10 @@ function handVampireHandler(def: HandVampireDef): CardHandler {
           { stealth: def.recruitOrPutStealth, actionCardTags: ["putsVampireInPlay"] },
         ]
       : []),
+    // §12.5 path 3a: the ally/retainer half alone (Guillaume, Sébastien).
+    ...(def.recruitEmployStealth
+      ? [{ stealth: def.recruitEmployStealth, actionCardTypes: ["ally", "retainer"] as PlayCostCardType[] }]
+      : []),
   ];
   const h = compileSpec({
     krcgId: 0,
@@ -1909,6 +1913,10 @@ function handVampireHandler(def: HandVampireDef): CardHandler {
               },
             }
           : {}),
+        // §12.5 path 3a: the requirement waiver and the success unlock, read
+        // by `requirementRefusal` and `enterPermanentFromAction`.
+        ...(def.recruitsAsThoughRequired ? { recruitsAsThoughRequired: [...def.recruitsAsThoughRequired] } : {}),
+        ...(def.unlockAfterSuccessfulPlay ? { unlockAfterSuccessfulPlay: [...def.unlockAfterSuccessfulPlay] } : {}),
         // §12.3: a bar on who may block it, through the statics the built
         // Libertas and Rexton use, so `mayAttemptBlock` binds every seat.
         ...(def.alliesCannotBlock ? { alliesCannotBlock: true } : {}),

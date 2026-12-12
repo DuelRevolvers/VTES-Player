@@ -19,6 +19,7 @@ import type {
   HandRestriction,
   HandRush,
   HandTiming,
+  PlayCostCardType,
   Sect,
 } from "../engine/index.ts";
 import { ALL_CLANS } from "../engine/index.ts";
@@ -406,7 +407,7 @@ const NO_TOOL: ReadonlyArray<[RegExp, string]> = [
   ],
   [
     /\b(?:equips?|employs?|recruits?)\b(?! action)|\bput [^.]{0,40}\b(?:in|into) play\b|\bto (?:your|his or her|their) ready region\b|\bequipment card from [^.]*\bto this (?:vampire|minion)\b|\bput it on this (?:vampire|minion)\b/i,
-    "putting a card into play waits for permanents played by hand",
+    "putting a card into play needs a hand tool that isn't built yet (§12.5 path 3)",
   ],
   [
     // An ash heap card leaves the game by the move tool; a minion in play
@@ -1444,6 +1445,48 @@ export function handVampireDef(card: CatalogCard): HandVampireVerdict {
     ability = ability.replace(s, " ").trim();
   }
 
+  // §12.5 path 3a: a sentence that names a recruit, employ or equip action
+  // and changes it puts nothing in play itself. The three that a built rule
+  // enforces become that rule; the rest are refused with their own reason,
+  // before `NO_TOOL` sees the verb. Exact wording only.
+  const recruitStealth = new RegExp(`^${who} gets \\+(\\d) stealth (?:during|on) recruit and employ actions\\.$`);
+  const waiver = new RegExp(
+    `^${who} can recruit an? (werewolf|changeling) ally as if (?:he|she|they) met the requirements of playing that card\\.$`,
+  );
+  const employUnlock = new RegExp(
+    `^If ${who} successfully performs an action to employ a retainer, (?:he|she|they) unlocks? at the end of the turn\\.$`,
+  );
+  const PATH3A_REFUSED: Array<[RegExp, string]> = [
+    [
+      /\bstealth during actions to equip [^.]*\band actions to enter combat\b/,
+      "its stealth on actions to enter combat has no built rule yet",
+    ],
+    [
+      /\bcan unlock when (?:he|she|they) successfully (?:recruits|employs|equips)\b/,
+      "its unlock when a recruit or employ action succeeds has no built rule yet",
+    ],
+    [
+      // Jolán and Yusuf only: "a successful equip action" (Idalia) never
+      // reached `NO_TOOL` and stays as it was dealt.
+      /\bsuccessful (?:recruit or employ action|action to equip\b[^.]*), (?:he|she|they) can unlock during the (?:next )?discard phase\b/,
+      "its free unlock in the discard phase has no built rule yet (the built one costs 1 blood)",
+    ],
+  ];
+  let recruitEmployStealth: number | undefined;
+  let recruitsAsThoughRequired: string[] | undefined;
+  let unlockAfterSuccessfulPlay: PlayCostCardType[] | undefined;
+  for (const s of ability.split(/(?<=\.)\s+/)) {
+    const refused = PATH3A_REFUSED.find(([re]) => re.test(s));
+    if (refused) return { refused: `${refused[1]}: "${s.trim()}"` };
+    const st = recruitStealth.exec(s);
+    const wv = waiver.exec(s);
+    if (st) recruitEmployStealth = Number(st[1]);
+    else if (wv) (recruitsAsThoughRequired ??= []).push(wv[1]!);
+    else if (employUnlock.test(s)) unlockAfterSuccessfulPlay = ["retainer"];
+    else continue;
+    ability = ability.replace(s, " ").trim();
+  }
+
   // The printed action, if any: one, of a plain kind.
   let action: HandVampireDef["action"];
   const actions = [...ability.matchAll(VAMPIRE_ACTION)];
@@ -1533,6 +1576,9 @@ export function handVampireDef(card: CatalogCard): HandVampireVerdict {
       ...(torporToReady ? { torporToReady: true as const } : {}),
       ...(recruitOrPutStealth !== undefined ? { recruitOrPutStealth } : {}),
       ...(costCut ? { costCut } : {}),
+      ...(recruitEmployStealth !== undefined ? { recruitEmployStealth } : {}),
+      ...(recruitsAsThoughRequired ? { recruitsAsThoughRequired } : {}),
+      ...(unlockAfterSuccessfulPlay ? { unlockAfterSuccessfulPlay } : {}),
       text: card.text,
       ...(card.image ? { image: card.image } : {}),
     },

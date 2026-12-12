@@ -1499,6 +1499,17 @@ export interface PermanentStatics {
   /** "Karl can play cards requiring a justicar as if he were a justicar":
    *  a title requirement met by this minion. Gives no votes. */
   playsAsTitle?: VampireTitle[];
+  /** "She can recruit a werewolf ally as if she met the requirements of
+   *  playing that card" (Petaniqua, Winterlich): every requirement of an
+   *  ALLY carrying one of these tags is met by this minion, read in
+   *  `requirementRefusal`. No such ally prints a Discipline, so the mode
+   *  check needs no waiver. docs/hand-play-design.md §12.5 path 3a */
+  recruitsAsThoughRequired?: string[];
+  /** "If Enkidu successfully performs an action to employ a retainer, he
+   *  unlocks at the end of the turn": the bearer's own copy of NRA PAC's
+   *  promise, kept on the minion when a card of one of these types enters
+   *  play from its successful action. docs/hand-play-design.md §12.5 path 3a */
+  unlockAfterSuccessfulPlay?: PlayCostCardType[];
   /** A standing hand-size effect of a vampire's own text that is not "you
    *  get +N" (that is `conditional`): "each Methuselah gets", "your prey
    *  gets", "+1 for each location you control", "while in combat". Read
@@ -5132,6 +5143,16 @@ export interface HandVampireDef {
    *  (Azaneal): a built `playCostMod` on the bearer, so the engine charges
    *  it and its gate (§12.5 path 2). `amount` is the cut, positive. */
   costCut?: { amount: number; on: "allyRetainer" | "putsVampireInPlay" };
+  /** "He gets +1 stealth during recruit and employ actions" (Guillaume
+   *  Giovanni, Sébastien Goulet; §12.5 path 3a): Jibade's ally/retainer
+   *  stealth static alone. */
+  recruitEmployStealth?: number;
+  /** "She can recruit a werewolf ally as if she met the requirements of
+   *  playing that card" (§12.5 path 3a): the ally tags waived. */
+  recruitsAsThoughRequired?: string[];
+  /** "If Enkidu successfully performs an action to employ a retainer, he
+   *  unlocks at the end of the turn" (§12.5 path 3a). */
+  unlockAfterSuccessfulPlay?: PlayCostCardType[];
   text: string;
   image?: string;
 }

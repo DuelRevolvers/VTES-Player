@@ -232,12 +232,12 @@ describe("NEGATIVE: a changed wording keeps the refusal", () => {
   it("Jibade, with a stealth bonus on fewer actions", () => {
     const text = JIBADE.text.replace("recruiting, employing, or taking", "recruiting or taking");
     expect(text).not.toBe(JIBADE.text);
-    expect(refusal(JIBADE, text)).toMatch(/^putting a card into play waits for permanents played by hand: /);
+    expect(refusal(JIBADE, text)).toMatch(/^putting a card into play needs a hand tool that isn.t built yet \(§12\.5 path 3\): /);
   });
 
   it("Azaneal, with a cut in blood only", () => {
     const text = AZANEAL.text.replace("-1 blood or pool", "-1 blood");
     expect(text).not.toBe(AZANEAL.text);
-    expect(refusal(AZANEAL, text)).toMatch(/^putting a card into play waits for permanents played by hand: /);
+    expect(refusal(AZANEAL, text)).toMatch(/^putting a card into play needs a hand tool that isn.t built yet \(§12\.5 path 3\): /);
   });
 });

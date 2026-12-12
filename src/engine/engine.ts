@@ -10418,6 +10418,27 @@ export class VtesEngine implements EngineOps {
     // card's own copy of the NRA PAC promise, kept on the minion for the
     // same reason. Powder of Rigidity's comes due sooner, at the next
     // discard phase. docs/equip-unlocks-design.md §2
+    // "If Enkidu successfully performs an action to employ a retainer, he
+    // unlocks at the end of the turn" — the same promise, made by the
+    // ACTOR's own static for the type of card that came in.
+    // docs/hand-play-design.md §12.5 path 3a
+    {
+      const actor = findMinion(this.state, af.acting);
+      const type: PlayCostCardType | null = handler.isRetainer
+        ? "retainer"
+        : handler.isAlly
+          ? "ally"
+          : handler.isEquipment
+            ? "equipment"
+            : null;
+      if (
+        actor &&
+        type !== null &&
+        actor.attached.some((p) => (p.statics.unlockAfterSuccessfulPlay ?? []).includes(type))
+      ) {
+        actor.unlocksAtEndOfTurn = true;
+      }
+    }
     if (handler.successUnlocksActor) {
       const actor = findMinion(this.state, af.acting);
       if (actor && handler.successUnlocksActor === "endOfTurn") actor.unlocksAtEndOfTurn = true;

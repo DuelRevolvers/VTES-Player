@@ -97,7 +97,7 @@ describe("the reader deals Venere's move out of torpor", () => {
       "During your unlock phase, Venere may burn 1 blood to move a vampire you control from torpor to your ready region.",
     ]) {
       const v = handVampireDef({ ...VENERE, text: `${base}: ${tail}` });
-      expect("refused" in v ? v.refused : "dealt", tail).toMatch(/^putting a card into play waits for permanents played by hand: /);
+      expect("refused" in v ? v.refused : "dealt", tail).toMatch(/^putting a card into play needs a hand tool that isn.t built yet \(§12\.5 path 3\): /);
     }
   });
 });

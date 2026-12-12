@@ -487,6 +487,15 @@ export function meetsRequirements(m: MinionState, spec: CardSpec): boolean {
  *  null. ONE function, so the reason and the refusal cannot drift
  *  (docs/meialua-ideas-design.md §4.6.1). */
 export function requirementRefusal(m: MinionState, spec: CardSpec): Refusal | null {
+  // "She can recruit a werewolf ally as if she met the requirements of
+  // playing that card" (Petaniqua): every clause below is met for an ally
+  // with a waived tag. docs/hand-play-design.md §12.5 path 3a
+  if (spec.cardType === "ally") {
+    const tags = spec.permanent?.tags ?? [];
+    if (m.attached.some((p) => (p.statics.recruitsAsThoughRequired ?? []).some((t) => tags.includes(t)))) {
+      return null;
+    }
+  }
   // "…as if he were a justicar" (Karl Schrekt) meets it too (§9.7).
   if (spec.requiresTitle && !meetsTitleAsThough(m, spec.requiresTitle)) {
     return { code: "title", detail: spec.requiresTitle.join(" or ") };

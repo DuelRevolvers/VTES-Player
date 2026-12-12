@@ -3249,6 +3249,137 @@ departures from the design above:
 `docs/first-blood-ventrue-design.md` §1 is corrected. Hand play went from
 1,513 to 1,515: Jibade el-Bahrawi and Azaneal.
 
+**Path 3 design (0.13.01, for owner review).**
+
+*The list above is too short.* Path 3 named seven cards. The refusal that
+holds them back is one `NO_TOOL` pattern, "putting a card into play waits
+for permanents played by hand", and it refuses **43** hand cards (26
+vampires, 17 library cards), audited December 12, 2026. Its wording is
+also stale: permanents played by hand were built in 0.12.55 to 0.12.66.
+
+Most of the 43 don't put a card in play. Like path 2's "an action to put
+a vampire in play", their sentence *names* an equip, recruit or employ
+action and changes it. The pattern fires on the verb.
+
+*What the engine already has.*
+
+- **`playFromHand`** (`spec.ts`, `docs/play-from-hand-design.md`): an
+  effect that brings an equipment, ally or retainer from hand onto a
+  minion, as if played (Angel's Gift, Contraband, Pack Alpha, Piper). It
+  takes `from: "library"` for a search (Magic of the Smith,
+  `docs/library-search-design.md` §7). It has no cost-cut field.
+- **Conditional stealth statics** on `actionCardTypes` and
+  `actionCardTags` (Jibade, João Bilé).
+- **`handSizeAura` with `perLocation` and `whileReady`.** Guillaume
+  Giovanni's hand-size sentence is already a built shape.
+- **`oweUnlockAtEndOfTurn`** (Zephyr).
+- **Split the Veil** moves an ally from the ash heap to the ready region.
+  No built effect moves a *vampire* from an ash heap, and `playFromHand`
+  can't take a card from an ash heap or another seat's hand.
+
+*The 43, by what each needs.*
+
+| Group | Cards | What it needs |
+| --- | --- | --- |
+| A. A stealth rider on the named action | Guillaume Giovanni (G4), Sébastien Goulet (G3 ADV), Adhiambo (G4) | Reader only: Jibade's statics. Adhiambo's "weapon card from your hand" is `actionCardTags: ["weapon"]`; his "actions to enter combat" is checked against §12.4's rush at build time, and he is refused if it doesn't fit. |
+| B. An unlock after the named action succeeds | Enkidu (G4), Baba Yaga (G5), Szechenyi Jolán (G3), Yusuf (G2) | Enkidu: `oweUnlockAtEndOfTurn`, on a successful employ. The other three unlock at once, once each turn, or "during the discard phase". Each is built only if an existing unlock offer fits its timing; otherwise refused by name. |
+| C. A cost change on the named action | Ivan Krenyenko (G2 ADV), Martino della Passaglia (G6), Joshua Tarnopolski (G3), Erichtho (G3), Marie Faucigny (G3), Grimgroth (G6) | Joins question 7 (§12.10.1). Ivan, Martino and Joshua fit Anne-Marie's and Máddji's shapes. Erichtho fits if `mage` covers both allies and retainers. Marie ("non-weapon") and Grimgroth (payer by clan) are refused for §12.10.1's reasons. Built with the 39, when the owner says. |
+| D. Requirements waived | Petaniqua (G4 ADV), Winterlich (G6) | "Can recruit a werewolf (changeling) ally as if she met the requirements". Loosens a gate, so it needs a built rule (§10). `modesPlayableBy` already takes `ignoreRequirements`; a new static would pass it on the ordinary recruit for those tags. Question 9. |
+| E. An effect plays a card from your hand | Jack of Both Sides, Children of Stone, Castiel (G3), Fatima al-Faqadi (G2), White Lily (G4) | `playFromHand`. The two library cards need a new cost-cut field ("reduced by 1 pool or by up to 2 blood"; "by 1 pool or 1 blood"). The three vampires get a built ability option before range is determined, once each combat, as Angel's Gift is offered; Castiel's only while he has no melee weapon. |
+| F. A library search into play | The Summoning (superior), Goblinism (superior), Bindusara (G2) | `playFromHand` with `from: "library"`. Goblinism's haven goes on the vampire. Bindusara's named locations go to the seat; that's checked against Magic of the Smith's search, which so far only places equipment. |
+| G. From an ash heap | Kiss of Lachesis, Grasp the Ghostly, Filchware's Pawn Shop; Possession, Daemonic Possession, Blessed Resilience | New kernel code: `playFromHand` from an ash heap (any seat's) for the first three, and a vampire move from an ash heap to the uncontrolled or ready region, with N blood, for the second three. Question 10. |
+| H. Each its own rule | Topaz (G4), Zhenga (G4), Jack Dawson (G2), Sutekh (G2), Eric Kressida (G4), Sonja Blue (G4), Demdemeh (G4), Lorenzo Detuono (G5), Afifa (G4), Jack Drake (G4), Undue Influence, Static Virtue, Sunset Strip, Redcap Wilder | Stay refused, each with its own reason (below). |
+
+Group H, one line each:
+
+- **Topaz:** takes equipment from the prey's hand: a new source zone and a
+  hand reveal.
+- **Zhenga:** X blood at announcement buys X extra plays on success.
+- **Jack Dawson:** equips when he moves from uncontrolled to ready, an
+  influence-phase trigger with no reader.
+- **Sutekh:** gains pool after a successful recruit of a mummy ally: no
+  success trigger on card type.
+- **Eric Kressida:** path 1's shape in another seat's discard phase, paid
+  with the Edge. It's the closest to built, but path 1 reads one exact
+  sentence and a second timing is new code.
+- **Sonja Blue:** another seat (the predator) pays to move her.
+- **Demdemeh:** turns a retainer into an ally.
+- **Lorenzo Detuono:** takes control of the opposing minion.
+- **Afifa:** "Gehenna card" has no tag.
+- **Jack Drake:** influencing, not an action (path 2).
+- **Undue Influence, Static Virtue:** each moves cards by its own count.
+- **Sunset Strip:** a lock ability that cuts a recruit cost; it waits with
+  question 7.
+- **Redcap Wilder:** its superior mode changes its own employ cost; it's
+  checked against the built mode cost at build time, and stays refused if
+  that doesn't fit.
+
+*The build, if approved.*
+
+1. **The refusal is split.** `NO_TOOL`'s pattern skips an exact "<verb>
+   action" phrase, as path 2 did for "an action to put a vampire in play",
+   and the words that remain refused get a reason that names what's
+   missing, not the stale one.
+2. **Path 3a:** groups A and B, by reader.
+3. **Path 3b:** group E: the cost-cut field on `playFromHand`, the two
+   library cards, and the before-range ability on the three vampires.
+4. **Path 3c:** group F, the library searches.
+5. Groups C, D and G wait on questions 7, 9 and 10. Group H stays refused.
+
+Every card that stays refused keeps a test that pins its reason.
+
+*Tests* (`tests/cards/hand-play-fetch.test.ts`):
+
+- Each dealt card does what it prints, and a changed wording is refused.
+- Guillaume gets +1 stealth on an ally and a retainer, and nothing on a
+  bleed or an equip. Adhiambo gets +1 on a weapon equip and nothing on a
+  non-weapon equip.
+- Enkidu unlocks at the end of the turn after a successful employ, and
+  not after a blocked one or after a recruit.
+- Jack of Both Sides is offered only for an equipment or retainer in hand,
+  costs 1 pool less or up to 2 blood less, never below 0, and isn't
+  offered with no such card.
+- White Lily is offered a weapon from hand before range, once each combat:
+  not a second time, not after range, and not for a non-weapon. Castiel
+  isn't offered one while he holds a melee weapon.
+- The Summoning's superior recruits an ally from the library with its
+  cost, offers "find none", and shuffles. Its basic mode stays a search
+  to hand.
+- Each group H card is refused with its own reason, not the old one.
+
+**Built (0.13.02), path 3a: groups A, B and D.** Questions 8 to 10 were
+answered as recommended. Five vampires are newly dealt, and no card that
+was dealt before is lost (checked by comparing every catalog verdict
+against 0.13.01):
+
+| Vampire | Sentence | Built rule |
+| --- | --- | --- |
+| Guillaume Giovanni (G4), Sébastien Goulet (G3 ADV) | "+1 stealth during (on) recruit and employ actions" | `HandVampireDef.recruitEmployStealth`: Jibade's conditional stealth on `actionCardTypes: ["ally", "retainer"]` |
+| Enkidu, The Noah (G4) | "If Enkidu successfully performs an action to employ a retainer, he unlocks at the end of the turn" | New static `unlockAfterSuccessfulPlay`, read in `enterPermanentFromAction` beside NRA PAC's promise: it sets `unlocksAtEndOfTurn` on the actor when a card of a listed type enters play from its action |
+| Petaniqua (G4 ADV), Winterlich (G6) | "can recruit a werewolf (changeling) ally as if she met the requirements of playing that card" | New static `recruitsAsThoughRequired` (ally tags), read at the top of `requirementRefusal`, the one requirements function. No werewolf or changeling ally prints a Discipline, so `modeRefusal` needs no waiver |
+
+The pool has one werewolf ally (Double Deuce) and no changeling ally, so
+Winterlich's waiver has no card to meet yet. It's correct and harmless,
+and its test pins that it doesn't reach a werewolf.
+
+Four stay refused, each with its own reason, read on the sentence before
+`NO_TOOL`:
+
+- **Adhiambo (G4):** stealth on "actions to enter combat" has no built
+  rule. No `ConditionalStatic` field names a rush.
+- **Baba Yaga (G5):** her unlock is immediate and once each turn; the
+  built promises are at the end of the turn or in the discard phase.
+- **Szechenyi Jolán (G3), Yusuf (G2):** "can unlock during the (next)
+  discard phase" is free. The built discard-phase unlock offer (Fiendish
+  Tongue) costs 1 blood. The pattern names their two wordings only:
+  Idalia's "a successful equip action" never reached `NO_TOOL`, so she
+  stays dealt as she was.
+
+`NO_TOOL`'s refusal now reads "putting a card into play needs a hand tool
+that isn't built yet (§12.5 path 3)". It refuses 34 cards, down from 43.
+
+Tests: `tests/cards/hand-play-fetch.test.ts`.
+
 ### 12.6 "Does not unlock as normal"
 
 **The rule.** "At the beginning of your unlock phase, you must unlock all
@@ -3346,7 +3477,8 @@ regenerated `docs/card-status-by-set.md`.
 6. Move paths 1 and 2 (§12.5). Path 3 after question 3. **Path 1 BUILT
    0.12.97** (see "Built" in §12.5). **Path 2 BUILT 0.12.99** (see
    "Built (0.12.99)" in §12.5); its cost-pattern step waits on §12.10
-   question 7.
+   question 7. **Path 3 designed 0.13.01** (see "Path 3 design" in
+   §12.5); it waits on questions 8 to 10 (§12.10.2).
 
 ### 12.9 Tests
 
@@ -3474,3 +3606,27 @@ string names the piece.
 When this is built, each fit shape lands with a test that asserts the
 negative space: the cost moves for the named cards and stays put for the
 rest.
+
+#### 12.10.2 Path 3 questions (0.13.01)
+
+8. **Path 3's grouping and order (§12.5, "Path 3 design").** Build 3a
+   (groups A and B, by reader), then 3b (group E, `playFromHand` from your
+   hand), then 3c (group F, library searches), each with its tests and the
+   four checks? **Recommended: yes.** All three reuse built effects; 3b
+   adds one cost-cut field.
+9. **Requirements waived (group D: Petaniqua, Winterlich).** Build a
+   static that passes `ignoreRequirements` to the ordinary recruit for a
+   werewolf or changeling ally, or refuse both? **Recommended: build it in
+   3a.** The flag already exists in `modesPlayableBy`, so the new code is
+   the static and its reader.
+10. **From an ash heap (group G, six cards).** Build `playFromHand` from
+    any seat's ash heap and a vampire move from an ash heap, or leave all
+    six refused? **Recommended: leave them until 3a to 3c are built.**
+    It's the only group that needs new kernel code, and the vampire move
+    has to answer the rulings on a burned vampire's blood and its
+    controller first.
+
+Group C waits on question 7's build, which waits on the owner.
+
+**Owner answers (December 12, 2026): all three as recommended.** Path 3a
+is built (0.13.02, with group D); 3b and 3c come next; group G waits.
