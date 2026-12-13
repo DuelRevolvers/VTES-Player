@@ -155,6 +155,12 @@ const REFUSED: Record<string, RegExp> = {
   // Group C's two refusals (§12.5 path 3 design).
   "Marie Faucigny (G3)": /^a negated cost filter, or one on the card's own cost/,
   "Grimgroth (G6)": /^a cost charged to the minions of a clan or sect/,
+  // Question 12 (§12.10.3).
+  "Helena (G3 ADV)": /^a cost waived for a kind of card/,
+  "Baldesar Rossellini (G4)": /^a cost cut the vampire chooses/,
+  "Jack (G2)": /^a cost cut the vampire chooses/,
+  "Matthew (G6)": /^a cost cut the vampire chooses/,
+  "Nergal (G5)": /^a cost cut the vampire chooses/,
 };
 
 describe("the reader: each fit becomes its built shape and leaves the ability", () => {
@@ -171,6 +177,19 @@ describe("the reader: each fit becomes its built shape and leaves the ability", 
     expect(def.rescueDiscount).toEqual({ amount: 1 });
     expect(def.playCostMods).toBeUndefined();
     expect(def.ability).toBe("During your unlock phase, you can move 1 blood from her to a ready vampire.");
+  });
+
+  it("Javier Montoya: \"burns 1 less blood when rescuing\" is the same discount, and +1 bleed stays", () => {
+    const def = dealt("Javier Montoya (G2)");
+    expect(def.rescueDiscount).toEqual({ amount: 1 });
+    expect(def.playCostMods).toBeUndefined();
+    expect(def.ability ?? "").not.toMatch(/rescuing/);
+  });
+
+  it("NEGATIVE: \"burns 1 less blood when rescuing\" said of another vampire is not read", () => {
+    const c = card("Javier Montoya (G2)");
+    const v = handVampireDef({ ...c, text: c.text.replace("Javier burns", "Lucian burns") });
+    expect("def" in v ? v.def.rescueDiscount : undefined).toBeUndefined();
   });
 
   it("a label goes with its sentence (Tom's Chicago Circle, Joshua's Camarilla)", () => {
@@ -314,6 +333,12 @@ describe("the engine charges it", () => {
     expect(rescueDiscountFor(v1, victim).discount).toBe(1);
     const plain = board(dealt("Mitru the Hunter (G4)"));
     expect(rescueDiscountFor(plain.v1, victim).discount).toBe(0);
+  });
+
+  it("Javier: rescuing costs him 1 blood less", () => {
+    const { state, v1 } = board(dealt("Javier Montoya (G2)"));
+    const victim = state.seats.find((s) => s.id !== "Alice")!.minions[0]!;
+    expect(rescueDiscountFor(v1, victim).discount).toBe(1);
   });
 
   it("Regina Giovanni recruits Carlton Van Wyk for 1 pool, where his printed cost is 2", () => {

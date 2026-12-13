@@ -1235,6 +1235,9 @@ const COST_REFUSED: ReadonlyArray<[RegExp, string]> = [
     new RegExp(String.raw`^(?:Frenzy cards played on|A haven played on or by)\b[^.]*\bcosts?\b${CHANGE}`),
     "a cost on frenzy cards or havens has no built rule yet (neither kind has a tag)",
   ],
+  // §12.10.3 (question 12): two shapes the 0.13.00 audit missed.
+  [/\bpays no (?:blood |pool )?costs?\b/, "a cost waived for a kind of card has no built rule yet (a built cost change is an amount)"],
+  [/\b(?:can|to) reduce the cost of\b/, "a cost cut the vampire chooses, once each turn or by locking, has no built rule yet"],
 ];
 
 /** A cost sentence that fits a built shape: "<subject> cost(s) <payer>
@@ -1281,6 +1284,14 @@ function readCostChanges(
     const s = raw.replace(/^[A-Z][^:.]*: /, "");
     const refused = COST_REFUSED.find(([re]) => re.test(s));
     if (refused) return { rest, mods, refused: `${refused[1]}: "${raw.trim()}"` };
+    // §12.10.3: "Javier burns 1 less blood when rescuing a vampire in
+    // torpor" is the same rescuer's discount, in other words.
+    const burns = /^(.+?) burns (\d+) (?:less|fewer) blood when rescuing a vampire (?:in|from) torpor\.$/.exec(s);
+    if (burns && isSelf(burns[1]!)) {
+      rescueDiscount = { amount: Number(burns[2]) };
+      rest = rest.replace(raw, " ").trim();
+      continue;
+    }
     const m = COST_FIT.exec(s);
     if (!m) continue;
     const [, subject, payer, amt, res] = m as unknown as [string, string, string | undefined, string, string];

@@ -3743,12 +3743,9 @@ found these differences from the list:
   0.13.02, prints the "while ready" shape of Menele and Tarautas.
   Black Annis and Isanwayen were refused already; their reason is now
   the cost one.
-- **Left as dealt, for the owner:** six vampires print a cost sentence
-  the 0.13.00 audit didn't match. Baldesar Rossellini, Jack (G2),
-  Matthew and Nergal (G5) "can reduce the cost" of a card, once each turn
-  or by locking; Helena "pays no blood costs" for some reactions; Javier
-  Montoya "burns 1 less blood when rescuing" (Doc Martina's shape). The
-  table honours them by hand, as it did before (question 12).
+- **Six cost sentences the 0.13.00 audit didn't match** were left as
+  dealt for the owner (question 12, §12.10.3). They're settled in
+  0.13.07.
 
 Hand-dealt vampires go from 1,522 to 1,498 (+4, −28). No precon changes
 state: three that were already greyed out gain a blocked vampire
@@ -3816,3 +3813,14 @@ group G waits.
 
     Read Javier into the built discount, and refuse the other five under
     option A? **Recommended: yes.** It's the same rule as the 39 and 27.
+
+    **Owner answer (December 13, 2026): as recommended. Built (0.13.07).**
+    `readCostChanges` reads "<name> burns N less blood when rescuing a
+    vampire in torpor" into `rescueDiscount` when the name is the
+    vampire's own. Two new `COST_REFUSED` rows name the missing pieces:
+    "a cost waived for a kind of card" (Helena) and "a cost cut the
+    vampire chooses, once each turn or by locking" (the other four). The
+    two phrases match no other card's text, so nothing else changes.
+    Hand-dealt vampires go from 1,498 to 1,493, and no precon changes
+    state. Tests: `tests/cards/hand-play-costs.test.ts`, including a
+    negative that the sentence said of another vampire isn't read.
