@@ -44,6 +44,7 @@ import {
   defendersFor,
   handSizeOf,
   auraBlocksHunt,
+  bearerCannotHunt,
   actionKeyOf,
   canRepeatAction,
   heldHostage,
@@ -2900,6 +2901,26 @@ export class VtesEngine implements EngineOps {
       return true;
     }
 
+    // "The attached vampire cannot hunt; if they must hunt, they go to
+    // torpor instead" (Pulled Fangs). A mandatory hunt comes before any
+    // other action (p. 19), so this is asked whenever the turn frame
+    // surfaces in the minion phase: at its start, and after each action
+    // (a vampire can spend its last blood mid-phase). Only a vampire that
+    // can act owes an action at all. Not a decision, so not an option.
+    // docs/brujah-antitribu-design.md §9.3
+    if (tf.phase === "minion") {
+      const owing = getSeat(this.state, tf.seat).minions.find(
+        (m) =>
+          canAct(m) &&
+          mustHunt(m) &&
+          m.attached.some((p) => p.statics.torporIfMustHunt === true),
+      );
+      if (owing) {
+        this.sendToTorpor(owing.id);
+        return true;
+      }
+    }
+
     if (tf.phase === "unlock") {
       if (!tf.unlockDone) {
         // "If you have met these conditions WHEN YOU WOULD START YOUR
@@ -3556,6 +3577,9 @@ export class VtesEngine implements EngineOps {
             // "THIS ROUND, 1 optional maneuver, only to get to close
             // range" (Angel's Gift) — unspent, it is gone.
             cf.closeManeuvers = { acting: 0, opposing: 0 };
+            // "…an optional maneuver during the FIRST ROUND" (Alacrity), a
+            // maneuver an ally's lock gave this round (Survivalist).
+            cf.roundManeuvers = { acting: 0, opposing: 0 };
             // "…can prevent N damage EACH ROUND" is a rate, so what
             // refreshes is the spend, not the grant.
             cf.preventPerRoundUsed = { acting: 0, opposing: 0 };
@@ -5667,6 +5691,11 @@ export class VtesEngine implements EngineOps {
         cf.preventCredits.acting += own.prevent;
         cf.strengthBonus.acting += own.strength;
         cf.maneuverCredits.acting += own.maneuver;
+        // "…during the FIRST ROUND of the resulting combat" (Alacrity
+        // superior): the combat has just been pushed, so this is round 1.
+        if (own.maneuverFirstRound) {
+          (cf.roundManeuvers ??= { acting: 0, opposing: 0 }).acting += own.maneuverFirstRound;
+        }
         cf.pressesCombat.acting += own.press;
         if (own.handStrikesAggravated) cf.handStrikesAggravated.acting = true;
         // "…and cannot use equipment during the resulting combat" (Form of
@@ -6062,6 +6091,7 @@ export class VtesEngine implements EngineOps {
           combatManeuvers(opposing),
       },
       closeManeuvers: { acting: 0, opposing: 0 },
+      roundManeuvers: { acting: 0, opposing: 0 },
       preventCreditsFirstRound: { acting: 0, opposing: 0 },
       unlockForBlood: { acting: 0, opposing: 0 },
       grantedCombatEnds: { acting: false, opposing: false },
@@ -8817,6 +8847,7 @@ export class VtesEngine implements EngineOps {
     prevent?: number;
     strength?: number;
     maneuver?: number;
+    maneuverFirstRound?: number;
     press?: number;
     handStrikesAggravated?: boolean;
     combatAggravated?: boolean;
@@ -8828,6 +8859,9 @@ export class VtesEngine implements EngineOps {
     cur.prevent += riders.prevent ?? 0;
     cur.strength += riders.strength ?? 0;
     cur.maneuver += riders.maneuver ?? 0;
+    if (riders.maneuverFirstRound) {
+      cur.maneuverFirstRound = (cur.maneuverFirstRound ?? 0) + riders.maneuverFirstRound;
+    }
     cur.press += riders.press ?? 0;
     if (riders.handStrikesAggravated) cur.handStrikesAggravated = true;
     if (riders.combatAggravated) cur.combatAggravated = true;
@@ -10192,6 +10226,11 @@ export class VtesEngine implements EngineOps {
   grantManeuverCreditTo(minion: MinionId): void {
     const cf = this.requireCombat();
     cf.maneuverCredits[this.sideOf(cf, minion)] += 1;
+  }
+
+  grantRoundManeuverTo(minion: MinionId): void {
+    const cf = this.requireCombat();
+    (cf.roundManeuvers ??= { acting: 0, opposing: 0 })[this.sideOf(cf, minion)] += 1;
   }
 
   grantCombatPressToMinion(minion: MinionId): void {
@@ -12750,6 +12789,19 @@ export class VtesEngine implements EngineOps {
     return options;
   }
 
+  /** Is this option a hunt (a hunt action card, a granted hunt) by a minion
+   *  carrying a card that says it cannot hunt (Pulled Fangs, Talbot's
+   *  Chainsaw)? The basic hunt asks `auraBlocksHunt`, which reads the same
+   *  flag. docs/brujah-antitribu-design.md §9.3 */
+  private huntBarredByCard(o: LegalOption): boolean {
+    let minion: MinionId | null = null;
+    if (o.kind === "playCard" && this.registry[o.name]?.huntAction === true) minion = o.minion;
+    if (o.kind === "useEntryAction" && o.huntAction === true) minion = o.minion;
+    if (minion === null) return false;
+    const m = findMinion(this.state, minion);
+    return !!m && bearerCannotHunt(m);
+  }
+
   private minionPhaseOptions(tf: TurnFrame): LegalOption[] {
     const seat = getSeat(this.state, tf.seat);
     const options: LegalOption[] = [];
@@ -12813,7 +12865,7 @@ export class VtesEngine implements EngineOps {
       const cardOptions = this.handlerOptions(tf.seat, "turn.minion");
       for (const o of cardOptions) {
         if (o.kind === "playCard" && o.minion !== null && hungryIds.has(o.minion) &&
-            this.registry[o.name]?.huntAction === true) {
+            this.registry[o.name]?.huntAction === true && !this.huntBarredByCard(o)) {
           options.push(o);
         }
       }
@@ -12821,7 +12873,8 @@ export class VtesEngine implements EngineOps {
       // stealth hunt action" is the Ravnos's way to make the hunt the aura
       // took its basic one from. docs/granted-hunts-design.md §3
       for (const o of this.entryActionOptionsFor(tf.seat)) {
-        if (o.kind === "useEntryAction" && o.huntAction === true && hungryIds.has(o.minion)) {
+        if (o.kind === "useEntryAction" && o.huntAction === true && hungryIds.has(o.minion) &&
+            !this.huntBarredByCard(o)) {
           options.push(o);
         }
       }
@@ -12930,12 +12983,18 @@ export class VtesEngine implements EngineOps {
     // hunt action card is a hunt, so Restricted Vitae bars it like the
     // basic one (docs/hunt-success-design.md §5).
     const restricted = huntingRestricted(this.state);
+    const huntCardOptions = this.keepOptions(
+      this.handlerOptions(tf.seat, "turn.minion"),
+      (o) => !(restricted && o.kind === "playCard" && this.registry[o.name]?.huntAction === true),
+      { code: "barred", detail: "Restricted Vitae" },
+    );
+    // "The attached vampire cannot hunt" (Pulled Fangs): a hunt action card
+    // is a hunt (owner, 2026-12-13).
     options.push(
-      ...this.keepOptions(
-        this.handlerOptions(tf.seat, "turn.minion"),
-        (o) => !(restricted && o.kind === "playCard" && this.registry[o.name]?.huntAction === true),
-        { code: "barred", detail: "Restricted Vitae" },
-      ),
+      ...this.keepOptions(huntCardOptions, (o) => !this.huntBarredByCard(o), {
+        code: "barred",
+        detail: "this vampire cannot hunt",
+      }),
     );
     // Actions granted by cards in play (rush design §2.5) and in-play
     // abilities usable in the minion phase (The Barrens, ruling p. 47).
@@ -12943,7 +13002,9 @@ export class VtesEngine implements EngineOps {
     // nobody reaching this branch must hunt, or they would be stuck.
     options.push(
       ...this.entryActionOptionsFor(tf.seat).filter(
-        (o) => !(restricted && o.kind === "useEntryAction" && o.huntAction === true),
+        (o) =>
+          !(restricted && o.kind === "useEntryAction" && o.huntAction === true) &&
+          !this.huntBarredByCard(o),
       ),
     );
     options.push(...this.abilityOptionsFor(tf.seat, "turn.minion"));
@@ -13358,7 +13419,11 @@ export class VtesEngine implements EngineOps {
           // close-only credit for this round (Angel's Gift), which is
           // worth nothing once the range is already close.
           const closeOnly = cf.closeManeuvers[cf.awaiting] > 0 && cf.range === "long";
-          if (cf.maneuverCredits[cf.awaiting] > 0 || closeOnly) {
+          if (
+            cf.maneuverCredits[cf.awaiting] > 0 ||
+            (cf.roundManeuvers?.[cf.awaiting] ?? 0) > 0 ||
+            closeOnly
+          ) {
             options.push({
               id: "maneuver:credit",
               kind: "useManeuver",
@@ -14165,6 +14230,10 @@ export class VtesEngine implements EngineOps {
         // with the round, where an ordinary credit lasts the combat.
         if (top.closeManeuvers[side] > 0 && top.range === "long") {
           top.closeManeuvers[side] -= 1;
+        } else if (top.roundManeuvers && top.roundManeuvers[side] > 0) {
+          // Then the unrestricted round credit, which also expires with
+          // the round (Alacrity, Survivalist).
+          top.roundManeuvers[side] -= 1;
         } else {
           top.maneuverCredits[side] -= 1;
         }

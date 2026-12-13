@@ -1537,10 +1537,16 @@ export interface PermanentStatics {
    *  discipline escape hatch, read through `disciplinesOf` so a granted
    *  level counts. docs/after-resolution-design.md §5 */
   untargetableExceptDiscipline?: string;
-  /** "The bearer cannot hunt" (Talbot's Chainsaw) — read by
-   *  `auraBlocksHunt`, which every hunt path already asks.
-   *  docs/equipment-rush-design.md §3 */
+  /** "The bearer cannot hunt" (Talbot's Chainsaw), "the attached vampire
+   *  cannot hunt" (Pulled Fangs) — EVERY hunt action: the basic hunt
+   *  (`auraBlocksHunt`), a hunt action card and a granted hunt
+   *  (`bearerCannotHunt`). Owner, 2026-12-13.
+   *  docs/brujah-antitribu-design.md §9.3 */
   cannotHunt?: boolean;
+  /** "…if they must hunt, they go to torpor instead" (Pulled Fangs) —
+   *  settled when the turn frame surfaces in its controller's minion
+   *  phase, for a vampire that can act and owes a hunt (`mustHunt`). */
+  torporIfMustHunt?: boolean;
   /** "The attached vampire cannot commit diablerie" (Alastor), read
    *  through `cannotDiablerize`. */
   cannotDiablerize?: boolean;
@@ -3257,6 +3263,10 @@ export interface ActionFrame {
     prevent: number;
     strength: number;
     maneuver: number;
+    /** "…gets an optional maneuver during the FIRST ROUND of the resulting
+     *  combat" (Alacrity superior) — into `roundManeuvers`, not the
+     *  combat-long `maneuverCredits`. */
+    maneuverFirstRound?: number;
     press: number;
     handStrikesAggravated: boolean;
     /** "All damage inflicted on vampires during the resulting combat is
@@ -4182,6 +4192,16 @@ export interface CombatFrame {
    *  range. It carries both restrictions because the one card that grants
    *  it carries both (docs/play-from-hand-design.md §8). */
   closeManeuvers: { acting: number; opposing: number };
+  /** A maneuver good for THIS ROUND only, with no direction restriction:
+   *  "an optional maneuver during the first round of the resulting combat"
+   *  (Alacrity superior), and "lock to give a Brujah antitribu you control
+   *  a maneuver" (Survivalist) — p. 29: a maneuver a card gives is used in
+   *  the round it is given. Cleared at the round boundary beside
+   *  `closeManeuvers`, and spent after a legal close-only credit and
+   *  before a combat-long one. docs/brujah-antitribu-design.md §9.3
+   *  OPTIONAL: a combat frame saved before 0.13.14 has none, so every
+   *  reader treats a missing record as zero. */
+  roundManeuvers?: { acting: number; opposing: number };
   /** "…can prevent 1 damage during the FIRST ROUND of the resulting
    *  combat" (Precognition). Spent before `preventCredits`, being the
    *  use-it-or-lose-it pool — the rule `closeManeuvers` follows.

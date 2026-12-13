@@ -106,7 +106,7 @@ asserted by `tests/cards/no-partial-cards.test.ts`.
 - **Any new `vtes-` localStorage key** must use that prefix; the backup
   takes keys by prefix (`tests/ui/backup.test.ts`).
 
-**Green baseline: 444 test files, 5921 tests** (0.13.17), with
+**Green baseline: 445 test files, 5952 tests** (0.13.18), with
 `npm run typecheck`, `vite build` and `npm run simulate` all clean. If a
 fresh session sees fewer, something regressed.
 
@@ -130,12 +130,14 @@ fresh session sees fewer, something regressed.
    (Kiss of Lachesis, Grasp the Ghostly, Filchware's Pawn Shop,
    Possession, Daemonic Possession, Blessed Resilience). No §12 design
    waits on owner review.
-2. **Card waves — SEPARATE SESSION.** Bundle C wave 137, then Bundles F,
-   D and E (`docs/precon-bundles-plan.md`). Not built here. **Bundle F
-   (`docs/malkavian-design.md`) is approved** (§5.1, 2026-12-13); wave F1
-   is built (0.13.15), which opened Malkavian antitribu 2–4 and Malkavian
-   4–5. F2 is built as F2a and F2b (§6, through 0.13.17); next is F7. F11's kernel work needs its own design section and
-   owner review first.
+2. **Card waves — SEPARATE SESSION.** Bundle C wave 138 (Sabbat War, the
+   last Bundle C deck; wave 137 built 0.13.14, `brujah-antitribu-design.md`
+   §9), then Bundles F, D and E (`docs/precon-bundles-plan.md`). Not built
+   here. **Bundle F (`docs/malkavian-design.md`) is approved** (§5.1,
+   2026-12-13); F1 opened Malkavian antitribu 2–4 and Malkavian 4–5, and
+   F2 is built as F2a and F2b (§6), merged with wave 137 at 0.13.18. Next
+   is F7. F11's kernel work needs its own design section and owner review
+   first.
 3. **PHASE 9 — PUBLISH.** Groundwork done (`docs/pages-design.md`).
    Deploying is the owner's act.
 4. **AI.** The 2026-09-18 set is resolved (items 0–9 built, playstyles

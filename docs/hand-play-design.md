@@ -2675,7 +2675,7 @@ is refused with its sentence:
 
 | Why | Cards |
 |---|---|
-| Put on the opposing minion, whose clauses it binds ("-1 strength", "-1 stealth", "cannot block", "cannot hunt", burns at its unlock) | Bonecraft, Creeping Infection, Fleshcraft, Infection, Mercy for Seth, Morphean Blow, Pulled Fangs, Putrefaction, Scorpion's Touch, Serpent's Numbing Kiss, Tracker's Mark, Unholy Penance, Withering |
+| Put on the opposing minion, whose clauses it binds ("-1 strength", "-1 stealth", "cannot block", "cannot hunt", burns at its unlock) | Bonecraft, Creeping Infection, Fleshcraft, Infection, Mercy for Seth, Morphean Blow, Pulled Fangs (built since wave 137, 0.13.14), Putrefaction, Scorpion's Touch, Serpent's Numbing Kiss, Tracker's Mark, Unholy Penance, Withering |
 | Put into its player's region, with effects the engine would run by itself each round or at the unlock phase ("Put this card in play with 3 counters") | Conquer the Beast, Darkness Within, Vitae Block |
 | Given to another Methuselah | Chiram's Hold |
 | Placed with a strike that also sends this vampire to torpor ("…goes into torpor; put this card on the vampire") | Mummify |
@@ -2835,9 +2835,13 @@ fall below p. 14's minimums.
 - **Greyed out:** a blocked deck is a `div`, not a disabled button, so its
   tooltip with every blocking card and reason still shows. The button text
   names the first three blocking cards.
-- **Tests:** `tests/ui/handprecons.test.ts`. Third Edition *Brujah
-  antitribu* is the positive control. Sabbat War *Brujah antitribu* is the
-  negative, pinned to Survivalist's reason. The tests also check that a
+- **Tests:** `tests/ui/handprecons.test.ts`. The positive control was
+  Third Edition *Brujah antitribu* until wave 137 made it whole (0.13.14),
+  which left no real deck dealable. It is now a built fixture: *Anarch
+  Barons* with its two refused cards swapped for cards of the same deck
+  and kind, so 23 cards (vampires among them) go to hand play. Sabbat War
+  *Brujah antitribu* is the negative, pinned to Pier 13's reason (it was
+  Survivalist's until Survivalist was built). The tests also check that a
   Starter Kit is greyed out for its shape, and that no whole precon,
   bundle or re-released original is listed. They also check that the deck
   reads back copy for copy, deals at an Any card table, and is refused to

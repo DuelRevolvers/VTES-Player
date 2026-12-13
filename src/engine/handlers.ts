@@ -398,6 +398,8 @@ export interface EngineOps {
    *  library" (Mora). */
   ashHeapToLibraryBottom(seatId: SeatId, cardId: CardInstanceId): void;
   grantManeuverCreditTo(minion: MinionId): void;
+  /** A maneuver for THIS ROUND only, unrestricted (Survivalist's lock). */
+  grantRoundManeuverTo(minion: MinionId): void;
   grantCombatPressToMinion(minion: MinionId): void;
   /** "…with 1 optional maneuver" — a combat maneuver credit. */
   grantManeuverCredit(play: CardPlayFrame): void;
@@ -641,6 +643,9 @@ export interface EngineOps {
     prevent?: number;
     strength?: number;
     maneuver?: number;
+    /** "…an optional maneuver during the FIRST ROUND of the resulting
+     *  combat" (Alacrity superior). */
+    maneuverFirstRound?: number;
     press?: number;
     handStrikesAggravated?: boolean;
     /** "All damage inflicted on vampires during the resulting combat is

@@ -424,7 +424,6 @@ describe("the reader deals a combat card that stays in play the same way", () =>
     ["Infection", /^a combat card put on the opposing minion .*"Put this card on the opposing vampire\."/],
     ["Mercy for Seth", /^a combat card put on the opposing minion/],
     ["Morphean Blow", /^a combat card put on the opposing minion/],
-    ["Pulled Fangs", /^a combat card put on the opposing minion/],
     ["Putrefaction", /^a combat card put on the opposing minion/],
     ["Scorpion's Touch", /^a combat card put on the opposing minion/],
     ["Serpent's Numbing Kiss", /^a combat card put on the opposing minion .*"As above, and if the range is close, this vampire burns 1 blood to put this card on the opposing minion and lock them\."/],

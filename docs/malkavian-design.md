@@ -211,9 +211,14 @@ merged by then, they reuse it.
 | Escaped Mental Patient | Ally | B×2 T×1 K×1 | Mortal, 1 life. Hand strike +1 aggravated, then burned at end of combat once it resolved. Ⓓ enter combat with a minion. |
 | White Lily (G4) | Vampire | T×1 | Black Hand. Once each combat, before range, equip a weapon from hand (requirements and cost apply). |
 
-**This wave depends on Bundle C.** Mind Tricks needs "a maneuver granted
-when blocked", which Bundle C's wave 137 builds for Alacrity. That
-branch is being built now and isn't in this tree.
+**This wave depended on Bundle C.** Wave 137 is merged (0.13.18). It
+built Alacrity's rider as `actorCombatRider.maneuverFirstRound`: a
+maneuver for the FIRST ROUND only. Mind Tricks prints "1 optional
+maneuver **or** press during the resulting combat": one credit, either
+kind, for the whole combat. The when-blocked rider path is there (it
+predates 137: Form of the Bat's `actorCombatRider`), but a single credit
+spendable as a maneuver or a press is still new, and F9's design section
+must add it.
 
 ### Wave F10 — the odd ones out (3)
 

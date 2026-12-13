@@ -200,6 +200,11 @@ export type EffectPrimitive =
       prevent?: number;
       strength?: number;
       maneuver?: number;
+      /** "…this acting vampire gets an optional maneuver during the FIRST
+       *  ROUND of the resulting combat" (Alacrity superior) — a round
+       *  credit, gone unspent at the end of round 1.
+       *  docs/brujah-antitribu-design.md §9.3 */
+      maneuverFirstRound?: number;
       press?: number;
       handStrikesAggravated?: boolean;
       /** "All damage inflicted on vampires during the resulting combat is
@@ -1075,6 +1080,9 @@ export type EffectPrimitive =
    *  needs no clause of its own.
    *  docs/last-equipment-modifiers-design.md §6 */
   | { kind: "failAction" }
+  /** "…and the ACTING VAMPIRE GOES TO TORPOR" (Mistaken Identity) — after
+   *  `failAction` on the same mode. docs/brujah-antitribu-design.md §9.3 */
+  | { kind: "actorToTorpor" }
   /** "This vampire burns N blood to CONTINUE THE ACTION AS IF UNBLOCKED"
    *  (Go-getter superior). Only meaningful in `action.afterResolution` on
    *  a blocked action; the engine runs the action's success effects — and
@@ -1704,6 +1712,12 @@ export type EffectPrimitive =
       targetClan?: string;
       /** "…and send them to torpor" (Disarm). */
       torporTarget?: boolean;
+      /** "Put this card on the opposing vampire; THIS MINION INFLICTS 1
+       *  DAMAGE ON THEM" (Pulled Fangs) — after the card is on them. Not a
+       *  strike, and the end of a round has no damage-resolution step, so
+       *  no prevention window (owner, 2026-12-13).
+       *  docs/brujah-antitribu-design.md §9.3 */
+      damageTarget?: number;
       /** "This vampire can burn this card to prevent N damage"
        *  (Wall of Filth) — an ability of the attached card. */
       burnToPrevent?: { amount: number; nonAggravated?: boolean };
@@ -2766,7 +2780,12 @@ export type UsabilityRule =
    *  usable by a blocking vampire": a block attempt is underway and the
    *  minion playing the card is the one attempting it. The minion half is
    *  per candidate, beside the lock gate (§9.4 gap 1). */
-  | "byBlockingMinion";
+  | "byBlockingMinion"
+  /** "Cannot be used while a block is being attempted, or has already
+   *  been successful" [ANK 20260316] (Mistaken Identity): no block attempt
+   *  on this action is underway and none has succeeded. After failed or
+   *  declined attempts it is fine. docs/brujah-antitribu-design.md §9.3 */
+  | "notDuringOrAfterBlock";
 
 /**
  * A condition on another party to the action (the acting minion or the
@@ -4022,6 +4041,12 @@ export interface CardSpec {
          *  ally you control"; the ally itself is never a legal target. */
         to: "undeadAlly";
       };
+      /** "He may lock to give a Brujah antitribu you control a maneuver"
+       *  (Survivalist) — offered before range in a combat with a vampire
+       *  of the clan you control, and good for THAT ROUND (owner,
+       *  2026-12-13). Usable the turn he is recruited [ANK 20180517].
+       *  docs/brujah-antitribu-design.md §9.3 */
+      lockForManeuver?: { clan: string };
     };
     /** "\<who\> can add N counters to this card as a [+M stealth] action"
      *  — a granted action whose whole effect is an accumulator
@@ -4718,6 +4743,11 @@ export interface CardSpec {
        *  actions against a card are directed unless the card says
        *  otherwise, so this is the exception and not the default. */
       undirected?: boolean;
+      /** "Any vampire(s) can burn this card with TWO +1 stealth actions"
+       *  (Pulled Fangs) — each successful action adds a counter to the
+       *  card, and the Nth burns it. Two actions in total, by whomever
+       *  [ANK 20170202-2]. docs/brujah-antitribu-design.md §9.3 */
+      actionsToBurn?: number;
       /** "Vampires can call a REFERENDUM to burn this card as a +1 stealth
        *  political action" (Anarch Revolt, War of Ages) — the action is
        *  political and undirected, and the referendum decides, rather than
