@@ -1,5 +1,5 @@
 {
- "fetchedAt": "2026-12-13T21:23:58.702Z",
+ "fetchedAt": "2026-12-13T21:40:11.002Z",
  "pool": [
   "Fifth Edition",
   "Fifth Edition (Anarch)",
@@ -4814,6 +4814,34 @@
    },
    "supported": true
   },
+  "100524": {
+   "card": {
+    "kind": "library",
+    "id": 100524,
+    "name": "Deny",
+    "types": [
+     "Action Modifier",
+     "Combat"
+    ],
+    "clans": [],
+    "disciplines": [
+     "dem"
+    ],
+    "poolCost": null,
+    "bloodCost": null,
+    "cardText": "[dem] [COMBAT] Press.\n[DEM] [ACTION MODIFIER] +1 stealth.",
+    "burnOption": false,
+    "image": "https://static.krcg.org/card/deny.jpg",
+    "sets": [
+     "Final Nights",
+     "Black Hand",
+     "Third Edition",
+     "Keepers of Tradition",
+     "Print on Demand"
+    ]
+   },
+   "supported": true
+  },
   "100526": {
    "card": {
     "kind": "library",
@@ -6014,6 +6042,32 @@
      "Fifth Edition (Anarch)",
      "New Blood",
      "Sabbat V5"
+    ]
+   },
+   "supported": true
+  },
+  "100641": {
+   "card": {
+    "kind": "library",
+    "id": 100641,
+    "name": "Enchanted Marionette",
+    "types": [
+     "Equipment"
+    ],
+    "clans": [
+     "Malkavian antitribu"
+    ],
+    "disciplines": [],
+    "poolCost": 3,
+    "bloodCost": null,
+    "cardText": "Unique.\nThis Malkavian antitribu gets +1 bleed and +1 stealth during bleed actions.",
+    "burnOption": false,
+    "image": "https://static.krcg.org/card/enchantedmarionette.jpg",
+    "sets": [
+     "Sabbat",
+     "Sabbat War",
+     "Third Edition",
+     "Print on Demand"
     ]
    },
    "supported": true
@@ -9509,6 +9563,36 @@
      "Vampire: The Eternal Struggle",
      "Camarilla Edition",
      "Third Edition"
+    ]
+   },
+   "supported": true
+  },
+  "101055": {
+   "card": {
+    "kind": "library",
+    "id": 101055,
+    "name": "Kindred Spirits",
+    "types": [
+     "Action"
+    ],
+    "clans": [],
+    "disciplines": [
+     "dem"
+    ],
+    "poolCost": null,
+    "bloodCost": null,
+    "cardText": "[dem] Ⓓ Bleed any Methuselah. Gain 1 pool if the bleed is successful (for 1 or more).\n[DEM] As above, with +1 bleed.",
+    "burnOption": false,
+    "image": "https://static.krcg.org/card/kindredspirits.jpg",
+    "sets": [
+     "Sabbat",
+     "Sabbat War",
+     "Camarilla Edition",
+     "Black Hand",
+     "Third Edition",
+     "Keepers of Tradition",
+     "First Blood",
+     "Print on Demand"
     ]
    },
    "supported": true
@@ -24958,6 +25042,31 @@
      "Keepers of Tradition",
      "Heirs to the Blood",
      "First Blood"
+    ]
+   },
+   "supported": true
+  },
+  "200572": {
+   "card": {
+    "kind": "crypt",
+    "id": 200572,
+    "name": "Harold Zettler, Pentex Director (G4)",
+    "clan": "Malkavian antitribu",
+    "capacity": 9,
+    "group": 4,
+    "disciplines": {
+     "Vic": "basic",
+     "Aus": "superior",
+     "Dem": "superior",
+     "Obf": "superior",
+     "Pot": "superior"
+    },
+    "cardText": "Sabbat: Giovanni get +1 bleed against you. +1 stealth.",
+    "advanced": false,
+    "image": "https://static.krcg.org/card/haroldzettlerpentexdirectorg4.jpg",
+    "sets": [
+     "Third Edition",
+     "Print on Demand"
     ]
    },
    "supported": true

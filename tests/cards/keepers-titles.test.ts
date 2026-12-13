@@ -446,6 +446,57 @@ describe("Martinelli's Ring", () => {
     expect(reaches(true)).toBe(false);
   });
 
+  it("wave F2a: Deny's press isn't offered to the bearer in combat; without the Ring it is", () => {
+    const pressOffered = (ring: boolean) => {
+      const state = threeSeatGame();
+      const v1 = state.seats[0]!.minions[0]!;
+      Object.assign(v1, { blood: 4, disciplines: { dem: "basic" } });
+      state.seats[1]!.minions.find((m) => m.id === "M")!.blood = 3;
+      state.seats[0]!.hand.push({ id: "dn1", name: "Deny" });
+      if (ring) onMinion(v1, "ring1", "Martinelli's Ring");
+      const engine = new VtesEngine(state, testRegistry);
+      runTrace(engine, [
+        ["Alice", "bleed:V1"],
+        ["Alice", "pass"], ["Bob", "pass"], ["Carol", "pass"],
+        ["Alice", "pass"],
+        ["Bob", "block:M"],
+      ]);
+      for (let i = 0; i < 60 && state.frames.some((f) => f.kind === "action"); i++) {
+        const o = ids(engine);
+        if (o.some((x) => x.startsWith("play:Deny:basic"))) return true;
+        runTrace(engine, [
+          [engine.decision()!.seat, o.find((x) => x === "pass") ?? o.find((x) => x === "strike:hand") ?? o[0]!],
+        ]);
+      }
+      return false;
+    };
+    expect(pressOffered(false)).toBe(true);
+    expect(pressOffered(true)).toBe(false);
+  });
+
+  it("wave F2a: the bearer may still play Kindred Spirits, aimed at another Methuselah", () => {
+    const state = threeSeatGame();
+    const v1 = state.seats[0]!.minions[0]!;
+    Object.assign(v1, { disciplines: { dem: "basic" } });
+    state.seats[0]!.hand.push({ id: "ks1", name: "Kindred Spirits" });
+    onMinion(v1, "ring1", "Martinelli's Ring");
+    const plays = ids(new VtesEngine(state, testRegistry)).filter((i) => i.startsWith("play:Kindred Spirits"));
+    expect(plays.length).toBe(2);
+  });
+
+  it("wave F2a: a Malkavian antitribu bearer can't take Enchanted Marionette", () => {
+    const offered = (ring: boolean) => {
+      const state = threeSeatGame();
+      const v1 = state.seats[0]!.minions[0]!;
+      v1.clan = "Malkavian antitribu";
+      state.seats[0]!.hand.push({ id: "em1", name: "Enchanted Marionette" });
+      if (ring) onMinion(v1, "ring1", "Martinelli's Ring");
+      return ids(new VtesEngine(state, testRegistry)).some((i) => i.startsWith("play:Enchanted Marionette"));
+    };
+    expect(offered(false)).toBe(true);
+    expect(offered(true)).toBe(false);
+  });
+
   it("every pool card the Ring can bar is one this file has checked", () => {
     // Pinned on purpose: a new card requiring Malkavian, Malkavian
     // antitribu, Dementation or Serpentis must be read against the Ring
@@ -466,7 +517,10 @@ describe("Martinelli's Ring", () => {
     expect(found).toEqual([
       "Childling Muse", // employ gate and arrival burn, tested above
       "Confusion", // the bearer's own action modifier, tested above (wave D2)
+      "Deny", // both halves the bearer's own, tested above (wave F2a)
+      "Enchanted Marionette", // equipment: the retainer/equipment gate (wave F2a)
       "Eyes of Chaos", // the bearer's own action modifier, tested above (wave D2)
+      "Kindred Spirits", // aimed at another Methuselah: allowed, tested above (wave F2a)
       "Malkavian Rider Clause", // a reaction on a referendum: no minion target
       "Muddled Vampire Hunter", // rush gate, tested above
       "Truth of a Thousand Lies", // both levels, tested above (wave D2)

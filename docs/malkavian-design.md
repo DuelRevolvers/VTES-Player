@@ -125,7 +125,8 @@ wave builds every data vampire the opening reaches (`data-cards-plan.md`
 
 ### Wave F2 — bleed and stealth (8)
 
-Expected to need no new engine code. "Bleed any Methuselah" was built
+**Split into F2a (built 0.13.16) and F2b; see §6.** Expected to need no
+new engine code. "Bleed any Methuselah" was built
 for hand play (`hand-play-design.md` gap 3), and `poolGainOnBleedSuccess`
 exists. If any card turns out to need a new sentence, the wave splits.
 
@@ -329,3 +330,53 @@ Brenner (wave 136).
    review before any code.
 4. **AI policy as recommended:** a seeded random pick for
    rock-paper-scissors, an expected-value pick for Game of Malkav.
+
+## 6. Wave F2 — bleed and stealth
+
+§1 said F2 splits if any card needs a new sentence. Four do, so it is
+two waves: **F2a** (no new engine code) and **F2b** (one small rule each).
+
+### 6.1 F2a — built 0.13.16
+
+`tests/cards/malkavian-bleed-wave.test.ts`.
+
+| Card | Text | Built as |
+| --- | --- | --- |
+| Kindred Spirits | "[dem] Ⓓ Bleed any Methuselah. Gain 1 pool if the bleed is successful (for 1 or more). [DEM] As above, with +1 bleed." | `actionBleed` + `actionTargetSeat` + `poolGainOnBleedSuccess`, the hand-play gap 3 shape. Only the chosen seat may block (p. 24). |
+| Deny | "[dem] [COMBAT] Press. [DEM] [ACTION MODIFIER] +1 stealth." | `modifierOrCombat`, Swift Cover's split. |
+| Enchanted Marionette | "Unique. This Malkavian antitribu gets +1 bleed and +1 stealth during bleed actions." | Equipment, `requiresClan`, flat +1 bleed and a conditional +1 stealth on bleeds. Not optional [RTR 19980707]. |
+| Harold Zettler, Pentex Director (G4) | "Sabbat: Giovanni get +1 bleed against you. +1 stealth." | Hektor's aura with `clan: "Giovanni"`. Inert until a Giovanni is in the pool. |
+
+Two readings, both following a built sibling:
+
+- **Enchanted Marionette on a bearer who isn't Malkavian antitribu**
+  (taken over by the equip action [ANK 20180719-3]) keeps the bonus, as
+  Stolen Police Cruiser's "This Anarch" does.
+- **"Giovanni" is the registry's Giovanni**, not Hecata. The registry
+  keeps the two clans apart.
+
+**Martinelli's Ring** ("the bearer cannot use [ser] or [dem] cards on
+themselves" [LSJ 20080212]; owner ruling 2026-11-25 in
+`keepers-of-tradition-design.md` §0 item 5) pins every pool card it can
+bar, so F2a's three were read against it:
+
+- **Kindred Spirits:** aimed at another Methuselah, so the bearer may
+  play it (the ruling's "a card that targets someone else").
+- **Enchanted Marionette:** equipment, so the built retainer and
+  equipment gate refuses it.
+- **Deny:** its [DEM] action modifier was already refused (the bearer's
+  own action). Its [dem] press is the bearer's own combat effect, read
+  the same way: a combat mode that is **not a strike** isn't offered to
+  a bearer. This gate is new in `compileCombatCard`. A strike aims at
+  the opposing minion, which the ruling doesn't settle; the first
+  Dementation strike in the pool (Coma, F5) answers that half. **For the
+  owner to confirm.**
+
+### 6.2 F2b — the four new sentences
+
+| Card | Text | New rule |
+| --- | --- | --- |
+| Aristotle de Laurent (G3) | "Sabbat: While Aristotle is ready, each Methuselah gets +1 hand size. +1 stealth." | A crypt static read by `handSizeOf` for **every** seat, gated on the vampire being ready (not in torpor). Carmelita's is the controller-only sibling. |
+| Bela (G5) | "Independent: Bela cannot perform political actions. -1 stealth." | A self static, `cannotActPolitical`, read in the one political gate (`auraBlocksPolitical`), beside the aura that already bars primogen (Beyond Reproach). |
+| Tryphosa (G4) | "Camarilla Prince of Rome: While Tryphosa is ready, any Malkavian's bleed actions cost 1 additional blood and get +1 stealth." | The stealth is an aura (`bleedStealth`, `clan: "Malkavian"`) gated on its holder being ready. The cost is Torpid Blood's shape: read at announcement, stamped on the action, and **paid only if the bleed succeeds** [PIB 20121031] (p. 27). A Malkavian who can't pay isn't offered the bleed (`tollAffordable`'s rule). "Malkavian" is the clan only, not Malkavian antitribu. |
+| Into Thin Air | "Do not replace until your unlock phase. [obf] +1 stealth. Once this action, this vampire may burn 1 blood to give an ally or younger vampire -1 intercept. Into Thin Air and Lost in Crowds cannot both be played on the same action. [OBF] As above, but for +2 stealth." | `delayedReplace: "unlock"` (Legwork) and `notWithThisAction` on **both** cards. The burn is a grant on the action frame, the mirror of Eyes of the Wild's burn for intercept: offered to the acting Methuselah during a block attempt by an ally or a younger vampire, only while that blocker's intercept meets the stealth (p. 26: stealth and intercept only when needed), once per action. |

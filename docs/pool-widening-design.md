@@ -1006,6 +1006,29 @@ than the 1,130 in the table above; the difference is 3 Conviction cards
 a slightly different discipline test. Re-derive it rather than trusting
 either number.
 
+### Bundle F wave F2a — bleed and stealth with no new engine code (3 library, 1 crypt), 2026-12-13, 0.13.16
+
+`docs/malkavian-design.md` §6.1. F2 split in two because four of its
+eight cards need a new sentence (§6.2, wave F2b). Built: Kindred Spirits
+(a bleed at any seat that gains pool), Deny (a press, or +1 stealth at
+superior), Enchanted Marionette (bleed equipment for a Malkavian
+antitribu) and Harold Zettler (+1 stealth, and Hektor's bleed aura for
+Giovanni). Library 1,012 → 1,015, crypt 349 → 350, total 1,361 → 1,365,
+supported 1,174 → 1,178. Precons: Malkavian antitribu (Black Hand)
+64% → 71%, (Third Edition) 78% → 87%, Starter Kit 83% → 92%; Malkavian
+(Keepers of Tradition) 63% → 72%, (First Blood) 69% → 84%.
+
+- **Each card reuses a built sibling's shape.** The one new line is a
+  Martinelli's Ring gate in `compileCombatCard`, found by the Ring's pin
+  test: a non-strike Dementation or Serpentis combat mode (Deny's press)
+  isn't offered to the bearer. It extends the owner's 2026-11-25 ruling
+  on the bearer's own action modifiers, and waits on owner confirmation
+  (`malkavian-design.md` §6.1).
+- **What it found:** an undirected action carries +1 stealth of its own,
+  so a "stealth only during bleeds" test must compare a hunt against 1,
+  not 0. And the Ring's pin test did its job: it stopped Deny joining the
+  pool unread against the Ring.
+
 ### Bundle F wave F1 — the Malkavian opening and its data vampires (9 crypt, plus 17 free), 2026-12-13, 0.13.15
 
 `docs/malkavian-design.md` §0.2, §1. Owner approval 2026-12-13 (§5.1):

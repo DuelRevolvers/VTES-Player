@@ -4608,6 +4608,20 @@ function compileCombatCard(spec: CardSpec): CardHandler {
           continue;
         }
         if (refused(ctx, modeRefusal(m, mode, spec, ctx.state))) continue;
+        // "The bearer cannot use [ser] or [dem] cards on themselves"
+        // [LSJ 20080212] (Martinelli's Ring). A mode that is not a strike
+        // (Deny's press) is the bearer's own, as an action modifier on its
+        // own action is (owner ruling 2026-11-25). A strike aims at the
+        // opposing minion, which the ruling leaves open; the first such
+        // strike in the pool (Coma, wave F5) answers that half.
+        // docs/malkavian-design.md §6.1
+        if (
+          combatWindowFor(mode) !== "combat.chooseStrike" &&
+          bearerBarsCard(m, specRequirement(spec))
+        ) {
+          refuse(ctx, "barred");
+          continue;
+        }
         // "Frenzy cards cannot be used ON this vampire" (Tranquility
         // Shield). Which vampire a frenzy mode is used on comes from its
         // own effects, not a list of card names — see

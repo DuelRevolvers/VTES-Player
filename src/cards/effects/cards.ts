@@ -21205,6 +21205,71 @@ export const cardSpecs: CardSpec[] = [
   // employs that retainer … Pay the cost as normal. This is not an
   // action." The rest is `trophyRetainers`.
   trophy(102036, "Trophy: Retainers", { statics: {} }),
+  // Bundle F, wave F2a (docs/malkavian-design.md §6). Every sentence below
+  // is one the engine already had.
+  // "[dem] Ⓓ Bleed any Methuselah. Gain 1 pool if the bleed is successful
+  //  (for 1 or more). [DEM] As above, with +1 bleed." The seat is chosen at
+  //  announcement, as Cat Burglary's superior does (hand-play gap 3).
+  {
+    krcgId: 101055,
+    name: "Kindred Spirits",
+    cardType: "action",
+    bloodCost: 0,
+    usable: [],
+    modes: [
+      {
+        level: "basic",
+        discipline: "dem",
+        effects: [
+          { kind: "actionBleed", bonus: 0 },
+          { kind: "actionTargetSeat" },
+          { kind: "poolGainOnBleedSuccess", amount: 1 },
+        ],
+      },
+      {
+        level: "superior",
+        discipline: "dem",
+        effects: [
+          { kind: "actionBleed", bonus: 1 },
+          { kind: "actionTargetSeat" },
+          { kind: "poolGainOnBleedSuccess", amount: 1 },
+        ],
+      },
+    ],
+  },
+  // "[dem] [COMBAT] Press. [DEM] [ACTION MODIFIER] +1 stealth." Swift
+  //  Cover's split: each mode goes to the compiler its effect belongs to.
+  {
+    krcgId: 100524,
+    name: "Deny",
+    cardType: "modifierOrCombat",
+    bloodCost: 0,
+    usable: [],
+    modes: [
+      { level: "basic", discipline: "dem", effects: [{ kind: "press", continueOnly: false }] },
+      { level: "superior", discipline: "dem", effects: [{ kind: "modifyStealth", amount: 1 }] },
+    ],
+  },
+  // "Unique. This Malkavian antitribu gets +1 bleed and +1 stealth during
+  //  bleed actions." Not optional [RTR 19980707]. The clan icon is the
+  //  play requirement (p. 10); a bearer who later takes it over is read as
+  //  Stolen Police Cruiser's "This Anarch" is: the bonus is the bearer's.
+  {
+    krcgId: 100641,
+    name: "Enchanted Marionette",
+    cardType: "equipment",
+    bloodCost: 0,
+    poolCost: 3,
+    unique: true,
+    requiresClan: ["Malkavian antitribu"],
+    permanent: {
+      where: "bearer",
+      statics: { bleed: 1, conditional: [{ stealth: 1, actionKinds: ["bleed"] }] },
+      tags: [],
+    },
+    usable: [],
+    modes: [{ level: "basic", discipline: null, effects: [] }],
+  },
 ];
 
 /** A master trophy: no cost, no play window of its own, `permanent` is what
@@ -22242,6 +22307,14 @@ export const cryptSpecs: CardSpec[] = [
   flatCrypt(200209, "Bloody Mary (G5)", { bleed: 1 }),
   // "Camarilla: +1 bleed."
   flatCrypt(200822, "Lazarus James (G4)", { bleed: 1 }),
+  // Bundle F, wave F2a (docs/malkavian-design.md §6).
+  // "Sabbat: Giovanni get +1 bleed against you. +1 stealth." Hektor's aura
+  //  with another clan: whole, and inert until a Giovanni is in the pool.
+  //  The registry keeps Giovanni and Hecata apart, so a Hecata isn't one.
+  cryptPerm(200572, "Harold Zettler, Pentex Director (G4)", {
+    statics: { stealth: 1 },
+    aura: { scope: "global", clan: "Giovanni", bleedAgainstController: 1 },
+  }),
 ];
 
 /** A crypt card whose whole ability is unconditional statics. */

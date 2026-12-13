@@ -607,7 +607,9 @@ describe("gap 3: a bleed aimed at someone other than the prey", () => {
       if (!("def" in v)) throw new Error(`${name} refused: ${v.refused}`);
       return v.def.modes;
     };
-    expect(modes("Kindred Spirits").map((m) => m.bleedAt)).toEqual(["any", "any"]);
+    // Kindred Spirits ("any", both modes) was read here until Bundle F
+    // wave F2a built it as a real card; Cat Burglary's superior below is
+    // now the last unbuilt "Bleed any Methuselah".
     expect(modes("Night Moves").map((m) => m.bleedAt)).toEqual(["predatorOrPrey", "predatorOrPrey"]);
     // Cat Burglary: the basic line bleeds the prey, the superior any seat.
     expect(modes("Cat Burglary").map((m) => m.bleedAt)).toEqual([undefined, "any"]);

@@ -1574,6 +1574,12 @@ function fourSeatGame(seed: number): GameState {
     "Akhenaten, The Sun Pharaoh",
     "Kherebutu",
     "Tutu the Doubly Evil One",
+    // Bundle F, wave F2a: a bleed at any seat that pays pool, a press or
+    // stealth by mode, and a Malkavian antitribu's bleed equipment. The
+    // fuzz minions carry dem through the w28–w36 vampires.
+    "Kindred Spirits",
+    "Deny",
+    "Enchanted Marionette",
   ];
   const seats = ["A", "B", "C", "D"].map((id, i) => {
     const cards: CardInstance[] = [];
@@ -1817,6 +1823,8 @@ function fourSeatGame(seed: number): GameState {
             ["w34", "Quira, The Bitch Queen (G2)", { obt: "basic" as const, tha: "basic" as const, aus: "superior" as const, obf: "superior" as const }],
             ["w35", "Bloody Mary (G5)", { pre: "basic" as const, aus: "superior" as const, dem: "superior" as const, obf: "superior" as const }],
             ["w36", "Lazarus James (G4)", { obf: "basic" as const, tha: "basic" as const, aus: "superior" as const, dem: "superior" as const, pre: "superior" as const }],
+            // Bundle F, wave F2a: +1 stealth and a Giovanni bleed aura.
+            ["w37", "Harold Zettler, Pentex Director (G4)", { vic: "basic" as const, aus: "superior" as const, dem: "superior" as const, obf: "superior" as const, pot: "superior" as const }],
           ] as const
         ).map(([suffix, crypt, disciplines]) => {
           const brujahAntitribu = WAVE_134_CRYPT.has(crypt);
@@ -1839,7 +1847,7 @@ function fourSeatGame(seed: number): GameState {
             ...((["w17", "w18", "w19", "w20", "w21", "w22", "w23", "w24", "w25", "w26", "w27"] as string[]).includes(suffix)
               ? { clan: "Brujah antitribu" as const }
               : {}),
-            ...((["w28", "w29", "w30", "w31", "w32", "w33", "w34"] as string[]).includes(suffix)
+            ...((["w28", "w29", "w30", "w31", "w32", "w33", "w34", "w37"] as string[]).includes(suffix)
               ? { clan: "Malkavian antitribu" as const }
               : {}),
             ...(crypt === "Kite (G2)" || crypt === "Rodolfo (G3)" ? { title: "bishop" as const } : {}),

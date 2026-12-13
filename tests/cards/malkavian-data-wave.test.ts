@@ -137,14 +137,19 @@ describe("the opening (§0.2)", () => {
     }
   });
 
-  it("admits exactly those 17 and the nine built, and no other legacy Malkavian", () => {
+  // Vampires later F waves built; each wave adds its own here.
+  const LATER = [
+    200572, // Harold Zettler, F2a
+  ];
+
+  it("admits exactly those 17, the nine built and the later waves', and no other legacy Malkavian", () => {
     const legacy = Object.values(reg.entries)
       .map((e) => e.card)
       .filter((c) => c.kind === "crypt" && /^Malkavian/.test(c.clan ?? ""))
       .filter((c) => !c.sets.some((s) => /Fifth|Sabbat V5|New Blood/.test(s)))
       .map((c) => c.id)
       .sort();
-    expect(legacy).toEqual([...FREE, ...BUILT].sort());
+    expect(legacy).toEqual([...FREE, ...BUILT, ...LATER].sort());
   });
 
   it("admits all nine data vampires as supported", () => {
