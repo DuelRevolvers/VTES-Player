@@ -10703,6 +10703,23 @@ export class VtesEngine implements EngineOps {
       this.notifyEnterPlay(card.id);
       return true;
     }
+    // A plain master put in play from a pile (Bindusara's libraries,
+    // Goblinism's Secure Haven): placed as its own resolution places it, on
+    // the bearer only where it goes on a minion. A unique copy another
+    // Methuselah controls is contested by the sweep (p. 17), as it is when
+    // the master is played. docs/hand-play-design.md §12.10.2 question 11
+    const host = findMinion(this.state, bearer);
+    const master = host ? handler.masterEntry?.(this.state, seat, host) : null;
+    if (master) {
+      this.putPermanentInPlay({
+        card,
+        seat,
+        attachTo: master.attaches ? bearer : null,
+        statics: master.statics,
+        tags: master.tags,
+      });
+      return true;
+    }
     return false;
   }
 

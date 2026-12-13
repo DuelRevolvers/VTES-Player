@@ -1654,6 +1654,22 @@ export interface CardHandler {
     tags: string[];
     life?: number;
   };
+  /** A master's printed kinds as it would sit in play ("location",
+   *  "haven"): its tags and its exclusivity key. Asked by a search that
+   *  names them (Goblinism), since a master carries no `permanentTags`.
+   *  docs/hand-play-design.md §12.10.2 question 11 */
+  masterTags?(): string[];
+  /** A plain master put in play from a pile (Bindusara, Goblinism): no
+   *  counters, aura, title, payout, controller requirement or Discipline,
+   *  and on a minion only where it goes on one of its controller's own.
+   *  Null when it can't go on `bearer`. Absent on any other card, which
+   *  `playCardFromHand` then can't place. docs/hand-play-design.md
+   *  §12.10.2 question 11 */
+  masterEntry?(state: GameState, seat: SeatId, bearer: MinionState): {
+    statics: PermanentStatics;
+    tags: string[];
+    attaches: boolean;
+  } | null;
   /** Ally stats entering play (mode-aware for the same reason), plus the
    *  self-attached entry carrying the ally's own card text (statics and
    *  abilities reuse the permanent machinery). */

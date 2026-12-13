@@ -3410,6 +3410,88 @@ search (`allyFetchCandidates`) is the built shape to start from.
 
 `NO_TOOL` now refuses 30 cards.
 
+**Built (0.13.04), path 3c: group F, and Children of Stone.** Two cards
+are newly dealt, and no card that was dealt before is lost (checked by
+comparing every catalog verdict against 0.13.03):
+
+| Card | Line | Built rule |
+| --- | --- | --- |
+| The Summoning | [PRE] "Search your library for an ally. This vampire recruits that ally (requirements and cost apply as normal). Shuffle afterward." | New `HandCardDef` mode field `search`: the built `searchEquip` (Magic of the Smith's), asked at resolution (p. 48), with `cardTypes: ["ally"]`. Its [pre] line stays a search to hand in the hand window. |
+| Children of Stone | [tha] "Equip with an equipment card from your hand and reduce its cost by 1 pool or 1 blood (requirements apply as normal)." | Path 3b's `fetch` with `costCut { pool: 1, blood: 1 }`. |
+| | [vis] "Search your library (shuffle afterward) and/or hand for a gargoyle creature retainer and employ it (requirements and cost apply as normal)." | `search` with `tags: ["gargoyle"]` and the new `alsoHand`. A card found in the hand is replaced (p. 7). |
+| | [VIS] "As [vis] above, but reduce its cost by 1 blood or pool." | The same, with `costCut { pool: 1, blood: 1 }`. |
+
+The lines are read whole, from a new `MODE_LINES` table, and taken out
+before the loosening and `NO_TOOL` scans. What changed in the built search:
+
+- `searchEquip` gained `tags`, `alsoHand` and `costCut`. The frame carries
+  the version played (`level`), because Children of Stone's two [vis]
+  levels search on different terms.
+- Its finds come from one helper, `searchFinds`. It now asks
+  `bearerRefuses` too (own-copy uniqueness, a second vehicle, Depravity),
+  the question `playFromHandChoices` already asked, so Magic of the Smith
+  no longer offers a unique equipment its seat already has. The cost cut is
+  one helper, `costCuts`, shared with `playFromHandChoices`.
+- An answer's label names the play: "Recruit", "Employ" or "Equip with",
+  "from your hand", and the cut.
+
+A hand-dealt retainer now carries its printed kind as tags
+(`HandCardDef.kinds`): the words before "with N life", so "Gargoyle
+creature with 2 life." is `["gargoyle", "creature"]`, and "Ghoul" and
+"Animal" match the tags built retainers carry. Without it, no hand-dealt
+gargoyle could be found.
+
+**A gap in the design: Bindusara and Goblinism wait on question 11.** The
+design checked Bindusara against Magic of the Smith's search and found
+that the play-from-a-pile op (`playCardFromHand`) places only equipment,
+retainers and allies. A master enters play only through its own handler,
+as it resolves. Bindusara's three libraries and Goblinism's havens (Secure
+Haven is a master; Zaire River Ferry is equipment) need that op to place a
+master, which is new kernel code. Both stay refused with their old reason.
+
+`NO_TOOL` now refuses 28 cards.
+
+**Built (0.13.05), question 11: a master from a library.** Bindusara and
+Goblinism are newly dealt, and no card that was dealt before is lost
+(checked against 0.13.04):
+
+| Card | Built rule |
+| --- | --- |
+| Bindusara (G2) | New `HandVampireDef.actionSearch`, read on his exact sentence. His action, undirected with no stealth, raises the built search on success in place of the hand window. It finds the three named masters, priced on him as normal, or nothing, and shuffles. His "+1 bleed." stays his ability text. |
+| Goblinism | Its [MYT] line joins `MODE_LINES` at [myt]'s +1 stealth. It searches for a master or equipment tagged `location`. Each find can go to the hand, shown to the table (`CardSearchedToHand` with no `hidden`). A find tagged `haven` can instead go on the acting vampire, priced as normal. The library is shuffled, then the hand is discarded down ("Shuffle and discard afterward"). [myt] stays a search to hand in the hand window. |
+
+What it needed:
+
+- **The kernel branch.** `enterPermanent`, the op both searches use,
+  places a master through a new handler query, `masterEntry`. It goes in
+  the seat's region, or on the bearer when the master goes on a minion,
+  with the tags and statics its own resolution gives it.
+- **What counts as plain.** `compileSpec` answers `masterEntry` only for a
+  plain master: no counters, aura, title, payout, controller requirement,
+  Discipline, once-per-turn or once-per-game limit, or choice of minion
+  other than one of its controller's own. Secure Haven qualifies, and its
+  query checks that the bearer is a minion its own play could have
+  chosen. Any other master isn't offered into play by either search, so
+  `playCardFromHand` is never asked to place one it can't.
+- **A master's kinds.** `masterTags` gives a master's kinds, its tags
+  plus its exclusivity key, so Secure Haven reads as a `haven`. It's read
+  before `permanentTags`, because Secure Haven's own handler carries
+  `permanentTags` without the key.
+- **Unique copies.** A copy the seat already controls isn't offered
+  (`bearerRefuses`, p. 17). A copy another Methuselah controls is
+  offered, and the contest sweep contests it as it would a played copy.
+  That answers the rule question question 11 left open.
+- **One search, two compilers.** The search's answers and their effect
+  are now one exported function, `searchChoice`, which the card compiler
+  and the hand vampire both use. A find's label names the play: "Put in
+  play:" for a master in the region, "Put on \<vampire\>:" for one on a
+  minion.
+
+Like every other play from a pile, the op still records the master as a
+`CardPlayed`.
+
+`NO_TOOL` now refuses 26 cards.
+
 ### 12.6 "Does not unlock as normal"
 
 **The rule.** "At the beginning of your unlock phase, you must unlock all
@@ -3658,5 +3740,24 @@ rest.
 
 Group C waits on question 7's build, which waits on the owner.
 
-**Owner answers (December 12, 2026): all three as recommended.** Path 3a
-is built (0.13.02, with group D); 3b and 3c come next; group G waits.
+**Owner answers (December 12, 2026): all three as recommended.** Paths 3a
+to 3c are built (0.13.02 to 0.13.04), and question 11 with them (0.13.05);
+group G waits.
+
+11. **A master from a library (Bindusara, Goblinism superior; 0.13.04).**
+    Bindusara: "search your library for an Arcane Library, Elder Library or
+    Fragment of the Book of Nod and put that card in play. (Pay cost as
+    normal.)" Goblinism: "if the location or equipment is a haven, you may
+    put it on this vampire instead (requirements and cost, if any, must be
+    met and paid as normal)". The op that plays a card from a pile can't
+    place a master. Should `playCardFromHand` get a master branch, limited
+    to a master that enters play with no counters, aura or choice of its
+    own (the three libraries and Secure Haven all qualify), or should both
+    cards stay refused? **Recommended: build the narrow branch.** Its open
+    rule question is a unique master another Methuselah already controls:
+    the built hand play's own-copy check refuses only a copy the seat
+    controls.
+
+    **Owner answer (December 13, 2026): as recommended. Built (0.13.05).**
+    The open question had a built answer: the contest sweep contests the
+    other Methuselah's copy (p. 17).

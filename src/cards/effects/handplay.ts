@@ -55,6 +55,7 @@ import {
   playFromHandChoices,
   raiseHandWindow,
   refuse,
+  searchChoice,
   stealthNeeded,
 } from "./compile.ts";
 import type { ActionCondition, CardMode, CardSpec, EffectPrimitive, PartyCondition, PlayFromHandFilter, UsabilityRule } from "./spec.ts";
@@ -168,6 +169,22 @@ function actionEffects(mode: HandMode): EffectPrimitive[] {
         types: [...f.types],
         ...(f.tags ? { tags: [...f.tags] } : {}),
         ...(f.costCut ? { costCut: { ...f.costCut } } : {}),
+      },
+      ...stealth,
+    ];
+  }
+  // §12.5 path 3c: searched at resolution, never announced (p. 48), by the
+  // built `searchEquip`, which asks the acting seat and shuffles.
+  if (mode.search) {
+    const s = mode.search;
+    return [
+      {
+        kind: "searchEquip",
+        cardTypes: [...s.types],
+        ...(s.tags ? { tags: [...s.tags] } : {}),
+        ...(s.alsoHand ? { alsoHand: true as const } : {}),
+        ...(s.costCut ? { costCut: { ...s.costCut } } : {}),
+        ...(s.toHand ? { toHand: { intoPlayTags: [...s.toHand.intoPlayTags] } } : {}),
       },
       ...stealth,
     ];
@@ -583,7 +600,8 @@ export function handSpecFor(def: HandCardDef): CardSpec {
               ? [...stays.tags]
               : def.weapon
                 ? ["weapon", ...(def.weapon.melee ? ["melee"] : []), ...(def.weapon.gun ? ["gun"] : [])]
-                : [],
+                : // A retainer's printed kind ("Gargoyle creature"), §12.5 path 3c.
+                  [...(def.kinds ?? [])],
             ...(stays?.attach
               ? {
                   attach: {
@@ -1980,6 +1998,42 @@ function handVampireHandler(def: HandVampireDef): CardHandler {
   const vampireOf = (entry: PermanentInPlay, owner: { minion: string | null }, state: GameState): Holder | null =>
     holding(owner.minion !== null && owner.minion === entry.card.id ? findMinion(state, owner.minion) : null);
   addHandUse(h, def.name, def.ability !== undefined, def.action, vampireOf, false, false, def);
+  // §12.10.2 question 11: "Bindusara can take an action to allow you to
+  // search your library for an Arcane Library, Elder Library or Fragment of
+  // the Book of Nod and put that card in play". On success the built search
+  // is asked of its player (p. 48) in place of the hand window: the named
+  // masters, priced on the acting vampire as normal, or nothing; shuffled
+  // whatever is found.
+  if (def.actionSearch) {
+    const eff: Extract<EffectPrimitive, { kind: "searchEquip" }> = {
+      kind: "searchEquip",
+      cardTypes: ["master"],
+      names: [...def.actionSearch.names],
+    };
+    const search = searchChoice(def.name, () => eff);
+    const priorOptions = h.choiceOptions;
+    const priorApply = h.applyChoice;
+    h.choiceOptions = (frame, state, registry) =>
+      frame.key === "searchEquip" ? search.options(frame, state, registry) : (priorOptions?.(frame, state, registry) ?? []);
+    h.applyChoice = (frame, choice, ops) => {
+      if (frame.key !== "searchEquip") {
+        priorApply?.(frame, choice, ops);
+        return;
+      }
+      search.apply(frame, choice, ops);
+    };
+    h.resolveGrantedAction = (entry, af, ops) => {
+      ops.raiseChoice({
+        seat: af.actingSeat,
+        cardName: def.name,
+        cardId: entry.card.id,
+        key: "searchEquip",
+        params: { minion: af.acting },
+        // "Find nothing" is the decline: a pass would skip the shuffle.
+        optional: false,
+      });
+    };
+  }
   // §12.5 path 1: "If Venere is in torpor during your unlock phase, he may
   // burn 1 blood to move to your ready region". An ability, not the
   // leave-torpor action (p. 34), so nothing can block it. Offered only in

@@ -5161,6 +5161,12 @@ export interface HandVampireDef {
    *  not while he holds equipment with these tags). The built
    *  `playFromHand`, offered as its ability in `combat.beforeRange`. */
   combatEquip?: { tags: string[]; once?: true; unlessHolding?: string[] };
+  /** "Bindusara can take an action to allow you to search your library
+   *  for an Arcane Library, Elder Library or Fragment of the Book of Nod
+   *  and put that card in play. (Pay cost as normal.) Shuffle your library
+   *  afterward." (§12.10.2 question 11): its action's success raises the
+   *  built search, for these cards by name, in place of the hand window. */
+  actionSearch?: { names: string[] };
   text: string;
   image?: string;
 }
@@ -5426,6 +5432,20 @@ export interface HandCardDef {
      *  hand. The cost of that card is reduced by 1 pool or by up to 2
      *  blood.", Jack of Both Sides). Like a rush, no window opens. */
     fetch?: { types: PlayCostCardType[]; tags?: string[]; costCut?: { pool: number; blood: number } };
+    /** §12.5 path 3c: a line whose whole effect searches the library (and,
+     *  where printed, the hand) for a card the acting vampire plays, through
+     *  the built `searchEquip`, asked at resolution (p. 48). "Search your
+     *  library for an ally. This vampire recruits that ally" (The Summoning
+     *  superior). No window opens. */
+    search?: {
+      types: PlayCostCardType[];
+      tags?: string[];
+      alsoHand?: true;
+      costCut?: { pool: number; blood: number };
+      /** Goblinism superior: any find to the hand, shown, or one carrying
+       *  these tags (a haven) on the acting vampire instead. */
+      toHand?: { intoPlayTags: string[] };
+    };
   }>;
   /** "A vampire can play only one X each round / combat" (p. 32), per
    *  vampire, by the built `combatLimit` (step 4). */
@@ -5468,6 +5488,11 @@ export interface HandCardDef {
   life?: number;
   unique?: true;
   weapon?: { melee?: true; gun?: true };
+  /** A retainer's printed kind, from its header ("Gargoyle creature with 2
+   *  life." is `["gargoyle", "creature"]`), carried as its tags in play, so
+   *  "a gargoyle creature retainer" (Children of Stone) and "an animal
+   *  retainer" find it as they find a built one (§12.5 path 3c). */
+  kinds?: string[];
   /** Step 6: the text a permanent prints past its header. While it is in
    *  play its controller may open the hand window from it (`hand:use`),
    *  as a hand vampire's ability does. Absent when it prints nothing. */

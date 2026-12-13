@@ -1109,17 +1109,7 @@ export function playFromHandChoices(
         // (Contraband superior): one option per legal split.
         // "…reduced by 1 pool OR by up to 2 blood" (Jack of Both Sides):
         // one option per resource the card costs, the cut capped at it.
-        const cuts: Array<{ pool: number; blood: number }> = [];
-        if (filter.costCut) {
-          if (filter.costCut.pool > 0 && cost.pool > 0) {
-            cuts.push({ pool: Math.min(filter.costCut.pool, cost.pool), blood: 0 });
-          }
-          if (filter.costCut.blood > 0 && cost.blood > 0) {
-            cuts.push({ pool: 0, blood: Math.min(filter.costCut.blood, cost.blood) });
-          }
-        }
-        if (cuts.length === 0) cuts.push({ pool: 0, blood: 0 });
-        for (const cut of cuts) {
+        for (const cut of costCuts(filter.costCut, cost)) {
           const pool = cost.pool - cut.pool;
           const bloodCost = cost.blood - cut.blood;
           const maxBlood = filter.halfCostInBlood ? Math.floor(pool / 2) : 0;
@@ -1357,6 +1347,218 @@ function nonEmptySubsets<T>(xs: T[]): T[][] {
  * top" (Vast Wealth) — the one search in the pool with no choice in it,
  * because the card names the card by POSITION. Still shuffles (p. 14).
  */
+/** "The cost of that card is reduced by 1 pool or by up to 2 blood": one
+ *  cut per resource the card costs, each capped at what it costs, so the
+ *  cost never goes below 0. A card that costs neither, or no printed cut,
+ *  gets the one answer with nothing taken off. */
+function costCuts(
+  cut: { pool: number; blood: number } | undefined,
+  cost: { pool: number; blood: number },
+): Array<{ pool: number; blood: number }> {
+  const out: Array<{ pool: number; blood: number }> = [];
+  if (cut) {
+    if (cut.pool > 0 && cost.pool > 0) out.push({ pool: Math.min(cut.pool, cost.pool), blood: 0 });
+    if (cut.blood > 0 && cost.blood > 0) out.push({ pool: 0, blood: Math.min(cut.blood, cost.blood) });
+  }
+  if (out.length === 0) out.push({ pool: 0, blood: 0 });
+  return out;
+}
+
+/**
+ * Every card a resolved search into play can find (Magic of the Smith,
+ * The Summoning, Children of Stone; p. 48). "Requirements and cost apply
+ * as normal": the printed type and sub-types, a version this bearer could
+ * play, whatever refuses an incoming card (`bearerRefuses`, the question
+ * `playFromHandChoices` asks), and a price after any cut that the bearer
+ * and seat can pay. One per card and cut, in the pile it is in.
+ * docs/hand-play-design.md §12.5 path 3c
+ */
+function searchFinds(
+  state: GameState,
+  registry: HandlerRegistry,
+  seatId: SeatId,
+  bearer: MinionState,
+  eff: Extract<EffectPrimitive, { kind: "searchEquip" }>,
+): Array<{
+  card: CardInstance;
+  zone: "library" | "hand";
+  mode: DisciplineLevel | null;
+  cut: { pool: number; blood: number } | null;
+}> {
+  const seat = getSeat(state, seatId);
+  const out: ReturnType<typeof searchFinds> = [];
+  const piles: Array<["library" | "hand", CardInstance[]]> = [
+    ["library", seat.library],
+    ...(eff.alsoHand ? [["hand", seat.hand] as ["hand", CardInstance[]]] : []),
+  ];
+  for (const [zone, pile] of piles) {
+    for (const card of pile) {
+      if (!searchFound(card, registry, eff)) continue;
+      const h = registry[card.name]!;
+      // A master's own kinds first: a bespoke master handler can carry
+      // `permanentTags` without its exclusivity key (Secure Haven's haven).
+      const tags = h.masterTags?.() ?? h.permanentTags ?? [];
+      // "…if the location is a HAVEN, you may put it on this vampire
+      // instead" (Goblinism): the rest of its finds only go to the hand.
+      if (eff.toHand && !eff.toHand.intoPlayTags.some((t) => tags.includes(t))) continue;
+      // A master goes in only where `playCardFromHand` can place it.
+      if (h.isMasterCard && !h.masterEntry?.(state, seatId, bearer)) continue;
+      const mode = (h.modesPlayableBy?.(bearer) ?? [])[0];
+      if (mode === undefined) continue;
+      const types = h.costTypes?.(mode, undefined) ?? [];
+      if (bearerRefuses(state, seatId, bearer, h, card.name, tags, types)) continue;
+      const cost = playCostFor(
+        state,
+        {
+          name: h.name,
+          bloodCost: h.bloodCost,
+          poolCost: h.poolCost ?? 0,
+          types,
+          requires: h.requiresDisciplines?.(mode, undefined) ?? [],
+        },
+        bearer,
+        null,
+        null,
+        bearer.id,
+        seatId,
+      );
+      for (const cut of costCuts(eff.costCut, cost)) {
+        // p. 9: enough pool, the last of it included.
+        if (bearer.blood < cost.blood - cut.blood || seat.pool < cost.pool - cut.pool) continue;
+        out.push({ card, zone, mode, cut: cut.pool > 0 || cut.blood > 0 ? cut : null });
+      }
+    }
+  }
+  return out;
+}
+
+/** Does this card answer the search's printed description: its type, its
+ *  name where the card names them (Bindusara), and its sub-types
+ *  (a gargoyle creature retainer, a location)? A master's kinds come from
+ *  `masterTags`, since a master carries no `permanentTags`. */
+function searchFound(
+  card: CardInstance,
+  registry: HandlerRegistry,
+  eff: Extract<EffectPrimitive, { kind: "searchEquip" }>,
+): boolean {
+  if (!searchMatches(card, registry, eff.cardTypes, false)) return false;
+  if (eff.names && !eff.names.includes(card.name)) return false;
+  const h = registry[card.name]!;
+  const tags = h.masterTags?.() ?? h.permanentTags ?? [];
+  return (eff.tags ?? []).every((t) => tags.includes(t));
+}
+
+/**
+ * The resolved search's answers and their effect (p. 48), for a card
+ * whose action searches (`searchEquip`) and for a hand vampire whose
+ * action does (Bindusara). `effFor` reads the version played off the
+ * frame. Every answer is fixed here: into play, priced as normal
+ * (`searchFinds`); to the hand, shown, where the card prints it
+ * (Goblinism); or nothing. The library is shuffled whatever is found.
+ */
+export function searchChoice(
+  cardName: string,
+  effFor: (params: Record<string, string>) => Extract<EffectPrimitive, { kind: "searchEquip" }>,
+): {
+  options: (frame: ChoiceFrame, state: GameState, registry: HandlerRegistry) => LegalOption[];
+  apply: (frame: ChoiceFrame, choice: Extract<LegalOption, { kind: "answerChoice" }>, ops: EngineOps) => void;
+} {
+  return {
+    options: (frame, state, registry) => {
+      const eff = effFor(frame.params);
+      const bearer = findMinion(state, frame.params["minion"] ?? "");
+      const out: LegalOption[] = [];
+      for (const f of bearer ? searchFinds(state, registry, frame.seat, bearer, eff) : []) {
+        const h = registry[f.card.name]!;
+        const verb = h.isAlly
+          ? "Recruit"
+          : h.isRetainer
+            ? "Employ"
+            : h.isMasterCard
+              ? h.masterEntry?.(state, frame.seat, bearer!)?.attaches
+                ? `Put on ${bearer!.name}:`
+                : "Put in play:"
+              : "Equip with";
+        // One param, its resource in the value, as `playFromHandChoices`.
+        const fcut = f.cut ? (f.cut.pool > 0 ? `pool${f.cut.pool}` : `blood${f.cut.blood}`) : null;
+        out.push({
+          id: `choice:${cardName}:${frame.cardId}:searchEquip:${f.card.id}${fcut ? `:${fcut}` : ""}`,
+          kind: "answerChoice",
+          label: `${verb} ${f.card.name}${f.zone === "hand" ? " from your hand" : ""}${
+            f.cut ? (f.cut.pool > 0 ? `, ${f.cut.pool} pool less` : `, ${f.cut.blood} blood less`) : ""
+          }`,
+          params: { pick: f.card.id, zone: f.zone, fmode: f.mode ?? "-", ...(fcut ? { fcut } : {}) },
+        });
+      }
+      // "Show it to the other players and put it in your hand" (Goblinism):
+      // any find, with no requirement or cost, since it isn't played.
+      if (eff.toHand) {
+        for (const c of getSeat(state, frame.seat).library) {
+          if (!searchFound(c, registry, eff)) continue;
+          out.push({
+            id: `choice:${cardName}:${frame.cardId}:searchEquip:${c.id}:hand`,
+            kind: "answerChoice",
+            label: `Show ${c.name} and put it in your hand`,
+            params: { pick: c.id, zone: "library", dest: "hand" },
+          });
+        }
+      }
+      // "You are free not to find any" — always legal, even when matches
+      // exist (p. 48). Never auto-taken.
+      out.push({
+        id: `choice:${cardName}:${frame.cardId}:searchEquip:none`,
+        kind: "answerChoice",
+        label: "Find nothing",
+        params: { pick: "none" },
+      });
+      return out;
+    },
+    apply: (frame, choice, ops) => {
+      const eff = effFor(frame.params);
+      const pick = choice.params["pick"] ?? "none";
+      const minion = frame.params["minion"];
+      const seat = getSeat(ops.state, frame.seat);
+      if (pick !== "none" && choice.params["dest"] === "hand" && eff.toHand) {
+        const card = seat.library.find((c) => c.id === pick);
+        if (card) {
+          // "Show it to the other players": no `hidden`, so the table sees it.
+          ops.emit({ type: "CardSearchedToHand", seat: frame.seat, cardId: card.id, name: card.name });
+        }
+      } else if (pick !== "none" && minion) {
+        // "…library and/or HAND" (Children of Stone) — only where it prints it.
+        const zone = choice.params["zone"] === "hand" && eff.alsoHand ? "hand" : "library";
+        const card = (zone === "hand" ? seat.hand : seat.library).find((c) => c.id === pick);
+        const bearer = findMinion(ops.state, minion);
+        if (card && bearer) {
+          const fmode = choice.params["fmode"];
+          const mode =
+            fmode === undefined
+              ? ((ops.registry[card.name]?.modesPlayableBy?.(bearer) ?? [null])[0] ?? null)
+              : fmode === "-"
+                ? null
+                : (fmode as DisciplineLevel);
+          // The cut chosen with the card, only where the mode prints one.
+          const cut = eff.costCut ? /^(pool|blood)(\d+)$/.exec(choice.params["fcut"] ?? "") : null;
+          ops.playCardFromHand({
+            cardId: pick,
+            seat: frame.seat,
+            minion,
+            mode,
+            from: { zone },
+            ...(cut
+              ? { cut: { pool: cut[1] === "pool" ? Number(cut[2]) : 0, blood: cut[1] === "blood" ? Number(cut[2]) : 0 } }
+              : {}),
+          });
+        }
+      }
+      // "…you still shuffle the library" (p. 48), found or not.
+      ops.shuffleLibrary(frame.seat);
+      // "Shuffle and DISCARD afterward" (Goblinism): down to hand size.
+      if (eff.toHand) ops.discardDownToHandSize(frame.seat, cardName, frame.cardId);
+    },
+  };
+}
+
 function searchEquipDeterministic(
   spec: CardSpec,
   e: Extract<EffectPrimitive, { kind: "searchEquip" }>,
@@ -3166,7 +3368,8 @@ function compileActionCard(spec: CardSpec): CardHandler {
               cardName: spec.name,
               cardId: af.card?.instance.id ?? "",
               key: "searchEquip",
-              params: { minion: af.acting },
+              // The version played: Children of Stone's levels differ.
+              params: { minion: af.acting, ...(af.card?.mode ? { level: af.card.mode } : {}) },
               // See the note on searchStore: "Find nothing" is the decline,
               // because a plain pass would skip the mandatory shuffle.
               optional: false,
@@ -12533,6 +12736,47 @@ export function compileSpec(spec: CardSpec): CardHandler {
   // spec. Central here for the same reason as `costTypes` below.
   // docs/play-from-hand-design.md §7
   if (spec.unique) handler.isUnique = true;
+  // A master put in play from a pile (docs/hand-play-design.md §12.10.2
+  // question 11): its kinds as it would sit in play, as `compileMasterCard`
+  // tags it, and the entry itself for a PLAIN master only. Everything that
+  // master's own resolution does beyond placing it (counters, an aura, a
+  // title, a payout, a chosen minion of another seat) is a reason to leave
+  // it out rather than a clause to drop.
+  if (spec.cardType === "master" && spec.permanent) {
+    const p = spec.permanent;
+    const tags = [...(p.tags ?? []), ...(p.exclusiveKey ? [p.exclusiveKey] : [])];
+    handler.masterTags = () => [...tags];
+    const mode = spec.modes[0];
+    const plain =
+      !spec.trophy &&
+      !spec.oncePerTurnByName &&
+      !spec.oncePerGameByName &&
+      spec.modes.length <= 1 &&
+      (mode === undefined || (mode.discipline === null && mode.effects.length === 0)) &&
+      p.bloodStore === undefined &&
+      p.aura === undefined &&
+      p.auras === undefined &&
+      p.costSource === undefined &&
+      p.grantsTitle === undefined &&
+      !p.bloodToPool &&
+      !p.attachClan &&
+      !p.attachAnyMinion &&
+      (p.attach === undefined || p.attach.scope === "own") &&
+      spec.requiresControlledSect === undefined &&
+      spec.requiresControlledClan === undefined &&
+      spec.requiresControlledTitle === undefined &&
+      spec.requiresControlledPath === undefined &&
+      spec.requiresControlledCapacityAbove === undefined;
+    if (plain) {
+      handler.masterEntry = (state, seat, bearer) => {
+        const attaches = p.attach !== undefined;
+        // "Put this card on a minion you control" (Secure Haven): the
+        // bearer must be one its own play could have chosen.
+        if (attaches && !attachTargets(state, seat, spec).some((m) => m.id === bearer.id)) return null;
+        return { statics: p.statics, tags: [...tags], attaches };
+      };
+    }
+  }
   handler.modesPlayableBy = (m, ignoreRequirements) => {
     if (!ignoreRequirements && !meetsRequirements(m, spec)) return [];
     if (spec.modes.length === 0) return ["basic"];
@@ -12984,75 +13228,16 @@ export function compileSpec(spec: CardSpec): CardHandler {
     m.effects.some((e) => e.kind === "searchEquip"),
   );
   if (searchMode) {
-    const eff = searchMode.effects.find((e) => e.kind === "searchEquip") as Extract<
-      EffectPrimitive,
-      { kind: "searchEquip" }
-    >;
-    choiceByKey["searchEquip"] = {
-      options: (frame, state, registry) => {
-      const seat = getSeat(state, frame.seat);
-      const bearer = findMinion(state, frame.params["minion"] ?? "");
-      const out: LegalOption[] = [];
-      for (const c of seat.library) {
-        if (!searchMatches(c, registry, eff.cardTypes, false)) continue;
-        const h = registry[c.name]!;
-        // "Requirements and cost apply as normal": a card this vampire
-        // could not equip with is not a legal find.
-        if (!bearer || (h.modesPlayableBy?.(bearer) ?? []).length === 0) continue;
-        const cost = playCostFor(
-          state,
-          {
-            name: h.name,
-            bloodCost: h.bloodCost,
-            poolCost: h.poolCost ?? 0,
-            types: h.costTypes?.(null, undefined) ?? [],
-            requires: h.requiresDisciplines?.(null, undefined) ?? [],
-          },
-          bearer,
-          null,
-          null,
-          bearer.id,
-          frame.seat,
-        );
-        if (bearer.blood < cost.blood || seat.pool < cost.pool) continue;
-        out.push({
-          id: `choice:${spec.name}:${frame.cardId}:searchEquip:${c.id}`,
-          kind: "answerChoice",
-          label: `Equip with ${c.name}`,
-          params: { pick: c.id },
-        });
-      }
-      // "You are free not to find any" — always legal, even when matches
-      // exist (p. 48). Never auto-taken.
-      out.push({
-        id: `choice:${spec.name}:${frame.cardId}:searchEquip:none`,
-        kind: "answerChoice",
-        label: "Find nothing",
-        params: { pick: "none" },
-      });
-      return out;
-      },
-      apply: (frame, choice, ops) => {
-      const pick = choice.params["pick"] ?? "none";
-      const minion = frame.params["minion"];
-      if (pick !== "none" && minion) {
-        const card = getSeat(ops.state, frame.seat).library.find((c) => c.id === pick);
-        const bearer = findMinion(ops.state, minion);
-        if (card && bearer) {
-          const mode = (ops.registry[card.name]?.modesPlayableBy?.(bearer) ?? [null])[0] ?? null;
-          ops.playCardFromHand({
-            cardId: pick,
-            seat: frame.seat,
-            minion,
-            mode,
-            from: { zone: "library" },
-          });
-        }
-      }
-      // "…you still shuffle the library" (p. 48), found or not.
-      ops.shuffleLibrary(frame.seat);
-      },
+    // The version played rides on the frame: Children of Stone's two
+    // levels search on different terms. A frame with none is the first
+    // searching mode's, which is every card with one such mode.
+    const effFor = (params: Record<string, string>): Extract<EffectPrimitive, { kind: "searchEquip" }> => {
+      const m =
+        spec.modes.find((x) => x.level === params["level"] && x.effects.some((e) => e.kind === "searchEquip")) ??
+        searchMode;
+      return m.effects.find((e) => e.kind === "searchEquip") as Extract<EffectPrimitive, { kind: "searchEquip" }>;
     };
+    choiceByKey["searchEquip"] = searchChoice(spec.name, effFor);
   }
   // "Search your crypt for a vampire" (Recruitment, Soul Scan) — raised at
   // resolution; its answers are the searcher's own crypt, which only the

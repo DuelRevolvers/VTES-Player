@@ -674,8 +674,6 @@ describe("handCardDef: effects no tool applies (§9.4 gap 4)", () => {
     ["Velvet Tongue", /counters that mean something|restricts an opponent.*cannot cast votes/],
     ["Inquisition", /title change/],
     ["Gestalt", /Discipline grant/],
-    ["Children of Stone", /into play/],
-    ["Goblinism", /into play/],
     ["The Portrait", /further action/],
     ["Memory's Fading Glimpse", /back in a crypt/],
     ["Mistrust", /to an uncontrolled region/],

@@ -1508,10 +1508,24 @@ export function handVampireDef(card: CatalogCard): HandVampireVerdict {
     ability = ability.replace(s, " ").trim();
   }
 
+  // §12.10.2 question 11: an action whose effect is the built search for
+  // named cards put in play (Bindusara). Exact wording only; it is the
+  // vampire's action, taken out before the plain-action and `NO_TOOL`
+  // readers see it.
+  const ownSearch = new RegExp(
+    `\\b${who} can take an action to allow you to search your library for an Arcane Library, Elder Library or Fragment of the Book of Nod and put that card in play\\. \\(Pay cost as normal\\.\\) Shuffle your library afterward\\.`,
+  );
+  let actionSearch: HandVampireDef["actionSearch"];
+  const searched = ownSearch.exec(ability);
+  if (searched) {
+    actionSearch = { names: ["Arcane Library", "Elder Library", "Fragment of the Book of Nod"] };
+    ability = ability.replace(searched[0], " ").trim();
+  }
+
   // The printed action, if any: one, of a plain kind.
-  let action: HandVampireDef["action"];
+  let action: HandVampireDef["action"] = actionSearch ? { directed: false } : undefined;
   const actions = [...ability.matchAll(VAMPIRE_ACTION)];
-  if (actions.length > 1) return { refused: "a vampire that prints two actions can't be played by hand yet" };
+  if (actions.length + (actionSearch ? 1 : 0) > 1) return { refused: "a vampire that prints two actions can't be played by hand yet" };
   if (actions.length === 1) {
     const sentence = ability.split(/(?<=\.)\s+/).find((x) => x.includes(actions[0]![0])) ?? "";
     const kind = VAMPIRE_ACTION_KIND.exec(sentence);
@@ -1601,6 +1615,7 @@ export function handVampireDef(card: CatalogCard): HandVampireVerdict {
       ...(recruitsAsThoughRequired ? { recruitsAsThoughRequired } : {}),
       ...(unlockAfterSuccessfulPlay ? { unlockAfterSuccessfulPlay } : {}),
       ...(combatEquip ? { combatEquip } : {}),
+      ...(actionSearch ? { actionSearch } : {}),
       text: card.text,
       ...(card.image ? { image: card.image } : {}),
     },
@@ -1759,6 +1774,13 @@ function readPermanent(card: CatalogCard, reqs: HandRequirements): HandVerdict {
     if (!l) return { refused: "its life can't be read" };
     life = Number(l[1]);
   }
+  // Its printed kind, the words before "with N life" ("Gargoyle creature",
+  // "Ghoul"), as the tags a built retainer carries (§12.5 path 3c).
+  const kindWords = equipment ? null : /(?:^|\.\s)(?:Unique )?((?:[A-Za-z'-]+ ){0,3})with \d+ life\b/i.exec(header);
+  const kinds = (kindWords?.[1] ?? "")
+    .toLowerCase()
+    .split(" ")
+    .filter((w) => w !== "" && w !== "retainer");
 
   // A retainer's version is chosen as it is employed (p. 22): one mode per
   // Discipline line. Its ability is the whole text past the header, icons
@@ -1801,6 +1823,7 @@ function readPermanent(card: CatalogCard, reqs: HandRequirements): HandVerdict {
       modes,
       ...reqs,
       ...(life !== undefined ? { life } : {}),
+      ...(kinds.length > 0 ? { kinds } : {}),
       ...(unique ? { unique: true as const } : {}),
       ...(weapon ? { weapon } : {}),
       ...(ability !== "" ? { ability } : {}),
@@ -2752,15 +2775,44 @@ function readModifierPlacing(card: CatalogCard, type: "Action Modifier" | "React
 }
 
 /** §12.5 path 3b: an action line that plays a card from the hand onto the
- *  acting vampire, and the built `playFromHand` it becomes. Children of
- *  Stone's [tha] line waits for path 3c: its [vis] lines search the
- *  library too, and a card is dealt whole or not at all. */
+ *  acting vampire, and the built `playFromHand` it becomes. A Discipline
+ *  line of this shape is in `MODE_LINES` (path 3c). */
 const FETCH_LINES: ReadonlyArray<[string, NonNullable<HandCardDef["modes"][number]["fetch"]>]> = [
   [
     "This vampire equips or employs an equipment or retainer from your hand. The cost of that card is reduced by 1 pool or by up to 2 blood.",
     { types: ["equipment", "retainer"], costCut: { pool: 1, blood: 2 } },
   ],
 ];
+
+/** §12.5 path 3c: a Discipline line whose whole effect is a built play
+ *  from a pile: `fetch` from the hand, chosen at announcement, or `search`,
+ *  asked at resolution (p. 48) by the built `searchEquip`. Exact wording
+ *  only, on an action; taken out before the loosening and `NO_TOOL` scans. */
+const MODE_LINES: ReadonlyMap<string, Pick<HandCardDef["modes"][number], "fetch" | "search">> = new Map([
+  [
+    "[PRE] Search your library for an ally. This vampire recruits that ally (requirements and cost apply as normal). Shuffle afterward.",
+    { search: { types: ["ally"] } },
+  ],
+  [
+    "[tha] Equip with an equipment card from your hand and reduce its cost by 1 pool or 1 blood (requirements apply as normal).",
+    { fetch: { types: ["equipment"], costCut: { pool: 1, blood: 1 } } },
+  ],
+  [
+    "[vis] Search your library (shuffle afterward) and/or hand for a gargoyle creature retainer and employ it (requirements and cost apply as normal).",
+    { search: { types: ["retainer"], tags: ["gargoyle"], alsoHand: true } },
+  ],
+  [
+    "[VIS] As [vis] above, but reduce its cost by 1 blood or pool.",
+    { search: { types: ["retainer"], tags: ["gargoyle"], alsoHand: true, costCut: { pool: 1, blood: 1 } } },
+  ],
+  // §12.10.2 question 11: [myt]'s search to hand, with a haven on the
+  // vampire as the other answer. "A location or equipment that is a
+  // location while in play" is the `location` tag on either type.
+  [
+    "[MYT] As [myt] above, and if the location or equipment is a haven, you may put it on this vampire instead (requirements and cost, if any, must be met and paid as normal).",
+    { search: { types: ["master", "equipment"], tags: ["location"], toHand: { intoPlayTags: ["haven"] } } },
+  ],
+]);
 
 export function handCardDef(card: CatalogCard): HandVerdict {
   if (card.kind !== "library") {
@@ -3047,6 +3099,8 @@ export function handCardDef(card: CatalogCard): HandVerdict {
     types.length === 1 && types[0] === "Action"
       ? FETCH_LINES.find(([line]) => text.split("\n").includes(line))
       : undefined;
+  /** The §12.5 path 3c lines read as built modes. */
+  const modeLineSpans: string[] = [];
   for (const line of text.split("\n")) {
     if (fetchLine && line === fetchLine[0]) continue;
     const m = ICONS.exec(line);
@@ -3060,6 +3114,37 @@ export function handCardDef(card: CatalogCard): HandVerdict {
     const basic = codes.every((c) => c === c.toLowerCase());
     if (!superior && !basic) return { refused: "a mode that mixes basic and superior can't be read" };
     if (/Requires /.test(line)) return { refused: "a requirement on one mode can't be checked yet" };
+    const built = types.length === 1 && types[0] === "Action" ? MODE_LINES.get(line) : undefined;
+    if (built) {
+      modeLineSpans.push(line);
+      looseningText.push("");
+      // "As [myt] above" keeps that line's stealth (Goblinism's +1); a line
+      // that repeats nothing has the card's.
+      const named = AS_ABOVE.exec(line.slice(m[0].length));
+      const codesAbove = named ? [...named[1]!.matchAll(/\[([a-zA-Z]{3})\]/g)].map((x) => x[1]!.toLowerCase()).sort() : [];
+      const above = named ? [...modes].reverse().find((p) => [...p.disciplines].sort().join() === codesAbove.join()) : undefined;
+      if (named && !above) return { refused: "a mode that repeats another line can't be read" };
+      const lineStealth = above ? (above.stealth ?? 0) : (cardStealth ?? 0);
+      modes.push({
+        level: superior ? "superior" : "basic",
+        disciplines: codes.map((c) => c.toLowerCase()),
+        directed: false,
+        bleed: false,
+        ...(lineStealth > 0 ? { stealth: lineStealth } : {}),
+        ...(built.fetch ? { fetch: { ...built.fetch, types: [...built.fetch.types] } } : {}),
+        ...(built.search
+          ? {
+              search: {
+                ...built.search,
+                types: [...built.search.types],
+                ...(built.search.tags ? { tags: [...built.search.tags] } : {}),
+                ...(built.search.toHand ? { toHand: { intoPlayTags: [...built.search.toHand.intoPlayTags] } } : {}),
+              },
+            }
+          : {}),
+      });
+      continue;
+    }
     let body = line.slice(m[0].length);
     // "[mel] [ACTION MODIFIER][REACTION] …": the ways this line is played.
     let role: "modifier" | "reaction" | undefined;
@@ -3286,6 +3371,7 @@ export function handCardDef(card: CatalogCard): HandVerdict {
   let effects = text.replace(TIMING_SENTENCE, " ");
   for (const s of rushSpans) effects = effects.replace(s, " ");
   if (fetchLine) effects = effects.replace(fetchLine[0], " ");
+  for (const s of modeLineSpans) effects = effects.replace(s, " ");
   for (const [re, why] of NO_TOOL) {
     const hit = re.exec(effects);
     if (hit) return { refused: `${why}: "${hit[0].trim()}"` };

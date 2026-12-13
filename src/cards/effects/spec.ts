@@ -1172,6 +1172,26 @@ export type EffectPrimitive =
   | {
       kind: "searchEquip";
       cardTypes: PlayCostCardType[];
+      /** Printed sub-types the find must carry ("a GARGOYLE CREATURE
+       *  retainer", Children of Stone; docs/hand-play-design.md §12.5
+       *  path 3c). */
+      tags?: string[];
+      /** "Search your library (shuffle afterward) AND/OR HAND" (Children
+       *  of Stone): a card in hand may be found too, and is replaced. */
+      alsoHand?: true;
+      /** "…but reduce its cost by 1 blood or pool" (Children of Stone
+       *  superior): `PlayFromHandFilter.costCut`'s rule, one answer per
+       *  resource the card costs. */
+      costCut?: { pool: number; blood: number };
+      /** "…for an Arcane Library, Elder Library or Fragment of the Book of
+       *  Nod" (Bindusara): the find is one of these cards by name. */
+      names?: string[];
+      /** "Show it to the other players and put it in your hand … and if
+       *  the location is a haven, you may put it on this vampire instead"
+       *  (Goblinism superior): any find may go to the hand, shown, then
+       *  discard down; only a find carrying one of `intoPlayTags` may go
+       *  into play instead. */
+      toHand?: { intoPlayTags: string[] };
       /** Vast Wealth: "the FIRST equipment you find, working down from
        *  the top" — named by position, so there is nothing to ask. */
       deterministic?: boolean;
