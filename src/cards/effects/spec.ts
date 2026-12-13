@@ -26,6 +26,12 @@ export interface PlayFromHandFilter {
   /** "…can pay up to half the cost rounded down of that equipment with
    *  their blood" (Contraband superior): one option per legal split. */
   halfCostInBlood?: boolean;
+  /** "The cost of that card is reduced by 1 pool or by up to 2 blood"
+   *  (Jack of Both Sides, a hand card, docs/hand-play-design.md §12.5
+   *  path 3b): one option per resource the card costs, each cut capped at
+   *  what it costs, so the cost never goes below 0. A card that costs
+   *  neither is played at no cost, with no cut to choose. */
+  costCut?: { pool: number; blood: number };
   /** Piper: the bearer is a CHOSEN ready unlocked vampire of this sect,
    *  locked to do it, rather than the playing or acting minion. */
   actor?: { sect?: Sect; unlockedOnly?: boolean; lock?: boolean };

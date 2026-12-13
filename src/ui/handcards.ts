@@ -1487,6 +1487,27 @@ export function handVampireDef(card: CatalogCard): HandVampireVerdict {
     ability = ability.replace(s, " ").trim();
   }
 
+  // §12.5 path 3b: a weapon equipped from hand before range is determined,
+  // the built `playFromHand` offered as the vampire's ability (Angel's
+  // Gift's shape). Exact wording only; the full name, as "White Lily" is two
+  // words.
+  const whoFull = `${who}(?: \\p{Lu}[\\p{L}'-]*)*`;
+  const equipOnce = new RegExp(
+    `^Once each combat, before range is determined, ${whoFull} can equip with a weapon from your hand \\(requirements and cost apply as normal\\)\\.$`,
+    "u",
+  );
+  const equipUnarmed = new RegExp(
+    `^If ${whoFull} is in combat and does not have a melee weapon before range is determined, (?:he|she|they) can equip with a melee weapon from your hand \\(requirements and cost apply as normal\\)\\.$`,
+    "u",
+  );
+  let combatEquip: HandVampireDef["combatEquip"];
+  for (const s of ability.split(/(?<=\.)\s+/)) {
+    if (equipOnce.test(s)) combatEquip = { tags: ["weapon"], once: true };
+    else if (equipUnarmed.test(s)) combatEquip = { tags: ["melee"], unlessHolding: ["melee"] };
+    else continue;
+    ability = ability.replace(s, " ").trim();
+  }
+
   // The printed action, if any: one, of a plain kind.
   let action: HandVampireDef["action"];
   const actions = [...ability.matchAll(VAMPIRE_ACTION)];
@@ -1579,6 +1600,7 @@ export function handVampireDef(card: CatalogCard): HandVampireVerdict {
       ...(recruitEmployStealth !== undefined ? { recruitEmployStealth } : {}),
       ...(recruitsAsThoughRequired ? { recruitsAsThoughRequired } : {}),
       ...(unlockAfterSuccessfulPlay ? { unlockAfterSuccessfulPlay } : {}),
+      ...(combatEquip ? { combatEquip } : {}),
       text: card.text,
       ...(card.image ? { image: card.image } : {}),
     },
@@ -2729,6 +2751,17 @@ function readModifierPlacing(card: CatalogCard, type: "Action Modifier" | "React
   };
 }
 
+/** §12.5 path 3b: an action line that plays a card from the hand onto the
+ *  acting vampire, and the built `playFromHand` it becomes. Children of
+ *  Stone's [tha] line waits for path 3c: its [vis] lines search the
+ *  library too, and a card is dealt whole or not at all. */
+const FETCH_LINES: ReadonlyArray<[string, NonNullable<HandCardDef["modes"][number]["fetch"]>]> = [
+  [
+    "This vampire equips or employs an equipment or retainer from your hand. The cost of that card is reduced by 1 pool or by up to 2 blood.",
+    { types: ["equipment", "retainer"], costCut: { pool: 1, blood: 2 } },
+  ],
+];
+
 export function handCardDef(card: CatalogCard): HandVerdict {
   if (card.kind !== "library") {
     return { refused: "a vampire is read by handVampireDef" };
@@ -3007,7 +3040,15 @@ export function handCardDef(card: CatalogCard): HandVerdict {
   let unlockRefused: string | undefined;
   /** The lines that aren't a mode, read for damage every mode deals. */
   const cardLines: string[] = [];
+  // §12.5 path 3b: a line whose whole effect is the built `playFromHand`,
+  // on an action with no Discipline line. Exact wording only; it is taken
+  // out before the loosening and `NO_TOOL` scans see "reduced" or "equips".
+  const fetchLine =
+    types.length === 1 && types[0] === "Action"
+      ? FETCH_LINES.find(([line]) => text.split("\n").includes(line))
+      : undefined;
   for (const line of text.split("\n")) {
+    if (fetchLine && line === fetchLine[0]) continue;
     const m = ICONS.exec(line);
     if (!m) {
       looseningText.push(line.replace(TIMING_SENTENCE, " "));
@@ -3154,6 +3195,7 @@ export function handCardDef(card: CatalogCard): HandVerdict {
       disciplines: [],
       bleed: DIRECTED_BLEED.test(text),
       ...(stealth > 0 ? { stealth } : {}),
+      ...(fetchLine ? { fetch: { ...fetchLine[1], types: [...fetchLine[1].types] } } : {}),
     };
     if (/\bor Ⓓ/.test(text) && !one.bleed) {
       // "Unlock a younger Black Hand vampire or Ⓓ burn any Gehenna card":
@@ -3243,6 +3285,7 @@ export function handCardDef(card: CatalogCard): HandVerdict {
   // timing, not an effect.
   let effects = text.replace(TIMING_SENTENCE, " ");
   for (const s of rushSpans) effects = effects.replace(s, " ");
+  if (fetchLine) effects = effects.replace(fetchLine[0], " ");
   for (const [re, why] of NO_TOOL) {
     const hit = re.exec(effects);
     if (hit) return { refused: `${why}: "${hit[0].trim()}"` };

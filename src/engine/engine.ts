@@ -7632,6 +7632,8 @@ export class VtesEngine implements EngineOps {
     from?: { zone: "hand" | "library" } | { zone: "store"; holder: CardInstanceId };
     /** "…pay half the cost rounded down" (Alastor), via `halvedCost`. */
     halfCost?: boolean;
+    /** "…reduced by 1 pool or by up to 2 blood" (Jack of Both Sides). */
+    cut?: { pool: number; blood: number };
   }): void {
     const seat = getSeat(this.state, args.seat);
     const zone = args.from?.zone ?? "hand";
@@ -7664,7 +7666,15 @@ export class VtesEngine implements EngineOps {
     this.notifyCardPlayed(card, seat.id);
 
     const full = this.priceOf(handler, args.mode, undefined, bearer, bearer.id, seat.id);
-    const price = args.halfCost ? { ...full, ...halvedCost(full) } : full;
+    const halved = args.halfCost ? { ...full, ...halvedCost(full) } : full;
+    // A cost cut chosen with the card (Jack of Both Sides), never below 0.
+    const price = args.cut
+      ? {
+          ...halved,
+          pool: Math.max(0, halved.pool - args.cut.pool),
+          blood: Math.max(0, halved.blood - args.cut.blood),
+        }
+      : halved;
     this.consumeOncePlayCostMods(handler, args.mode, undefined);
     // "…can pay up to half the cost rounded down with their blood"
     // (Contraband superior): blood substitutes for pool, one for one.

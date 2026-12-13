@@ -5153,6 +5153,14 @@ export interface HandVampireDef {
   /** "If Enkidu successfully performs an action to employ a retainer, he
    *  unlocks at the end of the turn" (§12.5 path 3a). */
   unlockAfterSuccessfulPlay?: PlayCostCardType[];
+  /** §12.5 path 3b: "Once each combat, before range is determined, Fatima
+   *  can equip with a weapon from your hand (requirements and cost apply
+   *  as normal)" (`once`, White Lily too), and Castiel's "If Castiel is in
+   *  combat and does not have a melee weapon before range is determined,
+   *  he can equip with a melee weapon from your hand" (`unlessHolding`:
+   *  not while he holds equipment with these tags). The built
+   *  `playFromHand`, offered as its ability in `combat.beforeRange`. */
+  combatEquip?: { tags: string[]; once?: true; unlessHolding?: string[] };
   text: string;
   image?: string;
 }
@@ -5412,6 +5420,12 @@ export interface HandCardDef {
     damage?: HandDamage;
     /** The line's one-shot "does not unlock as normal" (§12.6). */
     skipUnlock?: true;
+    /** §12.5 path 3b: an action whose whole effect plays a card from the
+     *  hand onto the acting vampire, through the built `playFromHand`
+     *  ("This vampire equips or employs an equipment or retainer from your
+     *  hand. The cost of that card is reduced by 1 pool or by up to 2
+     *  blood.", Jack of Both Sides). Like a rush, no window opens. */
+    fetch?: { types: PlayCostCardType[]; tags?: string[]; costCut?: { pool: number; blood: number } };
   }>;
   /** "A vampire can play only one X each round / combat" (p. 32), per
    *  vampire, by the built `combatLimit` (step 4). */

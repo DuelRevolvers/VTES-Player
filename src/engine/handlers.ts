@@ -856,6 +856,9 @@ export interface EngineOps {
     from?: { zone: "hand" | "library" } | { zone: "store"; holder: CardInstanceId };
     /** "…pay half the cost rounded down of the equipment" (Alastor). */
     halfCost?: boolean;
+    /** "The cost of that card is reduced by 1 pool or by up to 2 blood"
+     *  (Jack of Both Sides): taken off the price, never below 0. */
+    cut?: { pool: number; blood: number };
   }): void;
   /** "You must shuffle it afterwards" (p. 14) — after every search,
    *  including one that found nothing. */

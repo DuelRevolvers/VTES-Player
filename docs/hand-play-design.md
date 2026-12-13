@@ -3380,6 +3380,36 @@ that isn't built yet (§12.5 path 3)". It refuses 34 cards, down from 43.
 
 Tests: `tests/cards/hand-play-fetch.test.ts`.
 
+**Built (0.13.03), path 3b: group E.** Four cards are newly dealt, and no
+card that was dealt before is lost (checked by comparing every catalog
+verdict against 0.13.02):
+
+| Card | Sentence | Built rule |
+| --- | --- | --- |
+| Jack of Both Sides | "This vampire equips or employs an equipment or retainer from your hand. The cost of that card is reduced by 1 pool or by up to 2 blood." | New `HandCardDef` mode field `fetch`, read on the exact line. The action's effect is the built `playFromHand`, chosen at announcement as Biothaumaturgic Experiment's is. No window opens. |
+| White Lily (G4), Fatima al-Faqadi (G2) | "Once each combat, before range is determined, … can equip with a weapon from your hand (requirements and cost apply as normal)." | New `HandVampireDef.combatEquip` (`once`): the built `playFromHand` for a `weapon`, offered as the vampire's ability in `combat.beforeRange` while it's a combatant. It's latched in the combat frame's `usedThisCombat`. |
+| Castiel (G3) | "If Castiel is in combat and does not have a melee weapon before range is determined, he can equip with a melee weapon from your hand (requirements and cost apply as normal)." | `combatEquip` with `unlessHolding: ["melee"]`. It isn't latched, so each round's step offers it again until he holds a melee weapon. |
+
+The cost cut is a new `PlayFromHandFilter.costCut` field, `{ pool, blood }`:
+
+- There's one option for each resource the card costs. A card that costs
+  pool gets the pool cut, and a card that costs blood gets the blood cut.
+- Each cut is capped at what the card costs, so the cost never goes below
+  0. "Up to 2 blood" on a 1-blood card cuts 1.
+- A card that costs neither is played at no cost, with no cut to choose.
+- The cut rides in the option as one param, `fcut=pool1` or `fcut=blood2`,
+  because an option id carries values only. `playCardFromHand` takes it
+  as `cut` and charges the reduced price.
+
+**A gap in the design: Children of Stone moves to path 3c.** Its [tha] line
+is this cost cut on an equip. Its [vis] and [VIS] lines search "your
+library (shuffle afterward) and/or hand for a gargoyle creature retainer".
+That's path 3c's library search, so the card stays refused until 3c, as a
+card is dealt whole or not at all. Trophy: Retainers' library-or-hand
+search (`allyFetchCandidates`) is the built shape to start from.
+
+`NO_TOOL` now refuses 30 cards.
+
 ### 12.6 "Does not unlock as normal"
 
 **The rule.** "At the beginning of your unlock phase, you must unlock all

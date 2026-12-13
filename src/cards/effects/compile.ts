@@ -1107,21 +1107,43 @@ export function playFromHandChoices(
         if (filter.maxPoolCost !== undefined && cost.pool > filter.maxPoolCost) continue;
         // "…can pay up to half the cost rounded down with their blood"
         // (Contraband superior): one option per legal split.
-        const maxBlood = filter.halfCostInBlood ? Math.floor(cost.pool / 2) : 0;
-        for (let b = 0; b <= maxBlood; b++) {
-          if (bearer.blood < cost.blood + b) continue;
-          if (seat.pool < cost.pool - b) continue; // p. 9: enough pool, the last of it included
-          const params: Record<string, string> = { from: card.id, fmode: mode ?? "-" };
-          // Only a card that CHOOSES its bearer records one; for the rest
-          // it is the playing minion, already in the option id.
-          if (filter.actor) params["fbearer"] = bearer.id;
-          if (b > 0) params["fblood"] = String(b);
-          out.push({
-            params,
-            label: `${card.name}${mode ? ` (${mode})` : ""} on ${bearer.name}${
-              b > 0 ? `, ${b} blood` : ""
-            }`,
-          });
+        // "…reduced by 1 pool OR by up to 2 blood" (Jack of Both Sides):
+        // one option per resource the card costs, the cut capped at it.
+        const cuts: Array<{ pool: number; blood: number }> = [];
+        if (filter.costCut) {
+          if (filter.costCut.pool > 0 && cost.pool > 0) {
+            cuts.push({ pool: Math.min(filter.costCut.pool, cost.pool), blood: 0 });
+          }
+          if (filter.costCut.blood > 0 && cost.blood > 0) {
+            cuts.push({ pool: 0, blood: Math.min(filter.costCut.blood, cost.blood) });
+          }
+        }
+        if (cuts.length === 0) cuts.push({ pool: 0, blood: 0 });
+        for (const cut of cuts) {
+          const pool = cost.pool - cut.pool;
+          const bloodCost = cost.blood - cut.blood;
+          const maxBlood = filter.halfCostInBlood ? Math.floor(pool / 2) : 0;
+          for (let b = 0; b <= maxBlood; b++) {
+            if (bearer.blood < bloodCost + b) continue;
+            if (seat.pool < pool - b) continue; // p. 9: enough pool, the last of it included
+            const params: Record<string, string> = { from: card.id, fmode: mode ?? "-" };
+            // Only a card that CHOOSES its bearer records one; for the rest
+            // it is the playing minion, already in the option id.
+            if (filter.actor) params["fbearer"] = bearer.id;
+            if (b > 0) params["fblood"] = String(b);
+            // One param, its resource in the value: an option id carries
+            // values only, and "1 pool less" must not read as "1 blood less".
+            if (cut.pool > 0) params["fcut"] = `pool${cut.pool}`;
+            if (cut.blood > 0) params["fcut"] = `blood${cut.blood}`;
+            const cutLabel =
+              cut.pool > 0 ? `, ${cut.pool} pool less` : cut.blood > 0 ? `, ${cut.blood} blood less` : "";
+            out.push({
+              params,
+              label: `${card.name}${mode ? ` (${mode})` : ""} on ${bearer.name}${
+                b > 0 ? `, ${b} blood` : ""
+              }${cutLabel}`,
+            });
+          }
         }
       }
     }
@@ -1273,8 +1295,9 @@ function fetchEquipmentChoices(
   return out;
 }
 
-/** Apply a `playFromHand` choice recorded in the option params. */
-function applyPlayFromHand(
+/** Apply a `playFromHand` choice recorded in the option params. Exported
+ *  for a hand vampire's before-range equip (§12.5 path 3b). */
+export function applyPlayFromHand(
   ops: EngineOps,
   filter: PlayFromHandFilter,
   seat: SeatId,
@@ -1290,12 +1313,18 @@ function applyPlayFromHand(
   if (filter.actor?.lock) ops.emit({ type: "MinionLocked", minion: bearer });
   const mode = params["fmode"];
   const blood = Number(params["fblood"] ?? 0);
+  // The cut chosen with the card (Jack of Both Sides), only where the
+  // filter prints one.
+  const cut = filter.costCut ? /^(pool|blood)(\d+)$/.exec(params["fcut"] ?? "") : null;
+  const cutPool = cut?.[1] === "pool" ? Number(cut[2]) : 0;
+  const cutBlood = cut?.[1] === "blood" ? Number(cut[2]) : 0;
   ops.playCardFromHand({
     cardId,
     seat,
     minion: bearer,
     mode: mode === "-" || mode === undefined ? null : (mode as "basic" | "superior"),
     ...(blood > 0 ? { blood } : {}),
+    ...(cutPool > 0 || cutBlood > 0 ? { cut: { pool: cutPool, blood: cutBlood } } : {}),
   });
 }
 

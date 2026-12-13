@@ -47,15 +47,17 @@ import { RED_LIST_TAG, SLAVE_TAG_PREFIX, TITLE_SECT, canAct, capacityOf, current
 import { backfillCentralQueries } from "./cards.ts";
 import {
   HAND_WINDOW_KEY,
+  applyPlayFromHand,
   combatEndsBarred,
   compileSpec,
   hasLimitedBleedIncrease,
   interceptNeeded,
+  playFromHandChoices,
   raiseHandWindow,
   refuse,
   stealthNeeded,
 } from "./compile.ts";
-import type { ActionCondition, CardMode, CardSpec, EffectPrimitive, PartyCondition, UsabilityRule } from "./spec.ts";
+import type { ActionCondition, CardMode, CardSpec, EffectPrimitive, PartyCondition, PlayFromHandFilter, UsabilityRule } from "./spec.ts";
 
 // ---------------------------------------------------------------------------
 // The spec, by type
@@ -152,6 +154,20 @@ function actionEffects(mode: HandMode): EffectPrimitive[] {
         ...(r.olderOnly ? { olderOnly: true } : {}),
         ...(r.youngerOnly ? { youngerOnly: true } : {}),
         ...(Object.keys(riders).length > 0 ? { riders } : {}),
+      },
+      ...stealth,
+    ];
+  }
+  // §12.5 path 3b: the card is chosen at announcement and rides in the
+  // option id, as Biothaumaturgic Experiment's does; its effect is the play.
+  if (mode.fetch) {
+    const f = mode.fetch;
+    return [
+      {
+        kind: "playFromHand",
+        types: [...f.types],
+        ...(f.tags ? { tags: [...f.tags] } : {}),
+        ...(f.costCut ? { costCut: { ...f.costCut } } : {}),
       },
       ...stealth,
     ];
@@ -2002,6 +2018,48 @@ function handVampireHandler(def: HandVampireDef): CardHandler {
       if (!mayMove(entry, owner.seat, ops.state)) return;
       ops.emit({ type: "BloodBurned", minion: entry.card.id, amount: 1 });
       ops.emit({ type: "LeftTorpor", minion: entry.card.id });
+    };
+  }
+  // §12.5 path 3b: "Once each combat, before range is determined, Fatima
+  // can equip with a weapon from your hand (requirements and cost apply as
+  // normal)". The built `playFromHand`, one option per weapon and version,
+  // in `combat.beforeRange` (Angel's Gift's timing), for its own controller
+  // while it is a combatant. `once` latches it in the combat frame's
+  // `usedThisCombat`; Castiel's `unlessHolding` hides it while he carries a
+  // melee weapon, so each round's step offers it again until he does.
+  if (def.combatEquip) {
+    const eq = def.combatEquip;
+    const filter: PlayFromHandFilter = { types: ["equipment"], tags: [...eq.tags] };
+    const priorOptions = h.abilityOptions;
+    const priorUse = h.useAbility;
+    h.abilityOptions = (entry, owner, ctx) => {
+      const out = priorOptions?.(entry, owner, ctx) ?? [];
+      const cf = ctx.combat;
+      if (ctx.window !== "combat.beforeRange" || !cf || cf.endedPrematurely) return out;
+      if (owner.minion !== entry.card.id || (cf.acting !== entry.card.id && cf.opposing !== entry.card.id)) return out;
+      if (eq.once && cf.usedThisCombat.includes(entry.card.id)) return out;
+      const me = findMinion(ctx.state, entry.card.id);
+      if (!me || me.controller !== ctx.seat) return out;
+      const held = eq.unlessHolding;
+      if (held && me.attached.some((p) => held.every((t) => p.tags.includes(t)))) return out;
+      for (const c of playFromHandChoices(ctx, filter, me)) {
+        out.push({
+          id: `ability:${def.name}:${entry.card.id}:equip:${c.params["from"]}:${c.params["fmode"]}`,
+          kind: "useAbility",
+          label: `${me.name}: equip ${c.label} from your hand`,
+          source: entry.card.id,
+          params: { equip: "1", ...c.params },
+        });
+      }
+      return out;
+    };
+    h.useAbility = (entry, owner, choice, ops) => {
+      if (choice.params["equip"] !== "1") {
+        priorUse?.(entry, owner, choice, ops);
+        return;
+      }
+      if (eq.once) ops.markUsedThisCombat(entry.card.id);
+      applyPlayFromHand(ops, filter, owner.seat, entry.card.id, choice.params);
     };
   }
   // §12.4: "When Michael enters combat, you may draw 1 card". Its window

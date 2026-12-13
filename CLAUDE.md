@@ -106,7 +106,7 @@ asserted by `tests/cards/no-partial-cards.test.ts`.
 - **Any new `vtes-` localStorage key** must use that prefix; the backup
   takes keys by prefix (`tests/ui/backup.test.ts`).
 
-**Green baseline: 437 test files, 5685 tests** (0.13.02), with
+**Green baseline: 437 test files, 5698 tests** (0.13.03), with
 `npm run typecheck`, `vite build` and `npm run simulate` all clean. If a
 fresh session sees fewer, something regressed.
 
@@ -123,9 +123,9 @@ fresh session sees fewer, something regressed.
    is approved** (§12.10); steps 1–6 of §12.8 are built, step 6's paths
    1 and 2 through 0.12.99. **Cost changes on hand vampires: owner
    chose A, the 39/27 split is in §12.10.1 (0.13.00), and building it
-   waits on the owner**. **Path 3 (§12.5, approved §12.10.2): 3a built
-   (0.13.02); 3b (`playFromHand` from hand) is next, then 3c (library
-   searches); the ash-heap group waits**; three
+   waits on the owner**. **Path 3 (§12.5, approved §12.10.2): 3a and 3b
+   built (0.13.03); 3c (library searches, now with Children of Stone)
+   is next; the ash-heap group waits**; three
    §12.3 shapes found no fitting rule and wait on the owner (§12.3
    "Built").
 2. **Card waves — SEPARATE SESSION.** Bundle C wave 137, then Bundles F,
