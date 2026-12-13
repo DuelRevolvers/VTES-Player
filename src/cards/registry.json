@@ -1,5 +1,5 @@
 {
- "fetchedAt": "2026-12-13T21:40:11.002Z",
+ "fetchedAt": "2026-12-13T21:58:32.829Z",
  "pool": [
   "Fifth Edition",
   "Fifth Edition (Anarch)",
@@ -9097,6 +9097,30 @@
     "image": "https://static.krcg.org/card/intimidation.jpg",
     "sets": [
      "Fifth Edition"
+    ]
+   },
+   "supported": true
+  },
+  "101001": {
+   "card": {
+    "kind": "library",
+    "id": 101001,
+    "name": "Into Thin Air",
+    "types": [
+     "Action Modifier"
+    ],
+    "clans": [],
+    "disciplines": [
+     "obf"
+    ],
+    "poolCost": null,
+    "bloodCost": null,
+    "cardText": "Do not replace until your unlock phase.\n[obf] +1 stealth. Once this action, this vampire may burn 1 blood to give an ally or younger vampire -1 intercept. Into Thin Air and Lost in Crowds cannot both be played on the same action.\n[OBF] As above, but for +2 stealth.",
+    "burnOption": false,
+    "image": "https://static.krcg.org/card/intothinair.jpg",
+    "sets": [
+     "Lords of the Night",
+     "Keepers of Tradition"
     ]
    },
    "supported": true
@@ -23984,6 +24008,31 @@
    },
    "supported": true
   },
+  "200137": {
+   "card": {
+    "kind": "crypt",
+    "id": 200137,
+    "name": "Aristotle de Laurent (G3)",
+    "clan": "Malkavian antitribu",
+    "capacity": 9,
+    "group": 3,
+    "disciplines": {
+     "Pot": "basic",
+     "Aus": "superior",
+     "Dem": "superior",
+     "Obf": "superior",
+     "Pre": "superior"
+    },
+    "cardText": "Sabbat: While Aristotle is ready, each Methuselah gets +1 hand size. +1 stealth.",
+    "advanced": false,
+    "image": "https://static.krcg.org/card/aristotledelaurentg3.jpg",
+    "sets": [
+     "Black Hand",
+     "Print on Demand"
+    ]
+   },
+   "supported": true
+  },
   "200138": {
    "card": {
     "kind": "crypt",
@@ -24152,6 +24201,31 @@
     ]
    },
    "supported": false
+  },
+  "200186": {
+   "card": {
+    "kind": "crypt",
+    "id": 200186,
+    "name": "Bela (G5)",
+    "clan": "Malkavian",
+    "capacity": 3,
+    "group": 5,
+    "disciplines": {
+     "Ani": "basic",
+     "Obf": "basic",
+     "Pro": "basic",
+     "Dem": "superior"
+    },
+    "cardText": "Independent: Bela cannot perform political actions. -1 stealth.",
+    "advanced": false,
+    "image": "https://static.krcg.org/card/belag5.jpg",
+    "sets": [
+     "Keepers of Tradition Reprint",
+     "Keepers of Tradition",
+     "First Blood"
+    ]
+   },
+   "supported": true
   },
   "200190": {
    "card": {
@@ -26676,6 +26750,31 @@
      "Keepers of Tradition Reprint",
      "Keepers of Tradition",
      "First Blood"
+    ]
+   },
+   "supported": true
+  },
+  "201390": {
+   "card": {
+    "kind": "crypt",
+    "id": 201390,
+    "name": "Tryphosa (G4)",
+    "clan": "Malkavian",
+    "capacity": 10,
+    "group": 4,
+    "disciplines": {
+     "Aus": "superior",
+     "Dem": "superior",
+     "Dom": "superior",
+     "Obf": "superior",
+     "Pot": "superior"
+    },
+    "cardText": "Camarilla Prince of Rome: While Tryphosa is ready, any Malkavian's bleed actions cost 1 additional blood and get +1 stealth.",
+    "advanced": false,
+    "image": "https://static.krcg.org/card/tryphosag4.jpg",
+    "sets": [
+     "Keepers of Tradition Reprint",
+     "Keepers of Tradition"
     ]
    },
    "supported": true

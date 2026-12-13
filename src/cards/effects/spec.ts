@@ -447,6 +447,11 @@ export type EffectPrimitive =
    *  minion to fail their block (and they cannot block again)" (Enchanting
    *  Gaze). */
   | { kind: "corruptFailBlock" }
+  /** "Once this action, this vampire may burn 1 blood to give an ally or
+   *  younger vampire −1 intercept" (Into Thin Air) — a grant on the action
+   *  frame, offered to the acting Methuselah during a block attempt where
+   *  it is needed (p. 26). docs/malkavian-design.md §6.2 */
+  | { kind: "grantInterceptPenaltyBurn" }
   /** "If the bleed is successful, burn 2 of your corruption from a minion of
    *  the target to unlock this vampire" (Revelation of the Serpent). */
   | { kind: "unlockViaCorruption" }

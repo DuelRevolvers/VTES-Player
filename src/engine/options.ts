@@ -313,6 +313,10 @@ export type LegalOption =
        *  the blocker when absent (Eyes of the Wild). */
       currency?: "pool";
     }
+  /** "Once this action, this vampire may burn 1 blood to give an ally or
+   *  younger vampire −1 intercept" (Into Thin Air) — the acting
+   *  Methuselah's answer to a block attempt; `minion` is the blocker. */
+  | { id: string; kind: "burnForPenalty"; label: string; minion: MinionId }
   /** "…can burn 1 blood during your next discard phase to unlock"
    *  (Fiendish Tongue) — a permission recorded on the MINION, because the
    *  action card that granted it was burnt at resolution.

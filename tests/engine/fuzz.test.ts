@@ -1580,6 +1580,9 @@ function fourSeatGame(seed: number): GameState {
     "Kindred Spirits",
     "Deny",
     "Enchanted Marionette",
+    // Bundle F, wave F2b: a stealth modifier with a once-per-action burn
+    // for −1 intercept, barred beside Lost in Crowds.
+    "Into Thin Air",
   ];
   const seats = ["A", "B", "C", "D"].map((id, i) => {
     const cards: CardInstance[] = [];
@@ -1825,6 +1828,11 @@ function fourSeatGame(seed: number): GameState {
             ["w36", "Lazarus James (G4)", { obf: "basic" as const, tha: "basic" as const, aus: "superior" as const, dem: "superior" as const, pre: "superior" as const }],
             // Bundle F, wave F2a: +1 stealth and a Giovanni bleed aura.
             ["w37", "Harold Zettler, Pentex Director (G4)", { vic: "basic" as const, aus: "superior" as const, dem: "superior" as const, obf: "superior" as const, pot: "superior" as const }],
+            // Bundle F, wave F2b: a table-wide hand size, a political bar,
+            // and a Malkavian bleed cost and stealth aura.
+            ["w38", "Aristotle de Laurent (G3)", { pot: "basic" as const, aus: "superior" as const, dem: "superior" as const, obf: "superior" as const, pre: "superior" as const }],
+            ["w39", "Bela (G5)", { ani: "basic" as const, obf: "basic" as const, pro: "basic" as const, dem: "superior" as const }],
+            ["w40", "Tryphosa (G4)", { aus: "superior" as const, dem: "superior" as const, dom: "superior" as const, obf: "superior" as const, pot: "superior" as const }],
           ] as const
         ).map(([suffix, crypt, disciplines]) => {
           const brujahAntitribu = WAVE_134_CRYPT.has(crypt);
@@ -1847,7 +1855,7 @@ function fourSeatGame(seed: number): GameState {
             ...((["w17", "w18", "w19", "w20", "w21", "w22", "w23", "w24", "w25", "w26", "w27"] as string[]).includes(suffix)
               ? { clan: "Brujah antitribu" as const }
               : {}),
-            ...((["w28", "w29", "w30", "w31", "w32", "w33", "w34", "w37"] as string[]).includes(suffix)
+            ...((["w28", "w29", "w30", "w31", "w32", "w33", "w34", "w37", "w38"] as string[]).includes(suffix)
               ? { clan: "Malkavian antitribu" as const }
               : {}),
             ...(crypt === "Kite (G2)" || crypt === "Rodolfo (G3)" ? { title: "bishop" as const } : {}),
@@ -1855,6 +1863,10 @@ function fourSeatGame(seed: number): GameState {
               ? { clan: "Malkavian" as const, sect: "camarilla" as const, title: "primogen" as const }
               : {}),
             ...(crypt === "Lazarus James (G4)" ? { clan: "Malkavian" as const, sect: "camarilla" as const } : {}),
+            ...(crypt === "Bela (G5)" ? { clan: "Malkavian" as const, sect: "independent" as const } : {}),
+            ...(crypt === "Tryphosa (G4)"
+              ? { clan: "Malkavian" as const, sect: "camarilla" as const, title: "prince" as const, titleCity: "Rome" }
+              : {}),
           });
           const entry = testRegistry[crypt]!.cryptEntry!();
           m.attached.push({

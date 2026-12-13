@@ -55,7 +55,7 @@ import {
   blockEligibleSeats,
   mayAttemptBlock,
   auraBlocksPolitical,
-  bleedAnnounceTax,
+  bleedGateBlood,
   bleedBarred,
   canAct,
   canActFromTorpor,
@@ -818,7 +818,8 @@ function costOf(
   // docs/hunt-success-design.md §3
   const announceTax =
     minion && mode?.effects.some((e) => e.kind === "actionBleed")
-      ? bleedAnnounceTax(minion, preyOf(ctx.state, minion.controller))
+      ? // …and Tryphosa's surcharge, owed on success (malkavian-design §6.2).
+        bleedGateBlood(ctx.state, minion, preyOf(ctx.state, minion.controller))
       : 0;
   const price = playCostFor(
     ctx.state,
@@ -7769,6 +7770,9 @@ function compileModifierOrReaction(spec: CardSpec): CardHandler {
           case "corruptFailBlock":
             ops.corruptFailBlock(play.seat);
             break;
+          case "grantInterceptPenaltyBurn":
+            if (play.minion) ops.grantInterceptPenaltyBurn(play.minion, spec.name);
+            break;
           case "failBlockAttempt": {
             // "Burn 1 blood to have that attempt fail" (Stygian Shroud).
             if (e.bloodCost !== undefined && play.minion) {
@@ -9795,7 +9799,7 @@ export function permanentBleedGrant(
         // The grant's cost is paid at resolution (p. 27); Tainted Vitae's
         // is paid at announcement — the gate asks for both.
         // docs/hunt-success-design.md §3
-        const tax = bleedAnnounceTax(m, preyOf(ctx.state, m.controller));
+        const tax = bleedGateBlood(ctx.state, m, preyOf(ctx.state, m.controller));
         if (m.blood < (g.cost?.blood ?? 0) + tax) continue;
         if (getSeat(ctx.state, ctx.seat).pool < (g.cost?.pool ?? 0)) continue;
         // Per minion, per action, per copy (p. 20).

@@ -791,6 +791,9 @@ export class HeuristicAgent implements Agent {
       case "strikeEscape":
       case "burnForIntercept":
       case "burnForUnlock":
+      // Into Thin Air's burn: offered only when the block would otherwise
+      // hold, so it is a card's worth of value for one blood.
+      case "burnForPenalty":
         // Credits already paid for: spending them is free value.
         return w.playCard;
       case "markRedList":

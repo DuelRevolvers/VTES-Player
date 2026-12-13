@@ -31,6 +31,8 @@ import {
   costSourceAvailable,
   auraFillsHunt,
   bleedAnnounceTax,
+  bleedGateBlood,
+  bleedSurchargeFor,
   huntBonusOf,
   huntGain,
   huntingRestricted,
@@ -4482,6 +4484,7 @@ export class VtesEngine implements EngineOps {
         : {}),
       ...(params.blockedAsTorpor ? { blockedAsTorpor: true } : {}),
       ...this.torporTaxFor(m),
+      ...this.bleedSurchargeStamp(m, params.actionKind),
       grantedEffect: null,
       grantedCost: null,
       // "…can use those counters to pay some or all of the cost" — the
@@ -4720,6 +4723,15 @@ export class VtesEngine implements EngineOps {
     if (tax > 0) this.emit({ type: "PoolBurned", seat: m.controller, amount: tax });
   }
 
+  /** "Once this action, this vampire may burn 1 blood to give an ally or
+   *  younger vampire −1 intercept" (Into Thin Air) — one use per card
+   *  played, spent in `penaltyBurnOptions`. docs/malkavian-design.md §6.2 */
+  grantInterceptPenaltyBurn(minion: MinionId, source: string): void {
+    const af = this.action();
+    if (!af) throw new Error("grantInterceptPenaltyBurn outside an action");
+    (af.interceptPenaltyGrants ??= []).push({ minion, source });
+  }
+
   /** "During this action, this vampire can burn 1 blood to get +1
    *  intercept" (Eyes of the Wild) — a repeatable, action-scoped grant. */
   grantBurnForIntercept(minion: MinionId, pool?: { payer: SeatId; source: string }): void {
@@ -4836,6 +4848,35 @@ export class VtesEngine implements EngineOps {
         id: `cancelblock:${ba.blocker}`,
         kind: "cancelBlock",
         label: `${m.name}: cancel the block attempt`,
+        minion: ba.blocker,
+      },
+    ];
+  }
+
+  /** Into Thin Air's burn, offered to the acting Methuselah during a block
+   *  attempt by an ally or a vampire younger than the actor, only while
+   *  the blocker's intercept meets the stealth (p. 26: stealth and
+   *  intercept only when needed). docs/malkavian-design.md §6.2 */
+  private penaltyBurnOptions(ba: BlockAttemptFrame, seat: SeatId): LegalOption[] {
+    const af = this.action();
+    if (!af || seat !== af.actingSeat) return [];
+    const grant = (af.interceptPenaltyGrants ?? []).find((g) => g.minion === af.acting);
+    if (!grant) return [];
+    const actor = findMinion(this.state, af.acting);
+    const blocker = findMinion(this.state, ba.blocker);
+    if (!actor || !blocker || actor.blood < 1) return [];
+    const allyOrYounger =
+      blocker.kind === "ally" ||
+      (blocker.kind === "vampire" && actor.kind === "vampire" && capacityOf(blocker) < capacityOf(actor));
+    if (!allyOrYounger) return [];
+    if (currentIntercept(this.state, ba.actionId, ba.blocker) < currentStealth(this.state, ba.actionId)) {
+      return [];
+    }
+    return [
+      {
+        id: `penalty:intercept:${ba.blocker}`,
+        kind: "burnForPenalty",
+        label: `${actor.name}: burn 1 blood to give ${blocker.name} −1 intercept (${grant.source})`,
         minion: ba.blocker,
       },
     ];
@@ -7530,6 +7571,7 @@ export class VtesEngine implements EngineOps {
       actionId,
       actionKind,
       card: null,
+      ...this.bleedSurchargeStamp(m, actionKind),
       ...(args.political ? { political: true } : {}),
       ...(args.cardTypes ? { grantedCardTypes: [...args.cardTypes] } : {}),
       // A granted rush's printed target terms, asked again at resolution
@@ -11192,6 +11234,16 @@ export class VtesEngine implements EngineOps {
     return tax > 0 ? { torporTax: tax } : {};
   }
 
+  /** "While Tryphosa is ready, any Malkavian's bleed actions cost 1
+   *  additional blood": read at announcement, Torpid Blood's shape, and
+   *  paid beside it in `applySuccessEffects` — only if the bleed succeeds
+   *  [PIB 20121031]. docs/malkavian-design.md §6.2 */
+  bleedSurchargeStamp(m: MinionState, kind: ActionKind): { bleedSurcharge?: number } {
+    if (kind !== "bleed") return {};
+    const n = bleedSurchargeFor(this.state, m);
+    return n > 0 ? { bleedSurcharge: n } : {};
+  }
+
   private applySuccessEffects(af: ActionFrame): boolean {
     let entered = false;
     {
@@ -11201,6 +11253,12 @@ export class VtesEngine implements EngineOps {
         const actor = findMinion(this.state, af.acting);
         const tax = actor ? Math.min(af.torporTax, actor.blood) : 0;
         if (tax > 0) this.emit({ type: "BloodBurned", minion: af.acting, amount: tax });
+      }
+      // Tryphosa's surcharge, fixed at announcement (`bleedSurchargeStamp`).
+      if (af.bleedSurcharge) {
+        const actor = findMinion(this.state, af.acting);
+        const extra = actor ? Math.min(af.bleedSurcharge, actor.blood) : 0;
+        if (extra > 0) this.emit({ type: "BloodBurned", minion: af.acting, amount: extra });
       }
       // The action's cost is paid at resolution, only on success (p. 27).
       if (af.card) {
@@ -12094,6 +12152,7 @@ export class VtesEngine implements EngineOps {
           passOption(),
           ...this.cancelBlockOptions(top, seat),
           ...this.burnForInterceptOptions(top, seat),
+          ...this.penaltyBurnOptions(top, seat),
           ...this.handlerOptions(seat, "action.effects"),
           ...this.abilityOptionsFor(seat, "action.effects"),
         ]);
@@ -12799,9 +12858,9 @@ export class VtesEngine implements EngineOps {
         // A bleed she cannot announce is not one she must make — "cannot
         // bleed you" (Minor Boon), or an announcement tax she cannot pay
         // (Tainted Vitae). This gate asked neither. docs/boons-design.md §4
-        m.blood >= bleedAnnounceTax(m, preySeat) &&
+        m.blood >= bleedGateBlood(this.state, m, preySeat) &&
         // …and a toll she cannot pay on top of it (Enrage superior).
-        this.tollAffordable(m, "other", bleedAnnounceTax(m, preySeat)) &&
+        this.tollAffordable(m, "other", bleedGateBlood(this.state, m, preySeat)) &&
         m.attached.some(
           (p) => p.statics.mustBleed && (!p.statics.mustBleed.whileControlsLocked || controlsLocked),
         ),
@@ -12833,7 +12892,7 @@ export class VtesEngine implements EngineOps {
       if (
         !m.bledThisTurn &&
         canRepeatAction(this.state, m, "bleed") &&
-        m.blood >= bleedAnnounceTax(m, preySeat)
+        m.blood >= bleedGateBlood(this.state, m, preySeat)
       ) {
         const amount = bleedValue(m);
         options.push({
@@ -13006,7 +13065,7 @@ export class VtesEngine implements EngineOps {
       if (!m) return true;
       if (o.action === "hunt") return true;
       let cost = 0;
-      if (o.action === "bleed") cost = bleedAnnounceTax(m, preyOf(this.state, m.controller));
+      if (o.action === "bleed") cost = bleedGateBlood(this.state, m, preyOf(this.state, m.controller));
       if (o.action === "leaveTorpor") cost = 2 + torporActionTax(this.state);
       if (o.action === "rescue" && o.targetMinion) {
         const victim = findMinion(this.state, o.targetMinion);
@@ -13892,6 +13951,26 @@ export class VtesEngine implements EngineOps {
         // An effect hands the impulse back to the acting Methuselah (p. 8);
         // a repeatable grant may be burned again on the blocker's next turn
         // in the cycle.
+        cycleRewind(top.cycle);
+        return;
+      }
+      case "burnForPenalty": {
+        if (top.kind !== "blockAttempt") throw new Error("burnForPenalty outside a block");
+        const af = this.action()!;
+        const grants = af.interceptPenaltyGrants ?? [];
+        const i = grants.findIndex((g) => g.minion === af.acting);
+        const grant = grants[i]!;
+        // "Once this action": spent.
+        grants.splice(i, 1);
+        this.emit({ type: "BloodBurned", minion: af.acting, amount: 1 });
+        this.emit({
+          type: "InterceptModified",
+          actionId: top.actionId,
+          minion: option.minion,
+          delta: -1,
+          source: grant.source,
+        });
+        // An effect hands the impulse back to the acting Methuselah (p. 8).
         cycleRewind(top.cycle);
         return;
       }
@@ -14876,6 +14955,7 @@ export class VtesEngine implements EngineOps {
       grantedCost: null,
       rescueSplit,
       ...this.torporTaxFor(m),
+      ...this.bleedSurchargeStamp(m, kind),
       step: "announce",
       declinedBlocks: [],
       played: [],

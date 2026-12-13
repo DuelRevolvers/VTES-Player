@@ -539,7 +539,9 @@ describe("hand vampire loosenings (§9.7 group 4)", () => {
     expect(read("Karl Schrekt (G6)").playsAs).toEqual({ titles: ["justicar"] });
     expect(read("Ingrid Rossler (G2)").transfers).toBe(2);
     expect(read("Justine, Elder of Dallas (G1)").noLockForBlocking).toEqual({ vampireCapacityAtMost: 3 });
-    expect(read("Aristotle de Laurent (G3)").handSizeAura).toEqual({ amount: 1, who: "each", whileReady: true });
+    // Aristotle de Laurent ("each Methuselah gets +1") was read here until
+    // Bundle F wave F2b built him as a real card; Jan is the same family.
+    expect(read("Jan Pieterzoon (G2)").handSizeAura).toEqual({ amount: -1, who: "each", whileReady: true });
     expect(read("High Priest Angra Mainyu (G2)").handSizeAura).toEqual({ amount: -1, who: "prey", whileReady: true });
     expect(read("Henri Lavenant (G3)").handSizeAura).toEqual({ amount: 1, who: "you", whileInCombat: true });
     // "Draw back up to your hand size afterward" is p. 7, not a loosening.

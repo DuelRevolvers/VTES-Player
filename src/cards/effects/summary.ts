@@ -263,6 +263,7 @@ export const EFFECT_TAGS: Record<EffectPrimitive["kind"], PlayEffectTag | null> 
   combatCostModOnOpponent: "deny",
   continueAsUnblocked: "deny",
   corruptFailBlock: "deny",
+  grantInterceptPenaltyBurn: "deny",
   endAction: "deny",
   failAction: "deny",
   failBlockAttempt: "deny",

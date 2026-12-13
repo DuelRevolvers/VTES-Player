@@ -333,6 +333,7 @@ export function actionsByTableCard(
         break;
       case "declareBlock":
       case "burnForIntercept":
+      case "burnForPenalty":
       case "burnForUnlock":
       case "markRedList":
       case "cancelBlock":
@@ -1325,6 +1326,7 @@ const GROUP_LABEL: Record<string, string> = {
   usePress: "Press",
   useManeuver: "Maneuver",
   burnForIntercept: "Burn for intercept",
+  burnForPenalty: "Burn for −1 intercept",
   cancelBlock: "Withdraw the block",
   discard: "Discard",
   transferToVampire: "Influence",

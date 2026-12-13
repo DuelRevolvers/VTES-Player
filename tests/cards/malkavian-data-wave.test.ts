@@ -140,6 +140,9 @@ describe("the opening (§0.2)", () => {
   // Vampires later F waves built; each wave adds its own here.
   const LATER = [
     200572, // Harold Zettler, F2a
+    200137, // Aristotle de Laurent, F2b
+    200186, // Bela, F2b
+    201390, // Tryphosa, F2b
   ];
 
   it("admits exactly those 17, the nine built and the later waves', and no other legacy Malkavian", () => {

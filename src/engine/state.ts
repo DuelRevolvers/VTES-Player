@@ -923,6 +923,16 @@ export interface PermanentStatics {
    *  off whoever's card it is, but it pays out to every seat against
    *  their own victory points. docs/events-design.md §2 */
   handSizePerVictoryPointAll?: number;
+  /** "While Aristotle is ready, EACH METHUSELAH gets +1 hand size"
+   *  (Aristotle de Laurent) — a crypt card's own text, paid to every seat
+   *  while the vampire it rides on is not in torpor. Carmelita's
+   *  `conditional` hand size is the controller-only sibling.
+   *  docs/malkavian-design.md §6.2 */
+  handSizeEachSeatWhileReady?: number;
+  /** "Bela cannot perform political actions" — a bar on the minion the
+   *  card rides on, read in `auraBlocksPolitical` beside the aura that
+   *  bars primogen (Beyond Reproach). docs/malkavian-design.md §6.2 */
+  cannotActPolitical?: boolean;
   /** "The chosen Methuselah has −1 hand size" (Hand Intervention), "each
    *  chosen Methuselah gets +1 hand size" (Year of Fortune) — paid to each
    *  seat in the entry's `chosenSeats`, whoever controls the card.
@@ -1711,6 +1721,15 @@ export interface PermanentAura {
   /** "…get -N bleed against you": applies only when the bleed's target is
    *  this card's controller (Aranthebes). */
   bleedAgainstController?: number;
+  /** "…any Malkavian's bleed actions cost 1 ADDITIONAL BLOOD" (Tryphosa)
+   *  — read at announcement (`bleedSurchargeFor`), stamped on the action
+   *  as `bleedSurcharge` and paid only if the bleed succeeds
+   *  [PIB 20121031] (p. 27). docs/malkavian-design.md §6.2 */
+  bleedBloodCost?: number;
+  /** "WHILE TRYPHOSA IS READY" — the aura rides on a vampire and holds
+   *  only while that vampire is not in torpor. Read for a card on a
+   *  minion; a seat-level card has no holder and ignores it. */
+  whileHolderReady?: boolean;
   /** "While <this card> is unlocked, …" — the aura is live only while the
    *  card in play is unlocked (Aranthebes). */
   requiresUnlocked?: boolean;
@@ -2977,6 +2996,15 @@ export interface ActionFrame {
    *  Blood): fixed at announcement, when the actor's torpor is read, and
    *  PAID on success with the rest of the cost (p. 27). */
   torporTax?: number;
+  /** "…any Malkavian's bleed actions cost 1 additional blood" (Tryphosa):
+   *  fixed at announcement like `torporTax`, and paid with it on success
+   *  only [PIB 20121031]. docs/malkavian-design.md §6.2 */
+  bleedSurcharge?: number;
+  /** "Once this action, this vampire may burn 1 blood to give an ally or
+   *  younger vampire −1 intercept" (Into Thin Air) — the acting minion's
+   *  mirror of `interceptBurnGrants`, offered during a block attempt and
+   *  spent on use. docs/malkavian-design.md §6.2 */
+  interceptPenaltyGrants?: Array<{ minion: MinionId; source: string }>;
   /** The after-resolution window has been probed for this action. A rush
    *  continued as if unblocked (Go-getter) fights AFTER that window, and
    *  must not open it a second time. */

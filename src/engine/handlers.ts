@@ -597,6 +597,9 @@ export interface EngineOps {
    *  minion against the current blocker. */
   modifyBlockerIntercept(delta: number, source: string): void;
   corruptFailBlock(seat: SeatId): void;
+  /** "Once this action, this vampire may burn 1 blood to give an ally or
+   *  younger vampire −1 intercept" (Into Thin Air). */
+  grantInterceptPenaltyBurn(minion: MinionId, source: string): void;
   /** "If the bleed is successful, burn 2 of your corruption from a minion of
    *  the target to unlock" (Revelation of the Serpent). */
   registerCorruptionUnlock(minion: MinionId, seat: SeatId): void;

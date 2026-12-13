@@ -634,6 +634,15 @@ export function handSizeOf(state: GameState, seatId: SeatId): number {
   for (const m of getSeat(state, seatId).minions) {
     size += conditionalStaticNoAction(state, m, "handSize");
   }
+  // "While Aristotle is ready, EACH Methuselah gets +1 hand size" — any
+  // seat's vampire pays every seat, so this walks the whole table.
+  // docs/malkavian-design.md §6.2
+  for (const s of state.seats) {
+    for (const m of s.minions) {
+      if (m.inTorpor) continue;
+      for (const p of m.attached) size += p.statics.handSizeEachSeatWhileReady ?? 0;
+    }
+  }
   // "While the employer is in combat, the opposing minion's controller
   // gets −1 hand size" (Raptor superior) — DERIVED from the live combat,
   // never stored, so it lifts by itself whichever way the combat ended
@@ -907,7 +916,7 @@ export function auraBonus(
     | "votes",
 ): number {
   let total = 0;
-  const apply = (entry: PermanentInPlay, holder: SeatId): void => {
+  const apply = (entry: PermanentInPlay, holder: SeatId, bearer?: MinionState): void => {
     const controller = entry.controller ?? holder;
     // A card may print more than one aura clause with different filters
     // (New Carthage) — `auras` is additive with the singular `aura`, so
@@ -915,6 +924,8 @@ export function auraBonus(
     for (const aura of [...(entry.aura ? [entry.aura] : []), ...(entry.auras ?? [])]) {
       if (aura.scope === "controller" && minion.controller !== controller) continue;
       if (!auraReaches(aura, minion)) continue;
+      // "WHILE TRYPHOSA IS READY" (docs/malkavian-design.md §6.2).
+      if (aura.whileHolderReady && bearer?.inTorpor) continue;
       // "WHILE your prey controls a vampire in torpor" (Raising the
       // Portcullis) — the first aura condition that reads another seat's
       // board, derived on every read so nothing has to notice when it
@@ -929,10 +940,48 @@ export function auraBonus(
   for (const seat of state.seats) {
     for (const p of seat.permanents) apply(p, seat.id);
     for (const m of seat.minions) {
-      for (const p of m.attached) apply(p, m.controller);
+      for (const p of m.attached) apply(p, m.controller, m);
     }
   }
   return total;
+}
+
+/**
+ * "While Tryphosa is ready, any Malkavian's bleed actions cost 1
+ * additional blood" — the extra blood a bleed by `minion` costs, read at
+ * announcement and paid only on success [PIB 20121031] (p. 27). The same
+ * filters `auraBonus` applies, so the stealth and the cost on one aura
+ * can't disagree about who they reach. docs/malkavian-design.md §6.2
+ */
+export function bleedSurchargeFor(state: GameState, minion: MinionState): number {
+  let total = 0;
+  for (const seat of state.seats) {
+    const entries: Array<{ p: PermanentInPlay; bearer?: MinionState }> = [
+      ...seat.permanents.map((p) => ({ p })),
+      ...seat.minions.flatMap((m) => m.attached.map((p) => ({ p, bearer: m }))),
+    ];
+    for (const { p, bearer } of entries) {
+      const controller = p.controller ?? bearer?.controller ?? seat.id;
+      for (const aura of [...(p.aura ? [p.aura] : []), ...(p.auras ?? [])]) {
+        if (!aura.bleedBloodCost) continue;
+        if (aura.scope === "controller" && minion.controller !== controller) continue;
+        if (!auraReaches(aura, minion)) continue;
+        if (aura.whileHolderReady && bearer?.inTorpor) continue;
+        total += aura.bleedBloodCost;
+      }
+    }
+  }
+  return total;
+}
+
+/**
+ * The blood a minion must have to be OFFERED a bleed: what it burns at
+ * announcement (Tainted Vitae) plus what it will owe on success
+ * (Tryphosa). Gates only — `chargeBleedAnnounceTax` charges the first
+ * alone, and `applySuccessEffects` pays the second.
+ */
+export function bleedGateBlood(state: GameState, m: MinionState, target: SeatId | null): number {
+  return bleedAnnounceTax(m, target) + bleedSurchargeFor(state, m);
 }
 
 /**
@@ -1371,6 +1420,10 @@ export function auraBlocksHunt(state: GameState, minion: MinionState): boolean {
  *  helper rather than beside it: the pair above and below this one drifted
  *  by exactly one filter the last time they were copied. */
 export function auraBlocksPolitical(state: GameState, minion: MinionState): boolean {
+  // "Bela cannot perform political actions": a bar on the minion's own
+  // card, which `auraFlag` cannot see — `auraBlocksHunt`'s first line.
+  // docs/malkavian-design.md §6.2
+  if (minion.attached.some((p) => p.statics.cannotActPolitical === true)) return true;
   return auraFlag(state, minion, "cannotActPolitical");
 }
 

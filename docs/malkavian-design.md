@@ -125,7 +125,7 @@ wave builds every data vampire the opening reaches (`data-cards-plan.md`
 
 ### Wave F2 — bleed and stealth (8)
 
-**Split into F2a (built 0.13.16) and F2b; see §6.** Expected to need no
+**Built: split into F2a (0.13.16) and F2b (0.13.17); see §6.** Expected to need no
 new engine code. "Bleed any Methuselah" was built
 for hand play (`hand-play-design.md` gap 3), and `poolGainOnBleedSuccess`
 exists. If any card turns out to need a new sentence, the wave splits.
@@ -372,7 +372,11 @@ bar, so F2a's three were read against it:
   Dementation strike in the pool (Coma, F5) answers that half. **For the
   owner to confirm.**
 
-### 6.2 F2b — the four new sentences
+### 6.2 F2b — the four new sentences, built 0.13.17
+
+`tests/cards/malkavian-bleed-rules.test.ts`. Into Thin Air's burn is a new
+built-in option, `burnForPenalty` (id `penalty:intercept:<blocker>`),
+with its UI label and AI weight beside `burnForIntercept`'s.
 
 | Card | Text | New rule |
 | --- | --- | --- |

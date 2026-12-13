@@ -7,7 +7,7 @@
  */
 
 import type { ActionFrame, CardHandler, CardInstanceId, CardPlayFrame, ChoiceFrame, ConditionalStatic, MinionId, EngineOps, GameState, HandlerRegistry, LegalOption, MinionState, PermanentInPlay, PermanentStatics, PlayContext, PlayCostCardType, SeatId, VampireTitle } from "../../engine/index.ts";
-import { barsFrenzyCards, cannotDiablerize, blockEligibleSeats, blockWouldSucceed, bleedAnnounceTax, bleedBarred, canReact, reactionsBarred, mayAttemptBlock, canAct, isMinionCardPlay, isGehennaTags, playCostFor, canGainBlood, capacityOf, CITY_TITLES, disciplinesOf, handSizeOf, minionHasTag, currentBleed, currentIntercept, currentStealth, findMinion, getMinion, getSeat, hasVoice, isReady, maneuverBarred, noTimingWindow, playOptionId, predatorOf, preyOf, referendumOpenToPlay, untargetableBy, vampireMayVote, vampireVotes, equipmentMovable, ALL_DISCIPLINES, ALL_CLANS } from "../../engine/index.ts";
+import { barsFrenzyCards, cannotDiablerize, blockEligibleSeats, blockWouldSucceed, bleedGateBlood, bleedBarred, canReact, reactionsBarred, mayAttemptBlock, canAct, isMinionCardPlay, isGehennaTags, playCostFor, canGainBlood, capacityOf, CITY_TITLES, disciplinesOf, handSizeOf, minionHasTag, currentBleed, currentIntercept, currentStealth, findMinion, getMinion, getSeat, hasVoice, isReady, maneuverBarred, noTimingWindow, playOptionId, predatorOf, preyOf, referendumOpenToPlay, untargetableBy, vampireMayVote, vampireVotes, equipmentMovable, ALL_DISCIPLINES, ALL_CLANS } from "../../engine/index.ts";
 import {
   allocToParams,
   applyReferendumRiders,
@@ -11042,7 +11042,10 @@ export const cardSpecs: CardSpec[] = [
     name: "Lost in Crowds",
     cardType: "actionModifier",
     bloodCost: 0,
-    // Into Thin Air clause is moot: that card is not in the V5 pool.
+    // "Lost in Crowds and cards named Into Thin Air cannot both be played
+    // during the same action" — both cards name the other (Bundle F wave
+    // F2b, docs/malkavian-design.md §6.2).
+    notWithThisAction: ["Into Thin Air"],
     usable: [],
     modes: [
       { level: "basic", discipline: "obf", effects: [{ kind: "modifyStealth", amount: 1 }] },
@@ -21270,6 +21273,33 @@ export const cardSpecs: CardSpec[] = [
     usable: [],
     modes: [{ level: "basic", discipline: null, effects: [] }],
   },
+  // Bundle F, wave F2b (docs/malkavian-design.md §6.2).
+  // "Do not replace until your unlock phase. [obf] +1 stealth. Once this
+  //  action, this vampire may burn 1 blood to give an ally or younger
+  //  vampire -1 intercept. Into Thin Air and Lost in Crowds cannot both be
+  //  played on the same action. [OBF] As above, but for +2 stealth."
+  //  Replaced before unlocking cards [ANK 20200129]: Legwork's shape.
+  {
+    krcgId: 101001,
+    name: "Into Thin Air",
+    cardType: "actionModifier",
+    bloodCost: 0,
+    delayedReplace: "unlock",
+    notWithThisAction: ["Lost in Crowds"],
+    usable: [],
+    modes: [
+      {
+        level: "basic",
+        discipline: "obf",
+        effects: [{ kind: "modifyStealth", amount: 1 }, { kind: "grantInterceptPenaltyBurn" }],
+      },
+      {
+        level: "superior",
+        discipline: "obf",
+        effects: [{ kind: "modifyStealth", amount: 2 }, { kind: "grantInterceptPenaltyBurn" }],
+      },
+    ],
+  },
 ];
 
 /** A master trophy: no cost, no play window of its own, `permanent` is what
@@ -22314,6 +22344,27 @@ export const cryptSpecs: CardSpec[] = [
   cryptPerm(200572, "Harold Zettler, Pentex Director (G4)", {
     statics: { stealth: 1 },
     aura: { scope: "global", clan: "Giovanni", bleedAgainstController: 1 },
+  }),
+  // Bundle F, wave F2b (docs/malkavian-design.md §6.2).
+  // "Sabbat: While Aristotle is ready, each Methuselah gets +1 hand size.
+  //  +1 stealth."
+  cryptPerm(200137, "Aristotle de Laurent (G3)", {
+    statics: { stealth: 1, handSizeEachSeatWhileReady: 1 },
+  }),
+  // "Independent: Bela cannot perform political actions. -1 stealth."
+  cryptPerm(200186, "Bela (G5)", { statics: { stealth: -1, cannotActPolitical: true } }),
+  // "Camarilla Prince of Rome: While Tryphosa is ready, any Malkavian's
+  //  bleed actions cost 1 additional blood and get +1 stealth." The cost
+  //  is paid only if the bleed succeeds [PIB 20121031]. "Malkavian" is
+  //  the clan, not Malkavian antitribu.
+  cryptPerm(201390, "Tryphosa (G4)", {
+    aura: {
+      scope: "global",
+      clan: "Malkavian",
+      bleedStealth: 1,
+      bleedBloodCost: 1,
+      whileHolderReady: true,
+    },
   }),
 ];
 
@@ -29247,7 +29298,8 @@ const platinumProtocol: CardHandler = {
       if (!handMinionCanPlay(ctx, this, m, "basic", ["obf", "pre", "pro"])) continue;
       // Tainted Vitae's announcement tax (docs/hunt-success-design.md §3),
       // on top of the price, as `costOf` asks for both.
-      if (m.blood < handPlayCost(ctx, this, m, "basic").blood + bleedAnnounceTax(m, prey.id)) {
+      // Tryphosa's surcharge rides the same gate (malkavian-design §6.2).
+      if (m.blood < handPlayCost(ctx, this, m, "basic").blood + bleedGateBlood(ctx.state, m, prey.id)) {
         refuse(ctx, "cost", "blood for the bleed tax");
         continue;
       }

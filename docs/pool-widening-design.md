@@ -1006,6 +1006,33 @@ than the 1,130 in the table above; the difference is 3 Conviction cards
 a slightly different discipline test. Re-derive it rather than trusting
 either number.
 
+### Bundle F wave F2b — four new sentences on bleeds, stealth and hand size (1 library, 3 crypt), 2026-12-13, 0.13.17
+
+`docs/malkavian-design.md` §6.2. Built: Into Thin Air, Aristotle de
+Laurent, Bela and Tryphosa. Library 1,015 → 1,016, crypt 350 → 353, total
+1,365 → 1,369, supported 1,178 → 1,182. Precons: Malkavian antitribu
+(Black Hand) 71% → 72%; Malkavian (Keepers of Tradition) 72% → 81%;
+the others unchanged.
+
+- **New rules:**
+  - `handSizeEachSeatWhileReady`: a crypt card's hand size paid to every
+    seat while its vampire is out of torpor (Aristotle).
+  - `cannotActPolitical` as a static on the minion's own card, read in
+    `auraBlocksPolitical` (Bela).
+  - An aura's `whileHolderReady` gate, and `bleedBloodCost`: a cost read
+    at announcement by `bleedSurchargeFor`, stamped as `bleedSurcharge`,
+    paid only on success (Torpid Blood's shape) [PIB 20121031]. Every
+    bleed gate now asks `bleedGateBlood` (Tainted Vitae's announcement
+    tax plus this) (Tryphosa).
+  - `grantInterceptPenaltyBurn` and the `burnForPenalty` option: the
+    actor's mirror of Eyes of the Wild's burn, once per card, offered only
+    during a block attempt by an ally or younger vampire and only while
+    needed (p. 26) (Into Thin Air). Lost in Crowds now names Into Thin Air
+    in `notWithThisAction`, as both cards print.
+- **What it found:** a 0-blood vampire's only option is the mandatory
+  hunt (p. 21), so an "can't afford the bleed" test must be read on a
+  bleed card with its own cost, not on the basic bleed.
+
 ### Bundle F wave F2a — bleed and stealth with no new engine code (3 library, 1 crypt), 2026-12-13, 0.13.16
 
 `docs/malkavian-design.md` §6.1. F2 split in two because four of its

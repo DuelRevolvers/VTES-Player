@@ -106,7 +106,7 @@ asserted by `tests/cards/no-partial-cards.test.ts`.
 - **Any new `vtes-` localStorage key** must use that prefix; the backup
   takes keys by prefix (`tests/ui/backup.test.ts`).
 
-**Green baseline: 443 test files, 5901 tests** (0.13.16), with
+**Green baseline: 444 test files, 5921 tests** (0.13.17), with
 `npm run typecheck`, `vite build` and `npm run simulate` all clean. If a
 fresh session sees fewer, something regressed.
 
@@ -134,7 +134,7 @@ fresh session sees fewer, something regressed.
    D and E (`docs/precon-bundles-plan.md`). Not built here. **Bundle F
    (`docs/malkavian-design.md`) is approved** (§5.1, 2026-12-13); wave F1
    is built (0.13.15), which opened Malkavian antitribu 2–4 and Malkavian
-   4–5. F2 split in two (§6): F2a is built (0.13.16); next is F2b. F11's kernel work needs its own design section and
+   4–5. F2 is built as F2a and F2b (§6, through 0.13.17); next is F7. F11's kernel work needs its own design section and
    owner review first.
 3. **PHASE 9 — PUBLISH.** Groundwork done (`docs/pages-design.md`).
    Deploying is the owner's act.
