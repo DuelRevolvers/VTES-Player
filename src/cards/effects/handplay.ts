@@ -33,6 +33,7 @@ import type {
   PermanentInPlay,
   PlayContext,
   PlayCostCardType,
+  PlayCostMod,
   HandRestriction,
   HandTiming,
   HandTool,
@@ -1933,20 +1934,31 @@ function handVampireHandler(def: HandVampireDef): CardHandler {
           : {}),
         ...(def.playsAs?.titles ? { playsAsTitle: [...def.playsAs.titles] } : {}),
         ...(def.handSizeAura ? { handSizeAura: { ...def.handSizeAura } } : {}),
-        // §12.5 path 2: Máddji's and Kuyén's shape, so the engine charges
-        // the cut and its gate.
-        ...(def.costCut
-          ? {
-              playCostMod: {
-                amount: -def.costCut.amount,
-                pays: "bloodOrPool" as const,
-                minions: "bearer" as const,
-                ...(def.costCut.on === "allyRetainer"
-                  ? { cardTypes: ["ally", "retainer"] as PlayCostCardType[] }
-                  : { cardTypes: ["action"] as PlayCostCardType[], tags: ["putsVampireInPlay"] }),
-              },
-            }
-          : {}),
+        // §12.5 path 2 (Máddji's and Kuyén's shape) and §12.10.1 (each
+        // cost sentence's built shape), so the engine charges the change
+        // and its gate. One modifier, or a list when the vampire prints two.
+        ...(() => {
+          const mods: PlayCostMod[] = (def.playCostMods ?? []).map((m) => ({
+            ...m,
+            ...(m.cardTypes ? { cardTypes: [...m.cardTypes] } : {}),
+            ...(m.requiresDiscipline ? { requiresDiscipline: [...m.requiresDiscipline] } : {}),
+            ...(m.requiresClan ? { requiresClan: [...m.requiresClan] } : {}),
+            ...(m.tags ? { tags: [...m.tags] } : {}),
+            ...(m.opposingBearer ? { opposingBearer: { ...m.opposingBearer } } : {}),
+          }));
+          if (def.costCut) {
+            mods.unshift({
+              amount: -def.costCut.amount,
+              pays: "bloodOrPool",
+              minions: "bearer",
+              ...(def.costCut.on === "allyRetainer"
+                ? { cardTypes: ["ally", "retainer"] as PlayCostCardType[] }
+                : { cardTypes: ["action"] as PlayCostCardType[], tags: ["putsVampireInPlay"] }),
+            });
+          }
+          return mods.length === 0 ? {} : { playCostMod: mods.length === 1 ? mods[0]! : mods };
+        })(),
+        ...(def.rescueDiscount ? { rescueDiscount: { amount: def.rescueDiscount.amount } } : {}),
         // §12.5 path 3a: the requirement waiver and the success unlock, read
         // by `requirementRefusal` and `enterPermanentFromAction`.
         ...(def.recruitsAsThoughRequired ? { recruitsAsThoughRequired: [...def.recruitsAsThoughRequired] } : {}),

@@ -873,9 +873,10 @@ export interface PermanentStatics {
   /** "Recruit ally actions cost this vampire −1 blood or pool"
    *  (Charisma), "cards requiring Dominate cost OTHER minions +1 blood"
    *  (Libertas), "Minion Tap costs you +1 pool" (Villein) — a play-cost
-   *  modifier radiated by a card in play.
-   *  docs/play-cost-design.md §2 */
-  playCostMod?: PlayCostMod;
+   *  modifier radiated by a card in play. A list when one card prints two
+   *  (Izhim abd Azrael: Quietus cards, and weapons; read by
+   *  `playCostModsOf`). docs/play-cost-design.md §2 */
+  playCostMod?: PlayCostMod | PlayCostMod[];
   /** "+1 hand size for each counter on this card" (Visit from the
    *  Capuchin) — a hand size that moves with the counters
    *  (docs/counter-sinks-design.md §3). */
@@ -5167,6 +5168,14 @@ export interface HandVampireDef {
    *  afterward." (§12.10.2 question 11): its action's success raises the
    *  built search, for these cards by name, in place of the hand window. */
   actionSearch?: { names: string[] };
+  /** "Cards requiring Quietus [qui] cost Izhim 1 fewer blood", "Master
+   *  cards targeting Walker cost you 1 additional pool" (§12.10.1, question
+   *  7): each cost sentence read into the built `playCostMod` shape it
+   *  fits, so the engine charges it and its gate. */
+  playCostMods?: PlayCostMod[];
+  /** "Rescuing a vampire from torpor costs Miriam -1 blood": Doc Martina's
+   *  built `rescueDiscount` (§12.10.1). */
+  rescueDiscount?: { amount: number };
   text: string;
   image?: string;
 }

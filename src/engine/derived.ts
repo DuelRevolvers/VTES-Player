@@ -1964,18 +1964,17 @@ export function activePlayCostMods(
       mods.push(...(seat.playCostMods ?? []));
     }
     for (const p of seat.permanents) {
-      const mod = p.statics.playCostMod;
-      if (!mod) continue;
-      // A seat-level location has no bearer, so a bearer-scoped modifier
-      // can never come from one, and neither can a target-scoped one.
-      if (mod.minions === "bearer" || mod.onTarget) continue;
-      if (mod.controllerOnly && payerSeat !== undefined && payerSeat !== seat.id) continue;
-      mods.push(mod);
+      for (const mod of playCostModsOf(p.statics.playCostMod)) {
+        // A seat-level location has no bearer, so a bearer-scoped modifier
+        // can never come from one, and neither can a target-scoped one.
+        if (mod.minions === "bearer" || mod.onTarget) continue;
+        if (mod.controllerOnly && payerSeat !== undefined && payerSeat !== seat.id) continue;
+        mods.push(mod);
+      }
     }
     for (const m of seat.minions) {
-      for (const p of m.attached) {
-        const mod = p.statics.playCostMod;
-        if (!mod) continue;
+      const attachedMods = m.attached.flatMap((p) => playCostModsOf(p.statics.playCostMod).map((mod) => ({ p, mod })));
+      for (const { p, mod } of attachedMods) {
         if (mod.minions === "bearer" && m.id !== minion?.id) continue;
         if (mod.minions === "others" && m.id === minion?.id) continue;
         if (mod.whileBearerEngaged && !engaged(m.id)) continue;
@@ -2005,6 +2004,12 @@ export function activePlayCostMods(
     }
   }
   return mods;
+}
+
+/** A card in play's cost modifiers: none, one, or a list when the card
+ *  prints two (Izhim abd Azrael). The one reader of the static's shape. */
+export function playCostModsOf(mod: PlayCostMod | PlayCostMod[] | undefined): PlayCostMod[] {
+  return mod === undefined ? [] : Array.isArray(mod) ? mod : [mod];
 }
 
 /** Does this modifier apply to this card? Every filter that is present

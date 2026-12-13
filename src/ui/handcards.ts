@@ -20,6 +20,7 @@ import type {
   HandRush,
   HandTiming,
   PlayCostCardType,
+  PlayCostMod,
   Sect,
 } from "../engine/index.ts";
 import { ALL_CLANS } from "../engine/index.ts";
@@ -1186,9 +1187,164 @@ const VAMPIRE_FORCED: readonly RegExp[] = [
   /\bdo(?:es)? not affect (?:him|her|his|its)\b/i,
   /\bdo(?:es)? not (?:lock|tap)\b/i,
   /\bdo(?:es)? not burn blood to pay\b/i,
-  // No cost pattern yet: one would take 54 dealt vampires out of hand play
-  // (§12.5 path 2, §12.10 question 7).
+  // Cost sentences are read by `readCostChanges` (§12.10.1, 0.13.06), not
+  // here.
 ];
+
+/**
+ * §12.10.1 (question 7, owner answer A): a cost sentence whose shape needs
+ * a piece no built `playCostMod` has. The reason names the piece. Checked
+ * before the fit reader, in this order: a "while ready" clause that
+ * charges a clan is the clan row, not the "while ready" row.
+ */
+const CHANGE = String.raw`[^.]*(?:\b(?:additional|fewer|less)|[+-]\d+) (?:blood|pool)\b`;
+const COST_REFUSED: ReadonlyArray<[RegExp, string]> = [
+  [
+    new RegExp(
+      String.raw`\b(?:actions? directed at|directed actions|actions to burn a location|non-hunt actions|bleed actions|leave torpor action)\b[^.]*\bcosts?\b${CHANGE}`,
+      "i",
+    ),
+    "a cost on an action, not on a card, has no built rule yet",
+  ],
+  [
+    new RegExp(String.raw`^Rescuing (?!a vampire\b)[^.]*\bfrom torpor costs\b${CHANGE}`),
+    "a cost for rescuing this vampire, or an older one, has no built rule yet (the built rescue discount is the rescuer's)",
+  ],
+  [/\bthe cost of contesting is increased\b/, "a contest cost charged to the other vampire has no built rule yet"],
+  [
+    new RegExp(String.raw`^(?:Non-[\w-]+ (?:cards|equipment)|[\w ]+ that do not require [^.]*|Cards that cost blood) costs?\b${CHANGE}`),
+    "a negated cost filter, or one on the card's own cost, has no built rule yet",
+  ],
+  [
+    new RegExp(String.raw`\bcosts? (?:you and )?(?:Harbingers of Skulls|Nosferatu|Followers of Set|Anarchs|Tremere)\b${CHANGE}`),
+    "a cost charged to the minions of a clan or sect has no built rule yet",
+  ],
+  [
+    new RegExp(String.raw`^(?:While|If) [^,]+ (?:is|are) ready, [^.]*\bcosts?\b${CHANGE}`),
+    "a cost that holds only while a vampire is ready has no built rule yet",
+  ],
+  [
+    new RegExp(String.raw`^While [^,]+ is acting, [^.]*\bcosts?\b${CHANGE}`),
+    "a cost that holds only while the vampire acts has no built rule yet (the built one also counts blocking and combat)",
+  ],
+  [
+    new RegExp(String.raw`\bcosts? an opposing vampire\b${CHANGE}`),
+    "a cost on an opposing vampire alone has no built rule yet (the built one also charges an ally)",
+  ],
+  [
+    new RegExp(String.raw`^(?:Frenzy cards played on|A haven played on or by)\b[^.]*\bcosts?\b${CHANGE}`),
+    "a cost on frenzy cards or havens has no built rule yet (neither kind has a tag)",
+  ],
+];
+
+/** A cost sentence that fits a built shape: "<subject> cost(s) <payer>
+ *  <amount> <resource>", with the riders cards print after it. */
+const COST_FIT =
+  /^(.+?) costs? (?:(.+?) )?((?:an|one|\d+) (?:fewer|less|additional)|[+-]\d+) (blood or pool|pool or blood|blood or life|blood|pool)(?: to (?:equip|play|recruit or employ))?(?: \(but never less than 0 pool\))?\.$/;
+const DISC = String.raw`[A-Z][\w ]*? \[([a-z]{3})\]`;
+const COST_TYPES: Record<string, PlayCostCardType> = {
+  Combat: "combat",
+  Reaction: "reaction",
+  Strike: "strike",
+  Action: "action",
+  strike: "strike",
+};
+
+/**
+ * Reads a hand vampire's cost sentences (§12.10.1). Each one that fits a
+ * built `playCostMod` shape becomes that shape, or Doc Martina's
+ * `rescueDiscount`, and leaves the ability; one whose shape needs a missing
+ * piece refuses the vampire. Any other sentence stays as it was. A sect or
+ * circle label ("Camarilla:", "Chicago Circle:") goes with its sentence.
+ */
+function readCostChanges(
+  ability: string,
+  name: string,
+): { rest: string; mods: PlayCostMod[]; rescueDiscount?: { amount: number }; refused?: string } {
+  const nameWords = name
+    .replace(/\s*\(.*$/, "")
+    .split(/[\s,]+/)
+    .map((w) => w.toLowerCase())
+    .filter((w) => w !== "");
+  // "Magdalena" on Magdelena Schaefer's card: a printed misspelling, so a
+  // payer word matches a name word by its first four letters.
+  const isSelf = (payer: string): boolean =>
+    /^(?:him|her|them)$/.test(payer) ||
+    payer
+      .replace(/^the /i, "")
+      .split(/\s+/)
+      .every((w) => nameWords.some((n) => n === w.toLowerCase() || (w.length >= 4 && n.startsWith(w.toLowerCase().slice(0, 4)))));
+  const mods: PlayCostMod[] = [];
+  let rescueDiscount: { amount: number } | undefined;
+  let rest = ability;
+  for (const raw of ability.split(/(?<=\.)\s+/)) {
+    const s = raw.replace(/^[A-Z][^:.]*: /, "");
+    const refused = COST_REFUSED.find(([re]) => re.test(s));
+    if (refused) return { rest, mods, refused: `${refused[1]}: "${raw.trim()}"` };
+    const m = COST_FIT.exec(s);
+    if (!m) continue;
+    const [, subject, payer, amt, res] = m as unknown as [string, string, string | undefined, string, string];
+    const n = /^[+-]/.test(amt) ? Number(amt) : (/^(?:an|one)\b/.test(amt) ? 1 : Number(/^\d+/.exec(amt)![0])) * (/additional/.test(amt) ? 1 : -1);
+    const pays: PlayCostMod["pays"] =
+      res === "blood" ? "blood" : res === "pool" ? "pool" : res === "blood or life" ? "bloodOrLife" : "bloodOrPool";
+    let mod: PlayCostMod | undefined;
+    let d: RegExpExecArray | null;
+    if (payer === undefined) {
+      // "Strikes against Lucian cost an additional blood or life":
+      // Djeneba's shape, charged to whoever is fighting him.
+      const against = /^Strikes against (.+)$/.exec(subject);
+      if (against && isSelf(against[1]!)) mod = { amount: n, pays, cardTypes: ["strike"], opposingBearer: {} };
+    } else if (payer === "you") {
+      // "Master cards targeting Walker cost you 1 additional pool": Secure
+      // Haven's target key and Villein's controller.
+      const target = /^Master cards targeting (.+)$/.exec(subject);
+      if (target && isSelf(target[1]!)) mod = { amount: n, pays, cardTypes: ["master"], onTarget: true, controllerOnly: true };
+    } else if (!isSelf(payer)) {
+      continue;
+    } else if (subject === "Rescuing a vampire from torpor") {
+      if (n < 0 && pays === "blood") rescueDiscount = { amount: -n };
+    } else if ((d = new RegExp(`^(?:Cards (?:requiring|that require) ${DISC}|${DISC} cards)$`).exec(subject))) {
+      mod = { amount: n, pays, requiresDiscipline: [(d[1] ?? d[2])!] };
+    } else if ((d = new RegExp(`^(Combat|Reaction|Strike|Action) cards(?: and (strike) cards)?(?: (?:requiring|that require) ${DISC})?$`).exec(subject))) {
+      mod = {
+        amount: n,
+        pays,
+        cardTypes: [COST_TYPES[d[1]!]!, ...(d[2] ? [COST_TYPES[d[2]]!] : [])],
+        ...(d[3] ? { requiresDiscipline: [d[3]] } : {}),
+      };
+    } else if (subject === "Equipment") {
+      mod = { amount: n, pays, cardTypes: ["equipment"] };
+    } else if (subject === "Weapons") {
+      mod = { amount: n, pays, tags: ["weapon"] };
+    } else if ((d = /^Cards requiring an? ([A-Z][\w ]*)$/.exec(subject)) && ALL_CLANS.includes(d[1]!)) {
+      mod = { amount: n, pays, requiresClan: [d[1]!] };
+    } else if ((d = /^Allies requiring an? ([A-Z][\w ]*)$/.exec(subject)) && ALL_CLANS.includes(d[1]!)) {
+      mod = { amount: n, pays, cardTypes: ["ally"], requiresClan: [d[1]!] };
+    } else if ((d = /^(\w+)s \(allies and retainers\)$/.exec(subject))) {
+      // The parenthetical describes the sub-type; Kuyén's built shape keys
+      // on the tag alone.
+      mod = { amount: n, pays, tags: [d[1]!.toLowerCase()] };
+    } else if ((d = /^Actions to recruit or employ (\w+)s$/.exec(subject))) {
+      mod = { amount: n, pays, cardTypes: ["ally", "retainer"], tags: [d[1]!] };
+    } else if ((d = new RegExp(`^Allies and retainers(?: requiring (?:an? )?(?:([A-Z]\\w+)(?: or ${DISC})?|${DISC} or ([A-Z]\\w+)))?$`).exec(subject))) {
+      const clan = d[1] ?? d[4];
+      const disc = d[2] ?? d[3];
+      if (clan !== undefined && !ALL_CLANS.includes(clan)) continue;
+      mod = {
+        amount: n,
+        pays,
+        cardTypes: ["ally", "retainer"],
+        ...(clan !== undefined ? { requiresClan: [clan] } : {}),
+        ...(disc !== undefined ? { requiresDiscipline: [disc] } : {}),
+        ...(clan !== undefined && disc !== undefined ? { clanOrDiscipline: true } : {}),
+      };
+    }
+    if (mod === undefined && !(subject === "Rescuing a vampire from torpor" && rescueDiscount)) continue;
+    if (mod) mods.push(mod.opposingBearer || mod.onTarget ? mod : { ...mod, minions: "bearer" });
+    rest = rest.replace(raw, " ").trim();
+  }
+  return { rest, mods, ...(rescueDiscount ? { rescueDiscount } : {}) };
+}
 
 /** "Princes cannot block Ellison", "Minions in combat with her cannot press
  *  to continue combat": a "cannot" whose subject is not the vampire itself
@@ -1445,6 +1601,14 @@ export function handVampireDef(card: CatalogCard): HandVampireVerdict {
     ability = ability.replace(s, " ").trim();
   }
 
+  // §12.10.1 (question 7, owner answer A): each cost sentence that fits a
+  // built `playCostMod` shape becomes it, so the engine charges the change
+  // and its gate; one that needs a missing piece refuses the vampire. Taken
+  // out before the path 3 readers and `NO_TOOL` see "equip" or "recruit".
+  const costs = readCostChanges(ability, card.name);
+  if (costs.refused !== undefined) return { refused: costs.refused };
+  ability = costs.rest;
+
   // §12.5 path 3a: a sentence that names a recruit, employ or equip action
   // and changes it puts nothing in play itself. The three that a built rule
   // enforces become that rule; the rest are refused with their own reason,
@@ -1616,6 +1780,8 @@ export function handVampireDef(card: CatalogCard): HandVampireVerdict {
       ...(unlockAfterSuccessfulPlay ? { unlockAfterSuccessfulPlay } : {}),
       ...(combatEquip ? { combatEquip } : {}),
       ...(actionSearch ? { actionSearch } : {}),
+      ...(costs.mods.length > 0 ? { playCostMods: costs.mods } : {}),
+      ...(costs.rescueDiscount ? { rescueDiscount: costs.rescueDiscount } : {}),
       text: card.text,
       ...(card.image ? { image: card.image } : {}),
     },

@@ -50,7 +50,12 @@ const GUILLAUME = card("Guillaume Giovanni (G4)");
 const SEBASTIEN = card("Sébastien Goulet (G3 ADV)");
 const ENKIDU = card("Enkidu, The Noah (G4)");
 const PETANIQUA = card("Petaniqua (G4 ADV)");
-const WINTERLICH = card("Winterlich (G6)");
+/** Winterlich is refused for "While he is ready, changelings cost you 1
+ *  fewer pool" (§12.10.1, 0.13.06), so his waiver is pinned on his text
+ *  without that sentence. */
+const WINTERLICH_COST = "While he is ready, changelings cost you 1 fewer pool.";
+const WINTERLICH_FULL = card("Winterlich (G6)");
+const WINTERLICH: CatalogCard = { ...WINTERLICH_FULL, text: WINTERLICH_FULL.text.replace(WINTERLICH_COST, "").trim() };
 
 function find(state: GameState, id: string): MinionState {
   const m = state.seats.flatMap((s) => s.minions).find((x) => x.id === id);
@@ -169,7 +174,15 @@ describe("Enkidu: unlocks at the end of the turn after a successful employ", () 
 describe("Petaniqua and Winterlich: recruit as if meeting the requirements", () => {
   it("the reader takes the sentence into the waived tag", () => {
     expect(dealt(PETANIQUA).recruitsAsThoughRequired).toEqual(["werewolf"]);
+    expect(WINTERLICH.text).not.toBe(WINTERLICH_FULL.text);
     expect(dealt(WINTERLICH).recruitsAsThoughRequired).toEqual(["changeling"]);
+  });
+
+  it("NEGATIVE: Winterlich as printed is refused for his cost sentence, not his waiver", () => {
+    const v = handVampireDef(WINTERLICH_FULL);
+    expect("refused" in v ? v.refused : "dealt").toBe(
+      `a cost that holds only while a vampire is ready has no built rule yet: "${WINTERLICH_COST}"`,
+    );
   });
 
   it("Petaniqua, a Toreador here, is offered Double Deuce (requires a Gangrel)", () => {

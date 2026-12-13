@@ -3244,7 +3244,7 @@ departures from the design above:
   `requiresDiscipline`) or "Allies and retainers cost Regina 1 fewer blood
   or pool" (Máddji's). Those cost sentences stay for the table to honour,
   as they did before 0.12.99. The owner chose A; the split is in §12.10.1
-  (0.13.00), and building it waits on the owner.
+  (0.13.00), built in 0.13.06.
 
 `docs/first-blood-ventrue-design.md` §1 is corrected. Hand play went from
 1,513 to 1,515: Jibade el-Bahrawi and Azaneal.
@@ -3283,7 +3283,7 @@ action and changes it. The pattern fires on the verb.
 | --- | --- | --- |
 | A. A stealth rider on the named action | Guillaume Giovanni (G4), Sébastien Goulet (G3 ADV), Adhiambo (G4) | Reader only: Jibade's statics. Adhiambo's "weapon card from your hand" is `actionCardTags: ["weapon"]`; his "actions to enter combat" is checked against §12.4's rush at build time, and he is refused if it doesn't fit. |
 | B. An unlock after the named action succeeds | Enkidu (G4), Baba Yaga (G5), Szechenyi Jolán (G3), Yusuf (G2) | Enkidu: `oweUnlockAtEndOfTurn`, on a successful employ. The other three unlock at once, once each turn, or "during the discard phase". Each is built only if an existing unlock offer fits its timing; otherwise refused by name. |
-| C. A cost change on the named action | Ivan Krenyenko (G2 ADV), Martino della Passaglia (G6), Joshua Tarnopolski (G3), Erichtho (G3), Marie Faucigny (G3), Grimgroth (G6) | Joins question 7 (§12.10.1). Ivan, Martino and Joshua fit Anne-Marie's and Máddji's shapes. Erichtho fits if `mage` covers both allies and retainers. Marie ("non-weapon") and Grimgroth (payer by clan) are refused for §12.10.1's reasons. Built with the 39, when the owner says. |
+| C. A cost change on the named action | Ivan Krenyenko (G2 ADV), Martino della Passaglia (G6), Joshua Tarnopolski (G3), Erichtho (G3), Marie Faucigny (G3), Grimgroth (G6) | Joins question 7 (§12.10.1). Ivan, Martino and Joshua fit Anne-Marie's and Máddji's shapes. Erichtho fits if `mage` covers both allies and retainers. Marie ("non-weapon") and Grimgroth (payer by clan) are refused for §12.10.1's reasons. Built with the 39 (0.13.06). |
 | D. Requirements waived | Petaniqua (G4 ADV), Winterlich (G6) | "Can recruit a werewolf (changeling) ally as if she met the requirements". Loosens a gate, so it needs a built rule (§10). `modesPlayableBy` already takes `ignoreRequirements`; a new static would pass it on the ordinary recruit for those tags. Question 9. |
 | E. An effect plays a card from your hand | Jack of Both Sides, Children of Stone, Castiel (G3), Fatima al-Faqadi (G2), White Lily (G4) | `playFromHand`. The two library cards need a new cost-cut field ("reduced by 1 pool or by up to 2 blood"; "by 1 pool or 1 blood"). The three vampires get a built ability option before range is determined, once each combat, as Angel's Gift is offered; Castiel's only while he has no melee weapon. |
 | F. A library search into play | The Summoning (superior), Goblinism (superior), Bindusara (G2) | `playFromHand` with `from: "library"`. Goblinism's haven goes on the vampire. Bindusara's named locations go to the seat; that's checked against Magic of the Smith's search, which so far only places equipment. |
@@ -3588,8 +3588,8 @@ regenerated `docs/card-status-by-set.md`.
    (see "Built" in §12.3).
 6. Move paths 1 and 2 (§12.5). Path 3 after question 3. **Path 1 BUILT
    0.12.97** (see "Built" in §12.5). **Path 2 BUILT 0.12.99** (see
-   "Built (0.12.99)" in §12.5); its cost-pattern step waits on §12.10
-   question 7. **Path 3 designed 0.13.01** (see "Path 3 design" in
+   "Built (0.12.99)" in §12.5); its cost-pattern step, §12.10 question 7,
+   is **BUILT 0.13.06**. **Path 3 designed 0.13.01** (see "Path 3 design" in
    §12.5); it waits on questions 8 to 10 (§12.10.2).
 
 ### 12.9 Tests
@@ -3675,7 +3675,8 @@ fetched permanents come after steps 1 to 6.
    precons from Any card tables in the meantime.
 
 **Owner answer (December 11, 2026): A.** The list below was recorded in
-0.13.00. **Building it waits on the owner.**
+0.13.00. **Built 0.13.06** (owner go-ahead, December 13, 2026; see
+"Built (0.13.06)" in §12.10.1).
 
 #### 12.10.1 The cost-change list (question 7)
 
@@ -3719,6 +3720,44 @@ When this is built, each fit shape lands with a test that asserts the
 negative space: the cost moves for the named cards and stays put for the
 rest.
 
+**Built (0.13.06).** `readCostChanges` in `src/ui/handcards.ts` runs in
+`handVampireDef` after path 2's reader and before path 3's. Each cost
+sentence that fits becomes `HandVampireDef.playCostMods` (or
+`rescueDiscount`), which `handVampireHandler` carries as the built static,
+and leaves the ability. A sect or circle label ("Camarilla:", "Chicago
+Circle:") goes with its sentence. `COST_REFUSED` names the missing piece
+for each refused row above. Re-derived from the tree first; the audit
+found these differences from the list:
+
+- **Sébastien Goulet** is in no row. His G3 ADV text prints no cost
+  change, so 38 of the 39 are read.
+- **Group C's four fits are read with them:** Ivan Krenyenko (G2 ADV),
+  Martino della Passaglia, Joshua Tarnopolski and Erichtho (the `mage`
+  tag on allies and retainers). Marie Faucigny ("Non-weapon") and
+  Grimgroth ("Tremere you control") get their refused row's reason.
+- **Erebus** reads as Kuyén's built shape, the tag alone: "(allies and
+  retainers)" describes the sub-type.
+- **Izhim** needed one engine change: `PermanentStatics.playCostMod`
+  takes a list, read through `playCostModsOf` in `activePlayCostMods`.
+- **Newly refused, not in the list:** Winterlich, dealt by path 3a in
+  0.13.02, prints the "while ready" shape of Menele and Tarautas.
+  Black Annis and Isanwayen were refused already; their reason is now
+  the cost one.
+- **Left as dealt, for the owner:** six vampires print a cost sentence
+  the 0.13.00 audit didn't match. Baldesar Rossellini, Jack (G2),
+  Matthew and Nergal (G5) "can reduce the cost" of a card, once each turn
+  or by locking; Helena "pays no blood costs" for some reactions; Javier
+  Montoya "burns 1 less blood when rescuing" (Doc Martina's shape). The
+  table honours them by hand, as it did before (question 12).
+
+Hand-dealt vampires go from 1,522 to 1,498 (+4, −28). No precon changes
+state: three that were already greyed out gain a blocked vampire
+(Keepers of Tradition *Malkavian*: Tryphosa; Sabbat War *Lasombra*:
+Mitchell; Third Edition *Tzimisce*: Jane Sims). Tests:
+`tests/cards/hand-play-costs.test.ts`, with a positive control that the
+reader agrees with each built pool vampire of these shapes (Uta Kovacs,
+Ragnar Nordstrom, Kuyén, Máddji, Doc Martina and Frondator).
+
 #### 12.10.2 Path 3 questions (0.13.01)
 
 8. **Path 3's grouping and order (§12.5, "Path 3 design").** Build 3a
@@ -3738,7 +3777,7 @@ rest.
     has to answer the rulings on a burned vampire's blood and its
     controller first.
 
-Group C waits on question 7's build, which waits on the owner.
+Group C was built with question 7 (0.13.06).
 
 **Owner answers (December 12, 2026): all three as recommended.** Paths 3a
 to 3c are built (0.13.02 to 0.13.04), and question 11 with them (0.13.05);
@@ -3761,3 +3800,19 @@ group G waits.
     **Owner answer (December 13, 2026): as recommended. Built (0.13.05).**
     The open question had a built answer: the contest sweep contests the
     other Methuselah's copy (p. 17).
+
+#### 12.10.3 Question 12 (0.13.06)
+
+12. **Six cost sentences the 0.13.00 audit missed** (§12.10.1, "Built
+    (0.13.06)"). They're dealt, and the table honours them by hand:
+    - "Javier burns 1 less blood when rescuing a vampire in torpor" is
+      Doc Martina's `rescueDiscount`.
+    - "Helena pays no blood costs for reaction cards requiring Auspex
+      [aus] or Dominate [dom]" has no built shape: a cost of zero isn't a
+      `playCostMod` amount.
+    - Baldesar Rossellini, Jack (G2), Matthew and Nergal (G5) "can reduce
+      the cost" of a card they choose, once each turn or by locking. No
+      built rule offers a chosen, one-shot cut.
+
+    Read Javier into the built discount, and refuse the other five under
+    option A? **Recommended: yes.** It's the same rule as the 39 and 27.
