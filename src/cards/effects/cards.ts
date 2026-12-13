@@ -22220,6 +22220,28 @@ export const cryptSpecs: CardSpec[] = [
   //  of your predator's bishops are not at full capacity, move 1 blood from
   //  Rigby to one of those bishops." The bespoke `rigby`, on `onBlockFailed`.
   flatCrypt(201190, "Rigby, Crusade Vanguard (G2)", {}),
+
+  // Bundle F, wave F1 (docs/malkavian-design.md §1): the data vampires the
+  // Malkavian and Malkavian antitribu opening reaches. Sect and title come
+  // from the registry; the spec carries the rest of the line.
+  // "Sabbat bishop: +1 intercept."
+  flatCrypt(200786, "Kite (G2)", { intercept: 1 }),
+  // "Sabbat: +1 bleed."
+  flatCrypt(201110, "Persephone Tar-Anis (G4)", { bleed: 1 }),
+  // "Sabbat bishop: +1 bleed."
+  flatCrypt(201196, "Rodolfo (G3)", { bleed: 1 }),
+  // "Sabbat: Black Hand." Mosfair's shape: a spec only to carry the tag.
+  cryptPerm(200287, "The Colonel (G3)", { tags: ["blackHand"] }),
+  // "Sabbat: Black Hand."
+  cryptPerm(201198, "Roger Farnsworth (G3)", { tags: ["blackHand"] }),
+  // "Sabbat: +1 strength."
+  flatCrypt(201024, "Muriel Foucade (G2)", { strength: 1 }),
+  // "Sabbat: +1 bleed."
+  flatCrypt(201146, "Quira, The Bitch Queen (G2)", { bleed: 1 }),
+  // "Camarilla primogen: +1 bleed."
+  flatCrypt(200209, "Bloody Mary (G5)", { bleed: 1 }),
+  // "Camarilla: +1 bleed."
+  flatCrypt(200822, "Lazarus James (G4)", { bleed: 1 }),
 ];
 
 /** A crypt card whose whole ability is unconditional statics. */

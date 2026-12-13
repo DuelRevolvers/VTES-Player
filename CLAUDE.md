@@ -106,7 +106,7 @@ asserted by `tests/cards/no-partial-cards.test.ts`.
 - **Any new `vtes-` localStorage key** must use that prefix; the backup
   takes keys by prefix (`tests/ui/backup.test.ts`).
 
-**Green baseline: 441 test files, 5861 tests** (0.13.13), with
+**Green baseline: 442 test files, 5883 tests** (0.13.15), with
 `npm run typecheck`, `vite build` and `npm run simulate` all clean. If a
 fresh session sees fewer, something regressed.
 
@@ -131,9 +131,11 @@ fresh session sees fewer, something regressed.
    Possession, Daemonic Possession, Blessed Resilience). No §12 design
    waits on owner review.
 2. **Card waves — SEPARATE SESSION.** Bundle C wave 137, then Bundles F,
-   D and E (`docs/precon-bundles-plan.md`). Not built here. **Bundle F's
-   plan, `docs/malkavian-design.md`, waits on owner review** (0.13.14):
-   its first wave opens Malkavian antitribu 2–4 and Malkavian 4–5 (§5).
+   D and E (`docs/precon-bundles-plan.md`). Not built here. **Bundle F
+   (`docs/malkavian-design.md`) is approved** (§5.1, 2026-12-13); wave F1
+   is built (0.13.15), which opened Malkavian antitribu 2–4 and Malkavian
+   4–5. Next is F2. F11's kernel work needs its own design section and
+   owner review first.
 3. **PHASE 9 — PUBLISH.** Groundwork done (`docs/pages-design.md`).
    Deploying is the owner's act.
 4. **AI.** The 2026-09-18 set is resolved (items 0–9 built, playstyles

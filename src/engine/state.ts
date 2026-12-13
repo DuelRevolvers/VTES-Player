@@ -160,6 +160,8 @@ export const CLANS: string[] = [
   "Hecata",
   "Lasombra",
   "Malkavian",
+  // Bundle F opened its groups 2–4 (0.13.15, config/crypt-groups.json).
+  "Malkavian antitribu",
   "Ministry",
   "Nosferatu",
   "Ravnos",

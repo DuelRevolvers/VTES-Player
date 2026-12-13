@@ -1,5 +1,5 @@
 {
- "fetchedAt": "2026-12-08T05:16:43.524Z",
+ "fetchedAt": "2026-12-13T21:23:58.702Z",
  "pool": [
   "Fifth Edition",
   "Fifth Edition (Anarch)",
@@ -23807,6 +23807,29 @@
    },
    "supported": true
   },
+  "200109": {
+   "card": {
+    "kind": "crypt",
+    "id": 200109,
+    "name": "Antoine, The Lost (G4)",
+    "clan": "Malkavian",
+    "capacity": 5,
+    "group": 4,
+    "disciplines": {
+     "Aus": "basic",
+     "Cel": "basic",
+     "Dem": "basic",
+     "Obf": "superior"
+    },
+    "cardText": "Camarilla.",
+    "advanced": false,
+    "image": "https://static.krcg.org/card/antoinethelostg4.jpg",
+    "sets": [
+     "Twilight Rebellion"
+    ]
+   },
+   "supported": false
+  },
   "200116": {
    "card": {
     "kind": "crypt",
@@ -23830,6 +23853,30 @@
     ]
    },
    "supported": true
+  },
+  "200122": {
+   "card": {
+    "kind": "crypt",
+    "id": 200122,
+    "name": "Apache Jones (G4)",
+    "clan": "Malkavian antitribu",
+    "capacity": 5,
+    "group": 4,
+    "disciplines": {
+     "Aus": "basic",
+     "For": "basic",
+     "Obf": "basic",
+     "Dem": "superior"
+    },
+    "cardText": "Sabbat.",
+    "advanced": false,
+    "image": "https://static.krcg.org/card/apachejonesg4.jpg",
+    "sets": [
+     "Third Edition",
+     "Print on Demand"
+    ]
+   },
+   "supported": false
   },
   "200132": {
    "card": {
@@ -23877,6 +23924,56 @@
     ]
    },
    "supported": true
+  },
+  "200143": {
+   "card": {
+    "kind": "crypt",
+    "id": 200143,
+    "name": "Artemis (G2)",
+    "clan": "Malkavian antitribu",
+    "capacity": 6,
+    "group": 2,
+    "disciplines": {
+     "Aus": "basic",
+     "Cel": "basic",
+     "For": "basic",
+     "Dem": "superior",
+     "Obf": "superior"
+    },
+    "cardText": "Sabbat.",
+    "advanced": false,
+    "image": "https://static.krcg.org/card/artemisg2.jpg",
+    "sets": [
+     "Sabbat",
+     "Black Hand",
+     "Print on Demand"
+    ]
+   },
+   "supported": false
+  },
+  "200144": {
+   "card": {
+    "kind": "crypt",
+    "id": 200144,
+    "name": "Arthur Denholm (G5)",
+    "clan": "Malkavian",
+    "capacity": 5,
+    "group": 5,
+    "disciplines": {
+     "Obf": "basic",
+     "Aus": "superior",
+     "Dem": "superior"
+    },
+    "cardText": "Camarilla.",
+    "advanced": false,
+    "image": "https://static.krcg.org/card/arthurdenholmg5.jpg",
+    "sets": [
+     "Keepers of Tradition Reprint",
+     "Keepers of Tradition",
+     "First Blood"
+    ]
+   },
+   "supported": false
   },
   "200151": {
    "card": {
@@ -23926,6 +24023,29 @@
    },
    "supported": true
   },
+  "200182": {
+   "card": {
+    "kind": "crypt",
+    "id": 200182,
+    "name": "Beauregard Krueller (G4)",
+    "clan": "Malkavian antitribu",
+    "capacity": 4,
+    "group": 4,
+    "disciplines": {
+     "Aus": "basic",
+     "Dem": "basic",
+     "Obf": "basic"
+    },
+    "cardText": "Sabbat.",
+    "advanced": false,
+    "image": "https://static.krcg.org/card/beauregardkruellerg4.jpg",
+    "sets": [
+     "Third Edition",
+     "Print on Demand"
+    ]
+   },
+   "supported": false
+  },
   "200185": {
    "card": {
     "kind": "crypt",
@@ -23973,6 +24093,73 @@
     ]
    },
    "supported": true
+  },
+  "200208": {
+   "card": {
+    "kind": "crypt",
+    "id": 200208,
+    "name": "Bloodfeud (G4)",
+    "clan": "Malkavian antitribu",
+    "capacity": 2,
+    "group": 4,
+    "disciplines": {
+     "Obf": "basic"
+    },
+    "cardText": "Sabbat.",
+    "advanced": false,
+    "image": "https://static.krcg.org/card/bloodfeudg4.jpg",
+    "sets": [
+     "Third Edition",
+     "Print on Demand"
+    ]
+   },
+   "supported": false
+  },
+  "200209": {
+   "card": {
+    "kind": "crypt",
+    "id": 200209,
+    "name": "Bloody Mary (G5)",
+    "clan": "Malkavian",
+    "capacity": 8,
+    "group": 5,
+    "disciplines": {
+     "Pre": "basic",
+     "Aus": "superior",
+     "Dem": "superior",
+     "Obf": "superior"
+    },
+    "cardText": "Camarilla primogen: +1 bleed.",
+    "advanced": false,
+    "image": "https://static.krcg.org/card/bloodymaryg5.jpg",
+    "sets": [
+     "Keepers of Tradition Reprint",
+     "Keepers of Tradition"
+    ]
+   },
+   "supported": true
+  },
+  "200215": {
+   "card": {
+    "kind": "crypt",
+    "id": 200215,
+    "name": "Boy Toy (G2)",
+    "clan": "Malkavian antitribu",
+    "capacity": 2,
+    "group": 2,
+    "disciplines": {
+     "Dem": "basic"
+    },
+    "cardText": "Sabbat.",
+    "advanced": false,
+    "image": "https://static.krcg.org/card/boytoyg2.jpg",
+    "sets": [
+     "Sabbat",
+     "Black Hand",
+     "Print on Demand"
+    ]
+   },
+   "supported": false
   },
   "200220": {
    "card": {
@@ -24045,6 +24232,27 @@
    },
    "supported": true
   },
+  "200254": {
+   "card": {
+    "kind": "crypt",
+    "id": 200254,
+    "name": "Cassandra Langely, The Waif (G4)",
+    "clan": "Malkavian",
+    "capacity": 2,
+    "group": 4,
+    "disciplines": {
+     "Dem": "basic"
+    },
+    "cardText": "Camarilla.",
+    "advanced": false,
+    "image": "https://static.krcg.org/card/cassandralangelythewaifg4.jpg",
+    "sets": [
+     "Keepers of Tradition Reprint",
+     "Keepers of Tradition"
+    ]
+   },
+   "supported": false
+  },
   "200280": {
    "card": {
     "kind": "crypt",
@@ -24070,6 +24278,54 @@
     ]
    },
    "supported": false
+  },
+  "200281": {
+   "card": {
+    "kind": "crypt",
+    "id": 200281,
+    "name": "Claven (G2)",
+    "clan": "Malkavian antitribu",
+    "capacity": 4,
+    "group": 2,
+    "disciplines": {
+     "Aus": "basic",
+     "Dem": "basic",
+     "Obf": "basic"
+    },
+    "cardText": "Sabbat.",
+    "advanced": false,
+    "image": "https://static.krcg.org/card/claveng2.jpg",
+    "sets": [
+     "Sabbat",
+     "Sabbat War",
+     "Print on Demand"
+    ]
+   },
+   "supported": false
+  },
+  "200287": {
+   "card": {
+    "kind": "crypt",
+    "id": 200287,
+    "name": "The Colonel (G3)",
+    "clan": "Malkavian antitribu",
+    "capacity": 5,
+    "group": 3,
+    "disciplines": {
+     "Cel": "basic",
+     "Dem": "basic",
+     "Obf": "basic",
+     "Aus": "superior"
+    },
+    "cardText": "Sabbat: Black Hand.",
+    "advanced": false,
+    "image": "https://static.krcg.org/card/coloneltheg3.jpg",
+    "sets": [
+     "Black Hand",
+     "Print on Demand"
+    ]
+   },
+   "supported": true
   },
   "200303": {
    "card": {
@@ -24113,6 +24369,30 @@
     "sets": [
      "Sabbat",
      "Sabbat War"
+    ]
+   },
+   "supported": false
+  },
+  "200355": {
+   "card": {
+    "kind": "crypt",
+    "id": 200355,
+    "name": "Dolphin Black (G2)",
+    "clan": "Malkavian antitribu",
+    "capacity": 6,
+    "group": 2,
+    "disciplines": {
+     "Aus": "superior",
+     "Dem": "superior",
+     "Obf": "superior"
+    },
+    "cardText": "Sabbat.",
+    "advanced": false,
+    "image": "https://static.krcg.org/card/dolphinblackg2.jpg",
+    "sets": [
+     "Sabbat War",
+     "Black Hand",
+     "Print on Demand"
     ]
    },
    "supported": false
@@ -24346,6 +24626,28 @@
     ]
    },
    "supported": true
+  },
+  "200471": {
+   "card": {
+    "kind": "crypt",
+    "id": 200471,
+    "name": "Florentina Lengauer (G4)",
+    "clan": "Malkavian",
+    "capacity": 4,
+    "group": 4,
+    "disciplines": {
+     "Aus": "basic",
+     "Obf": "superior"
+    },
+    "cardText": "Camarilla.",
+    "advanced": false,
+    "image": "https://static.krcg.org/card/florentinalengauerg4.jpg",
+    "sets": [
+     "Keepers of Tradition Reprint",
+     "Keepers of Tradition"
+    ]
+   },
+   "supported": false
   },
   "200473": {
    "card": {
@@ -24772,6 +25074,27 @@
    },
    "supported": false
   },
+  "200658": {
+   "card": {
+    "kind": "crypt",
+    "id": 200658,
+    "name": "Jackie (G4)",
+    "clan": "Malkavian antitribu",
+    "capacity": 3,
+    "group": 4,
+    "disciplines": {
+     "Dem": "superior"
+    },
+    "cardText": "Sabbat.",
+    "advanced": false,
+    "image": "https://static.krcg.org/card/jackieg4.jpg",
+    "sets": [
+     "Third Edition",
+     "Print on Demand"
+    ]
+   },
+   "supported": false
+  },
   "200660": {
    "card": {
     "kind": "crypt",
@@ -25045,6 +25368,31 @@
    },
    "supported": false
   },
+  "200786": {
+   "card": {
+    "kind": "crypt",
+    "id": 200786,
+    "name": "Kite (G2)",
+    "clan": "Malkavian antitribu",
+    "capacity": 7,
+    "group": 2,
+    "disciplines": {
+     "Obf": "basic",
+     "Pre": "basic",
+     "Aus": "superior",
+     "Dem": "superior"
+    },
+    "cardText": "Sabbat bishop: +1 intercept.",
+    "advanced": false,
+    "image": "https://static.krcg.org/card/kiteg2.jpg",
+    "sets": [
+     "Sabbat War",
+     "Black Hand",
+     "Print on Demand"
+    ]
+   },
+   "supported": true
+  },
   "200787": {
    "card": {
     "kind": "crypt",
@@ -25066,6 +25414,32 @@
     "sets": [
      "Third Edition",
      "Sabbat Preconstructed"
+    ]
+   },
+   "supported": false
+  },
+  "200791": {
+   "card": {
+    "kind": "crypt",
+    "id": 200791,
+    "name": "Korah (G2)",
+    "clan": "Malkavian antitribu",
+    "capacity": 7,
+    "group": 2,
+    "disciplines": {
+     "Ani": "basic",
+     "Aus": "superior",
+     "Dem": "superior",
+     "Obf": "superior"
+    },
+    "cardText": "Sabbat priscus.",
+    "advanced": false,
+    "image": "https://static.krcg.org/card/korahg2.jpg",
+    "sets": [
+     "Sabbat",
+     "Sabbat War",
+     "Black Hand",
+     "Print on Demand"
     ]
    },
    "supported": false
@@ -25139,6 +25513,30 @@
     ]
    },
    "supported": false
+  },
+  "200822": {
+   "card": {
+    "kind": "crypt",
+    "id": 200822,
+    "name": "Lazarus James (G4)",
+    "clan": "Malkavian",
+    "capacity": 8,
+    "group": 4,
+    "disciplines": {
+     "Obf": "basic",
+     "Tha": "basic",
+     "Aus": "superior",
+     "Dem": "superior",
+     "Pre": "superior"
+    },
+    "cardText": "Camarilla: +1 bleed.",
+    "advanced": false,
+    "image": "https://static.krcg.org/card/lazarusjamesg4.jpg",
+    "sets": [
+     "Gehenna"
+    ]
+   },
+   "supported": true
   },
   "200827": {
    "card": {
@@ -25375,6 +25773,30 @@
    },
    "supported": false
   },
+  "201010": {
+   "card": {
+    "kind": "crypt",
+    "id": 201010,
+    "name": "Morel (G4)",
+    "clan": "Malkavian",
+    "capacity": 6,
+    "group": 4,
+    "disciplines": {
+     "Aus": "superior",
+     "Dem": "superior",
+     "Obf": "superior"
+    },
+    "cardText": "Camarilla.",
+    "advanced": false,
+    "image": "https://static.krcg.org/card/morelg4.jpg",
+    "sets": [
+     "Keepers of Tradition Reprint",
+     "Keepers of Tradition",
+     "First Blood"
+    ]
+   },
+   "supported": false
+  },
   "201013": {
    "card": {
     "kind": "crypt",
@@ -25423,6 +25845,29 @@
     ]
    },
    "supported": false
+  },
+  "201024": {
+   "card": {
+    "kind": "crypt",
+    "id": 201024,
+    "name": "Muriel Foucade (G2)",
+    "clan": "Malkavian antitribu",
+    "capacity": 5,
+    "group": 2,
+    "disciplines": {
+     "Aus": "basic",
+     "Dem": "superior"
+    },
+    "cardText": "Sabbat: +1 strength.",
+    "advanced": false,
+    "image": "https://static.krcg.org/card/murielfoucadeg2.jpg",
+    "sets": [
+     "Sabbat",
+     "Sabbat War",
+     "Print on Demand"
+    ]
+   },
+   "supported": true
   },
   "201026": {
    "card": {
@@ -25514,6 +25959,31 @@
    },
    "supported": true
   },
+  "201110": {
+   "card": {
+    "kind": "crypt",
+    "id": 201110,
+    "name": "Persephone Tar-Anis (G4)",
+    "clan": "Malkavian antitribu",
+    "capacity": 8,
+    "group": 4,
+    "disciplines": {
+     "Cel": "basic",
+     "Pot": "basic",
+     "Aus": "superior",
+     "Dem": "superior",
+     "Obf": "superior"
+    },
+    "cardText": "Sabbat: +1 bleed.",
+    "advanced": false,
+    "image": "https://static.krcg.org/card/persephonetaranisg4.jpg",
+    "sets": [
+     "Third Edition",
+     "Print on Demand"
+    ]
+   },
+   "supported": true
+  },
   "201116": {
    "card": {
     "kind": "crypt",
@@ -25534,6 +26004,31 @@
      "Gehenna",
      "Heirs to the Blood",
      "First Blood"
+    ]
+   },
+   "supported": true
+  },
+  "201146": {
+   "card": {
+    "kind": "crypt",
+    "id": 201146,
+    "name": "Quira, The Bitch Queen (G2)",
+    "clan": "Malkavian antitribu",
+    "capacity": 6,
+    "group": 2,
+    "disciplines": {
+     "Obt": "basic",
+     "Tha": "basic",
+     "Aus": "superior",
+     "Obf": "superior"
+    },
+    "cardText": "Sabbat: +1 bleed.",
+    "advanced": false,
+    "image": "https://static.krcg.org/card/quirathebitchqueeng2.jpg",
+    "sets": [
+     "Sabbat",
+     "Tenth Anniversary",
+     "Print on Demand"
     ]
    },
    "supported": true
@@ -25656,6 +26151,31 @@
    },
    "supported": false
   },
+  "201196": {
+   "card": {
+    "kind": "crypt",
+    "id": 201196,
+    "name": "Rodolfo (G3)",
+    "clan": "Malkavian antitribu",
+    "capacity": 8,
+    "group": 3,
+    "disciplines": {
+     "Pro": "basic",
+     "Aus": "superior",
+     "Dem": "superior",
+     "Obf": "superior"
+    },
+    "cardText": "Sabbat bishop: +1 bleed.",
+    "advanced": false,
+    "image": "https://static.krcg.org/card/rodolfog3.jpg",
+    "sets": [
+     "Black Hand",
+     "Third Edition",
+     "Print on Demand"
+    ]
+   },
+   "supported": true
+  },
   "201197": {
    "card": {
     "kind": "crypt",
@@ -25678,6 +26198,28 @@
     ]
    },
    "supported": false
+  },
+  "201198": {
+   "card": {
+    "kind": "crypt",
+    "id": 201198,
+    "name": "Roger Farnsworth (G3)",
+    "clan": "Malkavian antitribu",
+    "capacity": 4,
+    "group": 3,
+    "disciplines": {
+     "Aus": "basic",
+     "Obf": "superior"
+    },
+    "cardText": "Sabbat: Black Hand.",
+    "advanced": false,
+    "image": "https://static.krcg.org/card/rogerfarnsworthg3.jpg",
+    "sets": [
+     "Black Hand",
+     "Print on Demand"
+    ]
+   },
+   "supported": true
   },
   "201213": {
    "card": {
@@ -25885,6 +26427,30 @@
    },
    "supported": false
   },
+  "201313": {
+   "card": {
+    "kind": "crypt",
+    "id": 201313,
+    "name": "Stavros (G4)",
+    "clan": "Malkavian antitribu",
+    "capacity": 7,
+    "group": 4,
+    "disciplines": {
+     "Dem": "basic",
+     "Aus": "superior",
+     "Obf": "superior",
+     "Pre": "superior"
+    },
+    "cardText": "Sabbat priscus.",
+    "advanced": false,
+    "image": "https://static.krcg.org/card/stavrosg4.jpg",
+    "sets": [
+     "Third Edition",
+     "Print on Demand"
+    ]
+   },
+   "supported": false
+  },
   "201346": {
    "card": {
     "kind": "crypt",
@@ -26028,6 +26594,32 @@
    },
    "supported": true
   },
+  "201408": {
+   "card": {
+    "kind": "crypt",
+    "id": 201408,
+    "name": "Uncle George (G3)",
+    "clan": "Malkavian antitribu",
+    "capacity": 5,
+    "group": 3,
+    "disciplines": {
+     "Aus": "basic",
+     "Dom": "basic",
+     "Obf": "basic",
+     "Dem": "superior"
+    },
+    "cardText": "Sabbat.",
+    "advanced": false,
+    "image": "https://static.krcg.org/card/unclegeorgeg3.jpg",
+    "sets": [
+     "Camarilla Edition",
+     "Third Edition",
+     "Blood Shadowed Court",
+     "Print on Demand"
+    ]
+   },
+   "supported": false
+  },
   "201417": {
    "card": {
     "kind": "crypt",
@@ -26140,6 +26732,29 @@
     "image": "https://static.krcg.org/card/victortolliverg2.jpg",
     "sets": [
      "Sabbat War"
+    ]
+   },
+   "supported": false
+  },
+  "201490": {
+   "card": {
+    "kind": "crypt",
+    "id": 201490,
+    "name": "Yorik (G2)",
+    "clan": "Malkavian antitribu",
+    "capacity": 3,
+    "group": 2,
+    "disciplines": {
+     "Dem": "basic",
+     "Obf": "basic"
+    },
+    "cardText": "Sabbat.",
+    "advanced": false,
+    "image": "https://static.krcg.org/card/yorikg2.jpg",
+    "sets": [
+     "Sabbat",
+     "Sabbat War",
+     "Print on Demand"
     ]
    },
    "supported": false

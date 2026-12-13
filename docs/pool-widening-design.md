@@ -1006,6 +1006,26 @@ than the 1,130 in the table above; the difference is 3 Conviction cards
 a slightly different discipline test. Re-derive it rather than trusting
 either number.
 
+### Bundle F wave F1 — the Malkavian opening and its data vampires (9 crypt, plus 17 free), 2026-12-13, 0.13.15
+
+`docs/malkavian-design.md` §0.2, §1. Owner approval 2026-12-13 (§5.1):
+opened **Malkavian antitribu groups 2–4** and **Malkavian groups 4–5**,
+and added `"Malkavian antitribu"` to `CLANS`. The opening admits 17
+vampires that print no ability (12 antitribu, 5 Malkavian). Built: Kite
+(+1 intercept), Persephone Tar-Anis, Rodolfo, Quira, Bloody Mary and
+Lazarus James (+1 bleed), Muriel Foucade (+1 strength), The Colonel and
+Roger Farnsworth (the `blackHand` tag, Mosfair's shape). Library 1,012
+(unchanged), crypt 323 → 349, total 1,335 → 1,361, supported
+1,165 → 1,174. Precons: Malkavian antitribu (Black Hand) 56% → 64%,
+(Third Edition) 67% → 78%, Starter Kit 75% → 83%; Malkavian (Keepers of
+Tradition) 56% → 63%, (First Blood) 65% → 69%.
+
+- **No new engine code.** Each card is `flatCrypt` or `cryptPerm`.
+- **What it found:** a widened crypt name keeps its printed comma
+  ("Antoine, The Lost", "Cassandra Langely, The Waif"), so the design
+  doc's short names don't match the registry. The test pins the
+  admissions by card id.
+
 ### Wave 134 — entering combat as an action (2 library, 4 crypt), 2026-12-06, 0.12.34
 
 Bundle C's second wave (`docs/brujah-antitribu-design.md` §6, built

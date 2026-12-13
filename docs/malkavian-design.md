@@ -99,6 +99,9 @@ quotes the full text and the rulings before it is built.
 
 ### Wave F1 — the opening and the data vampires (9 vampires, plus the 17 free)
 
+**Built 0.13.15** (`tests/cards/malkavian-data-wave.test.ts`; record in
+`pool-widening-design.md` §6).
+
 Every ability below is a sentence the engine already has: a flat
 statics spec (`flatCrypt`), a title, or the `blackHand` tag (Mosfair's
 shape). This is a wave with no new engine code, so it may hold up to 10
@@ -317,3 +320,12 @@ Brenner (wave 136).
 4. **The AI in the secret choices.** Recommended: a seeded random pick
    for rock-paper-scissors, and a simple expected-value pick for Game of
    Malkav. Both are policy, not rules, and can be refined later.
+
+### 5.1 The owner's answers (2026-12-13)
+
+1. **Open both**, Malkavian antitribu 2–4 and Malkavian 4–5, with wave F1.
+2. **The split and order are approved as written.**
+3. **F11's kernel changes get their own design section** and owner
+   review before any code.
+4. **AI policy as recommended:** a seeded random pick for
+   rock-paper-scissors, an expected-value pick for Game of Malkav.

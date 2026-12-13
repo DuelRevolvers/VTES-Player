@@ -1806,6 +1806,17 @@ function fourSeatGame(seed: number): GameState {
             ["w25", "Sela (G2)", { cel: "basic" as const, pot: "superior" as const, pre: "superior" as const }],
             ["w26", "Sarah Brando (G2)", { cel: "superior" as const }],
             ["w27", "Rigby, Crusade Vanguard (G2)", { cel: "superior" as const, pot: "basic" as const, pre: "superior" as const }],
+            // Bundle F, wave F1: +1 intercept, +1 bleed, Black Hand and +1
+            // strength. Printed clan, sect, title and Disciplines.
+            ["w28", "Kite (G2)", { obf: "basic" as const, pre: "basic" as const, aus: "superior" as const, dem: "superior" as const }],
+            ["w29", "Persephone Tar-Anis (G4)", { cel: "basic" as const, pot: "basic" as const, aus: "superior" as const, dem: "superior" as const, obf: "superior" as const }],
+            ["w30", "Rodolfo (G3)", { pro: "basic" as const, aus: "superior" as const, dem: "superior" as const, obf: "superior" as const }],
+            ["w31", "The Colonel (G3)", { cel: "basic" as const, dem: "basic" as const, obf: "basic" as const, aus: "superior" as const }],
+            ["w32", "Roger Farnsworth (G3)", { aus: "basic" as const, obf: "superior" as const }],
+            ["w33", "Muriel Foucade (G2)", { aus: "basic" as const, dem: "superior" as const }],
+            ["w34", "Quira, The Bitch Queen (G2)", { obt: "basic" as const, tha: "basic" as const, aus: "superior" as const, obf: "superior" as const }],
+            ["w35", "Bloody Mary (G5)", { pre: "basic" as const, aus: "superior" as const, dem: "superior" as const, obf: "superior" as const }],
+            ["w36", "Lazarus James (G4)", { obf: "basic" as const, tha: "basic" as const, aus: "superior" as const, dem: "superior" as const, pre: "superior" as const }],
           ] as const
         ).map(([suffix, crypt, disciplines]) => {
           const brujahAntitribu = WAVE_134_CRYPT.has(crypt);
@@ -1828,6 +1839,14 @@ function fourSeatGame(seed: number): GameState {
             ...((["w17", "w18", "w19", "w20", "w21", "w22", "w23", "w24", "w25", "w26", "w27"] as string[]).includes(suffix)
               ? { clan: "Brujah antitribu" as const }
               : {}),
+            ...((["w28", "w29", "w30", "w31", "w32", "w33", "w34"] as string[]).includes(suffix)
+              ? { clan: "Malkavian antitribu" as const }
+              : {}),
+            ...(crypt === "Kite (G2)" || crypt === "Rodolfo (G3)" ? { title: "bishop" as const } : {}),
+            ...(crypt === "Bloody Mary (G5)"
+              ? { clan: "Malkavian" as const, sect: "camarilla" as const, title: "primogen" as const }
+              : {}),
+            ...(crypt === "Lazarus James (G4)" ? { clan: "Malkavian" as const, sect: "camarilla" as const } : {}),
           });
           const entry = testRegistry[crypt]!.cryptEntry!();
           m.attached.push({
