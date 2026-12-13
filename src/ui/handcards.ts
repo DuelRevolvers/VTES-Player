@@ -11,6 +11,7 @@
 
 import type {
   VampireTitle,
+  AshRevive,
   HandCardDef,
   HandDamage,
   HandVampireDef,
@@ -374,6 +375,22 @@ function readAsPlayed(line: string): { tag?: "asPlayed"; refused?: string } {
   }
   return { tag: "asPlayed" };
 }
+
+/**
+ * A card that becomes a minion: no hand path puts one in play (§12.10.4,
+ * 0.13.08). Its "cannot act this turn" binds the new minion, not an
+ * opponent, so the library reader gives this reason in place of the
+ * restriction one.
+ */
+const BECOMES_MINION = /\b(?:it|this card) (?:becomes|represents) an?\b/i;
+/** Blind Spot's pair (§12.10.4): the `spotBar` tool, read only in this
+ *  exact shape. */
+const SPOT_BAR =
+  /\bChoose a vampire you control and an ally or younger vampire controlled by your prey\. While the first chosen vampire is acting this turn, the other chosen minion cannot block or play reaction cards\./;
+/** Blessed Resilience (§12.10.4 build 2), read only in this exact shape. */
+const BLESSED_MOVE =
+  "Move a vampire in your ash heap with superior Fortitude [FOR] and superior Necromancy [NEC] who was burned from play to your ready region (with no blood).";
+const BECOMES_MINION_WHY ="a card that becomes a minion can't be played by hand yet";
 
 /**
  * Effects no hand tool applies (docs/hand-play-design.md §9.4 gap 4, the
@@ -1575,6 +1592,29 @@ export function handVampireDef(card: CatalogCard): HandVampireVerdict {
   const bars = readBlockBars(ability, card.name);
   ability = bars.rest;
 
+  // §12.10.4 (question 14): "Reginald gets +1 strength in combat with a
+  // Tremere or Tremere antitribu. He cannot block vampires of those clans or
+  // take actions to enter combat with them." Both sentences, in this exact
+  // shape and together, become built statics; neither alone is read.
+  const foeStrength = new RegExp(
+    `^${who} gets \\+(\\d) strength in combat with an? (\\p{Lu}[\\p{L} ]*?)(?: or (\\p{Lu}[\\p{L} ]*?))?\\.$`,
+    "u",
+  );
+  const foeBars = new RegExp(
+    `^${who} cannot block vampires of (?:those clans|that clan) or take actions to enter combat with them\\.$`,
+  );
+  let clanFoes: HandVampireDef["clanFoes"];
+  const foeSentences = ability.split(/(?<=\.)\s+/);
+  for (let i = 0; i + 1 < foeSentences.length; i++) {
+    const st = foeStrength.exec(foeSentences[i]!);
+    if (!st || !foeBars.test(foeSentences[i + 1]!)) continue;
+    const clans = [st[2]!, ...(st[3] !== undefined ? [st[3]] : [])].map(clanOf);
+    if (!clans.every((c) => ALL_CLANS.includes(c))) continue;
+    clanFoes = { clans, strength: Number(st[1]) };
+    ability = ability.replace(foeSentences[i]!, " ").replace(foeSentences[i + 1]!, " ").replace(/\s+/g, " ").trim();
+    break;
+  }
+
   // §12.5 path 1: "If Venere is in torpor during your unlock phase, he may
   // burn 1 blood to move to your ready region". The built ability option
   // enforces the region, the phase and the cost, so it's taken out of the
@@ -1782,6 +1822,7 @@ export function handVampireDef(card: CatalogCard): HandVampireVerdict {
       ...(rush ? { rush } : {}),
       ...(bars.alliesCannotBlock ? { alliesCannotBlock: true as const } : {}),
       ...(bars.cannotBeBlockedBy ? { cannotBeBlockedBy: bars.cannotBeBlockedBy } : {}),
+      ...(clanFoes ? { clanFoes } : {}),
       ...(entersCombat ? { entersCombat: true as const } : {}),
       ...(torporToReady ? { torporToReady: true as const } : {}),
       ...(recruitOrPutStealth !== undefined ? { recruitOrPutStealth } : {}),
@@ -1867,7 +1908,7 @@ const PERMANENT_REFUSED: ReadonlyArray<[RegExp, string]> = [
   [/\b(?:attempt|action) fails\b|\bto fail\b/i, "making an action or a block fail is one the engine would have to apply by itself"],
   [/\bunblockable\b/i, "an unblockable action is one the engine would have to apply by itself"],
   [/\bflight\b/i, "flight is a rule the engine applies by itself"],
-  [/\b(?:it|this card) (?:becomes|represents) an?\b/i, "a card that becomes a minion can't be played by hand yet"],
+  [BECOMES_MINION, BECOMES_MINION_WHY],
   [/\bis (?:Black Hand|a Seraph|Red List|infernal)\b/i, "a trait a card gives its bearer can't be played by hand yet"],
   [/\bYour (?:prey|predator) (?:can|may|must)\b/i, "a clause another Methuselah uses can't be played by hand yet"],
   [/\bcosts? X\b/i, "a cost of X can't be paid by hand yet"],
@@ -2121,8 +2162,13 @@ function scanAbility(
   // own lists (owner answer 5).
   let scan = ability;
   for (const re of NOT_LOOSENING) scan = scan.replace(re, " ");
+  // A card that becomes a minion bars only that minion (§12.10.4).
+  const becomes = BECOMES_MINION.exec(ability);
   for (const s of scan.split(/(?<=\.)\s+/)) {
     const hit = LOOSENING.find(([re]) => re.test(s));
+    if (becomes && (hit?.[1] === "restricts" || (!hit && restrictsAnother(s, card.name)))) {
+      return { refused: `${BECOMES_MINION_WHY}: "${becomes[0].trim()}"` };
+    }
     if (hit) {
       return {
         refused:
@@ -2173,6 +2219,14 @@ const MASTER_KIND_TAGS: Record<string, readonly string[]> = {
   investment: ["investment"],
 };
 
+/** Filchware's Pawn Shop's three sentences (§12.10.4 question 18): read
+ *  only together and in this exact shape. */
+const ASH_HEAP_EQUIP: readonly string[] = [
+  "Any minion may equip with any non-location equipment card in any Methuselah's ash heap as an undirected +1 stealth equip action (he or she must meet the requirements of the card, if any).",
+  "That action costs 1 additional pool if the minion chooses a card from his or her controller's ash heap.",
+  "Otherwise, the action costs 1 less pool or blood (but never less than zero).",
+];
+
 /** "Put this card in play." — the region, which is where a master with no
  *  target goes anyway. */
 const PUT_IN_PLAY = /^Put this card (?:in|into) play\.$/i;
@@ -2207,7 +2261,11 @@ function readMaster(card: CatalogCard, reqs: HandRequirements, kinds: string[]):
   if (card.disciplines.length > 0) return { refused: "a master that requires a Discipline can't be played by hand yet" };
   const lines = text.split("\n");
   const header = MASTER_HEADER.exec(lines[0] ?? "")?.[0] ?? "";
-  const body = [lines[0]!.slice(header.length), ...lines.slice(1)].join(" ");
+  const printed = [lines[0]!.slice(header.length), ...lines.slice(1)].join(" ");
+  // §12.10.4 question 18: Filchware's Pawn Shop's action, in this exact
+  // shape, is the engine's to offer every seat's minions.
+  const ashEquip = ASH_HEAP_EQUIP.every((s) => printed.includes(s));
+  const body = ashEquip ? ASH_HEAP_EQUIP.reduce((b, s) => b.replace(s, " "), printed) : printed;
   // "Requires …" is read already; the placement sentence is the engine's.
   let attach: NonNullable<HandCardDef["staysInPlay"]>["attach"];
   // "Cannot be used during an action" limits the card's own ability, so
@@ -2275,6 +2333,7 @@ function readMaster(card: CatalogCard, reqs: HandRequirements, kinds: string[]):
       ...(notDuringAction ? { useNotDuringAction: true as const } : {}),
       ...(action ? { action } : {}),
       ...(read.exclusive ? { exclusive: read.exclusive } : {}),
+      ...(ashEquip ? { ashHeapEquipAction: { stealth: 1 } } : {}),
       staysInPlay: { tags, ...(attach ? { attach } : {}) },
       ...scanned.extra,
       text,
@@ -2965,7 +3024,37 @@ const FETCH_LINES: ReadonlyArray<[string, NonNullable<HandCardDef["modes"][numbe
  *  from a pile: `fetch` from the hand, chosen at announcement, or `search`,
  *  asked at resolution (p. 48) by the built `searchEquip`. Exact wording
  *  only, on an action; taken out before the loosening and `NO_TOOL` scans. */
-const MODE_LINES: ReadonlyMap<string, Pick<HandCardDef["modes"][number], "fetch" | "search">> = new Map([
+const MODE_LINES: ReadonlyMap<string, Pick<HandCardDef["modes"][number], "fetch" | "search" | "revive">> = new Map([
+  // §12.10.4 build 2: a minion card moved from an ash heap into play.
+  ["[nec] Move a vampire from your ash heap to your uncontrolled region.", { revive: { from: "ownVampire", region: "uncontrolled", blood: 0 } }],
+  ["[NEC] Move a vampire from your ash heap to your ready region with 1 blood.", { revive: { from: "ownVampire", region: "ready", blood: 1 } }],
+  [
+    "[nec] Choose a minion that was controlled by another Methuselah who has been burned since your last turn. Move the chosen minion from their owner's ash heap to your ready region with 1 blood or life, and lock them.",
+    { revive: { from: "burnedFromOthersControl", region: "ready", blood: 1, lock: true } },
+  ],
+  ["[NEC] As above, but do not lock the chosen minion.", { revive: { from: "burnedFromOthersControl", region: "ready", blood: 1 } }],
+  // §12.10.4 build 1: equipment moved from an ash heap. Kiss of Lachesis
+  // reaches any ash heap, undirected even from another Methuselah's [LSJ
+  // 20010627]; Grasp the Ghostly another Methuselah's, with its pathos.
+  [
+    "[TEM] Move a non-unique equipment card from an ash heap to this vampire. If the equipment card is moved from your ash heap, pay half the cost rounded down; otherwise, pay no cost.",
+    { fetch: { types: ["equipment"], nonUniqueOnly: true, ashHeap: { seats: "any", cost: "halfOwnFreeOthers" } } },
+  ],
+  [
+    "[nec] Move a non-unique non-location equipment card from another Methuselah's ash heap to this minion and put 3 pathos counters on that equipment. During your unlock phase, burn 1 pathos counter from that equipment. Remove the equipment from the game if it has no pathos counters.",
+    {
+      fetch: {
+        types: ["equipment"],
+        nonUniqueOnly: true,
+        nonLocationOnly: true,
+        ashHeap: { seats: "others", cost: "free", counters: 3, upkeep: true },
+      },
+    },
+  ],
+  [
+    "[NEC] As above, but the equipment can be unique.",
+    { fetch: { types: ["equipment"], nonLocationOnly: true, ashHeap: { seats: "others", cost: "free", counters: 3, upkeep: true } } },
+  ],
   [
     "[PRE] Search your library for an ally. This vampire recruits that ally (requirements and cost apply as normal). Shuffle afterward.",
     { search: { types: ["ally"] } },
@@ -3036,6 +3125,22 @@ export function handCardDef(card: CatalogCard): HandVerdict {
       // still a trifle (p. 17), which the master spec reads off the text.
       masterKinds = kinds;
     }
+  }
+  // §12.10.4 (question 14): Blind Spot's pair, in this exact shape on a
+  // one-shot master, is the `spotBar` tool. The card is read again without
+  // the sentences, so every other check still applies to the rest.
+  const spot = SPOT_BAR.exec(text);
+  if (spot && types.length === 1 && types[0] === "Master" && masterKinds === null) {
+    const rest = handCardDef({ ...card, text: text.replace(spot[0], "").trim() });
+    return "refused" in rest ? rest : { def: { ...rest.def, spotBar: true, text } };
+  }
+  // §12.10.4 build 2: Blessed Resilience's move, in this exact shape on a
+  // one-shot master, is the built `moveFromAshHeap`, read the same way.
+  if (text.includes(BLESSED_MOVE) && types.length === 1 && types[0] === "Master" && masterKinds === null) {
+    const rest = handCardDef({ ...card, text: text.replace(BLESSED_MOVE, "").trim() });
+    if ("refused" in rest) return rest;
+    const revive: AshRevive = { from: "ownBurnedFromPlay", region: "ready", blood: 0, superior: ["for", "nec"] };
+    return { def: { ...rest.def, modes: rest.def.modes.map((m) => ({ ...m, revive: { ...revive } })), text } };
   }
   // Step 6 (0.12.58): an action card that puts itself in play is read by
   // `readSelfPlacing` below, and a political action (0.12.61) by
@@ -3299,7 +3404,12 @@ export function handCardDef(card: CatalogCard): HandVerdict {
       // that repeats nothing has the card's.
       const named = AS_ABOVE.exec(line.slice(m[0].length));
       const codesAbove = named ? [...named[1]!.matchAll(/\[([a-zA-Z]{3})\]/g)].map((x) => x[1]!.toLowerCase()).sort() : [];
-      const above = named ? [...modes].reverse().find((p) => [...p.disciplines].sort().join() === codesAbove.join()) : undefined;
+      // A bare "As above" (Grasp the Ghostly [NEC]) is the line before it.
+      const above = !named
+        ? undefined
+        : codesAbove.length === 0
+          ? modes[modes.length - 1]
+          : [...modes].reverse().find((p) => [...p.disciplines].sort().join() === codesAbove.join());
       if (named && !above) return { refused: "a mode that repeats another line can't be read" };
       const lineStealth = above ? (above.stealth ?? 0) : (cardStealth ?? 0);
       modes.push({
@@ -3309,6 +3419,7 @@ export function handCardDef(card: CatalogCard): HandVerdict {
         bleed: false,
         ...(lineStealth > 0 ? { stealth: lineStealth } : {}),
         ...(built.fetch ? { fetch: { ...built.fetch, types: [...built.fetch.types] } } : {}),
+        ...(built.revive ? { revive: { ...built.revive } } : {}),
         ...(built.search
           ? {
               search: {
@@ -3534,6 +3645,9 @@ export function handCardDef(card: CatalogCard): HandVerdict {
   for (const s of scan.split(/(?<=\.)\s+|\n/)) {
     const hit = LOOSENING.find(([re]) => re.test(s));
     if (!hit) continue;
+    // A card that becomes a minion bars only that minion (§12.10.4).
+    const becomes = hit[1] === "restricts" ? BECOMES_MINION.exec(text) : null;
+    if (becomes) return { refused: `${BECOMES_MINION_WHY}: "${becomes[0].trim()}"` };
     return {
       refused:
         hit[1] === "restricts"

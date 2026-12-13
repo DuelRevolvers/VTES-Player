@@ -44,7 +44,7 @@ import type {
   SeatId,
   VampireTitle,
 } from "../../engine/index.ts";
-import { RED_LIST_TAG, SLAVE_TAG_PREFIX, TITLE_SECT, canAct, capacityOf, currentBleed, findMinion, isReady, newCycle } from "../../engine/index.ts";
+import { RED_LIST_TAG, SLAVE_TAG_PREFIX, TITLE_SECT, canAct, capacityOf, currentBleed, findMinion, isReady, newCycle, preyOf } from "../../engine/index.ts";
 import { backfillCentralQueries } from "./cards.ts";
 import {
   HAND_WINDOW_KEY,
@@ -170,9 +170,28 @@ function actionEffects(mode: HandMode): EffectPrimitive[] {
         types: [...f.types],
         ...(f.tags ? { tags: [...f.tags] } : {}),
         ...(f.costCut ? { costCut: { ...f.costCut } } : {}),
+        // §12.10.4: moved from an ash heap; Grasp's pathos counters and
+        // their upkeep go on the moved card.
+        ...(f.ashHeap
+          ? {
+              ashHeap: {
+                seats: f.ashHeap.seats,
+                cost: f.ashHeap.cost,
+                ...(f.ashHeap.counters !== undefined ? { counters: f.ashHeap.counters } : {}),
+                ...(f.ashHeap.upkeep ? { statics: { counterUpkeep: true } } : {}),
+              },
+            }
+          : {}),
+        ...(f.nonUniqueOnly ? { nonUniqueOnly: true } : {}),
+        ...(f.nonLocationOnly ? { nonLocationOnly: true } : {}),
       },
       ...stealth,
     ];
+  }
+  // §12.10.4 build 2: a minion card moved from an ash heap into play, the
+  // card chosen at announcement. No window opens.
+  if (mode.revive) {
+    return [{ kind: "moveFromAshHeap", revive: { ...mode.revive } }, ...stealth];
   }
   // §12.5 path 3c: searched at resolution, never announced (p. 48), by the
   // built `searchEquip`, which asks the acting seat and shuffles.
@@ -465,7 +484,11 @@ export function handSpecFor(def: HandCardDef): CardSpec {
                 ? [{ kind: "attachInCombat" as const, to: "self" as const, when: "beforeRange" as const, tags: [] }]
                 : []),
             ]
-          : [
+          : m.revive
+            ? // §12.10.4 build 2: a master whose whole effect moves a
+              // minion from an ash heap (Blessed Resilience). No window.
+              [{ kind: "moveFromAshHeap" as const, revive: { ...m.revive } }]
+            : [
               ...bars,
               {
                 kind: "handWindow",
@@ -958,6 +981,28 @@ export function handToolOptions(frame: ChoiceFrame, state: GameState): LegalOpti
         if (m.skipNextUnlock !== true) {
           opt(`skipunlock:${m.id}`, `${m.name} does not unlock as normal next unlock phase`, tool("skipUnlock", m.id, null));
         }
+      }
+    }
+  }
+  // §12.10.4: Blind Spot's one pair, only where the window's card prints it
+  // and until this copy has set it (derived from the turn frame). "A vampire
+  // you control and an ally or younger vampire controlled by your prey";
+  // younger than the first chosen vampire, by capacity (p. 5).
+  const turn = state.frames.find((f) => f.kind === "turn");
+  if (
+    state.handPlay?.cards[frame.cardName]?.spotBar === true &&
+    turn?.kind === "turn" &&
+    !(turn.minionBars ?? []).some((b) => b.card === frame.cardId)
+  ) {
+    const prey = state.seats.find((s) => s.id === preyOf(state, me.id));
+    for (const a of me.minions) {
+      if (a.kind !== "vampire" || !prey || prey.id === me.id) continue;
+      for (const m of prey.minions) {
+        if (m.kind === "vampire" && capacityOf(m) >= capacityOf(a)) continue;
+        opt(`spotbar:${a.id}:${m.id}`, `${m.name} can't block or play reaction cards while ${a.name} acts this turn`, {
+          ...tool("spotBar", m.id, null),
+          acting: a.id,
+        });
       }
     }
   }
@@ -1762,6 +1807,13 @@ export function applyHandTool(
       if (m) m.skipNextUnlock = true;
       return;
     }
+    case "spotBar": {
+      // §12.10.4: the pair goes on the turn frame through its reducer.
+      const acting = p["acting"];
+      if (!target || !acting || !findMinion(ops.state, target) || !findMinion(ops.state, acting)) return;
+      ops.emit({ type: "MinionBarredThisTurn", acting, minion: target, card: frame.cardId, name: frame.cardName });
+      return;
+    }
     case "move":
       applyMove(choice, ops);
       return;
@@ -1910,6 +1962,9 @@ function handVampireHandler(def: HandVampireDef): CardHandler {
     ...(def.recruitEmployStealth
       ? [{ stealth: def.recruitEmployStealth, actionCardTypes: ["ally", "retainer"] as PlayCostCardType[] }]
       : []),
+    // §12.10.4: "+1 strength in combat with a Tremere or Tremere antitribu",
+    // Alessandro Garcia's static once per clan (its clan is one name).
+    ...(def.clanFoes?.clans.map((clan) => ({ strength: def.clanFoes!.strength, inCombatWith: { clan } })) ?? []),
   ];
   const h = compileSpec({
     krcgId: 0,
@@ -1975,6 +2030,8 @@ function handVampireHandler(def: HandVampireDef): CardHandler {
               },
             }
           : {}),
+        // §12.10.4: Reginald Moore's bars on blocking and rushing those clans.
+        ...(def.clanFoes ? { cannotBlockClans: [...def.clanFoes.clans], cannotRushClans: [...def.clanFoes.clans] } : {}),
       },
       tags: [
         ...(def.blackHand ? [BLACK_HAND_TAG] : []),
@@ -2296,6 +2353,80 @@ function addHandUse(
   };
 }
 
+/** Filchware's Pawn Shop's equip action (§12.10.4 question 18): any
+ *  non-location equipment in any Methuselah's ash heap, requirements kept,
+ *  +1 pool from the acting minion's controller's own heap, else 1 pool or
+ *  1 blood less. Not a card played, so never a once-a-game card's replay
+ *  [LSJ 20040518]. */
+const ASH_EQUIP_FILTER: PlayFromHandFilter = {
+  types: ["equipment"],
+  nonLocationOnly: true,
+  ashHeap: {
+    seats: "any",
+    cost: "normal",
+    requirementsApply: true,
+    ownSurcharge: 1,
+    othersCut: { pool: 1, blood: 1 },
+    noOncePerGame: true,
+  },
+};
+
+/**
+ * "Any minion may equip with … as an undirected +1 stealth equip action":
+ * offered by the engine to every seat's minions, since the engine asks each
+ * seat's permanents for actions (§12.10.4 question 18). One use per minion
+ * per copy per turn, as every granted action (p. 20). The equipment's cost
+ * is paid as the action succeeds, as an equip card's is (p. 27).
+ */
+function addAshHeapEquip(h: CardHandler, name: string, stealth: number): void {
+  const priorOptions = h.actionOptions;
+  const priorUse = h.useActionOption;
+  const priorResolve = h.resolveGrantedAction;
+  h.actionOptions = (entry, owner, ctx) => {
+    const out = priorOptions?.(entry, owner, ctx) ?? [];
+    if (ctx.window !== "turn.minion" || owner.minion !== null) return out;
+    const seat = ctx.state.seats.find((s) => s.id === ctx.seat);
+    if (!seat) return out;
+    for (const m of seat.minions) {
+      if (!canAct(m)) continue;
+      if ((entry.grantedActionUses ?? []).some((u) => u.minion === m.id && u.key === "ashEquip")) continue;
+      for (const c of playFromHandChoices(ctx, ASH_EQUIP_FILTER, m)) {
+        const p = c.params;
+        out.push({
+          id: `act:${name}:${entry.card.id}:ashEquip:${m.id}:${p["from"]}:${p["fmode"]}:${p["fheap"]}${p["fcut"] ? `:${p["fcut"]}` : ""}`,
+          kind: "useEntryAction",
+          label: `${m.name}: equip ${c.label} (${name})`,
+          source: entry.card.id,
+          minion: m.id,
+          params: { act: "ashEquip", minion: m.id, ...p },
+        });
+      }
+    }
+    return out;
+  };
+  h.useActionOption = (entry, owner, choice, ops) => {
+    if (choice.params["act"] !== "ashEquip") {
+      priorUse?.(entry, owner, choice, ops);
+      return;
+    }
+    const minion = choice.params["minion"];
+    if (!minion) throw new Error(`${name}: no acting minion`);
+    const { act: _a, minion: _m, ...params } = choice.params;
+    ops.announceEntryAction(entry, minion, {
+      effect: { key: "ashEquip", params },
+      ...(stealth ? { stealth } : {}),
+      cardTypes: ["equipment"],
+    });
+  };
+  h.resolveGrantedAction = (entry, af, ops) => {
+    if (af.grantedEffect?.key !== "ashEquip") {
+      priorResolve?.(entry, af, ops);
+      return;
+    }
+    applyPlayFromHand(ops, ASH_EQUIP_FILTER, af.actingSeat, af.acting, af.grantedEffect.params);
+  };
+}
+
 /** The minion a permanent played by hand sits on, and whose controller
  *  uses it (step 6). Its holder may change hands with it; the card's own
  *  controller is the minion's. */
@@ -2412,6 +2543,7 @@ export function registryFor(state: GameState, base: HandlerRegistry): HandlerReg
         def.useNotDuringAction === true,
         def,
       );
+      if (def.ashHeapEquipAction) addAshHeapEquip(h, def.name, def.ashHeapEquipAction.stealth);
     }
     // An action card that put itself in play (0.12.58): from the acting
     // minion it went on, or from its player's region.

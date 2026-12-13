@@ -136,6 +136,9 @@ export const EVENT_SIGHT: { [K in GameEvent["type"]]: Sight<EventOf<K>> } = {
   // A hand tool's use: the card's name is public (it was played face up),
   // and so is what the tool did, which the table checks it by.
   HandToolUsed: PUBLIC,
+  // Blind Spot's pair (hand play §12.10.4): a master played face up, and
+  // two minions in play.
+  MinionBarredThisTurn: PUBLIC,
   TargetChanged: PUBLIC,
   BlocksDeclined: PUBLIC,
   BlockDeclared: PUBLIC,
@@ -254,6 +257,8 @@ export const EVENT_SIGHT: { [K in GameEvent["type"]]: Sight<EventOf<K>> } = {
   AllyEnteredPlay: PUBLIC,
   VampireTokenEnteredPlay: PUBLIC,
   MinionBurned: PUBLIC,
+  // An ash heap is public, and so is the region it moves to.
+  MinionMovedFromAshHeap: PUBLIC,
   MinionRemovedFromGame: PUBLIC,
   RetainerLifeBurned: PUBLIC,
   RetainerLifeGained: PUBLIC,

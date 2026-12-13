@@ -180,6 +180,11 @@ export function narrate(ev: GameEvent, state: GameState): LogLine | null {
       return { text: `${ev.name} fails: the minion playing it left play.`, weight: "major" };
     case "TargetChanged":
       return { text: `The action is redirected from ${ev.from} to ${ev.to}.`, weight: "major" };
+    case "MinionBarredThisTurn":
+      return {
+        text: `${ev.name}: ${M(ev.minion)} can't block or play reaction cards while ${M(ev.acting)} acts this turn.`,
+        weight: "major",
+      };
 
     // -- blocking ----------------------------------------------------------
     case "BlockDeclared":
@@ -260,6 +265,8 @@ export function narrate(ev: GameEvent, state: GameState): LogLine | null {
             return `1 damage to ${M(ev.target)}`;
           case "skipUnlock":
             return `${M(ev.target)} does not unlock as normal next unlock phase`;
+          case "spotBar":
+            return `${M(ev.target)} is barred from blocking and reactions this turn`;
           case "move":
             return handMove(ev);
           case "look":
@@ -369,6 +376,14 @@ export function narrate(ev: GameEvent, state: GameState): LogLine | null {
       return { text: `${m(ev.minion)} wakes.`, weight: "minor" };
     case "MinionBurned":
       return { text: `${M(ev.minion)} is burned.`, weight: "major" };
+    case "MinionMovedFromAshHeap":
+      return {
+        text:
+          ev.region === "uncontrolled"
+            ? `${ev.seat} moves ${ev.name} from ${ev.heapSeat}'s ash heap to their uncontrolled region.`
+            : `${ev.seat} moves ${ev.name} from ${ev.heapSeat}'s ash heap to their ready region with ${plural(ev.blood, "blood")}${ev.locked ? ", locked" : ""}.`,
+        weight: "major",
+      };
     case "VampireEnteredPlay":
       return {
         text: `${ev.seat} brings ${minionName(state, ev.minion)} into play with ${plural(ev.blood, "blood")}.`,

@@ -7,7 +7,7 @@
  */
 
 import type { ActionFrame, CardHandler, CardInstanceId, CardPlayFrame, ChoiceFrame, ConditionalStatic, MinionId, EngineOps, GameState, HandlerRegistry, LegalOption, MinionState, PermanentInPlay, PermanentStatics, PlayContext, PlayCostCardType, SeatId, VampireTitle } from "../../engine/index.ts";
-import { barsFrenzyCards, cannotDiablerize, blockEligibleSeats, blockWouldSucceed, bleedAnnounceTax, bleedBarred, canReact, mayAttemptBlock, canAct, isMinionCardPlay, isGehennaTags, playCostFor, canGainBlood, capacityOf, CITY_TITLES, disciplinesOf, handSizeOf, minionHasTag, currentBleed, currentIntercept, currentStealth, findMinion, getMinion, getSeat, hasVoice, isReady, maneuverBarred, noTimingWindow, playOptionId, predatorOf, preyOf, referendumOpenToPlay, untargetableBy, vampireMayVote, vampireVotes, equipmentMovable, ALL_DISCIPLINES, ALL_CLANS } from "../../engine/index.ts";
+import { barsFrenzyCards, cannotDiablerize, blockEligibleSeats, blockWouldSucceed, bleedAnnounceTax, bleedBarred, canReact, reactionsBarred, mayAttemptBlock, canAct, isMinionCardPlay, isGehennaTags, playCostFor, canGainBlood, capacityOf, CITY_TITLES, disciplinesOf, handSizeOf, minionHasTag, currentBleed, currentIntercept, currentStealth, findMinion, getMinion, getSeat, hasVoice, isReady, maneuverBarred, noTimingWindow, playOptionId, predatorOf, preyOf, referendumOpenToPlay, untargetableBy, vampireMayVote, vampireVotes, equipmentMovable, ALL_DISCIPLINES, ALL_CLANS } from "../../engine/index.ts";
 import {
   allocToParams,
   applyReferendumRiders,
@@ -23694,7 +23694,7 @@ const taintedVitae: CardHandler = {
         refuse(ctx, "actor");
         continue;
       }
-      if (af.noReactionsFrom.includes(m.id)) {
+      if (reactionsBarred(ctx.state, af, m.id)) {
         refuse(ctx, "barred");
         continue;
       }
@@ -27336,7 +27336,7 @@ const organizedResistance: CardHandler = {
         refuse(ctx, "actor", "a locked baron");
         return false;
       }
-      if (af.noReactionsFrom.includes(m.id)) {
+      if (reactionsBarred(ctx.state, af, m.id)) {
         refuse(ctx, "barred");
         return false;
       }

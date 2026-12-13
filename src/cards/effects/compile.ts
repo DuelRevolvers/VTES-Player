@@ -9,6 +9,7 @@
 
 import type {
   ActionFrame,
+  AshRevive,
   BlockAttemptFrame,
   CardActionParams,
   CardHandler,
@@ -40,6 +41,7 @@ import type {
   DeckGatedWindow,
 } from "../../engine/index.ts";
 import {
+  ashReviveChoices,
   pricedCardOf,
   isDeckGatedWindow,
   maneuverBarred,
@@ -93,6 +95,7 @@ import {
   predatorOf,
   preyOf,
   rushTargetOk,
+  reactionsBarred,
   TROPHY_AWARDED_TAG,
   TROPHY_TAG,
   playOptionId,
@@ -1060,8 +1063,16 @@ export function playFromHandChoices(
       ? [defaultBearer]
       : [];
   const out: Array<{ params: Record<string, string>; label: string }> = [];
+  // The pile: the hand, or each ash heap the filter reaches (hand play
+  // §12.10.4), with the seat whose heap it is.
+  const heap = filter.ashHeap;
+  const pile: Array<{ card: CardInstance; heap: SeatId | null }> = heap
+    ? ctx.state.seats
+        .filter((s) => !s.ousted && (heap.seats === "any" || s.id !== ctx.seat))
+        .flatMap((s) => (s.ashHeap ?? []).map((card) => ({ card, heap: s.id })))
+    : seat.hand.map((card) => ({ card, heap: null }));
   for (const bearer of bearers) {
-    for (const card of seat.hand) {
+    for (const { card, heap: heapSeat } of pile) {
       const h = ctx.registry[card.name];
       if (!h) continue;
       const types = h.costTypes?.(null, undefined) ?? [];
@@ -1073,6 +1084,8 @@ export function playFromHandChoices(
       // "a NON-UNIQUE equipment" (Contraband) — the printed keyword, a
       // different question from whether this seat already has a copy.
       if (filter.nonUniqueOnly && h.isUnique) continue;
+      // "a non-unique NON-LOCATION equipment" (Grasp the Ghostly).
+      if (filter.nonLocationOnly && tags.includes("location")) continue;
       // "The weapon cannot inflict (WITH A REGULAR STRIKE) aggravated
       // damage or 4 or more damage" (Concealed Weapon, §4). A card with
       // no weapon profile at all is not a weapon, and the `tags` filter
@@ -1082,8 +1095,15 @@ export function playFromHandChoices(
       }
       if (filter.noAggravated && h.weaponProfile?.aggravated) continue;
       if (bearerRefuses(ctx.state, ctx.seat, bearer, h, card.name, tags, types)) continue;
-      for (const mode of h.modesPlayableBy?.(bearer, filter.ignoreRequirements) ?? []) {
-        const cost = playCostFor(
+      // "It can't replay a card playable once a game" [LSJ 20040518].
+      if (heap?.noOncePerGame && h.oncePerGameName !== undefined) continue;
+      // A card MOVED from an ash heap ignores requirements and comes in at
+      // its inferior version; Filchware's equip action keeps them.
+      const ignores = heap !== undefined && !heap.requirementsApply;
+      const playable = h.modesPlayableBy?.(bearer, filter.ignoreRequirements || ignores) ?? [];
+      const modes = ignores && playable.includes("basic") ? (["basic"] as const) : playable;
+      for (const mode of modes) {
+        const printed = playCostFor(
           ctx.state,
           {
             name: h.name,
@@ -1098,6 +1118,19 @@ export function playFromHandChoices(
           bearer.id,
           ctx.seat,
         );
+        // Kiss of Lachesis: half the cost from your own ash heap, none from
+        // another's; Grasp the Ghostly: none (hand play §12.10.4).
+        const cost =
+          heap?.cost === "free" || (heap?.cost === "halfOwnFreeOthers" && heapSeat !== ctx.seat)
+            ? { ...printed, pool: 0, blood: 0 }
+            : heap?.cost === "halfOwnFreeOthers"
+              ? { ...printed, ...halvedCost(printed) }
+              : // Filchware's Pawn Shop: +1 pool from your own ash heap.
+                heap?.ownSurcharge && heapSeat === ctx.seat
+                ? { ...printed, pool: printed.pool + heap.ownSurcharge }
+                : printed;
+        // "…otherwise, the action costs 1 less pool or blood" (Filchware's).
+        const cutRule = heap?.othersCut && heapSeat !== ctx.seat ? heap.othersCut : filter.costCut;
         // "The weapon CANNOT COST 3 OR MORE POOL" (Concealed Weapon, §4)
         // — measured on `cost`, the figure this bearer would actually
         // pay, which is what the ruling asks for: Black Cat's reduction
@@ -1109,7 +1142,7 @@ export function playFromHandChoices(
         // (Contraband superior): one option per legal split.
         // "…reduced by 1 pool OR by up to 2 blood" (Jack of Both Sides):
         // one option per resource the card costs, the cut capped at it.
-        for (const cut of costCuts(filter.costCut, cost)) {
+        for (const cut of costCuts(cutRule, cost)) {
           const pool = cost.pool - cut.pool;
           const bloodCost = cost.blood - cut.blood;
           const maxBlood = filter.halfCostInBlood ? Math.floor(pool / 2) : 0;
@@ -1117,6 +1150,8 @@ export function playFromHandChoices(
             if (bearer.blood < bloodCost + b) continue;
             if (seat.pool < pool - b) continue; // p. 9: enough pool, the last of it included
             const params: Record<string, string> = { from: card.id, fmode: mode ?? "-" };
+            // The seat whose ash heap the card is in (§12.10.4).
+            if (heapSeat !== null) params["fheap"] = heapSeat;
             // Only a card that CHOOSES its bearer records one; for the rest
             // it is the playing minion, already in the option id.
             if (filter.actor) params["fbearer"] = bearer.id;
@@ -1129,7 +1164,7 @@ export function playFromHandChoices(
               cut.pool > 0 ? `, ${cut.pool} pool less` : cut.blood > 0 ? `, ${cut.blood} blood less` : "";
             out.push({
               params,
-              label: `${card.name}${mode ? ` (${mode})` : ""} on ${bearer.name}${
+              label: `${card.name}${mode ? ` (${mode})` : ""}${heapSeat !== null ? ` from ${heapSeat}'s ash heap` : ""} on ${bearer.name}${
                 b > 0 ? `, ${b} blood` : ""
               }${cutLabel}`,
             });
@@ -1139,6 +1174,22 @@ export function playFromHandChoices(
     }
   }
   return out;
+}
+
+/** Move the minion card chosen as `aheap`/`acard` (hand play §12.10.4
+ *  build 2), if it is still there and still qualifies: the list is
+ *  re-derived, since the card may have left the ash heap in between. */
+function applyAshRevive(ops: EngineOps, revive: AshRevive, seat: SeatId, params: Record<string, string>): void {
+  const heap = params["aheap"];
+  const cardId = params["acard"];
+  if (!heap || !cardId) return;
+  const ok = ashReviveChoices(ops.state, ops.registry, seat, revive).some((f) => f.heap === heap && f.card.id === cardId);
+  if (!ok) return;
+  ops.moveMinionFromAshHeap(seat, heap, cardId, {
+    region: revive.region,
+    blood: revive.blood,
+    locked: revive.lock === true,
+  });
 }
 
 /** "A vampire who has committed diablerie since your last turn" — every
@@ -1305,9 +1356,26 @@ export function applyPlayFromHand(
   const blood = Number(params["fblood"] ?? 0);
   // The cut chosen with the card (Jack of Both Sides), only where the
   // filter prints one.
-  const cut = filter.costCut ? /^(pool|blood)(\d+)$/.exec(params["fcut"] ?? "") : null;
+  // From an ash heap (hand play §12.10.4): moved, at the filter's price.
+  const heap = filter.ashHeap;
+  const heapSeat = params["fheap"];
+  if (heap && !heapSeat) throw new Error("playFromHand: no ash heap chosen");
+  // The cut chosen with the card (Jack of Both Sides; Filchware's from
+  // another's ash heap), only where the filter prints one.
+  const cutRule = heap?.othersCut && heapSeat !== seat ? heap.othersCut : filter.costCut;
+  const cut = cutRule ? /^(pool|blood)(\d+)$/.exec(params["fcut"] ?? "") : null;
   const cutPool = cut?.[1] === "pool" ? Number(cut[2]) : 0;
   const cutBlood = cut?.[1] === "blood" ? Number(cut[2]) : 0;
+  // It can have left the ash heap since announcement: the move fails.
+  if (heap && !ops.state.seats.find((s) => s.id === heapSeat)?.ashHeap?.some((c) => c.id === cardId)) return;
+  const price =
+    heap?.cost === "free" || (heap?.cost === "halfOwnFreeOthers" && heapSeat !== seat)
+      ? { free: true }
+      : heap?.cost === "halfOwnFreeOthers"
+        ? { halfCost: true }
+        : heap?.ownSurcharge && heapSeat === seat
+          ? { surcharge: heap.ownSurcharge }
+          : {};
   ops.playCardFromHand({
     cardId,
     seat,
@@ -1315,6 +1383,14 @@ export function applyPlayFromHand(
     mode: mode === "-" || mode === undefined ? null : (mode as "basic" | "superior"),
     ...(blood > 0 ? { blood } : {}),
     ...(cutPool > 0 || cutBlood > 0 ? { cut: { pool: cutPool, blood: cutBlood } } : {}),
+    ...(heap && heapSeat
+      ? {
+          from: { zone: "ashHeap" as const, seat: heapSeat },
+          ...price,
+          ...(heap.counters !== undefined ? { counters: heap.counters } : {}),
+          ...(heap.statics ? { statics: heap.statics } : {}),
+        }
+      : {}),
   });
 }
 
@@ -2867,6 +2943,17 @@ function compileActionCard(spec: CardSpec): CardHandler {
             const handChoices = playFromHandChoices(ctx, eff, m);
             if (handChoices.length === 0) refuse(ctx, "target");
             for (const c of handChoices) push(mode, c.params);
+          } else if (mode.effects.some((e) => e.kind === "moveFromAshHeap")) {
+            // "Move a vampire from your ash heap to …" (Possession): the
+            // card is chosen at announcement and rides in the option id,
+            // as Kiss of Lachesis's does (hand play §12.10.4 build 2).
+            const eff = mode.effects.find((e) => e.kind === "moveFromAshHeap") as Extract<
+              EffectPrimitive,
+              { kind: "moveFromAshHeap" }
+            >;
+            const found = ashReviveChoices(ctx.state, ctx.registry, ctx.seat, eff.revive);
+            if (found.length === 0) refuse(ctx, "target");
+            for (const f of found) push(mode, { aheap: f.heap, acard: f.card.id });
           } else if (
             mode.effects.some((e) => e.kind === "actionStealPool" || e.kind === "actionTargetSeat")
           ) {
@@ -3353,6 +3440,9 @@ function compileActionCard(spec: CardSpec): CardHandler {
             // requirements" (Biothaumaturgic Experiment) — the choice was
             // fixed at announcement and rides in the action's params.
             applyPlayFromHand(ops, e, af.actingSeat, af.acting, af.card?.params ?? {});
+            break;
+          case "moveFromAshHeap":
+            applyAshRevive(ops, e.revive, af.actingSeat, af.card?.params ?? {});
             break;
           case "searchEquip": {
             // p. 48: "You do NOT search your library until the action is
@@ -6781,7 +6871,7 @@ function compileModifierOrReaction(spec: CardSpec): CardHandler {
           // (Unleashing the Bestial Soul). It bars reaction CARDS only —
           // blocking is enumerated elsewhere and is untouched.
           .filter((m) => {
-            const ok = !af.noReactionsFrom.includes(m.id);
+            const ok = !reactionsBarred(ctx.state, af, m.id);
             if (!ok) refuse(ctx, "barred");
             return ok;
           });
@@ -8567,6 +8657,17 @@ function compileMasterCard(spec: CardSpec): CardHandler {
       // employs an ally or retainer from your hand" (Piper) — the chosen
       // Anarch and the chosen card both ride in the option id
       // (docs/play-from-hand-design.md §5).
+      // "Move a vampire in your ash heap … to your ready region" (Blessed
+      // Resilience, hand play §12.10.4 build 2): the card rides in the
+      // option id, chosen as the master is played.
+      const revive = masterMode.effects.find((e) => e.kind === "moveFromAshHeap");
+      if (revive?.kind === "moveFromAshHeap") {
+        for (const f of ashReviveChoices(ctx.state, ctx.registry, ctx.seat, revive.revive)) {
+          options.push(makeMasterOption(spec, card, { aheap: f.heap, acard: f.card.id }, `${f.card.name} from ${f.heap}'s ash heap`));
+        }
+        if (options.length === 0) refuse(ctx, "target");
+        return options;
+      }
       const fromHand = masterMode.effects.find((e) => e.kind === "playFromHand");
       if (fromHand?.kind === "playFromHand") {
         for (const c of playFromHandChoices(ctx, fromHand, null)) {
@@ -8858,6 +8959,13 @@ function compileMasterCard(spec: CardSpec): CardHandler {
       if (spec.oncePerTurnByName) {
         const tf = ops.state.frames.find((f) => f.kind === "turn");
         if (tf?.kind === "turn") (tf.oncePerTurnCards ??= []).push(spec.name);
+      }
+      // A master whose whole text moves a minion from an ash heap (Blessed
+      // Resilience) puts no card of its own in play.
+      const revive = (spec.modes[0]?.effects ?? []).find((e) => e.kind === "moveFromAshHeap");
+      if (revive?.kind === "moveFromAshHeap") {
+        applyAshRevive(ops, revive.revive, play.seat, play.params);
+        return;
       }
       // A master whose whole text is "that minion plays a card from your
       // hand" (Piper) puts no card of its own in play.

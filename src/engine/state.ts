@@ -482,6 +482,10 @@ export interface MinionState {
    *  a card, the `ActionKind` otherwise. Cleared on TurnBegan.
    *  docs/end-action-design.md §4 */
   cannotRepeat?: string[];
+  /** The printed title and city, kept the first time either changes in
+   *  play, so a vampire moved back from an ash heap comes back as printed
+   *  [LSJ 20040726] (hand play §12.10.4). */
+  printedTitle?: { title: VampireTitle | null; titleCity?: string };
   /** Equipment, retainers, and on-vampire masters (Blood Doll). */
   attached: PermanentInPlay[];
 }
@@ -509,6 +513,37 @@ export interface CardInstance {
    *  vampire, which has no registry entry at all
    *  (docs/token-vampire-design.md). docs/ash-heap-resource-design.md §2 */
   capacity?: number;
+  /** Written as a burnt MINION is filed (hand play §12.10.4 question 19):
+   *  only a controlled minion is burned FROM PLAY; an uncontrolled or
+   *  contested one isn't [ANK 20210813] (Blessed Resilience). */
+  burnedFromPlay?: true;
+  /** The `turnNumber` it burned on, for "burned since your last turn"
+   *  [LSJ 20020429] (Daemonic Possession). */
+  burnedTurn?: number;
+  /** The seat that controlled it as it burned ("a minion that was
+   *  controlled by another Methuselah", Daemonic Possession). */
+  burnedController?: SeatId;
+  /** A burnt vampire's Disciplines, kept as `capacity` is ("superior
+   *  Fortitude and superior Necromancy", Blessed Resilience). */
+  disciplines?: Record<string, DisciplineLevel>;
+  /** A burnt vampire as it would come back: fresh, with no blood,
+   *  counters, cards or effects [LSJ 20040726], its printed title
+   *  restored. A token vampire has no printed card, so this is how it
+   *  comes back at all. Read by `MinionMovedFromAshHeap`. */
+  printed?: MinionState;
+}
+
+/** A move of a minion card from an ash heap into play (hand play §12.10.4
+ *  build 2), read by `ashReviveChoices` and `moveMinionFromAshHeap`.
+ *  `blood` is blood for a vampire and life for an ally ("with 1 blood or
+ *  life"); 0 is "with no blood". */
+export interface AshRevive {
+  from: "ownVampire" | "burnedFromOthersControl" | "ownBurnedFromPlay";
+  region: "uncontrolled" | "ready";
+  blood: number;
+  lock?: true;
+  /** Every Discipline here at superior on the burnt vampire. */
+  superior?: string[];
 }
 
 /** Static modifiers a permanent contributes while in play. */
@@ -1223,6 +1258,11 @@ export interface PermanentStatics {
    *  keyed on the acting minion's clan, the mirror of
    *  `cannotBeBlockedBy.clans`. docs/first-blood-toreador-design.md §1 */
   cannotBlockClans?: string[];
+  /** "He cannot … take actions to enter combat with them" (Reginald Moore,
+   *  hand play §12.10.4): the same clan bar on the bearer's own actions to
+   *  enter combat. Read only in `rushTargetOk`, which every such action
+   *  asks at announcement and again at resolution. */
+  cannotRushClans?: string[];
   /** "Contesting a title costs Vasily +1 blood unless you have the Edge"
    *  (Vasily). Read by `titleContestBloodCost`, the one place the contest
    *  price is asked. docs/first-blood-toreador-design.md §1 */
@@ -1530,6 +1570,12 @@ export interface PermanentStatics {
    *  environmental damage on the bearer" (Eye of Hazimel), read by
    *  `burnPermanent`. */
   burnDamagesBearer?: { amount: number };
+  /** "During your unlock phase, burn 1 pathos counter from that equipment.
+   *  Remove the equipment from the game if it has no pathos counters"
+   *  (Grasp the Ghostly, hand play §12.10.4): put on the card it moves,
+   *  read in its controller's unlock sweep. Burned before then, it goes to
+   *  its owner's ash heap as any card does [LSJ 20060209]. */
+  counterUpkeep?: true;
   /** "If the bearer is ready during your unlock phase, this weapon
    *  inflicts N unpreventable damage on a ready minion you control"
    *  (Talbot's Chainsaw). Weapon damage: the bearer does not inflict it and
@@ -2154,6 +2200,10 @@ export type GameEvent =
       /** The window a hand vampire's `use` was taken in (step 5). */
       latch?: string;
     }
+  /** Blind Spot (hand play §12.10.4): `minion` can't block or play
+   *  reaction cards while `acting` acts, for the rest of this turn. `name`
+   *  is the card that set it, played face up. */
+  | { type: "MinionBarredThisTurn"; acting: MinionId; minion: MinionId; card: CardInstanceId; name: string }
   | { type: "TargetChanged"; actionId: ActionId; from: SeatId; to: SeatId }
   | { type: "BlocksDeclined"; actionId: ActionId; seat: SeatId }
   | { type: "BlockDeclared"; actionId: ActionId; seat: SeatId; blocker: MinionId }
@@ -2482,7 +2532,7 @@ export type GameEvent =
   /** `disciplines`: "plays cards requiring \<X\> as a vampire" (p. 11) —
    *  optional, so every existing fixture and saved log is untouched.
    *  docs/vozhd-allies-design.md §3 */
-  | { type: "AllyEnteredPlay"; seat: SeatId; minion: MinionId; cardId: CardInstanceId; name: string; life: number; strength: number; bleed: number; recruited: boolean; cost?: number; disciplines?: Record<string, DisciplineLevel> }
+  | { type: "AllyEnteredPlay"; seat: SeatId; owner?: SeatId; minion: MinionId; cardId: CardInstanceId; name: string; life: number; strength: number; bleed: number; recruited: boolean; cost?: number; disciplines?: Record<string, DisciplineLevel> }
   /** "Put this card in play. It becomes a 1-capacity vampire" (Waters of
    *  Duat, Childe of the Revolution) — a LIBRARY card that becomes a
    *  vampire minion, which is the ally machinery with `kind: "vampire"`.
@@ -2511,6 +2561,19 @@ export type GameEvent =
       fromPermanent?: true;
     }
   | { type: "MinionBurned"; minion: MinionId }
+  /** A minion card moved from `heapSeat`'s ash heap into `seat`'s
+   *  uncontrolled or ready region (Possession, Daemonic Possession,
+   *  Blessed Resilience; hand play §12.10.4 build 2). Its owner stays. */
+  | {
+      type: "MinionMovedFromAshHeap";
+      seat: SeatId;
+      heapSeat: SeatId;
+      cardId: CardInstanceId;
+      name: string;
+      region: "uncontrolled" | "ready";
+      blood: number;
+      locked: boolean;
+    }
   /** "Remove a vampire from the game" (Golconda: Inner Peace) — p. 16
    *  names this as a distinct fate from burning, and a card keyed on
    *  "burned" must not fire for it.
@@ -2694,6 +2757,12 @@ export interface TurnFrame {
    *  outlives its action, so it lives on the turn rather than on
    *  `ActionFrame.blockRestrictions`. docs/no-combat-design.md §2 */
   clanBlockBars?: Array<{ acting: MinionId; clan: string }>;
+  /** "While the first chosen vampire is acting this turn, the other chosen
+   *  minion cannot block or play reaction cards" (Blind Spot, hand play
+   *  §12.10.4). Beside `clanBlockBars`, so it ends with the turn. Written
+   *  only by the `MinionBarredThisTurn` reducer; read by `mayAttemptBlock`
+   *  and `reactionsBarred`. `card` is the Blind Spot that set it. */
+  minionBars?: Array<{ acting: MinionId; minion: MinionId; card: CardInstanceId }>;
   /** Unlock-phase bookkeeping: cards unlocked (automatic, once). */
   unlockDone: boolean;
   /** Edge pool-gain decision handled (only asked of the Edge holder). */
@@ -2888,6 +2957,10 @@ export interface ActionFrame {
    *  moments, and without this the rush would fight a minion the card
    *  could never have named. */
   rushTargetFilter?: RushTargetFilter;
+  /** The sort a granted action prints ("as an undirected +1 stealth EQUIP
+   *  action", Filchware's Pawn Shop, hand play §12.10.4), read by
+   *  `actionCardTypes` where an action card's type would be. */
+  grantedCardTypes?: PlayCostCardType[];
   /** "If this acting vampire is not ready at the END OF THE ACTION, you
    *  burn 1 pool" (Rumble) — read in `finishAction`, so a blocked Rumble
    *  pays too. docs/hand-rush-design.md §4.5 */
@@ -5012,7 +5085,10 @@ export type HandTool =
   | "damage"
   // §12.6 (0.12.94): "does not unlock as normal during their next unlock
   // phase", the one-shot `MinionState.skipNextUnlock`, on one minion.
-  | "skipUnlock";
+  | "skipUnlock"
+  // §12.10.4: Blind Spot's pair, through `MinionBarredThisTurn`. `target`
+  // is the barred minion; the option's `acting` param the chosen vampire.
+  | "spotBar";
 
 /**
  * The damage a hand card or vampire prints outside a strike
@@ -5130,6 +5206,12 @@ export interface HandVampireDef {
    *  with capacity 3 or less cannot block Sha-Ennu" (§12.3): the static
    *  Rexton and Cloak of the Abalone use. */
   cannotBeBlockedBy?: { kinds?: Array<"ally" | "vampire">; clans?: string[]; maxCapacity?: number; minCapacity?: number };
+  /** "Reginald gets +1 strength in combat with a Tremere or Tremere
+   *  antitribu. He cannot block vampires of those clans or take actions to
+   *  enter combat with them" (§12.10.4, question 14): the clan list, read
+   *  into Tyler McGill's `cannotBlockClans`, the `cannotRushClans` static
+   *  and one `inCombatWith` strength static per clan. */
+  clanFoes?: { clans: string[]; strength: number };
   /** "If Venere is in torpor during your unlock phase, he may burn 1 blood
    *  to move to your ready region" (§12.5 path 1): an ability, not the
    *  leave-torpor action (p. 34), so it can't be blocked. */
@@ -5440,7 +5522,23 @@ export interface HandCardDef {
      *  ("This vampire equips or employs an equipment or retainer from your
      *  hand. The cost of that card is reduced by 1 pool or by up to 2
      *  blood.", Jack of Both Sides). Like a rush, no window opens. */
-    fetch?: { types: PlayCostCardType[]; tags?: string[]; costCut?: { pool: number; blood: number } };
+    fetch?: {
+      types: PlayCostCardType[];
+      tags?: string[];
+      costCut?: { pool: number; blood: number };
+      /** §12.10.4: moved from an ash heap, not played from the hand (Kiss
+       *  of Lachesis, Grasp the Ghostly): `PlayFromHandFilter.ashHeap`.
+       *  `upkeep`: Grasp's "during your unlock phase, burn 1 pathos counter
+       *  … remove the equipment from the game if it has no pathos counters",
+       *  the `counterUpkeep` static on the moved card. */
+      ashHeap?: { seats: "any" | "others"; cost: "halfOwnFreeOthers" | "free"; counters?: number; upkeep?: true };
+      nonUniqueOnly?: true;
+      nonLocationOnly?: true;
+    };
+    /** §12.10.4 build 2: a line whose whole effect moves a minion card
+     *  from an ash heap into play (Possession, Daemonic Possession), the
+     *  card chosen at announcement. No window opens. */
+    revive?: AshRevive;
     /** §12.5 path 3c: a line whose whole effect searches the library (and,
      *  where printed, the hand) for a card the acting vampire plays, through
      *  the built `searchEquip`, asked at resolution (p. 48). "Search your
@@ -5516,6 +5614,16 @@ export interface HandCardDef {
   /** Its one-shot "does not unlock as normal during their next unlock
    *  phase", which the `skipUnlock` tool applies (§12.6). */
   skipUnlock?: true;
+  /** "Choose a vampire you control and an ally or younger vampire
+   *  controlled by your prey. While the first chosen vampire is acting this
+   *  turn, the other chosen minion cannot block or play reaction cards"
+   *  (Blind Spot, §12.10.4): its window offers the `spotBar` tool, once. */
+  spotBar?: true;
+  /** "Any minion may equip with any non-location equipment card in any
+   *  Methuselah's ash heap as an undirected +1 stealth equip action …"
+   *  (Filchware's Pawn Shop, §12.10.4 question 18): an action the location
+   *  gives every seat's minions, offered by the engine. */
+  ashHeapEquipAction?: { stealth: number };
   /** "The vampire with this card does not unlock as normal", on a card
    *  that goes on a minion: the built `bearerDoesNotUnlock` static
    *  (§12.6). */

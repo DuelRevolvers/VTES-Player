@@ -748,8 +748,9 @@ describe("Deed the Heart's Desire's restrictions, enforced through the block bar
   });
 
   it("NEGATIVE: a restriction no bar enforces, or a loosening, is refused with the sentence", () => {
-    expect(why("Blind Spot")).toBe(
-      `it restricts an opponent in a way no block bar enforces yet: "While the first chosen vampire is acting this turn, the other chosen minion cannot block or play reaction cards."`,
+    // Blind Spot is dealt since 0.13.10 (hand-play-blind-spot.test.ts).
+    expect(why("Confusion of the Eye")).toBe(
+      `it restricts an opponent in a way no block bar enforces yet: "The acting vampire cannot cast any votes or ballots in this referendum."`,
     );
     expect(why("Mouthpiece")).toBe(
       `it loosens a rule in a way the engine can't apply to a hand card yet: "The acting minion can play cards requiring basic Dominate [dom] as a vampire until the end of this action."`,

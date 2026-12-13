@@ -135,7 +135,8 @@ describe("the reader deals a vampire's printed rush as the built crypt rush", ()
     // "Any Lasombra can enter combat with Giangaleazzo": not his own action.
     expect(refusal("Giangaleazzo, The Traitor (G4)")).toMatch(/^its enter combat action is played as a plain action/);
     expect(refusal("Michael diCarlo (G4)")).toMatch(/^a card that starts a combat is played by hand only as a plain rush/);
-    expect(refusal("Reginald Moore (G4)")).toMatch(/^a card that starts a combat is played by hand only as a plain rush/);
+    // Reginald Moore is dealt since 0.13.09: his "take actions to enter combat
+    // with them" is a bar on his own rushes (hand-play-restrictions.test.ts).
   });
 });
 

@@ -212,6 +212,66 @@ const DIABLERIE_DISCIPLINE = "diablerieDiscipline";
 const PRE_PLAY_PICK = "prePlayPick";
 
 /**
+ * A burnt vampire as it would come back from an ash heap (hand play
+ * §12.10.4 build 2): "a new card", with no counters, cards or continuous
+ * effects carried over [LSJ 20040726]. Only its printed traits are kept,
+ * its printed title restored (`printedTitle`), and only its own
+ * self-attached entry (its printed text), reset. Blood, region and lock
+ * are the move's to set.
+ */
+function freshFromAshHeap(m: MinionState): MinionState {
+  const title = m.printedTitle ?? { title: m.title, ...(m.titleCity !== undefined ? { titleCity: m.titleCity } : {}) };
+  const self = m.attached.find((p) => p.card.id === m.id);
+  return {
+    ...(m.path !== undefined ? { path: m.path } : {}),
+    ...(title.titleCity !== undefined ? { titleCity: title.titleCity } : {}),
+    ...(m.nonUnique ? { nonUnique: true } : {}),
+    ...(m.sterile ? { sterile: true } : {}),
+    ...(m.playsAsVampire ? { playsAsVampire: { ...m.playsAsVampire } } : {}),
+    id: m.id,
+    name: m.name,
+    kind: m.kind,
+    controller: m.owner ?? m.controller,
+    owner: m.owner ?? m.controller,
+    blood: 0,
+    capacity: m.capacity,
+    strength: m.strength,
+    bleedAmount: m.bleedAmount,
+    locked: false,
+    awake: false,
+    inTorpor: false,
+    disciplines: { ...m.disciplines },
+    bledThisTurn: false,
+    calledPoliticalThisTurn: false,
+    title: title.title,
+    clan: m.clan,
+    sect: m.sect,
+    cannotActThisTurn: false,
+    playedSinceUnlock: [],
+    attached: self
+      ? [
+          {
+            card: { id: self.card.id, name: self.card.name },
+            ...(self.controller !== undefined ? { controller: self.controller } : {}),
+            ...(self.owner !== undefined ? { owner: self.owner } : {}),
+            locked: false,
+            usedThisPhase: false,
+            statics: self.statics,
+            tags: [...self.tags],
+            ...(self.aura ? { aura: self.aura } : {}),
+          },
+        ]
+      : [],
+  };
+}
+
+/** Keep a vampire's printed title and city the first time either changes
+ *  in play, for `freshFromAshHeap`. */
+function notePrintedTitle(m: MinionState): void {
+  m.printedTitle ??= { title: m.title, ...(m.titleCity !== undefined ? { titleCity: m.titleCity } : {}) };
+}
+
+/**
  * "An action to enter combat": the test that starts a successful rush's
  * combat, and the exemption Enrage superior's toll grants. ONE predicate,
  * so the toll cannot exempt an action that never fights or charge one that
@@ -800,6 +860,7 @@ export class VtesEngine implements EngineOps {
         break;
       case "TitleGranted": {
         const gm = getMinion(this.state, ev.minion);
+        notePrintedTitle(gm);
         gm.title = ev.title;
         // The city travels WITH the grant. Without it a card-granted
         // prince keyed on nothing and could not be contested at all —
@@ -811,7 +872,10 @@ export class VtesEngine implements EngineOps {
       }
       case "TitleLost": {
         const tm = findMinion(this.state, ev.minion);
-        if (tm) tm.title = null;
+        if (tm) {
+          notePrintedTitle(tm);
+          tm.title = null;
+        }
         break;
       }
       case "HuntingGroundUsed":
@@ -874,6 +938,13 @@ export class VtesEngine implements EngineOps {
       case "PoolGained":
         getSeat(this.state, ev.seat).pool += ev.amount;
         break;
+      case "MinionBarredThisTurn": {
+        // Blind Spot (hand play §12.10.4): on the turn frame, beside Clan
+        // Loyalty's `clanBlockBars`, so it ends with the turn.
+        const tf = this.state.frames.find((f) => f.kind === "turn");
+        if (tf?.kind === "turn") (tf.minionBars ??= []).push({ acting: ev.acting, minion: ev.minion, card: ev.card });
+        break;
+      }
       case "EdgeTaken":
         this.state.edge = ev.seat;
         break;
@@ -1344,6 +1415,7 @@ export class VtesEngine implements EngineOps {
         // is right with no change of its own.
         const m = findMinion(this.state, ev.minion);
         if (!m) break;
+        notePrintedTitle(m);
         m.titleContest = ev.city === undefined ? { title: ev.title } : { title: ev.title, city: ev.city };
         m.title = null;
         break;
@@ -1354,6 +1426,7 @@ export class VtesEngine implements EngineOps {
         // vampire would re-enter the contest on the next sweep.
         const m = findMinion(this.state, ev.minion);
         if (!m) break;
+        notePrintedTitle(m);
         delete m.titleContest;
         delete m.titleCity;
         m.title = null;
@@ -1510,7 +1583,9 @@ export class VtesEngine implements EngineOps {
           name: ev.name,
           kind: "ally",
           controller: ev.seat,
-          owner: ev.seat, // p. 16 — ownership never moves
+          // p. 16 — ownership never moves; an ally moved from another
+          // Methuselah's ash heap is still theirs (Daemonic Possession).
+          owner: ev.owner ?? ev.seat,
           blood: ev.life,
           capacity: ev.life,
           // "…their capacity or cost" (Cave of Apples): an ally is measured
@@ -1596,9 +1671,26 @@ export class VtesEngine implements EngineOps {
         // filters that do not consult the registry must be able to tell
         // (docs/ledger-closeout.md §9).
         const burnt = this.state.seats.flatMap((s) => s.minions).find((m) => m.id === ev.minion);
+        // What a burnt minion's card records as it is filed (hand play
+        // §12.10.4 question 19). A minion in a seat's `minions` is
+        // controlled, so it burns FROM PLAY [ANK 20210813].
+        const tf = this.state.frames.find((f) => f.kind === "turn");
+        const records = burnt
+          ? {
+              burnedFromPlay: true as const,
+              ...(tf?.kind === "turn" ? { burnedTurn: tf.turnNumber } : {}),
+              burnedController: burnt.controller,
+            }
+          : {};
         if (burnt && burnt.kind === "vampire") {
           const owner = burnt.owner ?? burnt.controller;
-          (getSeat(this.state, owner).ashHeap ??= []).push({
+          const heap = (getSeat(this.state, owner).ashHeap ??= []);
+          // A pile holds an instance once: should the card already be
+          // there (an older log that filed a vampire's self entry as a
+          // card), this record replaces it.
+          const at = heap.findIndex((c) => c.id === burnt.id);
+          if (at >= 0) heap.splice(at, 1);
+          heap.push({
             id: burnt.id,
             name: burnt.name,
             crypt: true,
@@ -1606,11 +1698,51 @@ export class VtesEngine implements EngineOps {
             // carrying a +1-capacity master when it burned was that big,
             // and a token vampire has no printed card to go back to.
             capacity: capacityOf(burnt),
+            ...records,
+            disciplines: { ...burnt.disciplines },
+            printed: freshFromAshHeap(burnt),
           });
+        } else if (burnt) {
+          // An ally's card was filed by its own entry's `PermanentBurned`.
+          const owner = burnt.owner ?? burnt.controller;
+          const card = (getSeat(this.state, owner).ashHeap ?? []).find((c) => c.id === burnt.id);
+          if (card) Object.assign(card, records);
         }
         for (const seat of this.state.seats) {
           seat.minions = seat.minions.filter((m) => m.id !== ev.minion);
         }
+        break;
+      }
+      case "MinionMovedFromAshHeap": {
+        // A vampire's card leaves the ash heap and comes back from its
+        // `printed` record, as a new card [LSJ 20040726], into `seat`'s
+        // uncontrolled region (no blood) or ready region; its owner stays
+        // (p. 16). An ally comes back through `AllyEnteredPlay` instead,
+        // so this event is a vampire's only.
+        const heap = getSeat(this.state, ev.heapSeat).ashHeap ?? [];
+        const at = heap.findIndex((c) => c.id === ev.cardId);
+        const card = at >= 0 ? heap[at] : undefined;
+        if (!card?.printed) break;
+        heap.splice(at, 1);
+        const fresh: MinionState = {
+          ...card.printed,
+          controller: ev.seat,
+          attached: card.printed.attached.map((p) => ({ ...p, controller: ev.seat })),
+        };
+        const to = getSeat(this.state, ev.seat);
+        if (ev.region === "uncontrolled") {
+          to.uncontrolled.push({ card: fresh, counters: ev.blood });
+          break;
+        }
+        const tf = this.state.frames.find((f) => f.kind === "turn");
+        to.minions.push({
+          ...fresh,
+          blood: ev.blood,
+          locked: ev.locked,
+          // Put into play, so "since your last turn" counts it; and it can
+          // act this turn [LSJ 20100204].
+          ...(tf?.kind === "turn" ? { enteredPlayTurn: tf.turnNumber } : {}),
+        });
         break;
       }
       // The same effect on the board, and deliberately WITHOUT the ash
@@ -2278,6 +2410,12 @@ export class VtesEngine implements EngineOps {
       (s) => !s.ousted && s.minions.some((o) => o.id !== minionId),
     );
     for (const p of [...m.attached]) {
+      // A VAMPIRE's own text (its self-attached entry) is not a card of its
+      // own: it leaves with the vampire, whose `MinionBurned` files the one
+      // card and keeps the entry on the fresh copy (hand play §12.10.4).
+      // Burned separately it was filed first, as a second plain card. An
+      // ally's entry IS its card, so `PermanentBurned` still files that.
+      if (p.card.id === minionId && m.kind === "vampire") continue;
       if (p.card.id !== minionId && elsewhere && this.handler(p.card.name).movesOffBurningBearer) {
         this.emit({
           type: "PermanentSetAside",
@@ -2891,6 +3029,16 @@ export class VtesEngine implements EngineOps {
             { seat: seat.id, minion: null },
             this,
           );
+        }
+        // Grasp the Ghostly's pathos (hand play §12.10.4): on a card this
+        // seat controls, wherever it sits, 1 counter a phase, and out of the
+        // game when none are left.
+        for (const { entry, owner } of this.allEntries()) {
+          if (!entry.statics.counterUpkeep || (entry.controller ?? owner.seat) !== seat.id) continue;
+          if ((entry.counters ?? 0) > 0) this.emit({ type: "CountersChanged", cardId: entry.card.id, delta: -1 });
+          if ((entry.counters ?? 0) <= 0) {
+            this.emit({ type: "PermanentBurned", cardId: entry.card.id, name: entry.card.name, removed: true });
+          }
         }
         // "During each (other) Methuselah's unlock phase, …" — every card in
         // play sees the unlocking seat (Constant Revolution, Smiling Jack).
@@ -7289,6 +7437,10 @@ export class VtesEngine implements EngineOps {
       requires?: { clans: string[] };
       rushTargetFilter?: RushTargetFilter;
       targetSeat?: SeatId | null;
+      /** "…as an undirected +1 stealth EQUIP action" (Filchware's Pawn
+       *  Shop, hand play §12.10.4): the sort the action is, which a card
+       *  announcing it would have told by its type (p. 21–24). */
+      cardTypes?: PlayCostCardType[];
     },
   ): void {
     const m = getMinion(this.state, minionId);
@@ -7351,7 +7503,9 @@ export class VtesEngine implements EngineOps {
       // A political action is a type of action whatever provided it
       // (p. 24), and `cardTypes` is what the conditional statics ask
       // (Oluwafunmilayo's "+1 intercept against political actions").
-      ...(args.political ? { cardTypes: ["politicalAction" as const] } : {}),
+      ...(args.political || args.cardTypes
+        ? { cardTypes: [...(args.political ? ["politicalAction" as const] : []), ...(args.cardTypes ?? [])] }
+        : {}),
     });
     // A granted action is an action (p. 20): Kaymakli Barrier's surcharge
     // and Enrage superior's toll reach it. Both were charged only on the
@@ -7377,6 +7531,7 @@ export class VtesEngine implements EngineOps {
       actionKind,
       card: null,
       ...(args.political ? { political: true } : {}),
+      ...(args.cardTypes ? { grantedCardTypes: [...args.cardTypes] } : {}),
       // A granted rush's printed target terms, asked again at resolution
       // (the [LSJ 20070411] fizzle), as for a rush played from the hand.
       ...(args.rushTargetFilter ? { rushTargetFilter: args.rushTargetFilter } : {}),
@@ -7629,14 +7784,24 @@ export class VtesEngine implements EngineOps {
      *  Chamber plays it out of a STORE — the cost and requirement rules
      *  are identical, only the pile differs.
      *  docs/library-search-design.md §7 */
-    from?: { zone: "hand" | "library" } | { zone: "store"; holder: CardInstanceId };
+    from?:
+      | { zone: "hand" | "library" }
+      | { zone: "store"; holder: CardInstanceId }
+      | { zone: "ashHeap"; seat: SeatId };
     /** "…pay half the cost rounded down" (Alastor), via `halvedCost`. */
     halfCost?: boolean;
+    /** "…pay no cost" (Kiss of Lachesis, Grasp the Ghostly). */
+    free?: boolean;
+    /** "…costs 1 additional pool" (Filchware's Pawn Shop). */
+    surcharge?: number;
     /** "…reduced by 1 pool or by up to 2 blood" (Jack of Both Sides). */
     cut?: { pool: number; blood: number };
+    counters?: number;
+    statics?: PermanentStatics;
   }): void {
     const seat = getSeat(this.state, args.seat);
     const zone = args.from?.zone ?? "hand";
+    const heapSeat = args.from?.zone === "ashHeap" ? getSeat(this.state, args.from.seat) : null;
     const pile =
       zone === "store"
         ? (this.findPermanent(
@@ -7644,7 +7809,9 @@ export class VtesEngine implements EngineOps {
           ).stored ?? [])
         : zone === "library"
           ? seat.library
-          : seat.hand;
+          : heapSeat
+            ? (heapSeat.ashHeap ??= [])
+            : seat.hand;
     const i = pile.findIndex((c) => c.id === args.cardId);
     if (i < 0) throw new Error(`card not in ${zone}: ${args.cardId}`);
     const [card] = pile.splice(i, 1);
@@ -7653,19 +7820,27 @@ export class VtesEngine implements EngineOps {
     const bearer = getMinion(this.state, args.minion);
 
     // It IS played (p. 9): the event log is what every "only one X in a
-    // game" check reads, and the English log should say so.
-    this.emit({
-      type: "CardPlayed",
-      cardId: card.id,
-      name: card.name,
-      seat: seat.id,
-      minion: bearer.id,
-      mode: args.mode,
-    });
-    this.noteCardPlayedInCombat(seat.id);
-    this.notifyCardPlayed(card, seat.id);
+    // game" check reads, and the English log should say so. A card MOVED
+    // from an ash heap (hand play §12.10.4) is not played.
+    if (!heapSeat) {
+      this.emit({
+        type: "CardPlayed",
+        cardId: card.id,
+        name: card.name,
+        seat: seat.id,
+        minion: bearer.id,
+        mode: args.mode,
+      });
+      this.noteCardPlayedInCombat(seat.id);
+      this.notifyCardPlayed(card, seat.id);
+    }
 
-    const full = this.priceOf(handler, args.mode, undefined, bearer, bearer.id, seat.id);
+    const priced = this.priceOf(handler, args.mode, undefined, bearer, bearer.id, seat.id);
+    const full = args.free
+      ? { ...priced, pool: 0, blood: 0 }
+      : args.surcharge
+        ? { ...priced, pool: priced.pool + args.surcharge }
+        : priced;
     const halved = args.halfCost ? { ...full, ...halvedCost(full) } : full;
     // A cost cut chosen with the card (Jack of Both Sides), never below 0.
     const price = args.cut
@@ -7717,6 +7892,11 @@ export class VtesEngine implements EngineOps {
       seat: seat.id,
       bearer: bearer.id,
       cost: pool,
+      // Ownership never moves (p. 16): a card from another Methuselah's
+      // ash heap goes back to theirs when it leaves play [LSJ 20060209].
+      ...(heapSeat && heapSeat.id !== seat.id ? { owner: heapSeat.id } : {}),
+      ...(args.counters !== undefined ? { counters: args.counters } : {}),
+      ...(args.statics ? { statics: args.statics } : {}),
     });
   }
 
@@ -10624,6 +10804,12 @@ export class VtesEngine implements EngineOps {
     seat: SeatId;
     bearer: MinionId;
     cost: number;
+    /** The card's owner, when not `seat` (from another's ash heap). */
+    owner?: SeatId;
+    /** Counters it enters with, and statics the moving card adds
+     *  (Grasp the Ghostly, hand play §12.10.4). */
+    counters?: number;
+    statics?: PermanentStatics;
   }): boolean {
     const { card, handler, mode, seat, bearer } = args;
     if (handler.isEquipment || handler.isRetainer) {
@@ -10639,8 +10825,10 @@ export class VtesEngine implements EngineOps {
         cardId: card.id,
         name: card.name,
         attachedTo: bearer,
-        statics: entry.statics,
+        statics: args.statics ? { ...entry.statics, ...args.statics } : entry.statics,
         tags: entry.tags,
+        ...(args.owner !== undefined ? { owner: args.owner } : {}),
+        ...(args.counters !== undefined ? { counters: args.counters } : {}),
       };
       // "You still control this card" (p. 16) — a retainer employed onto
       // another Methuselah's minion (Charnas the Imp) answers to its
@@ -14751,6 +14939,69 @@ export class VtesEngine implements EngineOps {
    * not played as an action, so p. 22's "cannot act the turn it is
    * recruited" does not apply. docs/wraith-zombie-design.md §5
    */
+  /**
+   * A minion card moved from `heapSeat`'s ash heap into `seatId`'s
+   * uncontrolled or ready region (hand play §12.10.4 build 2: Possession,
+   * Daemonic Possession, Blessed Resilience). It comes in fresh [LSJ
+   * 20040726], keeps its owner (p. 16), and moved into the ready region it
+   * can act this turn [LSJ 20100204]; with no blood it must hunt (p. 21).
+   * `blood` is an ally's life. Nothing happens if the card has left the
+   * ash heap since it was chosen.
+   */
+  moveMinionFromAshHeap(
+    seatId: SeatId,
+    heapSeat: SeatId,
+    cardId: CardInstanceId,
+    to: { region: "uncontrolled" | "ready"; blood: number; locked: boolean },
+  ): void {
+    const card = (getSeat(this.state, heapSeat).ashHeap ?? []).find((c) => c.id === cardId);
+    if (!card) return;
+    if (card.crypt) {
+      this.emit({
+        type: "MinionMovedFromAshHeap",
+        seat: seatId,
+        heapSeat,
+        cardId,
+        name: card.name,
+        region: to.region,
+        blood: to.blood,
+        locked: to.region === "ready" && to.locked,
+      });
+      return;
+    }
+    // An ally, into the ready region only: no card puts one in an
+    // uncontrolled region.
+    const handler = this.registry[card.name];
+    const ally = handler?.allyEntry?.("basic");
+    if (!ally || to.region !== "ready") return;
+    this.emit({ type: "CardLeftZone", seat: heapSeat, cardId: card.id, name: card.name, zone: "ashHeap" });
+    this.emit({
+      type: "AllyEnteredPlay",
+      seat: seatId,
+      owner: heapSeat,
+      minion: card.id,
+      cardId: card.id,
+      name: card.name,
+      life: to.blood,
+      strength: ally.strength,
+      bleed: ally.bleed,
+      recruited: false,
+      cost: handler?.poolCost ?? 0,
+      ...(ally.disciplines ? { disciplines: ally.disciplines } : {}),
+    });
+    this.emit({
+      type: "PermanentEnteredPlay",
+      seat: seatId,
+      cardId: card.id,
+      name: card.name,
+      attachedTo: card.id,
+      statics: ally.statics,
+      tags: ally.tags,
+      owner: heapSeat,
+    });
+    if (to.locked) this.emit({ type: "MinionLocked", minion: card.id });
+  }
+
   returnAllyFromAshHeap(seatId: SeatId, cardId: CardInstanceId): void {
     const seat = getSeat(this.state, seatId);
     const card = (seat.ashHeap ?? []).find((c) => c.id === cardId);

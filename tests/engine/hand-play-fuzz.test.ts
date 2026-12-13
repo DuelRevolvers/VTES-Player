@@ -422,6 +422,9 @@ function toolFollowedBy(used: Extract<GameEvent, { type: "HandToolUsed" }>, rest
     // §12.6: a flag on the minion, spent by the unlock sweep; no event.
     case "skipUnlock":
       return true;
+    // §12.10.4: Blind Spot's pair, through its reducer.
+    case "spotBar":
+      return next.type === "MinionBarredThisTurn" && next.minion === used.target;
     case "takeEdge":
       return next.type === "EdgeTaken" && next.seat === used.target;
     case "burnEdge":

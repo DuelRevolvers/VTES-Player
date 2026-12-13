@@ -7,6 +7,8 @@
 
 import type {
   VampireTitle,
+  AshRevive,
+  CardInstance,
   ActionFrame,
   ActionId,
   ActionKind,
@@ -93,6 +95,10 @@ export function rushTargetOk(
   // "…a Lasombra OR Tzimisce" (Salinger): the union. An ally has no clan.
   if (f.clans !== undefined && (m.clan === null || !f.clans.includes(m.clan))) return false;
   if (f.notClan !== undefined && m.clan === f.notClan) return false;
+  // "He cannot … take actions to enter combat with them" (Reginald Moore,
+  // hand play §12.10.4): a bar on the ACTOR, the mirror of Tyler McGill's
+  // `cannotBlockClans`. An ally has no clan.
+  if (m.clan !== null && actor.attached.some((p) => p.statics.cannotRushClans?.includes(m.clan!))) return false;
   // "…a vampire of capacity below 4" (Amelia): the bound is on vampires;
   // whether an ally may be the target at all is `targets`' question.
   if (
@@ -316,6 +322,47 @@ export function enteredPlaySinceLastTurn(
   if (got === undefined) return false;
   const last = getSeat(state, since).lastTurnEnded;
   return last === undefined || got > last;
+}
+
+/**
+ * The minion cards in ash heaps that a move to play can take (hand play
+ * §12.10.4 build 2), with the seat whose heap each is in:
+ * - `ownVampire`: a vampire in your ash heap (Possession).
+ * - `burnedFromOthersControl`: a minion burned since your last turn while
+ *   another Methuselah controlled it, in its owner's ash heap (Daemonic
+ *   Possession). "Since your last turn" includes this one [LSJ 20020429].
+ * - `ownBurnedFromPlay`: a vampire in your ash heap that was burned from
+ *   play [ANK 20210813], with every Discipline in `superior` at superior
+ *   (Blessed Resilience).
+ * A vampire comes back from its `printed` record; an ally from its handler.
+ */
+export function ashReviveChoices(
+  state: GameState,
+  registry: HandlerRegistry,
+  seat: SeatId,
+  revive: AshRevive,
+): Array<{ heap: SeatId; card: CardInstance }> {
+  const out: Array<{ heap: SeatId; card: CardInstance }> = [];
+  const last = getSeat(state, seat).lastTurnEnded;
+  for (const s of state.seats) {
+    if (s.ousted) continue;
+    if (revive.from !== "burnedFromOthersControl" && s.id !== seat) continue;
+    for (const card of s.ashHeap ?? []) {
+      const vampire = card.crypt === true && card.printed !== undefined;
+      const ally = !card.crypt && registry[card.name]?.allyEntry !== undefined;
+      if (revive.from === "burnedFromOthersControl") {
+        if (!vampire && !ally) continue;
+        if (card.burnedController === undefined || card.burnedController === seat) continue;
+        if (card.burnedTurn === undefined || (last !== undefined && card.burnedTurn <= last)) continue;
+      } else {
+        if (!vampire) continue;
+        if (revive.from === "ownBurnedFromPlay" && !card.burnedFromPlay) continue;
+        if ((revive.superior ?? []).some((d) => card.disciplines?.[d] !== "superior")) continue;
+      }
+      out.push({ heap: s.id, card });
+    }
+  }
+  return out;
 }
 
 /** Next standing seat clockwise — "when your prey is ousted, the next
@@ -1044,7 +1091,9 @@ export function actionCardTypes(af: ActionFrame, registry: HandlerRegistry): Pla
   const card = af.card;
   const types = card
     ? (registry[card.instance.name]?.costTypes?.(card.mode, card.params["variant"]) ?? [])
-    : [];
+    : // A granted action that prints its sort ("as an equip action",
+      // Filchware's Pawn Shop, hand play §12.10.4).
+      (af.grantedCardTypes ?? []);
   return af.political && !types.includes("politicalAction")
     ? [...types, "politicalAction"]
     : types;
@@ -2218,6 +2267,22 @@ export function actionUnblockable(state: GameState, af: ActionFrame): boolean {
  * [LSJ 20010714-2]. Seat eligibility (prey, predator, target) is
  * `blockEligibleSeats`, asked separately. docs/master-intercept-design.md §1
  */
+/** Blind Spot's turn-long pair (hand play §12.10.4): is `minion` barred
+ *  while `acting` acts? Read off the turn frame, which the bar dies with. */
+export function turnBarred(state: GameState, acting: MinionId, minion: MinionId): boolean {
+  const turn = state.frames.find((f) => f.kind === "turn") as
+    | { minionBars?: Array<{ acting: MinionId; minion: MinionId }> }
+    | undefined;
+  return (turn?.minionBars ?? []).some((b) => b.acting === acting && b.minion === minion);
+}
+
+/** "…cannot play reaction cards": this action's bar (Unleashing the Bestial
+ *  Soul's `noReactionsFrom`) or Blind Spot's turn-long one. The one
+ *  question every reaction gate asks, so the two can't drift. */
+export function reactionsBarred(state: GameState, af: ActionFrame, minion: MinionId): boolean {
+  return af.noReactionsFrom.includes(minion) || turnBarred(state, af.acting, minion);
+}
+
 export function mayAttemptBlock(state: GameState, af: ActionFrame, m: MinionState): boolean {
   if (actionUnblockable(state, af)) return false;
   const actor = findMinion(state, af.acting);
@@ -2298,6 +2363,9 @@ export function mayAttemptBlock(state: GameState, af: ActionFrame, m: MinionStat
   ) {
     return false;
   }
+  // "While the first chosen vampire is acting this turn, the other chosen
+  // minion cannot block" (Blind Spot, hand play §12.10.4).
+  if (turnBarred(state, af.acting, m.id)) return false;
   // "Minions must burn 1 blood to attempt to block this action" — a minion
   // that cannot pay the toll cannot attempt at all (block-tax design).
   return blockTollFor(af, m, actor, state) !== null;

@@ -3015,23 +3015,21 @@ refusal only):
   refuses "lose their abilities". **Defect found:** it also catches
   **Midget**, dealt before 0.12.96, whose "animal retainers lose their
   abilities" binds every seat's retainers with nothing enforcing it.
-- **Reginald Moore** stays refused. `cannotBlockClans` fits his block
-  bar, but "or take actions to enter combat with them" is a bar on his
-  own rush targets, and `rushTargetOk` has no actor-side bar (§12.4 says
-  refuse in that case).
-- **Blind Spot** stays refused. `blockRestrictions.cannotBlock` and
-  `noReactionsFrom` last one action; its bar lasts "this turn", for every
-  action the first vampire takes. No turn-long bar on one minion exists
-  (Clan Loyalty's `clanBlockBars` is by clan).
+- **Reginald Moore** is built (0.13.09, §12.10.4 "Built"): his rush bar
+  is `cannotRushClans`, read in `rushTargetOk`.
+- **Blind Spot** is built (0.13.10, §12.10.4 "Built"): a turn-long
+  `minionBars` entry, read in the block check and the reaction gate.
 - **Confusion of the Eye** stays refused. Its scope is one referendum,
   which is `ReferendumFrame.abstaining` (Scalpel Tongue), not the lasting
   `cannotCastVotes`. It also prints "If the referendum requires a titled
   vampire, the referendum fails" and "Not usable on a referendum that is
   automatically passing", which no hand tool applies.
-- **Brother in Arms, Create Gargoyle and Hatchling** put a card into
-  play (§12.5 path 3), so their "cannot act this turn" waits on that.
+- **Brother in Arms, Create Gargoyle and Hatchling** become a minion as
+  they resolve, which no hand path does; their "cannot act this turn"
+  binds that minion (§12.10.4, question 16, 0.13.08).
 
-Each of the first four needs new kernel code, so it waits on the owner.
+Reginald Moore and Blind Spot are built; Stanislava and Confusion of the
+Eye stay refused (§12.10.4, question 14).
 
 ### 12.4 Vampires and cards that start a combat
 
@@ -3824,3 +3822,222 @@ group G waits.
     Hand-dealt vampires go from 1,498 to 1,493, and no precon changes
     state. Tests: `tests/cards/hand-play-costs.test.ts`, including a
     negative that the sentence said of another vampire isn't read.
+
+#### 12.10.4 Questions 13 to 16 (0.13.08)
+
+Asked December 13, 2026, after 0.13.07:
+
+13. **The ash-heap group (question 10).** Paths 3a to 3c are built, so the
+    condition on question 10's answer is met. Write the design first, with
+    no kernel code until it's reviewed, equipment before the vampire
+    moves? **Recommended: yes.**
+14. **The four §12.3 cards with no fitting rule.** Design rules for
+    Reginald Moore and Blind Spot, and leave Stanislava and Confusion of
+    the Eye refused? **Recommended: yes.** Stanislava's retainer clause is
+    a new mechanic for one card; two of Confusion of the Eye's three
+    clauses have no rule.
+15. **Eddie Gaines (§12.6, "one departure").** Keep his tool opening
+    through `hand:use` at any moment, as every hand vampire's does?
+    **Recommended: yes.** It binds only his own vampire.
+16. **Brother in Arms, Create Gargoyle and Hatchling.** Check whether
+    their "cannot act this turn" fits `cannotActThisTurn`; build it if no
+    kernel code is needed, and write it up if it is? **Recommended: yes.**
+
+**Owner answers (December 13, 2026): all four as recommended.**
+
+**15, recorded.** Eddie's tool stays as built in 0.12.94.
+
+**16, checked and fixed (0.13.08).** The bar isn't what holds the three
+back. Each card becomes a minion as it resolves ("it becomes a",
+"represents a"), and no hand path puts such a card in play. `NO_TOOL`
+already refuses that, but the restriction scan read "This vampire cannot
+act this turn" first and named it as a restriction on an opponent. The
+bar binds the new minion, not an opponent. `BECOMES_MINION` in
+`src/ui/handcards.ts` now gives the creation reason in place of the
+restriction one, in the library reader and in `scanAbility`. No card
+changes state. Each card also prints a clause no rule applies (Brother in
+Arms' unlock-phase burn of the excess, Create Gargoyle's slave clan and
+Discipline-master search, Hatchling's once-a-game flight), so building a
+creation path wouldn't deal them alone. They wait for a creation path
+the owner asks for. Tests: `tests/cards/hand-play-restrictions.test.ts`
+pins each reason, with a control that a real restriction (Confusion of
+the Eye) keeps the restriction reason.
+
+**14, design for review (no kernel code yet).**
+
+*Reginald Moore (G4).* "He cannot block vampires of those clans or take
+actions to enter combat with them" (Tremere, Tremere antitribu). The
+block bar fits `cannotBlockClans`. The rush bar has no reader:
+`rushTargetOk` (`derived.ts`) filters a rush's targets by the card's
+filter, never by the actor.
+
+- A new vampire static, `cannotRushClans: string[]`, read in
+  `rushTargetOk`: a target of a listed clan fails when the actor carries
+  it.
+- The reader reads it only beside the block bar, from the same sentence.
+- At build, check that every way to enter combat by action goes through
+  `rushTargetOk` (printed rushes, library rush cards, granted rushes).
+  Grep for the verb, "enter combat", not the noun. A path that doesn't
+  is re-pointed, or Reginald stays refused.
+- His "+1 strength in combat with a Tremere or Tremere antitribu" is
+  checked against the built strength shapes at build; if none fits, he
+  stays refused for it.
+- Tests: no rush on a Tremere or Tremere antitribu, a rush on a Ventrue
+  (positive control), no block of a Tremere, and the same option lists
+  for a bot.
+
+*Blind Spot.* "Choose a vampire you control and an ally or younger
+vampire controlled by your prey. While the first chosen vampire is acting
+this turn, the other chosen minion cannot block or play reaction cards."
+No rulings are listed. `blockRestrictions.cannotBlock` and
+`noReactionsFrom` last one action; Clan Loyalty's `clanBlockBars` lasts
+the turn but is by clan.
+
+- A turn-scoped `minionBars: Array<{ acting: MinionId; minion: MinionId }>`
+  beside `clanBlockBars`, read in the same block check (`derived.ts`) and
+  in the reaction gate that reads `noReactionsFrom`, and cleared where
+  `clanBlockBars` is.
+- A new event sets it. It goes in `wire.ts` with who saw the card, and
+  its reducer is tested (an event no reducer reads is a log line).
+- A new tool, `hand:spotbar:<acting>:<minion>`, in Blind Spot's window
+  only: `acting` is a vampire its player controls; `minion` is an ally
+  the prey controls, or a vampire the prey controls that is younger than
+  `acting` (the built `youngerThan` filter).
+- The reader reads the sentence only in that exact shape.
+- Tests: the barred minion can't block either of two actions the acting
+  vampire takes that turn, can block another vampire's action, gets no
+  reaction offered while the acting vampire acts, and is free next turn;
+  an older vampire isn't offered.
+
+**13, design for review (no kernel code yet).**
+
+*What the engine has.* Split the Veil and Hel-Blá's `reviveAlly` move an
+ally from an ash heap. The Erciyes Fragments plays a card from the prey's
+ash heap. `CardInstance` in an ash heap keeps a burnt vampire's
+`capacity` (`docs/ash-heap-resource-design.md` §2) and nothing else.
+`MinionState.owner` exists (p. 16), so a minion one player controls and
+another owns is already modelled.
+
+*What the cards need written down as a card leaves play* ("write the
+answer down as a thing leaves play"):
+
+- `burnedFromPlay: true`: only a controlled minion can be burned from
+  play; an uncontrolled or contested vampire can't [ANK 20210813]
+  (Blessed Resilience).
+- `burnedTurn`: the turn it was burned, for "since your last turn",
+  which is "between the end of your last turn and now; your current turn
+  qualifies" [LSJ 20020429] (Daemonic Possession).
+- `burnedController`: the seat that controlled it (Daemonic Possession's
+  "controlled by another Methuselah").
+- A burnt vampire's `disciplines`, as `capacity` is kept (Blessed
+  Resilience's "superior Fortitude and superior Necromancy").
+
+*Build 1, equipment from an ash heap.*
+
+- `playFromHand` gains `from: "ashHeap"` and `ashHeaps: "any" | "others"`.
+- **Kiss of Lachesis [TEM]:** any ash heap; from your own, pay half the
+  cost rounded down; from another's, no cost. Undirected, even from
+  another Methuselah's ash heap [LSJ 20010627]. Requirements don't apply,
+  and a card needing a Discipline comes in at its inferior version [LSJ
+  20100204] [RBK equip].
+- **Grasp the Ghostly:** another Methuselah's ash heap, non-location
+  (any equipment at [NEC]); no cost (the card moves it); requirements
+  don't apply. Three pathos counters, one burned in each of your unlock
+  phases, and the card removed from the game when none are left. If it's
+  burned first, it goes to its owner's ash heap [LSJ 20060209]. The
+  counter burn is checked against the built "during your unlock phase …
+  burn 1 counter" shapes at build.
+- **Filchware's Pawn Shop:** a location that gives *any* minion an
+  undirected +1 stealth equip action from any ash heap, requirements met;
+  +1 pool from its controller's own ash heap, otherwise 1 less pool or
+  blood (never below 0). It can't replay a card playable once a game [LSJ
+  20040518].
+
+*Build 2, a minion from an ash heap.*
+
+- A new op moves a minion card from an ash heap to the uncontrolled
+  region (no blood) or the ready region (N blood or life, locked or not).
+  It comes in fresh: no counters, cards or continuous effects carried
+  over [LSJ 20040726]. Moved into the ready region, it can act this turn
+  [LSJ 20100204]. With no blood, it must hunt (p. 21).
+- **Possession:** your ash heap, a vampire; [nec] to uncontrolled,
+  [NEC] to ready with 1 blood.
+- **Daemonic Possession:** a minion burned since your last turn while
+  another Methuselah controlled it, from its owner's ash heap to your
+  ready region with 1 blood or life, locked at [nec]. You control it;
+  `owner` stays its owner, so it goes back to their ash heap when it
+  leaves play.
+- **Blessed Resilience:** a vampire in your ash heap with superior
+  Fortitude and superior Necromancy that was burned from play, to your
+  ready region with no blood.
+
+*Questions.*
+
+17. **Order.** Build 1, then build 2, each with its tests and the four
+    checks? **Recommended: yes.** Build 1 extends a built effect; build 2
+    adds the new op and the ash-heap records.
+18. **Filchware's Pawn Shop gives every seat's minions an action**, bots
+    included. Build it as a granted action on the location, offered to
+    every seat by the engine, as answer 5 requires for a lasting clause?
+    **Recommended: yes.** A tool only its player could use would leave the
+    other seats without the action the card gives them.
+19. **The ash-heap records.** Add the four fields above to `CardInstance`,
+    written as the card goes to the ash heap, at every path that burns a
+    minion? **Recommended: yes**, through the one helper that moves a
+    burnt minion there, with a test that a token vampire keeps them too.
+
+**Owner answer (December 13, 2026): the three designs approved as
+written, with questions 17 to 19 as recommended.**
+
+#### Built (0.13.09 to 0.13.13)
+
+- **Reginald Moore (0.13.09).** `handVampireDef` reads his two sentences
+  together as `clanFoes`: the strength is a conditional "+1 strength in
+  combat with" each clan, the block bar is `cannotBlockClans`, and the
+  rush bar is a new vampire static, `cannotRushClans`, read in
+  `rushTargetOk`. Every action that enters combat (library rush cards,
+  granted rushes, crypt rushes, `startRushCombat`) already asks
+  `rushTargetOk` at announcement and at resolution, so no path needed
+  re-pointing. Tests: `tests/cards/hand-play-restrictions.test.ts`.
+- **Blind Spot (0.13.10).** A turn-scoped `TurnFrame.minionBars`, set by
+  the new `MinionBarredThisTurn` event (public in `wire.ts`), read by
+  `mayAttemptBlock` and by `reactionsBarred`. **Defect found:** the
+  reaction gate was asked in three places (`compile.ts` once, `cards.ts`
+  twice), each reading `noReactionsFrom` itself; all three now ask
+  `reactionsBarred`. The tool is `spotbar:<acting>:<minion>`, offered
+  once per copy. Tests: `tests/cards/hand-play-blind-spot.test.ts`.
+- **Kiss of Lachesis and Grasp the Ghostly (0.13.11).** `playFromHand`
+  gains `ashHeap` (which heaps, the cost rule, counters and statics) and
+  `nonLocationOnly`; `playCardFromHand` takes a card from an ash heap,
+  keeping its owner, with no `CardPlayed` (the card is moved, not
+  played). Grasp's pathos is `counterUpkeep`: one counter burned in its
+  controller's unlock phase, removed from the game at none. Tests:
+  `tests/cards/hand-play-ash-heap.test.ts`.
+- **Filchware's Pawn Shop (0.13.12).** Its three sentences read together
+  as `ashHeapEquipAction`; the handler offers every seat's ready minions
+  an undirected +1 stealth action from any ash heap, requirements kept,
+  +1 pool from the minion's controller's heap, otherwise one option per
+  resource the card costs at 1 less. **Defect found:** a granted action
+  had no action sort, so it could never count as an equip action.
+  `announceEntryAction` now takes `cardTypes`, kept as
+  `ActionFrame.grantedCardTypes` and read by `actionCardTypes`.
+- **Possession, Daemonic Possession and Blessed Resilience (0.13.13).**
+  - The records: `MinionBurned` writes `burnedFromPlay`, `burnedTurn`,
+    `burnedController`, `disciplines` and `printed`, a fresh copy of the
+    vampire with its printed title (kept in `printedTitle` the first time
+    a title changes) and its own text entry reset. An ally's card, filed
+    by its own entry, gets the first three. `printed` is a fifth field,
+    beyond the four in the design: without it a token vampire couldn't
+    come back, and a printed one would come back with what play gave it.
+  - The move: the new op `moveMinionFromAshHeap`, with the new event
+    `MinionMovedFromAshHeap` (public) for a vampire and
+    `AllyEnteredPlay` with a new `owner` for an ally. The new primitive
+    `moveFromAshHeap` lists its choices through `ashReviveChoices`
+    (`derived.ts`), chosen at announcement for an action and as played
+    for a master, and checked again as it resolves.
+  - **Defect found:** a vampire whose text rides on it as a self entry
+    was filed into its owner's ash heap twice, once as a plain card by
+    that entry's `PermanentBurned`. `burnMinion` no longer burns a
+    vampire's self entry apart from the vampire.
+  - Tests: `tests/cards/hand-play-ash-revive.test.ts`, including a token
+    vampire's records.

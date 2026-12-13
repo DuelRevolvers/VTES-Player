@@ -106,7 +106,7 @@ asserted by `tests/cards/no-partial-cards.test.ts`.
 - **Any new `vtes-` localStorage key** must use that prefix; the backup
   takes keys by prefix (`tests/ui/backup.test.ts`).
 
-**Green baseline: 438 test files, 5812 tests** (0.13.07), with
+**Green baseline: 441 test files, 5861 tests** (0.13.13), with
 `npm run typecheck`, `vite build` and `npm run simulate` all clean. If a
 fresh session sees fewer, something regressed.
 
@@ -125,8 +125,11 @@ fresh session sees fewer, something regressed.
    option A) built 0.13.06** (§12.10.1 "Built"), and question 12's six
    missed sentences settled 0.13.07 (§12.10.3). **Path 3
    (§12.5, approved §12.10.2): 3a to 3c and question 11 (a master from a
-   library) built (0.13.05); the ash-heap group waits**; four §12.3
-   cards found no fitting rule and wait on the owner (§12.3 "Built").
+   library) built (0.13.05).** **§12.10.4 is built (0.13.09 to
+   0.13.13)**: Reginald Moore, Blind Spot, and the six ash-heap cards
+   (Kiss of Lachesis, Grasp the Ghostly, Filchware's Pawn Shop,
+   Possession, Daemonic Possession, Blessed Resilience). No §12 design
+   waits on owner review.
 2. **Card waves — SEPARATE SESSION.** Bundle C wave 137, then Bundles F,
    D and E (`docs/precon-bundles-plan.md`). Not built here.
 3. **PHASE 9 — PUBLISH.** Groundwork done (`docs/pages-design.md`).

@@ -4,7 +4,7 @@
  * data; compileSpec() turns it into the engine's CardHandler.
  */
 
-import type { ActionKind, DelayedDrawCondition, HandDamage,ConditionalStatic, DisciplineLevel, OutcomeCondition, PermanentAura, PermanentCostSource, PermanentCounterSink, PermanentStatics, PlayCostCardType, PlayCostMod, Sect, VampireTitle } from "../../engine/index.ts";
+import type { ActionKind, AshRevive, DelayedDrawCondition, HandDamage,ConditionalStatic, DisciplineLevel, OutcomeCondition, PermanentAura, PermanentCostSource, PermanentCounterSink, PermanentStatics, PlayCostCardType, PlayCostMod, Sect, VampireTitle } from "../../engine/index.ts";
 
 /**
  * Which cards in hand a `playFromHand` effect may bring into play, and on
@@ -32,6 +32,35 @@ export interface PlayFromHandFilter {
    *  what it costs, so the cost never goes below 0. A card that costs
    *  neither is played at no cost, with no cut to choose. */
   costCut?: { pool: number; blood: number };
+  /** From an ASH HEAP, not the hand (hand play §12.10.4): the card is
+   *  moved, not played, and keeps its owner. `seats`: whose ash heaps
+   *  ("any", Kiss of Lachesis; "others", Grasp the Ghostly). `cost`:
+   *  "halfOwnFreeOthers" ("If the equipment card is moved from your ash
+   *  heap, pay half the cost rounded down; otherwise, pay no cost") or
+   *  "free". Requirements don't apply to a moved card, so it comes in at
+   *  its inferior version [LSJ 20100204] [RBK equip]. `counters` and
+   *  `statics`: what the moving card puts on it (Grasp's pathos). */
+  ashHeap?: {
+    seats: "any" | "others";
+    /** "normal": the card's own cost (Filchware's Pawn Shop). */
+    cost: "halfOwnFreeOthers" | "free" | "normal";
+    counters?: number;
+    statics?: PermanentStatics;
+    /** "(he or she must meet the requirements of the card, if any)"
+     *  (Filchware's Pawn Shop): requirements apply, and every version the
+     *  bearer can play is offered. */
+    requirementsApply?: true;
+    /** "That action costs 1 additional pool if the minion chooses a card
+     *  from his or her controller's ash heap" (Filchware's Pawn Shop). */
+    ownSurcharge?: number;
+    /** "Otherwise, the action costs 1 less pool or blood (but never less
+     *  than zero)": `costCut`'s rule, from another's ash heap only. */
+    othersCut?: { pool: number; blood: number };
+    /** "It can't replay a card playable once a game" [LSJ 20040518]. */
+    noOncePerGame?: true;
+  };
+  /** "a non-unique NON-LOCATION equipment" (Grasp the Ghostly). */
+  nonLocationOnly?: boolean;
   /** Piper: the bearer is a CHOSEN ready unlocked vampire of this sect,
    *  locked to do it, rather than the playing or acting minion. */
   actor?: { sect?: Sect; unlockedOnly?: boolean; lock?: boolean };
@@ -1205,6 +1234,12 @@ export type EffectPrimitive =
    *  siblings — bring a permanent card into play outside its own
    *  equip/employ/recruit action (docs/play-from-hand-design.md). */
   | ({ kind: "playFromHand" } & PlayFromHandFilter)
+  /** "Move a vampire from your ash heap to your ready region with 1 blood"
+   *  (Possession) and its siblings (hand play §12.10.4 build 2): the card
+   *  is chosen at announcement (an action) or as played (a master) and
+   *  rides in the option id as `aheap` and `acard`; `ashReviveChoices`
+   *  lists them and `moveMinionFromAshHeap` moves one. */
+  | { kind: "moveFromAshHeap"; revive: AshRevive }
   /** "This round, this vampire gets 1 optional maneuver, only usable to
    *  get to close range" (Angel's Gift). */
   | { kind: "roundCloseManeuver" }

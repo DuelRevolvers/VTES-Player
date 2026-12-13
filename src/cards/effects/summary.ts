@@ -314,6 +314,7 @@ export const EFFECT_TAGS: Record<EffectPrimitive["kind"], PlayEffectTag | null> 
   // "Equip with a weapon from your hand, cost as normal" (Angel's Gift,
   // Contraband, Piper) — the card that arrives is what the play is for.
   playFromHand: "board",
+  moveFromAshHeap: "board",
 
   searchEquip: "search",
   // A vampire from the crypt to the uncontrolled region (Recruitment).
@@ -375,6 +376,7 @@ const STATIC_TAGS: Partial<Record<keyof PermanentStatics, PlayEffectTag>> = {
   cannotBlockKind: "deny",
   cannotBlockTitledWhileUntitled: "deny",
   cannotBlockClans: "deny",
+  cannotRushClans: "deny",
   cannotPlayCardTypes: "deny",
   cannotPlayCardNames: "deny",
   untargetableByOthers: "deny",

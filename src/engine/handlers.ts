@@ -143,6 +143,9 @@ export interface EngineOps {
     entry: PermanentInPlay,
     minion: MinionId,
     args: {
+      /** The sort a granted action prints ("an equip action", Filchware's
+       *  Pawn Shop), read by `actionCardTypes`. */
+      cardTypes?: PlayCostCardType[];
       /** Omit for a rush (combat is the effect); set for anything else,
        *  dispatched back to the card's `resolveGrantedAction` on success. */
       effect?: { key: string; params?: Record<string, string> };
@@ -853,12 +856,30 @@ export interface EngineOps {
     /** Which pile the card comes from — hand by default; the LIBRARY for
      *  a search (Magic of the Smith) and a card's out-of-play STORE for
      *  Fleshforge Chamber. docs/library-search-design.md §7 */
-    from?: { zone: "hand" | "library" } | { zone: "store"; holder: CardInstanceId };
+    from?:
+      | { zone: "hand" | "library" }
+      | { zone: "store"; holder: CardInstanceId }
+      /** A seat's ash heap (hand play §12.10.4, Kiss of Lachesis): the card
+       *  is MOVED there, not played, so no `CardPlayed` and no replacement,
+       *  and that seat stays its owner (p. 16). */
+      | { zone: "ashHeap"; seat: SeatId };
     /** "…pay half the cost rounded down of the equipment" (Alastor). */
     halfCost?: boolean;
+    /** "…otherwise, pay no cost" (Kiss of Lachesis), "Move … to this
+     *  minion" (Grasp the Ghostly): the card comes in at no cost. */
+    free?: boolean;
+    /** "That action costs 1 additional pool" (Filchware's Pawn Shop, from
+     *  the minion's controller's own ash heap): added to the pool price. */
+    surcharge?: number;
     /** "The cost of that card is reduced by 1 pool or by up to 2 blood"
      *  (Jack of Both Sides): taken off the price, never below 0. */
     cut?: { pool: number; blood: number };
+    /** Counters the card enters play with ("put 3 pathos counters on that
+     *  equipment", Grasp the Ghostly). */
+    counters?: number;
+    /** Statics the moving card adds to the entry (Grasp the Ghostly's
+     *  pathos upkeep). */
+    statics?: PermanentStatics;
   }): void;
   /** "You must shuffle it afterwards" (p. 14) — after every search,
    *  including one that found nothing. */
@@ -958,6 +979,14 @@ export interface EngineOps {
    *  recruit, so the ally can act at once.
    *  docs/wraith-zombie-design.md §5 */
   returnAllyFromAshHeap(seat: SeatId, cardId: CardInstanceId): void;
+  /** A minion card from `heapSeat`'s ash heap into `seat`'s uncontrolled or
+   *  ready region, fresh, its owner kept (hand play §12.10.4 build 2). */
+  moveMinionFromAshHeap(
+    seat: SeatId,
+    heapSeat: SeatId,
+    cardId: CardInstanceId,
+    to: { region: "uncontrolled" | "ready"; blood: number; locked: boolean },
+  ): void;
   /** Move a card OUT of an ash heap and into a hand (Garibaldi-Meucci
    *  Museum's exchange). */
   takeFromAshHeap(seat: SeatId, cardId: CardInstanceId): void;

@@ -125,13 +125,12 @@ describe("the reader maps a bar on a hand vampire's blockers to a built static",
 });
 
 describe("§12.3 shapes with no rule that fits stay refused, pinned to their reason", () => {
-  it("Reginald Moore: no rule bars his own rush at a clan", () => {
-    expect(refusal("Reginald Moore (G4)")).toMatch(/^a card that starts a combat is played by hand only as a plain rush/);
-  });
-
-  it("Blind Spot: the action bars last one action, not 'this turn'", () => {
-    expect(cardRefusal("Blind Spot")).toBe(
-      `it restricts an opponent in a way no block bar enforces yet: "While the first chosen vampire is acting this turn, the other chosen minion cannot block or play reaction cards."`,
+  it("NEGATIVE: Blind Spot's pair is read only in its exact shape (0.13.10); a reworded one stays refused", () => {
+    // tests/cards/hand-play-blind-spot.test.ts plays the real card.
+    const base = card("Blind Spot");
+    const v = handCardDef({ ...base, text: base.text.replace("this turn", "this round") });
+    expect("refused" in v && v.refused).toBe(
+      `it restricts an opponent in a way no block bar enforces yet: "While the first chosen vampire is acting this round, the other chosen minion cannot block or play reaction cards."`,
     );
   });
 
@@ -141,10 +140,18 @@ describe("§12.3 shapes with no rule that fits stay refused, pinned to their rea
     );
   });
 
-  it("Brother in Arms: 'cannot act this turn' is on a card put into play (§12.5 path 3)", () => {
-    expect(cardRefusal("Brother in Arms")).toBe(
-      `it restricts an opponent in a way no block bar enforces yet: "This vampire cannot act this turn."`,
-    );
+  // "Cannot act this turn" binds the minion the card becomes, not an
+  // opponent: the reason is the missing creation path (§12.10.4, 0.13.08).
+  it.each([
+    ["Brother in Arms", "it becomes a"],
+    ["Create Gargoyle", "it represents a"],
+    ["Hatchling", "This card represents a"],
+  ])("%s: refused as a card that becomes a minion, not as a restriction", (name, words) => {
+    expect(cardRefusal(name)).toBe(`a card that becomes a minion can't be played by hand yet: "${words}"`);
+  });
+
+  it("a restriction on an opponent still gives the restriction reason", () => {
+    expect(cardRefusal("Confusion of the Eye")).toMatch(/^it restricts an opponent/);
   });
 });
 
@@ -185,5 +192,132 @@ describe("the bar is enforced by the block options, for every seat", () => {
       makeAlly("A1", "Bob", 2),
     ]);
     expect(blockersOffered(engine)).toEqual(["block:A1", "block:M"]);
+  });
+});
+
+// ---------------------------------------------------------------------------
+// Reginald Moore (§12.10.4, question 14)
+// ---------------------------------------------------------------------------
+
+/** `def` dealt as `id`, the minion `seatId` holds, with the crypt entry its
+ *  handler puts on it, as the deal does. */
+function dealAs(state: GameState, def: HandVampireDef, seatId: string, id: string): VtesEngine {
+  state.handPlay = { cards: {}, vampires: { [String(def.id)]: def } };
+  const registryNow = registryFor(state, testRegistry);
+  const entry = registryNow[def.name]!.cryptEntry!();
+  const s = state.seats.find((x) => x.id === seatId)!;
+  const i = s.minions.findIndex((m) => m.id === id);
+  s.minions[i] = makeMinion(id, seatId, {
+    ...s.minions[i],
+    name: def.name,
+    clan: def.clan,
+    attached: [
+      {
+        card: { id, name: def.name },
+        controller: seatId,
+        owner: seatId,
+        locked: false,
+        usedThisPhase: false,
+        statics: entry.statics,
+        tags: entry.tags,
+      },
+    ],
+  });
+  return new VtesEngine(state, registryNow);
+}
+
+describe("Reginald Moore: a clan bar on his blocks and his rushes, and strength against that clan", () => {
+  const reginald = (): HandVampireDef => dealt("Reginald Moore (G4)");
+
+  it("the reader takes both sentences into clanFoes and leaves no ability", () => {
+    expect(reginald().clanFoes).toEqual({ clans: ["Tremere", "Tremere antitribu"], strength: 1 });
+    expect(reginald().ability).toBeUndefined();
+  });
+
+  /** Reginald is Alice's V1, with Bum's Rush in hand; the targets it offers. */
+  function rushTargets(bob: MinionState[]): string[] {
+    const state = threeSeatGame();
+    state.seats[0]!.hand = [{ id: "a0", name: "Bum's Rush" }];
+    state.seats[1]!.minions = bob;
+    const engine = dealAs(state, reginald(), "Alice", "V1");
+    return ids(engine.decision()!)
+      .filter((i) => i.startsWith("play:Bum's Rush:basic:V1:"))
+      .map((i) => i.split(":")[4]!)
+      .sort();
+  }
+
+  it("he can't take an action to enter combat with a Tremere or a Tremere antitribu", () => {
+    const bob = [
+      makeMinion("T1", "Bob", { clan: "Tremere" }),
+      makeMinion("T2", "Bob", { clan: "Tremere antitribu" }),
+      makeMinion("VE", "Bob", { clan: "Ventrue" }),
+      makeAlly("A1", "Bob", 2),
+    ];
+    const targets = rushTargets(bob);
+    expect(targets).not.toContain("T1");
+    expect(targets).not.toContain("T2");
+    // POSITIVE CONTROL: a Ventrue and a clanless ally are still offered.
+    expect(targets).toContain("VE");
+    expect(targets).toContain("A1");
+  });
+
+  it("NEGATIVE SPACE: a vampire without his text rushes a Tremere", () => {
+    const state = threeSeatGame();
+    state.seats[0]!.hand = [{ id: "a0", name: "Bum's Rush" }];
+    state.seats[1]!.minions = [makeMinion("T1", "Bob", { clan: "Tremere" })];
+    const engine = new VtesEngine(state, testRegistry);
+    expect(ids(engine.decision()!)).toContain("play:Bum's Rush:basic:V1:T1:a0");
+  });
+
+  /** Alice's V1, of `clan`, bleeds Bob, whose W is Reginald; Bob's blocks. */
+  function blocksAgainst(clan: string): string[] {
+    const state = threeSeatGame();
+    state.seats[0]!.minions[0]!.clan = clan;
+    const engine = dealAs(state, reginald(), "Bob", "W");
+    return blockersOffered(engine);
+  }
+
+  it("he can't block a Tremere or a Tremere antitribu, and blocks a Ventrue", () => {
+    // Bob's M, a plain vampire, is the control: it blocks every time.
+    expect(blocksAgainst("Tremere")).toEqual(["block:M"]);
+    expect(blocksAgainst("Tremere antitribu")).toEqual(["block:M"]);
+    expect(blocksAgainst("Ventrue")).toEqual(["block:M", "block:W"]);
+  });
+
+  /** Alice's V1, of `clan`, rushes Bob's W (Reginald when `dealt`); both
+   *  strike with hands. The damage V1 takes. */
+  function damageFromW(clan: string, withText: boolean): number {
+    const state = threeSeatGame();
+    Object.assign(state.seats[0]!.minions[0]!, { clan, blood: 4, capacity: 6 });
+    state.seats[0]!.hand = [{ id: "a0", name: "Bum's Rush" }];
+    const engine = withText ? dealAs(state, reginald(), "Bob", "W") : new VtesEngine(state, testRegistry);
+    const w = state.seats[1]!.minions.find((m) => m.id === "W")!;
+    Object.assign(w, { blood: 8, capacity: 8, strength: 1 });
+    engine.choose("play:Bum's Rush:basic:V1:W:a0");
+    const v1 = state.seats[0]!.minions[0]!;
+    const before = v1.blood;
+    for (let i = 0; i < 120; i++) {
+      const dp = engine.decision();
+      if (!dp) break;
+      const o = ids(dp);
+      // Back at Alice's minion phase: the rush and its combat are over.
+      if (i > 0 && dp.window.startsWith("turn.")) break;
+      const pick =
+        o.find((x) => x === "strike:hand") ??
+        o.find((x) => x === "pass") ??
+        o.find((x) => x.startsWith("press:end")) ??
+        o.find((x) => x.startsWith("maneuver:")) ??
+        o[0]!;
+      engine.choose(pick);
+    }
+    return before - v1.blood;
+  }
+
+  it("he strikes a Tremere and a Tremere antitribu for 2, a Ventrue for 1", () => {
+    expect(damageFromW("Tremere", true)).toBe(2);
+    expect(damageFromW("Tremere antitribu", true)).toBe(2);
+    expect(damageFromW("Ventrue", true)).toBe(1);
+    // NEGATIVE SPACE: the same vampire without his text.
+    expect(damageFromW("Tremere", false)).toBe(1);
   });
 });
