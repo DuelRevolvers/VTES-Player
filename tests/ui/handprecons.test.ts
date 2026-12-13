@@ -17,14 +17,44 @@ const index = indexCatalog(file);
 const all = handPrecons(file);
 const find = (set: string, name: string) => all.find((p) => p.set === set && p.name === name);
 
-// Positive control: 98% built, its last cards are ones hand play accepts.
-const DEALABLE = { set: "Third Edition", name: "Brujah antitribu" };
-// Negative control: 92% built, and Survivalist is an ally (allies stay out, §10 q. 2).
+// Positive control. Third Edition's Brujah antitribu was the one real deck
+// hand play could carry, and wave 137 made it whole (0.13.14), so no real
+// deck is dealable today. The control is BUILT, not skipped: Anarch Barons
+// with each card hand play refuses swapped for another card of the same
+// deck and kind, which leaves 22 cards for hand play and nothing blocked.
+const DEALABLE = { set: "Anarchs", name: "Anarch Barons" };
+const dealableFile: CatalogFile = (() => {
+  const f = structuredClone(file);
+  const real = all.find((p) => p.set === DEALABLE.set && p.name === DEALABLE.name)!;
+  const byName = new Map(f.cards.map((c) => [c.name, c]));
+  const refused = new Set(real.blocked.map((b) => byName.get(b.name)!.id));
+  const deck = f.handPrecons!.find((p) => p.set === DEALABLE.set && p.name === DEALABLE.name)!;
+  const kindOf = (id: number) => f.cards.find((c) => c.id === id)!.kind;
+  for (const e of deck.cards) {
+    if (!refused.has(e.id)) continue;
+    const stand = deck.cards.find((o) => !refused.has(o.id) && kindOf(o.id) === kindOf(e.id))!;
+    stand.copies += e.copies;
+    e.copies = 0;
+  }
+  deck.cards = deck.cards.filter((e) => e.copies > 0);
+  return f;
+})();
+const dealableAll = handPrecons(dealableFile);
+const findDealable = () => dealableAll.find((p) => p.set === DEALABLE.set && p.name === DEALABLE.name);
+// Negative control: 96% built, and Pier 13 is an equipment card that is a
+// location in play, which hand play has no rule for.
 const BLOCKED = { set: "Sabbat War", name: "Brujah antitribu" };
 
 describe("the half-built legacy precons", () => {
-  it("offers a deck whose every card is built or played by hand", () => {
+  it("the real Anarch Barons is held back only by the cards the fixture swaps", () => {
     const p = find(DEALABLE.set, DEALABLE.name);
+    expect(p).toBeDefined();
+    expect(p!.dealable).toBe(false);
+    expect(p!.blocked.length).toBeGreaterThan(0);
+  });
+
+  it("offers a deck whose every card is built or played by hand", () => {
+    const p = findDealable();
     expect(p).toBeDefined();
     expect(p!.blocked).toEqual([]);
     expect(p!.problems).toEqual([]);
@@ -37,8 +67,8 @@ describe("the half-built legacy precons", () => {
     expect(p).toBeDefined();
     expect(p!.dealable).toBe(false);
     expect(p!.problems).toEqual([]);
-    const survivalist = p!.blocked.find((b) => b.name === "Survivalist");
-    expect(survivalist?.reason).toBe("Ally cards can't be played by hand yet");
+    const pier = p!.blocked.find((b) => b.name === "Pier 13, Port of Baltimore");
+    expect(pier?.reason).toBe("an equipment card that is a location in play can't be played by hand yet");
     expect(handPreconSource(file, BLOCKED.set, BLOCKED.name)).toBeNull();
   });
 
@@ -65,7 +95,7 @@ describe("the half-built legacy precons", () => {
 });
 
 describe("dealing one", () => {
-  const source = handPreconSource(file, DEALABLE.set, DEALABLE.name)!;
+  const source = handPreconSource(dealableFile, DEALABLE.set, DEALABLE.name)!;
   const config = (kind: "you" | "ai", handPlay: boolean): TableConfig => ({
     seats: [
       { name: "Alice", kind, deck: source },
@@ -79,16 +109,24 @@ describe("dealing one", () => {
 
   it("reads back as the printed deck, every copy, named as the precon is", () => {
     expect(source.kind).toBe("paste");
-    expect(source.name).toBe("Brujah antitribu — Third Edition");
+    expect(source.name).toBe("Anarch Barons — Anarchs");
     const { deck, report } = importDeck(source.kind === "paste" ? source.text : "", "Alice", index);
     expect(report.unknown).toEqual([]);
     expect(deck).not.toBeNull();
-    const cards = handPreconCards(file, DEALABLE.set, DEALABLE.name)!;
+    const cards = handPreconCards(dealableFile, DEALABLE.set, DEALABLE.name)!;
     const want = (crypt: boolean) =>
       cards.filter((c) => (c.card.kind === "crypt") === crypt).reduce((n, c) => n + c.copies, 0);
     expect(deck!.crypt.length).toBe(want(true));
     expect(deck!.library.length).toBe(want(false));
-    expect(report.byHand!.reduce((n, c) => n + c.copies, 0)).toBe(find(DEALABLE.set, DEALABLE.name)!.byHand);
+    // The import's `byHand` is the LIBRARY played by hand; a vampire played
+    // by hand sits in the crypt. Together they are the precon's count.
+    const unbuilt = (crypt: boolean) =>
+      cards
+        .filter((c) => (c.card.kind === "crypt") === crypt && c.card.status !== "playable")
+        .reduce((n, c) => n + c.copies, 0);
+    expect(unbuilt(true)).toBeGreaterThan(0);
+    expect(report.byHand!.reduce((n, c) => n + c.copies, 0)).toBe(unbuilt(false));
+    expect(unbuilt(false) + unbuilt(true)).toBe(findDealable()!.byHand);
   });
 
   it("deals at an Any card table", () => {

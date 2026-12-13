@@ -106,7 +106,7 @@ asserted by `tests/cards/no-partial-cards.test.ts`.
 - **Any new `vtes-` localStorage key** must use that prefix; the backup
   takes keys by prefix (`tests/ui/backup.test.ts`).
 
-**Green baseline: 441 test files, 5861 tests** (0.13.13), with
+**Green baseline: 442 test files, 5892 tests** (0.13.14), with
 `npm run typecheck`, `vite build` and `npm run simulate` all clean. If a
 fresh session sees fewer, something regressed.
 
@@ -130,8 +130,10 @@ fresh session sees fewer, something regressed.
    (Kiss of Lachesis, Grasp the Ghostly, Filchware's Pawn Shop,
    Possession, Daemonic Possession, Blessed Resilience). No §12 design
    waits on owner review.
-2. **Card waves — SEPARATE SESSION.** Bundle C wave 137, then Bundles F,
-   D and E (`docs/precon-bundles-plan.md`). Not built here.
+2. **Card waves — SEPARATE SESSION.** Bundle C wave 138 (Sabbat War, the
+   last Bundle C deck; wave 137 built 0.13.14, `brujah-antitribu-design.md`
+   §9), then Bundles F, D and E (`docs/precon-bundles-plan.md`). Not built
+   here.
 3. **PHASE 9 — PUBLISH.** Groundwork done (`docs/pages-design.md`).
    Deploying is the owner's act.
 4. **AI.** The 2026-09-18 set is resolved (items 0–9 built, playstyles

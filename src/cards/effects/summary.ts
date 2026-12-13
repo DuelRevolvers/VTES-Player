@@ -265,6 +265,7 @@ export const EFFECT_TAGS: Record<EffectPrimitive["kind"], PlayEffectTag | null> 
   corruptFailBlock: "deny",
   endAction: "deny",
   failAction: "deny",
+  actorToTorpor: "deny",
   failBlockAttempt: "deny",
   handStrikesOnly: "deny",
   interposeOnBlocker: "deny",

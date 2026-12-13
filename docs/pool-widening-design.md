@@ -1006,6 +1006,27 @@ than the 1,130 in the table above; the difference is 3 Conviction cards
 a slightly different discipline test. Re-derive it rather than trusting
 either number.
 
+### Bundle C wave 137 — maneuvers, the round's end and the hunt (4 library), 2026-12-13, 0.13.14
+
+`docs/brujah-antitribu-design.md` §9 (built note §9.6), after the owner's
+2026-12-13 answers to §9.5. Alacrity, Survivalist, Pulled Fangs, Mistaken
+Identity. Library 1,012 → 1,016, crypt 323, total 1,335 → 1,339,
+supported 1,165 → 1,169, precon decks 44 → 45. **Third Edition Brujah
+antitribu is at 100% and joins the chooser**; Sabbat War 92% → 96%.
+
+- **New:** a round-scoped maneuver credit (`roundManeuvers`), an ally's
+  lock for it (`allyAbilities.lockForManeuver`), an attach that inflicts
+  damage (`attachInCombat.damageTarget`), `torporIfMustHunt` settled in
+  `settleTurn`, `vulnerableTo.actionsToBurn`, the usable gate
+  `notDuringOrAfterBlock` and the effect `actorToTorpor`.
+- **Rule change (owner):** "cannot hunt" on a card ON the minion bars
+  every hunt action, not only the basic hunt, for Talbot's Chainsaw too.
+- **Mistaken Identity is inert** (no Ventrue antitribu in the pool),
+  admitted as the owner's 2026-12-03 exception and tested on a fixture.
+- **Found:** two latent defects. `vulnerableTo`'s per-minion use check
+  only ever matched `burnCard` (Heartblood of the Clan's uses were never
+  seen), and the end-of-round window ignored `onlyVsVampire`.
+
 ### Wave 134 — entering combat as an action (2 library, 4 crypt), 2026-12-06, 0.12.34
 
 Bundle C's second wave (`docs/brujah-antitribu-design.md` §6, built

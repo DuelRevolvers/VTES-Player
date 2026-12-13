@@ -1008,6 +1008,8 @@ export function huntingRestricted(state: GameState): boolean {
 export function stealHuntTargets(state: GameState, m: MinionState): MinionState[] {
   if (!huntingRestricted(state) || !mustHunt(m)) return [];
   if (!canRepeatAction(state, m, "stealHunt")) return [];
+  // A hunt like any other (Pulled Fangs, Talbot's Chainsaw).
+  if (bearerCannotHunt(m)) return [];
   return state.seats
     .filter((s) => s.id !== m.controller && !s.ousted)
     .flatMap((s) => s.minions)
@@ -1362,8 +1364,19 @@ export function auraBlocksHunt(state: GameState, minion: MinionState): boolean {
   // "The bearer cannot hunt" (Talbot's Chainsaw): a bar on a card ON the
   // minion, which `auraFlag` cannot see — it reads play areas only.
   // docs/equipment-rush-design.md §3
-  if (minion.attached.some((p) => p.statics.cannotHunt === true)) return true;
+  if (bearerCannotHunt(minion)) return true;
   return auraFlag(state, minion, "cannotHunt");
+}
+
+/** "The bearer cannot hunt" (Talbot's Chainsaw), "the attached vampire
+ *  cannot hunt" (Pulled Fangs): a card ON the minion that bars EVERY hunt
+ *  action — the basic one, a hunt action card (Psychophagia), a granted
+ *  hunt (Week of Nightmares' steal) and Restricted Vitae's steal. Week of
+ *  Nightmares' own aura says "do not hunt AS NORMAL" and keeps barring the
+ *  basic hunt alone [LSJ 20090606], which is why the two are separate
+ *  questions. Owner, 2026-12-13 (docs/brujah-antitribu-design.md §9.5 q. 1). */
+export function bearerCannotHunt(minion: MinionState): boolean {
+  return minion.attached.some((p) => p.statics.cannotHunt === true);
 }
 
 /** "Primogen cannot attempt political actions" (Beyond Reproach) — the

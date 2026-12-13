@@ -227,6 +227,13 @@ function fourSeatGame(seed: number): GameState {
     // outcome whose answer is one card at a time from the ash heap.
     "Crusade: Rome",
     "Reinforcements",
+    // Bundle C, wave 137 (§9): a first-round maneuver, an ally's lock for
+    // a maneuver, an end-of-round attachment that turns a hunt into torpor
+    // and is burned by two actions, and a reaction that fails a hunt.
+    "Alacrity",
+    "Survivalist",
+    "Pulled Fangs",
+    "Mistaken Identity",
     // Wave D3 (docs/data-cards-plan.md §7.2): the union-filter master and
     // the chosen-Discipline trifle.
     "Abombwe",

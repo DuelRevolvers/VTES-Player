@@ -444,7 +444,7 @@ describe("the reader, on the real cards", () => {
 
   it("admits the pattern B cards", () => {
     const index2 = indexCatalog(catalogFile as unknown as CatalogFile);
-    for (const n of ["Din of the Damned", "Smoke and Mirrors", "The Guruhi Are the Land", "Hag's Wrinkles", "Ophidian Gaze", "Detect Authority", "Shroud Mastery", "Tainted Spring", "Shroudsight", "Mistaken Identity"]) {
+    for (const n of ["Din of the Damned", "Smoke and Mirrors", "The Guruhi Are the Land", "Hag's Wrinkles", "Ophidian Gaze", "Detect Authority", "Shroud Mastery", "Tainted Spring", "Shroudsight"]) {
       const c = index2.byName.get(n.toLowerCase())!;
       expect(c.status, n).not.toBe("playable");
       expect("def" in handCardDef(c), n).toBe(true);

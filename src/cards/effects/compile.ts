@@ -448,6 +448,12 @@ function rulesHold(
         // docs/hand-play-design.md §9.4 gap 1
         if (!ctx.blockAttempt || ctx.blockAttempt.actionId !== af.actionId) return false;
         break;
+      case "notDuringOrAfterBlock":
+        // [ANK 20260316]: not while a block is being attempted, nor once
+        // one has succeeded (Mistaken Identity).
+        if (ctx.blockAttempt && ctx.blockAttempt.actionId === af.actionId) return false;
+        if (af.blockedBy) return false;
+        break;
       case "onlyIfNoActionsYet": {
         // "Not usable if any NON-MANDATORY actions have been performed this
         // turn" (Uncontrolled Impulse). THIS action is already counted — it has
@@ -3230,6 +3236,7 @@ function compileActionCard(spec: CardSpec): CardHandler {
           if (e.prevent) riders.prevent = e.prevent;
           if (e.strength) riders.strength = e.strength;
           if (e.maneuver) riders.maneuver = e.maneuver;
+          if (e.maneuverFirstRound) riders.maneuverFirstRound = e.maneuverFirstRound;
           if (e.press) riders.press = e.press;
           if (e.handStrikesAggravated) riders.handStrikesAggravated = true;
           if (e.combatAggravated) riders.combatAggravated = true;
@@ -5285,6 +5292,12 @@ function compileCombatCard(spec: CardSpec): CardHandler {
             if (attach.kind === "attachInCombat" && attach.to === "opposing") {
               const foe = findMinion(ctx.state, side === "acting" ? cf.opposing : cf.acting);
               if (!foe) { refuse(ctx, "target", "the opposing minion left play"); continue; }
+              // "Put this card on the opposing VAMPIRE" (Pulled Fangs): an
+              // ally has no place to take it.
+              if (mode.usable?.includes("onlyVsVampire") && foe.kind !== "vampire") {
+                refuse(ctx, "target", "the opposing minion is not a vampire");
+                continue;
+              }
               // "A vampire can have only one Disarm."
               if (foe.attached.some((p) => p.tags.includes(spec.name))) {
                 refuse(ctx, "limit", "already on the opposing minion");
@@ -5815,6 +5828,11 @@ function compileCombatCard(spec: CardSpec): CardHandler {
             // way Rewilding's did: the card has to be ON them first, or
             // `onLeaveReady` fires with nothing attached to see.
             if (bearer && e.torporTarget) ops.sendToTorpor(bearer);
+            // "…this minion inflicts 1 damage on them" (Pulled Fangs), on
+            // the vampire the card is now on.
+            if (bearer && e.damageTarget) {
+              ops.applyDamageOutsideCombat(bearer, e.damageTarget, false, play.minion);
+            }
             break;
           }
           case "trapPress":
@@ -7770,6 +7788,13 @@ function compileModifierOrReaction(spec: CardSpec): CardHandler {
             // `af.target` and this does not touch it.
             ops.failAction();
             break;
+          case "actorToTorpor": {
+            // "…and the acting vampire goes to torpor" (Mistaken Identity),
+            // after the action has failed.
+            const af = ops.action();
+            if (af) ops.sendToTorpor(af.acting);
+            break;
+          }
           case "continueAsUnblocked":
             // "This vampire burns 1 blood to continue the action as if
             // unblocked" (Go-getter superior). The blood is the cost of
@@ -7969,6 +7994,7 @@ function compileModifierOrReaction(spec: CardSpec): CardHandler {
               prevent?: number;
               strength?: number;
               maneuver?: number;
+              maneuverFirstRound?: number;
               press?: number;
               handStrikesAggravated?: boolean;
               combatAggravated?: boolean;
@@ -7977,6 +8003,7 @@ function compileModifierOrReaction(spec: CardSpec): CardHandler {
             if (e.prevent) riders.prevent = e.prevent;
             if (e.strength) riders.strength = e.strength;
             if (e.maneuver) riders.maneuver = e.maneuver;
+            if (e.maneuverFirstRound) riders.maneuverFirstRound = e.maneuverFirstRound;
             if (e.press) riders.press = e.press;
             if (e.handStrikesAggravated) riders.handStrikesAggravated = true;
             if (e.noEquipment) riders.noEquipment = true;
@@ -10099,6 +10126,25 @@ export function vulnerableGrant(
     return extra;
   };
   const political = v?.via === "politicalAction";
+  // The granted action's effect key, which is also what the engine records
+  // as the per-minion use (p. 20). The use check compared against
+  // `burnCard` for every outcome, so it never matched any other — one
+  // derivation for both readers now (docs/brujah-antitribu-design.md §9.3).
+  const effectKey = political
+    ? "referendumBurn"
+    : v?.actionsToBurn !== undefined
+      ? "countTowardBurn"
+      : v?.outcome === "steal"
+        ? "stealCard"
+        : v?.outcome === "shuffleIntoLibrary"
+          ? "shuffleCard"
+          : v?.outcome === "burnCounters"
+            ? "stripCounters"
+            : v?.outcome === "takeCounters"
+              ? "takeCounters"
+              : v?.outcome === "addCounter"
+                ? "addCounterToCard"
+                : "burnCard";
   const eligible = (
     state: GameState,
     m: MinionState,
@@ -10150,7 +10196,7 @@ export function vulnerableGrant(
         if (v.cost?.pool !== undefined && acting.pool < v.cost.pool) continue;
         if (
           entry.grantedActionUses?.some(
-            (u) => u.minion === m.id && u.key === "burnCard",
+            (u) => u.minion === m.id && u.key === effectKey,
           )
         ) {
           continue;
@@ -10189,20 +10235,7 @@ export function vulnerableGrant(
             },
           }
         : {
-            effect: {
-              key:
-                v.outcome === "steal"
-                  ? "stealCard"
-                  : v.outcome === "shuffleIntoLibrary"
-                    ? "shuffleCard"
-                    : v.outcome === "burnCounters"
-                      ? "stripCounters"
-                      : v.outcome === "takeCounters"
-                        ? "takeCounters"
-                        : v.outcome === "addCounter"
-                          ? "addCounterToCard"
-                          : "burnCard",
-            },
+            effect: { key: effectKey },
             // An UNDIRECTED grant passes no `targetPermanent` — that field
             // is what makes an action directed at the card's controller
             // when they are somebody else, and Heartblood of the Clan
@@ -10226,6 +10259,14 @@ export function vulnerableGrant(
       }
       if (af.grantedEffect?.key === "shuffleCard") {
         ops.shuffleIntoLibrary(entry.card.id);
+        return;
+      }
+      if (af.grantedEffect?.key === "countTowardBurn") {
+        // "Any vampire(s) can burn this card with two +1 stealth actions"
+        // (Pulled Fangs): the counter records one of the two; the second
+        // burns the card [ANK 20170202-2].
+        ops.addCounters(entry.card.id, 1);
+        if ((entry.counters ?? 0) >= (v?.actionsToBurn ?? 1)) ops.burnPermanent(entry.card.id);
         return;
       }
       if (af.grantedEffect?.key === "addCounterToCard") {
@@ -18854,6 +18895,36 @@ function addAllyAbilities(spec: CardSpec, handler: CardHandler): void {
       }
     }
 
+    // "He may lock to give a Brujah antitribu you control a maneuver"
+    // (Survivalist). Before range, where Dance of the Dead hands out its
+    // maneuver; the credit is for this round (owner, 2026-12-13). A
+    // combatant barred from maneuvering at all (Target Leg's Discipline
+    // gate included) is offered nothing: an option drawn is a claim the
+    // card can do it. docs/brujah-antitribu-design.md §9.3
+    const lfm = ab.lockForManeuver;
+    if (
+      lfm &&
+      ctx.window === "combat.beforeRange" &&
+      cf &&
+      ctx.seat === owner.seat &&
+      !me.locked &&
+      isReady(me)
+    ) {
+      for (const s of ["acting", "opposing"] as const) {
+        const target = findMinion(ctx.state, s === "acting" ? cf.acting : cf.opposing);
+        if (!target || target.controller !== owner.seat) continue;
+        if (target.kind !== "vampire" || target.clan !== lfm.clan) continue;
+        if (cf.restrict[s].maneuver || (cf.moveDisciplines?.[s] ?? null) !== null) continue;
+        out.push({
+          id: `ability:${spec.name}:${entry.card.id}:maneuver:${target.id}`,
+          kind: "useAbility",
+          label: `${spec.name}: lock to give ${target.name} a maneuver`,
+          source: entry.card.id,
+          params: { do: "lockmaneuver", target: target.id },
+        });
+      }
+    }
+
     // "Burn 1 life to cancel a STRIKE card as it is played by the
     // OPPOSING minion" (§5).
     const cancel = ab.cancelOpposingStrikeCard;
@@ -19050,6 +19121,11 @@ function addAllyAbilities(spec: CardSpec, handler: CardHandler): void {
         }
         return;
       }
+      case "lockmaneuver":
+        // Locks the ALLY (a minion), not its self-attached card entry.
+        ops.emit({ type: "MinionLocked", minion: me });
+        ops.grantRoundManeuverTo(choice.params["target"]!);
+        return;
       case "cancelstrike":
         ops.emit({ type: "BloodBurned", minion: me, amount: ab!.cancelOpposingStrikeCard!.life });
         // "…and its cost is not paid" — the Sudden Reversal wording, which

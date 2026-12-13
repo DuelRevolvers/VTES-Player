@@ -18925,6 +18925,123 @@ export const cardSpecs: CardSpec[] = [
       },
     ],
   },
+  // --- Bundle C wave 137: maneuvers, the round's end and the hunt
+  //     (docs/brujah-antitribu-design.md §9) ---
+  {
+    // "[cel] +1 stealth.
+    //  [CEL] As above, and if this action is blocked, this acting vampire
+    //  gets an optional maneuver during the first round of the resulting
+    //  combat."
+    // The maneuver is a ROUND credit: unspent, it is gone after round 1.
+    krcgId: 100036,
+    name: "Alacrity",
+    cardType: "actionModifier",
+    bloodCost: 2,
+    usable: [],
+    modes: [
+      { level: "basic", discipline: "cel", effects: [{ kind: "modifyStealth", amount: 1 }] },
+      {
+        level: "superior",
+        discipline: "cel",
+        effects: [
+          { kind: "modifyStealth", amount: 1 },
+          { kind: "actorCombatRider", maneuverFirstRound: 1 },
+        ],
+      },
+    ],
+  },
+  {
+    // "Mortal with 1 life. 0 strength, 0 bleed. Survivalist may strike for
+    //  2R damage. He may lock to give a Brujah antitribu you control a
+    //  maneuver."
+    // He can lock the turn he is recruited [ANK 20180517]: recruiting
+    // leaves him unlocked, and nothing else stops a lock ability. The
+    // maneuver is for the round he locks in (owner, 2026-12-13).
+    krcgId: 101910,
+    name: "Survivalist",
+    requiresClan: ["Brujah antitribu"],
+    cardType: "ally",
+    bloodCost: 0,
+    poolCost: 2,
+    ally: { life: 1, strength: 0, bleed: 0, strike: { damage: 2, ranged: true } },
+    permanent: {
+      where: "bearer",
+      statics: {},
+      tags: [],
+      allyAbilities: { lockForManeuver: { clan: "Brujah antitribu" } },
+    },
+    usable: [],
+    modes: [{ level: "basic", discipline: null, effects: [] }],
+  },
+  {
+    // "Only usable at close range at the end of a round during which this
+    //  minion successfully inflicted more damage than the opposing vampire.
+    //  Not usable by a minion being burned or going to torpor.
+    //  Put this card on the opposing vampire; this minion inflicts 1 damage
+    //  on them. The attached vampire cannot hunt; if they must hunt, they
+    //  go to torpor instead. Any vampire(s) can burn this card with two +1
+    //  stealth actions. A vampire can have only one Pulled Fangs."
+    // Disarm's shape. Only the combatants' own damage counts
+    // [TOM 19950304], which is all `damageTakenThisRound` holds. "Cannot
+    // hunt" bars every hunt; the 1 damage has no prevention window; the
+    // burn action is undirected (owner, 2026-12-13).
+    krcgId: 101515,
+    name: "Pulled Fangs",
+    cardType: "combat",
+    bloodCost: 0,
+    permanent: {
+      where: "bearer",
+      statics: {},
+      tags: [],
+      vulnerableTo: { who: { kind: "vampire" }, stealth: 1, undirected: true, actionsToBurn: 2 },
+    },
+    usable: [],
+    modes: [
+      {
+        level: "basic",
+        discipline: null,
+        usable: [
+          "onlyAtCloseRange",
+          "onlyIfInflictedMoreThisRound",
+          "byStillReadyCombatant",
+          "onlyVsVampire",
+        ],
+        effects: [
+          {
+            kind: "attachInCombat",
+            to: "opposing",
+            when: "endOfRound",
+            statics: { cannotHunt: true, torporIfMustHunt: true },
+            damageTarget: 1,
+          },
+        ],
+      },
+    ],
+  },
+  {
+    // "Only usable if a Ventrue antitribu is hunting.
+    //  The action fails and the acting vampire goes to torpor."
+    // Not while a block is being attempted or after one succeeded
+    // [ANK 20260316]; the failed action was not blocked [LSJ 20070219] and
+    // the after-action window still opens [ANK 20221205]. INERT until a
+    // Ventrue antitribu is in the pool: admitted as an owner exception
+    // (docs/brujah-antitribu-design.md §4 q. 2) and tested on a fixture.
+    krcgId: 101227,
+    name: "Mistaken Identity",
+    cardType: "reaction",
+    bloodCost: 1,
+    usable: [],
+    modes: [
+      {
+        level: "basic",
+        discipline: null,
+        usable: ["notDuringOrAfterBlock"],
+        actingIf: { clans: ["Ventrue antitribu"] },
+        actionIf: { kinds: ["hunt"] },
+        effects: [{ kind: "failAction" }, { kind: "actorToTorpor" }],
+      },
+    ],
+  },
   // --- Referendums that become a TABLE RULE
   //     (docs/table-referendums-design.md) ---
   {

@@ -1,5 +1,5 @@
 {
- "fetchedAt": "2026-12-08T05:16:43.524Z",
+ "fetchedAt": "2026-12-13T21:12:41.467Z",
  "pool": [
   "Fifth Edition",
   "Fifth Edition (Anarch)",
@@ -356,6 +356,33 @@
      "Ancient Hearts",
      "Final Nights",
      "Print on Demand"
+    ]
+   },
+   "supported": true
+  },
+  "100036": {
+   "card": {
+    "kind": "library",
+    "id": 100036,
+    "name": "Alacrity",
+    "types": [
+     "Action Modifier"
+    ],
+    "clans": [],
+    "disciplines": [
+     "cel"
+    ],
+    "poolCost": null,
+    "bloodCost": 2,
+    "cardText": "[cel] +1 stealth.\n[CEL] As above, and if this action is blocked, this acting vampire gets an optional maneuver during the first round of the resulting combat.",
+    "burnOption": false,
+    "image": "https://static.krcg.org/card/alacrity.jpg",
+    "sets": [
+     "Ancient Hearts",
+     "Camarilla Edition",
+     "Anarchs",
+     "Legacies of Blood",
+     "Third Edition"
     ]
    },
    "supported": true
@@ -11092,6 +11119,28 @@
    },
    "supported": true
   },
+  "101227": {
+   "card": {
+    "kind": "library",
+    "id": 101227,
+    "name": "Mistaken Identity",
+    "types": [
+     "Reaction"
+    ],
+    "clans": [],
+    "disciplines": [],
+    "poolCost": null,
+    "bloodCost": 1,
+    "cardText": "Only usable if a Ventrue antitribu is hunting.\nThe action fails and the acting vampire goes to torpor.",
+    "burnOption": false,
+    "image": "https://static.krcg.org/card/mistakenidentity.jpg",
+    "sets": [
+     "Sabbat",
+     "Sabbat War"
+    ]
+   },
+   "supported": true
+  },
   "101229": {
    "card": {
     "kind": "library",
@@ -13926,6 +13975,32 @@
     "image": "https://static.krcg.org/card/publictrust.jpg",
     "sets": [
      "New Blood II"
+    ]
+   },
+   "supported": true
+  },
+  "101515": {
+   "card": {
+    "kind": "library",
+    "id": 101515,
+    "name": "Pulled Fangs",
+    "types": [
+     "Combat"
+    ],
+    "clans": [],
+    "disciplines": [],
+    "poolCost": null,
+    "bloodCost": null,
+    "cardText": "Only usable at close range at the end of a round during which this minion successfully inflicted more damage than the opposing vampire. Not usable by a minion being burned or going to torpor.\nPut this card on the opposing vampire; this minion inflicts 1 damage on them. The attached vampire cannot hunt; if they must hunt, they go to torpor instead. Any vampire(s) can burn this card with two +1 stealth actions. A vampire can have only one Pulled Fangs.",
+    "burnOption": false,
+    "image": "https://static.krcg.org/card/pulledfangs.jpg",
+    "sets": [
+     "Jyhad",
+     "Vampire: The Eternal Struggle",
+     "Sabbat War",
+     "Camarilla Edition",
+     "Anarchs",
+     "Thirtieth Anniversary"
     ]
    },
    "supported": true
@@ -17151,6 +17226,31 @@
      "Sabbat",
      "Sabbat War",
      "Camarilla Edition"
+    ]
+   },
+   "supported": true
+  },
+  "101910": {
+   "card": {
+    "kind": "library",
+    "id": 101910,
+    "name": "Survivalist",
+    "types": [
+     "Ally"
+    ],
+    "clans": [
+     "Brujah antitribu"
+    ],
+    "disciplines": [],
+    "poolCost": 2,
+    "bloodCost": null,
+    "cardText": "Mortal with 1 life. 0 strength, 0 bleed.\nSurvivalist may strike for 2R damage. He may lock to give a Brujah antitribu you control a maneuver.",
+    "burnOption": false,
+    "image": "https://static.krcg.org/card/survivalist.jpg",
+    "sets": [
+     "Sabbat",
+     "Sabbat War",
+     "Third Edition"
     ]
    },
    "supported": true
@@ -36776,6 +36876,208 @@
     {
      "id": 201222,
      "copies": 1
+    }
+   ]
+  },
+  {
+   "set": "Third Edition",
+   "name": "Brujah antitribu",
+   "cards": [
+    {
+     "id": 100020,
+     "copies": 3
+    },
+    {
+     "id": 100036,
+     "copies": 2
+    },
+    {
+     "id": 100049,
+     "copies": 1
+    },
+    {
+     "id": 100079,
+     "copies": 1
+    },
+    {
+     "id": 100112,
+     "copies": 1
+    },
+    {
+     "id": 100157,
+     "copies": 5
+    },
+    {
+     "id": 100199,
+     "copies": 2
+    },
+    {
+     "id": 100251,
+     "copies": 3
+    },
+    {
+     "id": 100271,
+     "copies": 1
+    },
+    {
+     "id": 100312,
+     "copies": 1
+    },
+    {
+     "id": 100410,
+     "copies": 1
+    },
+    {
+     "id": 100444,
+     "copies": 1
+    },
+    {
+     "id": 100458,
+     "copies": 1
+    },
+    {
+     "id": 100471,
+     "copies": 1
+    },
+    {
+     "id": 100557,
+     "copies": 1
+    },
+    {
+     "id": 100569,
+     "copies": 1
+    },
+    {
+     "id": 100594,
+     "copies": 1
+    },
+    {
+     "id": 100704,
+     "copies": 1
+    },
+    {
+     "id": 100744,
+     "copies": 5
+    },
+    {
+     "id": 100971,
+     "copies": 2
+    },
+    {
+     "id": 101008,
+     "copies": 3
+    },
+    {
+     "id": 101056,
+     "copies": 6
+    },
+    {
+     "id": 101081,
+     "copies": 2
+    },
+    {
+     "id": 101120,
+     "copies": 1
+    },
+    {
+     "id": 101209,
+     "copies": 1
+    },
+    {
+     "id": 101288,
+     "copies": 3
+    },
+    {
+     "id": 101321,
+     "copies": 2
+    },
+    {
+     "id": 101424,
+     "copies": 1
+    },
+    {
+     "id": 101590,
+     "copies": 1
+    },
+    {
+     "id": 101667,
+     "copies": 1
+    },
+    {
+     "id": 101686,
+     "copies": 2
+    },
+    {
+     "id": 101707,
+     "copies": 1
+    },
+    {
+     "id": 101715,
+     "copies": 1
+    },
+    {
+     "id": 101860,
+     "copies": 1
+    },
+    {
+     "id": 101888,
+     "copies": 3
+    },
+    {
+     "id": 101945,
+     "copies": 2
+    },
+    {
+     "id": 101993,
+     "copies": 2
+    },
+    {
+     "id": 102002,
+     "copies": 1
+    },
+    {
+     "id": 102061,
+     "copies": 5
+    },
+    {
+     "id": 102101,
+     "copies": 1
+    },
+    {
+     "id": 102131,
+     "copies": 2
+    },
+    {
+     "id": 200046,
+     "copies": 1
+    },
+    {
+     "id": 200138,
+     "copies": 2
+    },
+    {
+     "id": 200458,
+     "copies": 2
+    },
+    {
+     "id": 200584,
+     "copies": 2
+    },
+    {
+     "id": 200909,
+     "copies": 1
+    },
+    {
+     "id": 201278,
+     "copies": 1
+    },
+    {
+     "id": 201300,
+     "copies": 1
+    },
+    {
+     "id": 201417,
+     "copies": 2
     }
    ]
   },

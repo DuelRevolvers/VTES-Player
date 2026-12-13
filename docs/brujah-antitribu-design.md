@@ -921,3 +921,168 @@ All six cards, 24 scenario tests in
   other blood move uses.
 - **The Starter Kit is at 100%** and joins the chooser as a bruiser, with
   its own play-style line in `src/ui/deckimport.ts`.
+
+## 9. Wave 137 — design (maneuvers, the round's end and the hunt)
+
+Four cards. After this wave Third Edition is at 100% (§2).
+
+### 9.1 The cards (printed text from `data/vtes-raw.json`)
+
+| Card | Id | Text |
+| --- | --- | --- |
+| Alacrity | 100036 | Action modifier, 2 blood. [cel] +1 stealth. [CEL] As above, and if this action is blocked, this acting vampire gets an optional maneuver during the first round of the resulting combat. |
+| Survivalist | 101910 | Ally, Brujah antitribu, 2 pool. Mortal with 1 life. 0 strength, 0 bleed. Survivalist may strike for 2R damage. He may lock to give a Brujah antitribu you control a maneuver. Ruling: he can lock the turn he's recruited [ANK 20180517]. |
+| Pulled Fangs | 101515 | Combat. Only usable at close range at the end of a round during which this minion successfully inflicted more damage than the opposing vampire. Not usable by a minion being burned or going to torpor. Put this card on the opposing vampire; this minion inflicts 1 damage on them. The attached vampire cannot hunt; if they must hunt, they go to torpor instead. Any vampire(s) can burn this card with two +1 stealth actions. A vampire can have only one Pulled Fangs. |
+| Mistaken Identity | 101227 | Reaction, 1 blood. Only usable if a Ventrue antitribu is hunting. The action fails and the acting vampire goes to torpor. |
+
+Rulings that shape the build: Pulled Fangs counts only the damage the two
+minions inflicted, not retainers' or environmental damage [TOM 19950304];
+it is played after presses, and also when the round ended early
+[RTR 20030519]; two actions in total burn it, by any vampires
+[ANK 20170202-2]; a round that ended before range was set counts as close
+range [LSJ 20100709]. Mistaken Identity can't be used while a block is
+being attempted or after one succeeded [ANK 20260316]; the failed action
+was not blocked [LSJ 20070219], and the after-action window still opens
+[ANK 20221205].
+
+### 9.2 What already exists
+
+- **Alacrity's stealth** is `modifyStealth`, and "if this action is
+  blocked" is `actorCombatRider`, applied as the block becomes combat.
+- **Survivalist's body** is the plain ally: 1 life, a 2R strike. The
+  ally-ability block (`allyAbilities`) and the `combat.beforeRange` window
+  are where Dance of the Dead already gives a combatant a maneuver.
+- **Pulled Fangs** is Disarm's shape: `attachInCombat` to the opposing
+  vampire at `endOfRound`, with `onlyAtCloseRange`,
+  `onlyIfInflictedMoreThisRound` (read off `damageTakenThisRound`, which
+  counts only damage that landed on a combatant, so retainers' damage is
+  already out) and `byStillReadyCombatant`. "Only one per vampire" is the
+  tag check Disarm uses. `cannotHunt` on an attached card exists (Talbot's
+  Chainsaw). The burn action is `vulnerableTo`.
+- **Mistaken Identity** is a reaction with `actingIf: { clans: ["Ventrue
+  antitribu"] }`, `actionIf: { kinds: ["hunt"] }` and `failAction`. A hunt
+  action card (Psychophagia) and a granted hunt are hunts there too.
+
+### 9.3 What is new
+
+1. **A round-scoped maneuver credit, `roundManeuvers`.** The combat frame
+   has a combat-long credit (`maneuverCredits`) and a close-only round
+   credit (`closeManeuvers`). Alacrity's is "during the first round", and
+   p. 29 says a maneuver a card gives is used in the round it's given. So
+   a third bucket: unrestricted, cleared at the round boundary beside
+   `closeManeuvers`. It's spent after a legal close-only credit and before
+   a combat-long one, the use-it-or-lose-it order.
+   `actorCombatRider.maneuverFirstRound` fills it at combat start.
+2. **`allyAbilities.lockForManeuver: { clan }`, for Survivalist.** Offered
+   in `combat.beforeRange` while he's unlocked and a vampire of the clan
+   that you control is in the combat, and not where that combatant can't
+   maneuver. Locking him puts 1 credit in `roundManeuvers` for that
+   combatant (question 3).
+3. **Pulled Fangs' damage.** A new `attachInCombat.damageTarget: 1`: after
+   the card is on the vampire, the playing minion inflicts 1 damage on
+   them (question 2).
+4. **"If they must hunt, they go to torpor instead":** a new static,
+   `torporIfMustHunt`. It's checked in `settleTurn`, the point the turn
+   frame surfaces in the minion phase (the phase's start, and after each
+   action): any vampire of the turn's Methuselah that can act and owes a
+   hunt (`mustHunt`) goes to torpor. It isn't a decision, so it isn't an
+   option.
+5. **"Cannot hunt" bars every hunt** (question 1). Today
+   `auraBlocksHunt` bars only the basic hunt. A new question,
+   `bearerCannotHunt`, also bars hunt action cards (Psychophagia), granted
+   hunts (Week of Nightmares' steal) and Restricted Vitae's steal for a
+   minion carrying a `cannotHunt` card. Week of Nightmares' aura ("do not
+   hunt as normal") keeps barring only the basic hunt [LSJ 20090606].
+6. **`vulnerableTo.actionsToBurn: 2`.** Each successful action adds a
+   counter; the second burns the card. The action is undirected (the text
+   prints no Ⓓ), +1 stealth, open to any vampire, the bearer included
+   (question 4). The per-minion use check also starts reading the right
+   key: it compared against `burnCard` for every outcome, so it never
+   matched Heartblood of the Clan's `addCounterToCard` (a latent defect).
+7. **Mistaken Identity's timing gate, `notDuringOrAfterBlock`**: no block
+   attempt underway on this action and none has succeeded. And a new
+   effect, `actorToTorpor`, run after `failAction`.
+8. **`onlyVsVampire` is read in the end-of-round window**, where it wasn't:
+   Pulled Fangs goes on the opposing VAMPIRE, so it isn't offered against
+   an ally.
+
+### 9.4 Tests (scenario, per card)
+
+- **Alacrity:** basic gives +1 stealth and no maneuver when blocked;
+  superior gives a maneuver in round 1; the credit is gone in round 2; an
+  unblocked superior play grants nothing.
+- **Survivalist:** lock in before-range gives a Brujah antitribu combatant
+  you control a maneuver; not offered for a non-Brujah-antitribu
+  combatant, another Methuselah's, or while he's locked; works the turn
+  he's recruited.
+- **Pulled Fangs:** after a round at close range where the player
+  inflicted more: attached, 1 damage, the vampire can't hunt (no basic
+  hunt, no hunt card); with 0 blood in their minion phase they go to
+  torpor; not offered at long range, on equal damage, against an ally, on
+  a vampire already carrying one, or by a minion going to torpor; two
+  actions burn it, one doesn't.
+- **Mistaken Identity** (fixture Ventrue antitribu): a hunt fails and the
+  actor goes to torpor, and the after-action window opens; not offered
+  for another clan's hunt, a Ventrue antitribu's bleed, during a block
+  attempt, or after a successful block.
+
+### 9.5 Questions for the owner
+
+1. **"Cannot hunt": every hunt, or only the basic hunt?** I recommend
+   every hunt action (a hunt card, a granted hunt), and reading Talbot's
+   Chainsaw's "the bearer cannot hunt" the same way, since it's the same
+   flag and the same words. Week of Nightmares stays basic-only: it says
+   "do not hunt as normal" and [LSJ 20090606] keeps other hunts.
+2. **Pulled Fangs' 1 damage: can it be prevented?** The end of a round has
+   no damage-resolution step (p. 30 puts prevention in step 5). I
+   recommend it lands like other damage that isn't a strike (owner,
+   hand-play §12.10 answer 2): no prevention window, then mended or sent
+   to torpor as usual.
+3. **Survivalist's maneuver: this round, or the rest of the combat?** I
+   recommend this round: he locks before range and the maneuver is used
+   in that round's range step, the same p. 29 rule as a combat card's
+   maneuver. The other reading keeps an unused one for later rounds.
+4. **Pulled Fangs' burn action: undirected?** The text prints no Ⓓ, so I
+   recommend undirected (prey and predator may block, as for a hunt). The
+   other reading treats it as directed at the card's controller, as most
+   "burn this card" actions are.
+
+**Owner, 2026-12-13: all four as recommended.**
+
+### 9.6 Built (0.13.14)
+
+All four cards, 30 scenario tests in
+`tests/cards/brujah-antitribu-maneuvers.test.ts`. **Third Edition Brujah
+antitribu is at 100%** and joins the chooser with its own play-style line
+in `src/ui/deckimport.ts`; Sabbat War is at 96%, waiting on wave 138.
+
+- **`roundManeuvers`** is the third maneuver bucket, cleared at the round
+  boundary and spent between the close-only and the combat-long credits.
+  Alacrity fills it through `actorCombatRider.maneuverFirstRound`, and
+  Survivalist through `grantRoundManeuverTo`. It is OPTIONAL on the combat
+  frame and read as zero when missing: the full suite caught two tests
+  that build a combat frame by hand, and a game saved mid-combat before
+  0.13.14 has the same shape.
+- **The deck joins the AI config too:** `config/deck-playstyles.json`
+  gives Third Edition Brujah antitribu "bruiser", as the Starter Kit has.
+- **"Cannot hunt" is one question, `bearerCannotHunt`**, asked by the basic
+  hunt (through `auraBlocksHunt`), by both branches of the minion phase
+  for hunt action cards and granted hunts (`huntBarredByCard`), and by
+  Restricted Vitae's steal. Talbot's Chainsaw changed with it (owner,
+  question 1).
+- **Pulled Fangs' torpor is a settle step**, not an option: `settleTurn`
+  sends a vampire of the turn's Methuselah that can act, owes a hunt and
+  carries `torporIfMustHunt` to torpor whenever the turn frame surfaces in
+  the minion phase.
+- **Found:** `vulnerableTo`'s per-minion use check compared against
+  `burnCard` for every outcome, so it never matched Heartblood of the
+  Clan's `addCounterToCard` uses. One `effectKey` now feeds the option
+  check and the announcement.
+- **Found:** the end-of-round window never read `onlyVsVampire`, which
+  until now only the before-range window asked.
+- **Hand-play tests moved:** `tests/ui/handprecons.test.ts` lost its only
+  real dealable deck (this one). Its positive control is now a built
+  fixture (Anarch Barons with its two refused cards swapped out), and the
+  fixture exposed that the import report counts hand-played LIBRARY cards
+  only, while the precon count includes hand-played vampires. The test
+  now checks each kind against its own total.
