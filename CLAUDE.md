@@ -131,7 +131,9 @@ fresh session sees fewer, something regressed.
    Possession, Daemonic Possession, Blessed Resilience). No §12 design
    waits on owner review.
 2. **Card waves — SEPARATE SESSION.** Bundle C wave 137, then Bundles F,
-   D and E (`docs/precon-bundles-plan.md`). Not built here.
+   D and E (`docs/precon-bundles-plan.md`). Not built here. **Bundle F's
+   plan, `docs/malkavian-design.md`, waits on owner review** (0.13.14):
+   its first wave opens Malkavian antitribu 2–4 and Malkavian 4–5 (§5).
 3. **PHASE 9 — PUBLISH.** Groundwork done (`docs/pages-design.md`).
    Deploying is the owner's act.
 4. **AI.** The 2026-09-18 set is resolved (items 0–9 built, playstyles

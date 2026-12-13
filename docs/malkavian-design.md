@@ -1,0 +1,319 @@
+# Bundle F — Malkavian and Malkavian antitribu
+
+Status: **FOR OWNER REVIEW** (2026-12-13, written at 0.13.14). No code yet.
+§5 holds the questions. Nothing here opens a clan until the owner answers
+§5 question 1.
+
+## 0. The decks and what is left
+
+Bundle F is five legacy precons (`docs/precon-bundles-plan.md` §2). The
+data-card waves D1 and D2 (`docs/data-cards-plan.md` §6) already built
+Dementation, Eyes of Chaos and Confusion, so **62 distinct cards are
+left**: 31 vampires and 31 library cards.
+
+| # | Deck | Set | Now | Copies left |
+| --- | --- | --- | ---: | ---: |
+| K | Starter Kit Malkavian antitribu | Third Edition | 75% | 12 |
+| T | Malkavian antitribu | Third Edition | 67% | 29 |
+| F | Malkavian | First Blood | 65% | 19 |
+| B | Malkavian antitribu | Black Hand | 56% | 39 |
+| P | Malkavian | Keepers of Tradition | 56% | 39 |
+
+"Now" counts crypt and library copies together, so it is a little off the
+library-only figures in `docs/card-status-by-set.md`.
+
+Re-derive with the scan in `precon-bundles-plan.md` §5, filtered to these
+five decks. Card text is from `data/vtes-raw.json`.
+
+### 0.1 Why the bundle has to start with the opening
+
+**Only one vampire in the pool has Dementation:** Johannes Castelein
+(Ventrue, G4). V5's Malkavians have Auspex, Dominate and Obfuscate. So a
+Dementation card built before the opening is whole but playable by one
+vampire. Three library cards go further and need a **Malkavian
+antitribu** (Escaped Mental Patient, Enchanted Marionette, Malkavian
+Game). With no Malkavian antitribu in the pool, those three are inert,
+and the 2026-11-29 ruling keeps a new inert card out.
+
+That is why `data-cards-plan.md` §4 says every later bundle **opens with
+a data wave**: open the clan, admit the vampires that print no ability,
+and build the vampires whose ability is already a built sentence.
+
+### 0.2 The clan opening
+
+Two entries in `config/crypt-groups.json`, one clan each (the 2026-11-08
+"one clan at a time" ruling):
+
+- **Malkavian antitribu groups 2–4.** Decks K, T and B use groups 2–4.
+- **Malkavian groups 4–5.** Decks F and P use groups 4–5. Malkavian is
+  already a pool clan through V5, so this entry only adds legacy
+  vampires.
+
+The builder's `widenedCrypt` gate admits only **whole** vampires, so the
+opening admits exactly the ones that print no ability:
+
+- **Malkavian antitribu (12):** Apache Jones, Artemis, Beauregard
+  Krueller, Bloodfeud, Boy Toy, Claven, Dolphin Black, Jackie, Korah,
+  Stavros, Uncle George, Yorik.
+- **Malkavian (5):** Antoine the Lost, Arthur Denholm, Cassandra Langely,
+  Florentina Lengauer, Morel.
+
+**Crypt goes up by 17**, 12 of them in these decks. Every discipline they
+carry (ani, aus, cel, dem, dom, for, obf, pre) is already in
+`DISCIPLINES`. One vocabulary entry is needed: **`"Malkavian antitribu"`
+in `CLANS`** (`src/engine/state.ts`), as Bundles B and C added theirs.
+
+The other 47 vampires in those groups print an ability (counting
+advanced Hannibal separately). The gate keeps them out until a wave
+builds them. This bundle builds 23 of them: the 9 in wave F1 and the 14
+in waves F2 to F10.
+
+### 0.3 Inert checks (CLAUDE.md, "whole and still inert")
+
+Checked against the tree at 0.13.13:
+
+- **Harold Zettler:** "Giovanni get +1 bleed against you" can't fire,
+  because no Giovanni is in the pool. His "+1 stealth" works, so he is
+  live. Both clauses get built, as Hektor's were in Bundle C.
+- **Aleister Crowley:** "Frenzy cards cannot be played on Aleister." The
+  pool has frenzy cards (Deep Song, Drawing Out the Beast, Rötschreck,
+  Terror Frenzy and others). Live.
+- **Gem Ghastly:** "play cards requiring a Ventrue as if she were a
+  Ventrue". The pool has Ventrue cards, and `playsAsClan` already exists
+  (hand play, `hand-play-design.md` §9.7). Live.
+- **The Call:** needs a younger vampire with Dementation in your
+  uncontrolled region. Live once the opening admits the Dementation
+  vampires; close to inert before it.
+- **Blooding, Dominion, Circumspect Revelation, The Colonel, Roger
+  Farnsworth:** these read Black Hand. The `blackHand` tag exists, and
+  Mosfair and Selena carry it. Live.
+- **Escaped Mental Patient, Enchanted Marionette, Malkavian Game:** need
+  a Malkavian antitribu. **Live only after the opening.**
+- **Game of Malkav:** needs a Malkavian. V5 has them. Live.
+
+## 1. The cards by mechanic
+
+Decks are shown as `deck×copies`, using the letters in §0. The "Needs"
+column is the printed text in short. Each wave's own design section
+quotes the full text and the rulings before it is built.
+
+### Wave F1 — the opening and the data vampires (9 vampires, plus the 17 free)
+
+Every ability below is a sentence the engine already has: a flat
+statics spec (`flatCrypt`), a title, or the `blackHand` tag (Mosfair's
+shape). This is a wave with no new engine code, so it may hold up to 10
+cards (owner, 2026-12-03).
+
+| Card | Clan | Decks | Needs |
+| --- | --- | --- | --- |
+| Kite (G2) | Malk. antitribu, bishop | B×1 | +1 intercept. |
+| Persephone Tar-Anis (G4) | Malk. antitribu | T×2 K×1 | +1 bleed. |
+| Rodolfo (G3) | Malk. antitribu, bishop | T×1 | +1 bleed. |
+| The Colonel (G3) | Malk. antitribu | B×1 | Black Hand. |
+| Roger Farnsworth (G3) | Malk. antitribu | B×1 | Black Hand. |
+| Muriel Foucade (G2) | Malk. antitribu | — | +1 strength. |
+| Quira, The Bitch Queen (G2) | Malk. antitribu | — | +1 bleed. |
+| Bloody Mary (G5) | Malkavian, primogen | — | +1 bleed. |
+| Lazarus James (G4) | Malkavian | — | +1 bleed. |
+
+The last four aren't in these decks. They're built here because a data
+wave builds every data vampire the opening reaches (`data-cards-plan.md`
+§2), and they cost a line each.
+
+### Wave F2 — bleed and stealth (8)
+
+Expected to need no new engine code. "Bleed any Methuselah" was built
+for hand play (`hand-play-design.md` gap 3), and `poolGainOnBleedSuccess`
+exists. If any card turns out to need a new sentence, the wave splits.
+
+| Card | Type | Decks | Needs |
+| --- | --- | --- | --- |
+| Kindred Spirits | Action [dem] | B×5 T×5 K×3 P×6 F×8 | Ⓓ Bleed any Methuselah; gain 1 pool if successful. [DEM] +1 bleed. |
+| Deny | Action modifier / combat [dem] | B×1 T×1 P×2 | [dem] combat: press. [DEM] action modifier: +1 stealth. |
+| Into Thin Air | Action modifier [obf] | P×6 | Don't replace until your unlock phase. +1 stealth (+2 at OBF); once, burn 1 blood to give an ally or younger vampire −1 intercept. Not with Lost in Crowds on the same action. |
+| Enchanted Marionette | Equipment | T×1 | Unique. Malkavian antitribu only. +1 bleed, and +1 stealth during bleeds. |
+| Harold Zettler (G4) | Vampire | T×1 K×1 | +1 stealth. Giovanni get +1 bleed against you. |
+| Aristotle de Laurent (G3) | Vampire | B×1 | +1 stealth. While ready, each Methuselah gets +1 hand size. |
+| Bela (G5) | Vampire | F×1 | −1 stealth. Can't perform political actions. |
+| Tryphosa (G4) | Vampire, prince | P×2 | While ready, any Malkavian's bleeds cost 1 more blood and get +1 stealth. |
+
+### Wave F3 — the block attempt: failed, taxed, or ending the action (4)
+
+| Card | Type | Decks | Needs |
+| --- | --- | --- | --- |
+| Voice of Madness | Reaction [dem] | T×1 P×2 | After blocking an ally or younger vampire, before block resolution: lock and end the action. [DEM] the actor also burns 1 blood or life. |
+| Shattered Mirror | Reaction [dem] | P×2 | The same trigger against a bleed at you: put it on the actor (−1 bleed), lock and end the action ([DEM] don't lock). The bearer may burn it as an action that costs 1 blood. |
+| Circumspect Revelation | Action modifier | B×1 | Black Hand. When a Sabbat vampire attempts to block, the attempt fails and it can't try again this action. |
+| Dominion | Master | B×2 | On a Black Hand vampire: blocking it costs 1 blood. One per vampire. |
+
+### Wave F4 — intercept and unlocking to block (4)
+
+| Card | Type | Decks | Needs |
+| --- | --- | --- | --- |
+| Babble | Reaction [dem] | B×1 | [dem] give another ready minion +1 intercept. [DEM] not by a blocking minion: lock to unlock another ready minion. |
+| Random Patterns | Reaction / action modifier [aus][dem] | B×1 | Reaction: +1 intercept. Action modifier (superior): a minion attempting to block gets −1 intercept. |
+| General Perfidio Díos (G3) | Vampire, bishop | B×1 T×1 | May burn 1 blood to unlock and attempt to block an action directed at a location you control. |
+| Communal Haven: Temple | Master (location) | B×1 | Your Sabbat vampires get +1 intercept blocking actions aimed at your Sabbat vampires. One per Methuselah. |
+
+### Wave F5 — torpor (3)
+
+| Card | Type | Decks | Needs |
+| --- | --- | --- | --- |
+| Coma | Combat [dem] | B×3 F×1 | Strike: send the opposing vampire to torpor. [DEM] and it doesn't unlock as normal next unlock phase. |
+| Sleep of Reason | Action [dem] | P×2 | Ⓓ Send a younger vampire with 0 or 1 blood to torpor. [DEM] any age. |
+| Cardinal Sin: Insubordination | Reaction | B×1 | A titled Sabbat vampire, after combat with a ready non-titled Sabbat vampire: that vampire goes to torpor. Usable while locked. |
+
+### Wave F6 — moving blood and minions (6)
+
+| Card | Type | Decks | Needs |
+| --- | --- | --- | --- |
+| Hannibal (G2) | Vampire, cardinal | B×1 | Ⓓ steal up to 2 blood from a Sabbat vampire. |
+| Apolonia Czarnecki (G5) | Vampire | F×1 | Ⓓ steal 1 blood from a younger vampire. |
+| Virgil (G2) | Vampire, bishop | B×1 | Ⓓ steal a retainer. +1 stealth action: steal all the life from a retainer on him. |
+| The Call | Action [aus][dem] | T×1 | +1 stealth. Add 2 (3) blood to a younger Dementation vampire in your uncontrolled region. |
+| Blooding | Action | B×2 | +1 stealth, a Sabbat vampire. Put it on the actor, add 1 blood; the actor is Black Hand. One per vampire. |
+| Memory's Fading Glimpse | Action [obf] | B×1 | Ⓓ Move a minion from your prey's uncontrolled region to the bottom of their crypt; its blood goes to their pool ([OBF] 1 of it to the actor). |
+
+### Wave F7 — cards that tick (5)
+
+| Card | Type | Decks | Needs |
+| --- | --- | --- | --- |
+| The Haunting | Action [dem] | B×3 | Ⓓ Put it on a minion: it burns 1 blood or life each unlock phase. Any minion may burn it as an action. One per minion. [DEM] +1 stealth. |
+| Cooler | Equipment | P×3 | 4 blood counters. Each unlock phase, if the bearer is ready, move 1 to it. Burned when empty. |
+| Palatial Estate | Equipment (location) | T×1 K×1 | Unique. Not equipment while in play. The bearer gains 1 blood each master phase. |
+| Catacombs | Equipment (location) | T×1 | Unique. Not equipment while in play. Rescuing from torpor: +1 stealth, 1 less blood. |
+| Learjet | Equipment (vehicle) | P×2 | When you replace a card this minion played as the actor, you may draw 1 more (discard afterward). One vehicle per minion. |
+
+Palatial Estate and Catacombs share Pier 13's "location that is
+equipment in hand" shape, which Bundle C's wave 138 builds. If that is
+merged by then, they reuse it.
+
+### Wave F8 — locations, masters and votes (5)
+
+| Card | Type | Decks | Needs |
+| --- | --- | --- | --- |
+| High Museum of Art, Atlanta | Master (unique location) | P×1 | Gain 4 pool on gaining control; burn 4 on losing it (including burned or contested). Any vampire may steal it as a Ⓓ action. |
+| Bleeding the Vine | Master | P×1 | Unique. Lock it or burn 1 pool each unlock phase. Lock to cancel another Methuselah's non-out-of-turn master as played; no cost is paid, and they get another master phase action. |
+| Vox Senis | Master | T×1 | Unique. In play: each Methuselah gets +1 vote in each referendum. Or play it out of turn from hand for 3 votes. |
+| Osric Vladislav (G5) | Vampire | F×1 | May burn a location you control for +1 stealth on the current action. |
+| Lutz von Hohenzollern (G4) | Vampire, Inner Circle | P×2 | +2 bleed. While ready, your prey burns 1 pool after a political action's referendum passes. |
+
+### Wave F9 — combat (4), after Bundle C wave 137 is merged
+
+| Card | Type | Decks | Needs |
+| --- | --- | --- | --- |
+| Mind Tricks | Action modifier [dem] | T×2 K×2 F×3 | +1 stealth. [DEM] if blocked, 1 optional maneuver or press in the resulting combat. |
+| Blessing of Chaos | Action [dem] | T×1 | +1 stealth. On this vampire: opposing vampires can't play dem/chi/dom/pre cards in combat with it, and while it blocks the actor can't play action modifiers needing them. [DEM] no actions needing them may target it. |
+| Escaped Mental Patient | Ally | B×2 T×1 K×1 | Mortal, 1 life. Hand strike +1 aggravated, then burned at end of combat once it resolved. Ⓓ enter combat with a minion. |
+| White Lily (G4) | Vampire | T×1 | Black Hand. Once each combat, before range, equip a weapon from hand (requirements and cost apply). |
+
+**This wave depends on Bundle C.** Mind Tricks needs "a maneuver granted
+when blocked", which Bundle C's wave 137 builds for Alacrity. That
+branch is being built now and isn't in this tree.
+
+### Wave F10 — the odd ones out (3)
+
+| Card | Type | Decks | Needs |
+| --- | --- | --- | --- |
+| Gem Ghastly (G5) | Vampire, primogen | F×1 | She and you play Ventrue-requiring cards as if she were Ventrue. `playsAsClan` exists. |
+| Aleister Crowley (G5) | Vampire | P×2 | Frenzy cards can't be played on him. |
+| Imogen (G2) | Vampire, archbishop | B×1 | +1 stealth Ⓓ: swap a random card in your prey's or predator's hand for a library card from their ash heap. |
+
+### Wave F11 — secret choices and changing seats (3): new kernel work
+
+| Card | Type | Decks | Needs |
+| --- | --- | --- | --- |
+| Malkavian Game | Master | B×2 T×1 | Rock-paper-scissors with another Methuselah; the winner steals 2 pool. Each tie replays for 1 more. |
+| Game of Malkav | Master | F×1 | Every other Methuselah secretly picks 1–5, you pick 1–6, revealed at once. Each gains what they picked, unless another picked exactly 1 less, in which case they burn it. |
+| Dramatic Upheaval | Political action | B×1 | Choose another Methuselah. If it passes, you switch places with them. |
+
+The engine has neither piece:
+
+- **A secret, simultaneous choice.** The engine asks one seat at a time.
+  A secret choice can still be sequential if each answer is hidden from
+  the other seats' `playerView` until all are in. That is a new
+  hidden-information rule in `redactFor` and `wire.ts`, and the AI needs
+  a policy for it.
+- **Swapping two seats.** Predator and prey come from seat order, so a
+  swap changes who bleeds whom for the rest of the game. Nothing moves
+  seats today.
+
+Both are kernel changes, so they get their own design section for owner
+review before code (§5 question 3).
+
+### Not in a wave
+
+The 12 vampires that print no ability enter with the opening (§0.2).
+
+## 2. Order
+
+Smallest deck first, then the cards in the most decks.
+
+1. **F1**, with the opening. K 75% → 83%, T 67% → 78%, F 65% → 69%, B
+   56% → 64%, P 56% → 63%.
+2. **F2.** Kindred Spirits is in all five decks (27 copies). After F2:
+   K 92%, T 87%, F 85%, P 81%, B 72%.
+3. **F7**, for Palatial Estate (K and T).
+4. **F3, F4, F5, F6, F8, F10.**
+5. **F9** once Bundle C wave 137 is merged. It finishes the Starter Kit
+   (Mind Tricks, Escaped Mental Patient).
+6. **F11** last, after its kernel design is approved.
+
+## 3. Engine work this bundle needs
+
+Expected new pieces, each checked against the tree before its wave is
+designed in detail. Likely bases already in the tree: `flatCrypt`,
+`condCrypt`, `rushCrypt`, `blackHand`, `poolGainOnBleedSuccess`, the hand
+play "bleed any Methuselah", `noUnlock`, `playsAsClan`, the
+"before block resolution" reactions, `stealBlood`, the existing "does not
+count as equipment" location shape in `cards.ts`, and the referendum payout hook from Armin
+Brenner (wave 136).
+
+- **F1:** `"Malkavian antitribu"` in `CLANS`. Nothing else expected.
+- **F2:** a hand size bonus for every Methuselah while a vampire is
+  ready; a vampire barred from political actions; a cost and stealth
+  static on a clan's bleeds; a −1 intercept given by burning blood.
+- **F3:** a block attempt that fails and can't be retried; a blood cost
+  to attempt a block.
+- **F4:** an ability that unlocks to block, filtered by what the action
+  targets; unlocking another minion as a reaction.
+- **F5:** a strike that sends to torpor; an action that sends to torpor
+  by blood and age; a reaction after combat.
+- **F6:** blood stolen by age or sect; a retainer stolen; blood added to
+  an uncontrolled vampire; an uncontrolled minion moved to the crypt.
+- **F7:** an attached card that burns blood or life each unlock phase and
+  can be burned as an action; equipment with counters; extra draws on
+  replace.
+- **F8:** pool gained and lost with control of a location; a master
+  cancelled as played; an extra vote for every Methuselah.
+- **F9:** the wave 137 "maneuver when blocked", plus a press; discipline
+  lockouts in combat and against actions; a weapon equipped before range.
+- **F10:** a card type barred from targeting a vampire; a random hand
+  card swapped for an ash heap card.
+- **F11:** see §1 wave F11.
+
+## 4. What this bundle doesn't do
+
+- **It opens no other clan.** Tzimisce (Drusilla Euphemia, Luc, Theron
+  and others print Vicissitude) and Giovanni stay closed.
+- **The other 24 ability vampires in the opened groups** (Alicia Barrows,
+  The Ankou, Louhi, Petaniqua, Unmada and more) stay out until a later
+  wave builds them. They're in no bundle deck.
+
+## 5. Questions for the owner
+
+1. **Open Malkavian antitribu 2–4 and Malkavian 4–5 with wave F1?**
+   It admits 17 vampires that print no ability, adds
+   `"Malkavian antitribu"` to `CLANS`, and makes three library cards
+   buildable (§0.3). Recommended: yes, both, as Bundles B and C did.
+   The alternative is antitribu first, then Malkavian before wave F2,
+   since decks F and P need it.
+2. **The wave split and order in §1–§2:** approve or reorder.
+3. **Wave F11 (Malkavian Game, Game of Malkav, Dramatic Upheaval)** needs
+   two kernel changes: a secret simultaneous choice, and swapping two
+   seats. Recommended: build them (the 2026-09-12 rule is to build what
+   the engine lacks), with their own design section for review first.
+   Without F11, decks B, T and F stop short of 100%.
+4. **The AI in the secret choices.** Recommended: a seeded random pick
+   for rock-paper-scissors, and a simple expected-value pick for Game of
+   Malkav. Both are policy, not rules, and can be refined later.
