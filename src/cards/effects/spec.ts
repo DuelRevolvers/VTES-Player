@@ -1083,6 +1083,11 @@ export type EffectPrimitive =
   /** "…and the ACTING VAMPIRE GOES TO TORPOR" (Mistaken Identity) — after
    *  `failAction` on the same mode. docs/brujah-antitribu-design.md §9.3 */
   | { kind: "actorToTorpor" }
+  /** "…and the acting minion burns 1 blood or life" (Voice of Madness
+   *  superior). Before `endAction` on the same mode, while the action
+   *  frame still names the actor. An ally burns life, which the engine
+   *  keeps in the same counter (p. 22). docs/malkavian-design.md §8 */
+  | { kind: "actorBurnsBloodOrLife"; amount: number }
   /** "This vampire burns N blood to CONTINUE THE ACTION AS IF UNBLOCKED"
    *  (Go-getter superior). Only meaningful in `action.afterResolution` on
    *  a blocked action; the engine runs the action's success effects — and
@@ -3238,6 +3243,10 @@ export interface CardSpec {
        *  it, a vampire in torpor is a legal target (owner ruling
        *  2026-12-02; docs/tremere-antitribu-design.md §6.7). */
       readyOnly?: boolean;
+      /** "Put this card on a BLACK HAND vampire" (Dominion) — the
+       *  `blackHand` tag on an attached entry, the trait `notBlackHand`
+       *  reads. docs/malkavian-design.md §8 */
+      blackHand?: boolean;
     };
     /** "A vampire can have only one archetype" — at most one card
      *  carrying this key may sit on a given minion. */

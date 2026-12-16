@@ -6937,9 +6937,15 @@ function compileModifierOrReaction(spec: CardSpec): CardHandler {
         // "A vampire can have only one Fever Pitch" — the attach half of
         // an after-resolution modifier obeys the same exclusivity a
         // permanent does (docs/after-resolution-design.md §5).
+        // "A minion can have only one Shattered Mirror": a card that puts
+        // itself on the ACTING minion asks the actor, not the player.
         const exKey = spec.permanent?.exclusiveKey;
-        if (exKey !== undefined && m.attached.some((p) => p.tags.includes(exKey))) {
-          refuse(ctx, "limit", "only one per vampire");
+        const onActor = spec.modes.some((md) =>
+          md.effects.some((e) => e.kind === "afterResolutionAttach" && e.onActor === true),
+        );
+        const exBearer = onActor ? findMinion(ctx.state, af.acting) : m;
+        if (exKey !== undefined && exBearer?.attached.some((p) => p.tags.includes(exKey))) {
+          refuse(ctx, "limit", onActor ? "the acting minion already has one" : "only one per vampire");
           continue;
         }
         if (
@@ -7108,6 +7114,32 @@ function compileModifierOrReaction(spec: CardSpec): CardHandler {
           ) {
             refuse(ctx, "actor", "the blocking minion");
             continue;
+          }
+          // Martinelli's Ring on a blocker's reaction (Voice of Madness,
+          // Shattered Mirror). "The bearer cannot use [dem] cards on
+          // themselves" [LSJ 20080212]: a mode that locks THIS blocking
+          // vampire is not offered to a bearer. And a card that lands on
+          // the bearer is not offered at all (owner, 2026-11-25, the
+          // modifier reading): one that goes on, or burns blood from, a
+          // bearing ACTOR. A mode aimed only at someone else stands.
+          // docs/malkavian-design.md §8.3
+          {
+            const req = specRequirement(spec);
+            const locksSelf =
+              ctx.blockAttempt?.blocker === m.id &&
+              mode.effects.some((e) => e.kind === "endAction" && e.lockBlocker === true);
+            if (locksSelf && bearerBarsCard(m, req)) {
+              refuse(ctx, "barred", "Martinelli's Ring");
+              continue;
+            }
+            const landsOnActor = mode.effects.some(
+              (e) => (e.kind === "afterResolutionAttach" && e.onActor === true) || e.kind === "actorBurnsBloodOrLife",
+            );
+            const bearingActor = landsOnActor ? findMinion(ctx.state, af.acting) : null;
+            if (bearingActor && bearerBarsCard(bearingActor, req)) {
+              refuse(ctx, "barred", "Martinelli's Ring");
+              continue;
+            }
           }
           // "Not usable by a vampire with more than 0 intercept"
           // (Legwork). Per-minion, so it lives here rather than in
@@ -7820,6 +7852,17 @@ function compileModifierOrReaction(spec: CardSpec): CardHandler {
             if (af) ops.sendToTorpor(af.acting);
             break;
           }
+          case "actorBurnsBloodOrLife": {
+            // "…and the acting minion burns 1 blood or life" (Voice of
+            // Madness superior). Listed before `endAction`, so the frame
+            // still names the actor; an actor with nothing left burns
+            // nothing.
+            const af = ops.action();
+            const actor = af ? findMinion(ops.state, af.acting) : null;
+            const n = actor ? Math.min(e.amount, actor.blood) : 0;
+            if (actor && n > 0) ops.emit({ type: "BloodBurned", minion: actor.id, amount: n });
+            break;
+          }
           case "continueAsUnblocked":
             // "This vampire burns 1 blood to continue the action as if
             // unblocked" (Go-getter superior). The blood is the cost of
@@ -8113,6 +8156,9 @@ export function attachTargets(
       // Visage) — a printed crypt trait, like the two filters above it.
       if (a.path !== undefined && m.path !== a.path) continue;
       if (a.minCapacity !== undefined && capacityOf(m) < a.minCapacity) continue;
+      // "…on a Black Hand vampire" (Dominion): the trait is an attached
+      // `blackHand` tag, the same one `notBlackHand` reads.
+      if (a.blackHand && !m.attached.some((p) => p.tags.includes("blackHand"))) continue;
       // "…on a Laibon OR on a vampire with Protean" (Abombwe): one match
       // among the alternatives is enough.
       if (

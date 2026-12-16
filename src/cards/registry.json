@@ -1,5 +1,5 @@
 {
- "fetchedAt": "2026-12-16T00:52:06.999Z",
+ "fetchedAt": "2026-12-16T01:06:51.163Z",
  "pool": [
   "Fifth Edition",
   "Fifth Edition (Anarch)",
@@ -3301,6 +3301,27 @@
    },
    "supported": true
   },
+  "100350": {
+   "card": {
+    "kind": "library",
+    "id": 100350,
+    "name": "Circumspect Revelation",
+    "types": [
+     "Action Modifier"
+    ],
+    "clans": [],
+    "disciplines": [],
+    "poolCost": null,
+    "bloodCost": null,
+    "cardText": "Requires a Black Hand vampire. Only usable when a Sabbat vampire attempts to block.\nThe block attempt fails, and that Sabbat vampire cannot attempt to block this action again.",
+    "burnOption": false,
+    "image": "https://static.krcg.org/card/circumspectrevelation.jpg",
+    "sets": [
+     "Black Hand"
+    ]
+   },
+   "supported": true
+  },
   "100354": {
    "card": {
     "kind": "library",
@@ -5372,6 +5393,27 @@
     "image": "https://static.krcg.org/card/dominatekine.jpg",
     "sets": [
      "New Blood"
+    ]
+   },
+   "supported": true
+  },
+  "100574": {
+   "card": {
+    "kind": "library",
+    "id": 100574,
+    "name": "Dominion",
+    "types": [
+     "Master"
+    ],
+    "clans": [],
+    "disciplines": [],
+    "poolCost": null,
+    "bloodCost": null,
+    "cardText": "Master.\nPut this card on a Black Hand vampire. Vampires must burn 1 blood to attempt to block this Black Hand vampire. A vampire can have only one Dominion.",
+    "burnOption": false,
+    "image": "https://static.krcg.org/card/dominion.jpg",
+    "sets": [
+     "Black Hand"
     ]
    },
    "supported": true
@@ -16167,6 +16209,31 @@
    },
    "supported": true
   },
+  "101758": {
+   "card": {
+    "kind": "library",
+    "id": 101758,
+    "name": "Shattered Mirror",
+    "types": [
+     "Reaction"
+    ],
+    "clans": [],
+    "disciplines": [
+     "dem"
+    ],
+    "poolCost": null,
+    "bloodCost": null,
+    "cardText": "Only usable if this vampire blocks an ally or younger vampire bleeding you, before block resolution.\n[dem] Put this card on the acting minion, lock this vampire, and end the action. The attached minion gets -1 bleed. The attached vampire can burn this card as an action that costs 1 blood. A minion can have only one Shattered Mirror.\n[DEM] As above, but do not lock this vampire.",
+    "burnOption": false,
+    "image": "https://static.krcg.org/card/shatteredmirror.jpg",
+    "sets": [
+     "Third Edition",
+     "Keepers of Tradition",
+     "Print on Demand"
+    ]
+   },
+   "supported": true
+  },
   "101760": {
    "card": {
     "kind": "library",
@@ -19841,6 +19908,33 @@
     "image": "https://static.krcg.org/card/visitfromthecapuchin.jpg",
     "sets": [
      "Fifth Edition"
+    ]
+   },
+   "supported": true
+  },
+  "102129": {
+   "card": {
+    "kind": "library",
+    "id": 102129,
+    "name": "Voice of Madness",
+    "types": [
+     "Reaction"
+    ],
+    "clans": [],
+    "disciplines": [
+     "dem"
+    ],
+    "poolCost": null,
+    "bloodCost": 1,
+    "cardText": "Only usable if this vampire blocks an ally or younger vampire, before block resolution.\n[dem] Lock this vampire and end the action.\n[DEM] As above, and the acting minion burns 1 blood or life.",
+    "burnOption": false,
+    "image": "https://static.krcg.org/card/voiceofmadness.jpg",
+    "sets": [
+     "Sabbat War",
+     "Camarilla Edition",
+     "Third Edition",
+     "Keepers of Tradition",
+     "Print on Demand"
     ]
    },
    "supported": true

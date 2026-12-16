@@ -106,7 +106,7 @@ asserted by `tests/cards/no-partial-cards.test.ts`.
 - **Any new `vtes-` localStorage key** must use that prefix; the backup
   takes keys by prefix (`tests/ui/backup.test.ts`).
 
-**Green baseline: 447 test files, 5984 tests** (0.13.20), with
+**Green baseline: 448 test files, 6011 tests** (0.13.21), with
 `npm run typecheck`, `vite build` and `npm run simulate` all clean. If a
 fresh session sees fewer, something regressed.
 
@@ -136,7 +136,9 @@ fresh session sees fewer, something regressed.
    here. **Bundle F (`docs/malkavian-design.md`) is approved** (§5.1,
    2026-12-13); F1 opened Malkavian antitribu 2–4 and Malkavian 4–5, and
    F2 is built (§6), merged with wave 137 at 0.13.18. F7 is built (F7a
-   0.13.19, F7b Learjet 0.13.20, §7). Next is F3. F11's kernel work needs its own design
+   0.13.19, F7b Learjet 0.13.20, §7), and F3 (0.13.21, §8). **§8.2's two
+   questions (Archon and allies, the Ring's reading) wait for the
+   owner.** Next is F4. F11's kernel work needs its own design
    section and owner review first.
 3. **PHASE 9 — PUBLISH.** Groundwork done (`docs/pages-design.md`).
    Deploying is the owner's act.

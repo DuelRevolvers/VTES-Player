@@ -1600,6 +1600,13 @@ function fourSeatGame(seed: number): GameState {
     // Bundle F, wave F7b: a vehicle that asks for an extra card at every
     // draw to replace a card its bearer played as an acting minion.
     "Learjet",
+    // Bundle F, wave F3: the block attempt — two blocker reactions that
+    // end the action, a modifier that fails a Sabbat block, and a master
+    // block toll on a Black Hand vampire.
+    "Voice of Madness",
+    "Shattered Mirror",
+    "Circumspect Revelation",
+    "Dominion",
   ];
   const seats = ["A", "B", "C", "D"].map((id, i) => {
     const cards: CardInstance[] = [];

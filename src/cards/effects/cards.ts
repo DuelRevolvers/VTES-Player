@@ -21441,6 +21441,136 @@ export const cardSpecs: CardSpec[] = [
     usable: [],
     modes: [{ level: "basic", discipline: null, effects: [] }],
   },
+  // --- Bundle F wave F3: the block attempt, failed, taxed or ended ---
+  // docs/malkavian-design.md §8
+  {
+    // "Only usable if this vampire blocks an ally or younger vampire,
+    //  before block resolution.
+    //  [dem] Lock this vampire and end the action.
+    //  [DEM] As above, and the acting minion burns 1 blood or life."
+    //
+    // The blocker plays it while its attempt is open, the window Change of
+    // Target and Obedience use (docs/end-action-design.md §3). "Younger"
+    // is capacity, against this vampire. The attempt is cancelled, so the
+    // blocker is locked by the card's own words, not for blocking.
+    krcgId: 102129,
+    name: "Voice of Madness",
+    cardType: "reaction",
+    bloodCost: 1,
+    requiresVampire: true,
+    usable: ["aboutToEnterCombat", "byBlockingMinion"],
+    modes: [
+      {
+        level: "basic",
+        discipline: "dem",
+        opposingIf: { allyOrYounger: true },
+        effects: [{ kind: "endAction", lockBlocker: true }],
+      },
+      {
+        level: "superior",
+        discipline: "dem",
+        opposingIf: { allyOrYounger: true },
+        effects: [
+          { kind: "actorBurnsBloodOrLife", amount: 1 },
+          { kind: "endAction", lockBlocker: true },
+        ],
+      },
+    ],
+  },
+  {
+    // "Only usable if this vampire blocks an ally or younger vampire
+    //  bleeding you, before block resolution.
+    //  [dem] Put this card on the acting minion, lock this vampire, and end
+    //  the action. The attached minion gets -1 bleed. The attached vampire
+    //  can burn this card as an action that costs 1 blood. A minion can
+    //  have only one Shattered Mirror.
+    //  [DEM] As above, but do not lock this vampire."
+    //
+    // "The action ends unsuccessfully immediately, no other action modifier
+    // or reaction can be played afterwards" [RTR 20180719] [ANK 20200207]:
+    // `endAction`. The burn is the bearer's own, and only a VAMPIRE's; it
+    // has no Ⓓ, so it is undirected. Played by the Methuselah who controls
+    // it, on another Methuselah's minion (p. 16).
+    krcgId: 101758,
+    name: "Shattered Mirror",
+    cardType: "reaction",
+    bloodCost: 0,
+    requiresVampire: true,
+    permanent: {
+      where: "bearer",
+      statics: {},
+      tags: ["Shattered Mirror"],
+      exclusiveKey: "Shattered Mirror",
+      vulnerableTo: { who: { kind: "vampire", bearerOnly: true }, cost: { blood: 1 }, undirected: true },
+    },
+    usable: ["aboutToEnterCombat", "byBlockingMinion", "onlyDuringBleed", "actionDirectedAtYou"],
+    modes: [
+      {
+        level: "basic",
+        discipline: "dem",
+        opposingIf: { allyOrYounger: true },
+        effects: [
+          { kind: "afterResolutionAttach", onActor: true, tags: [], statics: { bleed: -1 } },
+          { kind: "endAction", lockBlocker: true },
+        ],
+      },
+      {
+        level: "superior",
+        discipline: "dem",
+        opposingIf: { allyOrYounger: true },
+        effects: [
+          { kind: "afterResolutionAttach", onActor: true, tags: [], statics: { bleed: -1 } },
+          { kind: "endAction" },
+        ],
+      },
+    ],
+  },
+  {
+    // "Requires a Black Hand vampire. Only usable when a Sabbat vampire
+    //  attempts to block. The block attempt fails, and that Sabbat vampire
+    //  cannot attempt to block this action again."
+    //
+    // Black Hand is the attached `blackHand` tag. The blocker is asked
+    // through `blockerIf`, so an ally or a non-Sabbat vampire's attempt
+    // offers nothing.
+    krcgId: 100350,
+    name: "Circumspect Revelation",
+    cardType: "actionModifier",
+    bloodCost: 0,
+    requiresAttachedTag: ["blackHand"],
+    usable: [],
+    modes: [
+      {
+        level: "basic",
+        discipline: null,
+        blockerIf: { vampire: true, sects: ["sabbat"] },
+        effects: [{ kind: "failBlockAttempt" }],
+      },
+    ],
+  },
+  {
+    // "Master. Put this card on a Black Hand vampire. Vampires must burn 1
+    //  blood to attempt to block this Black Hand vampire. A vampire can
+    //  have only one Dominion."
+    //
+    // Archon's `blockToll`, filtered to VAMPIRES: an ally blocks for free
+    // rather than being barred. Any Methuselah's Black Hand vampire, in
+    // torpor too (p. 44, "Target").
+    krcgId: 100574,
+    name: "Dominion",
+    cardType: "master",
+    bloodCost: 0,
+    poolCost: 0,
+    permanent: {
+      where: "bearer",
+      statics: { blockToll: { amount: 1, payWith: "blood", kinds: ["vampire"] } },
+      tags: ["Dominion"],
+      exclusiveKey: "Dominion",
+      attach: { scope: "any", kind: "vampire", blackHand: true },
+    },
+    usable: [],
+    modes: [{ level: "basic", discipline: null, effects: [] }],
+  },
   // --- Bundle F wave F7a: cards that tick ---
   // docs/malkavian-design.md §7
   {

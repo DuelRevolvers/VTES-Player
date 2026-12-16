@@ -539,8 +539,10 @@ describe("Martinelli's Ring", () => {
       "Kindred Spirits", // aimed at another Methuselah: allowed, tested above (wave F2a)
       "Malkavian Rider Clause", // a reaction on a referendum: no minion target
       "Muddled Vampire Hunter", // rush gate, tested above
+      "Shattered Mirror", // blocker and actor sides, malkavian-block-wave.test.ts (wave F3)
       "The Haunting", // put on a minion: the bearer is never a target, tested above (wave F7a)
       "Truth of a Thousand Lies", // both levels, tested above (wave D2)
+      "Voice of Madness", // blocker and actor sides, malkavian-block-wave.test.ts (wave F3)
       "Walk through Arcadia", // Malkavian antitribu: no such vampire in the pool
     ]);
   });

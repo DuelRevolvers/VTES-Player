@@ -460,7 +460,7 @@ describe("the reader, on the real cards", () => {
   };
 
   it("admits the pattern A cards", () => {
-    for (const n of ["Truth in Ink", "Mole's Tunneling", "The Kiss of Ra", "Mental Maze", "Phantom Speaker", "Circumspect Revelation"]) {
+    for (const n of ["Truth in Ink", "Mole's Tunneling", "The Kiss of Ra", "Mental Maze", "Phantom Speaker"]) {
       expect(read(n).name).toBe(n);
     }
   });

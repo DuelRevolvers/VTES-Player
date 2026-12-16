@@ -1006,6 +1006,28 @@ than the 1,130 in the table above; the difference is 3 Conviction cards
 a slightly different discipline test. Re-derive it rather than trusting
 either number.
 
+### Bundle F wave F3 — the block attempt (4 library), 2026-12-15, 0.13.21
+
+`docs/malkavian-design.md` §8. Built: Voice of Madness, Shattered
+Mirror, Circumspect Revelation, Dominion. Library 1,025 → 1,029, crypt
+353, total 1,378 → 1,382, supported 1,191 → 1,195. Precons: Malkavian
+antitribu (Black Hand) 75% → 79%, (Third Edition) 89% → 90%; Malkavian
+(Keepers of Tradition) 87% → 91%; Starter Kit 94% and First Blood 85%
+unchanged.
+
+- **New (no kernel logic):** the spec effect `actorBurnsBloodOrLife`;
+  `attach.blackHand` on a master's target; `kinds` on the persistent
+  `blockToll` (a type field: `blockTollFor` already read it off the
+  spread entry); and the "only one" gate on a reaction that puts itself
+  on the ACTING minion now asks the actor, not the player. Martinelli's
+  Ring gates the two blocker reactions per mode (§8.3).
+- **What it found:** Archon's toll ("VAMPIRES attempting to block … burn
+  1 blood") bars allies from blocking, and a test pins that reading,
+  while Stiff Contempt's identical clause and now Dominion's leave allies
+  free. Left as built; an open question for the owner (§8.2). Three
+  older tests pinned these cards as unbuilt or unread (the Ring's list,
+  two hand-play reader lists) and were updated.
+
 ### Bundle F wave F7b — Learjet (1 library), 2026-12-15, 0.13.20
 
 `docs/malkavian-design.md` §7.2, approved by the owner 2026-12-15.

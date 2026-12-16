@@ -499,3 +499,70 @@ reversed if the owner rules otherwise.
   raises `replaceBonusDiscard`, which is mandatory and offers the whole
   hand, then draws one extra card. The discard is not replaced.
 - **Tests:** `tests/cards/learjet.test.ts`.
+
+## 8. Wave F3 — the block attempt (built 0.13.21)
+
+All four cards fit shapes the engine has. Nothing in the kernel's logic
+changed, so no design review was needed first. Tests:
+`tests/cards/malkavian-block-wave.test.ts`.
+
+### 8.1 How each card is built
+
+- **Voice of Madness.** A reaction by the blocking vampire
+  (`byBlockingMinion`), against an ally or a younger vampire
+  (`opposingIf: { allyOrYounger }`, capacity against the blocker). It's
+  played while the block attempt is open, the window Change of Target
+  and Obedience use (`end-action-design.md` §3). `endAction` with
+  `lockBlocker`: the attempt is cancelled, so the blocker is locked by
+  the card's words, not for blocking. Superior adds the new effect
+  `actorBurnsBloodOrLife` before `endAction`, while the action frame
+  still names the actor. An ally burns life; one at its last life is
+  burned.
+- **Shattered Mirror.** The same gates, plus `onlyDuringBleed` and
+  `actionDirectedAtYou` for "bleeding you". `afterResolutionAttach`
+  with `onActor` puts it on the actor at −1 bleed, still controlled by
+  the player (p. 16), then `endAction` (basic locks the blocker,
+  superior doesn't). "The action ends unsuccessfully immediately, no
+  other action modifier or reaction can be played afterwards"
+  [RTR 20180719] [ANK 20200207]. The burn is `vulnerableTo` with
+  `bearerOnly`, `kind: "vampire"`, 1 blood and `undirected` (no Ⓓ). "A
+  minion can have only one": the reaction enumerator's `exclusiveKey`
+  gate now asks the acting minion when the card puts itself there.
+- **Circumspect Revelation.** "Requires a Black Hand vampire" is
+  `requiresAttachedTag: ["blackHand"]`, the tag a Black Hand crypt entry
+  carries. `blockerIf: { vampire, sects: ["sabbat"] }` and
+  `failBlockAttempt`, Elder Impersonation's shape.
+- **Dominion.** A master with `attach: { scope: "any", kind: "vampire",
+  blackHand: true }` (new filter, one reader) and Archon's `blockToll`
+  with `kinds: ["vampire"]`. An ally attempts for free. In torpor too
+  (p. 44, "Target"). `exclusiveKey: "Dominion"`.
+
+### 8.2 Open questions for the owner
+
+1. **Archon and allies.** Archon prints "Vampires attempting to block
+   the attached vampire burn 1 blood." As built, an ally can't attempt
+   to block Archon's bearer at all: a blood toll is one an ally can't
+   pay (p. 22), and `tests/cards/opposing-statics.test.ts` pins that.
+   Stiff Contempt's identical "Vampires must burn 1 blood to attempt to
+   block", and now Dominion's, leave allies free to block. Should Archon
+   match them? Left as built until the owner rules.
+2. **Martinelli's Ring and the two reactions.** Built as §8.3 reads it.
+   Is that the reading you want?
+
+### 8.3 Martinelli's Ring
+
+The Ring: "The bearer cannot have or be the target of cards requiring
+… Dementation [dem] … (any of these are burned)." The rulings on record:
+"the bearer cannot use [ser] or [dem] cards on themselves"
+[LSJ 20080212], a card the bearer plays on someone else stands (§0
+item 5), and an action modifier that lands on a bearing actor isn't
+offered (owner, 2026-11-25). Read the same way for these reactions, in
+the reaction enumerator:
+
+| Who wears the Ring | Voice of Madness | Shattered Mirror |
+| --- | --- | --- |
+| The blocker | Not offered: it locks the bearer | Basic not offered (locks the bearer); superior stands (it goes on the actor) |
+| The actor | Basic stands (it touches only the blocker); superior not offered (it burns the bearer's blood) | Not offered: it goes on the bearer |
+
+Without the gate, a Mirror put on a bearer would only be burned by the
+Ring's sweep, after the action had already ended.

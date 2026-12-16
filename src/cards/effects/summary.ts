@@ -267,6 +267,7 @@ export const EFFECT_TAGS: Record<EffectPrimitive["kind"], PlayEffectTag | null> 
   endAction: "deny",
   failAction: "deny",
   actorToTorpor: "deny",
+  actorBurnsBloodOrLife: "deny",
   failBlockAttempt: "deny",
   handStrikesOnly: "deny",
   interposeOnBlocker: "deny",

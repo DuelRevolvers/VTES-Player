@@ -323,7 +323,6 @@ describe("the reader deals a reaction that stays in play the same way", () => {
     ["Aversion", /^a reaction put on the acting minion, another Methuselah's, .*"Put this card on the acting minion\."/],
     ["Darksight", /^a reaction put on the acting minion, another Methuselah's, .*"As above, and if this vampire blocks, put this card on the acting minion\."/],
     ["Extortion", /^a reaction put on the acting minion, another Methuselah's/],
-    ["Shattered Mirror", /^a reaction put on the acting minion, another Methuselah's, .*"Put this card on the acting minion, lock this vampire, and end the action\."/],
     ["Sins of the Cauchemar", /^a reaction put on the acting minion, another Methuselah's, .*"Put this card on the acting vampire\."/],
     ["Undying Thirst", /^a reaction put on the acting minion, another Methuselah's/],
     ["Cardinal Sin: Failure of Mission", /^a reaction put on the acting minion, another Methuselah's, .*"Put this card on that vampire\."/],

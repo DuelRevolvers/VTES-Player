@@ -1479,6 +1479,12 @@ export interface PermanentStatics {
      *  a blocker the card's controller has corrupted.
      *  docs/crypt-wave-5.md §3 */
     yourCorruption?: boolean;
+    /** "VAMPIRES must burn 1 blood to attempt to block this Black Hand
+     *  vampire" (Dominion) — the same kind filter as
+     *  `ActionFrame.blockCosts`, which `blockTollFor` already reads off
+     *  the spread entry: an ally blocks for free instead of being barred.
+     *  docs/malkavian-design.md §8 */
+    kinds?: MinionKind[];
   };
   /** "\<Clan\> get +N strength in combat with \<this vampire\>" (Kevin
    *  Jackson) — a bonus the BEARER hands to whoever is fighting them, the
