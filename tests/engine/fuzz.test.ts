@@ -1597,6 +1597,9 @@ function fourSeatGame(seed: number): GameState {
     "Cooler",
     "Palatial Estate",
     "Catacombs",
+    // Bundle F, wave F7b: a vehicle that asks for an extra card at every
+    // draw to replace a card its bearer played as an acting minion.
+    "Learjet",
   ];
   const seats = ["A", "B", "C", "D"].map((id, i) => {
     const cards: CardInstance[] = [];

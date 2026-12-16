@@ -594,7 +594,7 @@ export type DelayedDrawCondition =
 /** Where a card's own "do not replace until …" clause held its draw — one
  *  case per branch of `scheduleReplacement`, so a cancel can take exactly
  *  that hold back. docs/out-of-turn-cancels-design.md §5 */
-export type HeldReplacement =
+export type HeldReplacement = (
   | { kind: "afterResolve" }
   | { kind: "afterCombat" }
   | { kind: "turn" }
@@ -607,7 +607,19 @@ export type HeldReplacement =
    *  Baseball Bat): held on the card play until the card announces its
    *  action, then moved onto that action's `drawAfter`.
    *  docs/equip-unlocks-design.md §3 */
-  | { kind: "ownAction" };
+  | { kind: "ownAction" }
+) & {
+  /** The minion that played the card AS AN ACTING MINION, carried to the
+   *  moment the replacement is drawn (Learjet). docs/malkavian-design.md §7.2 */
+  by?: MinionId;
+};
+
+/** One delayed replacement draw owed to `seat` for a card `by` played as
+ *  an acting minion (Learjet). docs/malkavian-design.md §7.2 */
+export interface ReplaceBy {
+  seat: SeatId;
+  by: MinionId;
+}
 
 export interface PlayCostMod {
   amount: number;
@@ -872,6 +884,11 @@ export interface PermanentStatics {
    *  and to the bearer whether ready or in torpor: the card names no state.
    *  docs/malkavian-design.md §7 */
   masterPhaseBearerBlood?: number;
+  /** "Each time you draw to replace a card this minion played as an acting
+   *  minion, you may draw an additional card (discard afterward)"
+   *  (Learjet). Read by the engine at every draw to replace, at the moment
+   *  of the draw [PIB 20110718]. docs/malkavian-design.md §7.2 */
+  replaceBonusDraw?: boolean;
   /** "This ally can play NON-ACTION cards requiring basic \<D\> as a
    *  vampire" (Spectral Servitor) — p. 11's play-as-a-vampire rule with
    *  the action half withheld. `playsAsVampire` puts the Disciplines on
@@ -1998,6 +2015,13 @@ export interface SeatState {
   lastTurnEnded?: number;
   /** Cards awaiting "do not replace until your next unlock phase". */
   delayedDraws: number;
+  /** The minions that played some of the `delayedDraws` cards as acting
+   *  minions — never longer than the count. Read only by Learjet, which is
+   *  asked when the card is DRAWN [PIB 20110718].
+   *  docs/malkavian-design.md §7.2 */
+  delayedDrawsBy?: MinionId[];
+  /** The same for `delayedDrawsDiscard`. */
+  delayedDrawsDiscardBy?: MinionId[];
   /** "Do not replace until your next DISCARD phase" (Mirror Walk) —
    *  flushed as that phase opens, before the discard-down check, which
    *  reproduces p. 49's "a hand size of 6 until your discard phase"
@@ -2829,6 +2853,9 @@ export interface TurnFrame {
    *  until after the current turn", Sonar). Drained at the turn's end beside
    *  the hand-size expiry. docs/conditional-reactions-design.md §3 */
   drawAfterTurn?: SeatId[];
+  /** Which of `drawAfterTurn`'s draws were for a card an acting minion
+   *  played (Learjet). docs/malkavian-design.md §7.2 */
+  drawAfterTurnBy?: ReplaceBy[];
   /** Minions owed an unlock once THIS turn is over ("unlock this vampire at
    *  the end of the turn", Zephyr basic) — so they stay locked for the rest of
    *  the turn and cannot act or block again.
@@ -3208,6 +3235,9 @@ export interface ActionFrame {
   huntSucceeded?: boolean;
   /** Seats whose card replacement waits "until after this action". */
   drawAfter: SeatId[];
+  /** Which of `drawAfter`'s draws were for a card an acting minion played
+   *  (Learjet). docs/malkavian-design.md §7.2 */
+  drawAfterBy?: ReplaceBy[];
   /** "Reaction cards cost +1 blood or life" (Consign to Oblivion), "the
    *  next reaction card costs +1" (Unleashing the Bestial Soul superior)
    *  — play-cost modifiers scoped to this action.
@@ -4505,6 +4535,9 @@ export interface CombatFrame {
    * docs/basic-combat-design.md §2
    */
   drawAfterCombat?: SeatId[];
+  /** Which of `drawAfterCombat`'s draws were for a card an acting minion
+   *  played (Learjet). docs/malkavian-design.md §7.2 */
+  drawAfterCombatBy?: ReplaceBy[];
   /** "…inflict N unpreventable environmental damage on the acting vampire
    *  AFTER THE COMBAT ENDS" (FBI Special Affairs Division). Queued on the
    *  frame and drained at the engine's one `CombatEnded` site — the
@@ -5790,14 +5823,14 @@ export interface GameState {
    *  phase and not an action, so it cannot be counted on a seat the way
    *  `delayedDraws` is. Keyed by the card that is holding it up.
    *  docs/gehenna-events-design.md §3 */
-  drawWhenLeavesPlay?: Array<{ seat: SeatId; cardId: CardInstanceId }>;
+  drawWhenLeavesPlay?: Array<{ seat: SeatId; cardId: CardInstanceId; by?: MinionId }>;
   /** *"Do not replace until a vampire commits diablerie / moves from torpor
    *  to the ready region / until your prey is ousted"* — a replacement draw
    *  waiting on a CONDITION rather than a phase. Released at the one event
    *  that answers it, and *"is not replaced until the condition is met,
    *  even if [the card] is burned"* [LSJ 20080805] — so it is held on the
    *  game, not on the card. docs/gehenna-taxes-design.md §1 */
-  drawWhenCondition?: Array<{ seat: SeatId; until: DelayedDrawCondition }>;
+  drawWhenCondition?: Array<{ seat: SeatId; until: DelayedDrawCondition; by?: MinionId }>;
   /** Replaying (seq, option) pairs through the same engine version and RNG
    *  seed reproduces the game exactly (§7). */
   commandLog: CommandLogEntry[];

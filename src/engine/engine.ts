@@ -106,6 +106,7 @@ import type {
   CardInstance,
   DelayedDrawCondition,
   HeldReplacement,
+  ReplaceBy,
   CardInstanceId,
   CardPlayFrame,
   AfterCombatRider,
@@ -427,6 +428,11 @@ export class VtesEngine implements EngineOps {
   private resolvingPlay: CardPlayFrame | null = null;
   private deferChoices = false;
   private deferredChoices: Array<Parameters<VtesEngine["raiseChoice"]>[0]> = [];
+  /** Learjet offers made while a card is being PLAYED: raised only once the
+   *  card's own play frame is pushed, so they sit above it and are asked
+   *  straight after the replacement draw. Raised beneath it they would
+   *  wait for the whole action to end. docs/malkavian-design.md §7.2 */
+  private replaceBonusHold: ReplaceBy[] | null = null;
 
   // -- frame helpers --------------------------------------------------------
 
@@ -2940,8 +2946,14 @@ export class VtesEngine implements EngineOps {
         // the moment an unlock effect reads the hand.
         // docs/table-rule-events-design.md §1
         const seat = getSeat(this.state, tf.seat);
-        for (let i = 0; i < seat.delayedDraws; i++) this.drawToReplace(seat.id);
+        // `delayedDrawsBy` is never longer than the count: each entry rode
+        // in beside one increment and a cancel takes both (Learjet).
+        const unlockBy = seat.delayedDrawsBy ?? [];
+        for (let i = 0; i < seat.delayedDraws; i++) {
+          this.drawToReplace(seat.id, "replace", unlockBy[i]);
+        }
         seat.delayedDraws = 0;
+        seat.delayedDrawsBy = [];
         // "…take control of a ready Malkavian … UNTIL YOUR NEXT UNLOCK PHASE"
         // (Malkavian Dementia). BEFORE the unlock sweep, so the minion goes
         // home locked and unlocks in its own controller's phase rather than
@@ -3312,7 +3324,11 @@ export class VtesEngine implements EngineOps {
     // `delayedDrawsDiscard` waits for and would be a whole round later).
     // docs/conditional-reactions-design.md §3
     for (const seatId of tf.drawAfterTurn ?? []) this.drawUpToHandSize(seatId);
+    // A draw-up, not one card per hold, so Learjet is asked once per held
+    // card after the hand is back to size (docs/malkavian-design.md §7.2).
+    for (const r of tf.drawAfterTurnBy ?? []) this.offerReplaceBonus(r.seat, r.by);
     tf.drawAfterTurn = [];
+    tf.drawAfterTurnBy = [];
     // "Unlock this vampire AT THE END OF THE TURN" (Zephyr basic). A total
     // read: the vampire can have been burned since the card was played.
     // docs/reading-the-outcome-design.md §4
@@ -3662,8 +3678,11 @@ export class VtesEngine implements EngineOps {
             // engine's ONE CombatEnded site, which is what makes this
             // safe: combat ends four different ways and a deferral
             // flushed at three of them is a card that never comes back.
-            for (const s of cf.drawAfterCombat ?? []) this.drawToReplace(s);
+            for (const s of cf.drawAfterCombat ?? []) {
+              this.drawToReplace(s, "replace", this.takeReplaceBy(cf.drawAfterCombatBy, s));
+            }
             cf.drawAfterCombat = [];
+            cf.drawAfterCombatBy = [];
             // "THIS COMBAT, you get +1 hand size" lapsed with the pop —
             // and this is the engine's single CombatEnded site, which is
             // what makes the derived model safe (§3).
@@ -4243,7 +4262,7 @@ export class VtesEngine implements EngineOps {
         this.toAshHeap(cp.seat, cp.card);
       }
       if (cp.heldReplacement && this.releaseHeldReplacement(cp.seat, cp.card.id, cp.heldReplacement)) {
-        this.drawToReplace(cp.seat);
+        this.drawToReplace(cp.seat, "replace", cp.heldReplacement.by);
       }
     } else if (!cp.canceled) {
       // Held for `cancelPendingCard`'s check that a card cancelling
@@ -4275,14 +4294,22 @@ export class VtesEngine implements EngineOps {
       // hand back to size, and this card's own effect has already drawn a new
       // hand — a flat extra draw would leave it one card OVER size
       // (docs/hand-churn-design.md §2).
-      if (handler.delayedReplace === "afterResolve") this.drawUpToHandSize(cp.seat);
+      if (handler.delayedReplace === "afterResolve") {
+        this.drawUpToHandSize(cp.seat);
+        // A draw-up, so Learjet is asked once it is done (§7.2).
+        const by = cp.heldReplacement?.by;
+        if (by !== undefined) this.offerReplaceBonus(cp.seat, by);
+      }
       // An action card's "do not replace until after this action": its
       // action exists now, so the draw waits on it. A card that announced
       // nothing has nothing to wait for. docs/equip-unlocks-design.md §3
       if (cp.heldReplacement?.kind === "ownAction") {
         const af = this.action();
-        if (af && af.card?.instance.id === cp.card.id) af.drawAfter.push(cp.seat);
-        else this.drawToReplace(cp.seat);
+        const by = cp.heldReplacement.by;
+        if (af && af.card?.instance.id === cp.card.id) {
+          af.drawAfter.push(cp.seat);
+          if (by !== undefined) (af.drawAfterBy ??= []).push({ seat: cp.seat, by });
+        } else this.drawToReplace(cp.seat, "replace", by);
       }
       // "When a Methuselah successfully plays a trifle, they gain an
       // additional master phase action" — once per master phase (p. 10).
@@ -4351,7 +4378,7 @@ export class VtesEngine implements EngineOps {
       // clause is canceled as well and the card is replaced normally"
       // [LSJ 20080630].
       if (cp.heldReplacement && this.releaseHeldReplacement(cp.seat, cp.card.id, cp.heldReplacement)) {
-        this.drawToReplace(cp.seat);
+        this.drawToReplace(cp.seat, "replace", cp.heldReplacement.by);
       }
     }
     // Playing an effect hands the impulse back to the acting Methuselah in
@@ -8072,7 +8099,7 @@ export class VtesEngine implements EngineOps {
     const due = waiting.filter(met);
     if (due.length === 0) return;
     this.state.drawWhenCondition = waiting.filter((w) => !met(w));
-    for (const w of due) this.drawToReplace(w.seat);
+    for (const w of due) this.drawToReplace(w.seat, "replace", w.by);
   }
 
   /**
@@ -8159,7 +8186,7 @@ export class VtesEngine implements EngineOps {
     const due = waiting.filter((w) => w.until === "vampireHunts");
     if (due.length > 0) {
       this.state.drawWhenCondition = waiting.filter((w) => w.until !== "vampireHunts");
-      for (const w of due) this.drawToReplace(w.seat);
+      for (const w of due) this.drawToReplace(w.seat, "replace", w.by);
     }
   }
 
@@ -8170,7 +8197,7 @@ export class VtesEngine implements EngineOps {
     const held = waiting.filter((w) => w.cardId === cardId);
     if (held.length === 0) return;
     this.state.drawWhenLeavesPlay = waiting.filter((w) => w.cardId !== cardId);
-    for (const w of held) this.drawToReplace(w.seat);
+    for (const w of held) this.drawToReplace(w.seat, "replace", w.by);
   }
 
   lockPermanent(cardId: string): void {
@@ -8724,11 +8751,21 @@ export class VtesEngine implements EngineOps {
     held: HeldReplacement,
   ): boolean {
     const seat = getSeat(this.state, seatId);
-    const dropOne = (list: SeatId[] | undefined): boolean => {
+    const dropOne = (list: SeatId[] | undefined, byList?: ReplaceBy[]): boolean => {
       const i = list?.indexOf(seatId) ?? -1;
       if (!list || i < 0) return false;
       list.splice(i, 1);
+      // Learjet's record of this hold goes with it (§7.2).
+      if (held.by !== undefined && byList) {
+        const j = byList.findIndex((r) => r.seat === seatId && r.by === held.by);
+        if (j >= 0) byList.splice(j, 1);
+      }
       return true;
+    };
+    const dropBy = (byList: MinionId[] | undefined): void => {
+      if (held.by === undefined || !byList) return;
+      const j = byList.indexOf(held.by);
+      if (j >= 0) byList.splice(j, 1);
     };
     switch (held.kind) {
       case "afterResolve":
@@ -8737,23 +8774,27 @@ export class VtesEngine implements EngineOps {
         return true;
       case "afterCombat": {
         const cf = this.combatFrame();
-        return dropOne(cf?.drawAfterCombat);
+        return dropOne(cf?.drawAfterCombat, cf?.drawAfterCombatBy);
       }
       case "turn": {
         const tf = [...this.state.frames].reverse().find((f) => f.kind === "turn");
-        return tf?.kind === "turn" ? dropOne(tf.drawAfterTurn) : false;
+        return tf?.kind === "turn" ? dropOne(tf.drawAfterTurn, tf.drawAfterTurnBy) : false;
       }
       case "unlock":
         if (seat.delayedDraws <= 0) return false;
         seat.delayedDraws -= 1;
+        dropBy(seat.delayedDrawsBy);
         return true;
       case "discard":
         if ((seat.delayedDrawsDiscard ?? 0) <= 0) return false;
         seat.delayedDrawsDiscard = (seat.delayedDrawsDiscard ?? 0) - 1;
+        dropBy(seat.delayedDrawsDiscardBy);
         return true;
       case "condition": {
         const list = this.state.drawWhenCondition ?? [];
-        const i = list.findIndex((d) => d.seat === seatId && d.until === held.until);
+        const i = list.findIndex(
+          (d) => d.seat === seatId && d.until === held.until && d.by === held.by,
+        );
         if (i < 0) return false;
         list.splice(i, 1);
         return true;
@@ -8771,7 +8812,7 @@ export class VtesEngine implements EngineOps {
         const af = this.state.frames.find(
           (f) => f.kind === "action" && f.actionId === held.actionId,
         );
-        return af?.kind === "action" ? dropOne(af.drawAfter) : false;
+        return af?.kind === "action" ? dropOne(af.drawAfter, af.drawAfterBy) : false;
       }
       case "ownAction":
         // Cancelled as played, the action was never announced, so nothing
@@ -11958,7 +11999,9 @@ export class VtesEngine implements EngineOps {
       if (m && !m.locked) this.emit({ type: "MinionLocked", minion: id });
     }
     // "Do not replace until after this action" comes due now.
-    for (const seatId of af.drawAfter) this.drawToReplace(seatId);
+    for (const seatId of af.drawAfter) {
+      this.drawToReplace(seatId, "replace", this.takeReplaceBy(af.drawAfterBy, seatId));
+    }
     // Wake effects last "for the duration of the action" (p. 44).
     for (const seat of this.state.seats) {
       for (const m of seat.minions) m.awake = false;
@@ -14452,10 +14495,12 @@ export class VtesEngine implements EngineOps {
         // comes due as the phase opens — before the hand is measured for
         // discarding down, which is what p. 49's ruling describes.
         const dseat = getSeat(this.state, tf.seat);
+        const discardBy = dseat.delayedDrawsDiscardBy ?? [];
         for (let i = 0; i < (dseat.delayedDrawsDiscard ?? 0); i++) {
-          this.drawToReplace(tf.seat);
+          this.drawToReplace(tf.seat, "replace", discardBy[i]);
         }
         dseat.delayedDrawsDiscard = 0;
+        dseat.delayedDrawsDiscardBy = [];
         // "…unlock the acting minion during the NEXT discard phase"
         // (Powder of Rigidity) — whoever's phase it is, because the card
         // says "the next", not "your next". docs/equip-unlocks-design.md §2
@@ -15310,34 +15355,48 @@ export class VtesEngine implements EngineOps {
     /** The card ANNOUNCES an action once it resolves (an action card), so
      *  "after this action" means an action that does not exist yet. */
     ownAction?: boolean;
+    /** The minion that played the card AS AN ACTING MINION, if one did:
+     *  carried with the hold to the moment the replacement is drawn, where
+     *  Learjet is asked [PIB 20110718]. docs/malkavian-design.md §7.2 */
+    by?: MinionId;
   }): HeldReplacement | undefined {
     const seat = getSeat(this.state, args.seat);
     const handler = args.handler;
     const afForDraw = this.action();
     const cfForDraw = this.combatFrame();
+    const by = args.by;
+    // Spread into every hold this returns, so the card play's frame keeps
+    // the minion for the draws `resolveCardPlay` makes itself.
+    const tag = by !== undefined ? { by } : {};
+    const record = by !== undefined ? [{ seat: seat.id, by }] : [];
     if (!args.fromHand) {
       // nothing to replace
     } else if (handler.delayedReplace === "afterResolve") {
       // Drawn in `resolveCardPlay` instead, once this card's own effect is
       // done (docs/hand-churn-design.md §2).
-      return { kind: "afterResolve" };
+      return { kind: "afterResolve", ...tag };
     } else if (handler.delayedReplace === "afterCombat" && cfForDraw) {
       // "Do not replace until AFTER COMBAT" (Dodge, Fake Out, Boxed In).
       // Held on the combat frame, not the action's, because combat ends
       // first — and if there is no combat at all the card replaces
       // normally, since the clause has nothing to wait for.
       (cfForDraw.drawAfterCombat ??= []).push(seat.id);
-      return { kind: "afterCombat" };
+      (cfForDraw.drawAfterCombatBy ??= []).push(...record);
+      return { kind: "afterCombat", ...tag };
     } else if (handler.delayedReplace === "turn") {
       // "Do not replace until after the CURRENT turn" (Sonar) — held on the
       // turn frame that is running, which is whose turn it is now, not the
       // player's own. §3
       const tfNow = [...this.state.frames].reverse().find((f) => f.kind === "turn");
-      if (tfNow?.kind === "turn") (tfNow.drawAfterTurn ??= []).push(seat.id);
-      return { kind: "turn" };
+      if (tfNow?.kind === "turn") {
+        (tfNow.drawAfterTurn ??= []).push(seat.id);
+        (tfNow.drawAfterTurnBy ??= []).push(...record);
+      }
+      return { kind: "turn", ...tag };
     } else if (handler.delayedReplace === "unlock") {
       seat.delayedDraws += 1;
-      return { kind: "unlock" };
+      if (by !== undefined) (seat.delayedDrawsBy ??= []).push(by);
+      return { kind: "unlock", ...tag };
     } else if (handler.delayedReplaceUntil) {
       // "Do not replace until a vampire commits diablerie" and its
       // siblings. Held on the GAME, because "it is not replaced until the
@@ -15345,18 +15404,20 @@ export class VtesEngine implements EngineOps {
       (this.state.drawWhenCondition ??= []).push({
         seat: seat.id,
         until: handler.delayedReplaceUntil,
+        ...tag,
       });
-      return { kind: "condition", until: handler.delayedReplaceUntil };
+      return { kind: "condition", until: handler.delayedReplaceUntil, ...tag };
     } else if (handler.delayedReplace === "whileInPlay") {
       // "Do not replace AS LONG AS THIS CARD IS IN PLAY" (Dragonbound).
       // The wait has no phase and no action to hang off, so it is keyed
       // by the card and released wherever a permanent leaves play.
-      (this.state.drawWhenLeavesPlay ??= []).push({ seat: seat.id, cardId: args.cardId });
-      return { kind: "whileInPlay" };
+      (this.state.drawWhenLeavesPlay ??= []).push({ seat: seat.id, cardId: args.cardId, ...tag });
+      return { kind: "whileInPlay", ...tag };
     } else if (handler.delayedReplace === "discard") {
       // "Do not replace until your next DISCARD phase" (Mirror Walk).
       seat.delayedDrawsDiscard = (seat.delayedDrawsDiscard ?? 0) + 1;
-      return { kind: "discard" };
+      if (by !== undefined) (seat.delayedDrawsDiscardBy ??= []).push(by);
+      return { kind: "discard", ...tag };
     } else if (handler.delayedReplace === "afterAction" && args.ownAction) {
       // "Do not replace until after THIS action" on an action card (Arson,
       // Bum's Rush, Baseball Bat). Its action is announced only when the
@@ -15364,17 +15425,19 @@ export class VtesEngine implements EngineOps {
       // to fall through to the immediate draw below, replacing every such
       // card at once. Moved onto the action in `resolveCardPlay`.
       // docs/equip-unlocks-design.md §3
-      return { kind: "ownAction" };
+      return { kind: "ownAction", ...tag };
     } else if (args.delayedByAction && afForDraw) {
       // NOT returned: "those cards are not replaced until the end of the
       // action" is the ACTION's rule (Consign to Oblivion), not the card's
       // own clause, and a cancelled card was still played into the action.
       afForDraw.drawAfter.push(seat.id);
+      (afForDraw.drawAfterBy ??= []).push(...record);
     } else if (handler.delayedReplace === "afterAction" && afForDraw && !args.noOwnAction) {
       afForDraw.drawAfter.push(seat.id);
-      return { kind: "afterAction", actionId: afForDraw.actionId };
+      (afForDraw.drawAfterBy ??= []).push(...record);
+      return { kind: "afterAction", actionId: afForDraw.actionId, ...tag };
     } else {
-      this.drawToReplace(seat.id);
+      this.drawToReplace(seat.id, "replace", by);
     }
     return undefined;
   }
@@ -15387,12 +15450,21 @@ export class VtesEngine implements EngineOps {
   /** Returns true only when a card actually moved from library to hand —
    *  a counter sink or a store redirect means it did not, and a caller
    *  looping until the hand is full must stop rather than ask again. */
-  private drawToReplace(seatId: SeatId, kind: "replace" | "extra" = "replace"): boolean {
+  /** `by`: the minion that played the replaced card as an acting minion,
+   *  if one did — asked about Learjet HERE, at the draw, because "the
+   *  additional card is drawn when the replacement is drawn"
+   *  [PIB 20110718]. docs/malkavian-design.md §7.2 */
+  private drawToReplace(
+    seatId: SeatId,
+    kind: "replace" | "extra" = "replace",
+    by?: MinionId,
+  ): boolean {
     const seat = getSeat(this.state, seatId);
     // "Each time you would replace a card, instead burn 1 counter from
     // this card" (Visit from the Capuchin). This goes FIRST and keeps
     // precedence over the redirect below: a draw that does not happen
-    // cannot be redirected (docs/library-search-design.md §6).
+    // cannot be redirected (docs/library-search-design.md §6). Nor is it
+    // a draw to replace, so Learjet is not asked.
     if (kind === "replace" && this.spendCounterSink(seatId)) return false;
     // "If you would draw a card from your library, you can draw one of
     // those cards instead" (Black Market Cache, Shilmulo Tarot). Only
@@ -15400,6 +15472,9 @@ export class VtesEngine implements EngineOps {
     // or absent store costs no decision.
     const source = this.drawRedirectSource(seatId);
     if (source) {
+      // Raised UNDER the redirect, so the replacement is drawn and seen
+      // before Learjet is answered [LSJ 20050224-4]: frames are a stack.
+      if (kind === "replace" && by !== undefined) this.offerReplaceBonus(seatId, by);
       this.raiseChoice({
         seat: seatId,
         cardName: source.card.name,
@@ -15409,7 +15484,43 @@ export class VtesEngine implements EngineOps {
       return false;
     }
     this.drawFromLibrary(seatId);
+    if (kind === "replace" && by !== undefined) {
+      if (this.replaceBonusHold) this.replaceBonusHold.push({ seat: seatId, by });
+      else this.offerReplaceBonus(seatId, by);
+    }
     return true;
+  }
+
+  /** "Each time you draw to replace a card this minion played as an acting
+   *  minion, you may draw an additional card (discard afterward)"
+   *  (Learjet). Asked AFTER the replacement is drawn — "you get to see the
+   *  normal replacement before you decide" [LSJ 20050224-4] — and only if
+   *  the minion still carries the card and is still `seatId`'s ("you") at
+   *  that moment [PIB 20110718]. The card's own handler answers the choice.
+   *  docs/malkavian-design.md §7.2 */
+  private offerReplaceBonus(seatId: SeatId, by: MinionId): void {
+    const seat = getSeat(this.state, seatId);
+    const m = seat.minions.find((x) => x.id === by);
+    if (!m) return;
+    const card = m.attached.find((p) => p.statics.replaceBonusDraw);
+    if (!card) return;
+    // Nothing to draw, nothing to offer: "draw an additional card" from an
+    // empty library with no store to draw from instead is no choice at all.
+    if (seat.library.length === 0 && !this.drawRedirectSource(seatId)) return;
+    this.raiseChoice({
+      seat: seatId,
+      cardName: card.card.name,
+      cardId: card.card.id,
+      key: "replaceBonus",
+      optional: true,
+    });
+  }
+
+  /** Take one held Learjet record for `seat` out of `list`, if any. */
+  private takeReplaceBy(list: ReplaceBy[] | undefined, seat: SeatId): MinionId | undefined {
+    const i = list?.findIndex((r) => r.seat === seat) ?? -1;
+    if (!list || i < 0) return undefined;
+    return list.splice(i, 1)[0]!.by;
   }
 
   /** The actual library draw, with no redirect check — called by
@@ -15679,6 +15790,16 @@ export class VtesEngine implements EngineOps {
       );
     // A card played out of a store is NOT replaced: replacement refills a
     // HAND ("draw a replacement card", p. 8), and this card never left one.
+    // "A card this minion played AS AN ACTING MINION" (Learjet): an action
+    // card announces the playing minion's action, and any other card counts
+    // while the action that minion is performing is open — its combat
+    // included (owner, 2026-12-15). docs/malkavian-design.md §7.2
+    const playedActing =
+      option.minion != null &&
+      (asAction || afForDraw?.acting === option.minion)
+        ? option.minion
+        : undefined;
+    this.replaceBonusHold = [];
     const heldReplacement = this.scheduleReplacement({
       seat: seat.id,
       cardId: card.id,
@@ -15686,7 +15807,10 @@ export class VtesEngine implements EngineOps {
       fromHand: store === null,
       delayedByAction,
       ownAction: asAction,
+      ...(playedActing !== undefined ? { by: playedActing } : {}),
     });
+    const replaceBonusNow = this.replaceBonusHold;
+    this.replaceBonusHold = null;
     // The as-played window: only cancel-as-played and wake effects may be
     // used inside it (p. 7); normal sequencing order applies — outside an
     // action, the impulse still starts with the turn's Methuselah (p. 8),
@@ -15778,6 +15902,8 @@ export class VtesEngine implements EngineOps {
     this.state.frames.push(frame);
     if (beneath?.kind === "cardPlay") this.applyCancelShields(frame, beneath);
     this.applyRedirectShield(frame);
+    // Learjet, above the play: asked now, with the replacement in hand.
+    for (const r of replaceBonusNow) this.offerReplaceBonus(r.seat, r.by);
   }
 
   /** "The next card that would change the target of this bleed is canceled

@@ -65,7 +65,7 @@
 | Tenth Anniversary (2004)                 |   190 |    18 |   **9%** |               0 |        9% |       126 |   30 |    3 |    4 |      60 |       75 |      0 |
 | Kindred Most Wanted promo (2005)         |     1 |     0 |   **0%** |               0 |        0% |         1 |    0 |    0 |    0 |       0 |        1 |      0 |
 | 2005 Tournament promo (2005)             |     2 |     0 |   **0%** |               0 |        0% |         1 |    2 |    0 |    0 |       0 |        0 |      0 |
-| Kindred Most Wanted (2005)               |   314 |   136 |  **43%** |               1 |       44% |        78 |   47 |   15 |   34 |      17 |       64 |      0 |
+| Kindred Most Wanted (2005)               |   314 |   137 |  **44%** |               1 |       44% |        77 |   46 |   15 |   34 |      17 |       64 |      0 |
 | Legacies of Blood promo (2005)           |     2 |     0 |   **0%** |               0 |        0% |         1 |    0 |    0 |    0 |       0 |        2 |      0 |
 | 2005 Storyline promo (2005)              |     3 |     0 |   **0%** |               0 |        0% |         1 |    0 |    0 |    0 |       0 |        3 |      0 |
 | Legacies of Blood (2005)                 |   461 |   108 |  **23%** |               0 |       23% |       148 |  116 |   14 |  124 |      24 |       75 |      0 |
@@ -84,7 +84,7 @@
 | Blood Shadowed Court (2008)              |   100 |     1 |   **1%** |               1 |        2% |        85 |    0 |    0 |    0 |      34 |       64 |      0 |
 | Twilight Rebellion (2008)                |    60 |    13 |  **22%** |               2 |       25% |        17 |   17 |    0 |   10 |       1 |       17 |      0 |
 | 2008 Storyline promo (2008)              |     2 |     0 |   **0%** |               0 |        0% |         0 |    2 |    0 |    0 |       0 |        0 |      0 |
-| Keepers of Tradition (2008)              |   457 |   259 |  **57%** |              17 |       60% |        88 |   69 |   25 |    6 |       9 |       72 |      0 |
+| Keepers of Tradition (2008)              |   457 |   260 |  **57%** |              17 |       61% |        87 |   68 |   25 |    6 |       9 |       72 |      0 |
 | 2009 Tournament / Storyline promo (2009) |    13 |     2 |  **15%** |               0 |       15% |         3 |    9 |    0 |    0 |       0 |        2 |      0 |
 | Ebony Kingdom (2009)                     |    62 |     1 |   **2%** |               0 |        2% |        20 |   31 |    5 |    5 |       6 |       14 |      0 |
 | Heirs to the Blood (2010)                |   324 |    74 |  **23%** |               4 |       24% |       116 |   63 |    8 |   85 |      15 |       75 |      0 |
@@ -145,22 +145,22 @@
 | ★ Sabbat V5 (2025)                       |   146 |   124 |  **85%** |              22 |      100% |         0 |    0 |    0 |    0 |       0 |        0 |      0 |
 | 2025 European GP Promo (2025)            |     1 |     1 | **100%** |               0 |      100% |         0 |    0 |    0 |    0 |       0 |        0 |      0 |
 | Print on Demand                          |   943 |    95 |  **10%** |              12 |       11% |       440 |  126 |    3 |  292 |      76 |      339 |      0 |
-| **All unique cards**                     |  4149 |  1190 |  **29%** |             187 |       33% |      1472 |  730 |  135 |  475 |     317 |     1095 |     20 |
+| **All unique cards**                     |  4149 |  1191 |  **29%** |             187 |       33% |      1471 |  729 |  135 |  475 |     317 |     1095 |     20 |
 
 ## Totals
 
 |                                                                            |    Cards |    % |
 | -------------------------------------------------------------------------- | -------: | ---: |
-| Built                                                                      |     1190 |  29% |
+| Built                                                                      |     1191 |  29% |
 | Whole, no build (V5 crypt)                                                 |      187 |   5% |
-| Planned T1 (library, no discipline)                                        |      730 |  18% |
+| Planned T1 (library, no discipline)                                        |      729 |  18% |
 | Planned T2 (library, pool disciplines)                                     |      135 |   3% |
 | Planned T3 (library, legacy discipline)                                    |      475 |  11% |
 | Planned §7 gate (legacy vampire, whole)                                    |      317 |   8% |
 | Planned §7 build (legacy vampire, ability)                                 |     1095 |  26% |
 | Imbued (out of scope)                                                      |       20 |   0% |
 | **Total**                                                                  | **4149** | 100% |
-| Hand play (not built, dealt at Any card tables; overlaps the planned rows) |     1472 |  35% |
+| Hand play (not built, dealt at Any card tables; overlaps the planned rows) |     1471 |  35% |
 
 Nothing is cut or blocked: every card not yet built is in one of the five
 planned buckets, except the Imbued. No date is attached to a bucket — waves land on the owner's
@@ -305,7 +305,7 @@ Two decks are left out on purpose, at the owner's word (2026-09-15):
 | Giovanni                        | Lords of the Night    | 2007 |    12 |      77 |       **47%** |        30 | yes         | —                             |
 | Ravnos                          | Lords of the Night    | 2007 |    12 |      77 |       **46%** |        28 | yes         | —                             |
 | Brujah                          | Keepers of Tradition  | 2008 |    12 |      77 |       **75%** |        14 | yes         | —                             |
-| Malkavian                       | Keepers of Tradition  | 2008 |    12 |      77 |       **84%** |         8 | yes         | —                             |
+| Malkavian                       | Keepers of Tradition  | 2008 |    12 |      77 |       **87%** |         6 | yes         | —                             |
 | Toreador                        | Keepers of Tradition  | 2008 |    12 |      77 |      **100%** |         0 | yes         | —                             |
 | Ventrue                         | Keepers of Tradition  | 2008 |    12 |      77 |      **100%** |         0 | yes         | —                             |
 | Gargoyles                       | Heirs to the Blood    | 2010 |    12 |      77 |       **53%** |        13 | yes         | —                             |

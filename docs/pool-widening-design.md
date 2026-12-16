@@ -1006,6 +1006,24 @@ than the 1,130 in the table above; the difference is 3 Conviction cards
 a slightly different discipline test. Re-derive it rather than trusting
 either number.
 
+### Bundle F wave F7b — Learjet (1 library), 2026-12-15, 0.13.20
+
+`docs/malkavian-design.md` §7.2, approved by the owner 2026-12-15.
+Library 1,024 → 1,025, crypt 353, total 1,377 → 1,378, supported
+1,190 → 1,191. Precons: Malkavian (Keepers of Tradition) 84% → 87%;
+the other four unchanged.
+
+- **New (kernel):** every hold in `scheduleReplacement` carries the
+  minion that played the card as an acting minion (`HeldReplacement.by`,
+  and `…By` lists beside each seat-keyed hold), released into
+  `drawToReplace(seat, "replace", by)`. The static `replaceBonusDraw` is
+  read there, at the draw [PIB 20110718], by `offerReplaceBonus`.
+- **What it found:** a choice raised during a card's own play lands
+  UNDER that card's play frame, so it is asked only after the whole
+  action has resolved. Learjet's offer is now held and raised above the
+  play frame. Black Market Cache's draw redirect, raised at the same
+  point, still has this latent timing defect: unfixed, out of scope.
+
 ### Bundle F wave F7a — cards that tick (4 library), 2026-12-15, 0.13.19
 
 `docs/malkavian-design.md` §7.1. Built: The Haunting, Cooler, Palatial

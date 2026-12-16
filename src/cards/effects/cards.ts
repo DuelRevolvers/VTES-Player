@@ -21418,6 +21418,29 @@ export const cardSpecs: CardSpec[] = [
     ],
   },
 
+  {
+    // "Vehicle. Each time you draw to replace a card this minion played as
+    //  an acting minion, you may draw an additional card (discard
+    //  afterward). A minion may have only one vehicle."
+    //
+    // The static is read by the ENGINE at each draw to replace, which
+    // carries the playing minion to that moment [PIB 20110718]; the choice
+    // is answered by the bespoke `learjet` handler below.
+    // docs/malkavian-design.md §7.2
+    krcgId: 101080,
+    name: "Learjet",
+    cardType: "equipment",
+    bloodCost: 0,
+    poolCost: 1,
+    permanent: {
+      where: "bearer",
+      statics: { replaceBonusDraw: true },
+      tags: ["vehicle"],
+      exclusiveKey: "vehicle",
+    },
+    usable: [],
+    modes: [{ level: "basic", discipline: null, effects: [] }],
+  },
   // --- Bundle F wave F7a: cards that tick ---
   // docs/malkavian-design.md §7
   {
@@ -28788,6 +28811,57 @@ const nodFragment: CardHandler = {
   },
 };
 
+/**
+ * Learjet (101080) — the two questions the engine's `offerReplaceBonus`
+ * starts. "replaceBonus" (optional; declining is `pass`) is asked after
+ * the normal replacement is drawn [LSJ 20050224-4]; yes draws one extra
+ * card, then "replaceBonusDiscard" makes the seat discard one card of its
+ * choice. The discard is not a play and is not replaced (p. 7).
+ * docs/malkavian-design.md §7.2
+ */
+const learjet: CardHandler = {
+  ...compileSpec(specByName("Learjet")),
+  choiceOptions(frame, state) {
+    if (frame.key === "replaceBonus") {
+      return [
+        {
+          id: `choice:Learjet:${frame.cardId}:replaceBonus:draw`,
+          kind: "answerChoice" as const,
+          label: "Learjet: draw an additional card (discard afterward)",
+          params: { draw: "yes" },
+        },
+      ];
+    }
+    if (frame.key === "replaceBonusDiscard") {
+      return getSeat(state, frame.seat).hand.map((c) => ({
+        id: `choice:Learjet:${frame.cardId}:replaceBonusDiscard:${c.id}`,
+        kind: "answerChoice" as const,
+        label: `Learjet: discard ${c.name}`,
+        params: { card: c.id },
+      }));
+    }
+    return [];
+  },
+  applyChoice(frame, choice, ops) {
+    if (frame.key === "replaceBonus") {
+      // The discard question goes on the stack FIRST, so a draw that a
+      // store redirect turns into a question of its own (Black Market
+      // Cache) is answered before it: frames are a stack.
+      ops.raiseChoice({
+        seat: frame.seat,
+        cardName: "Learjet",
+        cardId: frame.cardId,
+        key: "replaceBonusDiscard",
+      });
+      ops.drawCards(frame.seat, 1);
+      return;
+    }
+    const cardId = choice.params["card"];
+    if (!cardId) return;
+    ops.discardFromHand(frame.seat, cardId, false);
+  },
+};
+
 /** Re-raise the discard-down question while the hand is over its size. */
 function raiseDiscardDown(ops: EngineOps, seat: SeatId, cardId: string): void {
   if (getSeat(ops.state, seat).hand.length <= handSizeOf(ops.state, seat)) return;
@@ -32189,6 +32263,7 @@ export function buildHandlerRegistry(): HandlerRegistry {
     arminBrenner,
     sela,
     rigby,
+    learjet,
   ]) {
     registry[bespoke.name] = bespoke;
   }

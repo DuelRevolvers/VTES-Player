@@ -180,8 +180,8 @@ exists. If any card turns out to need a new sentence, the wave splits.
 
 ### Wave F7 — cards that tick (5)
 
-**Split: F7a (four cards) built 0.13.19; F7b (Learjet) needs kernel work
-and waits for owner review. See §7.**
+**Split: F7a (four cards) built 0.13.19; F7b (Learjet) built 0.13.20.
+See §7.**
 
 | Card | Type | Decks | Needs |
 | --- | --- | --- | --- |
@@ -396,7 +396,7 @@ with its UI label and AI weight beside `burnForIntercept`'s.
 ## 7. Wave F7 — cards that tick
 
 The wave splits. Four cards reuse shapes the engine has, with two small
-additions; Learjet needs kernel work and waits for owner review (§7.2).
+additions; Learjet needed kernel work, approved and built 0.13.20 (§7.2).
 Pier 13's shape (Bundle C wave 138) isn't needed: Living Manse already
 built "a location that is equipment in hand" (`notEquipment` and the
 `location` tag) [LSJ 20080114].
@@ -423,7 +423,7 @@ that is equipment moves to any minion of a new controller, or is burned
 if they have none. No card in the pool takes control of a location
 attached to a minion, so nothing can reach that sentence.
 
-### 7.2 F7b — Learjet: kernel design, for owner review
+### 7.2 F7b — Learjet: kernel design (approved and built, 0.13.20)
 
 "Vehicle. Each time you draw to replace a card this minion played as an
 acting minion, you may draw an additional card (discard afterward). A
@@ -464,3 +464,38 @@ that minion carried to the moment the card is drawn.
    played. So a delayed replacement gets no extra card if Learjet has
    left play by then, and gets one if Learjet arrived in between.
    That is how I read [PIB 20110718]. Is that right?
+
+#### 7.2.1 Built (0.13.20)
+
+The owner approved §7.2 as proposed on 2026-12-15 ("Yes, build
+Learjet"). Both questions above were built on the readings they state:
+combat cards in the acting minion's own combat count, and Learjet is
+checked at the draw. Neither was answered separately, so either can be
+reversed if the owner rules otherwise.
+
+- **Who counts.** `by` is set in the main play path when the playing
+  minion is the current action's `acting` minion, or the card is an
+  action card (it announces that minion's action). A reaction, a
+  blocker's combat card and a master carry no `by`. `playCardFromHand`
+  (Concealed Weapon, Pack Alpha and similar) carries none either: those
+  cards are put into play by an effect, not played by the minion.
+- **Shape.** Not lists in place of the counters, as point 1 proposed:
+  the counters and seat lists stay as they were, and a `…By` list rides
+  beside each one (`delayedDrawsBy`, `delayedDrawsDiscardBy`,
+  `drawAfterBy`, `drawAfterCombatBy`, `drawAfterTurnBy`), plus `by` on
+  `drawWhenCondition`, `drawWhenLeavesPlay` and `HeldReplacement`. No
+  existing reader changed, and a cancel drops the matching record.
+- **One door.** Every release site calls `drawToReplace(seat, "replace",
+  by)`, which asks Learjet after the draw, or beneath a store redirect so
+  the redirect is answered first [LSJ 20050224-4]. No offer comes when a
+  counter sink takes the draw or nothing is left to draw. The two
+  draw-up holds (`afterResolve`, Sonar's end of turn) ask once the
+  draw-up is done.
+- **Timing fix.** A choice raised while a card is played lands under the
+  card's own play frame, so it would wait for the whole action to end.
+  The offer is held during `scheduleReplacement` and raised just after
+  the play frame is pushed.
+- **The choice.** `choice:Learjet:<id>:replaceBonus:draw` or `pass`. Yes
+  raises `replaceBonusDiscard`, which is mandatory and offers the whole
+  hand, then draws one extra card. The discard is not replaced.
+- **Tests:** `tests/cards/learjet.test.ts`.

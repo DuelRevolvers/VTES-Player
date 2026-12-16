@@ -1,5 +1,5 @@
 {
- "fetchedAt": "2026-12-16T00:14:46.059Z",
+ "fetchedAt": "2026-12-16T00:52:06.999Z",
  "pool": [
   "Fifth Edition",
   "Fifth Edition (Anarch)",
@@ -9928,6 +9928,28 @@
     "image": "https://static.krcg.org/card/laylow.jpg",
     "sets": [
      "2008 Tournament promo"
+    ]
+   },
+   "supported": true
+  },
+  "101080": {
+   "card": {
+    "kind": "library",
+    "id": 101080,
+    "name": "Learjet",
+    "types": [
+     "Equipment"
+    ],
+    "clans": [],
+    "disciplines": [],
+    "poolCost": 1,
+    "bloodCost": null,
+    "cardText": "Vehicle.\nEach time you draw to replace a card this minion played as an acting minion, you may draw an additional card (discard afterward). A minion may have only one vehicle.",
+    "burnOption": false,
+    "image": "https://static.krcg.org/card/learjet.jpg",
+    "sets": [
+     "Kindred Most Wanted",
+     "Keepers of Tradition"
     ]
    },
    "supported": true

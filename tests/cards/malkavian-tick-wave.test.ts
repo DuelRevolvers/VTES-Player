@@ -78,10 +78,9 @@ const resolved = (state: GameState) => () =>
   state.eventLog.some((e) => e.type === "ActionResolved");
 
 describe("F7a admission", () => {
-  it("all four are supported; Learjet waits for F7b", () => {
+  it("all four are supported (Learjet, F7b, is tests/cards/learjet.test.ts)", () => {
     const s = supported as Record<string, boolean>;
     for (const id of [100894, 100422, 101345, 100306]) expect(s[String(id)]).toBe(true);
-    expect(s["101080"]).not.toBe(true);
   });
 });
 
