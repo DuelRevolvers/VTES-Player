@@ -867,6 +867,11 @@ export interface PermanentStatics {
    *  engine's ordinary "an ally at 0 life leaves play" handles it.
    *  docs/plain-allies-design.md §5 */
   unlockBurnLife?: number;
+  /** "During your master phase, the vampire with this location gains N
+   *  blood" (Palatial Estate) — mandatory, on the controller's own phase,
+   *  and to the bearer whether ready or in torpor: the card names no state.
+   *  docs/malkavian-design.md §7 */
+  masterPhaseBearerBlood?: number;
   /** "This ally can play NON-ACTION cards requiring basic \<D\> as a
    *  vampire" (Spectral Servitor) — p. 11's play-as-a-vampire rule with
    *  the action half withheld. `playsAsVampire` puts the Disciplines on

@@ -180,6 +180,9 @@ exists. If any card turns out to need a new sentence, the wave splits.
 
 ### Wave F7 — cards that tick (5)
 
+**Split: F7a (four cards) built 0.13.19; F7b (Learjet) needs kernel work
+and waits for owner review. See §7.**
+
 | Card | Type | Decks | Needs |
 | --- | --- | --- | --- |
 | The Haunting | Action [dem] | B×3 | Ⓓ Put it on a minion: it burns 1 blood or life each unlock phase. Any minion may burn it as an action. One per minion. [DEM] +1 stealth. |
@@ -389,3 +392,75 @@ with its UI label and AI weight beside `burnForIntercept`'s.
 | Bela (G5) | "Independent: Bela cannot perform political actions. -1 stealth." | A self static, `cannotActPolitical`, read in the one political gate (`auraBlocksPolitical`), beside the aura that already bars primogen (Beyond Reproach). |
 | Tryphosa (G4) | "Camarilla Prince of Rome: While Tryphosa is ready, any Malkavian's bleed actions cost 1 additional blood and get +1 stealth." | The stealth is an aura (`bleedStealth`, `clan: "Malkavian"`) gated on its holder being ready. The cost is Torpid Blood's shape: read at announcement, stamped on the action, and **paid only if the bleed succeeds** [PIB 20121031] (p. 27). A Malkavian who can't pay isn't offered the bleed (`tollAffordable`'s rule). "Malkavian" is the clan only, not Malkavian antitribu. |
 | Into Thin Air | "Do not replace until your unlock phase. [obf] +1 stealth. Once this action, this vampire may burn 1 blood to give an ally or younger vampire -1 intercept. Into Thin Air and Lost in Crowds cannot both be played on the same action. [OBF] As above, but for +2 stealth." | `delayedReplace: "unlock"` (Legwork) and `notWithThisAction` on **both** cards. The burn is a grant on the action frame, the mirror of Eyes of the Wild's burn for intercept: offered to the acting Methuselah during a block attempt by an ally or a younger vampire, only while that blocker's intercept meets the stealth (p. 26: stealth and intercept only when needed), once per action. |
+
+## 7. Wave F7 — cards that tick
+
+The wave splits. Four cards reuse shapes the engine has, with two small
+additions; Learjet needs kernel work and waits for owner review (§7.2).
+Pier 13's shape (Bundle C wave 138) isn't needed: Living Manse already
+built "a location that is equipment in hand" (`notEquipment` and the
+`location` tag) [LSJ 20080114].
+
+### 7.1 F7a — built 0.13.19
+
+`tests/cards/malkavian-tick-wave.test.ts`, and a Ring test in
+`tests/cards/keepers-titles.test.ts`.
+
+| Card | How it's built |
+| --- | --- |
+| The Haunting | Phantasmagoria's shape: `attachSelf` on any minion, and `unlockBurnLife: 1`, the upkeep Gregory Winter uses. "Their unlock phase" is the bearer's controller's, which is where the attached-card unlock hook already fires. An ally burns life and leaves play at 0. The burn clause prints no Ⓓ, so `vulnerableTo` is `undirected` (Heartblood of the Clan's precedent). [DEM] adds `actionStealth 1`. |
+| Cooler | `startsWithCounters: 4` (counted on entry by both put-in-play paths) and a blood store with a new offer kind, **`cardToBearer`**: during the controller's unlock phase, once, only while the bearer is a ready vampire below capacity. `burnWhenEmpty` burns it when the last counter leaves. |
+| Palatial Estate | Living Manse's location shape, `unique`. A new static, **`masterPhaseBearerBlood`**, read by an `onMasterPhase` hook: on the controller's master phase only, to the bearer whether ready or in torpor (the card names no state), never past capacity. Mandatory, so it is not an option. |
+| Catacombs | Living Manse's location shape, `unique`. `rescueDiscount: { amount: 1 }`, which `rescueDiscountFor` already takes off the action "regardless of who pays" [PIB 20110918], and a conditional +1 stealth on `rescue` actions only. |
+
+**One gate added.** The "put this card on a minion" target list never
+asked Martinelli's Ring. It does now: the bearer "cannot … be the target
+of cards requiring … Dementation", so The Haunting can't go on them. It
+is the first `attachSelf` card the Ring can bar.
+
+**Not modelled, and moot in this pool:** [RTR 19960112] says a location
+that is equipment moves to any minion of a new controller, or is burned
+if they have none. No card in the pool takes control of a location
+attached to a minion, so nothing can reach that sentence.
+
+### 7.2 F7b — Learjet: kernel design, for owner review
+
+"Vehicle. Each time you draw to replace a card this minion played as an
+acting minion, you may draw an additional card (discard afterward). A
+minion may have only one vehicle."
+
+- [PIB 20110718]: with a delayed replacement, the extra card comes when
+  the replacement is drawn.
+- [LSJ 20050224-4]: it is optional, decided after seeing the normal
+  replacement.
+
+**Why it is kernel work.** A replacement is scheduled in one place
+(`scheduleReplacement`), but the eight delayed paths (after resolve,
+after combat, end of turn, unlock phase, discard phase, after this
+action, while in play, until a condition) hold only a **seat** or a
+**count**. None remembers which minion played the card. Learjet needs
+that minion carried to the moment the card is drawn.
+
+**Proposed shape.**
+
+1. When a card is played by the minion acting in the current action,
+   `scheduleReplacement` records that minion beside the replacement it
+   schedules, on every path. The per-seat counters become short lists of
+   `{ playedBy?: MinionId }`, read by the same draw sites.
+2. At each draw to replace, if `playedBy` is set and that minion
+   carries Learjet **at that moment**, the engine raises an optional
+   choice after the draw: "Learjet: draw an additional card". Yes draws
+   one, then raises a second choice: discard any card from hand.
+3. No AI change beyond the choice's default weight: a free look is
+   always worth taking, so the bot says yes.
+
+**Questions for the owner.**
+
+1. "A card this minion played **as an acting minion**": does that
+   include combat cards the acting minion plays in the combat its own
+   action started? My reading is yes. The minion is the acting minion
+   until the action ends.
+2. Learjet is checked **when the card is drawn**, not when it was
+   played. So a delayed replacement gets no extra card if Learjet has
+   left play by then, and gets one if Learjet arrived in between.
+   That is how I read [PIB 20110718]. Is that right?

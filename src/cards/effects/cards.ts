@@ -21417,6 +21417,117 @@ export const cardSpecs: CardSpec[] = [
       },
     ],
   },
+
+  // --- Bundle F wave F7a: cards that tick ---
+  // docs/malkavian-design.md §7
+  {
+    // "[dem] Ⓓ Put this card on a minion. The attached minion burns 1 blood
+    //  or life during their unlock phase. Minions can burn this card as an
+    //  action. A minion can have only one The Haunting.
+    //  [DEM] As above, and this is a +1 stealth action."
+    //
+    // Phantasmagoria's shape. "Their unlock phase" is the BEARER's
+    // controller's, which is where the attached-card unlock hook fires. The
+    // burn clause prints no Ⓓ, so it is undirected (Heartblood of the
+    // Clan's precedent).
+    krcgId: 100894,
+    name: "The Haunting",
+    cardType: "action",
+    bloodCost: 0,
+    permanent: {
+      where: "bearer",
+      // Read by `addAllyBurnRules` to install the upkeep hook; the entry's
+      // own statics come from `attachSelf` below.
+      statics: { unlockBurnLife: 1 },
+      tags: [],
+      vulnerableTo: { stealth: 0, undirected: true },
+    },
+    usable: [],
+    modes: [
+      {
+        level: "basic",
+        discipline: "dem",
+        effects: [{ kind: "attachSelf", target: "anyMinion", statics: { unlockBurnLife: 1 } }],
+      },
+      {
+        level: "superior",
+        discipline: "dem",
+        effects: [
+          { kind: "actionStealth", amount: 1 },
+          { kind: "attachSelf", target: "anyMinion", statics: { unlockBurnLife: 1 } },
+        ],
+      },
+    ],
+  },
+  {
+    // "Equipment. Put 4 blood counters on this card. During your unlock
+    //  phase, if the vampire with this equipment is ready, you may move 1
+    //  blood from this card to this vampire. Burn this card when it has no
+    //  counters."
+    krcgId: 100422,
+    name: "Cooler",
+    cardType: "equipment",
+    bloodCost: 0,
+    poolCost: 1,
+    permanent: {
+      where: "bearer",
+      statics: { startsWithCounters: 4 },
+      tags: [],
+      bloodStore: {
+        offers: [{ window: "unlock", kind: "cardToBearer", amount: 1 }],
+        burnWhenEmpty: true,
+      },
+    },
+    usable: [],
+    modes: [{ level: "basic", discipline: null, effects: [] }],
+  },
+  {
+    // "This equipment card represents a location and does not count as
+    //  equipment while in play. Unique. During your master phase, the
+    //  vampire with this location gains 1 blood."
+    //
+    // Living Manse's location-that-is-equipment shape [LSJ 20080114].
+    krcgId: 101345,
+    name: "Palatial Estate",
+    cardType: "equipment",
+    bloodCost: 2,
+    poolCost: 0,
+    unique: true,
+    permanent: {
+      where: "bearer",
+      statics: { masterPhaseBearerBlood: 1 },
+      tags: ["location", "notEquipment"],
+      notEquipment: true,
+    },
+    usable: [],
+    modes: [{ level: "basic", discipline: null, effects: [] }],
+  },
+  {
+    // "This equipment card represents a location and does not count as
+    //  equipment while in play. Unique. When attempting to rescue a vampire
+    //  from torpor, the vampire with this location gets +1 stealth and
+    //  burns 1 less blood if successful."
+    //
+    // The discount comes off the action, "regardless of who pays"
+    // [PIB 20110918] — which `rescueDiscountFor` already reads that way.
+    krcgId: 100306,
+    name: "Catacombs",
+    cardType: "equipment",
+    bloodCost: 1,
+    poolCost: 0,
+    unique: true,
+    permanent: {
+      where: "bearer",
+      statics: {
+        rescueDiscount: { amount: 1 },
+        conditional: [{ stealth: 1, actionKinds: ["rescue"] }],
+      },
+      tags: ["location", "notEquipment"],
+      notEquipment: true,
+    },
+    usable: [],
+    modes: [{ level: "basic", discipline: null, effects: [] }],
+  },
 ];
 
 /** A master trophy: no cost, no play window of its own, `permanent` is what

@@ -1590,6 +1590,13 @@ function fourSeatGame(seed: number): GameState {
     // Bundle F, wave F2b: a stealth modifier with a once-per-action burn
     // for −1 intercept, barred beside Lost in Crowds.
     "Into Thin Air",
+    // Bundle F, wave F7a: cards that tick — an attached upkeep burn
+    // burnable as an action, a blood store paid to its bearer, and two
+    // locations that are equipment in hand.
+    "The Haunting",
+    "Cooler",
+    "Palatial Estate",
+    "Catacombs",
   ];
   const seats = ["A", "B", "C", "D"].map((id, i) => {
     const cards: CardInstance[] = [];

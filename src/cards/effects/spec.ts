@@ -2526,6 +2526,12 @@ export type BloodStoreOffer = {
        *  clan, matched exactly. docs/x-cost-investments-design.md §3.3 */
       clan?: string;
     }
+  /** "…if THE VAMPIRE WITH THIS EQUIPMENT is ready, you may move 1 blood
+   *  from this card TO THIS VAMPIRE" (Cooler) — the store on a card that
+   *  sits on a vampire, paid to its bearer and nobody else. No lock: the
+   *  once-per-phase latch is the whole limit (p. 16).
+   *  docs/malkavian-design.md §7 */
+  | { kind: "cardToBearer"; amount: number }
   /** "…move 1 counter FROM YOUR POOL to this card" (Grand Temple of Set) —
    *  pool in, one for one; no bank match (compare `poolToCardMatched`). §3 */
   | { kind: "poolToCard"; amount: number }

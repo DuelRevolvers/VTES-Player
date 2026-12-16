@@ -1,5 +1,5 @@
 {
- "fetchedAt": "2026-12-13T22:14:42.462Z",
+ "fetchedAt": "2026-12-16T00:14:46.059Z",
  "pool": [
   "Fifth Edition",
   "Fifth Edition (Anarch)",
@@ -2842,6 +2842,29 @@
    },
    "supported": true
   },
+  "100306": {
+   "card": {
+    "kind": "library",
+    "id": 100306,
+    "name": "Catacombs",
+    "types": [
+     "Equipment"
+    ],
+    "clans": [],
+    "disciplines": [],
+    "poolCost": null,
+    "bloodCost": 1,
+    "cardText": "This equipment card represents a location and does not count as equipment while in play. Unique.\nWhen attempting to rescue a vampire from torpor, the vampire with this location gets +1 stealth and burns 1 less blood if successful.",
+    "burnOption": false,
+    "image": "https://static.krcg.org/card/catacombs.jpg",
+    "sets": [
+     "Ancient Hearts",
+     "Final Nights",
+     "Third Edition"
+    ]
+   },
+   "supported": true
+  },
   "100307": {
    "card": {
     "kind": "library",
@@ -3868,6 +3891,28 @@
      "Ancient Hearts",
      "Final Nights",
      "Print on Demand"
+    ]
+   },
+   "supported": true
+  },
+  "100422": {
+   "card": {
+    "kind": "library",
+    "id": 100422,
+    "name": "Cooler",
+    "types": [
+     "Equipment"
+    ],
+    "clans": [],
+    "disciplines": [],
+    "poolCost": 1,
+    "bloodCost": null,
+    "cardText": "Equipment.\nPut 4 blood counters on this card. During your unlock phase, if the vampire with this equipment is ready, you may move 1 blood from this card to this vampire. Burn this card when it has no counters.",
+    "burnOption": false,
+    "image": "https://static.krcg.org/card/cooler.jpg",
+    "sets": [
+     "Anarchs",
+     "Keepers of Tradition"
     ]
    },
    "supported": true
@@ -8377,6 +8422,33 @@
    },
    "supported": true
   },
+  "100894": {
+   "card": {
+    "kind": "library",
+    "id": 100894,
+    "name": "The Haunting",
+    "types": [
+     "Action"
+    ],
+    "clans": [],
+    "disciplines": [
+     "dem"
+    ],
+    "poolCost": null,
+    "bloodCost": null,
+    "cardText": "[dem] Ⓓ Put this card on a minion. The attached minion burns 1 blood or life during their unlock phase. Minions can burn this card as an action. A minion can have only one The Haunting.\n[DEM] As above, and this is a +1 stealth action.",
+    "burnOption": false,
+    "image": "https://static.krcg.org/card/hauntingthe.jpg",
+    "sets": [
+     "Sabbat War",
+     "Camarilla Edition",
+     "Black Hand",
+     "Keepers of Tradition",
+     "Print on Demand"
+    ]
+   },
+   "supported": true
+  },
   "100897": {
    "card": {
     "kind": "library",
@@ -12323,6 +12395,29 @@
      "Sabbat War",
      "Anarchs",
      "Black Hand"
+    ]
+   },
+   "supported": true
+  },
+  "101345": {
+   "card": {
+    "kind": "library",
+    "id": 101345,
+    "name": "Palatial Estate",
+    "types": [
+     "Equipment"
+    ],
+    "clans": [],
+    "disciplines": [],
+    "poolCost": null,
+    "bloodCost": 2,
+    "cardText": "This equipment card represents a location and does not count as equipment while in play. Unique.\nDuring your master phase, the vampire with this location gains 1 blood.",
+    "burnOption": false,
+    "image": "https://static.krcg.org/card/palatialestate.jpg",
+    "sets": [
+     "Dark Sovereigns",
+     "Final Nights",
+     "Third Edition"
     ]
    },
    "supported": true

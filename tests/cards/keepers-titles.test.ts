@@ -497,6 +497,22 @@ describe("Martinelli's Ring", () => {
     expect(offered(true)).toBe(false);
   });
 
+  it("wave F7a: The Haunting can't be put on the bearer; without the Ring it can", () => {
+    // "…cannot … be the target of cards requiring … Dementation".
+    const targets = (ring: boolean) => {
+      const state = threeSeatGame();
+      Object.assign(state.seats[0]!.minions[0]!, { blood: 4, disciplines: { dem: "basic" } });
+      state.seats[0]!.hand.push({ id: "th1", name: "The Haunting" });
+      if (ring) onMinion(must(state, "W"), "ring1", "Martinelli's Ring");
+      return ids(new VtesEngine(state, testRegistry)).filter((i) => i.startsWith("play:The Haunting"));
+    };
+    const on = (list: string[], t: string) => list.some((i) => i.split(":").includes(t));
+    expect(on(targets(false), "W")).toBe(true);
+    const barred = targets(true);
+    expect(on(barred, "W")).toBe(false);
+    expect(on(barred, "M")).toBe(true);
+  });
+
   it("every pool card the Ring can bar is one this file has checked", () => {
     // Pinned on purpose: a new card requiring Malkavian, Malkavian
     // antitribu, Dementation or Serpentis must be read against the Ring
@@ -523,6 +539,7 @@ describe("Martinelli's Ring", () => {
       "Kindred Spirits", // aimed at another Methuselah: allowed, tested above (wave F2a)
       "Malkavian Rider Clause", // a reaction on a referendum: no minion target
       "Muddled Vampire Hunter", // rush gate, tested above
+      "The Haunting", // put on a minion: the bearer is never a target, tested above (wave F7a)
       "Truth of a Thousand Lies", // both levels, tested above (wave D2)
       "Walk through Arcadia", // Malkavian antitribu: no such vampire in the pool
     ]);

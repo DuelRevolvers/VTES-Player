@@ -205,8 +205,12 @@ describe("the reader deals an action modifier that stays in play by its outside"
   it("positive control: a penalty on an opponent's minion is its player's tool to use, and a counter-out burn its move", () => {
     // "While the employer is bleeding, Camarilla vampires get -1 intercept."
     expect("def" in handCardDef(card("Priestess of Sekhmet"))).toBe(true);
-    // "Burn this card when it has no counters."
-    expect("def" in handCardDef(card("Cooler"))).toBe(true);
+    // "Burn this card when it has no counters." Bundle F wave F7a built
+    // Cooler, and no unbuilt card the reader deals prints the sentence, so
+    // this reads Cooler's own catalogue entry as if it were still unbuilt.
+    const cooler = catalog.cards.find((x) => x.name === "Cooler");
+    if (!cooler) throw new Error("no Cooler in the catalogue");
+    expect("def" in handCardDef({ ...cooler, status: "absent" } as CatalogCard)).toBe(true);
   });
 
   it("positive control: the same shape with a bonus and a use of its own is dealt", () => {

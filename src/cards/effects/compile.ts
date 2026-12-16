@@ -2877,6 +2877,13 @@ function compileActionCard(spec: CardSpec): CardHandler {
                 refuse(ctx, "target");
                 continue;
               }
+              // "The bearer cannot have or be the target of cards requiring
+              // … Dementation" (Martinelli's Ring): The Haunting is both.
+              // docs/malkavian-design.md §7
+              if (bearerBarsCard(t, specRequirement(spec))) {
+                refuse(ctx, "barred");
+                continue;
+              }
               // "Frenzy cards cannot be played on him" (Gotsdam): Enrage
               // is put ON its target.
               if (spec.frenzy && barsFrenzyCards(t)) {
@@ -15444,6 +15451,7 @@ export function compileSpec(spec: CardSpec): CardHandler {
   addAllyBurnRules(spec, handler);
   addRetainerAbilities(spec, handler);
   addUnlockUpkeep(spec, handler);
+  addMasterPhaseBearerBlood(spec, handler);
   addUnlockDamageOwnMinion(spec, handler);
   addEquipmentAbilities(spec, handler);
   addDeclinedBleedBonus(spec, handler);
@@ -17862,6 +17870,26 @@ function addDeclinedBleedBonus(spec: CardSpec, handler: CardHandler): void {
  * which ousts the seat (p. 9, p. 44; owner ruling 2026-12-05, replacing
  * the Spectral Servitor "pool to spare" reading of §4).
  */
+/**
+ * "During your master phase, the vampire with this location gains 1 blood"
+ * (Palatial Estate). Automatic text, so a hook rather than an option; on
+ * the CONTROLLER's master phase only, and never past capacity (p. 6).
+ * docs/malkavian-design.md §7
+ */
+function addMasterPhaseBearerBlood(spec: CardSpec, handler: CardHandler): void {
+  if (spec.permanent?.statics.masterPhaseBearerBlood === undefined) return;
+  const prior = handler.onMasterPhase?.bind(handler);
+  handler.onMasterPhase = (entry, owner, turnSeat, ops) => {
+    prior?.(entry, owner, turnSeat, ops);
+    const n = entry.statics.masterPhaseBearerBlood ?? 0;
+    if (n <= 0 || owner.minion === null || turnSeat !== (entry.controller ?? owner.seat)) return;
+    const m = findMinion(ops.state, owner.minion);
+    if (!m || m.kind !== "vampire") return;
+    const gain = Math.min(n, capacityOf(m) - m.blood);
+    if (gain > 0) ops.emit({ type: "BloodGained", minion: m.id, amount: gain });
+  };
+}
+
 function addUnlockUpkeep(spec: CardSpec, handler: CardHandler): void {
   const up = spec.permanent?.unlockUpkeep;
   if (!up) return;
@@ -20434,6 +20462,21 @@ function addLocationAbilities(spec: CardSpec, handler: CardHandler): void {
               params: { act: "bloodStore", offer: String(i), target: m.id },
             });
           }
+        } else if (o.kind === "cardToBearer") {
+          // "…if the vampire with this equipment is ready, you may move 1
+          // blood from this card to this vampire" (Cooler). A vampire at
+          // capacity would drain it straight back (p. 6), so that is no
+          // option (docs/futile-options-design.md). malkavian-design §7
+          if (held <= 0 || owner.minion === null) continue;
+          const bearer = findMinion(ctx.state, owner.minion);
+          if (!bearer || bearer.kind !== "vampire" || !isReady(bearer) || !canGainBlood(bearer)) continue;
+          out.push({
+            id: `ability:${spec.name}:${entry.card.id}:store:${i}`,
+            kind: "useAbility",
+            label: `${spec.name}: move ${Math.min(o.amount, held)} blood to ${bearer.name}`,
+            source: entry.card.id,
+            params: { act: "bloodStore", offer: String(i) },
+          });
         } else if (o.kind === "poolToCard") {
           // "…move 1 counter from your pool to this card" (Grand Temple of
           // Set). Never your last pool (p. 6). §3
@@ -21112,6 +21155,14 @@ function addLocationAbilities(spec: CardSpec, handler: CardHandler): void {
           ops.emit({ type: "BloodGained", minion: m.id, amount: take });
           // A hunting ground's blood uses up the vampire's one ground a turn.
           if (isHuntingGround) ops.emit({ type: "HuntingGroundUsed", minion: m.id });
+        }
+      } else if (o.kind === "cardToBearer") {
+        // To the vampire the card sits on, read now: it may have moved.
+        const m = owner.minion !== null ? findMinion(ops.state, owner.minion) : null;
+        const take = Math.min(o.amount, entry.counters ?? 0);
+        if (m && take > 0) {
+          ops.removeCounters(entry.card.id, take);
+          ops.emit({ type: "BloodGained", minion: m.id, amount: take });
         }
       } else if (o.kind === "poolToCard") {
         ops.emit({ type: "PoolBurned", seat: controller, amount: o.amount });

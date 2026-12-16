@@ -1006,6 +1006,24 @@ than the 1,130 in the table above; the difference is 3 Conviction cards
 a slightly different discipline test. Re-derive it rather than trusting
 either number.
 
+### Bundle F wave F7a — cards that tick (4 library), 2026-12-15, 0.13.19
+
+`docs/malkavian-design.md` §7.1. Built: The Haunting, Cooler, Palatial
+Estate, Catacombs. Library 1,020 → 1,024, crypt 353, total 1,373 →
+1,377, supported 1,186 → 1,190. Precons: Malkavian antitribu (Black
+Hand) 72% → 75%, (Third Edition) 87% → 89%, Starter Kit 92% → 94%;
+Malkavian (Keepers of Tradition) 81% → 84%; First Blood unchanged at
+85%. Learjet (F7b) waits for its kernel design (§7.2).
+
+- **New:** the blood-store offer `cardToBearer` (Cooler) and the static
+  `masterPhaseBearerBlood`, read by an `onMasterPhase` hook (Palatial
+  Estate). The other two reuse Phantasmagoria's attach, Gregory
+  Winter's upkeep, Living Manse's location-that-is-equipment and
+  Saulot's Healing Touch's rescue discount.
+- **What it found:** the "put this card on a minion" target list never
+  asked Martinelli's Ring. Nothing reached it until The Haunting, the
+  first `attachSelf` card requiring Dementation. It asks now.
+
 ### Bundle C wave 137 — maneuvers, the round's end and the hunt (4 library), 2026-12-13, 0.13.14
 
 `docs/brujah-antitribu-design.md` §9 (built note §9.6), after the owner's
