@@ -1006,6 +1006,29 @@ than the 1,130 in the table above; the difference is 3 Conviction cards
 a slightly different discipline test. Re-derive it rather than trusting
 either number.
 
+### Bundle F wave F4 — intercept and unlocking to block (3 library, 1 crypt), 2026-12-15, 0.13.22
+
+`docs/malkavian-design.md` §9. Built: Babble, Random Patterns, Communal
+Haven: Temple, General Perfidio Díos. Library 1,029 → 1,032, crypt
+353 → 354, total 1,382 → 1,386, supported 1,195 → 1,199. Precons:
+Malkavian antitribu (Black Hand) 79% → 83%, (Third Edition) 90% → 91%;
+Keepers of Tradition 91%, Starter Kit 94% and First Blood 85%
+unchanged.
+
+- **New:** the spec effects `giveBlockerIntercept` and
+  `lockSelfUnlockOther`; `payToUnlock.onlyAtOwnLocation`; the spec field
+  `onePerMethuselah` (the master phase's seat gate without uniqueness);
+  and one derived-layer condition, `ConditionalStatic.targetMinion`,
+  read off `ActionAnnounced.targetMinion` (§9.2).
+- **What it found:** `unique: true` was used for "a Methuselah can have
+  only one" (Augury of Doom), which also makes that card contestable
+  across seats. Left as built; a follow-up (§9.3). Martinelli's Ring now
+  gates both [dem] cards per mode (§9.4). Four older tests pinned these
+  cards as unbuilt, or held a ratio the pool outgrew, and were updated:
+  the Ring's list, a hand-play reader list, the Malkavian opening's crypt
+  list, and the catalogue's "three times the pool" check, which now
+  counts the cards outside the pool instead.
+
 ### Bundle F wave F3 — the block attempt (4 library), 2026-12-15, 0.13.21
 
 `docs/malkavian-design.md` §8. Built: Voice of Madness, Shattered

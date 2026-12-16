@@ -71,7 +71,12 @@ describe("the catalogue", () => {
     // from the wrong source and the search silently stops being able to
     // answer "what am I missing?".
     expect(cards.length).toBeGreaterThan(4000);
-    expect(cards.length).toBeGreaterThan(Object.keys(reg.entries).length * 3);
+    // The relationship, not a ratio: "three times the pool" stopped holding
+    // as the pool grew (wave F4, 1,386 × 3 > 4,149). What the wrong source
+    // would lose is every card OUTSIDE the pool, so count those.
+    const absent = cards.filter((c) => c.status === "absent").length;
+    expect(absent).toBeGreaterThan(0);
+    expect(cards.length).toBe(Object.keys(reg.entries).length + absent);
   });
 
   it("agrees with the registry about what is in the pool", () => {

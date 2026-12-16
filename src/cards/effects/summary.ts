@@ -72,6 +72,7 @@ export const EFFECT_TAGS: Record<EffectPrimitive["kind"], PlayEffectTag | null> 
   grantBurnForIntercept: "intercept",
   setStealthZero: "intercept",
   unlockAndAttemptBlock: "intercept",
+  giveBlockerIntercept: "intercept",
 
   // A card played by hand (docs/hand-play-design.md §9.2): what it does is
   // applied by its player, so the engine knows only that it touches the
@@ -243,6 +244,7 @@ export const EFFECT_TAGS: Record<EffectPrimitive["kind"], PlayEffectTag | null> 
   unlockActor: "unlock",
   unlockAfterResolution: "unlock",
   unlockMinion: "unlock",
+  lockSelfUnlockOther: "unlock",
   unlockViaCorruption: "unlock",
   wake: "wake",
   noLockForBlocking: "wake",

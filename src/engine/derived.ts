@@ -1174,6 +1174,7 @@ function conditionHolds(
     c.directedAtController !== undefined ||
     c.actionDirected !== undefined ||
     c.actingMinion !== undefined ||
+    c.targetMinion !== undefined ||
     c.controller?.targetControlsClan !== undefined ||
     c.controller?.targetControlsReadyClan !== undefined ||
     c.controller?.targetControlsReadyTitle !== undefined;
@@ -1217,6 +1218,17 @@ function conditionHolds(
       // counts on both sides.
       if (f.younger === true && capacityOf(a) >= capacityOf(bearer)) return false;
       if (f.older === true && capacityOf(a) <= capacityOf(bearer)) return false;
+    }
+    // A condition on the minion the action is directed at — "actions
+    // directed against Sabbat vampires you control" (Communal Haven:
+    // Temple). Derived on each read: control can change mid-action.
+    if (c.targetMinion) {
+      const t = announced.targetMinion ? findMinion(state, announced.targetMinion) : null;
+      const f = c.targetMinion;
+      if (!t) return false;
+      if (f.kind !== undefined && t.kind !== f.kind) return false;
+      if (f.sect !== undefined && t.sect !== f.sect) return false;
+      if (f.ownedByBearerController === true && t.controller !== bearer.controller) return false;
     }
     for (const [clans, readyOnly] of [
       [c.controller?.targetControlsClan, false],

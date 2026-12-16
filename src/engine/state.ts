@@ -777,6 +777,17 @@ export interface ConditionalStatic {
     older?: boolean;
     maxCapacity?: number;
   };
+  /** A condition on the minion the action is DIRECTED AT — "…when
+   *  attempting to block actions directed against SABBAT VAMPIRES YOU
+   *  CONTROL" (Communal Haven: Temple). Read off `ActionAnnounced.
+   *  targetMinion`, so an action aimed at a seat or a card never meets it.
+   *  `ownedByBearerController`: the target's controller now is the
+   *  bearer's. docs/malkavian-design.md §9 */
+  targetMinion?: {
+    kind?: MinionKind;
+    sect?: Sect;
+    ownedByBearerController?: boolean;
+  };
   /** "…in combat WITH a Brujah" (Kevin Jackson), "with an ally or younger
    *  vampire" (Ragnar), "with titled vampires" (Roy) — a condition on the
    *  minion on the other side of the live combat.

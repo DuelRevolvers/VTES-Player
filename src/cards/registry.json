@@ -1,5 +1,5 @@
 {
- "fetchedAt": "2026-12-16T01:06:51.163Z",
+ "fetchedAt": "2026-12-16T01:43:40.808Z",
  "pool": [
   "Fifth Edition",
   "Fifth Edition (Anarch)",
@@ -1287,6 +1287,30 @@
      "Vampire: The Eternal Struggle",
      "Sabbat War",
      "Camarilla Edition"
+    ]
+   },
+   "supported": true
+  },
+  "100122": {
+   "card": {
+    "kind": "library",
+    "id": 100122,
+    "name": "Babble",
+    "types": [
+     "Reaction"
+    ],
+    "clans": [],
+    "disciplines": [
+     "dem"
+    ],
+    "poolCost": null,
+    "bloodCost": null,
+    "cardText": "[dem] Give another ready minion +1 intercept.\n[DEM] Not usable by a blocking minion. Lock this vampire to unlock another ready minion.",
+    "burnOption": false,
+    "image": "https://static.krcg.org/card/babble.jpg",
+    "sets": [
+     "Black Hand",
+     "Print on Demand"
     ]
    },
    "supported": true
@@ -3585,6 +3609,29 @@
     "sets": [
      "Black Hand",
      "Third Edition"
+    ]
+   },
+   "supported": true
+  },
+  "100386": {
+   "card": {
+    "kind": "library",
+    "id": 100386,
+    "name": "Communal Haven: Temple",
+    "types": [
+     "Master"
+    ],
+    "clans": [],
+    "disciplines": [],
+    "poolCost": 1,
+    "bloodCost": null,
+    "cardText": "Master: location.\nEach Sabbat vampire you control gets +1 intercept when attempting to block actions directed against Sabbat vampires you control. A Methuselah may have only one Communal Haven: Temple in play.",
+    "burnOption": false,
+    "image": "https://static.krcg.org/card/communalhaventemple.jpg",
+    "sets": [
+     "Sabbat",
+     "Sabbat War",
+     "Black Hand"
     ]
    },
    "supported": true
@@ -14554,6 +14601,32 @@
    },
    "supported": true
   },
+  "101540": {
+   "card": {
+    "kind": "library",
+    "id": 101540,
+    "name": "Random Patterns",
+    "types": [
+     "Action Modifier",
+     "Reaction"
+    ],
+    "clans": [],
+    "disciplines": [
+     "aus",
+     "dem"
+    ],
+    "poolCost": null,
+    "bloodCost": null,
+    "cardText": "[aus][dem] [REACTION] +1 intercept.\n[AUS][DEM] [ACTION MODIFIER] Only usable if a minion attempts to block. The blocking minion gets -1 intercept.",
+    "burnOption": false,
+    "image": "https://static.krcg.org/card/randompatterns.jpg",
+    "sets": [
+     "Black Hand",
+     "Print on Demand"
+    ]
+   },
+   "supported": true
+  },
   "101541": {
    "card": {
     "kind": "library",
@@ -25204,6 +25277,31 @@
     "sets": [
      "Third Edition",
      "Sabbat Preconstructed"
+    ]
+   },
+   "supported": true
+  },
+  "200500": {
+   "card": {
+    "kind": "crypt",
+    "id": 200500,
+    "name": "General Perfidio Díos (G3)",
+    "clan": "Malkavian antitribu",
+    "capacity": 5,
+    "group": 3,
+    "disciplines": {
+     "Dem": "basic",
+     "Obf": "basic",
+     "Aus": "superior"
+    },
+    "cardText": "Sabbat bishop: Perfidio can burn 1 blood to unlock and attempt to block an action directed at a location you control.",
+    "advanced": false,
+    "image": "https://static.krcg.org/card/generalperfidiodiosg3.jpg",
+    "sets": [
+     "Anarchs",
+     "Black Hand",
+     "Third Edition",
+     "Print on Demand"
     ]
    },
    "supported": true

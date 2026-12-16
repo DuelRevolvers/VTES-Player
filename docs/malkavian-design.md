@@ -566,3 +566,80 @@ the reaction enumerator:
 
 Without the gate, a Mirror put on a bearer would only be burned by the
 Ring's sweep, after the action had already ended.
+
+## 9. Wave F4 — intercept and unlocking to block (built 0.13.22)
+
+Three cards are card-layer vocabulary. Communal Haven: Temple adds one
+condition to the derived layer (§9.2), which is the "filtered by what
+the action targets" piece §3 listed for this wave. Tests:
+`tests/cards/malkavian-intercept-wave.test.ts`.
+
+### 9.1 How each card is built
+
+- **Babble.** A reaction with two new effects.
+  - Basic, `giveBlockerIntercept`: "Give another ready minion +1
+    intercept." Intercept is played only when it's needed (p. 26), and
+    only a minion attempting a block needs it. So the card is offered
+    during a block attempt whose intercept falls short. The player is
+    any ready minion other than the blocker, and the blocker gets the
+    +1.
+  - Superior, `lockSelfUnlockOther`: "Lock this vampire to unlock
+    another ready minion." It's offered in state A with no block attempt
+    open, so a blocking minion never has it. The target is any
+    Methuselah's locked, ready minion. The lock is paid even if the
+    target can't be unlocked when the card resolves. The unlock goes
+    through `unlockReactingMinion`, so Burden the Mind's tax applies.
+    [ANK 20200607]: the freed minion's Methuselah then blocks, or
+    doesn't, in normal sequence.
+- **Random Patterns.** `modifierOrReaction`, split by `role`. The
+  reaction half (basic) is `modifyIntercept` +1 for the blocker. The
+  modifier half (superior) is `modifyBlockerIntercept` −1, played by the
+  acting minion. "[aus][dem]" with no "or" between the icons means both
+  are required, as with Scalpel Tongue: `{ all: ["aus", "dem"] }`.
+- **General Perfidio Díos.** `cryptPerm` with Eternal Vigilance's
+  `payToUnlock` (1 blood, window `action`, `andBlock`). It also has a
+  new filter, `onlyAtOwnLocation`: the action is directed, its target
+  card is a location, and the asking seat controls it now. A stolen
+  location answers to whoever holds it, as Guard Duty's does. There's no
+  once-per-action latch: he may use it again within one action
+  [LSJ 20030605].
+- **Communal Haven: Temple.** A seat location with a controller-scoped
+  aura for Sabbat vampires. The aura carries a conditional +1 intercept
+  with the new `targetMinion` condition (§9.2). "A Methuselah may have
+  only one" is the new spec field `onePerMethuselah`. It's the same
+  seat gate `unique` has, but the card isn't unique, so two
+  Methuselahs' Temples are never contested (p. 17).
+
+### 9.2 The one derived-layer change
+
+`ConditionalStatic.targetMinion` (`src/engine/state.ts`) has three
+fields: `kind`, `sect` and `ownedByBearerController`. `conditionHolds`
+(`derived.ts`) reads it from `ActionAnnounced.targetMinion`, which every
+announcement already carries. It's an action condition, so it never
+holds outside an action, and an action aimed at a seat or a card never
+meets it. Control is checked on every read, not stored.
+
+### 9.4 Martinelli's Ring
+
+Both cards require Dementation, so the Ring is read as in §8.3: a
+bearer can't use them on itself [LSJ 20080212], and a card that lands
+on a bearer isn't offered (owner, 2026-11-25). In the reaction
+enumerator:
+
+| Card and mode | Who wears the Ring | Result |
+| --- | --- | --- |
+| Babble basic | The player (gives to another) | Stands |
+| Babble basic | The blocker it would help | Not offered |
+| Babble superior | The player ("lock this vampire") | Not offered |
+| Babble superior | A minion it could unlock | That target isn't offered |
+| Random Patterns basic | The blocker (its own intercept) | Not offered |
+| Random Patterns superior | The actor (its own action) | Not offered |
+| Random Patterns superior | The blocker (it gets −1) | Not offered |
+
+### 9.3 Found while building
+
+- **`unique: true` stands for two different rules.** On Augury of Doom
+  ("A Methuselah can have only one") it also makes the card unique, so
+  two Methuselahs' copies would be contested (p. 17). Temple uses
+  `onePerMethuselah` instead. Augury and any sibling built the same way
+  are left as built, as a follow-up.

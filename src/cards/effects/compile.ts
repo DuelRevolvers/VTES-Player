@@ -6193,6 +6193,31 @@ function effectsRefusal(
         }
         break;
       }
+      case "giveBlockerIntercept": {
+        // "Give ANOTHER ready minion +1 intercept" (Babble): still only
+        // when needed (p. 26), so the one minion it can help is the one
+        // attempting the block — and the reactor is someone else.
+        const ba = ctx.blockAttempt;
+        if (!ba) return { code: "window", detail: "no block attempt" };
+        if (ba.blocker === minion.id) return { code: "actor", detail: "not the blocking minion" };
+        const blocker = findMinion(ctx.state, ba.blocker);
+        if (!blocker || !isReady(blocker)) return { code: "target", detail: "a ready blocking minion" };
+        if (!interceptNeeded(ctx.state, af, ba, ba.blocker)) {
+          return { code: "window", detail: "intercept not needed" };
+        }
+        break;
+      }
+      case "lockSelfUnlockOther": {
+        // "Not usable by a blocking minion. Lock this vampire to unlock
+        // another ready minion" (Babble): a state A reaction, so whoever
+        // it frees can still attempt a block [ANK 20200607].
+        if (ctx.blockAttempt?.blocker === minion.id) {
+          return { code: "actor", detail: "not the blocking minion" };
+        }
+        if (af.step !== "A" || ctx.blockAttempt) return { code: "window" };
+        if (af.noUnlock) return { code: "barred", detail: "minions cannot unlock" };
+        break;
+      }
       case "wake":
         if (!minion.locked) return { code: "actor", detail: "locked minion" };
         break;
@@ -7140,6 +7165,26 @@ function compileModifierOrReaction(spec: CardSpec): CardHandler {
               refuse(ctx, "barred", "Martinelli's Ring");
               continue;
             }
+            // Wave F4 (malkavian-design §9.4). Used ON THE PLAYER: +1
+            // intercept for itself, "lock this vampire", or a modifier on
+            // its own action (the owner's modifier reading). And LANDING
+            // on the blocker: Babble's gift, Random Patterns' −1.
+            const onSelf =
+              modeRole(mode) === "modifier" ||
+              mode.effects.some((e) => e.kind === "modifyIntercept" || e.kind === "lockSelfUnlockOther");
+            if (onSelf && bearerBarsCard(m, req)) {
+              refuse(ctx, "barred", "Martinelli's Ring");
+              continue;
+            }
+            const onBlocker = mode.effects.some(
+              (e) => e.kind === "giveBlockerIntercept" || e.kind === "modifyBlockerIntercept",
+            );
+            const bearingBlocker =
+              onBlocker && ctx.blockAttempt ? findMinion(ctx.state, ctx.blockAttempt.blocker) : null;
+            if (bearingBlocker && bearerBarsCard(bearingBlocker, req)) {
+              refuse(ctx, "barred", "Martinelli's Ring");
+              continue;
+            }
           }
           // "Not usable by a vampire with more than 0 intercept"
           // (Legwork). Per-minion, so it lives here rather than in
@@ -7251,6 +7296,26 @@ function compileModifierOrReaction(spec: CardSpec): CardHandler {
               if (helperShort) refuse(ctx, "cost", `a helper with ${eff.amount} blood`);
               else refuse(ctx, "target");
             }
+          } else if (mode.effects.some((e) => e.kind === "giveBlockerIntercept")) {
+            // The recipient is the blocker (the gate above), named in the
+            // option so resolution gives it to that minion and no other.
+            const ba = ctx.blockAttempt;
+            if (ba) options.push(makeOption(spec, card, m, mode, { target: ba.blocker }));
+          } else if (mode.effects.some((e) => e.kind === "lockSelfUnlockOther")) {
+            // "…unlock ANOTHER READY minion": any Methuselah's, so long as
+            // it is locked (otherwise there is nothing to unlock) and not
+            // in torpor (p. 6).
+            const before = options.length;
+            for (const seat of ctx.state.seats) {
+              if (seat.ousted) continue;
+              for (const mm of seat.minions) {
+                if (mm.id === m.id || !mm.locked || !isReady(mm)) continue;
+                // A Martinelli's Ring bearer is never its target (§9.4).
+                if (bearerBarsCard(mm, specRequirement(spec))) continue;
+                options.push(makeOption(spec, card, m, mode, { target: mm.id }));
+              }
+            }
+            if (options.length === before) refuse(ctx, "target", "a locked ready minion");
           } else if (mode.effects.some((e) => e.kind === "wakeOther")) {
             // "Choose a LOCKED wraith or zombie ally you control. The
             // chosen ally wakes." A woken ally is not unlocked (p. 44), so
@@ -7678,6 +7743,35 @@ function compileModifierOrReaction(spec: CardSpec): CardHandler {
             const target = play.params["target"];
             if (!target) throw new Error(`${spec.name}: no wake target`);
             ops.emit({ type: "MinionWoke", minion: target });
+            break;
+          }
+          case "giveBlockerIntercept": {
+            const target = play.params["target"];
+            if (!target) throw new Error(`${spec.name}: no intercept target`);
+            // Re-derived at resolution: a blocker that has left play gets
+            // nothing.
+            if (!findMinion(ops.state, target)) break;
+            ops.emit({
+              type: "InterceptModified",
+              actionId: af.actionId,
+              minion: target,
+              delta: e.amount,
+              source: spec.name,
+            });
+            break;
+          }
+          case "lockSelfUnlockOther": {
+            if (!play.minion) throw new Error(`${spec.name}: no playing minion`);
+            const target = play.params["target"];
+            if (!target) throw new Error(`${spec.name}: no unlock target`);
+            // The lock is the price, paid whatever happens to the target.
+            const self = findMinion(ops.state, play.minion);
+            if (self && !self.locked) ops.emit({ type: "MinionLocked", minion: play.minion });
+            // Re-derived at resolution: still in play, ready and locked, and
+            // the action has not barred unlocking since (The Sleeping Mind).
+            const t = findMinion(ops.state, target);
+            if (!t || !isReady(t) || !t.locked || af.noUnlock) break;
+            ops.unlockReactingMinion(target);
             break;
           }
           case "noLockForBlocking": {
@@ -8726,6 +8820,11 @@ function compileMasterCard(spec: CardSpec): CardHandler {
       if (seat.pool < masterPool) return refuseAll(ctx, "cost", `${masterPool} pool`);
       if (spec.unique && seatControlsCopy(ctx.state, ctx.seat, spec.name)) {
         return refuseAll(ctx, "limit", "unique, already in play");
+      }
+      // "A Methuselah may have only one X in play" — the same seat gate,
+      // with no contest between seats (malkavian-design §9).
+      if (spec.onePerMethuselah && seatControlsCopy(ctx.state, ctx.seat, spec.name)) {
+        return refuseAll(ctx, "limit", "one per Methuselah, already in play");
       }
       // "Requires a ready Anarch" / "…a ready Sabbat vampire" — a
       // condition on the METHUSELAH, not on any acting minion: you must
@@ -20162,6 +20261,19 @@ function addLocationAbilities(spec: CardSpec, handler: CardHandler): void {
           if (c.payer.blood < payUnlock.blood) continue;
           const af = ctx.action;
           if (payUnlock.oncePerAction && af && entry.payUnlockAction === af.actionId) continue;
+          // "…an action directed at a LOCATION YOU CONTROL" (General
+          // Perfidio Díos): the action's target card is a location, and
+          // its controller now is the asking seat — a stolen location
+          // answers to whoever holds it (malkavian-design §9).
+          if (payUnlock.onlyAtOwnLocation === true) {
+            const tp = af?.directed ? af.targetPermanent : undefined;
+            const loc = tp
+              ? ctx.state.seats
+                  .flatMap((s) => s.permanents.map((p) => ({ p, holder: s.id })))
+                  .find(({ p }) => p.card.id === tp && p.tags.includes("location"))
+              : undefined;
+            if (!loc || (loc.p.controller ?? loc.holder) !== ctx.seat) continue;
+          }
           // "…to unlock AND ATTEMPT TO BLOCK" is only for a vampire that may
           // attempt to block this action: not your own, not past the prey
           // and predator limits [ANK 20180623], not after your seat declined

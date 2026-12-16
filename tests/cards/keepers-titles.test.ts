@@ -531,6 +531,7 @@ describe("Martinelli's Ring", () => {
       .map((c) => c.name)
       .sort();
     expect(found).toEqual([
+      "Babble", // self, target and blocker sides, malkavian-intercept-wave.test.ts (wave F4)
       "Childling Muse", // employ gate and arrival burn, tested above
       "Confusion", // the bearer's own action modifier, tested above (wave D2)
       "Deny", // both halves the bearer's own, tested above (wave F2a)
@@ -539,6 +540,7 @@ describe("Martinelli's Ring", () => {
       "Kindred Spirits", // aimed at another Methuselah: allowed, tested above (wave F2a)
       "Malkavian Rider Clause", // a reaction on a referendum: no minion target
       "Muddled Vampire Hunter", // rush gate, tested above
+      "Random Patterns", // both halves, both sides, malkavian-intercept-wave.test.ts (wave F4)
       "Shattered Mirror", // blocker and actor sides, malkavian-block-wave.test.ts (wave F3)
       "The Haunting", // put on a minion: the bearer is never a target, tested above (wave F7a)
       "Truth of a Thousand Lies", // both levels, tested above (wave D2)

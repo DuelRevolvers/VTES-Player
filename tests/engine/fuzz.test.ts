@@ -1607,6 +1607,12 @@ function fourSeatGame(seed: number): GameState {
     "Shattered Mirror",
     "Circumspect Revelation",
     "Dominion",
+    // Bundle F, wave F4: intercept and unlocking to block — a reaction
+    // that helps another blocker or unlocks another minion, a dual-typed
+    // intercept card, and a Sabbat intercept location.
+    "Babble",
+    "Random Patterns",
+    "Communal Haven: Temple",
   ];
   const seats = ["A", "B", "C", "D"].map((id, i) => {
     const cards: CardInstance[] = [];
@@ -1857,6 +1863,9 @@ function fourSeatGame(seed: number): GameState {
             ["w38", "Aristotle de Laurent (G3)", { pot: "basic" as const, aus: "superior" as const, dem: "superior" as const, obf: "superior" as const, pre: "superior" as const }],
             ["w39", "Bela (G5)", { ani: "basic" as const, obf: "basic" as const, pro: "basic" as const, dem: "superior" as const }],
             ["w40", "Tryphosa (G4)", { aus: "superior" as const, dem: "superior" as const, dom: "superior" as const, obf: "superior" as const, pot: "superior" as const }],
+            // Bundle F, wave F4: burns blood to unlock and block an action
+            // aimed at a location his Methuselah controls.
+            ["w41", "General Perfidio Díos (G3)", { dem: "basic" as const, obf: "basic" as const, aus: "superior" as const }],
           ] as const
         ).map(([suffix, crypt, disciplines]) => {
           const brujahAntitribu = WAVE_134_CRYPT.has(crypt);
@@ -1879,10 +1888,12 @@ function fourSeatGame(seed: number): GameState {
             ...((["w17", "w18", "w19", "w20", "w21", "w22", "w23", "w24", "w25", "w26", "w27"] as string[]).includes(suffix)
               ? { clan: "Brujah antitribu" as const }
               : {}),
-            ...((["w28", "w29", "w30", "w31", "w32", "w33", "w34", "w37", "w38"] as string[]).includes(suffix)
+            ...((["w28", "w29", "w30", "w31", "w32", "w33", "w34", "w37", "w38", "w41"] as string[]).includes(suffix)
               ? { clan: "Malkavian antitribu" as const }
               : {}),
-            ...(crypt === "Kite (G2)" || crypt === "Rodolfo (G3)" ? { title: "bishop" as const } : {}),
+            ...(crypt === "Kite (G2)" || crypt === "Rodolfo (G3)" || crypt === "General Perfidio Díos (G3)"
+              ? { title: "bishop" as const }
+              : {}),
             ...(crypt === "Bloody Mary (G5)"
               ? { clan: "Malkavian" as const, sect: "camarilla" as const, title: "primogen" as const }
               : {}),

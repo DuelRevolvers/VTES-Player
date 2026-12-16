@@ -237,6 +237,16 @@ export type EffectPrimitive =
    *  ("this vampire burns 1 blood to unlock", Deep Ecology) — it gates
    *  the option as well as charging it (p. 9). */
   | { kind: "unlockMinion"; bloodCost?: number }
+  /** "Give ANOTHER ready minion +N intercept" (Babble basic). Intercept is
+   *  played only when needed (p. 26), and only the minion attempting the
+   *  block needs it, so the recipient is that blocker and the reactor is
+   *  anyone else. docs/malkavian-design.md §9 */
+  | { kind: "giveBlockerIntercept"; amount: number }
+  /** "Not usable by a blocking minion. Lock this vampire to unlock another
+   *  ready minion" (Babble superior) — state A, any Methuselah's locked
+   *  ready minion, through the unlock-effect funnel (Burden the Mind).
+   *  docs/malkavian-design.md §9 */
+  | { kind: "lockSelfUnlockOther" }
   /** "During this action, this vampire can burn 1 blood to get +1
    *  intercept" (Eyes of the Wild) — a repeatable, action-scoped grant. */
   | { kind: "grantBurnForIntercept" }
@@ -2981,6 +2991,11 @@ export interface CardSpec {
   /** Unique: a seat may not voluntarily play a second copy (p. 17).
    *  Cross-player contests are not modeled yet (see CLAUDE.md gaps). */
   unique?: boolean;
+  /** "A Methuselah may have only one X in play" (Communal Haven: Temple):
+   *  the per-seat gate `unique` has, WITHOUT the card being unique — two
+   *  Methuselahs may each hold one, and nothing is contested (p. 17).
+   *  docs/malkavian-design.md §9 */
+  onePerMethuselah?: boolean;
   /** "Put Charnas on a minion (this is a +1 stealth Ⓓ action if the target
    *  minion is controlled by another Methuselah)" — a retainer employed
    *  onto ANY minion in play, not only the actor. Still an employ action
@@ -3571,6 +3586,10 @@ export interface CardSpec {
        *  attempt to block" (Trophy: Domain): latched on the entry by the
        *  action's id (`payUnlockAction`). */
       oncePerAction?: boolean;
+      /** "…to unlock and attempt to block an action DIRECTED AT A LOCATION
+       *  YOU CONTROL" (General Perfidio Díos) — asked of the action's
+       *  target card, and of who controls it now. docs/malkavian-design.md §9 */
+      onlyAtOwnLocation?: boolean;
     };
     /**
      * The UNCONTROLLED REGION as something a card in play works on

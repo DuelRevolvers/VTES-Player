@@ -143,6 +143,7 @@ describe("the opening (§0.2)", () => {
     200137, // Aristotle de Laurent, F2b
     200186, // Bela, F2b
     201390, // Tryphosa, F2b
+    200500, // General Perfidio Díos, F4
   ];
 
   it("admits exactly those 17, the nine built and the later waves', and no other legacy Malkavian", () => {

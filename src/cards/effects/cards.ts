@@ -21571,6 +21571,82 @@ export const cardSpecs: CardSpec[] = [
     usable: [],
     modes: [{ level: "basic", discipline: null, effects: [] }],
   },
+  // --- Bundle F wave F4: intercept and unlocking to block ---
+  // docs/malkavian-design.md §9
+  {
+    // "[dem] Give another ready minion +1 intercept.
+    //  [DEM] Not usable by a blocking minion. Lock this vampire to unlock
+    //  another ready minion."
+    //
+    // [ANK 20200607]: sequencing applies — the unlocked minion's
+    // Methuselah blocks (or not) in turn, as normal.
+    krcgId: 100122,
+    name: "Babble",
+    cardType: "reaction",
+    bloodCost: 0,
+    usable: [],
+    modes: [
+      { level: "basic", discipline: "dem", effects: [{ kind: "giveBlockerIntercept", amount: 1 }] },
+      { level: "superior", discipline: "dem", effects: [{ kind: "lockSelfUnlockOther" }] },
+    ],
+  },
+  {
+    // "[aus][dem] [REACTION] +1 intercept.
+    //  [AUS][DEM] [ACTION MODIFIER] Only usable if a minion attempts to
+    //  block. The blocking minion gets -1 intercept."
+    //
+    // Two icons side by side are BOTH required (Scalpel Tongue's reading);
+    // each half goes to its own minion through `role`.
+    krcgId: 101540,
+    name: "Random Patterns",
+    cardType: "modifierOrReaction",
+    bloodCost: 0,
+    usable: [],
+    modes: [
+      {
+        level: "basic",
+        discipline: { all: ["aus", "dem"] },
+        role: "reaction",
+        effects: [{ kind: "modifyIntercept", amount: 1 }],
+      },
+      {
+        level: "superior",
+        discipline: { all: ["aus", "dem"] },
+        role: "modifier",
+        effects: [{ kind: "modifyBlockerIntercept", amount: -1 }],
+      },
+    ],
+  },
+  {
+    // "Master: location. Each Sabbat vampire you control gets +1 intercept
+    //  when attempting to block actions directed against Sabbat vampires
+    //  you control. A Methuselah may have only one Communal Haven: Temple
+    //  in play."
+    krcgId: 100386,
+    name: "Communal Haven: Temple",
+    cardType: "master",
+    bloodCost: 0,
+    poolCost: 1,
+    onePerMethuselah: true,
+    permanent: {
+      where: "seat",
+      statics: {},
+      tags: ["Communal Haven: Temple", "location"],
+      aura: {
+        scope: "controller",
+        sect: "sabbat",
+        kind: "vampire",
+        conditional: [
+          {
+            intercept: 1,
+            targetMinion: { kind: "vampire", sect: "sabbat", ownedByBearerController: true },
+          },
+        ],
+      },
+    },
+    usable: [],
+    modes: [{ level: "basic", discipline: null, effects: [] }],
+  },
   // --- Bundle F wave F7a: cards that tick ---
   // docs/malkavian-design.md §7
   {
@@ -22734,6 +22810,13 @@ export const cryptSpecs: CardSpec[] = [
   }),
   // "Independent: Bela cannot perform political actions. -1 stealth."
   cryptPerm(200186, "Bela (G5)", { statics: { stealth: -1, cannotActPolitical: true } }),
+  // Bundle F, wave F4 (docs/malkavian-design.md §9).
+  // "Sabbat bishop: Perfidio can burn 1 blood to unlock and attempt to
+  //  block an action directed at a location you control." As often as he
+  //  is locked again in one action [LSJ 20030605], so not once per action.
+  cryptPerm(200500, "General Perfidio Díos (G3)", {
+    payToUnlock: { blood: 1, window: "action", who: "bearer", andBlock: true, onlyAtOwnLocation: true },
+  }),
   // "Camarilla Prince of Rome: While Tryphosa is ready, any Malkavian's
   //  bleed actions cost 1 additional blood and get +1 stealth." The cost
   //  is paid only if the bleed succeeds [PIB 20121031]. "Malkavian" is

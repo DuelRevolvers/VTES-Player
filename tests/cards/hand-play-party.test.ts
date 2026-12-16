@@ -433,7 +433,8 @@ describe("the reader, on the real cards", () => {
       if (!("def" in v)) throw new Error(`${n}: ${v.refused}`);
       return v.def;
     };
-    for (const n of ["Peacemaker", "Watch Commander", "Babble", "Veil of Silence", "Hard Case"]) defOf(n);
+    // Babble left this list when wave F4 built it (malkavian-design §9).
+    for (const n of ["Peacemaker", "Watch Commander", "Veil of Silence", "Hard Case"]) defOf(n);
     const night = defOf("Nightshades");
     const sup = night.modes.find((m) => m.level === "superior")!;
     const basic = night.modes.find((m) => m.level === "basic")!;
