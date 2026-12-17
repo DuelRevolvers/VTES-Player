@@ -1006,6 +1006,27 @@ than the 1,130 in the table above; the difference is 3 Conviction cards
 a slightly different discipline test. Re-derive it rather than trusting
 either number.
 
+### Bundle F wave F5 — torpor (3 library), 2026-12-16, 0.13.23
+
+`docs/malkavian-design.md` §10. Built: Coma, Sleep of Reason, Cardinal
+Sin: Insubordination. Library 1,032 → 1,035, crypt 354, total 1,386 →
+1,389, supported 1,199 → 1,202. Precons: Malkavian antitribu (Black
+Hand) 83% → 88%; Malkavian (Keepers of Tradition) 91% → 93%; Malkavian
+(First Blood) 85% → 87%; Malkavian antitribu (Third Edition) 91% and
+Starter Kit 94% unchanged.
+
+- **New:** `strikeIncapacitate.vampireOnly` and `.skipNextUnlock`; the
+  action effect `actionTorporVampire`; the usability rule
+  `afterCombatWithThis` and the effect `torporCombatOpponent`, offered
+  after a block combat or a rush's combat; `ActionFrame.rushFought`.
+- **What it found:** the list of after-resolution rules was written in
+  three places, and a new rule has to be in all three or the window
+  never opens for it. `AFTER_RESOLUTION_RULES` is now the one list
+  (§10.3). Coma answers the strike half of the Martinelli's Ring
+  question: a bearer may play it (§10.2, for the owner to confirm); it
+  is never played at a bearer, and Sleep of Reason never names one. The
+  Ring's pinned list in `keepers-titles.test.ts` gained both.
+
 ### Bundle F wave F4 — intercept and unlocking to block (3 library, 1 crypt), 2026-12-15, 0.13.22
 
 `docs/malkavian-design.md` §9. Built: Babble, Random Patterns, Communal

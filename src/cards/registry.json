@@ -1,5 +1,5 @@
 {
- "fetchedAt": "2026-12-16T01:43:40.808Z",
+ "fetchedAt": "2026-12-16T23:59:48.508Z",
  "pool": [
   "Fifth Edition",
   "Fifth Edition (Anarch)",
@@ -2753,6 +2753,30 @@
    },
    "supported": true
   },
+  "100296": {
+   "card": {
+    "kind": "library",
+    "id": 100296,
+    "name": "Cardinal Sin: Insubordination",
+    "types": [
+     "Reaction"
+    ],
+    "clans": [],
+    "disciplines": [],
+    "poolCost": null,
+    "bloodCost": null,
+    "cardText": "Requires a ready archbishop, priscus, cardinal or regent.\nOnly usable after a combat involving this vampire and a non-titled Sabbat vampire; only usable if the opposing vampire is ready. Usable by a locked vampire. The opposing vampire goes into torpor.",
+    "burnOption": false,
+    "image": "https://static.krcg.org/card/cardinalsininsubordination.jpg",
+    "sets": [
+     "Sabbat",
+     "Sabbat War",
+     "Black Hand",
+     "Third Edition"
+    ]
+   },
+   "supported": true
+  },
   "100297": {
    "card": {
     "kind": "library",
@@ -3542,6 +3566,35 @@
     "sets": [
      "Fifth Edition (Anarch)",
      "New Blood III"
+    ]
+   },
+   "supported": true
+  },
+  "100378": {
+   "card": {
+    "kind": "library",
+    "id": 100378,
+    "name": "Coma",
+    "types": [
+     "Combat"
+    ],
+    "clans": [],
+    "disciplines": [
+     "dem"
+    ],
+    "poolCost": null,
+    "bloodCost": 3,
+    "cardText": "[dem] Strike: send the opposing vampire to torpor.\n[DEM] As above, and the opposing vampire does not unlock as normal during their next unlock phase.",
+    "burnOption": false,
+    "image": "https://static.krcg.org/card/coma.jpg",
+    "sets": [
+     "Sabbat",
+     "Sabbat War",
+     "Camarilla Edition",
+     "Black Hand",
+     "Third Edition",
+     "First Blood",
+     "Print on Demand"
     ]
    },
    "supported": true
@@ -16680,6 +16733,31 @@
      "Sabbat War",
      "Kindred Most Wanted",
      "Third Edition"
+    ]
+   },
+   "supported": true
+  },
+  "101803": {
+   "card": {
+    "kind": "library",
+    "id": 101803,
+    "name": "Sleep of Reason",
+    "types": [
+     "Action"
+    ],
+    "clans": [],
+    "disciplines": [
+     "dem"
+    ],
+    "poolCost": null,
+    "bloodCost": 2,
+    "cardText": "[dem] Ⓓ Send a younger vampire with 0 or 1 blood to torpor.\n[DEM] As above, but the vampire can be the same age or older.",
+    "burnOption": false,
+    "image": "https://static.krcg.org/card/sleepofreason.jpg",
+    "sets": [
+     "Gehenna",
+     "Keepers of Tradition",
+     "Print on Demand"
     ]
    },
    "supported": true

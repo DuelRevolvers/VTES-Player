@@ -1613,6 +1613,11 @@ function fourSeatGame(seed: number): GameState {
     "Babble",
     "Random Patterns",
     "Communal Haven: Temple",
+    // Bundle F, wave F5: torpor — a strike, a directed action filtered by
+    // blood and age, and a reaction after a combat with a Sabbat inferior.
+    "Coma",
+    "Sleep of Reason",
+    "Cardinal Sin: Insubordination",
   ];
   const seats = ["A", "B", "C", "D"].map((id, i) => {
     const cards: CardInstance[] = [];

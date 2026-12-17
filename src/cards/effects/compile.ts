@@ -260,7 +260,17 @@ export function asAnnouncedOpen(ctx: PlayContext, af: ActionFrame): boolean {
 }
 
 /** The rules that put a modifier or reaction in `action.afterResolution`. */
-const AFTER_RESOLUTION_RULES: readonly UsabilityRule[] = ["afterResolutionByActor", "afterResolutionByTarget"];
+/** Every rule that lets a card into `action.afterResolution` — the ONE
+ *  list, read by the window partition in `compileModifierOrReaction`, by
+ *  its per-mode gate and by `deckGatedWindowsOf` (which decides whether
+ *  the window opens at all). `afterCombatWithThis` is there for a rush's
+ *  combat (Cardinal Sin: Insubordination); it was missing from two of
+ *  three copies when they were three. docs/malkavian-design.md §10 */
+const AFTER_RESOLUTION_RULES: readonly UsabilityRule[] = [
+  "afterResolutionByActor",
+  "afterResolutionByTarget",
+  "afterCombatWithThis",
+];
 
 /**
  * p. 26: "Stealth can be added during an action only when needed, that
@@ -332,6 +342,24 @@ function rulesHold(
         // "Cannot be used to start a new combat if there is already a
         // pending combat queued" [RTR 20020501].
         if (af.queuedCombats.length > 0) return false;
+        break;
+      }
+      case "afterCombatWithThis": {
+        // "Only usable after a combat involving THIS vampire and <the
+        // acting vampire>": the block combat just over (this seat's
+        // blocker), or a rush's combat (this seat's target) once the
+        // action has resolved. WHICH minion of the seat is the effect's
+        // own gate (`torporCombatOpponent`). "Only usable if the opposing
+        // vampire is ready." docs/malkavian-design.md §10
+        const blockWin =
+          af.step === "afterBlockCombat" && af.blockCombatEnded?.blockerSeat === ctx.seat;
+        const rushWin =
+          af.step === "afterResolution" &&
+          af.rushFought !== undefined &&
+          findMinion(ctx.state, af.rushFought)?.controller === ctx.seat;
+        if (!blockWin && !rushWin) return false;
+        const actor = findMinion(ctx.state, af.acting);
+        if (!actor || actor.kind !== "vampire" || !isReady(actor)) return false;
         break;
       }
       case "predatorIsActing":
@@ -2208,6 +2236,7 @@ function targetRider(mode: CardMode): EffectPrimitive | null {
       e.kind === "actionAddBloodToVampire" ||
       e.kind === "stealMinionOnSuccess" ||
       e.kind === "actionStun" ||
+      e.kind === "actionTorporVampire" ||
       e.kind === "actionStealBlood" ||
       e.kind === "actionDiablerize" ||
       e.kind === "actionSteal" ||
@@ -2409,6 +2438,28 @@ function bankBloodRecipients(
   return out;
 }
 
+/** "Ⓓ Send a younger vampire with 0 or 1 blood to torpor" (Sleep of
+ *  Reason) — every term in one place, asked at announcement AND at
+ *  resolution: a reaction can feed the target between the two, and then
+ *  "the action fizzles" [LSJ 20090514]. Any Methuselah's vampire: naming
+ *  one's own makes the action undirected (p. 25). A vampire in torpor is
+ *  not one it can send there. docs/malkavian-design.md §10 */
+function torporVampireTargetOk(
+  m: MinionState,
+  actor: MinionState,
+  e: { maxBlood: number; youngerOnly: boolean },
+  seatId: string,
+  cardDisciplines: string[] = [],
+): boolean {
+  if (m.kind !== "vampire" || !isReady(m)) return false;
+  if (m.blood > e.maxBlood) return false;
+  if (e.youngerOnly && capacityOf(m) >= capacityOf(actor)) return false;
+  // "The bearer cannot … be the target of cards requiring … Dementation"
+  // (Martinelli's Ring).
+  if (bearerBarsCard(m, { clans: [], disciplines: cardDisciplines })) return false;
+  return !untargetableBy(m, seatId, actor, cardDisciplines);
+}
+
 function enumerateActionTargets(
   state: GameState,
   seatId: string,
@@ -2470,6 +2521,16 @@ function enumerateActionTargets(
         // No "ready" printed: torpor is no bar to being locked (§6.7).
         if (m.locked) continue; // already locked
         targets.push(m.id);
+      }
+    }
+    return targets;
+  }
+  if (e.kind === "actionTorporVampire") {
+    for (const s of state.seats) {
+      if (s.ousted) continue;
+      for (const m of s.minions) {
+        if (m.id === actor.id) continue;
+        if (torporVampireTargetOk(m, actor, e, seatId, cardDisciplines)) targets.push(m.id);
       }
     }
     return targets;
@@ -3165,6 +3226,14 @@ function compileActionCard(spec: CardSpec): CardHandler {
           params.targetMinion = target;
           params.noCombat = true;
         }
+        if (e.kind === "actionTorporVampire") {
+          // Named to be sent, never fought (the Mind Numb shape); the Ⓓ
+          // follows the target's controller (p. 25).
+          const target = play.params["target"];
+          if (!target) throw new Error(`${spec.name}: no target vampire`);
+          params.targetMinion = target;
+          params.noCombat = true;
+        }
         if (
           e.kind === "actionUnlockMinion" ||
           e.kind === "actionLockMinion" ||
@@ -3588,6 +3657,21 @@ function compileActionCard(spec: CardSpec): CardHandler {
             const who = af.targetMinion;
             const m2 = who ? findMinion(ops.state, who) : null;
             if (m2 && !m2.locked) ops.emit({ type: "MinionLocked", minion: m2.id });
+            break;
+          }
+          case "actionTorporVampire": {
+            // Fixed at announcement; every term read again now. A target
+            // that has gained blood (or left play, or gone to torpor
+            // already) makes the action fizzle: successful, cost paid, no
+            // effect [LSJ 20090514]. The actor is still here — an action
+            // whose actor has left play fails before this runs.
+            const who = af.targetMinion ? findMinion(ops.state, af.targetMinion) : null;
+            const actor = findMinion(ops.state, af.acting);
+            if (!who || !actor) break;
+            if (!torporVampireTargetOk(who, actor, e, af.actingSeat, specRequirement(spec).disciplines)) {
+              break;
+            }
+            ops.sendToTorpor(who.id);
             break;
           }
           case "actionDamageMinion": {
@@ -4626,16 +4710,34 @@ function compileCombatCard(spec: CardSpec): CardHandler {
         // "The bearer cannot use [ser] or [dem] cards on themselves"
         // [LSJ 20080212] (Martinelli's Ring). A mode that is not a strike
         // (Deny's press) is the bearer's own, as an action modifier on its
-        // own action is (owner ruling 2026-11-25). A strike aims at the
-        // opposing minion, which the ruling leaves open; the first such
-        // strike in the pool (Coma, wave F5) answers that half.
-        // docs/malkavian-design.md §6.1
+        // own action is (owner ruling 2026-11-25). A strike is used ON the
+        // opposing minion — Coma's "send the opposing vampire to torpor" —
+        // so it is the ruling's "a card that targets someone else", and a
+        // bearer may play it, as Kindred Spirits.
+        // docs/malkavian-design.md §6.1, §10
         if (
           combatWindowFor(mode) !== "combat.chooseStrike" &&
           bearerBarsCard(m, specRequirement(spec))
         ) {
           refuse(ctx, "barred");
           continue;
+        }
+        // "Strike: send the opposing VAMPIRE to torpor" (Coma): against an
+        // ally the strike does nothing, so it is not offered
+        // (docs/futile-options-design.md).
+        if (mode.effects.some((e) => e.kind === "strikeIncapacitate" && e.vampireOnly === true)) {
+          const opp = findMinion(ctx.state, side === "acting" ? cf.opposing : cf.acting);
+          if (opp?.kind !== "vampire") {
+            refuse(ctx, "target", "an opposing vampire");
+            continue;
+          }
+          // "The bearer cannot … be the target of cards requiring …
+          // Dementation" (Martinelli's Ring): the opposing vampire is what
+          // Coma is used on. docs/malkavian-design.md §10.2
+          if (bearerBarsCard(opp, specRequirement(spec))) {
+            refuse(ctx, "barred");
+            continue;
+          }
         }
         // "Frenzy cards cannot be used ON this vampire" (Tranquility
         // Shield). Which vampire a frenzy mode is used on comes from its
@@ -5810,7 +5912,11 @@ function compileCombatCard(spec: CardSpec): CardHandler {
             });
             break;
           case "strikeIncapacitate":
-            ops.chooseCardStrike(play, { incapacitate: true });
+            ops.chooseCardStrike(play, {
+              incapacitate: true,
+              ...(e.vampireOnly ? { incapacitateVampireOnly: true } : {}),
+              ...(e.skipNextUnlock ? { incapacitateSkipUnlock: true } : {}),
+            });
             break;
           case "attachInCombat": {
             // The prevention clause travels ON THE ENTRY, not on the
@@ -6243,6 +6349,25 @@ function effectsRefusal(
         if (minion.kind !== "vampire") return { code: "actor", detail: "vampire" };
         if (minion.id === af.blockCombatEnded?.blocker) {
           return { code: "actor", detail: "not the blocking minion" };
+        }
+        break;
+      }
+      case "torporCombatOpponent": {
+        // "…a combat involving THIS vampire": the blocker in the block
+        // window, the rush's target after resolution (`afterCombatWithThis`
+        // says which window is open and that the acting vampire is ready).
+        const fought =
+          af.step === "afterBlockCombat" ? af.blockCombatEnded?.blocker : af.rushFought;
+        if (minion.id !== fought) return { code: "actor", detail: "the vampire in that combat" };
+        // "…and a NON-TITLED SABBAT vampire" — the acting vampire, as it
+        // stands now.
+        const opp = findMinion(ctx.state, af.acting);
+        if (!opp || opp.kind !== "vampire") return { code: "target", detail: "a vampire" };
+        if (e.opposing.sect !== undefined && opp.sect !== e.opposing.sect) {
+          return { code: "target", detail: `a ${e.opposing.sect} vampire` };
+        }
+        if (e.opposing.untitled && opp.title !== null) {
+          return { code: "target", detail: "a non-titled vampire" };
         }
         break;
       }
@@ -6801,13 +6926,20 @@ function compileModifierOrReaction(spec: CardSpec): CardHandler {
       // Either after-resolution rule opens that window. It used to be only the
       // actor's, so a reaction the VICTIM plays after resolution could not be
       // offered at all (docs/reading-the-outcome-design.md §2).
-      const afterOnly =
-        wantsAfter("afterResolutionByActor") || wantsAfter("afterResolutionByTarget");
+      const afterOnly = AFTER_RESOLUTION_RULES.some(wantsAfter);
       // "Only usable after a combat between a blocking minion … and the
       // acting minion" (Fast Reaction) lives in ITS window and nowhere else,
       // the same partition as after-resolution.
       const afterBlockOnly = wantsAfter("afterBlockCombat");
-      if (afterBlockOnly !== (ctx.window === "action.afterBlockCombat")) {
+      // "…after a combat involving THIS vampire" (Cardinal Sin:
+      // Insubordination) lives in BOTH after-combat windows — the block
+      // combat's and a rush's after-resolution — and nowhere else.
+      const afterCombatWith = wantsAfter("afterCombatWithThis");
+      if (afterCombatWith) {
+        if (ctx.window !== "action.afterBlockCombat" && ctx.window !== "action.afterResolution") {
+          return refuseAll(ctx, "window");
+        }
+      } else if (afterBlockOnly !== (ctx.window === "action.afterBlockCombat")) {
         return refuseAll(ctx, "window");
       }
       if (ctx.window === "action.afterBlockCombat") {
@@ -7811,6 +7943,13 @@ function compileModifierOrReaction(spec: CardSpec): CardHandler {
           case "reactAfterBlockCombat": {
             if (!play.minion) throw new Error(`${spec.name}: no playing minion`);
             ops.reactAfterBlockCombat(play.minion, e.press);
+            break;
+          }
+          case "torporCombatOpponent": {
+            // "The opposing vampire goes into torpor" — the acting vampire,
+            // if it is still ready when the card resolves.
+            const opp = findMinion(ops.state, af.acting);
+            if (opp?.kind === "vampire" && isReady(opp)) ops.sendToTorpor(opp.id);
             break;
           }
           case "unlockAndAttemptBlock": {
@@ -22250,9 +22389,7 @@ function deckGatedWindowsOf(spec: CardSpec): DeckGatedWindow[] {
         : spec.modes;
     const wants = (r: UsabilityRule): boolean =>
       spec.usable.includes(r) || modes.some((mo) => mo.usable?.includes(r) ?? false);
-    if (wants("afterResolutionByActor") || wants("afterResolutionByTarget")) {
-      out.add("action.afterResolution");
-    }
+    if (AFTER_RESOLUTION_RULES.some(wants)) out.add("action.afterResolution");
   }
   return [...out];
 }

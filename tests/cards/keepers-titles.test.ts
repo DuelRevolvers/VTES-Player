@@ -533,6 +533,7 @@ describe("Martinelli's Ring", () => {
     expect(found).toEqual([
       "Babble", // self, target and blocker sides, malkavian-intercept-wave.test.ts (wave F4)
       "Childling Muse", // employ gate and arrival burn, tested above
+      "Coma", // a bearer may strike with it; never struck at a bearer, malkavian-torpor-wave.test.ts (wave F5)
       "Confusion", // the bearer's own action modifier, tested above (wave D2)
       "Deny", // both halves the bearer's own, tested above (wave F2a)
       "Enchanted Marionette", // equipment: the retainer/equipment gate (wave F2a)
@@ -542,6 +543,7 @@ describe("Martinelli's Ring", () => {
       "Muddled Vampire Hunter", // rush gate, tested above
       "Random Patterns", // both halves, both sides, malkavian-intercept-wave.test.ts (wave F4)
       "Shattered Mirror", // blocker and actor sides, malkavian-block-wave.test.ts (wave F3)
+      "Sleep of Reason", // a bearer is never its target, malkavian-torpor-wave.test.ts (wave F5)
       "The Haunting", // put on a minion: the bearer is never a target, tested above (wave F7a)
       "Truth of a Thousand Lies", // both levels, tested above (wave D2)
       "Voice of Madness", // blocker and actor sides, malkavian-block-wave.test.ts (wave F3)

@@ -21647,6 +21647,79 @@ export const cardSpecs: CardSpec[] = [
     usable: [],
     modes: [{ level: "basic", discipline: null, effects: [] }],
   },
+  // --- Bundle F wave F5: torpor ---
+  // docs/malkavian-design.md §10
+  {
+    // "[dem] Strike: send the opposing vampire to torpor.
+    //  [DEM] As above, and the opposing vampire does not unlock as normal
+    //  during their next unlock phase."
+    // Close range only [LSJ 20000110]. No ally clause, so it is not offered
+    // against an ally. A Martinelli's Ring bearer may play it: it is used on
+    // the opposing vampire (§6.1).
+    krcgId: 100378,
+    name: "Coma",
+    cardType: "combat",
+    bloodCost: 3,
+    usable: [],
+    modes: [
+      {
+        level: "basic",
+        discipline: "dem",
+        effects: [{ kind: "strikeIncapacitate", vampireOnly: true }],
+      },
+      {
+        level: "superior",
+        discipline: "dem",
+        effects: [{ kind: "strikeIncapacitate", vampireOnly: true, skipNextUnlock: true }],
+      },
+    ],
+  },
+  {
+    // "[dem] Ⓓ Send a younger vampire with 0 or 1 blood to torpor.
+    //  [DEM] As above, but the vampire can be the same age or older."
+    // A target with 2 or more blood at resolution makes the action fizzle
+    // [LSJ 20090514].
+    krcgId: 101803,
+    name: "Sleep of Reason",
+    cardType: "action",
+    bloodCost: 2,
+    usable: [],
+    modes: [
+      {
+        level: "basic",
+        discipline: "dem",
+        effects: [{ kind: "actionTorporVampire", maxBlood: 1, youngerOnly: true }],
+      },
+      {
+        level: "superior",
+        discipline: "dem",
+        effects: [{ kind: "actionTorporVampire", maxBlood: 1, youngerOnly: false }],
+      },
+    ],
+  },
+  {
+    // "Requires a ready archbishop, priscus, cardinal or regent.
+    //  Only usable after a combat involving this vampire and a non-titled
+    //  Sabbat vampire; only usable if the opposing vampire is ready. Usable
+    //  by a locked vampire. The opposing vampire goes into torpor."
+    // A reactor never acts, so "the opposing vampire" is the acting one: the
+    // combat is the one this vampire blocked, or a rush's on this vampire.
+    krcgId: 100296,
+    name: "Cardinal Sin: Insubordination",
+    cardType: "reaction",
+    bloodCost: 0,
+    requiresTitle: ["archbishop", "priscus", "cardinal", "regent"],
+    usable: ["afterCombatWithThis", "byVampire", "alsoByLockedMinion"],
+    modes: [
+      {
+        level: "basic",
+        discipline: null,
+        effects: [
+          { kind: "torporCombatOpponent", opposing: { sect: "sabbat", untitled: true } },
+        ],
+      },
+    ],
+  },
   // --- Bundle F wave F7a: cards that tick ---
   // docs/malkavian-design.md §7
   {

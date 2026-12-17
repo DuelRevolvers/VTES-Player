@@ -6609,6 +6609,15 @@ export class VtesEngine implements EngineOps {
       // ally" (Touch of Oblivion superior).
       if (strike.incapacitate) {
         if (cf.range !== "close") return;
+        const v = findMinion(this.state, victim);
+        // "…the opposing VAMPIRE" (Coma): an ally is out of its reach.
+        if (strike.incapacitateVampireOnly && v?.kind !== "vampire") return;
+        // "…and the opposing vampire does not unlock as normal during
+        // their next unlock phase" (Coma superior), the one-shot form the
+        // unlock sweep spends. Redundant on an infernal vampire, who may
+        // still pay a pool to unlock [LSJ 20050114]: the sweep reads the
+        // two apart.
+        if (strike.incapacitateSkipUnlock && v?.kind === "vampire") v.skipNextUnlock = true;
         this.sendToTorpor(victim, source);
         return;
       }
@@ -7022,6 +7031,8 @@ export class VtesEngine implements EngineOps {
           }
         : {}),
       ...(strike.incapacitate ? { incapacitate: true } : {}),
+      ...(strike.incapacitateVampireOnly ? { incapacitateVampireOnly: true } : {}),
+      ...(strike.incapacitateSkipUnlock ? { incapacitateSkipUnlock: true } : {}),
       ...(strike.noPreventBy?.length ? { noPreventBy: strike.noPreventBy } : {}),
     };
     this.emit({
@@ -11884,6 +11895,7 @@ export class VtesEngine implements EngineOps {
         af.acting,
       );
       af.step = "rushCombat";
+      af.rushFought = target.id;
       const cf = this.combatFrame()!;
       // "That vampire may end combat before range is chosen during the
       // first round" (Monomancy) — the card is not in play, so the offer

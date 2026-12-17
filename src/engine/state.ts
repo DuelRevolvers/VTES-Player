@@ -3409,6 +3409,12 @@ export interface ActionFrame {
    *  Reaction). Cleared when a card there starts a new combat, so the
    *  window answers once. docs/tremere-antitribu-design.md §7 */
   blockCombatEnded?: { blocker: MinionId; blockerSeat: SeatId };
+  /** A successful rush pushed its combat with this minion, its target:
+   *  "only usable after a combat involving this vampire" (Cardinal Sin:
+   *  Insubordination) asks it in the after-resolution window. Set where
+   *  the combat is pushed, so a rush whose target stopped qualifying
+   *  (and so never fought) leaves it unset. docs/malkavian-design.md §10 */
+  rushFought?: MinionId;
   /** The block combat's after-combat riders, held while that window is
    *  open: a card played there loses the ones that "do something else
    *  after combat" [LSJ 19980109]. The frame is kept whole because a rider
@@ -3897,6 +3903,12 @@ export interface Strike {
    *  ally" (Touch of Oblivion superior) — not damage, so not prevented,
    *  but a dodge cancels it (p. 33). */
   incapacitate?: boolean;
+  /** "Strike: send the opposing VAMPIRE to torpor" (Coma): an ally is not
+   *  burned. "…and does not unlock as normal during their next unlock
+   *  phase" (Coma superior) sets `MinionState.skipNextUnlock`.
+   *  docs/malkavian-design.md §10 */
+  incapacitateVampireOnly?: boolean;
+  incapacitateSkipUnlock?: boolean;
   /** "Strike: burn equipment" (Heroic Might) — a strike that destroys
    *  rather than damages: it inflicts nothing and burns the named
    *  equipment card on the opposing minion, chosen at strike time so it

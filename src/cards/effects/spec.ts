@@ -1298,8 +1298,13 @@ export type EffectPrimitive =
    *  precedent, blood in and blood out. docs/combat-attachments-design.md §6 */
   | { kind: "combatBloodStore"; max: number }
   /** "Strike: send the opposing vampire to torpor or burn the opposing
-   *  ally" (Touch of Oblivion superior). */
-  | { kind: "strikeIncapacitate" }
+   *  ally" (Touch of Oblivion superior). Close range only [LSJ 20000110].
+   *  `vampireOnly`: "Strike: send the opposing VAMPIRE to torpor" with no
+   *  ally clause (Coma) — not offered against an ally, which it could not
+   *  touch. `skipNextUnlock`: "…and the opposing vampire does not unlock as
+   *  normal during their next unlock phase" (Coma superior), the one-shot
+   *  `MinionState.skipNextUnlock`. docs/malkavian-design.md §10 */
+  | { kind: "strikeIncapacitate"; vampireOnly?: boolean; skipNextUnlock?: boolean }
   /** "Strike, ranged: steal N blood" (Theft of Vitae). */
   | { kind: "strikeStealBlood"; amount: number; riders?: { maneuver?: number; press?: number } }
   /**
@@ -2389,6 +2394,19 @@ export type EffectPrimitive =
    *  environmental damage, so there is no prevention window to open and no
    *  combat. §4 */
   | { kind: "actionDamageMinion"; amount: number; directed: boolean }
+  /** "Ⓓ Send a younger vampire with 0 or 1 blood to torpor" (Sleep of
+   *  Reason); `youngerOnly: false` is its superior's "the same age or
+   *  older". A READY vampire (one in torpor cannot be sent there), named at
+   *  announcement and never fought — the Mind Numb shape. Both terms are
+   *  read again at resolution: "if the target has 2 or more blood, the
+   *  action fizzles" [LSJ 20090514]. docs/malkavian-design.md §10 */
+  | { kind: "actionTorporVampire"; maxBlood: number; youngerOnly: boolean }
+  /** "The opposing vampire goes into torpor" (Cardinal Sin:
+   *  Insubordination) — a reaction played after a combat between THIS
+   *  vampire and the acting vampire (`afterCombatWithThis`). `opposing` is
+   *  what the card asks of that vampire: "a non-titled Sabbat vampire".
+   *  docs/malkavian-design.md §10 */
+  | { kind: "torporCombatOpponent"; opposing: { sect?: Sect; untitled?: boolean } }
   /** "Ⓓ Burn 1 blood on a vampire, or do 1 unpreventable damage to any
    *  ally or retainer" (Cryptic Mission) — ONE target list of minions and
    *  retainers. A retainer is a card in play, so it rides as
@@ -2590,6 +2608,13 @@ export type UsabilityRule =
    *  own window, `action.afterBlockCombat`, and no other. Not if a combat
    *  is already queued [RTR 20020501]. */
   | "afterBlockCombat"
+  /** "Only usable after a combat involving THIS vampire and <the acting
+   *  minion>; only usable if the opposing vampire is ready" (Cardinal Sin:
+   *  Insubordination). A reactor is never the acting minion, so the combat
+   *  is one of two: the one it BLOCKED (offered in `action.afterBlockCombat`)
+   *  or the one a rush named it for (offered in `action.afterResolution`,
+   *  once that combat is over). docs/malkavian-design.md §10 */
+  | "afterCombatWithThis"
   /** "Only usable if a minion controlled by your predator is bleeding you"
    *  and 3+ Methuselahs remain (My Enemy's Enemy). */
   /** "Only usable if a minion controlled by your predator is ACTING"

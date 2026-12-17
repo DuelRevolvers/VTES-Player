@@ -377,8 +377,8 @@ bar, so F2a's three were read against it:
   the same way: a combat mode that is **not a strike** isn't offered to
   a bearer. This gate is new in `compileCombatCard`. A strike aims at
   the opposing minion, which the ruling doesn't settle; the first
-  Dementation strike in the pool (Coma, F5) answers that half. **For the
-  owner to confirm.**
+  Dementation strike in the pool (Coma, F5) answers that half: a bearer
+  may play it (§10.2). **For the owner to confirm.**
 
 ### 6.2 F2b — the four new sentences, built 0.13.17
 
@@ -643,3 +643,79 @@ enumerator:
   two Methuselahs' copies would be contested (p. 17). Temple uses
   `onePerMethuselah` instead. Augury and any sibling built the same way
   are left as built, as a follow-up.
+
+## 10. Wave F5 — torpor (built 0.13.23)
+
+Three cards, the needs §3 listed for F5: a strike that sends to torpor,
+an action that sends to torpor by blood and age, and a reaction after
+combat. Tests: `tests/cards/malkavian-torpor-wave.test.ts`.
+
+### 10.1 How each card is built
+
+- **Coma.** "[dem] Strike: send the opposing vampire to torpor. [DEM] As
+  above, and the opposing vampire does not unlock as normal during their
+  next unlock phase." Touch of Oblivion's `strikeIncapacitate`, with two
+  new fields:
+  - `vampireOnly`. The card has no ally clause, so it isn't offered
+    against an ally, where it would do nothing.
+  - `skipNextUnlock`. Sets the one-shot `MinionState.skipNextUnlock`
+    that the unlock sweep already spends.
+  - Close range only [LSJ 20000110], as Touch of Oblivion already reads.
+    It isn't damage, so the victim loses no blood to it.
+- **Sleep of Reason.** "[dem] Ⓓ Send a younger vampire with 0 or 1 blood
+  to torpor. [DEM] As above, but the vampire can be the same age or
+  older." A new action effect, `actionTorporVampire { maxBlood,
+  youngerOnly }`, in the Mind Numb shape: the target is named at
+  announcement and isn't fought.
+  - Any Methuselah's **ready** vampire other than the actor. Naming your
+    own vampire makes the action undirected (p. 25).
+  - One helper, `torporVampireTargetOk`, asks every term at announcement
+    and again at resolution. A target with 2 or more blood by then makes
+    the action fizzle: it succeeds and the cost stays paid, with no
+    effect [LSJ 20090514].
+- **Cardinal Sin: Insubordination.** "Only usable after a combat
+  involving this vampire and a non-titled Sabbat vampire; only usable if
+  the opposing vampire is ready. Usable by a locked vampire. The opposing
+  vampire goes into torpor." `requiresTitle` (archbishop, priscus,
+  cardinal, regent), `alsoByLockedMinion`, a new usability rule
+  `afterCombatWithThis`, and a new effect `torporCombatOpponent`.
+  - A reactor is never the acting minion, so "the opposing vampire" is
+    the acting vampire, and the combat is one of two:
+    - **the block combat** this vampire fought, offered in
+      `action.afterBlockCombat` (Fast Reaction's window, which opens
+      only when a card can use it);
+    - **a rush's combat** on this vampire, offered in
+      `action.afterResolution` once that combat is over. A new
+      `ActionFrame.rushFought` records which minion the rush fought, set
+      where the combat is pushed.
+  - Unlike Fast Reaction's rule, this one doesn't stop for a queued
+    combat: the card starts none.
+
+### 10.2 Martinelli's Ring
+
+The Ring: "The bearer cannot have or be the target of cards requiring …
+Dementation". Read against both [dem] cards:
+
+| Who wears the Ring | Coma | Sleep of Reason |
+| --- | --- | --- |
+| The player (bearer plays it) | Stands: it is used on the opposing vampire | Stands, aimed at someone else; the bearer can't name itself anyway |
+| The other vampire | Not offered: the bearer would be its target | Never a target, at announcement or resolution |
+
+The first row answers the half of the question §6.1 left open: a strike
+is used on the opposing vampire, so it is the ruling's "a card that
+targets someone else" [LSJ 20080212], as Kindred Spirits is. **For the
+owner to confirm**, with §6.1's other half. The second row is the
+card's own word ("be the target of"), as The Haunting already reads it.
+
+### 10.3 Found while building
+
+- **The after-resolution rule list was written three times**: in the
+  window partition, in the per-mode gate and in `deckGatedWindowsOf`, which
+  decides whether the window opens at all. The new rule worked in the
+  block window and silently failed after a rush until it was in all
+  three. `AFTER_RESOLUTION_RULES` is now the one list, and all three
+  read it.
+- **Not modelled, as nothing in the pool needs it:** the ruling that
+  Coma's victim is wounded (for Undying Tenacity, which isn't in the
+  pool), and a Cardinal Sin after a combat that isn't the action's own,
+  such as the second combat Fast Reaction starts.

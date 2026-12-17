@@ -1146,6 +1146,9 @@ export interface CardStrikeParams {
   selfDamage?: { amount: number; aggravated?: boolean };
   /** "Strike: send the opposing vampire to torpor or burn the ally". */
   incapacitate?: boolean;
+  /** Coma: vampires only, and its superior's skipped unlock. */
+  incapacitateVampireOnly?: boolean;
+  incapacitateSkipUnlock?: boolean;
   combatEnds?: boolean;
   unlockSelf?: boolean;
   dodge?: boolean;
