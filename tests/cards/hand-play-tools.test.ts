@@ -675,7 +675,8 @@ describe("handCardDef: effects no tool applies (§9.4 gap 4)", () => {
     ["Inquisition", /title change/],
     ["Gestalt", /Discipline grant/],
     ["The Portrait", /further action/],
-    ["Memory's Fading Glimpse", /back in a crypt/],
+    // Memory's Fading Glimpse held this place until F6 built it (0.13.24).
+    ["Kaymakli Nightmares", /back in a crypt/],
     ["Mistrust", /to an uncontrolled region/],
     ["Might of the Camarilla", /in an uncontrolled region/],
     ["Chair of Hades", /minion in play from the game/],

@@ -169,6 +169,8 @@ exists. If any card turns out to need a new sentence, the wave splits.
 
 ### Wave F6 — moving blood and minions (6)
 
+**Built 0.13.24. See §11.**
+
 | Card | Type | Decks | Needs |
 | --- | --- | --- | --- |
 | Hannibal (G2) | Vampire, cardinal | B×1 | Ⓓ steal up to 2 blood from a Sabbat vampire. |
@@ -719,3 +721,111 @@ card's own word ("be the target of"), as The Haunting already reads it.
   Coma's victim is wounded (for Undying Tenacity, which isn't in the
   pool), and a Cardinal Sin after a combat that isn't the action's own,
   such as the second combat Fast Reaction starts.
+
+## 11. Wave F6 — moving blood and minions (built 0.13.24)
+
+Six cards, the needs §3 listed for F6: blood stolen by age or sect, a
+retainer stolen, blood added to an uncontrolled vampire, and an
+uncontrolled minion moved to the crypt. Tests:
+`tests/cards/malkavian-moving-wave.test.ts`.
+
+### 11.1 How each card is built
+
+- **Apolonia Czarnecki.** "Apolonia can steal 1 blood from a younger
+  vampire as a Ⓓ action." Terrell Harding's `burnBlood` grant without
+  his +1 stealth: another Methuselah's younger vampire, in torpor too,
+  re-checked for age at resolution.
+- **Hannibal.** "Hannibal can steal up to 2 blood from a Sabbat vampire
+  as a Ⓓ action." The same grant with two new fields:
+  - `targetSect`: another Methuselah's Sabbat **vampire**, any age, read
+    at announcement and again at resolution.
+  - `upTo`: the amount is asked at resolution, when the blood there can
+    be counted. A `stealUpTo` choice offers 0 up to the smaller of 2 and
+    what the target has. Choosing at announcement would commit the
+    player before a block, a stealth burn or a capacity change.
+- **Virgil.** "Virgil can steal a retainer as a Ⓓ action. He can steal
+  all of the life from a retainer attached to him as a +1 stealth
+  action." Two grants, each limited once a turn on its own [LSJ
+  20100909], which the per-grant key already does.
+  - `stealRetainer`: Far Mastery's move as a granted action. Any
+    retainer on another Methuselah's minion; Ⓓ at that Methuselah; the
+    bearer's Secure Haven protects it, Far Mastery's guard.
+  - `drainRetainer`: a retainer on Virgil himself, undirected. Its life
+    becomes his blood (the excess drains, p. 8) and the retainer, at 0
+    life, burns (p. 22). Stealing life is not damage, so nothing
+    prevents it.
+- **The Call.** "+1 stealth action. [aus][dem] Add 2 blood to a younger
+  vampire with Dementation [dem] in your uncontrolled region. [AUS][DEM]
+  As above, but add 3 blood." `addUncontrolledBlood` with a new
+  `discipline` filter (either level), on a `{ all: ["aus", "dem"] }`
+  mode. The master path's enumerator reads the new field too, so the two
+  can't drift.
+- **Blooding.** "+1 stealth action. Requires a ready Sabbat vampire. Put
+  this card on the acting vampire and move one blood from the blood bank
+  to this vampire. This Sabbat vampire is Black Hand. A vampire can have
+  only one Blooding." `requiresSect`, `attachSelf` with the `blackHand`
+  tag (the trait Trophy: Chosen gives, read on any attached card), and
+  `actionGainBlood`. `attachSelf`'s duplicate bar is the "only one".
+- **Memory's Fading Glimpse.** "[obf] Ⓓ Move an uncontrolled minion from
+  your prey's uncontrolled region to the bottom of his or her crypt.
+  Move all of the blood on that card to your prey's blood pool. [OBF] As
+  above, but move one blood from the card to the acting vampire." A new
+  action effect, `actionBuryUncontrolled { bloodToActor }`:
+  - Every card in the prey's uncontrolled region is a target, face down
+    or not, with blood or without. Option ids and labels carry only the
+    card's id, so a face-down card's name never reaches the acting
+    player.
+  - Ⓓ at the prey through `targetSeat`, the Kindred Spirits shape: a
+    card there is nobody's minion yet.
+  - At resolution the actor's 1 blood comes off first, the rest goes to
+    the prey's pool, and then a new event, `UncontrolledBuried`, moves
+    the card to the bottom of the crypt with no counters. Its op,
+    `buryUncontrolled`, is a third way out of the region, so it calls
+    `notifyUncontrolledLeft` (Tomb of Rameses III's clause). The wire
+    rekeys it, as it does `CryptCardBuried`.
+  - [SFC 19960919] "Any cards on the target minion are burned": nothing
+    in the pool can put a card on an uncontrolled vampire, so there is
+    nothing to burn. A crypt card never goes to the library [LSJ
+    20041201], which the event's one destination already ensures.
+
+### 11.2 Martinelli's Ring
+
+The Call is the wave's one card requiring Dementation. Its target sits
+in an uncontrolled region, where no equipment can be, so the Ring never
+bars it; a bearer may play it, as §10.2 reads a card that targets
+someone else. Added to the Ring's pinned list. The three vampires are
+crypt cards and Memory's Fading Glimpse requires Obfuscate, so the Ring
+doesn't read them.
+
+### 11.3 Found while building
+
+- **No crypt granted action asked Secure Haven.** Every action card's
+  target list asks `untargetableBy`, but none of the granted-action
+  arms did, so Terrell Harding, Thadius Zho, Ayelea, ECTU Operative and
+  the rest could name a vampire that "cannot be the target of other
+  Methuselahs' actions". It is now asked once, in the option loop, for
+  every arm that names a minion. Arms that name a card in play
+  (`stealEquipment`, `burnPermanent`) still don't ask about its bearer;
+  `stealRetainer` does, after Far Mastery. Whether the other two should
+  is a follow-up.
+- **Two fixture traps, recorded for the next wave:** `minionHasTag`
+  reads only a vampire's own crypt entry, so a trait given by an
+  attached card (Blooding, Trophy: Chosen) must be asked on every
+  attached card, as the Black Hand readers do. And a UNIQUE retainer
+  (Mr. Winthrop) on two players' vampires hid every option naming it,
+  most likely through the unique contest; the tests use Raven Spy.
+- **Fuzz seed 88 overflowed the call stack.** F6's three new crypt entries
+  per seat (w42–w44, two with Sabbat overrides) put 212 vampires, 164 of
+  them Sabbat, on the fuzz table, and Esbat enumerates every recipient
+  pair at announcement: 42 actors × 13,530 pairs = 561,372 options.
+  `minionPhaseOptions` spread that list into `push(...)`, which passes
+  each element as an argument. That site is now a loop. Esbat's
+  quadratic list is still there: its recipients are fixed at
+  announcement, so the "sequential pickers" fix doesn't apply without a
+  rules answer. Other `push(...)` sites are left as they were.
+- **Three test fixtures named F6's cards as unbuilt.** The data-wave test
+  pinned Hannibal (G2) as out; he joins the "later waves" list, and his
+  Advanced card stays pinned out. Hand play's "back in a crypt" refusal
+  now uses Kaymakli Nightmares. No unbuilt card is left that gives its
+  bearer "is Black Hand", so that refusal reads Blooding's own text
+  with its status set to absent.

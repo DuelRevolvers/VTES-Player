@@ -522,7 +522,25 @@ export type EffectPrimitive =
   // Action-card primitives: what the announced action IS.
   | { kind: "actionBleed"; bonus: number }
   | { kind: "actionStealth"; amount: number }
-  | { kind: "addUncontrolledBlood"; amount: number; youngerOnly: boolean; clan?: string; sect?: Sect; titledOnly?: boolean }
+  | {
+      kind: "addUncontrolledBlood";
+      amount: number;
+      youngerOnly: boolean;
+      clan?: string;
+      sect?: Sect;
+      titledOnly?: boolean;
+      /** "…to a younger vampire WITH DEMENTATION [dem] in your uncontrolled
+       *  region" (The Call): the printed Discipline, at either level.
+       *  docs/malkavian-design.md §11 */
+      discipline?: string;
+    }
+  /** "Ⓓ Move an uncontrolled minion from your prey's uncontrolled region
+   *  to the bottom of his or her crypt. Move all of the blood on that card
+   *  to your prey's blood pool" (Memory's Fading Glimpse). Directed at the
+   *  prey; `bloodToActor` is the superior "move one blood from the card to
+   *  the acting vampire", taken before the rest goes to the pool.
+   *  docs/malkavian-design.md §11 */
+  | { kind: "actionBuryUncontrolled"; bloodToActor?: number }
   /** "This vampire gains N blood" on a successful action (Restoration).
    *  `ifActorBloodAtLeast` is "IF this vampire has 4 or more blood, he or
    *  she gains 4 blood" (Entrenching) — read at RESOLUTION on the actor,
@@ -4510,9 +4528,25 @@ export interface CardSpec {
          *  Methuselah's vampire of `targetClan`, in torpor or not (§5);
          *  borrowed with `borrowerNextTurnEnd`.
          *  docs/tremere-antitribu-design.md §9.3 */
-        | "takeControl";
+        | "takeControl"
+        /** `stealRetainer` — "can steal a retainer as a Ⓓ action" (Virgil):
+         *  a retainer on another Methuselah's minion moves to the actor.
+         *  Far Mastery's arm as a granted action. docs/malkavian-design.md §11 */
+        | "stealRetainer"
+        /** `drainRetainer` — "can steal all of the life from a retainer
+         *  attached to him as a +1 stealth action" (Virgil): undirected,
+         *  the retainer's life becomes the actor's blood, and a retainer at
+         *  0 life is burned (p. 22). docs/malkavian-design.md §11 */
+        | "drainRetainer";
       /** `burnSelfAndBurnMinion`, `takeControl`: the clan the victim must be. */
       targetClan?: string;
+      /** `burnBlood`: "…from a SABBAT vampire" (Hannibal). Re-read at
+       *  resolution, like `youngerOnly`. */
+      targetSect?: Sect;
+      /** `burnBlood`: "…steal UP TO 2 blood" (Hannibal) — `amount` is the
+       *  most; how much is asked at RESOLUTION, when the blood is there to
+       *  be counted. docs/malkavian-design.md §11 */
+      upTo?: boolean;
       /** `burnBlood`: "…from a YOUNGER vampire" (Terrell Harding) — smaller
        *  `capacityOf` than the actor, strictly. Re-read at resolution: a
        *  target that is no longer younger fizzles. */

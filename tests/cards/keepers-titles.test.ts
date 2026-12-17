@@ -544,6 +544,7 @@ describe("Martinelli's Ring", () => {
       "Random Patterns", // both halves, both sides, malkavian-intercept-wave.test.ts (wave F4)
       "Shattered Mirror", // blocker and actor sides, malkavian-block-wave.test.ts (wave F3)
       "Sleep of Reason", // a bearer is never its target, malkavian-torpor-wave.test.ts (wave F5)
+      "The Call", // its target is in an uncontrolled region, where no Ring can be (wave F6)
       "The Haunting", // put on a minion: the bearer is never a target, tested above (wave F7a)
       "Truth of a Thousand Lies", // both levels, tested above (wave D2)
       "Voice of Madness", // blocker and actor sides, malkavian-block-wave.test.ts (wave F3)

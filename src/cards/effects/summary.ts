@@ -291,6 +291,9 @@ export const EFFECT_TAGS: Record<EffectPrimitive["kind"], PlayEffectTag | null> 
   strikeCombatEnds: "deny",
   targetDiscardsOnBleed: "deny",
   targetLocksOwnMinion: "deny",
+  // "Move an uncontrolled minion from your prey's uncontrolled region to
+  // the bottom of his or her crypt" (Memory's Fading Glimpse).
+  actionBuryUncontrolled: "deny",
 
   // Taking what belongs to somebody else.
   actionSteal: "steal",

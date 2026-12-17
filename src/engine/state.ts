@@ -2493,7 +2493,13 @@ export type GameEvent =
    *  (Wider View) — removal, not burning (p. 16), and the uncontrolled
    *  region's counterpart to `MinionRemovedFromGame`, which only knows
    *  about minions in PLAY. */
-  | { type: "UncontrolledRemovedFromGame"; seat: SeatId; minion: MinionId }  | { type: "VampireEnteredPlay"; seat: SeatId; minion: MinionId; blood: number }
+  | { type: "UncontrolledRemovedFromGame"; seat: SeatId; minion: MinionId }
+  /** "Move an uncontrolled minion from your prey's uncontrolled region to
+   *  the bottom of his or her crypt" (Memory's Fading Glimpse). The card
+   *  leaves with its counters, which the card moved first; a crypt card
+   *  is never put in the library [LSJ 20041201]. docs/malkavian-design.md §11 */
+  | { type: "UncontrolledBuried"; seat: SeatId; minion: MinionId }
+  | { type: "VampireEnteredPlay"; seat: SeatId; minion: MinionId; blood: number }
   | { type: "LeftTorpor"; minion: MinionId }
   /** A vampire is going to torpor and a Minor Boon could still stop it
    *  (`MinionState.torporPending`). docs/boons-design.md §4 */

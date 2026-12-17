@@ -906,6 +906,10 @@ export interface EngineOps {
    *  (Wider View) — the uncontrolled counterpart to
    *  removeMinionFromGame, which only knows about minions in PLAY. */
   removeUncontrolledFromGame(seat: SeatId, minion: MinionId): void;
+  /** "Move an uncontrolled minion from your prey's uncontrolled region to
+   *  the bottom of his or her crypt" (Memory's Fading Glimpse). The caller
+   *  moves the counters first. docs/malkavian-design.md §11 */
+  buryUncontrolled(seat: SeatId, minion: MinionId): void;
   /** "You can use N transfers to …" (Wider View) — the influence phase's
    *  currency, spent by a card in play. §2 */
   spendTransfers(n: number): void;

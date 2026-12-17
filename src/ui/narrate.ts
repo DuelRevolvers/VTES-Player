@@ -536,6 +536,11 @@ export function narrate(ev: GameEvent, state: GameState): LogLine | null {
         text: `${ev.seat} puts a vampire from their uncontrolled region on the bottom of their crypt.`,
         weight: "minor",
       };
+    case "UncontrolledBuried":
+      return {
+        text: `A card from ${ev.seat}'s uncontrolled region goes to the bottom of their crypt.`,
+        weight: "normal",
+      };
     case "UncontrolledRemovedFromGame":
       return {
         text: `${ev.seat} removes a vampire in their uncontrolled region from the game.`,

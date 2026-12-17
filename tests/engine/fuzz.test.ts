@@ -1618,6 +1618,13 @@ function fourSeatGame(seed: number): GameState {
     "Coma",
     "Sleep of Reason",
     "Cardinal Sin: Insubordination",
+    // Bundle F, wave F6: moving blood and minions — blood onto an
+    // uncontrolled Dementation vampire, a Black Hand attachment, and a
+    // directed action that buries a card from the prey's uncontrolled
+    // region.
+    "The Call",
+    "Blooding",
+    "Memory's Fading Glimpse",
   ];
   const seats = ["A", "B", "C", "D"].map((id, i) => {
     const cards: CardInstance[] = [];
@@ -1871,6 +1878,11 @@ function fourSeatGame(seed: number): GameState {
             // Bundle F, wave F4: burns blood to unlock and block an action
             // aimed at a location his Methuselah controls.
             ["w41", "General Perfidio Díos (G3)", { dem: "basic" as const, obf: "basic" as const, aus: "superior" as const }],
+            // Bundle F, wave F6: a younger-vampire steal, an up-to-2 steal
+            // from a Sabbat vampire, and a retainer stolen or drained.
+            ["w42", "Apolonia Czarnecki (G5)", { pre: "basic" as const, aus: "superior" as const, dem: "superior" as const, obf: "superior" as const }],
+            ["w43", "Hannibal (G2)", { cel: "basic" as const, dom: "basic" as const, aus: "superior" as const, dem: "superior" as const, obf: "superior" as const }],
+            ["w44", "Virgil (G2)", { cel: "basic" as const, aus: "superior" as const, dem: "superior" as const, obf: "superior" as const }],
           ] as const
         ).map(([suffix, crypt, disciplines]) => {
           const brujahAntitribu = WAVE_134_CRYPT.has(crypt);
@@ -1893,12 +1905,17 @@ function fourSeatGame(seed: number): GameState {
             ...((["w17", "w18", "w19", "w20", "w21", "w22", "w23", "w24", "w25", "w26", "w27"] as string[]).includes(suffix)
               ? { clan: "Brujah antitribu" as const }
               : {}),
-            ...((["w28", "w29", "w30", "w31", "w32", "w33", "w34", "w37", "w38", "w41"] as string[]).includes(suffix)
+            ...((["w28", "w29", "w30", "w31", "w32", "w33", "w34", "w37", "w38", "w41", "w43", "w44"] as string[]).includes(suffix)
               ? { clan: "Malkavian antitribu" as const }
               : {}),
-            ...(crypt === "Kite (G2)" || crypt === "Rodolfo (G3)" || crypt === "General Perfidio Díos (G3)"
+            ...(crypt === "Kite (G2)" ||
+            crypt === "Rodolfo (G3)" ||
+            crypt === "General Perfidio Díos (G3)" ||
+            crypt === "Virgil (G2)"
               ? { title: "bishop" as const }
               : {}),
+            ...(crypt === "Hannibal (G2)" ? { title: "cardinal" as const } : {}),
+            ...(crypt === "Apolonia Czarnecki (G5)" ? { clan: "Malkavian" as const, sect: "camarilla" as const } : {}),
             ...(crypt === "Bloody Mary (G5)"
               ? { clan: "Malkavian" as const, sect: "camarilla" as const, title: "primogen" as const }
               : {}),

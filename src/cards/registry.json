@@ -1,5 +1,5 @@
 {
- "fetchedAt": "2026-12-16T23:59:48.508Z",
+ "fetchedAt": "2026-12-17T00:24:59.549Z",
  "pool": [
   "Fifth Edition",
   "Fifth Edition (Anarch)",
@@ -2032,6 +2032,27 @@
    },
    "supported": true
   },
+  "100220": {
+   "card": {
+    "kind": "library",
+    "id": 100220,
+    "name": "Blooding",
+    "types": [
+     "Action"
+    ],
+    "clans": [],
+    "disciplines": [],
+    "poolCost": null,
+    "bloodCost": null,
+    "cardText": "+1 stealth action. Requires a ready Sabbat vampire.\nPut this card on the acting vampire and move one blood from the blood bank to this vampire. This Sabbat vampire is Black Hand. A vampire can have only one Blooding.",
+    "burnOption": false,
+    "image": "https://static.krcg.org/card/blooding.jpg",
+    "sets": [
+     "Black Hand"
+    ]
+   },
+   "supported": true
+  },
   "100222": {
    "card": {
     "kind": "library",
@@ -2583,6 +2604,32 @@
      "Kindred Most Wanted",
      "Third Edition",
      "Keepers of Tradition"
+    ]
+   },
+   "supported": true
+  },
+  "100278": {
+   "card": {
+    "kind": "library",
+    "id": 100278,
+    "name": "The Call",
+    "types": [
+     "Action"
+    ],
+    "clans": [],
+    "disciplines": [
+     "aus",
+     "dem"
+    ],
+    "poolCost": null,
+    "bloodCost": null,
+    "cardText": "+1 stealth action.\n[aus][dem] Add 2 blood to a younger vampire with Dementation [dem] in your uncontrolled region.\n[AUS][DEM] As above, but add 3 blood.",
+    "burnOption": false,
+    "image": "https://static.krcg.org/card/callthe.jpg",
+    "sets": [
+     "Bloodlines",
+     "Third Edition",
+     "Print on Demand"
     ]
    },
    "supported": true
@@ -11224,6 +11271,30 @@
     "image": "https://static.krcg.org/card/melange.jpg",
     "sets": [
      "New Blood"
+    ]
+   },
+   "supported": true
+  },
+  "101200": {
+   "card": {
+    "kind": "library",
+    "id": 101200,
+    "name": "Memory's Fading Glimpse",
+    "types": [
+     "Action"
+    ],
+    "clans": [],
+    "disciplines": [
+     "obf"
+    ],
+    "poolCost": null,
+    "bloodCost": 3,
+    "cardText": "[obf] Ⓓ Move an uncontrolled minion from your prey's uncontrolled region to the bottom of his or her crypt. Move all of the blood on that card to your prey's blood pool.\n[OBF] As above, but move one blood from the card to the acting vampire.",
+    "burnOption": false,
+    "image": "https://static.krcg.org/card/memorysfadingglimpse.jpg",
+    "sets": [
+     "Ancient Hearts",
+     "Black Hand"
     ]
    },
    "supported": true
@@ -24448,6 +24519,31 @@
    },
    "supported": false
   },
+  "200123": {
+   "card": {
+    "kind": "crypt",
+    "id": 200123,
+    "name": "Apolonia Czarnecki (G5)",
+    "clan": "Malkavian",
+    "capacity": 7,
+    "group": 5,
+    "disciplines": {
+     "Pre": "basic",
+     "Aus": "superior",
+     "Dem": "superior",
+     "Obf": "superior"
+    },
+    "cardText": "Camarilla: Apolonia can steal 1 blood from a younger vampire as a Ⓓ action.",
+    "advanced": false,
+    "image": "https://static.krcg.org/card/apoloniaczarneckig5.jpg",
+    "sets": [
+     "Anthology",
+     "First Blood",
+     "Echoes of Gehenna"
+    ]
+   },
+   "supported": true
+  },
   "200132": {
    "card": {
     "kind": "crypt",
@@ -25532,6 +25628,33 @@
     ]
    },
    "supported": false
+  },
+  "200565": {
+   "card": {
+    "kind": "crypt",
+    "id": 200565,
+    "name": "Hannibal (G2)",
+    "clan": "Malkavian antitribu",
+    "capacity": 10,
+    "group": 2,
+    "disciplines": {
+     "Cel": "basic",
+     "Dom": "basic",
+     "Aus": "superior",
+     "Dem": "superior",
+     "Obf": "superior"
+    },
+    "cardText": "Sabbat cardinal: Hannibal can steal up to 2 blood from a Sabbat vampire as a Ⓓ action.",
+    "advanced": false,
+    "image": "https://static.krcg.org/card/hannibalg2.jpg",
+    "sets": [
+     "Sabbat",
+     "Sabbat War",
+     "Black Hand",
+     "Print on Demand"
+    ]
+   },
+   "supported": true
   },
   "200567": {
    "card": {
@@ -27430,6 +27553,31 @@
     ]
    },
    "supported": false
+  },
+  "201451": {
+   "card": {
+    "kind": "crypt",
+    "id": 201451,
+    "name": "Virgil (G2)",
+    "clan": "Malkavian antitribu",
+    "capacity": 8,
+    "group": 2,
+    "disciplines": {
+     "Cel": "basic",
+     "Aus": "superior",
+     "Dem": "superior",
+     "Obf": "superior"
+    },
+    "cardText": "Sabbat bishop: Virgil can steal a retainer as a Ⓓ action. He can steal all of the life from a retainer attached to him as a +1 stealth action.",
+    "advanced": false,
+    "image": "https://static.krcg.org/card/virgilg2.jpg",
+    "sets": [
+     "Sabbat",
+     "Black Hand",
+     "Print on Demand"
+    ]
+   },
+   "supported": true
   },
   "201490": {
    "card": {

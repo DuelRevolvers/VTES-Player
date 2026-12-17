@@ -1081,6 +1081,17 @@ export class VtesEngine implements EngineOps {
         seat.uncontrolled = seat.uncontrolled.filter((u) => u.card.id !== ev.minion);
         break;
       }
+      case "UncontrolledBuried": {
+        // Out of the region and onto the BOTTOM of the crypt (`push`: the
+        // crypt is drawn from the front). The counters do not travel — the
+        // card moved them before this event — and a crypt card carries none.
+        const seat = getSeat(this.state, ev.seat);
+        const idx = seat.uncontrolled.findIndex((u) => u.card.id === ev.minion);
+        if (idx < 0) break;
+        const [entry] = seat.uncontrolled.splice(idx, 1);
+        if (entry) seat.crypt.push({ ...entry.card, blood: 0 });
+        break;
+      }
       case "CryptCardBuried": {
         // The crypt is drawn from the FRONT, so "the bottom" is `push` —
         // the same convention (and the same trap) as the library's.
@@ -8271,6 +8282,15 @@ export class VtesEngine implements EngineOps {
     this.notifyUncontrolledLeft(minion);
   }
 
+  /** "Move an uncontrolled minion from your prey's uncontrolled region to
+   *  the bottom of his or her crypt" (Memory's Fading Glimpse) — a third
+   *  way out of the region, so it opts in to `notifyUncontrolledLeft`.
+   *  The caller moves the counters first. docs/malkavian-design.md §11 */
+  buryUncontrolled(seatId: SeatId, minion: MinionId): void {
+    this.emit({ type: "UncontrolledBuried", seat: seatId, minion });
+    this.notifyUncontrolledLeft(minion);
+  }
+
   /** "Choose a vampire in your uncontrolled region" (Gather, Tomb of
    *  Rameses III) — the card in play remembers which one. §2 */
   linkUncontrolled(cardId: CardInstanceId, minion: MinionId): void {
@@ -13045,12 +13065,16 @@ export class VtesEngine implements EngineOps {
     );
     // "The attached vampire cannot hunt" (Pulled Fangs): a hunt action card
     // is a hunt (owner, 2026-12-13).
-    options.push(
-      ...this.keepOptions(huntCardOptions, (o) => !this.huntBarredByCard(o), {
-        code: "barred",
-        detail: "this vampire cannot hunt",
-      }),
-    );
+    // A loop, not `push(...list)`: a spread passes every element as an
+    // argument, and a cross-product card (Esbat's recipient pairs at a
+    // 200-vampire fuzz table: 561,372 options) overflows the call stack.
+    // Found by fuzz seed 88 at 0.13.24.
+    for (const o of this.keepOptions(huntCardOptions, (o) => !this.huntBarredByCard(o), {
+      code: "barred",
+      detail: "this vampire cannot hunt",
+    })) {
+      options.push(o);
+    }
     // Actions granted by cards in play (rush design §2.5) and in-play
     // abilities usable in the minion phase (The Barrens, ruling p. 47).
     // A granted HUNT is barred by Restricted Vitae like a hunt action card;

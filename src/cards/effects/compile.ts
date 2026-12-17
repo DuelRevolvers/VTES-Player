@@ -2231,6 +2231,7 @@ function targetRider(mode: CardMode): EffectPrimitive | null {
       // nobody anything — so only the split appears here.
       e.kind === "bankBloodSplit" ||
       e.kind === "addUncontrolledBlood" ||
+      e.kind === "actionBuryUncontrolled" ||
       e.kind === "bloodOnBleedSuccess" ||
       e.kind === "actionEnterCombat" ||
       e.kind === "actionAddBloodToVampire" ||
@@ -2584,8 +2585,19 @@ function enumerateActionTargets(
   if (e.kind === "addUncontrolledBlood") {
     for (const u of seat.uncontrolled) {
       if (e.clan !== undefined && u.card.clan !== e.clan) continue;
+      // "…a younger vampire WITH DEMENTATION" (The Call): either level.
+      if (e.discipline !== undefined && disciplinesOf(u.card)[e.discipline] === undefined) continue;
       if (!uncontrolledCanTakeCounters(u)) continue;
       if (younger(capacityOf(u.card), e.youngerOnly)) targets.push(u.card.id);
+    }
+  } else if (e.kind === "actionBuryUncontrolled") {
+    // "…an uncontrolled minion from YOUR PREY'S uncontrolled region"
+    // (Memory's Fading Glimpse): every card there, face down or not — the
+    // acting Methuselah picks one without knowing it, and a card with no
+    // blood on it is still a minion to move. Directed at the prey.
+    const prey = getSeat(state, preyOf(state, seatId));
+    if (prey.id !== seatId && !prey.ousted) {
+      for (const u of prey.uncontrolled) targets.push(u.card.id);
     }
   } else if (e.kind === "bloodOnBleedSuccess") {
     for (const u of seat.uncontrolled) {
@@ -3211,6 +3223,15 @@ function compileActionCard(spec: CardSpec): CardHandler {
           params.targetMinion = target;
           params.noCombat = true;
         }
+        if (e.kind === "actionBuryUncontrolled") {
+          // Ⓓ at the Methuselah whose uncontrolled region holds the card
+          // (p. 25): a card there is nobody's minion yet, so the action is
+          // directed at the SEAT, the Kindred Spirits shape.
+          const target = play.params["target"];
+          const owner = ops.state.seats.find((s) => s.uncontrolled.some((u) => u.card.id === target));
+          if (!target || !owner) throw new Error(`${spec.name}: no uncontrolled target`);
+          params.targetSeat = owner.id;
+        }
         if (e.kind === "putInPlayOnSuccess" && e.chooseVampire === true) {
           // Named for directedness (p. 25), never to fight — the stun shape.
           const target = play.params["target"];
@@ -3480,6 +3501,26 @@ function compileActionCard(spec: CardSpec): CardHandler {
             if (amount <= 0) break;
             ops.emit({ type: "BloodBurned", minion: victim.id, amount });
             ops.emit({ type: "BloodGained", minion: actor.id, amount });
+            break;
+          }
+          case "actionBuryUncontrolled": {
+            // The card was named at announcement; it is re-found here, in
+            // whichever region it is in now, and a card that has left the
+            // region is nothing to move (the action does nothing).
+            const target = af.card?.params["target"];
+            if (!target) throw new Error(`${spec.name}: no uncontrolled target`);
+            const owner = ops.state.seats.find((s) => s.uncontrolled.some((u) => u.card.id === target));
+            const entry = owner?.uncontrolled.find((u) => u.card.id === target);
+            if (!owner || !entry) break;
+            // "[OBF] …move one blood from the card to the acting vampire",
+            // then "all of the blood on that card" — what is left — to the
+            // prey's pool. Both moves happen before the card leaves.
+            const actor = findMinion(ops.state, af.acting);
+            const toActor = actor ? Math.min(e.bloodToActor ?? 0, entry.counters) : 0;
+            const toPool = entry.counters - toActor;
+            if (toActor > 0 && actor) ops.emit({ type: "BloodGained", minion: actor.id, amount: toActor });
+            if (toPool > 0) ops.emit({ type: "PoolGained", seat: owner.id, amount: toPool });
+            ops.buryUncontrolled(owner.id, target);
             break;
           }
           case "addUncontrolledBlood": {
@@ -9183,6 +9224,7 @@ function compileMasterCard(spec: CardSpec): CardHandler {
               if (e.clan !== undefined && u.card.clan !== e.clan) continue;
               if (e.sect !== undefined && u.card.sect !== e.sect) continue;
               if (e.titledOnly && u.card.title === null) continue;
+              if (e.discipline !== undefined && disciplinesOf(u.card)[e.discipline] === undefined) continue;
               options.push(
                 makeMasterOption(spec, card, { target: u.card.id }, `${e.amount} blood to ${u.card.name}`),
               );
@@ -16196,6 +16238,43 @@ function addCryptAbilities(
           }
           break;
         }
+        case "stealRetainer": {
+          // "…can steal a retainer as a Ⓓ action" (Virgil): a Ⓓ action, so
+          // another Methuselah's — the burnPermanent convention — on any of
+          // their minions. The bearer's "cannot be the target of other
+          // Methuselahs' actions" (Secure Haven) covers what it carries,
+          // Far Mastery's guard. docs/malkavian-design.md §11
+          for (const s of state.seats) {
+            if (s.ousted || s.id === seat) continue;
+            for (const m of s.minions) {
+              if (untargetableBy(m, seat, actor)) continue;
+              for (const p of m.attached) {
+                if (!p.tags.includes("retainer")) continue;
+                out.push({
+                  key: `retainer:${p.card.id}`,
+                  label: `steal ${p.card.name} from ${m.name} (${s.id})`,
+                  params: { card: p.card.id },
+                  targetPermanent: p.card.id,
+                });
+              }
+            }
+          }
+          break;
+        }
+        case "drainRetainer": {
+          // "…steal all of the life from a retainer ATTACHED TO HIM" — the
+          // actor's own, so undirected. A retainer at 0 life has already
+          // burned (p. 22), so every one here has life to give.
+          for (const p of actor.attached) {
+            if (!p.tags.includes("retainer") || (p.life ?? 0) <= 0) continue;
+            out.push({
+              key: `drain:${p.card.id}`,
+              label: `steal all ${p.life} life from ${p.card.name}`,
+              params: { card: p.card.id },
+            });
+          }
+          break;
+        }
         case "burnBlood": {
           // "…from a vampire" (Thadius Zho): a Ⓓ action, so another
           // Methuselah's — the burnPermanent convention. NOT "ready": none
@@ -16217,9 +16296,11 @@ function addCryptAbilities(
               if (ga.maxCapacity !== undefined && capacityOf(m) >= ga.maxCapacity) continue;
               // "…from a YOUNGER vampire" (Terrell Harding).
               if (ga.youngerOnly && capacityOf(m) >= capacityOf(actor)) continue;
+              // "…from a SABBAT vampire" (Hannibal).
+              if (ga.targetSect !== undefined && (m.kind !== "vampire" || m.sect !== ga.targetSect)) continue;
               out.push({
                 key: `blood:${m.id}`,
-                label: `${ga.steal ? "steal" : "burn"} ${ga.amount ?? 1} ${
+                label: `${ga.steal ? "steal" : "burn"} ${ga.upTo ? "up to " : ""}${ga.amount ?? 1} ${
                   m.kind === "ally" ? "life" : "blood"
                 } from ${m.name} (${s.id})`,
                 params: { target: m.id },
@@ -16384,6 +16465,37 @@ function addCryptAbilities(
       return out;
     };
 
+    // "…steal UP TO N blood" (Hannibal): asked at resolution, 0 to what the
+    // target has, never more than N. Re-read when answered — the frame is
+    // asked at once, but a derived read must be total.
+    if (ga.upTo && ga.steal) {
+      choiceByKey["stealUpTo"] = {
+        options: (frame, state) => {
+          const victim = findMinion(state, frame.params["target"] ?? "");
+          const most = Math.min(Number(frame.params["max"] ?? "0"), victim?.blood ?? 0);
+          const out: LegalOption[] = [];
+          for (let n = 0; n <= most; n++) {
+            out.push({
+              id: `choice:${spec.name}:${frame.cardId}:stealUpTo:${n}`,
+              kind: "answerChoice" as const,
+              label: n === 0 ? "Steal no blood" : `Steal ${n} blood from ${victim?.name ?? "the target"}`,
+              params: { n: String(n) },
+            });
+          }
+          return out;
+        },
+        apply: (frame, choice, ops) => {
+          const victim = findMinion(ops.state, frame.params["target"] ?? "");
+          const actor = findMinion(ops.state, frame.params["actor"] ?? "");
+          if (!victim || !actor) return;
+          const n = Math.min(Number(choice.params["n"] ?? "0"), victim.blood);
+          if (n <= 0) return;
+          ops.emit({ type: "BloodBurned", minion: victim.id, amount: n });
+          ops.emit({ type: "BloodGained", minion: actor.id, amount: n });
+        },
+      };
+    }
+
     const priorGaActions = handler.actionOptions?.bind(handler);
     handler.actionOptions = (entry, owner, ctx) => {
       const out: LegalOption[] = [...(priorGaActions?.(entry, owner, ctx) ?? [])];
@@ -16401,6 +16513,12 @@ function addCryptAbilities(
         return out;
       }
       for (const a of answers(ctx.state, controller, actor, ctx.registry)) {
+        // "Cannot be the target of other Methuselahs' actions" (Secure
+        // Haven) — asked here, once, for every arm that names a minion,
+        // as every action card's target already is (it was asked by
+        // none of these arms before F6, docs/malkavian-design.md §11.3).
+        const named = a.targetMinion ? findMinion(ctx.state, a.targetMinion) : null;
+        if (named && untargetableBy(named, controller, actor)) continue;
         out.push({
           id: `act:${spec.name}:${entry.card.id}:granted:${actor.id}:${a.key}`,
           kind: "useEntryAction",
@@ -16441,7 +16559,9 @@ function addCryptAbilities(
           : {}),
         // Ⓓ: directed at the target's controller, who alone may block.
         ...(ga.directed && target ? { targetMinion: target } : {}),
-        ...(ga.directed && card && (ga.do === "stealEquipment" || ga.do === "burnPermanent")
+        ...(ga.directed &&
+        card &&
+        (ga.do === "stealEquipment" || ga.do === "burnPermanent" || ga.do === "stealRetainer")
           ? { targetPermanent: card }
           : {}),
         // No `noCombat` needed: the combat-on-success gate already fires
@@ -16493,6 +16613,30 @@ function addCryptAbilities(
           ops.moveAttachment(cardId, actor.id, seat);
           return;
         }
+        case "stealRetainer": {
+          // Far Mastery's move: the retainer and its life go to the actor,
+          // and its controller with it (p. 16). Either can be gone by now.
+          const cardId = p["card"];
+          const actor = findMinion(ops.state, af.acting);
+          if (!cardId || !actor || !bearerOf(ops.state, cardId)) return;
+          ops.moveAttachment(cardId, actor.id, seat);
+          return;
+        }
+        case "drainRetainer": {
+          // "…steal ALL of the life": the life it has NOW, which becomes
+          // the actor's blood (the excess drains, p. 8); the retainer is
+          // then at 0 and burned (p. 22). Not damage, so nothing prevents
+          // it. Still on him, or there is nothing to take.
+          const cardId = p["card"];
+          const actor = findMinion(ops.state, af.acting);
+          const held = actor?.attached.find((x) => x.card.id === cardId);
+          if (!cardId || !actor || !held) return;
+          const life = held.life ?? 0;
+          if (life <= 0) return;
+          ops.emit({ type: "BloodGained", minion: actor.id, amount: life });
+          ops.burnRetainerLife(cardId, life);
+          return;
+        }
         case "burnBlood": {
           // Target and actor were fixed at announcement and either can
           // have left play since — a derived read must be total.
@@ -16504,8 +16648,24 @@ function addCryptAbilities(
             const actor = findMinion(ops.state, af.acting);
             if (!actor || capacityOf(m) >= capacityOf(actor)) return;
           }
+          // "…from a SABBAT vampire": re-read, like the age.
+          if (ga.targetSect !== undefined && m.sect !== ga.targetSect) return;
           const amount = Math.min(ga.amount ?? 1, m.blood);
           if (amount <= 0) return;
+          // "…steal UP TO 2 blood" (Hannibal): how much is the acting
+          // Methuselah's choice, made now, when the blood there can be
+          // counted — none to all of what the card allows.
+          if (ga.upTo && ga.steal) {
+            ops.raiseChoice({
+              seat,
+              cardName: spec.name,
+              cardId: entry.card.id,
+              key: "stealUpTo",
+              params: { target: m.id, actor: af.acting, max: String(ga.amount ?? 1) },
+              optional: false,
+            });
+            return;
+          }
           ops.emit({ type: "BloodBurned", minion: m.id, amount });
           if (ga.steal) {
             const actor = findMinion(ops.state, af.acting);

@@ -218,6 +218,9 @@ export const EVENT_SIGHT: { [K in GameEvent["type"]]: Sight<EventOf<K>> } = {
   CryptShuffled: PUBLIC,
   CryptCardBuried: { saw: bySeat, ids: ["minion"], names: [], rekey: true },
   UncontrolledRemovedFromGame: { saw: bySeat, ids: ["minion"], names: [], rekey: false },
+  // Face down in, face down out: only the owner knew the card, and it
+  // lands in a crypt nobody looks through (Memory's Fading Glimpse).
+  UncontrolledBuried: { saw: bySeat, ids: ["minion"], names: [], rekey: true },
   VampireEnteredPlay: PUBLIC,
   LeftTorpor: PUBLIC,
   TorporPending: PUBLIC,

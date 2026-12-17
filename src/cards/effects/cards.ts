@@ -21720,6 +21720,86 @@ export const cardSpecs: CardSpec[] = [
       },
     ],
   },
+  // --- Bundle F wave F6: moving blood and minions ---
+  // docs/malkavian-design.md §11
+  {
+    // "+1 stealth action.
+    //  [aus][dem] Add 2 blood to a younger vampire with Dementation [dem]
+    //  in your uncontrolled region.
+    //  [AUS][DEM] As above, but add 3 blood."
+    // Undirected: the target is in the actor's own uncontrolled region.
+    krcgId: 100278,
+    name: "The Call",
+    cardType: "action",
+    bloodCost: 0,
+    poolCost: 0,
+    usable: [],
+    modes: [
+      {
+        level: "basic",
+        discipline: { all: ["aus", "dem"] },
+        effects: [
+          { kind: "actionStealth", amount: 1 },
+          { kind: "addUncontrolledBlood", amount: 2, youngerOnly: true, discipline: "dem" },
+        ],
+      },
+      {
+        level: "superior",
+        discipline: { all: ["aus", "dem"] },
+        effects: [
+          { kind: "actionStealth", amount: 1 },
+          { kind: "addUncontrolledBlood", amount: 3, youngerOnly: true, discipline: "dem" },
+        ],
+      },
+    ],
+  },
+  {
+    // "+1 stealth action. Requires a ready Sabbat vampire.
+    //  Put this card on the acting vampire and move one blood from the
+    //  blood bank to this vampire. This Sabbat vampire is Black Hand. A
+    //  vampire can have only one Blooding."
+    // Black Hand is the `blackHand` tag, the trait Trophy: Chosen gives;
+    // "only one" is `attachSelf`'s duplicate bar, any copy on the vampire.
+    krcgId: 100220,
+    name: "Blooding",
+    cardType: "action",
+    bloodCost: 0,
+    poolCost: 0,
+    requiresSect: ["sabbat"],
+    usable: [],
+    modes: [
+      {
+        level: "basic",
+        discipline: null,
+        effects: [
+          { kind: "actionStealth", amount: 1 },
+          { kind: "attachSelf", tags: ["blackHand"] },
+          { kind: "actionGainBlood", amount: 1 },
+        ],
+      },
+    ],
+  },
+  {
+    // "[obf] Ⓓ Move an uncontrolled minion from your prey's uncontrolled
+    //  region to the bottom of his or her crypt. Move all of the blood on
+    //  that card to your prey's blood pool.
+    //  [OBF] As above, but move one blood from the card to the acting
+    //  vampire."
+    krcgId: 101200,
+    name: "Memory's Fading Glimpse",
+    cardType: "action",
+    bloodCost: 3,
+    poolCost: 0,
+    usable: [],
+    modes: [
+      { level: "basic", discipline: "obf", effects: [{ kind: "actionBuryUncontrolled" }] },
+      {
+        level: "superior",
+        discipline: "obf",
+        effects: [{ kind: "actionBuryUncontrolled", bloodToActor: 1 }],
+      },
+    ],
+  },
   // --- Bundle F wave F7a: cards that tick ---
   // docs/malkavian-design.md §7
   {
@@ -22883,6 +22963,31 @@ export const cryptSpecs: CardSpec[] = [
   }),
   // "Independent: Bela cannot perform political actions. -1 stealth."
   cryptPerm(200186, "Bela (G5)", { statics: { stealth: -1, cannotActPolitical: true } }),
+  // Bundle F, wave F6 (docs/malkavian-design.md §11).
+  // "Camarilla: Apolonia can steal 1 blood from a younger vampire as a Ⓓ
+  //  action." Terrell Harding's steal without his stealth.
+  cryptPerm(200123, "Apolonia Czarnecki (G5)", {
+    grantedAction: { do: "burnBlood", amount: 1, steal: true, directed: true, youngerOnly: true },
+  }),
+  // "Sabbat cardinal: Hannibal can steal up to 2 blood from a Sabbat
+  //  vampire as a Ⓓ action." How much is asked at resolution.
+  cryptPerm(200565, "Hannibal (G2)", {
+    grantedAction: {
+      do: "burnBlood",
+      amount: 2,
+      upTo: true,
+      steal: true,
+      directed: true,
+      targetSect: "sabbat",
+    },
+  }),
+  // "Sabbat bishop: Virgil can steal a retainer as a Ⓓ action. He can
+  //  steal all of the life from a retainer attached to him as a +1 stealth
+  //  action." Two grants, each once a turn [LSJ 20100909].
+  cryptPerm(201451, "Virgil (G2)", {
+    grantedAction: { do: "stealRetainer", directed: true },
+    grantedActions: [{ do: "drainRetainer", stealth: 1 }],
+  }),
   // Bundle F, wave F4 (docs/malkavian-design.md §9).
   // "Sabbat bishop: Perfidio can burn 1 blood to unlock and attempt to
   //  block an action directed at a location you control." As often as he

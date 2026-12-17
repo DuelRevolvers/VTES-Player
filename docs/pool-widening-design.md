@@ -1006,6 +1006,35 @@ than the 1,130 in the table above; the difference is 3 Conviction cards
 a slightly different discipline test. Re-derive it rather than trusting
 either number.
 
+### Bundle F wave F6 — moving blood and minions (3 library, 3 crypt), 2026-12-16, 0.13.24
+
+`docs/malkavian-design.md` §11. Built: The Call, Blooding, Memory's
+Fading Glimpse, Apolonia Czarnecki, Hannibal, Virgil. Library 1,035 →
+1,038, crypt 354 → 357, total 1,389 → 1,395, supported 1,202 → 1,208.
+Precons: Malkavian antitribu (Black Hand) 88% → 93%, (Third Edition)
+91% → 92%; Malkavian (First Blood) 87% → 89%; Keepers of Tradition 93%
+and Starter Kit 94% unchanged.
+
+- **New:** the action effect `actionBuryUncontrolled` and its event
+  `UncontrolledBuried` (with the op `buryUncontrolled`, a third way out
+  of the uncontrolled region that opts in to `notifyUncontrolledLeft`);
+  `addUncontrolledBlood.discipline`; the granted actions `stealRetainer`
+  and `drainRetainer`; `burnBlood.targetSect` and `.upTo`, the amount
+  asked at resolution through a `stealUpTo` choice.
+- **What it found:** no crypt granted action asked Secure Haven's
+  "cannot be the target of other Methuselahs' actions" — Terrell
+  Harding, Thadius Zho, Ayelea and the rest could all name a protected
+  vampire. It is now asked once, for every arm that names a minion
+  (§11.3). Two fixture traps: `minionHasTag` reads only the vampire's
+  own crypt entry, while every Black Hand reader asks any attached card;
+  and two players' copies of a UNIQUE retainer are contested, so
+  neither is a target — the test's first fixture offered Virgil nothing.
+- **Engine defect it uncovered:** fuzz seed 88 overflowed the call stack.
+  The new crypt entries put 164 Sabbat vampires on the fuzz table, Esbat
+  offered 561,372 recipient pairs, and `minionPhaseOptions` spread them
+  into `push(...)`. That site is now a loop; Esbat's list is still
+  quadratic (§11.3).
+
 ### Bundle F wave F5 — torpor (3 library), 2026-12-16, 0.13.23
 
 `docs/malkavian-design.md` §10. Built: Coma, Sleep of Reason, Cardinal

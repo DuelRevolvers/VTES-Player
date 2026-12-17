@@ -144,6 +144,9 @@ describe("the opening (§0.2)", () => {
     200186, // Bela, F2b
     201390, // Tryphosa, F2b
     200500, // General Perfidio Díos, F4
+    200123, // Apolonia Czarnecki, F6
+    200565, // Hannibal, F6
+    201451, // Virgil, F6
   ];
 
   it("admits exactly those 17, the nine built and the later waves', and no other legacy Malkavian", () => {
@@ -162,8 +165,10 @@ describe("the opening (§0.2)", () => {
     }
   });
 
-  it("keeps out a vampire in an open group whose ability isn't built (Hannibal)", () => {
-    expect(entry(200565)).toBeUndefined();
+  // Hannibal (G2) was built in F6; his Advanced card is a different vampire
+  // and still isn't.
+  it("keeps out a vampire in an open group whose ability isn't built (Hannibal, ADV)", () => {
+    expect(entry(200565)?.supported).toBe(true);
     expect(entry(200566)).toBeUndefined();
   });
 

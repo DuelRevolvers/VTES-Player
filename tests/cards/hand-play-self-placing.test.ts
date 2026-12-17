@@ -142,7 +142,6 @@ describe("the reader deals an action card that puts itself in play by its outsid
     ["Resilient Mind", /^making a card have no effect/],
     ["419 Operation", /^a clause another Methuselah uses .*"Your prey can"/],
     ["Dual Form", /^a card that becomes a minion/],
-    ["Blooding", /^a trait a card gives its bearer .*"is Black Hand"/],
     ["Pulse of the Canaille", /^an effect that outlasts its window/],
     ["Masai Blood Milk", /^an effect that lasts the rest of the game/],
     // Since 0.12.94 "does not unlock" is read after `NO_TOOL` (§12.6), so
@@ -155,6 +154,17 @@ describe("the reader deals an action card that puts itself in play by its outsid
   ])("NEGATIVE: %s is refused with its sentence", (name, why) => {
     const v = handCardDef(card(name));
     expect("refused" in v && v.refused).toMatch(why);
+  });
+
+  // Blooding was the one real card with this sentence, and F6 (0.13.24)
+  // built it. No unbuilt card is left that gives its bearer "is Black
+  // Hand", so the reader is given Blooding's own text as an unbuilt card:
+  // the refusal is the reader's, and the status is all that changed.
+  it("NEGATIVE: a trait given to the bearer is refused with its sentence (Blooding's text)", () => {
+    const real = catalog.cards.find((x) => x.name === "Blooding");
+    expect(real?.status).toBe("playable");
+    const v = handCardDef({ ...real!, status: "absent" });
+    expect("refused" in v && v.refused).toMatch(/^a trait a card gives its bearer .*"is Black Hand"/);
   });
 
   it("NEGATIVE: 'any Methuselah's discard phase' is another Methuselah's phase too (found by 0.12.59)", () => {
