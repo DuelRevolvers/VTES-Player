@@ -4488,6 +4488,13 @@ export interface CardSpec {
         | "addBlood"
         | "stealEquipment"
         | "ashExchange"
+        /** `ashSwapRandom` — "exchange one RANDOM card from the hand of
+         *  your prey or predator for one library card from THAT
+         *  Methuselah's ash heap" (Imogen). The ash heap card is chosen at
+         *  announcement, as `ashExchange`'s are (p. 25); the random hand
+         *  card is drawn at resolution. `scope` says whose hand.
+         *  docs/malkavian-design.md §13 */
+        | "ashSwapRandom"
         | "reviveAlly"
         | "reorderTop"
         | "stripMinion"

@@ -1037,3 +1037,75 @@ All five, as §12.1–§12.6 say. Tests: `tests/cards/malkavian-f8.test.ts`.
   contested, so the first Osric fixture's second Rack took Alice's Rack
   face down with it; and `BloodHuntCalled` is logged only when the hunt
   passes, so a blood hunt nobody votes in is found by its polling window.
+
+## 13. Wave F10 — the odd ones out (built 0.13.28)
+
+Three vampires. Two reuse statics already in the tree; the third adds one
+granted-action arm. No kernel change, so no review section before code
+(the F3–F6 practice). Tests: `tests/cards/malkavian-f10.test.ts`.
+
+### 13.1 Gem Ghastly (G5) (200498)
+
+"You and Gem can play cards requiring a Ventrue as if she were a
+Ventrue." The hand play static `playsAsClan: { clans: ["Ventrue"],
+controllerToo: true }` (`hand-play-design.md` §9.7 group 4), read by
+`meetsClanAsThough` in `requirementRefusal` (her own cards) and
+`controllerRefusal` (her Methuselah's masters).
+
+- **[LSJ 20050119]: not for cards put into play other than by playing
+  them.** The pool has four Ventrue cards besides Gem's own reach:
+  Political Ally, Elder Kindred Network, Hostile Takeover and Uptown
+  Hunting Ground (Ventrue Headquarters is a master whose clan icon is no
+  requirement). None is reachable by a "put into play" path, so the
+  ruling can't come up today. A future path that moves an ally or
+  equipment without playing it must pass `ignoreRequirements` or check
+  `m.clan` itself.
+- **"Only for the effects of the card" [LSJ 20101013]:** Gem's clan stays
+  Malkavian; nothing else reads the static.
+
+### 13.2 Aleister Crowley (G5) (200043)
+
+"Frenzy cards cannot be played on Aleister." Gotsdam's `noFrenzyCards`,
+which every frenzy card's targeting already asks through
+`barsFrenzyCards`.
+
+### 13.3 Imogen (G2) (200631)
+
+"Imogen can exchange one random card from the hand of your prey or
+predator for one library card from that Methuselah's ash heap as a +1
+stealth Ⓓ action." A new `grantedAction` arm, `ashSwapRandom`, beside
+Lenelle's `ashExchange`.
+
+- **Options:** one per (prey or predator, library card in their ash
+  heap), only while that Methuselah holds a card. Burnt vampires in the
+  ash heap are not library cards. Option id
+  `act:Imogen (G2):<id>:granted:<id>:swap:<seat>:<card>`.
+- **Directed** at that Methuselah through `announceEntryAction`'s
+  `targetSeat`, so only their minions may block.
+- **Resolution:** the hand card is drawn at random by the seeded RNG and
+  goes to that Methuselah's ash heap; the named card goes to their hand.
+  Not a discard, so no replacement draw.
+
+**Readings built** (no rulings print on Imogen):
+
+1. **Imogen's controller names the ash heap card, at announcement**, as
+   Lenelle's are (p. 25). The hand card is random, so it is drawn at
+   resolution.
+2. **It is one exchange:** if the named card has left the ash heap, or the
+   hand is empty by resolution, neither half happens.
+3. **An empty hand, or no library card in the ash heap, means no option**
+   for that Methuselah.
+
+### 13.4 Found while building
+
+- **Engine defects:** none.
+- **Malkavian (Keepers of Tradition) reaches 100%** and joins the deck
+  chooser (`libertine-ball-design.md` §5). It plays as **stalker** in
+  `config/deck-playstyles.json`: a stealth bleed deck (Into Thin Air ×6,
+  Kindred Spirits ×6, Spying Mission ×4, Veil the Legions ×4), the same
+  style as Fifth Edition Malkavian. Its chooser line is the existing
+  "Malkavian" one in `PRECON_STYLE`, looked up by deck name.
+- **Two fixture lists went stale:** the playstyle table had no entry for
+  the new precon, and the hand play test read Gem's static as an unbuilt
+  vampire's. It now reads Philip van Vermeer IV, who prints the same
+  clause.

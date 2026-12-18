@@ -22620,6 +22620,29 @@ export const cryptSpecs: CardSpec[] = [
     grantedAction: { do: "ashExchange", stealth: 1, bloodCost: 1 },
   }),
 
+  // "Sabbat Archbishop of Miami: Imogen can exchange one random card from
+  // the hand of your prey or predator for one library card from that
+  // Methuselah's ash heap as a +1 stealth Ⓓ action."
+  // docs/malkavian-design.md §13.3
+  cryptPerm(200631, "Imogen (G2)", {
+    grantedAction: { do: "ashSwapRandom", stealth: 1, directed: true, scope: "predatorOrPrey" },
+  }),
+
+  // "Camarilla primogen: You and Gem can play cards requiring a Ventrue as
+  // if she were a Ventrue." The hand play static (§9.7 group 4), read by
+  // `meetsClanAsThough` for her own cards and, with `controllerToo`, for
+  // her Methuselah's masters. docs/malkavian-design.md §13.1
+  cryptPerm(200498, "Gem Ghastly (G5)", {
+    statics: { playsAsClan: { clans: ["Ventrue"], controllerToo: true } },
+  }),
+
+  // "Camarilla: Frenzy cards cannot be played on Aleister." Gotsdam's
+  // static, asked by every frenzy card's targeting.
+  // docs/malkavian-design.md §13.2
+  cryptPerm(200043, "Aleister Crowley (G5)", {
+    statics: { noFrenzyCards: true },
+  }),
+
   // "Hel-Blá can move an ally requiring Hecata OR Oblivion from your ash
   // heap to your ready region, LOCKED, with life equal to its starting
   // life, as a +1 stealth action that costs 1 blood."

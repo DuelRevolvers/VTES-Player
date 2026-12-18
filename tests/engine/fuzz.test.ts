@@ -1895,6 +1895,12 @@ function fourSeatGame(seed: number): GameState {
             // sect and title.
             ["w45", "Osric Vladislav (G5)", { cel: "basic" as const, aus: "superior" as const, dem: "superior" as const, obf: "superior" as const }],
             ["w46", "Lutz von Hohenzollern (G4)", { pot: "basic" as const, aus: "superior" as const, dem: "superior" as const, obf: "superior" as const, pre: "superior" as const }],
+            // Bundle F, wave F10: plays Ventrue cards as one, no frenzy
+            // cards on him, and a random hand card swapped for an ash heap
+            // card. Printed clan, sect and title.
+            ["w47", "Gem Ghastly (G5)", { aus: "basic" as const, dem: "superior" as const, obf: "superior" as const }],
+            ["w48", "Aleister Crowley (G5)", { aus: "basic" as const, obf: "basic" as const, dem: "superior" as const, pre: "superior" as const, tha: "superior" as const }],
+            ["w49", "Imogen (G2)", { obf: "basic" as const, pro: "basic" as const, vic: "basic" as const, aus: "superior" as const, dem: "superior" as const }],
           ] as const
         ).map(([suffix, crypt, disciplines]) => {
           const brujahAntitribu = WAVE_134_CRYPT.has(crypt);
@@ -1917,7 +1923,7 @@ function fourSeatGame(seed: number): GameState {
             ...((["w17", "w18", "w19", "w20", "w21", "w22", "w23", "w24", "w25", "w26", "w27"] as string[]).includes(suffix)
               ? { clan: "Brujah antitribu" as const }
               : {}),
-            ...((["w28", "w29", "w30", "w31", "w32", "w33", "w34", "w37", "w38", "w41", "w43", "w44"] as string[]).includes(suffix)
+            ...((["w28", "w29", "w30", "w31", "w32", "w33", "w34", "w37", "w38", "w41", "w43", "w44", "w49"] as string[]).includes(suffix)
               ? { clan: "Malkavian antitribu" as const }
               : {}),
             ...(crypt === "Kite (G2)" ||
@@ -1936,6 +1942,11 @@ function fourSeatGame(seed: number): GameState {
             ...(crypt === "Lutz von Hohenzollern (G4)"
               ? { clan: "Malkavian" as const, sect: "camarilla" as const, title: "innerCircle" as const }
               : {}),
+            ...(crypt === "Gem Ghastly (G5)"
+              ? { clan: "Malkavian" as const, sect: "camarilla" as const, title: "primogen" as const }
+              : {}),
+            ...(crypt === "Aleister Crowley (G5)" ? { clan: "Malkavian" as const, sect: "camarilla" as const } : {}),
+            ...(crypt === "Imogen (G2)" ? { title: "archbishop" as const } : {}),
             ...(crypt === "Bela (G5)" ? { clan: "Malkavian" as const, sect: "independent" as const } : {}),
             ...(crypt === "Tryphosa (G4)"
               ? { clan: "Malkavian" as const, sect: "camarilla" as const, title: "prince" as const, titleCity: "Rome" }

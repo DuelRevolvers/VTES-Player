@@ -1,5 +1,5 @@
 {
- "fetchedAt": "2026-12-18T14:43:50.997Z",
+ "fetchedAt": "2026-12-18T14:57:28.881Z",
  "pool": [
   "Fifth Edition",
   "Fifth Edition (Anarch)",
@@ -24424,6 +24424,31 @@
    },
    "supported": true
   },
+  "200043": {
+   "card": {
+    "kind": "crypt",
+    "id": 200043,
+    "name": "Aleister Crowley (G5)",
+    "clan": "Malkavian",
+    "capacity": 7,
+    "group": 5,
+    "disciplines": {
+     "Aus": "basic",
+     "Obf": "basic",
+     "Dem": "superior",
+     "Pre": "superior",
+     "Tha": "superior"
+    },
+    "cardText": "Camarilla: Frenzy cards cannot be played on Aleister.",
+    "advanced": false,
+    "image": "https://static.krcg.org/card/aleistercrowleyg5.jpg",
+    "sets": [
+     "Keepers of Tradition Reprint",
+     "Keepers of Tradition"
+    ]
+   },
+   "supported": true
+  },
   "200044": {
    "card": {
     "kind": "crypt",
@@ -25522,6 +25547,30 @@
    },
    "supported": true
   },
+  "200498": {
+   "card": {
+    "kind": "crypt",
+    "id": 200498,
+    "name": "Gem Ghastly (G5)",
+    "clan": "Malkavian",
+    "capacity": 6,
+    "group": 5,
+    "disciplines": {
+     "Aus": "basic",
+     "Dem": "superior",
+     "Obf": "superior"
+    },
+    "cardText": "Camarilla primogen: You and Gem can play cards requiring a Ventrue as if she were a Ventrue.",
+    "advanced": false,
+    "image": "https://static.krcg.org/card/gemghastlyg5.jpg",
+    "sets": [
+     "Keepers of Tradition Reprint",
+     "Keepers of Tradition",
+     "First Blood"
+    ]
+   },
+   "supported": true
+  },
   "200500": {
    "card": {
     "kind": "crypt",
@@ -25909,6 +25958,32 @@
     "sets": [
      "Sabbat",
      "Black Hand"
+    ]
+   },
+   "supported": true
+  },
+  "200631": {
+   "card": {
+    "kind": "crypt",
+    "id": 200631,
+    "name": "Imogen (G2)",
+    "clan": "Malkavian antitribu",
+    "capacity": 9,
+    "group": 2,
+    "disciplines": {
+     "Obf": "basic",
+     "Pro": "basic",
+     "Vic": "basic",
+     "Aus": "superior",
+     "Dem": "superior"
+    },
+    "cardText": "Sabbat Archbishop of Miami: Imogen can exchange one random card from the hand of your prey or predator for one library card from that Methuselah's ash heap as a +1 stealth Ⓓ action.",
+    "advanced": false,
+    "image": "https://static.krcg.org/card/imogeng2.jpg",
+    "sets": [
+     "Sabbat",
+     "Black Hand",
+     "Print on Demand"
     ]
    },
    "supported": true
@@ -37774,6 +37849,152 @@
     {
      "id": 201438,
      "copies": 1
+    }
+   ]
+  },
+  {
+   "set": "Keepers of Tradition",
+   "name": "Malkavian",
+   "cards": [
+    {
+     "id": 100114,
+     "copies": 1
+    },
+    {
+     "id": 100178,
+     "copies": 1
+    },
+    {
+     "id": 100323,
+     "copies": 3
+    },
+    {
+     "id": 100422,
+     "copies": 3
+    },
+    {
+     "id": 100435,
+     "copies": 1
+    },
+    {
+     "id": 100521,
+     "copies": 1
+    },
+    {
+     "id": 100524,
+     "copies": 2
+    },
+    {
+     "id": 100616,
+     "copies": 2
+    },
+    {
+     "id": 100631,
+     "copies": 1
+    },
+    {
+     "id": 100682,
+     "copies": 6
+    },
+    {
+     "id": 100768,
+     "copies": 5
+    },
+    {
+     "id": 100824,
+     "copies": 1
+    },
+    {
+     "id": 100834,
+     "copies": 4
+    },
+    {
+     "id": 100926,
+     "copies": 1
+    },
+    {
+     "id": 101001,
+     "copies": 6
+    },
+    {
+     "id": 101055,
+     "copies": 6
+    },
+    {
+     "id": 101080,
+     "copies": 2
+    },
+    {
+     "id": 101104,
+     "copies": 4
+    },
+    {
+     "id": 101310,
+     "copies": 2
+    },
+    {
+     "id": 101321,
+     "copies": 3
+    },
+    {
+     "id": 101406,
+     "copies": 2
+    },
+    {
+     "id": 101455,
+     "copies": 1
+    },
+    {
+     "id": 101758,
+     "copies": 2
+    },
+    {
+     "id": 101803,
+     "copies": 2
+    },
+    {
+     "id": 101850,
+     "copies": 3
+    },
+    {
+     "id": 101857,
+     "copies": 4
+    },
+    {
+     "id": 102097,
+     "copies": 4
+    },
+    {
+     "id": 102113,
+     "copies": 2
+    },
+    {
+     "id": 102129,
+     "copies": 2
+    },
+    {
+     "id": 200043,
+     "copies": 2
+    },
+    {
+     "id": 200254,
+     "copies": 2
+    },
+    {
+     "id": 200471,
+     "copies": 2
+    },
+    {
+     "id": 200890,
+     "copies": 2
+    },
+    {
+     "id": 201010,
+     "copies": 2
+    },
+    {
+     "id": 201390,
+     "copies": 2
     }
    ]
   },

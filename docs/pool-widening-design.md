@@ -1006,6 +1006,22 @@ than the 1,130 in the table above; the difference is 3 Conviction cards
 a slightly different discipline test. Re-derive it rather than trusting
 either number.
 
+### Bundle F wave F10 — the odd ones out (3 crypt), 2026-12-18, 0.13.28
+
+`docs/malkavian-design.md` §13. Built: Gem Ghastly, Aleister Crowley,
+Imogen. Library 1,041 (unchanged), crypt 359 → 362, total 1,400 → 1,403,
+supported 1,213 → 1,216. Precons: Malkavian (Keepers of Tradition) 98% →
+**100%**, joining the chooser (46 precons, 26 playable as printed);
+Malkavian antitribu (Black Hand) 93% → 94%; Malkavian (First Blood) 91%
+→ 93%.
+
+- **New:** the `grantedAction` arm `ashSwapRandom` (Imogen), directed at a
+  Methuselah through `announceEntryAction`'s existing `targetSeat`. Gem
+  and Aleister reuse `playsAsClan` and `noFrenzyCards`. Keepers
+  Malkavian plays as **stalker**.
+- **Engine defects it uncovered:** none. Two test lists needed the new
+  precon and a new unbuilt example vampire.
+
 ### Bundle F wave F8 — locations, masters and votes (3 library, 2 crypt), 2026-12-18, 0.13.27
 
 `docs/malkavian-design.md` §12 (approved 2026-12-18, built §12.9).

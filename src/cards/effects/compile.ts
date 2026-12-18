@@ -16403,6 +16403,33 @@ function addCryptAbilities(
           }
           break;
         }
+        case "ashSwapRandom": {
+          // "…one random card from the hand of your prey or predator for
+          // one library card from THAT Methuselah's ash heap" (Imogen).
+          // One option per (Methuselah, ash heap card): the ash heap is
+          // public, so the card is named at announcement; the hand card
+          // is random, so it is drawn at resolution. A Methuselah with an
+          // empty hand or no library card in their ash heap has nothing
+          // to exchange, so is not offered.
+          const allowed = new Set<SeatId>(
+            ga.scope === "prey"
+              ? [preyOf(state, seat)]
+              : [preyOf(state, seat), predatorOf(state, seat)],
+          );
+          for (const s of state.seats) {
+            if (s.ousted || s.id === seat || !allowed.has(s.id)) continue;
+            if (s.hand.length === 0) continue;
+            for (const take of s.ashHeap ?? []) {
+              if (take.crypt) continue;
+              out.push({
+                key: `swap:${s.id}:${take.id}`,
+                label: `swap a random card in ${s.id}'s hand for ${take.name}`,
+                params: { victim: s.id, take: take.id },
+              });
+            }
+          }
+          break;
+        }
         case "reviveAlly": {
           for (const c of getSeat(state, seat).ashHeap ?? []) {
             if (c.crypt) continue;
@@ -16563,6 +16590,10 @@ function addCryptAbilities(
         card &&
         (ga.do === "stealEquipment" || ga.do === "burnPermanent" || ga.do === "stealRetainer")
           ? { targetPermanent: card }
+          : {}),
+        // …or at a Methuselah named outright (Imogen): their minions block.
+        ...(ga.directed && ga.do === "ashSwapRandom" && params["victim"]
+          ? { targetSeat: params["victim"] }
           : {}),
         // No `noCombat` needed: the combat-on-success gate already fires
         // only for a granted effect whose key is "enterCombat", so a
@@ -16733,6 +16764,21 @@ function addCryptAbilities(
           if (!give || !getSeat(ops.state, seat).hand.some((c) => c.id === give)) return;
           ops.discardFromHand(seat, give, false);
           if (take) ops.takeFromAshHeap(seat, take);
+          return;
+        }
+        case "ashSwapRandom": {
+          // ONE exchange, as `ashExchange` above: if the named ash heap
+          // card has gone, or the hand is empty by now, neither half
+          // happens. Not a discard, so no replacement draw.
+          const victim = p["victim"];
+          const take = p["take"];
+          if (!victim || !take) return;
+          const vs = getSeat(ops.state, victim);
+          if (vs.ousted || vs.hand.length === 0) return;
+          if (!(vs.ashHeap ?? []).some((c) => c.id === take)) return;
+          const give = vs.hand[ops.randomIndex(vs.hand.length)]!;
+          ops.discardFromHand(victim, give.id, false);
+          ops.takeFromAshHeap(victim, take);
           return;
         }
         case "reviveAlly": {

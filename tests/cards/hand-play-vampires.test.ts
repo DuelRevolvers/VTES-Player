@@ -533,7 +533,9 @@ describe("hand vampire loosenings (§9.7 group 4)", () => {
   };
 
   it("reads each family off a real vampire", () => {
-    expect(read("Gem Ghastly (G5)").playsAs).toEqual({ clans: ["Ventrue"], controllerToo: true });
+    // Gem Ghastly, the first example here, is built since Bundle F wave F10;
+    // Philip prints the same "You and …" Ventrue clause.
+    expect(read("Philip van Vermeer IV (G2)").playsAs).toEqual({ clans: ["Ventrue"], controllerToo: true });
     expect(read("Abraham Mellon (G6)").playsAs).toEqual({ clans: ["Tremere"] });
     expect(read("Lisandro Giovanni (G3)").playsAs?.clans).toEqual(["Samedi", "Ventrue antitribu"]);
     expect(read("Karl Schrekt (G6)").playsAs).toEqual({ titles: ["justicar"] });

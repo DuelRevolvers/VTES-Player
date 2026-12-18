@@ -149,6 +149,9 @@ describe("the opening (§0.2)", () => {
     201451, // Virgil, F6
     201085, // Osric Vladislav, F8
     200890, // Lutz von Hohenzollern, F8
+    200498, // Gem Ghastly, F10
+    200043, // Aleister Crowley, F10
+    200631, // Imogen, F10
   ];
 
   it("admits exactly those 17, the nine built and the later waves', and no other legacy Malkavian", () => {
