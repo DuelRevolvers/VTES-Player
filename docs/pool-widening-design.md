@@ -1006,6 +1006,24 @@ than the 1,130 in the table above; the difference is 3 Conviction cards
 a slightly different discipline test. Re-derive it rather than trusting
 either number.
 
+### Bundle D wave D5 — handling equipment (3 library, 1 crypt), 2026-12-18, 0.13.37
+
+`docs/brujah-camarilla-design.md` §10. The wave built Herbert Westin
+(G4), Nod, Phased Motion Detector and Illegal Search and Seizure. Library
+1,050 → 1,053, crypt 385 → 386, total 1,435 → 1,439, supported 1,236 →
+1,240, precons at 100% 50.
+
+- **New:** the permanent clauses `drawAfterAction` and
+  `interceptOnModifier`; the effects `burnCostlyWeapon` (predicate
+  `costlyWeaponOk`) and `rearrangeEquipment` (`rearrangeFeasible`);
+  `CardHandler.exclusiveKey`; `onCardPlayed`'s info now carries the
+  play's `mode`, `variant` and `minion`.
+- **Engine defects found:** none in what the wave touched.
+- **Engine gaps found, not fixed:** the basic "equip from another minion
+  you control" action (p. 20) isn't modeled, and Cathedral's equipment
+  transfer checks neither "a minion can have only one" nor Living Manse's
+  "does not count as equipment" (§10.3).
+
 ### Bundle D wave D4 — referendums and blood hunts (2 library, 1 crypt), 2026-12-18, 0.13.36
 
 `docs/brujah-camarilla-design.md` §9. The wave built Anathema, Finding

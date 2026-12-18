@@ -706,6 +706,161 @@ function recentVampireOk(
   );
 }
 
+/** Illegal Search and Seizure's target: a weapon that "costs more than 2
+ *  pool or inflicts (with a regular strike) aggravated damage or more than
+ *  3 damage". ONE predicate for the offer and the resolution.
+ *
+ *  - The damage is `weaponProfile`'s, the figure Concealed Weapon reads:
+ *    what a regular strike would do against a generic opponent
+ *    [RTR 19980623].
+ *  - The cost is the printed pool cost through `playCostFor` with no
+ *    paying minion and no frame, so a standing modifier counts
+ *    (Centralized Background Check: "Weapons cost an additional pool")
+ *    and one limited to a card being played by a minion does not
+ *    [ANK 20181216] [LSJ 20080125].
+ *  docs/brujah-camarilla-design.md §10 */
+function costlyWeaponOk(
+  state: GameState,
+  registry: HandlerRegistry,
+  bearer: MinionState,
+  p: PermanentInPlay,
+  e: { poolAbove: number; damageAbove: number },
+): boolean {
+  if (!p.tags.includes("weapon")) return false;
+  const h = registry[p.card.name];
+  if (!h) return false;
+  const profile = h.weaponProfile;
+  if (profile && (profile.aggravated || profile.damage > e.damageAbove)) return true;
+  const cost = playCostFor(state, pricedCardOf(h, null, undefined), null, null, null, null, bearer.controller);
+  return cost.pool > e.poolAbove;
+}
+
+/** The standing seats from `seat` clockwise, `seat` first — turn order,
+ *  which `preyOf` walks (p. 6). */
+function clockwiseFrom(state: GameState, seat: SeatId): SeatId[] {
+  const out: SeatId[] = [];
+  let s = seat;
+  for (let k = 0; k < state.seats.length; k++) {
+    if (!getSeat(state, s).ousted && !out.includes(s)) out.push(s);
+    s = preyOf(state, s);
+    if (s === seat) break;
+  }
+  return out;
+}
+
+/** Nod's movable equipment for `seat`: every equipment on one of its READY
+ *  minions that may be moved now (`equipmentMovable`, Eye of Hazimel), in
+ *  board order. "Equipment" is the printed tag, so a card that "does not
+ *  count as equipment while in play" (Living Manse) stays where it is. */
+function rearrangeItems(state: GameState, seat: SeatId): Array<{ card: CardInstanceId; from: MinionId }> {
+  const out: Array<{ card: CardInstanceId; from: MinionId }> = [];
+  for (const m of getSeat(state, seat).minions) {
+    if (!isReady(m)) continue;
+    for (const p of m.attached) {
+      if (p.tags.includes("equipment") && equipmentMovable(m, p)) out.push({ card: p.card.id, from: m.id });
+    }
+  }
+  return out;
+}
+
+/** Nod's plan, "card>minion" pairs. Kept in the frame's params, so it is
+ *  scoped to the live question and never stored on the board. */
+function parseRearrangePlan(raw: string | undefined): Map<CardInstanceId, MinionId> {
+  const plan = new Map<CardInstanceId, MinionId>();
+  for (const pair of (raw ?? "").split(",").filter(Boolean)) {
+    const [card, to] = pair.split(">");
+    if (card && to) plan.set(card, to);
+  }
+  return plan;
+}
+
+/** Could `plan` be finished into a legal board, where no minion ends up
+ *  with two cards of one "a minion can have only one …" key? Equipment not
+ *  yet assigned may still go anywhere, so the keyed ones are searched; an
+ *  unkeyed card can never conflict and is left where it is. */
+function rearrangeFeasible(
+  state: GameState,
+  registry: HandlerRegistry,
+  seat: SeatId,
+  plan: Map<CardInstanceId, MinionId>,
+): boolean {
+  const items = rearrangeItems(state, seat);
+  const movable = new Set(items.map((i) => i.card));
+  const ready = getSeat(state, seat).minions.filter(isReady).map((m) => m.id);
+  const keyOf = (name: string): string | undefined => registry[name]?.exclusiveKey;
+  // Keys that stay put whatever Nod does: cards on a minion that are not
+  // being rearranged (a retainer, an immovable Eye of Hazimel).
+  const fixed = new Map<MinionId, string[]>();
+  for (const m of getSeat(state, seat).minions) {
+    const keys = m.attached
+      .filter((p) => !movable.has(p.card.id))
+      .map((p) => keyOf(p.card.name))
+      .filter((k): k is string => k !== undefined);
+    fixed.set(m.id, keys);
+  }
+  const keyed: Array<{ key: string; dest: MinionId | null }> = [];
+  for (const it of items) {
+    const name = findMinion(state, it.from)?.attached.find((p) => p.card.id === it.card)?.card.name;
+    const key = name === undefined ? undefined : keyOf(name);
+    if (key !== undefined) keyed.push({ key, dest: plan.get(it.card) ?? null });
+  }
+  const placed = new Map<MinionId, string[]>();
+  for (const [m, keys] of fixed) placed.set(m, [...keys]);
+  const fits = (m: MinionId, key: string): boolean => !(placed.get(m) ?? []).includes(key);
+  const put = (m: MinionId, key: string): void => {
+    const keys = placed.get(m) ?? [];
+    keys.push(key);
+    placed.set(m, keys);
+  };
+  const take = (m: MinionId, key: string): void => {
+    const keys = placed.get(m) ?? [];
+    keys.splice(keys.indexOf(key), 1);
+  };
+  // The assigned ones first: they are fixed.
+  for (const k of keyed) {
+    if (k.dest === null) continue;
+    if (!fits(k.dest, k.key)) return false;
+    put(k.dest, k.key);
+  }
+  const open = keyed.filter((k) => k.dest === null);
+  const search = (i: number): boolean => {
+    const k = open[i];
+    if (!k) return true;
+    for (const m of ready) {
+      if (!fits(m, k.key)) continue;
+      put(m, k.key);
+      if (search(i + 1)) return true;
+      take(m, k.key);
+    }
+    return false;
+  };
+  return search(0);
+}
+
+/** Ask the next Methuselah in `order` who has something to rearrange: an
+ *  equipment, and a second ready minion to move it to. Those with nothing
+ *  are passed over, as a player with nothing to do would pass. */
+function raiseNextRearrange(ops: EngineOps, cardName: string, cardId: CardInstanceId, order: SeatId[]): void {
+  for (let i = 0; i < order.length; i++) {
+    const seat = order[i]!;
+    const s = getSeat(ops.state, seat);
+    if (s.ousted) continue;
+    if (rearrangeItems(ops.state, seat).length === 0) continue;
+    if (s.minions.filter(isReady).length < 2) continue;
+    ops.raiseChoice({
+      seat,
+      cardName,
+      cardId,
+      key: "rearrangeEquipment",
+      params: { order: order.slice(i + 1).join(","), plan: "" },
+      // NOT optional: the moves and the next seat's turn ride on the
+      // answers, and declining is the "leave the rest" answer.
+      optional: false,
+    });
+    return;
+  }
+}
+
 /**
  * The single per-minion gate on playing one mode of one card: the
  * Discipline requirement, plus any card on the minion that bars this card
@@ -9428,6 +9583,28 @@ function compileMasterCard(spec: CardSpec): CardHandler {
             }
             if (options.length === 0) refuse(ctx, "target");
             return options;
+          case "burnCostlyWeapon":
+            // ANY Methuselah's weapon, on any minion, ready or not: the card
+            // says neither "ready" nor "another".
+            for (const s of ctx.state.seats) {
+              if (s.ousted) continue;
+              for (const m of s.minions) {
+                for (const p of m.attached) {
+                  if (costlyWeaponOk(ctx.state, ctx.registry, m, p, e)) {
+                    options.push(
+                      makeMasterOption(
+                        spec,
+                        card,
+                        { target: p.card.id },
+                        `Burn ${p.card.name} (${m.name} takes ${e.bearerDamage} damage)`,
+                      ),
+                    );
+                  }
+                }
+              }
+            }
+            if (options.length === 0) refuse(ctx, "target");
+            return options;
           case "cryptToUncontrolled":
             // "Cannot be played when the target crypt is empty"
             // [RTR 20000501] — a gate on OPTIONS, so an empty crypt makes
@@ -9781,6 +9958,30 @@ function compileMasterCard(spec: CardSpec): CardHandler {
             if (ops.controllerOfEntry(t) !== null) ops.burnPermanent(t);
             break;
           }
+          case "burnCostlyWeapon": {
+            const t = play.params["target"];
+            if (!t) throw new Error(`${spec.name}: no target`);
+            // Re-derived at resolution with the predicate that offered it:
+            // the weapon can have moved, left play or got cheaper since.
+            const bearer = ops.state.seats
+              .flatMap((s) => s.minions)
+              .find((m) => m.attached.some((p) => p.card.id === t));
+            const p = bearer?.attached.find((x) => x.card.id === t);
+            if (!bearer || !p || !costlyWeaponOk(ops.state, ops.registry, bearer, p, e)) break;
+            ops.burnPermanent(t);
+            // "The bearer of the weapon takes 1 damage. This damage cannot
+            // be prevented." No minion inflicts it, so it is environmental,
+            // and nothing prevents damage outside combat anyway.
+            ops.applyEnvironmentalDamage(bearer.id, e.bearerDamage, false);
+            break;
+          }
+          case "rearrangeEquipment":
+            // No target and no play gate: the card prints none. Asked one
+            // Methuselah at a time, from the player clockwise, because
+            // choice frames are a stack and the next seat's question waits
+            // on this one's answers.
+            raiseNextRearrange(ops, spec.name, play.card.id, clockwiseFrom(ops.state, play.seat));
+            break;
           case "cryptToUncontrolled":
             ops.drawFromCrypt(play.seat);
             break;
@@ -10927,6 +11128,7 @@ function compileEquipment(spec: CardSpec): CardHandler {
     poolCost: spec.poolCost ?? 0,
     isActionCard: true,
     isEquipment: true,
+    ...(spec.permanent?.exclusiveKey ? { exclusiveKey: spec.permanent.exclusiveKey } : {}),
     permanentStatics: spec.permanent?.statics ?? {},
     // The exclusive key rides in the tags, because that is what the
     // "already has one" test reads (Living Manse).
@@ -13709,6 +13911,81 @@ export function compileSpec(spec: CardSpec): CardHandler {
     };
   }
 
+  // Nod: "each Methuselah can rearrange the equipment on his or her ready
+  // minions." One question per equipment, in board order: which ready
+  // minion gets it (its own bearer is "keep"). "Leave the rest" ends the
+  // seat's turn. Then everything moves at once [ANK 20190717-1], and the
+  // next Methuselah clockwise is asked. Every answer offered keeps a legal
+  // finish in reach (`rearrangeFeasible`), so "only one per minion" holds
+  // on the board the moves leave. docs/brujah-camarilla-design.md §10
+  if (spec.modes.some((m) => m.effects.some((e) => e.kind === "rearrangeEquipment"))) {
+    choiceByKey["rearrangeEquipment"] = {
+      options: (frame, state, registry) => {
+        const plan = parseRearrangePlan(frame.params["plan"]);
+        const items = rearrangeItems(state, frame.seat);
+        const out: LegalOption[] = [];
+        // "Leave the rest" pins everything unanswered where it is.
+        const stay = new Map(plan);
+        for (const i of items) if (!stay.has(i.card)) stay.set(i.card, i.from);
+        if (rearrangeFeasible(state, registry, frame.seat, stay)) {
+          out.push({
+            id: `choice:${spec.name}:${frame.cardId}:rearrangeEquipment:done`,
+            kind: "answerChoice" as const,
+            label: `${spec.name}: leave the rest where they are`,
+            params: { done: "yes" },
+          });
+        }
+        const next = items.find((i) => !plan.has(i.card));
+        if (!next) return out;
+        const from = findMinion(state, next.from);
+        const name = from?.attached.find((p) => p.card.id === next.card)?.card.name ?? next.card;
+        for (const to of getSeat(state, frame.seat).minions.filter(isReady)) {
+          const tried = new Map(plan).set(next.card, to.id);
+          if (!rearrangeFeasible(state, registry, frame.seat, tried)) continue;
+          out.push({
+            id: `choice:${spec.name}:${frame.cardId}:rearrangeEquipment:${next.card}:${to.id}`,
+            kind: "answerChoice" as const,
+            label:
+              to.id === next.from
+                ? `${spec.name}: keep ${name} on ${to.name}`
+                : `${spec.name}: ${name} to ${to.name}`,
+            params: { card: next.card, to: to.id },
+          });
+        }
+        return out;
+      },
+      apply: (frame, choice, ops) => {
+        const plan = parseRearrangePlan(frame.params["plan"]);
+        const card = choice.params["card"];
+        const to = choice.params["to"];
+        if (card && to) plan.set(card, to);
+        const items = rearrangeItems(ops.state, frame.seat);
+        const order = (frame.params["order"] ?? "").split(",").filter(Boolean);
+        if (choice.params["done"] !== "yes" && items.some((i) => !plan.has(i.card))) {
+          ops.raiseChoice({
+            seat: frame.seat,
+            cardName: spec.name,
+            cardId: frame.cardId,
+            key: "rearrangeEquipment",
+            params: {
+              order: order.join(","),
+              plan: [...plan].map(([c, m]) => `${c}>${m}`).join(","),
+            },
+            optional: false,
+          });
+          return;
+        }
+        // Every destination is chosen: now it all moves.
+        for (const it of items) {
+          const dest = plan.get(it.card);
+          if (dest === undefined || dest === it.from) continue;
+          ops.emit({ type: "EquipmentMoved", cardId: it.card, from: it.from, to: dest });
+        }
+        raiseNextRearrange(ops, spec.name, frame.cardId, order);
+      },
+    };
+  }
+
   if (
     spec.modes.some((m) =>
       m.effects.some((e) => e.kind === "selfDamageAfterAction" && e.optOutBlood !== undefined),
@@ -16139,6 +16416,87 @@ function addCryptAbilities(
         if (cost > 0) ops.emit({ type: "BloodBurned", minion: payer, amount: cost });
         ops.emit({ type: "MinionUnlocked", minion: target });
       },
+    };
+  }
+
+  // "You can draw 1 card after Herbert performs a successful equip action
+  // (discard down afterward)." Fired at `ActionResolved`, where choices are
+  // deferred until the action is over, so the offer comes "after" the
+  // action as printed. "Can": an optional question, declined with `pass`.
+  // An equip action is told by the ACTION's card types, so a granted
+  // "as an equip action" counts as well as an equipment card.
+  // docs/brujah-camarilla-design.md §10
+  const drawAfter = perm?.drawAfterAction;
+  if (drawAfter) {
+    const prior = handler.onActionResolved?.bind(handler);
+    handler.onActionResolved = (entry, owner, info, ops) => {
+      prior?.(entry, owner, info, ops);
+      if (!info.success || owner.minion === null || info.acting !== owner.minion) return;
+      const af = ops.action();
+      if (!af) return;
+      const types = actionCardTypes(af, ops.registry);
+      if (!drawAfter.actionCardTypes.some((t) => types.includes(t))) return;
+      ops.raiseChoice({
+        seat: entry.controller ?? owner.seat,
+        cardName: spec.name,
+        cardId: entry.card.id,
+        key: "drawAfterAction",
+        optional: true,
+      });
+    };
+    choiceByKey["drawAfterAction"] = {
+      options: (frame, state) =>
+        // An empty library has nothing to give, so there is nothing to ask.
+        getSeat(state, frame.seat).library.length === 0
+          ? []
+          : [
+              {
+                id: `choice:${spec.name}:${frame.cardId}:drawAfterAction:yes`,
+                kind: "answerChoice" as const,
+                label: `${spec.name}: draw ${drawAfter.count} card${drawAfter.count === 1 ? "" : "s"}`,
+                params: {},
+              },
+            ],
+      apply: (frame, _choice, ops) => {
+        ops.drawCards(frame.seat, drawAfter.count);
+        ops.discardDownToHandSize(frame.seat, spec.name, frame.cardId);
+      },
+    };
+  }
+
+  // "During an action, if a vampire plays an action modifier card requiring
+  // Chimerstry, Obfuscate or Obtenebration, the bearer gets +1 intercept,
+  // even if intercept is not yet needed" (Phased Motion Detector). The
+  // intercept is an event on the action, so the bearer carries it into any
+  // later block attempt [LSJ 20100329]. Once each action [ANK 20230116]:
+  // derived from the log, keyed to this card, never stored.
+  // docs/brujah-camarilla-design.md §10
+  const pmd = perm?.interceptOnModifier;
+  if (pmd) {
+    const prior = handler.onCardPlayed?.bind(handler);
+    handler.onCardPlayed = (entry, owner, info, ops) => {
+      prior?.(entry, owner, info, ops);
+      const af = ops.action();
+      if (!af || owner.minion === null || info.minion === null) return;
+      const bearer = findMinion(ops.state, owner.minion);
+      if (!bearer || findMinion(ops.state, info.minion)?.kind !== "vampire") return;
+      const h = ops.registry[info.name];
+      if (!h) return;
+      if (!(h.costTypes?.(info.mode, info.variant) ?? []).includes("actionModifier")) return;
+      const disc = h.requiresDisciplines?.(info.mode, info.variant) ?? [];
+      if (!pmd.requiresDiscipline.some((d) => disc.includes(d))) return;
+      const source = `${spec.name}:${entry.card.id}`;
+      const spent = ops.state.eventLog.some(
+        (ev) => ev.type === "InterceptModified" && ev.actionId === af.actionId && ev.source === source,
+      );
+      if (spent) return;
+      ops.emit({
+        type: "InterceptModified",
+        actionId: af.actionId,
+        minion: bearer.id,
+        delta: pmd.amount,
+        source,
+      });
     };
   }
 

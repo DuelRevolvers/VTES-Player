@@ -118,6 +118,8 @@ export const EFFECT_TAGS: Record<EffectPrimitive["kind"], PlayEffectTag | null> 
   burnTorpidVampire: "deny",
   burnRecentVampire: "deny",
   burnLocation: "deny",
+  burnCostlyWeapon: "deny",
+  rearrangeEquipment: "board",
   cryptToUncontrolled: null,
   lockAllMatching: "deny",
   distributePerVoteMargin: "poolGain",

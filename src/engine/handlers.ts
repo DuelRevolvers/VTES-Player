@@ -1485,6 +1485,10 @@ export interface CardHandler {
   onTrophyAwarded?(entry: PermanentInPlay, bearer: MinionId, ops: EngineOps): void;
   /** Equipment: played as an equip action; attaches on success. */
   isEquipment?: boolean;
+  /** "A minion can have only one \<X\>": the built `exclusiveKey`, for a
+   *  reader that moves a card already in play (Nod) and so cannot tell the
+   *  key from the entry's other tags. docs/brujah-camarilla-design.md §10 */
+  exclusiveKey?: string;
   /** Retainer: played as an employ retainer action (undirected, +1
    *  stealth, p. 22); attaches to the acting minion with life on success. */
   isRetainer?: boolean;
@@ -2163,7 +2167,20 @@ export interface CardHandler {
   onCardPlayed?(
     entry: PermanentInPlay,
     owner: { seat: SeatId; minion: MinionId | null },
-    info: { cardId: CardInstanceId; name: string; seat: SeatId; tags: readonly string[] },
+    info: {
+      cardId: CardInstanceId;
+      name: string;
+      seat: SeatId;
+      tags: readonly string[];
+      /** The chosen level and line, and the play's minion: the minion
+       *  that played it, except that a master's or an event's minion names
+       *  a target (`cardPlayerGone`). "A vampire plays an action modifier
+       *  card requiring …" (Phased Motion Detector) asks all three.
+       *  docs/brujah-camarilla-design.md §10 */
+      mode: DisciplineLevel | null;
+      variant?: string;
+      minion: MinionId | null;
+    },
     ops: EngineOps,
   ): void;
   /** "AT THE END OF your influence phase, …" (Tomb of Rameses III) — the

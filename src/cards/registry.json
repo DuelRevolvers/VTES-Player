@@ -1,5 +1,5 @@
 {
- "fetchedAt": "2026-12-18T20:48:08.610Z",
+ "fetchedAt": "2026-12-18T21:22:24.706Z",
  "pool": [
   "Fifth Edition",
   "Fifth Edition (Anarch)",
@@ -9300,6 +9300,29 @@
    },
    "supported": true
   },
+  "100951": {
+   "card": {
+    "kind": "library",
+    "id": 100951,
+    "name": "Illegal Search and Seizure",
+    "types": [
+     "Master"
+    ],
+    "clans": [],
+    "disciplines": [],
+    "poolCost": null,
+    "bloodCost": null,
+    "cardText": "Master.\nBurn a weapon that costs more than 2 pool or inflicts (with a regular strike) aggravated damage or more than 3 damage. The bearer of the weapon takes 1 damage. This damage cannot be prevented.",
+    "burnOption": false,
+    "image": "https://static.krcg.org/card/illegalsearchandseizure.jpg",
+    "sets": [
+     "Jyhad",
+     "Vampire: The Eternal Struggle",
+     "Camarilla Edition"
+    ]
+   },
+   "supported": true
+  },
   "100959": {
    "card": {
     "kind": "library",
@@ -12467,6 +12490,28 @@
    },
    "supported": true
   },
+  "101295": {
+   "card": {
+    "kind": "library",
+    "id": 101295,
+    "name": "Nod",
+    "types": [
+     "Master"
+    ],
+    "clans": [],
+    "disciplines": [],
+    "poolCost": null,
+    "bloodCost": null,
+    "cardText": "Master: trifle.\nBeginning with you and going clockwise once around the table, each Methuselah can rearrange the equipment on his or her ready minions.",
+    "burnOption": false,
+    "image": "https://static.krcg.org/card/nod.jpg",
+    "sets": [
+     "Gehenna",
+     "Keepers of Tradition"
+    ]
+   },
+   "supported": true
+  },
   "101299": {
    "card": {
     "kind": "library",
@@ -13281,6 +13326,29 @@
     "image": "https://static.krcg.org/card/personalinvolvement.jpg",
     "sets": [
      "Gehenna"
+    ]
+   },
+   "supported": true
+  },
+  "101398": {
+   "card": {
+    "kind": "library",
+    "id": 101398,
+    "name": "Phased Motion Detector",
+    "types": [
+     "Equipment"
+    ],
+    "clans": [],
+    "disciplines": [],
+    "poolCost": null,
+    "bloodCost": null,
+    "cardText": "Electronic.\nDuring an action, if a vampire plays an action modifier card requiring Chimerstry [chi], Obfuscate [obf] or Obtenebration [obt], the bearer gets +1 intercept, even if intercept is not yet needed. A minion can have only one Phased Motion Detector.",
+    "burnOption": false,
+    "image": "https://static.krcg.org/card/phasedmotiondetector.jpg",
+    "sets": [
+     "Kindred Most Wanted",
+     "Keepers of Tradition",
+     "Print on Demand"
     ]
    },
    "supported": true
@@ -26349,6 +26417,29 @@
     "image": "https://static.krcg.org/card/hektorg4.jpg",
     "sets": [
      "Third Edition"
+    ]
+   },
+   "supported": true
+  },
+  "200591": {
+   "card": {
+    "kind": "crypt",
+    "id": 200591,
+    "name": "Herbert Westin (G4)",
+    "clan": "Brujah",
+    "capacity": 5,
+    "group": 4,
+    "disciplines": {
+     "Pot": "basic",
+     "Obf": "superior",
+     "Pre": "superior"
+    },
+    "cardText": "Camarilla: You can draw 1 card after Herbert performs a successful equip action (discard down afterward).",
+    "advanced": false,
+    "image": "https://static.krcg.org/card/herbertwesting4.jpg",
+    "sets": [
+     "Keepers of Tradition Reprint",
+     "Keepers of Tradition"
     ]
    },
    "supported": true

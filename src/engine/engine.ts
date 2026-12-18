@@ -7554,9 +7554,21 @@ export class VtesEngine implements EngineOps {
    *  `noteCardPlayedInCombat`, so a card played any way is seen, and before
    *  any cancel, because a cancelled card is still played.
    *  docs/x-cost-investments-design.md §3.3 */
-  private notifyCardPlayed(card: { id: CardInstanceId; name: string }, seat: SeatId): void {
+  private notifyCardPlayed(
+    card: { id: CardInstanceId; name: string },
+    seat: SeatId,
+    played: { mode: DisciplineLevel | null; variant?: string; minion: MinionId | null },
+  ): void {
     const tags = this.registry[card.name]?.permanentTags ?? [];
-    const info = { cardId: card.id, name: card.name, seat, tags };
+    const info = {
+      cardId: card.id,
+      name: card.name,
+      seat,
+      tags,
+      mode: played.mode,
+      ...(played.variant !== undefined ? { variant: played.variant } : {}),
+      minion: played.minion,
+    };
     for (const { entry, owner } of this.allEntries()) {
       this.registry[entry.card.name]?.onCardPlayed?.(entry, owner, info, this);
     }
@@ -8102,7 +8114,7 @@ export class VtesEngine implements EngineOps {
         mode: args.mode,
       });
       this.noteCardPlayedInCombat(seat.id);
-      this.notifyCardPlayed(card, seat.id);
+      this.notifyCardPlayed(card, seat.id, { mode: args.mode, minion: bearer.id });
     }
 
     const priced = this.priceOf(handler, args.mode, undefined, bearer, bearer.id, seat.id);
@@ -15948,7 +15960,11 @@ export class VtesEngine implements EngineOps {
       ...(variant !== undefined ? { variant } : {}),
     });
     this.noteCardPlayedInCombat(seat.id);
-    this.notifyCardPlayed(card, seat.id);
+    this.notifyCardPlayed(card, seat.id, {
+      mode: option.mode,
+      ...(variant !== undefined ? { variant } : {}),
+      minion: option.minion,
+    });
     // "Burn this card if it has no cards on it" — after the play is on
     // record, and whatever becomes of the card: it was played, so the
     // store lost it even if the play is cancelled.

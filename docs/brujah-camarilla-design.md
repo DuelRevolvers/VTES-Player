@@ -1,7 +1,8 @@
 # Bundle D — Brujah (Camarilla)
 
 Status: **APPROVED** (owner, 2026-12-18; §5.1). D1 is built (0.13.33,
-§6), D2 (0.13.34, §7), D3 (0.13.35, §8) and D4 (0.13.36, §9). D5 is next.
+§6), D2 (0.13.34, §7), D3 (0.13.35, §8), D4 (0.13.36, §9) and D5
+(0.13.37, §10). D6 is next.
 
 ## 0. The decks and what is left
 
@@ -499,3 +500,130 @@ so the reader's rule stays covered.
 
 Anathema and Finding the Path are in the fuzz library, and Theo is in the
 fuzz crypt decks (`w60`).
+
+## 10. Wave D5: built (0.13.37)
+
+The cards' text:
+
+- **Herbert Westin (G4):** "Camarilla: You can draw 1 card after Herbert
+  performs a successful equip action (discard down afterward)."
+- **Nod:** "Master: trifle. Beginning with you and going clockwise once
+  around the table, each Methuselah can rearrange the equipment on his or
+  her ready minions."
+- **Phased Motion Detector:** "Electronic. During an action, if a vampire
+  plays an action modifier card requiring Chimerstry, Obfuscate or
+  Obtenebration, the bearer gets +1 intercept, even if intercept is not
+  yet needed. A minion can have only one Phased Motion Detector."
+- **Illegal Search and Seizure:** "Master. Burn a weapon that costs more
+  than 2 pool or inflicts (with a regular strike) aggravated damage or
+  more than 3 damage. The bearer of the weapon takes 1 damage. This damage
+  cannot be prevented."
+
+The rulings:
+
+- **Nod:** choose a destination for each equipment, then move it all
+  [ANK 20190717-1].
+- **Phased Motion Detector:** it gives intercept once each action
+  [ANK 20230116], and the bearer needn't be blocking yet [LSJ 20100329].
+- **Illegal Search and Seizure:** a weapon's damage is what its strike
+  would do "against a generic opponent" [RTR 19980623]. Cost changes not
+  limited to cards "played" count toward its cost [ANK 20181216]
+  [LSJ 20080125] [LSJ 20040701].
+
+KRCG has no rulings for Herbert Westin (G4).
+
+### 10.1 What each card uses
+
+| Card | Spec |
+| --- | --- |
+| Herbert Westin (G4) | The new permanent clause `drawAfterAction: { count: 1, actionCardTypes: ["equipment"] }`. It hooks `onActionResolved`, where choices are deferred until the action is over. It asks an optional question, then draws and calls `discardDownToHandSize`. An equip action is told by `actionCardTypes`, so a granted "as an equip action" counts too. |
+| Nod | The new effect `rearrangeEquipment` on a trifle master (§10.2). |
+| Phased Motion Detector | `exclusiveKey` and the new permanent clause `interceptOnModifier`. It hooks `onCardPlayed`, and checks the played card's `costTypes` and `requiresDisciplines` for its chosen mode. It emits `InterceptModified` for the bearer, so the bearer carries it into a later block attempt. Once each action is derived from the event log, keyed to the card. |
+| Illegal Search and Seizure | The new effect `burnCostlyWeapon`, with the predicate `costlyWeaponOk` used for both the offer and the resolution. Damage is the weapon's `weaponProfile`, the figure Concealed Weapon reads. Cost is `playCostFor` with no paying minion and no frame. The bearer's 1 damage is environmental, through `applyEnvironmentalDamage`. |
+
+Supporting changes:
+
+- `onCardPlayed`'s info now carries the play's `mode`, `variant` and
+  `minion`.
+- `CardHandler.exclusiveKey` is set for equipment, so a reader that moves
+  a card already in play can tell the key from its other tags.
+
+### 10.2 Nod, and the readings it builds
+
+Each Methuselah is asked one question per equipment on their ready
+minions, in board order: which ready minion gets it. Keeping it on its
+bearer is one of the answers. "Leave the rest where they are" ends that
+Methuselah's turn at any point, so declining is always possible. When every
+destination is chosen, all the equipment moves at once [ANK 20190717-1],
+and then the next Methuselah clockwise is asked. A Methuselah with no
+equipment to move, or with only one ready minion, is passed over.
+
+The readings:
+
+- **Ready means not in torpor.** Equipment on a vampire in torpor stays
+  where it is, and a vampire in torpor isn't a destination. A locked
+  minion is still ready.
+- **"A minion can have only one" holds on the finished board.** An answer
+  is offered only if the plan can still end legally
+  (`rearrangeFeasible`). So two Laptop Computers can swap bearers, but
+  can't end up on one minion. Equipment that can't move (Eye of Hazimel on
+  a ready bearer) still counts against its bearer.
+- **Requirements aren't checked.** Like every other equipment move in the
+  engine (a strike's steal, Cathedral), Nod doesn't re-check what the
+  equipment requires.
+- **"Equipment" is the printed tag**, so Living Manse, which "does not
+  count as equipment while in play", stays where it is.
+
+### 10.3 Engine gaps found, not fixed
+
+These are outside D5's cards, so they're recorded rather than fixed:
+
+- **The basic "equip from another minion you control" action (p. 20)
+  isn't modeled.** The rulebook lets a minion take equipment from another
+  minion its Methuselah controls, as an equip action at no cost. The
+  engine offers only equipping from the hand and the granted equip
+  actions. Herbert's draw would follow that action too, through the same
+  `actionCardTypes` question, once the action exists.
+- **Cathedral's equipment transfer** checks neither "a minion can have
+  only one" nor Living Manse's "does not count as equipment". It accepts
+  any card whose handler is equipment.
+
+One reading for the record: Swallowed by the Night and Swift Cover are
+printed Action Modifier/Combat. Played as combat cards during an action,
+they still trigger the Phased Motion Detector, because the printed type is
+what the card names. This matches how a dual-typed card counts for
+Consign to Oblivion.
+
+### 10.4 Tests
+
+`tests/cards/brujah-equipment-wave.test.ts` has 15 tests:
+
+- **Herbert Westin (G4):**
+  - The draw is offered after his equip action succeeds, and comes from
+    the library.
+  - Declining keeps the library unchanged.
+  - No offer after a bleed, for a vampire without his card, or from an
+    empty library.
+- **Phased Motion Detector:**
+  - An Obfuscate modifier gives the bearer +1 intercept before any block.
+  - Only once each action.
+  - A Dominate modifier, or no Detector, gives nothing.
+  - It carries its "only one per minion" key.
+- **Illegal Search and Seizure:**
+  - Only weapons over 2 pool, aggravated or over 3 damage are offered, on
+    any seat. A 2-pool, 2-damage gun, a 2-pool, 3-damage Chainsaw and a
+    non-weapon aren't.
+  - It burns the weapon, and the bearer takes 1 damage.
+  - Centralized Background Check makes the .44 Magnum and the Chainsaw
+    cost 3, so both are offered.
+  - With no qualifying weapon, the card can't be played.
+- **Nod:**
+  - One question per equipment, and nothing moves until the last answer.
+  - Clockwise from the player, passing over a Methuselah with one ready
+    minion.
+  - A swap of two Laptop Computers is offered, and a pile-up isn't.
+  - Equipment on a vampire in torpor stays, and that vampire isn't a
+    destination.
+
+Nod, the Detector and Illegal Search and Seizure are in the fuzz library,
+and Herbert is in the fuzz crypt decks (`w61`).

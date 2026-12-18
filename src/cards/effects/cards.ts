@@ -6141,6 +6141,64 @@ export const cardSpecs: CardSpec[] = [
       },
     ],
   },
+  // Bundle D, wave D5 (docs/brujah-camarilla-design.md §10): handling
+  // equipment.
+  {
+    // "Master: trifle. Beginning with you and going clockwise once around
+    //  the table, each Methuselah can rearrange the equipment on his or her
+    //  ready minions."
+    //
+    // A destination for each equipment, then it all moves [ANK 20190717-1].
+    krcgId: 101295,
+    name: "Nod",
+    cardType: "master",
+    bloodCost: 0,
+    poolCost: 0,
+    trifle: true,
+    usable: [],
+    modes: [{ level: "basic", discipline: null, effects: [{ kind: "rearrangeEquipment" }] }],
+  },
+  {
+    // "Electronic. During an action, if a vampire plays an action modifier
+    //  card requiring Chimerstry, Obfuscate or Obtenebration, the bearer
+    //  gets +1 intercept, even if intercept is not yet needed. A minion can
+    //  have only one Phased Motion Detector."
+    //
+    // Once each action [ANK 20230116], and before the bearer blocks
+    // [LSJ 20100329].
+    krcgId: 101398,
+    name: "Phased Motion Detector",
+    cardType: "equipment",
+    bloodCost: 0,
+    poolCost: 0,
+    permanent: {
+      where: "bearer",
+      statics: {},
+      tags: ["electronic"],
+      exclusiveKey: "Phased Motion Detector",
+      interceptOnModifier: { amount: 1, requiresDiscipline: ["chi", "obf", "obt"] },
+    },
+    usable: [],
+    modes: [{ level: "basic", discipline: null, effects: [] }],
+  },
+  {
+    // "Master. Burn a weapon that costs more than 2 pool or inflicts (with a
+    //  regular strike) aggravated damage or more than 3 damage. The bearer
+    //  of the weapon takes 1 damage. This damage cannot be prevented."
+    krcgId: 100951,
+    name: "Illegal Search and Seizure",
+    cardType: "master",
+    bloodCost: 0,
+    poolCost: 0,
+    usable: [],
+    modes: [
+      {
+        level: "basic",
+        discipline: null,
+        effects: [{ kind: "burnCostlyWeapon", poolAbove: 2, damageAbove: 3, bearerDamage: 1 }],
+      },
+    ],
+  },
   {
     // "Requires an Anarch.
     //  [cel] Ⓓ Steal 1 pool from another Methuselah.
@@ -23403,6 +23461,12 @@ export const cryptSpecs: CardSpec[] = [
     { targets: "minion", othersOnly: true },
     { noBloodHuntWhileControllerHasReadyTitle: ["prince", "justicar"] },
   ),
+  // Bundle D, wave D5 (docs/brujah-camarilla-design.md §10).
+  // "Camarilla: You can draw 1 card after Herbert performs a successful
+  //  equip action (discard down afterward)."
+  cryptPerm(200591, "Herbert Westin (G4)", {
+    drawAfterAction: { count: 1, actionCardTypes: ["equipment"] },
+  }),
 ];
 
 /** A crypt card whose whole ability is unconditional statics. */

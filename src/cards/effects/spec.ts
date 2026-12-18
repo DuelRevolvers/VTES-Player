@@ -2366,6 +2366,21 @@ export type EffectPrimitive =
    *  equipment card can print "represents a location" (Living Manse,
    *  Sacré-Cœur). */
   | { kind: "burnLocation" }
+  /** "Burn a weapon that costs more than 2 pool or inflicts (with a
+   *  regular strike) aggravated damage or more than 3 damage. The bearer
+   *  of the weapon takes 1 damage. This damage cannot be prevented"
+   *  (Illegal Search and Seizure) — ANY Methuselah's weapon. The damage is
+   *  `weaponProfile`'s, against a generic opponent [RTR 19980623]; the
+   *  cost counts standing modifiers such as Centralized Background Check,
+   *  but none limited to a card being played [ANK 20181216].
+   *  docs/brujah-camarilla-design.md §10 */
+  | { kind: "burnCostlyWeapon"; poolAbove: number; damageAbove: number; bearerDamage: number }
+  /** "Beginning with you and going clockwise once around the table, each
+   *  Methuselah can rearrange the equipment on his or her ready minions"
+   *  (Nod). Each Methuselah chooses a destination for each equipment, then
+   *  it all moves at once [ANK 20190717-1].
+   *  docs/brujah-camarilla-design.md §10 */
+  | { kind: "rearrangeEquipment" }
   /** "Move the top card from your crypt to your uncontrolled region"
    *  (Effective Management). *"Cannot be played when the target crypt is
    *  empty"* [RTR 20000501], so the option is gated, not a no-op. */
@@ -4427,6 +4442,17 @@ export interface CardSpec {
       /** "…requiring the Path of Death and the Soul" (Sakura). */
       requiresPath?: string;
     };
+    /** "You can draw 1 card after \<this vampire\> performs a successful
+     *  equip action (discard down afterward)" (Herbert Westin). Optional,
+     *  so it is asked once the action is over. An equip action is told by
+     *  the ACTION's card types, which a granted "as an equip action"
+     *  carries too (`actionCardTypes`). docs/brujah-camarilla-design.md §10 */
+    drawAfterAction?: { count: number; actionCardTypes: PlayCostCardType[] };
+    /** "During an action, if a vampire plays an action modifier card
+     *  requiring \<disciplines\>, the bearer gets +1 intercept, even if
+     *  intercept is not yet needed" (Phased Motion Detector). Once each
+     *  action [ANK 20230116]. docs/brujah-camarilla-design.md §10 */
+    interceptOnModifier?: { amount: number; requiresDiscipline: string[] };
     /** "\<This vampire\> can search your library for a \<type\> card,
      *  reveal it and move it to your hand as a +N stealth action"
      *  (Dominica, Sakhar). The library-search gate's rules apply
