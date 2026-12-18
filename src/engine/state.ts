@@ -2653,6 +2653,9 @@ export type GameEvent =
    *  turn" (Expulsion). */
   | { type: "MinionExpelled"; minion: MinionId }
   | { type: "UncontrolledBloodAdded"; seat: SeatId; minion: MinionId; amount: number }
+  /** Blood burned from a card in `seat`'s uncontrolled region, to the bank
+   *  (Cairo Int'l Airport). docs/brujah-camarilla-design.md §11 */
+  | { type: "UncontrolledBloodBurned"; seat: SeatId; minion: MinionId; amount: number }
   /** "Choose a vampire in your uncontrolled region" — the card in play now
    *  names that vampire, and the choice is recorded rather than re-derived
    *  (docs/uncontrolled-graduation-design.md §2). */

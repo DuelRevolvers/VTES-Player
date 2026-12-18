@@ -189,6 +189,7 @@ describe("the opening (§0.2)", () => {
     200364, // Dónal O'Connor, D3
     201362, // Theo Bell (G2), D4
     200591, // Herbert Westin, D5
+    200975, // Menele, D6
   ];
 
   it("admits exactly those 12, the four built and the later waves', and no other legacy Brujah", () => {

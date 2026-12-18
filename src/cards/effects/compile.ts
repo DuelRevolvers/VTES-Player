@@ -3031,7 +3031,10 @@ function enumeratePermanentTargets(
     return (h.poolCost ?? 0) + (h.bloodCost ?? 0) <= e.maxCost;
   };
   for (const s of state.seats) {
-    if (s.ousted || s.id === seatId) continue;
+    if (s.ousted) continue;
+    // "Burn ANY location. If you control the location…" (Rampage) names
+    // your own as a target; every other card here is Ⓓ at another seat.
+    if (s.id === seatId && !(e.includeOwn && e.what === "location")) continue;
     if (e.what === "location") {
       for (const p of s.permanents) {
         if (p.tags.includes("location") && cheapEnough(p.card.name)) out.push(p.card.id);
@@ -3573,6 +3576,14 @@ function compileActionCard(spec: CardSpec): CardHandler {
           const permanent = play.params["permanent"];
           if (!permanent) throw new Error(`${spec.name}: no target card in play`);
           params.targetPermanent = permanent;
+          // "If you control the location, this is a +1 stealth action"
+          // (Rampage): read at announcement, as stealth is (p. 25). The
+          // engine makes an action at your own card undirected.
+          if (e.ownStealth !== undefined) {
+            if (ops.controllerOfEntry(permanent) === play.seat) {
+              params.inherentStealth = (params.inherentStealth ?? 0) + e.ownStealth;
+            }
+          }
         }
       }
       if (anyRider) params.rushRiders = riders;
@@ -16689,6 +16700,22 @@ function addCryptAbilities(
         targetPermanent?: CardInstanceId;
       }> = [];
       switch (ga.do) {
+        case "burnUncontrolledBlood": {
+          // "…burn 1 blood on an uncontrolled minion in your PREY'S
+          // uncontrolled region" (Cairo): any card there, face down or not,
+          // with blood to burn. Directed at the prey's seat.
+          const prey = getSeat(state, preyOf(state, seat));
+          if (prey.id === seat || prey.ousted) break;
+          for (const u of prey.uncontrolled) {
+            if (u.counters <= 0) continue;
+            out.push({
+              key: `unc:${u.card.id}`,
+              label: `burn ${ga.amount ?? 1} blood on a vampire in ${prey.id}'s uncontrolled region`,
+              params: { uncontrolled: u.card.id, victim: prey.id },
+            });
+          }
+          break;
+        }
         case "burnSelfForBlood": {
           // "This vampire can burn this retainer to gain N blood"
           // (Zombie) — one option, no target: the actor is the employer
@@ -17057,19 +17084,34 @@ function addCryptAbilities(
     const priorGaActions = handler.actionOptions?.bind(handler);
     handler.actionOptions = (entry, owner, ctx) => {
       const out: LegalOption[] = [...(priorGaActions?.(entry, owner, ctx) ?? [])];
-      if (ctx.window !== "turn.minion" || owner.minion === null) return out;
+      if (ctx.window !== "turn.minion") return out;
       const controller = entry.controller ?? owner.seat;
       if (ctx.seat !== controller) return out;
-      const actor = findMinion(ctx.state, owner.minion);
-      if (!actor || !canAct(actor)) return out;
-      // The cost gates the OPTION as well as being paid: a price the
-      // actor cannot meet is not a choice. Paid at RESOLUTION (p. 27),
-      // so a blocked action spends nothing.
-      if (ga.bloodCost !== undefined && actor.blood < ga.bloodCost) return out;
+      // "ANY MINION YOU CONTROL may …" (Cairo): a seat card's grant, offered
+      // to each of its controller's minions; otherwise the card's own.
+      let actors: MinionState[];
+      if (ga.actors === "controller") {
+        actors = getSeat(ctx.state, controller).minions.filter(
+          (m) =>
+            // Once each turn per minion, even if it unlocks (p. 20).
+            !(entry.grantedActionUses ?? []).some(
+              (u) => u.minion === m.id && u.key === "cryptGrantedAction",
+            ),
+        );
+      } else {
+        const own = owner.minion === null ? null : findMinion(ctx.state, owner.minion);
+        actors = own ? [own] : [];
+      }
       // …and the same for a POOL price (Felix), read off the controller.
       if (ga.poolCost !== undefined && getSeat(ctx.state, controller).pool < ga.poolCost) {
         return out;
       }
+      for (const actor of actors) {
+      if (!canAct(actor)) continue;
+      // The cost gates the OPTION as well as being paid: a price the
+      // actor cannot meet is not a choice. Paid at RESOLUTION (p. 27),
+      // so a blocked action spends nothing.
+      if (ga.bloodCost !== undefined && actor.blood < ga.bloodCost) continue;
       for (const a of answers(ctx.state, controller, actor, ctx.registry)) {
         // "Cannot be the target of other Methuselahs' actions" (Secure
         // Haven) — asked here, once, for every arm that names a minion,
@@ -17085,6 +17127,7 @@ function addCryptAbilities(
           minion: actor.id,
           params: { act: "granted", grant: String(gaIndex), ...a.params },
         });
+      }
       }
       return out;
     };
@@ -17123,7 +17166,9 @@ function addCryptAbilities(
           ? { targetPermanent: card }
           : {}),
         // …or at a Methuselah named outright (Imogen): their minions block.
-        ...(ga.directed && ga.do === "ashSwapRandom" && params["victim"]
+        ...(ga.directed &&
+        (ga.do === "ashSwapRandom" || ga.do === "burnUncontrolledBlood") &&
+        params["victim"]
           ? { targetSeat: params["victim"] }
           : {}),
         // No `noCombat` needed: the combat-on-success gate already fires
@@ -17140,6 +17185,18 @@ function addCryptAbilities(
       if ((p["grant"] ?? "0") !== String(gaIndex)) return;
       const seat = af.actingSeat;
       switch (ga.do) {
+        case "burnUncontrolledBlood": {
+          // Named at announcement and re-found now, in whichever region it
+          // is in: a card that has left the uncontrolled region, or has no
+          // blood left, is nothing to burn.
+          const id = p["uncontrolled"];
+          const holder = ops.state.seats.find((s) => s.uncontrolled.some((u) => u.card.id === id));
+          const u = holder?.uncontrolled.find((x) => x.card.id === id);
+          if (!holder || !u || !id) return;
+          const amount = Math.min(ga.amount ?? 1, u.counters);
+          if (amount > 0) ops.emit({ type: "UncontrolledBloodBurned", seat: holder.id, minion: id, amount });
+          return;
+        }
         case "burnSelfForBlood": {
           const m = p["target"] ? findMinion(ops.state, p["target"]) : null;
           // Blood FIRST, then the burn: the retainer pays for a gain that
@@ -20974,6 +21031,7 @@ function addLocationAbilities(spec: CardSpec, handler: CardHandler): void {
   const exchange = perm?.ashExchange;
   const combatEnd = perm?.combatEndGrant;
   const drawBury = perm?.unlockDrawBury;
+  const toUnc = perm?.unlockBloodToUncontrolled;
   const strikeGrant = perm?.grantsStrikePerCombat;
   const vest = perm?.preventByStrikeSource;
   const bleedSale = perm?.discardForBleed;
@@ -21015,6 +21073,7 @@ function addLocationAbilities(spec: CardSpec, handler: CardHandler): void {
     !exchange &&
     !combatEnd &&
     !drawBury &&
+    !toUnc &&
     !strikeGrant &&
     !vest &&
     !bleedSale &&
@@ -21827,6 +21886,25 @@ function addLocationAbilities(spec: CardSpec, handler: CardHandler): void {
             label: `${spec.name}: draw ${x}, then bury ${x}`,
             source: entry.card.id,
             params: { act: "drawBury", x: String(x) },
+          });
+        }
+      }
+    }
+    // "During your unlock phase, you may move 2 blood from Menele to a
+    // younger vampire in your uncontrolled region." No "ready": his
+    // ability works in torpor [LSJ 20011022]. Once per phase (p. 16).
+    if (toUnc && ctx.window === "turn.unlock" && ctx.turnSeat === controller && !entry.usedThisPhase) {
+      const bearer = owner.minion ? findMinion(ctx.state, owner.minion) : null;
+      if (bearer && bearer.controller === controller && bearer.blood >= toUnc.amount) {
+        for (const u of getSeat(ctx.state, controller).uncontrolled) {
+          if (!uncontrolledCanTakeCounters(u)) continue;
+          if (toUnc.youngerOnly && capacityOf(u.card) >= capacityOf(bearer)) continue;
+          out.push({
+            id: `ability:${spec.name}:${entry.card.id}:tounc:${u.card.id}`,
+            kind: "useAbility",
+            label: `${spec.name}: move ${toUnc.amount} blood to ${u.card.name}`,
+            source: entry.card.id,
+            params: { act: "toUncontrolled", target: u.card.id },
           });
         }
       }
@@ -22925,6 +23003,17 @@ function addLocationAbilities(spec: CardSpec, handler: CardHandler): void {
       }
       if (combatEnd.oncePerTurn) entry.usedThisTurn = true;
       ops.endCombatFromOutside();
+    };
+  }
+  if (toUnc) {
+    extraUse["toUncontrolled"] = (entry, owner, choice, ops) => {
+      const bearer = owner.minion ? findMinion(ops.state, owner.minion) : null;
+      const target = choice.params["target"];
+      if (!bearer || !target) return;
+      entry.usedThisPhase = true;
+      // A move: off Menele to the bank, then from the bank to the card.
+      ops.emit({ type: "BloodBurned", minion: bearer.id, amount: toUnc.amount });
+      ops.emit({ type: "UncontrolledBloodAdded", seat: bearer.controller, minion: target, amount: toUnc.amount });
     };
   }
   if (drawBury) {

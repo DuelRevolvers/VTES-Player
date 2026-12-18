@@ -564,6 +564,11 @@ export function narrate(ev: GameEvent, state: GameState): LogLine | null {
         text: `${ev.seat} moves blood onto a vampire in their uncontrolled region.`,
         weight: "minor",
       };
+    case "UncontrolledBloodBurned":
+      return {
+        text: `${ev.amount} blood is burned from a vampire in ${ev.seat}'s uncontrolled region.`,
+        weight: "minor",
+      };
     case "CounterMovedToPool":
       return {
         text: `${ev.seat} moves blood from a vampire in their uncontrolled region to their pool.`,

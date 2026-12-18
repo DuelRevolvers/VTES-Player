@@ -6199,6 +6199,45 @@ export const cardSpecs: CardSpec[] = [
       },
     ],
   },
+  // Bundle D, wave D6 (docs/brujah-camarilla-design.md §11): uncontrolled
+  // regions and locations.
+  {
+    // "Master: unique location. Any minion you control may burn 1 blood on
+    //  an uncontrolled minion in your prey's uncontrolled region as a Ⓓ
+    //  action."
+    krcgId: 100277,
+    name: "Cairo Int'l Airport",
+    cardType: "master",
+    bloodCost: 0,
+    poolCost: 2,
+    unique: true,
+    permanent: {
+      where: "seat",
+      statics: {},
+      tags: ["location"],
+      grantedAction: { do: "burnUncontrolledBlood", actors: "controller", amount: 1, directed: true },
+    },
+    usable: [],
+    modes: [{ level: "basic", discipline: null, effects: [] }],
+  },
+  {
+    // "[pot] Ⓓ Burn any location. If you control the location, this is a +1
+    //  stealth action."
+    krcgId: 101539,
+    name: "Rampage",
+    cardType: "action",
+    bloodCost: 0,
+    usable: [],
+    modes: [
+      {
+        level: "basic",
+        discipline: "pot",
+        effects: [
+          { kind: "actionOnPermanent", what: "location", outcome: "burn", includeOwn: true, ownStealth: 1 },
+        ],
+      },
+    ],
+  },
   {
     // "Requires an Anarch.
     //  [cel] Ⓓ Steal 1 pool from another Methuselah.
@@ -23466,6 +23505,13 @@ export const cryptSpecs: CardSpec[] = [
   //  equip action (discard down afterward)."
   cryptPerm(200591, "Herbert Westin (G4)", {
     drawAfterAction: { count: 1, actionCardTypes: ["equipment"] },
+  }),
+  // Bundle D, wave D6 (docs/brujah-camarilla-design.md §11).
+  // "Camarilla: During your unlock phase, you may move 2 blood from Menele
+  //  to a younger vampire in your uncontrolled region. +1 bleed."
+  cryptPerm(200975, "Menele (G3)", {
+    statics: { bleed: 1 },
+    unlockBloodToUncontrolled: { amount: 2, youngerOnly: true },
   }),
 ];
 

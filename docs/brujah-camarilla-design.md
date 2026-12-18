@@ -2,7 +2,8 @@
 
 Status: **APPROVED** (owner, 2026-12-18; §5.1). D1 is built (0.13.33,
 §6), D2 (0.13.34, §7), D3 (0.13.35, §8), D4 (0.13.36, §9) and D5
-(0.13.37, §10). D6 is next.
+(0.13.37, §10) and D6 (0.13.38, §11). D7 and D8 wait for Bundle C wave
+138.
 
 ## 0. The decks and what is left
 
@@ -458,9 +459,9 @@ The engine has three new pieces for the trigger:
      [LSJ 20021117].
    - Blood lost outside combat is never watched.
 
-**One reading to confirm:** a vampire emptied by damage that also sends it
-to torpor (blood 1, 3 damage) is still burned, and the opposing
-controller gains its capacity. The card's condition, "reduced to 0 in
+**Confirmed reading (owner, 2026-12-18):** a vampire emptied by damage
+that also sends it to torpor (blood 1, 3 damage) is still burned, and the
+opposing controller gains its capacity. The card's condition, "reduced to 0 in
 combat", has been met. The only ruling against a payout is for a vampire
 that damage resolution has already burned.
 
@@ -627,3 +628,94 @@ Consign to Oblivion.
 
 Nod, the Detector and Illegal Search and Seizure are in the fuzz library,
 and Herbert is in the fuzz crypt decks (`w61`).
+
+## 11. Wave D6: built (0.13.38)
+
+The cards' text:
+
+- **Menele (G3):** "Camarilla: During your unlock phase, you may move 2
+  blood from Menele to a younger vampire in your uncontrolled region. +1
+  bleed."
+- **Cairo Int'l Airport:** "Master: unique location. Any minion you
+  control may burn 1 blood on an uncontrolled minion in your prey's
+  uncontrolled region as a Ⓓ action."
+- **Rampage:** "[pot] Ⓓ Burn any location. If you control the location,
+  this is a +1 stealth action."
+
+None of the three has a ruling in `src/cards/rulings.json`.
+
+### 11.1 What each card uses
+
+- **Menele** uses a new permanent clause, `unlockBloodToUncontrolled`
+  (`{ amount: 2, youngerOnly: true }`), in `addLocationAbilities`. It's in
+  both the destructure and the negated guard.
+  - It's offered in his controller's own unlock phase, once per phase
+    (p. 16, `usedThisPhase`).
+  - It's offered in torpor too, because the card says nothing about
+    "ready" [LSJ 20011022].
+  - The move is `BloodBurned` on Menele, then `UncontrolledBloodAdded`.
+  - +1 bleed is a static.
+- **Cairo Int'l Airport** uses `grantedAction` with two additions:
+  - **`actors: "controller"`.** A seat card offers the action to each
+    minion its controller controls. Each minion may take it once each
+    turn, even if it unlocks (p. 20), read from `grantedActionUses`.
+  - **`do: "burnUncontrolledBlood"`.** The targets are the cards in the
+    prey's uncontrolled region that have blood on them, face down or not.
+    The action is directed at the prey's seat, as Memory's Fading Glimpse
+    is. At resolution the card is found again, and a card that has left
+    the region or has no blood left is skipped.
+  - The burn is a new event, `UncontrolledBloodBurned`, which sends the
+    blood to the bank. It's declared in `wire.ts` and narrated.
+- **Rampage** uses `actionOnPermanent` with two new fields:
+  - **`includeOwn`** makes your own locations targets. Arson and the rest
+    still skip them.
+  - **`ownStealth: 1`** adds stealth at announcement when the target is
+    yours. The engine already makes an action against your own card
+    undirected (p. 25), so your prey and predator may block it.
+
+### 11.2 Readings
+
+- **Menele needs 2 blood to move 2.** An optional "move N blood" is
+  offered only with N blood, which is the convention `carryTransfer`
+  already follows. With 1 blood, he isn't offered the move.
+- **Cairo's "uncontrolled minion"** is any card in the prey's uncontrolled
+  region with at least 1 blood. A card with no blood has nothing to burn,
+  so it isn't a target (`docs/futile-options-design.md`).
+
+### 11.3 Engine defects found
+
+- **A test fixture, not the engine:** two copies of a unique location
+  (Threestar Cab Company) on two seats are contested, and Arson isn't
+  offered against them. The test uses a second, different location.
+- **Not fixed, recorded here:** a minion's OWN granted action
+  (`grantedAction` without `actors`) has no once-each-turn check. A
+  vampire that unlocks could use the same granted action again, against
+  p. 20. The uses all share one key, `cryptGrantedAction`, so a per-grant
+  check needs the grant index on the recorded use first.
+
+### 11.4 Tests
+
+`tests/cards/brujah-uncontrolled-wave.test.ts` (13 tests):
+
+- **Menele:**
+  - Only a younger vampire in his own region is offered, and 2 blood
+    moves, with no pool change.
+  - Once each unlock phase.
+  - Offered in torpor.
+  - Not with 1 blood, and not in another Methuselah's unlock phase.
+  - +1 bleed.
+- **Cairo Int'l Airport:**
+  - Each minion you control is offered only the prey's uncontrolled cards
+    that have blood. Your own region and Carol's aren't offered.
+  - The action is directed at the prey, burns 1 blood to the bank, and
+    leaves both pools alone.
+  - Once each turn per minion, even after it unlocks.
+  - No Cairo, no action.
+- **Rampage:**
+  - Against your own location the action is undirected with +1 stealth.
+  - Against Bob's location it's directed at Bob, with no extra stealth.
+  - It requires Potence.
+  - Arson still never targets your own location.
+
+Cairo and Rampage are in the fuzz library, and Menele is in the fuzz crypt
+decks (`w62`).

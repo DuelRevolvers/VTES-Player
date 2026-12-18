@@ -106,7 +106,7 @@ asserted by `tests/cards/no-partial-cards.test.ts`.
 - **Any new `vtes-` localStorage key** must use that prefix; the backup
   takes keys by prefix (`tests/ui/backup.test.ts`).
 
-**Green baseline: 460 test files, 6260 tests** (0.13.37), with
+**Green baseline: 461 test files, 6273 tests** (0.13.38), with
 `npm run typecheck`, `vite build` and `npm run simulate` all clean. If a
 fresh session sees fewer, something regressed.
 
@@ -146,9 +146,9 @@ fresh session sees fewer, something regressed.
    **Bundle D (`docs/brujah-camarilla-design.md`) is opened** (owner,
    2026-12-18) and **approved** (all eight §5 readings, §5.1). D1
    (0.13.33, §6; Brujah 2–4 open), D2 (0.13.34, §7), D3 (0.13.35, §8),
-   D4 (0.13.36, §9) and D5 (0.13.37, §10) are built. D6 is next, and
-   D7–D8 wait for Bundle C wave 138. Then Bundle E, on the owner's
-   say-so.
+   D4 (0.13.36, §9), D5 (0.13.37, §10) and D6 (0.13.38, §11) are built,
+   and Anathema's §9.2 reading is confirmed. D7–D8 wait for Bundle C
+   wave 138. Then Bundle E, on the owner's say-so.
 3. **PHASE 9 — PUBLISH.** Groundwork done (`docs/pages-design.md`).
    Deploying is the owner's act.
 4. **AI.** The 2026-09-18 set is resolved (items 0–9 built, playstyles

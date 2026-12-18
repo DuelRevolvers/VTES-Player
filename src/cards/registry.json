@@ -1,5 +1,5 @@
 {
- "fetchedAt": "2026-12-18T21:22:24.706Z",
+ "fetchedAt": "2026-12-18T22:06:40.839Z",
  "pool": [
   "Fifth Edition",
   "Fifth Edition (Anarch)",
@@ -2676,6 +2676,28 @@
      "Kindred Most Wanted",
      "Third Edition",
      "Keepers of Tradition"
+    ]
+   },
+   "supported": true
+  },
+  "100277": {
+   "card": {
+    "kind": "library",
+    "id": 100277,
+    "name": "Cairo Int'l Airport",
+    "types": [
+     "Master"
+    ],
+    "clans": [],
+    "disciplines": [],
+    "poolCost": 2,
+    "bloodCost": null,
+    "cardText": "Master: unique location.\nAny minion you control may burn 1 blood on an uncontrolled minion in your prey's uncontrolled region as a Ⓓ action.",
+    "burnOption": false,
+    "image": "https://static.krcg.org/card/cairointlairport.jpg",
+    "sets": [
+     "Ancient Hearts",
+     "Camarilla Edition"
     ]
    },
    "supported": true
@@ -15042,6 +15064,32 @@
    },
    "supported": true
   },
+  "101539": {
+   "card": {
+    "kind": "library",
+    "id": 101539,
+    "name": "Rampage",
+    "types": [
+     "Action"
+    ],
+    "clans": [],
+    "disciplines": [
+     "pot"
+    ],
+    "poolCost": null,
+    "bloodCost": null,
+    "cardText": "[pot] Ⓓ Burn any location. If you control the location, this is a +1 stealth action.",
+    "burnOption": false,
+    "image": "https://static.krcg.org/card/rampage.jpg",
+    "sets": [
+     "Jyhad",
+     "Vampire: The Eternal Struggle",
+     "Camarilla Edition",
+     "Heirs to the Blood"
+    ]
+   },
+   "supported": true
+  },
   "101540": {
    "card": {
     "kind": "library",
@@ -27312,6 +27360,33 @@
     ]
    },
    "supported": false
+  },
+  "200975": {
+   "card": {
+    "kind": "crypt",
+    "id": 200975,
+    "name": "Menele (G3)",
+    "clan": "Brujah",
+    "capacity": 10,
+    "group": 3,
+    "disciplines": {
+     "Aus": "basic",
+     "Dom": "basic",
+     "Cel": "superior",
+     "Pot": "superior",
+     "Pre": "superior",
+     "Tha": "superior"
+    },
+    "cardText": "Camarilla: During your unlock phase, you may move 2 blood from Menele to a younger vampire in your uncontrolled region. +1 bleed.",
+    "advanced": false,
+    "image": "https://static.krcg.org/card/meneleg3.jpg",
+    "sets": [
+     "Camarilla Edition",
+     "Kindred Most Wanted",
+     "Blood Shadowed Court"
+    ]
+   },
+   "supported": true
   },
   "201003": {
    "card": {

@@ -2545,6 +2545,12 @@ export type EffectPrimitive =
        *  INCLUSIVE, like the referendum primitives' `maxCapacity`.
        *  docs/taking-by-force-design.md §3 */
       maxCost?: number;
+      /** "Burn ANY location. IF YOU CONTROL the location, this is a +1
+       *  stealth action" (Rampage): your own locations are targets too.
+       *  Against your own card the action is undirected (p. 25), and
+       *  `ownStealth` is its stealth. docs/brujah-camarilla-design.md §11 */
+      includeOwn?: boolean;
+      ownStealth?: number;
     }
   /** "Ⓓ Steal an ally controlled by another Methuselah" (Entrancement) —
    *  control moves on a successful action; the target is fixed at
@@ -4086,6 +4092,12 @@ export interface CardSpec {
      *  cards from your hand to the bottom of your library" (Heart of
      *  Nizchetus). docs/cheap-tail-design.md §5 */
     unlockDrawBury?: { max: number };
+    /** "During your unlock phase, you may move 2 blood from \<this vampire\>
+     *  to a younger vampire in your uncontrolled region" (Menele). Once per
+     *  phase (p. 16), in torpor too [LSJ 20011022], and only with `amount`
+     *  blood to move, the `carryTransfer` convention.
+     *  docs/brujah-camarilla-design.md §11 */
+    unlockBloodToUncontrolled?: { amount: number; youngerOnly: boolean };
     /** Abilities an ALLY's own card text gives it, all keyed on the
      *  self-attached entry (docs/vozhd-allies-design.md §4). */
     allyAbilities?: {
@@ -4601,7 +4613,19 @@ export interface CardSpec {
          *  attached to him as a +1 stealth action" (Virgil): undirected,
          *  the retainer's life becomes the actor's blood, and a retainer at
          *  0 life is burned (p. 22). docs/malkavian-design.md §11 */
-        | "drainRetainer";
+        | "drainRetainer"
+        /** `burnUncontrolledBlood` — "burn 1 blood on an uncontrolled minion
+         *  in your prey's uncontrolled region as a Ⓓ action" (Cairo Int'l
+         *  Airport). Directed at the prey's SEAT, as Memory's Fading
+         *  Glimpse is: a card there is nobody's minion yet. Only a card
+         *  with blood on it is a target. docs/brujah-camarilla-design.md §11 */
+        | "burnUncontrolledBlood";
+      /** Who may take the action. Omitted: the card's own minion (the
+       *  bearer, or the ally or retainer itself). `"controller"`: "ANY
+       *  MINION YOU CONTROL may …" (Cairo Int'l Airport), a seat card
+       *  offering it to each of its controller's minions, each once a turn
+       *  (p. 20). docs/brujah-camarilla-design.md §11 */
+      actors?: "controller";
       /** `burnSelfAndBurnMinion`, `takeControl`: the clan the victim must be. */
       targetClan?: string;
       /** `burnBlood`: "…from a SABBAT vampire" (Hannibal). Re-read at

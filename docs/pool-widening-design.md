@@ -1006,6 +1006,23 @@ than the 1,130 in the table above; the difference is 3 Conviction cards
 a slightly different discipline test. Re-derive it rather than trusting
 either number.
 
+### Bundle D wave D6 — uncontrolled regions and locations (2 library, 1 crypt), 2026-12-18, 0.13.38
+
+`docs/brujah-camarilla-design.md` §11. The wave built Menele (G3), Cairo
+Int'l Airport and Rampage. Library 1,053 → 1,055, crypt 386 → 387, total
+1,439 → 1,442, supported 1,240 → 1,243, precons at 100% 50. Camarilla
+Edition Brujah is at 94%.
+
+- **New:** the permanent clause `unlockBloodToUncontrolled`;
+  `grantedAction.actors: "controller"` and the arm
+  `burnUncontrolledBlood`; the event `UncontrolledBloodBurned`;
+  `actionOnPermanent.includeOwn` and `ownStealth`.
+- **Engine defects found:** none in what the wave touched.
+- **Engine gap found, not fixed:** a minion's own granted action has no
+  once-each-turn check (p. 20), so a vampire that unlocks could use it
+  again (§11.3).
+- **Anathema's reading is confirmed** (owner, 2026-12-18, §9.2).
+
 ### Bundle D wave D5 — handling equipment (3 library, 1 crypt), 2026-12-18, 0.13.37
 
 `docs/brujah-camarilla-design.md` §10. The wave built Herbert Westin

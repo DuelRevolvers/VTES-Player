@@ -1641,6 +1641,12 @@ export class VtesEngine implements EngineOps {
         // From the blood bank — no pool change (Govern/Enchant superior).
         findUncontrolled(this.state, ev.seat, ev.minion).counters += ev.amount;
         break;
+      case "UncontrolledBloodBurned": {
+        // To the blood bank — no pool change (Cairo Int'l Airport).
+        const u = findUncontrolled(this.state, ev.seat, ev.minion);
+        u.counters = Math.max(0, u.counters - ev.amount);
+        break;
+      }
       case "UncontrolledChosen": {
         const found = this.allEntries().find((e) => e.entry.card.id === ev.cardId);
         if (found) found.entry.linkedUncontrolled = ev.minion;

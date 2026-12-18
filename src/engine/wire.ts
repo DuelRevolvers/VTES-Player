@@ -257,6 +257,7 @@ export const EVENT_SIGHT: { [K in GameEvent["type"]]: Sight<EventOf<K>> } = {
   ReferendumCancelled: PUBLIC,
   MinionExpelled: PUBLIC,
   UncontrolledBloodAdded: { saw: bySeat, ids: ["minion"], names: [], rekey: false },
+  UncontrolledBloodBurned: { saw: bySeat, ids: ["minion"], names: [], rekey: false },
   // "Choose a vampire in your uncontrolled region" (Gather): the event names
   // no seat, and the card in play already tells its owner which.
   UncontrolledChosen: { saw: nobody, ids: ["minion"], names: [], rekey: false },

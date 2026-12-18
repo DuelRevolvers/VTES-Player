@@ -1654,6 +1654,9 @@ function fourSeatGame(seed: number): GameState {
     "Nod",
     "Phased Motion Detector",
     "Illegal Search and Seizure",
+    // Bundle D, wave D6: uncontrolled regions and locations.
+    "Cairo Int'l Airport",
+    "Rampage",
   ];
   const seats = ["A", "B", "C", "D"].map((id, i) => {
     const cards: CardInstance[] = [];
@@ -1946,6 +1949,8 @@ function fourSeatGame(seed: number): GameState {
             ["w60", "Theo Bell (G2)", { cel: "basic" as const, dom: "basic" as const, pre: "basic" as const, pot: "superior" as const }],
             // Bundle D, wave D5: a draw after a successful equip action.
             ["w61", "Herbert Westin (G4)", { pot: "basic" as const, obf: "superior" as const, pre: "superior" as const }],
+            // Bundle D, wave D6: 2 blood to a younger uncontrolled vampire.
+            ["w62", "Menele (G3)", { aus: "basic" as const, dom: "basic" as const, cel: "superior" as const, pot: "superior" as const, pre: "superior" as const, tha: "superior" as const }],
           ] as const
         ).map(([suffix, crypt, disciplines]) => {
           const brujahAntitribu = WAVE_134_CRYPT.has(crypt);
@@ -2020,6 +2025,7 @@ function fourSeatGame(seed: number): GameState {
               : {}),
             ...(crypt === "Theo Bell (G2)" ? { clan: "Brujah" as const, sect: "camarilla" as const } : {}),
             ...(crypt === "Herbert Westin (G4)" ? { clan: "Brujah" as const, sect: "camarilla" as const } : {}),
+            ...(crypt === "Menele (G3)" ? { clan: "Brujah" as const, sect: "camarilla" as const, capacity: 10 } : {}),
             ...(crypt === "Tryphosa (G4)"
               ? { clan: "Malkavian" as const, sect: "camarilla" as const, title: "prince" as const, titleCity: "Rome" }
               : {}),
