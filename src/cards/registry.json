@@ -1,5 +1,5 @@
 {
- "fetchedAt": "2026-12-17T00:24:59.549Z",
+ "fetchedAt": "2026-12-18T14:43:50.997Z",
  "pool": [
   "Fifth Edition",
   "Fifth Edition (Anarch)",
@@ -1838,6 +1838,28 @@
     "image": "https://static.krcg.org/card/bladeofbellona.jpg",
     "sets": [
      "Lost Kindred"
+    ]
+   },
+   "supported": true
+  },
+  "100178": {
+   "card": {
+    "kind": "library",
+    "id": 100178,
+    "name": "Bleeding the Vine",
+    "types": [
+     "Master"
+    ],
+    "clans": [],
+    "disciplines": [],
+    "poolCost": 1,
+    "bloodCost": null,
+    "cardText": "Unique master.\nPut this card into play. During your unlock phase, lock this card or burn 1 pool. You may lock this card to cancel a non-out-of-turn master card played by another Methuselah as that card is played. That card has no effect (no cost is paid), and that Methuselah gains another master phase action.",
+    "burnOption": false,
+    "image": "https://static.krcg.org/card/bleedingthevine.jpg",
+    "sets": [
+     "Anarchs",
+     "Keepers of Tradition"
     ]
    },
    "supported": true
@@ -8891,6 +8913,28 @@
     "sets": [
      "Camarilla Edition",
      "Third Edition",
+     "Keepers of Tradition"
+    ]
+   },
+   "supported": true
+  },
+  "100926": {
+   "card": {
+    "kind": "library",
+    "id": 100926,
+    "name": "High Museum of Art, Atlanta",
+    "types": [
+     "Master"
+    ],
+    "clans": [],
+    "disciplines": [],
+    "poolCost": null,
+    "bloodCost": null,
+    "cardText": "Master: unique location.\nGain 4 pool when you put this card into play or gain control of it. Any vampire can steal this location for his or her controller as a Ⓓ action. Burn 4 pool when you lose control of the High Museum (including when it is burned or becomes contested).",
+    "burnOption": false,
+    "image": "https://static.krcg.org/card/highmuseumofartatlanta.jpg",
+    "sets": [
+     "Sabbat War",
      "Keepers of Tradition"
     ]
    },
@@ -20209,6 +20253,29 @@
    },
    "supported": true
   },
+  "102133": {
+   "card": {
+    "kind": "library",
+    "id": 102133,
+    "name": "Vox Senis",
+    "types": [
+     "Master"
+    ],
+    "clans": [],
+    "disciplines": [],
+    "poolCost": null,
+    "bloodCost": null,
+    "cardText": "Unique master.\nPut this card in play. Each Methuselah gets an additional vote during each referendum. Alternatively, during a referendum, you may play this card from your hand to your ash heap as an out-of-turn master to gain 3 votes in that referendum.",
+    "burnOption": false,
+    "image": "https://static.krcg.org/card/voxsenis.jpg",
+    "sets": [
+     "Black Hand",
+     "Kindred Most Wanted",
+     "Third Edition"
+    ]
+   },
+   "supported": true
+  },
   "102134": {
    "card": {
     "kind": "library",
@@ -26473,6 +26540,31 @@
    },
    "supported": true
   },
+  "200890": {
+   "card": {
+    "kind": "crypt",
+    "id": 200890,
+    "name": "Lutz von Hohenzollern (G4)",
+    "clan": "Malkavian",
+    "capacity": 11,
+    "group": 4,
+    "disciplines": {
+     "Pot": "basic",
+     "Aus": "superior",
+     "Dem": "superior",
+     "Obf": "superior",
+     "Pre": "superior"
+    },
+    "cardText": "Camarilla Malkavian Inner Circle: If Lutz is ready, your prey burns 1 pool after the referendum of a political action passes. +2 bleed.",
+    "advanced": false,
+    "image": "https://static.krcg.org/card/lutzvonhohenzollerng4.jpg",
+    "sets": [
+     "Keepers of Tradition Reprint",
+     "Keepers of Tradition"
+    ]
+   },
+   "supported": true
+  },
   "200909": {
    "card": {
     "kind": "crypt",
@@ -26706,6 +26798,30 @@
     ]
    },
    "supported": false
+  },
+  "201085": {
+   "card": {
+    "kind": "crypt",
+    "id": 201085,
+    "name": "Osric Vladislav (G5)",
+    "clan": "Malkavian",
+    "capacity": 7,
+    "group": 5,
+    "disciplines": {
+     "Cel": "basic",
+     "Aus": "superior",
+     "Dem": "superior",
+     "Obf": "superior"
+    },
+    "cardText": "Camarilla: Osric can burn a location you control to get +1 stealth for the current action.",
+    "advanced": false,
+    "image": "https://static.krcg.org/card/osricvladislavg5.jpg",
+    "sets": [
+     "Keepers of Tradition Reprint",
+     "First Blood"
+    ]
+   },
+   "supported": true
   },
   "201097": {
    "card": {

@@ -30,6 +30,7 @@ import {
   allyFetchCandidates,
   canPlayMode,
   meetsRequirements,
+  stealthIsNeeded,
 } from "./compile.ts";
 import type { CardSpec } from "./spec.ts";
 
@@ -7492,6 +7493,65 @@ export const cardSpecs: CardSpec[] = [
         outcome: "steal",
       },
     },
+    usable: [],
+    modes: [{ level: "basic", discipline: null, effects: [] }],
+  },
+  {
+    // "Master: unique location. Gain 4 pool when you put this card into
+    // play or gain control of it. Any vampire can steal this location for
+    // his or her controller as a Ⓓ action. Burn 4 pool when you lose
+    // control of the High Museum (including when it is burned or becomes
+    // contested)." The steal is The Rack's; the pool is the bespoke
+    // handler's (docs/malkavian-design.md §12.1).
+    krcgId: 100926,
+    name: "High Museum of Art, Atlanta",
+    cardType: "master",
+    bloodCost: 0,
+    poolCost: 0,
+    unique: true,
+    permanent: {
+      where: "seat",
+      statics: {},
+      tags: ["location"],
+      vulnerableTo: {
+        who: { kind: "vampire", othersOnly: true },
+        outcome: "steal",
+      },
+    },
+    usable: [],
+    modes: [{ level: "basic", discipline: null, effects: [] }],
+  },
+  {
+    // "Unique master. Put this card into play. During your unlock phase,
+    // lock this card or burn 1 pool. You may lock this card to cancel a
+    // non-out-of-turn master card played by another Methuselah as that
+    // card is played. That card has no effect (no cost is paid), and that
+    // Methuselah gains another master phase action." The upkeep and the
+    // cancel are the bespoke handler's (docs/malkavian-design.md §12.2).
+    krcgId: 100178,
+    name: "Bleeding the Vine",
+    cardType: "master",
+    bloodCost: 0,
+    poolCost: 1,
+    unique: true,
+    permanent: { where: "seat", statics: {}, tags: [] },
+    usable: [],
+    modes: [{ level: "basic", discipline: null, effects: [] }],
+  },
+  {
+    // "Unique master. Put this card in play. Each Methuselah gets an
+    // additional vote during each referendum. Alternatively, during a
+    // referendum, you may play this card from your hand to your ash heap
+    // as an out-of-turn master to gain 3 votes in that referendum." The
+    // in-play vote is the `votePerSeat` static; the hand mode is the
+    // bespoke handler's (docs/malkavian-design.md §12.3).
+    krcgId: 102133,
+    name: "Vox Senis",
+    cardType: "master",
+    bloodCost: 0,
+    poolCost: 0,
+    unique: true,
+    permanent: { where: "seat", statics: { votePerSeat: 1 }, tags: [] },
     usable: [],
     modes: [{ level: "basic", discipline: null, effects: [] }],
   },
@@ -22912,6 +22972,10 @@ export const cryptSpecs: CardSpec[] = [
   //  passes, you gain 1 pool after resolving the referendum." The pool is
   //  the bespoke `arminBrenner`, on Guru's hook.
   flatCrypt(200138, "Armin Brenner (G4)", {}),
+  // Bundle F, wave F8 (docs/malkavian-design.md §12.4, §12.5): the
+  // abilities are bespoke handlers; Lutz's +2 bleed is the static.
+  flatCrypt(201085, "Osric Vladislav (G5)", {}),
+  flatCrypt(200890, "Lutz von Hohenzollern (G4)", { bleed: 2 }),
   // "Sabbat bishop: If Sela becomes an archbishop, each ready bishop
   //  controlled by your prey burns 1 blood. +1 bleed." The burn is the
   //  bespoke `sela`, on `onTitleGained`.
@@ -31676,6 +31740,306 @@ const arminBrenner: CardHandler = (() => {
   };
 })();
 
+// ---------------------------------------------------------------------------
+// Bundle F, wave F8 (docs/malkavian-design.md §12)
+// ---------------------------------------------------------------------------
+
+/** Burn up to `n` pool from a standing seat: a seat already at 0 has none
+ *  left to burn, and its oust is processed by the settle loop. */
+function burnPoolUpTo(ops: EngineOps, seat: SeatId, n: number): void {
+  const s = getSeat(ops.state, seat);
+  const amount = Math.min(n, s.pool);
+  if (s.ousted || amount <= 0) return;
+  ops.emit({ type: "PoolBurned", seat, amount });
+}
+
+/**
+ * High Museum of Art, Atlanta (100926) — "Gain 4 pool when you put this
+ * card into play or gain control of it. … Burn 4 pool when you lose control
+ * of the High Museum (including when it is burned or becomes contested)."
+ *
+ * Every way control moves has its own hook (§12.1's table): put into play
+ * (`onEnterPlay`), stolen (`onControlChanged`, both sides), burned face up
+ * (`onLeavePlay`, whose owner is the controller as it leaves), turned face
+ * down by a contest (`onContested`) and a contest won (`onContestWon`,
+ * owner 2026-12-18). A yielded copy fires nothing: control was lost, and
+ * paid for, when the contest began (owner 2026-12-18). A steal by a seat
+ * that already holds one face up burns the incoming copy (p. 17), which is
+ * `onLeavePlay` for the old controller and nothing for the thief.
+ */
+const highMuseum: CardHandler = (() => {
+  const base = compileSpec(specByName("High Museum of Art, Atlanta"));
+  const GAIN = 4;
+  const gain = (ops: EngineOps, seat: SeatId): void => {
+    if (!getSeat(ops.state, seat).ousted) ops.emit({ type: "PoolGained", seat, amount: GAIN });
+  };
+  return {
+    ...base,
+    onEnterPlay(entry, owner, ops) {
+      base.onEnterPlay?.(entry, owner, ops);
+      gain(ops, entry.controller ?? owner.seat);
+    },
+    onControlChanged(entry, to, ops, from) {
+      base.onControlChanged?.(entry, to, ops, from);
+      burnPoolUpTo(ops, from, GAIN);
+      gain(ops, to);
+    },
+    onLeavePlay(entry, owner, ops) {
+      base.onLeavePlay?.(entry, owner, ops);
+      burnPoolUpTo(ops, entry.controller ?? owner.seat, GAIN);
+    },
+    onContested(entry, seat, ops) {
+      base.onContested?.(entry, seat, ops);
+      burnPoolUpTo(ops, seat, GAIN);
+    },
+    onContestWon(entry, seat, ops) {
+      base.onContestWon?.(entry, seat, ops);
+      gain(ops, seat);
+    },
+  };
+})();
+
+/**
+ * Bleeding the Vine (100178) — "During your unlock phase, lock this card or
+ * burn 1 pool. You may lock this card to cancel a non-out-of-turn master
+ * card played by another Methuselah as that card is played. That card has
+ * no effect (no cost is paid), and that Methuselah gains another master
+ * phase action."
+ *
+ * - The cancel is Meditative Grove's shape: an ability in the as-played
+ *   window while the card is unlocked [LSJ 20061207]. "Non-out-of-turn" is
+ *   the PLAY's flag, so Vox Senis played into play is a target and Vox
+ *   Senis from hand is not (§12.3). `cancelPendingCard(true)` is "no cost
+ *   is paid", and already cancels the card's "do not replace until"
+ *   clause [LSJ 20080630] and leaves it played [ANK 20190104].
+ * - The upkeep is asked after the card unlocks (`onControllerUnlock`), so
+ *   locking is always open unless something keeps it locked; then only the
+ *   pool is. The bot's generic pool-urgency scorer reads `pay: "pool"`, so
+ *   a pressed seat locks rather than burns. docs/malkavian-design.md §12.2
+ */
+const bleedingTheVine: CardHandler = (() => {
+  const NAME = "Bleeding the Vine";
+  const base = compileSpec(specByName(NAME));
+  return {
+    ...base,
+    abilityInAsPlayed: true,
+    abilityOptions(entry, owner, ctx) {
+      const out: LegalOption[] = [...(base.abilityOptions?.(entry, owner, ctx) ?? [])];
+      const controller = entry.controller ?? owner.seat;
+      if (ctx.seat !== controller || ctx.window !== "card.asPlayed" || entry.locked) return out;
+      const p = ctx.pendingCard;
+      if (!p || p.canceled || !p.isMaster || p.isOutOfTurnMaster === true) return out;
+      if (p.seat === controller) return out; // "…played by ANOTHER Methuselah"
+      out.push({
+        id: `ability:${NAME}:${entry.card.id}:cancel`,
+        kind: "useAbility",
+        label: `${NAME}: lock to cancel ${p.card.name}`,
+        source: entry.card.id,
+        params: { act: "vineCancel" },
+      });
+      return out;
+    },
+    useAbility(entry, owner, choice, ops) {
+      if (choice.params["act"] !== "vineCancel") {
+        base.useAbility?.(entry, owner, choice, ops);
+        return;
+      }
+      const top = ops.state.frames[ops.state.frames.length - 1];
+      if (top?.kind !== "cardPlay" || top.canceled) return;
+      const player = top.seat;
+      ops.emit({ type: "PermanentLocked", cardId: entry.card.id });
+      ops.cancelPendingCard(true);
+      ops.gainMasterActions(player, 1, "now");
+    },
+    onControllerUnlock(entry, owner, ops) {
+      base.onControllerUnlock?.(entry, owner, ops);
+      ops.raiseChoice({
+        seat: entry.controller ?? owner.seat,
+        cardName: NAME,
+        cardId: entry.card.id,
+        key: "upkeep",
+        optional: false,
+      });
+    },
+    choiceOptions(frame, state, registry) {
+      if (frame.key !== "upkeep") return base.choiceOptions?.(frame, state, registry) ?? [];
+      const entry = getSeat(state, frame.seat).permanents.find((p) => p.card.id === frame.cardId);
+      // A derived read must be total: the card can be gone by now, and
+      // then there is nothing to pay for.
+      if (!entry) return [];
+      const out: LegalOption[] = [];
+      if (!entry.locked) {
+        out.push({
+          id: `choice:${NAME}:${frame.cardId}:upkeep:lock`,
+          kind: "answerChoice",
+          label: `${NAME}: lock this card`,
+          params: { pay: "lock" },
+        });
+      }
+      out.push({
+        id: `choice:${NAME}:${frame.cardId}:upkeep:pool`,
+        kind: "answerChoice",
+        label: `${NAME}: burn 1 pool`,
+        params: { pay: "pool" },
+      });
+      return out;
+    },
+    applyChoice(frame, choice, ops) {
+      if (frame.key !== "upkeep") {
+        base.applyChoice?.(frame, choice, ops);
+        return;
+      }
+      if (choice.params["pay"] === "lock") {
+        ops.emit({ type: "PermanentLocked", cardId: frame.cardId });
+        return;
+      }
+      burnPoolUpTo(ops, frame.seat, 1);
+    },
+  };
+})();
+
+/**
+ * Vox Senis (102133) — "Put this card in play. Each Methuselah gets an
+ * additional vote during each referendum. Alternatively, during a
+ * referendum, you may play this card from your hand to your ash heap as an
+ * out-of-turn master to gain 3 votes in that referendum."
+ *
+ * Two kinds of play. Into play, in the master phase: the compiled spec,
+ * and the `votePerSeat` static gives every Methuselah its own vote, derived
+ * in `pollingOptionsFor` (owner 2026-12-18: no vampire needed, blood hunts
+ * too). From hand, during any referendum's polling: an out-of-turn master
+ * (`outOfTurnMasterIn`), so it spends the p. 9 budget, is never played on
+ * your own turn, and Bleeding the Vine cannot cancel it. It can be
+ * cancelled as played [LSJ 20031201] by what cancels an out-of-turn
+ * master. The card goes to the ash heap because nothing put it in play.
+ */
+const voxSenis: CardHandler = (() => {
+  const NAME = "Vox Senis";
+  const base = compileSpec(specByName(NAME));
+  const HAND = "hand";
+  return {
+    ...base,
+    outOfTurnMasterIn: (_mode, variant) => variant === HAND,
+    options(card, ctx) {
+      if (ctx.window !== "referendum.polling") return base.options(card, ctx);
+      const ref = ctx.referendum;
+      if (!ref || !referendumOpenToPlay(ref)) return refuseAll(ctx, "window");
+      if (!outOfTurnOpen(ctx)) return refuseOutOfTurn(ctx);
+      return [
+        {
+          id: playOptionId(NAME, null, HAND, card.id),
+          kind: "playCard",
+          label: `${NAME} — gain 3 votes in this referendum`,
+          card: card.id,
+          name: NAME,
+          minion: null,
+          mode: null,
+          params: { variant: HAND },
+        },
+      ];
+    },
+    resolve(play, ops) {
+      if (play.params["variant"] === HAND) {
+        if (ops.state.frames.some((f) => f.kind === "referendum")) {
+          ops.grantVotes({ seat: play.seat, card: play.card.id, name: NAME }, 3);
+        }
+        return;
+      }
+      base.resolve(play, ops);
+    },
+  };
+})();
+
+/** Every face-up location `seat` controls, wherever the card sits. */
+function locationsControlledBy(state: GameState, seat: SeatId): PermanentInPlay[] {
+  const out: PermanentInPlay[] = [];
+  for (const s of state.seats) {
+    for (const p of s.permanents) {
+      if ((p.controller ?? s.id) === seat && p.tags.includes("location")) out.push(p);
+    }
+    for (const m of s.minions) {
+      for (const p of m.attached) {
+        if (p.card.id === m.id) continue;
+        if ((p.controller ?? m.controller) === seat && p.tags.includes("location")) out.push(p);
+      }
+    }
+  }
+  return out;
+}
+
+/**
+ * Osric Vladislav (201085) — "Osric can burn a location you control to get
+ * +1 stealth for the current action." Only while he is acting and stealth
+ * is needed, and as often as there are locations [LSJ 20020814]
+ * [ANK 20221229]: no once-per-action latch. Burning High Museum this way
+ * costs its 4 pool, through its own `onLeavePlay`. §12.4
+ */
+const osricVladislav: CardHandler = (() => {
+  const NAME = "Osric Vladislav (G5)";
+  const base = compileCrypt(NAME);
+  return {
+    ...base,
+    abilityOptions(entry, owner, ctx) {
+      const out: LegalOption[] = [...(base.abilityOptions?.(entry, owner, ctx) ?? [])];
+      if (owner.minion === null || entry.card.id !== owner.minion) return out;
+      const osric = findMinion(ctx.state, owner.minion);
+      if (!osric || ctx.seat !== osric.controller) return out;
+      const af = ctx.action;
+      if (!af || af.acting !== osric.id || !stealthIsNeeded(ctx, af.actionId)) return out;
+      for (const loc of locationsControlledBy(ctx.state, osric.controller)) {
+        out.push({
+          id: `ability:${NAME}:${entry.card.id}:${loc.card.id}`,
+          kind: "useAbility",
+          label: `Osric Vladislav: burn ${loc.card.name} for +1 stealth`,
+          source: entry.card.id,
+          params: { act: "burnLocation", location: loc.card.id },
+        });
+      }
+      return out;
+    },
+    useAbility(entry, owner, choice, ops) {
+      if (choice.params["act"] !== "burnLocation") {
+        if (!base.useAbility) throw new Error(`${NAME} has no such ability`);
+        base.useAbility(entry, owner, choice, ops);
+        return;
+      }
+      const af = ops.action();
+      const osric = owner.minion === null ? null : findMinion(ops.state, owner.minion);
+      const id = choice.params["location"] ?? "";
+      if (!af || !osric) return;
+      if (!locationsControlledBy(ops.state, osric.controller).some((p) => p.card.id === id)) return;
+      ops.burnPermanent(id);
+      ops.emit({ type: "StealthModified", actionId: af.actionId, delta: 1, source: NAME });
+    },
+  };
+})();
+
+/**
+ * Lutz von Hohenzollern (200890) — "If Lutz is ready, your prey burns 1
+ * pool after the referendum of a political action passes." Any political
+ * action's, not only his own; after its effects, including any oust and
+ * pool gained, and not if his controller was ousted by them
+ * [ANK 20220808] — which is where `onReferendumPassed` fires. "Your prey"
+ * is read now, after any oust. §12.5
+ */
+const lutzVonHohenzollern: CardHandler = (() => {
+  const base = compileCrypt("Lutz von Hohenzollern (G4)");
+  return {
+    ...base,
+    onReferendumPassed(entry, owner, info, ops) {
+      base.onReferendumPassed?.(entry, owner, info, ops);
+      if (owner.minion === null || entry.card.id !== owner.minion) return;
+      const lutz = findMinion(ops.state, owner.minion);
+      if (!lutz || !isReady(lutz)) return;
+      const you = getSeat(ops.state, lutz.controller);
+      if (you.ousted) return;
+      const prey = preyOf(ops.state, you.id);
+      if (prey === you.id) return;
+      burnPoolUpTo(ops, prey, 1);
+    },
+  };
+})();
+
 /**
  * Sela (201259) — "If Sela becomes an archbishop, each ready bishop
  * controlled by your prey burns 1 blood." Each time she gains an
@@ -32655,6 +33019,11 @@ export function buildHandlerRegistry(): HandlerRegistry {
     sela,
     rigby,
     learjet,
+    highMuseum,
+    bleedingTheVine,
+    voxSenis,
+    osricVladislav,
+    lutzVonHohenzollern,
   ]) {
     registry[bespoke.name] = bespoke;
   }

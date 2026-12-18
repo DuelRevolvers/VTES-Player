@@ -147,6 +147,8 @@ describe("the opening (§0.2)", () => {
     200123, // Apolonia Czarnecki, F6
     200565, // Hannibal, F6
     201451, // Virgil, F6
+    201085, // Osric Vladislav, F8
+    200890, // Lutz von Hohenzollern, F8
   ];
 
   it("admits exactly those 17, the nine built and the later waves', and no other legacy Malkavian", () => {

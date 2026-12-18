@@ -1006,6 +1006,26 @@ than the 1,130 in the table above; the difference is 3 Conviction cards
 a slightly different discipline test. Re-derive it rather than trusting
 either number.
 
+### Bundle F wave F8 — locations, masters and votes (3 library, 2 crypt), 2026-12-18, 0.13.27
+
+`docs/malkavian-design.md` §12 (approved 2026-12-18, built §12.9).
+Built: High Museum of Art (Atlanta), Bleeding the Vine, Vox Senis, Osric
+Vladislav, Lutz von Hohenzollern. Library 1,038 → 1,041, crypt 357 →
+359, total 1,395 → 1,400, supported 1,208 → 1,213. Precons: Malkavian
+(Keepers of Tradition) 93% → 98%; Malkavian antitribu (Third Edition)
+92% → 93%; Malkavian (First Blood) 89% → 91%.
+
+- **New:** `onControlChanged`'s fourth argument (the seat losing
+  control); the hooks `onContested` and `onContestWon`;
+  `CardHandler.outOfTurnMasterIn`, the out-of-turn flag per play; the
+  static `votePerSeat`, a vote for every Methuselah derived in
+  `pollingOptionsFor` with the source `table:<cardId>:<seat>`.
+- **What it found:** "is this an out-of-turn master?" was asked of the
+  HANDLER in three places, so one card could not be both kinds. All three
+  now read one per-play answer. The out-of-turn trifle's next-phase gain
+  reads the play's frame.
+- **Engine defects it uncovered:** none.
+
 ### Bundle F wave F6 — moving blood and minions (3 library, 3 crypt), 2026-12-16, 0.13.24
 
 `docs/malkavian-design.md` §11. Built: The Call, Blooding, Memory's

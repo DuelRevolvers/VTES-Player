@@ -853,10 +853,11 @@ doesn't read them.
   bearer "is Black Hand", so that refusal reads Blooding's own text
   with its status set to absent.
 
-## 12. Wave F8 — locations, masters and votes (design, for owner review)
+## 12. Wave F8 — locations, masters and votes (approved 2026-12-18)
 
-Five cards. Three need engine work (§12.6), so this section waits for
-the owner before any kernel code. Texts are from `data/vtes-raw.json`.
+Five cards. Three need engine work (§12.6). Approved by the owner
+2026-12-18 and built at 0.13.27 (§12.9). Texts are from
+`data/vtes-raw.json`.
 
 ### 12.1 High Museum of Art, Atlanta (100926)
 
@@ -1002,3 +1003,37 @@ card joins the fuzz decks.
    was lost when the contest began. Is that right?
 3. **Vox Senis's vote** is each Methuselah's own vote, usable with no
    vampire, in blood hunts too ("each referendum"). Is that right?
+
+**Answered (owner, 2026-12-18):** the design and all three readings are
+approved as written ("Approve and build").
+
+### 12.9 Built (0.13.27)
+
+All five, as §12.1–§12.6 say. Tests: `tests/cards/malkavian-f8.test.ts`.
+
+- **`onControlChanged`** now passes the seat losing control as a fourth
+  argument; The Rack ignores it. **`onContested`** fires right after each
+  `ContestBegan` of a permanent, and **`onContestWon`** right after a
+  `ContestWon`. A yield fires neither.
+- **The out-of-turn flag per play:** `CardHandler.outOfTurnMasterIn(mode,
+  variant)` beside the per-card `isOutOfTurnMaster`. The play site
+  computes one answer for the p. 9 budget, the master-action spend and
+  the frame's flag, and the out-of-turn trifle's next-phase gain now reads
+  the frame. Those were the only readers of the handler's flag. Vox
+  Senis's hand mode is the play option with `variant: "hand"`
+  (`play:Vox Senis:-:hand:<id>`).
+- **The seat vote** is the `votePerSeat` static, read in
+  `pollingOptionsFor` from every face-up permanent. `castVoteInto`
+  already spent any unknown source once, so the tally needed no change.
+- **Bleeding the Vine's upkeep** is the bespoke handler's
+  `onControllerUnlock`, which fires after the unlock sweep, not a new
+  spec clause: no second card prints it. The lock option is left out
+  only when something kept the card locked. The bot has no card-specific
+  policy: the generic choice scorer prices `pay: "pool"` by pool urgency,
+  so a pressed seat locks and a comfortable one breaks the tie by seed.
+- **High Museum's burns stop at the pool left**, so a seat at 2 pool burns
+  2 and is ousted, never driven negative.
+- **Fixture traps:** two players' copies of a unique location are
+  contested, so the first Osric fixture's second Rack took Alice's Rack
+  face down with it; and `BloodHuntCalled` is logged only when the hunt
+  passes, so a blood hunt nobody votes in is found by its polling window.

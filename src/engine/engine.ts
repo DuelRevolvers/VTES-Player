@@ -653,7 +653,7 @@ export class VtesEngine implements EngineOps {
     // "…or its controller changes" (The Rack): the new controller's copy
     // of the card text runs now.
     const entry = this.findEntry(cardId);
-    if (entry) this.registry[entry.card.name]?.onControlChanged?.(entry, to, this);
+    if (entry) this.registry[entry.card.name]?.onControlChanged?.(entry, to, this, from);
   }
 
   /** Hand size = 7 + statics (p. 7): draw up when it grows. */
@@ -2250,6 +2250,10 @@ export class VtesEngine implements EngineOps {
           ...(c.bearer !== undefined ? { bearer: c.bearer } : {}),
           ...(heldTitle !== undefined ? { title: heldTitle } : {}),
         });
+        // "…burn 4 pool when you lose control (including when it …
+        // becomes contested)" (High Museum of Art). The entry object is
+        // the one now parked in the contested pile. §12.6
+        if (c.entry) this.registry[c.entry.card.name]?.onContested?.(c.entry, c.seat, this);
       }
       return true;
     }
@@ -2330,6 +2334,11 @@ export class VtesEngine implements EngineOps {
         cardId: held.card.id,
         name: held.card.name,
       });
+      // Face up again is gaining control of it (owner, 2026-12-18; High
+      // Museum of Art). docs/malkavian-design.md §12.8
+      if (held.permanent && this.findEntry(held.card.id)) {
+        this.registry[held.card.name]?.onContestWon?.(held.permanent, seat.id, this);
+      }
       return true;
     }
 
@@ -4332,7 +4341,7 @@ export class VtesEngine implements EngineOps {
       // silently lost. Dormant until Wash, the pool's first out-of-turn
       // trifle. The in-phase branch now also names the seat: THEIR master
       // phase, not whoever's turn it is. docs/out-of-turn-cancels-design.md §5
-      if (handler.isTrifle && handler.isOutOfTurnMaster) {
+      if (handler.isTrifle && cp.isOutOfTurnMaster === true) {
         getSeat(this.state, cp.seat).trifleNextMaster = true;
       } else if (
         handler.isTrifle &&
@@ -15787,8 +15796,14 @@ export class VtesEngine implements EngineOps {
         }
       }
     }
+    // Per PLAY, not per card: Vox Senis is an out-of-turn master only from
+    // hand (docs/malkavian-design.md §12.3). Every reader below and the
+    // frame's flag use this one answer.
+    const outOfTurnPlay =
+      handler.isOutOfTurnMaster === true ||
+      handler.outOfTurnMasterIn?.(option.mode, option.params["variant"]) === true;
     if (isMaster) {
-      if (handler.isOutOfTurnMaster) {
+      if (outOfTurnPlay) {
         // Counts against the next master phase, even if cancelled (p. 8).
         seat.outOfTurnMasterUsed = true;
       } else {
@@ -15872,7 +15887,7 @@ export class VtesEngine implements EngineOps {
       // docs/out-of-turn-cancels-design.md §2
       ...(handler.isEventCard ? { isEvent: true } : {}),
       ...(isGehennaCard(handler) ? { isGehenna: true } : {}),
-      ...(handler.isOutOfTurnMaster ? { isOutOfTurnMaster: true } : {}),
+      ...(outOfTurnPlay ? { isOutOfTurnMaster: true } : {}),
       ...(beneath?.kind === "cardPlay" && handler.cancelsAsPlayed?.(option.mode)
         ? { cancels: true }
         : {}),

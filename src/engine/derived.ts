@@ -2876,6 +2876,20 @@ export function pollingOptionsFor(
       oneWay(`grantAgainst:${cardId}`, g.against, g.name, false);
     }
   }
+  // "Each Methuselah gets an additional vote during each referendum" (Vox
+  // Senis): the Methuselah's own vote, like the Edge — no vampire needed —
+  // DERIVED from the face-up card, so a card burned mid-referendum takes
+  // its uncast votes with it. One source per card and seat: `voteGrants`
+  // is keyed by card with one seat, and cannot hold it.
+  // docs/malkavian-design.md §12.3
+  for (const s of state.seats) {
+    if (s.ousted) continue;
+    for (const p of s.permanents) {
+      const n = p.statics.votePerSeat ?? 0;
+      const source = `table:${p.card.id}:${seat}`;
+      if (n > 0 && !rf.usedSources.includes(source)) both(source, n, p.card.name);
+    }
+  }
   // "Any Camarilla vampire older than that anarch can lock to cancel that
   // anarch's votes and ballots" (Emissary) — open to every seat, paid by
   // locking, so only a ready unlocked vampire can take it.

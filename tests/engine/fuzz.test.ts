@@ -1625,6 +1625,13 @@ function fourSeatGame(seed: number): GameState {
     "The Call",
     "Blooding",
     "Memory's Fading Glimpse",
+    // Bundle F, wave F8: a stealable location that pays and costs 4 pool
+    // with every change of control, a master that cancels masters with a
+    // lock-or-pool upkeep, and a master with an in-play vote for every
+    // Methuselah or an out-of-turn 3 votes from hand.
+    "High Museum of Art, Atlanta",
+    "Bleeding the Vine",
+    "Vox Senis",
   ];
   const seats = ["A", "B", "C", "D"].map((id, i) => {
     const cards: CardInstance[] = [];
@@ -1883,6 +1890,11 @@ function fourSeatGame(seed: number): GameState {
             ["w42", "Apolonia Czarnecki (G5)", { pre: "basic" as const, aus: "superior" as const, dem: "superior" as const, obf: "superior" as const }],
             ["w43", "Hannibal (G2)", { cel: "basic" as const, dom: "basic" as const, aus: "superior" as const, dem: "superior" as const, obf: "superior" as const }],
             ["w44", "Virgil (G2)", { cel: "basic" as const, aus: "superior" as const, dem: "superior" as const, obf: "superior" as const }],
+            // Bundle F, wave F8: burns a location for stealth, and a prey
+            // burn after any political referendum passes. Printed clan,
+            // sect and title.
+            ["w45", "Osric Vladislav (G5)", { cel: "basic" as const, aus: "superior" as const, dem: "superior" as const, obf: "superior" as const }],
+            ["w46", "Lutz von Hohenzollern (G4)", { pot: "basic" as const, aus: "superior" as const, dem: "superior" as const, obf: "superior" as const, pre: "superior" as const }],
           ] as const
         ).map(([suffix, crypt, disciplines]) => {
           const brujahAntitribu = WAVE_134_CRYPT.has(crypt);
@@ -1920,6 +1932,10 @@ function fourSeatGame(seed: number): GameState {
               ? { clan: "Malkavian" as const, sect: "camarilla" as const, title: "primogen" as const }
               : {}),
             ...(crypt === "Lazarus James (G4)" ? { clan: "Malkavian" as const, sect: "camarilla" as const } : {}),
+            ...(crypt === "Osric Vladislav (G5)" ? { clan: "Malkavian" as const, sect: "camarilla" as const } : {}),
+            ...(crypt === "Lutz von Hohenzollern (G4)"
+              ? { clan: "Malkavian" as const, sect: "camarilla" as const, title: "innerCircle" as const }
+              : {}),
             ...(crypt === "Bela (G5)" ? { clan: "Malkavian" as const, sect: "independent" as const } : {}),
             ...(crypt === "Tryphosa (G4)"
               ? { clan: "Malkavian" as const, sect: "camarilla" as const, title: "prince" as const, titleCity: "Rome" }

@@ -18843,7 +18843,7 @@ function addRetainerAbilities(spec: CardSpec, handler: CardHandler): void {
  * stealth. Shared by `permanent.lockGrant`'s locations and by an ally's
  * own `lockForStealth`, so the two cannot drift on the rule.
  */
-function stealthIsNeeded(ctx: PlayContext, actionId: string): boolean {
+export function stealthIsNeeded(ctx: PlayContext, actionId: string): boolean {
   const ba = ctx.blockAttempt;
   if (!ba) return false;
   return currentIntercept(ctx.state, actionId, ba.blocker) >= currentStealth(ctx.state, actionId);

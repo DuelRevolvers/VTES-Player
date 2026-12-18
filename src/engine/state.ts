@@ -1022,6 +1022,12 @@ export interface PermanentStatics {
    *  card" — a clock that runs DOWN, driven by other cards being played.
    *  docs/counter-clock-events-design.md §1 */
   burnCounterOnGehennaEvent?: boolean;
+  /** "Each Methuselah gets an additional vote during each referendum"
+   *  (Vox Senis): while this card is face up, every Methuselah has this
+   *  many votes of their own, one source per seat and card
+   *  (`table:<cardId>:<seat>`), blood hunts included. Derived in
+   *  `pollingOptionsFor`. docs/malkavian-design.md §12.3 */
+  votePerSeat?: number;
   /** "Blood hunts cannot be called on vampires with capacity greater than
    *  the number of counters on this card who diablerize a YOUNGER
    *  vampire" (Fueled by Heart's Blood). Reads this entry's counters, so

@@ -1356,6 +1356,12 @@ export interface CardHandler {
   /** Out-of-turn masters: playable during another Methuselah's turn,
    *  consuming a master phase action from the next master phase (p. 8). */
   isOutOfTurnMaster?: boolean;
+  /** An out-of-turn master in THIS mode only (Vox Senis: "alternatively …
+   *  play this card from your hand to your ash heap as an out-of-turn
+   *  master"). Per play, because one card can be both kinds; the play's
+   *  frame carries the answer (`CardPlayFrame.isOutOfTurnMaster`), and every
+   *  reader asks the frame. docs/malkavian-design.md §12.3 */
+  outOfTurnMasterIn?(mode: DisciplineLevel | null, variant?: string): boolean;
   /** Pool cost, burned by the Methuselah when the card is played (or at
    *  resolution for action/equipment cards). */
   poolCost?: number;
@@ -2266,10 +2272,31 @@ export interface CardHandler {
     ops: EngineOps,
   ): void;
   /** "…or its controller changes" (The Rack) — fired on the entry after
-   *  control of it moves, with the seat that now controls it. */
+   *  control of it moves, with the seat that now controls it and the seat
+   *  that just lost it ("burn 4 pool when you lose control", High Museum
+   *  of Art). docs/malkavian-design.md §12.6 */
   onControlChanged?(
     entry: PermanentInPlay,
     to: SeatId,
+    ops: EngineOps,
+    from: SeatId,
+  ): void;
+  /** This unique card has just been turned face down by a contest (p. 17):
+   *  `seat` is the claimant, who no longer controls it ("including when it
+   *  becomes contested", High Museum of Art). Fired after `ContestBegan`,
+   *  so the entry is already out of play. docs/malkavian-design.md §12.6 */
+  onContested?(
+    entry: PermanentInPlay,
+    seat: SeatId,
+    ops: EngineOps,
+  ): void;
+  /** A contest over this unique card has ended in `seat`'s favour and the
+   *  card is face up again (p. 17), which is gaining control of it (owner,
+   *  2026-12-18). Not fired when a copy is yielded: that card is burned.
+   *  docs/malkavian-design.md §12.8 */
+  onContestWon?(
+    entry: PermanentInPlay,
+    seat: SeatId,
     ops: EngineOps,
   ): void;
   /** The effect of a successful granted action that is not a rush
