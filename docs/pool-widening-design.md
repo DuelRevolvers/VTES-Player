@@ -1006,6 +1006,20 @@ than the 1,130 in the table above; the difference is 3 Conviction cards
 a slightly different discipline test. Re-derive it rather than trusting
 either number.
 
+### Bundle D wave D1 — the Brujah opening and its data vampires (16 crypt), 2026-12-18, 0.13.33
+
+`docs/brujah-camarilla-design.md` §6. The wave opened Brujah groups 2–4 in
+`config/crypt-groups.json`, which admits 12 vampires that print no
+ability. It also built 4 vampires: Gwendolyn, Reginald Moore, Adana de
+Sforza and Jann Berger. Library 1,047, crypt 363 → 379, total 1,410 →
+1,426, supported 1,223 → 1,227, precons at 100% 50.
+
+- **New:** nothing. Every card uses existing vocabulary (`flatCrypt`,
+  `condCrypt`, `playCostMod`, `cannotBlockClans`, `cannotRushClans`).
+- **Engine defects found:** none. One hand-play test failed because of
+  its fixture, not the engine: its fake def's capacity matched Adana's
+  real capacity of 11. That test is fixed.
+
 ### Bundle F wave F11 — secret choices and changing seats (3 library), 2026-12-18, 0.13.31
 
 `docs/malkavian-design.md` §15. Built: Malkavian Game, Game of Malkav,

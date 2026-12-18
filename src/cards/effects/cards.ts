@@ -23244,6 +23244,37 @@ export const cryptSpecs: CardSpec[] = [
       whileHolderReady: true,
     },
   }),
+  // Bundle D, wave D1 (docs/brujah-camarilla-design.md §1): the data
+  // vampires the Brujah opening reaches. Sect and title come from the
+  // registry; the spec carries the rest of the line.
+  // "Camarilla Brujah Inner Circle: +2 bleed."
+  flatCrypt(200554, "Gwendolyn (G2)", { bleed: 2 }),
+  // "Camarilla primogen: Reginald gets +1 strength in combat with a Tremere
+  //  or Tremere antitribu. He cannot block vampires of those clans or take
+  //  actions to enter combat with them." The hand-play reader's clanFoes
+  //  (hand-play-design.md §12.10.4), written out: Alessandro Garcia's
+  //  strength once per clan, Tyler McGill's block bar, the rush bar.
+  condCrypt(
+    201176,
+    "Reginald Moore (G4)",
+    [
+      { strength: 1, inCombatWith: { clan: "Tremere" } },
+      { strength: 1, inCombatWith: { clan: "Tremere antitribu" } },
+    ],
+    { cannotBlockClans: ["Tremere", "Tremere antitribu"], cannotRushClans: ["Tremere", "Tremere antitribu"] },
+  ),
+  // "Camarilla Brujah Inner Circle: Combat cards cost Adana 1 fewer blood.
+  //  +2 bleed."
+  flatCrypt(200011, "Adana de Sforza (G4)", {
+    bleed: 2,
+    playCostMod: { amount: -1, pays: "blood", cardTypes: ["combat"], minions: "bearer" },
+  }),
+  // "Camarilla Prince of Monaco: Cards requiring Potence [pot] cost Jann 1
+  //  fewer blood. +1 bleed." Uta Kovacs's discount with another discipline.
+  flatCrypt(200675, "Jann Berger (G4)", {
+    bleed: 1,
+    playCostMod: { amount: -1, pays: "blood", requiresDiscipline: ["pot"], minions: "bearer" },
+  }),
 ];
 
 /** A crypt card whose whole ability is unconditional statics. */

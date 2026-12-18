@@ -1,8 +1,7 @@
 # Bundle D — Brujah (Camarilla)
 
-Status: **FOR OWNER REVIEW** (2026-12-18, written at 0.13.32). No code yet.
-§5 holds the questions. Nothing here opens a clan until the owner answers
-§5 question 1.
+Status: **APPROVED** (owner, 2026-12-18; §5.1). D1 is built (0.13.33,
+§6). D2 is next.
 
 ## 0. The decks and what is left
 
@@ -246,3 +245,46 @@ Expected, before each wave's own check of the tree:
 8. **Playstyle.** When both decks reach 100%, which bot playstyle should
    they get in `config/deck-playstyles.json`? I can propose one after D8,
    as Bundle F did.
+
+### 5.1 The owner's answers (2026-12-18)
+
+The owner approved all eight readings as written:
+
+1. Open Brujah groups 2–4. Done in D1.
+2. The wave order stands. D7 and D8 wait for Bundle C wave 138.
+3. Finding the Path rounds up, and ousted Methuselahs don't count.
+4. Speed of Thought bars allies and retainers. At superior, it also bars
+   a vampire with basic Celerity.
+5. Any vampire may block Dónal, even one with no blood. A vampire that
+   blocks him burns 1 blood, or nothing if it has none, and combat goes
+   ahead as usual.
+6. Wooden Stake counts only the Stake's own damage over the whole combat,
+   after prevention.
+7. The other 18 Brujah vampires wait for a later wave.
+8. A playstyle is proposed after D8.
+
+## 6. Wave D1: built (0.13.33)
+
+Every "Built?" claim in §1 held. No new engine code was needed:
+
+| Card | Spec |
+| --- | --- |
+| Gwendolyn (G2) | `flatCrypt`, `bleed: 2`. |
+| Reginald Moore (G4) | `condCrypt`: `strength: 1` with `inCombatWith` once for each clan, plus `cannotBlockClans` and `cannotRushClans`. It is the hand-play reader's `clanFoes`, written as a spec. |
+| Adana de Sforza (G4) | `flatCrypt`, `bleed: 2` and a bearer `playCostMod` of −1 blood on `combat` cards. |
+| Jann Berger (G4) | `flatCrypt`, `bleed: 1` and Uta Kovacs's bearer `playCostMod` with `requiresDiscipline: ["pot"]`. |
+
+The opening admits the 12 vampires listed in §0.2, and the 4 built ones.
+No other legacy Brujah is admitted. `tests/cards/brujah-data-wave.test.ts`
+asserts that set exactly. It also checks each effect against a vampire
+with no ability, and the negative space: a non-combat card still costs
+Adana its full price, a Celerity card still costs Jann its full price, and
+Reginald still blocks and rushes a Ventrue. All four vampires are in the
+fuzz crypt decks (`w51`–`w54`).
+
+**Engine defects found:** none. One test lied about its fixture. In
+`tests/cards/hand-play-vampires.test.ts`, the test that checks "read from
+the registry, never from a def" picks the first crypt entry and gives the
+fake def capacity 11. Adana is now that first entry, and her real
+capacity is 11, so the check couldn't tell the two apart. The fake now
+always takes a capacity the real card doesn't have.

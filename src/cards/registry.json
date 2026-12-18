@@ -1,5 +1,5 @@
 {
- "fetchedAt": "2026-12-18T19:05:51.656Z",
+ "fetchedAt": "2026-12-18T19:41:04.270Z",
  "pool": [
   "Fifth Edition",
   "Fifth Edition (Anarch)",
@@ -24556,6 +24556,32 @@
    },
    "supported": true
   },
+  "200011": {
+   "card": {
+    "kind": "crypt",
+    "id": 200011,
+    "name": "Adana de Sforza (G4)",
+    "clan": "Brujah",
+    "capacity": 11,
+    "group": 4,
+    "disciplines": {
+     "Aus": "basic",
+     "Cel": "superior",
+     "Obf": "superior",
+     "Pot": "superior",
+     "Pre": "superior",
+     "Pro": "superior"
+    },
+    "cardText": "Camarilla Brujah Inner Circle: Combat cards cost Adana 1 fewer blood. +2 bleed.",
+    "advanced": false,
+    "image": "https://static.krcg.org/card/adanadesforzag4.jpg",
+    "sets": [
+     "Keepers of Tradition Reprint",
+     "Keepers of Tradition"
+    ]
+   },
+   "supported": true
+  },
   "200025": {
    "card": {
     "kind": "crypt",
@@ -24652,6 +24678,29 @@
     ]
    },
    "supported": true
+  },
+  "200056": {
+   "card": {
+    "kind": "crypt",
+    "id": 200056,
+    "name": "Allison Maller (G3)",
+    "clan": "Brujah",
+    "capacity": 4,
+    "group": 3,
+    "disciplines": {
+     "Cel": "basic",
+     "Pot": "basic",
+     "Pre": "basic"
+    },
+    "cardText": "Camarilla.",
+    "advanced": false,
+    "image": "https://static.krcg.org/card/allisonmallerg3.jpg",
+    "sets": [
+     "Camarilla Edition",
+     "Blood Shadowed Court"
+    ]
+   },
+   "supported": false
   },
   "200067": {
    "card": {
@@ -24864,6 +24913,27 @@
     ]
    },
    "supported": true
+  },
+  "200139": {
+   "card": {
+    "kind": "crypt",
+    "id": 200139,
+    "name": "Arnold Simpson (G3)",
+    "clan": "Brujah",
+    "capacity": 2,
+    "group": 3,
+    "disciplines": {
+     "Pot": "basic"
+    },
+    "cardText": "Camarilla.",
+    "advanced": false,
+    "image": "https://static.krcg.org/card/arnoldsimpsong3.jpg",
+    "sets": [
+     "Camarilla Edition",
+     "Blood Shadowed Court"
+    ]
+   },
+   "supported": false
   },
   "200143": {
    "card": {
@@ -25126,6 +25196,29 @@
    },
    "supported": false
   },
+  "200216": {
+   "card": {
+    "kind": "crypt",
+    "id": 200216,
+    "name": "Brachah (G2)",
+    "clan": "Brujah",
+    "capacity": 5,
+    "group": 2,
+    "disciplines": {
+     "For": "basic",
+     "Cel": "superior",
+     "Pre": "superior"
+    },
+    "cardText": "Camarilla.",
+    "advanced": false,
+    "image": "https://static.krcg.org/card/brachahg2.jpg",
+    "sets": [
+     "Ancient Hearts",
+     "Camarilla Edition"
+    ]
+   },
+   "supported": false
+  },
   "200220": {
    "card": {
     "kind": "crypt",
@@ -25264,6 +25357,26 @@
      "Sabbat",
      "Sabbat War",
      "Print on Demand"
+    ]
+   },
+   "supported": false
+  },
+  "200283": {
+   "card": {
+    "kind": "crypt",
+    "id": 200283,
+    "name": "Clifton Derrik (G4)",
+    "clan": "Brujah",
+    "capacity": 2,
+    "group": 4,
+    "disciplines": {
+     "Cel": "basic"
+    },
+    "cardText": "Camarilla.",
+    "advanced": false,
+    "image": "https://static.krcg.org/card/cliftonderrikg4.jpg",
+    "sets": [
+     "Twilight Rebellion"
     ]
    },
    "supported": false
@@ -25704,6 +25817,28 @@
    },
    "supported": true
   },
+  "200494": {
+   "card": {
+    "kind": "crypt",
+    "id": 200494,
+    "name": "Garret (G4)",
+    "clan": "Brujah",
+    "capacity": 3,
+    "group": 4,
+    "disciplines": {
+     "Pot": "basic",
+     "Pre": "basic"
+    },
+    "cardText": "Camarilla.",
+    "advanced": false,
+    "image": "https://static.krcg.org/card/garretg4.jpg",
+    "sets": [
+     "Keepers of Tradition Reprint",
+     "Keepers of Tradition"
+    ]
+   },
+   "supported": false
+  },
   "200498": {
    "card": {
     "kind": "crypt",
@@ -25851,6 +25986,32 @@
     "sets": [
      "Keepers of Tradition Reprint",
      "Keepers of Tradition"
+    ]
+   },
+   "supported": true
+  },
+  "200554": {
+   "card": {
+    "kind": "crypt",
+    "id": 200554,
+    "name": "Gwendolyn (G2)",
+    "clan": "Brujah",
+    "capacity": 11,
+    "group": 2,
+    "disciplines": {
+     "Aus": "basic",
+     "Tha": "basic",
+     "Cel": "superior",
+     "For": "superior",
+     "Pot": "superior",
+     "Pre": "superior"
+    },
+    "cardText": "Camarilla Brujah Inner Circle: +2 bleed.",
+    "advanced": false,
+    "image": "https://static.krcg.org/card/gwendolyng2.jpg",
+    "sets": [
+     "Dark Sovereigns",
+     "Camarilla Edition"
     ]
    },
    "supported": true
@@ -26073,6 +26234,29 @@
    },
    "supported": true
   },
+  "200596": {
+   "card": {
+    "kind": "crypt",
+    "id": 200596,
+    "name": "Hezekiah Rutledge (G4)",
+    "clan": "Brujah",
+    "capacity": 5,
+    "group": 4,
+    "disciplines": {
+     "Ani": "basic",
+     "Cel": "basic",
+     "Pot": "basic",
+     "Pre": "superior"
+    },
+    "cardText": "Camarilla.",
+    "advanced": false,
+    "image": "https://static.krcg.org/card/hezekiahrutledgeg4.jpg",
+    "sets": [
+     "Gehenna"
+    ]
+   },
+   "supported": false
+  },
   "200610": {
    "card": {
     "kind": "crypt",
@@ -26253,6 +26437,31 @@
    },
    "supported": false
   },
+  "200675": {
+   "card": {
+    "kind": "crypt",
+    "id": 200675,
+    "name": "Jann Berger (G4)",
+    "clan": "Brujah",
+    "capacity": 10,
+    "group": 4,
+    "disciplines": {
+     "Dem": "basic",
+     "For": "basic",
+     "Cel": "superior",
+     "Pot": "superior",
+     "Pre": "superior"
+    },
+    "cardText": "Camarilla Prince of Monaco: Cards requiring Potence [pot] cost Jann 1 fewer blood. +1 bleed.",
+    "advanced": false,
+    "image": "https://static.krcg.org/card/jannbergerg4.jpg",
+    "sets": [
+     "Keepers of Tradition Reprint",
+     "Keepers of Tradition"
+    ]
+   },
+   "supported": true
+  },
   "200692": {
    "card": {
     "kind": "crypt",
@@ -26272,6 +26481,32 @@
     "image": "https://static.krcg.org/card/jeremiahnobleg3.jpg",
     "sets": [
      "Anarchs"
+    ]
+   },
+   "supported": false
+  },
+  "200693": {
+   "card": {
+    "kind": "crypt",
+    "id": 200693,
+    "name": "Jeremy MacNeil (G3)",
+    "clan": "Brujah",
+    "capacity": 7,
+    "group": 3,
+    "disciplines": {
+     "Cel": "basic",
+     "Chi": "basic",
+     "Aus": "superior",
+     "Pot": "superior",
+     "Pre": "superior"
+    },
+    "cardText": "Camarilla.",
+    "advanced": false,
+    "image": "https://static.krcg.org/card/jeremymacneilg3.jpg",
+    "sets": [
+     "Camarilla Edition",
+     "Anarchs",
+     "Blood Shadowed Court"
     ]
    },
    "supported": false
@@ -26846,6 +27081,28 @@
    },
    "supported": false
   },
+  "200967": {
+   "card": {
+    "kind": "crypt",
+    "id": 200967,
+    "name": "Mazz (G3)",
+    "clan": "Brujah",
+    "capacity": 3,
+    "group": 3,
+    "disciplines": {
+     "Cel": "basic",
+     "Pre": "basic"
+    },
+    "cardText": "Camarilla.",
+    "advanced": false,
+    "image": "https://static.krcg.org/card/mazzg3.jpg",
+    "sets": [
+     "Camarilla Edition",
+     "Blood Shadowed Court"
+    ]
+   },
+   "supported": false
+  },
   "201003": {
    "card": {
     "kind": "crypt",
@@ -27149,6 +27406,31 @@
    },
    "supported": true
   },
+  "201135": {
+   "card": {
+    "kind": "crypt",
+    "id": 201135,
+    "name": "Pug Jackson (G3)",
+    "clan": "Brujah",
+    "capacity": 6,
+    "group": 3,
+    "disciplines": {
+     "For": "basic",
+     "Pre": "basic",
+     "Cel": "superior",
+     "Pot": "superior"
+    },
+    "cardText": "Camarilla primogen.",
+    "advanced": false,
+    "image": "https://static.krcg.org/card/pugjacksong3.jpg",
+    "sets": [
+     "Camarilla Edition",
+     "Anarchs",
+     "Blood Shadowed Court"
+    ]
+   },
+   "supported": false
+  },
   "201146": {
    "card": {
     "kind": "crypt",
@@ -27192,6 +27474,49 @@
     "cardText": "Camarilla Toreador Inner Circle: Any vampire contesting Rafael's title must yield during their unlock phase. +2 bleed.",
     "advanced": false,
     "image": "https://static.krcg.org/card/rafaeldecorazong4.jpg",
+    "sets": [
+     "Keepers of Tradition Reprint",
+     "Keepers of Tradition"
+    ]
+   },
+   "supported": true
+  },
+  "201169": {
+   "card": {
+    "kind": "crypt",
+    "id": 201169,
+    "name": "Raziya Samater (G2)",
+    "clan": "Brujah",
+    "capacity": 3,
+    "group": 2,
+    "disciplines": {
+     "Ani": "basic",
+     "Pot": "basic"
+    },
+    "cardText": "Camarilla.",
+    "advanced": false,
+    "image": "https://static.krcg.org/card/raziyasamaterg2.jpg",
+    "sets": [
+     "Ancient Hearts",
+     "Camarilla Edition"
+    ]
+   },
+   "supported": false
+  },
+  "201176": {
+   "card": {
+    "kind": "crypt",
+    "id": 201176,
+    "name": "Reginald Moore (G4)",
+    "clan": "Brujah",
+    "capacity": 4,
+    "group": 4,
+    "disciplines": {
+     "Pre": "superior"
+    },
+    "cardText": "Camarilla primogen: Reginald gets +1 strength in combat with a Tremere or Tremere antitribu. He cannot block vampires of those clans or take actions to enter combat with them.",
+    "advanced": false,
+    "image": "https://static.krcg.org/card/reginaldmooreg4.jpg",
     "sets": [
      "Keepers of Tradition Reprint",
      "Keepers of Tradition"
@@ -27592,6 +27917,32 @@
    },
    "supported": false
   },
+  "201317": {
+   "card": {
+    "kind": "crypt",
+    "id": 201317,
+    "name": "Steve Booth (G3)",
+    "clan": "Brujah",
+    "capacity": 5,
+    "group": 3,
+    "disciplines": {
+     "Pot": "basic",
+     "Pre": "basic",
+     "Pro": "basic",
+     "Cel": "superior"
+    },
+    "cardText": "Camarilla.",
+    "advanced": false,
+    "image": "https://static.krcg.org/card/steveboothg3.jpg",
+    "sets": [
+     "Camarilla Edition",
+     "Anarchs",
+     "Kindred Most Wanted",
+     "Blood Shadowed Court"
+    ]
+   },
+   "supported": false
+  },
   "201346": {
    "card": {
     "kind": "crypt",
@@ -27612,6 +27963,29 @@
      "Keepers of Tradition Reprint",
      "Keepers of Tradition",
      "Heirs to the Blood"
+    ]
+   },
+   "supported": false
+  },
+  "201350": {
+   "card": {
+    "kind": "crypt",
+    "id": 201350,
+    "name": "Tayshawn Kearns (G3)",
+    "clan": "Brujah",
+    "capacity": 4,
+    "group": 3,
+    "disciplines": {
+     "Cel": "basic",
+     "Obf": "basic",
+     "Pot": "basic"
+    },
+    "cardText": "Camarilla.",
+    "advanced": false,
+    "image": "https://static.krcg.org/card/tayshawnkearnsg3.jpg",
+    "sets": [
+     "Camarilla Edition",
+     "Blood Shadowed Court"
     ]
    },
    "supported": false

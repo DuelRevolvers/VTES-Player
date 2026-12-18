@@ -246,17 +246,23 @@ describe("dealing a hand vampire", () => {
 
   it("a vampire whose id is in the registry is read from the registry, never from a def", () => {
     const built = Object.values(reg.entries).find((e) => e.card.kind === "crypt")!.card;
+    // The def's capacity must differ from the real card's, or the capacity
+    // check can't tell them apart (the first crypt entry became Adana de
+    // Sforza, capacity 11, in Bundle D wave D1).
+    const realCapacity = built.kind === "crypt" ? built.capacity : 0;
+    const fakeCapacity = realCapacity === 11 ? 3 : 11;
     const deck: DeckList = {
       kind: "deck",
       seat: "Alice",
       crypt: Array.from({ length: 12 }, () => ({ id: built.id })),
       library: [],
-      handVampires: [vdef("Impostor", { id: built.id, capacity: 11 })],
+      handVampires: [vdef("Impostor", { id: built.id, capacity: fakeCapacity })],
     };
     const state = buildGame({ decks: [deck], seed: 1, maxTurns: null, handPlay: true });
     const dealt = state.seats[0]!.crypt[0] ?? state.seats[0]!.uncontrolled[0]!.card;
     expect(dealt.name).toBe(built.name);
-    expect(dealt.capacity).not.toBe(11);
+    expect(dealt.capacity).toBe(realCapacity);
+    expect(dealt.capacity).not.toBe(fakeCapacity);
   });
 });
 

@@ -1916,6 +1916,12 @@ function fourSeatGame(seed: number): GameState {
             // once each combat. Printed clan, so Escaped Mental Patient
             // (Malkavian antitribu) can be recruited.
             ["w50", "White Lily (G4)", { cel: "basic" as const, dom: "basic" as const, for: "basic" as const, dem: "superior" as const, obf: "superior" as const }],
+            // Bundle D, wave D1: +2 bleed; Tremere bars and strength; a
+            // combat-card cut; a Potence cut. Printed clan, sect and title.
+            ["w51", "Gwendolyn (G2)", { aus: "basic" as const, tha: "basic" as const, cel: "superior" as const, for: "superior" as const, pot: "superior" as const, pre: "superior" as const }],
+            ["w52", "Reginald Moore (G4)", { pre: "superior" as const }],
+            ["w53", "Adana de Sforza (G4)", { aus: "basic" as const, cel: "superior" as const, obf: "superior" as const, pot: "superior" as const, pre: "superior" as const, pro: "superior" as const }],
+            ["w54", "Jann Berger (G4)", { dem: "basic" as const, for: "basic" as const, cel: "superior" as const, pot: "superior" as const, pre: "superior" as const }],
           ] as const
         ).map(([suffix, crypt, disciplines]) => {
           const brujahAntitribu = WAVE_134_CRYPT.has(crypt);
@@ -1964,6 +1970,15 @@ function fourSeatGame(seed: number): GameState {
             ...(crypt === "Imogen (G2)" ? { title: "archbishop" as const } : {}),
             ...(crypt === "White Lily (G4)" ? { clan: "Malkavian antitribu" as const } : {}),
             ...(crypt === "Bela (G5)" ? { clan: "Malkavian" as const, sect: "independent" as const } : {}),
+            ...(crypt === "Gwendolyn (G2)" || crypt === "Adana de Sforza (G4)"
+              ? { clan: "Brujah" as const, sect: "camarilla" as const, title: "innerCircle" as const }
+              : {}),
+            ...(crypt === "Reginald Moore (G4)"
+              ? { clan: "Brujah" as const, sect: "camarilla" as const, title: "primogen" as const }
+              : {}),
+            ...(crypt === "Jann Berger (G4)"
+              ? { clan: "Brujah" as const, sect: "camarilla" as const, title: "prince" as const, titleCity: "Monaco" }
+              : {}),
             ...(crypt === "Tryphosa (G4)"
               ? { clan: "Malkavian" as const, sect: "camarilla" as const, title: "prince" as const, titleCity: "Rome" }
               : {}),
