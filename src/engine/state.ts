@@ -305,6 +305,12 @@ export interface MinionState {
    *  fire when the vampire actually arrives. `rushBy` is the combat's
    *  `CombatFrame.rushBy`, kept for the hooks that fire if it is KEPT OUT
    *  (Bravo: "if he or she is still ready"). docs/boons-design.md §4 */
+  /** Anathema's trigger has fired: this vampire's blood was reduced to 0
+   *  in combat while it carried `burnWhenEmptiedInCombat`. The seat that
+   *  controlled the opposing minion then, who gains the pool. Set in
+   *  `emit`, consumed by the `settle` sweep once the effect that emptied it
+   *  has finished. docs/brujah-camarilla-design.md §9 */
+  emptiedInCombatFor?: SeatId;
   torporPending?: {
     other: MinionId | null;
     /** The seat that controlled `other` when the vampire went — Bounty
@@ -1577,6 +1583,21 @@ export interface PermanentStatics {
   rangedDamageBonus?: number;
   /** "Blood hunts cannot be called on the attached vampire" (Archon). */
   noBloodHunt?: boolean;
+  /** "If you control a ready prince or justicar, blood hunts cannot be
+   *  called on Theo" (Theo Bell, G2) — Archon's bar while the bearer's
+   *  controller controls a ready vampire with one of these titles, Theo
+   *  himself included. Read when the hunt would be pushed.
+   *  docs/brujah-camarilla-design.md §9 */
+  noBloodHuntWhileControllerHasReadyTitle?: VampireTitle[];
+  /** "If the attached vampire's blood is reduced to 0 in combat, the
+   *  attached vampire is burned and the Methuselah controlling the
+   *  opposing minion gains pool equal to the attached vampire's capacity"
+   *  (Anathema). "Regardless of the source of the loss", but there must be
+   *  an actual loss [RTR 19980623]; a vampire already burned by damage
+   *  resolution pays nothing [LSJ 20021120]; several pay once
+   *  [LSJ 20021117]. Marked in `emit`, paid by the `settle` sweep
+   *  `burnEmptiedInCombat`. docs/brujah-camarilla-design.md §9 */
+  burnWhenEmptiedInCombat?: boolean;
   /** "If this vampire successfully diablerizes another vampire, burn this
    *  card at the end of the action" (Trophy: Diablerie). Read off the
    *  action's `diablerists` as the action ends. */

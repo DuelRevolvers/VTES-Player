@@ -758,8 +758,10 @@ export class VtesEngine implements EngineOps {
     // read here because every `TitleGranted` passes through this point.
     const titleBefore =
       ev.type === "TitleGranted" ? (findMinion(this.state, ev.minion)?.title ?? null) : null;
+    const anathemaWatch = this.combatantsToWatchForEmptying();
     this.state.eventLog.push(ev);
     this.applyToEntities(ev);
+    this.markEmptiedInCombat(anathemaWatch);
     this.applyToFrames(ev);
     if (sizesBefore) this.reconcileHandSizes(sizesBefore);
     if (ev.type === "TitleGranted") this.fireTitleGained(ev, titleBefore);
@@ -768,6 +770,55 @@ export class VtesEngine implements EngineOps {
     // passes through, so no future emit site can forget it.
     this.checkWithdrawal(ev);
     this.burnBarredCards(ev);
+  }
+
+  /** Anathema: the combatants that carry `burnWhenEmptiedInCombat` and
+   *  still have blood, with the seat across from each. Read before an event
+   *  is applied, so "reduced to 0" is an actual loss [RTR 19980623] from
+   *  ANY source — damage, a cost paid, a steal. docs/brujah-camarilla-design.md §9 */
+  private combatantsToWatchForEmptying(): Array<{ minion: MinionId; across: SeatId }> {
+    const out: Array<{ minion: MinionId; across: SeatId }> = [];
+    for (const f of this.state.frames) {
+      if (f.kind !== "combat") continue;
+      for (const [mine, theirs, theirSeat] of [
+        [f.acting, f.opposing, f.opposingSeat],
+        [f.opposing, f.acting, f.actingSeat],
+      ] as const) {
+        const m = findMinion(this.state, mine);
+        if (!m || m.kind !== "vampire" || m.blood <= 0 || m.emptiedInCombatFor !== undefined) continue;
+        if (!m.attached.some((p) => p.statics.burnWhenEmptiedInCombat)) continue;
+        out.push({ minion: mine, across: findMinion(this.state, theirs)?.controller ?? theirSeat });
+      }
+    }
+    return out;
+  }
+
+  private markEmptiedInCombat(watch: Array<{ minion: MinionId; across: SeatId }>): void {
+    for (const w of watch) {
+      const m = findMinion(this.state, w.minion);
+      if (m && m.blood === 0) m.emptiedInCombatFor = w.across;
+    }
+  }
+
+  /** Anathema pays out once the effect that emptied the vampire has
+   *  finished: a vampire burned during damage resolution is gone by then
+   *  and pays nothing [LSJ 20021120], and one in torpor is still burned.
+   *  The mark is on the vampire, so several Anathemas pay once
+   *  [LSJ 20021117]. docs/brujah-camarilla-design.md §9 */
+  private burnEmptiedInCombat(): boolean {
+    for (const seat of this.state.seats) {
+      for (const m of seat.minions) {
+        const across = m.emptiedInCombatFor;
+        if (across === undefined) continue;
+        delete m.emptiedInCombatFor;
+        if (!m.attached.some((p) => p.statics.burnWhenEmptiedInCombat)) return true;
+        const capacity = capacityOf(m);
+        this.burnMinion(m.id);
+        if (capacity > 0) this.emit({ type: "PoolGained", seat: across, amount: capacity });
+        return true;
+      }
+    }
+    return false;
   }
 
   /** A minion gained a title (Sela). Every card in play is asked, so a
@@ -1941,6 +1992,11 @@ export class VtesEngine implements EngineOps {
       // burned combatant ends before its next step.
       if (this.burnDepleted()) continue;
 
+      // "If the attached vampire's blood is reduced to 0 in combat, the
+      // attached vampire is burned" (Anathema) — after the effect that
+      // emptied it, and before the combat can step on.
+      if (this.burnEmptiedInCombat()) continue;
+
       // "A vampire cannot have more blood than their capacity; the excess
       // is always moved to the blood bank immediately" (p. 11). Capacity is
       // derived, so it can FALL — a Discipline master card granting +1
@@ -2887,6 +2943,17 @@ export class VtesEngine implements EngineOps {
     // ignored, so nobody is asked a question with no consequence.
     // docs/opposing-statics-design.md §2
     if (hunted.attached.some((p) => p.statics.noBloodHunt)) return;
+    // "If you control a ready prince or justicar, blood hunts cannot be
+    // called on Theo" (Theo Bell, G2) — read now, at the call.
+    const titles = hunted.attached.flatMap((p) => p.statics.noBloodHuntWhileControllerHasReadyTitle ?? []);
+    if (
+      titles.length > 0 &&
+      getSeat(this.state, hunted.controller).minions.some(
+        (m) => m.kind === "vampire" && isReady(m) && m.title !== null && titles.includes(m.title),
+      )
+    ) {
+      return;
+    }
     const seat = hunted.controller;
     const actionId = this.freshId("bloodhunt-");
     this.state.frames.push({

@@ -152,7 +152,6 @@ describe("the reader deals a political action that stays in play by its outside"
     ["Gangrel Justicar", /^a clause of the referendum itself .*"In this referendum, each Gangrel gets an extra vote\."/],
     ["Fanfare for Elysium", /^a political action with Discipline lines/],
     ["Giovanni Acceptance", /^sect changes are out of scope/],
-    ["Anathema", /^a replacement for going to torpor .*"blood is reduced to 0"/],
     // Since 0.12.92 (§12.7) its burn "during his or her unlock phase" is
     // reported first; the test below keeps the older reader covered.
     ["First Tradition: The Masquerade", /^its player is asked nothing in another Methuselah's unlock.*"Each Methuselah must burn 2 pool during his or her unlock phase"/],
@@ -160,6 +159,18 @@ describe("the reader deals a political action that stays in play by its outside"
   ])("NEGATIVE: %s is refused with its sentence", (name, why) => {
     const v = handCardDef(card(name));
     expect("refused" in v && v.refused).toMatch(why);
+  });
+
+  // Anathema was this row's card until Bundle D wave D4 built it
+  // (docs/brujah-camarilla-design.md §9), and it is the only card that
+  // prints the sentence. The reader's rule still guards a dealt card, so it
+  // is asked of Anathema's own text, given an unbuilt card's status.
+  it("NEGATIVE: \"blood is reduced to 0\" is refused with its sentence (Anathema's text, unbuilt)", () => {
+    const anathema = catalog.cards.find((x) => x.name === "Anathema");
+    if (!anathema) throw new Error("no Anathema in the catalogue");
+    const unbuilt = card("Hierophant").status;
+    const v = handCardDef({ ...anathema, status: unbuilt });
+    expect("refused" in v && v.refused).toMatch(/^a replacement for going to torpor .*"blood is reduced to 0"/);
   });
 
   it("NEGATIVE: a rule every Methuselah keeps is refused for that, with no phase clause to report first", () => {

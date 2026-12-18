@@ -6093,6 +6093,55 @@ export const cardSpecs: CardSpec[] = [
     ],
   },
   {
+    // "Requires a prince or justicar.
+    //  Choose a ready vampire. Successful referendum means this card is put
+    //  on the chosen vampire. If the attached vampire's blood is reduced to
+    //  0 in combat, the attached vampire is burned and the Methuselah
+    //  controlling the opposing minion gains pool equal to the attached
+    //  vampire's capacity."
+    //
+    // Archon's shape; the trigger is `burnWhenEmptiedInCombat`. Bundle D
+    // wave D4, docs/brujah-camarilla-design.md §9
+    krcgId: 100060,
+    name: "Anathema",
+    cardType: "politicalAction",
+    bloodCost: 0,
+    requiresTitle: ["prince", "justicar"],
+    permanent: {
+      where: "bearer",
+      statics: { burnWhenEmptiedInCombat: true },
+      tags: [],
+    },
+    usable: [],
+    modes: [
+      {
+        level: "basic",
+        discipline: null,
+        effects: [{ kind: "refAttachToChosen", who: { ready: true } }],
+      },
+    ],
+  },
+  {
+    // "Choose at least half of the Methuselahs in the game. Successful
+    //  referendum means each chosen Methuselah burns 1 pool and each of the
+    //  other Methuselahs gains 1 pool."
+    //
+    // Rounded up, of the standing seats (owner, 2026-12-18). Bundle D wave
+    // D4, docs/brujah-camarilla-design.md §9
+    krcgId: 100732,
+    name: "Finding the Path",
+    cardType: "politicalAction",
+    bloodCost: 0,
+    usable: [],
+    modes: [
+      {
+        level: "basic",
+        discipline: null,
+        effects: [{ kind: "refChooseSeatsBurn", base: 1, chooseAtLeastHalf: true, othersGain: 1 }],
+      },
+    ],
+  },
+  {
     // "Requires an Anarch.
     //  [cel] Ⓓ Steal 1 pool from another Methuselah.
     //  [pot] Ⓓ Enter combat with a minion.
@@ -23343,6 +23392,17 @@ export const cryptSpecs: CardSpec[] = [
   //  (before combat begins, if any)." On a successful block, not a toll to
   //  attempt [TOM 19951215-1] [RTR 19960530].
   flatCrypt(200364, "Dónal O'Connor (G2)", { blockerBurnsBlood: 1 }),
+  // Bundle D, wave D4 (docs/brujah-camarilla-design.md §9).
+  // "Camarilla: Theo may enter combat with any ready minion controlled by
+  //  another Methuselah as a Ⓓ action. If you control a ready prince or
+  //  justicar, blood hunts cannot be called on Theo." Uta Kovacs's rush
+  //  (rush targets are ready by default), and Archon's bar with a condition.
+  rushCrypt(
+    201362,
+    "Theo Bell (G2)",
+    { targets: "minion", othersOnly: true },
+    { noBloodHuntWhileControllerHasReadyTitle: ["prince", "justicar"] },
+  ),
 ];
 
 /** A crypt card whose whole ability is unconditional statics. */

@@ -1,7 +1,7 @@
 # Bundle D — Brujah (Camarilla)
 
 Status: **APPROVED** (owner, 2026-12-18; §5.1). D1 is built (0.13.33,
-§6), D2 (0.13.34, §7) and D3 (0.13.35, §8). D4 is next.
+§6), D2 (0.13.34, §7), D3 (0.13.35, §8) and D4 (0.13.36, §9). D5 is next.
 
 ## 0. The decks and what is left
 
@@ -395,3 +395,107 @@ None.
 
 Speed of Thought is in the fuzz library, and Volker and Dónal are in the
 fuzz crypt decks (`w58`, `w59`).
+
+## 9. Wave D4: built (0.13.36)
+
+The cards' text:
+
+- **Anathema:** "Requires a prince or justicar. Choose a ready vampire.
+  Successful referendum means this card is put on the chosen vampire. If
+  the attached vampire's blood is reduced to 0 in combat, the attached
+  vampire is burned and the Methuselah controlling the opposing minion
+  gains pool equal to the attached vampire's capacity."
+- **Finding the Path:** "Choose at least half of the Methuselahs in the
+  game. Successful referendum means each chosen Methuselah burns 1 pool
+  and each of the other Methuselahs gains 1 pool."
+- **Theo Bell (G2):** "Camarilla: Theo may enter combat with any ready
+  minion controlled by another Methuselah as a Ⓓ action. If you control a
+  ready prince or justicar, blood hunts cannot be called on Theo."
+
+Anathema's rulings:
+
+- It burns the vampire "regardless of the source of the loss", but there
+  must be an actual loss: entering combat with 0 blood doesn't trigger it
+  [RTR 19980623].
+- Diablerie doesn't trigger it [LSJ 20021122-2] [ANK 20211112].
+- It doesn't trigger if the vampire is burned by aggravated damage during
+  damage resolution [LSJ 20021120], or by combat effects after combat ends
+  [LSJ 19980225].
+- Several Anathemas pay once [LSJ 20021117].
+- The card is controlled by the controller of the minion it's on
+  [PIB 20121028].
+
+KRCG has no rulings for Finding the Path or Theo Bell (G2).
+
+### 9.1 What each card uses
+
+| Card | Spec |
+| --- | --- |
+| Anathema | Archon's shape: `requiresTitle: ["prince", "justicar"]` and `refAttachToChosen` on a ready vampire. The trigger is the new static `burnWhenEmptiedInCombat`. |
+| Finding the Path | `refChooseSeatsBurn` with two new fields. `chooseAtLeastHalf` keeps only the term sets of at least half the standing seats, rounded up (§5.1 question 3). `othersGain: 1` pays every standing seat that wasn't chosen, re-read at resolution. The terms also name `others`, so the bots' seat map shows the gainers. |
+| Theo Bell (G2) | `rushCrypt` with `othersOnly`. Rush targets are ready by default. The new static `noBloodHuntWhileControllerHasReadyTitle: ["prince", "justicar"]` is read in `pushBloodHunt`, which every blood hunt goes through. Theo himself counts if he holds the title. |
+
+### 9.2 Anathema's trigger, and the reading it builds
+
+The engine has three new pieces for the trigger:
+
+1. **Detection, in `emit`.** Before each event, the engine notes the
+   combatants of every live combat that carry the static and still have
+   blood. After the event, any of them at 0 blood is marked
+   `emptiedInCombatFor`, with the seat that controls the opposing minion.
+   Detection is at the one point every event passes through, so any source
+   of loss counts: damage, a cost paid, a steal. A vampire that starts at
+   0 blood is never watched.
+2. **Payment, in a `settle` sweep, `burnEmptiedInCombat`.** It runs once
+   the effect that emptied the vampire has finished, before the combat
+   steps on. It reads the capacity, burns the vampire, and pays that pool
+   to the marked seat.
+3. **The consequences of that timing:**
+   - A vampire burned by aggravated damage during damage resolution is
+     already gone, so it pays nothing [LSJ 20021120].
+   - Several Anathemas pay once, because the mark is on the vampire
+     [LSJ 20021117].
+   - Blood lost outside combat is never watched.
+
+**One reading to confirm:** a vampire emptied by damage that also sends it
+to torpor (blood 1, 3 damage) is still burned, and the opposing
+controller gains its capacity. The card's condition, "reduced to 0 in
+combat", has been met. The only ruling against a payout is for a vampire
+that damage resolution has already burned.
+
+### 9.3 Engine defects found
+
+None. One hand-play test used Anathema as its example of an unbuilt card
+that the hand-play reader refuses for "blood is reduced to 0".
+Anathema is the only card that prints that sentence. The test now asks
+the same question of Anathema's own text, given an unbuilt card's status,
+so the reader's rule stays covered.
+
+### 9.4 Tests
+
+`tests/cards/brujah-politics-wave.test.ts` has 18 tests:
+
+- **Anathema, the referendum:** the terms are every ready vampire,
+  including the caller's own, and never one in torpor. A pass attaches the
+  card. A primogen can't call it, and a justicar can.
+- **Anathema, the trigger:**
+  - Damage to 0 blood burns the bearer, and the opposing controller gains
+    its capacity of 6.
+  - Torpor from the same damage still burns it.
+  - Two copies pay once.
+  - Entering combat at 0 blood, blood reduced but not to 0, and blood lost
+    outside combat do nothing.
+  - Without the card, the emptied vampire stays in play.
+- **Finding the Path:**
+  - With 3 seats, the terms are every set of 2 or 3, never 1.
+  - With 1 ousted, 1 seat is enough.
+  - The payout is −1 to each chosen seat and +1 to each other seat.
+  - Choosing everyone pays nobody.
+- **Theo Bell (G2):**
+  - He can rush only other seats' ready minions.
+  - No blood hunt while his controller has a ready prince or justicar.
+  - A primogen, or a prince in torpor, doesn't shield him.
+  - A plain vampire beside a prince is still hunted.
+
+Anathema and Finding the Path are in the fuzz library, and Theo is in the
+fuzz crypt decks (`w60`).

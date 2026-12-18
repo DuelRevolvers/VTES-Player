@@ -2150,6 +2150,13 @@ export type EffectPrimitive =
        *  every standing seat; `base` is then what the chosen seat pays on
        *  top, not instead. */
       everySeatBurns?: number;
+      /** "Choose AT LEAST HALF of the Methuselahs in the game" (Finding
+       *  the Path) — rounded up, and an ousted Methuselah isn't in the
+       *  game (owner, 2026-12-18). docs/brujah-camarilla-design.md §9 */
+      chooseAtLeastHalf?: true;
+      /** "…and each of the OTHER Methuselahs gains N pool" (Finding the
+       *  Path) — every standing seat not chosen, re-read at resolution. */
+      othersGain?: number;
     }
   /** "Choose up to N minions. Successful referendum means the chosen
    *  minions cannot play reaction cards, block or cast votes or ballots

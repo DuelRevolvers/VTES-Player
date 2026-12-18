@@ -1645,6 +1645,10 @@ function fourSeatGame(seed: number): GameState {
     "Dramatic Upheaval",
     // Bundle D, wave D3: a capped bleed only minions with Celerity may block.
     "Speed of Thought",
+    // Bundle D, wave D4: a card that burns its bearer when combat empties
+    // it, and a referendum on at least half of the table.
+    "Anathema",
+    "Finding the Path",
   ];
   const seats = ["A", "B", "C", "D"].map((id, i) => {
     const cards: CardInstance[] = [];
@@ -1932,6 +1936,9 @@ function fourSeatGame(seed: number): GameState {
             // Bundle D, wave D3: a block bar on primogen; blockers burn 1 blood.
             ["w58", "Volker, The Puppet Prince (G2)", { pot: "basic" as const, cel: "superior" as const }],
             ["w59", "Dónal O'Connor (G2)", { cel: "superior" as const, dom: "superior" as const, pot: "superior" as const }],
+            // Bundle D, wave D4: a rush on other Methuselahs' minions, and no
+            // blood hunt beside a ready prince or justicar.
+            ["w60", "Theo Bell (G2)", { cel: "basic" as const, dom: "basic" as const, pre: "basic" as const, pot: "superior" as const }],
           ] as const
         ).map(([suffix, crypt, disciplines]) => {
           const brujahAntitribu = WAVE_134_CRYPT.has(crypt);
@@ -2004,6 +2011,7 @@ function fourSeatGame(seed: number): GameState {
             ...(crypt === "Dónal O'Connor (G2)"
               ? { clan: "Brujah" as const, sect: "camarilla" as const, title: "prince" as const, titleCity: "Dublin" }
               : {}),
+            ...(crypt === "Theo Bell (G2)" ? { clan: "Brujah" as const, sect: "camarilla" as const } : {}),
             ...(crypt === "Tryphosa (G4)"
               ? { clan: "Malkavian" as const, sect: "camarilla" as const, title: "prince" as const, titleCity: "Rome" }
               : {}),

@@ -12052,7 +12052,10 @@ export function referendumSeatMap(primitive: EffectPrimitive | null): Referendum
       // control, so counting it would mean walking the board. The SIGN is
       // exact and the magnitude is a floor, which is the right way round:
       // a scorer that under-rates a burn still votes for it.
-      return { losers: { key: "seats", each: primitive.base } };
+      return {
+        losers: { key: "seats", each: primitive.base },
+        ...(primitive.othersGain !== undefined ? { gainers: { key: "others", each: primitive.othersGain } } : {}),
+      };
     case "refBurnSeatOrLocation":
       // "The chosen Methuselah burns 3 pool" (Cold War). The location
       // half names no seat and is left out rather than guessed at.
@@ -12563,12 +12566,22 @@ function compilePoliticalAction(spec: CardSpec): CardHandler {
       } else if (primitive.kind === "refChooseSeatsBurn") {
         // Non-empty subsets of standing Methuselahs, or exactly N of them
         // when the card says "choose A Methuselah".
+        // "At least half of the Methuselahs in the game" (Finding the Path):
+        // rounded up, of the standing seats (owner, 2026-12-18).
+        const atLeast = primitive.chooseAtLeastHalf ? Math.ceil(standing.length / 2) : 1;
         for (const chosen of seatSubsets(standing, primitive.chooseExactly)) {
+          if (chosen.length < atLeast) continue;
+          const others = standing.filter((s) => !chosen.includes(s));
           options.push({
             id: `terms:${chosen.join(",")}`,
             kind: "chooseTerms",
             label: `Choose: ${chosen.join(", ")}`,
-            params: { seats: chosen.join(",") },
+            params: {
+              seats: chosen.join(","),
+              // Named in the terms only so the seat map can say who gains;
+              // the payout re-reads who is standing.
+              ...(primitive.othersGain !== undefined ? { others: others.join(",") } : {}),
+            },
           });
         }
       } else if (primitive.kind === "refPutInPlayOnSeats" && !frame.fromCardInPlay) {
@@ -13308,6 +13321,14 @@ function compilePoliticalAction(spec: CardSpec): CardHandler {
               if (titled) amount += tb.extra;
             }
             ops.emit({ type: "PoolBurned", seat: seatId, amount });
+          }
+          // "…and each of the other Methuselahs gains 1 pool" (Finding the
+          // Path): every seat standing now that wasn't chosen.
+          if (primitive.othersGain !== undefined) {
+            const chosen = new Set(seats.split(","));
+            for (const s of standing) {
+              if (!chosen.has(s.id)) ops.emit({ type: "PoolGained", seat: s.id, amount: primitive.othersGain });
+            }
           }
           break;
         }

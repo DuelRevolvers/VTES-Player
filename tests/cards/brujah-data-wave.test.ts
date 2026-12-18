@@ -187,6 +187,7 @@ describe("the opening (§0.2)", () => {
     201379, // Tomaine, D2
     201458, // Volker, D3
     200364, // Dónal O'Connor, D3
+    201362, // Theo Bell (G2), D4
   ];
 
   it("admits exactly those 12, the four built and the later waves', and no other legacy Brujah", () => {
@@ -203,9 +204,9 @@ describe("the opening (§0.2)", () => {
     for (const id of BUILT) expect(entry(id)?.supported, String(id)).toBe(true);
   });
 
-  it("keeps out a vampire in an open group whose ability isn't built (Theo Bell, G2)", () => {
-    const theo = Object.values(reg.entries).find((e) => e.card.name === "Theo Bell (G2)");
-    expect(theo).toBeUndefined();
+  // Theo Bell (G2) was the example here until D4 built him.
+  it("keeps out a vampire in an open group whose ability isn't built (Jaroslav Pascek, G3)", () => {
+    expect(entry(200678)).toBeUndefined();
   });
 
   it("keeps out a vampire with no ability in a closed group (Don Cerro, G5)", () => {

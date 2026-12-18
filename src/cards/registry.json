@@ -1,5 +1,5 @@
 {
- "fetchedAt": "2026-12-18T20:20:57.399Z",
+ "fetchedAt": "2026-12-18T20:48:08.610Z",
  "pool": [
   "Fifth Edition",
   "Fifth Edition (Anarch)",
@@ -664,6 +664,30 @@
     "image": "https://static.krcg.org/card/anarchistuprising.jpg",
     "sets": [
      "New Blood"
+    ]
+   },
+   "supported": true
+  },
+  "100060": {
+   "card": {
+    "kind": "library",
+    "id": 100060,
+    "name": "Anathema",
+    "types": [
+     "Political Action"
+    ],
+    "clans": [],
+    "disciplines": [],
+    "poolCost": null,
+    "bloodCost": null,
+    "cardText": "Requires a prince or justicar.\nChoose a ready vampire. Successful referendum means this card is put on the chosen vampire. If the attached vampire's blood is reduced to 0 in combat, the attached vampire is burned and the Methuselah controlling the opposing minion gains pool equal to the attached vampire's capacity.",
+    "burnOption": false,
+    "image": "https://static.krcg.org/card/anathema.jpg",
+    "sets": [
+     "Dark Sovereigns",
+     "Camarilla Edition",
+     "Kindred Most Wanted",
+     "Thirtieth Anniversary"
     ]
    },
    "supported": true
@@ -7365,6 +7389,30 @@
     "sets": [
      "Final Nights",
      "Kindred Most Wanted"
+    ]
+   },
+   "supported": true
+  },
+  "100732": {
+   "card": {
+    "kind": "library",
+    "id": 100732,
+    "name": "Finding the Path",
+    "types": [
+     "Political Action"
+    ],
+    "clans": [],
+    "disciplines": [],
+    "poolCost": null,
+    "bloodCost": null,
+    "cardText": "Choose at least half of the Methuselahs in the game. Successful referendum means each chosen Methuselah burns 1 pool and each of the other Methuselahs gains 1 pool.",
+    "burnOption": false,
+    "image": "https://static.krcg.org/card/findingthepath.jpg",
+    "sets": [
+     "Gehenna",
+     "Kindred Most Wanted",
+     "Third Edition",
+     "Keepers of Tradition"
     ]
    },
    "supported": true
@@ -28107,6 +28155,30 @@
     ]
    },
    "supported": false
+  },
+  "201362": {
+   "card": {
+    "kind": "crypt",
+    "id": 201362,
+    "name": "Theo Bell (G2)",
+    "clan": "Brujah",
+    "capacity": 7,
+    "group": 2,
+    "disciplines": {
+     "Cel": "basic",
+     "Dom": "basic",
+     "Pre": "basic",
+     "Pot": "superior"
+    },
+    "cardText": "Camarilla: Theo may enter combat with any ready minion controlled by another Methuselah as a Ⓓ action. If you control a ready prince or justicar, blood hunts cannot be called on Theo.",
+    "advanced": false,
+    "image": "https://static.krcg.org/card/theobellg2.jpg",
+    "sets": [
+     "Final Nights",
+     "Camarilla Edition"
+    ]
+   },
+   "supported": true
   },
   "201366": {
    "card": {

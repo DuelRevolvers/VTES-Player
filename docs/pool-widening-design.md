@@ -1006,6 +1006,24 @@ than the 1,130 in the table above; the difference is 3 Conviction cards
 a slightly different discipline test. Re-derive it rather than trusting
 either number.
 
+### Bundle D wave D4 — referendums and blood hunts (2 library, 1 crypt), 2026-12-18, 0.13.36
+
+`docs/brujah-camarilla-design.md` §9. The wave built Anathema, Finding
+the Path and Theo Bell (G2). Library 1,048 → 1,050, crypt 384 → 385,
+total 1,432 → 1,435, supported 1,233 → 1,236, precons at 100% 50.
+
+- **New:** the static `burnWhenEmptiedInCombat`, marked in `emit`
+  (`emptiedInCombatFor`) and paid by the `settle` sweep
+  `burnEmptiedInCombat`; `refChooseSeatsBurn.chooseAtLeastHalf` and
+  `othersGain`; the static `noBloodHuntWhileControllerHasReadyTitle`, read
+  in `pushBloodHunt`.
+- **Engine defects found:** none. One hand-play reader test used
+  Anathema as its unbuilt example; it now checks Anathema's text with an
+  unbuilt status.
+- **A reading to confirm:** an Anathema'd vampire that the same damage
+  empties and sends to torpor is still burned, and its capacity is paid
+  (§9.2).
+
 ### Bundle D wave D3 — who may block, and what blocking costs (1 library, 2 crypt), 2026-12-18, 0.13.35
 
 `docs/brujah-camarilla-design.md` §8. The wave built Speed of Thought,
