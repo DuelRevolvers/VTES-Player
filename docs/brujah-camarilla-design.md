@@ -1,0 +1,248 @@
+# Bundle D — Brujah (Camarilla)
+
+Status: **FOR OWNER REVIEW** (2026-12-18, written at 0.13.32). No code yet.
+§5 holds the questions. Nothing here opens a clan until the owner answers
+§5 question 1.
+
+## 0. The decks and what is left
+
+Bundle D is two legacy precons (`docs/precon-bundles-plan.md` §2). Since
+that plan was written, other waves built 3 of its library cards, so **31
+distinct cards are left**: 18 vampires and 13 library cards. Five of the
+vampires print no ability and come in free with the clan opening (§0.2),
+so **26 cards need building**: 13 vampires and 13 library cards.
+
+| # | Deck | Set | Now | Copies left |
+| --- | --- | --- | ---: | ---: |
+| C | Brujah | Camarilla Edition | 76% | 21 |
+| K | Brujah | Keepers of Tradition | 75% | 22 |
+
+"Now" counts crypt and library copies together. **Both crypts are
+entirely legacy Brujah**: C uses groups 2–3 and K uses group 4. That is
+why every crypt copy is still missing.
+
+Re-derive with the scan in `precon-bundles-plan.md` §5, filtered to these
+two decks. Card text is from `data/vtes-raw.json`, and rulings are from
+`src/cards/rulings.json`.
+
+### 0.1 Why the bundle starts with the opening
+
+Unlike Bundle F, no library card here needs a vampire that only the
+opening admits. Brujah is already a pool clan through V5, so every
+Potence, Celerity and Presence card is live today. The opening comes
+first because **neither deck has a single vampire in the pool yet**, so
+neither deck can reach 100% without it. Building the vampires early
+lets each later wave test them in a real crypt.
+
+### 0.2 The clan opening
+
+One entry in `config/crypt-groups.json` (the 2026-11-08 "one clan at a
+time" ruling): **Brujah groups 2–4.** Deck C uses groups 2–3 and deck K
+uses group 4.
+
+The builder's `widenedCrypt` gate admits only **whole** vampires (text
+that is a single sentence with no colon, or a card flipped in
+`config/supported.json`). So the opening admits exactly the 12 that print
+no ability:
+
+- **In these decks (5):** Allison Maller (G3), Brachah (G2), Pug Jackson
+  (G3, primogen), Raziya Samater (G2), Garret (G4).
+- **Not in these decks (7):** Arnold Simpson (G3), Clifton Derrik (G4),
+  Hezekiah Rutledge (G4), Jeremy MacNeil (G3, base), Mazz (G3), Steve
+  Booth (G3), Tayshawn Kearns (G3).
+
+**Crypt goes up by 12.** Every discipline they carry is already in
+`DISCIPLINES`, and `"Brujah"` is already in `CLANS`, so this needs no
+vocabulary entry.
+
+The other 31 vampires in those groups print an ability (counting
+advanced versions separately). The gate keeps them out until a wave
+builds them. This bundle builds the 13 that are in the two decks (§1).
+The other 18, such as Count Germaine, Jaroslav Pascek, Juggler and Tyler,
+stay out (§4, §5 question 7).
+
+### 0.3 Inert checks (CLAUDE.md, "whole and still inert")
+
+Checked against the tree at 0.13.31:
+
+- **Vasilis:** "all Giovanni get +1 bleed when bleeding a Methuselah who
+  controls a ready Brujah." The pool now holds **6 Giovanni**, and Brujah
+  are pool vampires. Live. (Harold Zettler's F2a note said there were no
+  Giovanni then. That note is now stale.)
+- **Constanza Vinti** (ready Ventrue), **Reginald Moore** (Tremere and
+  Tremere antitribu), **Tomaine** (a ready Sabbat vampire) and **Volker**
+  (primogen): every clan, sect and title they read is in the pool. Live.
+- **Phased Motion Detector:** reads action modifiers that require
+  Chimerstry, Obfuscate or Obtenebration. Obfuscate modifiers are in the
+  pool. Live.
+- **Illegal Search and Seizure:** needs a weapon that costs more than 2
+  pool, inflicts aggravated damage, or inflicts more than 3 damage. The
+  pool has them (AK-47, Assault Rifle, Combat Shotgun, Flamethrower,
+  Submachine Gun, Talbot's Chainsaw and others). Live.
+- **Anathema:** requires a prince or justicar. The pool has both. Live.
+
+## 1. The cards by mechanic
+
+Decks are shown as `deck×copies`, using the letters in §0. The "Needs"
+column is the printed text in short. "Built?" is what a grep of the tree
+at 0.13.31 suggests. Each wave's own design section checks it against
+the code and quotes the full text and the rulings before it is built.
+
+### Wave D1 — the opening and the data vampires (4 vampires, plus the 12 free)
+
+A wave with no new engine code, if each "Built?" holds.
+
+| Card | Clan | Decks | Needs | Built? |
+| --- | --- | --- | --- | --- |
+| Gwendolyn (G2) | Brujah, Inner Circle | C×1 | +2 bleed. | Yes: flat statics, and the `innerCircle` title exists. |
+| Reginald Moore (G4) | Brujah, primogen | K×2 | +1 strength against Tremere and Tremere antitribu; can't block or rush them. | Yes: built for hand play (`hand-play-design.md` §12.10.4). |
+| Adana de Sforza (G4) | Brujah, Inner Circle | K×2 | Combat cards cost her 1 fewer blood. +2 bleed. | Likely: Eye of Hazimel, Morbidity and Terror Frenzy have the combat-card cost shape. |
+| Jann Berger (G4) | Brujah, prince | K×2 | Cards requiring Potence cost him 1 fewer blood. +1 bleed. | Likely: the Path cards have the "cards requiring X cost fewer" shape. |
+
+If Adana or Jann turns out to need new code, it moves to D2.
+
+### Wave D2 — "while a Methuselah controls a ready X" (3)
+
+One new condition serves all three: **a Methuselah controls a ready
+vampire of a given clan or sect.**
+
+| Card | Decks | Needs | Built? |
+| --- | --- | --- | --- |
+| Constanza Vinti (G2), prince | C×1 | +2 bleed when bleeding a Methuselah who controls a ready Ventrue. | Bleed bonus yes; the condition is new. |
+| Vasilis (G2) | C×1 | While ready, all Giovanni get +1 bleed when bleeding a Methuselah who controls a ready Brujah. | Harold Zettler's Giovanni aura, plus the new condition. |
+| Tomaine (G4), primogen | K×2 | While ready, and your prey controls a ready Sabbat vampire, your prey gets +1 hand size. | Aristotle's `handSizeEachSeatWhileReady` is close; "your prey" and the condition are new. |
+
+### Wave D3 — who may block, and what blocking costs (3)
+
+| Card | Decks | Needs | Built? |
+| --- | --- | --- | --- |
+| Speed of Thought | C×1 | [cel] Bleed. Ignore any bleed past 1. Minions without Celerity can't block. [CEL] Minions without superior Celerity can't block. | The cap is built (Quick Jab, Contingency Planning). A block gate by discipline is new. |
+| Volker (G2), prince | C×1 | Can't attempt to block primogen. | Reginald's block bar filters by clan; a filter by title is new. |
+| Dónal O'Connor (G2), prince | C×1 | Any vampire blocking him burns 1 blood, before combat begins, if any. | **New.** See below. |
+
+**Dónal is not Dominion's `blockToll`.** A toll is a cost to *attempt* a
+block, so a vampire with no blood can't pay it. The rulings say
+otherwise for Dónal: "An empty blocking vampire may still block" [TOM
+19951215-1], and the blood is burned "immediately upon successfully
+blocking … regardless of whether combat begins" [RTR 19960530]. So it is
+an effect of a successful block, not a cost. This is the lesson "READ
+THE RULINGS BEFORE CHOOSING THE TYPE" (`cancel-in-combat-design.md`).
+
+### Wave D4 — referendums and blood hunts (3)
+
+| Card | Decks | Needs | Built? |
+| --- | --- | --- | --- |
+| Anathema | C×1 | Requires a prince or justicar. Passing puts it on a chosen ready vampire. If that vampire's blood is reduced to 0 in combat, burn it, and the opposing minion's controller gains pool equal to its capacity. | The political attach is built; the trigger is new. |
+| Finding the Path | K×2 | Choose at least half of the Methuselahs. Passing means each chosen one burns 1 pool, and each other one gains 1. | A seat set chosen with a minimum size is new (§5 question 3). |
+| Theo Bell (G2) | C×1 | May enter combat with any ready minion controlled by another Methuselah as a Ⓓ action. If you control a ready prince or justicar, blood hunts can't be called on him. | The rush is built (`rushCrypt`, Theo Bell G6). `noBloodHunt` is built (Archon); its condition is new. |
+
+Anathema's rulings: the vampire burns when its blood reaches 0 "regardless
+of the source of the loss", but not for entering combat with 0 blood:
+"there must be an actual blood loss" [RTR 19980623].
+
+### Wave D5 — handling equipment (4)
+
+| Card | Decks | Needs | Built? |
+| --- | --- | --- | --- |
+| Herbert Westin (G4) | K×2 | You may draw 1 card after he performs a successful equip action, then discard down. | New hook. |
+| Nod | K×1 | Master: trifle. Going clockwise from you, each Methuselah may rearrange the equipment on their ready minions. | New. Ruling: choose a destination for each equipment, then move it all [ANK 20190717-1]. |
+| Phased Motion Detector | K×1 | When a vampire plays an action modifier requiring Chimerstry, Obfuscate or Obtenebration, the bearer gets +1 intercept, even if intercept is not needed yet. One per minion. | `evenIfNotNeeded` is built; the trigger is new. Ruling: once per action [ANK 20230116]. |
+| Illegal Search and Seizure | C×1 | Master. Burn a weapon that costs more than 2 pool, or that inflicts aggravated damage or more than 3 damage with a regular strike. Its bearer takes 1 unpreventable damage. | The weapon filter is new. A weapon's damage is what it would do "against a generic opponent" [RTR 19980623]. |
+
+### Wave D6 — uncontrolled regions and locations (3)
+
+| Card | Decks | Needs | Built? |
+| --- | --- | --- | --- |
+| Menele (G3) | C×1 | During your unlock phase, you may move 2 blood from him to a younger vampire in your uncontrolled region. +1 bleed. | Unlock-phase moves are built (the hunting grounds), and so is moving blood to an uncontrolled vampire (Wasserschloss Anif). The pairing may be new. |
+| Cairo International Airport | C×1 | Master: unique location. Any minion you control may burn 1 blood on an uncontrolled minion in your prey's uncontrolled region as a Ⓓ action. | New target zone. |
+| Rampage | C×1 | [pot] Ⓓ Burn any location. If you control it, this is a +1 stealth action. | Burning a location is built (Arson); the stealth condition is new. |
+
+### Wave D7 — armor and weapons (3), after Bundle C wave 138 is merged
+
+| Card | Decks | Needs | Built? |
+| --- | --- | --- | --- |
+| Flak Jacket | C×1 | The bearer may prevent 1 damage each combat. | Likely: the "prevent 1 damage each combat" sentence is built. |
+| Bundi | K×2 | Melee weapon. Strike: hand strike at +1 damage, which is both a hand strike and a melee weapon strike. The bearer may prevent 1 damage from each melee weapon strike against them. | New: a strike of two kinds at once, and prevention per strike. Rulings: it "inherits all of the properties of the base hand strike", and preventing with it doesn't force the bearer to strike with it. |
+| Wooden Stake | C×1 | Melee weapon. Strike: strength damage. If it inflicts more than 1 damage on an opposing vampire in one combat, that vampire goes to torpor, the Stake moves to them, and they don't unlock as normal while they stay in torpor. | **New kernel work.** Rulings: the no-unlock effect stays if the Stake is later burned or moved, and if the vampire can't have equipment, the Stake is burned but the effect still applies [LSJ 19980831]. |
+
+### Wave D8 — strikes and the combat loop (3), after Bundle C wave 138 is merged
+
+| Card | Decks | Needs | Built? |
+| --- | --- | --- | --- |
+| Akram (G2), primogen | C×1 | Once each turn, after combat, if he and the opposing minion are both still ready, he may burn 1 blood to begin another combat with that minion. | New. Ruling: a new combat drops any "after combat" effects except unlocks [LSJ 19980109] [RTR 20020501]. |
+| Stutter-Step | C×1 K×4 | [cel] Strike: dodge. [CEL] Strike: hand strike and dodge, at close range only; not as an additional strike, and no additional strikes this round. | Dodge is built; a strike of two kinds is new (shared with Bundi). Ruling: it can't be used if only hand strikes or only dodges are allowed [LSJ 20010919]. |
+| Infernal Pursuit | C×1 | [cel] Press. [CEL] For the rest of combat, each time you replace a card (this one included), draw 1 more and discard down to hand size. | Press is built; the draw rider is new. Rulings: the discard need not be a card just drawn [TOM 19950924]; if cancelled as played, only one card is drawn [LSJ 20021022]. |
+
+## 2. Order
+
+1. **D1** opens the clan and admits 16 vampires (12 free and 4 built).
+2. **D2, D3, D4, D5, D6** in that order, each with one or two small new
+   sentences.
+3. **D7 and D8** last. Both need new combat kernel work (a two-kind
+   strike, the Stake, a repeated combat), and both touch the same combat
+   code as Bundle C wave 138, which a separate session builds. They wait
+   until that wave is merged, as F9 waited for wave 137.
+
+Both decks reach 100% only when D8 is built, because Stutter-Step is in
+both.
+
+## 3. Engine work this bundle needs
+
+Expected, before each wave's own check of the tree:
+
+- **A "controls a ready X" condition** for bleed, aura and hand-size
+  statics (D2).
+- **A block gate by discipline level** (D3, Speed of Thought) and **a
+  block bar by title** (D3, Volker).
+- **An effect on a successful block** that burns the blocker's blood,
+  with no gate on the attempt (D3, Dónal).
+- **A trigger when an attached vampire's blood is reduced to 0 in
+  combat** (D4, Anathema).
+- **A chosen set of seats with a minimum size** (D4, Finding the Path).
+- **A condition on `noBloodHunt`** (D4, Theo Bell).
+- **A draw after a successful equip action** (D5, Herbert), **moving
+  equipment between your ready minions** (D5, Nod), **an intercept
+  trigger on discipline-requiring modifiers** (D5, Phased Motion
+  Detector), and **a weapon filter by cost and damage** (D5).
+- **A Ⓓ action that targets the prey's uncontrolled region** (D6, Cairo).
+- **A strike that is two kinds at once** (D7 Bundi and D8 Stutter-Step),
+  **prevention per melee weapon strike** (D7), and **the Stake's torpor,
+  transfer and no-unlock flag** (D7).
+- **A repeated combat after combat** (D8, Akram) and **a replacement-draw
+  rider for the rest of combat** (D8, Infernal Pursuit).
+
+## 4. What this bundle doesn't do
+
+- It builds no vampire outside the two decks. The other 18 ability
+  vampires in Brujah groups 2–4 stay out until a later wave builds them.
+- It opens no other clan.
+- It changes nothing in Bundle C's Sabbat War wave.
+
+## 5. Questions for the owner
+
+1. **May I open Brujah groups 2–4?** This admits the 12 vampires listed in
+   §0.2 right away, 5 of them in these decks. Everything else waits for
+   its wave.
+2. **Is the wave order in §2 right**, including D7 and D8 waiting for
+   Bundle C wave 138?
+3. **Finding the Path, "at least half of the Methuselahs in the game".**
+   My reading: with an odd count, round up, so 5 Methuselahs means at
+   least 3, because 2 is less than half. Ousted Methuselahs aren't "in the
+   game". Is that right?
+4. **Speed of Thought, "minions without Celerity cannot block".** My
+   reading: this bars allies and retainers too, since they have no
+   disciplines. At superior, a vampire with basic Celerity is barred as
+   well. Is that right?
+5. **Dónal O'Connor.** My reading, from the two rulings in D3: any vampire
+   may block him, even one with no blood. On a successful block, it burns
+   1 blood (or burns nothing if it has none), and combat goes ahead as
+   usual. Is that right?
+6. **Wooden Stake.** My reading: "more than 1 damage … in a given combat"
+   adds up the Stake's own damage over the whole combat, after
+   prevention, and counts only damage the Stake inflicts. Is that right?
+7. **The other 18 vampires** in Brujah groups 2–4 (Count Germaine,
+   Jaroslav Pascek, Juggler, Tyler and others). Leave them for a later
+   wave?
+8. **Playstyle.** When both decks reach 100%, which bot playstyle should
+   they get in `config/deck-playstyles.json`? I can propose one after D8,
+   as Bundle F did.

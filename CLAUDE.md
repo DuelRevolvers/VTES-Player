@@ -143,7 +143,9 @@ fresh session sees fewer, something regressed.
    §12), F10 (0.13.28, §13; Imogen's readings confirmed 2026-12-18) and
    F9 (0.13.29, §14) are built, and **F11 (0.13.31, §15.9) completes
    Bundle F**; every F9 and F11 reading is approved (owner, 2026-12-18).
-   **Next: Bundles D, then E**, each opened only on the owner's say-so.
+   **Bundle D (`docs/brujah-camarilla-design.md`) is opened** (owner,
+   2026-12-18); its design waits on owner review (§5), and nothing is
+   built or opened in config yet. Then Bundle E, on the owner's say-so.
 3. **PHASE 9 — PUBLISH.** Groundwork done (`docs/pages-design.md`).
    Deploying is the owner's act.
 4. **AI.** The 2026-09-18 set is resolved (items 0–9 built, playstyles
