@@ -137,9 +137,10 @@ fresh session sees fewer, something regressed.
    2026-12-13); F1 opened Malkavian antitribu 2–4 and Malkavian 4–5, and
    F2 is built (§6), merged with wave 137 at 0.13.18. F7 is built (F7a
    0.13.19, F7b Learjet 0.13.20, §7), F3 (0.13.21, §8), F4 (0.13.22, §9),
-   F5 (0.13.23, §10) and F6 (0.13.24, §11). **§8.2's two questions
-   (Archon and allies, the Ring's reading) and §10.2 (a Ring bearer may
-   play Coma) wait for the owner.** Next are F8 and F10, then F9. F11's
+   F5 (0.13.23, §10) and F6 (0.13.24, §11). Every built reading F2–F6
+   left open is confirmed (owner, 2026-12-18, §5.2), and Mind Tricks's
+   new rider may be built without a separate review. Next are F8 and
+   F10, then F9. F11's
    kernel work needs its own design section and owner review first.
 3. **PHASE 9 — PUBLISH.** Groundwork done (`docs/pages-design.md`).
    Deploying is the owner's act.

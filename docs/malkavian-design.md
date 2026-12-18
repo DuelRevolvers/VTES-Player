@@ -223,7 +223,8 @@ maneuver **or** press during the resulting combat": one credit, either
 kind, for the whole combat. The when-blocked rider path is there (it
 predates 137: Form of the Bat's `actorCombatRider`), but a single credit
 spendable as a maneuver or a press is still new, and F9's design section
-must add it.
+must add it. The owner approved building it without a separate review
+(§5.2).
 
 ### Wave F10 — the odd ones out (3)
 
@@ -341,6 +342,28 @@ Brenner (wave 136).
 4. **AI policy as recommended:** a seeded random pick for
    rock-paper-scissors, an expected-value pick for Game of Malkav.
 
+### 5.2 The owner's answers (2026-12-18)
+
+"All built readings approved, keep them as they are." Every reading
+waves F2 to F6 left open stands as built, and no code changes:
+
+1. **Martinelli's Ring** (§6.1, §8.3, §9.4, §10.2, §11.2): a bearer may
+   play a [dem] strike (Coma) and The Call; a bearer is barred from
+   Deny's press and from any non-strike combat mode; the reaction
+   tables in §8.3 and §9.4 stand.
+2. **Archon** (§8.2): an ally still can't attempt to block Archon's
+   bearer. Stiff Contempt and Dominion stay as built.
+3. **Learjet** (§7.2): combat cards in the acting minion's own combat
+   count, and Learjet is checked at the draw.
+4. **F4's derived-layer condition** (§9.2) is approved after the fact.
+5. **Secure Haven** (§11.3): `stealEquipment` and `burnPermanent` still
+   don't ask about the target card's bearer.
+
+**F9, Mind Tricks** (§1, Wave F9): "If you need to build something so
+Mind Tricks works the way it's supposed to, then do so." F9 builds the
+one-credit maneuver-or-press rider without a separate review step. Its
+design section is still written, as the record.
+
 ## 6. Wave F2 — bleed and stealth
 
 §1 said F2 splits if any card needs a new sentence. Four do, so it is
@@ -380,7 +403,7 @@ bar, so F2a's three were read against it:
   a bearer. This gate is new in `compileCombatCard`. A strike aims at
   the opposing minion, which the ruling doesn't settle; the first
   Dementation strike in the pool (Coma, F5) answers that half: a bearer
-  may play it (§10.2). **For the owner to confirm.**
+  may play it (§10.2). Confirmed by the owner (§5.2).
 
 ### 6.2 F2b — the four new sentences, built 0.13.17
 
@@ -472,7 +495,7 @@ that minion carried to the moment the card is drawn.
 The owner approved §7.2 as proposed on 2026-12-15 ("Yes, build
 Learjet"). Both questions above were built on the readings they state:
 combat cards in the acting minion's own combat count, and Learjet is
-checked at the draw. Neither was answered separately, so either can be
+checked at the draw. The owner confirmed both on 2026-12-18 (§5.2). Before that, either could be
 reversed if the owner rules otherwise.
 
 - **Who counts.** `by` is set in the main play path when the playing
@@ -547,9 +570,9 @@ changed, so no design review was needed first. Tests:
    pay (p. 22), and `tests/cards/opposing-statics.test.ts` pins that.
    Stiff Contempt's identical "Vampires must burn 1 blood to attempt to
    block", and now Dominion's, leave allies free to block. Should Archon
-   match them? Left as built until the owner rules.
+   match them? **Owner: keep as built** (§5.2).
 2. **Martinelli's Ring and the two reactions.** Built as §8.3 reads it.
-   Is that the reading you want?
+   **Owner: confirmed** (§5.2).
 
 ### 8.3 Martinelli's Ring
 
@@ -705,8 +728,8 @@ Dementation". Read against both [dem] cards:
 
 The first row answers the half of the question §6.1 left open: a strike
 is used on the opposing vampire, so it is the ruling's "a card that
-targets someone else" [LSJ 20080212], as Kindred Spirits is. **For the
-owner to confirm**, with §6.1's other half. The second row is the
+targets someone else" [LSJ 20080212], as Kindred Spirits is. Confirmed
+by the owner with §6.1's other half (§5.2). The second row is the
 card's own word ("be the target of"), as The Haunting already reads it.
 
 ### 10.3 Found while building
@@ -806,8 +829,8 @@ doesn't read them.
   Methuselahs' actions". It is now asked once, in the option loop, for
   every arm that names a minion. Arms that name a card in play
   (`stealEquipment`, `burnPermanent`) still don't ask about its bearer;
-  `stealRetainer` does, after Far Mastery. Whether the other two should
-  is a follow-up.
+  `stealRetainer` does, after Far Mastery. The owner kept the other two
+  as built (§5.2).
 - **Two fixture traps, recorded for the next wave:** `minionHasTag`
   reads only a vampire's own crypt entry, so a trait given by an
   attached card (Blooding, Trophy: Chosen) must be asked on every
