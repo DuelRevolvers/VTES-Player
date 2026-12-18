@@ -37,11 +37,11 @@
 | ---------------------------------------- | ----: | ----: | -------: | --------------: | --------: | --------: | ---: | ---: | ---: | ------: | -------: | -----: |
 | Jyhad (1994)                             |   437 |   262 |  **60%** |               0 |       60% |       116 |   47 |   17 |    0 |      54 |       57 |      0 |
 | Vampire: The Eternal Struggle (1995)     |   436 |   261 |  **60%** |               0 |       60% |       117 |   47 |   17 |    0 |      54 |       57 |      0 |
-| Dark Sovereigns (1995)                   |   173 |    57 |  **33%** |               0 |       33% |        58 |   44 |    5 |   18 |      11 |       38 |      0 |
+| Dark Sovereigns (1995)                   |   173 |    59 |  **34%** |               0 |       34% |        56 |   44 |    5 |   18 |      11 |       36 |      0 |
 | 1996 Promo (1996)                        |     2 |     0 |   **0%** |               0 |        0% |         1 |    0 |    0 |    0 |       1 |        1 |      0 |
 | Ancient Hearts (1996)                    |   179 |    58 |  **32%** |               2 |       34% |        50 |   35 |    9 |   23 |      14 |       38 |      0 |
-| Sabbat (1996)                            |   410 |   223 |  **54%** |              13 |       58% |        96 |   52 |   20 |   21 |      35 |       46 |      0 |
-| Sabbat War (2000)                        |   437 |   244 |  **56%** |               9 |       58% |        94 |   53 |   18 |   34 |      31 |       48 |      0 |
+| Sabbat (1996)                            |   410 |   224 |  **55%** |              13 |       58% |        96 |   52 |   19 |   21 |      35 |       46 |      0 |
+| Sabbat War (2000)                        |   437 |   245 |  **56%** |               9 |       58% |        94 |   53 |   17 |   34 |      31 |       48 |      0 |
 | Final Nights promo (2001)                |     3 |     0 |   **0%** |               0 |        0% |         2 |    0 |    0 |    0 |       0 |        3 |      0 |
 | Final Nights (2001)                      |   386 |   147 |  **38%** |               1 |       38% |       124 |   41 |   15 |   77 |      21 |       84 |      0 |
 | Bloodlines promo (2001)                  |     1 |     0 |   **0%** |               0 |        0% |         1 |    0 |    0 |    0 |       0 |        1 |      0 |
@@ -49,7 +49,7 @@
 | Winter 2002 Storyline promo (2002)       |     1 |     0 |   **0%** |               0 |        0% |         0 |    1 |    0 |    0 |       0 |        0 |      0 |
 | Camarilla Edition promo (2002)           |     1 |     0 |   **0%** |               0 |        0% |         1 |    0 |    0 |    0 |       0 |        1 |      0 |
 | Sabbat War promo (2002)                  |     1 |     0 |   **0%** |               0 |        0% |         1 |    0 |    0 |    0 |       0 |        1 |      0 |
-| Camarilla Edition (2002)                 |   547 |   311 |  **57%** |              10 |       59% |       133 |   58 |   25 |    3 |      36 |      104 |      0 |
+| Camarilla Edition (2002)                 |   547 |   314 |  **57%** |              10 |       59% |       131 |   58 |   24 |    3 |      36 |      102 |      0 |
 | Fall 2002 Storyline promo (2002)         |     1 |     1 | **100%** |               0 |      100% |         0 |    0 |    0 |    0 |       0 |        0 |      0 |
 | 2003 Tournament promo (2002)             |     1 |     1 | **100%** |               0 |      100% |         0 |    0 |    0 |    0 |       0 |        0 |      0 |
 | Anarchs promo (2003)                     |     1 |     0 |   **0%** |               0 |        0% |         1 |    0 |    0 |    0 |       0 |        1 |      0 |
@@ -145,22 +145,22 @@
 | ★ Sabbat V5 (2025)                       |   146 |   124 |  **85%** |              22 |      100% |         0 |    0 |    0 |    0 |       0 |        0 |      0 |
 | 2025 European GP Promo (2025)            |     1 |     1 | **100%** |               0 |      100% |         0 |    0 |    0 |    0 |       0 |        0 |      0 |
 | Print on Demand                          |   943 |   111 |  **12%** |              12 |       13% |       429 |  124 |    3 |  283 |      76 |      334 |      0 |
-| **All unique cards**                     |  4149 |  1230 |  **30%** |             199 |       34% |      1435 |  717 |  134 |  466 |     305 |     1078 |     20 |
+| **All unique cards**                     |  4149 |  1233 |  **30%** |             199 |       35% |      1433 |  717 |  133 |  466 |     305 |     1076 |     20 |
 
 ## Totals
 
 |                                                                            |    Cards |    % |
 | -------------------------------------------------------------------------- | -------: | ---: |
-| Built                                                                      |     1230 |  30% |
+| Built                                                                      |     1233 |  30% |
 | Whole, no build (V5 crypt)                                                 |      199 |   5% |
 | Planned T1 (library, no discipline)                                        |      717 |  17% |
-| Planned T2 (library, pool disciplines)                                     |      134 |   3% |
+| Planned T2 (library, pool disciplines)                                     |      133 |   3% |
 | Planned T3 (library, legacy discipline)                                    |      466 |  11% |
 | Planned §7 gate (legacy vampire, whole)                                    |      305 |   7% |
-| Planned §7 build (legacy vampire, ability)                                 |     1078 |  26% |
+| Planned §7 build (legacy vampire, ability)                                 |     1076 |  26% |
 | Imbued (out of scope)                                                      |       20 |   0% |
 | **Total**                                                                  | **4149** | 100% |
-| Hand play (not built, dealt at Any card tables; overlaps the planned rows) |     1435 |  35% |
+| Hand play (not built, dealt at Any card tables; overlaps the planned rows) |     1433 |  35% |
 
 Nothing is cut or blocked: every card not yet built is in one of the five
 planned buckets, except the Imbued. No date is attached to a bucket — waves land on the owner's
@@ -281,7 +281,7 @@ Two decks are left out on purpose, at the owner's word (2026-09-15):
 | Lasombra                        | Sabbat War            | 2000 |    12 |      77 |       **61%** |        18 | yes         | —                             |
 | Tzimisce                        | Sabbat War            | 2000 |    12 |      77 |       **62%** |        10 | yes         | —                             |
 | Ventrue antitribu               | Sabbat War            | 2000 |    12 |      77 |       **78%** |        13 | yes         | —                             |
-| Brujah                          | Camarilla Edition     | 2002 |    12 |      77 |       **84%** |         6 | yes         | —                             |
+| Brujah                          | Camarilla Edition     | 2002 |    12 |      77 |       **88%** |         4 | yes         | —                             |
 | Anarch Barons                   | Anarchs               | 2003 |    12 |      77 |       **74%** |        18 | yes         | —                             |
 | Anarch Gang                     | Anarchs               | 2003 |    12 |      77 |       **72%** |        16 | yes         | —                             |
 | Gangrel                         | Anarchs               | 2003 |    12 |      77 |       **81%** |        11 | yes         | —                             |

@@ -1006,6 +1006,18 @@ than the 1,130 in the table above; the difference is 3 Conviction cards
 a slightly different discipline test. Re-derive it rather than trusting
 either number.
 
+### Bundle D wave D3 — who may block, and what blocking costs (1 library, 2 crypt), 2026-12-18, 0.13.35
+
+`docs/brujah-camarilla-design.md` §8. The wave built Speed of Thought,
+Volker and Dónal O'Connor. Library 1,047 → 1,048, crypt 382 → 384, total
+1,429 → 1,432, supported 1,230 → 1,233, precons at 100% 50.
+
+- **New:** `actionBleed.poolCap`; the effect `blockersNeedDiscipline` and
+  `EngineOps.requireBlockDiscipline`, which writes
+  `blockRestrictions.requiredDiscipline`; the statics `cannotBlockTitles`
+  and `blockerBurnsBlood`. Every bar is read in `mayAttemptBlock`.
+- **Engine defects found:** none.
+
 ### Bundle D wave D2 — "a Methuselah who controls a ready X" (3 crypt), 2026-12-18, 0.13.34
 
 `docs/brujah-camarilla-design.md` §7. The wave built Constanza Vinti,

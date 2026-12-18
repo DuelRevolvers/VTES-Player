@@ -1151,6 +1151,12 @@ export interface PermanentStatics {
    *  penalty, not a price, so it never bars the block.
    *  docs/path-cards-design.md §3 */
   blockedPoolToll?: { amount: number };
+  /** "Any vampire blocking Dónal burns 1 blood (before combat begins, if
+   *  any)" (Dónal O'Connor) — the third sibling: the BLOCKER pays, in
+   *  blood, at the moment of a successful block. A vampire with no blood
+   *  may still block and burns nothing [TOM 19951215-1]; an ally isn't a
+   *  vampire and burns nothing. docs/brujah-camarilla-design.md §8 */
+  blockerBurnsBlood?: number;
   /** "…If that action is BLOCKED, burn this card" (Malajit Chandramouli)
    *  — burned at the same moment as the tolls above, and only if it was
    *  SPENT: the card is locked to use it, so a locked one is a used one.
@@ -1323,6 +1329,10 @@ export interface PermanentStatics {
    *  keyed on the acting minion's clan, the mirror of
    *  `cannotBeBlockedBy.clans`. docs/first-blood-toreador-design.md §1 */
   cannotBlockClans?: string[];
+  /** "Volker cannot attempt to block primogen" (Volker) — Tyler McGill's
+   *  bar keyed on the acting vampire's TITLE. Read at block time, so a
+   *  title gained or lost mid-game moves it. docs/brujah-camarilla-design.md §8 */
+  cannotBlockTitles?: VampireTitle[];
   /** "He cannot … take actions to enter combat with them" (Reginald Moore,
    *  hand play §12.10.4): the same clan bar on the bearer's own actions to
    *  enter combat. Read only in `rushTargetOk`, which every such action
@@ -3490,6 +3500,11 @@ export interface ActionFrame {
      *  where `cannotBlock` bars one minion.
      *  docs/first-blood-toreador-design.md §1 */
     cannotBlockSeats?: SeatId[];
+    /** "Minions without Celerity [cel] cannot block this action"; at
+     *  superior, "without SUPERIOR Celerity" (Speed of Thought). A minion
+     *  with no Disciplines (an ally, a retainer) is barred (owner,
+     *  2026-12-18). docs/brujah-camarilla-design.md §8 */
+    requiredDiscipline?: { discipline: string; level: DisciplineLevel };
   };
   cycle: ImpulseCycle;
 }

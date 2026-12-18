@@ -612,6 +612,9 @@ export interface EngineOps {
     who: "allies" | "vampires" | "titled" | "chosen" | "all",
     chosen?: MinionId,
   ): void;
+  /** "Minions without [superior] Celerity cannot block this action"
+   *  (Speed of Thought). */
+  requireBlockDiscipline(discipline: string, level: DisciplineLevel): void;
   /** "No more action modifiers can be played on this action"
    *  (Approximation of Loyalty superior). */
   closeActionModifiers(): void;

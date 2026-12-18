@@ -5648,6 +5648,18 @@ export class VtesEngine implements EngineOps {
               this.emit({ type: "PoolBurned", seat: blockerMinion.controller, amount: owed });
             }
           }
+          // "Any VAMPIRE blocking Dónal burns 1 blood (before combat
+          // begins, if any)" — the blocker itself, in blood, on a
+          // SUCCESSFUL block. Not a toll: "an empty blocking vampire may
+          // still block" [TOM 19951215-1], and it burns "immediately upon
+          // successfully blocking … regardless of whether combat begins"
+          // [RTR 19960530]. docs/brujah-camarilla-design.md §8
+          if (blockerMinion.kind === "vampire") {
+            for (const p of actor.attached) {
+              const owed = Math.min(blockerMinion.blood, p.statics.blockerBurnsBlood ?? 0);
+              if (owed > 0) this.emit({ type: "BloodBurned", minion: blockerMinion.id, amount: owed });
+            }
+          }
         }
       }
       this.lockBlockerForBlocking(ba.blocker, af.acting);
@@ -9621,6 +9633,16 @@ export class VtesEngine implements EngineOps {
     else if (who === "vampires") af.blockRestrictions.noVampires = true;
     else if (who === "titled") af.blockRestrictions.noTitled = true;
     else if (chosen) af.blockRestrictions.cannotBlock.push(chosen);
+  }
+
+  /** "Minions without Celerity [cel] cannot block this action" (Speed of
+   *  Thought); superior beats basic if two are set. */
+  requireBlockDiscipline(discipline: string, level: DisciplineLevel): void {
+    const af = this.action();
+    if (!af) throw new Error("requireBlockDiscipline outside an action");
+    const had = af.blockRestrictions.requiredDiscipline;
+    if (had?.discipline === discipline && had.level === "superior") return;
+    af.blockRestrictions.requiredDiscipline = { discipline, level };
   }
 
   /** "No more action modifiers can be played on this action"

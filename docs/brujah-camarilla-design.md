@@ -1,7 +1,7 @@
 # Bundle D — Brujah (Camarilla)
 
 Status: **APPROVED** (owner, 2026-12-18; §5.1). D1 is built (0.13.33,
-§6), and D2 is built (0.13.34, §7). D3 is next.
+§6), D2 (0.13.34, §7) and D3 (0.13.35, §8). D4 is next.
 
 ## 0. The decks and what is left
 
@@ -341,3 +341,57 @@ space:
 
 An oust test moves Tomaine's bonus to the new prey. All three vampires
 are in the fuzz crypt decks (`w55`–`w57`).
+
+## 8. Wave D3: built (0.13.35)
+
+The cards' text:
+
+- **Speed of Thought:** "[cel] Ⓓ Bleed. If more than 1 pool is bled with
+  this action, ignore the excess. Minions without Celerity [cel] cannot
+  block this action. [CEL] As above, but minions without superior
+  Celerity [CEL] cannot block this action."
+- **Volker, The Puppet Prince (G2):** "Camarilla Prince of Frankfurt:
+  Volker cannot attempt to block primogen."
+- **Dónal O'Connor (G2):** "Camarilla Prince of Dublin: Any vampire
+  blocking Dónal burns 1 blood (before combat begins, if any)."
+  "An empty blocking vampire may still block and will try and fail to
+  burn a blood if the block is successful" [TOM 19951215-1]. "The
+  blocking vampire burns 1 blood immediately upon successfully blocking
+  Donal, regardless of whether combat begins" [RTR 19960530].
+
+KRCG has no rulings for Speed of Thought or Volker.
+
+### 8.1 What each card uses
+
+| Card | Spec |
+| --- | --- |
+| Speed of Thought | `actionBleed` with the new `poolCap: 1`, which sets Contingency Planning's `bleedPoolCap` at announcement, and the new effect `blockersNeedDiscipline` (`cel`, basic or superior), through `EngineOps.requireBlockDiscipline` onto `blockRestrictions.requiredDiscipline`. `mayAttemptBlock` reads it from `disciplinesOf`, so a granted level counts. A minion with no Disciplines, such as an ally or a retainer, is barred (§5.1 question 4). |
+| Volker | The new static `cannotBlockTitles: ["primogen"]`, Tyler McGill's `cannotBlockClans` keyed on the acting vampire's title, read in `mayAttemptBlock`. |
+| Dónal O'Connor | The new static `blockerBurnsBlood: 1`, the third sibling of `blockedToll` and `blockedPoolToll`. It is paid by the blocking vampire, in blood, at `BlockSucceeded`, before combat. It is not a toll, so an empty vampire is still offered the block and burns nothing. An ally isn't a vampire and loses no life (§5.1 question 5). |
+
+`mayAttemptBlock` is the only reader of `blockRestrictions` and of the
+block bars, so the UI, the bots and the multiplayer host all see the new
+bars through it.
+
+### 8.2 Engine defects found
+
+None.
+
+### 8.3 Tests
+
+`tests/cards/brujah-block-wave.test.ts` has 15 tests:
+
+- **Speed of Thought:** at basic, only a minion with Celerity is offered
+  a block, and superior Celerity counts. At superior, basic Celerity
+  isn't enough. With no Celerity on the table, no one is offered a block,
+  allies included, while a plain bleed at the same table offers all
+  three blockers. The bleed burns 1 pool where a plain bleed by the same
+  vampire burns 3.
+- **Volker:** no block against a primogen. He still blocks a prince or an
+  untitled vampire, and a plain vampire still blocks a primogen.
+- **Dónal:** the blocker has 1 blood less when combat begins. An empty
+  vampire is offered the block and burns nothing. An ally loses no life,
+  and the blocker of a plain vampire burns nothing.
+
+Speed of Thought is in the fuzz library, and Volker and Dónal are in the
+fuzz crypt decks (`w58`, `w59`).

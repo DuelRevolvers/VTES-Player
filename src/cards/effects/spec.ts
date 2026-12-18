@@ -524,7 +524,18 @@ export type EffectPrimitive =
       optOutBlood?: number;
     }
   // Action-card primitives: what the announced action IS.
-  | { kind: "actionBleed"; bonus: number }
+  | {
+      kind: "actionBleed";
+      bonus: number;
+      /** "If more than 1 pool is bled with this action, ignore the excess"
+       *  (Speed of Thought) — Contingency Planning's `bleedPoolCap`, set at
+       *  announcement. docs/brujah-camarilla-design.md §8 */
+      poolCap?: number;
+    }
+  /** "Minions without Celerity [cel] cannot block this action" (Speed of
+   *  Thought); `level: "superior"` is "without SUPERIOR Celerity". Set at
+   *  announcement, before the block window. docs/brujah-camarilla-design.md §8 */
+  | { kind: "blockersNeedDiscipline"; discipline: string; level: DisciplineLevel }
   | { kind: "actionStealth"; amount: number }
   | {
       kind: "addUncontrolledBlood";

@@ -1643,6 +1643,8 @@ function fourSeatGame(seed: number): GameState {
     "Malkavian Game",
     "Game of Malkav",
     "Dramatic Upheaval",
+    // Bundle D, wave D3: a capped bleed only minions with Celerity may block.
+    "Speed of Thought",
   ];
   const seats = ["A", "B", "C", "D"].map((id, i) => {
     const cards: CardInstance[] = [];
@@ -1927,6 +1929,9 @@ function fourSeatGame(seed: number): GameState {
             ["w55", "Constanza Vinti (G2)", { cel: "superior" as const, dom: "superior" as const, pot: "superior" as const }],
             ["w56", "Vasilis, The Traitor of Don Cruez (G2)", { pre: "basic" as const }],
             ["w57", "Tomaine (G4)", { cel: "superior" as const, pot: "superior" as const, pre: "superior" as const }],
+            // Bundle D, wave D3: a block bar on primogen; blockers burn 1 blood.
+            ["w58", "Volker, The Puppet Prince (G2)", { pot: "basic" as const, cel: "superior" as const }],
+            ["w59", "Dónal O'Connor (G2)", { cel: "superior" as const, dom: "superior" as const, pot: "superior" as const }],
           ] as const
         ).map(([suffix, crypt, disciplines]) => {
           const brujahAntitribu = WAVE_134_CRYPT.has(crypt);
@@ -1992,6 +1997,12 @@ function fourSeatGame(seed: number): GameState {
               : {}),
             ...(crypt === "Tomaine (G4)"
               ? { clan: "Brujah" as const, sect: "camarilla" as const, title: "primogen" as const }
+              : {}),
+            ...(crypt === "Volker, The Puppet Prince (G2)"
+              ? { clan: "Brujah" as const, sect: "camarilla" as const, title: "prince" as const, titleCity: "Frankfurt" }
+              : {}),
+            ...(crypt === "Dónal O'Connor (G2)"
+              ? { clan: "Brujah" as const, sect: "camarilla" as const, title: "prince" as const, titleCity: "Dublin" }
               : {}),
             ...(crypt === "Tryphosa (G4)"
               ? { clan: "Malkavian" as const, sect: "camarilla" as const, title: "prince" as const, titleCity: "Rome" }

@@ -185,6 +185,8 @@ describe("the opening (§0.2)", () => {
     200289, // Constanza Vinti, D2
     201428, // Vasilis, D2
     201379, // Tomaine, D2
+    201458, // Volker, D3
+    200364, // Dónal O'Connor, D3
   ];
 
   it("admits exactly those 12, the four built and the later waves', and no other legacy Brujah", () => {

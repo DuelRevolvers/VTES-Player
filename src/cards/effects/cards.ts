@@ -6059,6 +6059,40 @@ export const cardSpecs: CardSpec[] = [
     ],
   },
   {
+    // "[cel] Ⓓ Bleed. If more than 1 pool is bled with this action, ignore
+    //  the excess. Minions without Celerity [cel] cannot block this action.
+    //  [CEL] As above, but minions without superior Celerity [CEL] cannot
+    //  block this action."
+    //
+    // Contingency Planning's pool cap, set at announcement; the block bar
+    // reads the would-be blocker's Disciplines. An ally or retainer has
+    // none, so it can't block (owner, 2026-12-18). Bundle D wave D3,
+    // docs/brujah-camarilla-design.md §8
+    krcgId: 101844,
+    name: "Speed of Thought",
+    cardType: "action",
+    bloodCost: 1,
+    usable: [],
+    modes: [
+      {
+        level: "basic",
+        discipline: "cel",
+        effects: [
+          { kind: "actionBleed", bonus: 0, poolCap: 1 },
+          { kind: "blockersNeedDiscipline", discipline: "cel", level: "basic" },
+        ],
+      },
+      {
+        level: "superior",
+        discipline: "cel",
+        effects: [
+          { kind: "actionBleed", bonus: 0, poolCap: 1 },
+          { kind: "blockersNeedDiscipline", discipline: "cel", level: "superior" },
+        ],
+      },
+    ],
+  },
+  {
     // "Requires an Anarch.
     //  [cel] Ⓓ Steal 1 pool from another Methuselah.
     //  [pot] Ⓓ Enter combat with a minion.
@@ -23300,6 +23334,15 @@ export const cryptSpecs: CardSpec[] = [
   flatCrypt(201379, "Tomaine (G4)", {
     preyHandSizeWhileReady: { amount: 1, preyControlsReadySect: "sabbat" },
   }),
+  // Bundle D, wave D3 (docs/brujah-camarilla-design.md §8): who may block,
+  // and what blocking costs.
+  // "Camarilla Prince of Frankfurt: Volker cannot attempt to block
+  //  primogen." Tyler McGill's bar, on the title.
+  flatCrypt(201458, "Volker, The Puppet Prince (G2)", { cannotBlockTitles: ["primogen"] }),
+  // "Camarilla Prince of Dublin: Any vampire blocking Dónal burns 1 blood
+  //  (before combat begins, if any)." On a successful block, not a toll to
+  //  attempt [TOM 19951215-1] [RTR 19960530].
+  flatCrypt(200364, "Dónal O'Connor (G2)", { blockerBurnsBlood: 1 }),
 ];
 
 /** A crypt card whose whole ability is unconditional statics. */

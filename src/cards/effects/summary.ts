@@ -67,6 +67,7 @@ export const EFFECT_TAGS: Record<EffectPrimitive["kind"], PlayEffectTag | null> 
   otherMinionPaysBlood: "stealth",
   blockCost: "stealth",
   blockRestriction: "stealth",
+  blockersNeedDiscipline: "stealth",
   modifyBlockerIntercept: "stealth",
   modifyAllIntercept: "intercept",
   modifyFilteredIntercept: "intercept",

@@ -3438,6 +3438,13 @@ function compileActionCard(spec: CardSpec): CardHandler {
             ops.restrictBlocking(e.who);
           }
         }
+        // Speed of Thought: who may block, and the ceiling on the pool the
+        // bleed burns. docs/brujah-camarilla-design.md §8
+        if (e.kind === "blockersNeedDiscipline") ops.requireBlockDiscipline(e.discipline, e.level);
+        if (e.kind === "actionBleed" && e.poolCap !== undefined) {
+          const af = ops.action();
+          if (af) af.bleedPoolCap = Math.min(af.bleedPoolCap ?? Infinity, e.poolCap);
+        }
         // "Anarchs get −1 intercept DURING THIS ACTION" (Fiendish Tongue)
         // shapes the block window, so it belongs here for the same reason
         // the two clauses below do.

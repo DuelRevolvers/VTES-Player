@@ -2483,6 +2483,21 @@ export function mayAttemptBlock(state: GameState, af: ActionFrame, m: MinionStat
   ) {
     return false;
   }
+  // "Volker cannot attempt to block primogen" — the same bar on the actor's
+  // title. An ally has no title.
+  if (
+    actor?.title != null &&
+    m.attached.some((p) => p.statics.cannotBlockTitles?.includes(actor.title!))
+  ) {
+    return false;
+  }
+  // "Minions without [superior] Celerity cannot block this action" (Speed
+  // of Thought). `disciplinesOf` counts granted levels too.
+  if (br.requiredDiscipline) {
+    const level = disciplinesOf(m)[br.requiredDiscipline.discipline];
+    if (!level) return false;
+    if (br.requiredDiscipline.level === "superior" && level !== "superior") return false;
+  }
   // "No vampires of that CLAN may block the acting vampire for the
   // remainder of the TURN" (Clan Loyalty) — read off the turn frame.
   const turn = state.frames.find((f) => f.kind === "turn") as

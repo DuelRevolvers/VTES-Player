@@ -1,5 +1,5 @@
 {
- "fetchedAt": "2026-12-18T19:58:04.795Z",
+ "fetchedAt": "2026-12-18T20:20:57.399Z",
  "pool": [
   "Fifth Edition",
   "Fifth Edition (Anarch)",
@@ -17475,6 +17475,31 @@
    },
    "supported": true
   },
+  "101844": {
+   "card": {
+    "kind": "library",
+    "id": 101844,
+    "name": "Speed of Thought",
+    "types": [
+     "Action"
+    ],
+    "clans": [],
+    "disciplines": [
+     "cel"
+    ],
+    "poolCost": null,
+    "bloodCost": 1,
+    "cardText": "[cel] Ⓓ Bleed. If more than 1 pool is bled with this action, ignore the excess. Minions without Celerity [cel] cannot block this action.\n[CEL] As above, but minions without superior Celerity [CEL] cannot block this action.",
+    "burnOption": false,
+    "image": "https://static.krcg.org/card/speedofthought.jpg",
+    "sets": [
+     "Sabbat",
+     "Sabbat War",
+     "Camarilla Edition"
+    ]
+   },
+   "supported": true
+  },
   "101850": {
    "card": {
     "kind": "library",
@@ -25498,6 +25523,29 @@
    },
    "supported": false
   },
+  "200364": {
+   "card": {
+    "kind": "crypt",
+    "id": 200364,
+    "name": "Dónal O'Connor (G2)",
+    "clan": "Brujah",
+    "capacity": 8,
+    "group": 2,
+    "disciplines": {
+     "Cel": "superior",
+     "Dom": "superior",
+     "Pot": "superior"
+    },
+    "cardText": "Camarilla Prince of Dublin: Any vampire blocking Dónal burns 1 blood (before combat begins, if any).",
+    "advanced": false,
+    "image": "https://static.krcg.org/card/donaloconnorg2.jpg",
+    "sets": [
+     "Dark Sovereigns",
+     "Camarilla Edition"
+    ]
+   },
+   "supported": true
+  },
   "200408": {
    "card": {
     "kind": "crypt",
@@ -28364,6 +28412,28 @@
      "Sabbat",
      "Black Hand",
      "Print on Demand"
+    ]
+   },
+   "supported": true
+  },
+  "201458": {
+   "card": {
+    "kind": "crypt",
+    "id": 201458,
+    "name": "Volker, The Puppet Prince (G2)",
+    "clan": "Brujah",
+    "capacity": 5,
+    "group": 2,
+    "disciplines": {
+     "Pot": "basic",
+     "Cel": "superior"
+    },
+    "cardText": "Camarilla Prince of Frankfurt: Volker cannot attempt to block primogen.",
+    "advanced": false,
+    "image": "https://static.krcg.org/card/volkerthepuppetprinceg2.jpg",
+    "sets": [
+     "Dark Sovereigns",
+     "Camarilla Edition"
     ]
    },
    "supported": true
