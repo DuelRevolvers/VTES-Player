@@ -1235,3 +1235,252 @@ normal). Black Hand."
   crypt and 43 library it stays out of the deck chooser, but it still
   gets a play style: **stalker** (Cloak the Gathering ×4, Lost in Crowds
   ×4, Kindred Spirits ×3).
+
+## 15. Wave F11 — secret choices and changing seats (FOR OWNER REVIEW)
+
+Written at 0.13.30 (2026-12-18). **No code yet.** §5.1 answer 3 asks for
+this section before any kernel work. §15.8 holds the questions.
+
+The three cards, from `data/vtes-raw.json`. KRCG has **no rulings** for
+any of them (`src/cards/rulings.json` has no entry for 101153, 100800 or
+100583), and the rulebook doesn't mention secret choices or changing
+seats. So every reading below comes from the card text and the general
+rules, and each is listed in §15.8.
+
+| Card | Id | Decks | Text |
+| --- | --- | --- | --- |
+| Malkavian Game | 101153 | B×2 T×1 | "Play Rock-Paper-Scissors with another Methuselah. The winner steals 2 pool from the loser. Each time you tie, play again, but for 1 additional pool." |
+| Game of Malkav | 100800 | F×1 | "Each other Methuselah secretly chooses a number between 1 and 5 inclusive; you choose a number between 1 and 6 inclusive. … Reveal the choices simultaneously. Each Methuselah gains the amount of pool they chose unless another Methuselah chose exactly 1 less than they did, in which case, they burn that amount of pool instead." |
+| Dramatic Upheaval | 100583 | B×1 | "Choose another Methuselah. Successful referendum means you switch places with that Methuselah." |
+
+### 15.1 What the tree has, checked at 0.13.29
+
+- **Choices are asked one seat at a time.** A `ChoiceFrame`
+  (`state.ts`) has one `seat`, and the engine loop asks that seat. Nothing
+  holds an answer back from the other seats.
+- **What a seat can see is decided in one place,** `redactFor`
+  (`agent.ts`). It hides hands, piles and uncontrolled regions. It has
+  nothing to hide an answer with, because no answer is secret today.
+- **Peers never get the command history.** `PeerTransport.history` is
+  `null` (`src/net/peer.ts`), so an option id holding a secret answer
+  never reaches another player's machine. Only the host keeps it.
+- **Seat order is the order of `state.seats`.** `preyOf`, `predatorOf`
+  and `sequencingOrder` (`derived.ts`) all walk that array, and the next
+  turn is `preyOf(state, tf.seat)` (`engine.ts`). Nothing reorders the
+  array today.
+- **Pool already moves by stealing.** Line Brawl's `actionStealPool`
+  (`compile.ts`) takes `min(amount, victim's pool)` and emits
+  `PoolBurned` for the victim and `PoolGained` for the thief.
+- **Ousts already happen in batches.** The `oust` frame and `oustBatch`
+  (`engine.ts`) oust every seat with no pool at once, and pay the 6 pool
+  only to a predator who survives (p. 37).
+
+### 15.2 The new kernel piece: a secret choice
+
+One new frame, used by both games:
+
+```ts
+interface SecretFrame {
+  kind: "secret";
+  cardName: string;           // dispatch target, as ChoiceFrame
+  cardId: CardInstanceId;
+  key: string;                // "rps" or "number"
+  round: number;              // Malkavian Game counts its ties here
+  order: SeatId[];            // who answers, in sequencing order (p. 8)
+  answers: Record<SeatId, string[]>;  // each seat's legal answers
+  picks: Record<SeatId, string>;      // filled in as they answer
+}
+```
+
+How it runs:
+
+1. **The engine still asks one seat at a time** (architecture
+   principle 3). It asks the first seat in `order` with no entry in
+   `picks`. Its options are `choice:<Name>:<cardId>:<key>:<answer>`,
+   the existing choice convention, with no `pass`: neither card lets a
+   Methuselah decline.
+2. **`redactFor` hides the other seats' picks.** It replaces every entry
+   in `picks` that isn't the viewer's own with `"?"`. So a viewer sees
+   *who* has answered, as at a real table where a hand is held out, but
+   not *what*. This is the one change to the hidden-information boundary.
+3. **Answering emits `SecretPicked { seat, cardId }`, with no value.**
+   The log shows that a seat chose and nothing else. `wire.ts` needs no
+   new mask for it, because it names no hidden card.
+4. **When every seat has answered, the engine pops the frame and emits
+   `SecretRevealed { cardId, key, picks }`** with every answer. Then the
+   card's handler resolves.
+
+What this doesn't need:
+
+- **No change to `wire.ts` beyond declaring the two new events public.**
+  Neither event shows a card.
+- **No change to `PeerTransport`.** A peer only ever sees `redactFor`'s
+  view and its own options.
+
+What it does mean:
+
+- **The host can still see the answers in its command history**, and can
+  undo past them. That's already true of hidden hands: the host holds the
+  real game. Nothing new is exposed to the other players.
+- **In hotseat, every answer is made on one screen.** The hands are
+  shown the same way today, so this design adds no privacy screen. See
+  §15.8 question 2.
+- **The bots see only their own picks**, because they search
+  `redactFor(state, seat)`. A bot answers a secret frame by policy
+  (§15.6), not by search, so the SearchAgent never has to model a `"?"`.
+
+### 15.3 Malkavian Game (master)
+
+- **Played in the master phase**, like any master with no ⚡ symbol. At
+  play, the player chooses another standing Methuselah, carried as a seat
+  param on the play option.
+- **Each round raises a `SecretFrame`** with `key: "rps"` and two seats:
+  the player, then the chosen Methuselah. Answers are `rock`, `paper` and
+  `scissors`.
+- **On the reveal:** rock beats scissors, scissors beats paper, paper
+  beats rock. The winner steals the stake from the loser, the way Line
+  Brawl does: `min(stake, loser's pool)`, then `PoolBurned` and
+  `PoolGained`.
+- **On a tie, the frame is raised again** with `round + 1`. The stake is
+  `2 + ties so far`: 2, then 3, then 4. Each round's answers are hidden
+  again until both are in.
+- **A loser left with no pool is ousted** by the normal `oust` frame. No
+  new oust path.
+- **There's no cap on ties.** The card prints none, and the rules don't
+  speak, so none is added (owner ruling 2026-11-29: no house rules where
+  the rules speak; here they don't, so the card's own words stand).
+
+Readings, in §15.8:
+
+- **The stake grows by 1 for each tie,** so it adds up: 2, 3, 4. "Each
+  time you tie, play again, but for 1 additional pool" reads as one more
+  pool for every tie, not one more in total.
+- **Stolen pool can oust.** The "stops at `pool − 1`" rule is for pool
+  GIVEN or BID as an effect. A steal is neither, and Line Brawl already
+  takes a Methuselah's last pool.
+
+### 15.4 Game of Malkav (master)
+
+- **Played in the master phase.** It raises one `SecretFrame` with
+  `key: "number"`, over every standing Methuselah, the player first.
+  The player's answers are 1–6; everyone else's are 1–5.
+- **On the reveal, each seat's result is worked out before anything
+  moves.** A seat that chose *n* burns *n* if any OTHER seat chose
+  exactly *n − 1*. Otherwise it gains *n*. A seat that chose 1 always
+  gains, because nobody can choose 0.
+- **Then every change happens at once:** all the `PoolGained` and
+  `PoolBurned` events together, each burn capped at the seat's pool.
+  Then one `oust` frame for every seat left with no pool, so
+  `oustBatch` applies the p. 37 exception: a Methuselah ousted at the
+  same time as their prey gets the victory point but not the 6 pool.
+
+Readings, in §15.8:
+
+- **"Another Methuselah" means anyone else at the table,** not only a
+  neighbour.
+- **Two seats that choose the same number don't affect each other.**
+- **The burns are simultaneous,** so the order the seats are listed in
+  changes nothing.
+
+### 15.5 Dramatic Upheaval (political action)
+
+- **The terms are one standing Methuselah other than the caller,**
+  offered as `terms:<seat>`. The referendum runs as normal.
+- **On success, a new event, `SeatsSwitched { a, b }`, swaps the two
+  entries in `state.seats`.** Nothing else moves: each Methuselah keeps
+  their pool, victory points, hand, library, ash heap, minions and cards
+  in play. The Edge stays where it is.
+- **Everything derived from seat order follows by itself:** prey,
+  predator, sequencing order, block order and whose turn is next.
+- **The current turn stays with the acting Methuselah.** When it ends,
+  the next turn goes to their NEW prey. For example, at a table seated
+  A B C D E, A calls it on C during A's turn. The order becomes
+  C B A D E, so D takes the next turn, then E, C, B and A.
+- **In a two-player game the swap changes nothing,** because each is the
+  other's prey and predator. The card still plays.
+
+What has to be checked when it's built, because these places read seat
+POSITION and would go wrong after a swap:
+
+- **Seat colours.** `seatColorFor` (`src/ui/chain.ts`) colours a seat by
+  its index in `state.seats`, so two players would swap colours. A colour
+  must follow the Methuselah: colour by the seat's place in the starting
+  order instead.
+- **The stats page.** `src/ui/stats.ts` walks a seat list to find each
+  oust's predator. After a swap that list is out of date, so the credit
+  for an oust could go to the wrong player.
+- **The table layout.** `src/ui/render.ts` turns the table to put the
+  local seat first. That one is correct as it is: the seats really have
+  moved.
+- **Any seat id saved from `preyOf` or `predatorOf`.** An effect that
+  named "your prey" when it was played keeps naming that Methuselah,
+  because it chose a Methuselah, not a position. The build has to grep
+  for every place that stores the result and check each is a choice
+  made at play, not a position read later.
+
+Reading, in §15.8: **"switch places" means seating positions.** It moves
+no cards and no pool.
+
+### 15.6 The AI
+
+As approved in §5.1 answer 4. All of it is policy, not rules, so it can
+be refined later. Every random draw uses the bot's own seeded RNG, never
+the game's.
+
+- **Malkavian Game:** each round, a uniform random pick of rock, paper or
+  scissors. A bot plays the card on the standing Methuselah with the most
+  pool, and only while its own pool is above the current stake, so
+  `selfOustGuard` keeps holding.
+- **Game of Malkav:** for each number *n* it may choose, the bot assumes
+  every other seat picks uniformly from its range. Then *q(n)* is the
+  chance that at least one other seat picks *n − 1*, and the expected
+  value is *n·(1 − q) − min(n, pool)·q*. The bot drops any *n* that could
+  oust it, then takes the best, breaking ties at random. Choosing 1 never
+  burns, so there's always a safe answer.
+  - At a 4–5 seat table this nearly always picks 1 or 2. That's what the
+    expected value says under this assumption. A bot that guesses what
+    other bots will pick would be a later refinement.
+- **Dramatic Upheaval:** a bot calls it only when the swap gives it a
+  prey with less pool than its current prey. It votes FOR a Dramatic
+  Upheaval only when it's one of the two seats and the swap gives it a
+  weaker prey. Otherwise it votes AGAINST.
+
+### 15.7 Tests (when it's built)
+
+- **Secret frame:** a seat's `redactFor` view shows its own pick and `"?"`
+  for every other pick. Every other seat's view shows `"?"` for that pick,
+  so the negative space is checked from each side. The `SecretPicked`
+  event carries no value, and `SecretRevealed` comes only after the last
+  answer.
+- **Malkavian Game:** each of the 9 answer pairs; a tie raises the stake
+  to 3 and then 4; a steal capped at the loser's pool ousts them; and the
+  third Methuselah is never asked.
+- **Game of Malkav:** the player's range is 1–6 and everyone else's 1–5.
+  A chain such as 1, 2, 3 gives gain 1, burn 2, burn 3. Two seats on the
+  same number both gain. A seat and its prey ousted together give the
+  victory point and not the 6 pool.
+- **Dramatic Upheaval:** prey, predator and the next turn after a swap.
+  The caller can't choose themselves or an ousted seat. A failed
+  referendum moves nothing. Seat colours follow the Methuselah.
+- **Fuzz:** all three cards go in the fuzz decks, and the walker gets a
+  rule to answer a secret frame.
+
+### 15.8 Questions for the owner
+
+1. **The secret-choice design (§15.2):** ask one seat at a time, hide
+   other seats' picks in `redactFor`, show only that a seat has chosen,
+   and reveal everything in one event. Approve?
+2. **Hotseat:** no privacy screen for a secret choice, the same as hands
+   today. Recommended: no screen. The alternative is a "pass the
+   device" screen before each secret answer in hotseat games.
+3. **Malkavian Game:** the stake adds up with each tie (2, 3, 4), there's
+   no tie cap, and stolen pool can oust.
+4. **Game of Malkav:** "another Methuselah" is anyone else at the table,
+   seats on the same number don't affect each other, and every gain and
+   burn happens at once, with one oust check after.
+5. **Dramatic Upheaval:** "switch places" swaps seating positions only.
+   The current turn stays with the caller, and the next turn goes to the
+   caller's new prey. Seat colours follow the Methuselah, not the
+   position.
+6. **The AI policies in §15.6.** In particular, the Game of Malkav bot
+   will nearly always choose 1 or 2 at a full table.

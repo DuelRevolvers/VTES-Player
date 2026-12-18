@@ -142,8 +142,9 @@ fresh session sees fewer, something regressed.
    new rider may be built without a separate review. F8 (0.13.27,
    §12), F10 (0.13.28, §13; Imogen's readings confirmed 2026-12-18) and
    F9 (0.13.29, §14) are built; F9's two readings (§14.5) await the
-   owner. **Next: F11**, whose kernel work needs its own design section
-   and owner review first.
+   owner. **Next: F11.** Its design is §15 (0.13.30): a secret-choice
+   frame and a seat swap, with six questions in §15.8. No code until the
+   owner reviews it.
 3. **PHASE 9 — PUBLISH.** Groundwork done (`docs/pages-design.md`).
    Deploying is the owner's act.
 4. **AI.** The 2026-09-18 set is resolved (items 0–9 built, playstyles
