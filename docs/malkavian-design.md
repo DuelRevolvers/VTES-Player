@@ -852,3 +852,153 @@ doesn't read them.
   now uses Kaymakli Nightmares. No unbuilt card is left that gives its
   bearer "is Black Hand", so that refusal reads Blooding's own text
   with its status set to absent.
+
+## 12. Wave F8 — locations, masters and votes (design, for owner review)
+
+Five cards. Three need engine work (§12.6), so this section waits for
+the owner before any kernel code. Texts are from `data/vtes-raw.json`.
+
+### 12.1 High Museum of Art, Atlanta (100926)
+
+"Master: unique location. Gain 4 pool when you put this card into play
+or gain control of it. Any vampire can steal this location for his or
+her controller as a Ⓓ action. Burn 4 pool when you lose control of the
+High Museum (including when it is burned or becomes contested)." No
+rulings.
+
+- **The steal** is The Rack's `permanent.vulnerableTo` with
+  `outcome: "steal"`, any vampire, other Methuselahs' copies only. It is
+  directed at the controller.
+- **Gain 4:** on `onEnterPlay`, and in `onControlChanged` for the new
+  controller.
+- **Burn 4:** in `onControlChanged` for the old controller, in
+  `onLeavePlay` when the card is burned face up, and when it becomes
+  contested.
+
+How the four control events read against p. 17 ("all of the contested
+cards are turned face down and are out of play"; "the card is unlocked
+and turned face up during your next unlock phase, ending the contest"):
+
+| Event | Who gains or burns |
+| --- | --- |
+| Stolen by a Ⓓ action | The thief's controller gains 4; the old controller burns 4 |
+| Burned while face up (Osric, a burn-location card) | The controller burns 4 |
+| A second copy comes into play | The holder burns 4. The newcomer gains 4 as it puts the card into play, then burns 4 as it becomes contested |
+| A contest ends in your favour | You gain 4 (question 1) |
+| A contested copy is yielded | Nothing more: control was already lost when the contest began (question 2) |
+| Stolen by a seat that already has one face up | p. 17 burns the incoming copy: the old controller burns 4, the thief gains nothing |
+
+### 12.2 Bleeding the Vine (100178)
+
+"Unique master. Put this card into play. During your unlock phase, lock
+this card or burn 1 pool. You may lock this card to cancel a
+non-out-of-turn master card played by another Methuselah as that card
+is played. That card has no effect (no cost is paid), and that
+Methuselah gains another master phase action."
+
+Rulings: the cancel must be used in the as-played window, before any
+other effect except wakes [LSJ 20061207]; a cancelled card's "do not
+replace until" clause is cancelled too [LSJ 20080630]; the cancelled
+card has still been played [ANK 20190104]; a cancelled limited effect
+doesn't spend its limit [LSJ 20030224].
+
+- **The cancel** is Meditative Grove's `frenzyCancel` shape: offered in
+  `card.asPlayed` while the card is unlocked, when the pending card is a
+  master, not an out-of-turn one, and played by another seat. Use locks
+  it, calls `cancelPendingCard(true)` ("no cost is paid", as Wash), then
+  `gainMasterActions(seat, 1, "now")`. The rulings above are already how
+  `cancelPendingCard` behaves (Wash and Not to Be use it).
+- **The upkeep** is a new shape: the existing `unlockUpkeep` is "pay or
+  burn this card". Bleeding the Vine's is "lock this card or burn 1
+  pool", raised after the unlock step, so the card is unlocked when
+  asked. The bot burns pool while it has 6 or more and locks otherwise
+  (policy, not rules).
+- **"Non-out-of-turn"** is read from the PLAY, not the handler, so
+  Vox Senis's two modes answer differently (§12.3).
+
+### 12.3 Vox Senis (102133)
+
+"Unique master. Put this card in play. Each Methuselah gets an
+additional vote during each referendum. Alternatively, during a
+referendum, you may play this card from your hand to your ash heap as
+an out-of-turn master to gain 3 votes in that referendum." Ruling: the
+out-of-turn mode can be cancelled as played [LSJ 20031201].
+
+- **In play:** each Methuselah has 1 more vote, its own (like the Edge:
+  no vampire needed), in every referendum, blood hunts included. It is
+  DERIVED in `pollingOptionsFor` from the face-up card, one source per
+  seat, `table:<cardId>:<seat>`, so a seat spends its vote once and a
+  card burned mid-referendum takes the votes with it.
+  `rf.voteGrants` can't hold it: it is keyed by card with one seat.
+- **From hand:** Vox Domini's shape in `referendum.polling`, never on
+  your own turn (p. 9), then `grantVotes({ seat, card, name }, 3)`.
+- **The two modes are different kinds of play.** Only the hand mode is
+  an out-of-turn master, so only it spends the out-of-turn budget (p. 9)
+  and only the in-play mode can be cancelled by Bleeding the Vine. The
+  handler's `isOutOfTurnMaster` is per card, so the flag moves onto the
+  play (the "handler lookup can't answer a per-mode question" lesson).
+
+### 12.4 Osric Vladislav (G5) (201085)
+
+"Camarilla: Osric can burn a location you control to get +1 stealth for
+the current action." Ruling: usable more than once in an action, only
+while he is acting and stealth is needed [LSJ 20020814] [ANK 20221229].
+
+A crypt ability with one option per face-up location his controller
+controls, offered while he is the acting minion and `stealthIsNeeded`
+holds, as Malajit's `lockForStealth` is gated. Burning High Museum this
+way costs its 4 pool (§12.1). No engine change.
+
+### 12.5 Lutz von Hohenzollern (G4) (200890)
+
+"Camarilla Malkavian Inner Circle: If Lutz is ready, your prey burns 1
+pool after the referendum of a political action passes. +2 bleed."
+Rulings: after the referendum's effects, including any oust and pool
+gained; not if his controller was ousted by them [ANK 20220808].
+
+`onReferendumPassed` already fires after the effects and only for a
+political referendum (Guru, Armin Brenner). Lutz checks that he is
+still in play and ready and that his controller isn't ousted, then
+burns 1 from that seat's prey as it is NOW. It fires on anyone's
+political action, not only his own. +2 bleed is the crypt static. No
+engine change.
+
+### 12.6 Engine work
+
+1. **`onControlChanged` gets the seat losing control** as a new
+   parameter (`handlers.ts`, the one call in `changePermanentControl`).
+   The Rack ignores it.
+2. **Two permanent hooks for contests:** one as a card becomes
+   contested (beside `ContestBegan`) and one as the contest is won
+   (beside `ContestWon`). Only High Museum reads them now.
+3. **The "lock or burn 1 pool" upkeep** for Bleeding the Vine, beside
+   `unlockUpkeep`. Option ids `choice:Bleeding the Vine:<id>:upkeep:lock`
+   and `…:upkeep:pool`.
+4. **The out-of-turn flag per play** (§12.3). Every reader of
+   `PendingCard.isOutOfTurnMaster` and of the seat's out-of-turn budget
+   is checked against it.
+5. **A seat vote derived from a card in play** (§12.3), source
+   `table:<cardId>:<seat>`, in `pollingOptionsFor` and the tally.
+
+No new event type (pool moves are `PoolGained` and `PoolBurned`).
+
+### 12.7 Tests
+
+One scenario file per card through `runTrace`, asserting the negative
+space: the steal not offered on your own Museum; Bleeding the Vine not
+offered on your own master, on an out-of-turn master or while locked;
+Vox Senis's hand mode not offered on your own turn or outside a
+referendum; Osric's burn not offered when stealth isn't needed or when
+he isn't acting; Lutz silent in torpor and on a failed referendum. Each
+card joins the fuzz decks.
+
+### 12.8 Questions for the owner
+
+1. **"Gain control" when a contest ends.** p. 17 turns the card face up
+   in your unlock phase. I read that as gaining control of it again, so
+   you gain 4. That makes a contest cost each holder 4 and give the
+   winner 4 back. Is that right?
+2. **A yielded contested Museum** burns nothing more, because control
+   was lost when the contest began. Is that right?
+3. **Vox Senis's vote** is each Methuselah's own vote, usable with no
+   vampire, in blood hunts too ("each referendum"). Is that right?
