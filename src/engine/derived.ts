@@ -662,6 +662,23 @@ export function handSizeOf(state: GameState, seatId: SeatId): number {
       for (const p of m.attached) size += p.statics.handSizeEachSeatWhileReady ?? 0;
     }
   }
+  // "While Tomaine is ready and your prey controls a ready Sabbat vampire,
+  // your prey gets +1 hand size" — the same walk, paid only to the prey of
+  // the vampire's controller. docs/brujah-camarilla-design.md §7
+  for (const s of state.seats) {
+    if (s.ousted || s.id === seatId || preyOf(state, s.id) !== seatId) continue;
+    for (const m of s.minions) {
+      if (m.inTorpor) continue;
+      for (const p of m.attached) {
+        const bonus = p.statics.preyHandSizeWhileReady;
+        if (!bonus) continue;
+        const has = getSeat(state, seatId).minions.some(
+          (v) => v.kind === "vampire" && v.sect === bonus.preyControlsReadySect && isReady(v),
+        );
+        if (has) size += bonus.amount;
+      }
+    }
+  }
   // "While the employer is in combat, the opposing minion's controller
   // gets −1 hand size" (Raptor superior) — DERIVED from the live combat,
   // never stored, so it lifts by itself whichever way the combat ended
@@ -896,22 +913,49 @@ export function damageAggravatedAgainst(
  */
 function auraConditionals(state: GameState, minion: MinionState): ConditionalStatic[] {
   const out: ConditionalStatic[] = [];
-  const take = (entry: PermanentInPlay, holder: SeatId): void => {
+  const take = (entry: PermanentInPlay, holder: SeatId, bearer?: MinionState): void => {
     const controller = entry.controller ?? holder;
     for (const aura of [...(entry.aura ? [entry.aura] : []), ...(entry.auras ?? [])]) {
       if (!aura.conditional) continue;
       if (aura.scope === "controller" && minion.controller !== controller) continue;
       if (!auraReaches(aura, minion)) continue;
+      if (!auraHolderConditionsHold(state, aura, controller, bearer)) continue;
       out.push(...aura.conditional);
     }
   };
   for (const seat of state.seats) {
     for (const p of seat.permanents) take(p, seat.id);
     for (const m of seat.minions) {
-      for (const p of m.attached) take(p, m.controller);
+      for (const p of m.attached) take(p, m.controller, m);
     }
   }
   return out;
+}
+
+/**
+ * The aura's conditions on its HOLDER and the board around it, as opposed
+ * to its filters on the minion it reaches (`auraReaches`). One helper for
+ * every aura reader: `auraConditionals` once skipped the ready check, which
+ * no conditional aura needed until Vasilis (docs/brujah-camarilla-design.md
+ * §7).
+ */
+function auraHolderConditionsHold(
+  state: GameState,
+  aura: PermanentAura,
+  controller: SeatId,
+  bearer: MinionState | undefined,
+): boolean {
+  // "WHILE TRYPHOSA IS READY" (docs/malkavian-design.md §6.2).
+  if (aura.whileHolderReady && bearer?.inTorpor) return false;
+  // "WHILE your prey controls a vampire in torpor" (Raising the
+  // Portcullis) — the first aura condition that reads another seat's
+  // board, derived on every read so nothing has to notice when it
+  // stops holding (docs/opposing-statics-design.md §3).
+  if (aura.whilePreyHasTorporVampire) {
+    const prey = getSeat(state, preyOf(state, controller));
+    if (!prey.minions.some((m) => m.kind === "vampire" && m.inTorpor)) return false;
+  }
+  return true;
 }
 
 /**
@@ -943,16 +987,7 @@ export function auraBonus(
     for (const aura of [...(entry.aura ? [entry.aura] : []), ...(entry.auras ?? [])]) {
       if (aura.scope === "controller" && minion.controller !== controller) continue;
       if (!auraReaches(aura, minion)) continue;
-      // "WHILE TRYPHOSA IS READY" (docs/malkavian-design.md §6.2).
-      if (aura.whileHolderReady && bearer?.inTorpor) continue;
-      // "WHILE your prey controls a vampire in torpor" (Raising the
-      // Portcullis) — the first aura condition that reads another seat's
-      // board, derived on every read so nothing has to notice when it
-      // stops holding (docs/opposing-statics-design.md §3).
-      if (aura.whilePreyHasTorporVampire) {
-        const prey = getSeat(state, preyOf(state, controller));
-        if (!prey.minions.some((m) => m.kind === "vampire" && m.inTorpor)) continue;
-      }
+      if (!auraHolderConditionsHold(state, aura, controller, bearer)) continue;
       total += aura[key] ?? 0;
     }
   };
@@ -985,7 +1020,7 @@ export function bleedSurchargeFor(state: GameState, minion: MinionState): number
         if (!aura.bleedBloodCost) continue;
         if (aura.scope === "controller" && minion.controller !== controller) continue;
         if (!auraReaches(aura, minion)) continue;
-        if (aura.whileHolderReady && bearer?.inTorpor) continue;
+        if (!auraHolderConditionsHold(state, aura, controller, bearer)) continue;
         total += aura.bleedBloodCost;
       }
     }

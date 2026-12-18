@@ -969,6 +969,13 @@ export interface PermanentStatics {
    *  `conditional` hand size is the controller-only sibling.
    *  docs/malkavian-design.md §6.2 */
   handSizeEachSeatWhileReady?: number;
+  /** "While Tomaine is ready and your prey controls a ready Sabbat
+   *  vampire, YOUR PREY gets +1 hand size" (Tomaine) — Aristotle's
+   *  while-ready bonus paid to one seat, the prey of the vampire's
+   *  controller, and only while that seat controls a ready vampire of
+   *  `sect`. Derived on each read: an oust changes who the prey is.
+   *  docs/brujah-camarilla-design.md §7 */
+  preyHandSizeWhileReady?: { amount: number; preyControlsReadySect: Sect };
   /** "Bela cannot perform political actions" — a bar on the minion the
    *  card rides on, read in `auraBlocksPolitical` beside the aura that
    *  bars primogen (Beyond Reproach). docs/malkavian-design.md §6.2 */

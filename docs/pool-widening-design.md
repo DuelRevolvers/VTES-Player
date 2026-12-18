@@ -1006,6 +1006,19 @@ than the 1,130 in the table above; the difference is 3 Conviction cards
 a slightly different discipline test. Re-derive it rather than trusting
 either number.
 
+### Bundle D wave D2 — "a Methuselah who controls a ready X" (3 crypt), 2026-12-18, 0.13.34
+
+`docs/brujah-camarilla-design.md` §7. The wave built Constanza Vinti,
+Vasilis and Tomaine. Library 1,047, crypt 379 → 382, total 1,426 →
+1,429, supported 1,227 → 1,230, precons at 100% 50.
+
+- **New:** the static `preyHandSizeWhileReady` (Tomaine), read in
+  `handSizeOf`, and the helper `auraHolderConditionsHold`.
+- **Engine defects found:** `auraConditionals` didn't ask an aura's
+  `whileHolderReady` or `whilePreyHasTorporVampire`, though `auraBonus`
+  asked both. Vasilis would have given his bonus from torpor. All three
+  aura readers now share one helper.
+
 ### Bundle D wave D1 — the Brujah opening and its data vampires (16 crypt), 2026-12-18, 0.13.33
 
 `docs/brujah-camarilla-design.md` §6. The wave opened Brujah groups 2–4 in

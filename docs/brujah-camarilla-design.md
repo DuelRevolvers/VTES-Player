@@ -1,7 +1,7 @@
 # Bundle D — Brujah (Camarilla)
 
 Status: **APPROVED** (owner, 2026-12-18; §5.1). D1 is built (0.13.33,
-§6). D2 is next.
+§6), and D2 is built (0.13.34, §7). D3 is next.
 
 ## 0. The decks and what is left
 
@@ -288,3 +288,56 @@ the registry, never from a def" picks the first crypt entry and gives the
 fake def capacity 11. Adana is now that first entry, and her real
 capacity is 11, so the check couldn't tell the two apart. The fake now
 always takes a capacity the real card doesn't have.
+
+## 7. Wave D2: built (0.13.34)
+
+The cards' text:
+
+- **Constanza Vinti (G2):** "Camarilla Prince of Rome: Constanza gets +2
+  bleed when bleeding a Methuselah who controls a ready Ventrue."
+- **Vasilis, The Traitor of Don Cruez (G2):** "Camarilla: If Vasilis is
+  ready, all Giovanni get +1 bleed when bleeding a Methuselah who controls
+  a ready Brujah."
+- **Tomaine (G4):** "Camarilla primogen: While Tomaine is ready and your
+  prey controls a ready Sabbat vampire, your prey gets +1 hand size."
+
+KRCG has no rulings for any of the three.
+
+### 7.1 What was already there
+
+§3 expected a new "controls a ready X" condition. The tree already had one:
+`controller.targetControlsReadyClan`, built for L'Épuisette (wave 115).
+It reads the bleed's target seat on every read, and "ready" means not in
+torpor (`isReady`). `PermanentAura` already carries `conditional`.
+
+| Card | Spec |
+| --- | --- |
+| Constanza Vinti | `condCrypt`, L'Épuisette's shape: `bleed: 2` on bleeds, `targetControlsReadyClan: ["Ventrue"]`. Ventrue antitribu is a different clan. |
+| Vasilis | A global aura on Giovanni, `whileHolderReady`, with that same conditional bleed against `["Brujah"]`. Vasilis is a ready Brujah himself, so a Giovanni bleeding Vasilis's own controller gets the bonus: the card's "Traitor". |
+| Tomaine | The new static `preyHandSizeWhileReady: { amount: 1, preyControlsReadySect: "sabbat" }`, read in `handSizeOf` beside Aristotle's `handSizeEachSeatWhileReady`. It pays only the prey of Tomaine's controller, and only while that seat controls a ready Sabbat vampire. It is derived on each read, so an oust moves it to the new prey. |
+
+### 7.2 Engine defect found
+
+**`auraConditionals` skipped the aura's holder conditions.** `auraBonus`
+and `bleedSurchargeFor` asked `whileHolderReady` (and `auraBonus` also
+asked `whilePreyHasTorporVampire`), but the reader for an aura's
+`conditional` list asked neither. No conditional aura had needed it until
+Vasilis, so without the fix he would have given Giovanni +1 bleed from
+torpor. All three readers now go through one helper,
+`auraHolderConditionsHold` ("One question asked in two places will
+drift"). The test "Vasilis in torpor gives nothing" pins it.
+
+### 7.3 Tests
+
+`tests/cards/brujah-ready-wave.test.ts` has 18 tests. For each card it
+checks the effect against a vampire with no ability, and the negative
+space:
+
+- The vampire it counts must be ready, not in torpor.
+- It must be the named clan (not the antitribu) or sect.
+- For Tomaine, it must be a vampire, not an ally.
+- It must be on the right seat: the bled Methuselah, or Tomaine's
+  controller's prey.
+
+An oust test moves Tomaine's bonus to the new prey. All three vampires
+are in the fuzz crypt decks (`w55`–`w57`).

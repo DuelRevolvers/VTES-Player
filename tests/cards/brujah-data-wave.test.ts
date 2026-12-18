@@ -180,14 +180,21 @@ describe("the opening (§0.2)", () => {
     }
   });
 
-  it("admits exactly those 12 and the four built, and no other legacy Brujah", () => {
+  // Vampires later D waves built; each wave adds its own here.
+  const LATER = [
+    200289, // Constanza Vinti, D2
+    201428, // Vasilis, D2
+    201379, // Tomaine, D2
+  ];
+
+  it("admits exactly those 12, the four built and the later waves', and no other legacy Brujah", () => {
     const legacy = Object.values(reg.entries)
       .map((e) => e.card)
       .filter((c) => c.kind === "crypt" && c.clan === "Brujah")
       .filter((c) => !c.sets.some((s) => /Fifth|Sabbat V5|New Blood/.test(s)))
       .map((c) => c.id)
       .sort();
-    expect(legacy).toEqual([...FREE, ...BUILT].sort());
+    expect(legacy).toEqual([...FREE, ...BUILT, ...LATER].sort());
   });
 
   it("admits all four data vampires as supported", () => {

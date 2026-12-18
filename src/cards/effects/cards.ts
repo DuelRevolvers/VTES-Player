@@ -23275,6 +23275,31 @@ export const cryptSpecs: CardSpec[] = [
     bleed: 1,
     playCostMod: { amount: -1, pays: "blood", requiresDiscipline: ["pot"], minions: "bearer" },
   }),
+  // Bundle D, wave D2 (docs/brujah-camarilla-design.md §7): "a Methuselah
+  // who controls a ready X".
+  // "Camarilla Prince of Rome: Constanza gets +2 bleed when bleeding a
+  //  Methuselah who controls a ready Ventrue." L'Épuisette's shape.
+  condCrypt(200289, "Constanza Vinti (G2)", [
+    { bleed: 2, actionKinds: ["bleed"], controller: { targetControlsReadyClan: ["Ventrue"] } },
+  ]),
+  // "Camarilla: If Vasilis is ready, all Giovanni get +1 bleed when bleeding
+  //  a Methuselah who controls a ready Brujah." A global conditional aura;
+  //  Vasilis is a ready Brujah himself, so it reaches his own controller.
+  cryptPerm(201428, "Vasilis, The Traitor of Don Cruez (G2)", {
+    aura: {
+      scope: "global",
+      clan: "Giovanni",
+      whileHolderReady: true,
+      conditional: [
+        { bleed: 1, actionKinds: ["bleed"], controller: { targetControlsReadyClan: ["Brujah"] } },
+      ],
+    },
+  }),
+  // "Camarilla primogen: While Tomaine is ready and your prey controls a
+  //  ready Sabbat vampire, your prey gets +1 hand size."
+  flatCrypt(201379, "Tomaine (G4)", {
+    preyHandSizeWhileReady: { amount: 1, preyControlsReadySect: "sabbat" },
+  }),
 ];
 
 /** A crypt card whose whole ability is unconditional statics. */

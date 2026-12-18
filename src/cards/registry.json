@@ -1,5 +1,5 @@
 {
- "fetchedAt": "2026-12-18T19:41:04.270Z",
+ "fetchedAt": "2026-12-18T19:58:04.795Z",
  "pool": [
   "Fifth Edition",
   "Fifth Edition (Anarch)",
@@ -25405,6 +25405,29 @@
    },
    "supported": true
   },
+  "200289": {
+   "card": {
+    "kind": "crypt",
+    "id": 200289,
+    "name": "Constanza Vinti (G2)",
+    "clan": "Brujah",
+    "capacity": 8,
+    "group": 2,
+    "disciplines": {
+     "Cel": "superior",
+     "Dom": "superior",
+     "Pot": "superior"
+    },
+    "cardText": "Camarilla Prince of Rome: Constanza gets +2 bleed when bleeding a Methuselah who controls a ready Ventrue.",
+    "advanced": false,
+    "image": "https://static.krcg.org/card/constanzavintig2.jpg",
+    "sets": [
+     "Dark Sovereigns",
+     "Camarilla Edition"
+    ]
+   },
+   "supported": true
+  },
   "200303": {
    "card": {
     "kind": "crypt",
@@ -28061,6 +28084,29 @@
    },
    "supported": true
   },
+  "201379": {
+   "card": {
+    "kind": "crypt",
+    "id": 201379,
+    "name": "Tomaine (G4)",
+    "clan": "Brujah",
+    "capacity": 6,
+    "group": 4,
+    "disciplines": {
+     "Cel": "superior",
+     "Pot": "superior",
+     "Pre": "superior"
+    },
+    "cardText": "Camarilla primogen: While Tomaine is ready and your prey controls a ready Sabbat vampire, your prey gets +1 hand size.",
+    "advanced": false,
+    "image": "https://static.krcg.org/card/tomaineg4.jpg",
+    "sets": [
+     "Keepers of Tradition Reprint",
+     "Keepers of Tradition"
+    ]
+   },
+   "supported": true
+  },
   "201388": {
    "card": {
     "kind": "crypt",
@@ -28202,6 +28248,27 @@
     "image": "https://static.krcg.org/card/utakovacsg4.jpg",
     "sets": [
      "Third Edition"
+    ]
+   },
+   "supported": true
+  },
+  "201428": {
+   "card": {
+    "kind": "crypt",
+    "id": 201428,
+    "name": "Vasilis, The Traitor of Don Cruez (G2)",
+    "clan": "Brujah",
+    "capacity": 2,
+    "group": 2,
+    "disciplines": {
+     "Pre": "basic"
+    },
+    "cardText": "Camarilla: If Vasilis is ready, all Giovanni get +1 bleed when bleeding a Methuselah who controls a ready Brujah.",
+    "advanced": false,
+    "image": "https://static.krcg.org/card/vasilisthetraitorofdoncruezg2.jpg",
+    "sets": [
+     "Ancient Hearts",
+     "Camarilla Edition"
     ]
    },
    "supported": true

@@ -1922,6 +1922,11 @@ function fourSeatGame(seed: number): GameState {
             ["w52", "Reginald Moore (G4)", { pre: "superior" as const }],
             ["w53", "Adana de Sforza (G4)", { aus: "basic" as const, cel: "superior" as const, obf: "superior" as const, pot: "superior" as const, pre: "superior" as const, pro: "superior" as const }],
             ["w54", "Jann Berger (G4)", { dem: "basic" as const, for: "basic" as const, cel: "superior" as const, pot: "superior" as const, pre: "superior" as const }],
+            // Bundle D, wave D2: bleed against a ready Ventrue; a Giovanni
+            // aura against a ready Brujah; the prey's hand size.
+            ["w55", "Constanza Vinti (G2)", { cel: "superior" as const, dom: "superior" as const, pot: "superior" as const }],
+            ["w56", "Vasilis, The Traitor of Don Cruez (G2)", { pre: "basic" as const }],
+            ["w57", "Tomaine (G4)", { cel: "superior" as const, pot: "superior" as const, pre: "superior" as const }],
           ] as const
         ).map(([suffix, crypt, disciplines]) => {
           const brujahAntitribu = WAVE_134_CRYPT.has(crypt);
@@ -1978,6 +1983,15 @@ function fourSeatGame(seed: number): GameState {
               : {}),
             ...(crypt === "Jann Berger (G4)"
               ? { clan: "Brujah" as const, sect: "camarilla" as const, title: "prince" as const, titleCity: "Monaco" }
+              : {}),
+            ...(crypt === "Constanza Vinti (G2)"
+              ? { clan: "Brujah" as const, sect: "camarilla" as const, title: "prince" as const, titleCity: "Rome" }
+              : {}),
+            ...(crypt === "Vasilis, The Traitor of Don Cruez (G2)"
+              ? { clan: "Brujah" as const, sect: "camarilla" as const }
+              : {}),
+            ...(crypt === "Tomaine (G4)"
+              ? { clan: "Brujah" as const, sect: "camarilla" as const, title: "primogen" as const }
               : {}),
             ...(crypt === "Tryphosa (G4)"
               ? { clan: "Malkavian" as const, sect: "camarilla" as const, title: "prince" as const, titleCity: "Rome" }
