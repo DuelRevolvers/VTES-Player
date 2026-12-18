@@ -400,6 +400,44 @@ describe("Martinelli's Ring", () => {
     expect(after).toContain("act:Muddled Vampire Hunter:mvh1:M");
   });
 
+  it("wave F9: no Escaped Mental Patient rush at the bearer, and no Mind Tricks or Blessing of Chaos by the bearer", () => {
+    // The rush: Muddled Vampire Hunter's gate, an ally requiring
+    // Malkavian antitribu.
+    const state = threeSeatGame();
+    const emp = makeAlly("emp1", "Alice", 1, { name: "Escaped Mental Patient" });
+    onMinion(emp, "emp1", "Escaped Mental Patient");
+    state.seats[0]!.minions.push(emp);
+    const rush = (engine: VtesEngine) =>
+      ids(engine).filter((i) => i.startsWith("act:Escaped Mental Patient:emp1:"));
+    expect(rush(new VtesEngine(state, testRegistry))).toContain("act:Escaped Mental Patient:emp1:W");
+    onMinion(must(state, "W"), "ring1", "Martinelli's Ring");
+    const after = rush(new VtesEngine(state, testRegistry));
+    expect(after).not.toContain("act:Escaped Mental Patient:emp1:W");
+    expect(after).toContain("act:Escaped Mental Patient:emp1:M");
+
+    // The bearer's own [dem] cards [LSJ 20080212]: Blessing of Chaos as
+    // an action, Mind Tricks once a block is attempted (stealth is only
+    // offered when it is needed, p. 26).
+    const own = (ring: boolean) => {
+      const s = threeSeatGame();
+      const v1 = s.seats[0]!.minions[0]!;
+      Object.assign(v1, { blood: 4, disciplines: { dem: "superior" } });
+      s.seats[0]!.hand.push({ id: "bc1", name: "Blessing of Chaos" }, { id: "mt1", name: "Mind Tricks" });
+      if (ring) onMinion(v1, "ring1", "Martinelli's Ring");
+      const engine = new VtesEngine(s, testRegistry);
+      const blessing = ids(engine).some((i) => i.startsWith("play:Blessing of Chaos:"));
+      runTrace(engine, [
+        ["Alice", "bleed:V1"],
+        ["Alice", "pass"], ["Bob", "pass"], ["Carol", "pass"],
+        ["Alice", "pass"], ["Bob", "block:M"],
+      ]);
+      const tricks = ids(engine).some((i) => i.startsWith("play:Mind Tricks:"));
+      return { blessing, tricks };
+    };
+    expect(own(false)).toEqual({ blessing: true, tricks: true });
+    expect(own(true)).toEqual({ blessing: false, tricks: false });
+  });
+
   it("the bearer's own Dementation and Serpentis action modifiers are not offered; without the Ring they are (wave D2)", () => {
     // "Cannot use [ser] or [dem] cards on themselves" [LSJ 20080212]: an
     // action modifier lands on the acting minion's own action.
@@ -532,14 +570,17 @@ describe("Martinelli's Ring", () => {
       .sort();
     expect(found).toEqual([
       "Babble", // self, target and blocker sides, malkavian-intercept-wave.test.ts (wave F4)
+      "Blessing of Chaos", // the bearer's own action, tested above (wave F9)
       "Childling Muse", // employ gate and arrival burn, tested above
       "Coma", // a bearer may strike with it; never struck at a bearer, malkavian-torpor-wave.test.ts (wave F5)
       "Confusion", // the bearer's own action modifier, tested above (wave D2)
       "Deny", // both halves the bearer's own, tested above (wave F2a)
       "Enchanted Marionette", // equipment: the retainer/equipment gate (wave F2a)
+      "Escaped Mental Patient", // rush gate, tested above (wave F9)
       "Eyes of Chaos", // the bearer's own action modifier, tested above (wave D2)
       "Kindred Spirits", // aimed at another Methuselah: allowed, tested above (wave F2a)
       "Malkavian Rider Clause", // a reaction on a referendum: no minion target
+      "Mind Tricks", // the bearer's own action modifier, tested above (wave F9)
       "Muddled Vampire Hunter", // rush gate, tested above
       "Random Patterns", // both halves, both sides, malkavian-intercept-wave.test.ts (wave F4)
       "Shattered Mirror", // blocker and actor sides, malkavian-block-wave.test.ts (wave F3)

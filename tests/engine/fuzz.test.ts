@@ -1632,6 +1632,12 @@ function fourSeatGame(seed: number): GameState {
     "High Museum of Art, Atlanta",
     "Bleeding the Vine",
     "Vox Senis",
+    // Bundle F, wave F9: one maneuver-or-press credit, a card that bans
+    // four Disciplines' cards around its bearer, and an ally whose own
+    // aggravated hand strike burns him once it resolves.
+    "Mind Tricks",
+    "Blessing of Chaos",
+    "Escaped Mental Patient",
   ];
   const seats = ["A", "B", "C", "D"].map((id, i) => {
     const cards: CardInstance[] = [];
@@ -1901,6 +1907,10 @@ function fourSeatGame(seed: number): GameState {
             ["w47", "Gem Ghastly (G5)", { aus: "basic" as const, dem: "superior" as const, obf: "superior" as const }],
             ["w48", "Aleister Crowley (G5)", { aus: "basic" as const, obf: "basic" as const, dem: "superior" as const, pre: "superior" as const, tha: "superior" as const }],
             ["w49", "Imogen (G2)", { obf: "basic" as const, pro: "basic" as const, vic: "basic" as const, aus: "superior" as const, dem: "superior" as const }],
+            // Bundle F, wave F9: equips a weapon from hand before range,
+            // once each combat. Printed clan, so Escaped Mental Patient
+            // (Malkavian antitribu) can be recruited.
+            ["w50", "White Lily (G4)", { cel: "basic" as const, dom: "basic" as const, for: "basic" as const, dem: "superior" as const, obf: "superior" as const }],
           ] as const
         ).map(([suffix, crypt, disciplines]) => {
           const brujahAntitribu = WAVE_134_CRYPT.has(crypt);
@@ -1947,6 +1957,7 @@ function fourSeatGame(seed: number): GameState {
               : {}),
             ...(crypt === "Aleister Crowley (G5)" ? { clan: "Malkavian" as const, sect: "camarilla" as const } : {}),
             ...(crypt === "Imogen (G2)" ? { title: "archbishop" as const } : {}),
+            ...(crypt === "White Lily (G4)" ? { clan: "Malkavian antitribu" as const } : {}),
             ...(crypt === "Bela (G5)" ? { clan: "Malkavian" as const, sect: "independent" as const } : {}),
             ...(crypt === "Tryphosa (G4)"
               ? { clan: "Malkavian" as const, sect: "camarilla" as const, title: "prince" as const, titleCity: "Rome" }

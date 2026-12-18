@@ -205,6 +205,10 @@ export type EffectPrimitive =
        *  credit, gone unspent at the end of round 1.
        *  docs/brujah-antitribu-design.md §9.3 */
       maneuverFirstRound?: number;
+      /** "…1 optional maneuver OR press during the resulting combat"
+       *  (Mind Tricks superior) — ONE credit spendable as either kind,
+       *  combat-long. docs/malkavian-design.md §14.1 */
+      maneuverOrPress?: number;
       press?: number;
       handStrikesAggravated?: boolean;
       /** "All damage inflicted on vampires during the resulting combat is
@@ -3309,6 +3313,11 @@ export interface CardSpec {
     /** "A vampire can have only one archetype" — at most one card
      *  carrying this key may sit on a given minion. */
     exclusiveKey?: string;
+    /** "Once each combat, before range is determined, White Lily can
+     *  equip with a weapon from your hand (requirements and cost apply as
+     *  normal)" — compiled by `addCombatEquip`, the helper the hand
+     *  vampires' `combatEquip` uses. docs/malkavian-design.md §14.4 */
+    combatEquip?: { tags: string[]; once?: true; unlessHolding?: string[] };
     /** "…they can equip with the FIRST equipment you find in your library
      *  as a +N stealth equip action" (Vast Wealth) — a granted action
      *  whose effect is a deterministic search (§4). */
@@ -4923,7 +4932,20 @@ export interface CardSpec {
      *  on a weapon. Compiled through the same `chooseWeaponStrike` path,
      *  minus the "cannot use equipment" restriction: an ally's own body
      *  is not equipment (§2). */
-    strike?: { damage: number; ranged: boolean; aggravated?: boolean };
+    strike?: {
+      /** `null` with `hand`: strength plus `handBonus`, as a melee weapon. */
+      damage: number | null;
+      ranged: boolean;
+      aggravated?: boolean;
+      /** "Hand strike at +1 damage, aggravated" (Escaped Mental Patient): a
+       *  HAND strike (`source: "hand"`), so close range only and still
+       *  allowed under "hand strikes only". The plain hand strike is
+       *  offered beside it [ANK 20190717-2]. docs/malkavian-design.md §14.3 */
+      hand?: true;
+      handBonus?: number;
+      /** "…burn him at the end of combat if this strike has resolved". */
+      burnSelfIfResolved?: true;
+    };
     /** "This ally can play cards requiring basic Animalism as a vampire
      *  with capacity 5" (p. 11 defines the whole rule; §3). The listed
      *  Disciplines go onto the ally's `MinionState.disciplines`, which is

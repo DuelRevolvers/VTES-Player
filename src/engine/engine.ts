@@ -5458,6 +5458,9 @@ export class VtesEngine implements EngineOps {
   /** Notify in-play cards that a block was declared, before the attempt
    *  resolves (Rebel). */
   private notifyBlockDeclared(af: ActionFrame, blocker: MinionId): void {
+    // The attempt is a fact of the action from here on, failed or not
+    // (Blessing of Chaos [LSJ 20080818]).
+    (af.blockAttempters ??= []).push(blocker);
     const info = {
       actionId: af.actionId,
       blocker,
@@ -5742,6 +5745,11 @@ export class VtesEngine implements EngineOps {
         // superior): the combat has just been pushed, so this is round 1.
         if (own.maneuverFirstRound) {
           (cf.roundManeuvers ??= { acting: 0, opposing: 0 }).acting += own.maneuverFirstRound;
+        }
+        // "…1 optional maneuver or press during the resulting combat"
+        // (Mind Tricks superior): one credit, either kind, combat-long.
+        if (own.maneuverOrPress) {
+          (cf.maneuverOrPress ??= { acting: 0, opposing: 0 }).acting += own.maneuverOrPress;
         }
         cf.pressesCombat.acting += own.press;
         if (own.handStrikesAggravated) cf.handStrikesAggravated.acting = true;
@@ -6725,6 +6733,10 @@ export class VtesEngine implements EngineOps {
     // vampire in combat DODGES").
     if (sa && resolves("acting")) this.notifyStrikeResolved(cf, "acting", sa);
     if (so && resolves("opposing")) this.notifyStrikeResolved(cf, "opposing", so);
+    // "…burn him at the end of combat if this strike has resolved"
+    // (Escaped Mental Patient): marked here, burned when the combat ends.
+    if (sa?.burnStrikerAtCombatEnd && resolves("acting")) (cf.burnAtCombatEnd ??= []).push(cf.acting);
+    if (so?.burnStrikerAtCombatEnd && resolves("opposing")) (cf.burnAtCombatEnd ??= []).push(cf.opposing);
     if (resolves("opposing")) inflict("opposing", so);
     if (resolves("acting")) inflict("acting", sa);
     // AMMO EFFECTS THAT ARE NOT DAMAGE, applied once per gun strike that
@@ -8478,12 +8490,35 @@ export class VtesEngine implements EngineOps {
       selfDamageOnStrike?: { amount: number; aggravated?: boolean; oncePerCombat?: boolean };
       /** Meat Hook's press after an undodged close-range strike. */
       pressOnCloseStrike?: boolean;
+      /** A hand strike printed on an ally (Escaped Mental Patient). */
+      hand?: boolean;
+      /** "…burn him at the end of combat if this strike has resolved". */
+      burnSelfIfResolved?: boolean;
     },
   ): void {
     const cf = this.requireCombat();
     const side = this.sideOf(cf, minion);
     if (cf.committedStrike[side] !== null && cf.committedStrike[side] !== cardId) {
       throw new Error("strike committed to a different weapon");
+    }
+    if (strike.hand) {
+      // A hand strike on the ally's own body: no weapon card, so no gun
+      // count and nothing for "the weapon" riders to find.
+      cf.strikes[side] = {
+        source: "hand",
+        name: strike.name,
+        handBonus: strike.handBonus ?? 0,
+        damage: strike.damage,
+        ranged: false,
+        combatEnds: false,
+        unlockSelf: false,
+        dodge: false,
+        aggravated: strike.aggravated ?? false,
+        stealBlood: 0,
+        ...(strike.burnSelfIfResolved ? { burnStrikerAtCombatEnd: true } : {}),
+      };
+      this.emit({ type: "StrikeChosen", minion, strike: strike.name });
+      return;
     }
     cf.strikes[side] = {
       source: "weapon",
@@ -8929,6 +8964,7 @@ export class VtesEngine implements EngineOps {
     strength?: number;
     maneuver?: number;
     maneuverFirstRound?: number;
+    maneuverOrPress?: number;
     press?: number;
     handStrikesAggravated?: boolean;
     combatAggravated?: boolean;
@@ -8942,6 +8978,9 @@ export class VtesEngine implements EngineOps {
     cur.maneuver += riders.maneuver ?? 0;
     if (riders.maneuverFirstRound) {
       cur.maneuverFirstRound = (cur.maneuverFirstRound ?? 0) + riders.maneuverFirstRound;
+    }
+    if (riders.maneuverOrPress) {
+      cur.maneuverOrPress = (cur.maneuverOrPress ?? 0) + riders.maneuverOrPress;
     }
     cur.press += riders.press ?? 0;
     if (riders.handStrikesAggravated) cur.handStrikesAggravated = true;
@@ -10586,6 +10625,12 @@ export class VtesEngine implements EngineOps {
       const m = findMinion(this.state, id);
       if (!m) continue;
       if (m.attached.some((p) => p.statics.burnAtCombatEnd)) this.burnMinion(m.id);
+    }
+    // A strike that burns its striker once resolved (Escaped Mental
+    // Patient): nothing saves him [LSJ 20001127-2]. Read total — he may
+    // already be gone.
+    for (const id of cf.burnAtCombatEnd ?? []) {
+      if (findMinion(this.state, id)) this.burnMinion(id);
     }
   }
 
@@ -13510,6 +13555,7 @@ export class VtesEngine implements EngineOps {
           if (
             cf.maneuverCredits[cf.awaiting] > 0 ||
             (cf.roundManeuvers?.[cf.awaiting] ?? 0) > 0 ||
+            (cf.maneuverOrPress?.[cf.awaiting] ?? 0) > 0 ||
             closeOnly
           ) {
             options.push({
@@ -13539,11 +13585,18 @@ export class VtesEngine implements EngineOps {
         // only ever buy the `press:end` option below.
         const endOnly = cf.pressesEndOnly?.[cf.awaiting] ?? 0;
         const mandatory = owed ? 1 : 0;
+        // "1 optional maneuver OR press" (Mind Tricks): the flexible
+        // credit counts as a general press here, both directions.
+        // Asked only in the press step, as before: a frame outside it may
+        // carry no press pools at all.
+        const generalPresses = (): number =>
+          cf.presses[cf.awaiting] + cf.pressesCombat[cf.awaiting] + (cf.maneuverOrPress?.[cf.awaiting] ?? 0);
         if (
           !gated &&
           cf.step === "press" &&
-          cf.presses[cf.awaiting] + cf.pressesCombat[cf.awaiting] + continueOnly + endOnly + mandatory > 0
+          generalPresses() + continueOnly + endOnly + mandatory > 0
         ) {
+          const general = generalPresses();
           // A press credit continues combat — or cancels a press to
           // continue (p. 32). Each direction can be barred on its own:
           // "cannot press to continue" (Terror Frenzy), "cannot use presses
@@ -13553,7 +13606,7 @@ export class VtesEngine implements EngineOps {
             // continue for it to cancel yet.
             if (
               !pressBarred(cf, cf.awaiting, true) &&
-              cf.presses[cf.awaiting] + cf.pressesCombat[cf.awaiting] + continueOnly + mandatory > 0
+              general + continueOnly + mandatory > 0
             ) {
               options.push({
                 id: "press:continue",
@@ -13564,7 +13617,7 @@ export class VtesEngine implements EngineOps {
             }
           } else if (
             !pressBarred(cf, cf.awaiting, false) &&
-            cf.presses[cf.awaiting] + cf.pressesCombat[cf.awaiting] + endOnly > 0
+            general + endOnly > 0
           ) {
             options.push({
               id: "press:end",
@@ -14322,8 +14375,14 @@ export class VtesEngine implements EngineOps {
           // Then the unrestricted round credit, which also expires with
           // the round (Alacrity, Survivalist).
           top.roundManeuvers[side] -= 1;
-        } else {
+        } else if (top.maneuverCredits[side] > 0) {
           top.maneuverCredits[side] -= 1;
+        } else if (top.maneuverOrPress && top.maneuverOrPress[side] > 0) {
+          // LAST: the maneuver-or-press credit (Mind Tricks) could still
+          // have bought a press, so every narrower credit pays first.
+          top.maneuverOrPress[side] -= 1;
+        } else {
+          throw new Error("maneuver with no credit");
         }
         top.range = top.range === "close" ? "long" : "close";
         top.awaiting = side === "acting" ? "opposing" : "acting";
@@ -14420,7 +14479,11 @@ export class VtesEngine implements EngineOps {
         } else if (option.toContinue && restricted && restricted[side] > 0) restricted[side] -= 1;
         else if (!option.toContinue && endOnly && endOnly[side] > 0) endOnly[side] -= 1;
         else if (top.presses[side] > 0) top.presses[side] -= 1;
-        else top.pressesCombat[side] -= 1;
+        else if (top.pressesCombat[side] > 0) top.pressesCombat[side] -= 1;
+        // LAST: the maneuver-or-press credit (Mind Tricks) could still have
+        // bought a maneuver. docs/malkavian-design.md §14.1
+        else if (top.maneuverOrPress && top.maneuverOrPress[side] > 0) top.maneuverOrPress[side] -= 1;
+        else throw new Error("press with no credit");
         top.willContinue = option.toContinue;
         top.awaiting = side === "acting" ? "opposing" : "acting";
         top.declines = 0;

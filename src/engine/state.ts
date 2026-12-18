@@ -853,6 +853,13 @@ export interface PermanentStatics {
    *  eight call sites honours it at once.
    *  docs/library-audit.md §2 */
   untargetableByDisciplines?: string[];
+  /** "In combat, opposing vampires cannot play cards requiring [dem],
+   *  [chi], [dom] or [pre]. If this vampire attempts to block, the acting
+   *  vampire cannot play action modifier cards requiring any of those
+   *  Disciplines until the end of the action" (Blessing of Chaos). Read in
+   *  `modeRefusal`, the one per-minion play gate, through
+   *  `bannedDisciplinesFor`. docs/malkavian-design.md §14.2 */
+  bansDisciplineCards?: string[];
   /** "In combat, strikes made by this ally cannot be dodged" (Aggressive
    *  Corpse). Checked against the STRIKER at resolution rather than
    *  stamped onto each Strike as `Strike.undodgeable` is: the minion can
@@ -3210,6 +3217,12 @@ export interface ActionFrame {
   played: Array<{ minion: MinionId; card: string; mode?: DisciplineLevel | null }>;
   /** Who successfully blocked (for "if they do not block" riders). */
   blockedBy: MinionId | null;
+  /** Every minion that ATTEMPTED to block this action, in order, whether
+   *  the attempt succeeded or not ("if this vampire attempts to block",
+   *  Blessing of Chaos [LSJ 20080818]). Appended in `notifyBlockDeclared`,
+   *  which both block paths pass through. OPTIONAL: a frame saved before
+   *  0.13.29 has none. docs/malkavian-design.md §14.2 */
+  blockAttempters?: MinionId[];
   /** Deferred "burn N if this minion did not block" (Forced Awakening).
    *  `seat` set: the penalty is N POOL from that Methuselah instead of N
    *  blood from the minion (WMRH Talk Radio), the minion still naming
@@ -3331,6 +3344,9 @@ export interface ActionFrame {
      *  combat" (Alacrity superior) — into `roundManeuvers`, not the
      *  combat-long `maneuverCredits`. */
     maneuverFirstRound?: number;
+    /** "…1 optional maneuver or press during the resulting combat" (Mind
+     *  Tricks superior) — into the combat frame's `maneuverOrPress`. */
+    maneuverOrPress?: number;
     press: number;
     handStrikesAggravated: boolean;
     /** "All damage inflicted on vampires during the resulting combat is
@@ -3866,6 +3882,12 @@ export interface Strike {
    *  1 counter from this card" (Weighted Walking Stick) — the card whose
    *  counters this strike spends. */
   depletesCard?: CardInstanceId;
+  /** "…burn him at the end of combat if this strike has resolved"
+   *  (Escaped Mental Patient): when this strike RESOLVES, its striker goes
+   *  on the combat frame's `burnAtCombatEnd`. A strike that never resolves
+   *  (the other side's strike: combat ends) burns nobody [LSJ 20001127-2].
+   *  docs/malkavian-design.md §14.3 */
+  burnStrikerAtCombatEnd?: boolean;
   /** "Strike: … WITH FIRST STRIKE" (Quick Jab) — this strike resolves
    *  before a normal one (p. 33). One of three sources, all folded by
    *  `hasFirstStrike`. docs/first-strike-design.md §1 */
@@ -4278,6 +4300,17 @@ export interface CombatFrame {
    *  OPTIONAL: a combat frame saved before 0.13.14 has none, so every
    *  reader treats a missing record as zero. */
   roundManeuvers?: { acting: number; opposing: number };
+  /** "1 optional maneuver OR press during the resulting combat" (Mind
+   *  Tricks superior): ONE combat-long credit, offered in both the range
+   *  step and the press step, and spent LAST of every maneuver or press
+   *  credit, so a narrower credit pays first. OPTIONAL: a frame saved
+   *  before 0.13.29 has none. docs/malkavian-design.md §14.1 */
+  maneuverOrPress?: { acting: number; opposing: number };
+  /** Minions to burn at the end of this combat because a strike of theirs
+   *  carrying `burnStrikerAtCombatEnd` resolved (Escaped Mental Patient).
+   *  Burned beside Blood Brother Ambush's one-fight allies. OPTIONAL: a
+   *  frame saved before 0.13.29 has none. docs/malkavian-design.md §14.3 */
+  burnAtCombatEnd?: MinionId[];
   /** "…can prevent 1 damage during the FIRST ROUND of the resulting
    *  combat" (Precognition). Spent before `preventCredits`, being the
    *  use-it-or-lose-it pool — the rule `closeManeuvers` follows.

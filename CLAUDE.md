@@ -106,7 +106,7 @@ asserted by `tests/cards/no-partial-cards.test.ts`.
 - **Any new `vtes-` localStorage key** must use that prefix; the backup
   takes keys by prefix (`tests/ui/backup.test.ts`).
 
-**Green baseline: 453 test files, 6115 tests** (0.13.28), with
+**Green baseline: 454 test files, 6141 tests** (0.13.29), with
 `npm run typecheck`, `vite build` and `npm run simulate` all clean. If a
 fresh session sees fewer, something regressed.
 
@@ -139,10 +139,11 @@ fresh session sees fewer, something regressed.
    0.13.19, F7b Learjet 0.13.20, §7), F3 (0.13.21, §8), F4 (0.13.22, §9),
    F5 (0.13.23, §10) and F6 (0.13.24, §11). Every built reading F2–F6
    left open is confirmed (owner, 2026-12-18, §5.2), and Mind Tricks's
-   new rider may be built without a separate review. F8 is built
-   (0.13.27, §12, approved 2026-12-18), and F10 (0.13.28, §13).
-   **Next: F9.** F11's
-   kernel work needs its own design section and owner review first.
+   new rider may be built without a separate review. F8 (0.13.27,
+   §12), F10 (0.13.28, §13; Imogen's readings confirmed 2026-12-18) and
+   F9 (0.13.29, §14) are built; F9's two readings (§14.5) await the
+   owner. **Next: F11**, whose kernel work needs its own design section
+   and owner review first.
 3. **PHASE 9 — PUBLISH.** Groundwork done (`docs/pages-design.md`).
    Deploying is the owner's act.
 4. **AI.** The 2026-09-18 set is resolved (items 0–9 built, playstyles

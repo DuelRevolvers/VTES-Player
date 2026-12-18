@@ -1,5 +1,5 @@
 {
- "fetchedAt": "2026-12-18T14:57:28.881Z",
+ "fetchedAt": "2026-12-18T15:31:26.203Z",
  "pool": [
   "Fifth Edition",
   "Fifth Edition (Anarch)",
@@ -1860,6 +1860,32 @@
     "sets": [
      "Anarchs",
      "Keepers of Tradition"
+    ]
+   },
+   "supported": true
+  },
+  "100182": {
+   "card": {
+    "kind": "library",
+    "id": 100182,
+    "name": "Blessing of Chaos",
+    "types": [
+     "Action"
+    ],
+    "clans": [],
+    "disciplines": [
+     "dem"
+    ],
+    "poolCost": null,
+    "bloodCost": 1,
+    "cardText": "+1 stealth action.\n[dem] Put this card on this vampire. In combat, opposing vampires cannot play cards requiring Dementation [dem], Chimerstry [chi], Dominate [dom] or Presence [pre]. If this vampire attempts to block, the acting vampire cannot play action modifier cards requiring any of those Disciplines until the end of the action.\n[DEM] As above, and minions cannot perform actions requiring any of those Disciplines directed at this vampire.",
+    "burnOption": false,
+    "image": "https://static.krcg.org/card/blessingofchaos.jpg",
+    "sets": [
+     "Sabbat",
+     "Camarilla Edition",
+     "Third Edition",
+     "Print on Demand"
     ]
    },
    "supported": true
@@ -6515,6 +6541,33 @@
     "image": "https://static.krcg.org/card/esbat.jpg",
     "sets": [
      "Third Edition"
+    ]
+   },
+   "supported": true
+  },
+  "100661": {
+   "card": {
+    "kind": "library",
+    "id": 100661,
+    "name": "Escaped Mental Patient",
+    "types": [
+     "Ally"
+    ],
+    "clans": [
+     "Malkavian antitribu"
+    ],
+    "disciplines": [],
+    "poolCost": 2,
+    "bloodCost": null,
+    "cardText": "Mortal with 1 life. 1 strength, 0 bleed.\nThis ally can strike: hand strike at +1 damage, aggravated; burn him at the end of combat if this strike has resolved. This ally can enter combat with a minion as a Ⓓ action.",
+    "burnOption": false,
+    "image": "https://static.krcg.org/card/escapedmentalpatient.jpg",
+    "sets": [
+     "Sabbat",
+     "Sabbat War",
+     "Black Hand",
+     "Third Edition",
+     "Print on Demand"
     ]
    },
    "supported": true
@@ -11459,6 +11512,33 @@
     "image": "https://static.krcg.org/card/puppetmaster.jpg",
     "sets": [
      "Fifth Edition"
+    ]
+   },
+   "supported": true
+  },
+  "101216": {
+   "card": {
+    "kind": "library",
+    "id": 101216,
+    "name": "Mind Tricks",
+    "types": [
+     "Action Modifier"
+    ],
+    "clans": [],
+    "disciplines": [
+     "dem"
+    ],
+    "poolCost": null,
+    "bloodCost": 1,
+    "cardText": "[dem] +1 stealth.\n[DEM] As above, with 1 optional maneuver or press during the resulting combat if this vampire is blocked.",
+    "burnOption": false,
+    "image": "https://static.krcg.org/card/mindtricks.jpg",
+    "sets": [
+     "Sabbat",
+     "Camarilla Edition",
+     "Third Edition",
+     "First Blood",
+     "Print on Demand"
     ]
    },
    "supported": true
@@ -27770,6 +27850,32 @@
    },
    "supported": true
   },
+  "201467": {
+   "card": {
+    "kind": "crypt",
+    "id": 201467,
+    "name": "White Lily (G4)",
+    "clan": "Malkavian antitribu",
+    "capacity": 8,
+    "group": 4,
+    "disciplines": {
+     "Cel": "basic",
+     "Dom": "basic",
+     "For": "basic",
+     "Dem": "superior",
+     "Obf": "superior"
+    },
+    "cardText": "Sabbat: Once each combat, before range is determined, White Lily can equip with a weapon from your hand (requirements and cost apply as normal). Black Hand.",
+    "advanced": false,
+    "image": "https://static.krcg.org/card/whitelilyg4.jpg",
+    "sets": [
+     "Third Edition promo",
+     "Third Edition",
+     "Print on Demand"
+    ]
+   },
+   "supported": true
+  },
   "201490": {
    "card": {
     "kind": "crypt",
@@ -38890,6 +38996,120 @@
     },
     {
      "id": 201417,
+     "copies": 1
+    }
+   ]
+  },
+  {
+   "set": "Third Edition",
+   "name": "Starter Kit Malkavian antitribu",
+   "cards": [
+    {
+     "id": 100199,
+     "copies": 2
+    },
+    {
+     "id": 100362,
+     "copies": 4
+    },
+    {
+     "id": 100405,
+     "copies": 3
+    },
+    {
+     "id": 100521,
+     "copies": 1
+    },
+    {
+     "id": 100616,
+     "copies": 1
+    },
+    {
+     "id": 100617,
+     "copies": 1
+    },
+    {
+     "id": 100661,
+     "copies": 1
+    },
+    {
+     "id": 100682,
+     "copies": 3
+    },
+    {
+     "id": 100834,
+     "copies": 2
+    },
+    {
+     "id": 100996,
+     "copies": 1
+    },
+    {
+     "id": 101055,
+     "copies": 3
+    },
+    {
+     "id": 101081,
+     "copies": 2
+    },
+    {
+     "id": 101125,
+     "copies": 4
+    },
+    {
+     "id": 101216,
+     "copies": 2
+    },
+    {
+     "id": 101310,
+     "copies": 1
+    },
+    {
+     "id": 101321,
+     "copies": 2
+    },
+    {
+     "id": 101345,
+     "copies": 1
+    },
+    {
+     "id": 101475,
+     "copies": 2
+    },
+    {
+     "id": 101685,
+     "copies": 1
+    },
+    {
+     "id": 101913,
+     "copies": 2
+    },
+    {
+     "id": 101948,
+     "copies": 3
+    },
+    {
+     "id": 101949,
+     "copies": 1
+    },
+    {
+     "id": 200122,
+     "copies": 1
+    },
+    {
+     "id": 200182,
+     "copies": 1
+    },
+    {
+     "id": 200208,
+     "copies": 1
+    },
+    {
+     "id": 200572,
+     "copies": 1
+    },
+    {
+     "id": 201110,
      "copies": 1
     }
    ]

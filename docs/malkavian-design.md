@@ -1086,7 +1086,8 @@ Lenelle's `ashExchange`.
   goes to that Methuselah's ash heap; the named card goes to their hand.
   Not a discard, so no replacement draw.
 
-**Readings built** (no rulings print on Imogen):
+**Readings built** (no rulings print on Imogen), **confirmed by the
+owner on 2026-12-18**:
 
 1. **Imogen's controller names the ash heap card, at announcement**, as
    Lenelle's are (p. 25). The hand card is random, so it is drawn at
@@ -1109,3 +1110,128 @@ Lenelle's `ashExchange`.
   the new precon, and the hand play test read Gem's static as an unbuilt
   vampire's. It now reads Philip van Vermeer IV, who prints the same
   clause.
+
+## 14. Wave F9 — combat (built 0.13.29)
+
+Four cards that act in combat. The owner approved building Mind Tricks's
+new credit without a separate review (§5.2); this section is the record.
+Imogen's three readings (§13.3) were confirmed on 2026-12-18.
+
+### 14.1 Mind Tricks (101216)
+
+"[dem] +1 stealth. [DEM] As above, with 1 optional maneuver or press
+during the resulting combat if this vampire is blocked."
+
+- **Basic:** `modifyStealth` 1.
+- **Superior:** `modifyStealth` 1 and a new `actorCombatRider` field,
+  `maneuverOrPress: 1`. When the block becomes combat it goes into a new
+  combat-frame pool, `maneuverOrPress`. It lasts the whole combat.
+- **One credit, either kind.** The range step offers `maneuver:credit`
+  and the press step offers `press:continue` or `press:end` while the pool
+  holds one. Spending it as a maneuver spends the press too, because they
+  are the same credit.
+- **Spent last.** Every other maneuver or press credit is spent first, so
+  the flexible credit is never wasted on a choice a narrower credit could
+  have paid for. This is the order `closeManeuvers` set for restricted
+  credits.
+- Maneuver and press bars (`maneuverBarred`, `pressBarred`) apply to it
+  as to any credit.
+
+### 14.2 Blessing of Chaos (100182)
+
+"+1 stealth action. [dem] Put this card on this vampire. In combat,
+opposing vampires cannot play cards requiring Dementation, Chimerstry,
+Dominate or Presence. If this vampire attempts to block, the acting
+vampire cannot play action modifier cards requiring any of those
+Disciplines until the end of the action. [DEM] As above, and minions
+cannot perform actions requiring any of those Disciplines directed at
+this vampire."
+
+- **The action:** `actionStealth` 1 and `attachSelf`, as Preternatural
+  Strength does.
+- **A new static, `bansDisciplineCards`** (`["dem", "chi", "dom", "pre"]`),
+  read in `modeRefusal`, the one per-minion play gate. It bars a card when:
+  1. a combat is live, the minion is a vampire, and the other combatant
+     carries the static; or
+  2. the minion is the acting minion of the live action, the card is an
+     action modifier, and a minion that **attempted to block** this action
+     carries the static.
+- **"Attempts to block" is recorded at the attempt.** `notifyBlockDeclared`,
+  the one place both block paths pass through, appends the blocker to a
+  new action-frame list, `blockAttempters`. [LSJ 20080818]: the ban holds
+  from the attempt to the end of the action, even if the block fails.
+- **Superior:** the mode's statics add `untargetableByDisciplines` with
+  the same four Disciplines (Aggressive Corpse's static). `untargetableBy`
+  already reads it at every directed-action site.
+
+### 14.3 Escaped Mental Patient (100661)
+
+"Mortal with 1 life. 1 strength, 0 bleed. This ally can strike: hand
+strike at +1 damage, aggravated; burn him at the end of combat if this
+strike has resolved. This ally can enter combat with a minion as a Ⓓ
+action."
+
+- **The rush:** `rush: { targets: "minion" }`, as Amam the Devourer's.
+- **The strike:** `ally.strike` gains three fields: `hand` (a hand
+  strike, so `source: "hand"`, close range only, and allowed under
+  "hand strikes only"), `handBonus` (+1 on his strength) and
+  `burnSelfIfResolved`. `damage: null` means strength plus the bonus, as
+  for a melee weapon. The plain hand strike is still offered beside it
+  [ANK 20190717-2].
+- **The burn:** a strike carrying `burnSelfIfResolved` puts its striker
+  on a new combat-frame list, `burnAtCombatEnd`, when the strike
+  resolves. `burnOneFightAllies` (Blood Brother Ambush's end-of-combat
+  burn) burns that list too. A strike: combat ends from the other side
+  stops his strike from resolving, so he is not burned [LSJ 20001127-2].
+  A strike from another card is not his own strike, so it doesn't burn
+  him [RTR 20020501].
+
+### 14.4 White Lily (G4) (201467)
+
+"Sabbat: Once each combat, before range is determined, White Lily can
+equip with a weapon from your hand (requirements and cost apply as
+normal). Black Hand."
+
+- Fatima's ability, built for hand play (`hand-play-design.md` §12.5 path
+  3b), is the same sentence. Its block in `handplay.ts` moves into one
+  exported helper in `compile.ts`, `addCombatEquip`, and a new
+  `permanent.combatEquip` spec field calls it. Fatima and Castiel call the
+  same helper, so the two can't drift.
+- Only while she is a combatant [ANK 20221021], once each combat, through
+  the built `playFromHand` choice list, so requirements and cost apply.
+  It isn't an action, so action cost cuts don't reach it.
+- Tagged `blackHand`, as Mosfair is.
+
+### 14.5 Readings to confirm
+
+1. **Blessing of Chaos, "cards requiring" a banned Discipline:** a card
+   whose requirement lists alternatives (for example [cel] or [pre]) is
+   barred only when the vampire can't meet it without a banned
+   Discipline. A card that requires two Disciplines together is barred
+   when either is banned.
+2. **Escaped Mental Patient, a dodged strike:** a dodge cancels the
+   strike's effects (p. 33), but the strike still resolves, so he still
+   burns. The burn is his card's effect, not the strike's.
+
+### 14.6 Found while building
+
+- **Engine defect:** `untargetableByDisciplines` ("cannot be the target of
+  directed actions requiring …", Aggressive Corpse) was passed the card's
+  Disciplines in only two branches of `enumerateActionTargets`. Mind Numb
+  (`actionStun`), the steal, diablerie and attach branches ignored it, as
+  did the "Ⓓ put this card on any minion" enumerator (Enrage superior)
+  and `enumerateRushTargets`. All of them pass it now. Aggressive Corpse
+  is an ally, and most of those branches target vampires, so the gap only
+  showed once a vampire could carry the static.
+- **Engine defect:** Martinelli's Ring's "cannot have" gate covered only
+  retainers and equipment, so a bearer could play an action card that
+  puts itself on its actor (Blessing of Chaos). The gate in
+  `requirementRefusal` now covers any card with an `attachSelf` onto its
+  own actor. Mind Tricks is the bearer's own [dem] action modifier,
+  barred as Confusion is [LSJ 20080212], and Escaped Mental Patient's
+  rush can't target a bearer, as Muddled Vampire Hunter's can't. The
+  Ring's pinned card list in `keepers-titles.test.ts` has all three.
+- **Starter Kit Malkavian antitribu (Third Edition) reaches 100%.** At 5
+  crypt and 43 library it stays out of the deck chooser, but it still
+  gets a play style: **stalker** (Cloak the Gathering ×4, Lost in Crowds
+  ×4, Kindred Spirits ×3).

@@ -680,6 +680,11 @@ const PRECON_STYLE: Record<string, string> = {
   // political actions with Voter Captivation behind them.
   "Starter Kit Brujah antitribu":
     "A half-size brawler — Undead Strength and Torn Signpost up close, with Kine Resources Contested votes on the side.",
+  // --- Third Edition (legacy, whole since Bundle F wave F9) --- Read off
+  // the deck: Cloak the Gathering ×4, Lost in Crowds ×4 and Swallowed by
+  // the Night ×2 behind Kindred Spirits ×3, with Telepathic Counter ×3.
+  "Starter Kit Malkavian antitribu":
+    "A half-size stealth bleeder — Cloak the Gathering and Lost in Crowds get Kindred Spirits through, and Telepathic Counter answers back.",
   // --- Third Edition (legacy, whole since Bundle C wave 137) --- Read off
   // the deck: 28 combat cards led by Flash and Undead Strength, and 13
   // political actions (Kine Resources Contested ×6, two Crusades) behind

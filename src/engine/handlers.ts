@@ -646,6 +646,9 @@ export interface EngineOps {
     /** "…an optional maneuver during the FIRST ROUND of the resulting
      *  combat" (Alacrity superior). */
     maneuverFirstRound?: number;
+    /** "…1 optional maneuver or press during the resulting combat" (Mind
+     *  Tricks superior) — one credit, either kind. */
+    maneuverOrPress?: number;
     press?: number;
     handStrikesAggravated?: boolean;
     /** "All damage inflicted on vampires during the resulting combat is
@@ -1117,6 +1120,11 @@ export interface EngineOps {
       selfDamageOnStrike?: { amount: number; aggravated?: boolean; oncePerCombat?: boolean };
       /** Meat Hook's continue-only press after an undodged close strike. */
       pressOnCloseStrike?: boolean;
+      /** A strike printed on an ally's BODY that is a hand strike
+       *  (Escaped Mental Patient): `source: "hand"`, no weapon card. */
+      hand?: boolean;
+      /** "…burn him at the end of combat if this strike has resolved". */
+      burnSelfIfResolved?: boolean;
     },
   ): void;
 }

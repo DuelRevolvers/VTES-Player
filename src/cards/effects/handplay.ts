@@ -48,6 +48,7 @@ import { RED_LIST_TAG, SLAVE_TAG_PREFIX, TITLE_SECT, canAct, capacityOf, current
 import { backfillCentralQueries } from "./cards.ts";
 import {
   HAND_WINDOW_KEY,
+  addCombatEquip,
   applyPlayFromHand,
   combatEndsBarred,
   compileSpec,
@@ -2150,41 +2151,9 @@ function handVampireHandler(def: HandVampireDef): CardHandler {
   // while it is a combatant. `once` latches it in the combat frame's
   // `usedThisCombat`; Castiel's `unlessHolding` hides it while he carries a
   // melee weapon, so each round's step offers it again until he does.
-  if (def.combatEquip) {
-    const eq = def.combatEquip;
-    const filter: PlayFromHandFilter = { types: ["equipment"], tags: [...eq.tags] };
-    const priorOptions = h.abilityOptions;
-    const priorUse = h.useAbility;
-    h.abilityOptions = (entry, owner, ctx) => {
-      const out = priorOptions?.(entry, owner, ctx) ?? [];
-      const cf = ctx.combat;
-      if (ctx.window !== "combat.beforeRange" || !cf || cf.endedPrematurely) return out;
-      if (owner.minion !== entry.card.id || (cf.acting !== entry.card.id && cf.opposing !== entry.card.id)) return out;
-      if (eq.once && cf.usedThisCombat.includes(entry.card.id)) return out;
-      const me = findMinion(ctx.state, entry.card.id);
-      if (!me || me.controller !== ctx.seat) return out;
-      const held = eq.unlessHolding;
-      if (held && me.attached.some((p) => held.every((t) => p.tags.includes(t)))) return out;
-      for (const c of playFromHandChoices(ctx, filter, me)) {
-        out.push({
-          id: `ability:${def.name}:${entry.card.id}:equip:${c.params["from"]}:${c.params["fmode"]}`,
-          kind: "useAbility",
-          label: `${me.name}: equip ${c.label} from your hand`,
-          source: entry.card.id,
-          params: { equip: "1", ...c.params },
-        });
-      }
-      return out;
-    };
-    h.useAbility = (entry, owner, choice, ops) => {
-      if (choice.params["equip"] !== "1") {
-        priorUse?.(entry, owner, choice, ops);
-        return;
-      }
-      if (eq.once) ops.markUsedThisCombat(entry.card.id);
-      applyPlayFromHand(ops, filter, owner.seat, entry.card.id, choice.params);
-    };
-  }
+  // The one helper White Lily's crypt card uses too (malkavian-design.md
+  // §14.4).
+  if (def.combatEquip) addCombatEquip(h, def.name, def.combatEquip);
   // §12.4: "When Michael enters combat, you may draw 1 card". Its window
   // opens for its controller as each combat it is in begins, above the
   // combat frame; Done lets the combat go on. Its own entry only, and not

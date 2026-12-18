@@ -586,6 +586,15 @@ export function requirementRefusal(m: MinionState, spec: CardSpec): Refusal | nu
   ) {
     return { code: "barred" };
   }
+  // …and an ACTION card that puts itself on its own actor ("Put this card
+  // on this vampire", Blessing of Chaos): the bearer would have it.
+  // docs/malkavian-design.md §14.6
+  if (
+    spec.modes.some((md) => md.effects.some((e) => e.kind === "attachSelf" && e.target === undefined)) &&
+    bearerBarsCard(m, specRequirement(spec))
+  ) {
+    return { code: "barred" };
+  }
   return null;
 }
 
@@ -727,13 +736,23 @@ export function canPlayMode(
 export function modeRefusal(
   m: MinionState,
   mode: CardMode,
-  spec: Pick<CardSpec, "name">,
+  spec: Pick<CardSpec, "name"> & { cardType?: CardSpec["cardType"]; costTypes?: CardHandler["costTypes"] },
   state: GameState | null,
 ): Refusal | null {
   if (
     m.attached.some((p) => (p.statics.cannotPlayCardNames ?? []).includes(spec.name))
   ) {
     return { code: "barred" };
+  }
+  // "Opposing vampires cannot play cards requiring [dem][chi][dom][pre]"
+  // in combat, and the acting vampire's action modifiers once the bearer
+  // attempts to block (Blessing of Chaos). docs/malkavian-design.md §14.2
+  if (mode.discipline !== null && state !== null) {
+    const types = spec.cardType
+      ? COST_TYPES_BY_CARD_TYPE[spec.cardType]
+      : (spec.costTypes?.(mode.level) ?? []);
+    const banned = bannedDisciplinesFor(m, state, types.includes("actionModifier"));
+    if (banned.size > 0 && !disciplineOkWithout(m, mode, banned)) return { code: "barred" };
   }
   // "This vampire cannot play cards requiring Disciplines until the action
   // is complete" (Concoction of Vitality) — read off the live action frame,
@@ -766,6 +785,47 @@ export function modeRefusal(
  * never stack to superior [ANK 20180111]: each is asked on its own.
  * docs/tremere-antitribu-design.md §6.3
  */
+/** The Disciplines `m` may not play cards requiring right now, from a
+ *  `bansDisciplineCards` static (Blessing of Chaos): on the OTHER
+ *  combatant of a live combat, for a vampire; and on a minion that
+ *  ATTEMPTED to block the live action, for its acting minion's action
+ *  modifiers — from the attempt to the end of the action, even when the
+ *  block fails [LSJ 20080818]. Derived, never stored: both frames say
+ *  who is in them. docs/malkavian-design.md §14.2 */
+function bannedDisciplinesFor(m: MinionState, state: GameState, actionModifier: boolean): Set<string> {
+  const out = new Set<string>();
+  const add = (id: MinionId): void => {
+    const b = findMinion(state, id);
+    for (const p of b?.attached ?? []) for (const d of p.statics.bansDisciplineCards ?? []) out.add(d);
+  };
+  const cf = state.frames.find((f) => f.kind === "combat");
+  if (m.kind === "vampire" && cf?.kind === "combat") {
+    if (cf.acting === m.id) add(cf.opposing);
+    else if (cf.opposing === m.id) add(cf.acting);
+  }
+  if (actionModifier) {
+    const af = state.frames.find((f) => f.kind === "action");
+    if (af?.kind === "action" && af.acting === m.id) {
+      for (const b of af.blockAttempters ?? []) add(b);
+    }
+  }
+  return out;
+}
+
+/** Can `m` meet this mode's requirement WITHOUT any of `banned`? A banned
+ *  Discipline in an "all" requirement bars the card outright; a list of
+ *  alternatives keeps only the allowed ones (§14.5 reading 1). */
+function disciplineOkWithout(m: MinionState, mode: CardMode, banned: Set<string>): boolean {
+  const d = mode.discipline;
+  if (d === null) return true;
+  if (typeof d === "object" && !Array.isArray(d)) {
+    return !d.all.some((x) => banned.has(x)) && disciplineOk(m, mode);
+  }
+  const allowed = (Array.isArray(d) ? d : [d]).filter((x) => !banned.has(x));
+  if (allowed.length === 0) return false;
+  return disciplineOk(m, { ...mode, discipline: allowed.length === 1 ? allowed[0]! : allowed });
+}
+
 function disciplineOk(m: MinionState, mode: CardMode): boolean {
   if (mode.discipline === null) return true;
   const has = disciplinesOf(m);
@@ -1369,6 +1429,62 @@ function fetchEquipmentChoices(
     out.push({ card: card.id, name: card.name, mode, cost });
   }
   return out;
+}
+
+/**
+ * "Once each combat, before range is determined, <this vampire> can equip
+ * with a weapon from your hand (requirements and cost apply as normal)"
+ * (White Lily; Fatima and Castiel in hand play, hand-play-design.md §12.5
+ * path 3b). The built `playFromHand`, one option per weapon and version,
+ * in `combat.beforeRange`, for its own controller while it is a combatant
+ * [ANK 20221021]. `once` latches it in the combat frame's
+ * `usedThisCombat`; `unlessHolding` hides it while the vampire carries a
+ * card with those tags, so each round's step offers it again until then.
+ * ONE helper for the crypt card and the hand vampires, so the two cannot
+ * drift. docs/malkavian-design.md §14.4
+ */
+export function addCombatEquip(
+  h: CardHandler,
+  name: string,
+  eq: { tags: string[]; once?: true; unlessHolding?: string[] },
+): void {
+  const filter: PlayFromHandFilter = { types: ["equipment"], tags: [...eq.tags] };
+  const priorOptions = h.abilityOptions?.bind(h);
+  const priorUse = h.useAbility?.bind(h);
+  h.abilityOptions = (entry, owner, ctx) => {
+    const out = priorOptions?.(entry, owner, ctx) ?? [];
+    const cf = ctx.combat;
+    if (ctx.window !== "combat.beforeRange" || !cf || cf.endedPrematurely) return out;
+    // The vampire the card is ON: a hand vampire's entry is its own card,
+    // a crypt card's sits on its minion — `owner.minion` is both.
+    const self = owner.minion;
+    if (self === null || (cf.acting !== self && cf.opposing !== self)) return out;
+    if (eq.once && cf.usedThisCombat.includes(self)) return out;
+    const me = findMinion(ctx.state, self);
+    if (!me || me.controller !== ctx.seat) return out;
+    const held = eq.unlessHolding;
+    if (held && me.attached.some((p) => held.every((t) => p.tags.includes(t)))) return out;
+    for (const c of playFromHandChoices(ctx, filter, me)) {
+      out.push({
+        id: `ability:${name}:${entry.card.id}:equip:${c.params["from"]}:${c.params["fmode"]}`,
+        kind: "useAbility",
+        label: `${me.name}: equip ${c.label} from your hand`,
+        source: entry.card.id,
+        params: { equip: "1", ...c.params },
+      });
+    }
+    return out;
+  };
+  h.useAbility = (entry, owner, choice, ops) => {
+    if (choice.params["equip"] !== "1") {
+      priorUse?.(entry, owner, choice, ops);
+      return;
+    }
+    const self = owner.minion;
+    if (self === null) throw new Error(`${name}: equip with no bearer`);
+    if (eq.once) ops.markUsedThisCombat(self);
+    applyPlayFromHand(ops, filter, owner.seat, self, choice.params);
+  };
 }
 
 /** Apply a `playFromHand` choice recorded in the option params. Exported
@@ -2272,8 +2388,10 @@ function enumerateRushTargets(
     for (const m of s.minions) {
       if (m.id === actor.id) continue;
       if (!isReady(m)) continue;
-      // "…cannot be the target of other Methuselahs' actions" (Secure Haven).
-      if (untargetableBy(m, actor.controller, actor)) continue;
+      // "…cannot be the target of other Methuselahs' actions" (Secure Haven),
+      // and "…actions requiring [pre] directed at this vampire" (Blessing
+      // of Chaos superior): a rush CARD names what it requires.
+      if (untargetableBy(m, actor.controller, actor, e.sourceRequires?.disciplines ?? [])) continue;
       // Every term the card prints — the same function resolution asks
       // again, so the two cannot drift (docs/hand-rush-design.md §4.1).
       if (!rushTargetOk(state, actor, m, e)) continue;
@@ -2490,7 +2608,7 @@ function enumerateActionTargets(
       if (s.ousted) continue;
       for (const m of s.minions) {
         if (m.kind !== "vampire") continue;
-        if (untargetableBy(m, seatId, actor)) continue;
+        if (untargetableBy(m, seatId, actor, cardDisciplines)) continue;
         targets.push(m.id);
       }
     }
@@ -2641,7 +2759,7 @@ function enumerateActionTargets(
         if (m.id === actor.id) continue;
         // "Cannot be the target of other Methuselahs' actions" (Secure
         // Haven) — asked wherever an action picks a minion target.
-        if (untargetableBy(m, seatId, actor)) continue;
+        if (untargetableBy(m, seatId, actor, cardDisciplines)) continue;
         targets.push(m.id);
       }
     }
@@ -2671,7 +2789,7 @@ function enumerateActionTargets(
         if (m.kind !== "vampire" || !m.inTorpor || cannotDiablerize(actor)) continue;
         // "an OLDER vampire in torpor" (Stealing Years).
         if (e.olderOnly === true && capacityOf(m) <= actorCapacity) continue;
-        if (untargetableBy(m, seatId, actor)) continue;
+        if (untargetableBy(m, seatId, actor, cardDisciplines)) continue;
         targets.push(m.id);
       }
     }
@@ -2684,7 +2802,7 @@ function enumerateActionTargets(
       for (const m of s.minions) {
         // "…from a minion" — no "ready", so in torpor too (§6.7).
         if (m.blood <= 0) continue;
-        if (untargetableBy(m, seatId, actor)) continue;
+        if (untargetableBy(m, seatId, actor, cardDisciplines)) continue;
         targets.push(m.id);
       }
     }
@@ -2698,7 +2816,7 @@ function enumerateActionTargets(
       for (const m of s.minions) {
         if (e.what === "retainer") {
           if (m.kind !== "vampire" || m.id === actor.id) continue;
-          if (untargetableBy(m, seatId, actor)) continue;
+          if (untargetableBy(m, seatId, actor, cardDisciplines)) continue;
           // The target is the RETAINER, not its bearer.
           for (const p of m.attached) {
             if (p.tags.includes("retainer")) targets.push(p.card.id);
@@ -2711,7 +2829,7 @@ function enumerateActionTargets(
           // "…a vampire IN TORPOR".
           if (m.kind !== "vampire" || !m.inTorpor) continue;
         }
-        if (untargetableBy(m, seatId, actor)) continue;
+        if (untargetableBy(m, seatId, actor, cardDisciplines)) continue;
         targets.push(m.id);
       }
     }
@@ -2725,7 +2843,7 @@ function enumerateActionTargets(
         // "…on a YOUNGER vampire" — `capacityOf`, so a granted point
         // counts, as everywhere since the derived-traits wave.
         if (e.whose === "younger" && capacityOf(m) >= capacityOf(actor)) continue;
-        if (untargetableBy(m, seatId, actor)) continue;
+        if (untargetableBy(m, seatId, actor, cardDisciplines)) continue;
         targets.push(m.id);
       }
     }
@@ -2945,8 +3063,9 @@ function compileActionCard(spec: CardSpec): CardHandler {
                 refuse(ctx, "target");
                 continue;
               }
-              // "…cannot be the target of other Methuselahs' actions".
-              if (untargetableBy(t, ctx.seat, m)) {
+              // "…cannot be the target of other Methuselahs' actions", and
+              // of "actions requiring [pre]" (Blessing of Chaos superior).
+              if (untargetableBy(t, ctx.seat, m, modeDisciplines(mode))) {
                 refuse(ctx, "target");
                 continue;
               }
@@ -3335,6 +3454,7 @@ function compileActionCard(spec: CardSpec): CardHandler {
           if (e.strength) riders.strength = e.strength;
           if (e.maneuver) riders.maneuver = e.maneuver;
           if (e.maneuverFirstRound) riders.maneuverFirstRound = e.maneuverFirstRound;
+          if (e.maneuverOrPress) riders.maneuverOrPress = e.maneuverOrPress;
           if (e.press) riders.press = e.press;
           if (e.handStrikesAggravated) riders.handStrikesAggravated = true;
           if (e.combatAggravated) riders.combatAggravated = true;
@@ -8337,6 +8457,7 @@ function compileModifierOrReaction(spec: CardSpec): CardHandler {
               strength?: number;
               maneuver?: number;
               maneuverFirstRound?: number;
+              maneuverOrPress?: number;
               press?: number;
               handStrikesAggravated?: boolean;
               combatAggravated?: boolean;
@@ -8346,6 +8467,7 @@ function compileModifierOrReaction(spec: CardSpec): CardHandler {
             if (e.strength) riders.strength = e.strength;
             if (e.maneuver) riders.maneuver = e.maneuver;
             if (e.maneuverFirstRound) riders.maneuverFirstRound = e.maneuverFirstRound;
+            if (e.maneuverOrPress) riders.maneuverOrPress = e.maneuverOrPress;
             if (e.press) riders.press = e.press;
             if (e.handStrikesAggravated) riders.handStrikesAggravated = true;
             if (e.noEquipment) riders.noEquipment = true;
@@ -15774,6 +15896,7 @@ export function compileSpec(spec: CardSpec): CardHandler {
   // is the location sentence; masters get it inside compileMasterCard.
   if (spec.cardType !== "master") addLockGrant(spec, handler);
   addAllyAbilities(spec, handler);
+  if (spec.permanent?.combatEquip) addCombatEquip(handler, spec.name, spec.permanent.combatEquip);
   addAllyBurnRules(spec, handler);
   addRetainerAbilities(spec, handler);
   addUnlockUpkeep(spec, handler);
@@ -19052,7 +19175,7 @@ function addAllyAbilities(spec: CardSpec, handler: CardHandler): void {
 
     // "It can strike: 3R damage" — the ally's own attack. Deliberately
     // NOT gated on `cf.restrict[side].equipment`: a body is not equipment.
-    if (strike && cf && side && ctx.window === "combat.chooseStrike" && !cf.handStrikesOnly) {
+    if (strike && cf && side && ctx.window === "combat.chooseStrike" && (strike.hand || !cf.handStrikesOnly)) {
       const chooser = cf.strikes.acting === null ? "acting" : "opposing";
       const committed = cf.committedStrike[side];
       if (
@@ -19063,9 +19186,9 @@ function addAllyAbilities(spec: CardSpec, handler: CardHandler): void {
         out.push({
           id: `ability:${spec.name}:${entry.card.id}:strike`,
           kind: "useAbility",
-          label: `${spec.name}: strike (${strike.damage}${strike.ranged ? "R" : ""}${
-            strike.aggravated ? " aggravated" : ""
-          })`,
+          label: `${spec.name}: strike (${
+            strike.damage === null ? `hand +${strike.handBonus ?? 0}` : strike.damage
+          }${strike.ranged ? "R" : ""}${strike.aggravated ? " aggravated" : ""})`,
           source: entry.card.id,
           params: { do: "strike" },
         });
@@ -19501,6 +19624,9 @@ function addAllyAbilities(spec: CardSpec, handler: CardHandler): void {
           damage: strike!.damage,
           ranged: strike!.ranged,
           ...(strike!.aggravated ? { aggravated: true } : {}),
+          ...(strike!.hand ? { hand: true } : {}),
+          ...(strike!.handBonus ? { handBonus: strike!.handBonus } : {}),
+          ...(strike!.burnSelfIfResolved ? { burnSelfIfResolved: true } : {}),
         });
         return;
       case "prevent":

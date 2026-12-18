@@ -18988,6 +18988,106 @@ export const cardSpecs: CardSpec[] = [
       },
     ],
   },
+  // --- Bundle F wave F9: combat (docs/malkavian-design.md §14) ---
+  {
+    // "[dem] +1 stealth.
+    //  [DEM] As above, with 1 optional maneuver or press during the
+    //  resulting combat if this vampire is blocked."
+    // ONE credit, either kind, for the whole combat: `maneuverOrPress`,
+    // spent after every narrower credit. §14.1
+    krcgId: 101216,
+    name: "Mind Tricks",
+    cardType: "actionModifier",
+    bloodCost: 1,
+    usable: [],
+    modes: [
+      { level: "basic", discipline: "dem", effects: [{ kind: "modifyStealth", amount: 1 }] },
+      {
+        level: "superior",
+        discipline: "dem",
+        effects: [
+          { kind: "modifyStealth", amount: 1 },
+          { kind: "actorCombatRider", maneuverOrPress: 1 },
+        ],
+      },
+    ],
+  },
+  {
+    // "+1 stealth action.
+    //  [dem] Put this card on this vampire. In combat, opposing vampires
+    //  cannot play cards requiring Dementation, Chimerstry, Dominate or
+    //  Presence. If this vampire attempts to block, the acting vampire
+    //  cannot play action modifier cards requiring any of those
+    //  Disciplines until the end of the action.
+    //  [DEM] As above, and minions cannot perform actions requiring any of
+    //  those Disciplines directed at this vampire."
+    // Both bans are `bansDisciplineCards`, read in `modeRefusal`; the
+    // superior one is Aggressive Corpse's `untargetableByDisciplines`.
+    // §14.2
+    krcgId: 100182,
+    name: "Blessing of Chaos",
+    cardType: "action",
+    bloodCost: 1,
+    permanent: { where: "bearer", statics: {}, tags: [] },
+    usable: [],
+    modes: [
+      {
+        level: "basic",
+        discipline: "dem",
+        effects: [
+          { kind: "actionStealth", amount: 1 },
+          { kind: "attachSelf", statics: { bansDisciplineCards: ["dem", "chi", "dom", "pre"] } },
+        ],
+      },
+      {
+        level: "superior",
+        discipline: "dem",
+        effects: [
+          { kind: "actionStealth", amount: 1 },
+          {
+            kind: "attachSelf",
+            statics: {
+              bansDisciplineCards: ["dem", "chi", "dom", "pre"],
+              untargetableByDisciplines: ["dem", "chi", "dom", "pre"],
+            },
+          },
+        ],
+      },
+    ],
+  },
+  {
+    // "Mortal with 1 life. 1 strength, 0 bleed.
+    //  This ally can strike: hand strike at +1 damage, aggravated; burn him
+    //  at the end of combat if this strike has resolved. This ally can
+    //  enter combat with a minion as a Ⓓ action."
+    // His own strike is offered beside the plain hand strike
+    // [ANK 20190717-2]; only it burns him, and only once it resolved
+    // [LSJ 20001127-2] [RTR 20020501]. The rush is Amam's. §14.3
+    krcgId: 100661,
+    name: "Escaped Mental Patient",
+    cardType: "ally",
+    bloodCost: 0,
+    poolCost: 2,
+    requiresClan: ["Malkavian antitribu"],
+    ally: {
+      life: 1,
+      strength: 1,
+      bleed: 0,
+      subtype: "mortal",
+      strike: {
+        damage: null,
+        ranged: false,
+        aggravated: true,
+        hand: true,
+        handBonus: 1,
+        burnSelfIfResolved: true,
+      },
+    },
+    rush: { targets: "minion" },
+    permanent: { where: "bearer", statics: {}, tags: [] },
+    usable: [],
+    modes: [{ level: "basic", discipline: null, effects: [] }],
+  },
   // --- Bundle C wave 137: maneuvers, the round's end and the hunt
   //     (docs/brujah-antitribu-design.md §9) ---
   {
@@ -22641,6 +22741,16 @@ export const cryptSpecs: CardSpec[] = [
   // docs/malkavian-design.md §13.2
   cryptPerm(200043, "Aleister Crowley (G5)", {
     statics: { noFrenzyCards: true },
+  }),
+
+  // "Sabbat: Once each combat, before range is determined, White Lily can
+  // equip with a weapon from your hand (requirements and cost apply as
+  // normal). Black Hand." Fatima's sentence: the one `addCombatEquip`
+  // helper. Only in her own combat [ANK 20221021]; not an action, so
+  // action cost cuts don't reach it. docs/malkavian-design.md §14.4
+  cryptPerm(201467, "White Lily (G4)", {
+    tags: ["blackHand"],
+    combatEquip: { tags: ["weapon"], once: true },
   }),
 
   // "Hel-Blá can move an ally requiring Hecata OR Oblivion from your ash

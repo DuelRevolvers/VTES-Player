@@ -1006,6 +1006,31 @@ than the 1,130 in the table above; the difference is 3 Conviction cards
 a slightly different discipline test. Re-derive it rather than trusting
 either number.
 
+### Bundle F wave F9 — combat (3 library, 1 crypt), 2026-12-18, 0.13.29
+
+`docs/malkavian-design.md` §14. Built: Mind Tricks, Blessing of Chaos,
+Escaped Mental Patient, White Lily. Library 1,041 → 1,044, crypt 362 →
+363, total 1,403 → 1,407, supported 1,216 → 1,220. Precons: Starter Kit
+Malkavian antitribu (Third Edition) 94% → **100%** (too small for the
+chooser: 5 crypt, 43 library); Malkavian antitribu (Third Edition) 93% →
+99%; Malkavian antitribu (Black Hand) 94% → 97%; Malkavian (First Blood)
+93% → 98%.
+
+- **New:** the combat pool `maneuverOrPress` (one credit, either kind,
+  spent last); the static `bansDisciplineCards`, read in `modeRefusal`;
+  the action-frame record `blockAttempters`; `ally.strike`'s `hand`,
+  `handBonus` and `burnSelfIfResolved`, with the combat-frame list
+  `burnAtCombatEnd`; `permanent.combatEquip`, compiled by the helper
+  `addCombatEquip` that the hand vampires now share.
+- **Engine defects it uncovered:** `untargetableByDisciplines`
+  (Aggressive Corpse) was honoured in only two branches of
+  `enumerateActionTargets` and not at all by the attach-to-a-minion
+  enumerator or `enumerateRushTargets`. All three now pass the card's
+  Disciplines. Its doc comment claimed every call site honoured it.
+  Martinelli's Ring's "cannot have" gate missed an action card that puts
+  itself on its actor (Blessing of Chaos); it covers `attachSelf` now.
+  Starter Kit Malkavian antitribu plays as **stalker**.
+
 ### Bundle F wave F10 — the odd ones out (3 crypt), 2026-12-18, 0.13.28
 
 `docs/malkavian-design.md` §13. Built: Gem Ghastly, Aleister Crowley,

@@ -152,6 +152,7 @@ describe("the opening (§0.2)", () => {
     200498, // Gem Ghastly, F10
     200043, // Aleister Crowley, F10
     200631, // Imogen, F10
+    201467, // White Lily, F9
   ];
 
   it("admits exactly those 17, the nine built and the later waves', and no other legacy Malkavian", () => {
