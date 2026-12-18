@@ -2352,6 +2352,15 @@ export type GameEvent =
    *  (docs/meialua-ideas-design.md §9.1). */
   | { type: "PoolBurned"; seat: SeatId; amount: number; bleedBy?: SeatId }
   | { type: "PoolGained"; seat: SeatId; amount: number }
+  /** A seat answered a secret choice. It carries NO answer: the log says
+   *  that a hand was held out, never what was in it. docs/malkavian-design.md §15.2 */
+  | { type: "SecretPicked"; seat: SeatId; cardId: CardInstanceId }
+  /** Every seat has answered: the answers are shown together. */
+  | { type: "SecretRevealed"; cardId: CardInstanceId; key: string; picks: Record<SeatId, string> }
+  /** "You switch places with that Methuselah" (Dramatic Upheaval): the two
+   *  entries in `seats` change places, and nothing else moves. Prey,
+   *  predator and the next turn are all derived from that order. §15.5 */
+  | { type: "SeatsSwitched"; a: SeatId; b: SeatId }
   | { type: "EdgeTaken"; seat: SeatId }
   | { type: "ActionResolved"; actionId: ActionId; success: boolean }
   /** "Continue the action as if unblocked" (Go-getter superior). A
@@ -5036,6 +5045,41 @@ export interface ChoiceFrame {
   optional: boolean;
 }
 
+/**
+ * A choice several Methuselahs make SECRETLY and reveal together (Malkavian
+ * Game, Game of Malkav; docs/malkavian-design.md §15.2). The engine still
+ * asks one seat at a time — the first in `order` with no pick — and
+ * `redactFor` shows every other seat's pick as `"?"`, so a viewer sees who
+ * has answered but not what. Nobody may decline. When the last seat has
+ * answered, the frame pops, `SecretRevealed` shows every answer, and the
+ * card's `resolveSecret` runs.
+ */
+export interface SecretFrame {
+  kind: "secret";
+  cardName: string;
+  cardId: CardInstanceId;
+  /** Which question, so an option id can name it (`secret.rps`). */
+  key: string;
+  /** Rounds played so far: Malkavian Game counts its ties here. */
+  round: number;
+  /** Who answers, in sequencing order (p. 8). */
+  order: SeatId[];
+  /** Each seat's legal answers. */
+  answers: Record<SeatId, string[]>;
+  /** Filled in as they answer. */
+  picks: Record<SeatId, string>;
+  /** Context fixed when the question was raised. */
+  params: Record<string, string>;
+}
+
+/** The answer `redactFor` shows for somebody else's secret pick. */
+export const HIDDEN_PICK = "?";
+
+/** The seat a secret frame asks next, or null once every seat has picked. */
+export function secretSeat(frame: SecretFrame): SeatId | null {
+  return frame.order.find((s) => frame.picks[s] === undefined) ?? null;
+}
+
 export interface CardPlayFrame {
   kind: "cardPlay";
   card: CardInstance;
@@ -5172,6 +5216,7 @@ export type Frame =
   | ReferendumFrame
   | DiablerieOfferFrame
   | ChoiceFrame
+  | SecretFrame
   | OustFrame
   | TorporFrame;
 

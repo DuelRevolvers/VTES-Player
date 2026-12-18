@@ -137,6 +137,7 @@ import type {
   ReferendumAfterEffect,
   ReferendumFrame,
   RushTargetFilter,
+  SecretFrame,
   Sect,
   SeatId,
   Strike,
@@ -153,6 +154,7 @@ import {
   gameWinner,
   isTableCommand,
   resolvePerSeat,
+  secretSeat,
 } from "./state.ts";
 import {
   canAct,
@@ -957,6 +959,17 @@ export class VtesEngine implements EngineOps {
       case "EdgeTaken":
         this.state.edge = ev.seat;
         break;
+      case "SeatsSwitched": {
+        // Seating positions only: pool, points, cards and the Edge stay
+        // with their Methuselah. docs/malkavian-design.md §15.5
+        const i = this.state.seats.findIndex((s) => s.id === ev.a);
+        const j = this.state.seats.findIndex((s) => s.id === ev.b);
+        if (i < 0 || j < 0 || i === j) break;
+        const a = this.state.seats[i]!;
+        this.state.seats[i] = this.state.seats[j]!;
+        this.state.seats[j] = a;
+        break;
+      }
       case "WentToTorpor": {
         const m = getMinion(this.state, ev.minion);
         m.inTorpor = true;
@@ -7872,6 +7885,42 @@ export class VtesEngine implements EngineOps {
     });
   }
 
+  /** What the table knows about a secret choice besides the answers: how
+   *  many answers each OTHER seat has to choose from (the card prints the
+   *  ranges, so this is public). A bot's policy prices its pick with it
+   *  (§15.6); no rule reads it. */
+  private secretHints(frame: SecretFrame, seat: SeatId): Record<string, string> {
+    const others = frame.order.filter((s) => s !== seat).map((s) => String(frame.answers[s]?.length ?? 0));
+    return { rivalRanges: others.join(",") };
+  }
+
+  raiseSecret(args: {
+    cardName: string;
+    cardId: CardInstanceId;
+    key: string;
+    round?: number;
+    answers: Array<[SeatId, string[]]>;
+    params?: Record<string, string>;
+  }): void {
+    // Only masters raise one today, and a master never resolves inside an
+    // action. A deferred secret would need its own queue; refuse loudly
+    // rather than push a frame the action's pop() would take.
+    if (this.deferChoices) throw new Error(`${args.cardName}: a secret choice inside an action`);
+    const asked = args.answers.filter(([, a]) => a.length > 0);
+    if (asked.length === 0) return;
+    this.state.frames.push({
+      kind: "secret",
+      cardName: args.cardName,
+      cardId: args.cardId,
+      key: args.key,
+      round: args.round ?? 1,
+      order: asked.map(([s]) => s),
+      answers: Object.fromEntries(asked),
+      picks: {},
+      params: args.params ?? {},
+    });
+  }
+
   /** Extra cards, not replacements — an empty library simply stops. */
   drawCards(seatId: SeatId, count: number): void {
     for (let i = 0; i < count; i++) this.drawToReplace(seatId, "extra");
@@ -12397,6 +12446,24 @@ export class VtesEngine implements EngineOps {
           ...(top.optional ? [passOption("Decline")] : []),
         ]);
       }
+      case "secret": {
+        // One seat at a time, as every decision (principle 3); nobody may
+        // decline. `secret` marks the option so a search agent answers by
+        // policy instead of simulating a pick it cannot see the other
+        // side of. docs/malkavian-design.md §15.2
+        const seat = secretSeat(top);
+        if (seat === null) throw new Error("secret frame with every answer in");
+        return this.dp(
+          seat,
+          "choice",
+          (top.answers[seat] ?? []).map((answer) => ({
+            id: `choice:${top.cardName}:${top.cardId}:${top.key}:${answer}`,
+            kind: "answerChoice" as const,
+            label: `${top.cardName}: choose ${answer} (secretly)`,
+            params: { answer, secret: "1", ...this.secretHints(top, seat) },
+          })),
+        );
+      }
       case "oust": {
         const seat = cycleSeat(top.cycle);
         const who = this.oustVictims().join(", ");
@@ -14334,6 +14401,22 @@ export class VtesEngine implements EngineOps {
         return;
       }
       case "answerChoice": {
+        if (top.kind === "secret") {
+          const seat = secretSeat(top);
+          const answer = option.params["answer"] ?? "";
+          if (seat === null || !(top.answers[seat] ?? []).includes(answer)) {
+            throw new Error("not a legal secret answer");
+          }
+          top.picks[seat] = answer;
+          this.emit({ type: "SecretPicked", seat, cardId: top.cardId });
+          if (secretSeat(top) !== null) return;
+          // The last hand is out: show them all at once, then resolve.
+          const frame = top;
+          this.pop();
+          this.emit({ type: "SecretRevealed", cardId: frame.cardId, key: frame.key, picks: { ...frame.picks } });
+          this.registry[frame.cardName]?.resolveSecret?.(frame, this);
+          return;
+        }
         if (top.kind !== "choice") throw new Error("choice outside frame");
         // Pop first, so a handler that raises a follow-up question (the
         // discard-down loop) lands on a clean stack.
@@ -14531,6 +14614,8 @@ export class VtesEngine implements EngineOps {
         // "You can …" declined: the question simply goes away.
         this.pop();
         return;
+      case "secret":
+        throw new Error("a secret choice cannot be declined");
       case "diablerieOffer":
         // Declined: pop the offer; the leave-torpor action then fails
         // (settle resolves the underlying af.step "blocked").
@@ -16064,6 +16149,8 @@ export class VtesEngine implements EngineOps {
         return top.offerSeat;
       case "choice":
         return top.seat;
+      case "secret":
+        return secretSeat(top) ?? top.order[0]!;
       default:
         return cycleSeat(top.cycle);
     }

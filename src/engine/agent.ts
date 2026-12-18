@@ -6,9 +6,9 @@
  */
 
 import type { DecisionPoint, LegalOption } from "./options.ts";
-import type { ActionKind, CardInstance, CombatStep, GameState, MinionId, MinionState, PermanentInPlay, Range, SeatId } from "./state.ts";
+import type { ActionKind, CardInstance, CombatStep, GameState, MinionId, MinionState, PermanentInPlay, Range, SeatId, SecretFrame } from "./state.ts";
 import { currentBleed, currentIntercept, currentStealth, openHandsFor } from "./derived.ts";
-import { resolvePerSeat } from "./state.ts";
+import { HIDDEN_PICK, resolvePerSeat } from "./state.ts";
 
 export interface PlayerView {
   you: SeatId;
@@ -339,8 +339,42 @@ export function redactFor(state: GameState, seat: SeatId): GameState {
   // combat, so it lifts by itself (docs/retainer-wave-design.md §1).
   const openHands = openHandsFor(state, seat);
   const known = new Set(state.knowledge?.[seat] ?? []);
+  // A secret choice in progress (docs/malkavian-design.md §15.2): who has
+  // answered is public — a hand held out — and what they chose is not.
+  // The command log names every answer in its option id, so another
+  // seat's answer to a frame still open is masked there too; once the
+  // frame has popped, `SecretRevealed` has shown it to everyone anyway.
+  // (A tie in Malkavian Game re-asks under the same prefix, so an earlier,
+  // already revealed round is masked in the log too: over-masking, never
+  // a leak.)
+  const secrets = state.frames.filter((f): f is SecretFrame => f.kind === "secret");
+  const hidden = secrets.flatMap((f) =>
+    Object.keys(f.picks)
+      .filter((s) => s !== seat)
+      .map((s) => ({ seat: s, prefix: `choice:${f.cardName}:${f.cardId}:${f.key}:` })),
+  );
+  const masked = hidden.length === 0
+    ? {}
+    : {
+        frames: state.frames.map((f) =>
+          f.kind !== "secret"
+            ? f
+            : {
+                ...f,
+                picks: Object.fromEntries(
+                  Object.entries(f.picks).map(([s, p]) => [s, s === seat ? p : HIDDEN_PICK]),
+                ),
+              },
+        ),
+        commandLog: state.commandLog.map((c) =>
+          hidden.some((h) => h.seat === c.seat && c.option.startsWith(h.prefix))
+            ? { ...c, option: c.option.slice(0, c.option.lastIndexOf(":") + 1) + HIDDEN_PICK }
+            : c,
+        ),
+      };
   return {
     ...state,
+    ...masked,
     seats: state.seats.map((seatState) => {
       const mine = seatState.id === seat;
       // Taken OUT of the spread rather than overwritten with undefined:

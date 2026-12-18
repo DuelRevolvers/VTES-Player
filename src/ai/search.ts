@@ -152,6 +152,10 @@ export class SearchAgent implements Agent {
     const fallback = this.policy.decide(dp, options, view);
     // No state to search, or nothing to choose between.
     if (!masked || options.length < 2) return fallback;
+    // A SECRET pick is answered by policy, never by search: the masked
+    // world holds another seat's pick only as "?", so a lookahead would be
+    // simulating against an answer it cannot see. docs/malkavian-design.md §15.2
+    if (options.some((o) => o.kind === "answerChoice" && o.params["secret"] === "1")) return fallback;
 
     // The policy's opinion does two jobs: it is half the score, and it
     // ORDERS the candidates so a cap keeps the ones worth looking at.

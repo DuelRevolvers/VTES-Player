@@ -1006,6 +1006,29 @@ than the 1,130 in the table above; the difference is 3 Conviction cards
 a slightly different discipline test. Re-derive it rather than trusting
 either number.
 
+### Bundle F wave F11 — secret choices and changing seats (3 library), 2026-12-18, 0.13.31
+
+`docs/malkavian-design.md` §15. Built: Malkavian Game, Game of Malkav,
+Dramatic Upheaval. Library 1,044 → 1,047, crypt 363, total 1,407 →
+1,410, supported 1,220 → 1,223, precons at 100% 47 → 50: Malkavian
+antitribu (Black Hand) and (Third Edition) join the chooser, and
+Malkavian (First Blood) is complete but too small for it. All three play
+as **stalker**.
+
+- **New:** the `secret` frame (`SecretFrame`, `raiseSecret`,
+  `resolveSecret`), masked in `redactFor` (picks and the command log);
+  the events `SecretPicked` (no answer), `SecretRevealed` and
+  `SeatsSwitched`; the primitive `refSwitchSeats` and the effect tag
+  `seatSwap`; `startingSeatOrder`, which seat colours and the stats
+  predator walk now read.
+- **Engine defects it uncovered:** `redactFor` passed the whole command
+  log through, and an answer's option id names it. Harmless until an
+  answer was secret; masked now. Seat colours and the stats predator walk
+  read seat POSITION, which a swap changes.
+- **The fuzz can't reach these cards** (one copy each in a long
+  library). The F11 test has its own seeded random walk with them in
+  hand, asserting that both reveals and a swap happen.
+
 ### Bundle F wave F9 — combat (3 library, 1 crypt), 2026-12-18, 0.13.29
 
 `docs/malkavian-design.md` §14. Built: Mind Tricks, Blessing of Chaos,

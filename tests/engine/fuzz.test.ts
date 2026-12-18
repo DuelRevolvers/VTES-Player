@@ -1638,6 +1638,11 @@ function fourSeatGame(seed: number): GameState {
     "Mind Tricks",
     "Blessing of Chaos",
     "Escaped Mental Patient",
+    // Bundle F, wave F11: two secret choices revealed together, and a
+    // referendum that switches two seats.
+    "Malkavian Game",
+    "Game of Malkav",
+    "Dramatic Upheaval",
   ];
   const seats = ["A", "B", "C", "D"].map((id, i) => {
     const cards: CardInstance[] = [];

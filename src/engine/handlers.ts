@@ -39,6 +39,7 @@ import type {
   ReferendumAfterEffect,
   ReferendumFrame,
   RushTargetFilter,
+  SecretFrame,
   Sect,
   SeatId,
   StrikeKind,
@@ -830,6 +831,18 @@ export interface EngineOps {
     key: string;
     params?: Record<string, string>;
     optional?: boolean;
+  }): void;
+  /** Ask several Methuselahs one question SECRETLY, answers revealed
+   *  together (docs/malkavian-design.md §15.2). `answers` lists each
+   *  seat's legal answers, in the order they are asked; the card's
+   *  `resolveSecret` runs once every seat has answered. */
+  raiseSecret(args: {
+    cardName: string;
+    cardId: CardInstanceId;
+    key: string;
+    round?: number;
+    answers: Array<[SeatId, string[]]>;
+    params?: Record<string, string>;
   }): void;
   /** Draw N cards from the library (extra cards, not replacements). */
   drawCards(seat: SeatId, count: number): void;
@@ -2026,6 +2039,9 @@ export interface CardHandler {
     choice: Extract<LegalOption, { kind: "answerChoice" }>,
     ops: EngineOps,
   ): void;
+  /** A secret choice this card raised has every answer in: the frame has
+   *  popped and `SecretRevealed` is logged. docs/malkavian-design.md §15.2 */
+  resolveSecret?(frame: SecretFrame, ops: EngineOps): void;
   /** A minion left the ready region — burned or sent to torpor
    *  (docs/granted-rush-design.md §6). Fired *before* the event, so the
    *  leaver is still in play and its controller readable; a card may act

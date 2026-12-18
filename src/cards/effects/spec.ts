@@ -2234,6 +2234,10 @@ export type EffectPrimitive =
    *  both by the terms and by the play gate [LSJ 20100129].
    *  docs/victory-points-design.md §6 */
   | { kind: "refLockSeatMinions"; chosen: "receivedVictoryPointSinceYourLastTurn" }
+  /** "Choose another Methuselah. Successful referendum means you switch
+   *  places with that Methuselah" (Dramatic Upheaval): seating positions
+   *  only, through `SeatsSwitched`. docs/malkavian-design.md §15.5 */
+  | { kind: "refSwitchSeats" }
   /** "Choose a ready \<filter\>. Successful referendum means it \<outcome\>"
    *  — Command of the Harpies, Excommunication, Tradition Upheld,
    *  Permanent Vacation. One primitive, four filters, three outcomes

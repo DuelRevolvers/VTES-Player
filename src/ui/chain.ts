@@ -13,6 +13,7 @@
  */
 
 import type { GameState, SeatId } from "../engine/index.ts";
+import { startingSeatOrder } from "../engine/derived.ts";
 
 export interface ChainLink {
   card: string;
@@ -101,6 +102,8 @@ export const SEAT_COLORS: readonly string[] = [
 ];
 
 export function seatColorFor(state: GameState, seat: SeatId): string {
-  const at = state.seats.findIndex((s) => s.id === seat);
+  // By the STARTING seating, so a colour follows its Methuselah when
+  // Dramatic Upheaval moves them (docs/malkavian-design.md §15.5).
+  const at = startingSeatOrder(state).indexOf(seat);
   return SEAT_COLORS[(at < 0 ? 0 : at) % SEAT_COLORS.length]!;
 }

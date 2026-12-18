@@ -11975,6 +11975,8 @@ const REFERENDUM_POLARITY: Record<ReferendumPrimitive["kind"], ReferendumEffectK
   refLockAndAllocate: "other",
   refLockClan: "other",
   refLockSeatMinions: "other",
+  // Seats change places; no pool moves.
+  refSwitchSeats: "other",
   refMoveLocation: "other",
   refPerSeatCards: "other",
   refPutInPlay: "other",
@@ -12417,6 +12419,18 @@ function compilePoliticalAction(spec: CardSpec): CardHandler {
             kind: "chooseTerms",
             label: `Choose ${clan}`,
             params: { clan },
+          });
+        }
+      } else if (primitive.kind === "refSwitchSeats") {
+        // "Choose ANOTHER Methuselah" — standing, never the caller. `swap`
+        // marks the terms for the bots' policy (§15.6); no rule reads it.
+        for (const s of standing) {
+          if (s === frame.caller) continue;
+          options.push({
+            id: `terms:${s}`,
+            kind: "chooseTerms",
+            label: `${frame.caller} and ${s} switch places`,
+            params: { seat: s, swap: "1" },
           });
         }
       } else if (primitive.kind === "refLockSeatMinions") {
@@ -12913,6 +12927,14 @@ function compilePoliticalAction(spec: CardSpec): CardHandler {
               }
             }
           }
+          break;
+        }
+        case "refSwitchSeats": {
+          // Both must still be in: an ousted seat has no place to trade.
+          const seat = frame.terms["seat"];
+          if (!seat || seat === frame.caller) break;
+          if (getSeat(ops.state, seat).ousted || getSeat(ops.state, frame.caller).ousted) break;
+          ops.emit({ type: "SeatsSwitched", a: frame.caller, b: seat });
           break;
         }
         case "refLockSeatMinions": {

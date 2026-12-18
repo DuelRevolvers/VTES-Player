@@ -7,7 +7,7 @@
  */
 
 import type { ActionFrame, CardHandler, CardInstanceId, CardPlayFrame, ChoiceFrame, ConditionalStatic, MinionId, EngineOps, GameState, HandlerRegistry, LegalOption, MinionState, PermanentInPlay, PermanentStatics, PlayContext, PlayCostCardType, SeatId, VampireTitle } from "../../engine/index.ts";
-import { barsFrenzyCards, cannotDiablerize, blockEligibleSeats, blockWouldSucceed, bleedGateBlood, bleedBarred, canReact, reactionsBarred, mayAttemptBlock, canAct, isMinionCardPlay, isGehennaTags, playCostFor, canGainBlood, capacityOf, CITY_TITLES, disciplinesOf, handSizeOf, minionHasTag, currentBleed, currentIntercept, currentStealth, findMinion, getMinion, getSeat, hasVoice, isReady, maneuverBarred, noTimingWindow, playOptionId, predatorOf, preyOf, referendumOpenToPlay, untargetableBy, vampireMayVote, vampireVotes, equipmentMovable, ALL_DISCIPLINES, ALL_CLANS } from "../../engine/index.ts";
+import { sequencingOrder, barsFrenzyCards, cannotDiablerize, blockEligibleSeats, blockWouldSucceed, bleedGateBlood, bleedBarred, canReact, reactionsBarred, mayAttemptBlock, canAct, isMinionCardPlay, isGehennaTags, playCostFor, canGainBlood, capacityOf, CITY_TITLES, disciplinesOf, handSizeOf, minionHasTag, currentBleed, currentIntercept, currentStealth, findMinion, getMinion, getSeat, hasVoice, isReady, maneuverBarred, noTimingWindow, playOptionId, predatorOf, preyOf, referendumOpenToPlay, untargetableBy, vampireMayVote, vampireVotes, equipmentMovable, ALL_DISCIPLINES, ALL_CLANS } from "../../engine/index.ts";
 import {
   allocToParams,
   applyReferendumRiders,
@@ -19088,6 +19088,45 @@ export const cardSpecs: CardSpec[] = [
     usable: [],
     modes: [{ level: "basic", discipline: null, effects: [] }],
   },
+  // --- Bundle F wave F11: secret choices and changing seats
+  //     (docs/malkavian-design.md §15) ---
+  {
+    // "Play Rock-Paper-Scissors with another Methuselah. The winner steals
+    //  2 pool from the loser. Each time you tie, play again, but for 1
+    //  additional pool." Bespoke overlay below (a secret choice).
+    krcgId: 101153,
+    name: "Malkavian Game",
+    cardType: "master",
+    bloodCost: 0,
+    poolCost: 0,
+    usable: [],
+    modes: [{ level: "basic", discipline: null, effects: [] }],
+  },
+  {
+    // "Each other Methuselah secretly chooses a number between 1 and 5
+    //  inclusive; you choose a number between 1 and 6 inclusive. … Reveal
+    //  the choices simultaneously. Each Methuselah gains the amount of pool
+    //  they chose unless another Methuselah chose exactly 1 less than they
+    //  did, in which case, they burn that amount of pool instead."
+    //  Bespoke overlay below (a secret choice).
+    krcgId: 100800,
+    name: "Game of Malkav",
+    cardType: "master",
+    bloodCost: 0,
+    poolCost: 0,
+    usable: [],
+    modes: [{ level: "basic", discipline: null, effects: [] }],
+  },
+  {
+    // "Choose another Methuselah. Successful referendum means you switch
+    //  places with that Methuselah." Seating positions only. §15.5
+    krcgId: 100583,
+    name: "Dramatic Upheaval",
+    cardType: "politicalAction",
+    bloodCost: 0,
+    usable: [],
+    modes: [{ level: "basic", discipline: null, effects: [{ kind: "refSwitchSeats" }] }],
+  },
   // --- Bundle C wave 137: maneuvers, the round's end and the hunt
   //     (docs/brujah-antitribu-design.md §9) ---
   {
@@ -32173,6 +32212,147 @@ const lutzVonHohenzollern: CardHandler = (() => {
   };
 })();
 
+/** What beats what in Rock-Paper-Scissors. */
+const RPS_BEATS: Record<string, string> = { rock: "scissors", scissors: "paper", paper: "rock" };
+
+/**
+ * Malkavian Game (101153) — "Play Rock-Paper-Scissors with another
+ * Methuselah. The winner steals 2 pool from the loser. Each time you tie,
+ * play again, but for 1 additional pool."
+ *
+ * Each round is one secret choice of two seats, the player first. The
+ * stake is 1 + the round: 2, then 3, then 4 for each tie, with no cap
+ * (§15.8 answer 3). The steal is Line Brawl's: as much as the loser has,
+ * and a loser left on 0 is ousted by the ordinary sweep.
+ * `wager` on the option is for the bots' policy (§15.6); no rule reads it.
+ * docs/malkavian-design.md §15.3
+ */
+const malkavianGame: CardHandler = (() => {
+  const raiseRound = (ops: EngineOps, cardId: CardInstanceId, player: SeatId, rival: SeatId, round: number): void => {
+    const rps = ["rock", "paper", "scissors"];
+    ops.raiseSecret({
+      cardName: "Malkavian Game",
+      cardId,
+      key: "secret.rps",
+      round,
+      answers: [
+        [player, rps],
+        [rival, rps],
+      ],
+      params: { player, rival },
+    });
+  };
+  return {
+    ...compileSpec(specByName("Malkavian Game")),
+    options(card, ctx) {
+      if (ctx.window !== "turn.master") return refuseAll(ctx, "window");
+      const out: LegalOption[] = [];
+      for (const s of ctx.state.seats) {
+        if (s.ousted || s.id === ctx.seat) continue;
+        out.push({
+          id: playOptionId(this.name, null, s.id, card.id),
+          kind: "playCard",
+          label: `${this.name} — Rock-Paper-Scissors with ${s.id} for 2 pool`,
+          card: card.id,
+          name: this.name,
+          minion: null,
+          mode: null,
+          params: { seat: s.id, wager: "2" },
+        });
+      }
+      if (out.length === 0) refuse(ctx, "target", "another Methuselah");
+      return out;
+    },
+    resolve(play, ops) {
+      const rival = play.params["seat"];
+      if (!rival || rival === play.seat || getSeat(ops.state, rival).ousted) return;
+      raiseRound(ops, play.card.id, play.seat, rival, 1);
+    },
+    resolveSecret(frame, ops) {
+      const player = frame.params["player"] ?? "";
+      const rival = frame.params["rival"] ?? "";
+      const mine = frame.picks[player];
+      const theirs = frame.picks[rival];
+      if (!mine || !theirs) return;
+      if (getSeat(ops.state, player).ousted || getSeat(ops.state, rival).ousted) return;
+      if (mine === theirs) {
+        // "Each time you tie, play again, but for 1 additional pool."
+        raiseRound(ops, frame.cardId, player, rival, frame.round + 1);
+        return;
+      }
+      const winner = RPS_BEATS[mine] === theirs ? player : rival;
+      const loser = winner === player ? rival : player;
+      const took = Math.min(1 + frame.round, getSeat(ops.state, loser).pool);
+      if (took <= 0) return;
+      ops.emit({ type: "PoolBurned", seat: loser, amount: took });
+      ops.emit({ type: "PoolGained", seat: winner, amount: took });
+    },
+  };
+})();
+
+/**
+ * Game of Malkav (100800) — "Each other Methuselah secretly chooses a
+ * number between 1 and 5 inclusive; you choose a number between 1 and 6
+ * inclusive. … Reveal the choices simultaneously. Each Methuselah gains
+ * the amount of pool they chose unless another Methuselah chose exactly 1
+ * less than they did, in which case, they burn that amount of pool
+ * instead."
+ *
+ * One secret choice of every standing seat, the player first. Every
+ * result is worked out from the reveal BEFORE any pool moves, then each
+ * seat gains or burns (a burn capped at its pool), and the ordinary sweep
+ * ousts everyone left on 0 in one batch, so the p. 37 rule for a
+ * Methuselah ousted with their prey holds. "Another" is anyone else at
+ * the table; two seats on the same number don't touch each other
+ * (§15.8 answer 4). docs/malkavian-design.md §15.4
+ */
+const gameOfMalkav: CardHandler = {
+  ...compileSpec(specByName("Game of Malkav")),
+  options(card, ctx) {
+    if (ctx.window !== "turn.master") return refuseAll(ctx, "window");
+    return [
+      {
+        id: playOptionId(this.name, null, card.id),
+        kind: "playCard",
+        label: `${this.name} — everyone chooses a number secretly`,
+        card: card.id,
+        name: this.name,
+        minion: null,
+        mode: null,
+        params: {},
+      },
+    ];
+  },
+  resolve(play, ops) {
+    const numbers = (top: number): string[] => Array.from({ length: top }, (_, i) => String(i + 1));
+    ops.raiseSecret({
+      cardName: this.name,
+      cardId: play.card.id,
+      key: "secret.number",
+      answers: sequencingOrder(ops.state, play.seat, []).map((s) => [s, numbers(s === play.seat ? 6 : 5)]),
+      params: { player: play.seat },
+    });
+  },
+  resolveSecret(frame, ops) {
+    const chose = frame.order
+      .filter((s) => !getSeat(ops.state, s).ousted)
+      .map((s) => ({ seat: s, n: Number(frame.picks[s]) }))
+      .filter((c) => Number.isInteger(c.n) && c.n > 0);
+    const results = chose.map((c) => ({
+      ...c,
+      burns: chose.some((o) => o.seat !== c.seat && o.n === c.n - 1),
+    }));
+    for (const r of results) {
+      if (!r.burns) {
+        ops.emit({ type: "PoolGained", seat: r.seat, amount: r.n });
+        continue;
+      }
+      const amount = Math.min(r.n, getSeat(ops.state, r.seat).pool);
+      if (amount > 0) ops.emit({ type: "PoolBurned", seat: r.seat, amount });
+    }
+  },
+};
+
 /**
  * Sela (201259) — "If Sela becomes an archbishop, each ready bishop
  * controlled by your prey burns 1 blood." Each time she gains an
@@ -33157,6 +33337,8 @@ export function buildHandlerRegistry(): HandlerRegistry {
     voxSenis,
     osricVladislav,
     lutzVonHohenzollern,
+    malkavianGame,
+    gameOfMalkav,
   ]) {
     registry[bespoke.name] = bespoke;
   }

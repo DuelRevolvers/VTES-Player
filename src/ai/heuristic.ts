@@ -26,7 +26,7 @@
 import type { Agent, PlayerView } from "../engine/agent.ts";
 import type { DecisionPoint, LegalOption, PlayEffect, PlayEffectTag, WindowId } from "../engine/options.ts";
 import type { MinionState, SeatId } from "../engine/state.ts";
-import { predatorOf, preyOf, relationTo } from "./seats.ts";
+import { predatorOf, preyOf, relationTo, swappedRing } from "./seats.ts";
 
 /**
  * Every weight the policy uses, in one place so it can be read, argued
@@ -539,6 +539,8 @@ export const DEFAULT_WEIGHTS: Weights = {
     prevent: 0,
     search: 0,
     wake: 0,
+    // Priced by `seatSwapGain`, never flat (docs/malkavian-design.md §15.6).
+    seatSwap: 0,
   },
   selfOustGuard: -1000,
   strikeLethal: 12,
@@ -590,6 +592,41 @@ function nextInt(rng: Rng, bound: number): number {
 
 function seatOf(view: PlayerView, id: SeatId) {
   return view.seats.find((s) => s.id === id);
+}
+
+/** What `me` gains in PREY if `a` and `b` switch places (Dramatic
+ *  Upheaval): the current prey's pool less the new prey's. Positive means
+ *  a weaker prey. docs/malkavian-design.md §15.6 */
+function seatSwapGain(view: PlayerView, me: SeatId, a: SeatId, b: SeatId): number {
+  const now = preyOf(view, me);
+  const then = preyOf(swappedRing(view, a, b), me);
+  if (now === null || then === null || now === then) return 0;
+  return (seatOf(view, now)?.pool ?? 0) - (seatOf(view, then)?.pool ?? 0);
+}
+
+/** The best prey `me` could get by calling a Dramatic Upheaval. */
+function bestSeatSwapGain(view: PlayerView, me: SeatId): number {
+  let best = 0;
+  for (const s of view.seats) {
+    if (s.ousted || s.id === me) continue;
+    best = Math.max(best, seatSwapGain(view, me, me, s.id));
+  }
+  return best;
+}
+
+/**
+ * A secret number for Game of Malkav (docs/malkavian-design.md §15.6):
+ * assume every OTHER seat picks uniformly from its range, so q(n) is the
+ * chance at least one of them picks n − 1, and the value is
+ * n·(1 − q) − min(n, pool)·q. A pick that could oust this seat is never
+ * made; 1 never burns, so there is always a safe answer.
+ */
+function secretNumberValue(n: number, rivalRanges: number[], pool: number): number | null {
+  let none = 1;
+  for (const r of rivalRanges) if (n - 1 >= 1 && n - 1 <= r) none *= 1 - 1 / r;
+  const q = 1 - none;
+  if (q > 0 && n >= pool) return null;
+  return n * (1 - q) - Math.min(n, pool) * q;
 }
 
 /** Every minion on the table, with the seat that controls it. */
@@ -927,6 +964,17 @@ export class HeuristicAgent implements Agent {
     const w = this.w;
     const base = w.answerChoice;
 
+    // A SECRET pick (docs/malkavian-design.md §15.6). Rock, paper and
+    // scissors all score alike, so the seeded tie-break makes the pick
+    // uniformly random. A number is priced by its expected value.
+    if (o.params["secret"] === "1") {
+      const n = Number(o.params["answer"]);
+      if (!Number.isInteger(n)) return base;
+      const ranges = (o.params["rivalRanges"] ?? "").split(",").filter(Boolean).map(Number);
+      const value = secretNumberValue(n, ranges, seatOf(view, me)?.pool ?? 0);
+      return value === null ? w.selfOustGuard : base + value;
+    }
+
     // A COST, with a choice of currency. Pool is life (p. 4); blood is
     // fuel — so blood, unless the vampire cannot spare it.
     const pay = o.params["pay"];
@@ -1244,6 +1292,16 @@ export class HeuristicAgent implements Agent {
       return target.seat === me ? w.voteBurnMyMinion : w.voteBurnTheirMinion;
     }
 
+    // Dramatic Upheaval (docs/malkavian-design.md §15.6): FOR only when
+    // this seat is one of the two and comes out with a weaker prey;
+    // AGAINST otherwise, the caller's own vote included.
+    const other = ref.terms["seat"];
+    if (ref.terms["swap"] === "1" && other) {
+      const mine = me === ref.caller || me === other;
+      const gain = mine ? seatSwapGain(view, me, ref.caller, other) : 0;
+      return gain > 0 ? w.voteOwn + gain : -w.voteAgainstOthers;
+    }
+
     let value = 0;
     const perSeat = ref.perSeat;
     if (perSeat) {
@@ -1301,6 +1359,9 @@ export class HeuristicAgent implements Agent {
     me: SeatId,
   ): number {
     const w = this.w;
+    // Dramatic Upheaval: the seat whose place gives me the weakest prey.
+    const other = o.params["seat"];
+    if (o.params["swap"] === "1" && other) return w.answerChoice + seatSwapGain(view, me, me, other);
     if (!o.perSeat) return w.answerChoice;
     let value = w.answerChoice;
     for (const [seat, delta] of Object.entries(o.perSeat)) {
@@ -1630,6 +1691,25 @@ export class HeuristicAgent implements Agent {
       if (!target || target.seat === me) return w.selfOustGuard;
       if (Math.ceil(target.m.capacity / 2) < 2) return w.selfOustGuard;
       if (pool - cost.pool - 1 <= w.poolFloor) return w.selfOustGuard;
+    }
+
+    // DRAMATIC UPHEAVAL only when some seat's place would give this seat a
+    // weaker prey. docs/malkavian-design.md §15.6
+    if ((o.effects ?? []).some((e) => e.tag === "seatSwap") && bestSeatSwapGain(view, me) <= 0) {
+      return w.selfOustGuard;
+    }
+
+    // A WAGER (Malkavian Game): on the richest Methuselah only, and only
+    // while this seat's pool is above the stake, so losing the game can
+    // never oust it. docs/malkavian-design.md §15.6
+    const wager = o.params["wager"];
+    if (wager !== undefined) {
+      const against = o.params["seat"];
+      if (!against || pool <= Number(wager)) return w.selfOustGuard;
+      const richest = Math.max(
+        ...view.seats.filter((s) => !s.ousted && s.id !== me).map((s) => s.pool),
+      );
+      if ((seatOf(view, against)?.pool ?? 0) < richest) return w.selfOustGuard;
     }
 
     // NEVER UNDO YOUR OWN BLOCK. "The action resolves as if unblocked

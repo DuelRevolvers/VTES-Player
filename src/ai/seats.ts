@@ -51,6 +51,17 @@ function live(ring: SeatRing): SeatId[] {
   return ring.seats.filter((s) => !s.ousted).map((s) => s.id);
 }
 
+/** The table as it would sit with `a` and `b` switched (Dramatic
+ *  Upheaval), for asking "who would my prey be?" before it happens.
+ *  docs/malkavian-design.md §15.6 */
+export function swappedRing<R extends SeatRing>(ring: R, a: SeatId, b: SeatId): SeatRing {
+  const seats = [...ring.seats];
+  const i = seats.findIndex((s) => s.id === a);
+  const j = seats.findIndex((s) => s.id === b);
+  if (i >= 0 && j >= 0) [seats[i], seats[j]] = [seats[j]!, seats[i]!];
+  return { seats };
+}
+
 /** Your prey sits on your left (p. 15). Null at a table of one. */
 export function preyOf(ring: SeatRing, seat: SeatId): SeatId | null {
   const order = live(ring);

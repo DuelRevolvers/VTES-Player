@@ -1213,6 +1213,8 @@ normal). Black Hand."
    strike's effects (p. 33), but the strike still resolves, so he still
    burns. The burn is his card's effect, not the strike's.
 
+**Both readings confirmed** (owner, 2026-12-18).
+
 ### 14.6 Found while building
 
 - **Engine defect:** `untargetableByDisciplines` ("cannot be the target of
@@ -1236,10 +1238,11 @@ normal). Black Hand."
   gets a play style: **stalker** (Cloak the Gathering ×4, Lost in Crowds
   ×4, Kindred Spirits ×3).
 
-## 15. Wave F11 — secret choices and changing seats (FOR OWNER REVIEW)
+## 15. Wave F11 — secret choices and changing seats
 
-Written at 0.13.30 (2026-12-18). **No code yet.** §5.1 answer 3 asks for
-this section before any kernel work. §15.8 holds the questions.
+Written at 0.13.30 (2026-12-18). **Approved in full** (owner, 2026-12-18):
+all six questions in §15.8 as written, with no privacy screen in hotseat.
+Built at 0.13.31; what the build found is §15.9.
 
 The three cards, from `data/vtes-raw.json`. KRCG has **no rulings** for
 any of them (`src/cards/rulings.json` has no entry for 101153, 100800 or
@@ -1484,3 +1487,40 @@ the game's.
    position.
 6. **The AI policies in §15.6.** In particular, the Game of Malkav bot
    will nearly always choose 1 or 2 at a full table.
+
+### 15.9 Built (0.13.31)
+
+As designed, with these details:
+
+- **Option ids** use the keys `secret.rps` and `secret.number`, for
+  example `choice:Malkavian Game:<card>:secret.rps:rock`. Each secret
+  answer carries `secret: "1"` and `rivalRanges` (how many answers each
+  other seat has), which only the bots read.
+- **The command log was a second leak.** `redactFor` passed
+  `commandLog` through whole, and an answer's option id names it. It now
+  replaces another seat's answer to an open secret frame with `?`. A
+  tie in Malkavian Game re-asks under the same prefix, so an earlier
+  round, already revealed, is masked in the log too. That over-masks and
+  never leaks. Peers were never at risk: `wire.ts` sends them no command
+  log.
+- **The search agent answers a secret pick by policy**, never by
+  lookahead. Every other decision searches as before.
+- **At three seats the Game of Malkav bot picks high** (6 as the
+  player), because with two rivals q(n) is 0.36 for every n from 2 up,
+  so the value climbs with n. At four or five seats it picks 1. That's
+  the §15.6 formula, as approved.
+- **The fuzz can't reach these cards.** It deals one copy of each into a
+  long library. `malkavian-f11.test.ts` runs its own seeded random walk
+  with all three in hand, and asserts that both kinds of reveal and a
+  swap happen.
+- **Seat colours and the stats predator walk** read the starting
+  seating through `startingSeatOrder` (`derived.ts`), which undoes every
+  `SeatsSwitched` in the log.
+- **Three precons reach 100%:** Malkavian antitribu (Black Hand) and
+  (Third Edition) join the deck chooser; Malkavian (First Blood) is
+  complete but too small for it (6 crypt, 49 library). All three play as
+  **stalker**. The two antitribu decks share one new-game line, keyed by
+  their shared name; First Blood's "Malkavian" already had Fifth
+  Edition's.
+
+**Bundle F is complete.**

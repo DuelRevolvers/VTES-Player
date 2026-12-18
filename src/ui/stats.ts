@@ -106,14 +106,30 @@ export function statsFrom(
     seat === null || seat === undefined ? undefined : out.get(seat);
   const seatOf = (minion: MinionId): SeatId | undefined =>
     controller.get(minion) ?? (state ? findMinion(state, minion)?.controller : undefined);
+  // The seating as it stood at each event. `seats` is the order the game
+  // ENDED in; Dramatic Upheaval can have moved Methuselahs since the start,
+  // so the walk begins from the order with every swap undone and replays
+  // each one where the log has it (docs/malkavian-design.md §15.5).
+  const order = [...seats];
+  const swap = (a: SeatId, b: SeatId): void => {
+    const i = order.indexOf(a);
+    const j = order.indexOf(b);
+    if (i < 0 || j < 0) return;
+    order[i] = b;
+    order[j] = a;
+  };
+  for (let k = events.length - 1; k >= 0; k--) {
+    const ev = events[k]!;
+    if (ev.type === "SeatsSwitched") swap(ev.a, ev.b);
+  }
   // The predator is the nearest seat to the right still in, as
   // `predatorOf` reads it — but over the seats gone BEFORE this batch.
   const predatorOf = (seat: SeatId): SeatId | undefined => {
-    const n = seats.length;
-    const i = seats.indexOf(seat);
+    const n = order.length;
+    const i = order.indexOf(seat);
     if (i < 0) return undefined;
     for (let k = 1; k < n; k++) {
-      const s = seats[(i - k + n) % n]!;
+      const s = order[(i - k + n) % n]!;
       if (!gone.has(s)) return s;
     }
     return undefined;
@@ -134,6 +150,9 @@ export function statsFrom(
     switch (ev.type) {
       case "TurnBegan":
         turn = ev.turnNumber;
+        break;
+      case "SeatsSwitched":
+        swap(ev.a, ev.b);
         break;
       case "ActionAnnounced":
         controller.set(ev.acting, ev.seat);

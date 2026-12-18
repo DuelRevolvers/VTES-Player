@@ -685,6 +685,12 @@ const PRECON_STYLE: Record<string, string> = {
   // the Night ×2 behind Kindred Spirits ×3, with Telepathic Counter ×3.
   "Starter Kit Malkavian antitribu":
     "A half-size stealth bleeder — Cloak the Gathering and Lost in Crowds get Kindred Spirits through, and Telepathic Counter answers back.",
+  // --- Black Hand and Third Edition (legacy, whole since Bundle F wave
+  // F11) --- Both decks share the name and the plan. Read off them:
+  // Kindred Spirits ×5 behind Cloak the Gathering (×4, ×6), Lost in
+  // Crowds ×4 and Eyes of Chaos (×4, ×5), with Auspex reactions to block.
+  "Malkavian antitribu":
+    "Sabbat stealth bleed — Cloak the Gathering and Lost in Crowds push Kindred Spirits through, and Auspex reactions block back.",
   // --- Third Edition (legacy, whole since Bundle C wave 137) --- Read off
   // the deck: 28 combat cards led by Flash and Undead Strength, and 13
   // political actions (Kine Resources Contested ×6, two Crusades) behind

@@ -366,6 +366,14 @@ export function narrate(ev: GameEvent, state: GameState): LogLine | null {
       return { text: `${ev.seat} burns ${plural(ev.amount, "pool")}.`, weight: "major" };
     case "EdgeTaken":
       return { text: `${ev.seat} takes the Edge.`, weight: "normal" };
+    case "SecretPicked":
+      return { text: `${ev.seat} chooses secretly.`, weight: "minor" };
+    case "SecretRevealed": {
+      const picks = Object.entries(ev.picks).map(([s, p]) => `${s} ${p}`).join(", ");
+      return { text: `Revealed: ${picks}.`, weight: "major" };
+    }
+    case "SeatsSwitched":
+      return { text: `${ev.a} and ${ev.b} switch places.`, weight: "major" };
 
     // -- minions in and out ------------------------------------------------
     case "MinionLocked":

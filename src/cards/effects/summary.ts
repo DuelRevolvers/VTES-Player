@@ -132,6 +132,7 @@ export const EFFECT_TAGS: Record<EffectPrimitive["kind"], PlayEffectTag | null> 
   // One CHOSEN Methuselah's minions, the `lockAllMatching` reading — unlike
   // `refLockClan`, which locks the caller's own as readily as anyone's.
   refLockSeatMinions: "deny",
+  refSwitchSeats: "seatSwap",
   refRemoveChosenMinion: null,
   refBurnAllKeepable: null,
   refEachSeatChoosesVampire: null,

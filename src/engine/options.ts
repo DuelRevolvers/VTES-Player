@@ -94,7 +94,10 @@ export type PlayEffectTag =
   | "deny"
   | "steal"
   | "board"
-  | "search";
+  | "search"
+  /** Two Methuselahs change seats (Dramatic Upheaval). Priced by where it
+   *  leaves this seat's prey, not by a flat weight. */
+  | "seatSwap";
 
 /** One family of effect, with its size when it has one. An ABSENT amount
  *  means the effect is not counted in units (a cancel, a wake) — it does

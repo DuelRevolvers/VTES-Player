@@ -270,6 +270,25 @@ export function asThoughGrants(m: MinionState): AsThoughGrant[] {
   return out;
 }
 
+/** The seating the game STARTED with: today's order with every
+ *  `SeatsSwitched` (Dramatic Upheaval) undone, newest first. Derived from
+ *  the log rather than stored, so it can never disagree with it. Anything
+ *  that must follow a Methuselah rather than a chair (a seat's colour)
+ *  reads this. docs/malkavian-design.md §15.5 */
+export function startingSeatOrder(state: GameState): SeatId[] {
+  const order = state.seats.map((s) => s.id);
+  for (let k = state.eventLog.length - 1; k >= 0; k--) {
+    const ev = state.eventLog[k]!;
+    if (ev.type !== "SeatsSwitched") continue;
+    const i = order.indexOf(ev.a);
+    const j = order.indexOf(ev.b);
+    if (i < 0 || j < 0) continue;
+    order[i] = ev.b;
+    order[j] = ev.a;
+  }
+  return order;
+}
+
 export function seatIndex(state: GameState, seat: SeatId): number {
   const i = state.seats.findIndex((s) => s.id === seat);
   if (i < 0) throw new Error(`unknown seat: ${seat}`);
