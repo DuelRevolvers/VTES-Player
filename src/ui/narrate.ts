@@ -226,6 +226,8 @@ export function narrate(ev: GameEvent, state: GameState): LogLine | null {
           case "pool":
             return `${n} pool ${to} ${ev.target ?? "someone"}`;
           case "blood": {
+            // §14.13 (0.13.49): the clause's own words, after combat ends.
+            if (ev.afterCombat) return `after combat ends, ${M(ev.target)} burns ${-d} blood or life`;
             if (ev.pile === undefined) return `${n} blood ${to} ${M(ev.target)}`;
             // Face down to all but its owner (p. 14): named only to them.
             const nm = minionName(state, ev.target);

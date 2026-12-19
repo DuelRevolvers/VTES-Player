@@ -193,6 +193,10 @@ export function raiseHandWindow(
     /** The card's one-shot "does not unlock as normal during their next
      *  unlock phase": the window offers the `skipUnlock` tool (§12.6). */
     skipUnlock?: boolean;
+    /** §14.13: the window that opens after combat ends for "the opposing
+     *  minion burns N blood or life after combat ends" (Oubliette): the
+     *  minion, N, and how much this window has burned so far. */
+    afterCombat?: { minion: MinionId; amount: number; burned: number };
   },
 ): void {
   const d = args.damage;
@@ -214,6 +218,7 @@ export function raiseHandWindow(
           }
         : {}),
       ...(args.skipUnlock ? { skipUnlock: "1" } : {}),
+      ...(args.afterCombat ? afterCombatParams(args.afterCombat) : {}),
       ...(args.beforeBurn ? { beforeBurn: "1" } : {}),
       ...(args.voter ? { voter: args.voter } : {}),
       ...(args.pending ? { pending: args.pending } : {}),
@@ -221,6 +226,13 @@ export function raiseHandWindow(
     },
     optional: false,
   });
+}
+
+/** The params of the window that opens after combat ends (§14.13), as
+ *  `raiseHandWindow` writes them and the engine's `burnWindow` rider
+ *  carries them, so the two can't drift. */
+export function afterCombatParams(a: { minion: MinionId; amount: number; burned: number }): Record<string, string> {
+  return { burnOn: a.minion, burnAfter: String(a.amount), burned: String(a.burned) };
 }
 
 /** A line played by hand only in another card's as-played window. */
@@ -5909,6 +5921,9 @@ function compileCombatCard(spec: CardSpec): CardHandler {
                 // §14.3: the action the line's "continues as if unblocked"
                 // is printed for; the window's `asIfUnblocked` tool reads it.
                 ...(e.unblocked ? { unblockedIf: e.unblocked } : {}),
+                // §14.4: what the opposing minion burns after combat ends,
+                // which Done puts on the combat-ends strike.
+                ...(e.afterCombatBurn ? { burnAfter: String(e.afterCombatBurn) } : {}),
               },
             });
             break;

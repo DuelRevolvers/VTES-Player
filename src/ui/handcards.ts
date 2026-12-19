@@ -977,6 +977,15 @@ const UNBLOCKED_IF: ReadonlyMap<string, HandUnblockedIf> = new Map<string, HandU
   ["a non-bleed non-political action", "nonBleedNonPolitical"],
 ]);
 
+/** §14.4 Tool C: "[, and] the opposing minion burns 1 blood or life after
+ *  combat ends (even at long range)." Oubliette's clause, exactly, read only
+ *  beside a combat-ends strike. "Even at long range" says range doesn't
+ *  gate it. Any other sentence that does something "after combat ends" is
+ *  refused (`AFTER_COMBAT`). */
+const AFTER_COMBAT_BURN =
+  /^,?\s*(?:and )?the opposing minion burns 1 blood or life after combat ends \(even at long range\)\.$/i;
+const AFTER_COMBAT = /\bafter (?:the )?combat ends\b/i;
+
 /** "A vampire can play only one Blight each combat." */
 const COMBAT_LIMIT = /^A (?:vampire|minion) (?:can|may) play only (?:one|1) (.+?)( at superior)? (?:each|per) (round|combat)\.$/;
 
@@ -1105,6 +1114,9 @@ export function readCombatCard(name: string, text: string, hasDisciplines: boole
     // §14.3: the line's "the action continues as if unblocked", and whether
     // its own strike is "combat ends".
     let unblocked: HandUnblockedIf | undefined;
+    // §14.4: the line's "the opposing minion burns 1 blood or life after
+    // combat ends".
+    let afterCombatBurn: number | undefined;
     let ends = false;
     for (const s of r.shape) {
       const ub = UNBLOCKED_CLAUSE.exec(s);
@@ -1115,6 +1127,14 @@ export function readCombatCard(name: string, text: string, hasDisciplines: boole
         unblocked = cond;
         continue;
       }
+      if (AFTER_COMBAT_BURN.test(s)) {
+        if (afterCombatBurn !== undefined) {
+          return { refused: `a combat line that burns twice after combat ends can't be read: "${raw.trim()}"` };
+        }
+        afterCombatBurn = 1;
+        continue;
+      }
+      if (AFTER_COMBAT.test(s)) return { refused: `what it does after combat ends can't be read yet: "${s}"` };
       if (readStrike(s)) {
         shapes.push("strike");
         if (/^Strike: combat ends\b/i.test(s)) ends = true;
@@ -1131,6 +1151,13 @@ export function readCombatCard(name: string, text: string, hasDisciplines: boole
     if (unblocked && !(shapes.length === 0 ? repeatsEnds : ends)) {
       return { refused: `"the action continues as if unblocked" is read only beside a "Strike: combat ends": "${raw.trim()}"` };
     }
+    if (afterCombatBurn !== undefined && !(shapes.length === 0 ? repeatsEnds : ends)) {
+      return { refused: `"burns 1 blood or life after combat ends" is read only beside a "Strike: combat ends": "${raw.trim()}"` };
+    }
+    const riders = {
+      ...(unblocked ? { unblocked } : {}),
+      ...(afterCombatBurn !== undefined ? { afterCombatBurn } : {}),
+    };
     const timing = [...(repeats?.[0]?.timing ?? []), ...lineTags.filter((t) => !(repeats?.[0]?.timing ?? []).includes(t))];
     if (superior) for (const t of superiorTags) if (!timing.includes(t)) timing.push(t);
     const timed = r.window ?? cardWindow;
@@ -1154,7 +1181,7 @@ export function readCombatCard(name: string, text: string, hasDisciplines: boole
       // A repeat that only adds what the tools add: the repeated step(s).
       for (const p of repeats) {
         if (!p.combat) continue;
-        const mode = { ...base, combat: { ...p.combat, ...(unblocked ? { unblocked } : {}) } };
+        const mode = { ...base, combat: { ...p.combat, ...riders } };
         if (repeatsEnds) endsModes.add(mode);
         modes.push(mode);
       }
@@ -1185,7 +1212,7 @@ export function readCombatCard(name: string, text: string, hasDisciplines: boole
       combat: {
         window,
         ...(shapes.includes("strike") ? { strike: true as const } : {}),
-        ...(unblocked ? { unblocked } : {}),
+        ...riders,
       },
     };
     if (ends) endsModes.add(mode);

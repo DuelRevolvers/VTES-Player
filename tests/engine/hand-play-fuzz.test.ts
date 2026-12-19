@@ -107,9 +107,11 @@ const HAND_DEFS: HandCardDef[] = [
   def("Fuzz Limited Reaction", ["Reaction"], [{}], { limits: [{ scope: "action", per: "table" }] }),
   // 0.12.37 (§9.5 step 4): a combat card in each step a shape names, one
   // under a printed timing and a limit, and a rush.
+  // §14.13 (0.13.49): the superior line also burns 1 after combat ends when
+  // its strike is "combat ends", so the walker can reach that window.
   def("Fuzz Strike", ["Combat"], [
     { combat: { window: "chooseStrike", strike: true } },
-    { level: "superior", disciplines: ["aus"], combat: { window: "chooseStrike", strike: true } },
+    { level: "superior", disciplines: ["aus"], combat: { window: "chooseStrike", strike: true, afterCombatBurn: 1 } },
   ]),
   // Prints a press that lasts the combat, so the walker can reach the
   // pressCombat tool (owner, §9.5 answer 11: only such a card offers it).

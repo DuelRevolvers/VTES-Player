@@ -2341,6 +2341,10 @@ export type GameEvent =
       /** §13.2: the Methuselah the card's clause names, when `seat`
        *  applies it for them in their own unlock phase. */
       onBehalfOf?: SeatId;
+      /** §14.13: the blood tool used in a window that opened after combat
+       *  ended, for "the opposing minion burns 1 blood or life after
+       *  combat ends" (Oubliette). */
+      afterCombat?: true;
     }
   /** Blind Spot (hand play §12.10.4): `minion` can't block or play
    *  reaction cards while `acting` acts, for the rest of this turn. `name`
@@ -3651,6 +3655,25 @@ export type AfterCombatRider =
   /** "Burn this card at the end of combat" (Trap) — a card put in play by
    *  a combat card, with nothing to hand back. docs/commons-design.md §2 */
   | { kind: "burnCard"; cardId: CardInstanceId }
+  /**
+   * "…the opposing minion burns 1 blood or life after combat ends (even at
+   * long range)" (Oubliette, played by hand: docs/hand-play-design.md
+   * §14.4, §14.13). Raises the card's own choice frame (`key`, `params`)
+   * for its player, `seat`, once the combat has ended, while `minion` is
+   * still in play with blood or life to burn. No range condition. Queued
+   * only as the card's strike RESOLVES undodged (`Strike.ridersOnResolve`):
+   * "if the strike is dodged, no blood is burned" [LSJ 19980526]. Lost to a
+   * rematch or a new combat, as the other riders are [RTR 20020501].
+   */
+  | {
+      kind: "burnWindow";
+      minion: MinionId;
+      seat: SeatId;
+      cardId: CardInstanceId;
+      name: string;
+      key: string;
+      params: Record<string, string>;
+    }
   /** "At the end of that combat, if <who is still standing>, <payoff>" —
    *  a rider a RUSH ACTION installs on the combat it starts (Abuse of
    *  Power, Pillars Fall, Hunting the Beast). Condition and payoff travel
@@ -3968,6 +3991,12 @@ export interface Strike {
    *  (the other side's strike: combat ends) burns nobody [LSJ 20001127-2].
    *  docs/malkavian-design.md §14.3 */
   burnStrikerAtCombatEnd?: boolean;
+  /** After-combat riders this strike queues on its combat frame as it
+   *  RESOLVES, unless the opposing minion dodges it: a strike that never
+   *  resolves, or is dodged, queues nothing (Oubliette by hand: "if the
+   *  strike is dodged, no blood is burned" [LSJ 19980526]).
+   *  docs/hand-play-design.md §14.13 */
+  ridersOnResolve?: AfterCombatRider[];
   /** "Strike: … WITH FIRST STRIKE" (Quick Jab) — this strike resolves
    *  before a normal one (p. 33). One of three sources, all folded by
    *  `hasFirstStrike`. docs/first-strike-design.md §1 */
@@ -5843,8 +5872,11 @@ export interface HandCardDef {
      *  the minion's strike for the round (step 4, 0.12.37). `unblocked`:
      *  the line's strike is "combat ends" and it prints "if this vampire
      *  was blocked while performing <the action>, the action continues as
-     *  if unblocked" (§14.3, 0.13.48). */
-    combat?: { window: HandCombatWindow; strike?: true; unblocked?: HandUnblockedIf };
+     *  if unblocked" (§14.3, 0.13.48). `afterCombatBurn`: the line's
+     *  strike is "combat ends" and it prints "the opposing minion burns N
+     *  blood or life after combat ends (even at long range)" (§14.4,
+     *  0.13.49). */
+    combat?: { window: HandCombatWindow; strike?: true; unblocked?: HandUnblockedIf; afterCombatBurn?: number };
     /** An Action line that is "Ⓓ Enter combat with …": a rush (step 4). */
     rush?: HandRush;
     /** The damage the line prints outside a strike (§12.2). */

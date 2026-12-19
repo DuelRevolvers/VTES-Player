@@ -357,12 +357,13 @@ describe("the asIfUnblocked tool", () => {
 // ---------------------------------------------------------------------------
 
 describe("Parliament of Shadows", () => {
-  it("no longer waits on Shadow Body; Oubliette (Tool C) still blocks it", () => {
+  // §14.13 (0.13.49): Tool C read Oubliette, the last card that held it
+  // back; tests/cards/hand-play-after-combat.test.ts deals it.
+  it("no longer waits on Shadow Body", () => {
     const deck = handPrecons(catalog).find((p) => p.name === "Parliament of Shadows");
     expect(deck).toBeDefined();
     const blocked = deck!.blocked.map((b) => b.name);
     expect(blocked).not.toContain(SB);
-    expect(blocked).toContain("Oubliette");
-    expect(deck!.dealable).toBe(false);
+    expect(deck!.dealable).toBe(true);
   });
 });

@@ -3787,8 +3787,8 @@ export class VtesEngine implements EngineOps {
             // lost, except for unlock effects" (Psyche! [LSJ 19980109]
             // [RTR 20020501]). Every rider but a rush's own `outcome` comes
             // from a strike: combat ends card (Form of Mist, Mercy for the
-            // Weak, Pass Through Shadow, Catatonic Fear, Kiss of Cathari);
-            // none is an unlock. The outcome belongs to the rush, not to
+            // Weak, Pass Through Shadow, Catatonic Fear, Kiss of Cathari,
+            // and Oubliette by hand's `burnWindow`); none is an unlock. The outcome belongs to the rush, not to
             // whatever ended its combat, so it stays.
             if (cf.rematch) {
               cf.afterCombatEnds = cf.afterCombatEnds.filter((r) => r.kind === "outcome");
@@ -5349,6 +5349,26 @@ export class VtesEngine implements EngineOps {
           this.applyOutcomeRider(cf, r);
           break;
         }
+        case "burnWindow": {
+          // "…the opposing minion burns 1 blood or life after combat ends
+          // (even at long range)" (Oubliette by hand, §14.13): the card's
+          // own window, for its player, above whatever the combat returns
+          // to, so it is asked before the action goes on. No range read. A
+          // minion that left play in the combat, or has no blood or life
+          // left, has nothing to burn: no window.
+          const m = findMinion(this.state, r.minion);
+          if (!m || m.blood <= 0) break;
+          if (this.state.seats.find((s) => s.id === r.seat)?.ousted !== false) break;
+          this.raiseChoice({
+            seat: r.seat,
+            cardName: r.name,
+            cardId: r.cardId,
+            key: r.key,
+            params: { ...r.params },
+            optional: false,
+          });
+          break;
+        }
         case "continueAction": {
           // "…continue the action as if unblocked, with +N stealth."
           // Returns to state A, not C: the card grants stealth "even if
@@ -5571,6 +5591,33 @@ export class VtesEngine implements EngineOps {
     const info = { striker, opposing, strike };
     for (const { entry, owner } of this.allEntries()) {
       this.registry[entry.card.name]?.onStrikeResolved?.(entry, owner, info, this);
+    }
+  }
+
+  /**
+   * The after-combat riders a strike queues as it RESOLVES
+   * (`Strike.ridersOnResolve`, hand play §14.13). Asked at the two places a
+   * strike resolves, so a strike that never does (the other side's combat
+   * ends, a striker gone) queues nothing. A dodge cancels the effects of the
+   * opposing strike on the dodging minion (p. 33), so a dodged strike queues
+   * nothing either: "if the strike is dodged, no blood is burned"
+   * (Oubliette [LSJ 19980526] [RTR 20041202]). One rider per card per
+   * combat: a card already queued is not queued twice.
+   */
+  private queueStrikeRiders(cf: CombatFrame, side: "acting" | "opposing", strike: Strike): void {
+    const riders = strike.ridersOnResolve;
+    if (!riders?.length) return;
+    if (!findMinion(this.state, side === "acting" ? cf.acting : cf.opposing)) return;
+    const other = side === "acting" ? cf.strikes.opposing : cf.strikes.acting;
+    if (other?.dodge && !strike.undodgeable) return;
+    for (const r of riders) {
+      if (
+        r.kind === "burnWindow" &&
+        cf.afterCombatEnds.some((q) => q.kind === "burnWindow" && q.cardId === r.cardId)
+      ) {
+        continue;
+      }
+      cf.afterCombatEnds.push(r);
     }
   }
 
@@ -6607,6 +6654,8 @@ export class VtesEngine implements EngineOps {
       // not (Creep Show: "ends combat as a strike").
       if (sa?.combatEnds) this.notifyStrikeResolved(cf, "acting", sa);
       if (so?.combatEnds) this.notifyStrikeResolved(cf, "opposing", so);
+      if (sa?.combatEnds) this.queueStrikeRiders(cf, "acting", sa);
+      if (so?.combatEnds) this.queueStrikeRiders(cf, "opposing", so);
       // "Burn after use" on a weapon whose OWN strike is the combat-ends
       // strike (Smoke Grenade): *"still burns when used if the opponent
       // uses a 'strike: combat ends' too"* [LSJ 20001127-2]. Its strike
@@ -6868,6 +6917,8 @@ export class VtesEngine implements EngineOps {
     // (Escaped Mental Patient): marked here, burned when the combat ends.
     if (sa?.burnStrikerAtCombatEnd && resolves("acting")) (cf.burnAtCombatEnd ??= []).push(cf.acting);
     if (so?.burnStrikerAtCombatEnd && resolves("opposing")) (cf.burnAtCombatEnd ??= []).push(cf.opposing);
+    if (sa && resolves("acting")) this.queueStrikeRiders(cf, "acting", sa);
+    if (so && resolves("opposing")) this.queueStrikeRiders(cf, "opposing", so);
     if (resolves("opposing")) inflict("opposing", so);
     if (resolves("acting")) inflict("acting", sa);
     // AMMO EFFECTS THAT ARE NOT DAMAGE, applied once per gun strike that
@@ -7138,6 +7189,8 @@ export class VtesEngine implements EngineOps {
       // Stunt Cycle's two riders (docs/brujah-antitribu-design.md §7.3).
       ...(strike.preventOpposing ? { preventOpposing: strike.preventOpposing } : {}),
       ...(strike.escapeBlood ? { escapeBlood: strike.escapeBlood } : {}),
+      // Hand play §14.13: riders the strike queues only as it resolves.
+      ...(strike.ridersOnResolve?.length ? { ridersOnResolve: [...strike.ridersOnResolve] } : {}),
       // "Strike: destroy equipment" / "steal weapon" — the chosen card
       // rides in the option id (§2).
       ...(strike.burnEquipment ? { burnEquipment: strike.burnEquipment } : {}),
@@ -12086,7 +12139,9 @@ export class VtesEngine implements EngineOps {
     if (!af) return;
     const held = af.deferredAfterCombat;
     if (held) {
-      const lost = new Set(["damage", "attachSelf", "continueAction", "gainBlood", "stun"]);
+      // Oubliette by hand: "if the combat continues or a new combat begins,
+      // no blood is burned" [RTR 20020501].
+      const lost = new Set(["damage", "attachSelf", "continueAction", "gainBlood", "stun", "burnWindow"]);
       held.afterCombatEnds = held.afterCombatEnds.filter((r) => !lost.has(r.kind));
     }
     delete af.blockCombatEnded;

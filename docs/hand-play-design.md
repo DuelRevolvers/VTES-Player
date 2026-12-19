@@ -4405,7 +4405,8 @@ The owner answered question 4 "build it" on December 19, 2026.
 §13 is built, and Anarch Barons is dealable. This section designs the
 tools for the next closest half-built precons. The owner took every
 recommendation in §14.9 on December 19, 2026, which reopened §10's
-answer on allies. Step 1, Tool A, is built (0.13.47, §14.10).
+answer on allies. Steps 1 to 3 are built: Tool A (0.13.47, §14.10), Tool B
+(0.13.48, §14.12) and Tool C (0.13.49, §14.13).
 
 ### 14.1 Where the decks stand
 
@@ -4811,3 +4812,96 @@ of §14.7.
   line is offered on the same action), to the blocking minion, or in a
   rush. Last, it checks that Parliament of Shadows is blocked by
   Oubliette and no longer by Shadow Body.
+
+### 14.13 Built: Tool C, after combat ends (0.13.49)
+
+- **The reader.** `readCombatCard` reads one more sentence,
+  `AFTER_COMBAT_BURN`: "[, and] the opposing minion burns 1 blood or life
+  after combat ends (even at long range)." That is Oubliette's sentence,
+  exactly. As for Tool B, it's read only on a line whose strike is "Strike:
+  combat ends", its own or the line "As above, and …" repeats. A clause
+  anywhere else is refused with "is read only beside a "Strike: combat
+  ends"". Any other sentence that says "after combat ends" is refused with
+  "what it does after combat ends can't be read yet", quoting it. That
+  includes another amount, another victim, a range condition, the clause
+  without "(even at long range)", and the clause folded into the strike's
+  own sentence (Loving Agony's shape). The mode carries
+  `combat.afterCombatBurn: 1`. "Even at long range" is read as: no range
+  gate, so the rider reads no range.
+- **The strike.** `handSpecFor` passes the amount to the `handCombat`
+  effect, which puts it in the strike window as `burnAfter`. There's no new
+  tool. At Done, when the strike is "combat ends", `submitStrike` gives the
+  strike a `burnWindow` rider in `ridersOnResolve`, a new `Strike` field.
+  Changing the strike to another kind takes the clause with it.
+- **The engine path, and why.** The rider is queued when the strike
+  RESOLVES, not when it's chosen. That's different from the built
+  Catatonic Fear and from Tool B, which queue at the choice. Oubliette's
+  rulings settle it: "If the strike is dodged, no blood is burned"
+  [LSJ 19980526] [RTR 20041202]. So the burn is the strike's effect, and a
+  strike that doesn't resolve can't burn anything. `queueStrikeRiders`
+  (`engine.ts`) runs at the two places a strike resolves: the combat-ends
+  branch of `resolveStrikes`, and the normal resolution beside Escaped
+  Mental Patient's `burnStrikerAtCombatEnd`. It queues nothing when the
+  striker is gone or the opposing strike is a dodge (unless the strike is
+  undodgeable), and it never queues the same card twice. A combat-ends
+  strike always resolves before first strike (p. 33), so a first strike
+  can't send the actor to torpor first. When the opposing side ends the
+  combat before strikes resolve (a hand window's "combat ends", for
+  example), nothing is queued. A combat-ends strike on both sides resolves
+  both, so the burn happens.
+- **The window.** `applyAfterCombatRiders` handles the new rider kind,
+  `burnWindow`, after the combat frame has popped, as every rider does. If
+  the opposing minion has left play, has no blood or life, or its card's
+  player is ousted, no window opens. Otherwise it raises the card's own
+  hand window for the card's player, above the action frame, so the window
+  is asked before the action goes on (§14.9, answer 3). The window is
+  narrow: Done and the built `blood` tool on the opposing minion only, up
+  to the printed amount (the `burned` tally), labelled with the clause. An
+  ally's life is its blood (p. 11), so the same tool burns an ally's life,
+  and the engine burns an ally at 0 life (`burnDepleted`). The `life` tool
+  is a retainer's, and a retainer is never a combatant. The tool's
+  `HandToolUsed` carries `afterCombat`, which the log reads as "after
+  combat ends, W burns 1 blood or life". No new event type, so `wire.ts`
+  is unchanged.
+- **A new combat loses it.** "If the combat continues or a new combat
+  begins, no blood is burned" [RTR 20020501] [LSJ 19980109]. A rematch
+  drops every rider but a rush's `outcome`, so it drops this one too. Fast
+  Reaction's `lost` set gained `burnWindow`. When a seat holds an
+  after-block-combat card, the riders wait for that window, as the built
+  ones do. If the window closes with no card played, Oubliette's window
+  opens once, before the blocked action fails. If Fast Reaction is played,
+  nothing is burned.
+- **Found at build.** Psyche! is refused after a combat-ends strike,
+  because that strike sets `endedPrematurely`, which `onlyIfCombatWouldEnd`
+  refuses. Psyche!'s card text says it "can interrupt the resolution of an
+  effect that ends a combat". This is the built Psyche!'s behaviour and
+  isn't changed here. The rematch test sets the rematch flag directly.
+  **Question for the owner:** should Psyche! superior be playable after a
+  "Strike: combat ends" has resolved?
+- **Open question: Tool B's reading versus this one.** Tool B queues
+  "the action continues as if unblocked" at the choice, as the built Form
+  of Mist and Torrent do (§14.12, "Found at build"). Oubliette's rulings
+  make its clause wait for the strike to resolve. Shadow Body's and Form
+  of Mist's rulings say nothing about a dodge. **Question for the owner:**
+  should the "continues as if unblocked" rider also wait for its strike to
+  resolve? If so, it moves to `ridersOnResolve`, for all three cards at
+  once.
+- **The result.** Oubliette is dealt, and every sentence of it is read.
+  Hand play rises from 1,457 cards to 1,458. **Parliament of Shadows is
+  dealable** at Any card tables. Its blocked list is empty.
+- **Tests:** `tests/cards/hand-play-after-combat.test.ts` covers the
+  reader (Oubliette, the clause on a line's own strike, and each refusal by
+  its reason). It checks that the window opens for the card's player right
+  after combat ends. At that point the combat frame is gone, the action is
+  still blocked and unresolved, and the action frame is directly below the
+  window. The window offers exactly Done and the blood tool on the
+  opposing minion, once, and never opens a second time. It burns an ally's
+  life, an ally burned at 0 leaves only Done, and it opens at long range.
+  It isn't offered on the basic line, for a strike changed to a dodge, for
+  a strike the opponent dodged, for a strike that never resolved, for an
+  opposing minion gone by the end of combat or with no blood, after a
+  rematch, or after Fast Reaction is played. With Fast Reaction held but
+  not played, the window opens once, after Fast Reaction's window. Last,
+  the test checks that Parliament of Shadows is dealable, and that with
+  Oubliette's clause unread, Oubliette alone blocks it. The hand-play
+  fuzz's strike def now prints the clause on its superior line.

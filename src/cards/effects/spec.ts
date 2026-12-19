@@ -2523,7 +2523,10 @@ export type EffectPrimitive =
    *  combatant's strike for the round, handed to `ops.chooseCardStrike` at
    *  Done. `unblocked`: the line's "the action continues as if unblocked"
    *  and the action it is printed for, offered as the window's
-   *  `asIfUnblocked` tool (§14.3). */
+   *  `asIfUnblocked` tool (§14.3). `afterCombatBurn`: the line's "the
+   *  opposing minion burns N blood or life after combat ends", which rides
+   *  the combat-ends strike Done hands over and opens a window after
+   *  combat ends (§14.4, §14.13). */
   | {
       kind: "handCombat";
       window:
@@ -2535,6 +2538,7 @@ export type EffectPrimitive =
         | "combat.damageResolution";
       strike?: true;
       unblocked?: HandUnblockedIf;
+      afterCombatBurn?: number;
     }
   /** "Ⓓ Burn a location" / "Ⓓ Burn an equipment" / "Ⓓ Steal a location" —
    *  an action card from hand that targets a CARD IN PLAY, chosen at

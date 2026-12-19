@@ -51,6 +51,7 @@ import { backfillCentralQueries } from "./cards.ts";
 import {
   HAND_WINDOW_KEY,
   addCombatEquip,
+  afterCombatParams,
   applyPlayFromHand,
   combatEndsBarred,
   compileSpec,
@@ -503,6 +504,7 @@ export function handSpecFor(def: HandCardDef): CardSpec {
                 window: `combat.${m.combat?.window ?? "beforeRange"}` as const,
                 ...(m.combat?.strike ? { strike: true as const } : {}),
                 ...(m.combat?.unblocked ? { unblocked: m.combat.unblocked } : {}),
+                ...(m.combat?.afterCombatBurn ? { afterCombatBurn: m.combat.afterCombatBurn } : {}),
               },
               ...(combatStays?.onActor && !m.oneShot
                 ? [{ kind: "attachInCombat" as const, to: "self" as const, when: "beforeRange" as const, tags: [] }]
@@ -972,6 +974,26 @@ export function handToolOptions(frame: ChoiceFrame, state: GameState): LegalOpti
   });
   opt("done", "done", { tool: "done" });
 
+  // §14.13: the window that opens after combat ends for "the opposing minion
+  // burns N blood or life after combat ends" (Oubliette). It applies that
+  // clause and nothing else: the built blood tool on that minion, whose
+  // blood is an ally's life (p. 11), up to N in this window. An ally burned
+  // at 0 life, or a minion gone, leaves only Done.
+  const burnOn = frame.params["burnOn"];
+  if (burnOn !== undefined) {
+    const m = findMinion(state, burnOn);
+    const amount = Number(frame.params["burnAfter"] ?? "0");
+    const burned = Number(frame.params["burned"] ?? "0");
+    if (m && m.blood > 0 && burned < amount) {
+      const what = m.kind === "ally" ? "life" : "blood";
+      opt(`blood:${m.id}:-1`, `${m.name} burns 1 ${what} ("the opposing minion burns ${amount} blood or life after combat ends")`, {
+        ...tool("blood", m.id, -1),
+        afterCombat: "1",
+      });
+    }
+    return out;
+  }
+
   const standing = state.seats.filter((s) => !s.ousted);
   for (const s of standing) {
     opt(`pool:${s.id}:+1`, `+1 pool to ${s.id}`, tool("pool", s.id, 1));
@@ -1281,6 +1303,9 @@ const COMBAT_PARAMS = [
   // for, and `ub` once the `asIfUnblocked` tool has been used.
   "unblockedIf",
   "ub",
+  // §14.4: what the opposing minion burns after combat ends, put on the
+  // combat-ends strike at Done.
+  "burnAfter",
 ];
 
 /**
@@ -1489,6 +1514,26 @@ function submitStrike(frame: ChoiceFrame, ops: EngineOps): void {
           : s.kind === "ends"
             ? { combatEnds: true, ...first }
             : { stealBlood: s.n, ...(s.ranged ? { ranged: true } : {}), ...first };
+  // §14.4: "As above [Strike: combat ends], and the opposing minion burns 1
+  // blood or life after combat ends (even at long range)". It rides the
+  // combat-ends strike only, and is queued as that strike RESOLVES undodged
+  // [LSJ 19980526], never here: the engine's `burnWindow` rider then opens
+  // this card's window for its player once combat has ended.
+  const burn = Number(frame.params["burnAfter"] ?? "0");
+  if (burn > 0 && s.kind === "ends") {
+    const foe = wc.side === "acting" ? wc.cf.opposing : wc.cf.acting;
+    params.ridersOnResolve = [
+      {
+        kind: "burnWindow",
+        minion: foe,
+        seat: frame.seat,
+        cardId: frame.cardId,
+        name: frame.cardName,
+        key: HAND_WINDOW_KEY,
+        params: { card: frame.cardName, ...afterCombatParams({ minion: foe, amount: burn, burned: 0 }) },
+      },
+    ];
+  }
   // A weapon played by hand strikes as that weapon (step 6).
   const weapon = frame.params["weapon"];
   ops.chooseCardStrike(rebuiltPlay(frame, wc.m.id), weapon !== undefined ? { ...params, weaponCard: weapon } : params);
@@ -1784,6 +1829,16 @@ export function applyHandTool(
   const pending = frame.params["pending"];
   const damage = windowDamage(frame);
   const dealt = tool === "damage" && target ? dealtAfter(frame, target) : frame.params["dealt"];
+  // §14.13: the after-combat window keeps its minion, its bound and its tally.
+  const burnOn = frame.params["burnOn"];
+  const afterCombat =
+    burnOn !== undefined
+      ? {
+          minion: burnOn,
+          amount: Number(frame.params["burnAfter"] ?? "0"),
+          burned: Number(frame.params["burned"] ?? "0") + (tool === "blood" && target === burnOn ? 1 : 0),
+        }
+      : undefined;
   raiseHandWindow(ops, {
     seat: frame.seat,
     cardName: frame.cardName,
@@ -1797,6 +1852,7 @@ export function applyHandTool(
     ...(damage ? { damage } : {}),
     ...(dealt ? { dealt } : {}),
     skipUnlock: frame.params["skipUnlock"] === "1",
+    ...(afterCombat ? { afterCombat } : {}),
     // A combat card's window keeps its combatant and the strike it is
     // shaping, which a strike tool changes (§9.5 step 4).
     ...(frame.params["combatant"] !== undefined ? { combat: nextCombatParams(frame, choice) } : {}),
@@ -1832,6 +1888,7 @@ export function applyHandTool(
     ...(p["random"] === "1" ? { random: true as const } : {}),
     ...(tool === "strength" ? { scope: p["scope"] === "combat" ? ("combat" as const) : ("round" as const) } : {}),
     ...(tool === "additionalStrike" && p["limited"] === "1" ? { limited: true as const } : {}),
+    ...(p["afterCombat"] === "1" ? { afterCombat: true as const } : {}),
   });
   const source = frame.cardName;
   switch (tool) {
