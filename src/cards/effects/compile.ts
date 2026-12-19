@@ -103,6 +103,7 @@ import {
   meetsClanAsThough,
   meetsTitleAsThough,
   equipmentMovable,
+  mayTakeEquipment,
   halvedCost,
 } from "../../engine/index.ts";
 import type {
@@ -21317,15 +21318,12 @@ function addLocationAbilities(spec: CardSpec, handler: CardHandler): void {
         if (carry.equipment === true) {
           for (const from of eligible) {
             for (const p of from.attached) {
-              if (!p.tags.includes("weapon") && !p.tags.includes("equipment")) {
-                // Equipment is recognised by the entry's own tags; a card
-                // with neither tag is a retainer, a title or an action card
-                // sitting on the vampire, and none of those transfer.
-                if (ctx.registry[p.card.name]?.isEquipment !== true) continue;
-              }
-              if (!equipmentMovable(from, p)) continue;
               for (const to of eligible) {
                 if (to.id === from.id) continue;
+                // The one question every equipment move asks: equipment
+                // (not Living Manse), movable, a card `to` could play, and
+                // not a second "only one" (brujah-camarilla-design.md §12.3).
+                if (!mayTakeEquipment(ctx.registry, from, p, to)) continue;
                 out.push({
                   id: `ability:${spec.name}:${entry.card.id}:carrygear:${p.card.id}:${to.id}`,
                   kind: "useAbility",

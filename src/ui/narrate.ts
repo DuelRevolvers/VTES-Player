@@ -153,6 +153,8 @@ export function narrate(ev: GameEvent, state: GameState): LogLine | null {
                 ? "attempts diablerie"
                 : ev.actionKind === "rescue"
                   ? "attempts a rescue"
+                  : ev.actionKind === "equip"
+                    ? "equips from another minion"
                     : // NAME THE ACTION. A card-driven action used to read
                     // "takes an action", which is the commonest line in
                     // the game saying the least of any of them; the card

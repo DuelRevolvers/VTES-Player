@@ -58,6 +58,9 @@ export type ActionKind =
   | "leaveTorpor"
   | "diablerize"
   | "rescue"
+  /** The basic equip action, equipping from another minion you control
+   *  (p. 20). Equipping from the hand is the card's own action. */
+  | "equip"
   | "cardEffect";
 export type TurnPhase = "unlock" | "master" | "minion" | "influence" | "discard";
 
@@ -3258,6 +3261,9 @@ export interface ActionFrame {
    *  (p. 23 — the cost is a detail defined at announcement, p. 25);
    *  `fromActor` + `fromVictim` = 2. Null for non-rescue actions. */
   rescueSplit: { fromActor: number; fromVictim: number } | null;
+  /** The basic equip action: the other minion, and the equipment "you
+   *  wish to take", announced with the action (p. 20). */
+  equipFrom?: { from: MinionId; cards: CardInstanceId[] };
   step: ActionStep;
   /** Sticky per-seat "declined to block" flags (p. 27 A.3), cleared only by
    *  a target change. Distinct from the freely-rewinding impulse cursor. */

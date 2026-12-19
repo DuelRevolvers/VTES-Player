@@ -215,6 +215,7 @@ const ACTION_NAME: Record<ActionKind, string> = {
   leaveTorpor: "Leave torpor",
   diablerize: "Diablerie",
   rescue: "Rescue",
+  equip: "Equip",
   cardEffect: "Action",
 };
 

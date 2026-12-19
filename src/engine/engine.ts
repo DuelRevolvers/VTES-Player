@@ -16,6 +16,7 @@
 
 import {
   auraBonus,
+  mayTakeEquipment,
   damageAggravatedAgainst,
   disciplinesOf,
   opposingDamageReductionOf,
@@ -11689,6 +11690,19 @@ export class VtesEngine implements EngineOps {
         // The basic hunt prints 1 blood (p. 21). A hunt ACTION CARD pays its
         // own printed number from its own effect, through the same funnel.
         this.payHunt(af, 1);
+      } else if (af.actionKind === "equip" && af.equipFrom) {
+        // Each announced card is found again. One that has left the other
+        // minion, or that the actor may no longer take, stays where it is,
+        // as all of them do if the action fails (p. 20).
+        const actor = findMinion(this.state, af.acting);
+        const from = findMinion(this.state, af.equipFrom.from);
+        if (actor && from && from.controller === af.actingSeat) {
+          for (const id of af.equipFrom.cards) {
+            const p = from.attached.find((x) => x.card.id === id);
+            if (!p || !mayTakeEquipment(this.registry, from, p, actor)) continue;
+            this.emit({ type: "EquipmentMoved", cardId: id, from: from.id, to: actor.id });
+          }
+        }
       } else if (af.actionKind === "leaveTorpor") {
         // Cost (2 blood) is paid at resolution, only on success (p. 24,
         // p. 27); the vampire is no longer wounded. Torpid Blood's tax was
@@ -13286,6 +13300,7 @@ export class VtesEngine implements EngineOps {
           gain: huntGain(this.state, m),
         });
       }
+      for (const o of this.equipFromOptions(seat.minions, m)) options.push(o);
     }
     // Action cards: their handlers enumerate legal announcements here. A
     // hunt action card is a hunt, so Restricted Vitae bars it like the
@@ -14073,6 +14088,9 @@ export class VtesEngine implements EngineOps {
         this.announceAction(top as TurnFrame, option.minion, option.action, {
           targetMinion: option.targetMinion,
           rescueActorPortion: option.rescueActorPortion,
+          ...(option.equipFrom && option.equipCards
+            ? { equipFrom: { from: option.equipFrom, cards: [...option.equipCards] } }
+            : {}),
         });
         return;
       case "endMinionPhase": {
@@ -15273,11 +15291,59 @@ export class VtesEngine implements EngineOps {
     if (toll > 0) this.emit({ type: "BloodBurned", minion: m.id, amount: toll });
   }
 
+  /**
+   * The basic equip action from another minion you control (p. 20): one
+   * option for each non-empty set of cards `actor` may take from one
+   * source, because "the equipment you wish to take must be announced as
+   * the action is announced" (owner, 2026-12-18,
+   * docs/brujah-camarilla-design.md §12.5). Any other minion you control
+   * is a source, a vampire in torpor included; the actor is a ready one.
+   */
+  private equipFromOptions(own: readonly MinionState[], actor: MinionState): LegalOption[] {
+    const out: LegalOption[] = [];
+    for (const from of own) {
+      if (from.id === actor.id) continue;
+      const items = from.attached.filter((p) => mayTakeEquipment(this.registry, from, p, actor));
+      // Every subset, by bitmask. A minion carries few items; each set is
+      // checked again so that two cards with one "only one" key never ride
+      // in the same action.
+      for (let mask = 1; mask < 1 << items.length; mask++) {
+        const set = items.filter((_, i) => (mask & (1 << i)) !== 0);
+        const keys: string[] = [];
+        let ok = true;
+        for (const p of set) {
+          if (!mayTakeEquipment(this.registry, from, p, actor, keys)) {
+            ok = false;
+            break;
+          }
+          const k = this.registry[p.card.name]?.exclusiveKey;
+          if (k) keys.push(k);
+        }
+        if (!ok) continue;
+        const cards = set.map((p) => p.card.id);
+        out.push({
+          id: `equip:${actor.id}:${from.id}:${cards.join(",")}`,
+          kind: "takeAction",
+          label: `${actor.name}: equip with ${set.map((p) => p.card.name).join(", ")} from ${from.name}`,
+          minion: actor.id,
+          action: "equip",
+          equipFrom: from.id,
+          equipCards: cards,
+        });
+      }
+    }
+    return out;
+  }
+
   private announceAction(
     tf: TurnFrame,
     minionId: string,
     kind: ActionKind,
-    opts: { targetMinion?: MinionId | undefined; rescueActorPortion?: number | undefined } = {},
+    opts: {
+      targetMinion?: MinionId | undefined;
+      rescueActorPortion?: number | undefined;
+      equipFrom?: { from: MinionId; cards: CardInstanceId[] };
+    } = {},
   ): void {
     const m = getMinion(this.state, minionId);
     const actionId = this.freshId("action-");
@@ -15324,6 +15390,9 @@ export class VtesEngine implements EngineOps {
       // by ANNOUNCING one: "the hunt need not be successful for a vampire
       // to avoid the effect" [LSJ 20050727].
       if (kind === "hunt") m.huntedThisPhase = true;
+    } else if (kind === "equip") {
+      // Undirected, +1 stealth by default (p. 20).
+      inherentStealth = 1;
     } else if (kind === "diablerize" || kind === "rescue") {
       // Directed at the torpor vampire's controller if different, else
       // undirected; +1 stealth when same controller, 0 when different
@@ -15373,6 +15442,14 @@ export class VtesEngine implements EngineOps {
       grantedEffect: null,
       grantedCost: null,
       rescueSplit,
+      // The cards announced, and the sort of action this is, which an
+      // equip card would have told by its type (Herbert Westin's draw).
+      ...(kind === "equip" && opts.equipFrom
+        ? {
+            equipFrom: { from: opts.equipFrom.from, cards: [...opts.equipFrom.cards] },
+            grantedCardTypes: ["equipment" as const],
+          }
+        : {}),
       ...this.torporTaxFor(m),
       ...this.bleedSurchargeStamp(m, kind),
       step: "announce",

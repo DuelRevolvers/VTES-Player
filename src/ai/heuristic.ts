@@ -1498,8 +1498,10 @@ export class HeuristicAgent implements Agent {
           // is to stop the referendum.
           return act.political ? w.blockPolitical : w.blockCardEffect;
         // A bleed aimed at somebody else. Stopping it protects a player
-        // we are not trying to protect, and costs us the blocker.
+        // we are not trying to protect, and costs us the blocker. An
+        // equip from another minion moves gear the table already sees.
         case "bleed":
+        case "equip":
           return w.blockOther;
       }
     };

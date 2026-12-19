@@ -1677,6 +1677,34 @@ export function equipmentMovable(bearer: MinionState, p: PermanentInPlay): boole
   return !(p.statics.immovableWhileReady === true && isReady(bearer));
 }
 
+/**
+ * May `to` take `p` off `from`? The one question for every move of
+ * equipment between minions: the basic equip action (p. 20) and
+ * Communal Haven: Cathedral (docs/brujah-camarilla-design.md §12).
+ *
+ * - It is EQUIPMENT in play: Living Manse and the other "does not count
+ *   as equipment" locations carry no `equipment` tag.
+ * - `from` may let it go (`equipmentMovable`, Eye of Hazimel).
+ * - `to` could play it: its clan or Discipline requirement (owner,
+ *   2026-12-18, §12.5).
+ * - "A minion can have only one": no second card with its key, counting
+ *   `alsoKeys`, the keys of the other cards taken in the same action.
+ */
+export function mayTakeEquipment(
+  registry: HandlerRegistry,
+  from: MinionState,
+  p: PermanentInPlay,
+  to: MinionState,
+  alsoKeys: readonly string[] = [],
+): boolean {
+  if (!p.tags.includes("equipment") || !equipmentMovable(from, p)) return false;
+  const h = registry[p.card.name];
+  if (h?.modesPlayableBy && h.modesPlayableBy(to, false).length === 0) return false;
+  const key = h?.exclusiveKey;
+  if (key && (alsoKeys.includes(key) || to.attached.some((a) => a.tags.includes(key)))) return false;
+  return true;
+}
+
 /** "A minion with one or more stun counters does not unlock as normal at
  *  the beginning of their controller's unlock phase" (owner ruling
  *  2026-08-31, docs/stun-design.md). Read by the unlock sweep; nothing

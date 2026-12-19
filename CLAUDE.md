@@ -106,7 +106,7 @@ asserted by `tests/cards/no-partial-cards.test.ts`.
 - **Any new `vtes-` localStorage key** must use that prefix; the backup
   takes keys by prefix (`tests/ui/backup.test.ts`).
 
-**Green baseline: 461 test files, 6274 tests** (0.13.39), with
+**Green baseline: 462 test files, 6285 tests** (0.13.41), with
 `npm run typecheck`, `vite build` and `npm run simulate` all clean. If a
 fresh session sees fewer, something regressed.
 
@@ -148,8 +148,9 @@ fresh session sees fewer, something regressed.
    (0.13.33, §6; Brujah 2–4 open), D2 (0.13.34, §7), D3 (0.13.35, §8),
    D4 (0.13.36, §9), D5 (0.13.37, §10) and D6 (0.13.38, §11) are built,
    and Anathema's §9.2 reading is confirmed. D7–D8 wait for Bundle C
-   wave 138. §12, the equipment-moving design D7 needs, waits on owner
-   review. Then Bundle E, on the owner's say-so.
+   wave 138. §12, the basic equip-from-another-minion action D7 needs,
+   is built (0.13.41), as is Cathedral's fix. Then Bundle E, on the
+   owner's say-so.
 3. **PHASE 9 — PUBLISH.** Groundwork done (`docs/pages-design.md`).
    Deploying is the owner's act.
 4. **AI.** The 2026-09-18 set is resolved (items 0–9 built, playstyles
@@ -333,7 +334,8 @@ surgery.** Shell is fine for JSON and read-only queries.
 - `ability:<Name>:<cardInstanceId>:<params>` — in-play abilities
 - Built-ins: `pass`, `bleed:<minion>`, `hunt:<minion>`, `leave:<minion>`,
   `diablerize:<actor>:<victim>`, `rescue:<actor>:<victim>:<actorPortion>`,
-  `block:<minion>`, `strike:hand`, `press:continue|end`,
+  `block:<minion>`, `equip:<actor>:<source>:<card,card…>`, `strike:hand`,
+  `press:continue|end`,
   `inf:add/take/out:<id>`, `inf:crypt`, `edge:gain`, `discard:<cardId>`,
   `end`
 - `act:<Name>:<cardInstanceId>:<targetMinion>` — granted rush;

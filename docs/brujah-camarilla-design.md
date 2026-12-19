@@ -575,9 +575,9 @@ The readings:
 - **"Equipment" is the printed tag**, so Living Manse, which "does not
   count as equipment while in play", stays where it is.
 
-### 10.3 Engine gaps found, not fixed
+### 10.3 Engine gaps found (both fixed in 0.13.41, §12)
 
-These are outside D5's cards, so they're recorded rather than fixed:
+These were outside D5's cards, so they were recorded rather than fixed:
 
 - **The basic "equip from another minion you control" action (p. 20)
   isn't modeled.** The rulebook lets a minion take equipment from another
@@ -677,7 +677,8 @@ None of the three has a ruling in `src/cards/rulings.json`.
 
 - **Menele needs 2 blood to move 2.** An optional "move N blood" is
   offered only with N blood, which is the convention `carryTransfer`
-  already follows. With 1 blood, he isn't offered the move.
+  already follows. With 1 blood, he isn't offered the move. Confirmed by
+  the owner (2026-12-18).
 - **Cairo's "uncontrolled minion"** is any card in the prey's uncontrolled
   region with at least 1 blood. A card with no blood has nothing to burn,
   so it isn't a target (`docs/futile-options-design.md`).
@@ -722,10 +723,11 @@ None of the three has a ruling in `src/cards/rulings.json`.
 Cairo and Rampage are in the fuzz library, and Menele is in the fuzz crypt
 decks (`w62`).
 
-## 12. Before D7: moving equipment (design, waits on owner review)
+## 12. Before D7: moving equipment (built 0.13.41)
 
 D7's Flak Jacket, Bundi and Wooden Stake are all equipment, so the two
-§10.3 gaps are closed first. This is kernel code, so it waits for review.
+§10.3 gaps are closed first. The owner answered §12.4 on 2026-12-18
+(§12.5).
 
 ### 12.1 What the rulebook says (p. 20, "Equip")
 
@@ -778,3 +780,42 @@ receiving vampire doesn't already have that card's `exclusiveKey`.
    checked when a card is PLAYED (p. 10), and moving equipment doesn't
    play it. The recommended reading: the only checks are "only one" and
    being equipment.
+
+### 12.5 Owner answers (2026-12-18)
+
+1. **Source:** any other minion you control, a vampire in torpor
+   included.
+2. **Choosing several cards:** one option for each set.
+3. **Requirements: CHECKED.** The receiving minion must meet the card's
+   printed clan or Discipline requirement, as if it were playing the
+   card. This replaces the recommended reading in §12.4. Cathedral asks
+   the same question through the same helper, so the two can't drift.
+
+### 12.6 Built (0.13.41)
+
+- `mayTakeEquipment` in `src/engine/derived.ts` is the one question. The
+  basic action asks it at enumeration and again at resolution, and
+  Cathedral's `carryGear` asks it for each receiver.
+- `ActionKind` gained `"equip"`. The action frame carries `equipFrom`
+  and `grantedCardTypes: ["equipment"]`, which Herbert Westin's draw
+  reads.
+- The AI scores blocking it as `blockOther`. It has no new policy for
+  taking it.
+
+### 12.7 Tests
+
+`tests/cards/equip-from-minion.test.ts` (11 tests):
+
+- **The basic action:**
+  - Offered from your other minions, a torpid one included. Never from
+    another seat's minion or from itself, and never by a vampire in
+    torpor.
+  - Every set of cards, but never two vehicles together.
+  - What the actor already has counts toward "only one".
+  - Shilmulo Tarot needs a Ravnos receiver, with a positive control.
+  - Living Manse is never offered.
+  - Undirected, +1 stealth, no cost, and the cards move on success.
+  - A card that left the source before resolution stays where it is.
+  - Herbert Westin's draw follows it.
+- **Cathedral:** Living Manse, a second Laptop Computer and an unmet
+  requirement are refused, with a positive control.
