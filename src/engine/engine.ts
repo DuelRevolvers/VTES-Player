@@ -1008,6 +1008,18 @@ export class VtesEngine implements EngineOps {
         if (tf?.kind === "turn") (tf.minionBars ??= []).push({ acting: ev.acting, minion: ev.minion, card: ev.card });
         break;
       }
+      case "SeatCounterChanged": {
+        // Counters on a Methuselah (hand play §13.2): gone at zero, so a
+        // seat with none reads as it did before the field existed.
+        const seat = getSeat(this.state, ev.seat);
+        const now = (seat.counters?.[ev.name]?.count ?? 0) + ev.delta;
+        if (now > 0) (seat.counters ??= {})[ev.name] = { count: now, card: ev.card, by: ev.by };
+        else if (seat.counters) {
+          delete seat.counters[ev.name];
+          if (Object.keys(seat.counters).length === 0) delete seat.counters;
+        }
+        break;
+      }
       case "EdgeTaken":
         this.state.edge = ev.seat;
         break;
@@ -12915,6 +12927,17 @@ export class VtesEngine implements EngineOps {
    */
   private unlockWindowOptions(seat: SeatId): LegalOption[] {
     const out = this.abilityOptionsFor(seat, "turn.unlock");
+    // A counter on this Methuselah, in their OWN unlock phase only ("during
+    // his or her unlock phase, a Methuselah with a target counter …",
+    // hand-play-design.md §13.2): asked of the counter's card by name, as
+    // the card may have left play.
+    const counters = getSeat(this.state, seat).counters;
+    if (counters && seat === this.turnSeat()) {
+      const ctx = this.abilityContext(seat, "turn.unlock");
+      for (const [name, c] of Object.entries(counters)) {
+        out.push(...(this.registry[c.card]?.seatCounterOptions?.(seat, name, ctx) ?? []));
+      }
+    }
     const tf = this.state.frames[0];
     if (!tf || tf.kind !== "turn" || (tf.burnOptionUsed ?? []).includes(seat)) return out;
     for (const card of getSeat(this.state, seat).hand) {
@@ -12930,14 +12953,10 @@ export class VtesEngine implements EngineOps {
     return out;
   }
 
-  private abilityOptionsFor(seat: SeatId, window: WindowId): LegalOption[] {
-    // p. 7: only cancels and wakes live in the as-played period. A card in
-    // play that IS a cancel (Meditative Grove) opts in per handler — the
-    // `abilityAnySeat` shape, so the default stays right and the exception
-    // is greppable. docs/blood-locations-design.md §6
-    const asPlayed = window === "card.asPlayed";
+  /** The context an in-play ability is asked in, for `seat` in `window`. */
+  private abilityContext(seat: SeatId, window: WindowId): PlayContext {
     const blockAttempt = this.blockAttempt();
-    const ctx: PlayContext = {
+    return {
       state: this.state,
       seat,
       turnSeat: this.turnSeat(),
@@ -12953,6 +12972,15 @@ export class VtesEngine implements EngineOps {
       referendum: this.referendumFrame(),
       registry: this.registry,
     };
+  }
+
+  private abilityOptionsFor(seat: SeatId, window: WindowId): LegalOption[] {
+    // p. 7: only cancels and wakes live in the as-played period. A card in
+    // play that IS a cancel (Meditative Grove) opts in per handler — the
+    // `abilityAnySeat` shape, so the default stays right and the exception
+    // is greppable. docs/blood-locations-design.md §6
+    const asPlayed = window === "card.asPlayed";
+    const ctx = this.abilityContext(seat, window);
     const options: LegalOption[] = [];
     // Every seat's cards in play, not just this one's: a card can offer an
     // ability to Methuselahs who do not control it ("during any unlock
@@ -14152,6 +14180,15 @@ export class VtesEngine implements EngineOps {
           if (top.kind !== "combat" || !top.opposingMayEnd) throw new Error("end offer outside combat");
           top.opposingMayEnd.taken = true;
           this.endCombatFromOutside();
+          return;
+        }
+        // A counter on a Methuselah, not a card in play (§13.2): applied
+        // by the card that gave it, by name.
+        if (option.source.startsWith("seatCounter:")) {
+          const card = option.params["card"] ?? "";
+          const h = this.registry[card];
+          if (!h?.useSeatCounter) throw new Error(`${card} has no seat counter use`);
+          h.useSeatCounter(option, this);
           return;
         }
         const dpSeat = this.currentSeatOfTop();

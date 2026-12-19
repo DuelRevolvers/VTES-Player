@@ -1997,6 +1997,19 @@ export interface CardHandler {
    *  to the card's controller, and `owner.seat` is always the controller,
    *  so a card that means "you" compares ctx.seat to it. */
   abilityAnySeat?: boolean;
+  /**
+   * A counter this card put on a Methuselah (`SeatState.counters`), asked
+   * in that Methuselah's own unlock phase: what `seat`, who holds `name`,
+   * may do with it now. The card may have left play, so this is asked by
+   * the counter's card name, not of a card in play. Each option is a
+   * `useAbility` whose `source` is `seatCounter:<name>`, applied by
+   * `useSeatCounter`. docs/hand-play-design.md §13.2
+   */
+  seatCounterOptions?(seat: SeatId, name: string, ctx: PlayContext): LegalOption[];
+  useSeatCounter?(
+    choice: Extract<LegalOption, { kind: "useAbility" }>,
+    ops: EngineOps,
+  ): void;
   /** This card's in-play abilities are also offered during the AS-PLAYED
    *  period of another card. p. 7 allows only cancels and wakes there, so
    *  the default is off and only a card that IS a cancel opts in

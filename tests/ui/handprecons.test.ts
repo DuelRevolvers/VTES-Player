@@ -53,6 +53,18 @@ describe("the half-built legacy precons", () => {
     expect(p!.blocked.length).toBeGreaterThan(0);
   });
 
+  // §13.2 (0.13.44): Deploy the Hand is played by hand now, so wave D7's
+  // Wooden Stake is the one card left between this deck and the table.
+  it("NEGATIVE: Black Hand's Toreador antitribu waits on Wooden Stake alone", () => {
+    const p = find("Black Hand", "Toreador antitribu");
+    expect(p).toBeDefined();
+    expect(p!.dealable).toBe(false);
+    expect(p!.blocked.map((b) => b.name)).toEqual(["Wooden Stake"]);
+    // And no deck is held back by the three cards Tool 1 carries.
+    const tool1 = ["Deploy the Hand", "Sabbat Threat", "Antediluvian Awakening"];
+    expect(all.flatMap((d) => d.blocked.map((b) => b.name)).filter((n) => tool1.includes(n))).toEqual([]);
+  });
+
   it("offers a deck whose every card is built or played by hand", () => {
     const p = findDealable();
     expect(p).toBeDefined();

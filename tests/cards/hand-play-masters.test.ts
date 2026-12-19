@@ -185,14 +185,26 @@ describe("the reader defects §12.7 found (0.12.92)", () => {
   it("NEGATIVE: another Methuselah's phase spelt 'his or her' is refused for that, with its damage refusal lifted", () => {
     // §12.8 step 2 lifts the damage refusal; simulate it, so the clause
     // that remains is the one pinned.
+    // §13.2 (0.13.44) reads the unlock phase; the master phase, which no
+    // window reaches, is the clause still pinned here.
     const deploy = card("Deploy the Hand");
-    const lifted = { ...deploy, text: deploy.text.replace(/, who takes 2 unpreventable damage/, "") };
+    const lifted = {
+      ...deploy,
+      text: deploy.text
+        .replace(/, who takes 2 unpreventable damage/, "")
+        .replace("During his or her unlock phase", "During his or her master phase"),
+    };
     expect(lifted.text).not.toMatch(/damage/);
     expect(reason(lifted)).toMatch(/another Methuselah's unlock/);
-    expect(reason(lifted)).toMatch(/During his or her unlock phase, a Methuselah/);
-    // Sabbat Threat was dealt before this fix: its pool burn falls in other
-    // Methuselahs' unlock phases.
-    expect(reason(card("Sabbat Threat"))).toMatch(/another Methuselah's unlock/);
+    expect(reason(lifted)).toMatch(/During his or her master phase, a Methuselah/);
+    // Sabbat Threat was dealt before 0.12.92, refused until 0.13.44, and is
+    // now read by `readSeatPhase`: its clause has a window in each holder's
+    // own unlock phase.
+    expect(reason(card("Sabbat Threat"))).toBe("dealt");
+    const masterThreat = card("Sabbat Threat");
+    expect(
+      reason({ ...masterThreat, text: masterThreat.text.replace("his or her unlock phase", "his or her master phase") }),
+    ).toMatch(/another Methuselah's unlock/);
   });
 
   it("a minion's or controller's 'his or her' phase is not that clause", () => {

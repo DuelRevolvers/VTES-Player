@@ -1149,6 +1149,18 @@ export function handToolOptions(frame: ChoiceFrame, state: GameState): LegalOpti
       opt(`looklib:${s.id}`, `look at ${cards} of ${whose} library`, tool("lookLibrary", s.id, top.length));
     }
   }
+  // §13.2: the counter the window's card gives a Methuselah, one at a
+  // time and never past the cap it prints; and burning one from a seat
+  // that has one ("burn the Edge to burn his or her target counter").
+  const sc = state.handPlay?.cards[frame.cardName]?.seatCounter;
+  if (sc) {
+    for (const s of standing) {
+      const have = s.counters?.[sc.name]?.count ?? 0;
+      const p = (d: number): Record<string, string> => ({ ...tool("seatCounter", s.id, d), counter: sc.name });
+      if (sc.cap === undefined || have < sc.cap) opt(`seatcounter:${s.id}:${sc.name}:+1`, `give ${s.id} a ${sc.name} counter`, p(1));
+      if (have > 0) opt(`seatcounter:${s.id}:${sc.name}:-1`, `burn a ${sc.name} counter from ${s.id}`, p(-1));
+    }
+  }
   const others = standing.filter((s) => s.id !== me.id);
   for (const c of me.hand) {
     if (others.length === 0 || others.every((s) => (state.knowledge?.[s.id] ?? []).includes(c.id))) continue;
@@ -1704,6 +1716,7 @@ export function applyHandTool(
     ...(delta !== 0 ? { delta } : {}),
     ...(tool === "move" ? { from: p["from"] as HandZone, to: p["to"] as HandZone } : {}),
     ...(fromAsh !== undefined ? { name: fromAsh } : {}),
+    ...(tool === "seatCounter" && p["counter"] !== undefined ? { name: p["counter"] } : {}),
     ...(p["pile"] !== undefined ? { pile: p["pile"] } : {}),
     ...(p["random"] === "1" ? { random: true as const } : {}),
     ...(tool === "strength" ? { scope: p["scope"] === "combat" ? ("combat" as const) : ("round" as const) } : {}),
@@ -1854,6 +1867,13 @@ export function applyHandTool(
       if (seat && seat.hand.length > 0) {
         ops.emit({ type: "CardsRevealed", to: frame.seat, cards: seat.hand.map((c) => c.id) });
       }
+      return;
+    }
+    case "seatCounter": {
+      // §13.2: on the seat, with the card that gave it and who applied it.
+      const name = p["counter"];
+      if (!target || !name) return;
+      ops.emit({ type: "SeatCounterChanged", seat: target, name, delta, card: frame.cardName, by: frame.seat });
       return;
     }
     case "lookLibrary": {
@@ -2256,6 +2276,101 @@ function handVampireHandler(def: HandVampireDef): CardHandler {
   return withHandWindow(h);
 }
 
+// ---------------------------------------------------------------------------
+// A clause in the named Methuselah's own unlock phase (§13.2, 0.13.44)
+// ---------------------------------------------------------------------------
+
+/**
+ * The options a clause in `seat`'s own unlock phase gives that seat: apply
+ * it by hand (`:hand`), or let `player`, the card's player, apply it for
+ * them (`:handover`). The card's text makes the named Methuselah the one
+ * who acts, so the window is theirs (§13.9 question 1); a bot can't apply
+ * an effect by hand, so `botOptions` keeps only the handover (owner,
+ * December 18, 2026). Both share the latch, so the clause is applied once
+ * a phase.
+ */
+function seatPhaseUses(
+  state: GameState,
+  card: string,
+  source: string,
+  idBase: string,
+  seat: SeatId,
+  player: SeatId,
+  latch: string,
+  clause: string,
+  extra: Record<string, string>,
+): LegalOption[] {
+  const params = { hand: "1", latch, named: seat, ...extra };
+  const out: LegalOption[] = [
+    {
+      id: `${idBase}:hand`,
+      kind: "useAbility",
+      label: `${card} by hand, in your unlock phase: "${clause}"`,
+      source,
+      params: { ...params, to: seat },
+    },
+  ];
+  const by = state.seats.find((s) => s.id === player);
+  if (player !== seat && by && !by.ousted) {
+    out.push({
+      id: `${idBase}:handover`,
+      kind: "useAbility",
+      label: `${card}: let ${player} apply "${clause}" for you`,
+      source,
+      params: { ...params, to: player, handover: "1" },
+    });
+  }
+  return out;
+}
+
+/** Open the window a `seatPhaseUses` option names, for the seat it goes
+ *  to, and log who applies it for whom. */
+function openSeatPhase(
+  choice: Extract<LegalOption, { kind: "useAbility" }>,
+  ops: EngineOps,
+  card: string,
+  cardId: string,
+  damage?: HandDamage,
+): void {
+  const to = choice.params["to"] ?? "";
+  const named = choice.params["named"] ?? "";
+  ops.emit({
+    type: "HandToolUsed",
+    seat: to,
+    card,
+    tool: "use",
+    target: choice.source,
+    latch: choice.params["latch"] ?? "",
+    ...(to !== named ? { onBehalfOf: named } : {}),
+  });
+  raiseHandWindow(ops, { seat: to, cardName: card, cardId, actionId: null, actor: null, ...(damage ? { damage } : {}) });
+}
+
+/**
+ * A counter a hand card gives a Methuselah ("a Methuselah with a target
+ * counter chooses …", Deploy the Hand): asked by the engine in that
+ * Methuselah's own unlock phase, by the counter's card name, as the card
+ * itself has left play. The window deals only the damage the clause prints.
+ */
+function addSeatCounterUse(h: CardHandler, def: HandCardDef): void {
+  const sp = def.seatPhase;
+  const name = def.seatCounter?.name;
+  if (sp?.whose !== "counter" || name === undefined) return;
+  const source = `seatCounter:${name}`;
+  h.seatCounterOptions = (seat, counter, ctx) => {
+    const c = counter === name ? ctx.state.seats.find((s) => s.id === seat)?.counters?.[counter] : undefined;
+    if (!c || c.card !== def.name) return [];
+    const { key, used } = useLatch(ctx);
+    if (used.has(`${source}#${key}`)) return [];
+    return seatPhaseUses(ctx.state, def.name, source, `ability:${def.name}:${seat}-${name}`, seat, c.by, key, sp.clause, {
+      card: def.name,
+    });
+  };
+  h.useSeatCounter = (choice, ops) => {
+    openSeatPhase(choice, ops, def.name, `${choice.params["named"] ?? ""}-${name}-counter`, sp.damage);
+  };
+}
+
 /**
  * `hand:use` and a printed action, on whatever a hand card puts in play: a
  * hand vampire's own entry (step 5) or a permanent on its minion (step 6).
@@ -2278,6 +2393,10 @@ function addHandUse(
   /** What its ability prints that a gated tool applies: damage outside a
    *  strike (§12.2) and a one-shot "does not unlock as normal" (§12.6). */
   printed?: { damage?: HandDamage; skipUnlock?: true },
+  /** "During each Methuselah's unlock phase, that Methuselah …"
+   *  (Antediluvian Awakening, §13.2): the clause, whose window goes to
+   *  each other Methuselah in their own unlock phase. */
+  eachUnlock?: string,
 ): void {
   const dmg = {
     ...(printed?.damage ? { damage: printed.damage } : {}),
@@ -2285,9 +2404,23 @@ function addHandUse(
   };
   const ability = h.abilityOptions;
   const use = h.useAbility;
+  // Asked of every seat only for the clause: any other seat still gets
+  // exactly what it got before.
+  const anySeat = h.abilityAnySeat === true;
+  if (eachUnlock !== undefined) h.abilityAnySeat = true;
   h.abilityOptions = (entry, owner, ctx) => {
-    const built = ability?.(entry, owner, ctx) ?? [];
     const hd = holderOf(entry, owner, ctx.state);
+    if (eachUnlock !== undefined && hd && hd.seat !== ctx.seat) {
+      const built = anySeat ? (ability?.(entry, owner, ctx) ?? []) : [];
+      if (ctx.window !== "turn.unlock" || ctx.seat !== ctx.turnSeat) return built;
+      const { key, used } = useLatch(ctx);
+      if (used.has(`${entry.card.id}#${key}`)) return built;
+      return [
+        ...built,
+        ...seatPhaseUses(ctx.state, name, entry.card.id, `ability:${name}:${entry.card.id}`, ctx.seat, hd.seat, key, eachUnlock, {}),
+      ];
+    }
+    const built = ability?.(entry, owner, ctx) ?? [];
     if (!hd || hd.seat !== ctx.seat) return built;
     const m = hd.minion;
     const out = [...built];
@@ -2326,6 +2459,11 @@ function addHandUse(
   h.useAbility = (entry, owner, choice, ops) => {
     if (choice.params["hand"] !== "1") {
       use?.(entry, owner, choice, ops);
+      return;
+    }
+    // §13.2: the clause in another Methuselah's own unlock phase.
+    if (choice.params["named"] !== undefined) {
+      openSeatPhase(choice, ops, name, entry.card.id);
       return;
     }
     const hd = holderOf(entry, owner, ops.state);
@@ -2534,6 +2672,12 @@ export function botOptions(
   options: LegalOption[],
 ): LegalOption[] {
   if (!state.handPlay) return options;
+  // §13.2: a bot named by a hand card's own-phase clause lets the card's
+  // player apply it, the one thing it can do with it. The clause is
+  // mandatory ("burns 1 pool", "takes 2 unpreventable damage"), so it is
+  // the only option kept.
+  const handover = options.filter((o) => o.kind === "useAbility" && o.params["handover"] === "1");
+  if (handover.length > 0) return handover;
   const top = state.frames.at(-1);
   const inWindow = top?.kind === "choice" && top.key === HAND_WINDOW_KEY;
   const kept = options.filter((o) => {
@@ -2583,15 +2727,17 @@ export function registryFor(state: GameState, base: HandlerRegistry): HandlerReg
     // in the region): from its controller's region,
     // or from the vampire it is on.
     if ((def.types[0] === "Master" || def.types[0] === "Event") && def.staysInPlay) {
+      const each = def.seatPhase?.whose === "each" ? def.seatPhase.clause : undefined;
       addHandUse(
         h,
         def.name,
-        def.ability !== undefined,
+        def.ability !== undefined || each !== undefined,
         def.action,
         def.staysInPlay.attach ? bearerOf : regionOf,
         false,
         def.useNotDuringAction === true,
         def,
+        each,
       );
       if (def.ashHeapEquipAction) addAshHeapEquip(h, def.name, def.ashHeapEquipAction.stealth);
     }
@@ -2614,6 +2760,8 @@ export function registryFor(state: GameState, base: HandlerRegistry): HandlerReg
     if (def.types.length === 1 && placedOnPlayer.includes(def.types[0]!) && def.staysInPlay) {
       addHandUse(h, def.name, def.ability !== undefined, def.action, bearerOf, false, false, def);
     }
+    // §13.2: a counter it gives a Methuselah, used in their own phase.
+    addSeatCounterUse(h, def);
     backfillCentralQueries(h);
     handHandlers.add(h);
     registry[def.name] = h;

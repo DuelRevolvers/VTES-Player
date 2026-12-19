@@ -15,6 +15,7 @@ import type {
   HandCardDef,
   HandDamage,
   HandLook,
+  HandSeatPhase,
   HandVampireDef,
   HandCombatWindow,
   HandLimit,
@@ -3121,7 +3122,82 @@ const MODE_LINES: ReadonlyMap<string, Pick<HandCardDef["modes"][number], "fetch"
   ],
 ]);
 
+/** A counter a card gives a Methuselah: "each chosen Methuselah gets a
+ *  target counter". Group 1 the counter's name. */
+const SEAT_COUNTER = /\bgets? an? ([a-z]+) counter\b/gi;
+/** A Methuselah's clause in their own unlock phase (§13.2). Only the
+ *  unlock phase: the others keep `NO_TOOL`'s reason. */
+const OWN_UNLOCK =
+  /\b(?:a|each|any|every|another|that) Methuselah\b.*\b(?:his or her|their) unlock phase\b|^During (?:his or her|their) unlock phase, (?:a|each|any|every|another|that) Methuselah\b/i;
+const EACH_UNLOCK = /^During each Methuselah's unlock phase, that Methuselah\b/i;
+const CAP_WORDS: Record<string, number> = { one: 1, two: 2, three: 3, four: 4, five: 5 };
+
+interface SeatPhaseRead {
+  phase?: HandSeatPhase;
+  counter?: { name: string; cap?: number };
+  refused?: string;
+}
+
+/**
+ * A clause in the named Methuselah's own unlock phase (§13.2): read only
+ * where there is one such sentence and it is one the window carries,
+ * either a Methuselah who holds this card's counter ("a Methuselah with a
+ * target counter chooses …") or each Methuselah while the card is in play.
+ * Anything else reads as nothing, so `NO_TOOL` keeps today's reason. A cap
+ * on the counter the reader can't read is refused, with the sentence.
+ */
+export function readSeatPhase(text: string): SeatPhaseRead {
+  const sentences = text.split(/(?<=\.)\s+|\n/).map((s) => s.trim()).filter((s) => s !== "");
+  const own = sentences.filter((s) => OWN_UNLOCK.test(s));
+  const each = sentences.filter((s) => EACH_UNLOCK.test(s));
+  if (own.length + each.length !== 1) return {};
+  const clause = (own[0] ?? each[0])!;
+  const dr = readDamage(clause, { byMinionOk: false });
+  if (dr.refused !== undefined) return { refused: dr.refused };
+  const phase = (whose: HandSeatPhase["whose"]): HandSeatPhase => ({
+    whose,
+    clause,
+    ...(dr.damage ? { damage: dr.damage } : {}),
+  });
+  if (each.length === 1) return { phase: phase("each") };
+  const names = new Set([...text.matchAll(SEAT_COUNTER)].map((m) => m[1]!.toLowerCase()));
+  if (names.size !== 1) return {};
+  const name = [...names][0]!;
+  if (!new RegExp(`\\b${name} counter`, "i").test(clause)) return {};
+  // "May never have more than two threat counters" (Sabbat Threat); "who
+  // do not have a target counter" (Deploy the Hand) is one at most.
+  let cap: number | undefined;
+  for (const s of sentences) {
+    if (!new RegExp(`\\b${name} counters?\\b`, "i").test(s) || !/\bmore than\b/i.test(s)) continue;
+    const m = new RegExp(`\\bnever have more than (\\w+) ${name} counters\\b`, "i").exec(s);
+    const n = m ? (CAP_WORDS[m[1]!.toLowerCase()] ?? Number(m[1])) : NaN;
+    if (!Number.isInteger(n) || n < 1) return { refused: `a cap on a Methuselah's counters the reader can't read: "${s}"` };
+    cap = cap === undefined ? n : Math.min(cap, n);
+  }
+  if (new RegExp(`\\bwho do not have an? ${name} counter\\b`, "i").test(text)) cap = Math.min(cap ?? 1, 1);
+  return { phase: phase("counter"), counter: { name, ...(cap !== undefined ? { cap } : {}) } };
+}
+
+/**
+ * A library card read for an Any card table. A clause in a Methuselah's
+ * own unlock phase (§13.2) is read first and taken out of the text, so the
+ * rest of the card is read as before and the clause's damage is dealt only
+ * in its own window, never in the card's.
+ */
 export function handCardDef(card: CatalogCard): HandVerdict {
+  const sp = card.kind === "library" ? readSeatPhase(card.text) : {};
+  if (sp.refused !== undefined) return { refused: sp.refused };
+  if (!sp.phase) return readHandCard(card);
+  const v = readHandCard({ ...card, text: card.text.replace(sp.phase.clause, " ") });
+  if (!("def" in v)) return v;
+  // "Each Methuselah's" phase only while the card is in play to say so.
+  if (sp.phase.whose === "each" && !v.def.staysInPlay) return readHandCard(card);
+  return {
+    def: { ...v.def, text: card.text, seatPhase: sp.phase, ...(sp.counter ? { seatCounter: sp.counter } : {}) },
+  };
+}
+
+function readHandCard(card: CatalogCard): HandVerdict {
   if (card.kind !== "library") {
     return { refused: "a vampire is read by handVampireDef" };
   }

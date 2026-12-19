@@ -2036,6 +2036,12 @@ export interface SeatState {
    *  leaves play. Optional so old fixtures and saves are untouched.
    *  docs/first-blood-nosferatu-design.md §3 */
   handSizeBonus?: HandSizeGrant[];
+  /** Counters on the Methuselah, by name ("target", "threat"): put there
+   *  by a card played by hand (Deploy the Hand, Sabbat Threat), which may
+   *  have left play since. `card` is that card's name and `by` the seat
+   *  that applied it, who applies the effect for a bot. Optional so old
+   *  fixtures and saves are untouched. docs/hand-play-design.md §13.2 */
+  counters?: Record<string, SeatCounter>;
   /** Face-down draw pile; cards played from hand are replaced from here
    *  (p. 7). Empty library just means no more replacement. */
   library: CardInstance[];
@@ -2328,11 +2334,18 @@ export type GameEvent =
       limited?: true;
       /** The window a hand vampire's `use` was taken in (step 5). */
       latch?: string;
+      /** §13.2: the Methuselah the card's clause names, when `seat`
+       *  applies it for them in their own unlock phase. */
+      onBehalfOf?: SeatId;
     }
   /** Blind Spot (hand play §12.10.4): `minion` can't block or play
    *  reaction cards while `acting` acts, for the rest of this turn. `name`
    *  is the card that set it, played face up. */
   | { type: "MinionBarredThisTurn"; acting: MinionId; minion: MinionId; card: CardInstanceId; name: string }
+  /** A counter put on or burned from a Methuselah (hand play §13.2):
+   *  `name` the counter, `card` the card that gives it, `by` the seat that
+   *  applied it. Public, like the card. */
+  | { type: "SeatCounterChanged"; seat: SeatId; name: string; delta: number; card: string; by: SeatId }
   | { type: "TargetChanged"; actionId: ActionId; from: SeatId; to: SeatId }
   | { type: "BlocksDeclined"; actionId: ActionId; seat: SeatId }
   | { type: "BlockDeclared"; actionId: ActionId; seat: SeatId; blocker: MinionId }
@@ -5353,7 +5366,29 @@ export type HandTool =
   // §13.3 (0.13.43): the top `delta` cards of `target`'s library, shown to
   // the window's player only (`CardsRevealed`), then named in a `handLook`
   // choice only that player is asked.
-  | "lookLibrary";
+  | "lookLibrary"
+  // §13.2 (0.13.44): one counter named on the card put on or burned from
+  // `target`, a seat (`SeatCounterChanged`). `name` is the counter's name.
+  | "seatCounter";
+
+/** Counters on a Methuselah from a hand-played card (§13.2). */
+export interface SeatCounter {
+  count: number;
+  card: string;
+  by: SeatId;
+}
+
+/**
+ * A clause in the named Methuselah's own unlock phase (§13.2): the seat
+ * with this card's counter (`counter`), or every seat while the card is in
+ * play (`each`). `clause` is the sentence, quoted in the log and the
+ * option; `damage` the damage it prints, which only that window deals.
+ */
+export interface HandSeatPhase {
+  whose: "counter" | "each";
+  clause: string;
+  damage?: HandDamage;
+}
 
 /**
  * A look at the top of a library a hand card or vampire prints
@@ -5901,6 +5936,12 @@ export interface HandCardDef {
   /** "Look at the top three cards in your prey's library" (Steam Tunnels,
    *  §13.3): the window offers the `lookLibrary` tool. */
   look?: HandLook;
+  /** "Each chosen Methuselah gets a target counter" (Deploy the Hand,
+   *  §13.2): the window offers the `seatCounter` tool for `name`, up to
+   *  `cap` on a Methuselah ("may never have more than two"). */
+  seatCounter?: { name: string; cap?: number };
+  /** Its clause in the named Methuselah's own unlock phase (§13.2). */
+  seatPhase?: HandSeatPhase;
   /** "Any minion may equip with any non-location equipment card in any
    *  Methuselah's ash heap as an undirected +1 stealth equip action …"
    *  (Filchware's Pawn Shop, §12.10.4 question 18): an action the location

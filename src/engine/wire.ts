@@ -139,6 +139,9 @@ export const EVENT_SIGHT: { [K in GameEvent["type"]]: Sight<EventOf<K>> } = {
   // Blind Spot's pair (hand play §12.10.4): a master played face up, and
   // two minions in play.
   MinionBarredThisTurn: PUBLIC,
+  // A counter on a Methuselah (hand play §13.2): put there by a card
+  // played face up, and counted in the open.
+  SeatCounterChanged: PUBLIC,
   // A secret choice shows no card: the pick carries no answer, and the
   // reveal is everyone's at once (docs/malkavian-design.md §15.2).
   SecretPicked: PUBLIC,

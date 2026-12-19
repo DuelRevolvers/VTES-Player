@@ -192,8 +192,12 @@ describe("the reader stores the damage a card prints outside a strike", () => {
     );
   });
 
-  it("NEGATIVE: Deploy the Hand stays refused for the phase no window reaches", () => {
-    expect(refusal(card("Deploy the Hand"))).toMatch(/^its player is asked nothing in another Methuselah's unlock/);
+  // §13.2 (0.13.44) gave Deploy the Hand's own unlock phase a window, so
+  // the negative is the same clause in a phase no window reaches.
+  it("NEGATIVE: Deploy the Hand's clause stays refused in a phase no window reaches", () => {
+    const deploy = card("Deploy the Hand");
+    const master = { ...deploy, text: deploy.text.replace("During his or her unlock phase", "During his or her master phase") };
+    expect(refusal(master)).toMatch(/^its player is asked nothing in another Methuselah's unlock/);
   });
 });
 

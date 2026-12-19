@@ -445,6 +445,15 @@ function toolFollowedBy(used: Extract<GameEvent, { type: "HandToolUsed" }>, rest
     case "show":
     case "lookLibrary":
       return next.type === "CardsRevealed";
+    // §13.2: the counter on the seat, by the window's player.
+    case "seatCounter":
+      return (
+        next.type === "SeatCounterChanged" &&
+        next.seat === used.target &&
+        next.name === used.name &&
+        next.delta === d &&
+        next.by === used.seat
+      );
     // Step 5: opening a hand vampire's window changes no state itself.
     case "use":
       return true;

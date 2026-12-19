@@ -187,6 +187,13 @@ export function narrate(ev: GameEvent, state: GameState): LogLine | null {
         text: `${ev.name}: ${M(ev.minion)} can't block or play reaction cards while ${M(ev.acting)} acts this turn.`,
         weight: "major",
       };
+    case "SeatCounterChanged":
+      // The tool's own line (`HandToolUsed`) says who did it; this is the
+      // count the table now sees.
+      return {
+        text: `${ev.seat} ${ev.delta > 0 ? "gets" : "loses"} ${Math.abs(ev.delta) === 1 ? `a ${ev.name} counter` : `${Math.abs(ev.delta)} ${ev.name} counters`} (${ev.card}).`,
+        weight: "minor",
+      };
 
     // -- blocking ----------------------------------------------------------
     case "BlockDeclared":
@@ -306,10 +313,17 @@ export function narrate(ev: GameEvent, state: GameState): LogLine | null {
             return "combat ends";
           // §9.5 step 5: a hand vampire's ability opens its window.
           case "use":
+            // §13.2: a counter's clause, in its holder's own unlock phase.
+            if (ev.target?.startsWith("seatCounter:")) {
+              return `apply the ${ev.target.slice("seatCounter:".length)} counter's clause`;
+            }
             return `use ${M(ev.target)}'s ability`;
+          case "seatCounter":
+            return `${n} ${ev.name ?? ""} counter ${to} ${ev.target ?? "someone"}`;
         }
       })();
-      return { text: `${ev.seat} applied ${seen(ev.card)} by hand: ${what}.`, weight: "normal" };
+      const behalf = ev.onBehalfOf !== undefined ? ` for ${ev.onBehalfOf}` : "";
+      return { text: `${ev.seat} applied ${seen(ev.card)} by hand${behalf}: ${what}.`, weight: "normal" };
     }
     case "ActionInterceptModified":
       return {

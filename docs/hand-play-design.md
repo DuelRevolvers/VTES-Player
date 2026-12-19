@@ -4052,7 +4052,8 @@ written, with questions 17 to 19 as recommended.**
 None of the 31 half-built precons can be dealt today (§11). This section
 designs the tools that bring the closest ones within reach. The owner
 took every recommendation in §13.9 on December 18, 2026. Tool 2 is
-built (0.13.43, §13.10). Tool 1 is next.
+built (0.13.43, §13.10), and so is Tool 1 (0.13.44, §13.11). Go Anarch
+waits on question 4.
 
 ### 13.1 What the first count missed
 
@@ -4295,3 +4296,52 @@ The owner took every recommendation on December 18, 2026.
 - **Tests:** `tests/cards/hand-play-library-look.test.ts`. The move-pair
   list in `hand-play-tools.test.ts` and the fuzz's event check gained
   the new pairs.
+
+### 13.11 Built: Tool 1 (0.13.44)
+
+- **The reader:** `readSeatPhase` in `src/ui/handcards.ts` runs before
+  the rest of `handCardDef`. It reads exactly one sentence in a
+  Methuselah's own **unlock** phase, of two shapes, and takes it out of
+  the text, so the rest of the card is read as before:
+  - A Methuselah who holds this card's counter ("a Methuselah with a
+    target counter chooses …"). The counter is read from "gets a
+    *name* counter" into `seatCounter`, with its cap: "may never have
+    more than two threat counters" is 2, and "who do not have a target
+    counter" is 1. A cap it can't read is refused, with the sentence.
+  - Each Methuselah, on a card that stays in play ("During each
+    Methuselah's unlock phase, that Methuselah …").
+
+  The clause's damage is kept on `seatPhase.damage`, so only the
+  own-phase window deals it: Deploy the Hand's referendum window deals
+  none. Any other phase, another seat's phase (Ruins of Charizel), and a
+  card with two such sentences keep `NO_TOOL`'s reason.
+- **Counters on a Methuselah:** `SeatState.counters`, by name, each with
+  the card that gave it and the seat that applied it (`SeatCounter`).
+  The new public event `SeatCounterChanged` is declared in `wire.ts`.
+  The window's `seatCounter` tool (`seatcounter:<seat>:<name>:+1` and
+  `-1`) is offered only for a card with `seatCounter`, never past the
+  cap, and `-1` only on a seat that has one.
+- **The own-phase window:** a new handler hook, `seatCounterOptions`,
+  which the engine's `unlockWindowOptions` asks in the turn seat's own
+  unlock phase for each counter the seat holds, by the counter's card
+  name, as that card has left play. Its options are `useAbility` with
+  source `seatCounter:<name>`, applied by `useSeatCounter`. Antediluvian
+  Awakening goes through `addHandUse`: the handler is asked of every
+  seat (`abilityAnySeat`), but another seat gets only the clause, and
+  only in its own unlock phase. Both are latched once a phase by
+  `useLatch`.
+- **A bot as the named Methuselah (owner, December 18, 2026):** the
+  engine doesn't know which seats are bots. So the named Methuselah is
+  offered both `:hand` (apply it yourself) and `:handover` (let the
+  card's player apply it for you). `botOptions` keeps only the handover,
+  because the clause is mandatory. A person sees both. The log line
+  names the seat it was applied for (`HandToolUsed.onBehalfOf`).
+- **Admitted by hand:** Deploy the Hand, Sabbat Threat and Antediluvian
+  Awakening. Black Hand / Toreador antitribu now waits on Wooden Stake
+  alone (wave D7), asserted by name in `tests/ui/handprecons.test.ts`.
+- **Tests:** `tests/cards/hand-play-seat-phase.test.ts`. The fuzz's
+  event check gained the `seatCounter` tool.
+- **Two older tests updated:** `hand-play-damage.test.ts` and
+  `hand-play-masters.test.ts` pinned Deploy the Hand and Sabbat Threat as
+  refused. They now pin the same clause in the master phase, which no
+  window reaches, and assert that Sabbat Threat is read.
