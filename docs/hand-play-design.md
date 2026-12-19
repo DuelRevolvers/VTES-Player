@@ -4405,8 +4405,9 @@ The owner answered question 4 "build it" on December 19, 2026.
 §13 is built, and Anarch Barons is dealable. This section designs the
 tools for the next closest half-built precons. The owner took every
 recommendation in §14.9 on December 19, 2026, which reopened §10's
-answer on allies. Steps 1 to 3 are built: Tool A (0.13.47, §14.10), Tool B
-(0.13.48, §14.12) and Tool C (0.13.49, §14.13).
+answer on allies. Steps 1 to 4 are built: Tool A (0.13.47, §14.10), Tool B
+(0.13.48, §14.12), Tool C (0.13.49, §14.13) and Tool D's Shakar (0.13.50,
+§14.14).
 
 ### 14.1 Where the decks stand
 
@@ -4905,3 +4906,141 @@ of §14.7.
   the test checks that Parliament of Shadows is dealable, and that with
   Oubliette's clause unread, Oubliette alone blocks it. The hand-play
   fuzz's strike def now prints the clause on its superior line.
+
+### 14.14 Step 4 built: Tool D, Shakar (0.13.50)
+
+- **The placement reader.** `PUT_ON` now reads "Put this card on (a|an|any)
+  [ready] <target> [you control]." `readPlacementTarget` turns the target
+  into the filters the built master `attach` already checks
+  (`attachTargets`): "vampire" or "minion", "Black Hand vampire"
+  (`blackHand`, Dominion's), a sect ("a Sabbat vampire", "an Anarch",
+  `sect`), a clan ("a Toreador", `clan`, with the registry's names, so
+  "Assamite" is Banu Haqim), two clans ("a Gangrel or Gangrel antitribu",
+  `anyOf`, Abombwe's), and "with capacity N or more" or "with capacity above
+  N" (`minCapacity`, Regent's). `handSpecFor` passes each to the built
+  `attach` filter of the same name. Any other target is refused with the
+  sentence. A target about what the vampire did, or when, is refused with
+  "a placement that depends on what the vampire did, or when, can't be
+  played by hand yet" (Legendary Vampire, New in Town, Paragon, The
+  Treatment). Any other word is refused with "a placement target the engine
+  doesn't check can't be played by hand yet" (20 masters, among them
+  Galaric's Legacy, Infamous Warlock, Maleficia, The Damned and Legacy of
+  Caine).
+- **On another Methuselah's vampire.** "Put this card on a Black Hand
+  vampire" prints no "you control", so it's any Methuselah's Black Hand
+  vampire, as for the built Dominion. A master in play stays its player's
+  card even on another Methuselah's minion (p. 16). There's no "ready", so a
+  vampire in torpor is a legal target (p. 44, "Target"; owner ruling,
+  December 2, 2026). The reader's refusal "a master put on another
+  Methuselah's minion can't be played by hand yet" is lifted only for a
+  card that leaves nothing to apply by hand. For Shakar, the engine does
+  everything: its placement, its rush and "only one Shakar". Every other
+  such card keeps the refusal (20 masters, Vicissitude Poisoning among
+  them).
+- **Black Hand is one question.** Black Hand is a trait [LSJ 20070322],
+  carried as a `blackHand` tag on an attached entry: the vampire's own
+  crypt entry, or a card that makes them Black Hand (Trophy: Chosen).
+  `isBlackHand` (`derived.ts`) asks it. Dominion's placement and the
+  `notBlackHand` party condition in `compile.ts` now call it, and so does
+  the new rush term.
+- **The granted rush.** `BEARER_RUSH` reads "This [<qualifier>] vampire can
+  enter combat with (a|any) [younger] [non-Black Hand] (vampire|minion) as a
+  Ⓓ action." The subject must be the vampire the card is on. Its qualifier,
+  when printed, must be the placement's ("This Black Hand vampire" after "a
+  Black Hand vampire"), and the placement must be on a vampire. The mode
+  carries `bearerRush`. `handSpecFor` compiles it to the built
+  `permanent.rushGrant` with `who: { scope: "bearer" }` and a target of
+  `{ scope: "any", kind: "vampire", youngerOnly, notBlackHand }`. Two new
+  target terms were added, both read by `rushTargetOk`: `youngerOnly` on the
+  `rushGrant` target, and `notBlackHand` on `RushTargetFilter`.
+  `permanentRushGrant` passes them to its filter. So the target is checked
+  as the action is offered and again at resolution, and a target that
+  stopped qualifying makes the action fizzle: it succeeds with no combat
+  [LSJ 20070411]. If Shakar leaves the vampire before resolution, the
+  action fizzles too, through the built `grantedBy` check [RTR 19960221].
+  Once Shakar is gone, the action isn't offered.
+- **Every other rush keeps its refusal.** An older target, a locked minion,
+  a stealth bonus and any other target don't match `BEARER_RUSH`. They fall
+  to the scan's existing refusal for a card in play, "its enter combat
+  action is played as a plain action by hand, so its kind can't be kept
+  yet". The one-shot reader's "a card that starts a combat is played by hand
+  only as a plain rush" is unchanged. "Any younger minion" is refused with
+  "its rush target can't be checked yet", and a rush whose subject isn't the
+  vampire the card is on is refused with "a rush granted to a minion other
+  than the vampire this card is on can't be played by hand yet".
+- **Rules readings.**
+  - "Younger" is a smaller capacity: "one with a smaller capacity is
+    younger" (p. 5). It's the derived capacity (`capacityOf`), compared
+    strictly, so a vampire of the same capacity isn't younger. That's the
+    built `youngerOnly`, which Sense Death `[ani]` uses by hand.
+  - The rush is the bearer's, taken by whoever controls the bearer. With
+    Alice's Shakar on Bob's Black Hand vampire, Bob is offered the rush in
+    his turn. That's the built `rushGrant` with the `bearer` scope.
+  - "Any younger non-Black Hand vampire" includes its player's own
+    vampires, as the built `rushGrant`'s `any` target does. Rush design
+    §2.2 makes such a rush undirected.
+  - "A vampire can have only one Shakar" is the built `exclusiveKey`,
+    which is the card's own name (`readExclusive`). `attachTargets`
+    refuses a vampire already carrying it, as for Dominion.
+- **Corrected at build.**
+  - §14.5 listed title among the qualifiers the engine already checks. The
+    built `attach` has no title filter, so a title stays refused (Infamous
+    Warlock). So do a negation ("non-titled, non-Anarch"), "infernal", "Red
+    List" and "capacity below N".
+  - §14.5 said the widening clears the first refusal on five masters. For
+    each, the placement sentence is no longer the reason, or it's refused
+    with a sharper one. None of the five is dealt:
+    - **Galaric's Legacy:** still refused at its placement, with "a
+      placement target the engine doesn't check". Its negations and "to
+      make them Anarch" are in the same sentence.
+    - **Blooding by the Code:** now refused at "a Discipline grant can't be
+      played by hand: "level of Valeren"".
+    - **Houngan:** now refused at "Any other Samedi may move this card to
+      himself or herself as a +1 stealth action".
+    - **Talons of the Dead:** now refused at "spending a master phase
+      action from a card in play has no tool yet".
+    - **Vicissitude Poisoning:** "Put this card on a Tzimisce" names
+      another Methuselah's vampire, and its counters and burn are left to
+      the hand, so it's refused with "a master put on another Methuselah's
+      minion".
+- **Found at build: Ishtarri Warlord is dealt.** "Put this card on an
+  Ishtarri you control. This Ishtarri gets an optional maneuver or press
+  each combat. A minion can have only one Ishtarri Warlord." The placement
+  (the clan Ishtarri, its player's own) and the limit are the engine's.
+  The clause is used by hand from the bearer's window, where a combatant
+  gets the maneuver and press tools (`combatantParams`), as for any master
+  on a vampire since 0.12.56 and the in-play Shadow of the Beast. It's the
+  only card besides Shakar that the widening deals. Hand play rises from
+  1,458 cards to 1,460.
+- **Open question for the owner.** Shakar says "This Black Hand vampire
+  can enter combat with any younger non-Black Hand vampire as a Ⓓ action."
+  The build reads "This Black Hand vampire" as naming the bearer, as the
+  built Dominion reads its "this Black Hand vampire". The bearer isn't
+  checked again as Black Hand when the action is offered. This matters only
+  if the bearer stops being Black Hand while Shakar stays on it, for
+  example if the card that made it Black Hand leaves play. **Question:** should the action
+  need its bearer to still be Black Hand? If so, `rushGrant.who` gains a
+  `blackHand` term that `permanentRushGrant`'s `matches` reads, for Shakar
+  and any later card with the same phrase.
+- **The result.** Shakar is dealt, and every sentence of it is read.
+  Black Hand / Nosferatu antitribu is now blocked by Courier alone (step 5).
+- **Tests:** `tests/cards/hand-play-shakar.test.ts` covers the reader:
+  Shakar's def and compiled spec, each qualified placement as its built
+  filter, and each refused placement, rush and scope by its reason. It
+  pins the five masters' new reasons and Ishtarri Warlord's def. In play,
+  it checks that Shakar goes on any Methuselah's Black Hand vampire, in
+  torpor too, and never on a vampire that isn't Black Hand or on an ally
+  with the tag. On another Methuselah's vampire, it stays its player's
+  card. A second Shakar isn't offered for the same vampire. The rush is
+  offered to the bearer against a younger non-Black Hand vampire, its own
+  player's included. It's never offered against a vampire of the same age,
+  an older vampire, a Black Hand vampire, one in torpor, an ally or the
+  bearer itself, and never to another vampire. A positive control starts
+  the combat. The rush fizzles if the target becomes Black Hand, or stops
+  being younger, before resolution. It's gone once Shakar leaves, and
+  fizzles if Shakar leaves mid-action. On Bob's vampire, Bob takes it. The
+  deck test checks that Courier alone blocks Nosferatu antitribu, and that
+  with Shakar's rush unread, Shakar blocks it again. The hand-play fuzz
+  deals Fuzz Shakar, with a Black Hand vampire at each seat, and the
+  coverage test asserts it was played. The fuzz tallies plays, not granted
+  actions, so it doesn't assert that the rush was taken.

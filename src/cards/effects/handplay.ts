@@ -683,6 +683,30 @@ export function handSpecFor(def: HandCardDef): CardSpec {
                     scope: stays.attach.scope,
                     ...(stays.attach.kind ? { kind: stays.attach.kind } : {}),
                     ...(stays.attach.readyOnly ? { readyOnly: true } : {}),
+                    // §14.5: the qualifier, as the built master `attach`
+                    // filters it (`attachTargets`) for Dominion, Regent and
+                    // Abombwe.
+                    ...(stays.attach.blackHand ? { blackHand: true } : {}),
+                    ...(stays.attach.clan !== undefined ? { clan: stays.attach.clan } : {}),
+                    ...(stays.attach.clans ? { anyOf: stays.attach.clans.map((clan) => ({ clan })) } : {}),
+                    ...(stays.attach.sect !== undefined ? { sect: stays.attach.sect } : {}),
+                    ...(stays.attach.minCapacity !== undefined ? { minCapacity: stays.attach.minCapacity } : {}),
+                  },
+                }
+              : {}),
+            // §14.5: "This Black Hand vampire can enter combat with any
+            // younger non-Black Hand vampire as a Ⓓ action" (Shakar): the
+            // built `rushGrant` from the bearer, its terms `rushTargetOk`'s.
+            ...(stays?.attach && def.bearerRush
+              ? {
+                  rushGrant: {
+                    who: { scope: "bearer" as const },
+                    target: {
+                      scope: "any" as const,
+                      ...(def.bearerRush.targets === "vampire" ? { kind: "vampire" as const } : {}),
+                      ...(def.bearerRush.youngerOnly ? { youngerOnly: true } : {}),
+                      ...(def.bearerRush.notBlackHand ? { notBlackHand: true } : {}),
+                    },
                   },
                 }
               : {}),

@@ -210,7 +210,11 @@ describe("the reader defects §12.7 found (0.12.92)", () => {
   it("a minion's or controller's 'his or her' phase is not that clause", () => {
     // Corporal Reservoir: "This vampire may burn a blood to unlock this card
     // during his or her unlock phase." Its own refusal, if any, is not this.
-    expect(reason(card("Corporal Reservoir"))).not.toMatch(/another Methuselah's/);
+    expect(reason(card("Corporal Reservoir"))).not.toMatch(/another Methuselah's unlock/);
+    // §14.14 (0.13.50): its placement, "Put this card on any Black Hand
+    // vampire", is read now; it names any Methuselah's vampire, and the
+    // card leaves text to the hand, so that is its refusal.
+    expect(reason(card("Corporal Reservoir"))).toMatch(/^a master put on another Methuselah's minion/);
   });
 
   it("Heidelberg Castle's 'Cannot be used during an action' is a timing on hand:use, not a restriction", () => {

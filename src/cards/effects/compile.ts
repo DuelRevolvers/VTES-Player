@@ -95,6 +95,7 @@ import {
   predatorOf,
   preyOf,
   rushTargetOk,
+  isBlackHand,
   reactionsBarred,
   TROPHY_AWARDED_TAG,
   TROPHY_TAG,
@@ -2425,7 +2426,7 @@ function partyHolds(c: PartyCondition, party: MinionState, player: MinionState):
   if (c.hasDiscipline && !c.hasDiscipline.some((d) => discs[d] !== undefined)) return false;
   if (c.lacksDiscipline?.some((d) => discs[d] !== undefined)) return false;
   if (c.lacksSuperior?.some((d) => discs[d] === "superior")) return false;
-  if (c.notBlackHand && party.attached.some((e) => e.tags.includes("blackHand"))) return false;
+  if (c.notBlackHand && isBlackHand(party)) return false;
   if (c.tags && !minionHasTag(party, ...c.tags)) return false;
   return true;
 }
@@ -8754,8 +8755,8 @@ export function attachTargets(
       if (a.path !== undefined && m.path !== a.path) continue;
       if (a.minCapacity !== undefined && capacityOf(m) < a.minCapacity) continue;
       // "…on a Black Hand vampire" (Dominion): the trait is an attached
-      // `blackHand` tag, the same one `notBlackHand` reads.
-      if (a.blackHand && !m.attached.some((p) => p.tags.includes("blackHand"))) continue;
+      // `blackHand` tag, the same one `notBlackHand` reads (`isBlackHand`).
+      if (a.blackHand && !isBlackHand(m)) continue;
       // "…on a Laibon OR on a vampire with Protean" (Abombwe): one match
       // among the alternatives is enough.
       if (
@@ -10697,6 +10698,9 @@ export function permanentRushGrant(
           : {}),
         // "…a ready vampire CONTROLLED BY ANOTHER METHUSELAH" (Templar).
         ...(g.target.othersOnly ? { othersOnly: true } : {}),
+        // "…any YOUNGER NON-BLACK HAND vampire" (Shakar by hand, §14.14).
+        ...(g.target.youngerOnly ? { youngerOnly: true } : {}),
+        ...(g.target.notBlackHand ? { notBlackHand: true } : {}),
       }
     : null;
   const targets = (

@@ -62,6 +62,17 @@ export function capacityOf(m: MinionState): number {
 }
 
 /**
+ * Is `m` Black Hand? A trait, not a title [LSJ 20070322], carried as a
+ * `blackHand` tag on an attached entry: the vampire's own crypt entry
+ * (Mosfair), or a card that makes them Black Hand (Trophy: Chosen). ONE
+ * question, asked by Dominion's placement, `notBlackHand` and Shakar's rush
+ * target (docs/hand-play-design.md §14.14).
+ */
+export function isBlackHand(m: MinionState): boolean {
+  return m.attached.some((p) => p.tags.includes("blackHand"));
+}
+
+/**
  * Does `m` satisfy every term a rush card prints about its target?
  *
  * Asked twice — when the option is enumerated and again when the action
@@ -95,6 +106,8 @@ export function rushTargetOk(
   // "…a Lasombra OR Tzimisce" (Salinger): the union. An ally has no clan.
   if (f.clans !== undefined && (m.clan === null || !f.clans.includes(m.clan))) return false;
   if (f.notClan !== undefined && m.clan === f.notClan) return false;
+  // "…any younger NON-BLACK HAND vampire" (Shakar, by hand, §14.14).
+  if (f.notBlackHand && isBlackHand(m)) return false;
   // "He cannot … take actions to enter combat with them" (Reginald Moore,
   // hand play §12.10.4): a bar on the ACTOR, the mirror of Tyler McGill's
   // `cannotBlockClans`. An ally has no clan.

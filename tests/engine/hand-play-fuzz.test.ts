@@ -151,6 +151,15 @@ const HAND_DEFS: HandCardDef[] = [
     exclusive: "archetype",
     staysInPlay: { tags: ["archetype"], attach: { scope: "own", kind: "vampire" } },
   }),
+  // §14.14 (0.13.50): Shakar's shape, on any Methuselah's Black Hand
+  // vampire (each seat's capacity 7 one), granting the built rush against
+  // a younger non-Black Hand vampire (the capacity 4 ones).
+  def("Fuzz Shakar", ["Master"], [{}], {
+    poolCost: 1,
+    exclusive: "Fuzz Shakar",
+    bearerRush: { targets: "vampire", youngerOnly: true, notBlackHand: true },
+    staysInPlay: { tags: [], attach: { scope: "any", kind: "vampire", blackHand: true } },
+  }),
   // 0.12.57: an event, played in the discard phase once a game.
   def("Fuzz Event", ["Event"], [{}], {
     ability: "During your next discard phase, you must burn this card.",
@@ -243,6 +252,7 @@ const KIND: Record<string, string> = {
   "Fuzz Ghoul": "permanent",
   "Fuzz Location": "permanent",
   "Fuzz Archetype": "permanent",
+  "Fuzz Shakar": "permanent",
   "Fuzz Event": "permanent",
   "Fuzz Go Anarch": "permanent",
   "Fuzz Self Attach": "permanent",
@@ -314,6 +324,10 @@ function anyCardTable(seed: number): GameState {
           capacity: 7,
           clan: even ? ("Nosferatu" as const) : ("Ventrue" as const),
           sect: "camarilla" as const,
+          // Black Hand (§14.14), for Fuzz Shakar: the trait's tag on the
+          // vampire's own entry, under the built Mosfair (G4)'s handler,
+          // which carries the tag and nothing else ("Sabbat: Black Hand.").
+          attached: [{ card: { id: `${id}b`, name: "Mosfair (G4)" }, locked: false, usedThisPhase: false, statics: {}, tags: ["blackHand"] }],
         }),
         // An ally: a minion that "Requires a vampire" refuses.
         makeAlly(`${id}c`, id, 2),
@@ -771,6 +785,8 @@ describe("random-playout fuzzing of an Any card table (seeded)", () => {
       "Fuzz Placed Combat",
       // §13.12: and the vampire it went on became Anarch.
       "Fuzz Go Anarch",
+      // §14.14: on a Black Hand vampire, with its granted rush.
+      "Fuzz Shakar",
     ]) {
       expect(cov.played.has(n), n).toBe(true);
     }

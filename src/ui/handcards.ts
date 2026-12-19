@@ -2477,9 +2477,56 @@ const ASH_HEAP_EQUIP: readonly string[] = [
 /** "Put this card in play." — the region, which is where a master with no
  *  target goes anyway. */
 const PUT_IN_PLAY = /^Put this card (?:in|into) play\.$/i;
-/** "Put this card on a [ready] vampire [you control]": the built master
- *  `attach`. Group 1 "ready", 2 the kind, 3 "you control". */
-const PUT_ON = /^Put this card on (?:a|any) (ready )?(vampire|minion)( you control)?\.$/i;
+/** "Put this card on a [ready] <target> [you control]": the built master
+ *  `attach`. Group 1 "ready", 2 the target (`readPlacementTarget`), 3 "you
+ *  control". */
+const PUT_ON = /^Put this card on (?:a|an|any) (ready )?(.+?)( you control)?\.$/i;
+/** A placement qualifier about what the vampire did, or when ("who entered
+ *  your ready region during your last influence phase", Legendary
+ *  Vampire): the built `attach` reads only what the vampire is. */
+const PLACEMENT_WHEN = /\b(?:entered|was moved|has (?:successfully|performed|committed)|since|during|this turn|last turn)\b/i;
+/** The sects a placement can name, as `MinionState.sect` spells them. */
+const PLACEMENT_SECTS: Record<string, Sect> = {
+  Camarilla: "camarilla",
+  Sabbat: "sabbat",
+  Anarch: "anarch",
+  Independent: "independent",
+  Laibon: "laibon",
+};
+
+/**
+ * §14.5: the target of "Put this card on a <target>", read into the filters
+ * the built master `attach` checks (`attachTargets`): its kind, Black Hand,
+ * a clan or a union of clans, a sect, and a least capacity. Null for any
+ * other word, so the card is refused. A title is not one of them: the built
+ * `attach` has no title filter.
+ */
+function readPlacementTarget(target: string): Omit<NonNullable<NonNullable<HandCardDef["staysInPlay"]>["attach"]>, "scope" | "readyOnly"> | null {
+  let t = target;
+  let minCapacity: number | undefined;
+  const cap = / with (?:a )?capacity (?:(\d+) or more|above (\d+))$/.exec(t);
+  if (cap) {
+    minCapacity = cap[1] !== undefined ? Number(cap[1]) : Number(cap[2]) + 1;
+    t = t.slice(0, cap.index);
+  }
+  const withCap = minCapacity !== undefined ? { minCapacity } : {};
+  if (t === "minion") return minCapacity === undefined ? {} : null;
+  if (t === "vampire") return { kind: "vampire", ...withCap };
+  if (t === "Black Hand vampire") return { kind: "vampire", blackHand: true, ...withCap };
+  const sect = /^(\p{Lu}\p{Ll}+)(?: vampire)?$/u.exec(t);
+  if (sect && PLACEMENT_SECTS[sect[1]!] !== undefined) return { kind: "vampire", sect: PLACEMENT_SECTS[sect[1]!]!, ...withCap };
+  const clans = t.split(/ or /).map(clanOf);
+  if (clans.every((c) => ALL_CLANS.includes(c))) {
+    return clans.length === 1 ? { kind: "vampire", clan: clans[0]!, ...withCap } : { kind: "vampire", clans, ...withCap };
+  }
+  return null;
+}
+/** §14.5: "This [Black Hand] vampire can enter combat with any younger
+ *  non-Black Hand vampire as a Ⓓ action" (Shakar): the built `rushGrant`
+ *  from the bearer. Group 1 the subject's qualifier, which must be the
+ *  placement's; 2 "younger"; 3 "non-Black Hand"; 4 the kind. */
+const BEARER_RUSH =
+  /^This (?:(.+?) )?vampire can enter combat with (?:a|any) (younger )?(non-Black Hand )?(vampire|minion) as a Ⓓ action\.$/;
 /** §14.2: a master that becomes an ally. Group 1 "unique", 2 its kind,
  *  3–5 life, strength and bleed. */
 const MASTER_BECOMES_ALLY =
@@ -2525,6 +2572,9 @@ function readMaster(card: CatalogCard, reqs: HandRequirements, kinds: string[]):
   // §14.2: "Put this card in play; it becomes a unique mortal ally with 1
   // life, 0 strength and 0 bleed" (Jake Washington).
   let becomesAlly: { life: number; strength: number; bleed: number; kind: string; unique: boolean } | undefined;
+  // §14.5: the placement's target as printed, and Shakar's granted rush.
+  let placedOn: string | undefined;
+  let bearerRush: HandCardDef["bearerRush"];
   const kept: string[] = [];
   for (const s of sentencesOf(body)) {
     if (/^Requires\b/.test(s) || PUT_IN_PLAY.test(s)) continue;
@@ -2539,10 +2589,39 @@ function readMaster(card: CatalogCard, reqs: HandRequirements, kinds: string[]):
     }
     const on = PUT_ON.exec(s);
     if (on && attach === undefined) {
+      // §14.5: a qualified target, read into the built `attach` filters.
+      // One that asks what the vampire did, or when (Legendary Vampire),
+      // or any other word, is refused with the sentence.
+      const target = readPlacementTarget(on[2]!);
+      if (target === null) {
+        return {
+          refused: PLACEMENT_WHEN.test(on[2]!)
+            ? `a placement that depends on what the vampire did, or when, can't be played by hand yet: "${s}"`
+            : `a placement target the engine doesn't check can't be played by hand yet: "${s}"`,
+        };
+      }
       attach = {
         scope: on[3] ? "own" : "any",
-        ...(on[2]!.toLowerCase() === "vampire" ? { kind: "vampire" as const } : {}),
+        ...target,
         ...(on[1] ? { readyOnly: true as const } : {}),
+      };
+      placedOn = on[2]!;
+      continue;
+    }
+    // §14.5: Shakar's granted rush, from the vampire it is on.
+    const br = BEARER_RUSH.exec(s);
+    if (br && bearerRush === undefined) {
+      const subjectOk = br[1] === undefined || `${br[1]} vampire` === placedOn;
+      if (attach?.kind !== "vampire" || !subjectOk) {
+        return { refused: `a rush granted to a minion other than the vampire this card is on can't be played by hand yet: "${s}"` };
+      }
+      if (br[4] === "minion" && (br[2] !== undefined || br[3] !== undefined)) {
+        return { refused: `its rush target can't be checked yet: "${s}"` };
+      }
+      bearerRush = {
+        targets: br[4] as "vampire" | "minion",
+        ...(br[2] !== undefined ? { youngerOnly: true as const } : {}),
+        ...(br[3] !== undefined ? { notBlackHand: true as const } : {}),
       };
       continue;
     }
@@ -2553,13 +2632,16 @@ function readMaster(card: CatalogCard, reqs: HandRequirements, kinds: string[]):
     const s = sentencesOf(rest).find((x) => /\bthis card\b/i.test(x)) ?? rest;
     return { refused: `a master placed this way can't be played by hand yet: "${s}"` };
   }
-  // On a rival's vampire, its controller's choices and phases are another
-  // Methuselah's (Society of Leopold), which the window can't give them.
-  if (attach?.scope === "any") {
-    return { refused: "a master put on another Methuselah's minion can't be played by hand yet" };
-  }
   // An archetype goes on a vampire, which then may have only one.
   const read = readExclusive(rest.replace(/\s+/g, " ").trim(), card.name);
+  // On a rival's vampire, its controller's choices and phases are another
+  // Methuselah's (Society of Leopold), which the window can't give them.
+  // §14.5: unless nothing of it is applied by hand, so the engine does all
+  // of it, as for the built Dominion (Shakar: its placement, its granted
+  // rush and "only one Shakar").
+  if (attach?.scope === "any" && ("refused" in read || read.ability !== "")) {
+    return { refused: "a master put on another Methuselah's minion can't be played by hand yet" };
+  }
   if ("refused" in read) return read;
   // §14.2: once it's an ally, its text is an ally's, read as an Ally
   // card's is, and it's that ally's to use. Nothing else may place it.
@@ -2620,6 +2702,7 @@ function readMaster(card: CatalogCard, reqs: HandRequirements, kinds: string[]):
       ...(notDuringAction ? { useNotDuringAction: true as const } : {}),
       ...(action ? { action } : {}),
       ...(read.exclusive ? { exclusive: read.exclusive } : {}),
+      ...(bearerRush ? { bearerRush } : {}),
       ...(ashEquip ? { ashHeapEquipAction: { stealth: 1 } } : {}),
       staysInPlay: { tags, ...(attach ? { attach } : {}) },
       ...scanned.extra,

@@ -4287,6 +4287,12 @@ export interface CardSpec {
         /** "…with a ready vampire CONTROLLED BY ANOTHER METHUSELAH"
          *  (Templar) — the target-side twin of `who.othersOnly`. */
         othersOnly?: boolean;
+        /** "…with any YOUNGER NON-BLACK HAND vampire" (Shakar, played by
+         *  hand, docs/hand-play-design.md §14.14): a lower capacity than the
+         *  actor's (p. 5), and not Black Hand. Both are `rushTargetOk`'s,
+         *  asked as offered and again at resolution. */
+        youngerOnly?: boolean;
+        notBlackHand?: boolean;
       };
       /** The grant belongs to ONE printed version: "[pre] … may enter combat
        *  with any minion" (Enrage). The version rides on the entry as a tag,

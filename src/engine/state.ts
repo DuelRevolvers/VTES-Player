@@ -3748,6 +3748,10 @@ export interface RushTargetFilter {
   /** "…a NON-Salubri vampire" (Saulot's Avenging Fist): an untagged minion
    *  is not of that clan, so it passes. */
   notClan?: string;
+  /** "…any younger NON-BLACK HAND vampire" (Shakar, played by hand,
+   *  docs/hand-play-design.md §14.14): `isBlackHand`, the trait's one
+   *  question. */
+  notBlackHand?: boolean;
   /** "…a VAMPIRE OF CAPACITY BELOW 4" (Amelia, as 3), "…a vampire with
    *  capacity 4 or less or with an ally" (Scourge, as 4) — bounds vampires
    *  only, so an ally passes unless `targets` says "vampire". Derived
@@ -6024,6 +6028,12 @@ export interface HandCardDef {
   /** Step 6: "A minion can have only one vehicle", "A vampire can have
    *  only one archetype": the built `exclusiveKey` (0.12.56). */
   exclusive?: string;
+  /** §14.5, a master on a vampire (0.13.50): "This Black Hand vampire can
+   *  enter combat with any younger non-Black Hand vampire as a Ⓓ action"
+   *  (Shakar). The built `rushGrant` from its bearer, whose target terms
+   *  `rushTargetOk` asks as the action is offered and again at resolution.
+   *  Nothing of it is applied by hand. */
+  bearerRush?: { targets: "vampire" | "minion"; youngerOnly?: true; notBlackHand?: true };
   /** Step 6 (0.12.56), a Master card that stays in play: its kind's tags
    *  ("location", "huntingGround", "archetype", "investment"), and where
    *  it goes. With no `attach` it goes into its controller's region; with
@@ -6031,7 +6041,21 @@ export interface HandCardDef {
    *  `attach` (p. 17). */
   staysInPlay?: {
     tags: string[];
-    attach?: { scope: "own" | "any"; kind?: "vampire"; readyOnly?: true };
+    attach?: {
+      scope: "own" | "any";
+      kind?: "vampire";
+      readyOnly?: true;
+      /** §14.5, a qualified placement (0.13.50): "Put this card on a
+       *  Black Hand vampire", "…on a Toreador", "…on a Sabbat vampire",
+       *  "…on a vampire with capacity 8 or more", "…on a Gangrel or Gangrel
+       *  antitribu". Each is the built master `attach` filter of the same
+       *  name (`attachTargets`); `clans` is its `anyOf` union. */
+      blackHand?: true;
+      clan?: string;
+      clans?: string[];
+      sect?: Sect;
+      minCapacity?: number;
+    };
     /** An action card that puts itself in play on success (0.12.58):
      *  "Put this card on this acting vampire" is the built `attachSelf`;
      *  without it, "Put this card in play" is the built
