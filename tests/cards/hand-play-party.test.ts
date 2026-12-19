@@ -398,7 +398,7 @@ describe("who may play it (§9.6 pattern G, 0.12.45)", () => {
 });
 
 describe("the reader, on the real cards", () => {
-  it("admits the pattern E card, and refuses Scrying of Secrets for its look at a library", () => {
+  it("admits the pattern E card, and Scrying of Secrets with its look at a library", () => {
     const index5 = indexCatalog(catalogFile as unknown as CatalogFile);
     const verdict = (n: string): string => {
       const c = index5.byName.get(n.toLowerCase())!;
@@ -407,7 +407,8 @@ describe("the reader, on the real cards", () => {
       return "def" in v ? "admitted" : v.refused;
     };
     expect(verdict("Dirty Little Secrets")).toBe("admitted");
-    expect(verdict("Scrying of Secrets")).toMatch(/no tool shows one player a card in a library/);
+    // §13.3 (0.13.43): the `lookLibrary` tool carries its look.
+    expect(verdict("Scrying of Secrets")).toBe("admitted");
     // §9.6 pattern F (0.12.44): its automatic-pass sentence now reads, and
     // the vote bar it places on the actor, which nothing enforces by hand,
     // refuses it instead.

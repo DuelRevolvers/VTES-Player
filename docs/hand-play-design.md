@@ -6,8 +6,8 @@ question in §9 and §10 is answered. The one stop is the four kholo
 titles, refused until the engine has a rule for a card that moves
 itself (§9.8, 0.12.67); they would join as a card wave, not as hand
 play. Written December 4, 2026; the owner answered all five §10
-questions that day. **§13, tools for the closest half-built precons,
-waits on owner review.**
+questions that day. **§13, tools for the closest half-built precons, is
+approved: Tool 2 is built (0.13.43), and Tool 1 is next.**
 
 The card waves stay the way every card joins the pool. This doc adds a
 second kind of table where you can also play a card that isn't built
@@ -4047,11 +4047,12 @@ written, with questions 17 to 19 as recommended.**
   - Tests: `tests/cards/hand-play-ash-revive.test.ts`, including a token
     vampire's records.
 
-## 13. The closest half-built precons (design, December 18, 2026: for owner review)
+## 13. The closest half-built precons (design, December 18, 2026: APPROVED, §13.9)
 
 None of the 31 half-built precons can be dealt today (§11). This section
-designs the tools that bring the closest ones within reach. It's notes
-only: no code changes until the owner answers §13.9.
+designs the tools that bring the closest ones within reach. The owner
+took every recommendation in §13.9 on December 18, 2026. Tool 2 is
+built (0.13.43, §13.10). Tool 1 is next.
 
 ### 13.1 What the first count missed
 
@@ -4249,17 +4250,48 @@ Each step is one version, with all four gates.
 
 ### 13.9 Owner questions
 
-1. **Who gets the window in Tool 1:** the Methuselah the clause names,
-   in their own phase, as an exception to §2? Recommended: yes,
-   because the card's text says that Methuselah chooses.
-2. **A bot as the named Methuselah:** the card's player applies the
-   effect for the bot? Recommended: yes, since a bot can't apply it.
-3. **"May burn the Edge to burn his or her target counter":** offered
-   only in that Methuselah's own-phase window? Recommended: yes, since
-   the counter matters only then.
-4. **Go Anarch:** build a sect override in the engine, which ends the
-   sect-change deviation for this card, or keep Go Anarch refused, so
-   Anarch Barons stays not dealable? No recommendation: it's a scope
-   call.
-5. **Moving gear between minions:** leave Wooden Stake and Rave to the
-   card waves, with no hand tool? Recommended: yes.
+The owner took every recommendation on December 18, 2026.
+
+1. **Answered: yes.** Tool 1's window goes to the Methuselah the clause
+   names, in their own phase, as an exception to §2, because the card's
+   text says that Methuselah chooses.
+2. **Answered: yes.** When a bot is the named Methuselah, the card's
+   player applies the effect for it.
+3. **Answered: yes.** "May burn the Edge to burn his or her target
+   counter" is offered only in that Methuselah's own-phase window.
+4. **Not answered.** This question had no recommendation, so nothing
+   was decided. Go Anarch stays refused, the sect-change deviation
+   stands, and Anarch Barons stays not dealable until the owner rules.
+5. **Answered: yes.** Wooden Stake and Rave are left to the card waves,
+   with no hand tool.
+
+### 13.10 Built: Tool 2 (0.13.43)
+
+- **The reader:** `readLook` in `src/ui/handcards.ts` replaces the
+  `NO_TOOL` entry. It reads "look at the top card", "the top *n* cards"
+  and "the next *n* cards" of your, your prey's, any Methuselah's or
+  that Methuselah's library into `HandLook { count, whose }`. "That
+  Methuselah's" is read as any. It's asked in all three readers: a
+  vampire's ability, a permanent's text (its `extra`) and a card's
+  text. Any other look, and two different looks on one card, keep
+  today's reason.
+- **The tool:** `lookLibrary`, `looklib:<seat>` in the window, reads the
+  window card's `look` through `handLookOf` (by name, as Blind Spot's
+  `spotBar` is read). It emits `CardsRevealed` to the looker, then
+  raises a `handLook` choice whose one option names the cards, top
+  first. The frame carries the pile and the count, never the names, so
+  only the looker's own option shows them. The tool isn't offered while
+  every card it would show is already known.
+- **The move pairs:** "put the top card of your library on the bottom"
+  (`LibraryCardMoved`, which names no card), offered only when your
+  library has 2 or more cards; and "reveal the top card of <seat>'s
+  library to the table" (`LibraryTopRevealed`, public).
+- **Defect found:** `state.knowledge` never forgot a card. A card seen
+  at the top of a library and then shuffled in would have shown face
+  up in its owner's hand once drawn. `LibraryShuffled` now drops every
+  other seat's knowledge of the cards in that library.
+- **Admitted by hand:** Kurt Densch, Steam Tunnels, Reliquary: Biague and
+  Scrying of Secrets. No deck became dealable from this step alone.
+- **Tests:** `tests/cards/hand-play-library-look.test.ts`. The move-pair
+  list in `hand-play-tools.test.ts` and the fuzz's event check gained
+  the new pairs.

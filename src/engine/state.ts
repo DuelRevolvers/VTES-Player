@@ -5349,7 +5349,22 @@ export type HandTool =
   | "skipUnlock"
   // §12.10.4: Blind Spot's pair, through `MinionBarredThisTurn`. `target`
   // is the barred minion; the option's `acting` param the chosen vampire.
-  | "spotBar";
+  | "spotBar"
+  // §13.3 (0.13.43): the top `delta` cards of `target`'s library, shown to
+  // the window's player only (`CardsRevealed`), then named in a `handLook`
+  // choice only that player is asked.
+  | "lookLibrary";
+
+/**
+ * A look at the top of a library a hand card or vampire prints
+ * (docs/hand-play-design.md §13.3): how many cards, and whose library.
+ * "That Methuselah's" (Scrying of Secrets) is read as `any`: the window
+ * offers every standing library, and the log names the one looked at.
+ */
+export interface HandLook {
+  count: number;
+  whose: "own" | "prey" | "any";
+}
 
 /**
  * The damage a hand card or vampire prints outside a strike
@@ -5443,6 +5458,9 @@ export interface HandVampireDef {
   /** "He does not unlock as normal during his next unlock phase" (§12.6):
    *  the window offers the `skipUnlock` tool. */
   skipUnlock?: true;
+  /** "You may look at the top card of your library" (Kurt Densch, §13.3):
+   *  the window offers the `lookLibrary` tool. */
+  look?: HandLook;
   /** "Theo can enter combat with a minion as a Ⓓ action" (§12.4): the
    *  built crypt rush (`CardSpec.rush`), its target chosen at announcement
    *  (p. 25) and re-asked at resolution. */
@@ -5880,6 +5898,9 @@ export interface HandCardDef {
    *  turn, the other chosen minion cannot block or play reaction cards"
    *  (Blind Spot, §12.10.4): its window offers the `spotBar` tool, once. */
   spotBar?: true;
+  /** "Look at the top three cards in your prey's library" (Steam Tunnels,
+   *  §13.3): the window offers the `lookLibrary` tool. */
+  look?: HandLook;
   /** "Any minion may equip with any non-location equipment card in any
    *  Methuselah's ash heap as an undirected +1 stealth equip action …"
    *  (Filchware's Pawn Shop, §12.10.4 question 18): an action the location

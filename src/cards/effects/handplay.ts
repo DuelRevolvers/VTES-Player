@@ -28,6 +28,7 @@ import type {
   HandCardDef,
   HandDamage,
   HandLimit,
+  HandLook,
   HandVampireDef,
   HandlerRegistry,
   PermanentInPlay,
@@ -1133,6 +1134,21 @@ export function handToolOptions(frame: ChoiceFrame, state: GameState): LegalOpti
     if (s.id === me.id || s.hand.length === 0 || s.hand.every((c) => known.has(c.id))) continue;
     opt(`look:${s.id}`, `look at ${s.id}'s hand`, tool("look", s.id, null));
   }
+  // §13.3: the look at a library the window's card prints, its count and
+  // whose library read from the text. Not offered while every card it
+  // would show is already known, so it is offered once per look.
+  const look = handLookOf(state, frame.cardName);
+  if (look) {
+    for (const s of standing) {
+      if (look.whose === "own" && s.id !== me.id) continue;
+      if (look.whose === "prey" && s.id !== preyOf(state, me.id)) continue;
+      const top = s.library.slice(0, look.count);
+      if (top.length === 0 || top.every((c) => known.has(c.id))) continue;
+      const cards = top.length === 1 ? "the top card" : `the top ${top.length} cards`;
+      const whose = s.id === me.id ? "your" : `${s.id}'s`;
+      opt(`looklib:${s.id}`, `look at ${cards} of ${whose} library`, tool("lookLibrary", s.id, top.length));
+    }
+  }
   const others = standing.filter((s) => s.id !== me.id);
   for (const c of me.hand) {
     if (others.length === 0 || others.every((s) => (state.knowledge?.[s.id] ?? []).includes(c.id))) continue;
@@ -1472,7 +1488,18 @@ function moveOptions(
   for (const s of standing) {
     if (s.library.length > 0) {
       move(`top:${s.id}`, `burn the top card of ${s.id}'s library`, s.id, "library", "ashHeap", { top: "1" });
+      // §13.3: "show it to all players" (Reliquary: Biague).
+      move(`top:${s.id}`, `reveal the top card of ${s.id}'s library to the table`, s.id, "library", "libraryTop", {
+        top: "1",
+      });
     }
+  }
+  // §13.3: "move that card to the bottom of your library" (Kurt Densch).
+  // Only your own, and only where the move changes the order.
+  if (me.library.length > 1) {
+    move(`top:${me.id}`, "put the top card of your library on the bottom", me.id, "library", "libraryBottom", {
+      top: "1",
+    });
   }
   // Ash heaps: public (p. 16), so every card by name. A library card of
   // your own goes back; any card in any ash heap can leave the game.
@@ -1538,6 +1565,10 @@ function applyMove(choice: Extract<LegalOption, { kind: "answerChoice" }>, ops: 
       if (p["top"] === "1") {
         const top = seat.library[0];
         if (top && to === "ashHeap") ops.emit({ type: "LibraryTopBurned", seat: pile, cardId: top.id, name: top.name });
+        // §13.3: shown to the table where it is, and moved unseen to the
+        // bottom (`LibraryCardMoved` names no card).
+        if (top && to === "libraryTop") ops.emit({ type: "LibraryTopRevealed", seat: pile, name: top.name });
+        if (top && to === "libraryBottom") ops.moveLibraryCardTo(pile, top.id, seat.library.length - 1);
         return;
       }
       const found = seat.library.find((c) => c.name === p["name"]);
@@ -1825,6 +1856,23 @@ export function applyHandTool(
       }
       return;
     }
+    case "lookLibrary": {
+      // §13.3: recorded as seen, then named in a choice only this seat is
+      // asked. The frame carries the pile and the count, never the names,
+      // so no other seat's view of the frame shows them.
+      const seat = ops.state.seats.find((s) => s.id === target);
+      const top = seat?.library.slice(0, delta) ?? [];
+      if (!seat || top.length === 0) return;
+      ops.emit({ type: "CardsRevealed", to: frame.seat, cards: top.map((c) => c.id) });
+      ops.raiseChoice({
+        seat: frame.seat,
+        cardName: frame.cardName,
+        cardId: frame.cardId,
+        key: HAND_LOOK_KEY,
+        params: { pile: seat.id, count: String(top.length) },
+      });
+      return;
+    }
     case "show": {
       // "Show it to all players": one look per other seat, so each records
       // that it saw the card (docs/knowledge-design.md).
@@ -1881,12 +1929,45 @@ function withHandWindow(h: CardHandler): CardHandler {
   const options = h.choiceOptions;
   const apply = h.applyChoice;
   h.choiceOptions = (frame, state, registry) =>
-    frame.key === HAND_WINDOW_KEY ? handToolOptions(frame, state) : (options?.(frame, state, registry) ?? []);
+    frame.key === HAND_WINDOW_KEY
+      ? handToolOptions(frame, state)
+      : frame.key === HAND_LOOK_KEY
+        ? handLookOptions(frame, state)
+        : (options?.(frame, state, registry) ?? []);
   h.applyChoice = (frame, choice, ops) => {
     if (frame.key === HAND_WINDOW_KEY) applyHandTool(frame, choice, ops);
+    // The look's one answer only closes it: the cards stay where they are.
+    else if (frame.key === HAND_LOOK_KEY) return;
     else apply?.(frame, choice, ops);
   };
   return h;
+}
+
+/** The choice that names what a library look showed (§13.3). */
+const HAND_LOOK_KEY = "handLook";
+
+/** The look a hand card or vampire prints, by the window's card name. */
+function handLookOf(state: GameState, name: string): HandLook | undefined {
+  const hp = state.handPlay;
+  if (!hp) return undefined;
+  return hp.cards[name]?.look ?? Object.values(hp.vampires ?? {}).find((v) => v.name === name)?.look;
+}
+
+/** The look's one option, naming the cards top first: offered only to the
+ *  seat that looked, so only that seat is shown them. */
+function handLookOptions(frame: ChoiceFrame, state: GameState): LegalOption[] {
+  const pile = state.seats.find((s) => s.id === frame.params["pile"]);
+  const top = pile?.library.slice(0, Number(frame.params["count"] ?? "0")) ?? [];
+  if (!pile || top.length === 0) return [];
+  const whose = pile.id === frame.seat ? "your" : `${pile.id}'s`;
+  return [
+    {
+      id: `choice:${frame.cardName}:${frame.cardId}:${HAND_LOOK_KEY}:ok`,
+      kind: "answerChoice",
+      label: `${frame.cardName} by hand: on top of ${whose} library, top first: ${top.map((c) => c.name).join(", ")}`,
+      params: {},
+    },
+  ];
 }
 
 // ---------------------------------------------------------------------------

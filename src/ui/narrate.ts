@@ -273,6 +273,10 @@ export function narrate(ev: GameEvent, state: GameState): LogLine | null {
             return handMove(ev);
           case "look":
             return `look at ${ev.target ?? "someone"}'s hand`;
+          // §13.3 (0.13.43): what was seen is named only in the looker's
+          // own choice, never here.
+          case "lookLibrary":
+            return `look at the top ${d === 1 ? "card" : `${d} cards`} of ${ev.target ?? "someone"}'s library`;
           case "show":
             return `show a card from their hand to the table`;
           // §9.5 step 4 (0.12.37): the combat tools.

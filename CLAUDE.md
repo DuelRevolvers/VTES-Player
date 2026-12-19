@@ -106,7 +106,7 @@ asserted by `tests/cards/no-partial-cards.test.ts`.
 - **Any new `vtes-` localStorage key** must use that prefix; the backup
   takes keys by prefix (`tests/ui/backup.test.ts`).
 
-**Green baseline: 462 test files, 6285 tests** (0.13.41), with
+**Green baseline: 463 test files, 6294 tests** (0.13.43), with
 `npm run typecheck`, `vite build` and `npm run simulate` all clean. If a
 fresh session sees fewer, something regressed.
 
@@ -129,7 +129,9 @@ fresh session sees fewer, something regressed.
    0.13.13)**: Reginald Moore, Blind Spot, and the six ash-heap cards
    (Kiss of Lachesis, Grasp the Ghostly, Filchware's Pawn Shop,
    Possession, Daemonic Possession, Blessed Resilience). **§13, tools for the closest
-   half-built precons, waits on owner review** (0.13.42).
+   half-built precons, is approved** (§13.9; Go Anarch's question 4 is
+   unanswered). Tool 2, the library look, is built (0.13.43). Tool 1 is
+   next.
 2. **Card waves — SEPARATE SESSION.** Bundle C wave 138 (Sabbat War, the
    last Bundle C deck; wave 137 built 0.13.14, `brujah-antitribu-design.md`
    §9), then Bundles F, D and E (`docs/precon-bundles-plan.md`). Not built

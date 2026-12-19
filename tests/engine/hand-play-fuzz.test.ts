@@ -443,6 +443,7 @@ function toolFollowedBy(used: Extract<GameEvent, { type: "HandToolUsed" }>, rest
       return next.type === "DamageInflicted" && next.minion === used.target && next.amount === 1;
     case "look":
     case "show":
+    case "lookLibrary":
       return next.type === "CardsRevealed";
     // Step 5: opening a hand vampire's window changes no state itself.
     case "use":
@@ -471,7 +472,11 @@ function toolFollowedBy(used: Extract<GameEvent, { type: "HandToolUsed" }>, rest
         case "library>hand":
           return (next.type === "CardSearchedToHand" || next.type === "LibraryShuffled") && next.seat === pile;
         case "library>libraryTop":
-          return next.type === "LibraryShuffled" && next.seat === pile;
+          // A search shuffles first; the top card revealed where it is
+          // (§13.3) is the one event.
+          return (next.type === "LibraryShuffled" || next.type === "LibraryTopRevealed") && next.seat === pile;
+        case "library>libraryBottom":
+          return next.type === "LibraryCardMoved" && next.seat === pile;
         case "library>ashHeap":
           return next.type === "LibraryTopBurned" && next.seat === pile;
         case "ashHeap>hand":

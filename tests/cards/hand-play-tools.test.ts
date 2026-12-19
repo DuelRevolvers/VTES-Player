@@ -459,9 +459,13 @@ describe("the move tool", () => {
         "library:Lib A:libraryTop",
         "library:Lib B:hand",
         "library:Lib B:libraryTop",
-        // The top of any library that has one.
+        // The top of any library that has one: burned, or revealed to the
+        // table where it is (§13.3); and your own top to its bottom.
         "top:Alice:ashHeap",
+        "top:Alice:libraryTop",
+        "top:Alice:libraryBottom",
         "top:Bob:ashHeap",
+        "top:Bob:libraryTop",
         // Your ash heap's library cards, back (the card being applied is
         // one: "Remove this card from the game"); any ash heap card, out.
         "a1:hand",

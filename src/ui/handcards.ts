@@ -14,6 +14,7 @@ import type {
   AshRevive,
   HandCardDef,
   HandDamage,
+  HandLook,
   HandVampireDef,
   HandCombatWindow,
   HandLimit,
@@ -479,12 +480,8 @@ const NO_TOOL: ReadonlyArray<[RegExp, string]> = [
   [/\bresearch area\b/i, "no move tool reaches a research area"],
   // Goodnight, Sweet Prince: no path moves a crypt card to an ash heap.
   [/\btop card (?:in|of) the crypt\b[^.]*\bash heap\b/i, "no move tool puts a crypt card in an ash heap yet"],
-  [
-    // "Look at the next 7 cards in that Methuselah's library" (Scrying of
-    // Secrets) is the same look, and was admitted without it (0.12.43).
-    /\blook at (?:the top|the next \w+ cards?|up to \w+ cards? from the top)\b/i,
-    "no tool shows one player a card in a library yet",
-  ],
+  // A look at the top of a library is read by `readLook` after this list
+  // (§13.3, 0.13.43), which refuses every form it doesn't read.
   [
     /\b(?:reveal|show) the top card of [^.]*\bcrypt\b|\bfrom your crypt and reveal it\b/i,
     "no tool reveals a card from a crypt yet",
@@ -564,6 +561,42 @@ interface DamageRead {
  * `roundOk`), an amount the card doesn't fix, damage a card in play
  * inflicts, and damage printed in more than one way.
  */
+/** Any look at a library's cards: what `readLook` must account for. */
+const LOOK_ANY = /\blook at (?:the top|the next \w+ cards?|up to \w+ cards? from the top)\b/gi;
+/** The forms the `lookLibrary` tool carries: a fixed number of cards from
+ *  the top of a named library. */
+const LOOK_READ =
+  /\blook at the (?:top|next) (?:card|(\w+) cards) (?:of|in) (your prey's|your|any Methuselah's|that Methuselah's) library\b/gi;
+const LOOK_WORDS: Record<string, number> = { two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9, ten: 10 };
+const LOOK_WHOSE: Record<string, HandLook["whose"]> = {
+  "your": "own",
+  "your prey's": "prey",
+  "any methuselah's": "any",
+  "that methuselah's": "any",
+};
+
+/**
+ * A look at the top of a library (§13.3): the `lookLibrary` tool, read
+ * only where every look in the text is one it carries. Any other look
+ * ("up to 3 cards from the top", "his or her library") and two different
+ * looks on one card are refused, with the words.
+ */
+export function readLook(text: string): { look?: HandLook; refused?: string } {
+  const any = [...text.matchAll(LOOK_ANY)];
+  if (any.length === 0) return {};
+  const read = [...text.matchAll(LOOK_READ)];
+  const refused = { refused: `no tool shows one player a card in a library yet: "${any[0]![0].trim()}"` };
+  if (read.length !== any.length) return refused;
+  const looks = read.map((m) => {
+    const n = m[1] === undefined ? 1 : (LOOK_WORDS[m[1].toLowerCase()] ?? Number(m[1]));
+    return { count: n, whose: LOOK_WHOSE[m[2]!.toLowerCase()]! };
+  });
+  const first = looks[0]!;
+  if (!(Number.isInteger(first.count) && first.count > 0)) return refused;
+  if (looks.some((l) => l.count !== first.count || l.whose !== first.whose)) return refused;
+  return { look: first };
+}
+
 function readDamage(text: string, opts: { byMinionOk: boolean; roundOk?: boolean; inCombat?: boolean }): DamageRead {
   const found: HandDamage[] = [];
   let round: DamageRead["round"];
@@ -1791,6 +1824,9 @@ export function handVampireDef(card: CatalogCard): HandVampireVerdict {
   // next unlock phase" (§12.6): the one-shot form only.
   const ur = readUnlock(effects, { oneShotOk: true });
   if (ur.refused !== undefined) return { refused: ur.refused };
+  // "You may look at the top card of your library" (Kurt Densch, §13.3).
+  const lr = readLook(effects);
+  if (lr.refused !== undefined) return { refused: lr.refused };
 
   return {
     def: {
@@ -1819,6 +1855,7 @@ export function handVampireDef(card: CatalogCard): HandVampireVerdict {
       ...(handSize ? { handSize } : {}),
       ...(dr.damage ? { damage: dr.damage } : {}),
       ...(ur.skipUnlock ? { skipUnlock: true as const } : {}),
+      ...(lr.look ? { look: lr.look } : {}),
       ...(rush ? { rush } : {}),
       ...(bars.alliesCannotBlock ? { alliesCannotBlock: true as const } : {}),
       ...(bars.cannotBeBlockedBy ? { cannotBeBlockedBy: bars.cannotBeBlockedBy } : {}),
@@ -2127,7 +2164,7 @@ function scanAbility(
 ):
   | {
       action?: HandCardDef["action"];
-      extra: Pick<HandCardDef, "damage" | "combatRoundDamage" | "skipUnlock" | "bearerDoesNotUnlock">;
+      extra: Pick<HandCardDef, "damage" | "combatRoundDamage" | "skipUnlock" | "bearerDoesNotUnlock" | "look">;
     }
   | { refused: string } {
   // The weapon's strike: one the strike tool shapes, or refused.
@@ -2200,11 +2237,15 @@ function scanAbility(
   // and the lasting form on the minion it is on.
   const ur = readUnlock(effects, { oneShotOk: true, bearer: onMinion || onMinionMaster });
   if (ur.refused !== undefined) return { refused: ur.refused };
+  // A look at the top of a library in its window (§13.3).
+  const lr = readLook(effects);
+  if (lr.refused !== undefined) return { refused: lr.refused };
   const extra = {
     ...(dr.damage ? { damage: dr.damage } : {}),
     ...(dr.round ? { combatRoundDamage: dr.round } : {}),
     ...(ur.skipUnlock ? { skipUnlock: true as const } : {}),
     ...(ur.bearerDoesNotUnlock ? { bearerDoesNotUnlock: true as const } : {}),
+    ...(lr.look ? { look: lr.look } : {}),
   };
   return action ? { action, extra } : { extra };
 }
@@ -3667,6 +3708,9 @@ export function handCardDef(card: CatalogCard): HandVerdict {
     const hit = re.exec(effects);
     if (hit) return { refused: `${why}: "${hit[0].trim()}"` };
   }
+  // A look at the top of a library, on any line (§13.3).
+  const lookRead = readLook(text);
+  if (lookRead.refused !== undefined) return { refused: lookRead.refused };
   if (damageRefused !== undefined) return { refused: damageRefused };
   if (unlockRefused !== undefined) return { refused: unlockRefused };
   // A limit on the card's own plays is ENFORCED (owner answer 7, §9.5).
@@ -3692,6 +3736,7 @@ export function handCardDef(card: CatalogCard): HandVerdict {
       ...(requiresBlackHand ? { requiresBlackHand } : {}),
       ...(requiresTag ? { requiresTag } : {}),
       ...(limits.limits.length > 0 ? { limits: limits.limits } : {}),
+      ...(lookRead.look ? { look: lookRead.look } : {}),
       text,
       ...(card.image ? { image: card.image } : {}),
     },

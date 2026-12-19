@@ -1308,6 +1308,16 @@ export class VtesEngine implements EngineOps {
           lib[i] = lib[j]!;
           lib[j] = a;
         }
+        // A card another seat saw in this library (a look at its top,
+        // hand-play-design.md §13.3) is lost in the shuffle: once drawn, it
+        // can't be told from the rest, so it is no longer known.
+        if (this.state.knowledge) {
+          const inLib = new Set(lib.map((c) => c.id));
+          for (const [s, ids] of Object.entries(this.state.knowledge)) {
+            if (s === ev.seat || !ids.some((id) => inLib.has(id))) continue;
+            this.state.knowledge[s] = ids.filter((id) => !inLib.has(id));
+          }
+        }
         break;
       }
       case "CardStored": {
