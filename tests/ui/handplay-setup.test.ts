@@ -113,7 +113,8 @@ describe("handCardDef", () => {
       expect("refused" in v, name).toBe(true);
       return "refused" in v ? v.refused : "";
     };
-    expect(why("Abyssal Hunter")).toMatch(/Ally cards can't be played by hand yet/);
+    // Allies are read since 0.13.47 (§14.10); its burn on a condition isn't.
+    expect(why("Abyssal Hunter")).toMatch(/a burn at a set moment or on a condition/);
     // Its Seraph requirement is checked since 0.12.48; its timing is not.
     expect(why("Council of Seraphim")).toMatch(/timing can't be read yet/);
     expect(why("Angel of Berlin")).toMatch(/out-of-turn/);
@@ -247,7 +248,7 @@ describe("importDeck on an Any card table", () => {
   it("NEGATIVE: a card that can't be played by hand is unknown, with the reason", () => {
     const { deck, report } = importDeck(deckText(["1 Abyssal Hunter"]), "Alice", hand);
     expect(deck).toBeNull();
-    expect(report.unknown[0]!.reason).toMatch(/^can't be played by hand: Ally/);
+    expect(report.unknown[0]!.reason).toMatch(/^can't be played by hand: a burn at a set moment or on a condition/);
   });
 });
 

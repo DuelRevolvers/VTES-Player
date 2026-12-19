@@ -5918,6 +5918,11 @@ export interface HandCardDef {
   life?: number;
   unique?: true;
   weapon?: { melee?: true; gun?: true };
+  /** §14.2, an Ally card: its printed strength and bleed (its life is
+   *  `life`), recruited through the built recruit-ally action. And the
+   *  Disciplines of "can play cards requiring basic X as a vampire": the
+   *  built `playsAsVampire`, at basic. */
+  ally?: { strength: number; bleed: number; playsAsVampire?: string[] };
   /** A retainer's printed kind, from its header ("Gargoyle creature with 2
    *  life." is `["gargoyle", "creature"]`), carried as its tags in play, so
    *  "a gargoyle creature retainer" (Children of Stone) and "an animal

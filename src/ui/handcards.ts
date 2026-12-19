@@ -46,6 +46,9 @@ export const HAND_TYPES: ReadonlySet<string> = new Set([
   // action, and used by hand from there (`readPermanent`). Only on its own.
   "Equipment",
   "Retainer",
+  // §14.2 (0.13.47): recruited by the built recruit-ally action, its
+  // stats from its header (`readPermanent`). Only on its own.
+  "Ally",
   // Step 6 (0.12.57): played as a discard phase action into its player's
   // region, once a game (`readEvent`). Only on its own.
   "Event",
@@ -1895,7 +1898,11 @@ export function handVampireDef(card: CatalogCard): HandVampireVerdict {
  *  "Unique melee weapon.", "Weapon: gun.", "Vehicle.", "Ghoul with 2 life.",
  *  "Gargoyle creature with 2 life.", "1 strength.", "Requires a Laibon." */
 const HEADER_SENTENCE =
-  /^(?:Unique\.|Equipment\.|Electronic\.|Vehicle\.|Haven\.|Gun\.|Weapon: gun\.|\d+ strength\.|Requires [^.]*\.|(?:Unique )?(?:[A-Za-z-]+ ){0,3}(?:equipment|weapon|vehicle|haven|fragment)\.|(?:Unique )?(?:[A-Za-z'-]+ ){0,3}with \d+ life\.)$/i;
+  /^(?:Unique\.|Equipment\.|Electronic\.|Vehicle\.|Haven\.|Gun\.|Weapon: gun\.|\d+ strength\.|\d+ strength, \d+ bleed\.|Requires [^.]*\.|(?:Unique )?(?:[A-Za-z-]+ ){0,3}(?:equipment|weapon|vehicle|haven|fragment)\.|(?:Unique )?(?:[A-Za-z'-]+ ){0,3}with \d+ life\.)$/i;
+
+/** §14.2: an ally's "<It> can play cards requiring basic <Discipline>
+ *  [<code>] as a vampire." Group 1 is the code. */
+const PLAYS_AS_VAMPIRE = /^(?:The [\w'-]+|[A-Z][\w'-]+(?: [A-Z][\w'-]+)*|This ally|He|She|It) (?:can|may) play cards requiring basic [A-Z][a-z]+ \[([a-z]{3})\] as a vampire\.$/;
 
 /** Where the equip action puts a card that is not the actor ("Put this
  *  equipment on any minion", "Put the Swarm on any ready minion"): the
@@ -2041,13 +2048,22 @@ function readPermanent(card: CatalogCard, reqs: HandRequirements): HandVerdict {
     if (!l) return { refused: "its life can't be read" };
     life = Number(l[1]);
   }
+  // §14.2: an ally's "S strength, B bleed." (p. 22), which `allyEntry`
+  // takes as a built ally's spec does.
+  const allyCard = card.types[0] === "Ally";
+  let allyStats: { strength: number; bleed: number } | undefined;
+  if (allyCard) {
+    const sb = /\b(\d+) strength, (\d+) bleed\./.exec(header);
+    if (!sb) return { refused: "its strength and bleed can't be read" };
+    allyStats = { strength: Number(sb[1]), bleed: Number(sb[2]) };
+  }
   // Its printed kind, the words before "with N life" ("Gargoyle creature",
   // "Ghoul"), as the tags a built retainer carries (§12.5 path 3c).
   const kindWords = equipment ? null : /(?:^|\.\s)(?:Unique )?((?:[A-Za-z'-]+ ){0,3})with \d+ life\b/i.exec(header);
   const kinds = (kindWords?.[1] ?? "")
     .toLowerCase()
     .split(" ")
-    .filter((w) => w !== "" && w !== "retainer");
+    .filter((w) => w !== "" && w !== "retainer" && w !== "ally");
 
   // A retainer's version is chosen as it is employed (p. 22): one mode per
   // Discipline line. Its ability is the whole text past the header, icons
@@ -2073,9 +2089,24 @@ function readPermanent(card: CatalogCard, reqs: HandRequirements): HandVerdict {
     if (card.disciplines.length > 0) return { refused: "its Disciplines can't be read from its text" };
     modes.push({ level: "basic", disciplines: [], directed: false, bleed: false });
   }
-  const read = readExclusive(body.join(" ").replace(/\s+/g, " ").trim(), card.name);
+  // §14.2: "The thuggee can play cards requiring basic Obfuscate [obf] as
+  // a vampire" is the built `playsAsVampire`, so the engine enforces it.
+  // Only this exact shape: "as a 3-capacity vampire" (Rock Cat) and
+  // "non-ally cards" (Nocturn) say more than the field holds, so they stay
+  // in the text, where the scan refuses them (§14.9, question 2).
+  let joined = body.join(" ").replace(/\s+/g, " ").trim();
+  const playsAsVampire: string[] = [];
+  if (allyCard) {
+    for (const s of sentencesOf(joined)) {
+      const pv = PLAYS_AS_VAMPIRE.exec(s);
+      if (!pv) continue;
+      playsAsVampire.push(pv[1]!);
+      joined = joined.replace(s, " ").replace(/\s+/g, " ").trim();
+    }
+  }
+  const read = readExclusive(joined, card.name);
   if ("refused" in read) return read;
-  const scanned = scanAbility(card, read.ability, weapon !== undefined, true);
+  const scanned = allyCard ? readAllyAbility(card, read.ability) : scanAbility(card, read.ability, weapon !== undefined, true);
   if ("refused" in scanned) return scanned;
   const { ability } = read;
   const { action } = scanned;
@@ -2090,6 +2121,7 @@ function readPermanent(card: CatalogCard, reqs: HandRequirements): HandVerdict {
       modes,
       ...reqs,
       ...(life !== undefined ? { life } : {}),
+      ...(allyStats ? { ally: { ...allyStats, ...(playsAsVampire.length > 0 ? { playsAsVampire } : {}) } } : {}),
       ...(kinds.length > 0 ? { kinds } : {}),
       ...(unique ? { unique: true as const } : {}),
       ...(weapon ? { weapon } : {}),
@@ -2099,6 +2131,87 @@ function readPermanent(card: CatalogCard, reqs: HandRequirements): HandVerdict {
       ...scanned.extra,
       text,
       ...(card.image ? { image: card.image } : {}),
+    },
+  };
+}
+
+/**
+ * What an ally prints that no tool reaches and neither the vampire reader
+ * nor `PERMANENT_REFUSED` catches in these words. Found by reading every
+ * ally the §14.10 reader first dealt.
+ */
+const ALLY_REFUSED: ReadonlyArray<[RegExp, string]> = [
+  [/\bremove [^.]*\bfrom the game\b/i, "removing a card from the game can't be played by hand yet"],
+  [/\bnot affected by\b/i, "an immunity is one the engine would have to apply by itself"],
+  [
+    /\bas if played from your hand\b|\bput (?:a|an|that|the) [^.]*\bcard from your hand on\b|\bput (?:it|that card|them) on\b/i,
+    "no move tool puts a card on a card in play yet",
+  ],
+  [/\b(?:can neither be played|cannot be played|can't be played)\b/i, "it restricts an opponent in a way no block bar enforces yet"],
+  [/\bset the range\b/i, "setting the range has no tool yet"],
+  // Brigitte Gebauer: her window closes when she's used, before the block.
+  [/\bIf that action is blocked\b[^.]*\./i, "a clause that answers a later moment of the action has no window for its player yet"],
+];
+
+/** The fields of a hand vampire's def an ally carries as it is: who it is,
+ *  and what its hand window and printed action need. */
+const ALLY_SAFE_KEYS = new Set([
+  "id", "name", "clan", "capacity", "group", "disciplines", "sect", "title",
+  "ability", "action", "damage", "skipUnlock", "look", "text", "image",
+]);
+
+/**
+ * An ally's text past its header (§14.2), read by the reader §7 uses for
+ * a hand vampire, so the same clauses are refused for the same reasons.
+ * That reader turns some clauses into rules only a vampire's handler
+ * carries ("allies cannot block her"); an ally refuses those by name
+ * rather than lose them. The sect prefix keeps "strike: dodge" from
+ * being read as a sect clause.
+ */
+function readAllyAbility(
+  card: CatalogCard,
+  ability: string,
+): { action?: HandCardDef["action"]; extra: Pick<HandCardDef, "damage" | "skipUnlock" | "look"> } | { refused: string } {
+  if (ability === "") return { extra: {} };
+  // A burn of the ally itself at a set moment or on a condition ("Burn
+  // Abyssal Hunter if any ranged aggravated damage is inflicted on it"):
+  // the retainer scan's own refusal, which the vampire reader has no
+  // reason to make. Its player is not asked then, or would not choose it.
+  const name = card.name.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  const selfBurn = new RegExp(
+    `\\bBurn (?:this (?:card|ally)|${name}|him|her|it) (?:during|at|after|if|whenever|when|unless)\\b[^.]*\\.`,
+    "i",
+  ).exec(ability);
+  if (selfBurn) {
+    return { refused: `a burn at a set moment or on a condition is one the engine would have to make by itself: "${selfBurn[0]}"` };
+  }
+  // An ally is a card in play, so what no card in play can honour by hand
+  // (immunity, a replacement, flight, removal from the game, a cost
+  // change) is refused here too: the retainer scan's list.
+  for (const [re, why] of [...PERMANENT_REFUSED, ...ALLY_REFUSED]) {
+    const hit = re.exec(ability);
+    if (hit) return { refused: `${why}: "${hit[0].trim()}"` };
+  }
+  const v = handVampireDef({
+    ...card,
+    kind: "crypt",
+    types: ["Vampire"],
+    capacity: 1,
+    group: "1",
+    clans: ["Caitiff"],
+    title: null,
+    levels: {},
+    text: `Independent: ${ability}`,
+  });
+  if ("refused" in v) return v;
+  const extra = Object.keys(v.def).filter((k) => !ALLY_SAFE_KEYS.has(k));
+  if (extra.length > 0) return { refused: `an ally's ability a hand vampire carries as a rule can't be carried by an ally yet: ${extra.join(", ")}` };
+  return {
+    ...(v.def.action ? { action: v.def.action } : {}),
+    extra: {
+      ...(v.def.damage ? { damage: v.def.damage } : {}),
+      ...(v.def.skipUnlock ? { skipUnlock: true as const } : {}),
+      ...(v.def.look ? { look: v.def.look } : {}),
     },
   };
 }
@@ -2286,6 +2399,10 @@ const PUT_IN_PLAY = /^Put this card (?:in|into) play\.$/i;
 /** "Put this card on a [ready] vampire [you control]": the built master
  *  `attach`. Group 1 "ready", 2 the kind, 3 "you control". */
 const PUT_ON = /^Put this card on (?:a|any) (ready )?(vampire|minion)( you control)?\.$/i;
+/** §14.2: a master that becomes an ally. Group 1 "unique", 2 its kind,
+ *  3–5 life, strength and bleed. */
+const MASTER_BECOMES_ALLY =
+  /^Put this card in play; it becomes an? (unique )?([a-z]+) ally with (\d+) life, (\d+) strength,? and (\d+) bleed\.$/i;
 
 /**
  * A Master card that stays in play (step 6, 0.12.56). The engine plays its
@@ -2324,9 +2441,17 @@ function readMaster(card: CatalogCard, reqs: HandRequirements, kinds: string[]):
   // "Cannot be used during an action" limits the card's own ability, so
   // it's a timing on `hand:use`, not a restriction on an opponent (§12.7).
   let notDuringAction = false;
+  // §14.2: "Put this card in play; it becomes a unique mortal ally with 1
+  // life, 0 strength and 0 bleed" (Jake Washington).
+  let becomesAlly: { life: number; strength: number; bleed: number; kind: string; unique: boolean } | undefined;
   const kept: string[] = [];
   for (const s of sentencesOf(body)) {
     if (/^Requires\b/.test(s) || PUT_IN_PLAY.test(s)) continue;
+    const ba = MASTER_BECOMES_ALLY.exec(s);
+    if (ba && becomesAlly === undefined) {
+      becomesAlly = { unique: ba[1] !== undefined, kind: ba[2]!.toLowerCase(), life: Number(ba[3]), strength: Number(ba[4]), bleed: Number(ba[5]) };
+      continue;
+    }
     if (/^Cannot be used during an action\.$/.test(s)) {
       notDuringAction = true;
       continue;
@@ -2355,6 +2480,34 @@ function readMaster(card: CatalogCard, reqs: HandRequirements, kinds: string[]):
   // An archetype goes on a vampire, which then may have only one.
   const read = readExclusive(rest.replace(/\s+/g, " ").trim(), card.name);
   if ("refused" in read) return read;
+  // §14.2: once it's an ally, its text is an ally's, read as an Ally
+  // card's is, and it's that ally's to use. Nothing else may place it.
+  if (becomesAlly) {
+    if (attach !== undefined || tags.length > 0 || read.exclusive) {
+      return { refused: "a master that becomes an ally and is also placed can't be read" };
+    }
+    const scannedAlly = readAllyAbility(card, read.ability);
+    if ("refused" in scannedAlly) return scannedAlly;
+    return {
+      def: {
+        name: card.name,
+        types: [...card.types],
+        poolCost: card.poolCost ?? 0,
+        bloodCost: 0,
+        modes: [{ level: "basic", disciplines: [], directed: false, bleed: false }],
+        ...reqs,
+        life: becomesAlly.life,
+        ally: { strength: becomesAlly.strength, bleed: becomesAlly.bleed },
+        kinds: [becomesAlly.kind],
+        ...(becomesAlly.unique || /\bunique\b/i.test(header) ? { unique: true as const } : {}),
+        ...(read.ability !== "" ? { ability: read.ability } : {}),
+        ...(scannedAlly.action ? { action: scannedAlly.action } : {}),
+        ...scannedAlly.extra,
+        text,
+        ...(card.image ? { image: card.image } : {}),
+      },
+    };
+  }
   if (tags.includes("archetype") && (attach === undefined || read.exclusive !== "archetype")) {
     return { refused: "an archetype that doesn't go on one vampire can't be read" };
   }
@@ -3241,7 +3394,7 @@ function readHandCard(card: CatalogCard): HandVerdict {
   const text = card.text;
   // Equipment and retainers stay in play by their type (step 6), so the
   // "stays in play" refusals below are not theirs.
-  const permanent = types.length === 1 && (types[0] === "Equipment" || types[0] === "Retainer");
+  const permanent = types.length === 1 && (types[0] === "Equipment" || types[0] === "Retainer" || types[0] === "Ally");
   if (/out-of-turn/i.test(text)) return { refused: "out-of-turn masters can't be played by hand" };
   // "Master: unique location.", "Unique location.", "Master. Trophy." and
   // the like stay in play; only a plain master or a trifle is one-shot.

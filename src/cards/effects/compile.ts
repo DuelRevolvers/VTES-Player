@@ -9288,6 +9288,9 @@ function compileMasterCard(spec: CardSpec): CardHandler {
     poolCost: spec.poolCost ?? 0,
     isMasterCard: true,
     isTrifle: spec.trifle === true,
+    // A master that becomes an ally (§14.2) answers the stats question an
+    // ally card does.
+    ...(spec.ally ? { allyEntry: allyEntryFor(spec), permanentTags: allyTags(spec) } : {}),
 
     options(card, ctx) {
       // The engine only surfaces this window while a master phase action
@@ -9677,6 +9680,14 @@ function compileMasterCard(spec: CardSpec): CardHandler {
       const fromHand = (spec.modes[0]?.effects ?? []).find((e) => e.kind === "playFromHand");
       if (fromHand?.kind === "playFromHand") {
         applyPlayFromHand(ops, fromHand, play.seat, null, play.params);
+        return;
+      }
+      // "Put this card in play; it becomes a unique mortal ally with 1
+      // life, 0 strength and 0 bleed" (Jake Washington, played by hand,
+      // docs/hand-play-design.md §14.2): it enters play as Blood Brother
+      // Ambush does, with no recruit, so p. 22's bar doesn't apply.
+      if (spec.ally) {
+        ops.putAllyFromCardInPlay(play, "basic");
         return;
       }
       if (spec.permanent) {

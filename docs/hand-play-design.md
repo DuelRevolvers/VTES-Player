@@ -4399,3 +4399,331 @@ The owner answered question 4 "build it" on December 19, 2026.
   `legacy-political-sweeps.test.ts` and `retainer-prices.test.ts`
   offer each card to a Laibon and an Anarch vampire, and refuse it to a
   Camarilla one.
+
+## 14. Allies, and the next closest precons (design, December 19, 2026: APPROVED, §14.9)
+
+§13 is built, and Anarch Barons is dealable. This section designs the
+tools for the next closest half-built precons. The owner took every
+recommendation in §14.9 on December 19, 2026, which reopened §10's
+answer on allies. Step 1, Tool A, is built (0.13.47, §14.10).
+
+### 14.1 Where the decks stand
+
+30 of the 31 half-built precons still can't be dealt. These are the
+closest, by the number of distinct cards hand play refuses
+(`handPrecons`, run on December 19, 2026):
+
+| Deck | Refused cards | What blocks it |
+| --- | ---: | --- |
+| Black Hand / Toreador antitribu | 1 | Wooden Stake: wave D7 or Bundle C wave 138 (§13.5) |
+| Keepers of Tradition / Brujah | 1 | Stutter-Step: wave D8 |
+| Camarilla Edition / Brujah | 3 | Waves D7 and D8 |
+| Legacies of Blood / Ishtarri | 3 | Ishtarri Kholo, which stays refused (§9.8) |
+| Black Hand / Nosferatu antitribu | 3 | Courier and Marijava Thuggee (allies); Shakar |
+| Sabbat Preconstructed / Parliament of Shadows | 4 | Mylan Horseed (an ally); Jake Washington (a master that becomes an ally); Oubliette; Shadow Body |
+| Sabbat War / Brujah antitribu | 4 | Bundle C wave 138 |
+
+The first four wait on card waves or a refusal that stays. **The next
+two both need allies**, which §10, question 2 left out. The count is a
+lower bound: as in §13.1, it removes one refused sentence at a time,
+and a sentence can hide a refusal behind it.
+
+Across all 30 decks, allies are the fourth most common reason. Nine
+ally cards in nine decks are refused with "Ally cards can't be played
+by hand yet", and Jake Washington is a tenth card that becomes an ally.
+
+### 14.2 Tool A: allies by hand
+
+**Why it's smaller than it was in §10.** §8 left allies out because
+"the engine can't play one without its life, strength and bleed in rules
+form". The engine now has that form: `CardHandler.allyEntry` returns an
+ally's life, strength, bleed, statics, tags and the Disciplines it plays
+cards with "as a vampire" (`allyEntryFor`, `compile.ts`). Built allies
+use it, and so does Blood Brother Ambush, a combat card that becomes an
+ally. A hand ally fills in the same entry from the printed text.
+
+**The design:**
+
+1. **Stats from the first sentence.** "<Kind> with N life. S strength,
+   B bleed." gives life, strength and bleed. The kind (mortal, ghoul,
+   changeling, zombie, demon, werewolf, Gargoyle creature) becomes the
+   ally's tags, as `allyTags` does for a built ally, so a card that names
+   "a mortal ally" still finds it. "Unique" is read as it is for a hand
+   vampire. A card whose versions print different stats (Shambling
+   Hordes, Reanimated Corpse) uses the per-mode stats `allyEntry`
+   already takes.
+2. **Recruiting.** A hand ally is recruited through the engine's own
+   recruit-ally action: blockable, cost paid on success, and
+   requirements checked by `requirementRefusal` ("Requires a ready Black
+   Hand vampire", Marijava Thuggee). Nothing about recruiting is done by
+   hand.
+3. **Abilities.** The rest of the text goes through the same reader §7
+   uses for a hand vampire, with the same rule (§10, `CLAUDE.md`): a
+   clause that loosens a gate or restricts an opponent is enforced
+   through a built rule, or the ally is refused.
+4. **"Can play cards requiring basic X as a vampire."** The hand-vampire
+   reader refuses this sentence today because it loosens a gate. For an
+   ally it maps to the built rule, `allyEntry.disciplines`, so it's
+   enforced. Two variants say more than the field holds: "as a
+   3-capacity vampire" (Rock Cat) and "non-ally cards" (Nocturn). Those
+   stay refused unless the built field already carries them. **Check at
+   build:** `playsAsVampireNonActionOnly` may cover Nocturn's.
+5. **A master that becomes an ally.** "Put this card in play; it becomes
+   a unique mortal ally with 1 life, 0 strength and 0 bleed" (Jake
+   Washington) is played as a master and enters play through the same
+   entry.
+6. **Bots** still never hold hand cards (§4). A bot blocks, strikes and
+   damages a hand ally as it does any ally, because the engine sees a
+   plain ally.
+
+**Hidden information:** recruiting is an action, as public as a built
+one, so `seatCouldPlayIn` is untouched.
+
+**What the reader makes of the ten cards today.** Each ally's ability
+text was run through the hand-vampire reader, after its stats sentence
+and requirement were removed:
+
+| Card | Deck | Refused clauses after Tool A |
+| --- | --- | --- |
+| Mylan Horseed | Parliament of Shadows | None |
+| Jake Washington | Parliament of Shadows | None |
+| Marijava Thuggee | Nosferatu antitribu | None (its "as a vampire" sentence is point 4) |
+| Reanimated Corpse | Samedi | Its "X pathos counters" (corrected at build, §14.10) |
+| Black Spiral Buddy | Gangrel antitribu | None |
+| Neighborhood Watch Commander | Third Edition Tzimisce | None |
+| Courier | Nosferatu antitribu | Its look at a library, and the trigger before it (§14.5) |
+| Nocturn | Kiasyd | Point 4's variant, and "recruit" (§12.5, path 3) |
+| Rock Cat | Gargoyles | Its "enter combat" action, and point 4's variant |
+| Shambling Hordes | Giovanni | Its life differs by version, and its "enter combat" action |
+
+### 14.3 Tool B: the action continues as if unblocked
+
+**The card:** Shadow Body. "[OBT] As above, and if this vampire was
+blocked while performing a non-bleed non-political action, the action
+continues as if unblocked."
+
+The engine already has this result. A block attempt carries
+`asIfUnblocked`, and `continueActionUnblocked` (`engine.ts`) runs the
+rest of the action. Built cards use both (Lesser Boon, and the Obfuscate
+card in `cards.ts` that "burns 1 blood to continue the action as if
+unblocked").
+
+**The design:** a new combat tool, `hand:unblocked`, offered only:
+
+- in the window of a hand combat card whose text says "the action
+  continues as if unblocked",
+- when the combat is the result of a block of an action by this card's
+  minion,
+- and when the action meets the text's condition. The reader turns
+  "non-bleed non-political" into a check on the action's kind, and
+  refuses any condition it can't read.
+
+The tool sets the flag through the engine's path, so the combat ends
+and the action goes on as it does for a built card. **Check at build**
+which of the two engine paths fits a combat that is already underway.
+
+### 14.4 Tool C: a clause after combat ends
+
+**The card:** Oubliette. "[OBT] As above, and the opposing minion burns
+1 blood or life after combat ends (even at long range)."
+
+**The design:** when a combat ends and a hand-played combat card in it
+printed a clause "after combat ends", the card's player gets a window
+right then, before the action continues. The window names the card,
+quotes the clause and offers the blood and life tools on the opposing
+minion. It's latched once for each card. "Even at long range" tells the
+reader that range doesn't gate the clause.
+
+**Hidden information:** the window opens only after the card has been
+played, which the table has already seen, so it shows nothing new.
+
+**Check at build:** the point where combat ends (`settleCombat`), and
+that a minion who left play in the combat leaves nothing to burn.
+
+### 14.5 Tool D: the Nosferatu antitribu cards
+
+These two cards are what's left of Black Hand / Nosferatu antitribu
+once Tool A is built.
+
+**Shakar.** "Put this card on a Black Hand vampire. This Black Hand
+vampire can enter combat with any younger non-Black Hand vampire as a Ⓓ
+action. A vampire can have only one Shakar."
+
+1. **Placement with a qualifier.** `PUT_ON` reads only "a [ready]
+   vampire [you control]". It's widened to the qualifiers the engine
+   already checks: sect, Black Hand, clan, title, and capacity. A
+   qualifier about time ("who entered your ready region during your
+   last influence phase", Legendary Vampire) stays refused. This also
+   clears the first refusal on Galaric's Legacy, Blooding by the Code,
+   Houngan, Talons of the Dead, Vicissitude Poisoning and others. Each
+   has other clauses, so those decks don't become dealable.
+2. **The granted rush.** It compiles to the engine's built `rush`, with
+   `rushTargetFilter` for "younger" and "non-Black Hand", so the target
+   is checked again at resolution, as for a built rush. The reader's
+   "a card that starts a combat is played by hand only as a plain rush"
+   stays for every rush whose target it can't turn into that filter.
+3. **"A vampire can have only one Shakar"** uses the same check as the
+   built cards that print it.
+
+**Courier.** "When a minion you control successfully bleeds, you may
+look at the top card of the library of the Methuselah being bled, and
+you may lock the Courier to discard that card."
+
+1. **The trigger.** After a successful bleed by a minion of the
+   Courier's controller, that player gets a window naming the Courier.
+   It opens in their own turn, so it reveals nothing.
+2. **The look.** Tool 2 (§13.3) is read in the library-card reader only.
+   It's added to the reader for a hand minion's text, with the same
+   `looklib` tool and `CardsRevealed` event.
+3. **The discard.** A new move pair moves the top card of the bled
+   Methuselah's library to their ash heap. It's offered only after the
+   look, and only if the Courier is ready, which the lock tool then
+   locks.
+
+"Gets -1 intercept when attempting to block a vampire" is a penalty on
+the Courier itself, applied by hand as for a hand vampire's.
+
+### 14.6 What it unblocks
+
+| Deck | Dealable after |
+| --- | --- |
+| Sabbat Preconstructed / Parliament of Shadows | Tools A, B and C |
+| Black Hand / Nosferatu antitribu | Tools A and D |
+
+Tool A also clears the ally reason in seven more decks, and Tool D's
+qualified placement clears the first reason on several masters. None of
+those decks becomes dealable from this section alone.
+
+Parliament of Shadows is in card-wave Bundle G, and Nosferatu
+antitribu is one of the clans "no other unfinished deck uses"
+(`docs/precon-bundles-plan.md`). No wave for either is scheduled. Unlike §13.5's wave cards, these
+tools aren't tied to a few cards: allies cover ten cards in nine decks.
+
+### 14.7 Build order
+
+Each step is one version, with all four gates.
+
+1. **Tool A, allies.** Mylan Horseed and Jake Washington first, then
+   the rest of the ten that the reader accepts.
+2. **Tool B, "as if unblocked".**
+3. **Tool C, after combat ends.** Parliament of Shadows is dealable
+   here.
+4. **Tool D, Shakar:** qualified placement, then the granted rush.
+5. **Tool D, Courier.** Nosferatu antitribu is dealable here.
+6. **The vampire-reader audit** (§14.11, added December 19, 2026). Each
+   clause the vampire reader admits that `PERMANENT_REFUSED` or
+   `ALLY_REFUSED` would refuse is either refused for vampires too, or
+   shown to be carried out by an existing tool, with a test either way.
+
+### 14.8 Tests
+
+- **Allies:** a hand ally enters play with its printed life, strength
+  and bleed, through the recruit action, and is refused when its
+  requirement fails. It takes damage and burns at 0 life as a built
+  ally does. Its "as a vampire" Discipline lets it play exactly those
+  cards and no others. Rock Cat and Shambling Hordes keep their reasons,
+  and so does Nocturn unless the field carries its variant.
+- **As if unblocked:** offered only for a blocked non-bleed,
+  non-political action by the card's minion, and never for a bleed, a
+  political action, or the blocking minion. The action then succeeds as
+  unblocked.
+- **After combat:** the window opens once, after combat ends, for the
+  card's player only. It's not offered when the card wasn't played, and
+  the burn is offered at long range.
+- **Shakar:** goes only on a Black Hand vampire. The rush is offered
+  only against a younger non-Black Hand vampire, and fizzles if the
+  target stops qualifying. A second Shakar can't go on the same vampire.
+- **Courier:** the look is offered only after a successful bleed by a
+  minion of its controller, and the discard only after the look with
+  the Courier ready. Only the Courier's player sees the card.
+- **Decks:** Parliament of Shadows and Nosferatu antitribu are dealable
+  after their last step, and are not dealable one step before. Assert
+  the blocking card by name, not the count.
+
+### 14.9 Owner questions
+
+The owner took every recommendation on December 19, 2026.
+
+1. **Answered: yes.** Hand play deals allies, with their stats and
+   recruiting enforced by the engine and their abilities applied by hand
+   (§14.2). This reopens §10, question 2, at the owner's request.
+2. **Answered: yes.** Rock Cat's "as a 3-capacity vampire" and Nocturn's
+   "non-ally cards" stay refused unless the built field carries them.
+3. **Answered: yes.** Oubliette's window opens right after combat ends,
+   before the action continues.
+4. **Answered: all five steps.**
+
+### 14.10 Built: Tool A, allies (0.13.47)
+
+- **The reader.** `HAND_TYPES` takes "Ally", read by `readPermanent` as
+  a retainer is, plus its "S strength, B bleed." (`HandCardDef.ally`).
+  The kind words become `kinds`, which ride as the entry's tags. The
+  exact sentence "<It> can play cards requiring basic <Discipline>
+  [<code>] as a vampire." becomes `ally.playsAsVampire`. Every other
+  shape of it stays in the text, where the scan refuses it.
+- **Its text goes through the hand-vampire reader** (`readAllyAbility`),
+  as §14.2 says, not the retainer scan. The retainer scan refused Mylan
+  Horseed's "strike: dodge" and Marijava Thuggee's damage, which a hand
+  vampire may print. The text is prefixed with a sect so that "strike:"
+  isn't read as a sect clause. If the vampire reader turns a clause into
+  a rule only a vampire's handler carries, the ally is refused by that
+  field's name, so nothing is dropped.
+- **The compiler.** `cardTypeOf` gives "ally", and `handSpecFor` fills
+  `CardSpec.ally`, so the built `compileAlly` recruits it and
+  `allyEntryFor` gives its stats. The ally's own text is used by hand
+  from the ally (`selfOf` in `registryFor`), and the ally takes its
+  printed action, never on the turn it was recruited (p. 22).
+- **Jake Washington.** `readMaster` reads "Put this card in play; it
+  becomes a unique mortal ally with N life, S strength and B bleed". The
+  built master path gained one branch: a master with `spec.ally` enters
+  play through `putAllyFromCardInPlay`, as Blood Brother Ambush does, so
+  p. 22's bar doesn't apply. `compileMasterCard` now answers `allyEntry`
+  for such a master. No built master prints `ally`, so no built card
+  changes.
+- **Corrected at build:** Reanimated Corpse is refused for its "X pathos
+  counters", and Shambling Hordes because its life differs by version.
+  §14.2's table said otherwise.
+- **Found at build: the vampire reader is too loose for a card in
+  play.** On its own, it admitted 28 of the 69 unbuilt allies, among
+  them immunities (Ponticulus, Werewolf Pack), flight (Impundulu),
+  removal from the game (Hexaped), "Burn Abyssal Hunter if …", "set the
+  range" (Giulia) and a restriction on other players' cards (Draeven
+  Softfoot). An ally is a card in play, so `readAllyAbility` also
+  applies the retainer scan's `PERMANENT_REFUSED`, a self-burn at a set
+  moment or on a condition, and a short `ALLY_REFUSED` list for the
+  words those miss. That leaves 12 allies admitted. **Not fixed here:**
+  a hand VAMPIRE that prints one of these clauses is still admitted by
+  the vampire reader. That's a separate question (§14.11).
+- **The result.** No deck is blocked by "Ally cards can't be played by
+  hand yet" any more. Mylan Horseed, Jake Washington, Marijava Thuggee,
+  Black Spiral Buddy and Neighborhood Watch Commander are dealt.
+  Parliament of Shadows now waits on Oubliette and Shadow Body (steps 2
+  and 3), and Nosferatu antitribu on Shakar and Courier (steps 4 and 5).
+- **Tests:** `tests/cards/hand-play-allies.test.ts` covers the reader,
+  each refusal by its reason, the compiled stats and "as a vampire"
+  Disciplines, recruiting through the built action, the hand window, the
+  p. 22 bar on the action, Marijava's requirement, and Jake entering
+  play.
+
+### 14.11 Open question: the same clauses on a hand vampire
+
+Building Tool A showed that the vampire reader (§7) admits clauses that
+the readers for cards in play refuse. Run over every unbuilt vampire
+hand play deals, on December 19, 2026:
+
+| Clause | Vampires admitted | For example |
+| --- | ---: | --- |
+| "instead" (a replacement) | 9 | Anson (G1), Azrael (G6), Byzar (G6) |
+| "remove … from the game" | 9 | Anarch Convert, Ezmerelda (G2), Grotesque (G6) |
+| An immunity | 2 | Carolina Vález (G5), Mictlantecuhtli (G5) |
+| "set the range" | 1 | Cailean (G2) |
+| Flight | 24 | Alabástrom (G6), Cedric (G4), Chalcedony (G6) |
+
+Some of these may be fine. Flight on a Gargoyle may be the engine's own
+Discipline rule, and §7 applies a vampire's lasting ability by hand on
+purpose. Others may be ones no tool can carry out, which would make them
+partial cards. **Question for the owner:** should the vampire reader be
+audited against `PERMANENT_REFUSED` and `ALLY_REFUSED`, case by case,
+with each clause either refused or shown to be carried out by an
+existing tool? **Answered: yes** (owner, December 19, 2026). It's step 6
+of §14.7.

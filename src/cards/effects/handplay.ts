@@ -101,6 +101,8 @@ function cardTypeOf(def: HandCardDef): CardSpec["cardType"] {
     // action (pp. 20–22), through the built compilers.
     if (t.has("Equipment")) return "equipment";
     if (t.has("Retainer")) return "retainer";
+    // §14.2 (0.13.47): the built recruit-ally action, `compileAlly`.
+    if (t.has("Ally") && def.ally) return "ally";
     // Step 6 (0.12.57): a discard phase action into its player's region,
     // once a game, through the built `compileEventCard`.
     if (t.has("Event")) return "event";
@@ -449,7 +451,7 @@ export function handSpecFor(def: HandCardDef): CardSpec {
   // A master that stays in play (0.12.56) is one too: the built master
   // path puts it in its controller's region or on the vampire chosen.
   const stays = cardType === "master" || cardType === "event" ? def.staysInPlay : undefined;
-  const permanent = cardType === "equipment" || cardType === "retainer" || stays !== undefined;
+  const permanent = cardType === "equipment" || cardType === "retainer" || cardType === "ally" || stays !== undefined;
   // A political action that stays in play (0.12.61): its referendum's one
   // effect is where the card goes; the rest is used by hand from play.
   const polStays = cardType === "politicalAction" ? def.staysInPlay : undefined;
@@ -466,6 +468,12 @@ export function handSpecFor(def: HandCardDef): CardSpec {
     const discs = m.disciplines.join("+") || "any";
     if (polStays) {
       modes.push({ level: m.level, discipline: disciplineOf(m.disciplines), effects: [politicalPlacement(polStays)] });
+      continue;
+    }
+    // §14.2: a master that becomes an ally does nothing else as it
+    // resolves; the built master path puts it in play as an ally.
+    if (cardType === "master" && def.ally) {
+      modes.push({ level: m.level, discipline: disciplineOf(m.disciplines), effects: [] });
       continue;
     }
     if (permanent) {
@@ -596,6 +604,25 @@ export function handSpecFor(def: HandCardDef): CardSpec {
     bloodCost: cardType === "master" ? 0 : def.bloodCost,
     ...(def.poolCost > 0 ? { poolCost: def.poolCost } : {}),
     ...(cardType === "master" && TRIFLE.test(def.text) ? { trifle: true } : {}),
+    // §14.2: an ally's printed stats, which the built `allyEntry` reads
+    // (p. 22), and its "as a vampire" Disciplines at basic.
+    // A master that becomes one (Jake Washington) has no `permanent`
+    // block, so its kind rides as the built sub-type where there is one.
+    ...((cardType === "ally" || cardType === "master") && def.ally
+      ? {
+          ally: {
+            life: def.life ?? 1,
+            strength: def.ally.strength,
+            bleed: def.ally.bleed,
+            ...(cardType === "master" && def.kinds?.[0] && ALLY_SUBTYPES.has(def.kinds[0])
+              ? { subtype: def.kinds[0] as AllySubtype }
+              : {}),
+            ...(def.ally.playsAsVampire
+              ? { playsAsVampire: Object.fromEntries(def.ally.playsAsVampire.map((d) => [d, "basic" as const])) }
+              : {}),
+          },
+        }
+      : {}),
     // The terms are the player's, so the bots' vote scorer reads the
     // referendum as one it cannot price (ai-vote-scoring-design.md §5.1).
     ...(cardType === "politicalAction" ? { referendumEffect: "other" as const } : {}),
@@ -613,7 +640,9 @@ export function handSpecFor(def: HandCardDef): CardSpec {
     // Step 6: "Unique" (p. 17), and what the entry is in play. A weapon
     // carries the tags a built weapon's entry does, so every rule that asks
     // "is this a weapon / a gun / melee" sees it.
-    ...((permanent || cardType === "action" || polStays) && def.unique ? { unique: true } : {}),
+    ...((permanent || cardType === "action" || polStays || (cardType === "master" && def.ally)) && def.unique
+      ? { unique: true }
+      : {}),
     ...(polStays ? { permanent: politicalPermanent(polStays) } : {}),
     // "A vampire can have only one <its name>": the built `exclusiveKey`,
     // which the modifier's enumerator reads off the minion's entries, as
@@ -2643,6 +2672,19 @@ function bearerOf(entry: PermanentInPlay, owner: { minion: string | null }, stat
   return { seat: entry.controller ?? m.controller, minion: m };
 }
 
+type AllySubtype = NonNullable<NonNullable<CardSpec["ally"]>["subtype"]>;
+/** The built ally sub-types (`CardSpec.ally.subtype`). */
+const ALLY_SUBTYPES: ReadonlySet<string> = new Set<AllySubtype>(["wraith", "zombie", "ghoul", "mortal", "mage", "demon"]);
+
+/** An ally (§14.2): its card is its own self-attached entry, so the
+ *  holder is the ally, answering to its controller. */
+function selfOf(entry: PermanentInPlay, owner: { minion: string | null }, state: GameState): Holder | null {
+  if (owner.minion === null) return null;
+  const m = findMinion(state, owner.minion);
+  if (!m || m.id !== entry.card.id) return null;
+  return { seat: m.controller, minion: m };
+}
+
 /** A master that stays in its controller's region (0.12.56): used by that
  *  Methuselah, with no minion holding it. */
 function regionOf(entry: PermanentInPlay, owner: { seat: SeatId; minion: string | null }): Holder | null {
@@ -2738,6 +2780,11 @@ export function registryFor(state: GameState, base: HandlerRegistry): HandlerReg
     // weapon, its strike, from the minion carrying it.
     if (def.types.length === 1 && (def.types[0] === "Equipment" || def.types[0] === "Retainer")) {
       addHandUse(h, def.name, def.ability !== undefined, def.action, bearerOf, def.weapon !== undefined, false, def);
+    }
+    // §14.2: an ally's own text rides on it as a self-attached entry, so
+    // the ally itself uses it, and takes the action it prints.
+    if (def.types.length === 1 && (def.types[0] === "Ally" || def.types[0] === "Master") && def.ally) {
+      addHandUse(h, def.name, def.ability !== undefined, def.action, selfOf, false, false, def);
     }
     // A master that stays in play (0.12.56), or an event (0.12.57, always
     // in the region): from its controller's region,
