@@ -148,7 +148,8 @@ fresh session sees fewer, something regressed.
    (0.13.33, §6; Brujah 2–4 open), D2 (0.13.34, §7), D3 (0.13.35, §8),
    D4 (0.13.36, §9), D5 (0.13.37, §10) and D6 (0.13.38, §11) are built,
    and Anathema's §9.2 reading is confirmed. D7–D8 wait for Bundle C
-   wave 138. Then Bundle E, on the owner's say-so.
+   wave 138. §12, the equipment-moving design D7 needs, waits on owner
+   review. Then Bundle E, on the owner's say-so.
 3. **PHASE 9 — PUBLISH.** Groundwork done (`docs/pages-design.md`).
    Deploying is the owner's act.
 4. **AI.** The 2026-09-18 set is resolved (items 0–9 built, playstyles

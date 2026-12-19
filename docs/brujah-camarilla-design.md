@@ -721,3 +721,60 @@ None of the three has a ruling in `src/cards/rulings.json`.
 
 Cairo and Rampage are in the fuzz library, and Menele is in the fuzz crypt
 decks (`w62`).
+
+## 12. Before D7: moving equipment (design, waits on owner review)
+
+D7's Flak Jacket, Bundi and Wooden Stake are all equipment, so the two
+§10.3 gaps are closed first. This is kernel code, so it waits for review.
+
+### 12.1 What the rulebook says (p. 20, "Equip")
+
+- Any ready minion can equip. The cost is none when equipping from
+  another minion you control.
+- The action is undirected, with +1 stealth by default.
+- "More than one equipment card can be taken from a minion in a single
+  action, but the equipment you wish to take must be announced as the
+  action is announced."
+- "If the action is unsuccessful, the equipment remains where it is."
+- Unlike a bleed, equip has no once-each-turn limit.
+
+### 12.2 The built-in action
+
+- **Option id:** `equip:<actor>:<source>:<card1,card2,…>`, one option for
+  each non-empty set of cards the actor may take from one source. The
+  set is fixed at announcement, as the rulebook requires. A minion
+  usually carries one to three items, so this is at most seven options
+  for each source.
+- **What can be taken:** a card tagged `equipment` that
+  `equipmentMovable` allows. Living Manse and Sacré-Cœur Cathedral
+  aren't tagged `equipment` ("does not count as equipment while in
+  play"), so they're never offered.
+- **"Only one":** a set isn't offered if it would give the actor two
+  cards with one `exclusiveKey`, counting what the actor already has.
+- **Resolution:** each card is found again. A card that has left the
+  source, or would now break an `exclusiveKey`, stays where it is. Each
+  card that moves emits `EquipmentMoved`, which has a reducer already.
+- **Herbert Westin:** the action declares `cardTypes: ["equipment"]`, so
+  his draw follows it through `actionCardTypes`, as §10.3 expected.
+- **AI:** the bot is offered the action as it is offered any other. No
+  policy change.
+
+### 12.3 Cathedral
+
+Communal Haven: Cathedral's `carryGear` uses the same two checks:
+the card is tagged `equipment` and `equipmentMovable` allows it, and the
+receiving vampire doesn't already have that card's `exclusiveKey`.
+
+### 12.4 Open questions
+
+1. **The source minion.** The rulebook says only "one of your other
+   minions". Nod's `rearrangeItems` skips minions that aren't ready, but
+   that's Nod's own text. The recommended reading: any other minion you
+   control, a vampire in torpor included.
+2. **Choosing several cards.** The recommended reading is one option for
+   each set (§12.2). The alternative is a picker that comes before the
+   action is announced.
+3. **Requirements on the receiver.** A clan or Discipline requirement is
+   checked when a card is PLAYED (p. 10), and moving equipment doesn't
+   play it. The recommended reading: the only checks are "only one" and
+   being equipment.
