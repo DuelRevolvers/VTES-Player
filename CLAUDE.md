@@ -106,7 +106,7 @@ asserted by `tests/cards/no-partial-cards.test.ts`.
 - **Any new `vtes-` localStorage key** must use that prefix; the backup
   takes keys by prefix (`tests/ui/backup.test.ts`).
 
-**Green baseline: 461 test files, 6273 tests** (0.13.38), with
+**Green baseline: 461 test files, 6274 tests** (0.13.39), with
 `npm run typecheck`, `vite build` and `npm run simulate` all clean. If a
 fresh session sees fewer, something regressed.
 

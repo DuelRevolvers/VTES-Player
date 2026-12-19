@@ -1921,8 +1921,10 @@ export interface PermanentInPlay {
    *  limit is per minion, per granted action, per copy, so one seat-level
    *  card granting an action to several minions is spent once per minion
    *  (docs/granted-actions-design.md §4.3). Recorded at announcement;
-   *  reset for every entry each turn. */
-  grantedActionUses?: Array<{ minion: MinionId; key: string }>;
+   *  reset for every entry each turn. `grant` is the grant's index on a
+   *  card with several (`cryptGrantedAction`), so each one is spent on
+   *  its own (docs/brujah-camarilla-design.md §11.3). */
+  grantedActionUses?: Array<{ minion: MinionId; key: string; grant?: string }>;
   /** Cards moved OUT OF PLAY onto this card — neither hand, nor library,
    *  nor in play (Black Market Cache, Shilmulo Tarot, Fleshforge
    *  Chamber). The rulebook's own precedent for such a zone is a

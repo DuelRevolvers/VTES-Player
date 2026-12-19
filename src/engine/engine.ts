@@ -7703,7 +7703,12 @@ export class VtesEngine implements EngineOps {
     // entry-granted actions, only for cards).
     this.emit({ type: "MinionLocked", minion: m.id });
     const key = args.effect?.key ?? "enterCombat";
-    (entry.grantedActionUses ??= []).push({ minion: m.id, key });
+    const grant = args.effect?.params?.["grant"];
+    (entry.grantedActionUses ??= []).push({
+      minion: m.id,
+      key,
+      ...(grant !== undefined ? { grant } : {}),
+    });
 
     // Directedness derives from what the action targets — the controller
     // of the target minion, or of the target card in play; an action with

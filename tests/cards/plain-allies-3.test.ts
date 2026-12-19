@@ -124,6 +124,29 @@ describe("Gregory Winter (100855) — the first card with TWO granted actions", 
     expect(find(state, "W")!.blood).toBe(3); // untouched by the other grant
   });
 
+  it("each grant is once each turn, even if it unlocks, and spends only itself (p. 20)", () => {
+    const { state, engine } = game();
+    // A second torpid target, so grant 1 still has one after T is burned.
+    state.seats[1]!.minions.push(
+      makeMinion("T2", "Bob", { inTorpor: true, blood: 1, capacity: 3 }),
+    );
+    expect(ids(engine).some((o) => o.endsWith("torpor:T2"))).toBe(true);
+    runTrace(engine, [
+      ["Alice", ids(engine).find((o) => o.endsWith("blood:W"))!],
+    ]);
+    settle(engine, state);
+    find(state, "gw")!.locked = false;
+    const acts = ids(engine).filter((o) => o.startsWith("act:Gregory Winter:gw"));
+    // NEGATIVE SPACE: grant 0 is spent, though the ally unlocked.
+    expect(acts.some((o) => o.endsWith("blood:W"))).toBe(false);
+    // POSITIVE CONTROL: grant 1 is a different action, still offered.
+    expect(acts.some((o) => o.endsWith("torpor:T"))).toBe(true);
+    runTrace(engine, [["Alice", acts.find((o) => o.endsWith("torpor:T"))!]]);
+    settle(engine, state);
+    find(state, "gw")!.locked = false;
+    expect(ids(engine).some((o) => o.startsWith("act:Gregory Winter:gw"))).toBe(false);
+  });
+
   it("burns 1 life during its controller's unlock phase", () => {
     const { state, engine } = game();
     const tf = state.frames[0]!;

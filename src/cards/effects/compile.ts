@@ -17089,19 +17089,25 @@ function addCryptAbilities(
       if (ctx.seat !== controller) return out;
       // "ANY MINION YOU CONTROL may …" (Cairo): a seat card's grant, offered
       // to each of its controller's minions; otherwise the card's own.
+      // "…cannot perform each action via the same copy of a card in play
+      // more than once each turn, even if they unlock" (p. 20): per
+      // minion, per copy, per GRANT, so one of a card's grants never
+      // spends another's (brujah-camarilla-design.md §11.3).
+      const spent = (m: MinionState): boolean =>
+        (entry.grantedActionUses ?? []).some(
+          (u) =>
+            u.minion === m.id &&
+            u.key === "cryptGrantedAction" &&
+            (u.grant ?? "0") === String(gaIndex),
+        );
       let actors: MinionState[];
       if (ga.actors === "controller") {
-        actors = getSeat(ctx.state, controller).minions.filter(
-          (m) =>
-            // Once each turn per minion, even if it unlocks (p. 20).
-            !(entry.grantedActionUses ?? []).some(
-              (u) => u.minion === m.id && u.key === "cryptGrantedAction",
-            ),
-        );
+        actors = getSeat(ctx.state, controller).minions;
       } else {
         const own = owner.minion === null ? null : findMinion(ctx.state, owner.minion);
         actors = own ? [own] : [];
       }
+      actors = actors.filter((m) => !spent(m));
       // …and the same for a POOL price (Felix), read off the controller.
       if (ga.poolCost !== undefined && getSeat(ctx.state, controller).pool < ga.poolCost) {
         return out;

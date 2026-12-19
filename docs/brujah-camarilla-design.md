@@ -687,11 +687,13 @@ None of the three has a ruling in `src/cards/rulings.json`.
 - **A test fixture, not the engine:** two copies of a unique location
   (Threestar Cab Company) on two seats are contested, and Arson isn't
   offered against them. The test uses a second, different location.
-- **Not fixed, recorded here:** a minion's OWN granted action
-  (`grantedAction` without `actors`) has no once-each-turn check. A
-  vampire that unlocks could use the same granted action again, against
-  p. 20. The uses all share one key, `cryptGrantedAction`, so a per-grant
-  check needs the grant index on the recorded use first.
+- **Fixed in 0.13.39:** a minion's OWN granted action (`grantedAction`
+  without `actors`) had no once-each-turn check, so a minion that
+  unlocked could use it again, against p. 20. `announceEntryAction` now
+  records the grant's index (`grant`) on each use, and one check,
+  `spent`, filters the actors of both kinds of grant by minion, copy and
+  grant. A card's other grants stay offered. The test is the Gregory
+  Winter block in `tests/cards/plain-allies-3.test.ts`.
 
 ### 11.4 Tests
 
