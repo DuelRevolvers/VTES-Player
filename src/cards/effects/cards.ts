@@ -3079,15 +3079,16 @@ export const cardSpecs: CardSpec[] = [
     //  locations are burned. Any Methuselah can keep any locations he or
     //  she controls by repaying their pool cost."
     //
-    //  "Non-Camarilla" is spelled as the other three sects because `Sect`
-    //  is a closed union and every vampire in the pool has one. A
-    //  SECTLESS vampire is therefore excluded, which is the same
-    //  print-faithful call the crypt widening made (§4a).
+    //  "Non-Camarilla" is `requiresNotSect`, so every other sect meets it,
+    //  Laibon included. Spelling it as a list of the other sects left
+    //  Laibon out once that sect joined `Sect`, and made the card count as
+    //  "requiring an Anarch" for the ash exchange.
+    //  docs/hand-play-design.md §13.12
     krcgId: 101022,
     name: "Jericho Founding",
     cardType: "politicalAction",
     bloodCost: 0,
-    requiresSect: ["anarch", "sabbat", "independent"],
+    requiresNotSect: ["camarilla"],
     usable: [],
     modes: [
       {
@@ -4591,7 +4592,8 @@ export const cardSpecs: CardSpec[] = [
     bloodCost: 0,
     poolCost: 1,
     unique: true,
-    requiresSect: ["sabbat", "anarch", "independent"],
+    // "Non-Camarilla": every other sect, Laibon included (§13.12).
+    requiresNotSect: ["camarilla"],
     permanent: {
       where: "bearer",
       statics: { burnIfEmployerBlocked: true },

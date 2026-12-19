@@ -4052,8 +4052,8 @@ written, with questions 17 to 19 as recommended.**
 None of the 31 half-built precons can be dealt today (§11). This section
 designs the tools that bring the closest ones within reach. The owner
 took every recommendation in §13.9 on December 18, 2026. Tool 2 is
-built (0.13.43, §13.10), and so is Tool 1 (0.13.44, §13.11). Go Anarch
-waits on question 4.
+built (0.13.43, §13.10), as are Tool 1 (0.13.44, §13.11) and Go Anarch
+(0.13.45, §13.12), so §13 is complete and Anarch Barons is dealable.
 
 ### 13.1 What the first count missed
 
@@ -4202,6 +4202,10 @@ acting vampire; they become Anarch and unlock."
 Anarch Barons becomes dealable only with Tool 2 and both parts of Go
 Anarch.
 
+> **Corrected at build (§13.12):** the override wasn't needed. The
+> engine's `MinionSectChanged` already changes the actual sect, and every
+> sect check reads the field it writes.
+
 ### 13.5 Left out: moving a card from one minion to another
 
 In the 31 decks, only Wooden Stake and Rave are blocked by "no tool
@@ -4260,9 +4264,9 @@ The owner took every recommendation on December 18, 2026.
    player applies the effect for it.
 3. **Answered: yes.** "May burn the Edge to burn his or her target
    counter" is offered only in that Methuselah's own-phase window.
-4. **Not answered.** This question had no recommendation, so nothing
-   was decided. Go Anarch stays refused, the sect-change deviation
-   stands, and Anarch Barons stays not dealable until the owner rules.
+4. **Answered: build it** (December 19, 2026). Built in 0.13.45
+   (§13.12), with the engine's existing sect change rather than a new
+   override.
 5. **Answered: yes.** Wooden Stake and Rave are left to the card waves,
    with no hand tool.
 
@@ -4345,3 +4349,53 @@ The owner took every recommendation on December 18, 2026.
   `hand-play-masters.test.ts` pinned Deploy the Hand and Sabbat Threat as
   refused. They now pin the same clause in the master phase, which no
   window reaches, and assert that Sabbat Threat is read.
+
+### 13.12 Built: Go Anarch (0.13.45)
+
+The owner answered question 4 "build it" on December 19, 2026.
+
+- **What §13.4 got wrong about the tree:** the engine already had a real
+  sect change. `MinionSectChanged` writes `MinionState.sect`, and every
+  sect check reads that field, so no override field or helper was
+  needed. Trophy: Chosen makes the change today. Go Anarch's ruling
+  says it "is a change of the actual sect" [LSJ 20100811], which is
+  what the event does.
+- **The requirement:** two new bars, read from "non-titled" and
+  "non-*sect*". `HandCardDef.requiresUntitled` and `requiresNotSects`
+  compile to the new `CardSpec.requiresUntitled` and `requiresNotSect`,
+  asked in `requirementRefusal` (codes `title` and `sect`). A minion
+  with no sect meets "non-Anarch". A bar inside an "or" is refused
+  ("a Laibon or non-titled vampire", Mozambique Allure), and so is
+  either bar on a master.
+- **The rider:** "they become Anarch and unlock. If this vampire changes
+  sects, burn this card", in exactly that shape, is taken out of the
+  text by `SECT_CHANGE_RIDER` and becomes `staysInPlay.becomesSect`. It
+  compiles to the built `attachSelf` with `becomesSect`, `unlockActor`
+  and the `burnOnSectChange` static. Any other sect change keeps "sect
+  changes are out of scope".
+- **The order:** the engine emits `MinionSectChanged` before the card
+  lands, so the card's own change doesn't burn it. `emit` burns every
+  card with `burnOnSectChange` on a minion after any later sect change,
+  such as Trophy: Chosen's "becomes Sabbat".
+- **Admitted by hand:** Go Anarch and Liberty Club Intrigue ("Requires a
+  ready titled non-Anarch vampire"). **Anarchs / Anarch Barons is now
+  dealable**, the first real legacy precon an Any card table can deal
+  since wave 137.
+- **Tests:** `tests/cards/hand-play-go-anarch.test.ts`. The fuzz deals a
+  Go Anarch shape. `tests/ui/handprecons.test.ts` now uses the real
+  Anarch Barons as its positive control.
+- **Two older tests updated:** `handplay-setup.test.ts` pinned Liberty
+  Club Intrigue as refused for "non-Anarch". It now pins it as admitted,
+  and pins Public Enemy's "non-Red List" as still refused.
+  `hand-play-modifier-placing.test.ts` now pins The Red Question to its
+  "considered Anarch" sect clause.
+- **Defect found and fixed (owner, December 19, 2026):** the built
+  Jericho Founding and Malajit Chandramouli spelled "non-Camarilla" as
+  `requiresSect` with Anarch, Sabbat and Independent. Laibon joined
+  `Sect` later (0.12.47), so a Laibon vampire was wrongly barred from
+  both. The list also made both cards count as "requiring an Anarch"
+  for Garibaldi-Meucci Museum's ash exchange, which they don't. Both
+  specs now use `requiresNotSect: ["camarilla"]`. The sect tests in
+  `legacy-political-sweeps.test.ts` and `retainer-prices.test.ts`
+  offer each card to a Laibon and an Anarch vampire, and refuse it to a
+  Camarilla one.

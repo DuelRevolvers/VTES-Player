@@ -156,6 +156,13 @@ const HAND_DEFS: HandCardDef[] = [
   }),
   // 0.12.59: action cards that put themselves in play on success, one on
   // the actor and one in the region with counters beside a one-shot line.
+  // §13.12 (0.13.45): Go Anarch's shape, the two bars and the sect change.
+  def("Fuzz Go Anarch", ["Action"], [{ stealth: 1 }], {
+    requiresVampire: true,
+    requiresUntitled: true,
+    requiresNotSects: ["Anarch"],
+    staysInPlay: { tags: [], onActor: true, becomesSect: "anarch" },
+  }),
   def("Fuzz Self Attach", ["Action"], [{ stealth: 1 }], {
     ability: "This vampire may burn this card to get +1 stealth.",
     staysInPlay: { tags: [], onActor: true },
@@ -235,6 +242,7 @@ const KIND: Record<string, string> = {
   "Fuzz Location": "permanent",
   "Fuzz Archetype": "permanent",
   "Fuzz Event": "permanent",
+  "Fuzz Go Anarch": "permanent",
   "Fuzz Self Attach": "permanent",
   "Fuzz Self Region": "permanent",
   "Fuzz Crusade": "permanent",
@@ -756,6 +764,8 @@ describe("random-playout fuzzing of an Any card table (seeded)", () => {
       "Fuzz Placed Modifier",
       "Fuzz Placed Reaction",
       "Fuzz Placed Combat",
+      // §13.12: and the vampire it went on became Anarch.
+      "Fuzz Go Anarch",
     ]) {
       expect(cov.played.has(n), n).toBe(true);
     }

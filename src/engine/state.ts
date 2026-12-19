@@ -1601,6 +1601,10 @@ export interface PermanentStatics {
    *  [LSJ 20021117]. Marked in `emit`, paid by the `settle` sweep
    *  `burnEmptiedInCombat`. docs/brujah-camarilla-design.md §9 */
   burnWhenEmptiedInCombat?: boolean;
+  /** "If this vampire changes sects, burn this card" (Go Anarch). Asked in
+   *  `emit` after every `MinionSectChanged` on the bearer.
+   *  docs/hand-play-design.md §13.12 */
+  burnOnSectChange?: boolean;
   /** "If this vampire successfully diablerizes another vampire, burn this
    *  card at the end of the action" (Trophy: Diablerie). Read off the
    *  action's `diablerists` as the action ends. */
@@ -5882,6 +5886,11 @@ export interface HandCardDef {
    *  titled vampire", any title. */
   requiresTitles: string[];
   requiresTitled: boolean;
+  /** "Requires a non-titled vampire": no title at all (§13.12). */
+  requiresUntitled?: true;
+  /** "Requires a non-Anarch vampire": sects it must NOT be, as the
+   *  catalogue spells them, like `requiresSects` (§13.12). */
+  requiresNotSects?: string[];
   /** "Requires a (ready) vampire": an ally may not play it. Optional, as
    *  are the three below, so a def saved before step 3 still loads
    *  (docs/hand-play-design.md §9, step 3). */
@@ -6003,6 +6012,11 @@ export interface HandCardDef {
     /** "<Who> may call a referendum to burn this card as a +1 stealth
      *  political action": the built `vulnerableTo`. */
     burnable?: { sect?: Sect; titled?: true };
+    /** "Put this card on the acting vampire; they become Anarch and unlock.
+     *  If this vampire changes sects, burn this card" (Go Anarch, §13.12):
+     *  the built `attachSelf` with `becomesSect`, `unlockActor` and the
+     *  `burnOnSectChange` static. The three are printed together. */
+    becomesSect?: Sect;
   };
   text: string;
   /** The card's KRCG scan, for the screen only: a hand card has no

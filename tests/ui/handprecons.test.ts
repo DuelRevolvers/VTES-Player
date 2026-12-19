@@ -17,40 +17,27 @@ const index = indexCatalog(file);
 const all = handPrecons(file);
 const find = (set: string, name: string) => all.find((p) => p.set === set && p.name === name);
 
-// Positive control. Third Edition's Brujah antitribu was the one real deck
-// hand play could carry, and wave 137 made it whole (0.13.14), so no real
-// deck is dealable today. The control is BUILT, not skipped: Anarch Barons
-// with each card hand play refuses swapped for another card of the same
-// deck and kind, which leaves 22 cards for hand play and nothing blocked.
+// Positive control. Anarch Barons is the real deck hand play carries: the
+// library look (§13.3, 0.13.43) plays Kurt Densch's look, and §13.12
+// (0.13.45) plays Go Anarch, the last card that held it back.
 const DEALABLE = { set: "Anarchs", name: "Anarch Barons" };
-const dealableFile: CatalogFile = (() => {
-  const f = structuredClone(file);
-  const real = all.find((p) => p.set === DEALABLE.set && p.name === DEALABLE.name)!;
-  const byName = new Map(f.cards.map((c) => [c.name, c]));
-  const refused = new Set(real.blocked.map((b) => byName.get(b.name)!.id));
-  const deck = f.handPrecons!.find((p) => p.set === DEALABLE.set && p.name === DEALABLE.name)!;
-  const kindOf = (id: number) => f.cards.find((c) => c.id === id)!.kind;
-  for (const e of deck.cards) {
-    if (!refused.has(e.id)) continue;
-    const stand = deck.cards.find((o) => !refused.has(o.id) && kindOf(o.id) === kindOf(e.id))!;
-    stand.copies += e.copies;
-    e.copies = 0;
-  }
-  deck.cards = deck.cards.filter((e) => e.copies > 0);
-  return f;
-})();
-const dealableAll = handPrecons(dealableFile);
-const findDealable = () => dealableAll.find((p) => p.set === DEALABLE.set && p.name === DEALABLE.name);
+const dealableFile: CatalogFile = file;
+const findDealable = () => find(DEALABLE.set, DEALABLE.name);
 // Negative control: 96% built, and Pier 13 is an equipment card that is a
 // location in play, which hand play has no rule for.
 const BLOCKED = { set: "Sabbat War", name: "Brujah antitribu" };
 
 describe("the half-built legacy precons", () => {
-  it("the real Anarch Barons is held back only by the cards the fixture swaps", () => {
+  // §13.12 (0.13.45): Go Anarch was the last card between this deck and
+  // the table, and it's played by hand now.
+  it("the real Anarch Barons is dealable, and Go Anarch is among its hand cards", () => {
     const p = find(DEALABLE.set, DEALABLE.name);
     expect(p).toBeDefined();
-    expect(p!.dealable).toBe(false);
-    expect(p!.blocked.length).toBeGreaterThan(0);
+    expect(p!.dealable).toBe(true);
+    expect(p!.blocked).toEqual([]);
+    const cards = handPreconCards(file, DEALABLE.set, DEALABLE.name)!;
+    expect(cards.some((c) => c.card.name === "Go Anarch")).toBe(true);
+    expect(all.flatMap((d) => d.blocked.map((b) => b.name))).not.toContain("Go Anarch");
   });
 
   // §13.2 (0.13.44): Deploy the Hand is played by hand now, so wave D7's

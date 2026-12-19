@@ -124,6 +124,23 @@ describe("Corpse Minion (100428)", () => {
 });
 
 describe("Malajit Chandramouli (101148)", () => {
+  it("requires a NON-Camarilla vampire to employ him, Laibon included", () => {
+    const offered = (sect: string): boolean => {
+      const state = threeSeatGame();
+      state.seats[0]!.minions[0]!.sect = sect as never;
+      state.seats[0]!.hand.push({ id: "mj", name: "Malajit Chandramouli" });
+      return new VtesEngine(state, testRegistry)
+        .decision()!
+        .options.some((o) => o.id.startsWith("play:Malajit Chandramouli"));
+    };
+    expect(offered("camarilla")).toBe(false);
+    expect(offered("anarch")).toBe(true);
+    expect(offered("sabbat")).toBe(true);
+    expect(offered("independent")).toBe(true);
+    // The old sect list left Laibon out (§13.12).
+    expect(offered("laibon")).toBe(true);
+  });
+
   it("locks for stealth, and is burned when the action is blocked anyway", () => {
     // W is given 2 intercept, so +1 stealth is worth playing and the
     // block still succeeds — which is the only way the burn clause can

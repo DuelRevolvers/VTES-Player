@@ -672,6 +672,9 @@ export type EffectPrimitive =
       kind: "attachSelf";
       bleed?: number;
       strength?: number;
+      /** "…they become Anarch" (Go Anarch, docs/hand-play-design.md
+       *  §13.12): the bearer's sect changes as the card lands. */
+      becomesSect?: Sect;
       /** Conditional statics the attached card grants its bearer
        *  (docs/conditional-statics-design.md). */
       conditional?: ConditionalStatic[];
@@ -5269,6 +5272,13 @@ export interface CardSpec {
   /** "Requires an Anarch" / "…a Sabbat vampire" — the playing vampire's
    *  sect must be one of these. */
   requiresSect?: Sect[];
+  /** "Requires a NON-ANARCH vampire" (Go Anarch) — the playing vampire's
+   *  sect must be none of these; a minion with no sect meets it.
+   *  docs/hand-play-design.md §13.12 */
+  requiresNotSect?: Sect[];
+  /** "Requires a NON-TITLED vampire" (Go Anarch) — no title at all, the
+   *  inverse of `requiresTitled`. docs/hand-play-design.md §13.12 */
+  requiresUntitled?: boolean;
   /** "Requires a Ravnos" etc. — the playing vampire's clan. */
   requiresClan?: string[];
   /** "Only usable by a … minion WITH A GUN" (Suppressing Fire) — the

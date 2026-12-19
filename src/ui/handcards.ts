@@ -166,6 +166,15 @@ const DUAL_OK = ["Action Modifier", "Reaction"];
 /** The catalogue's sects the engine has (`Sect`, lower-cased). */
 const SECT_CODES: ReadonlySet<string> = new Set(["Camarilla", "Anarch", "Sabbat", "Independent", "Laibon"]);
 
+/** "Requires a ready non-titled, non-Anarch vampire" (Go Anarch, §13.12):
+ *  a requirement word that names a sect the vampire must not be. */
+const NOT_SECT: ReadonlyMap<string, string> = new Map([...SECT_CODES].map((s) => [`non-${s.toLowerCase()}`, s]));
+
+/** Go Anarch's placement rider (§13.12), exactly as printed: the built
+ *  sect change, unlock and burn rule. Group 1 is the sect. */
+const SECT_CHANGE_RIDER =
+  /; they become (Camarilla|Anarch|Sabbat|Independent|Laibon) and unlock\. If this vampire changes sects, burn this card\.$/;
+
 /** "Ⓓ Bleed": a mode played as a bleed at the prey (§9.2). */
 const DIRECTED_BLEED = /Ⓓ\s*Bleed\b/;
 
@@ -1977,6 +1986,8 @@ type HandRequirements = Pick<
   | "requiresSects"
   | "requiresTitles"
   | "requiresTitled"
+  | "requiresUntitled"
+  | "requiresNotSects"
   | "requiresVampire"
   | "requiresNonSterile"
   | "requiresCapacity"
@@ -2502,7 +2513,12 @@ function readPlacement(s: string): { place: Placement; rider: string } | null {
  * refused for.
  */
 function readSelfPlacing(card: CatalogCard, reqs: HandRequirements): HandVerdict {
-  const text = card.text;
+  // Go Anarch's rider (§13.12) is built, so it's taken out before the
+  // text is read; the def keeps the printed text.
+  const sectRider = SECT_CHANGE_RIDER.exec(card.text);
+  const text = sectRider ? card.text.replace(sectRider[0], ".") : card.text;
+  // The rider's group is one of the five `Sect` values, capitalised.
+  const becomesSect = sectRider ? (sectRider[1]!.toLowerCase() as Sect) : undefined;
   if (text.includes("Ⓓ")) {
     return { refused: "a directed action that puts itself in play can't be played by hand yet" };
   }
@@ -2575,6 +2591,8 @@ function readSelfPlacing(card: CatalogCard, reqs: HandRequirements): HandVerdict
     if (out.length > 0) kept.push(icons ? `${icons[0].trim()} ${out.join(" ")}` : out.join(" "));
   }
   if (!place) return { refused: "cards that stay in play can't be played by hand yet" };
+  // The rider's "they" is the acting vampire the card goes on.
+  if (becomesSect && !place.onActor) return { refused: "sect changes are out of scope" };
   if (modes.length === 0) {
     if (card.disciplines.length > 0) return { refused: "its Disciplines can't be read from its text" };
     modes.push({ level: "basic", disciplines: [], directed: false, bleed: false });
@@ -2628,9 +2646,10 @@ function readSelfPlacing(card: CatalogCard, reqs: HandRequirements): HandVerdict
         ...(place.onActor ? { onActor: true as const } : {}),
         ...(place.counters !== undefined ? { counters: place.counters } : {}),
         ...(place.locked ? { locked: true as const } : {}),
+        ...(becomesSect ? { becomesSect } : {}),
       },
       ...scanned.extra,
-      text,
+      text: card.text,
       ...(card.image ? { image: card.image } : {}),
     },
   };
@@ -3294,6 +3313,8 @@ function readHandCard(card: CatalogCard): HandVerdict {
   // fails both is refused for its requirement, as before.
   const requiresTitles = new Set<string>();
   let requiresTitled = false;
+  let requiresUntitled = false;
+  const requiresNotSects = new Set<string>();
   let requiresVampire = false;
   let requiresNonSterile = false;
   let requiresCapacity: number | undefined;
@@ -3328,7 +3349,18 @@ function readHandCard(card: CatalogCard): HandVerdict {
       sentence = sentence.replace(re, " ");
     }
     const words = sentence.toLowerCase().replace(/[,.]/g, " ").split(/\s+/).filter((w) => w !== "");
-    const unknown = words.filter((w) => !REQUIREMENT_WORDS.has(w) && !clanWords.has(w));
+    // §13.12: "non-titled" and "non-<sect>" are each a bar every vampire
+    // is asked. Inside an "or" ("a Laibon or non-titled vampire", Mozambique
+    // Allure) either half would do, which the requirement list can't say.
+    const nots = words.filter((w) => w === "non-titled" || NOT_SECT.has(w));
+    if (nots.length > 0 && words.includes("or")) {
+      return { refused: `its requirement can't be checked yet: "${s[0]}"` };
+    }
+    for (const w of nots) {
+      if (w === "non-titled") requiresUntitled = true;
+      else requiresNotSects.add(NOT_SECT.get(w)!);
+    }
+    const unknown = words.filter((w) => !REQUIREMENT_WORDS.has(w) && !clanWords.has(w) && !nots.includes(w));
     if (unknown.length > 0) {
       return { refused: `its requirement can't be checked yet: "${s[0]}"` };
     }
@@ -3344,6 +3376,11 @@ function readHandCard(card: CatalogCard): HandVerdict {
       requiresVampire = true;
     }
   }
+  // §13.12's two bars, spread into every def below.
+  const notReqs: Pick<HandCardDef, "requiresUntitled" | "requiresNotSects"> = {
+    ...(requiresUntitled ? { requiresUntitled: true as const } : {}),
+    ...(requiresNotSects.size > 0 ? { requiresNotSects: [...requiresNotSects] } : {}),
+  };
   // A master's requirement is on its Methuselah: a ready vampire they
   // control must meet it, and the engine asks that of a sect, a clan, a
   // title and a capacity floor (`controllerRefusal`) — never of a ceiling,
@@ -3357,6 +3394,8 @@ function readHandCard(card: CatalogCard): HandVerdict {
       requiresCapacity !== undefined;
     if (
       requiresMaxCapacity !== undefined ||
+      requiresUntitled ||
+      requiresNotSects.size > 0 ||
       requiresNonSterile ||
       requiresBlackHand ||
       requiresTag !== undefined ||
@@ -3381,6 +3420,7 @@ function readHandCard(card: CatalogCard): HandVerdict {
       requiresSects: [...card.requiresSects],
       requiresTitles: [...requiresTitles],
       requiresTitled,
+      ...notReqs,
       ...(requiresVampire ? { requiresVampire } : {}),
       ...(requiresNonSterile ? { requiresNonSterile } : {}),
       ...(requiresCapacity !== undefined ? { requiresCapacity } : {}),
@@ -3423,6 +3463,7 @@ function readHandCard(card: CatalogCard): HandVerdict {
         requiresSects: [...card.requiresSects],
         requiresTitles: [...requiresTitles],
         requiresTitled,
+        ...notReqs,
         ...(requiresVampire ? { requiresVampire } : {}),
         ...(requiresNonSterile ? { requiresNonSterile } : {}),
         ...(requiresCapacity !== undefined ? { requiresCapacity } : {}),
@@ -3805,6 +3846,7 @@ function readHandCard(card: CatalogCard): HandVerdict {
       requiresSects: [...card.requiresSects],
       requiresTitles: [...requiresTitles],
       requiresTitled,
+      ...notReqs,
       ...(requiresVampire ? { requiresVampire } : {}),
       ...(requiresNonSterile ? { requiresNonSterile } : {}),
       ...(requiresCapacity !== undefined ? { requiresCapacity } : {}),

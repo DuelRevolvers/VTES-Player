@@ -175,7 +175,9 @@ describe("the reader deals an action modifier that stays in play by its outside"
     ["Safe Passage", /^a burn at a set moment .*"Burn this card during your unlock phase\."/],
     ["Enkil Cog", /^its timing can't be read yet: "Only usable after resolution of a successful bleed against your prey\."/],
     ["Succulent Vitae", /^its timing can't be read yet/],
-    ["The Red Question", /^its requirement can't be checked yet/],
+    // Its "non-titled non-Anarch" is read since 0.13.45 (§13.12); its
+    // "considered Anarch" is not.
+    ["The Red Question", /^sect changes are out of scope: "considered Anarch"/],
   ])("NEGATIVE: %s is refused with its sentence", (name, why) => {
     const v = handCardDef(card(name));
     expect("refused" in v && v.refused).toMatch(why);

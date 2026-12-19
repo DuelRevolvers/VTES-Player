@@ -204,7 +204,10 @@ describe("handCardDef", () => {
     // Magaji is a title since 0.12.47 (§9.7 group 2), so it is checked now.
     expect(why("Belonging Grants Protection")).toBe("ADMITTED");
     expect(why("Auto-da-fé")).toMatch(/Inquisitor/);
-    expect(why("Liberty Club Intrigue")).toMatch(/non-Anarch/);
+    // "non-Anarch" is a bar the engine asks since 0.13.45 (§13.12); a
+    // non-sect word it doesn't know still refuses, with the sentence.
+    expect(why("Liberty Club Intrigue")).toBe("ADMITTED");
+    expect(why("Public Enemy")).toBe(`its requirement can't be checked yet: "Requires a non-Red List, non-Anarch vampire."`);
   });
 
   it("NEGATIVE: an 'As [x] above' naming no earlier line is refused, not guessed", () => {

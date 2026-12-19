@@ -771,6 +771,16 @@ export class VtesEngine implements EngineOps {
     // passes through, so no future emit site can forget it.
     this.checkWithdrawal(ev);
     this.burnBarredCards(ev);
+    if (ev.type === "MinionSectChanged") this.burnOnSectChange(ev.minion);
+  }
+
+  /** "If this vampire changes sects, burn this card" (Go Anarch). Asked
+   *  after every sect change, so no path that changes one can forget it.
+   *  docs/hand-play-design.md §13.12 */
+  private burnOnSectChange(minion: MinionId): void {
+    const m = findMinion(this.state, minion);
+    if (!m) return;
+    for (const p of m.attached.filter((e) => e.statics.burnOnSectChange)) this.burnPermanent(p.card.id);
   }
 
   /** Anathema: the combatants that carry `burnWhenEmptiedInCombat` and
@@ -11119,6 +11129,12 @@ export class VtesEngine implements EngineOps {
       // (docs/action-attachments-design.md §9).
       const chosen = entry.bearerFromTarget ? af.card.params["target"] : undefined;
       const bearer = chosen && findMinion(this.state, chosen) ? chosen : af.acting;
+      // "…they become Anarch" (Go Anarch): before the card lands, so its
+      // own "if this vampire changes sects, burn this card" waits for a
+      // later change. docs/hand-play-design.md §13.12
+      if (entry.becomesSect && findMinion(this.state, bearer)?.sect !== entry.becomesSect) {
+        this.emit({ type: "MinionSectChanged", minion: bearer, sect: entry.becomesSect });
+      }
       this.emit({
         type: "PermanentEnteredPlay",
         seat: af.actingSeat,

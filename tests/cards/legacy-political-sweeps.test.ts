@@ -175,6 +175,9 @@ describe("Jericho Founding (101022) — all locations burn unless ransomed", () 
     expect(offered("camarilla")).toBe(false);
     expect(offered("sabbat")).toBe(true);
     expect(offered("independent")).toBe(true);
+    expect(offered("anarch")).toBe(true);
+    // Laibon is non-Camarilla too; the old sect list left it out.
+    expect(offered("laibon")).toBe(true);
   });
 });
 

@@ -1621,6 +1621,10 @@ export interface CardHandler {
     tags: string[];
     /** "…LOCKED" (Rutor's Hand). */
     locked?: boolean;
+    /** "…they become Anarch" (Go Anarch): a change of the actual sect
+     *  [LSJ 20100811], made before the card lands, so the card's own
+     *  `burnOnSectChange` isn't set off by it. docs/hand-play-design.md §13.12 */
+    becomesSect?: Sect;
     /** True when the card names its OWN bearer ("put this card on a
      *  minion you control"), so `params.target` is that bearer. False —
      *  the default — means "put this card on THIS vampire", and

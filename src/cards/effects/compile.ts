@@ -543,6 +543,9 @@ export function requirementRefusal(m: MinionState, spec: CardSpec): Refusal | nu
   // eleven printed titles instead would be the Priority Contract trap in
   // reverse: a filter that silently narrows.
   if (spec.requiresTitled && m.title === null) return { code: "title", detail: "any title" };
+  // "Requires a NON-TITLED …" (Go Anarch): its inverse, asked of the same
+  // field. docs/hand-play-design.md §13.12
+  if (spec.requiresUntitled && m.title !== null) return { code: "title", detail: "no title" };
   // "Requires a NON-STERILE …" (p. 42: "sterile vampires cannot perform
   // actions to put new vampires in play"). Nothing in the V5 pool grants
   // the trait, so this passes every vampire today — written because the
@@ -550,6 +553,10 @@ export function requirementRefusal(m: MinionState, spec: CardSpec): Refusal | nu
   if (spec.requiresNonSterile && m.sterile === true) return { code: "other", detail: "non-sterile" };
   if (spec.requiresSect && (m.sect === null || !spec.requiresSect.includes(m.sect))) {
     return { code: "sect", detail: spec.requiresSect.join(" or ") };
+  }
+  // "Requires a NON-ANARCH …" (Go Anarch). docs/hand-play-design.md §13.12
+  if (spec.requiresNotSect && m.sect !== null && spec.requiresNotSect.includes(m.sect)) {
+    return { code: "sect", detail: `not ${spec.requiresNotSect.join(" or ")}` };
   }
   // "…as if he were a Tremere" (Abraham Mellon) meets it too (§9.7).
   if (spec.requiresClan && !meetsClanAsThough(m, spec.requiresClan)) {
@@ -4482,8 +4489,10 @@ function compileActionCard(spec: CardSpec): CardHandler {
         bearerFromTarget?: boolean;
         grantsTitle?: VampireTitle;
         grantsTitleCity?: string;
+        becomesSect?: Sect;
       } = { statics, tags: [spec.name, ...(eff.tags ?? [])] };
       if (eff.locked) r.locked = true;
+      if (eff.becomesSect) r.becomesSect = eff.becomesSect;
       // "…to represent the unique Anarch title of Baron of Boston" — the
       // "title" tag is what the master path already sets, so a card in
       // play that IS a title is recognisable the same way whichever

@@ -106,7 +106,7 @@ asserted by `tests/cards/no-partial-cards.test.ts`.
 - **Any new `vtes-` localStorage key** must use that prefix; the backup
   takes keys by prefix (`tests/ui/backup.test.ts`).
 
-**Green baseline: 464 test files, 6310 tests** (0.13.44), with
+**Green baseline: 465 test files, 6321 tests** (0.13.45), with
 `npm run typecheck`, `vite build` and `npm run simulate` all clean. If a
 fresh session sees fewer, something regressed.
 
@@ -129,10 +129,8 @@ fresh session sees fewer, something regressed.
    0.13.13)**: Reginald Moore, Blind Spot, and the six ash-heap cards
    (Kiss of Lachesis, Grasp the Ghostly, Filchware's Pawn Shop,
    Possession, Daemonic Possession, Blessed Resilience). **§13, tools for the closest
-   half-built precons, is approved** (§13.9; Go Anarch's question 4 is
-   unanswered). Tool 2, the library look (0.13.43), and Tool 1, a
-   Methuselah's own-phase clause (0.13.44), are built; only Go Anarch
-   is left, waiting on question 4.
+   half-built precons, is BUILT** (0.13.43 to 0.13.45, ending with Go
+   Anarch, §13.12); Anarch Barons is dealable at Any card tables.
 2. **Card waves — SEPARATE SESSION.** Bundle C wave 138 (Sabbat War, the
    last Bundle C deck; wave 137 built 0.13.14, `brujah-antitribu-design.md`
    §9), then Bundles F, D and E (`docs/precon-bundles-plan.md`). Not built
@@ -407,7 +405,7 @@ surgery.** Shell is fine for JSON and read-only queries.
 ## Known deviations (intentional)
 
 - Clan-change and sect-change are out of scope, except Trophy: Chosen's
-  "becomes Sabbat".
+  "becomes Sabbat" and Go Anarch by hand (`hand-play-design.md` §13.12).
 - A referendum whose terms have no legal choice passes with no effect,
   except where [LSJ 20100129] refuses the call (Lextalionis,
   `refAttachToChosen`).

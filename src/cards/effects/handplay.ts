@@ -361,7 +361,19 @@ const RESTRICTION_EFFECTS: Record<HandRestriction, EffectPrimitive> = {
 function placementOf(def: HandCardDef): EffectPrimitive[] {
   const s = def.staysInPlay;
   if (!s) return [];
-  if (s.onActor) return [{ kind: "attachSelf", ...(s.locked ? { locked: true } : {}) }];
+  if (s.onActor) {
+    return [
+      {
+        kind: "attachSelf",
+        ...(s.locked ? { locked: true } : {}),
+        // Go Anarch (§13.12): the sect change, the unlock and the burn
+        // rule, all built.
+        ...(s.becomesSect
+          ? { becomesSect: s.becomesSect, unlockActor: true, statics: { burnOnSectChange: true } }
+          : {}),
+      },
+    ];
+  }
   return [
     {
       kind: "putInPlayOnSuccess",
@@ -535,6 +547,7 @@ export function handSpecFor(def: HandCardDef): CardSpec {
   }
 
   const sects = def.requiresSects.map((s) => SECTS[s]).filter((s): s is Sect => s !== undefined);
+  const notSects = (def.requiresNotSects ?? []).map((s) => SECTS[s]).filter((s): s is Sect => s !== undefined);
   const titles = def.requiresTitles.filter((t): t is VampireTitle => t in TITLE_SECT);
   const requirements: Partial<CardSpec> =
     cardType === "master"
@@ -560,6 +573,9 @@ export function handSpecFor(def: HandCardDef): CardSpec {
           ...(sects.length > 0 ? { requiresSect: sects } : {}),
           ...(titles.length > 0 ? { requiresTitle: titles } : {}),
           ...(def.requiresTitled ? { requiresTitled: true } : {}),
+          // §13.12: "non-titled", "non-Anarch".
+          ...(def.requiresUntitled ? { requiresUntitled: true } : {}),
+          ...(notSects.length > 0 ? { requiresNotSect: notSects } : {}),
           ...(def.requiresVampire ? { requiresVampire: true } : {}),
           ...(def.requiresNonSterile ? { requiresNonSterile: true } : {}),
           ...(def.requiresCapacity !== undefined ? { requiresCapacity: def.requiresCapacity } : {}),
