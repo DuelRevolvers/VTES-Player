@@ -4727,3 +4727,87 @@ audited against `PERMANENT_REFUSED` and `ALLY_REFUSED`, case by case,
 with each clause either refused or shown to be carried out by an
 existing tool? **Answered: yes** (owner, December 19, 2026). It's step 6
 of §14.7.
+
+### 14.12 Built: Tool B, as if unblocked (0.13.48)
+
+- **The reader.** `readCombatCard` reads one more sentence,
+  `UNBLOCKED_CLAUSE`: "[, and] if this vampire was blocked while
+  performing <the action>, the action continues as if unblocked." The
+  action must be one of four exact phrases (`UNBLOCKED_IF`): "an action",
+  "a non-bleed action", "an action other than bleeding" and "a non-bleed
+  non-political action". Any other phrase is refused with "the action it
+  continues as if unblocked can't be read yet". The clause is read only
+  on a line whose strike is "Strike: combat ends", either its own or the
+  line that "As above, and if …" repeats. "As above, but for 3 damage"
+  no longer counts as that strike. A clause anywhere else is refused with
+  "is read only beside a "Strike: combat ends"". The mode carries
+  `combat.unblocked` (`HandUnblockedIf`).
+- **The offer.** `handSpecFor` passes the condition to the `handCombat`
+  effect, which puts it in the window as `unblockedIf`.
+  `combatToolOptions` offers `hand:asifunblocked` (tool `asIfUnblocked`;
+  the existing `unblocked` tool is the after-resolution one). It's offered
+  only in the card's own strike window, only while the strike is
+  unchosen and set to "combat ends", only once (the `ub` mark), and only
+  when `unblockedHolds` is true. That check needs all of these: the
+  combat came from a block (`fromBlock`); the card's minion is the acting
+  minion, never the blocker; the action under the combat is still
+  blocked by this combat's opponent; and the action fits the printed
+  phrase. A bleed is known by `actionKind`, and a political action by
+  `af.political`, the flag `viewFor` reads. Changing the strike to
+  another kind clears the mark.
+- **The engine path, and why.** It's the built Torrent's path. At Done,
+  `submitStrike` hands over the combat-ends strike and, beside it,
+  queues `{ kind: "continueAction", bloodCost: 0, stealth: 0 }` through
+  `ops.addAfterCombatRider`. That is exactly what `compile.ts` queues for
+  Torrent ("If this vampire was blocked while performing an action, the
+  action continues as if unblocked"). Form of Mist uses the same rider
+  with a cost of 1 blood and +1 stealth. The gate is checked again at
+  Done rather than trusted from the click. The other path, the
+  `continueActionAsUnblocked` flag, is read only after resolution, so it
+  can't serve a combat that's underway. Lesser Boon's path comes before
+  combat. The rider keeps the guards it already has. It acts only if the
+  action is still blocked when combat ends, so never after a rush
+  [RTR 19970630]. It's dropped when a new combat begins (a rematch, or a
+  reaction after the block combat) [LSJ 19980109] [RTR 20020501]. It
+  returns the action to state A, where `declinedBlocks` stays set, so a
+  Methuselah who declined doesn't get another chance to block
+  [ANK 20190116]. Shadow Body's five rulings in `rulings.json` are the
+  same five as Form of Mist's. None of them contradicts the built
+  behaviour.
+- **Corrected at build.** §14.3 pointed to the block attempt's
+  `asIfUnblocked` and to `continueActionUnblocked`. Those are the paths
+  before combat and after resolution. A combat already underway is
+  served by the after-combat rider. The tool's name is `asIfUnblocked`,
+  not `unblocked`, because a hand tool already has that name.
+- **Found at build.** The built rider runs whatever ended the combat.
+  It doesn't ask whether the card's own "combat ends" strike resolved.
+  So if the vampire is sent to torpor by a first strike before its strike
+  resolves, the action still continues as if unblocked, with its actor
+  in torpor. This is the built Torrent's and Form of Mist's behaviour,
+  and hand play now shares it. It's not changed here. **Question for the
+  owner:** should "the action continues as if unblocked" need the card's
+  strike to have resolved, or the actor to be ready? If so, the fix goes
+  in the rider, for all three cards at once.
+- **The result.** Shadow Body and Flow Within the Mountain are dealt.
+  Every sentence of both is read. Hand play rises from 1,455 cards to
+  1,457. Parliament of Shadows now waits on Oubliette alone (step 3).
+  Sabbat War / Lasombra plays two more cards by hand, and it's still
+  blocked by other cards. These siblings keep the refusals they had, at
+  other sentences: Toreador's Bane (its "only usable in combat with"),
+  Morphean Blow (its card on the opposing minion), Chameleon's Colors
+  (its "press, or maneuver"), Mirror Image and Shadow Boxing (Action
+  Modifier/Combat), Momentary Delay (its timing) and Foresee (a power).
+  Ambulance, Peacemaker, Those Who Endure Judge and Wamukota (G4) aren't
+  read by the combat reader, so they're unchanged.
+- **Tests:** `tests/cards/hand-play-unblocked.test.ts` covers the reader
+  (Shadow Body, Flow Within the Mountain, each phrase, and each refusal
+  by its reason). It checks that the tool is offered to the blocked actor
+  of a hunt, and that the hunt then succeeds and gains its blood. A
+  negative control shows the blocked hunt fails without the tool. The
+  test also checks that the mark is cleared by a change of strike, and
+  that the tool is not offered in these cases: before the strike is
+  "combat ends", a second time, on the basic line, for a bleed (Flow
+  is offered on the same bleed), for a political action (a "non-bleed"
+  line is offered on the same action), to the blocking minion, or in a
+  rush. Last, it checks that Parliament of Shadows is blocked by
+  Oubliette and no longer by Shadow Body.

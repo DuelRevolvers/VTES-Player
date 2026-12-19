@@ -5906,6 +5906,9 @@ function compileCombatCard(spec: CardSpec): CardHandler {
                 ...(variant !== undefined ? { variant } : {}),
                 ...(mode.discipline !== null ? { disciplines: modeDisciplines(mode).join(",") } : {}),
                 ...(e.strike ? { strike: "1", sk: "hand", sn: "0" } : {}),
+                // §14.3: the action the line's "continues as if unblocked"
+                // is printed for; the window's `asIfUnblocked` tool reads it.
+                ...(e.unblocked ? { unblockedIf: e.unblocked } : {}),
               },
             });
             break;

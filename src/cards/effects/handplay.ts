@@ -38,6 +38,7 @@ import type {
   HandRestriction,
   HandTiming,
   HandTool,
+  HandUnblockedIf,
   HandZone,
   LegalOption,
   MinionState,
@@ -501,6 +502,7 @@ export function handSpecFor(def: HandCardDef): CardSpec {
                 // with none was not dealt by that reader.
                 window: `combat.${m.combat?.window ?? "beforeRange"}` as const,
                 ...(m.combat?.strike ? { strike: true as const } : {}),
+                ...(m.combat?.unblocked ? { unblocked: m.combat.unblocked } : {}),
               },
               ...(combatStays?.onActor && !m.oneShot
                 ? [{ kind: "attachInCombat" as const, to: "self" as const, when: "beforeRange" as const, tags: [] }]
@@ -1262,7 +1264,52 @@ const STRIKE_LABEL: Record<StrikeKind, string> = {
   ends: "combat ends",
   steal: "steal blood",
 };
-const COMBAT_PARAMS = ["combatant", "window", "mode", "variant", "disciplines", "strike", "weapon", "sk", "sn", "sr", "sa", "sf"];
+const COMBAT_PARAMS = [
+  "combatant",
+  "window",
+  "mode",
+  "variant",
+  "disciplines",
+  "strike",
+  "weapon",
+  "sk",
+  "sn",
+  "sr",
+  "sa",
+  "sf",
+  // §14.3: the action the line's "continues as if unblocked" is printed
+  // for, and `ub` once the `asIfUnblocked` tool has been used.
+  "unblockedIf",
+  "ub",
+];
+
+/**
+ * "If this vampire was blocked while performing <a non-bleed non-political
+ * action>, the action continues as if unblocked" (§14.3): whether the
+ * window's combat is the block of an action by its combatant that the
+ * line names. The guards are the built `continueAction` rider's (Form of
+ * Mist, Torrent) asked early, so the tool is never offered where the rider
+ * would do nothing: the combat came from a block [RTR 19970630], of the
+ * action below it, which is still blocked by this combat's opponent, and
+ * its actor is the card's minion, never the blocker. A political action
+ * is known by the frame's flag, as `viewFor` knows it.
+ */
+function unblockedHolds(state: GameState, cf: CombatFrame, minion: string, cond: HandUnblockedIf): boolean {
+  if (!cf.fromBlock || cf.acting !== minion) return false;
+  const at = state.frames.indexOf(cf);
+  let af: ActionFrame | null = null;
+  for (let i = at - 1; i >= 0; i--) {
+    const f = state.frames[i]!;
+    if (f.kind === "action") {
+      af = f;
+      break;
+    }
+  }
+  if (!af || af.acting !== minion || af.step !== "blocked" || af.blockedBy !== cf.opposing) return false;
+  if (cond === "any") return true;
+  if (af.actionKind === "bleed") return false;
+  return cond === "nonBleed" || af.political !== true;
+}
 
 function strikeOf(frame: ChoiceFrame): { kind: StrikeKind; n: number; ranged: boolean; agg: boolean; first: boolean } {
   const kind = (frame.params["sk"] ?? "hand") as StrikeKind;
@@ -1339,6 +1386,13 @@ function combatToolOptions(
       opt("strike:aggravated", s.agg ? "the damage is not aggravated" : "the damage is aggravated", tool("strike", "aggravated", s.agg ? -1 : 1));
     }
     opt("strike:first", s.first ? "no first strike" : "with first strike", tool("strike", "first", s.first ? -1 : 1));
+    // §14.3: "As above [Strike: combat ends], and if this vampire was
+    // blocked while performing a non-bleed non-political action, the action
+    // continues as if unblocked" — beside the combat-ends strike only, once.
+    const cond = frame.params["unblockedIf"] as HandUnblockedIf | undefined;
+    if (cond && s.kind === "ends" && frame.params["ub"] !== "1" && unblockedHolds(state, cf, m.id, cond)) {
+      opt("asifunblocked", "after combat ends, the action continues as if unblocked", tool("asIfUnblocked", m.id, null));
+    }
   }
   const who = m.name;
   opt(`maneuver:${m.id}`, `an optional maneuver for ${who} this combat`, tool("maneuver", m.id, null));
@@ -1438,6 +1492,14 @@ function submitStrike(frame: ChoiceFrame, ops: EngineOps): void {
   // A weapon played by hand strikes as that weapon (step 6).
   const weapon = frame.params["weapon"];
   ops.chooseCardStrike(rebuiltPlay(frame, wc.m.id), weapon !== undefined ? { ...params, weaponCard: weapon } : params);
+  // §14.3: the built Torrent's rider, queued with its combat-ends strike as
+  // Torrent's resolution queues it: no blood, no stealth. Re-derived here,
+  // not trusted from the click. The engine still asks, after combat ends,
+  // that the action is blocked; a new combat drops it [LSJ 19980109].
+  const cond = frame.params["unblockedIf"] as HandUnblockedIf | undefined;
+  if (cond && frame.params["ub"] === "1" && s.kind === "ends" && unblockedHolds(ops.state, wc.cf, wc.m.id, cond)) {
+    ops.addAfterCombatRider({ kind: "continueAction", minion: wc.m.id, bloodCost: 0, stealth: 0 });
+  }
 }
 
 /** The window's combat params after a strike tool: what the re-raised
@@ -1448,6 +1510,8 @@ function nextCombatParams(frame: ChoiceFrame, choice: Extract<LegalOption, { kin
     const v = frame.params[k];
     if (v !== undefined) out[k] = v;
   }
+  // §14.3: marked for Done, which queues the rider.
+  if (choice.params["tool"] === "asIfUnblocked") out["ub"] = "1";
   if (choice.params["tool"] !== "strike") return out;
   const aspect = choice.params["target"] ?? "";
   const delta = Number(choice.params["delta"] ?? "0");
@@ -1457,6 +1521,8 @@ function nextCombatParams(frame: ChoiceFrame, choice: Extract<LegalOption, { kin
     out["sn"] = String(STRIKE_FLOOR[k] ?? 0);
     delete out["sr"];
     delete out["sa"];
+    // The clause rides the combat-ends strike only ("As above, and …").
+    delete out["ub"];
   } else if (aspect === "amount") {
     out["sn"] = String(Number(out["sn"] ?? "0") + delta);
   } else {
@@ -1952,7 +2018,9 @@ export function applyHandTool(
     // §9.5 step 4. Each was offered only while `windowCombat` held, so the
     // combat the ops reach is the window's own.
     case "strike":
-      // Shapes the strike the re-raised window carries; Done submits it.
+    case "asIfUnblocked":
+      // Shapes the strike the re-raised window carries; Done submits it,
+      // and with it the as-if-unblocked rider (§14.3).
       return;
     case "maneuver":
       if (target) ops.grantManeuverCreditTo(target);

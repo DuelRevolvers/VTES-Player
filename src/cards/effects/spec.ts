@@ -4,7 +4,7 @@
  * data; compileSpec() turns it into the engine's CardHandler.
  */
 
-import type { ActionKind, AshRevive, DelayedDrawCondition, HandDamage,ConditionalStatic, DisciplineLevel, OutcomeCondition, PermanentAura, PermanentCostSource, PermanentCounterSink, PermanentStatics, PlayCostCardType, PlayCostMod, Sect, VampireTitle } from "../../engine/index.ts";
+import type { ActionKind, AshRevive, DelayedDrawCondition, HandDamage, HandUnblockedIf, ConditionalStatic, DisciplineLevel, OutcomeCondition, PermanentAura, PermanentCostSource, PermanentCounterSink, PermanentStatics, PlayCostCardType, PlayCostMod, Sect, VampireTitle } from "../../engine/index.ts";
 
 /**
  * Which cards in hand a `playFromHand` effect may bring into play, and on
@@ -2521,7 +2521,9 @@ export type EffectPrimitive =
    *  played in `window`, as `combatWindowFor` reads it, where its player's
    *  hand window opens with the combat tools. `strike`: the line is the
    *  combatant's strike for the round, handed to `ops.chooseCardStrike` at
-   *  Done. */
+   *  Done. `unblocked`: the line's "the action continues as if unblocked"
+   *  and the action it is printed for, offered as the window's
+   *  `asIfUnblocked` tool (§14.3). */
   | {
       kind: "handCombat";
       window:
@@ -2532,6 +2534,7 @@ export type EffectPrimitive =
         | "combat.press"
         | "combat.damageResolution";
       strike?: true;
+      unblocked?: HandUnblockedIf;
     }
   /** "Ⓓ Burn a location" / "Ⓓ Burn an equipment" / "Ⓓ Steal a location" —
    *  an action card from hand that targets a CARD IN PLAY, chosen at

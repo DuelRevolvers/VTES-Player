@@ -311,6 +311,9 @@ export function narrate(ev: GameEvent, state: GameState): LogLine | null {
             return `the range is ${ev.target ?? "set"}`;
           case "endCombat":
             return "combat ends";
+          // §14.3 (0.13.48): queued with the combat-ends strike.
+          case "asIfUnblocked":
+            return `after combat ends, ${M(ev.target)}'s action continues as if unblocked`;
           // §9.5 step 5: a hand vampire's ability opens its window.
           case "use":
             // §13.2: a counter's clause, in its holder's own unlock phase.

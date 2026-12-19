@@ -18,6 +18,7 @@ import type {
   HandSeatPhase,
   HandVampireDef,
   HandCombatWindow,
+  HandUnblockedIf,
   HandLimit,
   HandRestriction,
   HandRush,
@@ -963,6 +964,19 @@ function readStrike(sentence: string): boolean {
 const AS_ABOVE_TAIL =
   /^(?:,?\s*(?:with|and) (?:first strike|(?:an|1|one) (?:additional )?optional (?:maneuver|press)(?:,? only usable to (?:end|continue) combat)?|(?:an|1|one) additional strike(?: \(limited\))?)|,?\s*but (?:for |at |the strike is at |this strike is at )?\+?\d+R? (?:aggravated )?damage|,?\s*but (?:it is |the damage is )?aggravated)/i;
 
+/** §14.3 Tool B: "[, and] if this vampire was blocked while performing
+ *  <the action>, the action continues as if unblocked." The built Form of
+ *  Mist's and Torrent's clause, read only beside a combat-ends strike. The
+ *  action is one of `UNBLOCKED_IF`'s exact phrases; any other is refused. */
+const UNBLOCKED_CLAUSE =
+  /^,?\s*(?:and )?(?:after combat ends, )?if this vampire was blocked while performing (.+?), the action continues as if unblocked\.$/i;
+const UNBLOCKED_IF: ReadonlyMap<string, HandUnblockedIf> = new Map<string, HandUnblockedIf>([
+  ["an action", "any"],
+  ["a non-bleed action", "nonBleed"],
+  ["an action other than bleeding", "nonBleed"],
+  ["a non-bleed non-political action", "nonBleedNonPolitical"],
+]);
+
 /** "A vampire can play only one Blight each combat." */
 const COMBAT_LIMIT = /^A (?:vampire|minion) (?:can|may) play only (?:one|1) (.+?)( at superior)? (?:each|per) (round|combat)\.$/;
 
@@ -1058,6 +1072,9 @@ export function readCombatCard(name: string, text: string, hasDisciplines: boole
   }
 
   const modes: HandCardDef["modes"] = [];
+  // The modes whose strike is "combat ends", which "as if unblocked" rides
+  // (§14.3), so an "As above, and if …" line can ask of the line it repeats.
+  const endsModes = new Set<HandCardDef["modes"][number]>();
   for (const { codes, body: raw } of bodies) {
     const superior = codes.length > 0 && codes.every((c) => c === c.toUpperCase());
     const basic = codes.every((c) => c === c.toLowerCase());
@@ -1066,6 +1083,7 @@ export function readCombatCard(name: string, text: string, hasDisciplines: boole
     let body = raw.trim();
     // "As [obe] above, with first strike." repeats that line's step.
     let repeats: HandCardDef["modes"] | undefined;
+    let reshaped = false;
     const asAbove = AS_ABOVE.exec(body);
     if (asAbove && asAbove.index === 0) {
       const named = [...asAbove[1]!.matchAll(/\[([a-zA-Z]{3})\]/g)].map((x) => x[1]!.toLowerCase()).sort().join();
@@ -1076,20 +1094,42 @@ export function readCombatCard(name: string, text: string, hasDisciplines: boole
       body = body.slice(asAbove[0].length);
       const tail = AS_ABOVE_TAIL.exec(body);
       if (tail) body = body.slice(tail[0].length);
+      // "As above, but for 3 damage" is no longer the combat-ends strike.
+      if (tail && /\bbut\b/i.test(tail[0])) reshaped = true;
       body = body.replace(/^[\s.]+/, "");
     }
     const lineTags: HandTiming[] = [];
     const r = readSentences(body, lineTags);
     if (r.refused) return { refused: r.refused };
     const shapes: CombatShape[] = [];
+    // §14.3: the line's "the action continues as if unblocked", and whether
+    // its own strike is "combat ends".
+    let unblocked: HandUnblockedIf | undefined;
+    let ends = false;
     for (const s of r.shape) {
+      const ub = UNBLOCKED_CLAUSE.exec(s);
+      if (ub) {
+        const cond = UNBLOCKED_IF.get(ub[1]!.toLowerCase());
+        if (!cond) return { refused: `the action it continues as if unblocked can't be read yet: "${s}"` };
+        if (unblocked) return { refused: `a combat line that continues the action twice can't be read: "${raw.trim()}"` };
+        unblocked = cond;
+        continue;
+      }
       if (readStrike(s)) {
         shapes.push("strike");
+        if (/^Strike: combat ends\b/i.test(s)) ends = true;
         continue;
       }
       const hit = SHAPES.find(([re]) => re.test(s));
       if (!hit) return { refused: `a combat effect no tool applies yet: "${s}"` };
       shapes.push(hit[1]);
+    }
+    // "As above, and if …": the repeated line's strike, when every line it
+    // repeats is a combat-ends strike and nothing reshaped it.
+    const repeatsEnds =
+      repeats !== undefined && repeats.length > 0 && !reshaped && repeats.every((p) => endsModes.has(p));
+    if (unblocked && !(shapes.length === 0 ? repeatsEnds : ends)) {
+      return { refused: `"the action continues as if unblocked" is read only beside a "Strike: combat ends": "${raw.trim()}"` };
     }
     const timing = [...(repeats?.[0]?.timing ?? []), ...lineTags.filter((t) => !(repeats?.[0]?.timing ?? []).includes(t))];
     if (superior) for (const t of superiorTags) if (!timing.includes(t)) timing.push(t);
@@ -1112,7 +1152,12 @@ export function readCombatCard(name: string, text: string, hasDisciplines: boole
     };
     if (repeats && shapes.length === 0) {
       // A repeat that only adds what the tools add: the repeated step(s).
-      for (const p of repeats) if (p.combat) modes.push({ ...base, combat: { ...p.combat } });
+      for (const p of repeats) {
+        if (!p.combat) continue;
+        const mode = { ...base, combat: { ...p.combat, ...(unblocked ? { unblocked } : {}) } };
+        if (repeatsEnds) endsModes.add(mode);
+        modes.push(mode);
+      }
       continue;
     }
     if (shapes.includes("both")) {
@@ -1135,7 +1180,16 @@ export function readCombatCard(name: string, text: string, hasDisciplines: boole
     // strength, first-strike and combat-ends cards play.
     const window = shapeWindow ?? timed ?? (shapes.length > 0 ? "beforeRange" : undefined);
     if (!window) return { refused: `a combat card that names no combat step can't be played by hand: "${raw.trim()}"` };
-    modes.push({ ...base, combat: { window, ...(shapes.includes("strike") ? { strike: true as const } : {}) } });
+    const mode = {
+      ...base,
+      combat: {
+        window,
+        ...(shapes.includes("strike") ? { strike: true as const } : {}),
+        ...(unblocked ? { unblocked } : {}),
+      },
+    };
+    if (ends) endsModes.add(mode);
+    modes.push(mode);
   }
   if (modes.length === 0) return { refused: "a combat card that names no combat step can't be played by hand" };
   return { modes, timing: cardTiming, ...(combatLimit ? { combatLimit } : {}), keywords };

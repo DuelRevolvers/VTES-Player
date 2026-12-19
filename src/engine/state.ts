@@ -5373,7 +5373,20 @@ export type HandTool =
   | "lookLibrary"
   // §13.2 (0.13.44): one counter named on the card put on or burned from
   // `target`, a seat (`SeatCounterChanged`). `name` is the counter's name.
-  | "seatCounter";
+  | "seatCounter"
+  // §14.3 Tool B (0.13.48): "if this vampire was blocked while performing a
+  // non-bleed non-political action, the action continues as if unblocked"
+  // (Shadow Body). Marks the strike window; Done queues the built
+  // `continueAction` after-combat rider beside the combat-ends strike, as
+  // Torrent's does. `target` is the blocked actor. Not `unblocked`, which
+  // is the after-resolution tool.
+  | "asIfUnblocked";
+
+/** The action a hand combat card's "the action continues as if unblocked"
+ *  is printed for (§14.3): any action, a non-bleed one ("a non-bleed
+ *  action", "an action other than bleeding"), or one neither a bleed nor
+ *  political. */
+export type HandUnblockedIf = "any" | "nonBleed" | "nonBleedNonPolitical";
 
 /** Counters on a Methuselah from a hand-played card (§13.2). */
 export interface SeatCounter {
@@ -5827,8 +5840,11 @@ export interface HandCardDef {
      *  enforces (§9.5, answer 5). */
     restrictions?: HandRestriction[];
     /** A Combat card's line: the step it is played in, and whether it is
-     *  the minion's strike for the round (step 4, 0.12.37). */
-    combat?: { window: HandCombatWindow; strike?: true };
+     *  the minion's strike for the round (step 4, 0.12.37). `unblocked`:
+     *  the line's strike is "combat ends" and it prints "if this vampire
+     *  was blocked while performing <the action>, the action continues as
+     *  if unblocked" (§14.3, 0.13.48). */
+    combat?: { window: HandCombatWindow; strike?: true; unblocked?: HandUnblockedIf };
     /** An Action line that is "Ⓓ Enter combat with …": a rush (step 4). */
     rush?: HandRush;
     /** The damage the line prints outside a strike (§12.2). */

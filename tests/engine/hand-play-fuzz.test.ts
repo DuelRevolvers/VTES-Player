@@ -375,6 +375,8 @@ function toolFollowedBy(used: Extract<GameEvent, { type: "HandToolUsed" }>, rest
     "firstStrike",
     "range",
     "endCombat",
+    // §14.3: marks the strike window; Done queues the rider.
+    "asIfUnblocked",
   ];
   if (!next) {
     // Tools that change a frame, not the log.
@@ -473,6 +475,7 @@ function toolFollowedBy(used: Extract<GameEvent, { type: "HandToolUsed" }>, rest
     case "firstStrike":
     case "range":
     case "endCombat":
+    case "asIfUnblocked":
       return true;
     case "press":
       return next.type === "PressGranted" && next.minion === used.target;
