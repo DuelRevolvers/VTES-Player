@@ -6,7 +6,8 @@ question in §9 and §10 is answered. The one stop is the four kholo
 titles, refused until the engine has a rule for a card that moves
 itself (§9.8, 0.12.67); they would join as a card wave, not as hand
 play. Written December 4, 2026; the owner answered all five §10
-questions that day.
+questions that day. **§13, tools for the closest half-built precons,
+waits on owner review.**
 
 The card waves stay the way every card joins the pool. This doc adds a
 second kind of table where you can also play a card that isn't built
@@ -4045,3 +4046,220 @@ written, with questions 17 to 19 as recommended.**
     vampire's self entry apart from the vampire.
   - Tests: `tests/cards/hand-play-ash-revive.test.ts`, including a token
     vampire's records.
+
+## 13. The closest half-built precons (design, December 18, 2026: for owner review)
+
+None of the 31 half-built precons can be dealt today (§11). This section
+designs the tools that bring the closest ones within reach. It's notes
+only: no code changes until the owner answers §13.9.
+
+### 13.1 What the first count missed
+
+`handCardDef` and `handVampireDef` return a card's **first** refusal
+only. A count of first refusals made two decks look one or two tools
+away. To get every refusal, the count was run again, removing each
+refused clause from the card's text in turn until the card was
+accepted. These are the four decks closest to dealable:
+
+| Deck | Refusals | Cards that block it |
+| --- | ---: | --- |
+| Keepers of Tradition / Brujah | 2 | Stutter-Step (combat timing, combat effect) |
+| Black Hand / Toreador antitribu | 3 | Deploy the Hand (another Methuselah's phase); Wooden Stake (moves itself to another minion, and "doesn't unlock as normal … as long as he or she remains in torpor") |
+| Anarchs / Anarch Barons | 4 | Go Anarch (its requirement, its sect change, and one more refusal the count couldn't locate); Kurt Densch (looks at the top card of a library) |
+| Camarilla Edition / Brujah | 4 | Infernal Pursuit and Stutter-Step (combat); Wooden Stake (as above) |
+
+The count removes a clause at a time, so treat its totals as a lower
+bound: a clause can still hide a refusal behind it.
+
+**Three of these blockers are card-wave cards.** Wave D7 builds Wooden
+Stake, and wave D8 builds Stutter-Step and Infernal Pursuit
+(`brujah-camarilla-design.md`). Bundle C wave 138 builds Rave and
+Wooden Stake (`brujah-antitribu-design.md`). Hand-play tools for those
+cards would be thrown away when the waves land, so this design leaves
+them out (§13.5). That leaves two tools and one card worth designing.
+
+### 13.2 Tool 1: a clause in a Methuselah's own phase
+
+**The cards:**
+- **Deploy the Hand:** "During his or her unlock phase, a Methuselah
+  with a target counter chooses one of his or her ready minions, who
+  takes 2 unpreventable damage."
+- **Sabbat Threat:** "Each Methuselah burns 1 pool for each threat
+  counter he or she has during his or her unlock phase."
+- **Antediluvian Awakening:** "During each Methuselah's unlock phase,
+  that Methuselah burns 1 pool unless they burn a vampire they control
+  with capacity 4 or more to burn this card."
+
+Each is refused today with "its player is asked nothing in another
+Methuselah's unlock, master, influence or discard phase". In all three,
+the Methuselah the clause names acts **in their own phase**, and a seat
+is already asked in its own unlock phase: that's where `hand:use` is
+offered today (`handplay.ts`, `useLatch`). So the gap is not the window
+but who gets it, and where the counter lives.
+
+**The design:**
+
+1. **Counters on a Methuselah.** The engine has counters on cards and
+   minions, but none on a seat. Add `SeatState.counters?: Record<string,
+   number>` for named counters ("target", "threat"), with the name of
+   the card that put them there. A new window tool,
+   `seatcounter:<seat>:<name>:+1` and `-1`, is offered only in the
+   window of a hand-played card whose text gives Methuselahs a "<name>
+   counter". A cap printed on the card ("may never have more than two")
+   is read from the text and enforced. If the card states a cap the
+   reader can't read, the card is refused. The new event
+   `SeatCounterChanged` is public, declared in `wire.ts`.
+2. **The window goes to the Methuselah the clause names.** In a seat's
+   own unlock phase, that seat is offered `hand:use:<source>` when
+   either of these is true:
+   - It holds a seat counter from a hand-played card whose clause names
+     "his or her" phase (Deploy the Hand, Sabbat Threat).
+   - A hand-played card in play names "each Methuselah's" phase
+     (Antediluvian Awakening), whoever controls it.
+
+   The window names the card and quotes the clause. It's latched once
+   each phase by `useLatch`, and it has the same tools as any hand
+   window, with every use named in the log. **This is an exception to
+   §2's "Only the card's player gets it"** (§13.9, question 1). The
+   card's text makes the other Methuselah the one who chooses
+   ("a Methuselah with a target counter chooses"), so the window
+   follows the text.
+3. **A bot as the named Methuselah.** Bots never play hand-play decks
+   (§4), but a person's Deploy the Hand can give a bot a target
+   counter. A bot can't apply an effect by hand, so its window goes to
+   the card's player, and the log says so (§13.9, question 2).
+4. **Burning the Edge.** "A Methuselah may burn the Edge to burn his or
+   her target counter" gives no timing. The counter only matters in
+   that Methuselah's unlock phase, so the Edge and counter tools in that
+   window are enough (§13.9, question 3).
+
+**Hidden information:** every window here opens in the named seat's own
+turn, which already asks that seat, so `seatCouldPlayIn` and §2.2 of
+`meialua-ideas-design.md` are untouched.
+
+**Left refused:** a clause in **another** seat's phase, where the
+card's controller acts in someone else's turn ("During your predator's
+discard phase, burn all the counters from this card", Ruins of
+Charizel). That needs a new decision point for a seat that isn't
+playing. The reader is narrowed so that only this shape keeps today's
+reason.
+
+### 13.3 Tool 2: looking at a library
+
+**The cards:** Kurt Densch (the top card of your library), Steam Tunnels
+(the top three of your prey's), Reliquary: Biague (the top card of any
+Methuselah's), and Scrying of Secrets (the next 7 of the bled
+Methuselah's). Each is refused only with "no tool shows one player a
+card in a library".
+
+**The design:**
+
+1. **The look.** The new window tool `looklib:<seat>:<n>` shows the top
+   *n* cards of that seat's library to the window's player only. It
+   emits `CardsRevealed { to, cards }`, which already has its sight in
+   `EVENT_SIGHT` and records the cards in `state.knowledge`, as the
+   look-at-a-hand tool does. The reader takes *n* from the card's text
+   ("the top card" is 1, "the top three cards" 3, "the next 7 cards" 7),
+   and whose library from its owner word: your, your prey's, any
+   Methuselah's, or that Methuselah's. It's offered once per window for
+   each library, and never for more cards than the library holds.
+2. **Top to bottom.** A new move pair moves the top card of your library
+   to its bottom, for Kurt's "move that card to the bottom of your
+   library". It runs through `ops.moveLibraryCardTo` to the last
+   position, a move the engine already makes. Kurt's "burn 1 blood" is
+   the blood tool.
+3. **Showing it to the table.** Reliquary: Biague's "show it to all
+   players" uses the public `LibraryTopRevealed`, as a new pair: reveal
+   the top card of a library to the table. **Check at build:** the
+   reader accepts that sentence today with no tool behind it, so it's a
+   clause with nothing to carry it out.
+
+**Check at build:** `state.knowledge` was designed for hands
+(`docs/knowledge-design.md`). A library card's id stays known after a
+shuffle, so check that nothing shows a known library card's position.
+
+### 13.4 Go Anarch
+
+"Requires a ready non-titled, non-Anarch vampire. Put this card on the
+acting vampire; they become Anarch and unlock."
+
+- **The requirement** is two words the reader doesn't know,
+  "non-titled" and "non-Anarch". Each maps to a check the engine can
+  already make: no title, and a sect other than Anarch. That part is
+  small.
+- **The sect change** is the hard part. Sect changes are a known
+  deviation (`CLAUDE.md`), and §10's rule says a lasting change that
+  loosens a gate must be enforced by a built rule. Becoming Anarch
+  changes which sect requirements the vampire meets, so playing it by
+  hand needs a sect override in the engine: a field on the minion, with
+  every sect read going through one helper. That's kernel work against
+  a recorded deviation (§13.9, question 4).
+- The count found one more refusal behind the sect clause and couldn't
+  locate it. It's resolved at build.
+
+Anarch Barons becomes dealable only with Tool 2 and both parts of Go
+Anarch.
+
+### 13.5 Left out: moving a card from one minion to another
+
+In the 31 decks, only Wooden Stake and Rave are blocked by "no tool
+moves a card in play from one minion to another", and card waves build
+both (§13.1). Wooden Stake would also need "doesn't unlock as normal …
+as long as he or she remains in torpor", which `readUnlock` refuses
+(§12.6). This design doesn't build that tool (§13.9, question 5).
+
+### 13.6 What it unblocks
+
+| Deck | Dealable after |
+| --- | --- |
+| Black Hand / Toreador antitribu | Tool 1, plus wave D7's Wooden Stake |
+| Anarchs / Anarch Barons | Tool 2, plus Go Anarch (question 4) |
+| Keepers of Tradition / Brujah | Wave D8 only. It becomes fully playable, not hand-played. |
+| Camarilla Edition / Brujah | Waves D7 and D8 only |
+
+Tools 1 and 2 also clear a reason on Sabbat Threat, Antediluvian
+Awakening, Steam Tunnels, Reliquary: Biague and Scrying of Secrets, in
+five more decks.
+
+### 13.7 Build order
+
+Each step is one version, with all four gates.
+
+1. **Tool 2, the library look.** It needs no new state, and every event
+   it uses already exists.
+2. **Tool 1, counters on a Methuselah and the window in their own
+   phase.**
+3. **Go Anarch,** only if question 4 is answered "build it".
+
+### 13.8 Tests
+
+- **The look:** only the looker sees the cards. `redactFor` gives
+  every other seat no names. The look shows exactly the *n* the text
+  says, is offered once per window and never past the library's size,
+  and leaves the cards where they were. The top-to-bottom move works
+  on your own library only.
+- **The own-phase window:** offered to the named seat in its own
+  unlock phase, and never in another seat's phase or another of its
+  own phases. Offered once each phase, and not after the counter is
+  gone. A bot seat's window goes to the card's player. Sabbat Threat
+  stops at two counters. Ruins of Charizel keeps its reason.
+- **Decks:** Toreador antitribu stays greyed out until Wooden Stake is
+  built, and Wooden Stake is the only card left blocking it. Assert
+  that card by name, not the count.
+
+### 13.9 Owner questions
+
+1. **Who gets the window in Tool 1:** the Methuselah the clause names,
+   in their own phase, as an exception to §2? Recommended: yes,
+   because the card's text says that Methuselah chooses.
+2. **A bot as the named Methuselah:** the card's player applies the
+   effect for the bot? Recommended: yes, since a bot can't apply it.
+3. **"May burn the Edge to burn his or her target counter":** offered
+   only in that Methuselah's own-phase window? Recommended: yes, since
+   the counter matters only then.
+4. **Go Anarch:** build a sect override in the engine, which ends the
+   sect-change deviation for this card, or keep Go Anarch refused, so
+   Anarch Barons stays not dealable? No recommendation: it's a scope
+   call.
+5. **Moving gear between minions:** leave Wooden Stake and Rave to the
+   card waves, with no hand tool? Recommended: yes.

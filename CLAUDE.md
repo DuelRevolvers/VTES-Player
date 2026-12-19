@@ -128,8 +128,8 @@ fresh session sees fewer, something regressed.
    library) built (0.13.05).** **§12.10.4 is built (0.13.09 to
    0.13.13)**: Reginald Moore, Blind Spot, and the six ash-heap cards
    (Kiss of Lachesis, Grasp the Ghostly, Filchware's Pawn Shop,
-   Possession, Daemonic Possession, Blessed Resilience). No §12 design
-   waits on owner review.
+   Possession, Daemonic Possession, Blessed Resilience). **§13, tools for the closest
+   half-built precons, waits on owner review** (0.13.42).
 2. **Card waves — SEPARATE SESSION.** Bundle C wave 138 (Sabbat War, the
    last Bundle C deck; wave 137 built 0.13.14, `brujah-antitribu-design.md`
    §9), then Bundles F, D and E (`docs/precon-bundles-plan.md`). Not built
