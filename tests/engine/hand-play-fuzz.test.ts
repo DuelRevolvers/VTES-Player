@@ -160,6 +160,18 @@ const HAND_DEFS: HandCardDef[] = [
     bearerRush: { targets: "vampire", youngerOnly: true, notBlackHand: true },
     staysInPlay: { tags: [], attach: { scope: "any", kind: "vampire", blackHand: true } },
   }),
+  // §14.15 (0.13.51): Courier's shape, an ally whose window opens after
+  // each successful bleed by its controller's minions, with the look at the
+  // bled Methuselah's library and the lock-to-discard after it.
+  def("Fuzz Courier", ["Ally"], [{}], {
+    bloodCost: 1,
+    life: 1,
+    ally: { strength: 0, bleed: 1 },
+    kinds: ["mortal"],
+    ability: "Fuzz Courier gets -1 intercept when attempting to block a vampire.",
+    look: { count: 1, whose: "bled" },
+    bledLook: { lockToDiscard: true },
+  }),
   // 0.12.57: an event, played in the discard phase once a game.
   def("Fuzz Event", ["Event"], [{}], {
     ability: "During your next discard phase, you must burn this card.",
@@ -253,6 +265,7 @@ const KIND: Record<string, string> = {
   "Fuzz Location": "permanent",
   "Fuzz Archetype": "permanent",
   "Fuzz Shakar": "permanent",
+  "Fuzz Courier": "permanent",
   "Fuzz Event": "permanent",
   "Fuzz Go Anarch": "permanent",
   "Fuzz Self Attach": "permanent",
@@ -513,8 +526,11 @@ function toolFollowedBy(used: Extract<GameEvent, { type: "HandToolUsed" }>, rest
           return (next.type === "LibraryShuffled" || next.type === "LibraryTopRevealed") && next.seat === pile;
         case "library>libraryBottom":
           return next.type === "LibraryCardMoved" && next.seat === pile;
-        case "library>ashHeap":
-          return next.type === "LibraryTopBurned" && next.seat === pile;
+        case "library>ashHeap": {
+          // §14.15: Courier's lock-to-discard pays its lock first.
+          const burned = next.type === "MinionLocked" ? rest[1] : next;
+          return burned?.type === "LibraryTopBurned" && burned.seat === pile;
+        }
         case "ashHeap>hand":
           return next.type === "CardTakenFromAshHeap" && next.seat === pile;
         case "ashHeap>libraryTop":
@@ -787,9 +803,14 @@ describe("random-playout fuzzing of an Any card table (seeded)", () => {
       "Fuzz Go Anarch",
       // §14.14: on a Black Hand vampire, with its granted rush.
       "Fuzz Shakar",
+      // §14.15: an ally whose window a successful bleed opens.
+      "Fuzz Courier",
     ]) {
       expect(cov.played.has(n), n).toBe(true);
     }
+    // §14.15: the bleed's window opened and its look was taken (the only
+    // def in these decks that prints a look).
+    expect(cov.tools.get("lookLibrary") ?? 0, "lookLibrary").toBeGreaterThan(0);
     for (const t of ["use", "life"]) expect(cov.tools.get(t) ?? 0, t).toBeGreaterThan(0);
     // §9.5 step 4: a combat card in every step a shape names, and each
     // combat tool used, so the strike and the credits went through their

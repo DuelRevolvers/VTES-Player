@@ -106,7 +106,7 @@ asserted by `tests/cards/no-partial-cards.test.ts`.
 - **Any new `vtes-` localStorage key** must use that prefix; the backup
   takes keys by prefix (`tests/ui/backup.test.ts`).
 
-**Green baseline: 469 test files, 6403 tests** (0.13.50), with
+**Green baseline: 470 test files, 6425 tests** (0.13.51), with
 `npm run typecheck`, `vite build` and `npm run simulate` all clean. If a
 fresh session sees fewer, something regressed.
 
@@ -132,12 +132,12 @@ fresh session sees fewer, something regressed.
    half-built precons, is BUILT** (0.13.43 to 0.13.45, ending with Go
    Anarch, §13.12); Anarch Barons is dealable at Any card tables.
    **§14, allies by hand and the next closest precons, is approved**
-   (§14.9, which reopens §10's answer on allies). Steps 1–4 are
+   (§14.9, which reopens §10's answer on allies). Steps 1–5 are
    built (Tool A, allies, 0.13.47, §14.10; Tool B, as if unblocked,
    0.13.48, §14.12; Tool C, after combat ends, 0.13.49, §14.13;
-   Parliament of Shadows is dealable; Tool D, Shakar, 0.13.50, §14.14);
-   step 5 (Courier) is next, then step 6, the vampire-reader audit
-   (§14.11).
+   Tool D, Shakar, 0.13.50, §14.14; Courier, 0.13.51, §14.15);
+   Parliament of Shadows and Black Hand / Nosferatu antitribu are
+   dealable. Step 6, the vampire-reader audit (§14.11), is next.
 2. **Card waves — SEPARATE SESSION.** Bundle C wave 138 (Sabbat War, the
    last Bundle C deck; wave 137 built 0.13.14, `brujah-antitribu-design.md`
    §9), then Bundles F, D and E (`docs/precon-bundles-plan.md`). Not built

@@ -81,7 +81,8 @@ describe("the ally reader (§14.2)", () => {
     const nocturn = card("Nocturn");
     const noBurn = handCardDef({ ...nocturn, text: nocturn.text.replace("Burn Nocturn during your unlock phase.", "") });
     expect("refused" in noBurn && noBurn.refused).toMatch(/non-ally cards requiring basic Obtenebration/);
-    expect(refusal("Courier")).toMatch(/no tool shows one player a card in a library/);
+    // Courier was refused here for its look until §14.15 (0.13.51) read it;
+    // tests/cards/hand-play-courier.test.ts covers it now.
     expect(refusal("Reanimated Corpse")).toMatch(/X cost/);
     expect(refusal("Shambling Hordes")).toMatch(/life differs by version/);
     // The vampire reader has no reason to refuse a self-burn on a
@@ -106,6 +107,7 @@ describe("the ally reader (§14.2)", () => {
     // its own unlock-phase clause.
     expect(refusal("Leonardo, Mortician")).toBe("accepted");
     expect(refusal("Black Spiral Buddy")).toBe("accepted");
+    expect(refusal("Courier")).toBe("accepted");
   });
 
   it("compiles to a built ally: printed stats, kind tag, uniqueness and 'as a vampire' Disciplines", () => {

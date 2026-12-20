@@ -2251,14 +2251,32 @@ const ALLY_SAFE_KEYS = new Set([
  */
 function readAllyAbility(
   card: CatalogCard,
-  ability: string,
-): { action?: HandCardDef["action"]; extra: Pick<HandCardDef, "damage" | "skipUnlock" | "look"> } | { refused: string } {
-  if (ability === "") return { extra: {} };
+  printed: string,
+): { action?: HandCardDef["action"]; extra: Pick<HandCardDef, "damage" | "skipUnlock" | "look" | "bledLook"> } | { refused: string } {
+  if (printed === "") return { extra: {} };
+  const name = card.name.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  // §14.15: Courier's trigger, look and discard, in this exact shape. The
+  // engine opens the window after the bleed and names the bled Methuselah;
+  // the look and the lock-to-discard are its tools there. Taken out before
+  // the scans, so `readLook` never sees "the library of the Methuselah
+  // being bled", which it refuses everywhere else.
+  const bledLookRe = new RegExp(
+    `^When a minion you control successfully bleeds, you may look at the top card of the library of the Methuselah being bled(, and you may lock (?:the )?${name} to discard that card)?\\.$`,
+  );
+  let ability = printed;
+  let bledLook: HandCardDef["bledLook"];
+  for (const s of sentencesOf(printed)) {
+    const bl = bledLookRe.exec(s);
+    if (!bl) continue;
+    bledLook = bl[1] !== undefined ? { lockToDiscard: true } : {};
+    ability = ability.replace(s, " ").replace(/\s+/g, " ").trim();
+  }
+  const bled: Pick<HandCardDef, "look" | "bledLook"> = bledLook ? { look: { count: 1, whose: "bled" }, bledLook } : {};
+  if (ability === "") return { extra: bled };
   // A burn of the ally itself at a set moment or on a condition ("Burn
   // Abyssal Hunter if any ranged aggravated damage is inflicted on it"):
   // the retainer scan's own refusal, which the vampire reader has no
   // reason to make. Its player is not asked then, or would not choose it.
-  const name = card.name.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
   const selfBurn = new RegExp(
     `\\bBurn (?:this (?:card|ally)|${name}|him|her|it) (?:during|at|after|if|whenever|when|unless)\\b[^.]*\\.`,
     "i",
@@ -2287,12 +2305,15 @@ function readAllyAbility(
   if ("refused" in v) return v;
   const extra = Object.keys(v.def).filter((k) => !ALLY_SAFE_KEYS.has(k));
   if (extra.length > 0) return { refused: `an ally's ability a hand vampire carries as a rule can't be carried by an ally yet: ${extra.join(", ")}` };
+  // Two looks on one card are refused, as `readLook` refuses them.
+  if (v.def.look && bledLook) return { refused: "it prints two looks at a library, which the look tool can't tell apart yet" };
   return {
     ...(v.def.action ? { action: v.def.action } : {}),
     extra: {
       ...(v.def.damage ? { damage: v.def.damage } : {}),
       ...(v.def.skipUnlock ? { skipUnlock: true as const } : {}),
       ...(v.def.look ? { look: v.def.look } : {}),
+      ...bled,
     },
   };
 }

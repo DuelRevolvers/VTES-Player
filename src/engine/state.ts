@@ -5445,10 +5445,13 @@ export interface HandSeatPhase {
  * (docs/hand-play-design.md §13.3): how many cards, and whose library.
  * "That Methuselah's" (Scrying of Secrets) is read as `any`: the window
  * offers every standing library, and the log names the one looked at.
+ * `bled` is "the library of the Methuselah being bled" (Courier, §14.15):
+ * offered only in the window a successful bleed opens (`HandCardDef.bledLook`),
+ * at the seat that bleed's window names.
  */
 export interface HandLook {
   count: number;
-  whose: "own" | "prey" | "any";
+  whose: "own" | "prey" | "any" | "bled";
 }
 
 /**
@@ -6002,6 +6005,14 @@ export interface HandCardDef {
   /** "Look at the top three cards in your prey's library" (Steam Tunnels,
    *  §13.3): the window offers the `lookLibrary` tool. */
   look?: HandLook;
+  /** "When a minion you control successfully bleeds, you may look at the
+   *  top card of the library of the Methuselah being bled, and you may lock
+   *  the Courier to discard that card" (Courier, §14.15): an ally's window
+   *  that opens for its controller after each successful bleed by a minion
+   *  they control, naming the bled Methuselah. Its `look` (whose `bled`) is
+   *  offered there once; `lockToDiscard` offers, after the look, the lock of
+   *  this ally and the discard of the card it saw, as one move. */
+  bledLook?: { lockToDiscard?: true };
   /** "Each chosen Methuselah gets a target counter" (Deploy the Hand,
    *  §13.2): the window offers the `seatCounter` tool for `name`, up to
    *  `cap` on a Methuselah ("may never have more than two"). */

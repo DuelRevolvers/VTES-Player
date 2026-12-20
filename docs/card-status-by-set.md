@@ -41,7 +41,7 @@
 | 1996 Promo (1996)                        |     2 |     0 |   **0%** |               0 |        0% |         1 |    0 |    0 |    0 |       1 |        1 |      0 |
 | Ancient Hearts (1996)                    |   179 |    59 |  **33%** |               2 |       34% |        51 |   34 |    9 |   23 |      14 |       38 |      0 |
 | Sabbat (1996)                            |   410 |   224 |  **55%** |              13 |       58% |       102 |   52 |   19 |   21 |      35 |       46 |      0 |
-| Sabbat War (2000)                        |   437 |   245 |  **56%** |               9 |       58% |        99 |   53 |   17 |   34 |      31 |       48 |      0 |
+| Sabbat War (2000)                        |   437 |   245 |  **56%** |               9 |       58% |       100 |   53 |   17 |   34 |      31 |       48 |      0 |
 | Final Nights promo (2001)                |     3 |     0 |   **0%** |               0 |        0% |         2 |    0 |    0 |    0 |       0 |        3 |      0 |
 | Final Nights (2001)                      |   386 |   148 |  **38%** |               1 |       39% |       127 |   41 |   15 |   77 |      21 |       83 |      0 |
 | Bloodlines promo (2001)                  |     1 |     0 |   **0%** |               0 |        0% |         1 |    0 |    0 |    0 |       0 |        1 |      0 |
@@ -56,7 +56,7 @@
 | Anarchs (2003)                           |   260 |   135 |  **52%** |               6 |       54% |        78 |   35 |    8 |    1 |      15 |       60 |      0 |
 | Summer 2003 Storyline promo (2003)       |     2 |     0 |   **0%** |               0 |        0% |         0 |    1 |    0 |    0 |       0 |        1 |      0 |
 | Black Hand promo (2003)                  |     1 |     1 | **100%** |               0 |      100% |         0 |    0 |    0 |    0 |       0 |        0 |      0 |
-| Black Hand (2003)                        |   286 |   142 |  **50%** |              10 |       53% |        85 |   47 |   15 |    7 |      17 |       48 |      0 |
+| Black Hand (2003)                        |   286 |   142 |  **50%** |              10 |       53% |        86 |   47 |   15 |    7 |      17 |       48 |      0 |
 | Prophecies league promo (2004)           |     2 |     1 |  **50%** |               0 |       50% |         0 |    1 |    0 |    0 |       0 |        0 |      0 |
 | 2004 promo (2004)                        |     3 |     0 |   **0%** |               0 |        0% |         3 |    0 |    0 |    0 |       0 |        3 |      0 |
 | Gehenna promo (2004)                     |     1 |     0 |   **0%** |               0 |        0% |         0 |    1 |    0 |    0 |       0 |        0 |      0 |
@@ -73,7 +73,7 @@
 | Nights of Reckoning (2006)               |    60 |     0 |   **0%** |               0 |        0% |         0 |   14 |    0 |   26 |       0 |        0 |     20 |
 | 2006 Championship promo (2006)           |     1 |     0 |   **0%** |               0 |        0% |         1 |    0 |    0 |    0 |       0 |        1 |      0 |
 | Third Edition promo (2006)               |     2 |     1 |  **50%** |               0 |       50% |         1 |    0 |    0 |    0 |       0 |        1 |      0 |
-| Third Edition (2006)                     |   537 |   310 |  **58%** |              20 |       61% |       105 |   68 |   18 |   27 |      28 |       66 |      0 |
+| Third Edition (2006)                     |   537 |   310 |  **58%** |              20 |       61% |       106 |   68 |   18 |   27 |      28 |       66 |      0 |
 | 2006 Storyline promo (2006)              |     1 |     0 |   **0%** |               0 |        0% |         0 |    0 |    0 |    0 |       0 |        1 |      0 |
 | 2006 EC Tournament promo (2006)          |     1 |     0 |   **0%** |               0 |        0% |         0 |    1 |    0 |    0 |       0 |        0 |      0 |
 | Sword of Caine promo (2007)              |     1 |     0 |   **0%** |               0 |        0% |         1 |    0 |    0 |    0 |       0 |        1 |      0 |
@@ -145,7 +145,7 @@
 | ★ Sabbat V5 (2025)                       |   146 |   124 |  **85%** |              22 |      100% |         0 |    0 |    0 |    0 |       0 |        0 |      0 |
 | 2025 European GP Promo (2025)            |     1 |     1 | **100%** |               0 |      100% |         0 |    0 |    0 |    0 |       0 |        0 |      0 |
 | Print on Demand                          |   943 |   112 |  **12%** |              12 |       13% |       432 |  123 |    3 |  283 |      76 |      334 |      0 |
-| **All unique cards**                     |  4149 |  1243 |  **30%** |             199 |       35% |      1460 |  711 |  132 |  466 |     305 |     1073 |     20 |
+| **All unique cards**                     |  4149 |  1243 |  **30%** |             199 |       35% |      1461 |  711 |  132 |  466 |     305 |     1073 |     20 |
 
 ## Totals
 
@@ -160,7 +160,7 @@
 | Planned §7 build (legacy vampire, ability)                                 |     1073 |  26% |
 | Imbued (out of scope)                                                      |       20 |   0% |
 | **Total**                                                                  | **4149** | 100% |
-| Hand play (not built, dealt at Any card tables; overlaps the planned rows) |     1460 |  35% |
+| Hand play (not built, dealt at Any card tables; overlaps the planned rows) |     1461 |  35% |
 
 Nothing is cut or blocked: every card not yet built is in one of the five
 planned buckets, except the Imbued. No date is attached to a bucket — waves land on the owner's
@@ -286,7 +286,7 @@ Two decks are left out on purpose, at the owner's word (2026-09-15):
 | Anarch Gang                     | Anarchs               | 2003 |    12 |      77 |       **72%** |        16 | yes         | —                             |
 | Gangrel                         | Anarchs               | 2003 |    12 |      77 |       **81%** |        11 | yes         | —                             |
 | Malkavian antitribu             | Black Hand            | 2003 |    12 |      77 |      **100%** |         0 | yes         | —                             |
-| Nosferatu antitribu             | Black Hand            | 2003 |    12 |      77 |       **78%** |        19 | yes         | —                             |
+| Nosferatu antitribu             | Black Hand            | 2003 |    12 |      77 |       **78%** |        20 | yes         | —                             |
 | Toreador antitribu              | Black Hand            | 2003 |    12 |      77 |       **72%** |        22 | yes         | —                             |
 | Tremere antitribu               | Black Hand            | 2003 |    12 |      77 |      **100%** |         0 | yes         | —                             |
 | Alastors                        | Kindred Most Wanted   | 2005 |    12 |      77 |       **80%** |         9 | yes         | —                             |

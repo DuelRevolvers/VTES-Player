@@ -372,11 +372,11 @@ describe("the rush Shakar grants", () => {
 describe("Black Hand / Nosferatu antitribu", () => {
   const deckOf = (file: CatalogFile) => handPrecons(file).find((p) => p.name === "Nosferatu antitribu" && p.set === "Black Hand");
 
-  it("is blocked by Courier alone now (step 5), and no longer by Shakar", () => {
+  it("is no longer blocked by Shakar (dealable since step 5, Courier, 0.13.51)", () => {
     const deck = deckOf(catalog);
     expect(deck).toBeDefined();
-    expect(deck!.blocked.map((b) => b.name)).toEqual(["Courier"]);
-    expect(deck!.dealable).toBe(false);
+    expect(deck!.blocked.map((b) => b.name)).toEqual([]);
+    expect(deck!.dealable).toBe(true);
   });
 
   it("NEGATIVE control: with Shakar's rush unread, Shakar blocks it again", () => {
@@ -384,6 +384,8 @@ describe("Black Hand / Nosferatu antitribu", () => {
       ...catalog,
       cards: catalog.cards.map((c) => (c.name === SHAKAR ? { ...c, text: c.text.replace(" any younger ", " any older ") } : c)),
     };
-    expect(deckOf(unread)!.blocked.map((b) => b.name).sort()).toEqual(["Courier", SHAKAR]);
+    const deck = deckOf(unread)!;
+    expect(deck.blocked.map((b) => b.name)).toEqual([SHAKAR]);
+    expect(deck.dealable).toBe(false);
   });
 });

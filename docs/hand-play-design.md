@@ -4405,9 +4405,10 @@ The owner answered question 4 "build it" on December 19, 2026.
 §13 is built, and Anarch Barons is dealable. This section designs the
 tools for the next closest half-built precons. The owner took every
 recommendation in §14.9 on December 19, 2026, which reopened §10's
-answer on allies. Steps 1 to 4 are built: Tool A (0.13.47, §14.10), Tool B
-(0.13.48, §14.12), Tool C (0.13.49, §14.13) and Tool D's Shakar (0.13.50,
-§14.14).
+answer on allies. Steps 1 to 5 are built: Tool A (0.13.47, §14.10), Tool B
+(0.13.48, §14.12), Tool C (0.13.49, §14.13), Tool D's Shakar (0.13.50,
+§14.14) and Tool D's Courier (0.13.51, §14.15). Step 6, the vampire-reader
+audit (§14.11), is next.
 
 ### 14.1 Where the decks stand
 
@@ -5044,3 +5045,128 @@ of §14.7.
   deals Fuzz Shakar, with a Black Hand vampire at each seat, and the
   coverage test asserts it was played. The fuzz tallies plays, not granted
   actions, so it doesn't assert that the rush was taken.
+
+### 14.15 Step 5 built: Tool D, Courier (0.13.51)
+
+- **The reader.** `readAllyAbility` reads one more sentence, exactly:
+  "When a minion you control successfully bleeds, you may look at the top
+  card of the library of the Methuselah being bled[, and you may lock (the)
+  <card name> to discard that card]." The def carries `look: { count: 1,
+  whose: "bled" }` (a new `HandLook.whose`) and `bledLook`, with
+  `lockToDiscard` when the second clause is printed. The sentence is taken
+  out before the scans, so `readLook` never sees it. Any other shape (another
+  count, another library, another name, another subject) falls to
+  `readLook`'s refusal, "no tool shows one player a card in a library yet",
+  as it did before. `readLook` itself is unchanged, so a vampire or a
+  library card that prints "the library of the Methuselah being bled" is
+  still refused. The sentence stays in the def's `ability`, which is what the
+  ally's own window shows.
+- **The trigger.** It's the built `onBleedSuccess`, which the engine fires
+  for every card in play after a bleed of 1 or more succeeds
+  (`addBledLook`, `handplay.ts`). No new engine hook. It opens a window for
+  the ally's controller when the acting minion's controller is that player,
+  the Courier included. The window is raised above the action frame, in the
+  bleeding player's own turn, so it reveals nothing. It opens once for each
+  Courier for each bleed, because the hook fires once. It doesn't open when
+  the bled Methuselah has been ousted or has an empty library.
+- **The window.** It's narrow, as Oubliette's is (§14.13). It applies this
+  clause and nothing else: Done, then the look, then the discard
+  (`bledLookOptions`). The window carries the bled Methuselah (`bled`) and,
+  once it has looked, the card the look showed (`bledLooked`), through
+  `raiseHandWindow`. The ally's own `hand:use` window never offers this
+  look, because it names no bleed.
+  - **The look** is the `lookLibrary` tool of §13.3: `CardsRevealed` to the
+    Courier's player, then a `handLook` choice only that player is asked. It's
+    latched by `bledLooked`, not by what the player already knows, so it's
+    offered once in each window. It's offered to a locked Courier too.
+  - **The discard** is offered only after the look, only while the card the
+    look showed is still on top, and only while this Courier is in play,
+    its player's and unlocked. One move locks the Courier (`MinionLocked`,
+    the lock tool's event) and then moves the card to its owner's ash heap
+    through the built `LibraryTopBurned`. That's the event the existing
+    "burn the top card" pair already uses, so `wire.ts` is unchanged. The
+    discard is public.
+- **"Courier gets -1 intercept when attempting to block a vampire"** is
+  applied by hand, as §14.5 says. The reader doesn't refuse it: the
+  `PERMANENT_REFUSED` pattern for a penalty on the minion carrying a card
+  matches "This ally gets", not the card's own name. While an action is open
+  to blocks, the Courier's own window offers the `intercept` tool on the
+  Courier (the test checks Carol's bleed at Alice).
+- **Rules readings.**
+  - "Successfully bleeds" is a bleed action that succeeds and makes the
+    Methuselah burn 1 or more pool (p. 21), which is exactly when
+    `onBleedSuccess` fires. It's the reading the built Capitalist, Alamut,
+    Gostoso and Ilonka use. A blocked bleed, and a bleed reduced to 0, don't
+    open the window.
+  - "The Methuselah being bled" is the hook's `target`, the bleed's final
+    target. After Deflection redirects the bleed, that's the new target
+    (the test checks it with Deflection to Carol). Under Major Boon it's
+    still the target, who is "being bled" while another player pays
+    ("the bleed is still successful").
+  - "A minion you control" is any minion of the Courier's controller: a
+    vampire, the Courier itself, or another ally.
+  - Rulings (`rulings.json`, card 100434): "Needs not be unlocked to let you
+    look at a card" [LSJ 20001102], so a locked Courier still looks. "One
+    Courier only lets you look at the top library card once per bleed"
+    [LSJ 20001102-2], so the look is latched once in each window. "Multiple
+    Courier can look at and discard the top library card in succession"
+    [LSJ 20001102], so each Courier gets its own window. A second Courier
+    may look at the card the first one saw and then discard it, which is why
+    the latch isn't the player's knowledge. An ally with a "lock this ally
+    to" ability can lock to use it the turn it was recruited [ANK 20180517],
+    so the discard doesn't check `cannotActThisTurn`.
+  - The window opens as the bleed's pool is burned, above the action
+    frame, so it's asked before any after-resolution card. That's the moment
+    every built `onBleedSuccess` card acts.
+  - "Discard that card" is the card the look showed. If it's no longer on
+    top (it was drawn, for example), the discard isn't offered.
+- **Corrected at build.** §14.5 asked for "a new move pair". The pair
+  (the top of a library to its ash heap) already existed in every hand
+  window, as "burn the top card of X's library". What's new is that pair
+  behind the look and the Courier's lock, which the move pays first, so the
+  cost can't be skipped by mistake. The generic pair is still offered in
+  every other hand window, as it was.
+- **Hidden information.** Only the Courier's player sees the card:
+  `CardsRevealed`'s sight is its `to` seat, the `handLook` frame carries the
+  pile and the count, never a name, and the other seats' redacted views name
+  nothing (the test checks Bob and Carol). `bledLooked` holds a library card
+  id, which every seat can already see by position, and the wire swaps it
+  for a placeholder outside its pile. The discard's `LibraryTopBurned` is
+  public.
+- **The result.** Courier is dealt, and every sentence of it is read or
+  applied by hand: its stats, its requirement and recruiting by the engine
+  (§14.10); its trigger, look and lock-to-discard by the engine, chosen by
+  its player; its -1 intercept by hand. No other card's hand-play status
+  changed (every catalogue card was read before and after). Hand play rises
+  from 1,460 cards to 1,461. **Black Hand / Nosferatu antitribu is
+  dealable** at Any card tables. Its blocked list is empty.
+- **Open questions for the owner.**
+  - Courier says "Courier gets -1 intercept when attempting to block a
+    vampire." That's applied by hand, as §14.5 says, but it's a penalty on
+    the card itself. For a card in play printing "This ally gets -1
+    intercept", `PERMANENT_REFUSED` refuses it as "a penalty on the minion
+    carrying it is one the engine would have to apply by itself", because a
+    player rarely applies a penalty against themselves. **Question:** should
+    the penalty be enforced through a built rule (a static on the ally that
+    lowers its intercept when it attempts to block a vampire), as part of
+    step 6's audit? If so, the pattern should match a card's own name too.
+- **Tests:** `tests/cards/hand-play-courier.test.ts` covers the reader
+  (Courier's def, the look without the discard, and each other shape refused
+  by its reason). It checks that the window opens for the Courier's player
+  after a successful bleed by V1 or by the Courier itself, offering exactly
+  Done and the look at Bob's library. It checks that only Alice sees the card,
+  that the look is offered once, and that the discard then locks the Courier
+  and moves exactly Bob's top card to Bob's ash heap. A locked Courier still
+  looks but has no discard, and the discard isn't offered before the look or
+  once the card has left the top. After Deflection, the window names Carol.
+  Two Couriers each get a window, and the second discards the card the first
+  saw. The window opens once for each bleed, and again for the next bleed.
+  No window opens for a blocked bleed, a hunt, an opponent's bleed (Carol's
+  own Courier opens instead), a Courier in hand, or an empty library. The
+  ally's own window never offers the look, and it offers the -1 intercept
+  tool while an action is open to blocks. Last, it checks that Nosferatu
+  antitribu is dealable, and that with Courier's look unread, Courier alone
+  blocks it. The hand-play fuzz deals Fuzz Courier, and the coverage test
+  asserts it was played and that the `lookLibrary` tool was used. The fuzz
+  accepts the lock before a library-to-ash-heap move. It doesn't assert that
+  a discard was taken.

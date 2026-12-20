@@ -1017,6 +1017,16 @@ export function handToolOptions(frame: ChoiceFrame, state: GameState): LegalOpti
     }
     return out;
   }
+  // §14.15: the window a successful bleed opens for Courier's clause. It
+  // applies that clause and nothing else, as Oubliette's does: the look at
+  // the bled Methuselah's library, then the lock-to-discard. Its other
+  // sentence ("-1 intercept when attempting to block a vampire") is the
+  // ally's own `hand:use` window's.
+  if (frame.params["bled"] !== undefined) {
+    const bl = handLookOf(state, frame.cardName);
+    if (bl?.whose === "bled") out.push(...bledLookOptions(frame, state, me, bl.count));
+    return out;
+  }
 
   const standing = state.seats.filter((s) => !s.ousted);
   for (const s of standing) {
@@ -1230,8 +1240,10 @@ export function handToolOptions(frame: ChoiceFrame, state: GameState): LegalOpti
   // §13.3: the look at a library the window's card prints, its count and
   // whose library read from the text. Not offered while every card it
   // would show is already known, so it is offered once per look.
+  // A look at the bled Methuselah's library is offered only in the window
+  // the bleed opens (above), never here.
   const look = handLookOf(state, frame.cardName);
-  if (look) {
+  if (look && look.whose !== "bled") {
     for (const s of standing) {
       if (look.whose === "own" && s.id !== me.id) continue;
       if (look.whose === "prey" && s.id !== preyOf(state, me.id)) continue;
@@ -1756,6 +1768,15 @@ function applyMove(choice: Extract<LegalOption, { kind: "answerChoice" }>, ops: 
     case "library": {
       if (p["top"] === "1") {
         const top = seat.library[0];
+        // §14.15: "lock the Courier to discard that card": the lock is the
+        // cost, paid first, and only for the card the look showed, still on
+        // top (`bledLookOptions`).
+        const lock = p["lock"];
+        if (lock !== undefined) {
+          const courier = findMinion(ops.state, lock);
+          if (!top || top.id !== card || !courier || courier.locked || to !== "ashHeap") return;
+          ops.emit({ type: "MinionLocked", minion: courier.id });
+        }
         if (top && to === "ashHeap") ops.emit({ type: "LibraryTopBurned", seat: pile, cardId: top.id, name: top.name });
         // §13.3: shown to the table where it is, and moved unseen to the
         // bottom (`LibraryCardMoved` names no card).
@@ -1863,12 +1884,21 @@ export function applyHandTool(
           burned: Number(frame.params["burned"] ?? "0") + (tool === "blood" && target === burnOn ? 1 : 0),
         }
       : undefined;
+  // §14.15: the bleed's window keeps the bled Methuselah, and the look
+  // latches it on the card it shows (`bledLookOptions`).
+  const bledSeat = frame.params["bled"];
+  const looked =
+    frame.params["bledLooked"] ??
+    (tool === "lookLibrary" && bledSeat !== undefined && target === bledSeat
+      ? ops.state.seats.find((s) => s.id === bledSeat)?.library[0]?.id
+      : undefined);
   raiseHandWindow(ops, {
     seat: frame.seat,
     cardName: frame.cardName,
     cardId: frame.cardId,
     actionId: frame.params["actionId"] ?? null,
     beforeBurn: frame.params["beforeBurn"] === "1",
+    ...(bledSeat !== undefined ? { bled: { seat: bledSeat, ...(looked !== undefined ? { looked } : {}) } } : {}),
     ...(voter !== undefined ? { voter } : {}),
     ...(pending !== undefined ? { pending } : {}),
     // The damage tool's bound and tally, and whose damage it is (§12.2).
@@ -2165,6 +2195,64 @@ function handLookOf(state: GameState, name: string): HandLook | undefined {
   const hp = state.handPlay;
   if (!hp) return undefined;
   return hp.cards[name]?.look ?? Object.values(hp.vampires ?? {}).find((v) => v.name === name)?.look;
+}
+
+/**
+ * §14.15: Courier's tools in the window a successful bleed opens ("you may
+ * look at the top card of the library of the Methuselah being bled, and you
+ * may lock the Courier to discard that card"). Only in that window, which
+ * names the bled Methuselah (`bled`); never in the ally's own `hand:use`
+ * window, which names no bleed.
+ *
+ * - The look, once per window: "One Courier only lets you look at the top
+ *   library card once per bleed" [LSJ 20001102-2]. The latch is the
+ *   window's `bledLooked`, not what the player already knows, because
+ *   "multiple Courier can look at and discard the top library card in
+ *   succession" [LSJ 20001102]: a second Courier may look at a card the
+ *   first one saw, and then discard it. The Courier "needs not be unlocked
+ *   to let you look at a card" [LSJ 20001102], so a locked one looks too.
+ * - The discard, only after the look, only while the card it saw is still
+ *   on top, and only while this Courier is in play, its player's and
+ *   unlocked: locking it is the cost, so the one move locks it and then puts
+ *   the card in its owner's ash heap (`MinionLocked`, then the built
+ *   `LibraryTopBurned` the "burn the top card" pair uses). It may be locked
+ *   the turn it was recruited [ANK 20180517].
+ */
+function bledLookOptions(frame: ChoiceFrame, state: GameState, me: GameState["seats"][number], count: number): LegalOption[] {
+  const pile = state.seats.find((s) => s.id === frame.params["bled"]);
+  if (!pile || pile.ousted || pile.library.length === 0) return [];
+  const out: LegalOption[] = [];
+  const base = `choice:${frame.cardName}:${frame.cardId}:${HAND_WINDOW_KEY}`;
+  const whose = pile.id === me.id ? "your" : `${pile.id}'s`;
+  const looked = frame.params["bledLooked"];
+  if (looked === undefined) {
+    const top = pile.library.slice(0, count);
+    const cards = top.length === 1 ? "the top card" : `the top ${top.length} cards`;
+    out.push({
+      id: `${base}:looklib:${pile.id}`,
+      kind: "answerChoice",
+      label: `${frame.cardName} by hand: look at ${cards} of ${whose} library (the Methuselah being bled)`,
+      params: { tool: "lookLibrary", target: pile.id, delta: String(top.length) },
+    });
+    return out;
+  }
+  const courier = findMinion(state, frame.cardId);
+  const top = pile.library[0]!;
+  if (
+    state.handPlay?.cards[frame.cardName]?.bledLook?.lockToDiscard === true &&
+    top.id === looked &&
+    courier !== null &&
+    courier.controller === me.id &&
+    !courier.locked
+  ) {
+    out.push({
+      id: `${base}:move:lockdiscard:${pile.id}:ashHeap`,
+      kind: "answerChoice",
+      label: `${frame.cardName} by hand: lock ${courier.name} to discard ${top.name} from the top of ${whose} library`,
+      params: { tool: "move", target: pile.id, from: "library", to: "ashHeap", top: "1", card: top.id, lock: courier.id },
+    });
+  }
+  return out;
 }
 
 /** The look's one option, naming the cards top first: offered only to the
@@ -2809,6 +2897,41 @@ function addAshHeapEquip(h: CardHandler, name: string, stealth: number): void {
   };
 }
 
+/**
+ * §14.15: "When a minion you control successfully bleeds, you may look at
+ * the top card of the library of the Methuselah being bled …" (Courier).
+ * The built `onBleedSuccess`, which the engine fires for every card in play
+ * after a bleed of 1 or more succeeds (p. 21: the action succeeds and pool
+ * is burned), with `target` the Methuselah who was bled: after a redirect,
+ * the new target; under Major Boon, still the target, who is "being bled"
+ * though another pays. The window opens for the ally's controller when the
+ * acting minion was theirs, the ally among them, above the action frame, so
+ * it is asked in their own turn before the action goes on. Each bleed
+ * fires the hook once, so each Courier gets one window per bleed
+ * [LSJ 20001102-2]; its look is latched inside it (`bledLookOptions`). No
+ * window when the bled Methuselah has been ousted or has no library: there
+ * is nothing to look at.
+ */
+function addBledLook(h: CardHandler, name: string): void {
+  const prior = h.onBleedSuccess?.bind(h);
+  h.onBleedSuccess = (entry, owner, info, ops) => {
+    prior?.(entry, owner, info, ops);
+    const hd = selfOf(entry, owner, ops.state);
+    if (!hd || info.actingSeat !== hd.seat) return;
+    const me = ops.state.seats.find((s) => s.id === hd.seat);
+    const pile = ops.state.seats.find((s) => s.id === info.target);
+    if (!me || me.ousted || !pile || pile.ousted || pile.library.length === 0) return;
+    raiseHandWindow(ops, {
+      seat: hd.seat,
+      cardName: name,
+      cardId: entry.card.id,
+      actionId: null,
+      actor: null,
+      bled: { seat: pile.id },
+    });
+  };
+}
+
 /** The minion a permanent played by hand sits on, and whose controller
  *  uses it (step 6). Its holder may change hands with it; the card's own
  *  controller is the minion's. */
@@ -2934,6 +3057,7 @@ export function registryFor(state: GameState, base: HandlerRegistry): HandlerReg
     // the ally itself uses it, and takes the action it prints.
     if (def.types.length === 1 && (def.types[0] === "Ally" || def.types[0] === "Master") && def.ally) {
       addHandUse(h, def.name, def.ability !== undefined, def.action, selfOf, false, false, def);
+      if (def.bledLook) addBledLook(h, def.name);
     }
     // A master that stays in play (0.12.56), or an event (0.12.57, always
     // in the region): from its controller's region,

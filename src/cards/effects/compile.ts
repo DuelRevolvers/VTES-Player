@@ -198,6 +198,10 @@ export function raiseHandWindow(
      *  minion burns N blood or life after combat ends" (Oubliette): the
      *  minion, N, and how much this window has burned so far. */
     afterCombat?: { minion: MinionId; amount: number; burned: number };
+    /** §14.15: the window a successful bleed opens for "the library of the
+     *  Methuselah being bled" (Courier): that Methuselah, and the card the
+     *  window's look showed, once it has looked. */
+    bled?: { seat: SeatId; looked?: CardInstanceId };
   },
 ): void {
   const d = args.damage;
@@ -220,6 +224,7 @@ export function raiseHandWindow(
         : {}),
       ...(args.skipUnlock ? { skipUnlock: "1" } : {}),
       ...(args.afterCombat ? afterCombatParams(args.afterCombat) : {}),
+      ...(args.bled ? { bled: args.bled.seat, ...(args.bled.looked ? { bledLooked: args.bled.looked } : {}) } : {}),
       ...(args.beforeBurn ? { beforeBurn: "1" } : {}),
       ...(args.voter ? { voter: args.voter } : {}),
       ...(args.pending ? { pending: args.pending } : {}),
