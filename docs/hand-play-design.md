@@ -4584,7 +4584,8 @@ you may lock the Courier to discard that card."
    locks.
 
 "Gets -1 intercept when attempting to block a vampire" is a penalty on
-the Courier itself, applied by hand as for a hand vampire's.
+the Courier itself, applied by hand as for a hand vampire's. (Since
+0.13.52 it's enforced by a built static instead, §14.16.)
 
 ### 14.6 What it unblocks
 
@@ -4617,6 +4618,11 @@ Each step is one version, with all four gates.
    clause the vampire reader admits that `PERMANENT_REFUSED` or
    `ALLY_REFUSED` would refuse is either refused for vampires too, or
    shown to be carried out by an existing tool, with a test either way.
+   **Built 0.13.52** (§14.16), with Courier's penalty and Shakar's bearer
+   check.
+7. **The three answered questions of §14.12 and §14.13** (the torpor
+   question, Psyche!, Tool B's rider): to be designed in §14.17 and built
+   in 0.13.53 after owner review.
 
 ### 14.8 Tests
 
@@ -4790,7 +4796,9 @@ of §14.7.
   and hand play now shares it. It's not changed here. **Question for the
   owner:** should "the action continues as if unblocked" need the card's
   strike to have resolved, or the actor to be ready? If so, the fix goes
-  in the rider, for all three cards at once.
+  in the rider, for all three cards at once. **Answered: yes** (owner,
+  December 19, 2026). To be designed in §14.17 and built in 0.13.53 after
+  owner review.
 - **The result.** Shadow Body and Flow Within the Mountain are dealt.
   Every sentence of both is read. Hand play rises from 1,455 cards to
   1,457. Parliament of Shadows now waits on Oubliette alone (step 3).
@@ -4879,7 +4887,9 @@ of §14.7.
   effect that ends a combat". This is the built Psyche!'s behaviour and
   isn't changed here. The rematch test sets the rematch flag directly.
   **Question for the owner:** should Psyche! superior be playable after a
-  "Strike: combat ends" has resolved?
+  "Strike: combat ends" has resolved? **Answered: yes** (owner, December
+  19, 2026). To be designed in §14.17 and built in 0.13.53 after owner
+  review.
 - **Open question: Tool B's reading versus this one.** Tool B queues
   "the action continues as if unblocked" at the choice, as the built Form
   of Mist and Torrent do (§14.12, "Found at build"). Oubliette's rulings
@@ -4887,7 +4897,8 @@ of §14.7.
   of Mist's rulings say nothing about a dodge. **Question for the owner:**
   should the "continues as if unblocked" rider also wait for its strike to
   resolve? If so, it moves to `ridersOnResolve`, for all three cards at
-  once.
+  once. **Answered: yes** (owner, December 19, 2026). To be designed in
+  §14.17 and built in 0.13.53 after owner review.
 - **The result.** Oubliette is dealt, and every sentence of it is read.
   Hand play rises from 1,457 cards to 1,458. **Parliament of Shadows is
   dealable** at Any card tables. Its blocked list is empty.
@@ -5012,7 +5023,8 @@ of §14.7.
   gets the maneuver and press tools (`combatantParams`), as for any master
   on a vampire since 0.12.56 and the in-play Shadow of the Beast. It's the
   only card besides Shakar that the widening deals. Hand play rises from
-  1,458 cards to 1,460.
+  1,458 cards to 1,460. **Question for the owner:** should Ishtarri Warlord
+  stay dealable? **Answered: keep it dealable** (owner, December 19, 2026).
 - **Open question for the owner.** Shakar says "This Black Hand vampire
   can enter combat with any younger non-Black Hand vampire as a Ⓓ action."
   The build reads "This Black Hand vampire" as naming the bearer, as the
@@ -5022,7 +5034,9 @@ of §14.7.
   example if the card that made it Black Hand leaves play. **Question:** should the action
   need its bearer to still be Black Hand? If so, `rushGrant.who` gains a
   `blackHand` term that `permanentRushGrant`'s `matches` reads, for Shakar
-  and any later card with the same phrase.
+  and any later card with the same phrase. **Answered: yes, the bearer
+  must still be Black Hand** (owner, December 19, 2026). Built in 0.13.52
+  (§14.16).
 - **The result.** Shakar is dealt, and every sentence of it is read.
   Black Hand / Nosferatu antitribu is now blocked by Courier alone (step 5).
 - **Tests:** `tests/cards/hand-play-shakar.test.ts` covers the reader:
@@ -5150,6 +5164,8 @@ of §14.7.
     the penalty be enforced through a built rule (a static on the ally that
     lowers its intercept when it attempts to block a vampire), as part of
     step 6's audit? If so, the pattern should match a card's own name too.
+    **Answered: yes, enforced through a built static** (owner, December 19,
+    2026). Built in 0.13.52 (§14.16).
 - **Tests:** `tests/cards/hand-play-courier.test.ts` covers the reader
   (Courier's def, the look without the discard, and each other shape refused
   by its reason). It checks that the window opens for the Courier's player
@@ -5170,3 +5186,587 @@ of §14.7.
   asserts it was played and that the `lookLibrary` tool was used. The fuzz
   accepts the lock before a library-to-ash-heap move. It doesn't assert that
   a discard was taken.
+
+### 14.16 Built: step 6, the vampire-reader audit (0.13.52)
+
+The owner approved the audit, Courier's static and Shakar's bearer check
+on December 19, 2026.
+
+- **The audit.** `handVampireDef` now ends with `vampireRefusal`. It asks
+  every entry of `PERMANENT_REFUSED` and `ALLY_REFUSED` of the vampire's
+  ability, except the three that a vampire's own text answers differently.
+  Each of the three is a named entry, so the exception is visible in one
+  place:
+  - `FAILS_REFUSED`. "You may burn the Edge to cause the action to fail"
+    (Victorine Lafourcade) is the player's own choice. It's made from the
+    vampire's window with the built `failAction` tool. A fail the player
+    doesn't choose (`VAMPIRE_FAILS` doesn't match it) is still refused.
+  - `REMOVED_REFUSED`. A card in an ash heap, or the top card of a crypt,
+    leaves the game by the move tool (Luna Giovanni, Prejudice, Ambrogino
+    Giovanni). Removing the vampire itself, or any other card, is still
+    refused.
+  - `SELF_PENALTY_REFUSED`. A vampire's own lasting penalty stays applied
+    by hand, as §7 applies its lasting abilities, until the owner rules
+    (see the open question below).
+  It runs last, so a vampire refused before keeps the reason it had. Five
+  `extras` catch shapes the lists miss in a vampire's own words: its own
+  removal from the game ("remove her from the game"), its own move to the
+  uncontrolled region, "a vampire you control becomes Anarch", "make …
+  Black Hand", and "skip the Determine Range step".
+- **Flight is carried out by the engine.** Flight has no Discipline level
+  here: KRCG lists no Flight in a Gargoyle's Disciplines. The library cards
+  that require [FLIGHT] (As the Crow, Dive Bomb, Circle) are neither built
+  nor dealt (checked at review), so nothing yet asks for it as a Discipline.
+  Dealing one of them later needs Flight read as a Discipline level. Every built flight check reads a `flight` tag on the
+  minion's attached entries (Earthshock's `notVsFlight`, High Ground's
+  `requiresFlightAdvantage`, Nest of Eagles's `notTags`). The exact sentence
+  "Flight [FLIGHT]." is now read as a trait (`HandVampireDef.flight`), and
+  `handVampireHandler` puts the tag on the vampire's crypt entry. Any other
+  sentence that names flight is refused by `PERMANENT_REFUSED`'s flight
+  entry.
+- **Courier's penalty is enforced.** `readAllyAbility` reads "<its name> |
+  This ally gets ±N intercept (when attempting to block a vampire | against
+  vampires)." into `HandCardDef.interceptVsVampires`. `handSpecFor`
+  compiles that to the ally's `permanent.statics.conditional: [{ intercept:
+  N, actingMinion: { kind: "vampire" } }]`. That's the shape the built
+  Carlton Van Wyk carries, so no new vocabulary was needed. `allyEntryFor`
+  puts it on the ally's own entry, and `currentIntercept` reads it through
+  `conditionalStatic`. It applies to the ally's block of a vampire's action
+  and never of an ally's. `PERMANENT_REFUSED`'s self-penalty is now also
+  asked by the card's own name (`ownPenalty`, in both `readAllyAbility` and
+  `scanAbility`). So "Courier gets -1 stealth" is refused by its reason.
+  No other catalogue card's verdict changed.
+- **Shakar's bearer check.** `rushGrant.who` gains `blackHand`, and
+  `permanentRushGrant`'s `matches` asks it through `isBlackHand`, which
+  Dominion's placement also asks. `BEARER_RUSH` sets `bearerRush.blackHand`
+  from "This Black Hand vampire", and `handSpecFor` passes it on. Any other
+  bearer qualifier ("This Sabbat vampire") has no term to ask, so it's
+  refused with "its rush's acting vampire can't be checked yet". The check
+  is made as the action is offered. The ruling is: "The action provided by
+  this card is considered to be an action requiring the listed
+  clan/sect/capacity/title" [LSJ 2008].
+- **The audit table.** This was run over every unbuilt vampire hand play
+  deals, the population of §14.11 (scratch script, catalogue of December
+  19). It counts the vampires whose ability prints each clause. The
+  "before" and "after" columns are the counts before and after this step.
+
+  | Clause (list) | Before | After | Decision |
+  | --- | ---: | ---: | --- |
+  | "instead" (P) | 9 | 0 | Refused: a replacement |
+  | "remove … from the game" (A) | 9 | 3 | Self-removal refused (5). Ash heap removals are the move tool's (3). Gilbert Duane is refused for his sect change |
+  | An immunity (P) | 2 | 0 | Refused |
+  | "set the range" (A) | 1 | 0 | Refused: the range tool doesn't skip the Determine Range step |
+  | Flight (P) | 24 | 0 | "Flight [FLIGHT]." is the built tag (23 stay dealt). Grotesque is refused for its self-removal |
+  | "cancel" (P) | 12 | 0 | Refused: the cancel tool is only in a hand card's own as-played window (`pending`) |
+  | "fails" (P) | 3 | 2 | The player's own choice is the `failAction` tool (Edward Vignes, Victorine). Yavu Matebo is refused for his move to the uncontrolled region |
+  | Toll on a blocker (P) | 1 | 0 | Refused |
+  | Capacity change (P) | 2 | 0 | Refused |
+  | Sect change (P, plus "becomes Anarch") | 2 | 0 | Refused |
+  | A card put on a card (P, A) | 2 | 0 | Refused |
+  | Another Methuselah's clause (P) | 2 | 0 | Refused |
+  | Cost of X (P) | 1 | 0 | Refused |
+  | The rest of the game (P) | 1 | 0 | Refused |
+  | A trait given ("make … Black Hand") | 1 | 0 | Refused |
+  | Self-penalty by own name | 19 | 18 | Left by hand (open question) |
+
+  The other entries of both lists match no dealt vampire, before or after.
+  A cost change is taken out first by `readCostChanges`, so it doesn't
+  match here. They're asked anyway, so a later reader change can't admit
+  them unnoticed. P is `PERMANENT_REFUSED`, A is `ALLY_REFUSED`.
+- **Verdicts that changed: 41 vampires, all from dealt to refused.**
+  - Replacement: Agaitas, Anson, Azrael, Genina, Heather Florent, Lucas
+    Halton, Victor Pelletier and Zelios.
+  - Self-removal: Anarch Convert, Byzar, Ezmerelda, Grotesque and Philippe
+    de Marseilles.
+  - Immunity: Carolina Vález and Mictlantecuhtli.
+  - Range: Cailean.
+  - Cancel: Asguresh, Count Zaroff, Diana Iadanza, Jan Pieterzoon (G2
+    ADV), Khalu, Klaus van der Veken, Lucita (G2 ADV), Michaela, Mithras
+    (G3), Santaleous, T.J. and Watenda.
+  - Toll on a blocker: Jason.
+  - Capacity: Tariq (G2 ADV) and Violet Tremain.
+  - Sect change: Tegyrius (G2) and Gilbert Duane (G6).
+  - A card put on a card: Hukros and Husamettin.
+  - Another Methuselah's clause: Jacob and Schuyler.
+  - Cost of X: Gisela Harden.
+  - The rest of the game: Al-Muntaquim.
+  - Move to the uncontrolled region: Yavu Matebo.
+  - Trait given: Gerald FitzGerald.
+
+  No library card's verdict changed. Courier stays dealt, now with its
+  static.
+- **Precons whose dealability changed: two became undealable.**
+  - **Sabbat Preconstructed / Parliament of Shadows** is blocked by Carolina
+    Vález (G5) alone, for her "immune to damage from allies and retainers".
+    An immune minion takes the damage "inflicted unsuccessfully" (p. 32).
+    The hand prevent tool isn't that: it can't touch unpreventable damage,
+    and it isn't offered for damage outside combat. No built static makes
+    damage from a kind of source inflicted unsuccessfully. The nearest is
+    Charnas's `immuneToEmployerDamage`, which is for a retainer.
+  - **Black Hand / Nosferatu antitribu** is blocked by Cailean (G2) alone,
+    for "skip the Determine Range step". The hand `range` tool calls
+    `setCombatRange`, which sets the range but leaves the step, so the
+    opponent could still maneuver. The engine's own skip exists
+    (`AIM_SET_RANGE`, [RTR 19970630]), but no hand tool reaches it.
+  Three precons that were already blocked gained a blocker: Alastors
+  (Lucas Halton), Osebo (Khalu) and Sabbat War / Tzimisce (Violet Tremain).
+- **Found at build.**
+  - The hand `range` tool and the built High Ground (`setRangeLong`) set
+    the range without skipping the Determine Range step. The engine's
+    Target Head path does skip it, citing [RTR 19970630]. If that ruling
+    holds for every "set the range", both are wrong in the same way. They
+    aren't changed here.
+  - "Any action directed at you fails" isn't matched by
+    `FAILS_REFUSED`'s pattern (it needs "action fails" or "to fail"). No
+    dealt card prints that shape today.
+  - Brunhilde (G3 ADV): "The action to become Anarch costs vampires you
+    control 0 blood" stays dealt. No list entry matches it. It wasn't
+    checked whether the engine has an action to become Anarch.
+- **Open questions for the owner.**
+  - **Parliament of Shadows and Nosferatu antitribu.** Each now waits on one
+    vampire. Should §14.17 design the tool for each? For Carolina, that's a
+    static for "immune to damage from <kinds>", read where damage is
+    inflicted. For Cailean, that's the range tool skipping the step when a
+    hand card prints it.
+  - **A vampire's own lasting penalty** ("Royce gets -1 stealth when
+    bleeding", "Christine gets -1 intercept during bleed actions", "Delilah
+    gets -1 intercept against older vampires"). 18 dealt vampires print
+    one, and its player applies it by hand against themselves. That's the
+    reason `PERMANENT_REFUSED` gives for refusing it on a card in play. Most
+    fit a built conditional static (`actionKinds`, `actingMinion`), as
+    Courier's now does. The rest would be refused. **Question:** should they
+    be read into those statics or refused? The 18 are Alfred Benezri,
+    Arriette Sylla, Blythe Candeleria, Céleste, Christine Boscacci, Delilah
+    Monroe, Erinyi, Fabrizia Contreraz, Fairuza, Harlan Graves, Hillanvale,
+    Kisha Bhimji, Lisa Noble, Maldavis, Martin Franckel, Richard Tauber,
+    Royce and Volo.
+- **The result.** Hand play falls from 1,461 cards to 1,420 (the 41
+  vampires above). Every vampire it still deals has been asked every entry
+  of both lists.
+- **Tests.**
+  - `tests/cards/hand-play-vampire-audit.test.ts` pins each refused family
+    by its reason on a real catalogue vampire, with the same card dealt once
+    the sentence is taken out. It also checks that a flight sentence, a fail
+    the player doesn't choose, and the removal of a card from a hand are
+    still refused. Flight: Obsidian's def and crypt-entry tag, and Nest of
+    Eagles isn't offered against its bleed but is offered without the tag.
+    Fails: Victorine's window offers `failaction` during Carol's bleed at
+    Alice, and the bleed fails; with no action under way, it isn't
+    offered. Ash heap: Prejudice's window removes a card in Bob's ash heap,
+    and no move ever takes a minion in play out of the game.
+  - `hand-play-courier.test.ts` covers the read static, its compiled shape,
+    "This ally gets …", and the shapes still refused by their reason. On
+    Carol's bleed at Alice, the Courier's intercept is -1 and V1's is 0. On
+    an ally's bleed, the Courier's is 0, and so is a Courier without the
+    static.
+  - `hand-play-shakar.test.ts` checks that the rush isn't offered once the
+    bearer stops being Black Hand while Shakar stays on it, with a positive
+    control. It also checks the refused bearer qualifier.
+  - The deck tests in `hand-play-courier`, `-shakar`, `-after-combat` and
+    `-unblocked` now pin the new blockers by name, with positive controls.
+
+### 14.17 Design: strikes that end combat (for 0.13.53)
+
+Design, December 20, 2026, for owner review. Nothing here is built. It
+designs the three questions the owner answered yes on December 19, 2026:
+§14.12's torpor question and §14.13's Tool B question (one fix, item 1),
+and §14.13's Psyche! question (item 2). Options B and C are new, and not
+approved.
+
+**Where the rulebook cuts against the readings. Read this first.**
+
+- **A dodge doesn't stop "the action continues as if unblocked".** The
+  rulebook says: "Combat ends is not affected by a dodge, since dodge only
+  cancels effects that are directed at the dodging minion" (p. 33). A dodge
+  "protects the dodging minion and their possessions from the effects of
+  the opposing strike" (p. 33). Continuing the action is an effect on the
+  action and on the striker, not on the dodging minion. Oubliette's
+  "If the strike is dodged, no blood is burned" [LSJ 19980526]
+  [RTR 20041202] fits p. 33, because Oubliette's clause is on the opposing
+  minion. So does Catatonic Fear's, which cites the same rulings. None of
+  the rulings on Torrent, Form of Mist, Shadow Body or Flow Within the
+  Mountain names a dodge. So the "As above, and …" structure doesn't carry
+  Oubliette's dodge ruling over: the two clauses are aimed at different
+  things. Item 1 below follows p. 33 and recommends it (question 2).
+- **A first strike can't send the actor to torpor before its combat-ends
+  strike resolves.** A combat-ends strike "is always the first to resolve,
+  even before a strike done with first strike", and "it ends combat before
+  other strikes or other strike resolution effects are resolved" (p. 33).
+  "A strike done with first strike will still not resolve before a combat
+  ends effect (which always resolves first)" (p. 34). The engine agrees:
+  `resolveStrikes` never splits a round in which either strike is "combat
+  ends". So the example in §14.12's "Found at build" can't happen. The fix
+  still matters, for the cases in §14.17.2 that can.
+
+#### 14.17.1 The rulebook pages
+
+Pages are the printed numbers.
+
+| Page | What it says | Used for |
+| --- | --- | --- |
+| p. 27 | If the action is blocked, "the effects of the action do not take place". | What "as if unblocked" undoes |
+| p. 28 | "Only ready minions can participate in combat." | Psyche!'s rematch |
+| p. 30 | Strikes are chosen acting minion first, then resolved simultaneously, "except for a few special cases". "If one or both of the combatants are no longer ready … the round and the combat end immediately. This is true at any point during combat." | A strike that never resolves |
+| p. 31 | "If a strike card is cancelled, the minion who played it must choose a strike." | A strike that never resolves |
+| p. 32 | Immune to damage: unprevented damage from that source "is inflicted unsuccessfully". | Option B |
+| p. 33 | End of Round "also occurs even if combat ends prematurely". Dodge, and Combat Ends, as quoted above. | Items 1 and 2 |
+| p. 34 | First Strike, as quoted above. A vampire in torpor "can perform no action except the 'leave torpor' action" and "is not ready". | Item 1 |
+
+The rulebook says nothing about an acting vampire sent to torpor while its
+action is under way. The nearest ruling is Yawp Court's: "If the acting
+minion is not ready after the combat, then the action ends and no
+referendum is conducted" [LSJ 20060902]. §14.16 cited p. 31 for "inflicted
+unsuccessfully". The sentence is on p. 32.
+
+#### 14.17.2 Item 1: "as if unblocked" waits for its strike
+
+**The cards.** Two built cards: Torrent superior and Form of Mist superior.
+Two hand cards through Tool B (§14.12): Shadow Body superior and Flow Within
+the Mountain superior.
+
+**Today.** Each queues the `continueAction` rider when its strike is
+CHOSEN: `compile.ts`'s `afterCombatEnds` branch for the built cards, and
+`ops.addAfterCombatRider` in `submitStrike` (`handplay.ts`) for Tool B. The
+rider then runs whatever ended the combat.
+
+**When the strike doesn't resolve.** With the first-strike case ruled out,
+these are the cases left:
+
+- **A combatant isn't ready when strikes would resolve** (p. 30).
+  `settleCombat` then sets `endedPrematurely` and jumps to End of Round, so
+  `resolveStrikes` never runs.
+- **The combat ends by another effect after the strike is chosen and
+  before it resolves.** For example, a hand window's "combat ends" or a
+  card that calls `endCombatFromOutside`.
+- **The strike card is cancelled** (p. 31). No built card cancels a strike
+  card today, so this is a guard, not a case.
+
+**The change.**
+
+1. **The rider moves onto the strike.** `continueAction` joins
+   `Strike.ridersOnResolve`, the field §14.13 added for Oubliette. No new
+   field or rider kind.
+   - `compile.ts`, the `strikeCombatEnds` case: when the same mode has an
+     `afterCombatEnds` effect with `continueAction`, the rider is passed to
+     `chooseCardStrike` as `ridersOnResolve`. The `afterCombatEnds` case
+     stops queuing `continueAction`. Every built `continueAction` sits
+     beside a `strikeCombatEnds` (Torrent, Form of Mist). A mode with
+     `continueAction` and no combat-ends strike throws at compile, so the
+     field can't lose its reader.
+   - `handplay.ts`, `submitStrike`: the Tool B rider goes into
+     `params.ridersOnResolve`, beside `burnWindow`, instead of
+     `ops.addAfterCombatRider`. `unblockedHolds` is still asked at Done.
+2. **`queueStrikeRiders` asks the dodge per rider.** Today a dodge drops
+   every rider. Under p. 33, a dodge drops only a rider whose effect is on
+   the dodging minion: `burnWindow` today. `continueAction` is queued even
+   when the strike is dodged. A small set in `engine.ts`,
+   `ON_OPPOSING_MINION`, names the kinds a dodge cancels. If the owner keeps
+   the dodge reading instead (question 2), `continueAction` joins that set,
+   and the reading goes in CLAUDE.md's "Known deviations", because p. 33
+   speaks.
+3. **The actor must be ready to go on** (question 3).
+   `applyAfterCombatRiders`'s `continueAction` case adds `isReady(m)` beside
+   its `af.step === "blocked"` and blood checks. A vampire in torpor "can
+   perform no action" (p. 34), and Yawp Court's ruling ends the action in
+   the same spot [LSJ 20060902]. This covers a vampire sent to torpor in End
+   of Round, after its strike has resolved. If the check fails, no blood is
+   burned (Form of Mist's 1 blood), and the action fails as blocked.
+
+**What stays.** The rider's other guards: the action must still be blocked
+when combat ends, so never after a rush [RTR 19970630]. A rematch or Fast
+Reaction drops it [LSJ 19980109] [RTR 20020501]. The return to state A
+keeps `declinedBlocks` [ANK 20190116]. Unlock effects are kept: a strike's
+`unlockSelf` is emitted as the combat-ends strike resolves, before any
+rider.
+
+**What changes in normal games.** Torrent and Form of Mist don't continue
+the action when the combat ends before their strike resolves, or when the
+actor isn't ready as combat ends. A dodge changes nothing for them under
+the recommended reading. Shadow Body and Flow Within the Mountain change
+the same way, by hand. No other card's behaviour changes.
+
+**What the AI and UI see.** No option is added or removed. The hand tool
+`hand:asifunblocked` is offered as before. The rider sits on the strike
+until it resolves, which every seat can already see (strikes are announced,
+p. 30). No new event type, so `wire.ts` is unchanged. No new combat cycle
+step, so CLAUDE.md's "listed in `settleCombat`, `combatDecision` AND
+`applyCombatPass`" rule isn't triggered.
+
+**Found while designing: the four siblings.** Four more built cards queue
+an after-combat rider beside a "Strike: combat ends", at the choice:
+
+| Card | Rider | Its rulings on a dodge |
+| --- | --- | --- |
+| Catatonic Fear superior | `damage` on the opposing minion | "If the strike is dodged, no damage is done" [LSJ 19980526] [RTR 20041202] [LSJ 20070124] |
+| Kiss of Cathari superior | `stun` on the opposing minion | "If the strike is dodged, the opposing minion is not stunned" [LSJ 20070124] |
+| Mercy for the Weak | `gainBlood` for the opposing vampire | None. p. 33 cancels it, because it's an effect on the dodging minion |
+| Pass Through Shadow superior | `attachSelf` on the striker | None. p. 33 doesn't cancel it |
+
+Catatonic Fear and Kiss of Cathari ignore their own dodge rulings today:
+`applyAfterCombatRiders` reads no dodge, and no test covers one. That's a
+defect in normal games. The same move fixes all four: each rider rides
+`ridersOnResolve`, and the first three join `ON_OPPOSING_MINION`. It's not
+approved, so it's question 4.
+
+**Tests.** A new file, `tests/cards/combat-ends-resolution.test.ts`, by
+`runTrace`, with a block, a blocked hunt and real strike options:
+
+- **Torrent resolves:** the blocked hunt continues and gains its blood
+  (positive control).
+- **NEGATIVE, Torrent never resolves:** the combat is ended by another
+  effect after Torrent is chosen. The hunt fails as blocked, and
+  `afterCombatEnds` holds no `continueAction`.
+- **NEGATIVE, before resolution:** right after Torrent is chosen,
+  `afterCombatEnds` holds no `continueAction`, and the strike's
+  `ridersOnResolve` holds exactly one.
+- **Torrent dodged:** the hunt continues (p. 33). If question 2 goes the
+  other way, this test flips, and its name says which reading it pins.
+- **Torrent against a first strike:** the hunt continues, and the
+  opponent's strike deals nothing (p. 33, p. 34).
+- **Both strikes "combat ends":** both resolve, and the hunt continues.
+- **NEGATIVE, actor in torpor:** the actor is sent to torpor in End of
+  Round. The hunt fails as blocked. A ready actor in the same fixture
+  continues (positive control).
+- **Form of Mist:** the same four cases. The 1 blood is burned only when the
+  action goes on, never when it doesn't, and the +1 stealth is applied only
+  then.
+- **Fast Reaction after Torrent:** nothing continues (regression).
+- **Oubliette dodged, beside Torrent dodged:** no burn window, and the
+  action continues. This pins that the dodge set is per rider.
+- In `hand-play-unblocked.test.ts`: Shadow Body's rider is on the strike at
+  Done and not in `afterCombatEnds`, and the four cases above, by hand.
+- If question 4 is approved: Catatonic Fear dodged deals no damage, Kiss of
+  Cathari dodged stuns nobody, Mercy for the Weak dodged gives no blood, and
+  Pass Through Shadow dodged still attaches. Each has an undodged positive
+  control.
+
+#### 14.17.3 Item 2: Psyche! after a strike that ends combat
+
+**The card.** Psyche! superior: "Only usable if both combatants are still
+ready and combat is about to end. Queue a combat with the opposing minion.
+(Not usable if there is already a combat queued. This can interrupt the
+resolution of an effect that ends a combat.)"
+
+**Today.** Its window is End of Round, which still runs after a premature
+end (p. 33). The gate in `compile.ts`'s `combat.endOfRound` case refuses
+`onlyIfCombatWouldEnd` when `cf.willContinue || cf.endedPrematurely`. A
+resolved "Strike: combat ends" sets `endedPrematurely`, so Psyche! is
+refused there. So is any other effect that ends combat
+(`endCombatFromOutside`). The code comment reads `endedPrematurely` as
+"a combatant left the ready region". It's set for both reasons.
+
+**The change.**
+
+1. **A new usable term, `interruptsCombatEnding`,** on Psyche!'s superior
+   mode, for its sentence "This can interrupt the resolution of an effect
+   that ends a combat". The gate becomes: refuse when `cf.willContinue`, or
+   when `cf.endedPrematurely` and the mode doesn't carry the term.
+2. **Readiness stays where it is.** `onlyIfBothCombatantsReady` already
+   refuses a combat that ended because a combatant isn't ready. So the term
+   lifts only the "an effect ended it" half, and needs no new field on the
+   combat frame.
+3. **The queue checks stay.** `cf.rematch` refuses a second Psyche! and
+   Telepathic Tracking after it [ANK 20191219]. `af.queuedCombats` refuses
+   it when a combat is already queued [RTR 20020501].
+
+**Dropping the riders.** Psyche! is played in End of Round, after the
+combat-ends strike has resolved, so its riders are already in
+`cf.afterCombatEnds`. With item 1, that includes `continueAction`. The
+rematch branch of `settleCombat` already filters that list as the combat
+pops: "Effects that end combat and then do something else after combat
+(include continuing the action as if unblocked) will be lost, except for
+unlock effects" [LSJ 19980109] [RTR 20020501]. So Oubliette's
+`burnWindow`, `continueAction` and the siblings' riders are dropped with no
+new code. An unlock is kept, because `unlockSelf` was emitted at resolution.
+Psyche! may be played before or after "at the end of combat" effects
+[LSJ 20021113], which End of Round's window already allows.
+
+**Found while designing: two lists for one question.** The rematch filter
+keeps only `outcome`. Fast Reaction's `lost` set drops six kinds and keeps
+the rest: `outcome`, `burnCard` and `returnStoredBlood`. They've drifted.
+Under Psyche! today, Trap's "Burn this card at the end of combat" and
+Morbidity's "After combat ends, move all the blood from this card to the
+opposing vampire and burn this card" are dropped. Neither is the effect that
+ended the combat, so neither is lost by the ruling. Each card then stays in
+play after its combat. **Recommended fix** (question 6): one exported set,
+`LOST_TO_NEW_COMBAT`, read by both the rematch filter and Fast Reaction.
+A test asserts that every `AfterCombatRider` kind is either in the set or
+named as kept, so a new kind must be sorted.
+
+**What changes in normal games.** Psyche! superior is offered in End of
+Round after any effect that ends a combat, while both combatants are ready
+and nothing is queued. Played after Torrent or Form of Mist, the blocked
+action doesn't continue, and the two fight again. With question 6, Trap and
+Morbidity finish their first combat before the rematch.
+
+**What the AI and UI see.** One more legal option, in a window that
+already opens. The bots choose from legal options, so a blocker holding
+Psyche! can now answer Form of Mist. No new event, no new frame, and no
+new combat cycle step.
+
+**Left out: Telepathic Tracking and Hunting the Quarry.** Their rulings say
+"can be played if the round ends prematurely" [RTR 20030519], and the after
+combat rulings of Torrent, Form of Mist and the rest name "Psyche!,
+Telepathic Tracking". So the same gate is too strict for them too. But
+their superior starts a new round, and `settleCombat` doesn't continue a
+combat that `endedPrematurely`, and a new round doesn't drop the riders.
+That's a separate design (question 7).
+
+**Tests.** In `tests/cards/keepers-combat.test.ts`:
+
+- **Psyche! after Torrent:** offered to the blocker in End of Round. Played,
+  a new combat starts between the same two, the blocked action doesn't
+  continue, and after the rematch it fails as blocked.
+- **Psyche! after Form of Mist:** the same, and Form of Mist's blood isn't
+  burned.
+- **Psyche! after a combat-ends strike that unlocks its striker:** the
+  striker stays unlocked.
+- **Psyche! after a hand window's "combat ends":** offered.
+- **NEGATIVE:** not offered when a combat is already queued, after a second
+  Psyche!, when a combatant isn't ready (the combat ended because one went
+  to torpor), or when a press has continued the combat. Each is pinned by
+  its refusal reason.
+- **NEGATIVE:** Telepathic Tracking and Hunting the Quarry are still
+  refused after a combat-ends strike, by "only if combat would end", until
+  question 7 is answered.
+- **Trap and Morbidity under a rematch** (question 6): Trap is burned and
+  Morbidity's blood goes back as the first combat ends.
+
+In `tests/cards/hand-play-after-combat.test.ts`, the rematch test plays a
+real Psyche! after Oubliette, instead of setting `rematch` by hand. No burn
+window opens, and the rematch starts.
+
+#### 14.17.4 Option B: Carolina Vález (approved)
+
+**The card.** Carolina Vález (G5): "Carolina is immune to damage from
+allies and retainers." Rulings: "Immune means damage is not inflicted,
+even if non-preventable or outside combat" [LSJ 20010627] [LSJ 20010629]
+[LSJ 20090304-1], and she's immune to the unlock damage of allies like
+Abyssal Hunter and Wendell Delburton [ANK 20210228]. Step 6 refused her
+(§14.16), which made Sabbat Preconstructed / Parliament of Shadows
+undealable.
+
+**The design.**
+
+- **A static on the vampire:** `immuneToDamageFrom: ("ally" | "retainer")[]`,
+  on her crypt entry. The reader takes the exact sentence "<name> is immune
+  to damage from allies and retainers." into `HandVampireDef`, and the
+  immunity refusal stays for every other shape.
+- **The source kind on the damage.** An ally's damage names the ally as its
+  `source`, so its kind is read from the minion. A retainer's combat damage
+  is pushed with `source: null` (`retainerDamage` in `resolveStrikes`), so
+  `PendingDamage` gains `fromRetainer`, set at that push.
+- **Checked at the chokepoints:** `pushPendingDamage` for combat, so no
+  prevention window opens and no "successfully inflicts" trigger fires
+  (p. 32), and `applyDamageOutsideCombat` and the after-combat `damage`
+  rider outside it. It's the shape of Charnas's `immuneToEmployerDamage`
+  check in `burnRetainerLife`.
+- **Check at build** how an ally's unlock damage reaches her, and that it
+  names the ally as its source.
+
+**Size:** one static, one damage field, three checks, one reader
+sentence. About one version. Mictlantecuhtli's "immune to damage from
+weapons" could use the same static later, with a weapon flag on the
+damage. **Result:** Parliament of Shadows is dealable again if Carolina is
+its only blocker (§14.16).
+
+#### 14.17.5 Option C: skip the Determine Range step (approved)
+
+**The card.** Cailean (G2): "Each round of combat, before range is
+determined, Cailean can set the range for that round. If he does so, skip
+the Determine Range step for that round." Ruling: "When setting the range
+for the round, no other effect can be used to reset the range, but other
+pre-range effects can be played afterwards" [RTR 19970630] [ANK 20180720].
+
+**Found while designing: three built cards have the same fault.** Every
+"set the range" calls `setCombatRange`, which only writes `cf.range`. The
+Determine Range step still runs, so the other combatant can maneuver the
+range back.
+
+- **High Ground:** "If this minion has flight [FLIGHT] and the opposing
+  minion does not, play before range is determined to set the range for
+  the round to long." Its own ruling says: "When setting the range for the
+  round, no other effect can be used to reset the range. Skip the determine
+  range step this round, but other pre-range effects can be played
+  afterwards" [RTR 19970630] [ANK 20180720]. So [RTR 19970630] applies to
+  it by name. `docs/one-each-round-design.md` §3 says `setCombatRange`
+  already skips the step. It doesn't.
+- **Sniper Rifle** and **Omael Kuman** carry the same ruling, and call the
+  same op.
+- **Target Head** does skip the step (`AIM_SET_RANGE`), but by moving from
+  Before Range straight to Before Strikes, so no pre-range effect can be
+  played after it. That's against [ANK 20180720].
+- The hand `range` tool calls `setCombatRange` too.
+
+**The design.** One fix, in one place, for all of them:
+
+- `setCombatRange` sets the range and marks the round:
+  `cf.rangeSetThisRound = true`. The new-round reset in `settleCombat`
+  clears it.
+- When Before Range is quiet, `settleCombat` goes to Before Strikes instead
+  of Determine Range if the mark is set. So pre-range effects can still be
+  played after the range is set [ANK 20180720], and no maneuver can reset
+  it.
+- While the mark is set, every set-the-range option is refused: High
+  Ground's flight mode, Sniper Rifle, Omael Kuman, Target Head's choice and
+  the hand `range` tool. The first one has priority [PIB 20120214].
+- Target Head's choice sets the mark instead of moving the step.
+- The reader lifts "skip the Determine Range step" for Cailean's exact
+  sentence only, carried out by the `range` tool. **Check at build** that
+  his own window offers that tool in Before Range.
+
+No new combat step: Determine Range is skipped, not added, so the
+three-places rule isn't triggered. **What changes in normal games:** after
+High Ground, Sniper Rifle, Omael Kuman or Target Head sets the range, the
+opponent can't maneuver it back. The AI sees no range-step options in that
+round. Immortal Grapple's "skip the determine range step" also jumps past
+Before Range (`skipRangeNextRound`). Whether it should use the same mark is
+for its own rulings, at build.
+
+**Size:** one combat field, one transition, five gates, one reader
+sentence. About one version. **Result:** Black Hand / Nosferatu antitribu
+is dealable again if Cailean is its only blocker (§14.16).
+
+#### 14.17.6 Build order
+
+1. **0.13.53:** item 1, with questions 2 and 3 as answered, and question 4
+   if approved.
+2. **0.13.54:** item 2, with question 6 if approved.
+3. **Then, if approved:** Option C (it fixes three built cards), then
+   Option B. One version each.
+
+#### 14.17.7 Owner questions
+
+1. **Item 1.** Should "the action continues as if unblocked" be queued only
+   as its "combat ends" strike resolves, for Torrent, Form of Mist and Tool
+   B (§14.17.2)? Recommended: yes.
+2. **The dodge.** p. 33 says a dodge cancels only effects on the dodging
+   minion, so a dodged Torrent still lets the action continue. Follow p. 33,
+   or keep the December 19 reading (a dodge stops it) as a recorded
+   deviation? Recommended: follow p. 33.
+3. **The actor in torpor.** Should the action go on only if the actor is
+   ready when combat ends? The rulebook is silent. p. 34 and Yawp Court
+   [LSJ 20060902] point that way. Recommended: yes.
+4. **The four siblings.** Should Catatonic Fear, Kiss of Cathari, Mercy for
+   the Weak and Pass Through Shadow queue their riders as their strike
+   resolves, with a dodge cancelling the first three? The first two fix a
+   defect against their own rulings. Recommended: yes.
+5. **Item 2.** Should Psyche! superior be playable after any effect that
+   ends a combat, through the `interruptsCombatEnding` term
+   (§14.17.3)? Recommended: yes.
+6. **One list for a new combat.** Should the rematch filter and Fast
+   Reaction share one `LOST_TO_NEW_COMBAT` set, so Trap and Morbidity finish
+   their first combat under Psyche!? Recommended: yes.
+7. **Telepathic Tracking and Hunting the Quarry.** Should a later section
+   design them after a combat-ends strike [RTR 20030519]? Recommended: yes,
+   separately.
+8. **Option B** (Carolina Vález): approve or decline?
+9. **Option C** (skip the Determine Range step, fixing High Ground, Sniper
+   Rifle, Omael Kuman and Target Head too): approve or decline?
+   Recommended: approve, because the three built cards are wrong by their
+   own rulings either way.
+
+**Answered: all nine as recommended** (owner, December 20, 2026). Options
+B and C are both approved. The build follows §14.17.6: item 1 with
+questions 2 to 4 (0.13.53), item 2 with question 6 (0.13.54), then Option
+C, then Option B, one version each. Question 7 waits for its own section.

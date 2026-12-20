@@ -670,6 +670,12 @@ export function handSpecFor(def: HandCardDef): CardSpec {
               // (Detection's static, §12.6): the reader sets it only on a
               // card that goes on a minion.
               ...(def.bearerDoesNotUnlock && !(stays && !stays.attach) ? { bearerDoesNotUnlock: true } : {}),
+              // §14.16: an ally's "<It> gets -1 intercept when attempting to
+              // block a vampire" (Courier), the built Carlton Van Wyk's
+              // conditional static on the ally's own entry.
+              ...(cardType === "ally" && def.interceptVsVampires !== undefined
+                ? { conditional: [{ intercept: def.interceptVsVampires, actingMinion: { kind: "vampire" as const } }] }
+                : {}),
             },
             tags: stays
               ? [...stays.tags]
@@ -700,7 +706,9 @@ export function handSpecFor(def: HandCardDef): CardSpec {
             ...(stays?.attach && def.bearerRush
               ? {
                   rushGrant: {
-                    who: { scope: "bearer" as const },
+                    // §14.16: "This Black Hand vampire" — still Black Hand
+                    // when the action is offered [LSJ 2008].
+                    who: { scope: "bearer" as const, ...(def.bearerRush.blackHand ? { blackHand: true } : {}) },
                     target: {
                       scope: "any" as const,
                       ...(def.bearerRush.targets === "vampire" ? { kind: "vampire" as const } : {}),
@@ -2422,6 +2430,9 @@ function handVampireHandler(def: HandVampireDef): CardHandler {
         ...(def.seraph ? ["seraph"] : []),
         ...(def.infernal ? ["infernal"] : []),
         ...(def.redList ? [RED_LIST_TAG] : []),
+        // §14.16: "Flight [FLIGHT]." — the tag Earthshock, High Ground and
+        // Nest of Eagles read off the minion's attached entries.
+        ...(def.flight ? ["flight"] : []),
         ...(def.slaveOf ? [`${SLAVE_TAG_PREFIX}${def.slaveOf}`] : []),
       ],
       // "Any ready vampire they control may enter combat with a marked Red

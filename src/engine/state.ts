@@ -5508,6 +5508,13 @@ export interface HandVampireDef {
   /** "Red List." (p. 41): a `redList` tag, which the mark, the Red List
    *  action and the trophy award read (`isRedList`). */
   redList?: true;
+  /** "Flight [FLIGHT]." (a Gargoyle's): carried as the `flight` tag every
+   *  built flight check reads off a minion's attached entries (Earthshock,
+   *  High Ground, Nest of Eagles), as for a card that gives flight. The
+   *  library cards that require [FLIGHT] (As the Crow, Dive Bomb, Circle)
+   *  are neither built nor dealt, so it is no Discipline level yet
+   *  (docs/hand-play-design.md §14.16). */
+  flight?: true;
   /** "Budapest circle." (p. 41): the Blood Brother's circle. A vampire
    *  without one is its own circle. Read by no card yet. */
   circle?: string;
@@ -6013,6 +6020,12 @@ export interface HandCardDef {
    *  offered there once; `lockToDiscard` offers, after the look, the lock of
    *  this ally and the discard of the card it saw, as one move. */
   bledLook?: { lockToDiscard?: true };
+  /** "Courier gets -1 intercept when attempting to block a vampire" (an
+   *  ally's own, §14.16): the signed amount, compiled to the built
+   *  conditional static Carlton Van Wyk carries (`intercept` with
+   *  `actingMinion: { kind: "vampire" }`), so `currentIntercept` applies it
+   *  to this minion's block of a vampire's action and never of an ally's. */
+  interceptVsVampires?: number;
   /** "Each chosen Methuselah gets a target counter" (Deploy the Hand,
    *  §13.2): the window offers the `seatCounter` tool for `name`, up to
    *  `cap` on a Methuselah ("may never have more than two"). */
@@ -6043,8 +6056,10 @@ export interface HandCardDef {
    *  enter combat with any younger non-Black Hand vampire as a Ⓓ action"
    *  (Shakar). The built `rushGrant` from its bearer, whose target terms
    *  `rushTargetOk` asks as the action is offered and again at resolution.
-   *  Nothing of it is applied by hand. */
-  bearerRush?: { targets: "vampire" | "minion"; youngerOnly?: true; notBlackHand?: true };
+   *  Nothing of it is applied by hand. `blackHand`: "This BLACK HAND
+   *  vampire", so the bearer must still be Black Hand when the action is
+   *  offered (§14.16, `rushGrant.who.blackHand`). */
+  bearerRush?: { blackHand?: true; targets: "vampire" | "minion"; youngerOnly?: true; notBlackHand?: true };
   /** Step 6 (0.12.56), a Master card that stays in play: its kind's tags
    *  ("location", "huntingGround", "archetype", "investment"), and where
    *  it goes. With no `attach` it goes into its controller's region; with

@@ -13,16 +13,18 @@
  * opens offers the look once per bleed [LSJ 20001102-2], to a locked
  * Courier too [LSJ 20001102], and after it the lock-to-discard of exactly
  * the card it saw. Only the Courier's player sees the card. "-1 intercept
- * when attempting to block a vampire" is applied by hand from the ally's
- * own window. Every case has its negative space.
+ * when attempting to block a vampire" is enforced by the engine since
+ * §14.16 (0.13.52): the built conditional static Carlton Van Wyk carries
+ * (`intercept: -1`, `actingMinion: { kind: "vampire" }`) on the ally's own
+ * entry. Every case has its negative space.
  */
 import { describe, expect, it } from "vitest";
 import catalogFile from "../../src/cards/catalog.json";
 import type { CatalogCard, CatalogFile } from "../../src/cards/catalog.ts";
-import { registryFor } from "../../src/cards/effects/handplay.ts";
+import { handSpecFor, registryFor } from "../../src/cards/effects/handplay.ts";
 import { redactFor } from "../../src/engine/agent.ts";
 import type { DecisionPoint, GameEvent, GameState, HandCardDef, MinionState } from "../../src/engine/index.ts";
-import { VtesEngine, findMinion } from "../../src/engine/index.ts";
+import { VtesEngine, currentIntercept, findMinion } from "../../src/engine/index.ts";
 import { sightOf } from "../../src/engine/wire.ts";
 import { handCardDef, readLook } from "../../src/ui/handcards.ts";
 import { handPrecons } from "../../src/ui/handprecons.ts";
@@ -57,11 +59,13 @@ const minion = (state: GameState, id: string): MinionState => {
   return m;
 };
 /** A Courier in play for `seat`, as the built recruit leaves it: an ally
- *  whose own card is its self-attached entry. */
+ *  whose own card is its self-attached entry, carrying the statics its
+ *  compiled spec gives it (`allyEntryFor` reads `permanent.statics`). */
 function courierFor(state: GameState, seat: number, id: string, locked = false): MinionState {
   const s = state.seats[seat]!;
   const m = makeAlly(id, s.id, 1, { name: COURIER, strength: 0, bleedAmount: 1, locked });
-  m.attached.push({ card: { id, name: COURIER }, locked: false, usedThisPhase: false, statics: {}, tags: ["mortal"] });
+  const statics = structuredClone(handSpecFor(defOf(card(COURIER))).permanent?.statics ?? {});
+  m.attached.push({ card: { id, name: COURIER }, locked: false, usedThisPhase: false, statics, tags: ["mortal"] });
   s.minions.push(m);
   return m;
 }
@@ -117,16 +121,23 @@ function act(engine: VtesEngine, announce: string): DecisionPoint | null {
 // ---------------------------------------------------------------------------
 
 describe("the Courier reader (§14.5)", () => {
-  it("reads its stats, requirement, trigger, look and lock-to-discard, and keeps the penalty for the hand", () => {
+  it("reads its stats, requirement, trigger, look, lock-to-discard and its intercept penalty", () => {
     const d = defOf(card(COURIER));
     expect(d.types).toEqual(["Ally"]);
     expect(d).toMatchObject({ life: 1, ally: { strength: 0, bleed: 1 }, kinds: ["mortal"], bloodCost: 2 });
     expect(d.requiresClans).toEqual(["Nosferatu antitribu"]);
     expect(d.look).toEqual({ count: 1, whose: "bled" });
     expect(d.bledLook).toEqual({ lockToDiscard: true });
-    // The penalty is applied by hand from the ally's own window.
-    expect(d.ability).toContain(PENALTY);
+    // §14.16: the printed penalty is read into the static the engine applies.
+    expect(card(COURIER).text).toContain(PENALTY);
+    expect(d.interceptVsVampires).toBe(-1);
     expect(d.action).toBeUndefined();
+  });
+
+  it("compiles the penalty to Carlton Van Wyk's conditional static on the ally's own entry (§14.16)", () => {
+    const spec = handSpecFor(defOf(card(COURIER)));
+    expect(spec.cardType).toBe("ally");
+    expect(spec.permanent?.statics).toEqual({ conditional: [{ intercept: -1, actingMinion: { kind: "vampire" } }] });
   });
 
   it("reads the look alone, without the discard", () => {
@@ -155,9 +166,26 @@ describe("the Courier reader (§14.5)", () => {
     expect(why(card(COURIER))).toBe("ADMITTED");
   });
 
-  it("NEGATIVE: the penalty in the carrying-minion shape is still refused, as for any card in play", () => {
-    expect(why(variant(`This ally gets -1 intercept when attempting to block a vampire. ${TRIGGER}`))).toMatch(
-      /a penalty on the minion carrying it is one the engine would have to apply by itself/,
+  it("reads the penalty as \"This ally gets …\" too, into the same static (§14.16)", () => {
+    const d = defOf(variant(`This ally gets -1 intercept when attempting to block a vampire. ${TRIGGER}`));
+    expect(d.interceptVsVampires).toBe(-1);
+    expect(d.bledLook).toEqual({ lockToDiscard: true });
+    // Positive control: without the sentence, no static.
+    expect(defOf(variant(TRIGGER)).interceptVsVampires).toBeUndefined();
+    expect(handSpecFor(defOf(variant(TRIGGER))).permanent?.statics).toEqual({});
+  });
+
+  it.each([
+    // Another trait, another kind of actor, another subject: no static reads
+    // them, so the penalty would be its own player's to apply against
+    // himself, and the card is refused by the reason (§14.15's question).
+    ["its own name, on stealth", "Courier gets -1 stealth."],
+    ["its own name, against an ally", "Courier gets -1 intercept when attempting to block an ally."],
+    ["its own name, always", "Courier gets -1 intercept."],
+    ["\"This ally\", on bleed", "This ally gets -1 bleed."],
+  ])("NEGATIVE: a self-penalty no static reads is still refused, by %s", (_what, sentence) => {
+    expect(why(variant(`${sentence} ${TRIGGER}`))).toMatch(
+      /^a penalty on the minion carrying it is one the engine would have to apply by itself: "(?:Courier|This ally) gets -1 /,
     );
   });
 });
@@ -396,22 +424,43 @@ describe("NEGATIVE: no Courier window", () => {
 });
 
 // ---------------------------------------------------------------------------
-// The penalty, by hand
+// The penalty, enforced by the engine (§14.16)
 // ---------------------------------------------------------------------------
 
-describe("'-1 intercept when attempting to block a vampire', by hand", () => {
-  it("Courier's player can apply it from the ally's own window while an action at Alice is open to blocks", () => {
+describe("'-1 intercept when attempting to block a vampire', by the engine", () => {
+  /** Carol's turn: `actor` bleeds Alice, who holds the Courier and V1. The
+   *  action's id once it is announced. */
+  function bleedAtAlice(actor: "N" | "CA"): { state: GameState; actionId: string } {
     const state = table();
+    state.seats[2]!.minions.push(makeAlly("CA", "Carol", 2, { bleedAmount: 1 }));
     const tf = state.frames[0];
     if (tf?.kind !== "turn") throw new Error("no turn");
     tf.seat = "Carol";
     const engine = engineFor(state);
-    engine.choose("bleed:N");
-    const use = `ability:${COURIER}:cr:hand`;
-    const dp = walk(engine, (d) => d.seat === "Alice" && d.options.some((o) => o.id === use));
-    expect(dp).not.toBeNull();
-    engine.choose(use);
-    expect(ids(engine.decision())).toContain(tool("cr", "intercept:cr:-1"));
+    expect(ids(engine.decision())).toContain(`bleed:${actor}`);
+    engine.choose(`bleed:${actor}`);
+    const af = engine.state.frames.find((f) => f.kind === "action");
+    if (af?.kind !== "action") throw new Error("no action");
+    expect(af.acting).toBe(actor);
+    return { state: engine.state, actionId: af.actionId };
+  }
+
+  it("Courier's intercept is 1 lower against a vampire's action", () => {
+    const { state, actionId } = bleedAtAlice("N");
+    expect(currentIntercept(state, actionId, "cr")).toBe(-1);
+    // Positive control on the same action: V1 has no such static.
+    expect(currentIntercept(state, actionId, "V1")).toBe(0);
+  });
+
+  it("NEGATIVE: not lower against an ally's action", () => {
+    const { state, actionId } = bleedAtAlice("CA");
+    expect(currentIntercept(state, actionId, "cr")).toBe(0);
+  });
+
+  it("NEGATIVE control: a Courier without the static (its sentence unprinted) is not lowered", () => {
+    const { state, actionId } = bleedAtAlice("N");
+    for (const p of minion(state, "cr").attached) p.statics = {};
+    expect(currentIntercept(state, actionId, "cr")).toBe(0);
   });
 });
 
@@ -422,20 +471,33 @@ describe("'-1 intercept when attempting to block a vampire', by hand", () => {
 describe("Black Hand / Nosferatu antitribu", () => {
   const deckOf = (file: CatalogFile) => handPrecons(file).find((p) => p.name === "Nosferatu antitribu" && p.set === "Black Hand");
 
-  it("is dealable now (step 5): nothing blocks it", () => {
+  // Dealable from step 5 (0.13.51) until §14.16 (0.13.52): the audit
+  // refuses Cailean's "skip the Determine Range step", which no tool does.
+  it("Courier no longer blocks it: Cailean alone does, since the §14.16 audit", () => {
     const deck = deckOf(catalog);
     expect(deck).toBeDefined();
-    expect(deck!.blocked.map((b) => b.name)).toEqual([]);
-    expect(deck!.dealable).toBe(true);
+    expect(deck!.blocked.map((b) => b.name)).toEqual(["Cailean (G2)"]);
+    expect(deck!.blocked[0]!.reason).toMatch(/^skipping the Determine Range step has no tool yet/);
+    expect(deck!.dealable).toBe(false);
   });
 
-  it("NEGATIVE control: with Courier's look unread, Courier blocks it again", () => {
+  it("POSITIVE control: with Cailean's skip unprinted, it is dealable", () => {
+    const plain: CatalogFile = {
+      ...catalog,
+      cards: catalog.cards.map((c) => (c.name === "Cailean (G2)" ? { ...c, text: "Sabbat Archbishop of Detroit." } : c)),
+    };
+    const deck = deckOf(plain)!;
+    expect(deck.blocked).toEqual([]);
+    expect(deck.dealable).toBe(true);
+  });
+
+  it("NEGATIVE control: with Courier's look unread, Courier blocks it too", () => {
     const unread: CatalogFile = {
       ...catalog,
       cards: catalog.cards.map((c) => (c.name === COURIER ? { ...c, text: c.text.replace("the top card", "the top two cards") } : c)),
     };
     const deck = deckOf(unread)!;
-    expect(deck.blocked.map((b) => b.name)).toEqual([COURIER]);
+    expect(deck.blocked.map((b) => b.name)).toEqual(["Cailean (G2)", COURIER]);
     expect(deck.dealable).toBe(false);
   });
 });

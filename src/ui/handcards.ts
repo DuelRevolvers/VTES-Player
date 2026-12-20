@@ -1591,6 +1591,76 @@ const VAMPIRE_RUSH_TARGET =
 /** An action of a kind a plain granted action can't be (p. 21–24). */
 const VAMPIRE_ACTION_KIND = /\b(?:political|hunt|bleed|equip|employ|recruit|rescue|diablerize|enter combat)\b/i;
 
+/** A Gargoyle's "Flight [FLIGHT]." (§14.16). */
+const FLIGHT_SENTENCE = "Flight [FLIGHT].";
+
+/**
+ * §14.16 (step 6 of §14.7): the vampire reader audited against the lists
+ * for a card in play. Every entry of `PERMANENT_REFUSED` and `ALLY_REFUSED`
+ * is asked of a vampire's ability too, except the three a vampire's own
+ * text answers differently:
+ * - `FAILS_REFUSED`: "you may burn the Edge to cause the action to fail"
+ *   (Victorine Lafourcade) is its player's choice, made from the vampire's
+ *   window with the built `failAction` tool. A fail the vampire's player
+ *   doesn't choose is still refused (`VAMPIRE_FAILS`).
+ * - `REMOVED_REFUSED`: a card in an ash heap, or the top card of a crypt,
+ *   leaves the game by the move tool ("remove … in any ash heaps from the
+ *   game", Luna Giovanni). The vampire itself, or any other card, is still
+ *   refused.
+ * - `SELF_PENALTY_REFUSED`: a vampire's own lasting penalty ("Royce gets -1
+ *   stealth when bleeding") stays applied by hand, as §7 applies its
+ *   lasting abilities, until the owner rules (§14.16, open question).
+ * `extras` are the shapes those lists miss in a vampire's words.
+ */
+function vampireRefusal(text: string, name: string): string | undefined {
+  const own = ownNames(name);
+  const extras: Array<[RegExp, string]> = [
+    // "Remove this Grotesque from the game", "you can remove her from the
+    // game to gain 11 pool": no move tool takes a minion in play out.
+    [
+      new RegExp(String.raw`\bremove (?:him|her|them|itself|this [\w'-]+|${own}) from the game\b`, "i"),
+      "removing a minion in play from the game can't be played by hand yet",
+    ],
+    // "Yavu moves to the uncontrolled region" (NO_TOOL's reason, for the
+    // vampire's own move, which its pattern misses).
+    [
+      new RegExp(String.raw`\b(?:${own}) moves? to (?:the|his or her|their|your) uncontrolled region\b`),
+      "no move tool sends a minion in play to an uncontrolled region yet",
+    ],
+    // "A non-titled vampire you control becomes Anarch" (Gilbert Duane):
+    // `PERMANENT_REFUSED`'s "considered Camarilla", in other words.
+    [/\b(?:vampire|minion) (?:you control )?becomes? (?:an? )?(?:Camarilla|Sabbat|Anarch|Independent|Laibon)\b/, "sect changes are out of scope"],
+    // "Make a younger non-titled Sabbat vampire you control Black Hand"
+    // (Gerald FitzGerald): `PERMANENT_REFUSED`'s trait a card gives.
+    [/\bmake [^.]*\b(?:Black Hand|a Seraph|Red List|infernal)\b/, "giving a minion a trait can't be played by hand yet"],
+    // "Cailean can set the range for that round. If he does so, skip the
+    // Determine Range step": the range tool sets the range, and no tool
+    // skips the step's maneuvers.
+    [/\bskip the Determine Range step\b/i, "skipping the Determine Range step has no tool yet"],
+  ];
+  const lists = [
+    ...extras,
+    ...PERMANENT_REFUSED.filter((e) => e !== FAILS_REFUSED && e !== SELF_PENALTY_REFUSED),
+    ...ALLY_REFUSED.filter((e) => e !== REMOVED_REFUSED),
+  ];
+  for (const [re, why] of lists) {
+    const hit = re.exec(text);
+    if (hit) return `${why}: "${hit[0].trim()}"`;
+  }
+  for (const s of text.split(/(?<=\.)\s+/)) {
+    if (FAILS_REFUSED[0].test(s) && !VAMPIRE_FAILS.test(s)) return `${FAILS_REFUSED[1]}: "${s.trim()}"`;
+    // The move tool's two pairs out of the game: a card in any ash heap, and
+    // the top card of any crypt (`ops.removeTopOfCryptFromGame`).
+    if (REMOVED_REFUSED[0].test(s) && !/\bash heaps?\b|\btop card of [^.]*\bcrypt\b/i.test(s)) {
+      return `${REMOVED_WHY}: "${s.trim()}"`;
+    }
+  }
+  return undefined;
+}
+/** "<Someone> may burn … to cause <an action> to fail": the player's own
+ *  choice, the `failAction` tool's (§14.16). */
+const VAMPIRE_FAILS = /\b(?:may|can)\b[^.]*\bto cause\b[^.]*\bto fail\b/i;
+
 /**
  * A vampire the registry lacks, as an Any card table deals it: its stats,
  * which the engine enforces, and its ability, which its player plays by
@@ -1622,6 +1692,7 @@ export function handVampireDef(card: CatalogCard): HandVampireVerdict {
   const traits = new Set<VampireTrait>();
   let circle: string | undefined;
   let slaveOf: string | undefined;
+  let flight = false;
   const loosened: Partial<HandVampireDef> = {};
   let handSize: HandVampireDef["handSize"];
   const kept: string[] = [];
@@ -1642,6 +1713,12 @@ export function handVampireDef(card: CatalogCard): HandVampireVerdict {
     if (t in VAMPIRE_TRAITS) {
       const trait = VAMPIRE_TRAITS[t];
       if (trait) traits.add(trait);
+      continue;
+    }
+    // §14.16: a Gargoyle's "Flight [FLIGHT].", the `flight` tag every built
+    // flight check reads. Any other sentence naming flight is refused below.
+    if (t === FLIGHT_SENTENCE) {
+      flight = true;
       continue;
     }
     const c = CIRCLE.exec(t);
@@ -1921,6 +1998,12 @@ export function handVampireDef(card: CatalogCard): HandVampireVerdict {
   // "You may look at the top card of your library" (Kurt Densch, §13.3).
   const lr = readLook(effects);
   if (lr.refused !== undefined) return { refused: lr.refused };
+  // §14.16, the audit of this reader against `PERMANENT_REFUSED` and
+  // `ALLY_REFUSED`: what the readers for a card in play refuse and no tool
+  // or built rule carries out for a vampire either. Last, so a vampire
+  // refused before keeps the reason it had.
+  const vr = vampireRefusal(effects, card.name);
+  if (vr !== undefined) return { refused: vr };
 
   return {
     def: {
@@ -1941,6 +2024,7 @@ export function handVampireDef(card: CatalogCard): HandVampireVerdict {
       ...(traits.has("bloodCursed") ? { bloodCursed: true as const } : {}),
       ...(traits.has("infernal") ? { infernal: true as const } : {}),
       ...(traits.has("redList") ? { redList: true as const } : {}),
+      ...(flight ? { flight: true as const } : {}),
       ...(circle !== undefined ? { circle } : {}),
       ...(slaveOf !== undefined ? { slaveOf } : {}),
       ...loosened,
@@ -1998,6 +2082,37 @@ const WEAPON_STRIKE_OK =
 /** A sentence that IS a weapon's strike. */
 const WEAPON_STRIKE_SENTENCE = /\b[Ss]trike:|\b(?:each strike|as a strike)\b/;
 
+/** `PERMANENT_REFUSED`'s penalty on the minion carrying the card, in the
+ *  words a card in play uses for it. `ownPenalty` adds the card's own name
+ *  ("Courier gets -1 …"), found by §14.15. */
+const SELF_PENALTY_WHY = "a penalty on the minion carrying it is one the engine would have to apply by itself";
+const SELF_PENALTY_TERMS = String.raw`(?:gets?|has) -\d+ (?:stealth|bleed|strength|intercept|votes?|hunt)\b`;
+const SELF_PENALTY_REFUSED: [RegExp, string] = [
+  new RegExp(
+    String.raw`\b(?:[Tt]his (?:vampire|minion|ally)|[Tt]he (?:bearer|employer|attached (?:minion|vampire|ally))|Bearer|[Tt]he (?:minion|vampire|ally) with this (?:card|equipment|retainer)) ${SELF_PENALTY_TERMS}`,
+  ),
+  SELF_PENALTY_WHY,
+];
+/** The card's own name and its first word, escaped for a pattern; KRCG's
+ *  "Anarch Manifesto, An" is read bare. */
+function ownNames(name: string): string {
+  const esc = (s: string): string => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  const full = name.replace(/\s*\(.*$/, "").replace(/, (?:An|A|The)$/, "");
+  const first = /^[^\s,]+/.exec(full)![0];
+  return full === first ? esc(full) : `${esc(full)}|${esc(first)}`;
+}
+/** §14.16: the self-penalty by the card's own name ("Courier gets -1
+ *  intercept …"), for a card in play whose penalty no static reads. Asked
+ *  beside `PERMANENT_REFUSED` wherever that list is. */
+function ownPenalty(name: string): [RegExp, string] {
+  return [new RegExp(String.raw`\b(?:the )?(?:${ownNames(name)}) ${SELF_PENALTY_TERMS}`), SELF_PENALTY_WHY];
+}
+/** "…to cause the action to fail", "the block attempt fails". */
+const FAILS_REFUSED: [RegExp, string] = [
+  /\b(?:attempt|action) fails\b|\bto fail\b/i,
+  "making an action or a block fail is one the engine would have to apply by itself",
+];
+
 /**
  * What a permanent prints that the engine applies by itself, or that no
  * tool or move path reaches, so the table can't honour it from play (owner
@@ -2040,7 +2155,7 @@ const PERMANENT_REFUSED: ReadonlyArray<[RegExp, string]> = [
   // Found by the self-placing actions (0.12.58): rules the engine would
   // have to apply by itself, which no tool reaches.
   [/\bhas no effect\b/i, "making a card have no effect is one the engine would have to apply by itself"],
-  [/\b(?:attempt|action) fails\b|\bto fail\b/i, "making an action or a block fail is one the engine would have to apply by itself"],
+  FAILS_REFUSED,
   [/\bunblockable\b/i, "an unblockable action is one the engine would have to apply by itself"],
   [/\bflight\b/i, "flight is a rule the engine applies by itself"],
   [BECOMES_MINION, BECOMES_MINION_WHY],
@@ -2062,10 +2177,7 @@ const PERMANENT_REFUSED: ReadonlyArray<[RegExp, string]> = [
     /\bBurn this card (?:during|at|after|if|whenever)\b[^.]*\./i,
     "a burn at a set moment or on a condition is one the engine would have to make by itself",
   ],
-  [
-    /\b(?:[Tt]his (?:vampire|minion|ally)|[Tt]he (?:bearer|employer|attached (?:minion|vampire|ally))|Bearer|[Tt]he (?:minion|vampire|ally) with this (?:card|equipment|retainer)) (?:gets?|has) -\d+ (?:stealth|bleed|strength|intercept|votes?|hunt)\b/,
-    "a penalty on the minion carrying it is one the engine would have to apply by itself",
-  ],
+  SELF_PENALTY_REFUSED,
 ];
 
 type HandRequirements = Pick<
@@ -2221,8 +2333,10 @@ function readPermanent(card: CatalogCard, reqs: HandRequirements): HandVerdict {
  * nor `PERMANENT_REFUSED` catches in these words. Found by reading every
  * ally the §14.10 reader first dealt.
  */
+const REMOVED_WHY = "removing a card from the game can't be played by hand yet";
+const REMOVED_REFUSED: [RegExp, string] = [/\bremove [^.]*\bfrom the game\b/i, REMOVED_WHY];
 const ALLY_REFUSED: ReadonlyArray<[RegExp, string]> = [
-  [/\bremove [^.]*\bfrom the game\b/i, "removing a card from the game can't be played by hand yet"],
+  REMOVED_REFUSED,
   [/\bnot affected by\b/i, "an immunity is one the engine would have to apply by itself"],
   [
     /\bas if played from your hand\b|\bput (?:a|an|that|the) [^.]*\bcard from your hand on\b|\bput (?:it|that card|them) on\b/i,
@@ -2252,7 +2366,9 @@ const ALLY_SAFE_KEYS = new Set([
 function readAllyAbility(
   card: CatalogCard,
   printed: string,
-): { action?: HandCardDef["action"]; extra: Pick<HandCardDef, "damage" | "skipUnlock" | "look" | "bledLook"> } | { refused: string } {
+):
+  | { action?: HandCardDef["action"]; extra: Pick<HandCardDef, "damage" | "skipUnlock" | "look" | "bledLook" | "interceptVsVampires"> }
+  | { refused: string } {
   if (printed === "") return { extra: {} };
   const name = card.name.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
   // §14.15: Courier's trigger, look and discard, in this exact shape. The
@@ -2271,7 +2387,26 @@ function readAllyAbility(
     bledLook = bl[1] !== undefined ? { lockToDiscard: true } : {};
     ability = ability.replace(s, " ").replace(/\s+/g, " ").trim();
   }
-  const bled: Pick<HandCardDef, "look" | "bledLook"> = bledLook ? { look: { count: 1, whose: "bled" }, bledLook } : {};
+  // §14.16: "Courier gets -1 intercept when attempting to block a vampire"
+  // (or "This ally gets …", or Carlton Van Wyk's "against vampires"): the
+  // built conditional static on the ally's own entry, so the engine lowers
+  // its intercept against a vampire's action and never an ally's. Taken out
+  // before `ownPenalty` and `PERMANENT_REFUSED`, which refuse every other
+  // shape of a penalty on the ally.
+  const interceptRe = new RegExp(
+    String.raw`^(?:The )?(?:${ownNames(card.name)}|This ally) gets ([+-]\d+) intercept (?:when attempting to block a vampire|against vampires)\.$`,
+  );
+  let interceptVsVampires: number | undefined;
+  for (const s of sentencesOf(ability)) {
+    const ic = interceptRe.exec(s);
+    if (!ic || interceptVsVampires !== undefined) continue;
+    interceptVsVampires = Number(ic[1]);
+    ability = ability.replace(s, " ").replace(/\s+/g, " ").trim();
+  }
+  const bled: Pick<HandCardDef, "look" | "bledLook" | "interceptVsVampires"> = {
+    ...(bledLook ? { look: { count: 1, whose: "bled" as const }, bledLook } : {}),
+    ...(interceptVsVampires !== undefined ? { interceptVsVampires } : {}),
+  };
   if (ability === "") return { extra: bled };
   // A burn of the ally itself at a set moment or on a condition ("Burn
   // Abyssal Hunter if any ranged aggravated damage is inflicted on it"):
@@ -2287,7 +2422,7 @@ function readAllyAbility(
   // An ally is a card in play, so what no card in play can honour by hand
   // (immunity, a replacement, flight, removal from the game, a cost
   // change) is refused here too: the retainer scan's list.
-  for (const [re, why] of [...PERMANENT_REFUSED, ...ALLY_REFUSED]) {
+  for (const [re, why] of [...PERMANENT_REFUSED, ownPenalty(card.name), ...ALLY_REFUSED]) {
     const hit = re.exec(ability);
     if (hit) return { refused: `${why}: "${hit[0].trim()}"` };
   }
@@ -2449,7 +2584,7 @@ function scanAbility(
     }
   }
   const effects = printed.length === 1 ? ability.replace(printed[0]![0], " ") : ability;
-  for (const [re, why] of [...NO_TOOL, ...PERMANENT_REFUSED]) {
+  for (const [re, why] of [...NO_TOOL, ...PERMANENT_REFUSED, ownPenalty(card.name)]) {
     const hit = re.exec(effects);
     if (hit) return { refused: `${why}: "${hit[0].trim()}"` };
   }
@@ -2639,7 +2774,14 @@ function readMaster(card: CatalogCard, reqs: HandRequirements, kinds: string[]):
       if (br[4] === "minion" && (br[2] !== undefined || br[3] !== undefined)) {
         return { refused: `its rush target can't be checked yet: "${s}"` };
       }
+      // §14.16: "This Black Hand vampire" is asked again as the action is
+      // offered (`rushGrant.who.blackHand`). No other qualifier has a term
+      // there, so the bearer it names couldn't be asked.
+      if (br[1] !== undefined && br[1] !== "Black Hand") {
+        return { refused: `its rush's acting vampire can't be checked yet: "${s}"` };
+      }
       bearerRush = {
+        ...(br[1] === "Black Hand" ? { blackHand: true as const } : {}),
         targets: br[4] as "vampire" | "minion",
         ...(br[2] !== undefined ? { youngerOnly: true as const } : {}),
         ...(br[3] !== undefined ? { notBlackHand: true as const } : {}),

@@ -4264,6 +4264,13 @@ export interface CardSpec {
          *  "any vampire" prints (owner ruling 2026-10-27,
          *  docs/marked-vampires-design.md §5). */
         othersOnly?: boolean;
+        /** "THIS BLACK HAND VAMPIRE can enter combat …" (Shakar): the actor
+         *  must still be Black Hand (`isBlackHand`) when the action is
+         *  offered. "The action provided by this card is considered to be an
+         *  action requiring the listed clan/sect/capacity/title" [LSJ 2008],
+         *  so a bearer that stopped being Black Hand isn't offered it
+         *  (docs/hand-play-design.md §14.16). */
+        blackHand?: boolean;
       };
       /** "…as a Ⓓ action THAT COSTS 1 BLOOD" (Warrant) — paid at
        *  resolution, as `bleedGrant.cost` is (p. 27). */

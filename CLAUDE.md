@@ -106,7 +106,7 @@ asserted by `tests/cards/no-partial-cards.test.ts`.
 - **Any new `vtes-` localStorage key** must use that prefix; the backup
   takes keys by prefix (`tests/ui/backup.test.ts`).
 
-**Green baseline: 470 test files, 6425 tests** (0.13.51), with
+**Green baseline: 471 test files, 6466 tests** (0.13.52), with
 `npm run typecheck`, `vite build` and `npm run simulate` all clean. If a
 fresh session sees fewer, something regressed.
 
@@ -136,8 +136,12 @@ fresh session sees fewer, something regressed.
    built (Tool A, allies, 0.13.47, §14.10; Tool B, as if unblocked,
    0.13.48, §14.12; Tool C, after combat ends, 0.13.49, §14.13;
    Tool D, Shakar, 0.13.50, §14.14; Courier, 0.13.51, §14.15);
-   Parliament of Shadows and Black Hand / Nosferatu antitribu are
-   dealable. Step 6, the vampire-reader audit (§14.11), is next.
+   Step 6, the vampire-reader audit (0.13.52, §14.16), refused 41
+   vampires, which made Parliament of Shadows and Black Hand / Nosferatu
+   antitribu undealable again. **§14.17 is approved** (owner,
+   2026-12-20): the combat-ends fix (0.13.53), Psyche! (0.13.54), then
+   Option C (skip Determine Range; Cailean) and Option B (Carolina
+   Vález's immunity), which make those two dealable again.
 2. **Card waves — SEPARATE SESSION.** Bundle C wave 138 (Sabbat War, the
    last Bundle C deck; wave 137 built 0.13.14, `brujah-antitribu-design.md`
    §9), then Bundles F, D and E (`docs/precon-bundles-plan.md`). Not built

@@ -108,7 +108,8 @@ describe("the reader: Shakar", () => {
   it("is dealt with every sentence read and nothing left to apply by hand", () => {
     const d = defOf(card(SHAKAR));
     expect(d.staysInPlay).toEqual({ tags: [], attach: { scope: "any", kind: "vampire", blackHand: true } });
-    expect(d.bearerRush).toEqual({ targets: "vampire", youngerOnly: true, notBlackHand: true });
+    // "This BLACK HAND vampire": the bearer is asked again (§14.16).
+    expect(d.bearerRush).toEqual({ blackHand: true, targets: "vampire", youngerOnly: true, notBlackHand: true });
     expect(d.exclusive).toBe(SHAKAR);
     expect(d.ability).toBeUndefined();
     expect(d.action).toBeUndefined();
@@ -121,9 +122,20 @@ describe("the reader: Shakar", () => {
     expect(spec.permanent?.attach).toEqual({ scope: "any", kind: "vampire", blackHand: true });
     expect(spec.permanent?.exclusiveKey).toBe(SHAKAR);
     expect(spec.permanent?.rushGrant).toEqual({
-      who: { scope: "bearer" },
+      who: { scope: "bearer", blackHand: true },
       target: { scope: "any", kind: "vampire", youngerOnly: true, notBlackHand: true },
     });
+  });
+
+  it("NEGATIVE: a bearer qualifier other than Black Hand has no term to ask, so it is refused (§14.16)", () => {
+    expect(
+      why(variant(`Master.\nPut this card on a Sabbat vampire you control. This Sabbat vampire can enter combat with any younger vampire as a Ⓓ action.`)),
+    ).toMatch(/^its rush's acting vampire can't be checked yet: "This Sabbat vampire/);
+    // Positive control: "This vampire" names the bearer and asks nothing more.
+    expect(
+      defOf(variant(`Master.\nPut this card on a Sabbat vampire you control. This vampire can enter combat with any younger vampire as a Ⓓ action.`))
+        .bearerRush,
+    ).toEqual({ targets: "vampire", youngerOnly: true });
   });
 
   it.each([
@@ -346,6 +358,22 @@ describe("the rush Shakar grants", () => {
     expect(combats(engine.state)).toEqual([]);
   });
 
+  it("needs its bearer to still be Black Hand when it is offered [LSJ 2008] (§14.16)", () => {
+    // Positive: V1 is Black Hand, and is offered the rush.
+    expect(rushes(engineFor(rushing()).decision()).length).toBeGreaterThan(0);
+    // V1 stops being Black Hand (the card that made it so left play) while
+    // Shakar stays on it: no rush by Shakar is offered to anyone.
+    const lapsed = rushing();
+    const v1 = minion(lapsed, "V1");
+    v1.attached = v1.attached.filter((p) => !(p.card.id === "V1" && p.tags.includes("blackHand")));
+    expect(v1.attached.some((p) => p.card.id === "sk")).toBe(true);
+    const dp = engineFor(lapsed).decision();
+    expect(dp?.seat).toBe("Alice");
+    expect(ids(dp).some((id) => id.startsWith(`act:${SHAKAR}:sk:rush:`))).toBe(false);
+    // The rest of Alice's options are still there: her bleed with V1.
+    expect(ids(dp)).toContain("bleed:V1");
+  });
+
   it("on another Methuselah's vampire, the rush is that vampire's controller's", () => {
     // Alice's Shakar on Bob's Black Hand W, in Bob's turn.
     const state = rushing();
@@ -372,11 +400,14 @@ describe("the rush Shakar grants", () => {
 describe("Black Hand / Nosferatu antitribu", () => {
   const deckOf = (file: CatalogFile) => handPrecons(file).find((p) => p.name === "Nosferatu antitribu" && p.set === "Black Hand");
 
-  it("is no longer blocked by Shakar (dealable since step 5, Courier, 0.13.51)", () => {
+  // Dealable from step 5 (0.13.51) until §14.16 (0.13.52), whose audit
+  // refuses Cailean's "skip the Determine Range step"; Shakar is not among
+  // its blockers (tests/cards/hand-play-vampire-audit.test.ts).
+  it("is not blocked by Shakar: Cailean alone blocks it since the §14.16 audit", () => {
     const deck = deckOf(catalog);
     expect(deck).toBeDefined();
-    expect(deck!.blocked.map((b) => b.name)).toEqual([]);
-    expect(deck!.dealable).toBe(true);
+    expect(deck!.blocked.map((b) => b.name)).toEqual(["Cailean (G2)"]);
+    expect(deck!.dealable).toBe(false);
   });
 
   it("NEGATIVE control: with Shakar's rush unread, Shakar blocks it again", () => {
@@ -385,7 +416,7 @@ describe("Black Hand / Nosferatu antitribu", () => {
       cards: catalog.cards.map((c) => (c.name === SHAKAR ? { ...c, text: c.text.replace(" any younger ", " any older ") } : c)),
     };
     const deck = deckOf(unread)!;
-    expect(deck.blocked.map((b) => b.name)).toEqual([SHAKAR]);
+    expect(deck.blocked.map((b) => b.name)).toEqual(["Cailean (G2)", SHAKAR]);
     expect(deck.dealable).toBe(false);
   });
 });

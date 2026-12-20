@@ -10616,9 +10616,13 @@ export function permanentRushGrant(
       clan?: string | string[];
       notClan?: string;
       sect?: Sect;
+      blackHand?: boolean;
     },
   ): boolean => {
     if (f.kind !== undefined && m.kind !== f.kind) return false;
+    // "This Black Hand vampire" (Shakar, §14.16): the trait as it stands
+    // now, the one question Dominion's placement also asks.
+    if (f.blackHand && !isBlackHand(m)) return false;
     // A list is the UNION reading ("Tremere or Tremere antitribu").
     if (f.clan !== undefined) {
       const want = Array.isArray(f.clan) ? f.clan : [f.clan];
