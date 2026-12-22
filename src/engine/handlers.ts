@@ -1154,6 +1154,9 @@ export interface EngineOps {
       hand?: boolean;
       /** "…burn him at the end of combat if this strike has resolved". */
       burnSelfIfResolved?: boolean;
+      /** The Disciplines the strike requires, for "strikes that require
+       *  Potence" (Increased Strength): Heroic Might's 2R. */
+      disciplines?: string[];
     },
   ): void;
 }

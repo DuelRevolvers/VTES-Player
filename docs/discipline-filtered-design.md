@@ -95,9 +95,9 @@ round" (Blood Fury, Blood Rage, Soul Burn) is
 **`CombatFrame.weaponDamageNullified: { acting, opposing }`**, reset with
 `handStrikesAggravated` and `strengthBonusRound` when a round begins.
 
-It is checked in `inflict()`, keyed on the **striking** side, and only for
-`strike.source === "weapon"` — a card-granted fixed-damage strike
-(`strikeDamage`, source `"card"`) is not a weapon and is unaffected. The
+It is checked in `strikeDamageOf()`, keyed on the **striking** side, and
+only for a strike `isWeaponStrike` answers for (0.13.72) — a strike granted
+by a card that is no weapon (Heroic Might, an ally's own) is unaffected. The
 strike still *happens*; it just inflicts nothing, so a weapon's non-damage
 riders are untouched.
 

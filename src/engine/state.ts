@@ -1325,6 +1325,10 @@ export interface PermanentStatics {
    *  Strength's per-combat `CombatFrame.disciplineStrikeBonus`, read in
    *  the same loop. §6.1 */
   strikeBonusForDiscipline?: { discipline: string; amount: number };
+  /** "This vampire can strike: 2R damage" (Heroic Might superior): a strike
+   *  the card grants, and the Disciplines that strike requires. On the
+   *  entry because only one version of the card grants it. */
+  rangedDamageStrike?: { damage: number; disciplines: string[] };
   /** "This minion cannot block" (Pentex™ Subversion) — a persistent
    *  restriction on the bearer, unlike the action-scoped
    *  `ActionFrame.blockRestrictions`. */
@@ -4715,8 +4719,8 @@ export interface CombatFrame {
   /** "The opposing vampire's strikes with weapons inflict no damage this
    *  round" (Blood Fury, Blood Rage, Soul Burn) — keyed by the STRIKING
    *  side, reset each round beside `handStrikesAggravated`. Only true
-   *  weapon strikes (`Strike.source === "weapon"`) are affected; a
-   *  card-granted fixed-damage strike is not a weapon.
+   *  weapon strikes (`isWeaponStrike`) are affected; a strike granted by a
+   *  card that is no weapon (Heroic Might) is not one.
    *  docs/discipline-filtered-design.md §4 */
   weaponDamageNullified: { acting: boolean; opposing: boolean };
   /**

@@ -6615,13 +6615,10 @@ reader now reads "<Name> is immune to damage from weapons."). Her
 Mictlantecuhtli negative now asserts he's read as `["weapon"]`. The
 vampire audit moves him from the refused table to a dealt case.
 
-**Engine defect found, not fixed.** Heroic Might superior's granted
-"strike: 2R damage" goes through `chooseWeaponStrike`, so its strike has
-`source: "weapon"`. Blood Fury, Blood Rage and Soul Burn ("the opposing
-vampire's strikes with weapons inflict no damage") ask `source ===
-"weapon"` in `strikeDamageOf` and would nullify it, though it is no
-weapon. `isWeaponStrike` would answer it correctly. Funneling that read
-through it changes a built card's behaviour, so it waits for the owner.
+**Engine defect found here, fixed in 0.13.72** (owner, 2026-12-22). Blood
+Fury, Blood Rage and Soul Burn would have nullified Heroic Might's 2R
+strike as a weapon's. They now ask `isWeaponStrike`. The strike had three
+more faults: `ledger-closeout.md` §8.
 
 #### 14.17.17 Design: Telepathic Tracking and Hunting the Quarry after a combat ends early
 

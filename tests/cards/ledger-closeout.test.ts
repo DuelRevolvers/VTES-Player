@@ -284,43 +284,8 @@ describe("Melange (101195) — the attached card does not outlive its bearer", (
 });
 
 // ---------------------------------------------------------------------------
-// 5. Heroic Might — the second granted strike
+// 5. Heroic Might — the second granted strike: heroic-might-strike.test.ts
 // ---------------------------------------------------------------------------
-
-describe("Heroic Might (100913) — [POT]'s second granted strike", () => {
-  function game(superior: boolean): VtesEngine {
-    const state = threeSeatGame();
-    const v1 = state.seats[0]!.minions[0]!;
-    v1.attached.push({
-      card: { id: "hm1", name: "Heroic Might" },
-      controller: "Alice",
-      owner: "Alice",
-      locked: false,
-      usedThisPhase: false,
-      statics: { strength: superior ? 2 : 1 },
-      tags: ["Heroic Might"],
-    });
-    v1.disciplines = { cel: "basic", tha: "basic" };
-    v1.blood = 4;
-    state.seats[0]!.hand.push({ id: "r1", name: "Hunter's Mark" });
-    // The bearer needs a mode recorded for the ability to read; the spec
-    // reads it off the mode that attached the card, so drive a real play
-    // instead of hand-building when the superior is under test.
-    const engine = new VtesEngine(state, testRegistry);
-    walkTo(engine, "play:Hunter's Mark");
-    const rush = optionIds(engine).find((o) => o.startsWith("play:Hunter's Mark") && o.includes("W"));
-    if (rush) runTrace(engine, [["Alice", rush]]);
-    walkTo(engine, "strike:hand");
-    return engine;
-  }
-
-  it("the basic mode grants only the burn-equipment strike", () => {
-    // W carries no equipment, so burn-equipment is correctly not offered
-    // and the ranged strike must not appear either.
-    const engine = game(false);
-    expect(optionIds(engine).some((o) => o.includes("rangedstrike"))).toBe(false);
-  });
-});
 
 // ---------------------------------------------------------------------------
 // 6. Rotting Behemoth — burnt vampires reach the ash heap

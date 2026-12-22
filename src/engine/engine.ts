@@ -6567,7 +6567,9 @@ export class VtesEngine implements EngineOps {
     // STRIKING side, and only a real weapon: a card-granted
     // fixed-damage strike is not one. The strike still happens — it
     // just inflicts nothing. docs/discipline-filtered-design.md §4
-    if (strike.source === "weapon" && cf.weaponDamageNullified[from]) return null;
+    // Asked through `isWeaponStrike`: the weapon op also carries strikes
+    // printed on cards that are no weapon (Heroic Might, an ally's own).
+    if (cf.weaponDamageNullified[from] && this.isWeaponStrike(strike)) return null;
     let amount: number;
     // A hand strike is aggravated if the strike itself is, or if "this
     // vampire's hand strikes are aggravated this round" (Claws of the
@@ -8887,6 +8889,8 @@ export class VtesEngine implements EngineOps {
       hand?: boolean;
       /** "…burn him at the end of combat if this strike has resolved". */
       burnSelfIfResolved?: boolean;
+      /** The Disciplines the strike requires (Heroic Might's 2R). */
+      disciplines?: string[];
     },
   ): void {
     const cf = this.requireCombat();
@@ -8925,6 +8929,7 @@ export class VtesEngine implements EngineOps {
       aggravated: strike.aggravated ?? false,
       stealBlood: 0,
       weaponCard: cardId,
+      ...(strike.disciplines?.length ? { disciplines: [...strike.disciplines] } : {}),
       ...(strike.depletes ? { depletesCard: cardId } : {}),
       ...(strike.burnAfterUse ? { burnWeaponAfterStrike: true } : {}),
       ...(strike.pressOnCloseStrike ? { pressOnCloseStrike: true } : {}),

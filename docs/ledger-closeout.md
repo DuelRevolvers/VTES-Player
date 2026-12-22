@@ -146,6 +146,22 @@ carries no equipment assumption of its own, and the block now honours
 `handStrikesOnly` (Immortal Grapple) — a granted strike is not a hand
 strike.
 
+**Corrected in 0.13.72.** The 2R strike was never offered in play. The
+ability block read the first `attachSelf` in the spec, which is the basic
+version, and the only test asserted that the strike was absent.
+
+- The grant is now `statics.rangedDamageStrike` on the card in play, which
+  knows the version that was played.
+- It isn't a weapon strike. `strikeDamageOf` asks `isWeaponStrike`, so
+  Blood Fury, Blood Rage, and Soul Burn no longer nullify it, or a strike
+  printed on an ally.
+- It's a Potence strike [LSJ 20081120-2], so Increased Strength adds to it.
+- After a weapon's maneuver commits the round's strike to that weapon,
+  neither Heroic Might strike is offered.
+
+Tests: `tests/cards/heroic-might-strike.test.ts`. Of the cards whose
+`attachSelf` differs between versions, only this one was read from the spec.
+
 ---
 
 ## 9. Rotting Behemoth (102304) — burnt VAMPIRES reach the ash heap

@@ -4580,6 +4580,14 @@ function compileActionCard(spec: CardSpec): CardHandler {
       if (eff.strength) statics.strength = eff.strength;
       if (eff.conditional) statics.conditional = eff.conditional;
       if (eff.maneuverPerCombat) statics.maneuverPerCombat = eff.maneuverPerCombat;
+      // On the ENTRY, which knows the version that was played: the ability
+      // block sees only the spec, where it used to find the basic version.
+      if (eff.grantsRangedDamageStrike !== undefined) {
+        statics.rangedDamageStrike = {
+          damage: eff.grantsRangedDamageStrike,
+          disciplines: modeDisciplines(mode),
+        };
+      }
       const r: {
         statics: PermanentStatics;
         tags: string[];
@@ -20920,9 +20928,13 @@ function addAttachedCardBehaviour(spec: CardSpec, handler: CardHandler): void {
 
   const baseOptions = handler.abilityOptions?.bind(handler);
   const baseUse = handler.useAbility?.bind(handler);
+  // Any version: `eff` is only the FIRST one, and the 2R is the superior's.
+  const grantsRangedStrike = spec.modes
+    .flatMap((m) => m.effects)
+    .some((e) => e.kind === "attachSelf" && e.grantsRangedDamageStrike !== undefined);
   if (
     !eff?.grantsBurnEquipmentStrike &&
-    eff?.grantsRangedDamageStrike === undefined &&
+    !grantsRangedStrike &&
     !unlockAbility
   ) {
     return;
@@ -20946,7 +20958,7 @@ function addAttachedCardBehaviour(spec: CardSpec, handler: CardHandler): void {
       }
     }
     if (
-      (eff?.grantsBurnEquipmentStrike || eff?.grantsRangedDamageStrike !== undefined) &&
+      (eff?.grantsBurnEquipmentStrike || grantsRangedStrike) &&
       ctx.window === "combat.chooseStrike"
     ) {
       const cf = ctx.combat;
@@ -20958,11 +20970,16 @@ function addAttachedCardBehaviour(spec: CardSpec, handler: CardHandler): void {
       // "Strikes that are not hand strikes cannot be used this round"
       // (Immortal Grapple) — a granted strike is not a hand strike.
       if (cf.handStrikesOnly) return out;
+      // Using a weapon's maneuver commits this round's strike to that
+      // weapon (.44 ruling p. 47), and this card is not it.
+      if (cf.committedStrike[side] !== null) return out;
       // "…strike: 2R damage" (Heroic Might superior) — the second granted
       // strike on the same card. Both live in this one block and are told
-      // apart by the verb in the option id.
-      if (eff.grantsRangedDamageStrike !== undefined) {
-        const dmg = eff.grantsRangedDamageStrike;
+      // apart by the verb in the option id. Read off the entry, as only
+      // the superior version grants it.
+      const granted = entry.statics.rangedDamageStrike;
+      if (granted) {
+        const dmg = granted.damage;
         out.push({
           id: `ability:${spec.name}:${entry.card.id}:rangedstrike`,
           kind: "useAbility",
@@ -21003,15 +21020,17 @@ function addAttachedCardBehaviour(spec: CardSpec, handler: CardHandler): void {
       return;
     }
     if (act === "rangedDamageStrike") {
-      if (!owner.minion || eff?.grantsRangedDamageStrike === undefined) {
-        throw new Error(`${spec.name}: bad strike`);
-      }
+      const granted = entry.statics.rangedDamageStrike;
+      if (!owner.minion || !granted) throw new Error(`${spec.name}: bad strike`);
       // A fixed-damage ranged strike from a card in play — the same op the
-      // weapons use, which carries no equipment assumption of its own.
+      // weapons use, but no WEAPON strike: `isWeaponStrike` asks the card's
+      // tag. "The strikes it provides are Potence [pot] strikes (eg. they
+      // benefit from Increased Strength)" [LSJ 20081120-2].
       ops.chooseWeaponStrike(owner.minion, entry.card.id, {
         name: spec.name,
-        damage: eff.grantsRangedDamageStrike,
+        damage: granted.damage,
         ranged: true,
+        disciplines: granted.disciplines,
       });
       return;
     }
