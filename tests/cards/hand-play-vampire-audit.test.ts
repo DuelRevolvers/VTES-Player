@@ -60,8 +60,9 @@ describe("the clauses the audit refuses for a vampire (§14.16)", () => {
     // Removing the vampire itself from the game.
     ["Ezmerelda (G2)", "If Ezmerelda is ready during your unlock phase, you can remove her from the game to gain 11 pool.", /^removing a minion in play from the game can't be played by hand yet: "remove her from the game"/],
     ["Grotesque (G6)", "Remove this Grotesque from the game if you no longer control the location.", /^removing a minion in play from the game can't be played by hand yet: "Remove this Grotesque from the game"/],
-    // An immunity (p. 32: the damage is inflicted unsuccessfully).
-    ["Carolina Vález (G5)", "Carolina is immune to damage from allies and retainers.", /^an immunity is one the engine would have to apply by itself: "immune to"/],
+    // An immunity (p. 32: the damage is inflicted unsuccessfully). (Carolina
+    // Vález (G5)'s was here until 0.13.56; her exact sentence is the built
+    // `immuneToDamageFrom` now, tests/cards/hand-play-carolina-valez.test.ts.)
     ["Mictlantecuhtli (G5)", "Mictlantecuhtli is immune to damage from weapons.", /^an immunity is one the engine would have to apply by itself/],
     // (Cailean (G2)'s set-the-range and skip were here until 0.13.55; they
     // are carried out now, below.)
@@ -99,6 +100,16 @@ describe("the clauses the audit refuses for a vampire (§14.16)", () => {
     // "Set the range" in other words, with no skip: `ALLY_REFUSED`'s entry.
     expect(why({ ...cailean, text: cailean.text.replace(`${SET} ${SKIP}`, "Once each combat, Cailean can set the range for that round.") })).toMatch(
       /^setting the range has no tool yet/,
+    );
+  });
+
+  it("Carolina Vález (G5) is dealt since §14.17.4; an immunity in any other words is still refused", () => {
+    const carolina = card("Carolina Vález (G5)");
+    const SENTENCE = "Carolina is immune to damage from allies and retainers.";
+    expect(carolina.text).toContain(SENTENCE);
+    expect(why(carolina)).toBe("DEALT");
+    expect(why({ ...carolina, text: carolina.text.replace(SENTENCE, "Carolina is immune to damage from allies.") })).toMatch(
+      /^an immunity is one the engine would have to apply by itself: "immune to"/,
     );
   });
 

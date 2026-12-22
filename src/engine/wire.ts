@@ -184,6 +184,7 @@ export const EVENT_SIGHT: { [K in GameEvent["type"]]: Sight<EventOf<K>> } = {
   PressGranted: PUBLIC,
   DamageInflicted: PUBLIC,
   DamageMended: PUBLIC,
+  DamageImmune: PUBLIC,
   WentToTorpor: PUBLIC,
   CombatEnded: PUBLIC,
   CombatCancelled: PUBLIC,

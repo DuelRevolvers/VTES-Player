@@ -31880,7 +31880,10 @@ const charnas: CardHandler = {
   onAnyUnlock(_entry, owner, unlockingSeat, ops) {
     const employer = owner.minion ? findMinion(ops.state, owner.minion) : null;
     if (!employer || employer.controller !== unlockingSeat) return;
-    ops.applyEnvironmentalDamage(employer.id, 1, false);
+    // A retainer's damage, with no minion as its source: an employer
+    // "immune to damage from … retainers" (Carolina Vález) never takes it
+    // (hand play §14.17.4).
+    ops.applyDamageOutsideCombat(employer.id, 1, false, null, { fromRetainer: true });
   },
   choiceOptions(frame, state) {
     if (frame.key !== "moveOffBurned") return [];

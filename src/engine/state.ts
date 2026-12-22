@@ -71,6 +71,9 @@ export type TurnPhase = "unlock" | "master" | "minion" | "influence" | "discard"
 /** Allies are minions other than vampires (p. 11); the few vampire-only
  *  rules (hunt, torpor, disciplines, influence) gate on this. */
 export type MinionKind = "vampire" | "ally";
+/** The kinds of source an immunity to damage can name
+ *  (`PermanentStatics.immuneToDamageFrom`). */
+export type DamageSourceKind = "ally" | "retainer";
 
 /** Vote-bearing titles (p. 28): primogen 1, prince/baron 2, justicar 3,
  *  Inner Circle 4. Which of these are UNIQUE, and so contestable, is
@@ -1468,6 +1471,14 @@ export interface PermanentStatics {
    *  inflicted at all [LSJ 20010627], read by `burnRetainerLife` against
    *  the damage's SOURCE minion. docs/first-blood-tremere-design.md §1 */
   immuneToEmployerDamage?: boolean;
+  /** "Carolina is immune to damage from allies and retainers": damage from
+   *  a source of these kinds is inflicted unsuccessfully (p. 32), so it is
+   *  not inflicted at all, "even if non-preventable or outside combat"
+   *  [LSJ 20010627] [LSJ 20010629] [LSJ 20090304-1]. Read through the one
+   *  helper `immuneToDamage` wherever damage is made: no prevention window
+   *  opens and no "successfully inflicts" rider fires.
+   *  docs/hand-play-design.md §14.17.4 */
+  immuneToDamageFrom?: DamageSourceKind[];
   /** "This vampire DOES NOT LOCK for blocking a vampire the same age or
    *  younger" (Atonement) — an exemption from the lock a block costs (p. 25),
    *  carried by a card on the BLOCKER and conditional on who they blocked.
@@ -2466,6 +2477,9 @@ export type GameEvent =
   | { type: "PressGranted"; minion: MinionId }
   | { type: "DamageInflicted"; minion: MinionId; amount: number; source: MinionId | null; aggravated?: boolean }
   | { type: "DamageMended"; minion: MinionId; amount: number }
+  /** Damage from a source the minion is immune to, inflicted
+   *  unsuccessfully (p. 32): a log line, as nothing happens to it. */
+  | { type: "DamageImmune"; minion: MinionId; amount: number; source: MinionId | null }
   | { type: "WentToTorpor"; minion: MinionId }
   | { type: "CombatEnded"; rounds: number }
   /** A combat that NEVER HAPPENED — the block succeeded and a card
@@ -3886,6 +3900,11 @@ export interface PendingDamage {
    * docs/aggravated-damage-design.md §3
    */
   treatAsNormal?: boolean;
+  /** This damage is a RETAINER's combat output (`combatRoundDamage`),
+   *  pushed with `source: null` because a retainer is no minion. Set at
+   *  that push, so "immune to damage from … retainers" (Carolina Vález) can
+   *  ask it at the chokepoint. docs/hand-play-design.md §14.17.4 */
+  fromRetainer?: boolean;
 }
 
 /**
@@ -5528,6 +5547,11 @@ export interface HandVampireDef {
    *  are neither built nor dealt, so it is no Discipline level yet
    *  (docs/hand-play-design.md §14.16). */
   flight?: true;
+  /** "<Name> is immune to damage from allies and retainers." (Carolina
+   *  Vález, §14.17.4): the built `immuneToDamageFrom` static on its crypt
+   *  entry, so the engine never inflicts that damage. That exact sentence
+   *  only; any other immunity is refused. */
+  immuneToDamageFrom?: DamageSourceKind[];
   /** "Budapest circle." (p. 41): the Blood Brother's circle. A vampire
    *  without one is its own circle. Read by no card yet. */
   circle?: string;

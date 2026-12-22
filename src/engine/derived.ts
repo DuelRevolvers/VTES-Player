@@ -919,6 +919,33 @@ export function damageAggravatedAgainst(
 }
 
 /**
+ * "Carolina is immune to damage from allies and retainers": is this damage
+ * inflicted unsuccessfully on the VICTIM (p. 32)? Then it is not inflicted
+ * at all, "even if non-preventable or outside combat" [LSJ 20010627]
+ * [LSJ 20010629] [LSJ 20090304-1], unlock damage included [ANK 20210228].
+ *
+ * ONE read for every place damage is made: `pushPendingDamage` (combat),
+ * `applyDamageOutsideCombat` and the after-combat `damage` rider. An ally's
+ * damage names the ally as its `source`, so its kind is read off the
+ * minion; a retainer is no minion, so its damage carries `fromRetainer`
+ * instead. Environmental damage (a null source, not a retainer's) is
+ * nobody's, and a source that has left play is read as nothing.
+ * docs/hand-play-design.md §14.17.4
+ */
+export function immuneToDamage(
+  state: GameState,
+  victim: MinionState,
+  source: MinionId | null,
+  fromRetainer = false,
+): boolean {
+  const from = victim.attached.flatMap((p) => p.statics.immuneToDamageFrom ?? []);
+  if (from.length === 0) return false;
+  if (fromRetainer) return from.includes("retainer");
+  if (source === null) return false;
+  return findMinion(state, source)?.kind === "ally" && from.includes("ally");
+}
+
+/**
  * The conditional statics that cards in play radiate onto this minion
  * ("allies get +1 intercept against vampires" — The Unmasking). The same
  * scan and the same filters as `auraBonus`; the caller decides whether

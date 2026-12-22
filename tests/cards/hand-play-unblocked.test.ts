@@ -437,14 +437,14 @@ describe("Shadow Body's rider waits for its combat-ends strike to resolve", () =
 
 describe("Parliament of Shadows", () => {
   // §14.13 (0.13.49): Tool C read Oubliette, the last card that held it
-  // back. §14.16 (0.13.52): the vampire-reader audit refuses Carolina
-  // Vález's immunity, so she alone holds it back now
-  // (tests/cards/hand-play-vampire-audit.test.ts).
+  // back. §14.16 (0.13.52): the vampire-reader audit refused Carolina
+  // Vález's immunity; §14.17.11 (0.13.56) built it, so nothing holds it
+  // back (tests/cards/hand-play-carolina-valez.test.ts).
   it("no longer waits on Shadow Body", () => {
     const deck = handPrecons(catalog).find((p) => p.name === "Parliament of Shadows");
     expect(deck).toBeDefined();
     const blocked = deck!.blocked.map((b) => b.name);
     expect(blocked).not.toContain(SB);
-    expect(blocked).toEqual(["Carolina Vález (G5)"]);
+    expect(blocked).toEqual([]);
   });
 });

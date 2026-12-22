@@ -774,8 +774,16 @@ export interface EngineOps {
    *  prevents damage outside combat, so preventable and unpreventable
    *  damage land alike (owner, docs/hand-play-design.md §12.10 answer 2;
    *  guarded by tests/cards/hand-play-damage.test.ts).
-   *  `applyEnvironmentalDamage` is its `source: null` case. */
-  applyDamageOutsideCombat(minion: MinionId, amount: number, aggravated: boolean, source: MinionId | null): void;
+   *  `applyEnvironmentalDamage` is its `source: null` case.
+   *  `fromRetainer`: a retainer inflicts it (Charnas the Imp), which a
+   *  victim "immune to damage from … retainers" never takes (§14.17.4). */
+  applyDamageOutsideCombat(
+    minion: MinionId,
+    amount: number,
+    aggravated: boolean,
+    source: MinionId | null,
+    opts?: { fromRetainer?: boolean },
+  ): void;
   /** "Continue the action as if unblocked" (Go-getter superior) — flags
    *  the action frame; the engine runs its success effects (and not its
    *  tail) when the after-resolution window closes.

@@ -2434,6 +2434,9 @@ function handVampireHandler(def: HandVampireDef): CardHandler {
           : {}),
         // §12.10.4: Reginald Moore's bars on blocking and rushing those clans.
         ...(def.clanFoes ? { cannotBlockClans: [...def.clanFoes.clans], cannotRushClans: [...def.clanFoes.clans] } : {}),
+        // §14.17.4: Carolina Vález's immunity, asked by `immuneToDamage`
+        // wherever the engine makes damage.
+        ...(def.immuneToDamageFrom ? { immuneToDamageFrom: [...def.immuneToDamageFrom] } : {}),
       },
       tags: [
         ...(def.blackHand ? [BLACK_HAND_TAG] : []),

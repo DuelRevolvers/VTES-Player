@@ -6118,3 +6118,128 @@ offers when there is one:
 - `ALLY_REFUSED`'s "set the range" entry was hidden behind the skip's
   reason in §14.16's record, so lifting the skip alone would have left
   Cailean refused.
+
+#### 14.17.11 Built: Option B, Carolina Vález (0.13.56)
+
+This version builds the last step of §14.17.6: Option B (§14.17.4).
+
+**What changed.**
+
+- **One static, one helper.** `PermanentStatics.immuneToDamageFrom:
+  ("ally" | "retainer")[]` (`state.ts`, type `DamageSourceKind`). The one
+  read is `immuneToDamage(state, victim, source, fromRetainer)`
+  (`derived.ts`), beside `damageAggravatedAgainst`. An ally's damage names
+  the ally as its `source`, so its kind is read off the minion. A
+  retainer's has no minion source, so it carries `fromRetainer`. A null
+  source that isn't a retainer's is environmental and still lands, and so
+  does a source that has left play.
+- **The source kind on the damage.** `PendingDamage.fromRetainer`, set in
+  `retainerDamage` (`resolveStrikes`) on an entry that carries life, which
+  is how the engine tells a retainer (`inflictRoundDamage` reads it the
+  same way). `applyDamageOutsideCombat` gains `opts.fromRetainer`.
+- **Three chokepoints ask it.**
+  - `pushPendingDamage`, first, before any prevention, bonus or Target
+    Vitals rider. It now returns false for an immune victim, and
+    `resolveStrikes`'s `inflict` then skips the riders that ask for
+    inflicted damage (Backstep's press, Weighted Walking Stick's
+    counters). No packet is pushed, so no prevention window opens (p. 32).
+  - `applyDamageOutsideCombat`, before `DamageInflicted`.
+  - The after-combat `damage` rider, in `applyAfterCombatRiders`.
+  Each emits `DamageImmune` (public, a log line: "Carolina Vález (G5) is
+  immune to 2 damage from Outcast Mage.").
+- **Charnas the Imp's unlock damage** was `applyEnvironmentalDamage`. It's
+  retainer damage (`first-blood-tremere-design.md` §1 item 6), so it now
+  goes through `applyDamageOutsideCombat` with `fromRetainer`. Nothing
+  else about it changes: no built card prevents damage outside combat.
+- **Carolina Vález (G5).** `handVampireDef` lifts the exact sentence
+  "Carolina is immune to damage from allies and retainers." by her printed
+  short name, into `HandVampireDef.immuneToDamageFrom`, and takes it out
+  of the ability: the engine carries all of it, so nothing is left to
+  apply by hand. `handVampireHandler` puts the static on her crypt entry.
+  Any other immunity ("from allies" alone, "from weapons", "She is
+  immune …", a qualified one) is still refused by `PERMANENT_REFUSED`'s
+  "immune to". No other catalogue card's verdict changed.
+
+**Every path that damages a minion, checked at build.**
+
+| Path | Source | Covered by |
+| --- | --- | --- |
+| A strike (`inflict`), and Dragon's Breath's second packet | The striker | `pushPendingDamage` (an ally striker) |
+| A retainer's round damage (`retainerDamage`) | null, `fromRetainer` | `pushPendingDamage` |
+| Alejandro Aguirre's lock (`damageCombatantsFromOutside`) | The minion locking | `pushPendingDamage` |
+| A bearer's self-damage (Grenade, Zip Gun, Burst of Sunlight) | null (environmental) | Lands, as environmental |
+| Carrion Crows, Weather Control (`inflictRoundDamage`) | null (environmental) | Lands |
+| The hand damage tool, Pulled Fangs | The acting minion, or null | `applyDamageOutsideCombat` |
+| Charnas's unlock damage | null, `fromRetainer` | `applyDamageOutsideCombat` |
+| Catatonic Fear's after-combat damage | The striker | The after-combat rider |
+| Yawp Court's outcome damage | null (environmental) | Lands |
+| `applyEnvironmentalDamage`: Horseshoes, Cryptic Mission, Rant!, Daring the Dawn, Gnaeus Aemilius, the Gehenna events, the coin flip, the costly-weapon burn, Eye of Hazimel, FBI Special Affairs Division, Talbot's Chainsaw, the referendum damage | null: an action card's, an event's, a location's, a weapon's or a vampire's | Lands |
+| The Spawning Pool's punish, in combat | null (a location's) | Lands; it bypasses `pushPendingDamage` but is no ally's or retainer's |
+
+No pooled ally deals damage outside combat. Abyssal Hunter and Wendell
+Delburton, the allies [ANK 20210228] names, are neither built nor dealt
+(each is refused for another sentence). Marijava Thuggee, dealt by hand,
+inflicts it with her action through the hand damage tool, with herself as
+the source, and the test uses her.
+
+**Result: Sabbat Preconstructed / Parliament of Shadows is dealable
+again.** Carolina was its only blocker. Hand play rises from 1,421 cards
+to 1,422.
+
+**New tests.** `tests/cards/hand-play-carolina-valez.test.ts`. Each engine
+case runs on Carolina and on the same vampire with no static (the
+control). Her minion has basic Fortitude and a Skin of Rock, so a
+prevention window has something in it.
+
+- The reader: her sentence lifts, with no ability left and the static on
+  her crypt entry. Five near-misses are refused by the immunity's reason,
+  and Mictlantecuhtli still is.
+- The deck: dealable, and blocked by Carolina again when the immunity is
+  in other words.
+- An ally's strike (Outcast Mage, 2R): `DamageImmune`, no
+  `DamageInflicted`, no pending item, Skin of Rock never offered, no blood
+  lost. The control is inflicted, and Skin of Rock is offered.
+- Backstep: the ally gets no press from its hit on her; the control's
+  does.
+- An aggravated strike (Succubus): not inflicted, no torpor; the control
+  lands aggravated.
+- Unpreventable ally damage through `damageCombatantsFromOutside`: not on
+  her, and inflicted on the other combatant.
+- A retainer (Zombie on W): its damage is immune and never pending, while
+  W's own strike lands and Skin of Rock is offered; the control's pending
+  item carries `fromRetainer`.
+- The after-combat rider from the ally: her blood is untouched; the
+  control mends 1.
+- Marijava Thuggee's damage action by hand: not inflicted on her, and
+  inflicted on Bob's other vampire.
+- Charnas on her: not inflicted in Bob's unlock phase; on M, it is.
+- Negative: environmental damage still lands on her.
+
+**Changed tests.**
+
+- `hand-play-vampire-audit.test.ts`: Carolina's row in the refused list is
+  gone. A new case checks she is dealt, and that "immune to damage from
+  allies" alone is refused by the immunity's reason.
+- `hand-play-after-combat.test.ts` and `hand-play-unblocked.test.ts`, the
+  Parliament of Shadows blocks: each pinned Carolina as the deck's only
+  blocker. They now pin no blocker and `dealable`. The after-combat file's
+  positive control (her immunity unprinted) is replaced by a negative one
+  (the immunity in other words blocks it again), and its Oubliette control
+  expects only Oubliette.
+
+**Found while building.**
+
+- **A reading, for the owner.** p. 32 says "any unprevented damage from
+  that source … is inflicted unsuccessfully", which could let a prevention
+  window open first. This is built as §14.17.4 says, with the rulings:
+  "damage is not inflicted, even if non-preventable" [LSJ 20010627]. So no
+  prevention window opens. It only matters for a prevention card with a
+  rider.
+- **A second reading.** Weighted Walking Stick burns "for each damage
+  inflicted by this strike (even if prevented)". On her, from an ally that
+  carries the stick, nothing is inflicted, so no counter burns. That's the
+  same ruling.
+- Horseshoes ("Inflict 1 unpreventable damage on a ready minion") is
+  modelled as environmental. Whether an ally playing it makes the damage
+  the ally's isn't settled here: no pooled or dealt ally has Potence, so
+  no ally can play it yet.

@@ -490,28 +490,30 @@ describe("Parliament of Shadows", () => {
   const deckOf = (file: CatalogFile) => handPrecons(file).find((p) => p.name === "Parliament of Shadows");
 
   // Dealable from 0.13.49 until §14.16 (0.13.52), whose vampire-reader
-  // audit refuses Carolina Vález's "immune to damage from allies and
-  // retainers": no built rule makes damage inflicted unsuccessfully (p. 31).
-  it("is no longer held back by Oubliette: Carolina Vález alone blocks it, for her immunity", () => {
+  // audit refused Carolina Vález's "immune to damage from allies and
+  // retainers", and again since §14.17.11 (0.13.56), which built it.
+  it("is no longer held back by Oubliette, nor by Carolina Vález: it is dealable", () => {
     const deck = deckOf(catalog);
     expect(deck).toBeDefined();
-    expect(deck!.blocked.map((b) => b.name)).toEqual(["Carolina Vález (G5)"]);
-    expect(deck!.blocked[0]!.reason).toMatch(/an immunity is one the engine would have to apply by itself: "immune to"/);
-    expect(deck!.problems).toEqual([]);
-    expect(deck!.dealable).toBe(false);
-  });
-
-  it("POSITIVE control: with Carolina's immunity unprinted, it is dealable", () => {
-    const plain: CatalogFile = {
-      ...catalog,
-      cards: catalog.cards.map((c) => (c.name === "Carolina Vález (G5)" ? { ...c, text: "Sabbat Archbishop of Montreal." } : c)),
-    };
-    const deck = deckOf(plain);
     expect(deck!.blocked).toEqual([]);
+    expect(deck!.problems).toEqual([]);
     expect(deck!.dealable).toBe(true);
   });
 
-  it("NEGATIVE control: with Oubliette's clause unread, Oubliette blocks it too", () => {
+  it("NEGATIVE control: with Carolina's immunity in other words, she blocks it again", () => {
+    const other: CatalogFile = {
+      ...catalog,
+      cards: catalog.cards.map((c) =>
+        c.name === "Carolina Vález (G5)" ? { ...c, text: "Sabbat Archbishop of Montreal: Carolina is immune to damage from allies." } : c,
+      ),
+    };
+    const deck = deckOf(other);
+    expect(deck!.blocked.map((b) => b.name)).toEqual(["Carolina Vález (G5)"]);
+    expect(deck!.blocked[0]!.reason).toMatch(/an immunity is one the engine would have to apply by itself: "immune to"/);
+    expect(deck!.dealable).toBe(false);
+  });
+
+  it("NEGATIVE control: with Oubliette's clause unread, Oubliette blocks it", () => {
     const unread: CatalogFile = {
       ...catalog,
       cards: catalog.cards.map((c) =>
@@ -522,6 +524,6 @@ describe("Parliament of Shadows", () => {
     };
     const deck = deckOf(unread);
     expect(deck!.dealable).toBe(false);
-    expect(deck!.blocked.map((b) => b.name)).toEqual(["Carolina Vález (G5)", OUB]);
+    expect(deck!.blocked.map((b) => b.name)).toEqual([OUB]);
   });
 });

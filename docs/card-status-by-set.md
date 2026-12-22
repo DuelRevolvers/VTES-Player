@@ -89,7 +89,7 @@
 | Ebony Kingdom (2009)                     |    62 |     1 |   **2%** |               0 |        2% |        21 |   31 |    5 |    5 |       6 |       14 |      0 |
 | Heirs to the Blood (2010)                |   324 |    75 |  **23%** |               4 |       24% |       115 |   63 |    7 |   85 |      15 |       75 |      0 |
 | 2010 Storyline promo (2010)              |     5 |     0 |   **0%** |               0 |        0% |         1 |    3 |    0 |    0 |       0 |        2 |      0 |
-| Danse Macabre (2013)                     |    34 |     3 |   **9%** |               1 |       12% |        19 |    5 |    3 |    1 |       3 |       18 |      0 |
+| Danse Macabre (2013)                     |    34 |     3 |   **9%** |               1 |       12% |        20 |    5 |    3 |    1 |       3 |       18 |      0 |
 | The Unaligned (2014)                     |    76 |     9 |  **12%** |               0 |       12% |        49 |    7 |    0 |   10 |      11 |       39 |      0 |
 | 2015 Storyline Rewards (2015)            |    13 |     0 |   **0%** |               0 |        0% |         7 |    1 |    0 |    0 |       0 |       12 |      0 |
 | Anarch Unbound (2016)                    |    42 |     6 |  **14%** |               2 |       19% |        20 |    5 |    2 |    6 |       2 |       19 |      0 |
@@ -98,7 +98,7 @@
 | Lost Kindred (2018)                      |    41 |     3 |   **7%** |               0 |        7% |        23 |    8 |    0 |    7 |       2 |       21 |      0 |
 | Heirs to the Blood Reprint (2018)        |   134 |     5 |   **4%** |               0 |        4% |        65 |   30 |    0 |   41 |       4 |       54 |      0 |
 | 2018 Humble Bundle (2018)                |     5 |     0 |   **0%** |               0 |        0% |         3 |    0 |    0 |    0 |       0 |        5 |      0 |
-| Sabbat Preconstructed (2019)             |   125 |    86 |  **69%** |              11 |       78% |        21 |    3 |    1 |   10 |       4 |       10 |      0 |
+| Sabbat Preconstructed (2019)             |   125 |    86 |  **69%** |              11 |       78% |        22 |    3 |    1 |   10 |       4 |       10 |      0 |
 | 2019 Promo Pack 1 (2019)                 |    11 |     0 |   **0%** |               0 |        0% |         5 |    0 |    0 |    0 |       0 |       11 |      0 |
 | 2019 SAC Promo (2019)                    |     1 |     0 |   **0%** |               0 |        0% |         1 |    0 |    0 |    0 |       1 |        0 |      0 |
 | 2019 Promo (2019)                        |     1 |     0 |   **0%** |               0 |        0% |         0 |    0 |    0 |    1 |       0 |        0 |      0 |
@@ -144,8 +144,8 @@
 | 2025 CC Promo (2025)                     |     2 |     2 | **100%** |               0 |      100% |         0 |    0 |    0 |    0 |       0 |        0 |      0 |
 | ★ Sabbat V5 (2025)                       |   146 |   124 |  **85%** |              22 |      100% |         0 |    0 |    0 |    0 |       0 |        0 |      0 |
 | 2025 European GP Promo (2025)            |     1 |     1 | **100%** |               0 |      100% |         0 |    0 |    0 |    0 |       0 |        0 |      0 |
-| Print on Demand                          |   943 |   112 |  **12%** |              12 |       13% |       423 |  123 |    3 |  283 |      76 |      334 |      0 |
-| **All unique cards**                     |  4149 |  1243 |  **30%** |             199 |       35% |      1421 |  711 |  132 |  466 |     305 |     1073 |     20 |
+| Print on Demand                          |   943 |   112 |  **12%** |              12 |       13% |       424 |  123 |    3 |  283 |      76 |      334 |      0 |
+| **All unique cards**                     |  4149 |  1243 |  **30%** |             199 |       35% |      1422 |  711 |  132 |  466 |     305 |     1073 |     20 |
 
 ## Totals
 
@@ -160,7 +160,7 @@
 | Planned §7 build (legacy vampire, ability)                                 |     1073 |  26% |
 | Imbued (out of scope)                                                      |       20 |   0% |
 | **Total**                                                                  | **4149** | 100% |
-| Hand play (not built, dealt at Any card tables; overlaps the planned rows) |     1421 |  34% |
+| Hand play (not built, dealt at Any card tables; overlaps the planned rows) |     1422 |  34% |
 
 Nothing is cut or blocked: every card not yet built is in one of the five
 planned buckets, except the Imbued. No date is attached to a bucket — waves land on the owner's
@@ -320,7 +320,7 @@ Two decks are left out on purpose, at the owner's word (2026-09-15):
 | Den of Fiends                   | Sabbat Preconstructed | 2019 |    12 |      77 |       **63%** |        11 | yes         | —                             |
 | Libertine Ball                  | Sabbat Preconstructed | 2019 |    12 |      77 |      **100%** |         0 | yes         | —                             |
 | Pact with Nephandi              | Sabbat Preconstructed | 2019 |    12 |      77 |      **100%** |         0 | yes         | —                             |
-| Parliament of Shadows           | Sabbat Preconstructed | 2019 |    12 |      77 |       **62%** |        32 | yes         | —                             |
+| Parliament of Shadows           | Sabbat Preconstructed | 2019 |    12 |      77 |       **62%** |        34 | yes         | —                             |
 | Malkavian                       | First Blood           | 2019 |     6 |      49 |      **100%** |         0 | no          | crypt 6 < 12; library 49 < 60 |
 | Nosferatu                       | First Blood           | 2019 |     6 |      49 |      **100%** |         0 | no          | crypt 6 < 12; library 49 < 60 |
 | Toreador                        | First Blood           | 2019 |     6 |      49 |      **100%** |         0 | no          | crypt 6 < 12; library 49 < 60 |

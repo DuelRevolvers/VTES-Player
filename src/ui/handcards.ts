@@ -1796,6 +1796,21 @@ export function handVampireDef(card: CatalogCard): HandVampireVerdict {
   const bars = readBlockBars(ability, card.name);
   ability = bars.rest;
 
+  // §14.17.4: "Carolina is immune to damage from allies and retainers." The
+  // built `immuneToDamageFrom` static on its crypt entry, asked wherever
+  // damage is made (in combat, outside it, after it), so nothing is left to
+  // apply by hand and the sentence is taken out of the ability. That exact
+  // wording, by the printed short name; any other immunity is still refused
+  // by the audit below (`PERMANENT_REFUSED`'s "immune to").
+  const first = /^[^\s,(]+/.exec(card.name)![0].replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  const ownImmunity = new RegExp(`^${first} is immune to damage from allies and retainers\\.$`);
+  let immuneToDamageFrom: HandVampireDef["immuneToDamageFrom"];
+  for (const s of ability.split(/(?<=\.)\s+/)) {
+    if (!ownImmunity.test(s)) continue;
+    immuneToDamageFrom = ["ally", "retainer"];
+    ability = ability.replace(s, " ").replace(/\s+/g, " ").trim();
+  }
+
   // §12.10.4 (question 14): "Reginald gets +1 strength in combat with a
   // Tremere or Tremere antitribu. He cannot block vampires of those clans or
   // take actions to enter combat with them." Both sentences, in this exact
@@ -2011,7 +2026,6 @@ export function handVampireDef(card: CatalogCard): HandVampireVerdict {
   // "set the range" (`ALLY_REFUSED`'s entry, which the skip's reason hid
   // until it was lifted). Any other wording of either is still refused.
   // The ability keeps the whole text, for its player to read.
-  const first = /^[^\s,(]+/.exec(card.name)![0].replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
   const ownRangeSet = new RegExp(
     `\\bEach round of combat, before range is determined, ${first} can set the range for that round\\. If (?:he|she|they) does so, skip the Determine Range step for that round\\.`,
   );
@@ -2038,6 +2052,7 @@ export function handVampireDef(card: CatalogCard): HandVampireVerdict {
       ...(traits.has("infernal") ? { infernal: true as const } : {}),
       ...(traits.has("redList") ? { redList: true as const } : {}),
       ...(flight ? { flight: true as const } : {}),
+      ...(immuneToDamageFrom ? { immuneToDamageFrom } : {}),
       ...(circle !== undefined ? { circle } : {}),
       ...(slaveOf !== undefined ? { slaveOf } : {}),
       ...loosened,

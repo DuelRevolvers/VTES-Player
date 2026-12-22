@@ -364,6 +364,11 @@ export function narrate(ev: GameEvent, state: GameState): LogLine | null {
       return { text: `${m(ev.minion)} prevents ${plural(ev.amount, "damage", "damage")}.`, weight: "normal" };
     case "DamageMended":
       return { text: `${m(ev.minion)} mends ${plural(ev.amount, "damage", "damage")}.`, weight: "minor" };
+    case "DamageImmune":
+      return {
+        text: `${m(ev.minion)} is immune to ${plural(ev.amount, "damage", "damage")}${ev.source ? ` from ${m(ev.source)}` : ""}.`,
+        weight: "normal",
+      };
     case "WentToTorpor":
       return { text: `${M(ev.minion)} goes to torpor.`, weight: "major" };
     case "TorporPending":

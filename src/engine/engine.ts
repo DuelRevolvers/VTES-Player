@@ -18,6 +18,7 @@ import {
   auraBonus,
   mayTakeEquipment,
   damageAggravatedAgainst,
+  immuneToDamage,
   disciplinesOf,
   opposingDamageReductionOf,
   mayAttemptBlock,
@@ -5367,6 +5368,12 @@ export class VtesEngine implements EngineOps {
           // read the in-combat chokepoint makes.
           const amount = Math.max(0, r.amount - opposingDamageReductionOf(struck));
           if (amount === 0) break;
+          // Immune to its source (Carolina Vález): inflicted unsuccessfully
+          // (p. 32), through the helper the in-combat chokepoint asks.
+          if (immuneToDamage(this.state, struck, r.source)) {
+            this.emit({ type: "DamageImmune", minion: victim, amount, source: r.source });
+            break;
+          }
           // Unpreventable needs no modelling: there is no combat frame
           // left, so there is no prevention window (Daring the Dawn).
           this.applyResolvedDamage({
@@ -6932,8 +6939,15 @@ export class VtesEngine implements EngineOps {
       // "…he or she can burn 1 blood to prevent all damage from THIS
       // strike" — every packet this strike makes.
       const escape = strike.escapeBlood ? { escapeBlood: strike.escapeBlood } : {};
+      // False when the victim is immune to this striker (Carolina Vález):
+      // the damage is inflicted unsuccessfully (p. 32), so not inflicted
+      // [LSJ 20010627], and the riders below that ask for inflicted damage
+      // (Backstep's press, Weighted Walking Stick's counters) don't follow.
+      // Both packets ask the chokepoint, which answers them alike.
+      // docs/hand-play-design.md §14.17.4
+      let landed = true;
       if (amount > 0) {
-        this.pushPendingDamage(cf, {
+        landed = this.pushPendingDamage(cf, {
           minion: victim,
           amount,
           source,
@@ -6954,7 +6968,7 @@ export class VtesEngine implements EngineOps {
         // the gun base damage aggravated" — so a 2R gun inflicts 2 normal
         // and 2 aggravated, and `resolveStrikes` already sorts normal
         // before aggravated for a given victim (p. 34).
-        this.pushPendingDamage(cf, {
+        if (!this.pushPendingDamage(cf, {
           minion: victim,
           amount: load.aggravatedDamage,
           source,
@@ -6964,9 +6978,11 @@ export class VtesEngine implements EngineOps {
           ...(cf.strikeRound === "normal" ? { fromInitialStrike: true } : {}),
           ...(preventAuto > 0 ? { preventAuto } : {}),
           ...escape,
-        });
+        })) {
+          landed = false;
+        }
       }
-      if (amount <= 0) return;
+      if (amount <= 0 || !landed) return;
       // "If the opposing minion's strike SUCCESSFULLY INFLICTS ANY DAMAGE
       // on this minion this round, the opposing minion gets an optional
       // press" (Backstep). Here, at infliction, for the same reason the
@@ -7173,6 +7189,9 @@ export class VtesEngine implements EngineOps {
           amount: crd.amount,
           source: null,
           aggravated: false,
+          // A retainer carries life (p. 22) and no other entry does: its
+          // output is "damage from a retainer" (Carolina Vález, §14.17.4).
+          ...(p.life !== undefined ? { fromRetainer: true } : {}),
         });
       }
     };
@@ -10052,8 +10071,21 @@ export class VtesEngine implements EngineOps {
 
   /** Damage outside combat that is not a strike, from a minion ("this
    *  minion inflicts …") or none. docs/hand-play-design.md §12.2 */
-  applyDamageOutsideCombat(minion: MinionId, amount: number, aggravated: boolean, source: MinionId | null): void {
-    if (!findMinion(this.state, minion)) return;
+  applyDamageOutsideCombat(
+    minion: MinionId,
+    amount: number,
+    aggravated: boolean,
+    source: MinionId | null,
+    opts: { fromRetainer?: boolean } = {},
+  ): void {
+    const victim = findMinion(this.state, minion);
+    if (!victim) return;
+    // "Immune … even if non-preventable or outside combat" [LSJ 20010627]
+    // (Carolina Vález): the one helper the combat chokepoint asks.
+    if (immuneToDamage(this.state, victim, source, opts.fromRetainer === true)) {
+      this.emit({ type: "DamageImmune", minion, amount, source });
+      return;
+    }
     this.emit({ type: "DamageInflicted", minion, amount, source, aggravated });
     this.applyResolvedDamage({ minion, amount, source, aggravated });
   }
@@ -15143,8 +15175,22 @@ export class VtesEngine implements EngineOps {
    * The clause says "on vampires", so an ally or retainer is untouched —
    * they treat aggravated as normal damage anyway (p. 32), but tagging
    * them would make the log say something the card does not.
+   *
+   * Returns false only when the damage is inflicted UNSUCCESSFULLY, on a
+   * victim immune to its source (p. 32): the strike's own "successfully
+   * inflicts" riders in `resolveStrikes` read it.
    */
-  private pushPendingDamage(cf: CombatFrame, pd: PendingDamage): void {
+  private pushPendingDamage(cf: CombatFrame, pd: PendingDamage): boolean {
+    const victim = findMinion(this.state, pd.minion);
+    // "Carolina is immune to damage from allies and retainers": inflicted
+    // unsuccessfully (p. 32), so not inflicted at all, even unpreventable
+    // [LSJ 20010627]. First, before any prevention or bonus: no packet, so
+    // no prevention window opens and Target Vitals's rider below never
+    // fires. docs/hand-play-design.md §14.17.4
+    if (victim && immuneToDamage(this.state, victim, pd.source, pd.fromRetainer === true)) {
+      this.emit({ type: "DamageImmune", minion: pd.minion, amount: pd.amount, source: pd.source });
+      return false;
+    }
     // "Prevent all damage from the opposing minion's strikes this round"
     // (Rolling with the Punches superior). Checked HERE, at the single
     // chokepoint, so retainer output and combatRoundDamage statics are
@@ -15164,9 +15210,8 @@ export class VtesEngine implements EngineOps {
             : null;
     if (srcSide && cf.preventAllFrom[srcSide]) {
       this.emit({ type: "DamagePrevented", minion: pd.minion, amount: pd.amount });
-      return;
+      return true;
     }
-    const victim = findMinion(this.state, pd.minion);
     // "Damage inflicted on Selena by a werewolf is aggravated" — the
     // victim's own static, read through the one helper every damage site
     // with a source uses. docs/tremere-antitribu-design.md §8
@@ -15218,7 +15263,7 @@ export class VtesEngine implements EngineOps {
           amount = Math.max(0, amount - cut);
           // A strike reduced to nothing inflicts nothing: no packet, and
           // so no prevention window with nothing in it.
-          if (amount === 0) return;
+          if (amount === 0) return true;
         }
       }
     }
@@ -15231,6 +15276,7 @@ export class VtesEngine implements EngineOps {
       aggravated: resolved.aggravated,
     });
     cf.pendingDamage.push(resolved);
+    return true;
   }
 
   /**
