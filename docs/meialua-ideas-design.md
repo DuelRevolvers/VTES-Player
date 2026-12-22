@@ -94,7 +94,7 @@ then the rest. Each phase is a set of builds, one version each.
 | 6. End of game | 9.1 Stats; 9.2 End screen and share image; 9.3 Copy a deck after the game | The stats feed the end screen. |
 | 7. Learning | 8.4 Phase tips; 7.3 Hint button; 8.3 Tutorial; 8.5 Report a problem and its viewer (0.12.83); then 9.4.7 Concession | The tutorial uses the tips and the step tracker. The owner queued concession after 8.5 on December 11, 2026, and split the report viewer from the report the same day. |
 | 8. Polish | 11 Sound | Feel, not function. |
-| On request | 4.7 **Wait** button; 7.1 Bot explanations; 4.4 Standing auto-pass switches; ~~4.5 Hand copies together~~ (**built, 0.13.63**); ~~10.1 Import fixer~~ (**built, 0.13.64**); 10.3 Crypt makeup | Useful, but nobody has asked for them. |
+| On request | ~~4.7 **Wait** button~~ (**built, 0.13.65**); 7.1 Bot explanations; 4.4 Standing auto-pass switches; ~~4.5 Hand copies together~~ (**built, 0.13.63**); ~~10.1 Import fixer~~ (**built, 0.13.64**); 10.3 Crypt makeup | Useful, but nobody has asked for them. |
 | Allowed, not scheduled | 4.8 Skipping empty phases; 9.4 Tournament options | The owner allowed both on December 4, 2026. 9.4 starts by reading the VEKN tournament rules. |
 | Measure first | 6.2 Connection banner; 10.2 Cancelling off-screen images | Probably covered already. |
 
@@ -1597,6 +1597,42 @@ interval, once per decision.
 
 **Tests:** a press adds one interval; a second press doesn't; a press for
 a stale `seq` does nothing.
+
+**Built (0.13.65):** `LocalTransport.extendPassClock(seq, seat)` is the one
+place a Wait is granted. It adds one `passTimeoutMs` to the clock's
+deadline (what is left plus one interval, never a restart, so a press can
+not take time away) and re-arms the timer. It returns `false`, writing
+nothing, when `seq` is not the open decision or the decision is not
+`seat`'s, no clock runs on it (`passClockApplies`), the clock has already
+run out, or that decision was extended already. `passExtendedSeq` keeps the
+one `seq` extended (a decision is on the table once, in order, so the
+latest is all there is to keep); it is forgotten wherever the engine is
+replaced (undo, restart, load: `resetPassClock`), so a rewound decision
+has its Wait again, and kept across a change of interval.
+
+- **Host's own seat:** `LocalTransport.passWait()` calls the same method
+  for the decision on the table, with no message. A table draws the button
+  from `passWaitOpen()`.
+- **A guest:** `wait { seq }` (`WaitMsg`) is sent by `PeerTransport.passWait()`.
+  `HostSession.onWait` takes the seat from the connection, never from the
+  message, ignores a spectator and a non-number `seq`, and hands the rest to
+  `extendPassClock`. Stale, early, late, repeated, borrowed and malformed
+  presses are all ignored quietly, with no ack. The guest is told the
+  button is open by `SyncMsg.mayWait: true`, sent under the rule `passIn`
+  follows (only the peer being waited on, only while a clock runs and the
+  decision is unextended). Told rather than worked out, so a guest who
+  reloads after pressing is shown no second button. No protocol version
+  bump: an older host ignores `wait`, and an older host never sends
+  `mayWait`.
+- **The log note** is `transport.note("<seat> asked for more time.")`, the
+  line the clock's own "ran out of time" is, so it reaches every peer and
+  the log file, stamped with where it happened. It is not an engine event,
+  so `wire.ts` was not touched.
+- **The button** is `passWaitButton` in `render.ts`, beside the chip, in
+  the deciding seat's own decision bar only; a watcher's bar draws the chip
+  without it. It never answers or chooses anything.
+- Tests: `tests/net/pass-wait.test.ts` and "the Wait button on the pass
+  clock" in `tests/ui/render.test.ts`.
 
 ### 4.8 Skipping empty phases
 

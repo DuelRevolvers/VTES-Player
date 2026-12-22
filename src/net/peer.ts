@@ -119,6 +119,11 @@ export class PeerTransport implements GameTransport {
    */
   private passLeftMs: number | null = null;
   private passHeardAt = 0;
+  /** The host said Wait is still ours to press (`SyncMsg.mayWait`), and the
+   *  decision a press was already sent for, so the button is gone at once
+   *  rather than when the host's next sync says so. */
+  private mayWaitHeard = false;
+  private waitSentSeq: number | null = null;
 
   decision(): DecisionPoint | null {
     return this.dp;
@@ -144,6 +149,30 @@ export class PeerTransport implements GameTransport {
   passClockMs(): number | null {
     if (this.passLeftMs === null) return null;
     return Math.max(0, this.passLeftMs - (Date.now() - this.passHeardAt));
+  }
+
+  /**
+   * Is Wait ours to press (docs/meialua-ideas-design.md §4.7)? The host
+   * said so with the clock it sent, we have a decision to ask about, and no
+   * press has gone for it yet. A spectator is sent neither.
+   */
+  passWaitOpen(): boolean {
+    return (
+      !this.spectating &&
+      this.mayWaitHeard &&
+      this.dp !== null &&
+      this.passLeftMs !== null &&
+      this.waitSentSeq !== this.dp.seq
+    );
+  }
+
+  /** Press Wait: one message naming the decision, once per decision. The
+   *  host checks it again and ignores it if it is stale. */
+  passWait(): void {
+    if (!this.passWaitOpen() || !this.dp || !this.channel.open) return;
+    this.waitSentSeq = this.dp.seq;
+    this.channel.send({ type: "wait", seq: this.dp.seq });
+    this.emit();
   }
 
   /** The host's time limit, as `passIn` is told (§9.4.4): what was left
@@ -429,6 +458,7 @@ export class PeerTransport implements GameTransport {
         // Stamped with the arrival, not with the send: see `passLeftMs`.
         this.passLeftMs = msg.passIn ?? null;
         this.passHeardAt = Date.now();
+        this.mayWaitHeard = msg.mayWait === true;
         this.timeHeard = timeLeftOf(msg.timeLeft);
         this.drawHeard = msg.draw ?? null;
         if (msg.draw) this.drawExpiresAt = this.passHeardAt + msg.draw.expiresInMs;

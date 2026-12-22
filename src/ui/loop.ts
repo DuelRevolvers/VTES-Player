@@ -910,6 +910,9 @@ export class DebugApp {
       // either side of the wire: a peer is told, and never counts for
       // itself.
       passClockMs: this.transport.passClockMs?.() ?? null,
+      // The Wait button on it (§4.7): the authority says whether it is
+      // still open; the bar draws it only in the deciding seat's own.
+      passWait: this.transport.passWaitOpen?.() ?? false,
       cardTextPx: this.settings.cardTextPx,
       seatFaces: this.table.faces?.() ?? {},
       localSeat: this.table.localSeat ?? null,
@@ -2157,6 +2160,9 @@ export class DebugApp {
       this.tutor?.end();
       this.paint();
     });
+    // Wait on the pass clock (§4.7): drawn only where `passWaitButton`
+    // said so. It asks the authority for time; it answers nothing.
+    on("#passwait", () => this.transport.passWait?.());
     on("#draw-accept", () => this.table.draw?.answer(true));
     on("#draw-refuse", () => this.table.draw?.answer(false));
     // A vote on a dropped seat (§6.1): the buttons exist only where

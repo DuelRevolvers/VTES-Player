@@ -122,6 +122,23 @@ export interface GameTransport {
    * one) satisfies the interface unchanged.
    */
   passClockMs?(): number | null;
+  /**
+   * May the seat being asked press Wait on the pass clock now? True only
+   * while a clock runs on this client's own decision and that decision has
+   * not been extended yet (docs/meialua-ideas-design.md §4.7). The host's
+   * own transport knows; a guest is TOLD (`SyncMsg.mayWait`).
+   *
+   * Optional for the reason `passClockMs` is: a transport with no clock
+   * satisfies the interface unchanged.
+   */
+  passWaitOpen?(): boolean;
+  /**
+   * Press Wait: ask for one more interval on the clock running on the
+   * decision now on the table. Never answers anything itself, and a press
+   * the authority refuses (the decision moved on, already extended, no
+   * clock) is ignored quietly.
+   */
+  passWait?(): void;
   /** What is left of a tournament table's time limit, or null with none
    *  (docs/meialua-ideas-design.md §9.4.4). */
   timeLeft?(): TimeLeft | null;
@@ -245,6 +262,17 @@ export class LocalTransport implements GameTransport {
    */
   private passSeq: number | null = null;
   private passDueAt = 0;
+  /**
+   * The decision whose clock a Wait press has already extended
+   * (docs/meialua-ideas-design.md §4.7): ONE extension per decision.
+   *
+   * A decision is only ever on the table once, in order, so remembering the
+   * latest one is the same as remembering every one. Forgotten wherever the
+   * engine is REPLACED (undo, restart, load: `resetPassClock`), because
+   * there a seq can come round again attached to a decision the player has
+   * not yet been given a Wait on.
+   */
+  private passExtendedSeq: number | null = null;
   /** The one-off beat before the game's first automatic move. */
   private readonly openingDelayMs: number;
   /**
@@ -659,6 +687,75 @@ export class LocalTransport implements GameTransport {
     return Math.max(0, Math.ceil(this.passDueAt - Date.now()));
   }
 
+  /**
+   * Is a Wait press worth drawing? A clock is running, it has not run out,
+   * and its decision has not been extended (docs/meialua-ideas-design.md
+   * §4.7).
+   *
+   * Reads the clock's own record rather than asking the engine for the
+   * decision: this is asked on every repaint and every sync, and a
+   * `decision()` builds its legal options afresh. A running clock is armed
+   * for the decision on the table (`syncPassClock` runs after every change
+   * and every replacement drops it), so `passSeq` IS that decision.
+   */
+  passWaitOpen(): boolean {
+    return (
+      this.passTimer !== null &&
+      this.passSeq !== null &&
+      this.passExtendedSeq !== this.passSeq &&
+      this.passDueAt > Date.now()
+    );
+  }
+
+  /** The seat at THIS screen presses Wait, for the decision now on the
+   *  table: the same extension a guest's `wait` message asks the host for,
+   *  without the message (docs/meialua-ideas-design.md §4.7). */
+  passWait(): void {
+    const dp = this.engine.decision();
+    if (dp) this.extendPassClock(dp.seq, dp.seat);
+  }
+
+  /**
+   * Give the seat being asked one more interval on the pass clock, once for
+   * this decision. The ONE place a Wait is granted: the host's own press
+   * (`passWait`) and a guest's `wait` message (`HostSession.onWait`) both
+   * end here, so neither can be granted a rule the other is refused.
+   *
+   * Returns whether it was granted. Refused, and quietly, when:
+   *  - `seq` is not the decision now on the table (a press that crossed the
+   *    wire with the answer), or it is not `seat`'s decision;
+   *  - no clock is running on it (off, a bot, the seat's own turn, a
+   *    decision with no pass in it: `passClockApplies`);
+   *  - its clock has already run out (the pass is on its way); or
+   *  - it was extended once already.
+   *
+   * ADDS an interval to what is left rather than restarting the count, so a
+   * press can never take time away from somebody: the same rule
+   * `setPassTimeout` follows the other way. The decision is unchanged and
+   * nothing is chosen — the clock is the only thing that moves, and the
+   * pass it will eventually take is still the engine's own offered `pass`
+   * (docs/pass-timeout-design.md §0).
+   */
+  extendPassClock(seq: number, seat: SeatId): boolean {
+    if (this.closed || this.passTimer === null) return false;
+    const dp = this.engine.decision();
+    if (!dp || dp.seq !== seq || dp.seat !== seat) return false;
+    // ARMED FOR THIS decision, not merely armed: see `syncPassClock`.
+    if (this.passSeq !== seq || this.passExtendedSeq === seq) return false;
+    if (!this.passClockApplies(dp) || this.passDueAt <= Date.now()) return false;
+    this.passExtendedSeq = seq;
+    clearTimeout(this.passTimer);
+    this.passDueAt += this.passTimeoutMs;
+    this.passTimer = setTimeout(
+      () => this.passClockExpired(),
+      Math.max(0, this.passDueAt - Date.now()),
+    );
+    // AFTER the extension is recorded: `note` emits, and every screen
+    // repaints from what is true by then, with no Wait left to press.
+    this.note(`${dp.seat} asked for more time.`);
+    return true;
+  }
+
   /** True while the table is showing everything (the debug view). */
   get isOmniscient(): boolean {
     return this.omniscient;
@@ -793,8 +890,10 @@ export class LocalTransport implements GameTransport {
       // leave a clock running that was armed against a board nobody is
       // looking at any more. The same hazard `cancelPump` answers for the
       // pacing timer, and the clock is cancelled rather than adjusted for
-      // the same reason it is on `setPassTimeout`: nobody loses time.
-      this.cancelPassClock();
+      // the same reason it is on `setPassTimeout`: nobody loses time. The
+      // Wait record goes with it (`resetPassClock`): a rewound decision is
+      // a fresh one, with its Wait to press (§4.7).
+      this.resetPassClock();
       this.rewindPastAutomatic();
       this.stepAutomatic();
       this.emit();
@@ -802,7 +901,7 @@ export class LocalTransport implements GameTransport {
     undoToActionStart: async () => {
       this.engine = undoToActionStart(this.setup, this.commands());
       this.recorded = false;
-      this.cancelPassClock();
+      this.resetPassClock();
       this.rewindPastAutomatic();
       this.stepAutomatic();
       this.emit();
@@ -810,7 +909,7 @@ export class LocalTransport implements GameTransport {
     restart: async () => {
       this.engine = freshEngine(this.setup);
       this.recorded = false;
-      this.cancelPassClock();
+      this.resetPassClock();
       // A restart IS a new game — it deals the same setup from the top —
       // so it re-arms the opening beat, exactly as the deal did. Undo and
       // load do not: those land mid-game, where a hold before the next
@@ -859,7 +958,7 @@ export class LocalTransport implements GameTransport {
       this.engine = replay(save.setup, save.commands);
       this.timeClock = new TimeLimitClock(save.timeUsedMs ?? 0);
       this.recorded = false;
-      this.cancelPassClock();
+      this.resetPassClock();
       this.stepAutomatic();
       this.emit();
     },
@@ -1062,6 +1161,15 @@ export class LocalTransport implements GameTransport {
     if (this.passTimer !== null) clearTimeout(this.passTimer);
     this.passTimer = null;
     this.passSeq = null;
+  }
+
+  /** Drop the clock AND the record of which decision was extended: every
+   *  path that replaces the engine, where a decision seq can come round
+   *  again attached to a different question. A change of interval or a
+   *  close only cancels, so a decision's one Wait stays spent. */
+  private resetPassClock(): void {
+    this.cancelPassClock();
+    this.passExtendedSeq = null;
   }
 
   /**

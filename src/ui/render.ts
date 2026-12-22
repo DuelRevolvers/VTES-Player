@@ -1529,6 +1529,23 @@ export function passClockChip(ms: number | null | undefined): string {
 }
 
 /**
+ * The Wait button beside the pass clock's chip (docs/meialua-ideas-design.md
+ * §4.7): one more interval, once per decision.
+ *
+ * Drawn only with a running clock to extend (`ms` set) and only where the
+ * transport said the press is still open (`open`), so it is absent when the
+ * clock is off, once it has been pressed, and on every screen but the one
+ * being waited on: the two bars that draw it are the deciding seat's own,
+ * and `decisionBar` draws a watcher's chip without it. Pressing it answers
+ * nothing; it is wired in `DebugApp.wire`.
+ */
+export function passWaitButton(ms: number | null | undefined, open: boolean | undefined): string {
+  if (ms === null || ms === undefined || !open) return "";
+  return `<button id="passwait" class="passwait"
+                title="Ask the table for one more full interval on the clock — once for this decision">Wait</button>`;
+}
+
+/**
  * The banner while the host asks the table to rewind
  * (docs/meialua-ideas-design.md §2.1). Every client draws it: the host
  * waiting, a seated player with Accept and Refuse, a spectator with
@@ -1671,8 +1688,12 @@ function decisionBar(
   /** The Hint button (§7.3), or null where hints aren't on. `picked` is
    *  the option a hint points at; `cards`, the hand cards that offer it. */
   hint: { picked: string | null; cards: ReadonlySet<string>; button?: boolean } | null = null,
+  /** The Wait button is still open on this decision (§4.7). Read only
+   *  where the deciding seat's own bar is drawn, never the watchers'. */
+  passWait = false,
 ): string {
   const hinted = (id: string): string => (hint?.picked === id ? " hinted" : "");
+  const waitButton = passWaitButton(passClockMs, passWait);
   // `button: false` outlines the option without the Hint button: the
   // tutorial points at what its step sends (§8.3).
   const hintButton = hint && hint.button !== false
@@ -1730,7 +1751,7 @@ function decisionBar(
           <span class="dseat">${esc(dp.seat)}</span>
           <span class="dwindow">${esc(dp.window)}</span>
           <span class="dim">seq ${dp.seq}</span>
-          ${passClockChip(passClockMs)}
+          ${passClockChip(passClockMs)}${waitButton}
           ${hintButton}
         </div>
         <div class="cardgrid picker">
@@ -1859,7 +1880,7 @@ function decisionBar(
         <span class="dseat">${esc(dp.seat)}</span>
         <span class="dwindow">${esc(dp.window)}</span>
         <span class="dim">seq ${dp.seq}</span>
-        ${passClockChip(passClockMs)}
+        ${passClockChip(passClockMs)}${waitButton}
         ${hintButton}
       </div>
       ${
@@ -3166,6 +3187,12 @@ export interface RenderInput {
    * never counted up in here.
    */
   passClockMs?: number | null;
+  /**
+   * The Wait button on that clock is still open (docs/meialua-ideas-design.md
+   * §4.7): the transport says so, and only for this client's own decision.
+   * Drawn beside the chip in the deciding seat's bar, never in a watcher's.
+   */
+  passWait?: boolean;
   /** Point size for the rules text under a magnified card. */
   cardTextPx: number;
   /** Seat id → the face on their mat. A bot has none by design. */
@@ -3703,6 +3730,7 @@ export function render(input: RenderInput): string {
               : tut && picked
                 ? { picked, cards: hintCards, button: false }
                 : null,
+            input.passWait ?? false,
           )
           }
         </div>

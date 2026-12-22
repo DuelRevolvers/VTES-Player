@@ -87,6 +87,7 @@ import type {
   PingMsg,
   SyncMsg,
   RewindAnswerMsg,
+  WaitMsg,
   WireDraw,
   WireDrop,
 } from "./protocol.ts";
@@ -456,9 +457,34 @@ export class HostSession {
     else if (msg.type === "rewindAnswer") this.onRewindAnswer(channel, msg);
     else if (msg.type === "dropVote") this.onDropVote(channel, msg);
     else if (msg.type === "nudge") this.onNudge(channel, msg);
+    else if (msg.type === "wait") this.onWait(channel, msg);
     else if (msg.type === "ping") this.onPing(channel, msg);
     else if (msg.type === "drawOffer") this.onDrawOffer(channel, msg);
     else if (msg.type === "drawAnswer") this.onDrawAnswer(channel, msg);
+  }
+
+  // --- wait (docs/meialua-ideas-design.md §4.7) ----------------------------
+
+  /**
+   * A seated guest presses Wait on the pass clock. The clock is the
+   * transport's, and the transport's `extendPassClock` is the one place
+   * that decides: the decision `seq` names must still be the open one, it
+   * must be THIS peer's own, a clock must be running on it and it must not
+   * have been extended already. Anything else is ignored quietly, with no
+   * ack: the press carries no request id, and the only one who could be
+   * told is somebody pressing a button that was already gone.
+   *
+   * The sender's seat comes from the connection, never from the message,
+   * so a guest cannot ask for time on anybody else's decision. Idempotent
+   * on the decision by the transport's own record, so a message delivered
+   * twice, or one arriving after the clock was re-armed, adds nothing.
+   */
+  private onWait(channel: HostChannel, msg: WaitMsg): void {
+    const peer = [...this.peers.values()].find((p) => p.channel === channel);
+    // A spectator holds no seat, so has nothing to wait for. `seq` is data
+    // off the wire: a number or nothing.
+    if (!peer || typeof msg.seq !== "number") return;
+    this.transport.extendPassClock(msg.seq, peer.seat);
   }
 
   // --- ping (docs/meialua-ideas-design.md §6.3) ---------------------------
@@ -1292,6 +1318,9 @@ export class HostSession {
       notices: this.transport.notices(),
       botNames: this.transport.botNames(),
       ...(passIn === null ? {} : { passIn }),
+      // …and told whether Wait is still theirs to press (§4.7), under the
+      // same rule: only the peer being waited on, only while a clock runs.
+      ...(passIn !== null && this.transport.passWaitOpen() ? { mayWait: true as const } : {}),
       ...this.dropsField(),
       ...this.askingField(seat),
       ...this.decksField(),

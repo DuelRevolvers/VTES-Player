@@ -166,6 +166,8 @@ label.tablekind { display: block; cursor: pointer; }
 }
 .passclock.urgent { color: var(--blood); border-color: var(--blood); }
 .decision.thinking .passclock { margin-left: 8px; }
+/* Wait on the pass clock (docs/meialua-ideas-design.md §4.7): beside the chip. */
+.passwait { margin-left: 6px; font-size: 12px; padding: 1px 8px; }
 
 /* Undo asks the table (docs/meialua-ideas-design.md §2.1). */
 .rewindask {

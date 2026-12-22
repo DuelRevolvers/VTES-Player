@@ -200,6 +200,20 @@ export interface NudgeMsg {
   seq: number;
 }
 
+/**
+ * "Give me one more interval on the pass clock" (docs/meialua-ideas-design.md
+ * §4.7). Names the decision it was pressed against, as `choose` does: a
+ * press that crossed the wire with the answer is for a decision that has
+ * moved on, and the host ignores it. The host checks, too, that it is the
+ * sender's own decision, that a clock is running on it, and that it has not
+ * been extended already; anything else, malformed included, is ignored
+ * quietly. It never answers or chooses anything.
+ */
+export interface WaitMsg {
+  type: "wait";
+  seq: number;
+}
+
 /** "Look at this" (docs/meialua-ideas-design.md §6.3): a face-up card,
  *  by this peer's stand-in id, or a mat. The host checks it and refuses
  *  quietly. */
@@ -239,6 +253,7 @@ export type PeerMessage =
   | RewindAnswerMsg
   | DropVoteMsg
   | NudgeMsg
+  | WaitMsg
   | PingMsg;
 
 /**
@@ -326,6 +341,15 @@ export interface SyncMsg {
    * theirs.
    */
   passIn?: number;
+  /**
+   * This peer may press Wait now (docs/meialua-ideas-design.md §4.7): the
+   * clock runs on THEIR decision and has not been extended. Sent with
+   * `passIn` and under the same rule, only to the peer being waited on.
+   * TOLD, not worked out, so a guest who reloads or reconnects after the
+   * press is shown no second button. Absent means no, as from an older
+   * host, which also never sends a clock a guest could extend.
+   */
+  mayWait?: true;
   /** Seats whose player dropped and hasn't come back yet, with each one's
    *  clock or vote (docs/meialua-ideas-design.md §6.1). Absent when none. */
   drops?: WireDrop[];

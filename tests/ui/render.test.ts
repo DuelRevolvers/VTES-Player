@@ -60,6 +60,8 @@ function screen(
     passTimeoutMs?: number;
     /** Milliseconds left on a running pass clock, or null for none. */
     passClockMs?: number | null;
+    /** The Wait button on that clock is still open (§4.7). */
+    passWait?: boolean;
     cardTextPx?: number;
     seatFaces?: Record<string, { avatar: string | null; bot: boolean; label?: string }>;
     localSeat?: string | null;
@@ -128,6 +130,7 @@ function screen(
     aiDelayMs: opts.aiDelayMs ?? 0,
     passTimeoutMs: opts.passTimeoutMs ?? 0,
     passClockMs: opts.passClockMs ?? null,
+    passWait: opts.passWait ?? false,
     helpQuery: opts.helpQuery ?? "",
     helpOpen: opts.helpOpen ?? false,
     helpOpenSections: opts.helpOpenSections ?? [],
@@ -663,6 +666,45 @@ describe("the pass clock in the decision bar", () => {
     expect(html).toContain("is deciding…");
     expect(html).toContain('id="passclock"');
     expect(html).toContain("<b>9s</b>");
+  });
+});
+
+/**
+ * THE WAIT BUTTON beside that chip (docs/meialua-ideas-design.md §4.7).
+ * Drawn only where a press can work: the deciding seat's own bar, with a
+ * clock running, until it has been used.
+ */
+describe("the Wait button on the pass clock", () => {
+  const BUTTON = 'id="passwait"';
+
+  it("is drawn beside the chip while the clock runs and the press is open", () => {
+    const html = screen({ passClockMs: 9000, passWait: true });
+    expect(html).toContain(BUTTON);
+    expect(html).toContain('id="passclock"');
+    expect(html).toMatch(/<button id="passwait"[^>]*>Wait<\/button>/);
+  });
+
+  it("is gone once it has been pressed", () => {
+    expect(screen({ passClockMs: 9000, passWait: false })).not.toContain(BUTTON);
+    // The chip stays: only the button is spent.
+    expect(screen({ passClockMs: 9000, passWait: false })).toContain('id="passclock"');
+  });
+
+  it("is not drawn with the clock off, whatever the transport says", () => {
+    expect(screen({ passClockMs: null, passWait: true })).not.toContain(BUTTON);
+    expect(screen({ passWait: true })).not.toContain(BUTTON);
+    expect(screen()).not.toContain(BUTTON);
+  });
+
+  it("is not drawn on somebody else's decision, only the chip is", () => {
+    const html = screen({ waitingFor: "Bob", passClockMs: 9000, passWait: true });
+    expect(html).toContain("is deciding…");
+    expect(html).toContain('id="passclock"');
+    expect(html).not.toContain(BUTTON);
+  });
+
+  it("is not drawn while an AI's move is held back", () => {
+    expect(screen({ thinking: true, passClockMs: 9000, passWait: true })).not.toContain(BUTTON);
   });
 });
 

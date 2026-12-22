@@ -170,6 +170,12 @@ the host's screen shows a countdown while it waits on a remote player
 sees none. Fixing that means sending every seat's clock to every peer,
 which is more protocol for a strictly cosmetic gain.
 
+**Wait (0.13.65, `meialua-ideas-design.md` §4.7).** The one message the
+clock has going the other way: a guest's `wait { seq }` asks the host for
+one more interval on its own open decision, once, and `SyncMsg.mayWait`
+tells it the button is still open. The host re-arms through the same
+decision-keyed clock, so arming stays idempotent on the decision.
+
 A peer's countdown never goes negative. Once it reaches zero the pass has
 either happened or the message saying so is in flight; a client arguing
 with the authority about that would be showing a number it cannot act on.
