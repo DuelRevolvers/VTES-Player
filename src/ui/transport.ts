@@ -187,6 +187,18 @@ export interface GameTransport {
    *  an off-turn player is told who they are waiting for rather than
    *  being shown an empty bar. Null when the game is over. */
   decidingSeat?(): SeatId | null;
+  /**
+   * The connection to the host closed with no goodbye, so the last table is
+   * still here to read and nothing on it can be answered
+   * (docs/meialua-ideas-design.md §6.2). Only a guest's transport has one.
+   */
+  readonly lost?: boolean;
+  /**
+   * When this client's oldest unanswered answer was sent, or null: what
+   * the table's "Connecting to the host…" is measured from. Only a guest's
+   * transport has one — an answer to the host's own engine never waits.
+   */
+  awaitingSince?(): number | null;
 }
 
 /**

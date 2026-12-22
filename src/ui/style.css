@@ -176,6 +176,9 @@ label.tablekind { display: block; cursor: pointer; }
   padding: 6px 12px; font-size: 13px;
 }
 .rewindask .passclock { margin-left: auto; }
+/* The link to the host is down or slow (§6.2): the same bar, in the colour
+   the table already uses for "this is costing you". */
+.rewindask.connask { border-bottom-color: var(--blood); }
 
 /* A tournament table's time limit, in the header (§9.4.4). */
 .timelimit {

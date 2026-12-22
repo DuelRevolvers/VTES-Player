@@ -35,6 +35,7 @@ import type { RuleSection } from "./rules.ts";
 import { CREDITS, RULE_SECTIONS, searchRules } from "./rules.ts";
 import type { LogNotice } from "./transport.ts";
 import type { PassSwitches } from "./passswitches.ts";
+import type { ConnectionBanner } from "./connection.ts";
 import type { DropBanner } from "./dropseat.ts";
 import { clockText } from "./dropseat.ts";
 import type { NudgeButton } from "./nudge.ts";
@@ -1665,6 +1666,31 @@ export function dropBannerMarkup(banners: readonly DropBanner[]): string {
     .join("");
 }
 
+/**
+ * The banner about the link to the host (docs/meialua-ideas-design.md §6.2),
+ * drawn at the top of a guest's table. Plain and not modal: it sits above
+ * the table like the rewind and drop banners, so Leave and the end-of-game
+ * prompt stay reachable. The words are decided in `connectionBanner`; the
+ * status line can be a host's own goodbye, so it is escaped.
+ *
+ * A fault is an alert; waiting is a status. Rejoin is wired in
+ * `DebugApp.wire`, and is disabled while an attempt runs.
+ */
+export function connectionBannerMarkup(banner: ConnectionBanner | null): string {
+  if (!banner) return "";
+  const role = banner.kind === "lost" || banner.kind === "failed" ? "alert" : "status";
+  return `
+    <div class="rewindask connask" id="connask" role="${role}">
+      <b>${esc(banner.text)}</b>
+      ${banner.status ? `<span class="dim">${esc(banner.status)}</span>` : ""}
+      ${
+        banner.button === "none"
+          ? ""
+          : `<button id="rejoin" ${banner.button === "disabled" ? "disabled" : ""}>Rejoin</button>`
+      }
+    </div>`;
+}
+
 /** The bar's group for §4.1's row of playable cards. */
 const ROW_LABEL = "Cards you can play now";
 
@@ -3180,6 +3206,9 @@ export interface RenderInput {
   rewind?: RewindBanner | null;
   /** Dropped seats' banners (§6.1), from `dropBanner` in dropseat.ts. */
   drops?: DropBanner[];
+  /** The banner about the link to the host (§6.2), from `connectionBanner`
+   *  in connection.ts, or null for none. */
+  connection?: ConnectionBanner | null;
   /** A tournament table's time limit (§9.4.4), or null without one. */
   timeLeft?: TimeLeft | null;
   /** The open draw offer (§9.4.5), and whether this client may offer one. */
@@ -3730,6 +3759,7 @@ export function render(input: RenderInput): string {
       }
     </div>
     ${input.replay ? replayBarMarkup(input.replay) : ""}
+    ${connectionBannerMarkup(input.connection ?? null)}
     ${rewindBannerMarkup(input.rewind ?? null)}
     ${dropBannerMarkup(input.drops ?? [])}
     ${drawBannerMarkup(input.draw ?? null)}
@@ -3783,6 +3813,13 @@ export function render(input: RenderInput): string {
                     ? "A report from a guest's seat. Nobody plays here."
                     : "A report. Step through it with the bar at the top; nobody plays here."
                 }</span></div>`
+              :
+            // THE LINK IS DOWN (§6.2): there is no decision to show, and
+            // "Game over" would be wrong about a game that is going on.
+            input.connection && input.connection.kind !== "connecting"
+              ? `<div class="decision thinking" id="decision">
+                   <span class="dim">Not connected to the host. The table is as you last saw it.</span>
+                 </div>`
               :
             // WAIT FOR EVENTS (§3.2): this player asked to see the banner
             // through before their buttons appear. Still `#decision`, so the

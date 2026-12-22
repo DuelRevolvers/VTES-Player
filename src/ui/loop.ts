@@ -75,6 +75,8 @@ import {
   wireControls,
   type KeyAction,
 } from "./keybinds.ts";
+import type { ConnectionBanner, RejoinView } from "./connection.ts";
+import { CONNECT_AFTER_MS, connectionBanner, gameOver } from "./connection.ts";
 import type { DropView } from "./dropseat.ts";
 import { clockText, dropBanner } from "./dropseat.ts";
 import type { RewindView } from "./rewindask.ts";
@@ -164,6 +166,20 @@ export interface TableDrops {
   views(): DropView[];
   vote(seat: string, bot: boolean): void;
   /** Repaint when a vote arrives but the game does not change. */
+  onChanged?(cb: () => void): () => void;
+}
+
+/**
+ * The way back after the connection to the host drops
+ * (docs/meialua-ideas-design.md §6.2). The shell builds one for a guest's
+ * table; a private table and the host's own have none, and cannot lose it.
+ */
+export interface TableConnection {
+  /** The rejoin attempt, as the banner draws it. */
+  view(): RejoinView;
+  /** Press Rejoin. A press while an attempt runs does nothing more. */
+  rejoin(): void;
+  /** Repaint when an attempt starts or ends but the game does not change. */
   onChanged?(cb: () => void): () => void;
 }
 
@@ -276,6 +292,8 @@ export interface TableIdentity {
   rewind?: TableRewind;
   /** Dropped seats' clocks and votes. See `TableDrops`. */
   drops?: TableDrops;
+  /** Rejoin after a lost connection. See `TableConnection`. */
+  connection?: TableConnection;
   /** Nudge a slow player. See `TableNudge`. */
   nudge?: TableNudge;
   /** Ping a card or mat. See `TablePing`. */
@@ -489,6 +507,8 @@ export class DebugApp {
     this.table.rewind?.onChanged?.(() => this.paint());
     // Nor does a vote on a dropped seat.
     this.table.drops?.onChanged?.(() => this.paint());
+    // Nor does a rejoin starting or failing (§6.2).
+    this.table.connection?.onChanged?.(() => this.paint());
     // Nor does a draw offer, until it is agreed (§9.4.5).
     this.table.draw?.onChanged?.(() => this.paint());
     // Somebody nudged this player (§5.2): the alert plays whatever the
@@ -877,6 +897,7 @@ export class DebugApp {
       shared: this.shared(),
       rewind: this.rewindBannerNow(state),
       drops: (this.table.drops?.views() ?? []).map(dropBanner),
+      connection: this.connectionNow(state),
       timeLeft: this.transport.timeLeft?.() ?? null,
       draw: this.table.draw?.view() ?? null,
       canOfferDraw: this.table.draw?.canOffer() ?? false,
@@ -994,8 +1015,56 @@ export class DebugApp {
     this.startPassClock();
     this.startRewindClock();
     this.startTimeClock();
+    this.armConnectTimer();
     this.armGuardRelease(guard.remainingMs);
     this.alertIfNew(dp, state);
+  }
+
+  /**
+   * The banner about the link to the host (§6.2), or null. Lost, rejoining
+   * or failed once the transport says the connection is gone; "Connecting"
+   * only while this client's own answer has gone unanswered past the limit,
+   * never because the host has been quiet. A game that is already over in
+   * the last state has none: the end-of-game prompt is not to be blocked.
+   */
+  private connectionNow(state: GameState): ConnectionBanner | null {
+    const lost = this.transport.lost === true;
+    const awaitingSince = this.transport.awaitingSince?.() ?? null;
+    if (!lost && awaitingSince === null) return null;
+    return connectionBanner({
+      lost,
+      rejoin: this.table.connection?.view() ?? null,
+      awaitingSince,
+      now: Date.now(),
+      over: gameOver(state),
+    });
+  }
+
+  /**
+   * The one timer behind "Connecting to the host…": set for the moment the
+   * oldest unanswered answer turns 1.5 s old, replaced by every repaint and
+   * cleared when the answer comes. It repaints once and only if the answer
+   * is still out, so a table that was left in the meantime is not drawn
+   * over.
+   */
+  private connectTimer: ReturnType<typeof setTimeout> | null = null;
+
+  private armConnectTimer(): void {
+    this.clearConnectTimer();
+    const since = this.transport.awaitingSince?.() ?? null;
+    if (since === null || this.transport.lost === true) return;
+    const wait = since + CONNECT_AFTER_MS - Date.now();
+    // Already past it: this paint drew the banner.
+    if (wait < 0) return;
+    this.connectTimer = setTimeout(() => {
+      this.connectTimer = null;
+      if ((this.transport.awaitingSince?.() ?? null) !== null) this.paint();
+    }, wait + 1);
+  }
+
+  private clearConnectTimer(): void {
+    if (this.connectTimer !== null) clearTimeout(this.connectTimer);
+    this.connectTimer = null;
   }
 
   /** The window this client minimized (§3.10, `stageWindowKey`), or null.
@@ -1608,13 +1677,39 @@ export class DebugApp {
     this.selectedCard = null;
     this.transferPlan = null;
     this.setBusy(true);
+    this.sendAnswer(id);
+  }
+
+  /**
+   * Hand the answer to the transport and watch for it to come back. A guest's
+   * answer that is still out after 1.5 s says "Connecting" (§6.2), and
+   * nothing repaints in the meantime, so the timer is set here, not left to
+   * the next sync.
+   */
+  private sendAnswer(id: string): void {
     void this.transport
       .choose(id)
-      .catch((err: unknown) => {
-        void tell({ title: `Rejected "${id}"`, body: (err as Error).message });
-        this.paint();
-      })
-      .finally(() => this.setBusy(false));
+      .catch((err: unknown) => this.answerFailed(id, err))
+      .finally(() => this.answered());
+    this.armConnectTimer();
+  }
+
+  /**
+   * An answer the host refused, or that never got there. A lost connection
+   * is on the banner already (§6.2); a dialog over it would only be in the
+   * way, and its title blames the option.
+   */
+  private answerFailed(id: string, err: unknown): void {
+    if (this.transport.lost !== true) {
+      void tell({ title: `Rejected "${id}"`, body: (err as Error).message });
+    }
+    this.paint();
+  }
+
+  /** An answer came back, either way: nothing is in flight now. */
+  private answered(): void {
+    this.clearConnectTimer();
+    this.setBusy(false);
   }
 
   /**
@@ -1901,15 +1996,9 @@ export class DebugApp {
     // network the answer does not come back on this tick, and a second
     // click would submit against a stale decision.
     this.setBusy(true);
-    void this.transport
-      .choose(id)
-      .catch((err: unknown) => {
-        // A rejected option means an engine or UI bug (or, later, that
-        // the host disagreed). Surface it rather than swallowing it.
-        void tell({ title: `Rejected "${id}"`, body: (err as Error).message });
-        this.paint();
-      })
-      .finally(() => this.setBusy(false));
+    // A rejected option means an engine or UI bug (or that the host
+    // disagreed). Surface it rather than swallowing it.
+    this.sendAnswer(id);
   }
 
   /**
@@ -2119,6 +2208,9 @@ export class DebugApp {
     // transport: the buttons exist only where `rewindBanner` drew them.
     on("#rewind-accept", () => this.table.rewind?.answer?.(true));
     on("#rewind-refuse", () => this.table.rewind?.answer?.(false));
+    // Rejoin (§6.2): drawn only while the connection is lost, and disabled
+    // while an attempt runs.
+    on("#rejoin", () => this.table.connection?.rejoin());
     // Draw by agreement (§9.4.5): drawn only where the table said so.
     on("#offer-draw", () => this.table.draw?.offer());
     // Concession (§9.4.9): the picker, then the offer.

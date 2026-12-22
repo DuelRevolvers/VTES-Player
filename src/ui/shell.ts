@@ -169,6 +169,7 @@ import { PeerTransport } from "../net/peer.ts";
 import type { RoomHandle } from "../net/peerjs.ts";
 import { hostRoom, joinRoom } from "../net/peerjs.ts";
 import type { LobbySeat, PeerChannel } from "../net/protocol.ts";
+import { Rejoiner } from "../net/rejoin.ts";
 import { addChat, chatLines, chatProblem, clearChat, MAX_CHAT_TEXT, onChat } from "./chat.ts";
 import { codeFromLink, isRoomCode, joinLink, newRoomCode, normaliseRoomCode } from "../net/room.ts";
 import type { PreconSummary } from "./deckimport.ts";
@@ -197,6 +198,7 @@ import {
 } from "./results.ts";
 import { handCountOf, handCountsNow, handPlaysIn, recordHandCounts } from "./handcounts.ts";
 import { handPreconCards, handPrecons, handPreconSource, type HandPreconSummary } from "./handprecons.ts";
+import { CONNECT_AFTER_MS, LOST_SENTENCE, sentence } from "./connection.ts";
 import { DebugApp } from "./loop.ts";
 import type { ModerationView, SeatFace } from "./render.ts";
 import {
@@ -557,6 +559,17 @@ export class Shell {
   /** Joining: the connection, and the lobby on the far end of it. */
   private guestChannel: PeerChannel | null = null;
   private lobbyPeer: LobbyPeer | null = null;
+  /** The code this guest joined with, which Rejoin dials again (§6.2). */
+  private guestCode = "";
+  /** A guest between "the host started" and the table's first sync: the
+   *  transport waiting for it, and what to undo if the player leaves. */
+  private guestStart: {
+    transport: PeerTransport;
+    off: () => void;
+    timer: ReturnType<typeof setTimeout> | null;
+  } | null = null;
+  /** The way back to a guest's table when its connection is lost (§6.2). */
+  private rejoiner: Rejoiner | null = null;
   /** The code typed on the Join screen. */
   private joinCode = "";
   /** Something is being waited on — the broker, or a connection. */
@@ -3152,9 +3165,12 @@ export class Shell {
     // THIS client's default seats and a live Start button — a button that
     // would deal a private game on their machine. `state` is null in a
     // real window: between `join` and the host's first `lobby` message.
-    if (this.lobbyPeer && !guest) {
+    // The same card once the host has started the game and the table has
+    // not arrived yet: the lobby is gone, and drawing it again would be
+    // somebody else's table with this client's default seats.
+    if (this.guestStart || (this.lobbyPeer && !guest)) {
       return `<div class="card"><h1>Joining…</h1>
-        <p class="note">Waiting for the host to send the table.</p>
+        <p class="note">${esc(this.busy || "Waiting for the host to send the table.")}</p>
         <div class="row"><button id="ng-back">Leave</button></div></div>`;
     }
     const build = buildTable(this.table, this.catalogIndex ?? undefined);
@@ -4100,6 +4116,7 @@ export class Shell {
       this.closeRoom();
       this.lobbyPeer?.leave();
       this.lobbyPeer = null;
+      this.cancelGuestStart();
       this.guestChannel = null;
       clearChat();
       this.go("menu");
@@ -6037,6 +6054,7 @@ export class Shell {
     try {
       const channel = await joinRoom(code);
       this.guestChannel = channel;
+      this.guestCode = code;
       this.lobbyPeer = new LobbyPeer(
         channel,
         this.profile?.name ?? "Player",
@@ -6045,18 +6063,25 @@ export class Shell {
         this.profile?.avatar ?? null,
         this.profile?.chatColor ?? null,
       );
-      this.lobbyPeer.onChanged(() => {
-        // The host may have turned us away rather than seated us.
+      // The host may have turned us away rather than seated us, or the
+      // connection may have died in the lobby with no goodbye (§6.2): either
+      // way back to the join screen, with the reason on it.
+      const turnedAway = (): void => {
         const reason = this.lobbyPeer?.closedReason;
         if (reason) {
           this.error = reason;
           this.lobbyPeer = null;
           this.screen = "join";
         }
+      };
+      this.lobbyPeer.onChanged(() => {
+        turnedAway();
         this.paint();
       });
       this.busy = "";
       this.screen = "lobby";
+      // A channel that closed before anyone was listening has already said so.
+      turnedAway();
       this.paint();
     } catch (err) {
       this.busy = "";
@@ -6092,12 +6117,60 @@ export class Shell {
       this.profile?.name ?? undefined,
       this.profile?.chatColor ?? null,
     );
-    // A peer has no state to render until the host's first sync arrives.
-    const off = transport.onChanged(() => {
+    // A peer has no state to render until the host's first sync arrives, and
+    // the host may say goodbye or the connection may die before it does
+    // (§6.2): that goes back to the join screen with the reason, rather than
+    // waiting for ever. It can end only once, whichever happens first.
+    const start: NonNullable<typeof this.guestStart> = { transport, off: () => {}, timer: null };
+    let over = false;
+    const settle = (): void => {
+      if (over) return;
+      const reason = transport.closedReason ?? (transport.lost ? LOST_SENTENCE : null);
+      if (reason !== null) {
+        over = true;
+        this.endGuestStart();
+        clearChat();
+        this.guestChannel = null;
+        this.error = sentence(reason);
+        this.screen = "join";
+        this.paint();
+        return;
+      }
       if (!transport.connected) return;
-      off();
+      over = true;
+      this.endGuestStart();
       this.toTable(transport);
-    });
+    };
+    start.off = transport.onChanged(settle);
+    // Over 1.5 s with no table is worth saying. The host syncs only when
+    // something changes, so this is the one moment silence is a fault.
+    start.timer = setTimeout(() => {
+      if (over) return;
+      this.busy = "Connecting to the host…";
+      this.paint();
+    }, CONNECT_AFTER_MS);
+    this.guestStart = start;
+    // It may already have closed: a channel that is shut tells whoever asks.
+    settle();
+  }
+
+  /** The wait for a guest's first table is over, however it ended. */
+  private endGuestStart(): void {
+    const start = this.guestStart;
+    if (!start) return;
+    this.guestStart = null;
+    start.off();
+    if (start.timer !== null) clearTimeout(start.timer);
+    this.busy = "";
+  }
+
+  /** The player left before the table came: stop waiting for it, and tell
+   *  the host they have gone, as the lobby's own Leave does. */
+  private cancelGuestStart(): void {
+    const start = this.guestStart;
+    if (!start) return;
+    this.endGuestStart();
+    start.transport.close();
   }
 
   /** Hand the root over to the table. The shell paints nothing after this. */
@@ -6115,6 +6188,11 @@ export class Shell {
     if (session) this.hostSession = session;
     const me = this.profile?.name ?? "You";
     const mine = this.profile?.chatColor ?? null;
+    // A guest's way back if the host's connection drops (§6.2). Only a guest
+    // can lose one: the host's own table and a private one have no wire.
+    this.rejoiner?.cancel();
+    const rejoiner = transport instanceof PeerTransport ? this.makeRejoiner(transport) : null;
+    this.rejoiner = rejoiner;
     new DebugApp(this.root, transport, {
       // A FUNCTION, not a snapshot: a kicked player's seat gains its
       // "Bot" label mid-game, and a value read once when the table opened
@@ -6298,6 +6376,17 @@ export class Shell {
                   if (this.privateConcedeTargets(transport).includes(winner)) void transport.concede(winner);
                 },
               },
+      // REJOIN (§6.2): the button on the banner that says the connection
+      // was lost. Nothing retries by itself.
+      ...(rejoiner
+        ? {
+            connection: {
+              view: () => rejoiner.view(),
+              rejoin: () => void rejoiner.start(),
+              onChanged: (cb: () => void) => rejoiner.onChanged(cb),
+            },
+          }
+        : {}),
       // DROPPED SEATS (§6.1): the host counts the votes in its session; a
       // guest is told in each sync and votes through its transport.
       ...(transport instanceof PeerTransport
@@ -6381,6 +6470,31 @@ export class Shell {
         this.leaveTable();
       });
     }
+  }
+
+  /**
+   * Dial the room again and hand the new connection to this table's
+   * transport (§6.2). Null when there is no code to dial. What is sent is
+   * read at each attempt, so a colour changed mid-game is the one used; a
+   * seated player joins under their SEAT's name, which `Rejoiner` takes
+   * from the transport, so only a spectator's name comes from here.
+   */
+  private makeRejoiner(transport: PeerTransport): Rejoiner | null {
+    const code = this.guestCode;
+    if (code === "") return null;
+    return new Rejoiner(
+      transport,
+      (signal) => joinRoom(code, {}, signal),
+      () => ({
+        name: this.profile?.name ?? "Player",
+        avatar: this.profile?.avatar ?? null,
+        chatColor: this.profile?.chatColor ?? null,
+      }),
+      // `leaveTable` closes whichever channel is the table's now.
+      (channel) => {
+        this.guestChannel = channel;
+      },
+    );
   }
 
   /**
@@ -6537,6 +6651,12 @@ export class Shell {
 
   private mySeat(): string | null {
     if (this.lobbyPeer) return this.lobbyPeer.state?.you ?? null;
+    // A GUEST AT THE TABLE is whoever the host says. The host may have
+    // numbered them ("Aaron 2"), and their own `table` says "Aaron", which
+    // is somebody else's seat: they were shown that player's face-down hand.
+    if (this.tableTransport instanceof PeerTransport && this.tableTransport.seat !== null) {
+      return this.tableTransport.seat;
+    }
     const seats = this.lobbyHost?.seats ?? this.table.seats;
     return seats.find((s) => s.kind === "you")?.name ?? null;
   }
@@ -6556,6 +6676,13 @@ export class Shell {
     this.room = null;
     this.lobbyPeer?.leave();
     this.lobbyPeer = null;
+    // Our own hang-up, said to the transport FIRST: the shell closing its
+    // channel was read as a lost connection, which would repaint the table
+    // over the menu. Nothing more is sent than before, a closed channel.
+    if (this.tableTransport instanceof PeerTransport) this.tableTransport.hangUp();
+    this.rejoiner?.cancel();
+    this.rejoiner = null;
+    this.guestCode = "";
     this.guestChannel?.close();
     this.guestChannel = null;
     this.hostSession = null;

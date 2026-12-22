@@ -111,15 +111,35 @@ export function hostRoom(
 export function joinRoom(
   code: string,
   options: PeerOptions = {},
+  /** Called off by the caller (a rejoin that timed out): let go of the dial. */
+  signal?: AbortSignal,
 ): Promise<PeerChannel> {
+  // Every dial makes its own Peer, which carries this one connection and
+  // nothing else — so it goes when the connection does, and when the dial
+  // fails, or each Rejoin would leave one registered with the broker.
   const peer = new Peer(options);
   return new Promise((resolve, reject) => {
+    let connected = false;
+    // Only a dial that has not connected is failed by an error: once it has,
+    // a broker hiccup must not take down a data connection that still works.
+    const fail = (err: unknown): void => {
+      if (connected) return;
+      peer.destroy();
+      reject(asJoinError(err, code));
+    };
+    signal?.addEventListener("abort", () => fail(new Error("the dial was called off")), {
+      once: true,
+    });
     peer.on("open", () => {
       const conn = peer.connect(peerIdForCode(code), { reliable: true });
-      conn.on("open", () => resolve(wrap(conn)));
-      conn.on("error", (err) => reject(asJoinError(err, code)));
+      conn.on("open", () => {
+        connected = true;
+        resolve(wrap(conn));
+      });
+      conn.on("error", fail);
+      conn.on("close", () => peer.destroy());
     });
-    peer.on("error", (err) => reject(asJoinError(err, code)));
+    peer.on("error", fail);
   });
 }
 

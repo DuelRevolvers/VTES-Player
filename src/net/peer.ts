@@ -22,6 +22,7 @@
 
 import type { DecisionPoint, GameState } from "../engine/index.ts";
 import { addChat } from "../ui/chat.ts";
+import { CONNECT_AFTER_MS, LOST_PENDING } from "../ui/connection.ts";
 import { cleanDecks } from "../ui/deckcopy.ts";
 import type { DeckToCopy } from "../ui/deckcopy.ts";
 import type { DropView } from "../ui/dropseat.ts";
@@ -49,10 +50,32 @@ export class PeerTransport implements GameTransport {
   private dp: DecisionPoint | null = null;
   private seatId: string | null = null;
   private nextId = 1;
-  private readonly pending = new Map<number, { resolve: () => void; reject: (e: Error) => void }>();
+  private readonly pending = new Map<
+    number,
+    { resolve: () => void; reject: (e: Error) => void; at: number }
+  >();
   private readonly listeners = new Set<() => void>();
   /** Why the host closed us out, if it did. */
   private goodbye: string | null = null;
+
+  /**
+   * How the link to the host stands (docs/meialua-ideas-design.md §6.2).
+   * `lost` is a connection that closed with no goodbye; `resuming` is a new
+   * one that has said hello and not yet been sent the table. Only a sync
+   * puts it back to `up`, so a rejoin that reached nobody never reads as
+   * one that worked.
+   */
+  private link: "up" | "lost" | "resuming" = "up";
+  /** `close()` or `hangUp()` ran: leaving was deliberate, not a loss. */
+  private leaving = false;
+  /** Which channel is current. A message or a close from an earlier one is
+   *  ignored, so an abandoned connection cannot speak for this one. */
+  private generation = 0;
+  private offMessages: (() => void) | null = null;
+  /** The channel in use. It changes when a rejoin swaps in a new one. */
+  private channel: PeerChannel;
+  /** The seat the first hello asked for, for a rejoin made before `welcome`. */
+  private readonly firstSeat: string | null;
 
   /**
    * A peer cannot rewind, save or load a game it does not own, so the
@@ -64,25 +87,45 @@ export class PeerTransport implements GameTransport {
   readonly spectating: boolean;
 
   constructor(
-    private readonly channel: PeerChannel,
+    channel: PeerChannel,
     seat: string | null,
-    name?: string,
+    private readonly name?: string,
     /** Their chat name colour, so a RECONNECT (which arrives straight at
      *  the session, never through the lobby) still carries it. */
-    chatColor?: string | null,
+    private chatColor?: string | null,
   ) {
     // A null seat means SPECTATE: watch a table you hold no seat at. The
     // host then sends everything face down and never a decision, so there
     // is nothing here to answer and nothing of anyone's to read.
     this.spectating = seat === null;
-    this.channel.onMessage((msg) => this.receive(msg));
+    this.firstSeat = seat;
+    this.channel = channel;
+    this.listen(channel);
+    this.sendHello();
+  }
+
+  /** Listen to `channel` as the current one. */
+  private listen(channel: PeerChannel): void {
+    const mine = ++this.generation;
+    this.offMessages?.();
+    this.offMessages = channel.onMessage((msg) => {
+      if (mine === this.generation) this.receive(msg);
+    });
+    channel.onClose?.(() => {
+      if (mine === this.generation) this.channelClosed();
+    });
+  }
+
+  /** The hello for the channel in use. A rejoin sends the same one: the
+   *  seat is the one the host confirmed, which it may have numbered. */
+  private sendHello(): void {
     this.channel.send({
       type: "hello",
       version: PROTOCOL_VERSION,
-      seat: seat ?? "",
+      seat: this.rejoinSeat ?? "",
       ...(this.spectating ? { spectate: true } : {}),
-      ...(name === undefined ? {} : { name }),
-      ...(chatColor ? { chatColor } : {}),
+      ...(this.name === undefined ? {} : { name: this.name }),
+      ...(this.chatColor ? { chatColor: this.chatColor } : {}),
     });
   }
 
@@ -92,6 +135,12 @@ export class PeerTransport implements GameTransport {
     return this.seatId;
   }
 
+  /** The seat to ask for on a new connection: the confirmed one, else the
+   *  one first asked for. Null for a spectator. */
+  get rejoinSeat(): string | null {
+    return this.spectating ? null : (this.seatId ?? this.firstSeat);
+  }
+
   /** The decks this table may copy (§9.3): empty until the host's sync
    *  after the game ends carries the shared ones. */
   copyableDecks(): Record<string, DeckToCopy> {
@@ -99,12 +148,34 @@ export class PeerTransport implements GameTransport {
   }
 
   /** Set once the host has sent anything at all. Until then there is
-   *  nothing to render and the UI shows a connecting state. */
+   *  nothing to render and the UI shows a connecting state. False while the
+   *  connection is lost, though the last table is still there to read. */
   get connected(): boolean {
-    return this.state !== null && this.goodbye === null;
+    return this.state !== null && this.goodbye === null && this.link === "up";
   }
 
-  /** Why we were turned away or dropped, if we were. */
+  /**
+   * The connection closed under us, with no goodbye from the host and not
+   * by our own doing. The last table stays readable; nothing can be
+   * answered. It clears when the first sync arrives on a rejoined channel.
+   */
+  get lost(): boolean {
+    return this.link !== "up";
+  }
+
+  /** A new connection has said hello and no sync has come back yet. */
+  get resuming(): boolean {
+    return this.link === "resuming";
+  }
+
+  /** When this client's oldest unanswered answer was sent, or null. The
+   *  table says "Connecting" only from this, never from a quiet host. */
+  awaitingSince(): number | null {
+    return this.pending.values().next().value?.at ?? null;
+  }
+
+  /** Why we were turned away, if we were: the HOST's goodbye. A connection
+   *  that dropped says nothing, and reads as `lost` instead. */
   get closedReason(): string | null {
     return this.goodbye;
   }
@@ -187,12 +258,14 @@ export class PeerTransport implements GameTransport {
    * Auto-pass for this seat, enforced by the HOST (docs/meialua-ideas-design.md
    * §4.4): the lone-pass toggle, the three standing switches and (§4.8) the
    * end-my-phase switch, sent whole.
-   * Ids are the stand-ins this client was sent. The last one sent is kept,
-   * so `autoPassSent` can say what the host was told. A spectator has no
-   * seat, so sends nothing.
+   * Ids are the stand-ins this client was sent. The last one is kept, so
+   * `autoPassSent` can say what the host was told, and a rejoin can say it
+   * again. Kept even while the connection is down: a switch changed then is
+   * the one to send on coming back. A spectator has no seat, so sends
+   * nothing.
    */
   sendAutoPass(on: boolean, switches: PassSwitches): void {
-    if (this.spectating || !this.channel.open) return;
+    if (this.spectating) return;
     const msg: SetAutoPassMsg = {
       type: "setAutoPass",
       on,
@@ -202,10 +275,10 @@ export class PeerTransport implements GameTransport {
       endPhase: switches.endPhase,
     };
     this.autoPassLast = msg;
-    this.channel.send(msg);
+    if (this.channel.open) this.channel.send(msg);
   }
 
-  /** What `sendAutoPass` last sent, or null. */
+  /** What `sendAutoPass` last asked for, or null. */
   get autoPassSent(): SetAutoPassMsg | null {
     return this.autoPassLast;
   }
@@ -437,7 +510,13 @@ export class PeerTransport implements GameTransport {
   }
 
   async choose(optionId: string): Promise<void> {
+    // BEFORE the decision check: a lost connection has no decision, and
+    // "it is not your decision" would blame the player for a dead wire.
+    if (this.link !== "up") throw new Error(LOST_PENDING);
     if (!this.dp) throw new Error("it is not your decision");
+    // An answer sent into a closed channel is dropped, and nothing would
+    // ever settle it. The close event may not have been heard yet.
+    if (!this.channel.open) throw new Error(this.leaving ? "left the table" : LOST_PENDING);
     const id = this.nextId++;
     // The decision this answers travels WITH the answer. Over a network a
     // click can arrive after somebody else has already moved the game on,
@@ -445,7 +524,7 @@ export class PeerTransport implements GameTransport {
     // current now.
     const seq = this.dp.seq;
     return new Promise<void>((resolve, reject) => {
-      this.pending.set(id, { resolve, reject });
+      this.pending.set(id, { resolve, reject, at: Date.now() });
       this.channel.send({ type: "choose", id, seq, option: optionId });
     });
   }
@@ -464,6 +543,8 @@ export class PeerTransport implements GameTransport {
    *  stamps every relayed line from what IT recorded, so a colour picked
    *  mid-game has to be sent — see SetColorMsg. */
   setColor(color: string): void {
+    // Kept for the hello of a rejoin, which the host reads afresh.
+    this.chatColor = color;
     if (this.channel.open) this.channel.send({ type: "setColor", color });
   }
 
@@ -476,9 +557,76 @@ export class PeerTransport implements GameTransport {
    * so a silent disappearance would stall the table for everyone else.
    */
   close(): void {
+    this.leaving = true;
     this.failPending("left the table");
     if (this.channel.open) this.channel.send({ type: "leave" });
     this.channel.close();
+  }
+
+  /**
+   * Hang up without saying `leave`: the host sees a connection that closed,
+   * as it does when the shell shuts the channel itself. Our own doing all
+   * the same, so it is never read as a loss.
+   */
+  hangUp(): void {
+    this.leaving = true;
+    this.failPending("left the table");
+    this.channel.close();
+  }
+
+  /**
+   * Carry on over a new connection (docs/meialua-ideas-design.md §6.2).
+   *
+   * Resumed IN PLACE: the table's screen, scroll and open panels belong to
+   * the object that draws them, and a second one would start over. The new
+   * channel says the same hello a first connection does, then the last
+   * auto-pass again — what was set while the line was down is the one the
+   * host should hold. `lost` clears when the first sync arrives.
+   *
+   * False when there is nothing to resume: the connection is not lost, or
+   * this client has left, or the host said goodbye in the meantime. The
+   * caller closes the channel it was holding.
+   */
+  resume(channel: PeerChannel): boolean {
+    if (this.leaving || this.goodbye !== null || this.link === "up") return false;
+    const old = this.channel;
+    this.channel = channel;
+    this.listen(channel);
+    this.link = "resuming";
+    // The generation has moved on, so this close cannot be mistaken for ours.
+    if (old !== channel && old.open) old.close();
+    this.sendHello();
+    if (this.autoPassLast && !this.spectating) channel.send(this.autoPassLast);
+    this.emit();
+    return true;
+  }
+
+  /**
+   * The current channel closed. Not a loss when we closed it ourselves, or
+   * the host said goodbye first (`bye` comes before the close).
+   */
+  private channelClosed(): void {
+    // Said once: a second close for the same channel changes nothing.
+    if (this.leaving || this.goodbye !== null || this.link === "lost") return;
+    this.link = "lost";
+    // Nothing in flight will be answered, and nothing offered can be taken.
+    this.failPending(LOST_PENDING);
+    this.dp = null;
+    this.passLeftMs = null;
+    this.mayWaitHeard = false;
+    this.asked = null;
+    this.drawHeard = null;
+    this.mayOffer = false;
+    this.concedeHeard = [];
+    this.drops = [];
+    this.asking = null;
+    // The time limit stops counting where it stood: the host pauses it for
+    // a dropped seat, and ours is one.
+    const left = this.timeLeft();
+    this.timeHeard = left ? { ms: left.ms, running: false } : null;
+    // Close our end too, so the host hears it if its own side has not.
+    this.channel.close();
+    this.emit();
   }
 
   private receive(msg: HostMessage): void {
@@ -487,6 +635,7 @@ export class PeerTransport implements GameTransport {
         this.seatId = msg.seat;
         return;
       case "sync":
+        this.link = "up";
         this.state = msg.state;
         this.dp = msg.decision;
         this.deciding = msg.deciding ?? null;
@@ -522,6 +671,9 @@ export class PeerTransport implements GameTransport {
         this.pending.delete(msg.id);
         if (msg.error) waiting.reject(new Error(msg.error));
         else waiting.resolve();
+        // The table may be saying "Connecting" by now; the sync that came
+        // first was drawn while this answer was still out.
+        if (Date.now() - waiting.at > CONNECT_AFTER_MS) this.emit();
         return;
       }
       case "chatLine":

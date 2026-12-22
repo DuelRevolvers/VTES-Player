@@ -24,6 +24,7 @@ import { dropWaitOf } from "../ui/dropseat.ts";
 import { DevServerSink, GameLog } from "../ui/gamelog.ts";
 import type { SeatConfig, TableConfig } from "../ui/newgame.ts";
 import { botSeats, buildTable, deckLabel, MAX_SEATS, seatDeckHash } from "../ui/newgame.ts";
+import { LOST_SENTENCE } from "../ui/connection.ts";
 import type { HandPlayCatalog } from "../ui/deckimport.ts";
 import { avatarProblem, colorProblem, nameProblem } from "../ui/profile.ts";
 import type { GameResult } from "../ui/results.ts";
@@ -532,6 +533,9 @@ export class LobbyPeer {
   private goodbye: string | null = null;
   private readonly listeners = new Set<() => void>();
   private readonly off: () => void;
+  /** We left, or the transport took the channel: its closing is not news. */
+  private left = false;
+  private detached = false;
 
   constructor(
     private readonly channel: PeerChannel,
@@ -547,6 +551,15 @@ export class LobbyPeer {
     chatColor: string | null = null,
   ) {
     this.off = this.channel.onMessage((msg) => this.receive(msg));
+    // A connection that dies in the lobby sends no goodbye. Without this the
+    // join screen waited for ever on a host that was already gone. A channel
+    // that closed before we got here is reported too, as soon as the caller
+    // reads `closedReason`.
+    this.channel.onClose?.(() => {
+      if (this.left || this.detached || this.goodbye !== null) return;
+      this.goodbye = LOST_SENTENCE;
+      this.emit();
+    });
     this.channel.send({
       type: "join",
       version: PROTOCOL_VERSION,
@@ -570,6 +583,7 @@ export class LobbyPeer {
    * subscribed would have two objects reading one stream.
    */
   detach(): void {
+    this.detached = true;
     this.off();
   }
 
@@ -606,6 +620,7 @@ export class LobbyPeer {
   }
 
   leave(): void {
+    this.left = true;
     if (this.channel.open) this.channel.send({ type: "leave" });
     this.channel.close();
   }

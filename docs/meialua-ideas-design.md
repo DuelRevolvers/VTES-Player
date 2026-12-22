@@ -96,7 +96,7 @@ then the rest. Each phase is a set of builds, one version each.
 | 8. Polish | 11 Sound | Feel, not function. |
 | On request | ~~4.7 **Wait** button~~ (**built, 0.13.65**); ~~7.1 Bot explanations~~ (**built, 0.13.68**); ~~4.4 Standing auto-pass switches~~ (**built, 0.13.66**); ~~4.5 Hand copies together~~ (**built, 0.13.63**); ~~10.1 Import fixer~~ (**built, 0.13.64**); 10.3 Crypt makeup | Useful, but nobody has asked for them. |
 | Allowed, not scheduled | ~~4.8 Skipping empty phases~~ (**built, 0.13.67**); 9.4 Tournament options | The owner allowed both on December 4, 2026. 9.4 starts by reading the VEKN tournament rules. |
-| Measure first | 6.2 Connection banner; 10.2 Cancelling off-screen images | Probably covered already. |
+| Measure first | ~~6.2 Connection banner~~ (**built, 0.13.69**); 10.2 Cancelling off-screen images | 6.2 had a gap, so the owner chose a Rejoin button (December 22, 2026). 10.2 is probably covered already. |
 
 ## 2. Hidden information
 
@@ -1932,7 +1932,8 @@ design above:
 
 ### 6.2 Connection banner
 
-**From:** comparison §6.5. **Measure first.**
+**From:** comparison §6.5. **Cost:** medium. **Engine:** no change.
+**Messages:** none.
 
 Meia Lua numbers its updates and asks for a full copy when one goes
 missing. Here, every `sync` message carries the whole state, so a missed
@@ -1941,6 +1942,89 @@ be worth borrowing is the banner: "Connecting" only after 1.5 seconds
 with no `sync`, and "Reconnecting" in plain view when the connection is
 closed. Check what `peer.ts` and the table show today before building
 anything.
+
+**Checked, and there was a gap.** Today a guest whose connection to the
+host dropped saw nothing: the table froze, and an answer sent just before
+the drop could wait for ever. The owner chose a **Rejoin button** over an
+automatic retry (December 22, 2026).
+
+**Built (0.13.69).** Nothing on the wire or in the host changed. The words
+and the button are decided in `src/ui/connection.ts`, the attempt to come
+back is in `src/net/rejoin.ts`, and the tests are
+`tests/net/reconnect.test.ts` and `tests/ui/connection-banner.test.ts`.
+
+- **A drop is told apart from a goodbye.** `PeerTransport` listens for the
+  channel closing. If the host said `bye` first, or the guest closed it,
+  nothing changes: the shell still sends the guest to the main menu for a
+  `bye`. Otherwise the transport is **lost**: `lost` is true, `connected` is
+  false, `closedReason` stays null, and any answer in flight is rejected
+  with "the connection to the host was lost". Every offer and countdown
+  (the decision, the pass clock, the Wait button, a rewind or draw ask,
+  drops, nudges) is cleared. The last table stays on the screen. `choose()`
+  on a closed channel now rejects instead of waiting.
+- **The banner** sits at the top of the table, as the rewind and drop
+  banners do, so Leave and the end-of-game save prompt stay reachable. It
+  has three states: **Connection to the host was lost.** with **Rejoin**;
+  **Rejoining…** with the button off, one attempt at a time; and the
+  reason it failed, with **Rejoin** on again. It goes away when the table
+  comes back, and it is never shown for a game that has already ended. The
+  decision bar says "Not connected to the host" while it is up, instead of
+  "Game over".
+- **Rejoin keeps the table.** It dials the room again, and runs the
+  ordinary late-join on the new channel. Then `PeerTransport.resume` swaps
+  the channel into the same transport, so the player keeps their screen
+  (selection, panels, scroll). It sends the same `hello` as the first time
+  and says the last auto-pass settings again, in case the host forgot
+  them. Messages from the old channel are ignored from then on.
+- **The seat comes back, or the attempt fails.** The join uses the SEAT's
+  name, not the profile name, because the host may have numbered it
+  ("Aaron 2"). The host gives a seat back only if it has noticed the old
+  connection closed. If the host still holds it, the answer has no seat in
+  it, and the attempt fails with "The host still has your old connection
+  open. Wait a few seconds, then try again." It never turns a seated player
+  into a spectator. A spectator rejoins as a spectator (joined as a plain
+  player, because the host answers a late `spectate` join without ever
+  sending `started`; it is seated nowhere either way). A seat a bot took
+  while the player was away comes back through the host's existing
+  re-hello.
+- **Nothing hangs.** The whole attempt, dial included, has 15 seconds. A
+  channel that arrives after that, or after the player left, is closed. A
+  `bye` during the attempt fails with its reason, and so does a channel
+  that closes.
+- **"Connecting to the host…"** shows in only two cases: the guest's own
+  answer has gone unanswered for more than 1.5 s (`awaitingSince` on the
+  transport, one timer in `DebugApp`), or the table's first `sync` has
+  not come 1.5 s after the host said started (the shell's busy line).
+  Never because the host has been quiet: it syncs only on a change, so
+  another player's long think is not a fault. It is never shown together
+  with the lost banner.
+- **Before the table exists.** `LobbyPeer` also hears a close with no
+  goodbye, and the join screen shows "The connection to the host was
+  lost." A drop between "started" and the first `sync` goes back to the
+  join screen the same way.
+- **`joinRoom`** destroys the PeerJS `Peer` it made when its connection
+  closes and when the dial fails or is called off. Before, each dial left
+  one behind.
+- **Leave** now tells the transport first (`hangUp`), so closing our own
+  channel is not read as a lost connection. The wire is the same as
+  before: a closed channel and no `leave` message.
+
+**Fixed with it.** Once the lobby was gone, the shell's `mySeat()` read a
+guest's profile name, not their seat. A guest the host had numbered
+("Aaron 2") was shown the other player's face-down hand when it wasn't
+their decision, and their auto-pass settings and saved result were read
+for the wrong seat. It now asks the transport.
+
+Things found while building it, left alone:
+
+- A guest's **Leave** at the table never sends `leave`, so the host runs
+  its drop clock and vote for a seat that left on purpose. §6.1 says Leave
+  hands the seat to a bot at once. Switching the shell to
+  `PeerTransport.close()` would send it.
+- A failed rejoin still makes the host post "X is watching this game." in
+  chat, and the host keeps one lobby entry for each failed attempt.
+- The host answers a late `spectate` join without ever sending `started`,
+  so a spectator who joins mid-game by the lobby path waits.
 
 ### 6.3 Ping a card
 
