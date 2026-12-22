@@ -368,6 +368,47 @@ const ON_OPPOSING_MINION: ReadonlySet<AfterCombatRider["kind"]> = new Set<AfterC
   "gainBlood",
 ]);
 
+/**
+ * What a NEW combat does to each after-combat rider of the combat it
+ * replaces: Psyche!'s rematch (`settleCombat`) and Fast Reaction
+ * (`reactAfterBlockCombat`). "Effects that end combat and then do something
+ * else after combat (include continuing the action as if unblocked) will be
+ * lost, except for unlock effects" [LSJ 19980109] [RTR 20020501].
+ *
+ * - `lost`: the "do something else" of a "Strike: combat ends" card.
+ *   `damage` (Catatonic Fear), `attachSelf` (Pass Through Shadow),
+ *   `continueAction` (Torrent, Form of Mist, Tool B), `gainBlood` (Mercy for
+ *   the Weak), `stun` (Kiss of Cathari), `burnWindow` (Oubliette by hand).
+ * - `kept`: a rider that is not the effect that ended the combat. `burnCard`
+ *   (Trap's "burn this card at the end of combat"), `returnStoredBlood`
+ *   (Morbidity's "after combat ends, move all the blood from this card…")
+ *   and `outcome` (a rush action's own payoff).
+ *
+ * Keyed by the kind union, so a new rider kind fails typecheck until it is
+ * sorted. An unlock is never a rider: `unlockSelf` is emitted as the strike
+ * resolves. Hand play §14.17.3, question 6.
+ */
+const NEW_COMBAT_FATE: Readonly<Record<AfterCombatRider["kind"], "lost" | "kept">> = {
+  damage: "lost",
+  attachSelf: "lost",
+  continueAction: "lost",
+  gainBlood: "lost",
+  stun: "lost",
+  burnWindow: "lost",
+  burnCard: "kept",
+  returnStoredBlood: "kept",
+  outcome: "kept",
+};
+const kindsWhere = (fate: "lost" | "kept"): ReadonlySet<AfterCombatRider["kind"]> =>
+  new Set(
+    (Object.keys(NEW_COMBAT_FATE) as Array<AfterCombatRider["kind"]>).filter((k) => NEW_COMBAT_FATE[k] === fate),
+  );
+/** The after-combat riders a new combat drops (`NEW_COMBAT_FATE`). Read by
+ *  the rematch filter in `settleCombat` and by `reactAfterBlockCombat`. */
+export const LOST_TO_NEW_COMBAT: ReadonlySet<AfterCombatRider["kind"]> = kindsWhere("lost");
+/** The after-combat riders a new combat keeps (`NEW_COMBAT_FATE`). */
+export const KEPT_BY_NEW_COMBAT: ReadonlySet<AfterCombatRider["kind"]> = kindsWhere("kept");
+
 /** "<cardId>/<blood>/<pool>[,…]" — the payment split a play option carried
  *  (docs/cost-sources-design.md §4). */
 function parsePayFrom(
@@ -3801,13 +3842,13 @@ export class VtesEngine implements EngineOps {
             // "Effects that end combat and then do something else after
             // combat (include continuing the action as if unblocked) will be
             // lost, except for unlock effects" (Psyche! [LSJ 19980109]
-            // [RTR 20020501]). Every rider but a rush's own `outcome` comes
-            // from a strike: combat ends card (Form of Mist, Mercy for the
-            // Weak, Pass Through Shadow, Catatonic Fear, Kiss of Cathari,
-            // and Oubliette by hand's `burnWindow`); none is an unlock. The outcome belongs to the rush, not to
-            // whatever ended its combat, so it stays.
+            // [RTR 20020501]). One list with Fast Reaction's,
+            // `LOST_TO_NEW_COMBAT`: the riders of a "Strike: combat ends"
+            // card go, and Trap's burn, Morbidity's return and a rush's own
+            // outcome stay, because none is the effect that ended the
+            // combat. Hand play §14.17.3, question 6.
             if (cf.rematch) {
-              cf.afterCombatEnds = cf.afterCombatEnds.filter((r) => r.kind === "outcome");
+              cf.afterCombatEnds = cf.afterCombatEnds.filter((r) => !LOST_TO_NEW_COMBAT.has(r.kind));
             }
             this.emit({ type: "CombatEnded", rounds: cf.round });
             this.pop();
@@ -12168,9 +12209,9 @@ export class VtesEngine implements EngineOps {
     const held = af.deferredAfterCombat;
     if (held) {
       // Oubliette by hand: "if the combat continues or a new combat begins,
-      // no blood is burned" [RTR 20020501].
-      const lost = new Set(["damage", "attachSelf", "continueAction", "gainBlood", "stun", "burnWindow"]);
-      held.afterCombatEnds = held.afterCombatEnds.filter((r) => !lost.has(r.kind));
+      // no blood is burned" [RTR 20020501]. The same list as Psyche!'s
+      // rematch, so the two cannot drift.
+      held.afterCombatEnds = held.afterCombatEnds.filter((r) => !LOST_TO_NEW_COMBAT.has(r.kind));
     }
     delete af.blockCombatEnded;
     const m = findMinion(this.state, reactor);

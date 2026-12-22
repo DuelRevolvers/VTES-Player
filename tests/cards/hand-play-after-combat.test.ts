@@ -389,21 +389,41 @@ describe("Oubliette's window after combat ends", () => {
     expect(seen2.filter((s) => s.includes(`choice:${OUB}:ob:`))).toEqual([]);
   });
 
-  it("NEGATIVE: lost to a rematch, as every rider but a rush's outcome is [RTR 20020501]", () => {
-    // The flag Psyche!'s `queueRematch` sets. Psyche! itself is refused
-    // after a combat-ends strike (`endedPrematurely`), so the flag is set
-    // here, as the keepers tests inject a rider, to pin the rematch filter.
-    const state = game();
-    const engine = engineFor(state);
-    blockedStrike(engine);
-    const first = combat(state)!;
-    oubliette(engine, "superior");
-    first.rematch = true;
-    const seen: string[] = [];
-    walk(engine, () => resolved(state).length > 0, seen);
-    expect(state.eventLog.filter((e) => e.type === "CombatBegan")).toHaveLength(2);
-    expect(first.afterCombatEnds.some((r) => r.kind === "burnWindow")).toBe(false);
-    expect(seen.filter((s) => s.includes(`choice:${OUB}:ob:`))).toEqual([]);
+  it("NEGATIVE: lost to a real Psyche! after Oubliette [RTR 20020501]: no burn window, and the rematch starts; passed, the window opens", () => {
+    // Bob's W has Celerity at superior. Psyche! superior "can interrupt the
+    // resolution of an effect that ends a combat" (§14.17.3), so it is
+    // offered in the End of Round after Oubliette's strike resolves.
+    for (const play of [true, false]) {
+      const label = play ? "Psyche! played" : "Psyche! passed";
+      const state = game();
+      state.seats[1]!.hand = [{ id: "psy", name: "Psyche!" }];
+      const engine = engineFor(state);
+      blockedStrike(engine);
+      const first = combat(state)!;
+      oubliette(engine, "superior");
+      const eor = walk(engine, (d) => d.seat === "Bob" && d.window === "combat.endOfRound")!;
+      // The strike resolved, so its rider is queued and the combat ended
+      // by an effect.
+      expect(first.endedPrematurely, label).toBe(true);
+      expect(first.afterCombatEnds.map((r) => r.kind), label).toEqual(["burnWindow"]);
+      const psyche = ids(eor).find((id) => id.startsWith("play:Psyche!:superior:W:") && id.endsWith(":psy"));
+      expect(psyche, label).toBeDefined();
+      if (play) engine.choose(psyche!);
+      const seen: string[] = [];
+      if (play) {
+        walk(engine, () => resolved(state).length > 0, seen);
+        expect(state.eventLog.filter((e) => e.type === "CombatBegan"), label).toHaveLength(2);
+        expect(first.rematch, label).toBe(true);
+        expect(first.afterCombatEnds.some((r) => r.kind === "burnWindow"), label).toBe(false);
+        expect(seen.filter((s) => s.includes(`choice:${OUB}:ob:`)), label).toEqual([]);
+        expect(resolved(state), label).toEqual([false]);
+      } else {
+        // Positive control in the same fixture: the window opens once.
+        walk(engine, () => afterWindow(state) !== undefined, seen);
+        expect(state.eventLog.filter((e) => e.type === "CombatBegan"), label).toHaveLength(1);
+        expect(ids(engine.decision()), label).toContain(tool(OUB, "ob", "blood:W:-1"));
+      }
+    }
   });
 });
 

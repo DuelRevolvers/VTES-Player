@@ -5878,3 +5878,107 @@ changed.
   combat ends" and "the action continues as if unblocked" on one line only
   as two sentences. Joined by "and", it refuses the line. No dealt card
   prints both, so this is a note, not a gap.
+
+#### 14.17.9 Built: Psyche! after an effect that ends combat (0.13.54)
+
+This version builds step 2 of §14.17.6: item 2, with question 6 answered
+as recommended.
+
+**What changed.**
+
+- **A new usable term, `interruptsCombatEnding`** (`spec.ts`), on Psyche!
+  superior's mode in `cards.ts`, for "This can interrupt the resolution of
+  an effect that ends a combat." Its one reader is the `combat.endOfRound`
+  gate in `compile.ts`. That gate refuses `onlyIfCombatWouldEnd` when
+  `cf.willContinue` is set, or when `cf.endedPrematurely` is set and the
+  mode doesn't carry the term. The `onlyIfBothCombatantsReady`,
+  `cf.rematch` [ANK 20191219] and `af.queuedCombats` [RTR 20020501] checks
+  are unchanged, so a combat that ended because a combatant isn't ready is
+  still refused, by readiness.
+- **One list for a new combat (question 6).** `engine.ts` has a new record,
+  `NEW_COMBAT_FATE`, keyed by every `AfterCombatRider` kind, so a new kind
+  fails typecheck until it's sorted. Two exported sets come from it:
+  `LOST_TO_NEW_COMBAT` and `KEPT_BY_NEW_COMBAT`. The rematch filter in
+  `settleCombat` and Fast Reaction's filter in `reactAfterBlockCombat` both
+  read `LOST_TO_NEW_COMBAT`.
+
+| Kind | Card | A new combat |
+| --- | --- | --- |
+| `damage` | Catatonic Fear superior | Lost |
+| `attachSelf` | Pass Through Shadow superior | Lost |
+| `continueAction` | Torrent, Form of Mist, Tool B | Lost |
+| `gainBlood` | Mercy for the Weak | Lost |
+| `stun` | Kiss of Cathari superior | Lost |
+| `burnWindow` | Oubliette by hand | Lost |
+| `burnCard` | Trap | Kept |
+| `returnStoredBlood` | Morbidity | Kept |
+| `outcome` | A rush action's payoff (Abuse of Power, Pillars Fall, Hunting the Beast) | Kept |
+
+Each lost kind is the "do something else after combat" of a "Strike:
+combat ends" card, so the ruling drops it [LSJ 19980109] [RTR 20020501].
+Each kept kind comes from a card that didn't end the combat. Fast
+Reaction's six lost kinds were already these six, so its behaviour doesn't
+change. Under Psyche!, Trap is now burned and Morbidity's blood goes back
+as the first combat ends; before, the rematch filter dropped both riders,
+and each card stayed in play.
+
+**What changes in normal games.** Psyche! superior is offered in End of
+Round after a resolved "Strike: combat ends" or any other effect that
+ends combat, while both combatants are ready and no combat is queued.
+Played after Torrent or Form of Mist, the blocked action doesn't continue,
+Form of Mist's 1 blood isn't burned, and the action fails as blocked after
+the rematch. An unlock done as the strike resolved still stands. Trap and
+Morbidity finish their first combat before the rematch.
+
+**New tests.** In `tests/cards/keepers-combat.test.ts`, by `runTrace` on a
+blocked bleed with real strikes:
+
+- Psyche! after Torrent and after Form of Mist, each played and passed in
+  the same fixture. Played, the two fight again, nothing continues, no
+  blood is burned and no stealth is added, and the bleed fails. Passed, the
+  bleed continues and succeeds.
+- Psyche! after Majesty superior, which unlocks its striker: the striker
+  stays unlocked through the rematch.
+- Psyche! after Oubliette's hand window ends the combat before any strike
+  resolves: offered, and the rematch starts.
+- Negatives, each pinned by its refusal reason with a positive control:
+  a combat already queued ("a combat is already queued"), a second Psyche!
+  ("another combat is already queued"), a combatant sent to torpor ("both
+  combatants must be ready", and never "only if combat would end"), and a
+  press that continued the combat ("only if combat would end").
+- Telepathic Tracking and Hunting the Quarry are still refused after
+  Torrent, by "only if combat would end" (question 7), and offered at a
+  plain end. Psyche! is offered in the same decision both times.
+- Trap and Morbidity under a rematch, and without one: each finishes as the
+  first combat ends.
+- The completeness test: a typed record of every rider kind, with the card
+  behind it, must match `LOST_TO_NEW_COMBAT` and `KEPT_BY_NEW_COMBAT`
+  exactly, and no kind is in both or neither.
+
+The negative tests read a refusal's reason from the card's own gate
+through a recording wrapper on the handler. `DecisionPoint.unplayable`
+can't show it, because Psyche!'s basic press refuses with "window" first,
+and the sink keeps the first reason of equal rank.
+
+**Changed tests.** `hand-play-after-combat.test.ts`, "NEGATIVE: lost to a
+rematch …", set `rematch` on the combat by hand, because Psyche! was
+refused after a combat-ends strike. It now plays a real Psyche! superior
+from Bob's W after Oubliette's strike resolves: no burn window opens, the
+rematch starts and the bleed fails. A passed Psyche! in the same fixture
+opens the window, as a positive control. No other test pinned the old
+behaviour.
+
+**Found while building.**
+
+- No disagreement between Fast Reaction's list and the ruling beyond what
+  §14.17.3 names. Only the rematch filter had drifted.
+- The rematch filter's comment said every rider but `outcome` came from a
+  "Strike: combat ends" card. That wasn't true of `burnCard` or
+  `returnStoredBlood`, which is how the filter drifted. The comment now
+  names the shared set.
+- `docs/card-primitives.md` §3 lists a sample of usable terms, not all of
+  them, and doesn't list `onlyIfCombatWouldEnd`. It's unchanged.
+- The refusal ranking hides Psyche! superior's reason behind its basic
+  mode's "window" refusal in End of Round. A player sees "not this window"
+  for a Psyche! held there. This is a note on the reason shown, not on
+  what's offered.

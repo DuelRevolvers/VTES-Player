@@ -2771,8 +2771,17 @@ export type UsabilityRule =
   | "onlyAtCloseRange"
   /** "Only usable if combat would end" — read at `combat.endOfRound`,
    *  where `willContinue` is already a finished fact, and excluding a
-   *  combat that ended prematurely (p. 30). docs/round-end-design.md §1 */
+   *  combat that ended prematurely (p. 30) unless the mode also carries
+   *  `interruptsCombatEnding`. docs/round-end-design.md §1 */
   | "onlyIfCombatWouldEnd"
+  /** "This can interrupt the resolution of an effect that ends a combat"
+   *  (Psyche! superior): `onlyIfCombatWouldEnd` no longer refuses a combat
+   *  that an effect ended (a resolved "Strike: combat ends", or
+   *  `endCombatFromOutside`). A combat that ended because a combatant is no
+   *  longer ready is still refused, by `onlyIfBothCombatantsReady`. Read
+   *  only beside `onlyIfCombatWouldEnd`, in the compiler's
+   *  `combat.endOfRound` gate. docs/hand-play-design.md §14.17.3 */
+  | "interruptsCombatEnding"
   /** "Only usable if both combatants are still ready." */
   | "onlyIfBothCombatantsReady"
   /** "Not usable if any NON-MANDATORY actions have been performed this turn"

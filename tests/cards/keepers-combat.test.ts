@@ -6,9 +6,23 @@
  * directions; each crypt ability is the REAL compiled entry (`cryptEntry`).
  */
 import { describe, expect, it } from "vitest";
-import type { CombatFrame, GameState, MinionState, PermanentInPlay } from "../../src/engine/index.ts";
-import { VtesEngine } from "../../src/engine/index.ts";
+import catalogFile from "../../src/cards/catalog.json";
+import type { CatalogCard, CatalogFile } from "../../src/cards/catalog.ts";
+import type {
+  ActionFrame,
+  AfterCombatRider,
+  CombatFrame,
+  GameState,
+  HandCardDef,
+  HandlerRegistry,
+  MinionState,
+  PermanentInPlay,
+} from "../../src/engine/index.ts";
+import { KEPT_BY_NEW_COMBAT, LOST_TO_NEW_COMBAT, VtesEngine, isReady } from "../../src/engine/index.ts";
+import type { Refusal } from "../../src/engine/refusals.ts";
 import { buildHandlerRegistry } from "../../src/cards/effects/cards.ts";
+import { registryFor } from "../../src/cards/effects/handplay.ts";
+import { handCardDef } from "../../src/ui/handcards.ts";
 import { runTrace, testRegistry, threeSeatGame } from "../engine/fixtures.ts";
 
 const handlers = buildHandlerRegistry();
@@ -297,6 +311,395 @@ describe("Psyche! (101507)", () => {
     });
     drive(engine, () => offered(engine, "play:Psyche!:basic"), ["strike:hand"]);
     expect(offered(engine, "play:Psyche!:superior")).toBe(false);
+  });
+});
+
+// ---------------------------------------------------------------------------
+// Psyche! superior after an effect that ends combat
+// (docs/hand-play-design.md §14.17.3, built 0.13.54)
+// ---------------------------------------------------------------------------
+
+const catalog = catalogFile as unknown as CatalogFile;
+const OUB = "Oubliette";
+/** Oubliette, read by the hand reader from the catalogue: its window has
+ *  the "combat ends" tool. */
+function oublietteDef(): HandCardDef {
+  const c: CatalogCard | undefined = catalog.cards.find((x) => x.name === OUB);
+  if (!c) throw new Error("no Oubliette in the catalogue");
+  const v = handCardDef(c);
+  if (!("def" in v)) throw new Error(`Oubliette refused: ${v.refused}`);
+  return v.def;
+}
+
+/** The three "only if combat would end" cards, whose gates are watched. */
+const WATCHED = ["Psyche!", "Telepathic Tracking", "Hunting the Quarry"] as const;
+type Watched = (typeof WATCHED)[number];
+type Logged = { name: Watched; r: Refusal };
+
+/** `base`, with each watched card's refusals copied into `log` while the
+ *  engine builds a decision for the card's own seat. The gates and the
+ *  options are the card's own; only the record is added. Psyche!'s basic
+ *  press ranks its "window" refusal first, which hides the superior's own
+ *  reason from `DecisionPoint.unplayable`, so the reason is read here. */
+function watching(base: HandlerRegistry, log: Logged[]): HandlerRegistry {
+  const out: HandlerRegistry = { ...base };
+  for (const name of WATCHED) {
+    const h = base[name];
+    if (!h) throw new Error(`no handler for ${name}`);
+    out[name] = {
+      ...h,
+      options: (card, ctx) => {
+        const sink = ctx.refuse;
+        if (!sink) return h.options(card, ctx);
+        ctx.refuse = (r) => {
+          log.push({ name, r });
+          sink(r);
+        };
+        try {
+          return h.options(card, ctx);
+        } finally {
+          ctx.refuse = sink;
+        }
+      },
+    };
+  }
+  return out;
+}
+
+/**
+ * Alice's V1 bleeds and Bob's M blocks; the combat is live at before range.
+ * V1 has Celerity, Protean, Presence and Oblivion at superior; M has
+ * Celerity and Auspex at superior and Obtenebration at basic, so either
+ * can play Psyche! superior.
+ */
+function psycheTable(
+  cards: Array<[seat: "Alice" | "Bob", id: string, name: string]>,
+  tweak: (s: GameState) => void = () => {},
+) {
+  const state = threeSeatGame();
+  state.handPlay = { cards: { [OUB]: oublietteDef() } };
+  Object.assign(must(state, "V1"), {
+    disciplines: { cel: "superior", pro: "superior", pre: "superior", obl: "superior" },
+    blood: 6,
+    capacity: 8,
+    strength: 1,
+  });
+  Object.assign(must(state, "M"), {
+    disciplines: { cel: "superior", aus: "superior", obt: "basic" },
+    blood: 5,
+    capacity: 8,
+    strength: 1,
+  });
+  for (const [s, id, name] of cards) seat(state, s).hand.push({ id, name });
+  tweak(state);
+  const log: Logged[] = [];
+  const engine = new VtesEngine(state, watching(registryFor(state, testRegistry), log));
+  runTrace(engine, [
+    ["Alice", "bleed:V1"],
+    ["Alice", "pass"], ["Bob", "pass"], ["Carol", "pass"],
+    ["Alice", "pass"], ["Bob", "block:M"],
+    ["Alice", "pass"], ["Bob", "pass"], ["Carol", "pass"],
+  ]);
+  const first = combat(state);
+  if (!first) throw new Error("no combat");
+  return { state, engine, log, first };
+}
+
+const PSY = "play:Psyche!:superior:";
+const isAt = (engine: VtesEngine, who: string, window: string) => (): boolean => {
+  const dp = engine.decision();
+  return dp?.seat === who && dp.window === window;
+};
+const resolved = (state: GameState): boolean[] =>
+  state.eventLog.flatMap((e) => (e.type === "ActionResolved" ? [e.success] : []));
+const began = (state: GameState): number => state.eventLog.filter((e) => e.type === "CombatBegan").length;
+const popped = (state: GameState, first: CombatFrame) => (): boolean => !state.frames.includes(first);
+const actionOf = (state: GameState): ActionFrame => {
+  const f = state.frames.find((x): x is ActionFrame => x.kind === "action");
+  if (!f) throw new Error("no action frame");
+  return f;
+};
+/** What the watched card `name` was refused for in the decision now due,
+ *  by detail (or code when it has none). */
+function reasons(engine: VtesEngine, log: Logged[], name: Watched): string[] {
+  log.length = 0;
+  engine.decision();
+  return log.filter((l) => l.name === name).map((l) => l.r.detail ?? l.r.code);
+}
+/** Alice plays `name` at `level` for V1's strike, if given; Bob strikes by
+ *  hand; then on to `who`'s End of Round decision. */
+function toEndOfRound(engine: VtesEngine, who: "Alice" | "Bob", name?: string, level = "superior"): void {
+  if (name) {
+    const stem = `play:${name}:${level}:V1:`;
+    drive(engine, () => engine.decision()?.seat === "Alice" && offered(engine, stem), ["strike:hand"]);
+    runTrace(engine, [["Alice", ids(engine).find((x) => x.startsWith(stem))!]]);
+  }
+  drive(engine, isAt(engine, who, "combat.endOfRound"), ["strike:hand", "press:end"]);
+}
+/** Plays `opt` as whoever decides, then passes it through its as-played
+ *  window (p. 7), so it has RESOLVED when this returns. */
+function playThrough(engine: VtesEngine, opt: string): void {
+  runTrace(engine, [[engine.decision()!.seat, opt]]);
+  const s = engine.state;
+  drive(engine, () => !s.frames.some((f) => f.kind === "cardPlay"));
+}
+/** `who` plays the Psyche! superior card `id`. */
+function psyche(engine: VtesEngine, who: "M" | "V1", id: string): void {
+  const opt = ids(engine).find((x) => x.startsWith(`${PSY}${who}:`) && x.endsWith(`:${id}`));
+  expect(opt, `${PSY}${who}:…:${id}`).toBeDefined();
+  playThrough(engine, opt!);
+}
+const mistStealth = (state: GameState): number =>
+  state.eventLog.filter((e) => e.type === "StealthModified" && e.source === "Form of Mist").length;
+
+describe("Psyche! superior interrupts an effect that ends combat (§14.17.3)", () => {
+  it("after Torrent: offered to the blocker; played, the two fight again and the bleed fails as blocked; passed, it continues", () => {
+    for (const play of [true, false]) {
+      const label = play ? "Psyche! played" : "Psyche! passed";
+      const { state, engine, log, first } = psycheTable([["Alice", "t", "Torrent"], ["Bob", "p", "Psyche!"]]);
+      toEndOfRound(engine, "Bob", "Torrent");
+      // The combat-ends strike resolved: an effect ended the combat.
+      expect(first.endedPrematurely, label).toBe(true);
+      expect(first.afterCombatEnds.map((r) => r.kind), label).toEqual(["continueAction"]);
+      expect(offered(engine, `${PSY}M:`), label).toBe(true);
+      expect(reasons(engine, log, "Psyche!"), label).not.toContain("only if combat would end");
+      if (play) psyche(engine, "M", "p");
+      drive(engine, popped(state, first), ["strike:hand"]);
+      if (play) {
+        const next = combat(state)!;
+        expect(next).toBeDefined();
+        expect([next.acting, next.opposing]).toEqual(["V1", "M"]);
+        expect(next.round).toBe(1);
+        // "…continuing the action as if unblocked will be lost" [LSJ 19980109].
+        expect(first.afterCombatEnds).toEqual([]);
+        expect(actionOf(state).step).toBe("blocked");
+      }
+      drive(engine, () => resolved(state).length > 0, ["strike:hand"]);
+      expect(began(state), label).toBe(play ? 2 : 1);
+      expect(resolved(state), label).toEqual([!play]);
+    }
+  });
+
+  it("after Form of Mist: played, its 1 blood is never burned and no stealth is added; passed, both are", () => {
+    for (const play of [true, false]) {
+      const label = play ? "Psyche! played" : "Psyche! passed";
+      const { state, engine, first } = psycheTable([["Alice", "fm", "Form of Mist"], ["Bob", "p", "Psyche!"]]);
+      toEndOfRound(engine, "Bob", "Form of Mist");
+      expect(first.afterCombatEnds, label).toEqual([{ kind: "continueAction", minion: "V1", bloodCost: 1, stealth: 1 }]);
+      const blood = must(state, "V1").blood;
+      if (play) psyche(engine, "M", "p");
+      // Read the moment the first combat is gone: the rematch has not
+      // struck yet, and the passed bleed has not resolved yet.
+      drive(engine, popped(state, first), ["strike:hand"]);
+      expect(must(state, "V1").blood, label).toBe(play ? blood : blood - 1);
+      expect(mistStealth(state), label).toBe(play ? 0 : 1);
+      drive(engine, () => resolved(state).length > 0, ["strike:hand"]);
+      expect(mistStealth(state), label).toBe(play ? 0 : 1);
+      expect(resolved(state), label).toEqual([!play]);
+    }
+  });
+
+  it("after a combat-ends strike that unlocks its striker (Majesty superior): the striker stays unlocked", () => {
+    const { state, engine, first } = psycheTable([["Alice", "mj", "Majesty"], ["Bob", "p", "Psyche!"]]);
+    // V1 locked to bleed.
+    expect(must(state, "V1").locked).toBe(true);
+    toEndOfRound(engine, "Bob", "Majesty");
+    expect(first.endedPrematurely).toBe(true);
+    // Unlocked as the strike resolved, before any rider [LSJ 19980109].
+    expect(must(state, "V1").locked).toBe(false);
+    psyche(engine, "M", "p");
+    drive(engine, popped(state, first), ["strike:hand"]);
+    expect(combat(state)).toBeDefined();
+    expect(began(state)).toBe(2);
+    expect(must(state, "V1").locked).toBe(false);
+    expect(state.eventLog.filter((e) => e.type === "MinionUnlocked" && e.minion === "V1")).toHaveLength(1);
+  });
+
+  it("after a hand window's \"combat ends\" (Oubliette by hand, before any strike resolves): offered, and the rematch starts", () => {
+    const { state, engine, first } = psycheTable([["Bob", "ob", OUB], ["Bob", "p", "Psyche!"]]);
+    drive(
+      engine,
+      () => engine.decision()?.seat === "Bob" && offered(engine, `play:${OUB}:basic:M:`),
+      ["strike:hand"],
+    );
+    runTrace(engine, [["Bob", ids(engine).find((x) => x.startsWith(`play:${OUB}:basic:M:`))!]]);
+    const endTool = `choice:${OUB}:ob:hand:endcombat`;
+    drive(engine, () => offered(engine, endTool));
+    runTrace(engine, [["Bob", endTool]]);
+    drive(engine, isAt(engine, "Bob", "combat.endOfRound"));
+    expect(first.endedPrematurely).toBe(true);
+    expect(state.eventLog.some((e) => e.type === "DamageInflicted")).toBe(false);
+    expect(offered(engine, `${PSY}M:`)).toBe(true);
+    psyche(engine, "M", "p");
+    drive(engine, popped(state, first), ["strike:hand"]);
+    expect(began(state)).toBe(2);
+    expect(combat(state)).toBeDefined();
+  });
+
+  it("NEGATIVE: not offered with a combat already queued [RTR 20020501]; with none, offered (control)", () => {
+    for (const queued of [true, false]) {
+      const label = queued ? "queued" : "none queued";
+      const { engine, log, state } = psycheTable([["Alice", "t", "Torrent"], ["Bob", "p", "Psyche!"]]);
+      if (queued) actionOf(state).queuedCombats.push({ a: "W", b: "N" });
+      toEndOfRound(engine, "Bob", "Torrent");
+      expect(offered(engine, `${PSY}M:`), label).toBe(!queued);
+      expect(reasons(engine, log, "Psyche!").includes("a combat is already queued"), label).toBe(queued);
+    }
+  });
+
+  it("NEGATIVE: a second Psyche! is not offered once one has queued the rematch [ANK 20191219]; before, both are", () => {
+    const { engine, log, state, first } = psycheTable([
+      ["Alice", "t", "Torrent"],
+      ["Bob", "p1", "Psyche!"],
+      ["Bob", "p2", "Psyche!"],
+    ]);
+    toEndOfRound(engine, "Bob", "Torrent");
+    expect(ids(engine).filter((x) => x.startsWith(`${PSY}M:`)).map((x) => x.split(":").at(-1))).toEqual(["p1", "p2"]);
+    psyche(engine, "M", "p1");
+    expect(first.rematch).toBe(true);
+    drive(engine, () => popped(state, first)() || isAt(engine, "Bob", "combat.endOfRound")());
+    expect(combat(state)).toBe(first);
+    expect(offered(engine, `${PSY}M:`)).toBe(false);
+    expect(reasons(engine, log, "Psyche!")).toContain("another combat is already queued");
+  });
+
+  it("NEGATIVE: not offered when the combat ended because a combatant is not ready (M to torpor); ready, offered", () => {
+    for (const torpor of [true, false]) {
+      const label = torpor ? "M to torpor" : "M ready";
+      const { engine, log, state, first } = psycheTable([["Alice", "p", "Psyche!"]], (s) => {
+        must(s, "V1").strength = 2;
+        must(s, "M").blood = torpor ? 1 : 5;
+      });
+      toEndOfRound(engine, "Alice");
+      expect(isReady(must(state, "M")), label).toBe(!torpor);
+      expect(first.endedPrematurely, label).toBe(torpor);
+      expect(offered(engine, `${PSY}V1:`), label).toBe(!torpor);
+      const why = reasons(engine, log, "Psyche!");
+      expect(why.includes("both combatants must be ready"), label).toBe(torpor);
+      // The term lifts "an effect ended it" only: the premature end is not
+      // the reason.
+      expect(why, label).not.toContain("only if combat would end");
+    }
+  });
+
+  it("NEGATIVE: not offered when a press has continued the combat; without the press, offered", () => {
+    for (const pressed of [true, false]) {
+      const label = pressed ? "pressed" : "not pressed";
+      const { engine, log, first } = psycheTable([["Alice", "p", "Psyche!"]]);
+      if (pressed) first.presses.acting = 1;
+      drive(engine, isAt(engine, "Alice", "combat.endOfRound"), ["strike:hand", pressed ? "press:continue" : "press:end"]);
+      expect(first.willContinue, label).toBe(pressed);
+      expect(offered(engine, `${PSY}V1:`), label).toBe(!pressed);
+      expect(reasons(engine, log, "Psyche!").includes("only if combat would end"), label).toBe(pressed);
+    }
+  });
+
+  it("NEGATIVE: Telepathic Tracking and Hunting the Quarry stay refused after a combat-ends strike (question 7); at a plain end, offered", () => {
+    for (const ends of [true, false]) {
+      const label = ends ? "after Torrent" : "plain end";
+      const { engine, log } = psycheTable([
+        ["Alice", "t", "Torrent"],
+        ["Bob", "p", "Psyche!"],
+        ["Bob", "tt", "Telepathic Tracking"],
+        ["Bob", "hq", "Hunting the Quarry"],
+      ]);
+      toEndOfRound(engine, "Bob", ends ? "Torrent" : undefined);
+      // Positive control in the same decision: Psyche! is offered both ways.
+      expect(offered(engine, `${PSY}M:`), label).toBe(true);
+      expect(offered(engine, "play:Telepathic Tracking:superior:M:"), label).toBe(!ends);
+      expect(offered(engine, "play:Hunting the Quarry:superior:M:"), label).toBe(!ends);
+      for (const name of ["Telepathic Tracking", "Hunting the Quarry"] as const) {
+        expect(reasons(engine, log, name).includes("only if combat would end"), `${name}, ${label}`).toBe(ends);
+      }
+    }
+  });
+});
+
+describe("a new combat keeps Trap's and Morbidity's end of combat (question 6)", () => {
+  it("Trap is burned as the first combat ends, under Psyche!'s rematch as without it", () => {
+    for (const play of [true, false]) {
+      const label = play ? "rematch" : "no rematch";
+      const { state, engine, first } = psycheTable([
+        ["Alice", "tr", "Trap"],
+        ["Bob", "pb", "Psyche!"],
+        ["Bob", "ps", "Psyche!"],
+      ]);
+      const trapInPlay = (): boolean => seat(state, "Alice").permanents.some((p) => p.card.id === "tr");
+      drive(engine, () => offered(engine, "play:Trap:basic:V1"));
+      playThrough(engine, ids(engine).find((x) => x.startsWith("play:Trap:basic:V1"))!);
+      expect(trapInPlay(), label).toBe(true);
+      // Trap's standing press continues the combat; Bob's Psyche! basic
+      // presses to end it, so combat would end.
+      const pressEnd = (): string | undefined =>
+        ids(engine).find((x) => x.startsWith("play:Psyche!:basic:M:") && x.endsWith(":pb"));
+      drive(engine, () => engine.decision()?.seat === "Bob" && first.step === "press" && pressEnd() !== undefined, ["strike:hand"]);
+      expect(first.willContinue, label).toBe(true);
+      playThrough(engine, pressEnd()!);
+      drive(engine, isAt(engine, "Bob", "combat.endOfRound"), ["press:end"]);
+      expect(first.willContinue, label).toBe(false);
+      expect(first.afterCombatEnds.map((r) => r.kind), label).toEqual(["burnCard"]);
+      if (play) psyche(engine, "M", "ps");
+      drive(engine, popped(state, first), ["strike:hand"]);
+      expect(began(state), label).toBe(play ? 2 : 1);
+      expect(trapInPlay(), label).toBe(false);
+      expect((seat(state, "Alice").ashHeap ?? []).some((c) => c.id === "tr"), label).toBe(true);
+    }
+  });
+
+  it("Morbidity's blood goes back and the card burns as the first combat ends, under the rematch as without it", () => {
+    for (const play of [true, false]) {
+      const label = play ? "rematch" : "no rematch";
+      const { state, engine, first } = psycheTable([["Alice", "mo", "Morbidity"], ["Bob", "p", "Psyche!"]], (s) => {
+        must(s, "V1").clan = testRegistry["Morbidity"]?.requiresClans?.()?.[0] ?? null;
+      });
+      const morbidity = () => seat(state, "Alice").permanents.find((p) => p.card.id === "mo");
+      const stem = (x: string): boolean => x.startsWith("play:Morbidity:basic:V1:") && /:2:/.test(x);
+      drive(engine, () => ids(engine).some(stem));
+      playThrough(engine, ids(engine).find(stem)!);
+      expect(morbidity()?.counters, label).toBe(2);
+      expect(must(state, "M").blood, label).toBe(3);
+      toEndOfRound(engine, "Bob");
+      // Each hand strike landed for 1.
+      expect(must(state, "M").blood, label).toBe(2);
+      expect(first.afterCombatEnds.map((r) => r.kind), label).toEqual(["returnStoredBlood"]);
+      if (play) psyche(engine, "M", "p");
+      drive(engine, popped(state, first), ["strike:hand"]);
+      expect(began(state), label).toBe(play ? 2 : 1);
+      expect(morbidity(), label).toBeUndefined();
+      expect(must(state, "M").blood, label).toBe(4);
+    }
+  });
+});
+
+describe("LOST_TO_NEW_COMBAT: every after-combat rider is sorted (question 6)", () => {
+  /** The card behind each kind, and what a new combat does to it. Keyed by
+   *  the kind union, so a new kind fails typecheck here until it is sorted.
+   *  "Effects that end combat and then do something else after combat
+   *  (include continuing the action as if unblocked) will be lost, except
+   *  for unlock effects" [LSJ 19980109] [RTR 20020501]. */
+  const SORTED: Record<AfterCombatRider["kind"], { fate: "lost" | "kept"; card: string }> = {
+    damage: { fate: "lost", card: "Catatonic Fear" },
+    attachSelf: { fate: "lost", card: "Pass Through Shadow" },
+    continueAction: { fate: "lost", card: "Torrent, Form of Mist, Tool B" },
+    gainBlood: { fate: "lost", card: "Mercy for the Weak" },
+    stun: { fate: "lost", card: "Kiss of Cathari" },
+    burnWindow: { fate: "lost", card: "Oubliette by hand" },
+    burnCard: { fate: "kept", card: "Trap" },
+    returnStoredBlood: { fate: "kept", card: "Morbidity" },
+    outcome: { fate: "kept", card: "a rush action's payoff" },
+  };
+  const kinds = Object.keys(SORTED) as Array<AfterCombatRider["kind"]>;
+
+  it("the engine's lost and kept sets are exactly this table", () => {
+    expect([...LOST_TO_NEW_COMBAT].sort()).toEqual(kinds.filter((k) => SORTED[k].fate === "lost").sort());
+    expect([...KEPT_BY_NEW_COMBAT].sort()).toEqual(kinds.filter((k) => SORTED[k].fate === "kept").sort());
+  });
+
+  it("no kind is both lost and kept, and none is neither", () => {
+    for (const k of kinds) {
+      expect(LOST_TO_NEW_COMBAT.has(k) !== KEPT_BY_NEW_COMBAT.has(k), k).toBe(true);
+    }
+    expect(LOST_TO_NEW_COMBAT.size + KEPT_BY_NEW_COMBAT.size).toBe(kinds.length);
   });
 });
 

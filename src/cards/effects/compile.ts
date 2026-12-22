@@ -5782,12 +5782,18 @@ function compileCombatCard(spec: CardSpec): CardHandler {
             }
             // "Only usable if COMBAT WOULD END" — a finished fact by the
             // time this window opens, because the press step ran first.
-            // A combat that ended PREMATURELY (a combatant left the ready
-            // region, p. 30) cannot be restarted, which is why both cards
-            // also print "if both combatants are still ready" (§1).
+            // `endedPrematurely` is set for two reasons: a combatant left
+            // the ready region (p. 30), or an effect ended the combat (a
+            // resolved "Strike: combat ends", `endCombatFromOutside`).
+            // "This can interrupt the resolution of an effect that ends a
+            // combat" (Psyche! superior, `interruptsCombatEnding`) lifts the
+            // second half only: the first is still refused by
+            // `onlyIfBothCombatantsReady` below, which both cards print.
+            // docs/hand-play-design.md §14.17.3
             if (
               mode.usable?.includes("onlyIfCombatWouldEnd") &&
-              (cf.willContinue || cf.endedPrematurely)
+              (cf.willContinue ||
+                (cf.endedPrematurely && !mode.usable.includes("interruptsCombatEnding")))
             ) {
               refuse(ctx, "window", "only if combat would end");
               continue;
