@@ -261,6 +261,15 @@ describe("Disarm (100549)", () => {
     expect(find(state, "M").inTorpor).toBe(true);
   });
 
+  it("is never offered against an ALLY: \"put this card on the opposing vampire\"", () => {
+    const { state, engine } = intoCombat([["Alice", "Disarm"]], { v1: { pot: "superior" } }, (s) => {
+      find(s, "M").kind = "ally";
+    });
+    armDisarm(state, 2, 0);
+    expect(walkTo(engine, state, "play:Disarm")).toBe(false);
+    expect(entries(state).some((e) => e.name === "Disarm")).toBe(false);
+  });
+
   it("NEGATIVE SPACE: not offered when the OPPOSING vampire inflicted more", () => {
     const { state, engine } = intoCombat([["Alice", "Disarm"]], { v1: { pot: "basic" } });
     armDisarm(state, 0, 2);

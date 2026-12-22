@@ -47,6 +47,7 @@ import {
   pricedCardOf,
   isDeckGatedWindow,
   maneuverBarred,
+  nextStriker,
   noTimingWindow,
   pressBarred,
   rangeAlreadySet,
@@ -5281,10 +5282,13 @@ function compileCombatCard(spec: CardSpec): CardHandler {
           continue;
         }
         // "…OPPOSING VAMPIRE gets +1 strength" (Drawing Out the Beast): not
-        // against an ally (owner ruling 2026-11-29).
+        // against an ally (owner ruling 2026-11-29). A foe burned earlier in
+        // the round is read off the frame: Taste of Vitae still answers a
+        // burned vampire [LSJ 20031201-2].
         if (mode.usable?.includes("onlyVsVampire")) {
-          const foe = findMinion(ctx.state, side === "acting" ? cf.opposing : cf.acting);
-          if (!foe || foe.kind !== "vampire") {
+          const foeSide = side === "acting" ? "opposing" : "acting";
+          const foeKind = findMinion(ctx.state, cf[foeSide])?.kind ?? cf.kinds?.[foeSide];
+          if (foeKind !== "vampire") {
             refuse(ctx, "target", "only against a vampire");
             continue;
           }
@@ -11473,25 +11477,11 @@ function addWeaponAbilities(spec: CardSpec, handler: CardHandler): void {
         ];
       }
       if (ctx.window === "combat.chooseStrike") {
-        // WHOSE STRIKE IS IT — the engine's `nextStriker` rule, not a
-        // guess. "`strikes.acting === null` means it is the acting side's
-        // turn" is true in a normal round and WRONG in an additional
-        // sub-round, where only the minions with additional strikes
-        // strike (p. 32) and a non-participant's `strikes[side]` stays
-        // null for the whole sub-round. That made a weapon offer nothing
-        // to the one side that was actually striking — and when that
-        // weapon had also COMMITTED the strike (the AK-47 rider), the
-        // hand strike was barred too and the striker had no legal option
-        // at all. The fuzz found it as an empty option list.
-        const participates = (s: "acting" | "opposing"): boolean =>
-          cf.strikeRound === "normal" || cf.additionalStrikes[s] > 0;
-        const chooser =
-          participates("acting") && cf.strikes.acting === null
-            ? "acting"
-            : participates("opposing") && cf.strikes.opposing === null
-              ? "opposing"
-              : null;
-        if (chooser !== side || cf.strikes[side] !== null) return [];
+        // WHOSE STRIKE IS IT — the engine's own rule, never a guess
+        // (`nextStriker`): a guess offered nothing to a side striking
+        // alone in an additional sub-round, and with the strike COMMITTED
+        // to the weapon (the AK-47 rider) that left no legal option at all.
+        if (nextStriker(cf) !== side) return [];
         const committed = cf.committedStrike[side];
         if (committed !== null && committed !== entry.card.id) return [];
         // "Strikes that are not hand strikes cannot be used this round"
@@ -11604,14 +11594,7 @@ function addWeaponAbilities(spec: CardSpec, handler: CardHandler): void {
       if (cf.acting !== owner.minion && cf.opposing !== owner.minion) return [];
       if (cf.range !== "close") return [];
       // Whose strike it is — the same rule the weapon strike reads above.
-      const participates = (s: "acting" | "opposing"): boolean =>
-        cf.strikeRound === "normal" || cf.additionalStrikes[s] > 0;
-      const chooser =
-        participates("acting") && cf.strikes.acting === null
-          ? ("acting" as const)
-          : participates("opposing") && cf.strikes.opposing === null
-            ? ("opposing" as const)
-            : null;
+      const chooser = nextStriker(cf);
       if (!chooser) return [];
       const striker = findMinion(ctx.state, chooser === "acting" ? cf.acting : cf.opposing);
       if (!striker || striker.controller !== ctx.seat) return [];
@@ -19792,11 +19775,9 @@ function addAllyAbilities(spec: CardSpec, handler: CardHandler): void {
     // "It can strike: 3R damage" — the ally's own attack. Deliberately
     // NOT gated on `cf.restrict[side].equipment`: a body is not equipment.
     if (strike && cf && side && ctx.window === "combat.chooseStrike" && (strike.hand || !cf.handStrikesOnly)) {
-      const chooser = cf.strikes.acting === null ? "acting" : "opposing";
       const committed = cf.committedStrike[side];
       if (
-        chooser === side &&
-        cf.strikes[side] === null &&
+        nextStriker(cf) === side &&
         (committed === null || committed === entry.card.id)
       ) {
         out.push({
@@ -20965,8 +20946,7 @@ function addAttachedCardBehaviour(spec: CardSpec, handler: CardHandler): void {
       if (!cf) return out;
       const side = bearer.id === cf.acting ? "acting" : bearer.id === cf.opposing ? "opposing" : null;
       if (!side) return out;
-      const chooser = cf.strikes.acting === null ? "acting" : "opposing";
-      if (chooser !== side || cf.strikes[side] !== null) return out;
+      if (nextStriker(cf) !== side) return out;
       // "Strikes that are not hand strikes cannot be used this round"
       // (Immortal Grapple) — a granted strike is not a hand strike.
       if (cf.handStrikesOnly) return out;
@@ -22084,13 +22064,11 @@ function addLocationAbilities(spec: CardSpec, handler: CardHandler): void {
           : cf && cf.opposing === owner.minion
             ? ("opposing" as const)
             : null;
-      const chooser = cf && cf.strikes.acting === null ? "acting" : "opposing";
       if (
         cf &&
         side &&
         bearer &&
-        chooser === side &&
-        cf.strikes[side] === null &&
+        nextStriker(cf) === side &&
         (strikeGrant.clan === undefined || bearer.clan === strikeGrant.clan) &&
         // A price the bearer cannot pay is not an option (Agnieszka).
         bearer.blood >= (strikeGrant.bloodCost ?? 0) &&

@@ -4104,6 +4104,11 @@ export interface Strike {
    *  Fortitude [for]" — carried onto the PendingDamage this strike
    *  inflicts. docs/discipline-filtered-design.md §3 */
   noPreventBy?: string[];
+  /** "The opposing vampire's strikes with weapons inflict no damage this
+   *  round" (Blood Fury, Blood Rage, Soul Burn) — sets
+   *  `CombatFrame.weaponDamageNullified` as this strike resolves.
+   *  docs/discipline-filtered-design.md §4 */
+  nullifiesWeapons?: boolean;
   /**
    * The weapon card this strike came from, when it came from one.
    *
@@ -4234,6 +4239,11 @@ export interface CombatFrame {
    *  retainer, environmental damage, a card) — Sociopath pays only for
    *  its own vampire's (owner ruling 2026-10-23). docs/archetypes-design.md §7 */
   leftReady?: { minion: MinionId; by: MinionId | null }[];
+  /** What each combatant was when combat began, so "the opposing vampire"
+   *  can still be asked of one burned since (Taste of Vitae, playable
+   *  against a burned vampire [LSJ 20031201-2] but never an ally
+   *  [PIB 20121028]). Optional: older saves and fixtures lack it. */
+  kinds?: { acting: MinionState["kind"]; opposing: MinionState["kind"] };
   round: number;
   step: CombatStep;
   range: Range;
@@ -4718,7 +4728,7 @@ export interface CombatFrame {
   };
   /** "The opposing vampire's strikes with weapons inflict no damage this
    *  round" (Blood Fury, Blood Rage, Soul Burn) — keyed by the STRIKING
-   *  side, reset each round beside `handStrikesAggravated`. Only true
+   *  side, set as the card's strike resolves, reset each round beside `handStrikesAggravated`. Only true
    *  weapon strikes (`isWeaponStrike`) are affected; a strike granted by a
    *  card that is no weapon (Heroic Might) is not one.
    *  docs/discipline-filtered-design.md §4 */
@@ -6401,6 +6411,33 @@ export function maneuverBarred(cf: CombatFrame, side: "acting" | "opposing"): bo
   const r = cf.restrict[side];
   if (r.maneuver) return true;
   return cf.range === "close" ? !!r.noManeuverToLong : !!r.noManeuverToClose;
+}
+
+/** Does `side` strike this sub-round? Both minions in the normal pair; in
+ *  an additional sub-round, only those with additional strikes (p. 32). */
+export function strikeParticipant(cf: CombatFrame, side: "acting" | "opposing"): boolean {
+  return cf.strikeRound === "normal" || cf.additionalStrikes[side] > 0;
+}
+
+/**
+ * The next side to choose a strike this sub-round, or null when every
+ * participant has chosen. The one question the engine and every in-play
+ * strike source (a weapon, an ally's own strike, a granted one) ask.
+ *
+ * NOT "`strikes.acting === null` means the acting side": in an additional
+ * sub-round a non-participant's strike stays null throughout, which hid the
+ * weapon of the one side that was striking. The acting minion chooses first
+ * (p. 30) unless a card has swapped the order this round (Rapid Thought
+ * superior, docs/round-sequencing-design.md §2).
+ */
+export function nextStriker(cf: CombatFrame): "acting" | "opposing" | null {
+  const order: ("acting" | "opposing")[] = cf.opposingChoosesFirst
+    ? ["opposing", "acting"]
+    : ["acting", "opposing"];
+  for (const side of order) {
+    if (strikeParticipant(cf, side) && cf.strikes[side] === null) return side;
+  }
+  return null;
 }
 
 /** Has an effect already SET this round's range? The one question every

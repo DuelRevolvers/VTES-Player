@@ -126,7 +126,9 @@ press credit.
   `"toContinue"`, `"toEnd"`) or `true`.
 - **Terror Frenzy fixed:** it prints "cannot maneuver to close range, press
   to continue combat", and was built as full bars. It now uses
-  `maneuver: "toClose", press: "toContinue"`.
+  `maneuver: "toClose", press: "toContinue"`. Its superior names "the opposing
+  vampire", so since 0.13.73 it is `onlyVsVampire` too, as are Disarm and Taste
+  of Vitae. The gate reads a burned foe's kind off `CombatFrame.kinds`.
 - **Drawing Out the Beast:** `onlyVsVampire`; `opposingStrength` from a
   frenzy card goes through `addFrenzyStrengthTo`, and round damage from a
   frenzy card carries `fromFrenzy`, so Tranquility Shield takes back the

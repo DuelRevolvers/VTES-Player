@@ -419,6 +419,22 @@ describe("rejoining", () => {
     expect(t.session.roster.map((r) => r.seat).sort()).toEqual(["Bob", "Bob 2"]);
   });
 
+  it("writes a numbered player under their seat, never the other player's name", async () => {
+    const t = await table(["Bob", "Bob"]);
+    const second = t.guests[1]!;
+    expect(t.session.roster.map((r) => r.name).sort()).toEqual(["Bob", "Bob 2"]);
+    second.wire.cut();
+    second.wire.hostNotices();
+    await settle();
+    expect(t.session.dropViews().map((d) => d.name)).toEqual(["Bob 2"]);
+    expect(notes(t.host).some((n) => n.startsWith("Bob 2 lost connection"))).toBe(true);
+
+    await expect(rejoinerFor(t, second).start()).resolves.toBe(true);
+    expect(notes(t.host)).toContain("Bob 2 is back.");
+    // Nothing about this was ever said of Bob.
+    expect(notes(t.host).filter((n) => /^Bob (lost|is back)/.test(n))).toEqual([]);
+  });
+
   it("will not make a player a spectator when the host still holds their old connection", async () => {
     const t = await table(["Bob", "Carol"]);
     const bob = t.guests[0]!;

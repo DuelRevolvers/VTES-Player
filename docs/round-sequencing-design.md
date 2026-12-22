@@ -39,6 +39,15 @@ swap makes the *other* side first — it can never be played twice. All three
 conditions are asserted, including the negative: after the swap, Alice is asked
 for her strike and the card is **not** on her list.
 
+**One reader (0.13.73).** `nextStriker` is now exported from `state.ts`, and
+every in-play strike source asks it. Seven copies had drifted: none knew about
+the swap, and five also read "`strikes.acting === null`" as "the acting side
+chooses", which hid the .44 Magnum, Weighted Walking Stick, an ally's own
+strike, Heroic Might and Treasured Samadji from a blocker striking alone in an
+additional sub-round. With the strike committed to a weapon, the swap left no
+legal option at all. `tests/cards/whose-strike.test.ts` holds one card for
+each copy. Weighted Walking Stick also ignored Immortal Grapple.
+
 ## §3 — A dodge that has no effect
 
 > "This vampire's strikes may not be dodged this round."
@@ -50,6 +59,9 @@ gate on the dodge option — it is a third source folded into the one read in
 `PermanentStatics.strikesUndodgeable` (a static on the striker). That read
 already carried a comment explaining why the three belong together: a flag every
 Strike-building site has to remember is one a new site forgets.
+
+Since 0.13.73 the read is `strikeDodged`, shared with the after-combat riders
+(`queueStrikeRiders`), which used to ask only the first of the three.
 
 The card's two modes differ **only in their window** — before strikes are
 chosen, or after — so the effect carries `window` as data rather than the

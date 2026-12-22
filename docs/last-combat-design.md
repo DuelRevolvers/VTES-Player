@@ -46,7 +46,9 @@ apart in exactly the cases that matter:
 
 - a vampire who cannot mend everything goes to **torpor** and burns only
   what they had;
-- an **ally** burns life, not blood, and this card says *vampire*;
+- an **ally** burns life, not blood, and this card says *vampire*: it "cannot
+  be played against an ally" [PIB 20121028] (`onlyVsVampire`, 0.13.73), though
+  it can against a vampire who was burned [LSJ 20031201-2];
 - damage prevented is damage that costs no blood at all — but prevention
   already removes it from the queue, so that case is covered.
 

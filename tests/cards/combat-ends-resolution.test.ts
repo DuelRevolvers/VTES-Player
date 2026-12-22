@@ -516,6 +516,23 @@ describe("a dodge cancels only the riders on the dodging minion (p. 33)", () => 
     }
   });
 
+  it("a dodge that does not work this round (Sanguinary Wind) drops neither rider", () => {
+    // The riders used to ask only the strike's own flag, not the striker's.
+    const state = game([["hb", BOTH]], [["fm2", "Form of Mist"]]);
+    const engine = engineFor(state);
+    blockedHunt(engine);
+    handPlay(engine, "Alice", BOTH, "hb", "superior", "V1");
+    use(engine, "Alice", tool(BOTH, "hb", "strike:kind:ends"));
+    use(engine, "Alice", tool(BOTH, "hb", "asifunblocked"));
+    use(engine, "Alice", tool(BOTH, "hb", "done"));
+    const cf = combat(state)!;
+    cf.strikesUndodgeableRound = { acting: true, opposing: false };
+    walk(engine, at("Bob", "combat.chooseStrike"));
+    dodge(engine, state);
+    walk(engine, done(state), []);
+    expect(cf.afterCombatEnds.map((r) => r.kind)).toEqual(["burnWindow", "continueAction"]);
+  });
+
   it("Oubliette dodged burns nothing, beside Torrent dodged, which continues", () => {
     const oub = game([["ob", OUB]], [["fm2", "Form of Mist"]]);
     const e1 = engineFor(oub);

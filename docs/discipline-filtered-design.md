@@ -102,7 +102,19 @@ strike still *happens*; it just inflicts nothing, so a weapon's non-damage
 riders are untouched.
 
 The flag is set on the side **opposite** the player: the card says "the
-OPPOSING vampire's" strikes.
+OPPOSING vampire's" strikes. **Vampire's** (0.13.73): an ally's weapon still
+does its damage.
+
+**It lands as the card's own strike RESOLVES** (0.13.73), not as the card is
+played: `Strike.nullifiesWeapons` carries it, and `applyWeaponNullification`
+sets the flag just before either blow of that resolution. Setting it at play
+broke three rulings printed on these cards:
+
+- a **dodged** strike leaves their weapons alone [LSJ 20040928], which matters
+  when the dodger shoots with an additional strike;
+- a weapon with **first strike** has already done its damage, unless the card's
+  strike has first strike too [LSJ 20040928];
+- **Rötschreck** can still answer a declared Ivory Bow [ANK 20170519].
 
 ## 5. Cards
 

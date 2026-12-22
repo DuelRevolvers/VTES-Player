@@ -2890,6 +2890,8 @@ export type UsabilityRule =
   | "onlyFirstRound"
   /** "…OPPOSING VAMPIRE gets +1 strength" (Drawing Out the Beast) — not
    *  usable when the opposing minion is an ally (owner ruling 2026-11-29).
+   *  Also Terror Frenzy superior, Disarm, Pulled Fangs and Taste of Vitae
+   *  ("cannot be played against an ally" [PIB 20121028]).
    *  docs/commons-design.md §2 */
   | "onlyVsVampire"
   /** "Only usable at the end of a round during which this vampire

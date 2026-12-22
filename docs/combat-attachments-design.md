@@ -79,6 +79,9 @@ prevention**, which is precisely what "successfully inflicted" means. So
 `damageTakenThisRound[other] > damageTakenThisRound[mine]`, read from the
 player's side. No new bookkeeping.
 
+"Put this card on the opposing **vampire**": never offered against an ally
+(`onlyVsVampire`, 0.13.73; Pulled Fangs already was not).
+
 The second sentence is not decoration. **End of Round runs even when
 combat has already ended and even when a combatant has just left the
 ready region** (p. 32, and `docs/impulse-design.md` §10 row 13) — which

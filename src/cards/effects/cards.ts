@@ -7,7 +7,7 @@
  */
 
 import type { ActionFrame, CardHandler, CardInstanceId, CardPlayFrame, ChoiceFrame, ConditionalStatic, MinionId, EngineOps, GameState, HandlerRegistry, LegalOption, MinionState, PermanentInPlay, PermanentStatics, PlayContext, PlayCostCardType, SeatId, VampireTitle } from "../../engine/index.ts";
-import { sequencingOrder, barsFrenzyCards, cannotDiablerize, blockEligibleSeats, blockWouldSucceed, bleedGateBlood, bleedBarred, canReact, reactionsBarred, mayAttemptBlock, canAct, isMinionCardPlay, isGehennaTags, playCostFor, canGainBlood, capacityOf, CITY_TITLES, disciplinesOf, handSizeOf, minionHasTag, currentBleed, currentIntercept, currentStealth, findMinion, getMinion, getSeat, hasVoice, isReady, maneuverBarred, noTimingWindow, playOptionId, predatorOf, preyOf, referendumOpenToPlay, untargetableBy, vampireMayVote, vampireVotes, equipmentMovable, ALL_DISCIPLINES, ALL_CLANS } from "../../engine/index.ts";
+import { sequencingOrder, barsFrenzyCards, cannotDiablerize, blockEligibleSeats, blockWouldSucceed, bleedGateBlood, bleedBarred, canReact, reactionsBarred, mayAttemptBlock, canAct, isMinionCardPlay, isGehennaTags, playCostFor, canGainBlood, capacityOf, CITY_TITLES, disciplinesOf, nextStriker, handSizeOf, minionHasTag, currentBleed, currentIntercept, currentStealth, findMinion, getMinion, getSeat, hasVoice, isReady, maneuverBarred, noTimingWindow, playOptionId, predatorOf, preyOf, referendumOpenToPlay, untargetableBy, vampireMayVote, vampireVotes, equipmentMovable, ALL_DISCIPLINES, ALL_CLANS } from "../../engine/index.ts";
 import {
   allocToParams,
   applyReferendumRiders,
@@ -731,8 +731,10 @@ export const cardSpecs: CardSpec[] = [
         level: "basic",
         discipline: null,
         // "Not usable by a vampire being burned or going to torpor" —
-        // the rule Disarm already needed (§2).
-        usable: ["byStillReadyCombatant"],
+        // the rule Disarm already needed (§2). "Cannot be played against
+        // an ally" [PIB 20121028], though a burned vampire is still
+        // answered [LSJ 20031201-2].
+        usable: ["byStillReadyCombatant", "onlyVsVampire"],
         effects: [{ kind: "gainOpposingBloodLost" }],
       },
     ],
@@ -7297,7 +7299,9 @@ export const cardSpecs: CardSpec[] = [
         // opposing-cost modifier; the play-cost gate supplies it.
         level: "superior",
         discipline: "ani",
-        usable: ["oncePerCombatAtSuperior"],
+        // "…the opposing VAMPIRE": not against an ally, as its mirror
+        // Drawing Out the Beast is not (owner ruling 2026-11-29).
+        usable: ["oncePerCombatAtSuperior", "onlyVsVampire"],
         effects: [
           {
             kind: "combatCostModOnOpponent",
@@ -19963,7 +19967,12 @@ export const cardSpecs: CardSpec[] = [
       {
         level: "basic",
         discipline: "pot",
-        usable: ["onlyAtCloseRange", "onlyIfInflictedMoreThisRound", "byStillReadyCombatant"],
+        usable: [
+          "onlyAtCloseRange",
+          "onlyIfInflictedMoreThisRound",
+          "byStillReadyCombatant",
+          "onlyVsVampire",
+        ],
         effects: [
           {
             kind: "attachInCombat",
@@ -19977,7 +19986,12 @@ export const cardSpecs: CardSpec[] = [
       {
         level: "superior",
         discipline: "pot",
-        usable: ["onlyAtCloseRange", "onlyIfInflictedMoreThisRound", "byStillReadyCombatant"],
+        usable: [
+          "onlyAtCloseRange",
+          "onlyIfInflictedMoreThisRound",
+          "byStillReadyCombatant",
+          "onlyVsVampire",
+        ],
         effects: [
           {
             kind: "attachInCombat",
@@ -27735,8 +27749,7 @@ const magnum44: CardHandler = {
       ];
     }
     if (ctx.window === "combat.chooseStrike") {
-      const chooser = cf.strikes.acting === null ? "acting" : "opposing";
-      if (chooser !== side || cf.strikes[side] !== null) return [];
+      if (nextStriker(cf) !== side) return [];
       const committed = cf.committedStrike[side];
       if (committed !== null && committed !== entry.card.id) return [];
       // "Strikes that are not hand strikes cannot be used this round"
@@ -32953,10 +32966,12 @@ const weightedWalkingStick: CardHandler = (() => {
       if (!side) return [];
       // "The opposing minion cannot use equipment" (Terror Frenzy).
       if (cf.restrict[side].equipment) return [];
-      const chooser = cf.strikes.acting === null ? "acting" : "opposing";
-      if (chooser !== side || cf.strikes[side] !== null) return [];
+      if (nextStriker(cf) !== side) return [];
       const committed = cf.committedStrike[side];
       if (committed !== null && committed !== entry.card.id) return [];
+      // "Strikes that are not hand strikes cannot be used this round"
+      // (Immortal Grapple): this one is a melee weapon's.
+      if (cf.handStrikesOnly) return [];
       return [
         {
           id: `ability:Weighted Walking Stick:${entry.card.id}:strike`,

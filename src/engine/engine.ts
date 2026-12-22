@@ -171,6 +171,7 @@ import {
   getSeat,
   isReady,
   maneuverBarred,
+  nextStriker,
   pressBarred,
   rangeAlreadySet,
   mustHunt,
@@ -5690,6 +5691,25 @@ export class VtesEngine implements EngineOps {
   }
 
   /**
+   * Does the other side's dodge cancel this strike's effects on the dodging
+   * minion (p. 33)? THE ONE question, for damage, riders and weapon
+   * nullification alike. Not when the strike "cannot be dodged" (Dust Up,
+   * docs/last-combat-design.md §1), when the STRIKER's cannot (Aggressive
+   * Corpse, docs/library-audit.md §2), or when theirs cannot THIS ROUND
+   * (Sanguinary Wind, docs/round-sequencing-design.md §3). The last two are
+   * read here rather than stamped on the Strike: hand, weapon and granted
+   * strikes are built at five sites, and a flag every site must remember is
+   * one a sixth will forget.
+   */
+  private strikeDodged(cf: CombatFrame, from: "acting" | "opposing", strike: Strike): boolean {
+    const answer = from === "acting" ? cf.strikes.opposing : cf.strikes.acting;
+    if (!answer?.dodge || strike.undodgeable) return false;
+    if (cf.strikesUndodgeableRound?.[from]) return false;
+    const striker = findMinion(this.state, from === "acting" ? cf.acting : cf.opposing);
+    return !striker?.attached.some((p) => p.statics.strikesUndodgeable);
+  }
+
+  /**
    * The after-combat riders a strike queues as it RESOLVES
    * (`Strike.ridersOnResolve`, hand play §14.13, §14.17.2). Asked at the two
    * places a strike resolves, so a strike that never does (the other side's
@@ -5706,8 +5726,7 @@ export class VtesEngine implements EngineOps {
     const riders = strike.ridersOnResolve;
     if (!riders?.length) return;
     if (!findMinion(this.state, side === "acting" ? cf.acting : cf.opposing)) return;
-    const other = side === "acting" ? cf.strikes.opposing : cf.strikes.acting;
-    const dodged = !!other?.dodge && !strike.undodgeable;
+    const dodged = this.strikeDodged(cf, side, strike);
     for (const r of riders) {
       if (dodged && ON_OPPOSING_MINION.has(r.kind)) continue;
       if (
@@ -6375,6 +6394,10 @@ export class VtesEngine implements EngineOps {
       opposingSeat,
       fromBlock,
       ...(rushBy !== null ? { rushBy } : {}),
+      kinds: {
+        acting: getMinion(this.state, acting).kind,
+        opposing: getMinion(this.state, opposing).kind,
+      },
       round: 1,
       step: "beforeRange",
       range: "close",
@@ -6466,29 +6489,8 @@ export class VtesEngine implements EngineOps {
     }
   }
 
-  /** Does `side` strike this sub-round? Both minions in the normal pair;
-   *  in an additional sub-round, only those with additional strikes. */
-  private strikeParticipant(cf: CombatFrame, side: "acting" | "opposing"): boolean {
-    return cf.strikeRound === "normal" || cf.additionalStrikes[side] > 0;
-  }
-
-  /** The next side to choose a strike this sub-round (acting first), or
-   *  null when every participant has chosen. */
-  private nextStriker(cf: CombatFrame): "acting" | "opposing" | null {
-    // The acting minion chooses first (p. 30) unless a card has swapped the
-    // order for this round (Rapid Thought superior).
-    // docs/round-sequencing-design.md §2
-    const order: ("acting" | "opposing")[] = cf.opposingChoosesFirst
-      ? ["opposing", "acting"]
-      : ["acting", "opposing"];
-    for (const side of order) {
-      if (this.strikeParticipant(cf, side) && cf.strikes[side] === null) return side;
-    }
-    return null;
-  }
-
   private allStrikersChosen(cf: CombatFrame): boolean {
-    return this.nextStriker(cf) === null;
+    return nextStriker(cf) === null;
   }
 
   /**
@@ -6811,13 +6813,7 @@ export class VtesEngine implements EngineOps {
       }
       // A dodge "cancels the effects of the opposing strike on this
       // minion" (p. 33) — damage and these non-damage strike effects
-      // alike, UNLESS the strike says otherwise (Dust Up: "this strike
-      // cannot be dodged", docs/last-combat-design.md §1) or the STRIKER
-      // does ("strikes made by this ally cannot be dodged", Aggressive
-      // Corpse). The second is read off the striker here rather than
-      // stamped onto each Strike: hand, weapon and granted strikes are
-      // built at five sites, and a flag every site must remember is one a
-      // sixth will forget (docs/library-audit.md §2).
+      // alike, unless it cannot be dodged (`strikeDodged`).
       // "Destroy this weapon as a strike" when the weapon is the STRIKER's
       // own (Meat Hook: either combatant with Potence may). A dodge cancels
       // only "effects that are directed at the dodging minion" (p. 33), so
@@ -6832,14 +6828,7 @@ export class VtesEngine implements EngineOps {
           if (!strike.handBonus && strike.damage === null) return;
         }
       }
-      const strikerUndodgeable =
-        findMinion(this.state, source)?.attached.some((p) => p.statics.strikesUndodgeable) ||
-        // "This vampire's strikes may not be dodged THIS ROUND" (Sanguinary
-        // Wind) — the third source, folded in here with the other two rather
-        // than stamped on the Strike, for the reason the comment above gives.
-        // docs/round-sequencing-design.md §3
-        (cf.strikesUndodgeableRound?.[from] ?? false);
-      if (victimStrike?.dodge && !strike.undodgeable && !strikerUndodgeable) return;
+      if (this.strikeDodged(cf, from, strike)) return;
       // "Once each combat, if this weapon is used to strike at close range
       // and the opponent doesn't dodge the strike, the bearer gets an
       // optional press this round, only usable to continue combat" (Meat
@@ -7034,6 +7023,10 @@ export class VtesEngine implements EngineOps {
     if (so?.burnStrikerAtCombatEnd && resolves("opposing")) (cf.burnAtCombatEnd ??= []).push(cf.opposing);
     if (sa && resolves("acting")) this.queueStrikeRiders(cf, "acting", sa);
     if (so && resolves("opposing")) this.queueStrikeRiders(cf, "opposing", so);
+    // Before either blow, because two strikes that resolve together are
+    // simultaneous; a first strike that already landed is not undone.
+    if (sa && resolves("acting")) this.applyWeaponNullification(cf, "acting", sa);
+    if (so && resolves("opposing")) this.applyWeaponNullification(cf, "opposing", so);
     if (resolves("opposing")) inflict("opposing", so);
     if (resolves("acting")) inflict("acting", sa);
     // AMMO EFFECTS THAT ARE NOT DAMAGE, applied once per gun strike that
@@ -10622,12 +10615,33 @@ export class VtesEngine implements EngineOps {
   }
 
   /** "The opposing vampire's strikes with weapons inflict no damage this
-   *  round" (Blood Fury, Blood Rage, Soul Burn) — set on the side
-   *  OPPOSITE the player, since it is their strikes the card blunts.
-   *  docs/discipline-filtered-design.md §4 */
+   *  round" (Blood Fury, Blood Rage, Soul Burn) — a rider on the strike the
+   *  card has just chosen, applied only as that strike RESOLVES
+   *  (`applyWeaponNullification`). docs/discipline-filtered-design.md §4 */
   nullifyOpposingWeaponDamage(play: CardPlayFrame): void {
     const cf = this.requireCombat();
-    const other = this.sideOf(cf, play.minion) === "acting" ? "opposing" : "acting";
+    const strike = cf.strikes[this.sideOf(cf, play.minion)];
+    if (!strike) throw new Error(`${play.card.name}: no strike to carry the weapon clause`);
+    strike.nullifiesWeapons = true;
+  }
+
+  /**
+   * That rider, as the strike resolves [ANK 20170519]: not if it is dodged
+   * [LSJ 20040928], and too late for a weapon that struck first
+   * [LSJ 20040928]. The side OPPOSITE the striker is marked, and only a
+   * VAMPIRE, as the card says: an ally's weapon still does its damage.
+   */
+  private applyWeaponNullification(
+    cf: CombatFrame,
+    from: "acting" | "opposing",
+    strike: Strike,
+  ): void {
+    if (!strike.nullifiesWeapons) return;
+    if (cf.range === "long" && !strike.ranged) return;
+    const other = from === "acting" ? "opposing" : "acting";
+    if (!findMinion(this.state, cf[from])) return;
+    if (findMinion(this.state, cf[other])?.kind !== "vampire") return;
+    if (this.strikeDodged(cf, from, strike)) return;
     cf.weaponDamageNullified[other] = true;
   }
 
@@ -14112,7 +14126,7 @@ export class VtesEngine implements EngineOps {
       case "chooseStrike": {
         // Acting minion chooses first, then the opponent (p. 30); in an
         // additional sub-round, only minions with additional strikes.
-        const side = this.nextStriker(cf) ?? "acting";
+        const side = nextStriker(cf) ?? "acting";
         const seat = side === "acting" ? cf.actingSeat : cf.opposingSeat;
         const options: LegalOption[] = [];
         // "1 additional strike: DODGE" (Wind Dance superior) — the extra
@@ -14718,7 +14732,7 @@ export class VtesEngine implements EngineOps {
       }
       case "chooseStrike": {
         if (top.kind !== "combat") throw new Error("strike outside combat");
-        const side = this.nextStriker(top);
+        const side = nextStriker(top);
         if (!side) throw new Error("no striker awaiting a strike");
         // A granted strike is SPENT when taken, whichever kind it is.
         const granted = top.grantedStrikes?.[side];

@@ -249,6 +249,38 @@ describe("Taste of Vitae (101945)", () => {
   });
 });
 
+describe("Taste of Vitae (101945) — who it answers", () => {
+  /** Is it offered to Alice, whose V1 beats M at close range? */
+  function offered(m: Partial<MinionState>, strength = 1): { offered: boolean; gone: boolean } {
+    const { state, engine } = intoCombat([["Alice", "Taste of Vitae"]], {}, (s) => {
+      Object.assign(find(s, "V1"), { strength });
+      Object.assign(find(s, "M"), { strength: 0, ...m });
+    });
+    const hit = walkTo(engine, "play:Taste of Vitae");
+    return {
+      offered: hit,
+      gone: !state.seats.some((s) => s.minions.some((x) => x.id === "M")),
+    };
+  }
+
+  it("cannot be played against an ally [PIB 20121028], standing or burned", () => {
+    expect(offered({ kind: "ally", blood: 3, capacity: 3 })).toEqual({ offered: false, gone: false });
+    expect(offered({ kind: "ally", blood: 1, capacity: 1 }, 3)).toEqual({ offered: false, gone: true });
+    // The control: the same combat against a vampire.
+    expect(offered({ blood: 3 })).toEqual({ offered: true, gone: false });
+  });
+
+  it("can be played on a vampire BURNED this round [LSJ 20031201-2]", () => {
+    const { state, engine } = intoCombat([["Alice", "Taste of Vitae"]], {}, (s) => {
+      Object.assign(find(s, "V1"), { strength: 3 });
+      Object.assign(find(s, "M"), { strength: 0, blood: 1 });
+    });
+    combat(state)!.allDamageAggravated = true;
+    expect(walkTo(engine, "play:Taste of Vitae")).toBe(true);
+    expect(state.seats.some((s) => s.minions.some((x) => x.id === "M"))).toBe(false);
+  });
+});
+
 describe("Hunger of Marduk (102227)", () => {
   it("grants a ranged steal-blood strike for the round", () => {
     const { state, engine } = intoCombat([["Alice", "Hunger of Marduk"]], {

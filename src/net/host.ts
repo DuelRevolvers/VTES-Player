@@ -1225,7 +1225,7 @@ export class HostSession {
     // BACK BEFORE THE TABLE GAVE UP ON THEM: the clock or vote ends, and
     // the seat, which no bot took, is theirs as it was.
     if (this.endDrop(msg.seat)) {
-      this.transport.note(`${msg.name ?? msg.seat} is back.`);
+      this.transport.note(`${msg.seat} is back.`);
     }
     // TAKE THE SEAT BACK OFF THE BOT. A seat whose player left is handed
     // to a `HeuristicAgent` (`takeOver`), and that agent goes on
@@ -1235,12 +1235,15 @@ export class HostSession {
     if (this.transport.botNames()[msg.seat] !== undefined) {
       this.transport.setAgent(msg.seat, null);
       this.transport.setBotName(msg.seat, "");
-      this.transport.note(`${msg.name ?? msg.seat} is back — ${msg.seat} is theirs again.`);
+      this.transport.note(`${msg.seat} is back — ${msg.seat} is theirs again.`);
     }
     this.peers.set(msg.seat, {
       seat: msg.seat,
       channel,
-      name: msg.name ?? msg.seat,
+      // The SEAT, never `msg.name`: the seat is the name the lobby gave out,
+      // numbered when two players share one ("Aaron 2"). Their profile name
+      // would put the other player's name on this one's log lines and chat.
+      name: msg.seat,
       chatColor: msg.chatColor && !colorProblem(msg.chatColor) ? msg.chatColor : null,
       off,
     });

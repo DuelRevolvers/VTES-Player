@@ -50,7 +50,8 @@ export interface HelloMsg {
   /** The seat this peer is claiming, as assigned by the lobby. Ignored
    *  when `spectate` is set — a spectator claims none. */
   seat: SeatId;
-  /** Display name, for the lobby. Not a game concept. */
+  /** The sender's profile name. The host does NOT show it: a player is
+   *  written under their seat, which the lobby may have numbered. */
   name?: string;
   /** The colour their name is written in, `#rrggbb`. Re-sent here as well
    *  as on `join` because a RECONNECT arrives straight at the session. */

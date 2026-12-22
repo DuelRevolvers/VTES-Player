@@ -339,9 +339,11 @@ describe("Unleashing the Bestial Soul (102263)", () => {
 
 describe("Terror Frenzy (101966) superior — the frenzy doc's deferral", () => {
   /** Alice's V1 bleeds; Bob's M blocks; combat, stopping before range. */
-  function combat(): { state: GameState; engine: VtesEngine } {
+  function combat(v1: Partial<MinionState> = {}): { state: GameState; engine: VtesEngine } {
     const state = threeSeatGame();
-    Object.assign(find(state, "V1"), { disciplines: { pot: "superior" }, blood: 4, strength: 1 });
+    Object.assign(find(state, "V1"), {
+      disciplines: { pot: "superior" }, blood: 4, strength: 1, ...v1,
+    });
     Object.assign(find(state, "M"), { disciplines: { ani: "superior" }, blood: 4 });
     state.seats[1]!.hand.push(
       { id: "tf1", name: "Terror Frenzy" },
@@ -357,6 +359,21 @@ describe("Terror Frenzy (101966) superior — the frenzy doc's deferral", () => 
     ]);
     return { state, engine };
   }
+
+  it("is not offered at superior against an ALLY; the basic, on a \"minion\", still is", () => {
+    const at = (kind: "vampire" | "ally"): string[] => {
+      const { engine } = combat({ kind });
+      runTrace(engine, [["Alice", "pass"]]);
+      const dp = engine.decision()!;
+      expect(dp.seat).toBe("Bob");
+      return dp.options
+        .filter((o) => o.id.startsWith("play:Terror Frenzy") && o.id.endsWith(":tf1"))
+        .map((o) => o.id.split(":")[2]!)
+        .sort();
+    };
+    expect(at("vampire")).toEqual(["basic", "superior"]);
+    expect(at("ally")).toEqual(["basic"]);
+  });
 
   it("makes the opposing vampire's combat cards cost 1 more", () => {
     const { state, engine } = combat();

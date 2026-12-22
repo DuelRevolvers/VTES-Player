@@ -184,6 +184,139 @@ describe("Soul Burn (101829) — the same filter on a ranged fixed strike", () =
   });
 });
 
+/**
+ * The weapon clause, against its rulings: it lands as the strike RESOLVES
+ * (not as the card is played), and only on a VAMPIRE.
+ * docs/discipline-filtered-design.md §4
+ */
+describe("\"the opposing vampire's strikes with weapons inflict no damage this round\"", () => {
+  type Prefs = Partial<Record<string, string[]>>;
+
+  /** Walk the combat out. Each seat takes its listed options in order, each
+   *  once, as they are offered; otherwise a hand strike, a pass, or the first
+   *  option. Returns every option id each seat was offered. */
+  function walk(engine: VtesEngine, state: GameState, prefs: Prefs): Record<string, string[]> {
+    const left: Prefs = Object.fromEntries(Object.entries(prefs).map(([k, v]) => [k, [...v!]]));
+    const seen: Record<string, string[]> = {};
+    const live = (): boolean => state.frames.some((f) => f.kind === "combat");
+    for (let i = 0; i < 80 && live(); i++) {
+      const dp = engine.decision();
+      if (!dp) break;
+      (seen[dp.seat] ??= []).push(...dp.options.map((o) => o.id));
+      const next = left[dp.seat]?.[0];
+      const want = next ? dp.options.find((o) => o.id.startsWith(next)) : undefined;
+      if (want) left[dp.seat]!.shift();
+      const pick =
+        want ??
+        dp.options.find((o) => o.id === "strike:hand") ??
+        dp.options.find((o) => o.id === "pass") ??
+        dp.options[0]!;
+      runTrace(engine, [[dp.seat, pick.id]]);
+    }
+    expect(live()).toBe(false);
+    // Every listed option was really taken, so no case passes by default.
+    expect(Object.values(left).flat()).toEqual([]);
+    return seen;
+  }
+
+  /** Total damage V1 was dealt. */
+  function hurt(state: GameState): number {
+    return state.eventLog.reduce(
+      (n, e) => (e.type === "DamageInflicted" && e.minion === "V1" ? n + e.amount : n),
+      0,
+    );
+  }
+
+  function armed(card: string, weapon: string, tags: string[], bob: string[] = []): GameState {
+    const state = combatGame([card], bob);
+    Object.assign(find(state, "V1"), { capacity: 9, blood: 9 });
+    Object.assign(find(state, "M"), { capacity: 9, blood: 9 });
+    find(state, "M").attached.push(entry("w1", weapon, { tags }));
+    return state;
+  }
+
+  const gun = (card: string, bob: string[] = []): GameState =>
+    armed(card, ".44 Magnum", ["weapon", "gun"], bob);
+
+  function frame(state: GameState) {
+    const cf = state.frames.find((f) => f.kind === "combat");
+    if (cf?.kind !== "combat") throw new Error("no combat");
+    return cf;
+  }
+
+  const SHOOT = "ability:.44 Magnum:w1:strike";
+
+  for (const card of ["Blood Fury", "Blood Rage", "Soul Burn"]) {
+    it(`${card}: a VAMPIRE's gun does nothing, an ALLY's still does its 2R`, () => {
+      for (const kind of ["vampire", "ally"] as const) {
+        const state = gun(card);
+        find(state, "M").kind = kind;
+        const engine = new VtesEngine(state, testRegistry);
+        intoStrikes(engine);
+        walk(engine, state, { Alice: [`play:${card}:superior`], Bob: [SHOOT] });
+        expect(hurt(state), kind).toBe(kind === "ally" ? 2 : 0);
+      }
+    });
+  }
+
+  it("a DODGED strike leaves their weapons alone [LSJ 20040928]", () => {
+    // M's first strike differs; the gun is the additional strike each time.
+    const run = (first: string, undodgeable = false): number => {
+      const state = gun("Soul Burn", ["Side Strike", "Quickness"]);
+      find(state, "M").disciplines = { cel: "superior" };
+      const engine = new VtesEngine(state, testRegistry);
+      intoStrikes(engine);
+      if (undodgeable) {
+        const cf = frame(state);
+        cf.strikesUndodgeableRound = { acting: true, opposing: false };
+      }
+      walk(engine, state, {
+        Alice: ["play:Soul Burn:superior"],
+        Bob: ["play:Quickness:superior", first, SHOOT],
+      });
+      return hurt(state);
+    };
+    expect(run("play:Side Strike:basic")).toBe(2);
+    // The controls: undodged, and a dodge that does not work (Sanguinary Wind).
+    expect(run("strike:hand")).toBe(0);
+    expect(run("play:Side Strike:basic", true)).toBe(0);
+  });
+
+  it("a weapon with FIRST STRIKE has already landed, unless both have it [LSJ 20040928]", () => {
+    const run = (acting: boolean, opposing: boolean): number => {
+      const state = gun("Soul Burn");
+      const engine = new VtesEngine(state, testRegistry);
+      intoStrikes(engine);
+      frame(state).firstStrikeRound = { acting, opposing };
+      walk(engine, state, { Alice: ["play:Soul Burn:superior"], Bob: [SHOOT] });
+      return hurt(state);
+    };
+    expect(run(false, true)).toBe(2);
+    expect(run(true, true)).toBe(0);
+    expect(run(true, false)).toBe(0);
+    expect(run(false, false)).toBe(0);
+  });
+
+  it("Rötschreck can still answer the declared Ivory Bow [ANK 20170519]", () => {
+    const offered = (weapon: string, tags: string[]): boolean => {
+      const state = armed("Soul Burn", weapon, tags);
+      state.seats[2]!.hand.push({ id: "rs", name: "Rötschreck" });
+      const engine = new VtesEngine(state, testRegistry);
+      intoStrikes(engine);
+      const seen = walk(engine, state, {
+        Alice: ["play:Soul Burn:superior"],
+        Bob: [`ability:${weapon}:w1:strike`],
+      });
+      // Left unplayed, the bow's damage is nullified as ever.
+      expect(hurt(state)).toBe(0);
+      return (seen["Carol"] ?? []).some((id) => id.startsWith("play:Rötschreck:-:V1"));
+    };
+    expect(offered("Ivory Bow", ["weapon"])).toBe(true);
+    // The control: a normal-damage gun is nothing to flee from.
+    expect(offered(".44 Magnum", ["weapon", "gun"])).toBe(false);
+  });
+});
+
 describe("Soulgrinder (102340) — only the SUPERIOR carries the filter", () => {
   it("basic: Fortitude prevention is still offered", () => {
     const state = combatGame(["Soulgrinder"], ["Soak"]);
