@@ -64,10 +64,8 @@ const reasonOf = (err: unknown): string => (err instanceof Error ? err.message :
  * host seats a rejoin it cannot honour as one, and the table would then
  * show a game they believe they are in as a game they only watch.
  *
- * A SPECTATOR joins as a plain player under their profile name. The host
- * answers a join that says "spectate" before it looks at whether the game
- * has started, and never sends `started` for it; a plain join of a name
- * that holds no seat is handed the table face down all the same.
+ * A SPECTATOR joins under their profile name and says so, or the host could
+ * offer them the seat of a dropped player who has the same name.
  */
 export function joinAgain(
   channel: PeerChannel,
@@ -104,7 +102,7 @@ export function joinAgain(
         }
         resolve();
       },
-      false,
+      transport.spectating,
       identity.avatar,
       identity.chatColor,
     );

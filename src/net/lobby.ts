@@ -197,12 +197,19 @@ export class LobbyHost {
       channel.close();
       return;
     }
+    // BEFORE THE SPECTATOR'S PATH, which only puts them in the room: once
+    // the game has been dealt nothing calls `start()` again, so a watcher
+    // taken in that way waited for ever for a table.
+    if (this.started) {
+      this.onLateJoin(channel, name, msg, off);
+      return;
+    }
     // A SPECTATOR takes no seat, so none of the seat rules apply and there
     // is no limit on how many may watch. They are kept in the same guest
     // list with `seat: null`, which means they are handed to the game
     // session at start along with everyone else.
     if (msg.spectate) {
-      this.guests.push({
+      this.take({
         channel,
         name: name.trim() || "Spectator",
         seat: null,
@@ -210,10 +217,6 @@ export class LobbyHost {
         off,
       });
       this.broadcast();
-      return;
-    }
-    if (this.started) {
-      this.onLateJoin(channel, name, msg, off);
       return;
     }
     const open = this.table.seats.find((s) => s.kind === "open");
@@ -236,7 +239,7 @@ export class LobbyHost {
     // the profile makes on the way in, applied again here because this one
     // arrived over the wire from somebody else's client.
     open.avatar = msg.avatar && !avatarProblem(msg.avatar) ? msg.avatar : null;
-    this.guests.push({
+    this.take({
       channel,
       name: open.name,
       seat: open.name,
@@ -288,12 +291,12 @@ export class LobbyHost {
         : null;
     const guest: LobbyGuest = {
       channel,
-      name: seat ?? wanted ?? "Spectator",
+      name: seat ?? (wanted || "Spectator"),
       seat,
       chatColor: cleanColor(msg.chatColor),
       off,
     };
-    this.guests.push(guest);
+    this.take(guest);
     // The snapshot first — it carries `you`, which is how their client
     // learns whether it is sitting down or watching — then the handover.
     channel.send(this.lobbyFor(guest));
@@ -302,13 +305,35 @@ export class LobbyHost {
     // exactly as it does for everybody at `start()`.
     guest.off();
     session.accept(channel);
-    this.say(
-      seat
-        ? `${seat} has rejoined the table.`
-        : `${guest.name} is watching this game.`,
-      "table",
-      true,
-    );
+    // SAID WHEN THEY SIT DOWN, not when they knock. A rejoin that is not
+    // given its seat hangs up without a hello, and every such try used to
+    // tell the table that somebody was watching. Subscribed after the
+    // session, so by now it has answered the hello, or refused it and
+    // hung up.
+    const offHello = channel.onMessage((m) => {
+      if (m.type !== "hello") return;
+      offHello();
+      if (!channel.open) return;
+      this.say(
+        seat ? `${seat} has rejoined the table.` : `${guest.name} is watching this game.`,
+        "table",
+        true,
+      );
+    });
+  }
+
+  /**
+   * Keep a guest for as long as their connection lasts.
+   *
+   * A closed tab or a dead network says no `leave`, and a guest who went that
+   * way kept their seat: the table looked ready, and was dealt with a seat
+   * nobody could answer for. In the lobby there is nothing to wait for, so
+   * it is the same as leaving. Once the game is dealt it is the session that
+   * keeps the seat (§6.1), and coming back is a new arrival.
+   */
+  private take(guest: LobbyGuest): void {
+    this.guests.push(guest);
+    guest.channel.onClose?.(() => this.onLeave(guest.channel));
   }
 
   private uniqueName(name: string): string {
@@ -379,13 +404,19 @@ export class LobbyHost {
     const [guest] = this.guests.splice(i, 1);
     if (!guest) return;
     guest.off();
+    // The table is dealt: the seats are the session's, and nobody is looking
+    // at a lobby.
+    if (this.started) return;
     const seat = this.table.seats.find((s) => s.name === guest.seat);
-    if (seat && !this.started) {
+    if (seat) {
       // The seat opens again, empty. Keeping their deck would deal a game
-      // with a deck nobody at the table brought.
+      // with a deck nobody at the table brought; their picture and their
+      // answer about copying the deck are not the next player's either.
       seat.name = "Open seat";
       seat.kind = "open";
       seat.deck = null;
+      seat.avatar = null;
+      delete seat.share;
     }
     this.broadcast();
   }
@@ -495,11 +526,12 @@ export class LobbyHost {
       },
     );
 
-    for (const guest of this.guests) {
+    for (const guest of [...this.guests]) {
       guest.off(); // the lobby stops listening; the session takes over
-      if (!guest.channel.open) continue;
       guest.channel.send({ type: "started" });
-      session.accept(guest.channel);
+      // Named, so a player whose line dies before they say hello is waited
+      // for like any other.
+      session.accept(guest.channel, guest.seat);
     }
 
     this.session = session;
@@ -509,15 +541,15 @@ export class LobbyHost {
 
   close(reason = "the table closed"): void {
     this.session?.close(reason);
-    for (const guest of this.guests) {
+    // EMPTIED FIRST: closing a line runs `take`'s listener, which would pull
+    // the guest out from under this loop and open their seat again.
+    for (const guest of this.guests.splice(0)) {
       guest.off();
       if (guest.channel.open) {
         guest.channel.send({ type: "bye", reason });
         guest.channel.close();
       }
     }
-    this.guests.length = 0;
-
   }
 }
 
@@ -573,6 +605,17 @@ export class LobbyPeer {
   /** True when this client is watching rather than taking a seat. */
   get spectating(): boolean {
     return this.spectate;
+  }
+
+  /**
+   * The seat to play once the game starts, or null to WATCH.
+   *
+   * Null for somebody who came to play and got no seat, too: they arrived
+   * after the deal, and the host hands them the table face down
+   * (`LobbyHost.onLateJoin`).
+   */
+  get gameSeat(): string | null {
+    return this.spectate ? null : (this.lobby?.you ?? null);
   }
 
   /**

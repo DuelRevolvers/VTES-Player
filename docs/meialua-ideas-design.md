@@ -1982,9 +1982,7 @@ back is in `src/net/rejoin.ts`, and the tests are
   connection closed. If the host still holds it, the answer has no seat in
   it, and the attempt fails with "The host still has your old connection
   open. Wait a few seconds, then try again." It never turns a seated player
-  into a spectator. A spectator rejoins as a spectator (joined as a plain
-  player, because the host answers a late `spectate` join without ever
-  sending `started`; it is seated nowhere either way). A seat a bot took
+  into a spectator. A spectator rejoins as a spectator. A seat a bot took
   while the player was away comes back through the host's existing
   re-hello.
 - **Nothing hangs.** The whole attempt, dial included, has 15 seconds. A
@@ -2005,9 +2003,8 @@ back is in `src/net/rejoin.ts`, and the tests are
 - **`joinRoom`** destroys the PeerJS `Peer` it made when its connection
   closes and when the dial fails or is called off. Before, each dial left
   one behind.
-- **Leave** now tells the transport first (`hangUp`), so closing our own
-  channel is not read as a lost connection. The wire is the same as
-  before: a closed channel and no `leave` message.
+- **Leave** tells the transport first (`PeerTransport.close`), so closing
+  our own channel is not read as a lost connection.
 
 **Fixed with it.** Once the lobby was gone, the shell's `mySeat()` read a
 guest's profile name, not their seat. A guest the host had numbered
@@ -2015,16 +2012,42 @@ guest's profile name, not their seat. A guest the host had numbered
 their decision, and their auto-pass settings and saved result were read
 for the wrong seat. It now asks the transport.
 
-Things found while building it, left alone:
+**Three faults found while building it, fixed in 0.13.70**
+(`tests/net/leave-and-watch.test.ts`):
 
-- A guest's **Leave** at the table never sends `leave`, so the host runs
-  its drop clock and vote for a seat that left on purpose. §6.1 says Leave
-  hands the seat to a bot at once. Switching the shell to
-  `PeerTransport.close()` would send it.
-- A failed rejoin still makes the host post "X is watching this game." in
-  chat, and the host keeps one lobby entry for each failed attempt.
-- The host answers a late `spectate` join without ever sending `started`,
-  so a spectator who joins mid-game by the lobby path waits.
+- **Leave** at the table never sent `leave`, so the host ran its drop clock
+  and vote for a seat that left on purpose. It does now, and a bot takes
+  the seat at once, as §6.1 says. PeerJS drops a message sent in the same
+  breath as a close, so the adapter (`wrap` in `peerjs.ts`) asks the other
+  end to close after reading everything, and lets go by itself after 1 s.
+  Once the game is over, a player who goes starts no clock and gets no
+  bot; the log says they left.
+- **A late watcher** never heard `started`, because the host took the
+  `spectate` join before it looked at whether the game had begun. A late
+  player with no seat to take heard it, but the shell ignored it. Both are
+  now given the table face down (`LobbyPeer.gameSeat` is null for both).
+  A rejoining spectator says it is one, so it is never offered the seat of
+  a dropped player with the same name.
+- **A refused rejoin** posted "X is watching this game." and left a lobby
+  entry behind. The host now announces an arrival when its `hello` comes,
+  and forgets a guest whose connection closes after the deal.
+
+**A guest who goes without a word, fixed in 0.13.71** (same test file).
+Closing the tab in the LOBBY left the seat taken, so the host could deal a
+game with a seat nobody could answer for. Three causes:
+
+- **The host was never told, in a game either.** PeerJS waits for
+  `iceConnectionState` to reach "failed", but on the end that was dialled,
+  which is always the host, Chromium stops at "disconnected". So the §6.1
+  drop clock didn't start for a closed tab. `wrap` now watches
+  `connectionState` as well, which reaches "failed" about 16 s after the tab
+  closes (measured in two browser tabs, in the lobby and in a game).
+- **The lobby didn't listen.** A closed connection now counts as leaving
+  (`LobbyHost.take`): the seat opens again, with no deck, picture or
+  deck-sharing answer left on it. There is no drop clock in a lobby.
+- **A line that died around the deal**, before the guest's `hello`, was
+  never the session's. `HostSession.accept` is now told the seat it was
+  dealt to, and starts the ordinary drop clock.
 
 ### 6.3 Ping a card
 

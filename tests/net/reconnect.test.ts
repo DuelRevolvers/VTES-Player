@@ -316,14 +316,12 @@ describe("a connection that closes under a guest", () => {
     expect(t.guests[1]!.transport.lost).toBe(false);
   });
 
-  it("is NOT lost when the guest closes it, either way", async () => {
+  it("is NOT lost when the guest closes it", async () => {
     const t = await table(["Bob", "Carol"]);
-    const [bob, carol] = [t.guests[0]!, t.guests[1]!];
+    const bob = t.guests[0]!;
     bob.transport.close();
-    carol.transport.hangUp();
     await settle();
     expect(bob.transport.lost).toBe(false);
-    expect(carol.transport.lost).toBe(false);
     // Nothing is left to answer a click, and the click does not hang.
     await expect(bob.transport.choose("pass")).rejects.toThrow();
   });
@@ -848,7 +846,7 @@ describe("an attempt that goes wrong", () => {
     const bob = t.guests[0]!;
     bob.wire.cut();
     await settle();
-    bob.transport.hangUp();
+    bob.transport.close();
     const ch = loopback();
     expect(bob.transport.resume(ch.peer)).toBe(false);
     // Nor one that is not lost.

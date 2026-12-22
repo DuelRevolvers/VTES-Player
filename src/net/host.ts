@@ -425,9 +425,28 @@ export class HostSession {
    * Take a new connection. The channel is not bound to a seat until the
    * peer says which one it is claiming, because a reconnecting peer names
    * the seat it already had.
+   *
+   * `dealtTo` is the seat this connection was dealt, when the lobby knows
+   * it. If the line dies before its hello, the seat is waited for like any
+   * other dropped one: it has a person, and nobody else would ever answer
+   * for it. After the hello, `onHello` watches the line.
    */
-  accept(channel: HostChannel): void {
-    const off = channel.onMessage((msg) => this.handle(channel, msg, off));
+  accept(channel: HostChannel, dealtTo: SeatId | null = null): void {
+    let greeted = false;
+    const off = channel.onMessage((msg) => {
+      if (msg.type === "hello") greeted = true;
+      this.handle(channel, msg, off);
+    });
+    if (dealtTo === null) return;
+    channel.onClose?.(() => {
+      if (greeted || this.closed) return;
+      // They may have come back on another line, and even gone again, before
+      // this one was missed: then the seat is already looked after.
+      if (this.peers.has(dealtTo) || this.drops.has(dealtTo)) return;
+      if (this.transport.botNames()[dealtTo] !== undefined) return;
+      off();
+      this.dropSeat(dealtTo, dealtTo);
+    });
   }
 
   private handle(channel: HostChannel, msg: PeerMessage, off: () => void): void {
@@ -710,10 +729,16 @@ export class HostSession {
     this.peers.delete(peer.seat);
     // A voter who dropped no longer counts in anybody else's vote.
     this.leaveVotes(peer.seat);
-    this.drops.set(peer.seat, { name: peer.name, endsAt: 0, timer: null, vote: null });
-    this.startDropClock(peer.seat);
+    this.dropSeat(peer.seat, peer.name);
+  }
+
+  /** Nobody is on the line for this seat: start its clock and say so. */
+  private dropSeat(seat: SeatId, name: string): void {
+    if (this.goneAfterEnd(name)) return;
+    this.drops.set(seat, { name, endsAt: 0, timer: null, vote: null });
+    this.startDropClock(seat);
     this.transport.note(
-      `${peer.name} lost connection. The table waits ${waitWords(this.dropWaitMs)} for them to come back.`,
+      `${name} lost connection. The table waits ${waitWords(this.dropWaitMs)} for them to come back.`,
     );
     this.emitDrop();
   }
@@ -1081,7 +1106,16 @@ export class HostSession {
     peer.off();
     this.peers.delete(peer.seat);
     this.leaveVotes(peer.seat);
+    if (this.goneAfterEnd(peer.name)) return;
     this.takeOver(peer.seat, peer.name, "left");
+  }
+
+  /** The game is over, so there is nothing to wait for and nothing for a bot
+   *  to play: a player who goes, either way, has just left. */
+  private goneAfterEnd(name: string): boolean {
+    if (!gameEnded(this.transport.spectatorState().eventLog)) return false;
+    this.transport.note(`${name} left.`);
+    return true;
   }
 
   /** One place a seat changes hands, so a kick and a departure cannot

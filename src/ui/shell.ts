@@ -6092,12 +6092,11 @@ export class Shell {
 
   /** The host started: the same channel now carries the game. */
   private guestGameStarted(): void {
-    const spectating = this.lobbyPeer?.spectating ?? false;
-    const seat = this.lobbyPeer?.state?.you ?? null;
+    // No seat means watching, whether they asked to or the game had already
+    // been dealt. Stopping here for the second left them in the lobby.
+    const seat = this.lobbyPeer?.gameSeat ?? null;
     const channel = this.guestChannel;
-    // A spectator has no seat by definition, so "no seat" is only a
-    // problem for someone who came to play.
-    if (!channel || (!seat && !spectating)) return;
+    if (!channel) return;
     // WHAT THE LOBBY KNEW, KEPT. The lobby is about to be dropped, and it
     // is the only thing on this side that ever learned which seats are
     // bots and what deck each one brought — a guest's own leaderboard row
@@ -6113,7 +6112,7 @@ export class Shell {
     this.lobbyPeer = null;
     const transport = new PeerTransport(
       channel,
-      spectating ? null : seat,
+      seat,
       this.profile?.name ?? undefined,
       this.profile?.chatColor ?? null,
     );
@@ -6654,8 +6653,10 @@ export class Shell {
     // A GUEST AT THE TABLE is whoever the host says. The host may have
     // numbered them ("Aaron 2"), and their own `table` says "Aaron", which
     // is somebody else's seat: they were shown that player's face-down hand.
-    if (this.tableTransport instanceof PeerTransport && this.tableTransport.seat !== null) {
-      return this.tableTransport.seat;
+    // A spectator is nobody, even one who shares a player's name.
+    if (this.tableTransport instanceof PeerTransport) {
+      if (this.tableTransport.spectating) return null;
+      if (this.tableTransport.seat !== null) return this.tableTransport.seat;
     }
     const seats = this.lobbyHost?.seats ?? this.table.seats;
     return seats.find((s) => s.kind === "you")?.name ?? null;
@@ -6676,10 +6677,11 @@ export class Shell {
     this.room = null;
     this.lobbyPeer?.leave();
     this.lobbyPeer = null;
-    // Our own hang-up, said to the transport FIRST: the shell closing its
-    // channel was read as a lost connection, which would repaint the table
-    // over the menu. Nothing more is sent than before, a closed channel.
-    if (this.tableTransport instanceof PeerTransport) this.tableTransport.hangUp();
+    // Through the TRANSPORT, before the shell shuts the channel below: it
+    // says `leave`, so a bot takes the seat at once instead of the table
+    // waiting out a drop (§6.1), and it knows the close is our own, so the
+    // table is not repainted over the menu as a lost connection.
+    if (this.tableTransport instanceof PeerTransport) this.tableTransport.close();
     this.rejoiner?.cancel();
     this.rejoiner = null;
     this.guestCode = "";

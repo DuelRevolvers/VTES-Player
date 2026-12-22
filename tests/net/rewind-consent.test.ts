@@ -8,7 +8,7 @@
  * remote, a spectator watching — with every answer going over the wire.
  */
 
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import playtestDecks from "../../config/playtest-decks.json";
 import { HostSession } from "../../src/net/host.ts";
 import { PeerTransport } from "../../src/net/peer.ts";
@@ -40,7 +40,10 @@ const LONG_MS = 60_000;
 const settle = async (): Promise<void> => {
   for (let i = 0; i < 3; i++) await new Promise((r) => setTimeout(r, 0));
 };
-const wait = (ms: number): Promise<void> => new Promise((r) => setTimeout(r, ms));
+/** Wait out the countdown, then for the rewind itself: it replays the game,
+ *  and a fixed pause after the timer was too short on a busy machine. */
+const rewound = (t: Table, commands: number): Promise<void> =>
+  vi.waitFor(() => expect(commandsOf(t)).toBe(commands), { timeout: ASK_MS + 2_500, interval: 50 });
 
 interface Table {
   host: LocalTransport;
@@ -198,7 +201,7 @@ describe("undo asks the table", () => {
     expect(commandsOf(t)).toBe(commands + 1);
     expect(t.session.rewindView()).toMatchObject({ role: "host", waiting: 2, asked: 3 });
 
-    await wait(ASK_MS + 300);
+    await rewound(t, commands);
     await settle();
     expect(commandsOf(t)).toBe(commands);
     expect(t.host.view().eventLog.length).toBe(before);
@@ -218,7 +221,7 @@ describe("undo asks the table", () => {
     // Bob was asked and is silent, so it waits for the countdown.
     expect(t.session.rewindView()?.waiting).toBe(1);
 
-    await wait(ASK_MS + 300);
+    await rewound(t, commands);
     await settle();
     expect(commandsOf(t)).toBe(commands);
     expect(t.host.view().eventLog.length).toBe(before);

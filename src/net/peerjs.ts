@@ -24,8 +24,11 @@ import { Peer } from "peerjs";
 import type { Channel, HostChannel, PeerChannel } from "./protocol.ts";
 import { peerIdForCode } from "./room.ts";
 
-/** Wrap a live PeerJS connection as a Channel. */
-function wrap<In, Out>(conn: DataConnection): Channel<In, Out> {
+/** How long a closing connection may take to deliver what was just sent. */
+export const CLOSE_GRACE_MS = 1_000;
+
+/** Wrap a live PeerJS connection as a Channel. Exported for its test. */
+export function wrap<In, Out>(conn: DataConnection): Channel<In, Out> {
   const subs = new Set<(msg: In) => void>();
   const closers: Array<() => void> = [];
   let open = true;
@@ -45,6 +48,17 @@ function wrap<In, Out>(conn: DataConnection): Channel<In, Out> {
   };
   conn.on("close", shut);
   conn.on("error", shut);
+  // A CLOSED TAB OR A DEAD NETWORK. PeerJS watches `iceConnectionState` for
+  // "failed", but on the end that was dialled, which is always the host, that
+  // stops at "disconnected" for good: the host never heard that a player had
+  // gone. `connectionState` does reach "failed", some 15 seconds after the
+  // line dies. PeerJS never restarts a failed connection, so it is over.
+  const pc = conn.peerConnection as RTCPeerConnection | null | undefined;
+  pc?.addEventListener("connectionstatechange", () => {
+    if (pc.connectionState !== "failed") return;
+    shut();
+    conn.close();
+  });
   return {
     send: (msg) => {
       if (open) conn.send(msg);
@@ -54,8 +68,19 @@ function wrap<In, Out>(conn: DataConnection): Channel<In, Out> {
       return () => subs.delete(cb);
     },
     close: () => {
+      const wasOpen = open;
       shut();
-      conn.close();
+      // THE LAST MESSAGE HAS TO GET OUT. A plain `close()` tears the
+      // connection down at once, and a "leave" or a goodbye sent in the same
+      // breath can go down with it, which the other end then reads as a lost
+      // connection. `flush` asks the other end to close once it has read
+      // everything; if it never does, we let go ourselves.
+      if (wasOpen && conn.open) {
+        conn.close({ flush: true });
+        setTimeout(() => conn.close(), CLOSE_GRACE_MS);
+      } else {
+        conn.close();
+      }
     },
     onClose: (cb) => {
       if (open) closers.push(cb);

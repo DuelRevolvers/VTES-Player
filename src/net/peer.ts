@@ -66,7 +66,7 @@ export class PeerTransport implements GameTransport {
    * one that worked.
    */
   private link: "up" | "lost" | "resuming" = "up";
-  /** `close()` or `hangUp()` ran: leaving was deliberate, not a loss. */
+  /** `close()` ran: leaving was deliberate, not a loss. */
   private leaving = false;
   /** Which channel is current. A message or a close from an earlier one is
    *  ignored, so an abandoned connection cannot speak for this one. */
@@ -560,17 +560,6 @@ export class PeerTransport implements GameTransport {
     this.leaving = true;
     this.failPending("left the table");
     if (this.channel.open) this.channel.send({ type: "leave" });
-    this.channel.close();
-  }
-
-  /**
-   * Hang up without saying `leave`: the host sees a connection that closed,
-   * as it does when the shell shuts the channel itself. Our own doing all
-   * the same, so it is never read as a loss.
-   */
-  hangUp(): void {
-    this.leaving = true;
-    this.failPending("left the table");
     this.channel.close();
   }
 

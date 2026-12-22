@@ -106,7 +106,7 @@ asserted by `tests/cards/no-partial-cards.test.ts`.
 - **Any new `vtes-` localStorage key** must use that prefix; the backup
   takes keys by prefix (`tests/ui/backup.test.ts`).
 
-**Green baseline: 488 test files, 6914 tests** (0.13.69), with
+**Green baseline: 489 test files, 6936 tests** (0.13.71), with
 `npm run typecheck`, `vite build` and `npm run simulate` all clean. If a
 fresh session sees fewer, something regressed.
 
@@ -116,7 +116,7 @@ fresh session sees fewer, something regressed.
    phase 8, Sound, is §11, 0.12.88, Kenney CC0 sounds with credits in
    `src/ui/sounds/CREDITS.md`). The later items the owner asked for
    (2026-12-22) are built too: 4.4, 4.5, 4.7, 4.8, 6.2, 7.1 and 10.1
-   (0.13.63 to 0.13.69); 10.2 and 10.3 are skipped. **Hand play is done** (`docs/hand-play-design.md`
+   (0.13.63 to 0.13.71); 10.2 and 10.3 are skipped. **Hand play is done** (`docs/hand-play-design.md`
    §9, steps 1–7, through 0.12.68); the four kholos are refused, as they
    need an engine rule that moves a card by itself (§9.8). Half-built
    legacy precons are offered at Any card tables, the blocked ones greyed
