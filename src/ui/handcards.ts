@@ -10,6 +10,8 @@
  */
 
 import type {
+  ActionKind,
+  ConditionalStatic,
   VampireTitle,
   AshRevive,
   HandCardDef,
@@ -1595,9 +1597,101 @@ const VAMPIRE_ACTION_KIND = /\b(?:political|hunt|bleed|equip|employ|recruit|resc
 const FLIGHT_SENTENCE = "Flight [FLIGHT].";
 
 /**
+ * Every action kind the engine announces. A `Record` so that a new kind
+ * fails the typecheck here: "non-bleed actions" is every other kind, and a
+ * kind left off this list would silently drop out of it (§14.17.14).
+ */
+const EVERY_ACTION_KIND: Record<ActionKind, true> = {
+  bleed: true,
+  hunt: true,
+  leaveTorpor: true,
+  diablerize: true,
+  rescue: true,
+  equip: true,
+  cardEffect: true,
+};
+/** "bleed" / "bleeding" and "hunt" / "hunting": the two kinds a self-penalty
+ *  names. */
+const PENALTY_KIND: Record<string, ActionKind> = { bleed: "bleed", bleeding: "bleed", hunt: "hunt", hunting: "hunt" };
+/** A title a self-penalty names ("a ready primogen"). */
+const PENALTY_TITLES: ReadonlySet<string> = new Set([
+  "primogen", "prince", "baron", "justicar", "bishop", "archbishop", "priscus", "cardinal", "regent",
+]);
+
+/**
+ * §14.17.14 (owner, 2026-12-21): a vampire's own lasting penalty, read into
+ * the built conditional static that fits it, so the engine applies it by
+ * itself. `who` is the vampire's printed short name or a pronoun. Exact
+ * sentences only, one shape each, with the minus sign printed; anything
+ * else is left in the ability, where `vampireRefusal` refuses it.
+ *
+ * - "<who> gets -N stealth when bleeding | when hunting" (Royce, Volo):
+ *   `actionKinds`.
+ * - "<who> gets -N stealth | intercept on | during (non-)bleed | hunt
+ *   actions" (Christine, Céleste, Harlan, Kisha): `actionKinds`, or every
+ *   other kind for "non-".
+ * - "<who> gets -N intercept against older vampires" (Delilah):
+ *   `actingMinion` older vampire, Bret Stryker's and Azucena's field.
+ * - "<who> gets -N intercept when attempting to block <clan> and <clan>"
+ *   (Richard Tauber): `actingMinion.clan`, the union Hugo's reads.
+ * - "<who> gets -N strength (when) in combat with an ally | a <clan>"
+ *   (Alfred, Blythe, Erinyi): `inCombatWith`, Kevin Jackson's field.
+ * - "<who> gets -N bleed when bleeding a Methuselah who controls a ready
+ *   <title>" (Maldavis): a bleed with `targetControlsReadyTitle`, Sarah
+ *   Brando's field.
+ * - "<who> gets an additional +N stealth when hunting, but -M stealth on
+ *   any other actions" (Jayne Jonestown): two statics, +N on hunts (over
+ *   the hunt's own +1, p. 21) and -M on every other kind.
+ */
+export function readOwnPenalty(sentence: string, who: string): ConditionalStatic[] | undefined {
+  const otherKinds = (kind: ActionKind): ActionKind[] => (Object.keys(EVERY_ACTION_KIND) as ActionKind[]).filter((k) => k !== kind);
+  const when = new RegExp(`^${who} gets -(\\d) stealth when (bleeding|hunting)\\.$`).exec(sentence);
+  if (when) return [{ stealth: -Number(when[1]), actionKinds: [PENALTY_KIND[when[2]!]!] }];
+  const during = new RegExp(`^${who} gets -(\\d) (stealth|intercept) (?:on|during) (non-)?(bleed|hunt) actions\\.$`).exec(sentence);
+  if (during) {
+    const kind = PENALTY_KIND[during[4]!]!;
+    return [{ [during[2] as "stealth" | "intercept"]: -Number(during[1]), actionKinds: during[3] ? otherKinds(kind) : [kind] }];
+  }
+  const huntOnly = new RegExp(`^${who} gets an additional \\+(\\d) stealth when hunting, but -(\\d) stealth on any other actions\\.$`).exec(sentence);
+  if (huntOnly) {
+    return [
+      { stealth: Number(huntOnly[1]), actionKinds: ["hunt"] },
+      { stealth: -Number(huntOnly[2]), actionKinds: otherKinds("hunt") },
+    ];
+  }
+  const older = new RegExp(`^${who} gets -(\\d) intercept against older vampires\\.$`).exec(sentence);
+  if (older) return [{ intercept: -Number(older[1]), actingMinion: { kind: "vampire", older: true } }];
+  const block = new RegExp(`^${who} gets -(\\d) intercept when attempting to block (\\p{Lu}[\\p{L} ]*?)(?: and (\\p{Lu}[\\p{L} ]*?))?\\.$`, "u").exec(sentence);
+  if (block) {
+    const clans = [block[2]!, ...(block[3] !== undefined ? [block[3]] : [])].map(clanOf);
+    return clans.every((c) => ALL_CLANS.includes(c)) ? [{ intercept: -Number(block[1]), actingMinion: { clan: clans } }] : undefined;
+  }
+  const combat = new RegExp(`^${who} gets -(\\d) strength (?:when )?in combat with (?:an (ally)|an? (\\p{Lu}[\\p{L} ]*?))\\.$`, "u").exec(sentence);
+  if (combat) {
+    if (combat[2] !== undefined) return [{ strength: -Number(combat[1]), inCombatWith: { kind: "ally" } }];
+    const clan = clanOf(combat[3]!);
+    return ALL_CLANS.includes(clan) ? [{ strength: -Number(combat[1]), inCombatWith: { clan } }] : undefined;
+  }
+  const title = new RegExp(`^${who} gets -(\\d) bleed when bleeding a Methuselah who controls a ready ([a-z]+)\\.$`).exec(sentence);
+  if (title && PENALTY_TITLES.has(title[2]!)) {
+    return [
+      {
+        bleed: -Number(title[1]),
+        actionKinds: ["bleed"],
+        controller: { targetControlsReadyTitle: [title[2] as VampireTitle] },
+      },
+    ];
+  }
+  return undefined;
+}
+/** What `vampireRefusal` says of a self-penalty `readOwnPenalty` doesn't
+ *  read: its condition is one no built static checks (§14.17.14). */
+const OWN_PENALTY_WHY = "its own penalty has a condition no built static checks, so the engine can't apply it by itself";
+
+/**
  * §14.16 (step 6 of §14.7): the vampire reader audited against the lists
  * for a card in play. Every entry of `PERMANENT_REFUSED` and `ALLY_REFUSED`
- * is asked of a vampire's ability too, except the three a vampire's own
+ * is asked of a vampire's ability too, except the two a vampire's own
  * text answers differently:
  * - `FAILS_REFUSED`: "you may burn the Edge to cause the action to fail"
  *   (Victorine Lafourcade) is its player's choice, made from the vampire's
@@ -1607,14 +1701,31 @@ const FLIGHT_SENTENCE = "Flight [FLIGHT].";
  *   leaves the game by the move tool ("remove … in any ash heaps from the
  *   game", Luna Giovanni). The vampire itself, or any other card, is still
  *   refused.
- * - `SELF_PENALTY_REFUSED`: a vampire's own lasting penalty ("Royce gets -1
- *   stealth when bleeding") stays applied by hand, as §7 applies its
- *   lasting abilities, until the owner rules (§14.16, open question).
+ * A vampire's own lasting penalty ("Royce gets -1 stealth when bleeding")
+ * was the third until §14.17.14 (owner, 2026-12-21): one that fits a built
+ * static is lifted by `readOwnPenalty` before this is asked, and any other,
+ * by its name or a pronoun, is refused here (`extras`), as
+ * `SELF_PENALTY_REFUSED` refuses "this vampire gets -1 …".
  * `extras` are the shapes those lists miss in a vampire's words.
  */
 function vampireRefusal(text: string, name: string): string | undefined {
   const own = ownNames(name);
   const extras: Array<[RegExp, string]> = [
+    // §14.17.14: "If Harlan is diablerized, no blood hunt can be called"
+    // (Harlan Graves, March Halcyon). The engine calls the blood hunt by
+    // itself (`pushBloodHunt`, p. 35); the built bars sit on the
+    // diablerist, never on the vampire diablerized.
+    [/\bno blood hunt can be called\b/i, "a bar on the blood hunt for diablerizing this vampire has no built rule yet"],
+    // §14.17.14: "During your unlock phase, roll a 6-sided die. On a 1 or 2,
+    // Ozzy gets +1 stealth, on a 5 or 6, Ozzy gets -1 bleed …" (J. Oswald
+    // "Ozzy" Hyde-White): no built tool rolls a die and holds its result
+    // on the vampire until the next unlock phase.
+    [/\broll a \d+-sided die\b/i, "a die roll's lasting result on this vampire has no built tool, so the engine can't apply it by itself"],
+    // §14.17.14: "Fabrizia gets -2 votes", "she gets -1 bleed" (Arriette,
+    // Fairuza, Hillanvale): a penalty on the vampire itself whose condition
+    // `readOwnPenalty` has no static for. The pronoun is the vampire's own:
+    // no dealt vampire's text gives one to another minion (checked at build).
+    [new RegExp(String.raw`\b(?:the )?(?:${own}|[Hh]e|[Ss]he|[Tt]hey) ${SELF_PENALTY_TERMS}`), OWN_PENALTY_WHY],
     // "Remove this Grotesque from the game", "you can remove her from the
     // game to gain 11 pool": no move tool takes a minion in play out.
     [
@@ -1640,7 +1751,7 @@ function vampireRefusal(text: string, name: string): string | undefined {
   ];
   const lists = [
     ...extras,
-    ...PERMANENT_REFUSED.filter((e) => e !== FAILS_REFUSED && e !== SELF_PENALTY_REFUSED),
+    ...PERMANENT_REFUSED.filter((e) => e !== FAILS_REFUSED),
     ...ALLY_REFUSED.filter((e) => e !== REMOVED_REFUSED),
   ];
   for (const [re, why] of lists) {
@@ -1808,6 +1919,19 @@ export function handVampireDef(card: CatalogCard): HandVampireVerdict {
   for (const s of ability.split(/(?<=\.)\s+/)) {
     if (!ownImmunity.test(s)) continue;
     immuneToDamageFrom = ["ally", "retainer"];
+    ability = ability.replace(s, " ").replace(/\s+/g, " ").trim();
+  }
+
+  // §14.17.14 (owner, 2026-12-21): a penalty on the vampire itself that a
+  // built conditional static expresses becomes that static on its crypt
+  // entry, so the engine applies it and nothing is left to apply by hand.
+  // The sentence is taken out of the ability; any other self-penalty is
+  // refused by the audit below.
+  const ownPenalties: ConditionalStatic[] = [];
+  for (const s of ability.split(/(?<=\.)\s+/)) {
+    const pen = readOwnPenalty(s, who);
+    if (!pen) continue;
+    ownPenalties.push(...pen);
     ability = ability.replace(s, " ").replace(/\s+/g, " ").trim();
   }
 
@@ -2053,6 +2177,7 @@ export function handVampireDef(card: CatalogCard): HandVampireVerdict {
       ...(traits.has("redList") ? { redList: true as const } : {}),
       ...(flight ? { flight: true as const } : {}),
       ...(immuneToDamageFrom ? { immuneToDamageFrom } : {}),
+      ...(ownPenalties.length > 0 ? { ownPenalties } : {}),
       ...(circle !== undefined ? { circle } : {}),
       ...(slaveOf !== undefined ? { slaveOf } : {}),
       ...loosened,

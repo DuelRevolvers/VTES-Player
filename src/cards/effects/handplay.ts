@@ -2360,6 +2360,9 @@ function handVampireHandler(def: HandVampireDef): CardHandler {
     // §12.10.4: "+1 strength in combat with a Tremere or Tremere antitribu",
     // Alessandro Garcia's static once per clan (its clan is one name).
     ...(def.clanFoes?.clans.map((clan) => ({ strength: def.clanFoes!.strength, inCombatWith: { clan } })) ?? []),
+    // §14.17.14: its own lasting penalty, each in the built shape it fits
+    // (`actionKinds`, `actingMinion`, `inCombatWith`, a target's ready title).
+    ...structuredClone(def.ownPenalties ?? []),
   ];
   const h = compileSpec({
     krcgId: 0,

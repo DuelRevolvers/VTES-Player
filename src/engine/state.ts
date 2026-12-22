@@ -5552,6 +5552,13 @@ export interface HandVampireDef {
    *  entry, so the engine never inflicts that damage. That exact sentence
    *  only; any other immunity is refused. */
   immuneToDamageFrom?: DamageSourceKind[];
+  /** "Royce gets -1 stealth when bleeding", "Delilah gets -1 intercept
+   *  against older vampires" (docs/hand-play-design.md §14.17.14): a
+   *  vampire's own lasting penalty, read into the built conditional static
+   *  it fits and put on its crypt entry, so the engine applies it by
+   *  itself. Exact sentences only (`readOwnPenalty`); a self-penalty no
+   *  built static checks refuses the vampire. */
+  ownPenalties?: ConditionalStatic[];
   /** "Budapest circle." (p. 41): the Blood Brother's circle. A vampire
    *  without one is its own circle. Read by no card yet. */
   circle?: string;

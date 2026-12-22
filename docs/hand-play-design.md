@@ -5207,7 +5207,8 @@ on December 19, 2026.
     refused.
   - `SELF_PENALTY_REFUSED`. A vampire's own lasting penalty stays applied
     by hand, as §7 applies its lasting abilities, until the owner rules
-    (see the open question below).
+    (see the open question below). (No longer an exception since 0.13.59,
+    §14.17.14.)
   It runs last, so a vampire refused before keeps the reason it had. Five
   `extras` catch shapes the lists miss in a vampire's own words: its own
   removal from the game ("remove her from the game"), its own move to the
@@ -5339,7 +5340,8 @@ on December 19, 2026.
     Arriette Sylla, Blythe Candeleria, Céleste, Christine Boscacci, Delilah
     Monroe, Erinyi, Fabrizia Contreraz, Fairuza, Harlan Graves, Hillanvale,
     Kisha Bhimji, Lisa Noble, Maldavis, Martin Franckel, Richard Tauber,
-    Royce and Volo.
+    Royce and Volo. **Answered** (owner, 2026-12-21: build those that fit,
+    refuse the rest); built in 0.13.59, §14.17.14.
 - **The result.** Hand play falls from 1,461 cards to 1,420 (the 41
   vampires above). Every vampire it still deals has been asked every entry
   of both lists.
@@ -6345,3 +6347,110 @@ approved). None changes which cards are dealt.
   clear, the same call burns 1 blood and sets long.
 
 All three fail with the fix taken out.
+
+#### 14.17.14 Built: a vampire's own lasting penalty (0.13.59)
+
+The owner answered §14.16's open question on December 21, 2026: read
+each of the 18 into a built conditional static where one fits, so the
+engine applies it by itself, and refuse the rest. No penalty is left for
+its player to apply by hand against themselves.
+
+- **The reader** (`readOwnPenalty`, `handcards.ts`). `handVampireDef` asks
+  it of each sentence of the ability, after Carolina's immunity. The
+  subject is the vampire's printed short name or a pronoun. A sentence it
+  reads is taken out of the ability and kept in
+  `HandVampireDef.ownPenalties`. `handVampireHandler` puts each one on the
+  vampire's crypt entry (`permanent.statics.conditional`). Exact shapes
+  only, with the minus sign printed. A bonus in the same words isn't read.
+- **No new vocabulary.** Every static is a field the engine already reads:
+  `actionKinds` (Codex), `actingMinion` older or clan (Bret Stryker, Hugo),
+  `inCombatWith` kind or clan (Kevin Jackson, Reginald), and
+  `controller.targetControlsReadyTitle` (Sarah Brando). Stealth and
+  intercept are read by `currentStealth` and `currentIntercept`, bleed by
+  `bleedOf`, all through `conditionalStatic`. Strength is read in combat
+  through `conditionalStaticNoAction`.
+- **"Non-bleed", "non-hunt" and "any other" actions** are every other
+  `ActionKind`. The list is a `Record<ActionKind, true>`
+  (`EVERY_ACTION_KIND`), so a new kind fails the typecheck until it is
+  added. Jayne Jonestown's "any other actions" are the actions other than
+  hunting, named in the same sentence.
+- **The refusal.** `vampireRefusal` no longer exempts
+  `SELF_PENALTY_REFUSED`. It also asks a self-penalty by the vampire's own
+  name or a pronoun (`OWN_PENALTY_WHY`: "its own penalty has a condition no
+  built static checks, so the engine can't apply it by itself"), with the
+  words it matched quoted. Two exact phrases are refused with their own
+  reason, from the coordinator's follow-up on the same rule:
+  - "no blood hunt can be called": "a bar on the blood hunt for
+    diablerizing this vampire has no built rule yet". The engine calls the
+    blood hunt by itself (`pushBloodHunt`, p. 35), and the built bars
+    (`noBloodHunt`, `noBloodHuntWhileControllerHasReadyTitle`) are on the
+    diablerist. **A possible later tool:** a victim-side `noBloodHunt`,
+    asked in `pushBloodHunt` of the vampire diablerized. It would make
+    Harlan Graves (his penalty is already read) and March Halcyon dealable.
+  - "roll a N-sided die": "a die roll's lasting result on this vampire has
+    no built tool, so the engine can't apply it by itself". No built tool
+    rolls a die (checked at build: no roll or die vocabulary in the engine
+    or the card compiler), or holds a result until the next unlock phase.
+
+| Vampire | Sentence | Verdict |
+| --- | --- | --- |
+| Alfred Benezri (G3) | Alfred gets -1 strength in combat with an ally. | Built: `strength -1`, `inCombatWith { kind: ally }` |
+| Arriette Sylla (G4) | If Arriette has no Orun, she gets -1 bleed. | Refused: no static asks what cards a minion has (Orun isn't dealt by hand either) |
+| Blythe Candeleria (G2) | Blythe gets -1 strength when in combat with a Malkavian. | Built: `strength -1`, `inCombatWith { clan: Malkavian }` |
+| Céleste, The Voice of a Secret (G2) | She gets -1 intercept during bleed actions. | Built: `intercept -1`, `actionKinds [bleed]`. Her +1 bleed sentence stays her player's |
+| Christine Boscacci (G2) | Christine gets -1 intercept during bleed actions. | Built: `intercept -1`, `actionKinds [bleed]` |
+| Delilah Monroe (G2) | Delilah gets -1 intercept against older vampires. | Built: `intercept -1`, `actingMinion { kind: vampire, older }` |
+| Erinyi (G2) | Erinyi gets -1 strength in combat with a Gangrel antitribu. | Built: `strength -1`, `inCombatWith { clan: Gangrel antitribu }` |
+| Fabrizia Contreraz (G4) | While your prey controls no ready Camarilla vampires, Fabrizia gets -2 votes. | Refused: no static asks what the prey controls |
+| Fairuza (G5) | She gets -1 bleed when bleeding a Methuselah who controls a ready minion. | Refused: the target-seat statics ask for a clan or a title, never any ready minion |
+| Harlan Graves (G6) | He gets -1 intercept during non-bleed actions. | Read: `intercept -1`, `actionKinds` every kind but bleed. But Harlan is refused for "If Harlan is diablerized, no blood hunt can be called" (no victim-side bar) |
+| Hillanvale (G6) | She gets -1 intercept against non-Independent, non-Anarch vampires. | Refused: `actingMinion` has no sect |
+| Kisha Bhimji (G3) | Kisha gets -1 stealth on non-hunt actions. | Built: `stealth -1`, `actionKinds` every kind but hunt |
+| Lisa Noble (G3) | Lisa gets -1 strength on the first round of combat. | Refused: no static is scoped to a combat round |
+| Maldavis (G3) | Maldavis gets -1 bleed when bleeding a Methuselah who controls a ready primogen. | Built: `bleed -1`, `actionKinds [bleed]`, `targetControlsReadyTitle [primogen]` |
+| Martin Franckel (G3) | Martin gets -1 bleed when bleeding a Methuselah who controls neither a ready Tremere nor a ready Tremere antitribu. | Refused: the target-seat clan static can't be negated |
+| Richard Tauber, Ayelea's Puppet (G2) | Richard gets -1 intercept when attempting to block Lasombra and Tzimisce. | Built: `intercept -1`, `actingMinion { clan: [Lasombra, Tzimisce] }` (Hugo's union) |
+| Royce (G2) | Royce gets -1 stealth when bleeding. | Built: `stealth -1`, `actionKinds [bleed]` |
+| Volo (G5) | Volo gets -1 stealth when hunting. | Built: `stealth -1`, `actionKinds [hunt]` |
+
+Three more, outside the 18, found at build and settled under the same rule
+(nothing left applied by hand):
+
+| Vampire | Sentence | Verdict |
+| --- | --- | --- |
+| Jayne Jonestown (G4) | Jayne gets an additional +1 stealth when hunting, but -1 stealth on any other actions. | Built: `stealth +1`, `actionKinds [hunt]` (over the hunt's own +1), and `stealth -1`, `actionKinds` every kind but hunt. Her Society of Leopold sentence stays her player's |
+| J. Oswald "Ozzy" Hyde-White (G3) | During your unlock phase, roll a 6-sided die. On a 1 or 2, Ozzy gets +1 stealth, on a 5 or 6, Ozzy gets -1 bleed and +1 strength. This effect lasts until your next unlock phase. | Refused: no built tool rolls a die or holds its result until the next unlock phase |
+| March Halcyon (G2) | If March is diablerized, no blood hunt can be called. | Refused: Harlan's blood hunt sentence, alone. Not one of the three the coordinator named; the same phrase, so the same refusal |
+
+- **Checked over the whole catalogue before and after** (scratch script).
+  Nine vampires are the only hand-play verdicts that changed, all from
+  dealt to refused: the seven refused of the 18 (Arriette, Fabrizia,
+  Fairuza, Harlan, Hillanvale, Lisa, Martin), Ozzy and March Halcyon.
+  Hand play falls from 1,422 cards to 1,413. Jayne stays dealt, now with
+  her statics. Five built vampires (Ariane, Bret Stryker, Hugo, Neserian,
+  Sarah Brando) now get the refusal from `handVampireDef` too, but they're
+  in the registry and hand play never deals them. No library card changed.
+  March Halcyon is a new blocker of Sabbat War / Ventrue antitribu, which
+  was already undealable; none of the others blocks a precon. 3 of 31
+  precons are still dealable (Anarch Barons, Black Hand / Nosferatu
+  antitribu, Parliament of Shadows).
+- **Found at build.** Ilyana Ravidovich ("You get 2 additional votes in
+  any referendum to call a blood hunt on Ilyana") and Styles Margs ("Blood
+  hunt referendums called on Styles get +2 votes in favor of the
+  referendum") stay dealt, their votes cast by hand in the blood hunt
+  referendum. Styles's is a penalty on himself. Not changed here.
+- **Tests.** `hand-play-self-penalties.test.ts`: each built sentence's
+  static on the def and the crypt entry, and what is left of the ability
+  (Harlan's penalty on his text without the blood hunt sentence); ten
+  reworded penalties refused by the reason; a bonus in the same shape, and
+  Jayne's sentence with another kind, not read; each of the nine refused
+  with its whole reason pinned, and dealt once its sentence is taken out.
+  In the engine: Royce, Volo, Kisha and Jayne's stealth on a bleed and a
+  hunt (Jayne hunts at +2); Christine, Céleste, Harlan's penalty, Delilah
+  and Richard's intercept against a bleed, a hunt, older and younger vampires,
+  other clans and an ally, with a plain vampire as the control on the same
+  action; Alfred, Blythe and Erinyi's strength in combat with the named
+  foe and another, and Blythe's strike landing for 1 instead of 2; and
+  Maldavis's bleed for 0 against a ready primogen, for 1 against one in
+  torpor or none. Each engine case also runs on the same vampire without
+  the static.
