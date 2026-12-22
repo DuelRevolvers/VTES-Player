@@ -1465,6 +1465,7 @@ export class Shell {
           Default and the bot plays to suit whichever deck it is dealt.
         </p>
         ${this.botNameError ? `<p class="err">${esc(this.botNameError)}</p>` : ""}
+        ${explainBotsSwitch(settings.explainBots)}
       </div>`;
   }
 
@@ -5450,6 +5451,13 @@ export class Shell {
   }
 
   private wireBotNames(): void {
+    // Saved as it is ticked, unlike the names, which wait for Save because
+    // a half-typed one can't be used. No repaint: a name being typed in the
+    // boxes above would be lost.
+    const explain = this.root.querySelector<HTMLInputElement>("#explain-bots");
+    explain?.addEventListener("change", () => {
+      saveSettings({ ...loadSettings(), explainBots: explain.checked });
+    });
     this.on("#botnames-save", () => {
       const boxes = Array.from(
         this.root.querySelectorAll<HTMLInputElement>("input.botname"),
@@ -5609,6 +5617,7 @@ export class Shell {
       },
       deckLabels: this.deckLabels(),
       aiDelayMs: loadSettings().aiDelayMs,
+      explainBots: loadSettings().explainBots,
       passTimeoutMs: loadSettings().passTimeoutMs,
       // NO OPENING BEAT. That pause exists so a fresh deal does not open
       // on a board the bots have already played; a load lands mid-game,
@@ -5894,6 +5903,7 @@ export class Shell {
       // board they had already played (owner report 2026-09-07). Setting
       // it here is what makes that comment true on this path too.
       aiDelayMs: loadSettings().aiDelayMs,
+      explainBots: loadSettings().explainBots,
       // The pass clock rides along for the same reason, though it is the
       // weaker case: `DebugApp` sets it too, and it re-arms against
       // whatever decision is on the table when it does. Setting it here
@@ -5952,6 +5962,7 @@ export class Shell {
       },
       deckLabels: this.deckLabels(),
       aiDelayMs: loadSettings().aiDelayMs,
+      explainBots: loadSettings().explainBots,
       // Only the one-option passes: every step of the script is a real
       // choice. The table holds this for as long as the script runs.
       autoPass: { [you]: true },
@@ -6599,6 +6610,22 @@ export function shareMarkup(share: boolean, mine: boolean): string {
       <input type="checkbox" id="share-deck" ${share ? "checked" : ""} /> Share my deck list after the game</label>`;
   }
   return `<span class="sbshare dim">${share ? "Deck list shared after the game" : "Deck list kept private"}</span>`;
+}
+
+/** Settings → Bots: whether bots post their reasons in the game log
+ *  (docs/meialua-ideas-design.md §7.1). */
+export function explainBotsSwitch(on: boolean): string {
+  return `
+    <label class="toggle">
+      <input type="checkbox" id="explain-bots" ${on ? "checked" : ""} />
+      Bots explain some moves
+    </label>
+    <p class="note dim">
+      Adds a line to the game log when a bot has a clear reason for a bleed,
+      a block or a vote. A line only says what everyone can see on the
+      table. Takes effect from the next game you start or load. In a shared
+      game, the host's setting decides.
+    </p>`;
 }
 
 /**

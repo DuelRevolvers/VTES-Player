@@ -26,6 +26,7 @@
 import type { Agent, PlayerView } from "../engine/agent.ts";
 import type { DecisionPoint, LegalOption, PlayEffect, PlayEffectTag, WindowId } from "../engine/options.ts";
 import type { MinionState, SeatId } from "../engine/state.ts";
+import { type Factor, type Trace, reasonFor } from "./reasons.ts";
 import { predatorOf, preyOf, relationTo, swappedRing } from "./seats.ts";
 
 /**
@@ -701,14 +702,43 @@ export class HeuristicAgent implements Agent {
         if (nextInt(this.rng, ties) === 0) best = o;
       }
     }
+    this.last = { chosen: best, dp, options, view };
     return best.id;
+  }
+
+  /** What the last `decide` was given and chose, for `explain`. */
+  private last: {
+    chosen: LegalOption;
+    dp: DecisionPoint;
+    options: LegalOption[];
+    view: PlayerView;
+  } | null = null;
+
+  /**
+   * Why the last `decide` chose what it did, in public words, or null
+   * (docs/meialua-ideas-design.md §7.1, src/ai/reasons.ts).
+   *
+   * RECORDS, NEVER DECIDES: it re-reads scores, which has no side effect,
+   * and draws nothing from the random stream, so a game plays out the same
+   * whether anybody asks or not. Ask right after `decide`, before the
+   * choice is applied: the view describes that moment.
+   */
+  explain(): string | null {
+    const l = this.last;
+    if (!l) return null;
+    return reasonFor(l.chosen, l.dp, l.options, l.view, (o, dp, view, trace) =>
+      this.score(o, dp, view, trace),
+    );
   }
 
   /** The whole policy. One score per option; no side effects. */
   /** PUBLIC so a search agent can blend this opinion with a lookahead and
    *  use it to order candidates (docs/ai-v2-design.md §4). Reading a score
-   *  changes nothing, so exposing it costs no invariant. */
-  score(o: LegalOption, dp: DecisionPoint, view: PlayerView): number {
+   *  changes nothing, so exposing it costs no invariant.
+   *
+   *  `trace` is told the parts of the score as they are added, for
+   *  `explain`. It is only ever told: no number depends on it. */
+  score(o: LegalOption, dp: DecisionPoint, view: PlayerView, trace?: Trace): number {
     const w = this.w;
     const me = view.you;
     const prey = preyOf(view, me);
@@ -718,7 +748,7 @@ export class HeuristicAgent implements Agent {
         return w.pass;
 
       case "takeAction":
-        return this.scoreAction(o, view, me, prey);
+        return this.scoreAction(o, view, me, prey, trace);
 
       case "endMinionPhase":
         // Slightly worse than passing, so the AI does not close its phase
@@ -737,7 +767,7 @@ export class HeuristicAgent implements Agent {
         return w.withdraw;
 
       case "declareBlock":
-        return this.scoreBlock(o, view, me);
+        return this.scoreBlock(o, view, me, trace);
 
       case "chooseStrike":
         return this.scoreStrike(o, view, me);
@@ -746,7 +776,7 @@ export class HeuristicAgent implements Agent {
         return this.scorePress(o, view, me);
 
       case "castVote":
-        return this.scoreVote(o, dp, view, me);
+        return this.scoreVote(o, dp, view, me, trace);
 
       case "playCard":
         return this.scorePlay(o, dp, view, me) + this.xPoolTieBreak(o, view, me);
@@ -871,7 +901,7 @@ export class HeuristicAgent implements Agent {
         // coin flip — and terms are the PAYLOAD, chosen on success only
         // (p. 25's exception, p. 27), after the card, the action and the
         // referendum have all been paid for.
-        return this.scoreTerms(o, view, me);
+        return this.scoreTerms(o, view, me, trace);
 
       case "answerChoice":
         return this.scoreChoice(o, view, me);
@@ -1147,6 +1177,7 @@ export class HeuristicAgent implements Agent {
     view: PlayerView,
     me: SeatId,
     prey: SeatId | null,
+    trace?: Trace,
   ): number {
     const w = this.w;
     const actor = findMinion(view, o.minion)?.m;
@@ -1173,6 +1204,14 @@ export class HeuristicAgent implements Agent {
         // the same for every bleed option in a decision and so cannot
         // change an argmax (docs/richer-options-design.md §8).
         const lethal = target && amount >= target.pool ? 25 : 0;
+        // ONE factor, because one sentence says all of it: the prey, the
+        // amount, and whether it is their last pool.
+        if (prey) {
+          trace?.(
+            { kind: "bleed", seat: prey, amount, last: lethal > 0 },
+            w.bleedPrey + amount * w.bleedPerPoint + lethal,
+          );
+        }
         return w.bleedPrey + amount * w.bleedPerPoint + lethal;
       }
       case "hunt": {
@@ -1224,6 +1263,7 @@ export class HeuristicAgent implements Agent {
     dp: DecisionPoint,
     view: PlayerView,
     me: SeatId,
+    trace?: Trace,
   ): number {
     const w = this.w;
     const ref = view.referendum;
@@ -1245,7 +1285,14 @@ export class HeuristicAgent implements Agent {
     // zero, so the bots still take part.
     if (!ref) return (o.inFavor ? w.voteOwn : w.voteAgainstOthers) + o.count * 0.5 - cost;
 
-    const value = this.referendumValue(ref, view, me);
+    // What argues for the referendum argues against a vote against it. The
+    // vote count is not a part: it is the same whichever way the vote goes.
+    const value = this.referendumValue(
+      ref,
+      view,
+      me,
+      trace && ((f, worth) => trace(f, o.inFavor ? worth : -worth)),
+    );
 
     // A DIRECTED GRANT can only be cast one way — "+N votes AGAINST the
     // referendum" (Protected District) is bucketed by direction and may
@@ -1281,6 +1328,7 @@ export class HeuristicAgent implements Agent {
     ref: NonNullable<PlayerView["referendum"]>,
     view: PlayerView,
     me: SeatId,
+    trace?: Trace,
   ): number {
     const w = this.w;
 
@@ -1289,7 +1337,10 @@ export class HeuristicAgent implements Agent {
     if (ref.variant === "bloodHunt") {
       const target = ref.bloodHuntTarget ? findMinion(view, ref.bloodHuntTarget) : null;
       if (!target) return 0;
-      return target.seat === me ? w.voteBurnMyMinion : w.voteBurnTheirMinion;
+      const mine = target.seat === me;
+      const worth = mine ? w.voteBurnMyMinion : w.voteBurnTheirMinion;
+      trace?.({ kind: "bloodHunt", name: target.m.name, mine }, worth);
+      return worth;
     }
 
     // Dramatic Upheaval (docs/malkavian-design.md §15.6): FOR only when
@@ -1299,6 +1350,10 @@ export class HeuristicAgent implements Agent {
     if (ref.terms["swap"] === "1" && other) {
       const mine = me === ref.caller || me === other;
       const gain = mine ? seatSwapGain(view, me, ref.caller, other) : 0;
+      if (gain > 0) {
+        trace?.({ kind: "weakerPrey" }, gain);
+        trace?.({ kind: "other" }, w.voteOwn);
+      }
       return gain > 0 ? w.voteOwn + gain : -w.voteAgainstOthers;
     }
 
@@ -1306,29 +1361,39 @@ export class HeuristicAgent implements Agent {
     const perSeat = ref.perSeat;
     if (perSeat) {
       for (const [seat, delta] of Object.entries(perSeat)) {
+        const before = value;
         // `delta` is signed: positive means that seat GAINS pool.
         value += delta * this.poolWeight(view, me, seat);
         // The cliff. A seat this would take to zero is ousted, and the
         // seat that profits is their PREDATOR — 1 victory point and 6
         // pool (p. 44, p. 36), whoever caused it.
         const pool = seatOf(view, seat)?.pool ?? 0;
-        if (delta < 0 && pool + delta <= 0) {
+        const last = delta < 0 && pool + delta <= 0;
+        if (last) {
           value += this.oustWeight(view, me, seat);
         }
+        trace?.({ kind: "pool", seat, gains: delta > 0, last }, value - before);
       }
     }
 
     // Nothing priceable — a title grant, or a card that charges the table
     // from the board rather than from its terms. Fall back to the prior:
     // mine is probably good for me, theirs is probably good for them.
+    const whose: Factor =
+      ref.caller === me
+        ? { kind: "ownReferendum" }
+        : { kind: "rivalReferendum", caller: ref.caller };
     if (value === 0) {
-      value += ref.caller === me ? w.voteOwn : -w.voteAgainstOthers;
+      const prior = ref.caller === me ? w.voteOwn : -w.voteAgainstOthers;
+      value += prior;
+      trace?.(whose, prior);
     } else if (ref.caller === me) {
       // A tie-break, not a decision — it must never outweigh the pool
       // arithmetic, which is why it is small and added rather than
       // replacing anything. The bot CAN vote against its own referendum
       // when the terms turned out badly, which is a real VTES play.
       value += w.voteOwn * 0.25;
+      trace?.(whose, w.voteOwn * 0.25);
     }
     return value;
   }
@@ -1357,19 +1422,27 @@ export class HeuristicAgent implements Agent {
     o: Extract<LegalOption, { kind: "chooseTerms" }>,
     view: PlayerView,
     me: SeatId,
+    trace?: Trace,
   ): number {
     const w = this.w;
     // Dramatic Upheaval: the seat whose place gives me the weakest prey.
     const other = o.params["seat"];
-    if (o.params["swap"] === "1" && other) return w.answerChoice + seatSwapGain(view, me, me, other);
+    if (o.params["swap"] === "1" && other) {
+      const gain = seatSwapGain(view, me, me, other);
+      trace?.({ kind: "weakerPrey" }, gain);
+      return w.answerChoice + gain;
+    }
     if (!o.perSeat) return w.answerChoice;
     let value = w.answerChoice;
     for (const [seat, delta] of Object.entries(o.perSeat)) {
+      const before = value;
       value += delta * this.poolWeight(view, me, seat);
       // Aiming a referendum at a seat it would OUST is the best a
       // political action ever does — and at yourself, the worst.
       const pool = seatOf(view, seat)?.pool ?? 0;
-      if (delta < 0 && pool + delta <= 0) value += this.oustWeight(view, me, seat);
+      const last = delta < 0 && pool + delta <= 0;
+      if (last) value += this.oustWeight(view, me, seat);
+      trace?.({ kind: "pool", seat, gains: delta > 0, last }, value - before);
     }
     return value;
   }
@@ -1443,6 +1516,7 @@ export class HeuristicAgent implements Agent {
     o: Extract<LegalOption, { kind: "declareBlock" }>,
     view: PlayerView,
     me: SeatId,
+    trace?: Trace,
   ): number {
     const w = this.w;
     const blocker = findMinion(view, o.minion)?.m;
@@ -1506,6 +1580,8 @@ export class HeuristicAgent implements Agent {
       }
     };
     let score = worthStopping() - toll;
+    // Everything past what the action is worth stopping, for `explain`.
+    const stopping = score;
 
     // WHOSE action it is. At 0 by default — live, unvalidated, and one
     // flag away (see the weight). The actor is the same for every blocker
@@ -1539,6 +1615,21 @@ export class HeuristicAgent implements Agent {
     if (actor && power(actor) > power(blocker) + blocker.blood) score += w.blockOutmatched;
     // A nearly-empty blocker cannot pay tolls or mend damage (p. 31).
     if (blocker.kind === "vampire" && blocker.blood <= 1) score += w.blockOutmatched / 2;
+    if (trace) {
+      const last = bleedAtMe > 0 && bleedAtMe >= myPool;
+      const cliff = last ? 50 : 0;
+      const why: Factor =
+        bleedAtMe > 0
+          ? { kind: "stopBleed", amount: bleedAtMe, last }
+          : act.kind === "diablerize"
+            ? { kind: "stopDiablerie" }
+            : act.kind === "cardEffect" && act.political
+              ? { kind: "stopReferendum" }
+              : { kind: "other" };
+      trace(why, worthStopping() + cliff);
+      trace({ kind: "other" }, -toll);
+      trace({ kind: "other" }, score - stopping - cliff);
+    }
     return score;
   }
 

@@ -664,7 +664,10 @@ export const RULE_SECTIONS: RuleSection[] = [
         certain. Turn it off with <b>Motion</b> in ⚙
         Settings; your system's reduce-motion setting turns it off too.</li>
         <li>The <b>game log</b> on the right narrates every event in plain
-        English and can be filtered.</li>
+        English and can be filtered. A bot adds a line when it has a clear
+        reason for a bleed, a block or a vote; turn that off with <b>Bots
+        explain some moves</b> in Settings → Bots, on the main menu. In a
+        shared game, the host's setting decides.</li>
       </ul>`,
   },
 ];

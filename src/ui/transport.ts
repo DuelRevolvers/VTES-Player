@@ -28,6 +28,7 @@ import type {
   Agent,
   CommandLogEntry,
   DecisionPoint,
+  GameEvent,
   GameState,
   LegalOption,
   SeatId,
@@ -199,6 +200,23 @@ const NO_SEAT = "\u0000nobody";
  *  2026-12-04, docs/meialua-ideas-design.md §2.2). */
 export const AUTO_PASS_DELAY_MS: readonly [number, number] = [1000, 3000];
 
+/** Is this the event that shows the table a choice a bot may explain (§7.1)?
+ *  All four are public to every seat (`EVENT_SIGHT` in `engine/wire.ts`).
+ *  `TermsChosen` names no seat: only the caller chooses terms, and only
+ *  the choice just applied can have made it. */
+function showsChoice(ev: GameEvent, seat: SeatId): boolean {
+  switch (ev.type) {
+    case "ActionAnnounced":
+    case "BlockDeclared":
+    case "VoteCast":
+      return ev.seat === seat;
+    case "TermsChosen":
+      return true;
+    default:
+      return false;
+  }
+}
+
 /** The engine, in this browser, behind the transport interface. */
 export class LocalTransport implements GameTransport {
   private engine: VtesEngine;
@@ -247,6 +265,10 @@ export class LocalTransport implements GameTransport {
    * speed. A test pins that.
    */
   private aiDelayMs: number;
+  /** Post the reason for a bot's clear choices (§7.1). THE AUTHORITY'S
+   *  copy, because the authority runs the bots: a guest only reads the
+   *  notes it is sent. Never reaches the command log. */
+  private explainBots: boolean;
   /**
    * How long a PERSON may sit on an off-turn decision before this
    * transport passes for them. 0 is off, and off is the default.
@@ -376,6 +398,12 @@ export class LocalTransport implements GameTransport {
     autoPassDelayMs?: readonly [number, number];
     /** Pause after each visible AI move, in ms. Default 0 (instant). */
     aiDelayMs?: number;
+    /** Post why a bot made a clear choice, as a log note
+     *  (docs/meialua-ideas-design.md §7.1). Default false HERE, like the
+     *  pacing: the fuzz, the batch harness and the card tests drive this
+     *  transport. The player's setting is on by default, and every table
+     *  the shell or the lobby builds passes it in. */
+    explainBots?: boolean;
     /**
      * Pass for a person who sits on an OFF-TURN decision this long, in
      * ms. Default 0 (off).
@@ -434,6 +462,7 @@ export class LocalTransport implements GameTransport {
       this.autoPassDelay = [min, Math.max(min, hi)];
     }
     this.aiDelayMs = Math.max(0, opts.aiDelayMs ?? 0);
+    this.explainBots = opts.explainBots ?? false;
     this.passTimeoutMs = Math.max(0, opts.passTimeoutMs ?? 0);
     this.openingDelayMs = Math.max(0, opts.openingDelayMs ?? 0);
     this.log = opts.log ?? null;
@@ -670,6 +699,17 @@ export class LocalTransport implements GameTransport {
     this.emit();
   }
 
+  /** Are bots' reasons being posted (§7.1)? */
+  get explainsBots(): boolean {
+    return this.explainBots;
+  }
+
+  /** Turn bots' reasons on or off from here on. Lines already posted stay:
+   *  they were true when they were written. */
+  setExplainBots(on: boolean): void {
+    this.explainBots = on;
+  }
+
   /** The pass clock's interval, in milliseconds. 0 means off. */
   get passTimeout(): number {
     return this.passTimeoutMs;
@@ -878,7 +918,51 @@ export class LocalTransport implements GameTransport {
 
   /** The same lines, for the panel. Kept whole rather than windowed: a
    *  game produces a handful of these, not a stream. */
-  private readonly uiNotices: LogNotice[] = [];
+  private uiNotices: LogNotice[] = [];
+
+  /** Which of `uiNotices` are bots' reasons, so a rewind can take back the
+   *  ones about moves that no longer happened. */
+  private readonly reasons = new Set<LogNotice>();
+
+  /**
+   * Post why `seat`'s bot made the choice just applied (§7.1).
+   *
+   * ONLY ONCE THE TABLE HAS SEEN THE CHOICE. The proof is the public event
+   * the choice made, looked for among the events since `from`; with none
+   * there, nothing is posted. The line is placed right after that event,
+   * so it reads before whatever the choice went on to cause.
+   *
+   * EACH BOT SAYS A LINE ONCE A GAME. A bot bleeds its prey every turn for
+   * the same reason, and saying it every time buried the log (measured: about
+   * 78 lines a game at five seats, 21 this way). What has been said is
+   * public, so a line kept back tells nobody anything new.
+   *
+   * Doesn't `emit`: every path that steps a bot ends in one.
+   */
+  private postReason(seat: SeatId, why: string, from: number): void {
+    const events = this.engine.state.eventLog;
+    const at = events.findIndex((ev, i) => i >= from && showsChoice(ev, seat));
+    if (at < 0) return;
+    const text = `${seat}: ${why}`;
+    for (const said of this.reasons) if (said.text === text) return;
+    // The log file is written as things happen: the events first, or the
+    // reason would come before the move it is about.
+    this.log?.observe(this.engine.state);
+    this.log?.note(text);
+    const notice: LogNotice = { text, afterEvent: at + 1 };
+    this.reasons.add(notice);
+    this.uiNotices.push(notice);
+  }
+
+  /** The engine was replaced by a shorter game: drop the reasons for moves
+   *  past its end. The bots choose again, and may choose differently. */
+  private dropReasonsAfter(events: number): void {
+    this.uiNotices = this.uiNotices.filter((n) => {
+      if (n.afterEvent <= events || !this.reasons.has(n)) return true;
+      this.reasons.delete(n);
+      return false;
+    });
+  }
 
   notices(): LogNotice[] {
     return [...this.uiNotices];
@@ -963,6 +1047,7 @@ export class LocalTransport implements GameTransport {
     restart: async () => {
       this.engine = freshEngine(this.setup);
       this.recorded = false;
+      this.dropReasonsAfter(-1);
       this.resetPassClock();
       // A restart IS a new game — it deals the same setup from the top —
       // so it re-arms the opening beat, exactly as the deal did. Undo and
@@ -1012,6 +1097,7 @@ export class LocalTransport implements GameTransport {
       this.engine = replay(save.setup, save.commands);
       this.timeClock = new TimeLimitClock(save.timeUsedMs ?? 0);
       this.recorded = false;
+      this.dropReasonsAfter(-1);
       this.resetPassClock();
       this.stepAutomatic();
       this.emit();
@@ -1111,7 +1197,12 @@ export class LocalTransport implements GameTransport {
           redactFor(this.engine.state, dp.seat),
         );
         const visible = dp.options.find((o) => o.id === id)?.kind !== "pass";
+        // Asked BEFORE the choice is applied, while the facts are the ones
+        // it was made on; posted after, once the table has seen it.
+        const why = this.explainBots ? (agent.explain?.() ?? null) : null;
+        const from = this.engine.state.eventLog.length;
         this.engine.choose(id);
+        if (why !== null) this.postReason(dp.seat, why, from);
         if (visible && this.aiDelayMs > 0 && this.nextIsAutomatic()) {
           this.pump = setTimeout(() => {
             this.pump = null;
@@ -1364,6 +1455,7 @@ export class LocalTransport implements GameTransport {
    */
   private rewindPastAutomatic(): void {
     this.engine = this.pastAutomatic(this.engine);
+    this.dropReasonsAfter(this.engine.state.eventLog.length);
   }
 
   /** The walk itself, on any engine — `history.rewindTarget` previews a

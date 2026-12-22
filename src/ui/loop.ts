@@ -441,6 +441,9 @@ export class DebugApp {
       // 2026-09-07). Setting it twice is harmless — same value, and the
       // opening beat is latched until its timer fires.
       this.transport.setAiDelay(this.settings.aiDelayMs);
+      // Bots' reasons in the log (§7.1), by the HOST's setting for the
+      // same reason as the clock below: a guest has no bots to run.
+      this.transport.setExplainBots(this.settings.explainBots);
       // The pass clock survives a reload like every other preference, and
       // it is the HOST's copy that decides for the whole table — a guest's
       // stored value never reaches the transport, because a guest has no

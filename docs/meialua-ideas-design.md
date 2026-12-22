@@ -94,7 +94,7 @@ then the rest. Each phase is a set of builds, one version each.
 | 6. End of game | 9.1 Stats; 9.2 End screen and share image; 9.3 Copy a deck after the game | The stats feed the end screen. |
 | 7. Learning | 8.4 Phase tips; 7.3 Hint button; 8.3 Tutorial; 8.5 Report a problem and its viewer (0.12.83); then 9.4.7 Concession | The tutorial uses the tips and the step tracker. The owner queued concession after 8.5 on December 11, 2026, and split the report viewer from the report the same day. |
 | 8. Polish | 11 Sound | Feel, not function. |
-| On request | ~~4.7 **Wait** button~~ (**built, 0.13.65**); 7.1 Bot explanations; ~~4.4 Standing auto-pass switches~~ (**built, 0.13.66**); ~~4.5 Hand copies together~~ (**built, 0.13.63**); ~~10.1 Import fixer~~ (**built, 0.13.64**); 10.3 Crypt makeup | Useful, but nobody has asked for them. |
+| On request | ~~4.7 **Wait** button~~ (**built, 0.13.65**); ~~7.1 Bot explanations~~ (**built, 0.13.68**); ~~4.4 Standing auto-pass switches~~ (**built, 0.13.66**); ~~4.5 Hand copies together~~ (**built, 0.13.63**); ~~10.1 Import fixer~~ (**built, 0.13.64**); 10.3 Crypt makeup | Useful, but nobody has asked for them. |
 | Allowed, not scheduled | ~~4.8 Skipping empty phases~~ (**built, 0.13.67**); 9.4 Tournament options | The owner allowed both on December 4, 2026. 9.4 starts by reading the VEKN tournament rules. |
 | Measure first | 6.2 Connection banner; 10.2 Cancelling off-screen images | Probably covered already. |
 
@@ -2072,6 +2072,74 @@ export interface Agent {
   and the log file.
 - A switch in **Settings > Bots**, **Bots explain some moves**, on by
   default (owner, December 4, 2026).
+
+**Built (0.13.68):** the templates and the hidden-information rule are in
+`src/ai/reasons.ts`. The scorers in `src/ai/heuristic.ts` report each part
+of a score to an optional `trace` as they add it, and no number depends on
+it. `HeuristicAgent` is the only agent with an `explain`, and every bot
+seat is one: a playstyle only changes its weights, and a seat a bot takes
+over gets one too.
+
+- **The templates.** The line starts with the bot's name, such as
+  "Cato: ".
+
+  | Choice | Line |
+  |---|---|
+  | Bleed | "Bleeds Bob, its prey, for 1." If the bleed covers the prey's pool: "Bleeds Bob, its prey, for 2: enough to take their last pool." |
+  | Block a bleed | "Tries to block: the bleed would take 2 pool from Eve." If that's all of it: "Tries to block: the bleed for 4 would take Eve's last pool." |
+  | Block a political action | "Tries to block: Parity Shift would call a referendum." |
+  | Block a diablerie | "Tries to block: the action is a diablerie." |
+  | Terms | "Sets the terms of Kine Resources Contested to take pool from Bob, its prey." Or "to give pool to", or "to get a prey with less pool". |
+  | Vote on pool | "Votes for Kine Resources Contested: it would take pool from Bob, its prey." Or "against", "the last pool from", or "give pool to". |
+  | Vote on trading places | "Votes for Dramatic Upheaval: it would give Ann a prey with less pool." |
+  | Vote on a blood hunt | "Votes for the blood hunt on Devorah, another player's vampire." Or "against" and "its own vampire". |
+  | Vote on anything else | "Votes against Honor the Elders, which Cato called." Or "for" and "its own referendum". |
+
+- **"Its prey", not "lowest on pool".** The example above would be false.
+  The engine aims every bleed at the prey, and the scorer weighs a pool
+  total only when the bleed takes the last of it.
+- **The hidden-information rule: a line, or its absence, depends only on
+  the public table and the public choice.** `publicOf` strips the view to
+  what a spectator sees, and `publicOptions` lists the only options that
+  count: passing, ending the phase, basic actions, blocks, terms, and votes
+  that aren't bought with a card from hand. The scores are worked out
+  again from those alone. So a card in hand that scored nearly as well
+  neither changes the line nor removes it, because a missing line would
+  give the card away. Every option that gets a line is scored from public
+  facts in the bot's real decision too.
+- **No line for** a pass or the end of a phase, a card played, an ability,
+  combat, influence, a discard, or an answered question. Also none for a
+  hunt, a rescue, leaving torpor, or a block of an ordinary action card:
+  their scores are fixed weights with no fact to name.
+- **The margin is 25%** of the larger of the two sizes, so zero and
+  negative scores need no special case. It applies twice. The choice must
+  beat the best different public answer by it (for and against are
+  different answers; two vampires bleeding are the same one). The factor
+  named must also outweigh all the other parts of the score together by it.
+  With no other public answer, such as a mandatory hunt, there's no line.
+- **Each bot says a line once a game.** Without this rule, a bot gave the
+  same reason for the same bleed every turn.
+- **Lines per game,** over 40 games at each table with every seat a bot (the last
+  column is over 20):
+
+  | Table | Lines per game | Range | Turns | Without the once-a-game rule |
+  |---|---|---|---|---|
+  | Playtest decks, 3 seats | 11.9 | 8 to 15 | 14.8 | 47 |
+  | Political decks, 3 seats | 13.0 | 8 to 19 | 21.6 | 42 |
+  | Precons, 5 seats | 20.6 | 15 to 30 | 37.4 | 79 |
+
+- **Posting.** `LocalTransport` asks for the reason before it applies the
+  choice and posts it after, right behind the public event the choice made
+  (`ActionAnnounced`, `BlockDeclared`, `VoteCast`, or `TermsChosen`). With
+  no such event there's no line. It's a log note, so guests and the log
+  file get it, and saves don't hold it. Undo, restart, and load drop the
+  lines about moves that are gone.
+- **Choices don't change.** `explain` draws nothing from the random
+  stream. The command logs of those 120 games are identical with the
+  switch on, with it off, and in 0.13.67.
+- **The switch** is `explainBots` in the settings, and only a stored
+  `false` is off. The host's copy decides. It's read when a game starts or
+  loads.
 
 ### 7.2 Compact log
 

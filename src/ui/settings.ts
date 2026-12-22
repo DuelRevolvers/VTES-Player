@@ -103,6 +103,13 @@ export interface UiSettings {
    * so the host's settings decide, and nothing here crosses the wire.
    */
   botPlaystyles: string[];
+  /**
+   * Post a line in the game log saying why a bot made a clear choice
+   * (docs/meialua-ideas-design.md §7.1). On by default (owner, December 4,
+   * 2026). Like the pass clock, it is the HOST's copy that decides: the
+   * host runs the bots, and guests read the lines it sends.
+   */
+  explainBots: boolean;
   /** Keyboard shortcuts, action → key name ("" = unbound). See keybinds.ts. */
   keybinds: Record<KeyAction, string>;
   /**
@@ -294,6 +301,7 @@ export const DEFAULT_SETTINGS: UiSettings = {
   // Empty rather than five "default" strings, for the reason above it: an
   // unset entry and a chosen "Default" must behave identically.
   botPlaystyles: [],
+  explainBots: true,
   keybinds: { ...DEFAULT_KEYBINDS },
   // On, so choosing a file is all it takes; it writes nothing until then.
   autosaveMinutes: 5,
@@ -418,6 +426,7 @@ export function loadSettings(): UiSettings {
         : DEFAULT_SETTINGS.autosaveMinutes,
       // On unless stored OFF: a blob from before these existed keeps the
       // defaults, and only an explicit `false` turns one off.
+      explainBots: parsed.explainBots !== false,
       alerts: parsed.alerts !== false,
       // Off unless stored ON (§11); the old `alertSound` is not read.
       sound: parsed.sound === true,

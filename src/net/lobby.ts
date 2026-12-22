@@ -460,6 +460,9 @@ export class LobbyHost {
       // the one side that has to know — a peer only ever sees the result,
       // and sees it paced because the host paced it.
       aiDelayMs: loadSettings().aiDelayMs,
+      // The host's setting, for the same reason: the lines are posted here
+      // and guests are sent them (docs/meialua-ideas-design.md §7.1).
+      explainBots: loadSettings().explainBots,
       openingDelayMs: OPENING_DELAY_MS,
       // What each seat brought, for the leaderboard row. A label, never a
       // list; resolved from the same seats the game is dealt from.

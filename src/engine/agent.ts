@@ -615,6 +615,19 @@ export interface Agent {
     view: PlayerView,
     masked?: GameState,
   ): string;
+  /**
+   * Why the last `decide` chose what it did, in words the WHOLE TABLE may
+   * read, or null when there is nothing to say
+   * (docs/meialua-ideas-design.md §7.1).
+   *
+   * Asked right after `decide`, before the choice is applied. A reason is
+   * posted to every player, so it must name only public facts, and whether
+   * one is given must not depend on a hidden card either.
+   *
+   * Optional, so a human seat, `PassAgent` and `SearchAgent` satisfy the
+   * interface unchanged.
+   */
+  explain?(): string | null;
 }
 
 /** Always passes when possible; otherwise takes the first option. Useful
