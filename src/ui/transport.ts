@@ -29,6 +29,7 @@ import type {
   CommandLogEntry,
   DecisionPoint,
   GameState,
+  LegalOption,
   SeatId,
 } from "../engine/index.ts";
 import { botOptions } from "../cards/effects/handplay.ts";
@@ -43,6 +44,8 @@ import {
 } from "../engine/index.ts";
 import type { TimeLeft } from "./tournament.ts";
 import { TimeLimitClock } from "./tournament.ts";
+import type { PassSwitches } from "./passswitches.ts";
+import { NO_PASS_SWITCHES, cleanPassSwitches, switchedPass } from "./passswitches.ts";
 import type { DeckList, GameSetup } from "./decks.ts";
 import { dealtDecks } from "./deckcopy.ts";
 import type { GameLog } from "./gamelog.ts";
@@ -139,6 +142,13 @@ export interface GameTransport {
    * clock) is ignored quietly.
    */
   passWait?(): void;
+  /**
+   * A GUEST tells the authority its own seat's auto-pass: the lone-pass
+   * toggle and the standing switches (docs/meialua-ideas-design.md §4.4).
+   * Only a remote transport has it; the authority's own screen calls
+   * `LocalTransport.setAutoPass` and `setPassSwitches` directly.
+   */
+  sendAutoPass?(on: boolean, switches: PassSwitches): void;
   /** What is left of a tournament table's time limit, or null with none
    *  (docs/meialua-ideas-design.md §9.4.4). */
   timeLeft?(): TimeLeft | null;
@@ -214,6 +224,14 @@ export class LocalTransport implements GameTransport {
    * asking a question with one answer.
    */
   private readonly autoPass: Record<SeatId, boolean>;
+  /**
+   * Seat id → its standing auto-pass switches (docs/meialua-ideas-design.md
+   * §4.4): the block and card questions a player has declined in advance.
+   * Off for every seat by default, set only by that seat (its own screen,
+   * or its `setAutoPass` message), and like `autoPass` a preference: it
+   * never reaches the command log. Ids are REAL ids and per game.
+   */
+  private readonly passSwitches: Record<SeatId, PassSwitches> = {};
   /**
    * How long to hold the table after an AI seat makes a VISIBLE move, so a
    * human at the same screen can read what happened before the next thing
@@ -780,6 +798,41 @@ export class LocalTransport implements GameTransport {
     this.emit();
   }
 
+  /** One seat's standing switches (a copy): all off unless that seat set
+   *  them (docs/meialua-ideas-design.md §4.4). */
+  passSwitchesFor(seat: SeatId): PassSwitches {
+    const sw = this.passSwitches[seat] ?? NO_PASS_SWITCHES;
+    return {
+      undirected: sw.undirected,
+      onlyBlockers: sw.onlyBlockers === null ? null : [...sw.onlyBlockers],
+      skipCards: [...sw.skipCards],
+    };
+  }
+
+  /**
+   * Set one seat's standing switches. CHECKED HERE, the one place: a
+   * malformed shape is refused whole, and an id that is not a minion the
+   * seat controls, or a card in its hand, is dropped (`cleanPassSwitches`).
+   * `real` turns a guest's stand-in ids back into real ones; the host's own
+   * screen already holds real ids. Returns whether anything was set.
+   *
+   * Like `setAutoPass`, it steps forward at once if the seat is sitting on
+   * a question its switches now decline — after the same random wait.
+   */
+  setPassSwitches(
+    seat: SeatId,
+    raw: unknown,
+    real?: (id: string) => string | undefined,
+  ): boolean {
+    if (!this.engine.state.seats.some((s) => s.id === seat)) return false;
+    const sw = cleanPassSwitches(raw, this.engine.state, seat, real);
+    if (!sw) return false;
+    this.passSwitches[seat] = sw;
+    this.stepAutomatic();
+    this.emit();
+    return true;
+  }
+
   /** Which seats an AI is currently playing (a copy). */
   get agentSeats(): Record<SeatId, boolean> {
     const out: Record<SeatId, boolean> = {};
@@ -1068,14 +1121,18 @@ export class LocalTransport implements GameTransport {
         }
         continue;
       }
-      if (!this.isLonePass(dp)) {
+      const pass = this.autoPassOption(dp);
+      if (!pass) {
         this.humanSeat = dp.seat;
         return;
       }
       // AN AUTO-PASS WAITS LIKE A PERSON (docs/meialua-ideas-design.md
       // §2.2). Answered at once, it told every screen that the seat had
       // nothing to play. The answer is still the ordinary `pass` command,
-      // so the command log, replays and saves are exactly as before.
+      // so the command log, replays and saves are exactly as before. The
+      // same wait, and the same masked view, for a lone pass and for one
+      // the standing switches take (§4.4): which of the two it was must
+      // not show either.
       // Already waiting on this very question: leave it be. Re-drawing the
       // wait on every re-entry would restart it, and leak the old timer.
       if (this.lonePassTimer !== null && this.lonePassSeq === dp.seq) return;
@@ -1087,7 +1144,7 @@ export class LocalTransport implements GameTransport {
         this.lonePassTimer = setTimeout(() => this.lonePassDue(seq), wait);
         return;
       }
-      this.engine.choose(dp.options[0]!.id);
+      this.engine.choose(pass.id);
     }
   }
 
@@ -1109,7 +1166,8 @@ export class LocalTransport implements GameTransport {
     this.lonePassTimer = null;
     this.lonePassSeq = null;
     const dp = this.engine.decision();
-    if (dp && dp.seq === seq && this.isLonePass(dp)) this.engine.choose(dp.options[0]!.id);
+    const pass = dp && dp.seq === seq ? this.autoPassOption(dp) : null;
+    if (pass) this.engine.choose(pass.id);
     this.pumpLoop();
     this.emit();
   }
@@ -1119,7 +1177,7 @@ export class LocalTransport implements GameTransport {
   private nextIsAutomatic(): boolean {
     const dp = this.engine.decision();
     if (!dp) return false;
-    return this.agents[dp.seat] !== undefined || this.isLonePass(dp);
+    return this.agents[dp.seat] !== undefined || this.autoPassOption(dp) !== null;
   }
 
   /** Cancel BOTH automatic timers: an AI's paced move and a waiting
@@ -1207,8 +1265,14 @@ export class LocalTransport implements GameTransport {
     // table is the AI's, not a person's, and nobody is stalling.
     if (this.pump !== null) return false;
     if (this.agents[dp.seat] !== undefined) return false;
-    if (turnSeatOf(this.engine.state) === dp.seat) return false;
+    if (this.onOwnTurn(dp)) return false;
     return dp.options.some((o) => o.kind === "pass");
+  }
+
+  /** Is this decision on the deciding seat's OWN turn? The one test both
+   *  the pass clock and the standing switches (§4.4) spare a seat by. */
+  private onOwnTurn(dp: DecisionPoint, state: GameState = this.engine.state): boolean {
+    return turnSeatOf(state) === dp.seat;
   }
 
   /**
@@ -1255,6 +1319,32 @@ export class LocalTransport implements GameTransport {
   }
 
   /**
+   * The `pass` this transport takes for a PERSON's seat, or null when they
+   * are asked: a lone pass with auto-pass on, or a question every real
+   * option of which the seat's standing switches decline
+   * (docs/meialua-ideas-design.md §4.4).
+   *
+   * ALWAYS THE OPTION WHOSE KIND IS `pass`, never `options[0]`. A seat an
+   * agent plays is the agent's (bots are untouched by the switches).
+   *
+   * THE SWITCHES NEVER ACT ON THE SEAT'S OWN TURN (owner ruling,
+   * 0.13.66), by the same test the pass clock spares it by (`onOwnTurn`):
+   * that is where the real decisions are, so a marked master never ends a
+   * master phase. The lone-pass toggle has no turn test, and keeps none: a
+   * lone pass is a question with one answer.
+   */
+  private autoPassOption(
+    dp: DecisionPoint,
+    state: GameState = this.engine.state,
+  ): LegalOption | null {
+    if (this.agents[dp.seat] !== undefined) return null;
+    if (this.isLonePass(dp)) return dp.options[0]!;
+    const sw = this.passSwitches[dp.seat];
+    if (!sw || this.onOwnTurn(dp, state)) return null;
+    return switchedPass(dp, state, sw);
+  }
+
+  /**
    * Rewind past decisions this transport answers itself.
    *
    * Undo replays a shorter command log, and `stepAutomatic` then re-answers
@@ -1272,7 +1362,7 @@ export class LocalTransport implements GameTransport {
     for (;;) {
       const dp = engine.decision();
       if (!dp) return engine;
-      if (!this.agents[dp.seat] && !this.isLonePass(dp)) return engine;
+      if (!this.agents[dp.seat] && !this.autoPassOption(dp, engine.state)) return engine;
       const commands = [...engine.state.commandLog];
       if (commands.length === 0) return engine;
       engine = undo(this.setup, commands, 1);

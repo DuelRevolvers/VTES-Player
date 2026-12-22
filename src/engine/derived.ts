@@ -442,6 +442,26 @@ export function sequencingOrder(
   return order;
 }
 
+/**
+ * Is this action directed at `seat`? "An action of one Methuselah's minion
+ * that targets one or more other Methuselahs, or the minions or cards they
+ * control" (glossary, p. 42; Who May Attempt to Block, p. 25). The
+ * announcement already folds a targeted minion or card into its
+ * CONTROLLER's seat (`target`, see `ActionFrame.targetMinion`), so the
+ * question is the frame's two fields.
+ *
+ * THE ONE QUESTION. The "Only usable during an action directed at you"
+ * rule, the "…directed at their controller" static and the standing
+ * auto-pass switches (docs/meialua-ideas-design.md §4.4) all ask it here.
+ * Takes the announcement event as well as the frame: both carry the pair.
+ */
+export function actionDirectedAt(
+  af: { directed: boolean; target: SeatId | null },
+  seat: SeatId,
+): boolean {
+  return af.directed && af.target === seat;
+}
+
 /** Directed: only the targeted Methuselah(s) may block; undirected: prey
  *  first, then predator (rulebook p. 25). */
 export function defendersFor(state: GameState, af: ActionFrame): SeatId[] {
@@ -1295,7 +1315,7 @@ function conditionHolds(
     // "…directed at their controller" — the action names a seat (p. 25)
     // and that seat is the one this static's bearer answers to.
     if (c.directedAtController) {
-      if (!announced.directed || announced.target !== bearer.controller) return false;
+      if (!actionDirectedAt(announced, bearer.controller)) return false;
     }
     // "…during directed / undirected actions": only whether the action
     // names a seat, not which one.

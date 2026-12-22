@@ -33,7 +33,15 @@ import type { SeatId } from "../engine/index.ts";
 import type { DrawView, TimeLeft } from "../ui/tournament.ts";
 import { timeLeftOf } from "../ui/tournament.ts";
 import type { GameHistory, GameTransport, LogNotice, RewindKind } from "../ui/transport.ts";
-import type { HostMessage, PeerChannel, SyncMsg, WireDraw, WireDrop } from "./protocol.ts";
+import type { PassSwitches } from "../ui/passswitches.ts";
+import type {
+  HostMessage,
+  PeerChannel,
+  SetAutoPassMsg,
+  SyncMsg,
+  WireDraw,
+  WireDrop,
+} from "./protocol.ts";
 import { PROTOCOL_VERSION } from "./protocol.ts";
 
 export class PeerTransport implements GameTransport {
@@ -174,6 +182,33 @@ export class PeerTransport implements GameTransport {
     this.channel.send({ type: "wait", seq: this.dp.seq });
     this.emit();
   }
+
+  /**
+   * Auto-pass for this seat, enforced by the HOST (docs/meialua-ideas-design.md
+   * §4.4): the lone-pass toggle and the three standing switches, sent whole.
+   * Ids are the stand-ins this client was sent. The last one sent is kept,
+   * so `autoPassSent` can say what the host was told. A spectator has no
+   * seat, so sends nothing.
+   */
+  sendAutoPass(on: boolean, switches: PassSwitches): void {
+    if (this.spectating || !this.channel.open) return;
+    const msg: SetAutoPassMsg = {
+      type: "setAutoPass",
+      on,
+      undirected: switches.undirected,
+      onlyBlockers: switches.onlyBlockers === null ? null : [...switches.onlyBlockers],
+      skipCards: [...switches.skipCards],
+    };
+    this.autoPassLast = msg;
+    this.channel.send(msg);
+  }
+
+  /** What `sendAutoPass` last sent, or null. */
+  get autoPassSent(): SetAutoPassMsg | null {
+    return this.autoPassLast;
+  }
+
+  private autoPassLast: SetAutoPassMsg | null = null;
 
   /** The host's time limit, as `passIn` is told (§9.4.4): what was left
    *  when the sync was built, counted down from its arrival while it runs. */

@@ -34,6 +34,7 @@ import { minionName, narrate, owned } from "./narrate.ts";
 import type { RuleSection } from "./rules.ts";
 import { CREDITS, RULE_SECTIONS, searchRules } from "./rules.ts";
 import type { LogNotice } from "./transport.ts";
+import type { PassSwitches } from "./passswitches.ts";
 import type { DropBanner } from "./dropseat.ts";
 import { clockText } from "./dropseat.ts";
 import type { NudgeButton } from "./nudge.ts";
@@ -2733,6 +2734,68 @@ function settingsPanel(input: RenderInput): string {
     </div>`;
 }
 
+/**
+ * The standing auto-pass switches for YOUR OWN seat
+ * (docs/meialua-ideas-design.md §4.4), under the auto-pass rows: one box
+ * each, and for the two that name things, a box per minion you control and
+ * per card in your hand. Everything here is off until ticked. A marked
+ * minion or card that leaves play or hand is simply not listed any more.
+ */
+function standingSwitches(input: RenderInput): string {
+  const sw = input.passSwitches;
+  const you = input.localSeat;
+  if (!sw || !you) return "";
+  const seat = input.state.seats.find((s) => s.id === you);
+  if (!seat) return "";
+  const minions = seat.minions.filter((m) => m.controller === you);
+  const blockersOn = sw.onlyBlockers !== null;
+  const seen = new Map<string, number>();
+  const hand = seat.hand
+    .filter((c) => !isFaceDown(c))
+    .map((c) => {
+      const n = (seen.get(c.name) ?? 0) + 1;
+      seen.set(c.name, n);
+      return { id: c.id, label: n > 1 ? `${c.name} (${n})` : c.name };
+    });
+  const box = (cls: string, attr: string, id: string, on: boolean, label: string, off = false): string => `
+    <label class="toggle">
+      <input type="checkbox" class="${cls}" data-${attr}="${esc(id)}"
+             ${on ? "checked" : ""} ${off ? "disabled" : ""} /> ${esc(label)}
+    </label>`;
+  return `
+        <div class="sethead">Standing auto-pass (your seat)</div>
+        <p class="setnote">
+          Questions you have answered in advance. Your seat is passed for,
+          after the same short wait as any auto-pass, only when
+          <b>every</b> choice it has is one you ticked off here. Anything
+          else is still asked.
+        </p>
+        <label class="toggle">
+          <input type="checkbox" id="pass-undirected" ${sw.undirected ? "checked" : ""} />
+          Don't ask me to block undirected actions
+        </label>
+        <p class="setnote">An action directed at you, or at a minion or card you control, still asks.</p>
+        <label class="toggle">
+          <input type="checkbox" id="pass-onlyblock" ${blockersOn ? "checked" : ""} />
+          Only these minions block
+        </label>
+        <div class="setseats">${
+          minions.length > 0
+            ? minions
+                .map((m) =>
+                  box("pass-blocker", "minion", m.id, blockersOn && sw.onlyBlockers!.includes(m.id), m.name, !blockersOn),
+                )
+                .join("")
+            : `<span class="dim">No minions in play.</span>`
+        }</div>
+        <p class="setnote"><b>Don't wait on these cards</b> — a question whose only plays are ticked cards is passed:</p>
+        <div class="setseats">${
+          hand.length > 0
+            ? hand.map((c) => box("pass-card", "card", c.id, sw.skipCards.includes(c.id), c.label)).join("")
+            : `<span class="dim">No cards in hand.</span>`
+        }</div>`;
+}
+
 function generalSettings(
   input: RenderInput,
   authority: boolean,
@@ -2760,6 +2823,7 @@ function generalSettings(
             : ""
         }
         <div class="setseats">${seats.map(seatRow).join("")}</div>
+        ${standingSwitches(input)}
       </section>
 
       <section>
@@ -3145,6 +3209,9 @@ export interface RenderInput {
   judgeCanGoBack?: boolean;
   /** Seat id → auto-pass when Pass is the only option. */
   autoPass: Record<string, boolean>;
+  /** Your own seat's standing auto-pass switches
+   *  (docs/meialua-ideas-design.md §4.4); absent with no seat of your own. */
+  passSwitches?: PassSwitches;
   /** Seats an AI is playing (phase 5). */
   aiSeats: Record<string, boolean>;
   /** True while an AI's move is being held back so it can be watched. The

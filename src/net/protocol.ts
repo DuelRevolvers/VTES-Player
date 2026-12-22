@@ -214,6 +214,28 @@ export interface WaitMsg {
   seq: number;
 }
 
+/**
+ * This guest's auto-pass for ITS OWN seat (docs/meialua-ideas-design.md
+ * §4.4): the lone-pass toggle and the three standing switches, all in one
+ * message, sent whenever one changes and once when the table opens (a
+ * reconnect included). The host takes the seat from the connection, never
+ * from the message, so nobody sets another seat's. Ids are this peer's
+ * stand-in ids; the host maps them back and keeps only minions that seat
+ * controls and cards in its hand. A malformed message is ignored whole; a
+ * spectator's is ignored.
+ */
+export interface SetAutoPassMsg {
+  type: "setAutoPass";
+  /** Answer a lone Pass (the existing toggle). */
+  on: boolean;
+  /** Don't ask me to block undirected actions. */
+  undirected: boolean;
+  /** Only these minions block, or null for off. */
+  onlyBlockers: string[] | null;
+  /** Don't wait on these hand cards. */
+  skipCards: string[];
+}
+
 /** "Look at this" (docs/meialua-ideas-design.md §6.3): a face-up card,
  *  by this peer's stand-in id, or a mat. The host checks it and refuses
  *  quietly. */
@@ -254,6 +276,7 @@ export type PeerMessage =
   | DropVoteMsg
   | NudgeMsg
   | WaitMsg
+  | SetAutoPassMsg
   | PingMsg;
 
 /**

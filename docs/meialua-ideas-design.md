@@ -94,7 +94,7 @@ then the rest. Each phase is a set of builds, one version each.
 | 6. End of game | 9.1 Stats; 9.2 End screen and share image; 9.3 Copy a deck after the game | The stats feed the end screen. |
 | 7. Learning | 8.4 Phase tips; 7.3 Hint button; 8.3 Tutorial; 8.5 Report a problem and its viewer (0.12.83); then 9.4.7 Concession | The tutorial uses the tips and the step tracker. The owner queued concession after 8.5 on December 11, 2026, and split the report viewer from the report the same day. |
 | 8. Polish | 11 Sound | Feel, not function. |
-| On request | ~~4.7 **Wait** button~~ (**built, 0.13.65**); 7.1 Bot explanations; 4.4 Standing auto-pass switches; ~~4.5 Hand copies together~~ (**built, 0.13.63**); ~~10.1 Import fixer~~ (**built, 0.13.64**); 10.3 Crypt makeup | Useful, but nobody has asked for them. |
+| On request | ~~4.7 **Wait** button~~ (**built, 0.13.65**); 7.1 Bot explanations; ~~4.4 Standing auto-pass switches~~ (**built, 0.13.66**); ~~4.5 Hand copies together~~ (**built, 0.13.63**); ~~10.1 Import fixer~~ (**built, 0.13.64**); 10.3 Crypt makeup | Useful, but nobody has asked for them. |
 | Allowed, not scheduled | 4.8 Skipping empty phases; 9.4 Tournament options | The owner allowed both on December 4, 2026. 9.4 starts by reading the VEKN tournament rules. |
 | Measure first | 6.2 Connection banner; 10.2 Cancelling off-screen images | Probably covered already. |
 
@@ -1116,6 +1116,72 @@ the host, beside the pass clock; a guest sends its switches with a
 They sit beside **Never auto-skip a player** the way the existing toggle
 does: the player turns them on, for their own seat. They're still a new
 kind of automatic answer. The owner allowed them on December 4, 2026.
+
+**Built (0.13.66):**
+
+- **The rule** is `switchedPass` in `src/ui/passswitches.ts`, pure. A
+  decision passes only when it offers a `pass`, has at least one other
+  option, and every other option is one a switch that is on declines. A
+  lone pass stays the lone-pass toggle's, so a switch can't turn that on
+  by the back door. The answer is the option whose kind is `pass`, never
+  `options[0]`.
+- **What each switch declines.** Undirected: a `declareBlock` option when
+  the action on top of the stack isn't directed at the deciding seat.
+  Only these minions block: a `declareBlock` whose `minion` isn't in the
+  set (null is off; on with nobody ticked means none of them blocks).
+  Don't wait on these cards: a `playCard` whose `card` (the instance id,
+  not the id string) is marked. Nothing else is ever declined: an
+  ability, a cancel, an unmarked card or an allowed blocker means the
+  seat is asked.
+- **"Directed at you"** is the rulebook's: "an action of one Methuselah's
+  minion that targets one or more other Methuselahs, or the minions or
+  cards they control" (glossary, p. 42; Who May Attempt to Block, p. 25).
+  The announcement already folds a targeted minion or card into its
+  controller's seat (`ActionFrame.target`), so the test is
+  `directed && target === seat`. That question now has one home,
+  `actionDirectedAt` in `src/engine/derived.ts`. The "Only usable during
+  an action directed at you" rule (`compile.ts`) and the "…directed at
+  their controller" static (`derived.ts`) were both asking it inline, and
+  now call it. No rule changed. A rush at your minion is directed at you,
+  so it still asks. An action directed at another seat isn't directed at
+  you, so a block there (only a card allows one, p. 25) is declined too.
+- **Where it runs.** In `LocalTransport`, on the host, through
+  `autoPassOption`, beside the lone pass: the same 1 to 3 second wait from
+  §2.2, the same masked view while it runs (the screen never turns to
+  the seat being passed for), and undo steps back past it as it does past
+  a lone pass. Bots are untouched: a seat an agent plays is the agent's.
+  **The switches never act on your own turn** (owner ruling, 0.13.66).
+  They use the same test the pass clock spares a seat by (`onOwnTurn`
+  in `transport.ts`, which `passClockApplies` also calls), so a master
+  phase with every master in hand marked is still asked. The lone-pass
+  toggle is unchanged and has no turn test: a lone pass is a question
+  with one answer.
+- **Checked on arrival** (`setPassSwitches`, through `cleanPassSwitches`):
+  a malformed shape is refused whole. A blocker must be a minion that
+  seat controls and a card must be in its hand. Any other id is dropped.
+  A marked minion or card that later leaves play or the hand simply stops
+  mattering.
+- **The guest fix.** Until now a guest's own auto-pass checkbox was
+  stored on its screen and never reached the host, so it did nothing.
+  One guest-to-host message, `setAutoPass { on, undirected, onlyBlockers,
+  skipCards }`, now carries the existing toggle and the three switches.
+  `PeerTransport.sendAutoPass` sends it on every change and when the
+  table opens, a reconnect included. The host (`HostSession.onSetAutoPass`)
+  takes the seat from the connection, maps the stand-in ids back through
+  the alias book, and ignores a spectator. The protocol version is
+  unchanged: the message is additive, as `wait` was.
+- **What's kept.** "Don't ask me to block undirected actions" is kept
+  across games, per seat, in settings (`passUndirected`), like the
+  toggle. The minion and card sets are per game, so they live in memory
+  on the table (`DebugApp`).
+- **UI.** In Settings, under the auto-pass rows, for your own seat only
+  (none in hotseat or for a spectator): the undirected box, the "Only
+  these minions block" box with a box per minion you control (greyed
+  while it's off), and a box per card in your hand. Two copies of a card
+  are listed as "Name" and "Name (2)".
+- Tests: `tests/ui/autopass-switches.test.ts`,
+  `tests/net/autopass-switches.test.ts`, and two render tests in
+  `tests/ui/render.test.ts`.
 
 ### 4.5 Hand copies together
 

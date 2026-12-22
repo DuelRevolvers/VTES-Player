@@ -86,6 +86,8 @@ function screen(
     hintsSetting?: boolean;
     /** Learn to play's panel (§8.3). */
     tutorial?: TutorialView | null;
+    /** Your own seat's standing auto-pass switches (§4.4). */
+    passSwitches?: import("../../src/ui/passswitches.ts").PassSwitches;
   } = {},
 ): string {
   const t = new LocalTransport({ setup, ...(opts.omniscient ? { omniscient: true } : {}) });
@@ -138,6 +140,7 @@ function screen(
     ...(opts.hint !== undefined ? { hint: opts.hint } : {}),
     ...(opts.hintsSetting !== undefined ? { hintsSetting: opts.hintsSetting } : {}),
     ...(opts.tutorial !== undefined ? { tutorial: opts.tutorial } : {}),
+    ...(opts.passSwitches !== undefined ? { passSwitches: opts.passSwitches } : {}),
   });
 }
 
@@ -464,6 +467,52 @@ describe("the settings menu", () => {
     }
     expect(html).toContain('id="autopass-all"');
     expect(html).toContain('id="omni"');
+  });
+
+  /** The standing switches (§4.4): your own seat's, every box off until
+   *  ticked, and none at all without a seat of your own. */
+  it("draws the standing auto-pass switches for your own seat, all off by default", () => {
+    const you = config.decks[0]!.seat;
+    const off = { undirected: false, onlyBlockers: null, skipCards: [] };
+    const html = screen({ settingsOpen: true, canModerate: false, localSeat: you, passSwitches: off });
+    expect(html).toMatch(/<input type="checkbox" id="pass-undirected"\s*\/>/);
+    expect(html).toMatch(/<input type="checkbox" id="pass-onlyblock"\s*\/>/);
+    const cards = html.match(/<input[^>]*class="pass-card"[^>]*>/g) ?? [];
+    expect(cards.length).toBeGreaterThan(0);
+    for (const box of cards) expect(box).not.toContain("checked");
+    // One box per minion you control, unticked and greyed while "only these
+    // minions block" is off.
+    const blockers = html.match(/<input[^>]*class="pass-blocker"[^>]*>/g) ?? [];
+    const yours = new LocalTransport({ setup }).view().seats.find((s) => s.id === you)!.minions;
+    expect(blockers).toHaveLength(yours.length);
+    for (const box of blockers) {
+      expect(box).not.toContain("checked");
+      expect(box).toContain("disabled");
+    }
+
+    // Without a seat of your own (hotseat, spectating) there is nothing.
+    const none = screen({ settingsOpen: true, passSwitches: off });
+    expect(none).not.toContain('id="pass-undirected"');
+    expect(screen({ settingsOpen: true, localSeat: you })).not.toContain('id="pass-undirected"');
+  });
+
+  it("ticks what is on, and only the cards marked", () => {
+    const you = config.decks[0]!.seat;
+    const t = new LocalTransport({ setup });
+    t.setLocalSeat(you);
+    const hand = t.view().seats.find((s) => s.id === you)!.hand;
+    const html = screen({
+      settingsOpen: true,
+      localSeat: you,
+      passSwitches: { undirected: true, onlyBlockers: [], skipCards: [hand[0]!.id] },
+    });
+    expect(html).toMatch(/id="pass-undirected" checked/);
+    expect(html).toMatch(/id="pass-onlyblock" checked/);
+    const ticked = (html.match(/<input[^>]*class="pass-card"[^>]*>/g) ?? []).filter((b) =>
+      b.includes("checked"),
+    );
+    expect(ticked).toHaveLength(1);
+    expect(ticked[0]).toContain(`data-card="${hand[0]!.id}"`);
   });
 });
 

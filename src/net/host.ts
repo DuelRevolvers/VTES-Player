@@ -87,6 +87,7 @@ import type {
   PingMsg,
   SyncMsg,
   RewindAnswerMsg,
+  SetAutoPassMsg,
   WaitMsg,
   WireDraw,
   WireDrop,
@@ -458,6 +459,7 @@ export class HostSession {
     else if (msg.type === "dropVote") this.onDropVote(channel, msg);
     else if (msg.type === "nudge") this.onNudge(channel, msg);
     else if (msg.type === "wait") this.onWait(channel, msg);
+    else if (msg.type === "setAutoPass") this.onSetAutoPass(channel, msg);
     else if (msg.type === "ping") this.onPing(channel, msg);
     else if (msg.type === "drawOffer") this.onDrawOffer(channel, msg);
     else if (msg.type === "drawAnswer") this.onDrawAnswer(channel, msg);
@@ -485,6 +487,34 @@ export class HostSession {
     // off the wire: a number or nothing.
     if (!peer || typeof msg.seq !== "number") return;
     this.transport.extendPassClock(msg.seq, peer.seat);
+  }
+
+  // --- auto-pass (docs/meialua-ideas-design.md §4.4) ----------------------
+
+  /**
+   * A seated guest's auto-pass for its own seat: the lone-pass toggle and
+   * the standing switches. Before this message a guest's toggle was stored
+   * on its own screen and never reached the host, so it did nothing.
+   *
+   * The seat comes from the connection, never from the message, so a guest
+   * cannot set anybody else's. Every field is data off the wire: a
+   * malformed message is ignored whole, with no ack. Ids arrive as this
+   * peer's stand-ins and are mapped back through the alias book;
+   * `setPassSwitches` then keeps only minions the seat controls and cards
+   * in its hand.
+   */
+  private onSetAutoPass(channel: HostChannel, msg: SetAutoPassMsg): void {
+    const peer = [...this.peers.values()].find((p) => p.channel === channel);
+    // A spectator holds no seat, so has no auto-pass to set.
+    if (!peer || typeof msg.on !== "boolean") return;
+    const switches = {
+      undirected: msg.undirected,
+      onlyBlockers: msg.onlyBlockers,
+      skipCards: msg.skipCards,
+    };
+    // The switches first, so a refused shape sets nothing at all.
+    if (!this.transport.setPassSwitches(peer.seat, switches, (id) => this.aliases.real(id))) return;
+    this.transport.setAutoPass(peer.seat, msg.on);
   }
 
   // --- ping (docs/meialua-ideas-design.md §6.3) ---------------------------

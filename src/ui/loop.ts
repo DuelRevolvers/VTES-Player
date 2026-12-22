@@ -80,6 +80,7 @@ import { clockText, dropBanner } from "./dropseat.ts";
 import type { RewindView } from "./rewindask.ts";
 import { rewindBanner, runRewind } from "./rewindask.ts";
 import type { GameTransport, RewindKind } from "./transport.ts";
+import type { PassSwitches } from "./passswitches.ts";
 import { LocalTransport } from "./transport.ts";
 import { ReplayTransport } from "./replay.ts";
 import { PLATFORM_VERSION } from "../version.ts";
@@ -412,6 +413,7 @@ export class DebugApp {
       this.settings = {
         ...this.settings,
         autoPass: { [you]: true },
+        passUndirected: {},
         aiSeats: {},
         passTimeoutMs: 0,
         hints: false,
@@ -449,6 +451,11 @@ export class DebugApp {
         if (on) this.transport.setAgent(seat, botAgentFor(seat));
       }
     }
+    // Your own seat's auto-pass, to the authority: the standing switches
+    // here, and for a guest the lone-pass toggle too, which before §4.4
+    // never left its screen. A guest's table is built on its first sync, a
+    // reconnect included, so this is the resend on (re)connect.
+    this.pushAutoPass();
     // Once: these listeners live on the root, which survives every repaint.
     this.wireZoom();
     this.wireHeldSelects();
@@ -887,6 +894,9 @@ export class DebugApp {
         this.transport instanceof LocalTransport
           ? this.transport.autoPassSeats
           : this.settings.autoPass,
+      ...(this.table.localSeat && !(this.transport instanceof ReplayTransport)
+        ? { passSwitches: this.ownSwitches() }
+        : {}),
       aiSeats:
         this.transport instanceof LocalTransport
           ? this.transport.agentSeats
@@ -1719,6 +1729,43 @@ export class DebugApp {
       this.root.querySelectorAll(".droptarget, .insert-before, .insert-after, .dragsource"),
     )) {
       el.classList.remove("droptarget", "insert-before", "insert-after", "dragsource");
+    }
+  }
+
+  /**
+   * The standing auto-pass switches' per-game halves
+   * (docs/meialua-ideas-design.md §4.4): the minions allowed to block (null
+   * is off) and the hand cards not waited on, by the ids THIS client sees
+   * (a guest's are stand-ins). In memory only, with the table: the ids
+   * mean nothing in another game. The "undirected" switch is in settings.
+   */
+  private passBlockers: string[] | null = null;
+  private passSkipCards: string[] = [];
+
+  /** Your own seat's switches as they stand. */
+  private ownSwitches(): PassSwitches {
+    const you = this.table.localSeat ?? null;
+    return {
+      undirected: you !== null && this.settings.passUndirected?.[you] === true,
+      onlyBlockers: this.passBlockers === null ? null : [...this.passBlockers],
+      skipCards: [...this.passSkipCards],
+    };
+  }
+
+  /**
+   * Tell the authority your own seat's auto-pass. ENFORCED THERE, never
+   * here: the host's own screen sets its transport directly, and a guest
+   * sends one `setAutoPass` message with the lone-pass toggle and the
+   * switches together. No seat of your own (hotseat, spectating, a
+   * report), nothing to send.
+   */
+  private pushAutoPass(): void {
+    const you = this.table.localSeat ?? null;
+    if (you === null) return;
+    if (this.transport instanceof LocalTransport) {
+      this.transport.setPassSwitches(you, this.ownSwitches());
+    } else {
+      this.transport.sendAutoPass?.(this.settings.autoPass[you] ?? false, this.ownSwitches());
     }
   }
 
@@ -2679,7 +2726,68 @@ export class DebugApp {
     eventSwitch("#tips", (on) => (this.settings.tips = on));
     eventSwitch("#hints", (on) => (this.settings.hints = on));
 
-    if (!(this.transport instanceof LocalTransport)) return;
+    // THE STANDING AUTO-PASS SWITCHES (§4.4), your own seat's, on the host's
+    // screen and a guest's alike: `pushAutoPass` hands them to the
+    // authority, which enforces them.
+    const you = this.table.localSeat ?? null;
+    if (you !== null) {
+      const changed = (): void => {
+        this.pushAutoPass();
+        this.paint();
+      };
+      const undirected = this.root.querySelector<HTMLInputElement>("#pass-undirected");
+      undirected?.addEventListener("change", () => {
+        const on = undirected.checked;
+        const stored = { ...(this.settings.passUndirected ?? {}) };
+        if (on) stored[you] = true;
+        else delete stored[you];
+        this.settings.passUndirected = stored;
+        saveSettings(this.settings);
+        changed();
+      });
+      const only = this.root.querySelector<HTMLInputElement>("#pass-onlyblock");
+      only?.addEventListener("change", () => {
+        this.passBlockers = only.checked ? [] : null;
+        changed();
+      });
+      const toggleIn = (list: string[], id: string, on: boolean): string[] =>
+        on ? (list.includes(id) ? list : [...list, id]) : list.filter((x) => x !== id);
+      for (const box of Array.from(this.root.querySelectorAll<HTMLInputElement>(".pass-blocker"))) {
+        box.addEventListener("change", () => {
+          const id = box.dataset["minion"];
+          if (!id || this.passBlockers === null) return;
+          this.passBlockers = toggleIn(this.passBlockers, id, box.checked);
+          changed();
+        });
+      }
+      for (const box of Array.from(this.root.querySelectorAll<HTMLInputElement>(".pass-card"))) {
+        box.addEventListener("change", () => {
+          const id = box.dataset["card"];
+          if (!id) return;
+          this.passSkipCards = toggleIn(this.passSkipCards, id, box.checked);
+          changed();
+        });
+      }
+    }
+
+    if (!(this.transport instanceof LocalTransport)) {
+      // A GUEST'S OWN AUTO-PASS ROW. Before §4.4 it was stored here and
+      // never reached the host, so ticking it did nothing; it now goes in
+      // the same message as the switches. Only its own seat is drawn.
+      for (const box of Array.from(
+        this.root.querySelectorAll<HTMLInputElement>(".autopass-seat"),
+      )) {
+        box.addEventListener("change", () => {
+          const seat = box.dataset["seat"];
+          if (!seat || seat !== you) return;
+          this.settings.autoPass[seat] = box.checked;
+          saveSettings(this.settings);
+          this.pushAutoPass();
+          this.paint();
+        });
+      }
+      return;
+    }
     const t = this.transport;
 
     // Debug reveal — only a local/host client can have one, since only it
@@ -2819,6 +2927,7 @@ export class DebugApp {
       this.transport.setAutoPass(you, this.settings.autoPass[you] ?? false);
       this.transport.setPassTimeout(this.settings.passTimeoutMs);
     }
+    this.pushAutoPass();
   }
 
   private setBusy(busy: boolean): void {

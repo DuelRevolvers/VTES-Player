@@ -42,6 +42,7 @@ import type {
   DeckGatedWindow,
 } from "../../engine/index.ts";
 import {
+  actionDirectedAt,
   ashReviveChoices,
   pricedCardOf,
   isDeckGatedWindow,
@@ -351,7 +352,7 @@ function rulesHold(
         if (af.actionKind !== "bleed" || af.target !== ctx.seat) return false;
         break;
       case "actionDirectedAtYou":
-        if (!af.directed || af.target !== ctx.seat) return false;
+        if (!actionDirectedAt(af, ctx.seat)) return false;
         break;
       case "afterBlockCombat": {
         // "Only usable after a combat between a blocking minion YOU control

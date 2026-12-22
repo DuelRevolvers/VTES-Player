@@ -231,3 +231,14 @@ down.
 - **No clock on a mandatory decision**, by design (§2). A table stalled on
   a strike choice has no automatic way out, and inventing one would be the
   auto-skip the owner ruled out.
+
+## 8. Its neighbours: the standing switches (0.13.66)
+
+The standing auto-pass switches (`meialua-ideas-design.md` §4.4) live
+beside this clock in `LocalTransport` and follow the same four rules from
+§0. **They never act on a seat's own turn**, through the same test
+(`onOwnTurn`, which `passClockApplies` calls too). The lone-pass toggle
+alone has no own-turn test. Both take only an offered `pass`. During a switch's random wait the clock keeps running, as it does
+for a lone pass. A guest's toggle and switches now reach the host in one
+`setAutoPass` message. Before 0.13.66 a guest's toggle never left its
+screen.

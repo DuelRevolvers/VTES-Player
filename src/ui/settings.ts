@@ -20,6 +20,12 @@ const KEY = "vtes-ui-settings";
 export interface UiSettings {
   /** Seat id → answer automatically when Pass is that seat's only option. */
   autoPass: Record<string, boolean>;
+  /** Seat id → "don't ask me to block undirected actions", the one standing
+   *  auto-pass switch kept across games (docs/meialua-ideas-design.md
+   *  §4.4). The other two name minions and cards, whose ids are per game,
+   *  so they live in memory with the table. Optional: a blob from before
+   *  it existed reads as all off. */
+  passUndirected?: Record<string, boolean>;
   /** Seat id → an AI plays this seat (phase 5). A preference like the
    *  others: it never reaches the command log, so a save replays the same
    *  game whether or not the loading client hands the seat back to an AI. */
@@ -352,11 +358,19 @@ export function loadSettings(): UiSettings {
     const raw = localStorage.getItem(KEY);
     // The spread would share DEFAULT_SETTINGS' own objects and arrays with
     // every caller, so each mutable field is replaced with a fresh one.
-    if (!raw) return { ...DEFAULT_SETTINGS, autoPass: {}, aiSeats: {}, botNames: [], botPlaystyles: [], keybinds: { ...DEFAULT_KEYBINDS } };
+    if (!raw) return { ...DEFAULT_SETTINGS, autoPass: {}, passUndirected: {}, aiSeats: {}, botNames: [], botPlaystyles: [], keybinds: { ...DEFAULT_KEYBINDS } };
     const parsed = JSON.parse(raw) as Partial<UiSettings>;
     return {
       autoPass:
         parsed.autoPass && typeof parsed.autoPass === "object" ? { ...parsed.autoPass } : {},
+      // Only a stored `true` turns a seat's switch on: it decides when a
+      // block question is answered for somebody.
+      passUndirected:
+        parsed.passUndirected && typeof parsed.passUndirected === "object"
+          ? Object.fromEntries(
+              Object.entries(parsed.passUndirected).filter(([, on]) => on === true),
+            )
+          : {},
       aiSeats:
         parsed.aiSeats && typeof parsed.aiSeats === "object" ? { ...parsed.aiSeats } : {},
       // A stored preference from before this setting existed, or a hand-
@@ -408,7 +422,7 @@ export function loadSettings(): UiSettings {
       hints: parsed.hints !== false,
     };
   } catch {
-    return { ...DEFAULT_SETTINGS, autoPass: {}, aiSeats: {}, botNames: [], botPlaystyles: [], keybinds: { ...DEFAULT_KEYBINDS } };
+    return { ...DEFAULT_SETTINGS, autoPass: {}, passUndirected: {}, aiSeats: {}, botNames: [], botPlaystyles: [], keybinds: { ...DEFAULT_KEYBINDS } };
   }
 }
 
