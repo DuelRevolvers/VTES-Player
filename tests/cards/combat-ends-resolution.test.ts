@@ -378,6 +378,93 @@ describe("Form of Mist superior: 1 blood and +1 stealth only when the action goe
 });
 
 // ---------------------------------------------------------------------------
+// The blocker's Torrent or Form of Mist (§14.17.12, 0.13.57)
+// ---------------------------------------------------------------------------
+
+describe("a blocker's Torrent or Form of Mist ends combat but never continues the action", () => {
+  // "If this vampire was blocked": the blocker wasn't. Its strike still ends
+  // combat; no continue is queued, no rider blood is paid, and the hunt fails
+  // as blocked. The blocked actor's own copy, in the same fixture, continues.
+  const CASES = [
+    { name: "Torrent", id: "t", cardCost: 2, rider: { kind: "continueAction", minion: "V1", bloodCost: 0, stealth: 0 } },
+    { name: "Form of Mist", id: "fm", cardCost: 0, rider: { kind: "continueAction", minion: "V1", bloodCost: 1, stealth: 1 } },
+  ] as const;
+
+  for (const c of CASES) {
+    it(`NEGATIVE: W blocks and plays ${c.name} superior; combat ends, the hunt fails, W pays only the card's cost`, () => {
+      const state = game([], [[c.id, c.name]]);
+      Object.assign(minion(state, "W").disciplines, { cel: "superior", pro: "superior" });
+      const engine = engineFor(state);
+      blockedHunt(engine);
+      use(engine, "Alice", "strike:hand");
+      walk(engine, at("Bob", "combat.chooseStrike"));
+      const wBlood = minion(state, "W").blood;
+      const stealthEvents = (): number => state.eventLog.filter((e) => e.type === "StealthModified").length;
+      const stealthBefore = stealthEvents(); // the hunt's own +1 (p. 21)
+      strikeWith(engine, "Bob", c.name, "superior", "W", c.id);
+      const cf = combat(state)!;
+      // The strike ends combat, and carries no continue.
+      expect(cf.strikes.opposing?.combatEnds).toBe(true);
+      expect(cf.strikes.opposing?.ridersOnResolve).toBeUndefined();
+      const seen: string[] = [];
+      walk(engine, () => !combat(state), seen);
+      expect(state.eventLog.some((e) => e.type === "CombatEnded")).toBe(true);
+      expect(cf.afterCombatEnds.some((r) => r.kind === "continueAction")).toBe(false);
+      // The action was never rewound to state A: still blocked, it fails.
+      expect(action(state)?.step).not.toBe("A");
+      // No rider blood, no stealth; only the card's own cost (Torrent 2).
+      // V1's hand strike never resolves: W's ended the combat first.
+      expect(minion(state, "W").blood).toBe(wBlood - c.cardCost);
+      expect(state.eventLog.some((e) => e.type === "DamageInflicted")).toBe(false);
+      expect(mistStealth(state)).toBe(0);
+      expect(seen.some((s) => s.includes(`choice:${c.name}:`))).toBe(false);
+      walk(engine, done(state), seen);
+      expect(resolved(state)).toEqual([false]);
+      expect(stealthEvents()).toBe(stealthBefore);
+    });
+
+    it(`positive control: V1, blocked, plays ${c.name} superior in the same fixture, and the hunt continues`, () => {
+      const state = game([[c.id, c.name]], [[`${c.id}2`, c.name]]);
+      Object.assign(minion(state, "W").disciplines, { cel: "superior", pro: "superior" });
+      const engine = engineFor(state);
+      blockedHunt(engine);
+      strikeWith(engine, "Alice", c.name, "superior", "V1", c.id);
+      expect(combat(state)?.strikes.acting?.ridersOnResolve).toEqual([c.rider]);
+      const v1Blood = minion(state, "V1").blood;
+      walk(engine, at("Bob", "combat.chooseStrike"));
+      use(engine, "Bob", "strike:hand");
+      walk(engine, () => !combat(state));
+      expect(action(state)?.step).toBe("A");
+      expect(minion(state, "V1").blood).toBe(v1Blood - c.rider.bloodCost);
+      walk(engine, done(state));
+      expect(resolved(state)).toEqual([true]);
+    });
+  }
+
+  it("backstop: a continue rider naming the blocker, queued by hand, is ignored as combat ends", () => {
+    const state = game([], [["fm", "Form of Mist"]]);
+    Object.assign(minion(state, "W").disciplines, { pro: "superior" });
+    const engine = engineFor(state);
+    blockedHunt(engine);
+    use(engine, "Alice", "strike:hand");
+    walk(engine, at("Bob", "combat.chooseStrike"));
+    strikeWith(engine, "Bob", "Form of Mist", "superior", "W", "fm");
+    const cf = combat(state)!;
+    expect(cf.afterCombatEnds.some((r) => r.kind === "continueAction")).toBe(false);
+    // What the pre-0.13.57 compiler queued for the blocker's strike.
+    cf.afterCombatEnds.push({ kind: "continueAction", minion: "W", bloodCost: 1, stealth: 1 });
+    const wBlood = minion(state, "W").blood;
+    walk(engine, () => !combat(state));
+    expect(state.eventLog.some((e) => e.type === "CombatEnded")).toBe(true);
+    expect(minion(state, "W").blood).toBe(wBlood);
+    expect(mistStealth(state)).toBe(0);
+    expect(action(state)?.step).not.toBe("A");
+    walk(engine, done(state));
+    expect(resolved(state)).toEqual([false]);
+  });
+});
+
+// ---------------------------------------------------------------------------
 // Fast Reaction after Torrent (regression)
 // ---------------------------------------------------------------------------
 

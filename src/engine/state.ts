@@ -6388,6 +6388,26 @@ export function rangeAlreadySet(cf: CombatFrame): boolean {
   return cf.rangeSetThisRound === true;
 }
 
+/**
+ * "If this vampire was blocked [while performing an action], the action
+ * continues as if unblocked" (Torrent, Form of Mist, a hand line by hand,
+ * §14.3): the action whose block made `cf`, when `minion` is that action's
+ * actor and it is still blocked by `cf`'s opponent; null otherwise. Never
+ * the blocker, who wasn't blocked. The combat came from a block
+ * [RTR 19970630], of the nearest action below it. The one question every
+ * `continueAction` rider asks before it is queued. Hand play §14.17.12.
+ */
+export function blockedActionOf(state: GameState, cf: CombatFrame, minion: MinionId): ActionFrame | null {
+  if (!cf.fromBlock || cf.acting !== minion) return null;
+  const at = state.frames.indexOf(cf);
+  for (let i = at - 1; i >= 0; i--) {
+    const f = state.frames[i]!;
+    if (f.kind !== "action") continue;
+    return f.acting === minion && f.step === "blocked" && f.blockedBy === cf.opposing ? f : null;
+  }
+  return null;
+}
+
 /** The reason a set-the-range option gives when `rangeAlreadySet` refuses
  *  it, so every gate shows the same words. */
 export const RANGE_ALREADY_SET = "the range is already set this round";

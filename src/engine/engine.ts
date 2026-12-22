@@ -5465,8 +5465,12 @@ export class VtesEngine implements EngineOps {
           // [LSJ 20060902]; owner, §14.17.7 question 3). If not, nothing is
           // paid (Form of Mist's 1 blood), no stealth is added, and the
           // action stays blocked, so it fails.
+          //
+          // "If this vampire was blocked": the rider is queued only for the
+          // blocked actor (`blockedActionOf`, §14.17.12); asked again here
+          // as a backstop, so a blocker's rider never continues the action.
           const af = this.action();
-          if (!af || af.step !== "blocked") break;
+          if (!af || af.step !== "blocked" || af.acting !== r.minion) break;
           const m = findMinion(this.state, r.minion);
           if (!m || !isReady(m) || m.blood < r.bloodCost) break;
           if (r.bloodCost > 0) {

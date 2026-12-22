@@ -5864,8 +5864,8 @@ changed.
   `sendToTorpor` op at a real End of Round decision. Bob's Taste of Vitae
   keeps that step open. The guard is still needed, because a later card or
   hand tool may reach it.
-- **Defect, not fixed: a blocker's Torrent or Form of Mist continues the
-  acting minion's action.** The built `continueAction` rider never asks
+- **Defect, fixed in 0.13.57 (§14.17.12): a blocker's Torrent or Form of
+  Mist continues the acting minion's action.** The built `continueAction` rider never asks
   whether its minion is the action's actor. If the blocking vampire plays
   Torrent superior or Form of Mist superior, the action continues as if
   unblocked, and Form of Mist charges the blocker 1 blood. Both cards say
@@ -6243,3 +6243,38 @@ prevention window has something in it.
   modelled as environmental. Whether an ally playing it makes the damage
   the ally's isn't settled here: no pooled or dealt ally has Potence, so
   no ally can play it yet.
+
+#### 14.17.12 Built: a blocker's Torrent or Form of Mist (0.13.57)
+
+This version fixes the defect §14.17.8 records (owner approved). Both
+cards say "if this vampire was blocked", and the blocker wasn't.
+
+**What changed.**
+
+- **One question, `blockedActionOf(state, cf, minion)`** (`state.ts`): the
+  action whose block made `cf`, when `minion` is its actor and it's still
+  blocked by `cf`'s opponent; otherwise null. Tool B's `unblockedHolds`
+  (`handplay.ts`) now asks it instead of its own copy of the same guards.
+- **Not queued.** `afterCombatRidersOf` (`compile.ts`) puts the
+  `continueAction` rider on the strike only when `blockedActionOf` holds
+  for the striker in the innermost combat. A blocker's Torrent or Form of
+  Mist superior still ends combat. Its player pays only the card's own
+  cost (Torrent's 2 blood). No rider blood is burned, no stealth is added,
+  and the action stays blocked, so it fails. No continue choice exists to
+  offer: Form of Mist's "can burn 1 blood" is applied by the rider.
+- **Backstop.** The `continueAction` case in `applyAfterCombatRiders`
+  (`engine.ts`) also requires `af.acting === r.minion`.
+- Unchanged: `NEW_COMBAT_FATE` (Psyche!, Fast Reaction) and the dodge
+  rule (`ON_OPPOSING_MINION`).
+
+**New tests** (`tests/cards/combat-ends-resolution.test.ts`, "a blocker's
+Torrent or Form of Mist ends combat but never continues the action"):
+
+- For each card, the blocker plays it at superior: the strike ends combat
+  and carries no rider, nothing is queued, the action is never rewound,
+  no stealth is added, the blocker pays only the card's cost, no choice
+  for the card is offered, and the hunt fails.
+- Positive control, for each card: the blocked actor plays it in the same
+  fixture, and the hunt continues (Form of Mist burns its 1 blood).
+- Backstop: a `continueAction` rider naming the blocker, pushed onto the
+  combat's queue by hand, does nothing as combat ends.

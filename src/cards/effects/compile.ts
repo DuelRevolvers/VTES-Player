@@ -50,6 +50,7 @@ import {
   pressBarred,
   rangeAlreadySet,
   RANGE_ALREADY_SET,
+  blockedActionOf,
   actionCardTypes,
   actionRequiresClans,
   receivedVictoryPointSinceLastTurn,
@@ -2364,7 +2365,10 @@ function afterCombatRidersOf(
   if (e.attachSelf) {
     out.push({ kind: "attachSelf", minion, seat: play.seat, cardId: play.card.id, name: play.card.name });
   }
-  if (e.continueAction) {
+  // "If this vampire was blocked": only the blocked actor's strike carries
+  // it. A blocker's Torrent or Form of Mist still ends combat, but queues no
+  // continue and costs no blood (hand play §14.17.12).
+  if (e.continueAction && blockedHere(ops, minion)) {
     out.push({
       kind: "continueAction",
       minion,
@@ -2383,6 +2387,17 @@ function afterCombatRidersOf(
     }
   }
   return out;
+}
+
+/** Was `minion` blocked, in the combat being fought now? `blockedActionOf`
+ *  asked of the innermost combat. */
+function blockedHere(ops: EngineOps, minion: string): boolean {
+  const frames = ops.state.frames;
+  for (let i = frames.length - 1; i >= 0; i--) {
+    const f = frames[i]!;
+    if (f.kind === "combat") return blockedActionOf(ops.state, f, minion) !== null;
+  }
+  return false;
 }
 
 /**

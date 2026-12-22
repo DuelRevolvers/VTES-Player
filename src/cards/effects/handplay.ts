@@ -47,7 +47,7 @@ import type {
   SeatId,
   VampireTitle,
 } from "../../engine/index.ts";
-import { RED_LIST_TAG, SLAVE_TAG_PREFIX, TITLE_SECT, canAct, capacityOf, currentBleed, findMinion, isReady, newCycle, preyOf, rangeAlreadySet } from "../../engine/index.ts";
+import { RED_LIST_TAG, SLAVE_TAG_PREFIX, TITLE_SECT, blockedActionOf, canAct, capacityOf, currentBleed, findMinion, isReady, newCycle, preyOf, rangeAlreadySet } from "../../engine/index.ts";
 import { backfillCentralQueries } from "./cards.ts";
 import {
   HAND_WINDOW_KEY,
@@ -1358,24 +1358,17 @@ const COMBAT_PARAMS = [
  * action>, the action continues as if unblocked" (§14.3): whether the
  * window's combat is the block of an action by its combatant that the
  * line names. The guards are the built `continueAction` rider's (Form of
- * Mist, Torrent) asked early, so the tool is never offered where the rider
- * would do nothing: the combat came from a block [RTR 19970630], of the
- * action below it, which is still blocked by this combat's opponent, and
- * its actor is the card's minion, never the blocker. A political action
+ * Mist, Torrent), `blockedActionOf`, asked early, so the tool is never
+ * offered where the rider would do nothing: the combat came from a block
+ * [RTR 19970630], of the action below it, which is still blocked by this
+ * combat's opponent, and its actor is the card's minion, never the
+ * blocker. A political action
  * is known by the frame's flag, as `viewFor` knows it.
  */
 function unblockedHolds(state: GameState, cf: CombatFrame, minion: string, cond: HandUnblockedIf): boolean {
-  if (!cf.fromBlock || cf.acting !== minion) return false;
-  const at = state.frames.indexOf(cf);
-  let af: ActionFrame | null = null;
-  for (let i = at - 1; i >= 0; i--) {
-    const f = state.frames[i]!;
-    if (f.kind === "action") {
-      af = f;
-      break;
-    }
-  }
-  if (!af || af.acting !== minion || af.step !== "blocked" || af.blockedBy !== cf.opposing) return false;
+  // The built cards' question, asked in one place (§14.17.12).
+  const af = blockedActionOf(state, cf, minion);
+  if (!af) return false;
   if (cond === "any") return true;
   if (af.actionKind === "bleed") return false;
   return cond === "nonBleed" || af.political !== true;
