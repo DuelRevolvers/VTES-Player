@@ -48,6 +48,8 @@ import {
   maneuverBarred,
   noTimingWindow,
   pressBarred,
+  rangeAlreadySet,
+  RANGE_ALREADY_SET,
   actionCardTypes,
   actionRequiresClans,
   receivedVictoryPointSinceLastTurn,
@@ -5626,6 +5628,9 @@ function compileCombatCard(spec: CardSpec): CardHandler {
             // not" (High Ground) — an asymmetry, not a property, so both
             // sides are read.
             const srl = mode.effects.find((e) => e.kind === "setRangeLong");
+            // "If another effect was already setting that round's range,
+            // that effect has priority" [PIB 20120214]. Hand play §14.17.5.
+            if (srl && rangeAlreadySet(cf)) { refuse(ctx, "barred", RANGE_ALREADY_SET); continue; }
             if (srl?.kind === "setRangeLong" && srl.requiresFlightAdvantage) {
               const foe = findMinion(ctx.state, side === "acting" ? cf.opposing : cf.acting);
               // ANY attached card, not `minionHasTag` — that reads the
@@ -11506,6 +11511,9 @@ function addWeaponAbilities(spec: CardSpec, handler: CardHandler): void {
         cf.fromBlock &&
         cf.round === 1 &&
         cf.range !== "long" &&
+        // [PIB 20120214]: another effect set this round's range first.
+        // Hand play §14.17.5.
+        !rangeAlreadySet(cf) &&
         // The BEARER must be the one who blocked — the blocker is the
         // opposing side of an action's combat.
         side === "opposing"
@@ -11640,10 +11648,10 @@ function addWeaponAbilities(spec: CardSpec, handler: CardHandler): void {
         return;
       }
       if (act === "snipe") {
-        ops.setCombatRange("long");
         // "…and their initial strike that round must be with this
-        // weapon" — the .44 ruling's commitment (§3).
-        ops.commitStrikeTo(owner.minion, entry.card.id);
+        // weapon" — the .44 ruling's commitment (§3), only if the Rifle
+        // is what set the range [RTR 20020501] [PIB 20120214].
+        if (ops.setCombatRange("long")) ops.commitStrikeTo(owner.minion, entry.card.id);
         return;
       }
       if (act === "cancelKeyword") {
@@ -19356,9 +19364,12 @@ function addRetainerAbilities(spec: CardSpec, handler: CardHandler): void {
     // §3).
     if (ra.burnBloodToSetRange && ctx.window === "combat.beforeRange") {
       const cf = ctx.combat;
-      if (cf && cf.round === 1 && bearer.blood >= ra.burnBloodToSetRange.blood) {
+      // [PIB 20120214]: another effect set this round's range first. Both
+      // ranges, the current one too: setting it skips Determine Range, so
+      // close set at close still stops a maneuver to long [RTR 19970630].
+      // Hand play §14.17.5.
+      if (cf && cf.round === 1 && !rangeAlreadySet(cf) && bearer.blood >= ra.burnBloodToSetRange.blood) {
         for (const range of ["close", "long"] as const) {
-          if (cf.range === range) continue;
           out.push({
             id: `ability:${spec.name}:${entry.card.id}:range:${range}`,
             kind: "useAbility",

@@ -68,7 +68,11 @@ Two rulings are worth recording and neither needed code:
 - *"Once the range is set, no other effect can be used to reset the range
   that round"* [RTR 19970630] — the engine's `RangeSet` already skips the
   determine-range step, so this is describing what happens rather than
-  asking for anything.
+  asking for anything. **Wrong, corrected in 0.13.55**
+  (`hand-play-design.md` §14.17.5): `setCombatRange` only wrote the range,
+  and the step still ran. It now marks the round, the step is skipped, and
+  Omael Kuman offers both ranges, the current one too, as setting it is
+  now a real choice.
 - *"If another effect was already setting that round's range, that effect
   has priority"* [PIB 20120214] — priority between two pre-range setters
   is a question the pool cannot currently ask, since nothing else in it

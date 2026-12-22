@@ -63,8 +63,8 @@ describe("the clauses the audit refuses for a vampire (§14.16)", () => {
     // An immunity (p. 32: the damage is inflicted unsuccessfully).
     ["Carolina Vález (G5)", "Carolina is immune to damage from allies and retainers.", /^an immunity is one the engine would have to apply by itself: "immune to"/],
     ["Mictlantecuhtli (G5)", "Mictlantecuhtli is immune to damage from weapons.", /^an immunity is one the engine would have to apply by itself/],
-    // Setting the range and skipping the Determine Range step.
-    ["Cailean (G2)", "Each round of combat, before range is determined, Cailean can set the range for that round. If he does so, skip the Determine Range step for that round.", /^skipping the Determine Range step has no tool yet/],
+    // (Cailean (G2)'s set-the-range and skip were here until 0.13.55; they
+    // are carried out now, below.)
     // A cancel: the cancel tool is only in a hand card's own as-played window.
     ["Asguresh (G5)", "During a combat, Asguresh can cancel a combat card played by the opposing minion as it is played, and its cost is not paid.", /^a cancel from a card in play can't be played by hand yet/],
     ["Khalu (G3)", "Khalu may burn 5 blood to cancel a minion card played by your predator or prey as it is played (no cost is paid).", /^a cancel from a card in play can't be played by hand yet/],
@@ -84,6 +84,22 @@ describe("the clauses the audit refuses for a vampire (§14.16)", () => {
   ])("%s is refused by its reason, and dealt without the sentence", (name, sentence, reason) => {
     expect(why(card(name))).toMatch(reason);
     expect(why(without(card(name), sentence))).toBe("DEALT");
+  });
+
+  it("Cailean (G2) is dealt since §14.17.5; any other wording of either half is still refused", () => {
+    const cailean = card("Cailean (G2)");
+    const SET = "Each round of combat, before range is determined, Cailean can set the range for that round.";
+    const SKIP = "If he does so, skip the Determine Range step for that round.";
+    expect(cailean.text).toContain(`${SET} ${SKIP}`);
+    expect(why(cailean)).toBe("DEALT");
+    // The skip in other words: the extras entry still refuses it.
+    expect(why({ ...cailean, text: cailean.text.replace(SKIP, "If he does so, skip the Determine Range step for the combat.") })).toMatch(
+      /^skipping the Determine Range step has no tool yet/,
+    );
+    // "Set the range" in other words, with no skip: `ALLY_REFUSED`'s entry.
+    expect(why({ ...cailean, text: cailean.text.replace(`${SET} ${SKIP}`, "Once each combat, Cailean can set the range for that round.") })).toMatch(
+      /^setting the range has no tool yet/,
+    );
   });
 
   it("NEGATIVE: a sentence naming flight other than \"Flight [FLIGHT].\" is still refused", () => {

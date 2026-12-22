@@ -1633,9 +1633,9 @@ function vampireRefusal(text: string, name: string): string | undefined {
     // "Make a younger non-titled Sabbat vampire you control Black Hand"
     // (Gerald FitzGerald): `PERMANENT_REFUSED`'s trait a card gives.
     [/\bmake [^.]*\b(?:Black Hand|a Seraph|Red List|infernal)\b/, "giving a minion a trait can't be played by hand yet"],
-    // "Cailean can set the range for that round. If he does so, skip the
-    // Determine Range step": the range tool sets the range, and no tool
-    // skips the step's maneuvers.
+    // "Skip the Determine Range step": refused for any wording but
+    // Cailean's, which `handVampireDef` lifts before asking (§14.17.5),
+    // as the range tool carries it out.
     [/\bskip the Determine Range step\b/i, "skipping the Determine Range step has no tool yet"],
   ];
   const lists = [
@@ -2002,7 +2002,20 @@ export function handVampireDef(card: CatalogCard): HandVampireVerdict {
   // `ALLY_REFUSED`: what the readers for a card in play refuse and no tool
   // or built rule carries out for a vampire either. Last, so a vampire
   // refused before keeps the reason it had.
-  const vr = vampireRefusal(effects, card.name);
+  //
+  // §14.17.5: Cailean's exact two sentences. The hand `range` tool, in his
+  // own window in Before Range, sets the range and the round's mark, and
+  // the engine skips Determine Range for a marked round [RTR 19970630]
+  // [ANK 20180720]. Both halves are carried out, so both are lifted from
+  // the audit for this wording alone: the "skip" (the extras entry) and
+  // "set the range" (`ALLY_REFUSED`'s entry, which the skip's reason hid
+  // until it was lifted). Any other wording of either is still refused.
+  // The ability keeps the whole text, for its player to read.
+  const first = /^[^\s,(]+/.exec(card.name)![0].replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  const ownRangeSet = new RegExp(
+    `\\bEach round of combat, before range is determined, ${first} can set the range for that round\\. If (?:he|she|they) does so, skip the Determine Range step for that round\\.`,
+  );
+  const vr = vampireRefusal(effects.replace(ownRangeSet, " "), card.name);
   if (vr !== undefined) return { refused: vr };
 
   return {

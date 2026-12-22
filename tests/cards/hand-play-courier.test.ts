@@ -471,33 +471,36 @@ describe("'-1 intercept when attempting to block a vampire', by the engine", () 
 describe("Black Hand / Nosferatu antitribu", () => {
   const deckOf = (file: CatalogFile) => handPrecons(file).find((p) => p.name === "Nosferatu antitribu" && p.set === "Black Hand");
 
-  // Dealable from step 5 (0.13.51) until §14.16 (0.13.52): the audit
-  // refuses Cailean's "skip the Determine Range step", which no tool does.
-  it("Courier no longer blocks it: Cailean alone does, since the §14.16 audit", () => {
+  // Dealable from step 5 (0.13.51) until §14.16 (0.13.52), whose audit
+  // refused Cailean's "skip the Determine Range step", and dealable again
+  // since §14.17.5 (0.13.55): the range tool sets the round's mark, which
+  // skips the step (tests/cards/range-set-skips-determine.test.ts).
+  it("Courier doesn't block it, nor Cailean since §14.17.5: it is dealable", () => {
     const deck = deckOf(catalog);
     expect(deck).toBeDefined();
-    expect(deck!.blocked.map((b) => b.name)).toEqual(["Cailean (G2)"]);
-    expect(deck!.blocked[0]!.reason).toMatch(/^skipping the Determine Range step has no tool yet/);
-    expect(deck!.dealable).toBe(false);
+    expect(deck!.blocked).toEqual([]);
+    expect(deck!.dealable).toBe(true);
   });
 
-  it("POSITIVE control: with Cailean's skip unprinted, it is dealable", () => {
-    const plain: CatalogFile = {
+  it("NEGATIVE control: with Cailean's skip in other words, Cailean blocks it again", () => {
+    const other: CatalogFile = {
       ...catalog,
-      cards: catalog.cards.map((c) => (c.name === "Cailean (G2)" ? { ...c, text: "Sabbat Archbishop of Detroit." } : c)),
+      cards: catalog.cards.map((c) =>
+        c.name === "Cailean (G2)" ? { ...c, text: c.text.replace("for that round. If", "for the combat. If") } : c,
+      ),
     };
-    const deck = deckOf(plain)!;
-    expect(deck.blocked).toEqual([]);
-    expect(deck.dealable).toBe(true);
+    const deck = deckOf(other)!;
+    expect(deck.blocked.map((b) => b.name)).toEqual(["Cailean (G2)"]);
+    expect(deck.dealable).toBe(false);
   });
 
-  it("NEGATIVE control: with Courier's look unread, Courier blocks it too", () => {
+  it("NEGATIVE control: with Courier's look unread, Courier blocks it", () => {
     const unread: CatalogFile = {
       ...catalog,
       cards: catalog.cards.map((c) => (c.name === COURIER ? { ...c, text: c.text.replace("the top card", "the top two cards") } : c)),
     };
     const deck = deckOf(unread)!;
-    expect(deck.blocked.map((b) => b.name)).toEqual(["Cailean (G2)", COURIER]);
+    expect(deck.blocked.map((b) => b.name)).toEqual([COURIER]);
     expect(deck.dealable).toBe(false);
   });
 });

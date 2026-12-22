@@ -171,6 +171,7 @@ import {
   isReady,
   maneuverBarred,
   pressBarred,
+  rangeAlreadySet,
   mustHunt,
   newCycle,
   standingSeats,
@@ -3572,6 +3573,20 @@ export class VtesEngine implements EngineOps {
     switch (cf.step) {
       case "beforeRange":
         if (cycleQuiescent(cf.cycle)) {
+          // "Once the range is set, no other effect can be used to reset
+          // the range that round, but other pre-range effects can be
+          // played afterwards. Skip the Determine Range step for that
+          // round" [RTR 19970630] [ANK 20180720]. Before Range ran to
+          // quiet; the step a maneuver would reopen is skipped, as the
+          // range step's own end does (`applyCombatPass`). No step is
+          // added, so `combatDecision` and `applyCombatPass` are
+          // unchanged. Hand play §14.17.5.
+          if (rangeAlreadySet(cf)) {
+            this.emit({ type: "RangeSet", range: cf.range });
+            cf.step = "beforeStrikes";
+            cf.cycle = newCycle(cf.cycle.order);
+            return true;
+          }
           cf.step = "range";
           cf.awaiting = "acting";
           cf.declines = 0;
@@ -3707,9 +3722,15 @@ export class VtesEngine implements EngineOps {
             cf.round += 1;
             // "…that round is at close range (SKIP the determine range
             // step)" (Immortal Grapple superior). The boundary already
-            // forces close range; the flag skips the step a maneuver
-            // would otherwise reopen (docs/round-end-design.md §2).
-            cf.step = cf.skipRangeNextRound ? "beforeStrikes" : "beforeRange";
+            // forces close range; the flag becomes the round's
+            // range-set mark, which skips the step a maneuver would
+            // otherwise reopen. The round still opens at Before Range:
+            // its own ruling says "other pre-range effects can be played
+            // afterwards" [RTR 19970630] [ANK 20180720], and "that effect
+            // has priority" over another set-the-range [PIB 20120214].
+            // docs/round-end-design.md §2, hand play §14.17.5.
+            cf.step = "beforeRange";
+            cf.rangeSetThisRound = cf.skipRangeNextRound === true;
             cf.skipRangeNextRound = false;
             cf.range = "close";
             cf.strikes = { acting: null, opposing: null };
@@ -3812,18 +3833,16 @@ export class VtesEngine implements EngineOps {
             // "You may SET THE RANGE for the next round" (Target Head) —
             // asked here, the first moment there is known to be a next
             // round. The frame goes on top of the stack, so it is answered
-            // before this round's determine-range step would run, and
-            // answering it skips that step [RTR 19970630].
+            // before this round's Before Range window opens; answering it
+            // sets the range and the mark, and Before Range still runs
+            // [RTR 19970630] [ANK 20180720].
             //
             // Not offered when another effect is already setting this
             // round's range [PIB 20120214]: "that effect has priority",
-            // and `skipRangeNextRound` (Immortal Grapple) is one.
+            // and Immortal Grapple superior's mark, set just above, is one.
             const pending = cf.pendingSetRange ?? [];
             cf.pendingSetRange = [];
-            // `skipRangeNextRound` was consumed above and is already
-            // false; the step it left behind is the readable form of the
-            // same fact.
-            if (cf.step === "beforeRange") {
+            if (!rangeAlreadySet(cf)) {
               for (const p of pending) {
                 this.raiseChoice({
                   seat: p.seat,
@@ -7452,8 +7471,18 @@ export class VtesEngine implements EngineOps {
     cf.committedStrike[this.sideOf(cf, minion)] = cardId;
   }
 
-  setCombatRange(range: "close" | "long"): void {
-    this.requireCombat().range = range;
+  /** "Set the range for the round": the range, and the round's mark, so
+   *  Determine Range is skipped and no other effect can reset it
+   *  [RTR 19970630] [ANK 20180720] [PIB 20120214]. Every set-the-range
+   *  card calls this, so it is also where "that effect has priority" is
+   *  re-derived at resolution: a range already set this round stays, and
+   *  the answer is false. Hand play §14.17.5. */
+  setCombatRange(range: "close" | "long"): boolean {
+    const cf = this.requireCombat();
+    if (rangeAlreadySet(cf)) return false;
+    cf.range = range;
+    cf.rangeSetThisRound = true;
+    return true;
   }
 
   /** "Once each combat" for an ability that is not a prevention (Sword of
@@ -16753,6 +16782,9 @@ export class VtesEngine implements EngineOps {
       }));
     }
     if (frame.key === AIM_SET_RANGE) {
+      // [PIB 20120214]: another effect set this round's range first.
+      const cf = this.combatFrame();
+      if (!cf || rangeAlreadySet(cf)) return [];
       return (["close", "long"] as const).map((r) => ({
         id: `choice:${frame.cardName}:${frame.cardId}:${AIM_SET_RANGE}:${r}`,
         kind: "answerChoice" as const,
@@ -17010,12 +17042,19 @@ export class VtesEngine implements EngineOps {
     if (frame.key === AIM_SET_RANGE) {
       const cf = this.combatFrame();
       const range = option.params["range"];
-      if (cf && (range === "close" || range === "long")) {
-        cf.range = range;
-        // "Skip the Determine Range step for that round" [RTR 19970630] —
-        // and with it, "no other effect can be used to reset the range
-        // that round", since the step is where they would be played.
-        if (cf.step === "beforeRange") cf.step = "beforeStrikes";
+      // Re-derived at resolution: a range set since the question was asked
+      // has priority [PIB 20120214].
+      // The range and the round's mark: Before Range still runs, so "other
+      // pre-range effects can be played afterwards", and then Determine
+      // Range is skipped [RTR 19970630] [ANK 20180720].
+      if (cf && (range === "close" || range === "long") && this.setCombatRange(range)) {
+        // The other combatant's Target Head, asked in the same breath: the
+        // first answered has priority, so its question goes [PIB 20120214].
+        for (let i = this.state.frames.length - 1; i >= 0; i--) {
+          const f = this.state.frames[i]!;
+          if (f.kind === "combat") break;
+          if (f.kind === "choice" && f.key === AIM_SET_RANGE) this.state.frames.splice(i, 1);
+        }
       }
       return;
     }

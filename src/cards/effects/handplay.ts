@@ -47,7 +47,7 @@ import type {
   SeatId,
   VampireTitle,
 } from "../../engine/index.ts";
-import { RED_LIST_TAG, SLAVE_TAG_PREFIX, TITLE_SECT, canAct, capacityOf, currentBleed, findMinion, isReady, newCycle, preyOf } from "../../engine/index.ts";
+import { RED_LIST_TAG, SLAVE_TAG_PREFIX, TITLE_SECT, canAct, capacityOf, currentBleed, findMinion, isReady, newCycle, preyOf, rangeAlreadySet } from "../../engine/index.ts";
 import { backfillCentralQueries } from "./cards.ts";
 import {
   HAND_WINDOW_KEY,
@@ -1509,10 +1509,15 @@ function combatToolOptions(
   if (BEFORE_RESOLUTION.has(cf.step) && !cf.firstStrikeRound?.[side]) {
     opt(`firststrike:${m.id}`, `${who} gets first strike this round`, tool("firstStrike", m.id, null));
   }
-  // "Set the range for this round": before it is determined (p. 29).
-  if (cf.step === "beforeRange") {
-    const to = cf.range === "close" ? "long" : "close";
-    opt(`range:${to}`, `the range is ${to}`, tool("range", to, null));
+  // "Set the range for this round": before it is determined (p. 29), and
+  // only once a round, as "that effect has priority" [PIB 20120214]. Both
+  // ranges, the current one too: setting it skips Determine Range, so
+  // close set at close still stops a maneuver to long [RTR 19970630]
+  // (Cailean). Hand play §14.17.5.
+  if (cf.step === "beforeRange" && !rangeAlreadySet(cf)) {
+    for (const to of ["close", "long"] as const) {
+      opt(`range:${to}`, `set the range to ${to} for this round (no maneuvers)`, tool("range", to, null));
+    }
   }
   opt("endcombat", "combat ends", tool("endCombat", null, null));
 }
@@ -2170,6 +2175,8 @@ export function applyHandTool(
       return;
     }
     case "range":
+      // `setCombatRange` sets the round's mark, and keeps a range another
+      // effect set first [PIB 20120214].
       if (target === "close" || target === "long") ops.setCombatRange(target);
       return;
     case "endCombat":

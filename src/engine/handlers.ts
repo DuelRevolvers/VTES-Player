@@ -319,9 +319,11 @@ export interface EngineOps {
    *  (Sniper Rifle) — the .44 ruling's commitment, set from a card in
    *  play rather than by a maneuver. docs/weapon-riders-design.md §3 */
   commitStrikeTo(minion: MinionId, cardId: CardInstanceId): void;
-  /** "Set the range for the first round of the resulting combat to long"
-   *  (Sniper Rifle). */
-  setCombatRange(range: "close" | "long"): void;
+  /** "Set the range for the round" (High Ground, Sniper Rifle, Omael Kuman,
+   *  the hand `range` tool): the range and the round's mark, which skips
+   *  Determine Range [RTR 19970630] [ANK 20180720]. False, and nothing
+   *  changes, when another effect already set it [PIB 20120214]. */
+  setCombatRange(range: "close" | "long"): boolean;
   /** "1 optional press, only usable to CONTINUE combat, each combat"
    *  (Righteous Blade) — a restricted credit, spent before a general one.
    *  docs/weapon-riders-design.md §4 */

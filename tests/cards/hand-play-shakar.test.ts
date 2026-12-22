@@ -401,13 +401,13 @@ describe("Black Hand / Nosferatu antitribu", () => {
   const deckOf = (file: CatalogFile) => handPrecons(file).find((p) => p.name === "Nosferatu antitribu" && p.set === "Black Hand");
 
   // Dealable from step 5 (0.13.51) until §14.16 (0.13.52), whose audit
-  // refuses Cailean's "skip the Determine Range step"; Shakar is not among
-  // its blockers (tests/cards/hand-play-vampire-audit.test.ts).
-  it("is not blocked by Shakar: Cailean alone blocks it since the §14.16 audit", () => {
+  // refused Cailean, and dealable again since §14.17.5 (0.13.55) carries
+  // his set-the-range out (tests/cards/range-set-skips-determine.test.ts).
+  it("is not blocked by Shakar, or by anything: dealable again since §14.17.5", () => {
     const deck = deckOf(catalog);
     expect(deck).toBeDefined();
-    expect(deck!.blocked.map((b) => b.name)).toEqual(["Cailean (G2)"]);
-    expect(deck!.dealable).toBe(false);
+    expect(deck!.blocked).toEqual([]);
+    expect(deck!.dealable).toBe(true);
   });
 
   it("NEGATIVE control: with Shakar's rush unread, Shakar blocks it again", () => {
@@ -416,7 +416,7 @@ describe("Black Hand / Nosferatu antitribu", () => {
       cards: catalog.cards.map((c) => (c.name === SHAKAR ? { ...c, text: c.text.replace(" any younger ", " any older ") } : c)),
     };
     const deck = deckOf(unread)!;
-    expect(deck.blocked.map((b) => b.name)).toEqual(["Cailean (G2)", SHAKAR]);
+    expect(deck.blocked.map((b) => b.name)).toEqual([SHAKAR]);
     expect(deck.dealable).toBe(false);
   });
 });

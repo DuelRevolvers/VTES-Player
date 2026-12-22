@@ -116,6 +116,16 @@ range, that effect has priority" — is the guard beside it: the question is
 not asked when the step is already skipped, which is what Immortal
 Grapple's `skipRangeNextRound` leaves behind.
 
+**Changed in 0.13.55** (`hand-play-design.md` §14.17.5). Moving the step
+straight to `beforeStrikes` also skipped Before Range, against
+[ANK 20180720]: "other pre-range effects can be played afterwards". The
+answer now calls `setCombatRange`, which sets the range and the round's
+`rangeSetThisRound` mark; Before Range runs, and `settleCombat` skips
+Determine Range for a marked round. The question is not asked, and offers
+nothing, while the mark is set (Immortal Grapple's mark included), and the
+first Target Head answered takes the other combatant's question off the
+stack [PIB 20120214].
+
 ## 5. Gates on options, not just on state
 
 Two of the payloads are restrictions, and a restriction that only stops

@@ -855,6 +855,11 @@ export const cardSpecs: CardSpec[] = [
       },
       {
         level: "basic",
+        // Both modes are basic: without the variant the play resolved as
+        // the FIRST basic mode, the maneuver, so the flight clause flipped
+        // the range instead of setting it (found building hand play
+        // §14.17.5, 0.13.55).
+        variant: "flight",
         discipline: null,
         effects: [{ kind: "setRangeLong", requiresFlightAdvantage: true }],
       },

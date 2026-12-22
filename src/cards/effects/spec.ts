@@ -1651,8 +1651,10 @@ export type EffectPrimitive =
    *  long" (High Ground's flight clause). Setting is not maneuvering:
    *  *"once the range is set, no other effect can be used to reset the
    *  range that round"* and the Determine Range step is skipped
-   *  [RTR 19970630] [ANK 20180720], which `setCombatRange` already does.
-   *  `requiresFlightAdvantage` is "if THIS minion has flight and the
+   *  [RTR 19970630] [ANK 20180720]: `setCombatRange` marks the round
+   *  (`rangeSetThisRound`), and `settleCombat` skips the step after Before
+   *  Range; the mode is refused once the mark is set [PIB 20120214]
+   *  (hand play §14.17.5, 0.13.55). `requiresFlightAdvantage` is "if THIS minion has flight and the
    *  opposing minion does not". docs/one-each-round-design.md §3 */
   | { kind: "setRangeLong"; requiresFlightAdvantage?: boolean }
   /** `continueOnly` is "only usable to CONTINUE combat" (Dead-End Alley,

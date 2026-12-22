@@ -87,7 +87,17 @@ already long.
 The flight half **sets** the range, which is a different act:
 *"once the range is set, no other effect can be used to reset the range
 that round"* and the Determine Range step is skipped [RTR 19970630]
-[ANK 20180720] — which is what `setCombatRange` already does.
+[ANK 20180720].
+
+**Corrected in 0.13.55.** This section used to say `setCombatRange`
+already skipped the step. It didn't: it only wrote `cf.range`, so the
+opponent could maneuver the range back. Worse, the flight mode never
+reached it: both modes are basic, so the play resolved as the first one,
+the maneuver, which flipped the range to long. Since 0.13.55 the flight
+mode carries `variant: "flight"`, `setCombatRange` marks the round
+(`rangeSetThisRound`), `settleCombat` goes from a quiet Before Range
+straight to Before Strikes for a marked round, and the mode is refused
+while the mark is set [PIB 20120214] (`hand-play-design.md` §14.17.5).
 
 **And the flight test is not `minionHasTag`.** That helper reads the
 minion's SELF-attached entry, so it answers *"what does this minion

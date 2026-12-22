@@ -280,13 +280,26 @@ describe("Immortal Grapple (100959)", () => {
         dp.options[0]!;
       runTrace(engine, [[dp.seat, pick.id]]);
     }
-    // The press credit came with the superior, so a second round happened
-    // — and it opened past the range step.
-    if (combat(state)) {
-      expect(combat(state)!.round).toBe(round + 1);
-      expect(combat(state)!.step).not.toBe("beforeRange");
-      expect(combat(state)!.skipRangeNextRound).toBe(false);
+    // The press credit came with the superior, so a second round happened.
+    // Since 0.13.55 it opens AT Before Range with the round's range-set
+    // mark, as the card's own ruling says "other pre-range effects can be
+    // played afterwards" [ANK 20180720]; the mark then skips Determine
+    // Range (hand play §14.17.5, tests/cards/range-set-skips-determine.test.ts).
+    expect(combat(state)).toBeDefined();
+    expect(combat(state)!.round).toBe(round + 1);
+    expect(combat(state)!.step).toBe("beforeRange");
+    expect(combat(state)!.rangeSetThisRound).toBe(true);
+    expect(combat(state)!.range).toBe("close");
+    expect(combat(state)!.skipRangeNextRound).toBe(false);
+    const seen: string[] = [];
+    for (let i = 0; i < 40 && combat(state)?.step !== "chooseStrike"; i++) {
+      const dp = engine.decision();
+      if (!dp) break;
+      seen.push(dp.window);
+      runTrace(engine, [[dp.seat, (dp.options.find((o) => o.id === "pass") ?? dp.options[0]!).id]]);
     }
+    expect(combat(state)!.step).toBe("chooseStrike");
+    expect(seen).not.toContain("combat.range");
   });
 
   it("carries the GRAPPLE keyword, which Sword of the Archangel filters on", () => {

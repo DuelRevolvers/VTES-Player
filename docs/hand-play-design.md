@@ -5982,3 +5982,139 @@ behaviour.
   mode's "window" refusal in End of Round. A player sees "not this window"
   for a Psyche! held there. This is a note on the reason shown, not on
   what's offered.
+
+#### 14.17.10 Built: Option C, skip the Determine Range step (0.13.55)
+
+This version builds step 3 of §14.17.6: Option C (§14.17.5), approved with
+question 9.
+
+**What changed.**
+
+- **One mark for the round.** `CombatFrame.rangeSetThisRound` (`state.ts`).
+  `setCombatRange` sets the range and the mark, and now returns whether it
+  did: a range already set stays, so the first effect has priority at
+  resolution too [PIB 20120214]. The new-round reset in `settleCombat`
+  clears the mark.
+- **The skip.** When Before Range is quiet and the mark is set,
+  `settleCombat` emits `RangeSet` and goes to Before Strikes with a fresh
+  cycle, as the range step's own end does in `applyCombatPass`. Before
+  Range itself still runs, so other pre-range effects can be played after
+  the range is set [ANK 20180720], and no maneuver can reset it
+  [RTR 19970630]. No step is added: `combatDecision` and `applyCombatPass`
+  are unchanged, and the `range` step is only never reached in a marked
+  round.
+- **One helper, five gates.** `rangeAlreadySet(cf)` and its reason,
+  `RANGE_ALREADY_SET` (`state.ts`), refuse every set-the-range option
+  while the mark is set:
+  - High Ground's flight mode (`setRangeLong`, the `combat.beforeRange`
+    gate in `compile.ts`), refused as `barred`, so the reason shows.
+  - Sniper Rifle's snipe. It now commits the strike only if it set the
+    range [RTR 20020501].
+  - Omael Kuman's `retainerSetRange`.
+  - Target Head's `AIM_SET_RANGE`: not raised when the new round is already
+    marked, offers nothing while it's marked, and its answer calls
+    `setCombatRange` instead of moving the step. The first one answered
+    takes the other combatant's Target Head question off the stack.
+  - The hand `range` tool (`combatToolOptions` in `handplay.ts`).
+- **Both ranges.** Omael Kuman and the hand `range` tool used to offer only
+  the range the combat wasn't at. Setting the range now skips the step, so
+  close set at close is a real choice: it stops a maneuver to long. Both
+  now offer close and long. Without this, Cailean couldn't set close,
+  which would make him a partial card. High Ground and Sniper Rifle print
+  "to long" only, and Target Head already offered both. **Owner
+  confirmed (2026-12-21):** Omael Kuman ("burn 1 blood to set the range
+  for the round") and Cailean ("can set the range for that round") may
+  set the range the combat is already at; no ruling covers it directly.
+- **Cailean (G2).** `handVampireDef` lifts his exact two sentences from the
+  §14.16 audit: "Each round of combat, before range is determined, Cailean
+  can set the range for that round. If he does so, skip the Determine
+  Range step for that round." His window, opened with `ability:Cailean
+  (G2):V1:hand` in Before Range, offers `hand:range:close` and
+  `hand:range:long`, and the engine skips the step. Checked at build:
+  lifting only the skip wasn't enough. With the skip's reason gone,
+  `ALLY_REFUSED`'s "set the range" entry refused him next ("setting the
+  range has no tool yet"), so both are lifted for this wording. Any other
+  wording of either is still refused.
+- **Immortal Grapple superior: changed.** Its "If another round of combat
+  occurs, that round is at close range (skip the determine range step for
+  that round)" carries the same "Set range" rulings: "Once the range is
+  set, no other effect can be used to reset the range that round, but
+  other pre-range effects can be played afterwards. Skip the Determine
+  Range step for that round" [RTR 19970630] [ANK 20180720], and "that
+  effect has priority" [PIB 20120214]. `skipRangeNextRound` used to open
+  the next round at Before Strikes, which skipped Before Range too. It now
+  sets the new round's mark, and the round opens at Before Range.
+- **Defect found and fixed: High Ground's flight mode never set the
+  range.** Its two modes are both basic with no `variant`, so `modeOf`
+  resolved every play as the first one, the maneuver. In Before Range
+  that flipped close to long, which looked right. The flight mode now
+  carries `variant: "flight"`, so its option id is
+  `play:High Ground:basic:<minion>:flight:<card>`. No other built card has
+  two modes at the same level and variant (checked over `cardSpecs` and
+  `cryptSpecs`).
+- **Docs corrected.** `one-each-round-design.md` §3 (which said
+  `setCombatRange` already skipped the step), `aim-design.md`,
+  `retainer-prices-design.md` and `round-end-design.md` §2.
+
+**What changes in normal games.** After High Ground's flight mode, Sniper
+Rifle, Omael Kuman or Target Head sets the range, the opponent can't
+maneuver it back, and no second set-the-range is offered that round. After
+Immortal Grapple superior, the next round's Before Range window opens, and
+a pre-range card can be played in it. Omael Kuman offers both ranges.
+The bots see no range-step options in a marked round.
+
+**Result: Black Hand / Nosferatu antitribu is dealable again.** Cailean
+was its only blocker. `handPrecons` now lists no blocked card for it.
+
+**New tests.** `tests/cards/range-set-skips-determine.test.ts`, by real
+combats, with W holding a maneuver credit that the Determine Range step
+offers when there is one:
+
+- A positive control: with no range set, the credit is offered at the
+  range step.
+- For each of High Ground, Sniper Rifle, Omael Kuman, Target Head and the
+  hand `range` tool: (a) no `combat.range` decision follows the set, the
+  credit is never offered and stays unspent, and the step is Before
+  Strikes; (b) Increased Strength is still offered and played in Before
+  Range after it; (c) a second set-the-range option is absent, and present
+  again on the same decision with only the mark cleared (High Ground's
+  refusal is pinned by its reason, `barred` / `RANGE_ALREADY_SET`); (d) the
+  next round opens unmarked and its range step offers the credit.
+- Target Head also: declined, round 2 has its range step; two Target Head
+  questions, the first answer removes the second; not asked when Immortal
+  Grapple superior already marked the round.
+- Immortal Grapple superior: round 2 opens at Before Range, marked;
+  Increased Strength is offered, Omael Kuman isn't, and no range step
+  follows.
+- Cailean: dealt with his whole sentence as the ability; another wording
+  of the skip is refused; his window offers both ranges in Before Range,
+  sets close, and the step is skipped; not used, W may maneuver; no range
+  tool once Omael Kuman set the range.
+
+**Changed tests.**
+
+- `round-end.test.ts`, "superior: the next round skips the determine-range
+  step": it asserted the second round opened past Before Range, inside an
+  `if (combat(state))` guard that would have skipped silently. It now
+  asserts the combat is there, the round opens at Before Range with the
+  mark set and close range, and no `combat.range` decision comes before
+  the strike.
+- `hand-play-vampire-audit.test.ts`: Cailean's row in the refused list is
+  gone. A new case checks he is dealt, and that the skip in other words is
+  refused by the skip's reason, and "set the range" in other words by
+  `ALLY_REFUSED`'s.
+- `hand-play-courier.test.ts` and `hand-play-shakar.test.ts`, the Black
+  Hand / Nosferatu antitribu blocks: each pinned Cailean as the deck's
+  only blocker. They now pin no blocker and `dealable`, and each negative
+  control (Courier's look unread, Shakar's rush unread) expects only that
+  card. The courier file's positive control (Cailean's text cut down) is
+  replaced by a negative one: the skip in other words makes Cailean block
+  it again.
+
+**Found while building.**
+
+- High Ground's mode defect, above. It predates this version; a test that
+  only read `cf.range` couldn't see it.
+- `ALLY_REFUSED`'s "set the range" entry was hidden behind the skip's
+  reason in §14.16's record, so lifting the skip alone would have left
+  Cailean refused.

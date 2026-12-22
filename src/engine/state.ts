@@ -4489,9 +4489,21 @@ export interface CombatFrame {
   handStrikesOnly?: boolean;
   /** "If another round of combat occurs, that round is at close range
    *  (skip the determine range step for that round)" (Immortal Grapple
-   *  superior). The boundary already forces close range; this skips the
-   *  step a maneuver would otherwise reopen. */
+   *  superior). The boundary already forces close range; at the new round
+   *  this becomes `rangeSetThisRound`, so the round still opens at Before
+   *  Range [ANK 20180720] and skips only Determine Range. */
   skipRangeNextRound?: boolean;
+  /** An effect has SET this round's range (High Ground's flight mode,
+   *  Sniper Rifle, Omael Kuman, Target Head's choice, Immortal Grapple
+   *  superior, the hand `range` tool). "Once the range is set, no other
+   *  effect can be used to reset the range that round, but other pre-range
+   *  effects can be played afterwards. Skip the Determine Range step for
+   *  that round" [RTR 19970630] [ANK 20180720]: Before Range goes on, then
+   *  `settleCombat` goes straight to Before Strikes; and "that effect has
+   *  priority" [PIB 20120214], so every set-the-range option asks
+   *  `rangeAlreadySet`. Written by `setCombatRange`, cleared by the
+   *  new-round reset. Hand play §14.17.5. */
+  rangeSetThisRound?: boolean;
   /**
    * "THE STRIKE DOES +N DAMAGE" (Target Head) — added to the strike's own
    * damage, which is NOT the same question as `aimBonus`.
@@ -6343,6 +6355,18 @@ export function maneuverBarred(cf: CombatFrame, side: "acting" | "opposing"): bo
   if (r.maneuver) return true;
   return cf.range === "close" ? !!r.noManeuverToLong : !!r.noManeuverToClose;
 }
+
+/** Has an effect already SET this round's range? The one question every
+ *  set-the-range option asks before it is offered, and again as it
+ *  resolves: "if another effect was already setting that round's range,
+ *  that effect has priority" [PIB 20120214]. Hand play §14.17.5. */
+export function rangeAlreadySet(cf: CombatFrame): boolean {
+  return cf.rangeSetThisRound === true;
+}
+
+/** The reason a set-the-range option gives when `rangeAlreadySet` refuses
+ *  it, so every gate shows the same words. */
+export const RANGE_ALREADY_SET = "the range is already set this round";
 
 /** Is `side` barred from pressing in this direction? `toContinue` false is
  *  a press to END, which only ever cancels a standing press (p. 32). */

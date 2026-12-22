@@ -99,6 +99,14 @@ so "that round is at close range" is already true; what the flag adds is
 **skipping the determine-range step**, which is the part a maneuver would
 otherwise reopen.
 
+**Changed in 0.13.55** (`hand-play-design.md` §14.17.5). The flag used to
+open the next round at Before Strikes, past Before Range too. The card's
+own ruling says "other pre-range effects can be played afterwards"
+[RTR 19970630] [ANK 20180720], so the next round now opens at Before
+Range with `rangeSetThisRound` set; the mark refuses any other
+set-the-range [PIB 20120214], and `settleCombat` skips Determine Range
+when Before Range is quiet.
+
 ## 3. Target Vitals — an AIM, and a cancel paid in cards
 
 ```
