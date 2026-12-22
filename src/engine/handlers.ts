@@ -1213,8 +1213,9 @@ export interface CardStrikeParams {
   /** "If the opposing minion has Celerity, he or she can burn N blood to
    *  prevent all damage from this strike" (Stunt Cycle). */
   escapeBlood?: number;
-  /** After-combat riders queued as this strike RESOLVES undodged, never
-   *  when it is chosen (`Strike.ridersOnResolve`, hand play §14.13). */
+  /** After-combat riders queued as this strike RESOLVES, never when it is
+   *  chosen; a dodge drops the ones on the dodging minion
+   *  (`Strike.ridersOnResolve`, hand play §14.13, §14.17.2). */
   ridersOnResolve?: AfterCombatRider[];
 }
 

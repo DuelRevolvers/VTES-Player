@@ -106,7 +106,7 @@ asserted by `tests/cards/no-partial-cards.test.ts`.
 - **Any new `vtes-` localStorage key** must use that prefix; the backup
   takes keys by prefix (`tests/ui/backup.test.ts`).
 
-**Green baseline: 471 test files, 6466 tests** (0.13.52), with
+**Green baseline: 472 test files, 6490 tests** (0.13.53), with
 `npm run typecheck`, `vite build` and `npm run simulate` all clean. If a
 fresh session sees fewer, something regressed.
 
@@ -139,7 +139,8 @@ fresh session sees fewer, something regressed.
    Step 6, the vampire-reader audit (0.13.52, §14.16), refused 41
    vampires, which made Parliament of Shadows and Black Hand / Nosferatu
    antitribu undealable again. **§14.17 is approved** (owner,
-   2026-12-20): the combat-ends fix (0.13.53), Psyche! (0.13.54), then
+   2026-12-20): the combat-ends fix is built (0.13.53, §14.17.8); next
+   Psyche! (0.13.54), then
    Option C (skip Determine Range; Cailean) and Option B (Carolina
    Vález's immunity), which make those two dealable again.
 2. **Card waves — SEPARATE SESSION.** Bundle C wave 138 (Sabbat War, the

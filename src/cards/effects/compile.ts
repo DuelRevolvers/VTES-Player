@@ -9,6 +9,7 @@
 
 import type {
   ActionFrame,
+  AfterCombatRider,
   AshRevive,
   BlockAttemptFrame,
   CardActionParams,
@@ -2336,6 +2337,67 @@ function modeOf(spec: CardSpec, mode: string | null, variant: string | undefined
     ) ?? spec.modes[0];
   if (!found) throw new Error(`${spec.name} has no modes`);
   return found;
+}
+
+/**
+ * "As above, and after combat ends, <do X>" (Catatonic Fear, Kiss of
+ * Cathari, Mercy for the Weak, Pass Through Shadow, Form of Mist, Torrent):
+ * the riders a mode's `afterCombatEnds` effect puts on its combat-ends
+ * strike, as `Strike.ridersOnResolve`. The engine queues them only as that
+ * strike RESOLVES, and a dodge cancels the ones on the dodging minion
+ * (p. 33, `ON_OPPOSING_MINION`). Hand play §14.17.2, question 4.
+ */
+function afterCombatRidersOf(
+  e: Extract<EffectPrimitive, { kind: "afterCombatEnds" }>,
+  play: CardPlayFrame,
+  ops: EngineOps,
+): AfterCombatRider[] {
+  const minion = play.minion;
+  if (!minion) return [];
+  const out: AfterCombatRider[] = [];
+  if (e.damage) {
+    out.push({ kind: "damage", source: minion, amount: e.damage.amount, closeRangeOnly: e.damage.closeRangeOnly });
+  }
+  if (e.stun) out.push({ kind: "stun", source: minion, closeRangeOnly: e.stun.closeRangeOnly });
+  if (e.attachSelf) {
+    out.push({ kind: "attachSelf", minion, seat: play.seat, cardId: play.card.id, name: play.card.name });
+  }
+  if (e.continueAction) {
+    out.push({
+      kind: "continueAction",
+      minion,
+      bloodCost: e.continueAction.bloodCost,
+      stealth: e.continueAction.stealth,
+    });
+  }
+  // "Opposing vampire gains N blood (even at long range)" (Mercy for the
+  // Weak): the opponent is read from the live frame, since the rider has to
+  // name a minion (docs/after-combat-payoffs-design.md §2).
+  if (e.gainBloodOpposing) {
+    const cfNow = ops.state.frames.find((f) => f.kind === "combat");
+    if (cfNow?.kind === "combat") {
+      const foe = cfNow.acting === minion ? cfNow.opposing : cfNow.acting;
+      out.push({ kind: "gainBlood", minion: foe, amount: e.gainBloodOpposing });
+    }
+  }
+  return out;
+}
+
+/**
+ * Every `afterCombatEnds` rider is read off the mode's combat-ends strike
+ * (`afterCombatRidersOf`), so a mode that prints one beside no
+ * `strikeCombatEnds` would compile to a rider with no reader. Thrown at
+ * compile, so the field can't lose its reader (hand play §14.17.2).
+ */
+function assertAfterCombatBesideCombatEnds(spec: CardSpec): void {
+  for (const mode of spec.modes) {
+    const after = mode.effects.some((e) => e.kind === "afterCombatEnds");
+    if (after && !mode.effects.some((e) => e.kind === "strikeCombatEnds")) {
+      throw new Error(
+        `${spec.name}: an "after combat ends" rider (afterCombatEnds) needs a "Strike: combat ends" (strikeCombatEnds) in the same mode`,
+      );
+    }
+  }
 }
 
 // ---------------------------------------------------------------------------
@@ -5979,10 +6041,21 @@ function compileCombatCard(spec: CardSpec): CardHandler {
             if (e.bloodCost && play.minion) {
               ops.emit({ type: "BloodBurned", minion: play.minion, amount: e.bloodCost });
             }
-            ops.chooseCardStrike(play, {
-              combatEnds: true,
-              unlockSelf: e.unlockSelf,
-            });
+            {
+              // "As above, and after combat ends, <do X>": the mode's
+              // `afterCombatEnds` riders ride THIS strike and are queued
+              // only as it resolves (hand play §14.17.2), never here.
+              const after = mode.effects.find((x) => x.kind === "afterCombatEnds");
+              const riders =
+                after?.kind === "afterCombatEnds" && play.minion
+                  ? afterCombatRidersOf(after, play, ops)
+                  : [];
+              ops.chooseCardStrike(play, {
+                combatEnds: true,
+                unlockSelf: e.unlockSelf,
+                ...(riders.length ? { ridersOnResolve: riders } : {}),
+              });
+            }
             break;
           case "strikePreventHandStrike": {
             // The strike itself deals nothing; what it does is arm two
@@ -6083,56 +6156,13 @@ function compileCombatCard(spec: CardSpec): CardHandler {
             }
             ops.preventAllFromOpponentThisRound(play);
             break;
-          case "afterCombatEnds": {
-            if (!play.minion) break;
-            if (e.damage) {
-              ops.addAfterCombatRider({
-                kind: "damage",
-                source: play.minion,
-                amount: e.damage.amount,
-                closeRangeOnly: e.damage.closeRangeOnly,
-              });
-            }
-            if (e.stun) {
-              ops.addAfterCombatRider({
-                kind: "stun",
-                source: play.minion,
-                closeRangeOnly: e.stun.closeRangeOnly,
-              });
-            }
-            if (e.attachSelf) {
-              ops.addAfterCombatRider({
-                kind: "attachSelf",
-                minion: play.minion,
-                seat: play.seat,
-                cardId: play.card.id,
-                name: play.card.name,
-              });
-            }
-            if (e.continueAction) {
-              ops.addAfterCombatRider({
-                kind: "continueAction",
-                minion: play.minion,
-                bloodCost: e.continueAction.bloodCost,
-                stealth: e.continueAction.stealth,
-              });
-            }
-            // "Opposing vampire gains N blood (even at long range)" (Mercy for
-            // the Weak) — the opponent is read from the live frame, since the
-            // rider has to name a minion (§2).
-            if (e.gainBloodOpposing) {
-              const cfNow = ops.state.frames.find((f) => f.kind === "combat");
-              if (cfNow?.kind === "combat") {
-                const foe = cfNow.acting === play.minion ? cfNow.opposing : cfNow.acting;
-                ops.addAfterCombatRider({
-                  kind: "gainBlood",
-                  minion: foe,
-                  amount: e.gainBloodOpposing,
-                });
-              }
-            }
+          case "afterCombatEnds":
+            // Nothing here: the riders ride the mode's combat-ends strike
+            // (`strikeCombatEnds` above, `afterCombatRidersOf`) and are
+            // queued only as that strike resolves. They used to be queued
+            // here, as the strike was CHOSEN, so a strike that never
+            // resolved still continued the action (hand play §14.17.2).
             break;
-          }
           case "combatCostModOnOpponent":
             ops.addCombatCostModOnOpponent(play, e.mod);
             break;
@@ -13626,6 +13656,7 @@ function compilePoliticalAction(spec: CardSpec): CardHandler {
 }
 
 export function compileSpec(spec: CardSpec): CardHandler {
+  assertAfterCombatBesideCombatEnds(spec);
   const handler = compileByType(spec);
   // Frenzy keyword (p. 32): a hook for frenzy-referencing effects.
   if (spec.frenzy) {

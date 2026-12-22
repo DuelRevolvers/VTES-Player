@@ -47,6 +47,7 @@ function combat(state: GameState): {
   round: number;
   pressesCombat: { acting: number; opposing: number };
   afterCombatEnds: { kind: string }[];
+  strikes: { acting: { ridersOnResolve?: { kind: string }[] } | null };
 } | null {
   const cf = state.frames.find((f) => f.kind === "combat");
   return cf?.kind === "combat" ? cf : null;
@@ -124,8 +125,11 @@ describe("Mercy for the Weak (101204) — the blood comparison", () => {
     expect(id, "not offered with more blood than the foe").toBeDefined();
     a.engine.choose(id!);
     settle(a.engine);
-    // Queued, not yet paid: the gain is an AFTER-combat effect [RTR 19970630].
-    expect(combat(a.state)!.afterCombatEnds.some((r) => r.kind === "gainBlood")).toBe(true);
+    // Not yet paid: the gain is an AFTER-combat effect [RTR 19970630]. It
+    // rides the strike until the strike resolves (hand play §14.17.2), so
+    // nothing is queued on the combat at the choice.
+    expect(combat(a.state)!.strikes.acting?.ridersOnResolve?.map((r) => r.kind)).toEqual(["gainBlood"]);
+    expect(combat(a.state)!.afterCombatEnds.some((r) => r.kind === "gainBlood")).toBe(false);
     expect(a.m.blood).toBe(1);
     playOut(a.engine, a.state);
     expect(a.state.frames.some((f) => f.kind === "combat")).toBe(false);
@@ -169,14 +173,17 @@ describe("Mercy for the Weak (101204) — the blood comparison", () => {
 });
 
 describe("Torrent (101995) — the same cancellation, on a different payoff", () => {
-  it("superior ends the combat and queues the continue-action rider", () => {
+  it("superior puts the continue-action rider on its combat-ends strike", () => {
+    // Hand play §14.17.2: the rider rides the strike and is queued only as
+    // the strike resolves, never at the choice.
     const a = inCombat(["Torrent"], { cel: "superior" });
     const ids = reach(a.engine, "combat.chooseStrike");
     const id = ids.find((x) => x.startsWith("play:Torrent:superior"));
     expect(id).toBeDefined();
     a.engine.choose(id!);
     settle(a.engine);
-    expect(combat(a.state)!.afterCombatEnds.some((r) => r.kind === "continueAction")).toBe(true);
+    expect(combat(a.state)!.strikes.acting?.ridersOnResolve?.map((r) => r.kind)).toEqual(["continueAction"]);
+    expect(combat(a.state)!.afterCombatEnds.some((r) => r.kind === "continueAction")).toBe(false);
   });
 
   it("the rider survives to the end of combat and the combat does end", () => {

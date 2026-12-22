@@ -352,6 +352,22 @@ const TROPHY_MOVE = "trophyMove";
  *  docs/contested-design.md §4 */
 const CONTEST = "contest";
 
+/**
+ * The strike riders a dodge cancels: "dodge only cancels effects that are
+ * directed at the dodging minion" (p. 33). Each of these is an effect on the
+ * opposing minion: `burnWindow` (Oubliette by hand), `damage` (Catatonic
+ * Fear), `stun` (Kiss of Cathari) and `gainBlood` (Mercy for the Weak).
+ * `continueAction` (Torrent, Form of Mist, Tool B) and `attachSelf` (Pass
+ * Through Shadow) act on the striker or the action, so a dodge leaves them
+ * be. Read by `queueStrikeRiders`. Hand play §14.17.2, questions 2 and 4.
+ */
+const ON_OPPOSING_MINION: ReadonlySet<AfterCombatRider["kind"]> = new Set<AfterCombatRider["kind"]>([
+  "burnWindow",
+  "damage",
+  "stun",
+  "gainBlood",
+]);
+
 /** "<cardId>/<blood>/<pool>[,…]" — the payment split a play option carried
  *  (docs/cost-sources-design.md §4). */
 function parsePayFrom(
@@ -5374,10 +5390,18 @@ export class VtesEngine implements EngineOps {
           // Returns to state A, not C: the card grants stealth "even if
           // not yet needed", which is only worth anything while somebody
           // may still block (design §3 — a reading, flagged for review).
+          //
+          // Queued only as its combat-ends strike resolved (hand play
+          // §14.17.2). The actor must still be READY: a vampire in torpor
+          // "can perform no action" (p. 34), and "if the acting minion is
+          // not ready after the combat, then the action ends" (Yawp Court
+          // [LSJ 20060902]; owner, §14.17.7 question 3). If not, nothing is
+          // paid (Form of Mist's 1 blood), no stealth is added, and the
+          // action stays blocked, so it fails.
           const af = this.action();
           if (!af || af.step !== "blocked") break;
           const m = findMinion(this.state, r.minion);
-          if (!m || m.blood < r.bloodCost) break;
+          if (!m || !isReady(m) || m.blood < r.bloodCost) break;
           if (r.bloodCost > 0) {
             this.emit({ type: "BloodBurned", minion: r.minion, amount: r.bloodCost });
           }
@@ -5596,21 +5620,25 @@ export class VtesEngine implements EngineOps {
 
   /**
    * The after-combat riders a strike queues as it RESOLVES
-   * (`Strike.ridersOnResolve`, hand play §14.13). Asked at the two places a
-   * strike resolves, so a strike that never does (the other side's combat
-   * ends, a striker gone) queues nothing. A dodge cancels the effects of the
-   * opposing strike on the dodging minion (p. 33), so a dodged strike queues
-   * nothing either: "if the strike is dodged, no blood is burned"
-   * (Oubliette [LSJ 19980526] [RTR 20041202]). One rider per card per
-   * combat: a card already queued is not queued twice.
+   * (`Strike.ridersOnResolve`, hand play §14.13, §14.17.2). Asked at the two
+   * places a strike resolves, so a strike that never does (the other side's
+   * combat ends, a striker gone, a combatant not ready, p. 30) queues
+   * nothing. A dodge "only cancels effects that are directed at the dodging
+   * minion" (p. 33), so it is asked PER RIDER: one in `ON_OPPOSING_MINION`
+   * is dropped ("if the strike is dodged, no blood is burned", Oubliette
+   * [LSJ 19980526] [RTR 20041202]; Catatonic Fear, Kiss of Cathari
+   * [LSJ 20070124]), and one on the striker or the action (`continueAction`,
+   * `attachSelf`) is still queued. One rider per card per combat: a card
+   * already queued is not queued twice.
    */
   private queueStrikeRiders(cf: CombatFrame, side: "acting" | "opposing", strike: Strike): void {
     const riders = strike.ridersOnResolve;
     if (!riders?.length) return;
     if (!findMinion(this.state, side === "acting" ? cf.acting : cf.opposing)) return;
     const other = side === "acting" ? cf.strikes.opposing : cf.strikes.acting;
-    if (other?.dodge && !strike.undodgeable) return;
+    const dodged = !!other?.dodge && !strike.undodgeable;
     for (const r of riders) {
+      if (dodged && ON_OPPOSING_MINION.has(r.kind)) continue;
       if (
         r.kind === "burnWindow" &&
         cf.afterCombatEnds.some((q) => q.kind === "burnWindow" && q.cardId === r.cardId)

@@ -5770,3 +5770,111 @@ is dealable again if Cailean is its only blocker (§14.16).
 B and C are both approved. The build follows §14.17.6: item 1 with
 questions 2 to 4 (0.13.53), item 2 with question 6 (0.13.54), then Option
 C, then Option B, one version each. Question 7 waits for its own section.
+
+#### 14.17.8 Built: the combat-ends fix (0.13.53)
+
+This version builds step 1 of §14.17.6: item 1, with questions 2, 3 and 4
+answered as recommended.
+
+**What changed.**
+
+- **The riders ride the strike.** In `compile.ts`, the `strikeCombatEnds`
+  case now reads the mode's `afterCombatEnds` effect and passes its riders
+  to `chooseCardStrike` as `ridersOnResolve`. A new helper,
+  `afterCombatRidersOf`, builds them. The `afterCombatEnds` case no longer
+  queues anything. This covers all six built cards: Torrent and Form of
+  Mist (`continueAction`), and the four siblings of question 4: Catatonic
+  Fear (`damage`), Kiss of Cathari (`stun`), Mercy for the Weak
+  (`gainBlood`) and Pass Through Shadow (`attachSelf`).
+- **The compile check.** `compileSpec` now calls
+  `assertAfterCombatBesideCombatEnds`. A mode with an `afterCombatEnds`
+  effect and no `strikeCombatEnds` throws when it compiles. The check
+  covers every rider of that effect, not only `continueAction`, because
+  every one of them is now read only off the strike.
+- **Tool B.** In `handplay.ts`, `submitStrike` puts the `continueAction`
+  rider in `params.ridersOnResolve`, beside `burnWindow`, instead of calling
+  `ops.addAfterCombatRider`. `unblockedHolds` is still asked at Done.
+- **The dodge, per rider (question 2).** `engine.ts` has a new set,
+  `ON_OPPOSING_MINION`: `burnWindow`, `damage`, `stun` and `gainBlood`.
+  `queueStrikeRiders` drops a rider in that set when the strike is dodged,
+  and queues every other rider. A dodged Torrent, Form of Mist or Tool B
+  strike still lets the action continue, and a dodged Pass Through Shadow
+  still attaches (p. 33). An undodgeable strike is never dodged, as before.
+- **The actor must be ready (question 3).** `applyAfterCombatRiders`'s
+  `continueAction` case adds `isReady(m)` beside its blocked and blood
+  checks. If the actor isn't ready, no blood is burned, no stealth is
+  added, and the action stays blocked, so it fails.
+- **What stays.** The blocked check, the rematch filter, Fast Reaction's
+  `lost` set, the return to state A and `unlockSelf` are unchanged. The
+  comments on `Strike.ridersOnResolve` (`state.ts`) and
+  `CardStrikeParams.ridersOnResolve` (`handlers.ts`) now describe the
+  per-rider dodge.
+
+**New tests.** `tests/cards/combat-ends-resolution.test.ts` covers every
+case in §14.17.2's list, on a blocked hunt:
+
+- Torrent: resolves, before resolution, never resolves (Bob ends the combat
+  by hand), dodged, against Quick Jab's first strike, both strikes combat
+  ends (Bob's Catatonic Fear superior, whose own damage shows that its
+  strike resolved too), and the actor in torpor.
+- Form of Mist: resolves, never resolves, dodged and the actor in torpor,
+  each checking the 1 blood and the +1 stealth.
+- Fast Reaction after Torrent, played and passed.
+- The per-rider dodge: one hand strike that carries both `burnWindow` and
+  `continueAction` ("Hand Both", read by the hand reader from Oubliette's
+  text plus a second sentence), dodged and undodged. Oubliette dodged and
+  Torrent dodged, side by side.
+- Question 4: each sibling dodged and undodged, and Pass Through Shadow's
+  basic as a negative control.
+- The compile check: every built card with an `afterCombatEnds` effect
+  compiles, and Torrent with its `strikeCombatEnds` removed throws.
+
+`tests/cards/hand-play-unblocked.test.ts` gains a block of four Shadow Body
+cases: never resolves, resolves, dodged and the actor in torpor. Each case
+first checks that the rider is on the strike at Done and that the combat
+holds no rider.
+
+**Changed tests.** Each one pinned the old timing, a rider queued as the
+strike is chosen:
+
+- `after-combat-payoffs.test.ts`, "Mercy for the Weak … gives M 1 blood
+  after the combat": it checked `afterCombatEnds` for `gainBlood` before
+  the strike resolved. It now checks the strike's `ridersOnResolve`, and
+  that the combat holds no `gainBlood` yet.
+- `after-combat-payoffs.test.ts`, Torrent's "superior ends the combat and
+  queues the continue-action rider": renamed "superior puts the
+  continue-action rider on its combat-ends strike", with the same change.
+- `hand-play-unblocked.test.ts`, "is offered to the blocked actor of a hunt
+  …": it checked `afterCombatEnds` at Done. It now checks the strike's
+  `ridersOnResolve` at Done, and that `afterCombatEnds` is empty.
+- `hand-play-unblocked.test.ts`, "NEGATIVE control: without the tool …" and
+  "NEGATIVE: a strike changed away from combat ends …": both checked that
+  `afterCombatEnds` held no `continueAction` at Done. That's now true of
+  every strike, so the check was empty for the wrong reason. Both now check
+  that the chosen combat-ends strike carries no `ridersOnResolve`.
+
+No test pinned "a dodge drops every rider" for a rider other than
+Oubliette's `burnWindow`, which a dodge still drops, so no dodge test
+changed.
+
+**Found while building.**
+
+- **No pooled card sends the actor to torpor in End of Round** after a
+  combat-ends strike, so the torpor cases call the engine's own
+  `sendToTorpor` op at a real End of Round decision. Bob's Taste of Vitae
+  keeps that step open. The guard is still needed, because a later card or
+  hand tool may reach it.
+- **Defect, not fixed: a blocker's Torrent or Form of Mist continues the
+  acting minion's action.** The built `continueAction` rider never asks
+  whether its minion is the action's actor. If the blocking vampire plays
+  Torrent superior or Form of Mist superior, the action continues as if
+  unblocked, and Form of Mist charges the blocker 1 blood. Both cards say
+  "if this vampire was blocked", and the blocker wasn't. This was checked
+  with a scratch script, and it predates this version. Tool B doesn't have
+  the defect, because `unblockedHolds` requires the actor. The fix is one
+  more guard in the `continueAction` case (`af.acting === r.minion`). It
+  changes normal games, so it waits for the owner.
+- The hand reader admits "the opposing minion burns 1 blood or life after
+  combat ends" and "the action continues as if unblocked" on one line only
+  as two sentences. Joined by "and", it refuses the line. No dealt card
+  prints both, so this is a note, not a gap.

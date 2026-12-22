@@ -235,7 +235,10 @@ describe("the asIfUnblocked tool", () => {
     expect(ids(w3)).not.toContain(tool(SB, "sb", "asifunblocked"));
     const af = action(state)!;
     use(engine, "Alice", tool(SB, "sb", "done"));
-    expect(combat(state)?.afterCombatEnds).toContainEqual({ kind: "continueAction", minion: "V1", bloodCost: 0, stealth: 0 });
+    // §14.17.2: the rider rides the combat-ends strike, and nothing is
+    // queued on the combat until that strike resolves.
+    expect(combat(state)?.strikes.acting?.ridersOnResolve).toEqual([{ kind: "continueAction", minion: "V1", bloodCost: 0, stealth: 0 }]);
+    expect(combat(state)?.afterCombatEnds.some((r) => r.kind === "continueAction")).toBe(false);
     walk(engine, () => !combat(state));
     // The built rider: unblocked, back where blocks may still be declared.
     expect(af.blockedBy).toBeNull();
@@ -254,7 +257,9 @@ describe("the asIfUnblocked tool", () => {
     play(engine, "Alice", SB, "sb", "superior", "V1");
     ends(engine, "Alice", SB, "sb");
     use(engine, "Alice", tool(SB, "sb", "done"));
-    expect(combat(state)?.afterCombatEnds.some((r) => r.kind === "continueAction")).toBe(false);
+    // The combat-ends strike is chosen, and carries no rider.
+    expect(combat(state)?.strikes.acting?.combatEnds).toBe(true);
+    expect(combat(state)?.strikes.acting?.ridersOnResolve).toBeUndefined();
     walk(engine, () => resolved(state).length > 0);
     expect(resolved(state)).toEqual([false]);
   });
@@ -271,7 +276,10 @@ describe("the asIfUnblocked tool", () => {
     // Back to combat ends: offered again, as the mark went with the kind.
     expect(ids(use(engine, "Alice", tool(SB, "sb", "strike:kind:ends")))).toContain(tool(SB, "sb", "asifunblocked"));
     engine.choose(tool(SB, "sb", "done"));
-    expect(combat(state)?.afterCombatEnds.some((r) => r.kind === "continueAction")).toBe(false);
+    // Done without marking again: the combat-ends strike carries no rider
+    // (§14.17.2 reads the strike, where the rider would ride).
+    expect(combat(state)?.strikes.acting?.combatEnds).toBe(true);
+    expect(combat(state)?.strikes.acting?.ridersOnResolve).toBeUndefined();
   });
 
   it("NEGATIVE: Shadow Body's basic line prints no clause, so no tool", () => {
@@ -349,6 +357,77 @@ describe("the asIfUnblocked tool", () => {
     expect(combat(state)?.fromBlock).toBe(false);
     play(engine, "Alice", SB, "sb", "superior", "V1");
     expect(ids(ends(engine, "Alice", SB, "sb")).some((id) => id.endsWith(":asifunblocked"))).toBe(false);
+  });
+});
+
+// ---------------------------------------------------------------------------
+// §14.17.2 (0.13.53): the rider waits for its strike
+// ---------------------------------------------------------------------------
+
+describe("Shadow Body's rider waits for its combat-ends strike to resolve", () => {
+  /** A blocked hunt, Shadow Body superior made combat ends and marked, Done;
+   *  Bob's W holds `bob` and has Obtenebration and Protean at basic. */
+  function marked(bob: Array<[string, string]>): { state: GameState; engine: VtesEngine } {
+    const state = game();
+    const w = state.seats[1]!.minions[0]!;
+    Object.assign(w, { blood: 4, disciplines: { obt: "basic", pro: "basic" } });
+    state.seats[1]!.hand = bob.map(([id, name]) => ({ id, name }));
+    const engine = engineFor(state);
+    blockedStrike(engine, "hunt:V1");
+    play(engine, "Alice", SB, "sb", "superior", "V1");
+    ends(engine, "Alice", SB, "sb");
+    use(engine, "Alice", tool(SB, "sb", "asifunblocked"));
+    use(engine, "Alice", tool(SB, "sb", "done"));
+    const cf = combat(state)!;
+    // On the strike at Done, and not on the combat.
+    expect(cf.strikes.acting?.ridersOnResolve).toEqual([{ kind: "continueAction", minion: "V1", bloodCost: 0, stealth: 0 }]);
+    expect(cf.afterCombatEnds).toEqual([]);
+    walk(engine, at("Bob", "combat.chooseStrike"));
+    return { state, engine };
+  }
+
+  it("NEGATIVE, never resolves: W ends the combat by hand first, and the hunt fails", () => {
+    const { state, engine } = marked([["sb2", SB]]);
+    const cf = combat(state)!;
+    play(engine, "Bob", SB, "sb2", "basic", "W");
+    use(engine, "Bob", tool(SB, "sb2", "endcombat"));
+    walk(engine, () => resolved(state).length > 0);
+    expect(state.eventLog.some((e) => e.type === "CombatEnded")).toBe(true);
+    expect(cf.afterCombatEnds.some((r) => r.kind === "continueAction")).toBe(false);
+    expect(resolved(state)).toEqual([false]);
+  });
+
+  it("resolves: queued as the strike resolves, and the hunt continues (positive control)", () => {
+    const { state, engine } = marked([["sb2", SB]]);
+    const cf = combat(state)!;
+    use(engine, "Bob", "strike:hand");
+    expect(cf.afterCombatEnds.filter((r) => r.kind === "continueAction")).toHaveLength(1);
+    walk(engine, () => resolved(state).length > 0);
+    expect(resolved(state)).toEqual([true]);
+  });
+
+  it("dodged: the hunt still continues (p. 33: a dodge cancels only effects on the dodging minion)", () => {
+    const { state, engine } = marked([["fm2", "Form of Mist"]]);
+    const dodge = ids(engine.decision()).find((id) => id.startsWith("play:Form of Mist:basic:W:") && id.endsWith(":fm2"));
+    expect(dodge).toBeDefined();
+    engine.choose(dodge!);
+    walk(engine, () => !combat(state) || combat(state)!.strikes.opposing !== null);
+    expect(combat(state)?.strikes.opposing?.dodge).toBe(true);
+    walk(engine, () => resolved(state).length > 0);
+    expect(resolved(state)).toEqual([true]);
+  });
+
+  it("NEGATIVE, actor in torpor at End of Round: the hunt fails; a ready actor in the same fixture continues", () => {
+    // No pooled card sends the actor to torpor there, so the engine's own
+    // op does, at the End of Round step Bob's Taste of Vitae keeps open.
+    for (const torpor of [true, false]) {
+      const { state, engine } = marked([["tv", "Taste of Vitae"]]);
+      use(engine, "Bob", "strike:hand");
+      walk(engine, at("Bob", "combat.endOfRound"));
+      if (torpor) engine.sendToTorpor("V1");
+      walk(engine, () => resolved(state).length > 0);
+      expect(resolved(state), torpor ? "in torpor" : "ready").toEqual([!torpor]);
+    }
   });
 });
 

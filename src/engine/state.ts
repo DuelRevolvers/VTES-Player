@@ -3996,10 +3996,11 @@ export interface Strike {
    *  docs/malkavian-design.md §14.3 */
   burnStrikerAtCombatEnd?: boolean;
   /** After-combat riders this strike queues on its combat frame as it
-   *  RESOLVES, unless the opposing minion dodges it: a strike that never
-   *  resolves, or is dodged, queues nothing (Oubliette by hand: "if the
-   *  strike is dodged, no blood is burned" [LSJ 19980526]).
-   *  docs/hand-play-design.md §14.13 */
+   *  RESOLVES: a strike that never resolves queues nothing. A dodge drops
+   *  only the riders on the dodging minion (`ON_OPPOSING_MINION`, p. 33):
+   *  "if the strike is dodged, no blood is burned" (Oubliette by hand
+   *  [LSJ 19980526]), while the action still continues (Torrent).
+   *  docs/hand-play-design.md §14.13, §14.17.2 */
   ridersOnResolve?: AfterCombatRider[];
   /** "Strike: … WITH FIRST STRIKE" (Quick Jab) — this strike resolves
    *  before a normal one (p. 33). One of three sources, all folded by

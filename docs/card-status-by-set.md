@@ -1,6 +1,6 @@
 # Card status by set
 
-> **Generated 2026-12-20 from `data/vtes-raw.json` and `src/cards/registry.json`** by
+> **Generated 2026-12-22 from `data/vtes-raw.json` and `src/cards/registry.json`** by
 > the script in this doc's footer. Re-run it rather than editing the numbers.
 > A card printed in several sets is counted in each of them; the totals row
 > counts unique cards.

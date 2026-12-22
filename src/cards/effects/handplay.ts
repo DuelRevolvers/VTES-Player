@@ -17,6 +17,7 @@
 
 import type {
   ActionFrame,
+  AfterCombatRider,
   BlockAttemptFrame,
   CardHandler,
   CardPlayFrame,
@@ -1563,32 +1564,34 @@ function submitStrike(frame: ChoiceFrame, ops: EngineOps): void {
   // combat-ends strike only, and is queued as that strike RESOLVES undodged
   // [LSJ 19980526], never here: the engine's `burnWindow` rider then opens
   // this card's window for its player once combat has ended.
+  const riders: AfterCombatRider[] = [];
   const burn = Number(frame.params["burnAfter"] ?? "0");
   if (burn > 0 && s.kind === "ends") {
     const foe = wc.side === "acting" ? wc.cf.opposing : wc.cf.acting;
-    params.ridersOnResolve = [
-      {
-        kind: "burnWindow",
-        minion: foe,
-        seat: frame.seat,
-        cardId: frame.cardId,
-        name: frame.cardName,
-        key: HAND_WINDOW_KEY,
-        params: { card: frame.cardName, ...afterCombatParams({ minion: foe, amount: burn, burned: 0 }) },
-      },
-    ];
+    riders.push({
+      kind: "burnWindow",
+      minion: foe,
+      seat: frame.seat,
+      cardId: frame.cardId,
+      name: frame.cardName,
+      key: HAND_WINDOW_KEY,
+      params: { card: frame.cardName, ...afterCombatParams({ minion: foe, amount: burn, burned: 0 }) },
+    });
   }
+  // §14.3: the built Torrent's rider, no blood, no stealth, on the
+  // combat-ends strike beside `burnWindow`: queued only as that strike
+  // RESOLVES (§14.17.2), and a dodge doesn't cancel it (p. 33). Re-derived
+  // here, not trusted from the click. The engine still asks, after combat
+  // ends, that the action is blocked and its actor ready; a new combat drops
+  // it [LSJ 19980109].
+  const cond = frame.params["unblockedIf"] as HandUnblockedIf | undefined;
+  if (cond && frame.params["ub"] === "1" && s.kind === "ends" && unblockedHolds(ops.state, wc.cf, wc.m.id, cond)) {
+    riders.push({ kind: "continueAction", minion: wc.m.id, bloodCost: 0, stealth: 0 });
+  }
+  if (riders.length) params.ridersOnResolve = riders;
   // A weapon played by hand strikes as that weapon (step 6).
   const weapon = frame.params["weapon"];
   ops.chooseCardStrike(rebuiltPlay(frame, wc.m.id), weapon !== undefined ? { ...params, weaponCard: weapon } : params);
-  // §14.3: the built Torrent's rider, queued with its combat-ends strike as
-  // Torrent's resolution queues it: no blood, no stealth. Re-derived here,
-  // not trusted from the click. The engine still asks, after combat ends,
-  // that the action is blocked; a new combat drops it [LSJ 19980109].
-  const cond = frame.params["unblockedIf"] as HandUnblockedIf | undefined;
-  if (cond && frame.params["ub"] === "1" && s.kind === "ends" && unblockedHolds(ops.state, wc.cf, wc.m.id, cond)) {
-    ops.addAfterCombatRider({ kind: "continueAction", minion: wc.m.id, bloodCost: 0, stealth: 0 });
-  }
 }
 
 /** The window's combat params after a strike tool: what the re-raised
