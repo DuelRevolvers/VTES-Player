@@ -6622,3 +6622,205 @@ vampire's strikes with weapons inflict no damage") ask `source ===
 "weapon"` in `strikeDamageOf` and would nullify it, though it is no
 weapon. `isWeaponStrike` would answer it correctly. Funneling that read
 through it changes a built card's behaviour, so it waits for the owner.
+
+#### 14.17.17 Design: Telepathic Tracking and Hunting the Quarry after a combat ends early
+
+This is question 7 of §14.17.7, approved as "design them first, then build".
+It's a design only. Nothing here is built.
+
+**The cards.**
+
+- Telepathic Tracking: "[aus] Press, only usable to continue combat. If
+  another round of combat occurs, this vampire gets 1 optional maneuver that
+  round. [AUS] Only usable if both combatants are still ready and combat
+  would end. Instead, start a new round."
+- Hunting the Quarry: "Only usable if both combatants are still ready. A
+  vampire can play only one Hunting the Quarry each combat. [cel] or [tha]
+  Only usable if combat is about to end. Put this card on the opposing
+  minion. … [CEL] or [THA] Only usable if combat would end. Instead, this
+  vampire burns 1 blood to start a new round."
+
+**Their rulings.** Both superiors carry the same three: "Must be played after
+presses, can be played if the round ends prematurely" [RTR 20030519];
+"Effects that end combat and then do something else after combat (include
+continuing the action as if unblocked) will be lost, except for unlock
+effects" [RTR 20020501] [LSJ 19980109]; and "Cannot be played after Psyche!.
+When played before, combat continues and Psyche! can only be played at the
+end of it" [ANK 20191219]. Hunting the Quarry's basic carries one more:
+"effects that are played when a combat 'would end' (eg. Telepathic Tracking)
+cannot be play afterwards" [ANK 20191219]. All modes: "Can be played before
+or after effects that are played 'at the end of combat'" [LSJ 20021113].
+
+**Today.** The `combat.endOfRound` gate in `compile.ts` refuses
+`onlyIfCombatWouldEnd` when `cf.endedPrematurely` is set and the mode lacks
+`interruptsCombatEnding`. Only Psyche! superior has that term. So the two
+superiors are refused after an effect ends combat, against [RTR 20030519].
+Hunting the Quarry's basic also carries `onlyIfCombatWouldEnd`, so it's
+refused there too. Telepathic Tracking's basic isn't affected. It's a press,
+and a combat that ends early skips the press step.
+
+**What "the round ends prematurely" covers.** p. 33 says End of Round "also
+occurs even if combat ends prematurely". p. 30 says that if a combatant is
+"no longer ready … the round and the combat end immediately".
+
+| How the combat ended | Sets `endedPrematurely` | After this design |
+| --- | --- | --- |
+| A resolved "Strike: combat ends" (Torrent, Form of Mist, Majesty, Smoke Grenade, Catatonic Fear, Tool B, Oubliette by hand) | `resolveStrikes` | Offered [RTR 20030519] |
+| `endCombatFromOutside`: Saulot's Guiding Wisdom, Living Manse, the `combatEndGrant` locations (Garibaldi-Meucci Museum, the Elysiums, Powerbase: Savannah, Catacombs), Monomancy's offer, a hand window's "combat ends" | yes | Offered (the same ruling: the round ended early) |
+| Rötschreck (`endCombatByRotschreck`) | yes | Offered. Both minions are still ready when it ends (commons-design §4.1). See question 3 |
+| A combatant burned or in torpor (p. 30) | `settleCombat`'s two exits | Still refused by "both combatants are still ready", the card's own text |
+| No press to continue (p. 32) | no | Offered, as today |
+
+A dodge never ends a combat. It also doesn't stop a "combat ends" strike:
+"Combat ends is not affected by a dodge" (p. 33). So a dodged Torrent still
+ends the round early, and the superiors are offered after it.
+
+**The change to the gate.** The `combat.endOfRound` gate stops reading
+`cf.endedPrematurely` for `onlyIfCombatWouldEnd`. Every card with the term
+(Psyche! superior and both superiors) is then playable after an early end.
+Each also prints "both combatants are still ready", and
+`onlyIfBothCombatantsReady` refuses the p. 30 half, as it does for Psyche!
+today. The `cf.willContinue`, `cf.rematch` and `af.queuedCombats` checks
+stay. `interruptsCombatEnding` then has no reader, so it's retired from
+`spec.ts` and from Psyche!'s mode. Psyche!'s behavior doesn't change, and a
+comment on its mode says that the general gate honors its sentence. (The
+alternative is to put `interruptsCombatEnding` on the two superiors. But that
+names a sentence they don't print, so it isn't recommended.)
+
+**Resuming the combat into a new round.** Today `startNewRound()` only sets
+`cf.willContinue`, and `settleCombat`'s End of Round branch starts a round
+only when `cf.willContinue && !cf.endedPrematurely`. The op changes. When
+`cf.endedPrematurely` is set, it does four things before it sets
+`willContinue`:
+
+1. **Clears `endedPrematurely`.** The ending is replaced ("Instead"), so the
+   existing branch starts the round with the full round reset that every new
+   round uses. `settleCombat` doesn't change, and no combat step is added. So
+   CLAUDE.md's rule about listing a new step in `settleCombat`,
+   `combatDecision` and `applyCombatPass` isn't triggered.
+2. **Drops the lost riders** from `cf.afterCombatEnds` through one new
+   helper, `dropLostToNewCombat(cf)`. The rematch filter in `settleCombat`
+   and Fast Reaction's filter in `reactAfterBlockCombat` call it too, so the
+   three can't drift (§14.17.9). This follows the superiors' own ruling
+   [RTR 20020501] [LSJ 19980109].
+3. **Clears `cf.rotschreck`**, the same reading as the rematch branch: "Lost
+   if a rematch started with it" (question 3).
+4. **Empties `cf.pendingDamage`**, as Rötschreck's end does. A hand window's
+   "combat ends" can be played during damage resolution, and the new round
+   must not inherit damage that the ended round never resolved.
+
+What happens to each piece of the ended round:
+
+| Piece | Fate | Why |
+| --- | --- | --- |
+| `continueAction`, `damage`, `stun`, `gainBlood`, `attachSelf`, `burnWindow` | **Lost** (`LOST_TO_NEW_COMBAT`) | Each is the "do something else after combat" of the effect that ended it. A blocked action then fails as blocked unless a later card continues it |
+| `burnCard` (Trap), `returnStoredBlood` (Morbidity), `outcome` | **Kept, and still waiting** | Not the ending effect. The combat goes on, so each fires when it finally ends, unlike under Psyche!, where they fire as the first combat ends |
+| An unlock (Majesty superior's `unlockSelf`) | **Kept** | "Except for unlock effects". It was done as the strike resolved |
+| A cost already paid (Saulot's lock, a burned Living Manse, a burned Smoke Grenade) | Stays paid | It was paid as the card resolved |
+| Strikes chosen, never resolved | Cleared by the reset (`cf.strikes`) | Their `ridersOnResolve` were never queued (§14.17.2) |
+| Range | Close, set by the reset | "Close range is the default for each round" (p. 29) |
+| Presses, maneuvers, "this round" grants | Reset | Round-scoped. The early end skipped the press step |
+| "If another round occurs" grants (Forearm Block, Immortal Grapple superior's skip, Relentless Pursuit, Target Head's set-range) | **Apply** | Another round does occur. Each came from a card that didn't end the combat |
+| "This combat" effects (strength, Powder of Rigidity, hand size, the one-Hunting-the-Quarry limit) | **Last** | The combat never ended |
+| The after-combat flushes (one-fight allies, `drawAfterCombat`, `damageAfterCombat`) | Wait | They run at the one `CombatEnded` site |
+| Monomancy's `opposingMayEnd.taken` | **Kept** | Question 4 |
+
+**With Psyche!.** Psyche! then a superior is refused by `cf.rematch`, as
+built [ANK 20191219]. A superior then Psyche! is refused by `willContinue`
+this round. It's offered again at the end of the new round [ANK 20191219],
+because the reset clears `willContinue`. Both can't be played in one End of
+Round.
+
+**Found while designing: the "about to end" order.** No code enforces
+Hunting the Quarry basic's own ruling. After a basic, Telepathic Tracking
+superior is offered today, against [ANK 20191219]. The other way round is too
+strict: Psyche! (an "about to end" card) refuses a later Hunting the Quarry
+basic through `cf.rematch`, though Psyche!'s ruling bars only "would end"
+replacements after it [ANK 20191219], and the basic is "about to end".
+Recommended fix (question 2):
+
+- A new usable term, `onlyIfCombatAboutToEnd`, replaces
+  `onlyIfCombatWouldEnd` on Hunting the Quarry basic. It refuses only when
+  `cf.willContinue` is set.
+- A new `CombatFrame` field, `aboutToEndPlayed?: boolean`, is set as a mode
+  carrying the term resolves. The gate refuses a `startNewRound` mode while
+  it's set, with the reason "an about-to-end card was played". The field
+  needs no reset: once it's set, no new round can start, so it ends with the
+  frame.
+
+**What changes in normal games.** Both superiors are offered in End of Round
+after any effect that ends a combat, while both combatants are ready and no
+combat is queued. Played after Torrent or Form of Mist, the action doesn't
+continue, no blood or stealth is paid, and the two fight a new round at close
+range. With question 2, a Hunting the Quarry basic bars a later superior, and
+it's offered after Psyche!. Bots see one more legal option in a window that
+already opens. There's no new event and no new frame, so `wire.ts` is
+unchanged. No hand-play reader reads "start a new round", so no card, deck or
+precon changes status. The pool, dealt hand-play cards and precon counts are
+unchanged.
+
+**Tests.** In `tests/cards/keepers-combat.test.ts` (or `round-end.test.ts`),
+by `runTrace`, on a blocked bleed with real strikes:
+
+- **Telepathic Tracking after Torrent**, played and passed in one fixture.
+  When it's played, the combat's round is 2, the step is Before Range at
+  close, `strikes` is empty, `endedPrematurely` is false and `afterCombatEnds`
+  holds no `continueAction`, and the bleed fails after the new round ends.
+  When it's passed (positive control), the bleed continues.
+- **Hunting the Quarry superior after Form of Mist:** its player burns
+  exactly 1 blood. Form of Mist's 1 blood isn't burned, and no stealth is
+  added.
+- **The unlock is kept:** Majesty superior, then a superior. The striker stays
+  unlocked in round 2.
+- **Kept riders wait:** Trap and Morbidity stay in play through round 2.
+  Each finishes only when the combat really ends, and never twice.
+- **A grant applies:** Forearm Block's "if another round occurs" first strike
+  works in the new round.
+- **Outside ends:** offered after Saulot's Guiding Wisdom, after a hand
+  window's "combat ends" (played during damage resolution, so
+  `pendingDamage` is empty after the restart), and after Rötschreck (no lock
+  or torpor at the combat's end, if question 3 is approved).
+- **NEGATIVE, each pinned by its reason, with a positive control:** a
+  combatant in torpor ("both combatants must be ready", never "only if combat
+  would end"); after Psyche! ("another combat is already queued"); after one
+  superior, the other superior and Psyche! ("only if combat would end");
+  Hunting the Quarry superior with 0 blood ("1 blood"); and the same vampire's
+  second Hunting the Quarry in round 2 (the combat limit), while the other
+  vampire's is offered.
+- **One filter:** the rematch, Fast Reaction and the new round each drop
+  exactly `LOST_TO_NEW_COMBAT`, read through `dropLostToNewCombat`.
+- **Question 2:** a basic, then Telepathic Tracking superior, is refused ("an
+  about-to-end card was played"). A superior, then a basic, is refused. Psyche!,
+  then a basic, is offered. A basic after Torrent is offered.
+- **Changed test:** "NEGATIVE: Telepathic Tracking and Hunting the Quarry
+  stay refused after a combat-ends strike (question 7)" flips. Both are
+  offered after Torrent and at a plain end, with no "only if combat would
+  end" reason, and it's renamed. Psyche!'s §14.17.9 tests must pass
+  unchanged with `interruptsCombatEnding` retired.
+
+**Open questions.**
+
+1. **The superiors after an early end.** The cards say "Only usable if both
+   combatants are still ready and combat would end. Instead, start a new
+   round", and the ruling says "can be played if the round ends prematurely"
+   [RTR 20030519]. Should they be offered after any effect that ends combat,
+   with the riders lost and the action not continuing [RTR 20020501]?
+   Recommended: yes.
+2. **The "about to end" order.** Hunting the Quarry basic's ruling says
+   "effects that are played when a combat 'would end' (eg. Telepathic
+   Tracking) cannot be play afterwards" [ANK 20191219]. Psyche!'s ruling bars
+   only "would end" replacements after it. Build the `onlyIfCombatAboutToEnd`
+   term and its latch, which also offers the basic after an early end and
+   after Psyche!? No ruling names the basic after an early end, but p. 33 runs
+   End of Round there, and the basic replaces nothing. This changes normal
+   games. Recommended: yes.
+3. **Rötschreck.** The card says "Combat ends. This vampire is locked and
+   sent to torpor". Should a superior played after it make that lock and
+   torpor lost, as the rematch branch already does under Psyche!
+   [RTR 20020501]? The Rötschreck card stays either way. Recommended: yes, for
+   one reading across both.
+4. **Monomancy.** The card says "That vampire may end combat before range is
+   chosen during the first round of combat. If he or she does so, put this
+   card on him or her". If a superior restarts that combat, does the card
+   still attach? `outcome` is kept in `NEW_COMBAT_FATE`, and the vampire did
+   "do so". Recommended: yes, it attaches, which needs no code.

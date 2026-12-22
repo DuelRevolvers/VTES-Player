@@ -143,7 +143,9 @@ fresh session sees fewer, something regressed.
    (0.13.54, §14.17.9), Option C (skip Determine Range, 0.13.55,
    §14.17.10; Black Hand / Nosferatu antitribu is dealable again) and
    Option B (Carolina Vález's immunity, 0.13.56, §14.17.11; Parliament of
-   Shadows is dealable again) are built.
+   Shadows is dealable again) are built, and so are the follow-ups
+   (0.13.57 to 0.13.61, §14.17.12 to §14.17.16). **§14.17.17's design
+   (Telepathic Tracking and Hunting the Quarry) waits for owner review.**
 2. **Card waves — SEPARATE SESSION.** Bundle C wave 138 (Sabbat War, the
    last Bundle C deck; wave 137 built 0.13.14, `brujah-antitribu-design.md`
    §9), then Bundles F, D and E (`docs/precon-bundles-plan.md`). Not built
