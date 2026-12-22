@@ -44,9 +44,17 @@ import {
   sectionOf,
   setCount,
   sideboardCards,
+  type UnreadableLine,
   withCard,
   withSideCard,
 } from "./deckbuild.ts";
+import {
+  applyImportDelta,
+  editedLine,
+  fixerMarkup,
+  replaceDeckLine,
+  replaceName,
+} from "./importfix.ts";
 import {
   adviseDeck,
   ageNote,
@@ -535,6 +543,12 @@ export class Shell {
   private pasteText = "";
   /** Lines of a reopened deck that named no card. Shown, never dropped. */
   private draftUnreadable: string[] = [];
+  /**
+   * The import fixer (Meia Lua 10.1): the text `draftUnreadable` was read
+   * from, and where each of those lines sits in it, so one line can be
+   * replaced and the text read again. Null when nothing was unreadable.
+   */
+  private draftFix: { source: string; lines: UnreadableLine[] } | null = null;
 
   // --- online ---------------------------------------------------------------
   /** Hosting: the room on the broker, and the lobby it feeds. */
@@ -2388,16 +2402,28 @@ export class Shell {
                  nothing: ${esc(review.inert.join(", "))}.</p>`
             : ""
         }
-        ${
-          this.draftUnreadable.length > 0
-            ? `<p class="note dim">${this.draftUnreadable.length} line${
-                this.draftUnreadable.length === 1 ? "" : "s"
-              } of that deck named no card and ${
-                this.draftUnreadable.length === 1 ? "was" : "were"
-              } left out: ${esc(this.draftUnreadable.slice(0, 5).join("; "))}</p>`
-            : ""
-        }
+        ${this.unreadableNote()}
       </div>`;
+  }
+
+  /**
+   * The lines of a pasted or reopened deck that named no card (Meia Lua
+   * 10.1, the import fixer). Each is a box to edit, with up to three
+   * "did you mean" names. Without the text they were read from, or the
+   * catalogue to suggest from, it is the plain note it always was.
+   */
+  private unreadableNote(): string {
+    const n = this.draftUnreadable.length;
+    if (n === 0) return "";
+    const said = `${n} line${n === 1 ? "" : "s"} of that deck named no card and ${
+      n === 1 ? "was" : "were"
+    } left out`;
+    if (!this.draftFix || !this.catalogIndex) {
+      return `<p class="note dim">${said}: ${esc(this.draftUnreadable.slice(0, 5).join("; "))}</p>`;
+    }
+    return `<p class="note dim">${said}. Pick a name, or edit the line and press Enter, to add it
+        (clear the box to drop the line):</p>
+      ${fixerMarkup(this.draftFix.lines, this.catalogIndex.byName)}`;
   }
 
   /** The deck itself: crypt by capacity, library by the conventional order. */
@@ -4286,7 +4312,7 @@ export class Shell {
         return;
       }
       const { byName, byPrinted } = this.catalogIndex;
-      const { draft, unreadable } = parseDraft(text, byName, byPrinted);
+      const { draft, unreadable, unreadableLines } = parseDraft(text, byName, byPrinted);
       if (Object.keys(draft.counts).length === 0 && Object.keys(draft.sideboard ?? {}).length === 0) {
         // Nothing to open. The box stays open with the list still in it,
         // so the person can see what they pasted and fix it.
@@ -4302,6 +4328,7 @@ export class Shell {
       this.draft = { ...draft, savedAs: null };
       this.descOpen = null;
       this.draftUnreadable = unreadable;
+      this.draftFix = unreadableLines.length > 0 ? { source: text, lines: unreadableLines } : null;
       this.draftError = "";
       this.guideStep = null;
       this.pasteOpen = false;
@@ -4311,6 +4338,23 @@ export class Shell {
       this.draftBaseline = null;
       this.paint();
     });
+    // --- the import fixer (Meia Lua 10.1) ---
+    // A "did you mean" button puts that name on the line, keeping its count.
+    this.on(".fixpick", (el) => {
+      const index = Number(el.dataset["ix"]);
+      const name = el.dataset["name"] ?? "";
+      const line = this.draftFix?.lines.find((l) => l.index === index);
+      if (line && name) this.fixImportLine(index, replaceName(line.text, name));
+    });
+    // An edited box commits on Enter or on leaving it (`change`). A box left
+    // as it was does nothing; a bare name keeps the line's count.
+    for (const box of Array.from(this.root.querySelectorAll<HTMLInputElement>(".fixbox"))) {
+      box.addEventListener("change", () => {
+        const index = Number(box.dataset["ix"]);
+        const line = this.draftFix?.lines.find((l) => l.index === index);
+        if (line && box.value !== line.text) this.fixImportLine(index, editedLine(line.text, box.value));
+      });
+    }
     // START FROM SCRATCH ASKS whether to guide you, unless the Tutorial
     // guide switch is off (owner, 2026-11-28; §9.4).
     const startScratch = (guided: boolean): void => {
@@ -4318,6 +4362,7 @@ export class Shell {
       this.draft = emptyDraft("");
       this.descOpen = null;
       this.draftUnreadable = [];
+      this.draftFix = null;
       this.draftError = "";
       this.scratchAsk = false;
       this.guideStep = guided ? 0 : null;
@@ -4601,6 +4646,7 @@ export class Shell {
     this.guideStep = null;
     this.scratchAsk = false;
     this.draftUnreadable = [];
+    this.draftFix = null;
     this.draftError = "";
     this.draftBaseline = null;
     this.closeAsk = false;
@@ -4705,6 +4751,7 @@ export class Shell {
     this.draft = { ...built, name: `${name} (copy)` };
     this.descOpen = null;
     this.draftUnreadable = [];
+    this.draftFix = null;
     this.markDraftClean();
     // A precon opens as a NEW deck, never bound to the printed one:
     // `savedAs` stays null, so Save writes a new entry rather than
@@ -4731,14 +4778,38 @@ export class Shell {
       this.openPreconDraft(source.set, source.name);
       return;
     }
-    const { draft, unreadable } = parseDraft(text, byName, byPrinted);
+    const { draft, unreadable, unreadableLines } = parseDraft(text, byName, byPrinted);
     this.closeSuggest();
     this.draft = { ...draft, name: draft.name.trim() === "" ? name : draft.name, savedAs: name };
     this.descOpen = null;
     this.draftUnreadable = unreadable;
+    this.draftFix = unreadableLines.length > 0 ? { source: text, lines: unreadableLines } : null;
     this.markDraftClean();
     this.draftError = "";
     this.paint();
+  }
+
+  /**
+   * The import fixer's one move (Meia Lua 10.1): replace line `index` of the
+   * text the deck was read from, read the text again, and add what the
+   * new line reads to the deck as it stands. The deck is not rebuilt from
+   * the text, so what was done in the builder since the paste is kept
+   * (`applyImportDelta`). Lines that still name no card stay as boxes.
+   */
+  private fixImportLine(index: number, line: string): void {
+    const fix = this.draftFix;
+    const idx = this.catalogIndex;
+    if (!fix || !idx || !this.draft) return;
+    const before = parseDraft(fix.source, idx.byName, idx.byPrinted);
+    const source = replaceDeckLine(fix.source, index, line);
+    const after = parseDraft(source, idx.byName, idx.byPrinted);
+    this.draft = applyImportDelta(this.draft, before.draft, after.draft);
+    this.draftUnreadable = after.unreadable;
+    this.draftFix =
+      after.unreadableLines.length > 0 ? { source, lines: after.unreadableLines } : null;
+    this.paint();
+    // The same line, if it is still a box, so a second try needs no click.
+    this.root.querySelector<HTMLInputElement>(`.fixbox[data-ix="${index}"]`)?.focus();
   }
 
   /**

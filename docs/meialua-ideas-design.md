@@ -94,7 +94,7 @@ then the rest. Each phase is a set of builds, one version each.
 | 6. End of game | 9.1 Stats; 9.2 End screen and share image; 9.3 Copy a deck after the game | The stats feed the end screen. |
 | 7. Learning | 8.4 Phase tips; 7.3 Hint button; 8.3 Tutorial; 8.5 Report a problem and its viewer (0.12.83); then 9.4.7 Concession | The tutorial uses the tips and the step tracker. The owner queued concession after 8.5 on December 11, 2026, and split the report viewer from the report the same day. |
 | 8. Polish | 11 Sound | Feel, not function. |
-| On request | 4.7 **Wait** button; 7.1 Bot explanations; 4.4 Standing auto-pass switches; ~~4.5 Hand copies together~~ (**built, 0.13.63**); 10.1 Import fixer; 10.3 Crypt makeup | Useful, but nobody has asked for them. |
+| On request | 4.7 **Wait** button; 7.1 Bot explanations; 4.4 Standing auto-pass switches; ~~4.5 Hand copies together~~ (**built, 0.13.63**); ~~10.1 Import fixer~~ (**built, 0.13.64**); 10.3 Crypt makeup | Useful, but nobody has asked for them. |
 | Allowed, not scheduled | 4.8 Skipping empty phases; 9.4 Tournament options | The owner allowed both on December 4, 2026. 9.4 starts by reading the VEKN tournament rules. |
 | Measure first | 6.2 Connection banner; 10.2 Cancelling off-screen images | Probably covered already. |
 
@@ -2765,6 +2765,41 @@ The owner answered yes to all four:
 normalized names. Each edit runs the import again. Check which formats
 `importDeck` reads today (`deck-import-design.md`) before adding TWDA,
 Amaranth, or Lackey.
+
+**Built (0.13.64):** it attaches to `parseDraft` (`src/ui/deckbuild.ts`), the
+paste path players use (Paste a deck, and a saved deck reopened), not to
+`importDeck`, which has no production caller. `parseDraft` keeps its
+`unreadable: string[]` and adds `unreadableLines: { index, text }[]`, the
+index counting from 0 in the text split on line breaks. The logic is pure, in
+`src/ui/importfix.ts`: `suggestNames(text, byName, limit = 3)`, `replaceName`,
+`editedLine`, `replaceDeckLine`, `applyImportDelta` and `fixerMarkup`.
+Suggestions are drawn from the keys of the `byName` map `parseDraft` itself
+reads (printed names such as "Anneke" and full ones such as "Anneke (G4)"), so
+a name that is taken is read, never reported again. Names are compared after
+`normalise` (`deckimport.ts`, now exported, so there is one copy): accents,
+case, curly quotes and spaces make no difference, and the suggestion carries
+the card's own spelling ("3 auto-da-fe" offers "Auto-da-fé"). The distance
+is Damerau-Levenshtein (a swap of neighbours counts as one) with an early
+cutoff. The line is compared with each candidate's first words, so a vampire
+line with stat columns after the name still finds its card. A name may be
+off by one letter for each four of its letters, at least one and at most
+four, and by none when it has three letters or fewer; nothing close enough
+means no suggestion. Ties go to the name that starts like the line ("Dodg"
+offers "Dodge" before "Dodd"), then alphabetically.
+
+In the builder, the note that listed lines left out now holds one box per
+line (the first 8; fixing one shows the next), each with up to three "did you
+mean" buttons. A button replaces the name words on that line and keeps the
+count, the "SB:" mark and whatever follows the name (a group column picks the
+printing). Editing a box and pressing Enter, or leaving it, replaces the whole
+line; a bare name gets the old count back, and a cleared box drops the line.
+Either way the text is read again and the deck gets the DIFFERENCE between the
+two readings (`applyImportDelta`), not a rebuilt draft, so cards added or
+removed in the builder since the paste are kept. The text the deck was read
+from is held in `draftFix` in `shell.ts`, set by Load and by reopening a saved
+deck, cleared when a deck is closed or replaced. Tests:
+`tests/ui/importfix.test.ts`. Not done: the lobby's paste box, which calls
+`importDeck` and has no line list to fix; no new deck formats were added.
 
 ### 10.2 Cancelling off-screen images
 

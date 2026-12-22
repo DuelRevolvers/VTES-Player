@@ -44,8 +44,11 @@ const reg = registry as unknown as CardRegistry;
  * case, accents (`Kuyén`, `Día de los Muertos`), curly quotes, the `™` on
  * Pentex, or how many spaces someone left in. What it MUST keep is the
  * letters, because two card names can differ by nothing else.
+ *
+ * Exported for the import fixer (`importfix.ts`, Meia Lua 10.1), so there
+ * is ONE normalisation of a card name for matching and for suggesting.
  */
-function normalise(name: string): string {
+export function normalise(name: string): string {
   return name
     .normalize("NFD")
     .replace(/[̀-ͯ]/g, "") // accents, after NFD splits them off

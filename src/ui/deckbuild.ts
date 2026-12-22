@@ -495,6 +495,15 @@ export function descriptionLines(description: string): string[] {
 }
 
 /**
+ * A line that claims to be a card: a count, then a name. The same shapes
+ * the importer accepts: "2 Name", "2x Name", "2 x Name", "2. Name",
+ * "2 - Name", "2<tab>Name". Group 1 is the count, group 2 the name (and
+ * whatever follows it). `importfix.ts` splits a line with this too, so the
+ * fixer and the reader cannot disagree about where a name starts.
+ */
+export const COUNT_LINE = /^(\d+)\s*(?:x|\.|-)?\s+(.+)$/i;
+
+/**
  * Read a deck list back into a draft, AGAINST THE CATALOGUE.
  *
  * Deliberately not `importDeck`, which resolves against the REGISTRY —
@@ -513,20 +522,28 @@ export function descriptionLines(description: string): string[] {
  * column that says which printing of a vampire is meant. Pass `byPrinted`
  * (from `indexCatalog`) for that last part; without it a bare name takes
  * the one printing `byName` holds, as it always did.
+ *
+ * `unreadableLines` is `unreadable` with WHERE each line sits (Meia Lua
+ * 10.1, the import fixer): the same lines in the same order, each with its
+ * index in the text split on line breaks, so a screen can replace that one
+ * line and read the list again (`replaceDeckLine`, `importfix.ts`).
  */
 export function parseDraft(
   text: string,
   byName: Map<string, CatalogCard>,
   byPrinted?: Map<string, CatalogCard[]>,
-): { draft: DeckDraft; unreadable: string[] } {
+): { draft: DeckDraft; unreadable: string[]; unreadableLines: UnreadableLine[] } {
   const draft = emptyDraft();
   const unreadable: string[] = [];
+  const unreadableLines: UnreadableLine[] = [];
   const description: string[] = [];
   const sideboard: Record<number, number> = {};
   // After a "Sideboard" header every counted line is a sideboard card —
   // the importer's reading, through the same helpers (§21.3).
   let inSideboard = false;
-  for (const raw of text.split(/\r?\n/)) {
+  const rawLines = text.split(/\r?\n/);
+  for (let index = 0; index < rawLines.length; index++) {
+    const raw = rawLines[index]!;
     const line = raw.trim();
     // FIRST, before anything reads the line as a name or a card: a
     // description line can say anything ("Name: …", "2 bleeds a turn").
@@ -542,11 +559,12 @@ export function parseDraft(
     }
     const marked = sideboardLine(line);
     if (marked !== null || inSideboard) {
-      const m = /^(\d+)\s*(?:x|\.|-)?\s+(.+)$/i.exec(marked ?? line);
+      const m = COUNT_LINE.exec(marked ?? line);
       if (!m) continue;
       const card = resolveDraftLine(m[2]!.trim(), byName, byPrinted);
       if (!card) {
         unreadable.push(line);
+        unreadableLines.push({ index, text: line });
         continue;
       }
       sideboard[card.id] = (sideboard[card.id] ?? 0) + Number(m[1]);
@@ -572,13 +590,14 @@ export function parseDraft(
     }
     // The same shapes the importer accepts: "2 Name", "2x Name",
     // "2 x Name", "2. Name", "2 - Name", "2<tab>Name".
-    const m = /^(\d+)\s*(?:x|\.|-)?\s+(.+)$/i.exec(line);
+    const m = COUNT_LINE.exec(line);
     // Not a claim to be a card — a section header, a title, a note.
     if (!m) continue;
     const copies = Number(m[1]);
     const card = resolveDraftLine(m[2]!.trim(), byName, byPrinted);
     if (!card) {
       unreadable.push(line);
+      unreadableLines.push({ index, text: line });
       continue;
     }
     draft.counts[card.id] = (draft.counts[card.id] ?? 0) + copies;
@@ -588,7 +607,15 @@ export function parseDraft(
   if (Object.keys(sideboard).length > 0) draft.sideboard = sideboard;
   const notes = descriptionLines(description.join("\n"));
   if (notes.length > 0) draft.description = notes.join("\n");
-  return { draft, unreadable };
+  return { draft, unreadable, unreadableLines };
+}
+
+/** A pasted line that named no card, and where it sits (`parseDraft`). */
+export interface UnreadableLine {
+  /** Its index in the text split on line breaks, counting from 0. */
+  index: number;
+  /** The line, trimmed — the same string `unreadable` holds. */
+  text: string;
 }
 
 const ADVANCED = /\badv\b/i;

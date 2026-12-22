@@ -1277,6 +1277,19 @@ button.pile.opens:hover { border-color: var(--gold); color: var(--gold); }
 .dbpaste { margin-bottom: 14px; }
 .dbpaste .pastebox { width: 100%; box-sizing: border-box; }
 
+/* The import fixer (Meia Lua 10.1): a pasted line that named no card is a
+   box to edit, with the card names closest to it as buttons beside it. */
+.fixlist { list-style: none; margin: 4px 0 8px; padding: 0; }
+.fixrow { margin: 0 0 8px; font-size: 12px; }
+.fixbox {
+  width: 100%; box-sizing: border-box; background: var(--bg); color: var(--ink);
+  border: 1px solid var(--line); border-radius: 4px; padding: 4px 6px;
+  font-family: ui-monospace, Consolas, monospace; font-size: 12px;
+}
+.fixbox:focus { border-color: var(--gold); outline: none; }
+.fixpicks { display: block; margin-top: 3px; }
+.fixpick { font-size: 11px; padding: 2px 7px; margin: 0 3px 3px 0; }
+
 /* --- "Save successful" (src/ui/notice.ts) -------------------------------- */
 
 /* On document.body, outside every screen, so it is styled on its own:
