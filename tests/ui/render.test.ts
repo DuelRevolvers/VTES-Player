@@ -367,13 +367,20 @@ describe("hand order", () => {
   });
 
   it("reconciles in both directions: drawn cards go last, gone cards drop out", () => {
-    const hand = [{ id: "c" }, { id: "a" }, { id: "d" }];
+    const hand = [
+      { id: "c", name: "Card C" },
+      { id: "a", name: "Card A" },
+      { id: "d", name: "Card D" },
+    ];
     // Order remembers b (played since) and knows nothing of d (just drawn).
     expect(orderHand(hand, ["a", "b", "c"]).map((c) => c.id)).toEqual(["a", "c", "d"]);
   });
 
   it("leaves the hand alone when no order has been expressed", () => {
-    const hand = [{ id: "x" }, { id: "y" }];
+    const hand = [
+      { id: "x", name: "Card X" },
+      { id: "y", name: "Card Y" },
+    ];
     expect(orderHand(hand, [])).toBe(hand);
   });
 });

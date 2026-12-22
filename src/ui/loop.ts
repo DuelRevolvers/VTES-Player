@@ -58,6 +58,7 @@ import {
   allocKey,
   orderHand,
   playsByCard,
+  rememberHandOrder,
   render,
   sceneBannerMarkup,
   stillOffered,
@@ -850,6 +851,7 @@ export class DebugApp {
       this.spreadStacks.clear();
     }
     const replay = this.replayBar(state);
+    this.rememberHand(state);
     this.root.innerHTML = render({
       state,
       dp,
@@ -1732,6 +1734,22 @@ export class DebugApp {
     const seat = this.transport.view().seats.find((s) => s.id === owner);
     if (!seat) return [];
     return orderHand(seat.hand, this.handOrder[owner] ?? []).map((c) => c.id);
+  }
+
+  /**
+   * Keep the hand as it is about to be shown (§4.5 Hand copies together).
+   * A card that landed after its copies stays there, and a player who has
+   * never dragged anything still has an order for a later draw to land in.
+   * In memory only, like the order it extends: a reload starts the hand
+   * over in the engine's order.
+   */
+  private rememberHand(state: GameState): void {
+    const owner = this.handSeat();
+    if (!owner) return;
+    const seat = state.seats.find((s) => s.id === owner);
+    if (!seat || seat.hand.length === 0) return;
+    const shown = orderHand(seat.hand, this.handOrder[owner] ?? []).map((c) => c.id);
+    this.handOrder[owner] = rememberHandOrder(this.handOrder[owner] ?? [], shown);
   }
 
   /** Move `dragged` next to `target`, and remember the result for the seat. */

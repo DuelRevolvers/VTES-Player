@@ -1929,15 +1929,55 @@ export function stillOffered(
  *
  * Reconciliation is total in both directions: ids no longer in hand fall
  * out of the order, and a card the order has never seen (a fresh draw)
- * lands at the end, where a real player would put it.
+ * lands right AFTER the last copy of the same name already shown
+ * (docs/meialua-ideas-design.md §4.5), wherever the player dragged the
+ * copies; with no copy in hand it lands at the end, where a real player
+ * would put it. Fresh cards are placed one at a time in the engine's
+ * order, so two new copies of one card also end up together.
  */
-export function orderHand<T extends { id: string }>(hand: T[], order: string[]): T[] {
+export function orderHand<T extends { id: string; name: string }>(
+  hand: T[],
+  order: string[],
+): T[] {
   if (order.length === 0) return hand;
   const rank = new Map(order.map((id, i) => [id, i]));
   const known = hand.filter((c) => rank.has(c.id));
-  const fresh = hand.filter((c) => !rank.has(c.id));
   known.sort((a, b) => rank.get(a.id)! - rank.get(b.id)!);
-  return [...known, ...fresh];
+  const shown = [...known];
+  for (const c of hand) {
+    if (rank.has(c.id)) continue;
+    let after = shown.length - 1;
+    while (after >= 0 && shown[after]!.name !== c.name) after--;
+    // `after` is the last copy's slot, or -1 for no copy: slot 0 would be
+    // wrong, so a missing copy goes to the end instead.
+    shown.splice(after < 0 ? shown.length : after + 1, 0, c);
+  }
+  return shown;
+}
+
+/**
+ * Fold the hand as it is ON SCREEN back into the remembered order, so a
+ * card that landed after its copies stays where it landed.
+ *
+ * Without it a fresh card is re-placed on every paint, and it would jump
+ * to the end the moment its copy was played; and a player who never drags
+ * anything has no order at all, so nothing would ever land by its copies.
+ * Ids no longer in hand stay put (an undo that brings a card back finds
+ * its old place), and each id the order lacks goes in right after the
+ * card shown before it. Pure, so it is tested without a screen.
+ */
+export function rememberHandOrder(order: string[], shown: string[]): string[] {
+  const next = [...order];
+  const have = new Set(next);
+  shown.forEach((id, i) => {
+    if (have.has(id)) return;
+    // The card shown before it is already in `next`: either it was known,
+    // or this loop put it there a step ago. The first card has none.
+    const prev = i > 0 ? next.indexOf(shown[i - 1]!) : -1;
+    next.splice(prev + 1, 0, id);
+    have.add(id);
+  });
+  return next;
 }
 
 /**

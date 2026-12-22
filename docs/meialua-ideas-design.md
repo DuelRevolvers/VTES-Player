@@ -94,7 +94,7 @@ then the rest. Each phase is a set of builds, one version each.
 | 6. End of game | 9.1 Stats; 9.2 End screen and share image; 9.3 Copy a deck after the game | The stats feed the end screen. |
 | 7. Learning | 8.4 Phase tips; 7.3 Hint button; 8.3 Tutorial; 8.5 Report a problem and its viewer (0.12.83); then 9.4.7 Concession | The tutorial uses the tips and the step tracker. The owner queued concession after 8.5 on December 11, 2026, and split the report viewer from the report the same day. |
 | 8. Polish | 11 Sound | Feel, not function. |
-| On request | 4.7 **Wait** button; 7.1 Bot explanations; 4.4 Standing auto-pass switches; 4.5 Hand copies together; 10.1 Import fixer; 10.3 Crypt makeup | Useful, but nobody has asked for them. |
+| On request | 4.7 **Wait** button; 7.1 Bot explanations; 4.4 Standing auto-pass switches; ~~4.5 Hand copies together~~ (**built, 0.13.63**); 10.1 Import fixer; 10.3 Crypt makeup | Useful, but nobody has asked for them. |
 | Allowed, not scheduled | 4.8 Skipping empty phases; 9.4 Tournament options | The owner allowed both on December 4, 2026. 9.4 starts by reading the VEKN tournament rules. |
 | Measure first | 6.2 Connection banner; 10.2 Cancelling off-screen images | Probably covered already. |
 
@@ -1128,6 +1128,22 @@ them (`orderHand` in `render.ts`), and a new card lands at the end.
 there is one. `orderHand` needs the card names for that
 (`T extends { id: string; name: string }`). Check where the order is kept
 before adding anything to keep it across a reload.
+
+**Built (0.13.63):** `orderHand` takes `T extends { id: string; name: string }`
+and places each card the order has never seen right after the last copy of
+its name shown, or at the end when there is none. Fresh cards go in one at
+a time in the engine's order, so two new copies of one card land together.
+Where the order is kept: in memory, in `DebugApp.handOrder` in `loop.ts`,
+per seat. It does not survive a reload, and nothing was added to keep it
+(a reload starts the hand over in the engine's order, as before). One small
+addition the order store did need: `rememberHandOrder` (in `render.ts`)
+folds the hand as shown back into that order on every paint, called from
+`rememberHand` in `loop.ts`. Without it a player who never dragged a card
+had no order for a new card to land in (the order was empty until the first
+drag), and a card placed by its copy would have jumped to the end when the
+copy was played. Ids of cards no longer in hand stay in the order, so an
+undo that brings a card back finds its old place. Drag-reorder is unchanged.
+Tests: `tests/ui/hand-copies.test.ts`.
 
 ### 4.6 Why a card can't be played
 

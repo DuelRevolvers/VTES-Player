@@ -106,7 +106,7 @@ asserted by `tests/cards/no-partial-cards.test.ts`.
 - **Any new `vtes-` localStorage key** must use that prefix; the backup
   takes keys by prefix (`tests/ui/backup.test.ts`).
 
-**Green baseline: 477 test files, 6673 tests** (0.13.61), with
+**Green baseline: 478 test files, 6687 tests** (0.13.63), with
 `npm run typecheck`, `vite build` and `npm run simulate` all clean. If a
 fresh session sees fewer, something regressed.
 
@@ -114,8 +114,9 @@ fresh session sees fewer, something regressed.
 
 1. **DONE: Meia Lua phases 1–8** (`docs/meialua-ideas-design.md`;
    phase 8, Sound, is §11, 0.12.88, Kenney CC0 sounds with credits in
-   `src/ui/sounds/CREDITS.md`). What's left there is the "On request"
-   row of §1, built only when the owner asks. **Hand play is done** (`docs/hand-play-design.md`
+   `src/ui/sounds/CREDITS.md`). The owner asked for §1's "On request"
+   row (2026-12-22) in this order: 4.5 (built 0.13.63), 10.1, 4.7, 4.4,
+   4.8 (measure first), 7.1, 6.2 (a gap was found); 10.2 and 10.3 skipped. **Hand play is done** (`docs/hand-play-design.md`
    §9, steps 1–7, through 0.12.68); the four kholos are refused, as they
    need an engine rule that moves a card by itself (§9.8). Half-built
    legacy precons are offered at Any card tables, the blocked ones greyed
