@@ -338,9 +338,10 @@ type Logged = { name: Watched; r: Refusal };
 
 /** `base`, with each watched card's refusals copied into `log` while the
  *  engine builds a decision for the card's own seat. The gates and the
- *  options are the card's own; only the record is added. Psyche!'s basic
- *  press ranks its "window" refusal first, which hides the superior's own
- *  reason from `DecisionPoint.unplayable`, so the reason is read here. */
+ *  options are the card's own; only the record is added. `unplayable` keeps
+ *  one reason a card, so every gate that spoke is read here (until 0.13.58
+ *  Psyche!'s basic press ranked its "window" first and hid the superior's
+ *  own reason there; the older tests below still read the log). */
 function watching(base: HandlerRegistry, log: Logged[]): HandlerRegistry {
   const out: HandlerRegistry = { ...base };
   for (const name of WATCHED) {
@@ -592,6 +593,67 @@ describe("Psyche! superior interrupts an effect that ends combat (§14.17.3)", (
       expect(offered(engine, `${PSY}V1:`), label).toBe(!pressed);
       expect(reasons(engine, log, "Psyche!").includes("only if combat would end"), label).toBe(pressed);
     }
+  });
+
+  // §14.17.13 (0.13.58): the reason the table shows for a held Psyche! at End
+  // of Round is the superior's own gate, not its basic press's "window"
+  // (which ranked first and hid it). Read from `DecisionPoint.unplayable`,
+  // the record the hand's note is made from, pinned by code and detail.
+  describe("the reason a held Psyche! is shown at End of Round (§14.17.13)", () => {
+    const shown = (engine: VtesEngine, card: string): Refusal | undefined => engine.decision()?.unplayable?.[card];
+
+    it("a combatant that is not ready: \"both combatants must be ready\"; ready, offered and no reason", () => {
+      for (const torpor of [true, false]) {
+        const { engine, state } = psycheTable([["Alice", "p", "Psyche!"]], (s) => {
+          must(s, "V1").strength = 2;
+          must(s, "M").blood = torpor ? 1 : 5;
+        });
+        toEndOfRound(engine, "Alice");
+        expect(isReady(must(state, "M"))).toBe(!torpor);
+        expect(shown(engine, "p")).toEqual(torpor ? { code: "other", detail: "both combatants must be ready" } : undefined);
+        expect(offered(engine, `${PSY}V1:`)).toBe(!torpor);
+      }
+    });
+
+    it("a combat already queued: \"a combat is already queued\"; none queued, offered and no reason", () => {
+      for (const queued of [true, false]) {
+        const { engine, state } = psycheTable([["Alice", "t", "Torrent"], ["Bob", "p", "Psyche!"]]);
+        if (queued) actionOf(state).queuedCombats.push({ a: "W", b: "N" });
+        toEndOfRound(engine, "Bob", "Torrent");
+        expect(shown(engine, "p")).toEqual(queued ? { code: "other", detail: "a combat is already queued" } : undefined);
+        expect(offered(engine, `${PSY}M:`)).toBe(!queued);
+      }
+    });
+
+    it("a second Psyche! after one queued the rematch: \"another combat is already queued\"", () => {
+      const { engine, state, first } = psycheTable([
+        ["Alice", "t", "Torrent"],
+        ["Bob", "p1", "Psyche!"],
+        ["Bob", "p2", "Psyche!"],
+      ]);
+      toEndOfRound(engine, "Bob", "Torrent");
+      expect(shown(engine, "p1")).toBeUndefined();
+      psyche(engine, "M", "p1");
+      drive(engine, () => popped(state, first)() || isAt(engine, "Bob", "combat.endOfRound")());
+      expect(shown(engine, "p2")).toEqual({ code: "window", detail: "another combat is already queued" });
+    });
+
+    it("a press that continued the combat: \"only if combat would end\"", () => {
+      const { engine, first } = psycheTable([["Alice", "p", "Psyche!"]]);
+      first.presses.acting = 1;
+      drive(engine, isAt(engine, "Alice", "combat.endOfRound"), ["strike:hand", "press:continue"]);
+      expect(first.willContinue).toBe(true);
+      expect(shown(engine, "p")).toEqual({ code: "window", detail: "only if combat would end" });
+    });
+
+    it("CONTROL: in a window none of its modes is in, the reason is still the plain \"window\"", () => {
+      const { engine } = psycheTable([["Alice", "p", "Psyche!"]]);
+      const dp = engine.decision()!;
+      // Before range: Psyche!'s press is a press-step card, its superior an
+      // End of Round card.
+      expect(dp.window).toBe("combat.beforeRange");
+      expect(dp.unplayable?.["p"]).toEqual({ code: "window" });
+    });
   });
 
   it("NEGATIVE: Telepathic Tracking and Hunting the Quarry stay refused after a combat-ends strike (question 7); at a plain end, offered", () => {

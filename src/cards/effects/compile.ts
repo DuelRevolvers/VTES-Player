@@ -5135,8 +5135,18 @@ function compileCombatCard(spec: CardSpec): CardHandler {
       }
 
       const options: LegalOption[] = [...outside];
+      // A mode that belongs to ANOTHER window says nothing about this one.
+      // Its "window" refusal is recorded only when no mode of the card is in
+      // this window: otherwise it ranked above (or tied with) the sibling's
+      // own reason and hid it, and a player holding Psyche! at End of Round
+      // read "not this window" instead of "both combatants must be ready"
+      // (docs/hand-play-design.md §14.17.9, fixed §14.17.13).
+      const modeInThisWindow = spec.modes.some((x) => combatWindowFor(x) === ctx.window);
       for (const mode of spec.modes) {
-        if (combatWindowFor(mode) !== ctx.window) { refuse(ctx, "window"); continue; }
+        if (combatWindowFor(mode) !== ctx.window) {
+          if (!modeInThisWindow) refuse(ctx, "window");
+          continue;
+        }
         // An outside-the-combat mode was enumerated above, from a vampire
         // that is NOT in this combat; a combatant may not play it.
         if (
@@ -19545,6 +19555,13 @@ function addRetainerAbilities(spec: CardSpec, handler: CardHandler): void {
       }
       case "retainerSetRange": {
         if (!me) return;
+        // "If another effect was already setting that round's range, that
+        // effect has priority" [PIB 20120214], asked again as this
+        // resolves, BEFORE the blood is paid: a refused set costs nothing
+        // (`setCombatRange` would refuse it after the burn). Hand play
+        // §14.17.13.
+        const cf = [...ops.state.frames].reverse().find((f) => f.kind === "combat");
+        if (cf?.kind !== "combat" || rangeAlreadySet(cf)) return;
         ops.emit({ type: "BloodBurned", minion: me, amount: ra.burnBloodToSetRange!.blood });
         ops.setCombatRange(choice.params["range"] === "long" ? "long" : "close");
         return;

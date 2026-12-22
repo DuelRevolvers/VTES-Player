@@ -5318,7 +5318,7 @@ on December 19, 2026.
     aren't changed here.
   - "Any action directed at you fails" isn't matched by
     `FAILS_REFUSED`'s pattern (it needs "action fails" or "to fail"). No
-    dealt card prints that shape today.
+    dealt card prints that shape today. (Fixed in 0.13.58, §14.17.13.)
   - Brunhilde (G3 ADV): "The action to become Anarch costs vampires you
     control 0 blood" stays dealt. No list entry matches it. It wasn't
     checked whether the engine has an action to become Anarch.
@@ -5981,7 +5981,7 @@ behaviour.
 - The refusal ranking hides Psyche! superior's reason behind its basic
   mode's "window" refusal in End of Round. A player sees "not this window"
   for a Psyche! held there. This is a note on the reason shown, not on
-  what's offered.
+  what's offered. (Fixed in 0.13.58, §14.17.13.)
 
 #### 14.17.10 Built: Option C, skip the Determine Range step (0.13.55)
 
@@ -6010,7 +6010,8 @@ question 9.
     gate in `compile.ts`), refused as `barred`, so the reason shows.
   - Sniper Rifle's snipe. It now commits the strike only if it set the
     range [RTR 20020501].
-  - Omael Kuman's `retainerSetRange`.
+  - Omael Kuman's `retainerSetRange` (it burned its blood before the
+    resolve-time check; fixed in 0.13.58, §14.17.13).
   - Target Head's `AIM_SET_RANGE`: not raised when the new round is already
     marked, offers nothing while it's marked, and its answer calls
     `setCombatRange` instead of moving the step. The first one answered
@@ -6278,3 +6279,69 @@ Torrent or Form of Mist ends combat but never continues the action"):
   fixture, and the hunt continues (Form of Mist burns its 1 blood).
 - Backstop: a `continueAction` rider naming the blocker, pushed onto the
   combat's queue by hand, does nothing as combat ends.
+
+#### 14.17.13 Built: three small gaps (0.13.58)
+
+This version closes three notes §14.16 and §14.17 left open (owner
+approved). None changes which cards are dealt.
+
+- **`FAILS_REFUSED` reads an action directed at someone that fails of
+  itself** (`handcards.ts`). "Any action directed at you fails" and
+  "Actions directed at him fail" are refused by the fail reason, on a
+  vampire (`vampireRefusal`) and on a card in play (`PERMANENT_REFUSED`).
+  Only the finite verb counts: "fails" after an action, or a bare "fail"
+  after a plural "actions directed at …" that nothing is made to do
+  ("have", "cause" or "make" before it keeps it out). A bare "fail" after
+  "an action directed at …" is a player's choice, which the engine
+  carries, so it still reads: Szlachta Bodyguard's "burn this retainer to
+  have an action directed at a minion you control fail", Screamer's, and
+  Edward Vignes's "to cause an action directed at Edward to fail".
+  **Checked over the whole catalogue before and after:** the dealt list
+  (2,187 cards that read, 1,422 of them hand-played) and the refused list
+  (1,962, each with its reason) are identical, and 3 of 31 precons are
+  dealable, as before. No catalogue card prints the new shape, so the
+  tests use synthetic lines.
+- **Psyche!'s reason at End of Round** (`compile.ts`, the combat card
+  enumerator). A mode whose window isn't the current one now records its
+  "window" refusal only when no mode of the card is in this window. Psyche!'s
+  basic press (Press window) used to record a detail-less "window" that
+  ranked above (or tied with) the superior's own reason, so a held Psyche!
+  read "not this window". `DecisionPoint.unplayable` now carries the gate
+  that refused it: `other` "both combatants must be ready", `other` "a
+  combat is already queued", `window` "another combat is already queued",
+  or `window` "only if combat would end". In a window none of its modes is
+  in (Before Range), the reason is still the plain `window`. The same
+  change applies to any other card with modes in two combat windows; no
+  other test pinned the old reason.
+- **Omael Kuman asks before it pays** (`compile.ts`, `retainerSetRange`).
+  The ability finds the combat and asks `rangeAlreadySet` as it resolves,
+  the same question the offer asked, before it burns the 1 blood. A range
+  set between the offer and the resolve now costs nothing and changes
+  nothing. Nothing in the game reaches that state today (the offer is made
+  and used inside one decision), so the guard only keeps the blood from
+  being spent on a refusal if a later effect ever does.
+
+**New tests.**
+
+- `hand-play-vampire-audit.test.ts`: five synthetic directed-fail lines on
+  Victorine's card, each refused by the fail reason with its own sentence
+  quoted; four positive controls that are not refused by it ("have an
+  action directed at … fail", "have actions directed at her fail", "to
+  cause an action … to fail", and the same words with no fail); and a
+  retainer case on Szlachta Bodyguard, dealt as printed and refused when a
+  directed fail is added in either number.
+- `keepers-combat.test.ts`, "the reason a held Psyche! is shown at End of
+  Round": the refusal read from `DecisionPoint.unplayable` (code and
+  detail) for a combatant not ready, a combat already queued, a second
+  Psyche!, and a press that continued the combat. The first two each run
+  the same fixture with the combatant ready or nothing queued, where
+  Psyche! is offered and shows no reason; the second Psyche! has the first
+  one's own control (no reason before it is played). Before Range stays
+  the plain `window`.
+- `range-set-skips-determine.test.ts`, Omael Kuman, "a set refused as it
+  resolves costs nothing": the option is taken from the decision, the
+  round's mark is set, and the ability is applied directly. No blood is
+  burned, the range stays close and no event is emitted. With the mark
+  clear, the same call burns 1 blood and sets long.
+
+All three fail with the fix taken out.

@@ -2135,9 +2135,18 @@ function ownNames(name: string): string {
 function ownPenalty(name: string): [RegExp, string] {
   return [new RegExp(String.raw`\b(?:the )?(?:${ownNames(name)}) ${SELF_PENALTY_TERMS}`), SELF_PENALTY_WHY];
 }
-/** "…to cause the action to fail", "the block attempt fails". */
+/**
+ * "…to cause the action to fail", "the block attempt fails", and (§14.17.13)
+ * an action directed at someone that fails of itself: "Any action directed
+ * at you fails", "Actions directed at him fail". Only the FINITE verb counts:
+ * "fails" after a singular subject, a bare "fail" after a plural one that
+ * isn't made to ("have actions directed at you fail"). A bare "fail" after
+ * "an action directed at …" is a player's choice, which the engine carries
+ * ("You can burn this retainer to have an action directed at a minion you
+ * control fail", Szlachta Bodyguard; Screamer), so it still reads.
+ */
 const FAILS_REFUSED: [RegExp, string] = [
-  /\b(?:attempt|action) fails\b|\bto fail\b/i,
+  /\b(?:attempt|action) fails\b|\bto fail\b|\bactions? directed at [^.;\n]*?\bfails\b|(?<!\b(?:have|cause|make|makes) (?:all |any |the )?)\bactions directed at [^.;\n]*?\bfail\b/i,
   "making an action or a block fail is one the engine would have to apply by itself",
 ];
 

@@ -363,6 +363,44 @@ describe("Omael Kuman (101320): the employer burns 1 blood to set the range", ()
     omael(engine, "close");
     expectNextRoundUnmarked(engine);
   });
+
+  // §14.17.13 (0.13.58): the offer asks `rangeAlreadySet`, and so does the
+  // resolve, BEFORE the blood is paid. Nothing in the game sets the range
+  // between a card's offer and its use, so the test builds that state: the
+  // option is taken from the decision, the mark is set, and the ability is
+  // applied directly, as `applyOption` applies it.
+  describe("a set refused as it resolves costs nothing (§14.17.13)", () => {
+    /** Apply Omael's `range` option as the engine would, with `marked` the
+     *  state of the round's mark at that moment. */
+    function useOmael(marked: boolean) {
+      const { state, engine } = intoCombat(setup());
+      const dp = walk(engine, offers("ability:Omael Kuman"))!;
+      const option = dp.options.find((o) => o.id === "ability:Omael Kuman:ok:range:long");
+      if (option?.kind !== "useAbility") throw new Error("Omael's long option isn't offered");
+      const w = find(state, "W");
+      const entryOk = w.attached.find((p) => p.card.id === "ok")!;
+      const before = { blood: w.blood, range: combat(state)!.range, events: state.eventLog.length };
+      combat(state)!.rangeSetThisRound = marked;
+      testRegistry["Omael Kuman"]!.useAbility!(entryOk, { seat: "Bob", minion: "W" }, option, engine);
+      return { state, w, before, events: state.eventLog.slice(before.events) };
+    }
+
+    it("NEGATIVE: with the range already set as it resolves, no blood is burned and nothing changes", () => {
+      const { state, w, before, events } = useOmael(true);
+      expect(w.blood).toBe(before.blood);
+      expect(combat(state)!.range).toBe(before.range);
+      expect(combat(state)!.range).toBe("close");
+      expect(events).toEqual([]);
+    });
+
+    it("POSITIVE control: with the range not set, the same call burns 1 blood and sets long", () => {
+      const { state, w, before, events } = useOmael(false);
+      expect(w.blood).toBe(before.blood - 1);
+      expect(combat(state)!.range).toBe("long");
+      expect(rangeAlreadySet(combat(state)!)).toBe(true);
+      expect(events).toContainEqual({ type: "BloodBurned", minion: "W", amount: 1 });
+    });
+  });
 });
 
 // ---------------------------------------------------------------------------

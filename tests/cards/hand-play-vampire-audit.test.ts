@@ -20,7 +20,7 @@ import type { CatalogCard, CatalogFile } from "../../src/cards/catalog.ts";
 import { registryFor } from "../../src/cards/effects/handplay.ts";
 import type { DecisionPoint, GameState, HandVampireDef, MinionState } from "../../src/engine/index.ts";
 import { VtesEngine, findMinion } from "../../src/engine/index.ts";
-import { handVampireDef } from "../../src/ui/handcards.ts";
+import { handCardDef, handVampireDef } from "../../src/ui/handcards.ts";
 import { makeMinion, testRegistry, threeSeatGame } from "../engine/fixtures.ts";
 
 const catalog = catalogFile as unknown as CatalogFile;
@@ -124,6 +124,51 @@ describe("the clauses the audit refuses for a vampire (§14.16)", () => {
     const victorine = card("Victorine Lafourcade (G3)");
     expect(why({ ...victorine, text: "Camarilla Prince of Atlanta: When a vampire of capacity 4 or less bleeds you, the action fails." })).toMatch(
       /^making an action or a block fail is one the engine would have to apply by itself/,
+    );
+  });
+
+  // §14.17.13 (0.13.58): `FAILS_REFUSED` also reads an action directed at
+  // someone that fails of itself. No catalogue card prints one, so each line
+  // is synthetic, on a real vampire; the sentence is the only change.
+  const DIRECTED_FAILS = /^making an action or a block fail is one the engine would have to apply by itself: "/;
+  it.each([
+    "Any action directed at Victorine fails.",
+    "An action directed at a minion you control fails unless it is a bleed.",
+    "Actions directed at Victorine fail.",
+    "Actions directed at you, your prey or your predator fail.",
+    "All actions directed at a minion you control fail.",
+  ])("NEGATIVE: \"%s\" is refused as a fail the engine would apply by itself", (sentence) => {
+    const victorine = card("Victorine Lafourcade (G3)");
+    const v = why({ ...victorine, text: `Camarilla Prince of Atlanta: ${sentence}` });
+    expect(v).toMatch(DIRECTED_FAILS);
+    expect(v).toContain(sentence);
+  });
+
+  it.each([
+    // A player's own choice, which the engine carries: the finite verb is
+    // absent ("to have … fail", "to cause … to fail").
+    "Victorine can burn 1 blood to have an action directed at a minion you control fail.",
+    "Victorine can burn 1 blood to have actions directed at her fail.",
+    "You may burn a card that requires Dominate [dom] from your hand to cause an action directed at Victorine to fail.",
+    // The same words with no fail: a different list's business, never this one.
+    "Actions directed at Victorine are not a concern.",
+  ])("POSITIVE control: \"%s\" is not refused as a fail the engine would apply", (sentence) => {
+    const victorine = card("Victorine Lafourcade (G3)");
+    expect(why({ ...victorine, text: `Camarilla Prince of Atlanta: ${sentence}` })).not.toMatch(DIRECTED_FAILS);
+  });
+
+  it("a retainer's card text is read by the same pattern, and Szlachta Bodyguard's own sentence still reads", () => {
+    const szlachta = card("Szlachta Bodyguard");
+    const verdict = (c: CatalogCard): string => {
+      const v = handCardDef(c);
+      return "refused" in v ? v.refused : "DEALT";
+    };
+    expect(verdict(szlachta)).toBe("DEALT");
+    expect(verdict({ ...szlachta, text: `${szlachta.text} Any action directed at a minion you control fails.` })).toMatch(
+      /^making an action or a block fail is one the engine would have to apply by itself: /,
+    );
+    expect(verdict({ ...szlachta, text: `${szlachta.text} Actions directed at a minion you control fail.` })).toMatch(
+      /^making an action or a block fail is one the engine would have to apply by itself: /,
     );
   });
 
