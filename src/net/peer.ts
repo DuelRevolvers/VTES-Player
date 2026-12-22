@@ -185,7 +185,8 @@ export class PeerTransport implements GameTransport {
 
   /**
    * Auto-pass for this seat, enforced by the HOST (docs/meialua-ideas-design.md
-   * §4.4): the lone-pass toggle and the three standing switches, sent whole.
+   * §4.4): the lone-pass toggle, the three standing switches and (§4.8) the
+   * end-my-phase switch, sent whole.
    * Ids are the stand-ins this client was sent. The last one sent is kept,
    * so `autoPassSent` can say what the host was told. A spectator has no
    * seat, so sends nothing.
@@ -198,6 +199,7 @@ export class PeerTransport implements GameTransport {
       undirected: switches.undirected,
       onlyBlockers: switches.onlyBlockers === null ? null : [...switches.onlyBlockers],
       skipCards: [...switches.skipCards],
+      endPhase: switches.endPhase,
     };
     this.autoPassLast = msg;
     this.channel.send(msg);

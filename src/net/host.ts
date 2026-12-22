@@ -507,10 +507,14 @@ export class HostSession {
     const peer = [...this.peers.values()].find((p) => p.channel === channel);
     // A spectator holds no seat, so has no auto-pass to set.
     if (!peer || typeof msg.on !== "boolean") return;
+    // `endPhase` is passed on exactly as it came, absent included:
+    // `cleanPassSwitches` reads an absent field (a guest on an older version)
+    // as off, and refuses a present one that is not a boolean.
     const switches = {
       undirected: msg.undirected,
       onlyBlockers: msg.onlyBlockers,
       skipCards: msg.skipCards,
+      endPhase: msg.endPhase,
     };
     // The switches first, so a refused shape sets nothing at all.
     if (!this.transport.setPassSwitches(peer.seat, switches, (id) => this.aliases.real(id))) return;

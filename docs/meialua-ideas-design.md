@@ -95,7 +95,7 @@ then the rest. Each phase is a set of builds, one version each.
 | 7. Learning | 8.4 Phase tips; 7.3 Hint button; 8.3 Tutorial; 8.5 Report a problem and its viewer (0.12.83); then 9.4.7 Concession | The tutorial uses the tips and the step tracker. The owner queued concession after 8.5 on December 11, 2026, and split the report viewer from the report the same day. |
 | 8. Polish | 11 Sound | Feel, not function. |
 | On request | ~~4.7 **Wait** button~~ (**built, 0.13.65**); 7.1 Bot explanations; ~~4.4 Standing auto-pass switches~~ (**built, 0.13.66**); ~~4.5 Hand copies together~~ (**built, 0.13.63**); ~~10.1 Import fixer~~ (**built, 0.13.64**); 10.3 Crypt makeup | Useful, but nobody has asked for them. |
-| Allowed, not scheduled | 4.8 Skipping empty phases; 9.4 Tournament options | The owner allowed both on December 4, 2026. 9.4 starts by reading the VEKN tournament rules. |
+| Allowed, not scheduled | ~~4.8 Skipping empty phases~~ (**built, 0.13.67**); 9.4 Tournament options | The owner allowed both on December 4, 2026. 9.4 starts by reading the VEKN tournament rules. |
 | Measure first | 6.2 Connection banner; 10.2 Cancelling off-screen images | Probably covered already. |
 
 ## 2. Hidden information
@@ -1150,7 +1150,8 @@ kind of automatic answer. The owner allowed them on December 4, 2026.
   §2.2, the same masked view while it runs (the screen never turns to
   the seat being passed for), and undo steps back past it as it does past
   a lone pass. Bots are untouched: a seat an agent plays is the agent's.
-  **The switches never act on your own turn** (owner ruling, 0.13.66).
+  **The switches never act on your own turn** (a build decision in
+  0.13.66, following "never auto-skip a player"; not an owner ruling).
   They use the same test the pass clock spares a seat by (`onOwnTurn`
   in `transport.ts`, which `passClockApplies` also calls), so a master
   phase with every master in hand marked is still asked. The lone-pass
@@ -1717,6 +1718,56 @@ from 2.2. It's the existing auto-pass shape, for `end` instead of
 A phase that ends with no play tells the table the player had nothing to
 play there. The random wait hides how fast; it can't hide that nothing
 was played, but a player at a real table shows the same.
+
+**Built (0.13.67):** the owner approved it on December 22, 2026, after the
+measurement below.
+
+- **The measurement.** 200 three-seat games, 145,709 decisions, of which
+  74,003 were on the deciding seat's own turn. A lone `end` in the minion
+  phase came up 2,801 times (3.8% of own-turn decisions, about 0.93 per
+  turn). A lone `pass` came up 2,465 times in the influence phase and
+  1,802 in the master phase, both already answered by the existing toggle,
+  on any turn. Only the unlock phase moves on by itself. So the switch
+  covers one thing: the lone `endMinionPhase` option (id `end`, window
+  `turn.minion`). Bots play each phase until nothing is left, so a person's
+  counts may differ.
+- **The rule** is `loneEnd` in `src/ui/passswitches.ts`, pure. The switch
+  is on, the window is `turn.minion`, and the decision has exactly one
+  option, whose **kind** is `endMinionPhase`. The answer is that option,
+  never a position. A minion phase with a single option that is not `end`
+  is a mandatory hunt or bleed (p. 19; the engine withholds `end`), and is
+  never answered. `end` beside any other option asks.
+- **Own turn only**, the reverse of the three pass switches (which never
+  act there): `autoPassOption` in `LocalTransport` takes the `loneEnd`
+  branch where `onOwnTurn` is true and `switchedPass` where it isn't. The
+  existing lone-pass toggle alone does not answer it, and the three pass
+  switches never take it.
+- **One timer, one wait.** The answer goes through the same path as a lone
+  pass: `pumpBody` arms `lonePassTimer` for the random 1 to 3 seconds,
+  `lonePassDue` re-reads the live option list before answering, and the view
+  is masked while it runs. `nextIsAutomatic` and the undo walk
+  (`pastAutomatic`) ask the same `autoPassOption`, so Undo steps back past an
+  auto-ended phase as it does past a lone pass. The command log gets the
+  ordinary `end`, so a replay or a save is the same game. The pass clock
+  never sees it: a lone `end` offers no `pass`. Bots are untouched.
+- **Carried like `passUndirected`.** One boolean, `endPhase`, on
+  `PassSwitches`. Kept across games, per seat, in settings
+  (`passEndPhase`; only a stored `true` counts). Sent by a guest in the same
+  `setAutoPass` message, where the field is optional (`endPhase?: boolean`).
+  `cleanPassSwitches` is the one place that reads it: an **absent** field,
+  from a guest on an older version, reads as off and the rest of the
+  message still applies; a field that is present and not a boolean refuses
+  the whole message, as `undirected` does. A message carries the whole
+  state, so one without the field turns the switch off. No protocol version
+  change: the field is additive, as `wait` and `setAutoPass` were.
+- **UI.** In Settings, under the standing auto-pass block, for your own seat
+  only: **End my phase when there's nothing to do**, with one line saying
+  what it does. How to play mentions it. The tutorial forces it off
+  (`passEndPhase: {}` in its in-memory settings), as it does for
+  `passUndirected`.
+- Tests: `tests/ui/autopass-endphase.test.ts`, a block in
+  `tests/net/autopass-switches.test.ts`, and the Settings render tests in
+  `tests/ui/render.test.ts`.
 
 ## 5. Time and attention
 

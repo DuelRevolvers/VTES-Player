@@ -26,6 +26,12 @@ export interface UiSettings {
    *  so they live in memory with the table. Optional: a blob from before
    *  it existed reads as all off. */
   passUndirected?: Record<string, boolean>;
+  /** Seat id → "end my phase when there's nothing to do" (§4.8): on your own
+   *  turn, a minion phase whose only option is `end` is ended for you, after
+   *  the auto-pass wait. Kept across games, per seat, like `passUndirected`,
+   *  and off unless stored `true`. Optional: a blob from before it existed
+   *  reads as all off. */
+  passEndPhase?: Record<string, boolean>;
   /** Seat id → an AI plays this seat (phase 5). A preference like the
    *  others: it never reaches the command log, so a save replays the same
    *  game whether or not the loading client hands the seat back to an AI. */
@@ -358,7 +364,7 @@ export function loadSettings(): UiSettings {
     const raw = localStorage.getItem(KEY);
     // The spread would share DEFAULT_SETTINGS' own objects and arrays with
     // every caller, so each mutable field is replaced with a fresh one.
-    if (!raw) return { ...DEFAULT_SETTINGS, autoPass: {}, passUndirected: {}, aiSeats: {}, botNames: [], botPlaystyles: [], keybinds: { ...DEFAULT_KEYBINDS } };
+    if (!raw) return { ...DEFAULT_SETTINGS, autoPass: {}, passUndirected: {}, passEndPhase: {}, aiSeats: {}, botNames: [], botPlaystyles: [], keybinds: { ...DEFAULT_KEYBINDS } };
     const parsed = JSON.parse(raw) as Partial<UiSettings>;
     return {
       autoPass:
@@ -369,6 +375,14 @@ export function loadSettings(): UiSettings {
         parsed.passUndirected && typeof parsed.passUndirected === "object"
           ? Object.fromEntries(
               Object.entries(parsed.passUndirected).filter(([, on]) => on === true),
+            )
+          : {},
+      // The same rule for the end-my-phase switch (§4.8): only a stored
+      // `true` turns it on.
+      passEndPhase:
+        parsed.passEndPhase && typeof parsed.passEndPhase === "object"
+          ? Object.fromEntries(
+              Object.entries(parsed.passEndPhase).filter(([, on]) => on === true),
             )
           : {},
       aiSeats:
@@ -422,7 +436,7 @@ export function loadSettings(): UiSettings {
       hints: parsed.hints !== false,
     };
   } catch {
-    return { ...DEFAULT_SETTINGS, autoPass: {}, passUndirected: {}, aiSeats: {}, botNames: [], botPlaystyles: [], keybinds: { ...DEFAULT_KEYBINDS } };
+    return { ...DEFAULT_SETTINGS, autoPass: {}, passUndirected: {}, passEndPhase: {}, aiSeats: {}, botNames: [], botPlaystyles: [], keybinds: { ...DEFAULT_KEYBINDS } };
   }
 }
 

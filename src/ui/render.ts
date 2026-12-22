@@ -2793,7 +2793,17 @@ function standingSwitches(input: RenderInput): string {
           hand.length > 0
             ? hand.map((c) => box("pass-card", "card", c.id, sw.skipCards.includes(c.id), c.label)).join("")
             : `<span class="dim">No cards in hand.</span>`
-        }</div>`;
+        }</div>
+        <label class="toggle">
+          <input type="checkbox" id="pass-endphase" ${sw.endPhase ? "checked" : ""} />
+          End my phase when there's nothing to do
+        </label>
+        <p class="setnote">
+          On your own turn, a minion phase whose only choice is
+          <b>End minion phase</b> is ended for you, after the same short wait.
+          A phase with any action to take, or a hunt you must make, still
+          asks.
+        </p>`;
 }
 
 function generalSettings(

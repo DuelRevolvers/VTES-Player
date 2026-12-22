@@ -550,8 +550,10 @@ export const RULE_SECTIONS: RuleSection[] = [
         <li><b>Hidden information is masked</b> — cards you may not see show
         as card backs. ⚙ Settings has a debug switch that reveals
         everything, plus per-seat <b>auto-pass</b> for seats with nothing to
-        decide. The debug switch is off while another player is seated at
-        your table.</li>
+        decide. For your own seat it also has <b>End my phase when there's
+        nothing to do</b>, which ends your minion phase for you when ending
+        it is the only choice you have. The debug switch is off while
+        another player is seated at your table.</li>
         <li><b>Undo, Save and Load</b> replay the game from its command log,
         so a loaded game is the same game, not a snapshot.</li>
         <li><b>Report a problem</b>, in the table's top bar, downloads a file

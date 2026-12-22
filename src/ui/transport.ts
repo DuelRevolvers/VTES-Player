@@ -45,7 +45,7 @@ import {
 import type { TimeLeft } from "./tournament.ts";
 import { TimeLimitClock } from "./tournament.ts";
 import type { PassSwitches } from "./passswitches.ts";
-import { NO_PASS_SWITCHES, cleanPassSwitches, switchedPass } from "./passswitches.ts";
+import { NO_PASS_SWITCHES, cleanPassSwitches, loneEnd, switchedPass } from "./passswitches.ts";
 import type { DeckList, GameSetup } from "./decks.ts";
 import { dealtDecks } from "./deckcopy.ts";
 import type { GameLog } from "./gamelog.ts";
@@ -806,6 +806,7 @@ export class LocalTransport implements GameTransport {
       undirected: sw.undirected,
       onlyBlockers: sw.onlyBlockers === null ? null : [...sw.onlyBlockers],
       skipCards: [...sw.skipCards],
+      endPhase: sw.endPhase,
     };
   }
 
@@ -1121,18 +1122,19 @@ export class LocalTransport implements GameTransport {
         }
         continue;
       }
-      const pass = this.autoPassOption(dp);
-      if (!pass) {
+      const answer = this.autoPassOption(dp);
+      if (!answer) {
         this.humanSeat = dp.seat;
         return;
       }
       // AN AUTO-PASS WAITS LIKE A PERSON (docs/meialua-ideas-design.md
       // §2.2). Answered at once, it told every screen that the seat had
-      // nothing to play. The answer is still the ordinary `pass` command,
-      // so the command log, replays and saves are exactly as before. The
-      // same wait, and the same masked view, for a lone pass and for one
-      // the standing switches take (§4.4): which of the two it was must
-      // not show either.
+      // nothing to play. The answer is still the ordinary `pass` command
+      // (or, with "End my phase when there's nothing to do", §4.8, the
+      // ordinary `end`), so the command log, replays and saves are exactly
+      // as before. The same wait, and the same masked view, for a lone
+      // pass, for one the standing switches take (§4.4) and for a lone
+      // `end`: which of them it was must not show either.
       // Already waiting on this very question: leave it be. Re-drawing the
       // wait on every re-entry would restart it, and leak the old timer.
       if (this.lonePassTimer !== null && this.lonePassSeq === dp.seq) return;
@@ -1144,7 +1146,7 @@ export class LocalTransport implements GameTransport {
         this.lonePassTimer = setTimeout(() => this.lonePassDue(seq), wait);
         return;
       }
-      this.engine.choose(pass.id);
+      this.engine.choose(answer.id);
     }
   }
 
@@ -1156,18 +1158,20 @@ export class LocalTransport implements GameTransport {
   }
 
   /**
-   * The auto-pass wait ran out: pass, if the question is still the one it
+   * The auto-pass wait ran out: answer, if the question is still the one it
    * was armed for. RE-CHECKED, like `passClockExpired`: a timer is the one
    * place in this file that can fire against a game other than the one it
    * was armed against, and the seat may have answered, or switched
-   * auto-pass off, in the meantime.
+   * auto-pass (or the end switch, §4.8) off, in the meantime. The answer is
+   * read off the CURRENT option list again, so it is always an option the
+   * engine is offering now: a `pass`, or a lone `end`.
    */
   private lonePassDue(seq: number): void {
     this.lonePassTimer = null;
     this.lonePassSeq = null;
     const dp = this.engine.decision();
-    const pass = dp && dp.seq === seq ? this.autoPassOption(dp) : null;
-    if (pass) this.engine.choose(pass.id);
+    const answer = dp && dp.seq === seq ? this.autoPassOption(dp) : null;
+    if (answer) this.engine.choose(answer.id);
     this.pumpLoop();
     this.emit();
   }
@@ -1319,19 +1323,24 @@ export class LocalTransport implements GameTransport {
   }
 
   /**
-   * The `pass` this transport takes for a PERSON's seat, or null when they
-   * are asked: a lone pass with auto-pass on, or a question every real
-   * option of which the seat's standing switches decline
-   * (docs/meialua-ideas-design.md §4.4).
+   * The option this transport takes for a PERSON's seat, or null when they
+   * are asked: a lone pass with auto-pass on, a question every real option
+   * of which the seat's standing switches decline
+   * (docs/meialua-ideas-design.md §4.4), or, on the seat's own turn, a minion
+   * phase whose ONLY option is `end` with "End my phase when there's
+   * nothing to do" on (§4.8).
    *
-   * ALWAYS THE OPTION WHOSE KIND IS `pass`, never `options[0]`. A seat an
-   * agent plays is the agent's (bots are untouched by the switches).
+   * ALWAYS THE OPTION OF THE RIGHT KIND (`pass`, or `endMinionPhase`), never
+   * `options[0]` by position. A seat an agent plays is the agent's (bots are
+   * untouched by the switches).
    *
-   * THE SWITCHES NEVER ACT ON THE SEAT'S OWN TURN (owner ruling,
-   * 0.13.66), by the same test the pass clock spares it by (`onOwnTurn`):
+   * THE THREE PASS SWITCHES NEVER ACT ON THE SEAT'S OWN TURN (a build
+   * decision, 0.13.66), by the same test the pass clock spares it by (`onOwnTurn`):
    * that is where the real decisions are, so a marked master never ends a
    * master phase. The lone-pass toggle has no turn test, and keeps none: a
-   * lone pass is a question with one answer.
+   * lone pass is a question with one answer. The END switch is the
+   * opposite case and acts ONLY on the own turn: the minion phase it ends
+   * exists nowhere else, and its lone option leaves nothing to decide.
    */
   private autoPassOption(
     dp: DecisionPoint,
@@ -1340,7 +1349,8 @@ export class LocalTransport implements GameTransport {
     if (this.agents[dp.seat] !== undefined) return null;
     if (this.isLonePass(dp)) return dp.options[0]!;
     const sw = this.passSwitches[dp.seat];
-    if (!sw || this.onOwnTurn(dp, state)) return null;
+    if (!sw) return null;
+    if (this.onOwnTurn(dp, state)) return loneEnd(dp, sw);
     return switchedPass(dp, state, sw);
   }
 

@@ -15,6 +15,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import playtestDecks from "../../config/playtest-decks.json";
 import type { DecisionPoint } from "../../src/engine/index.ts";
+import { turnSeatOf } from "../../src/engine/index.ts";
 import { HostSession } from "../../src/net/host.ts";
 import { PeerTransport } from "../../src/net/peer.ts";
 import type { PeerChannel } from "../../src/net/protocol.ts";
@@ -145,12 +146,14 @@ describe("a guest's auto-pass, on the host", () => {
       // Its own minion, another seat's minion, a REAL id, and junk.
       onlyBlockers: [mine.minions[0]!.id, ...theirs.minions.map((m) => m.id), real.minions[0]!.id, "zzz"],
       skipCards: [mine.hand[0]!.id, real.hand[1]?.id ?? "nope"],
+      endPhase: false,
     });
     await settle();
     expect(t.host.passSwitchesFor(seat)).toEqual({
       undirected: false,
       onlyBlockers: [real.minions[0]!.id],
       skipCards: [real.hand[0]!.id],
+      endPhase: false,
     });
     // Nobody else's switches moved.
     for (const s of SEATS.filter((x) => x !== seat)) {
@@ -217,5 +220,128 @@ describe("a guest's auto-pass, on the host", () => {
     expect(t.host.autoPassSeats[bob]).toBe(false);
     expect(t.host.passSwitchesFor(bob)).toEqual(NO_PASS_SWITCHES);
     expect(back.autoPassSent).toMatchObject({ type: "setAutoPass", on: false });
+  });
+});
+
+/**
+ * "End my phase when there's nothing to do" (§4.8) rides in the same
+ * `setAutoPass` message, as an OPTIONAL boolean: a guest on an older version
+ * sends no such field, and its message must still apply, with the switch off.
+ */
+describe("a guest's end-my-phase switch, on the host", () => {
+  beforeEach(() => {
+    vi.useFakeTimers();
+    vi.spyOn(Math, "random").mockReturnValue(0); // every wait exactly 1 s
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+    vi.restoreAllMocks();
+  });
+
+  const END_ON = { ...NO_PASS_SWITCHES, endPhase: true };
+  /** A guest's minion phase with nothing left to do but end it, on its turn. */
+  const loneEndOwn =
+    (t: LocalTransport) =>
+    (dp: DecisionPoint): boolean =>
+      remote(dp) &&
+      dp.window === "turn.minion" &&
+      dp.options.length === 1 &&
+      dp.options[0]!.kind === "endMinionPhase" &&
+      turnSeatOf(t.view()) === dp.seat;
+
+  it("reaches the host and ends the guest's own empty minion phase, after the wait", async () => {
+    const t = await table();
+    const dp = await walkTo(t.host, "hunt:", loneEndOwn(t.host));
+    // Off (the default): the guest is waited on.
+    expect(t.host.passSwitchesFor(dp.seat).endPhase).toBe(false);
+    vi.advanceTimersByTime(10_000);
+    expect(t.host.decision()!.seq).toBe(dp.seq);
+
+    t.peers[dp.seat]!.sendAutoPass(false, END_ON);
+    await settle();
+    expect(t.host.passSwitchesFor(dp.seat).endPhase).toBe(true);
+    // Only that switch: the lone-pass toggle was sent off, and stays off.
+    expect(t.host.autoPassSeats[dp.seat]).toBe(false);
+    expect(t.host.decision()!.seq).toBe(dp.seq);
+    vi.advanceTimersByTime(999);
+    expect(t.host.decision()!.seq).toBe(dp.seq);
+    vi.advanceTimersByTime(1);
+    expect(t.host.decision()?.seq).not.toBe(dp.seq);
+    expect(t.host.view().commandLog.at(-1)).toMatchObject({ seat: dp.seat, option: "end" });
+  });
+
+  it("is per seat: one guest's switch does not end another guest's phase", async () => {
+    const t = await table();
+    const [, bob, carol] = SEATS as [string, string, string];
+    t.peers[bob]!.sendAutoPass(false, END_ON);
+    await settle();
+    const dp = await walkTo(t.host, "hunt:", (d) => loneEndOwn(t.host)(d) && d.seat === carol);
+    expect(t.host.passSwitchesFor(carol).endPhase).toBe(false);
+    vi.advanceTimersByTime(60_000);
+    expect(t.host.decision()!.seq).toBe(dp.seq);
+    // Positive control: her own switch ends it.
+    t.peers[carol]!.sendAutoPass(false, END_ON);
+    await settle();
+    vi.advanceTimersByTime(1000);
+    expect(t.host.view().commandLog.at(-1)).toMatchObject({ seat: carol, option: "end" });
+  });
+
+  it("puts the boolean on the wire, off included", async () => {
+    const t = await table();
+    const bob = SEATS[1]!;
+    t.peers[bob]!.sendAutoPass(false, END_ON);
+    expect(t.peers[bob]!.autoPassSent).toMatchObject({ type: "setAutoPass", endPhase: true });
+    t.peers[bob]!.sendAutoPass(false, NO_PASS_SWITCHES);
+    expect(t.peers[bob]!.autoPassSent).toMatchObject({ type: "setAutoPass", endPhase: false });
+  });
+
+  it("a message WITHOUT the field (an older guest) reads as off, and its other fields still apply", async () => {
+    const t = await table();
+    const [, bob, carol] = SEATS as [string, string, string];
+    raw(t, carol, { type: "setAutoPass", on: true, undirected: true, onlyBlockers: [], skipCards: [] });
+    await settle();
+    expect(t.host.autoPassSeats[carol]).toBe(true);
+    expect(t.host.passSwitchesFor(carol)).toEqual({
+      undirected: true,
+      onlyBlockers: [],
+      skipCards: [],
+      endPhase: false,
+    });
+    // A message carries the whole state: one without the field turns a
+    // switch that was on back off, rather than leaving it as it was.
+    t.peers[bob]!.sendAutoPass(false, END_ON);
+    await settle();
+    expect(t.host.passSwitchesFor(bob).endPhase).toBe(true);
+    raw(t, bob, { type: "setAutoPass", ...OFF, undirected: true });
+    await settle();
+    expect(t.host.passSwitchesFor(bob)).toMatchObject({ undirected: true, endPhase: false });
+  });
+
+  it("a field that is present and not a boolean refuses the whole message, and changes nothing", async () => {
+    const t = await table();
+    const bob = SEATS[1]!;
+    for (const bad of ["yes", "true", 1, 0, null, [], {}]) {
+      raw(t, bob, { type: "setAutoPass", ...OFF, on: true, undirected: true, endPhase: bad });
+      await settle();
+      expect(t.host.autoPassSeats[bob]).toBeFalsy();
+      expect(t.host.passSwitchesFor(bob)).toEqual(NO_PASS_SWITCHES);
+    }
+    // Positive control: the same message with a boolean is taken.
+    raw(t, bob, { type: "setAutoPass", ...OFF, on: true, undirected: true, endPhase: true });
+    await settle();
+    expect(t.host.autoPassSeats[bob]).toBe(true);
+    expect(t.host.passSwitchesFor(bob)).toMatchObject({ undirected: true, endPhase: true });
+    // And a refused one leaves what was set alone.
+    raw(t, bob, { type: "setAutoPass", ...OFF, on: false, endPhase: "off" });
+    await settle();
+    expect(t.host.autoPassSeats[bob]).toBe(true);
+    expect(t.host.passSwitchesFor(bob).endPhase).toBe(true);
+  });
+
+  it("ignores a spectator's", async () => {
+    const t = await table();
+    raw(t, "spectator", { type: "setAutoPass", ...OFF, on: true, endPhase: true });
+    await settle();
+    for (const s of SEATS) expect(t.host.passSwitchesFor(s)).toEqual(NO_PASS_SWITCHES);
   });
 });

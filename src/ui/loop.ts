@@ -414,6 +414,9 @@ export class DebugApp {
         ...this.settings,
         autoPass: { [you]: true },
         passUndirected: {},
+        // Like the switch above: nothing answers for you on the tutorial's
+        // own turns (§4.8).
+        passEndPhase: {},
         aiSeats: {},
         passTimeoutMs: 0,
         hints: false,
@@ -1737,7 +1740,8 @@ export class DebugApp {
    * (docs/meialua-ideas-design.md §4.4): the minions allowed to block (null
    * is off) and the hand cards not waited on, by the ids THIS client sees
    * (a guest's are stand-ins). In memory only, with the table: the ids
-   * mean nothing in another game. The "undirected" switch is in settings.
+   * mean nothing in another game. The "undirected" switch is in settings,
+   * and so is "end my phase when there's nothing to do" (§4.8).
    */
   private passBlockers: string[] | null = null;
   private passSkipCards: string[] = [];
@@ -1749,6 +1753,7 @@ export class DebugApp {
       undirected: you !== null && this.settings.passUndirected?.[you] === true,
       onlyBlockers: this.passBlockers === null ? null : [...this.passBlockers],
       skipCards: [...this.passSkipCards],
+      endPhase: you !== null && this.settings.passEndPhase?.[you] === true,
     };
   }
 
@@ -2742,6 +2747,18 @@ export class DebugApp {
         if (on) stored[you] = true;
         else delete stored[you];
         this.settings.passUndirected = stored;
+        saveSettings(this.settings);
+        changed();
+      });
+      // END MY PHASE WHEN THERE'S NOTHING TO DO (§4.8): kept across games,
+      // per seat, like the undirected switch.
+      const endPhase = this.root.querySelector<HTMLInputElement>("#pass-endphase");
+      endPhase?.addEventListener("change", () => {
+        const on = endPhase.checked;
+        const stored = { ...(this.settings.passEndPhase ?? {}) };
+        if (on) stored[you] = true;
+        else delete stored[you];
+        this.settings.passEndPhase = stored;
         saveSettings(this.settings);
         changed();
       });

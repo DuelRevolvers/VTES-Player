@@ -473,10 +473,12 @@ describe("the settings menu", () => {
    *  ticked, and none at all without a seat of your own. */
   it("draws the standing auto-pass switches for your own seat, all off by default", () => {
     const you = config.decks[0]!.seat;
-    const off = { undirected: false, onlyBlockers: null, skipCards: [] };
+    const off = { undirected: false, onlyBlockers: null, skipCards: [], endPhase: false };
     const html = screen({ settingsOpen: true, canModerate: false, localSeat: you, passSwitches: off });
     expect(html).toMatch(/<input type="checkbox" id="pass-undirected"\s*\/>/);
     expect(html).toMatch(/<input type="checkbox" id="pass-onlyblock"\s*\/>/);
+    // The end-my-phase switch (§4.8), labelled as the owner named it, off.
+    expect(html).toMatch(/<input type="checkbox" id="pass-endphase"\s*\/>\s*End my phase when there's nothing to do/);
     const cards = html.match(/<input[^>]*class="pass-card"[^>]*>/g) ?? [];
     expect(cards.length).toBeGreaterThan(0);
     for (const box of cards) expect(box).not.toContain("checked");
@@ -493,7 +495,9 @@ describe("the settings menu", () => {
     // Without a seat of your own (hotseat, spectating) there is nothing.
     const none = screen({ settingsOpen: true, passSwitches: off });
     expect(none).not.toContain('id="pass-undirected"');
+    expect(none).not.toContain('id="pass-endphase"');
     expect(screen({ settingsOpen: true, localSeat: you })).not.toContain('id="pass-undirected"');
+    expect(screen({ settingsOpen: true, localSeat: you })).not.toContain('id="pass-endphase"');
   });
 
   it("ticks what is on, and only the cards marked", () => {
@@ -504,10 +508,11 @@ describe("the settings menu", () => {
     const html = screen({
       settingsOpen: true,
       localSeat: you,
-      passSwitches: { undirected: true, onlyBlockers: [], skipCards: [hand[0]!.id] },
+      passSwitches: { undirected: true, onlyBlockers: [], skipCards: [hand[0]!.id], endPhase: true },
     });
     expect(html).toMatch(/id="pass-undirected" checked/);
     expect(html).toMatch(/id="pass-onlyblock" checked/);
+    expect(html).toMatch(/id="pass-endphase" checked/);
     const ticked = (html.match(/<input[^>]*class="pass-card"[^>]*>/g) ?? []).filter((b) =>
       b.includes("checked"),
     );

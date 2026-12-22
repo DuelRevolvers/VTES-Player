@@ -242,3 +242,5 @@ alone has no own-turn test. Both take only an offered `pass`. During a switch's 
 for a lone pass. A guest's toggle and switches now reach the host in one
 `setAutoPass` message. Before 0.13.66 a guest's toggle never left its
 screen.
+
+The one switch that acts on a seat's own turn is **End my phase when there's nothing to do** (§4.8 there, 0.13.67): it answers a minion phase whose only option is `end`, with the same random wait, and never reaches this clock (a lone `end` offers no `pass`).

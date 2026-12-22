@@ -18,6 +18,13 @@
  * own, never an invented one — so the command log, replays and saves are
  * exactly what a click would have made (docs/pass-timeout-design.md §0).
  *
+ * A FOURTH switch sits beside them but is not one of them
+ * (docs/meialua-ideas-design.md §4.8): **End my phase when there's nothing
+ * to do**. It answers a question with ONE option, `end`, on the seat's OWN
+ * turn (`loneEnd`), where the three above never act on it. The master and
+ * influence phases end with a lone `pass`, which the lone-pass toggle already
+ * answers on any turn.
+ *
  * PURE: the transport asks it with the state and decision it already has.
  */
 
@@ -39,17 +46,44 @@ export interface PassSwitches {
   onlyBlockers: MinionId[] | null;
   /** Don't wait on these hand cards (instance ids). Empty is off. */
   skipCards: CardInstanceId[];
+  /** End my phase when there's nothing to do (§4.8): on the seat's own turn,
+   *  answer a minion phase whose only option is `end`. */
+  endPhase: boolean;
 }
 
 export const NO_PASS_SWITCHES: PassSwitches = Object.freeze({
   undirected: false,
   onlyBlockers: null,
   skipCards: [],
+  endPhase: false,
 }) as PassSwitches;
 
-/** Whether any switch is on at all. */
+/** Whether any of the three PASS switches (§4.4) is on. `endPhase` is not
+ *  one of them: it never passes anything, and `switchedPass` must not run
+ *  on its account. */
 export function anySwitchOn(sw: PassSwitches): boolean {
   return sw.undirected || sw.onlyBlockers !== null || sw.skipCards.length > 0;
+}
+
+/**
+ * The `end` to take for this seat under "End my phase when there's nothing
+ * to do" (§4.8), or null when the seat must be asked.
+ *
+ * ONE OPTION, AND IT IS `end`. A minion phase that offers anything else, or
+ * `end` beside anything else, is a real choice. A mandatory hunt or bleed
+ * (p. 19) is a minion phase with no `end` at all, which the engine
+ * withholds, so a lone option of any other kind is never taken here: this
+ * reads the option's KIND, never `options[0]`'s id.
+ *
+ * The caller owns the turn test (`onOwnTurn`): this switch acts on the
+ * seat's own turn and nowhere else, which is the opposite of the three
+ * pass switches.
+ */
+export function loneEnd(dp: DecisionPoint, sw: PassSwitches): LegalOption | null {
+  if (!sw.endPhase) return null;
+  if (dp.window !== "turn.minion" || dp.options.length !== 1) return null;
+  const only = dp.options[0]!;
+  return only.kind === "endMinionPhase" ? only : null;
 }
 
 /**
@@ -99,6 +133,11 @@ export function switchedPass(
  * be in that seat's hand. A malformed shape is refused whole (null); an id
  * that names nothing of the seat's is dropped on its own.
  *
+ * `endPhase` (§4.8) arrived after the rest, so a message from a guest on an
+ * older version has NO such field: ABSENT reads as off and the rest of the
+ * message still applies. A field that is present must be a boolean, and
+ * anything else refuses the whole message as `undirected` does.
+ *
  * `real` maps an id as the sender knows it to the real one (a guest's
  * stand-in ids, `AliasBook.real`); the identity for the host's own screen.
  */
@@ -115,6 +154,8 @@ export function cleanPassSwitches(
   if (blockers !== null && !Array.isArray(blockers)) return null;
   const cards = r["skipCards"];
   if (!Array.isArray(cards)) return null;
+  const endPhase = r["endPhase"];
+  if (endPhase !== undefined && typeof endPhase !== "boolean") return null;
   const s = state.seats.find((x) => x.id === seat);
   if (!s) return null;
   const mine = (ids: unknown[], have: ReadonlySet<string>): string[] => {
@@ -133,5 +174,6 @@ export function cleanPassSwitches(
         ? null
         : mine(blockers as unknown[], new Set(s.minions.filter((m) => m.controller === seat).map((m) => m.id))),
     skipCards: mine(cards, new Set(s.hand.map((c) => c.id))),
+    endPhase: endPhase === true,
   };
 }

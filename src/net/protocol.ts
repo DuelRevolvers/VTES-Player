@@ -223,6 +223,10 @@ export interface WaitMsg {
  * stand-in ids; the host maps them back and keeps only minions that seat
  * controls and cards in its hand. A malformed message is ignored whole; a
  * spectator's is ignored.
+ *
+ * `endPhase` (§4.8) came later and is OPTIONAL on the wire: a guest on an
+ * older version never sends it, and its message still applies, with that
+ * switch off. No protocol version bump, as `wait` and this message had none.
  */
 export interface SetAutoPassMsg {
   type: "setAutoPass";
@@ -234,6 +238,8 @@ export interface SetAutoPassMsg {
   onlyBlockers: string[] | null;
   /** Don't wait on these hand cards. */
   skipCards: string[];
+  /** End my phase when there's nothing to do (§4.8). Absent reads as off. */
+  endPhase?: boolean;
 }
 
 /** "Look at this" (docs/meialua-ideas-design.md §6.3): a face-up card,

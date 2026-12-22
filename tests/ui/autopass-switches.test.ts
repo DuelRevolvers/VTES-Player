@@ -164,14 +164,14 @@ describe("checking switches as they arrive", () => {
         state,
         "Bob",
       ),
-    ).toEqual({ undirected: true, onlyBlockers: ["bm1"], skipCards: ["bc1"] });
+    ).toEqual({ undirected: true, onlyBlockers: ["bm1"], skipCards: ["bc1"], endPhase: false });
   });
 
   it("maps ids through `real`, and drops one that maps to nothing", () => {
     const real = (id: string): string | undefined => ({ A1: "bm2", A2: "bc1", A3: "cm1" })[id];
     expect(
       cleanPassSwitches({ undirected: false, onlyBlockers: ["A1", "A3", "bm1"], skipCards: ["A2"] }, state, "Bob", real),
-    ).toEqual({ undirected: false, onlyBlockers: ["bm2"], skipCards: ["bc1"] });
+    ).toEqual({ undirected: false, onlyBlockers: ["bm2"], skipCards: ["bc1"], endPhase: false });
   });
 
   it("refuses a malformed shape whole", () => {
