@@ -5322,7 +5322,8 @@ on December 19, 2026.
     dealt card prints that shape today. (Fixed in 0.13.58, §14.17.13.)
   - Brunhilde (G3 ADV): "The action to become Anarch costs vampires you
     control 0 blood" stays dealt. No list entry matches it. It wasn't
-    checked whether the engine has an action to become Anarch.
+    checked whether the engine has an action to become Anarch. (Settled
+    in 0.13.60: it has none, so she is refused, §14.17.15.)
 - **Open questions for the owner.**
   - **Parliament of Shadows and Nosferatu antitribu.** Each now waits on one
     vampire. Should §14.17 design the tool for each? For Carolina, that's a
@@ -6454,3 +6455,50 @@ Three more, outside the 18, found at build and settled under the same rule
   Maldavis's bleed for 0 against a ready primogen, for 1 against one in
   torpor or none. Each engine case also runs on the same vampire without
   the static.
+
+#### 14.17.15 Built: Brunhilde (0.13.60)
+
+The owner's ruling: build Brunhilde (G3 ADV)'s sentence as a cost change
+on the action to become Anarch if that cost can take a modifier cleanly,
+otherwise refuse her. **She is refused.**
+
+- **Her sentence.** "Anarch Baron of Stockholm: The action to become
+  Anarch costs vampires you control 0 blood." Her other line is
+  "[MERGED] Brunhilde can enter combat with a non-Anarch vampire as a Ⓓ
+  action". Advanced vampires are dealt plain, so it never applies (owner
+  answer 6) and isn't read. Her one ruling, [ANK 20180524], is about the
+  merge.
+- **The action the sentence changes.** The rulebook's own "Become Anarch"
+  (p. 23, p. 38): any ready untitled non-Anarch vampire, a +1 stealth
+  undirected action costing 2 blood, or 1 blood if its controller controls
+  another ready Anarch.
+- **What the engine has.** No such action. Grepping `src/` for "anarch"
+  near an action, a sect assignment or a cost finds only card effects.
+  Sect change is a recorded deviation, with two exceptions: Trophy:
+  Chosen's "becomes Sabbat" and Go Anarch by hand (§13.12). Go Anarch is
+  an action card that prints no blood or pool cost. Anarch Secession,
+  which isn't dealt, prints none either. So no become-Anarch action in the
+  engine has a cost the sentence could lower, and nothing reads it.
+- **Built.** A `COST_REFUSED` entry in `src/ui/handcards.ts`, asked by
+  `readCostChanges` (the vampire reader only): any sentence that changes
+  the cost of "the action to become Anarch". The reason: "the action to
+  become Anarch (p. 23) isn't built, so its cost can't be changed (Go
+  Anarch, the one way to become Anarch by hand, costs no blood)". No cost
+  helper was added, as there is no cost to funnel.
+- **Checked.** `docs/card-status-by-set.md` regenerated. Hand play falls
+  from 1,413 cards to 1,412: Brunhilde alone (The Unaligned and Anthology
+  drop one each). No precon row changed. 3 of 31 precons are still
+  dealable (Anarch Barons, Black Hand / Nosferatu antitribu, Parliament of
+  Shadows).
+- **Tests.** `tests/cards/hand-play-brunhilde.test.ts`: her text prints
+  the sentence; she's refused with the whole reason pinned; the same card
+  without the sentence is dealt as an Anarch baron with no rush (the
+  merged line unread); her base version (G3) doesn't get the refusal; and
+  Go Anarch is still dealt at 0 blood and 0 pool.
+- **Open for the owner.** Building the rulebook's Become Anarch action
+  would be a new basic action and a sect change outside the two
+  exceptions, so it needs its own design and review. Brunhilde's sentence
+  would then be a cost change on it. The other crypt cards that make a
+  vampire Anarch are already refused: Gilbert Duane (G6) for the sect
+  change, Jack Drake (G4) for putting a vampire in play. Anarch Secession
+  is refused for the sect change.

@@ -1384,6 +1384,16 @@ const COST_REFUSED: ReadonlyArray<[RegExp, string]> = [
   // §12.10.3 (question 12): two shapes the 0.13.00 audit missed.
   [/\bpays no (?:blood |pool )?costs?\b/, "a cost waived for a kind of card has no built rule yet (a built cost change is an amount)"],
   [/\b(?:can|to) reduce the cost of\b/, "a cost cut the vampire chooses, once each turn or by locking, has no built rule yet"],
+  // §14.17.15: "The action to become Anarch costs vampires you control 0
+  // blood" (Brunhilde, G3 ADV). It changes the rulebook's own action (p. 23,
+  // p. 38: a +1 stealth undirected action costing 2 blood, or 1 with another
+  // ready Anarch), which the engine doesn't have: sect change is a recorded
+  // deviation. Go Anarch, the one way to become Anarch by hand (§13.12),
+  // costs no blood, so the sentence would change nothing it can reach.
+  [
+    /\bactions? to become (?:an )?Anarch\b[^.]*\bcosts?\b/i,
+    "the action to become Anarch (p. 23) isn't built, so its cost can't be changed (Go Anarch, the one way to become Anarch by hand, costs no blood)",
+  ],
 ];
 
 /** A cost sentence that fits a built shape: "<subject> cost(s) <payer>
