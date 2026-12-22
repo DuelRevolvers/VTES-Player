@@ -919,8 +919,9 @@ export function damageAggravatedAgainst(
 }
 
 /**
- * "Carolina is immune to damage from allies and retainers": is this damage
- * inflicted unsuccessfully on the VICTIM (p. 32)? Then it is not inflicted
+ * "Carolina is immune to damage from allies and retainers", "Mictlantecuhtli
+ * is immune to damage from weapons": is this damage inflicted
+ * unsuccessfully on the VICTIM (p. 32)? Then it is not inflicted
  * at all, "even if non-preventable or outside combat" [LSJ 20010627]
  * [LSJ 20010629] [LSJ 20090304-1], unlock damage included [ANK 20210228].
  *
@@ -931,16 +932,22 @@ export function damageAggravatedAgainst(
  * instead. Environmental damage (a null source, not a retainer's) is
  * nobody's, and a source that has left play is read as nothing.
  * docs/hand-play-design.md §14.17.4
+ *
+ * "Mictlantecuhtli is immune to damage from weapons": a weapon is a card,
+ * never a minion, so its damage carries `fromWeapon`, set where weapon
+ * damage is made (§14.17.16). An ally striking with a weapon is both, and
+ * either immunity takes it.
  */
 export function immuneToDamage(
   state: GameState,
   victim: MinionState,
   source: MinionId | null,
-  fromRetainer = false,
+  kind: { fromRetainer?: boolean; fromWeapon?: boolean } = {},
 ): boolean {
   const from = victim.attached.flatMap((p) => p.statics.immuneToDamageFrom ?? []);
   if (from.length === 0) return false;
-  if (fromRetainer) return from.includes("retainer");
+  if (kind.fromWeapon === true && from.includes("weapon")) return true;
+  if (kind.fromRetainer === true) return from.includes("retainer");
   if (source === null) return false;
   return findMinion(state, source)?.kind === "ally" && from.includes("ally");
 }

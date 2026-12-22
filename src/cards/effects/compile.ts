@@ -19204,7 +19204,11 @@ function addUnlockDamageOwnMinion(spec: CardSpec, handler: CardHandler): void {
       return;
     }
     const m = choice.params["minion"];
-    if (m) ops.applyEnvironmentalDamage(m, hit.amount, false);
+    // "This weapon inflicts": no source minion and no prevention window,
+    // as environmental damage has, but WEAPON damage, so "Mictlantecuhtli
+    // can be chosen and would take no damage" [LSJ 20090304-1]
+    // [LSJ 20100514]. docs/hand-play-design.md §14.17.16
+    if (m) ops.applyDamageOutsideCombat(m, hit.amount, false, null, { fromWeapon: true });
   };
 }
 

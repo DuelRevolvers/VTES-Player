@@ -1923,12 +1923,19 @@ export function handVampireDef(card: CatalogCard): HandVampireVerdict {
   // apply by hand and the sentence is taken out of the ability. That exact
   // wording, by the printed short name; any other immunity is still refused
   // by the audit below (`PERMANENT_REFUSED`'s "immune to").
+  // §14.17.16: "Mictlantecuhtli is immune to damage from weapons." The same
+  // static, naming weapons: damage a weapon makes carries `fromWeapon`
+  // (a weapon card's strike, and Talbot's Chainsaw's unlock damage).
   const first = /^[^\s,(]+/.exec(card.name)![0].replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-  const ownImmunity = new RegExp(`^${first} is immune to damage from allies and retainers\\.$`);
+  const ownImmunities: Array<[RegExp, NonNullable<HandVampireDef["immuneToDamageFrom"]>]> = [
+    [new RegExp(`^${first} is immune to damage from allies and retainers\\.$`), ["ally", "retainer"]],
+    [new RegExp(`^${first} is immune to damage from weapons\\.$`), ["weapon"]],
+  ];
   let immuneToDamageFrom: HandVampireDef["immuneToDamageFrom"];
   for (const s of ability.split(/(?<=\.)\s+/)) {
-    if (!ownImmunity.test(s)) continue;
-    immuneToDamageFrom = ["ally", "retainer"];
+    const own = ownImmunities.find(([re]) => re.test(s));
+    if (!own) continue;
+    immuneToDamageFrom = [...(immuneToDamageFrom ?? []), ...own[1]];
     ability = ability.replace(s, " ").replace(/\s+/g, " ").trim();
   }
 

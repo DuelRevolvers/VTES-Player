@@ -776,13 +776,16 @@ export interface EngineOps {
    *  guarded by tests/cards/hand-play-damage.test.ts).
    *  `applyEnvironmentalDamage` is its `source: null` case.
    *  `fromRetainer`: a retainer inflicts it (Charnas the Imp), which a
-   *  victim "immune to damage from … retainers" never takes (§14.17.4). */
+   *  victim "immune to damage from … retainers" never takes (§14.17.4).
+   *  `fromWeapon`: a weapon inflicts it (Talbot's Chainsaw's unlock
+   *  damage, [LSJ 20090304-1]), which Mictlantecuhtli, "immune to damage
+   *  from weapons", never takes (§14.17.16). */
   applyDamageOutsideCombat(
     minion: MinionId,
     amount: number,
     aggravated: boolean,
     source: MinionId | null,
-    opts?: { fromRetainer?: boolean },
+    opts?: { fromRetainer?: boolean; fromWeapon?: boolean },
   ): void;
   /** "Continue the action as if unblocked" (Go-getter superior) — flags
    *  the action frame; the engine runs its success effects (and not its

@@ -6950,6 +6950,9 @@ export class VtesEngine implements EngineOps {
       // Both packets ask the chokepoint, which answers them alike.
       // docs/hand-play-design.md §14.17.4
       let landed = true;
+      // "Immune to damage from weapons" (Mictlantecuhtli): every packet a
+      // weapon's strike makes, its ammo's included (§14.17.16).
+      const fromWeapon = this.isWeaponStrike(strike) ? { fromWeapon: true } : {};
       if (amount > 0) {
         landed = this.pushPendingDamage(cf, {
           minion: victim,
@@ -6957,6 +6960,7 @@ export class VtesEngine implements EngineOps {
           source,
           aggravated,
           ...(strike.noPreventBy?.length ? { noPreventBy: strike.noPreventBy } : {}),
+          ...fromWeapon,
           ...(this.isGunStrike(strike) ? { fromGun: true } : {}),
           ...(strike.source === "hand" ? { fromHandStrike: true } : {}),
           ...(this.meleeWeaponOf(strike) ? { fromMeleeWeapon: this.meleeWeaponOf(strike)! } : {}),
@@ -6978,6 +6982,7 @@ export class VtesEngine implements EngineOps {
           source,
           aggravated: true,
           ...(strike.noPreventBy?.length ? { noPreventBy: strike.noPreventBy } : {}),
+          ...fromWeapon,
           ...(this.isGunStrike(strike) ? { fromGun: true } : {}),
           ...(cf.strikeRound === "normal" ? { fromInitialStrike: true } : {}),
           ...(preventAuto > 0 ? { preventAuto } : {}),
@@ -7450,6 +7455,36 @@ export class VtesEngine implements EngineOps {
   private meleeWeaponOf(strike: Strike): CardInstanceId | null {
     if (strike.source !== "weapon" || !strike.weaponCard) return null;
     return this.findEntry(strike.weaponCard)?.tags.includes("melee") ? strike.weaponCard : null;
+  }
+
+  /**
+   * "Damage from weapons" (Mictlantecuhtli, §14.17.16): a strike made WITH
+   * a weapon card — its own strike, an additional strike with it, or a
+   * card's "use a melee weapon strike at +N" (Anticipation), whose bonus
+   * inherits the weapon's properties [TOM 19960225]. Bundi's "hand strike
+   * at +1 damage" is "both a hand strike and a melee weapon strike".
+   *
+   * Asked of the CARD's "weapon" tag, not of `source === "weapon"` alone:
+   * the weapon op also carries strikes printed on cards that are no weapon
+   * (an ally's "strike: 2R damage", Heroic Might's), which Mictlantecuhtli
+   * still takes. By card, then by name, as `isGunStrike` reads it, and a
+   * weapon that has left play is read off its handler's printed tags.
+   */
+  private isWeaponStrike(strike: Strike): boolean {
+    if (strike.source !== "weapon") return false;
+    if (strike.weaponCard) {
+      const entry = this.findEntry(strike.weaponCard);
+      if (entry) return entry.tags.includes("weapon");
+    }
+    if (!strike.name) return false;
+    for (const s of this.state.seats) {
+      for (const m of s.minions) {
+        for (const p of m.attached) {
+          if (p.card.name === strike.name) return p.tags.includes("weapon");
+        }
+      }
+    }
+    return this.registry[strike.name]?.permanentTags?.includes("weapon") ?? false;
   }
 
   private isGunStrike(strike: Strike): boolean {
@@ -10080,13 +10115,14 @@ export class VtesEngine implements EngineOps {
     amount: number,
     aggravated: boolean,
     source: MinionId | null,
-    opts: { fromRetainer?: boolean } = {},
+    opts: { fromRetainer?: boolean; fromWeapon?: boolean } = {},
   ): void {
     const victim = findMinion(this.state, minion);
     if (!victim) return;
     // "Immune … even if non-preventable or outside combat" [LSJ 20010627]
-    // (Carolina Vález): the one helper the combat chokepoint asks.
-    if (immuneToDamage(this.state, victim, source, opts.fromRetainer === true)) {
+    // (Carolina Vález, Mictlantecuhtli): the one helper the combat
+    // chokepoint asks.
+    if (immuneToDamage(this.state, victim, source, opts)) {
       this.emit({ type: "DamageImmune", minion, amount, source });
       return;
     }
@@ -15191,7 +15227,7 @@ export class VtesEngine implements EngineOps {
     // [LSJ 20010627]. First, before any prevention or bonus: no packet, so
     // no prevention window opens and Target Vitals's rider below never
     // fires. docs/hand-play-design.md §14.17.4
-    if (victim && immuneToDamage(this.state, victim, pd.source, pd.fromRetainer === true)) {
+    if (victim && immuneToDamage(this.state, victim, pd.source, pd)) {
       this.emit({ type: "DamageImmune", minion: pd.minion, amount: pd.amount, source: pd.source });
       return false;
     }

@@ -6502,3 +6502,123 @@ otherwise refuse her. **She is refused.**
   vampire Anarch are already refused: Gilbert Duane (G6) for the sect
   change, Jack Drake (G4) for putting a vampire in play. Anarch Secession
   is refused for the sect change.
+
+#### 14.17.16 Built: Mictlantecuhtli (0.13.61)
+
+Approved by the owner: Carolina Vález's static (§14.17.11) with a "came
+from a weapon" mark on the damage, set where weapon damage is made. Same
+rules as hers: no prevention window opens, and damage he's immune to is
+never inflicted.
+
+**The card.** Mictlantecuhtli (G5): "Independent: Mictlantecuhtli is
+immune to damage from weapons. Each of your other ready vampires gains 1
+blood after he commits diablerie (before the blood hunt is called). +1
+strength." His one ruling: "Immune means damage is not inflicted, even if
+non-preventable or outside combat" [LSJ 20010627] [LSJ 20010629]
+[LSJ 20090304-1].
+
+**What counts as "from a weapon".** Read from these rulings:
+
+- **A strike made with a weapon card.** Its own strike and any additional
+  strike made with it, the weapon's extra or aggravated damage included.
+  Kerrie: "The damage done from the ranged strike is damage from the
+  weapon" [LSJ 20051220]. Bundi's strike is "both a hand strike and a
+  melee weapon strike".
+- **A strike card's bonus on a weapon strike** ("use a melee weapon
+  strike at +2 damage", Brute Force, Anticipation, Blessed Blade).
+  "Additional damage inherits all of the properties of the base damage"
+  [TOM 19960225], so the whole strike is weapon damage. Ammo's second
+  packet (Dragon's Breath Rounds) is marked too.
+- **A weapon's own non-strike damage.** Talbot's Chainsaw: "The damage
+  inflicted during the unlock phase is weapon damage, it is neither
+  inflicted by the wearer nor environmental. Mictlantecuhtli can be chosen
+  and would take no damage." [LSJ 20090304-1] [LSJ 20100514]
+- **Not weapon damage.** A hand strike, including Brute Force's "hand
+  strike at +1". A strike card that names no weapon. A strike printed on a
+  card that isn't a weapon, such as an ally's "strike: 2R damage" or
+  Heroic Might's. Environmental damage.
+- **Read as built, for the owner to confirm.** A weapon's damage to its
+  own bearer: Grenade, White Phosphorus Grenade, Zip Gun ("the minion with
+  this weapon takes 1 damage"). Each card's own ruling says "Damage done
+  to the bearer is environmental" [LSJ 19970801], and Talbot's ruling
+  sets weapon damage apart from environmental damage. The card's word
+  differs too: the bearer "takes" it, where Talbot's says "this weapon
+  inflicts". So Mictlantecuhtli still takes it. Against that, Blood Fury's
+  ruling calls it "self-inflicted damage from a weapon" [LSJ 19980216].
+  If the owner reads it as weapon damage, the fix is one mark on the
+  `bearerSelfDamage` push in `resolveStrikes`.
+
+**What changed.**
+
+- **The kind.** `DamageSourceKind` gains `"weapon"`.
+- **The mark.** `PendingDamage.fromWeapon`, set at both pushes in
+  `resolveStrikes`'s `inflict` (the strike's damage and the ammo's
+  aggravated packet). It comes from a new `isWeaponStrike(strike)` in
+  `engine.ts`, beside `isGunStrike`. It asks the CARD's "weapon" tag, not
+  `strike.source === "weapon"` alone, because the weapon op
+  (`chooseWeaponStrike`) also carries strikes printed on cards that are
+  no weapon: an ally's own strike and Heroic Might's 2R. It reads by card
+  id, then by name, then from the handler's printed tags if the weapon
+  has left play. Every built weapon carries the tag (checked across the
+  registry at build), and so does a weapon dealt by hand. Every weapon
+  strike reaches the same two pushes: a spec weapon
+  (`addWeaponAbilities`), the bespoke ones (.44 Magnum, Weighted Walking
+  Stick), a weapon dealt by hand, and the `useWeapon` path.
+- **Outside combat.** `applyDamageOutsideCombat`'s options gain
+  `fromWeapon`. Talbot's Chainsaw's unlock damage
+  (`addUnlockDamageOwnMinion`) now goes through it with
+  `{ fromWeapon: true }` and no source, instead of
+  `applyEnvironmentalDamage`. Nothing else changes: still no source and no
+  prevention window.
+- **The one helper.** `immuneToDamage(state, victim, source, kind)`. The
+  fourth argument is now `{ fromRetainer?, fromWeapon? }`, and
+  `pushPendingDamage` passes the item itself. Weapon damage is checked
+  first, so an ally's weapon strike is taken by either immunity. The
+  after-combat `damage` rider is unchanged, as no weapon makes one.
+- **The reader.** `handVampireDef` lifts "<Name> is immune to damage from
+  weapons." by the printed short name, beside Carolina's sentence, into
+  `immuneToDamageFrom: ["weapon"]`. Any other wording ("melee weapons",
+  "guns", a pronoun, a qualifier) is still refused by the immunity's
+  reason. His other two sentences stay in his ability, played by hand:
+  the blood gain is a one-time effect, and "+1 strength" is a lasting
+  effect for the `hand:strength` tool (§7). The audit passed both.
+- **No new event.** `DamageImmune` already carries it.
+
+**Checked.** `docs/card-status-by-set.md` regenerated. Hand play rises
+from 1,412 cards to 1,413: Mictlantecuhtli alone (Keepers of Tradition
+and its Reprint gain one each). No precon row changed. 3 of 31 precons
+are still dealable.
+
+**Tests.** `tests/cards/hand-play-mictlantecuhtli.test.ts`. Each engine
+case runs on him and on a control without the static. He has basic
+Fortitude and a Skin of Rock.
+
+- The reader: his sentence lifts, leaving the other two. Five near-misses
+  are refused.
+- A spec weapon (Bastard Sword) and a bespoke gun (.44 Magnum):
+  `DamageImmune`, nothing inflicted, no pending item, no Skin of Rock
+  offered, no blood lost. The control: inflicted, marked `fromWeapon` (and
+  `fromGun`), and prevention offered.
+- Brute Force's weapon strike at +2: not inflicted, and the control lands
+  the same amount. Its hand strike lands on him, unmarked.
+- NEGATIVE: a hand strike from an armed vampire lands. An ally's printed
+  strike (Outcast Mage) lands. A mutation that read
+  `source === "weapon"` alone failed this test. Environmental damage
+  lands.
+- His own Bastard Sword lands on the other vampire. His Grenade's 1 damage
+  to himself lands, as built (above).
+- Talbot's Chainsaw: he's offered as the unlock-damage victim and takes
+  nothing. The control takes 3. The bearer beside him takes 3.
+
+Carolina's tests: her "weapons" near-miss became "melee weapons" (her
+reader now reads "<Name> is immune to damage from weapons."). Her
+Mictlantecuhtli negative now asserts he's read as `["weapon"]`. The
+vampire audit moves him from the refused table to a dealt case.
+
+**Engine defect found, not fixed.** Heroic Might superior's granted
+"strike: 2R damage" goes through `chooseWeaponStrike`, so its strike has
+`source: "weapon"`. Blood Fury, Blood Rage and Soul Burn ("the opposing
+vampire's strikes with weapons inflict no damage") ask `source ===
+"weapon"` in `strikeDamageOf` and would nullify it, though it is no
+weapon. `isWeaponStrike` would answer it correctly. Funneling that read
+through it changes a built card's behaviour, so it waits for the owner.

@@ -171,15 +171,19 @@ describe("the reader lifts her exact sentence (§14.17.4)", () => {
   it.each([
     ["allies alone", "Carolina is immune to damage from allies."],
     ["retainers alone", "Carolina is immune to damage from retainers."],
-    ["weapons", "Carolina is immune to damage from weapons."],
+    // (Weapons was here until 0.13.61: "<Name> is immune to damage from
+    // weapons." is Mictlantecuhtli's sentence, read since §14.17.16, so the
+    // negative is a weapon immunity in other words.)
+    ["melee weapons", "Carolina is immune to damage from melee weapons."],
     ["another subject", "She is immune to damage from allies and retainers."],
     ["a qualified immunity", "Carolina is immune to damage from allies and retainers during combat."],
   ])("NEGATIVE: an immunity from %s is still refused by the immunity's reason", (_label, text) => {
     expect(why(withText(text))).toMatch(IMMUNITY_REFUSED);
   });
 
-  it("NEGATIVE: Mictlantecuhtli's \"immune to damage from weapons\" stays refused", () => {
-    expect(why(card("Mictlantecuhtli (G5)"))).toMatch(IMMUNITY_REFUSED);
+  it("Mictlantecuhtli's \"immune to damage from weapons\" is read since §14.17.16, as weapons only", () => {
+    const v = handVampireDef(card("Mictlantecuhtli (G5)"));
+    expect("def" in v && v.def.immuneToDamageFrom).toEqual(["weapon"]);
   });
 });
 

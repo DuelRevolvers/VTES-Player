@@ -72,8 +72,9 @@ export type TurnPhase = "unlock" | "master" | "minion" | "influence" | "discard"
  *  rules (hunt, torpor, disciplines, influence) gate on this. */
 export type MinionKind = "vampire" | "ally";
 /** The kinds of source an immunity to damage can name
- *  (`PermanentStatics.immuneToDamageFrom`). */
-export type DamageSourceKind = "ally" | "retainer";
+ *  (`PermanentStatics.immuneToDamageFrom`): "allies and retainers"
+ *  (Carolina Vález, §14.17.4), "weapons" (Mictlantecuhtli, §14.17.16). */
+export type DamageSourceKind = "ally" | "retainer" | "weapon";
 
 /** Vote-bearing titles (p. 28): primogen 1, prince/baron 2, justicar 3,
  *  Inner Circle 4. Which of these are UNIQUE, and so contestable, is
@@ -1471,13 +1472,14 @@ export interface PermanentStatics {
    *  inflicted at all [LSJ 20010627], read by `burnRetainerLife` against
    *  the damage's SOURCE minion. docs/first-blood-tremere-design.md §1 */
   immuneToEmployerDamage?: boolean;
-  /** "Carolina is immune to damage from allies and retainers": damage from
-   *  a source of these kinds is inflicted unsuccessfully (p. 32), so it is
+  /** "Carolina is immune to damage from allies and retainers",
+   *  "Mictlantecuhtli is immune to damage from weapons": damage from a
+   *  source of these kinds is inflicted unsuccessfully (p. 32), so it is
    *  not inflicted at all, "even if non-preventable or outside combat"
    *  [LSJ 20010627] [LSJ 20010629] [LSJ 20090304-1]. Read through the one
    *  helper `immuneToDamage` wherever damage is made: no prevention window
    *  opens and no "successfully inflicts" rider fires.
-   *  docs/hand-play-design.md §14.17.4 */
+   *  docs/hand-play-design.md §14.17.4, §14.17.16 */
   immuneToDamageFrom?: DamageSourceKind[];
   /** "This vampire DOES NOT LOCK for blocking a vampire the same age or
    *  younger" (Atonement) — an exemption from the lock a block costs (p. 25),
@@ -3905,6 +3907,15 @@ export interface PendingDamage {
    *  that push, so "immune to damage from … retainers" (Carolina Vález) can
    *  ask it at the chokepoint. docs/hand-play-design.md §14.17.4 */
   fromRetainer?: boolean;
+  /** This damage came from a WEAPON (Mictlantecuhtli: "immune to damage
+   *  from weapons"): a strike made with a weapon card, whatever bonus a
+   *  strike card adds to it, since "additional damage inherits all of the
+   *  properties of the base damage" [TOM 19960225]. Set at the push in
+   *  strike resolution from `isWeaponStrike`, beside `fromGun`; a weapon's
+   *  non-strike damage outside combat carries the same mark through
+   *  `applyDamageOutsideCombat` (Talbot's Chainsaw, [LSJ 20090304-1]).
+   *  docs/hand-play-design.md §14.17.16 */
+  fromWeapon?: boolean;
 }
 
 /**
@@ -5548,9 +5559,10 @@ export interface HandVampireDef {
    *  (docs/hand-play-design.md §14.16). */
   flight?: true;
   /** "<Name> is immune to damage from allies and retainers." (Carolina
-   *  Vález, §14.17.4): the built `immuneToDamageFrom` static on its crypt
-   *  entry, so the engine never inflicts that damage. That exact sentence
-   *  only; any other immunity is refused. */
+   *  Vález, §14.17.4) or "<Name> is immune to damage from weapons."
+   *  (Mictlantecuhtli, §14.17.16): the built `immuneToDamageFrom` static on
+   *  its crypt entry, so the engine never inflicts that damage. Those exact
+   *  sentences only; any other immunity is refused. */
   immuneToDamageFrom?: DamageSourceKind[];
   /** "Royce gets -1 stealth when bleeding", "Delilah gets -1 intercept
    *  against older vampires" (docs/hand-play-design.md §14.17.14): a

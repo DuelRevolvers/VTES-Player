@@ -84,7 +84,7 @@
 | Blood Shadowed Court (2008)              |   100 |     2 |   **2%** |               8 |       10% |        75 |    0 |    0 |    0 |      27 |       63 |      0 |
 | Twilight Rebellion (2008)                |    60 |    13 |  **22%** |               3 |       27% |        14 |   17 |    0 |   10 |       0 |       17 |      0 |
 | 2008 Storyline promo (2008)              |     2 |     0 |   **0%** |               0 |        0% |         0 |    2 |    0 |    0 |       0 |        0 |      0 |
-| Keepers of Tradition (2008)              |   457 |   276 |  **60%** |              18 |       64% |        76 |   63 |   25 |    3 |       8 |       64 |      0 |
+| Keepers of Tradition (2008)              |   457 |   276 |  **60%** |              18 |       64% |        77 |   63 |   25 |    3 |       8 |       64 |      0 |
 | 2009 Tournament / Storyline promo (2009) |    13 |     2 |  **15%** |               0 |       15% |         3 |    9 |    0 |    0 |       0 |        2 |      0 |
 | Ebony Kingdom (2009)                     |    62 |     1 |   **2%** |               0 |        2% |        20 |   31 |    5 |    5 |       6 |       14 |      0 |
 | Heirs to the Blood (2010)                |   324 |    75 |  **23%** |               4 |       24% |       113 |   63 |    7 |   85 |      15 |       75 |      0 |
@@ -94,7 +94,7 @@
 | 2015 Storyline Rewards (2015)            |    13 |     0 |   **0%** |               0 |        0% |         7 |    1 |    0 |    0 |       0 |       12 |      0 |
 | Anarch Unbound (2016)                    |    42 |     6 |  **14%** |               2 |       19% |        20 |    5 |    2 |    6 |       2 |       19 |      0 |
 | Anthology (2017)                         |    65 |    12 |  **18%** |               2 |       22% |        39 |    7 |    1 |    3 |      11 |       29 |      0 |
-| Keepers of Tradition Reprint (2018)      |   166 |    56 |  **34%** |              19 |       45% |        56 |   10 |    7 |    2 |       8 |       64 |      0 |
+| Keepers of Tradition Reprint (2018)      |   166 |    56 |  **34%** |              19 |       45% |        57 |   10 |    7 |    2 |       8 |       64 |      0 |
 | Lost Kindred (2018)                      |    41 |     3 |   **7%** |               0 |        7% |        23 |    8 |    0 |    7 |       2 |       21 |      0 |
 | Heirs to the Blood Reprint (2018)        |   134 |     5 |   **4%** |               0 |        4% |        63 |   30 |    0 |   41 |       4 |       54 |      0 |
 | 2018 Humble Bundle (2018)                |     5 |     0 |   **0%** |               0 |        0% |         3 |    0 |    0 |    0 |       0 |        5 |      0 |
@@ -145,7 +145,7 @@
 | ★ Sabbat V5 (2025)                       |   146 |   124 |  **85%** |              22 |      100% |         0 |    0 |    0 |    0 |       0 |        0 |      0 |
 | 2025 European GP Promo (2025)            |     1 |     1 | **100%** |               0 |      100% |         0 |    0 |    0 |    0 |       0 |        0 |      0 |
 | Print on Demand                          |   943 |   112 |  **12%** |              12 |       13% |       420 |  123 |    3 |  283 |      76 |      334 |      0 |
-| **All unique cards**                     |  4149 |  1243 |  **30%** |             199 |       35% |      1412 |  711 |  132 |  466 |     305 |     1073 |     20 |
+| **All unique cards**                     |  4149 |  1243 |  **30%** |             199 |       35% |      1413 |  711 |  132 |  466 |     305 |     1073 |     20 |
 
 ## Totals
 
@@ -160,7 +160,7 @@
 | Planned §7 build (legacy vampire, ability)                                 |     1073 |  26% |
 | Imbued (out of scope)                                                      |       20 |   0% |
 | **Total**                                                                  | **4149** | 100% |
-| Hand play (not built, dealt at Any card tables; overlaps the planned rows) |     1412 |  34% |
+| Hand play (not built, dealt at Any card tables; overlaps the planned rows) |     1413 |  34% |
 
 Nothing is cut or blocked: every card not yet built is in one of the five
 planned buckets, except the Imbued. No date is attached to a bucket — waves land on the owner's
