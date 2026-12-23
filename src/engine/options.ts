@@ -194,6 +194,11 @@ export type LegalOption =
        *  Optional because a hand-rolled handler may not supply one; every
        *  spec-compiled card does. */
       cost?: { blood: number; pool: number };
+      /** What this action pays at resolution on top of `cost`: a rescue's
+       *  tax (Torpid Blood), or the card it equips or employs (Jack of Both
+       *  Sides). Whoever asks what the action costs must add it: the toll
+       *  gate, the button, and the bots. Absent when there is none. */
+      more?: { blood: number; pool: number };
       /** What this play would DO, in families
        *  (docs/richer-options-design.md §5). Empty for a card whose whole
        *  content is outside the summary vocabulary — which is a real
@@ -311,6 +316,10 @@ export type LegalOption =
       /** The granted action's own cost, paid on success (p. 27). The gate
        *  adds it to a toll paid at announcement. */
       cost?: { blood?: number; pool?: number };
+      /** What the action does to the minion it names, when the card can name
+       *  any Methuselah's (Local 1111, Dr. Morrow), so that a bot doesn't
+       *  feed a rival or hurt its own. docs/tzimisce-design.md §8.7 */
+      onTarget?: "helps" | "hurts" | "nothing";
     }
   /** Spend a "1 optional maneuver during that combat" credit. */
   /** Spend a "can prevent N damage during the resulting combat" credit
@@ -338,6 +347,10 @@ export type LegalOption =
    *  younger vampire −1 intercept" (Into Thin Air) — the acting
    *  Methuselah's answer to a block attempt; `minion` is the blocker. */
   | { id: string; kind: "burnForPenalty"; label: string; minion: MinionId }
+  /** "Once during the current action, the chosen vampire may burn 1 blood to
+   *  get +1 bleed" (Pentex™ Loves You!) — asked of the chosen vampire's
+   *  controller, whoever locked the card. `burn:bleed:<minion>`. */
+  | { id: string; kind: "burnForBleed"; label: string; minion: MinionId }
   /** "…can burn 1 blood during your next discard phase to unlock"
    *  (Fiendish Tongue) — a permission recorded on the MINION, because the
    *  action card that granted it was burnt at resolution.

@@ -56,6 +56,9 @@ describe("the opening (§0.2)", () => {
     200810, // Lambach, E4
     201516, // Lady Vadislava, E4
     200807, // Laika, E4
+    200381, // Dr. Morrow, E5
+    201449, // Violet Tremain, E5
+    201244, // Sascha Vykos, E5
   ];
 
   it("opens Tzimisce 2–5, one clan", () => {

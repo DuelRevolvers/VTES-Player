@@ -262,6 +262,16 @@ function fourSeatGame(seed: number): GameState {
     "Inner Essence",
     "Body Arsenal",
     "Chiropteran Marauder",
+    // Wave E5: cards a strike puts on the opposing minion.
+    "Bonecraft",
+    "Fleshcraft",
+    // Wave E6: a lock whose chosen vampire may burn blood, a location that
+    // feeds any Sabbat vampire, a rescue by card, and an equip or employ
+    // from the hand at a discount.
+    "Pentex™ Loves You!",
+    "Local 1111",
+    "Root of Vitality",
+    "Jack of Both Sides",
     // Wave D3 (docs/data-cards-plan.md §7.2): the union-filter master and
     // the chosen-Discipline trifle.
     "Abombwe",
@@ -390,11 +400,9 @@ function fourSeatGame(seed: number): GameState {
     // Wave 109: changing a vampire's votes.
     "Pulling Strings",
     "Under the Skin",
-    // NOT Kindred Coercion. It lists every choice of up to X vampires, and
-    // this table has 88 titled ones, so 13 reactors with 3 blood each made
-    // over a million options at one vote (seed 9, Bundle E's wave E4). It
-    // didn't loop; it never finished. Its own tests are in
-    // `tests/cards/vote-changing.test.ts`. docs/tzimisce-design.md §8.3
+    // Asks for its X vampires one at a time: listing every set of them never
+    // finished at this table (seed 9). docs/tzimisce-design.md §8.3
+    "Kindred Coercion",
     "Distant Friend",
     // Wave 110: referendum outcomes.
     "Treachery",
@@ -2006,6 +2014,11 @@ function fourSeatGame(seed: number): GameState {
             ["w74", "Lambach (G2)", { pre: "basic" as const, ani: "superior" as const, aus: "superior" as const, dom: "superior" as const, vic: "superior" as const }],
             ["w75", "Lady Vadislava (G5)", { nec: "basic" as const, ani: "superior" as const, aus: "superior" as const, dom: "superior" as const, vic: "superior" as const }],
             ["w76", "Laika (G4)", { chi: "basic" as const, obf: "basic" as const, vic: "basic" as const, ani: "superior" as const, aus: "superior" as const }],
+            // Bundle E, wave E5: graft counters, a capacity loss after a
+            // hand strike, and hand size after a vampire goes to torpor.
+            ["w77", "Dr. Morrow, The Skindoctor (G5)", { for: "basic" as const, aus: "superior" as const, vic: "superior" as const }],
+            ["w78", "Violet Tremain (G2)", { dom: "basic" as const, pre: "basic" as const, tha: "basic" as const, vic: "basic" as const }],
+            ["w79", "Sascha Vykos, The Angel of Caine (G2)", { ani: "basic" as const, dom: "basic" as const, aus: "superior" as const, tha: "superior" as const, vic: "superior" as const }],
           ] as const
         ).map(([suffix, crypt, disciplines]) => {
           const brujahAntitribu = WAVE_134_CRYPT.has(crypt);
@@ -2086,7 +2099,7 @@ function fourSeatGame(seed: number): GameState {
               : {}),
             // Bundle E: printed clan, title, and capacity. Ludmijla has her
             // printed name, which Rurik reads.
-            ...((["w64", "w65", "w66", "w67", "w68", "w69", "w70", "w71", "w72", "w73", "w74", "w75", "w76"] as string[]).includes(suffix)
+            ...((["w64", "w65", "w66", "w67", "w68", "w69", "w70", "w71", "w72", "w73", "w74", "w75", "w76", "w77", "w78", "w79"] as string[]).includes(suffix)
               ? { clan: "Tzimisce" as const }
               : {}),
             ...(crypt === "Ludmijla Rakoczy (G5)"
@@ -2100,6 +2113,8 @@ function fourSeatGame(seed: number): GameState {
             ...(crypt === "Radu Bistri (G4)" ? { title: "cardinal" as const, capacity: 8 } : {}),
             ...(crypt === "Lambach (G2)" ? { title: "cardinal" as const, capacity: 10 } : {}),
             ...(crypt === "Lady Vadislava (G5)" ? { title: "priscus" as const, capacity: 9 } : {}),
+            ...(crypt === "Violet Tremain (G2)" ? { title: "bishop" as const, capacity: 6 } : {}),
+            ...(crypt === "Sascha Vykos, The Angel of Caine (G2)" ? { title: "priscus" as const, capacity: 8 } : {}),
             ...(crypt === "Tryphosa (G4)"
               ? { clan: "Malkavian" as const, sect: "camarilla" as const, title: "prince" as const, titleCity: "Rome" }
               : {}),

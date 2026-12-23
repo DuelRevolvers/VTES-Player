@@ -305,6 +305,11 @@ export interface MinionState {
   /** Vampire capacity; for allies, the printed starting life (reference —
    *  not a cap). */
   capacity: number;
+  /** "…that vampire gets -1 capacity" (Violet Tremain): how much capacity
+   *  this vampire has lost, for good, kept if it goes back to the
+   *  uncontrolled region [LSJ 20051103]. Read only by `capacityOf`, which
+   *  never goes below 1. docs/tzimisce-design.md §8.6 */
+  capacityLoss?: number;
   /** Pool cost as printed — recorded for allies, whose "cost" is what
    *  effects compare against (Cave of Apples: "…equals or exceeds their
    *  capacity or cost"). Undefined for vampires, who use `capacity`. */
@@ -1375,6 +1380,12 @@ export interface PermanentStatics {
    *  the card goes on whichever vampire called it.
    *  docs/title-riders-design.md §2 */
   capacityBonusIfClan?: { clan: string; amount: number };
+  /** "If Violet successfully inflicts 2 OR MORE damage with a hand strike to
+   *  an opposing vampire in combat, that vampire gets -1 capacity at the end
+   *  of combat" (Violet Tremain). Asked where the damage lands, after
+   *  prevention, and applied as the combat ends.
+   *  docs/tzimisce-design.md §8.6 */
+  handStrikeCapacityLoss?: { damage: number };
   /** "+1 level of Celerity [cel]" (the Discipline master cards) — the
    *  3-letter code; read through disciplinesOf(). */
   disciplineBoost?: string;
@@ -2340,7 +2351,10 @@ export type GameEvent =
    *  card-driven action read as "V1 takes an action" and the log never
    *  said which — the commonest line in the game, saying the least
    *  (owner report). */
-  | { type: "ActionAnnounced"; actionId: ActionId; actionKind: ActionKind; acting: MinionId; seat: SeatId; target: SeatId | null; directed: boolean; targetMinion?: MinionId | null; cardName?: string; cardTypes?: PlayCostCardType[]; cardTags?: string[] }
+  /** `playsCard` is the NAME of the hand card this action equips or employs
+   *  (Jack of Both Sides), which is public at announcement
+   *  [LSJ 20100130]. Never its ID: the card itself isn't shown yet. */
+  | { type: "ActionAnnounced"; actionId: ActionId; actionKind: ActionKind; acting: MinionId; seat: SeatId; target: SeatId | null; directed: boolean; targetMinion?: MinionId | null; cardName?: string; cardTypes?: PlayCostCardType[]; cardTags?: string[]; playsCard?: string }
   /** `variant`: which of two lines at one level was played ("[aus]" or
    *  "[val]"), when the card has two; a limit "at [val]" reads it. */
   | { type: "CardPlayed"; cardId: CardInstanceId; name: string; seat: SeatId; minion: MinionId | null; mode: DisciplineLevel | null; variant?: string }
@@ -2563,6 +2577,8 @@ export type GameEvent =
   | { type: "PressGranted"; minion: MinionId }
   | { type: "DamageInflicted"; minion: MinionId; amount: number; source: MinionId | null; aggravated?: boolean }
   | { type: "DamageMended"; minion: MinionId; amount: number }
+  /** "…that vampire gets -N capacity" (Violet Tremain), for good. */
+  | { type: "CapacityReduced"; minion: MinionId; amount: number }
   /** Damage from a source the minion is immune to, inflicted
    *  unsuccessfully (p. 32): a log line, as nothing happens to it. */
   | { type: "DamageImmune"; minion: MinionId; amount: number; source: MinionId | null }
@@ -3252,8 +3268,9 @@ export interface ActionFrame {
    *  could never have named. */
   rushTargetFilter?: RushTargetFilter;
   /** The sort a granted action prints ("as an undirected +1 stealth EQUIP
-   *  action", Filchware's Pawn Shop, hand play §12.10.4), read by
-   *  `actionCardTypes` where an action card's type would be. */
+   *  action", Filchware's Pawn Shop, hand play §12.10.4), or that an action
+   *  card takes from the hand card it plays (Jack of Both Sides
+   *  [TOM 19960130]). Read by `actionCardTypes`. */
   grantedCardTypes?: PlayCostCardType[];
   /** "If this acting vampire is not ready at the END OF THE ACTION, you
    *  burn 1 pool" (Rumble) — read in `finishAction`, so a blocked Rumble
@@ -3278,6 +3295,12 @@ export interface ActionFrame {
    *  mirror of `interceptBurnGrants`, offered during a block attempt and
    *  spent on use. docs/malkavian-design.md §6.2 */
   interceptPenaltyGrants?: Array<{ minion: MinionId; source: string }>;
+  /** "Once during the current action, the chosen vampire may burn 1 blood to
+   *  get +1 bleed" (Pentex™ Loves You!) — the bleed's sibling of
+   *  `interceptBurnGrants`: offered to that vampire's controller while the
+   *  bleed is under way, and spent on use. OPTIONAL: an older frame has
+   *  none. docs/tzimisce-design.md §8.7 */
+  bleedBurnGrants?: Array<{ minion: MinionId; amount: number; source: string }>;
   /** The after-resolution window has been probed for this action. A rush
    *  continued as if unblocked (Go-getter) fights AFTER that window, and
    *  must not open it a second time. */
@@ -4136,6 +4159,9 @@ export interface Strike {
      *  life" (Sculpt the Flesh superior) — blood for a vampire, life for
      *  an ally (p. 22). docs/combat-attachments-design.md §1 */
     bearerUnlockBurn?: number;
+    /** "…gets -1 strength (AFTER THE CURRENT STRIKE RESOLUTION STEP)"
+     *  (Bonecraft): goes on `CombatFrame.strengthAfterStep`. */
+    strengthAfterStep?: boolean;
     /** Extra tags the entry carries, so a counter-play clause
      *  (`vulnerableTo`) can find it. */
     tags?: string[];
@@ -4614,6 +4640,17 @@ export interface CombatFrame {
    *  Burned beside Blood Brother Ambush's one-fight allies. OPTIONAL: a
    *  frame saved before 0.13.29 has none. docs/malkavian-design.md §14.3 */
   burnAtCombatEnd?: MinionId[];
+  /** Vampires that get -1 capacity as this combat ends (Violet Tremain),
+   *  each at most once. OPTIONAL: an older frame has none.
+   *  docs/tzimisce-design.md §8.6 */
+  capacityLossAtEnd?: MinionId[];
+  /** Cards that a strike put on a combatant during THIS strike resolution
+   *  step, and whose strength change waits for the step to end: "The
+   *  attached minion gets -1 strength (after the current strike resolution
+   *  step)" (Bonecraft). `combatStrength` ignores them; the step's end
+   *  clears the list. OPTIONAL: an older frame has none.
+   *  docs/tzimisce-design.md §8.6 */
+  strengthAfterStep?: CardInstanceId[];
   /** "…can prevent 1 damage during the FIRST ROUND of the resulting
    *  combat" (Precognition). Spent before `preventCredits`, being the
    *  use-it-or-lose-it pool — the rule `closeManeuvers` follows.

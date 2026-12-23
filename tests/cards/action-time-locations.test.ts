@@ -148,8 +148,34 @@ describe("The Rumor Mill, Tabloid Newspaper (101662)", () => {
     ]);
     const before = find(state, "W").blood;
     runTrace(engine, [["Bob", "ability:The Rumor Mill, Tabloid Newspaper:rm:intercept:W"]]);
-    expect(find(state, "W").blood).toBe(before - 1);
+    // "The chosen vampire CAN burn 1 blood", so the lock alone costs nothing,
+    // and intercept is for a blocker that needs it (p. 26). A plain bleed
+    // needs none. tests/cards/tzimisce-feeders.test.ts has the burn itself.
+    expect(find(state, "W").blood).toBe(before);
     expect(state.seats[1]!.pool).toBe(poolBefore); // the owner pays nothing
+  });
+
+  it("the chosen vampire pays as it blocks an action with stealth", () => {
+    const { state, engine } = game();
+    runTrace(engine, [["Alice", "hunt:V1"]]);
+    const walk = (want: string, prefer: string[] = []) => {
+      for (let i = 0; i < 60; i++) {
+        const dp = engine.decision()!;
+        const has = dp.options.find((o) => o.id === want);
+        if (has) return dp.seat;
+        const id = dp.options.find((o) => prefer.includes(o.id))?.id ?? "pass";
+        engine.choose(id);
+      }
+      throw new Error(`${want} never came up`);
+    };
+    const lock = "ability:The Rumor Mill, Tabloid Newspaper:rm:intercept:W";
+    expect(walk(lock)).toBe("Bob");
+    engine.choose(lock);
+    expect(walk("burn:intercept:W", ["block:W"])).toBe("Bob");
+    const [blood, pool] = [find(state, "W").blood, state.seats[1]!.pool];
+    engine.choose("burn:intercept:W");
+    expect(find(state, "W").blood).toBe(blood - 1);
+    expect(state.seats[1]!.pool).toBe(pool);
   });
 
   it("skips a vampire who cannot pay the blood", () => {

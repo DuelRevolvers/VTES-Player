@@ -23,7 +23,7 @@ import type {
 } from "../engine/index.ts";
 import type { DecisionPoint, LegalOption } from "../engine/index.ts";
 import { isFaceDown, prisciBlock, resolvePerSeat } from "../engine/index.ts";
-import { currentIntercept, currentStealth, predatorOf, preyOf } from "../engine/index.ts";
+import { capacityOf, currentIntercept, currentStealth, predatorOf, preyOf } from "../engine/index.ts";
 // The one reader of the `seat=N,seat=N` allocation format is the one that
 // writes it (`allocToParams` beside it), so the picker below cannot drift
 // from the option ids the engine enumerates.
@@ -337,6 +337,7 @@ export function actionsByTableCard(
       case "declareBlock":
       case "burnForIntercept":
       case "burnForPenalty":
+      case "burnForBleed":
       case "burnForUnlock":
       case "markRedList":
       case "cancelBlock":
@@ -530,7 +531,7 @@ function minionTile(m: MinionState, highlight: boolean, ctx: TableCtx | null): s
       <div class="cardslot">
         ${cardImage(m.name, "minion-scan", m.locked)}
         <div class="blood-overlay" data-flow="blood:${esc(m.id)}">${pips(m.blood)}</div>
-        ${m.kind === "vampire" ? `<div class="cap-overlay">${m.capacity}</div>` : ""}
+        ${m.kind === "vampire" ? `<div class="cap-overlay">${capacityOf(m)}</div>` : ""}
         ${mark.body}
       </div>
       <div class="mline">
@@ -691,14 +692,14 @@ function seatMat(
                     ${cardImage(u.card.name, "minion-scan")}
                     ${mark.body}
                     <div class="blood-overlay" data-flow="unc:${esc(u.card.id)}">${pips(u.counters)}</div>
-                    ${isFaceDown(u.card) ? "" : `<div class="cap-overlay">${u.card.capacity}</div>`}
+                    ${isFaceDown(u.card) ? "" : `<div class="cap-overlay">${capacityOf(u.card)}</div>`}
                   </div>
                   ${
                     // A face-down card shows only the counters stacked on it
                     // — its capacity and Disciplines are unreadable (p. 14).
                     isFaceDown(u.card)
                       ? `<div class="mline"><span class="mid">${u.counters} counters</span></div>`
-                      : `<div class="mline"><span class="mid">${u.counters}/${u.card.capacity} to control</span></div>
+                      : `<div class="mline"><span class="mid">${u.counters}/${capacityOf(u.card)} to control</span></div>
                          <div class="mdisc">${disciplineList(u.card)}</div>`
                   }
                   ${planButtonsMarkup(u.card.id, ctx?.plan?.get(u.card.id))}
@@ -800,6 +801,7 @@ function actionStrip(state: GameState, who: StepWho): string {
           <b>${esc(f.card.name)}</b>
           ${f.mode ? `<span class="pmode">${esc(f.mode)}</span>` : ""}
           <span class="dim">played by ${esc(by)}</span>
+          ${chosenLine(f.params?.["chosen"], state)}
         </span>
       </span>`;
     })
@@ -841,6 +843,13 @@ function actionStrip(state: GameState, who: StepWho): string {
   }
 
   return `<div class="playstrip">${cards}${action}${chainRow(state)}</div>`;
+}
+
+/** The minions a play picked before it was announced (Kindred Coercion,
+ *  Bloodlust): whoever may cancel the card has to know them (p. 25). */
+function chosenLine(chosen: string | undefined, state: GameState): string {
+  const names = (chosen ?? "").split(",").filter(Boolean).map((id) => owned(state, id));
+  return names.length > 0 ? `<span class="dim">chose ${esc(names.join(", "))}</span>` : "";
 }
 
 /**
@@ -1359,6 +1368,7 @@ const GROUP_LABEL: Record<string, string> = {
   useManeuver: "Maneuver",
   burnForIntercept: "Burn for intercept",
   burnForPenalty: "Burn for −1 intercept",
+  burnForBleed: "Burn for bleed",
   cancelBlock: "Withdraw the block",
   discard: "Discard",
   transferToVampire: "Influence",
@@ -2470,12 +2480,16 @@ const AXIS_QUESTION: Record<string, string> = {
   amount: "How much?",
   n: "How much?",
   blood: "How much blood?",
+  xBlood: "X is how much blood?",
+  from: "With which card?",
+  fcut: "Which discount?",
 };
 
 /** One axis value, as a person would say it. */
 function axisLabel(axis: string, value: string, state: GameState): string {
   if (axis === "mode") return value === "superior" ? "Superior" : "Basic";
   if (axis === "minion") return owned(state, value);
+  if (axis === "fcut") return cutWord(value);
   // A card that spells "no second thing" as a literal — Vessel's `bd`.
   if (value === "none") return "None";
   return resolveId(state, value);
@@ -2607,6 +2621,7 @@ const PARAM_WORD: Record<string, string> = {
   amount: "for",
   n: "for",
   blood: "for",
+  xBlood: "X =",
 };
 
 /** Params that are plumbing, not a choice the player is making. */
@@ -2641,9 +2656,20 @@ export function describePlay(
   if (who) bits.push(who);
   for (const [key, value] of Object.entries(o.params)) {
     if (PARAM_HIDDEN.has(key)) continue;
+    // "pool1": which of the two cuts, and how much (Jack of Both Sides).
+    if (key === "fcut") {
+      bits.push(cutWord(value));
+      continue;
+    }
     bits.push(`${PARAM_WORD[key] ?? key} ${resolveId(state, value)}`);
   }
   return { main, detail: bits.join(", ") };
+}
+
+/** `pool1` as a person would say it: "1 pool less". */
+function cutWord(value: string): string {
+  const m = /^(pool|blood)(\d+)$/.exec(value);
+  return m ? `${m[2]} ${m[1]} less` : value;
 }
 
 /** "played by Bob's Muhsin Samir" — omitted when the card plays itself. */
@@ -2682,8 +2708,11 @@ function resolveId(state: GameState, value: string): string {
 function costTag(o: LegalOption): string {
   if (o.kind !== "playCard" || !o.cost) return "";
   const parts: string[] = [];
-  if (o.cost.blood > 0) parts.push(`${o.cost.blood}🩸`);
-  if (o.cost.pool > 0) parts.push(`${o.cost.pool}◈`);
+  // The card an action equips or employs is part of the price.
+  const blood = o.cost.blood + (o.more?.blood ?? 0);
+  const pool = o.cost.pool + (o.more?.pool ?? 0);
+  if (blood > 0) parts.push(`${blood}🩸`);
+  if (pool > 0) parts.push(`${pool}◈`);
   return parts.length > 0 ? ` <span class="ocost">${parts.join(" ")}</span>` : "";
 }
 

@@ -1,6 +1,6 @@
 # Bundle E — Tzimisce
 
-Status: **E1 to E4 are built** (December 23, 2026; §8). E5 to E9 are
+Status: **E1 to E6 are built** (December 23, 2026; §8). E7 to E9 are
 planned. The owner opened the bundle and said to use the recommended answer
 on each open question, so §5 records the answers that the waves use.
 
@@ -313,7 +313,7 @@ she chooses it. It works at any range.
 - **Laika:** not offered at 0 blood. Two strikes cost 2 blood. The blood is
   spent even when the target dodges.
 
-### Wave E5 — marks left on the opponent (5)
+### Wave E5 — marks left on the opponent (5): built, §8.6
 
 | Card | Decks | Needs | Built? |
 | --- | --- | --- | --- |
@@ -390,7 +390,7 @@ See §5 question 4 for the floor and the duration.
   goes to torpor in someone else's combat. After the turn, the hand
   discards down.
 
-### Wave E6 — cards that feed your minions (4)
+### Wave E6 — cards that feed your minions (4): built, §8.7
 
 | Card | Decks | Needs | Built? |
 | --- | --- | --- | --- |
@@ -844,15 +844,15 @@ that the two "Tzimisce" decks and the V5 deck show three different lines.
    Fixed in E4 (§8.5): Claws of the Dead, Wolf Claws, Bone Spur, and
    Crossbreaker.
 3. **The Rumor Mill's holder spends another Methuselah's vampire's blood**
-   without asking them (E6). Read only.
+   without asking them. Fixed in E6 (§8.7).
 4. **A locked vampire that's already attempting to block can't use an
    unlock-and-block card** [ANK 20181122-2] (E7). Read only.
    `docs/hand-play-design.md` records it for Trophy: Domain, where it has
    no effect, but Second Tradition: Domain gives +2 intercept there.
    Including it with Read the Winds fixes them all.
 5. **A card put on the victim by a strike lands before the other side's
-   simultaneous strike is worked out** (E5). Read only, and harmless until
-   Bonecraft.
+   simultaneous strike is worked out.** Harmless until Bonecraft, whose
+   strength loss now waits (E5, §8.6).
 
 §8.3 lists the defects that building the waves turned up.
 
@@ -922,7 +922,14 @@ fuzz game. No Baali is dealt there, so it never offers Zara's rush.
 | 5 | Discounts don't reach the X on Kindred Coercion and Bloodlust | Not fixed. Read only |
 | 6 | After a step that asked only some seats (ammunition, Rötschreck), every later step of that combat asked only those seats, because each step copied its order from the one before | Fixed in E4: `combatOrder` answers for every step that asks the whole table. Tested in `tzimisce-aggravated.test.ts` |
 | 7 | An ability used after strikes are chosen didn't put the impulse back to the first seat (p. 8) | Fixed in E4, with the same rewind as the steps around it. A test failed without it |
-| 8 | Kindred Coercion lists every set of up to X vampires as its own option. With 88 titled vampires in the fuzz game and 3 blood, that's over 100,000 options for each reactor, and seed 9 never finished. A real table is much smaller: 12 voters and 8 blood make about 3,800 options for each reactor and level | Not fixed. The card is out of the fuzz game. The fix is to pick the vampires one at a time, which changes how a built card asks its question |
+| 8 | Kindred Coercion listed every set of up to X vampires as its own option. With 88 titled vampires in the fuzz game and 3 blood, that was over 100,000 options for each reactor, and seed 9 never finished. On a table with 12 voters and 8 blood, it was 3,796 for each reactor and level | Fixed after E4: it asks for X, then for the vampires one at a time, so the options grow with the number of vampires (`docs/vote-changing-design.md` §2). The card is back in the fuzz game, and seed 9 finishes, but none of the 12 seeds offers the card now. The proof is the option-count test in `tests/cards/vote-changing.test.ts` |
+| 9 | "Its cost is not paid" (Direct Intervention) crashed the game when an ally had paid that cost with its last life and left play | Fixed in E6. Fuzz seed 17 found it. The ally stays burned: no rule says how to bring it back. Tested in `tests/engine/ally-dies-paying.test.ts` |
+| 10 | Six cards read a vampire's printed capacity, not its current one | Fixed in E5 (§8.6) |
+| 11 | A rescue moved its target even when the target had already left torpor | Fixed in E6 (§8.7) |
+| 12 | Biothaumaturgic Experiment was offered when the vampire couldn't also pay for the retainer, didn't count as an employ action, and crashed if the retainer left the hand | Fixed in E6 (§8.7) |
+| 13 | Touch of Valeren and Fifth Tradition: Hospitality could name a minion that "cannot be the target of other Methuselahs' actions" | Fixed in E6 (§8.7) |
+| 14 | Unlicensed Taxicab's extra stealth was missing from an equip action that takes it from another minion [LSJ 20060222] | Fixed in E6, with a test |
+| 15 | A cancel that says "its cost is not paid" (Direct Intervention) didn't give back the X blood of Kindred Coercion | Fixed: the X blood is part of what the play records as paid, as X pool already was. Tested in `tests/cards/vote-changing.test.ts` |
 
 ### 8.4 Wave E3 (December 23, 2026)
 
@@ -994,3 +1001,96 @@ traces skip the step when nobody can do anything but pass
 (`tests/engine/fixtures.ts`). `tzimisce-prices.test.ts` gained a test that
 E2 left out: another Methuselah's War Ghoul doesn't use up Szlachta
 Assistant's discount. It fails without E2's fix.
+
+### 8.6 Wave E5 (December 23, 2026)
+
+**Where it is**
+
+- **Bonecraft and Fleshcraft** are `strikeAttachToVictim` with a fixed
+  damage. `strengthAfterStep` marks Bonecraft's strength loss as pending on
+  the combat, and the mark goes when the strike resolution step ends. The
+  burn action is `vulnerableTo` with `bearerOnly` and a price.
+- **Dr. Morrow:** `grantedAction` with `do: "addCounterToAlly"`. What the
+  counter does is `COUNTER_STEALTH` in `derived.ts`, read off the ally, so
+  it outlasts him (§5, question 6).
+- **Violet Tremain:** the static `handStrikeCapacityLoss` notes the vampire
+  as the damage lands, and the `CapacityReduced` event applies the loss as
+  the combat ends. `capacityOf` subtracts it, never below 1.
+- **Sascha Vykos:** `permanent.combatTorporHandSize` asks after a vampire in
+  combat with Sascha goes to torpor.
+
+**What differs from the design**
+
+1. **Not every reader of capacity went through `capacityOf`.** Six cards
+   read the printed number: Banishment, Cardinal Benediction, Brujah Debate,
+   Cave of Apples (twice), Pit of Contemplation, and Carver's Meat Packing
+   and Storage. They now read the current one (p. 11), so a Discipline
+   master that adds capacity counts there too. The table also shows the
+   current number.
+2. **Strength never goes below 0** for any minion, because it's "the amount
+   of damage a minion inflicts" (p. 44). A strike at +1 damage by a minion
+   whose strength would be −1 does 1. No ruling covers this case.
+3. **Sascha's use for the turn is spent by saying yes,** not by being asked.
+
+**Tests.** `tests/cards/tzimisce-marks.test.ts`.
+
+### 8.7 Wave E6 (December 23, 2026)
+
+**Where it is**
+
+- **Pentex™ Loves You! and The Rumor Mill:** `recipientDecides` on
+  `lockGrant`. The lock writes a grant on the action
+  (`grantBurnForBleed`, `grantBurnForIntercept`), and the chosen vampire's
+  controller gets the option `burn:bleed:<minion>` or
+  `burn:intercept:<minion>`, once for each lock.
+- **Local 1111:** `others` and `actorSect` on the `addBlood` granted action.
+- **Root of Vitality:** the effect `actionRescue` announces an action of the
+  kind `rescue` with no default cost, so cards that read "a rescue"
+  (Catacombs, Minor Boon) see one. The superior is
+  `actionAddBloodToVampire` with `alliesOnly` and `directs`.
+- **Jack of Both Sides:** `playFromHand` with `costCut`, which hand play
+  already had.
+
+**What differs from the design**
+
+1. **Pentex's burn comes up during a block attempt too,** and is gone once
+   the action resolves.
+2. **A new kind of option, not an ability.** The burn belongs to the vampire,
+   and it has to be there after the location leaves play.
+3. **Jack's option carries the rest of the price** (`more`), because the
+   equipped card is paid for as the action resolves. The button, the toll
+   gate, and the bots all add it.
+4. **It's an equip or employ action** [TOM 19960130], so what rewards one
+   works: Herbert Westin draws, NRA PAC and Leather Jacket unlock the
+   vampire, and Unlicensed Taxicab adds its stealth. Biothaumaturgic
+   Experiment gets the same reading.
+5. **The announcement names the hand card** (`playsCard`), and the log says
+   it. The card's id isn't shown.
+6. **A target is checked again at resolution.** A vampire that has left torpor
+   isn't rescued [ANK 20210124], and Local 1111 gives nothing to one that has
+   gone to torpor or left the Sabbat.
+7. **Torpid Blood's +1 blood still applies to Root of Vitality.** It isn't
+   part of the default cost that [ANK 20181017] removes.
+
+**Which actions are directed.** Page 25 says that an action on another
+Methuselah's minion is directed at them, so Local 1111 and Root of Vitality
+are. Neither card has the Ⓓ icon. Page 20 says that a card usually has one
+if its action is typically directed, and "if not it is considered
+undirected". Touch of Valeren, Fifth Tradition: Hospitality, and Precognizant
+Mobility were built on that sentence, and they're unchanged. The owner hasn't
+ruled on the difference.
+
+**The bots.** They feed and rescue only their own minions, and put a graft
+counter only on a rival's ally that has none. They lock Pentex™ Loves You!
+for their own bleed, and The Rumor Mill for their own unlocked vampire that
+can't reach a rival's action. They never burn the last blood for +1 bleed or
+to remove Bonecraft. To see whom an action helps, an option carries
+`onTarget`.
+
+**Tests.** `tests/cards/tzimisce-feeders.test.ts`,
+`tests/cards/action-time-locations.test.ts` (The Rumor Mill), and
+`tests/ai/tzimisce-scoring.test.ts`. All nine cards of E5 and E6 are in the
+fuzz game, but its 12 seeds rarely reach them. A tally on December 23, 2026
+found that Dr. Morrow was offered in 10 seeds and used once, Sascha Vykos was
+offered and used in 3, and Pentex™ Loves You! was offered once and not used.
+The other six were never offered, so the scenario tests are what cover them.

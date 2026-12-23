@@ -544,13 +544,18 @@ export interface EngineOps {
    *  block through the normal flow. */
   unlockReactingMinion(minion: MinionId): void;
   /** "During this action, this vampire can burn 1 blood for +1 intercept"
-   *  (Eyes of the Wild) — a repeatable, action-scoped grant. With `pool`,
-   *  "once this action you may burn 1 pool to give that vampire +1
-   *  intercept" (Special Report): paid by `pool.payer`, spent after one use. */
+   *  (Eyes of the Wild) — a repeatable, action-scoped grant. With `once`, a
+   *  single use: "once this action you may burn 1 pool to give that vampire
+   *  +1 intercept" (Special Report), paid by `once.payer`, or "the chosen
+   *  vampire can burn 1 blood" (The Rumor Mill), with no `payer`: that
+   *  vampire's own blood, as its controller decides. */
   grantBurnForIntercept(
     minion: MinionId,
-    pool?: { payer: SeatId; source: string },
+    once?: { payer?: SeatId; source: string },
   ): void;
+  /** "Once during the current action, the chosen vampire may burn 1 blood
+   *  to get +N bleed" (Pentex™ Loves You!): its controller decides. */
+  grantBurnForBleed(minion: MinionId, amount: number, source: string): void;
   /** Pay out a successful HUNT action: `printed` blood (1 for the basic
    *  hunt, the card's number for a hunt action card) plus every "+N hunt",
    *  stolen from the target on a Ⓓ hunt, and — only if blood was gained —
@@ -939,6 +944,11 @@ export interface EngineOps {
     /** Statics the moving card adds to the entry (Grasp the Ghostly's
      *  pathos upkeep). */
     statics?: PermanentStatics;
+    /** The action that is resolving equips or employs this card (Jack of
+     *  Both Sides), so it is a successful equip or employ action
+     *  [TOM 19960130] to a card that rewards one (NRA PAC, Leather
+     *  Jacket). */
+    asAction?: boolean;
   }): void;
   /** "You must shuffle it afterwards" (p. 14) — after every search,
    *  including one that found nothing. */
@@ -1196,6 +1206,9 @@ export interface CardStrikeParams {
     /** "During their unlock phase, the attached minion burns 1 blood or
      *  life" (Sculpt the Flesh superior). */
     bearerUnlockBurn?: number;
+    /** The statics' strength waits for the strike resolution step to end
+     *  (Bonecraft). */
+    strengthAfterStep?: boolean;
     tags?: string[];
   };
   /** "Ranged strike: put this card on THIS minion; it becomes a weapon
@@ -1271,8 +1284,16 @@ export interface CardStrikeParams {
 export interface CardActionParams {
   /** `hunt` is a HUNT ACTION CARD ("+1 stealth hunt action", Psychophagia):
    *  a hunt to every rule that asks, paying its own printed blood through
-   *  `payHunt` rather than the basic hunt's 1. docs/hunt-success-design.md §1 */
-  actionKind: "bleed" | "cardEffect" | "hunt";
+   *  `payHunt` rather than the basic hunt's 1. docs/hunt-success-design.md §1
+   *  `rescue` is "Rescue a vampire from torpor" printed on a card (Root of
+   *  Vitality): a rescue to every rule that asks, without the default
+   *  action's 2 blood [ANK 20181017]. docs/tzimisce-design.md §8.7 */
+  actionKind: "bleed" | "cardEffect" | "hunt" | "rescue";
+  /** The hand card that this action equips or employs (Jack of Both Sides,
+   *  Biothaumaturgic Experiment), "announced by name" [LSJ 20100130] and
+   *  not shown. The action is "of the appropriate type for the chosen card"
+   *  [TOM 19960130], so its types and sub-types ride on the announcement. */
+  playsCard?: { name: string; types: PlayCostCardType[]; tags: string[] };
   /** "Bleed with +N bleed" — folded into the bleed amount, not counted
    *  against the "(limited)" modifier rule (p. 20). */
   bleedBonus?: number;
@@ -1369,12 +1390,14 @@ export interface CardHandler {
    *  announced, because p. 25 fixes every detail there. The engine raises
    *  one picker per remaining pick with the card still in hand, folding
    *  each answer into `params.chosen`, and plays the card once none
-   *  remain. Null when this play needs no picks.
+   *  remain. Null when this play needs no picks. Kindred Coercion's X
+   *  vampires are picked the same way, and `silences` says that a pick
+   *  takes that vampire's votes away, which the bots read.
    *  docs/bearer-rush-grants-design.md §5 */
   prePlayPicks?(
     option: Extract<LegalOption, { kind: "playCard" }>,
     state: GameState,
-  ): { remaining: number; candidates: MinionId[] } | null;
+  ): { remaining: number; candidates: MinionId[]; silences?: true } | null;
   /** "Move as much blood and/or equipment … to any ready vampires you
    *  control" (Rave): the general form of the picks, for a plan that isn't
    *  a list of minions. Returns the answers to the NEXT question the play
@@ -1391,6 +1414,10 @@ export interface CardHandler {
    *  "…during the next discard phase" (Powder of Rigidity). Read where the
    *  equip or recruit succeeds. docs/equip-unlocks-design.md §2 */
   successUnlocksActor?: "endOfTurn" | "discardPhase";
+  /** "The action to equip with this vehicle is with an additional +1
+   *  stealth" (Unlicensed Taxicab), for an action that equips with it
+   *  without playing it as the action card. */
+  extraEquipStealth?: number;
   /** "Do not replace until …" — defer the replacement draw (p. 7 default
    *  is immediate replacement). */
   /** `"afterResolve"` is "do not replace this card until AFTER you discard

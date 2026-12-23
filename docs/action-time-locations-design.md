@@ -39,6 +39,15 @@ extending `lockGrant` rather than writing five bespoke handlers.
   paid by the location's controller in pool (`otherMethuselah.poolCost`);
   this one is paid by the **recipient**, in blood, and is the reason they
   may decline. It is what Club Illusion and The Rumor Mill share.
+- **`recipientDecides`** (December 23, 2026) — the lock only names the
+  vampire, and its *controller* then decides the burn, once in that action:
+  "the chosen vampire **can** burn 1 blood". The Rumor Mill used to burn the
+  blood as its holder locked it, another Methuselah's vampire included. The
+  burn comes up while the vampire is blocking and needs intercept (p. 26).
+  A saved game in which somebody used The Rumor Mill before this change
+  replays without that 1 blood, so it can differ from then on.
+  Pentex™ Loves You! is the same for a bleed
+  (`docs/tzimisce-design.md` §8.7).
 - **`anyVampire`** — The Rumor Mill chooses "a vampire", not "a minion
   you control" and not "the blocker". One option per legal recipient, the
   target riding in the option id.

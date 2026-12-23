@@ -1,5 +1,5 @@
 {
- "fetchedAt": "2026-12-23T16:01:55.961Z",
+ "fetchedAt": "2026-12-23T17:15:47.156Z",
  "pool": [
   "Fifth Edition",
   "Fifth Edition (Anarch)",
@@ -2309,6 +2309,32 @@
     "sets": [
      "Sabbat",
      "Anarchs"
+    ]
+   },
+   "supported": true
+  },
+  "100238": {
+   "card": {
+    "kind": "library",
+    "id": 100238,
+    "name": "Bonecraft",
+    "types": [
+     "Combat"
+    ],
+    "clans": [],
+    "disciplines": [
+     "vic"
+    ],
+    "poolCost": null,
+    "bloodCost": 1,
+    "cardText": "[vic] Strike: 1 damage and put this card on the opposing minion. The attached minion gets -1 strength (after the current strike resolution step). The attached minion can burn this card as a +1 stealth action that costs 2 blood (allies cannot pay blood costs).\n[VIC] As above, but the attached minion gets -2 strength.",
+    "burnOption": false,
+    "image": "https://static.krcg.org/card/bonecraft.jpg",
+    "sets": [
+     "Sabbat",
+     "Sabbat War",
+     "Third Edition",
+     "Print on Demand"
     ]
    },
    "supported": true
@@ -7746,6 +7772,31 @@
    },
    "supported": true
   },
+  "100750": {
+   "card": {
+    "kind": "library",
+    "id": 100750,
+    "name": "Fleshcraft",
+    "types": [
+     "Combat"
+    ],
+    "clans": [],
+    "disciplines": [
+     "vic"
+    ],
+    "poolCost": null,
+    "bloodCost": null,
+    "cardText": "[vic] Strike: 1 damage and put this card on the opposing minion. The attached minion gets -1 stealth. The attached minion can burn this card as a +1 stealth action.\n[VIC] As above, but the attached minion minion gets -2 stealth.",
+    "burnOption": false,
+    "image": "https://static.krcg.org/card/fleshcraft.jpg",
+    "sets": [
+     "Sabbat",
+     "Sabbat War",
+     "Print on Demand"
+    ]
+   },
+   "supported": true
+  },
   "100752": {
    "card": {
     "kind": "library",
@@ -10004,6 +10055,29 @@
    },
    "supported": true
   },
+  "101016": {
+   "card": {
+    "kind": "library",
+    "id": 101016,
+    "name": "Jack of Both Sides",
+    "types": [
+     "Action"
+    ],
+    "clans": [],
+    "disciplines": [],
+    "poolCost": null,
+    "bloodCost": 1,
+    "cardText": "+2 stealth action. Requires a ready vampire.\nThis vampire equips or employs an equipment or retainer from your hand. The cost of that card is reduced by 1 pool or by up to 2 blood.",
+    "burnOption": false,
+    "image": "https://static.krcg.org/card/jackofbothsides.jpg",
+    "sets": [
+     "Gehenna",
+     "Third Edition",
+     "Lords of the Night"
+    ]
+   },
+   "supported": true
+  },
   "101018": {
    "card": {
     "kind": "library",
@@ -10934,6 +11008,28 @@
     "image": "https://static.krcg.org/card/livingmanse.jpg",
     "sets": [
      "Fifth Edition (Companion)"
+    ]
+   },
+   "supported": true
+  },
+  "101117": {
+   "card": {
+    "kind": "library",
+    "id": 101117,
+    "name": "Local 1111",
+    "types": [
+     "Equipment"
+    ],
+    "clans": [],
+    "disciplines": [],
+    "poolCost": null,
+    "bloodCost": 2,
+    "cardText": "Requires a ready Sabbat vampire. This equipment card represents a location and does not count as equipment while in play. Unique.\nThe Sabbat vampire with this location may move 2 blood from the blood bank to any other ready Sabbat vampire as a +1 stealth action.",
+    "burnOption": false,
+    "image": "https://static.krcg.org/card/local1111.jpg",
+    "sets": [
+     "Black Hand",
+     "Third Edition"
     ]
    },
    "supported": true
@@ -13447,6 +13543,29 @@
      "Camarilla Edition",
      "Anarchs",
      "Legacies of Blood",
+     "Third Edition"
+    ]
+   },
+   "supported": true
+  },
+  "101383": {
+   "card": {
+    "kind": "library",
+    "id": 101383,
+    "name": "Pentex™ Loves You!",
+    "types": [
+     "Master"
+    ],
+    "clans": [],
+    "disciplines": [],
+    "poolCost": 2,
+    "bloodCost": null,
+    "cardText": "Master: unique location.\nYou may lock this card and choose a Sabbat vampire. Once during the current action, the chosen vampire may burn 1 blood to get +1 bleed.",
+    "burnOption": false,
+    "image": "https://static.krcg.org/card/pentextmlovesyou.jpg",
+    "sets": [
+     "Sabbat",
+     "Sabbat War",
      "Third Edition"
     ]
    },
@@ -16353,6 +16472,31 @@
     "sets": [
      "Dark Sovereigns",
      "Final Nights"
+    ]
+   },
+   "supported": true
+  },
+  "101652": {
+   "card": {
+    "kind": "library",
+    "id": 101652,
+    "name": "Root of Vitality",
+    "types": [
+     "Action"
+    ],
+    "clans": [],
+    "disciplines": [
+     "vic"
+    ],
+    "poolCost": null,
+    "bloodCost": null,
+    "cardText": "+1 stealth action.\n[vic] Rescue a vampire from torpor.\n[VIC] Add 1 life to an ally who has fewer life than their starting life.",
+    "burnOption": false,
+    "image": "https://static.krcg.org/card/rootofvitality.jpg",
+    "sets": [
+     "Gehenna",
+     "Third Edition",
+     "Print on Demand"
     ]
    },
    "supported": true
@@ -26283,6 +26427,30 @@
    },
    "supported": true
   },
+  "200381": {
+   "card": {
+    "kind": "crypt",
+    "id": 200381,
+    "name": "Dr. Morrow, The Skindoctor (G5)",
+    "clan": "Tzimisce",
+    "capacity": 5,
+    "group": 5,
+    "disciplines": {
+     "For": "basic",
+     "Aus": "superior",
+     "Vic": "superior"
+    },
+    "cardText": "Sabbat: Morrow can put 1 graft counter on an ally as a Ⓓ action. An ally with any graft counters gets -1 stealth. Black Hand.",
+    "advanced": false,
+    "image": "https://static.krcg.org/card/drmorrowtheskindoctorg5.jpg",
+    "sets": [
+     "Sword of Caine",
+     "Sabbat Preconstructed",
+     "Print on Demand"
+    ]
+   },
+   "supported": true
+  },
   "200386": {
    "card": {
     "kind": "crypt",
@@ -28975,6 +29143,32 @@
    },
    "supported": true
   },
+  "201244": {
+   "card": {
+    "kind": "crypt",
+    "id": 201244,
+    "name": "Sascha Vykos, The Angel of Caine (G2)",
+    "clan": "Tzimisce",
+    "capacity": 8,
+    "group": 2,
+    "disciplines": {
+     "Ani": "basic",
+     "Dom": "basic",
+     "Aus": "superior",
+     "Tha": "superior",
+     "Vic": "superior"
+    },
+    "cardText": "Sabbat priscus: Once each turn, after a vampire in combat with Sascha goes to torpor, you can get +2 hand size until the end of the turn.",
+    "advanced": false,
+    "image": "https://static.krcg.org/card/saschavykostheangelofcaineg2.jpg",
+    "sets": [
+     "Final Nights promo",
+     "Sabbat War",
+     "Print on Demand"
+    ]
+   },
+   "supported": true
+  },
   "201254": {
    "card": {
     "kind": "crypt",
@@ -29586,6 +29780,31 @@
     ]
    },
    "supported": false
+  },
+  "201449": {
+   "card": {
+    "kind": "crypt",
+    "id": 201449,
+    "name": "Violet Tremain (G2)",
+    "clan": "Tzimisce",
+    "capacity": 6,
+    "group": 2,
+    "disciplines": {
+     "Dom": "basic",
+     "Pre": "basic",
+     "Tha": "basic",
+     "Vic": "basic"
+    },
+    "cardText": "Sabbat bishop: If Violet successfully inflicts 2 or more damage with a hand strike to an opposing vampire in combat, that vampire gets -1 capacity at the end of combat.",
+    "advanced": false,
+    "image": "https://static.krcg.org/card/violettremaing2.jpg",
+    "sets": [
+     "Sabbat",
+     "Sabbat War",
+     "Print on Demand"
+    ]
+   },
+   "supported": true
   },
   "201451": {
    "card": {

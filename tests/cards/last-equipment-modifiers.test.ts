@@ -118,6 +118,8 @@ describe("every equipment card is tagged `equipment` (§1)", () => {
     expect(untagged.sort()).toEqual([
       "Catacombs",
       "Living Manse",
+      // Bundle E wave E6: "does not count as equipment while in play".
+      "Local 1111",
       "Palatial Estate",
       // Bundle C wave 138.
       "Pier 13, Port of Baltimore",

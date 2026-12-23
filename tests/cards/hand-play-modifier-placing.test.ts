@@ -423,9 +423,8 @@ describe("the reader deals a combat card that stays in play the same way", () =>
   // Every unbuilt combat card that stays in play, re-derived from the text:
   // none is dealt. Each refusal names its sentence.
   it.each([
-    ["Bonecraft", /^a combat card put on the opposing minion .*"Strike: 1 damage and put this card on the opposing minion\."/],
+    // Bonecraft and Fleshcraft left this list: Bundle E wave E5 built them.
     ["Creeping Infection", /^a combat card put on the opposing minion/],
-    ["Fleshcraft", /^a combat card put on the opposing minion/],
     ["Infection", /^a combat card put on the opposing minion .*"Put this card on the opposing vampire\."/],
     ["Mercy for Seth", /^a combat card put on the opposing minion/],
     ["Morphean Blow", /^a combat card put on the opposing minion/],

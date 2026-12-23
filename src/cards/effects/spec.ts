@@ -374,9 +374,9 @@ export type EffectPrimitive =
        *  a voiceless vampire is not a futile target for it. */
       lockOnPass?: boolean;
       /** "Force X vampires to abstain", Cost: X blood (Kindred Coercion) —
-       *  the targets are chosen as it is played, as unordered
-       *  combinations, and X (= how many) rides in the `xBlood` param the
-       *  engine charges at the play. */
+       *  one play option per X, which rides in the `xBlood` param the
+       *  engine charges at the play. The vampires are picked one at a time
+       *  before the card is announced (`prePlayPicks`). */
       xTargets?: boolean;
       /** "…you may change the votes and ballots that the affected vampires
        *  cast to votes and ballots of your choice instead" (Kindred
@@ -582,7 +582,22 @@ export type EffectPrimitive =
       allies?: boolean;
       self?: boolean;
       capped?: boolean;
+      /** "…to an ALLY" (Root of Vitality): with `allies`, no vampire is a
+       *  target. */
+      alliesOnly?: boolean;
+      /** The minion chosen is the action's target, so choosing another
+       *  Methuselah's directs it at them: "if the action targets … things
+       *  controlled by other Methuselahs, then the action is called
+       *  directed" (p. 25). docs/tzimisce-design.md §8.7 */
+      directs?: boolean;
     }
+  /** "Rescue a vampire from torpor" printed on an action card (Root of
+   *  Vitality): any Methuselah's torpid vampire, chosen as the action is
+   *  announced, directed at another Methuselah's (p. 23). It "is not the
+   *  default action, no blood is paid for the rescue" [ANK 20181017], and
+   *  it is a rescue to every card that asks (Catacombs, Minor Boon,
+   *  Torpid Blood). docs/tzimisce-design.md §8.7 */
+  | { kind: "actionRescue" }
   /** "+1 stealth action. Put this card in play with N counters" (Under
    *  Siege and many counter actions) — the card becomes a seat-level
    *  permanent on a successful action instead of being burned. */
@@ -1353,6 +1368,14 @@ export type EffectPrimitive =
        *  opposing minion" (Sculpt the Flesh superior) — the attach is a
        *  rider on an ordinary hand strike, not a strike of its own. */
       handBonus?: number;
+      /** "Strike: 1 DAMAGE and put this card on the opposing minion"
+       *  (Bonecraft, Fleshcraft): close range, and no hand strike. The card
+       *  goes on even if the damage is prevented, but not if the strike is
+       *  dodged [LSJ 19990106-2]. docs/tzimisce-design.md §8.6 */
+      damage?: number;
+      /** "…gets -1 strength (after the current strike resolution step)"
+       *  (Bonecraft): the statics' strength starts then. */
+      strengthAfterStep?: true;
       statics?: PermanentStatics;
       /** "During their unlock phase, the attached minion burns 1 blood or
        *  life" — blood for a vampire, life for an ally (p. 22). */
@@ -3313,6 +3336,13 @@ export interface CardSpec {
        *  cost paid by the RECIPIENT, not by this card's controller, and
        *  the reason they may decline. */
       recipientCost?: { blood: number };
+      /** "…the CHOSEN vampire can burn 1 blood" (The Rumor Mill, Pentex™
+       *  Loves You!): the lock only chooses the vampire. Its controller may
+       *  then burn `recipientCost`, once, in the same action
+       *  (`grantBurnForIntercept`, `grantBurnForBleed`), so nobody spends
+       *  another Methuselah's vampire's blood. Without it, the bearer's own
+       *  use is the consent (Club Illusion). docs/tzimisce-design.md §8.7 */
+      recipientDecides?: boolean;
       /** "Choose A VAMPIRE" (The Rumor Mill) — any Methuselah's, one
        *  option each, rather than the acting minion or the blocker. */
       anyVampire?: boolean;
@@ -4182,6 +4212,11 @@ export interface CardSpec {
     /** "After a minion in combat with \<this vampire\> leaves the ready
      *  region, their controller burns N pool" (Egidia Arrú). */
     combatLeaveDrain?: number;
+    /** "Once each turn, after a vampire in combat with \<this vampire\> goes
+     *  to TORPOR, you can get +N hand size until the end of the turn" (Sascha
+     *  Vykos). A vampire that burned, or an ally, doesn't ask. The use is
+     *  spent by saying yes. docs/tzimisce-design.md §8.6 */
+    combatTorporHandSize?: number;
     /** "If \<this vampire\> is unlocked during your discard phase, lock
      *  them" (Roy) — a real drawback, and the price of his strength. */
     lockAtDiscardPhase?: boolean;
@@ -4729,6 +4764,12 @@ export interface CardSpec {
          *  the retainer's life becomes the actor's blood, and a retainer at
          *  0 life is burned (p. 22). docs/malkavian-design.md §11 */
         | "drainRetainer"
+        /** `addCounterToAlly` — "can put 1 graft counter on an ally as a Ⓓ
+         *  action" (Dr. Morrow): any ally in play, his own Methuselah's
+         *  too, since the card names no controller; `counter` is the name.
+         *  What the counter does is read by its name (`COUNTER_STEALTH` in
+         *  derived.ts), so it outlasts him. docs/tzimisce-design.md §8.6 */
+        | "addCounterToAlly"
         /** `burnUncontrolledBlood` — "burn 1 blood on an uncontrolled minion
          *  in your prey's uncontrolled region as a Ⓓ action" (Cairo Int'l
          *  Airport). Directed at the prey's SEAT, as Memory's Fading
@@ -4741,6 +4782,8 @@ export interface CardSpec {
        *  offering it to each of its controller's minions, each once a turn
        *  (p. 20). docs/brujah-camarilla-design.md §11 */
       actors?: "controller";
+      /** `addCounterToAlly`: the counter's name. */
+      counter?: string;
       /** `burnSelfAndBurnMinion`, `takeControl`: the clan the victim must be. */
       targetClan?: string;
       /** `burnBlood`: "…from a SABBAT vampire" (Hannibal). Re-read at
@@ -4789,6 +4832,15 @@ export interface CardSpec {
        *  Seraphina's arm says "minion" and reaches allies too.
        *  docs/plain-allies-design.md §2 */
       vampiresOnly?: boolean;
+      /** `addBlood`: "…to ANY OTHER ready Sabbat vampire" (Local 1111):
+       *  every Methuselah's, never the actor, and of this sect when the
+       *  action is announced and when it resolves. Without it, the arm
+       *  reaches only your own minions. docs/tzimisce-design.md §8.7 */
+      others?: { sect: Sect };
+      /** "The SABBAT VAMPIRE with this location may …" (Local 1111): the
+       *  bearer must be one, since a new controller may put the card on any
+       *  minion [RTR 19960112]. */
+      actorSect?: Sect;
       /** "…NOT TO EXCEED STARTING LIFE" — `capacityOf` is the ceiling for
        *  vampires and allies alike, since an ally's `capacity` already
        *  holds its printed starting life. */

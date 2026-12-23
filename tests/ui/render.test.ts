@@ -1053,6 +1053,26 @@ describe("the play chooser", () => {
     expect(d.detail).toContain(owner.id);
   });
 
+  it("says a discount in words, not as the option id has it (Jack of Both Sides)", () => {
+    const state = new LocalTransport({ setup, omniscient: true }).view();
+    const detail = (fcut: string): string =>
+      describePlay(
+        {
+          id: `play:Jack of Both Sides:basic:V1:t:basic:${fcut}:c1`,
+          kind: "playCard",
+          label: "Jack of Both Sides (basic) — someone",
+          card: "c1",
+          name: "Jack of Both Sides",
+          minion: null,
+          mode: "basic",
+          params: { fmode: "basic", fcut },
+        },
+        state,
+      ).detail;
+    expect(detail("pool1")).toBe("1 pool less");
+    expect(detail("blood2")).toBe("2 blood less");
+  });
+
   it("keeps a hand-written label, minus the card name you just clicked", () => {
     const t = new LocalTransport({ setup, omniscient: true });
     const play: LegalOption = {
