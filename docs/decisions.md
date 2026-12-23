@@ -1,0 +1,51 @@
+# Owner decisions
+
+Settled decisions and the reason for each. Don't reopen one unless the owner does. When a decision changes, edit its entry; don't add a second one. Rulings that live inside the engine are in `src/engine/CLAUDE.md`.
+
+## Rules of the game
+
+- **Order of precedence.** A card's own text and its own rulings come first, even over a general ruling that's already built (2026-11-25). Next come general rulings and the V5 rulebook. Card text beats the rulebook (the Golden Rule, p. 16). Source: `docs/first-blood-toreador-design.md` §0.1.
+- **No house rules where the rules speak** (2026-11-29). The platform plays VTES as written, not a variant. An earlier "ready-only" house rule was rolled back because [LSJ 20011022] contradicted it (`docs/ready-only-audit-design.md`). Propose a house rule only when the rulings and the rulebook are both silent or contradictory, and say so.
+
+## Card pool
+
+- **No partial cards** (2026-09-08): "We can't half-ass any card, ever. We need all cards added to this platform working at 100% entirely or we literally can't play the game correctly."
+- **A new inert card stays out.** An inert card is one that's fully built but that nothing in the pool can play. Exceptions:
+  - The fourteen finished cards that were already inert stay (2026-11-29). Each goes live when its clan opens (`docs/plain-allies-design.md`).
+  - Mistaken Identity is in, so that Sabbat War Brujah antitribu can reach 100% (2026-12-03).
+  - Discipline masters are always built (2026-12-03), because every Discipline enters the pool eventually (`docs/data-cards-plan.md` §7).
+- **Clans open one at a time, each with the owner's approval** (2026-11-08). Opening a bare group list used to open every clan in the group at once.
+- **An older precon joins the deck chooser only at 100%** (`docs/libertine-ball-design.md` §5).
+- **Out of scope:** Conviction and the Imbued, which the engine has no model for. Clan and sect changes too, except "becomes Sabbat" on Trophy: Chosen, and Go Anarch by hand (`docs/hand-play-design.md` §13.12).
+
+## Hand play
+
+- **"Any card" tables fit the no-partial-cards rule** (2026-12-04), because a hand-played card is never called built, counted as built, or marked Playable (`docs/hand-play-design.md` §0).
+- **Only the card's player gets the hand tools,** and bots hold built cards only (2026-12-04).
+- **A lasting clause that loosens a rule or restricts an opponent is enforced through a built rule, or the card is refused** (2026-12-06). Players can decline a move the engine offers, but they can't make one it never offers (`docs/hand-play-design.md` §9.5).
+- **Combat cards, any vampire, and allies are in** (2026-12-04; allies since 2026-12-19, §14.9).
+
+## Product
+
+- **Profiles are local only** (2026-09-04). GitHub Pages is static and PeerJS is peer-to-peer, so accounts or a shared leaderboard would need a paid, hosted service. Rooms use codes and join links, and a username is unique only within a room.
+- **Never auto-skip a player.** Auto-pass is per seat and off by default. The pass clock is host-only, never runs on a seat's own turn, and only takes a `pass` that's already offered, because a player's own turn is where the real decisions are (`docs/pass-timeout-design.md` §0).
+- **The deck advisor's "Evidence age" caution stays as built** (2026-11-28), even though it shows on most popular cards because they're often reprinted (`docs/deck-advice-design.md` §9.2).
+
+## AI
+
+- **Bots play with what a player can see.** They search `redactFor(state, seat)`, never the real state. A bot knows what's in its deck, never the order. `tests/ai/information-boundary.test.ts` enforces this.
+- **No table of card names anywhere in the AI** (`docs/ai-improvements-roadmap-2026-09-18.md`).
+- **Playstyles are for feel, not strength.** No style beat the default when benchmarked (`docs/ai-playstyles-design.md` §9.4). That section also contests the claim that bots never play defensive permanents.
+- **Still unsolved:** the value function of `SearchAgent`, and modeling opponents. The plan is in `docs/ai-value-function-design.md`, and step 1 is measured (§5.3). Don't write code for it until the owner approves (§7).
+
+## Licenses and permissions
+
+- **Never monetize.** The project is a fan work under Paradox Interactive's Dark Pack agreement.
+- **KRCG's permission covers card data, scans, and rulings text** (rulings confirmed 2026-12-09). Keep the credit in `CREDITS` in `src/ui/rules.ts`.
+- **Borrow only patterns from Cockatrice and Meia Lua, never code,** not even translated by hand. Cockatrice is GPL-2.0, and Meia Lua has no license (`docs/cockatrice-lessons.md`).
+
+## How we work
+
+- **Design docs get owner review before engine code.**
+- **Two work streams run in parallel,** each with its own status file in `docs/status/` (2026-12-22), so that two sessions don't edit the same file.
+- **Decisions live in this repo and personal preferences in built-in memory** (2026-12-22), because the repo is meant to be public.

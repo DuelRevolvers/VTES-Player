@@ -1,0 +1,4 @@
+#!/bin/sh
+# Keeps the index in step after "git commit <files>" (scripts/version-hook.mjs).
+command -v node >/dev/null 2>&1 || exit 0
+exec node scripts/version-hook.mjs settle

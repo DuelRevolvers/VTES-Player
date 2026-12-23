@@ -1,0 +1,37 @@
+# Tests
+
+Every card lands with a deterministic scenario test in `tests/cards/`, written with `runTrace`. Run one file with `npx vitest run tests/cards/<name>.test.ts --exclude ".claude/**"`; without the exclusion, a run in the main folder also picks up the copies in `.claude/worktrees/`. Run everything with `npm run check`.
+
+The fuzz test plays seeded four-seat games to the end and reports the seed of a failure. Its invariants are options that are unique and not empty, blood within [0, capacity], lock at announcement, and pool and blood conserved by replay.
+
+## Tests that lie
+
+- **Empty for the wrong reason.** Only an assertion about what must not be offered catches an option list that's too wide or too narrow. Assert the negative space in every card test.
+- **A guard clause in a test is a silent skip.** Build the fixture, or assert that it's there.
+- **When every case is a negative, the test is about the fixture.**
+- **Pin the reason, not the count.**
+- **A card in the fuzz decks isn't a card the fuzz can play.** Tally what's offered. The seeds are a regression guard, not a search.
+- **Red fuzz after a deck change is usually a latent engine bug that got dealt in.**
+- **Test walkers prefer `pass`, then `end`.** A vampire at 0 blood must hunt (p. 21).
+- **Measure on more than one deck,** with negative and positive controls.
+
+## Three gates that make an option vanish
+
+1. **Stealth and intercept are offered only when they're needed** (p. 26). Use a hunt to make intercept live, and a plain bleed to make stealth offerable.
+2. **Only one limited bleed bonus applies per action** (p. 10).
+3. **Reactions live in state A,** and a wake needs a locked vampire.
+
+Trace tests also skip openings where every seat passes, through `passCeremony` in `runTrace`.
+
+## Option ids
+
+Trace tests match these by prefix:
+
+- `play:<Name>:<mode|->:<minion>:<params…>:<cardInstanceId>`: a card from hand
+- `ability:<Name>:<cardInstanceId>:<params>`: an ability in play
+- `act:<Name>:<cardInstanceId>:<targetMinion>`: a granted rush
+- `act:<Name>:<cardInstanceId>:<what>:<actingMinion>`: any other granted action
+- `choice:<Name>:<cardInstanceId>:<key>:<answer>`: a choice; declining is `pass`
+- `vote:<source>:for|against`, where the source is a minion id, `blood:<minion>:<offer>`, `edge`, `grant:<cardId>`, `grantFor:`, `grantAgainst:`, `caller`, `hunted:<minion>`, or `card:<id>`
+- `endcombat:<Name>:<cardInstanceId>`, `maneuver:credit`, `terms:<…>`, `cancelvotes:<locker>:<target>`, `diablerize:offer:<blocker>:<victim>`
+- Built in: `pass`, `end`, `bleed:<minion>`, `hunt:<minion>`, `leave:<minion>`, `block:<minion>`, `diablerize:<actor>:<victim>`, `rescue:<actor>:<victim>:<actorPortion>`, `equip:<actor>:<source>:<card,card…>`, `strike:hand`, `press:continue|end`, `inf:add/take/out:<id>`, `inf:crypt`, `edge:gain`, `discard:<cardId>`

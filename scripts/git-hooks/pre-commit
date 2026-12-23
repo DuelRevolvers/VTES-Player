@@ -1,0 +1,4 @@
+#!/bin/sh
+# Raises the version when this commit has not (scripts/version-hook.mjs).
+command -v node >/dev/null 2>&1 || { echo "Version hook skipped: node is not on PATH." >&2; exit 0; }
+exec node scripts/version-hook.mjs bump

@@ -1,0 +1,2 @@
+# Git runs these with sh, which fails on Windows line endings.
+scripts/git-hooks/* text eol=lf

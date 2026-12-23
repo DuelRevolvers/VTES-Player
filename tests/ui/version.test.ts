@@ -29,6 +29,16 @@ describe("the platform version", () => {
     expect(PLATFORM_VERSION.split(".")[2]).toMatch(/^\d{2}$/);
   });
 
+  it("is raised by the commit hook, which rolls over at 99", async () => {
+    // The hook types the next number now, and it meets the rollover only
+    // once in a hundred commits, so nobody would notice it was wrong.
+    const hook = "../../scripts/version-hook.mjs";
+    const { nextVersion } = (await import(/* @vite-ignore */ hook)) as { nextVersion: (version: string) => string };
+    expect(nextVersion("0.13.77")).toBe("0.13.78");
+    expect(nextVersion("0.13.08")).toBe("0.13.09");
+    expect(nextVersion("0.13.99")).toBe("0.14.00");
+  });
+
   it("is written on screen as 'platform vX.Y.Z'", () => {
     expect(PLATFORM_VERSION_LABEL).toBe(`platform v${PLATFORM_VERSION}`);
     expect(PLATFORM_VERSION_LABEL).toMatch(/^platform v\d+\.\d+\.\d+$/);
