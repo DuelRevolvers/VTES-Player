@@ -15200,6 +15200,37 @@ export const cardSpecs: CardSpec[] = [
     modes: [{ level: "basic", discipline: null, effects: [] }],
   },
   {
+    // "Unique master. Requires a ready archbishop, priscus, cardinal or
+    //  regent. Put this card into play. When a Sabbat vampire you control is
+    //  in combat with another Sabbat vampire, you may lock this card before
+    //  range is determined to end combat. Any titled Sabbat vampire may call
+    //  a referendum to burn this card as a +1 stealth political action."
+    //
+    // The Arboretum's two clauses. Not a location. The political action
+    // requires a titled Sabbat vampire [LSJ 20080604].
+    // docs/tzimisce-design.md §1, wave E2
+    krcgId: 101520,
+    name: "Purchase Pact",
+    cardType: "master",
+    bloodCost: 0,
+    poolCost: 0,
+    unique: true,
+    requiresControlledTitle: ["archbishop", "priscus", "cardinal", "regent"],
+    permanent: {
+      where: "seat",
+      statics: {},
+      tags: ["Purchase Pact"],
+      combatEndGrant: { sect: "sabbat" },
+      vulnerableTo: {
+        who: { kind: "vampire", sect: "sabbat", titled: true },
+        stealth: 1,
+        via: "politicalAction",
+      },
+    },
+    usable: [],
+    modes: [{ level: "basic", discipline: null, effects: [] }],
+  },
+  {
     // "Master: unique location. Elysium. You may lock any other unique
     //  location you control to end combat involving an acting vampire you
     //  control before range is chosen. Any vampire may steal this location
@@ -23713,6 +23744,63 @@ export const cryptSpecs: CardSpec[] = [
   //  and the opposing minion are still ready, Akram may burn 1 blood to
   //  begin another combat with the opposing minion."
   cryptPerm(200033, "Akram (G2)", { rematchAfterCombat: { bloodCost: 1 } }),
+  // Bundle E, wave E1 (docs/tzimisce-design.md §1).
+  // "Sabbat: +1 intercept."
+  flatCrypt(200113, "Anton (G2)", { intercept: 1 }),
+  // "Sabbat: +1 strength."
+  flatCrypt(200290, "Corine Marcón (G2)", { strength: 1 }),
+  // "Sabbat bishop: Cards requiring Animalism [ani] cost Ludmijla -1 blood."
+  flatCrypt(200879, "Ludmijla Rakoczy (G5)", {
+    playCostMod: { amount: -1, pays: "blood", requiresDiscipline: ["ani"], minions: "bearer" },
+  }),
+  // "Sabbat priscus: Cards requiring Vicissitude [vic] cost Meshenka -1 blood."
+  flatCrypt(200980, "Meshenka (G2)", {
+    playCostMod: { amount: -1, pays: "blood", requiresDiscipline: ["vic"], minions: "bearer" },
+  }),
+  // "Sabbat bishop: Zara gets 1 optional press each combat. She can enter
+  //  combat with a Baali as a Ⓓ action." Any Baali, her controller's too:
+  //  she doesn't say "controlled by another Methuselah".
+  rushCrypt(
+    200805,
+    "Lady Zara Slatikov (G4)",
+    { targets: "vampire", clans: ["Baali"] },
+    { pressPerCombat: 1 },
+  ),
+  // Bundle E, wave E2 (docs/tzimisce-design.md §1).
+  // "Sabbat: Rurik gets 1 optional press each combat. While /Ludmijla
+  //  Rakoczy/ is ready, Rurik gets +1 bleed."
+  condCrypt(201519, "Rurik Rakoczy (G5)", [{ bleed: 1, whileReadyNamed: "Ludmijla Rakoczy" }], {
+    pressPerCombat: 1,
+  }),
+  // "Sabbat Archbishop of Mexico City: Stravinsky gets an additional +1 bleed
+  //  against a Methuselah who controls a younger ready Tzimisce. +1 bleed."
+  condCrypt(
+    201319,
+    "Stravinsky (G2)",
+    [
+      {
+        bleed: 1,
+        actionKinds: ["bleed"],
+        controller: { targetControlsReadyClan: ["Tzimisce"], targetClanYounger: true },
+      },
+    ],
+    { bleed: 1 },
+  ),
+  // "Sabbat: Non-combat cards cost Jane +1 blood."
+  flatCrypt(200671, "Jane Sims (G4)", {
+    playCostMod: { amount: 1, pays: "blood", exceptCardTypes: ["combat"], minions: "bearer" },
+  }),
+  // "Sabbat: Dragos does not burn blood to pay the cost of combat cards he
+  //  plays." A "burn blood" effect is no cost: he pays it [LSJ 20090107]
+  //  [LSJ 20070829-3].
+  flatCrypt(200386, "Dragos (G2)", {
+    playCostMod: { amount: 0, pays: "blood", cardTypes: ["combat"], waivesBlood: true, minions: "bearer" },
+  }),
+  // "Sabbat cardinal: If the card named /Purchase Pact/ is in play during
+  //  your unlock phase, Radu can gain 1 blood."
+  cryptPerm(201150, "Radu Bistri (G4)", {
+    unlockGainIfInPlay: { card: "Purchase Pact", amount: 1 },
+  }),
 ];
 
 /** A crypt card whose whole ability is unconditional statics. */
@@ -24423,7 +24511,12 @@ const layLow: CardHandler = {
   // and the printed types still matter: a card that answers no type is
   // invisible to every play-cost modifier and every card that filters by type
   // (the Hide the Mind note, and `central-queries.test.ts` enforces it).
-  costTypes: () => ["actionModifier", "combat"],
+  // A play is one of the two, never both [PIB 20150924-2]. Only combat cards
+  // can be played during combat (p. 28), so it's a combat card while a combat
+  // is under way (Amaranth's diablerie), and an action modifier otherwise.
+  // The option says which, because this isn't told the state.
+  costTypes: (_mode, variant) =>
+    variant === "combat" ? ["combat"] : variant === "actionModifier" ? ["actionModifier"] : ["actionModifier", "combat"],
   playEffects: () => [{ tag: "board" }],
   options(card, ctx) {
     if (ctx.window !== "referendum.afterResolution") return refuseAll(ctx, "window");
@@ -24435,8 +24528,10 @@ const layLow: CardHandler = {
     if (victim.kind !== "vampire" || victim.sect !== "anarch") {
       return refuseAll(ctx, "sect", "anarch");
     }
-    // the card costs the anarch 1 blood
-    if (victim.blood < 1) return refuseAll(ctx, "cost", "1 blood");
+    const variant = ctx.combat ? "combat" : "actionModifier";
+    const cost = handPlayCost(ctx, this, victim, null, null, variant);
+    if (victim.blood < cost.blood) return refuseAll(ctx, "cost", `${cost.blood} blood`);
+    if (getSeat(ctx.state, ctx.seat).pool < cost.pool) return refuseAll(ctx, "cost", `${cost.pool} pool`);
     return [
       {
         id: playOptionId(this.name, victim.id, card.id),
@@ -24446,7 +24541,8 @@ const layLow: CardHandler = {
         name: this.name,
         minion: victim.id,
         mode: null,
-        params: {},
+        params: { variant },
+        cost,
       },
     ];
   },
@@ -25929,7 +26025,7 @@ const decapitate: CardHandler = {
       // ready covers both `torporPending` and a vampire whose aggravated
       // damage already put it there (`inTorpor`).
       if (m.controller !== ctx.seat || !isReady(m)) continue;
-      if (m.blood < spec.bloodCost) continue;
+      if (m.blood < handPlayCost(ctx, this, m, "superior").blood) continue;
       if (!meetsRequirements(m, spec) || !canPlayMode(m, sup, spec, ctx.state)) continue;
       const o = findMinion(ctx.state, side === "acting" ? cf.opposing : cf.acting);
       if (!o || o.kind !== "vampire" || !o.torporPending) continue;
@@ -27373,8 +27469,10 @@ const hideTheMind: CardHandler = {
   bloodCost: 0,
   // Printed "Action Modifier / Combat" — stated here because this handler
   // is hand-rolled, and a card that answers no type is invisible to every
-  // play-cost modifier and every card that filters by type.
-  costTypes: () => ["actionModifier", "combat"],
+  // play-cost modifier and every card that filters by type. Each mode prints
+  // its own type, and a play is that one, not both [PIB 20150924-2].
+  costTypes: (mode) =>
+    mode === "basic" ? ["combat"] : mode === "superior" ? ["actionModifier"] : ["actionModifier", "combat"],
   // Both modes cancel (docs/out-of-turn-cancels-design.md §4).
   cancelsAsPlayed: () => true,
   options(card, ctx) {
@@ -31476,6 +31574,8 @@ const emissary: CardHandler = {
     if (!seat.minions.some((m) => m.kind === "vampire" && isReady(m) && m.title === "baron")) {
       return refuseAll(ctx, "title", "ready baron");
     }
+    // Free as printed, but a surcharge can put a price on it (Jane Sims).
+    if (caller.blood < handPlayCost(ctx, this, caller, null).blood) return refuseAll(ctx, "cost");
     const anarchs = seat.minions.filter(
       (m) => m.kind === "vampire" && m.sect === "anarch" && isReady(m) && !m.locked,
     );

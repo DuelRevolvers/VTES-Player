@@ -4170,6 +4170,10 @@ export interface CardSpec {
      *  blood to move, the `carryTransfer` convention.
      *  docs/brujah-camarilla-design.md §11 */
     unlockBloodToUncontrolled?: { amount: number; youngerOnly: boolean };
+    /** "If the card named /Purchase Pact/ is in play during your unlock
+     *  phase, Radu can gain 1 blood" (Radu Bistri). Once per phase, with the
+     *  named card under any controller. docs/tzimisce-design.md §1, E2 */
+    unlockGainIfInPlay?: { card: string; amount: number };
     /** Abilities an ALLY's own card text gives it, all keyed on the
      *  self-attached entry (docs/vozhd-allies-design.md §4). */
     allyAbilities?: {

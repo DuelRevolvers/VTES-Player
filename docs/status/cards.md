@@ -4,7 +4,7 @@ What's next for building cards. Update this file in place. The history of each w
 
 ## Next
 
-1. **Bundle E, Tzimisce** (`docs/precon-bundles-plan.md` §2). Open it only when the owner says so.
+1. **Bundle E, Tzimisce, wave E3** (`docs/tzimisce-design.md` §1): the data combat cards. The bundle is open, and its questions use the recommended answers (§5). Waves E1 and E2 are built (December 23, 2026; §8).
 
 Bundles A, B, C, D, and F are finished. G and H aren't scheduled.
 
@@ -14,4 +14,4 @@ The prisci vote as one block of 3, decided by their ballots (`docs/ballots-desig
 
 ## Waiting on the owner
 
-- Opening Bundle E.
+Nothing.

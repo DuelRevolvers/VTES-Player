@@ -249,6 +249,9 @@ function fourSeatGame(seed: number): GameState {
     // that dodges as well, and an additional card for each replacement.
     "Stutter-Step",
     "Infernal Pursuit",
+    // Bundle E, wave E2 (docs/tzimisce-design.md §1): ends a combat between
+    // Sabbat vampires, and any titled one can call a vote to burn it.
+    "Purchase Pact",
     // Wave D3 (docs/data-cards-plan.md §7.2): the union-filter master and
     // the chosen-Discipline trifle.
     "Abombwe",
@@ -1968,6 +1971,22 @@ function fourSeatGame(seed: number): GameState {
             ["w62", "Menele (G3)", { aus: "basic" as const, dom: "basic" as const, cel: "superior" as const, pot: "superior" as const, pre: "superior" as const, tha: "superior" as const }],
             // Bundle D, wave D8: another combat with the same minion.
             ["w63", "Akram (G2)", { pot: "basic" as const, pre: "basic" as const, cel: "superior" as const, qui: "superior" as const }],
+            // Bundle E, wave E1: intercept, strength, two Discipline cuts,
+            // and a press with a rush on Baali (none is dealt, so that rush
+            // is never offered here).
+            ["w64", "Anton (G2)", { cel: "basic" as const, obf: "basic" as const, vic: "basic" as const, ani: "superior" as const, aus: "superior" as const }],
+            ["w65", "Corine Marcón (G2)", { ani: "basic" as const, aus: "superior" as const, vic: "superior" as const }],
+            ["w66", "Ludmijla Rakoczy (G5)", { ani: "superior" as const, aus: "superior" as const, vic: "superior" as const }],
+            ["w67", "Meshenka (G2)", { ani: "superior" as const, aus: "superior" as const, vic: "superior" as const }],
+            ["w68", "Lady Zara Slatikov (G4)", { ani: "superior" as const, aus: "superior" as const, obf: "superior" as const, vic: "superior" as const }],
+            // Bundle E, wave E2: bleed beside Ludmijla; bleed against a
+            // younger ready Tzimisce; a surcharge; a waived cost; blood from
+            // Purchase Pact.
+            ["w69", "Rurik Rakoczy (G5)", { aus: "basic" as const, ani: "superior" as const, vic: "superior" as const }],
+            ["w70", "Stravinsky (G2)", { pot: "basic" as const, ani: "superior" as const, aus: "superior" as const, vic: "superior" as const }],
+            ["w71", "Jane Sims (G4)", { ani: "basic" as const, aus: "basic" as const, pro: "basic" as const, vic: "superior" as const }],
+            ["w72", "Dragos (G2)", { vic: "basic" as const, ani: "superior" as const, aus: "superior" as const }],
+            ["w73", "Radu Bistri (G4)", { ani: "basic" as const, pre: "basic" as const, vic: "basic" as const, aus: "superior" as const, dom: "superior" as const }],
           ] as const
         ).map(([suffix, crypt, disciplines]) => {
           const brujahAntitribu = WAVE_134_CRYPT.has(crypt);
@@ -2046,6 +2065,20 @@ function fourSeatGame(seed: number): GameState {
             ...(crypt === "Akram (G2)"
               ? { clan: "Brujah" as const, sect: "camarilla" as const, title: "primogen" as const, capacity: 8 }
               : {}),
+            // Bundle E: printed clan, title, and capacity. Ludmijla has her
+            // printed name, which Rurik reads.
+            ...((["w64", "w65", "w66", "w67", "w68", "w69", "w70", "w71", "w72", "w73"] as string[]).includes(suffix)
+              ? { clan: "Tzimisce" as const }
+              : {}),
+            ...(crypt === "Ludmijla Rakoczy (G5)"
+              ? { name: crypt, title: "bishop" as const, capacity: 7 }
+              : {}),
+            ...(crypt === "Meshenka (G2)" ? { title: "priscus" as const, capacity: 8 } : {}),
+            ...(crypt === "Lady Zara Slatikov (G4)" ? { title: "bishop" as const, capacity: 8 } : {}),
+            ...(crypt === "Stravinsky (G2)"
+              ? { title: "archbishop" as const, titleCity: "Mexico City", capacity: 9 }
+              : {}),
+            ...(crypt === "Radu Bistri (G4)" ? { title: "cardinal" as const, capacity: 8 } : {}),
             ...(crypt === "Tryphosa (G4)"
               ? { clan: "Malkavian" as const, sect: "camarilla" as const, title: "prince" as const, titleCity: "Rome" }
               : {}),

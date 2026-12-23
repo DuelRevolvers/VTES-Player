@@ -1006,6 +1006,25 @@ than the 1,130 in the table above; the difference is 3 Conviction cards
 a slightly different discipline test. Re-derive it rather than trusting
 either number.
 
+### Bundle E waves E1 and E2 — Tzimisce opens, conditions, and prices (1 library, 23 crypt), 2026-12-23
+
+`docs/tzimisce-design.md` §8. The clan opened for groups 2 to 5, which
+admits 13 vampires with no ability. E1 built Anton (G2), Corine Marcón (G2),
+Ludmijla Rakoczy (G5), Meshenka (G2), and Lady Zara Slatikov (G4). E2 built
+Rurik Rakoczy (G5), Stravinsky (G2), Jane Sims (G4), Dragos (G2), Radu
+Bistri (G4), and Purchase Pact. Library 1,063 → 1,064, crypt 388 → 411,
+total 1,451 → 1,475, supported 1,252 → 1,263, precon decks 53 (unchanged).
+The four Tzimisce decks are at 71% to 74%.
+
+- **New:** `exceptCardTypes` and `waivesBlood` on `PlayCostMod`;
+  `whileReadyNamed` and `targetClanYounger` on `ConditionalStatic`; and
+  `permanent.unlockGainIfInPlay`.
+- **Engine defects found and fixed** (§8.2 and §8.3):
+  - A card with two types was priced as both. It now counts only as the type
+    it's played as [PIB 20150924-2].
+  - Hidden Strength's X was an effect, and it's a cost [LSJ 19970224].
+  - Another minion's card could use up a one-use discount.
+
 ### Bundle D wave D8 — strikes and the combat loop (2 library, 1 crypt), 0.13.82 (2026-12-23)
 
 `docs/brujah-camarilla-design.md` §14. The wave built Stutter-Step, Akram

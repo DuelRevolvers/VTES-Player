@@ -583,10 +583,10 @@ export interface AshRevive {
 }
 
 /** Static modifiers a permanent contributes while in play. */
-/** What a `PlayCostMod` can key on. A card counts under EVERY type its
- *  printed type line carries, so a dual-typed Action Modifier/Reaction is
- *  a reaction for Consign to Oblivion's purposes. "strike" is narrower
- *  than a type line: a combat card whose chosen mode sets a strike. */
+/** What a `PlayCostMod` can key on. A dual-typed card counts as the type it
+ *  is played as, not both [PIB 20150924-2]: `costTypesOf` (compile.ts) and
+ *  `typesAsPlayed` (derived.ts). "strike" is narrower than a type line: a
+ *  combat card whose chosen mode sets a strike. */
 export type PlayCostCardType =
   | "reaction"
   | "combat"
@@ -684,6 +684,13 @@ export interface PlayCostMod {
    *  today — see the design doc §4. */
   pays: "blood" | "pool" | "bloodOrLife" | "bloodOrPool";
   cardTypes?: PlayCostCardType[];
+  /** "NON-COMBAT cards" (Jane Sims): every card but these types. */
+  exceptCardTypes?: PlayCostCardType[];
+  /** "Does not burn blood to pay the cost" (Dragos): the blood cost becomes
+   *  0 after every other modifier, so a surcharge is waived too. The pool
+   *  cost stands, and so does a "burn blood" effect [LSJ 20090107].
+   *  docs/tzimisce-design.md §1, wave E2 */
+  waivesBlood?: true;
   /** Exact printed card name (Villein names *Minion Tap*). */
   cardName?: string;
   /** KRCG abbreviations: the card's chosen mode must require one of
@@ -788,6 +795,9 @@ export interface ConditionalStatic {
    *  ability works in torpor [LSJ 20011022], so ready is a condition only
    *  where the card prints it — Khin Aye does not (tremere-antitribu §6.7). */
   whileReady?: true;
+  /** "While /Ludmijla Rakoczy/ is ready" (Rurik Rakoczy): a vampire of this
+   *  printed name, under any controller. docs/tzimisce-design.md §1, E2 */
+  whileReadyNamed?: string;
   /** Built-in action kinds (bleed, hunt, diablerize, …). */
   actionKinds?: ActionKind[];
   /** "Recruit and employ actions" — an ally or retainer played as an
@@ -890,6 +900,10 @@ export interface ConditionalStatic {
      *  torpor. Osvaldo's wording has no "ready", so his stays the wider
      *  set; a minion in torpor is still controlled. */
     targetControlsReadyClan?: string[];
+    /** "…who controls a YOUNGER ready Tzimisce" (Stravinsky): narrows the
+     *  two clan reads above to vampires of lower derived capacity than the
+     *  bearer (p. 5). docs/tzimisce-design.md §1, E2 */
+    targetClanYounger?: true;
     /** "…during actions directed at a Methuselah who controls a READY
      *  bishop or archbishop" (Sarah Brando) — the same target-seat read,
      *  on the minion's TITLE. docs/brujah-antitribu-design.md §8.3 */
@@ -5423,8 +5437,8 @@ export interface CardPlayFrame {
   /** Printed card type, denormalized beside `isMaster` for the same
    *  reason: a cancel-as-played effect names the type it may cancel
    *  ("cancel a COMBAT card requiring Auspex", "cancel a REACTION card…",
-   *  Hide the Mind). A dual-typed card is both, which matches the printed
-   *  type line. docs/discipline-filtered-design.md §5 */
+   *  Hide the Mind). A dual-typed card is the one it was played as
+   *  [PIB 20150924-2]. docs/discipline-filtered-design.md §5 */
   isCombat: boolean;
   isReaction: boolean;
   /** This play declares a STRIKE (its mode's window is

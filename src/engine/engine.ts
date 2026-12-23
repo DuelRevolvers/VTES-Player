@@ -66,6 +66,7 @@ import {
   playCostFor,
   untargetableBy,
   playCostModApplies,
+  typesAsPlayed,
   predatorOf,
   preyOf,
   prospectiveBleed,
@@ -8604,7 +8605,7 @@ export class VtesEngine implements EngineOps {
       pool: Math.max(0, trimmed.pool - covered.pool),
       blood: Math.max(0, trimmed.blood - covered.blood),
     };
-    this.consumeOncePlayCostMods(handler, args.mode, undefined);
+    this.consumeOncePlayCostMods(handler, args.mode, undefined, bearer.id, seat.id);
     // "…can pay up to half the cost rounded down with their blood"
     // (Contraband superior): blood substitutes for pool, one for one.
     const blood = Math.min(args.blood ?? 0, price.pool) + price.blood;
@@ -8634,7 +8635,7 @@ export class VtesEngine implements EngineOps {
       noOwnAction: true,
       delayedByAction:
         !!this.action() &&
-        (handler.costTypes?.(args.mode, undefined) ?? []).some((t) =>
+        typesAsPlayed(this.state, handler.costTypes?.(args.mode, undefined) ?? [], bearer.id).some((t) =>
           this.action()!.delayReplaceTypes.includes(t),
         ),
     });
@@ -9306,10 +9307,11 @@ export class VtesEngine implements EngineOps {
     minion: MinionState | null,
     target?: MinionId | null,
     payerSeat?: SeatId | null,
+    xBlood = 0,
   ): { blood: number; pool: number } {
     return playCostFor(
       this.state,
-      pricedCardOf(handler, mode, variant),
+      pricedCardOf(handler, mode, variant, xBlood),
       minion,
       this.action(),
       this.combatFrame(),
@@ -9323,17 +9325,28 @@ export class VtesEngine implements EngineOps {
    * reaction card costs +1", Unleashing the Bestial Soul superior).
    * Removal happens HERE, at payment, so option enumeration — which runs
    * many times per decision — stays a pure read.
+   *
+   * Only a modifier that priced THIS play is spent, so the payer and the
+   * seat are read as `activePlayCostMods` reads them: an opponent's card
+   * doesn't use up a discount that is one minion's (Focus the Blood) or one
+   * Methuselah's (Szlachta Assistant).
    */
   private consumeOncePlayCostMods(
     handler: CardHandler,
     mode: DisciplineLevel | null,
     variant: string | undefined,
+    payer: MinionId | null,
+    payerSeat: SeatId,
   ): void {
-    const card = pricedCardOf(handler, mode, variant);
+    const priced = pricedCardOf(handler, mode, variant);
+    const card = { ...priced, types: typesAsPlayed(this.state, priced.types, payer) };
     for (const frame of [this.action(), this.combatFrame()]) {
       if (!frame) continue;
       const i = frame.playCostMods.findIndex(
-        (mod) => mod.once && playCostModApplies(mod, card),
+        (mod) =>
+          mod.once &&
+          (mod.minionId === undefined || mod.minionId === payer) &&
+          playCostModApplies(mod, card),
       );
       if (i >= 0) {
         frame.playCostMods.splice(i, 1);
@@ -9341,15 +9354,10 @@ export class VtesEngine implements EngineOps {
       }
     }
     // Seat-held modifiers spend the same way (Szlachta Assistant).
-    for (const seat of this.state.seats) {
-      const list = seat.playCostMods;
-      if (!list) continue;
-      const i = list.findIndex((mod) => mod.once && playCostModApplies(mod, card));
-      if (i >= 0) {
-        list.splice(i, 1);
-        return;
-      }
-    }
+    const list = getSeat(this.state, payerSeat).playCostMods;
+    if (!list) return;
+    const i = list.findIndex((mod) => mod.once && playCostModApplies(mod, card));
+    if (i >= 0) list.splice(i, 1);
   }
 
   /** A play-cost modifier held by a Methuselah rather than by a frame or
@@ -12180,8 +12188,10 @@ export class VtesEngine implements EngineOps {
           af.card.mode,
           variant,
           findMinion(this.state, af.acting),
+          null,
+          af.actingSeat,
         );
-        this.consumeOncePlayCostMods(handler, af.card.mode, variant);
+        this.consumeOncePlayCostMods(handler, af.card.mode, variant, af.acting, af.actingSeat);
         // "Cost: X blood" on an ACTION card (Bloodlust) — X rides in the
         // option like Kindred Coercion's, but is paid here, on success,
         // rather than as the card is played.
@@ -14235,10 +14245,9 @@ export class VtesEngine implements EngineOps {
 
   /** "No more action modifiers can be played on this action"
    *  (Approximation of Loyalty superior). Outside combat only: a combat
-   *  card is not an action modifier, even on a dual-typed card. A dual
-   *  Action Modifier / Reaction card is a modifier only when the acting
-   *  minion plays it; anyone else plays it as a reaction (p. 12).
-   *  docs/keepers-of-tradition-design.md §3 */
+   *  card is not an action modifier, even on a dual-typed card, and a dual
+   *  Action Modifier / Reaction card is one only when the acting minion
+   *  plays it (`typesAsPlayed`). docs/keepers-of-tradition-design.md §3 */
   private notAfterModifiersClosed(ctx: PlayContext, options: LegalOption[]): LegalOption[] {
     const af = ctx.action;
     if (!af?.modifiersClosed || ctx.combat) return options;
@@ -14247,8 +14256,7 @@ export class VtesEngine implements EngineOps {
       (o) => {
         if (o.kind !== "playCard") return true;
         const types = this.handler(o.name).costTypes?.(o.mode, o.params["variant"]) ?? [];
-        if (!types.includes("actionModifier")) return true;
-        return types.includes("reaction") && o.minion !== af.acting;
+        return !typesAsPlayed(this.state, types, o.minion).includes("actionModifier");
       },
       { code: "barred", detail: "no more action modifiers" },
     );
@@ -16832,8 +16840,11 @@ export class VtesEngine implements EngineOps {
           payer,
           targetMinion,
           seat.id,
+          handler.printedXBlood?.(option.mode, option.params) ?? 0,
         );
-    if (!asAction) this.consumeOncePlayCostMods(handler, option.mode, option.params["variant"]);
+    if (!asAction) {
+      this.consumeOncePlayCostMods(handler, option.mode, option.params["variant"], option.minion, seat.id);
+    }
     // "Cost: X blood" (Kindred Coercion) — X rides in the option. A
     // canceled non-action card still pays its cost (p. 16), so X is paid
     // here with the printed cost, not at resolution.
@@ -16930,11 +16941,13 @@ export class VtesEngine implements EngineOps {
     // "Those cards are not replaced until the end of the action" (Consign
     // to Oblivion superior) — the same deferral as the static handler
     // flag, decided at play time from the action rather than the card.
+    const playedTypes = typesAsPlayed(
+      this.state,
+      handler.costTypes?.(option.mode, option.params["variant"]) ?? [],
+      option.minion,
+    );
     const delayedByAction =
-      !!afForDraw &&
-      (handler.costTypes?.(option.mode, option.params["variant"]) ?? []).some((t) =>
-        afForDraw.delayReplaceTypes.includes(t),
-      );
+      !!afForDraw && playedTypes.some((t) => afForDraw.delayReplaceTypes.includes(t));
     // A card played out of a store is NOT replaced: replacement refills a
     // HAND ("draw a replacement card", p. 8), and this card never left one.
     // "A card this minion played AS AN ACTING MINION" (Learjet): an action
@@ -16993,8 +17006,9 @@ export class VtesEngine implements EngineOps {
         ? { redirectsBleed: true }
         : {}),
       ...(heldReplacement ? { heldReplacement } : {}),
-      isCombat: !!this.handler(card.name).isCombatCard,
-      isReaction: !!this.handler(card.name).isReactionCard,
+      // The type it is played as, not both of a dual card's [PIB 20150924-2].
+      isCombat: playedTypes.includes("combat"),
+      isReaction: playedTypes.includes("reaction"),
       isFrenzy: !!this.handler(card.name).isFrenzy,
       // "Cancel a STRIKE card as it is played" (The Vozhd of Gravesend) —
       // per-MODE, since a dual-mode combat card can have a strike mode and

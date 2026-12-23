@@ -1309,6 +1309,23 @@ export function actionCardTypes(af: ActionFrame, registry: HandlerRegistry): Pla
     : types;
 }
 
+/** Is this the vampire a card names between slashes ("/Ludmijla Rakoczy/")?
+ *  The registry's crypt names add the group, "Ludmijla Rakoczy (G5)", which
+ *  isn't part of the printed name. */
+export function isVampireNamed(m: MinionState, printed: string): boolean {
+  return m.kind === "vampire" && (m.name === printed || m.name.startsWith(`${printed} (`));
+}
+
+/** Is a card of this name in play, under any controller, on the table or
+ *  attached to a minion? (Radu Bistri, Mausoleum) */
+export function cardNamedInPlay(state: GameState, name: string): boolean {
+  return state.seats.some(
+    (s) =>
+      s.permanents.some((p) => p.card.name === name) ||
+      s.minions.some((m) => m.attached.some((p) => p.card.name === name)),
+  );
+}
+
 /** Inherent stealth (e.g. hunt's +1, p. 21) is emitted as a
  *  StealthModified event at announcement, so one fold covers everything.
  *  Stealth may go below 0 (p. 26). */
@@ -1397,7 +1414,11 @@ function conditionHolds(
       if (announced.target === null) return false;
       const seat = state.seats.find((s) => s.id === announced.target);
       const has = seat?.minions.some(
-        (m) => m.clan !== null && clans.includes(m.clan) && (!readyOnly || isReady(m)),
+        (m) =>
+          m.clan !== null &&
+          clans.includes(m.clan) &&
+          (!readyOnly || isReady(m)) &&
+          (!c.controller?.targetClanYounger || capacityOf(m) < capacityOf(bearer)),
       );
       if (!has) return false;
     }
@@ -1422,6 +1443,15 @@ function conditionHolds(
   // "THIS RAVNOS gets +1 bleed" (Treasured Samadji): the equipment names
   // its bearer, and only that type of bearer uses it (p. 41).
   if (c.bearerClan !== undefined && bearer.clan !== c.bearerClan) return false;
+  // "While /Ludmijla Rakoczy/ is ready" (Rurik): under any controller, so
+  // every seat is read, and only the ready region is.
+  const named = c.whileReadyNamed;
+  if (
+    named !== undefined &&
+    !state.seats.some((s) => s.minions.some((m) => isReady(m) && isVampireNamed(m, named)))
+  ) {
+    return false;
+  }
   // "…in combat with a Brujah" — read off the live combat frame, so it
   // is true exactly while the fight lasts and needs no cleanup.
   if (c.inCombatWith) {
@@ -2359,6 +2389,29 @@ export interface PricedCard {
   requiresSuperior?: boolean;
 }
 
+/**
+ * `costTypes` for a Modifier/Reaction card whose mode doesn't say which half
+ * it is (Mob Rule): an action modifier when the acting minion plays it, and
+ * a reaction when anyone else does (p. 12), never both [PIB 20150924-2]. In
+ * a referendum the acting minion is its caller. With no minion, or outside
+ * both, the types stand as they are. docs/tzimisce-design.md §1, wave E2
+ */
+export function typesAsPlayed(
+  state: GameState,
+  types: PlayCostCardType[],
+  minion: MinionId | null,
+): PlayCostCardType[] {
+  if (minion === null || !types.includes("actionModifier") || !types.includes("reaction")) return types;
+  for (let i = state.frames.length - 1; i >= 0; i--) {
+    const f = state.frames[i]!;
+    if (f.kind !== "action" && f.kind !== "referendum") continue;
+    const acting = f.kind === "action" ? f.acting : (f.callingMinion ?? null);
+    const not = acting === minion ? "reaction" : "actionModifier";
+    return types.filter((t) => t !== not);
+  }
+  return types;
+}
+
 /** Collect every play-cost modifier currently in force for `minion`. */
 export function activePlayCostMods(
   state: GameState,
@@ -2449,6 +2502,7 @@ export function playCostModsOf(mod: PlayCostMod | PlayCostMod[] | undefined): Pl
 export function playCostModApplies(mod: PlayCostMod, card: PricedCard): boolean {
   if (mod.cardName !== undefined && mod.cardName !== card.name) return false;
   if (mod.cardTypes && !mod.cardTypes.some((t) => card.types.includes(t))) return false;
+  if (mod.exceptCardTypes?.some((t) => card.types.includes(t))) return false;
   if (mod.redirectsBleed && card.redirectsBleed !== true) return false;
   // "Cards requiring 1 or more Disciplines AT THE SUPERIOR LEVEL" — the
   // superior half is a fact about the mode being played, so a card with a
@@ -2497,13 +2551,16 @@ export function playCostFor(
 ): { blood: number; pool: number } {
   let blood = card.bloodCost;
   let pool = card.poolCost;
+  let waived = false;
+  const played = { ...card, types: typesAsPlayed(state, card.types, minion?.id ?? null) };
   for (const mod of activePlayCostMods(state, minion, af, cf, target, payerSeat)) {
-    if (!playCostModApplies(mod, card)) continue;
+    if (!playCostModApplies(mod, played)) continue;
     // "Vampires who commit diablerie IGNORE THIS EFFECT until a Gehenna
     // event is played" (The Slow Withering) — a per-minion exemption, so
     // it is asked here where the payer is known and not in
     // `playCostModApplies`, which only ever sees the card.
     if (mod.exemptDiablerists && minion?.ignoresGehennaTax === true) continue;
+    if (mod.waivesBlood) waived = true;
     if (mod.pays === "pool") {
       pool += mod.amount;
     } else if (mod.pays === "bloodOrPool") {
@@ -2518,7 +2575,9 @@ export function playCostFor(
       blood += mod.amount;
     }
   }
-  return { blood: Math.max(0, blood), pool: Math.max(0, pool) };
+  // "Does not burn blood to pay the cost" (Dragos): after every other
+  // modifier, so a surcharge is waived too. The pool part stands.
+  return { blood: waived ? 0 : Math.max(0, blood), pool: Math.max(0, pool) };
 }
 
 /**

@@ -275,6 +275,28 @@ describe("Decapitate (100511)", () => {
     expect(must(state, "V1").blood).toBe(2); // 5 - 1 damage - 2 cost
   });
 
+  it("superior is offered on the live price, not the printed 2 blood", () => {
+    /** Was superior offered to V1 with this much blood left, as `who`? */
+    const seenAt = (blood: number, who: string | null): boolean => {
+      const r = torporRound("superior", (s) => {
+        if (who) asVampire(must(s, "V1"), who);
+      });
+      must(r.state, "V1").blood = blood + 1; // M's hand strike takes 1
+      let seen = false;
+      drive(r.engine, () => {
+        seen ||= offered(r.engine, "play:Decapitate:superior");
+        return seen || combatOver(r.state)();
+      });
+      expect(must(r.state, "V1").blood).toBe(blood);
+      return seen;
+    };
+    expect(seenAt(2, null)).toBe(true);
+    expect(seenAt(1, null)).toBe(false);
+    expect(seenAt(1, "Adana de Sforza (G4)")).toBe(true); // combat cards cost her 1 less
+    expect(seenAt(0, "Adana de Sforza (G4)")).toBe(false);
+    expect(seenAt(0, "Dragos (G2)")).toBe(true); // he burns none for combat cards
+  });
+
   it("is not offered with basic Potence, or when the player is going to torpor too", () => {
     for (const r of [
       torporRound("basic"),
