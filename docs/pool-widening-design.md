@@ -1006,6 +1006,52 @@ than the 1,130 in the table above; the difference is 3 Conviction cards
 a slightly different discipline test. Re-derive it rather than trusting
 either number.
 
+### Bundle G wave G3 — stealth and failed blocks (6 library), 2026-12-23
+
+`docs/lasombra-design.md` §8.3. Built Shroud of Night, Shroud of Absence,
+Blanket of Night, Tenebrous Form, Stone Travel, and Vaulderie. Library
+1,087 → 1,093, crypt 443, total 1,530 → 1,536, supported 1,306 → 1,312.
+Parliament of Shadows is at 82%, Sabbat War's Lasombra at 73%, and Kiasyd at
+66%.
+
+- **New:** a combat-ends strike and a promise to cancel the combat for the
+  acting minion (`actorCombatRider`), blood burned by an effect
+  (`bloodCost` on the three `modify…` effects), a lock as the price of failing
+  a block, and a card in play burned to fail one (`burnToFailBlock`).
+- **Behavior changed on built cards:** a minion already attempting to block
+  can resign when Where the Veil Thins or Unthinkable Humiliation is played
+  [LSJ 20031121-2]. Night Terrors' strike now obeys Immortal Grapple and Dog
+  Pack.
+
+### Bundle G wave G2 — vampires who pay, and the Pander opening (6 crypt), 2026-12-23
+
+`docs/lasombra-design.md` §8.2. Opened Pander group 2 and built Mitchell,
+Isanwayen, Pherydima, Francisco Domingo de Polonia, Virginie, and Angelica.
+Crypt 437 → 443, library 1,087, total 1,524 → 1,530, supported 1,300 → 1,306.
+
+- **New:** a rescue price that the rescued vampire raises (`rescuePrice`),
+  blood for bleed, a pool to unlock, a lock for a master phase action, and a
+  set of cards discarded for intercept.
+- **Behavior changed on built cards:** Vast Wealth and Magic of the Smith now
+  count as equip actions.
+- **Found, not fixed:** Larissa Moreira and Haqim's Law: Retribution are
+  offered after the bleed is blocked or resolved (`docs/lasombra-design.md`
+  §7, defects 6 to 8).
+
+### Bundle G wave G1 — the Lasombra and Kiasyd opening (18 crypt), 2026-12-23
+
+`docs/lasombra-design.md` §8.1. Opened Lasombra groups 2, 4 and 5 and Kiasyd
+group 4: 12 vampires that print no ability, and Carolina Vález, Charles
+Delmare, Ermenegildo, Lisette Vizquel, Omme Enberbenight, and Roderick
+Phillips March. Crypt 419 → 437, library 1,087, total 1,506 → 1,524, supported
+1,294 → 1,300. Parliament of Shadows is at 69%, Sabbat War's Lasombra at 66%,
+and Kiasyd at 53%.
+
+- **New:** nothing in the engine. `CLANS` gains Kiasyd, and `DISCIPLINES`
+  gains Mytherceria.
+- **Found, not fixed:** Vast Wealth's equip action isn't marked as an equip
+  action (`docs/lasombra-design.md` §7, defect 5).
+
 ### Bundle E wave E9 — the combat kernel (4 library), 2026-12-23
 
 `docs/tzimisce-design.md` §8.10. Built Primal Instincts, Kraken's Kiss, Reform

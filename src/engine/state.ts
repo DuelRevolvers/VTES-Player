@@ -171,12 +171,16 @@ export const CLANS: string[] = [
   "Brujah antitribu",
   "Gangrel",
   "Hecata",
+  // Bundle G opened its group 4 (wave G1, config/crypt-groups.json).
+  "Kiasyd",
   "Lasombra",
   "Malkavian",
   // Bundle F opened its groups 2–4 (0.13.15, config/crypt-groups.json).
   "Malkavian antitribu",
   "Ministry",
   "Nosferatu",
+  // Bundle G opened its group 2 (wave G2, config/crypt-groups.json).
+  "Pander",
   "Ravnos",
   "Salubri",
   "Toreador",
@@ -206,6 +210,7 @@ export const CLANS: string[] = [
  * opening Tremere antitribu (0.11.88) brought Obtenebration with Elena
  * Mendoza Vasquez and Kij Dansky. Opening Brujah antitribu (0.11.99)
  * brought Quietus with Rodrigo, and Lady Vadislava brought Necromancy.
+ * Opening Kiasyd (wave G1) brought Mytherceria with Dame Hollerton.
  * docs/burn-the-equipment-design.md §3, docs/first-blood-tremere-design.md §4,
  * docs/keepers-of-tradition-design.md §0 item 2
  */
@@ -217,6 +222,7 @@ export const DISCIPLINES: string[] = [
   "dem",
   "dom",
   "for",
+  "myt",
   "nec",
   "obf",
   "obl",
@@ -1317,6 +1323,10 @@ export interface PermanentStatics {
    *  blood" (Saulot's Healing Touch) — an action-cost modifier carried by
    *  a card in play. `notClan` is the exclusion the card names. */
   rescueDiscount?: { amount: number; notClan?: string; bonusBlood?: number };
+  /** "Rescuing <this vampire> from torpor costs +N blood" (Mitchell,
+   *  Isanwayen): on the RESCUED vampire, and part of the action's cost, so
+   *  the two vampires split it. Read by `rescuePrice`. */
+  rescueSurcharge?: number;
   /** Persistent bonus to the bearer's printed combat strength
    *  (Preternatural Strength). */
   strength?: number;
@@ -3630,6 +3640,14 @@ export interface ActionFrame {
      *  the Bat's modifier mode) — the mirror of the blocker's own.
      *  docs/blocker-riders-design.md §2 */
     noEquipment?: boolean;
+    /** "…this vampire can strike: combat ends during the first round of the
+     *  resulting combat if they are blocked" (Shroud of Absence): the
+     *  blocker rider's twin. docs/lasombra-design.md §8.3 */
+    combatEndsStrike?: boolean;
+    /** "…this vampire can choose to cancel the resulting combat if this
+     *  action is blocked" (Stone Travel): the name of the card that said
+     *  so, copied to `CombatFrame.actorMayCancel`. */
+    mayCancelCombat?: string;
   };
   /** "This vampire unlocks and attempts to block" (Sense the Savage Way) —
    *  a reaction records the forced block here; the settle loop converts it
@@ -4887,6 +4905,10 @@ export interface CombatFrame {
   /** "…they can strike: combat ends during the first round" (Night
    *  Terrors) — a strike granted by a rider rather than by a card. */
   grantedCombatEnds: { acting: boolean; opposing: boolean };
+  /** "…can choose to cancel the resulting combat" (Stone Travel): the card
+   *  that said so. Asked of the acting side in the combat's first window.
+   *  OPTIONAL: only a combat that a block began can have one. */
+  actorMayCancel?: string;
   /** SPECIFIED strikes a card has granted, offered in the `chooseStrike`
    *  step and SPENT when taken: "1 additional ranged strike: burn weapon"
    *  (Voracious Vermin), "once each combat, this Ravnos can strike:

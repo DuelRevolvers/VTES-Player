@@ -33,6 +33,9 @@ import {
   blockEligibleSeats,
   blockTollFor,
   rescueActorPays,
+  rescuePrice,
+  combatEndsBarred,
+  owesBlockCost,
   rescueDiscountFor,
   blockWouldSucceed,
   capacityOf,
@@ -5040,9 +5043,10 @@ export class VtesEngine implements EngineOps {
     // them from any other cardEffect action (conditional statics §2).
     // An action that equips or employs a hand card is "of the appropriate
     // type for the chosen card" [TOM 19960130], so its types count too.
+    const actsAsTypes = [...(params.playsCard?.types ?? []), ...(params.cardTypes ?? [])];
     const announcedTypes = [
       ...(this.handler(play.card.name).costTypes?.(play.mode, play.params["variant"]) ?? []),
-      ...(params.playsCard?.types ?? []),
+      ...actsAsTypes,
     ];
     // …and its printed SUB-TYPES, the sibling of the above off the same
     // central query: "an action to recruit or employ a WRAITH OR ZOMBIE"
@@ -5135,9 +5139,13 @@ export class VtesEngine implements EngineOps {
       // "…can use those counters to pay some or all of the cost" — the
       // split the play option carried (docs/cost-sources-design.md §4).
       costFromCards: parsePayFrom(play.params["payFrom"]),
-      ...(params.playsCard ? { grantedCardTypes: [...params.playsCard.types] } : {}),
-      // A card's rescue has no default cost [ANK 20181017].
-      rescueSplit: params.actionKind === "rescue" ? { fromActor: 0, fromVictim: 0 } : null,
+      ...(actsAsTypes.length > 0 ? { grantedCardTypes: actsAsTypes } : {}),
+      // A card's rescue has no default cost [ANK 20181017], and the split is
+      // the default action's (p. 23): what's left is the acting vampire's.
+      rescueSplit:
+        params.actionKind === "rescue" && params.targetMinion
+          ? { fromActor: rescuePrice(getMinion(this.state, params.targetMinion), "card"), fromVictim: 0 }
+          : null,
       step: "announce",
       declinedBlocks: [],
       played: [],
@@ -5546,7 +5554,7 @@ export class VtesEngine implements EngineOps {
   private cancelBlockOptions(ba: BlockAttemptFrame, seat: SeatId): LegalOption[] {
     if (!ba.mayCancel || ba.cancelled || seat !== ba.blockerSeat) return [];
     const m = findMinion(this.state, ba.blocker);
-    if (!m || m.kind !== "vampire") return [];
+    if (!m) return [];
     return [
       {
         id: `cancelblock:${ba.blocker}`,
@@ -6492,6 +6500,8 @@ export class VtesEngine implements EngineOps {
         // Symmetric, and combat-long: "all damage inflicted on vampires
         // during the resulting combat is aggravated" (Dawn Operation).
         if (own.combatAggravated) cf.allDamageAggravated = true;
+        if (own.combatEndsStrike) cf.grantedCombatEnds.acting = true;
+        if (own.mayCancelCombat !== undefined) cf.actorMayCancel = own.mayCancelCombat;
       }
     }
   }
@@ -8890,6 +8900,12 @@ export class VtesEngine implements EngineOps {
     for (let i = 0; i < count; i++) this.drawToReplace(seatId, "extra");
   }
 
+  /** Replace cards that left the hand as one set (Angelica). Not a discard
+   *  phase action, so Port Authority doesn't hold these. */
+  replaceCards(seatId: SeatId, count: number): void {
+    for (let i = 0; i < count; i++) this.drawToReplace(seatId);
+  }
+
   /** "…and draw a new one" / "…then draws back up to his or her hand size"
    *  (Deal with the Devil, Lupine Assault) — refill to the size the seat
    *  currently has, which is `handSizeOf` and so honours every temporary
@@ -10021,10 +10037,14 @@ export class VtesEngine implements EngineOps {
     handStrikesAggravated?: boolean;
     combatAggravated?: boolean;
     noEquipment?: boolean;
+    combatEndsStrike?: boolean;
+    mayCancelCombat?: string;
   }): void {
     const af = this.action();
     if (!af) throw new Error("grantActorCombatRider outside an action");
     const cur = af.actorCombatRider;
+    if (riders.combatEndsStrike) cur.combatEndsStrike = true;
+    if (riders.mayCancelCombat !== undefined) cur.mayCancelCombat = riders.mayCancelCombat;
     cur.prevent += riders.prevent ?? 0;
     cur.strength += riders.strength ?? 0;
     cur.maneuver += riders.maneuver ?? 0;
@@ -10051,7 +10071,8 @@ export class VtesEngine implements EngineOps {
    */
   offerBlockerCancel(): void {
     const ba = this.blockAttempt();
-    if (ba) ba.mayCancel = true;
+    // "If a VAMPIRE is currently attempting to block…": not an ally.
+    if (ba && findMinion(this.state, ba.blocker)?.kind === "vampire") ba.mayCancel = true;
   }
 
   /** "Queue a combat between them" (Hedonism) — a combat between two
@@ -10677,6 +10698,13 @@ export class VtesEngine implements EngineOps {
     const af = this.action();
     if (!af) throw new Error("imposeBlockCost outside an action");
     af.blockCosts.push({ ...cost, source });
+    // "A minion previously attempting to block can resign his attempt and
+    // pay no blood" [LSJ 20031121-2]: the toll is paid as an attempt is
+    // declared, so the one under way isn't charged, and may stop.
+    // docs/lasombra-design.md §8.3
+    const ba = this.blockAttempt();
+    const blocker = ba && findMinion(this.state, ba.blocker);
+    if (ba && blocker && owesBlockCost(cost, blocker)) ba.mayCancel = true;
     this.emit({
       type: "BlockCostImposed",
       actionId: af.actionId,
@@ -14501,22 +14529,24 @@ export class VtesEngine implements EngineOps {
         // at payment, so an actor who could not otherwise afford a split
         // is still offered it.
         const { discount } = rescueDiscountFor(actor, victim);
-        for (let fromActor = 0; fromActor <= 2; fromActor++) {
+        const price = rescuePrice(victim, "default");
+        for (let fromActor = 0; fromActor <= price; fromActor++) {
           // The discount comes off the ACTION's cost "regardless of who
-          // pays" [PIB 20110918], so the two shares add up to `2 - discount`.
-          // A split whose victim share alone exceeds that total overpays;
-          // the payment site takes the discount off the actor's share, so
-          // only splits where that share covers it are offered. The ids keep
-          // their meaning — the actor's share of the printed 2.
-          // docs/tremere-antitribu-design.md §9.3
-          if (fromActor < Math.min(discount, 2)) continue;
+          // pays" [PIB 20110918], so the two shares add up to
+          // `price - discount`. A split whose victim share alone exceeds
+          // that total overpays; the payment site takes the discount off the
+          // actor's share, so only splits where that share covers it are
+          // offered. The ids keep their meaning — the actor's share of the
+          // price before discounts, which is 2 unless the victim's own card
+          // adds to it. docs/tremere-antitribu-design.md §9.3
+          if (fromActor < Math.min(discount, price)) continue;
           const actorPays = rescueActorPays(this.state, actor, victim, fromActor);
           if (actor.blood < actorPays) continue;
-          if (victim.blood < 2 - fromActor) continue;
+          if (victim.blood < price - fromActor) continue;
           options.push({
             id: `rescue:${actor.id}:${victim.id}:${fromActor}`,
             kind: "takeAction",
-            label: `${actor.name}: rescue ${victim.name} (pay ${actorPays}/${2 - fromActor})`,
+            label: `${actor.name}: rescue ${victim.name} (pay ${actorPays}/${price - fromActor})`,
             minion: actor.id,
             action: "rescue",
             targetMinion: victim.id,
@@ -14576,7 +14606,8 @@ export class VtesEngine implements EngineOps {
       if (o.action === "rescue" && o.targetMinion) {
         const victim = findMinion(this.state, o.targetMinion);
         if (victim) {
-          cost = rescueActorPays(this.state, m, victim, o.rescueActorPortion ?? 2);
+          const share = o.rescueActorPortion ?? rescuePrice(victim, "default");
+          cost = rescueActorPays(this.state, m, victim, share);
         }
       }
       return this.tollAffordable(m, "other", cost);
@@ -14858,6 +14889,29 @@ export class VtesEngine implements EngineOps {
     ];
   }
 
+  /**
+   * "…this vampire can choose to cancel the resulting combat if this action
+   * is blocked" (Stone Travel) — a promise kept from a card that has gone,
+   * so it's a frame rider like the two offers above. Asked where Clan
+   * Loyalty is: the first window of the combat that the block began. The
+   * action stays blocked. docs/lasombra-design.md §8.3
+   */
+  private actorCancelOptions(cf: CombatFrame, seat: SeatId, window: WindowId): LegalOption[] {
+    if (cf.actorMayCancel === undefined || window !== "combat.beforeRange" || cf.round !== 1) return [];
+    if (seat !== cf.actingSeat) return [];
+    const m = findMinion(this.state, cf.acting);
+    if (!m) return [];
+    return [
+      {
+        id: `cancelcombat:${cf.actorMayCancel}:${m.id}`,
+        kind: "useAbility",
+        label: `${m.name}: cancel the combat (${cf.actorMayCancel})`,
+        source: "actorMayCancel",
+        params: { act: "cancelCombat" },
+      },
+    ];
+  }
+
   private combatDecision(cf: CombatFrame): DecisionPoint {
     switch (cf.step) {
       case "beforeRange":
@@ -14880,6 +14934,7 @@ export class VtesEngine implements EngineOps {
           passOption(),
           ...this.unlockForBloodOptions(cf, seat),
           ...this.opposingEndOptions(cf, seat, window),
+          ...this.actorCancelOptions(cf, seat, window),
           ...this.handlerOptions(seat, window),
           ...this.abilityOptionsFor(seat, window),
         ]);
@@ -15052,9 +15107,12 @@ export class VtesEngine implements EngineOps {
           if (
             cf.grantedCombatEnds[side] &&
             cf.round === 1 &&
-            // "…cannot strike: combat ends during the first round"
-            // (Hunter's Mark superior) bars the granted strike too.
-            !cf.noCombatEndsFirstRound[side]
+            // "Strikes that are not hand strikes cannot be used this round"
+            // (Immortal Grapple), as for the granted strikes below.
+            !cf.handStrikesOnly &&
+            // "…cannot strike: combat ends" (Dog Pack; Hunter's Mark
+            // superior) bars the granted strike too.
+            !combatEndsBarred(this.state, cf, side)
           ) {
             options.push({
               id: "strike:combatEnds",
@@ -15309,6 +15367,12 @@ export class VtesEngine implements EngineOps {
           if (top.kind !== "combat" || !top.opposingMayEnd) throw new Error("end offer outside combat");
           top.opposingMayEnd.taken = true;
           this.endCombatFromOutside();
+          return;
+        }
+        // "…can choose to cancel the resulting combat" (Stone Travel).
+        if (option.source === "actorMayCancel") {
+          if (top.kind !== "combat") throw new Error("cancel offer outside combat");
+          this.cancelCombat("actionBlocked");
           return;
         }
         // A counter on a Methuselah, not a card in play (§13.2): applied
@@ -16721,8 +16785,9 @@ export class VtesEngine implements EngineOps {
         inherentStealth = 1;
       }
       if (kind === "rescue") {
-        const fromActor = opts.rescueActorPortion ?? 2;
-        rescueSplit = { fromActor, fromVictim: 2 - fromActor };
+        const price = rescuePrice(getMinion(this.state, targetMinion), "default");
+        const fromActor = opts.rescueActorPortion ?? price;
+        rescueSplit = { fromActor, fromVictim: price - fromActor };
       }
     }
     this.emit({

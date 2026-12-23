@@ -1,5 +1,5 @@
 {
- "fetchedAt": "2026-12-23T21:31:10.009Z",
+ "fetchedAt": "2026-12-23T22:51:07.021Z",
  "pool": [
   "Fifth Edition",
   "Fifth Edition (Anarch)",
@@ -1862,6 +1862,32 @@
     "image": "https://static.krcg.org/card/bladeofbellona.jpg",
     "sets": [
      "Lost Kindred"
+    ]
+   },
+   "supported": true
+  },
+  "100177": {
+   "card": {
+    "kind": "library",
+    "id": 100177,
+    "name": "Blanket of Night",
+    "types": [
+     "Action Modifier"
+    ],
+    "clans": [],
+    "disciplines": [
+     "obt"
+    ],
+    "poolCost": null,
+    "bloodCost": 1,
+    "cardText": "[obt] +1 stealth.\n[OBT] Only usable by a ready vampire other than the acting minion if a minion attempts to block. Lock this modifying vampire to have that attempt fail; the blocking minion cannot attempt to block this action again.",
+    "burnOption": false,
+    "image": "https://static.krcg.org/card/blanketofnight.jpg",
+    "sets": [
+     "Sabbat War",
+     "Heirs to the Blood",
+     "Sabbat Preconstructed",
+     "Print on Demand"
     ]
    },
    "supported": true
@@ -17588,6 +17614,61 @@
    },
    "supported": true
   },
+  "101774": {
+   "card": {
+    "kind": "library",
+    "id": 101774,
+    "name": "Shroud of Absence",
+    "types": [
+     "Action Modifier"
+    ],
+    "clans": [],
+    "disciplines": [
+     "dom",
+     "obt"
+    ],
+    "poolCost": null,
+    "bloodCost": null,
+    "cardText": "[dom][obt] +1 stealth.\n[DOM][OBT] As above, and this vampire can strike: combat ends during the first round of the resulting combat if they are blocked.",
+    "burnOption": false,
+    "image": "https://static.krcg.org/card/shroudofabsence.jpg",
+    "sets": [
+     "Bloodlines",
+     "Heirs to the Blood",
+     "Anthology",
+     "Sabbat Preconstructed",
+     "Print on Demand"
+    ]
+   },
+   "supported": true
+  },
+  "101775": {
+   "card": {
+    "kind": "library",
+    "id": 101775,
+    "name": "Shroud of Night",
+    "types": [
+     "Action Modifier"
+    ],
+    "clans": [],
+    "disciplines": [
+     "obt"
+    ],
+    "poolCost": null,
+    "bloodCost": null,
+    "cardText": "[obt] +1 stealth, not usable during a bleed action.\n[OBT] +1 stealth.",
+    "burnOption": false,
+    "image": "https://static.krcg.org/card/shroudofnight.jpg",
+    "sets": [
+     "Sabbat",
+     "Sabbat War",
+     "Third Edition",
+     "Sabbat Preconstructed",
+     "Print on Demand"
+    ]
+   },
+   "supported": true
+  },
   "101778": {
    "card": {
     "kind": "library",
@@ -18636,6 +18717,33 @@
    },
    "supported": true
   },
+  "101875": {
+   "card": {
+    "kind": "library",
+    "id": 101875,
+    "name": "Stone Travel",
+    "types": [
+     "Action Modifier"
+    ],
+    "clans": [],
+    "disciplines": [
+     "myt",
+     "obt"
+    ],
+    "poolCost": null,
+    "bloodCost": null,
+    "cardText": "[obt] Burn 1 blood to get +1 stealth.\n[myt] +1 stealth.\n[MYT] As [myt] above, and this vampire can choose to cancel the resulting combat if this action is blocked.",
+    "burnOption": false,
+    "image": "https://static.krcg.org/card/stonetravel.jpg",
+    "sets": [
+     "Bloodlines",
+     "Legacies of Blood",
+     "Heirs to the Blood",
+     "Print on Demand"
+    ]
+   },
+   "supported": true
+  },
   "101877": {
    "card": {
     "kind": "library",
@@ -19401,6 +19509,31 @@
      "Vampire: The Eternal Struggle",
      "Camarilla Edition",
      "Keepers of Tradition"
+    ]
+   },
+   "supported": true
+  },
+  "101957": {
+   "card": {
+    "kind": "library",
+    "id": 101957,
+    "name": "Tenebrous Form",
+    "types": [
+     "Action Modifier"
+    ],
+    "clans": [],
+    "disciplines": [
+     "obt"
+    ],
+    "poolCost": null,
+    "bloodCost": 1,
+    "cardText": "[obt] +1 stealth.\n[OBT] As above, and minions without Obtenebration [obt] must burn 1 blood to attempt to block (allies cannot burn blood).",
+    "burnOption": false,
+    "image": "https://static.krcg.org/card/tenebrousform.jpg",
+    "sets": [
+     "Black Hand",
+     "Sabbat Preconstructed",
+     "Print on Demand"
     ]
    },
    "supported": true
@@ -20989,6 +21122,28 @@
     "image": "https://static.krcg.org/card/vastwealth.jpg",
     "sets": [
      "New Blood III"
+    ]
+   },
+   "supported": true
+  },
+  "102094": {
+   "card": {
+    "kind": "library",
+    "id": 102094,
+    "name": "Vaulderie",
+    "types": [
+     "Action"
+    ],
+    "clans": [],
+    "disciplines": [],
+    "poolCost": null,
+    "bloodCost": null,
+    "cardText": "Requires a ready archbishop, priscus, cardinal or regent. +1 stealth action.\nPut this card on the acting vampire. You may burn this card when a Sabbat vampire attempts to block the vampire with this card. That blocking attempt fails; that minion cannot attempt to block this action again. Continue with the action as normal.",
+    "burnOption": false,
+    "image": "https://static.krcg.org/card/vaulderie.jpg",
+    "sets": [
+     "Sabbat",
+     "Sabbat War"
     ]
    },
    "supported": true
@@ -25541,6 +25696,28 @@
    },
    "supported": true
   },
+  "200003": {
+   "card": {
+    "kind": "crypt",
+    "id": 200003,
+    "name": "Aaron Duggan, Cameron's Toady (G2)",
+    "clan": "Lasombra",
+    "capacity": 2,
+    "group": 2,
+    "disciplines": {
+     "Obt": "basic"
+    },
+    "cardText": "Sabbat.",
+    "advanced": false,
+    "image": "https://static.krcg.org/card/aaronduggancameronstoadyg2.jpg",
+    "sets": [
+     "Sabbat",
+     "Sabbat War",
+     "Print on Demand"
+    ]
+   },
+   "supported": false
+  },
   "200011": {
    "card": {
     "kind": "crypt",
@@ -25778,6 +25955,57 @@
     ]
    },
    "supported": false
+  },
+  "200085": {
+   "card": {
+    "kind": "crypt",
+    "id": 200085,
+    "name": "Andrew Emory (G4)",
+    "clan": "Lasombra",
+    "capacity": 5,
+    "group": 4,
+    "disciplines": {
+     "Aus": "basic",
+     "Dom": "basic",
+     "Pot": "basic",
+     "Obt": "superior"
+    },
+    "cardText": "Sabbat bishop.",
+    "advanced": false,
+    "image": "https://static.krcg.org/card/andrewemoryg4.jpg",
+    "sets": [
+     "Third Edition",
+     "Heirs to the Blood",
+     "Print on Demand"
+    ]
+   },
+   "supported": false
+  },
+  "200092": {
+   "card": {
+    "kind": "crypt",
+    "id": 200092,
+    "name": "Angelica, The Canonicus (G2)",
+    "clan": "Lasombra",
+    "capacity": 10,
+    "group": 2,
+    "disciplines": {
+     "Cel": "basic",
+     "Obf": "basic",
+     "Dom": "superior",
+     "Obt": "superior",
+     "Pot": "superior"
+    },
+    "cardText": "Sabbat cardinal: During an action, Angelica can discard X master cards to get +X intercept.",
+    "advanced": false,
+    "image": "https://static.krcg.org/card/angelicathecanonicusg2.jpg",
+    "sets": [
+     "Sabbat",
+     "Sabbat War",
+     "Print on Demand"
+    ]
+   },
+   "supported": true
   },
   "200109": {
    "card": {
@@ -26188,6 +26416,31 @@
    },
    "supported": true
   },
+  "200203": {
+   "card": {
+    "kind": "crypt",
+    "id": 200203,
+    "name": "Black Wallace (G4)",
+    "clan": "Lasombra",
+    "capacity": 6,
+    "group": 4,
+    "disciplines": {
+     "Obt": "basic",
+     "Tha": "basic",
+     "Dom": "superior",
+     "Pot": "superior"
+    },
+    "cardText": "Sabbat.",
+    "advanced": false,
+    "image": "https://static.krcg.org/card/blackwallaceg4.jpg",
+    "sets": [
+     "Kindred Most Wanted",
+     "Heirs to the Blood",
+     "Print on Demand"
+    ]
+   },
+   "supported": false
+  },
   "200208": {
    "card": {
     "kind": "crypt",
@@ -26371,6 +26624,55 @@
     ]
    },
    "supported": false
+  },
+  "200239": {
+   "card": {
+    "kind": "crypt",
+    "id": 200239,
+    "name": "Cameron (G2)",
+    "clan": "Lasombra",
+    "capacity": 3,
+    "group": 2,
+    "disciplines": {
+     "Dom": "basic",
+     "Pot": "basic"
+    },
+    "cardText": "Sabbat.",
+    "advanced": false,
+    "image": "https://static.krcg.org/card/camerong2.jpg",
+    "sets": [
+     "Sabbat",
+     "Sabbat War",
+     "Print on Demand"
+    ]
+   },
+   "supported": false
+  },
+  "200249": {
+   "card": {
+    "kind": "crypt",
+    "id": 200249,
+    "name": "Carolina Vález (G5)",
+    "clan": "Lasombra",
+    "capacity": 9,
+    "group": 5,
+    "disciplines": {
+     "Aus": "basic",
+     "Dom": "superior",
+     "Obt": "superior",
+     "Pot": "superior",
+     "Pre": "superior"
+    },
+    "cardText": "Sabbat Archbishop of Montreal: Carolina is immune to damage from allies and retainers.",
+    "advanced": false,
+    "image": "https://static.krcg.org/card/carolinavalezg5.jpg",
+    "sets": [
+     "Danse Macabre",
+     "Sabbat Preconstructed",
+     "Print on Demand"
+    ]
+   },
+   "supported": true
   },
   "200254": {
    "card": {
@@ -26579,6 +26881,29 @@
     "image": "https://static.krcg.org/card/crowg5.jpg",
     "sets": [
      "Fifth Edition (Anarch)"
+    ]
+   },
+   "supported": false
+  },
+  "200311": {
+   "card": {
+    "kind": "crypt",
+    "id": 200311,
+    "name": "Dame Hollerton (G4)",
+    "clan": "Kiasyd",
+    "capacity": 5,
+    "group": 4,
+    "disciplines": {
+     "Myt": "basic",
+     "Dom": "superior",
+     "Obt": "superior"
+    },
+    "cardText": "Sabbat.",
+    "advanced": false,
+    "image": "https://static.krcg.org/card/damehollertong4.jpg",
+    "sets": [
+     "Legacies of Blood",
+     "Heirs to the Blood"
     ]
    },
    "supported": false
@@ -26891,6 +27216,30 @@
    },
    "supported": true
   },
+  "200435": {
+   "card": {
+    "kind": "crypt",
+    "id": 200435,
+    "name": "Ermenegildo, The Rake (G4)",
+    "clan": "Lasombra",
+    "capacity": 5,
+    "group": 4,
+    "disciplines": {
+     "Pot": "basic",
+     "Dom": "superior",
+     "Obt": "superior"
+    },
+    "cardText": "Sabbat: Black Hand.",
+    "advanced": false,
+    "image": "https://static.krcg.org/card/ermenegildotherakeg4.jpg",
+    "sets": [
+     "Third Edition",
+     "Heirs to the Blood",
+     "Print on Demand"
+    ]
+   },
+   "supported": true
+  },
   "200437": {
    "card": {
     "kind": "crypt",
@@ -27070,6 +27419,31 @@
     ]
    },
    "supported": false
+  },
+  "200476": {
+   "card": {
+    "kind": "crypt",
+    "id": 200476,
+    "name": "Francisco Domingo de Polonia (G2)",
+    "clan": "Lasombra",
+    "capacity": 9,
+    "group": 2,
+    "disciplines": {
+     "Pro": "basic",
+     "Dom": "superior",
+     "Obt": "superior",
+     "Pot": "superior",
+     "Pre": "superior"
+    },
+    "cardText": "Sabbat Archbishop of New York: Once each turn, Francisco can burn 1 blood to get +1 bleed for the current action.",
+    "advanced": false,
+    "image": "https://static.krcg.org/card/franciscodomingodepoloniag2.jpg",
+    "sets": [
+     "Sabbat War",
+     "Print on Demand"
+    ]
+   },
+   "supported": true
   },
   "200481": {
    "card": {
@@ -27257,6 +27631,30 @@
      "Keepers of Tradition Reprint",
      "Keepers of Tradition",
      "First Blood"
+    ]
+   },
+   "supported": false
+  },
+  "200544": {
+   "card": {
+    "kind": "crypt",
+    "id": 200544,
+    "name": "Guido Lucciano (G2)",
+    "clan": "Lasombra",
+    "capacity": 5,
+    "group": 2,
+    "disciplines": {
+     "Dom": "basic",
+     "Obf": "basic",
+     "Obt": "superior"
+    },
+    "cardText": "Sabbat.",
+    "advanced": false,
+    "image": "https://static.krcg.org/card/guidoluccianog2.jpg",
+    "sets": [
+     "Sabbat",
+     "Sabbat War",
+     "Print on Demand"
     ]
    },
    "supported": false
@@ -27670,6 +28068,30 @@
    },
    "supported": true
   },
+  "200622": {
+   "card": {
+    "kind": "crypt",
+    "id": 200622,
+    "name": "Ignacio, The Black Priest (G2)",
+    "clan": "Lasombra",
+    "capacity": 4,
+    "group": 2,
+    "disciplines": {
+     "Dom": "basic",
+     "Obt": "basic",
+     "Pot": "basic"
+    },
+    "cardText": "Sabbat.",
+    "advanced": false,
+    "image": "https://static.krcg.org/card/ignaciotheblackpriestg2.jpg",
+    "sets": [
+     "Sabbat",
+     "Sabbat War",
+     "Print on Demand"
+    ]
+   },
+   "supported": false
+  },
   "200627": {
    "card": {
     "kind": "crypt",
@@ -27715,6 +28137,29 @@
      "Sabbat",
      "Black Hand",
      "Print on Demand"
+    ]
+   },
+   "supported": true
+  },
+  "200644": {
+   "card": {
+    "kind": "crypt",
+    "id": 200644,
+    "name": "Isanwayen (G4)",
+    "clan": "Kiasyd",
+    "capacity": 6,
+    "group": 4,
+    "disciplines": {
+     "Dom": "superior",
+     "Myt": "superior",
+     "Obt": "superior"
+    },
+    "cardText": "Sabbat: If Isanwayen is ready during your master phase, you can lock him to get +1 master phase action. Rescuing him from torpor costs 1 additional blood.",
+    "advanced": false,
+    "image": "https://static.krcg.org/card/isanwayeng4.jpg",
+    "sets": [
+     "Heirs to the Blood Reprint",
+     "Heirs to the Blood"
     ]
    },
    "supported": true
@@ -28401,6 +28846,30 @@
    },
    "supported": false
   },
+  "200842": {
+   "card": {
+    "kind": "crypt",
+    "id": 200842,
+    "name": "Lisette Vizquel (G2)",
+    "clan": "Lasombra",
+    "capacity": 6,
+    "group": 2,
+    "disciplines": {
+     "Pro": "basic",
+     "Dom": "superior",
+     "Pot": "superior"
+    },
+    "cardText": "Sabbat bishop: Lisette gets +1 intercept during diablerie actions.",
+    "advanced": false,
+    "image": "https://static.krcg.org/card/lisettevizquelg2.jpg",
+    "sets": [
+     "Sabbat",
+     "Sabbat War",
+     "Print on Demand"
+    ]
+   },
+   "supported": true
+  },
   "200848": {
    "card": {
     "kind": "crypt",
@@ -28472,6 +28941,31 @@
    },
    "supported": false
   },
+  "200857": {
+   "card": {
+    "kind": "crypt",
+    "id": 200857,
+    "name": "Lord Vauxhall (G4)",
+    "clan": "Lasombra",
+    "capacity": 7,
+    "group": 4,
+    "disciplines": {
+     "Dom": "superior",
+     "Obt": "superior",
+     "Pot": "superior",
+     "Tha": "superior"
+    },
+    "cardText": "Sabbat.",
+    "advanced": false,
+    "image": "https://static.krcg.org/card/lordvauxhallg4.jpg",
+    "sets": [
+     "Third Edition",
+     "Heirs to the Blood",
+     "Print on Demand"
+    ]
+   },
+   "supported": false
+  },
   "200862": {
    "card": {
     "kind": "crypt",
@@ -28519,6 +29013,28 @@
     ]
    },
    "supported": true
+  },
+  "200878": {
+   "card": {
+    "kind": "crypt",
+    "id": 200878,
+    "name": "Lucy Markowitz (G4)",
+    "clan": "Lasombra",
+    "capacity": 3,
+    "group": 4,
+    "disciplines": {
+     "Dom": "basic",
+     "Obt": "basic"
+    },
+    "cardText": "Sabbat.",
+    "advanced": false,
+    "image": "https://static.krcg.org/card/lucymarkowitzg4.jpg",
+    "sets": [
+     "Third Edition",
+     "Print on Demand"
+    ]
+   },
+   "supported": false
   },
   "200879": {
    "card": {
@@ -28641,6 +29157,32 @@
    },
    "supported": false
   },
+  "200970": {
+   "card": {
+    "kind": "crypt",
+    "id": 200970,
+    "name": "Melinda Galbraith (G4)",
+    "clan": "Lasombra",
+    "capacity": 10,
+    "group": 4,
+    "disciplines": {
+     "Obt": "basic",
+     "Aus": "superior",
+     "Cel": "superior",
+     "Dom": "superior",
+     "Pot": "superior",
+     "Pre": "superior"
+    },
+    "cardText": "Sabbat cardinal.",
+    "advanced": false,
+    "image": "https://static.krcg.org/card/melindagalbraithg4.jpg",
+    "sets": [
+     "Third Edition",
+     "Print on Demand"
+    ]
+   },
+   "supported": false
+  },
   "200975": {
    "card": {
     "kind": "crypt",
@@ -28684,6 +29226,29 @@
     "cardText": "Sabbat priscus: Cards requiring Vicissitude [vic] cost Meshenka -1 blood.",
     "advanced": false,
     "image": "https://static.krcg.org/card/meshenkag2.jpg",
+    "sets": [
+     "Sabbat",
+     "Sabbat War",
+     "Print on Demand"
+    ]
+   },
+   "supported": true
+  },
+  "201000": {
+   "card": {
+    "kind": "crypt",
+    "id": 201000,
+    "name": "Mitchell, The Headhunter (G2)",
+    "clan": "Pander",
+    "capacity": 2,
+    "group": 2,
+    "disciplines": {
+     "Obt": "basic",
+     "Pot": "basic"
+    },
+    "cardText": "Sabbat: Rescuing Mitchell from torpor costs +1 blood.",
+    "advanced": false,
+    "image": "https://static.krcg.org/card/mitchelltheheadhunterg2.jpg",
     "sets": [
      "Sabbat",
      "Sabbat War",
@@ -28877,6 +29442,30 @@
    },
    "supported": false
   },
+  "201081": {
+   "card": {
+    "kind": "crypt",
+    "id": 201081,
+    "name": "Omme Enberbenight (G4)",
+    "clan": "Kiasyd",
+    "capacity": 7,
+    "group": 4,
+    "disciplines": {
+     "Cel": "basic",
+     "Dom": "basic",
+     "Myt": "superior",
+     "Obt": "superior"
+    },
+    "cardText": "Sabbat priscus: Cards that require Mytherceria [myt] cost Omme 1 less blood.",
+    "advanced": false,
+    "image": "https://static.krcg.org/card/ommeenberbenightg4.jpg",
+    "sets": [
+     "Legacies of Blood",
+     "Heirs to the Blood"
+    ]
+   },
+   "supported": true
+  },
   "201085": {
    "card": {
     "kind": "crypt",
@@ -28995,6 +29584,31 @@
    },
    "supported": true
   },
+  "201120": {
+   "card": {
+    "kind": "crypt",
+    "id": 201120,
+    "name": "Pherydima (G4)",
+    "clan": "Kiasyd",
+    "capacity": 8,
+    "group": 4,
+    "disciplines": {
+     "Obt": "basic",
+     "Pot": "basic",
+     "Dom": "superior",
+     "Myt": "superior",
+     "Nec": "superior"
+    },
+    "cardText": "Sabbat bishop: During your discard phase, you may burn a pool to unlock Pherydima.",
+    "advanced": false,
+    "image": "https://static.krcg.org/card/pherydimag4.jpg",
+    "sets": [
+     "Legacies of Blood",
+     "Heirs to the Blood"
+    ]
+   },
+   "supported": true
+  },
   "201135": {
    "card": {
     "kind": "crypt",
@@ -29094,6 +29708,30 @@
     ]
    },
    "supported": true
+  },
+  "201157": {
+   "card": {
+    "kind": "crypt",
+    "id": 201157,
+    "name": "Ramiro (G2)",
+    "clan": "Lasombra",
+    "capacity": 4,
+    "group": 2,
+    "disciplines": {
+     "Dom": "basic",
+     "Obt": "basic",
+     "Vic": "basic"
+    },
+    "cardText": "Sabbat.",
+    "advanced": false,
+    "image": "https://static.krcg.org/card/ramirog2.jpg",
+    "sets": [
+     "Sabbat",
+     "Sabbat War",
+     "Print on Demand"
+    ]
+   },
+   "supported": false
   },
   "201169": {
    "card": {
@@ -29230,6 +29868,31 @@
     ]
    },
    "supported": false
+  },
+  "201195": {
+   "card": {
+    "kind": "crypt",
+    "id": 201195,
+    "name": "Roderick Phillips March (G4)",
+    "clan": "Kiasyd",
+    "capacity": 7,
+    "group": 4,
+    "disciplines": {
+     "Cel": "basic",
+     "Obt": "basic",
+     "Tha": "basic",
+     "Dom": "superior",
+     "Myt": "superior"
+    },
+    "cardText": "Sabbat: While Roderick is ready, your minions get an additional +1 stealth on equip actions.",
+    "advanced": false,
+    "image": "https://static.krcg.org/card/roderickphillipsmarchg4.jpg",
+    "sets": [
+     "Legacies of Blood",
+     "Heirs to the Blood"
+    ]
+   },
+   "supported": true
   },
   "201196": {
    "card": {
@@ -30106,6 +30769,30 @@
    },
    "supported": true
   },
+  "201452": {
+   "card": {
+    "kind": "crypt",
+    "id": 201452,
+    "name": "Virginie, Prodigy (G4)",
+    "clan": "Lasombra",
+    "capacity": 6,
+    "group": 4,
+    "disciplines": {
+     "Obt": "basic",
+     "Dom": "superior",
+     "Pot": "superior"
+    },
+    "cardText": "Sabbat bishop: During an action, Virginie can burn 1 blood to get +1 bleed.",
+    "advanced": false,
+    "image": "https://static.krcg.org/card/virginieprodigyg4.jpg",
+    "sets": [
+     "Third Edition",
+     "Heirs to the Blood",
+     "Print on Demand"
+    ]
+   },
+   "supported": true
+  },
   "201458": {
    "card": {
     "kind": "crypt",
@@ -30271,6 +30958,30 @@
    },
    "supported": false
   },
+  "201513": {
+   "card": {
+    "kind": "crypt",
+    "id": 201513,
+    "name": "Charles Delmare (G5)",
+    "clan": "Lasombra",
+    "capacity": 8,
+    "group": 5,
+    "disciplines": {
+     "Cel": "basic",
+     "Dom": "superior",
+     "Obt": "superior",
+     "Pot": "superior"
+    },
+    "cardText": "Sabbat cardinal: Charles gets 1 optional press each combat.",
+    "advanced": false,
+    "image": "https://static.krcg.org/card/charlesdelmareg5.jpg",
+    "sets": [
+     "Sabbat Preconstructed",
+     "Print on Demand"
+    ]
+   },
+   "supported": true
+  },
   "201514": {
    "card": {
     "kind": "crypt",
@@ -30339,6 +31050,31 @@
     ]
    },
    "supported": true
+  },
+  "201518": {
+   "card": {
+    "kind": "crypt",
+    "id": 201518,
+    "name": "Percival (G5)",
+    "clan": "Lasombra",
+    "capacity": 8,
+    "group": 5,
+    "disciplines": {
+     "Aus": "basic",
+     "Dom": "basic",
+     "For": "superior",
+     "Obt": "superior",
+     "Pot": "superior"
+    },
+    "cardText": "Sabbat Archbishop of Guadalajara.",
+    "advanced": false,
+    "image": "https://static.krcg.org/card/percivalg5.jpg",
+    "sets": [
+     "Sabbat Preconstructed",
+     "Print on Demand"
+    ]
+   },
+   "supported": false
   },
   "201519": {
    "card": {

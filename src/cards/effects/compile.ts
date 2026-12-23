@@ -69,6 +69,9 @@ import {
   canActFromTorpor,
   heldHostage,
   rescueActorPays,
+  rescuePrice,
+  barsCombatEnds,
+  blockWouldSucceed,
   torporActionTax,
   canReact,
   canRepeatAction,
@@ -3757,6 +3760,9 @@ function compileActionCard(spec: CardSpec): CardHandler {
           if (
             attach?.kind === "attachSelf" &&
             attach.target === undefined &&
+            // A card that prints no "only one" (Vaulderie), as for a chosen
+            // target below.
+            !attach.stacks &&
             m.attached.some((p) => p.tags.includes(spec.name))
           ) {
             refuse(ctx, "limit", "one per minion");
@@ -3962,7 +3968,9 @@ function compileActionCard(spec: CardSpec): CardHandler {
               push(
                 mode,
                 { target: t },
-                victim ? { blood: rescueActorPays(ctx.state, m, victim, 0), pool: 0 } : undefined,
+                victim
+                  ? { blood: rescueActorPays(ctx.state, m, victim, rescuePrice(victim, "card")), pool: 0 }
+                  : undefined,
               );
             }
           } else {
@@ -4112,6 +4120,13 @@ function compileActionCard(spec: CardSpec): CardHandler {
             }
           }
         }
+        if (e.kind === "searchEquip" && !e.toHand && e.cardTypes.length === 1) {
+          // Magic of the Smith's find isn't named until it's searched for,
+          // but its type is printed, and the action is "of the appropriate
+          // type for the chosen card" [TOM 19960130]. A search for more
+          // than one type, or to the hand, doesn't say which it is.
+          params.cardTypes = [...e.cardTypes];
+        }
         if (e.kind === "actionStealBlood") {
           const target = play.params["target"];
           if (!target) throw new Error(`${spec.name}: no steal target`);
@@ -4240,16 +4255,7 @@ function compileActionCard(spec: CardSpec): CardHandler {
           });
         }
         if (e.kind === "actorCombatRider") {
-          const riders: Parameters<EngineOps["grantActorCombatRider"]>[0] = {};
-          if (e.prevent) riders.prevent = e.prevent;
-          if (e.strength) riders.strength = e.strength;
-          if (e.maneuver) riders.maneuver = e.maneuver;
-          if (e.maneuverFirstRound) riders.maneuverFirstRound = e.maneuverFirstRound;
-          if (e.maneuverOrPress) riders.maneuverOrPress = e.maneuverOrPress;
-          if (e.press) riders.press = e.press;
-          if (e.handStrikesAggravated) riders.handStrikesAggravated = true;
-          if (e.combatAggravated) riders.combatAggravated = true;
-          ops.grantActorCombatRider(riders);
+          ops.grantActorCombatRider(actorRidersOf(e, spec.name));
         }
       }
     },
@@ -7371,6 +7377,38 @@ function compileCombatCard(spec: CardSpec): CardHandler {
 // Action modifiers and reactions
 // ---------------------------------------------------------------------------
 
+/** An `actorCombatRider` effect as the engine takes it, for both the cards
+ *  that print one: an action (Invigorate) and an action modifier. */
+function actorRidersOf(
+  e: Extract<EffectPrimitive, { kind: "actorCombatRider" }>,
+  cardName: string,
+): Parameters<EngineOps["grantActorCombatRider"]>[0] {
+  const { kind: _kind, mayCancelCombat, ...riders } = e;
+  return mayCancelCombat ? { ...riders, mayCancelCombat: cardName } : riders;
+}
+
+/** "…burns 1 blood to get +1 stealth" (Stone Travel, Aura Absorption,
+ *  Folderol): the blood this mode's `modify…` effects burn as they resolve.
+ *  An effect, so no reducer touches it, and the card can't be played without
+ *  it, on top of the card's own cost [ANK 20210226]. */
+function effectBloodOf(mode: CardMode): number {
+  let n = 0;
+  for (const e of mode.effects) {
+    if (e.kind === "modifyStealth" || e.kind === "modifyIntercept" || e.kind === "modifyBleed") n += e.bloodCost ?? 0;
+  }
+  return n;
+}
+
+/** Burn that blood for `play`. False if the minion no longer can, and then
+ *  the effect it bought doesn't happen. */
+function burnForEffect(ops: EngineOps, play: { minion: MinionId | null }, blood: number | undefined): boolean {
+  if (!blood) return true;
+  const m = play.minion ? findMinion(ops.state, play.minion) : null;
+  if (!m || m.blood < blood) return false;
+  ops.emit({ type: "BloodBurned", minion: m.id, amount: blood });
+  return true;
+}
+
 /** The question that shows a look at another Methuselah's library to the one
  *  seat that looks (Scrying of Secrets). */
 const LIBRARY_LOOK = "libraryLook";
@@ -7589,6 +7627,7 @@ function effectsRefusal(
         // blood the mode charges has to be there (p. 9).
         const ba = ctx.blockAttempt;
         if (!ba) return { code: "window", detail: "no block attempt" };
+        if (e.lockSelf && minion.locked) return { code: "actor", detail: "an unlocked vampire" };
         if (e.bloodCost !== undefined && minion.blood < e.bloodCost) {
           return { code: "cost", detail: `${e.bloodCost} blood` };
         }
@@ -8302,7 +8341,7 @@ function compileModifierOrReaction(spec: CardSpec): CardHandler {
               continue;
             }
           }
-          const modeCost = costOf(spec, ctx, m, mode).blood;
+          const modeCost = costOf(spec, ctx, m, mode).blood + effectBloodOf(mode);
           if (m.blood < modeCost) {
             refuse(ctx, "cost", `${modeCost} blood`);
             continue;
@@ -8936,6 +8975,7 @@ function compileModifierOrReaction(spec: CardSpec): CardHandler {
             break;
           }
           case "modifyBleed":
+            if (!burnForEffect(ops, play, e.bloodCost)) break;
             ops.emit({
               type: "BleedAmountModified",
               actionId: af.actionId,
@@ -8979,6 +9019,7 @@ function compileModifierOrReaction(spec: CardSpec): CardHandler {
             ops.suppressEdgeGainThisAction();
             break;
           case "modifyStealth":
+            if (!burnForEffect(ops, play, e.bloodCost)) break;
             ops.emit({
               type: "StealthModified",
               actionId: af.actionId,
@@ -9003,6 +9044,7 @@ function compileModifierOrReaction(spec: CardSpec): CardHandler {
           }
           case "modifyIntercept": {
             if (!play.minion) throw new Error(`${spec.name}: no playing minion`);
+            if (!burnForEffect(ops, play, e.bloodCost)) break;
             ops.emit({
               type: "InterceptModified",
               actionId: af.actionId,
@@ -9231,6 +9273,13 @@ function compileModifierOrReaction(spec: CardSpec): CardHandler {
             if (play.minion) ops.grantInterceptPenaltyBurn(play.minion, spec.name);
             break;
           case "failBlockAttempt": {
+            // "Lock this modifying vampire to have that attempt fail"
+            // (Blanket of Night): with no lock to pay, it doesn't fail.
+            if (e.lockSelf) {
+              const payer = play.minion ? findMinion(ops.state, play.minion) : null;
+              if (!payer || payer.locked) break;
+              ops.emit({ type: "MinionLocked", minion: payer.id });
+            }
             // "Burn 1 blood to have that attempt fail" (Stygian Shroud).
             if (e.bloodCost !== undefined && play.minion) {
               ops.emit({ type: "BloodBurned", minion: play.minion, amount: e.bloodCost });
@@ -9479,30 +9528,9 @@ function compileModifierOrReaction(spec: CardSpec): CardHandler {
             }
             break;
           }
-          case "actorCombatRider": {
-            const riders: {
-              prevent?: number;
-              strength?: number;
-              maneuver?: number;
-              maneuverFirstRound?: number;
-              maneuverOrPress?: number;
-              press?: number;
-              handStrikesAggravated?: boolean;
-              combatAggravated?: boolean;
-              noEquipment?: boolean;
-            } = {};
-            if (e.prevent) riders.prevent = e.prevent;
-            if (e.strength) riders.strength = e.strength;
-            if (e.maneuver) riders.maneuver = e.maneuver;
-            if (e.maneuverFirstRound) riders.maneuverFirstRound = e.maneuverFirstRound;
-            if (e.maneuverOrPress) riders.maneuverOrPress = e.maneuverOrPress;
-            if (e.press) riders.press = e.press;
-            if (e.handStrikesAggravated) riders.handStrikesAggravated = true;
-            if (e.noEquipment) riders.noEquipment = true;
-            if (e.combatAggravated) riders.combatAggravated = true;
-            ops.grantActorCombatRider(riders);
+          case "actorCombatRider":
+            ops.grantActorCombatRider(actorRidersOf(e, spec.name));
             break;
-          }
           case "offerBlockerCancel":
             ops.offerBlockerCancel();
             break;
@@ -11259,6 +11287,9 @@ export function searchEquipGrant(
       ops.announceEntryAction(entry, choice.minion, {
         effect: { key: "searchEquip" },
         ...(g.stealth ? { stealth: g.stealth } : {}),
+        // "…as a +1 stealth EQUIP action" [RTR 19960124]: Roderick Phillips
+        // March's aura and Herbert Westin's draw ask what sort it is.
+        cardTypes: g.cardTypes,
       });
     },
     resolveGrantedAction(_entry, af, ops) {
@@ -17166,6 +17197,7 @@ export function compileSpec(spec: CardSpec): CardHandler {
   addChosenSeatEdgeBurn(spec, handler);
   addPreyEdgeBurn(spec, handler);
   addAttachedCardBehaviour(spec, handler);
+  addBurnToFailBlock(spec, handler);
   addDiscardPhaseUnlock(spec, handler);
   addCombatAttachBehaviour(spec, handler);
   addOpponentAttachBehaviour(spec, handler);
@@ -17233,34 +17265,6 @@ function addRehomeChoice(handler: CardHandler): void {
 /** The noun for a `discardFor` payoff, for the option label. */
 function saleGrantNoun(grant: string): string {
   return grant === "combatStrength" ? "strength" : grant;
-}
-
-/**
- * Does this card on the OPPOSING minion bar `me` from striking "combat
- * ends"? Unconditional for Dog Pack; Faruq's form asks whether the card's
- * controller has corrupted the striker.
- *
- * "YOUR corruption counters" is the CARD's controller, which is not
- * always the bearer's (p. 16 — the `controllerOfEntry` reading).
- * docs/crypt-wave-5.md §3
- */
-/** May `side` strike "combat ends" now? The two bars the built strike
- *  gate asks (a card on the opponent; Hunter's Mark's first round), for a
- *  strike shaped by hand (docs/hand-play-design.md §9.5 step 4). */
-export function combatEndsBarred(state: GameState, cf: CombatFrame, side: "acting" | "opposing"): boolean {
-  const me = findMinion(state, side === "acting" ? cf.acting : cf.opposing);
-  const foe = findMinion(state, side === "acting" ? cf.opposing : cf.acting);
-  if (me && foe?.attached.some((p) => barsCombatEnds(p, me))) return true;
-  return cf.noCombatEndsFirstRound[side] && cf.round === 1;
-}
-
-function barsCombatEnds(entry: PermanentInPlay, me: MinionState): boolean {
-  const bar = entry.statics.opposingCannotCombatEnds;
-  if (bar === undefined || bar === false) return false;
-  if (bar === true) return true;
-  const owner = entry.controller;
-  if (owner === undefined) return false;
-  return (me.corruption?.[owner] ?? 0) > 0;
 }
 
 function addCryptAbilities(
@@ -19493,7 +19497,206 @@ function addCryptAbilities(
     };
   }
 
-  if (!edge && !afterRef) return;
+  // "During an action, <this vampire> can burn 1 blood to get +1 bleed"
+  // (Virginie; Francisco once each turn).
+  const paidBleed = perm?.bleedForBlood;
+  if (paidBleed) {
+    const priorPbOptions = handler.abilityOptions?.bind(handler);
+    handler.abilityOptions = (entry, owner, ctx) => {
+      const out: LegalOption[] = [...(priorPbOptions?.(entry, owner, ctx) ?? [])];
+      if (ctx.seat !== (entry.controller ?? owner.seat) || owner.minion === null) return out;
+      const af = ctx.action;
+      // "Only during a bleed action before Action Resolution"
+      // [ANK 20231124], and the bonus is their own.
+      if (!af || af.actionKind !== "bleed" || af.acting !== owner.minion) return out;
+      if (ctx.window !== "action.announce" && ctx.window !== "action.effects") return out;
+      if (paidBleed.oncePerTurn && entry.usedThisTurn) return out;
+      const bearer = findMinion(ctx.state, owner.minion);
+      if (!bearer || bearer.blood < paidBleed.blood) return out;
+      out.push({
+        id: `ability:${spec.name}:${entry.card.id}:bleedForBlood`,
+        kind: "useAbility",
+        label: `${spec.name}: burn ${paidBleed.blood} blood for +${paidBleed.amount} bleed`,
+        source: entry.card.id,
+        params: { act: "bleedForBlood", minion: bearer.id, blood: String(paidBleed.blood) },
+      });
+      return out;
+    };
+    const priorPbUse = handler.useAbility?.bind(handler);
+    handler.useAbility = (entry, owner, choice, ops) => {
+      if (choice.params["act"] !== "bleedForBlood") {
+        if (!priorPbUse) throw new Error(`${spec.name} has no ability`);
+        priorPbUse(entry, owner, choice, ops);
+        return;
+      }
+      const af = ops.action();
+      if (!af || owner.minion === null) return;
+      if (paidBleed.oncePerTurn) entry.usedThisTurn = true;
+      ops.emit({ type: "BloodBurned", minion: owner.minion, amount: paidBleed.blood });
+      ops.emit({
+        type: "BleedAmountModified",
+        actionId: af.actionId,
+        delta: paidBleed.amount,
+        source: spec.name,
+        limited: false,
+      });
+    };
+  }
+
+  // "During an action, Angelica can discard X master cards to get +X
+  // intercept." The use opens a choice window that picks the cards one at a
+  // time, still in hand; its last answer discards the set, and then replaces
+  // it, because "no further burning can be done once they're replaced"
+  // [LSJ 19981005]. Listing every subset would double with each master.
+  const setSale = perm?.discardForIntercept;
+  if (setSale) {
+    const payers = (state: GameState, registry: HandlerRegistry, seat: SeatId, chosen: string[]) =>
+      getSeat(state, seat).hand.filter(
+        (c) =>
+          !chosen.includes(c.id) &&
+          (registry[c.name]?.costTypes?.(null) ?? []).some((t) => setSale.cardTypes.includes(t)),
+      );
+    const ask = (ops: EngineOps, seat: SeatId, cardId: CardInstanceId, chosen: string[]): void =>
+      ops.raiseChoice({
+        seat,
+        cardName: spec.name,
+        cardId,
+        key: "discardForIntercept",
+        params: { chosen: chosen.join(",") },
+        // X is at least 1: the ability was used. "Done" is an answer.
+        optional: false,
+      });
+    const priorSsOptions = handler.abilityOptions?.bind(handler);
+    handler.abilityOptions = (entry, owner, ctx) => {
+      const out: LegalOption[] = [...(priorSsOptions?.(entry, owner, ctx) ?? [])];
+      if (ctx.seat !== (entry.controller ?? owner.seat) || owner.minion === null) return out;
+      const af = ctx.action;
+      if (!af || ctx.window !== "action.effects" || ctx.blockAttempt?.blocker !== owner.minion) return out;
+      // Once each action, and only if intercept is needed [LSJ 20010111].
+      if (af.usedInPlayAbilities.includes(entry.card.id)) return out;
+      const short =
+        currentStealth(ctx.state, af.actionId) - currentIntercept(ctx.state, af.actionId, owner.minion);
+      if (short <= 0) return out;
+      const have = payers(ctx.state, ctx.registry, ctx.seat, []).length;
+      if (have === 0) return out;
+      out.push({
+        id: `ability:${spec.name}:${entry.card.id}:discardForIntercept`,
+        kind: "useAbility",
+        label: `${spec.name}: discard X ${setSale.cardTypes.join(" or ")} cards for +X intercept`,
+        source: entry.card.id,
+        params: { act: "discardForIntercept", short: String(short), have: String(have) },
+      });
+      return out;
+    };
+    const priorSsUse = handler.useAbility?.bind(handler);
+    handler.useAbility = (entry, owner, choice, ops) => {
+      if (choice.params["act"] !== "discardForIntercept") {
+        if (!priorSsUse) throw new Error(`${spec.name} has no ability`);
+        priorSsUse(entry, owner, choice, ops);
+        return;
+      }
+      ops.markInPlayAbilityUsed(entry.card.id);
+      ask(ops, entry.controller ?? owner.seat, entry.card.id, []);
+    };
+    // The bearer is the vampire whose own card this is.
+    const bearerOf = (state: GameState, cardId: CardInstanceId): MinionState | null =>
+      state.seats.flatMap((s) => s.minions).find((m) => m.attached.some((p) => p.card.id === cardId)) ?? null;
+    choiceByKey["discardForIntercept"] = {
+      options: (frame, state, registry) => {
+        const chosen = (frame.params["chosen"] ?? "").split(",").filter(Boolean);
+        const af = state.frames.find((f) => f.kind === "action");
+        const bearer = bearerOf(state, frame.cardId);
+        const short =
+          af?.kind === "action" && bearer
+            ? currentStealth(state, af.actionId) - currentIntercept(state, af.actionId, bearer.id)
+            : 0;
+        // What the picks so far still leave to find, for a scoring agent.
+        const need = String(Math.max(0, short - chosen.length));
+        const out: LegalOption[] = payers(state, registry, frame.seat, chosen).map((c) => ({
+          id: `choice:${spec.name}:${frame.cardId}:discardForIntercept:${c.id}`,
+          kind: "answerChoice" as const,
+          label: `Discard ${c.name} (${chosen.length + 1} so far)`,
+          params: { card: c.id, need },
+        }));
+        if (chosen.length > 0) {
+          out.push({
+            id: `choice:${spec.name}:${frame.cardId}:discardForIntercept:done`,
+            kind: "answerChoice" as const,
+            label: `Discard the ${chosen.length} chosen for +${chosen.length} intercept`,
+            params: { done: "1", need },
+          });
+        }
+        return out;
+      },
+      apply: (frame, choice, ops) => {
+        const chosen = (frame.params["chosen"] ?? "").split(",").filter(Boolean);
+        const card = choice.params["card"];
+        if (card) chosen.push(card);
+        // With no master left to add, there is nothing more to ask.
+        if (card && payers(ops.state, ops.registry, frame.seat, chosen).length > 0) {
+          ask(ops, frame.seat, frame.cardId, chosen);
+          return;
+        }
+        for (const id of chosen) ops.discardFromHand(frame.seat, id, false);
+        const af = ops.action();
+        const bearer = bearerOf(ops.state, frame.cardId);
+        if (af && bearer) {
+          ops.emit({
+            type: "InterceptModified",
+            actionId: af.actionId,
+            minion: bearer.id,
+            delta: chosen.length,
+            source: spec.name,
+          });
+        }
+        // A draw can raise a question of its own, so the bonus is in first.
+        ops.replaceCards(frame.seat, chosen.length);
+      },
+    };
+  }
+
+  // "If Isanwayen is ready during your master phase, you can lock him to get
+  // +1 master phase action."
+  const masterLock = perm?.lockForMasterAction;
+  if (masterLock) {
+    const priorMlOptions = handler.abilityOptions?.bind(handler);
+    handler.abilityOptions = (entry, owner, ctx) => {
+      const out: LegalOption[] = [...(priorMlOptions?.(entry, owner, ctx) ?? [])];
+      const bearer = owner.minion === null ? null : findMinion(ctx.state, owner.minion);
+      if (!bearer || ctx.seat !== (entry.controller ?? owner.seat)) return out;
+      if (ctx.window !== "turn.master" || ctx.turnSeat !== ctx.seat) return out;
+      if (!isReady(bearer) || bearer.locked) return out;
+      const tf = ctx.state.frames.find((f) => f.kind === "turn");
+      const left = tf?.kind === "turn" ? tf.masterActionsLeft : 0;
+      const masters = getSeat(ctx.state, ctx.seat).hand.filter((c) =>
+        (ctx.registry[c.name]?.costTypes?.(null) ?? []).includes("master"),
+      ).length;
+      out.push({
+        id: `ability:${spec.name}:${entry.card.id}:lockForMasterAction`,
+        kind: "useAbility",
+        label: `${spec.name}: lock for +${masterLock} master phase action`,
+        source: entry.card.id,
+        // How many master cards the hand holds beyond the actions left, for
+        // an agent that must decide whether the extra one has a use.
+        params: { act: "lockForMasterAction", spare: String(masters - left) },
+      });
+      return out;
+    };
+    const priorMlUse = handler.useAbility?.bind(handler);
+    handler.useAbility = (entry, owner, choice, ops) => {
+      if (choice.params["act"] !== "lockForMasterAction") {
+        if (!priorMlUse) throw new Error(`${spec.name} has no ability`);
+        priorMlUse(entry, owner, choice, ops);
+        return;
+      }
+      if (owner.minion === null) return;
+      ops.emit({ type: "MinionLocked", minion: owner.minion });
+      ops.gainMasterActions(entry.controller ?? owner.seat, masterLock, "now");
+    };
+  }
+
+  const poolUnlock = perm?.unlockForPool;
+  if (!edge && !afterRef && !poolUnlock) return;
 
   const priorOptions = handler.abilityOptions?.bind(handler);
   handler.abilityOptions = (entry, owner, ctx) => {
@@ -19520,6 +19723,23 @@ function addCryptAbilities(
         params: { act: "edgeUnlock" },
       });
     }
+    // "During your discard phase, you may burn a pool to unlock Pherydima."
+    // A cost, so the last pool may pay it (p. 44). No latch, as above.
+    if (
+      poolUnlock &&
+      bearer.locked &&
+      ctx.window === "turn.discard" &&
+      ctx.turnSeat === ctx.seat &&
+      getSeat(ctx.state, ctx.seat).pool >= poolUnlock.amount
+    ) {
+      out.push({
+        id: `ability:${spec.name}:${entry.card.id}:poolUnlock`,
+        kind: "useAbility",
+        label: `${spec.name}: burn ${poolUnlock.amount} pool to unlock ${bearer.name}`,
+        source: entry.card.id,
+        params: { act: "poolUnlock", minion: bearer.id, pool: String(poolUnlock.amount) },
+      });
+    }
 
     // "You can unlock <them> after a referendum called by them PASSES."
     // The window opens on a fail too since wave 110, so "passes" is
@@ -19544,6 +19764,12 @@ function addCryptAbilities(
     const act = choice.params["act"];
     if (act === "edgeUnlock") {
       ops.emit({ type: "EdgeBurned", seat: owner.seat });
+      if (owner.minion) ops.emit({ type: "MinionUnlocked", minion: owner.minion });
+      return;
+    }
+    if (act === "poolUnlock") {
+      const seat = entry.controller ?? owner.seat;
+      ops.emit({ type: "PoolBurned", seat, amount: poolUnlock?.amount ?? 0 });
       if (owner.minion) ops.emit({ type: "MinionUnlocked", minion: owner.minion });
       return;
     }
@@ -21807,6 +22033,51 @@ function addDiscardPhaseUnlock(spec: CardSpec, handler: CardHandler): void {
     const m = findMinion(ops.state, id);
     // No "ready" printed (§6.7).
     if (m && m.locked) ops.emit({ type: "MinionUnlocked", minion: m.id });
+  };
+}
+
+/**
+ * "You may burn this card when a Sabbat vampire attempts to block the
+ * vampire with this card. That blocking attempt fails, and that minion
+ * cannot attempt to block this action again" (Vaulderie). "You" is the
+ * card's controller, who keeps the card if another Methuselah takes the
+ * vampire (p. 16), so any seat is asked and the gate is here.
+ * docs/lasombra-design.md §8.3
+ */
+function addBurnToFailBlock(spec: CardSpec, handler: CardHandler): void {
+  const blockerIf = spec.permanent?.burnToFailBlock;
+  if (!blockerIf) return;
+  handler.abilityAnySeat = true;
+  const baseOptions = handler.abilityOptions?.bind(handler);
+  handler.abilityOptions = (entry, owner, ctx) => {
+    const out: LegalOption[] = [...(baseOptions?.(entry, owner, ctx) ?? [])];
+    const af = ctx.action;
+    const ba = ctx.blockAttempt;
+    if (ctx.seat !== (entry.controller ?? owner.seat) || owner.minion === null) return out;
+    if (!af || !ba || ba.actionId !== af.actionId || af.acting !== owner.minion) return out;
+    const bearer = findMinion(ctx.state, owner.minion);
+    const blocker = findMinion(ctx.state, ba.blocker);
+    if (!bearer || !blocker || !partyHolds(blockerIf, blocker, bearer)) return out;
+    out.push({
+      id: `ability:${spec.name}:${entry.card.id}:failblock`,
+      kind: "useAbility",
+      label: `${spec.name}: burn it to make ${blocker.name}'s block attempt fail`,
+      source: entry.card.id,
+      // Whether the block would succeed as things stand, for an agent that
+      // must decide whether the card is worth spending yet.
+      params: { act: "failBlock", needed: blockWouldSucceed(ctx.state, af.actionId, blocker.id) ? "1" : "0" },
+    });
+    return out;
+  };
+  const baseUse = handler.useAbility?.bind(handler);
+  handler.useAbility = (entry, owner, choice, ops) => {
+    if (choice.params["act"] !== "failBlock") {
+      if (!baseUse) throw new Error(`${spec.name} has no ability`);
+      baseUse(entry, owner, choice, ops);
+      return;
+    }
+    ops.failBlockAttempt();
+    ops.burnPermanent(entry.card.id);
   };
 }
 

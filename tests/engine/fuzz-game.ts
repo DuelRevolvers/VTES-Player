@@ -289,7 +289,16 @@ function fourSeatGame(seed: number): GameState {
     "Kraken's Kiss",
     "Reform Body",
     "Blood of Acid",
-    // Wave D3 (docs/data-cards-plan.md §7.2): the union-filter master and
+    // Bundle G, wave G3 (docs/lasombra-design.md §8.3): stealth for blood, a
+    // granted combat-ends strike, a block failed for a lock or for a card in
+    // play, a block toll, and a combat the actor may cancel.
+    "Shroud of Night",
+    "Shroud of Absence",
+    "Blanket of Night",
+    "Tenebrous Form",
+    "Stone Travel",
+    "Vaulderie",
+    // Wave D3(docs/data-cards-plan.md §7.2): the union-filter master and
     // the chosen-Discipline trifle.
     "Abombwe",
     "Agent of Power",
@@ -2040,6 +2049,23 @@ function fourSeatGame(seed: number): GameState {
             // a Vicissitude card.
             ["w80", "Count Vladimir Rustovitch (G4)", { dom: "basic" as const, pot: "basic" as const, pro: "basic" as const, ani: "superior" as const, aus: "superior" as const, vic: "superior" as const }],
             ["w81", "Duality (G4)", { ani: "basic" as const, aus: "superior" as const, vic: "superior" as const }],
+            // Bundle G, wave G1: an immunity, a press, Black Hand, intercept
+            // against diablerie, a Mytherceria cut, and an equip-stealth
+            // aura. Printed clan, title, capacity and Disciplines.
+            ["w82", "Carolina Vález (G5)", { aus: "basic" as const, dom: "superior" as const, obt: "superior" as const, pot: "superior" as const, pre: "superior" as const }],
+            ["w83", "Charles Delmare (G5)", { cel: "basic" as const, dom: "superior" as const, obt: "superior" as const, pot: "superior" as const }],
+            ["w84", "Ermenegildo, The Rake (G4)", { pot: "basic" as const, dom: "superior" as const, obt: "superior" as const }],
+            ["w85", "Lisette Vizquel (G2)", { pro: "basic" as const, dom: "superior" as const, pot: "superior" as const }],
+            ["w86", "Omme Enberbenight (G4)", { cel: "basic" as const, dom: "basic" as const, myt: "superior" as const, obt: "superior" as const }],
+            ["w87", "Roderick Phillips March (G4)", { cel: "basic" as const, obt: "basic" as const, tha: "basic" as const, dom: "superior" as const, myt: "superior" as const }],
+            // Wave G2: a dearer rescue, a lock for a master phase action, a
+            // pool to unlock, blood for bleed, and masters for intercept.
+            ["w88", "Mitchell, The Headhunter (G2)", { obt: "basic" as const, pot: "basic" as const }],
+            ["w89", "Isanwayen (G4)", { dom: "superior" as const, myt: "superior" as const, obt: "superior" as const }],
+            ["w90", "Pherydima (G4)", { obt: "basic" as const, pot: "basic" as const, dom: "superior" as const, myt: "superior" as const, nec: "superior" as const }],
+            ["w91", "Francisco Domingo de Polonia (G2)", { pro: "basic" as const, dom: "superior" as const, obt: "superior" as const, pot: "superior" as const, pre: "superior" as const }],
+            ["w92", "Virginie, Prodigy (G4)", { obt: "basic" as const, dom: "superior" as const, pot: "superior" as const }],
+            ["w93", "Angelica, The Canonicus (G2)", { cel: "basic" as const, obf: "basic" as const, dom: "superior" as const, obt: "superior" as const, pot: "superior" as const }],
           ] as const
         ).map(([suffix, crypt, disciplines]) => {
           const brujahAntitribu = WAVE_134_CRYPT.has(crypt);
@@ -2139,6 +2165,35 @@ function fourSeatGame(seed: number): GameState {
             ...(crypt === "Count Vladimir Rustovitch (G4)" ? { capacity: 9 } : {}),
             ...(crypt === "Tryphosa (G4)"
               ? { clan: "Malkavian" as const, sect: "camarilla" as const, title: "prince" as const, titleCity: "Rome" }
+              : {}),
+            // Bundle G.
+            ...(crypt === "Carolina Vález (G5)"
+              ? { clan: "Lasombra" as const, title: "archbishop" as const, capacity: 9 }
+              : {}),
+            ...(crypt === "Charles Delmare (G5)"
+              ? { clan: "Lasombra" as const, title: "cardinal" as const, capacity: 8 }
+              : {}),
+            ...(crypt === "Ermenegildo, The Rake (G4)" ? { clan: "Lasombra" as const } : {}),
+            ...(crypt === "Lisette Vizquel (G2)"
+              ? { clan: "Lasombra" as const, title: "bishop" as const, capacity: 6 }
+              : {}),
+            ...(crypt === "Omme Enberbenight (G4)"
+              ? { clan: "Kiasyd" as const, title: "priscus" as const, capacity: 7 }
+              : {}),
+            ...(crypt === "Roderick Phillips March (G4)" ? { clan: "Kiasyd" as const, capacity: 7 } : {}),
+            ...(crypt === "Mitchell, The Headhunter (G2)" ? { clan: "Pander" as const, blood: 2, capacity: 2 } : {}),
+            ...(crypt === "Isanwayen (G4)" ? { clan: "Kiasyd" as const, capacity: 6 } : {}),
+            ...(crypt === "Pherydima (G4)"
+              ? { clan: "Kiasyd" as const, title: "bishop" as const, capacity: 8 }
+              : {}),
+            ...(crypt === "Francisco Domingo de Polonia (G2)"
+              ? { clan: "Lasombra" as const, title: "archbishop" as const, titleCity: "New York", capacity: 9 }
+              : {}),
+            ...(crypt === "Virginie, Prodigy (G4)"
+              ? { clan: "Lasombra" as const, title: "bishop" as const, capacity: 6 }
+              : {}),
+            ...(crypt === "Angelica, The Canonicus (G2)"
+              ? { clan: "Lasombra" as const, title: "cardinal" as const, capacity: 10 }
               : {}),
           });
           const entry = testRegistry[crypt]!.cryptEntry!();

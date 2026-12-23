@@ -675,6 +675,12 @@ export interface EngineOps {
    *  (Beast Meld, Invigorate) — the acting-minion mirror of
    *  grantBlockerCombatRider. */
   grantActorCombatRider(riders: {
+    /** "…can strike: combat ends during the first round" (Shroud of
+     *  Absence). */
+    combatEndsStrike?: boolean;
+    /** "…can choose to cancel the resulting combat" (Stone Travel): the
+     *  card's name. */
+    mayCancelCombat?: string;
     prevent?: number;
     strength?: number;
     maneuver?: number;
@@ -891,6 +897,10 @@ export interface EngineOps {
   }): void;
   /** Draw N cards from the library (extra cards, not replacements). */
   drawCards(seat: SeatId, count: number): void;
+  /** Replace N cards that left the hand together (Angelica), each a real
+   *  replacement (p. 7). For a set, because `discardFromHand` with
+   *  `replace` draws before the next one goes. */
+  replaceCards(seat: SeatId, count: number): void;
   /** "…and draw a new one" / "…draws back up to his or her hand size"
    *  (Deal with the Devil, Lupine Assault). docs/hand-churn-design.md §2 */
   drawUpToHandSize(seat: SeatId): void;
@@ -1316,6 +1326,10 @@ export interface CardActionParams {
    *  not shown. The action is "of the appropriate type for the chosen card"
    *  [TOM 19960130], so its types and sub-types ride on the announcement. */
   playsCard?: { name: string; types: PlayCostCardType[]; tags: string[] };
+  /** The sort of action this is when its text says so without naming a card
+   *  (Magic of the Smith searches for "an equipment card"), the twin of
+   *  `announceEntryAction`'s `cardTypes`. docs/lasombra-design.md §8.2 */
+  cardTypes?: PlayCostCardType[];
   /** "Bleed with +N bleed" — folded into the bleed amount, not counted
    *  against the "(limited)" modifier rule (p. 20). */
   bleedBonus?: number;

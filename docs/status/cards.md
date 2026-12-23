@@ -4,7 +4,7 @@ What's next for building cards. Update this file in place. The history of each w
 
 ## Next
 
-1. **Bundle G, Lasombra.** It has no design doc yet. Ask the owner before you open it.
+1. **Bundle G, Lasombra and Kiasyd, wave G4** (`docs/lasombra-design.md` §1): intercept, and cards with two Disciplines. The bundle is open, and its questions use the recommended answers (§5). Waves G1 to G3 are built (December 23, 2026; §8). One reading waits on the owner: whether a minion already attempting to block pays to carry on when Tenebrous Form is played (§8.3).
 
 Bundles A to F are finished. Bundle E, Tzimisce, was the last (December 23, 2026; `docs/tzimisce-design.md` §8). H isn't scheduled.
 

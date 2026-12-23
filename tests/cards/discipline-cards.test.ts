@@ -274,7 +274,11 @@ describe("Discipline master cards", () => {
     // D2 made five more required and wave D1 admitted their masters
     // (docs/data-cards-plan.md §6.2). A clan opening that adds a required
     // Discipline fails here and names it.
-    expect([...required].filter((d) => !granted.has(d)).sort()).toEqual([]);
+    //
+    // Except Mytherceria, which Stone Travel asks for (Bundle G, wave G3):
+    // no "Master: Discipline" card was ever printed for it, so there is none
+    // to admit (docs/lasombra-design.md §0.1).
+    expect([...required].filter((d) => !granted.has(d)).sort()).toEqual(["myt"]);
   });
 });
 

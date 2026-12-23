@@ -391,7 +391,13 @@ describe("who may play it (§9.6 pattern G, 0.12.45)", () => {
   });
 
   it("Shroud of Night: ', not usable during a bleed action' is the basic line's, and only its", () => {
-    const d = real("Shroud of Night");
+    // Bundle G's wave G3 built it, and no unbuilt card prints this clause, so
+    // its own text is read as an unbuilt card.
+    const c = index6.byName.get("shroud of night")!;
+    expect(c.status).toBe("playable");
+    const v = handCardDef({ ...c, status: "absent" });
+    if (!("def" in v)) throw new Error(`Shroud of Night: ${v.refused}`);
+    const d = v.def;
     expect(d.modes.find((m) => m.level === "basic")!.timing).toEqual(["notDuringBleed"]);
     expect(d.modes.find((m) => m.level === "superior")!.timing ?? []).toEqual([]);
   });

@@ -501,10 +501,12 @@ describe("Parliament of Shadows", () => {
   });
 
   it("NEGATIVE control: with Carolina's immunity in other words, she blocks it again", () => {
+    // Carolina is built (Bundle G wave G1), and a built card never blocks a
+    // deck, so the control puts her back outside the pool as well.
     const other: CatalogFile = {
       ...catalog,
       cards: catalog.cards.map((c) =>
-        c.name === "Carolina Vález (G5)" ? { ...c, text: "Sabbat Archbishop of Montreal: Carolina is immune to damage from allies." } : c,
+        c.name === "Carolina Vález (G5)" ? { ...c, status: "absent", text: "Sabbat Archbishop of Montreal: Carolina is immune to damage from allies." } : c,
       ),
     };
     const deck = deckOf(other);

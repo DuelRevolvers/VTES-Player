@@ -199,9 +199,13 @@ describe("Sabbat Preconstructed / Parliament of Shadows", () => {
   });
 
   it("NEGATIVE control: with her immunity in other words, Carolina blocks it again", () => {
+    // She's built (Bundle G wave G1), and a built card never blocks a deck,
+    // so the control puts her back outside the pool as well.
     const other: CatalogFile = {
       ...catalog,
-      cards: catalog.cards.map((c) => (c.name === CAROLINA ? withText("Carolina is immune to damage from allies.") : c)),
+      cards: catalog.cards.map((c) =>
+        c.name === CAROLINA ? { ...withText("Carolina is immune to damage from allies."), status: "absent" as const } : c,
+      ),
     };
     const deck = deckOf(other);
     expect(deck!.dealable).toBe(false);

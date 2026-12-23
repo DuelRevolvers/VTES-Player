@@ -883,6 +883,38 @@ export class HeuristicAgent implements Agent {
           const wolf = opp.attached.some((p) => p.card.id === opp.id && p.tags.includes("werewolf"));
           return d["pro"] || d["vic"] || wolf ? w.playCard : -w.playCard;
         }
+        // BLOOD FOR BLEED (Virginie, Francisco): as `burnForBleed`, never the
+        // last blood (p. 21). docs/lasombra-design.md §8.2
+        if (o.params["act"] === "bleedForBlood") {
+          const mine = findMinion(view, o.params["minion"] ?? "")?.m;
+          return mine && mine.blood > Number(o.params["blood"]) ? w.playCard : w.selfOustGuard;
+        }
+        // A POOL TO UNLOCK (Pherydima): a blocker for the table's turn, when
+        // the pool is spare, by `payToCancel`'s measure.
+        if (o.params["act"] === "poolUnlock") {
+          return poolAfter(view, me, Number(o.params["pool"])) >= w.poolFloor + 2 ? w.playCard : w.selfOustGuard;
+        }
+        // A VAMPIRE'S TURN FOR ANOTHER MASTER (Isanwayen): only with a
+        // master card in hand that the actions left can't play.
+        if (o.params["act"] === "lockForMasterAction") {
+          return Number(o.params["spare"]) > 0 ? w.playCard / 2 : w.selfOustGuard;
+        }
+        // CANCEL THE BLOCK'S COMBAT (Stone Travel): the action has failed
+        // either way, so it's the pressing question asked early: fight on
+        // unless losing. docs/lasombra-design.md §8.3
+        if (o.params["act"] === "cancelCombat") {
+          return this.moreCombat(view, me) < 0 ? w.playCard : -1;
+        }
+        // A CARD BURNED TO BREAK A BLOCK (Vaulderie): once the block would
+        // succeed, and not before.
+        if (o.params["act"] === "failBlock") {
+          return o.params["needed"] === "1" ? w.playCard : -1;
+        }
+        // MASTER CARDS FOR INTERCEPT (Angelica): only when the hand holds
+        // enough of them to reach the action.
+        if (o.params["act"] === "discardForIntercept") {
+          return Number(o.params["have"]) >= Number(o.params["short"]) ? w.playCard : w.selfOustGuard;
+        }
         // DAMAGE to the acting vampire (Neighborhood Watch Commander), which
         // can be one of mine. docs/tzimisce-design.md §8.8
         if (o.params["act"] === "inflict") {
@@ -1107,6 +1139,12 @@ export class HeuristicAgent implements Agent {
       const { mine } = this.fight(view, me);
       if (view.combat?.endedByMyStrike || (mine && mine.blood <= spend)) return w.selfOustGuard;
       return this.moreCombat(view, me, spend);
+    }
+
+    // DISCARD X FOR X INTERCEPT (Angelica): stop at what the block needs.
+    // Which card goes is the discard rule at the end of this method.
+    if (o.params["need"] !== undefined && o.params["done"] === "1") {
+      return Number(o.params["need"]) > 0 ? base - 1 : base + 10;
     }
 
     // A COST, with a choice of currency. Pool is life (p. 4); blood is

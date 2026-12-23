@@ -65,6 +65,12 @@ Three interception points, all of which had to agree:
    *attempt*, so it pays the same toll, and simply does not happen if the
    vampire cannot.
 
+**A toll played during an attempt** (December 23, 2026). A minion that is
+already attempting to block when the toll arrives, and that would owe it, can
+resign the attempt and pay nothing [LSJ 20031121-2]. `imposeBlockCost` sets
+`mayCancel` on the attempt for that. Whether the minion pays to carry on is a
+question for the owner (`docs/lasombra-design.md` §8.3); as built, it doesn't.
+
 ## 4. Action-wide intercept (new)
 
 `modifyBlockerIntercept` (previous wave) pushes down the minion currently

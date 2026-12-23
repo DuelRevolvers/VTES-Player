@@ -291,10 +291,15 @@ describe("gap 1: a hand card's printed timing, enforced through the built rules"
     expect(madrigal.modes[1]!.role).toBeUndefined();
     // "Only usable as the action is announced." for the whole card.
     expect(def("Deed the Heart's Desire").timing).toEqual(["asAnnounced"]);
-    // A timing on one line only: Blanket of Night's superior line.
-    const blanket = def("Blanket of Night");
-    expect(blanket.timing).toBeUndefined();
-    expect(blanket.modes.map((m) => m.timing)).toEqual([undefined, ["byOther", "duringBlockAttempt"]]);
+    // A timing on one line only: Blanket of Night's superior line. Bundle
+    // G's wave G3 built it, and no unbuilt card prints both conditions on one
+    // line, so its own text is read as an unbuilt card.
+    const real = index.byName.get("blanket of night");
+    expect(real?.status).toBe("playable");
+    const read = handCardDef({ ...real!, status: "absent" });
+    if (!("def" in read)) throw new Error(`Blanket of Night refused: ${read.refused}`);
+    expect(read.def.timing).toBeUndefined();
+    expect(read.def.modes.map((m) => m.timing)).toEqual([undefined, ["byOther", "duringBlockAttempt"]]);
   });
 });
 

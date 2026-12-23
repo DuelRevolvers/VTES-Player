@@ -47,14 +47,13 @@ import type {
   SeatId,
   VampireTitle,
 } from "../../engine/index.ts";
-import { RED_LIST_TAG, SLAVE_TAG_PREFIX, TITLE_SECT, blockedActionOf, canAct, capacityOf, currentBleed, findMinion, isReady, newCycle, preyOf, rangeAlreadySet } from "../../engine/index.ts";
+import { RED_LIST_TAG, SLAVE_TAG_PREFIX, TITLE_SECT, blockedActionOf, canAct, capacityOf, combatEndsBarred, currentBleed, findMinion, isReady, newCycle, preyOf, rangeAlreadySet } from "../../engine/index.ts";
 import { backfillCentralQueries } from "./cards.ts";
 import {
   HAND_WINDOW_KEY,
   addCombatEquip,
   afterCombatParams,
   applyPlayFromHand,
-  combatEndsBarred,
   compileSpec,
   hasLimitedBleedIncrease,
   interceptNeeded,

@@ -138,7 +138,8 @@ describe("the reader deals an action card that puts itself in play by its outsid
     ["Masochism", /^a change to what a card costs .*"reduce that card's blood cost"/],
     ["Repair the Undead Flesh", /^healing is applied by the engine/],
     ["Patagia: Flaps Allowing Limited Flight", /^flight is a rule the engine applies/],
-    ["Vaulderie", /^making an action or a block fail/],
+    // Vaulderie was the example until Bundle G's wave G3 built it.
+    ["Ahrimane Protectorate", /^making an action or a block fail/],
     ["Resilient Mind", /^making a card have no effect/],
     ["419 Operation", /^a clause another Methuselah uses .*"Your prey can"/],
     ["Dual Form", /^a card that becomes a minion/],

@@ -5746,6 +5746,158 @@ export const cardSpecs: CardSpec[] = [
       },
     ],
   },
+  // --- Bundle G, wave G3: stealth and failed blocks
+  // (docs/lasombra-design.md §1, §8.3) ---
+  {
+    // "[obt] +1 stealth, not usable during a bleed action.
+    //  [OBT] +1 stealth."
+    krcgId: 101775,
+    name: "Shroud of Night",
+    cardType: "actionModifier",
+    bloodCost: 0,
+    usable: [],
+    modes: [
+      {
+        level: "basic",
+        discipline: "obt",
+        usable: ["notDuringBleed"],
+        effects: [{ kind: "modifyStealth", amount: 1 }],
+      },
+      { level: "superior", discipline: "obt", effects: [{ kind: "modifyStealth", amount: 1 }] },
+    ],
+  },
+  {
+    // "[dom][obt] +1 stealth.
+    //  [DOM][OBT] As above, and this vampire can strike: combat ends during
+    //  the first round of the resulting combat if they are blocked."
+    // Stealth, so only when it's needed (p. 26), as Mind Tricks.
+    krcgId: 101774,
+    name: "Shroud of Absence",
+    cardType: "actionModifier",
+    bloodCost: 0,
+    usable: [],
+    modes: [
+      {
+        level: "basic",
+        discipline: { all: ["dom", "obt"] },
+        effects: [{ kind: "modifyStealth", amount: 1 }],
+      },
+      {
+        level: "superior",
+        discipline: { all: ["dom", "obt"] },
+        effects: [
+          { kind: "modifyStealth", amount: 1 },
+          { kind: "actorCombatRider", combatEndsStrike: true },
+        ],
+      },
+    ],
+  },
+  {
+    // "[obt] +1 stealth.
+    //  [OBT] Only usable by a ready vampire other than the acting minion if
+    //  a minion attempts to block. Lock this modifying vampire to have that
+    //  attempt fail; the blocking minion cannot attempt to block this action
+    //  again."
+    // Only the acting minion's controller [LSJ 19990425], and different
+    // vampires can each play one in an action [ANK 20200515].
+    krcgId: 100177,
+    name: "Blanket of Night",
+    cardType: "actionModifier",
+    bloodCost: 1,
+    usable: [],
+    modes: [
+      { level: "basic", discipline: "obt", effects: [{ kind: "modifyStealth", amount: 1 }] },
+      {
+        level: "superior",
+        discipline: "obt",
+        usable: ["byOtherUnlockedVampire"],
+        effects: [{ kind: "failBlockAttempt", lockSelf: true }],
+      },
+    ],
+  },
+  {
+    // "[obt] +1 stealth.
+    //  [OBT] As above, and minions without Obtenebration [obt] must burn 1
+    //  blood to attempt to block (allies cannot burn blood)."
+    // Where the Veil Thins with another Discipline: see its comments.
+    krcgId: 101957,
+    name: "Tenebrous Form",
+    cardType: "actionModifier",
+    bloodCost: 1,
+    usable: [],
+    modes: [
+      { level: "basic", discipline: "obt", effects: [{ kind: "modifyStealth", amount: 1 }] },
+      {
+        level: "superior",
+        discipline: "obt",
+        usable: ["evenIfNotNeeded"],
+        effects: [
+          { kind: "modifyStealth", amount: 1 },
+          { kind: "blockCost", amount: 1, payWith: "blood", exemptDiscipline: "obt" },
+        ],
+      },
+    ],
+  },
+  {
+    // "[obt] Burn 1 blood to get +1 stealth.
+    //  [myt] +1 stealth.
+    //  [MYT] As [myt] above, and this vampire can choose to cancel the
+    //  resulting combat if this action is blocked."
+    // The blood is an effect: no reducer changes it, and without it the card
+    // can't be played [ANK 20210226].
+    krcgId: 101875,
+    name: "Stone Travel",
+    cardType: "actionModifier",
+    bloodCost: 0,
+    usable: [],
+    modes: [
+      {
+        level: "basic",
+        discipline: "obt",
+        variant: "obt",
+        effects: [{ kind: "modifyStealth", amount: 1, bloodCost: 1 }],
+      },
+      { level: "basic", discipline: "myt", variant: "myt", effects: [{ kind: "modifyStealth", amount: 1 }] },
+      {
+        level: "superior",
+        discipline: "myt",
+        effects: [
+          { kind: "modifyStealth", amount: 1 },
+          { kind: "actorCombatRider", mayCancelCombat: true },
+        ],
+      },
+    ],
+  },
+  {
+    // "Requires a ready archbishop, priscus, cardinal or regent. +1 stealth
+    //  action. Put this card on the acting vampire. You may burn this card
+    //  when a Sabbat vampire attempts to block the vampire with this card.
+    //  That blocking attempt fails; that minion cannot attempt to block this
+    //  action again. Continue with the action as normal."
+    // It prints no "a vampire can have only one", so copies stack.
+    krcgId: 102094,
+    name: "Vaulderie",
+    cardType: "action",
+    bloodCost: 0,
+    requiresTitle: ["archbishop", "priscus", "cardinal", "regent"],
+    permanent: {
+      where: "bearer",
+      statics: {},
+      tags: [],
+      burnToFailBlock: { vampire: true, sects: ["sabbat"] },
+    },
+    usable: [],
+    modes: [
+      {
+        level: "basic",
+        discipline: null,
+        effects: [
+          { kind: "actionStealth", amount: 1 },
+          { kind: "attachSelf", stacks: true },
+        ],
+      },
+    ],
+  },
   {
     // "Only usable as the action is announced. [obf] or [pre] Minions must
     // burn 1 blood to attempt to block this action. [OBF] or [PRE] As
@@ -24455,6 +24607,64 @@ export const cryptSpecs: CardSpec[] = [
   // "Sabbat: After you replace a card requiring Vicissitude [vic] Duality
   //  played, you can draw 1 additional card (discard down afterward)."
   flatCrypt(200391, "Duality (G4)", { replaceBonusDraw: { requires: "vic" } }),
+  // --- Bundle G, wave G1 (docs/lasombra-design.md §1) ---
+  // "Sabbat Archbishop of Montreal: Carolina is immune to damage from allies
+  //  and retainers." `immuneToDamage` is asked wherever damage is made, so it
+  //  covers unpreventable damage and damage outside combat [LSJ 20090304-1].
+  flatCrypt(200249, "Carolina Vález (G5)", { immuneToDamageFrom: ["ally", "retainer"] }),
+  // "Sabbat cardinal: Charles gets 1 optional press each combat."
+  flatCrypt(201513, "Charles Delmare (G5)", { pressPerCombat: 1 }),
+  // "Sabbat: Black Hand." A trait, so it stays if his sect changes
+  //  [LSJ 20070322].
+  cryptPerm(200435, "Ermenegildo, The Rake (G4)", { tags: ["blackHand"] }),
+  // "Sabbat bishop: Lisette gets +1 intercept during diablerie actions." A
+  //  card action such as Amaranth isn't one [ANK 20190701].
+  condCrypt(200842, "Lisette Vizquel (G2)", [{ intercept: 1, actionKinds: ["diablerize"] }]),
+  // "Sabbat priscus: Cards that require Mytherceria [myt] cost Omme 1 less
+  //  blood."
+  flatCrypt(201081, "Omme Enberbenight (G4)", {
+    playCostMod: { amount: -1, pays: "blood", requiresDiscipline: ["myt"], minions: "bearer" },
+  }),
+  // "Sabbat: While Roderick is ready, your minions get an additional +1
+  //  stealth on equip actions." Two lines that never both hold: an equip
+  //  action from a card is known by the card's type, and taking equipment
+  //  from another minion is the `equip` action kind (p. 20).
+  cryptPerm(201195, "Roderick Phillips March (G4)", {
+    aura: {
+      scope: "controller",
+      whileHolderReady: true,
+      conditional: [
+        { stealth: 1, actionCardTypes: ["equipment"] },
+        { stealth: 1, actionKinds: ["equip"] },
+      ],
+    },
+  }),
+  // --- Bundle G, wave G2 (docs/lasombra-design.md §1, §8.2) ---
+  // "Sabbat: Rescuing Mitchell from torpor costs +1 blood."
+  flatCrypt(201000, "Mitchell, The Headhunter (G2)", { rescueSurcharge: 1 }),
+  // "Sabbat: If Isanwayen is ready during your master phase, you can lock
+  //  him to get +1 master phase action. Rescuing him from torpor costs 1
+  //  additional blood."
+  cryptPerm(200644, "Isanwayen (G4)", {
+    statics: { rescueSurcharge: 1 },
+    lockForMasterAction: 1,
+  }),
+  // "Sabbat bishop: During your discard phase, you may burn a pool to unlock
+  //  Pherydima."
+  cryptPerm(201120, "Pherydima (G4)", { unlockForPool: { amount: 1, when: "discardPhase" } }),
+  // "Sabbat Archbishop of New York: Once each turn, Francisco can burn 1
+  //  blood to get +1 bleed for the current action."
+  cryptPerm(200476, "Francisco Domingo de Polonia (G2)", {
+    bleedForBlood: { blood: 1, amount: 1, oncePerTurn: true },
+  }),
+  // "Sabbat bishop: During an action, Virginie can burn 1 blood to get +1
+  //  bleed."
+  cryptPerm(201452, "Virginie, Prodigy (G4)", { bleedForBlood: { blood: 1, amount: 1 } }),
+  // "Sabbat cardinal: During an action, Angelica can discard X master cards
+  //  to get +X intercept."
+  cryptPerm(200092, "Angelica, The Canonicus (G2)", {
+    discardForIntercept: { cardTypes: ["master"] },
+  }),
 ];
 
 /** A crypt card whose whole ability is unconditional statics. */

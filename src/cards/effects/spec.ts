@@ -115,8 +115,14 @@ export type EffectPrimitive =
        *  ignored when this is present.
        *  docs/last-equipment-modifiers-design.md §5 */
       xRange?: { min: number; max: number };
+      bloodCost?: number;
     }
-  | { kind: "modifyStealth"; amount: number }
+  /** `bloodCost`, on all three `modify…` effects here: "(this vampire)
+   *  burn(s) 1 blood to get +1 stealth" (Stone Travel [obt], Aura
+   *  Absorption, Folderol). An effect, not the card's cost: a cost reducer
+   *  doesn't change it, and the card can't be played without the blood
+   *  [ANK 20210226]. docs/lasombra-design.md §8.3 */
+  | { kind: "modifyStealth"; amount: number; bloodCost?: number }
   /** "Choose another ready \<sect\> vampire you control. THE CHOSEN
    *  VAMPIRE BURNS N BLOOD, or this card has no effect" (Stealth Ritus) —
    *  a price paid by a minion that is neither the actor nor the card's
@@ -134,7 +140,12 @@ export type EffectPrimitive =
        *  in one mode cannot, and the stealth would land unpaid for. */
       thenStealth?: number;
     }
-  | { kind: "modifyIntercept"; amount: number; bonus?: { extra: number; when: ModifierCondition } }
+  | {
+      kind: "modifyIntercept";
+      amount: number;
+      bonus?: { extra: number; when: ModifierCondition };
+      bloodCost?: number;
+    }
   /** "This vampire gets +N votes" during the polling step (p. 28).
    *  `direction` for the card that prints one — "+3 votes AGAINST the
    *  referendum" (Protected District) is a defensive card and cannot be
@@ -197,6 +208,12 @@ export type EffectPrimitive =
    *  (Invigorate) — docs/actor-riders-design.md. */
   | {
       kind: "actorCombatRider";
+      /** "…this vampire can strike: combat ends during the first round of
+       *  the resulting combat if they are blocked" (Shroud of Absence). */
+      combatEndsStrike?: boolean;
+      /** "…this vampire can choose to cancel the resulting combat if this
+       *  action is blocked" (Stone Travel). The action still fails. */
+      mayCancelCombat?: boolean;
       prevent?: number;
       strength?: number;
       maneuver?: number;
@@ -322,6 +339,9 @@ export type EffectPrimitive =
   | {
       kind: "failBlockAttempt";
       bloodCost?: number;
+      /** "Lock this modifying vampire to have that attempt fail" (Blanket of
+       *  Night): the lock is the price, so a locked vampire can't play it. */
+      lockSelf?: boolean;
       /** "Only usable if an ALLY or YOUNGER VAMPIRE attempts to block"
        *  (Crocodile's Tongue) — younger than the minion playing the card. */
       blockerAllyOrYounger?: boolean;
@@ -4988,6 +5008,31 @@ export interface CardSpec {
        *  at or below 0 burns nothing, so no floor is needed here. */
       bleed?: number;
     };
+    /** "During an action, \<this vampire\> can burn N blood to get +M
+     *  bleed" (Virginie), "Once each turn, …" (Francisco Domingo de
+     *  Polonia). Only during a bleed action of their own, "before Action
+     *  Resolution" [ANK 20231124] [LSJ 19970718]. Not "(limited)": p. 20's
+     *  rule is about action modifier cards. docs/lasombra-design.md §8.2 */
+    bleedForBlood?: { blood: number; amount: number; oncePerTurn?: true };
+    /** "You may burn this card when a \<Sabbat vampire\> attempts to block
+     *  the vampire with this card. That blocking attempt fails, and that
+     *  minion can't attempt to block this action again" (Vaulderie). "You"
+     *  is the card's controller, whoever controls the vampire (p. 16).
+     *  docs/lasombra-design.md §8.3 */
+    burnToFailBlock?: PartyCondition;
+    /** "During an action, \<this vampire\> can discard X \<type\> cards to
+     *  get +X intercept" (Angelica): once each action, only if it needs
+     *  intercept, "but she can get more than she needs" [LSJ 20010111].
+     *  The cards go all at once and are replaced after that
+     *  [LSJ 19981005], so they're picked in a choice window first. */
+    discardForIntercept?: { cardTypes: PlayCostCardType[] };
+    /** "If \<this vampire\> is ready during your master phase, you can lock
+     *  him to get +N master phase action" (Isanwayen). */
+    lockForMasterAction?: number;
+    /** "During your discard phase, you may burn a pool to unlock \<this
+     *  vampire\>" (Pherydima) — `unlockForEdge` with another price. It
+     *  prints no "ready", so it works in torpor [LSJ 20011022]. */
+    unlockForPool?: { amount: number; when: "discardPhase" };
     /** "Once each turn, after resolution of an action performed by \<this
      *  vampire\> during which your prey burned 1 or more pool, you can
      *  gain N pool" (Věnceslava). "During which" is read off the event

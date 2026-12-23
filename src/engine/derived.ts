@@ -1604,6 +1604,47 @@ export function conditionalStaticNoAction(
   return total;
 }
 
+/**
+ * May `side` NOT strike "combat ends" now? The two bars every such strike
+ * asks, from a card, a rider (Night Terrors, Shroud of Absence), or by hand
+ * (docs/hand-play-design.md §9.5 step 4): a card on the opponent, and
+ * Hunter's Mark's first round.
+ */
+export function combatEndsBarred(state: GameState, cf: CombatFrame, side: "acting" | "opposing"): boolean {
+  const me = findMinion(state, side === "acting" ? cf.acting : cf.opposing);
+  const foe = findMinion(state, side === "acting" ? cf.opposing : cf.acting);
+  if (me && foe?.attached.some((p) => barsCombatEnds(p, me))) return true;
+  return cf.noCombatEndsFirstRound[side] && cf.round === 1;
+}
+
+/**
+ * Does this card on the OPPOSING minion bar `me` from striking "combat
+ * ends"? Unconditional for Dog Pack; Faruq's form asks whether the card's
+ * controller has corrupted the striker.
+ *
+ * "YOUR corruption counters" is the CARD's controller, which is not
+ * always the bearer's (p. 16 — the `controllerOfEntry` reading).
+ * docs/crypt-wave-5.md §3
+ */
+export function barsCombatEnds(entry: PermanentInPlay, me: MinionState): boolean {
+  const bar = entry.statics.opposingCannotCombatEnds;
+  if (bar === undefined || bar === false) return false;
+  if (bar === true) return true;
+  const owner = entry.controller;
+  if (owner === undefined) return false;
+  return (me.corruption?.[owner] ?? 0) > 0;
+}
+
+/** Does this block toll apply to `m`? "Minions without Oblivion", and
+ *  "VAMPIRES must burn" (Stiff Contempt). */
+export function owesBlockCost(
+  c: Pick<ActionFrame["blockCosts"][number], "exemptDiscipline" | "kinds">,
+  m: MinionState,
+): boolean {
+  if (c.exemptDiscipline && disciplinesOf(m)[c.exemptDiscipline]) return false;
+  return !c.kinds || c.kinds.includes(m.kind);
+}
+
 export function currentStealth(state: GameState, actionId: ActionId): number {
   let stealth = 0;
   for (let i = actionLogStart(state, actionId); i < state.eventLog.length; i++) {
@@ -2311,9 +2352,25 @@ export function rescueDiscountFor(
 }
 
 /**
- * The blood a rescue costs its ACTOR: their share of the action's own cost
- * (2 in all for the default action, p. 23; none for a card that says
- * "rescue a vampire", [ANK 20181017]), less `rescueDiscountFor`, plus
+ * The blood that rescuing `victim` costs before any discount: 2 for the
+ * default action (p. 23), none for a card that says "rescue a vampire"
+ * [ANK 20181017], plus what the victim's own ability adds ("Rescuing
+ * Mitchell from torpor costs +1 blood"). For the default action, the two
+ * vampires split this total as they like, because a change to the cost
+ * "applies to the action, regardless of who pays" [PIB 20110918]. An
+ * action card's cost is the acting vampire's alone. The one helper for the
+ * offer, the gate, the announcement and the price on a card.
+ * docs/lasombra-design.md §8.2
+ */
+export function rescuePrice(victim: MinionState, by: "default" | "card"): number {
+  let n = by === "default" ? 2 : 0;
+  for (const p of victim.attached) n += p.statics.rescueSurcharge ?? 0;
+  return n;
+}
+
+/**
+ * The blood a rescue costs its ACTOR: their share of `rescuePrice`, less
+ * `rescueDiscountFor`, plus
  * "rescuing an older vampire from torpor costs +N blood" (Torpid Blood).
  * Older is greater capacity. Read by both enumerators, the action toll's
  * gate, and the payment. docs/tzimisce-design.md §8.7
@@ -2400,11 +2457,10 @@ export function blockTollFor(
     }),
   ];
   for (const c of costs) {
-    if (c.exemptDiscipline && disciplinesOf(minion)[c.exemptDiscipline]) continue;
     // "VAMPIRES must burn 1 blood to attempt to block" — checked BEFORE
     // the allies-cannot-pay-blood rule below, or a vampires-only toll
     // would bar allies from blocking instead of leaving them alone.
-    if (c.kinds && !c.kinds.includes(minion.kind)) continue;
+    if (!owesBlockCost(c, minion)) continue;
     // Allies hold life, not blood (p. 22): a cost printed as "1 blood" is
     // one they cannot pay, which is what "allies cannot burn blood" on
     // Where the Veil Thins spells out.
