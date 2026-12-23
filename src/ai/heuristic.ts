@@ -394,6 +394,15 @@ export interface Weights {
    */
   choicePayBloodEmpty: number;
   /**
+   * Paying to keep contesting a card (p. 17), over yielding it.
+   *
+   * **ZERO, and at zero the two answers tie**, so the seeded tie-break
+   * decides every contest by coin flip. A positive value pays while the
+   * pool stays above `poolFloor`. Measured in
+   * docs/ai-value-function-design.md §9; the default is the owner's call.
+   */
+  contestPay: number;
+  /**
    * Discarding the card you can most afford to lose, per REDUNDANT copy —
    * copies the deck was BUILT with, plus copies still in your hand.
    *
@@ -575,6 +584,7 @@ export const DEFAULT_WEIGHTS: Weights = {
   voteTollCost: 1.5,
   choicePayBlood: 1.5,
   choicePayBloodEmpty: -4,
+  contestPay: 0,
   choiceDiscardRedundant: 0.4,
   gainEdge: 5,
   withdraw: 12,
@@ -688,8 +698,10 @@ export class HeuristicAgent implements Agent {
 
   constructor(opts: HeuristicOptions = {}) {
     this.w = { ...DEFAULT_WEIGHTS, ...(opts.weights ?? {}) };
-    // A non-zero state: xorshift is stuck at zero.
-    this.rng = { rngState: (opts.seed ?? 0x5eed) | 1 };
+    // A non-zero state: xorshift is stuck at zero. Not `seed | 1`, which
+    // gave seeds 2n and 2n+1 one stream: two such bots tied at the
+    // Malkavian Game forever.
+    this.rng = { rngState: (opts.seed ?? 0x5eed) | 0 || 0x5eed };
   }
 
   decide(dp: DecisionPoint, options: LegalOption[], view: PlayerView): string {
@@ -1061,6 +1073,16 @@ export class HeuristicAgent implements Agent {
       // one at 0 MUST hunt (p. 21). Taking the last blood is not a saving.
       if (payer.m.blood <= 1) return base + w.choicePayBloodEmpty;
       return base + w.choicePayBlood;
+    }
+
+    // A CONTEST: `yield` is an answer no other choice has. Inert at 0. A
+    // vampire in play is contesting a title, which costs blood, not pool.
+    if (
+      o.params["answer"] === "yield" &&
+      w.contestPay !== 0 &&
+      !findMinion(view, o.id.slice("choice:contest:".length, -":contest:yield".length))
+    ) {
+      return poolAfter(view, me, 1) > w.poolFloor ? base - w.contestPay : base + w.contestPay;
     }
 
     // A BID to keep a Methuselah in the game (Extremis Boon). The opening

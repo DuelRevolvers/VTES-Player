@@ -104,6 +104,13 @@ export interface UiSettings {
    */
   botPlaystyles: string[];
   /**
+   * How STRONG each bot seat is, positionally like `botPlaystyles` beside
+   * it, and separate from it: a Hard Turtle is possible. `"normal"` (and an
+   * absent entry) is the usual bot; `"hard"` looks one move ahead
+   * (`src/ai/search.ts`).
+   */
+  botDifficulties: string[];
+  /**
    * Post a line in the game log saying why a bot made a clear choice
    * (docs/meialua-ideas-design.md §7.1). On by default (owner, December 4,
    * 2026). Like the pass clock, it is the HOST's copy that decides: the
@@ -228,6 +235,29 @@ export function botPlaystyleFor(settings: UiSettings, index: number): Playstyle 
   return isPlaystyle(configured) ? configured : null;
 }
 
+/** The bot difficulties, the default first. */
+export const DIFFICULTIES = ["normal", "hard"] as const;
+export type Difficulty = (typeof DIFFICULTIES)[number];
+export const DIFFICULTY_LABELS: Record<Difficulty, string> = { normal: "Normal", hard: "Hard" };
+
+export function isDifficulty(value: unknown): value is Difficulty {
+  return (DIFFICULTIES as readonly unknown[]).includes(value);
+}
+
+/** The difficulty of bot seat `index` (1-based); Normal unless chosen. */
+export function botDifficultyFor(settings: UiSettings, index: number): Difficulty {
+  const configured = settings.botDifficulties[index - 1];
+  return isDifficulty(configured) ? configured : "normal";
+}
+
+/** The dropdowns of the Settings → Bots rows, as Save stores them.
+ *  `values` reads every box matching a selector, in row order. */
+export function botRowChoices(
+  values: (selector: string) => string[],
+): Pick<UiSettings, "botPlaystyles" | "botDifficulties"> {
+  return { botPlaystyles: values(".botstyle"), botDifficulties: values(".botdifficulty") };
+}
+
 /** The card-text sizes offered in Settings. */
 export const CARD_TEXT_SIZES: { px: number; label: string }[] = [
   { px: 12, label: "Small" },
@@ -301,6 +331,7 @@ export const DEFAULT_SETTINGS: UiSettings = {
   // Empty rather than five "default" strings, for the reason above it: an
   // unset entry and a chosen "Default" must behave identically.
   botPlaystyles: [],
+  botDifficulties: [],
   explainBots: true,
   keybinds: { ...DEFAULT_KEYBINDS },
   // On, so choosing a file is all it takes; it writes nothing until then.
@@ -367,12 +398,19 @@ function cleanBotPlaystyles(value: unknown): string[] {
     .map((s) => (isPlaystyle(s) ? s : PLAYSTYLE_DEFAULT));
 }
 
+/** A stored difficulty list, made safe to use like the one above: anything
+ *  unknown is Normal. */
+function cleanBotDifficulties(value: unknown): string[] {
+  if (!Array.isArray(value)) return [];
+  return value.slice(0, MAX_BOT_NAMES).map((d) => (isDifficulty(d) ? d : "normal"));
+}
+
 export function loadSettings(): UiSettings {
   try {
     const raw = localStorage.getItem(KEY);
     // The spread would share DEFAULT_SETTINGS' own objects and arrays with
     // every caller, so each mutable field is replaced with a fresh one.
-    if (!raw) return { ...DEFAULT_SETTINGS, autoPass: {}, passUndirected: {}, passEndPhase: {}, aiSeats: {}, botNames: [], botPlaystyles: [], keybinds: { ...DEFAULT_KEYBINDS } };
+    if (!raw) return { ...DEFAULT_SETTINGS, autoPass: {}, passUndirected: {}, passEndPhase: {}, aiSeats: {}, botNames: [], botPlaystyles: [], botDifficulties: [], keybinds: { ...DEFAULT_KEYBINDS } };
     const parsed = JSON.parse(raw) as Partial<UiSettings>;
     return {
       autoPass:
@@ -418,6 +456,7 @@ export function loadSettings(): UiSettings {
       omniscient: parsed.omniscient === true,
       botNames: cleanBotNames(parsed.botNames),
       botPlaystyles: cleanBotPlaystyles(parsed.botPlaystyles),
+      botDifficulties: cleanBotDifficulties(parsed.botDifficulties),
       keybinds: cleanKeybinds(parsed.keybinds),
       // Only an interval the panel offers: a stored blob is untrusted, and
       // a 0.001-minute timer would rewrite the file in a tight loop.
@@ -445,7 +484,7 @@ export function loadSettings(): UiSettings {
       hints: parsed.hints !== false,
     };
   } catch {
-    return { ...DEFAULT_SETTINGS, autoPass: {}, passUndirected: {}, passEndPhase: {}, aiSeats: {}, botNames: [], botPlaystyles: [], keybinds: { ...DEFAULT_KEYBINDS } };
+    return { ...DEFAULT_SETTINGS, autoPass: {}, passUndirected: {}, passEndPhase: {}, aiSeats: {}, botNames: [], botPlaystyles: [], botDifficulties: [], keybinds: { ...DEFAULT_KEYBINDS } };
   }
 }
 

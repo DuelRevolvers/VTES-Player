@@ -1404,7 +1404,9 @@ button.pile.opens:hover { border-color: var(--gold); color: var(--gold); }
 .botnames .botnamerow input { flex: 1 1 auto; min-width: 0; }
 /* The name field keeps the stretch; the dropdown takes what it needs and
    no more, so the boxes do not jump width between rows. */
-.botnames .botnamerow select.botstyle { flex: 0 0 auto; width: auto; }
+.botnames .botnamerow select.botstyle,
+.botnames .botnamerow select.botdifficulty { flex: 0 0 auto; width: auto; }
+.botnames .botnamerow .difflabel { font-size: 11px; }
 
 .lbtable { width: 100%; border-collapse: collapse; font-size: 13px; margin: 8px 0; }
 .lbtable th {

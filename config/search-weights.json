@@ -1,0 +1,414 @@
+{
+  "about": "Fitted by scripts/fit-search-weights.mts (docs/ai-value-function-design.md §5.9). An estimate of a living seat's final VP is victoryPoints + intercept + the sum of weights x features (src/ai/features.ts). An ousted seat's is its victoryPoints.",
+  "reviewedByOwner": false,
+  "unit": "victory points still to be scored",
+  "poolSplit": 8,
+  "intercept": -0.295817,
+  "weights": {
+    "victoryPoints": -0.214034,
+    "poolLow": 0.136163,
+    "poolHigh": 0.110341,
+    "preyPoolLow": -0.169475,
+    "preyPoolHigh": -0.082778,
+    "predatorPool": -0.006761,
+    "capacity": 0.050534,
+    "unlockedCapacity": 0.024039,
+    "blood": 0.022964,
+    "uncontrolled": 0.042867,
+    "hand": 0.061446,
+    "cardsInPlay": -0.006096,
+    "contested": 0.181633,
+    "edge": 0.209286,
+    "preyCapacity": -0.029849,
+    "predatorCapacity": -0.017633,
+    "othersCapacity": -0.010465,
+    "seatsLeft": 0.162786
+  },
+  "policyUnitsPerVictoryPoint": 24.4,
+  "lambda": 0.0001,
+  "sample": {
+    "games": 2002,
+    "failedGames": 0,
+    "trainingGames": 1398,
+    "trainingRows": 156120,
+    "heldOutGames": 604,
+    "heldOutRows": 67091,
+    "firstSeed": 20001,
+    "lastSeed": 22002,
+    "heldOutRule": "whole games by seed: 6 of every 20 at each table, half of them with search bots",
+    "searchWeights": {
+      "contested": 4,
+      "finishActions": 1
+    },
+    "maxTurns": 60,
+    "fingerprint": "f476d75d2329"
+  },
+  "heldOutMeanSquaredError": {
+    "today": "future VP from the sum without its VP term",
+    "tables": [
+      {
+        "table": "Hecata",
+        "games": 76,
+        "rows": 8488,
+        "constant": 2.16942,
+        "today": 1.92179,
+        "todayReadings": [
+          2.08196,
+          1.92179,
+          2.01785
+        ],
+        "oldFactsRefitted": 1.89028,
+        "fitted": 1.83971,
+        "gain95": [
+          0.05283,
+          0.11136
+        ]
+      },
+      {
+        "table": "Toreador",
+        "games": 76,
+        "rows": 9010,
+        "constant": 2.19267,
+        "today": 1.96387,
+        "todayReadings": [
+          2.09466,
+          1.96387,
+          2.02664
+        ],
+        "oldFactsRefitted": 1.92266,
+        "fitted": 1.89878,
+        "gain95": [
+          0.03544,
+          0.09273
+        ]
+      },
+      {
+        "table": "Brujah",
+        "games": 76,
+        "rows": 8861,
+        "constant": 2.11963,
+        "today": 1.86843,
+        "todayReadings": [
+          2.03979,
+          1.86843,
+          1.96702
+        ],
+        "oldFactsRefitted": 1.79584,
+        "fitted": 1.76056,
+        "gain95": [
+          0.0835,
+          0.1369
+        ]
+      },
+      {
+        "table": "Nosferatu",
+        "games": 76,
+        "rows": 7991,
+        "constant": 2.08109,
+        "today": 1.89275,
+        "todayReadings": [
+          2.0107,
+          1.89275,
+          1.95565
+        ],
+        "oldFactsRefitted": 1.87382,
+        "fitted": 1.80522,
+        "gain95": [
+          0.06061,
+          0.11175
+        ]
+      },
+      {
+        "table": "Hecata+Toreador+Brujah+Nosferatu",
+        "games": 100,
+        "rows": 11086,
+        "constant": 2.06567,
+        "today": 1.9068,
+        "todayReadings": [
+          2.01811,
+          1.9068,
+          1.9738
+        ],
+        "oldFactsRefitted": 1.85932,
+        "fitted": 1.83958,
+        "gain95": [
+          0.05201,
+          0.08389
+        ]
+      },
+      {
+        "table": "Malkavian+Tremere+Gangrel+Lasombra",
+        "games": 100,
+        "rows": 10988,
+        "constant": 1.91755,
+        "today": 1.69642,
+        "todayReadings": [
+          1.87725,
+          1.69642,
+          1.81136
+        ],
+        "oldFactsRefitted": 1.64833,
+        "fitted": 1.62302,
+        "gain95": [
+          0.05704,
+          0.09338
+        ]
+      },
+      {
+        "table": "Ventrue+Ministry+Ravnos+Salubri",
+        "games": 100,
+        "rows": 10667,
+        "constant": 1.79526,
+        "today": 1.6786,
+        "todayReadings": [
+          1.79458,
+          1.6786,
+          1.74843
+        ],
+        "oldFactsRefitted": 1.65248,
+        "fitted": 1.61585,
+        "gain95": [
+          0.0401,
+          0.09308
+        ]
+      },
+      {
+        "table": "all tables",
+        "games": 604,
+        "rows": 67091,
+        "constant": 2.03756,
+        "today": 1.83888,
+        "todayReadings": [
+          1.97984,
+          1.83888,
+          1.92098
+        ],
+        "oldFactsRefitted": 1.79764,
+        "fitted": 1.76198,
+        "gain95": [
+          0.06768,
+          0.08742
+        ]
+      }
+    ]
+  },
+  "gatePassed": true,
+  "details": [
+    {
+      "name": "victoryPoints",
+      "weight": -0.21403,
+      "low": -0.30625,
+      "high": -0.12167,
+      "perSd": -0.0608,
+      "alone": 0.41651,
+      "tablesAgreeing": 6,
+      "policyOnly": -0.20118,
+      "withSearch": -0.22845,
+      "controlled": -0.2037
+    },
+    {
+      "name": "poolLow",
+      "weight": 0.13616,
+      "low": 0.12772,
+      "high": 0.14446,
+      "perSd": 0.237,
+      "alone": 0.10541,
+      "tablesAgreeing": 7,
+      "policyOnly": 0.147,
+      "withSearch": 0.12646,
+      "controlled": 0.13517
+    },
+    {
+      "name": "poolHigh",
+      "weight": 0.11034,
+      "low": 0.10151,
+      "high": 0.11872,
+      "perSd": 0.8748,
+      "alone": 0.00626,
+      "tablesAgreeing": 7,
+      "policyOnly": 0.10854,
+      "withSearch": 0.11389,
+      "controlled": 0.10564
+    },
+    {
+      "name": "preyPoolLow",
+      "weight": -0.16947,
+      "low": -0.17663,
+      "high": -0.16126,
+      "perSd": -0.295,
+      "alone": -0.11839,
+      "tablesAgreeing": 7,
+      "policyOnly": -0.1783,
+      "withSearch": -0.16114,
+      "controlled": -0.17013
+    },
+    {
+      "name": "preyPoolHigh",
+      "weight": -0.08278,
+      "low": -0.08949,
+      "high": -0.0766,
+      "perSd": -0.6563,
+      "alone": -0.00749,
+      "tablesAgreeing": 7,
+      "policyOnly": -0.08864,
+      "withSearch": -0.07804,
+      "controlled": -0.08431
+    },
+    {
+      "name": "predatorPool",
+      "weight": -0.00676,
+      "low": -0.01345,
+      "high": -0.0006,
+      "perSd": -0.0635,
+      "alone": -0.0006,
+      "tablesAgreeing": 6,
+      "policyOnly": -0.0086,
+      "withSearch": -0.00507,
+      "controlled": -0.00409
+    },
+    {
+      "name": "capacity",
+      "weight": 0.05053,
+      "low": 0.04113,
+      "high": 0.06035,
+      "perSd": 0.3241,
+      "alone": 0.02214,
+      "tablesAgreeing": 7,
+      "policyOnly": 0.04123,
+      "withSearch": 0.0599,
+      "controlled": 0.05291
+    },
+    {
+      "name": "unlockedCapacity",
+      "weight": 0.02404,
+      "low": 0.02235,
+      "high": 0.02605,
+      "perSd": 0.1127,
+      "alone": 0.02425,
+      "tablesAgreeing": 7,
+      "policyOnly": 0.02315,
+      "withSearch": 0.0252,
+      "controlled": 0.0196
+    },
+    {
+      "name": "blood",
+      "weight": 0.02296,
+      "low": 0.01356,
+      "high": 0.03234,
+      "perSd": 0.1059,
+      "alone": 0.03514,
+      "tablesAgreeing": 7,
+      "policyOnly": 0.02334,
+      "withSearch": 0.02163,
+      "controlled": 0.02341
+    },
+    {
+      "name": "uncontrolled",
+      "weight": 0.04287,
+      "low": 0.03571,
+      "high": 0.04955,
+      "perSd": 0.0837,
+      "alone": -0.0402,
+      "tablesAgreeing": 7,
+      "policyOnly": 0.03683,
+      "withSearch": 0.0483,
+      "controlled": 0.04181
+    },
+    {
+      "name": "hand",
+      "weight": 0.06145,
+      "low": -0.07155,
+      "high": 0.19081,
+      "perSd": 0.0108,
+      "alone": 0.04664,
+      "tablesAgreeing": 2,
+      "policyOnly": -0.02549,
+      "withSearch": 0.15053,
+      "controlled": 0.06193
+    },
+    {
+      "name": "cardsInPlay",
+      "weight": -0.0061,
+      "low": -0.03007,
+      "high": 0.02237,
+      "perSd": -0.0079,
+      "alone": 0.08432,
+      "tablesAgreeing": 3,
+      "policyOnly": 0.00556,
+      "withSearch": -0.02006,
+      "controlled": -0.00567
+    },
+    {
+      "name": "contested",
+      "weight": 0.18163,
+      "low": 0.14382,
+      "high": 0.21333,
+      "perSd": 0.1089,
+      "alone": -0.04033,
+      "tablesAgreeing": 4,
+      "policyOnly": 0.08818,
+      "withSearch": 0.25819,
+      "controlled": 0.18116
+    },
+    {
+      "name": "edge",
+      "weight": 0.20929,
+      "low": 0.17857,
+      "high": 0.24064,
+      "perSd": 0.08,
+      "alone": 0.29678,
+      "tablesAgreeing": 7,
+      "policyOnly": 0.21878,
+      "withSearch": 0.20349,
+      "controlled": 0.21204
+    },
+    {
+      "name": "preyCapacity",
+      "weight": -0.02985,
+      "low": -0.03386,
+      "high": -0.0254,
+      "perSd": -0.1914,
+      "alone": -0.01151,
+      "tablesAgreeing": 7,
+      "policyOnly": -0.02968,
+      "withSearch": -0.02982,
+      "controlled": -0.02943
+    },
+    {
+      "name": "predatorCapacity",
+      "weight": -0.01763,
+      "low": -0.02103,
+      "high": -0.01428,
+      "perSd": -0.1068,
+      "alone": -0.00956,
+      "tablesAgreeing": 7,
+      "policyOnly": -0.02008,
+      "withSearch": -0.01498,
+      "controlled": -0.01898
+    },
+    {
+      "name": "othersCapacity",
+      "weight": -0.01046,
+      "low": -0.01428,
+      "high": -0.0061,
+      "perSd": -0.0593,
+      "alone": -0.0027,
+      "tablesAgreeing": 7,
+      "policyOnly": -0.01294,
+      "withSearch": -0.00777,
+      "controlled": -0.01033
+    },
+    {
+      "name": "seatsLeft",
+      "weight": 0.16279,
+      "low": 0.10923,
+      "high": 0.21367,
+      "perSd": 0.0773,
+      "alone": 0,
+      "tablesAgreeing": 7,
+      "policyOnly": 0.2063,
+      "withSearch": 0.11647,
+      "controlled": 0.15939
+    }
+  ]
+}

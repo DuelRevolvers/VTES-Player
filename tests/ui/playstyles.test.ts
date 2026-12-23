@@ -136,6 +136,18 @@ describe("the agent the factory builds", () => {
   });
 });
 
+describe("a seat handed to the AI (§6)", () => {
+  // Structural: the table needs a DOM to construct, and there is none here.
+  it("is built from its deck, which the shell hands the table", async () => {
+    const { readFile } = await import("node:fs/promises");
+    const loop = await readFile("src/ui/loop.ts", "utf-8");
+    expect(loop).not.toMatch(/botAgentFor\(seat\)/);
+    expect(loop).toMatch(/botAgentFor\(seat, \{ deck: this\.table\.deckOf\?\.\(seat\)/);
+    expect(loop).toMatch(/handSeat\(t, this\.handedBack, seat, on, this\.table\.deckOf\?\.\(seat\)/);
+    expect(await readFile("src/ui/shell.ts", "utf-8")).toMatch(/\bdeckOf: \(seat\) =>/);
+  });
+});
+
 describe("NOTHING LABELS A DECK WITH ITS STYLE", () => {
   // The owner's requirement: the styles are attached to the precons as a
   // background thing, and the dropdown is the only place the four words

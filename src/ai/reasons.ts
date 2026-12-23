@@ -18,7 +18,11 @@
  *
  * No line for: a pass, a card played, an ability, combat, influence, a
  * discard, an answered question. Those either turn on hidden cards or say
- * by themselves that the bot had something to think about.
+ * by themselves that the bot had something to think about. The one question
+ * that does get a line is a contested card, which is all face up.
+ *
+ * A bot that looks ahead has a second kind of reason: what the move gained
+ * on the table it led to. `lookaheadReasonFor` holds it to both promises.
  */
 
 import type { PlayerView } from "../engine/agent.ts";
@@ -50,12 +54,35 @@ export type Factor =
   /** Nothing priceable in the referendum: whose it is decided. */
   | { kind: "ownReferendum" }
   | { kind: "rivalReferendum"; caller: SeatId }
+  /** Paying to keep a contested card, or yielding it because the payment is
+   *  this seat's last pool. Only a lookahead gives these. */
+  | { kind: "keepContested" }
+  | { kind: "lastPoolToContest" }
   /** A part of the score with no sentence. It still counts against the
    *  others, so a choice it mostly decided is not explained. */
   | { kind: "other" };
 
 /** Told each part of a score as it is added. */
 export type Trace = (factor: Factor, worth: number) => void;
+
+/** The policy's own scorer, `HeuristicAgent.score`. */
+export type Scorer = (o: LegalOption, dp: DecisionPoint, view: PlayerView, trace?: Trace) => number;
+
+/** The parts of what a searched position is worth, by the name of their
+ *  weight (`SearchWeights`, src/ai/search.ts). */
+export type ValueTerm =
+  | "victoryPoints"
+  | "pool"
+  | "preyPool"
+  | "predatorPool"
+  | "board"
+  | "uncontrolled"
+  | "contested"
+  | "contestedTitle"
+  | "inPlay"
+  | "blood"
+  | "hand"
+  | "ousted";
 
 /**
  * The view as a SPECTATOR has it: no hand, no known cards, no deck list,
@@ -103,11 +130,22 @@ export function publicOptions(options: LegalOption[]): LegalOption[] {
         out.push(rest);
         break;
       }
+      case "answerChoice":
+        if (contestAnswer(o) !== null) out.push(o);
+        break;
       default:
         break;
     }
   }
   return out;
+}
+
+/** The answer to "pay to keep contesting, or yield?" (p. 17), or null for
+ *  any other question. The engine asks it itself, under no card's name. */
+function contestAnswer(o: LegalOption): string | null {
+  return o.kind === "answerChoice" && o.id.startsWith("choice:contest:")
+    ? (o.params["answer"] ?? null)
+    : null;
 }
 
 /**
@@ -125,6 +163,8 @@ function answerOf(o: LegalOption): string {
       return o.inFavor ? "for" : "against";
     case "chooseTerms":
       return o.perSeat ? `terms:${JSON.stringify(Object.entries(o.perSeat).sort())}` : o.id;
+    case "answerChoice":
+      return contestAnswer(o) ?? "none";
     default:
       return "none";
   }
@@ -150,6 +190,28 @@ export function decidingFactor(parts: Array<{ factor: Factor; worth: number }>):
   return top && top.worth > 0 && isClear(top.worth, total - top.worth) ? top.factor : null;
 }
 
+/** A choice as the table could have been asked it, or null when it isn't
+ *  one the table can follow. */
+function publicQuestion(
+  chosen: LegalOption,
+  dp: DecisionPoint,
+  options: LegalOption[],
+  view: PlayerView,
+): { pick: LegalOption; others: LegalOption[]; asked: DecisionPoint; seen: PlayerView } | null {
+  const answer = answerOf(chosen);
+  if (answer === "none") return null;
+  const field = publicOptions(options);
+  const pick = field.find((o) => o.id === chosen.id);
+  if (!pick) return null;
+  // Built field by field: `unplayable` names the cards in this seat's hand.
+  const asked: DecisionPoint = { seq: dp.seq, seat: dp.seat, window: dp.window, options: field };
+
+  // THE NEXT DIFFERENT ANSWER. With none there was no choice to explain (a
+  // vampire that must hunt).
+  const others = field.filter((o) => answerOf(o) !== answer);
+  return others.length === 0 ? null : { pick, others, asked, seen: publicOf(view) };
+}
+
 /**
  * The reason for `chosen`, or null when there is none to give.
  *
@@ -161,21 +223,11 @@ export function reasonFor(
   dp: DecisionPoint,
   options: LegalOption[],
   view: PlayerView,
-  score: (o: LegalOption, dp: DecisionPoint, view: PlayerView, trace?: Trace) => number,
+  score: Scorer,
 ): string | null {
-  const answer = answerOf(chosen);
-  if (answer === "none") return null;
-  const field = publicOptions(options);
-  const pick = field.find((o) => o.id === chosen.id);
-  if (!pick) return null;
-  const seen = publicOf(view);
-  // Built field by field: `unplayable` names the cards in this seat's hand.
-  const asked: DecisionPoint = { seq: dp.seq, seat: dp.seat, window: dp.window, options: field };
-
-  // THE NEXT DIFFERENT ANSWER. With none there was no choice to explain (a
-  // vampire that must hunt).
-  const others = field.filter((o) => answerOf(o) !== answer);
-  if (others.length === 0) return null;
+  const q = publicQuestion(chosen, dp, options, view);
+  if (!q) return null;
+  const { pick, others, asked, seen } = q;
   const parts: Array<{ factor: Factor; worth: number }> = [];
   const best = score(pick, asked, seen, (factor, worth) => parts.push({ factor, worth }));
   const next = Math.max(...others.map((o) => score(o, asked, seen)));
@@ -183,6 +235,110 @@ export function reasonFor(
 
   const factor = decidingFactor(parts);
   return factor ? sentence(factor, pick, seen) : null;
+}
+
+/** How many other answers a lookahead reason is measured against, most
+ *  promising first. Each one costs a simulation. */
+const RIVAL_ANSWERS = 4;
+
+/**
+ * The reason for `chosen` in what it GAINED on the table it led to, or null.
+ *
+ * `look` simulates an option and says what the position is worth to the seat,
+ * part by part, or null when it couldn't. It must play on a copy that shows
+ * only public facts; then this line, like its absence, is a function of the
+ * public table and the public choice, as in `reasonFor`. The numbers are the
+ * search's own formula, the policy's score plus the value after the move, so
+ * what is named is what that formula gained over the next best answer.
+ *
+ * Only facts that the policy's trace already names for this choice get a
+ * sentence, and only where they speak FOR it. The rest count as `other`.
+ */
+export function lookaheadReasonFor(
+  chosen: LegalOption,
+  dp: DecisionPoint,
+  options: LegalOption[],
+  view: PlayerView,
+  score: Scorer,
+  look: (o: LegalOption) => Record<ValueTerm, number> | null,
+): string | null {
+  const q = publicQuestion(chosen, dp, options, view);
+  if (!q) return null;
+  const { pick, others, asked, seen } = q;
+  const facts: Factor[] = [];
+  // A contested TITLE asks the same question under its vampire's id, and gets
+  // no line: neither sentence is about one. A contested vampire is not in
+  // play, so it is no minion here.
+  const title = seen.seats.some((s) => s.minions.some((m) => pick.id.startsWith(`choice:contest:${m.id}:`)));
+  const contest = title ? null : contestAnswer(pick);
+  if (contest === "pay") facts.push({ kind: "keepContested" });
+  if (contest === "yield") facts.push({ kind: "lastPoolToContest" });
+  const policy = score(pick, asked, seen, (factor, worth) => {
+    if (factor.kind !== "other" && worth > 0) facts.push(factor);
+  });
+  // Nothing to say whatever the numbers are, so don't simulate for them.
+  if (facts.length === 0) return null;
+
+  // One option for each different answer: the policy's favourite.
+  const byAnswer = new Map<string, { o: LegalOption; policy: number }>();
+  for (const o of others) {
+    const s = score(o, asked, seen);
+    const held = byAnswer.get(answerOf(o));
+    if (!held || s > held.policy) byAnswer.set(answerOf(o), { o, policy: s });
+  }
+  const rivals = [...byAnswer.values()].sort((a, b) => b.policy - a.policy).slice(0, RIVAL_ANSWERS);
+
+  const worth = (parts: Record<ValueTerm, number>): number =>
+    Object.values(parts).reduce((a, b) => a + b, 0);
+  const mine = look(pick);
+  if (!mine) return null;
+  const best = policy + worth(mine);
+  let next: { policy: number; parts: Record<ValueTerm, number>; total: number } | null = null;
+  for (const r of rivals) {
+    const parts = look(r.o);
+    // An answer nobody looked at might have been as good.
+    if (!parts) return null;
+    const total = r.policy + worth(parts);
+    if (!next || total > next.total) next = { policy: r.policy, parts, total };
+  }
+  if (!next || !(best > next.total)) return null;
+
+  // What was gained over that answer, each part under the fact it is about.
+  const gained = new Map<Factor, number>();
+  const parts: Array<{ factor: Factor; worth: number }> = [
+    { factor: { kind: "other" }, worth: policy - next.policy },
+  ];
+  for (const term of Object.keys(mine) as ValueTerm[]) {
+    const gain = mine[term] - next.parts[term];
+    const fact = facts.find((f) => accountsFor(f, term, seen));
+    if (fact) gained.set(fact, (gained.get(fact) ?? 0) + gain);
+    else parts.push({ factor: { kind: "other" }, worth: gain });
+  }
+  for (const [factor, w] of gained) parts.push({ factor, worth: w });
+  const factor = decidingFactor(parts);
+  return factor ? sentence(factor, pick, seen) : null;
+}
+
+/** Is this part of a position's worth what the fact is about? */
+function accountsFor(f: Factor, term: ValueTerm, view: PlayerView): boolean {
+  const relation =
+    f.kind === "bleed" || f.kind === "pool" ? relationTo(view, view.you, f.seat) : null;
+  switch (term) {
+    case "pool":
+      return f.kind === "stopBleed" || relation === "me";
+    case "preyPool":
+      return relation === "prey";
+    case "predatorPool":
+      return relation === "predator";
+    case "victoryPoints":
+      return (f.kind === "bleed" || f.kind === "pool") && f.last && relation === "prey";
+    case "ousted":
+      return f.kind === "lastPoolToContest" || (f.kind === "stopBleed" && f.last);
+    case "contested":
+      return f.kind === "keepContested";
+    default:
+      return false;
+  }
 }
 
 /** "Bea, its prey": the relation the score turned on, said beside the
@@ -231,6 +387,14 @@ function sentence(f: Factor, o: LegalOption, view: PlayerView): string | null {
       default:
         return null;
     }
+  }
+  if (o.kind === "answerChoice") {
+    // The event above the line names the card.
+    if (f.kind === "keepContested") return "Pays to keep the contested card, which yielding would burn.";
+    if (f.kind === "lastPoolToContest") {
+      return `Yields the contested card: paying would take ${view.you}'s last pool.`;
+    }
+    return null;
   }
   const ref = view.referendum;
   if (!ref) return null;
