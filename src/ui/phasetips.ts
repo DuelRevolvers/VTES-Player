@@ -18,6 +18,7 @@ import {
   blockEligibleSeats,
   findMinion,
   huntedControllerVotes,
+  vampireBallots,
   vampireMayVote,
   vampireVotes,
   type ActionFrame,
@@ -181,6 +182,8 @@ function referendumTip(state: GameState, rf: ReferendumFrame, me: SeatId): strin
   const seat = state.seats.find((s) => s.id === me);
   const titled = (seat?.minions ?? []).some((m) => {
     if (m.kind !== "vampire" || !vampireMayVote(rf, m)) return false;
+    // A priscus's ballot is its say, though it has no votes (p. 40).
+    if (vampireBallots(rf, m) > 0) return true;
     // Votes that go one way, or count only in a blood hunt (Karsh), too.
     const v = vampireVotes(state, rf, m);
     return v.votes + Math.max(v.for, v.against) > 0;

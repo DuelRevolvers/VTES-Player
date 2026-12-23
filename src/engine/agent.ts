@@ -7,7 +7,13 @@
 
 import type { DecisionPoint, LegalOption } from "./options.ts";
 import type { ActionKind, CardInstance, CombatStep, GameState, MinionId, MinionState, PermanentInPlay, Range, SeatId, SecretFrame } from "./state.ts";
-import { currentBleed, currentIntercept, currentStealth, openHandsFor } from "./derived.ts";
+import {
+  currentBleed,
+  currentIntercept,
+  currentStealth,
+  openHandsFor,
+  referendumTally,
+} from "./derived.ts";
 import { HIDDEN_PICK, resolvePerSeat } from "./state.ts";
 
 export interface PlayerView {
@@ -531,6 +537,7 @@ export function viewFor(state: GameState, seat: SeatId): PlayerView {
   // been counting. Innermost first, like the two above — a referendum can
   // sit under another frame, and the one being voted on is the live one.
   const rf = [...state.frames].reverse().find((f) => f.kind === "referendum");
+  const tally = rf && rf.kind === "referendum" ? referendumTally(state, rf) : { for: 0, against: 0 };
   const referendum =
     rf && rf.kind === "referendum"
       ? {
@@ -543,9 +550,11 @@ export function viewFor(state: GameState, seat: SeatId): PlayerView {
           // Counted from the cast votes rather than read from `votesFor`,
           // which the frame only fills in AT THE TALLY — so a seat
           // deciding mid-polling would otherwise be told 0 to 0 while
-          // votes were plainly on the table.
-          votesFor: rf.votes.filter((v) => v.inFavor).reduce((n, v) => n + v.count, 0),
-          votesAgainst: rf.votes.filter((v) => !v.inFavor).reduce((n, v) => n + v.count, 0),
+          // votes were plainly on the table. THE tally, so the prisci
+          // block and the votes nobody casts are in it, as they will be
+          // when it is resolved.
+          votesFor: tally.for,
+          votesAgainst: tally.against,
           usedSources: [...rf.usedSources],
           bloodHuntTarget: rf.bloodHuntTarget,
           ...(rf.effectKind ? { effectKind: rf.effectKind } : {}),

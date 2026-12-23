@@ -186,7 +186,8 @@ export function statsFrom(
       case "VoteCast": {
         if (ev.minion) controller.set(ev.minion, ev.seat);
         const st = at(ev.seat);
-        if (st) st.votesCast += ev.count;
+        // A ballot isn't a vote: the votes it wins are the prisci block's.
+        if (st && !ev.ballot) st.votesCast += ev.count;
         break;
       }
       case "ReferendumCalled": {

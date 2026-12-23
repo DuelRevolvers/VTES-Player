@@ -22,7 +22,7 @@ import type {
   SeatState,
 } from "../engine/index.ts";
 import type { DecisionPoint, LegalOption } from "../engine/index.ts";
-import { isFaceDown, resolvePerSeat } from "../engine/index.ts";
+import { isFaceDown, prisciBlock, resolvePerSeat } from "../engine/index.ts";
 import { currentIntercept, currentStealth, predatorOf, preyOf } from "../engine/index.ts";
 // The one reader of the `seat=N,seat=N` allocation format is the one that
 // writes it (`allocToParams` beside it), so the picker below cannot drift
@@ -45,6 +45,7 @@ import { chainFor, seatColorFor, type ChainLink } from "./chain.ts";
 import {
   stageWindowFor,
   voteBreakdown,
+  type BlockVotes,
   type CombatSide,
   type SeatVotes,
   type StageWindow,
@@ -354,8 +355,9 @@ export function actionsByTableCard(
         break;
       case "castVote":
         // "edge" and "caller" are not cards; `add` drops them, and they
-        // stay on the bar where they belong.
-        add(o.source.startsWith("card:") ? o.source.slice(5) : o.source, o);
+        // stay on the bar where they belong. A ballot is drawn on its
+        // vampire, as that vampire's votes are.
+        add(o.ballot && o.minion ? o.minion : o.source.startsWith("card:") ? o.source.slice(5) : o.source, o);
         break;
       default:
         break;
@@ -882,7 +884,8 @@ function chainRow(state: GameState): string {
  * and which way is public the moment it happens. This is arithmetic on
  * the log, not information out of it.
  *
- * `rf.votes` IS the ledger the tally sums (`resolveReferendum`), so the
+ * `rf.votes` IS the ledger the tally sums (`resolveReferendum`), and the
+ * prisci block is the same `prisciBlock` it asks, so the
  * two cannot drift. One thing it deliberately does not add: the blood
  * hunt's "additional votes against" static (Urban Jungle), which nobody
  * casts and which is only counted at the tally — it is named instead, so
@@ -935,8 +938,9 @@ function voteStrip(state: GameState, who: StepWho, restore = false): string {
   }
   const sum = (m: Map<string, number>): number =>
     [...m.values()].reduce((a, b) => a + b, 0);
-  const totalFor = sum(forBy);
-  const totalAgainst = sum(againstBy);
+  const block = prisciBlock(rf);
+  const totalFor = sum(forBy) + block.votes.for;
+  const totalAgainst = sum(againstBy) + block.votes.against;
   // "More for than against passes; ties fail" (p. 28) — the same test
   // `resolveReferendum` makes, so the reading on the bar and the result
   // cannot disagree.
@@ -990,6 +994,20 @@ function voteStrip(state: GameState, who: StepWho, restore = false): string {
             </span>`;
           })
           .join("")}
+        ${
+          // The prisci block is no seat's, so it has a chip of its own once a
+          // ballot is cast (p. 40).
+          (rf.ballots ?? []).length > 0
+            ? `<span class="vseat voted" title="${esc(
+                `The prisci block's ballots: ${block.ballots.for} for, ${block.ballots.against} against. ` +
+                  `The side with more gets 3 votes, and a tie abstains.`,
+              )}">
+              Prisci
+              <b class="num vfor">${block.votes.for}</b>
+              <b class="num vagainst">${block.votes.against}</b>
+            </span>`
+            : ""
+        }
       </span>
       ${restore ? RESTORE_BUTTON : ""}
     </div>`;
@@ -1182,8 +1200,20 @@ function stageWindowMarkup(win: StageWindow, state: GameState): string {
   }
   return `<section class="stagewin votewin" aria-label="Referendum">
     ${head}${voteTermsMarkup(win.frame)}${tracker}${voteTallyMarkup(win.tally)}
-    ${voteSeatsMarkup(win.seats)}${coveredRow(win.covered, state)}
+    ${voteSeatsMarkup(win.seats)}${blockMarkup(win.tally.block)}${coveredRow(win.covered, state)}
   </section>`;
+}
+
+/** The prisci block (p. 40): its ballots each way, and where they send its 3
+ *  votes. Ballots aren't votes, so it isn't a row of the seats' table. */
+function blockMarkup(b: BlockVotes | null): string {
+  if (!b) return "";
+  const list = (l: VoteSourceCount[]): string =>
+    l.length === 0 ? "none" : l.map((e) => `${esc(e.label)} ${e.count}`).join(", ");
+  return `<div class="swblock" title="Each ready priscus has 1 ballot. The side with more ballots gets the block's 3 votes, and a tie abstains.">
+    <b>Prisci block:</b> ${b.side === "abstain" ? "abstains" : `3 votes ${b.side}`}
+    <span class="dim">Ballots for: ${list(b.ballots.for)} · against: ${list(b.ballots.against)} · not cast: ${list(b.ballots.notCast)}</span>
+  </div>`;
 }
 
 /** The card's scan beside its terms, written out (§3.11). A blood hunt has

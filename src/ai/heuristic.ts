@@ -1301,7 +1301,12 @@ export class HeuristicAgent implements Agent {
     // No referendum projected (an older view, or a granted referendum
     // that declared nothing): fall back to the old prior rather than to
     // zero, so the bots still take part.
-    if (!ref) return (o.inFavor ? w.voteOwn : w.voteAgainstOthers) + o.count * 0.5 - cost;
+    //
+    // `weight` is HOW MANY VOTES THIS CAST MOVES. A ballot isn't a vote: it
+    // moves the prisci block, or doesn't, and the engine says by how much
+    // (docs/ballots-design.md §4).
+    const weight = o.swing ?? o.count;
+    if (!ref) return (o.inFavor ? w.voteOwn : w.voteAgainstOthers) + weight * 0.5 - cost;
 
     // What argues for the referendum argues against a vote against it. The
     // vote count is not a part: it is the same whichever way the vote goes.
@@ -1330,9 +1335,9 @@ export class HeuristicAgent implements Agent {
     if (oneWay) {
       // Cast it only if it pushes the way we want; otherwise leave the
       // source unspent, which is a real option and costs nothing.
-      return wanted > 0 ? wanted + o.count * 0.5 - cost : w.pass - 1;
+      return wanted > 0 ? wanted + weight * 0.5 - cost : w.pass - 1;
     }
-    return wanted + o.count * 0.5 - cost;
+    return wanted + weight * 0.5 - cost;
   }
 
   /**

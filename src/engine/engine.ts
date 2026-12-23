@@ -80,7 +80,10 @@ import {
   cardRequiresDiscipline,
   defaultHuntStealthRemoved,
   methuselahsInGame,
+  ballotSource,
+  castsIn,
   pollingOptionsFor,
+  prisciBlock,
   referendumPasses,
   referendumSettled,
   referendumTally,
@@ -117,6 +120,7 @@ import type {
   ReplaceExtraOwed,
   CardInstanceId,
   CardPlayFrame,
+  CastRecord,
   AfterCombatRider,
   AimRider,
   AmmoLoad,
@@ -4085,25 +4089,26 @@ export class VtesEngine implements EngineOps {
    *  (like action resolution). */
   private resolveReferendum(rf: ReferendumFrame): void {
     if (rf.margin === undefined) {
-      // THE tally (`referendumTally`): the votes cast, plus the votes
-      // nobody owns (Urban Jungle, National Guard Support's counters),
-      // counted here rather than cast by a seat, so nothing that reads or
-      // redirects a ballot can touch them. The referendum window reads the
-      // same function (docs/meialua-ideas-design.md §3.11).
+      // THE tally (`referendumTally`): the votes cast, the prisci block's 3
+      // (p. 40), and the votes nobody owns (Urban Jungle, National Guard
+      // Support's counters), which are counted here rather than cast by a
+      // seat, so nothing that reads or redirects a vote can touch them. The
+      // referendum window reads the same function
+      // (docs/meialua-ideas-design.md §3.11).
       const tally = referendumTally(this.state, rf);
       const f = tally.for;
       const a = tally.against;
       // "Any vampire casting votes or ballots AGAINST this referendum
       // burns N blood WHEN THE RESULTS ARE TALLIED" (Cheval de Bataille).
       // Charged HERE rather than at each cast, because the card reaches
-      // votes made before it was played [RTR 19951110]. A vampire that
-      // voted against twice pays twice — the card taxes the casting, and
-      // the ledger of castings is what `rf.votes` is.
+      // votes made before it was played [RTR 19951110]. "Any VAMPIRE
+      // casting" burns it, so a vampire pays once however it cast: a priscus
+      // casting a vote and a ballot is one vampire.
       const tax = rf.againstBloodTaxAtTally ?? 0;
       if (tax > 0) {
-        for (const v of rf.votes) {
-          if (v.inFavor) continue;
-          const voter = v.minion !== undefined ? findMinion(this.state, v.minion) : null;
+        const voters = new Set(castsIn(rf).flatMap((v) => (!v.inFavor && v.minion !== undefined ? [v.minion] : [])));
+        for (const id of voters) {
+          const voter = findMinion(this.state, id);
           if (!voter || voter.kind !== "vampire") continue;
           const pay = Math.min(tax, voter.blood);
           if (pay > 0) this.emit({ type: "BloodBurned", minion: voter.id, amount: pay });
@@ -4136,6 +4141,9 @@ export class VtesEngine implements EngineOps {
     const votesFor = rf.votesFor ?? 0;
     const votesAgainst = rf.votesAgainst ?? 0;
     const passed = rf.passed === true;
+    // VOTES only: "a vampire who cast any VOTES … the number of votes he or
+    // she cast" (Tribunal Judgment) counts no ballot, as the cards that count
+    // a vampire's votes don't [ANK 20211009] [LSJ 20041025].
     const votesByMinion: Record<MinionId, number> = {};
     for (const v of rf.votes) {
       if (v.minion !== undefined) votesByMinion[v.minion] = (votesByMinion[v.minion] ?? 0) + v.count;
@@ -4153,10 +4161,12 @@ export class VtesEngine implements EngineOps {
     // emitted and WHATEVER the outcome — the card does not say "if it
     // passes". Charged per Methuselah, once, however many against-votes
     // they cast, and read off `v.seat` so "including controlling a minion
-    // casting" is covered by construction.
+    // casting" is covered by construction. Every rider here that reads the
+    // casts says "votes OR BALLOTS", so they read `castsIn`.
+    const casts = castsIn(rf);
     for (const pt of rf.postTally ?? []) {
       if (pt.kind === "burnPoolVotedAgainst") {
-        const seats = new Set(rf.votes.filter((v) => !v.inFavor).map((v) => v.seat));
+        const seats = new Set(casts.filter((v) => !v.inFavor).map((v) => v.seat));
         for (const seat of seats) {
           if (getSeat(this.state, seat).ousted) continue;
           this.emit({ type: "PoolBurned", seat, amount: pt.amount });
@@ -4180,9 +4190,9 @@ export class VtesEngine implements EngineOps {
         // favor of AND DOES NOT cast votes or ballots against" (Bribes) —
         // both halves are per SEAT, so a Methuselah who hedged gets
         // nothing, and the player who paid for the card is excluded.
-        const against = new Set(rf.votes.filter((v) => !v.inFavor).map((v) => v.seat));
+        const against = new Set(casts.filter((v) => !v.inFavor).map((v) => v.seat));
         const paid = new Set<SeatId>();
-        for (const v of rf.votes) {
+        for (const v of casts) {
           if (!v.inFavor || v.seat === pt.seat || against.has(v.seat)) continue;
           if (paid.has(v.seat) || getSeat(this.state, v.seat).ousted) continue;
           paid.add(v.seat);
@@ -4217,7 +4227,7 @@ export class VtesEngine implements EngineOps {
         // however many votes they cast, and "other" than the caller's — so
         // the Methuselah who played Treachery pays too if they voted for.
         if (!passed) continue;
-        const seats = new Set(rf.votes.filter((v) => v.inFavor && v.seat !== rf.caller).map((v) => v.seat));
+        const seats = new Set(casts.filter((v) => v.inFavor && v.seat !== rf.caller).map((v) => v.seat));
         for (const seat of seats) {
           if (getSeat(this.state, seat).ousted) continue;
           this.emit({ type: "PoolBurned", seat, amount: pt.amount });
@@ -4421,7 +4431,8 @@ export class VtesEngine implements EngineOps {
    *  docs/crypt-wave-6.md §3 */
   private notifyReferendumLost(rf: ReferendumFrame, how: "cancelled" | "failed"): void {
     const votedAgainst = [
-      ...new Set(rf.votes.flatMap((v) => (!v.inFavor && v.minion !== undefined ? [v.minion] : []))),
+      // "…casts his or her votes OR BALLOTS against" (Traditionalist).
+      ...new Set(castsIn(rf).flatMap((v) => (!v.inFavor && v.minion !== undefined ? [v.minion] : []))),
     ];
     const info = {
       callingMinion: rf.callingMinion ?? null,
@@ -9658,7 +9669,7 @@ export class VtesEngine implements EngineOps {
    * removed (the tally is a fold, so that IS the cancellation), and the
    * vampire joins `abstaining` so the enumeration stops offering them.
    * Every cast of the vampire's records it as `minion` — title, granted
-   * and bought votes alike — so removing by vampire takes them all, which
+   * and bought votes, and ballots — so removing by vampire takes them all, which
    * is what the parenthetical promises. docs/vampire-votes-design.md §4.4
    *
    * Deliberately does nothing else: Scalpel Tongue's lock and blood burn
@@ -9686,13 +9697,15 @@ export class VtesEngine implements EngineOps {
         amount: option.toll,
       });
     }
-    rf.votes.push({
+    const record: CastRecord = {
       seat,
       source: option.source,
       count: option.count,
       inFavor: option.inFavor,
       ...(option.minion !== undefined ? { minion: option.minion } : {}),
-    });
+    };
+    if (option.ballot) (rf.ballots ??= []).push(record);
+    else rf.votes.push(record);
     if (option.source === "edge") {
       rf.usedSources.push("edge");
       this.emit({ type: "EdgeBurned", seat });
@@ -9725,7 +9738,7 @@ export class VtesEngine implements EngineOps {
         [who]: (rf.bloodVotesBought?.[who] ?? 0) + 1,
       };
     } else {
-      rf.usedSources.push(option.source); // a titled vampire
+      rf.usedSources.push(option.source); // a titled vampire, or its ballots
     }
     this.emit({
       type: "VoteCast",
@@ -9735,9 +9748,12 @@ export class VtesEngine implements EngineOps {
       count: option.count,
       inFavor: option.inFavor,
       ...(option.minion !== undefined ? { minion: option.minion } : {}),
+      ...(option.ballot ? { ballot: true as const, block: prisciBlock(rf).side } : {}),
     });
     // "When a vampire votes in this referendum, lock him or her"
-    // (Disarming Presence) — as the votes are cast [RTR 19970425], and
+    // (Disarming Presence) — casting a ballot is voting in the prisci
+    // sub-referendum, so a priscus locks too. As the votes are cast
+    // [RTR 19970425], and
     // a side effect rather than a cost, so an already-locked vampire
     // votes all the same [RTR 19941109].
     if (rf.lockOnVote && option.minion !== undefined) {
@@ -9751,8 +9767,9 @@ export class VtesEngine implements EngineOps {
   /**
    * "Change the votes and ballots of the chosen vampire to votes and ballots
    * of your choice" (Distant Friend, Kindred Coercion superior). The whole
-   * group goes one way (owner ruling 2026-10-24): every cast of the vampire
-   * is turned, and the direction is FIXED for votes it has not cast, so a
+   * group goes one way (owner ruling 2026-10-24): every cast of the vampire,
+   * votes and ballots alike, is turned, and the direction is FIXED for those
+   * it has not cast, so a
    * vampire that has not voted may still abstain but cannot vote the other
    * way [RTR 19991001] [LSJ 20030828]. A Methuselah's own card votes are a
    * separate source and do not move.
@@ -9777,12 +9794,17 @@ export class VtesEngine implements EngineOps {
     ) {
       return;
     }
-    let changed = 0;
-    for (const v of rf.votes) {
-      if (v.minion !== minion || v.inFavor === inFavor) continue;
-      v.inFavor = inFavor;
-      changed += v.count;
-    }
+    const turn = (casts: CastRecord[]): number => {
+      let n = 0;
+      for (const v of casts) {
+        if (v.minion !== minion || v.inFavor === inFavor) continue;
+        v.inFavor = inFavor;
+        n += v.count;
+      }
+      return n;
+    };
+    const changed = turn(rf.votes);
+    const ballotsChanged = turn(rf.ballots ?? []);
     rf.votesChangedTo = { ...(rf.votesChangedTo ?? {}), [minion]: inFavor };
     this.emit({
       type: "VotesChanged",
@@ -9790,30 +9812,38 @@ export class VtesEngine implements EngineOps {
       minion,
       inFavor,
       votesChanged: changed,
+      ...(ballotsChanged > 0 ? { ballotsChanged, block: prisciBlock(rf).side } : {}),
     });
     if (!forceCast) return;
-    const voter = findMinion(this.state, minion);
-    if (!voter) return;
-    const cast = this.pollingOptions(rf, voter.controller).find(
-      (o): o is Extract<LegalOption, { kind: "castVote" }> =>
-        o.kind === "castVote" && o.source === minion && o.inFavor === inFavor,
-    );
-    if (cast) this.castVoteInto(rf, voter.controller, cast);
+    // "…to cast his or her votes AND BALLOTS": each source in turn, asked
+    // again after the first, whose cast can have paid the group's toll.
+    for (const source of [minion, ballotSource(minion)]) {
+      const voter = findMinion(this.state, minion);
+      if (!voter) return;
+      const cast = this.pollingOptions(rf, voter.controller).find(
+        (o): o is Extract<LegalOption, { kind: "castVote" }> =>
+          o.kind === "castVote" && o.source === source && o.inFavor === inFavor,
+      );
+      if (cast) this.castVoteInto(rf, voter.controller, cast);
+    }
   }
 
   forceAbstain(minion: MinionId): void {
     const rf = this.referendum();
     if (!rf) return;
-    const cancelled = rf.votes
-      .filter((v) => v.minion === minion)
-      .reduce((n, v) => n + v.count, 0);
+    const countOf = (casts: CastRecord[]): number =>
+      casts.filter((v) => v.minion === minion).reduce((n, v) => n + v.count, 0);
+    const cancelled = countOf(rf.votes);
+    const ballotsCancelled = countOf(rf.ballots ?? []);
     rf.votes = rf.votes.filter((v) => v.minion !== minion);
+    if (rf.ballots) rf.ballots = rf.ballots.filter((v) => v.minion !== minion);
     rf.abstaining = [...(rf.abstaining ?? []), minion];
     this.emit({
       type: "VampireAbstained",
       actionId: rf.actionId,
       minion,
       votesCancelled: cancelled,
+      ...(ballotsCancelled > 0 ? { ballotsCancelled, block: prisciBlock(rf).side } : {}),
     });
   }
 

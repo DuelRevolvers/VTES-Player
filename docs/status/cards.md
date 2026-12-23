@@ -10,6 +10,8 @@ Bundles A, B, C, D, and F are finished. G and H aren't scheduled.
 
 One known engine gap has no owner decision yet: the engine draws a replacement before the as-played period, and page 7 puts the draw after it (`docs/brujah-camarilla-design.md` §13.8, row 9). Only Infernal Pursuit draws at the right time.
 
+The prisci vote as one block of 3, decided by their ballots (`docs/ballots-design.md` §2). A card that gives "+1 ballot", such as Gratiano (G2), adds to `vampireBallots`.
+
 ## Waiting on the owner
 
 - Opening Bundle E.

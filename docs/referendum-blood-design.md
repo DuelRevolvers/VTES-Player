@@ -46,11 +46,13 @@ blood to cast votes against"*, which the engine already has as a per-cast
 toll. It is **not** that card: *"will cause the loss of blood to vampires
 voting 'no' **before it is played**, as well as after"* [RTR 19951110]. A
 per-cast toll cannot reach a vote already cast, so this can only be a
-sweep at the **tally**, over `rf.votes`.
+sweep at the **tally**, over the votes and ballots cast (`castsIn`).
 
-A vampire that cast against twice pays twice. The card taxes the
-**casting**, and the ledger of castings is what `rf.votes` is — so the
-sweep iterates votes, not voters.
+A vampire pays once, however it cast. The card says "any **vampire** casting
+votes or ballots against this referendum burns 1 blood", so the sweep is over
+voters. An earlier version charged for each cast. That would have charged a
+priscus twice for its vote from a card and its ballot, which the card's "votes
+or ballots" makes one thing.
 
 ## §3 — One hook, a different currency
 

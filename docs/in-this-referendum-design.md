@@ -27,13 +27,14 @@ Nearly all of it — and it was in three places:
 `applyReferendumRiders(frame, state, riders)` in `compile.ts` applies them as the
 referendum opens. **The Justicars' `titleGrant` was re-pointed at the same
 helper**, so "each \<clan\> gets +1 vote" is no longer written twice — the
-drift lesson applied before it could bite. Four riders:
+drift lesson applied before it could bite. The riders:
 
 | Rider | Card | Mechanism |
 | --- | --- | --- |
 | `voteBonusClan` | Istanbul, the Justicars | a granted vote per ready vampire of the clan |
 | `voteBonusTitle` | Investiture | the same grant, keyed on a title |
-| `titledVoteDelta` | Eat the Rich | `voteModifiers` with `titledOnly` |
+| `titledVoteDelta` | Eat the Rich | `voteModifiers` with `titledOnly` and `notTitle: "priscus"` |
+| `priscusBallotDelta` | Eat the Rich | `ReferendumFrame.priscusBallotDelta`, read in `vampireBallots` |
 | `edgeVoteBonus` | Eat the Rich | new `ReferendumFrame.edgeVoteBonus`, added where the Edge's vote is offered |
 | `voteBanSect` | Investiture | new `ReferendumFrame.voteBan`, the inverse of `voteRestriction` |
 
@@ -47,14 +48,13 @@ Fee Stake's `refVoteModifier` claims the same hook with an assign-if-absent, and
 a second assignment would have silently replaced it — and they are skipped for a
 `fromCardInPlay` referendum, which is somebody *else's* referendum about the card.
 
-## 3. Eat the Rich: two sentences, one rule
+## 3. Eat the Rich: two clauses, two riders
 
-"Each priscus gets −1 ballot, each non-priscus titled vampire gets −1 vote" reads
-as two rules and is one in this engine. `docs/ballots-design.md` settled that a
-priscus's ballot is tallied through the vote machinery (priscus is 1 in
-`TITLE_VOTES`), so every titled vampire's count simply drops by one, clamped at
-zero. Implementing it as two modifiers would have double-charged nobody and
-explained nothing.
+"Each priscus gets −1 ballot, each non-priscus titled vampire gets −1 vote" is
+two rules, because a ballot isn't a vote (`docs/ballots-design.md` §2).
+`titledVoteDelta` skips a priscus, and `priscusBallotDelta` takes its ballot.
+Both clamp at zero. An ordinary priscus has no ballot left, and one with a vote
+from a card keeps that vote.
 
 The payout is `refChooseSeatsBurn` with a new sibling to `capBonus`:
 `titledBonus` — "+3 if they control a ready TITLED vampire" — asked of the same

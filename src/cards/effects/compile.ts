@@ -94,6 +94,7 @@ import {
   getMinion,
   getSeat,
   hasVoice,
+  castsIn,
   referendumOpenToPlay,
   huntAmountFor,
   isReady,
@@ -7538,8 +7539,9 @@ function compileModifierOrReaction(spec: CardSpec): CardHandler {
                   if (abstain.age === "younger" && capacityOf(t) >= capacityOf(m)) continue;
                   if (abstain.age === "notOlder" && capacityOf(t) > capacityOf(m)) continue;
                   // A cast records its vampire whatever the source — title,
-                  // granted or bought (docs/vampire-votes-design.md §4.4).
-                  const hasCast = ref.votes.some((v) => v.minion === t.id);
+                  // granted or bought, or a ballot ("a vampire who has cast
+                  // votes OR BALLOTS") (docs/vampire-votes-design.md §4.4).
+                  const hasCast = castsIn(ref).some((v) => v.minion === t.id);
                   if (abstain.onlyIfVoted && !hasCast) continue;
                   // A vampire with nothing to cast, buy or take back has
                   // nothing to abstain from — asked through the ONE vote
@@ -12782,8 +12784,11 @@ export function applyReferendumRiders(
   if (riders.titledVoteDelta !== undefined) {
     frame.voteModifiers = [
       ...(frame.voteModifiers ?? []),
-      { amount: riders.titledVoteDelta, titledOnly: true },
+      { amount: riders.titledVoteDelta, titledOnly: true, notTitle: "priscus" },
     ];
+  }
+  if (riders.priscusBallotDelta !== undefined) {
+    frame.priscusBallotDelta = (frame.priscusBallotDelta ?? 0) + riders.priscusBallotDelta;
   }
   // "Each <clan> / each CARDINAL gets +1 vote" — each matching vampire's own
   // vote, cast with its group (p. 28). Read as votes are counted, not now,

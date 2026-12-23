@@ -7,7 +7,7 @@
  */
 
 import type { ActionFrame, CardHandler, CardInstanceId, CardPlayFrame, ChoiceFrame, ConditionalStatic, MinionId, EngineOps, GameState, HandlerRegistry, LegalOption, MinionState, PermanentInPlay, PermanentStatics, PlayContext, PlayCostCardType, SeatId, VampireTitle } from "../../engine/index.ts";
-import { sequencingOrder, barsFrenzyCards, cannotDiablerize, blockEligibleSeats, blockWouldSucceed, bleedGateBlood, bleedBarred, canReact, reactionsBarred, mayAttemptBlock, canAct, isMinionCardPlay, isGehennaTags, playCostFor, canGainBlood, capacityOf, CITY_TITLES, disciplinesOf, nextStriker, strikeForced, handSizeOf, minionHasTag, currentBleed, currentIntercept, currentStealth, findMinion, getMinion, getSeat, hasVoice, isReady, maneuverBarred, noTimingWindow, playOptionId, predatorOf, preyOf, referendumOpenToPlay, untargetableBy, vampireMayVote, vampireVotes, equipmentMovable, locationsOf, ALL_DISCIPLINES, ALL_CLANS } from "../../engine/index.ts";
+import { sequencingOrder, barsFrenzyCards, cannotDiablerize, blockEligibleSeats, blockWouldSucceed, bleedGateBlood, bleedBarred, canReact, reactionsBarred, mayAttemptBlock, canAct, isMinionCardPlay, isGehennaTags, playCostFor, canGainBlood, capacityOf, CITY_TITLES, disciplinesOf, nextStriker, strikeForced, handSizeOf, minionHasTag, currentBleed, currentIntercept, currentStealth, findMinion, getMinion, getSeat, hasVoice, isReady, maneuverBarred, noTimingWindow, playOptionId, predatorOf, preyOf, referendumOpenToPlay, untargetableBy, vampireMayVote, voteGroup, leftToCast, equipmentMovable, locationsOf, ALL_DISCIPLINES, ALL_CLANS } from "../../engine/index.ts";
 import {
   allocToParams,
   applyReferendumRiders,
@@ -12925,16 +12925,15 @@ export const cardSpecs: CardSpec[] = [
     //  non-priscus titled vampire gets -1 vote, and burning the Edge is worth
     //  1 additional vote."
     //
-    // The two title clauses are ONE rule in this engine: a priscus's ballot is
-    // counted through the vote machinery (docs/ballots-design.md), so every
-    // titled vampire's count simply drops by one (§3).
+    // Two clauses, two counts: a priscus loses its ballot and keeps any votes
+    // it has from cards; every other title loses a vote (§3).
     krcgId: 100605,
     name: "Eat the Rich",
     cardType: "politicalAction",
     bloodCost: 0,
     poolCost: 0,
     requiresSect: ["anarch"],
-    referendumRiders: { titledVoteDelta: -1, edgeVoteBonus: 1 },
+    referendumRiders: { titledVoteDelta: -1, priscusBallotDelta: -1, edgeVoteBonus: 1 },
     usable: [],
     modes: [
       {
@@ -31364,7 +31363,7 @@ const sociopath: CardHandler = {
  * her votes or ballots against a referendum and the referendum fails, he or
  * she gains 1 blood from the blood bank."
  *
- * Read off the cast record: every vote a vampire casts carries it as
+ * Read off the cast record: every vote or ballot a vampire casts carries it as
  * `minion`, title, granted and bought votes alike, so `votedAgainst` is
  * exactly "this vampire cast against". A forced fail (Yoruba Shrine) is a
  * fail. A cancelled referendum is not: it never resolves (crypt-wave-6 §3).
@@ -31554,15 +31553,21 @@ function referendumOf(state: GameState): Extract<GameState["frames"][number], { 
   return null;
 }
 
-/** Which way a vampire's group goes now: a direction a card fixed, else its
- *  first cast, else null (`voteGroup`'s reading, docs/vote-changing-design.md
- *  §2). Turning a group the way it already goes changes nothing, so the
- *  vote-changing cards do not offer it. */
+/** Which way a vampire's group goes now: `voteGroup`'s answer
+ *  (docs/vote-changing-design.md §2). Turning a group the way it already goes
+ *  changes nothing, so the vote-changing cards do not offer it. */
 function groupDirection(
   rf: NonNullable<ReturnType<typeof referendumOf>>,
   minion: MinionId,
 ): boolean | null {
-  return rf.votesChangedTo?.[minion] ?? rf.votes.find((v) => v.minion === minion)?.inFavor ?? null;
+  return voteGroup(rf, minion).inFavor;
+}
+
+/** "2 votes and 1 ballot" — what a forced cast would cast. A priscus with no
+ *  votes from cards has only its ballot. */
+function castWords(left: { votes: number; ballots: number }): string {
+  const part = (n: number, unit: string): string[] => (n > 0 ? [`${n} ${unit}${n > 1 ? "s" : ""}`] : []);
+  return [...part(left.votes, "vote"), ...part(left.ballots, "ballot")].join(" and ");
 }
 
 /**
@@ -31637,11 +31642,6 @@ const distantFriend: CardHandler = {
     if (!hasVoice(ctx.state, ref, t)) return [];
     const now = groupDirection(ref, t.id);
     const superior = entry.tags.includes("superior");
-    // What the vampire could still cast from its own source, each way.
-    const own = vampireVotes(ctx.state, ref, t);
-    const cast = ref.votes
-      .filter((v) => v.minion === t.id && v.source === t.id)
-      .reduce((n, v) => n + v.count, 0);
     const out: LegalOption[] = [];
     for (const inFavor of [true, false]) {
       const dir = inFavor ? "for" : "against";
@@ -31654,12 +31654,12 @@ const distantFriend: CardHandler = {
           params: { dir },
         });
       }
-      const left = own.votes + (inFavor ? own.for : own.against) - cast;
-      if (superior && left > 0 && vampireMayVote(ref, t)) {
+      const left = leftToCast(ctx.state, ref, t, inFavor);
+      if (superior && left.votes + left.ballots > 0 && vampireMayVote(ref, t)) {
         out.push({
           id: `ability:Distant Friend:${entry.card.id}:${dir}:cast`,
           kind: "useAbility",
-          label: `Distant Friend: burn it — ${t.name} casts ${left} ${dir}`,
+          label: `Distant Friend: burn it — ${t.name} casts ${castWords(left)} ${dir}`,
           source: entry.card.id,
           params: { dir, cast: "1" },
         });
@@ -31710,10 +31710,6 @@ const mustafa: CardHandler = {
     // "…controlled by ANOTHER Methuselah" — another than Mustafa's.
     if (ctx.seat === him.controller) return [];
     const now = groupDirection(rf, him.id);
-    const own = vampireVotes(ctx.state, rf, him);
-    const cast = rf.votes
-      .filter((v) => v.minion === him.id && v.source === him.id)
-      .reduce((n, v) => n + v.count, 0);
     const out: LegalOption[] = [];
     for (const t of getSeat(ctx.state, ctx.seat).minions) {
       if (t.kind !== "vampire" || t.clan !== "Toreador" || !isReady(t) || t.blood < 1) continue;
@@ -31721,10 +31717,10 @@ const mustafa: CardHandler = {
       if ((rf.usesThisReferendum ?? []).includes(`${entry.card.id}:${t.id}`)) continue;
       for (const inFavor of [true, false]) {
         const dir = inFavor ? "for" : "against";
-        const left = own.votes + (inFavor ? own.for : own.against) - cast;
+        const left = leftToCast(ctx.state, rf, him, inFavor);
         // Futile when his whole group already goes this way and nothing is
         // left to cast.
-        if (now === inFavor && left <= 0) continue;
+        if (now === inFavor && left.votes + left.ballots <= 0) continue;
         out.push({
           id: `ability:${MUSTAFA}:${entry.card.id}:${t.id}:${dir}`,
           kind: "useAbility",

@@ -85,8 +85,8 @@ export type VampireTitle =
   | "baron"
   | "justicar"
   | "innerCircle"
-  // Sabbat titles (p. 28): bishop 1, archbishop 2, priscus 1, cardinal 3,
-  // regent 4.
+  // Sabbat titles (p. 40): bishop 1, archbishop 2, cardinal 3, regent 4.
+  // A priscus has no votes, but 1 ballot (`TITLE_BALLOTS`).
   | "bishop"
   | "archbishop"
   | "priscus"
@@ -260,7 +260,8 @@ export const TITLE_VOTES: Record<VampireTitle, number> = {
   innerCircle: 4,
   bishop: 1,
   archbishop: 2,
-  priscus: 1,
+  // The prisci's votes are the block's (`PRISCI_BLOCK_VOTES`), not theirs.
+  priscus: 0,
   cardinal: 3,
   regent: 4,
   votes1: 1,
@@ -268,6 +269,16 @@ export const TITLE_VOTES: Record<VampireTitle, number> = {
   magaji: 2,
   kholo: 2,
 };
+
+/** Ballots a title gives in the prisci sub-referendum: "Each ready priscus
+ *  provides 1 ballot" (p. 40). docs/ballots-design.md §2 */
+export const TITLE_BALLOTS: Partial<Record<VampireTitle, number>> = { priscus: 1 };
+
+/** "The prisci as a group have 3 votes" (p. 40). docs/ballots-design.md §2 */
+export const PRISCI_BLOCK_VOTES = 3;
+
+/** Which way the prisci block's votes go now (p. 40): a tie abstains. */
+export type BlockSide = "for" | "against" | "abstain";
 
 /** V5 sects (p. 39). A minion's sect and clan are static facts, set by
  *  fixtures now and parsed from crypt card text at deck import (phase 7).
@@ -2736,10 +2747,29 @@ export type GameEvent =
    *  referendum). docs/abstain-gate-design.md */
   | { type: "CardReturnedToHand"; cardId: CardInstanceId; name: string; seat: SeatId }
   /** "Force a vampire to abstain (this cancels their votes and ballots)". */
-  | { type: "VampireAbstained"; actionId: ActionId; minion: MinionId; votesCancelled: number }
+  | {
+      type: "VampireAbstained";
+      actionId: ActionId;
+      minion: MinionId;
+      votesCancelled: number;
+      /** Ballots taken back, with where the prisci block goes now. Both
+       *  absent when there were none. */
+      ballotsCancelled?: number;
+      block?: BlockSide;
+    }
   /** A card turned this vampire's votes (Distant Friend, Kindred Coercion
    *  superior); `votesChanged` is how many already cast changed side. */
-  | { type: "VotesChanged"; actionId: ActionId; minion: MinionId; inFavor: boolean; votesChanged: number }
+  | {
+      type: "VotesChanged";
+      actionId: ActionId;
+      minion: MinionId;
+      inFavor: boolean;
+      votesChanged: number;
+      /** Ballots that changed side, with where the prisci block goes now.
+       *  Both absent when there were none. */
+      ballotsChanged?: number;
+      block?: BlockSide;
+    }
   /** The referendum stopped without resolving — no result, no effects, and
    *  the calling card is NOT burned. Distinct from failing. */
   | { type: "ReferendumCancelled"; actionId: ActionId; cardName: string }
@@ -2828,6 +2858,10 @@ export type GameEvent =
       count: number;
       inFavor: boolean;
       minion?: MinionId;
+      /** `count` is BALLOTS in the prisci sub-referendum (p. 40), not votes;
+       *  `block` is where the prisci block goes once they're cast. */
+      ballot?: true;
+      block?: BlockSide;
     }
   | { type: "EdgeBurned"; seat: SeatId }
   | {
@@ -4986,6 +5020,16 @@ export type ReferendumAfterEffect =
       counters: number;
     };
 
+/** One cast of votes or of ballots: `minion` is the vampire they belong to,
+ *  absent for a Methuselah's own. */
+export interface CastRecord {
+  seat: SeatId;
+  source: string;
+  count: number;
+  inFavor: boolean;
+  minion?: MinionId;
+}
+
 export interface ReferendumFrame {
   kind: "referendum";
   actionId: ActionId;
@@ -5103,7 +5147,13 @@ export interface ReferendumFrame {
      *  one. docs/fee-stake-design.md §3 */
     titledOnly?: boolean;
     notSect?: Sect;
+    /** "Each NON-PRISCUS titled vampire gets -1 vote" (Eat the Rich). */
+    notTitle?: VampireTitle;
   }>;
+  /** "Each priscus gets -1 ballot" (Eat the Rich), added to a priscus's
+   *  ballots where they are counted (`vampireBallots`).
+   *  docs/ballots-design.md §2 */
+  priscusBallotDelta?: number;
   /** "…once results are tallied" (Scorn of Adonis) — effects that outlive
    *  the tally, applied after ReferendumResolved whatever the outcome. */
   postTally?: Array<
@@ -5219,14 +5269,15 @@ export interface ReferendumFrame {
   /** Every cast, in order. `minion` is the vampire whose votes they were
    *  (the option's `minion`): a vampire's first entry fixes which way the
    *  rest of its votes may go (p. 28). docs/vampire-votes-design.md §4.5 */
-  votes: Array<{
-    seat: SeatId;
-    source: string;
-    count: number;
-    inFavor: boolean;
-    minion?: MinionId;
-  }>;
-  /** Spent vote sources: minion ids, "edge", "caller", "cardvote:<seat>". */
+  votes: CastRecord[];
+  /** Every ballot cast in the prisci sub-referendum (p. 40), in order. Kept
+   *  apart from `votes` so that a sum of votes can never count one; whatever
+   *  reads "votes and ballots" asks `castsIn`. Absent until a ballot is cast,
+   *  and in states saved before ballots existed.
+   *  docs/ballots-design.md §2 */
+  ballots?: CastRecord[];
+  /** Spent vote sources: minion ids, `ballot:<minion>`, "edge", "caller",
+   *  "cardvote:<seat>". */
   usedSources: string[];
   /** "Each vampire with a capacity above N can BURN BLOOD TO GAIN VOTES"
    *  (Mob Rule, Rant!) — an open offer to every Methuselah's qualifying

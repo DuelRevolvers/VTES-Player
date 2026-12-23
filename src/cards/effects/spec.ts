@@ -5530,11 +5530,12 @@ export interface CardSpec {
     /** "Each ready CARDINAL gets one additional vote" (Investiture) — the
      *  same grant, keyed on a title. */
     voteBonusTitle?: VampireTitle;
-    /** "Each non-priscus titled vampire gets -1 vote, each priscus -1
-     *  ballot" (Eat the Rich) — ONE rule here, because this engine counts a
-     *  priscus's ballot through the vote machinery (docs/ballots-design.md):
-     *  every titled vampire's count drops by this much, clamped at zero. */
+    /** "Each NON-PRISCUS titled vampire gets -1 vote" (Eat the Rich) — its
+     *  vote count changes by this much, clamped at zero. */
     titledVoteDelta?: number;
+    /** "Each priscus gets -1 BALLOT" (Eat the Rich) — in the prisci
+     *  sub-referendum, clamped at zero. docs/ballots-design.md §2 */
+    priscusBallotDelta?: number;
     /** "…and burning the Edge is worth N additional vote(s)". */
     edgeVoteBonus?: number;
     /** "\<Sect\> vampires cannot cast votes or ballots during this

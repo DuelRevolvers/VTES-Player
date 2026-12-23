@@ -2410,6 +2410,7 @@ button.keybind.capturing { color: var(--gold); border-color: var(--gold); }
 .stagewin .swseats { border-collapse: collapse; font-size: 12px; width: 100%; }
 .stagewin .swseats th,
 .stagewin .swseats td { text-align: left; padding: 3px 6px; border-bottom: 1px solid var(--line); }
+.stagewin .swblock { font-size: 12px; padding: 4px 6px; }
 
 /* Rulings (docs/meialua-ideas-design.md §8.1) and the Judge (§8.2). */
 .csrulings { margin-top: 0.75rem; }

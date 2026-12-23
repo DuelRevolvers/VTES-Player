@@ -82,10 +82,10 @@ referendum frame is pushed, and it is guarded on `fromCardInPlay` — the
 flag a card in play already uses to tell its own referendums apart from
 any other bearing the same name.
 
-Ruling noted and no-op: *"the votes provided by the Priscii
-sub-referendum are not affected"* [ANK 20180307-1]. The Prisci
-sub-referendum is unmodelled, so there is nothing for the exception to
-carve out.
+*"The votes provided by the Priscii sub-referendum are not affected"*
+[ANK 20180307-1]. A priscus has a ballot and no votes, and the −1 is read
+only where votes are counted (`vampireVotes`), so the block keeps its 3
+(`ballots-design.md` §2). A priscus's votes from cards do lose 1.
 
 ## §4 "+1 vote during referendums THEY CALL" is not a ConditionalStatic
 

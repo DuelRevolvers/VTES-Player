@@ -122,6 +122,27 @@ describe("the policy refuses to pay into a settled referendum", () => {
     expect(decide(state(), free)).toBe("vote:V1:against");
   });
 
+  it("prices a ballot by the votes it moves, not as 1 vote (p. 40)", () => {
+    const options = (swing: number): LegalOption[] => [
+      { id: "vote:V1:against", kind: "castVote", label: "v", source: "V1", count: 2, inFavor: false },
+      { id: "vote:V1:for", kind: "castVote", label: "v", source: "V1", count: 2, inFavor: true },
+      ...[false, true].map((inFavor): LegalOption => ({
+        id: `vote:ballot:V1:${inFavor ? "for" : "against"}`,
+        kind: "castVote",
+        label: "b",
+        source: "ballot:V1",
+        ballot: true,
+        swing,
+        count: 1,
+        inFavor,
+      })),
+    ];
+    // A ballot that turns or starts the block outweighs 2 votes; one that
+    // can't move it doesn't.
+    expect(decide(state(), options(3))).toBe("vote:ballot:V1:against");
+    expect(decide(state(), options(0))).toBe("vote:V1:against");
+  });
+
   it("prefers the FREE source over the tolled one when both push its way", () => {
     const both: LegalOption[] = [
       { id: "pass", kind: "pass", label: "pass" },
