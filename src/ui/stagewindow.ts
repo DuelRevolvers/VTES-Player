@@ -19,6 +19,7 @@
  */
 
 import type {
+  BlockSide,
   CombatFrame,
   DecisionPoint,
   GameState,
@@ -30,8 +31,10 @@ import type {
   SeatId,
 } from "../engine/index.ts";
 import {
+  PRISCI_BLOCK_VOTES,
   capacityOf,
   findMinion,
+  prisciBlock,
   referendumPasses,
   referendumTally,
   unownedVotesIn,
@@ -122,8 +125,9 @@ export interface SeatVotes {
  * `notCast` counts only votes the whole table can see: each vampire that
  * could still vote and hasn't, the Edge, a Methuselah's card-granted
  * votes, and the calling card's vote (`votesNotCast`, the count
- * `referendumDecided` makes). Cards in hand and votes bought with blood can
- * add more, so the window never says a referendum is settled.
+ * `referendumDecided` makes), and the prisci block's 3 while the block
+ * abstains and a ballot could still move it. Cards in hand and votes bought
+ * with blood can add more, so the window never says a referendum is settled.
  */
 export interface VoteTally {
   for: number;
@@ -131,7 +135,20 @@ export interface VoteTally {
   notCast: number;
   /** The votes no Methuselah casts, already inside `for` and `against`. */
   unowned: { for: number; against: number };
+  /** The prisci block (p. 40), its votes already inside `for` and `against`.
+   *  Null when no ballot is cast or could be. */
+  block: BlockVotes | null;
   wouldPass: boolean;
+}
+
+/** The prisci sub-referendum, as the window's own row draws it: the ballots
+ *  each way by vampire, which way they send the block, and its votes.
+ *  docs/ballots-design.md §2 */
+export interface BlockVotes {
+  side: BlockSide;
+  votes: { for: number; against: number };
+  /** BALLOTS, not votes, labeled "Bob: Bronwen". */
+  ballots: { for: VoteSourceCount[]; against: VoteSourceCount[]; notCast: VoteSourceCount[] };
 }
 
 /**
@@ -285,13 +302,19 @@ export function voteBreakdown(
     for (const e of row.for) addTo(out.for, `${row.seat}: ${e.label}`, e.count);
     for (const e of row.against) addTo(out.against, `${row.seat}: ${e.label}`, e.count);
   }
+  // The prisci block's votes are nobody's, so they are in no seat's row.
+  const block = prisciBlock(rf).votes;
+  if (block.for > 0) addTo(out.for, "the prisci block", block.for);
+  if (block.against > 0) addTo(out.against, "the prisci block", block.against);
   return out;
 }
 
 /** A vote source in words. `source` is the engine's key: a minion id,
  *  "edge", "caller", `grant:<card>`, `card:<card>`, `blood:<minion>`,
- *  `hunted:<minion>` or `table:<card>:<seat>`. */
+ *  `ballot:<minion>`, `hunted:<minion>` or `table:<card>:<seat>`. */
 function sourceLabel(state: GameState, rf: ReferendumFrame, source: string): string {
+  // Only the prisci block's row draws these, and it says they're ballots.
+  if (source.startsWith("ballot:")) return sourceLabel(state, rf, source.slice("ballot:".length));
   if (source === "edge") return "the Edge";
   if (source === "caller") return "calling card";
   const grant = /^grant(?:For|Against)?:(.+)$/.exec(source);
@@ -358,7 +381,8 @@ function votesFor(
         addTo(v.inFavor ? row.for : row.against, sourceLabel(state, rf, v.source), v.count);
       }
       for (const u of uncast.sources) {
-        if (u.seat !== s.id) continue;
+        // Ballots aren't votes: they have the prisci block's row.
+        if (u.seat !== s.id || u.ballot) continue;
         // A source that could go either way is one block of votes: the
         // larger of its two sizes, never both.
         addTo(row.notCast, sourceLabel(state, rf, u.source), Math.max(u.for, u.against));
@@ -366,12 +390,24 @@ function votesFor(
       row.totals = { for: sum(row.for), against: sum(row.against), notCast: sum(row.notCast) };
       return row;
     });
+  const now = prisciBlock(rf);
+  const ballots: BlockVotes["ballots"] = { for: [], against: [], notCast: [] };
+  for (const b of rf.ballots ?? []) {
+    addTo(b.inFavor ? ballots.for : ballots.against, `${b.seat}: ${sourceLabel(state, rf, b.source)}`, b.count);
+  }
+  for (const u of uncast.sources) {
+    if (u.ballot) addTo(ballots.notCast, `${u.seat}: ${sourceLabel(state, rf, u.source)}`, Math.max(u.for, u.against));
+  }
+  const inPlay = ballots.for.length + ballots.against.length + ballots.notCast.length > 0;
+  // While the block abstains, any ballot still to come sends its votes one way.
+  const blockNotCast = now.side === "abstain" && ballots.notCast.length > 0 ? PRISCI_BLOCK_VOTES : 0;
   return {
     tally: {
       for: cast.for,
       against: cast.against,
-      notCast: seats.reduce((n, r) => n + r.totals.notCast, 0),
+      notCast: seats.reduce((n, r) => n + r.totals.notCast, 0) + blockNotCast,
       unowned: unownedVotesIn(state, rf),
+      block: inPlay ? { side: now.side, votes: now.votes, ballots } : null,
       wouldPass: referendumPasses(rf, cast),
     },
     seats,

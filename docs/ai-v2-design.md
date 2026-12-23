@@ -1,5 +1,8 @@
 # AI v2 — a search agent (2026-09-06)
 
+**Out of date on strength:** since December 23, 2026, this agent beats the
+policy and is the optional Hard bot. See `ai-value-function-design.md` §9.
+
 `docs/richer-options-design.md` §8 ended with a measured claim:
 weight-tweaking is exhausted, because a policy is an argmax over one option
 list and a plan is about the position a move leads to. This is the attempt
@@ -157,7 +160,7 @@ deduction**, because deck lists are private in VTES.
 ```
 npm run bench -- --search 1 --deals 30 --precon Hecata
 npm run bench -- --search lookahead=0 --deals 30     # the control
-npm run bench -- --search pool=4,preyPool=-3 --deals 30
+npm run bench -- --search fitted=0,pool=4,preyPool=-3 --deals 30
 ```
 
 `--search` puts the search agent in the challenger seat; its value weights

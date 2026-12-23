@@ -94,10 +94,13 @@ import {
   getMinion,
   getSeat,
   hasVoice,
+  castsIn,
   referendumOpenToPlay,
   huntAmountFor,
   isReady,
   playCostFor,
+  typesAsPlayed,
+  cardNamedInPlay,
   untargetableBy,
   bearerBarsCard,
   barsFrenzyCards,
@@ -118,6 +121,7 @@ import {
   locationBearers,
   locationsOf,
   halvedCost,
+  isHandStrike,
 } from "../../engine/index.ts";
 import type {
   CardMode,
@@ -1068,7 +1072,7 @@ export function modeRefusal(
   // attempts to block (Blessing of Chaos). docs/malkavian-design.md §14.2
   if (mode.discipline !== null && state !== null) {
     const types = spec.cardType
-      ? COST_TYPES_BY_CARD_TYPE[spec.cardType]
+      ? costTypesOf({ cardType: spec.cardType }, mode)
       : (spec.costTypes?.(mode.level) ?? []);
     const banned = bannedDisciplinesFor(m, state, types.includes("actionModifier"));
     if (banned.size > 0 && !disciplineOkWithout(m, mode, banned)) return { code: "barred" };
@@ -1164,9 +1168,8 @@ function disciplineOk(m: MinionState, mode: CardMode): boolean {
   return list.some((d) => hasAt(d) || grantedAt(d));
 }
 
-/** Which `PlayCostMod` types each spec card type counts as. A dual-typed
- *  card counts under BOTH halves of its printed type line, which is what
- *  makes "reaction cards cost +1" reach an Action Modifier/Reaction.
+/** The printed type line of each spec card type, as `PlayCostMod` types.
+ *  What a play of a dual-typed card counts as is `costTypesOf`'s question.
  *  docs/play-cost-design.md §2 */
 const COST_TYPES_BY_CARD_TYPE: Record<CardSpec["cardType"], PlayCostCardType[]> = {
   action: ["action"],
@@ -1188,6 +1191,37 @@ const COST_TYPES_BY_CARD_TYPE: Record<CardSpec["cardType"], PlayCostCardType[]> 
   // vampire is never played (docs/crypt-plan.md §4).
   crypt: [],
 };
+
+/**
+ * The types a play of this card counts as. "Card with multiple types … are
+ * considered of the type they are played as, not both" [PIB 20150924-2], so
+ * with a mode, a dual-typed card has only the type of that mode. With `null`
+ * the question is what the printed card is, and it has both.
+ *
+ * A Modifier/Reaction card whose mode has no `role` (Mob Rule) is one or the
+ * other by who plays it, which a mode can't say: it keeps both here, and
+ * `typesAsPlayed` settles it where the minion is known.
+ *
+ * "strike" is narrower than a type line: a combat card whose chosen mode
+ * sets a strike (Ensnare a Beast names these).
+ * docs/tzimisce-design.md §1, wave E2
+ */
+function costTypesOf(
+  spec: Pick<CardSpec, "cardType">,
+  mode: CardMode | null,
+): PlayCostCardType[] {
+  const printed = COST_TYPES_BY_CARD_TYPE[spec.cardType];
+  if (!mode) return [...printed];
+  const window = combatWindowFor(mode);
+  let types = [...printed];
+  if (spec.cardType === "modifierOrCombat" || spec.cardType === "actionOrCombat") {
+    types = types.filter((t) => (t === "combat") === (window !== null));
+  } else if (spec.cardType === "modifierOrReaction" && mode.role) {
+    types = [mode.role === "modifier" ? "actionModifier" : "reaction"];
+  }
+  if (window === "combat.chooseStrike") types.push("strike");
+  return types;
+}
 
 /**
  * An action card's announced tags (`ActionAnnounced.cardTags`): its printed
@@ -1222,9 +1256,10 @@ function costOf(
   /** The minion this play would TARGET (a master's attach target), for
    *  modifiers keyed to the target rather than the payer (design §2). */
   target?: MinionId | null,
+  /** The chosen X of a card whose printed blood cost is X. */
+  xBlood = 0,
 ): { blood: number; pool: number } {
-  const types = [...COST_TYPES_BY_CARD_TYPE[spec.cardType]];
-  if (mode && combatWindowFor(mode) === "combat.chooseStrike") types.push("strike");
+  const types = costTypesOf(spec, mode ?? null);
   // A bleed action card's announcement costs Tainted Vitae's blood on top
   // of the card's own, which is paid later, at resolution (p. 27) — so the
   // GATE asks for both and the payment sites each charge their own.
@@ -1238,7 +1273,7 @@ function costOf(
     ctx.state,
     {
       name: spec.name,
-      bloodCost: spec.bloodCost,
+      bloodCost: spec.bloodCost + xBlood,
       poolCost: spec.poolCost ?? 0,
       types,
       requires: mode ? modeDisciplines(mode) : [],
@@ -1272,10 +1307,11 @@ export function handPlayCost(
   minion: MinionState | null,
   mode: DisciplineLevel | null,
   target?: MinionId | null,
+  variant?: string,
 ): { blood: number; pool: number } {
   return playCostFor(
     ctx.state,
-    pricedCardOf(handler, mode, undefined),
+    pricedCardOf(handler, mode, variant),
     minion,
     ctx.action,
     ctx.combat,
@@ -5037,6 +5073,8 @@ function combatWindowFor(mode: CardMode): WindowId | null {
       case "attachSelfWeapon":
       case "combatCredits":
       case "combatCostModOnOpponent":
+      // "Only usable before range is determined" (Inner Essence).
+      case "combatCostCredit":
       // "Only usable before range is determined" — the whole
       // play-from-hand family (docs/play-from-hand-design.md).
       case "playFromHand":
@@ -5144,7 +5182,29 @@ function combatWindowsFor(mode: CardMode): WindowId[] {
     return ["combat.range", "combat.beforeStrikes", "combat.press"];
   }
   const w = combatWindowFor(mode);
+  // "Must be used before strike resolution … Can be played after both strikes
+  // have been chosen" [RTR 19960112]: a card that makes hand strikes
+  // aggravated has the step after the strikes are chosen too.
+  // docs/tzimisce-design.md §8.5
+  if (w === "combat.beforeStrikes" && mode.effects.some(makesHandsAggravated)) {
+    return ["combat.beforeStrikes", "combat.beforeResolution"];
+  }
   return w ? [w] : [];
+}
+
+/** "Damage from this vampire's hand strikes is aggravated", for the round or
+ *  for the combat. */
+function makesHandsAggravated(e: EffectPrimitive): boolean {
+  return e.kind === "handStrikesAggravated" || e.kind === "handStrikesAggravatedCombat";
+}
+
+/** Has this side chosen a hand strike that hasn't resolved? After strikes are
+ *  chosen, making hand strikes aggravated can only matter to one: a dodge or
+ *  a weapon gains nothing, and an additional strike has its own turn. Bundi's
+ *  strike is a hand strike too. docs/tzimisce-design.md §8.5 */
+function handStrikeChosen(cf: CombatFrame, side: "acting" | "opposing"): boolean {
+  const strike = cf.strikes[side];
+  return strike !== null && isHandStrike(strike);
 }
 
 /** Combat cards: playable only by the two combatants; being locked does
@@ -5559,6 +5619,19 @@ function compileCombatCard(spec: CardSpec): CardHandler {
           }
           if (m.blood <= foe.blood) {
             refuse(ctx, "other", "needs more blood than the opposing vampire");
+            continue;
+          }
+        }
+        // "BURN 1 BLOOD to make the damage from this vampire's hand strikes
+        // aggravated" (Chiropteran Marauder): an effect, not the card's cost,
+        // so no reducer touches it, and the card "cannot be played if the
+        // minion cannot afford to burn the blood" [ANK 20210226].
+        const hands = mode.effects.find((e) => e.kind === "handStrikesAggravated");
+        const burn = hands?.kind === "handStrikesAggravated" ? (hands.bloodCost ?? 0) : 0;
+        if (burn > 0) {
+          const needed = costOf(spec, ctx, m, mode).blood + burn;
+          if (m.blood < needed) {
+            refuse(ctx, "cost", `${needed} blood`);
             continue;
           }
         }
@@ -6071,6 +6144,14 @@ function compileCombatCard(spec: CardSpec): CardHandler {
             break;
           }
           case "combat.beforeResolution": {
+            if (mode.effects.some(makesHandsAggravated)) {
+              if (!handStrikeChosen(cf, side)) {
+                refuse(ctx, "other", "needs a hand strike");
+                continue;
+              }
+              options.push(makeOption(spec, card, m, mode, {}));
+              break;
+            }
             const load = mode.effects.find((e) => e.kind === "loadAmmo");
             if (load?.kind !== "loadAmmo") { refuse(ctx, "window"); continue; }
             const gun = ammoTargetGun(cf, side, m, load.minGunUses);
@@ -6277,12 +6358,15 @@ function compileCombatCard(spec: CardSpec): CardHandler {
               continue;
             }
             if (prevent.perBloodX) {
-              const maxX = Math.min(
-                m.blood - costOf(spec, ctx, m, mode).blood,
-                Math.max(0, pd.amount - prevent.base),
-              );
-              if (maxX < 0) refuse(ctx, "cost", `${costOf(spec, ctx, m, mode).blood} blood`);
+              // X is the card's cost [LSJ 19970224], so each X is priced
+              // with it: a discount or a waiver reaches X too.
+              const maxX = Math.max(0, pd.amount - prevent.base);
               for (let x = 0; x <= maxX; x++) {
+                const blood = costOf(spec, ctx, m, mode, null, x).blood;
+                if (m.blood < blood) {
+                  if (x === 0) refuse(ctx, "cost", `${blood} blood`);
+                  break;
+                }
                 options.push(makeOption(spec, card, m, mode, { x: String(x) }));
               }
             } else {
@@ -6388,6 +6472,7 @@ function compileCombatCard(spec: CardSpec): CardHandler {
               ops.chooseCardStrike(play, {
                 combatEnds: true,
                 unlockSelf: e.unlockSelf,
+                ...(e.unlockOpponent ? { unlockOpponent: true as const } : {}),
                 ...(riders.length ? { ridersOnResolve: riders } : {}),
               });
             }
@@ -6506,6 +6591,20 @@ function compileCombatCard(spec: CardSpec): CardHandler {
             break;
           case "combatCostModOnOpponent":
             ops.addCombatCostModOnOpponent(play, e.mod);
+            break;
+          case "combatCostCredit":
+            if (!play.minion) throw new Error(`${spec.name}: no combatant`);
+            ops.addCombatPlayCostMod({
+              amount: -e.amount,
+              pays: "blood",
+              cardTypes: ["combat"],
+              once: true,
+              optional: spec.name,
+              minionId: play.minion,
+            });
+            if (e.gainBlood) {
+              ops.emit({ type: "BloodGained", minion: play.minion, amount: e.gainBlood });
+            }
             break;
           case "strikeWeaponCost": {
             // X is read AT RESOLUTION from the card chosen at play time.
@@ -6764,6 +6863,9 @@ function compileCombatCard(spec: CardSpec): CardHandler {
             });
             break;
           case "handStrikesAggravated":
+            if (e.bloodCost && play.minion) {
+              ops.emit({ type: "BloodBurned", minion: play.minion, amount: e.bloodCost });
+            }
             ops.setHandStrikesAggravated(play);
             break;
           case "maneuver":
@@ -6835,10 +6937,8 @@ function compileCombatCard(spec: CardSpec): CardHandler {
             ops.preventDamage(play, Number.MAX_SAFE_INTEGER);
             break;
           case "prevent": {
+            // X is the card's cost, paid with it (`printedXBlood`).
             const x = Number(play.params["x"] ?? "0");
-            if (x > 0 && play.minion) {
-              ops.emit({ type: "BloodBurned", minion: play.minion, amount: x });
-            }
             ops.preventDamage(
               play,
               e.base + x,
@@ -7538,8 +7638,9 @@ function compileModifierOrReaction(spec: CardSpec): CardHandler {
                   if (abstain.age === "younger" && capacityOf(t) >= capacityOf(m)) continue;
                   if (abstain.age === "notOlder" && capacityOf(t) > capacityOf(m)) continue;
                   // A cast records its vampire whatever the source — title,
-                  // granted or bought (docs/vampire-votes-design.md §4.4).
-                  const hasCast = ref.votes.some((v) => v.minion === t.id);
+                  // granted or bought, or a ballot ("a vampire who has cast
+                  // votes OR BALLOTS") (docs/vampire-votes-design.md §4.4).
+                  const hasCast = castsIn(ref).some((v) => v.minion === t.id);
                   if (abstain.onlyIfVoted && !hasCast) continue;
                   // A vampire with nothing to cast, buy or take back has
                   // nothing to abstain from — asked through the ONE vote
@@ -9320,18 +9421,11 @@ function addLockGrant(spec: CardSpec, handler: CardHandler): void {
     // Headquarters/ is not in play" (The Mausoleum, Venice). ONE helper,
     // because the answer is needed for the option's label and again for
     // the grant, and those two drifting apart is how a player gets told
-    // "+2 votes" and handed 1. Attached cards are searched as well as seat
-    // permanents: nothing named here is attached today, but a lookup that
-    // only reads `seat.permanents` is the recurring bug in this codebase.
+    // "+2 votes" and handed 1.
     const voteAmount = (state: GameState): number => {
       const extra = lg.extraUnlessInPlay;
       if (!extra) return lg.amount;
-      const inPlay = state.seats.some(
-        (s) =>
-          s.permanents.some((p) => p.card.name === extra.card) ||
-          s.minions.some((m) => m.attached.some((p) => p.card.name === extra.card)),
-      );
-      return lg.amount + (inPlay ? 0 : extra.amount);
+      return lg.amount + (cardNamedInPlay(state, extra.card) ? 0 : extra.amount);
     };
     const optionsForGrant = (
       lg: NonNullable<NonNullable<CardSpec["permanent"]>["lockGrant"]>,
@@ -12782,8 +12876,11 @@ export function applyReferendumRiders(
   if (riders.titledVoteDelta !== undefined) {
     frame.voteModifiers = [
       ...(frame.voteModifiers ?? []),
-      { amount: riders.titledVoteDelta, titledOnly: true },
+      { amount: riders.titledVoteDelta, titledOnly: true, notTitle: "priscus" },
     ];
+  }
+  if (riders.priscusBallotDelta !== undefined) {
+    frame.priscusBallotDelta = (frame.priscusBallotDelta ?? 0) + riders.priscusBallotDelta;
   }
   // "Each <clan> / each CARDINAL gets +1 vote" — each matching vampire's own
   // vote, cast with its group (p. 28). Read as votes are counted, not now,
@@ -14047,9 +14144,9 @@ export function compileSpec(spec: CardSpec): CardHandler {
   if (spec.delayedReplaceUntil) handler.delayedReplaceUntil = spec.delayedReplaceUntil;
   if (spec.successUnlocksActor) handler.successUnlocksActor = spec.successUnlocksActor;
   if (spec.huntAction) handler.huntAction = true;
-  // The printed type line, for cancel-as-played effects that name a type.
-  // A dual-typed Action Modifier/Reaction really is a reaction card, so it
-  // counts as one however this particular play is being made.
+  // The printed type line: this card CAN be played as a reaction. Which type
+  // one play is, for cancel-as-played effects that name a type, is the
+  // engine's to stamp (`CardPlayFrame.isReaction`) [PIB 20150924-2].
   if (spec.cardType === "reaction" || spec.cardType === "modifierOrReaction") {
     handler.isReactionCard = true;
   }
@@ -14110,15 +14207,23 @@ export function compileSpec(spec: CardSpec): CardHandler {
   // The types a play-cost modifier can key on. Central for the same
   // reason as `requiresDisciplines` (docs/play-cost-design.md §2).
   handler.costTypes = (mode, variant) => {
-    const types = [...COST_TYPES_BY_CARD_TYPE[spec.cardType]];
-    // "Strike cards" is narrower than a type line: a combat card whose
-    // CHOSEN mode sets a strike (Ensnare a Beast names these).
-    if (spec.modes.length > 0) {
-      const m = modeOf(spec, mode, variant);
-      if (combatWindowFor(m) === "combat.chooseStrike") types.push("strike");
-    }
+    if (spec.modes.length === 0) return costTypesOf(spec, null);
+    const m = modeOf(spec, mode, variant);
+    if (mode !== null) return costTypesOf(spec, m);
+    // Asked of the printed card: both types, and "strike" as its first mode
+    // answers it.
+    const types = costTypesOf(spec, null);
+    if (combatWindowFor(m) === "combat.chooseStrike") types.push("strike");
     return types;
   };
+  // "The 'X' in card text refers to the cost of the card" [LSJ 19970224]
+  // (Hidden Strength). Every other `perBloodX` is a "burn X blood" effect,
+  // which is no part of the price.
+  const xIsCost = (m: CardMode): boolean => m.effects.some((e) => e.kind === "prevent" && e.perBloodX);
+  if (spec.modes.some(xIsCost)) {
+    handler.printedXBlood = (mode, params) =>
+      xIsCost(modeOf(spec, mode, params["variant"])) ? Number(params["x"] ?? "0") : 0;
+  }
   // What this mode would DO, in families — so an agent can weigh one play
   // against another without reading card text, and the screen could one
   // day say (docs/richer-options-design.md §5). Per MODE, because the
@@ -16977,7 +17082,8 @@ function addCryptAbilities(
       if (!bearer || findMinion(ops.state, info.minion)?.kind !== "vampire") return;
       const h = ops.registry[info.name];
       if (!h) return;
-      if (!(h.costTypes?.(info.mode, info.variant) ?? []).includes("actionModifier")) return;
+      const types = typesAsPlayed(ops.state, h.costTypes?.(info.mode, info.variant) ?? [], info.minion);
+      if (!types.includes("actionModifier")) return;
       const disc = h.requiresDisciplines?.(info.mode, info.variant) ?? [];
       if (!pmd.requiresDiscipline.some((d) => disc.includes(d))) return;
       const source = `${spec.name}:${entry.card.id}`;
@@ -17970,17 +18076,31 @@ function addCryptAbilities(
       if (!bearer || ctx.seat !== (entry.controller ?? owner.seat)) return out;
 
       // "Once each ROUND of combat … make the damage from their hand
-      // strikes aggravated that round" (Crossbreaker). Before strikes,
-      // because that is when the flag has to be set to matter.
-      if (aggro && cf && ctx.window === "combat.beforeStrikes") {
+      // strikes aggravated that round" (Crossbreaker, Lady Vadislava), or
+      // once each COMBAT (Lambach). Before strikes are chosen, or after, up
+      // to their resolution [RTR 19960112]: the same two steps, and the same
+      // question, as a card that says it (`combatWindowsFor`).
+      // docs/tzimisce-design.md §8.5
+      if (
+        aggro &&
+        cf &&
+        (ctx.window === "combat.beforeStrikes" || ctx.window === "combat.beforeResolution")
+      ) {
         const side = cf.acting === bearer.id ? "acting" : cf.opposing === bearer.id ? "opposing" : null;
-        if (side && bearer.blood >= aggro.blood && !cf.handStrikesAggravated[side]) {
+        const used = aggro.per === "combat" ? cf.usedThisCombat : cf.usedThisRound;
+        if (
+          side &&
+          bearer.blood >= aggro.blood &&
+          !used.includes(entry.card.id) &&
+          !cf.handStrikesAggravated[side] &&
+          (ctx.window === "combat.beforeStrikes" || handStrikeChosen(cf, side))
+        ) {
           out.push({
             id: `ability:${spec.name}:${entry.card.id}:aggravated`,
             kind: "useAbility",
             label: `${spec.name}: burn ${aggro.blood} blood — hand strikes aggravated this round`,
             source: entry.card.id,
-            params: { act: "aggravated" },
+            params: { act: "aggravated", blood: String(aggro.blood) },
           });
         }
       }
@@ -18028,6 +18148,8 @@ function addCryptAbilities(
         if (owner.minion) {
           ops.emit({ type: "BloodBurned", minion: owner.minion, amount: aggro.blood });
           ops.setHandStrikesAggravatedFor(owner.minion);
+          if (aggro.per === "combat") ops.markUsedThisCombat(entry.card.id);
+          else ops.markUsedThisRound(entry.card.id);
         }
         return;
       }
@@ -18990,7 +19112,8 @@ function addOptionCost(spec: CardSpec, handler: CardHandler): void {
       // on one, so it is asked only when there is a mode to find.
       const mode = spec.modes.length > 0 ? modeOf(spec, o.mode, o.params["variant"]) : undefined;
       const target = o.params["target"] ?? null;
-      const cost = costOf(spec, ctx, minion, mode, target);
+      const x = handler.printedXBlood?.(o.mode, o.params) ?? 0;
+      const cost = costOf(spec, ctx, minion, mode, target, x);
       return { ...o, cost };
     });
 }
@@ -21544,7 +21667,9 @@ function addLocationAbilities(spec: CardSpec, handler: CardHandler): void {
   const combatEnd = perm?.combatEndGrant;
   const drawBury = perm?.unlockDrawBury;
   const toUnc = perm?.unlockBloodToUncontrolled;
+  const gainIf = perm?.unlockGainIfInPlay;
   const strikeGrant = perm?.grantsStrikePerCombat;
+  const paidStrike = perm?.strikeForBlood;
   const vest = perm?.preventByStrikeSource;
   const parry = perm?.preventEachMeleeStrike;
   const refight = perm?.rematchAfterCombat;
@@ -21588,7 +21713,9 @@ function addLocationAbilities(spec: CardSpec, handler: CardHandler): void {
     !combatEnd &&
     !drawBury &&
     !toUnc &&
+    !gainIf &&
     !strikeGrant &&
+    !paidStrike &&
     !vest &&
     !parry &&
     !refight &&
@@ -21618,6 +21745,7 @@ function addLocationAbilities(spec: CardSpec, handler: CardHandler): void {
     spec.cardType === "equipment" && equipmentBarred(cf, bearer);
 
   if (frenzy) handler.abilityInAsPlayed = true;
+  if (paidStrike) handler.rangedStrikeForBlood = paidStrike.blood;
   // "ANY Methuselah can …": the options above are built for `ctx.seat`, and
   // without this flag the engine only asks the controller's card at all.
   if (transfers?.burnByAnySeat || transfers?.tutor) handler.abilityAnySeat = true;
@@ -22420,6 +22548,21 @@ function addLocationAbilities(spec: CardSpec, handler: CardHandler): void {
         }
       }
     }
+    // "If the card named /Purchase Pact/ is in play during your unlock phase,
+    // Radu can gain 1 blood": under any controller, and in torpor too, since
+    // he doesn't say "ready" [LSJ 20011022]. A full vampire gains nothing.
+    if (gainIf && ctx.window === "turn.unlock" && ctx.turnSeat === controller && !entry.usedThisPhase) {
+      const bearer = owner.minion ? findMinion(ctx.state, owner.minion) : null;
+      if (bearer && canGainBlood(bearer) && cardNamedInPlay(ctx.state, gainIf.card)) {
+        out.push({
+          id: `ability:${spec.name}:${entry.card.id}:gain`,
+          kind: "useAbility",
+          label: `${bearer.name}: gain ${gainIf.amount} blood (${gainIf.card} is in play)`,
+          source: entry.card.id,
+          params: { act: "gainIfInPlay" },
+        });
+      }
+    }
     // "Once each combat, this Ravnos can strike: dodge" (Treasured
     // Samadji) — equipment granting a SPECIFIED strike (§7).
     if (
@@ -22454,6 +22597,37 @@ function addLocationAbilities(spec: CardSpec, handler: CardHandler): void {
           label: `${spec.name}: strike ${strikeGrant.kind}`,
           source: entry.card.id,
           params: { act: "grantStrike" },
+        });
+      }
+    }
+    // "Laika can burn 1 blood to strike: 2R damage": no limit, so every
+    // strike she chooses, while she has the blood. The gates are a weapon
+    // strike's, less the ones about equipment. docs/tzimisce-design.md §8.5
+    if (paidStrike && ctx.combat && ctx.window === "combat.chooseStrike" && owner.minion) {
+      const cf = ctx.combat;
+      const bearer = findMinion(ctx.state, owner.minion);
+      const side = cf.acting === owner.minion ? "acting" : cf.opposing === owner.minion ? "opposing" : null;
+      if (
+        side &&
+        bearer &&
+        bearer.blood >= paidStrike.blood &&
+        nextStriker(cf) === side &&
+        !strikeForced(cf, side) &&
+        // Not a hand strike (Immortal Grapple), and not the weapon this
+        // round's strike is committed to (.44 ruling, p. 47).
+        !cf.handStrikesOnly &&
+        cf.committedStrike[side] === null
+      ) {
+        out.push({
+          id: `ability:${spec.name}:${entry.card.id}:strike`,
+          kind: "useAbility",
+          label: `${spec.name}: burn ${paidStrike.blood} blood to strike: ${paidStrike.damage}R damage`,
+          source: entry.card.id,
+          params: {
+            act: "strikeForBlood",
+            blood: String(paidStrike.blood),
+            damage: String(paidStrike.damage),
+          },
         });
       }
     }
@@ -23594,6 +23768,20 @@ function addLocationAbilities(spec: CardSpec, handler: CardHandler): void {
       ops.grantStrikeToMinion(owner.minion, { kind: strikeGrant.kind });
     };
   }
+  if (paidStrike) {
+    // Paid as it's chosen, so a dodge doesn't save the blood. The op is the
+    // weapons', and `isWeaponStrike` asks the card's tag, as for Heroic
+    // Might's strike.
+    extraUse["strikeForBlood"] = (entry, owner, _choice, ops) => {
+      if (!owner.minion) return;
+      ops.emit({ type: "BloodBurned", minion: owner.minion, amount: paidStrike.blood });
+      ops.chooseWeaponStrike(owner.minion, entry.card.id, {
+        name: spec.name,
+        damage: paidStrike.damage,
+        ranged: true,
+      });
+    };
+  }
   if (combatEnd) {
     extraUse["endCombat"] = (entry, owner, choice, ops) => {
       // Blood INSTEAD of locking (Tommaso), not as well: the card names
@@ -23625,6 +23813,14 @@ function addLocationAbilities(spec: CardSpec, handler: CardHandler): void {
       // A move: off Menele to the bank, then from the bank to the card.
       ops.emit({ type: "BloodBurned", minion: bearer.id, amount: toUnc.amount });
       ops.emit({ type: "UncontrolledBloodAdded", seat: bearer.controller, minion: target, amount: toUnc.amount });
+    };
+  }
+  if (gainIf) {
+    extraUse["gainIfInPlay"] = (entry, owner, _choice, ops) => {
+      const bearer = owner.minion ? findMinion(ops.state, owner.minion) : null;
+      if (!bearer) return;
+      entry.usedThisPhase = true;
+      ops.emit({ type: "BloodGained", minion: bearer.id, amount: gainIf.amount });
     };
   }
   if (drawBury) {

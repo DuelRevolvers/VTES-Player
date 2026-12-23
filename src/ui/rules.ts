@@ -389,7 +389,8 @@ export const RULE_SECTIONS: RuleSection[] = [
         <li><b>Camarilla</b> — 1 primogen, 2 prince, 3 justicar, 4 Inner
         Circle.</li>
         <li><b>Sabbat</b> — 1 bishop, 2 archbishop, 3 cardinal, 4 regent.
-        The <b>prisci</b> vote as a block worth 3.</li>
+        The <b>prisci</b> vote as a block worth 3, decided by their
+        ballots.</li>
         <li><b>Anarch</b> — 2 baron.</li>
         <li><b>Laibon</b> — kholo and magaji.</li>
         <li>An <b>Independent</b> may carry votes printed on their own card,
@@ -398,9 +399,12 @@ export const RULE_SECTIONS: RuleSection[] = [
       <p class="rulenote"><b>Locked vampires still vote.</b> Votes need the
       vampire to be <b>ready</b> — in the ready region — and being locked
       makes no difference at all. (p. 28)</p>
-      <p><b>Ballots</b> are votes by another name, used by some cards; a
-      minion must cast all their votes and ballots the same way. The
-      <b>Edge</b> can be burned for 1 vote, and a political action card can
+      <p><b>Ballots</b> aren't votes. Each ready priscus has 1 ballot, for or
+      against, and all the prisci at the table share one block of 3 votes.
+      The side with more ballots gets the 3 votes, and on a tie the block
+      abstains, so it can shift as ballots come in. (p. 40) A vampire must
+      cast all their votes and ballots the same way.</p>
+      <p>The <b>Edge</b> can be burned for 1 vote, and a political action card can
       be burned from hand for 1 — at most one card vote per Methuselah per
       referendum.</p>
       <p><b>City titles</b> — prince, baron and archbishop are tied to a
@@ -640,11 +644,17 @@ export const RULE_SECTIONS: RuleSection[] = [
         involves you, such as a bleed you can block. Turn it off with
         <b>Tips</b> in ⚙ Settings.</li>
         <li><b>💡 Hint</b>, on your decision bar, lists the five options a
-        bot would rate best, with a bar for each. Click one to see where it
-        is; you still make the move. It's how a bot plays, not a way to
-        win. In a shared game, the host chooses whether to <b>Allow
+        Normal bot would rate best, with a bar for each. Click one to see
+        where it is; you still make the move. It's how a bot plays, not a
+        way to win. In a shared game, the host chooses whether to <b>Allow
         hints</b> (never under tournament rules). Turn the button off with
         <b>Hints</b> in ⚙ Settings.</li>
+        <li><b>Bot difficulty.</b> In Settings → Bots, on the main menu,
+        each bot seat has a <b>Difficulty</b>, Normal or Hard, separate
+        from how it plays. Hard looks one move ahead before it decides. It
+        never sees hidden cards. Press <b>Save names</b> to keep your
+        choice; saved games remember it. Bots in a hosted game, a bot that
+        takes over a seat and the tutorial's bots play Normal.</li>
         <li><b>New to the game?</b> Choose <b>Learn to play</b> on the main
         menu. It deals a short guided game, your Toreador against two bots'
         Ministry, and a panel walks you through two turns: transfers, a

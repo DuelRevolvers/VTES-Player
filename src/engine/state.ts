@@ -85,8 +85,8 @@ export type VampireTitle =
   | "baron"
   | "justicar"
   | "innerCircle"
-  // Sabbat titles (p. 28): bishop 1, archbishop 2, priscus 1, cardinal 3,
-  // regent 4.
+  // Sabbat titles (p. 40): bishop 1, archbishop 2, cardinal 3, regent 4.
+  // A priscus has no votes, but 1 ballot (`TITLE_BALLOTS`).
   | "bishop"
   | "archbishop"
   | "priscus"
@@ -199,7 +199,7 @@ export const CLANS: string[] = [
  * Wave 121's Johannes Castelein brought Dementation the same way, and
  * opening Tremere antitribu (0.11.88) brought Obtenebration with Elena
  * Mendoza Vasquez and Kij Dansky. Opening Brujah antitribu (0.11.99)
- * brought Quietus with Rodrigo.
+ * brought Quietus with Rodrigo, and Lady Vadislava brought Necromancy.
  * docs/burn-the-equipment-design.md §3, docs/first-blood-tremere-design.md §4,
  * docs/keepers-of-tradition-design.md §0 item 2
  */
@@ -211,6 +211,7 @@ export const DISCIPLINES: string[] = [
   "dem",
   "dom",
   "for",
+  "nec",
   "obf",
   "obl",
   "obt",
@@ -260,7 +261,8 @@ export const TITLE_VOTES: Record<VampireTitle, number> = {
   innerCircle: 4,
   bishop: 1,
   archbishop: 2,
-  priscus: 1,
+  // The prisci's votes are the block's (`PRISCI_BLOCK_VOTES`), not theirs.
+  priscus: 0,
   cardinal: 3,
   regent: 4,
   votes1: 1,
@@ -268,6 +270,16 @@ export const TITLE_VOTES: Record<VampireTitle, number> = {
   magaji: 2,
   kholo: 2,
 };
+
+/** Ballots a title gives in the prisci sub-referendum: "Each ready priscus
+ *  provides 1 ballot" (p. 40). docs/ballots-design.md §2 */
+export const TITLE_BALLOTS: Partial<Record<VampireTitle, number>> = { priscus: 1 };
+
+/** "The prisci as a group have 3 votes" (p. 40). docs/ballots-design.md §2 */
+export const PRISCI_BLOCK_VOTES = 3;
+
+/** Which way the prisci block's votes go now (p. 40): a tie abstains. */
+export type BlockSide = "for" | "against" | "abstain";
 
 /** V5 sects (p. 39). A minion's sect and clan are static facts, set by
  *  fixtures now and parsed from crypt card text at deck import (phase 7).
@@ -572,10 +584,10 @@ export interface AshRevive {
 }
 
 /** Static modifiers a permanent contributes while in play. */
-/** What a `PlayCostMod` can key on. A card counts under EVERY type its
- *  printed type line carries, so a dual-typed Action Modifier/Reaction is
- *  a reaction for Consign to Oblivion's purposes. "strike" is narrower
- *  than a type line: a combat card whose chosen mode sets a strike. */
+/** What a `PlayCostMod` can key on. A dual-typed card counts as the type it
+ *  is played as, not both [PIB 20150924-2]: `costTypesOf` (compile.ts) and
+ *  `typesAsPlayed` (derived.ts). "strike" is narrower than a type line: a
+ *  combat card whose chosen mode sets a strike. */
 export type PlayCostCardType =
   | "reaction"
   | "combat"
@@ -673,6 +685,13 @@ export interface PlayCostMod {
    *  today — see the design doc §4. */
   pays: "blood" | "pool" | "bloodOrLife" | "bloodOrPool";
   cardTypes?: PlayCostCardType[];
+  /** "NON-COMBAT cards" (Jane Sims): every card but these types. */
+  exceptCardTypes?: PlayCostCardType[];
+  /** "Does not burn blood to pay the cost" (Dragos): the blood cost becomes
+   *  0 after every other modifier, so a surcharge is waived too. The pool
+   *  cost stands, and so does a "burn blood" effect [LSJ 20090107].
+   *  docs/tzimisce-design.md §1, wave E2 */
+  waivesBlood?: true;
   /** Exact printed card name (Villein names *Minion Tap*). */
   cardName?: string;
   /** KRCG abbreviations: the card's chosen mode must require one of
@@ -717,6 +736,12 @@ export interface PlayCostMod {
    *  enumeration and removed only at payment, so enumeration stays a
    *  pure read. */
   once?: boolean;
+  /** "Once this combat, this vampire CAN reduce the cost of a combat card
+   *  they play" (Inner Essence): the name of the card that gave it. It
+   *  prices a play only when the player says so, because "optional cost
+   *  reducers can be used when the card is played" (p. 8). Read through
+   *  `withCostCredit`. docs/tzimisce-design.md §8.4 */
+  optional?: string;
   /** "…while this Anarch is acting, attempting to block or in combat"
    *  (Libertas) — the bearer must currently be engaged for the modifier
    *  to bite. Only meaningful on a modifier radiated by a card in play,
@@ -777,6 +802,9 @@ export interface ConditionalStatic {
    *  ability works in torpor [LSJ 20011022], so ready is a condition only
    *  where the card prints it — Khin Aye does not (tremere-antitribu §6.7). */
   whileReady?: true;
+  /** "While /Ludmijla Rakoczy/ is ready" (Rurik Rakoczy): a vampire of this
+   *  printed name, under any controller. docs/tzimisce-design.md §1, E2 */
+  whileReadyNamed?: string;
   /** Built-in action kinds (bleed, hunt, diablerize, …). */
   actionKinds?: ActionKind[];
   /** "Recruit and employ actions" — an ally or retainer played as an
@@ -879,6 +907,10 @@ export interface ConditionalStatic {
      *  torpor. Osvaldo's wording has no "ready", so his stays the wider
      *  set; a minion in torpor is still controlled. */
     targetControlsReadyClan?: string[];
+    /** "…who controls a YOUNGER ready Tzimisce" (Stravinsky): narrows the
+     *  two clan reads above to vampires of lower derived capacity than the
+     *  bearer (p. 5). docs/tzimisce-design.md §1, E2 */
+    targetClanYounger?: true;
     /** "…during actions directed at a Methuselah who controls a READY
      *  bishop or archbishop" (Sarah Brando) — the same target-seat read,
      *  on the minion's TITLE. docs/brujah-antitribu-design.md §8.3 */
@@ -2736,10 +2768,29 @@ export type GameEvent =
    *  referendum). docs/abstain-gate-design.md */
   | { type: "CardReturnedToHand"; cardId: CardInstanceId; name: string; seat: SeatId }
   /** "Force a vampire to abstain (this cancels their votes and ballots)". */
-  | { type: "VampireAbstained"; actionId: ActionId; minion: MinionId; votesCancelled: number }
+  | {
+      type: "VampireAbstained";
+      actionId: ActionId;
+      minion: MinionId;
+      votesCancelled: number;
+      /** Ballots taken back, with where the prisci block goes now. Both
+       *  absent when there were none. */
+      ballotsCancelled?: number;
+      block?: BlockSide;
+    }
   /** A card turned this vampire's votes (Distant Friend, Kindred Coercion
    *  superior); `votesChanged` is how many already cast changed side. */
-  | { type: "VotesChanged"; actionId: ActionId; minion: MinionId; inFavor: boolean; votesChanged: number }
+  | {
+      type: "VotesChanged";
+      actionId: ActionId;
+      minion: MinionId;
+      inFavor: boolean;
+      votesChanged: number;
+      /** Ballots that changed side, with where the prisci block goes now.
+       *  Both absent when there were none. */
+      ballotsChanged?: number;
+      block?: BlockSide;
+    }
   /** The referendum stopped without resolving — no result, no effects, and
    *  the calling card is NOT burned. Distinct from failing. */
   | { type: "ReferendumCancelled"; actionId: ActionId; cardName: string }
@@ -2828,6 +2879,10 @@ export type GameEvent =
       count: number;
       inFavor: boolean;
       minion?: MinionId;
+      /** `count` is BALLOTS in the prisci sub-referendum (p. 40), not votes;
+       *  `block` is where the prisci block goes once they're cast. */
+      ballot?: true;
+      block?: BlockSide;
     }
   | { type: "EdgeBurned"; seat: SeatId }
   | {
@@ -4041,6 +4096,9 @@ export interface Strike {
   combatEnds: boolean;
   /** Rider: unlock the striking vampire before combat ends (Majesty sup.). */
   unlockSelf: boolean;
+  /** Rider: "and unlock the opposing minion (at any range) before combat
+   *  ends" (Meld with the Land). docs/tzimisce-design.md §8.4 */
+  unlockOpponent?: true;
   /** "Strike: dodge" — deals no damage, cancels the effects of the
    *  opposing strike on this minion (not retainer/environmental damage,
    *  not combat-ends); effective at any range (p. 33). */
@@ -4986,6 +5044,16 @@ export type ReferendumAfterEffect =
       counters: number;
     };
 
+/** One cast of votes or of ballots: `minion` is the vampire they belong to,
+ *  absent for a Methuselah's own. */
+export interface CastRecord {
+  seat: SeatId;
+  source: string;
+  count: number;
+  inFavor: boolean;
+  minion?: MinionId;
+}
+
 export interface ReferendumFrame {
   kind: "referendum";
   actionId: ActionId;
@@ -5103,7 +5171,13 @@ export interface ReferendumFrame {
      *  one. docs/fee-stake-design.md §3 */
     titledOnly?: boolean;
     notSect?: Sect;
+    /** "Each NON-PRISCUS titled vampire gets -1 vote" (Eat the Rich). */
+    notTitle?: VampireTitle;
   }>;
+  /** "Each priscus gets -1 ballot" (Eat the Rich), added to a priscus's
+   *  ballots where they are counted (`vampireBallots`).
+   *  docs/ballots-design.md §2 */
+  priscusBallotDelta?: number;
   /** "…once results are tallied" (Scorn of Adonis) — effects that outlive
    *  the tally, applied after ReferendumResolved whatever the outcome. */
   postTally?: Array<
@@ -5219,14 +5293,15 @@ export interface ReferendumFrame {
   /** Every cast, in order. `minion` is the vampire whose votes they were
    *  (the option's `minion`): a vampire's first entry fixes which way the
    *  rest of its votes may go (p. 28). docs/vampire-votes-design.md §4.5 */
-  votes: Array<{
-    seat: SeatId;
-    source: string;
-    count: number;
-    inFavor: boolean;
-    minion?: MinionId;
-  }>;
-  /** Spent vote sources: minion ids, "edge", "caller", "cardvote:<seat>". */
+  votes: CastRecord[];
+  /** Every ballot cast in the prisci sub-referendum (p. 40), in order. Kept
+   *  apart from `votes` so that a sum of votes can never count one; whatever
+   *  reads "votes and ballots" asks `castsIn`. Absent until a ballot is cast,
+   *  and in states saved before ballots existed.
+   *  docs/ballots-design.md §2 */
+  ballots?: CastRecord[];
+  /** Spent vote sources: minion ids, `ballot:<minion>`, "edge", "caller",
+   *  "cardvote:<seat>". */
   usedSources: string[];
   /** "Each vampire with a capacity above N can BURN BLOOD TO GAIN VOTES"
    *  (Mob Rule, Rant!) — an open offer to every Methuselah's qualifying
@@ -5372,8 +5447,8 @@ export interface CardPlayFrame {
   /** Printed card type, denormalized beside `isMaster` for the same
    *  reason: a cancel-as-played effect names the type it may cancel
    *  ("cancel a COMBAT card requiring Auspex", "cancel a REACTION card…",
-   *  Hide the Mind). A dual-typed card is both, which matches the printed
-   *  type line. docs/discipline-filtered-design.md §5 */
+   *  Hide the Mind). A dual-typed card is the one it was played as
+   *  [PIB 20150924-2]. docs/discipline-filtered-design.md §5 */
   isCombat: boolean;
   isReaction: boolean;
   /** This play declares a STRIKE (its mode's window is
@@ -5474,6 +5549,10 @@ export interface CardPlayFrame {
    *  payment, so recomputing at cancel time would give a different
    *  answer. Zero for an action card, which pays at resolution. */
   paid: { blood: number; pool: number };
+  /** The optional reducer this play used (Inner Essence), kept so that a
+   *  cancel can give it back: "if the card is cancelled, then the effect
+   *  is not used" (p. 8). docs/tzimisce-design.md §8.4 */
+  costCredit?: PlayCostMod;
   canceled: boolean;
   /** Who cancelled it: the seat of the cancelling card, or the payer of a
    *  pay-to-cancel. Undefined for the engine's own shields.

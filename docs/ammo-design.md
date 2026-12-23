@@ -52,6 +52,13 @@ above the type is still true and now says so explicitly.
 
 ### It opens only when someone can use it
 
+**Changed on December 23, 2026** (`tzimisce-design.md` §8.5): the step now
+asks each Methuselah whose hand, library, or store could hold a card for it,
+or who can use an ability in play. "Has an option now" showed the table that
+somebody held one. Claws of the Dead and the cards like it are played here
+too, so the step opens more often than for ammunition alone. The rest of
+this section is the reasoning from before that change.
+
 **RECORDED DEVIATION**, and the third of its kind: `combat.damageResolution`
 and `action.afterResolution` already carry it, and `outside-combat-design.md`
 §2 has the reasoning.

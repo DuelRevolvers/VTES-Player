@@ -15,7 +15,7 @@
  */
 
 import { PLAYSTYLES_LIST, PLAYSTYLE_LABELS, type Playstyle } from "../ai/playstyles.ts";
-import { botAgentFor, deckPlaystyle, playstyleOf } from "./botagent.ts";
+import { attachNewBots, attachSavedBots, deckPlaystyle } from "./botagent.ts";
 import type { CatalogCard, CatalogFile } from "../cards/catalog.ts";
 import { disciplineName, loadCatalog } from "../cards/catalog.ts";
 import { cardText } from "./cardinfo.ts";
@@ -255,6 +255,9 @@ import {
   OPENING_DELAY_MS,
   saveSettings,
   seatSeed,
+  DIFFICULTIES,
+  DIFFICULTY_LABELS,
+  botRowChoices,
 } from "./settings.ts";
 import {
   backupFileName,
@@ -1444,6 +1447,10 @@ export class Shell {
           (p) => `<option value="${p}"${style === p ? " selected" : ""}>${PLAYSTYLE_LABELS[p]}</option>`,
         ),
       ].join("");
+      const difficulty = settings.botDifficulties[i - 1] ?? "normal";
+      const difficultyOptions = DIFFICULTIES.map(
+        (d) => `<option value="${d}"${difficulty === d ? " selected" : ""}>${DIFFICULTY_LABELS[d]}</option>`,
+      ).join("");
       rows.push(`
         <label class="field botnamerow">
           <span>Bot ${i}</span>
@@ -1451,6 +1458,10 @@ export class Shell {
                  value="${esc(configured)}" placeholder="Bot ${i}" />
           <select class="botstyle" data-bot="${i}" aria-label="Bot ${i} playstyle">
             ${styleOptions}
+          </select>
+          <span class="difflabel">Difficulty</span>
+          <select class="botdifficulty" data-bot="${i}" aria-label="Bot ${i} difficulty">
+            ${difficultyOptions}
           </select>
         </label>`);
     }
@@ -1476,6 +1487,11 @@ export class Shell {
         <p class="note dim">
           The dropdown decides how a bot <em>plays</em>. Leave it on
           Default and the bot plays to suit whichever deck it is dealt.
+        </p>
+        <p class="note dim">
+          <b>Difficulty</b> is separate from that. Hard: Looks one move
+          ahead before it decides. It never sees hidden cards. Bots in a
+          hosted game always play Normal.
         </p>
         ${this.botNameError ? `<p class="err">${esc(this.botNameError)}</p>` : ""}
         ${explainBotsSwitch(settings.explainBots)}
@@ -5505,9 +5521,11 @@ export class Shell {
       settings.botNames = names;
       // The row saves as a ROW. Two save buttons in one panel would be a
       // worse UI than one that saves what is in front of you.
-      settings.botPlaystyles = Array.from(
-        this.root.querySelectorAll<HTMLSelectElement>(".botstyle"),
-        (sel) => sel.value,
+      Object.assign(
+        settings,
+        botRowChoices((selector) =>
+          Array.from(this.root.querySelectorAll<HTMLSelectElement>(selector), (sel) => sel.value),
+        ),
       );
       saveSettings(settings);
       this.botNameError = "";
@@ -5523,7 +5541,7 @@ export class Shell {
         this.table = this.newTable(this.profile?.name ?? "You");
       }
       this.paint();
-      showSaved("Your bot names and playstyles are saved.");
+      showSaved("Your bot names, playstyles and difficulties are saved.");
     });
 
     this.on("#botnames-reset", () => {
@@ -5532,6 +5550,7 @@ export class Shell {
       // Reset means the whole row, styles included — back to Default,
       // which is "play to suit the deck".
       settings.botPlaystyles = [];
+      settings.botDifficulties = [];
       saveSettings(settings);
       this.botNameError = "";
       if (!this.lobbyHost && !this.lobbyPeer) {
@@ -5641,15 +5660,10 @@ export class Shell {
       // where a hold before the next move reads as the load having hung.
       // `restart` makes the same distinction, for the same reason.
     });
-    for (const seat of bots.seats) {
-      // The save records how each bot was PLAYING; without it the seat
-      // falls back to balanced, which is what an older save means.
-      const saved = game.botPlaystyles?.[seat];
-      transport.setAgent(
-        seat,
-        botAgentFor(seat, playstyleOf({ playstyle: saved }) ? { playstyle: playstyleOf({ playstyle: saved })! } : {}),
-      );
-    }
+    // The save records how each bot was PLAYING and how strong it was;
+    // without them it is balanced and Normal, which is what an older
+    // save means.
+    attachSavedBots(transport, game, bots.seats);
     this.saveError = "";
     // The time already played carries on from the save (§9.2).
     this.toTable(transport, undefined, game.playedMs);
@@ -5929,18 +5943,7 @@ export class Shell {
       passTimeoutMs: loadSettings().passTimeoutMs,
       openingDelayMs: OPENING_DELAY_MS,
     });
-    const settings = loadSettings();
-    botSeats(this.table).forEach((seat, i) => {
-      transport.setAgent(
-        seat,
-        botAgentFor(seat, {
-          settings,
-          // 1-based and positional, matching the "Bot 1…5" boxes.
-          botIndex: i + 1,
-          deck: this.table.seats.find((s) => s.name === seat)?.deck ?? null,
-        }),
-      );
-    });
+    attachNewBots(transport, this.table, loadSettings());
     this.toTable(transport);
   }
 
@@ -6197,6 +6200,8 @@ export class Shell {
       // "Bot" label mid-game, and a value read once when the table opened
       // could never show it (owner report).
       faces: () => this.seatFaces(),
+      deckOf: (seat) =>
+        (this.lobbyHost?.seats ?? this.table.seats).find((s) => s.name === seat)?.deck ?? null,
       localSeat: this.mySeat(),
       onLeave: () => this.leaveTable(),
       // A REAL GAME, so it is worth keeping. The playtest snapshot builds

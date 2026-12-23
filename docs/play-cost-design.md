@@ -81,7 +81,15 @@ what it actually paid rather than what it printed.
 Unleashing the Bestial Soul's superior raises the cost of "the next
 reaction card". Enumeration must be a pure read — it runs many times per
 decision — so a `once` mod is *matched* freely and *removed* only when a
-card actually pays it.
+card actually pays it. Only a mod that priced the play is removed, so one
+minion's discount isn't used up by another minion's card.
+
+### Types, exceptions, and waivers (December 23, 2026)
+
+A card with two types is priced as the type it's played as, never both
+[PIB 20150924-2]. `exceptCardTypes` is "cards that aren't of these types"
+(Jane Sims). `waivesBlood` takes the blood cost to 0 after every other mod,
+and leaves the pool cost alone (Dragos). `docs/tzimisce-design.md` §8.2
 
 ## 4. Readings on record
 

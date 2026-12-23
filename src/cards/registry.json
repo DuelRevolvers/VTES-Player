@@ -1,5 +1,5 @@
 {
- "fetchedAt": "2026-12-23T13:01:36.942Z",
+ "fetchedAt": "2026-12-23T16:01:55.961Z",
  "pool": [
   "Fifth Edition",
   "Fifth Edition (Anarch)",
@@ -2194,6 +2194,32 @@
    },
    "supported": true
   },
+  "100228": {
+   "card": {
+    "kind": "library",
+    "id": 100228,
+    "name": "Body Arsenal",
+    "types": [
+     "Combat"
+    ],
+    "clans": [],
+    "disciplines": [
+     "vic"
+    ],
+    "poolCost": null,
+    "bloodCost": 2,
+    "cardText": "[vic] Damage from this vampire's hand strikes is aggravated this round.\n[VIC] As above, and this vampire gets +1 strength this combat.",
+    "burnOption": false,
+    "image": "https://static.krcg.org/card/bodyarsenal.jpg",
+    "sets": [
+     "Sabbat",
+     "Sabbat War",
+     "Third Edition",
+     "Print on Demand"
+    ]
+   },
+   "supported": true
+  },
   "100229": {
    "card": {
     "kind": "library",
@@ -2401,6 +2427,33 @@
     "image": "https://static.krcg.org/card/bravo.jpg",
     "sets": [
      "Gehenna"
+    ]
+   },
+   "supported": true
+  },
+  "100250": {
+   "card": {
+    "kind": "library",
+    "id": 100250,
+    "name": "Breath of the Dragon",
+    "types": [
+     "Combat"
+    ],
+    "clans": [],
+    "disciplines": [
+     "vic"
+    ],
+    "poolCost": null,
+    "bloodCost": 1,
+    "cardText": "[vic] Strike: 1R aggravated damage. If this strike is used at close range, this striking vampire also takes 1 environmental aggravated damage.\n[VIC] Strike: 2R aggravated damage. If this strike is used at close range, this striking vampire also takes 2 environmental aggravated damage.",
+    "burnOption": false,
+    "image": "https://static.krcg.org/card/breathofthedragon.jpg",
+    "sets": [
+     "Sabbat",
+     "Sabbat War",
+     "Third Edition",
+     "Sabbat Preconstructed",
+     "Print on Demand"
     ]
    },
    "supported": true
@@ -3507,6 +3560,32 @@
      "Dark Sovereigns",
      "Final Nights",
      "Lords of the Night",
+     "Print on Demand"
+    ]
+   },
+   "supported": true
+  },
+  "100344": {
+   "card": {
+    "kind": "library",
+    "id": 100344,
+    "name": "Chiropteran Marauder",
+    "types": [
+     "Combat"
+    ],
+    "clans": [],
+    "disciplines": [
+     "vic"
+    ],
+    "poolCost": null,
+    "bloodCost": null,
+    "cardText": "[vic] Maneuver.\n[VIC] Burn 1 blood to make the damage from this vampire's hand strikes aggravated this round.",
+    "burnOption": false,
+    "image": "https://static.krcg.org/card/chiropteranmarauder.jpg",
+    "sets": [
+     "Sabbat War",
+     "Third Edition",
+     "Sabbat Preconstructed",
      "Print on Demand"
     ]
    },
@@ -9210,6 +9289,33 @@
    },
    "supported": true
   },
+  "100934": {
+   "card": {
+    "kind": "library",
+    "id": 100934,
+    "name": "Horrid Form",
+    "types": [
+     "Combat"
+    ],
+    "clans": [],
+    "disciplines": [
+     "vic"
+    ],
+    "poolCost": null,
+    "bloodCost": 1,
+    "cardText": "Only usable before range is determined.\n[vic] This vampire gets +1 strength this combat.\n[VIC] As above, and this vampire can prevent 1 damage each round.",
+    "burnOption": false,
+    "image": "https://static.krcg.org/card/horridform.jpg",
+    "sets": [
+     "Sabbat",
+     "Sabbat War",
+     "Third Edition",
+     "Sabbat Preconstructed",
+     "Print on Demand"
+    ]
+   },
+   "supported": true
+  },
   "100936": {
    "card": {
     "kind": "library",
@@ -9582,6 +9688,32 @@
     "image": "https://static.krcg.org/card/informationhighway.jpg",
     "sets": [
      "Fifth Edition"
+    ]
+   },
+   "supported": true
+  },
+  "100986": {
+   "card": {
+    "kind": "library",
+    "id": 100986,
+    "name": "Inner Essence",
+    "types": [
+     "Combat"
+    ],
+    "clans": [],
+    "disciplines": [
+     "vic"
+    ],
+    "poolCost": null,
+    "bloodCost": null,
+    "cardText": "Only usable before range is determined. A vampire can play only one Inner Essence each combat.\n[vic] Once this combat, this vampire can reduce the cost of a combat card they play by 1 blood.\n[VIC] As above, and this vampire gains 1 blood.",
+    "burnOption": false,
+    "image": "https://static.krcg.org/card/inneressence.jpg",
+    "sets": [
+     "Sabbat War",
+     "Third Edition",
+     "Sabbat Preconstructed",
+     "Print on Demand"
     ]
    },
    "supported": true
@@ -11616,6 +11748,31 @@
    },
    "supported": true
   },
+  "101196": {
+   "card": {
+    "kind": "library",
+    "id": 101196,
+    "name": "Meld with the Land",
+    "types": [
+     "Combat"
+    ],
+    "clans": [],
+    "disciplines": [
+     "vic"
+    ],
+    "poolCost": null,
+    "bloodCost": null,
+    "cardText": "[vic] Strike: combat ends, and unlock the opposing minion (at any range) before combat ends.\n[VIC] Strike: combat ends.",
+    "burnOption": false,
+    "image": "https://static.krcg.org/card/meldwiththeland.jpg",
+    "sets": [
+     "Sabbat War",
+     "Third Edition",
+     "Print on Demand"
+    ]
+   },
+   "supported": true
+  },
   "101200": {
    "card": {
     "kind": "library",
@@ -13494,6 +13651,33 @@
    },
    "supported": true
   },
+  "101402": {
+   "card": {
+    "kind": "library",
+    "id": 101402,
+    "name": "Plasmic Form",
+    "types": [
+     "Action Modifier",
+     "Combat"
+    ],
+    "clans": [],
+    "disciplines": [
+     "vic"
+    ],
+    "poolCost": null,
+    "bloodCost": 1,
+    "cardText": "[vic] [ACTION MODIFIER] +1 stealth.\n[VIC] [COMBAT] Strike: dodge.",
+    "burnOption": false,
+    "image": "https://static.krcg.org/card/plasmicform.jpg",
+    "sets": [
+     "Sabbat",
+     "Sabbat War",
+     "Third Edition",
+     "Print on Demand"
+    ]
+   },
+   "supported": true
+  },
   "101404": {
    "card": {
     "kind": "library",
@@ -14900,6 +15084,28 @@
      "Jyhad",
      "Vampire: The Eternal Struggle",
      "Camarilla Edition"
+    ]
+   },
+   "supported": true
+  },
+  "101520": {
+   "card": {
+    "kind": "library",
+    "id": 101520,
+    "name": "Purchase Pact",
+    "types": [
+     "Master"
+    ],
+    "clans": [],
+    "disciplines": [],
+    "poolCost": null,
+    "bloodCost": null,
+    "cardText": "Unique master. Requires a ready archbishop, priscus, cardinal or regent.\nPut this card into play. When a Sabbat vampire you control is in combat with another Sabbat vampire, you may lock this card before range is determined to end combat. Any titled Sabbat vampire may call a referendum to burn this card as a +1 stealth political action.",
+    "burnOption": false,
+    "image": "https://static.krcg.org/card/purchasepact.jpg",
+    "sets": [
+     "Sabbat War",
+     "Third Edition"
     ]
    },
    "supported": true
@@ -17921,6 +18127,31 @@
     "sets": [
      "Final Nights",
      "Third Edition"
+    ]
+   },
+   "supported": true
+  },
+  "101861": {
+   "card": {
+    "kind": "library",
+    "id": 101861,
+    "name": "Starvation of Marena",
+    "types": [
+     "Combat"
+    ],
+    "clans": [],
+    "disciplines": [
+     "vic"
+    ],
+    "poolCost": null,
+    "bloodCost": 1,
+    "cardText": "[vic] Strike: 2R damage, with 1 optional press.\n[VIC] As above, but for 3R damage.",
+    "burnOption": false,
+    "image": "https://static.krcg.org/card/starvationofmarena.jpg",
+    "sets": [
+     "Gehenna",
+     "Third Edition",
+     "Print on Demand"
     ]
    },
    "supported": true
@@ -25156,6 +25387,30 @@
    },
    "supported": true
   },
+  "200075": {
+   "card": {
+    "kind": "crypt",
+    "id": 200075,
+    "name": "Ana Rita Montaña (G3)",
+    "clan": "Tzimisce",
+    "capacity": 5,
+    "group": 3,
+    "disciplines": {
+     "Aus": "basic",
+     "Dom": "basic",
+     "Obf": "basic",
+     "Vic": "superior"
+    },
+    "cardText": "Sabbat.",
+    "advanced": false,
+    "image": "https://static.krcg.org/card/anaritamontanag3.jpg",
+    "sets": [
+     "Black Hand",
+     "Print on Demand"
+    ]
+   },
+   "supported": false
+  },
   "200109": {
    "card": {
     "kind": "crypt",
@@ -25178,6 +25433,32 @@
     ]
    },
    "supported": false
+  },
+  "200113": {
+   "card": {
+    "kind": "crypt",
+    "id": 200113,
+    "name": "Anton (G2)",
+    "clan": "Tzimisce",
+    "capacity": 8,
+    "group": 2,
+    "disciplines": {
+     "Cel": "basic",
+     "Obf": "basic",
+     "Vic": "basic",
+     "Ani": "superior",
+     "Aus": "superior"
+    },
+    "cardText": "Sabbat: +1 intercept.",
+    "advanced": false,
+    "image": "https://static.krcg.org/card/antong2.jpg",
+    "sets": [
+     "Sabbat",
+     "Sabbat War",
+     "Print on Demand"
+    ]
+   },
+   "supported": true
   },
   "200116": {
    "card": {
@@ -25700,6 +25981,29 @@
    },
    "supported": true
   },
+  "200236": {
+   "card": {
+    "kind": "crypt",
+    "id": 200236,
+    "name": "Caliban (G2)",
+    "clan": "Tzimisce",
+    "capacity": 6,
+    "group": 2,
+    "disciplines": {
+     "Ani": "superior",
+     "Aus": "superior",
+     "Vic": "superior"
+    },
+    "cardText": "Sabbat.",
+    "advanced": false,
+    "image": "https://static.krcg.org/card/calibang2.jpg",
+    "sets": [
+     "Sabbat War",
+     "Print on Demand"
+    ]
+   },
+   "supported": false
+  },
   "200254": {
    "card": {
     "kind": "crypt",
@@ -25838,6 +26142,30 @@
    },
    "supported": true
   },
+  "200290": {
+   "card": {
+    "kind": "crypt",
+    "id": 200290,
+    "name": "Corine Marcón (G2)",
+    "clan": "Tzimisce",
+    "capacity": 6,
+    "group": 2,
+    "disciplines": {
+     "Ani": "basic",
+     "Aus": "superior",
+     "Vic": "superior"
+    },
+    "cardText": "Sabbat: +1 strength.",
+    "advanced": false,
+    "image": "https://static.krcg.org/card/corinemarcong2.jpg",
+    "sets": [
+     "Sabbat",
+     "Sabbat War",
+     "Print on Demand"
+    ]
+   },
+   "supported": true
+  },
   "200303": {
    "card": {
     "kind": "crypt",
@@ -25857,6 +26185,30 @@
     "image": "https://static.krcg.org/card/crowg5.jpg",
     "sets": [
      "Fifth Edition (Anarch)"
+    ]
+   },
+   "supported": false
+  },
+  "200339": {
+   "card": {
+    "kind": "crypt",
+    "id": 200339,
+    "name": "Devin Bisley (G2)",
+    "clan": "Tzimisce",
+    "capacity": 5,
+    "group": 2,
+    "disciplines": {
+     "Vic": "basic",
+     "Ani": "superior",
+     "Aus": "superior"
+    },
+    "cardText": "Sabbat.",
+    "advanced": false,
+    "image": "https://static.krcg.org/card/devinbisleyg2.jpg",
+    "sets": [
+     "Sabbat",
+     "Sabbat War",
+     "Print on Demand"
     ]
    },
    "supported": false
@@ -25931,6 +26283,52 @@
    },
    "supported": true
   },
+  "200386": {
+   "card": {
+    "kind": "crypt",
+    "id": 200386,
+    "name": "Dragos (G2)",
+    "clan": "Tzimisce",
+    "capacity": 7,
+    "group": 2,
+    "disciplines": {
+     "Vic": "basic",
+     "Ani": "superior",
+     "Aus": "superior"
+    },
+    "cardText": "Sabbat: Dragos does not burn blood to pay the cost of combat cards he plays.",
+    "advanced": false,
+    "image": "https://static.krcg.org/card/dragosg2.jpg",
+    "sets": [
+     "Sabbat",
+     "Sabbat War",
+     "Print on Demand"
+    ]
+   },
+   "supported": true
+  },
+  "200388": {
+   "card": {
+    "kind": "crypt",
+    "id": 200388,
+    "name": "Droescher One-Eye (G4)",
+    "clan": "Tzimisce",
+    "capacity": 3,
+    "group": 4,
+    "disciplines": {
+     "Ani": "basic",
+     "Vic": "basic"
+    },
+    "cardText": "Sabbat.",
+    "advanced": false,
+    "image": "https://static.krcg.org/card/droescheroneeyeg4.jpg",
+    "sets": [
+     "Third Edition",
+     "Print on Demand"
+    ]
+   },
+   "supported": false
+  },
   "200408": {
    "card": {
     "kind": "crypt",
@@ -25950,6 +26348,31 @@
     "image": "https://static.krcg.org/card/elenamendozavasquezg3.jpg",
     "sets": [
      "Anarchs"
+    ]
+   },
+   "supported": false
+  },
+  "200415": {
+   "card": {
+    "kind": "crypt",
+    "id": 200415,
+    "name": "Elizabeth Westcott (G3)",
+    "clan": "Tzimisce",
+    "capacity": 5,
+    "group": 3,
+    "disciplines": {
+     "Ani": "basic",
+     "Cel": "basic",
+     "Vic": "basic",
+     "Aus": "superior"
+    },
+    "cardText": "Sabbat.",
+    "advanced": false,
+    "image": "https://static.krcg.org/card/elizabethwestcottg3.jpg",
+    "sets": [
+     "Anarchs",
+     "Third Edition",
+     "Print on Demand"
     ]
    },
    "supported": false
@@ -26736,6 +27159,28 @@
    },
    "supported": false
   },
+  "200603": {
+   "card": {
+    "kind": "crypt",
+    "id": 200603,
+    "name": "Horatio (G2)",
+    "clan": "Tzimisce",
+    "capacity": 2,
+    "group": 2,
+    "disciplines": {
+     "Vic": "basic"
+    },
+    "cardText": "Sabbat.",
+    "advanced": false,
+    "image": "https://static.krcg.org/card/horatiog2.jpg",
+    "sets": [
+     "Sabbat",
+     "Sabbat War",
+     "Print on Demand"
+    ]
+   },
+   "supported": false
+  },
   "200610": {
    "card": {
     "kind": "crypt",
@@ -26781,6 +27226,29 @@
     ]
    },
    "supported": true
+  },
+  "200627": {
+   "card": {
+    "kind": "crypt",
+    "id": 200627,
+    "name": "Ilias cel Frumos (G4)",
+    "clan": "Tzimisce",
+    "capacity": 3,
+    "group": 4,
+    "disciplines": {
+     "Aus": "basic",
+     "Vic": "basic"
+    },
+    "cardText": "Sabbat.",
+    "advanced": false,
+    "image": "https://static.krcg.org/card/iliascelfrumosg4.jpg",
+    "sets": [
+     "Third Edition",
+     "Sabbat Preconstructed",
+     "Print on Demand"
+    ]
+   },
+   "supported": false
   },
   "200631": {
    "card": {
@@ -26892,6 +27360,31 @@
     ]
    },
    "supported": false
+  },
+  "200671": {
+   "card": {
+    "kind": "crypt",
+    "id": 200671,
+    "name": "Jane Sims (G4)",
+    "clan": "Tzimisce",
+    "capacity": 4,
+    "group": 4,
+    "disciplines": {
+     "Ani": "basic",
+     "Aus": "basic",
+     "Pro": "basic",
+     "Vic": "superior"
+    },
+    "cardText": "Sabbat: Non-combat cards cost Jane +1 blood.",
+    "advanced": false,
+    "image": "https://static.krcg.org/card/janesimsg4.jpg",
+    "sets": [
+     "Kindred Most Wanted",
+     "Third Edition",
+     "Print on Demand"
+    ]
+   },
+   "supported": true
   },
   "200674": {
    "card": {
@@ -27320,6 +27813,81 @@
    },
    "supported": false
   },
+  "200805": {
+   "card": {
+    "kind": "crypt",
+    "id": 200805,
+    "name": "Lady Zara Slatikov (G4)",
+    "clan": "Tzimisce",
+    "capacity": 8,
+    "group": 4,
+    "disciplines": {
+     "Ani": "superior",
+     "Aus": "superior",
+     "Obf": "superior",
+     "Vic": "superior"
+    },
+    "cardText": "Sabbat bishop: Zara gets 1 optional press each combat. She can enter combat with a Baali as a Ⓓ action.",
+    "advanced": false,
+    "image": "https://static.krcg.org/card/ladyzaraslatikovg4.jpg",
+    "sets": [
+     "Third Edition",
+     "Print on Demand"
+    ]
+   },
+   "supported": true
+  },
+  "200807": {
+   "card": {
+    "kind": "crypt",
+    "id": 200807,
+    "name": "Laika (G4)",
+    "clan": "Tzimisce",
+    "capacity": 7,
+    "group": 4,
+    "disciplines": {
+     "Chi": "basic",
+     "Obf": "basic",
+     "Vic": "basic",
+     "Ani": "superior",
+     "Aus": "superior"
+    },
+    "cardText": "Sabbat: Laika can burn 1 blood to strike: 2R damage.",
+    "advanced": false,
+    "image": "https://static.krcg.org/card/laikag4.jpg",
+    "sets": [
+     "Third Edition",
+     "Print on Demand"
+    ]
+   },
+   "supported": true
+  },
+  "200810": {
+   "card": {
+    "kind": "crypt",
+    "id": 200810,
+    "name": "Lambach (G2)",
+    "clan": "Tzimisce",
+    "capacity": 10,
+    "group": 2,
+    "disciplines": {
+     "Pre": "basic",
+     "Ani": "superior",
+     "Aus": "superior",
+     "Dom": "superior",
+     "Vic": "superior"
+    },
+    "cardText": "Sabbat cardinal: Once each combat, Lambach can burn 1 blood to make the damage from his hand strikes aggravated for the current round. +1 strength.",
+    "advanced": false,
+    "image": "https://static.krcg.org/card/lambachg2.jpg",
+    "sets": [
+     "Sabbat",
+     "Sabbat War",
+     "Print on Demand"
+    ]
+   },
+   "supported": true
+  },
   "200822": {
    "card": {
     "kind": "crypt",
@@ -27416,6 +27984,29 @@
    },
    "supported": true
   },
+  "200850": {
+   "card": {
+    "kind": "crypt",
+    "id": 200850,
+    "name": "Lolita Houston (G2)",
+    "clan": "Tzimisce",
+    "capacity": 4,
+    "group": 2,
+    "disciplines": {
+     "Aus": "basic",
+     "Vic": "superior"
+    },
+    "cardText": "Sabbat.",
+    "advanced": false,
+    "image": "https://static.krcg.org/card/lolitahoustong2.jpg",
+    "sets": [
+     "Sabbat",
+     "Sabbat War",
+     "Print on Demand"
+    ]
+   },
+   "supported": false
+  },
   "200851": {
    "card": {
     "kind": "crypt",
@@ -27482,6 +28073,31 @@
     "image": "https://static.krcg.org/card/lucubratiog4.jpg",
     "sets": [
      "Third Edition"
+    ]
+   },
+   "supported": true
+  },
+  "200879": {
+   "card": {
+    "kind": "crypt",
+    "id": 200879,
+    "name": "Ludmijla Rakoczy (G5)",
+    "clan": "Tzimisce",
+    "capacity": 7,
+    "group": 5,
+    "disciplines": {
+     "Ani": "superior",
+     "Aus": "superior",
+     "Vic": "superior"
+    },
+    "cardText": "Sabbat bishop: Cards requiring Animalism [ani] cost Ludmijla -1 blood.",
+    "advanced": false,
+    "image": "https://static.krcg.org/card/ludmijlarakoczyg5.jpg",
+    "sets": [
+     "Danse Macabre",
+     "Anthology",
+     "Sabbat Preconstructed",
+     "Print on Demand"
     ]
    },
    "supported": true
@@ -27605,6 +28221,30 @@
      "Camarilla Edition",
      "Kindred Most Wanted",
      "Blood Shadowed Court"
+    ]
+   },
+   "supported": true
+  },
+  "200980": {
+   "card": {
+    "kind": "crypt",
+    "id": 200980,
+    "name": "Meshenka (G2)",
+    "clan": "Tzimisce",
+    "capacity": 8,
+    "group": 2,
+    "disciplines": {
+     "Ani": "superior",
+     "Aus": "superior",
+     "Vic": "superior"
+    },
+    "cardText": "Sabbat priscus: Cards requiring Vicissitude [vic] cost Meshenka -1 blood.",
+    "advanced": false,
+    "image": "https://static.krcg.org/card/meshenkag2.jpg",
+    "sets": [
+     "Sabbat",
+     "Sabbat War",
+     "Print on Demand"
     ]
    },
    "supported": true
@@ -27962,6 +28602,31 @@
    },
    "supported": true
   },
+  "201150": {
+   "card": {
+    "kind": "crypt",
+    "id": 201150,
+    "name": "Radu Bistri (G4)",
+    "clan": "Tzimisce",
+    "capacity": 8,
+    "group": 4,
+    "disciplines": {
+     "Ani": "basic",
+     "Pre": "basic",
+     "Vic": "basic",
+     "Aus": "superior",
+     "Dom": "superior"
+    },
+    "cardText": "Sabbat cardinal: If the card named /Purchase Pact/ is in play during your unlock phase, Radu can gain 1 blood.",
+    "advanced": false,
+    "image": "https://static.krcg.org/card/radubistrig4.jpg",
+    "sets": [
+     "Third Edition",
+     "Print on Demand"
+    ]
+   },
+   "supported": true
+  },
   "201151": {
    "card": {
     "kind": "crypt",
@@ -28192,6 +28857,30 @@
     ]
    },
    "supported": true
+  },
+  "201205": {
+   "card": {
+    "kind": "crypt",
+    "id": 201205,
+    "name": "The Rose (G3)",
+    "clan": "Tzimisce",
+    "capacity": 5,
+    "group": 3,
+    "disciplines": {
+     "Aus": "basic",
+     "Pre": "superior",
+     "Vic": "superior"
+    },
+    "cardText": "Sabbat.",
+    "advanced": false,
+    "image": "https://static.krcg.org/card/rosetheg3.jpg",
+    "sets": [
+     "Camarilla Edition",
+     "Blood Shadowed Court",
+     "Print on Demand"
+    ]
+   },
+   "supported": false
   },
   "201213": {
    "card": {
@@ -28449,6 +29138,31 @@
    },
    "supported": false
   },
+  "201319": {
+   "card": {
+    "kind": "crypt",
+    "id": 201319,
+    "name": "Stravinsky (G2)",
+    "clan": "Tzimisce",
+    "capacity": 9,
+    "group": 2,
+    "disciplines": {
+     "Pot": "basic",
+     "Ani": "superior",
+     "Aus": "superior",
+     "Vic": "superior"
+    },
+    "cardText": "Sabbat Archbishop of Mexico City: Stravinsky gets an additional +1 bleed against a Methuselah who controls a younger ready Tzimisce. +1 bleed.",
+    "advanced": false,
+    "image": "https://static.krcg.org/card/stravinskyg2.jpg",
+    "sets": [
+     "Sabbat",
+     "Sabbat War",
+     "Print on Demand"
+    ]
+   },
+   "supported": true
+  },
   "201346": {
    "card": {
     "kind": "crypt",
@@ -28519,6 +29233,29 @@
     ]
    },
    "supported": true
+  },
+  "201357": {
+   "card": {
+    "kind": "crypt",
+    "id": 201357,
+    "name": "Terrence (G2)",
+    "clan": "Tzimisce",
+    "capacity": 4,
+    "group": 2,
+    "disciplines": {
+     "Ani": "basic",
+     "Aus": "basic",
+     "Vic": "basic"
+    },
+    "cardText": "Sabbat.",
+    "advanced": false,
+    "image": "https://static.krcg.org/card/terrenceg2.jpg",
+    "sets": [
+     "Sabbat War",
+     "Print on Demand"
+    ]
+   },
+   "supported": false
   },
   "201360": {
    "card": {
@@ -28897,6 +29634,29 @@
    },
    "supported": true
   },
+  "201466": {
+   "card": {
+    "kind": "crypt",
+    "id": 201466,
+    "name": "Wendy Wade (G2)",
+    "clan": "Tzimisce",
+    "capacity": 3,
+    "group": 2,
+    "disciplines": {
+     "Ani": "basic",
+     "Aus": "basic"
+    },
+    "cardText": "Sabbat.",
+    "advanced": false,
+    "image": "https://static.krcg.org/card/wendywadeg2.jpg",
+    "sets": [
+     "Sabbat",
+     "Sabbat War",
+     "Print on Demand"
+    ]
+   },
+   "supported": false
+  },
   "201467": {
    "card": {
     "kind": "crypt",
@@ -28946,6 +29706,31 @@
    },
    "supported": false
   },
+  "201494": {
+   "card": {
+    "kind": "crypt",
+    "id": 201494,
+    "name": "Yuri Kerezenski (G4)",
+    "clan": "Tzimisce",
+    "capacity": 5,
+    "group": 4,
+    "disciplines": {
+     "Aus": "basic",
+     "For": "basic",
+     "Vic": "basic",
+     "Ani": "superior"
+    },
+    "cardText": "Sabbat bishop.",
+    "advanced": false,
+    "image": "https://static.krcg.org/card/yurikerezenskig4.jpg",
+    "sets": [
+     "Third Edition",
+     "Sabbat Preconstructed",
+     "Print on Demand"
+    ]
+   },
+   "supported": false
+  },
   "201501": {
    "card": {
     "kind": "crypt",
@@ -28969,6 +29754,28 @@
     ]
    },
    "supported": true
+  },
+  "201512": {
+   "card": {
+    "kind": "crypt",
+    "id": 201512,
+    "name": "America Johnson (G5)",
+    "clan": "Tzimisce",
+    "capacity": 4,
+    "group": 5,
+    "disciplines": {
+     "Vic": "basic",
+     "Aus": "superior"
+    },
+    "cardText": "Sabbat.",
+    "advanced": false,
+    "image": "https://static.krcg.org/card/americajohnsong5.jpg",
+    "sets": [
+     "Sabbat Preconstructed",
+     "Print on Demand"
+    ]
+   },
+   "supported": false
   },
   "201514": {
    "card": {
@@ -29013,6 +29820,54 @@
     ]
    },
    "supported": false
+  },
+  "201516": {
+   "card": {
+    "kind": "crypt",
+    "id": 201516,
+    "name": "Lady Vadislava (G5)",
+    "clan": "Tzimisce",
+    "capacity": 9,
+    "group": 5,
+    "disciplines": {
+     "Nec": "basic",
+     "Ani": "superior",
+     "Aus": "superior",
+     "Dom": "superior",
+     "Vic": "superior"
+    },
+    "cardText": "Sabbat priscus: Once each round, Lady Vadislava can burn 1 blood to make the damage from her hand strikes aggravated that round.",
+    "advanced": false,
+    "image": "https://static.krcg.org/card/ladyvadislavag5.jpg",
+    "sets": [
+     "Sabbat Preconstructed",
+     "Print on Demand"
+    ]
+   },
+   "supported": true
+  },
+  "201519": {
+   "card": {
+    "kind": "crypt",
+    "id": 201519,
+    "name": "Rurik Rakoczy (G5)",
+    "clan": "Tzimisce",
+    "capacity": 6,
+    "group": 5,
+    "disciplines": {
+     "Aus": "basic",
+     "Ani": "superior",
+     "Vic": "superior"
+    },
+    "cardText": "Sabbat: Rurik gets 1 optional press each combat. While /Ludmijla Rakoczy/ is ready, Rurik gets +1 bleed.",
+    "advanced": false,
+    "image": "https://static.krcg.org/card/rurikrakoczyg5.jpg",
+    "sets": [
+     "Sabbat Preconstructed",
+     "Print on Demand"
+    ]
+   },
+   "supported": true
   },
   "201521": {
    "card": {

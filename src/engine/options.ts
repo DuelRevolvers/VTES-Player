@@ -105,7 +105,12 @@ export type PlayEffectTag =
   /** One strike that lands as a hand strike and dodges as well
    *  (Stutter-Step superior). Priced as both, in the fight at hand.
    *  docs/brujah-camarilla-design.md §14.3 */
-  | "strikeAndDodge";
+  | "strikeAndDodge"
+  /** This round's hand strikes become aggravated (Claws of the Dead). Its
+   *  amount is the blood the EFFECT burns, which no cost carries
+   *  (Chiropteran Marauder). Refused when no hand strike would land.
+   *  docs/tzimisce-design.md §8.5 */
+  | "aggravatedHands";
 
 /** One family of effect, with its size when it has one. An ABSENT amount
  *  means the effect is not counted in units (a cancel, a wake) — it does
@@ -272,8 +277,9 @@ export type LegalOption =
       source: CardInstanceId;
       params: Record<string, string>;
       /**
-       * This ability is a WEAPON STRIKE that reaches at long range
-       * (p. 30) — set only in the choose-strike window.
+       * This ability is a WEAPON STRIKE, or a vampire's own ranged strike
+       * (Laika), that reaches at long range (p. 30) — set only in the
+       * choose-strike window.
        *
        * A weapon's strike arrives as an ability rather than as a
        * `chooseStrike`, so without this an agent could tell that a bare
@@ -407,11 +413,20 @@ export type LegalOption =
       id: string;
       kind: "castVote";
       label: string;
-      /** Minion id, "edge", "caller", "card:<cardInstanceId>", or
-       *  "hunted:<minion>" (the hunted vampire's controller's own votes). */
+      /** Minion id, "ballot:<minion>", "edge", "caller",
+       *  "card:<cardInstanceId>", or "hunted:<minion>" (the hunted vampire's
+       *  controller's own votes). */
       source: string;
       count: number;
       inFavor: boolean;
+      /** `count` is BALLOTS in the prisci sub-referendum (p. 40), not votes
+       *  in the referendum. docs/ballots-design.md §2 */
+      ballot?: true;
+      /** On a ballot only: how many votes casting it moves toward its side
+       *  now, which is 0, 3 or 6 as the block stays, starts or turns.
+       *  Stamped for the reason `decided` is: the engine is the one model of
+       *  the polling rules. */
+      swing?: number;
       /** The vampire whose votes these are, whatever the source — its title
        *  votes and the votes cards gave it (`vote:<minion>`) and the votes it
        *  bought (`blood:<minion>`). All of one vampire's votes go one way
@@ -424,8 +439,9 @@ export type LegalOption =
        *  docs/crypt-wave-6.md §2 */
       toll?: number;
       /** Who pays the toll, when it is not the vote's own source — a vote
-       *  BOUGHT with blood has source `blood:<minion>`, which is not a
-       *  minion id. docs/referendum-blood-design.md §1 */
+       *  BOUGHT with blood has source `blood:<minion>`, and a ballot
+       *  `ballot:<minion>`, which are not minion ids.
+       *  docs/referendum-blood-design.md §1 */
       tollFrom?: MinionId;
       /**
        * Set when the outcome cannot change however this vote is cast —
@@ -491,6 +507,10 @@ export interface DecisionPoint {
    *  docs/meialua-ideas-design.md §4.6 */
   unplayable?: Record<CardInstanceId, Refusal>;
 }
+
+/** The param of a play that uses an optional cost reducer: the name of the
+ *  card that gave it (Inner Essence). docs/tzimisce-design.md §8.4 */
+export const COST_CREDIT = "costCredit";
 
 export function passOption(label = "Pass"): LegalOption {
   return { id: "pass", kind: "pass", label };

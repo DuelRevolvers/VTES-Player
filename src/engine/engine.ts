@@ -66,6 +66,7 @@ import {
   playCostFor,
   untargetableBy,
   playCostModApplies,
+  typesAsPlayed,
   predatorOf,
   preyOf,
   prospectiveBleed,
@@ -80,11 +81,15 @@ import {
   cardRequiresDiscipline,
   defaultHuntStealthRemoved,
   methuselahsInGame,
+  ballotSource,
+  castsIn,
   pollingOptionsFor,
+  prisciBlock,
   referendumPasses,
   referendumSettled,
   referendumTally,
   votesNotCast,
+  withCostCredit,
 } from "./derived.ts";
 import { rngInt } from "./rng.ts";
 import type {
@@ -104,7 +109,7 @@ import {
   type DeckGatedWindow,
 } from "./handlers.ts";
 import type { DecisionPoint, LegalOption, WindowId } from "./options.ts";
-import { passOption } from "./options.ts";
+import { COST_CREDIT, passOption } from "./options.ts";
 import { RefusalSink, type Refusal } from "./refusals.ts";
 import type {
   ActionFrame,
@@ -117,6 +122,7 @@ import type {
   ReplaceExtraOwed,
   CardInstanceId,
   CardPlayFrame,
+  CastRecord,
   AfterCombatRider,
   AimRider,
   AmmoLoad,
@@ -3672,7 +3678,7 @@ export class VtesEngine implements EngineOps {
     ) {
       cf.endedPrematurely = true;
       cf.step = "endOfRound";
-      cf.cycle = newCycle(cf.cycle.order);
+      cf.cycle = newCycle(this.combatOrder(cf));
       return true;
     }
     switch (cf.step) {
@@ -3689,7 +3695,7 @@ export class VtesEngine implements EngineOps {
           if (rangeAlreadySet(cf)) {
             this.emit({ type: "RangeSet", range: cf.range });
             cf.step = "beforeStrikes";
-            cf.cycle = newCycle(cf.cycle.order);
+            cf.cycle = newCycle(this.combatOrder(cf));
             return true;
           }
           cf.step = "range";
@@ -3797,7 +3803,7 @@ export class VtesEngine implements EngineOps {
             // End of Round step still occurs (p. 32).
             cf.endedPrematurely = true;
             cf.step = "endOfRound";
-            cf.cycle = newCycle(cf.cycle.order);
+            cf.cycle = newCycle(this.combatOrder(cf));
           } else if (cf.additionalStrikes.acting > 0 || cf.additionalStrikes.opposing > 0) {
             // Additional strikes remain → an extra strike sub-round at the
             // same range, only for minions with additional strikes (p. 32).
@@ -3943,7 +3949,7 @@ export class VtesEngine implements EngineOps {
             // and strength overrides last the whole combat.
             cf.committedStrike = { acting: null, opposing: null };
             cf.willContinue = false;
-            cf.cycle = newCycle(cf.cycle.order);
+            cf.cycle = newCycle(this.combatOrder(cf));
             // "…before range is determined EACH ROUND this combat"
             // (Weather Control) — the new round has just reached that
             // point. The round it was played in was handled at play time.
@@ -4085,25 +4091,26 @@ export class VtesEngine implements EngineOps {
    *  (like action resolution). */
   private resolveReferendum(rf: ReferendumFrame): void {
     if (rf.margin === undefined) {
-      // THE tally (`referendumTally`): the votes cast, plus the votes
-      // nobody owns (Urban Jungle, National Guard Support's counters),
-      // counted here rather than cast by a seat, so nothing that reads or
-      // redirects a ballot can touch them. The referendum window reads the
-      // same function (docs/meialua-ideas-design.md §3.11).
+      // THE tally (`referendumTally`): the votes cast, the prisci block's 3
+      // (p. 40), and the votes nobody owns (Urban Jungle, National Guard
+      // Support's counters), which are counted here rather than cast by a
+      // seat, so nothing that reads or redirects a vote can touch them. The
+      // referendum window reads the same function
+      // (docs/meialua-ideas-design.md §3.11).
       const tally = referendumTally(this.state, rf);
       const f = tally.for;
       const a = tally.against;
       // "Any vampire casting votes or ballots AGAINST this referendum
       // burns N blood WHEN THE RESULTS ARE TALLIED" (Cheval de Bataille).
       // Charged HERE rather than at each cast, because the card reaches
-      // votes made before it was played [RTR 19951110]. A vampire that
-      // voted against twice pays twice — the card taxes the casting, and
-      // the ledger of castings is what `rf.votes` is.
+      // votes made before it was played [RTR 19951110]. "Any VAMPIRE
+      // casting" burns it, so a vampire pays once however it cast: a priscus
+      // casting a vote and a ballot is one vampire.
       const tax = rf.againstBloodTaxAtTally ?? 0;
       if (tax > 0) {
-        for (const v of rf.votes) {
-          if (v.inFavor) continue;
-          const voter = v.minion !== undefined ? findMinion(this.state, v.minion) : null;
+        const voters = new Set(castsIn(rf).flatMap((v) => (!v.inFavor && v.minion !== undefined ? [v.minion] : [])));
+        for (const id of voters) {
+          const voter = findMinion(this.state, id);
           if (!voter || voter.kind !== "vampire") continue;
           const pay = Math.min(tax, voter.blood);
           if (pay > 0) this.emit({ type: "BloodBurned", minion: voter.id, amount: pay });
@@ -4136,6 +4143,9 @@ export class VtesEngine implements EngineOps {
     const votesFor = rf.votesFor ?? 0;
     const votesAgainst = rf.votesAgainst ?? 0;
     const passed = rf.passed === true;
+    // VOTES only: "a vampire who cast any VOTES … the number of votes he or
+    // she cast" (Tribunal Judgment) counts no ballot, as the cards that count
+    // a vampire's votes don't [ANK 20211009] [LSJ 20041025].
     const votesByMinion: Record<MinionId, number> = {};
     for (const v of rf.votes) {
       if (v.minion !== undefined) votesByMinion[v.minion] = (votesByMinion[v.minion] ?? 0) + v.count;
@@ -4153,10 +4163,12 @@ export class VtesEngine implements EngineOps {
     // emitted and WHATEVER the outcome — the card does not say "if it
     // passes". Charged per Methuselah, once, however many against-votes
     // they cast, and read off `v.seat` so "including controlling a minion
-    // casting" is covered by construction.
+    // casting" is covered by construction. Every rider here that reads the
+    // casts says "votes OR BALLOTS", so they read `castsIn`.
+    const casts = castsIn(rf);
     for (const pt of rf.postTally ?? []) {
       if (pt.kind === "burnPoolVotedAgainst") {
-        const seats = new Set(rf.votes.filter((v) => !v.inFavor).map((v) => v.seat));
+        const seats = new Set(casts.filter((v) => !v.inFavor).map((v) => v.seat));
         for (const seat of seats) {
           if (getSeat(this.state, seat).ousted) continue;
           this.emit({ type: "PoolBurned", seat, amount: pt.amount });
@@ -4180,9 +4192,9 @@ export class VtesEngine implements EngineOps {
         // favor of AND DOES NOT cast votes or ballots against" (Bribes) —
         // both halves are per SEAT, so a Methuselah who hedged gets
         // nothing, and the player who paid for the card is excluded.
-        const against = new Set(rf.votes.filter((v) => !v.inFavor).map((v) => v.seat));
+        const against = new Set(casts.filter((v) => !v.inFavor).map((v) => v.seat));
         const paid = new Set<SeatId>();
-        for (const v of rf.votes) {
+        for (const v of casts) {
           if (!v.inFavor || v.seat === pt.seat || against.has(v.seat)) continue;
           if (paid.has(v.seat) || getSeat(this.state, v.seat).ousted) continue;
           paid.add(v.seat);
@@ -4217,7 +4229,7 @@ export class VtesEngine implements EngineOps {
         // however many votes they cast, and "other" than the caller's — so
         // the Methuselah who played Treachery pays too if they voted for.
         if (!passed) continue;
-        const seats = new Set(rf.votes.filter((v) => v.inFavor && v.seat !== rf.caller).map((v) => v.seat));
+        const seats = new Set(casts.filter((v) => v.inFavor && v.seat !== rf.caller).map((v) => v.seat));
         for (const seat of seats) {
           if (getSeat(this.state, seat).ousted) continue;
           this.emit({ type: "PoolBurned", seat, amount: pt.amount });
@@ -4421,7 +4433,8 @@ export class VtesEngine implements EngineOps {
    *  docs/crypt-wave-6.md §3 */
   private notifyReferendumLost(rf: ReferendumFrame, how: "cancelled" | "failed"): void {
     const votedAgainst = [
-      ...new Set(rf.votes.flatMap((v) => (!v.inFavor && v.minion !== undefined ? [v.minion] : []))),
+      // "…casts his or her votes OR BALLOTS against" (Traditionalist).
+      ...new Set(castsIn(rf).flatMap((v) => (!v.inFavor && v.minion !== undefined ? [v.minion] : []))),
     ];
     const info = {
       callingMinion: rf.callingMinion ?? null,
@@ -4456,7 +4469,8 @@ export class VtesEngine implements EngineOps {
     // reaches however the minion is armed.
     if (cf.handStrikesOnly) return false;
     for (const p of m.attached) {
-      if (this.handler(p.card.name)?.weaponProfile?.ranged) return true;
+      const h = this.handler(p.card.name);
+      if (h?.weaponProfile?.ranged || (h?.rangedStrikeForBlood ?? Infinity) <= m.blood) return true;
     }
     return (cf.grantedStrikes?.[side] ?? []).some((g) => g.kind === "stealBlood");
   }
@@ -6614,6 +6628,7 @@ export class VtesEngine implements EngineOps {
       pendingDamage: [],
       willContinue: false,
       endedPrematurely: false,
+      // `combatOrder`, before there is a frame to ask.
       cycle: newCycle(sequencingOrder(this.state, actingSeat, [opposingSeat])),
     });
     // Cards triggered as a combat begins (a hand vampire's "When Michael
@@ -6896,6 +6911,15 @@ export class VtesEngine implements EngineOps {
       if (so?.combatEnds && so.unlockSelf) {
         this.emit({ type: "MinionUnlocked", minion: cf.opposing });
       }
+      // "Combat ends, and unlock the opposing minion (at any range) before
+      // combat ends" (Meld with the Land): as the strike resolves
+      // [RTR 19970630], so a combat that goes on or a new one doesn't undo
+      // it [RTR 20020501] [LSJ 20030717]. docs/tzimisce-design.md §8.4
+      for (const [s, foe] of [[sa, cf.opposing], [so, cf.acting]] as const) {
+        if (s?.combatEnds && s.unlockOpponent && findMinion(this.state, foe)?.locked) {
+          this.emit({ type: "MinionUnlocked", minion: foe });
+        }
+      }
       // Only the combat-ends strikes resolved; anything opposite them did
       // not (Creep Show: "ends combat as a strike").
       if (sa?.combatEnds) this.notifyStrikeResolved(cf, "acting", sa);
@@ -6915,7 +6939,7 @@ export class VtesEngine implements EngineOps {
       }
       cf.endedPrematurely = true;
       cf.step = "endOfRound";
-      cf.cycle = newCycle(cf.cycle.order);
+      cf.cycle = newCycle(this.combatOrder(cf));
       return;
     }
 
@@ -7442,6 +7466,7 @@ export class VtesEngine implements EngineOps {
       ranged: strike.ranged ?? false,
       combatEnds: strike.combatEnds ?? false,
       unlockSelf: strike.unlockSelf ?? false,
+      ...(strike.unlockOpponent ? { unlockOpponent: true as const } : {}),
       dodge: strike.dodge ?? false,
       aggravated: strike.aggravated ?? false,
       stealBlood: strike.stealBlood ?? 0,
@@ -7459,13 +7484,14 @@ export class VtesEngine implements EngineOps {
       ...(strike.stealEquipment ? { stealEquipment: strike.stealEquipment } : {}),
       // "This striking vampire also takes N aggravated damage" (Burst of
       // Sunlight) — the same field a weapon's `selfDamageOnStrike` fills,
-      // and `anyRange` because the card names no range.
+      // and `anyRange` unless the card says "at close range" (Breath of the
+      // Dragon), which is what `selfDamageAtCloseRange` is to a weapon.
       ...(strike.selfDamage
         ? {
             bearerSelfDamage: {
               amount: strike.selfDamage.amount,
               aggravated: strike.selfDamage.aggravated ?? false,
-              anyRange: true,
+              ...(strike.selfDamage.closeRangeOnly ? {} : { anyRange: true }),
             },
           }
         : {}),
@@ -7569,31 +7595,39 @@ export class VtesEngine implements EngineOps {
    * Open the before-resolution window, or say there is nothing to open.
    *
    * RECORDED DEVIATION, and the same one `combat.damageResolution` and
-   * `action.afterResolution` already carry: the step is entered only when
-   * some seat actually has something to play in it, rather than cycling
-   * every seat unconditionally the way beforeRange / beforeStrikes /
-   * endOfRound do.
+   * `action.afterResolution` already carry: only the seats that could play
+   * something here are asked, rather than every seat unconditionally the
+   * way beforeRange / beforeStrikes / endOfRound do. This window sits
+   * between declaration and resolution of EVERY strike pair in every round
+   * of every combat, so an empty question would multiply the decisions.
    *
-   * The reason is sharper here than there. This window sits between
-   * declaration and resolution of EVERY strike pair in every round of
-   * every combat, and the cards that use it are five ammo cards that only
-   * work on a gun. Cycling four seats through an empty question twice a
-   * round would multiply the decisions in a game with no content and no
-   * outcome — and it would do it in the most-played part of the engine.
-   * No behaviour changes for a seat that could act.
-   *
+   * "Could" is the deck-gated question (`seatCouldPlayIn`), asked with the
+   * step set. It used to be "can this hand play one now?", which told the
+   * table that somebody held one. docs/tzimisce-design.md §8.5,
    * docs/ammo-design.md §2, docs/outside-combat-design.md §2
    */
   private openBeforeResolution(cf: CombatFrame): boolean {
-    const order = sequencingOrder(this.state, cf.actingSeat, []).filter(
-      (s) =>
-        this.handlerOptions(s, "combat.beforeResolution").length > 0 ||
-        this.abilityOptionsFor(s, "combat.beforeResolution").length > 0,
-    );
-    if (order.length === 0) return false;
+    const { step } = cf;
     cf.step = "beforeResolution";
+    const order = this.combatOrder(cf).filter((s) =>
+      this.seatCouldPlayIn(s, "combat.beforeResolution"),
+    );
+    if (order.length === 0) {
+      cf.step = step;
+      return false;
+    }
     cf.cycle = newCycle(order);
     return true;
+  }
+
+  /** Who is asked in a combat step, in order: the acting Methuselah, the
+   *  defending one, then the rest clockwise (p. 8). Every step that asks the
+   *  whole table reads it here. It used to be copied from the step before,
+   *  so a step that asks only some seats (`openBeforeResolution`) left the
+   *  others out of every later step of that combat.
+   *  docs/tzimisce-design.md §8.3 */
+  private combatOrder(cf: CombatFrame): SeatId[] {
+    return sequencingOrder(this.state, cf.actingSeat, [cf.opposingSeat]);
   }
 
   /** What the weapon behind this strike marks its damage with. Read before
@@ -8593,7 +8627,7 @@ export class VtesEngine implements EngineOps {
       pool: Math.max(0, trimmed.pool - covered.pool),
       blood: Math.max(0, trimmed.blood - covered.blood),
     };
-    this.consumeOncePlayCostMods(handler, args.mode, undefined);
+    this.consumeOncePlayCostMods(handler, args.mode, undefined, bearer.id, seat.id);
     // "…can pay up to half the cost rounded down with their blood"
     // (Contraband superior): blood substitutes for pool, one for one.
     const blood = Math.min(args.blood ?? 0, price.pool) + price.blood;
@@ -8623,7 +8657,7 @@ export class VtesEngine implements EngineOps {
       noOwnAction: true,
       delayedByAction:
         !!this.action() &&
-        (handler.costTypes?.(args.mode, undefined) ?? []).some((t) =>
+        typesAsPlayed(this.state, handler.costTypes?.(args.mode, undefined) ?? [], bearer.id).some((t) =>
           this.action()!.delayReplaceTypes.includes(t),
         ),
     });
@@ -9295,13 +9329,17 @@ export class VtesEngine implements EngineOps {
     minion: MinionState | null,
     target?: MinionId | null,
     payerSeat?: SeatId | null,
+    xBlood = 0,
+    /** The play uses an optional reducer (`COST_CREDIT`). */
+    usesCredit = false,
   ): { blood: number; pool: number } {
+    const cf = this.combatFrame();
     return playCostFor(
       this.state,
-      pricedCardOf(handler, mode, variant),
+      pricedCardOf(handler, mode, variant, xBlood),
       minion,
       this.action(),
-      this.combatFrame(),
+      cf && usesCredit ? withCostCredit(cf) : cf,
       target,
       payerSeat,
     );
@@ -9312,17 +9350,30 @@ export class VtesEngine implements EngineOps {
    * reaction card costs +1", Unleashing the Bestial Soul superior).
    * Removal happens HERE, at payment, so option enumeration — which runs
    * many times per decision — stays a pure read.
+   *
+   * Only a modifier that priced THIS play is spent, so the payer and the
+   * seat are read as `activePlayCostMods` reads them: an opponent's card
+   * doesn't use up a discount that is one minion's (Focus the Blood) or one
+   * Methuselah's (Szlachta Assistant).
    */
   private consumeOncePlayCostMods(
     handler: CardHandler,
     mode: DisciplineLevel | null,
     variant: string | undefined,
+    payer: MinionId | null,
+    payerSeat: SeatId,
   ): void {
-    const card = pricedCardOf(handler, mode, variant);
+    const priced = pricedCardOf(handler, mode, variant);
+    const card = { ...priced, types: typesAsPlayed(this.state, priced.types, payer) };
     for (const frame of [this.action(), this.combatFrame()]) {
       if (!frame) continue;
       const i = frame.playCostMods.findIndex(
-        (mod) => mod.once && playCostModApplies(mod, card),
+        (mod) =>
+          mod.once &&
+          // Spent only by a play that says so (`takeCostCredit`).
+          mod.optional === undefined &&
+          (mod.minionId === undefined || mod.minionId === payer) &&
+          playCostModApplies(mod, card),
       );
       if (i >= 0) {
         frame.playCostMods.splice(i, 1);
@@ -9330,15 +9381,18 @@ export class VtesEngine implements EngineOps {
       }
     }
     // Seat-held modifiers spend the same way (Szlachta Assistant).
-    for (const seat of this.state.seats) {
-      const list = seat.playCostMods;
-      if (!list) continue;
-      const i = list.findIndex((mod) => mod.once && playCostModApplies(mod, card));
-      if (i >= 0) {
-        list.splice(i, 1);
-        return;
-      }
-    }
+    const list = getSeat(this.state, payerSeat).playCostMods;
+    if (!list) return;
+    const i = list.findIndex((mod) => mod.once && playCostModApplies(mod, card));
+    if (i >= 0) list.splice(i, 1);
+  }
+
+  /** Spend the optional reducer that this play used (Inner Essence). Named
+   *  by card, and it is one minion's. */
+  private takeCostCredit(name: string, payer: MinionId | null): PlayCostMod | undefined {
+    const mods = this.combatFrame()?.playCostMods ?? [];
+    const i = mods.findIndex((mod) => mod.optional === name && mod.minionId === payer);
+    return i < 0 ? undefined : mods.splice(i, 1)[0];
   }
 
   /** A play-cost modifier held by a Methuselah rather than by a frame or
@@ -9390,6 +9444,12 @@ export class VtesEngine implements EngineOps {
    *  engine's own cancels (Dark Influences' shield) come straight here. */
   private markCanceled(top: CardPlayFrame, refundCost: boolean): void {
     top.canceled = true;
+    // "If the card is cancelled, then the effect is not used" (p. 8): an
+    // optional cost reducer goes back for another card.
+    if (top.costCredit) {
+      this.combatFrame()?.playCostMods.push(top.costCredit);
+      delete top.costCredit;
+    }
     if (refundCost) {
       // Refund what was PAID, not what was printed — a surcharge was real
       // money and a `once` modifier has already been spent, so the live
@@ -9658,7 +9718,7 @@ export class VtesEngine implements EngineOps {
    * removed (the tally is a fold, so that IS the cancellation), and the
    * vampire joins `abstaining` so the enumeration stops offering them.
    * Every cast of the vampire's records it as `minion` — title, granted
-   * and bought votes alike — so removing by vampire takes them all, which
+   * and bought votes, and ballots — so removing by vampire takes them all, which
    * is what the parenthetical promises. docs/vampire-votes-design.md §4.4
    *
    * Deliberately does nothing else: Scalpel Tongue's lock and blood burn
@@ -9686,13 +9746,15 @@ export class VtesEngine implements EngineOps {
         amount: option.toll,
       });
     }
-    rf.votes.push({
+    const record: CastRecord = {
       seat,
       source: option.source,
       count: option.count,
       inFavor: option.inFavor,
       ...(option.minion !== undefined ? { minion: option.minion } : {}),
-    });
+    };
+    if (option.ballot) (rf.ballots ??= []).push(record);
+    else rf.votes.push(record);
     if (option.source === "edge") {
       rf.usedSources.push("edge");
       this.emit({ type: "EdgeBurned", seat });
@@ -9725,7 +9787,7 @@ export class VtesEngine implements EngineOps {
         [who]: (rf.bloodVotesBought?.[who] ?? 0) + 1,
       };
     } else {
-      rf.usedSources.push(option.source); // a titled vampire
+      rf.usedSources.push(option.source); // a titled vampire, or its ballots
     }
     this.emit({
       type: "VoteCast",
@@ -9735,9 +9797,12 @@ export class VtesEngine implements EngineOps {
       count: option.count,
       inFavor: option.inFavor,
       ...(option.minion !== undefined ? { minion: option.minion } : {}),
+      ...(option.ballot ? { ballot: true as const, block: prisciBlock(rf).side } : {}),
     });
     // "When a vampire votes in this referendum, lock him or her"
-    // (Disarming Presence) — as the votes are cast [RTR 19970425], and
+    // (Disarming Presence) — casting a ballot is voting in the prisci
+    // sub-referendum, so a priscus locks too. As the votes are cast
+    // [RTR 19970425], and
     // a side effect rather than a cost, so an already-locked vampire
     // votes all the same [RTR 19941109].
     if (rf.lockOnVote && option.minion !== undefined) {
@@ -9751,8 +9816,9 @@ export class VtesEngine implements EngineOps {
   /**
    * "Change the votes and ballots of the chosen vampire to votes and ballots
    * of your choice" (Distant Friend, Kindred Coercion superior). The whole
-   * group goes one way (owner ruling 2026-10-24): every cast of the vampire
-   * is turned, and the direction is FIXED for votes it has not cast, so a
+   * group goes one way (owner ruling 2026-10-24): every cast of the vampire,
+   * votes and ballots alike, is turned, and the direction is FIXED for those
+   * it has not cast, so a
    * vampire that has not voted may still abstain but cannot vote the other
    * way [RTR 19991001] [LSJ 20030828]. A Methuselah's own card votes are a
    * separate source and do not move.
@@ -9777,12 +9843,17 @@ export class VtesEngine implements EngineOps {
     ) {
       return;
     }
-    let changed = 0;
-    for (const v of rf.votes) {
-      if (v.minion !== minion || v.inFavor === inFavor) continue;
-      v.inFavor = inFavor;
-      changed += v.count;
-    }
+    const turn = (casts: CastRecord[]): number => {
+      let n = 0;
+      for (const v of casts) {
+        if (v.minion !== minion || v.inFavor === inFavor) continue;
+        v.inFavor = inFavor;
+        n += v.count;
+      }
+      return n;
+    };
+    const changed = turn(rf.votes);
+    const ballotsChanged = turn(rf.ballots ?? []);
     rf.votesChangedTo = { ...(rf.votesChangedTo ?? {}), [minion]: inFavor };
     this.emit({
       type: "VotesChanged",
@@ -9790,30 +9861,38 @@ export class VtesEngine implements EngineOps {
       minion,
       inFavor,
       votesChanged: changed,
+      ...(ballotsChanged > 0 ? { ballotsChanged, block: prisciBlock(rf).side } : {}),
     });
     if (!forceCast) return;
-    const voter = findMinion(this.state, minion);
-    if (!voter) return;
-    const cast = this.pollingOptions(rf, voter.controller).find(
-      (o): o is Extract<LegalOption, { kind: "castVote" }> =>
-        o.kind === "castVote" && o.source === minion && o.inFavor === inFavor,
-    );
-    if (cast) this.castVoteInto(rf, voter.controller, cast);
+    // "…to cast his or her votes AND BALLOTS": each source in turn, asked
+    // again after the first, whose cast can have paid the group's toll.
+    for (const source of [minion, ballotSource(minion)]) {
+      const voter = findMinion(this.state, minion);
+      if (!voter) return;
+      const cast = this.pollingOptions(rf, voter.controller).find(
+        (o): o is Extract<LegalOption, { kind: "castVote" }> =>
+          o.kind === "castVote" && o.source === source && o.inFavor === inFavor,
+      );
+      if (cast) this.castVoteInto(rf, voter.controller, cast);
+    }
   }
 
   forceAbstain(minion: MinionId): void {
     const rf = this.referendum();
     if (!rf) return;
-    const cancelled = rf.votes
-      .filter((v) => v.minion === minion)
-      .reduce((n, v) => n + v.count, 0);
+    const countOf = (casts: CastRecord[]): number =>
+      casts.filter((v) => v.minion === minion).reduce((n, v) => n + v.count, 0);
+    const cancelled = countOf(rf.votes);
+    const ballotsCancelled = countOf(rf.ballots ?? []);
     rf.votes = rf.votes.filter((v) => v.minion !== minion);
+    if (rf.ballots) rf.ballots = rf.ballots.filter((v) => v.minion !== minion);
     rf.abstaining = [...(rf.abstaining ?? []), minion];
     this.emit({
       type: "VampireAbstained",
       actionId: rf.actionId,
       minion,
       votesCancelled: cancelled,
+      ...(ballotsCancelled > 0 ? { ballotsCancelled, block: prisciBlock(rf).side } : {}),
     });
   }
 
@@ -11440,7 +11519,7 @@ export class VtesEngine implements EngineOps {
     // runs (p. 32), so this jumps to that step rather than popping.
     cf.endedPrematurely = true;
     cf.step = "endOfRound";
-    cf.cycle = newCycle(cf.cycle.order);
+    cf.cycle = newCycle(this.combatOrder(cf));
   }
 
   /** "You gain the Edge" — one shared token (p. 28), so taking it is
@@ -12150,8 +12229,10 @@ export class VtesEngine implements EngineOps {
           af.card.mode,
           variant,
           findMinion(this.state, af.acting),
+          null,
+          af.actingSeat,
         );
-        this.consumeOncePlayCostMods(handler, af.card.mode, variant);
+        this.consumeOncePlayCostMods(handler, af.card.mode, variant, af.acting, af.actingSeat);
         // "Cost: X blood" on an ACTION card (Bloodlust) — X rides in the
         // option like Kindred Coercion's, but is paid here, on success,
         // rather than as the card is played.
@@ -14095,6 +14176,48 @@ export class VtesEngine implements EngineOps {
     return options;
   }
 
+  /**
+   * A card's plays, and each one again at the price an optional reducer
+   * gives it (Inner Essence, p. 8). The handler is asked a second time with
+   * the reducer in force, because a card may be affordable only with it. A
+   * play that it wouldn't make cheaper isn't offered twice, so a free card
+   * never spends it. docs/tzimisce-design.md §8.4
+   */
+  private playsOf(handler: CardHandler, card: CardInstance, ctx: PlayContext): LegalOption[] {
+    const plays = handler.options(card, ctx);
+    const cf = ctx.combat;
+    const credits = (cf?.playCostMods ?? []).filter((mod) => mod.optional !== undefined);
+    if (!cf || credits.length === 0) return plays;
+    const { refuse: _plain, ...rest } = ctx;
+    const using: PlayContext = { ...rest, combat: withCostCredit(cf) };
+    const out = [...plays];
+    for (const o of handler.options(card, using)) {
+      if (o.kind !== "playCard" || o.minion === null) continue;
+      const credit = credits.find((mod) => mod.minionId === o.minion);
+      const payer = findMinion(this.state, o.minion);
+      if (!credit?.optional || !payer) continue;
+      const price = (usesCredit: boolean): number =>
+        this.priceOf(
+          handler,
+          o.mode,
+          o.params["variant"],
+          payer,
+          findMinion(this.state, o.params["target"] ?? "")?.id ?? null,
+          ctx.seat,
+          handler.printedXBlood?.(o.mode, o.params) ?? 0,
+          usesCredit,
+        ).blood;
+      if (price(true) >= price(false)) continue;
+      out.push({
+        ...o,
+        id: `${o.id}:credit`,
+        label: `${o.label} (using ${credit.optional})`,
+        params: { ...o.params, [COST_CREDIT]: credit.optional },
+      });
+    }
+    return out;
+  }
+
   private handlerOptions(seat: SeatId, window: WindowId): LegalOption[] {
     const blockAttempt = this.blockAttempt();
     const ctx: PlayContext = {
@@ -14161,7 +14284,7 @@ export class VtesEngine implements EngineOps {
       // "…cannot use cards requiring Protean" (Powder of Rigidity) — on the
       // minion the option names, so a card the same seat plays with another
       // minion is untouched. docs/equip-unlocks-design.md §4
-      for (const opt of handler.options(card, ctx)) {
+      for (const opt of this.playsOf(handler, card, ctx)) {
         if (opt.kind === "playCard" && this.bannedInCombat(opt.minion, card.name)) {
           sink?.record(card.id, { code: "barred" });
           continue;
@@ -14188,7 +14311,7 @@ export class VtesEngine implements EngineOps {
         const handler = this.registry[c.name];
         if (!handler) continue;
         if (barred.includes(c.name)) continue;
-        for (const opt of handler.options(c, ctx)) {
+        for (const opt of this.playsOf(handler, c, ctx)) {
           if (opt.kind !== "playCard") continue;
           if (sp.bearerOnly && opt.minion !== owner.minion) continue;
           if (this.bannedInCombat(opt.minion, c.name)) continue;
@@ -14205,10 +14328,9 @@ export class VtesEngine implements EngineOps {
 
   /** "No more action modifiers can be played on this action"
    *  (Approximation of Loyalty superior). Outside combat only: a combat
-   *  card is not an action modifier, even on a dual-typed card. A dual
-   *  Action Modifier / Reaction card is a modifier only when the acting
-   *  minion plays it; anyone else plays it as a reaction (p. 12).
-   *  docs/keepers-of-tradition-design.md §3 */
+   *  card is not an action modifier, even on a dual-typed card, and a dual
+   *  Action Modifier / Reaction card is one only when the acting minion
+   *  plays it (`typesAsPlayed`). docs/keepers-of-tradition-design.md §3 */
   private notAfterModifiersClosed(ctx: PlayContext, options: LegalOption[]): LegalOption[] {
     const af = ctx.action;
     if (!af?.modifiersClosed || ctx.combat) return options;
@@ -14217,8 +14339,7 @@ export class VtesEngine implements EngineOps {
       (o) => {
         if (o.kind !== "playCard") return true;
         const types = this.handler(o.name).costTypes?.(o.mode, o.params["variant"]) ?? [];
-        if (!types.includes("actionModifier")) return true;
-        return types.includes("reaction") && o.minion !== af.acting;
+        return !typesAsPlayed(this.state, types, o.minion).includes("actionModifier");
       },
       { code: "barred", detail: "no more action modifiers" },
     );
@@ -14537,11 +14658,13 @@ export class VtesEngine implements EngineOps {
         return this.dp(
           seat,
           "combat.chooseStrike",
-          options.map((o) =>
-            o.kind === "useAbility" && this.handler(this.findEntry(o.source)?.card.name ?? "")?.weaponProfile?.ranged
+          options.map((o) => {
+            if (o.kind !== "useAbility") return o;
+            const h = this.handler(this.findEntry(o.source)?.card.name ?? "");
+            return h?.weaponProfile?.ranged || h?.rangedStrikeForBlood !== undefined
               ? { ...o, strikeReaches: true }
-              : o,
-          ),
+              : o;
+          }),
         );
       }
       case "damageResolution": {
@@ -14770,7 +14893,10 @@ export class VtesEngine implements EngineOps {
         if (
           t &&
           t.kind === "combat" &&
-          (t.step === "beforeRange" || t.step === "beforeStrikes" || t.step === "endOfRound")
+          (t.step === "beforeRange" ||
+            t.step === "beforeStrikes" ||
+            t.step === "beforeResolution" ||
+            t.step === "endOfRound")
         ) {
           cycleRewind(t.cycle);
         }
@@ -15466,10 +15592,10 @@ export class VtesEngine implements EngineOps {
           if (cf.step === "range") {
             this.emit({ type: "RangeSet", range: cf.range });
             cf.step = "beforeStrikes";
-            cf.cycle = newCycle(cf.cycle.order);
+            cf.cycle = newCycle(this.combatOrder(cf));
           } else {
             cf.step = "endOfRound";
-            cf.cycle = newCycle(cf.cycle.order);
+            cf.cycle = newCycle(this.combatOrder(cf));
             // A Trap press still waiting is spent with the step.
             cf.trapPressesQueued = 0;
           }
@@ -16793,6 +16919,7 @@ export class VtesEngine implements EngineOps {
     // findMinion is total and answers null for a seat id, so a card that
     // targets a seat prices exactly as it always did (design §2).
     const targetMinion = findMinion(this.state, option.params["target"] ?? "")?.id ?? null;
+    const creditName = option.params[COST_CREDIT];
     const price = asAction
       ? { blood: 0, pool: 0 }
       : this.priceOf(
@@ -16802,8 +16929,14 @@ export class VtesEngine implements EngineOps {
           payer,
           targetMinion,
           seat.id,
+          handler.printedXBlood?.(option.mode, option.params) ?? 0,
+          creditName !== undefined,
         );
-    if (!asAction) this.consumeOncePlayCostMods(handler, option.mode, option.params["variant"]);
+    const costCredit =
+      creditName === undefined ? undefined : this.takeCostCredit(creditName, option.minion);
+    if (!asAction) {
+      this.consumeOncePlayCostMods(handler, option.mode, option.params["variant"], option.minion, seat.id);
+    }
     // "Cost: X blood" (Kindred Coercion) — X rides in the option. A
     // canceled non-action card still pays its cost (p. 16), so X is paid
     // here with the printed cost, not at resolution.
@@ -16900,11 +17033,13 @@ export class VtesEngine implements EngineOps {
     // "Those cards are not replaced until the end of the action" (Consign
     // to Oblivion superior) — the same deferral as the static handler
     // flag, decided at play time from the action rather than the card.
+    const playedTypes = typesAsPlayed(
+      this.state,
+      handler.costTypes?.(option.mode, option.params["variant"]) ?? [],
+      option.minion,
+    );
     const delayedByAction =
-      !!afForDraw &&
-      (handler.costTypes?.(option.mode, option.params["variant"]) ?? []).some((t) =>
-        afForDraw.delayReplaceTypes.includes(t),
-      );
+      !!afForDraw && playedTypes.some((t) => afForDraw.delayReplaceTypes.includes(t));
     // A card played out of a store is NOT replaced: replacement refills a
     // HAND ("draw a replacement card", p. 8), and this card never left one.
     // "A card this minion played AS AN ACTING MINION" (Learjet): an action
@@ -16963,8 +17098,9 @@ export class VtesEngine implements EngineOps {
         ? { redirectsBleed: true }
         : {}),
       ...(heldReplacement ? { heldReplacement } : {}),
-      isCombat: !!this.handler(card.name).isCombatCard,
-      isReaction: !!this.handler(card.name).isReactionCard,
+      // The type it is played as, not both of a dual card's [PIB 20150924-2].
+      isCombat: playedTypes.includes("combat"),
+      isReaction: playedTypes.includes("reaction"),
       isFrenzy: !!this.handler(card.name).isFrenzy,
       // "Cancel a STRIKE card as it is played" (The Vozhd of Gravesend) —
       // per-MODE, since a dual-mode combat card can have a strike mode and
@@ -17006,6 +17142,7 @@ export class VtesEngine implements EngineOps {
       // X pool was paid too, so a refunding cancel (Sudden Reversal) gives
       // it back with the printed cost. docs/x-cost-investments-design.md §2
       paid: xPool > 0 ? { ...price, pool: price.pool + xPool } : price,
+      ...(costCredit ? { costCredit } : {}),
       // Denormalized once, here, so a cancel-as-played effect reading
       // "a card requiring Auspex" is a plain array read on the frame —
       // the same treatment `isMaster` gets.

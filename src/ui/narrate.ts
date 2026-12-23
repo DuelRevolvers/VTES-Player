@@ -16,7 +16,7 @@
  * thing to swallow.
  */
 
-import type { GameEvent, GameState, HandZone, MinionId } from "../engine/index.ts";
+import type { BlockSide, GameEvent, GameState, HandZone, MinionId } from "../engine/index.ts";
 import { isFaceDown } from "../engine/index.ts";
 import { PLACEHOLDER } from "../engine/wire.ts";
 
@@ -94,6 +94,24 @@ const seen = (name: string): string =>
 
 const plural = (n: number, one: string, many = `${one}s`): string =>
   `${n} ${n === 1 ? one : many}`;
+
+/** Where the prisci block stands after a ballot moved, or nothing when none
+ *  did (p. 40). docs/ballots-design.md §2 */
+const blockSays = (side: BlockSide | undefined): string =>
+  side === undefined
+    ? ""
+    : side === "abstain"
+      ? " The prisci block abstains."
+      : ` The prisci block's 3 votes go ${side}.`;
+
+/** " (2 votes and 1 ballot cancelled)", or nothing when none were. */
+const castsMoved = (votes: number, ballots: number | undefined, verb: string): string => {
+  const parts = [
+    ...(votes > 0 ? [plural(votes, "vote")] : []),
+    ...(ballots ? [plural(ballots, "ballot")] : []),
+  ];
+  return parts.length > 0 ? ` (${parts.join(" and ")} ${verb})` : "";
+};
 
 /** A hand tool's move, in words: which pile, where to, and the card only
  *  when the line names it (it came from a public ash heap). The move's own
@@ -610,21 +628,21 @@ export function narrate(ev: GameEvent, state: GameState): LogLine | null {
       return { text: `${ev.seat} calls a referendum with ${ev.cardName}.`, weight: "major" };
     case "VoteCast":
       return {
-        text: `${ev.seat} casts ${plural(ev.count, "vote")} ${ev.inFavor ? "for" : "against"}.`,
+        text:
+          `${ev.seat} casts ${plural(ev.count, ev.ballot ? "ballot" : "vote")} ` +
+          `${ev.inFavor ? "for" : "against"}.${blockSays(ev.block)}`,
         weight: "normal",
       };
     case "VampireAbstained":
       return {
-        text:
-          `${M(ev.minion)} abstains` +
-          (ev.votesCancelled > 0 ? ` (${plural(ev.votesCancelled, "vote")} cancelled).` : "."),
+        text: `${M(ev.minion)} abstains${castsMoved(ev.votesCancelled, ev.ballotsCancelled, "cancelled")}.${blockSays(ev.block)}`,
         weight: "normal",
       };
     case "VotesChanged":
       return {
         text:
-          `${M(ev.minion)}'s votes now go ${ev.inFavor ? "for" : "against"}` +
-          (ev.votesChanged > 0 ? ` (${plural(ev.votesChanged, "vote")} changed).` : "."),
+          `${M(ev.minion)}'s ${ev.ballotsChanged ? "votes and ballots" : "votes"} now go ${ev.inFavor ? "for" : "against"}` +
+          `${castsMoved(ev.votesChanged, ev.ballotsChanged, "changed")}.${blockSays(ev.block)}`,
         weight: "normal",
       };
     case "ReferendumResolved":

@@ -37,9 +37,10 @@ Two effects, and they must not be conflated:
    is its own list: `ReferendumFrame.abstaining: MinionId[]`, checked in
    the vote enumeration beside `usedSources` and `voteRestriction`.
 
-**Votes and ballots need no separate handling.** Both are keyed on the
-casting vampire's minion id in `ref.votes.source`, so cancelling by source
-takes both — which is exactly what the parenthetical says.
+**Votes and ballots are both cancelled.** Each is recorded with the vampire
+that cast it, votes in `rf.votes` and ballots in `rf.ballots`
+(`ballots-design.md` §2), and `forceAbstain` takes both — which is exactly
+what the parenthetical says.
 
 Scalpel Tongue additionally **locks** the chosen vampire (and at superior
 burns 1 of their blood); Telepathic Vote Counting superior forces the

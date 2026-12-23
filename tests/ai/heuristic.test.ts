@@ -93,6 +93,28 @@ describe("the policy is deterministic", () => {
     expect(a.state.commandLog.length).toBeGreaterThan(100);
   });
 
+  it("gives two neighbouring seeds two streams, so rock-paper-scissors ends", () => {
+    // `seed | 1` gave seeds 2n and 2n + 1 the same one. Two such bots at the
+    // Malkavian Game picked alike at every re-ask, forever.
+    const state = threeSeatGame();
+    const options = ["rock", "paper", "scissors"].map(
+      (answer): LegalOption => ({
+        id: `choice:Malkavian Game:mc:secret.rps:${answer}`,
+        kind: "answerChoice",
+        label: answer,
+        params: { answer, secret: "1" },
+      }),
+    );
+    const dp = { seq: 1, seat: "Alice", window: "choice" as const, options };
+    const picks = (seed: number): string[] => {
+      const agent = new HeuristicAgent({ seed });
+      return Array.from({ length: 30 }, () => agent.decide(dp, options, viewFor(state, "Alice")));
+    };
+    for (const seed of [2, 8, 1000, 6000]) expect(picks(seed)).not.toEqual(picks(seed + 1));
+    // Seed 0 still has a stream: xorshift would stay at 0 and never vary.
+    expect(new Set(picks(0)).size).toBe(3);
+  });
+
   it("a different agent seed produces a different game", () => {
     // Guarding the guard: if the tie-break stream were ignored, every
     // game would be identical and the determinism test above would be

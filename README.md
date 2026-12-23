@@ -147,6 +147,9 @@ box, and it covers the words that appear on cards but not in the rulebook.
   suits it (Balanced, Bruiser, Stalker, Turtle, Politician or Builder), and
   you can override it for any bot in **Settings > Bots**. You can also give
   the bots your own names there.
+- **Bot difficulty.** Set any bot to Hard in **Settings > Bots**. A Hard
+  bot looks one move ahead before it decides, and it never sees hidden
+  cards. Bots in online games always play Normal.
 - **Online play for 2 to 6 people**, though the rulebook recommends four or
   five.
 - **Undo, save and load.** Save to named slots or to a file. There is also

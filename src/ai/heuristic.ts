@@ -394,6 +394,15 @@ export interface Weights {
    */
   choicePayBloodEmpty: number;
   /**
+   * Paying to keep contesting a card (p. 17), over yielding it.
+   *
+   * **ZERO, and at zero the two answers tie**, so the seeded tie-break
+   * decides every contest by coin flip. A positive value pays while the
+   * pool stays above `poolFloor`. Measured in
+   * docs/ai-value-function-design.md §9; the default is the owner's call.
+   */
+  contestPay: number;
+  /**
    * Discarding the card you can most afford to lose, per REDUNDANT copy —
    * copies the deck was BUILT with, plus copies still in your hand.
    *
@@ -547,6 +556,9 @@ export const DEFAULT_WEIGHTS: Weights = {
     restartCombat: 0,
     // Priced by the fight at hand in `scorePlay`, never flat.
     strikeAndDodge: 0,
+    // 0, as `damage`, which the same play carries. `scorePlay` refuses it
+    // when no hand strike would land.
+    aggravatedHands: 0,
   },
   selfOustGuard: -1000,
   strikeLethal: 12,
@@ -572,6 +584,7 @@ export const DEFAULT_WEIGHTS: Weights = {
   voteTollCost: 1.5,
   choicePayBlood: 1.5,
   choicePayBloodEmpty: -4,
+  contestPay: 0,
   choiceDiscardRedundant: 0.4,
   gainEdge: 5,
   withdraw: 12,
@@ -685,8 +698,10 @@ export class HeuristicAgent implements Agent {
 
   constructor(opts: HeuristicOptions = {}) {
     this.w = { ...DEFAULT_WEIGHTS, ...(opts.weights ?? {}) };
-    // A non-zero state: xorshift is stuck at zero.
-    this.rng = { rngState: (opts.seed ?? 0x5eed) | 1 };
+    // A non-zero state: xorshift is stuck at zero. Not `seed | 1`, which
+    // gave seeds 2n and 2n+1 one stream: two such bots tied at the
+    // Malkavian Game forever.
+    this.rng = { rngState: (opts.seed ?? 0x5eed) | 0 || 0x5eed };
   }
 
   decide(dp: DecisionPoint, options: LegalOption[], view: PlayerView): string {
@@ -818,6 +833,15 @@ export class HeuristicAgent implements Agent {
         return w.diablerize;
 
       case "useAbility":
+        // A STRIKE THAT COSTS BLOOD (Laika), and hand strikes made
+        // aggravated for blood (Lambach). docs/tzimisce-design.md §8.5
+        if (o.params["act"] === "strikeForBlood") {
+          return this.scorePaidStrike(Number(o.params["blood"]), Number(o.params["damage"]), view, me);
+        }
+        if (o.params["act"] === "aggravated") {
+          const spend = Number(o.params["blood"]);
+          return this.aggravationPays(view, me, spend) ? w.playCard - spend * 0.5 : w.selfOustGuard;
+        }
         // A WEAPON THAT REACHES, at a range where hands do not. The
         // engine says which abilities are ranged strikes, so this is a
         // positive reason to pick the gun rather than the leftover after
@@ -1049,6 +1073,16 @@ export class HeuristicAgent implements Agent {
       // one at 0 MUST hunt (p. 21). Taking the last blood is not a saving.
       if (payer.m.blood <= 1) return base + w.choicePayBloodEmpty;
       return base + w.choicePayBlood;
+    }
+
+    // A CONTEST: `yield` is an answer no other choice has. Inert at 0. A
+    // vampire in play is contesting a title, which costs blood, not pool.
+    if (
+      o.params["answer"] === "yield" &&
+      w.contestPay !== 0 &&
+      !findMinion(view, o.id.slice("choice:contest:".length, -":contest:yield".length))
+    ) {
+      return poolAfter(view, me, 1) > w.poolFloor ? base - w.contestPay : base + w.contestPay;
     }
 
     // A BID to keep a Methuselah in the game (Extremis Boon). The opening
@@ -1301,7 +1335,12 @@ export class HeuristicAgent implements Agent {
     // No referendum projected (an older view, or a granted referendum
     // that declared nothing): fall back to the old prior rather than to
     // zero, so the bots still take part.
-    if (!ref) return (o.inFavor ? w.voteOwn : w.voteAgainstOthers) + o.count * 0.5 - cost;
+    //
+    // `weight` is HOW MANY VOTES THIS CAST MOVES. A ballot isn't a vote: it
+    // moves the prisci block, or doesn't, and the engine says by how much
+    // (docs/ballots-design.md §4).
+    const weight = o.swing ?? o.count;
+    if (!ref) return (o.inFavor ? w.voteOwn : w.voteAgainstOthers) + weight * 0.5 - cost;
 
     // What argues for the referendum argues against a vote against it. The
     // vote count is not a part: it is the same whichever way the vote goes.
@@ -1330,9 +1369,9 @@ export class HeuristicAgent implements Agent {
     if (oneWay) {
       // Cast it only if it pushes the way we want; otherwise leave the
       // source unspent, which is a real option and costs nothing.
-      return wanted > 0 ? wanted + o.count * 0.5 - cost : w.pass - 1;
+      return wanted > 0 ? wanted + weight * 0.5 - cost : w.pass - 1;
     }
-    return wanted + o.count * 0.5 - cost;
+    return wanted + weight * 0.5 - cost;
   }
 
   /**
@@ -1717,6 +1756,35 @@ export class HeuristicAgent implements Agent {
     return 0;
   }
 
+  /**
+   * A ranged strike bought with blood (Laika's 2R). At long range it's worth
+   * what a gun is, because hands don't reach. Up close it has to do more
+   * than the hand strike, by more than its blood is worth. Never with the
+   * last blood: a vampire on 0 must hunt (p. 21).
+   * docs/tzimisce-design.md §8.5
+   */
+  private scorePaidStrike(blood: number, damage: number, view: PlayerView, me: SeatId): number {
+    const w = this.w;
+    const { mine, foe } = this.fight(view, me);
+    if (!mine || mine.blood <= blood) return w.selfOustGuard;
+    if (view.combat?.range === "long") return w.strikeRangedAtLong;
+    const lethal = foe !== null && damage >= foe.blood;
+    return w.strikeDamage + (lethal ? w.strikeLethal : 0) + (damage - power(mine)) - blood * 0.5;
+  }
+
+  /**
+   * Is it worth making this minion's hand strikes aggravated now, for this
+   * much blood? Not when a hand strike can't reach (p. 29) or the other
+   * strike stops it, not against an ally, whose life an aggravated point
+   * burns like any other, and not with the last blood (p. 21).
+   * docs/tzimisce-design.md §8.5
+   */
+  private aggravationPays(view: PlayerView, me: SeatId, spend: number): boolean {
+    const { mine, foe } = this.fight(view, me);
+    if (view.combat?.range === "long" || view.combat?.myStrikeStopped) return false;
+    return foe?.kind === "vampire" && mine !== null && (spend === 0 || mine.blood > spend);
+  }
+
   /** Are our minions in poor shape? Used to prefer defensive strikes. */
   private fragile(view: PlayerView, me: SeatId): boolean {
     const mine = seatOf(view, me)?.minions ?? [];
@@ -1889,6 +1957,13 @@ export class HeuristicAgent implements Agent {
     if (aggravated !== undefined) {
       const t = findMinion(view, o.params["target"] ?? "");
       if (!t || t.seat !== me || Number(aggravated) - 1 <= t.m.blood) return w.selfOustGuard;
+    }
+
+    // AGGRAVATED HANDS THAT WON'T LAND (Claws of the Dead, Chiropteran
+    // Marauder) are a wasted card. docs/tzimisce-design.md §8.5
+    const hands = (o.effects ?? []).find((e) => e.tag === "aggravatedHands");
+    if (hands && !this.aggravationPays(view, me, cost.blood + (hands.amount ?? 0))) {
+      return w.selfOustGuard;
     }
 
     // NEVER CANCEL YOUR OWN CARD. Inside another card's as-played window a

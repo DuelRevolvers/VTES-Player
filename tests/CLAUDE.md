@@ -27,11 +27,11 @@ Trace tests also skip openings where every seat passes, through `passCeremony` i
 
 Trace tests match these by prefix:
 
-- `play:<Name>:<mode|->:<minion>:<params…>:<cardInstanceId>`: a card from hand
+- `play:<Name>:<mode|->:<minion>:<params…>:<cardInstanceId>`: a card from hand. A second one that ends in `:credit` spends an optional discount (Inner Essence)
 - `ability:<Name>:<cardInstanceId>:<params>`: an ability in play
 - `act:<Name>:<cardInstanceId>:<targetMinion>`: a granted rush
 - `act:<Name>:<cardInstanceId>:<what>:<actingMinion>`: any other granted action
 - `choice:<Name>:<cardInstanceId>:<key>:<answer>`: a choice; declining is `pass`
-- `vote:<source>:for|against`, where the source is a minion id, `blood:<minion>:<offer>`, `edge`, `grant:<cardId>`, `grantFor:`, `grantAgainst:`, `caller`, `hunted:<minion>`, or `card:<id>`
+- `vote:<source>:for|against`, where the source is a minion id, `ballot:<minion>` (a priscus), `blood:<minion>:<offer>`, `edge`, `grant:<cardId>`, `grantFor:`, `grantAgainst:`, `caller`, `hunted:<minion>`, or `card:<id>`
 - `endcombat:<Name>:<cardInstanceId>`, `maneuver:credit`, `terms:<…>`, `cancelvotes:<locker>:<target>`, `diablerize:offer:<blocker>:<victim>`
 - Built in: `pass`, `end`, `bleed:<minion>`, `hunt:<minion>`, `leave:<minion>`, `block:<minion>`, `diablerize:<actor>:<victim>`, `rescue:<actor>:<victim>:<actorPortion>`, `equip:<actor>:<source>:<card,card…>`, `strike:hand`, `press:continue|end`, `inf:add/take/out:<id>`, `inf:crypt`, `edge:gain`, `discard:<cardId>`

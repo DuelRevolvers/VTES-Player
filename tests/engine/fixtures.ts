@@ -150,12 +150,14 @@ export type TraceStep = [seat: string, optionIdOrPrefix: string];
  * after it), and after action resolution, which opens when a DECK could
  * hold a card for it (shape B). Each used to open only when some seat
  * could play in it, so every trace written before 0.12.06 leaves out the
- * openings where nobody can.
+ * openings where nobody can. After strikes are chosen joined shape B with
+ * Bundle E's wave E4 (docs/tzimisce-design.md §8.5).
  */
 const ALWAYS_OPEN: ReadonlySet<string> = new Set([
   "action.beforeReferendum",
   "referendum.afterResolution",
   "action.afterResolution",
+  "combat.beforeResolution",
 ]);
 
 const onlyPass = (dp: DecisionPoint): boolean =>

@@ -7,7 +7,7 @@
  */
 
 import type { ActionFrame, CardHandler, CardInstanceId, CardPlayFrame, ChoiceFrame, ConditionalStatic, MinionId, EngineOps, GameState, HandlerRegistry, LegalOption, MinionState, PermanentInPlay, PermanentStatics, PlayContext, PlayCostCardType, SeatId, VampireTitle } from "../../engine/index.ts";
-import { sequencingOrder, barsFrenzyCards, cannotDiablerize, blockEligibleSeats, blockWouldSucceed, bleedGateBlood, bleedBarred, canReact, reactionsBarred, mayAttemptBlock, canAct, isMinionCardPlay, isGehennaTags, playCostFor, canGainBlood, capacityOf, CITY_TITLES, disciplinesOf, nextStriker, strikeForced, handSizeOf, minionHasTag, currentBleed, currentIntercept, currentStealth, findMinion, getMinion, getSeat, hasVoice, isReady, maneuverBarred, noTimingWindow, playOptionId, predatorOf, preyOf, referendumOpenToPlay, untargetableBy, vampireMayVote, vampireVotes, equipmentMovable, locationsOf, ALL_DISCIPLINES, ALL_CLANS } from "../../engine/index.ts";
+import { sequencingOrder, barsFrenzyCards, cannotDiablerize, blockEligibleSeats, blockWouldSucceed, bleedGateBlood, bleedBarred, canReact, reactionsBarred, mayAttemptBlock, canAct, isMinionCardPlay, isGehennaTags, playCostFor, canGainBlood, capacityOf, CITY_TITLES, disciplinesOf, nextStriker, strikeForced, handSizeOf, minionHasTag, currentBleed, currentIntercept, currentStealth, findMinion, getMinion, getSeat, hasVoice, isReady, maneuverBarred, noTimingWindow, playOptionId, predatorOf, preyOf, referendumOpenToPlay, untargetableBy, vampireMayVote, voteGroup, leftToCast, equipmentMovable, locationsOf, ALL_DISCIPLINES, ALL_CLANS } from "../../engine/index.ts";
 import {
   allocToParams,
   applyReferendumRiders,
@@ -12925,16 +12925,15 @@ export const cardSpecs: CardSpec[] = [
     //  non-priscus titled vampire gets -1 vote, and burning the Edge is worth
     //  1 additional vote."
     //
-    // The two title clauses are ONE rule in this engine: a priscus's ballot is
-    // counted through the vote machinery (docs/ballots-design.md), so every
-    // titled vampire's count simply drops by one (§3).
+    // Two clauses, two counts: a priscus loses its ballot and keeps any votes
+    // it has from cards; every other title loses a vote (§3).
     krcgId: 100605,
     name: "Eat the Rich",
     cardType: "politicalAction",
     bloodCost: 0,
     poolCost: 0,
     requiresSect: ["anarch"],
-    referendumRiders: { titledVoteDelta: -1, edgeVoteBonus: 1 },
+    referendumRiders: { titledVoteDelta: -1, priscusBallotDelta: -1, edgeVoteBonus: 1 },
     usable: [],
     modes: [
       {
@@ -15199,6 +15198,211 @@ export const cardSpecs: CardSpec[] = [
     },
     usable: [],
     modes: [{ level: "basic", discipline: null, effects: [] }],
+  },
+  {
+    // "Unique master. Requires a ready archbishop, priscus, cardinal or
+    //  regent. Put this card into play. When a Sabbat vampire you control is
+    //  in combat with another Sabbat vampire, you may lock this card before
+    //  range is determined to end combat. Any titled Sabbat vampire may call
+    //  a referendum to burn this card as a +1 stealth political action."
+    //
+    // The Arboretum's two clauses. Not a location. The political action
+    // requires a titled Sabbat vampire [LSJ 20080604].
+    // docs/tzimisce-design.md §1, wave E2
+    krcgId: 101520,
+    name: "Purchase Pact",
+    cardType: "master",
+    bloodCost: 0,
+    poolCost: 0,
+    unique: true,
+    requiresControlledTitle: ["archbishop", "priscus", "cardinal", "regent"],
+    permanent: {
+      where: "seat",
+      statics: {},
+      tags: ["Purchase Pact"],
+      combatEndGrant: { sect: "sabbat" },
+      vulnerableTo: {
+        who: { kind: "vampire", sect: "sabbat", titled: true },
+        stealth: 1,
+        via: "politicalAction",
+      },
+    },
+    usable: [],
+    modes: [{ level: "basic", discipline: null, effects: [] }],
+  },
+  // --- Bundle E, wave E3: Tzimisce combat cards (docs/tzimisce-design.md) ---
+  {
+    // "Only usable before range is determined. [vic] +1 strength this combat.
+    //  [VIC] As above, and this vampire can prevent 1 damage each round."
+    krcgId: 100934,
+    name: "Horrid Form",
+    cardType: "combat",
+    bloodCost: 1,
+    usable: [],
+    modes: [
+      { level: "basic", discipline: "vic", effects: [{ kind: "addStrength", amount: 1 }] },
+      {
+        level: "superior",
+        discipline: "vic",
+        effects: [
+          { kind: "addStrength", amount: 1 },
+          { kind: "preventEachRound", amount: 1 },
+        ],
+      },
+    ],
+  },
+  {
+    // "[vic] Strike: 2R damage, with 1 optional press. [VIC] As above, but
+    //  for 3R damage." The press is this round's only [TOM 19960521].
+    krcgId: 101861,
+    name: "Starvation of Marena",
+    cardType: "combat",
+    bloodCost: 1,
+    usable: [],
+    modes: [
+      {
+        level: "basic",
+        discipline: "vic",
+        effects: [
+          { kind: "strikeDamage", amount: 2, ranged: true, aggravated: false, riders: { press: 1 } },
+        ],
+      },
+      {
+        level: "superior",
+        discipline: "vic",
+        effects: [
+          { kind: "strikeDamage", amount: 3, ranged: true, aggravated: false, riders: { press: 1 } },
+        ],
+      },
+    ],
+  },
+  {
+    // "[vic] [ACTION MODIFIER] +1 stealth. [VIC] [COMBAT] Strike: dodge."
+    krcgId: 101402,
+    name: "Plasmic Form",
+    cardType: "modifierOrCombat",
+    bloodCost: 1,
+    usable: [],
+    modes: [
+      { level: "basic", discipline: "vic", effects: [{ kind: "modifyStealth", amount: 1 }] },
+      { level: "superior", discipline: "vic", effects: [{ kind: "strikeDodge" }] },
+    ],
+  },
+  {
+    // "[vic] Strike: 1R aggravated damage. If this strike is used at close
+    //  range, this striking vampire also takes 1 environmental aggravated
+    //  damage. [VIC] Strike: 2R aggravated damage. …also takes 2
+    //  environmental aggravated damage."
+    krcgId: 100250,
+    name: "Breath of the Dragon",
+    cardType: "combat",
+    bloodCost: 1,
+    usable: [],
+    modes: [
+      {
+        level: "basic",
+        discipline: "vic",
+        effects: [
+          {
+            kind: "strikeDamage",
+            amount: 1,
+            ranged: true,
+            aggravated: true,
+            riders: { selfDamage: { amount: 1, aggravated: true, closeRangeOnly: true } },
+          },
+        ],
+      },
+      {
+        level: "superior",
+        discipline: "vic",
+        effects: [
+          {
+            kind: "strikeDamage",
+            amount: 2,
+            ranged: true,
+            aggravated: true,
+            riders: { selfDamage: { amount: 2, aggravated: true, closeRangeOnly: true } },
+          },
+        ],
+      },
+    ],
+  },
+  {
+    // "[vic] Strike: combat ends, and unlock the opposing minion (at any
+    //  range) before combat ends. [VIC] Strike: combat ends."
+    krcgId: 101196,
+    name: "Meld with the Land",
+    cardType: "combat",
+    bloodCost: 0,
+    usable: [],
+    modes: [
+      {
+        level: "basic",
+        discipline: "vic",
+        effects: [{ kind: "strikeCombatEnds", unlockSelf: false, unlockOpponent: true }],
+      },
+      {
+        level: "superior",
+        discipline: "vic",
+        effects: [{ kind: "strikeCombatEnds", unlockSelf: false }],
+      },
+    ],
+  },
+  {
+    // "Only usable before range is determined. A vampire can play only one
+    //  Inner Essence each combat. [vic] Once this combat, this vampire can
+    //  reduce the cost of a combat card they play by 1 blood. [VIC] As above,
+    //  and this vampire gains 1 blood."
+    krcgId: 100986,
+    name: "Inner Essence",
+    cardType: "combat",
+    bloodCost: 0,
+    combatLimit: "combat",
+    usable: [],
+    modes: [
+      { level: "basic", discipline: "vic", effects: [{ kind: "combatCostCredit", amount: 1 }] },
+      {
+        level: "superior",
+        discipline: "vic",
+        effects: [{ kind: "combatCostCredit", amount: 1, gainBlood: 1 }],
+      },
+    ],
+  },
+  // --- Bundle E, wave E4: aggravated hands for a round (§8.5) ---
+  {
+    // "[vic] Damage from this vampire's hand strikes is aggravated this
+    //  round. [VIC] As above, and this vampire gets +1 strength this combat."
+    //  The aggravation comes first: it's what gives the mode its two windows.
+    krcgId: 100228,
+    name: "Body Arsenal",
+    cardType: "combat",
+    bloodCost: 2,
+    usable: [],
+    modes: [
+      { level: "basic", discipline: "vic", effects: [{ kind: "handStrikesAggravated" }] },
+      {
+        level: "superior",
+        discipline: "vic",
+        effects: [{ kind: "handStrikesAggravated" }, { kind: "addStrength", amount: 1 }],
+      },
+    ],
+  },
+  {
+    // "[vic] Maneuver. [VIC] Burn 1 blood to make the damage from this
+    //  vampire's hand strikes aggravated this round."
+    krcgId: 100344,
+    name: "Chiropteran Marauder",
+    cardType: "combat",
+    bloodCost: 0,
+    usable: [],
+    modes: [
+      { level: "basic", discipline: "vic", effects: [{ kind: "maneuver" }] },
+      {
+        level: "superior",
+        discipline: "vic",
+        effects: [{ kind: "handStrikesAggravated", bloodCost: 1 }],
+      },
+    ],
   },
   {
     // "Master: unique location. Elysium. You may lock any other unique
@@ -22934,7 +23138,7 @@ export const cryptSpecs: CardSpec[] = [
   // "Once each round of combat, can burn 1 blood to make the damage from
   // his hand strikes aggravated that round."
   cryptPerm(201745, "Crossbreaker (G6)", {
-    aggravatedForBlood: { blood: 1 },
+    aggravatedForBlood: { blood: 1, per: "round" },
   }),
 
   // Prevention for somebody ELSE — the bystander prevention Martyr's
@@ -23714,6 +23918,78 @@ export const cryptSpecs: CardSpec[] = [
   //  and the opposing minion are still ready, Akram may burn 1 blood to
   //  begin another combat with the opposing minion."
   cryptPerm(200033, "Akram (G2)", { rematchAfterCombat: { bloodCost: 1 } }),
+  // Bundle E, wave E1 (docs/tzimisce-design.md §1).
+  // "Sabbat: +1 intercept."
+  flatCrypt(200113, "Anton (G2)", { intercept: 1 }),
+  // "Sabbat: +1 strength."
+  flatCrypt(200290, "Corine Marcón (G2)", { strength: 1 }),
+  // "Sabbat bishop: Cards requiring Animalism [ani] cost Ludmijla -1 blood."
+  flatCrypt(200879, "Ludmijla Rakoczy (G5)", {
+    playCostMod: { amount: -1, pays: "blood", requiresDiscipline: ["ani"], minions: "bearer" },
+  }),
+  // "Sabbat priscus: Cards requiring Vicissitude [vic] cost Meshenka -1 blood."
+  flatCrypt(200980, "Meshenka (G2)", {
+    playCostMod: { amount: -1, pays: "blood", requiresDiscipline: ["vic"], minions: "bearer" },
+  }),
+  // "Sabbat bishop: Zara gets 1 optional press each combat. She can enter
+  //  combat with a Baali as a Ⓓ action." Any Baali, her controller's too:
+  //  she doesn't say "controlled by another Methuselah".
+  rushCrypt(
+    200805,
+    "Lady Zara Slatikov (G4)",
+    { targets: "vampire", clans: ["Baali"] },
+    { pressPerCombat: 1 },
+  ),
+  // Bundle E, wave E2 (docs/tzimisce-design.md §1).
+  // "Sabbat: Rurik gets 1 optional press each combat. While /Ludmijla
+  //  Rakoczy/ is ready, Rurik gets +1 bleed."
+  condCrypt(201519, "Rurik Rakoczy (G5)", [{ bleed: 1, whileReadyNamed: "Ludmijla Rakoczy" }], {
+    pressPerCombat: 1,
+  }),
+  // "Sabbat Archbishop of Mexico City: Stravinsky gets an additional +1 bleed
+  //  against a Methuselah who controls a younger ready Tzimisce. +1 bleed."
+  condCrypt(
+    201319,
+    "Stravinsky (G2)",
+    [
+      {
+        bleed: 1,
+        actionKinds: ["bleed"],
+        controller: { targetControlsReadyClan: ["Tzimisce"], targetClanYounger: true },
+      },
+    ],
+    { bleed: 1 },
+  ),
+  // "Sabbat: Non-combat cards cost Jane +1 blood."
+  flatCrypt(200671, "Jane Sims (G4)", {
+    playCostMod: { amount: 1, pays: "blood", exceptCardTypes: ["combat"], minions: "bearer" },
+  }),
+  // "Sabbat: Dragos does not burn blood to pay the cost of combat cards he
+  //  plays." A "burn blood" effect is no cost: he pays it [LSJ 20090107]
+  //  [LSJ 20070829-3].
+  flatCrypt(200386, "Dragos (G2)", {
+    playCostMod: { amount: 0, pays: "blood", cardTypes: ["combat"], waivesBlood: true, minions: "bearer" },
+  }),
+  // "Sabbat cardinal: If the card named /Purchase Pact/ is in play during
+  //  your unlock phase, Radu can gain 1 blood."
+  cryptPerm(201150, "Radu Bistri (G4)", {
+    unlockGainIfInPlay: { card: "Purchase Pact", amount: 1 },
+  }),
+  // --- Bundle E, wave E4 (docs/tzimisce-design.md §8.5) ---
+  // "Sabbat cardinal: Once each combat, Lambach can burn 1 blood to make the
+  //  damage from his hand strikes aggravated for the current round. +1
+  //  strength."
+  cryptPerm(200810, "Lambach (G2)", {
+    statics: { strength: 1 },
+    aggravatedForBlood: { blood: 1, per: "combat" },
+  }),
+  // "Sabbat priscus: Once each round, Lady Vadislava can burn 1 blood to make
+  //  the damage from her hand strikes aggravated that round."
+  cryptPerm(201516, "Lady Vadislava (G5)", {
+    aggravatedForBlood: { blood: 1, per: "round" },
+  }),
+  // "Sabbat: Laika can burn 1 blood to strike: 2R damage."
+  cryptPerm(200807, "Laika (G4)", { strikeForBlood: { blood: 1, damage: 2 } }),
 ];
 
 /** A crypt card whose whole ability is unconditional statics. */
@@ -24424,7 +24700,12 @@ const layLow: CardHandler = {
   // and the printed types still matter: a card that answers no type is
   // invisible to every play-cost modifier and every card that filters by type
   // (the Hide the Mind note, and `central-queries.test.ts` enforces it).
-  costTypes: () => ["actionModifier", "combat"],
+  // A play is one of the two, never both [PIB 20150924-2]. Only combat cards
+  // can be played during combat (p. 28), so it's a combat card while a combat
+  // is under way (Amaranth's diablerie), and an action modifier otherwise.
+  // The option says which, because this isn't told the state.
+  costTypes: (_mode, variant) =>
+    variant === "combat" ? ["combat"] : variant === "actionModifier" ? ["actionModifier"] : ["actionModifier", "combat"],
   playEffects: () => [{ tag: "board" }],
   options(card, ctx) {
     if (ctx.window !== "referendum.afterResolution") return refuseAll(ctx, "window");
@@ -24436,8 +24717,10 @@ const layLow: CardHandler = {
     if (victim.kind !== "vampire" || victim.sect !== "anarch") {
       return refuseAll(ctx, "sect", "anarch");
     }
-    // the card costs the anarch 1 blood
-    if (victim.blood < 1) return refuseAll(ctx, "cost", "1 blood");
+    const variant = ctx.combat ? "combat" : "actionModifier";
+    const cost = handPlayCost(ctx, this, victim, null, null, variant);
+    if (victim.blood < cost.blood) return refuseAll(ctx, "cost", `${cost.blood} blood`);
+    if (getSeat(ctx.state, ctx.seat).pool < cost.pool) return refuseAll(ctx, "cost", `${cost.pool} pool`);
     return [
       {
         id: playOptionId(this.name, victim.id, card.id),
@@ -24447,7 +24730,8 @@ const layLow: CardHandler = {
         name: this.name,
         minion: victim.id,
         mode: null,
-        params: {},
+        params: { variant },
+        cost,
       },
     ];
   },
@@ -25930,7 +26214,7 @@ const decapitate: CardHandler = {
       // ready covers both `torporPending` and a vampire whose aggravated
       // damage already put it there (`inTorpor`).
       if (m.controller !== ctx.seat || !isReady(m)) continue;
-      if (m.blood < spec.bloodCost) continue;
+      if (m.blood < handPlayCost(ctx, this, m, "superior").blood) continue;
       if (!meetsRequirements(m, spec) || !canPlayMode(m, sup, spec, ctx.state)) continue;
       const o = findMinion(ctx.state, side === "acting" ? cf.opposing : cf.acting);
       if (!o || o.kind !== "vampire" || !o.torporPending) continue;
@@ -26034,6 +26318,7 @@ const rotschreck: CardHandler = {
   ...compileSpec(specByName("Rötschreck")),
   isMasterCard: true,
   isOutOfTurnMaster: true,
+  deckGatedWindows: ["combat.beforeResolution"],
   playEffects: () => [{ tag: "combat" }],
   options(card, ctx) {
     const cf = ctx.combat;
@@ -27374,8 +27659,10 @@ const hideTheMind: CardHandler = {
   bloodCost: 0,
   // Printed "Action Modifier / Combat" — stated here because this handler
   // is hand-rolled, and a card that answers no type is invisible to every
-  // play-cost modifier and every card that filters by type.
-  costTypes: () => ["actionModifier", "combat"],
+  // play-cost modifier and every card that filters by type. Each mode prints
+  // its own type, and a play is that one, not both [PIB 20150924-2].
+  costTypes: (mode) =>
+    mode === "basic" ? ["combat"] : mode === "superior" ? ["actionModifier"] : ["actionModifier", "combat"],
   // Both modes cancel (docs/out-of-turn-cancels-design.md §4).
   cancelsAsPlayed: () => true,
   options(card, ctx) {
@@ -31364,7 +31651,7 @@ const sociopath: CardHandler = {
  * her votes or ballots against a referendum and the referendum fails, he or
  * she gains 1 blood from the blood bank."
  *
- * Read off the cast record: every vote a vampire casts carries it as
+ * Read off the cast record: every vote or ballot a vampire casts carries it as
  * `minion`, title, granted and bought votes alike, so `votedAgainst` is
  * exactly "this vampire cast against". A forced fail (Yoruba Shrine) is a
  * fail. A cancelled referendum is not: it never resolves (crypt-wave-6 §3).
@@ -31477,6 +31764,8 @@ const emissary: CardHandler = {
     if (!seat.minions.some((m) => m.kind === "vampire" && isReady(m) && m.title === "baron")) {
       return refuseAll(ctx, "title", "ready baron");
     }
+    // Free as printed, but a surcharge can put a price on it (Jane Sims).
+    if (caller.blood < handPlayCost(ctx, this, caller, null).blood) return refuseAll(ctx, "cost");
     const anarchs = seat.minions.filter(
       (m) => m.kind === "vampire" && m.sect === "anarch" && isReady(m) && !m.locked,
     );
@@ -31554,15 +31843,21 @@ function referendumOf(state: GameState): Extract<GameState["frames"][number], { 
   return null;
 }
 
-/** Which way a vampire's group goes now: a direction a card fixed, else its
- *  first cast, else null (`voteGroup`'s reading, docs/vote-changing-design.md
- *  §2). Turning a group the way it already goes changes nothing, so the
- *  vote-changing cards do not offer it. */
+/** Which way a vampire's group goes now: `voteGroup`'s answer
+ *  (docs/vote-changing-design.md §2). Turning a group the way it already goes
+ *  changes nothing, so the vote-changing cards do not offer it. */
 function groupDirection(
   rf: NonNullable<ReturnType<typeof referendumOf>>,
   minion: MinionId,
 ): boolean | null {
-  return rf.votesChangedTo?.[minion] ?? rf.votes.find((v) => v.minion === minion)?.inFavor ?? null;
+  return voteGroup(rf, minion).inFavor;
+}
+
+/** "2 votes and 1 ballot" — what a forced cast would cast. A priscus with no
+ *  votes from cards has only its ballot. */
+function castWords(left: { votes: number; ballots: number }): string {
+  const part = (n: number, unit: string): string[] => (n > 0 ? [`${n} ${unit}${n > 1 ? "s" : ""}`] : []);
+  return [...part(left.votes, "vote"), ...part(left.ballots, "ballot")].join(" and ");
 }
 
 /**
@@ -31637,11 +31932,6 @@ const distantFriend: CardHandler = {
     if (!hasVoice(ctx.state, ref, t)) return [];
     const now = groupDirection(ref, t.id);
     const superior = entry.tags.includes("superior");
-    // What the vampire could still cast from its own source, each way.
-    const own = vampireVotes(ctx.state, ref, t);
-    const cast = ref.votes
-      .filter((v) => v.minion === t.id && v.source === t.id)
-      .reduce((n, v) => n + v.count, 0);
     const out: LegalOption[] = [];
     for (const inFavor of [true, false]) {
       const dir = inFavor ? "for" : "against";
@@ -31654,12 +31944,12 @@ const distantFriend: CardHandler = {
           params: { dir },
         });
       }
-      const left = own.votes + (inFavor ? own.for : own.against) - cast;
-      if (superior && left > 0 && vampireMayVote(ref, t)) {
+      const left = leftToCast(ctx.state, ref, t, inFavor);
+      if (superior && left.votes + left.ballots > 0 && vampireMayVote(ref, t)) {
         out.push({
           id: `ability:Distant Friend:${entry.card.id}:${dir}:cast`,
           kind: "useAbility",
-          label: `Distant Friend: burn it — ${t.name} casts ${left} ${dir}`,
+          label: `Distant Friend: burn it — ${t.name} casts ${castWords(left)} ${dir}`,
           source: entry.card.id,
           params: { dir, cast: "1" },
         });
@@ -31710,10 +32000,6 @@ const mustafa: CardHandler = {
     // "…controlled by ANOTHER Methuselah" — another than Mustafa's.
     if (ctx.seat === him.controller) return [];
     const now = groupDirection(rf, him.id);
-    const own = vampireVotes(ctx.state, rf, him);
-    const cast = rf.votes
-      .filter((v) => v.minion === him.id && v.source === him.id)
-      .reduce((n, v) => n + v.count, 0);
     const out: LegalOption[] = [];
     for (const t of getSeat(ctx.state, ctx.seat).minions) {
       if (t.kind !== "vampire" || t.clan !== "Toreador" || !isReady(t) || t.blood < 1) continue;
@@ -31721,10 +32007,10 @@ const mustafa: CardHandler = {
       if ((rf.usesThisReferendum ?? []).includes(`${entry.card.id}:${t.id}`)) continue;
       for (const inFavor of [true, false]) {
         const dir = inFavor ? "for" : "against";
-        const left = own.votes + (inFavor ? own.for : own.against) - cast;
+        const left = leftToCast(ctx.state, rf, him, inFavor);
         // Futile when his whole group already goes this way and nothing is
         // left to cast.
-        if (now === inFavor && left <= 0) continue;
+        if (now === inFavor && left.votes + left.ballots <= 0) continue;
         out.push({
           id: `ability:${MUSTAFA}:${entry.card.id}:${t.id}:${dir}`,
           kind: "useAbility",

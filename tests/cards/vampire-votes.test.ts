@@ -329,6 +329,28 @@ describe("Emissary (100638)", () => {
     expect(engine.decision()!.options.some((o) => o.id.startsWith("cancelvotes:"))).toBe(false);
   });
 
+  it("costs a caller with a surcharge 1 blood, and isn't offered without it", () => {
+    const offeredAt = (blood: number, surcharge: boolean): boolean => {
+      const { state, engine } = game();
+      const v1 = find(state, "V1");
+      v1.blood = blood;
+      if (surcharge) {
+        // Jane Sims's clause: non-combat cards cost her 1 more blood.
+        v1.attached.push({
+          card: { id: "sur", name: "Surcharge" },
+          locked: false,
+          usedThisPhase: false,
+          statics: { playCostMod: { amount: 1, pays: "blood", exceptCardTypes: ["combat"], minions: "bearer" } },
+          tags: [],
+        });
+      }
+      return engine.decision()!.options.some((o) => o.id.startsWith("play:Emissary"));
+    };
+    expect(offeredAt(0, false)).toBe(true);
+    expect(offeredAt(1, true)).toBe(true);
+    expect(offeredAt(0, true)).toBe(false);
+  });
+
   it("NEGATIVE SPACE: not without a ready baron, and not once a vote is cast", () => {
     const noBaron = game(false);
     expect(noBaron.engine.decision()!.options.some((o) => o.id.startsWith("play:Emissary"))).toBe(false);

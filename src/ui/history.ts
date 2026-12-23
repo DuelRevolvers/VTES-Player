@@ -15,6 +15,7 @@ import type { CommandLogEntry } from "../engine/index.ts";
 import { VtesEngine } from "../engine/index.ts";
 import type { GameSetup } from "./decks.ts";
 import { buildGame } from "./decks.ts";
+import { isDifficulty } from "./settings.ts";
 
 export interface SavedGame {
   version: 1;
@@ -57,6 +58,12 @@ export interface SavedGame {
    */
   botPlaystyles?: Record<string, string>;
   /**
+   * Which bot seats were Hard, keyed by seat id, for the same reason as
+   * `botPlaystyles`. Only Hard seats are written; an absent entry (and so
+   * every older save) is Normal.
+   */
+  botDifficulties?: Record<string, string>;
+  /**
    * How long the game has been PLAYED, in milliseconds — the table's
    * `PlayClock`, which counts only while a table is open
    * (docs/meialua-ideas-design.md §9.2).
@@ -89,9 +96,26 @@ export function replay(setup: GameSetup, commands: CommandLogEntry[]): VtesEngin
     // A prefix of a valid log is always itself valid; if it ever is not,
     // that is a determinism bug worth surfacing loudly rather than
     // silently truncating the game.
-    engine.choose(cmd.option);
+    engine.choose(loggedOption(engine, cmd.option));
   }
   return engine;
+}
+
+/**
+ * The option a logged command names now. A log written before the prisci block
+ * (docs/ballots-design.md §5) has a priscus casting `vote:<minion>:<way>`,
+ * and what that vampire casts now is `vote:ballot:<minion>:<way>`: the same
+ * vampire voting the same way. Every other id is itself, and one that isn't
+ * offered still fails loudly in `choose`. Only a vote asks the engine for its
+ * options here, so a long replay costs no more.
+ */
+export function loggedOption(engine: VtesEngine, id: string): string {
+  const old = /^vote:(.+):(for|against)$/.exec(id);
+  if (!old || old[1]!.startsWith("ballot:")) return id;
+  const options = engine.decision()?.options ?? [];
+  const ballot = `vote:ballot:${old[1]}:${old[2]}`;
+  const offered = (x: string): boolean => options.some((o) => o.id === x);
+  return !offered(id) && offered(ballot) ? ballot : id;
 }
 
 /** Step back `count` decisions. Returns a fresh engine. */
@@ -125,6 +149,7 @@ export function toSave(
   commands: CommandLogEntry[],
   botSeats?: string[],
   botPlaystyles?: Record<string, string>,
+  botDifficulties?: Record<string, string>,
 ): SavedGame {
   return {
     version: 1,
@@ -134,6 +159,7 @@ export function toSave(
     // Omitted entirely when empty, so a table of humans writes the same
     // save it always did.
     ...(botPlaystyles && Object.keys(botPlaystyles).length > 0 ? { botPlaystyles } : {}),
+    ...(botDifficulties && Object.keys(botDifficulties).length > 0 ? { botDifficulties } : {}),
   };
 }
 
@@ -169,6 +195,11 @@ export function isSavedGame(value: unknown): value is SavedGame {
     if (typeof s.botPlaystyles !== "object" || s.botPlaystyles === null) return false;
     if (Array.isArray(s.botPlaystyles)) return false;
     if (!Object.values(s.botPlaystyles).every((v) => isPlaystyle(v))) return false;
+  }
+  if (s.botDifficulties !== undefined) {
+    if (typeof s.botDifficulties !== "object" || s.botDifficulties === null) return false;
+    if (Array.isArray(s.botDifficulties)) return false;
+    if (!Object.values(s.botDifficulties).every((v) => isDifficulty(v))) return false;
   }
   if (s.playedMs !== undefined) {
     if (typeof s.playedMs !== "number" || !Number.isFinite(s.playedMs) || s.playedMs < 0) return false;

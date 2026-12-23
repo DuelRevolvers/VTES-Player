@@ -8,6 +8,8 @@
 import type {
   VampireTitle,
   AshRevive,
+  BlockSide,
+  CastRecord,
   CardInstance,
   ActionFrame,
   ActionId,
@@ -35,7 +37,15 @@ import type { LegalOption } from "./options.ts";
 // in this module is asked about a minion that may have left play mid-action
 // or mid-combat, and a throw from here surfaces as a game that cannot be
 // answered rather than as an error anyone can act on.
-import { TITLE_VOTES, findMinion, getSeat, isReady, mustHunt } from "./state.ts";
+import {
+  PRISCI_BLOCK_VOTES,
+  TITLE_BALLOTS,
+  TITLE_VOTES,
+  findMinion,
+  getSeat,
+  isReady,
+  mustHunt,
+} from "./state.ts";
 
 /**
  * A vampire's capacity, including cards that raise it (the Discipline
@@ -1299,6 +1309,23 @@ export function actionCardTypes(af: ActionFrame, registry: HandlerRegistry): Pla
     : types;
 }
 
+/** Is this the vampire a card names between slashes ("/Ludmijla Rakoczy/")?
+ *  The registry's crypt names add the group, "Ludmijla Rakoczy (G5)", which
+ *  isn't part of the printed name. */
+export function isVampireNamed(m: MinionState, printed: string): boolean {
+  return m.kind === "vampire" && (m.name === printed || m.name.startsWith(`${printed} (`));
+}
+
+/** Is a card of this name in play, under any controller, on the table or
+ *  attached to a minion? (Radu Bistri, Mausoleum) */
+export function cardNamedInPlay(state: GameState, name: string): boolean {
+  return state.seats.some(
+    (s) =>
+      s.permanents.some((p) => p.card.name === name) ||
+      s.minions.some((m) => m.attached.some((p) => p.card.name === name)),
+  );
+}
+
 /** Inherent stealth (e.g. hunt's +1, p. 21) is emitted as a
  *  StealthModified event at announcement, so one fold covers everything.
  *  Stealth may go below 0 (p. 26). */
@@ -1387,7 +1414,11 @@ function conditionHolds(
       if (announced.target === null) return false;
       const seat = state.seats.find((s) => s.id === announced.target);
       const has = seat?.minions.some(
-        (m) => m.clan !== null && clans.includes(m.clan) && (!readyOnly || isReady(m)),
+        (m) =>
+          m.clan !== null &&
+          clans.includes(m.clan) &&
+          (!readyOnly || isReady(m)) &&
+          (!c.controller?.targetClanYounger || capacityOf(m) < capacityOf(bearer)),
       );
       if (!has) return false;
     }
@@ -1412,6 +1443,15 @@ function conditionHolds(
   // "THIS RAVNOS gets +1 bleed" (Treasured Samadji): the equipment names
   // its bearer, and only that type of bearer uses it (p. 41).
   if (c.bearerClan !== undefined && bearer.clan !== c.bearerClan) return false;
+  // "While /Ludmijla Rakoczy/ is ready" (Rurik): under any controller, so
+  // every seat is read, and only the ready region is.
+  const named = c.whileReadyNamed;
+  if (
+    named !== undefined &&
+    !state.seats.some((s) => s.minions.some((m) => isReady(m) && isVampireNamed(m, named)))
+  ) {
+    return false;
+  }
   // "…in combat with a Brujah" — read off the live combat frame, so it
   // is true exactly while the fight lasts and needs no cleanup.
   if (c.inCombatWith) {
@@ -2349,6 +2389,46 @@ export interface PricedCard {
   requiresSuperior?: boolean;
 }
 
+/**
+ * `costTypes` for a Modifier/Reaction card whose mode doesn't say which half
+ * it is (Mob Rule): an action modifier when the acting minion plays it, and
+ * a reaction when anyone else does (p. 12), never both [PIB 20150924-2]. In
+ * a referendum the acting minion is its caller. With no minion, or outside
+ * both, the types stand as they are. docs/tzimisce-design.md §1, wave E2
+ */
+export function typesAsPlayed(
+  state: GameState,
+  types: PlayCostCardType[],
+  minion: MinionId | null,
+): PlayCostCardType[] {
+  if (minion === null || !types.includes("actionModifier") || !types.includes("reaction")) return types;
+  for (let i = state.frames.length - 1; i >= 0; i--) {
+    const f = state.frames[i]!;
+    if (f.kind !== "action" && f.kind !== "referendum") continue;
+    const acting = f.kind === "action" ? f.acting : (f.callingMinion ?? null);
+    const not = acting === minion ? "reaction" : "actionModifier";
+    return types.filter((t) => t !== not);
+  }
+  return types;
+}
+
+/**
+ * The combat as it prices a play that USES an optional reducer (Inner
+ * Essence): the same frame with those modifiers in force. "Optional cost
+ * reducers can be used when the card is played" (p. 8), so the player is
+ * offered both prices. The one place that turns the option on, for the offer
+ * and for the payment. docs/tzimisce-design.md §8.4
+ */
+export function withCostCredit(cf: CombatFrame): CombatFrame {
+  return {
+    ...cf,
+    playCostMods: cf.playCostMods.map((mod) => {
+      const { optional: _used, ...inForce } = mod;
+      return inForce;
+    }),
+  };
+}
+
 /** Collect every play-cost modifier currently in force for `minion`. */
 export function activePlayCostMods(
   state: GameState,
@@ -2363,8 +2443,9 @@ export function activePlayCostMods(
 ): PlayCostMod[] {
   const mods: PlayCostMod[] = [...(af?.playCostMods ?? []), ...(cf?.playCostMods ?? [])].filter(
     // "…costs the OPPOSING vampire +1 blood" (Terror Frenzy superior):
-    // a frame-scoped modifier can name exactly one payer.
-    (mod) => mod.minionId === undefined || mod.minionId === minion?.id,
+    // a frame-scoped modifier can name exactly one payer. An optional one
+    // prices nothing until the play uses it (`withCostCredit`).
+    (mod) => mod.optional === undefined && (mod.minionId === undefined || mod.minionId === minion?.id),
   );
   /** "…while this Anarch is acting, attempting to block or in combat"
    *  (Libertas). */
@@ -2439,6 +2520,7 @@ export function playCostModsOf(mod: PlayCostMod | PlayCostMod[] | undefined): Pl
 export function playCostModApplies(mod: PlayCostMod, card: PricedCard): boolean {
   if (mod.cardName !== undefined && mod.cardName !== card.name) return false;
   if (mod.cardTypes && !mod.cardTypes.some((t) => card.types.includes(t))) return false;
+  if (mod.exceptCardTypes?.some((t) => card.types.includes(t))) return false;
   if (mod.redirectsBleed && card.redirectsBleed !== true) return false;
   // "Cards requiring 1 or more Disciplines AT THE SUPERIOR LEVEL" — the
   // superior half is a fact about the mode being played, so a card with a
@@ -2487,13 +2569,16 @@ export function playCostFor(
 ): { blood: number; pool: number } {
   let blood = card.bloodCost;
   let pool = card.poolCost;
+  let waived = false;
+  const played = { ...card, types: typesAsPlayed(state, card.types, minion?.id ?? null) };
   for (const mod of activePlayCostMods(state, minion, af, cf, target, payerSeat)) {
-    if (!playCostModApplies(mod, card)) continue;
+    if (!playCostModApplies(mod, played)) continue;
     // "Vampires who commit diablerie IGNORE THIS EFFECT until a Gehenna
     // event is played" (The Slow Withering) — a per-minion exemption, so
     // it is asked here where the payer is known and not in
     // `playCostModApplies`, which only ever sees the card.
     if (mod.exemptDiablerists && minion?.ignoresGehennaTax === true) continue;
+    if (mod.waivesBlood) waived = true;
     if (mod.pays === "pool") {
       pool += mod.amount;
     } else if (mod.pays === "bloodOrPool") {
@@ -2508,7 +2593,9 @@ export function playCostFor(
       blood += mod.amount;
     }
   }
-  return { blood: Math.max(0, blood), pool: Math.max(0, pool) };
+  // "Does not burn blood to pay the cost" (Dragos): after every other
+  // modifier, so a surcharge is waived too. The pool part stands.
+  return { blood: waived ? 0 : Math.max(0, blood), pool: Math.max(0, pool) };
 }
 
 /**
@@ -2823,6 +2910,9 @@ export function vampireVotes(
     // what keeps a negative from handing anyone votes against.
     if (v.titledOnly && m.title == null) return n;
     if (v.notSect !== undefined && m.sect === v.notSect) return n;
+    // "Each NON-PRISCUS titled vampire gets -1 vote" (Eat the Rich); the
+    // priscus's half is `priscusBallotDelta`, read in `vampireBallots`.
+    if (v.notTitle !== undefined && m.title === v.notTitle) return n;
     return n + v.amount;
   }, 0);
   // "While this Anarch is Toreador, they get +1 vote during
@@ -2893,9 +2983,100 @@ export function vampireVotes(
   return { votes, for: bonus.for, against: bonus.against };
 }
 
+/**
+ * How many BALLOTS this vampire has in `rf`'s prisci sub-referendum — THE
+ * count: "Each ready priscus provides 1 ballot" (p. 40). `vampireVotes`'s
+ * twin, and like it not the vampire's MAY-vote (`vampireMayVote`, which bars
+ * both).
+ *
+ * "Votes may not be used in this sub-referendum" (p. 40), so nothing that
+ * grants or takes votes is read here: a vote modifier leaves the block alone
+ * [ANK 20180307-1] [LSJ 20041202]. Clamped at zero, as votes are.
+ * docs/ballots-design.md §2
+ */
+export function vampireBallots(rf: ReferendumFrame, m: MinionState): number {
+  if (m.kind !== "vampire") return 0;
+  const fromTitle = m.title === null ? 0 : (TITLE_BALLOTS[m.title] ?? 0);
+  // "Each PRISCUS gets -1 ballot" (Eat the Rich).
+  const delta = m.title === "priscus" ? (rf.priscusBallotDelta ?? 0) : 0;
+  return Math.max(0, fromTitle + delta);
+}
+
+/** The source key of a vampire's ballots: a source of its own beside the
+ *  vampire's votes, whose key is the minion id. */
+export function ballotSource(minion: MinionId): string {
+  return `ballot:${minion}`;
+}
+
+/** What this vampire could still cast from its own group in one direction:
+ *  votes (title, cards) and ballots, less what it has cast. The votes it could
+ *  buy are not counted, since buying is its controller's choice. Read by the
+ *  cards that force a vampire to cast (Distant Friend, Mustafa). Not the bars,
+ *  which are `vampireMayVoteThatWay`. */
+export function leftToCast(
+  state: GameState,
+  rf: ReferendumFrame,
+  m: MinionState,
+  inFavor: boolean,
+): { votes: number; ballots: number } {
+  const own = vampireVotes(state, rf, m);
+  const group = voteGroup(rf, m.id);
+  return {
+    votes: Math.max(0, own.votes + (inFavor ? own.for : own.against) - group.castFrom(m.id)),
+    ballots: Math.max(0, vampireBallots(rf, m) - group.castFrom(ballotSource(m.id))),
+  };
+}
+
+/** Everything cast in `rf`, votes and ballots alike: what a card that says
+ *  "votes and ballots" or "votes or ballots" reads. `rf.votes` alone is the
+ *  votes. Total over a state saved before ballots existed. */
+export function castsIn(rf: ReferendumFrame): readonly CastRecord[] {
+  return rf.ballots && rf.ballots.length > 0 ? [...rf.votes, ...rf.ballots] : rf.votes;
+}
+
+/** The prisci block's votes on these ballots, as a signed margin: "Whichever
+ *  side has the greater number of ballots … gains 3 votes", and a tie
+ *  abstains (p. 40). The one spelling of that rule. */
+export function blockMargin(ballots: { for: number; against: number }): number {
+  return Math.sign(ballots.for - ballots.against) * PRISCI_BLOCK_VOTES;
+}
+
+/** The prisci sub-referendum as it stands (p. 40): the ballots cast, which
+ *  way the block goes, and its votes. DERIVED from the ballots on every read,
+ *  so the block shifts as they come in. docs/ballots-design.md §2 */
+export function prisciBlock(rf: ReferendumFrame): {
+  ballots: { for: number; against: number };
+  side: BlockSide;
+  votes: { for: number; against: number };
+} {
+  const ballots = { for: 0, against: 0 };
+  for (const b of rf.ballots ?? []) {
+    if (b.inFavor) ballots.for += b.count;
+    else ballots.against += b.count;
+  }
+  const margin = blockMargin(ballots);
+  return {
+    ballots,
+    side: margin > 0 ? "for" : margin < 0 ? "against" : "abstain",
+    votes: { for: Math.max(0, margin), against: Math.max(0, -margin) },
+  };
+}
+
+/** How many votes `count` more ballots one way would move toward that side:
+ *  3 when they make or break a tie, 6 when they turn the block, 0 when it
+ *  stays where it is. */
+function ballotSwing(rf: ReferendumFrame, count: number, inFavor: boolean): number {
+  const { ballots } = prisciBlock(rf);
+  const after = {
+    for: ballots.for + (inFavor ? count : 0),
+    against: ballots.against + (inFavor ? 0 : count),
+  };
+  return Math.abs(blockMargin(after) - blockMargin(ballots));
+}
+
 /** May this vampire cast votes in `rf` at all? Every bar on a VAMPIRE
- *  casting, in one place, so its title votes, the votes cards gave it and
- *  the votes it buys cannot disagree (p. 28: they are one group). Here
+ *  casting, in one place, so its title votes, its ballots, the votes cards
+ *  gave it and the votes it buys cannot disagree (p. 28: they are one group). Here
  *  rather than in the engine so a card offering to change a vampire's votes
  *  asks the same bars (docs/vote-changing-design.md §3.1).
  *  docs/vampire-votes-design.md §4.3 */
@@ -2973,13 +3154,15 @@ export function bloodVoteOfferFor(
 /** A vampire's votes so far in `rf`: the direction its first cast fixed
  *  for the whole group (p. 28; null before it casts, unless a card changed
  *  its votes), and how many it has
- *  cast from one source. DERIVED from `rf.votes`, so an abstention that
+ *  cast from one source. Votes and ballots are ONE group: "a vampire must
+ *  cast all of their votes and ballots in agreement" (p. 40)
+ *  [LSJ 20051113-2]. DERIVED from what was cast, so an abstention that
  *  un-casts them frees the group again. docs/vampire-votes-design.md §4.5 */
 export function voteGroup(
   rf: ReferendumFrame,
   minion: MinionId,
 ): { inFavor: boolean | null; castFrom(source: string): number } {
-  const mine = rf.votes.filter((v) => v.minion === minion);
+  const mine = castsIn(rf).filter((v) => v.minion === minion);
   return {
     // A card that changed this vampire's votes fixed the direction for
     // votes it has NOT cast yet as well [RTR 19991001] — so it is read
@@ -3040,16 +3223,18 @@ export function huntedControllerVotes(
   return count > 0 && !rf.usedSources.includes(source) ? { source, count, vampire } : null;
 }
 
-/** The votes cast so far, with the votes no Methuselah owns: THE tally
- *  `resolveReferendum` makes, and the one the referendum window reads
- *  (docs/meialua-ideas-design.md §3.11), so the two cannot disagree. */
+/** The votes cast so far, with the prisci block's and the votes no
+ *  Methuselah owns: THE tally `resolveReferendum` makes, and the one the
+ *  referendum window reads (docs/meialua-ideas-design.md §3.11), so the two
+ *  cannot disagree. */
 export function referendumTally(
   state: GameState,
   rf: ReferendumFrame,
 ): { for: number; against: number } {
   const unowned = unownedVotesIn(state, rf);
-  let votesFor = unowned.for;
-  let votesAgainst = unowned.against;
+  const block = prisciBlock(rf).votes;
+  let votesFor = unowned.for + block.for;
+  let votesAgainst = unowned.against + block.against;
   for (const v of rf.votes) {
     if (v.inFavor) votesFor += v.count;
     else votesAgainst += v.count;
@@ -3095,15 +3280,24 @@ export function pollingOptionsFor(
    *  paid in BLOOD, so only a minion can pay it, and a card or Edge vote
    *  is untolled by construction. Once the voter has cast, its votes are
    *  one group (p. 28): only its direction is offered, less what it has
-   *  already cast from this source. */
+   *  already cast from this source. `ballot`: the count is ballots. */
   const both = (
     source: string,
     count: number,
     label: string,
     voter?: MinionState,
     bonus?: { for: number; against: number },
+    ballot = false,
   ): void => {
     const group = voter ? voteGroup(rf, voter.id) : null;
+    // One blood buys "votes and ballots" together, and the toll "applies only
+    // to the first time a vampire casts" (De Sade, who prints the same
+    // sentence) [ANK 20221019]. Votes bought with blood are untolled, so they
+    // don't count as having paid.
+    const tolled =
+      voter !== undefined &&
+      !castsIn(rf).some((v) => v.minion === voter.id && !v.source.startsWith("blood:"));
+    const unit = ballot ? "ballot" : "vote";
     for (const inFavor of [true, false]) {
       if (group && group.inFavor !== null && group.inFavor !== inFavor) continue;
       // "Troius cannot cast votes or ballots AGAINST blood hunt
@@ -3113,7 +3307,7 @@ export function pollingOptionsFor(
       const already = group ? group.castFrom(source) : 0;
       const n = count + (inFavor ? (bonus?.for ?? 0) : (bonus?.against ?? 0)) - already;
       if (n <= 0) continue;
-      const toll = !inFavor && voter ? againstToll : 0;
+      const toll = !inFavor && tolled ? againstToll : 0;
       // A voter who cannot pay cannot vote that way — the option is not
       // offered, rather than offered and then failing.
       if (toll > 0 && voter!.blood < toll) continue;
@@ -3121,13 +3315,16 @@ export function pollingOptionsFor(
         id: `vote:${source}:${inFavor ? "for" : "against"}`,
         kind: "castVote",
         label:
-          `${label}: ${n} vote${n > 1 ? "s" : ""} ${inFavor ? "for" : "against"}` +
+          `${label}: ${n} ${unit}${n > 1 ? "s" : ""} ${inFavor ? "for" : "against"}` +
           (toll > 0 ? ` (burn ${toll} blood)` : ""),
         source,
         count: n,
         inFavor,
+        ...(ballot ? { ballot: true as const, swing: ballotSwing(rf, n, inFavor) } : {}),
         ...(voter ? { minion: voter.id } : {}),
         ...(toll > 0 ? { toll } : {}),
+        // A ballot's source isn't a minion id, so say who pays.
+        ...(toll > 0 && ballot && voter ? { tollFrom: voter.id } : {}),
       });
     }
   };
@@ -3196,8 +3393,13 @@ export function pollingOptionsFor(
     // THE count — the abstain cards and the forced cast read the same one
     // (docs/vote-changing-design.md §3.1).
     const { votes, ...bonus } = vampireVotes(state, rf, m, auras);
-    if (votes + Math.max(bonus.for, bonus.against) <= 0) continue;
-    both(m.id, votes, `${m.name} (${m.title ?? "titled by a card"})`, m, bonus);
+    const label = `${m.name} (${m.title ?? "titled by a card"})`;
+    if (votes + Math.max(bonus.for, bonus.against) > 0) both(m.id, votes, label, m, bonus);
+    // Its ballots in the prisci sub-referendum, a source of their own: a
+    // priscus with a vote from a card casts each when it likes, one way
+    // (p. 28, p. 40). docs/ballots-design.md §2
+    const ballots = vampireBallots(rf, m);
+    if (ballots > 0) both(ballotSource(m.id), ballots, label, m, undefined, true);
   }
   if (state.edge === seat && !rf.usedSources.includes("edge")) {
     // "…burning the Edge is worth 1 ADDITIONAL vote" (Eat the Rich) — the
@@ -3288,6 +3490,8 @@ export interface UncastSource {
   source: string;
   for: number;
   against: number;
+  /** The counts are ballots (p. 40), so they aren't votes to add up. */
+  ballot?: true;
 }
 
 /**
@@ -3304,6 +3508,14 @@ export interface UncastSource {
  * that answers "no", since a hand is hidden; the engine adds the card
  * votes back by deck, never by hand (`cardVotesNotCast`, question 16 in
  * docs/meialua-ideas-design.md §12).
+ *
+ * BALLOTS move the prisci block rather than adding votes, so what they can
+ * do isn't their number: `for` and `against` count how far the ballots still
+ * to come could move the block's votes toward each side. That is up to 6,
+ * because a block that changes sides leaves one and joins the other. With it
+ * the settle test is exact: the least margin left is every flexible vote and
+ * ballot going against, and the greatest every one going for.
+ * docs/ballots-design.md §2
  */
 export function votesNotCast(
   state: GameState,
@@ -3314,22 +3526,32 @@ export function votesNotCast(
   let couldSupport = 0;
   let couldOppose = 0;
   const sources: UncastSource[] = [];
+  const ballots = { for: 0, against: 0 };
   for (const s of state.seats) {
     if (s.ousted) continue;
-    const bySource = new Map<string, { for: number; against: number }>();
+    const bySource = new Map<string, { for: number; against: number; ballot?: true }>();
     for (const o of pollingOptionsFor(state, rf, s.id, isPoliticalAction)) {
       if (o.kind !== "castVote" || !include(o.source)) continue;
-      const seen = bySource.get(o.source) ?? { for: 0, against: 0 };
+      const seen = bySource.get(o.source) ?? { for: 0, against: 0, ...(o.ballot ? { ballot: o.ballot } : {}) };
       if (o.inFavor) seen.for = Math.max(seen.for, o.count);
       else seen.against = Math.max(seen.against, o.count);
       bySource.set(o.source, seen);
     }
     for (const [source, seen] of bySource) {
-      couldSupport += seen.for;
-      couldOppose += seen.against;
-      sources.push({ seat: s.id, source, for: seen.for, against: seen.against });
+      if (seen.ballot) {
+        ballots.for += seen.for;
+        ballots.against += seen.against;
+      } else {
+        couldSupport += seen.for;
+        couldOppose += seen.against;
+      }
+      sources.push({ seat: s.id, source, ...seen });
     }
   }
+  const cast = prisciBlock(rf).ballots;
+  const now = blockMargin(cast);
+  couldSupport += blockMargin({ for: cast.for + ballots.for, against: cast.against }) - now;
+  couldOppose += now - blockMargin({ for: cast.for, against: cast.against + ballots.against });
   return { for: couldSupport, against: couldOppose, sources };
 }
 
@@ -3365,15 +3587,18 @@ export function referendumOpenToPlay(
   opts: { beforeVotes?: boolean } = {},
 ): boolean {
   if (rf.autoPass || rf.pollingEnded) return false;
-  return !opts.beforeVotes || rf.votes.length === 0;
+  return !opts.beforeVotes || castsIn(rf).length === 0;
 }
 
-/** Has this vampire anything to abstain FROM, or to change — votes it
- *  could cast, votes it could buy, or votes it has cast? A vampire with
- *  none of the three is a futile target (docs/futile-options-design.md).
- *  Not the bars: a vampire barred from voting may still have cast. */
+/** Has this vampire anything to abstain FROM, or to change — votes or
+ *  ballots it could cast, votes it could buy, or any it has cast? A vampire
+ *  with none of these is a futile target (docs/futile-options-design.md).
+ *  Not the bars: a vampire barred from voting may still have cast. A priscus's
+ *  ballot is a voice: these cards apply "to Priscus votes and ballots"
+ *  [LSJ 19971001]. */
 export function hasVoice(state: GameState, rf: ReferendumFrame, m: MinionState): boolean {
-  if (rf.votes.some((v) => v.minion === m.id)) return true;
+  if (castsIn(rf).some((v) => v.minion === m.id)) return true;
+  if (vampireBallots(rf, m) > 0) return true;
   const v = vampireVotes(state, rf, m);
   if (v.votes + Math.max(v.for, v.against) > 0) return true;
   return (rf.bloodVoteOffers ?? []).some((o) => bloodVoteOfferFor(rf, o, m));

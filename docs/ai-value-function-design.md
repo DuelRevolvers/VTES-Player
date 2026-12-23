@@ -1,7 +1,8 @@
 # The search agent's value function and opponent modelling (2026-12-22)
 
-**Status: design for owner review. No code is written.** The questions
-that need your answer are in §7.
+**Status: approved by the owner on December 22, 2026, with the changes in
+§7.** It's built, and the results are in §9. Sections 1 to 6 describe the
+search bot as it was before the work.
 
 This document covers the open part of the AI item in `CLAUDE.md`, queue
 item 4. It builds on `ai-v2-design.md` §5 and §6, and it doesn't replace
@@ -280,8 +281,8 @@ earlier work.
 - **Bench:** run both settings on Hecata, 240 games each:
 
   ```sh
-  npm run bench -- --search board=3 --deals 60 --precon Hecata
-  npm run bench -- --search uncontrolled=1.3 --deals 60 --precon Hecata
+  npm run bench -- --search fitted=0,board=3 --deals 60 --precon Hecata
+  npm run bench -- --search fitted=0,uncontrolled=1.3 --deals 60 --precon Hecata
   ```
 
   Then run the better setting on all four decks, 240 games each, with
@@ -541,41 +542,162 @@ answers, which is also true today.
   be badly wrong, and it needs a check on how often it's right before any
   bench.
 
-## 7. Questions for the owner
+## 7. Owner decisions (December 22, 2026)
 
-1. **Do you approve step 1, including the change of default if it
-   passes?** The search agent isn't used in the game, so your bots don't
-   change. **Recommendation:** yes. It's the cheapest step and repairs a
-   measured defect.
-2. **Is the goal a stronger bot, and where would it appear?** The search
-   agent could replace the bots, or become an optional harder opponent.
-   **Recommendation:** keep the policy bot as the default, and consider an
-   optional "Hard" bot only after a step beats the policy on all four
-   decks combined.
-3. **Can the opponent model grow from votes to blocks?** It would read
-   only face-up cards. **Recommendation:** yes, as step 5.
-4. **Does your ruling on hidden information also cover future dice rolls
-   and shuffles?** A person at the table can't know them.
-   **Recommendation:** yes. Approve step 3 even if it makes the search
-   weaker.
-5. **How long can a bot think?** **Recommendation:** at most 100 ms for 95%
-   of decisions and 1 s at worst, on this machine.
-6. **Can the weights come from recorded bot games (step 7)?** You lose the
-   ability to explain each number by a sentence of reasoning, and gain
-   numbers that have evidence. **Recommendation:** yes, as an offline
-   script, with your review of the fitted weights before they ship.
-7. **Do you want bots to read ash heaps or guess hands?** This repeats the
-   open question in `ai-ash-heap-reading-design.md` §7.
-   **Recommendation:** not yet. Decide after the step 5 result.
-8. **Do you accept the stop rule in §5.11?** **Recommendation:** yes.
+The owner approved every step, with these changes to the plan in §5:
+
+1. **The policy bot stays the default.** The search agent can become an
+   optional Hard bot, only after it beats the policy on the four decks
+   combined.
+2. **The search leaves the influence phase to the policy.** One move ahead
+   is too short to see what influence buys, and those decisions were 92% of
+   the overrules in §3.1. This is a new part of step 1. The switch is the
+   search weight `searchInfluence`.
+3. **A lighter search gets a test.** Step 1 also measures `lookahead` 0.3
+   with the repaired price.
+4. **The dice are hidden (step 3),** even if the agent gets weaker.
+5. **The opponent model grows from votes to blocks (step 5).** It reads
+   face-up cards only.
+6. **Step 6 becomes part of step 7.** The fit includes the four missing
+   public facts, instead of a separate hand-written test for each one.
+7. **The weights can come from recorded bot games (step 7).** The owner
+   reviews fitted weights before they ship.
+8. **The target for thinking time is 100 ms for 95% of decisions.** Bots
+   run on the same thread as the screen, so the limit counts simulated
+   moves, not time. A clock would also make results depend on the computer.
+9. **The stop rule in §5.11 stands.**
+10. **Difficulty is separate from playstyle.** A Hard bot keeps its style, a
+    save remembers its difficulty, and it explains its moves in the log
+    before it ships.
+
+Not approved for now: reading ash heaps, guessing hands (step 8), a higher
+price for permanents, and a finer cross-table ring.
 
 ## 8. What isn't established
 
-- The unrepaired agent's result on any deck other than Hecata.
-- Which of step 1's two repairs is better (§5.3, "Measured").
-- Any strength gain or added time for steps 2 to 8. Only step 1 was
-  measured, and its default isn't changed.
-- Decision times on a quiet machine. `ai-v2-design.md` §3 recorded 0.84 ms
-  for each simulated option. The baseline averages about 7 ms, computed as
-  37.6 ms divided by 5.4 simulations. I didn't investigate the cause.
+- How strong the Hard bot is against people. Every match in §9 is bot
+  against bot.
+- Decision times on a slow computer.
 - How well a block prediction describes a person instead of a bot.
+- What each fitted weight means. They predict results together, and a few
+  probably aren't causes (§9.4).
+
+## 9. Results (December 23, 2026)
+
+The search bot beats the policy bot by about 0.8 VP per seat, so it passed
+the stop rule in §5.11 and became the optional Hard bot.
+
+Margins are 95%, per game. Each match plays four or five rotations of every
+deal. "Mixed" means a different deck in every seat, and "mirror" means the
+same deck in every seat.
+
+### 9.1 The finished Hard bot against the policy bot
+
+These matches ran on the final code, on deals that no tuning used:
+
+| Match | Games | Lead in VP per seat |
+| --- | --- | --- |
+| Mixed, four tables of Fifth Edition decks | 3,200 | +0.81 ±0.04 |
+| Mirror, the four decks from §3 | 1,600 | +0.94 ±0.07 |
+| Mixed, two tables of decks that no tuning used | 800 | +0.82 ±0.09 |
+| Mixed, five seats | 600 | +0.69 ±0.09 |
+| Hard Turtle against Normal Turtle, mixed | 960 | +0.73 ±0.09 |
+
+It leads at every table in every match. On a quiet 28-thread computer, a
+decision averages 1.8 ms, 95% take 8 ms or less, and the longest took
+137 ms.
+
+### 9.2 What worked, and what didn't
+
+- **The price of a vampire entering play (step 1) was only part of the
+  problem.** With `uncontrolled` at 1.3, the search still lost by 0.12
+  ±0.06 over 3,200 mirror games.
+- **Leaving influence to the policy made the search weaker:** −0.28 ±0.06
+  over the same games. §7 item 2 was a mistake, so `searchInfluence` stays
+  at 1.
+- **A lighter search (`lookahead` 0.3) didn't help.**
+- **Contested cards were worth nothing,** so the search gave up every
+  contest. `contested: 4` turned the mirror result from about even to +0.77.
+  Contested titles had the same fault, fixed by `contestedTitle: 0.7`.
+- **Finishing the simulated action (step 4) may add a little.** Mirror
+  results went from +0.77 to +0.89, each ±0.09, and it's on.
+- **Predicting blocks (step 5) is accurate but changes nothing** that the
+  bench can measure, so `modelBlocks` stays at 0. It was right 258 times of
+  258 against bots, which use the formula that it predicts with.
+- **Most of the lead comes from which cards the bot plays.** On one mixed
+  table, a search that decided only card plays led by 0.63, and one that
+  decided only crypt draws led by 0.28.
+
+### 9.3 Fairness and limits
+
+- **No hidden information is behind the lead.** Over 27,583 decisions,
+  swapping every hidden card for another changed no score and no choice.
+  `tests/ai/search-hidden-facts.test.ts` keeps this check.
+- **Work is limited by engine steps,** 300 for each decision (`maxSteps`),
+  so results don't depend on the computer. About 1% of decisions reach the
+  limit. Only an option that was simulated to the end can overrule the
+  policy.
+- **Reasons in the log** come from a spectator's copy of the table, so they
+  can't show what the bot holds. Most overrules stay silent, because no
+  public reason explains them.
+
+### 9.4 Fitted weights: better, and on
+
+`scripts/fit-search-weights.mts` fitted `config/search-weights.json` from
+2,002 games. On 604 games that it hadn't seen, the fitted weights predict
+future VP better than the hand-set weights on every table. The owner
+approved them on December 23, 2026.
+
+To turn them off, set `fitted` to 0 in `DEFAULT_SEARCH_WEIGHTS`
+(`src/ai/search.ts`). The Hard bot then plays on the hand-set weights again.
+One test expects the default, and the tests of the hand-set weights set
+`fitted: 0` themselves.
+
+`fitted: 1` against the hand-set weights, search against search:
+
+| Match | Games | Lead in VP per seat |
+| --- | --- | --- |
+| Mixed, four tables | 3,200 | +0.19 ±0.05 |
+| Mixed, five seats | 600 | +0.18 ±0.11 |
+| Mixed, decks that no tuning used | 800 | +0.07 ±0.10 |
+| Mirror | 960 | +0.04 ±0.10 |
+
+A shorter rerun on the cards of 0.13.88, over 300 games at three mixed tables,
+gave +0.19 ±0.17 against the hand-set weights and +1.09 ±0.12 against the
+Normal bot. The +0.81 in §9.1 is for the hand-set weights.
+
+What to know about them:
+
+- **On their own, they can score ousting your prey as a loss,** because the
+  next prey usually has more pool. So `fitted: 1` keeps the hand-set prices
+  for a victory point and for being ousted.
+- **Some weights describe winners instead of causing wins,** such as the
+  Edge at 0.21 VP.
+- **With `fitted: 1`, contested titles have no price,** and the bot gives
+  the policy's reasons only.
+
+### 9.5 Changes that would make the Normal bot stronger
+
+These are bench results only. Neither is on, because they change the bot
+that people play against today. These two matches ran before the seed fix
+in §9.6.
+
+| Policy weight | Mixed | Mirror |
+| --- | --- | --- |
+| `cryptDraw=0`: don't pay 4 transfers and 1 pool for a new crypt card | +0.33 ±0.09 | +0.22 ±0.10 |
+| `contestPay=4`: pay to keep a contested card instead of flipping a coin | 0.00 ±0.09 | +0.35 ±0.10 |
+
+### 9.6 Bugs found on the way
+
+- **Fixed: two bots could share one random stream.** `HeuristicAgent` used
+  `seed | 1`, so seeds 2n and 2n+1 were the same. Two such bots tied at the
+  Malkavian Game forever, in 46 of 400 bench games. The default bot names
+  never collided. The matches in §9.1 and §9.4's 3,200 games ran after the
+  fix, and the stage results in §9.2 ran before it.
+- **Fixed: saves lost the bots' playstyles,** because the transport wrote
+  them from a list that held only `true`.
+- **Open: `faceDownMinion` (`src/engine/agent.ts`) leaves `titleCity` and
+  `path` on face-down vampires.** That can reveal something about a hidden
+  vampire to a remote player's browser. No bot uses it. The fix is an engine
+  change, so it needs the owner's approval.
+- **Open: bots in hosted games** play Normal and ignore playstyle.

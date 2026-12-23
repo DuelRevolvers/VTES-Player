@@ -1211,7 +1211,12 @@ export interface CardStrikeParams {
    *  Sunlight) — what a weapon spells `selfDamageOnStrike`. Environmental
    *  (`source: null`), so no "damage from the opposing minion" prevention or
    *  reaction reads it. docs/aggravated-damage-design.md §4 */
-  selfDamage?: { amount: number; aggravated?: boolean };
+  selfDamage?: {
+    amount: number;
+    aggravated?: boolean;
+    /** "If this strike is used at close range" (Breath of the Dragon). */
+    closeRangeOnly?: true;
+  };
   /** "Strike: send the opposing vampire to torpor or burn the ally". */
   incapacitate?: boolean;
   /** Coma: vampires only, and its superior's skipped unlock. */
@@ -1219,6 +1224,8 @@ export interface CardStrikeParams {
   incapacitateSkipUnlock?: boolean;
   combatEnds?: boolean;
   unlockSelf?: boolean;
+  /** Meld with the Land: see `Strike.unlockOpponent`. */
+  unlockOpponent?: true;
   dodge?: boolean;
   /** Fixed damage (a card weapon-like strike, Body Flare). */
   damage?: number;
@@ -1459,8 +1466,9 @@ export interface CardHandler {
   // Terror Frenzy; "…each round", Sideslip) is read by the card's own
   // enumerator from `CombatFrame.playedHistory`, per VAMPIRE (wave 130).
   /** Printed type includes Reaction — set from `spec.cardType`, the
-   *  counterpart of `isCombatCard`, so a cancel-as-played effect can name
-   *  the type it cancels. docs/discipline-filtered-design.md §5 */
+   *  counterpart of `isCombatCard`. Which type one play is, for an effect
+   *  that cancels by type, is `CardPlayFrame.isReaction`.
+   *  docs/discipline-filtered-design.md §5 */
   isReactionCard?: boolean;
   /** What this weapon would inflict WITH A REGULAR STRIKE against a
    *  generic opponent [RTR 19980623] — the figure Concealed Weapon's
@@ -1492,6 +1500,10 @@ export interface CardHandler {
      *  (Bundi). docs/brujah-camarilla-design.md §13.3 */
     handStrike?: boolean;
   };
+  /** The blood this card's own ranged strike costs its minion, for a strike
+   *  that's no weapon's (Laika). Read beside `weaponProfile.ranged` for what
+   *  reaches at long range. docs/tzimisce-design.md §8.5 */
+  rangedStrikeForBlood?: number;
   weaponProfile?: {
     /** Strength and other bonuses are NOT counted [LSJ 20020821]
      *  [LSJ 20020904], so a strength-based weapon is measured off the
@@ -1645,6 +1657,11 @@ export interface CardHandler {
    *  `compileSpec` from `spec.cardType`, so no card author maintains it.
    *  docs/play-cost-design.md §2 */
   costTypes?(mode: DisciplineLevel | null, variant?: string): PlayCostCardType[];
+  /** The chosen X of a combat card whose printed blood cost is X (Hidden
+   *  Strength): part of the price, so every play-cost modifier reaches it.
+   *  Absent where X is only burned by the card's effect.
+   *  docs/tzimisce-design.md §1, wave E2 */
+  printedXBlood?(mode: DisciplineLevel | null, params: Record<string, string>): number;
   /** What playing this MODE would do, in families — the summary every
    *  `playCard` option carries (docs/richer-options-design.md §5). Added
    *  centrally by `compileSpec` from the mode's own effects, so no card
@@ -2492,10 +2509,14 @@ export type HandlerRegistry = Record<string, CardHandler>;
  * here?" says something about a deck, never about a hand. The other two
  * windows that used to be gated now always open (shape A).
  */
-export type DeckGatedWindow = "action.afterResolution" | "combat.damageResolution";
+export type DeckGatedWindow =
+  | "action.afterResolution"
+  | "combat.beforeResolution"
+  | "combat.damageResolution";
 
 export const DECK_GATED_WINDOWS: readonly DeckGatedWindow[] = [
   "action.afterResolution",
+  "combat.beforeResolution",
   "combat.damageResolution",
 ];
 
@@ -2516,6 +2537,7 @@ export function deckGatedIndex(registry: HandlerRegistry): DeckGatedIndex {
   if (cached) return cached;
   const index: Record<DeckGatedWindow, Set<string>> = {
     "action.afterResolution": new Set(),
+    "combat.beforeResolution": new Set(),
     "combat.damageResolution": new Set(),
   };
   for (const [name, handler] of Object.entries(registry)) {
@@ -2553,10 +2575,12 @@ export function pricedCardOf(
   handler: CardHandler,
   mode: DisciplineLevel | null,
   variant: string | undefined,
+  /** The chosen X of a card whose printed blood cost is X. */
+  xBlood = 0,
 ): PricedCard {
   return {
     name: handler.name,
-    bloodCost: handler.bloodCost,
+    bloodCost: handler.bloodCost + xBlood,
     poolCost: handler.poolCost ?? 0,
     types: handler.costTypes?.(mode, variant) ?? [],
     requires: handler.requiresDisciplines?.(mode, variant) ?? [],

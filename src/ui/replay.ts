@@ -33,7 +33,7 @@ import { registryFor } from "../cards/effects/handplay.ts";
 import type { DecisionPoint, GameState, SeatId } from "../engine/index.ts";
 import { VtesEngine } from "../engine/index.ts";
 import type { SavedGame } from "./history.ts";
-import { freshEngine } from "./history.ts";
+import { freshEngine, loggedOption } from "./history.ts";
 import type { GameTransport } from "./transport.ts";
 
 /** How far apart the opening pass keeps a copy of the state. */
@@ -95,7 +95,7 @@ export class ReplayTransport implements GameTransport {
     let done = 0;
     for (const cmd of commands) {
       try {
-        engine.choose(cmd.option);
+        engine.choose(loggedOption(engine, cmd.option));
       } catch (err) {
         failure = { at: done, reason: err instanceof Error ? err.message : String(err) };
         break;
@@ -123,7 +123,8 @@ export class ReplayTransport implements GameTransport {
   nextMove(): NextMove | null {
     const cmd = this.save?.commands[this.pos];
     if (!cmd || this.pos >= this.total) return null;
-    const option = this.engine.decision()?.options.find((o) => o.id === cmd.option);
+    const id = loggedOption(this.engine, cmd.option);
+    const option = this.engine.decision()?.options.find((o) => o.id === id);
     return { seat: cmd.seat, label: option?.label ?? cmd.option };
   }
 
@@ -134,7 +135,7 @@ export class ReplayTransport implements GameTransport {
 
   forward(): void {
     if (!this.save || this.pos >= this.total) return;
-    this.engine.choose(this.save.commands[this.pos]!.option);
+    this.engine.choose(loggedOption(this.engine, this.save.commands[this.pos]!.option));
     this.pos++;
     this.moved = "forward";
     this.emit();
@@ -166,7 +167,7 @@ export class ReplayTransport implements GameTransport {
       this.pos = from;
     }
     while (this.pos < target) {
-      this.engine.choose(this.save.commands[this.pos]!.option);
+      this.engine.choose(loggedOption(this.engine, this.save.commands[this.pos]!.option));
       this.pos++;
     }
     this.moved = "jump";

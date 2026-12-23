@@ -44,6 +44,11 @@ two rules exactly:
   Edge or from a burned political card is untolled *by construction*
   rather than by a rule: `both()` only passes a `voter` when the source
   is a vampire.
+- **A vampire pays it once.** One blood is for its "votes and ballots"
+  together, and the toll "applies only to the first time a vampire casts his
+  votes" [ANK 20221019], ruled for De Sade, who prints the same sentence. So a
+  priscus that pays for a vote from a card casts its ballot free. Votes bought
+  with blood don't pay the toll, so they don't count as the first time.
 
 The toll is carried by the **calling minion**, so it is read once per
 polling step off `rf.callingMinion` and applies to every voter. A test

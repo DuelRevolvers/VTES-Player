@@ -274,6 +274,65 @@ describe("stageWindowFor (3.11)", () => {
     }
   });
 
+  /** Prisci V1 (Alice), W (Bob) and N (Carol); W has cast its ballot for. */
+  function prisciTable(): { state: GameState; rf: ReferendumFrame } {
+    const state = table();
+    for (const s of state.seats) s.minions[0]!.title = "priscus";
+    const rf = openReferendum(state);
+    rf.ballots = [{ seat: "Bob", source: "ballot:W", minion: "W", count: 1, inFavor: true }];
+    return { state, rf };
+  }
+
+  it("draws the prisci block apart from the seats' votes (p. 40)", () => {
+    const { state, rf } = prisciTable();
+    const { tally } = referendumWindow(state);
+    expect(tally.for).toBe(3);
+    expect(tally.block).toEqual({
+      side: "for",
+      votes: { for: 3, against: 0 },
+      ballots: {
+        for: [{ label: "Bob: W", count: 1 }],
+        against: [],
+        notCast: [{ label: "Alice: V1", count: 1 }, { label: "Carol: N", count: 1 }],
+      },
+    });
+    // Ballots are in no seat's row: they aren't votes.
+    expect(row(state, "Bob").for).toEqual([]);
+    expect(row(state, "Carol").notCast.some((e) => e.label === "N")).toBe(false);
+    expect(voteBreakdown(state, rf).for).toEqual([{ label: "the prisci block", count: 3 }]);
+    expect(screen(state, null)).toContain("Prisci block:</b> 3 votes for");
+    // Minimized, the strip's total has the block and a chip that says so.
+    const strip = screen(state, null, { stageWindowMin: stageWindowKey(state) });
+    expect(strip).toContain(`<b class="vfor">3</b> for`);
+    expect(strip).toContain("block's ballots: 1 for, 0 against.");
+  });
+
+  it("counts the block under Not cast only while it abstains and a ballot is left", () => {
+    const { state, rf } = prisciTable();
+    const callerCard = 1; // the calling card's vote, still to come
+    expect(referendumWindow(state).tally.notCast).toBe(callerCard);
+    rf.ballots = [];
+    expect(referendumWindow(state).tally.notCast).toBe(callerCard + 3);
+    rf.abstaining = ["V1", "W", "N"];
+    expect(referendumWindow(state).tally).toMatchObject({ notCast: callerCard, block: null });
+  });
+
+  it("draws no block at a table without prisci", () => {
+    const state = table();
+    openReferendum(state);
+    expect(referendumWindow(state).tally.block).toBeNull();
+    expect(screen(state, null)).not.toContain("Prisci");
+  });
+
+  it("draws a ballot on its vampire", () => {
+    const { state } = prisciTable();
+    const ballot = {
+      id: "vote:ballot:V1:for", kind: "castVote", label: "V1 (priscus): 1 ballot for",
+      source: "ballot:V1", minion: "V1", ballot: true, count: 1, inFavor: true,
+    } as LegalOption;
+    expect(actionsByTableCard(decision([ballot]), state).get("V1")).toEqual([ballot]);
+  });
+
   it("is the engine's own count: both import votesNotCast from derived.ts", () => {
     const read = (p: string): string => readFileSync(new URL(p, import.meta.url), "utf8");
     const engine = read("../../src/engine/engine.ts");

@@ -39,7 +39,7 @@ export const PLAY_ROW: Record<WindowId, boolean> = {
   "combat.range": true,
   "combat.beforeStrikes": true,
   "combat.chooseStrike": true,
-  "combat.beforeResolution": false,
+  "combat.beforeResolution": true,
   "combat.damageResolution": false,
   "combat.goingToTorpor": false,
   "combat.press": true,

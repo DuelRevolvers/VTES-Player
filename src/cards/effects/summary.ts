@@ -272,6 +272,8 @@ export const EFFECT_TAGS: Record<EffectPrimitive["kind"], PlayEffectTag | null> 
   cancelStrikeCard: "deny",
   cancelCombatCard: "deny",
   combatCostModOnOpponent: "deny",
+  // Inner Essence: cheaper combat cards, and nothing until one is played.
+  combatCostCredit: "combat",
   continueAsUnblocked: "deny",
   corruptFailBlock: "deny",
   grantInterceptPenaltyBurn: "deny",
@@ -425,6 +427,7 @@ const PERMANENT_TAGS: Record<string, PlayEffectTag> = {
   rushGrant: "combat",
   combatGrantForCounter: "combat",
   grantsStrikePerCombat: "combat",
+  strikeForBlood: "damage",
   strike: "combat",
   preventForOther: "prevent",
   grantsTitle: "votes",
@@ -472,6 +475,7 @@ export function summariseEffects(effects: readonly EffectPrimitive[]): PlayEffec
     if (tag) add(byTag, tag, amountOf(e));
     // The same primitive, with a hand strike in it (Stutter-Step superior).
     if (e.kind === "strikeDodge" && e.withHandStrike) add(byTag, "strikeAndDodge");
+    if (e.kind === "handStrikesAggravated") add(byTag, "aggravatedHands", e.bloodCost ?? 0);
   }
   return finish(byTag);
 }
