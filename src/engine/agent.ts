@@ -300,11 +300,9 @@ export interface PlayerView {
 }
 
 /**
- * A card the viewer may not see: the name is blanked and every printed
- * trait stripped, so nothing about it can be read off the object. Its `id`
- * survives — an opaque handle the viewer can already see on the table
- * (a face-down card occupies a position), and one that resolves to nothing
- * without the name.
+ * The name of a card the viewer may not see. Its `id` survives — an opaque
+ * handle the viewer can already see on the table (a face-down card occupies
+ * a position), and one that resolves to nothing without the name.
  */
 export const FACE_DOWN = "";
 
@@ -313,17 +311,45 @@ export function isFaceDown(m: { name: string }): boolean {
   return m.name === FACE_DOWN;
 }
 
+/**
+ * A crypt card the viewer may not see. BUILT from what is public, never
+ * copied and then blanked: a copy leaks every field nobody thought to blank,
+ * as `titleCity` and `path` did (docs/stand-in-ids-design.md §10). Don't
+ * spread `m` here.
+ */
 function faceDownMinion(m: MinionState): MinionState {
   return {
-    ...m,
+    // Public: that the card is there, and whose it is.
+    id: m.id,
+    kind: m.kind,
+    controller: m.controller,
+    ...(m.owner !== undefined ? { owner: m.owner } : {}),
+    // The same for every face-down card. The counters on an uncontrolled
+    // vampire are public, and they sit beside the card, not on it.
     name: FACE_DOWN,
+    blood: 0,
     capacity: 0,
+    strength: 1,
+    bleedAmount: 1,
+    locked: false,
+    awake: false,
+    inTorpor: false,
     disciplines: {},
+    bledThisTurn: false,
+    calledPoliticalThisTurn: false,
+    title: null,
     clan: null,
     sect: null,
-    title: null,
+    cannotActThisTurn: false,
+    playedSinceUnlock: [],
     attached: [],
   };
+}
+
+/** `faceDownMinion` for a library card, and built for the same reason: an
+ *  ally back from the ash heap still carries its `burnedTurn`. */
+function faceDownCard(c: CardInstance): CardInstance {
+  return { id: c.id, name: FACE_DOWN };
 }
 
 /**
@@ -413,7 +439,7 @@ export function redactFor(state: GameState, seat: SeatId): GameState {
         // docs/ash-heap-design.md §8.1
         // Face-down piles: length is public, contents are not — including
         // your own, since you may not read your own deck.
-        library: s.library.map((c) => ({ ...c, name: FACE_DOWN })),
+        library: s.library.map(faceDownCard),
         crypt: s.crypt.map(faceDownMinion),
         // YOUR OWN deck list is yours to know — you built it (owner
         // ruling 2026-09-06). Another Methuselah's is not: deck lists are
@@ -443,7 +469,7 @@ export function redactFor(state: GameState, seat: SeatId): GameState {
         // game where no card has revealed anything.
         hand: handOpen
           ? s.hand.map((c) => ({ ...c }))
-          : s.hand.map((c) => (known.has(c.id) ? { ...c } : { ...c, name: FACE_DOWN })),
+          : s.hand.map((c) => (known.has(c.id) ? { ...c } : faceDownCard(c))),
         uncontrolled: s.uncontrolled.map((u) => ({
           card: mine ? { ...u.card } : faceDownMinion(u.card),
           counters: u.counters,
@@ -468,7 +494,7 @@ export function redactFor(state: GameState, seat: SeatId): GameState {
  */
 function maskStore(p: PermanentInPlay, mine: boolean): PermanentInPlay {
   if (!p.stored || p.storedFaceUp || mine) return { ...p };
-  return { ...p, stored: p.stored.map((c) => ({ ...c, name: FACE_DOWN })) };
+  return { ...p, stored: p.stored.map(faceDownCard) };
 }
 
 /** Does this chosen strike stop the other one from doing its damage: a dodge

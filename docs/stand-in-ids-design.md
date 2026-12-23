@@ -420,3 +420,40 @@ what it left open:
 Test 3 and test 4 pass even with the ID rewrite switched off, because pile
 places are assigned separately from it. Tests 1, 2, and 6 fail with it off,
 which was checked during the build.
+
+## 10. Traits on face-down cards (December 23, 2026)
+
+**Status:** approved by the owner on December 23, 2026.
+
+**The problem.** `redactFor` made a face-down vampire by copying the whole
+card and then blanking a list of fields. A field missing from the list went
+to every peer. `titleCity`, `path`, `nonUnique`, and `sterile` were missing.
+On 0.13.89, a test guest received "Nairobi" for a rival's face-down Alice
+Chen. Of the 414 vampires in the registry, 107 carried one of these traits,
+and 51 of them could be named from it alone. It affected rivals' uncontrolled
+regions and every crypt, including the viewer's own.
+
+Two other groups of fields leaked the same way:
+
+- A vampire moved back to the uncontrolled region kept its state from play,
+  such as its strength and counters.
+- An ally returned from the ash heap to a hand or library kept
+  `burnedFromPlay` and `burnedTurn`, so a peer could follow that card, even
+  through a shuffle.
+
+**The fix.** A face-down card is built from what's public, not copied and
+blanked. A vampire keeps only its ID, kind, controller, and owner, and a
+library card keeps only its ID. Everything else has the same value on every
+face-down card, so a field added later is hidden unless somebody sends it on
+purpose. The counters on an uncontrolled vampire stay public, because they're
+stored beside the card.
+
+**What stays the same.** Players still see their own uncontrolled region and
+hand, and any card they've been shown. The rules, saved games, and the host's
+real state don't change. Neither the screen nor the bots' own code read the
+leaked fields.
+
+**Tests.** `tests/ai/information-boundary.test.ts` marks every hidden card
+with extra traits, one of them invented, and requires the same redacted state as
+without the marks. `tests/net/wire.test.ts` looks for a marked trait in what a guest and a
+spectator are sent.

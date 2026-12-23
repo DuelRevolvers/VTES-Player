@@ -225,6 +225,62 @@ describe("the AI sees only what a player at the table can see", () => {
     for (const c of mine.library) expect(c.name).toBe(FACE_DOWN);
   });
 
+  it("says nothing about a face-down card but that it's there, even in a field added tomorrow", () => {
+    // The names test can't see this one: a rival's face-down vampire went
+    // out with a blank name and its title's city (stand-in-ids-design §10).
+    const real = buildGame({ decks, seed: 47, maxTurns: 40 });
+    const me = SEATS[0]!;
+    const rival = real.seats.find((s) => s.id !== me)!;
+    // A face-down store on a rival's card in play (Shilmulo Tarot).
+    rival.permanents.push({
+      card: { id: "store", name: "A Store" },
+      locked: false,
+      usedThisPhase: false,
+      statics: [],
+      tags: [],
+      stored: [{ id: "stored-1", name: "A Stored Card" }],
+    } as unknown as (typeof rival.permanents)[number]);
+
+    const marks = {
+      titleCity: "Marked",
+      path: "Marked",
+      nonUnique: true,
+      sterile: true,
+      printedTitle: { title: "prince", titleCity: "Marked" },
+      strength: 9,
+      blood: 5,
+      locked: true,
+      counters: { marked: 1 },
+      burnedFromPlay: true,
+      burnedTurn: 3,
+      notInventedYet: "Marked",
+    };
+    const marked = structuredClone(real);
+    let count = 0;
+    const mark = (cards: object[]): void => {
+      for (const c of cards) Object.assign(c, marks);
+      count += cards.length;
+    };
+    for (const s of marked.seats) {
+      mark(s.library);
+      mark(s.crypt);
+      if (s.id === me) continue;
+      mark(s.hand);
+      mark(s.uncontrolled.map((u) => u.card));
+      for (const p of s.permanents) mark(p.stored ?? []);
+    }
+    // The marks cover what the rulebook hides, and no less.
+    expect(count).toBe(hiddenFrom(real, me).size);
+    expect(redactFor(marked, me)).toEqual(redactFor(real, me));
+
+    // NEGATIVE: my own uncontrolled region is mine to read in full (p. 14).
+    const own = marked.seats.find((s) => s.id === me)!;
+    expect(own.uncontrolled.length).toBeGreaterThan(0);
+    Object.assign(own.uncontrolled[0]!.card, marks);
+    const seen = redactFor(marked, me).seats.find((s) => s.id === me)!;
+    expect(seen.uncontrolled[0]!.card).toMatchObject(marks);
+  });
+
   it("catches a leak when there is one — the positive control", () => {
     // A measuring instrument has to be measured first. Without this, the
     // test above passes on a detector that can see nothing at all, which
