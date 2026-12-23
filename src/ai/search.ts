@@ -255,8 +255,7 @@ export interface SearchOptions {
    *  per-option opinion. */
   policyWeights?: Partial<Weights>;
   /** Options to look at, most promising first. A cap, because the cost is
-   *  linear in it and one decision in this game can offer 2168 legal
-   *  terms (Revolutionary Council). */
+   *  linear in it and one decision in this game can offer hundreds. */
   maxOptions?: number;
   /**
    * Simulated work allowed in one decision, in engine steps: a step is one

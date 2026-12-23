@@ -279,6 +279,17 @@ export type EffectPrimitive =
    *  so the lock has already happened and this undoes it.
    *  docs/lock-as-currency-design.md §1 */
   | { kind: "noLockForBlocking" }
+  /** "This vampire does not lock for the block" (Read the Winds) — a
+   *  PROMISE made during the attempt, where `noLockForBlocking` is an undo
+   *  played after the block. No limit on who is blocked.
+   *  docs/tzimisce-design.md §8.8 */
+  | { kind: "waiveBlockLock" }
+  /** "Only usable when this vampire has BLOCKED <a vampire>, before combat
+   *  begins. Put this card on that vampire. You still control this card"
+   *  (Cardinal Sin: Failure of Mission) — in the `afterBlockResolution`
+   *  window; whom it blocked is the mode's `actingIf`. Played by the blocker
+   *  whether or not it locked. docs/tzimisce-design.md §8.8 */
+  | { kind: "attachToBlockedActor" }
   /** "Each vampire with a capacity above N can burn blood to gain votes"
    *  (Mob Rule), "each ready anarch may burn 1 blood to gain 1 additional
    *  vote" (Rant!) — an open offer registered on the referendum frame.
@@ -1223,6 +1234,16 @@ export type EffectPrimitive =
    * is a gate on the option rather than a no-op at resolution. §3
    */
   | { kind: "removeTopOfTargetCrypt" }
+  /** "For the remainder of this turn, YOU may look at all Methuselahs'
+   *  hands" (Pulse of the Canaille): open to the acting player alone, unlike
+   *  `openOpposingHand`. docs/tzimisce-design.md §8.9 */
+  | { kind: "lookAtAllHandsThisTurn" }
+  /** "Look at the next N cards in that Methuselah's library" (Scrying of
+   *  Secrets), the target of the bleed that just succeeded. With
+   *  `discardBleedAction`, "if any of those cards are action cards that can
+   *  be used to bleed, that Methuselah discards your choice of one of those
+   *  cards": mandatory when one qualifies. docs/tzimisce-design.md §8.9 */
+  | { kind: "lookAtTargetLibrary"; count: number; discardBleedAction?: true }
   /**
    * "Your predator burns N pool" (Burnt Offerings superior) — the ACTING seat
    * of the bleed being answered, which the card's own `predatorBleedingYou`
@@ -3015,6 +3036,9 @@ export interface PartyCondition {
   notOlder?: true;
   sects?: Sect[];
   notSects?: Sect[];
+  /** "…a vampire WITHOUT A TITLE" (Cardinal Sin: Failure of Mission). An
+   *  ally has no title, so pair it with `vampire`. */
+  untitled?: true;
   /** Registry clan names. */
   clans?: string[];
   /** Has any of these Disciplines, at either level. */

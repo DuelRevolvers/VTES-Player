@@ -275,6 +275,49 @@ describe("a lock whose chosen vampire may burn blood", () => {
   });
 });
 
+describe("waves E7 and E8", () => {
+  it("Neighborhood Watch Commander damages a rival's vampire, and never its own", () => {
+    const NWC = "Neighborhood Watch Commander";
+    const HIT = `ability:${NWC}:wc-card:damage`;
+    for (const [who, want] of [["Carol", HIT], ["Alice", "pass"]] as const) {
+      const { state, engine } = board((s) => {
+        seat(s, who).minions.push(makeAlly("wc", who, 1, { name: NWC, bleedAmount: 0 }));
+        attach(s, "wc", "wc-card", NWC, { controller: who, owner: who });
+      });
+      pick(engine, "bleed:V1");
+      drive(engine, can(engine, HIT), ["block:M"]);
+      expect(engine.decision()!.seat).toBe(who);
+      expect(among(state, engine, HIT)).toBe(want);
+    }
+  });
+
+  it("Count Vladimir Rustovitch's extra card is taken, and the spare copy goes", () => {
+    const VLAD = "Count Vladimir Rustovitch (G4)";
+    const { state, engine } = intoCombat((s) => {
+      asVampire(s, "V1", VLAD);
+      must(s, "V1").disciplines = { pro: "superior" };
+      give(s, "Alice", "Rapid Change", ...Array<string>(6).fill("Conditioning"));
+      seat(s, "Alice").library = [{ id: "l0", name: "Blur" }, { id: "l1", name: "Majesty" }];
+    });
+    drive(engine, strikeTime(engine, "Alice"));
+    pick(engine, "play:Rapid Change:superior");
+    const yes = answer(state, engine);
+    expect(yes).toBe(`choice:${VLAD}:V1:replaceBonus:draw`);
+    engine.choose(yes);
+    const shed = answer(state, engine);
+    expect(shed).toContain(":replaceBonusDiscard:Alice-h");
+  });
+
+  it("Pulse of the Canaille goes on the vampire when it can", () => {
+    const { state, engine } = board((s) => {
+      must(s, "V1").disciplines = { aus: "superior" };
+      give(s, "Alice", "Pulse of the Canaille");
+    });
+    const PULSE = "play:Pulse of the Canaille";
+    expect(among(state, engine, `${PULSE}:basic`, `${PULSE}:superior`)).toContain(`${PULSE}:superior`);
+  });
+});
+
 describe("Sascha Vykos", () => {
   it("takes the hand size when it's offered", () => {
     const YES = "choice:Sascha Vykos, The Angel of Caine (G2)";

@@ -5,7 +5,9 @@
  */
 import { describe, expect, it } from "vitest";
 import catalogJson from "../../src/cards/catalog.json";
+import registryJson from "../../src/cards/registry.json";
 import type { CatalogFile } from "../../src/cards/catalog.ts";
+import type { PreconDeck } from "../../src/cards/types.ts";
 import legacy from "../../config/legacy-precons.json";
 import { indexCatalog } from "../../src/ui/deckbuild.ts";
 import { importDeck, supportedPrecons } from "../../src/ui/deckimport.ts";
@@ -73,10 +75,17 @@ describe("the half-built legacy precons", () => {
   });
 
   it("NEGATIVE: a deck short of p. 14's minimums is greyed out for its shape", () => {
-    const starter = all.find((p) => p.name.startsWith("Starter Kit"));
-    expect(starter).toBeDefined();
+    // Bundle E's wave E8 built the last starter kit whole, so no half-built
+    // deck is short any more. The kit's own list is read as a half-built one.
+    expect(all.filter((p) => p.problems.length > 0)).toEqual([]);
+    const kit = (registryJson as unknown as { precons: PreconDeck[] }).precons.find(
+      (p) => p.set === "Third Edition" && p.name === "Starter Kit Tzimisce",
+    )!;
+    const [starter] = handPrecons({ ...file, handPrecons: [kit] });
+    expect(starter!.blocked).toEqual([]);
     expect(starter!.dealable).toBe(false);
-    expect(starter!.problems.some((x) => x.startsWith("only "))).toBe(true);
+    expect(starter!.problems).toEqual(["only 6 crypt cards", "only 44 library cards"]);
+    expect(handPreconSource({ ...file, handPrecons: [kit] }, kit.set, kit.name)).toBeNull();
   });
 
   it("NEGATIVE: lists no whole precon, no bundle, and no original of a re-release", () => {

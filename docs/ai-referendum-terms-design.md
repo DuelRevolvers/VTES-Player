@@ -88,9 +88,10 @@ score(termsOption) =
   tie-break picks, which is correct rather than a bug.
 
 **A cap on enumeration is required, not optional.** `search.ts` already
-notes that one decision in this game can offer **2168 legal terms**
-(Revolutionary Council). Scoring 2168 options is fine — it is a fold, not
-a search — but any future code that does work per option must cap, and
+notes that one decision in this game can offer hundreds of legal terms.
+(Revolutionary Council offered 2168 when this was written; since December
+23, 2026, it asks one question at a time, `docs/last-buildable-design.md`
+§4.1.) Scoring them all is fine — it is a fold, not a search — but any future code that does work per option must cap, and
 this doc's scorer must stay O(1) per option so it never becomes the thing
 that needs capping.
 

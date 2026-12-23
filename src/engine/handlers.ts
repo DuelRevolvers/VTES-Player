@@ -540,6 +540,9 @@ export interface EngineOps {
       noBlockPenalty?: { kind: "lock" } | { kind: "attach"; cardId: CardInstanceId; cardName: string };
     },
   ): void;
+  /** "This vampire does not lock for the block" (Read the Winds) — promised
+   *  for the action under way, for this blocker only. */
+  waiveBlockLock(minion: MinionId): void;
   /** "Unlock this vampire" (Guard Dogs) — unlock so the controller can then
    *  block through the normal flow. */
   unlockReactingMinion(minion: MinionId): void;
@@ -1102,6 +1105,9 @@ export interface EngineOps {
   /** "The opposing minion's controller plays with an open hand for the
    *  remainder of combat" (Aura Reading). */
   openOpposingHand(play: CardPlayFrame): void;
+  /** "For the remainder of this turn, you may look at all Methuselahs'
+   *  hands" (Pulse of the Canaille): open to `seat` alone. */
+  openAllHandsTo(seat: SeatId): void;
   /** "+2 hand size until the end of the turn" (Dreams of the Sphinx),
    *  "this combat, you get +1 hand size" (Rage of Apedemak). The grant is
    *  recorded on the turn or combat frame whose lifetime it shares, so the
@@ -1458,6 +1464,13 @@ export interface CardHandler {
    *  Murmur of the False Will's modifier half does not.
    *  docs/events-design.md §3, docs/bleed-redirects-design.md §1 */
   redirectsBleed?(mode: DisciplineLevel | null, variant?: string): boolean;
+  /** An ACTION card with at least one mode that announces a bleed, at any
+   *  level and whoever could play it: "action cards that can be used to
+   *  bleed" (Scrying of Secrets). About the card, not a play of it, so it
+   *  takes no mode. `compileSpec` answers it from `actionBleed`; a bespoke
+   *  handler that announces a bleed itself sets it.
+   *  docs/tzimisce-design.md §5 question 3 */
+  canBleed?: boolean;
   /** This card is played "when the action/bleed WOULD BE SUCCESSFUL" in this
    *  mode (Spying Mission superior) — the one kind of card still playable
    *  on a bleed after a Major Boon is played or burned on it

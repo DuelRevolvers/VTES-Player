@@ -566,6 +566,9 @@ export const DEFAULT_WEIGHTS: Weights = {
     // 0, as `damage`, which the same play carries. `scorePlay` refuses it
     // when no hand strike would land.
     aggravatedHands: 0,
+    // This policy hardly uses what it sees in a rival's hand, so a look only
+    // loses to the same card's other mode. docs/tzimisce-design.md §8.9
+    look: -0.5,
   },
   selfOustGuard: -1000,
   strikeLethal: 12,
@@ -875,6 +878,12 @@ export class HeuristicAgent implements Agent {
           const d = opp.disciplines;
           const wolf = opp.attached.some((p) => p.card.id === opp.id && p.tags.includes("werewolf"));
           return d["pro"] || d["vic"] || wolf ? w.playCard : -w.playCard;
+        }
+        // DAMAGE to the acting vampire (Neighborhood Watch Commander), which
+        // can be one of mine. docs/tzimisce-design.md §8.8
+        if (o.params["act"] === "inflict") {
+          const hit = findMinion(view, o.params["target"] ?? "");
+          return hit && hit.seat !== me ? w.playCard : w.selfOustGuard;
         }
         // A LOCK THAT OFFERS A BURN to a chosen vampire (Pentex™ Loves
         // You!, The Rumor Mill): only to one of my own that can spare the
@@ -1538,6 +1547,11 @@ export class HeuristicAgent implements Agent {
       trace?.({ kind: "weakerPrey" }, gain);
       return w.answerChoice + gain;
     }
+    // Revolutionary Council's answers. Each Anarch locked is 2 points, which
+    // can all go to a rival. A card is worth less than the same point of a
+    // prey's pool, and never my own.
+    if (o.params["locks"] !== undefined) return w.answerChoice + Number(o.params["locks"]) * 0.5;
+    if (o.burnsCardOf !== undefined) return w.answerChoice + (o.burnsCardOf === me ? -2 : 0.5);
     if (!o.perSeat) return w.answerChoice;
     let value = w.answerChoice;
     for (const [seat, delta] of Object.entries(o.perSeat)) {

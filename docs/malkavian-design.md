@@ -510,6 +510,9 @@ reversed if the owner rules otherwise.
   `drawAfterBy`, `drawAfterCombatBy`, `drawAfterTurnBy`), plus `by` on
   `drawWhenCondition`, `drawWhenLeavesPlay` and `HeldReplacement`. No
   existing reader changed, and a cancel drops the matching record.
+- **Since December 23, 2026,** `by` is a `PlayedBy` record on every minion's
+  play, not only an acting minion's, and Learjet filters on `acting`
+  (`docs/tzimisce-design.md` §8.9).
 - **One door.** Every release site calls `drawToReplace(seat, "replace",
   by)`, which asks Learjet after the draw, or beneath a store redirect so
   the redirect is answered first [LSJ 20050224-4]. No offer comes when a

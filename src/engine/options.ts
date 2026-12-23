@@ -110,7 +110,10 @@ export type PlayEffectTag =
    *  amount is the blood the EFFECT burns, which no cost carries
    *  (Chiropteran Marauder). Refused when no hand strike would land.
    *  docs/tzimisce-design.md §8.5 */
-  | "aggravatedHands";
+  | "aggravatedHands"
+  /** Looking at other Methuselahs' hands, and nothing else (Pulse of the
+   *  Canaille basic). docs/tzimisce-design.md §8.9 */
+  | "look";
 
 /** One family of effect, with its size when it has one. An ABSENT amount
  *  means the effect is not counted in units (a cancel, a wake) — it does
@@ -398,6 +401,15 @@ export type LegalOption =
       kind: "chooseTerms";
       label: string;
       params: Record<string, string>;
+      /** One answer of several (Revolutionary Council): the terms as they
+       *  stand once it's given. Until `done`, the caller is asked again and
+       *  nobody else is. `says` is the whole choice in words, for the vote
+       *  bar, because the label says only this answer. Absent when the
+       *  option is the whole choice. docs/last-buildable-design.md §4 */
+      step?: { terms: Record<string, string>; done: boolean; says: string };
+      /** The controller of the card in play that this answer would burn, so
+       *  that a bot doesn't burn its own. */
+      burnsCardOf?: SeatId;
       /**
        * WHAT THIS CHOICE WOULD DO, as signed pool deltas by seat:
        * positive means that seat GAINS pool.

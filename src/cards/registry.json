@@ -1,5 +1,5 @@
 {
- "fetchedAt": "2026-12-23T17:15:47.156Z",
+ "fetchedAt": "2026-12-23T20:19:09.076Z",
  "pool": [
   "Fifth Edition",
   "Fifth Edition (Anarch)",
@@ -2991,6 +2991,28 @@
     "image": "https://static.krcg.org/card/cardinalbenediction.jpg",
     "sets": [
      "Sabbat V5"
+    ]
+   },
+   "supported": true
+  },
+  "100295": {
+   "card": {
+    "kind": "library",
+    "id": 100295,
+    "name": "Cardinal Sin: Failure of Mission",
+    "types": [
+     "Reaction"
+    ],
+    "clans": [],
+    "disciplines": [],
+    "poolCost": null,
+    "bloodCost": 2,
+    "cardText": "Requires a ready archbishop, cardinal or regent.\nOnly usable when this vampire has blocked a Sabbat vampire without a title, before combat begins. Put this card on that vampire. You still control this card. Any Sabbat vampire controlled by another Methuselah may enter combat with the vampire with this card as a Ⓓ action. Any Sabbat vampire can burn this card as a Ⓓ action.",
+    "burnOption": false,
+    "image": "https://static.krcg.org/card/cardinalsinfailureofmission.jpg",
+    "sets": [
+     "Sabbat",
+     "Sabbat War"
     ]
    },
    "supported": true
@@ -12626,6 +12648,28 @@
    },
    "supported": true
   },
+  "101270": {
+   "card": {
+    "kind": "library",
+    "id": 101270,
+    "name": "Neighborhood Watch Commander",
+    "types": [
+     "Ally"
+    ],
+    "clans": [],
+    "disciplines": [],
+    "poolCost": null,
+    "bloodCost": 2,
+    "cardText": "Mortal with 1 life. 1 strength, 0 bleed.\nLock after resolution of an unsuccessful action to inflict 1 damage on the acting vampire. Only one Neighborhood Watch Commander can lock to inflict damage each action.",
+    "burnOption": false,
+    "image": "https://static.krcg.org/card/neighborhoodwatchcommander.jpg",
+    "sets": [
+     "Gehenna",
+     "Third Edition"
+    ]
+   },
+   "supported": true
+  },
   "101271": {
    "card": {
     "kind": "library",
@@ -15207,6 +15251,35 @@
    },
    "supported": true
   },
+  "101517": {
+   "card": {
+    "kind": "library",
+    "id": 101517,
+    "name": "Pulse of the Canaille",
+    "types": [
+     "Action"
+    ],
+    "clans": [],
+    "disciplines": [
+     "aus"
+    ],
+    "poolCost": null,
+    "bloodCost": 3,
+    "cardText": "+1 stealth action.\n[aus] For the remainder of this turn, you may look at all Methuselahs' hands.\n[AUS] Put this card on the acting vampire. The vampire with this card gets +2 bleed. A vampire can have only one Pulse of the Canaille.",
+    "burnOption": false,
+    "image": "https://static.krcg.org/card/pulseofthecanaille.jpg",
+    "sets": [
+     "Jyhad",
+     "Vampire: The Eternal Struggle",
+     "Sabbat",
+     "Sabbat War",
+     "Camarilla Edition",
+     "Legacies of Blood",
+     "Third Edition"
+    ]
+   },
+   "supported": true
+  },
   "101520": {
    "card": {
     "kind": "library",
@@ -15799,6 +15872,32 @@
      "Camarilla Edition",
      "Third Edition",
      "Keepers of Tradition"
+    ]
+   },
+   "supported": true
+  },
+  "101559": {
+   "card": {
+    "kind": "library",
+    "id": 101559,
+    "name": "Read the Winds",
+    "types": [
+     "Reaction"
+    ],
+    "clans": [],
+    "disciplines": [
+     "ani",
+     "aus"
+    ],
+    "poolCost": null,
+    "bloodCost": 1,
+    "cardText": "Do not replace until after this action.\n[ani][aus] +1 intercept. This vampire does not lock for the block.\n[ANI][AUS] Only usable by a locked vampire. This vampire unlocks and attempts to block with +1 intercept, even if intercept is not yet needed.",
+    "burnOption": false,
+    "image": "https://static.krcg.org/card/readthewinds.jpg",
+    "sets": [
+     "Bloodlines",
+     "Third Edition",
+     "Sabbat Preconstructed"
     ]
    },
    "supported": true
@@ -16968,6 +17067,31 @@
     "image": "https://static.krcg.org/card/screwthemasquerade.jpg",
     "sets": [
      "Sabbat"
+    ]
+   },
+   "supported": true
+  },
+  "101702": {
+   "card": {
+    "kind": "library",
+    "id": 101702,
+    "name": "Scrying of Secrets",
+    "types": [
+     "Action Modifier"
+    ],
+    "clans": [],
+    "disciplines": [
+     "aus"
+    ],
+    "poolCost": null,
+    "bloodCost": 1,
+    "cardText": "Only usable when this vampire successfully bleeds a Methuselah.\n[aus] Look at the next 7 cards in that Methuselah's library.\n[AUS] As above, and if any of those cards are action cards that can be used to bleed, that Methuselah discards your choice of one of those cards.",
+    "burnOption": false,
+    "image": "https://static.krcg.org/card/scryingofsecrets.jpg",
+    "sets": [
+     "Sabbat",
+     "Sabbat War",
+     "Camarilla Edition"
     ]
    },
    "supported": true
@@ -26310,6 +26434,32 @@
    },
    "supported": true
   },
+  "200296": {
+   "card": {
+    "kind": "crypt",
+    "id": 200296,
+    "name": "Count Vladimir Rustovitch (G4)",
+    "clan": "Tzimisce",
+    "capacity": 9,
+    "group": 4,
+    "disciplines": {
+     "Dom": "basic",
+     "Pot": "basic",
+     "Pro": "basic",
+     "Ani": "superior",
+     "Aus": "superior",
+     "Vic": "superior"
+    },
+    "cardText": "Sabbat: After you replace a combat card Vladimir played, you can draw 1 additional card (discard down afterward). He gets +1 strength in combat with a werewolf. Flight [FLIGHT].",
+    "advanced": false,
+    "image": "https://static.krcg.org/card/countvladimirrustovitchg4.jpg",
+    "sets": [
+     "Third Edition",
+     "Print on Demand"
+    ]
+   },
+   "supported": true
+  },
   "200303": {
    "card": {
     "kind": "crypt",
@@ -26496,6 +26646,31 @@
     ]
    },
    "supported": false
+  },
+  "200391": {
+   "card": {
+    "kind": "crypt",
+    "id": 200391,
+    "name": "Duality (G4)",
+    "clan": "Tzimisce",
+    "capacity": 6,
+    "group": 4,
+    "disciplines": {
+     "Ani": "basic",
+     "Aus": "superior",
+     "Vic": "superior"
+    },
+    "cardText": "Sabbat: After you replace a card requiring Vicissitude [vic] Duality played, you can draw 1 additional card (discard down afterward).",
+    "advanced": false,
+    "image": "https://static.krcg.org/card/dualityg4.jpg",
+    "sets": [
+     "Third Edition promo",
+     "Third Edition",
+     "Sabbat Preconstructed",
+     "Print on Demand"
+    ]
+   },
+   "supported": true
   },
   "200408": {
    "card": {
@@ -41191,6 +41366,160 @@
   },
   {
    "set": "Sabbat Preconstructed",
+   "name": "Den of Fiends",
+   "cards": [
+    {
+     "id": 100243,
+     "copies": 1
+    },
+    {
+     "id": 100250,
+     "copies": 3
+    },
+    {
+     "id": 100301,
+     "copies": 5
+    },
+    {
+     "id": 100324,
+     "copies": 4
+    },
+    {
+     "id": 100327,
+     "copies": 1
+    },
+    {
+     "id": 100344,
+     "copies": 6
+    },
+    {
+     "id": 100515,
+     "copies": 4
+    },
+    {
+     "id": 100581,
+     "copies": 1
+    },
+    {
+     "id": 100644,
+     "copies": 4
+    },
+    {
+     "id": 100680,
+     "copies": 4
+    },
+    {
+     "id": 100698,
+     "copies": 1
+    },
+    {
+     "id": 100903,
+     "copies": 1
+    },
+    {
+     "id": 100934,
+     "copies": 4
+    },
+    {
+     "id": 100986,
+     "copies": 4
+    },
+    {
+     "id": 101102,
+     "copies": 1
+    },
+    {
+     "id": 101114,
+     "copies": 1
+    },
+    {
+     "id": 101321,
+     "copies": 4
+    },
+    {
+     "id": 101475,
+     "copies": 4
+    },
+    {
+     "id": 101536,
+     "copies": 1
+    },
+    {
+     "id": 101550,
+     "copies": 2
+    },
+    {
+     "id": 101559,
+     "copies": 4
+    },
+    {
+     "id": 101811,
+     "copies": 1
+    },
+    {
+     "id": 101850,
+     "copies": 4
+    },
+    {
+     "id": 101896,
+     "copies": 1
+    },
+    {
+     "id": 101949,
+     "copies": 2
+    },
+    {
+     "id": 101950,
+     "copies": 3
+    },
+    {
+     "id": 102063,
+     "copies": 1
+    },
+    {
+     "id": 102113,
+     "copies": 2
+    },
+    {
+     "id": 102121,
+     "copies": 3
+    },
+    {
+     "id": 200381,
+     "copies": 1
+    },
+    {
+     "id": 200391,
+     "copies": 1
+    },
+    {
+     "id": 200627,
+     "copies": 1
+    },
+    {
+     "id": 200879,
+     "copies": 2
+    },
+    {
+     "id": 201494,
+     "copies": 1
+    },
+    {
+     "id": 201512,
+     "copies": 2
+    },
+    {
+     "id": 201516,
+     "copies": 2
+    },
+    {
+     "id": 201519,
+     "copies": 2
+    }
+   ]
+  },
+  {
+   "set": "Sabbat Preconstructed",
    "name": "Libertine Ball",
    "cards": [
     {
@@ -42475,6 +42804,132 @@
   },
   {
    "set": "Third Edition",
+   "name": "Starter Kit Tzimisce",
+   "cards": [
+    {
+     "id": 100043,
+     "copies": 1
+    },
+    {
+     "id": 100113,
+     "copies": 1
+    },
+    {
+     "id": 100114,
+     "copies": 1
+    },
+    {
+     "id": 100199,
+     "copies": 2
+    },
+    {
+     "id": 100228,
+     "copies": 3
+    },
+    {
+     "id": 100238,
+     "copies": 3
+    },
+    {
+     "id": 100290,
+     "copies": 1
+    },
+    {
+     "id": 100324,
+     "copies": 3
+    },
+    {
+     "id": 100585,
+     "copies": 2
+    },
+    {
+     "id": 100644,
+     "copies": 4
+    },
+    {
+     "id": 100723,
+     "copies": 1
+    },
+    {
+     "id": 100760,
+     "copies": 2
+    },
+    {
+     "id": 100768,
+     "copies": 2
+    },
+    {
+     "id": 100863,
+     "copies": 2
+    },
+    {
+     "id": 100934,
+     "copies": 2
+    },
+    {
+     "id": 101102,
+     "copies": 1
+    },
+    {
+     "id": 101402,
+     "copies": 2
+    },
+    {
+     "id": 101550,
+     "copies": 2
+    },
+    {
+     "id": 101628,
+     "copies": 1
+    },
+    {
+     "id": 101661,
+     "copies": 2
+    },
+    {
+     "id": 101693,
+     "copies": 2
+    },
+    {
+     "id": 101850,
+     "copies": 2
+    },
+    {
+     "id": 102116,
+     "copies": 1
+    },
+    {
+     "id": 102191,
+     "copies": 1
+    },
+    {
+     "id": 200296,
+     "copies": 1
+    },
+    {
+     "id": 200391,
+     "copies": 1
+    },
+    {
+     "id": 200805,
+     "copies": 1
+    },
+    {
+     "id": 200807,
+     "copies": 1
+    },
+    {
+     "id": 201150,
+     "copies": 1
+    },
+    {
+     "id": 201494,
+     "copies": 1
+    }
+   ]
+  },
+  {
+   "set": "Third Edition",
    "name": "Tremere antitribu",
    "cards": [
     {
@@ -42655,6 +43110,220 @@
     },
     {
      "id": 201418,
+     "copies": 2
+    }
+   ]
+  },
+  {
+   "set": "Third Edition",
+   "name": "Tzimisce",
+   "cards": [
+    {
+     "id": 100043,
+     "copies": 1
+    },
+    {
+     "id": 100113,
+     "copies": 1
+    },
+    {
+     "id": 100114,
+     "copies": 1
+    },
+    {
+     "id": 100199,
+     "copies": 2
+    },
+    {
+     "id": 100200,
+     "copies": 1
+    },
+    {
+     "id": 100228,
+     "copies": 4
+    },
+    {
+     "id": 100238,
+     "copies": 3
+    },
+    {
+     "id": 100250,
+     "copies": 1
+    },
+    {
+     "id": 100290,
+     "copies": 1
+    },
+    {
+     "id": 100324,
+     "copies": 3
+    },
+    {
+     "id": 100367,
+     "copies": 1
+    },
+    {
+     "id": 100470,
+     "copies": 1
+    },
+    {
+     "id": 100585,
+     "copies": 3
+    },
+    {
+     "id": 100598,
+     "copies": 2
+    },
+    {
+     "id": 100644,
+     "copies": 5
+    },
+    {
+     "id": 100698,
+     "copies": 1
+    },
+    {
+     "id": 100723,
+     "copies": 1
+    },
+    {
+     "id": 100732,
+     "copies": 1
+    },
+    {
+     "id": 100760,
+     "copies": 3
+    },
+    {
+     "id": 100768,
+     "copies": 2
+    },
+    {
+     "id": 100863,
+     "copies": 3
+    },
+    {
+     "id": 100934,
+     "copies": 2
+    },
+    {
+     "id": 100986,
+     "copies": 2
+    },
+    {
+     "id": 101016,
+     "copies": 1
+    },
+    {
+     "id": 101102,
+     "copies": 1
+    },
+    {
+     "id": 101117,
+     "copies": 1
+    },
+    {
+     "id": 101241,
+     "copies": 1
+    },
+    {
+     "id": 101270,
+     "copies": 1
+    },
+    {
+     "id": 101340,
+     "copies": 1
+    },
+    {
+     "id": 101402,
+     "copies": 2
+    },
+    {
+     "id": 101431,
+     "copies": 1
+    },
+    {
+     "id": 101520,
+     "copies": 1
+    },
+    {
+     "id": 101550,
+     "copies": 3
+    },
+    {
+     "id": 101628,
+     "copies": 1
+    },
+    {
+     "id": 101652,
+     "copies": 1
+    },
+    {
+     "id": 101654,
+     "copies": 1
+    },
+    {
+     "id": 101661,
+     "copies": 3
+    },
+    {
+     "id": 101693,
+     "copies": 2
+    },
+    {
+     "id": 101811,
+     "copies": 1
+    },
+    {
+     "id": 101850,
+     "copies": 2
+    },
+    {
+     "id": 101861,
+     "copies": 4
+    },
+    {
+     "id": 102116,
+     "copies": 1
+    },
+    {
+     "id": 102144,
+     "copies": 1
+    },
+    {
+     "id": 102191,
+     "copies": 2
+    },
+    {
+     "id": 200296,
+     "copies": 1
+    },
+    {
+     "id": 200391,
+     "copies": 1
+    },
+    {
+     "id": 200415,
+     "copies": 1
+    },
+    {
+     "id": 200671,
+     "copies": 1
+    },
+    {
+     "id": 200805,
+     "copies": 2
+    },
+    {
+     "id": 200807,
+     "copies": 2
+    },
+    {
+     "id": 201150,
+     "copies": 2
+    },
+    {
+     "id": 201494,
      "copies": 2
     }
    ]

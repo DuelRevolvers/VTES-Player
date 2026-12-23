@@ -1006,6 +1006,28 @@ than the 1,130 in the table above; the difference is 3 Conviction cards
 a slightly different discipline test. Re-derive it rather than trusting
 either number.
 
+### Bundle E waves E7 and E8 — blocks, extra draws, and hidden cards (5 library, 2 crypt), 2026-12-23
+
+`docs/tzimisce-design.md` §8.8 and §8.9. E7 built Read the Winds, Cardinal
+Sin: Failure of Mission, and Neighborhood Watch Commander. E8 built Count
+Vladimir Rustovitch (G4), Duality (G4), Pulse of the Canaille, and Scrying of
+Secrets. Library 1,078 → 1,083, crypt 417 → 419, total 1,495 → 1,502,
+supported 1,283 → 1,290, precon decks 53 → 56. **Den of Fiends and Third
+Edition's two Tzimisce decks are whole.** Sabbat War's Tzimisce is at 96%.
+
+- **New:** `unlockAndBlockUse`, one question for every card that unlocks a
+  vampire to block; an extra draw that filters on what was played
+  (`replaceBonusDraw`); hands open to one seat for a turn (`handsOpenTo`);
+  and a look at another Methuselah's library (`lookAtTargetLibrary`).
+- **Built cards changed:** the older unlock-and-block cards can be used
+  during the vampire's own attempt [ANK 20181122-2], and are refused after a
+  decision not to block. §8.8 lists them.
+- **Revolutionary Council asks one question at a time**
+  (`docs/last-buildable-design.md` §4.1). An old saved game in which somebody
+  chose its terms stops loading at that command.
+- **Waits on the owner:** whether an action on another Methuselah's minion is
+  directed when the card prints no Ⓓ (`docs/tzimisce-design.md` §8.7).
+
 ### Bundle E waves E5 and E6 — marks on the opponent, and cards that feed your minions (6 library, 3 crypt), 2026-12-23
 
 `docs/tzimisce-design.md` §8.6 and §8.7. E5 built Bonecraft, Fleshcraft, Dr.

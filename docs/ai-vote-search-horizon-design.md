@@ -102,8 +102,8 @@ hand. Here it does not.
   policy.
 - **Cost:** one clone and one referendum resolution per vote option. Vote
   options are few (two per source), so this is cheap in the absolute —
-  but `maxOptions` exists because "one decision in this game can offer
-  2168 legal terms", and any new per-option work must respect it.
+  but `maxOptions` exists because one decision in this game can offer
+  hundreds of legal terms, and any new per-option work must respect it.
 - **Determinism:** the resolution must run on the search's own seeded
   stream, or two identical positions will evaluate differently and
   replays become a lie (architecture principle 2).

@@ -142,7 +142,6 @@ describe("the reader deals an action card that puts itself in play by its outsid
     ["Resilient Mind", /^making a card have no effect/],
     ["419 Operation", /^a clause another Methuselah uses .*"Your prey can"/],
     ["Dual Form", /^a card that becomes a minion/],
-    ["Pulse of the Canaille", /^an effect that outlasts its window/],
     ["Masai Blood Milk", /^an effect that lasts the rest of the game/],
     // Since 0.12.94 "does not unlock" is read after `NO_TOOL` (§12.6), so
     // its burn sentence is named first; "choose not to unlock" stays refused.
@@ -165,6 +164,15 @@ describe("the reader deals an action card that puts itself in play by its outsid
     expect(real?.status).toBe("playable");
     const v = handCardDef({ ...real!, status: "absent" });
     expect("refused" in v && v.refused).toMatch(/^a trait a card gives its bearer .*"is Black Hand"/);
+  });
+
+  // Pulse of the Canaille was the one unbuilt card with this refusal, and
+  // Bundle E's wave E8 built it, so its own text is read as an unbuilt card.
+  it("NEGATIVE: an effect that outlasts its window is refused with its sentence (Pulse of the Canaille's text)", () => {
+    const real = catalog.cards.find((x) => x.name === "Pulse of the Canaille");
+    expect(real?.status).toBe("playable");
+    const v = handCardDef({ ...real!, status: "absent" });
+    expect("refused" in v && v.refused).toMatch(/^an effect that outlasts its window/);
   });
 
   it("NEGATIVE: 'any Methuselah's discard phase' is another Methuselah's phase too (found by 0.12.59)", () => {

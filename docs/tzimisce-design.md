@@ -1,7 +1,6 @@
 # Bundle E — Tzimisce
 
-Status: **E1 to E6 are built** (December 23, 2026; §8). E7 to E9 are
-planned. The owner opened the bundle and said to use the recommended answer
+Status: **E1 to E8 are built** (December 23, 2026; §8). E9 is planned. The owner opened the bundle and said to use the recommended answer
 on each open question, so §5 records the answers that the waves use.
 
 Line numbers are from the working tree at 0.13.79 plus the uncommitted
@@ -461,6 +460,8 @@ masked until it's played.
 
 ### Wave E7 — blocks and their aftermath (3)
 
+Built: §8.8.
+
 | Card | Decks | Needs | Built? |
 | --- | --- | --- | --- |
 | Read the Winds | D×4 | [ani][aus] +1 intercept, and this vampire doesn't lock for the block. [ANI][AUS] a locked vampire unlocks and attempts to block with +1 intercept. Not replaced until after the action. | `unlockAndAttemptBlock` with `interceptBonus` (`spec.ts:233`) and `delayedReplace: "afterAction"` are built. New: `noLockForBlocking` promised in advance, with no age limit. |
@@ -513,6 +514,8 @@ action, so it holds across every Methuselah's copy.
   isn't offered for the same action.
 
 ### Wave E8 — draws and hidden cards (4)
+
+Built: §8.9.
 
 | Card | Decks | Needs | Built? |
 | --- | --- | --- | --- |
@@ -845,11 +848,9 @@ that the two "Tzimisce" decks and the V5 deck show three different lines.
    Crossbreaker.
 3. **The Rumor Mill's holder spends another Methuselah's vampire's blood**
    without asking them. Fixed in E6 (§8.7).
-4. **A locked vampire that's already attempting to block can't use an
-   unlock-and-block card** [ANK 20181122-2] (E7). Read only.
-   `docs/hand-play-design.md` records it for Trophy: Domain, where it has
-   no effect, but Second Tradition: Domain gives +2 intercept there.
-   Including it with Read the Winds fixes them all.
+4. **A locked vampire that's already attempting to block couldn't use an
+   unlock-and-block card** [ANK 20181122-2]. Fixed in E7 for all of them
+   (§8.8).
 5. **A card put on the victim by a strike lands before the other side's
    simultaneous strike is worked out.** Harmless until Bonecraft, whose
    strength loss now waits (E5, §8.6).
@@ -930,6 +931,11 @@ fuzz game. No Baali is dealt there, so it never offers Zara's rush.
 | 13 | Touch of Valeren and Fifth Tradition: Hospitality could name a minion that "cannot be the target of other Methuselahs' actions" | Fixed in E6 (§8.7) |
 | 14 | Unlicensed Taxicab's extra stealth was missing from an equip action that takes it from another minion [LSJ 20060222] | Fixed in E6, with a test |
 | 15 | A cancel that says "its cost is not paid" (Direct Intervention) didn't give back the X blood of Kindred Coercion | Fixed: the X blood is part of what the play records as paid, as X pool already was. Tested in `tests/cards/vote-changing.test.ts` |
+| 16 | Revolutionary Council listed every set of terms as its own option: 42,911 at a table of five with six Anarchs and four locations | Fixed with E7: it asks one question at a time (`docs/last-buildable-design.md` §4.1) |
+| 17 | Second Tradition: Domain's block is offered to a prince with 0 blood, though it "cannot be played if the minion cannot afford to burn the blood" [ANK 20210226] | Not fixed. Confirmed by a run |
+| 18 | A card played after a block resolves, before combat (Cats' Guidance; by reading, Forced Vigilance, Minor Irritation, and hand cards), is offered again before range in later rounds. Cardinal Sin isn't | Not fixed. Confirmed by a run for Cats' Guidance |
+| 19 | A locked but awake vampire that plays Eagle's Sight's superior is unlocked by it, though the card doesn't say so | Not fixed. Read only |
+| 20 | An action on another Methuselah's minion is undirected on some cards and directed on others (§8.7, "Which actions are directed") | Not fixed. It waits on the owner, because an earlier answer covers one of the cards |
 
 ### 8.4 Wave E3 (December 23, 2026)
 
@@ -1077,8 +1083,24 @@ Methuselah's minion is directed at them, so Local 1111 and Root of Vitality
 are. Neither card has the Ⓓ icon. Page 20 says that a card usually has one
 if its action is typically directed, and "if not it is considered
 undirected". Touch of Valeren, Fifth Tradition: Hospitality, and Precognizant
-Mobility were built on that sentence, and they're unchanged. The owner hasn't
-ruled on the difference.
+Mobility were built on that sentence, and they're unchanged.
+
+**This needs an answer from the owner.** The two readings conflict:
+
+- **By page 25,** an action on another Methuselah's minion or card is
+  directed, whatever is printed. Rulings on the same kind of action agree:
+  "undirected if you control the target, directed at the controller of the
+  target otherwise" (Renewed Vigor [PIB 20121210], Mylan Horseed
+  [PIB 20121028]).
+- **On December 13, 2026, the owner chose the other reading for one card.**
+  Pulled Fangs' burn action is undirected because its text prints no Ⓓ
+  (`docs/brujah-antitribu-design.md` §9.5, question 4).
+
+If page 25 applies everywhere, these built cards change when their target
+belongs to another Methuselah: Touch of Valeren, Fifth Tradition:
+Hospitality, Precognizant Mobility, and the actions that burn Pulled Fangs,
+Bonecraft, Fleshcraft, Heartblood of the Clan, The Haunting, and Shattered
+Mirror. Each one's own rulings still have to be checked.
 
 **The bots.** They feed and rescue only their own minions, and put a graft
 counter only on a rival's ally that has none. They lock Pentex™ Loves You!
@@ -1094,3 +1116,103 @@ fuzz game, but its 12 seeds rarely reach them. A tally on December 23, 2026
 found that Dr. Morrow was offered in 10 seeds and used once, Sascha Vykos was
 offered and used in 3, and Pentex™ Loves You! was offered once and not used.
 The other six were never offered, so the scenario tests are what cover them.
+
+### 8.8 Wave E7 (December 23, 2026)
+
+**Where it is**
+
+- **Read the Winds:** the basic is the effect `waiveBlockLock`, which puts
+  the vampire on the action's `noBlockLock` list. `lockBlockerForBlocking`
+  reads it when the block succeeds. The superior is
+  `unlockAndAttemptBlock`, as designed.
+- **Cardinal Sin: Failure of Mission:** the effect `attachToBlockedActor`,
+  in the first round's window after the block. The blocked vampire's
+  conditions are `party` terms, with a new `untitled`.
+- **Neighborhood Watch Commander** is bespoke (`neighborhoodWatchCommander`
+  in `cards.ts`). A use writes the card's name on the action, so the limit
+  holds for every copy at the table.
+- **One question for every "unlock and attempt to block":**
+  `unlockAndBlockUse` in `derived.ts`. It answers "start" for a vampire that
+  may attempt, "underWay" for a locked vampire whose attempt is in progress
+  [ANK 20181122-2], or no. An attempt in progress gets the unlock and the
+  intercept, and no second attempt.
+
+**What differs from the design**
+
+1. **The shared question changed other built cards.** Second Tradition:
+   Domain, Eluding the Arms of Morpheus, Sense the Savage Way, Sentry Signal
+   basic, One With the Land superior, Eyes of the Wild, Dogged Pursuit, Black
+   Sunrise, Organized Resistance, and Under Siege can now be used during the
+   vampire's own attempt. They're refused to a seat that decided not to block
+   (p. 25), and to a vampire that can't attempt [LSJ 20010714-2]. Eternal
+   Vigilance, Trophy: Domain, and Guard Duty gained only the first part.
+   Special Report unlocks a locked vampire that's already attempting, and
+   isn't offered to a locked one while minions can't unlock. Eagle's Sight's
+   superior is refused after a decision not to block, or when the vampire
+   can't block [RTR 19950413] [RTR 20020501].
+2. **Under Siege works on an unlocked vampire too,** during an attempt or
+   before one: it "can be used for intercept even if the vampire is already
+   unlocked" [PIB 20150216].
+3. **Cardinal Sin asks for the first round.** The window after the block is
+   offered again in later rounds (§8.3, row 18), and "before combat begins"
+   is over by then.
+
+**The bots** use the Commander on a rival's vampire and never on their own.
+
+**Tests.** `tests/cards/tzimisce-blocks.test.ts` has the wave and the older
+cards on both sides of the question.
+
+### 8.9 Wave E8 (December 23, 2026)
+
+**Where it is**
+
+- **The extra draw:** every minion's play is recorded beside its replacement
+  as a `PlayedBy`: who played it, whether as the acting minion, its types as
+  played, and the Disciplines that its mode requires. `replaceBonusDraw` is
+  now a filter over those, and `offerReplaceBonus` asks each card on the
+  minion whose filter matches. Learjet's is `acting`, Count Vladimir
+  Rustovitch's is the combat type, and Duality's is Vicissitude.
+- **The werewolf bonus:** `inCombatWith.tag` on `ConditionalStatic`.
+- **Pulse of the Canaille:** `handsOpenTo` on the turn frame, read by
+  `openHandsFor`. `openAllHandsTo` in the engine records what was seen when
+  the action resolves, and again as the turn ends.
+- **Scrying of Secrets:** the effect `lookAtTargetLibrary`. The question is
+  the choice `libraryLook`, asked of the looking seat only. `canBleed` on a
+  handler says which action cards can be used to bleed.
+
+**What differs from the design**
+
+1. **"Discard down" isn't Learjet's "discard afterward".** The two vampires
+   discard only if the hand is over its size, so a hand that's still waiting
+   for a held replacement discards nothing.
+2. **Learjet and a vampire's own ability can both ask** about one card. Each
+   gives its own draw.
+3. **Scrying of Secrets isn't offered against an empty library.** No ruling
+   says so for a library. Cards that use a crypt "cannot be played when the
+   target crypt is empty" [RTR 20000501] [LSJ 20070411-2], and this follows
+   them.
+4. **The Hard bot's search doesn't use the seven names.** `redactFor` blanks
+   every library for every seat, so the search sees blanks and leaves the
+   question to the policy. A card that the seat saw is named to it once the
+   card is drawn.
+
+**Who sees what** is tested in `tests/cards/tzimisce-hidden.test.ts` (each
+seat, a spectator, and what goes over the network),
+`tests/ai/information-boundary.test.ts`, and `tests/ai/tzimisce-hidden.test.ts`
+(the bots, and the copy that the Hard bot searches).
+
+**The bots** answer the new questions with the scores that they had. They
+prefer Pulse's superior to its basic, because they hardly use what they see
+in a hand.
+
+**Other tests.** `tests/cards/tzimisce-draws.test.ts` has the extra draws.
+Every card of both waves is in the fuzz game, but its normal deal rarely
+reaches them: in seeds 1, 5, and 8, only Vladimir's draw was offered, once. On
+December 23, 2026, eight of the seeds were also run once with the five library
+cards on top of each library. All five were played, along with the
+Commander's damage, Cardinal Sin's granted actions, and Scrying of Secrets'
+question, and no invariant failed.
+
+**Three decks are whole:** Den of Fiends, and Third Edition's Tzimisce and
+Starter Kit Tzimisce. Their playstyles and play-style lines are in (§6).
+Sabbat War's Tzimisce waits for E9.

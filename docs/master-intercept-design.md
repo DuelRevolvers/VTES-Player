@@ -41,8 +41,9 @@ could push a vampire with "cannot block" into an attempt. Both doors now
 call the predicate.
 
 **Seat eligibility stays separate.** `blockEligibleSeats` answers who may
-block at all; the new cards ask it through `canForceBlock` (`cards.ts`),
-along with `declinedBlocks`.
+block at all; the new cards ask it through `unlockAndBlockUse`
+(`derived.ts`), along with `declinedBlocks`. It replaced `canForceBlock` on
+December 23, 2026 (`docs/tzimisce-design.md` §8.8).
 
 ## §2 Special Report
 
@@ -87,7 +88,7 @@ along with `declinedBlocks`.
   - the action is directed;
   - its `targetPermanent` is the chosen location;
   - you control that location;
-  - the bearer may attempt (`canForceBlock`).
+  - the bearer may attempt (`unlockAndBlockUse`).
   - It has two prices: 1 blood (an ally pays life, which is its blood) or
     burning the card. Both open a forced block with +1 intercept.
 

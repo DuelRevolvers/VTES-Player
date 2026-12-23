@@ -131,18 +131,31 @@ describe("Special Report (101841)", () => {
 });
 
 describe("the forced block honours every bar a declared one does", () => {
-  it("Eluding the Arms of Morpheus unlocks a vampire who cannot block, but starts no attempt", () => {
+  const bar = () => entry("px", "Pentex™ Subversion", { statics: { cannotBlock: true } });
+  const eluding = (barred: boolean) => {
     const state = threeSeatGame();
     const w = state.seats[1]!.minions[0]!;
     w.locked = true;
-    w.attached.push(entry("px", "Pentex™ Subversion", { statics: { cannotBlock: true } }));
+    if (barred) w.attached.push(bar());
     state.seats[1]!.hand.push({ id: "el", name: "Eluding the Arms of Morpheus" });
     const engine = new VtesEngine(state, testRegistry);
-
     runTrace(engine, HUNT_TO_BOB);
     const play = ids(engine).find((id) => id.startsWith("play:Eluding the Arms of Morpheus:basic:W"));
-    expect(play).toBeDefined();
-    runTrace(engine, [["Bob", play!], ["Alice", "pass"], ["Bob", "pass"], ["Carol", "pass"]]);
+    return { state, w, engine, play };
+  };
+
+  // "Cannot be used if the vampire cannot attempt to block the action"
+  // [LSJ 20010714-2]. Until wave E7 it was offered, and only unlocked.
+  it("Eluding the Arms of Morpheus isn't offered to a vampire who cannot block", () => {
+    expect(eluding(false).play).toBeDefined();
+    expect(eluding(true).play).toBeUndefined();
+  });
+
+  it("a bar that lands after the play lets it unlock, but start no attempt", () => {
+    const { state, w, engine, play } = eluding(false);
+    runTrace(engine, [["Bob", play!]]);
+    w.attached.push(bar());
+    runTrace(engine, [["Alice", "pass"], ["Bob", "pass"], ["Carol", "pass"]]);
     expect(w.locked).toBe(false);
     expect(state.frames.some((f) => f.kind === "blockAttempt")).toBe(false);
     expect(action(state).pendingAutoBlock).toBeUndefined();

@@ -18,6 +18,7 @@ import type {
 import { VtesEngine } from "../../src/engine/index.ts";
 import { currentIntercept, openHandsFor } from "../../src/engine/derived.ts";
 import { redactFor, viewFor } from "../../src/engine/agent.ts";
+import { loggedOption } from "../../src/ui/history.ts";
 import { makeMinion, runTrace, testRegistry, threeSeatGame } from "../engine/fixtures.ts";
 
 function find(state: GameState, id: string): MinionState {
@@ -508,22 +509,117 @@ describe("Revolutionary Council (101631)", () => {
     find(state, "W").attached.push(entry("gun", ".44 Magnum", { tags: ["equipment"] }));
     const engine = new VtesEngine(state, testRegistry);
     toTerms(engine);
-    const terms = optionIds(engine).filter((o) => o.startsWith("terms:"));
-    // One Anarch = 2 points; two = 4. Both subsets are offered.
-    expect(terms.some((o) => o.startsWith("terms:V2:"))).toBe(true);
-    expect(terms.some((o) => o.startsWith("terms:V2,V3:"))).toBe(true);
-    // The CALLER locked at announcement (p. 25), so it is never choosable.
-    expect(terms.every((o) => !o.startsWith("terms:V1"))).toBe(true);
-    // A location and an equipment are both legal recipients.
-    expect(terms.some((o) => o.includes("card:loc="))).toBe(true);
-    expect(terms.some((o) => o.includes("card:gun="))).toBe(true);
-    // 2X: choosing two Anarchs really does place four points.
-    const four = terms.find((o) => o.startsWith("terms:V2,V3:"))!;
-    const total = four
-      .slice("terms:V2,V3:".length)
-      .split(",")
-      .reduce((n, part) => n + Number(part.split("=")[1]), 0);
-    expect(total).toBe(4);
+    // X first. The CALLER locked at announcement (p. 25), so it is never
+    // choosable, and X stops at 2.
+    expect(optionIds(engine)).toEqual(["terms:x:1", "terms:x:2"]);
+    engine.choose("terms:x:2");
+    expect(optionIds(engine)).toEqual(["terms:lock:V2", "terms:lock:V3"]);
+    engine.choose("terms:lock:V3");
+    // Nobody is chosen twice, and there's no way to stop at one.
+    expect(optionIds(engine)).toEqual(["terms:lock:V2"]);
+    engine.choose("terms:lock:V2");
+    // 2X: two Anarchs are four points, for seats, a location, and equipment.
+    const seats = ["Alice", "Bob", "Carol"].flatMap((s) => [1, 2, 3, 4].map((n) => `terms:to:${s}:${n}`));
+    expect(optionIds(engine)).toEqual([...seats, "terms:to:card:loc:1", "terms:to:card:gun:1"]);
+  });
+
+  it("asks only the caller, and announces nothing, until every point is placed", () => {
+    const state = game();
+    const engine = new VtesEngine(state, testRegistry);
+    toTerms(engine);
+    const chosen = (): number => state.eventLog.filter((e) => e.type === "TermsChosen").length;
+    for (const id of ["terms:x:2", "terms:lock:V3", "terms:lock:V2", "terms:to:Carol:1", "terms:to:Bob:2"]) {
+      engine.choose(id);
+      expect(engine.decision()).toMatchObject({ seat: "Alice", window: "referendum.terms" });
+      expect(chosen()).toBe(0);
+    }
+    // One point left: no answer places two.
+    expect(optionIds(engine)).toEqual(["terms:to:Alice:1", "terms:to:Bob:1", "terms:to:Carol:1"]);
+    engine.choose("terms:to:Carol:1");
+    expect(chosen()).toBe(1);
+    expect(engine.decision()!.window).toBe("referendum.polling");
+    const rf = state.frames.find((f) => f.kind === "referendum")!;
+    // Table order, whatever order the answers came in.
+    expect(rf.kind === "referendum" ? rf.terms : null).toMatchObject({ minions: "V2,V3", alloc: "Bob=2,Carol=2" });
+    expect(rf.kind === "referendum" ? rf.termsLabel : "").toBe("Lock V2, V3; Bob burns 2 pool; Carol burns 2 pool");
+  });
+
+  it("reaches exactly the sets of terms that the card allows", () => {
+    const state = game();
+    seatOf(state, "Bob").permanents.push(entry("loc", "Alamut", { tags: ["location"] }));
+    find(state, "W").attached.push(entry("gun", ".44 Magnum", { tags: ["equipment"] }));
+    const engine = new VtesEngine(state, testRegistry);
+    toTerms(engine);
+    // Written out here, not asked of the engine: 2 points for each Anarch,
+    // any number for a Methuselah, and at most 1 for a card.
+    const legal = new Set<string>();
+    for (const minions of ["V2", "V3", "V2,V3"]) {
+      const points = minions.split(",").length * 2;
+      for (let a = 0; a <= points; a++)
+        for (let b = 0; a + b <= points; b++)
+          for (let c = 0; a + b + c <= points; c++)
+            for (const loc of [0, 1])
+              for (const gun of [0, 1]) {
+                if (a + b + c + loc + gun !== points) continue;
+                const alloc = [["Alice", a], ["Bob", b], ["Carol", c], ["card:loc", loc], ["card:gun", gun]]
+                  .filter(([, n]) => n !== 0)
+                  .map(([to, n]) => `${to}=${n}`);
+                legal.add(`${minions}:${alloc.join(",")}`);
+              }
+    }
+    const rf = state.frames.find((f) => f.kind === "referendum")!;
+    if (rf.kind !== "referendum") throw new Error("no referendum");
+    const reached = new Set<string>();
+    const walk = (terms: Record<string, string>): void => {
+      const options = testRegistry["Revolutionary Council"]!.referendumTerms!({ ...rf, terms }, state);
+      // Every question has an answer, so the caller is never stuck.
+      expect(options.length).toBeGreaterThan(0);
+      for (const o of options) {
+        if (o.kind !== "chooseTerms" || !o.step) throw new Error(`not a step: ${o.id}`);
+        if (o.step.done) reached.add(`${o.step.terms["minions"]}:${o.step.terms["alloc"]}`);
+        else walk(o.step.terms);
+      }
+    };
+    walk({});
+    expect(legal.size).toBeGreaterThan(40);
+    expect([...reached].sort()).toEqual([...legal].sort());
+  });
+
+  it("a game saved under the old single list of terms fails loudly, naming the command", () => {
+    // Before December 23, 2026, one command named the whole choice. A replay
+    // meets it here, and stops with what it was and what's offered now.
+    const state = game();
+    const engine = new VtesEngine(state, testRegistry);
+    toTerms(engine);
+    const old = "terms:V2,V3:Bob=2,Carol=2";
+    expect(loggedOption(engine, old)).toBe(old);
+    expect(() => engine.choose(loggedOption(engine, old))).toThrow(
+      `illegal option "${old}" for Alice in referendum.terms; legal: terms:x:1, terms:x:2`,
+    );
+  });
+
+  it("asks questions that stay short at a full table", () => {
+    // Five choosable Anarchs and four locations at a table of three. As one
+    // list, that was thousands of options, and 42,911 at a table of five.
+    const state = game();
+    for (const id of ["V4", "V5", "V6"]) {
+      seatOf(state, "Alice").minions.push(makeMinion(id, "Alice", { name: id, sect: "anarch" }));
+    }
+    for (const id of ["l1", "l2", "l3", "l4"]) {
+      seatOf(state, "Bob").permanents.push(entry(id, "Alamut", { tags: ["location"] }));
+    }
+    const engine = new VtesEngine(state, testRegistry);
+    toTerms(engine);
+    expect(optionIds(engine)).toHaveLength(5);
+    engine.choose("terms:x:5");
+    for (let left = 5; left > 0; left--) {
+      expect(optionIds(engine)).toHaveLength(left);
+      engine.choose(optionIds(engine)[0]!);
+    }
+    // The longest question: 10 points for each of three seats, and 4 cards.
+    expect(optionIds(engine)).toHaveLength(34);
+    engine.choose("terms:to:Carol:9");
+    expect(optionIds(engine)).toHaveLength(7);
   });
 
   it("caps a card at ONE point — a second would be wasted, so it is not a choice", () => {
@@ -531,9 +627,13 @@ describe("Revolutionary Council (101631)", () => {
     seatOf(state, "Bob").permanents.push(entry("loc", "Alamut", { tags: ["location"] }));
     const engine = new VtesEngine(state, testRegistry);
     toTerms(engine);
-    const terms = optionIds(engine).filter((o) => o.startsWith("terms:"));
-    expect(terms.some((o) => /card:loc=[2-9]/.test(o))).toBe(false);
-    expect(terms.some((o) => o.includes("card:loc=1"))).toBe(true);
+    for (const id of ["terms:x:1", "terms:lock:V2"]) engine.choose(id);
+    const toCard = (): string[] => optionIds(engine).filter((o) => o.includes("card:loc"));
+    expect(toCard()).toEqual(["terms:to:card:loc:1"]);
+    engine.choose("terms:to:card:loc:1");
+    // The other point has to go somewhere else.
+    expect(toCard()).toEqual([]);
+    expect(optionIds(engine)).toEqual(["terms:to:Alice:1", "terms:to:Bob:1", "terms:to:Carol:1"]);
   });
 
   it("locks the chosen Anarchs, burns pool per point and burns the card", () => {
@@ -542,11 +642,13 @@ describe("Revolutionary Council (101631)", () => {
     const engine = new VtesEngine(state, testRegistry);
     const pool = seatOf(engine.state, "Carol").pool;
     toTerms(engine);
-    const pick = optionIds(engine).find(
-      (o) => o.startsWith("terms:V2,V3:") && o.includes("Carol=3") && o.includes("card:loc=1"),
-    );
-    expect(pick).toBeDefined();
-    runTrace(engine, [["Alice", pick!]]);
+    runTrace(engine, [
+      ["Alice", "terms:x:2"],
+      ["Alice", "terms:lock:V2"],
+      ["Alice", "terms:lock:V3"],
+      ["Alice", "terms:to:Carol:3"],
+      ["Alice", "terms:to:card:loc:1"],
+    ]);
     // Vote it through: Alice's baron carries the referendum in a 3-seat
     // game only if nobody votes against, so everyone simply passes.
     for (let i = 0; i < 40; i++) {
@@ -576,10 +678,10 @@ describe("Revolutionary Council (101631)", () => {
     );
     const engine = new VtesEngine(state, testRegistry);
     toTerms(engine);
-    const terms = optionIds(engine).filter((o) => o.startsWith("terms:"));
-    // V4 is the only legal choice, so every option names exactly it.
-    expect(terms.length).toBeGreaterThan(0);
-    expect(terms.every((o) => o.startsWith("terms:V4:"))).toBe(true);
+    // V4 is the only legal choice.
+    expect(optionIds(engine)).toEqual(["terms:x:1"]);
+    engine.choose("terms:x:1");
+    expect(optionIds(engine)).toEqual(["terms:lock:V4"]);
   });
 });
 

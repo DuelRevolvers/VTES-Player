@@ -59,6 +59,8 @@ describe("the opening (§0.2)", () => {
     200381, // Dr. Morrow, E5
     201449, // Violet Tremain, E5
     201244, // Sascha Vykos, E5
+    200296, // Count Vladimir Rustovitch, E8
+    200391, // Duality, E8
   ];
 
   it("opens Tzimisce 2–5, one clan", () => {

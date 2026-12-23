@@ -272,6 +272,14 @@ function fourSeatGame(seed: number): GameState {
     "Local 1111",
     "Root of Vitality",
     "Jack of Both Sides",
+    // Wave E7: an unlock with a promised "doesn't lock for the block", a card
+    // the blocker puts on the actor, and damage after an unsuccessful action.
+    "Read the Winds",
+    "Cardinal Sin: Failure of Mission",
+    "Neighborhood Watch Commander",
+    // Wave E8: hands open to one seat, and a look at a library.
+    "Pulse of the Canaille",
+    "Scrying of Secrets",
     // Wave D3 (docs/data-cards-plan.md §7.2): the union-filter master and
     // the chosen-Discipline trifle.
     "Abombwe",
@@ -2019,6 +2027,10 @@ function fourSeatGame(seed: number): GameState {
             ["w77", "Dr. Morrow, The Skindoctor (G5)", { for: "basic" as const, aus: "superior" as const, vic: "superior" as const }],
             ["w78", "Violet Tremain (G2)", { dom: "basic" as const, pre: "basic" as const, tha: "basic" as const, vic: "basic" as const }],
             ["w79", "Sascha Vykos, The Angel of Caine (G2)", { ani: "basic" as const, dom: "basic" as const, aus: "superior" as const, tha: "superior" as const, vic: "superior" as const }],
+            // Bundle E, wave E8: an extra draw after a combat card, and after
+            // a Vicissitude card.
+            ["w80", "Count Vladimir Rustovitch (G4)", { dom: "basic" as const, pot: "basic" as const, pro: "basic" as const, ani: "superior" as const, aus: "superior" as const, vic: "superior" as const }],
+            ["w81", "Duality (G4)", { ani: "basic" as const, aus: "superior" as const, vic: "superior" as const }],
           ] as const
         ).map(([suffix, crypt, disciplines]) => {
           const brujahAntitribu = WAVE_134_CRYPT.has(crypt);
@@ -2099,7 +2111,7 @@ function fourSeatGame(seed: number): GameState {
               : {}),
             // Bundle E: printed clan, title, and capacity. Ludmijla has her
             // printed name, which Rurik reads.
-            ...((["w64", "w65", "w66", "w67", "w68", "w69", "w70", "w71", "w72", "w73", "w74", "w75", "w76", "w77", "w78", "w79"] as string[]).includes(suffix)
+            ...((["w64", "w65", "w66", "w67", "w68", "w69", "w70", "w71", "w72", "w73", "w74", "w75", "w76", "w77", "w78", "w79", "w80", "w81"] as string[]).includes(suffix)
               ? { clan: "Tzimisce" as const }
               : {}),
             ...(crypt === "Ludmijla Rakoczy (G5)"
@@ -2115,6 +2127,7 @@ function fourSeatGame(seed: number): GameState {
             ...(crypt === "Lady Vadislava (G5)" ? { title: "priscus" as const, capacity: 9 } : {}),
             ...(crypt === "Violet Tremain (G2)" ? { title: "bishop" as const, capacity: 6 } : {}),
             ...(crypt === "Sascha Vykos, The Angel of Caine (G2)" ? { title: "priscus" as const, capacity: 8 } : {}),
+            ...(crypt === "Count Vladimir Rustovitch (G4)" ? { capacity: 9 } : {}),
             ...(crypt === "Tryphosa (G4)"
               ? { clan: "Malkavian" as const, sect: "camarilla" as const, title: "prince" as const, titleCity: "Rome" }
               : {}),
