@@ -328,6 +328,25 @@ describe("stand-in card IDs on the wire", () => {
   });
 });
 
+describe("traits on face-down cards (stand-in-ids-design §10)", () => {
+  it("sends a face-down vampire's city and path to its owner, and to nobody else", () => {
+    const state = buildGame({ decks, seed: config.seed, maxTurns: null });
+    const [alice, bob] = state.seats;
+    expect(alice!.uncontrolled.length).toBeGreaterThan(0);
+    Object.assign(alice!.uncontrolled[0]!.card, { titleCity: "Alice's City", path: "Alice's Path" });
+    // A crypt is face down to its owner too (p. 14).
+    Object.assign(bob!.crypt[0]!, { titleCity: "Bob's City", path: "Bob's Path" });
+    const sentTo = (seat: string): string[] => {
+      const sent = JSON.stringify(new AliasBook().state(redactFor(state, seat), seat));
+      return ["Alice's City", "Alice's Path", "Bob's City", "Bob's Path"].filter((s) => sent.includes(s));
+    };
+    expect(sentTo(SEATS[0]!)).toEqual(["Alice's City", "Alice's Path"]);
+    expect(sentTo(SEATS[1]!)).toEqual([]);
+    // A seat nobody has is what a spectator is sent.
+    expect(sentTo("nobody")).toEqual([]);
+  });
+});
+
 describe("hand-card defs on the wire (hand-play-design §9.3)", () => {
   const def = (name: string): HandCardDef => ({
     name,
