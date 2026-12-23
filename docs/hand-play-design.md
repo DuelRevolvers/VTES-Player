@@ -6876,3 +6876,98 @@ person is offered the same cards as before.
   combat with a different vampire, after this one is over.
 - **Tests.** `keepers-combat.test.ts`, in "a bot never undoes the combat end
   its own strike made".
+
+#### 14.17.20 Built: blood hunt votes for Ilyana, Styles, and Karsh (0.13.77)
+
+**Status:** built. The owner chose this approach (option A, 2026-12-22) over
+refusing the vampires or leaving their votes to be cast by hand, and answered
+yes to both questions at the end of this section.
+
+**The cards.** KRCG's data has no rulings for Ilyana or Styles. Karsh's one
+ruling is about his merged title, which hand play doesn't deal.
+
+| Vampire | Sentence | Who has the votes |
+| --- | --- | --- |
+| Ilyana Ravidovich (G3) | You get 2 additional votes in any referendum to call a blood hunt on Ilyana. | Ilyana's controller, who chooses the direction |
+| Styles Margs (G5) | Blood hunt referendums called on Styles get +2 votes in favor of the referendum. | Nobody: the referendum itself gets them |
+| Karsh (G3 ADV) | He gets +3 votes in blood hunt referendums. | Karsh, in a blood hunt on any vampire |
+
+**What was wrong.** The votes depended on a player using the hand window's
+"+1 vote" tool, which has these faults:
+
+- It adds votes to the vampire, not to the Methuselah, and only while the
+  vampire is ready.
+- It doesn't stop at 2.
+- A bot can't apply an effect by hand, so a bot never adds the votes.
+- Styles's votes are against his controller's interest, and it's that same
+  controller who has to add them.
+- The engine can report the result as settled without counting them.
+
+**The change.** The hand-play reader takes each exact sentence out of the
+ability into `HandVampireDef.bloodHuntVotes`, and `handVampireHandler` puts
+the matching static on the vampire's crypt entry, as §14.17.14 does.
+
+- **Styles:** a new static, `ownBloodHuntVotesFor: 2`. `unownedVotesIn` adds
+  it to the votes for when the hunted vampire carries it. This is Urban
+  Jungle's path in the other direction, so the tally, the settled test, and
+  the referendum window all read it. The referendum starts at 2 for and 0
+  against, so it passes if nobody votes.
+- **Ilyana:** a new static, `ownBloodHuntControllerVotes: 2`.
+  `pollingOptionsFor` offers her controller one block of 2 votes, for or
+  against, with the source `hunted:<cardInstanceId>`. It's cast once and
+  isn't part of Ilyana's own vote group. This is Vox Senis's path, for one
+  seat. `votesNotCast` counts it until it's cast, and bots can choose it like
+  any other vote.
+  `huntedControllerVotes` in `derived.ts` is the one place that says who has
+  them.
+- **Karsh:** the built `voteBonus` static (Jason Newberry's), with no
+  direction. The votes are part of his own group, so he must be ready.
+- **The referendum window** labels Ilyana's block "Ilyana Ravidovich (G3)'s
+  ability", apart from any votes of her own. The same function showed Vox
+  Senis's votes under the engine's key (`table:<card>:<seat>`), and now shows
+  the card's name.
+- **The phase tip** told a player whose only votes were Ilyana's or Karsh's
+  that they had none on the table. It now counts them.
+
+Ilyana's other sentence, "Once each action, Ilyana may burn 1 blood to get +1
+intercept", stays with the hand window. Styles has no other sentence, so he
+no longer opens one. Karsh's other two sentences stay with his hand window.
+
+**Limits.** Ilyana's and Styles's statics apply only when the referendum is a
+blood hunt and the hunted vampire is the one that carries the static. Karsh's
+applies in every blood hunt. A referendum called by a political action isn't
+affected by any of them. The statics are optional fields, so a game dealt before the change
+keeps the definition it was dealt with.
+
+**Other vampires with blood hunt votes.** The whole catalogue was searched:
+
+- **Lithrac (G2)** prints Ilyana's sentence in other words, but he's refused
+  for his other sentence ("enter combat with another minion"). He stays
+  refused.
+- **Jason "Son" Newberry (G6)** and **Troius (G4)** are built already.
+
+**Tests.** `hand-play-blood-hunt-votes.test.ts` has the following cases:
+
+- Each sentence is read into its static, and near-miss wordings aren't.
+- Styles: 2 votes for with nobody voting passes; 2 against ties and fails;
+  the settled test counts the 2.
+- Ilyana: her controller is offered 2 for or 2 against, once; no other seat
+  is offered them; they're offered while she's in torpor.
+- Controls: a blood hunt on a different vampire, and a political action's
+  referendum, get nothing from either static.
+- A bot that controls Ilyana casts the 2 votes against the blood hunt.
+- Karsh: 3 either way in any blood hunt, added to a title's votes; none in
+  torpor or in a political action's referendum.
+- The referendum window's labels and the phase tip.
+- All three vampires stay dealable. `handprecons.test.ts` covers Anarch
+  Barons.
+
+**Owner questions, both answered yes (2026-12-22)**
+
+1. **Ilyana's 2 votes belong to you, not to her.** You can cast them even if
+   she isn't ready or is barred from voting, and they needn't go the same way
+   as her own votes. The text says "You get", and Vox Senis's vote already
+   works this way (`malkavian-design.md` §12.3). Recommended: yes.
+2. **Karsh.** Should the same build count his "+3 votes in blood hunt
+   referendums"? The votes are his own, so he must be ready to cast them.
+   Recommended: yes, because the static exists.

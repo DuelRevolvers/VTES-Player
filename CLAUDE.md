@@ -106,7 +106,7 @@ asserted by `tests/cards/no-partial-cards.test.ts`.
 - **Any new `vtes-` localStorage key** must use that prefix; the backup
   takes keys by prefix (`tests/ui/backup.test.ts`).
 
-**Green baseline: 491 test files, 6996 tests** (0.13.75), with
+**Green baseline: 492 test files, 7032 tests** (0.13.77), with
 `npm run typecheck`, `vite build` and `npm run simulate` all clean. If a
 fresh session sees fewer, something regressed.
 
@@ -148,7 +148,8 @@ fresh session sees fewer, something regressed.
    (0.13.57 to 0.13.61, §14.17.12 to §14.17.16), and Telepathic Tracking
    and Hunting the Quarry after an early end (0.13.74, §14.17.18; bots
    don't use them to undo their own strike's combat end, 0.13.75,
-   §14.17.19).
+   §14.17.19) and the blood hunt votes of Ilyana, Styles and Karsh
+   (0.13.77, §14.17.20).
 2. **Card waves — SEPARATE SESSION.** Bundle C wave 138 (Sabbat War, the
    last Bundle C deck; wave 137 built 0.13.14, `brujah-antitribu-design.md`
    §9), then Bundles F, D and E (`docs/precon-bundles-plan.md`). Not built
@@ -361,8 +362,8 @@ surgery.** Shell is fine for JSON and read-only queries.
   `act:<Name>:<cardInstanceId>:<what>:<actingMinion>` for other grants
 - `endcombat:<Name>:<cardInstanceId>`, `maneuver:credit`, `terms:<…>`,
   `vote:<source>:for|against` (source = minion id, `blood:<minion>:<offer>`,
-  `edge`, `grant:<cardId>` / `grantFor:` / `grantAgainst:`, `caller`, or
-  `card:<id>`), `cancelvotes:<locker>:<target>`,
+  `edge`, `grant:<cardId>` / `grantFor:` / `grantAgainst:`, `caller`,
+  `hunted:<minion>`, or `card:<id>`), `cancelvotes:<locker>:<target>`,
   `diablerize:offer:<blocker>:<victim>`,
   `choice:<Name>:<cardInstanceId>:<key>:<answer>` (declining is `pass`)
 

@@ -1952,6 +1952,25 @@ export function handVampireDef(card: CatalogCard): HandVampireVerdict {
     ability = ability.replace(s, " ").replace(/\s+/g, " ").trim();
   }
 
+  // §14.17.20 (owner, 2026-12-22): the votes a vampire's text gives in a
+  // blood hunt referendum become statics on its crypt entry, so the engine
+  // counts them for every seat, bots included. Three exact sentences:
+  // Styles Margs's, Ilyana Ravidovich's and Karsh's (G3 ADV).
+  const huntVotes: Array<[RegExp, keyof NonNullable<HandVampireDef["bloodHuntVotes"]>]> = [
+    [new RegExp(`^Blood hunt referendums called on ${first} get \\+(\\d) votes in favor of the referendum\\.$`), "inFavor"],
+    [new RegExp(`^You get (\\d) additional votes in any referendum to call a blood hunt on ${first}\\.$`), "controller"],
+    [new RegExp(`^${who} gets \\+(\\d) votes in blood hunt referendums\\.$`), "own"],
+  ];
+  let bloodHuntVotes: HandVampireDef["bloodHuntVotes"];
+  for (const s of ability.split(/(?<=\.)\s+/)) {
+    for (const [re, key] of huntVotes) {
+      const v = re.exec(s);
+      if (!v) continue;
+      bloodHuntVotes = { ...bloodHuntVotes, [key]: Number(v[1]) };
+      ability = ability.replace(s, " ").replace(/\s+/g, " ").trim();
+    }
+  }
+
   // §12.10.4 (question 14): "Reginald gets +1 strength in combat with a
   // Tremere or Tremere antitribu. He cannot block vampires of those clans or
   // take actions to enter combat with them." Both sentences, in this exact
@@ -2195,6 +2214,7 @@ export function handVampireDef(card: CatalogCard): HandVampireVerdict {
       ...(flight ? { flight: true as const } : {}),
       ...(immuneToDamageFrom ? { immuneToDamageFrom } : {}),
       ...(ownPenalties.length > 0 ? { ownPenalties } : {}),
+      ...(bloodHuntVotes ? { bloodHuntVotes } : {}),
       ...(circle !== undefined ? { circle } : {}),
       ...(slaveOf !== undefined ? { slaveOf } : {}),
       ...loosened,

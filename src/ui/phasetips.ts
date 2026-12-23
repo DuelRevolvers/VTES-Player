@@ -17,6 +17,7 @@
 import {
   blockEligibleSeats,
   findMinion,
+  huntedControllerVotes,
   vampireMayVote,
   vampireVotes,
   type ActionFrame,
@@ -178,10 +179,19 @@ function actionLine(state: GameState, af: ActionFrame, me: SeatId): string {
 function referendumTip(state: GameState, rf: ReferendumFrame, me: SeatId): string {
   const who = rf.caller === me ? "You called" : `${rf.caller} called`;
   const seat = state.seats.find((s) => s.id === me);
-  const titled = (seat?.minions ?? []).some(
-    (m) => m.kind === "vampire" && vampireMayVote(rf, m) && vampireVotes(state, rf, m).votes > 0,
-  );
-  const sources = [titled ? "your titled vampires" : null, state.edge === me ? "the Edge" : null]
+  const titled = (seat?.minions ?? []).some((m) => {
+    if (m.kind !== "vampire" || !vampireMayVote(rf, m)) return false;
+    // Votes that go one way, or count only in a blood hunt (Karsh), too.
+    const v = vampireVotes(state, rf, m);
+    return v.votes + Math.max(v.for, v.against) > 0;
+  });
+  // Ilyana Ravidovich's votes, her controller's own (§14.17.20).
+  const hunted = huntedControllerVotes(state, rf, me);
+  const sources = [
+    titled ? "your titled vampires" : null,
+    hunted ? `${hunted.vampire.name}'s ability` : null,
+    state.edge === me ? "the Edge" : null,
+  ]
     .filter((s): s is string => s !== null)
     .join(" and ");
   return sources

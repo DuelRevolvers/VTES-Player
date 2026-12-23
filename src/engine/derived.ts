@@ -2845,18 +2845,49 @@ export function voteGroup(
  *  Guard Support). ONE helper for the tally and `referendumDecided`:
  *  until wave 121 only the tally counted Urban Jungle's votes, so a blood
  *  hunt could be called settled while those votes still decided it.
- *  docs/keepers-of-tradition-design.md §4.2 */
+ *  docs/keepers-of-tradition-design.md §4.2
+ *
+ *  "Blood hunt referendums called on Styles get +2 votes in favor" (Styles
+ *  Margs) is read off the hunted vampire here too, so the referendum starts
+ *  at 2 for. docs/hand-play-design.md §14.17.20 */
 export function unownedVotesIn(
   state: GameState,
   rf: ReferendumFrame,
 ): { for: number; against: number } {
+  const forBloodHunt =
+    huntedVampire(state, rf)?.attached.reduce((n, p) => n + (p.statics.ownBloodHuntVotesFor ?? 0), 0) ?? 0;
   let againstBloodHunt = 0;
   if (rf.variant === "bloodHunt") {
     for (const s of state.seats) {
       for (const p of s.permanents) againstBloodHunt += p.statics.bloodHuntVotesAgainst ?? 0;
     }
   }
-  return { for: rf.unownedVotesFor ?? 0, against: againstBloodHunt };
+  return { for: (rf.unownedVotesFor ?? 0) + forBloodHunt, against: againstBloodHunt };
+}
+
+/** The vampire a blood hunt referendum would burn; null in any other
+ *  referendum, or once that vampire has left play. */
+function huntedVampire(state: GameState, rf: ReferendumFrame): MinionState | null {
+  if (rf.variant !== "bloodHunt" || !rf.bloodHuntTarget) return null;
+  return findMinion(state, rf.bloodHuntTarget) ?? null;
+}
+
+/** "You get 2 additional votes in any referendum to call a blood hunt on
+ *  Ilyana" (Ilyana Ravidovich): the votes `seat` has as the hunted vampire's
+ *  controller and hasn't cast, or null. They're the Methuselah's own (owner,
+ *  2026-12-22), so no bar on the vampire is asked: she may be in torpor or
+ *  barred from voting. The one spelling, read by `pollingOptionsFor` and the
+ *  phase tip. docs/hand-play-design.md §14.17.20 */
+export function huntedControllerVotes(
+  state: GameState,
+  rf: ReferendumFrame,
+  seat: SeatId,
+): { source: string; count: number; vampire: MinionState } | null {
+  const vampire = huntedVampire(state, rf);
+  if (!vampire || vampire.controller !== seat) return null;
+  const count = vampire.attached.reduce((n, p) => n + (p.statics.ownBloodHuntControllerVotes ?? 0), 0);
+  const source = `hunted:${vampire.id}`;
+  return count > 0 && !rf.usedSources.includes(source) ? { source, count, vampire } : null;
 }
 
 /** The votes cast so far, with the votes no Methuselah owns: THE tally
@@ -3054,6 +3085,10 @@ export function pollingOptionsFor(
       if (n > 0 && !rf.usedSources.includes(source)) both(source, n, p.card.name);
     }
   }
+  // Ilyana Ravidovich's votes go to her controller, not to her: no `voter`,
+  // so they aren't in her group and may go the other way.
+  const hunted = huntedControllerVotes(state, rf, seat);
+  if (hunted) both(hunted.source, hunted.count, `${hunted.vampire.name}'s ability`);
   // "Any Camarilla vampire older than that anarch can lock to cancel that
   // anarch's votes and ballots" (Emissary) — open to every seat, paid by
   // locking, so only a ready unlocked vampire can take it.

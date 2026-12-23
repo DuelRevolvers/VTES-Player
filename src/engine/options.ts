@@ -403,7 +403,8 @@ export type LegalOption =
       id: string;
       kind: "castVote";
       label: string;
-      /** Minion id, "edge", "caller", or "card:<cardInstanceId>". */
+      /** Minion id, "edge", "caller", "card:<cardInstanceId>", or
+       *  "hunted:<minion>" (the hunted vampire's controller's own votes). */
       source: string;
       count: number;
       inFavor: boolean;

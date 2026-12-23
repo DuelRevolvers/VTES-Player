@@ -1040,6 +1040,17 @@ export interface PermanentStatics {
    *  referendum" (Urban Jungle) — counted in the tally, not cast by
    *  anyone. docs/table-rule-events-design.md §3 */
   bloodHuntVotesAgainst?: number;
+  /** "Blood hunt referendums called on Styles get +N votes in favor of the
+   *  referendum" (Styles Margs) — the votes above in the other direction,
+   *  and only while THIS vampire is the one hunted. Counted in the tally
+   *  (`unownedVotesIn`), cast by nobody. docs/hand-play-design.md §14.17.20 */
+  ownBloodHuntVotesFor?: number;
+  /** "You get N additional votes in any referendum to call a blood hunt on
+   *  Ilyana" (Ilyana Ravidovich) — votes of the hunted vampire's CONTROLLER,
+   *  not of the vampire, so no bar on the vampire bars them. One source,
+   *  `hunted:<vampire>`, derived in `pollingOptionsFor`.
+   *  docs/hand-play-design.md §14.17.20 */
+  ownBloodHuntControllerVotes?: number;
   /** "This card comes into play with N counters" (Fueled by Heart's
    *  Blood) — applied as the permanent enters, so the clock is already
    *  running when the first "as played" window opens.
@@ -5591,6 +5602,16 @@ export interface HandVampireDef {
    *  itself. Exact sentences only (`readOwnPenalty`); a self-penalty no
    *  built static checks refuses the vampire. */
   ownPenalties?: ConditionalStatic[];
+  /** The votes a vampire's text gives in a blood hunt referendum
+   *  (docs/hand-play-design.md §14.17.20), each put on its crypt entry as a
+   *  static, so the engine counts them by itself:
+   *  - `inFavor`: "Blood hunt referendums called on Styles get +2 votes in
+   *    favor of the referendum" (`ownBloodHuntVotesFor`).
+   *  - `controller`: "You get 2 additional votes in any referendum to call a
+   *    blood hunt on Ilyana" (`ownBloodHuntControllerVotes`).
+   *  - `own`: "He gets +3 votes in blood hunt referendums" (Karsh), its own
+   *    votes in any blood hunt (`voteBonus`). */
+  bloodHuntVotes?: { inFavor?: number; controller?: number; own?: number };
   /** "Budapest circle." (p. 41): the Blood Brother's circle. A vampire
    *  without one is its own circle. Read by no card yet. */
   circle?: string;

@@ -289,7 +289,8 @@ export function voteBreakdown(
 }
 
 /** A vote source in words. `source` is the engine's key: a minion id,
- *  "edge", "caller", `grant:<card>`, `card:<card>` or `blood:<minion>`. */
+ *  "edge", "caller", `grant:<card>`, `card:<card>`, `blood:<minion>`,
+ *  `hunted:<minion>` or `table:<card>:<seat>`. */
 function sourceLabel(state: GameState, rf: ReferendumFrame, source: string): string {
   if (source === "edge") return "the Edge";
   if (source === "caller") return "calling card";
@@ -299,6 +300,19 @@ function sourceLabel(state: GameState, rf: ReferendumFrame, source: string): str
   if (source.startsWith("blood:")) {
     const id = source.slice("blood:".length);
     return `${findMinion(state, id)?.name ?? nameOfGone(state, id)}, with blood`;
+  }
+  // Ilyana Ravidovich's votes are her controller's, a block apart from any
+  // votes of her own, so the two never share a label.
+  // docs/hand-play-design.md §14.17.20
+  if (source.startsWith("hunted:")) {
+    const id = source.slice("hunted:".length);
+    return `${findMinion(state, id)?.name ?? nameOfGone(state, id)}'s ability`;
+  }
+  // Vox Senis: each Methuselah's vote from a card face up on the table, or
+  // in an ash heap by now.
+  if (source.startsWith("table:")) {
+    const cards = state.seats.flatMap((s) => [...s.permanents.map((p) => p.card), ...(s.ashHeap ?? [])]);
+    return cards.find((c) => source.startsWith(`table:${c.id}:`))?.name ?? "a card";
   }
   return findMinion(state, source)?.name ?? nameOfGone(state, source);
 }

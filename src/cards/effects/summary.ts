@@ -370,6 +370,7 @@ const STATIC_TAGS: Partial<Record<keyof PermanentStatics, PlayEffectTag>> = {
   intercept: "intercept",
   votes: "votes",
   voteBonus: "votes",
+  ownBloodHuntControllerVotes: "votes",
   votesAfterEdgeBurned: "votes",
   strength: "combat",
   pressPerCombat: "combat",

@@ -2433,6 +2433,13 @@ function handVampireHandler(def: HandVampireDef): CardHandler {
         // §14.17.4: Carolina Vález's immunity, asked by `immuneToDamage`
         // wherever the engine makes damage.
         ...(def.immuneToDamageFrom ? { immuneToDamageFrom: [...def.immuneToDamageFrom] } : {}),
+        // §14.17.20: the votes its text gives in a blood hunt referendum.
+        // Karsh's are his own (Jason Newberry's static, with no direction).
+        ...(def.bloodHuntVotes?.inFavor ? { ownBloodHuntVotesFor: def.bloodHuntVotes.inFavor } : {}),
+        ...(def.bloodHuntVotes?.controller ? { ownBloodHuntControllerVotes: def.bloodHuntVotes.controller } : {}),
+        ...(def.bloodHuntVotes?.own
+          ? { voteBonus: { amount: def.bloodHuntVotes.own, variant: "bloodHunt" as const } }
+          : {}),
       },
       tags: [
         ...(def.blackHand ? [BLACK_HAND_TAG] : []),
