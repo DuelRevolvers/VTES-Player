@@ -15230,6 +15230,180 @@ export const cardSpecs: CardSpec[] = [
     usable: [],
     modes: [{ level: "basic", discipline: null, effects: [] }],
   },
+  // --- Bundle E, wave E3: Tzimisce combat cards (docs/tzimisce-design.md) ---
+  {
+    // "Only usable before range is determined. [vic] +1 strength this combat.
+    //  [VIC] As above, and this vampire can prevent 1 damage each round."
+    krcgId: 100934,
+    name: "Horrid Form",
+    cardType: "combat",
+    bloodCost: 1,
+    usable: [],
+    modes: [
+      { level: "basic", discipline: "vic", effects: [{ kind: "addStrength", amount: 1 }] },
+      {
+        level: "superior",
+        discipline: "vic",
+        effects: [
+          { kind: "addStrength", amount: 1 },
+          { kind: "preventEachRound", amount: 1 },
+        ],
+      },
+    ],
+  },
+  {
+    // "[vic] Strike: 2R damage, with 1 optional press. [VIC] As above, but
+    //  for 3R damage." The press is this round's only [TOM 19960521].
+    krcgId: 101861,
+    name: "Starvation of Marena",
+    cardType: "combat",
+    bloodCost: 1,
+    usable: [],
+    modes: [
+      {
+        level: "basic",
+        discipline: "vic",
+        effects: [
+          { kind: "strikeDamage", amount: 2, ranged: true, aggravated: false, riders: { press: 1 } },
+        ],
+      },
+      {
+        level: "superior",
+        discipline: "vic",
+        effects: [
+          { kind: "strikeDamage", amount: 3, ranged: true, aggravated: false, riders: { press: 1 } },
+        ],
+      },
+    ],
+  },
+  {
+    // "[vic] [ACTION MODIFIER] +1 stealth. [VIC] [COMBAT] Strike: dodge."
+    krcgId: 101402,
+    name: "Plasmic Form",
+    cardType: "modifierOrCombat",
+    bloodCost: 1,
+    usable: [],
+    modes: [
+      { level: "basic", discipline: "vic", effects: [{ kind: "modifyStealth", amount: 1 }] },
+      { level: "superior", discipline: "vic", effects: [{ kind: "strikeDodge" }] },
+    ],
+  },
+  {
+    // "[vic] Strike: 1R aggravated damage. If this strike is used at close
+    //  range, this striking vampire also takes 1 environmental aggravated
+    //  damage. [VIC] Strike: 2R aggravated damage. …also takes 2
+    //  environmental aggravated damage."
+    krcgId: 100250,
+    name: "Breath of the Dragon",
+    cardType: "combat",
+    bloodCost: 1,
+    usable: [],
+    modes: [
+      {
+        level: "basic",
+        discipline: "vic",
+        effects: [
+          {
+            kind: "strikeDamage",
+            amount: 1,
+            ranged: true,
+            aggravated: true,
+            riders: { selfDamage: { amount: 1, aggravated: true, closeRangeOnly: true } },
+          },
+        ],
+      },
+      {
+        level: "superior",
+        discipline: "vic",
+        effects: [
+          {
+            kind: "strikeDamage",
+            amount: 2,
+            ranged: true,
+            aggravated: true,
+            riders: { selfDamage: { amount: 2, aggravated: true, closeRangeOnly: true } },
+          },
+        ],
+      },
+    ],
+  },
+  {
+    // "[vic] Strike: combat ends, and unlock the opposing minion (at any
+    //  range) before combat ends. [VIC] Strike: combat ends."
+    krcgId: 101196,
+    name: "Meld with the Land",
+    cardType: "combat",
+    bloodCost: 0,
+    usable: [],
+    modes: [
+      {
+        level: "basic",
+        discipline: "vic",
+        effects: [{ kind: "strikeCombatEnds", unlockSelf: false, unlockOpponent: true }],
+      },
+      {
+        level: "superior",
+        discipline: "vic",
+        effects: [{ kind: "strikeCombatEnds", unlockSelf: false }],
+      },
+    ],
+  },
+  {
+    // "Only usable before range is determined. A vampire can play only one
+    //  Inner Essence each combat. [vic] Once this combat, this vampire can
+    //  reduce the cost of a combat card they play by 1 blood. [VIC] As above,
+    //  and this vampire gains 1 blood."
+    krcgId: 100986,
+    name: "Inner Essence",
+    cardType: "combat",
+    bloodCost: 0,
+    combatLimit: "combat",
+    usable: [],
+    modes: [
+      { level: "basic", discipline: "vic", effects: [{ kind: "combatCostCredit", amount: 1 }] },
+      {
+        level: "superior",
+        discipline: "vic",
+        effects: [{ kind: "combatCostCredit", amount: 1, gainBlood: 1 }],
+      },
+    ],
+  },
+  // --- Bundle E, wave E4: aggravated hands for a round (§8.5) ---
+  {
+    // "[vic] Damage from this vampire's hand strikes is aggravated this
+    //  round. [VIC] As above, and this vampire gets +1 strength this combat."
+    //  The aggravation comes first: it's what gives the mode its two windows.
+    krcgId: 100228,
+    name: "Body Arsenal",
+    cardType: "combat",
+    bloodCost: 2,
+    usable: [],
+    modes: [
+      { level: "basic", discipline: "vic", effects: [{ kind: "handStrikesAggravated" }] },
+      {
+        level: "superior",
+        discipline: "vic",
+        effects: [{ kind: "handStrikesAggravated" }, { kind: "addStrength", amount: 1 }],
+      },
+    ],
+  },
+  {
+    // "[vic] Maneuver. [VIC] Burn 1 blood to make the damage from this
+    //  vampire's hand strikes aggravated this round."
+    krcgId: 100344,
+    name: "Chiropteran Marauder",
+    cardType: "combat",
+    bloodCost: 0,
+    usable: [],
+    modes: [
+      { level: "basic", discipline: "vic", effects: [{ kind: "maneuver" }] },
+      {
+        level: "superior",
+        discipline: "vic",
+        effects: [{ kind: "handStrikesAggravated", bloodCost: 1 }],
+      },
+    ],
+  },
   {
     // "Master: unique location. Elysium. You may lock any other unique
     //  location you control to end combat involving an acting vampire you
@@ -22964,7 +23138,7 @@ export const cryptSpecs: CardSpec[] = [
   // "Once each round of combat, can burn 1 blood to make the damage from
   // his hand strikes aggravated that round."
   cryptPerm(201745, "Crossbreaker (G6)", {
-    aggravatedForBlood: { blood: 1 },
+    aggravatedForBlood: { blood: 1, per: "round" },
   }),
 
   // Prevention for somebody ELSE — the bystander prevention Martyr's
@@ -23801,6 +23975,21 @@ export const cryptSpecs: CardSpec[] = [
   cryptPerm(201150, "Radu Bistri (G4)", {
     unlockGainIfInPlay: { card: "Purchase Pact", amount: 1 },
   }),
+  // --- Bundle E, wave E4 (docs/tzimisce-design.md §8.5) ---
+  // "Sabbat cardinal: Once each combat, Lambach can burn 1 blood to make the
+  //  damage from his hand strikes aggravated for the current round. +1
+  //  strength."
+  cryptPerm(200810, "Lambach (G2)", {
+    statics: { strength: 1 },
+    aggravatedForBlood: { blood: 1, per: "combat" },
+  }),
+  // "Sabbat priscus: Once each round, Lady Vadislava can burn 1 blood to make
+  //  the damage from her hand strikes aggravated that round."
+  cryptPerm(201516, "Lady Vadislava (G5)", {
+    aggravatedForBlood: { blood: 1, per: "round" },
+  }),
+  // "Sabbat: Laika can burn 1 blood to strike: 2R damage."
+  cryptPerm(200807, "Laika (G4)", { strikeForBlood: { blood: 1, damage: 2 } }),
 ];
 
 /** A crypt card whose whole ability is unconditional statics. */
@@ -26129,6 +26318,7 @@ const rotschreck: CardHandler = {
   ...compileSpec(specByName("Rötschreck")),
   isMasterCard: true,
   isOutOfTurnMaster: true,
+  deckGatedWindows: ["combat.beforeResolution"],
   playEffects: () => [{ tag: "combat" }],
   options(card, ctx) {
     const cf = ctx.combat;

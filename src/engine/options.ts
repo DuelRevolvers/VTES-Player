@@ -105,7 +105,12 @@ export type PlayEffectTag =
   /** One strike that lands as a hand strike and dodges as well
    *  (Stutter-Step superior). Priced as both, in the fight at hand.
    *  docs/brujah-camarilla-design.md §14.3 */
-  | "strikeAndDodge";
+  | "strikeAndDodge"
+  /** This round's hand strikes become aggravated (Claws of the Dead). Its
+   *  amount is the blood the EFFECT burns, which no cost carries
+   *  (Chiropteran Marauder). Refused when no hand strike would land.
+   *  docs/tzimisce-design.md §8.5 */
+  | "aggravatedHands";
 
 /** One family of effect, with its size when it has one. An ABSENT amount
  *  means the effect is not counted in units (a cancel, a wake) — it does
@@ -272,8 +277,9 @@ export type LegalOption =
       source: CardInstanceId;
       params: Record<string, string>;
       /**
-       * This ability is a WEAPON STRIKE that reaches at long range
-       * (p. 30) — set only in the choose-strike window.
+       * This ability is a WEAPON STRIKE, or a vampire's own ranged strike
+       * (Laika), that reaches at long range (p. 30) — set only in the
+       * choose-strike window.
        *
        * A weapon's strike arrives as an ability rather than as a
        * `chooseStrike`, so without this an agent could tell that a bare
@@ -501,6 +507,10 @@ export interface DecisionPoint {
    *  docs/meialua-ideas-design.md §4.6 */
   unplayable?: Record<CardInstanceId, Refusal>;
 }
+
+/** The param of a play that uses an optional cost reducer: the name of the
+ *  card that gave it (Inner Essence). docs/tzimisce-design.md §8.4 */
+export const COST_CREDIT = "costCredit";
 
 export function passOption(label = "Pass"): LegalOption {
   return { id: "pass", kind: "pass", label };

@@ -547,6 +547,9 @@ export const DEFAULT_WEIGHTS: Weights = {
     restartCombat: 0,
     // Priced by the fight at hand in `scorePlay`, never flat.
     strikeAndDodge: 0,
+    // 0, as `damage`, which the same play carries. `scorePlay` refuses it
+    // when no hand strike would land.
+    aggravatedHands: 0,
   },
   selfOustGuard: -1000,
   strikeLethal: 12,
@@ -818,6 +821,15 @@ export class HeuristicAgent implements Agent {
         return w.diablerize;
 
       case "useAbility":
+        // A STRIKE THAT COSTS BLOOD (Laika), and hand strikes made
+        // aggravated for blood (Lambach). docs/tzimisce-design.md §8.5
+        if (o.params["act"] === "strikeForBlood") {
+          return this.scorePaidStrike(Number(o.params["blood"]), Number(o.params["damage"]), view, me);
+        }
+        if (o.params["act"] === "aggravated") {
+          const spend = Number(o.params["blood"]);
+          return this.aggravationPays(view, me, spend) ? w.playCard - spend * 0.5 : w.selfOustGuard;
+        }
         // A WEAPON THAT REACHES, at a range where hands do not. The
         // engine says which abilities are ranged strikes, so this is a
         // positive reason to pick the gun rather than the leftover after
@@ -1722,6 +1734,35 @@ export class HeuristicAgent implements Agent {
     return 0;
   }
 
+  /**
+   * A ranged strike bought with blood (Laika's 2R). At long range it's worth
+   * what a gun is, because hands don't reach. Up close it has to do more
+   * than the hand strike, by more than its blood is worth. Never with the
+   * last blood: a vampire on 0 must hunt (p. 21).
+   * docs/tzimisce-design.md §8.5
+   */
+  private scorePaidStrike(blood: number, damage: number, view: PlayerView, me: SeatId): number {
+    const w = this.w;
+    const { mine, foe } = this.fight(view, me);
+    if (!mine || mine.blood <= blood) return w.selfOustGuard;
+    if (view.combat?.range === "long") return w.strikeRangedAtLong;
+    const lethal = foe !== null && damage >= foe.blood;
+    return w.strikeDamage + (lethal ? w.strikeLethal : 0) + (damage - power(mine)) - blood * 0.5;
+  }
+
+  /**
+   * Is it worth making this minion's hand strikes aggravated now, for this
+   * much blood? Not when a hand strike can't reach (p. 29) or the other
+   * strike stops it, not against an ally, whose life an aggravated point
+   * burns like any other, and not with the last blood (p. 21).
+   * docs/tzimisce-design.md §8.5
+   */
+  private aggravationPays(view: PlayerView, me: SeatId, spend: number): boolean {
+    const { mine, foe } = this.fight(view, me);
+    if (view.combat?.range === "long" || view.combat?.myStrikeStopped) return false;
+    return foe?.kind === "vampire" && mine !== null && (spend === 0 || mine.blood > spend);
+  }
+
   /** Are our minions in poor shape? Used to prefer defensive strikes. */
   private fragile(view: PlayerView, me: SeatId): boolean {
     const mine = seatOf(view, me)?.minions ?? [];
@@ -1894,6 +1935,13 @@ export class HeuristicAgent implements Agent {
     if (aggravated !== undefined) {
       const t = findMinion(view, o.params["target"] ?? "");
       if (!t || t.seat !== me || Number(aggravated) - 1 <= t.m.blood) return w.selfOustGuard;
+    }
+
+    // AGGRAVATED HANDS THAT WON'T LAND (Claws of the Dead, Chiropteran
+    // Marauder) are a wasted card. docs/tzimisce-design.md §8.5
+    const hands = (o.effects ?? []).find((e) => e.tag === "aggravatedHands");
+    if (hands && !this.aggravationPays(view, me, cost.blood + (hands.amount ?? 0))) {
+      return w.selfOustGuard;
     }
 
     // NEVER CANCEL YOUR OWN CARD. Inside another card's as-played window a

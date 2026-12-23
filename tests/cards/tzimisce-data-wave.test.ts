@@ -53,6 +53,9 @@ describe("the opening (§0.2)", () => {
     200671, // Jane Sims, E2
     200386, // Dragos, E2
     201150, // Radu Bistri, E2
+    200810, // Lambach, E4
+    201516, // Lady Vadislava, E4
+    200807, // Laika, E4
   ];
 
   it("opens Tzimisce 2–5, one clan", () => {

@@ -1,5 +1,5 @@
 {
- "fetchedAt": "2026-12-23T15:18:53.180Z",
+ "fetchedAt": "2026-12-23T16:01:55.961Z",
  "pool": [
   "Fifth Edition",
   "Fifth Edition (Anarch)",
@@ -2194,6 +2194,32 @@
    },
    "supported": true
   },
+  "100228": {
+   "card": {
+    "kind": "library",
+    "id": 100228,
+    "name": "Body Arsenal",
+    "types": [
+     "Combat"
+    ],
+    "clans": [],
+    "disciplines": [
+     "vic"
+    ],
+    "poolCost": null,
+    "bloodCost": 2,
+    "cardText": "[vic] Damage from this vampire's hand strikes is aggravated this round.\n[VIC] As above, and this vampire gets +1 strength this combat.",
+    "burnOption": false,
+    "image": "https://static.krcg.org/card/bodyarsenal.jpg",
+    "sets": [
+     "Sabbat",
+     "Sabbat War",
+     "Third Edition",
+     "Print on Demand"
+    ]
+   },
+   "supported": true
+  },
   "100229": {
    "card": {
     "kind": "library",
@@ -2401,6 +2427,33 @@
     "image": "https://static.krcg.org/card/bravo.jpg",
     "sets": [
      "Gehenna"
+    ]
+   },
+   "supported": true
+  },
+  "100250": {
+   "card": {
+    "kind": "library",
+    "id": 100250,
+    "name": "Breath of the Dragon",
+    "types": [
+     "Combat"
+    ],
+    "clans": [],
+    "disciplines": [
+     "vic"
+    ],
+    "poolCost": null,
+    "bloodCost": 1,
+    "cardText": "[vic] Strike: 1R aggravated damage. If this strike is used at close range, this striking vampire also takes 1 environmental aggravated damage.\n[VIC] Strike: 2R aggravated damage. If this strike is used at close range, this striking vampire also takes 2 environmental aggravated damage.",
+    "burnOption": false,
+    "image": "https://static.krcg.org/card/breathofthedragon.jpg",
+    "sets": [
+     "Sabbat",
+     "Sabbat War",
+     "Third Edition",
+     "Sabbat Preconstructed",
+     "Print on Demand"
     ]
    },
    "supported": true
@@ -3507,6 +3560,32 @@
      "Dark Sovereigns",
      "Final Nights",
      "Lords of the Night",
+     "Print on Demand"
+    ]
+   },
+   "supported": true
+  },
+  "100344": {
+   "card": {
+    "kind": "library",
+    "id": 100344,
+    "name": "Chiropteran Marauder",
+    "types": [
+     "Combat"
+    ],
+    "clans": [],
+    "disciplines": [
+     "vic"
+    ],
+    "poolCost": null,
+    "bloodCost": null,
+    "cardText": "[vic] Maneuver.\n[VIC] Burn 1 blood to make the damage from this vampire's hand strikes aggravated this round.",
+    "burnOption": false,
+    "image": "https://static.krcg.org/card/chiropteranmarauder.jpg",
+    "sets": [
+     "Sabbat War",
+     "Third Edition",
+     "Sabbat Preconstructed",
      "Print on Demand"
     ]
    },
@@ -9210,6 +9289,33 @@
    },
    "supported": true
   },
+  "100934": {
+   "card": {
+    "kind": "library",
+    "id": 100934,
+    "name": "Horrid Form",
+    "types": [
+     "Combat"
+    ],
+    "clans": [],
+    "disciplines": [
+     "vic"
+    ],
+    "poolCost": null,
+    "bloodCost": 1,
+    "cardText": "Only usable before range is determined.\n[vic] This vampire gets +1 strength this combat.\n[VIC] As above, and this vampire can prevent 1 damage each round.",
+    "burnOption": false,
+    "image": "https://static.krcg.org/card/horridform.jpg",
+    "sets": [
+     "Sabbat",
+     "Sabbat War",
+     "Third Edition",
+     "Sabbat Preconstructed",
+     "Print on Demand"
+    ]
+   },
+   "supported": true
+  },
   "100936": {
    "card": {
     "kind": "library",
@@ -9582,6 +9688,32 @@
     "image": "https://static.krcg.org/card/informationhighway.jpg",
     "sets": [
      "Fifth Edition"
+    ]
+   },
+   "supported": true
+  },
+  "100986": {
+   "card": {
+    "kind": "library",
+    "id": 100986,
+    "name": "Inner Essence",
+    "types": [
+     "Combat"
+    ],
+    "clans": [],
+    "disciplines": [
+     "vic"
+    ],
+    "poolCost": null,
+    "bloodCost": null,
+    "cardText": "Only usable before range is determined. A vampire can play only one Inner Essence each combat.\n[vic] Once this combat, this vampire can reduce the cost of a combat card they play by 1 blood.\n[VIC] As above, and this vampire gains 1 blood.",
+    "burnOption": false,
+    "image": "https://static.krcg.org/card/inneressence.jpg",
+    "sets": [
+     "Sabbat War",
+     "Third Edition",
+     "Sabbat Preconstructed",
+     "Print on Demand"
     ]
    },
    "supported": true
@@ -11616,6 +11748,31 @@
    },
    "supported": true
   },
+  "101196": {
+   "card": {
+    "kind": "library",
+    "id": 101196,
+    "name": "Meld with the Land",
+    "types": [
+     "Combat"
+    ],
+    "clans": [],
+    "disciplines": [
+     "vic"
+    ],
+    "poolCost": null,
+    "bloodCost": null,
+    "cardText": "[vic] Strike: combat ends, and unlock the opposing minion (at any range) before combat ends.\n[VIC] Strike: combat ends.",
+    "burnOption": false,
+    "image": "https://static.krcg.org/card/meldwiththeland.jpg",
+    "sets": [
+     "Sabbat War",
+     "Third Edition",
+     "Print on Demand"
+    ]
+   },
+   "supported": true
+  },
   "101200": {
    "card": {
     "kind": "library",
@@ -13490,6 +13647,33 @@
     "sets": [
      "Fifth Edition (Companion)",
      "New Blood III"
+    ]
+   },
+   "supported": true
+  },
+  "101402": {
+   "card": {
+    "kind": "library",
+    "id": 101402,
+    "name": "Plasmic Form",
+    "types": [
+     "Action Modifier",
+     "Combat"
+    ],
+    "clans": [],
+    "disciplines": [
+     "vic"
+    ],
+    "poolCost": null,
+    "bloodCost": 1,
+    "cardText": "[vic] [ACTION MODIFIER] +1 stealth.\n[VIC] [COMBAT] Strike: dodge.",
+    "burnOption": false,
+    "image": "https://static.krcg.org/card/plasmicform.jpg",
+    "sets": [
+     "Sabbat",
+     "Sabbat War",
+     "Third Edition",
+     "Print on Demand"
     ]
    },
    "supported": true
@@ -17943,6 +18127,31 @@
     "sets": [
      "Final Nights",
      "Third Edition"
+    ]
+   },
+   "supported": true
+  },
+  "101861": {
+   "card": {
+    "kind": "library",
+    "id": 101861,
+    "name": "Starvation of Marena",
+    "types": [
+     "Combat"
+    ],
+    "clans": [],
+    "disciplines": [
+     "vic"
+    ],
+    "poolCost": null,
+    "bloodCost": 1,
+    "cardText": "[vic] Strike: 2R damage, with 1 optional press.\n[VIC] As above, but for 3R damage.",
+    "burnOption": false,
+    "image": "https://static.krcg.org/card/starvationofmarena.jpg",
+    "sets": [
+     "Gehenna",
+     "Third Edition",
+     "Print on Demand"
     ]
    },
    "supported": true
@@ -27628,6 +27837,57 @@
    },
    "supported": true
   },
+  "200807": {
+   "card": {
+    "kind": "crypt",
+    "id": 200807,
+    "name": "Laika (G4)",
+    "clan": "Tzimisce",
+    "capacity": 7,
+    "group": 4,
+    "disciplines": {
+     "Chi": "basic",
+     "Obf": "basic",
+     "Vic": "basic",
+     "Ani": "superior",
+     "Aus": "superior"
+    },
+    "cardText": "Sabbat: Laika can burn 1 blood to strike: 2R damage.",
+    "advanced": false,
+    "image": "https://static.krcg.org/card/laikag4.jpg",
+    "sets": [
+     "Third Edition",
+     "Print on Demand"
+    ]
+   },
+   "supported": true
+  },
+  "200810": {
+   "card": {
+    "kind": "crypt",
+    "id": 200810,
+    "name": "Lambach (G2)",
+    "clan": "Tzimisce",
+    "capacity": 10,
+    "group": 2,
+    "disciplines": {
+     "Pre": "basic",
+     "Ani": "superior",
+     "Aus": "superior",
+     "Dom": "superior",
+     "Vic": "superior"
+    },
+    "cardText": "Sabbat cardinal: Once each combat, Lambach can burn 1 blood to make the damage from his hand strikes aggravated for the current round. +1 strength.",
+    "advanced": false,
+    "image": "https://static.krcg.org/card/lambachg2.jpg",
+    "sets": [
+     "Sabbat",
+     "Sabbat War",
+     "Print on Demand"
+    ]
+   },
+   "supported": true
+  },
   "200822": {
    "card": {
     "kind": "crypt",
@@ -29560,6 +29820,31 @@
     ]
    },
    "supported": false
+  },
+  "201516": {
+   "card": {
+    "kind": "crypt",
+    "id": 201516,
+    "name": "Lady Vadislava (G5)",
+    "clan": "Tzimisce",
+    "capacity": 9,
+    "group": 5,
+    "disciplines": {
+     "Nec": "basic",
+     "Ani": "superior",
+     "Aus": "superior",
+     "Dom": "superior",
+     "Vic": "superior"
+    },
+    "cardText": "Sabbat priscus: Once each round, Lady Vadislava can burn 1 blood to make the damage from her hand strikes aggravated that round.",
+    "advanced": false,
+    "image": "https://static.krcg.org/card/ladyvadislavag5.jpg",
+    "sets": [
+     "Sabbat Preconstructed",
+     "Print on Demand"
+    ]
+   },
+   "supported": true
   },
   "201519": {
    "card": {

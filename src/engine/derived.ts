@@ -2412,6 +2412,23 @@ export function typesAsPlayed(
   return types;
 }
 
+/**
+ * The combat as it prices a play that USES an optional reducer (Inner
+ * Essence): the same frame with those modifiers in force. "Optional cost
+ * reducers can be used when the card is played" (p. 8), so the player is
+ * offered both prices. The one place that turns the option on, for the offer
+ * and for the payment. docs/tzimisce-design.md §8.4
+ */
+export function withCostCredit(cf: CombatFrame): CombatFrame {
+  return {
+    ...cf,
+    playCostMods: cf.playCostMods.map((mod) => {
+      const { optional: _used, ...inForce } = mod;
+      return inForce;
+    }),
+  };
+}
+
 /** Collect every play-cost modifier currently in force for `minion`. */
 export function activePlayCostMods(
   state: GameState,
@@ -2426,8 +2443,9 @@ export function activePlayCostMods(
 ): PlayCostMod[] {
   const mods: PlayCostMod[] = [...(af?.playCostMods ?? []), ...(cf?.playCostMods ?? [])].filter(
     // "…costs the OPPOSING vampire +1 blood" (Terror Frenzy superior):
-    // a frame-scoped modifier can name exactly one payer.
-    (mod) => mod.minionId === undefined || mod.minionId === minion?.id,
+    // a frame-scoped modifier can name exactly one payer. An optional one
+    // prices nothing until the play uses it (`withCostCredit`).
+    (mod) => mod.optional === undefined && (mod.minionId === undefined || mod.minionId === minion?.id),
   );
   /** "…while this Anarch is acting, attempting to block or in combat"
    *  (Libertas). */

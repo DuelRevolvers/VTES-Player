@@ -199,7 +199,7 @@ export const CLANS: string[] = [
  * Wave 121's Johannes Castelein brought Dementation the same way, and
  * opening Tremere antitribu (0.11.88) brought Obtenebration with Elena
  * Mendoza Vasquez and Kij Dansky. Opening Brujah antitribu (0.11.99)
- * brought Quietus with Rodrigo.
+ * brought Quietus with Rodrigo, and Lady Vadislava brought Necromancy.
  * docs/burn-the-equipment-design.md §3, docs/first-blood-tremere-design.md §4,
  * docs/keepers-of-tradition-design.md §0 item 2
  */
@@ -211,6 +211,7 @@ export const DISCIPLINES: string[] = [
   "dem",
   "dom",
   "for",
+  "nec",
   "obf",
   "obl",
   "obt",
@@ -735,6 +736,12 @@ export interface PlayCostMod {
    *  enumeration and removed only at payment, so enumeration stays a
    *  pure read. */
   once?: boolean;
+  /** "Once this combat, this vampire CAN reduce the cost of a combat card
+   *  they play" (Inner Essence): the name of the card that gave it. It
+   *  prices a play only when the player says so, because "optional cost
+   *  reducers can be used when the card is played" (p. 8). Read through
+   *  `withCostCredit`. docs/tzimisce-design.md §8.4 */
+  optional?: string;
   /** "…while this Anarch is acting, attempting to block or in combat"
    *  (Libertas) — the bearer must currently be engaged for the modifier
    *  to bite. Only meaningful on a modifier radiated by a card in play,
@@ -4089,6 +4096,9 @@ export interface Strike {
   combatEnds: boolean;
   /** Rider: unlock the striking vampire before combat ends (Majesty sup.). */
   unlockSelf: boolean;
+  /** Rider: "and unlock the opposing minion (at any range) before combat
+   *  ends" (Meld with the Land). docs/tzimisce-design.md §8.4 */
+  unlockOpponent?: true;
   /** "Strike: dodge" — deals no damage, cancels the effects of the
    *  opposing strike on this minion (not retainer/environmental damage,
    *  not combat-ends); effective at any range (p. 33). */
@@ -5539,6 +5549,10 @@ export interface CardPlayFrame {
    *  payment, so recomputing at cancel time would give a different
    *  answer. Zero for an action card, which pays at resolution. */
   paid: { blood: number; pool: number };
+  /** The optional reducer this play used (Inner Essence), kept so that a
+   *  cancel can give it back: "if the card is cancelled, then the effect
+   *  is not used" (p. 8). docs/tzimisce-design.md §8.4 */
+  costCredit?: PlayCostMod;
   canceled: boolean;
   /** Who cancelled it: the seat of the cancelling card, or the payer of a
    *  pay-to-cancel. Undefined for the engine's own shields.

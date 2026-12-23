@@ -6,7 +6,7 @@
  */
 
 import type { DecisionPoint, LegalOption } from "./options.ts";
-import type { ActionKind, CardInstance, CombatStep, GameState, MinionId, MinionState, PermanentInPlay, Range, SeatId, SecretFrame } from "./state.ts";
+import type { ActionKind, CardInstance, CombatStep, GameState, MinionId, MinionState, PermanentInPlay, Range, SeatId, SecretFrame, Strike } from "./state.ts";
 import {
   currentBleed,
   currentIntercept,
@@ -181,6 +181,11 @@ export interface PlayerView {
      *  one has resolved. Restarting the combat would lose what it won
      *  [RTR 20020501]. Hand play §14.17.19. */
     endedByMyStrike: boolean;
+    /** True after strikes are chosen and before they resolve, when the other
+     *  combatant's is a dodge or a "combat ends", so the VIEWER's own strike
+     *  won't do its damage. Open
+     *  information: strikes are announced. docs/tzimisce-design.md §8.5 */
+    myStrikeStopped: boolean;
   };
   /**
    * The referendum in progress, if there is one.
@@ -462,6 +467,10 @@ function maskStore(p: PermanentInPlay, mine: boolean): PermanentInPlay {
   return { ...p, stored: p.stored.map((c) => ({ ...c, name: FACE_DOWN })) };
 }
 
+/** Does this chosen strike stop the other one from doing its damage: a dodge
+ *  (p. 33), or a "combat ends", which resolves first (p. 33)? */
+const strikeStops = (s: Strike | null): boolean => s !== null && (s.dodge || s.combatEnds);
+
 /**
  * The Agent-facing projection. Defined in terms of `redactFor` so there is
  * exactly ONE set of masking rules to get right — a second implementation
@@ -530,6 +539,11 @@ export function viewFor(state: GameState, seat: SeatId): PlayerView {
             cf.endedPrematurely &&
             ((cf.actingSeat === seat && !!cf.strikes.acting?.combatEnds) ||
               (cf.opposingSeat === seat && !!cf.strikes.opposing?.combatEnds)),
+          // A resolved strike stays on the frame, so ask only in this step.
+          myStrikeStopped:
+            cf.step === "beforeResolution" &&
+            ((cf.actingSeat === seat && strikeStops(cf.strikes.opposing)) ||
+              (cf.opposingSeat === seat && strikeStops(cf.strikes.acting))),
         }
       : null;
   // The referendum, same treatment and the same argument: a card

@@ -312,7 +312,8 @@ The decision:
   The window opens, or the damage cycle asks a seat, when that seat has
   an in-play ability for it, which is public, or a hand or library that
   holds a card for it. The damage cycle still always asks the damaged
-  minion's controller.
+  minion's controller. Since December 23, 2026, `combat.beforeResolution`
+  uses shape B too (`tzimisce-design.md` §8.5).
 
 Shape B asks a question the engine can't answer today: could any card
 in this seat's library be played in this window? `handlerOptions`

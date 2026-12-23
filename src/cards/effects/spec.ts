@@ -978,6 +978,9 @@ export type EffectPrimitive =
   | {
       kind: "strikeCombatEnds";
       unlockSelf: boolean;
+      /** "…and unlock the OPPOSING minion (at any range) before combat ends"
+       *  (Meld with the Land). docs/tzimisce-design.md §8.4 */
+      unlockOpponent?: true;
       /** "Strike: this vampire BURNS 1 BLOOD to end combat" (Preternatural
        *  Evasion superior) — a price on the strike, which gates the option
        *  and is burned on resolution. The `preventAllThisRound` shape.
@@ -1032,7 +1035,14 @@ export type EffectPrimitive =
          *  Sunlight) — what a weapon spells `selfDamageOnStrike`. The rider
          *  used to be reachable only from a weapon.
          *  docs/aggravated-damage-design.md §4 */
-        selfDamage?: { amount: number; aggravated?: boolean };
+        selfDamage?: {
+          amount: number;
+          aggravated?: boolean;
+          /** "IF THIS STRIKE IS USED AT CLOSE RANGE, this striking vampire
+           *  also takes …" (Breath of the Dragon).
+           *  docs/tzimisce-design.md §8.4 */
+          closeRangeOnly?: true;
+        };
         /** "…and prevent N damage from the opposing minion's strike during
          *  this strike resolution" (Stunt Cycle).
          *  docs/brujah-antitribu-design.md §7.3 */
@@ -1118,6 +1128,12 @@ export type EffectPrimitive =
    *  — a play-cost modifier that rides the blocker-combat-rider path,
    *  since it is conditional on the block actually happening. */
   | { kind: "blockerCombatCostMod"; mod: PlayCostMod }
+  /** "Once this combat, this vampire CAN reduce the cost of a combat card
+   *  they play by N blood" (Inner Essence): an optional reducer, so each
+   *  play that it would make cheaper is offered at both prices (p. 8).
+   *  `gainBlood` is the superior's "and this vampire gains 1 blood".
+   *  docs/tzimisce-design.md §8.4 */
+  | { kind: "combatCostCredit"; amount: number; gainBlood?: number }
   /** "This combat, combat cards cost the OPPOSING vampire +1 blood"
    *  (Terror Frenzy superior) — a combat-scoped modifier whose payer is
    *  resolved at play time to the side opposite the player. */
@@ -1551,7 +1567,12 @@ export type EffectPrimitive =
    * docs/avoiding-the-block-design.md §3
    */
   | { kind: "coinFlipUnblockable"; tailsDamage: number }
-  | { kind: "handStrikesAggravated" }
+  /** "Damage from this vampire's hand strikes is aggravated this round"
+   *  (Claws of the Dead). Playable before strikes are chosen, and after, up
+   *  to their resolution [RTR 19960112]. `bloodCost` is "BURN 1 BLOOD to …"
+   *  (Chiropteran Marauder): an effect, never reduced [ANK 20210226].
+   *  docs/tzimisce-design.md §8.5 */
+  | { kind: "handStrikesAggravated"; bloodCost?: number }
   /**
    * "This vampire's strikes may not be dodged this round" (Sanguinary Wind).
    * `window` is DATA because the card's two modes differ ONLY in when it may
@@ -4132,9 +4153,14 @@ export interface CardSpec {
     };
     /** "Once each round of combat, \<this vampire\> can burn N blood to
      *  make the damage from their hand strikes aggravated that round"
-     *  (Crossbreaker). Round-scoped, so it reuses the flag the combat
-     *  cards set (docs/crypt-wave-3.md §3). */
-    aggravatedForBlood?: { blood: number };
+     *  (Crossbreaker, Lady Vadislava), or "once each combat" (Lambach).
+     *  Round-scoped either way, so it reuses the flag the combat cards set
+     *  (docs/crypt-wave-3.md §3); `per` is only how often. */
+    aggravatedForBlood?: { blood: number; per: "round" | "combat" };
+    /** "Laika can burn 1 blood to strike: 2R damage." A strike with no
+     *  printed limit, paid as it's chosen, on additional strikes too. No
+     *  weapon strike: her card isn't one. docs/tzimisce-design.md §8.5 */
+    strikeForBlood?: { blood: number; damage: number };
     /** "\<This vampire\> inflicts +N damage with RANGED strikes (even at
      *  close range)" (Noluthando). The parenthetical describes existing
      *  behaviour — a ranged strike already works at close range — so the

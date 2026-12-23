@@ -1211,7 +1211,12 @@ export interface CardStrikeParams {
    *  Sunlight) — what a weapon spells `selfDamageOnStrike`. Environmental
    *  (`source: null`), so no "damage from the opposing minion" prevention or
    *  reaction reads it. docs/aggravated-damage-design.md §4 */
-  selfDamage?: { amount: number; aggravated?: boolean };
+  selfDamage?: {
+    amount: number;
+    aggravated?: boolean;
+    /** "If this strike is used at close range" (Breath of the Dragon). */
+    closeRangeOnly?: true;
+  };
   /** "Strike: send the opposing vampire to torpor or burn the ally". */
   incapacitate?: boolean;
   /** Coma: vampires only, and its superior's skipped unlock. */
@@ -1219,6 +1224,8 @@ export interface CardStrikeParams {
   incapacitateSkipUnlock?: boolean;
   combatEnds?: boolean;
   unlockSelf?: boolean;
+  /** Meld with the Land: see `Strike.unlockOpponent`. */
+  unlockOpponent?: true;
   dodge?: boolean;
   /** Fixed damage (a card weapon-like strike, Body Flare). */
   damage?: number;
@@ -1493,6 +1500,10 @@ export interface CardHandler {
      *  (Bundi). docs/brujah-camarilla-design.md §13.3 */
     handStrike?: boolean;
   };
+  /** The blood this card's own ranged strike costs its minion, for a strike
+   *  that's no weapon's (Laika). Read beside `weaponProfile.ranged` for what
+   *  reaches at long range. docs/tzimisce-design.md §8.5 */
+  rangedStrikeForBlood?: number;
   weaponProfile?: {
     /** Strength and other bonuses are NOT counted [LSJ 20020821]
      *  [LSJ 20020904], so a strength-based weapon is measured off the
@@ -2498,10 +2509,14 @@ export type HandlerRegistry = Record<string, CardHandler>;
  * here?" says something about a deck, never about a hand. The other two
  * windows that used to be gated now always open (shape A).
  */
-export type DeckGatedWindow = "action.afterResolution" | "combat.damageResolution";
+export type DeckGatedWindow =
+  | "action.afterResolution"
+  | "combat.beforeResolution"
+  | "combat.damageResolution";
 
 export const DECK_GATED_WINDOWS: readonly DeckGatedWindow[] = [
   "action.afterResolution",
+  "combat.beforeResolution",
   "combat.damageResolution",
 ];
 
@@ -2522,6 +2537,7 @@ export function deckGatedIndex(registry: HandlerRegistry): DeckGatedIndex {
   if (cached) return cached;
   const index: Record<DeckGatedWindow, Set<string>> = {
     "action.afterResolution": new Set(),
+    "combat.beforeResolution": new Set(),
     "combat.damageResolution": new Set(),
   };
   for (const [name, handler] of Object.entries(registry)) {

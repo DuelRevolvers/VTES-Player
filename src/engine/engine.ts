@@ -89,6 +89,7 @@ import {
   referendumSettled,
   referendumTally,
   votesNotCast,
+  withCostCredit,
 } from "./derived.ts";
 import { rngInt } from "./rng.ts";
 import type {
@@ -108,7 +109,7 @@ import {
   type DeckGatedWindow,
 } from "./handlers.ts";
 import type { DecisionPoint, LegalOption, WindowId } from "./options.ts";
-import { passOption } from "./options.ts";
+import { COST_CREDIT, passOption } from "./options.ts";
 import { RefusalSink, type Refusal } from "./refusals.ts";
 import type {
   ActionFrame,
@@ -3677,7 +3678,7 @@ export class VtesEngine implements EngineOps {
     ) {
       cf.endedPrematurely = true;
       cf.step = "endOfRound";
-      cf.cycle = newCycle(cf.cycle.order);
+      cf.cycle = newCycle(this.combatOrder(cf));
       return true;
     }
     switch (cf.step) {
@@ -3694,7 +3695,7 @@ export class VtesEngine implements EngineOps {
           if (rangeAlreadySet(cf)) {
             this.emit({ type: "RangeSet", range: cf.range });
             cf.step = "beforeStrikes";
-            cf.cycle = newCycle(cf.cycle.order);
+            cf.cycle = newCycle(this.combatOrder(cf));
             return true;
           }
           cf.step = "range";
@@ -3802,7 +3803,7 @@ export class VtesEngine implements EngineOps {
             // End of Round step still occurs (p. 32).
             cf.endedPrematurely = true;
             cf.step = "endOfRound";
-            cf.cycle = newCycle(cf.cycle.order);
+            cf.cycle = newCycle(this.combatOrder(cf));
           } else if (cf.additionalStrikes.acting > 0 || cf.additionalStrikes.opposing > 0) {
             // Additional strikes remain → an extra strike sub-round at the
             // same range, only for minions with additional strikes (p. 32).
@@ -3948,7 +3949,7 @@ export class VtesEngine implements EngineOps {
             // and strength overrides last the whole combat.
             cf.committedStrike = { acting: null, opposing: null };
             cf.willContinue = false;
-            cf.cycle = newCycle(cf.cycle.order);
+            cf.cycle = newCycle(this.combatOrder(cf));
             // "…before range is determined EACH ROUND this combat"
             // (Weather Control) — the new round has just reached that
             // point. The round it was played in was handled at play time.
@@ -4468,7 +4469,8 @@ export class VtesEngine implements EngineOps {
     // reaches however the minion is armed.
     if (cf.handStrikesOnly) return false;
     for (const p of m.attached) {
-      if (this.handler(p.card.name)?.weaponProfile?.ranged) return true;
+      const h = this.handler(p.card.name);
+      if (h?.weaponProfile?.ranged || (h?.rangedStrikeForBlood ?? Infinity) <= m.blood) return true;
     }
     return (cf.grantedStrikes?.[side] ?? []).some((g) => g.kind === "stealBlood");
   }
@@ -6626,6 +6628,7 @@ export class VtesEngine implements EngineOps {
       pendingDamage: [],
       willContinue: false,
       endedPrematurely: false,
+      // `combatOrder`, before there is a frame to ask.
       cycle: newCycle(sequencingOrder(this.state, actingSeat, [opposingSeat])),
     });
     // Cards triggered as a combat begins (a hand vampire's "When Michael
@@ -6908,6 +6911,15 @@ export class VtesEngine implements EngineOps {
       if (so?.combatEnds && so.unlockSelf) {
         this.emit({ type: "MinionUnlocked", minion: cf.opposing });
       }
+      // "Combat ends, and unlock the opposing minion (at any range) before
+      // combat ends" (Meld with the Land): as the strike resolves
+      // [RTR 19970630], so a combat that goes on or a new one doesn't undo
+      // it [RTR 20020501] [LSJ 20030717]. docs/tzimisce-design.md §8.4
+      for (const [s, foe] of [[sa, cf.opposing], [so, cf.acting]] as const) {
+        if (s?.combatEnds && s.unlockOpponent && findMinion(this.state, foe)?.locked) {
+          this.emit({ type: "MinionUnlocked", minion: foe });
+        }
+      }
       // Only the combat-ends strikes resolved; anything opposite them did
       // not (Creep Show: "ends combat as a strike").
       if (sa?.combatEnds) this.notifyStrikeResolved(cf, "acting", sa);
@@ -6927,7 +6939,7 @@ export class VtesEngine implements EngineOps {
       }
       cf.endedPrematurely = true;
       cf.step = "endOfRound";
-      cf.cycle = newCycle(cf.cycle.order);
+      cf.cycle = newCycle(this.combatOrder(cf));
       return;
     }
 
@@ -7454,6 +7466,7 @@ export class VtesEngine implements EngineOps {
       ranged: strike.ranged ?? false,
       combatEnds: strike.combatEnds ?? false,
       unlockSelf: strike.unlockSelf ?? false,
+      ...(strike.unlockOpponent ? { unlockOpponent: true as const } : {}),
       dodge: strike.dodge ?? false,
       aggravated: strike.aggravated ?? false,
       stealBlood: strike.stealBlood ?? 0,
@@ -7471,13 +7484,14 @@ export class VtesEngine implements EngineOps {
       ...(strike.stealEquipment ? { stealEquipment: strike.stealEquipment } : {}),
       // "This striking vampire also takes N aggravated damage" (Burst of
       // Sunlight) — the same field a weapon's `selfDamageOnStrike` fills,
-      // and `anyRange` because the card names no range.
+      // and `anyRange` unless the card says "at close range" (Breath of the
+      // Dragon), which is what `selfDamageAtCloseRange` is to a weapon.
       ...(strike.selfDamage
         ? {
             bearerSelfDamage: {
               amount: strike.selfDamage.amount,
               aggravated: strike.selfDamage.aggravated ?? false,
-              anyRange: true,
+              ...(strike.selfDamage.closeRangeOnly ? {} : { anyRange: true }),
             },
           }
         : {}),
@@ -7581,31 +7595,39 @@ export class VtesEngine implements EngineOps {
    * Open the before-resolution window, or say there is nothing to open.
    *
    * RECORDED DEVIATION, and the same one `combat.damageResolution` and
-   * `action.afterResolution` already carry: the step is entered only when
-   * some seat actually has something to play in it, rather than cycling
-   * every seat unconditionally the way beforeRange / beforeStrikes /
-   * endOfRound do.
+   * `action.afterResolution` already carry: only the seats that could play
+   * something here are asked, rather than every seat unconditionally the
+   * way beforeRange / beforeStrikes / endOfRound do. This window sits
+   * between declaration and resolution of EVERY strike pair in every round
+   * of every combat, so an empty question would multiply the decisions.
    *
-   * The reason is sharper here than there. This window sits between
-   * declaration and resolution of EVERY strike pair in every round of
-   * every combat, and the cards that use it are five ammo cards that only
-   * work on a gun. Cycling four seats through an empty question twice a
-   * round would multiply the decisions in a game with no content and no
-   * outcome — and it would do it in the most-played part of the engine.
-   * No behaviour changes for a seat that could act.
-   *
+   * "Could" is the deck-gated question (`seatCouldPlayIn`), asked with the
+   * step set. It used to be "can this hand play one now?", which told the
+   * table that somebody held one. docs/tzimisce-design.md §8.5,
    * docs/ammo-design.md §2, docs/outside-combat-design.md §2
    */
   private openBeforeResolution(cf: CombatFrame): boolean {
-    const order = sequencingOrder(this.state, cf.actingSeat, []).filter(
-      (s) =>
-        this.handlerOptions(s, "combat.beforeResolution").length > 0 ||
-        this.abilityOptionsFor(s, "combat.beforeResolution").length > 0,
-    );
-    if (order.length === 0) return false;
+    const { step } = cf;
     cf.step = "beforeResolution";
+    const order = this.combatOrder(cf).filter((s) =>
+      this.seatCouldPlayIn(s, "combat.beforeResolution"),
+    );
+    if (order.length === 0) {
+      cf.step = step;
+      return false;
+    }
     cf.cycle = newCycle(order);
     return true;
+  }
+
+  /** Who is asked in a combat step, in order: the acting Methuselah, the
+   *  defending one, then the rest clockwise (p. 8). Every step that asks the
+   *  whole table reads it here. It used to be copied from the step before,
+   *  so a step that asks only some seats (`openBeforeResolution`) left the
+   *  others out of every later step of that combat.
+   *  docs/tzimisce-design.md §8.3 */
+  private combatOrder(cf: CombatFrame): SeatId[] {
+    return sequencingOrder(this.state, cf.actingSeat, [cf.opposingSeat]);
   }
 
   /** What the weapon behind this strike marks its damage with. Read before
@@ -9308,13 +9330,16 @@ export class VtesEngine implements EngineOps {
     target?: MinionId | null,
     payerSeat?: SeatId | null,
     xBlood = 0,
+    /** The play uses an optional reducer (`COST_CREDIT`). */
+    usesCredit = false,
   ): { blood: number; pool: number } {
+    const cf = this.combatFrame();
     return playCostFor(
       this.state,
       pricedCardOf(handler, mode, variant, xBlood),
       minion,
       this.action(),
-      this.combatFrame(),
+      cf && usesCredit ? withCostCredit(cf) : cf,
       target,
       payerSeat,
     );
@@ -9345,6 +9370,8 @@ export class VtesEngine implements EngineOps {
       const i = frame.playCostMods.findIndex(
         (mod) =>
           mod.once &&
+          // Spent only by a play that says so (`takeCostCredit`).
+          mod.optional === undefined &&
           (mod.minionId === undefined || mod.minionId === payer) &&
           playCostModApplies(mod, card),
       );
@@ -9358,6 +9385,14 @@ export class VtesEngine implements EngineOps {
     if (!list) return;
     const i = list.findIndex((mod) => mod.once && playCostModApplies(mod, card));
     if (i >= 0) list.splice(i, 1);
+  }
+
+  /** Spend the optional reducer that this play used (Inner Essence). Named
+   *  by card, and it is one minion's. */
+  private takeCostCredit(name: string, payer: MinionId | null): PlayCostMod | undefined {
+    const mods = this.combatFrame()?.playCostMods ?? [];
+    const i = mods.findIndex((mod) => mod.optional === name && mod.minionId === payer);
+    return i < 0 ? undefined : mods.splice(i, 1)[0];
   }
 
   /** A play-cost modifier held by a Methuselah rather than by a frame or
@@ -9409,6 +9444,12 @@ export class VtesEngine implements EngineOps {
    *  engine's own cancels (Dark Influences' shield) come straight here. */
   private markCanceled(top: CardPlayFrame, refundCost: boolean): void {
     top.canceled = true;
+    // "If the card is cancelled, then the effect is not used" (p. 8): an
+    // optional cost reducer goes back for another card.
+    if (top.costCredit) {
+      this.combatFrame()?.playCostMods.push(top.costCredit);
+      delete top.costCredit;
+    }
     if (refundCost) {
       // Refund what was PAID, not what was printed — a surcharge was real
       // money and a `once` modifier has already been spent, so the live
@@ -11478,7 +11519,7 @@ export class VtesEngine implements EngineOps {
     // runs (p. 32), so this jumps to that step rather than popping.
     cf.endedPrematurely = true;
     cf.step = "endOfRound";
-    cf.cycle = newCycle(cf.cycle.order);
+    cf.cycle = newCycle(this.combatOrder(cf));
   }
 
   /** "You gain the Edge" — one shared token (p. 28), so taking it is
@@ -14135,6 +14176,48 @@ export class VtesEngine implements EngineOps {
     return options;
   }
 
+  /**
+   * A card's plays, and each one again at the price an optional reducer
+   * gives it (Inner Essence, p. 8). The handler is asked a second time with
+   * the reducer in force, because a card may be affordable only with it. A
+   * play that it wouldn't make cheaper isn't offered twice, so a free card
+   * never spends it. docs/tzimisce-design.md §8.4
+   */
+  private playsOf(handler: CardHandler, card: CardInstance, ctx: PlayContext): LegalOption[] {
+    const plays = handler.options(card, ctx);
+    const cf = ctx.combat;
+    const credits = (cf?.playCostMods ?? []).filter((mod) => mod.optional !== undefined);
+    if (!cf || credits.length === 0) return plays;
+    const { refuse: _plain, ...rest } = ctx;
+    const using: PlayContext = { ...rest, combat: withCostCredit(cf) };
+    const out = [...plays];
+    for (const o of handler.options(card, using)) {
+      if (o.kind !== "playCard" || o.minion === null) continue;
+      const credit = credits.find((mod) => mod.minionId === o.minion);
+      const payer = findMinion(this.state, o.minion);
+      if (!credit?.optional || !payer) continue;
+      const price = (usesCredit: boolean): number =>
+        this.priceOf(
+          handler,
+          o.mode,
+          o.params["variant"],
+          payer,
+          findMinion(this.state, o.params["target"] ?? "")?.id ?? null,
+          ctx.seat,
+          handler.printedXBlood?.(o.mode, o.params) ?? 0,
+          usesCredit,
+        ).blood;
+      if (price(true) >= price(false)) continue;
+      out.push({
+        ...o,
+        id: `${o.id}:credit`,
+        label: `${o.label} (using ${credit.optional})`,
+        params: { ...o.params, [COST_CREDIT]: credit.optional },
+      });
+    }
+    return out;
+  }
+
   private handlerOptions(seat: SeatId, window: WindowId): LegalOption[] {
     const blockAttempt = this.blockAttempt();
     const ctx: PlayContext = {
@@ -14201,7 +14284,7 @@ export class VtesEngine implements EngineOps {
       // "…cannot use cards requiring Protean" (Powder of Rigidity) — on the
       // minion the option names, so a card the same seat plays with another
       // minion is untouched. docs/equip-unlocks-design.md §4
-      for (const opt of handler.options(card, ctx)) {
+      for (const opt of this.playsOf(handler, card, ctx)) {
         if (opt.kind === "playCard" && this.bannedInCombat(opt.minion, card.name)) {
           sink?.record(card.id, { code: "barred" });
           continue;
@@ -14228,7 +14311,7 @@ export class VtesEngine implements EngineOps {
         const handler = this.registry[c.name];
         if (!handler) continue;
         if (barred.includes(c.name)) continue;
-        for (const opt of handler.options(c, ctx)) {
+        for (const opt of this.playsOf(handler, c, ctx)) {
           if (opt.kind !== "playCard") continue;
           if (sp.bearerOnly && opt.minion !== owner.minion) continue;
           if (this.bannedInCombat(opt.minion, c.name)) continue;
@@ -14575,11 +14658,13 @@ export class VtesEngine implements EngineOps {
         return this.dp(
           seat,
           "combat.chooseStrike",
-          options.map((o) =>
-            o.kind === "useAbility" && this.handler(this.findEntry(o.source)?.card.name ?? "")?.weaponProfile?.ranged
+          options.map((o) => {
+            if (o.kind !== "useAbility") return o;
+            const h = this.handler(this.findEntry(o.source)?.card.name ?? "");
+            return h?.weaponProfile?.ranged || h?.rangedStrikeForBlood !== undefined
               ? { ...o, strikeReaches: true }
-              : o,
-          ),
+              : o;
+          }),
         );
       }
       case "damageResolution": {
@@ -14808,7 +14893,10 @@ export class VtesEngine implements EngineOps {
         if (
           t &&
           t.kind === "combat" &&
-          (t.step === "beforeRange" || t.step === "beforeStrikes" || t.step === "endOfRound")
+          (t.step === "beforeRange" ||
+            t.step === "beforeStrikes" ||
+            t.step === "beforeResolution" ||
+            t.step === "endOfRound")
         ) {
           cycleRewind(t.cycle);
         }
@@ -15504,10 +15592,10 @@ export class VtesEngine implements EngineOps {
           if (cf.step === "range") {
             this.emit({ type: "RangeSet", range: cf.range });
             cf.step = "beforeStrikes";
-            cf.cycle = newCycle(cf.cycle.order);
+            cf.cycle = newCycle(this.combatOrder(cf));
           } else {
             cf.step = "endOfRound";
-            cf.cycle = newCycle(cf.cycle.order);
+            cf.cycle = newCycle(this.combatOrder(cf));
             // A Trap press still waiting is spent with the step.
             cf.trapPressesQueued = 0;
           }
@@ -16831,6 +16919,7 @@ export class VtesEngine implements EngineOps {
     // findMinion is total and answers null for a seat id, so a card that
     // targets a seat prices exactly as it always did (design §2).
     const targetMinion = findMinion(this.state, option.params["target"] ?? "")?.id ?? null;
+    const creditName = option.params[COST_CREDIT];
     const price = asAction
       ? { blood: 0, pool: 0 }
       : this.priceOf(
@@ -16841,7 +16930,10 @@ export class VtesEngine implements EngineOps {
           targetMinion,
           seat.id,
           handler.printedXBlood?.(option.mode, option.params) ?? 0,
+          creditName !== undefined,
         );
+    const costCredit =
+      creditName === undefined ? undefined : this.takeCostCredit(creditName, option.minion);
     if (!asAction) {
       this.consumeOncePlayCostMods(handler, option.mode, option.params["variant"], option.minion, seat.id);
     }
@@ -17050,6 +17142,7 @@ export class VtesEngine implements EngineOps {
       // X pool was paid too, so a refunding cancel (Sudden Reversal) gives
       // it back with the printed cost. docs/x-cost-investments-design.md §2
       paid: xPool > 0 ? { ...price, pool: price.pool + xPool } : price,
+      ...(costCredit ? { costCredit } : {}),
       // Denormalized once, here, so a cancel-as-played effect reading
       // "a card requiring Auspex" is a plain array read on the frame —
       // the same treatment `isMaster` gets.

@@ -1,6 +1,6 @@
 # Bundle E — Tzimisce
 
-Status: **E1 and E2 are built** (December 23, 2026; §8). E3 to E9 are
+Status: **E1 to E4 are built** (December 23, 2026; §8). E5 to E9 are
 planned. The owner opened the bundle and said to use the recommended answer
 on each open question, so §5 records the answers that the waves use.
 
@@ -197,7 +197,7 @@ requirement of the action [LSJ 20080604].
   under any controller. Not offered at full capacity, and declining is
   legal.
 
-### Wave E3 — the data combat cards (6)
+### Wave E3 — the data combat cards (6): built, §8.4
 
 | Card | Decks | Needs | Built? |
 | --- | --- | --- | --- |
@@ -253,7 +253,7 @@ Dragos never needs it.
   bought at full price, is gone after one use, doesn't fit an effect cost,
   and ends with combat.
 
-### Wave E4 — aggravated hands for a round, and a strike for blood (5)
+### Wave E4 — aggravated hands for a round, and a strike for blood (5): built, §8.5
 
 | Card | Decks | Needs | Built? |
 | --- | --- | --- | --- |
@@ -840,8 +840,9 @@ that the two "Tzimisce" decks and the V5 deck show three different lines.
 1. **Dual cards are priced as both types.** Fixed in E2 (§8.2). Adana de
    Sforza paid 1 less for Rapid Change and Resist Earth's Grasp played as
    action modifiers.
-2. **Aggravated-hands cards miss the window after strikes are chosen**
-   (E4). Read only. Claws of the Dead, Wolf Claws, and Bone Spur.
+2. **Aggravated-hands cards missed the window after strikes are chosen.**
+   Fixed in E4 (§8.5): Claws of the Dead, Wolf Claws, Bone Spur, and
+   Crossbreaker.
 3. **The Rumor Mill's holder spends another Methuselah's vampire's blood**
    without asking them (E6). Read only.
 4. **A locked vampire that's already attempting to block can't use an
@@ -853,7 +854,7 @@ that the two "Tzimisce" decks and the V5 deck show three different lines.
    simultaneous strike is worked out** (E5). Read only, and harmless until
    Bonecraft.
 
-§8.3 lists the defects that building E1 and E2 turned up.
+§8.3 lists the defects that building the waves turned up.
 
 ## 8. What was built
 
@@ -866,9 +867,9 @@ are data, as designed.
   doesn't say "controlled by another Methuselah".
 - **Meshenka votes with a ballot,** like every priscus
   (`docs/ballots-design.md` §2).
-- **Her discount has nothing to cut yet.** Changeling is the only
-  Vicissitude card in the pool, and it's free. Waves E3 and E4 bring the
-  first paid ones.
+- **Her discount had nothing to cut until E3.** Changeling was the only
+  Vicissitude card in the pool, and it's free. She's tested with E3's paid
+  cards in `tzimisce-combat.test.ts`.
 
 ### 8.2 Wave E2 (December 23, 2026)
 
@@ -919,3 +920,77 @@ fuzz game. No Baali is dealt there, so it never offers Zara's rush.
 | 3 | Monkey Wrench prints a blood cost of X, and the engine charges nothing | Not fixed. Read only |
 | 4 | `costOf` doesn't tell `playCostFor` that a play redirects a bleed or needs superior, so the offer for a card under Narrow Minds or The Slow Withering may leave out a surcharge that the payment charges | Not fixed. Read only |
 | 5 | Discounts don't reach the X on Kindred Coercion and Bloodlust | Not fixed. Read only |
+| 6 | After a step that asked only some seats (ammunition, Rötschreck), every later step of that combat asked only those seats, because each step copied its order from the one before | Fixed in E4: `combatOrder` answers for every step that asks the whole table. Tested in `tzimisce-aggravated.test.ts` |
+| 7 | An ability used after strikes are chosen didn't put the impulse back to the first seat (p. 8) | Fixed in E4, with the same rewind as the steps around it. A test failed without it |
+| 8 | Kindred Coercion lists every set of up to X vampires as its own option. With 88 titled vampires in the fuzz game and 3 blood, that's over 100,000 options for each reactor, and seed 9 never finished. A real table is much smaller: 12 voters and 8 blood make about 3,800 options for each reactor and level | Not fixed. The card is out of the fuzz game. The fix is to pick the vampires one at a time, which changes how a built card asks its question |
+
+### 8.4 Wave E3 (December 23, 2026)
+
+**Where it is**
+
+- **Horrid Form, Starvation of Marena, and Plasmic Form** are data, as
+  designed.
+- **Breath of the Dragon:** `closeRangeOnly` on the `selfDamage` rider.
+- **Meld with the Land:** `unlockOpponent` on `strikeCombatEnds`, read where
+  a "combat ends" strike resolves.
+- **Inner Essence:** the primitive `combatCostCredit` adds a `PlayCostMod`
+  with `optional`, the name of the card that gave it. Prices leave such a
+  modifier out unless the play uses it (`withCostCredit` in `derived.ts`).
+
+**How Inner Essence's choice works.** `playsOf` in the engine lists each
+play. When the discount makes a play cheaper, or possible, it lists it again
+with `:credit` at the end of its id and "(using Inner Essence)" in its label.
+A free card gets no second option.
+
+**A canceled card gives the discount back.** An optional cost reducer's
+"effect is not used" if the card is canceled (p. 8). The card's own price,
+with the discount, stays paid (p. 16).
+
+**The bots** need no new score. The cheaper option already scores higher.
+
+**Tests.** `tests/cards/tzimisce-combat.test.ts` has the wave, and
+Meshenka's and Jane Sims's prices on its cards.
+`tests/ai/tzimisce-scoring.test.ts` has the bots' use of the discount.
+
+### 8.5 Wave E4 (December 23, 2026)
+
+**Where it is**
+
+- **Two windows:** `combatWindowsFor` in `compile.ts` gives every mode with
+  aggravated hands both steps. `handStrikeChosen` is the one test for the
+  later step, for cards and abilities alike. Bundi's strike counts as a hand
+  strike.
+- **Chiropteran Marauder:** `bloodCost` on `handStrikesAggravated`. It's an
+  effect, so no reducer touches it, and the card isn't offered to a vampire
+  who can't burn the blood [ANK 20210226].
+- **Lambach, Lady Vadislava, and Crossbreaker:** `aggravatedForBlood` says
+  whether it's once each `round` or `combat`.
+- **Laika:** `permanent.strikeForBlood`. Her strike has the gates of a weapon
+  strike and isn't one, so a bar on weapons or equipment doesn't reach it.
+
+**What differs from the design**
+
+1. **The step asks fewer seats than "every seat".** It asks each one whose
+   deck could hold a card for it, or who has an ability to use (shape B in
+   `meialua-ideas-design.md` §2.2). It no longer opens on what a hand can
+   play now. Rötschreck and ammunition follow the same rule.
+2. **Bone Spur's superior gets both windows too.** It lasts the combat, and
+   its ruling is the same.
+3. **Two engine defects** came up: §8.3, rows 6 and 7.
+
+**The bots.** They don't make hands aggravated at long range, against an
+ally, against a chosen dodge or "combat ends", or with their last blood. To
+see the third, the combat view has `myStrikeStopped`. Laika buys her strike
+at long range, or when it does more than her hands, and never with her last
+blood.
+
+**The table.** The row of playable cards is now drawn after strikes are
+chosen.
+
+**Tests.** `tests/cards/tzimisce-aggravated.test.ts` runs the same checks on
+each of the cards, old and new. `tests/engine/deck-gated-windows.test.ts`
+has the step, and `tests/ai/tzimisce-scoring.test.ts` has the bots. Scripted
+traces skip the step when nobody can do anything but pass
+(`tests/engine/fixtures.ts`). `tzimisce-prices.test.ts` gained a test that
+E2 left out: another Methuselah's War Ghoul doesn't use up Szlachta
+Assistant's discount. It fails without E2's fix.

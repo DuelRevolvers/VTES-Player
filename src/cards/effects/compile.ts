@@ -121,6 +121,7 @@ import {
   locationBearers,
   locationsOf,
   halvedCost,
+  isHandStrike,
 } from "../../engine/index.ts";
 import type {
   CardMode,
@@ -5072,6 +5073,8 @@ function combatWindowFor(mode: CardMode): WindowId | null {
       case "attachSelfWeapon":
       case "combatCredits":
       case "combatCostModOnOpponent":
+      // "Only usable before range is determined" (Inner Essence).
+      case "combatCostCredit":
       // "Only usable before range is determined" — the whole
       // play-from-hand family (docs/play-from-hand-design.md).
       case "playFromHand":
@@ -5179,7 +5182,29 @@ function combatWindowsFor(mode: CardMode): WindowId[] {
     return ["combat.range", "combat.beforeStrikes", "combat.press"];
   }
   const w = combatWindowFor(mode);
+  // "Must be used before strike resolution … Can be played after both strikes
+  // have been chosen" [RTR 19960112]: a card that makes hand strikes
+  // aggravated has the step after the strikes are chosen too.
+  // docs/tzimisce-design.md §8.5
+  if (w === "combat.beforeStrikes" && mode.effects.some(makesHandsAggravated)) {
+    return ["combat.beforeStrikes", "combat.beforeResolution"];
+  }
   return w ? [w] : [];
+}
+
+/** "Damage from this vampire's hand strikes is aggravated", for the round or
+ *  for the combat. */
+function makesHandsAggravated(e: EffectPrimitive): boolean {
+  return e.kind === "handStrikesAggravated" || e.kind === "handStrikesAggravatedCombat";
+}
+
+/** Has this side chosen a hand strike that hasn't resolved? After strikes are
+ *  chosen, making hand strikes aggravated can only matter to one: a dodge or
+ *  a weapon gains nothing, and an additional strike has its own turn. Bundi's
+ *  strike is a hand strike too. docs/tzimisce-design.md §8.5 */
+function handStrikeChosen(cf: CombatFrame, side: "acting" | "opposing"): boolean {
+  const strike = cf.strikes[side];
+  return strike !== null && isHandStrike(strike);
 }
 
 /** Combat cards: playable only by the two combatants; being locked does
@@ -5594,6 +5619,19 @@ function compileCombatCard(spec: CardSpec): CardHandler {
           }
           if (m.blood <= foe.blood) {
             refuse(ctx, "other", "needs more blood than the opposing vampire");
+            continue;
+          }
+        }
+        // "BURN 1 BLOOD to make the damage from this vampire's hand strikes
+        // aggravated" (Chiropteran Marauder): an effect, not the card's cost,
+        // so no reducer touches it, and the card "cannot be played if the
+        // minion cannot afford to burn the blood" [ANK 20210226].
+        const hands = mode.effects.find((e) => e.kind === "handStrikesAggravated");
+        const burn = hands?.kind === "handStrikesAggravated" ? (hands.bloodCost ?? 0) : 0;
+        if (burn > 0) {
+          const needed = costOf(spec, ctx, m, mode).blood + burn;
+          if (m.blood < needed) {
+            refuse(ctx, "cost", `${needed} blood`);
             continue;
           }
         }
@@ -6106,6 +6144,14 @@ function compileCombatCard(spec: CardSpec): CardHandler {
             break;
           }
           case "combat.beforeResolution": {
+            if (mode.effects.some(makesHandsAggravated)) {
+              if (!handStrikeChosen(cf, side)) {
+                refuse(ctx, "other", "needs a hand strike");
+                continue;
+              }
+              options.push(makeOption(spec, card, m, mode, {}));
+              break;
+            }
             const load = mode.effects.find((e) => e.kind === "loadAmmo");
             if (load?.kind !== "loadAmmo") { refuse(ctx, "window"); continue; }
             const gun = ammoTargetGun(cf, side, m, load.minGunUses);
@@ -6426,6 +6472,7 @@ function compileCombatCard(spec: CardSpec): CardHandler {
               ops.chooseCardStrike(play, {
                 combatEnds: true,
                 unlockSelf: e.unlockSelf,
+                ...(e.unlockOpponent ? { unlockOpponent: true as const } : {}),
                 ...(riders.length ? { ridersOnResolve: riders } : {}),
               });
             }
@@ -6544,6 +6591,20 @@ function compileCombatCard(spec: CardSpec): CardHandler {
             break;
           case "combatCostModOnOpponent":
             ops.addCombatCostModOnOpponent(play, e.mod);
+            break;
+          case "combatCostCredit":
+            if (!play.minion) throw new Error(`${spec.name}: no combatant`);
+            ops.addCombatPlayCostMod({
+              amount: -e.amount,
+              pays: "blood",
+              cardTypes: ["combat"],
+              once: true,
+              optional: spec.name,
+              minionId: play.minion,
+            });
+            if (e.gainBlood) {
+              ops.emit({ type: "BloodGained", minion: play.minion, amount: e.gainBlood });
+            }
             break;
           case "strikeWeaponCost": {
             // X is read AT RESOLUTION from the card chosen at play time.
@@ -6802,6 +6863,9 @@ function compileCombatCard(spec: CardSpec): CardHandler {
             });
             break;
           case "handStrikesAggravated":
+            if (e.bloodCost && play.minion) {
+              ops.emit({ type: "BloodBurned", minion: play.minion, amount: e.bloodCost });
+            }
             ops.setHandStrikesAggravated(play);
             break;
           case "maneuver":
@@ -18012,17 +18076,31 @@ function addCryptAbilities(
       if (!bearer || ctx.seat !== (entry.controller ?? owner.seat)) return out;
 
       // "Once each ROUND of combat … make the damage from their hand
-      // strikes aggravated that round" (Crossbreaker). Before strikes,
-      // because that is when the flag has to be set to matter.
-      if (aggro && cf && ctx.window === "combat.beforeStrikes") {
+      // strikes aggravated that round" (Crossbreaker, Lady Vadislava), or
+      // once each COMBAT (Lambach). Before strikes are chosen, or after, up
+      // to their resolution [RTR 19960112]: the same two steps, and the same
+      // question, as a card that says it (`combatWindowsFor`).
+      // docs/tzimisce-design.md §8.5
+      if (
+        aggro &&
+        cf &&
+        (ctx.window === "combat.beforeStrikes" || ctx.window === "combat.beforeResolution")
+      ) {
         const side = cf.acting === bearer.id ? "acting" : cf.opposing === bearer.id ? "opposing" : null;
-        if (side && bearer.blood >= aggro.blood && !cf.handStrikesAggravated[side]) {
+        const used = aggro.per === "combat" ? cf.usedThisCombat : cf.usedThisRound;
+        if (
+          side &&
+          bearer.blood >= aggro.blood &&
+          !used.includes(entry.card.id) &&
+          !cf.handStrikesAggravated[side] &&
+          (ctx.window === "combat.beforeStrikes" || handStrikeChosen(cf, side))
+        ) {
           out.push({
             id: `ability:${spec.name}:${entry.card.id}:aggravated`,
             kind: "useAbility",
             label: `${spec.name}: burn ${aggro.blood} blood — hand strikes aggravated this round`,
             source: entry.card.id,
-            params: { act: "aggravated" },
+            params: { act: "aggravated", blood: String(aggro.blood) },
           });
         }
       }
@@ -18070,6 +18148,8 @@ function addCryptAbilities(
         if (owner.minion) {
           ops.emit({ type: "BloodBurned", minion: owner.minion, amount: aggro.blood });
           ops.setHandStrikesAggravatedFor(owner.minion);
+          if (aggro.per === "combat") ops.markUsedThisCombat(entry.card.id);
+          else ops.markUsedThisRound(entry.card.id);
         }
         return;
       }
@@ -21589,6 +21669,7 @@ function addLocationAbilities(spec: CardSpec, handler: CardHandler): void {
   const toUnc = perm?.unlockBloodToUncontrolled;
   const gainIf = perm?.unlockGainIfInPlay;
   const strikeGrant = perm?.grantsStrikePerCombat;
+  const paidStrike = perm?.strikeForBlood;
   const vest = perm?.preventByStrikeSource;
   const parry = perm?.preventEachMeleeStrike;
   const refight = perm?.rematchAfterCombat;
@@ -21634,6 +21715,7 @@ function addLocationAbilities(spec: CardSpec, handler: CardHandler): void {
     !toUnc &&
     !gainIf &&
     !strikeGrant &&
+    !paidStrike &&
     !vest &&
     !parry &&
     !refight &&
@@ -21663,6 +21745,7 @@ function addLocationAbilities(spec: CardSpec, handler: CardHandler): void {
     spec.cardType === "equipment" && equipmentBarred(cf, bearer);
 
   if (frenzy) handler.abilityInAsPlayed = true;
+  if (paidStrike) handler.rangedStrikeForBlood = paidStrike.blood;
   // "ANY Methuselah can …": the options above are built for `ctx.seat`, and
   // without this flag the engine only asks the controller's card at all.
   if (transfers?.burnByAnySeat || transfers?.tutor) handler.abilityAnySeat = true;
@@ -22514,6 +22597,37 @@ function addLocationAbilities(spec: CardSpec, handler: CardHandler): void {
           label: `${spec.name}: strike ${strikeGrant.kind}`,
           source: entry.card.id,
           params: { act: "grantStrike" },
+        });
+      }
+    }
+    // "Laika can burn 1 blood to strike: 2R damage": no limit, so every
+    // strike she chooses, while she has the blood. The gates are a weapon
+    // strike's, less the ones about equipment. docs/tzimisce-design.md §8.5
+    if (paidStrike && ctx.combat && ctx.window === "combat.chooseStrike" && owner.minion) {
+      const cf = ctx.combat;
+      const bearer = findMinion(ctx.state, owner.minion);
+      const side = cf.acting === owner.minion ? "acting" : cf.opposing === owner.minion ? "opposing" : null;
+      if (
+        side &&
+        bearer &&
+        bearer.blood >= paidStrike.blood &&
+        nextStriker(cf) === side &&
+        !strikeForced(cf, side) &&
+        // Not a hand strike (Immortal Grapple), and not the weapon this
+        // round's strike is committed to (.44 ruling, p. 47).
+        !cf.handStrikesOnly &&
+        cf.committedStrike[side] === null
+      ) {
+        out.push({
+          id: `ability:${spec.name}:${entry.card.id}:strike`,
+          kind: "useAbility",
+          label: `${spec.name}: burn ${paidStrike.blood} blood to strike: ${paidStrike.damage}R damage`,
+          source: entry.card.id,
+          params: {
+            act: "strikeForBlood",
+            blood: String(paidStrike.blood),
+            damage: String(paidStrike.damage),
+          },
         });
       }
     }
@@ -23652,6 +23766,20 @@ function addLocationAbilities(spec: CardSpec, handler: CardHandler): void {
         ops.emit({ type: "BloodBurned", minion: owner.minion, amount: strikeGrant.bloodCost });
       }
       ops.grantStrikeToMinion(owner.minion, { kind: strikeGrant.kind });
+    };
+  }
+  if (paidStrike) {
+    // Paid as it's chosen, so a dodge doesn't save the blood. The op is the
+    // weapons', and `isWeaponStrike` asks the card's tag, as for Heroic
+    // Might's strike.
+    extraUse["strikeForBlood"] = (entry, owner, _choice, ops) => {
+      if (!owner.minion) return;
+      ops.emit({ type: "BloodBurned", minion: owner.minion, amount: paidStrike.blood });
+      ops.chooseWeaponStrike(owner.minion, entry.card.id, {
+        name: spec.name,
+        damage: paidStrike.damage,
+        ranged: true,
+      });
     };
   }
   if (combatEnd) {

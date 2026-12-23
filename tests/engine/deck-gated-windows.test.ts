@@ -7,8 +7,8 @@
  *
  *  - SHAPE A: before a referendum and after it, the window ALWAYS opens and
  *    every seat is asked.
- *  - SHAPE B: after action resolution, and each seat in the damage cycle,
- *    open for a seat with an in-play ability for it or a HAND, LIBRARY or
+ *  - SHAPE B: after action resolution, each seat in the damage cycle, and
+ *    (since Bundle E's wave E4) after strikes are chosen, open for a seat with an in-play ability for it or a HAND, LIBRARY or
  *    store holding a card the static index names.
  *
  * These tests drive the engine by hand, never through `runTrace`, whose
@@ -75,6 +75,22 @@ describe("the static index", () => {
     expect(idx["combat.damageResolution"].has("Freak Drive")).toBe(false);
     expect(idx["action.afterResolution"].has("Deflection")).toBe(false);
     expect(idx["combat.damageResolution"].has("Deflection")).toBe(false);
+  });
+
+  it("names the cards that can be played after strikes are chosen", () => {
+    // docs/tzimisce-design.md §8.5. Ammunition, aggravated hands
+    // [RTR 19960112], and a bespoke master that declares it.
+    const late = deckGatedIndex(testRegistry)["combat.beforeResolution"];
+    for (const name of [
+      "Manstopper Rounds", "Claws of the Dead", "Wolf Claws", "Bone Spur", "Body Arsenal", "Chiropteran Marauder",
+      "Rötschreck",
+    ]) {
+      expect(late.has(name), name).toBe(true);
+    }
+    // A strike, a card for before range, a prevention card, a reaction.
+    for (const name of ["Starvation of Marena", "Horrid Form", "Hidden Strength", "Deflection"]) {
+      expect(late.has(name), name).toBe(false);
+    }
   });
 });
 
@@ -158,6 +174,19 @@ describe("shape B: the damage cycle", () => {
     const engine = new VtesEngine(state, testRegistry);
     return walk(engine, ["bleed:V1", "block:W", "strike:hand", "press:end"], resolvedAction(state));
   }
+
+  it("after strikes are chosen, asks only a seat whose deck could hold a card for it", () => {
+    const asks = (card: string): string[] => {
+      const asked = blockedBleed((s) => s.seats[2]!.library.push({ id: "lib-c", name: card }));
+      expect(asked.some((a) => a.window === "combat.damageResolution")).toBe(true);
+      const late = asked.filter((a) => a.window === "combat.beforeResolution");
+      for (const a of late) expect(a.ids).toEqual(["pass"]);
+      return late.map((a) => a.seat);
+    };
+    expect(asks("Deflection")).toEqual([]);
+    // Carol isn't in the combat, so all she can do is pass.
+    expect(asks("Wolf Claws")).toEqual(["Carol"]);
+  });
 
   it("never asks a bystander whose deck holds no prevention card", () => {
     const asked = blockedBleed((s) =>

@@ -27,7 +27,7 @@ Trace tests also skip openings where every seat passes, through `passCeremony` i
 
 Trace tests match these by prefix:
 
-- `play:<Name>:<mode|->:<minion>:<params…>:<cardInstanceId>`: a card from hand
+- `play:<Name>:<mode|->:<minion>:<params…>:<cardInstanceId>`: a card from hand. A second one that ends in `:credit` spends an optional discount (Inner Essence)
 - `ability:<Name>:<cardInstanceId>:<params>`: an ability in play
 - `act:<Name>:<cardInstanceId>:<targetMinion>`: a granted rush
 - `act:<Name>:<cardInstanceId>:<what>:<actingMinion>`: any other granted action

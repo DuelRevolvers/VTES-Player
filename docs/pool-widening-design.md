@@ -1006,6 +1006,29 @@ than the 1,130 in the table above; the difference is 3 Conviction cards
 a slightly different discipline test. Re-derive it rather than trusting
 either number.
 
+### Bundle E waves E3 and E4 — combat cards, aggravated hands, and a strike for blood (8 library, 3 crypt), 2026-12-23
+
+`docs/tzimisce-design.md` §8.4 and §8.5. E3 built Horrid Form, Starvation of
+Marena, Plasmic Form, Breath of the Dragon, Meld with the Land, and Inner
+Essence. E4 built Body Arsenal, Chiropteran Marauder, Lambach (G2), Lady
+Vadislava (G5), and Laika (G4). Library 1,064 → 1,072, crypt 411 → 414,
+total 1,475 → 1,486, supported 1,263 → 1,274, precon decks 53 (unchanged).
+The four Tzimisce decks are at 87% to 93%.
+
+- **New:** `PlayCostMod.optional`, a discount that a play may use or leave
+  (`combatCostCredit`); `unlockOpponent` on a "combat ends" strike;
+  `closeRangeOnly` on `selfDamage`; a second window for aggravated hands; and
+  `permanent.strikeForBlood`.
+- **`combat.beforeResolution` is deck-gated,** so opening it no longer shows
+  that somebody holds a card for it.
+- **Built cards fixed** [RTR 19960112]: Claws of the Dead, Wolf Claws, Bone
+  Spur, and Crossbreaker can be used after strikes are chosen.
+- **Engine defects found and fixed** (§8.3):
+  - After a step that asked only some seats, the rest of that combat left
+    the others out.
+  - An ability used after strikes are chosen didn't put the impulse back to
+    the first seat (p. 8).
+
 ### Bundle E waves E1 and E2 — Tzimisce opens, conditions, and prices (1 library, 23 crypt), 2026-12-23
 
 `docs/tzimisce-design.md` §8. The clan opened for groups 2 to 5, which

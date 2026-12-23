@@ -252,6 +252,16 @@ function fourSeatGame(seed: number): GameState {
     // Bundle E, wave E2 (docs/tzimisce-design.md §1): ends a combat between
     // Sabbat vampires, and any titled one can call a vote to burn it.
     "Purchase Pact",
+    // Waves E3 and E4: strikes with a rider, a card with two types, a combat
+    // discount that can wait, and aggravated hands in two windows.
+    "Horrid Form",
+    "Starvation of Marena",
+    "Plasmic Form",
+    "Breath of the Dragon",
+    "Meld with the Land",
+    "Inner Essence",
+    "Body Arsenal",
+    "Chiropteran Marauder",
     // Wave D3 (docs/data-cards-plan.md §7.2): the union-filter master and
     // the chosen-Discipline trifle.
     "Abombwe",
@@ -380,7 +390,11 @@ function fourSeatGame(seed: number): GameState {
     // Wave 109: changing a vampire's votes.
     "Pulling Strings",
     "Under the Skin",
-    "Kindred Coercion",
+    // NOT Kindred Coercion. It lists every choice of up to X vampires, and
+    // this table has 88 titled ones, so 13 reactors with 3 blood each made
+    // over a million options at one vote (seed 9, Bundle E's wave E4). It
+    // didn't loop; it never finished. Its own tests are in
+    // `tests/cards/vote-changing.test.ts`. docs/tzimisce-design.md §8.3
     "Distant Friend",
     // Wave 110: referendum outcomes.
     "Treachery",
@@ -1987,6 +2001,11 @@ function fourSeatGame(seed: number): GameState {
             ["w71", "Jane Sims (G4)", { ani: "basic" as const, aus: "basic" as const, pro: "basic" as const, vic: "superior" as const }],
             ["w72", "Dragos (G2)", { vic: "basic" as const, ani: "superior" as const, aus: "superior" as const }],
             ["w73", "Radu Bistri (G4)", { ani: "basic" as const, pre: "basic" as const, vic: "basic" as const, aus: "superior" as const, dom: "superior" as const }],
+            // Bundle E, wave E4: aggravated hands for blood, once each combat
+            // and once each round, and a strike for blood.
+            ["w74", "Lambach (G2)", { pre: "basic" as const, ani: "superior" as const, aus: "superior" as const, dom: "superior" as const, vic: "superior" as const }],
+            ["w75", "Lady Vadislava (G5)", { nec: "basic" as const, ani: "superior" as const, aus: "superior" as const, dom: "superior" as const, vic: "superior" as const }],
+            ["w76", "Laika (G4)", { chi: "basic" as const, obf: "basic" as const, vic: "basic" as const, ani: "superior" as const, aus: "superior" as const }],
           ] as const
         ).map(([suffix, crypt, disciplines]) => {
           const brujahAntitribu = WAVE_134_CRYPT.has(crypt);
@@ -2067,7 +2086,7 @@ function fourSeatGame(seed: number): GameState {
               : {}),
             // Bundle E: printed clan, title, and capacity. Ludmijla has her
             // printed name, which Rurik reads.
-            ...((["w64", "w65", "w66", "w67", "w68", "w69", "w70", "w71", "w72", "w73"] as string[]).includes(suffix)
+            ...((["w64", "w65", "w66", "w67", "w68", "w69", "w70", "w71", "w72", "w73", "w74", "w75", "w76"] as string[]).includes(suffix)
               ? { clan: "Tzimisce" as const }
               : {}),
             ...(crypt === "Ludmijla Rakoczy (G5)"
@@ -2079,6 +2098,8 @@ function fourSeatGame(seed: number): GameState {
               ? { title: "archbishop" as const, titleCity: "Mexico City", capacity: 9 }
               : {}),
             ...(crypt === "Radu Bistri (G4)" ? { title: "cardinal" as const, capacity: 8 } : {}),
+            ...(crypt === "Lambach (G2)" ? { title: "cardinal" as const, capacity: 10 } : {}),
+            ...(crypt === "Lady Vadislava (G5)" ? { title: "priscus" as const, capacity: 9 } : {}),
             ...(crypt === "Tryphosa (G4)"
               ? { clan: "Malkavian" as const, sect: "camarilla" as const, title: "prince" as const, titleCity: "Rome" }
               : {}),

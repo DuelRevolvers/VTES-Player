@@ -460,4 +460,40 @@ describe("a one-use discount is spent by the play it priced", () => {
     pick(engine, "play:Song in the Dark");
     expect(discount()).toHaveLength(0);
   });
+
+  it("another Methuselah's War Ghoul doesn't use up Szlachta Assistant's", () => {
+    const GHOUL = "play:War Ghoul";
+    const { state, engine } = board((s) => {
+      must(s, "V1").clan = "Tzimisce";
+      must(s, "M").clan = "Tzimisce";
+      attach(s, "V1", "sa", "Szlachta Assistant");
+      give(s, "Alice", "War Ghoul");
+      give(s, "Bob", "War Ghoul");
+    });
+    const mods = (who: string): number => (seat(state, who).playCostMods ?? []).length;
+    expect(play(engine, GHOUL).cost!.pool).toBe(3);
+    pick(engine, "ability:Szlachta Assistant:sa:discount");
+    expect(play(engine, GHOUL).cost!.pool).toBe(1);
+    expect([mods("Alice"), mods("Bob")]).toEqual([1, 0]);
+
+    // Bob recruits his at the full price, and Alice keeps her discount.
+    drive(engine, () => engine.decision()?.seat === "Bob" && engine.decision()?.window === "turn.minion");
+    expect(play(engine, GHOUL).cost!.pool).toBe(3);
+    const pool = (who: string): number => seat(state, who).pool;
+    /** Take the action, which is paid for as it succeeds (p. 27). */
+    const recruit = (who: string): number => {
+      const before = pool(who);
+      pick(engine, GHOUL);
+      drive(engine, () => pool(who) < before);
+      return before - pool(who);
+    };
+    expect(recruit("Bob")).toBe(3);
+    expect([mods("Alice"), mods("Bob")]).toEqual([1, 0]);
+
+    // Hers prices her own War Ghoul, once.
+    drive(engine, () => engine.decision()?.seat === "Alice" && engine.decision()?.window === "turn.minion");
+    expect(play(engine, GHOUL).cost!.pool).toBe(1);
+    expect(recruit("Alice")).toBe(1);
+    expect(mods("Alice")).toBe(0);
+  });
 });
