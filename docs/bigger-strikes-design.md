@@ -88,6 +88,10 @@ weapon compiler.
 
 ## §4 — A ruling the existing design already honoured
 
+**Superseded in 0.13.81.** The ruling is about Bundi, whose strike is a hand
+strike. Under Immortal Grapple, the weapon variant is now offered only for a
+weapon like that (`docs/brujah-camarilla-design.md` §13.3).
+
 > "The 'make a melee strike' option can be used with Bundi while **Immortal
 > Grapple** is in effect." [LSJ 20090114]
 

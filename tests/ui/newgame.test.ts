@@ -321,6 +321,18 @@ describe("precon play-style lines", () => {
     expect(line("Sabbat War")).not.toBeNull();
   });
 
+  it("gives the Camarilla Brujah decks lines of their own, not the Anarch deck's", () => {
+    const line = (set: string) => preconStyle("Brujah", set);
+    expect(line("Fifth Edition (Anarch)")).toMatch(/Anarch/);
+    expect(line("New Blood II")).toBe(line("Fifth Edition (Anarch)"));
+    const camarilla = ["Camarilla Edition", "Keepers of Tradition"].map(line);
+    for (const l of camarilla) {
+      expect(l).toMatch(/Camarilla/);
+      expect(l).not.toMatch(/Anarch/);
+    }
+    expect(camarilla[0]).not.toBe(camarilla[1]);
+  });
+
   it("shares one line between a clan's full deck and its New Blood half", () => {
     // Deliberate: they are the same clan and the same plan at half the
     // size, and two lines that drifted apart would be worse than one.

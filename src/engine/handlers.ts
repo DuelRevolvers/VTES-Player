@@ -198,7 +198,9 @@ export interface EngineOps {
     minion: MinionId,
     cardId: CardInstanceId,
     amount: number,
-    scope?: "round" | "combat",
+    /** How often: once each round (the default), each combat, or, for
+     *  Bundi's "1 damage from each melee weapon strike", each strike. */
+    scope?: "round" | "combat" | "strike",
   ): void;
   /** "Gets a strength of N this combat" (frame-scoped). */
   setCombatStrength(play: CardPlayFrame, value: number): void;
@@ -337,8 +339,13 @@ export interface EngineOps {
    *  [ANK 20191219]. docs/hand-play-design.md §14.17.17 */
   markAboutToEndPlayed(): void;
   /** "Queue a combat with the opposing minion" when combat is about to
-   *  end (Psyche! superior). docs/keepers-of-tradition-design.md §1 */
+   *  end (Psyche! superior), or "begin another combat" after it (Akram).
+   *  docs/keepers-of-tradition-design.md §1 */
   queueRematch(): void;
+  /** "For the remainder of the combat, each time you replace a card, draw
+   *  an additional card and discard" (Infernal Pursuit superior), for the
+   *  card's player. docs/brujah-camarilla-design.md §14.4 */
+  grantReplaceExtra(play: CardPlayFrame): void;
   /** "Strikes that are not hand strikes cannot be used this round (by
    *  either combatant)" (Immortal Grapple). */
   restrictToHandStrikes(): void;
@@ -360,6 +367,9 @@ export interface EngineOps {
   /** The minion-addressed form of `grantAdditionalStrike`, for a card in
    *  play (which has no `CardPlayFrame`). */
   grantAdditionalStrikeTo(minion: MinionId, count: number, limited: boolean): void;
+  /** "This vampire cannot use any additional strikes this round"
+   *  (Stutter-Step superior). docs/brujah-camarilla-design.md §14.3 */
+  barOwnAdditionalStrikes(play: CardPlayFrame): void;
   /** "Ammo. … for the remainder of this combat" — load one ammo card into
    *  one gun, by the gun's card id (docs/ammo-design.md §4). */
   loadAmmo(gun: CardInstanceId, load: AmmoLoad): void;
@@ -1161,6 +1171,8 @@ export interface EngineOps {
       /** A strike printed on an ally's BODY that is a hand strike
        *  (Escaped Mental Patient): `source: "hand"`, no weapon card. */
       hand?: boolean;
+      /** A weapon strike that is a hand strike too (Bundi). */
+      handStrike?: boolean;
       /** "…burn him at the end of combat if this strike has resolved". */
       burnSelfIfResolved?: boolean;
       /** The Disciplines the strike requires, for "strikes that require
@@ -1172,6 +1184,9 @@ export interface EngineOps {
 
 export interface CardStrikeParams {
   handBonus?: number;
+  /** The card prints "Strike: hand strike" (`Strike.handStrike`). A strike
+   *  for strength damage that isn't one (Earthshock) leaves it off. */
+  handStrike?: boolean;
   /** "Strike: put this card on the opposing minion with N counters". */
   attachToVictim?: {
     counters?: number;
@@ -1473,6 +1488,9 @@ export interface CardHandler {
      *  clan's minion may carry it but not strike with it, by a card that
      *  says "use a melee weapon strike" either. */
     usableByClan?: string;
+    /** "This strike is both a hand strike and a melee weapon strike"
+     *  (Bundi). docs/brujah-camarilla-design.md §13.3 */
+    handStrike?: boolean;
   };
   weaponProfile?: {
     /** Strength and other bonuses are NOT counted [LSJ 20020821]
@@ -1509,6 +1527,11 @@ export interface CardHandler {
    *  so no card reads another card's spec.
    *  docs/vozhd-allies-design.md §5 */
   isStrikeCard?(mode: DisciplineLevel | null, variant?: string): boolean;
+  /** Is this mode's replacement drawn once the card has resolved, because
+   *  its own effect reaches that draw (Infernal Pursuit superior)? Per
+   *  MODE, so not a `delayedReplace` value.
+   *  docs/brujah-camarilla-design.md §14.4 */
+  replacesOnResolve?(mode: DisciplineLevel | null, variant?: string): boolean;
   /** Printed keywords ("Grapple.", "Aim.") — neither a card type nor a
    *  Discipline. Answered centrally in `compileSpec` and stamped onto
    *  `CardPlayFrame.keywords` at push, so a card filtering on one never
@@ -1969,6 +1992,16 @@ export interface CardHandler {
     entry: PermanentInPlay,
     owner: { seat: SeatId; minion: MinionId | null },
     info: { acting: MinionId; opposing: MinionId },
+    ops: EngineOps,
+  ): void;
+  /** A combat is complete: its last End of Round step has closed, and no
+   *  after-combat effect has happened yet. Its frame is still on the stack,
+   *  so this may raise a choice (Akram's rematch). Called once a combat.
+   *  docs/brujah-camarilla-design.md §14.2 */
+  onCombatEnding?(
+    entry: PermanentInPlay,
+    owner: { seat: SeatId; minion: MinionId | null },
+    cf: CombatFrame,
     ops: EngineOps,
   ): void;
   /** A combat has ended (Monster). The `CombatEnded` event carries only

@@ -631,6 +631,10 @@ export type HeldReplacement = (
    *  action, then moved onto that action's `drawAfter`.
    *  docs/equip-unlocks-design.md §3 */
   | { kind: "ownAction" }
+  /** One card, drawn as soon as the card has resolved, because its own
+   *  effect reaches that draw (Infernal Pursuit superior).
+   *  docs/brujah-camarilla-design.md §14.4 */
+  | { kind: "resolve" }
 ) & {
   /** The minion that played the card AS AN ACTING MINION, carried to the
    *  moment the replacement is drawn (Learjet). docs/malkavian-design.md §7.2 */
@@ -642,6 +646,24 @@ export type HeldReplacement = (
 export interface ReplaceBy {
   seat: SeatId;
   by: MinionId;
+}
+
+/** One replacement that brings additional cards (Infernal Pursuit).
+ *  "Replace and draw the additional cards one replacement at a time,
+ *  discarding each time X cards" [ANK 20180925-1].
+ *  docs/brujah-camarilla-design.md §14.4 */
+export interface ReplaceExtraOwed {
+  seat: SeatId;
+  /** The replacement itself isn't drawn yet: an earlier one is unfinished. */
+  waiting: boolean;
+  /** Additional cards still to draw. */
+  left: number;
+  /** Additional cards that arrived and aren't discarded for yet. */
+  drawn: number;
+  /** The hand before the last additional draw, which may be a question. */
+  handWas?: number;
+  /** The minion that played the replaced card as an acting minion (Learjet). */
+  by?: MinionId;
 }
 
 export interface PlayCostMod {
@@ -3895,14 +3917,19 @@ export interface PendingDamage {
   fromGun?: boolean;
   /** This damage came from a HAND strike — the question Forearm Block
    *  asks ("prevent 2 damage from the opposing minion's next hand
-   *  strike"). Read off `strike.source`, so a melee weapon is not one.
-   *  docs/first-strike-cards-design.md §2 */
+   *  strike"). Asked of `isHandStrike`, so a melee weapon's strike is not
+   *  one, except Bundi's. docs/first-strike-cards-design.md §2 */
   fromHandStrike?: boolean;
   /** The MELEE WEAPON whose strike made this damage — "if any of the damage
    *  was from the opposing minion's melee weapon, that weapon is destroyed"
    *  (Armor of Vitality superior). Set at the push chokepoint, beside
    *  `fromGun`, for the same reason. docs/keepers-of-tradition-design.md §1 */
   fromMeleeWeapon?: CardInstanceId;
+  /** Cards in play that already prevented part of THIS strike's damage:
+   *  "Bearer may prevent 1 damage from EACH melee weapon strike" (Bundi).
+   *  On the item, because the limit is one strike, which a round or combat
+   *  latch can't say. docs/brujah-camarilla-design.md §13.4 */
+  preventedBy?: CardInstanceId[];
   /** "If MORE THAN N damage is inflicted on an opposing vampire by this
    *  weapon in a given combat, that vampire is sent to torpor" (Wooden
    *  Stake): the weapon and N, on the item because the weapon can have
@@ -3997,6 +4024,11 @@ export interface Strike {
   name: string | null;
   /** Added to effective strength for hand-based damage (Roundhouse). */
   handBonus: number;
+  /** Also a HAND STRIKE, whatever `source` says: a card's "Strike: hand
+   *  strike at +N damage", and Bundi's strike, "both a hand strike and a
+   *  melee weapon strike". Read only through `isHandStrike`.
+   *  docs/brujah-camarilla-design.md §13.3 */
+  handStrike?: true;
   /** The disciplines the CARD that made this strike required ("strikes
    *  that require Potence", Increased Strength). Absent on a plain hand
    *  or weapon strike. docs/commons-design.md §3.1 */
@@ -4165,6 +4197,30 @@ export const HAND_STRIKE: Strike = {
   aggravated: false,
   stealBlood: 0,
 };
+
+/**
+ * Is this strike a hand strike? The one question for every card that says
+ * "hand strike" (Wolf Claws, Hektor, Forearm Block).
+ *
+ * `source` can't answer it. It says where the damage formula comes from: a
+ * card's hand strike has `source: "card"`, Bundi's has `"weapon"`, and the
+ * granted dodge, combat-ends, and suppressed strikes are built from
+ * `HAND_STRIKE`. docs/brujah-camarilla-design.md §13.3
+ */
+export function isHandStrike(s: Strike): boolean {
+  return (
+    s.handStrike === true ||
+    (s.source === "hand" && s.damage === null && !s.dodge && !s.combatEnds)
+  );
+}
+
+/** A dodge that is nothing else, so it inflicts no damage of its own.
+ *  Stutter-Step's strike "is both a hand strike and a dodge"
+ *  [LSJ 20010919]: `dodge` still protects its minion, and the hand strike
+ *  still inflicts. docs/brujah-camarilla-design.md §14.5 */
+export function dodgesOnly(s: Strike): boolean {
+  return s.dodge && !isHandStrike(s);
+}
 
 /**
  * What one ammo card does to the gun it was loaded into
@@ -4606,8 +4662,8 @@ export interface CombatFrame {
    */
   aimRiders?: { acting: AimRider[]; opposing: AimRider[] };
   /** "…cannot use any ADDITIONAL STRIKES or presses this round" (Target
-   *  Head). Keyed by the BARRED side, round-scoped. [LSJ 20011214-5]: the
-   *  minion cannot even play a card that provides an additional strike,
+   *  Head), and Stutter-Step superior's own vampire. Keyed by the BARRED
+   *  side, round-scoped. [LSJ 20011214-5]: the minion cannot even play a card that provides an additional strike,
    *  so this gates options as well as grants. */
   noAdditionalStrikes?: { acting: boolean; opposing: boolean };
   /**
@@ -4821,6 +4877,14 @@ export interface CombatFrame {
   /** Which of `drawAfterCombat`'s draws were for a card an acting minion
    *  played (Learjet). docs/malkavian-design.md §7.2 */
   drawAfterCombatBy?: ReplaceBy[];
+  /** "For the remainder of the combat, each time you replace a card, draw
+   *  an additional card and discard down to your hand size" (Infernal
+   *  Pursuit): one entry for each copy in effect.
+   *  docs/brujah-camarilla-design.md §14.4 */
+  replaceExtra?: Array<{ seat: SeatId; cardName: string; cardId: CardInstanceId }>;
+  /** The replacements those copies add to, oldest first, until each one's
+   *  discards are done. */
+  replaceExtraOwed?: ReplaceExtraOwed[];
   /** "…inflict N unpreventable environmental damage on the acting vampire
    *  AFTER THE COMBAT ENDS" (FBI Special Affairs Division). Queued on the
    *  frame and drained at the engine's one `CombatEnded` site — the
@@ -4868,6 +4932,11 @@ export interface CombatFrame {
    *  after combat is lost [LSJ 19980109] [RTR 20020501].
    *  docs/keepers-of-tradition-design.md §1 */
   rematch?: boolean;
+  /** The cards in play have been asked about this combat's end
+   *  (`onCombatEnding`: Akram's "after completing combat"), so a question
+   *  one of them raised is asked once.
+   *  docs/brujah-camarilla-design.md §14.2 */
+  endingAsked?: boolean;
   /** An "only usable if combat is about to end" card resolved (Hunting the
    *  Quarry basic). A card that starts a new round when combat "would end"
    *  can't be played after it [ANK 20191219]. Never reset: once it is set, no
@@ -6493,6 +6562,40 @@ export function nextStriker(cf: CombatFrame): "acting" | "opposing" | null {
     if (strikeParticipant(cf, side) && cf.strikes[side] === null) return side;
   }
   return null;
+}
+
+/**
+ * Is the strike `side` chooses now fixed by a card: "this minion's initial
+ * strike this round WILL BE strike: hand strike" (Haymaker), or "1 additional
+ * strike: DODGE" (Wind Dance superior)? The engine offers that strike alone,
+ * and every strike source in play asks here and offers nothing.
+ * docs/brujah-camarilla-design.md §13.8
+ */
+export function strikeForced(cf: CombatFrame, side: "acting" | "opposing"): boolean {
+  return cf.strikeRound === "normal"
+    ? (cf.forcedHandStrike?.[side] ?? null) !== null
+    : cf.forcedAdditionalStrike[side] !== null;
+}
+
+/** Is there "already a combat queued" [RTR 20020501]? Psyche!'s rematch
+ *  after this one, or a combat queued on the action (Hedonism). The one
+ *  question for every card that queues another: Psyche! and Akram.
+ *  docs/brujah-camarilla-design.md §14.2 */
+export function combatQueued(state: GameState, cf: CombatFrame): boolean {
+  if (cf.rematch) return true;
+  return state.frames.some((f) => f.kind === "action" && f.queuedCombats.length > 0);
+}
+
+/** The combatants that burn as this combat ends: an ally that exists only
+ *  for one fight (Blood Brother Ambush), and a striker whose own strike
+ *  burns him then (Escaped Mental Patient). Total, because either may be
+ *  gone already. */
+export function burnedAtCombatEnd(state: GameState, cf: CombatFrame): MinionId[] {
+  const oneFight = [cf.acting, cf.opposing].filter((id) =>
+    findMinion(state, id)?.attached.some((p) => p.statics.burnAtCombatEnd),
+  );
+  const struck = (cf.burnAtCombatEnd ?? []).filter((id) => findMinion(state, id));
+  return [...new Set([...oneFight, ...struck])];
 }
 
 /** Has an effect already SET this round's range? The one question every

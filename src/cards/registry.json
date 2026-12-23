@@ -1,5 +1,5 @@
 {
- "fetchedAt": "2026-12-23T05:48:02.619Z",
+ "fetchedAt": "2026-12-23T13:01:36.942Z",
  "pool": [
   "Fifth Edition",
   "Fifth Edition (Anarch)",
@@ -2553,6 +2553,28 @@
      "Legacies of Blood",
      "Heirs to the Blood",
      "2023 Belgian Championship Promo"
+    ]
+   },
+   "supported": true
+  },
+  "100267": {
+   "card": {
+    "kind": "library",
+    "id": 100267,
+    "name": "Bundi",
+    "types": [
+     "Equipment"
+    ],
+    "clans": [],
+    "disciplines": [],
+    "poolCost": 2,
+    "bloodCost": null,
+    "cardText": "Melee weapon.\nStrike: hand strike at +1 damage. (This strike is both a hand strike and a melee weapon strike). Bearer may prevent 1 damage from each melee weapon strike made against him or her.",
+    "burnOption": false,
+    "image": "https://static.krcg.org/card/bundi.jpg",
+    "sets": [
+     "Lords of the Night",
+     "Keepers of Tradition"
     ]
    },
    "supported": true
@@ -7485,6 +7507,32 @@
    },
    "supported": true
   },
+  "100739": {
+   "card": {
+    "kind": "library",
+    "id": 100739,
+    "name": "Flak Jacket",
+    "types": [
+     "Equipment"
+    ],
+    "clans": [],
+    "disciplines": [],
+    "poolCost": 1,
+    "bloodCost": null,
+    "cardText": "Equipment.\nThe minion with this equipment may prevent 1 damage each combat.",
+    "burnOption": false,
+    "image": "https://static.krcg.org/card/flakjacket.jpg",
+    "sets": [
+     "Jyhad",
+     "Vampire: The Eternal Struggle",
+     "Sabbat War",
+     "Final Nights",
+     "Camarilla Edition",
+     "Legacies of Blood"
+    ]
+   },
+   "supported": true
+  },
   "100742": {
    "card": {
     "kind": "library",
@@ -9487,6 +9535,32 @@
      "Sabbat",
      "Black Hand",
      "Third Edition"
+    ]
+   },
+   "supported": true
+  },
+  "100980": {
+   "card": {
+    "kind": "library",
+    "id": 100980,
+    "name": "Infernal Pursuit",
+    "types": [
+     "Combat"
+    ],
+    "clans": [],
+    "disciplines": [
+     "cel"
+    ],
+    "poolCost": null,
+    "bloodCost": null,
+    "cardText": "[cel] Press.\n[CEL] For the remainder of the combat, each time you replace a card (including when you draw to replace this card), draw an additional card and discard down to your hand size.",
+    "burnOption": false,
+    "image": "https://static.krcg.org/card/infernalpursuit.jpg",
+    "sets": [
+     "Jyhad",
+     "Vampire: The Eternal Struggle",
+     "Camarilla Edition",
+     "Legacies of Blood"
     ]
    },
    "supported": true
@@ -18034,6 +18108,32 @@
    },
    "supported": true
   },
+  "101889": {
+   "card": {
+    "kind": "library",
+    "id": 101889,
+    "name": "Stutter-Step",
+    "types": [
+     "Combat"
+    ],
+    "clans": [],
+    "disciplines": [
+     "cel"
+    ],
+    "poolCost": null,
+    "bloodCost": null,
+    "cardText": "[cel] Strike: dodge.\n[CEL] Strike: hand strike and dodge. Only usable if both strike: hand strike and strike: dodges could be chosen (individually). Only usable at close range. Not usable as an additional strike, and this vampire cannot use any additional strikes this round.",
+    "burnOption": false,
+    "image": "https://static.krcg.org/card/stutterstep.jpg",
+    "sets": [
+     "Final Nights",
+     "Camarilla Edition",
+     "Kindred Most Wanted",
+     "Keepers of Tradition"
+    ]
+   },
+   "supported": true
+  },
   "101891": {
    "card": {
     "kind": "library",
@@ -24889,6 +24989,30 @@
      "Keepers of Tradition Reprint",
      "Keepers of Tradition",
      "First Blood"
+    ]
+   },
+   "supported": true
+  },
+  "200033": {
+   "card": {
+    "kind": "crypt",
+    "id": 200033,
+    "name": "Akram (G2)",
+    "clan": "Brujah",
+    "capacity": 8,
+    "group": 2,
+    "disciplines": {
+     "Pot": "basic",
+     "Pre": "basic",
+     "Cel": "superior",
+     "Qui": "superior"
+    },
+    "cardText": "Camarilla primogen: Once each turn after completing combat, if Akram and the opposing minion are still ready, Akram may burn 1 blood to begin another combat with the opposing minion.",
+    "advanced": false,
+    "image": "https://static.krcg.org/card/akramg2.jpg",
+    "sets": [
+     "Ancient Hearts",
+     "Camarilla Edition"
     ]
    },
    "supported": true
@@ -38640,6 +38764,232 @@
    ]
   },
   {
+   "set": "Camarilla Edition",
+   "name": "Brujah",
+   "cards": [
+    {
+     "id": 100020,
+     "copies": 2
+    },
+    {
+     "id": 100060,
+     "copies": 1
+    },
+    {
+     "id": 100199,
+     "copies": 1
+    },
+    {
+     "id": 100202,
+     "copies": 1
+    },
+    {
+     "id": 100227,
+     "copies": 4
+    },
+    {
+     "id": 100266,
+     "copies": 7
+    },
+    {
+     "id": 100271,
+     "copies": 1
+    },
+    {
+     "id": 100277,
+     "copies": 1
+    },
+    {
+     "id": 100392,
+     "copies": 1
+    },
+    {
+     "id": 100549,
+     "copies": 1
+    },
+    {
+     "id": 100586,
+     "copies": 2
+    },
+    {
+     "id": 100640,
+     "copies": 5
+    },
+    {
+     "id": 100698,
+     "copies": 1
+    },
+    {
+     "id": 100704,
+     "copies": 1
+    },
+    {
+     "id": 100739,
+     "copies": 1
+    },
+    {
+     "id": 100744,
+     "copies": 6
+    },
+    {
+     "id": 100784,
+     "copies": 1
+    },
+    {
+     "id": 100897,
+     "copies": 2
+    },
+    {
+     "id": 100951,
+     "copies": 1
+    },
+    {
+     "id": 100959,
+     "copies": 2
+    },
+    {
+     "id": 100980,
+     "copies": 1
+    },
+    {
+     "id": 101007,
+     "copies": 1
+    },
+    {
+     "id": 101089,
+     "copies": 1
+    },
+    {
+     "id": 101190,
+     "copies": 1
+    },
+    {
+     "id": 101209,
+     "copies": 1
+    },
+    {
+     "id": 101217,
+     "copies": 1
+    },
+    {
+     "id": 101229,
+     "copies": 1
+    },
+    {
+     "id": 101341,
+     "copies": 1
+    },
+    {
+     "id": 101507,
+     "copies": 1
+    },
+    {
+     "id": 101539,
+     "copies": 1
+    },
+    {
+     "id": 101669,
+     "copies": 2
+    },
+    {
+     "id": 101685,
+     "copies": 1
+    },
+    {
+     "id": 101844,
+     "copies": 1
+    },
+    {
+     "id": 101856,
+     "copies": 1
+    },
+    {
+     "id": 101889,
+     "copies": 1
+    },
+    {
+     "id": 101945,
+     "copies": 2
+    },
+    {
+     "id": 101982,
+     "copies": 4
+    },
+    {
+     "id": 101983,
+     "copies": 5
+    },
+    {
+     "id": 102012,
+     "copies": 1
+    },
+    {
+     "id": 102014,
+     "copies": 1
+    },
+    {
+     "id": 102137,
+     "copies": 4
+    },
+    {
+     "id": 102150,
+     "copies": 1
+    },
+    {
+     "id": 102192,
+     "copies": 1
+    },
+    {
+     "id": 200033,
+     "copies": 1
+    },
+    {
+     "id": 200056,
+     "copies": 1
+    },
+    {
+     "id": 200216,
+     "copies": 1
+    },
+    {
+     "id": 200289,
+     "copies": 1
+    },
+    {
+     "id": 200364,
+     "copies": 1
+    },
+    {
+     "id": 200554,
+     "copies": 1
+    },
+    {
+     "id": 200975,
+     "copies": 1
+    },
+    {
+     "id": 201135,
+     "copies": 1
+    },
+    {
+     "id": 201169,
+     "copies": 1
+    },
+    {
+     "id": 201362,
+     "copies": 1
+    },
+    {
+     "id": 201428,
+     "copies": 1
+    },
+    {
+     "id": 201458,
+     "copies": 1
+    }
+   ]
+  },
+  {
    "set": "First Blood",
    "name": "Malkavian",
    "cards": [
@@ -39166,6 +39516,156 @@
     {
      "id": 201438,
      "copies": 1
+    }
+   ]
+  },
+  {
+   "set": "Keepers of Tradition",
+   "name": "Brujah",
+   "cards": [
+    {
+     "id": 100130,
+     "copies": 4
+    },
+    {
+     "id": 100264,
+     "copies": 6
+    },
+    {
+     "id": 100267,
+     "copies": 2
+    },
+    {
+     "id": 100312,
+     "copies": 1
+    },
+    {
+     "id": 100591,
+     "copies": 1
+    },
+    {
+     "id": 100647,
+     "copies": 4
+    },
+    {
+     "id": 100653,
+     "copies": 2
+    },
+    {
+     "id": 100732,
+     "copies": 2
+    },
+    {
+     "id": 100886,
+     "copies": 5
+    },
+    {
+     "id": 100959,
+     "copies": 3
+    },
+    {
+     "id": 101067,
+     "copies": 1
+    },
+    {
+     "id": 101145,
+     "copies": 2
+    },
+    {
+     "id": 101295,
+     "copies": 1
+    },
+    {
+     "id": 101321,
+     "copies": 3
+    },
+    {
+     "id": 101398,
+     "copies": 1
+    },
+    {
+     "id": 101424,
+     "copies": 1
+    },
+    {
+     "id": 101480,
+     "copies": 1
+    },
+    {
+     "id": 101507,
+     "copies": 3
+    },
+    {
+     "id": 101513,
+     "copies": 3
+    },
+    {
+     "id": 101594,
+     "copies": 3
+    },
+    {
+     "id": 101610,
+     "copies": 5
+    },
+    {
+     "id": 101715,
+     "copies": 1
+    },
+    {
+     "id": 101798,
+     "copies": 4
+    },
+    {
+     "id": 101889,
+     "copies": 4
+    },
+    {
+     "id": 101945,
+     "copies": 3
+    },
+    {
+     "id": 101958,
+     "copies": 1
+    },
+    {
+     "id": 101993,
+     "copies": 3
+    },
+    {
+     "id": 102113,
+     "copies": 2
+    },
+    {
+     "id": 102169,
+     "copies": 3
+    },
+    {
+     "id": 102200,
+     "copies": 2
+    },
+    {
+     "id": 200011,
+     "copies": 2
+    },
+    {
+     "id": 200494,
+     "copies": 2
+    },
+    {
+     "id": 200591,
+     "copies": 2
+    },
+    {
+     "id": 200675,
+     "copies": 2
+    },
+    {
+     "id": 201176,
+     "copies": 2
+    },
+    {
+     "id": 201379,
+     "copies": 2
     }
    ]
   },

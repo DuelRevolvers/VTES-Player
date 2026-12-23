@@ -7,7 +7,7 @@
  */
 
 import type { ActionFrame, CardHandler, CardInstanceId, CardPlayFrame, ChoiceFrame, ConditionalStatic, MinionId, EngineOps, GameState, HandlerRegistry, LegalOption, MinionState, PermanentInPlay, PermanentStatics, PlayContext, PlayCostCardType, SeatId, VampireTitle } from "../../engine/index.ts";
-import { sequencingOrder, barsFrenzyCards, cannotDiablerize, blockEligibleSeats, blockWouldSucceed, bleedGateBlood, bleedBarred, canReact, reactionsBarred, mayAttemptBlock, canAct, isMinionCardPlay, isGehennaTags, playCostFor, canGainBlood, capacityOf, CITY_TITLES, disciplinesOf, nextStriker, handSizeOf, minionHasTag, currentBleed, currentIntercept, currentStealth, findMinion, getMinion, getSeat, hasVoice, isReady, maneuverBarred, noTimingWindow, playOptionId, predatorOf, preyOf, referendumOpenToPlay, untargetableBy, vampireMayVote, vampireVotes, equipmentMovable, locationsOf, ALL_DISCIPLINES, ALL_CLANS } from "../../engine/index.ts";
+import { sequencingOrder, barsFrenzyCards, cannotDiablerize, blockEligibleSeats, blockWouldSucceed, bleedGateBlood, bleedBarred, canReact, reactionsBarred, mayAttemptBlock, canAct, isMinionCardPlay, isGehennaTags, playCostFor, canGainBlood, capacityOf, CITY_TITLES, disciplinesOf, nextStriker, strikeForced, handSizeOf, minionHasTag, currentBleed, currentIntercept, currentStealth, findMinion, getMinion, getSeat, hasVoice, isReady, maneuverBarred, noTimingWindow, playOptionId, predatorOf, preyOf, referendumOpenToPlay, untargetableBy, vampireMayVote, vampireVotes, equipmentMovable, locationsOf, ALL_DISCIPLINES, ALL_CLANS } from "../../engine/index.ts";
 import {
   allocToParams,
   applyReferendumRiders,
@@ -19323,6 +19323,90 @@ export const cardSpecs: CardSpec[] = [
     usable: [],
     modes: [{ level: "basic", discipline: null, effects: [{ kind: "refSwitchSeats" }] }],
   },
+  // --- Bundle D wave D7: equipment that prevents
+  //     (docs/brujah-camarilla-design.md §13) ---
+  {
+    // "The minion with this equipment may prevent 1 damage each combat."
+    // Any damage: no "only one" either, so two copies prevent 1 each.
+    krcgId: 100739,
+    name: "Flak Jacket",
+    cardType: "equipment",
+    bloodCost: 0,
+    poolCost: 1,
+    permanent: {
+      where: "bearer",
+      statics: {},
+      tags: ["Flak Jacket"],
+      preventByStrikeSource: { fromGun: 1, otherwise: 1 },
+    },
+    usable: [],
+    modes: [{ level: "basic", discipline: null, effects: [] }],
+  },
+  {
+    // "Melee weapon. Strike: hand strike at +1 damage. (This strike is both
+    //  a hand strike and a melee weapon strike). Bearer may prevent 1 damage
+    //  from each melee weapon strike made against him or her."
+    krcgId: 100267,
+    name: "Bundi",
+    cardType: "equipment",
+    bloodCost: 0,
+    poolCost: 2,
+    weapon: { damage: null, handBonus: 1, ranged: false, aggravated: false, handStrike: true },
+    permanent: {
+      where: "bearer",
+      statics: {},
+      tags: ["weapon", "melee"],
+      preventEachMeleeStrike: 1,
+    },
+    usable: [],
+    modes: [{ level: "basic", discipline: null, effects: [] }],
+  },
+  // --- Bundle D wave D8: strikes and the combat loop
+  //     (docs/brujah-camarilla-design.md §14) ---
+  {
+    // "[cel] Strike: dodge. [CEL] Strike: hand strike and dodge. Only usable
+    //  if both strike: hand strike and strike: dodges could be chosen
+    //  (individually). Only usable at close range. Not usable as an
+    //  additional strike, and this vampire cannot use any additional strikes
+    //  this round." "Both could be chosen" needs no term of its own: Immortal
+    // Grapple refuses a dodge, and a forced or committed strike offers no
+    // card at all.
+    krcgId: 101889,
+    name: "Stutter-Step",
+    cardType: "combat",
+    bloodCost: 0,
+    usable: [],
+    modes: [
+      { level: "basic", discipline: "cel", effects: [{ kind: "strikeDodge" }] },
+      {
+        level: "superior",
+        discipline: "cel",
+        usable: ["onlyAtCloseRange", "notAsAdditionalStrike"],
+        effects: [
+          { kind: "strikeDodge", withHandStrike: true },
+          { kind: "noAdditionalStrikesSelf" },
+        ],
+      },
+    ],
+  },
+  {
+    // "[cel] Press. [CEL] For the remainder of the combat, each time you
+    //  replace a card (including when you draw to replace this card), draw an
+    //  additional card and discard down to your hand size."
+    krcgId: 100980,
+    name: "Infernal Pursuit",
+    cardType: "combat",
+    bloodCost: 0,
+    usable: [],
+    modes: [
+      { level: "basic", discipline: "cel", effects: [{ kind: "press", continueOnly: false }] },
+      {
+        level: "superior",
+        discipline: "cel",
+        effects: [{ kind: "extraOnReplace", ownReplacement: true }],
+      },
+    ],
+  },
   // --- Bundle C wave 138: equipment and Rave
   //     (docs/brujah-antitribu-design.md §10) ---
   {
@@ -23625,6 +23709,11 @@ export const cryptSpecs: CardSpec[] = [
     statics: { bleed: 1 },
     unlockBloodToUncontrolled: { amount: 2, youngerOnly: true },
   }),
+  // Bundle D, wave D8 (docs/brujah-camarilla-design.md §14.2).
+  // "Camarilla primogen: Once each turn after completing combat, if Akram
+  //  and the opposing minion are still ready, Akram may burn 1 blood to
+  //  begin another combat with the opposing minion."
+  cryptPerm(200033, "Akram (G2)", { rematchAfterCombat: { bloodCost: 1 } }),
 ];
 
 /** A crypt card whose whole ability is unconditional statics. */
@@ -27839,7 +27928,7 @@ const magnum44: CardHandler = {
       ];
     }
     if (ctx.window === "combat.chooseStrike") {
-      if (nextStriker(cf) !== side) return [];
+      if (nextStriker(cf) !== side || strikeForced(cf, side)) return [];
       const committed = cf.committedStrike[side];
       if (committed !== null && committed !== entry.card.id) return [];
       // "Strikes that are not hand strikes cannot be used this round"
@@ -33037,7 +33126,7 @@ const weightedWalkingStick: CardHandler = (() => {
       if (!side) return [];
       // "The opposing minion cannot use equipment" (Terror Frenzy).
       if (cf.restrict[side].equipment) return [];
-      if (nextStriker(cf) !== side) return [];
+      if (nextStriker(cf) !== side || strikeForced(cf, side)) return [];
       const committed = cf.committedStrike[side];
       if (committed !== null && committed !== entry.card.id) return [];
       // "Strikes that are not hand strikes cannot be used this round"
