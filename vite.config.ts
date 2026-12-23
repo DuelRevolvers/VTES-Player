@@ -1,7 +1,6 @@
 import { appendFileSync, mkdirSync } from "node:fs";
 import { basename, resolve } from "node:path";
-import type { Plugin } from "vite";
-import { defineConfig } from "vite";
+import { configDefaults, defineConfig, type Plugin } from "vitest/config";
 
 /**
  * Writes each playthrough's log into `logs/` in the repo
@@ -60,5 +59,10 @@ export default defineConfig({
   build: {
     target: "es2022",
     sourcemap: true,
+  },
+  test: {
+    // Worktrees under .claude/ hold their own copies of the tests. Don't
+    // write "**/.claude/**": inside a worktree, that matches every test.
+    exclude: [...configDefaults.exclude, ".claude/**"],
   },
 });

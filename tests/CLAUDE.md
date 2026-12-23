@@ -1,6 +1,6 @@
 # Tests
 
-Every card lands with a deterministic scenario test in `tests/cards/`, written with `runTrace`. Run one file with `npx vitest run tests/cards/<name>.test.ts --exclude ".claude/**"`; without the exclusion, a run in the main folder also picks up the copies in `.claude/worktrees/`. Run everything with `npm run check`.
+Every card lands with a deterministic scenario test in `tests/cards/`, written with `runTrace`. Run one file with `npx vitest run tests/cards/<name>.test.ts`. Run everything with `npm run check`.
 
 The fuzz test plays seeded four-seat games to the end and reports the seed of a failure. Its invariants are options that are unique and not empty, blood within [0, capacity], lock at announcement, and pool and blood conserved by replay.
 
