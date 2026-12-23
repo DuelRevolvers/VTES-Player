@@ -35,21 +35,21 @@
 
 | Set                                      | Cards | Built |  Built % | Whole, no build | In pool % | Hand play |   T1 |   T2 |   T3 | §7 gate | §7 build | Imbued |
 | ---------------------------------------- | ----: | ----: | -------: | --------------: | --------: | --------: | ---: | ---: | ---: | ------: | -------: | -----: |
-| Jyhad (1994)                             |   437 |   267 |  **61%** |               0 |       61% |       116 |   44 |   15 |    0 |      54 |       57 |      0 |
-| Vampire: The Eternal Struggle (1995)     |   436 |   266 |  **61%** |               0 |       61% |       117 |   44 |   15 |    0 |      54 |       57 |      0 |
+| Jyhad (1994)                             |   437 |   268 |  **61%** |               0 |       61% |       116 |   44 |   14 |    0 |      54 |       57 |      0 |
+| Vampire: The Eternal Struggle (1995)     |   436 |   267 |  **61%** |               0 |       61% |       117 |   44 |   14 |    0 |      54 |       57 |      0 |
 | Dark Sovereigns (1995)                   |   173 |    60 |  **35%** |               0 |       35% |        58 |   43 |    5 |   18 |      11 |       36 |      0 |
 | 1996 Promo (1996)                        |     2 |     0 |   **0%** |               0 |        0% |         1 |    0 |    0 |    0 |       1 |        1 |      0 |
 | Ancient Hearts (1996)                    |   179 |    60 |  **34%** |               2 |       35% |        48 |   34 |    9 |   23 |      14 |       37 |      0 |
-| Sabbat (1996)                            |   410 |   239 |  **58%** |              17 |       62% |        91 |   50 |   19 |   15 |      31 |       39 |      0 |
-| Sabbat War (2000)                        |   437 |   269 |  **62%** |              15 |       65% |        86 |   46 |   17 |   25 |      25 |       40 |      0 |
+| Sabbat (1996)                            |   410 |   242 |  **59%** |              17 |       63% |        90 |   49 |   17 |   15 |      31 |       39 |      0 |
+| Sabbat War (2000)                        |   437 |   272 |  **62%** |              15 |       66% |        85 |   45 |   15 |   25 |      25 |       40 |      0 |
 | Final Nights promo (2001)                |     3 |     1 |  **33%** |               0 |       33% |         2 |    0 |    0 |    0 |       0 |        2 |      0 |
 | Final Nights (2001)                      |   386 |   150 |  **39%** |               1 |       39% |       123 |   40 |   14 |   77 |      21 |       83 |      0 |
 | Bloodlines promo (2001)                  |     1 |     0 |   **0%** |               0 |        0% |         1 |    0 |    0 |    0 |       0 |        1 |      0 |
-| Bloodlines (2001)                        |   196 |     6 |   **3%** |               0 |        3% |        87 |   32 |    7 |   88 |       4 |       59 |      0 |
+| Bloodlines (2001)                        |   196 |     7 |   **4%** |               0 |        4% |        87 |   32 |    6 |   88 |       4 |       59 |      0 |
 | Winter 2002 Storyline promo (2002)       |     1 |     0 |   **0%** |               0 |        0% |         0 |    1 |    0 |    0 |       0 |        0 |      0 |
 | Camarilla Edition promo (2002)           |     1 |     0 |   **0%** |               0 |        0% |         1 |    0 |    0 |    0 |       0 |        1 |      0 |
 | Sabbat War promo (2002)                  |     1 |     0 |   **0%** |               0 |        0% |         1 |    0 |    0 |    0 |       0 |        1 |      0 |
-| Camarilla Edition (2002)                 |   547 |   325 |  **59%** |              11 |       61% |       126 |   53 |   21 |    3 |      35 |       99 |      0 |
+| Camarilla Edition (2002)                 |   547 |   327 |  **60%** |              11 |       62% |       125 |   53 |   19 |    3 |      35 |       99 |      0 |
 | Fall 2002 Storyline promo (2002)         |     1 |     1 | **100%** |               0 |      100% |         0 |    0 |    0 |    0 |       0 |        0 |      0 |
 | 2003 Tournament promo (2002)             |     1 |     1 | **100%** |               0 |      100% |         0 |    0 |    0 |    0 |       0 |        0 |      0 |
 | Anarchs promo (2003)                     |     1 |     0 |   **0%** |               0 |        0% |         1 |    0 |    0 |    0 |       0 |        1 |      0 |
@@ -60,7 +60,7 @@
 | Prophecies league promo (2004)           |     2 |     1 |  **50%** |               0 |       50% |         0 |    1 |    0 |    0 |       0 |        0 |      0 |
 | 2004 promo (2004)                        |     3 |     0 |   **0%** |               0 |        0% |         3 |    0 |    0 |    0 |       0 |        3 |      0 |
 | Gehenna promo (2004)                     |     1 |     0 |   **0%** |               0 |        0% |         0 |    1 |    0 |    0 |       0 |        0 |      0 |
-| Gehenna (2004)                           |   150 |    55 |  **37%** |               6 |       41% |        46 |   33 |    3 |   13 |       0 |       40 |      0 |
+| Gehenna (2004)                           |   150 |    56 |  **37%** |               6 |       41% |        45 |   32 |    3 |   13 |       0 |       40 |      0 |
 | Fall 2004 Storyline promo (2004)         |     2 |     1 |  **50%** |               0 |       50% |         0 |    0 |    0 |    0 |       0 |        1 |      0 |
 | Tenth Anniversary (2004)                 |   190 |    18 |   **9%** |               0 |        9% |       126 |   30 |    3 |    4 |      60 |       75 |      0 |
 | Kindred Most Wanted promo (2005)         |     1 |     0 |   **0%** |               0 |        0% |         1 |    0 |    0 |    0 |       0 |        1 |      0 |
@@ -68,12 +68,12 @@
 | Kindred Most Wanted (2005)               |   314 |   144 |  **46%** |               2 |       46% |        76 |   42 |   14 |   34 |      16 |       62 |      0 |
 | Legacies of Blood promo (2005)           |     2 |     0 |   **0%** |               0 |        0% |         0 |    0 |    0 |    0 |       0 |        2 |      0 |
 | 2005 Storyline promo (2005)              |     3 |     0 |   **0%** |               0 |        0% |         1 |    0 |    0 |    0 |       0 |        3 |      0 |
-| Legacies of Blood (2005)                 |   461 |   110 |  **24%** |               0 |       24% |       146 |  115 |   13 |  124 |      24 |       75 |      0 |
+| Legacies of Blood (2005)                 |   461 |   111 |  **24%** |               0 |       24% |       146 |  115 |   12 |  124 |      24 |       75 |      0 |
 | 2006 Tournament promo (2006)             |     7 |     3 |  **43%** |               0 |       43% |         2 |    2 |    1 |    0 |       0 |        1 |      0 |
 | Nights of Reckoning (2006)               |    60 |     0 |   **0%** |               0 |        0% |         0 |   14 |    0 |   26 |       0 |        0 |     20 |
 | 2006 Championship promo (2006)           |     1 |     0 |   **0%** |               0 |        0% |         0 |    0 |    0 |    0 |       0 |        1 |      0 |
-| Third Edition promo (2006)               |     2 |     1 |  **50%** |               0 |       50% |         1 |    0 |    0 |    0 |       0 |        1 |      0 |
-| Third Edition (2006)                     |   537 |   332 |  **62%** |              24 |       66% |        95 |   60 |   18 |   17 |      24 |       62 |      0 |
+| Third Edition promo (2006)               |     2 |     2 | **100%** |               0 |      100% |         0 |    0 |    0 |    0 |       0 |        0 |      0 |
+| Third Edition (2006)                     |   537 |   337 |  **63%** |              24 |       67% |        92 |   59 |   16 |   17 |      24 |       60 |      0 |
 | 2006 Storyline promo (2006)              |     1 |     0 |   **0%** |               0 |        0% |         0 |    0 |    0 |    0 |       0 |        1 |      0 |
 | 2006 EC Tournament promo (2006)          |     1 |     0 |   **0%** |               0 |        0% |         0 |    1 |    0 |    0 |       0 |        0 |      0 |
 | Sword of Caine promo (2007)              |     1 |     0 |   **0%** |               0 |        0% |         1 |    0 |    0 |    0 |       0 |        1 |      0 |
@@ -98,7 +98,7 @@
 | Lost Kindred (2018)                      |    41 |     3 |   **7%** |               0 |        7% |        23 |    8 |    0 |    7 |       2 |       21 |      0 |
 | Heirs to the Blood Reprint (2018)        |   134 |     5 |   **4%** |               0 |        4% |        63 |   30 |    0 |   41 |       4 |       54 |      0 |
 | 2018 Humble Bundle (2018)                |     5 |     0 |   **0%** |               0 |        0% |         3 |    0 |    0 |    0 |       0 |        5 |      0 |
-| Sabbat Preconstructed (2019)             |   125 |    94 |  **75%** |              14 |       86% |        16 |    3 |    1 |    6 |       1 |        6 |      0 |
+| Sabbat Preconstructed (2019)             |   125 |    96 |  **77%** |              14 |       88% |        15 |    3 |    0 |    6 |       1 |        5 |      0 |
 | 2019 Promo Pack 1 (2019)                 |    11 |     0 |   **0%** |               0 |        0% |         5 |    0 |    0 |    0 |       0 |       11 |      0 |
 | 2019 SAC Promo (2019)                    |     1 |     0 |   **0%** |               0 |        0% |         1 |    0 |    0 |    0 |       1 |        0 |      0 |
 | 2019 Promo (2019)                        |     1 |     0 |   **0%** |               0 |        0% |         0 |    0 |    0 |    1 |       0 |        0 |      0 |
@@ -144,23 +144,23 @@
 | 2025 CC Promo (2025)                     |     2 |     2 | **100%** |               0 |      100% |         0 |    0 |    0 |    0 |       0 |        0 |      0 |
 | ★ Sabbat V5 (2025)                       |   146 |   124 |  **85%** |              22 |      100% |         0 |    0 |    0 |    0 |       0 |        0 |      0 |
 | 2025 European GP Promo (2025)            |     1 |     1 | **100%** |               0 |      100% |         0 |    0 |    0 |    0 |       0 |        0 |      0 |
-| Print on Demand                          |   943 |   139 |  **15%** |              25 |       17% |       396 |  123 |    3 |  272 |      63 |      318 |      0 |
-| **All unique cards**                     |  4149 |  1283 |  **31%** |             212 |       36% |      1385 |  701 |  130 |  455 |     292 |     1056 |     20 |
+| Print on Demand                          |   943 |   141 |  **15%** |              25 |       18% |       394 |  123 |    3 |  272 |      63 |      316 |      0 |
+| **All unique cards**                     |  4149 |  1290 |  **31%** |             212 |       36% |      1381 |  699 |  127 |  455 |     292 |     1054 |     20 |
 
 ## Totals
 
 |                                                                            |    Cards |    % |
 | -------------------------------------------------------------------------- | -------: | ---: |
-| Built                                                                      |     1283 |  31% |
+| Built                                                                      |     1290 |  31% |
 | Whole, no build (V5 crypt)                                                 |      212 |   5% |
-| Planned T1 (library, no discipline)                                        |      701 |  17% |
-| Planned T2 (library, pool disciplines)                                     |      130 |   3% |
+| Planned T1 (library, no discipline)                                        |      699 |  17% |
+| Planned T2 (library, pool disciplines)                                     |      127 |   3% |
 | Planned T3 (library, legacy discipline)                                    |      455 |  11% |
 | Planned §7 gate (legacy vampire, whole)                                    |      292 |   7% |
-| Planned §7 build (legacy vampire, ability)                                 |     1056 |  25% |
+| Planned §7 build (legacy vampire, ability)                                 |     1054 |  25% |
 | Imbued (out of scope)                                                      |       20 |   0% |
 | **Total**                                                                  | **4149** | 100% |
-| Hand play (not built, dealt at Any card tables; overlaps the planned rows) |     1385 |  33% |
+| Hand play (not built, dealt at Any card tables; overlaps the planned rows) |     1381 |  33% |
 
 Nothing is cut or blocked: every card not yet built is in one of the five
 planned buckets, except the Imbued. No date is attached to a bucket — waves land on the owner's
@@ -168,7 +168,7 @@ planned buckets, except the Imbued. No date is attached to a bucket — waves la
 
 ## Precon decks
 
-The 53 preconstructed decks the registry derives from the KRCG
+The 56 preconstructed decks the registry derives from the KRCG
 snapshot. **Implemented %** counts CARD COPIES whose card is in the pool and
 built. **Playable as printed** is the deck importer's own verdict: a crypt of
 12+, a library of 60–90, one crypt group or two
@@ -224,6 +224,7 @@ half decks, sold in pairs, and not a defect in the pool.
 | Malkavian                         | Keepers of Tradition      |    12 |      77 |      **100%** |         0 | yes                 | —                             |
 | Toreador                          | Keepers of Tradition      |    12 |      77 |      **100%** |         0 | yes                 | —                             |
 | Ventrue                           | Keepers of Tradition      |    12 |      77 |      **100%** |         0 | yes                 | —                             |
+| Den of Fiends                     | Sabbat Preconstructed     |    12 |      77 |      **100%** |         0 | yes                 | —                             |
 | Libertine Ball                    | Sabbat Preconstructed     |    12 |      77 |      **100%** |         0 | yes                 | —                             |
 | Pact with Nephandi                | Sabbat Preconstructed     |    12 |      77 |      **100%** |         0 | yes                 | —                             |
 | Brujah antitribu                  | Sabbat War                |    12 |      77 |      **100%** |         0 | yes                 | —                             |
@@ -232,10 +233,12 @@ half decks, sold in pairs, and not a defect in the pool.
 | Starter Kit Brujah antitribu      | Third Edition             |     6 |      44 |      **100%** |         0 | no                  | crypt 6 < 12; library 44 < 60 |
 | Starter Kit Malkavian antitribu   | Third Edition             |     5 |      43 |      **100%** |         0 | no                  | crypt 5 < 12; library 43 < 60 |
 | Starter Kit Tremere antitribu     | Third Edition             |     6 |      44 |      **100%** |         0 | no                  | crypt 6 < 12; library 44 < 60 |
+| Starter Kit Tzimisce              | Third Edition             |     6 |      44 |      **100%** |         0 | no                  | crypt 6 < 12; library 44 < 60 |
 | Tremere antitribu                 | Third Edition             |    12 |      77 |      **100%** |         0 | yes                 | —                             |
+| Tzimisce                          | Third Edition             |    12 |      77 |      **100%** |         0 | yes                 | —                             |
 
-**31 of 53 playable as printed**, and **53 of
-53 at 100% implemented**. Every card in every precon is a V5 card, so this
+**33 of 56 playable as printed**, and **56 of
+56 at 100% implemented**. Every card in every precon is a V5 card, so this
 table moves only if the V5 pool does — the library waves of §6 widen the pool
 AROUND these decks, not inside them.
 
@@ -282,8 +285,8 @@ Two decks are left out on purpose, at the owner's word (2026-09-15):
 | ------------------------------- | --------------------- | ---: | ----: | ------: | ------------: | --------: | ----------- | ----------------------------- |
 | Brujah antitribu                | Sabbat War            | 2000 |    12 |      77 |      **100%** |         0 | yes         | —                             |
 | Lasombra                        | Sabbat War            | 2000 |    12 |      77 |       **62%** |        20 | yes         | —                             |
-| Tzimisce                        | Sabbat War            | 2000 |    12 |      77 |       **92%** |         1 | yes         | —                             |
-| Ventrue antitribu               | Sabbat War            | 2000 |    12 |      77 |       **79%** |        13 | yes         | —                             |
+| Tzimisce                        | Sabbat War            | 2000 |    12 |      77 |       **96%** |         0 | yes         | —                             |
+| Ventrue antitribu               | Sabbat War            | 2000 |    12 |      77 |       **80%** |        13 | yes         | —                             |
 | Brujah                          | Camarilla Edition     | 2002 |    12 |      77 |      **100%** |         0 | yes         | —                             |
 | Anarch Barons                   | Anarchs               | 2003 |    12 |      77 |       **74%** |        23 | yes         | —                             |
 | Anarch Gang                     | Anarchs               | 2003 |    12 |      77 |       **72%** |        16 | yes         | —                             |
@@ -299,15 +302,15 @@ Two decks are left out on purpose, at the owner's word (2026-09-15):
 | Akunanse                        | Legacies of Blood     | 2005 |    12 |      77 |       **62%** |        13 | yes         | —                             |
 | Guruhi                          | Legacies of Blood     | 2005 |    12 |      77 |       **67%** |        18 | yes         | —                             |
 | Ishtarri                        | Legacies of Blood     | 2005 |    12 |      77 |       **69%** |        24 | yes         | —                             |
-| Osebo                           | Legacies of Blood     | 2005 |    12 |      77 |       **62%** |        23 | yes         | —                             |
+| Osebo                           | Legacies of Blood     | 2005 |    12 |      77 |       **63%** |        23 | yes         | —                             |
 | Brujah antitribu                | Third Edition         | 2006 |    12 |      77 |      **100%** |         0 | yes         | —                             |
 | Malkavian antitribu             | Third Edition         | 2006 |    12 |      77 |      **100%** |         0 | yes         | —                             |
 | Starter Kit Brujah antitribu    | Third Edition         | 2006 |     6 |      44 |      **100%** |         0 | no          | crypt 6 < 12; library 44 < 60 |
 | Starter Kit Malkavian antitribu | Third Edition         | 2006 |     5 |      43 |      **100%** |         0 | no          | crypt 5 < 12; library 43 < 60 |
 | Starter Kit Tremere antitribu   | Third Edition         | 2006 |     6 |      44 |      **100%** |         0 | no          | crypt 6 < 12; library 44 < 60 |
-| Starter Kit Tzimisce            | Third Edition         | 2006 |     6 |      44 |       **96%** |         2 | no          | crypt 6 < 12; library 44 < 60 |
+| Starter Kit Tzimisce            | Third Edition         | 2006 |     6 |      44 |      **100%** |         0 | no          | crypt 6 < 12; library 44 < 60 |
 | Tremere antitribu               | Third Edition         | 2006 |    12 |      77 |      **100%** |         0 | yes         | —                             |
-| Tzimisce                        | Third Edition         | 2006 |    12 |      77 |       **97%** |         3 | yes         | —                             |
+| Tzimisce                        | Third Edition         | 2006 |    12 |      77 |      **100%** |         0 | yes         | —                             |
 | Assamite                        | Lords of the Night    | 2007 |    12 |      77 |       **35%** |        26 | yes         | —                             |
 | Followers of Set                | Lords of the Night    | 2007 |    12 |      77 |       **39%** |        23 | yes         | —                             |
 | Giovanni                        | Lords of the Night    | 2007 |    12 |      77 |       **53%** |        25 | yes         | —                             |
@@ -320,7 +323,7 @@ Two decks are left out on purpose, at the owner's word (2026-09-15):
 | Kiasyd                          | Heirs to the Blood    | 2010 |    12 |      77 |       **45%** |        30 | yes         | —                             |
 | Salubri antitribu               | Heirs to the Blood    | 2010 |    12 |      77 |       **66%** |        15 | yes         | —                             |
 | Samedi                          | Heirs to the Blood    | 2010 |    12 |      77 |       **57%** |        22 | yes         | —                             |
-| Den of Fiends                   | Sabbat Preconstructed | 2019 |    12 |      77 |       **94%** |         1 | yes         | —                             |
+| Den of Fiends                   | Sabbat Preconstructed | 2019 |    12 |      77 |      **100%** |         0 | yes         | —                             |
 | Libertine Ball                  | Sabbat Preconstructed | 2019 |    12 |      77 |      **100%** |         0 | yes         | —                             |
 | Pact with Nephandi              | Sabbat Preconstructed | 2019 |    12 |      77 |      **100%** |         0 | yes         | —                             |
 | Parliament of Shadows           | Sabbat Preconstructed | 2019 |    12 |      77 |       **62%** |        34 | yes         | —                             |

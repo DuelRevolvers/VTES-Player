@@ -37,6 +37,7 @@ import { HeuristicAgent } from "../../src/ai/heuristic.ts";
 import { buildHandlerRegistry } from "../../src/cards/effects/cards.ts";
 import { preconDeck, supportedPrecons } from "../../src/ui/deckimport.ts";
 import { buildGame } from "../../src/ui/decks.ts";
+import { at, board, can, drive, give, must, pick } from "../cards/block-combat.ts";
 
 const registry = buildHandlerRegistry();
 const SEATS: SeatId[] = ["A", "B", "C", "D"];
@@ -279,6 +280,50 @@ describe("the AI sees only what a player at the table can see", () => {
     Object.assign(own.uncontrolled[0]!.card, marks);
     const seen = redactFor(marked, me).seats.find((s) => s.id === me)!;
     expect(seen.uncontrolled[0]!.card).toMatchObject(marks);
+  });
+
+  // Bundle E, wave E8 (docs/tzimisce-design.md §8.9). `hiddenFrom` asks the
+  // engine which hands are open and which cards are known, so these two name
+  // the hidden cards themselves.
+  it("Pulse of the Canaille opens the hands to the seat that looked, and to no other", () => {
+    const { state, engine } = board((s) => {
+      must(s, "V1").disciplines = { aus: "basic" };
+      give(s, "Alice", "Pulse of the Canaille");
+      give(s, "Bob", "Majesty");
+      give(s, "Carol", "Dodge");
+    });
+    const hands = (viewer: SeatId): Set<string> =>
+      new Set(state.seats.filter((s) => s.id !== viewer).flatMap((s) => s.hand.map((c) => c.id)));
+    pick(engine, "play:Pulse of the Canaille:basic:V1");
+    expect(leaks(viewFor(state, "Alice"), hands("Alice"))).toEqual([]);
+    drive(engine, at(engine, "Alice", "turn.minion"));
+    expect(leaks(viewFor(state, "Alice"), hands("Alice")).sort()).toEqual(["Bob-h0 = Majesty", "Carol-h0 = Dodge"]);
+    expect(leaks(redactFor(state, "Alice"), hands("Alice"))).toHaveLength(2);
+    for (const viewer of ["Bob", "Carol", ""]) {
+      expect(leaks(viewFor(state, viewer), hands(viewer))).toEqual([]);
+      expect(leaks(redactFor(state, viewer), hands(viewer))).toEqual([]);
+    }
+  });
+
+  it("Scrying of Secrets names the cards in the looker's question and in no seat's view", () => {
+    const { state, engine } = board((s) => {
+      must(s, "V1").disciplines = { aus: "basic" };
+      give(s, "Alice", "Scrying of Secrets");
+      s.seats[1]!.library = [{ id: "top", name: "Majesty" }, { id: "next", name: "Dodge" }];
+    });
+    pick(engine, "bleed:V1");
+    drive(engine, can(engine, "play:Scrying of Secrets:"));
+    pick(engine, "play:Scrying of Secrets:");
+    drive(engine, can(engine, "choice:Scrying of Secrets:"));
+    const dp = engine.decision()!;
+    expect(dp.seat).toBe("Alice");
+    expect(dp.options[0]!.label).toContain("Majesty, Dodge");
+    const seen = new Set(["top", "next"]);
+    for (const viewer of ["Alice", "Bob", "Carol", ""]) {
+      expect(leaks(viewFor(state, viewer), seen)).toEqual([]);
+      expect(leaks(redactFor(state, viewer), seen)).toEqual([]);
+      expect(JSON.stringify(redactFor(state, viewer).frames)).not.toMatch(/Majesty|Dodge/);
+    }
   });
 
   it("catches a leak when there is one — the positive control", () => {

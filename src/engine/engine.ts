@@ -119,6 +119,7 @@ import type {
   CardInstance,
   DelayedDrawCondition,
   HeldReplacement,
+  PlayedBy,
   ReplaceBy,
   ReplaceExtraOwed,
   CardInstanceId,
@@ -209,6 +210,13 @@ const HAND_SIZE_DOWN = "handSizeDown";
  *  Pursuit): one discard for each additional card that arrived, answered by
  *  the engine for the same reason. docs/brujah-camarilla-design.md §14.4 */
 const REPLACE_EXTRA_DISCARD = "replaceExtraDiscard";
+/** Do two records name the same play, as far as `replaceBonusDraw` can tell?
+ *  Compared by value: a saved game holds copies. */
+const samePlay = (a: PlayedBy | undefined, b: PlayedBy | undefined): boolean =>
+  a?.minion === b?.minion &&
+  a?.acting === b?.acting &&
+  (a?.types ?? []).join() === (b?.types ?? []).join() &&
+  (a?.requires ?? []).join() === (b?.requires ?? []).join();
 /**
  * Every event that adds a card to play, takes one out, or moves one to
  * another seat — the ways a hand size read off cards in play can change.
@@ -3606,6 +3614,9 @@ export class VtesEngine implements EngineOps {
       this.endGame(null);
       return;
     }
+    // Pulse of the Canaille's look ends with this frame: the cards drawn
+    // while the hands were open were seen too.
+    if (tf.handsOpenTo !== undefined) this.recordOpenHands(tf.handsOpenTo);
     this.emit({ type: "TurnBegan", seat: next, turnNumber });
     this.state.frames[this.state.frames.length - 1] = {
       kind: "turn",
@@ -5069,12 +5080,35 @@ export class VtesEngine implements EngineOps {
       this.chargeUnlockEffectTax(minion);
       this.emit({ type: "MinionUnlocked", minion });
     }
-    af.pendingAutoBlock = { minion, interceptBonus: opts.interceptBonus ?? 0 };
+    // "Can be used by a vampire who is already attempting to block" [ANK
+    // 20181122-2]: the attempt is under way, so the intercept goes to it and
+    // no second one is queued. docs/tzimisce-design.md §8.8
+    const attempt = this.blockAttempt();
+    if (attempt && attempt.actionId === af.actionId && attempt.blocker === minion) {
+      if (opts.interceptBonus) {
+        this.emit({
+          type: "InterceptModified",
+          actionId: af.actionId,
+          minion,
+          delta: opts.interceptBonus,
+          source: "unlock-and-block",
+        });
+      }
+    } else {
+      af.pendingAutoBlock = { minion, interceptBonus: opts.interceptBonus ?? 0 };
+    }
     // "If this vampire does not block this action, lock/attach it after
     // action resolution" (Dogged Pursuit).
     if (opts.noBlockPenalty) {
       af.blockPenalties.push({ minion, ...opts.noBlockPenalty });
     }
+  }
+
+  /** "This vampire does not lock for the block" (Read the Winds). */
+  waiveBlockLock(minion: MinionId): void {
+    const af = this.action();
+    if (!af) throw new Error("waiveBlockLock outside an action");
+    af.noBlockLock = [...(af.noBlockLock ?? []), minion];
   }
 
   /** "Unlock this vampire" (Guard Dogs) — a locked vampire unlocks so its
@@ -5112,6 +5146,9 @@ export class VtesEngine implements EngineOps {
   private lockBlockerForBlocking(blocker: MinionId, actor: MinionId): void {
     const m = findMinion(this.state, blocker);
     if (!m) return;
+    // "This vampire does not lock for the block" (Read the Winds), promised
+    // before the block for this one blocker, whatever it blocks.
+    if (this.action()?.noBlockLock?.includes(blocker)) return;
     const blocked = findMinion(this.state, actor);
     // "…does not lock for blocking a vampire THE SAME AGE OR YOUNGER"
     // (Atonement): age is capacity, and an ally has none, so the clause
@@ -9569,14 +9606,14 @@ export class VtesEngine implements EngineOps {
       list.splice(i, 1);
       // Learjet's record of this hold goes with it (§7.2).
       if (held.by !== undefined && byList) {
-        const j = byList.findIndex((r) => r.seat === seatId && r.by === held.by);
+        const j = byList.findIndex((r) => r.seat === seatId && samePlay(r.by, held.by));
         if (j >= 0) byList.splice(j, 1);
       }
       return true;
     };
-    const dropBy = (byList: MinionId[] | undefined): void => {
+    const dropBy = (byList: PlayedBy[] | undefined): void => {
       if (held.by === undefined || !byList) return;
-      const j = byList.indexOf(held.by);
+      const j = byList.findIndex((r) => samePlay(r, held.by));
       if (j >= 0) byList.splice(j, 1);
     };
     switch (held.kind) {
@@ -9606,7 +9643,7 @@ export class VtesEngine implements EngineOps {
       case "condition": {
         const list = this.state.drawWhenCondition ?? [];
         const i = list.findIndex(
-          (d) => d.seat === seatId && d.until === held.until && d.by === held.by,
+          (d) => d.seat === seatId && d.until === held.until && samePlay(d.by, held.by),
         );
         if (i < 0) return false;
         list.splice(i, 1);
@@ -15305,11 +15342,14 @@ export class VtesEngine implements EngineOps {
       }
       case "chooseTerms": {
         if (top.kind !== "referendum") throw new Error("terms outside referendum");
-        top.terms = { ...option.params };
+        top.terms = { ...(option.step?.terms ?? option.params) };
+        // One answer of several: ask the caller for the next. Nothing is
+        // announced until the terms are whole (p. 27).
+        if (option.step && !option.step.done) return;
         // The sentence the caller was shown, kept for the table's vote
         // bar: the params alone cannot be read back into one safely
         // (`ReferendumFrame.termsLabel`).
-        top.termsLabel = option.label;
+        top.termsLabel = option.step?.says ?? option.label;
         this.emit({
           type: "TermsChosen",
           actionId: top.actionId,
@@ -16609,10 +16649,11 @@ export class VtesEngine implements EngineOps {
      *  own effect reaches that draw (Infernal Pursuit superior).
      *  docs/brujah-camarilla-design.md §14.4 */
     onResolve?: boolean;
-    /** The minion that played the card AS AN ACTING MINION, if one did:
-     *  carried with the hold to the moment the replacement is drawn, where
-     *  Learjet is asked [PIB 20110718]. docs/malkavian-design.md §7.2 */
-    by?: MinionId;
+    /** The minion play this replaces, if a minion played the card: carried
+     *  with the hold to the moment the replacement is drawn, where
+     *  `replaceBonusDraw` is asked [PIB 20110718].
+     *  docs/malkavian-design.md §7.2 */
+    by?: PlayedBy;
   }): HeldReplacement | undefined {
     const seat = getSeat(this.state, args.seat);
     const handler = args.handler;
@@ -16713,7 +16754,7 @@ export class VtesEngine implements EngineOps {
   private drawToReplace(
     seatId: SeatId,
     kind: "replace" | "extra" = "replace",
-    by?: MinionId,
+    by?: PlayedBy,
   ): boolean {
     // "Each time you would replace a card, instead burn 1 counter from
     // this card" (Visit from the Capuchin). This goes FIRST and keeps
@@ -16822,7 +16863,7 @@ export class VtesEngine implements EngineOps {
   }
 
   /** The draw itself, once nothing has replaced or queued it. */
-  private drawOne(seatId: SeatId, kind: "replace" | "extra", by?: MinionId): boolean {
+  private drawOne(seatId: SeatId, kind: "replace" | "extra", by?: PlayedBy): boolean {
     // "If you would draw a card from your library, you can draw one of
     // those cards instead" (Black Market Cache, Shilmulo Tarot). Only
     // asked when a live store can actually supply the draw, so an empty
@@ -16854,27 +16895,36 @@ export class VtesEngine implements EngineOps {
    *  normal replacement before you decide" [LSJ 20050224-4] — and only if
    *  the minion still carries the card and is still `seatId`'s ("you") at
    *  that moment [PIB 20110718]. The card's own handler answers the choice.
-   *  docs/malkavian-design.md §7.2 */
-  private offerReplaceBonus(seatId: SeatId, by: MinionId): void {
+   *  docs/malkavian-design.md §7.2
+   *
+   *  Every card on the minion that counts this play is asked, each with its
+   *  own filter: Learjet, and a vampire's own ability (Count Vladimir
+   *  Rustovitch, Duality). docs/tzimisce-design.md §8.9 */
+  private offerReplaceBonus(seatId: SeatId, by: PlayedBy): void {
     const seat = getSeat(this.state, seatId);
-    const m = seat.minions.find((x) => x.id === by);
+    const m = seat.minions.find((x) => x.id === by.minion);
     if (!m) return;
-    const card = m.attached.find((p) => p.statics.replaceBonusDraw);
-    if (!card) return;
     // Nothing to draw, nothing to offer: "draw an additional card" from an
     // empty library with no store to draw from instead is no choice at all.
     if (seat.library.length === 0 && !this.drawRedirectSource(seatId)) return;
-    this.raiseChoice({
-      seat: seatId,
-      cardName: card.card.name,
-      cardId: card.card.id,
-      key: "replaceBonus",
-      optional: true,
-    });
+    for (const p of m.attached) {
+      const f = p.statics.replaceBonusDraw;
+      if (!f) continue;
+      if (f.acting && !by.acting) continue;
+      if (f.type !== undefined && !by.types.includes(f.type)) continue;
+      if (f.requires !== undefined && !by.requires.includes(f.requires)) continue;
+      this.raiseChoice({
+        seat: seatId,
+        cardName: p.card.name,
+        cardId: p.card.id,
+        key: "replaceBonus",
+        optional: true,
+      });
+    }
   }
 
-  /** Take one held Learjet record for `seat` out of `list`, if any. */
-  private takeReplaceBy(list: ReplaceBy[] | undefined, seat: SeatId): MinionId | undefined {
+  /** Take one held play record for `seat` out of `list`, if any. */
+  private takeReplaceBy(list: ReplaceBy[] | undefined, seat: SeatId): PlayedBy | undefined {
     const i = list?.findIndex((r) => r.seat === seat) ?? -1;
     if (!list || i < 0) return undefined;
     return list.splice(i, 1)[0]!.by;
@@ -17173,10 +17223,17 @@ export class VtesEngine implements EngineOps {
     // card announces the playing minion's action, and any other card counts
     // while the action that minion is performing is open — its combat
     // included (owner, 2026-12-15). docs/malkavian-design.md §7.2
-    const playedActing =
-      option.minion != null &&
-      (asAction || afForDraw?.acting === option.minion)
-        ? option.minion
+    // Every minion's play is recorded, with what the filters ask about it
+    // (`replaceBonusDraw`). A master or an event is played by a Methuselah:
+    // a minion on its option is a target.
+    const playedBy: PlayedBy | undefined =
+      option.minion != null && !isMaster && !handler.isEventCard
+        ? {
+            minion: option.minion,
+            ...(asAction || afForDraw?.acting === option.minion ? { acting: true as const } : {}),
+            types: [...playedTypes],
+            requires: [...(handler.requiresDisciplines?.(option.mode, option.params["variant"]) ?? [])],
+          }
         : undefined;
     this.replaceBonusHold = [];
     const heldReplacement = this.scheduleReplacement({
@@ -17187,7 +17244,7 @@ export class VtesEngine implements EngineOps {
       delayedByAction,
       ownAction: asAction,
       onResolve: handler.replacesOnResolve?.(option.mode, option.params["variant"]) ?? false,
-      ...(playedActing !== undefined ? { by: playedActing } : {}),
+      ...(playedBy !== undefined ? { by: playedBy } : {}),
     });
     const replaceBonusNow = this.replaceBonusHold;
     this.replaceBonusHold = null;
@@ -17361,6 +17418,27 @@ export class VtesEngine implements EngineOps {
     const seat = this.sideOf(cf, play.minion) === "acting" ? cf.opposingSeat : cf.actingSeat;
     if (seat === play.seat) return; // both sides one seat: nothing to reveal
     if (!(cf.openHands ?? []).includes(seat)) cf.openHands = [...(cf.openHands ?? []), seat];
+  }
+
+  /** "For the remainder of this turn, you may look at all Methuselahs' hands"
+   *  (Pulse of the Canaille): on the turn frame, read by `openHandsFor`. What
+   *  the seat sees is recorded now and again as the turn ends, so it keeps
+   *  the cards it saw. docs/tzimisce-design.md §8.9 */
+  openAllHandsTo(seat: SeatId): void {
+    const tf = this.state.frames.find((f) => f.kind === "turn");
+    if (tf?.kind !== "turn") return;
+    tf.handsOpenTo = seat;
+    this.recordOpenHands(seat);
+  }
+
+  /** Record that `seat` has seen every card now in another seat's hand. */
+  private recordOpenHands(seat: SeatId): void {
+    const known = new Set(this.state.knowledge?.[seat] ?? []);
+    const cards = this.state.seats
+      .filter((s) => s.id !== seat && !s.ousted)
+      .flatMap((s) => s.hand.map((c) => c.id))
+      .filter((id) => !known.has(id));
+    if (cards.length > 0) this.emit({ type: "CardsRevealed", to: seat, cards });
   }
 
   /**

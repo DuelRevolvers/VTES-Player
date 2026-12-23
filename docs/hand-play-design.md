@@ -2128,8 +2128,9 @@ Each through a static a built card already uses:
     hunting ground card each turn" leaves the controller the choice of
     which.
   - Trophy: Domain's ruling that it "can be used by a vampire who is
-    already attempting to block" [ANK 20181122-2] isn't built: a vampire
-    already attempting is unlocked, so there's nothing to buy.
+    already attempting to block" [ANK 20181122-2] is built since December
+    23, 2026, for a locked vampire that's awake
+    (`docs/tzimisce-design.md` §8.8).
 - **Inert on Whole cards only tables.** With no Red List minion in the
   registry, a trophy there can only be played unawarded. It's live on
   Any card tables, where Red List hand vampires are dealt. Admitted on the

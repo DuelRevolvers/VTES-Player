@@ -1400,9 +1400,9 @@ const GROUP_LABEL: Record<string, string> = {
  * "two or more" at once, without this file knowing either rule.
  *
  * `key` is everything the option chose BESIDES the split — the
- * beneficiary (Reckless Agitation) or the vampires being locked
- * (Revolutionary Council). Those are a separate question and get a
- * separate control; the spinners are only ever the split.
+ * beneficiary (Reckless Agitation). That is a separate question and gets a
+ * separate control; the spinners are only ever the split. Revolutionary
+ * Council asks its choices one at a time and never opens this dialog.
  */
 export interface AllocChoice {
   /** The non-allocation half of these options' params, normalised. */

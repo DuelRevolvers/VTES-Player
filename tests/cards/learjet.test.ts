@@ -306,6 +306,7 @@ describe("Learjet: checked when the delayed replacement is DRAWN [PIB 20110718]"
     if (af?.kind !== "action") throw new Error("no action");
     // The record rides beside the held seat, one for one.
     expect(af.drawAfter).toEqual(["Alice"]);
-    expect(af.drawAfterBy).toEqual([{ seat: "Alice", by: "V1" }]);
+    expect(af.drawAfterBy).toHaveLength(1);
+    expect(af.drawAfterBy![0]).toMatchObject({ seat: "Alice", by: { minion: "V1", acting: true } });
   });
 });

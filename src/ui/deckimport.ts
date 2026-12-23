@@ -723,6 +723,15 @@ const PRECON_STYLE: Record<string, string> = {
   // Computer Hacking bleeds with 6 Mirror Walk for stealth.
   "Pact with Nephandi":
     "Demon and mage allies do the fighting, while Mirror Walk slips Computer Hacking bleeds past blockers.",
+  // --- Sabbat Preconstructed and Third Edition (legacy, whole since Bundle E
+  // wave E8) --- Read off the decks (docs/tzimisce-design.md §6). The bare
+  // name is the V5 decks' line, so Third Edition's Tzimisce has its own.
+  "Den of Fiends":
+    "Sabbat wall — Eyes of Argus and Read the Winds block everything, and Chiropteran Marauder tears up whatever was blocked.",
+  "Starter Kit Tzimisce":
+    "Rumble picks the fight, Body Arsenal wins it, and Bonecraft leaves the survivor too weak for the next one.",
+  "Third Edition|Tzimisce":
+    "Rumble and War Ghoul start fights that Body Arsenal and Starvation of Marena finish, while Raven Spies block.",
   // --- Anarch ---
   "Banu Haqim": "Assassins: rushes your prey's minions down and bleeds through the gap they leave.",
   Brujah: "Aggressive Anarch beatdown — cheap vampires, rushes, and pressure from turn one.",

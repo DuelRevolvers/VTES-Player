@@ -7,7 +7,7 @@
  */
 
 import type { ActionFrame, CardHandler, CardInstanceId, CardPlayFrame, ChoiceFrame, ConditionalStatic, MinionId, EngineOps, GameState, HandlerRegistry, LegalOption, MinionState, PermanentInPlay, PermanentStatics, PlayContext, PlayCostCardType, SeatId, VampireTitle } from "../../engine/index.ts";
-import { sequencingOrder, barsFrenzyCards, cannotDiablerize, blockEligibleSeats, blockWouldSucceed, bleedGateBlood, bleedBarred, canReact, reactionsBarred, mayAttemptBlock, canAct, isMinionCardPlay, isGehennaTags, playCostFor, canGainBlood, capacityOf, CITY_TITLES, disciplinesOf, nextStriker, strikeForced, handSizeOf, minionHasTag, currentBleed, currentIntercept, currentStealth, findMinion, getMinion, getSeat, hasVoice, isReady, maneuverBarred, noTimingWindow, playOptionId, predatorOf, preyOf, referendumOpenToPlay, untargetableBy, vampireMayVote, voteGroup, leftToCast, equipmentMovable, locationsOf, ALL_DISCIPLINES, ALL_CLANS } from "../../engine/index.ts";
+import { sequencingOrder, barsFrenzyCards, cannotDiablerize, blockEligibleSeats, blockWouldSucceed, bleedGateBlood, bleedBarred, canReact, reactionsBarred, unlockAndBlockUse, canAct, isMinionCardPlay, isGehennaTags, playCostFor, canGainBlood, capacityOf, CITY_TITLES, disciplinesOf, nextStriker, strikeForced, handSizeOf, minionHasTag, currentBleed, currentIntercept, currentStealth, findMinion, getMinion, getSeat, hasVoice, isReady, maneuverBarred, noTimingWindow, playOptionId, predatorOf, preyOf, referendumOpenToPlay, untargetableBy, vampireMayVote, voteGroup, leftToCast, equipmentMovable, locationsOf, ALL_DISCIPLINES, ALL_CLANS } from "../../engine/index.ts";
 import {
   allocToParams,
   applyReferendumRiders,
@@ -22387,7 +22387,7 @@ export const cardSpecs: CardSpec[] = [
     poolCost: 1,
     permanent: {
       where: "bearer",
-      statics: { replaceBonusDraw: true },
+      statics: { replaceBonusDraw: { acting: true } },
       tags: ["vehicle"],
       exclusiveKey: "vehicle",
     },
@@ -22867,6 +22867,135 @@ export const cardSpecs: CardSpec[] = [
         others: { sect: "sabbat" },
       },
     },
+    usable: [],
+    modes: [{ level: "basic", discipline: null, effects: [] }],
+  },
+  // --- Bundle E, wave E7: blocks and their aftermath (§8.8) ---
+  {
+    // "Do not replace until after this action.
+    //  [ani][aus] +1 intercept. This vampire does not lock for the block.
+    //  [ANI][AUS] Only usable by a locked vampire. This vampire unlocks and
+    //  attempts to block with +1 intercept, even if intercept is not yet
+    //  needed."
+    krcgId: 101559,
+    name: "Read the Winds",
+    cardType: "reaction",
+    bloodCost: 1,
+    delayedReplace: "afterAction",
+    usable: [],
+    modes: [
+      {
+        level: "basic",
+        discipline: { all: ["ani", "aus"] },
+        effects: [{ kind: "modifyIntercept", amount: 1 }, { kind: "waiveBlockLock" }],
+      },
+      {
+        level: "superior",
+        discipline: { all: ["ani", "aus"] },
+        usable: ["byLockedMinion"],
+        effects: [{ kind: "unlockAndAttemptBlock", interceptBonus: 1 }],
+      },
+    ],
+  },
+  // --- Bundle E, wave E8: hidden cards (docs/tzimisce-design.md §8.9) ---
+  {
+    // "+1 stealth action.
+    //  [aus] For the remainder of this turn, you may look at all Methuselahs'
+    //  hands.
+    //  [AUS] Put this card on the acting vampire. The vampire with this card
+    //  gets +2 bleed. A vampire can have only one Pulse of the Canaille."
+    krcgId: 101517,
+    name: "Pulse of the Canaille",
+    cardType: "action",
+    bloodCost: 3,
+    usable: [],
+    modes: [
+      {
+        level: "basic",
+        discipline: "aus",
+        effects: [{ kind: "actionStealth", amount: 1 }, { kind: "lookAtAllHandsThisTurn" }],
+      },
+      {
+        level: "superior",
+        discipline: "aus",
+        effects: [{ kind: "actionStealth", amount: 1 }, { kind: "attachSelf", bleed: 2 }],
+      },
+    ],
+  },
+  {
+    // "Only usable when this vampire successfully bleeds a Methuselah.
+    //  [aus] Look at the next 7 cards in that Methuselah's library.
+    //  [AUS] As above, and if any of those cards are action cards that can be
+    //  used to bleed, that Methuselah discards your choice of one of those
+    //  cards."
+    krcgId: 101702,
+    name: "Scrying of Secrets",
+    cardType: "actionModifier",
+    bloodCost: 1,
+    usable: ["afterResolutionByActor", "ifBleedSucceeded"],
+    modes: [
+      {
+        level: "basic",
+        discipline: "aus",
+        effects: [{ kind: "lookAtTargetLibrary", count: 7 }],
+      },
+      {
+        level: "superior",
+        discipline: "aus",
+        effects: [{ kind: "lookAtTargetLibrary", count: 7, discardBleedAction: true }],
+      },
+    ],
+  },
+  {
+    // "Requires a ready archbishop, cardinal or regent.
+    //  Only usable when this vampire has blocked a Sabbat vampire without a
+    //  title, before combat begins. Put this card on that vampire. You still
+    //  control this card. Any Sabbat vampire controlled by another
+    //  Methuselah may enter combat with the vampire with this card as a Ⓓ
+    //  action. Any Sabbat vampire can burn this card as a Ⓓ action."
+    //
+    // "Another Methuselah" is another than the bearer's controller, Blood
+    // Hunt's identical clause. "Any Sabbat vampire" includes the bearer and
+    // the card's own side, and both actions need a Sabbat vampire
+    // [LSJ 20080604].
+    krcgId: 100295,
+    name: "Cardinal Sin: Failure of Mission",
+    cardType: "reaction",
+    bloodCost: 2,
+    requiresTitle: ["archbishop", "cardinal", "regent"],
+    permanent: {
+      where: "bearer",
+      statics: {},
+      tags: [],
+      rushGrant: {
+        who: { scope: "any", kind: "vampire", sect: "sabbat", othersOnly: true },
+        target: { scope: "bearer" },
+      },
+      vulnerableTo: { who: { kind: "vampire", sect: "sabbat" } },
+    },
+    usable: ["afterBlockResolution"],
+    modes: [
+      {
+        level: "basic",
+        discipline: null,
+        actingIf: { vampire: true, sects: ["sabbat"], untitled: true },
+        effects: [{ kind: "attachToBlockedActor" }],
+      },
+    ],
+  },
+  {
+    // "Mortal with 1 life. 1 strength, 0 bleed.
+    //  Lock after resolution of an unsuccessful action to inflict 1 damage
+    //  on the acting vampire. Only one Neighborhood Watch Commander can lock
+    //  to inflict damage each action." The ability is the bespoke
+    //  `neighborhoodWatchCommander`.
+    krcgId: 101270,
+    name: "Neighborhood Watch Commander",
+    cardType: "ally",
+    bloodCost: 2,
+    poolCost: 0,
+    ally: { life: 1, strength: 1, bleed: 0, subtype: "mortal" },
+    permanent: { where: "bearer", statics: {}, tags: [] },
     usable: [],
     modes: [{ level: "basic", discipline: null, effects: [] }],
   },
@@ -24213,6 +24342,20 @@ export const cryptSpecs: CardSpec[] = [
   // "Sabbat priscus: Once each turn, after a vampire in combat with Sascha
   //  goes to torpor, you can get +2 hand size until the end of the turn."
   cryptPerm(201244, "Sascha Vykos, The Angel of Caine (G2)", { combatTorporHandSize: 2 }),
+  // --- Bundle E, wave E8 (docs/tzimisce-design.md §8.9) ---
+  // "Sabbat: After you replace a combat card Vladimir played, you can draw 1
+  //  additional card (discard down afterward). He gets +1 strength in combat
+  //  with a werewolf. Flight [FLIGHT]." Bespoke overlay: `replaceBonusVampire`.
+  cryptPerm(200296, "Count Vladimir Rustovitch (G4)", {
+    statics: {
+      replaceBonusDraw: { type: "combat" },
+      conditional: [{ strength: 1, inCombatWith: { tag: "werewolf" } }],
+    },
+    tags: ["flight"],
+  }),
+  // "Sabbat: After you replace a card requiring Vicissitude [vic] Duality
+  //  played, you can draw 1 additional card (discard down afterward)."
+  flatCrypt(200391, "Duality (G4)", { replaceBonusDraw: { requires: "vic" } }),
 ];
 
 /** A crypt card whose whole ability is unconditional statics. */
@@ -25346,20 +25489,6 @@ const twoWrongs: CardHandler = {
 // Intercept from masters and locations (docs/master-intercept-design.md)
 // ---------------------------------------------------------------------------
 
-/** Can this seat put `m` into a block attempt against this action: the
- *  seat may block it at all (prey, predator, target — [ANK 20180623]),
- *  has not given up blocking it (p. 25, "that decision is final"), and
- *  the minion is ready and clear of every per-minion bar
- *  [LSJ 20010714-2]. Lock state aside — unlocking is the card's job. */
-function canForceBlock(ctx: PlayContext, af: ActionFrame, seat: SeatId, m: MinionState): boolean {
-  return (
-    isReady(m) &&
-    blockEligibleSeats(ctx.state, af).includes(seat) &&
-    !af.declinedBlocks.includes(seat) &&
-    mayAttemptBlock(ctx.state, af, m)
-  );
-}
-
 /**
  * Special Report (101841): "Master: out-of-turn. Choose a ready vampire you
  * control. That vampire unlocks and attempts to block. Once this action you
@@ -25403,11 +25532,11 @@ const specialReport: CardHandler = {
     }
     if (af.step !== "A" || af.pendingAutoBlock) return refuseAll(ctx, "window");
     const out = getSeat(ctx.state, ctx.seat)
-      .minions.filter((m) => m.kind === "vampire" && canForceBlock(ctx, af, ctx.seat, m))
+      .minions.filter((m) => m.kind === "vampire" && unlockAndBlockUse(ctx.state, af, null, m) !== null)
       .map(mk);
     if (out.length === 0) {
-      // `canForceBlock`'s seat half (may this seat block at all) is timing;
-      // its minion half is the target.
+      // `unlockAndBlockUse`'s seat half (may this seat block at all) is
+      // timing; its minion half is the target.
       const seatMay =
         blockEligibleSeats(ctx.state, af).includes(ctx.seat) &&
         !af.declinedBlocks.includes(ctx.seat);
@@ -25425,8 +25554,10 @@ const specialReport: CardHandler = {
     const attempting = top?.kind === "blockAttempt" && top.blocker === m.id;
     if (!attempting) {
       // Re-derived at resolution: the action can have moved on.
-      if (af.step !== "A" || top?.kind !== "action" || af.pendingAutoBlock) return;
-      if (!mayAttemptBlock(ops.state, af, m)) return;
+      if (top?.kind !== "action" || unlockAndBlockUse(ops.state, af, null, m) === null) return;
+      ops.unlockAndAttemptBlock(m.id, {});
+    } else if (m.locked && !af.noUnlock) {
+      // "That vampire unlocks", attempting already or not [ANK 20181122-2].
       ops.unlockAndAttemptBlock(m.id, {});
     }
     ops.grantBurnForIntercept(m.id, { payer: play.seat, source: this.name });
@@ -27814,13 +27945,13 @@ const guardDuty: CardHandler = {
   abilityOptions(entry, owner, ctx) {
     if (ctx.window !== "action.effects" || !owner.minion) return [];
     const af = ctx.action;
-    if (!af || af.step !== "A" || ctx.blockAttempt || af.pendingAutoBlock) return [];
+    if (!af) return [];
     if (!af.directed || !entry.chosenCard || af.targetPermanent !== entry.chosenCard) return [];
     const m = findMinion(ctx.state, owner.minion);
     if (!m || ctx.seat !== m.controller) return [];
     const loc = locationsInPlay(ctx.state).find((l) => l.entry.card.id === entry.chosenCard);
     if (!loc || loc.controller !== m.controller) return [];
-    if (!canForceBlock(ctx, af, m.controller, m)) return [];
+    if (unlockAndBlockUse(ctx.state, af, ctx.blockAttempt, m) === null) return [];
     const out: LegalOption[] = [];
     if (m.blood >= 1) {
       out.push({
@@ -29383,16 +29514,20 @@ const organizedResistance: CardHandler = {
         refuse(ctx, "window", "intercept not needed");
       }
     }
-    // Use 2: unlock a locked Anarch you control → force-block with +1.
+    // Use 2: unlock a locked Anarch you control → force-block with +1, or
+    // unlock the locked Anarch that's already attempting [ANK 20181122-2].
+    const unlockable = seat.minions.filter(
+      (m) =>
+        m.kind === "vampire" &&
+        m.sect === "anarch" &&
+        m.locked &&
+        unlockAndBlockUse(ctx.state, af, ba, m) !== null,
+    );
+    for (const m of unlockable) {
+      opts.push(mk({ use: "unlock", target: m.id }, `unlock ${m.name} to block (+1 intercept)`));
+    }
     if (af.step === "A" && !ba && blockEligibleSeats(ctx.state, af).includes(ctx.seat)) {
-      let anarchs = 0;
-      for (const m of seat.minions) {
-        if (m.kind === "vampire" && m.sect === "anarch" && isReady(m) && m.locked) {
-          anarchs++;
-          opts.push(mk({ use: "unlock", target: m.id }, `unlock ${m.name} to block (+1 intercept)`));
-        }
-      }
-      if (anarchs === 0) refuse(ctx, "target", "a locked Anarch you control");
+      if (unlockable.length === 0) refuse(ctx, "target", "a locked Anarch you control");
     } else if (!(ba && ba.blockerSeat === ctx.seat)) {
       // Neither use: no block of yours under way, and no block to start.
       refuse(ctx, "window");
@@ -30829,6 +30964,50 @@ const pitOfContemplation: CardHandler = {
   },
 };
 
+/**
+ * Neighborhood Watch Commander (101270) — "Lock after resolution of an
+ * unsuccessful action to inflict 1 damage on the acting vampire. Only one
+ * Neighborhood Watch Commander can lock to inflict damage each action."
+ *
+ * On anyone's action, blocked or ended by an effect. A fizzle isn't
+ * unsuccessful [ANK 20210124], and neither is an action that a card in this
+ * window has just made continue as if unblocked. The ally inflicts the
+ * damage, so it's the source. The limit is the action's, so it's recorded
+ * there under the card's name, across every Methuselah's copy.
+ * docs/tzimisce-design.md §8.8
+ */
+const WATCH = "Neighborhood Watch Commander";
+const neighborhoodWatchCommander: CardHandler = {
+  ...compileSpec(specByName(WATCH)),
+  abilityOptions(entry, owner, ctx) {
+    if (ctx.window !== "action.afterResolution" || !owner.minion) return [];
+    const ally = findMinion(ctx.state, owner.minion);
+    if (!ally || ally.controller !== ctx.seat || ally.locked || !isReady(ally)) return [];
+    const af = ctx.action;
+    if (!af || af.resolvedSuccess !== false || af.continueUnblocked) return [];
+    if (af.usedInPlayAbilities.includes(WATCH)) return [];
+    const actor = findMinion(ctx.state, af.acting);
+    if (!actor || actor.kind !== "vampire") return [];
+    return [
+      {
+        id: `ability:${WATCH}:${entry.card.id}:damage`,
+        kind: "useAbility",
+        label: `${WATCH}: lock to inflict 1 damage on ${actor.name}`,
+        source: entry.card.id,
+        // `inflict` tells a bot whom the lock hurts.
+        params: { act: "inflict", target: actor.id },
+      },
+    ];
+  },
+  useAbility(_entry, owner, choice, ops) {
+    const target = choice.params["target"];
+    if (!owner.minion || !target) return;
+    ops.emit({ type: "MinionLocked", minion: owner.minion });
+    ops.markInPlayAbilityUsed(WATCH);
+    ops.applyDamageOutsideCombat(target, 1, false, owner.minion);
+  },
+};
+
 /** Under Siege (102063) — compiled action (puts itself in play with 3
  *  counters) plus the in-play ability: once each action, a Sabbat vampire
  *  you control burns 1 counter to unlock and attempt to block with +1
@@ -30838,12 +31017,18 @@ const underSiege: CardHandler = {
   abilityOptions(entry, owner, ctx) {
     if (ctx.window !== "action.effects" || ctx.seat !== owner.seat) return [];
     const af = ctx.action;
-    if (!af || af.step !== "A" || ctx.blockAttempt) return [];
+    if (!af) return [];
     if ((entry.counters ?? 0) <= 0 || af.usedInPlayAbilities.includes(entry.card.id)) return [];
-    if (!blockEligibleSeats(ctx.state, af).includes(ctx.seat)) return [];
     const opts: LegalOption[] = [];
     for (const m of getSeat(ctx.state, owner.seat).minions) {
-      if (m.kind === "vampire" && m.sect === "sabbat" && isReady(m)) {
+      // Eligible, not declined, and not barred, or already attempting [ANK
+      // 20181122-2], "for intercept even if the vampire is already unlocked"
+      // [PIB 20150216].
+      if (
+        m.kind === "vampire" &&
+        m.sect === "sabbat" &&
+        unlockAndBlockUse(ctx.state, af, ctx.blockAttempt, m, { evenUnlocked: true }) !== null
+      ) {
         opts.push({
           id: `ability:Under Siege:${entry.card.id}:${m.id}`,
           kind: "useAbility",
@@ -31176,6 +31361,7 @@ const platinumProtocol: CardHandler = {
   name: "The Platinum Protocol",
   bloodCost: 0,
   isActionCard: true,
+  canBleed: true,
   options(card, ctx) {
     if (ctx.window !== "turn.minion") return refuseAll(ctx, "window");
     const seat = getSeat(ctx.state, ctx.seat);
@@ -32321,6 +32507,61 @@ const kateline: CardHandler = {
  * docs/first-blood-toreador-design.md §1
  */
 const EPIKASTA = "Epikasta Rigatos (G4)";
+/**
+ * Count Vladimir Rustovitch (200296) and Duality (200391) — "After you replace
+ * a <…> card <this vampire> played, you can draw 1 additional card (discard
+ * down afterward)." Learjet's question from the engine (`offerReplaceBonus`),
+ * with each vampire's own filter in its `replaceBonusDraw` static. Unlike
+ * Learjet's "discard afterward", this is a discard DOWN: a hand still waiting
+ * for a held replacement isn't over its size, and discards nothing.
+ * docs/tzimisce-design.md §8.9
+ */
+function replaceBonusVampire(name: string): CardHandler {
+  return {
+    ...compileSpec(cryptSpecByName(name)),
+    choiceOptions(frame, state) {
+      if (frame.key === "replaceBonus") {
+        return [
+          {
+            id: `choice:${name}:${frame.cardId}:replaceBonus:draw`,
+            kind: "answerChoice" as const,
+            label: `${name}: draw an additional card (discard down afterward)`,
+            params: { draw: "yes" },
+          },
+        ];
+      }
+      if (frame.key !== "replaceBonusDiscard") return [];
+      const { hand } = getSeat(state, frame.seat);
+      if (hand.length <= handSizeOf(state, frame.seat)) return [];
+      return hand.map((c) => ({
+        id: `choice:${name}:${frame.cardId}:replaceBonusDiscard:${c.id}`,
+        kind: "answerChoice" as const,
+        label: `Discard down to hand size: ${c.name}`,
+        params: { card: c.id },
+      }));
+    },
+    applyChoice(frame, choice, ops) {
+      if (frame.key === "replaceBonus") {
+        // On the stack FIRST, so a draw that a store turns into a question of
+        // its own is answered before it (Learjet's order).
+        ops.raiseChoice({
+          seat: frame.seat,
+          cardName: name,
+          cardId: frame.cardId,
+          key: "replaceBonusDiscard",
+        });
+        ops.drawCards(frame.seat, 1);
+        return;
+      }
+      const card = choice.params["card"];
+      if (card) ops.discardFromHand(frame.seat, card, false);
+      ops.discardDownToHandSize(frame.seat, name, frame.cardId);
+    },
+  };
+}
+const vladimirRustovitch = replaceBonusVampire("Count Vladimir Rustovitch (G4)");
+const duality = replaceBonusVampire("Duality (G4)");
+
 const epikasta: CardHandler = {
   ...compileSpec(cryptSpecByName(EPIKASTA)),
   abilityOptions(entry, owner, ctx) {
@@ -34228,6 +34469,7 @@ export function buildHandlerRegistry(): HandlerRegistry {
     melange,
     powerbaseMadrid,
     underSiege,
+    neighborhoodWatchCommander,
     pitOfContemplation,
     theRack,
     nodFragment,
@@ -34288,6 +34530,8 @@ export function buildHandlerRegistry(): HandlerRegistry {
     charnas,
     kateline,
     epikasta,
+    vladimirRustovitch,
+    duality,
     voxDomini,
     auraOfInvincibility,
     bounty,

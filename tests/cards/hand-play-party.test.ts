@@ -407,8 +407,11 @@ describe("the reader, on the real cards", () => {
       return "def" in v ? "admitted" : v.refused;
     };
     expect(verdict("Dirty Little Secrets")).toBe("admitted");
-    // §13.3 (0.13.43): the `lookLibrary` tool carries its look.
-    expect(verdict("Scrying of Secrets")).toBe("admitted");
+    // §13.3 (0.13.43): the `lookLibrary` tool carries its look. Bundle E's
+    // wave E8 built the card, so its own text is read as an unbuilt card.
+    const scrying = index5.byName.get("scrying of secrets")!;
+    expect(scrying.status).toBe("playable");
+    expect("def" in handCardDef({ ...scrying, status: "absent" })).toBe(true);
     // §9.6 pattern F (0.12.44): its automatic-pass sentence now reads, and
     // the vote bar it places on the actor, which nothing enforces by hand,
     // refuses it instead.

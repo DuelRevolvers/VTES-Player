@@ -169,10 +169,8 @@ recipients. Two things are new:
   well as correct: it is the difference between "8 points over 6 targets"
   and "8 points over 3 targets plus a subset of 3 cards".
 - **X is part of the terms.** The chosen Anarchs decide how many points
-  there are, so the option carries both halves — `terms:<anarchs>:<alloc>`
-  — and one option is emitted per (subset, allocation) pair. Terms are
-  chosen only on success (p. 27), and every answer rides in the option id,
-  so no ChoiceFrame is needed.
+  there are. Until December 23, 2026, one option carried both halves; see
+  §4.1 for the questions that replaced it.
 
 **Reading on record: the points must all be allocated.** "Allocate 2X
 points among one or more Methuselahs, locations, and equipment" names a
@@ -189,15 +187,35 @@ assume was a bug.
 **`requiresTitle: ["baron"]`** is the existing named-title requirement, not
 last wave's `requiresTitled`: the card names one title.
 
-**Measured, and worth knowing: this is the largest option list in the
-engine.** Four choosable Anarchs and four locations produce **2168** legal
-terms — every (subset of Anarchs × allocation of 2X points) pair. That is
-the card's actual legal space, not an enumeration bug, and the caps are
-what keep it to four figures rather than five. The fuzz handles it. If it
-ever needs cutting, the move is a *sequence* of ChoiceFrames at the terms
-step (the `unlockToll` shape, one unit at a time) rather than a cap on
-what is legal — but that means the terms stop being one decision, which
-p. 27 does not require but every other political card assumes.
+### 4.1 One question at a time (December 23, 2026)
+
+The single list held every (set of Anarchs × allocation of 2X points) pair.
+Measured with one of the ready Anarchs locked as the caller, and 0, 2, or 4
+locations in play:
+
+| Seats | 4 ready Anarchs | 5 ready Anarchs | 6 ready Anarchs |
+| --- | --- | --- | --- |
+| 4 | 219, 543, 1280 | 751, 1999, 5120 | 2351, 6591, 17920 |
+| 5 | 465, 1075, 2375 | 1815, 4527, 10895 | 6351, 16751, 42911 |
+
+So the terms are asked in steps, all in the caller's own terms decision
+(`chooseTerms` options with a `step`):
+
+1. `terms:x:N`: how many Anarchs.
+2. `terms:lock:<minion>`: each one, never the same one twice.
+3. `terms:to:<seat>:<points>` or `terms:to:card:<id>:1`: where the points
+   go, until none is left.
+
+Every set of terms that was legal can still be reached, and no other can: a
+test compares the two sets. The finished `minions` and `alloc` read as they
+did before. Nothing is announced until the last point is placed, so the
+table learns the terms at one moment, as before. The longest question is
+2X points for each Methuselah, plus the cards: 34 options for five Anarchs,
+three seats, and four locations.
+
+A game that was saved before this change, with the old command for this
+card in it, doesn't replay: the engine stops at that command with `illegal
+option "terms:…"` and the list of what's legal.
 
 ---
 

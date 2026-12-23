@@ -61,8 +61,7 @@ import {
   receivedVictoryPointSinceLastTurn,
   committedDiablerieSinceLastTurn,
   enteredPlaySinceLastTurn,
-  blockEligibleSeats,
-  mayAttemptBlock,
+  unlockAndBlockUse,
   auraBlocksPolitical,
   bleedGateBlood,
   bleedBarred,
@@ -2039,13 +2038,112 @@ function combinations<T>(xs: T[], k: number): T[][] {
   return out;
 }
 
-/** "Choose X ready unlocked Anarchs you control" — every non-empty subset,
- *  because X is the player's choice and decides how many points there are
- *  (Revolutionary Council). docs/last-buildable-design.md §4 */
-function nonEmptySubsets<T>(xs: T[]): T[][] {
-  const out: T[][] = [];
-  for (let k = 1; k <= xs.length; k++) out.push(...combinations(xs, k));
-  return out;
+/**
+ * "Choose X ready unlocked Anarchs you control and allocate 2X points among
+ * one or more Methuselahs, locations, and equipment" (Revolutionary Council),
+ * one answer at a time: X, then each Anarch, then who gets how many points
+ * until none are left. The answers so far are the draft in `frame.terms`.
+ *
+ * Listing whole sets of terms gave 42,911 options at a table of five. Every
+ * set of terms can still be reached, and the finished terms are the same: the
+ * order of the answers isn't kept. A card takes one point, because a point
+ * burns it. Methuselahs have no limit [LSJ 20020819], so the points can always
+ * be placed. docs/last-buildable-design.md §4
+ */
+function lockAndAllocateTerms(
+  primitive: Extract<EffectPrimitive, { kind: "refLockAndAllocate" }>,
+  frame: ReferendumFrame,
+  state: GameState,
+): Array<Extract<LegalOption, { kind: "chooseTerms" }>> {
+  const caller = state.seats.find((s) => s.id === frame.caller);
+  const pool = (caller?.minions ?? []).filter(
+    (m) => isReady(m) && !m.locked && m.sect === primitive.sect,
+  );
+  const x = Number(frame.terms["x"] ?? "0");
+  if (x === 0) {
+    return pool.map((_, i) => {
+      const terms = { x: String(i + 1) };
+      return {
+        id: `terms:x:${i + 1}`,
+        kind: "chooseTerms",
+        label: `Lock ${i + 1} and allocate ${(i + 1) * primitive.pointsEach} points`,
+        params: { locks: String(i + 1) },
+        step: { terms, done: false, says: "" },
+      };
+    });
+  }
+  const picked = (frame.terms["minions"] ?? "").split(",").filter(Boolean);
+  if (picked.length < x) {
+    return pool
+      .filter((m) => !picked.includes(m.id))
+      .map((m) => ({
+        id: `terms:lock:${m.id}`,
+        kind: "chooseTerms",
+        label: `Lock ${m.name} (${picked.length + 1} of ${x})`,
+        params: { minion: m.id },
+        step: {
+          terms: {
+            x: String(x),
+            minions: pool.map((p) => p.id).filter((id) => id === m.id || picked.includes(id)).join(","),
+          },
+          done: false,
+          says: "",
+        },
+      }));
+  }
+
+  const standing = state.seats.filter((s) => !s.ousted);
+  const cards = standing.flatMap((s) =>
+    [
+      ...locationsOf(state, s.id),
+      ...s.minions.flatMap((m) => m.attached.filter((p) => p.tags.includes("equipment"))),
+    ].map((p) => ({ key: `card:${p.card.id}`, name: p.card.name, seat: s.id })),
+  );
+  const placed: Record<string, number> = Object.fromEntries(
+    frame.terms["alloc"] ? parseAlloc(frame.terms["alloc"]) : [],
+  );
+  const left = x * primitive.pointsEach - Object.values(placed).reduce((a, b) => a + b, 0);
+  const give = (
+    to: string,
+    points: number,
+    label: string,
+    effect: { perSeat: Record<SeatId, number> } | { burnsCardOf: SeatId },
+  ): Extract<LegalOption, { kind: "chooseTerms" }> => {
+    const next = { ...placed, [to]: (placed[to] ?? 0) + points };
+    // In table order, so the same terms read the same however they were built.
+    const alloc = Object.fromEntries(
+      [...standing.map((s) => s.id), ...cards.map((c) => c.key)]
+        .filter((k) => next[k] !== undefined)
+        .map((k): [string, number] => [k, next[k]!]),
+    );
+    const says = [
+      `Lock ${picked.map((id) => findMinion(state, id)?.name ?? id).join(", ")}`,
+      ...standing.filter((s) => alloc[s.id]).map((s) => `${s.id} burns ${alloc[s.id]} pool`),
+      ...cards.filter((c) => alloc[c.key]).map((c) => `burn ${c.name} (${c.seat}'s)`),
+    ].join("; ");
+    return {
+      id: `terms:to:${to}:${points}`,
+      kind: "chooseTerms",
+      label: `${label} (${left - points} left)`,
+      params: { to, points: String(points) },
+      step: {
+        terms: { x: String(x), minions: picked.join(","), alloc: allocToParams(alloc) },
+        done: points === left,
+        says,
+      },
+      ...effect,
+    };
+  };
+  return [
+    ...standing.flatMap((s) =>
+      Array.from({ length: left }, (_, i) =>
+        give(s.id, i + 1, `${s.id} burns ${i + 1} pool`, { perSeat: { [s.id]: -(i + 1) } }),
+      ),
+    ),
+    ...cards
+      .filter((c) => placed[c.key] === undefined)
+      .map((c) => give(c.key, 1, `Burn ${c.name}, ${c.seat}'s`, { burnsCardOf: c.seat })),
+  ];
 }
 
 /**
@@ -2799,6 +2897,7 @@ function partyHolds(c: PartyCondition, party: MinionState, player: MinionState):
   if (c.notOlder && vampire && capacityOf(party) > capacityOf(player)) return false;
   if (c.sects && !(party.sect !== null && c.sects.includes(party.sect))) return false;
   if (c.notSects && party.sect !== null && c.notSects.includes(party.sect)) return false;
+  if (c.untitled && party.title !== null) return false;
   if (c.clans && !(party.clan !== null && c.clans.includes(party.clan))) return false;
   const discs = disciplinesOf(party);
   if (c.hasDiscipline && !c.hasDiscipline.some((d) => discs[d] !== undefined)) return false;
@@ -4780,6 +4879,9 @@ function compileActionCard(spec: CardSpec): CardHandler {
             ops.grantDiscardPhaseUnlock(actor.id);
             break;
           }
+          case "lookAtAllHandsThisTurn":
+            ops.openAllHandsTo(af.actingSeat);
+            break;
           case "peekAndDiscard": {
             // "Look at your prey's hand and discard one card of your
             // choice from it" — the choice belongs to the ACTOR, and the
@@ -7239,6 +7341,10 @@ function compileCombatCard(spec: CardSpec): CardHandler {
 // Action modifiers and reactions
 // ---------------------------------------------------------------------------
 
+/** The question that shows a look at another Methuselah's library to the one
+ *  seat that looks (Scrying of Secrets). */
+const LIBRARY_LOOK = "libraryLook";
+
 function effectsLegal(
   effects: EffectPrimitive[],
   ctx: PlayContext,
@@ -7298,6 +7404,15 @@ function effectsRefusal(
         if (!af.target) return { code: "target" };
         if (getSeat(ctx.state, af.target).crypt.length === 0) {
           return { code: "target", detail: "empty crypt" };
+        }
+        break;
+      }
+      case "lookAtTargetLibrary": {
+        // The same rule for the other face-down pile: "cannot be played when
+        // the target crypt is empty" [RTR 20000501], read for a library.
+        if (!af.target) return { code: "target" };
+        if (getSeat(ctx.state, af.target).library.length === 0) {
+          return { code: "target", detail: "empty library" };
         }
         break;
       }
@@ -7385,17 +7500,23 @@ function effectsRefusal(
         break;
       }
       case "unlockAndAttemptBlock": {
-        // Only while blocks may still be declared (state A, no attempt in
-        // progress). Whether the vampire must be locked is governed by the
-        // mode's `byLockedMinion` (Sense the Savage Way) vs an unlocked
-        // reactor (Eagle's Sight). Normal block eligibility applies unless
-        // the card ignores it (Eagle's Sight); intercept need not be "yet
-        // needed" — the card creates the attempt.
-        if (af.step !== "A" || ctx.blockAttempt) return { code: "window" };
+        // While blocks may still be declared, or by a locked vampire whose
+        // own attempt is under way [ANK 20181122-2] (`unlockAndBlockUse`).
+        // Whether the vampire must be locked is governed by the mode's
+        // `byLockedMinion` (Sense the Savage Way) vs an unlocked reactor
+        // (Eagle's Sight). Normal block eligibility applies unless the card
+        // ignores it (Eagle's Sight); intercept need not be "yet needed" —
+        // the card creates the attempt.
+        //
         // "During this action, minions cannot unlock" (The Sleeping Mind)
         // takes the whole unlock-and-block cluster off the table.
         if (af.noUnlock) return { code: "barred", detail: "minions cannot unlock" };
-        if (!e.ignoreRestrictions && !blockEligibleSeats(ctx.state, af).includes(ctx.seat)) {
+        const use = unlockAndBlockUse(ctx.state, af, ctx.blockAttempt, minion, {
+          anySeat: e.ignoreRestrictions === true,
+        });
+        // Eagle's Sight only attempts to block: it gives an attempt that is
+        // already under way nothing.
+        if (use === null || (use === "underWay" && e.ignoreRestrictions === true)) {
           return { code: "window", detail: "cannot block this action" };
         }
         break;
@@ -7645,12 +7766,28 @@ function compileModifierOrReaction(spec: CardSpec): CardHandler {
           : spec.modes.filter((mo) => mo.usable?.includes("afterBlockResolution"));
         if (!cf || !cf.fromBlock || abrModes.length === 0) return refuseAll(ctx, "window");
         if (ctx.seat !== cf.opposingSeat) return refuseAll(ctx, "actor", "the blocking minion");
-        const m = getMinion(ctx.state, cf.opposing);
-        if (!m.locked) return refuseAll(ctx, "actor", "locked blocker");
+        const m = findMinion(ctx.state, cf.opposing);
+        if (!m) return refuseAll(ctx, "actor", "the blocking minion");
+        // "Requires a ready archbishop, cardinal or regent" (Cardinal Sin):
+        // this branch read no requirement line, because no card that reached
+        // it had one.
+        if (refused(ctx, requirementRefusal(m, spec))) return [];
         // "Only usable by a VAMPIRE who successfully blocks" (Veil of Silence).
         if (spec.usable.includes("byVampire") && m.kind !== "vampire") return refuseAll(ctx, "actor", "vampire");
         const abrOptions: LegalOption[] = [];
         for (const abrMode of abrModes) {
+          // The cards that undo the blocker's lock need one to undo. Cardinal
+          // Sin doesn't: Read the Winds can leave its blocker unlocked.
+          const onBlocked = abrMode.effects.some((e) => e.kind === "attachToBlockedActor");
+          if (!onBlocked && !m.locked) {
+            refuse(ctx, "actor", "locked blocker");
+            continue;
+          }
+          // "…BEFORE COMBAT BEGINS": this window comes back every round.
+          if (onBlocked && cf.round !== 1) {
+            refuse(ctx, "window", "before combat begins");
+            continue;
+          }
           if (refused(ctx, modeRefusal(m, abrMode, spec, ctx.state))) continue;
           if (abrMode.usable?.includes("byVampire") && m.kind !== "vampire") {
             refuse(ctx, "actor", "vampire");
@@ -8885,6 +9022,27 @@ function compileModifierOrReaction(spec: CardSpec): CardHandler {
             ops.unlockReactingMinion(target);
             break;
           }
+          case "waiveBlockLock": {
+            if (!play.minion) throw new Error(`${spec.name}: no playing minion`);
+            ops.waiveBlockLock(play.minion);
+            break;
+          }
+          case "attachToBlockedActor": {
+            // "Put this card on that vampire. You still control this card."
+            // The blocked action's minion; one that has left play since has
+            // nothing to carry it.
+            const bearer = findMinion(ops.state, af.acting);
+            if (!bearer) break;
+            ops.putPermanentInPlay({
+              card: play.card,
+              seat: bearer.controller,
+              attachTo: bearer.id,
+              statics: {},
+              tags: [spec.name],
+              controller: play.seat,
+            });
+            break;
+          }
           case "noLockForBlocking": {
             // "This vampire doesn't lock for successfully blocking." The
             // lock has already happened — p. 27's two consequences are
@@ -9169,6 +9327,28 @@ function compileModifierOrReaction(spec: CardSpec): CardHandler {
             // [RTR 20000501], so there is nothing to check here. §3
             const afC = ops.action();
             if (afC?.target) ops.removeTopOfCryptFromGame(afC.target);
+            break;
+          }
+          case "lookAtTargetLibrary": {
+            // "Look at the next N cards in THAT METHUSELAH's library": the
+            // look is recorded for this seat, then named in a question that
+            // only this seat is asked. The frame carries the pile and the
+            // count, never the names. docs/tzimisce-design.md §8.9
+            const pile = ops.action()?.target;
+            const top = pile ? getSeat(ops.state, pile).library.slice(0, e.count) : [];
+            if (!pile || top.length === 0) break;
+            ops.emit({ type: "CardsRevealed", to: play.seat, cards: top.map((c) => c.id) });
+            ops.raiseChoice({
+              seat: play.seat,
+              cardName: spec.name,
+              cardId: play.card.id,
+              key: LIBRARY_LOOK,
+              params: {
+                pile,
+                count: String(top.length),
+                ...(e.discardBleedAction ? { discard: "1" } : {}),
+              },
+            });
             break;
           }
           case "afterResolutionAttach": {
@@ -12729,12 +12909,6 @@ export function enumerateAllocations(
   seats: string[],
   points: number,
   minTargets: number,
-  /** Per-target ceiling, indexed like `seats`. A location or equipment is
-   *  BURNED by one point, so a second on it is wasted and is not a
-   *  distinct choice — the cap is what keeps a heterogeneous allocation
-   *  (Revolutionary Council) finite as well as correct.
-   *  docs/last-buildable-design.md §4 */
-  caps?: number[],
 ): Array<Record<string, number>> {
   const results: Array<Record<string, number>> = [];
   const current: number[] = new Array(seats.length).fill(0);
@@ -12750,8 +12924,7 @@ export function enumerateAllocations(
       results.push(alloc);
       return;
     }
-    const most = Math.min(left, caps?.[i] ?? left);
-    for (let x = 0; x <= most; x++) {
+    for (let x = 0; x <= left; x++) {
       current[i] = x;
       recurse(i + 1, left - x);
     }
@@ -13522,42 +13695,7 @@ function compilePoliticalAction(spec: CardSpec): CardHandler {
         }
       }
       if (primitive.kind === "refLockAndAllocate") {
-        // "Choose X ready unlocked Anarchs you control and allocate 2X
-        // points among one or more Methuselahs, locations, and equipment."
-        // Both halves ride in the option id: X is not known until the
-        // Anarchs are chosen, so the two cannot be separate decisions (§4).
-        const caller = state.seats.find((s) => s.id === frame.caller);
-        const pool = (caller?.minions ?? []).filter(
-          (m) => isReady(m) && !m.locked && m.sect === primitive.sect,
-        );
-        // Recipients: every standing Methuselah (uncapped — a point is
-        // 1 pool), plus every location and equipment in play (capped at 1
-        // — a point BURNS the card, so a second is wasted).
-        const cards: string[] = [];
-        const capsFor: number[] = standing.map(() => Infinity);
-        for (const s of state.seats) {
-          if (s.ousted) continue;
-          for (const p of locationsOf(state, s.id)) cards.push(`card:${p.card.id}`);
-          for (const m of s.minions) {
-            for (const p of m.attached) {
-              if (p.tags.includes("equipment")) cards.push(`card:${p.card.id}`);
-            }
-          }
-        }
-        const targets = [...standing, ...cards];
-        const caps = [...capsFor, ...cards.map(() => 1)];
-        for (const subset of nonEmptySubsets(pool.map((m) => m.id))) {
-          const points = subset.length * primitive.pointsEach;
-          for (const alloc of enumerateAllocations(targets, points, 1, caps)) {
-            const s = allocToParams(alloc);
-            options.push({
-              id: `terms:${subset.join(",")}:${s}`,
-              kind: "chooseTerms",
-              label: `Lock ${subset.join(", ")}; allocate ${s}`,
-              params: { minions: subset.join(","), alloc: s },
-            });
-          }
-        }
+        options.push(...lockAndAllocateTerms(primitive, frame, state));
       }
       return options; // refBurnPerMinion: no terms
     },
@@ -14284,6 +14422,13 @@ export function compileSpec(spec: CardSpec): CardHandler {
     const m = modeOf(spec, mode, variant);
     return m.level === "superior" && modeDisciplines(m).length > 0;
   };
+  // "Action cards that can be used to bleed" (Scrying of Secrets).
+  if (
+    spec.cardType === "action" &&
+    spec.modes.some((m) => m.effects.some((e) => e.kind === "actionBleed"))
+  ) {
+    handler.canBleed = true;
+  }
   // "Do not replace until …", in both its forms. CENTRAL, because it used
   // to be wired in the combat and modifier compilers only — so an EVENT
   // carrying the clause (Narrow Minds, wave 31) silently replaced its card
@@ -15083,6 +15228,50 @@ export function compileSpec(spec: CardSpec): CardHandler {
             key: "targetDiscard",
             params: { left: String(left) },
           });
+        }
+      },
+    };
+  }
+  // Scrying of Secrets: the seat that looked reads the cards here, top first,
+  // and with the superior picks the one that their owner discards. A card
+  // qualifies by its own handler (`canBleed`), so a seat that sees face-down
+  // cards finds no picks and no names. docs/tzimisce-design.md §8.9
+  if (spec.modes.some((m) => m.effects.some((e) => e.kind === "lookAtTargetLibrary"))) {
+    choiceByKey[LIBRARY_LOOK] = {
+      options: (frame, state, registry) => {
+        const pile = state.seats.find((s) => s.id === frame.params["pile"]);
+        const top = pile?.library.slice(0, Number(frame.params["count"] ?? "0")) ?? [];
+        if (!pile || top.length === 0) return [];
+        const base = `choice:${spec.name}:${frame.cardId}:${LIBRARY_LOOK}`;
+        const seen = `next in ${pile.id}'s library: ${top.map((c) => c.name).join(", ")}`;
+        const picks =
+          frame.params["discard"] === "1" ? top.filter((c) => registry[c.name]?.canBleed) : [];
+        if (picks.length === 0) {
+          return [
+            {
+              id: `${base}:done`,
+              kind: "answerChoice" as const,
+              label: `Done (${seen})`,
+              params: {},
+            },
+          ];
+        }
+        return picks.map((c) => ({
+          id: `${base}:${c.id}`,
+          kind: "answerChoice" as const,
+          label: `${pile.id} discards ${c.name} (${seen})`,
+          params: { pile: pile.id, pick: c.id },
+        }));
+      },
+      apply: (_frame, choice, ops) => {
+        const pile = choice.params["pile"];
+        const pick = choice.params["pick"];
+        if (!pile || !pick) return;
+        const card = getSeat(ops.state, pile).library.find((c) => c.id === pick);
+        // Not replaced: it didn't leave a hand (p. 7). The event finds the
+        // card by its ID, so the others keep their order.
+        if (card) {
+          ops.emit({ type: "LibraryTopBurned", seat: pile, cardId: card.id, name: card.name });
         }
       },
     };
@@ -22112,17 +22301,12 @@ function addLocationAbilities(spec: CardSpec, handler: CardHandler): void {
           // "…to unlock AND ATTEMPT TO BLOCK" is only for a vampire that may
           // attempt to block this action: not your own, not past the prey
           // and predator limits [ANK 20180623], not after your seat declined
-          // [LSJ 20010714-2]. Asked in state A, as Guard Duty's is. Eternal
-          // Vigilance was offered all of these until 0.12.52.
+          // [LSJ 20010714-2]. Eternal Vigilance was offered all of these
+          // until 0.12.52. A locked vampire already attempting the block may
+          // buy it too [ANK 20181122-2].
           if (
             payUnlock.andBlock === true &&
-            (!af ||
-              af.step !== "A" ||
-              ctx.blockAttempt ||
-              af.pendingAutoBlock ||
-              !blockEligibleSeats(ctx.state, af).includes(ctx.seat) ||
-              af.declinedBlocks.includes(ctx.seat) ||
-              !mayAttemptBlock(ctx.state, af, c.unlocks))
+            (!af || unlockAndBlockUse(ctx.state, af, ctx.blockAttempt, c.unlocks) === null)
           ) {
             continue;
           }

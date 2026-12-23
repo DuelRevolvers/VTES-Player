@@ -653,16 +653,31 @@ export type HeldReplacement = (
    *  docs/brujah-camarilla-design.md §14.4 */
   | { kind: "resolve" }
 ) & {
-  /** The minion that played the card AS AN ACTING MINION, carried to the
-   *  moment the replacement is drawn (Learjet). docs/malkavian-design.md §7.2 */
-  by?: MinionId;
+  /** Who played the card and what it was, carried to the moment the
+   *  replacement is drawn (`replaceBonusDraw`). */
+  by?: PlayedBy;
 };
 
-/** One delayed replacement draw owed to `seat` for a card `by` played as
- *  an acting minion (Learjet). docs/malkavian-design.md §7.2 */
+/**
+ * What `replaceBonusDraw` asks about a replaced card: the minion that played
+ * it, whether as an acting minion (Learjet), its types as played ("a combat
+ * card Vladimir played"), and the Disciplines that the mode requires ("a card
+ * requiring Vicissitude Duality played"). Written down as the card is played,
+ * because the draw can come turns later. All of it is public.
+ * docs/tzimisce-design.md §8.9
+ */
+export interface PlayedBy {
+  minion: MinionId;
+  acting?: true;
+  types: PlayCostCardType[];
+  requires: string[];
+}
+
+/** One delayed replacement draw owed to `seat` for a card a minion played.
+ *  docs/malkavian-design.md §7.2 */
 export interface ReplaceBy {
   seat: SeatId;
-  by: MinionId;
+  by: PlayedBy;
 }
 
 /** One replacement that brings additional cards (Infernal Pursuit).
@@ -679,8 +694,8 @@ export interface ReplaceExtraOwed {
   drawn: number;
   /** The hand before the last additional draw, which may be a question. */
   handWas?: number;
-  /** The minion that played the replaced card as an acting minion (Learjet). */
-  by?: MinionId;
+  /** The play it replaces, for `replaceBonusDraw`. */
+  by?: PlayedBy;
 }
 
 export interface PlayCostMod {
@@ -886,6 +901,8 @@ export interface ConditionalStatic {
     clan?: string;
     kind?: MinionKind;
     younger?: boolean;
+    /** "…with a WEREWOLF" (Count Vladimir Rustovitch): a printed sub-type. */
+    tag?: string;
   };
   /** A condition on the BEARER's controller and the board around them —
    *  "while you have 9 or fewer pool", "while you have the Edge", "while
@@ -992,8 +1009,13 @@ export interface PermanentStatics {
   /** "Each time you draw to replace a card this minion played as an acting
    *  minion, you may draw an additional card (discard afterward)"
    *  (Learjet). Read by the engine at every draw to replace, at the moment
-   *  of the draw [PIB 20110718]. docs/malkavian-design.md §7.2 */
-  replaceBonusDraw?: boolean;
+   *  of the draw [PIB 20110718]. docs/malkavian-design.md §7.2
+   *
+   *  Which of this minion's cards count, every field ANDed: played `acting`
+   *  (Learjet), of a type ("a COMBAT card Vladimir played"), or requiring a
+   *  Discipline ("a card requiring Vicissitude Duality played"). The card's
+   *  own handler words the question. docs/tzimisce-design.md §8.9 */
+  replaceBonusDraw?: { acting?: true; type?: PlayCostCardType; requires?: string };
   /** "This ally can play NON-ACTION cards requiring basic \<D\> as a
    *  vampire" (Spectral Servitor) — p. 11's play-as-a-vampire rule with
    *  the action half withheld. `playsAsVampire` puts the Disciplines on
@@ -2206,13 +2228,12 @@ export interface SeatState {
   lastTurnEnded?: number;
   /** Cards awaiting "do not replace until your next unlock phase". */
   delayedDraws: number;
-  /** The minions that played some of the `delayedDraws` cards as acting
-   *  minions — never longer than the count. Read only by Learjet, which is
-   *  asked when the card is DRAWN [PIB 20110718].
-   *  docs/malkavian-design.md §7.2 */
-  delayedDrawsBy?: MinionId[];
+  /** The minion plays behind the `delayedDraws` cards — never longer than
+   *  the count. Read only for `replaceBonusDraw`, which is asked when the
+   *  card is DRAWN [PIB 20110718]. docs/malkavian-design.md §7.2 */
+  delayedDrawsBy?: PlayedBy[];
   /** The same for `delayedDrawsDiscard`. */
-  delayedDrawsDiscardBy?: MinionId[];
+  delayedDrawsDiscardBy?: PlayedBy[];
   /** "Do not replace until your next DISCARD phase" (Mirror Walk) —
    *  flushed as that phase opens, before the discard-down check, which
    *  reproduces p. 49's "a hand size of 6 until your discard phase"
@@ -3070,6 +3091,11 @@ export interface TurnFrame {
    *  only by the `MinionBarredThisTurn` reducer; read by `mayAttemptBlock`
    *  and `reactionsBarred`. `card` is the Blind Spot that set it. */
   minionBars?: Array<{ acting: MinionId; minion: MinionId; card: CardInstanceId }>;
+  /** "For the remainder of this turn, you may look at all Methuselahs' hands"
+   *  (Pulse of the Canaille): every hand is open to this seat, and to nobody
+   *  else. Read by `openHandsFor`; the frame ends the look with the turn.
+   *  docs/tzimisce-design.md §8.9 */
+  handsOpenTo?: SeatId;
   /** Unlock-phase bookkeeping: cards unlocked (automatic, once). */
   unlockDone: boolean;
   /** Edge pool-gain decision handled (only asked of the Edge holder). */
@@ -3589,6 +3615,11 @@ export interface ActionFrame {
    *  a reaction records the forced block here; the settle loop converts it
    *  into a normal block attempt when control returns to the action. */
   pendingAutoBlock?: { minion: MinionId; interceptBonus: number };
+  /** "This vampire does not lock for the block" (Read the Winds): the
+   *  minions that don't lock if they block this action. Read only by
+   *  `lockBlockerForBlocking`. OPTIONAL: an older frame has none.
+   *  docs/tzimisce-design.md §8.8 */
+  noBlockLock?: MinionId[];
   /** "If this vampire does not block this action, lock / attach after
    *  action resolution" (Dogged Pursuit) — settled at action resolution
    *  for any minion that is not the successful blocker. */
@@ -3609,7 +3640,9 @@ export interface ActionFrame {
    *  blocker, tagged with the actor) when this blocker's block succeeds. */
   attachOnBlock: Array<{ blocker: MinionId; cardId: CardInstanceId; cardName: string; seat: SeatId }>;
   /** Card-in-play instance ids whose "once each action" ability was used
-   *  this action (Under Siege) — action-scoped, clears when the frame pops. */
+   *  this action (Under Siege) — action-scoped, clears when the frame pops.
+   *  A card whose limit covers every copy records its NAME here instead
+   *  ("only one Neighborhood Watch Commander … each action"). */
   usedInPlayAbilities: CardInstanceId[];
   /** "If the bleed is successful, this vampire can burn 2 of your corruption
    *  counters from a minion of the target to unlock" (Revelation of the
@@ -6485,14 +6518,14 @@ export interface GameState {
    *  phase and not an action, so it cannot be counted on a seat the way
    *  `delayedDraws` is. Keyed by the card that is holding it up.
    *  docs/gehenna-events-design.md §3 */
-  drawWhenLeavesPlay?: Array<{ seat: SeatId; cardId: CardInstanceId; by?: MinionId }>;
+  drawWhenLeavesPlay?: Array<{ seat: SeatId; cardId: CardInstanceId; by?: PlayedBy }>;
   /** *"Do not replace until a vampire commits diablerie / moves from torpor
    *  to the ready region / until your prey is ousted"* — a replacement draw
    *  waiting on a CONDITION rather than a phase. Released at the one event
    *  that answers it, and *"is not replaced until the condition is met,
    *  even if [the card] is burned"* [LSJ 20080805] — so it is held on the
    *  game, not on the card. docs/gehenna-taxes-design.md §1 */
-  drawWhenCondition?: Array<{ seat: SeatId; until: DelayedDrawCondition; by?: MinionId }>;
+  drawWhenCondition?: Array<{ seat: SeatId; until: DelayedDrawCondition; by?: PlayedBy }>;
   /** Replaying (seq, option) pairs through the same engine version and RNG
    *  seed reproduces the game exactly (§7). */
   commandLog: CommandLogEntry[];

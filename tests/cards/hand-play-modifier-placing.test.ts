@@ -327,7 +327,6 @@ describe("the reader deals a reaction that stays in play the same way", () => {
     ["Extortion", /^a reaction put on the acting minion, another Methuselah's/],
     ["Sins of the Cauchemar", /^a reaction put on the acting minion, another Methuselah's, .*"Put this card on the acting vampire\."/],
     ["Undying Thirst", /^a reaction put on the acting minion, another Methuselah's/],
-    ["Cardinal Sin: Failure of Mission", /^a reaction put on the acting minion, another Methuselah's, .*"Put this card on that vampire\."/],
     ["Immaculate Vitae", /^a reaction put on the acting minion, another Methuselah's, .*"Put this card on that vampire; that vampire cannot block/],
     ["Elder Michaelis's Hold", /^a card given to another Methuselah .*"Give this card to the controller of the acting minion/],
     ["Salt of Thoth", /^a card placed this way .*"Cause an action directed at a location you control to fail and put this card on that location\."/],
@@ -337,6 +336,16 @@ describe("the reader deals a reaction that stays in play the same way", () => {
   ])("NEGATIVE: %s is refused with its sentence", (name, why) => {
     const v = handCardDef(card(name));
     expect("refused" in v && v.refused).toMatch(why);
+  });
+
+  // Bundle E's wave E7 built it, so its own text is read as an unbuilt card.
+  it("NEGATIVE: Cardinal Sin: Failure of Mission's text is refused with its sentence", () => {
+    const real = catalog.cards.find((x) => x.name === "Cardinal Sin: Failure of Mission");
+    expect(real?.status).toBe("playable");
+    const v = handCardDef({ ...real!, status: "absent" });
+    expect("refused" in v && v.refused).toMatch(
+      /^a reaction put on the acting minion, another Methuselah's, .*"Put this card on that vampire\."/,
+    );
   });
 });
 

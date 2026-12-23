@@ -4,7 +4,7 @@ What's next for building cards. Update this file in place. The history of each w
 
 ## Next
 
-1. **Bundle E, Tzimisce, wave E7** (`docs/tzimisce-design.md` §1): blocks and their aftermath. The bundle is open, and its questions use the recommended answers (§5). Waves E1 to E6 are built (December 23, 2026; §8).
+1. **Bundle E, Tzimisce, wave E9** (`docs/tzimisce-design.md` §1): the combat kernel, and the bundle's last wave. The bundle is open, and its questions use the recommended answers (§5). Waves E1 to E8 are built (December 23, 2026; §8).
 
 Bundles A, B, C, D, and F are finished. G and H aren't scheduled.
 
@@ -14,4 +14,4 @@ The prisci vote as one block of 3, decided by their ballots (`docs/ballots-desig
 
 ## Waiting on the owner
 
-Nothing.
+- **Is an action on another Methuselah's minion directed when the card prints no Ⓓ?** Page 25 says yes. On December 13, 2026, the owner said no for Pulled Fangs' burn action. Nine built cards follow the "no" reading (`docs/tzimisce-design.md` §8.7).

@@ -919,7 +919,11 @@ export function openHandsFor(state: GameState, viewer: SeatId): SeatId[] {
     // Reading) — held on the COMBAT FRAME, so the frame ending is the
     // expiry, with nothing to clear. docs/tremere-antitribu-design.md §8
     const byFrame = state.frames.some(
-      (f) => f.kind === "combat" && (f.openHands ?? []).includes(s.id),
+      (f) =>
+        (f.kind === "combat" && (f.openHands ?? []).includes(s.id)) ||
+        // "…YOU may look at all Methuselahs' hands" (Pulse of the Canaille):
+        // the one open hand here that is one viewer's, not the table's.
+        (f.kind === "turn" && f.handsOpenTo === viewer),
     );
     if ((open || byFrame) && !out.includes(s.id)) out.push(s.id);
   }
@@ -1489,6 +1493,7 @@ function conditionHolds(
     if (f.clan !== undefined && foe.clan !== f.clan) return false;
     if (f.kind !== undefined && foe.kind !== f.kind) return false;
     if (f.younger === true && capacityOf(foe) >= capacityOf(bearer)) return false;
+    if (f.tag !== undefined && !minionHasTag(foe, f.tag)) return false;
   }
   // Board conditions, every one derived on this read.
   const cc = c.controller;
@@ -2896,6 +2901,45 @@ export function mayAttemptBlock(state: GameState, af: ActionFrame, m: MinionStat
   // "Minions must burn 1 blood to attempt to block this action" — a minion
   // that cannot pay the toll cannot attempt at all (block-tax design).
   return blockTollFor(af, m, actor, state) !== null;
+}
+
+/**
+ * May `m` use a card that prints "unlock and attempt to block" now, and what
+ * would it do? ONE question for every such card (docs/tzimisce-design.md
+ * §8.8):
+ *
+ *  - `"start"`: blocks are still open (state A) and no attempt is under way.
+ *    The seat may block this action [ANK 20180623] and hasn't given up doing
+ *    so ("that decision is final", p. 25), and nothing bars the minion
+ *    [LSJ 20010714-2].
+ *  - `"underWay"`: `m` is the minion attempting the block already, and is
+ *    still locked (a wake let it attempt). It "can be used by a vampire who
+ *    is already attempting to block" [ANK 20181122-2]: the vampire unlocks,
+ *    and any intercept goes to the attempt in progress.
+ *  - `null`: neither.
+ *
+ * A locked minion needs the unlock, so The Sleeping Mind's "minions cannot
+ * unlock" (`noUnlock`) refuses it. `anySeat` drops only the prey, predator,
+ * and target limits (Eagle's Sight): "prior decision not to block" is "not
+ * circumvented" [RTR 20020501]. `evenUnlocked` lets an unlocked blocker use it
+ * mid-attempt for its intercept (Under Siege [PIB 20150216]).
+ */
+export function unlockAndBlockUse(
+  state: GameState,
+  af: ActionFrame,
+  attempt: { blocker: MinionId } | null,
+  m: MinionState,
+  opts: { anySeat?: boolean; evenUnlocked?: boolean } = {},
+): "start" | "underWay" | null {
+  if (!isReady(m)) return null;
+  if (m.locked && af.noUnlock) return null;
+  if (attempt) {
+    return attempt.blocker === m.id && (m.locked || opts.evenUnlocked === true) ? "underWay" : null;
+  }
+  if (af.step !== "A" || af.pendingAutoBlock) return null;
+  if (af.declinedBlocks.includes(m.controller)) return null;
+  if (opts.anySeat !== true && !blockEligibleSeats(state, af).includes(m.controller)) return null;
+  return mayAttemptBlock(state, af, m) ? "start" : null;
 }
 
 /**

@@ -333,6 +333,14 @@ describe("precon play-style lines", () => {
     expect(camarilla[0]).not.toBe(camarilla[1]);
   });
 
+  it("gives Third Edition's Tzimisce its own line, not the V5 decks'", () => {
+    // Sabbat War's "Tzimisce" gets a third when it's whole (wave E9).
+    const line = (set: string) => preconStyle("Tzimisce", set);
+    expect(line("Third Edition")).toMatch(/War Ghoul/);
+    expect(line("New Blood III")).toBe(line("Fifth Edition (Companion)"));
+    expect(line("Third Edition")).not.toBe(line("New Blood III"));
+  });
+
   it("shares one line between a clan's full deck and its New Blood half", () => {
     // Deliberate: they are the same clan and the same plan at half the
     // size, and two lines that drifted apart would be worse than one.
