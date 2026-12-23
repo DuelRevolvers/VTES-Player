@@ -106,7 +106,7 @@ asserted by `tests/cards/no-partial-cards.test.ts`.
 - **Any new `vtes-` localStorage key** must use that prefix; the backup
   takes keys by prefix (`tests/ui/backup.test.ts`).
 
-**Green baseline: 492 test files, 7032 tests** (0.13.77), with
+**Green baseline: 503 test files, 7032 tests** (0.13.78), with
 `npm run typecheck`, `vite build` and `npm run simulate` all clean. If a
 fresh session sees fewer, something regressed.
 
@@ -171,12 +171,14 @@ fresh session sees fewer, something regressed.
    wave 138. §12, the basic equip-from-another-minion action D7 needs,
    is built (0.13.41), as is Cathedral's fix. Then Bundle E, on the
    owner's say-so.
-3. **PHASE 9 — PUBLISH.** Groundwork done (`docs/pages-design.md`).
-   Deploying is the owner's act.
+3. **DONE: Phase 9, publish** (`docs/pages-design.md`). The site is live
+   on GitHub Pages, and a push to `main` deploys it.
 4. **AI.** The 2026-09-18 set is resolved (items 0–9 built, playstyles
    built and benched, item 10 declined); record in the archive and
    `docs/ai-improvements-roadmap-2026-09-18.md`. The unsolved part is the
-   SearchAgent's VALUE FUNCTION and opponent modelling. Playstyles are a
+   SearchAgent's VALUE FUNCTION and opponent modelling: designed in
+   `docs/ai-value-function-design.md`, step 1 measured (§5.3), no code
+   until the owner approves (§7). Playstyles are a
    feel feature, not a strength feature. The "bots never play defensive
    permanents" claim is contested by evidence
    (`docs/ai-playstyles-design.md` §9.4).
@@ -328,7 +330,8 @@ One line each on purpose — the full story is in the doc named beside it.
 4. Flip it in `config/supported.json`, run `npm run cards:registry`.
    **`implementedIds` is only for a bespoke handler with NO spec.**
    Regenerate `docs/card-status-by-set.md`.
-5. Add it to the fuzz decks in `tests/engine/fuzz.test.ts`.
+5. Add it to the fuzz decks in `tests/engine/fuzz-game.ts` (each seed runs
+   from its own file in `tests/engine/fuzz/`).
 
 ### A WAVE
 
@@ -428,8 +431,6 @@ surgery.** Shell is fine for JSON and read-only queries.
 - A referendum whose terms have no legal choice passes with no effect,
   except where [LSJ 20100129] refuses the call (Lextalionis,
   `refAttachToChosen`).
-- Diablerie's Red List trophies are unmodelled.
-- `.44 Magnum` doesn't honour the equipment-restriction static.
 - Equipment combat credits are read once, when the combat frame is pushed
   [RTR 20010710].
 - Fuzz games draw at `maxTurns`.
@@ -497,7 +498,7 @@ the full categorized index is in
 **Start here:** `impulse-design.md` (frame stack, §10 citations),
 `card-primitives.md` (CardSpec vocabulary), `partial-support.md` (the
 ledger), `pool-widening-design.md` §6 (every wave, newest first),
-`hand-play-design.md` (current work).
+`hand-play-design.md` (hand play).
 
 ## What a new session should read first
 

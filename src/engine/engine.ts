@@ -16,6 +16,9 @@
 
 import {
   auraBonus,
+  aurasInPlay,
+  readAction,
+  type ActionRead,
   mayTakeEquipment,
   damageAggravatedAgainst,
   immuneToDamage,
@@ -2356,48 +2359,73 @@ export class VtesEngine implements EngineOps {
       entry?: PermanentInPlay;
       bearer?: MinionId;
     }
-    const claims = new Map<string, Claim[]>();
-    const add = (name: string, c: Claim): void => {
-      const list = claims.get(name) ?? [];
-      list.push(c);
-      claims.set(name, list);
-    };
-    for (const s of this.state.seats) {
-      if (s.ousted) continue;
-      for (const c of s.contested ?? []) add(c.card.name, { seat: s.id, held: true });
-      for (const p of s.permanents) {
-        if (this.registry[p.card.name]?.isUnique === true) {
-          // "CONTROL of the card is being contested" (p. 17), so the
-          // claimant is the controller — which is not always the seat
-          // holding the card, since a master played on another
-          // Methuselah's minion stays yours (p. 16).
-          add(p.card.name, { seat: p.controller ?? s.id, held: false, entry: p });
-        }
-      }
-      for (const m of s.minions) {
-        if (this.uniqueMinion(m)) add(m.name, { seat: m.controller, held: false, minion: m });
-        for (const p of m.attached) {
-          // The minion's own card is the minion, already counted; count
-          // it twice and every unique ally would contest with itself.
-          if (p.card.id === m.id) continue;
+    /** Every claim on a unique name, in table order: THE one walk, made
+     *  twice below, so the two passes cannot disagree about what claims. */
+    const eachClaim = (
+      visit: (
+        name: string,
+        seat: SeatId,
+        held: boolean,
+        minion?: MinionState,
+        entry?: PermanentInPlay,
+        bearer?: MinionId,
+      ) => void,
+    ): void => {
+      for (const s of this.state.seats) {
+        if (s.ousted) continue;
+        for (const c of s.contested ?? []) visit(c.card.name, s.id, true);
+        for (const p of s.permanents) {
           if (this.registry[p.card.name]?.isUnique === true) {
-            add(p.card.name, {
-              seat: p.controller ?? m.controller,
-              held: false,
-              entry: p,
-              bearer: m.id,
-            });
+            // "CONTROL of the card is being contested" (p. 17), so the
+            // claimant is the controller — which is not always the seat
+            // holding the card, since a master played on another
+            // Methuselah's minion stays yours (p. 16).
+            visit(p.card.name, p.controller ?? s.id, false, undefined, p);
+          }
+        }
+        for (const m of s.minions) {
+          if (this.uniqueMinion(m)) visit(m.name, m.controller, false, m);
+          for (const p of m.attached) {
+            // The minion's own card is the minion, already counted; count
+            // it twice and every unique ally would contest with itself.
+            if (p.card.id === m.id) continue;
+            if (this.registry[p.card.name]?.isUnique === true) {
+              visit(p.card.name, p.controller ?? m.controller, false, undefined, p, m.id);
+            }
           }
         }
       }
+    };
+    // "If MORE THAN ONE unique card with the same name is brought into
+    // play" — by more than one Methuselah. A seat cannot contest with
+    // itself (p. 17's deck-construction note), and the one way that can
+    // be forced is handled where control changes. This sweep runs several
+    // times a decision and nearly always finds nothing, so the names two
+    // seats claim are found first and only those claims are gathered.
+    const firstSeat = new Map<string, SeatId>();
+    const rivalled = new Set<string>();
+    eachClaim((name, seat) => {
+      const first = firstSeat.get(name);
+      if (first === undefined) firstSeat.set(name, seat);
+      else if (first !== seat) rivalled.add(name);
+    });
+    const claims = new Map<string, Claim[]>();
+    if (rivalled.size > 0) {
+      eachClaim((name, seat, held, minion, entry, bearer) => {
+        if (!rivalled.has(name)) return;
+        const list = claims.get(name) ?? [];
+        list.push({
+          seat,
+          held,
+          ...(minion ? { minion } : {}),
+          ...(entry ? { entry } : {}),
+          ...(bearer !== undefined ? { bearer } : {}),
+        });
+        claims.set(name, list);
+      });
     }
 
     for (const [name, list] of claims) {
-      // "If MORE THAN ONE unique card with the same name is brought into
-      // play" — by more than one Methuselah. A seat cannot contest with
-      // itself (p. 17's deck-construction note), and the one way that can
-      // be forced is handled where control changes.
-      if (new Set(list.map((c) => c.seat)).size < 2) continue;
       const toMove = list.filter((c) => !c.held);
       if (toMove.length === 0) continue; // already all face down: stable
       for (const c of toMove) {
@@ -13548,23 +13576,27 @@ export class VtesEngine implements EngineOps {
     // A bleed goes at the prey unless something redirects it later
     // (p. 21), so that is the target its value is computed against.
     const preySeat = preyOf(this.state, tf.seat);
+    // The table's auras, the same for every minion asked about below.
+    const auras = aurasInPlay(this.state);
     const mustBleed = actors.filter(
       (m) =>
+        // The compulsion first: almost no minion has one, and it is the
+        // cheapest question here.
+        m.attached.some(
+          (p) => p.statics.mustBleed && (!p.statics.mustBleed.whileControlsLocked || controlsLocked),
+        ) &&
         !stuck.has(m.id) &&
         !m.bledThisTurn &&
         canRepeatAction(this.state, m, "bleed") &&
         // A bleed she cannot announce is not one she must make — "cannot
         // bleed you" (Minor Boon), or an announcement tax she cannot pay
         // (Tainted Vitae). This gate asked neither. docs/boons-design.md §4
-        m.blood >= bleedGateBlood(this.state, m, preySeat) &&
+        m.blood >= bleedGateBlood(this.state, m, preySeat, auras) &&
         // …and a toll she cannot pay on top of it (Enrage superior).
-        this.tollAffordable(m, "other", bleedGateBlood(this.state, m, preySeat)) &&
-        m.attached.some(
-          (p) => p.statics.mustBleed && (!p.statics.mustBleed.whileControlsLocked || controlsLocked),
-        ),
+        this.tollAffordable(m, "other", bleedGateBlood(this.state, m, preySeat, auras)),
     );
     const bleedValue = (m: MinionState): number =>
-      prospectiveBleed(this.state, m, preySeat);
+      prospectiveBleed(this.state, m, preySeat, auras);
     if (mustBleed.length > 0) {
       for (const m of mustBleed) {
         const amount = bleedValue(m);
@@ -13590,7 +13622,7 @@ export class VtesEngine implements EngineOps {
       if (
         !m.bledThisTurn &&
         canRepeatAction(this.state, m, "bleed") &&
-        m.blood >= bleedGateBlood(this.state, m, preySeat)
+        m.blood >= bleedGateBlood(this.state, m, preySeat, auras)
       ) {
         const amount = bleedValue(m);
         options.push({
@@ -13775,6 +13807,9 @@ export class VtesEngine implements EngineOps {
       const m = findMinion(this.state, o.minion);
       if (!m) return true;
       if (o.action === "hunt") return true;
+      // With no toll the answer is yes whatever the action costs
+      // (`tollAffordable`), so the cost is priced only when one is owed.
+      if (actionTollFor(m, "other") === 0) return true;
       let cost = 0;
       if (o.action === "bleed") cost = bleedGateBlood(this.state, m, preyOf(this.state, m.controller));
       if (o.action === "leaveTorpor") cost = 2 + torporActionTax(this.state);
@@ -13811,6 +13846,10 @@ export class VtesEngine implements EngineOps {
     if (!blockEligibleSeats(this.state, af).includes(seat)) return [];
     if (af.declinedBlocks.includes(seat)) return [];
     const options: LegalOption[] = [];
+    // Everything about the action itself is the same for every blocker, so
+    // it is read once, and only when some minion can block at all.
+    let read: ActionRead | null = null;
+    let actionStealth: number | null = null;
     for (const m of getSeat(this.state, seat).minions) {
       if (!canReact(m)) continue;
       // Every per-minion bar, shared with the forced block an "unlock and
@@ -13821,8 +13860,9 @@ export class VtesEngine implements EngineOps {
       // (the toll to know the minion may attempt at all), so reporting
       // them costs nothing and saves both the UI and an agent from
       // re-deriving them (docs/richer-options-design.md §1).
-      const intercept = currentIntercept(this.state, af.actionId, m.id);
-      const stealth = currentStealth(this.state, af.actionId);
+      read ??= readAction(this.state, af.actionId);
+      const intercept = currentIntercept(this.state, af.actionId, m.id, read);
+      const stealth = (actionStealth ??= currentStealth(this.state, af.actionId));
       options.push({
         id: `block:${m.id}`,
         kind: "declareBlock",

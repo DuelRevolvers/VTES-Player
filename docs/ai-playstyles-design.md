@@ -1,6 +1,6 @@
 # Bot playstyles (2026-09-18)
 
-**Status: designed, not built. Owner review before kernel code.**
+**Status: built and benched (`src/ai/playstyles.ts`).**
 
 Owner request, 2026-09-18. Depends on nothing; composes with every other
 `ai-*-design.md` in this set, because a playstyle is a weight overlay and

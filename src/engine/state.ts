@@ -6374,8 +6374,8 @@ export function getMinion(state: GameState, id: MinionId): MinionState {
 /** Null-safe lookup — a burned minion (ally) simply no longer exists. */
 export function findMinion(state: GameState, id: MinionId): MinionState | null {
   for (const seat of state.seats) {
-    const m = seat.minions.find((x) => x.id === id);
-    if (m) return m;
+    // A plain loop: this is the most-asked question in the engine.
+    for (const m of seat.minions) if (m.id === id) return m;
   }
   return null;
 }

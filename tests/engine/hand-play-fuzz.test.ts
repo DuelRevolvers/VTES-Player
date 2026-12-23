@@ -1,6 +1,6 @@
 /**
  * Random-playout fuzzing of an ANY CARD TABLE (docs/hand-play-design.md §9,
- * step 3). The same invariants as `fuzz.test.ts`, on a four-seat table
+ * step 3). The same invariants as `fuzz-game.ts`, on a four-seat table
  * whose decks carry a card played by hand of every type step 2 plays: an
  * undirected action with a directed superior, a bleed, a directed action,
  * an action modifier, a reaction, an action modifier/reaction, a political

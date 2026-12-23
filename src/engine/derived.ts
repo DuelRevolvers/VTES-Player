@@ -515,8 +515,9 @@ export function prospectiveBleed(
   state: GameState,
   minion: MinionState,
   target: SeatId | null,
+  auras: readonly AuraInPlay[] = aurasInPlay(state),
 ): number {
-  return bleedOf(state, minion, "bleed", target, null);
+  return bleedOf(state, minion, "bleed", target, null, auras);
 }
 
 function bleedOf(
@@ -525,6 +526,7 @@ function bleedOf(
   actionKind: ActionKind,
   target: SeatId | null,
   actionId: ActionId | null,
+  auras: readonly AuraInPlay[] = aurasInPlay(state),
 ): number {
   const af = { actionKind, target } as const;
   let bleed = acting.bleedAmount;
@@ -571,7 +573,7 @@ function bleedOf(
     }
   }
   // "Ravnos get +1 bleed" — a clan-wide aura from a card in play.
-  bleed += auraBonus(state, acting, "bleed");
+  bleed += auraBonus(state, acting, "bleed", auras);
   // "While your prey has 10 or fewer pool, Üresség gets +1 bleed" — a
   // crypt card's own conditional static, read against this action.
   //
@@ -590,9 +592,7 @@ function bleedOf(
           target,
           directed: true,
         }
-      : ((state.eventLog.find(
-          (ev) => ev.type === "ActionAnnounced" && ev.actionId === actionId,
-        ) as Extract<GameEvent, { type: "ActionAnnounced" }> | undefined) ?? {
+      : (announcementOf(state, actionId) ?? {
           type: "ActionAnnounced",
           actionId,
           seat: acting.controller,
@@ -603,10 +603,12 @@ function bleedOf(
         }),
     acting,
     "bleed",
+    auras,
   );
   // Only a real action has modifiers played on it.
   if (actionId !== null) {
-    for (const ev of state.eventLog) {
+    for (let i = actionLogStart(state, actionId); i < state.eventLog.length; i++) {
+      const ev = state.eventLog[i]!;
       if (ev.type === "BleedAmountModified" && ev.actionId === actionId) {
         bleed += ev.delta;
       }
@@ -634,19 +636,21 @@ export function bleedAuraAgainst(
   target: SeatId,
 ): number {
   let total = 0;
-  const entries = state.seats.flatMap((s) => [
-    ...s.permanents.map((p) => ({ p, holder: s.id })),
-    ...s.minions.flatMap((m) => m.attached.map((p) => ({ p, holder: s.id }))),
-  ]);
-  for (const { p, holder } of entries) {
+  const add = (p: PermanentInPlay, holder: SeatId): void => {
     const aura = p.aura;
-    if (!aura?.bleedAgainstController) continue;
-    if (aura.requiresUnlocked && p.locked) continue;
-    if ((p.controller ?? holder) !== target) continue;
-    if (aura.clan !== undefined && acting.clan !== aura.clan) continue;
-    if (aura.sect !== undefined && acting.sect !== aura.sect) continue;
-    if (aura.maxCapacity !== undefined && capacityOf(acting) > aura.maxCapacity) continue;
+    if (!aura?.bleedAgainstController) return;
+    if (aura.requiresUnlocked && p.locked) return;
+    if ((p.controller ?? holder) !== target) return;
+    if (aura.clan !== undefined && acting.clan !== aura.clan) return;
+    if (aura.sect !== undefined && acting.sect !== aura.sect) return;
+    if (aura.maxCapacity !== undefined && capacityOf(acting) > aura.maxCapacity) return;
     total += aura.bleedAgainstController;
+  };
+  for (const s of state.seats) {
+    for (const p of s.permanents) add(p, s.id);
+    for (const m of s.minions) {
+      for (const p of m.attached) add(p, s.id);
+    }
   }
   return total;
 }
@@ -683,8 +687,9 @@ export function handSizeOf(state: GameState, seatId: SeatId): number {
   // (docs/crypt-wave-1.md §2).
   // "While ready" is the card's own condition (`whileReady`), not this
   // loop's: Khin Aye prints none, and works in torpor (§6.7).
+  const auras = aurasInPlay(state);
   for (const m of getSeat(state, seatId).minions) {
-    size += conditionalStaticNoAction(state, m, "handSize");
+    size += conditionalStaticNoAction(state, m, "handSize", auras);
   }
   // "While Aristotle is ready, EACH Methuselah gets +1 hand size" — any
   // seat's vampire pays every seat, so this walks the whole table.
@@ -888,6 +893,15 @@ export function openHandsFor(state: GameState, viewer: SeatId): SeatId[] {
   return out;
 }
 
+/** Every aura clause a card in play prints. A card may print more than one
+ *  with different filters (New Carthage): `auras` is additive with the
+ *  singular `aura`. Few cards have either, and these scans run over the
+ *  whole table for every minion asked about, so callers skip a card with
+ *  neither before asking. */
+function aurasOf(entry: PermanentInPlay): PermanentAura[] {
+  return [...(entry.aura ? [entry.aura] : []), ...(entry.auras ?? [])];
+}
+
 /**
  * Does an aura's MINION filter take this minion in? ONE place for the
  * clan / sect / title clauses, which used to be spelled twice — in
@@ -978,17 +992,39 @@ export function immuneToDamage(
  * scan and the same filters as `auraBonus`; the caller decides whether
  * each one holds, through the one `conditionHolds`.
  */
-function auraConditionals(state: GameState, minion: MinionState): ConditionalStatic[] {
+function auraConditionals(
+  state: GameState,
+  minion: MinionState,
+  auras: readonly AuraInPlay[],
+): ConditionalStatic[] {
   const out: ConditionalStatic[] = [];
+  for (const a of auras) {
+    if (a.aura.conditional && auraApplies(state, a, minion)) out.push(...a.aura.conditional);
+  }
+  return out;
+}
+
+/** One aura clause of a card in play: whose it is, and the minion bearing
+ *  the card, if any. */
+export interface AuraInPlay {
+  aura: PermanentAura;
+  controller: SeatId;
+  bearer: MinionState | undefined;
+}
+
+/**
+ * Every aura clause on the table, seat cards and attached cards alike. A
+ * table can hold hundreds of cards and only a few auras, so an enumeration
+ * that asks about every minion reads this ONCE and hands it to each
+ * question. It is a snapshot: take it, ask, and drop it, all inside one
+ * read-only pass. Never keep it across an event.
+ */
+export function aurasInPlay(state: GameState): AuraInPlay[] {
+  const out: AuraInPlay[] = [];
   const take = (entry: PermanentInPlay, holder: SeatId, bearer?: MinionState): void => {
+    if (!entry.aura && !entry.auras) return;
     const controller = entry.controller ?? holder;
-    for (const aura of [...(entry.aura ? [entry.aura] : []), ...(entry.auras ?? [])]) {
-      if (!aura.conditional) continue;
-      if (aura.scope === "controller" && minion.controller !== controller) continue;
-      if (!auraReaches(aura, minion)) continue;
-      if (!auraHolderConditionsHold(state, aura, controller, bearer)) continue;
-      out.push(...aura.conditional);
-    }
+    for (const aura of aurasOf(entry)) out.push({ aura, controller, bearer });
   };
   for (const seat of state.seats) {
     for (const p of seat.permanents) take(p, seat.id);
@@ -997,6 +1033,14 @@ function auraConditionals(state: GameState, minion: MinionState): ConditionalSta
     }
   }
   return out;
+}
+
+/** Does this aura take this minion in right now: whose minions it covers,
+ *  its filters, and the conditions on its holder? */
+function auraApplies(state: GameState, a: AuraInPlay, minion: MinionState): boolean {
+  if (a.aura.scope === "controller" && minion.controller !== a.controller) return false;
+  if (!auraReaches(a.aura, minion)) return false;
+  return auraHolderConditionsHold(state, a.aura, a.controller, a.bearer);
 }
 
 /**
@@ -1044,25 +1088,12 @@ export function auraBonus(
     | "bleed"
     | "hunt"
     | "votes",
+  auras: readonly AuraInPlay[] = aurasInPlay(state),
 ): number {
   let total = 0;
-  const apply = (entry: PermanentInPlay, holder: SeatId, bearer?: MinionState): void => {
-    const controller = entry.controller ?? holder;
-    // A card may print more than one aura clause with different filters
-    // (New Carthage) — `auras` is additive with the singular `aura`, so
-    // every existing card reads exactly as before.
-    for (const aura of [...(entry.aura ? [entry.aura] : []), ...(entry.auras ?? [])]) {
-      if (aura.scope === "controller" && minion.controller !== controller) continue;
-      if (!auraReaches(aura, minion)) continue;
-      if (!auraHolderConditionsHold(state, aura, controller, bearer)) continue;
-      total += aura[key] ?? 0;
-    }
-  };
-  for (const seat of state.seats) {
-    for (const p of seat.permanents) apply(p, seat.id);
-    for (const m of seat.minions) {
-      for (const p of m.attached) apply(p, m.controller, m);
-    }
+  for (const a of auras) {
+    const n = a.aura[key];
+    if (n && auraApplies(state, a, minion)) total += n;
   }
   return total;
 }
@@ -1074,23 +1105,15 @@ export function auraBonus(
  * filters `auraBonus` applies, so the stealth and the cost on one aura
  * can't disagree about who they reach. docs/malkavian-design.md §6.2
  */
-export function bleedSurchargeFor(state: GameState, minion: MinionState): number {
+export function bleedSurchargeFor(
+  state: GameState,
+  minion: MinionState,
+  auras: readonly AuraInPlay[] = aurasInPlay(state),
+): number {
   let total = 0;
-  for (const seat of state.seats) {
-    const entries: Array<{ p: PermanentInPlay; bearer?: MinionState }> = [
-      ...seat.permanents.map((p) => ({ p })),
-      ...seat.minions.flatMap((m) => m.attached.map((p) => ({ p, bearer: m }))),
-    ];
-    for (const { p, bearer } of entries) {
-      const controller = p.controller ?? bearer?.controller ?? seat.id;
-      for (const aura of [...(p.aura ? [p.aura] : []), ...(p.auras ?? [])]) {
-        if (!aura.bleedBloodCost) continue;
-        if (aura.scope === "controller" && minion.controller !== controller) continue;
-        if (!auraReaches(aura, minion)) continue;
-        if (!auraHolderConditionsHold(state, aura, controller, bearer)) continue;
-        total += aura.bleedBloodCost;
-      }
-    }
+  for (const a of auras) {
+    const n = a.aura.bleedBloodCost;
+    if (n && auraApplies(state, a, minion)) total += n;
   }
   return total;
 }
@@ -1101,8 +1124,13 @@ export function bleedSurchargeFor(state: GameState, minion: MinionState): number
  * (Tryphosa). Gates only — `chargeBleedAnnounceTax` charges the first
  * alone, and `applySuccessEffects` pays the second.
  */
-export function bleedGateBlood(state: GameState, m: MinionState, target: SeatId | null): number {
-  return bleedAnnounceTax(m, target) + bleedSurchargeFor(state, m);
+export function bleedGateBlood(
+  state: GameState,
+  m: MinionState,
+  target: SeatId | null,
+  auras: readonly AuraInPlay[] = aurasInPlay(state),
+): number {
+  return bleedAnnounceTax(m, target) + bleedSurchargeFor(state, m, auras);
 }
 
 /**
@@ -1435,10 +1463,8 @@ export function conditionalStatic(
   minion: MinionState,
   field: "stealth" | "intercept" | "bleed" | "strength" | "votes",
 ): number {
-  const announced = state.eventLog.find(
-    (ev) => ev.type === "ActionAnnounced" && ev.actionId === actionId,
-  );
-  if (!announced || announced.type !== "ActionAnnounced") return 0;
+  const announced = announcementOf(state, actionId);
+  if (!announced) return 0;
   return conditionalStaticFor(state, announced, minion, field);
 }
 
@@ -1456,9 +1482,10 @@ export function conditionalStaticFor(
   announced: Extract<GameEvent, { type: "ActionAnnounced" }>,
   minion: MinionState,
   field: "stealth" | "intercept" | "bleed" | "strength" | "votes",
+  auras: readonly AuraInPlay[] = aurasInPlay(state),
 ): number {
   let total = 0;
-  for (const c of conditionalsOn(state, minion)) {
+  for (const c of conditionalsOn(state, minion, auras)) {
     if (c[field] === undefined) continue;
     if (conditionHolds(c, announced, minion, state)) total += c[field]!;
   }
@@ -1468,11 +1495,17 @@ export function conditionalStaticFor(
 /** Every conditional static that applies to this minion: its own cards'
  *  and the auras that reach it. ONE list for both readers below, so an
  *  aura cannot reach the action read and miss the no-action one. */
-function conditionalsOn(state: GameState, minion: MinionState): ConditionalStatic[] {
-  return [
-    ...minion.attached.flatMap((p) => p.statics.conditional ?? []),
-    ...auraConditionals(state, minion),
-  ];
+function conditionalsOn(
+  state: GameState,
+  minion: MinionState,
+  auras: readonly AuraInPlay[],
+): ConditionalStatic[] {
+  const out: ConditionalStatic[] = [];
+  for (const p of minion.attached) {
+    if (p.statics.conditional) out.push(...p.statics.conditional);
+  }
+  out.push(...auraConditionals(state, minion, auras));
+  return out;
 }
 
 /**
@@ -1484,9 +1517,10 @@ export function conditionalStaticNoAction(
   state: GameState,
   minion: MinionState,
   field: "stealth" | "intercept" | "bleed" | "strength" | "votes" | "handSize" | "transfers",
+  auras: readonly AuraInPlay[] = aurasInPlay(state),
 ): number {
   let total = 0;
-  for (const c of conditionalsOn(state, minion)) {
+  for (const c of conditionalsOn(state, minion, auras)) {
     if (c[field] === undefined) continue;
     if (c.whileReady && !isReady(minion)) continue;
     if (conditionHolds(c, null, minion, state)) total += c[field]!;
@@ -1496,17 +1530,16 @@ export function conditionalStaticNoAction(
 
 export function currentStealth(state: GameState, actionId: ActionId): number {
   let stealth = 0;
-  for (const ev of state.eventLog) {
+  for (let i = actionLogStart(state, actionId); i < state.eventLog.length; i++) {
+    const ev = state.eventLog[i]!;
     if (ev.type === "StealthModified" && ev.actionId === actionId) {
       stealth += ev.delta;
     }
   }
   // Statics on the acting minion's attached cards (an ally's own +1
   // stealth, Double Deuce) apply to its actions continuously.
-  const announced = state.eventLog.find(
-    (ev) => ev.type === "ActionAnnounced" && ev.actionId === actionId,
-  );
-  if (announced && announced.type === "ActionAnnounced") {
+  const announced = announcementOf(state, actionId);
+  if (announced) {
     const acting = findMinion(state, announced.acting);
     if (acting) {
       for (const p of acting.attached) stealth += p.statics.stealth ?? 0;
@@ -1590,9 +1623,7 @@ function auraFlag(
 ): boolean {
   for (const seat of state.seats) {
     for (const p of seat.permanents) {
-      // `auras` is additive with the singular `aura` everywhere else
-      // (New Carthage), and a bar is no different.
-      for (const aura of [...(p.aura ? [p.aura] : []), ...(p.auras ?? [])]) {
+      for (const aura of aurasOf(p)) {
         if (!aura[key]) continue;
         if (aura.scope === "controller" && minion.controller !== (p.controller ?? seat.id)) {
           continue;
@@ -1935,15 +1966,38 @@ export function otherCopies(state: GameState, self: MinionState): MinionState[] 
   return seat.minions.filter((m) => m.name === self.name && m.id !== self.id);
 }
 
-/** The minion performing this action, from the announcement event. */
-export function actingMinionOf(state: GameState, actionId: ActionId): MinionState | null {
+/** Where this action's announcement sits in the log, or -1 (a blood hunt
+ *  announces none). Read from the newest event back: the action asked about
+ *  is nearly always the latest one, and the log only ever grows. An action
+ *  id is minted once, so there is at most one match. */
+function announcedAt(state: GameState, actionId: ActionId): number {
   for (let i = state.eventLog.length - 1; i >= 0; i--) {
     const ev = state.eventLog[i]!;
-    if (ev.type === "ActionAnnounced" && ev.actionId === actionId) {
-      return findMinion(state, ev.acting);
-    }
+    if (ev.type === "ActionAnnounced" && ev.actionId === actionId) return i;
   }
-  return null;
+  return -1;
+}
+
+/** This action's announcement event, or null if it has none. */
+function announcementOf(
+  state: GameState,
+  actionId: ActionId,
+): Extract<GameEvent, { type: "ActionAnnounced" }> | null {
+  const ev = state.eventLog[announcedAt(state, actionId)];
+  return ev?.type === "ActionAnnounced" ? ev : null;
+}
+
+/** The first log index that can name this action. The id is minted for the
+ *  announcement and first reaches a frame after it, so nothing earlier in
+ *  the log can carry it; with no announcement, the whole log is read. */
+function actionLogStart(state: GameState, actionId: ActionId): number {
+  return Math.max(0, announcedAt(state, actionId));
+}
+
+/** The minion performing this action, from the announcement event. */
+export function actingMinionOf(state: GameState, actionId: ActionId): MinionState | null {
+  const announced = announcementOf(state, actionId);
+  return announced ? findMinion(state, announced.acting) : null;
 }
 
 /**
@@ -1982,10 +2036,45 @@ export function blockerMatchesFilter(
   return false;
 }
 
+/** What `currentIntercept` reads about the ACTION, the same for every
+ *  blocker: its announcement, its acting minion, the intercept changes
+ *  logged against it, and the auras on the table. `blockOptions` asks about
+ *  every minion a seat has, so it reads this once. Like `aurasInPlay`, a
+ *  snapshot for one read-only pass, never kept across an event. */
+export interface ActionRead {
+  announced: Extract<GameEvent, { type: "ActionAnnounced" }> | null;
+  actor: MinionState | null;
+  interceptEvents: ReadonlyArray<
+    Extract<GameEvent, { type: "InterceptModified" | "ActionInterceptModified" }>
+  >;
+  auras: readonly AuraInPlay[];
+}
+
+export function readAction(state: GameState, actionId: ActionId): ActionRead {
+  const announced = announcementOf(state, actionId);
+  const interceptEvents: Array<ActionRead["interceptEvents"][number]> = [];
+  for (let i = actionLogStart(state, actionId); i < state.eventLog.length; i++) {
+    const ev = state.eventLog[i]!;
+    if (
+      (ev.type === "InterceptModified" || ev.type === "ActionInterceptModified") &&
+      ev.actionId === actionId
+    ) {
+      interceptEvents.push(ev);
+    }
+  }
+  return {
+    announced,
+    actor: announced ? findMinion(state, announced.acting) : null,
+    interceptEvents,
+    auras: aurasInPlay(state),
+  };
+}
+
 export function currentIntercept(
   state: GameState,
   actionId: ActionId,
   minion: MinionId,
+  read: ActionRead = readAction(state, actionId),
 ): number {
   let intercept = 0;
   // Statics from attached permanents (Sport Bike) apply continuously. The
@@ -1999,12 +2088,14 @@ export function currentIntercept(
   // "…during bleed actions directed at you" (Guardian Angel) — unlike the
   // unconditional statics above, these need to know what the action IS,
   // which this function did not previously ask (§3).
-  if (holder) intercept += conditionalStatic(state, actionId, holder, "intercept");
+  if (holder && read.announced) {
+    intercept += conditionalStaticFor(state, read.announced, holder, "intercept", read.auras);
+  }
   // "Allies and younger vampires get −1 intercept against this Anarch"
   // (Stolen Police Cruiser) — a PERSISTENT penalty on the ACTING minion,
   // so it holds for every action they take. The action-scoped twin is
   // the event below; both go through `blockerMatchesFilter`.
-  const actor = actingMinionOf(state, actionId);
+  const actor = read.actor;
   if (holder && actor) {
     for (const p of actor.attached) {
       const pen = p.statics.opposingInterceptPenalty;
@@ -2020,19 +2111,15 @@ export function currentIntercept(
       }
     }
   }
-  for (const ev of state.eventLog) {
-    if (
-      ev.type === "InterceptModified" &&
-      ev.actionId === actionId &&
-      ev.minion === minion
-    ) {
+  for (const ev of read.interceptEvents) {
+    if (ev.type === "InterceptModified" && ev.minion === minion) {
       intercept += ev.delta;
     }
     // "Minions get -1 intercept" (Unthinkable Humiliation superior) — one
     // event covering every minion, rather than one per minion, so a minion
     // that enters the action later is covered too. `appliesTo` narrows it
     // to one kind ("ALLIES get -1 intercept", Obedient Flesh).
-    if (ev.type === "ActionInterceptModified" && ev.actionId === actionId) {
+    if (ev.type === "ActionInterceptModified") {
       const kind = holder?.kind;
       if (ev.filter) {
         // "Allies AND younger vampires" — a union (see the event's note).
@@ -2139,8 +2226,8 @@ export function blockTollFor(
   if (
     state &&
     actor &&
-    libraryBlockToll(state, actor) > 0 &&
-    getSeat(state, minion.controller).library.length === 0
+    getSeat(state, minion.controller).library.length === 0 &&
+    libraryBlockToll(state, actor) > 0
   ) {
     return null;
   }
@@ -2240,6 +2327,7 @@ export function activePlayCostMods(
       mods.push(...(seat.playCostMods ?? []));
     }
     for (const p of seat.permanents) {
+      if (p.statics.playCostMod === undefined) continue;
       for (const mod of playCostModsOf(p.statics.playCostMod)) {
         // A seat-level location has no bearer, so a bearer-scoped modifier
         // can never come from one, and neither can a target-scoped one.
@@ -2249,6 +2337,7 @@ export function activePlayCostMods(
       }
     }
     for (const m of seat.minions) {
+      if (!m.attached.some((p) => p.statics.playCostMod !== undefined)) continue;
       const attachedMods = m.attached.flatMap((p) => playCostModsOf(p.statics.playCostMod).map((mod) => ({ p, mod })));
       for (const { p, mod } of attachedMods) {
         if (mod.minions === "bearer" && m.id !== minion?.id) continue;
@@ -2652,6 +2741,7 @@ export function vampireVotes(
   state: GameState,
   rf: ReferendumFrame,
   m: MinionState,
+  auras: readonly AuraInPlay[] = aurasInPlay(state),
 ): { votes: number; for: number; against: number } {
   // Votes come from a printed title AND from cards that grant them
   // (Saulot's Guiding Wisdom represents "a unique Independent title worth
@@ -2718,10 +2808,10 @@ export function vampireVotes(
     0,
     titleVotes +
       cardVotes +
-      auraBonus(state, m, "votes") +
+      auraBonus(state, m, "votes", auras) +
       // "While you control 1 or more locations, Neserian gets +1
       // vote" — a crypt card's conditional static, board-conditioned.
-      conditionalStaticNoAction(state, m, "votes") +
+      conditionalStaticNoAction(state, m, "votes", auras) +
       refMod +
       callerBonus +
       referendumRider +
@@ -3040,11 +3130,12 @@ export function pollingOptionsFor(
       }
     }
   }
+  const auras = aurasInPlay(state);
   for (const m of getSeat(state, seat).minions) {
     if (!vampireMayVote(rf, m)) continue;
     // THE count — the abstain cards and the forced cast read the same one
     // (docs/vote-changing-design.md §3.1).
-    const { votes, ...bonus } = vampireVotes(state, rf, m);
+    const { votes, ...bonus } = vampireVotes(state, rf, m, auras);
     if (votes + Math.max(bonus.for, bonus.against) <= 0) continue;
     both(m.id, votes, `${m.name} (${m.title ?? "titled by a card"})`, m, bonus);
   }
