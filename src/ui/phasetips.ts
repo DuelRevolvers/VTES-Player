@@ -90,6 +90,7 @@ export const WINDOW_TIP: Record<WindowId, string> = {
     "Diablerie: your vampire may diablerize the vampire in torpor. A blood hunt referendum follows.",
   oust: "A Methuselah has no pool left and is about to be ousted. A card that stops it goes now.",
   torpor: "A vampire is going to torpor. A card that stops it goes now.",
+  burning: "Your vampire is about to be burned. A card that sends them to torpor instead goes now.",
   choice: "A card is asking you a question. Pick an answer below.",
 };
 

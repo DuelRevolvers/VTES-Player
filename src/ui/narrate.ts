@@ -395,6 +395,10 @@ export function narrate(ev: GameEvent, state: GameState): LogLine | null {
       return { text: `${M(ev.minion)} is going to torpor.`, weight: "normal" };
     case "TorporPrevented":
       return { text: `${M(ev.minion)} is kept out of torpor.`, weight: "major" };
+    case "BurnPending":
+      return { text: `${M(ev.minion)} is about to be burned.`, weight: "normal" };
+    case "BurnReplaced":
+      return { text: `${M(ev.minion)} is saved from being burned.`, weight: "major" };
     case "CombatEnded":
       return { text: `Combat ends after ${plural(ev.rounds, "round")}.`, weight: "normal" };
     case "PressUsed":

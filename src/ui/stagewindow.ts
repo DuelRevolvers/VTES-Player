@@ -33,6 +33,7 @@ import type {
 import {
   PRISCI_BLOCK_VOTES,
   capacityOf,
+  damageToCome,
   findMinion,
   prisciBlock,
   referendumPasses,
@@ -226,7 +227,7 @@ function combatSide(
     capacity: m && m.kind === "vampire" ? capacityOf(m) : null,
     attached,
     strike: strike ? (strike.name ?? strike.source) : null,
-    damage: cf.pendingDamage
+    damage: damageToCome(cf)
       .filter((d) => d.minion === id)
       .map((d) => ({ amount: d.amount, aggravated: d.aggravated })),
     options: uniqueOptions(keys.map((k) => table.get(k) ?? [])),

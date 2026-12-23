@@ -51,6 +51,12 @@ export interface GrantedStrike {
   /** "THIS ROUND, this vampire can strike…" — cleared at the round
    *  boundary, unlike a once-per-combat grant. */
   roundOnly?: boolean;
+  /** "ONCE EACH ROUND this combat, this vampire can strike…" (Kraken's Kiss
+   *  superior): taking it spends the round, not the grant.
+   *  docs/tzimisce-design.md §8.10 */
+  eachRound?: true;
+  /** The round an `eachRound` grant was last taken in. */
+  takenInRound?: number;
 }
 export type ActionKind =
   | "bleed"
@@ -348,6 +354,11 @@ export interface MinionState {
    *  damage treats it as wounded and it cannot be sent to torpor again
    *  until its combat ends. docs/commons-design.md §4.1 */
   torporDeferred?: boolean;
+  /** ABOUT TO BE BURNED: "only usable if this vampire would be burned"
+   *  (Reform Body). Set only when this vampire's controller could answer
+   *  (`BurningFrame`); the burn, with everything that follows from it, waits
+   *  for that window to close. docs/tzimisce-design.md §8.10 */
+  burnPending?: BurnPending;
   /** Discipline name -> level, e.g. { dom: "superior" }. What the minion
    *  really HAS: an ally's "as a vampire" levels are `playsAsVampire`. */
   disciplines: Record<string, DisciplineLevel>;
@@ -2736,6 +2747,11 @@ export type GameEvent =
     }
   /** "…to prevent that vampire from going to torpor" (Minor Boon). */
   | { type: "TorporPrevented"; minion: MinionId }
+  /** A vampire would be burned, and its controller could still play a card
+   *  that replaces it (`MinionState.burnPending`). */
+  | ({ type: "BurnPending"; minion: MinionId } & BurnPending)
+  /** "Instead, this vampire goes to torpor" (Reform Body). */
+  | { type: "BurnReplaced"; minion: MinionId }
   // Action cards (phase 3).
   | { type: "CardBurned"; cardId: CardInstanceId; name: string; seat?: SeatId }
   /** A card moved into an ash heap (p. 16). Emitted alongside the event
@@ -3214,6 +3230,10 @@ export type ActionStep =
    *  usable after a combat between a blocking minion … and the acting
    *  minion" (Fast Reaction). Opens only when some seat can use it. */
   | "afterBlockCombat"
+  /** The action's success would burn a vampire whose controller is being
+   *  asked for a card first (Reform Body); the resolution goes on from
+   *  there. */
+  | "burning"
   | "rushCombat"
   | "beforeReferendum"
   | "referendum"
@@ -3719,7 +3739,28 @@ export interface ActionFrame {
    *  the blood hunt REFERENDUM (p. 35), and a frame pushed while this action
    *  frame is still on the stack is discarded with it.
    *  docs/torpor-prey-design.md §2 */
-  pendingDiablerie?: { diablerist: MinionId; victim: MinionId };
+  pendingDiablerie?: {
+    diablerist: MinionId;
+    victim: MinionId;
+    /** What the card adds to a diablerie that is COMMITTED: votes in the
+     *  blood hunt, and a question to ask. A victim who saves himself gives
+     *  the diablerist neither [LSJ 19970224]. */
+    huntVotes?: { minion?: MinionId; sect?: Sect; amount: number };
+    question?: {
+      seat: SeatId;
+      cardName: string;
+      cardId: CardInstanceId;
+      key: string;
+      params: Record<string, string>;
+      optional: boolean;
+    };
+  };
+  /** A vampire this action would burn had a controller to ask, at step
+   *  `burning`. `entered` is where the resolution left off
+   *  (`resolveActionInner`); `noDiablerie` means that the vampire this
+   *  action was to diablerize saved himself.
+   *  docs/tzimisce-design.md §8.10 */
+  burnAsked?: { entered: boolean; noDiablerie?: true };
   /** "X cannot block this action" restrictions (Seduction, Visions of
    *  Gehenna) — consulted by the block-eligibility generator. */
   blockRestrictions: {
@@ -4224,6 +4265,13 @@ export interface Strike {
    *  EXCESS" (Quick Jab) — a ceiling on what the strike inflicts, applied
    *  before the damage packet exists. docs/first-strike-cards-design.md §1 */
   capDamage?: number;
+  /** "If THIS STRIKING MINION takes `limit` or more damage this combat, they
+   *  go to torpor" (Kraken's Kiss). `taken` counts from the play
+   *  [LSJ 20010610], so a first strike that lands before this strike
+   *  resolves is in it. The clause is the strike's, so it starts only when
+   *  the strike resolves, and moves to `CombatFrame.damageWatch`.
+   *  docs/tzimisce-design.md §8.10 */
+  torporAfterDamage?: { limit: number; taken: number };
   /** "BURN AFTER USE" (Grenade and friends) — burn `weaponCard` when this
    *  strike RESOLVES. Not when it is chosen: *"does not burn if combat
    *  ends before it resolves"* [LSJ 19981006].
@@ -4300,6 +4348,130 @@ export interface Strike {
    * docs/ammo-design.md §3
    */
   weaponCard?: CardInstanceId;
+  /** NO strike: the minion cannot strike this round (One With the Land,
+   *  Fast Reaction, a commitment Immortal Grapple defeats). It fills the
+   *  slot, and nobody chose it. docs/tzimisce-design.md §8.10 */
+  none?: true;
+  /** What the card that made this strike gave its player besides the strike
+   *  (a press, a maneuver, an additional strike): "if the strike is
+   *  canceled, the rest of the effect is also canceled" [RTR 20040501].
+   *  docs/tzimisce-design.md §8.10 */
+  gifts?: StrikeGifts;
+}
+
+/**
+ * The frame's per-side credits and bars that a STRIKE CARD can hand out as it
+ * is played, read as one record, so that what one card gave is the record
+ * after it less the record before (`noteStrikeGifts`). Everything else a
+ * strike does rides on the `Strike`, and goes when the strike does.
+ */
+export interface StrikeGifts {
+  presses: number;
+  pressesCombat: number;
+  pressesContinueOnly: number;
+  pressesContinueOnlyRound: number;
+  maneuverCredits: number;
+  roundManeuvers: number;
+  closeManeuvers: number;
+  preventHandStrike: number;
+  additionalStrikes: number;
+  usedLimitedAddl: boolean;
+  noAdditionalStrikes: boolean;
+  firstStrikeNextRound: boolean;
+  forcedAdditionalStrike: StrikeKind | null;
+  grantedStrikes: GrantedStrike[];
+}
+
+export function strikeGiftsOf(cf: CombatFrame, side: "acting" | "opposing"): StrikeGifts {
+  return {
+    presses: cf.presses[side],
+    pressesCombat: cf.pressesCombat[side],
+    pressesContinueOnly: cf.pressesContinueOnly?.[side] ?? 0,
+    pressesContinueOnlyRound: cf.pressesContinueOnlyRound?.[side] ?? 0,
+    maneuverCredits: cf.maneuverCredits[side],
+    roundManeuvers: cf.roundManeuvers?.[side] ?? 0,
+    closeManeuvers: cf.closeManeuvers[side],
+    preventHandStrike: cf.preventHandStrike?.[side] ?? 0,
+    additionalStrikes: cf.additionalStrikes[side],
+    usedLimitedAddl: cf.usedLimitedAddl[side],
+    noAdditionalStrikes: cf.noAdditionalStrikes?.[side] ?? false,
+    firstStrikeNextRound: cf.firstStrikeNextRound?.[side] ?? false,
+    forcedAdditionalStrike: cf.forcedAdditionalStrike[side],
+    grantedStrikes: [...(cf.grantedStrikes?.[side] ?? [])],
+  };
+}
+
+/** The strike that `side` just chose is made by the card whose play took the
+ *  record: write what the card gave onto the strike, when it gave anything. */
+export function noteStrikeGifts(cf: CombatFrame): void {
+  const from = cf.strikeGiftsFrom;
+  if (!from) return;
+  const strike = cf.strikes[from.side];
+  if (!strike) return;
+  delete cf.strikeGiftsFrom;
+  const { before } = from;
+  const now = strikeGiftsOf(cf, from.side);
+  const gifts: StrikeGifts = {
+    presses: now.presses - before.presses,
+    pressesCombat: now.pressesCombat - before.pressesCombat,
+    pressesContinueOnly: now.pressesContinueOnly - before.pressesContinueOnly,
+    pressesContinueOnlyRound: now.pressesContinueOnlyRound - before.pressesContinueOnlyRound,
+    maneuverCredits: now.maneuverCredits - before.maneuverCredits,
+    roundManeuvers: now.roundManeuvers - before.roundManeuvers,
+    closeManeuvers: now.closeManeuvers - before.closeManeuvers,
+    preventHandStrike: now.preventHandStrike - before.preventHandStrike,
+    additionalStrikes: now.additionalStrikes - before.additionalStrikes,
+    usedLimitedAddl: now.usedLimitedAddl && !before.usedLimitedAddl,
+    noAdditionalStrikes: now.noAdditionalStrikes && !before.noAdditionalStrikes,
+    firstStrikeNextRound: now.firstStrikeNextRound && !before.firstStrikeNextRound,
+    forcedAdditionalStrike:
+      now.forcedAdditionalStrike === before.forcedAdditionalStrike ? null : now.forcedAdditionalStrike,
+    // Only ever added to while a strike is chosen, and at the end.
+    grantedStrikes: now.grantedStrikes.slice(before.grantedStrikes.length),
+  };
+  const gave = Object.values(gifts).some((v) => (Array.isArray(v) ? v.length > 0 : Boolean(v)));
+  if (gave) strike.gifts = gifts;
+}
+
+/**
+ * Cancel `side`'s chosen strike before it resolves, with everything its card
+ * gave [RTR 20040501], and leave the slot empty for a new choice. What was
+ * paid stays paid (p. 16). A "(limited)" additional strike canceled this way
+ * no longer counts against the limit [LSJ 20030224]. An aim card rides "this
+ * strike", so it goes too. A commitment to a weapon stays: its bearer's
+ * initial strike "cannot be any other" (p. 30).
+ * docs/tzimisce-design.md §8.10
+ */
+export function takeBackStrike(cf: CombatFrame, side: "acting" | "opposing"): void {
+  const g = cf.strikes[side]?.gifts;
+  cf.strikes[side] = null;
+  if (g) {
+    const less = (rec: { acting: number; opposing: number } | undefined, n: number): void => {
+      if (rec && n !== 0) rec[side] = Math.max(0, rec[side] - n);
+    };
+    less(cf.presses, g.presses);
+    less(cf.pressesCombat, g.pressesCombat);
+    less(cf.pressesContinueOnly, g.pressesContinueOnly);
+    less(cf.pressesContinueOnlyRound, g.pressesContinueOnlyRound);
+    less(cf.maneuverCredits, g.maneuverCredits);
+    less(cf.roundManeuvers, g.roundManeuvers);
+    less(cf.closeManeuvers, g.closeManeuvers);
+    less(cf.preventHandStrike, g.preventHandStrike);
+    less(cf.additionalStrikes, g.additionalStrikes);
+    if (g.usedLimitedAddl) cf.usedLimitedAddl[side] = false;
+    if (g.noAdditionalStrikes && cf.noAdditionalStrikes) cf.noAdditionalStrikes[side] = false;
+    if (g.firstStrikeNextRound && cf.firstStrikeNextRound) cf.firstStrikeNextRound[side] = false;
+    if (g.forcedAdditionalStrike !== null) cf.forcedAdditionalStrike[side] = null;
+    for (const given of g.grantedStrikes) {
+      const list = cf.grantedStrikes?.[side] ?? [];
+      const at = list.findIndex((x) => JSON.stringify(x) === JSON.stringify(given));
+      if (at >= 0) list.splice(at, 1);
+    }
+  }
+  if (cf.aimRiders) cf.aimRiders[side] = [];
+  if (cf.aimStrikeBonus) cf.aimStrikeBonus[side] = 0;
+  const minion = side === "acting" ? cf.acting : cf.opposing;
+  if (cf.aimsThisStrike) cf.aimsThisStrike = cf.aimsThisStrike.filter((id) => id !== minion);
 }
 
 export const HAND_STRIKE: Strike = {
@@ -4314,6 +4486,22 @@ export const HAND_STRIKE: Strike = {
   aggravated: false,
   stealBlood: 0,
 };
+
+/** A minion that cannot strike: a slot filled so that nobody is asked. */
+export const NO_STRIKE: Strike = { ...HAND_STRIKE, damage: 0, none: true };
+
+/** The strikes granted to `side` that it may take now: "once each round"
+ *  (`eachRound`) is open again when the round isn't the one it was taken in.
+ *  docs/tzimisce-design.md §8.10 */
+export function openGrants(cf: CombatFrame, side: "acting" | "opposing"): GrantedStrike[] {
+  return (cf.grantedStrikes?.[side] ?? []).filter((g) => g.takenInRound !== cf.round);
+}
+
+/** Has `side` a strike that somebody chose and that hasn't resolved? */
+export function strikeChosen(cf: CombatFrame, side: "acting" | "opposing"): boolean {
+  const strike = cf.strikes[side];
+  return strike !== null && strike.none !== true;
+}
 
 /**
  * Is this strike a hand strike? The one question for every card that says
@@ -4456,6 +4644,10 @@ export interface CombatFrame {
   awaiting: "acting" | "opposing";
   declines: number;
   strikes: { acting: Strike | null; opposing: Strike | null };
+  /** `side`'s credits and bars before the strike card it's playing, until
+   *  the strike is chosen (`noteStrikeGifts`). OPTIONAL: an older frame has
+   *  none. docs/tzimisce-design.md §8.10 */
+  strikeGiftsFrom?: { side: "acting" | "opposing"; before: StrikeGifts };
   /** "If the opposing minion's strike successfully inflicts any damage on
    *  THIS minion this round, the opposing minion gets an optional press"
    *  (Backstep). One entry per card played, spent when the damage lands.
@@ -4830,9 +5022,14 @@ export interface CombatFrame {
    *  this weapon in a given combat"). Added up at the chokepoint for
    *  damage that lands. docs/brujah-antitribu-design.md §10.4 */
   stakeDamage?: Record<string, number>;
-  /** Vampires a Stake is about to send to torpor, once all the damage of
-   *  this strike resolution is handled (p. 31). */
-  stakeVictims?: Array<{ card: CardInstanceId; minion: MinionId; by: MinionId | null }>;
+  /** Minions that a total of damage is about to send to torpor, once all the
+   *  damage of this strike resolution is handled (p. 31). `card` is a Wooden
+   *  Stake, which goes with its victim; Kraken's Kiss leaves nothing. */
+  stakeVictims?: Array<{ card?: CardInstanceId; minion: MinionId; by: MinionId | null }>;
+  /** "If this striking minion takes 4 or more damage this combat, they go to
+   *  torpor" (Kraken's Kiss): one entry for each such strike that resolved.
+   *  OPTIONAL: an older frame has none. docs/tzimisce-design.md §8.10 */
+  damageWatch?: Array<{ minion: MinionId; limit: number; taken: number }>;
   /** The mirror: "the opposing minion CANNOT strike: combat ends during
    *  the first round of that combat" (Hunter's Mark superior). Keyed by
    *  the side that is BARRED; a gate on options, checked beside
@@ -5051,6 +5248,19 @@ export interface CombatFrame {
   disciplineBans?: Array<{ minion: MinionId; disciplines: string[] }>;
   /** Damage awaiting prevention + mend, acting minion's first (p. 29). */
   pendingDamage: PendingDamage[];
+  /** "During each strike resolution this round, the opposing minion takes
+   *  environmental damage equal to the amount of damage they successfully
+   *  inflict on this vampire" (Blood of Acid), on the wielder's side.
+   *  Reset each round. OPTIONAL: an older frame has none.
+   *  docs/tzimisce-design.md §8.10 */
+  damageReturned?: Partial<Record<"acting" | "opposing", { aggravated: boolean }>>;
+  /** One strike resolution under that effect: "all damage is applied at once
+   *  after all preventions" [ANK 20170427]. `held` is damage that is done
+   *  being prevented and hasn't been applied; `returned` is set once the
+   *  damage dealt back has been worked out, and `applying` once that has been
+   *  through prevention too. Absent in every other strike resolution, where
+   *  each item is applied as its prevention ends. */
+  strikeBatch?: { held: PendingDamage[]; returned: boolean; applying?: true };
   willContinue: boolean;
   endedPrematurely: boolean;
   /** "Queue a combat with the opposing minion" (Psyche! superior), set in
@@ -5431,6 +5641,42 @@ export interface TorporFrame {
   cycle: ImpulseCycle;
 }
 
+/**
+ * A vampire would be burned, and its controller may play a card that says
+ * otherwise (Reform Body). The one seat asked is that controller, and only
+ * when their deck and the vampire's Disciplines could answer, so the pause
+ * says nothing about a hand (`VtesEngine.wouldBurn`). Pushed by `settle`,
+ * above whatever the burn interrupted; when it closes, a vampire still
+ * marked `burnPending` is burned. docs/tzimisce-design.md §8.10
+ */
+export interface BurningFrame {
+  kind: "burning";
+  minion: MinionId;
+  cycle: ImpulseCycle;
+}
+
+/** What waits on a burn that a card may still replace. */
+export interface BurnPending {
+  /** What a card that replaces it is played as, read as the vampire would
+   *  burn (`burnAnsweredAs`): a combat or an action can end meanwhile. */
+  as: "combat" | "reaction";
+  /** Burned by damage in or after a combat: whose it was, for the
+   *  combat-leave hooks that follow the burn. */
+  damage?: { by: MinionId | null };
+  /** The strike whose damage it was (`CombatFrame.burnedByStrike`). */
+  strike?: string;
+  /** The vampire diablerizing this one: the whole diablerie waits. */
+  diablerist?: MinionId;
+  /** The diablerie is the live action's own effect, so the action commits
+   *  it as it goes on resolving (`ActionFrame.burnAsked`). */
+  byAction?: true;
+  /** Who earns the trophy, read while the frames still say so (p. 41). */
+  redListBurner?: MinionId;
+  /** "Burn a vampire in torpor TO GAIN 1 life" (Nephandus): no burn, no
+   *  life. */
+  gain?: { minion: MinionId; amount: number };
+}
+
 /** After a leave-torpor action is blocked by a vampire (p. 24), that
  *  blocker's controller may diablerise the acting torpor vampire or
  *  decline; either way the leave-torpor action then fails. */
@@ -5642,7 +5888,8 @@ export type Frame =
   | ChoiceFrame
   | SecretFrame
   | OustFrame
-  | TorporFrame;
+  | TorporFrame
+  | BurningFrame;
 
 // ---------------------------------------------------------------------------
 // Game state
@@ -6795,7 +7042,8 @@ export function isReady(m: MinionState): boolean {
   // A vampire GOING to torpor has left the ready region already — the
   // combat it was in ends — even though it has not arrived (Minor Boon's
   // window). docs/boons-design.md §4
-  return !m.inTorpor && !m.torporPending;
+  // One about to be BURNED has left it too (Reform Body's window).
+  return !m.inTorpor && !m.torporPending && !m.burnPending;
 }
 
 /** May act/block/react without a wake: ready and unlocked. With a wake, a

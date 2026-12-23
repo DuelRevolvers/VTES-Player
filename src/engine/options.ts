@@ -65,6 +65,9 @@ export type WindowId =
   /** A vampire is going to torpor and a Minor Boon could stop it —
    *  docs/boons-design.md §4. */
   | "torpor"
+  /** A vampire would be burned and a card of its controller's could replace
+   *  that (Reform Body) — docs/tzimisce-design.md §8.10. */
+  | "burning"
   /** A card asking one Methuselah a question (docs/choice-frames-design.md). */
   | "choice";
 
@@ -111,6 +114,12 @@ export type PlayEffectTag =
    *  (Chiropteran Marauder). Refused when no hand strike would land.
    *  docs/tzimisce-design.md §8.5 */
   | "aggravatedHands"
+  /** This round, the opposing minion takes what its strikes inflict (Blood
+   *  of Acid). Worth what those strikes do. docs/tzimisce-design.md §8.10 */
+  | "returnedDamage"
+  /** This minion's chosen strike is canceled for another (Primal Instincts
+   *  superior). docs/tzimisce-design.md §8.10 */
+  | "strikeAgain"
   /** Looking at other Methuselahs' hands, and nothing else (Pulse of the
    *  Canaille basic). docs/tzimisce-design.md §8.9 */
   | "look";

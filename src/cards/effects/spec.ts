@@ -893,6 +893,9 @@ export type EffectPrimitive =
       /** "If more than N damage is inflicted with this strike, ignore the
        *  excess" (Quick Jab). docs/first-strike-cards-design.md §1 */
       capDamage?: number;
+      /** "If this striking minion takes N or more damage this combat, they go
+       *  to torpor" (Kraken's Kiss). docs/tzimisce-design.md §8.10 */
+      torporAfterDamage?: number;
       /** "Strike: hand strike OR USE A MELEE WEAPON STRIKE, at +N damage"
        *  (Anticipation) — one option per legal weapon alongside the hand
        *  strike, the choice riding in the option id. §4 */
@@ -1438,7 +1441,9 @@ export type EffectPrimitive =
   /** "THIS ROUND, this vampire can strike, ranged: steal N blood or life"
    *  (Hunger of Marduk) — a GRANTED strike offered later in the round,
    *  not one taken now. docs/last-combat-design.md §3 */
-  | { kind: "grantStealBloodStrike"; amount: number }
+  /** `eachRound` is "ONCE EACH ROUND this combat, this vampire can strike…"
+   *  (Kraken's Kiss superior). docs/tzimisce-design.md §8.10 */
+  | { kind: "grantStealBloodStrike"; amount: number; eachRound?: true }
   /** "Burn N blood to cancel the opposing minion's STRIKE CARD as it is
    *  played, and its cost is not paid (the minion chooses a strike
    *  again)" (Anticipation superior) — the Vozhd of Gravesend's clause
@@ -1617,6 +1622,15 @@ export type EffectPrimitive =
    *  (Chiropteran Marauder): an effect, never reduced [ANK 20210226].
    *  docs/tzimisce-design.md §8.5 */
   | { kind: "handStrikesAggravated"; bloodCost?: number }
+  /** "Only usable by the acting vampire after the opposing minion has chosen
+   *  his or her strike. Cancel this acting vampire's strike and choose a new
+   *  one" (Primal Instincts superior). docs/tzimisce-design.md §8.10 */
+  | { kind: "cancelOwnStrike" }
+  /** "During each strike resolution this round, the opposing minion takes
+   *  environmental damage equal to the amount of damage they successfully
+   *  inflict on this vampire" (Blood of Acid). Played before strikes are
+   *  chosen. docs/tzimisce-design.md §8.10 */
+  | { kind: "returnStrikeDamage"; aggravated?: true }
   /**
    * "This vampire's strikes may not be dodged this round" (Sanguinary Wind).
    * `window` is DATA because the card's two modes differ ONLY in when it may

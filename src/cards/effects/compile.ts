@@ -123,6 +123,7 @@ import {
   locationsOf,
   halvedCost,
   isHandStrike,
+  strikeChosen,
 } from "../../engine/index.ts";
 import type {
   CardMode,
@@ -4368,21 +4369,23 @@ function compileActionCard(spec: CardSpec): CardHandler {
             // because after step 3 there is no victim to read.
             const victimDisciplines =
               e.gainVictimDiscipline === true ? Object.keys(prey.disciplines) : [];
+            // QUEUED, not committed here: the engine commits it once this
+            // card's effects are done, still inside the action, and the blood
+            // hunt it pushes runs before anything printed for after action
+            // resolution (docs/hand-rush-design.md §5.4). What the card adds
+            // rides along, because a victim who saves himself gives the
+            // diablerist nothing [LSJ 19970224].
+            af.pendingDiablerie = { diablerist: eater.id, victim: prey.id };
             if (e.bloodHuntVotes) {
               const rider: { minion?: MinionId; sect?: Sect; amount: number } = {
                 amount: e.bloodHuntVotes.amount,
               };
               if (e.bloodHuntVotes.actor === true) rider.minion = eater.id;
               if (e.bloodHuntVotes.sect !== undefined) rider.sect = e.bloodHuntVotes.sect;
-              eater.bloodHuntVoteRiders = [...(eater.bloodHuntVoteRiders ?? []), rider];
+              af.pendingDiablerie.huntVotes = rider;
             }
-            // QUEUED, not committed here: the engine commits it once this
-            // card's effects are done, still inside the action, and the blood
-            // hunt it pushes runs before anything printed for after action
-            // resolution (docs/hand-rush-design.md §5.4).
-            af.pendingDiablerie = { diablerist: eater.id, victim: prey.id };
             if (victimDisciplines.length > 0) {
-              ops.raiseChoice({
+              af.pendingDiablerie.question = {
                 seat: af.actingSeat,
                 cardName: spec.name,
                 cardId: af.card?.instance.id ?? "",
@@ -4395,7 +4398,7 @@ function compileActionCard(spec: CardSpec): CardHandler {
                 // "MAY gain": declining is a plain pass.
                 optional: true,
                 params: { minion: eater.id, disciplines: victimDisciplines.join(",") },
-              });
+              };
             }
             break;
           }
@@ -5382,10 +5385,14 @@ function combatWindowFor(mode: CardMode): WindowId | null {
       // "Only usable at close range BEFORE STRIKES ARE CHOSEN"
       // (Immortal Grapple, docs/round-end-design.md §2).
       case "handStrikesOnly":
+      case "returnStrikeDamage":
         return "combat.beforeStrikes";
       // "Only usable BEFORE RESOLUTION OF A GUN'S STRIKE" — after strikes
       // are declared, before they resolve ([RTR 19990105]).
       case "loadAmmo":
+      // "…after the opposing minion has chosen his or her strike" (Primal
+      // Instincts superior).
+      case "cancelOwnStrike":
         return "combat.beforeResolution";
       // "Only usable BEFORE RANGE IS DETERMINED" (Hunger of Marduk).
       case "grantStealBloodStrike":
@@ -6422,6 +6429,21 @@ function compileCombatCard(spec: CardSpec): CardHandler {
               options.push(makeOption(spec, card, m, mode, {}));
               break;
             }
+            // "Only usable by the ACTING vampire after the OPPOSING minion has
+            // chosen his or her strike": a minion that cannot strike has
+            // chosen none, on either side.
+            if (mode.effects.some((e) => e.kind === "cancelOwnStrike")) {
+              if (side !== "acting" || m.kind !== "vampire") {
+                refuse(ctx, "actor", "the acting vampire");
+                continue;
+              }
+              if (!strikeChosen(cf, "acting") || !strikeChosen(cf, "opposing")) {
+                refuse(ctx, "other", "both strikes must be chosen");
+                continue;
+              }
+              options.push(makeOption(spec, card, m, mode, {}));
+              break;
+            }
             const load = mode.effects.find((e) => e.kind === "loadAmmo");
             if (load?.kind !== "loadAmmo") { refuse(ctx, "window"); continue; }
             const gun = ammoTargetGun(cf, side, m, load.minGunUses);
@@ -6698,6 +6720,7 @@ function compileCombatCard(spec: CardSpec): CardHandler {
               ...(e.undodgeable ? { undodgeable: true } : {}),
               ...(e.firstStrike ? { firstStrike: true } : {}),
               ...(e.capDamage !== undefined ? { capDamage: e.capDamage } : {}),
+              ...(e.torporAfterDamage !== undefined ? { torporAfterDamage: e.torporAfterDamage } : {}),
               // "Strike: STRENGTH RANGED damage" (Earthshock) — strength for
               // the amount, but the blow reaches (§2).
               ...(e.ranged ? { ranged: true } : {}),
@@ -6775,12 +6798,13 @@ function compileCombatCard(spec: CardSpec): CardHandler {
             break;
           case "grantStealBloodStrike":
             // A grant, not a strike: offered later in the round, and
-            // gone at the round boundary (§3).
+            // gone at the round boundary (§3), or offered once in each
+            // round of the combat (Kraken's Kiss).
             if (play.minion) {
               ops.grantStrikeToMinion(play.minion, {
                 kind: "stealBlood",
                 amount: e.amount,
-                roundOnly: true,
+                ...(e.eachRound ? { eachRound: true as const } : { roundOnly: true }),
               });
             }
             break;
@@ -7163,6 +7187,12 @@ function compileCombatCard(spec: CardSpec): CardHandler {
               ops.emit({ type: "BloodBurned", minion: play.minion, amount: e.bloodCost });
             }
             ops.startNewRound();
+            break;
+          case "cancelOwnStrike":
+            ops.cancelOwnStrike(play);
+            break;
+          case "returnStrikeDamage":
+            ops.returnStrikeDamage(play, e.aggravated === true);
             break;
           case "handStrikesOnly":
             ops.restrictToHandStrikes();
@@ -18311,11 +18341,8 @@ function addCryptAbilities(
           const m = p["target"] ? findMinion(ops.state, p["target"]) : null;
           // Rescued between announcement and resolution: nothing to burn.
           if (!m || !m.inTorpor) return;
-          ops.burnMinion(m.id);
-          if (ga.gainLife) {
-            const actor = findMinion(ops.state, af.acting);
-            if (actor) ops.emit({ type: "BloodGained", minion: actor.id, amount: ga.gainLife });
-          }
+          // "…TO GAIN N life": the gain comes with the burn, if it happens.
+          ops.burnMinion(m.id, ga.gainLife ? { minion: af.acting, amount: ga.gainLife } : undefined);
           return;
         }
         case "burnPermanent": {

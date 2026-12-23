@@ -1,5 +1,5 @@
 {
- "fetchedAt": "2026-12-23T20:19:09.076Z",
+ "fetchedAt": "2026-12-23T21:31:10.009Z",
  "pool": [
   "Fifth Edition",
   "Fifth Edition (Anarch)",
@@ -2032,6 +2032,31 @@
      "Vampire: The Eternal Struggle",
      "Camarilla Edition",
      "Keepers of Tradition"
+    ]
+   },
+   "supported": true
+  },
+  "100203": {
+   "card": {
+    "kind": "library",
+    "id": 100203,
+    "name": "Blood of Acid",
+    "types": [
+     "Combat"
+    ],
+    "clans": [],
+    "disciplines": [
+     "vic"
+    ],
+    "poolCost": null,
+    "bloodCost": 2,
+    "cardText": "Only usable at close range before strikes are chosen. A vampire can play only one Blood of Acid each round.\n[vic] During each strike resolution this round, the opposing minion takes environmental damage equal to the amount of damage they successfully inflict on this vampire.\n[VIC] As above, but the damage is aggravated.",
+    "burnOption": false,
+    "image": "https://static.krcg.org/card/bloodofacid.jpg",
+    "sets": [
+     "Sabbat",
+     "Sabbat War",
+     "Print on Demand"
     ]
    },
    "supported": true
@@ -10543,6 +10568,31 @@
    },
    "supported": true
   },
+  "101066": {
+   "card": {
+    "kind": "library",
+    "id": 101066,
+    "name": "Kraken's Kiss",
+    "types": [
+     "Combat"
+    ],
+    "clans": [],
+    "disciplines": [
+     "vic"
+    ],
+    "poolCost": null,
+    "bloodCost": 1,
+    "cardText": "[vic] Strike: strength+1 ranged damage. If this striking minion takes 4 or more damage this combat, they go to torpor.\n[VIC] As above, with 1 optional press, only usable to continue combat, and once each round this combat, this vampire can strike, ranged: steal 2 blood or life (becoming blood).",
+    "burnOption": false,
+    "image": "https://static.krcg.org/card/krakenskiss.jpg",
+    "sets": [
+     "Sabbat War",
+     "Third Edition",
+     "Print on Demand"
+    ]
+   },
+   "supported": true
+  },
   "101067": {
    "card": {
     "kind": "library",
@@ -14965,6 +15015,30 @@
    },
    "supported": true
   },
+  "101485": {
+   "card": {
+    "kind": "library",
+    "id": 101485,
+    "name": "Primal Instincts",
+    "types": [
+     "Combat"
+    ],
+    "clans": [],
+    "disciplines": [
+     "aus"
+    ],
+    "poolCost": null,
+    "bloodCost": 1,
+    "cardText": "[aus] Strike: dodge.\n[AUS] Only usable by the acting vampire after the opposing minion has chosen his or her strike. Cancel this acting vampire's strike and choose a new one.",
+    "burnOption": false,
+    "image": "https://static.krcg.org/card/primalinstincts.jpg",
+    "sets": [
+     "Sabbat",
+     "Sabbat War"
+    ]
+   },
+   "supported": true
+  },
   "101487": {
    "card": {
     "kind": "library",
@@ -16055,6 +16129,32 @@
     "sets": [
      "Sabbat V5",
      "New Blood III"
+    ]
+   },
+   "supported": true
+  },
+  "101581": {
+   "card": {
+    "kind": "library",
+    "id": 101581,
+    "name": "Reform Body",
+    "types": [
+     "Combat",
+     "Reaction"
+    ],
+    "clans": [],
+    "disciplines": [
+     "vic"
+    ],
+    "poolCost": null,
+    "bloodCost": null,
+    "cardText": "Only usable if this vampire would be burned. Usable by a vampire in torpor. Usable by a locked vampire.\n[vic] Instead, this vampire goes to torpor.\n[VIC] As above, and this vampire gains 2 blood.",
+    "burnOption": false,
+    "image": "https://static.krcg.org/card/reformbody.jpg",
+    "sets": [
+     "Sabbat",
+     "Sabbat War",
+     "Print on Demand"
     ]
    },
    "supported": true
@@ -42068,6 +42168,296 @@
     },
     {
      "id": 201442,
+     "copies": 1
+    }
+   ]
+  },
+  {
+   "set": "Sabbat War",
+   "name": "Tzimisce",
+   "cards": [
+    {
+     "id": 100064,
+     "copies": 1
+    },
+    {
+     "id": 100070,
+     "copies": 1
+    },
+    {
+     "id": 100093,
+     "copies": 1
+    },
+    {
+     "id": 100094,
+     "copies": 1
+    },
+    {
+     "id": 100114,
+     "copies": 1
+    },
+    {
+     "id": 100199,
+     "copies": 1
+    },
+    {
+     "id": 100200,
+     "copies": 1
+    },
+    {
+     "id": 100203,
+     "copies": 1
+    },
+    {
+     "id": 100228,
+     "copies": 2
+    },
+    {
+     "id": 100238,
+     "copies": 1
+    },
+    {
+     "id": 100246,
+     "copies": 1
+    },
+    {
+     "id": 100250,
+     "copies": 1
+    },
+    {
+     "id": 100290,
+     "copies": 1
+    },
+    {
+     "id": 100295,
+     "copies": 1
+    },
+    {
+     "id": 100301,
+     "copies": 2
+    },
+    {
+     "id": 100308,
+     "copies": 3
+    },
+    {
+     "id": 100324,
+     "copies": 2
+    },
+    {
+     "id": 100344,
+     "copies": 3
+    },
+    {
+     "id": 100390,
+     "copies": 1
+    },
+    {
+     "id": 100470,
+     "copies": 1
+    },
+    {
+     "id": 100504,
+     "copies": 1
+    },
+    {
+     "id": 100533,
+     "copies": 1
+    },
+    {
+     "id": 100585,
+     "copies": 1
+    },
+    {
+     "id": 100620,
+     "copies": 1
+    },
+    {
+     "id": 100644,
+     "copies": 2
+    },
+    {
+     "id": 100693,
+     "copies": 1
+    },
+    {
+     "id": 100720,
+     "copies": 1
+    },
+    {
+     "id": 100742,
+     "copies": 1
+    },
+    {
+     "id": 100750,
+     "copies": 1
+    },
+    {
+     "id": 100760,
+     "copies": 5
+    },
+    {
+     "id": 100863,
+     "copies": 2
+    },
+    {
+     "id": 100934,
+     "copies": 1
+    },
+    {
+     "id": 100984,
+     "copies": 1
+    },
+    {
+     "id": 100986,
+     "copies": 1
+    },
+    {
+     "id": 101066,
+     "copies": 1
+    },
+    {
+     "id": 101073,
+     "copies": 1
+    },
+    {
+     "id": 101081,
+     "copies": 1
+    },
+    {
+     "id": 101102,
+     "copies": 1
+    },
+    {
+     "id": 101131,
+     "copies": 1
+    },
+    {
+     "id": 101196,
+     "copies": 2
+    },
+    {
+     "id": 101217,
+     "copies": 1
+    },
+    {
+     "id": 101380,
+     "copies": 1
+    },
+    {
+     "id": 101383,
+     "copies": 1
+    },
+    {
+     "id": 101402,
+     "copies": 2
+    },
+    {
+     "id": 101438,
+     "copies": 1
+    },
+    {
+     "id": 101475,
+     "copies": 2
+    },
+    {
+     "id": 101485,
+     "copies": 1
+    },
+    {
+     "id": 101517,
+     "copies": 1
+    },
+    {
+     "id": 101547,
+     "copies": 1
+    },
+    {
+     "id": 101581,
+     "copies": 1
+    },
+    {
+     "id": 101627,
+     "copies": 1
+    },
+    {
+     "id": 101628,
+     "copies": 1
+    },
+    {
+     "id": 101702,
+     "copies": 1
+    },
+    {
+     "id": 101827,
+     "copies": 2
+    },
+    {
+     "id": 101850,
+     "copies": 2
+    },
+    {
+     "id": 101909,
+     "copies": 1
+    },
+    {
+     "id": 102080,
+     "copies": 1
+    },
+    {
+     "id": 102116,
+     "copies": 1
+    },
+    {
+     "id": 102191,
+     "copies": 1
+    },
+    {
+     "id": 200113,
+     "copies": 1
+    },
+    {
+     "id": 200290,
+     "copies": 1
+    },
+    {
+     "id": 200339,
+     "copies": 1
+    },
+    {
+     "id": 200386,
+     "copies": 1
+    },
+    {
+     "id": 200603,
+     "copies": 1
+    },
+    {
+     "id": 200810,
+     "copies": 1
+    },
+    {
+     "id": 200850,
+     "copies": 1
+    },
+    {
+     "id": 200980,
+     "copies": 1
+    },
+    {
+     "id": 201244,
+     "copies": 1
+    },
+    {
+     "id": 201319,
+     "copies": 1
+    },
+    {
+     "id": 201357,
+     "copies": 1
+    },
+    {
+     "id": 201449,
      "copies": 1
     }
    ]

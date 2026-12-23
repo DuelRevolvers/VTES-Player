@@ -21,6 +21,7 @@ import type {
   GameState,
   MinionId,
   MinionState,
+  PendingDamage,
   PermanentAura,
   PermanentInPlay,
   PermanentStatics,
@@ -2449,12 +2450,20 @@ export interface PricedCard {
  * a reaction when anyone else does (p. 12), never both [PIB 20150924-2]. In
  * a referendum the acting minion is its caller. With no minion, or outside
  * both, the types stand as they are. docs/tzimisce-design.md §1, wave E2
+ *
+ * A Combat/Reaction card (Reform Body) is a combat card while a combat is
+ * under way, when nothing else can be played (p. 28), and a reaction
+ * otherwise.
  */
 export function typesAsPlayed(
   state: GameState,
   types: PlayCostCardType[],
   minion: MinionId | null,
 ): PlayCostCardType[] {
+  if (types.includes("combat") && types.includes("reaction")) {
+    const not = state.frames.some((f) => f.kind === "combat") ? "reaction" : "combat";
+    return types.filter((t) => t !== not);
+  }
   if (minion === null || !types.includes("actionModifier") || !types.includes("reaction")) return types;
   for (let i = state.frames.length - 1; i >= 0; i--) {
     const f = state.frames[i]!;
@@ -2798,6 +2807,38 @@ export function turnBarred(state: GameState, acting: MinionId, minion: MinionId)
  *  question every reaction gate asks, so the two can't drift. */
 export function reactionsBarred(state: GameState, af: ActionFrame, minion: MinionId): boolean {
   return af.noReactionsFrom.includes(minion) || turnBarred(state, af.acting, minion);
+}
+
+/** The damage that a strike resolution has still to apply: what is being
+ *  prevented, the item in hand first, then what waits for the rest under
+ *  Blood of Acid. For showing, not for resolving. */
+export function damageToCome(cf: CombatFrame): PendingDamage[] {
+  return [...cf.pendingDamage, ...(cf.strikeBatch?.held ?? [])];
+}
+
+/**
+ * What a card that replaces a burn (Reform Body, "Combat / Reaction") would
+ * be played as if this vampire were burned now, or null when the vampire
+ * could play neither. In a combat only its combatants play cards, and only
+ * combat cards (p. 28), on anyone's turn. Outside one it takes a reaction,
+ * which answers "an action taken by a minion controlled by another
+ * Methuselah" (p. 12): so not in its own controller's action, and not when
+ * there is no action. "Usable by a vampire in torpor" and "by a locked
+ * vampire" are the card's, so neither is asked. An ally that plays cards "as
+ * a vampire" burns all the same [LSJ 20060409]. Public facts only: the
+ * `burning` window opens on it. docs/tzimisce-design.md §8.10
+ */
+export function burnAnsweredAs(state: GameState, m: MinionState): "combat" | "reaction" | null {
+  if (m.kind !== "vampire") return null;
+  // Being asked already: the answer was read then.
+  if (m.burnPending) return m.burnPending.as;
+  const cf = [...state.frames].reverse().find((f) => f.kind === "combat");
+  if (cf?.kind === "combat") return cf.acting === m.id || cf.opposing === m.id ? "combat" : null;
+  const af = [...state.frames].reverse().find((f) => f.kind === "action");
+  if (af?.kind !== "action" || af.actingSeat === m.controller) return null;
+  // Expulsion: "cannot play reaction cards".
+  if (m.expelledThisTurn || reactionsBarred(state, af, m.id)) return null;
+  return "reaction";
 }
 
 export function mayAttemptBlock(state: GameState, af: ActionFrame, m: MinionState): boolean {

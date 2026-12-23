@@ -2,7 +2,7 @@
 
 Every card lands with a deterministic scenario test in `tests/cards/`, written with `runTrace`. Run one file with `npx vitest run tests/cards/<name>.test.ts`. Run everything with `npm run check`.
 
-The fuzz test plays seeded four-seat games to the end and reports the seed of a failure. Its invariants are options that are unique and not empty, blood within [0, capacity], lock at announcement, and pool and blood conserved by replay.
+The fuzz test plays seeded four-seat games to the end and reports the seed of a failure. Its invariants are options that are unique and not empty, blood within [0, capacity], lock at announcement, and pool and blood conserved by replay. Its decks hold every card, so one bundle's cards almost never come up: `tests/engine/fuzz-decks.ts` plays the same game with real preconstructed decks. Add a table and a few seeds there when a bundle completes its decks.
 
 ## Tests that lie
 

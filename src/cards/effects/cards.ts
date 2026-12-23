@@ -7,7 +7,7 @@
  */
 
 import type { ActionFrame, CardHandler, CardInstanceId, CardPlayFrame, ChoiceFrame, ConditionalStatic, MinionId, EngineOps, GameState, HandlerRegistry, LegalOption, MinionState, PermanentInPlay, PermanentStatics, PlayContext, PlayCostCardType, SeatId, VampireTitle } from "../../engine/index.ts";
-import { sequencingOrder, barsFrenzyCards, cannotDiablerize, blockEligibleSeats, blockWouldSucceed, bleedGateBlood, bleedBarred, canReact, reactionsBarred, unlockAndBlockUse, canAct, isMinionCardPlay, isGehennaTags, playCostFor, canGainBlood, capacityOf, CITY_TITLES, disciplinesOf, nextStriker, strikeForced, handSizeOf, minionHasTag, currentBleed, currentIntercept, currentStealth, findMinion, getMinion, getSeat, hasVoice, isReady, maneuverBarred, noTimingWindow, playOptionId, predatorOf, preyOf, referendumOpenToPlay, untargetableBy, vampireMayVote, voteGroup, leftToCast, equipmentMovable, locationsOf, ALL_DISCIPLINES, ALL_CLANS } from "../../engine/index.ts";
+import { sequencingOrder, barsFrenzyCards, burnAnsweredAs, cannotDiablerize, blockEligibleSeats, blockWouldSucceed, bleedGateBlood, bleedBarred, canReact, reactionsBarred, unlockAndBlockUse, canAct, isMinionCardPlay, isGehennaTags, playCostFor, canGainBlood, capacityOf, CITY_TITLES, disciplinesOf, nextStriker, strikeForced, handSizeOf, minionHasTag, currentBleed, currentIntercept, currentStealth, findMinion, getMinion, getSeat, hasVoice, isReady, maneuverBarred, noTimingWindow, playOptionId, predatorOf, preyOf, referendumOpenToPlay, untargetableBy, vampireMayVote, voteGroup, leftToCast, equipmentMovable, locationsOf, ALL_DISCIPLINES, ALL_CLANS } from "../../engine/index.ts";
 import {
   allocToParams,
   applyReferendumRiders,
@@ -22897,6 +22897,105 @@ export const cardSpecs: CardSpec[] = [
       },
     ],
   },
+  // --- Bundle E, wave E9: the combat kernel (docs/tzimisce-design.md §8.10) ---
+  {
+    // "[aus] Strike: dodge.
+    //  [AUS] Only usable by the acting vampire after the opposing minion has
+    //  chosen his or her strike. Cancel this acting vampire's strike and
+    //  choose a new one."
+    //  "If the strike is canceled, the rest of the effect is also canceled."
+    //  [RTR 20040501]
+    krcgId: 101485,
+    name: "Primal Instincts",
+    cardType: "combat",
+    bloodCost: 1,
+    usable: [],
+    modes: [
+      { level: "basic", discipline: "aus", effects: [{ kind: "strikeDodge" }] },
+      { level: "superior", discipline: "aus", effects: [{ kind: "cancelOwnStrike" }] },
+    ],
+  },
+  {
+    // "[vic] Strike: strength+1 ranged damage. If this striking minion takes
+    //  4 or more damage this combat, they go to torpor.
+    //  [VIC] As above, with 1 optional press, only usable to continue combat,
+    //  and once each round this combat, this vampire can strike, ranged:
+    //  steal 2 blood or life (becoming blood)."
+    //  Damage inflicted before the card was played isn't counted
+    //  [LSJ 20010610]; the press is this round's [TOM 19960521].
+    krcgId: 101066,
+    name: "Kraken's Kiss",
+    cardType: "combat",
+    bloodCost: 1,
+    usable: [],
+    modes: [
+      {
+        level: "basic",
+        discipline: "vic",
+        effects: [{ kind: "strikeHandBonus", bonus: 1, ranged: true, torporAfterDamage: 4 }],
+      },
+      {
+        level: "superior",
+        discipline: "vic",
+        effects: [
+          {
+            kind: "strikeHandBonus",
+            bonus: 1,
+            ranged: true,
+            torporAfterDamage: 4,
+            riders: { pressContinueOnly: 1 },
+          },
+          { kind: "grantStealBloodStrike", amount: 2, eachRound: true },
+        ],
+      },
+    ],
+  },
+  {
+    // "Only usable if this vampire would be burned. Usable by a vampire in
+    //  torpor. Usable by a locked vampire.
+    //  [vic] Instead, this vampire goes to torpor.
+    //  [VIC] As above, and this vampire gains 2 blood."
+    //  Combat / Reaction. The bespoke `reformBody`, in the `burning` window.
+    krcgId: 101581,
+    name: "Reform Body",
+    cardType: "combat",
+    bloodCost: 0,
+    usable: [],
+    modes: [
+      { level: "basic", discipline: "vic", effects: [] },
+      { level: "superior", discipline: "vic", effects: [] },
+    ],
+  },
+  {
+    // "Only usable at close range before strikes are chosen. A vampire can
+    //  play only one Blood of Acid each round.
+    //  [vic] During each strike resolution this round, the opposing minion
+    //  takes environmental damage equal to the amount of damage they
+    //  successfully inflict on this vampire.
+    //  [VIC] As above, but the damage is aggravated."
+    //  Environmental damage isn't dealt back [RTR 19970630]; "all damage is
+    //  applied at once after all preventions" [ANK 20170427].
+    krcgId: 100203,
+    name: "Blood of Acid",
+    cardType: "combat",
+    bloodCost: 2,
+    combatLimit: "round",
+    usable: [],
+    modes: [
+      {
+        level: "basic",
+        discipline: "vic",
+        usable: ["onlyAtCloseRange"],
+        effects: [{ kind: "returnStrikeDamage" }],
+      },
+      {
+        level: "superior",
+        discipline: "vic",
+        usable: ["onlyAtCloseRange"],
+        effects: [{ kind: "returnStrikeDamage", aggravated: true }],
+      },
+    ],
+  },
   // --- Bundle E, wave E8: hidden cards (docs/tzimisce-design.md §8.9) ---
   {
     // "+1 stealth action.
@@ -26599,6 +26698,68 @@ const decapitate: CardHandler = {
     if (![cf.acting, cf.opposing].includes(m.id) || ![cf.acting, cf.opposing].includes(o.id)) return;
     ops.emit({ type: "TorporPrevented", minion: o.id });
     ops.burnMinion(o.id);
+  },
+};
+
+/**
+ * Reform Body (101581), Combat / Reaction: "Only usable if this vampire would
+ * be burned. Usable by a vampire in torpor. Usable by a locked vampire. [vic]
+ * Instead, this vampire goes to torpor. [VIC] As above, and this vampire
+ * gains 2 blood."
+ *
+ * Played into the engine's `burning` window, which opens for the vampire's
+ * controller alone. A combat card in a combat and a reaction outside one
+ * (`burnAnsweredAs`): "considered of the type they are played as, not both"
+ * [PIB 20150924-2]. As a reaction, one each action for each vampire (p. 12);
+ * as a combat card, as often as the vampire would be burned. A diablerie it
+ * answers is unsuccessful [LSJ 19970224]; a blood hunt's burn never opens the
+ * window [LSJ 20010814-4] [LSJ 20070417].
+ * docs/tzimisce-design.md §8.10
+ */
+const reformBodySpec = specByName("Reform Body");
+const reformBody: CardHandler = {
+  ...compileSpec(reformBodySpec),
+  isReactionCard: true,
+  costTypes: () => ["combat", "reaction"],
+  deckGatedWindows: ["burning"],
+  couldReplaceBurn(m, state) {
+    const as = burnAnsweredAs(state, m);
+    if (as === null) return false;
+    const af = [...state.frames].reverse().find((f) => f.kind === "action");
+    if (
+      as === "reaction" &&
+      af?.kind === "action" &&
+      af.played.some((p) => p.minion === m.id && p.card === this.name)
+    ) {
+      return false;
+    }
+    return reformBodySpec.modes.some((mode) => canPlayMode(m, mode, reformBodySpec, state));
+  },
+  options(card, ctx) {
+    const top = ctx.state.frames[ctx.state.frames.length - 1];
+    if (ctx.window !== "burning" || top?.kind !== "burning") return refuseAll(ctx, "window");
+    const m = findMinion(ctx.state, top.minion);
+    if (!m?.burnPending || m.controller !== ctx.seat || !this.couldReplaceBurn!(m, ctx.state)) {
+      return refuseAll(ctx, "actor", "your vampire about to be burned");
+    }
+    const out: LegalOption[] = [];
+    for (const mode of ["basic", "superior"] as const) {
+      if (!handMinionCanPlay(ctx, this, m, mode, "vic")) continue;
+      out.push({
+        id: playOptionId(this.name, mode, m.id, card.id),
+        kind: "playCard",
+        label: `${this.name} (${mode}) — ${m.name} goes to torpor instead${mode === "superior" ? ", and gains 2 blood" : ""}`,
+        card: card.id,
+        name: this.name,
+        minion: m.id,
+        mode,
+        params: {},
+      });
+    }
+    return out;
+  },
+  resolve(play, ops) {
+    if (play.minion) ops.replaceBurn(play.minion, play.mode === "superior" ? 2 : 0);
   },
 };
 
@@ -34424,6 +34585,7 @@ export function buildHandlerRegistry(): HandlerRegistry {
     amaranth,
     undeadPersistence,
     decapitate,
+    reformBody,
     starshellGrenadeLauncher,
     rotschreck,
     extremisBoon,

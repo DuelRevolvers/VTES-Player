@@ -23,7 +23,7 @@ import type {
 } from "../engine/index.ts";
 import type { DecisionPoint, LegalOption } from "../engine/index.ts";
 import { isFaceDown, prisciBlock, resolvePerSeat } from "../engine/index.ts";
-import { capacityOf, currentIntercept, currentStealth, predatorOf, preyOf } from "../engine/index.ts";
+import { capacityOf, currentIntercept, currentStealth, damageToCome, predatorOf, preyOf } from "../engine/index.ts";
 // The one reader of the `seat=N,seat=N` allocation format is the one that
 // writes it (`allocToParams` beside it), so the picker below cannot drift
 // from the option ids the engine enumerates.
@@ -1047,8 +1047,9 @@ function combatStrip(state: GameState, who: StepWho, restore = false): string {
   };
   const strikeOf = (s: { name: string | null; source: string } | null): string =>
     s ? esc(s.name ?? s.source) : "—";
-  const pending = cf.pendingDamage.length
-    ? cf.pendingDamage
+  const toCome = damageToCome(cf);
+  const pending = toCome.length
+    ? toCome
         .map((d) => `${esc(d.minion)} ${d.amount}${d.aggravated ? " agg" : ""}`)
         .join(", ")
     : "none";

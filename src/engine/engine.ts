@@ -53,6 +53,7 @@ import {
   handSizeOf,
   auraBlocksHunt,
   bearerCannotHunt,
+  burnAnsweredAs,
   actionKeyOf,
   canRepeatAction,
   heldHostage,
@@ -116,6 +117,8 @@ import type {
   ActionFrame,
   ActionKind,
   BlockAttemptFrame,
+  BurningFrame,
+  BurnPending,
   CardInstance,
   DelayedDrawCondition,
   HeldReplacement,
@@ -165,12 +168,18 @@ import type {
 import {
   CONCEDE,
   HAND_STRIKE,
+  NO_STRIKE,
   TIME_UP,
   TITLE_VOTES,
   gameWinner,
   burnedAtCombatEnd,
   dodgesOnly,
   isHandStrike,
+  noteStrikeGifts,
+  openGrants,
+  strikeChosen,
+  strikeGiftsOf,
+  takeBackStrike,
   isTableCommand,
   resolvePerSeat,
   secretSeat,
@@ -1193,6 +1202,14 @@ export class VtesEngine implements EngineOps {
         // (owner, 2026-12-22). `deferTorpor` puts it back: that trip is late.
         delete getMinion(this.state, ev.minion).stakedBy;
         break;
+      case "BurnPending": {
+        const { type: _type, minion, ...then } = ev;
+        getMinion(this.state, minion).burnPending = then;
+        break;
+      }
+      case "BurnReplaced":
+        delete getMinion(this.state, ev.minion).burnPending;
+        break;
       case "DisciplineGained": {
         // "Gain ONE LEVEL": absent → basic, basic → superior, and superior is
         // the ceiling — there is no third level (p. 11).
@@ -2148,6 +2165,9 @@ export class VtesEngine implements EngineOps {
       const cf = this.combatFrame();
       if (cf) {
         cf.pendingDamage = cf.pendingDamage.filter((pd) => pd.minion !== ev.minion);
+        if (cf.strikeBatch) {
+          cf.strikeBatch.held = cf.strikeBatch.held.filter((pd) => pd.minion !== ev.minion);
+        }
       }
     }
     if (ev.type === "TargetChanged") {
@@ -2176,6 +2196,12 @@ export class VtesEngine implements EngineOps {
       // p. 31–32) — checked before any frame transition so a combat with a
       // burned combatant ends before its next step.
       if (this.burnDepleted()) continue;
+
+      // A vampire about to be burned, whose controller could play a card
+      // that replaces it: asked before anything else goes on (Reform Body).
+      // Before Anathema's sweep, because a vampire the damage burns is gone
+      // by then [LSJ 20021120]. docs/tzimisce-design.md §8.10
+      if (this.openBurning()) continue;
 
       // "If the attached vampire's blood is reduced to 0 in combat, the
       // attached vampire is burned" (Anathema) — after the effect that
@@ -2251,6 +2277,15 @@ export class VtesEngine implements EngineOps {
         continue;
       }
 
+      // Saved, or nobody saved them.
+      if (
+        top.kind === "burning" &&
+        (cycleQuiescent(top.cycle) || !findMinion(this.state, top.minion)?.burnPending)
+      ) {
+        this.closeBurning(top);
+        continue;
+      }
+
       if (top.kind === "blockAttempt" && cycleQuiescent(top.cycle)) {
         this.resolveBlockAttempt(top);
         continue;
@@ -2295,6 +2330,11 @@ export class VtesEngine implements EngineOps {
         if (top.step === "blocked") {
           // Combat has finished; the blocked action fails (§3.5).
           this.resolveAction(top, false);
+          continue;
+        }
+        if (top.step === "burning") {
+          // The vampire's controller has answered: the resolution goes on.
+          this.resumeAfterBurnAsked(top);
           continue;
         }
         if (top.step === "beforeReferendum" && cycleQuiescent(top.cycle)) {
@@ -2704,11 +2744,142 @@ export class VtesEngine implements EngineOps {
     return false;
   }
 
-  burnMinion(minionId: MinionId): void {
+  burnMinion(minionId: MinionId, gain?: BurnPending["gain"]): void {
+    this.wouldBurn(minionId, gain ? { gain } : {});
+  }
+
+  /**
+   * A minion WOULD BE BURNED: the one door for a burn that a card may
+   * replace ("only usable if this vampire would be burned", Reform Body).
+   * When its controller could answer, the vampire is only marked, and `settle`
+   * asks before anything else happens; otherwise it burns here and now.
+   *
+   * "Could" is the deck-gated question, so the pause says nothing about a
+   * hand: what the vampire could be playing a card as (`burnAnsweredAs`),
+   * whether it could play one of the cards that do this, and whether the
+   * controller's hand, library or stores hold one by name.
+   *
+   * Not every burn comes here. A blood hunt's can't be answered
+   * [LSJ 20010814-4] [LSJ 20070417], and nothing saves a one-fight ally.
+   * docs/tzimisce-design.md §8.10
+   */
+  private wouldBurn(
+    minionId: MinionId,
+    then: Omit<BurnPending, "as">,
+    beforeAsking?: () => void,
+  ): void {
+    const m = getMinion(this.state, minionId);
+    // Marked already: the first burn is still being asked about, and one
+    // answer covers what lands on the vampire meanwhile.
+    if (m.burnPending) return;
+    const as = burnAnsweredAs(this.state, m);
+    if (as === null || !this.burnCanBeAnswered(m)) {
+      this.finishBurn(minionId, then);
+      return;
+    }
+    beforeAsking?.();
+    const burner = isRedList(m) && !then.diablerist ? this.redListBurner(minionId) : null;
+    this.emit({
+      type: "BurnPending",
+      minion: minionId,
+      as,
+      ...then,
+      ...(burner ? { redListBurner: burner.id } : {}),
+    });
+  }
+
+  private burnCanBeAnswered(m: MinionState): boolean {
+    return this.deckHolds(
+      m.controller,
+      "burning",
+      (name) =>
+        this.registry[name]?.couldReplaceBurn?.(m, this.state) === true &&
+        !this.bannedInCombat(m.id, name),
+    );
+  }
+
+  /** Is a vampire about to be burned, and still to be asked about? */
+  private burnWaiting(): boolean {
+    return this.state.seats.some((s) => s.minions.some((m) => m.burnPending));
+  }
+
+  /** Nobody could replace the burn, or nobody did: it happens, with all that
+   *  follows from it. */
+  private finishBurn(minionId: MinionId, then: Omit<BurnPending, "as">): void {
+    if (then.diablerist !== undefined) {
+      // The action commits its own diablerie as it goes on resolving.
+      if (then.byAction !== true && findMinion(this.state, then.diablerist)) {
+        this.commitDiablerieNow(then.diablerist, minionId);
+      }
+      return;
+    }
+    this.burnNow(minionId, then.redListBurner ? findMinion(this.state, then.redListBurner) : undefined);
+    if (then.damage) this.notifyCombatLeave(minionId, then.damage.by);
+    if (then.strike !== undefined) {
+      const cf = this.combatFrame();
+      if (cf) (cf.burnedByStrike ??= []).push(then.strike);
+    }
+    if (then.gain && findMinion(this.state, then.gain.minion)) {
+      this.emit({ type: "BloodGained", minion: then.gain.minion, amount: then.gain.amount });
+    }
+  }
+
+  /** Push the `burning` window for a vampire marked `burnPending`, one at a
+   *  time, above whatever the burn interrupted. */
+  private openBurning(): boolean {
+    if (this.state.frames.some((f) => f.kind === "burning")) return false;
+    const m = this.state.seats.flatMap((s) => s.minions).find((x) => x.burnPending);
+    if (!m) return false;
+    this.state.frames.push({ kind: "burning", minion: m.id, cycle: newCycle([m.controller]) });
+    return true;
+  }
+
+  /** The window is over: burn a vampire nobody saved, and let the damage
+   *  that waited behind it go on. */
+  private closeBurning(top: BurningFrame): void {
+    this.pop();
+    const m = findMinion(this.state, top.minion);
+    const then = m?.burnPending;
+    if (m && then) {
+      delete m.burnPending;
+      this.finishBurn(m.id, then);
+    }
+    const cf = this.combatFrame();
+    if (cf) this.drainAutoPrevented(cf);
+  }
+
+  /**
+   * "Instead, this vampire goes to torpor", and at superior "gains 2 blood"
+   * (Reform Body). Through the one torpor door, so a vampire in torpor stays
+   * there, a Minor Boon can still keep one out, and an Amaranth can still
+   * follow [LSJ 20011214-4]. A diablerie that is stopped is "unsuccessful":
+   * the diablerist gets nothing from the victim and no blood hunt is called
+   * [LSJ 19970224].
+   */
+  replaceBurn(minionId: MinionId, gainBlood: number): void {
+    const m = findMinion(this.state, minionId);
+    const then = m?.burnPending;
+    if (!m || !then) return;
+    this.emit({ type: "BurnReplaced", minion: minionId });
+    const af = this.action();
+    if (then.byAction === true && af?.burnAsked) af.burnAsked.noDiablerie = true;
+    this.vampireToTorpor(minionId, then.damage?.by ?? null);
+    if (gainBlood > 0 && findMinion(this.state, minionId)) {
+      this.emit({ type: "BloodGained", minion: minionId, amount: gainBlood });
+    }
+  }
+
+  /** `burner` is named when it was read earlier, before the window. */
+  private burnNow(minionId: MinionId, burner?: MinionState | null): void {
     const m = getMinion(this.state, minionId);
     // Red List (p. 41): who burned it, read while the frames still say so.
     // A diablerie names its diablerist itself and owes a blood hunt after.
-    const redListBurner = isRedList(m) && !this.diablerieBurning ? this.redListBurner(minionId) : null;
+    const redListBurner =
+      burner !== undefined
+        ? burner
+        : isRedList(m) && !this.diablerieBurning
+          ? this.redListBurner(minionId)
+          : null;
     // "About to leave the ready region" — cards get their say first
     // (docs/granted-rush-design.md §6); a minion already in torpor is not
     // leaving the ready region, it left when it went there.
@@ -3015,7 +3186,14 @@ export class VtesEngine implements EngineOps {
     this.emit({ type: "VictoryPointGained", seat: seatId, ...amount });
   }
 
+  /** A diablerie burns its victim, so the victim's controller is asked first
+   *  (`wouldBurn`): "no effects can be used to interrupt" it once it has
+   *  begun (p. 34). A victim who saves himself is out of it whole. */
   commitDiablerie(diablerist: MinionId, victim: MinionId): void {
+    this.wouldBurn(victim, { diablerist });
+  }
+
+  private commitDiablerieNow(diablerist: MinionId, victim: MinionId): void {
     // p. 34 — treated as a single unit; no effect interrupts.
     const v = getMinion(this.state, victim);
     // 1. All the victim's blood moves to the diablerist (excess drains).
@@ -3057,7 +3235,7 @@ export class VtesEngine implements EngineOps {
     const victimCapacity = capacityOf(v);
     this.diablerieBurning = true;
     try {
-      this.burnMinion(victim);
+      this.burnNow(victim);
     } finally {
       this.diablerieBurning = false;
     }
@@ -3676,13 +3854,14 @@ export class VtesEngine implements EngineOps {
     //
     // A Wooden Stake's victim is sent at that same moment, first, so the
     // step can be played into for them too.
-    if (cf.stakeVictims?.length && cf.pendingDamage.length === 0 && this.sendStakedToTorpor(cf)) {
+    const damageLeft = (): boolean => cf.pendingDamage.length > 0 || cf.strikeBatch !== undefined;
+    if (cf.stakeVictims?.length && !damageLeft() && this.sendStakedToTorpor(cf)) {
       return true;
     }
     if (
       cf.step !== "goingToTorpor" &&
       cf.step !== "endOfRound" &&
-      !(cf.step === "damageResolution" && cf.pendingDamage.length > 0) &&
+      !(cf.step === "damageResolution" && damageLeft()) &&
       this.openGoingToTorpor(cf)
     ) {
       return true;
@@ -3727,8 +3906,7 @@ export class VtesEngine implements EngineOps {
           // both strikes are fixed to a no-op (0 damage), so the round
           // resolves without any strike being chosen.
           if (cf.suppressStrikesRound === cf.round) {
-            const none = (): Strike => ({ ...HAND_STRIKE, damage: 0 });
-            cf.strikes = { acting: none(), opposing: none() };
+            cf.strikes = { acting: { ...NO_STRIKE }, opposing: { ...NO_STRIKE } };
           }
           // "…the acting minion cannot strike" this round (Fast Reaction):
           // the same no-op, on ONE side. Not asked for a strike, so it
@@ -3736,7 +3914,7 @@ export class VtesEngine implements EngineOps {
           const sb = cf.strikeBarred;
           if (sb && sb.round === cf.round) {
             const side = cf.acting === sb.minion ? "acting" : cf.opposing === sb.minion ? "opposing" : null;
-            if (side) cf.strikes[side] = { ...HAND_STRIKE, damage: 0 };
+            if (side) cf.strikes[side] = { ...NO_STRIKE };
           }
           // "If a minion is committed to a strike other than a hand strike
           // (e.g. used a maneuver from a gun), then he gets no strike"
@@ -3750,7 +3928,7 @@ export class VtesEngine implements EngineOps {
             if (!cf.handStrikesOnly || weapon === null || strikeForced(cf, side)) continue;
             const entry = this.findEntry(weapon);
             if (!entry || this.registry[entry.card.name]?.weaponStrike?.handStrike) continue;
-            cf.strikes[side] = { ...HAND_STRIKE, damage: 0 };
+            cf.strikes[side] = { ...NO_STRIKE };
             cf.committedStrike[side] = null;
           }
           cf.step = "chooseStrike";
@@ -3758,6 +3936,7 @@ export class VtesEngine implements EngineOps {
         }
         return false;
       case "chooseStrike":
+        noteStrikeGifts(cf);
         if (this.allStrikersChosen(cf)) {
           // STRIKES DECLARED, NOT YET RESOLVED (p. 30). A card that says
           // "before resolution" is played here and nowhere else
@@ -3791,6 +3970,7 @@ export class VtesEngine implements EngineOps {
         // window is computed, so it never opens on an item nobody can
         // answer (docs/round-recurring-combat-design.md §5).
         if (this.drainAutoPrevented(cf)) return true;
+        if (cf.pendingDamage.length === 0 && this.settleStrikeBatch(cf)) return true;
         if (cf.pendingDamage.length === 0 && cf.pendingSecondStrike) {
           // THE SECOND HALF OF A FIRST-STRIKE ROUND. The first strike has
           // finished resolving, damage and all, which is the first moment
@@ -3888,6 +4068,7 @@ export class VtesEngine implements EngineOps {
             cf.usedThisRound = []; // "each round" abilities recharge
             cf.playedThisRound = []; // "one X each round" resets
             cf.handStrikesAggravated = { acting: false, opposing: false };
+            delete cf.damageReturned; // "each strike resolution THIS ROUND"
             // "…for the remainder of THIS ROUND" (Skin of Night).
             cf.aggravatedAsNormalRound = [];
             // "…may not be dodged THIS ROUND" (Sanguinary Wind), and "instead
@@ -4308,7 +4489,9 @@ export class VtesEngine implements EngineOps {
       // region by now, so there is nobody to burn.
       if (rf.bloodHuntTarget && findMinion(this.state, rf.bloodHuntTarget)) {
         this.emit({ type: "BloodHuntCalled", diablerist: rf.bloodHuntTarget });
-        this.burnMinion(rf.bloodHuntTarget);
+        // No card replaces a blood hunt's burn [LSJ 20010814-4]
+        // [LSJ 20070417].
+        this.burnNow(rf.bloodHuntTarget);
       }
       return;
     }
@@ -4502,7 +4685,7 @@ export class VtesEngine implements EngineOps {
       const h = this.handler(p.card.name);
       if (h?.weaponProfile?.ranged || (h?.rangedStrikeForBlood ?? Infinity) <= m.blood) return true;
     }
-    return (cf.grantedStrikes?.[side] ?? []).some((g) => g.kind === "stealBlood");
+    return openGrants(cf, side).some((g) => g.kind === "stealBlood");
   }
 
   /**
@@ -4660,6 +4843,12 @@ export class VtesEngine implements EngineOps {
       // another declared that it does (docs/out-of-turn-cancels-design.md §4).
       const outer = this.resolvingPlay;
       this.resolvingPlay = cp;
+      // What a strike card gives besides its strike is canceled with it
+      // (`noteStrikeGifts`), so the record before it resolves is kept.
+      if (cp.isStrike && parent?.kind === "combat" && cp.minion) {
+        const side = this.sideOf(parent, cp.minion);
+        parent.strikeGiftsFrom = { side, before: strikeGiftsOf(parent, side) };
+      }
       try {
         handler.resolve(cp, this);
       } finally {
@@ -7050,6 +7239,11 @@ export class VtesEngine implements EngineOps {
       return;
     }
 
+    // Blood of Acid: this resolution's damage waits until all of it has been
+    // through prevention. Before the first item, because an unpreventable
+    // one is settled as it's pushed.
+    if (cf.damageReturned) cf.strikeBatch = { held: [], returned: false };
+
     // Hand-based strikes hit for effective strength ("this combat"
     // override or printed strength) plus any card bonus, at close range
     // only; weapon strikes hit for fixed damage, at any range when
@@ -7298,6 +7492,16 @@ export class VtesEngine implements EngineOps {
     // (Escaped Mental Patient): marked here, burned when the combat ends.
     if (sa?.burnStrikerAtCombatEnd && resolves("acting")) (cf.burnAtCombatEnd ??= []).push(cf.acting);
     if (so?.burnStrikerAtCombatEnd && resolves("opposing")) (cf.burnAtCombatEnd ??= []).push(cf.opposing);
+    // "If this striking minion takes 4 or more damage this combat, they go to
+    // torpor" (Kraken's Kiss): in force from here, on what it has taken since
+    // the strike was played. docs/tzimisce-design.md §8.10
+    for (const [side, strike] of [["acting", sa], ["opposing", so]] as const) {
+      if (!strike?.torporAfterDamage || !resolves(side)) continue;
+      const minion = side === "acting" ? cf.acting : cf.opposing;
+      const watch = { minion, ...strike.torporAfterDamage };
+      delete strike.torporAfterDamage;
+      if (!this.overDamageWatch(cf, watch, null)) (cf.damageWatch ??= []).push(watch);
+    }
     if (sa && resolves("acting")) this.queueStrikeRiders(cf, "acting", sa);
     if (so && resolves("opposing")) this.queueStrikeRiders(cf, "opposing", so);
     // Before either blow, because two strikes that resolve together are
@@ -7429,12 +7633,7 @@ export class VtesEngine implements EngineOps {
     // is resolving on its own: the round is not over, and every one of
     // these is "each round", not "each strike".
     if (phase === "first") {
-      cf.pendingDamage.sort((a, b) => {
-        if (a.minion !== b.minion) {
-          return a.minion === cf.acting ? -1 : b.minion === cf.acting ? 1 : 0;
-        }
-        return Number(a.aggravated) - Number(b.aggravated);
-      });
+      this.sortDamage(cf, cf.pendingDamage);
       cf.step = "damageResolution";
       return;
     }
@@ -7488,15 +7687,77 @@ export class VtesEngine implements EngineOps {
         if (r.when === "strikeResolution") this.inflictRoundDamage(cf, r);
       }
     }
-    // Acting minion's damage is handled first (p. 29); for a given
-    // victim, normal damage resolves before aggravated (p. 34).
-    cf.pendingDamage.sort((a, b) => {
+    this.sortDamage(cf, cf.pendingDamage);
+    cf.step = "damageResolution";
+  }
+
+  /** Acting minion's damage is handled first (p. 29); for a given victim,
+   *  normal damage resolves before aggravated (p. 34). */
+  private sortDamage(cf: CombatFrame, items: PendingDamage[]): void {
+    items.sort((a, b) => {
       if (a.minion !== b.minion) {
         return a.minion === cf.acting ? -1 : b.minion === cf.acting ? 1 : 0;
       }
       return Number(a.aggravated) - Number(b.aggravated);
     });
-    cf.step = "damageResolution";
+  }
+
+  /**
+   * The end of a strike resolution whose damage waited (Blood of Acid),
+   * once every item has been through prevention. First what each wielder
+   * deals back joins the queue, one environmental item with its own
+   * prevention; then everything is applied together, wielder in torpor or
+   * not [PIB 20150426]. "Environmental damage" isn't dealt back
+   * [RTR 19970630], and it has no source. Returns whether anything moved.
+   * docs/tzimisce-design.md §8.10
+   */
+  private settleStrikeBatch(cf: CombatFrame): boolean {
+    const batch = cf.strikeBatch;
+    if (!batch) return false;
+    if (!batch.returned) {
+      batch.returned = true;
+      for (const side of ["acting", "opposing"] as const) {
+        const back = cf.damageReturned?.[side];
+        if (!back) continue;
+        const wielder = side === "acting" ? cf.acting : cf.opposing;
+        const foe = side === "acting" ? cf.opposing : cf.acting;
+        const amount = batch.held
+          .filter((pd) => pd.minion === wielder && pd.source === foe)
+          .reduce((sum, pd) => sum + pd.amount, 0);
+        if (amount <= 0 || !findMinion(this.state, foe)) continue;
+        this.pushPendingDamage(cf, { minion: foe, amount, source: null, aggravated: back.aggravated });
+      }
+      this.sortDamage(cf, cf.pendingDamage);
+      // A new item gets its own window, even in a queue of the same length.
+      delete cf.damageCycle;
+      delete cf.damageCycleLen;
+      return true;
+    }
+    if (!batch.applying) {
+      batch.applying = true;
+      this.sortDamage(cf, batch.held);
+    }
+    // A vampire about to be burned is asked about before the next item.
+    while (batch.held.length > 0 && !this.burnWaiting()) {
+      this.resolveCombatDamage(cf, batch.held.shift()!);
+    }
+    if (batch.held.length === 0) delete cf.strikeBatch;
+    return true;
+  }
+
+  /** An item is done being prevented: applied now, or with the rest of its
+   *  strike resolution (`strikeBatch`). */
+  private damageSettled(cf: CombatFrame, pd: PendingDamage): void {
+    if (cf.strikeBatch && !cf.strikeBatch.applying) cf.strikeBatch.held.push(pd);
+    else this.resolveCombatDamage(cf, pd);
+  }
+
+  /** "During each strike resolution this round, the opposing minion takes
+   *  environmental damage equal to the amount of damage they successfully
+   *  inflict on this vampire" (Blood of Acid). */
+  returnStrikeDamage(play: CardPlayFrame, aggravated: boolean): void {
+    const cf = this.requireCombat();
+    (cf.damageReturned ??= {})[this.sideOf(cf, play.minion)] = { aggravated };
   }
 
   // -- combat-card operations (EngineOps) -----------------------------------
@@ -7581,6 +7842,9 @@ export class VtesEngine implements EngineOps {
       ...(strike.undodgeable ? { undodgeable: true } : {}),
           ...(strike.firstStrike ? { firstStrike: true } : {}),
           ...(strike.capDamage !== undefined ? { capDamage: strike.capDamage } : {}),
+      ...(strike.torporAfterDamage !== undefined
+        ? { torporAfterDamage: { limit: strike.torporAfterDamage, taken: 0 } }
+        : {}),
       // Stunt Cycle's two riders (docs/brujah-antitribu-design.md §7.3).
       ...(strike.preventOpposing ? { preventOpposing: strike.preventOpposing } : {}),
       ...(strike.escapeBlood ? { escapeBlood: strike.escapeBlood } : {}),
@@ -7937,6 +8201,7 @@ export class VtesEngine implements EngineOps {
       dropLostToNewCombat(cf);
       cf.rotschreck = null;
       cf.pendingDamage = [];
+      delete cf.strikeBatch;
     }
     cf.willContinue = true;
   }
@@ -7953,6 +8218,18 @@ export class VtesEngine implements EngineOps {
    *  CombatEnded site. docs/keepers-of-tradition-design.md §1 */
   queueRematch(): void {
     this.requireCombat().rematch = true;
+  }
+
+  /** "Cancel this acting vampire's strike and choose a new one" (Primal
+   *  Instincts superior). The slot is empty again, so `nextStriker` asks this
+   *  side alone, and the opposing strike stands. The step before resolution
+   *  opens again after the new choice. docs/tzimisce-design.md §8.10 */
+  cancelOwnStrike(play: CardPlayFrame): void {
+    const cf = this.requireCombat();
+    const side = this.sideOf(cf, play.minion);
+    if (!strikeChosen(cf, side)) return;
+    takeBackStrike(cf, side);
+    cf.step = "chooseStrike";
   }
 
   /** "Strikes that are not hand strikes cannot be used this round (BY
@@ -10738,6 +11015,11 @@ export class VtesEngine implements EngineOps {
     for (const v of victims) {
       const m = findMinion(this.state, v.minion);
       if (!m) continue; // burned by the rest of the damage
+      if (v.card === undefined) {
+        // Kraken's Kiss: nothing follows the minion there.
+        this.sendToTorpor(m.id, v.by);
+        continue;
+      }
       m.stakedBy = v.card;
       this.vampireToTorpor(m.id, v.by);
       // Wounded by the same damage, and in torpor before this ran.
@@ -10860,6 +11142,7 @@ export class VtesEngine implements EngineOps {
     if (!cf || (cf.acting !== victim && cf.opposing !== victim)) return;
     cf.strikes = { acting: null, opposing: null };
     cf.pendingDamage = [];
+    delete cf.strikeBatch;
     cf.pendingSecondStrike = null;
     cf.additionalStrikes = { acting: 0, opposing: 0 };
     cf.rotschreck = victim;
@@ -11511,7 +11794,7 @@ export class VtesEngine implements EngineOps {
     // Nothing saves a striker whose strike burns him [LSJ 20001127-2]. Read
     // total: one burn can take the other minion with it.
     for (const id of burnedAtCombatEnd(this.state, cf)) {
-      if (findMinion(this.state, id)) this.burnMinion(id);
+      if (findMinion(this.state, id)) this.burnNow(id);
     }
   }
 
@@ -12037,8 +12320,14 @@ export class VtesEngine implements EngineOps {
    * ability's usable rule asserts it is in the window.
    */
   private seatCouldPlayIn(seat: SeatId, window: DeckGatedWindow): boolean {
-    if (this.abilityOptionsFor(seat, window).length > 0) return true;
-    const names = deckGatedIndex(this.registry)[window];
+    return this.abilityOptionsFor(seat, window).length > 0 || this.deckHolds(seat, window);
+  }
+
+  /** The card half of `seatCouldPlayIn`, by name off the static index.
+   *  `which` narrows the names by something the table can see. */
+  private deckHolds(seat: SeatId, window: DeckGatedWindow, which?: (name: string) => boolean): boolean {
+    const listed = deckGatedIndex(this.registry)[window];
+    const names = which ? new Set([...listed].filter(which)) : listed;
     if (names.size === 0) return false;
     const s = getSeat(this.state, seat);
     if (s.hand.some((c) => names.has(c.name))) return true;
@@ -12162,8 +12451,29 @@ export class VtesEngine implements EngineOps {
       // A successful rush is still fighting, or a political action has its
       // referendum still to come, and its offers wait for that to end
       // (`afterActionPayoff`).
-      if (af.step !== "rushCombat" && af.step !== "beforeReferendum" && af.step !== "referendum") {
+      // An action waiting on a card that may save its victim comes back.
+      if (
+        af.step !== "rushCombat" &&
+        af.step !== "beforeReferendum" &&
+        af.step !== "referendum" &&
+        af.step !== "burning"
+      ) {
         this.raiseAfterResolutionUnlocks(af, success);
+      }
+    } finally {
+      this.flushDeferredChoices();
+    }
+  }
+
+  /** The action waited for the controller of a vampire it would burn
+   *  (`burning` window): the rest of a successful resolution, in its usual
+   *  order. */
+  private resumeAfterBurnAsked(af: ActionFrame): void {
+    this.deferChoices = true;
+    try {
+      this.resolveActionRest(af, true, af.burnAsked?.entered === true);
+      if (af.step !== "rushCombat" && af.step !== "beforeReferendum" && af.step !== "referendum") {
+        this.raiseAfterResolutionUnlocks(af, true);
       }
     } finally {
       this.flushDeferredChoices();
@@ -12549,7 +12859,22 @@ export class VtesEngine implements EngineOps {
   }
 
   private resolveActionInner(af: ActionFrame, success: boolean): void {
-    let entered = success ? this.applySuccessEffects(af) : false;
+    const entered = success ? this.applySuccessEffects(af) : false;
+    // A vampire the action would burn, its own diablerie's victim included,
+    // may have a controller to ask for a card first (Reform Body), with
+    // everything below still to come: `settle` resumes at `burning`.
+    const pair = success ? this.actionDiablerie(af) : null;
+    if (pair) this.wouldBurn(pair.victim, { diablerist: pair.diablerist, byAction: true });
+    if (success && this.burnWaiting()) {
+      af.burnAsked = { entered };
+      af.step = "burning";
+      return;
+    }
+    this.resolveActionRest(af, success, entered);
+  }
+
+  /** Everything in an action's resolution from its diablerie on. */
+  private resolveActionRest(af: ActionFrame, success: boolean, entered: boolean): void {
     // The diablerie IS the action's effect (p. 23), and its blood hunt is
     // conducted "automatically and immediately" (p. 35) — so both happen
     // here, inside the action, like a political action's referendum (§5.3).
@@ -12663,21 +12988,34 @@ export class VtesEngine implements EngineOps {
    * Blood) has none, and the action carries on as normal.
    */
   private commitActionDiablerie(af: ActionFrame): boolean {
+    // A victim who saved himself is still in torpor, and still not this
+    // action's to diablerize [LSJ 19970224].
+    if (af.burnAsked?.noDiablerie) return false;
+    const pair = this.actionDiablerie(af);
+    if (!pair) return false;
+    // What the card adds to the diablerie comes with it.
+    const d = getMinion(this.state, pair.diablerist);
+    if (pair.huntVotes) d.bloodHuntVoteRiders = [...(d.bloodHuntVoteRiders ?? []), pair.huntVotes];
+    if (pair.question) this.raiseChoice(pair.question);
+    const depth = this.state.frames.length;
+    this.commitDiablerieNow(pair.diablerist, pair.victim);
+    return this.state.frames.length > depth;
+  }
+
+  /** The diablerie this action commits as it succeeds, if it still can. */
+  private actionDiablerie(af: ActionFrame): NonNullable<ActionFrame["pendingDiablerie"]> | null {
     const pair =
       af.pendingDiablerie ??
       (af.actionKind === "diablerize" && af.targetMinion
         ? { diablerist: af.acting, victim: af.targetMinion }
         : null);
-    if (!pair) return false;
+    if (!pair) return null;
     const d = findMinion(this.state, pair.diablerist);
     const v = findMinion(this.state, pair.victim);
     // Either can have left play, "only ready vampires can commit
     // diablerie" (p. 34), and a victim who has left torpor cannot be
     // diablerised at all (p. 24).
-    if (!d || !isReady(d) || !v || !v.inTorpor) return false;
-    const depth = this.state.frames.length;
-    this.commitDiablerie(pair.diablerist, pair.victim);
-    return this.state.frames.length > depth;
+    return d && isReady(d) && v?.inTorpor ? pair : null;
   }
 
   /** "After action resolution, if that action was SUCCESSFUL, unlock the
@@ -13358,6 +13696,14 @@ export class VtesEngine implements EngineOps {
         return this.dp(seat, "torpor", [
           passOption(`Let ${who} go to torpor`),
           ...this.handlerOptions(seat, "torpor"),
+        ]);
+      }
+      case "burning": {
+        const seat = cycleSeat(top.cycle);
+        const name = findMinion(this.state, top.minion)?.name ?? "the vampire";
+        return this.dp(seat, "burning", [
+          passOption(`Let ${name} be burned`),
+          ...this.handlerOptions(seat, "burning"),
         ]);
       }
       case "diablerieOffer": {
@@ -14726,7 +15072,11 @@ export class VtesEngine implements EngineOps {
           // (Immortal Grapple) takes them all off the table, along with
           // every weapon and card strike — a gate on OPTIONS, so nothing
           // has to enforce it a second time at resolution (§2).
-          for (const g of cf.handStrikesOnly ? [] : cf.grantedStrikes?.[side] ?? []) {
+          // Two grants of the same strike are one option: either pays for it.
+          const same = (a: GrantedStrike, b: GrantedStrike): boolean =>
+            a.kind === b.kind && (a.amount ?? 1) === (b.amount ?? 1);
+          const grants = cf.handStrikesOnly ? [] : openGrants(cf, side);
+          for (const g of grants.filter((x, i) => grants.findIndex((y) => same(x, y)) === i)) {
             if (g.kind === "burnEquipment") {
               // With nothing to burn it is simply not offered, the call
               // Heroic Might's version already takes.
@@ -15002,7 +15352,8 @@ export class VtesEngine implements EngineOps {
             t.kind === "cardPlay" ||
             t.kind === "referendum" ||
             t.kind === "oust" ||
-            t.kind === "torpor")
+            t.kind === "torpor" ||
+            t.kind === "burning")
         ) {
           cycleRewind(t.cycle);
         }
@@ -15279,10 +15630,23 @@ export class VtesEngine implements EngineOps {
         if (top.kind !== "combat") throw new Error("strike outside combat");
         const side = nextStriker(top);
         if (!side) throw new Error("no striker awaiting a strike");
-        // A granted strike is SPENT when taken, whichever kind it is.
-        const granted = top.grantedStrikes?.[side];
-        const takenGrant = granted?.find((g) => g.kind === option.strike);
-        if (granted && takenGrant) granted.splice(granted.indexOf(takenGrant), 1);
+        // A granted strike is SPENT when taken, whichever kind it is — for
+        // good, or for this round (`eachRound`). Two grants of one kind can
+        // differ in size (Hunger of Marduk beside Kraken's Kiss), and the
+        // one-time grant is spent before the recurring one.
+        const grants = openGrants(top, side)
+          .filter(
+            (g) =>
+              g.kind === option.strike &&
+              (g.kind !== "stealBlood" || String(g.amount ?? 1) === (option.params?.["amount"] ?? "1")),
+          )
+          .sort((a, b) => Number(a.eachRound ?? false) - Number(b.eachRound ?? false));
+        const takenGrant = grants[0];
+        if (takenGrant?.eachRound) takenGrant.takenInRound = top.round;
+        else if (takenGrant) {
+          const all = top.grantedStrikes![side];
+          all.splice(all.indexOf(takenGrant), 1);
+        }
         if (option.strike === "burnEquipment") {
           const equipment = option.params?.["equipment"];
           if (!equipment) throw new Error("burnEquipment strike with no equipment");
@@ -15593,6 +15957,7 @@ export class VtesEngine implements EngineOps {
       case "referendum":
       case "oust":
       case "torpor":
+      case "burning":
         cyclePass(top.cycle);
         return;
       case "choice":
@@ -15756,7 +16121,7 @@ export class VtesEngine implements EngineOps {
         if (!pd) throw new Error("no pending damage");
         delete cf.damageCycle; // the next item gets its own window
         delete cf.damageCycleLen;
-        this.resolveCombatDamage(cf, pd);
+        this.damageSettled(cf, pd);
         return;
       }
       case "chooseStrike":
@@ -15947,7 +16312,9 @@ export class VtesEngine implements EngineOps {
     let moved = false;
     for (;;) {
       const pd = cf.pendingDamage[0];
-      if (!pd) return moved;
+      // A vampire about to be burned is asked about first; `closeBurning`
+      // comes back here.
+      if (!pd || this.burnWaiting()) return moved;
       const side = pd.minion === cf.acting ? "acting" : pd.minion === cf.opposing ? "opposing" : null;
       // "…and prevent 1 damage from the opposing minion's strike during
       // this strike resolution" (Stunt Cycle) — stamped on the item when
@@ -15995,14 +16362,17 @@ export class VtesEngine implements EngineOps {
       const auto =
         !!side &&
         rule !== null &&
-        cf.damageTakenThisRound[side] > 0 &&
+        // Damage that waits with its strike resolution has landed too: no
+        // more of it can be prevented.
+        (cf.damageTakenThisRound[side] > 0 ||
+          !!cf.strikeBatch?.held.some((h) => h.minion === pd.minion && h.amount > 0)) &&
         (rule === "all" || !pd.aggravated);
       if (auto) {
         this.emit({ type: "DamagePrevented", minion: pd.minion, amount: pd.amount });
         cf.pendingDamage.shift();
       } else if (pd.unpreventable) {
         cf.pendingDamage.shift();
-        this.resolveCombatDamage(cf, pd);
+        this.damageSettled(cf, pd);
       } else {
         return moved;
       }
@@ -16054,7 +16424,19 @@ export class VtesEngine implements EngineOps {
         });
       }
     }
-    const wasInPlay = !!before;
+    // Kraken's Kiss: after prevention, from any source. Counted on the strike
+    // until it resolves, and on the combat from then on.
+    if (side && pd.amount > 0) {
+      const chosen = cf.strikes[side]?.torporAfterDamage;
+      if (chosen) chosen.taken += pd.amount;
+      if (cf.damageWatch) {
+        cf.damageWatch = cf.damageWatch.filter((w) => {
+          if (w.minion !== pd.minion) return true;
+          w.taken += pd.amount;
+          return !this.overDamageWatch(cf, w, pd.source);
+        });
+      }
+    }
     // "Blood LOST to damage" is not "damage taken": a vampire who cannot
     // mend everything burns only what they had, and an ally burns life,
     // not blood. Measured across the whole resolution so every path —
@@ -16076,12 +16458,27 @@ export class VtesEngine implements EngineOps {
       }
     }
     // A VAMPIRE: an ally emptied by damage is now burned on the spot too,
-    // and "the opposing vampire is burned" is not about one.
-    if (side && wasInPlay && before?.kind === "vampire" && !findMinion(this.state, pd.minion)) {
+    // and "the opposing vampire is burned" is not about one. One that may
+    // still be saved takes the name along, for when it burns.
+    const waiting = findMinion(this.state, pd.minion)?.burnPending;
+    if (side && before?.kind === "vampire" && (waiting || !findMinion(this.state, pd.minion))) {
       const striker = side === "acting" ? "opposing" : "acting";
       const name = cf.strikes[striker]?.name;
-      if (name) (cf.burnedByStrike ??= []).push(name);
+      if (name && waiting) waiting.strike = name;
+      else if (name) (cf.burnedByStrike ??= []).push(name);
     }
+  }
+
+  /** Has a damage total been reached? Then the minion joins the ones sent to
+   *  torpor once the damage is handled (`stakeVictims`). */
+  private overDamageWatch(
+    cf: CombatFrame,
+    w: { minion: MinionId; limit: number; taken: number },
+    by: MinionId | null,
+  ): boolean {
+    if (w.taken < w.limit) return false;
+    (cf.stakeVictims ??= []).push({ minion: w.minion, by });
+    return true;
   }
 
   private applyResolvedDamage(pd: PendingDamage): void {
@@ -16124,12 +16521,12 @@ export class VtesEngine implements EngineOps {
       // One GOING to torpor is already wounded (Minor Boon's window), and
       // so is one whose torpor waits for the combat's end (Undead
       // Persistence: "still considered wounded and can be burned as normal").
-      if (m.inTorpor || m.torporPending || m.torporDeferred) {
+      // One about to be burned (Reform Body's window) was wounded already.
+      if (m.inTorpor || m.torporPending || m.torporDeferred || m.burnPending) {
         if (m.blood >= pd.amount) {
           if (pd.amount > 0) this.emit({ type: "BloodBurned", minion: m.id, amount: pd.amount });
         } else {
-          this.burnMinion(m.id);
-          this.notifyCombatLeave(m.id, pd.source);
+          this.burnByDamage(m, pd.source);
         }
       } else {
         // The FIRST point wounds; every point after it lands on a wounded
@@ -16141,8 +16538,7 @@ export class VtesEngine implements EngineOps {
         // torpor whatever the amount (docs/auctions-design.md §5).
         const rest = Math.max(0, pd.amount - 1);
         if (rest > m.blood) {
-          this.burnMinion(m.id);
-          this.notifyCombatLeave(m.id, pd.source);
+          this.burnByDamage(m, pd.source);
           return;
         }
         if (rest > 0) this.emit({ type: "BloodBurned", minion: m.id, amount: rest });
@@ -16156,6 +16552,15 @@ export class VtesEngine implements EngineOps {
       this.emit({ type: "DamageMended", minion: m.id, amount: mendable });
     }
     if (pd.amount > mendable) this.vampireToTorpor(m.id, pd.source);
+  }
+
+  /** Aggravated damage the vampire can't pay for burns it (p. 32). If a card
+   *  may still replace that (Reform Body), the points it COULD pay for have
+   *  taken its blood first: "must burn 1 blood" for each one. */
+  private burnByDamage(m: MinionState, by: MinionId | null): void {
+    this.wouldBurn(m.id, { damage: { by } }, () => {
+      if (m.blood > 0) this.emit({ type: "BloodBurned", minion: m.id, amount: m.blood });
+    });
   }
 
   /**

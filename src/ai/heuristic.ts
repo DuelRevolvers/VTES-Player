@@ -566,6 +566,10 @@ export const DEFAULT_WEIGHTS: Weights = {
     // 0, as `damage`, which the same play carries. `scorePlay` refuses it
     // when no hand strike would land.
     aggravatedHands: 0,
+    // Priced by the opposing minion in `scorePlay`, never flat.
+    returnedDamage: 0,
+    // `scorePlay` refuses it: see there.
+    strikeAgain: 0,
     // This policy hardly uses what it sees in a rival's hand, so a look only
     // loses to the same card's other mode. docs/tzimisce-design.md §8.9
     look: -0.5,
@@ -2047,6 +2051,26 @@ export class HeuristicAgent implements Agent {
       return w.selfOustGuard;
     }
 
+    // DEALING BACK WHAT THEIR STRIKES INFLICT (Blood of Acid) is worth what
+    // those strikes do: nothing against a minion that hits for 1, which costs
+    // more than it returns. Its superior only wounds a vampire more.
+    // docs/tzimisce-design.md §8.10
+    let returned = 0;
+    if ((o.effects ?? []).some((e) => e.tag === "returnedDamage")) {
+      const { foe } = this.fight(view, me);
+      if (!foe || power(foe) < 2) return w.selfOustGuard;
+      returned = power(foe) + (o.mode === "superior" && foe.kind === "vampire" ? 0.5 : 0);
+    }
+
+    // A STRIKE TAKEN BACK (Primal Instincts superior) pays only when the hand
+    // holds a better answer to theirs, and this policy doesn't plan two plays
+    // ahead. It chose the best strike it had, so it keeps it.
+    if ((o.effects ?? []).some((e) => e.tag === "strikeAgain")) return w.selfOustGuard;
+
+    // SAVING MY OWN VAMPIRE FROM BEING BURNED (Reform Body): the window opens
+    // only for its controller, and the superior gives the same and 2 blood.
+    if (dp.window === "burning") return w.playCard + w.strikeLethal + (o.mode === "superior" ? 1 : 0);
+
     // "FORCE X VAMPIRES TO ABSTAIN" (Kindred Coercion), for X blood: one X
     // for each rival vampire that voted the way this seat doesn't want, and
     // never the last blood. The superior costs the same and can turn the
@@ -2112,7 +2136,7 @@ export class HeuristicAgent implements Agent {
     // on SPENDING pool, and a card that returns more than it takes is not
     // spending it.
     const bite = netPool > 0 ? this.poolBite(view, me) : 1;
-    let score = w.playCard + cost.pool * w.poolCost * bite - cost.blood * 0.5 + silenced;
+    let score = w.playCard + cost.pool * w.poolCost * bite - cost.blood * 0.5 + silenced + returned;
     // What the card actually does. Before this, everything a card did was
     // invisible here and only its price was not — so the policy reliably
     // preferred the cheapest card in hand, which is the opposite of how
