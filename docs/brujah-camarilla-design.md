@@ -158,15 +158,15 @@ of the source of the loss", but not for entering combat with 0 blood:
 | Cairo International Airport | C×1 | Master: unique location. Any minion you control may burn 1 blood on an uncontrolled minion in your prey's uncontrolled region as a Ⓓ action. | New target zone. |
 | Rampage | C×1 | [pot] Ⓓ Burn any location. If you control it, this is a +1 stealth action. | Burning a location is built (Arson); the stealth condition is new. |
 
-### Wave D7 — armor and weapons (3), after Bundle C wave 138 is merged
+### Wave D7 — armor and weapons (2 left of 3)
 
 | Card | Decks | Needs | Built? |
 | --- | --- | --- | --- |
 | Flak Jacket | C×1 | The bearer may prevent 1 damage each combat. | Likely: the "prevent 1 damage each combat" sentence is built. |
 | Bundi | K×2 | Melee weapon. Strike: hand strike at +1 damage, which is both a hand strike and a melee weapon strike. The bearer may prevent 1 damage from each melee weapon strike against them. | New: a strike of two kinds at once, and prevention per strike. Rulings: it "inherits all of the properties of the base hand strike", and preventing with it doesn't force the bearer to strike with it. |
-| Wooden Stake | C×1 | Melee weapon. Strike: strength damage. If it inflicts more than 1 damage on an opposing vampire in one combat, that vampire goes to torpor, the Stake moves to them, and they don't unlock as normal while they stay in torpor. | **New kernel work.** Rulings: the no-unlock effect stays if the Stake is later burned or moved, and if the vampire can't have equipment, the Stake is burned but the effect still applies [LSJ 19980831]. |
+| Wooden Stake (built, wave 138) | C×1 | Melee weapon. Strike: strength damage. If it inflicts more than 1 damage on an opposing vampire in one combat, that vampire goes to torpor, the Stake moves to them, and they don't unlock as normal while they stay in torpor. | Yes (`brujah-antitribu-design.md` §10.9). Rulings: the no-unlock effect stays if the Stake is later burned or moved, and if the vampire can't have equipment, the Stake is burned but the effect still applies [LSJ 19980831]. |
 
-### Wave D8 — strikes and the combat loop (3), after Bundle C wave 138 is merged
+### Wave D8 — strikes and the combat loop (3)
 
 | Card | Decks | Needs | Built? |
 | --- | --- | --- | --- |
@@ -786,10 +786,12 @@ receiving vampire doesn't already have that card's `exclusiveKey`.
 1. **Source:** any other minion you control, a vampire in torpor
    included.
 2. **Choosing several cards:** one option for each set.
-3. **Requirements: CHECKED.** The receiving minion must meet the card's
-   printed clan or Discipline requirement, as if it were playing the
-   card. This replaces the recommended reading in §12.4. Cathedral asks
-   the same question through the same helper, so the two can't drift.
+3. **Requirements: NOT checked** (owner, 2026-12-22, wave 138; this
+   reverses the 2026-12-18 answer). [ANK 20180719-3]: requirements are
+   for playing a card, and moving it isn't playing it. A card that names
+   its bearer is used only by that type of bearer (p. 41), which each
+   card's own clauses ask (`brujah-antitribu-design.md` §10.6). The
+   equip action, Cathedral and Rave share one helper.
 
 ### 12.6 Built (0.13.41)
 

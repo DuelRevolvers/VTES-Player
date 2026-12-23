@@ -298,7 +298,7 @@ describe("precon play-style lines", () => {
     // the pool widens this fails until the new decks are written up rather
     // than letting the panel drift behind the sets.
     const missing = supportedPrecons()
-      .filter((p) => preconStyle(p.name) === null)
+      .filter((p) => preconStyle(p.name, p.set) === null)
       .map((p) => `${p.set} / ${p.name}`);
     expect(missing).toEqual([]);
   });
@@ -309,8 +309,16 @@ describe("precon play-style lines", () => {
     // least one of the three things a Methuselah can actually do.
     const verbs = /bleed|vote|referend|combat|fight|rush|block|burn|drain|pool/i;
     for (const p of supportedPrecons()) {
-      expect(preconStyle(p.name), `${p.name} names no plan`).toMatch(verbs);
+      expect(preconStyle(p.name, p.set), `${p.name} names no plan`).toMatch(verbs);
     }
+  });
+
+  it("gives Sabbat War's Brujah antitribu its own line, not Third Edition's", () => {
+    // Same name, different plan: Sabbat War's deck holds none of the votes.
+    const line = (set: string) => preconStyle("Brujah antitribu", set);
+    expect(line("Third Edition")).toMatch(/vote/);
+    expect(line("Sabbat War")).not.toMatch(/vote/);
+    expect(line("Sabbat War")).not.toBeNull();
   });
 
   it("shares one line between a clan's full deck and its New Blood half", () => {

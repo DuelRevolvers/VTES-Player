@@ -115,14 +115,11 @@ describe("the basic equip action from another minion you control (p. 20)", () =>
     expect(v1).toEqual(["equip:V1:V2:gun"]);
   });
 
-  it("requires the receiver to meet the card's requirement (owner, §12.5)", () => {
+  it("doesn't ask the card's requirement, which is for playing it [ANK 20180719-3]", () => {
+    // Reversed by the owner, 2026-12-22 (brujah-antitribu-design.md §10.6).
     const state = game();
     must(state, "V2").clan = "Ravnos";
     attach(state, "V2", "tarot", "Shilmulo Tarot");
-    // NEGATIVE SPACE: V1 isn't Ravnos.
-    expect(equips(new VtesEngine(state, testRegistry))).toEqual([]);
-    // POSITIVE CONTROL: a Ravnos V1 may take it.
-    must(state, "V1").clan = "Ravnos";
     expect(equips(new VtesEngine(state, testRegistry))).toEqual(["equip:V1:V2:tarot"]);
   });
 
@@ -242,12 +239,10 @@ describe("Communal Haven: Cathedral — the same checks (§12.3)", () => {
     expect(gear(new VtesEngine(state, testRegistry))).toEqual([]);
   });
 
-  it("requires the receiver to meet the card's requirement", () => {
+  it("doesn't ask the card's requirement, which is for playing it [ANK 20180719-3]", () => {
     const state = cathedral();
     must(state, "V1").clan = "Ravnos";
     attach(state, "V1", "tarot", "Shilmulo Tarot");
-    expect(gear(new VtesEngine(state, testRegistry))).toEqual([]);
-    must(state, "S2").clan = "Ravnos";
     expect(gear(new VtesEngine(state, testRegistry))).toEqual([
       "ability:Communal Haven: Cathedral:ch:carrygear:tarot:S2",
     ]);

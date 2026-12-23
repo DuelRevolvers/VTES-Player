@@ -235,6 +235,27 @@ describe("Disputed Territory (100557)", () => {
     expect(seatOf(state, "Alice").permanents[0]!.owner).toBe("Bob");
   });
 
+  it("reaches a location on a minion, whose new controller chooses its bearer [RTR 19960112]", () => {
+    const state = threeSeatGame();
+    Object.assign(find(state, "V1"), { title: "prince" });
+    find(state, "M").attached.push({
+      ...location("pier", "Pier 13, Port of Baltimore", "Bob"),
+      tags: ["location", "notEquipment"],
+    });
+    seatOf(state, "Alice").hand.push({ id: "dt1", name: "Disputed Territory" });
+    const engine = new VtesEngine(state, testRegistry);
+    runTrace(engine, announceTrace("play:Disputed Territory"));
+    runTrace(engine, [["Alice", "terms:pier:Carol"], ...passTrace]);
+    const ask = engine.decision()!;
+    expect(ask.seat).toBe("Carol");
+    expect(ask.options.map((o) => o.id)).toEqual([
+      "choice:Pier 13, Port of Baltimore:pier:rehome:N",
+    ]);
+    runTrace(engine, [["Carol", ask.options[0]!.id]]);
+    expect(find(state, "N").attached.map((p) => p.card.id)).toEqual(["pier"]);
+    expect(find(state, "N").attached[0]!.controller).toBe("Carol");
+  });
+
   it("NEGATIVE SPACE: with no location in play there are no terms at all", () => {
     const state = threeSeatGame();
     Object.assign(find(state, "V1"), { title: "prince" });

@@ -466,6 +466,16 @@ export interface MinionState {
    *  consumed by the next unlock sweep. The persistent form lives on the
    *  card in play as PermanentInPlay.preventsUnlock. */
   skipNextUnlock?: boolean;
+  /** "…doesn't unlock as normal during the unlock phase as long as he or
+   *  she remains in torpor" (Wooden Stake). On the vampire, not on the
+   *  card, because it goes on if the Stake is burned or moved
+   *  [LSJ 19980831]. Cleared by `LeftTorpor`.
+   *  docs/brujah-antitribu-design.md §10.4 */
+  noUnlockWhileInTorpor?: boolean;
+  /** The Wooden Stake that sent this vampire to torpor, while they're on
+   *  their way. It moves onto them when they ARRIVE (owner, 2026-12-22),
+   *  so a trip that is stopped (`TorporPrevented`) clears it. */
+  stakedBy?: CardInstanceId;
   /** "In the resulting blood hunt referendum, this vampire gets an additional
    *  2 votes" / "…each anarch gets an additional vote" (Cloak of Blood,
    *  Stealing Years) — seeded on the DIABLERIST by the card that performed
@@ -768,6 +778,11 @@ export interface ConditionalStatic {
    *  granting master switches it off again, so it cannot be settled when
    *  the card attaches. docs/last-equipment-modifiers-design.md §2 */
   bearerDiscipline?: { discipline: string; level?: DisciplineLevel };
+  /** "This RAVNOS gets +1 bleed" (Treasured Samadji) — equipment that
+   *  names its bearer is used only by that type of bearer (p. 41), and
+   *  another clan's minion can take it once it's in play
+   *  [ANK 20180719-3]. docs/brujah-antitribu-design.md §10.6 */
+  bearerClan?: string;
   /** "…during DIRECTED actions" / "…during UNDIRECTED actions" (The
    *  Dowager, Castellan, Ariane). Narrower than `directedAtController`,
    *  which also asks *who* the action names. */
@@ -3888,6 +3903,11 @@ export interface PendingDamage {
    *  (Armor of Vitality superior). Set at the push chokepoint, beside
    *  `fromGun`, for the same reason. docs/keepers-of-tradition-design.md §1 */
   fromMeleeWeapon?: CardInstanceId;
+  /** "If MORE THAN N damage is inflicted on an opposing vampire by this
+   *  weapon in a given combat, that vampire is sent to torpor" (Wooden
+   *  Stake): the weapon and N, on the item because the weapon can have
+   *  left play by the time it lands. docs/brujah-antitribu-design.md §10.4 */
+  torporOver?: { card: CardInstanceId; damage: number };
   /** This damage came from a strike in the round's NORMAL strike
    *  sub-round, i.e. the striker's INITIAL strike, not an additional one —
    *  the question Superior Mettle asks. Set at the push chokepoint for
@@ -4621,6 +4641,14 @@ export interface CombatFrame {
    *  damage actually inflicted; the name is enough, since a weapon's
    *  strike carries its card's name. docs/weapon-riders-design.md §6 */
   burnedByStrike?: string[];
+  /** Damage each Wooden Stake has inflicted on each vampire this combat,
+   *  after prevention, keyed `<card>:<vampire>` ("more than 1 damage … by
+   *  this weapon in a given combat"). Added up at the chokepoint for
+   *  damage that lands. docs/brujah-antitribu-design.md §10.4 */
+  stakeDamage?: Record<string, number>;
+  /** Vampires a Stake is about to send to torpor, once all the damage of
+   *  this strike resolution is handled (p. 31). */
+  stakeVictims?: Array<{ card: CardInstanceId; minion: MinionId; by: MinionId | null }>;
   /** The mirror: "the opposing minion CANNOT strike: combat ends during
    *  the first round of that combat" (Hunter's Mark superior). Keyed by
    *  the side that is BARRED; a gate on options, checked beside
