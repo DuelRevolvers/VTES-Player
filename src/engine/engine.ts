@@ -114,6 +114,7 @@ import type {
   DelayedDrawCondition,
   HeldReplacement,
   ReplaceBy,
+  ReplaceExtraOwed,
   CardInstanceId,
   CardPlayFrame,
   AfterCombatRider,
@@ -159,6 +160,8 @@ import {
   TIME_UP,
   TITLE_VOTES,
   gameWinner,
+  burnedAtCombatEnd,
+  dodgesOnly,
   isHandStrike,
   isTableCommand,
   resolvePerSeat,
@@ -195,6 +198,10 @@ import {
  * docs/temporary-hand-size-design.md §4
  */
 const HAND_SIZE_DOWN = "handSizeDown";
+/** "…draw an additional card and discard down to your hand size" (Infernal
+ *  Pursuit): one discard for each additional card that arrived, answered by
+ *  the engine for the same reason. docs/brujah-camarilla-design.md §14.4 */
+const REPLACE_EXTRA_DISCARD = "replaceExtraDiscard";
 /**
  * Every event that adds a card to play, takes one out, or moves one to
  * another seat — the ways a hand size read off cards in play can change.
@@ -2197,6 +2204,12 @@ export class VtesEngine implements EngineOps {
         continue;
       }
 
+      // A replacement that brings additional cards (Infernal Pursuit) is
+      // finished before anything else goes on, but after every question
+      // already open: a store's draw, or Learjet's.
+      // docs/brujah-camarilla-design.md §14.4
+      if (top.kind !== "choice" && top.kind !== "secret" && this.settleReplaceExtra()) continue;
+
       if (top.kind === "cardPlay" && cycleQuiescent(top.cycle)) {
         this.resolveCardPlay(top);
         continue;
@@ -3961,6 +3974,20 @@ export class VtesEngine implements EngineOps {
               }
             }
           } else {
+            // The combat is complete, and nothing has followed it yet. A
+            // card in play may ask its question here (Akram: "after
+            // completing combat … begin another combat"), before every
+            // after-combat effect, because a new combat makes some of them
+            // lost [LSJ 19980109]. Asked once, with the frame still on the
+            // stack; `settle` comes back here when it's answered.
+            // docs/brujah-camarilla-design.md §14.2
+            if (!cf.endingAsked) {
+              cf.endingAsked = true;
+              for (const { entry, owner } of this.allEntries()) {
+                this.registry[entry.card.name]?.onCombatEnding?.(entry, owner, cf, this);
+              }
+              if (this.top() !== cf) return true;
+            }
             // "Burn this card at the END OF COMBAT" (Blood Brother
             // Ambush) — an ally that exists only for one fight. Before
             // the event, so the combatant list is still intact.
@@ -4619,6 +4646,12 @@ export class VtesEngine implements EngineOps {
         // A draw-up, so Learjet is asked once it is done (§7.2).
         const by = cp.heldReplacement?.by;
         if (by !== undefined) this.offerReplaceBonus(cp.seat, by);
+      }
+      // "…(including when you draw to replace THIS card)" (Infernal
+      // Pursuit): the effect is in force by now, so this draw brings its
+      // additional card. docs/brujah-camarilla-design.md §14.4
+      if (cp.heldReplacement?.kind === "resolve") {
+        this.drawToReplace(cp.seat, "replace", cp.heldReplacement.by);
       }
       // An action card's "do not replace until after this action": its
       // action exists now, so the draw waits on it. A card that announced
@@ -6792,7 +6825,7 @@ export class VtesEngine implements EngineOps {
    */
   aggravatedStrikeDamage(cf: CombatFrame, from: "acting" | "opposing"): number {
     const strike = cf.strikes[from];
-    if (!strike || strike.dodge || strike.combatEnds || strike.stealBlood > 0) return 0;
+    if (!strike || dodgesOnly(strike) || strike.combatEnds || strike.stealBlood > 0) return 0;
     if (strike.incapacitate) return 0;
     const source = findMinion(this.state, from === "acting" ? cf.acting : cf.opposing);
     const victim = findMinion(this.state, from === "acting" ? cf.opposing : cf.acting);
@@ -6894,8 +6927,9 @@ export class VtesEngine implements EngineOps {
     const inflict = (from: "acting" | "opposing", strike: Strike | null): void => {
       if (!strike) return;
       // A dodge deals no damage; a minion whose own strike is a dodge is
-      // protected from the opposing strike's effects (p. 33).
-      if (strike.dodge) return;
+      // protected from the opposing strike's effects (p. 33). One that is a
+      // hand strike too (Stutter-Step) goes on to inflict its damage.
+      if (dodgesOnly(strike)) return;
       const victimStrike = from === "acting" ? cf.strikes.opposing : cf.strikes.acting;
       const victim = from === "acting" ? cf.opposing : cf.acting;
       const source = from === "acting" ? cf.acting : cf.opposing;
@@ -7708,6 +7742,22 @@ export class VtesEngine implements EngineOps {
     if (limited) cf.usedLimitedAddl[side] = true;
   }
 
+  /** "This vampire cannot use any additional strikes this round"
+   *  (Stutter-Step superior). */
+  barOwnAdditionalStrikes(play: CardPlayFrame): void {
+    const cf = this.requireCombat();
+    this.barAdditionalStrikes(cf, this.sideOf(cf, play.minion));
+  }
+
+  /** "…cannot USE any additional strikes this round" (Target Head,
+   *  Stutter-Step superior). Not only no new ones: a strike already granted
+   *  this round is taken away too. */
+  private barAdditionalStrikes(cf: CombatFrame, side: "acting" | "opposing"): void {
+    cf.noAdditionalStrikes ??= { acting: false, opposing: false };
+    cf.noAdditionalStrikes[side] = true;
+    cf.additionalStrikes[side] = 0;
+  }
+
   /**
    * Load an ammo card into a gun for the rest of this combat
    * (docs/ammo-design.md §4).
@@ -7813,14 +7863,7 @@ export class VtesEngine implements EngineOps {
     cf.aimRiders![side] = [];
     for (const r of riders) {
       if (r.barPress) cf.restrict[victim].press = true;
-      if (r.barAdditionalStrikes) {
-        cf.noAdditionalStrikes ??= { acting: false, opposing: false };
-        cf.noAdditionalStrikes[victim] = true;
-        // A strike already granted this round is taken away too — the card
-        // says they cannot USE any additional strikes, not that they
-        // cannot be granted one.
-        cf.additionalStrikes[victim] = 0;
-      }
+      if (r.barAdditionalStrikes) this.barAdditionalStrikes(cf, victim);
       if (r.strengthPenalty) {
         cf.strengthBonus[victim] -= r.strengthPenalty;
       }
@@ -9409,6 +9452,7 @@ export class VtesEngine implements EngineOps {
     };
     switch (held.kind) {
       case "afterResolve":
+      case "resolve":
         // Drawn by `resolveCardPlay` on the resolved path only — a cancelled
         // card never reaches that line, so nothing is held anywhere.
         return true;
@@ -11279,15 +11323,9 @@ export class VtesEngine implements EngineOps {
   /** "…or if the combat is CANCELED" — the other half of Blood Brother
    *  Ambush's last sentence. docs/no-combat-design.md §3 */
   private burnOneFightAllies(cf: CombatFrame): void {
-    for (const id of [cf.acting, cf.opposing]) {
-      const m = findMinion(this.state, id);
-      if (!m) continue;
-      if (m.attached.some((p) => p.statics.burnAtCombatEnd)) this.burnMinion(m.id);
-    }
-    // A strike that burns its striker once resolved (Escaped Mental
-    // Patient): nothing saves him [LSJ 20001127-2]. Read total — he may
-    // already be gone.
-    for (const id of cf.burnAtCombatEnd ?? []) {
+    // Nothing saves a striker whose strike burns him [LSJ 20001127-2]. Read
+    // total: one burn can take the other minion with it.
+    for (const id of burnedAtCombatEnd(this.state, cf)) {
       if (findMinion(this.state, id)) this.burnMinion(id);
     }
   }
@@ -16314,6 +16352,10 @@ export class VtesEngine implements EngineOps {
     /** The card ANNOUNCES an action once it resolves (an action card), so
      *  "after this action" means an action that does not exist yet. */
     ownAction?: boolean;
+    /** The mode played replaces its card once it has resolved, because its
+     *  own effect reaches that draw (Infernal Pursuit superior).
+     *  docs/brujah-camarilla-design.md §14.4 */
+    onResolve?: boolean;
     /** The minion that played the card AS AN ACTING MINION, if one did:
      *  carried with the hold to the moment the replacement is drawn, where
      *  Learjet is asked [PIB 20110718]. docs/malkavian-design.md §7.2 */
@@ -16395,6 +16437,8 @@ export class VtesEngine implements EngineOps {
       afForDraw.drawAfter.push(seat.id);
       (afForDraw.drawAfterBy ??= []).push(...record);
       return { kind: "afterAction", actionId: afForDraw.actionId, ...tag };
+    } else if (args.onResolve) {
+      return { kind: "resolve", ...tag };
     } else {
       this.drawToReplace(seat.id, "replace", by);
     }
@@ -16418,13 +16462,114 @@ export class VtesEngine implements EngineOps {
     kind: "replace" | "extra" = "replace",
     by?: MinionId,
   ): boolean {
-    const seat = getSeat(this.state, seatId);
     // "Each time you would replace a card, instead burn 1 counter from
     // this card" (Visit from the Capuchin). This goes FIRST and keeps
     // precedence over the redirect below: a draw that does not happen
     // cannot be redirected (docs/library-search-design.md §6). Nor is it
     // a draw to replace, so Learjet is not asked.
+    //
+    // "Each time you replace a card … draw an additional card and discard"
+    // (Infernal Pursuit): the replacement joins a queue that `settle`
+    // works through, and one that arrives while another is unfinished
+    // waits its turn [ANK 20180925-1].
+    // docs/brujah-camarilla-design.md §14.4
+    const cf = kind === "replace" ? this.combatFrame() : null;
+    if (cf && (cf.replaceExtra ?? []).some((g) => g.seat === seatId)) {
+      const owed = (cf.replaceExtraOwed ??= []);
+      const busy = owed.some((r) => r.seat === seatId);
+      const mine: ReplaceExtraOwed = {
+        seat: seatId,
+        waiting: true,
+        left: 0,
+        drawn: 0,
+        ...(by !== undefined ? { by } : {}),
+      };
+      owed.push(mine);
+      return busy ? false : this.startReplaceExtra(cf, mine);
+    }
     if (kind === "replace" && this.spendCounterSink(seatId)) return false;
+    return this.drawOne(seatId, kind, by);
+  }
+
+  /** Make the replacement a queued record waits for, and count the
+   *  additional cards it brings: one for each copy in effect. A counter
+   *  sink that takes the replacement takes those with it, because no card
+   *  was replaced. docs/brujah-camarilla-design.md §14.4 */
+  private startReplaceExtra(cf: CombatFrame, r: ReplaceExtraOwed): boolean {
+    if (this.spendCounterSink(r.seat)) {
+      cf.replaceExtraOwed = (cf.replaceExtraOwed ?? []).filter((x) => x !== r);
+      return false;
+    }
+    r.waiting = false;
+    r.left = (cf.replaceExtra ?? []).filter((g) => g.seat === r.seat).length;
+    return this.drawOne(r.seat, "replace", r.by);
+  }
+
+  /**
+   * One step of the oldest replacement that Infernal Pursuit adds to: the
+   * replacement itself if it waited, then each additional card, then "X
+   * cards (where X is the number of extra cards you drew)" discarded
+   * [ANK 20180925-1]. All the additional cards come before the first
+   * discard [TOM 19950921-2]. Counting the cards that arrived, rather than
+   * comparing with the hand size, keeps a hand that is short a held
+   * replacement short. True when it did something.
+   * docs/brujah-camarilla-design.md §14.4
+   */
+  private settleReplaceExtra(): boolean {
+    const cf = this.combatFrame();
+    const r = cf?.replaceExtraOwed?.[0];
+    if (!cf || !r) return false;
+    const seat = getSeat(this.state, r.seat);
+    if (seat.ousted) {
+      cf.replaceExtraOwed!.shift();
+      return true;
+    }
+    if (r.waiting) {
+      this.startReplaceExtra(cf, r);
+      return true;
+    }
+    // The last additional card may have come from a store, through a
+    // question: whether it arrived is known only now.
+    if (r.handWas !== undefined) {
+      if (seat.hand.length > r.handWas) r.drawn += 1;
+      delete r.handWas;
+    }
+    if (r.left > 0) {
+      r.left -= 1;
+      r.handWas = seat.hand.length;
+      this.drawOne(r.seat, "extra");
+      return true;
+    }
+    const source = (cf.replaceExtra ?? []).find((g) => g.seat === r.seat);
+    if (r.drawn > 0 && source && seat.hand.length > 0) {
+      r.drawn -= 1;
+      this.raiseChoice({
+        seat: r.seat,
+        cardName: source.cardName,
+        cardId: source.cardId,
+        key: REPLACE_EXTRA_DISCARD,
+      });
+      return true;
+    }
+    cf.replaceExtraOwed!.shift();
+    return true;
+  }
+
+  /** "For the remainder of the combat, each time you replace a card, draw
+   *  an additional card and discard" (Infernal Pursuit): one more copy in
+   *  effect for the card's player. docs/brujah-camarilla-design.md §14.4 */
+  grantReplaceExtra(play: CardPlayFrame): void {
+    const cf = this.combatFrame();
+    if (!cf) return;
+    (cf.replaceExtra ??= []).push({
+      seat: play.seat,
+      cardName: play.card.name,
+      cardId: play.card.id,
+    });
+  }
+
+  /** The draw itself, once nothing has replaced or queued it. */
+  private drawOne(seatId: SeatId, kind: "replace" | "extra", by?: MinionId): boolean {
     // "If you would draw a card from your library, you can draw one of
     // those cards instead" (Black Market Cache, Shilmulo Tarot). Only
     // asked when a live store can actually supply the draw, so an empty
@@ -16779,6 +16924,7 @@ export class VtesEngine implements EngineOps {
       fromHand: store === null,
       delayedByAction,
       ownAction: asAction,
+      onResolve: handler.replacesOnResolve?.(option.mode, option.params["variant"]) ?? false,
       ...(playedActing !== undefined ? { by: playedActing } : {}),
     });
     const replaceBonusNow = this.replaceBonusHold;
@@ -17146,11 +17292,13 @@ export class VtesEngine implements EngineOps {
         },
       ];
     }
-    if (frame.key === HAND_SIZE_DOWN) {
+    if (frame.key === HAND_SIZE_DOWN || frame.key === REPLACE_EXTRA_DISCARD) {
+      const what =
+        frame.key === HAND_SIZE_DOWN ? "Discard down to hand size" : `${frame.cardName}: discard`;
       return getSeat(this.state, frame.seat).hand.map((c) => ({
-        id: `choice:${frame.cardName}:${frame.cardId}:${HAND_SIZE_DOWN}:${c.id}`,
+        id: `choice:${frame.cardName}:${frame.cardId}:${frame.key}:${c.id}`,
         kind: "answerChoice" as const,
-        label: `Discard down to hand size: ${c.name}`,
+        label: frame.key === HAND_SIZE_DOWN ? `${what}: ${c.name}` : `${what} ${c.name}`,
         params: { card: c.id },
       }));
     }
@@ -17405,6 +17553,12 @@ export class VtesEngine implements EngineOps {
       }
       if (!findMinion(this.state, af.acting)) return;
       this.startBlockCombat(af, blocker, blockerSeat);
+      return;
+    }
+    if (frame.key === REPLACE_EXTRA_DISCARD) {
+      // Not a play, so not replaced (p. 7). `settle` asks for the next one.
+      const card = option.params["card"];
+      if (card) this.discardFromHand(frame.seat, card, false);
       return;
     }
     if (frame.key === HAND_SIZE_DOWN) {

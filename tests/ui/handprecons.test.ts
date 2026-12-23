@@ -89,8 +89,11 @@ describe("the half-built legacy precons", () => {
       for (const n of whole2) names.add(n);
       expect(all.filter((p) => p.set === old && names.has(p.name))).toEqual([]);
     }
-    // Camarilla Edition's Brujah has no First Blood counterpart, so it stays.
-    expect(find("Camarilla Edition", "Brujah")).toBeDefined();
+    // Camarilla Edition's Brujah has no First Blood counterpart, so it isn't
+    // dropped as an original. Wave D8 built it whole, so it's offered as a
+    // whole precon and no longer listed here.
+    expect(whole.has("Camarilla Edition|Brujah")).toBe(true);
+    expect(find("Camarilla Edition", "Brujah")).toBeUndefined();
   });
 });
 

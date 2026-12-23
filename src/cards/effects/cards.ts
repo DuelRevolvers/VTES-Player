@@ -19361,6 +19361,52 @@ export const cardSpecs: CardSpec[] = [
     usable: [],
     modes: [{ level: "basic", discipline: null, effects: [] }],
   },
+  // --- Bundle D wave D8: strikes and the combat loop
+  //     (docs/brujah-camarilla-design.md §14) ---
+  {
+    // "[cel] Strike: dodge. [CEL] Strike: hand strike and dodge. Only usable
+    //  if both strike: hand strike and strike: dodges could be chosen
+    //  (individually). Only usable at close range. Not usable as an
+    //  additional strike, and this vampire cannot use any additional strikes
+    //  this round." "Both could be chosen" needs no term of its own: Immortal
+    // Grapple refuses a dodge, and a forced or committed strike offers no
+    // card at all.
+    krcgId: 101889,
+    name: "Stutter-Step",
+    cardType: "combat",
+    bloodCost: 0,
+    usable: [],
+    modes: [
+      { level: "basic", discipline: "cel", effects: [{ kind: "strikeDodge" }] },
+      {
+        level: "superior",
+        discipline: "cel",
+        usable: ["onlyAtCloseRange", "notAsAdditionalStrike"],
+        effects: [
+          { kind: "strikeDodge", withHandStrike: true },
+          { kind: "noAdditionalStrikesSelf" },
+        ],
+      },
+    ],
+  },
+  {
+    // "[cel] Press. [CEL] For the remainder of the combat, each time you
+    //  replace a card (including when you draw to replace this card), draw an
+    //  additional card and discard down to your hand size."
+    krcgId: 100980,
+    name: "Infernal Pursuit",
+    cardType: "combat",
+    bloodCost: 0,
+    usable: [],
+    modes: [
+      { level: "basic", discipline: "cel", effects: [{ kind: "press", continueOnly: false }] },
+      {
+        level: "superior",
+        discipline: "cel",
+        effects: [{ kind: "extraOnReplace", ownReplacement: true }],
+      },
+    ],
+  },
   // --- Bundle C wave 138: equipment and Rave
   //     (docs/brujah-antitribu-design.md §10) ---
   {
@@ -23663,6 +23709,11 @@ export const cryptSpecs: CardSpec[] = [
     statics: { bleed: 1 },
     unlockBloodToUncontrolled: { amount: 2, youngerOnly: true },
   }),
+  // Bundle D, wave D8 (docs/brujah-camarilla-design.md §14.2).
+  // "Camarilla primogen: Once each turn after completing combat, if Akram
+  //  and the opposing minion are still ready, Akram may burn 1 blood to
+  //  begin another combat with the opposing minion."
+  cryptPerm(200033, "Akram (G2)", { rematchAfterCombat: { bloodCost: 1 } }),
 ];
 
 /** A crypt card whose whole ability is unconditional statics. */

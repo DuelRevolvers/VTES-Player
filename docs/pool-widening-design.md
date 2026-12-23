@@ -1006,6 +1006,22 @@ than the 1,130 in the table above; the difference is 3 Conviction cards
 a slightly different discipline test. Re-derive it rather than trusting
 either number.
 
+### Bundle D wave D8 — strikes and the combat loop (2 library, 1 crypt), 0.13.82 (2026-12-23)
+
+`docs/brujah-camarilla-design.md` §14. The wave built Stutter-Step, Akram
+(G2), and Infernal Pursuit. Library 1,061 → 1,063, crypt 387 → 388, total
+1,448 → 1,451, supported 1,249 → 1,252, precon decks 51 → 53. Camarilla
+Edition's Brujah and Keepers of Tradition's Brujah are complete, which
+finishes Bundle D.
+
+- **New:** a strike that is a hand strike and a dodge (`withHandStrike`);
+  `notAsAdditionalStrike` and `noAdditionalStrikesSelf`;
+  `permanent.rematchAfterCombat` on the hook `onCombatEnding`; and
+  `extraOnReplace`, a queue of replacements that each bring additional cards.
+- **Engine defect found and fixed** (§13.8, row 11): Undead Strength, Brute
+  Force, and Projectile let a minion strike with a weapon while it couldn't
+  use equipment.
+
 ### Bundle D wave D7 — equipment that prevents (2 library), 2026-12-23, 0.13.81
 
 `docs/brujah-camarilla-design.md` §13. The wave built Flak Jacket and

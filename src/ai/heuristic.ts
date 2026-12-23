@@ -545,6 +545,8 @@ export const DEFAULT_WEIGHTS: Weights = {
     // 0, as `combat`, which it was split from. `scorePlay` refuses it when
     // it would undo this seat's own combat end.
     restartCombat: 0,
+    // Priced by the fight at hand in `scorePlay`, never flat.
+    strikeAndDodge: 0,
   },
   selfOustGuard: -1000,
   strikeLethal: 12,
@@ -1006,6 +1008,19 @@ export class HeuristicAgent implements Agent {
       const ranges = (o.params["rivalRanges"] ?? "").split(",").filter(Boolean).map(Number);
       const value = secretNumberValue(n, ranges, seatOf(view, me)?.pool ?? 0);
       return value === null ? w.selfOustGuard : base + value;
+    }
+
+    // ANOTHER COMBAT WITH THE SAME MINION (Akram), for that much blood. A
+    // press by another name, so it's priced as one. Never after this seat's
+    // own strike ended the combat, for `scorePlay`'s reason, and never with
+    // the last blood: a vampire on 0 must hunt (p. 21).
+    // docs/brujah-camarilla-design.md §14.2
+    const rematch = o.params["rematch"];
+    if (rematch !== undefined) {
+      const spend = Number(rematch);
+      const { mine } = this.fight(view, me);
+      if (view.combat?.endedByMyStrike || (mine && mine.blood <= spend)) return w.selfOustGuard;
+      return this.moreCombat(view, me, spend);
     }
 
     // A COST, with a choice of currency. Pool is life (p. 4); blood is
@@ -1636,25 +1651,45 @@ export class HeuristicAgent implements Agent {
     return score;
   }
 
+  /**
+   * How this seat's fight stands: would its hand strike end it, and would
+   * theirs?
+   *
+   * WHO WE ARE FIGHTING, which the view now says. The policy used to
+   * score strikes on kind alone and approximate "are we losing" from our
+   * own weakest ready minion — a guess about the wrong minion, since the
+   * one in the fight may be neither the weakest nor even in danger.
+   *
+   * `spend` is blood this minion would burn first.
+   */
+  private fight(
+    view: PlayerView,
+    me: SeatId,
+    spend = 0,
+  ): { mine: MinionState | null; foe: MinionState | null; lethal: boolean; losing: boolean } {
+    const c = view.combat;
+    const mine =
+      (c?.side ? findMinion(view, c.side === "acting" ? c.acting : c.opposing)?.m : null) ?? null;
+    const foe = (c?.opponent ? findMinion(view, c.opponent)?.m : null) ?? null;
+    return {
+      mine,
+      foe,
+      // "A vampire with no blood left to mend goes to torpor" (p. 31), so a
+      // strike that meets their remaining blood is the one that ends it.
+      lethal: foe !== null && power(mine ?? foe) >= foe.blood,
+      // Losing is about THIS combat: their strength against our blood.
+      losing: mine && foe ? power(foe) >= mine.blood - spend : this.fragile(view, me),
+    };
+  }
+
   private scoreStrike(
     o: Extract<LegalOption, { kind: "chooseStrike" }>,
     view: PlayerView,
     me: SeatId,
   ): number {
     const w = this.w;
-    // WHO WE ARE FIGHTING, which the view now says. The policy used to
-    // score strikes on kind alone and approximate "are we losing" from our
-    // own weakest ready minion — a guess about the wrong minion, since the
-    // one in the fight may be neither the weakest nor even in danger.
     const c = view.combat;
-    const mine = c?.side ? findMinion(view, c.side === "acting" ? c.acting : c.opposing)?.m : null;
-    const foe = c?.opponent ? findMinion(view, c.opponent)?.m : null;
-    // "A vampire with no blood left to mend goes to torpor" (p. 31), so a
-    // strike that meets their remaining blood is the one that ends it.
-    const lethal = foe !== null && foe !== undefined && power(mine ?? foe) >= foe.blood;
-    // Losing is about THIS combat: their strength against our blood.
-    const losing =
-      mine && foe ? power(foe) >= mine.blood : this.fragile(view, me);
+    const { lethal, losing } = this.fight(view, me);
 
     // "A hand strike does not reach at long range" (p. 29) — the engine
     // resolves it to nothing. Only the BARE hand strike is affected: a
@@ -1695,18 +1730,20 @@ export class HeuristicAgent implements Agent {
     view: PlayerView,
     me: SeatId,
   ): number {
+    return o.toContinue ? this.moreCombat(view, me) : 0;
+  }
+
+  /** What another round, or another combat, with the same minion is worth.
+   *  `spend` is the blood it costs first. */
+  private moreCombat(view: PlayerView, me: SeatId, spend = 0): number {
     const w = this.w;
-    if (!o.toContinue) return 0;
     // Pressing keeps a combat going, so it is worth it exactly when we
     // are winning THIS one — measured against the minion we are actually
     // fighting rather than against our own weakest vampire elsewhere.
-    const c = view.combat;
-    const mine = c?.side ? findMinion(view, c.side === "acting" ? c.acting : c.opposing)?.m : null;
-    const foe = c?.opponent ? findMinion(view, c.opponent)?.m : null;
-    if (!mine || !foe) return this.fragile(view, me) ? w.pressWhenLosing : w.pressToFinish;
-    // Close to finishing them, and not close to being finished.
-    if (foe.blood <= power(mine)) return w.pressToFinish + 3;
-    return power(foe) >= mine.blood ? w.pressWhenLosing : w.pressToFinish;
+    // Close to finishing them, and not close to being finished, comes first.
+    const { mine, foe, lethal, losing } = this.fight(view, me, spend);
+    if (mine && foe && lethal) return w.pressToFinish + 3;
+    return losing ? w.pressWhenLosing : w.pressToFinish;
   }
 
   /**
@@ -1911,6 +1948,15 @@ export class HeuristicAgent implements Agent {
     // preferred the cheapest card in hand, which is the opposite of how
     // the game is played.
     score += this.effectValue(o.effects);
+    // A STRIKE THAT IS ALSO A DODGE (Stutter-Step superior) is worth what
+    // its hand strike is, and the dodge on top when this minion is losing.
+    // Unlike a plain dodge, that holds when the strike is lethal too:
+    // strikes resolve together, so the one that ends them doesn't stop
+    // theirs. docs/brujah-camarilla-design.md §14.3
+    if ((o.effects ?? []).some((e) => e.tag === "strikeAndDodge")) {
+      const { lethal, losing } = this.fight(view, me);
+      score += w.strikeDamage + (lethal ? w.strikeLethal : 0) + (losing ? w.dodgeWhenLosing : 0);
+    }
     // Prefer using cards during our own actions over speculative ones.
     if (windowIsOurAction(dp.window)) score += 1;
     return score;

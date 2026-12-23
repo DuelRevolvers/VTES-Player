@@ -989,8 +989,23 @@ export type EffectPrimitive =
    *  (Backflip): a rider ON the strike, not a second effect in the mode,
    *  because the mode resolves in ONE window and a standalone `press`
    *  belongs to the press step. The shape `strikeDamage` already uses.
-   *  docs/strike-sources-design.md §3 */
-  | { kind: "strikeDodge"; riders?: { press?: number; maneuver?: number } }
+   *  docs/strike-sources-design.md §3
+   *
+   *  `withHandStrike` is "Strike: HAND STRIKE AND DODGE" (Stutter-Step
+   *  superior): one strike that is both, so it dodges and also inflicts
+   *  strength damage. Not a hand strike for `makesHandStrike`, because "it
+   *  cannot be used if only hand strikes … are allowed" [LSJ 20010919].
+   *  docs/brujah-camarilla-design.md §14.3 */
+  | {
+      kind: "strikeDodge";
+      withHandStrike?: true;
+      riders?: { press?: number; maneuver?: number };
+    }
+  /** "…and this vampire cannot use any additional strikes this round"
+   *  (Stutter-Step superior): the player's own side of Target Head's bar,
+   *  strikes already granted this round included.
+   *  docs/brujah-camarilla-design.md §14.3 */
+  | { kind: "noAdditionalStrikesSelf" }
   /** "Strike: N (R) (aggravated) damage" — a card weapon-like strike
    *  (Body Flare); optional maneuver/press riders (Aid from Bats). */
   | {
@@ -1671,6 +1686,13 @@ export type EffectPrimitive =
    *  is already a combat queued.)" (Psyche! superior). The same End of
    *  Round window as `startNewRound`. docs/keepers-of-tradition-design.md §1 */
   | { kind: "queueRematch" }
+  /** "For the remainder of the combat, each time you replace a card …,
+   *  draw an additional card and discard down to your hand size" (Infernal
+   *  Pursuit superior). Playable in the determine range, before strikes,
+   *  and press steps. `ownReplacement`: "(including when you draw to
+   *  replace this card)", so this mode's own replacement is drawn once the
+   *  card has resolved. docs/brujah-camarilla-design.md §14.4 */
+  | { kind: "extraOnReplace"; ownReplacement?: true }
   /** "Lock this vampire. This vampire enters combat with the acting minion.
    *  The first round of this new combat, the acting minion cannot strike"
    *  (Fast Reaction); `press` optional presses at superior. Played in the
@@ -2777,6 +2799,10 @@ export type UsabilityRule =
    *  of the above. Worth stating even on a hand-strike card: such a card
    *  usually carries riders that would otherwise apply at long range. */
   | "onlyAtCloseRange"
+  /** "Not usable as an additional strike" (Stutter-Step superior): only as
+   *  the initial strike of the round, `CombatFrame.strikeRound`.
+   *  docs/brujah-camarilla-design.md §14.3 */
+  | "notAsAdditionalStrike"
   /** "Only usable if combat would end" — read at `combat.endOfRound`,
    *  where `willContinue` is already a finished fact. A combat that an
    *  effect ended early counts: "can be played if the round ends
@@ -4088,6 +4114,11 @@ export interface CardSpec {
      *  whatever the bearer strikes with [LSJ 19971215].
      *  docs/brujah-camarilla-design.md §13.4 */
     preventEachMeleeStrike?: number;
+    /** "Once each turn after completing combat, if Akram and the opposing
+     *  minion are still ready, Akram may burn N blood to begin another
+     *  combat with the opposing minion." Psyche! superior's queued combat,
+     *  asked by `onCombatEnding`. docs/brujah-camarilla-design.md §14.2 */
+    rematchAfterCombat?: { bloodCost: number };
     /** "Once each combat, this Ravnos can strike: dodge" (Treasured
      *  Samadji) — equipment that grants a SPECIFIED strike without being
      *  a weapon. docs/weapon-riders-design.md §1, §7 */

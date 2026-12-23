@@ -245,6 +245,10 @@ function fourSeatGame(seed: number): GameState {
     // melee weapon strike.
     "Flak Jacket",
     "Bundi",
+    // Bundle D, wave D8 (docs/brujah-camarilla-design.md §14): a hand strike
+    // that dodges as well, and an additional card for each replacement.
+    "Stutter-Step",
+    "Infernal Pursuit",
     // Wave D3 (docs/data-cards-plan.md §7.2): the union-filter master and
     // the chosen-Discipline trifle.
     "Abombwe",
@@ -1962,6 +1966,8 @@ function fourSeatGame(seed: number): GameState {
             ["w61", "Herbert Westin (G4)", { pot: "basic" as const, obf: "superior" as const, pre: "superior" as const }],
             // Bundle D, wave D6: 2 blood to a younger uncontrolled vampire.
             ["w62", "Menele (G3)", { aus: "basic" as const, dom: "basic" as const, cel: "superior" as const, pot: "superior" as const, pre: "superior" as const, tha: "superior" as const }],
+            // Bundle D, wave D8: another combat with the same minion.
+            ["w63", "Akram (G2)", { pot: "basic" as const, pre: "basic" as const, cel: "superior" as const, qui: "superior" as const }],
           ] as const
         ).map(([suffix, crypt, disciplines]) => {
           const brujahAntitribu = WAVE_134_CRYPT.has(crypt);
@@ -2037,6 +2043,9 @@ function fourSeatGame(seed: number): GameState {
             ...(crypt === "Theo Bell (G2)" ? { clan: "Brujah" as const, sect: "camarilla" as const } : {}),
             ...(crypt === "Herbert Westin (G4)" ? { clan: "Brujah" as const, sect: "camarilla" as const } : {}),
             ...(crypt === "Menele (G3)" ? { clan: "Brujah" as const, sect: "camarilla" as const, capacity: 10 } : {}),
+            ...(crypt === "Akram (G2)"
+              ? { clan: "Brujah" as const, sect: "camarilla" as const, title: "primogen" as const, capacity: 8 }
+              : {}),
             ...(crypt === "Tryphosa (G4)"
               ? { clan: "Malkavian" as const, sect: "camarilla" as const, title: "prince" as const, titleCity: "Rome" }
               : {}),

@@ -3,7 +3,8 @@
 Status: **APPROVED** (owner, 2026-12-18; §5.1). D1 is built (0.13.33,
 §6), D2 (0.13.34, §7), D3 (0.13.35, §8), D4 (0.13.36, §9) and D5
 (0.13.37, §10) and D6 (0.13.38, §11). D7 is built (0.13.81,
-§13). D8 is designed but not built (§14).
+§13). D8 is built (0.13.82, §14), which finishes the bundle: both decks
+are at 100%.
 
 ## 0. The decks and what is left
 
@@ -166,13 +167,13 @@ of the source of the loss", but not for entering combat with 0 blood:
 | Bundi | K×2 | Melee weapon. Strike: hand strike at +1 damage, which is both a hand strike and a melee weapon strike. The bearer may prevent 1 damage from each melee weapon strike against them. | Built in 0.13.81 (§13.4). |
 | Wooden Stake (built, wave 138) | C×1 | Melee weapon. Strike: strength damage. If it inflicts more than 1 damage on an opposing vampire in one combat, that vampire goes to torpor, the Stake moves to them, and they don't unlock as normal while they stay in torpor. | Yes (`brujah-antitribu-design.md` §10.9). Rulings: the no-unlock effect stays if the Stake is later burned or moved, and if the vampire can't have equipment, the Stake is burned but the effect still applies [LSJ 19980831]. |
 
-### Wave D8 — strikes and the combat loop (3)
+### Wave D8 — strikes and the combat loop (built, §14)
 
 | Card | Decks | Needs | Built? |
 | --- | --- | --- | --- |
-| Akram (G2), primogen | C×1 | Once each turn, after combat, if he and the opposing minion are both still ready, he may burn 1 blood to begin another combat with that minion. | New. Ruling: a new combat drops any "after combat" effects except unlocks [LSJ 19980109] [RTR 20020501]. |
-| Stutter-Step | C×1 K×4 | [cel] Strike: dodge. [CEL] Strike: hand strike and dodge, at close range only; not as an additional strike, and no additional strikes this round. | Dodge is built; a strike of two kinds is new (shared with Bundi). Ruling: it can't be used if only hand strikes or only dodges are allowed [LSJ 20010919]. |
-| Infernal Pursuit | C×1 | [cel] Press. [CEL] For the rest of combat, each time you replace a card (this one included), draw 1 more and discard down to hand size. | Press is built; the draw rider is new. Rulings: the discard need not be a card just drawn [TOM 19950924]; if cancelled as played, only one card is drawn [LSJ 20021022]. |
+| Akram (G2), primogen | C×1 | Once each turn, after combat, if he and the opposing minion are both still ready, he may burn 1 blood to begin another combat with that minion. | Built (§14.2). Ruling: a new combat drops any "after combat" effects except unlocks [LSJ 19980109] [RTR 20020501]. |
+| Stutter-Step | C×1 K×4 | [cel] Strike: dodge. [CEL] Strike: hand strike and dodge, at close range only; not as an additional strike, and no additional strikes this round. | Built (§14.3). Ruling: it can't be used if only hand strikes or only dodges are allowed [LSJ 20010919]. |
+| Infernal Pursuit | C×1 | [cel] Press. [CEL] For the rest of combat, each time you replace a card (this one included), draw 1 more and discard down to hand size. | Built (§14.4). Rulings: the discard need not be a card just drawn [TOM 19950924]; if cancelled as played, only one card is drawn [LSJ 20021022]. |
 
 ## 2. Order
 
@@ -935,7 +936,7 @@ Both cards are in the fuzz library.
 
 ### 13.8 Engine defects found
 
-All but the last two rows are fixed:
+All but row 9 are fixed:
 
 | # | Defect | Fix |
 | --- | --- | --- |
@@ -949,11 +950,13 @@ All but the last two rows are fixed:
 | 8 | The game stopped. A minion committed to a gun by its maneuver had no options after Immortal Grapple | The minion gets no strike [TOM 19951217]. The commitment ends there, so an additional strike is free |
 | 9 | The engine draws a replacement before the as-played period (page 7 puts it after), and `handSizeOf` ignores held replacements | Not fixed. D8 handles it for Infernal Pursuit only (§14.4) |
 | 10 | After Haymaker fixed a hand strike, or Wind Dance fixed a dodge, weapons and granted strikes were still offered | `strikeForced` in `state.ts`, asked by each strike source in play |
-| 11 | A card's "use a weapon strike" (Undead Strength, Brute Force) doesn't ask whether the minion can use equipment | Not fixed. It was found by reading the code |
+| 11 | A card's "use a weapon strike" (Undead Strength, Brute Force) doesn't ask whether the minion can use equipment | Fixed in wave D8, for every card that strikes with a weapon in play: `orMeleeWeapon` (Undead Strength, Brute Force) and `orRangedWeapon` (Projectile) both ask `equipmentBarred` |
 
-## 14. Wave D8: designed, not built
+## 14. Wave D8: built (0.13.82)
 
-The wave is Akram (G2), Stutter-Step, and Infernal Pursuit.
+The wave is Akram (G2), Stutter-Step, and Infernal Pursuit. §14.1 to §14.7
+are the design as it was approved, and §14.8 says what was built and where
+it differs.
 
 ### 14.1 The cards' text and rulings
 
@@ -1272,3 +1275,63 @@ Infernal Pursuit. The AI needs a score for Akram's question, Stutter-Step
 `[CEL]`, and Infernal Pursuit's discard. After the wave, confirm both decks
 in `docs/card-status-by-set.md`, and propose a playstyle (§5.1, answer 8).
 `"bruiser"` is the starting suggestion.
+
+### 14.8 What was built
+
+The readings in §14.6 are built as written, reading 3 included.
+
+**Where it is**
+
+- **Stutter-Step:** `strikeDodge` with `withHandStrike`, the usable rule
+  `notAsAdditionalStrike`, and the effect `noAdditionalStrikesSelf`.
+  `dodgesOnly` in `state.ts` is the question `inflict` and
+  `aggravatedStrikeDamage` now ask.
+- **Akram:** `permanent.rematchAfterCombat`. `combatQueued` and
+  `burnedAtCombatEnd` in `state.ts` are shared with Psyche! and
+  `burnOneFightAllies`.
+- **Infernal Pursuit:** the effect `extraOnReplace`. `drawToReplace` queues
+  the replacement on `cf.replaceExtraOwed`, and `settleReplaceExtra` works
+  through the queue one step at a time.
+
+**What differs from the design**
+
+1. **Akram is asked through a handler hook, `onCombatEnding`,** and the
+   latch is `cf.endingAsked`, not `cf.rematchAsked`. The engine asks every
+   card in play once, so the loop doesn't know about his clause.
+2. **`cf.replaceExtra` holds the card's name and id as well as the seat,** so
+   that the discard question can name the card that asks it.
+3. **The flag for a late replacement is on the effect** (`ownReplacement`),
+   not on the mode. The handler answers `replacesOnResolve` per mode.
+4. **An action's own hold comes first.** Under Consign to Oblivion, Infernal
+   Pursuit's replacement waits for the end of the action like the others.
+5. **Each additional card is counted by watching the hand grow,** because a
+   store's question means the draw isn't finished when it's asked for.
+6. **Defect 11 was real, and wider than reported.** Projectile had it too
+   (§13.8).
+
+**The AI**
+
+- Akram's question is scored as a press, after the blood it costs. The AI
+  declines if its own strike ended the combat, or if he'd have no blood left.
+- Stutter-Step `[CEL]` carries the tag `strikeAndDodge`. It's worth the hand
+  strike, plus the dodge when the minion is losing.
+- Infernal Pursuit's discard uses the score that every forced discard has:
+  lose the card there are most of.
+
+**The decks.** Both are complete, and both play `"bruiser"`. Each has a style
+line of its own, because "Brujah" alone names the Anarch deck.
+
+**Tests.** `stutter-step.test.ts` (with defect 11), `akram.test.ts`, and
+`infernal-pursuit.test.ts` in `tests/cards/`, on the fixture
+`block-combat.ts`, and `tests/ai/brujah-camarilla-scoring.test.ts`. The
+three cards are in the fuzz game. The test for two replacements at once calls
+the engine's discard twice, rather than playing a card that does it.
+
+**Existing tests changed.** No rule expectation changed. Two tests list what
+the pool holds:
+
+- `brujah-data-wave.test.ts` lists the legacy Brujah that each wave built.
+  Akram joins the list.
+- `handprecons.test.ts` expected Camarilla Edition's Brujah among the
+  half-built decks. It's whole now, so the test expects it among the whole
+  ones.

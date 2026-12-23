@@ -707,6 +707,18 @@ const PRECON_STYLE: Record<string, string> = {
   // same name does, so it has a line of its own.
   "Sabbat War|Brujah antitribu":
     "Sabbat ambushers — Ambush and Bum's Rush pick the fights, Undead Strength and a rack of weapons win them, and Legal Manipulations bleeds.",
+  // --- Camarilla Edition (legacy, whole since Bundle D wave D8) --- Read
+  // off the deck: Bum's Rush ×7 and Haven Uncovered ×2 start fights that
+  // Flash ×6, Thrown Sewer Lid ×5, Thrown Gate ×4, and Blur ×4 finish;
+  // Enchant Kindred ×5 and Legal Manipulations bleed. The name alone is the
+  // Anarch deck's line.
+  "Camarilla Edition|Brujah":
+    "Camarilla brawlers at range — Bum's Rush picks the fights, Flash and thrown gates win them, and Enchant Kindred bleeds.",
+  // --- Keepers of Tradition (legacy, whole since Bundle D wave D8) ---
+  // Read off the deck: Harass ×5 and Enrage ×4 start fights that Brute
+  // Force ×6, Slam ×4, and four Bang Nakhs finish; Public Trust ×3 bleeds.
+  "Keepers of Tradition|Brujah":
+    "Camarilla bruisers up close — Harass and Enrage start fights, Brute Force and Bang Nakhs win them, and Public Trust bleeds.",
   // Read off the deck: 10 allies (8 Nephandus), 18 combat cards, and 6
   // Computer Hacking bleeds with 6 Mirror Walk for stealth.
   "Pact with Nephandi":
