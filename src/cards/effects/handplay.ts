@@ -1549,7 +1549,13 @@ function submitStrike(frame: ChoiceFrame, ops: EngineOps): void {
   const first = s.first ? { firstStrike: true } : {};
   const params: CardStrikeParams =
     s.kind === "hand"
-      ? { handBonus: s.n, ...(s.agg ? { aggravated: true } : {}), ...first }
+      ? {
+          handBonus: s.n,
+          // A weapon played by hand strikes for strength, but not by hand.
+          ...(frame.params["weapon"] === undefined ? { handStrike: true } : {}),
+          ...(s.agg ? { aggravated: true } : {}),
+          ...first,
+        }
       : s.kind === "damage"
         ? { damage: s.n, ...(s.ranged ? { ranged: true } : {}), ...(s.agg ? { aggravated: true } : {}), ...first }
         : s.kind === "dodge"

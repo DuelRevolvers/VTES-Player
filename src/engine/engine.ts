@@ -159,6 +159,7 @@ import {
   TIME_UP,
   TITLE_VOTES,
   gameWinner,
+  isHandStrike,
   isTableCommand,
   resolvePerSeat,
   secretSeat,
@@ -179,6 +180,7 @@ import {
   nextStriker,
   pressBarred,
   rangeAlreadySet,
+  strikeForced,
   mustHunt,
   newCycle,
   standingSeats,
@@ -3700,6 +3702,21 @@ export class VtesEngine implements EngineOps {
             const side = cf.acting === sb.minion ? "acting" : cf.opposing === sb.minion ? "opposing" : null;
             if (side) cf.strikes[side] = { ...HAND_STRIKE, damage: 0 };
           }
+          // "If a minion is committed to a strike other than a hand strike
+          // (e.g. used a maneuver from a gun), then he gets no strike"
+          // [TOM 19951217], under Immortal Grapple: the same no-op. The
+          // commitment is for this strike only (p. 30), so it's spent here
+          // and an additional strike is chosen freely. A forced hand strike
+          // (Haymaker) is one the minion can make.
+          // docs/brujah-camarilla-design.md §13.8
+          for (const side of ["acting", "opposing"] as const) {
+            const weapon = cf.committedStrike[side];
+            if (!cf.handStrikesOnly || weapon === null || strikeForced(cf, side)) continue;
+            const entry = this.findEntry(weapon);
+            if (!entry || this.registry[entry.card.name]?.weaponStrike?.handStrike) continue;
+            cf.strikes[side] = { ...HAND_STRIKE, damage: 0 };
+            cf.committedStrike[side] = null;
+          }
           cf.step = "chooseStrike";
           return true;
         }
@@ -6692,25 +6709,25 @@ export class VtesEngine implements EngineOps {
       amount = this.combatStrength(cf, from) + strike.handBonus;
       // "…will be strike: HAND STRIKE AT +N DAMAGE" (Haymaker) — the
       // bonus rides the round, not the Strike, because the card forces
-      // the strike rather than declaring one.
-      if (strike.source === "hand") amount += cf.forcedHandStrike?.[from] ?? 0;
-      // "This vampire's HAND damage is aggravated" — the round-scoped flag
-      // (Claws of the Dead) or the combat-long one (Bone Spur superior).
-      // `!strike.ranged` because a RANGED strength strike (Earthshock) is
-      // not a hand strike, and this branch is now reached by both. Every
-      // card that existed before wave 76 is close-range here, so the
-      // narrowing changes nothing for them.
-      // docs/aggravated-damage-design.md §2, undodgeable-strikes §2
-      if (!strike.ranged) {
-        if (cf.handStrikesAggravated[from]) aggravated = true;
-        if (cf.handStrikesAggravatedCombat?.[from]) aggravated = true;
-        // "Damage from Succubus's HAND strikes is aggravated" — standing,
-        // on the minion. A melee weapon's strength strike is a WEAPON
-        // strike, so `source` decides, not the branch.
-        if (strike.source === "hand") {
-          const striker = findMinion(this.state, from === "acting" ? cf.acting : cf.opposing);
-          if (striker?.attached.some((p) => p.statics.aggravatedHandStrikes)) aggravated = true;
-        }
+      // the strike rather than declaring one. The INITIAL strike only: an
+      // additional hand strike this round is an ordinary one.
+      if (strike.source === "hand" && cf.strikeRound === "normal") {
+        amount += cf.forcedHandStrike?.[from] ?? 0;
+      }
+    }
+    // "This vampire's HAND damage is aggravated" — the round-scoped flag
+    // (Claws of the Dead), the combat-long one (Bone Spur superior), or the
+    // standing one on the minion (Succubus, Hektor). A melee weapon's or
+    // Earthshock's strength strike is not a hand strike; Bundi's is.
+    // docs/aggravated-damage-design.md §2, brujah-camarilla-design.md §13.3
+    if (isHandStrike(strike)) {
+      const striker = findMinion(this.state, from === "acting" ? cf.acting : cf.opposing);
+      if (
+        cf.handStrikesAggravated[from] ||
+        cf.handStrikesAggravatedCombat?.[from] ||
+        striker?.attached.some((p) => p.statics.aggravatedHandStrikes)
+      ) {
+        aggravated = true;
       }
     }
     // "For the remainder of combat, all damaging strikes that require
@@ -7046,7 +7063,7 @@ export class VtesEngine implements EngineOps {
           ...(strike.noPreventBy?.length ? { noPreventBy: strike.noPreventBy } : {}),
           ...(fromWeapon ? { fromWeapon } : {}),
           ...(fromGun ? { fromGun } : {}),
-          ...(strike.source === "hand" ? { fromHandStrike: true } : {}),
+          ...(isHandStrike(strike) ? { fromHandStrike: true } : {}),
           ...(fromMeleeWeapon ? { fromMeleeWeapon } : {}),
           ...(torporOver ? { torporOver } : {}),
           ...(cf.strikeRound === "normal" ? { fromInitialStrike: true } : {}),
@@ -7356,6 +7373,8 @@ export class VtesEngine implements EngineOps {
           // Vitality, the Wooden Stake and Hexaped all ask which weapon.
           weaponCard: strike.useWeapon,
           name: entry.card.name,
+          // Bundi's is still a hand strike here [LSJ 20090114].
+          ...(ws?.handStrike ? { handStrike: true } : {}),
           handBonus: fixed === null ? (ws?.handBonus ?? 0) + cardBonus : 0,
           ...disciplines,
           damage: fixed === null ? null : fixed + cardBonus,
@@ -7382,6 +7401,7 @@ export class VtesEngine implements EngineOps {
       source: strike.weaponCard ? "weapon" : "card",
       ...(strike.weaponCard ? { weaponCard: strike.weaponCard } : {}),
       name: play.card.name,
+      ...(strike.handStrike ? { handStrike: true } : {}),
       handBonus: strike.handBonus ?? 0,
       ...disciplines,
       damage: strike.damage ?? null,
@@ -8250,7 +8270,7 @@ export class VtesEngine implements EngineOps {
     minionId: MinionId,
     cardId: string,
     amount: number,
-    scope: "round" | "combat" = "round",
+    scope: "round" | "combat" | "strike" = "round",
   ): void {
     const cf = this.requireCombat();
     const pd = cf.pendingDamage[0];
@@ -8258,7 +8278,8 @@ export class VtesEngine implements EngineOps {
     if (pd.minion !== minionId) {
       throw new Error("only the minion taking damage may prevent it");
     }
-    if (scope === "combat") cf.usedThisCombat.push(cardId);
+    if (scope === "strike") pd.preventedBy = [...(pd.preventedBy ?? []), cardId];
+    else if (scope === "combat") cf.usedThisCombat.push(cardId);
     else cf.usedThisRound.push(cardId);
     this.emit({ type: "DamagePrevented", minion: pd.minion, amount });
     pd.amount -= amount;
@@ -9029,6 +9050,8 @@ export class VtesEngine implements EngineOps {
       pressOnCloseStrike?: boolean;
       /** A hand strike printed on an ally (Escaped Mental Patient). */
       hand?: boolean;
+      /** A weapon strike that is a hand strike too (Bundi). */
+      handStrike?: boolean;
       /** "…burn him at the end of combat if this strike has resolved". */
       burnSelfIfResolved?: boolean;
       /** The Disciplines the strike requires (Heroic Might's 2R). */
@@ -9046,6 +9069,7 @@ export class VtesEngine implements EngineOps {
       cf.strikes[side] = {
         source: "hand",
         name: strike.name,
+        handStrike: true,
         handBonus: strike.handBonus ?? 0,
         damage: strike.damage,
         ranged: false,
@@ -9062,6 +9086,7 @@ export class VtesEngine implements EngineOps {
     cf.strikes[side] = {
       source: "weapon",
       name: strike.name,
+      ...(strike.handStrike ? { handStrike: true } : {}),
       handBonus: strike.handBonus ?? 0,
       damage: strike.damage,
       ranged: strike.ranged,

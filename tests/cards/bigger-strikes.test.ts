@@ -210,19 +210,18 @@ describe("Cauldron of Blood (100309) — the hand-only control", () => {
   });
 });
 
-describe("Immortal Grapple does not take the melee option away", () => {
-  it("offers both variants while only hand strikes are allowed", () => {
-    // "The 'make a melee strike' option can be used with Bundi while Immortal
-    // Grapple is in effect" [LSJ 20090114]. The engine's gate is per MODE — a
-    // mode that sets a hand strike survives — so the weapon variant of that
-    // same mode survives with it. Asserted because the ruling is the only
-    // thing that says so, and the gate reads as if it would forbid it.
+describe("Immortal Grapple takes the melee option away", () => {
+  it("leaves only the hand variant while only hand strikes are allowed", () => {
+    // "Strikes that are not hand strikes cannot be used this round", and a
+    // Meat Cleaver's isn't one. [LSJ 20090114] lets the melee option through
+    // for Bundi alone, whose strike is a hand strike too
+    // (tests/cards/brujah-camarilla-d7.test.ts).
     const a = inCombat("Undead Strength", { pot: "superior" });
     const cf = a.state.frames.find((f) => f.kind === "combat");
     if (cf?.kind !== "combat") throw new Error("no combat frame");
     cf.handStrikesOnly = true;
     const ids = atStrike(a.engine).filter((x) => x.startsWith("play:Undead Strength:basic"));
-    expect(ids.length).toBe(2);
-    expect(ids.some((x) => x.includes("club1"))).toBe(true);
+    expect(ids.length).toBe(1);
+    expect(ids[0]).not.toContain("club1");
   });
 });

@@ -198,7 +198,9 @@ export interface EngineOps {
     minion: MinionId,
     cardId: CardInstanceId,
     amount: number,
-    scope?: "round" | "combat",
+    /** How often: once each round (the default), each combat, or, for
+     *  Bundi's "1 damage from each melee weapon strike", each strike. */
+    scope?: "round" | "combat" | "strike",
   ): void;
   /** "Gets a strength of N this combat" (frame-scoped). */
   setCombatStrength(play: CardPlayFrame, value: number): void;
@@ -1161,6 +1163,8 @@ export interface EngineOps {
       /** A strike printed on an ally's BODY that is a hand strike
        *  (Escaped Mental Patient): `source: "hand"`, no weapon card. */
       hand?: boolean;
+      /** A weapon strike that is a hand strike too (Bundi). */
+      handStrike?: boolean;
       /** "…burn him at the end of combat if this strike has resolved". */
       burnSelfIfResolved?: boolean;
       /** The Disciplines the strike requires, for "strikes that require
@@ -1172,6 +1176,9 @@ export interface EngineOps {
 
 export interface CardStrikeParams {
   handBonus?: number;
+  /** The card prints "Strike: hand strike" (`Strike.handStrike`). A strike
+   *  for strength damage that isn't one (Earthshock) leaves it off. */
+  handStrike?: boolean;
   /** "Strike: put this card on the opposing minion with N counters". */
   attachToVictim?: {
     counters?: number;
@@ -1473,6 +1480,9 @@ export interface CardHandler {
      *  clan's minion may carry it but not strike with it, by a card that
      *  says "use a melee weapon strike" either. */
     usableByClan?: string;
+    /** "This strike is both a hand strike and a melee weapon strike"
+     *  (Bundi). docs/brujah-camarilla-design.md §13.3 */
+    handStrike?: boolean;
   };
   weaponProfile?: {
     /** Strength and other bonuses are NOT counted [LSJ 20020821]

@@ -7,7 +7,7 @@
  */
 
 import type { ActionFrame, CardHandler, CardInstanceId, CardPlayFrame, ChoiceFrame, ConditionalStatic, MinionId, EngineOps, GameState, HandlerRegistry, LegalOption, MinionState, PermanentInPlay, PermanentStatics, PlayContext, PlayCostCardType, SeatId, VampireTitle } from "../../engine/index.ts";
-import { sequencingOrder, barsFrenzyCards, cannotDiablerize, blockEligibleSeats, blockWouldSucceed, bleedGateBlood, bleedBarred, canReact, reactionsBarred, mayAttemptBlock, canAct, isMinionCardPlay, isGehennaTags, playCostFor, canGainBlood, capacityOf, CITY_TITLES, disciplinesOf, nextStriker, handSizeOf, minionHasTag, currentBleed, currentIntercept, currentStealth, findMinion, getMinion, getSeat, hasVoice, isReady, maneuverBarred, noTimingWindow, playOptionId, predatorOf, preyOf, referendumOpenToPlay, untargetableBy, vampireMayVote, vampireVotes, equipmentMovable, locationsOf, ALL_DISCIPLINES, ALL_CLANS } from "../../engine/index.ts";
+import { sequencingOrder, barsFrenzyCards, cannotDiablerize, blockEligibleSeats, blockWouldSucceed, bleedGateBlood, bleedBarred, canReact, reactionsBarred, mayAttemptBlock, canAct, isMinionCardPlay, isGehennaTags, playCostFor, canGainBlood, capacityOf, CITY_TITLES, disciplinesOf, nextStriker, strikeForced, handSizeOf, minionHasTag, currentBleed, currentIntercept, currentStealth, findMinion, getMinion, getSeat, hasVoice, isReady, maneuverBarred, noTimingWindow, playOptionId, predatorOf, preyOf, referendumOpenToPlay, untargetableBy, vampireMayVote, vampireVotes, equipmentMovable, locationsOf, ALL_DISCIPLINES, ALL_CLANS } from "../../engine/index.ts";
 import {
   allocToParams,
   applyReferendumRiders,
@@ -19323,6 +19323,44 @@ export const cardSpecs: CardSpec[] = [
     usable: [],
     modes: [{ level: "basic", discipline: null, effects: [{ kind: "refSwitchSeats" }] }],
   },
+  // --- Bundle D wave D7: equipment that prevents
+  //     (docs/brujah-camarilla-design.md §13) ---
+  {
+    // "The minion with this equipment may prevent 1 damage each combat."
+    // Any damage: no "only one" either, so two copies prevent 1 each.
+    krcgId: 100739,
+    name: "Flak Jacket",
+    cardType: "equipment",
+    bloodCost: 0,
+    poolCost: 1,
+    permanent: {
+      where: "bearer",
+      statics: {},
+      tags: ["Flak Jacket"],
+      preventByStrikeSource: { fromGun: 1, otherwise: 1 },
+    },
+    usable: [],
+    modes: [{ level: "basic", discipline: null, effects: [] }],
+  },
+  {
+    // "Melee weapon. Strike: hand strike at +1 damage. (This strike is both
+    //  a hand strike and a melee weapon strike). Bearer may prevent 1 damage
+    //  from each melee weapon strike made against him or her."
+    krcgId: 100267,
+    name: "Bundi",
+    cardType: "equipment",
+    bloodCost: 0,
+    poolCost: 2,
+    weapon: { damage: null, handBonus: 1, ranged: false, aggravated: false, handStrike: true },
+    permanent: {
+      where: "bearer",
+      statics: {},
+      tags: ["weapon", "melee"],
+      preventEachMeleeStrike: 1,
+    },
+    usable: [],
+    modes: [{ level: "basic", discipline: null, effects: [] }],
+  },
   // --- Bundle C wave 138: equipment and Rave
   //     (docs/brujah-antitribu-design.md §10) ---
   {
@@ -27839,7 +27877,7 @@ const magnum44: CardHandler = {
       ];
     }
     if (ctx.window === "combat.chooseStrike") {
-      if (nextStriker(cf) !== side) return [];
+      if (nextStriker(cf) !== side || strikeForced(cf, side)) return [];
       const committed = cf.committedStrike[side];
       if (committed !== null && committed !== entry.card.id) return [];
       // "Strikes that are not hand strikes cannot be used this round"
@@ -33037,7 +33075,7 @@ const weightedWalkingStick: CardHandler = (() => {
       if (!side) return [];
       // "The opposing minion cannot use equipment" (Terror Frenzy).
       if (cf.restrict[side].equipment) return [];
-      if (nextStriker(cf) !== side) return [];
+      if (nextStriker(cf) !== side || strikeForced(cf, side)) return [];
       const committed = cf.committedStrike[side];
       if (committed !== null && committed !== entry.card.id) return [];
       // "Strikes that are not hand strikes cannot be used this round"

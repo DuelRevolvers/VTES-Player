@@ -240,6 +240,11 @@ function fourSeatGame(seed: number): GameState {
     "Wooden Stake",
     "Pier 13, Port of Baltimore",
     "Rave",
+    // Bundle D, wave D7 (docs/brujah-camarilla-design.md §13): a strike
+    // that is a hand strike and a weapon's at once, and prevention for each
+    // melee weapon strike.
+    "Flak Jacket",
+    "Bundi",
     // Wave D3 (docs/data-cards-plan.md §7.2): the union-filter master and
     // the chosen-Discipline trifle.
     "Abombwe",
@@ -2087,7 +2092,11 @@ function fourSeatGame(seed: number): GameState {
     commandLog: [],
     decisionSeq: 0,
     rngState: seed,
-    maxTurns: 60,
+    // Games here usually end by turn 8. Autarkis Persecution ("1 pool for
+    // each minion they control") can give each of these 70-minion seats 70
+    // pool, and that game is long, not stuck: over 4,000 decisions a turn.
+    // 15 turns keep it under DECISION_CAP, which still catches a real loop.
+    maxTurns: 15,
   };
 }
 

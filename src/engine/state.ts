@@ -3895,14 +3895,19 @@ export interface PendingDamage {
   fromGun?: boolean;
   /** This damage came from a HAND strike — the question Forearm Block
    *  asks ("prevent 2 damage from the opposing minion's next hand
-   *  strike"). Read off `strike.source`, so a melee weapon is not one.
-   *  docs/first-strike-cards-design.md §2 */
+   *  strike"). Asked of `isHandStrike`, so a melee weapon's strike is not
+   *  one, except Bundi's. docs/first-strike-cards-design.md §2 */
   fromHandStrike?: boolean;
   /** The MELEE WEAPON whose strike made this damage — "if any of the damage
    *  was from the opposing minion's melee weapon, that weapon is destroyed"
    *  (Armor of Vitality superior). Set at the push chokepoint, beside
    *  `fromGun`, for the same reason. docs/keepers-of-tradition-design.md §1 */
   fromMeleeWeapon?: CardInstanceId;
+  /** Cards in play that already prevented part of THIS strike's damage:
+   *  "Bearer may prevent 1 damage from EACH melee weapon strike" (Bundi).
+   *  On the item, because the limit is one strike, which a round or combat
+   *  latch can't say. docs/brujah-camarilla-design.md §13.4 */
+  preventedBy?: CardInstanceId[];
   /** "If MORE THAN N damage is inflicted on an opposing vampire by this
    *  weapon in a given combat, that vampire is sent to torpor" (Wooden
    *  Stake): the weapon and N, on the item because the weapon can have
@@ -3997,6 +4002,11 @@ export interface Strike {
   name: string | null;
   /** Added to effective strength for hand-based damage (Roundhouse). */
   handBonus: number;
+  /** Also a HAND STRIKE, whatever `source` says: a card's "Strike: hand
+   *  strike at +N damage", and Bundi's strike, "both a hand strike and a
+   *  melee weapon strike". Read only through `isHandStrike`.
+   *  docs/brujah-camarilla-design.md §13.3 */
+  handStrike?: true;
   /** The disciplines the CARD that made this strike required ("strikes
    *  that require Potence", Increased Strength). Absent on a plain hand
    *  or weapon strike. docs/commons-design.md §3.1 */
@@ -4165,6 +4175,22 @@ export const HAND_STRIKE: Strike = {
   aggravated: false,
   stealBlood: 0,
 };
+
+/**
+ * Is this strike a hand strike? The one question for every card that says
+ * "hand strike" (Wolf Claws, Hektor, Forearm Block).
+ *
+ * `source` can't answer it. It says where the damage formula comes from: a
+ * card's hand strike has `source: "card"`, Bundi's has `"weapon"`, and the
+ * granted dodge, combat-ends, and suppressed strikes are built from
+ * `HAND_STRIKE`. docs/brujah-camarilla-design.md §13.3
+ */
+export function isHandStrike(s: Strike): boolean {
+  return (
+    s.handStrike === true ||
+    (s.source === "hand" && s.damage === null && !s.dodge && !s.combatEnds)
+  );
+}
 
 /**
  * What one ammo card does to the gun it was loaded into
@@ -6493,6 +6519,19 @@ export function nextStriker(cf: CombatFrame): "acting" | "opposing" | null {
     if (strikeParticipant(cf, side) && cf.strikes[side] === null) return side;
   }
   return null;
+}
+
+/**
+ * Is the strike `side` chooses now fixed by a card: "this minion's initial
+ * strike this round WILL BE strike: hand strike" (Haymaker), or "1 additional
+ * strike: DODGE" (Wind Dance superior)? The engine offers that strike alone,
+ * and every strike source in play asks here and offers nothing.
+ * docs/brujah-camarilla-design.md §13.8
+ */
+export function strikeForced(cf: CombatFrame, side: "acting" | "opposing"): boolean {
+  return cf.strikeRound === "normal"
+    ? (cf.forcedHandStrike?.[side] ?? null) !== null
+    : cf.forcedAdditionalStrike[side] !== null;
 }
 
 /** Has an effect already SET this round's range? The one question every

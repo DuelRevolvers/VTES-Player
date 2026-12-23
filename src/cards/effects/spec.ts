@@ -4083,6 +4083,11 @@ export interface CardSpec {
        *  covered. docs/first-blood-ventrue-design.md §1 */
       opposingStrikesOnly?: boolean;
     };
+    /** "Bearer may prevent N damage from EACH MELEE WEAPON STRIKE made
+     *  against him or her" (Bundi): once for each strike, not each round,
+     *  whatever the bearer strikes with [LSJ 19971215].
+     *  docs/brujah-camarilla-design.md §13.4 */
+    preventEachMeleeStrike?: number;
     /** "Once each combat, this Ravnos can strike: dodge" (Treasured
      *  Samadji) — equipment that grants a SPECIFIED strike without being
      *  a weapon. docs/weapon-riders-design.md §1, §7 */
@@ -5171,6 +5176,11 @@ export interface CardSpec {
      *  another clan can carry it, but gets no strike and no additional
      *  strike from it. docs/brujah-antitribu-design.md §10.4 */
     usableByClan?: string;
+    /** "Strike: HAND STRIKE at +1 damage. (This strike is both a hand
+     *  strike and a melee weapon strike)" (Bundi). It can be chosen under
+     *  "hand strikes only", and what improves a hand strike improves it.
+     *  docs/brujah-camarilla-design.md §13.3 */
+    handStrike?: true;
     /** "The bearer gets an optional additional strike (limited) each
      *  round, even if they don't use this weapon's strike" (Sword of
      *  Judgment). docs/brujah-antitribu-design.md §10.4 */

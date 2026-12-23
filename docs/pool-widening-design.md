@@ -1006,6 +1006,25 @@ than the 1,130 in the table above; the difference is 3 Conviction cards
 a slightly different discipline test. Re-derive it rather than trusting
 either number.
 
+### Bundle D wave D7 — equipment that prevents (2 library), 2026-12-23, 0.13.81
+
+`docs/brujah-camarilla-design.md` §13. The wave built Flak Jacket and
+Bundi. Library 1,059 → 1,061, crypt 387, total 1,446 → 1,448, supported
+1,247 → 1,249, precon decks 51. Both Brujah decks in Bundle D now wait only
+for wave D8.
+
+- **New:** `Strike.handStrike` and the question `isHandStrike`, for a strike
+  that is a hand strike and a weapon's strike at once; `weapon.handStrike`;
+  `permanent.preventEachMeleeStrike`; and the `"strike"` scope of
+  `preventDamageAbility`.
+- **Engine defects found and fixed** (§13.8): the game stopped when Immortal
+  Grapple met a minion committed to a gun; Immortal Grapple let Brute Force
+  use a sword, and allowed Earthshock; Wolf Claws made a sword's damage
+  aggravated; a card's hand strike wasn't one for Forearm Block or Hektor;
+  Kevlar Vest worked for a minion that can't use equipment; Haymaker's bonus
+  repeated on an additional strike; and weapons were still offered after
+  Haymaker or Wind Dance fixed the strike.
+
 ### Bundle C wave 138 — equipment and Rave (4 library), 2026-12-22, 0.13.80
 
 `docs/brujah-antitribu-design.md` §10 (built note §10.9), after the

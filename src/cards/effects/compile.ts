@@ -51,6 +51,7 @@ import {
   noTimingWindow,
   pressBarred,
   rangeAlreadySet,
+  strikeForced,
   RANGE_ALREADY_SET,
   blockedActionOf,
   actionCardTypes,
@@ -4959,6 +4960,15 @@ export function frenzyTargetSide(
     : playerSide;
 }
 
+/** Does this effect declare "Strike: hand strike"? Strength damage alone
+ *  isn't enough: Earthshock's is ranged, and no hand strike. An attach with
+ *  a hand bonus is (Sculpt the Flesh superior); a bare one isn't (Touch of
+ *  Oblivion). docs/brujah-camarilla-design.md §13.3 */
+function makesHandStrike(e: CardMode["effects"][number]): boolean {
+  if (e.kind === "strikeHandBonus") return e.ranged !== true;
+  return e.kind === "strikeAttachToVictim" && e.handBonus !== undefined;
+}
+
 function combatWindowFor(mode: CardMode): WindowId | null {
   for (const e of mode.effects) {
     switch (e.kind) {
@@ -5567,12 +5577,10 @@ function compileCombatCard(spec: CardSpec): CardHandler {
             // "Strikes that are NOT HAND STRIKES cannot be used this
             // round (by either combatant)" (Immortal Grapple). A mode
             // that sets a hand strike survives; a weapon strike, a fixed
-            // damage strike, a dodge and a combat-ends strike do not.
+            // damage strike, a ranged strength strike (Earthshock), a dodge
+            // and a combat-ends strike do not.
             // A gate on OPTIONS (docs/round-end-design.md §2).
-            if (
-              cf.handStrikesOnly &&
-              !mode.effects.some((e) => e.kind === "strikeHandBonus")
-            ) {
+            if (cf.handStrikesOnly && !mode.effects.some(makesHandStrike)) {
               refuse(ctx, "barred", "only hand strikes this round");
               continue;
             }
@@ -5658,8 +5666,11 @@ function compileCombatCard(spec: CardSpec): CardHandler {
               for (const p of m.attached) {
                 if (!p.tags.includes("weapon") || !p.tags.includes("melee")) continue;
                 // "Only usable by Brujah antitribu" (Sword of Judgment).
-                const only = ctx.registry[p.card.name]?.weaponStrike?.usableByClan;
-                if (only !== undefined && m.clan !== only) continue;
+                const ws = ctx.registry[p.card.name]?.weaponStrike;
+                if (ws?.usableByClan !== undefined && m.clan !== ws.usableByClan) continue;
+                // Under Immortal Grapple, only a weapon whose strike is a
+                // hand strike too: Bundi [LSJ 20090114].
+                if (cf.handStrikesOnly && !ws?.handStrike) continue;
                 options.push(
                   makeOption(spec, card, m, mode, { weapon: p.card.id }),
                 );
@@ -6281,6 +6292,7 @@ function compileCombatCard(spec: CardSpec): CardHandler {
                 play.params["weapon"] && e.weaponBonus !== undefined
                   ? e.weaponBonus
                   : e.bonus,
+              ...(makesHandStrike(e) ? { handStrike: true } : {}),
               ...(e.aggravated ? { aggravated: true } : {}),
               ...(e.undodgeable ? { undodgeable: true } : {}),
               ...(e.firstStrike ? { firstStrike: true } : {}),
@@ -6575,6 +6587,7 @@ function compileCombatCard(spec: CardSpec): CardHandler {
               // hand strike, where Touch of Oblivion's attach IS the
               // strike. docs/combat-attachments-design.md §1
               ...(e.handBonus !== undefined ? { handBonus: e.handBonus } : {}),
+              ...(makesHandStrike(e) ? { handStrike: true } : {}),
               attachToVictim: {
                 ...(e.counters !== undefined ? { counters: e.counters } : {}),
                 ...(e.counterSink !== undefined ? { counterSink: e.counterSink } : {}),
@@ -11631,6 +11644,7 @@ function addWeaponAbilities(spec: CardSpec, handler: CardHandler): void {
       aggravated: w.aggravated,
       ...(w.torporOverDamage !== undefined ? { torporOverDamage: w.torporOverDamage } : {}),
       ...(w.usableByClan !== undefined ? { usableByClan: w.usableByClan } : {}),
+      ...(w.handStrike ? { handStrike: true } : {}),
     };
     const priorOptions = handler.abilityOptions?.bind(handler);
     const priorUse = handler.useAbility?.bind(handler);
@@ -11718,11 +11732,13 @@ function addWeaponAbilities(spec: CardSpec, handler: CardHandler): void {
         // alone in an additional sub-round, and with the strike COMMITTED
         // to the weapon (the AK-47 rider) that left no legal option at all.
         if (nextStriker(cf) !== side) return [];
+        // Haymaker or Wind Dance has fixed this strike.
+        if (strikeForced(cf, side)) return [];
         const committed = cf.committedStrike[side];
         if (committed !== null && committed !== entry.card.id) return [];
         // "Strikes that are not hand strikes cannot be used this round"
-        // (Immortal Grapple) — a weapon strike is not one.
-        if (cf.handStrikesOnly) return [];
+        // (Immortal Grapple) — a weapon strike is not one, except Bundi's.
+        if (cf.handStrikesOnly && !w.handStrike) return [];
         // "Strike: 2R damage, ONLY USABLE AT LONG RANGE" (Sniper Rifle) —
         // a gate on options (§3).
         if (w.onlyAtLongRange && cf.range !== "long") return [];
@@ -11870,7 +11886,7 @@ function addWeaponAbilities(spec: CardSpec, handler: CardHandler): void {
       // and "strikes that are not hand strikes cannot be used" (Immortal
       // Grapple) bars this one as it bars a weapon's.
       if (cf.committedStrike[chooser] !== null) return [];
-      if (cf.handStrikesOnly) return [];
+      if (cf.handStrikesOnly || strikeForced(cf, chooser)) return [];
       return [
         {
           id: `ability:${spec.name}:${entry.card.id}:destroy:${striker.id}`,
@@ -11965,6 +11981,7 @@ function addWeaponAbilities(spec: CardSpec, handler: CardHandler): void {
           ? { selfDamageAtCloseRange: w.selfDamageAtCloseRange }
           : {}),
         ...(w.pressOnCloseStrike ? { pressOnCloseStrike: true } : {}),
+        ...(w.handStrike ? { handStrike: true } : {}),
       });
       // "Only usable once each combat/round" — spent when the strike is
       // CHOSEN, not when it resolves. A dodged or cancelled strike was
@@ -20066,6 +20083,7 @@ function addAllyAbilities(spec: CardSpec, handler: CardHandler): void {
       const committed = cf.committedStrike[side];
       if (
         nextStriker(cf) === side &&
+        !strikeForced(cf, side) &&
         (committed === null || committed === entry.card.id)
       ) {
         out.push({
@@ -21234,7 +21252,7 @@ function addAttachedCardBehaviour(spec: CardSpec, handler: CardHandler): void {
       if (!cf) return out;
       const side = bearer.id === cf.acting ? "acting" : bearer.id === cf.opposing ? "opposing" : null;
       if (!side) return out;
-      if (nextStriker(cf) !== side) return out;
+      if (nextStriker(cf) !== side || strikeForced(cf, side)) return out;
       // "Strikes that are not hand strikes cannot be used this round"
       // (Immortal Grapple) — a granted strike is not a hand strike.
       if (cf.handStrikesOnly) return out;
@@ -21464,6 +21482,7 @@ function addLocationAbilities(spec: CardSpec, handler: CardHandler): void {
   const toUnc = perm?.unlockBloodToUncontrolled;
   const strikeGrant = perm?.grantsStrikePerCombat;
   const vest = perm?.preventByStrikeSource;
+  const parry = perm?.preventEachMeleeStrike;
   const bleedSale = perm?.discardForBleed;
   const rescue = perm?.torporRescue;
   const transfers = perm?.transferAbilities;
@@ -21506,6 +21525,7 @@ function addLocationAbilities(spec: CardSpec, handler: CardHandler): void {
     !toUnc &&
     !strikeGrant &&
     !vest &&
+    !parry &&
     !bleedSale &&
     !rescue &&
     !transfers &&
@@ -21526,6 +21546,12 @@ function addLocationAbilities(spec: CardSpec, handler: CardHandler): void {
       ops: EngineOps,
     ) => void
   > = {};
+  // "The opposing minion cannot use equipment" (Terror Frenzy). Preventing
+  // with equipment is using it; a vampire's own ability (Lodin) isn't
+  // equipment. docs/brujah-camarilla-design.md §13.8
+  const equipmentBarred = (cf: CombatFrame, bearer: MinionId): boolean =>
+    spec.cardType === "equipment" &&
+    cf.restrict[cf.acting === bearer ? "acting" : "opposing"].equipment;
 
   if (frenzy) handler.abilityInAsPlayed = true;
   // "ANY Methuselah can …": the options above are built for `ctx.seat`, and
@@ -22351,6 +22377,7 @@ function addLocationAbilities(spec: CardSpec, handler: CardHandler): void {
         side &&
         bearer &&
         nextStriker(cf) === side &&
+        !strikeForced(cf, side) &&
         (strikeGrant.clan === undefined || bearer.clan === strikeGrant.clan) &&
         // A price the bearer cannot pay is not an option (Agnieszka).
         bearer.blood >= (strikeGrant.bloodCost ?? 0) &&
@@ -22560,6 +22587,7 @@ function addLocationAbilities(spec: CardSpec, handler: CardHandler): void {
         pd &&
         sourceOk &&
         pd.minion === owner.minion &&
+        !equipmentBarred(cf, owner.minion) &&
         !cf.usedThisCombat.includes(entry.card.id)
       ) {
         const amount = pd.fromGun ? vest.fromGun : vest.otherwise;
@@ -22569,6 +22597,31 @@ function addLocationAbilities(spec: CardSpec, handler: CardHandler): void {
           label: `${spec.name}: prevent ${amount} damage`,
           source: entry.card.id,
           params: { act: "vest", amount: String(amount) },
+        });
+      }
+    }
+    // "Bearer may prevent 1 damage from each melee weapon strike made
+    // against him or her" (Bundi). One strike is one item: only ammo makes
+    // a second, and no melee weapon takes any.
+    if (parry && ctx.window === "combat.damageResolution" && owner.minion) {
+      const cf = ctx.combat;
+      const pd = cf?.pendingDamage[0];
+      if (
+        cf &&
+        pd &&
+        pd.minion === owner.minion &&
+        pd.fromMeleeWeapon !== undefined &&
+        pd.source !== null &&
+        pd.source !== owner.minion &&
+        !equipmentBarred(cf, owner.minion) &&
+        !(pd.preventedBy ?? []).includes(entry.card.id)
+      ) {
+        out.push({
+          id: `ability:${spec.name}:${entry.card.id}:parry`,
+          kind: "useAbility",
+          label: `${spec.name}: prevent ${parry} damage from this strike`,
+          source: entry.card.id,
+          params: { act: "parry" },
         });
       }
     }
@@ -23388,6 +23441,12 @@ function addLocationAbilities(spec: CardSpec, handler: CardHandler): void {
         Number(choice.params["amount"] ?? "0"),
         "combat",
       );
+    };
+  }
+  if (parry) {
+    extraUse["parry"] = (entry, owner, _choice, ops) => {
+      if (!owner.minion) return;
+      ops.preventDamageAbility(owner.minion, entry.card.id, parry, "strike");
     };
   }
   if (strikeGrant) {
