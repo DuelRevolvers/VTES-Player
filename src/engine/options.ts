@@ -97,7 +97,11 @@ export type PlayEffectTag =
   | "search"
   /** Two Methuselahs change seats (Dramatic Upheaval). Priced by where it
    *  leaves this seat's prey, not by a flat weight. */
-  | "seatSwap";
+  | "seatSwap"
+  /** The combat about to end goes on instead, or the same two minions fight
+   *  again (Telepathic Tracking, Hunting the Quarry, Psyche!). Apart from
+   *  `combat`, because it undoes the ending. Hand play §14.17.19. */
+  | "restartCombat";
 
 /** One family of effect, with its size when it has one. An ABSENT amount
  *  means the effect is not counted in units (a cancel, a wake) — it does

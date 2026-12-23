@@ -170,6 +170,11 @@ export interface PlayerView {
     opponent: MinionId | null;
     /** True when this combat came from a successful block. */
     fromBlock: boolean;
+    /** True in End of Round when the VIEWER's own "Strike: combat ends"
+     *  ended this combat. Open information: strikes are announced, and this
+     *  one has resolved. Restarting the combat would lose what it won
+     *  [RTR 20020501]. Hand play §14.17.19. */
+    endedByMyStrike: boolean;
   };
   /**
    * The referendum in progress, if there is one.
@@ -511,6 +516,14 @@ export function viewFor(state: GameState, seat: SeatId): PlayerView {
           opponent:
             cf.actingSeat === seat ? cf.opposing : cf.opposingSeat === seat ? cf.acting : null,
           fromBlock: cf.fromBlock,
+          // Read from the frame, not stored on it: the strikes stay on it
+          // until the next round's reset, and a new round clears
+          // `endedPrematurely`.
+          endedByMyStrike:
+            cf.step === "endOfRound" &&
+            cf.endedPrematurely &&
+            ((cf.actingSeat === seat && !!cf.strikes.acting?.combatEnds) ||
+              (cf.opposingSeat === seat && !!cf.strikes.opposing?.combatEnds)),
         }
       : null;
   // The referendum, same treatment and the same argument: a card

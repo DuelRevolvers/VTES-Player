@@ -19,6 +19,9 @@ import type {
   PermanentInPlay,
 } from "../../src/engine/index.ts";
 import { KEPT_BY_NEW_COMBAT, LOST_TO_NEW_COMBAT, VtesEngine, isReady } from "../../src/engine/index.ts";
+import { redactFor, viewFor } from "../../src/engine/agent.ts";
+import { DEFAULT_WEIGHTS, HeuristicAgent } from "../../src/ai/heuristic.ts";
+import { SearchAgent } from "../../src/ai/search.ts";
 import type { Refusal } from "../../src/engine/refusals.ts";
 import { buildHandlerRegistry } from "../../src/cards/effects/cards.ts";
 import { registryFor } from "../../src/cards/effects/handplay.ts";
@@ -987,6 +990,84 @@ describe("Hunting the Quarry basic: no \"would end\" card after it [ANK 20191219
     toRound(engine, first, 2);
     drive(engine, isAt(engine, "Bob", "combat.endOfRound"), ["strike:hand", "press:end"]);
     expect(offered(engine, "play:Telepathic Tracking:superior:M:")).toBe(true);
+  });
+});
+
+/** Bots and "start a new round" / "queue a combat" (0.13.75, §14.17.19). */
+describe("a bot never undoes the combat end its own strike made (§14.17.19)", () => {
+  const GUARD = DEFAULT_WEIGHTS.selfOustGuard;
+  const CARDS = ["Telepathic Tracking", "Hunting the Quarry", "Psyche!"] as const;
+  /** `who` holds `name` at End of Round, after Alice's Torrent or, with no
+   *  strike, at a plain end. V1 can play all three superiors. */
+  function endOfRound(name: string, who: "Alice" | "Bob", strike?: "Torrent") {
+    const t = psycheTable([["Alice", "t", "Torrent"], [who, "c", name]], (s) => {
+      must(s, "V1").disciplines["aus"] = "superior";
+    });
+    toEndOfRound(t.engine, who, strike);
+    const dp = t.engine.decision()!;
+    const view = viewFor(t.state, who);
+    const opt = dp.options.find((o) => o.id.startsWith(`play:${name}:superior:${who === "Alice" ? "V1" : "M"}:`));
+    expect(opt, `${name} is offered to ${who}`).toBeDefined();
+    return { ...t, dp, view, opt: opt! };
+  }
+
+  it("after its own Torrent, neither the policy bot nor the search bot plays one, though each is offered", () => {
+    for (const name of CARDS) {
+      const { state, dp, view, opt } = endOfRound(name, "Alice", "Torrent");
+      expect(view.combat?.endedByMyStrike, name).toBe(true);
+      expect(new HeuristicAgent({ seed: 1 }).score(opt, dp, view), name).toBe(GUARD);
+      for (let seed = 1; seed <= 5; seed++) {
+        expect(new HeuristicAgent({ seed }).decide(dp, dp.options, view), name).not.toBe(opt.id);
+      }
+      const search = new SearchAgent({ registry: testRegistry, seed: 1 });
+      expect(search.decide(dp, dp.options, view, redactFor(state, "Alice")), name).not.toBe(opt.id);
+      // The search looked ahead, rather than falling back to the policy.
+      expect(search.simulationsRun, name).toBeGreaterThan(0);
+      expect(search.simulationFailures, name).toBe(0);
+    }
+  });
+
+  it("the bleed that Torrent earned then continues", () => {
+    const { state, engine, first } = endOfRound("Telepathic Tracking", "Alice", "Torrent");
+    const bot = new HeuristicAgent({ seed: 1 });
+    drive(engine, () => {
+      const dp = engine.decision();
+      if (popped(state, first)()) return true;
+      if (dp?.seat === "Alice") expect(bot.decide(dp, dp.options, viewFor(state, "Alice"))).toBe("pass");
+      return false;
+    });
+    expect(first.round).toBe(1);
+    drive(engine, () => resolved(state).length > 0);
+    expect(resolved(state)).toEqual([true]);
+  });
+
+  it("CONTROL: after a RIVAL's Torrent, the same bot scores it as before and plays one", () => {
+    for (const name of CARDS) {
+      const { dp, view, opt } = endOfRound(name, "Bob", "Torrent");
+      expect(view.combat?.endedByMyStrike, name).toBe(false);
+      expect(new HeuristicAgent({ seed: 1 }).score(opt, dp, view), name).toBeGreaterThan(0);
+      const pick = new HeuristicAgent({ seed: 1 }).decide(dp, dp.options, view);
+      expect(pick.startsWith(`play:${name}:`), `${name}: ${pick}`).toBe(true);
+    }
+  });
+
+  it("CONTROL: at a plain end, no strike ended the combat, so its own card is still open to it", () => {
+    for (const name of CARDS) {
+      const { dp, view, opt } = endOfRound(name, "Alice");
+      expect(view.combat?.endedByMyStrike, name).toBe(false);
+      expect(new HeuristicAgent({ seed: 1 }).score(opt, dp, view), name).toBeGreaterThan(0);
+    }
+  });
+
+  it("the view says so only to the striker, only once the strike has ended the combat, and not in a new round", () => {
+    const { state, engine, first } = psycheTable([["Alice", "t", "Torrent"], ["Bob", "tt", "Telepathic Tracking"]]);
+    const mine = (who: string): boolean | undefined => viewFor(state, who).combat?.endedByMyStrike;
+    expect(mine("Alice")).toBe(false);
+    toEndOfRound(engine, "Bob", "Torrent");
+    expect([mine("Alice"), mine("Bob"), mine("Carol")]).toEqual([true, false, false]);
+    playCard(engine, "Telepathic Tracking", "superior", "M", "tt");
+    toRound(engine, first, 2);
+    expect(mine("Alice")).toBe(false);
   });
 });
 

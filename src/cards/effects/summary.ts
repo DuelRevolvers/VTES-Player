@@ -225,8 +225,8 @@ export const EFFECT_TAGS: Record<EffectPrimitive["kind"], PlayEffectTag | null> 
   roundCloseManeuver: "combat",
   rushRiders: "combat",
   setStrength: "combat",
-  startNewRound: "combat",
-  queueRematch: "combat",
+  startNewRound: "restartCombat",
+  queueRematch: "restartCombat",
   reactAfterBlockCombat: "combat",
 
   // Politics.

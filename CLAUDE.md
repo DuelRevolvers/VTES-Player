@@ -106,7 +106,7 @@ asserted by `tests/cards/no-partial-cards.test.ts`.
 - **Any new `vtes-` localStorage key** must use that prefix; the backup
   takes keys by prefix (`tests/ui/backup.test.ts`).
 
-**Green baseline: 491 test files, 6991 tests** (0.13.74), with
+**Green baseline: 491 test files, 6996 tests** (0.13.75), with
 `npm run typecheck`, `vite build` and `npm run simulate` all clean. If a
 fresh session sees fewer, something regressed.
 
@@ -146,7 +146,9 @@ fresh session sees fewer, something regressed.
    Option B (Carolina Vález's immunity, 0.13.56, §14.17.11; Parliament of
    Shadows is dealable again) are built, and so are the follow-ups
    (0.13.57 to 0.13.61, §14.17.12 to §14.17.16), and Telepathic Tracking
-   and Hunting the Quarry after an early end (0.13.74, §14.17.18).
+   and Hunting the Quarry after an early end (0.13.74, §14.17.18; bots
+   don't use them to undo their own strike's combat end, 0.13.75,
+   §14.17.19).
 2. **Card waves — SEPARATE SESSION.** Bundle C wave 138 (Sabbat War, the
    last Bundle C deck; wave 137 built 0.13.14, `brujah-antitribu-design.md`
    §9), then Bundles F, D and E (`docs/precon-bundles-plan.md`). Not built

@@ -6850,7 +6850,29 @@ by `runTrace`, on a blocked bleed with real strikes:
   where Hunting the Quarry is never offered. It now asks in End of Round,
   and tells an early end (offered) from a combatant that isn't ready
   (refused).
-- **Known bot weakness, not fixed.** A bot whose own strike ended the combat
-  still plays one of these cards, or Psyche! (since 0.13.54), and so loses
-  what the strike won. `HeuristicAgent` scores a combat card from its cost
-  and effect category, which don't say that the ending was the bot's own.
+- **Known bot weakness, fixed in 0.13.75 (§14.17.19).** A bot whose own
+  strike ended the combat could still play one of these cards, or Psyche!
+  (since 0.13.54), and so lose what the strike won.
+
+#### 14.17.19 Built: a bot doesn't undo its own combat end (0.13.75)
+
+The owner approved the fix (2026-12-22). No combat rule changes, and a
+person is offered the same cards as before.
+
+- **What the option says.** `startNewRound` and `queueRematch` report a new
+  effect tag, `restartCombat`, in place of `combat`. Both tags weigh 0 in
+  every playstyle, so no other score changes.
+- **What the view says.** `PlayerView.combat.endedByMyStrike` is true in End
+  of Round when the viewer's own "Strike: combat ends" ended the combat. It's
+  derived from the frame, not stored, and it's open information.
+- **The rule.** `HeuristicAgent` gives a `restartCombat` play
+  `selfOustGuard` while `endedByMyStrike` is true. `SearchAgent` adds the
+  policy's score to its own, so it refuses the play too. After a rival's
+  strike, or at a plain end, a bot scores these cards as before.
+- **Limits.** If both strikes ended the combat, each bot holds its card. If a
+  hand window ends the combat after a "combat ends" strike is chosen but
+  before it resolves, the view still reads it as the striker's ending, so the
+  bot holds the card there too. Fast Reaction isn't covered: it starts a new
+  combat with a different vampire, after this one is over.
+- **Tests.** `keepers-combat.test.ts`, in "a bot never undoes the combat end
+  its own strike made".

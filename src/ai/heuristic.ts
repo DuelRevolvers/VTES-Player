@@ -542,6 +542,9 @@ export const DEFAULT_WEIGHTS: Weights = {
     wake: 0,
     // Priced by `seatSwapGain`, never flat (docs/malkavian-design.md §15.6).
     seatSwap: 0,
+    // 0, as `combat`, which it was split from. `scorePlay` refuses it when
+    // it would undo this seat's own combat end.
+    restartCombat: 0,
   },
   selfOustGuard: -1000,
   strikeLethal: 12,
@@ -1809,6 +1812,15 @@ export class HeuristicAgent implements Agent {
     // instead" (Lesser Boon) lets through the very action this seat chose
     // to stop, for a promise this policy cannot price.
     if (o.params["unblock"] !== undefined) return w.selfOustGuard;
+
+    // NEVER UNDO YOUR OWN COMBAT END. A new round or a rematch (Telepathic
+    // Tracking, Hunting the Quarry, Psyche!) loses what the ending strike
+    // does after combat, such as Torrent's "continue the action as if
+    // unblocked" [RTR 20020501]. After a rival's strike, that is the point
+    // of the card. docs/hand-play-design.md §14.17.19
+    if (view.combat?.endedByMyStrike && (o.effects ?? []).some((e) => e.tag === "restartCombat")) {
+      return w.selfOustGuard;
+    }
 
     // PAYING SOMEBODY ELSE'S BLEED (Major Boon) is a pool spend the option
     // does not carry as a cost. Only to stop an oust — the bleed takes the
