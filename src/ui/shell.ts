@@ -1490,8 +1490,9 @@ export class Shell {
         </p>
         <p class="note dim">
           <b>Difficulty</b> is separate from that. Hard: Looks one move
-          ahead before it decides. It never sees hidden cards. Bots in a
-          hosted game always play Normal.
+          ahead before it decides. It never sees hidden cards. In a hosted
+          game, the host's settings here decide. A bot that takes over for a
+          player who leaves always plays Normal.
         </p>
         ${this.botNameError ? `<p class="err">${esc(this.botNameError)}</p>` : ""}
         ${explainBotsSwitch(settings.explainBots)}

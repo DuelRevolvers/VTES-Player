@@ -711,4 +711,5 @@ change, so expect them to be smaller now.
 - **Fixed in 0.13.91: `faceDownMinion` (`src/engine/agent.ts`) left
   `titleCity` and `path` on face-down vampires.** That could reveal a hidden
   vampire to a remote player's browser (`docs/stand-in-ids-design.md` §10).
-- **Open: bots in hosted games** play Normal and ignore playstyle.
+- **Fixed: bots in hosted games** played Normal and ignored playstyle. They
+  now follow the host's settings (`LobbyHost.start`).

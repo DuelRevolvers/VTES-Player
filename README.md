@@ -149,7 +149,7 @@ box, and it covers the words that appear on cards but not in the rulebook.
   the bots your own names there.
 - **Bot difficulty.** Set any bot to Hard in **Settings > Bots**. A Hard
   bot looks one move ahead before it decides, and it never sees hidden
-  cards. Bots in online games always play Normal.
+  cards. In an online game, the host's bot settings decide.
 - **Online play for 2 to 6 people**, though the rulebook recommends four or
   five.
 - **Undo, save and load.** Save to named slots or to a file. There is also

@@ -17,19 +17,19 @@
  * starts, hidden information.
  */
 
-import { HeuristicAgent } from "../ai/heuristic.ts";
+import { attachNewBots } from "../ui/botagent.ts";
 import { addChat } from "../ui/chat.ts";
 import { sharesDeck } from "../ui/deckcopy.ts";
 import { dropWaitOf } from "../ui/dropseat.ts";
 import { DevServerSink, GameLog } from "../ui/gamelog.ts";
 import type { SeatConfig, TableConfig } from "../ui/newgame.ts";
-import { botSeats, buildTable, deckLabel, MAX_SEATS, seatDeckHash } from "../ui/newgame.ts";
+import { buildTable, deckLabel, MAX_SEATS, seatDeckHash } from "../ui/newgame.ts";
 import { LOST_SENTENCE } from "../ui/connection.ts";
 import type { HandPlayCatalog } from "../ui/deckimport.ts";
 import { avatarProblem, colorProblem, nameProblem } from "../ui/profile.ts";
 import type { GameResult } from "../ui/results.ts";
 import { recordResult } from "../ui/results.ts";
-import { loadSettings, OPENING_DELAY_MS, seatSeed } from "../ui/settings.ts";
+import { loadSettings, OPENING_DELAY_MS } from "../ui/settings.ts";
 import { LocalTransport } from "../ui/transport.ts";
 import { HostSession } from "./host.ts";
 import type {
@@ -506,9 +506,10 @@ export class LobbyHost {
         ),
       ),
     });
-    for (const seat of botSeats(this.table)) {
-      transport.setAgent(seat, new HeuristicAgent({ seed: seatSeed(seat) }));
-    }
+    // The host's Settings → Bots rows, as in a game with no guests: the bots
+    // run in this browser.
+    attachNewBots(transport, this.table, loadSettings());
+    const decks = new Map(this.table.seats.map((s) => [s.name, s.deck]));
     // The seats a PERSON is sitting in as the game is dealt. Only these
     // can be reclaimed later; a seat that was a bot from the start stays
     // the table's (owner rule).
@@ -523,6 +524,7 @@ export class LobbyHost {
         // deal: a seat that later changes hands keeps its player's answer.
         sharedSeats: this.table.seats.filter(sharesDeck).map((s) => s.name),
         hints: hintsAllowed(this.table),
+        deckOf: (seat) => decks.get(seat) ?? null,
       },
     );
 

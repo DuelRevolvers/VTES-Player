@@ -29,8 +29,8 @@
  * by the same code that validates a click.
  */
 
-import { HeuristicAgent } from "../ai/heuristic.ts";
 import type { DecisionPoint, SeatId } from "../engine/index.ts";
+import { botAgentFor } from "../ui/botagent.ts";
 import { addChat } from "../ui/chat.ts";
 import { gameEnded } from "../ui/deckcopy.ts";
 import type { DeckList } from "../ui/decks.ts";
@@ -58,7 +58,7 @@ import {
   rewindVerdict,
   runRewind,
 } from "../ui/rewindask.ts";
-import { seatSeed } from "../ui/settings.ts";
+import type { DeckSource } from "../ui/newgame.ts";
 import type { Ping, PingTarget } from "../ui/ping.ts";
 import { PING_GAP_MS, isPingTarget, pingColor, pingRefusal } from "../ui/ping.ts";
 import type { DrawOffer, DrawOutcome, DrawView, TimeLeft } from "../ui/tournament.ts";
@@ -196,6 +196,7 @@ export class HostSession {
   private readonly pingListeners = new Set<(p: Ping) => void>();
   private readonly pingGapMs: number;
   private readonly sharedSeats: ReadonlySet<SeatId>;
+  private readonly deckOf: (seat: SeatId) => DeckSource | null;
 
   /**
    * The decks the table may copy (docs/meialua-ideas-design.md §9.3):
@@ -236,8 +237,12 @@ export class HostSession {
       drawAskMs?: number;
       /** The table allows the Hint button (§7.3). Absent means no. */
       hints?: boolean;
+      /** The deck a seat was dealt, which gives a bot that takes the seat
+       *  over its style. Absent means Balanced. */
+      deckOf?: (seat: SeatId) => DeckSource | null;
     } = {},
   ) {
+    this.deckOf = opts.deckOf ?? (() => null);
     this.hints = opts.hints === true;
     this.sharedSeats = new Set(opts.sharedSeats ?? []);
     this.drawAskMs = opts.drawAskMs ?? DRAW_ASK_MS;
@@ -1123,7 +1128,9 @@ export class HostSession {
   private takeOver(seat: SeatId, name: string, how: string): void {
     this.peers.delete(seat);
     this.chatBanned.delete(seat);
-    this.transport.setAgent(seat, new HeuristicAgent({ seed: seatSeed(seat) }));
+    // Normal, with the deck's style, like the "AI" box (`handSeat`): the
+    // Settings → Bots rows are for the seats that were bots at the deal.
+    this.transport.setAgent(seat, botAgentFor(seat, { deck: this.deckOf(seat) }));
     // MARK THE SEAT AS A BOT'S, but only for display. The seat name IS the
     // engine's seat id — renaming it would invalidate every option id, the
     // command log and every saved game — so the suffix is a label the mat
@@ -1228,7 +1235,7 @@ export class HostSession {
       this.transport.note(`${msg.seat} is back.`);
     }
     // TAKE THE SEAT BACK OFF THE BOT. A seat whose player left is handed
-    // to a `HeuristicAgent` (`takeOver`), and that agent goes on
+    // to a bot (`takeOver`), and that agent goes on
     // answering for it — so without this a returning player would sit
     // down and watch a bot play their turns. The label goes with it:
     // the mat says "Bot" for exactly as long as a bot is there.
