@@ -154,6 +154,7 @@ export const ACTION_CELL: Record<ActionStep, ActionCell> = {
   C: "resolve", // every Methuselah declined to block; last effects
   blocked: "blocks",
   afterBlockCombat: "blocks",
+  burning: "resolve", // a card may still save the vampire it would burn
   rushCombat: "resolve", // a successful rush's combat runs inside resolution
   beforeReferendum: "resolve",
   referendum: "resolve",
@@ -192,6 +193,7 @@ const ACTION_SAYS: Record<ActionStep, string> = {
   C: "no blocks; last effects before it resolves",
   blocked: "blocked",
   afterBlockCombat: "blocked; the block combat is over",
+  burning: "successful; a vampire is about to be burned",
   rushCombat: "successful; the rush's combat",
   beforeReferendum: "successful; before the referendum",
   referendum: "successful; the referendum is under way",

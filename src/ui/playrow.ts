@@ -50,6 +50,7 @@ export const PLAY_ROW: Record<WindowId, boolean> = {
   "diablerie.offer": false,
   oust: false,
   torpor: false,
+  burning: false,
   choice: false,
 };
 

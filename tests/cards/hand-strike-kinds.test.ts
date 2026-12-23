@@ -296,16 +296,19 @@ describe("a card's 'Strike: hand strike' is a hand strike (defect 4)", () => {
     expect(must(state, "M").blood).toBe(7);
   });
 
-  it("every card that strikes with strength plus a bonus prints 'hand strike', except Earthshock", () => {
+  it("every card that strikes with strength plus a bonus prints 'hand strike', except the ranged ones", () => {
     const text = new Map(catalog.cards.map((c) => [c.id, c.text]));
     const strength = cardSpecs.filter((s) =>
       s.modes.some((m) => m.effects.some((e) => e.kind === "strikeHandBonus")),
     );
     expect(strength.length).toBeGreaterThan(10);
     const other = strength.filter((s) => !/strike: hand strike/i.test(text.get(s.krcgId) ?? ""));
-    expect(other.map((s) => s.name)).toEqual(["Earthshock"]);
-    for (const m of other[0]!.modes) {
-      expect(m.effects.every((e) => e.kind === "strikeHandBonus" && e.ranged === true)).toBe(true);
+    // Kraken's Kiss: "Strike: strength+1 ranged damage."
+    expect(other.map((s) => s.name).sort()).toEqual(["Earthshock", "Kraken's Kiss"]);
+    for (const m of other.flatMap((s) => s.modes)) {
+      const strikes = m.effects.filter((e) => e.kind === "strikeHandBonus");
+      expect(strikes).toHaveLength(1);
+      expect(strikes.every((e) => e.kind === "strikeHandBonus" && e.ranged === true)).toBe(true);
     }
   });
 });

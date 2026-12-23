@@ -1006,6 +1006,24 @@ than the 1,130 in the table above; the difference is 3 Conviction cards
 a slightly different discipline test. Re-derive it rather than trusting
 either number.
 
+### Bundle E wave E9 — the combat kernel (4 library), 2026-12-23
+
+`docs/tzimisce-design.md` §8.10. Built Primal Instincts, Kraken's Kiss, Reform
+Body, and Blood of Acid. Library 1,083 → 1,087, crypt 419, total 1,502 →
+1,506, supported 1,290 → 1,294, precon decks 56 → 57. **Sabbat War's Tzimisce
+is whole, and so is Bundle E.**
+
+- **New:** a strike canceled for another (`cancelOwnStrike`); damage counted
+  over a combat (`damageWatch`); a window for a vampire who would be burned
+  (`burning`); and a strike resolution whose damage is applied together
+  (`strikeBatch`), only under Blood of Acid.
+- **Built cards changed:** none in what they do when nobody can save the
+  vampire. §8.10 lists the ones whose code path moved.
+- **Fuzz games with real decks** (`tests/engine/fuzz-decks.ts`): the bundle's
+  four decks at one table, in three seeds.
+- **Found, not fixed:** "prevent damage from the opposing minion's strike"
+  cards also stop environmental damage (§8.3, row 21).
+
 ### Bundle E waves E7 and E8 — blocks, extra draws, and hidden cards (5 library, 2 crypt), 2026-12-23
 
 `docs/tzimisce-design.md` §8.8 and §8.9. E7 built Read the Winds, Cardinal

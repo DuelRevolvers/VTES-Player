@@ -7,6 +7,7 @@
  */
 
 import { describe, expect, it } from "vitest";
+import playstyles from "../../config/deck-playstyles.json" with { type: "json" };
 import registry from "../../src/cards/registry.json";
 import type { CardRegistry } from "../../src/cards/types.ts";
 import { buildGame } from "../../src/ui/decks.ts";
@@ -333,12 +334,30 @@ describe("precon play-style lines", () => {
     expect(camarilla[0]).not.toBe(camarilla[1]);
   });
 
-  it("gives Third Edition's Tzimisce its own line, not the V5 decks'", () => {
-    // Sabbat War's "Tzimisce" gets a third when it's whole (wave E9).
+  it("gives the two legacy Tzimisce decks lines of their own, not the V5 decks'", () => {
     const line = (set: string) => preconStyle("Tzimisce", set);
     expect(line("Third Edition")).toMatch(/War Ghoul/);
+    expect(line("Sabbat War")).toMatch(/Sabbat elders/);
     expect(line("New Blood III")).toBe(line("Fifth Edition (Companion)"));
-    expect(line("Third Edition")).not.toBe(line("New Blood III"));
+    expect(new Set(["Third Edition", "Sabbat War", "New Blood III"].map(line)).size).toBe(3);
+  });
+
+  it("offers all four of Bundle E's Tzimisce decks, each with a playstyle", () => {
+    const decks = [
+      ["Sabbat Preconstructed", "Den of Fiends", "turtle"],
+      ["Sabbat War", "Tzimisce", "balanced"],
+      ["Third Edition", "Tzimisce", "bruiser"],
+      ["Third Edition", "Starter Kit Tzimisce", "bruiser"],
+    ] as const;
+    for (const [set, name, style] of decks) {
+      const p = supportedPrecons().find((d) => d.set === set && d.name === name);
+      expect(p?.unsupported, `${set} ${name}`).toEqual([]);
+      // The Starter Kit is a half deck, which the chooser lists as one.
+      expect(p!.halfDeck, `${set} ${name}`).toBe(name.startsWith("Starter Kit"));
+      expect(p!.playable, `${set} ${name}`).toBe(!name.startsWith("Starter Kit"));
+      expect(preconStyle(name, set)).not.toBeNull();
+      expect(playstyles.styles[`${set}|${name}` as keyof typeof playstyles.styles]).toBe(style);
+    }
   });
 
   it("shares one line between a clan's full deck and its New Blood half", () => {

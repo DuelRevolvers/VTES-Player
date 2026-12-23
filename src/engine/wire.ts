@@ -235,6 +235,8 @@ export const EVENT_SIGHT: { [K in GameEvent["type"]]: Sight<EventOf<K>> } = {
   LeftTorpor: PUBLIC,
   TorporPending: PUBLIC,
   TorporPrevented: PUBLIC,
+  BurnPending: PUBLIC,
+  BurnReplaced: PUBLIC,
   CardBurned: PUBLIC,
   CardToAshHeap: PUBLIC,
   // Every emitter takes it from the ash heap or names it on the way out of

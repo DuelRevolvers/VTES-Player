@@ -14,11 +14,12 @@
  *
  * This file holds the decks and the checks. Each seed is its own test file,
  * `fuzz/seed-<n>.test.ts`, because Vitest runs files side by side but the
- * tests inside one file in turn. To add a seed, add a file there.
+ * tests inside one file in turn. To add a seed, add a file there. Games with
+ * real preconstructed decks are in `fuzz-decks.ts`.
  */
 
 import { describe, expect, it } from "vitest";
-import type { CardInstance, GameState } from "../../src/engine/index.ts";
+import type { CardInstance, DecisionPoint, GameState, LegalOption } from "../../src/engine/index.ts";
 import {
   capacityOf,
   deckGatedIndex,
@@ -29,6 +30,8 @@ import {
 import { makeMinion, testRegistry } from "./fixtures.ts";
 
 const DECISION_CAP = 100_000;
+/** Why 15: see `fourSeatGame`. */
+export const FUZZ_MAX_TURNS = 15;
 
 /** Wave 134's vampires, dealt with their printed clan, Brujah antitribu. */
 const WAVE_134_CRYPT: ReadonlySet<string> = new Set([
@@ -280,6 +283,12 @@ function fourSeatGame(seed: number): GameState {
     // Wave E8: hands open to one seat, and a look at a library.
     "Pulse of the Canaille",
     "Scrying of Secrets",
+    // Wave E9: a strike canceled for another, damage added up over a combat,
+    // a burn replaced, and damage dealt back.
+    "Primal Instincts",
+    "Kraken's Kiss",
+    "Reform Body",
+    "Blood of Acid",
     // Wave D3 (docs/data-cards-plan.md §7.2): the union-filter master and
     // the chosen-Discipline trifle.
     "Abombwe",
@@ -2187,12 +2196,17 @@ function fourSeatGame(seed: number): GameState {
     // each minion they control") can give each of these 70-minion seats 70
     // pool, and that game is long, not stuck: over 4,000 decisions a turn.
     // 15 turns keep it under DECISION_CAP, which still catches a real loop.
-    maxTurns: 15,
+    maxTurns: FUZZ_MAX_TURNS,
   };
 }
 
-function playFuzzGame(seed: number): void {
-  const state = fourSeatGame(seed);
+/** Plays random legal moves to the end of the game and checks every
+ *  invariant. `watch` sees each decision and the option taken. */
+export function playFuzzGame(
+  seed: number,
+  state: GameState,
+  watch: (dp: DecisionPoint, chosen: LegalOption) => void = () => {},
+): void {
   const initialPools = new Map(state.seats.map((s) => [s.id, s.pool]));
   const initialBlood = new Map(
     state.seats.flatMap((s) => s.minions.map((m) => [m.id, m.blood] as const)),
@@ -2294,6 +2308,7 @@ function playFuzzGame(seed: number): void {
     }
 
     const choice = dp.options[agent.pick(dp.options.length)]!;
+    watch(dp, choice);
     try {
       engine.choose(choice.id);
     } catch (e) {
@@ -2375,6 +2390,11 @@ function playFuzzGame(seed: number): void {
             cap -= bonus;
           }
         }
+        // Violet Tremain's permanent loss, which no card in play carries
+        // [LSJ 20051103].
+        if (ev.type === "CapacityReduced" && ev.minion === m.id) {
+          cap -= ev.amount;
+        }
         if (ev.type === "VampireEnteredPlay" && ev.minion === m.id) {
           blood = ev.blood;
         }
@@ -2413,7 +2433,7 @@ function playFuzzGame(seed: number): void {
 export function fuzzSeed(seed: number): void {
   describe("random-playout fuzzing (seeded)", () => {
     it(`seed ${seed}: random legal play reaches game end with invariants intact`, () => {
-      playFuzzGame(seed);
+      playFuzzGame(seed, fourSeatGame(seed));
     });
   });
 }

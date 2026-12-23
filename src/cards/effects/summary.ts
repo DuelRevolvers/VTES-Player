@@ -273,6 +273,9 @@ export const EFFECT_TAGS: Record<EffectPrimitive["kind"], PlayEffectTag | null> 
   actionStun: "deny",
   burnIfNotBlocking: "deny",
   cancelReferendum: "deny",
+  // A second choice of strike, once the other strike is known.
+  cancelOwnStrike: "strikeAgain",
+  returnStrikeDamage: "returnedDamage",
   cancelStrikeCard: "deny",
   cancelCombatCard: "deny",
   combatCostModOnOpponent: "deny",

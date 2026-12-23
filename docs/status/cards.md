@@ -4,9 +4,9 @@ What's next for building cards. Update this file in place. The history of each w
 
 ## Next
 
-1. **Bundle E, Tzimisce, wave E9** (`docs/tzimisce-design.md` §1): the combat kernel, and the bundle's last wave. The bundle is open, and its questions use the recommended answers (§5). Waves E1 to E8 are built (December 23, 2026; §8).
+1. **Bundle G, Lasombra.** It has no design doc yet. Ask the owner before you open it.
 
-Bundles A, B, C, D, and F are finished. G and H aren't scheduled.
+Bundles A to F are finished. Bundle E, Tzimisce, was the last (December 23, 2026; `docs/tzimisce-design.md` §8). H isn't scheduled.
 
 One known engine gap has no owner decision yet: the engine draws a replacement before the as-played period, and page 7 puts the draw after it (`docs/brujah-camarilla-design.md` §13.8, row 9). Only Infernal Pursuit draws at the right time.
 

@@ -1,7 +1,8 @@
 # Bundle E — Tzimisce
 
-Status: **E1 to E8 are built** (December 23, 2026; §8). E9 is planned. The owner opened the bundle and said to use the recommended answer
-on each open question, so §5 records the answers that the waves use.
+Status: **built** (December 23, 2026; §8). All nine waves are in, and all four
+decks are at 100%. The owner opened the bundle and said to use the recommended
+answer on each open question, so §5 records the answers that the waves use.
 
 Line numbers are from the working tree at 0.13.79 plus the uncommitted
 wave 138 work. Search for the symbol if a line has moved.
@@ -593,7 +594,7 @@ Only "after resolution" effects can be played after it [ANK 20190425]
   none of the seven names. A non-bleed action, and a bleed *modifier*,
   aren't choices. A library of 3 shows 3.
 
-### Wave E9 — the combat kernel (4)
+### Wave E9 — the combat kernel (4): built, §8.10
 
 | Card | Decks | Needs | Built? |
 | --- | --- | --- | --- |
@@ -936,6 +937,8 @@ fuzz game. No Baali is dealt there, so it never offers Zara's rush.
 | 18 | A card played after a block resolves, before combat (Cats' Guidance; by reading, Forced Vigilance, Minor Irritation, and hand cards), is offered again before range in later rounds. Cardinal Sin isn't | Not fixed. Confirmed by a run for Cats' Guidance |
 | 19 | A locked but awake vampire that plays Eagle's Sight's superior is unlocked by it, though the card doesn't say so | Not fixed. Read only |
 | 20 | An action on another Methuselah's minion is undirected on some cards and directed on others (§8.7, "Which actions are directed") | Not fixed. It waits on the owner, because an earlier answer covers one of the cards |
+| 21 | A card that prevents "damage from the opposing minion's strike" is also offered against environmental damage, such as a retainer's or Blood of Acid's. Seen on Skin of Steel, Leathery Hide, and Superior Mettle; at least 10 other built cards print the words | Not fixed. Confirmed by a run. It was there before E9 |
+| 22 | A gun strike that Primal Instincts cancels still counts as a use of the gun, which only Glaser Rounds reads. No ruling found | Not fixed. Read only |
 
 ### 8.4 Wave E3 (December 23, 2026)
 
@@ -1216,3 +1219,84 @@ question, and no invariant failed.
 **Three decks are whole:** Den of Fiends, and Third Edition's Tzimisce and
 Starter Kit Tzimisce. Their playstyles and play-style lines are in (§6).
 Sabbat War's Tzimisce waits for E9.
+
+### 8.10 Wave E9 (December 23, 2026)
+
+**Where it is**
+
+- **Primal Instincts:** the effect `cancelOwnStrike`. A strike records what it
+  gave as it was chosen (`Strike.gifts`), and `takeBackStrike` returns all of
+  it: presses, maneuvers, additional strikes and their limit, and the Aim.
+- **Kraken's Kiss:** `torporAfterDamage` on the strike, which becomes a
+  `damageWatch` entry on the combat when the strike resolves. Its torpor goes
+  through `sendStakedToTorpor`, as the Wooden Stake's does. The steal is a
+  granted strike with `eachRound`.
+- **Reform Body:** the window `burning`. `wouldBurn` in the engine marks the
+  vampire (`burnPending`), `openBurning` asks, and `finishBurn` or
+  `replaceBurn` settles it. `burnNow` skips the question.
+- **Blood of Acid:** the effect `returnStrikeDamage`, `damageReturned` for the
+  round, and `strikeBatch` for one strike resolution (`settleStrikeBatch`).
+  A combat without the card never has a batch, and applies each item as its
+  prevention ends, as before.
+
+**When the burning window opens.** Only for the vampire's controller, only when
+their hand, library, or a card that stores cards for them holds a card that
+could replace the burn, and only when the vampire has its Discipline. All of
+that is public or is the same for a card in the hand and in the library, so the
+pause doesn't show who holds the card.
+
+- In a combat it's a combat card, for the two combatants only (p. 28).
+- Outside a combat it's a reaction, in another Methuselah's action (p. 12).
+- An action whose success burns somebody waits at the step `burning`, then
+  goes on in its usual order.
+
+**What differs from the design**
+
+1. **A blocker's diablerie never opens the window.** It happens in the action
+   of the victim's own controller (leaving torpor), and §5 question 9 rules
+   that out. The other two paths, the action and card effects, do.
+2. **Damage that a vampire can pay for burns its blood first** (p. 32), then
+   the window opens for the point that would burn him. So he goes to torpor
+   with 0 blood, or 2 at superior.
+3. **A vampire who fights on under Undead Persistence** stays in the combat
+   after he's saved, and goes to torpor when it ends, as that card says.
+4. **The action succeeds even when its diablerie is stopped.** Stealing Years
+   still attaches.
+5. **"Burn a vampire in torpor to gain 1 life"** (Nephandus) and the like give
+   nothing when the vampire is saved: no burn, no gain.
+6. **Anathema's pool isn't held back.** Its text joins the two with "and". A
+   saved vampire with no blood left is then burned by Anathema's own effect,
+   and can be asked again.
+7. **Flesh of Marble counts damage that's waiting** as already inflicted, so
+   it also stops the acid. That's the "lingering" prevention of
+   [ANK 20200517-2].
+
+**Built cards whose path changed,** with the same result when no window opens:
+Cloak of Blood, Stealing Years, Amaranth, Decapitate, Amam the Devourer,
+Gregory Winter, Nephandus, and every effect that burns a vampire. Two equal
+granted strikes are now one option, where they had the same id twice.
+
+**The bots.** Both take Reform Body, at superior when they can. They play Blood
+of Acid against a minion with a strength of 2 or more, and never with their
+last blood. The policy never cancels its own strike: that pays only with a
+better strike in hand, and it doesn't plan two plays ahead.
+
+**Fuzz games with real decks.** `tests/engine/fuzz-decks.ts` plays the
+bundle's four decks at one table, with every vampire ready, under the
+invariants and limits of the other seeds. Seeds 25, 138, and 252 each play all
+four E9 cards, and print a tally. Before they were chosen, seeds 1 to 540 ran
+once:
+
+- 22 of the first 360 failed on Violet Tremain's capacity loss. The engine was
+  right, and the check's own count didn't know the event `CapacityReduced`.
+  With that fixed, all 540 pass.
+- 8 seeds were reloaded from a save in the middle of both new steps, and
+  replayed from their commands. Each ended the same.
+- Vampires whose ability is only a number or a permission, such as Anton, are
+  in play and never offered.
+
+**Tests.** `tests/cards/tzimisce-kernel.test.ts` and
+`tests/ai/tzimisce-kernel.test.ts`.
+
+**All four decks are whole.** Sabbat War's Tzimisce has its playstyle and its
+play-style line (§6). The chooser lists the Starter Kit as a half deck.

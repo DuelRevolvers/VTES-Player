@@ -346,6 +346,13 @@ export interface EngineOps {
    *  an additional card and discard" (Infernal Pursuit superior), for the
    *  card's player. docs/brujah-camarilla-design.md §14.4 */
   grantReplaceExtra(play: CardPlayFrame): void;
+  /** "Cancel this acting vampire's strike and choose a new one" (Primal
+   *  Instincts superior). docs/tzimisce-design.md §8.10 */
+  cancelOwnStrike(play: CardPlayFrame): void;
+  /** "During each strike resolution this round, the opposing minion takes
+   *  environmental damage equal to the amount of damage they successfully
+   *  inflict on this vampire" (Blood of Acid). docs/tzimisce-design.md §8.10 */
+  returnStrikeDamage(play: CardPlayFrame, aggravated: boolean): void;
   /** "Strikes that are not hand strikes cannot be used this round (by
    *  either combatant)" (Immortal Grapple). */
   restrictToHandStrikes(): void;
@@ -1014,8 +1021,14 @@ export interface EngineOps {
    *  get to close range" (Angel's Gift). */
   grantCloseManeuver(play: CardPlayFrame): void;
   /** Burn a minion from play: attached cards burn with it (p. 11); if it
-   *  was a combatant, the combat ends (p. 30). */
-  burnMinion(minion: MinionId): void;
+   *  was a combatant, the combat ends (p. 30). A vampire whose controller
+   *  could answer waits for the `burning` window first, so don't read the
+   *  minion as gone on the next line. `gain` is what the burn buys ("to
+   *  gain 1 life"), and comes only with it. */
+  burnMinion(minion: MinionId, gain?: { minion: MinionId; amount: number }): void;
+  /** "Instead, this vampire goes to torpor", and "gains 2 blood" (Reform
+   *  Body), for a vampire about to be burned. docs/tzimisce-design.md §8.10 */
+  replaceBurn(minion: MinionId, gainBlood: number): void;
   /** The diablerie resolution as one indivisible unit (p. 34): all the
    *  victim's blood moves to the diablerist, the victim is burned, then a
    *  blood-hunt referendum is conducted (p. 35). */
@@ -1273,6 +1286,9 @@ export interface CardStrikeParams {
   /** "If more than N damage is inflicted with this strike, ignore the
    *  excess" (Quick Jab). */
   capDamage?: number;
+  /** "If this striking minion takes N or more damage this combat, they go to
+   *  torpor" (Kraken's Kiss). docs/tzimisce-design.md §8.10 */
+  torporAfterDamage?: number;
   /** "…and prevent N damage from the opposing minion's strike during this
    *  strike resolution" (Stunt Cycle). */
   preventOpposing?: number;
@@ -1377,6 +1393,11 @@ export interface CardHandler {
    *  windows MUST declare it, or the window never opens for its deck.
    *  docs/meialua-ideas-design.md §2.2 */
   deckGatedWindows?: readonly DeckGatedWindow[];
+  /** Could `minion` play this card in the `burning` window, going only by
+   *  what the table can see (its Disciplines, what it has played)? The
+   *  window opens on this and the deck, never on a hand. A handler that
+   *  lists `burning` in `deckGatedWindows` must have it. */
+  couldReplaceBurn?(minion: MinionState, state: GameState): boolean;
   /** Cost burned from the playing minion. Non-action cards pay when
    *  played, win or lose; action cards pay at resolution, only on
    *  success (p. 27). */
@@ -2552,12 +2573,14 @@ export type HandlerRegistry = Record<string, CardHandler>;
 export type DeckGatedWindow =
   | "action.afterResolution"
   | "combat.beforeResolution"
-  | "combat.damageResolution";
+  | "combat.damageResolution"
+  | "burning";
 
 export const DECK_GATED_WINDOWS: readonly DeckGatedWindow[] = [
   "action.afterResolution",
   "combat.beforeResolution",
   "combat.damageResolution",
+  "burning",
 ];
 
 export function isDeckGatedWindow(w: WindowId): w is DeckGatedWindow {
@@ -2579,6 +2602,7 @@ export function deckGatedIndex(registry: HandlerRegistry): DeckGatedIndex {
     "action.afterResolution": new Set(),
     "combat.beforeResolution": new Set(),
     "combat.damageResolution": new Set(),
+    burning: new Set(),
   };
   for (const [name, handler] of Object.entries(registry)) {
     for (const w of handler.deckGatedWindows ?? []) index[w].add(name);
