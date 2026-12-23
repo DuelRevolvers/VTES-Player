@@ -2386,6 +2386,12 @@ export type EffectPrimitive =
    *  it all moves at once [ANK 20190717-1].
    *  docs/brujah-camarilla-design.md §10 */
   | { kind: "rearrangeEquipment" }
+  /** "Move as much blood (or life) and/or equipment from the acting minion
+   *  to any ready vampires you control" (Rave). The plan is made before
+   *  the action is announced (p. 25), through `prePlayPlan`, and carried
+   *  out all at once at resolution.
+   *  docs/brujah-antitribu-design.md §10.4 */
+  | { kind: "moveToVampires" }
   /** "Move the top card from your crypt to your uncontrolled region"
    *  (Effective Management). *"Cannot be played when the target crypt is
    *  empty"* [RTR 20000501], so the option is gated, not a no-op. */
@@ -3384,6 +3390,11 @@ export interface CardSpec {
      *  normal)" — compiled by `addCombatEquip`, the helper the hand
      *  vampires' `combatEquip` uses. docs/malkavian-design.md §14.4 */
     combatEquip?: { tags: string[]; once?: true; unlessHolding?: string[] };
+    /** "During your influence phase, this minion may equip with a
+     *  non-location, non-unique equipment card from your hand" (Pier 13) —
+     *  once each influence phase (p. 16), not an action, and in torpor too
+     *  (owner, 2026-12-22). docs/brujah-antitribu-design.md §10.4 */
+    phaseEquip?: { nonUniqueOnly?: boolean; nonLocationOnly?: boolean };
     /** "…they can equip with the FIRST equipment you find in your library
      *  as a +N stealth equip action" (Vast Wealth) — a granted action
      *  whose effect is a deterministic search (§4). */
@@ -3418,6 +3429,8 @@ export interface CardSpec {
       redirectsDraw?: boolean;
       /** "…while this Ravnos is ready" — gates `redirectsDraw` only. */
       requiresReadyBearer?: boolean;
+      /** "…this RAVNOS" — gates `redirectsDraw` the same way. */
+      redirectBearerClan?: string;
       /** "If this location has no cards on it, burn it." */
       burnWhenEmpty?: boolean;
       /** "During your unlock phase, you can move the top card of your
@@ -5147,7 +5160,26 @@ export interface CardSpec {
      *  cost is not paid" (Sword of the Archangel). The V5 pool's only two
      *  keyword cards are unsupported, so this correctly matches nothing
      *  today. docs/weapon-riders-design.md §5 */
-    cancelKeywordCard?: { blood: number; keywords: string[] };
+    cancelKeywordCard?: {
+      blood: number;
+      keywords: string[];
+      /** "…THIS SALUBRI can burn 1 blood": another clan's bearer can't
+       *  (p. 41; docs/brujah-antitribu-design.md §10.6). */
+      clan?: string;
+    };
+    /** "ONLY USABLE BY Brujah antitribu" (Sword of Judgment) — a minion of
+     *  another clan can carry it, but gets no strike and no additional
+     *  strike from it. docs/brujah-antitribu-design.md §10.4 */
+    usableByClan?: string;
+    /** "The bearer gets an optional additional strike (limited) each
+     *  round, even if they don't use this weapon's strike" (Sword of
+     *  Judgment). docs/brujah-antitribu-design.md §10.4 */
+    additionalStrikeEachRound?: boolean;
+    /** "If MORE THAN N damage is inflicted on an opposing vampire by this
+     *  weapon in a given combat, that vampire is sent to torpor", and the
+     *  weapon follows them (Wooden Stake).
+     *  docs/brujah-antitribu-design.md §10.4 */
+    torporOverDamage?: number;
     /** "Once each turn, if the opposing vampire is burned during this
      *  weapon's strike resolution and the bearer remains ready, the
      *  bearer can unlock at the end of combat" (Sword of the Archangel).

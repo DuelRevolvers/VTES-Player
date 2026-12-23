@@ -293,6 +293,30 @@ describe("Jack of Both Sides: equip or employ from hand, 1 pool or up to 2 blood
     expect(alice(state).pool).toBe(10);
   });
 
+  it("Ravnos Cache pays for the equipment once, not for Jack as well", () => {
+    // The payment's param was also read as the ACTION's own payment, which
+    // locked the Cache before the equipment could use it.
+    const { state } = jackBoard([".44 Magnum"]);
+    alice(state).permanents.push({
+      card: { id: "cache", name: "Ravnos Cache" },
+      controller: "Alice",
+      locked: false,
+      usedThisPhase: false,
+      statics: {},
+      tags: ["location", "Ravnos Cache"],
+      counters: 2,
+      costSource: { for: "equipment", pays: ["blood", "pool"], locks: true },
+    });
+    alice(state).pool = 1;
+    const engine = new VtesEngine(state, registryFor(state, testRegistry));
+    const paid = playOptions(engine, JACK.name).find((o) => o.includes("cache/0/1"));
+    expect(paid).toBeDefined();
+    resolve(engine, state, paid!);
+    expect(alice(state).pool).toBe(1);
+    expect(alice(state).permanents[0]).toMatchObject({ counters: 1, locked: true });
+    expect(find(state, "V1").attached.map((p) => p.card.name)).toContain(".44 Magnum");
+  });
+
   it("a 2-pool weapon costs 1 pool; a 2-blood retainer costs no blood; a 1-blood one, none either", () => {
     const rifle = jackBoard(["Sniper Rifle"]);
     resolve(rifle.engine, rifle.state, playOptions(rifle.engine, JACK.name)[0]!);

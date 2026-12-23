@@ -1006,6 +1006,30 @@ than the 1,130 in the table above; the difference is 3 Conviction cards
 a slightly different discipline test. Re-derive it rather than trusting
 either number.
 
+### Bundle C wave 138 — equipment and Rave (4 library), 2026-12-22, 0.13.80
+
+`docs/brujah-antitribu-design.md` §10 (built note §10.9), after the
+owner's 2026-12-22 answers to §10.6. Sword of Judgment, Wooden Stake,
+Pier 13, Port of Baltimore, and Rave. Library 1,055 → 1,059, crypt 387,
+total 1,442 → 1,446, supported 1,243 → 1,247, precon decks 50 → 51.
+**Sabbat War Brujah antitribu is at 100% and joins the chooser**, which
+finishes Bundle C. Black Hand's Toreador antitribu becomes dealable at an
+Any card table.
+
+- **New:** `weapon.usableByClan`, `weapon.additionalStrikeEachRound`,
+  `weapon.torporOverDamage`, `permanent.phaseEquip`, the action effect
+  `moveToVampires` with the hook `prePlayPlan`, the condition
+  `bearerClan`, and `locationsOf`.
+- **Rule change (owner):** moving equipment no longer asks the card's
+  requirement [ANK 20180719-3], and a card that names its bearer works
+  only for that bearer (Treasured Samadji, Enchanted Marionette, Shilmulo
+  Tarot, Sword of the Archangel).
+- **Found:** a minion that "cannot have or use equipment" could take it
+  with the equip action or Nod; equipping from the hand without an action
+  skipped "only one" and "cannot have equipment", and Ravnos Cache
+  couldn't pay for it; and a location on a minion couldn't be stolen,
+  voted on, or counted.
+
 ### Bundle D wave D6 — uncontrolled regions and locations (2 library, 1 crypt), 2026-12-18, 0.13.38
 
 `docs/brujah-camarilla-design.md` §11. The wave built Menele (G3), Cairo

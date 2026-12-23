@@ -753,7 +753,7 @@ export function handSizeOf(state: GameState, seatId: SeatId): number {
         if (a.whileInCombat && !state.frames.some((f) => f.kind === "combat" && (f.acting === m.id || f.opposing === m.id))) {
           continue;
         }
-        const n = a.perLocation ? s.permanents.filter((x) => x.tags.includes("location")).length : 1;
+        const n = a.perLocation ? locationsOf(state, s.id).length : 1;
         size += a.amount * n;
       }
     }
@@ -1409,6 +1409,9 @@ function conditionHolds(
     if (!have) return false;
     if (c.bearerDiscipline.level === "superior" && have !== "superior") return false;
   }
+  // "THIS RAVNOS gets +1 bleed" (Treasured Samadji): the equipment names
+  // its bearer, and only that type of bearer uses it (p. 41).
+  if (c.bearerClan !== undefined && bearer.clan !== c.bearerClan) return false;
   // "…in combat with a Brujah" — read off the live combat frame, so it
   // is true exactly while the fight lasts and needs no cleanup.
   if (c.inCombatWith) {
@@ -1438,7 +1441,7 @@ function conditionHolds(
       if (!has) return false;
     }
     if (cc.locations !== undefined) {
-      const n = seat.permanents.filter((p) => p.tags.includes("location")).length;
+      const n = locationsOf(state, seat.id).length;
       if (cc.locations === "none" && n > 0) return false;
       if (cc.locations === "some" && n === 0) return false;
     }
@@ -1783,10 +1786,15 @@ export function equipmentMovable(bearer: MinionState, p: PermanentInPlay): boole
  * - It is EQUIPMENT in play: Living Manse and the other "does not count
  *   as equipment" locations carry no `equipment` tag.
  * - `from` may let it go (`equipmentMovable`, Eye of Hazimel).
- * - `to` could play it: its clan or Discipline requirement (owner,
- *   2026-12-18, §12.5).
+ * - `to` can have equipment at all (`cannotBeEquipped`, Bone Shambler).
  * - "A minion can have only one": no second card with its key, counting
  *   `alsoKeys`, the keys of the other cards taken in the same action.
+ *
+ * The card's clan or Discipline requirement is NOT asked: it is for
+ * playing the card, and moving it isn't playing it [ANK 20180719-3]
+ * (owner, 2026-12-22). A card that names its bearer is used only by that
+ * type of bearer (p. 41), which each card's own clauses ask.
+ * docs/brujah-antitribu-design.md §10.6
  */
 export function mayTakeEquipment(
   registry: HandlerRegistry,
@@ -1796,11 +1804,60 @@ export function mayTakeEquipment(
   alsoKeys: readonly string[] = [],
 ): boolean {
   if (!p.tags.includes("equipment") || !equipmentMovable(from, p)) return false;
-  const h = registry[p.card.name];
-  if (h?.modesPlayableBy && h.modesPlayableBy(to, false).length === 0) return false;
-  const key = h?.exclusiveKey;
+  if (cannotBeEquipped(to, "equipment")) return false;
+  const key = registry[p.card.name]?.exclusiveKey;
   if (key && (alsoKeys.includes(key) || to.attached.some((a) => a.tags.includes(key)))) return false;
   return true;
+}
+
+/**
+ * "This ally cannot have or use equipment (or retainers)" (Bone Shambler,
+ * Gravebound Drone). Read off the minion's OWN card text — an ally carries
+ * it as a self-attached entry — so a piece of equipment already on some
+ * other minion can never make this true by accident.
+ * docs/wraith-zombie-design.md §4
+ */
+export function cannotBeEquipped(m: MinionState, kind: "equipment" | "retainer"): boolean {
+  const st = m.attached.find((e) => e.card.id === m.id)?.statics.cannotBeEquipped;
+  if (!st) return false;
+  return kind === "equipment" ? true : st.retainers === true;
+}
+
+/** The minions `seat` may put a location on when they take control of it:
+ *  any of theirs [RTR 19960112], but not one that would then have two of
+ *  an "only one" card (Living Manse). */
+export function locationBearers(
+  state: GameState,
+  registry: HandlerRegistry,
+  p: PermanentInPlay,
+  seat: SeatId,
+): MinionState[] {
+  const key = registry[p.card.name]?.exclusiveKey;
+  return getSeat(state, seat).minions.filter(
+    (m) => key === undefined || !m.attached.some((a) => a !== p && a.tags.includes(key)),
+  );
+}
+
+/**
+ * Every location a Methuselah controls: in their play area, and on a
+ * minion (Palatial Estate, Pier 13: "represents a location and does not
+ * count as equipment while in play"). One question, because the readers
+ * that asked only `seat.permanents` could not steal, burn or count the
+ * second kind [RTR 19960112]. docs/brujah-antitribu-design.md §10.6
+ */
+export function locationsOf(state: GameState, seatId: SeatId): PermanentInPlay[] {
+  const out: PermanentInPlay[] = [];
+  for (const s of state.seats) {
+    for (const p of s.permanents) {
+      if ((p.controller ?? s.id) === seatId && p.tags.includes("location")) out.push(p);
+    }
+    for (const m of s.minions) {
+      for (const p of m.attached) {
+        if (p.tags.includes("location") && (p.controller ?? s.id) === seatId) out.push(p);
+      }
+    }
+  }
+  return out;
 }
 
 /** "A minion with one or more stun counters does not unlock as normal at
@@ -2512,6 +2569,9 @@ export function unlockSuppressed(state: GameState, minion: MinionId): boolean {
   // the minion and every seat's play area is asked
   // (docs/pay-to-unlock-design.md §2).
   const who = findMinion(state, minion);
+  // "…as long as he or she remains in torpor" (Wooden Stake), with or
+  // without the Stake [LSJ 19980831].
+  if (who?.noUnlockWhileInTorpor && who.inTorpor) return true;
   // The clan bar is compared FIELD-PRESENT first: a card with no
   // `clanDoesNotUnlock` and a minion with no clan are both `undefined`, and
   // `undefined === undefined` suppressed every clanless minion's unlock —

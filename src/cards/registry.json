@@ -1,5 +1,5 @@
 {
- "fetchedAt": "2026-12-18T22:06:40.839Z",
+ "fetchedAt": "2026-12-23T05:48:02.619Z",
  "pool": [
   "Fifth Edition",
   "Fifth Edition (Anarch)",
@@ -13375,6 +13375,29 @@
    },
    "supported": true
   },
+  "101400": {
+   "card": {
+    "kind": "library",
+    "id": 101400,
+    "name": "Pier 13, Port of Baltimore",
+    "types": [
+     "Equipment"
+    ],
+    "clans": [],
+    "disciplines": [],
+    "poolCost": null,
+    "bloodCost": 2,
+    "cardText": "This equipment card represents a location and does not count as equipment while in play. Unique.\nDuring your influence phase, this minion may equip with a non-location, non-unique equipment card from your hand (requirements and cost apply as normal). This is not an action and cannot be blocked.",
+    "burnOption": false,
+    "image": "https://static.krcg.org/card/pier13portofbaltimore.jpg",
+    "sets": [
+     "Sabbat War",
+     "Third Edition",
+     "Keepers of Tradition"
+    ]
+   },
+   "supported": true
+  },
   "101401": {
    "card": {
     "kind": "library",
@@ -15257,6 +15280,28 @@
     "image": "https://static.krcg.org/card/ratswarning.jpg",
     "sets": [
      "New Blood"
+    ]
+   },
+   "supported": true
+  },
+  "101549": {
+   "card": {
+    "kind": "library",
+    "id": 101549,
+    "name": "Rave",
+    "types": [
+     "Action"
+    ],
+    "clans": [],
+    "disciplines": [],
+    "poolCost": null,
+    "bloodCost": null,
+    "cardText": "+1 stealth action.\nMove as much blood (or life) and/or equipment from the acting minion to any ready vampires you control.",
+    "burnOption": false,
+    "image": "https://static.krcg.org/card/rave.jpg",
+    "sets": [
+     "Sabbat War",
+     "Third Edition"
     ]
    },
    "supported": true
@@ -18207,6 +18252,31 @@
     "sets": [
      "Lords of the Night",
      "Print on Demand"
+    ]
+   },
+   "supported": true
+  },
+  "101919": {
+   "card": {
+    "kind": "library",
+    "id": 101919,
+    "name": "Sword of Judgment",
+    "types": [
+     "Equipment"
+    ],
+    "clans": [
+     "Brujah antitribu"
+    ],
+    "disciplines": [],
+    "poolCost": 2,
+    "bloodCost": null,
+    "cardText": "Unique melee weapon.\nStrength+1 damage each strike, with an optional additional strike (limited) each round. Only usable by Brujah antitribu.",
+    "burnOption": false,
+    "image": "https://static.krcg.org/card/swordofjudgment.jpg",
+    "sets": [
+     "Sabbat",
+     "Sabbat War",
+     "Third Edition"
     ]
    },
    "supported": true
@@ -21237,6 +21307,33 @@
      "Sabbat War",
      "Kindred Most Wanted",
      "Third Edition"
+    ]
+   },
+   "supported": true
+  },
+  "102192": {
+   "card": {
+    "kind": "library",
+    "id": 102192,
+    "name": "Wooden Stake",
+    "types": [
+     "Equipment"
+    ],
+    "clans": [],
+    "disciplines": [],
+    "poolCost": null,
+    "bloodCost": null,
+    "cardText": "Melee weapon.\nStrike: strength damage. If more than 1 damage is inflicted on an opposing vampire by this weapon in a given combat, that vampire is sent to torpor. In that case, this card is transferred to that vampire, and he or she doesn't unlock as normal during the unlock phase as long as he or she remains in torpor.",
+    "burnOption": false,
+    "image": "https://static.krcg.org/card/woodenstake.jpg",
+    "sets": [
+     "Jyhad",
+     "Vampire: The Eternal Struggle",
+     "Sabbat War",
+     "Camarilla Edition",
+     "Black Hand",
+     "Third Edition",
+     "Keepers of Tradition"
     ]
    },
    "supported": true
@@ -39790,6 +39887,284 @@
     },
     {
      "id": 201222,
+     "copies": 1
+    }
+   ]
+  },
+  {
+   "set": "Sabbat War",
+   "name": "Brujah antitribu",
+   "cards": [
+    {
+     "id": 100001,
+     "copies": 1
+    },
+    {
+     "id": 100020,
+     "copies": 1
+    },
+    {
+     "id": 100046,
+     "copies": 5
+    },
+    {
+     "id": 100049,
+     "copies": 1
+    },
+    {
+     "id": 100115,
+     "copies": 1
+    },
+    {
+     "id": 100135,
+     "copies": 1
+    },
+    {
+     "id": 100195,
+     "copies": 1
+    },
+    {
+     "id": 100199,
+     "copies": 1
+    },
+    {
+     "id": 100227,
+     "copies": 3
+    },
+    {
+     "id": 100266,
+     "copies": 2
+    },
+    {
+     "id": 100271,
+     "copies": 1
+    },
+    {
+     "id": 100312,
+     "copies": 1
+    },
+    {
+     "id": 100511,
+     "copies": 1
+    },
+    {
+     "id": 100545,
+     "copies": 1
+    },
+    {
+     "id": 100560,
+     "copies": 1
+    },
+    {
+     "id": 100586,
+     "copies": 2
+    },
+    {
+     "id": 100640,
+     "copies": 3
+    },
+    {
+     "id": 100672,
+     "copies": 1
+    },
+    {
+     "id": 100698,
+     "copies": 1
+    },
+    {
+     "id": 100704,
+     "copies": 1
+    },
+    {
+     "id": 100744,
+     "copies": 2
+    },
+    {
+     "id": 100760,
+     "copies": 2
+    },
+    {
+     "id": 100811,
+     "copies": 1
+    },
+    {
+     "id": 100897,
+     "copies": 2
+    },
+    {
+     "id": 100898,
+     "copies": 1
+    },
+    {
+     "id": 100959,
+     "copies": 1
+    },
+    {
+     "id": 101073,
+     "copies": 1
+    },
+    {
+     "id": 101081,
+     "copies": 1
+    },
+    {
+     "id": 101089,
+     "copies": 2
+    },
+    {
+     "id": 101107,
+     "copies": 1
+    },
+    {
+     "id": 101160,
+     "copies": 1
+    },
+    {
+     "id": 101190,
+     "copies": 1
+    },
+    {
+     "id": 101227,
+     "copies": 1
+    },
+    {
+     "id": 101229,
+     "copies": 1
+    },
+    {
+     "id": 101249,
+     "copies": 1
+    },
+    {
+     "id": 101400,
+     "copies": 1
+    },
+    {
+     "id": 101424,
+     "copies": 1
+    },
+    {
+     "id": 101515,
+     "copies": 1
+    },
+    {
+     "id": 101523,
+     "copies": 2
+    },
+    {
+     "id": 101524,
+     "copies": 2
+    },
+    {
+     "id": 101549,
+     "copies": 1
+    },
+    {
+     "id": 101685,
+     "copies": 1
+    },
+    {
+     "id": 101779,
+     "copies": 1
+    },
+    {
+     "id": 101819,
+     "copies": 1
+    },
+    {
+     "id": 101877,
+     "copies": 1
+    },
+    {
+     "id": 101910,
+     "copies": 1
+    },
+    {
+     "id": 101919,
+     "copies": 1
+    },
+    {
+     "id": 101945,
+     "copies": 1
+    },
+    {
+     "id": 101952,
+     "copies": 1
+    },
+    {
+     "id": 101983,
+     "copies": 1
+    },
+    {
+     "id": 101993,
+     "copies": 1
+    },
+    {
+     "id": 102012,
+     "copies": 2
+    },
+    {
+     "id": 102023,
+     "copies": 1
+    },
+    {
+     "id": 102061,
+     "copies": 4
+    },
+    {
+     "id": 102137,
+     "copies": 2
+    },
+    {
+     "id": 102192,
+     "copies": 1
+    },
+    {
+     "id": 200071,
+     "copies": 1
+    },
+    {
+     "id": 200220,
+     "copies": 1
+    },
+    {
+     "id": 200352,
+     "copies": 1
+    },
+    {
+     "id": 200483,
+     "copies": 1
+    },
+    {
+     "id": 200610,
+     "copies": 1
+    },
+    {
+     "id": 200662,
+     "copies": 1
+    },
+    {
+     "id": 201187,
+     "copies": 1
+    },
+    {
+     "id": 201190,
+     "copies": 1
+    },
+    {
+     "id": 201225,
+     "copies": 1
+    },
+    {
+     "id": 201237,
+     "copies": 1
+    },
+    {
+     "id": 201259,
+     "copies": 1
+    },
+    {
+     "id": 201442,
      "copies": 1
     }
    ]

@@ -918,6 +918,11 @@ export interface EngineOps {
     /** "The cost of that card is reduced by 1 pool or by up to 2 blood"
      *  (Jack of Both Sides): taken off the price, never below 0. */
     cut?: { pool: number; blood: number };
+    /** "Minions you control can lock this location to use those counters to
+     *  pay some or all of the … cost of equipment they equip" (Ravnos
+     *  Cache): the `payFrom` split the option carried, as an action card's
+     *  is. docs/brujah-antitribu-design.md §10.5 */
+    payFrom?: string;
     /** Counters the card enters play with ("put 3 pathos counters on that
      *  equipment", Grasp the Ghostly). */
     counters?: number;
@@ -1348,6 +1353,17 @@ export interface CardHandler {
     option: Extract<LegalOption, { kind: "playCard" }>,
     state: GameState,
   ): { remaining: number; candidates: MinionId[] } | null;
+  /** "Move as much blood and/or equipment … to any ready vampires you
+   *  control" (Rave): the general form of the picks, for a plan that isn't
+   *  a list of minions. Returns the answers to the NEXT question the play
+   *  owes, each with the params it adds to the play, or null when the plan
+   *  is finished. Never an empty list, which would leave the seat with
+   *  nothing to answer. docs/brujah-antitribu-design.md §10.4 */
+  prePlayPlan?(
+    option: Extract<LegalOption, { kind: "playCard" }>,
+    state: GameState,
+    registry: HandlerRegistry,
+  ): Array<{ key: string; label: string; params: Record<string, string> }> | null;
   /** "If the action to equip with / recruit THIS CARD is successful, unlock
    *  the acting minion at the end of the turn" (Baseball Bat, Repo Man) /
    *  "…during the next discard phase" (Powder of Rigidity). Read where the
@@ -1450,6 +1466,13 @@ export interface CardHandler {
     handBonus: number;
     ranged: boolean;
     aggravated: boolean;
+    /** "If more than N damage is inflicted … that vampire is sent to
+     *  torpor" (Wooden Stake). docs/brujah-antitribu-design.md §10.4 */
+    torporOverDamage?: number;
+    /** "Only usable by Brujah antitribu" (Sword of Judgment): another
+     *  clan's minion may carry it but not strike with it, by a card that
+     *  says "use a melee weapon strike" either. */
+    usableByClan?: string;
   };
   weaponProfile?: {
     /** Strength and other bonuses are NOT counted [LSJ 20020821]

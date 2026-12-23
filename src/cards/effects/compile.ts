@@ -111,6 +111,9 @@ import {
   meetsTitleAsThough,
   equipmentMovable,
   mayTakeEquipment,
+  cannotBeEquipped,
+  locationBearers,
+  locationsOf,
   halvedCost,
 } from "../../engine/index.ts";
 import type {
@@ -818,7 +821,15 @@ function rearrangeFeasible(
 ): boolean {
   const items = rearrangeItems(state, seat);
   const movable = new Set(items.map((i) => i.card));
-  const ready = getSeat(state, seat).minions.filter(isReady).map((m) => m.id);
+  // "This ally cannot have or use equipment" (Bone Shambler): never a
+  // destination.
+  for (const to of plan.values()) {
+    const m = findMinion(state, to);
+    if (m && cannotBeEquipped(m, "equipment")) return false;
+  }
+  const ready = getSeat(state, seat)
+    .minions.filter((m) => isReady(m) && !cannotBeEquipped(m, "equipment"))
+    .map((m) => m.id);
   const keyOf = (name: string): string | undefined => registry[name]?.exclusiveKey;
   // Keys that stay put whatever Nod does: cards on a minion that are not
   // being rearranged (a retainer, an immovable Eye of Hazimel).
@@ -867,6 +878,123 @@ function rearrangeFeasible(
     return false;
   };
   return search(0);
+}
+
+/** "a>b,c>d" pairs, in the order they were chosen (Rave's plan). */
+function parsePairs(raw: string | undefined): Array<[string, string]> {
+  return (raw ?? "")
+    .split(",")
+    .filter(Boolean)
+    .map((pair) => pair.split(">") as [string, string]);
+}
+
+/**
+ * Rave's next question: "Move as much blood (or life) and/or equipment
+ * from the acting minion to any ready vampires you control."
+ *
+ * One question for each piece of equipment, then "how much blood to which
+ * vampire" until the player is done. `gear` holds card>vampire, with "-"
+ * for a card that stays; `blood` holds vampire>amount in the order named,
+ * which is the order they are filled in if the actor is short at
+ * resolution (owner, 2026-12-22). Every answer leaves a plan that moves at
+ * least one thing within reach. Null when the plan is finished, and an
+ * EMPTY list only for a play with nothing to move, which is not offered.
+ * docs/brujah-antitribu-design.md §10.4
+ */
+function movePlanAnswers(
+  actor: MinionState,
+  state: GameState,
+  registry: HandlerRegistry,
+  params: Record<string, string>,
+): Array<{ key: string; label: string; params: Record<string, string> }> | null {
+  if (params["planned"] === "1") return null;
+  const gear = parsePairs(params["gear"]);
+  const blood = parsePairs(params["blood"]);
+  const receivers = getSeat(state, actor.controller).minions.filter(
+    (m) => m.id !== actor.id && m.kind === "vampire" && isReady(m),
+  );
+  const takers = (p: PermanentInPlay): MinionState[] =>
+    receivers.filter((to) => {
+      const alsoKeys = gear
+        .filter(([, dest]) => dest === to.id)
+        .map(([c]) => actor.attached.find((x) => x.card.id === c)?.card.name ?? "")
+        .map((n) => registry[n]?.exclusiveKey)
+        .filter((k): k is string => k !== undefined);
+      return mayTakeEquipment(registry, actor, p, to, alsoKeys);
+    });
+  const open = actor.attached.filter(
+    (p) => !gear.some(([c]) => c === p.card.id) && takers(p).length > 0,
+  );
+  const spare = actor.blood - blood.reduce((n, [, amount]) => n + Number(amount), 0);
+  const thirsty =
+    spare <= 0
+      ? []
+      : receivers.filter((m) => canGainBlood(m) && !blood.some(([id]) => id === m.id));
+  const moves = blood.length > 0 || gear.some(([, dest]) => dest !== "-");
+  const next = open[0];
+  if (next) {
+    const add = (dest: string): Record<string, string> => ({
+      gear: [...gear, [next.card.id, dest]].map((x) => x.join(">")).join(","),
+    });
+    const out = takers(next).map((to) => ({
+      key: `${next.card.id}:${to.id}`,
+      label: `${next.card.name} to ${to.name}`,
+      params: add(to.id),
+    }));
+    if (moves || open.length > 1 || thirsty.length > 0) {
+      out.push({
+        key: `${next.card.id}:-`,
+        label: `leave ${next.card.name} on ${actor.name}`,
+        params: add("-"),
+      });
+    }
+    return out;
+  }
+  if (thirsty.length === 0) return moves ? null : [];
+  const what = actor.kind === "ally" ? "life" : "blood";
+  const out: Array<{ key: string; label: string; params: Record<string, string> }> = [];
+  for (const to of thirsty) {
+    for (let n = 1; n <= Math.min(spare, capacityOf(to) - to.blood); n++) {
+      out.push({
+        key: `${to.id}:${n}`,
+        label: `${n} ${what} to ${to.name}`,
+        params: { blood: [...blood, [to.id, String(n)]].map((x) => x.join(">")).join(",") },
+      });
+    }
+  }
+  if (moves) out.push({ key: "done", label: `move no more ${what}`, params: { planned: "1" } });
+  return out;
+}
+
+/** Carry out Rave's plan: the equipment first, so that an ally who gives
+ *  their last life still hands it over, then the blood. A vampire who is no
+ *  longer ready gets nothing, and their share stays with the actor. */
+function applyMovePlan(af: ActionFrame, ops: EngineOps): void {
+  const actor = findMinion(ops.state, af.acting);
+  if (!actor) return;
+  const params = af.card?.params ?? {};
+  const receiver = (id: string): MinionState | null => {
+    const m = findMinion(ops.state, id);
+    return m && m.kind === "vampire" && isReady(m) && m.controller === af.actingSeat ? m : null;
+  };
+  for (const [card, dest] of parsePairs(params["gear"])) {
+    const to = dest === "-" ? null : receiver(dest);
+    const p = actor.attached.find((x) => x.card.id === card);
+    if (!to || !p || !mayTakeEquipment(ops.registry, actor, p, to)) continue;
+    ops.emit({ type: "EquipmentMoved", cardId: card, from: actor.id, to: to.id });
+  }
+  let left = actor.blood;
+  const gains: Array<[MinionId, number]> = [];
+  for (const [id, amount] of parsePairs(params["blood"])) {
+    const to = receiver(id);
+    const n = to ? Math.min(Number(amount), left, capacityOf(to) - to.blood) : 0;
+    if (n <= 0) continue;
+    left -= n;
+    gains.push([id, n]);
+  }
+  const total = actor.blood - left;
+  if (total > 0) ops.emit({ type: "BloodBurned", minion: actor.id, amount: total });
+  for (const [minion, amount] of gains) ops.emit({ type: "BloodGained", minion, amount });
 }
 
 /** Ask the next Methuselah in `order` who has something to rearrange: an
@@ -1429,9 +1557,22 @@ export function playFromHandChoices(
           const bloodCost = cost.blood - cut.blood;
           const maxBlood = filter.halfCostInBlood ? Math.floor(pool / 2) : 0;
           for (let b = 0; b <= maxBlood; b++) {
-            if (bearer.blood < bloodCost + b) continue;
-            if (seat.pool < pool - b) continue; // p. 9: enough pool, the last of it included
+            // "Minions you control can lock this location to use those
+            // counters to pay some or all of the … cost of equipment they
+            // equip" (Ravnos Cache): equipping by a card's effect is
+            // equipping, and the pool the location covers isn't needed.
+            const splits =
+              types.includes("equipment") && heap === undefined
+                ? paymentSplits(ctx, bearer, { blood: bloodCost, pool: pool - b }, "equipment")
+                : [{ params: {} as Record<string, string>, blood: bloodCost, pool: pool - b }];
+            for (const split of splits) {
+            if (bearer.blood < split.blood + b) continue;
+            if (seat.pool < split.pool) continue; // p. 9: enough pool, the last of it included
             const params: Record<string, string> = { from: card.id, fmode: mode ?? "-" };
+            // Its own name, not `payFrom`: on an action card that param
+            // pays the ACTION's cost, and would spend the counters twice.
+            const handPay = split.params["payFrom"];
+            if (handPay) params["handPay"] = handPay;
             // The seat whose ash heap the card is in (§12.10.4).
             if (heapSeat !== null) params["fheap"] = heapSeat;
             // Only a card that CHOOSES its bearer records one; for the rest
@@ -1448,8 +1589,9 @@ export function playFromHandChoices(
               params,
               label: `${card.name}${mode ? ` (${mode})` : ""}${heapSeat !== null ? ` from ${heapSeat}'s ash heap` : ""} on ${bearer.name}${
                 b > 0 ? `, ${b} blood` : ""
-              }${cutLabel}`,
+              }${cutLabel}${split.params["payFrom"] ? ", paid with counters" : ""}`,
             });
+            }
           }
         }
       }
@@ -1559,6 +1701,14 @@ function bearerRefuses(
   if (tags.includes("vehicle") && bearer.attached.some((p) => p.tags.includes("vehicle"))) {
     return true;
   }
+  // "A minion can have only one Laptop Computer", and "this ally cannot
+  // have or use equipment (or retainers)" (Bone Shambler) — the two checks
+  // the equip action has always made and this path didn't
+  // (docs/brujah-antitribu-design.md §10.5).
+  const key = h.exclusiveKey;
+  if (key !== undefined && bearer.attached.some((p) => p.tags.includes(key))) return true;
+  if (types.includes("equipment") && cannotBeEquipped(bearer, "equipment")) return true;
+  if (types.includes("retainer") && cannotBeEquipped(bearer, "retainer")) return true;
   // "This vampire cannot recruit allies or employ retainers" (Depravity) —
   // a restriction on the BEARER, matched against the incoming card's
   // printed type.
@@ -1653,7 +1803,7 @@ export function addCombatEquip(
     if (held && me.attached.some((p) => held.every((t) => p.tags.includes(t)))) return out;
     for (const c of playFromHandChoices(ctx, filter, me)) {
       out.push({
-        id: `ability:${name}:${entry.card.id}:equip:${c.params["from"]}:${c.params["fmode"]}`,
+        id: `ability:${name}:${entry.card.id}:equip:${equipChoiceKey(c.params)}`,
         kind: "useAbility",
         label: `${me.name}: equip ${c.label} from your hand`,
         source: entry.card.id,
@@ -1671,6 +1821,58 @@ export function addCombatEquip(
     if (self === null) throw new Error(`${name}: equip with no bearer`);
     if (eq.once) ops.markUsedThisCombat(self);
     applyPlayFromHand(ops, filter, owner.seat, self, choice.params);
+  };
+}
+
+/** The part of an equip option's id that tells one hand choice from
+ *  another: the card, its version, and a Ravnos Cache payment if any. */
+function equipChoiceKey(params: Record<string, string>): string {
+  const pay = params["handPay"];
+  return `${params["from"]}:${params["fmode"]}${pay ? `:${pay}` : ""}`;
+}
+
+/**
+ * "During your influence phase, this minion may equip with a non-location,
+ * non-unique equipment card from your hand (requirements and cost apply as
+ * normal). This is not an action and cannot be blocked." (Pier 13)
+ *
+ * Once each influence phase: "During X, do Y" is once for each X (p. 16).
+ * Locked or in torpor makes no difference, because it isn't an action
+ * (owner, 2026-12-22; [LSJ 20011022]).
+ * docs/brujah-antitribu-design.md §10.4
+ */
+function addPhaseEquip(
+  h: CardHandler,
+  name: string,
+  eq: { nonUniqueOnly?: boolean; nonLocationOnly?: boolean },
+): void {
+  const filter: PlayFromHandFilter = { types: ["equipment"], ...eq };
+  const priorOptions = h.abilityOptions?.bind(h);
+  const priorUse = h.useAbility?.bind(h);
+  h.abilityOptions = (entry, owner, ctx) => {
+    const out = priorOptions?.(entry, owner, ctx) ?? [];
+    if (ctx.window !== "turn.influence" || entry.usedThisPhase || owner.minion === null) return out;
+    const me = findMinion(ctx.state, owner.minion);
+    if (!me || me.controller !== ctx.seat || ctx.turnSeat !== ctx.seat) return out;
+    for (const c of playFromHandChoices(ctx, filter, me)) {
+      out.push({
+        id: `ability:${name}:${entry.card.id}:phaseEquip:${equipChoiceKey(c.params)}`,
+        kind: "useAbility",
+        label: `${me.name}: equip ${c.label} from your hand`,
+        source: entry.card.id,
+        params: { phaseEquip: "1", ...c.params },
+      });
+    }
+    return out;
+  };
+  h.useAbility = (entry, owner, choice, ops) => {
+    if (choice.params["phaseEquip"] !== "1") {
+      priorUse?.(entry, owner, choice, ops);
+      return;
+    }
+    if (owner.minion === null) throw new Error(`${name}: equip with no bearer`);
+    entry.usedThisPhase = true;
+    applyPlayFromHand(ops, filter, owner.seat, owner.minion, choice.params);
   };
 }
 
@@ -1721,6 +1923,7 @@ export function applyPlayFromHand(
     mode: mode === "-" || mode === undefined ? null : (mode as "basic" | "superior"),
     ...(blood > 0 ? { blood } : {}),
     ...(cutPool > 0 || cutBlood > 0 ? { cut: { pool: cutPool, blood: cutBlood } } : {}),
+    ...(params["handPay"] ? { payFrom: params["handPay"] } : {}),
     ...(heap && heapSeat
       ? {
           from: { zone: "ashHeap" as const, seat: heapSeat },
@@ -2538,9 +2741,7 @@ function actionHolds(c: ActionCondition, af: ActionFrame, ctx: PlayContext): boo
     const locationOk =
       c.atYours === "minionOrLocation" &&
       af.targetPermanent !== null &&
-      getSeat(ctx.state, ctx.seat).permanents.some(
-        (p) => p.card.id === af.targetPermanent && p.tags.includes("location"),
-      );
+      locationsOf(ctx.state, ctx.seat).some((p) => p.card.id === af.targetPermanent);
     if (!minionOk && !locationOk) return false;
   }
   if (c.announcedTags) {
@@ -3143,8 +3344,8 @@ function enumeratePermanentTargets(
     // your own as a target; every other card here is Ⓓ at another seat.
     if (s.id === seatId && !(e.includeOwn && e.what === "location")) continue;
     if (e.what === "location") {
-      for (const p of s.permanents) {
-        if (p.tags.includes("location") && cheapEnough(p.card.name)) out.push(p.card.id);
+      for (const p of locationsOf(state, s.id)) {
+        if (cheapEnough(p.card.name)) out.push(p.card.id);
       }
     } else {
       for (const m of s.minions) {
@@ -3390,6 +3591,11 @@ function compileActionCard(spec: CardSpec): CardHandler {
               }
               push(mode, { target: t });
             }
+          } else if (mode.effects.some((e) => e.kind === "moveToVampires")) {
+            // The plan itself is asked once this is chosen (`prePlayPlan`).
+            const first = movePlanAnswers(m, ctx.state, ctx.registry, {});
+            if (!first || first.length === 0) refuse(ctx, "target");
+            else push(mode, {});
           } else if (mode.effects.some((e) => e.kind === "actionOnPermanent")) {
             // "Ⓓ Burn a location" — one option per legal card in play,
             // fixed at announcement (p. 25). Equipment lives on minions,
@@ -4167,6 +4373,9 @@ function compileActionCard(spec: CardSpec): CardHandler {
             }
             break;
           }
+          case "moveToVampires":
+            applyMovePlan(af, ops);
+            break;
           case "actionOnPermanent": {
             const id = af.targetPermanent;
             if (!id) break;
@@ -4641,6 +4850,12 @@ function compileActionCard(spec: CardSpec): CardHandler {
         .filter((m) => !(spec.frenzy && barsFrenzyCards(m)))
         .map((m) => m.id);
       return { remaining: want - picked.length, candidates };
+    };
+  }
+  if (spec.modes.some((m) => m.effects.some((e) => e.kind === "moveToVampires"))) {
+    handler.prePlayPlan = (option, state, registry) => {
+      const actor = option.minion ? findMinion(state, option.minion) : null;
+      return actor ? movePlanAnswers(actor, state, registry, option.params) : null;
     };
   }
   // "Put this card in play. It becomes a 1-capacity vampire"
@@ -5442,6 +5657,9 @@ function compileCombatCard(spec: CardSpec): CardHandler {
             if (hb?.kind === "strikeHandBonus" && hb.orMeleeWeapon) {
               for (const p of m.attached) {
                 if (!p.tags.includes("weapon") || !p.tags.includes("melee")) continue;
+                // "Only usable by Brujah antitribu" (Sword of Judgment).
+                const only = ctx.registry[p.card.name]?.weaponStrike?.usableByClan;
+                if (only !== undefined && m.clan !== only) continue;
                 options.push(
                   makeOption(spec, card, m, mode, { weapon: p.card.id }),
                 );
@@ -11411,6 +11629,8 @@ function addWeaponAbilities(spec: CardSpec, handler: CardHandler): void {
       handBonus: w.handBonus ?? 0,
       ranged: w.ranged,
       aggravated: w.aggravated,
+      ...(w.torporOverDamage !== undefined ? { torporOverDamage: w.torporOverDamage } : {}),
+      ...(w.usableByClan !== undefined ? { usableByClan: w.usableByClan } : {}),
     };
     const priorOptions = handler.abilityOptions?.bind(handler);
     const priorUse = handler.useAbility?.bind(handler);
@@ -11452,6 +11672,13 @@ function addWeaponAbilities(spec: CardSpec, handler: CardHandler): void {
       // optional maneuver cannot be used if its strike cannot be, so this
       // sits above every option this weapon offers, not just the strike.
       if (w.notUsableAttachRound && entry.attachedRound === cf.round) return [];
+      // "Only usable by Brujah antitribu" (Sword of Judgment).
+      if (
+        w.usableByClan !== undefined &&
+        findMinion(ctx.state, owner.minion)?.clan !== w.usableByClan
+      ) {
+        return [];
+      }
       const maneuverLimit = w.maneuversPerCombat ?? (w.maneuverPerCombat ? 1 : 0);
       if (maneuverLimit > 0 && ctx.window === "combat.range") {
         if (cf.awaiting !== side) return [];
@@ -11573,6 +11800,7 @@ function addWeaponAbilities(spec: CardSpec, handler: CardHandler): void {
           pending &&
           pending.minion === foe &&
           (pending.keywords ?? []).some((k) => ck.keywords.includes(k)) &&
+          (ck.clan === undefined || bearer.clan === ck.clan) &&
           bearer.blood >= ck.blood &&
           !cf.usedThisCombat.includes(entry.card.id)
         ) {
@@ -11588,6 +11816,34 @@ function addWeaponAbilities(spec: CardSpec, handler: CardHandler): void {
         }
       }
       return [];
+    };
+    // "…with an optional additional strike (limited) each round, even if
+    // the bearer doesn't use this weapon's strike" (Sword of Judgment). A
+    // separate list from the strike's own gates: Immortal Grapple bars the
+    // weapon's strike and not an additional hand strike.
+    // docs/brujah-antitribu-design.md §10.4
+    const additionalOptions: NonNullable<CardHandler["abilityOptions"]> = (entry, owner, ctx) => {
+      const cf = ctx.combat;
+      if (!w.additionalStrikeEachRound || !cf || owner.minion === null) return [];
+      if (ctx.window !== "combat.chooseStrike" || cf.strikeRound !== "normal") return [];
+      const side = nextStriker(cf);
+      if (!side || (side === "acting" ? cf.acting : cf.opposing) !== owner.minion) return [];
+      const bearer = findMinion(ctx.state, owner.minion);
+      if (!bearer || bearer.controller !== ctx.seat) return [];
+      if (w.usableByClan !== undefined && bearer.clan !== w.usableByClan) return [];
+      if (cf.restrict[side].equipment) return [];
+      // One limited source of additional strikes each round (p. 33), and
+      // Target Head bars them all.
+      if (cf.usedLimitedAddl[side] || cf.noAdditionalStrikes?.[side]) return [];
+      return [
+        {
+          id: `ability:${spec.name}:${entry.card.id}:additional`,
+          kind: "useAbility",
+          label: `${spec.name}: get 1 additional strike this round`,
+          source: entry.card.id,
+          params: { action: "additional" },
+        },
+      ];
     };
     // "At close range, a vampire with Potence [pot] may destroy this weapon
     // as a strike with first strike that costs 1 blood" (Meat Hook). Offered
@@ -11657,6 +11913,10 @@ function addWeaponAbilities(spec: CardSpec, handler: CardHandler): void {
       if (!owner.minion) throw new Error(`${spec.name}: no bearer`);
       const w = profileOf(entry.card.id, owner.minion, ops.state);
       const act = choice.params["action"];
+      if (act === "additional") {
+        ops.grantAdditionalStrikeTo(owner.minion, 1, true);
+        return;
+      }
       if (act === "destroy") {
         // Paid when the strike is CHOSEN ("a strike … that costs 1 blood").
         const striker = choice.params["striker"];
@@ -11724,12 +11984,13 @@ function addWeaponAbilities(spec: CardSpec, handler: CardHandler): void {
     handler.abilityOptions = (entry, owner, ctx) => [
       ...(priorOptions?.(entry, owner, ctx) ?? []),
       ...weaponOptions(entry, owner, ctx),
+      ...additionalOptions(entry, owner, ctx),
       ...destroyOptions(entry, owner, ctx),
     ];
     // Dispatch on the `action` param the weapon options carry, so a card
     // that is a weapon AND something else keeps both. Anything else was
     // never ours.
-    const WEAPON_ACTIONS = ["maneuver", "strike", "snipe", "cancelKeyword", "destroy"];
+    const WEAPON_ACTIONS = ["maneuver", "strike", "snipe", "cancelKeyword", "destroy", "additional"];
     handler.useAbility = (entry, owner, choice, ops) => {
       if (WEAPON_ACTIONS.includes(choice.params["action"] ?? "")) {
         weaponUse(entry, owner, choice, ops);
@@ -12001,13 +12262,6 @@ function compileRetainer(spec: CardSpec): CardHandler {
   };
 }
 
-/**
- * "This ally cannot have or use equipment (or retainers)" (Bone Shambler,
- * Gravebound Drone). Read off the minion's OWN card text — an ally carries
- * it as a self-attached entry — so a piece of equipment already on some
- * other minion can never make this true by accident.
- * docs/wraith-zombie-design.md §4
- */
 /** "This ally can play NON-ACTION cards requiring basic \<D\> as a
  *  vampire" (Spectral Servitor) — read off its own card text.
  *  docs/wraith-zombie-design.md §7 */
@@ -12017,11 +12271,8 @@ export function playsNonActionOnly(m: MinionState): boolean {
   );
 }
 
-export function cannotBeEquipped(m: MinionState, kind: "equipment" | "retainer"): boolean {
-  const st = m.attached.find((e) => e.card.id === m.id)?.statics.cannotBeEquipped;
-  if (!st) return false;
-  return kind === "equipment" ? true : st.retainers === true;
-}
+// The question lives in derived.ts, because moving equipment asks it too.
+export { cannotBeEquipped };
 
 /** An ally's tags: whatever the spec declares, plus its printed SUB-TYPE
  *  ("Wraith with 1 life"). One source, so a card cannot declare its
@@ -12155,12 +12406,7 @@ function entryStillInPlay(state: GameState, cardId: CardInstanceId): boolean {
 /** Every location in play, whoever controls it — the target list three
  *  referendums range over (docs/referendum-terms-design.md §2). */
 function allLocations(state: GameState): PermanentInPlay[] {
-  const out: PermanentInPlay[] = [];
-  for (const s of state.seats) {
-    if (s.ousted) continue;
-    for (const p of s.permanents) if (p.tags.includes("location")) out.push(p);
-  }
-  return out;
+  return state.seats.filter((s) => !s.ousted).flatMap((s) => locationsOf(state, s.id));
 }
 
 export function enumerateAllocations(
@@ -12972,9 +13218,7 @@ function compilePoliticalAction(spec: CardSpec): CardHandler {
         const capsFor: number[] = standing.map(() => Infinity);
         for (const s of state.seats) {
           if (s.ousted) continue;
-          for (const p of s.permanents) {
-            if (p.tags.includes("location")) cards.push(`card:${p.card.id}`);
-          }
+          for (const p of locationsOf(state, s.id)) cards.push(`card:${p.card.id}`);
           for (const m of s.minions) {
             for (const p of m.attached) {
               if (p.tags.includes("equipment")) cards.push(`card:${p.card.id}`);
@@ -13564,10 +13808,8 @@ function compilePoliticalAction(spec: CardSpec): CardHandler {
           const costOf = (name: string): number => ops.registry[name]?.poolCost ?? 0;
           for (const s of standing) {
             if (primitive.what === "location") {
-              for (const p of s.permanents) {
-                if (p.tags.includes("location")) {
-                  targets.push({ seat: s.id, id: p.card.id, name: p.card.name, cost: costOf(p.card.name) });
-                }
+              for (const p of locationsOf(ops.state, s.id)) {
+                targets.push({ seat: s.id, id: p.card.id, name: p.card.name, cost: costOf(p.card.name) });
               }
             } else if (primitive.what === "weapon") {
               // "…his or her MINIONS' weapons": attached, not at seat
@@ -14785,7 +15027,8 @@ export function compileSpec(spec: CardSpec): CardHandler {
         if (!st.requiresReadyBearer) return true;
         // "While this Ravnos is ready" — the equipment's bearer.
         const m = owner.minion === null ? null : findMinion(state, owner.minion);
-        return m !== null && isReady(m);
+        if (!m || !isReady(m)) return false;
+        return st.redirectBearerClan === undefined || m.clan === st.redirectBearerClan;
       };
     }
     // "During your unlock phase, you can move the top card of your library
@@ -16213,7 +16456,7 @@ export function compileSpec(spec: CardSpec): CardHandler {
       // The phase's Methuselah picks first; the location's CONTROLLER
       // answers the ransom. Two questions, two seats, two frames.
       const prey = preyOf(ops.state, turnSeat);
-      if (getSeat(ops.state, prey).permanents.some((p) => p.tags.includes("location"))) {
+      if (locationsOf(ops.state, prey).length > 0) {
         ops.raiseChoice({
           seat: turnSeat,
           cardName: spec.name,
@@ -16273,8 +16516,7 @@ export function compileSpec(spec: CardSpec): CardHandler {
       const ransom = each.effect.ransom;
       choiceByKey["gehennaPickLocation"] = {
         options: (frame, state) =>
-          getSeat(state, preyOf(state, frame.seat))
-            .permanents.filter((p) => p.tags.includes("location"))
+          locationsOf(state, preyOf(state, frame.seat))
             .map((p) => ({
               id: `choice:${spec.name}:${frame.cardId}:gehennaPickLocation:${p.card.id}`,
               kind: "answerChoice" as const,
@@ -16358,6 +16600,7 @@ export function compileSpec(spec: CardSpec): CardHandler {
   if (spec.cardType !== "master") addLockGrant(spec, handler);
   addAllyAbilities(spec, handler);
   if (spec.permanent?.combatEquip) addCombatEquip(handler, spec.name, spec.permanent.combatEquip);
+  if (spec.permanent?.phaseEquip) addPhaseEquip(handler, spec.name, spec.permanent.phaseEquip);
   addAllyBurnRules(spec, handler);
   addRetainerAbilities(spec, handler);
   addUnlockUpkeep(spec, handler);
@@ -16366,7 +16609,44 @@ export function compileSpec(spec: CardSpec): CardHandler {
   addEquipmentAbilities(spec, handler);
   addDeclinedBleedBonus(spec, handler);
   addOptionCost(spec, handler);
+  addRehomeChoice(handler);
   return handler;
+}
+
+/**
+ * "May be put on any minion if the controller changes" [RTR 19960112]: a
+ * location on a minion asks its new controller where it goes. The engine
+ * raises the frame (`rehomeLocation`) and has already burned a location
+ * with nowhere to go. docs/brujah-antitribu-design.md §10.6
+ */
+function addRehomeChoice(handler: CardHandler): void {
+  const tags = handler.permanentTags ?? [];
+  if (!tags.includes("location") || !tags.includes("notEquipment")) return;
+  const priorOptions = handler.choiceOptions?.bind(handler);
+  const priorApply = handler.applyChoice?.bind(handler);
+  handler.choiceOptions = (frame, state, registry) => {
+    if (frame.key !== "rehome") return priorOptions?.(frame, state, registry) ?? [];
+    const entry = allPermanents(state).find((p) => p.card.id === frame.cardId);
+    if (!entry) return [];
+    return locationBearers(state, registry, entry, frame.seat).map((m) => ({
+      id: `choice:${handler.name}:${frame.cardId}:rehome:${m.id}`,
+      kind: "answerChoice" as const,
+      label: `Put ${handler.name} on ${m.name}`,
+      params: { bearer: m.id },
+    }));
+  };
+  handler.applyChoice = (frame, choice, ops) => {
+    if (frame.key !== "rehome") {
+      priorApply?.(frame, choice, ops);
+      return;
+    }
+    const to = choice.params["bearer"];
+    const from = ops.state.seats
+      .flatMap((s) => s.minions)
+      .find((m) => m.attached.some((p) => p.card.id === frame.cardId));
+    if (!from || !to || from.id === to || !findMinion(ops.state, to)) return;
+    ops.emit({ type: "EquipmentMoved", cardId: frame.cardId, from: from.id, to });
+  };
 }
 
 /**
@@ -17042,8 +17322,7 @@ function addCryptAbilities(
             // Never your own, and an ousted seat controls nothing.
             if (s.ousted || s.id === seat || !allowed.has(s.id)) continue;
             if (ga.what === "location") {
-              for (const p of s.permanents) {
-                if (!p.tags.includes("location")) continue;
+              for (const p of locationsOf(state, s.id)) {
                 out.push({
                   key: `burn:${p.card.id}`,
                   label: `burn ${p.card.name} (${s.id})`,
@@ -21356,12 +21635,7 @@ function addLocationAbilities(spec: CardSpec, handler: CardHandler): void {
           // answers to whoever holds it (malkavian-design §9).
           if (payUnlock.onlyAtOwnLocation === true) {
             const tp = af?.directed ? af.targetPermanent : undefined;
-            const loc = tp
-              ? ctx.state.seats
-                  .flatMap((s) => s.permanents.map((p) => ({ p, holder: s.id })))
-                  .find(({ p }) => p.card.id === tp && p.tags.includes("location"))
-              : undefined;
-            if (!loc || (loc.p.controller ?? loc.holder) !== ctx.seat) continue;
+            if (!tp || !locationsOf(ctx.state, ctx.seat).some((p) => p.card.id === tp)) continue;
           }
           // "…to unlock AND ATTEMPT TO BLOCK" is only for a vampire that may
           // attempt to block this action: not your own, not past the prey
@@ -21967,10 +22241,9 @@ function addLocationAbilities(spec: CardSpec, handler: CardHandler): void {
           // candidate and the chosen card rides in the id. A seat with no
           // other unlocked unique location cannot pay, and is offered
           // nothing at all.
-          for (const p of getSeat(ctx.state, controller).permanents) {
+          for (const p of locationsOf(ctx.state, controller)) {
             if (p.card.id === entry.card.id) continue;
             if (p.locked) continue;
-            if (!p.tags.includes("location")) continue;
             if (ctx.registry[p.card.name]?.isUnique !== true) continue;
             out.push({
               id: `ability:${spec.name}:${entry.card.id}:endcombat:${p.card.id}`,

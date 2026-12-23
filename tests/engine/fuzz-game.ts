@@ -233,6 +233,13 @@ function fourSeatGame(seed: number): GameState {
     "Survivalist",
     "Pulled Fangs",
     "Mistaken Identity",
+    // Bundle C, wave 138 (§10): an additional strike each round, a weapon
+    // that follows its victim to torpor, a location that equips from the
+    // hand, and an action whose plan is made before it's announced.
+    "Sword of Judgment",
+    "Wooden Stake",
+    "Pier 13, Port of Baltimore",
+    "Rave",
     // Wave D3 (docs/data-cards-plan.md §7.2): the union-filter master and
     // the chosen-Discipline trifle.
     "Abombwe",

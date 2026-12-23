@@ -260,6 +260,7 @@ describe("Sword of the Archangel (102261)", () => {
   it("…and the Sword can now actually cancel one", () => {
     // Bob's M carries the Sword; Alice's V1 plays Immortal Grapple.
     const { state, engine } = intoCombat((s) => {
+      find(s, "M").clan = "Salubri";
       equip(s, "M", "sw", "Sword of the Archangel");
       Object.assign(find(s, "V1"), { disciplines: { pot: "basic" }, blood: 5 });
       s.seats[0]!.hand.push({ id: "ig", name: "Immortal Grapple" });
@@ -281,6 +282,19 @@ describe("Sword of the Archangel (102261)", () => {
     // Cancelled as played, so the restriction never landed.
     expect(combat(state)?.handStrikesOnly ?? false).toBe(false);
   });
+
+  it("NEGATIVE SPACE: 'this Salubri' — another clan's bearer can't cancel (p. 41)", () => {
+    const { engine } = intoCombat((s) => {
+      find(s, "M").clan = "Ventrue";
+      equip(s, "M", "sw", "Sword of the Archangel");
+      Object.assign(find(s, "V1"), { disciplines: { pot: "basic" }, blood: 5 });
+      s.seats[0]!.hand.push({ id: "ig", name: "Immortal Grapple" });
+    });
+    expect(walkTo(engine, "play:Immortal Grapple:basic")).toBe(true);
+    const play = optionIds(engine).find((o) => o.startsWith("play:Immortal Grapple:basic"))!;
+    runTrace(engine, [["Alice", play]]);
+    expect(walkTo(engine, "ability:Sword of the Archangel:sw:cancelkw", 25)).toBe(false);
+  });
 });
 
 describe("Treasured Samadji (102015)", () => {
@@ -289,7 +303,10 @@ describe("Treasured Samadji (102015)", () => {
       Object.assign(find(s, "V1"), { clan: "Ravnos" });
       equip(s, "V1", "ts", "Treasured Samadji");
     });
-    expect(find(state, "V1").attached[0]!.statics.bleed).toBe(1);
+    // "This Ravnos gets": the bonus asks the bearer's clan.
+    expect(find(state, "V1").attached[0]!.statics.conditional).toEqual([
+      { bleed: 1, bearerClan: "Ravnos" },
+    ]);
 
     expect(walkTo(engine, "ability:Treasured Samadji:ts:grantstrike")).toBe(true);
     runTrace(engine, [["Alice", "ability:Treasured Samadji:ts:grantstrike"]]);

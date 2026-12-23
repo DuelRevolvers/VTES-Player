@@ -2570,6 +2570,7 @@ const PARAM_WORD: Record<string, string> = {
   payer: "paid by",
   from: "using",
   payFrom: "paying from",
+  handPay: "paying from",
   clan: "naming",
   x: "for",
   amount: "for",

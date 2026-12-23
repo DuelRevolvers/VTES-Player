@@ -697,10 +697,16 @@ const PRECON_STYLE: Record<string, string> = {
   // --- Third Edition (legacy, whole since Bundle C wave 137) --- Read off
   // the deck: 28 combat cards led by Flash and Undead Strength, and 13
   // political actions (Kine Resources Contested ×6, two Crusades) behind
-  // Bewitching Oration ×5. Sabbat War's deck of the same name will share
-  // the line when it is whole.
+  // Bewitching Oration ×5.
   "Brujah antitribu":
     "Sabbat brawlers with a vote — Flash and Undead Strength win the fights, and Kine Resources Contested and Crusades take the table.",
+  // --- Sabbat War (legacy, whole since Bundle C wave 138) --- Read off the
+  // deck: Ambush ×5, Bum's Rush ×2 and Haven Uncovered ×2 start fights that
+  // Undead Strength ×4 and six weapons finish; Legal Manipulations ×2 and
+  // Enchant Kindred ×3 bleed. It holds none of the votes the deck of the
+  // same name does, so it has a line of its own.
+  "Sabbat War|Brujah antitribu":
+    "Sabbat ambushers — Ambush and Bum's Rush pick the fights, Undead Strength and a rack of weapons win them, and Legal Manipulations bleeds.",
   // Read off the deck: 10 allies (8 Nephandus), 18 combat cards, and 6
   // Computer Hacking bleeds with 6 Mirror Walk for stealth.
   "Pact with Nephandi":
@@ -726,7 +732,9 @@ const PRECON_STYLE: Record<string, string> = {
     "Sabbat politics — archbishops and cardinals calling referendums, with muscle to back them.",
 };
 
-/** The play-style line for a precon, or null if there is none written. */
-export function preconStyle(name: string): string | null {
-  return PRECON_STYLE[name] ?? null;
+/** The play-style line for a precon, or null if there is none written. A
+ *  line keyed `<set>|<name>` wins over the name's, for two decks that share
+ *  a name but not a plan. */
+export function preconStyle(name: string, set?: string): string | null {
+  return (set === undefined ? undefined : PRECON_STYLE[`${set}|${name}`]) ?? PRECON_STYLE[name] ?? null;
 }

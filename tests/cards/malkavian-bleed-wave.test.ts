@@ -240,19 +240,26 @@ describe("Enchanted Marionette (100641)", () => {
     expect(offered("Malkavian")).toBe(false);
   });
 
-  it("+1 bleed: the bearer bleeds for 2", () => {
-    const state = threeSeatGame();
-    marionetteOn(state, "V1");
-    const engine = new VtesEngine(state, testRegistry);
-    runTrace(engine, [["Alice", "bleed:V1"]]);
-    drive(engine, resolved(state));
-    expect(seat(state, "Bob").pool).toBe(8);
+  it("+1 bleed: a Malkavian antitribu bearer bleeds for 2, another clan's for 1", () => {
+    const poolAfter = (clan: string) => {
+      const state = threeSeatGame();
+      must(state, "V1").clan = clan;
+      marionetteOn(state, "V1");
+      const engine = new VtesEngine(state, testRegistry);
+      runTrace(engine, [["Alice", "bleed:V1"]]);
+      drive(engine, resolved(state));
+      return seat(state, "Bob").pool;
+    };
+    expect(poolAfter("Malkavian antitribu")).toBe(8);
+    // "This Malkavian antitribu gets" (p. 41; owner, 2026-12-22).
+    expect(poolAfter("Malkavian")).toBe(9);
   });
 
   it("+1 stealth during a bleed, and not during a hunt", () => {
     const stealthOn = (action: string) => {
       const state = threeSeatGame();
       must(state, "V1").blood = 1;
+      must(state, "V1").clan = "Malkavian antitribu";
       marionetteOn(state, "V1");
       const engine = new VtesEngine(state, testRegistry);
       runTrace(engine, [["Alice", action]]);
