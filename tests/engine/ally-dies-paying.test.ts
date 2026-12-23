@@ -73,6 +73,36 @@ describe("an ally that burns its last life to play a card", () => {
     expect(engine.state.eventLog.some((e) => e.type === "CardResolved" && e.cardId === "ss1")).toBe(false);
   });
 
+  it("a cancel that says \"its cost is not paid\" has no ally to give the life back to", () => {
+    // Fuzz seed 17: the refund named a minion that had left play, and the
+    // engine threw.
+    const state = threeSeatGame();
+    const [alice, , carol] = state.seats;
+    alice!.minions.push(makeAlly("A1", "Alice", 1, { disciplines: { obf: "basic" } }));
+    alice!.hand.push({ id: "st1", name: "Seeds of Terror" });
+    carol!.hand.push({ id: "di1", name: "Direct Intervention" });
+    const engine = new VtesEngine(state, testRegistry);
+    const take = (prefix: string): void => {
+      for (let i = 0; i < 40; i++) {
+        const dp = engine.decision()!;
+        const found = dp.options.find((o) => o.id.startsWith(prefix));
+        if (found) return engine.choose(found.id);
+        engine.choose(dp.options.find((o) => o.kind === "pass")!.id);
+      }
+      throw new Error(`${prefix} was never offered`);
+    };
+    take("bleed:A1");
+    take("play:Seeds of Terror");
+    expect(state.seats[0]!.minions.some((m) => m.id === "A1")).toBe(false);
+    take("play:Direct Intervention");
+    walkOut(engine);
+    expect(state.eventLog.some((e) => e.type === "CardCanceled" && e.name === "Seeds of Terror")).toBe(true);
+    expect(state.eventLog.some((e) => e.type === "BloodGained" && e.minion === "A1")).toBe(false);
+    expect(state.seats[0]!.minions.some((m) => m.id === "A1")).toBe(false);
+    // Canceled, and still played (p. 16).
+    expect(state.seats[0]!.ashHeap!.map((c) => c.name)).toContain("Seeds of Terror");
+  });
+
   it("survives being the ACTING minion — the case that broke", () => {
     // The ally acts, then pays its last life for an action modifier. The
     // action frame is now pointing at a minion that has left play, and

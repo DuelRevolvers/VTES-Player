@@ -107,6 +107,7 @@ export const EFFECT_TAGS: Record<EffectPrimitive["kind"], PlayEffectTag | null> 
   // Diablerie is a board swing the summary vocabulary has no word for, and
   // so is a table-wide blood burn: both report as board effects.
   actionDiablerize: "board",
+  actionRescue: "board",
   refClanBloodBurn: "board",
   // Churning a hand changes what you can do next rather than the board, and
   // the vocabulary has no "cards" currency — `board` is the honest bucket.

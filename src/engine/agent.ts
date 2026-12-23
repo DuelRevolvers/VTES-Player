@@ -8,6 +8,7 @@
 import type { DecisionPoint, LegalOption } from "./options.ts";
 import type { ActionKind, CardInstance, CombatStep, GameState, MinionId, MinionState, PermanentInPlay, Range, SeatId, SecretFrame, Strike } from "./state.ts";
 import {
+  castsIn,
   currentBleed,
   currentIntercept,
   currentStealth,
@@ -261,6 +262,9 @@ export interface PlayerView {
     votesAgainst: number;
     /** Vote sources already spent, so an agent can price what is LEFT. */
     usedSources: string[];
+    /** Which way each vampire that has cast votes or ballots cast them: true
+     *  is for. A vampire that hasn't cast isn't here. */
+    cast?: Record<MinionId, boolean>;
     /** The vampire a blood hunt would burn (p. 35), null otherwise. */
     bloodHuntTarget: MinionId | null;
     /**
@@ -570,6 +574,9 @@ export function viewFor(state: GameState, seat: SeatId): PlayerView {
           votesFor: tally.for,
           votesAgainst: tally.against,
           usedSources: [...rf.usedSources],
+          cast: Object.fromEntries(
+            castsIn(rf).flatMap((v) => (v.minion === undefined ? [] : [[v.minion, v.inFavor]])),
+          ),
           bloodHuntTarget: rf.bloodHuntTarget,
           ...(rf.effectKind ? { effectKind: rf.effectKind } : {}),
           ...(rf.seatMap ? { perSeat: resolvePerSeat(rf.terms, rf.seatMap) } : {}),

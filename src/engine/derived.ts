@@ -68,7 +68,30 @@ export function capacityOf(m: MinionState): number {
     const ifClan = p.statics.capacityBonusIfClan;
     if (ifClan !== undefined && m.clan === ifClan.clan) capacity += ifClan.amount;
   }
+  // "…that vampire gets -1 capacity" (Violet Tremain): "a vampire's capacity
+  // can never be reduced below one" [RTR 19990712].
+  // docs/tzimisce-design.md §8.6
+  if (m.capacityLoss) capacity = Math.max(1, capacity - m.capacityLoss);
   return capacity;
+}
+
+/**
+ * What a named counter does to the minion that holds it, whoever put it
+ * there and whether or not that card is still in play. "An ally with ANY
+ * graft counters gets -1 stealth" (Dr. Morrow): one counter or several,
+ * the same -1 [LSJ 20070306]. docs/tzimisce-design.md §8.6
+ */
+const COUNTER_STEALTH: Record<string, { stealth: number; kind: MinionState["kind"] }> = {
+  graft: { stealth: -1, kind: "ally" },
+};
+
+function counterStealth(m: MinionState): number {
+  let total = 0;
+  for (const [name, n] of Object.entries(m.counters ?? {})) {
+    const rule = COUNTER_STEALTH[name];
+    if (rule && n > 0 && m.kind === rule.kind) total += rule.stealth;
+  }
+  return total;
 }
 
 /**
@@ -1299,11 +1322,15 @@ export function actionRequiresClans(af: ActionFrame, registry: HandlerRegistry):
  */
 export function actionCardTypes(af: ActionFrame, registry: HandlerRegistry): PlayCostCardType[] {
   const card = af.card;
-  const types = card
-    ? (registry[card.instance.name]?.costTypes?.(card.mode, card.params["variant"]) ?? [])
-    : // A granted action that prints its sort ("as an equip action",
-      // Filchware's Pawn Shop, hand play §12.10.4).
-      (af.grantedCardTypes ?? []);
+  const types = [
+    ...(card
+      ? (registry[card.instance.name]?.costTypes?.(card.mode, card.params["variant"]) ?? [])
+      : []),
+    // A granted action that prints its sort ("as an equip action",
+    // Filchware's Pawn Shop, hand play §12.10.4), or the card that an action
+    // card equips or employs (Jack of Both Sides).
+    ...(af.grantedCardTypes ?? []),
+  ];
   return af.political && !types.includes("politicalAction")
     ? [...types, "politicalAction"]
     : types;
@@ -1586,6 +1613,7 @@ export function currentStealth(state: GameState, actionId: ActionId): number {
     const acting = findMinion(state, announced.acting);
     if (acting) {
       for (const p of acting.attached) stealth += p.statics.stealth ?? 0;
+      stealth += counterStealth(acting);
       // "…+1 stealth during diablerie actions" (Depravity), "−2 stealth
       // during bleed actions" (Codex) — signed, and conditioned on the
       // action (docs/conditional-statics-design.md §3).
@@ -2274,6 +2302,27 @@ export function rescueDiscountFor(
     bonusBlood += rd.bonusBlood ?? 0;
   }
   return { discount, bonusBlood };
+}
+
+/**
+ * The blood a rescue costs its ACTOR: their share of the action's own cost
+ * (2 in all for the default action, p. 23; none for a card that says
+ * "rescue a vampire", [ANK 20181017]), less `rescueDiscountFor`, plus
+ * "rescuing an older vampire from torpor costs +N blood" (Torpid Blood).
+ * Older is greater capacity. Read by both enumerators, the action toll's
+ * gate, and the payment. docs/tzimisce-design.md §8.7
+ */
+export function rescueActorPays(
+  state: GameState,
+  actor: MinionState,
+  victim: MinionState,
+  fromActor: number,
+): number {
+  let tax = 0;
+  if (capacityOf(victim) > capacityOf(actor)) {
+    for (const s of state.seats) for (const p of s.permanents) tax += p.statics.olderRescueTax ?? 0;
+  }
+  return Math.max(0, fromActor - rescueDiscountFor(actor, victim).discount) + tax;
 }
 
 /**

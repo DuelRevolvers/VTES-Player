@@ -869,12 +869,39 @@ export class HeuristicAgent implements Agent {
           const wolf = opp.attached.some((p) => p.card.id === opp.id && p.tags.includes("werewolf"));
           return d["pro"] || d["vic"] || wolf ? w.playCard : -w.playCard;
         }
+        // A LOCK THAT OFFERS A BURN to a chosen vampire (Pentex™ Loves
+        // You!, The Rumor Mill): only to one of my own that can spare the
+        // blood. For intercept, it also has to be a rival's action, and one
+        // that my vampire is free to block and can't reach yet.
+        // docs/tzimisce-design.md §8.7
+        if (o.params["offerTo"] !== undefined) {
+          const chosen = findMinion(view, o.params["offerTo"]);
+          if (!chosen || chosen.seat !== me || chosen.m.blood <= 1) return w.selfOustGuard;
+          if (o.params["grant"] === "intercept") {
+            const act = view.action;
+            if (!act || act.actingSeat === me || chosen.m.locked) return w.selfOustGuard;
+            if (act.stealth <= (act.intercept[chosen.m.id] ?? 0)) return w.selfOustGuard;
+          }
+        }
         return w.playCard;
 
-      case "useEntryAction":
+      case "useEntryAction": {
+        // DON'T FEED A RIVAL OR HURT YOUR OWN, on a card that can name
+        // anybody's minion (Local 1111, Dr. Morrow).
+        if (o.onTarget !== undefined) {
+          const named = findMinion(view, o.params["target"] ?? "");
+          if (!named || o.onTarget === "nothing") return w.selfOustGuard;
+          if ((o.onTarget === "helps") !== (named.seat === me)) return w.selfOustGuard;
+        }
+        // Never the last blood (burning Bonecraft costs 2): a vampire on 0
+        // must hunt (p. 21).
+        const actor = findMinion(view, o.minion)?.m;
+        const blood = o.cost?.blood ?? 0;
+        if (actor && blood > 0 && actor.blood <= blood) return w.selfOustGuard;
         // An ability of a card already in play costs nothing to try and
         // is usually why the card is there.
         return w.playCard;
+      }
 
       case "useManeuver":
         return this.scoreManeuver(o, view);
@@ -892,6 +919,9 @@ export class HeuristicAgent implements Agent {
       case "burnForPenalty":
         // Credits already paid for: spending them is free value.
         return w.playCard;
+      case "burnForBleed":
+        // 1 blood for +1 bleed, but not the last blood (p. 21).
+        return (findMinion(view, o.minion)?.m.blood ?? 0) > 1 ? w.playCard : w.selfOustGuard;
       case "markRedList":
         // Spends the master phase action a master card would have used,
         // for a combat the bot may never take: below a card, above passing.
@@ -1032,6 +1062,18 @@ export class HeuristicAgent implements Agent {
       const ranges = (o.params["rivalRanges"] ?? "").split(",").filter(Boolean).map(Number);
       const value = secretNumberValue(n, ranges, seatOf(view, me)?.pool ?? 0);
       return value === null ? w.selfOustGuard : base + value;
+    }
+
+    // WHOSE VOTES TO TAKE, and what becomes of them (Kindred Coercion).
+    // docs/vote-changing-design.md §2
+    if (o.params["silences"] === "1") {
+      return base + this.silenceWorth(view, me, o.params["minion"] ?? "");
+    }
+    if (o.params["coerces"] === "1" && view.referendum) {
+      const answer = o.params["answer"];
+      if (answer === "abstain") return base + 1;
+      const wanted = this.referendumValue(view.referendum, view, me) > 0;
+      return (answer === "for") === wanted ? base + 2 : base;
     }
 
     // ANOTHER COMBAT WITH THE SAME MINION (Akram), for that much blood. A
@@ -1535,6 +1577,19 @@ export class HeuristicAgent implements Agent {
     return w.pass - 1;
   }
 
+  /** What taking this vampire's votes is worth: the most when it cast them
+   *  the way this seat doesn't want, something when it hasn't voted, and less
+   *  than nothing when it's on this seat's side. */
+  private silenceWorth(view: PlayerView, me: SeatId, minion: string): number {
+    const ref = view.referendum;
+    const t = findMinion(view, minion);
+    if (!ref || !t) return 0;
+    if (t.seat === me) return -2;
+    const cast = ref.cast?.[minion];
+    if (cast === undefined) return 1;
+    return cast === this.referendumValue(ref, view, me) > 0 ? -1 : 3;
+  }
+
   /** What a point of pool moving onto `seat` is worth to `me`. */
   private poolWeight(view: PlayerView, me: SeatId, seat: SeatId): number {
     const w = this.w;
@@ -1848,7 +1903,12 @@ export class HeuristicAgent implements Agent {
     // option: the LIVE cost, already including every modifier in force
     // (docs/richer-options-design.md §2).
     const pool = seatOf(view, me)?.pool ?? 0;
-    const cost = o.cost ?? { blood: 0, pool: 0 };
+    // `more` is the card that the action equips or employs (Jack of Both
+    // Sides), or a rescue's tax: paid as the action resolves.
+    const cost = {
+      blood: (o.cost?.blood ?? 0) + (o.more?.blood ?? 0),
+      pool: (o.cost?.pool ?? 0) + (o.more?.pool ?? 0),
+    };
 
     // Pool is life. Never spend down to a position an ordinary bleed
     // would oust you from, whatever the card promises.
@@ -1966,6 +2026,20 @@ export class HeuristicAgent implements Agent {
       return w.selfOustGuard;
     }
 
+    // "FORCE X VAMPIRES TO ABSTAIN" (Kindred Coercion), for X blood: one X
+    // for each rival vampire that voted the way this seat doesn't want, and
+    // never the last blood. The superior costs the same and can turn the
+    // votes too. docs/vote-changing-design.md §2
+    const x = Number(o.params["xBlood"] ?? "0");
+    let silenced = 0;
+    if (view.referendum && x > 0 && payer) {
+      const against = view.seats
+        .flatMap((s) => s.minions)
+        .filter((m) => m.capacity <= payer.capacity && this.silenceWorth(view, me, m.id) > 1);
+      if (x > against.length || payer.blood - cost.blood - x <= 0) return w.selfOustGuard;
+      silenced = x * 0.5 + (o.mode === "superior" ? 0.1 : 0);
+    }
+
     // NEVER CANCEL YOUR OWN CARD. Inside another card's as-played window a
     // "deny" play is a cancel of that card (p. 7), and Direct Intervention
     // or Hide the Mind will happily name one of this seat's own.
@@ -2017,7 +2091,7 @@ export class HeuristicAgent implements Agent {
     // on SPENDING pool, and a card that returns more than it takes is not
     // spending it.
     const bite = netPool > 0 ? this.poolBite(view, me) : 1;
-    let score = w.playCard + cost.pool * w.poolCost * bite - cost.blood * 0.5;
+    let score = w.playCard + cost.pool * w.poolCost * bite - cost.blood * 0.5 + silenced;
     // What the card actually does. Before this, everything a card did was
     // invisible here and only its price was not — so the policy reliably
     // preferred the cheapest card in hand, which is the opposite of how

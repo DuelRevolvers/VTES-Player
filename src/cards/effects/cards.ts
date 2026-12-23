@@ -8855,6 +8855,39 @@ export const cardSpecs: CardSpec[] = [
         amount: 1,
         anyVampire: true,
         recipientCost: { blood: 1 },
+        // "the CHOSEN VAMPIRE can burn 1 blood": its controller decides, as
+        // it blocks and needs the intercept (p. 26).
+        recipientDecides: true,
+      },
+    },
+    usable: [],
+    modes: [{ level: "basic", discipline: null, effects: [] }],
+  },
+  {
+    // "Master: unique location.
+    //  You may lock this card and choose a Sabbat vampire. Once during the
+    //  current action, the chosen vampire may burn 1 blood to get +1
+    //  bleed."
+    // The burn "can only be used during a bleed action before Action
+    // Resolution" [ANK 20231124] [LSJ 19970718], and only the acting vampire
+    // bleeds, so the lock is offered for that vampire alone: anyone's.
+    krcgId: 101383,
+    name: "Pentex™ Loves You!",
+    cardType: "master",
+    bloodCost: 0,
+    poolCost: 2,
+    unique: true,
+    permanent: {
+      where: "seat",
+      statics: {},
+      tags: ["location"],
+      lockGrant: {
+        grant: "bleed",
+        amount: 1,
+        vampireOnly: true,
+        sect: "sabbat",
+        recipientCost: { blood: 1 },
+        recipientDecides: true,
       },
     },
     usable: [],
@@ -15404,6 +15437,82 @@ export const cardSpecs: CardSpec[] = [
       },
     ],
   },
+  // --- Bundle E, wave E5: marks left on the opponent (§8.6) ---
+  {
+    // "[vic] Strike: 1 damage and put this card on the opposing minion. The
+    //  attached minion gets -1 strength (after the current strike resolution
+    //  step). The attached minion can burn this card as a +1 stealth action
+    //  that costs 2 blood (allies cannot pay blood costs).
+    //  [VIC] As above, but the attached minion gets -2 strength."
+    //
+    // The burn prints no Ⓓ, so it's undirected (Shattered Mirror's reading),
+    // and only a vampire can pay it.
+    krcgId: 100238,
+    name: "Bonecraft",
+    cardType: "combat",
+    bloodCost: 1,
+    permanent: {
+      where: "bearer",
+      // The entry's own statics come from `strikeAttachToVictim`.
+      statics: {},
+      tags: [],
+      vulnerableTo: {
+        who: { kind: "vampire", bearerOnly: true },
+        stealth: 1,
+        cost: { blood: 2 },
+        undirected: true,
+      },
+    },
+    usable: [],
+    modes: [
+      {
+        level: "basic",
+        discipline: "vic",
+        effects: [
+          { kind: "strikeAttachToVictim", damage: 1, statics: { strength: -1 }, strengthAfterStep: true },
+        ],
+      },
+      {
+        level: "superior",
+        discipline: "vic",
+        effects: [
+          { kind: "strikeAttachToVictim", damage: 1, statics: { strength: -2 }, strengthAfterStep: true },
+        ],
+      },
+    ],
+  },
+  {
+    // "[vic] Strike: 1 damage and put this card on the opposing minion. The
+    //  attached minion gets -1 stealth. The attached minion can burn this
+    //  card as a +1 stealth action.
+    //  [VIC] As above, but the attached minion gets -2 stealth."
+    //
+    // The burn suffers the penalty: 0 stealth, or -1 at superior
+    // [LSJ 19970224]. It's free, so an ally can take it.
+    krcgId: 100750,
+    name: "Fleshcraft",
+    cardType: "combat",
+    bloodCost: 0,
+    permanent: {
+      where: "bearer",
+      statics: {},
+      tags: [],
+      vulnerableTo: { who: { bearerOnly: true }, stealth: 1, undirected: true },
+    },
+    usable: [],
+    modes: [
+      {
+        level: "basic",
+        discipline: "vic",
+        effects: [{ kind: "strikeAttachToVictim", damage: 1, statics: { stealth: -1 } }],
+      },
+      {
+        level: "superior",
+        discipline: "vic",
+        effects: [{ kind: "strikeAttachToVictim", damage: 1, statics: { stealth: -2 } }],
+      },
+    ],
+  },
   {
     // "Master: unique location. Elysium. You may lock any other unique
     //  location you control to end combat involving an acting vampire you
@@ -20141,6 +20250,71 @@ export const cardSpecs: CardSpec[] = [
       },
     ],
   },
+  {
+    // "+2 stealth action. Requires a ready vampire.
+    //  This vampire equips or employs an equipment or retainer from your
+    //  hand. The cost of that card is reduced by 1 pool or by up to 2
+    //  blood."
+    // The card is named as the action is announced and stays in hand until
+    // it resolves [LSJ 20100130]; the action is an equip or employ action
+    // [TOM 19960130]. docs/tzimisce-design.md §8.7
+    krcgId: 101016,
+    name: "Jack of Both Sides",
+    cardType: "action",
+    bloodCost: 1,
+    requiresVampire: true,
+    usable: [],
+    modes: [
+      {
+        level: "basic",
+        discipline: null,
+        effects: [
+          { kind: "actionStealth", amount: 2 },
+          {
+            kind: "playFromHand",
+            types: ["equipment", "retainer"],
+            costCut: { pool: 1, blood: 2 },
+          },
+        ],
+      },
+    ],
+  },
+  {
+    // "+1 stealth action.
+    //  [vic] Rescue a vampire from torpor.
+    //  [VIC] Add 1 life to an ally who has fewer life than their starting
+    //  life."
+    // [vic] "is not the default action, no blood is paid for the rescue"
+    // [ANK 20181017]. docs/tzimisce-design.md §8.7
+    krcgId: 101652,
+    name: "Root of Vitality",
+    cardType: "action",
+    bloodCost: 0,
+    usable: [],
+    modes: [
+      {
+        level: "basic",
+        discipline: "vic",
+        effects: [{ kind: "actionStealth", amount: 1 }, { kind: "actionRescue" }],
+      },
+      {
+        level: "superior",
+        discipline: "vic",
+        effects: [
+          { kind: "actionStealth", amount: 1 },
+          {
+            kind: "actionAddBloodToVampire",
+            amount: 1,
+            allies: true,
+            alliesOnly: true,
+            self: true,
+            capped: true,
+            directs: true,
+          },
+        ],
+      },
+    ],
+  },
   // --- Combat cards that become permanents ---
   // docs/combat-attachments-design.md
   {
@@ -22664,6 +22838,39 @@ export const cardSpecs: CardSpec[] = [
     modes: [{ level: "basic", discipline: null, effects: [] }],
   },
   {
+    // "Requires a ready Sabbat vampire. This equipment card represents a
+    //  location and does not count as equipment while in play. Unique.
+    //  The Sabbat vampire with this location may move 2 blood from the
+    //  blood bank to any other ready Sabbat vampire as a +1 stealth action."
+    // A new controller may put it on any minion [RTR 19960112], so the
+    // action asks for a Sabbat vampire itself [LSJ 20080604].
+    krcgId: 101117,
+    name: "Local 1111",
+    cardType: "equipment",
+    bloodCost: 2,
+    poolCost: 0,
+    unique: true,
+    requiresVampire: true,
+    requiresSect: ["sabbat"],
+    permanent: {
+      where: "bearer",
+      statics: {},
+      tags: ["location", "notEquipment"],
+      notEquipment: true,
+      grantedAction: {
+        do: "addBlood",
+        amount: 2,
+        stealth: 1,
+        vampiresOnly: true,
+        directed: true,
+        actorSect: "sabbat",
+        others: { sect: "sabbat" },
+      },
+    },
+    usable: [],
+    modes: [{ level: "basic", discipline: null, effects: [] }],
+  },
+  {
     // "This equipment card represents a location and does not count as
     //  equipment while in play. Unique. When attempting to rescue a vampire
     //  from torpor, the vampire with this location gets +1 stealth and
@@ -23990,6 +24197,22 @@ export const cryptSpecs: CardSpec[] = [
   }),
   // "Sabbat: Laika can burn 1 blood to strike: 2R damage."
   cryptPerm(200807, "Laika (G4)", { strikeForBlood: { blood: 1, damage: 2 } }),
+  // --- Bundle E, wave E5 (docs/tzimisce-design.md §8.6) ---
+  // "Sabbat: Morrow can put 1 graft counter on an ally as a Ⓓ action. An
+  //  ally with any graft counters gets -1 stealth. Black Hand." What the
+  //  counter does is `COUNTER_STEALTH` in derived.ts, so it lasts after he's
+  //  gone. Black Hand is a trait, not a title [LSJ 20070322].
+  cryptPerm(200381, "Dr. Morrow, The Skindoctor (G5)", {
+    tags: ["blackHand"],
+    grantedAction: { do: "addCounterToAlly", counter: "graft", directed: true },
+  }),
+  // "Sabbat bishop: If Violet successfully inflicts 2 or more damage with a
+  //  hand strike to an opposing vampire in combat, that vampire gets -1
+  //  capacity at the end of combat."
+  flatCrypt(201449, "Violet Tremain (G2)", { handStrikeCapacityLoss: { damage: 2 } }),
+  // "Sabbat priscus: Once each turn, after a vampire in combat with Sascha
+  //  goes to torpor, you can get +2 hand size until the end of the turn."
+  cryptPerm(201244, "Sascha Vykos, The Angel of Caine (G2)", { combatTorporHandSize: 2 }),
 ];
 
 /** A crypt card whose whole ability is unconditional statics. */
@@ -28771,7 +28994,7 @@ const banishment: CardHandler = {
       if (s.ousted) continue;
       for (const m of s.minions) {
         if (m.kind !== "vampire" || !isReady(m)) continue;
-        if (m.capacity >= actor.capacity) continue; // "younger"
+        if (capacityOf(m) >= capacityOf(actor)) continue; // "younger"
         options.push({
           id: `terms:${m.id}`,
           kind: "chooseTerms",
@@ -28909,7 +29132,7 @@ const cardinalBenediction = titleGrant({
   name: "Cardinal Benediction",
   title: "cardinal",
   // "Choose a Sabbat vampire with capacity 7 or more" — no "ready" (§6.7).
-  eligible: (m) => m.sect === "sabbat" && m.capacity >= 7,
+  eligible: (m) => m.sect === "sabbat" && capacityOf(m) >= 7,
   restrictSect: "sabbat", // "non-Sabbat vampires cannot cast votes or ballots"
 });
 
@@ -29900,8 +30123,8 @@ function oldestBrujah(state: GameState, seat: SeatId): MinionState[] {
     (m) => m.kind === "vampire" && m.clan === "Brujah" && !m.locked,
   );
   if (brujah.length === 0) return [];
-  const oldest = Math.max(...brujah.map((m) => m.capacity));
-  return brujah.filter((m) => m.capacity === oldest);
+  const oldest = Math.max(...brujah.map((m) => capacityOf(m)));
+  return brujah.filter((m) => capacityOf(m) === oldest);
 }
 
 /**
@@ -30405,7 +30628,7 @@ const caveOfApples: CardHandler = {
       }
       for (const victim of getSeat(ctx.state, prey).minions) {
         // "an ally or younger vampire": younger = lower capacity.
-        if (victim.kind === "vampire" && victim.capacity >= actor.capacity) continue;
+        if (victim.kind === "vampire" && capacityOf(victim) >= capacityOf(actor)) continue;
         opts.push({
           id: `act:Cave of Apples:${entry.card.id}:corrupt:${actor.id}:${victim.id}`,
           kind: "useEntryAction",
@@ -30437,7 +30660,7 @@ const caveOfApples: CardHandler = {
     ops.addCorruption(victim.id, seat, 1);
     // "…equals or exceeds their capacity or cost": vampires are measured
     // by capacity, allies by their printed pool cost.
-    const threshold = victim.kind === "ally" ? (victim.cost ?? 0) : victim.capacity;
+    const threshold = victim.kind === "ally" ? (victim.cost ?? 0) : capacityOf(victim);
     const counters = victim.corruption?.[seat] ?? 0;
     if (counters >= threshold) {
       // "You CAN burn those counters to steal that minion" — the
@@ -30582,7 +30805,7 @@ const pitOfContemplation: CardHandler = {
     for (const seatId of new Set(neighbours)) {
       if (seatId === owner.seat) continue;
       for (const m of getSeat(ctx.state, seatId).minions) {
-        if (m.kind !== "vampire" || m.capacity >= x) continue;
+        if (m.kind !== "vampire" || capacityOf(m) >= x) continue;
         opts.push({
           id: `ability:Pit of Contemplation:${entry.card.id}:${m.id}`,
           kind: "useAbility",
@@ -31881,7 +32104,7 @@ const kindredCoercion: CardHandler = {
         id: `choice:Kindred Coercion:${frame.cardId}:coerce:abstain`,
         kind: "answerChoice",
         label: `Kindred Coercion: ${t.name} abstains`,
-        params: { answer: "abstain" },
+        params: { answer: "abstain", coerces: "1" },
       },
     ];
     const now = groupDirection(rf, t.id);
@@ -31892,7 +32115,7 @@ const kindredCoercion: CardHandler = {
         id: `choice:Kindred Coercion:${frame.cardId}:coerce:${dir}`,
         kind: "answerChoice",
         label: `Kindred Coercion: ${t.name}'s votes go ${dir}`,
-        params: { answer: dir },
+        params: { answer: dir, coerces: "1" },
       });
     }
     return out;
@@ -33570,7 +33793,7 @@ const carversMeatPacking: CardHandler = {
     // hostage counter on them" — torpor only; a burned vampire is gone.
     if (info.how !== "torpor") return;
     const m = findMinion(ops.state, info.minion);
-    if (!m || m.kind !== "vampire" || m.capacity > 3) return;
+    if (!m || m.kind !== "vampire" || capacityOf(m) > 3) return;
     ops.addMinionCounters(info.minion, "hostage", 1);
   },
   abilityOptions(entry, owner, ctx) {

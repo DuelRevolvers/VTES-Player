@@ -39,11 +39,26 @@ passing"* [PIB 20150105] [LSJ 19980107], the existing `notWhenAutoPassing`.
   `rf.votesChangedTo[minion]`, which `voteGroup` reads before the first cast,
   so every vote source of the vampire — title, granted, bought — obeys it
   without being told.
-- **Kindred Coercion's X vampires are chosen as it is played**, as
-  unordered combinations (the shape Anarch Troublemaker uses), with X = the
-  number chosen.
-  A canceled non-action card still pays its cost (p. 16), so X blood is paid
+- **Kindred Coercion's X vampires are chosen as it is played.** Since
+  December 23, 2026, it asks for them one at a time: one option for each X,
+  then X questions with the card still in hand, and the last answer plays it.
+  Nobody else is asked anything in between, so the as-played period opens
+  with X and every target fixed, as before. This is the shape that Bloodlust
+  uses (`prePlayPick`, `docs/bearer-rush-grants-design.md` §9.1).
+  - It used to list every set of up to X vampires as its own option. With 12
+    voters and 8 blood, that was 3,796 options for each reactor and level.
+    Now it's 8, then 12, 11, and so on.
+  - The order of the picks changes nothing except the order in which the
+    superior asks what becomes of each vampire's votes.
+  - **Saved games and replays:** an old command that played the card, such as
+    `play:Kindred Coercion:basic:W:V1,N:2:kc1`, has no option any more. The
+    replay stops with an error at that command. It can't be translated,
+    because `loggedOption` maps one command to one, and this one became
+    1 + X. Games in which nobody played the card aren't affected.
+- **X is a cost.** A canceled non-action card still pays its cost (p. 16), so X blood is paid
   at the play, through a generic `xBlood` play param, not at resolution.
+  A cancel that says "its cost is not paid" (Direct Intervention) gives all
+  of it back.
   What happens to each target at superior is the card's EFFECT and is asked
   at resolution, one choice frame per target: abstain, for, or against.
 - **A forced cast goes through the ordinary cast path** (`castVoteInto`), so a

@@ -1006,6 +1006,27 @@ than the 1,130 in the table above; the difference is 3 Conviction cards
 a slightly different discipline test. Re-derive it rather than trusting
 either number.
 
+### Bundle E waves E5 and E6 — marks on the opponent, and cards that feed your minions (6 library, 3 crypt), 2026-12-23
+
+`docs/tzimisce-design.md` §8.6 and §8.7. E5 built Bonecraft, Fleshcraft, Dr.
+Morrow (G5), Violet Tremain (G2), and Sascha Vykos (G2). E6 built Pentex™
+Loves You!, Local 1111, Root of Vitality, and Jack of Both Sides. Library
+1,072 → 1,078, crypt 414 → 417, total 1,486 → 1,495, supported 1,274 →
+1,283, precon decks 53 (unchanged). The four Tzimisce decks are at 92% to
+97%.
+
+- **New:** capacity loss (`CapacityReduced`); a strength loss that waits for
+  the end of the strike resolution step; a grant whose recipient decides
+  (`lockGrant.recipientDecides`); a rescue as a card action
+  (`actionRescue`); and an action's price beyond its own card (`more`).
+- **Kindred Coercion asks for its vampires one at a time**
+  (`docs/vote-changing-design.md` §2), and is back in the fuzz game. An old
+  saved game in which somebody played it stops loading at that command.
+- **Built cards fixed:** The Rumor Mill's burn belongs to the chosen
+  vampire's controller. §8.3, rows 10 to 15, lists the others.
+- **Engine defect found by fuzz seed 17:** a cancel that refunds a cost
+  crashed the game when an ally had paid it with its last life.
+
 ### Bundle E waves E3 and E4 — combat cards, aggravated hands, and a strike for blood (8 library, 3 crypt), 2026-12-23
 
 `docs/tzimisce-design.md` §8.4 and §8.5. E3 built Horrid Form, Starvation of

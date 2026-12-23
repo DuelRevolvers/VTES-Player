@@ -32,6 +32,7 @@ import {
   uncontrolledCanTakeCounters,
   blockEligibleSeats,
   blockTollFor,
+  rescueActorPays,
   rescueDiscountFor,
   blockWouldSucceed,
   capacityOf,
@@ -1039,6 +1040,11 @@ export class VtesEngine implements EngineOps {
       case "MinionLocked":
         getMinion(this.state, ev.minion).locked = true;
         break;
+      case "CapacityReduced": {
+        const m = getMinion(this.state, ev.minion);
+        m.capacityLoss = (m.capacityLoss ?? 0) + ev.amount;
+        break;
+      }
       case "MinionUnlocked":
         getMinion(this.state, ev.minion).locked = false;
         break;
@@ -3794,6 +3800,9 @@ export class VtesEngine implements EngineOps {
           return true;
         }
         if (cf.pendingDamage.length === 0) {
+          // The strike resolution step is over, both halves of a first-strike
+          // pair included: Bonecraft's strength loss starts here.
+          delete cf.strengthAfterStep;
           // A burned combatant (ally) no longer exists — "no longer
           // ready" covers it (p. 30).
           const actingReady = this.combatantReady(cf.acting);
@@ -3998,6 +4007,16 @@ export class VtesEngine implements EngineOps {
             // Ambush) — an ally that exists only for one fight. Before
             // the event, so the combatant list is still intact.
             this.burnOneFightAllies(cf);
+            // "…that vampire gets -1 capacity at the end of combat" (Violet
+            // Tremain), which a Psyche! doesn't take back [LSJ 20090215]:
+            // it lands before the rematch. In torpor or not; a vampire that
+            // burned has none to lose, and one at capacity 1 keeps it
+            // [RTR 19990712]. `drainOverCapacity` then burns the excess.
+            for (const id of cf.capacityLossAtEnd ?? []) {
+              const v = findMinion(this.state, id);
+              if (v && capacityOf(v) > 1) this.emit({ type: "CapacityReduced", minion: id, amount: 1 });
+            }
+            delete cf.capacityLossAtEnd;
             // "Effects that end combat and then do something else after
             // combat (include continuing the action as if unblocked) will be
             // lost, except for unlock effects" (Psyche! [LSJ 19980109]
@@ -4819,14 +4838,21 @@ export class VtesEngine implements EngineOps {
     // The announcing card's printed types ride along: "recruit and employ
     // actions" are ally/retainer cards, and nothing else distinguishes
     // them from any other cardEffect action (conditional statics §2).
-    const announcedTypes =
-      this.handler(play.card.name).costTypes?.(play.mode, play.params["variant"]) ?? [];
+    // An action that equips or employs a hand card is "of the appropriate
+    // type for the chosen card" [TOM 19960130], so its types count too.
+    const announcedTypes = [
+      ...(this.handler(play.card.name).costTypes?.(play.mode, play.params["variant"]) ?? []),
+      ...(params.playsCard?.types ?? []),
+    ];
     // …and its printed SUB-TYPES, the sibling of the above off the same
     // central query: "an action to recruit or employ a WRAITH OR ZOMBIE"
     // (Paths in Two Worlds) is a question about the announcing card, and
     // the ally is not in play yet to be asked.
     // docs/wraith-zombie-design.md §4
-    const announcedTags = this.handler(play.card.name).permanentTags ?? [];
+    const announcedTags = [
+      ...(this.handler(play.card.name).permanentTags ?? []),
+      ...(params.playsCard?.tags ?? []),
+    ];
     this.emit({
       type: "ActionAnnounced",
       actionId,
@@ -4839,6 +4865,7 @@ export class VtesEngine implements EngineOps {
       ...(params.targetMinion ? { targetMinion: params.targetMinion } : {}),
       ...(announcedTypes.length > 0 ? { cardTypes: announcedTypes } : {}),
       ...(announcedTags.length > 0 ? { cardTags: announcedTags } : {}),
+      ...(params.playsCard ? { playsCard: params.playsCard.name } : {}),
     });
     // Reached only once the card has survived its as-played window, so a
     // card cancelled as played pays no toll [LSJ 20090208]. After the
@@ -4908,7 +4935,9 @@ export class VtesEngine implements EngineOps {
       // "…can use those counters to pay some or all of the cost" — the
       // split the play option carried (docs/cost-sources-design.md §4).
       costFromCards: parsePayFrom(play.params["payFrom"]),
-      rescueSplit: null,
+      ...(params.playsCard ? { grantedCardTypes: [...params.playsCard.types] } : {}),
+      // A card's rescue has no default cost [ANK 20181017].
+      rescueSplit: params.actionKind === "rescue" ? { fromActor: 0, fromVictim: 0 } : null,
       step: "announce",
       declinedBlocks: [],
       played: [],
@@ -5152,20 +5181,51 @@ export class VtesEngine implements EngineOps {
 
   /** "During this action, this vampire can burn 1 blood to get +1
    *  intercept" (Eyes of the Wild) — a repeatable, action-scoped grant. */
-  grantBurnForIntercept(minion: MinionId, pool?: { payer: SeatId; source: string }): void {
+  grantBurnForIntercept(minion: MinionId, once?: { payer?: SeatId; source: string }): void {
     const af = this.action();
     if (!af) throw new Error("grantBurnForIntercept outside an action");
-    const currency = pool ? "pool" : "blood";
-    // A repeatable blood grant held twice is the same grant; each "once"
-    // pool grant is its own use (two Special Reports, two uses).
-    if (!pool && af.interceptBurnGrants.some((g) => g.minion === minion && g.currency === "blood")) {
-      return;
-    }
+    // A repeatable grant held twice is the same grant; each "once" grant is
+    // its own use (two Special Reports, two uses).
+    if (!once && af.interceptBurnGrants.some((g) => g.minion === minion && !g.once)) return;
     af.interceptBurnGrants.push(
-      pool
-        ? { minion, currency, payer: pool.payer, once: true, source: pool.source }
-        : { minion, currency, once: false, source: "Eyes of the Wild" },
+      once
+        ? {
+            minion,
+            currency: once.payer === undefined ? "blood" : "pool",
+            ...(once.payer === undefined ? {} : { payer: once.payer }),
+            once: true,
+            source: once.source,
+          }
+        : { minion, currency: "blood", once: false, source: "Eyes of the Wild" },
     );
+  }
+
+  /** "Once during the current action, the chosen vampire may burn 1 blood to
+   *  get +1 bleed" (Pentex™ Loves You!) — one use for each lock.
+   *  docs/tzimisce-design.md §8.7 */
+  grantBurnForBleed(minion: MinionId, amount: number, source: string): void {
+    const af = this.action();
+    if (!af) throw new Error("grantBurnForBleed outside an action");
+    (af.bleedBurnGrants ??= []).push({ minion, amount, source });
+  }
+
+  /** The burn that `grantBurnForBleed` allows, asked of the chosen vampire's
+   *  controller while it bleeds. */
+  private burnForBleedOptions(seat: SeatId): LegalOption[] {
+    const af = this.action();
+    if (!af || af.actionKind !== "bleed") return [];
+    const m = findMinion(this.state, af.acting);
+    if (!m || m.controller !== seat || m.blood < 1) return [];
+    const grant = af.bleedBurnGrants?.find((g) => g.minion === m.id);
+    if (!grant) return [];
+    return [
+      {
+        id: `burn:bleed:${m.id}`,
+        kind: "burnForBleed",
+        label: `${m.name}: burn 1 blood for +${grant.amount} bleed (${grant.source})`,
+        minion: m.id,
+      },
+    ];
   }
 
   /**
@@ -6685,7 +6745,11 @@ export class VtesEngine implements EngineOps {
     // Persistent +strength statics (Preternatural Strength) fold into the
     // printed base; a "strength of N this combat" override replaces it.
     let base = minion.strength;
-    for (const p of minion.attached) base += p.statics.strength ?? 0;
+    for (const p of minion.attached) {
+      // "-1 strength (AFTER the current strike resolution step)" (Bonecraft).
+      if (cf.strengthAfterStep?.includes(p.card.id)) continue;
+      base += p.statics.strength ?? 0;
+    }
     // Cards in play that radiate strength onto a clan (Gangrel Revel).
     base += auraBonus(this.state, minion, "strength");
     // "While you have the Edge, Anxo gets +1 strength" — a crypt card's
@@ -6696,7 +6760,13 @@ export class VtesEngine implements EngineOps {
     // "Brujah get +1 strength in combat with him" (Kevin Jackson) — a
     // bonus granted by the OTHER combatant, read off the live frame.
     base += opposingGrantedStrength(this.state, minion);
-    return (cf.strengthOverride[side] ?? base) + cf.strengthBonus[side] + cf.strengthBonusRound[side];
+    // Strength is "the amount of damage a minion inflicts" (p. 44), so it is
+    // never less than 0: a strike "at +N damage" starts from 0, not below.
+    // docs/tzimisce-design.md §8.6
+    return Math.max(
+      0,
+      (cf.strengthOverride[side] ?? base) + cf.strengthBonus[side] + cf.strengthBonusRound[side],
+    );
   }
 
   /**
@@ -7031,6 +7101,7 @@ export class VtesEngine implements EngineOps {
           // to the minion it sits on.
           controller: a.controller,
         });
+        if (a.strengthAfterStep) (cf.strengthAfterStep ??= []).push(a.cardId);
         // "Strike: hand strike at +1 damage AND put this card on the
         // opposing minion" (Sculpt the Flesh superior) — the attach is a
         // RIDER on a damaging strike, where Touch of Oblivion's attach is
@@ -7528,6 +7599,7 @@ export class VtesEngine implements EngineOps {
               ...(strike.attachToVictim.bearerUnlockBurn !== undefined
                 ? { bearerUnlockBurn: strike.attachToVictim.bearerUnlockBurn }
                 : {}),
+              ...(strike.attachToVictim.strengthAfterStep ? { strengthAfterStep: true } : {}),
               ...(strike.attachToVictim.tags !== undefined
                 ? { tags: strike.attachToVictim.tags }
                 : {}),
@@ -8569,6 +8641,7 @@ export class VtesEngine implements EngineOps {
     payFrom?: string;
     counters?: number;
     statics?: PermanentStatics;
+    asAction?: boolean;
   }): void {
     const seat = getSeat(this.state, args.seat);
     const zone = args.from?.zone ?? "hand";
@@ -8662,6 +8735,7 @@ export class VtesEngine implements EngineOps {
         ),
     });
 
+    if (args.asAction) this.noteSuccessfulPlay(handler, bearer.id);
     this.enterPermanent({
       card,
       handler,
@@ -8714,7 +8788,6 @@ export class VtesEngine implements EngineOps {
    */
   private tableStatic(
     key:
-      | "olderRescueTax"
       | "bloodHuntVotesAgainst"
       | "discardActionPoolTax"
       | "influenceOutPoolTax",
@@ -8724,12 +8797,6 @@ export class VtesEngine implements EngineOps {
       for (const p of s.permanents) n += p.statics[key] ?? 0;
     }
     return n;
-  }
-
-  /** "Rescuing an OLDER vampire from torpor costs +N blood" (Torpid
-   *  Blood). Older is greater capacity, and the RESCUER pays the extra. */
-  private olderRescueTax(actor: MinionState, victim: MinionState): number {
-    return capacityOf(victim) > capacityOf(actor) ? this.tableStatic("olderRescueTax") : 0;
   }
 
   /** The Rising's bar, asked at the one point every pool gain passes
@@ -9457,7 +9524,9 @@ export class VtesEngine implements EngineOps {
       if (top.paid.pool > 0) {
         this.emit({ type: "PoolGained", seat: top.seat, amount: top.paid.pool });
       }
-      if (top.paid.blood > 0 && top.minion && !top.asAction) {
+      // An ally that paid with its last life has burned (p. 11) while the
+      // card waited, and there is nobody to give it back to.
+      if (top.paid.blood > 0 && top.minion && !top.asAction && findMinion(this.state, top.minion)) {
         this.emit({ type: "BloodGained", minion: top.minion, amount: top.paid.blood });
       }
     }
@@ -11567,12 +11636,10 @@ export class VtesEngine implements EngineOps {
     (cf.pressIfDamaged ??= []).push({ minion: play.minion, round: cf.round });
   }
 
-  /** A successful equip/employ attaches the card; a successful recruit
-   *  makes the ally a minion with its card text self-attached (p. 20,
-   *  p. 22). Returns true if the card entered play (i.e. is not burned). */
-  private enterPermanentFromAction(af: ActionFrame): boolean {
-    if (!af.card) return false;
-    const handler = this.handler(af.card.instance.name);
+  /** What a successful equip, employ, or recruit promises its actor. One
+   *  helper for the action card itself and for an action that equips or
+   *  employs a card from the hand (Jack of Both Sides). */
+  private noteSuccessfulPlay(handler: CardHandler, acting: MinionId): void {
     // "Any minion who successfully performs an EQUIP action unlocks at the
     // end of the turn" (NRA PAC). Recorded here, where the equip has
     // actually succeeded — "does not affect equip actions performed prior
@@ -11582,7 +11649,7 @@ export class VtesEngine implements EngineOps {
       handler.isEquipment &&
       this.state.seats.some((s) => s.permanents.some((p) => p.statics.unlockAfterEquip))
     ) {
-      const actor = findMinion(this.state, af.acting);
+      const actor = findMinion(this.state, acting);
       if (actor) actor.unlocksAtEndOfTurn = true;
     }
     // "If the action to equip with the Baseball Bat / recruit Repo Man is
@@ -11595,7 +11662,7 @@ export class VtesEngine implements EngineOps {
     // ACTOR's own static for the type of card that came in.
     // docs/hand-play-design.md §12.5 path 3a
     {
-      const actor = findMinion(this.state, af.acting);
+      const actor = findMinion(this.state, acting);
       const type: PlayCostCardType | null = handler.isRetainer
         ? "retainer"
         : handler.isAlly
@@ -11612,12 +11679,21 @@ export class VtesEngine implements EngineOps {
       }
     }
     if (handler.successUnlocksActor) {
-      const actor = findMinion(this.state, af.acting);
+      const actor = findMinion(this.state, acting);
       if (actor && handler.successUnlocksActor === "endOfTurn") actor.unlocksAtEndOfTurn = true;
       if (actor && handler.successUnlocksActor === "discardPhase") {
         actor.unlocksInDiscardPhase = true;
       }
     }
+  }
+
+  /** A successful equip/employ attaches the card; a successful recruit
+   *  makes the ally a minion with its card text self-attached (p. 20,
+   *  p. 22). Returns true if the card entered play (i.e. is not burned). */
+  private enterPermanentFromAction(af: ActionFrame): boolean {
+    if (!af.card) return false;
+    const handler = this.handler(af.card.instance.name);
+    this.noteSuccessfulPlay(handler, af.acting);
     if (handler.becomesVampireOnSuccess) {
       // "Put this card in play. It becomes a 1-capacity vampire" — the
       // ally machinery with `kind: "vampire"`. Its own card rides as a
@@ -12344,13 +12420,11 @@ export class VtesEngine implements EngineOps {
         const split = af.rescueSplit ?? { fromActor: 2, fromVictim: 0 };
         const actorM = findMinion(this.state, af.acting);
         const victimM = findMinion(this.state, af.targetMinion);
-        const { discount, bonusBlood } =
-          actorM && victimM
-            ? rescueDiscountFor(actorM, victimM)
-            : { discount: 0, bonusBlood: 0 };
+        const bonusBlood = actorM && victimM ? rescueDiscountFor(actorM, victimM).bonusBlood : 0;
         const actorPays =
-          Math.max(0, split.fromActor - discount) +
-          (actorM && victimM ? this.olderRescueTax(actorM, victimM) : 0);
+          actorM && victimM
+            ? rescueActorPays(this.state, actorM, victimM, split.fromActor)
+            : split.fromActor;
         if (actorPays > 0) {
           this.emit({ type: "BloodBurned", minion: af.acting, amount: actorPays });
         }
@@ -12363,6 +12437,13 @@ export class VtesEngine implements EngineOps {
           if (split.fromVictim > 0) {
             this.emit({ type: "BloodBurned", minion: af.targetMinion, amount: split.fromVictim });
           }
+        }
+        // "If … the target is no longer in torpor, the action 'fizzles'
+        // (cost, if any, is paid, and it is considered successful, but has
+        // no effect)" [ANK 20210124] [LSJ 20070411] [LSJ 20090514]. A
+        // hostage counter placed mid-action bars the move (Carver's).
+        const rescued = victimM !== null && victimM.inTorpor && !heldHostage(victimM);
+        if (rescued) {
           // The rescued vampire moves to the ready region, no longer
           // wounded, and does NOT change lock state (p. 23).
           this.emit({ type: "LeftTorpor", minion: af.targetMinion });
@@ -12375,7 +12456,7 @@ export class VtesEngine implements EngineOps {
         // "Burn this card if this vampire rescues a vampire YOU control from
         // torpor" (Minor Boon) — "you" being the boon's controller.
         // docs/boons-design.md §4
-        if (actorM && victimM) {
+        if (actorM && victimM && rescued) {
           for (const p of actorM.attached.filter(
             (x) => x.statics.burnOnRescueOfController && x.controller === victimM.controller,
           )) {
@@ -13117,7 +13198,7 @@ export class VtesEngine implements EngineOps {
           // The action has succeeded: nobody is blocking it any more.
           ...(top.step === "afterResolution" || top.step === "beforeReferendum"
             ? []
-            : this.blockOptions(top, seat)),
+            : [...this.burnForBleedOptions(seat), ...this.blockOptions(top, seat)]),
         ]);
       }
       case "blockAttempt": {
@@ -13127,6 +13208,7 @@ export class VtesEngine implements EngineOps {
           ...this.cancelBlockOptions(top, seat),
           ...this.burnForInterceptOptions(top, seat),
           ...this.penaltyBurnOptions(top, seat),
+          ...this.burnForBleedOptions(seat),
           ...this.handlerOptions(seat, "action.effects"),
           ...this.abilityOptionsFor(seat, "action.effects"),
         ]);
@@ -14036,7 +14118,6 @@ export class VtesEngine implements EngineOps {
         // at payment, so an actor who could not otherwise afford a split
         // is still offered it.
         const { discount } = rescueDiscountFor(actor, victim);
-        const olderTax = this.olderRescueTax(actor, victim);
         for (let fromActor = 0; fromActor <= 2; fromActor++) {
           // The discount comes off the ACTION's cost "regardless of who
           // pays" [PIB 20110918], so the two shares add up to `2 - discount`.
@@ -14046,7 +14127,7 @@ export class VtesEngine implements EngineOps {
           // their meaning — the actor's share of the printed 2.
           // docs/tremere-antitribu-design.md §9.3
           if (fromActor < Math.min(discount, 2)) continue;
-          const actorPays = Math.max(0, fromActor - discount) + olderTax;
+          const actorPays = rescueActorPays(this.state, actor, victim, fromActor);
           if (actor.blood < actorPays) continue;
           if (victim.blood < 2 - fromActor) continue;
           options.push({
@@ -14112,9 +14193,7 @@ export class VtesEngine implements EngineOps {
       if (o.action === "rescue" && o.targetMinion) {
         const victim = findMinion(this.state, o.targetMinion);
         if (victim) {
-          const fromActor = o.rescueActorPortion ?? 2;
-          const { discount } = rescueDiscountFor(m, victim);
-          cost = Math.max(0, fromActor - discount) + this.olderRescueTax(m, victim);
+          cost = rescueActorPays(this.state, m, victim, o.rescueActorPortion ?? 2);
         }
       }
       return this.tollAffordable(m, "other", cost);
@@ -14125,7 +14204,7 @@ export class VtesEngine implements EngineOps {
       if (!m || !h?.isActionCard) return true;
       const kind = h.huntAction ? "hunt" : h.entersCombat?.(o.mode) ? "enterCombat" : "other";
       // "Cost: X blood" (Bloodlust) rides in the option beside the printed cost.
-      const cost = (o.cost?.blood ?? 0) + Number(o.params["xBlood"] ?? "0");
+      const cost = (o.cost?.blood ?? 0) + Number(o.params["xBlood"] ?? "0") + (o.more?.blood ?? 0);
       return this.tollAffordable(m, kind, cost);
     }
     if (o.kind === "useEntryAction") {
@@ -15070,6 +15149,29 @@ export class VtesEngine implements EngineOps {
         cycleRewind(top.cycle);
         return;
       }
+      case "burnForBleed": {
+        if (top.kind !== "blockAttempt" && top.kind !== "action") {
+          throw new Error("burnForBleed outside an action");
+        }
+        const af = this.action()!;
+        const grants = af.bleedBurnGrants ?? [];
+        const i = grants.findIndex((g) => g.minion === option.minion);
+        const grant = grants[i]!;
+        // "Once during the current action": spent.
+        grants.splice(i, 1);
+        this.emit({ type: "BloodBurned", minion: option.minion, amount: 1 });
+        // No "(limited)", which is about action modifier cards (p. 20).
+        this.emit({
+          type: "BleedAmountModified",
+          actionId: af.actionId,
+          delta: grant.amount,
+          source: grant.source,
+          limited: false,
+        });
+        // An effect hands the impulse back to the acting Methuselah (p. 8).
+        cycleRewind(top.cycle);
+        return;
+      }
       case "burnForPenalty": {
         if (top.kind !== "blockAttempt") throw new Error("burnForPenalty outside a block");
         const af = this.action()!;
@@ -15880,6 +15982,24 @@ export class VtesEngine implements EngineOps {
     // a fully prevented item never reaches here.
     if (side && pd.amount > 0) cf.damageTakenThisRound[side] += pd.amount;
     const before = findMinion(this.state, pd.minion);
+    // "If Violet successfully inflicts 2 or more damage with a hand strike to
+    // an opposing vampire": one strike's own packet, after prevention, and
+    // Bundi's strike counts [LSJ 20090902]. Noted here, applied as the combat
+    // ends, once each combat (owner, docs/tzimisce-design.md §5 question 4).
+    if (side && pd.fromHandStrike && before?.kind === "vampire") {
+      const striker = pd.source === null ? null : findMinion(this.state, pd.source);
+      const opposes = striker?.id === (side === "acting" ? cf.opposing : cf.acting);
+      const hit =
+        opposes &&
+        striker?.attached.some(
+          (p) =>
+            p.statics.handStrikeCapacityLoss !== undefined &&
+            pd.amount >= p.statics.handStrikeCapacityLoss.damage,
+        );
+      if (hit && !cf.capacityLossAtEnd?.includes(pd.minion)) {
+        (cf.capacityLossAtEnd ??= []).push(pd.minion);
+      }
+    }
     // The Wooden Stake's own damage, over the whole combat, after
     // prevention (owner, 2026-12-18). Only a vampire is sent to torpor.
     if (pd.torporOver && pd.amount > 0 && before?.kind === "vampire") {
@@ -16132,8 +16252,15 @@ export class VtesEngine implements EngineOps {
       // to avoid the effect" [LSJ 20050727].
       if (kind === "hunt") m.huntedThisPhase = true;
     } else if (kind === "equip") {
-      // Undirected, +1 stealth by default (p. 20).
+      // Undirected, +1 stealth by default (p. 20). Unlicensed Taxicab "offers
+      // the additional stealth on actions to equip it from another friendly
+      // minion as well, even with other equipment in the same action"
+      // [LSJ 20060222].
       inherentStealth = 1;
+      for (const id of opts.equipFrom?.cards ?? []) {
+        const name = this.findEntry(id)?.card.name;
+        if (name !== undefined) inherentStealth += this.registry[name]?.extraEquipStealth ?? 0;
+      }
     } else if (kind === "diablerize" || kind === "rescue") {
       // Directed at the torpor vampire's controller if different, else
       // undirected; +1 stealth when same controller, 0 when different
@@ -17141,7 +17268,11 @@ export class VtesEngine implements EngineOps {
       })(),
       // X pool was paid too, so a refunding cancel (Sudden Reversal) gives
       // it back with the printed cost. docs/x-cost-investments-design.md §2
-      paid: xPool > 0 ? { ...price, pool: price.pool + xPool } : price,
+      // X included: "its cost is not paid" gives back all of it.
+      paid:
+        xPool + xBlood > 0
+          ? { ...price, blood: price.blood + xBlood, pool: price.pool + xPool }
+          : price,
       ...(costCredit ? { costCredit } : {}),
       // Denormalized once, here, so a cancel-as-played effect reading
       // "a card requiring Auspex" is a plain array read on the frame —
@@ -17344,7 +17475,7 @@ export class VtesEngine implements EngineOps {
         id: `choice:${frame.cardName}:${frame.cardId}:${PRE_PLAY_PICK}:${id}`,
         kind: "answerChoice" as const,
         label: `${frame.cardName}: choose ${findMinion(this.state, id)?.name ?? id} (${done + 1} of ${done + picks!.remaining})`,
-        params: { minion: id },
+        params: { minion: id, ...(picks?.silences ? { silences: "1" } : {}) },
       }));
     }
     if (frame.key === BLOCK_LOCK_DISCARD) {

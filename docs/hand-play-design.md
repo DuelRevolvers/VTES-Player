@@ -2676,7 +2676,7 @@ is refused with its sentence:
 
 | Why | Cards |
 |---|---|
-| Put on the opposing minion, whose clauses it binds ("-1 strength", "-1 stealth", "cannot block", "cannot hunt", burns at its unlock) | Bonecraft, Creeping Infection, Fleshcraft, Infection, Mercy for Seth, Morphean Blow, Pulled Fangs (built since wave 137, 0.13.14), Putrefaction, Scorpion's Touch, Serpent's Numbing Kiss, Tracker's Mark, Unholy Penance, Withering |
+| Put on the opposing minion, whose clauses it binds ("-1 strength", "-1 stealth", "cannot block", "cannot hunt", burns at its unlock) | Bonecraft and Fleshcraft (built since Bundle E wave E5), Creeping Infection, Infection, Mercy for Seth, Morphean Blow, Pulled Fangs (built since wave 137, 0.13.14), Putrefaction, Scorpion's Touch, Serpent's Numbing Kiss, Tracker's Mark, Unholy Penance, Withering |
 | Put into its player's region, with effects the engine would run by itself each round or at the unlock phase ("Put this card in play with 3 counters") | Conquer the Beast, Darkness Within, Vitae Block |
 | Given to another Methuselah | Chiram's Hold |
 | Placed with a strike that also sends this vampire to torpor ("…goes into torpor; put this card on the vampire") | Mummify |

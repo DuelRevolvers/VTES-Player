@@ -321,7 +321,9 @@ Chainsaw), and the rest are inert, out of scope or another family.
   whose handler answers `prePlayPicks` raises one picker per minion, with
   the card still in hand. Each answer folds into `params.chosen`, and the
   last answer plays the card. Nothing else is asked in between, so the
-  as-played window opens on a play with every detail fixed (p. 25).
+  as-played window opens on a play with every detail fixed (p. 25). Kindred
+  Coercion uses the same pickers since December 23, 2026
+  (`docs/vote-changing-design.md` §2).
 - **X is the existing `xBlood` param**, paid on success for an action card
   (`applySuccessEffects`) instead of as the card is played.
 - **The gate's cost comes from the option.** A play option already carried

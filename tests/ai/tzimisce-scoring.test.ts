@@ -1,16 +1,17 @@
 /**
- * What the AI makes of Bundle E's combat waves, E3 and E4
- * (docs/tzimisce-design.md §8.4 and §8.5): hand strikes made aggravated,
- * Laika's strike for blood, and Inner Essence's discount. Every option comes
- * from the real engine.
+ * What the AI makes of Bundle E's waves E3 to E6 (docs/tzimisce-design.md
+ * §8.4 to §8.7): hand strikes made aggravated, Laika's strike for blood,
+ * Inner Essence's discount, and the cards that can help or hurt anybody's
+ * minion. Every option comes from the real engine.
  */
 import { describe, expect, it } from "vitest";
 import { HeuristicAgent } from "../../src/ai/heuristic.ts";
 import { viewFor } from "../../src/engine/agent.ts";
 import type { GameState, VtesEngine } from "../../src/engine/index.ts";
 import {
-  asVampire, at, can, combat, drive, give, intoCombat, must, offered, pending, pick, strikeTime,
+  asVampire, at, attach, board, can, combat, drive, give, intoCombat, must, offered, pending, pick, seat, strikeTime,
 } from "../cards/block-combat.ts";
+import { makeAlly, makeMinion } from "../engine/fixtures.ts";
 
 const VIC = { vic: "superior" } as const;
 
@@ -122,5 +123,167 @@ describe("Inner Essence", () => {
     const chosen = answer(state, engine);
     expect(chosen).toContain("play:Horrid Form");
     expect(chosen.endsWith(":credit")).toBe(true);
+  });
+});
+
+/** The AI's answer when these options are the only ones besides stopping.
+ *  Every prefix has to be on offer. */
+function among(state: GameState, engine: VtesEngine, ...prefixes: string[]): string {
+  const dp = engine.decision()!;
+  for (const p of prefixes) expect(offered(engine, p), p).toBe(true);
+  const options = dp.options.filter(
+    (o) => o.id === "pass" || o.id === "end" || prefixes.some((p) => o.id.startsWith(p)),
+  );
+  return new HeuristicAgent({ seed: 3 }).decide(dp, options, viewFor(state, dp.seat));
+}
+const STOP = /^(pass|end)$/;
+
+describe("waves E5 and E6: cards that can name anybody's minion", () => {
+  it("Local 1111 feeds its own vampire, never a rival's", () => {
+    const LOCAL = "act:Local 1111:loc:granted:V1:blood";
+    const r = board((s) => {
+      must(s, "V1").sect = "sabbat";
+      attach(s, "V1", "loc", "Local 1111");
+      seat(s, "Alice").minions.push(makeMinion("V2", "Alice", { sect: "sabbat", blood: 1 }));
+      must(s, "M").sect = "sabbat";
+    });
+    expect(among(r.state, r.engine, `${LOCAL}:M`, `${LOCAL}:V2`)).toBe(`${LOCAL}:V2`);
+    expect(among(r.state, r.engine, `${LOCAL}:M`)).toMatch(STOP);
+  });
+
+  it("Dr. Morrow marks a rival's ally, once, and never his own", () => {
+    const GRAFT = "act:Dr. Morrow, The Skindoctor (G5):V1:granted:V1:counter";
+    const r = board((s) => {
+      asVampire(s, "V1", "Dr. Morrow, The Skindoctor (G5)");
+      seat(s, "Alice").minions.push(makeAlly("A1", "Alice", 2));
+      seat(s, "Bob").minions.push(makeAlly("B1", "Bob", 2));
+    });
+    expect(among(r.state, r.engine, `${GRAFT}:A1`, `${GRAFT}:B1`)).toBe(`${GRAFT}:B1`);
+    expect(among(r.state, r.engine, `${GRAFT}:A1`)).toMatch(STOP);
+    must(r.state, "B1").counters = { graft: 1 };
+    expect(among(r.state, r.engine, `${GRAFT}:B1`)).toMatch(STOP);
+  });
+
+  it("Root of Vitality helps its own vampire and ally, never a rival's", () => {
+    const ROOT = "play:Root of Vitality";
+    const r = board((s) => {
+      must(s, "V1").disciplines = { ...VIC };
+      give(s, "Alice", "Root of Vitality");
+      seat(s, "Alice").minions.push(
+        makeMinion("V2", "Alice", { inTorpor: true }),
+        makeAlly("A1", "Alice", 1, { capacity: 3 }),
+      );
+      seat(s, "Bob").minions.push(makeAlly("B1", "Bob", 1, { capacity: 3 }));
+      must(s, "M").inTorpor = true;
+    });
+    const rescues = [`${ROOT}:basic:V1:M`, `${ROOT}:basic:V1:V2`];
+    const heals = [`${ROOT}:superior:V1:B1`, `${ROOT}:superior:V1:A1`];
+    expect(among(r.state, r.engine, ...rescues)).toContain(rescues[1]);
+    expect(among(r.state, r.engine, ...heals)).toContain(heals[1]);
+    expect(among(r.state, r.engine, rescues[0]!, heals[0]!)).toMatch(STOP);
+  });
+
+  it("Bonecraft is burned with blood to spare, never with the last 2; Fleshcraft costs nothing", () => {
+    const r = board((s) => {
+      attach(s, "V1", "bc", "Bonecraft");
+      attach(s, "V1", "fc", "Fleshcraft");
+    });
+    expect(among(r.state, r.engine, "act:Bonecraft")).toBe("act:Bonecraft:bc:burn:V1");
+    must(r.state, "V1").blood = 2;
+    expect(among(r.state, r.engine, "act:Bonecraft")).toMatch(STOP);
+    expect(among(r.state, r.engine, "act:Fleshcraft")).toBe("act:Fleshcraft:fc:burn:V1");
+  });
+});
+
+describe("Jack of Both Sides", () => {
+  const JACK = "play:Jack of Both Sides";
+  it("counts the price of the card it equips", () => {
+    // With 3 pool, the bot keeps the 1 that a Sniper Rifle still costs. A
+    // Kevlar Vest costs nothing now.
+    const at = (card: string): string => {
+      const r = board((s) => {
+        give(s, "Alice", "Jack of Both Sides", card);
+        seat(s, "Alice").pool = 3;
+      });
+      const jack = r.engine.decision()!.options.find((o) => o.id.startsWith(JACK));
+      expect(jack).toMatchObject({ cost: { blood: 1, pool: 0 } });
+      expect((jack as { more?: unknown }).more).toEqual(
+        card === "Sniper Rifle" ? { blood: 0, pool: 1 } : undefined,
+      );
+      return among(r.state, r.engine, JACK);
+    };
+    expect(at("Kevlar Vest")).toContain(JACK);
+    expect(at("Sniper Rifle")).toMatch(STOP);
+  });
+
+  it("takes the cheaper of two cards that do the same for it", () => {
+    const r = board((s) => give(s, "Alice", "Jack of Both Sides", "Sniper Rifle", "Kevlar Vest"));
+    expect(among(r.state, r.engine, `${JACK}:basic:V1:Alice-h1`, `${JACK}:basic:V1:Alice-h2`)).toContain("Alice-h2");
+  });
+});
+
+describe("a lock whose chosen vampire may burn blood", () => {
+  const place = (s: GameState, who: string, name: string): void => {
+    seat(s, who).permanents.push({
+      card: { id: "loc", name }, controller: who, locked: false, usedThisPhase: false, statics: {}, tags: ["location"],
+    });
+  };
+  const PENTEX = "ability:Pentex™ Loves You!:loc:bleed";
+  const bleeding = (who: string, blood = 7) => {
+    const r = board((s) => {
+      must(s, "V1").sect = "sabbat";
+      place(s, who, "Pentex™ Loves You!");
+    });
+    pick(r.engine, "bleed:V1");
+    must(r.state, "V1").blood = blood;
+    drive(r.engine, can(r.engine, PENTEX));
+    return r;
+  };
+
+  it("Pentex™ Loves You!: for its own bleed, with blood to spare, and then the burn", () => {
+    const { state, engine } = bleeding("Alice");
+    expect(among(state, engine, PENTEX)).toBe(PENTEX);
+    pick(engine, PENTEX);
+    drive(engine, can(engine, "burn:bleed:V1"));
+    expect(among(state, engine, "burn:bleed:V1")).toBe("burn:bleed:V1");
+    must(state, "V1").blood = 1;
+    expect(among(state, engine, "burn:bleed:V1")).toBe("pass");
+  });
+
+  it("Pentex™ Loves You!: not for a rival's bleed, or a vampire on its last blood", () => {
+    const rival = bleeding("Bob");
+    expect(rival.engine.decision()!.seat).toBe("Bob");
+    expect(among(rival.state, rival.engine, PENTEX)).toBe("pass");
+    const last = bleeding("Alice", 1);
+    expect(among(last.state, last.engine, PENTEX)).toBe("pass");
+  });
+
+  it("The Rumor Mill: its own free vampire that can't reach the action, and nobody else", () => {
+    const mill = (m: string) => `ability:The Rumor Mill, Tabloid Newspaper:loc:intercept:${m}`;
+    const r = board((s) => place(s, "Bob", "The Rumor Mill, Tabloid Newspaper"));
+    pick(r.engine, "hunt:V1");
+    drive(r.engine, can(r.engine, mill("M")));
+    expect(among(r.state, r.engine, mill("V1"), mill("M"), mill("N"))).toBe(mill("M"));
+    expect(among(r.state, r.engine, mill("V1"), mill("N"))).toBe("pass");
+    must(r.state, "M").locked = true;
+    expect(among(r.state, r.engine, mill("M"))).toBe("pass");
+    // A plain bleed has no stealth to reach.
+    const bleed = board((s) => place(s, "Bob", "The Rumor Mill, Tabloid Newspaper"));
+    pick(bleed.engine, "bleed:V1");
+    drive(bleed.engine, can(bleed.engine, mill("M")));
+    expect(among(bleed.state, bleed.engine, mill("M"))).toBe("pass");
+  });
+});
+
+describe("Sascha Vykos", () => {
+  it("takes the hand size when it's offered", () => {
+    const YES = "choice:Sascha Vykos, The Angel of Caine (G2)";
+    const { state, engine } = intoCombat((s) => {
+      asVampire(s, "V1", "Sascha Vykos, The Angel of Caine (G2)");
+      must(s, "V1").strength = 9;
+    });
+    drive(engine, can(engine, YES));
+    expect(engine.decision()!.seat).toBe("Alice");
+    expect(answer(state, engine)).toContain(YES);
   });
 });

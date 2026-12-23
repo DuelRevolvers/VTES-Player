@@ -9,7 +9,7 @@
 import { describe, expect, it } from "vitest";
 import type { GameState, MinionState, PermanentInPlay, ReferendumFrame } from "../../src/engine/index.ts";
 import { VtesEngine } from "../../src/engine/index.ts";
-import { runTrace, testRegistry, threeSeatGame } from "../engine/fixtures.ts";
+import { makeMinion, runTrace, testRegistry, threeSeatGame } from "../engine/fixtures.ts";
 
 function find(state: GameState, id: string): MinionState {
   const m = state.seats.flatMap((s) => s.minions).find((x) => x.id === id);
@@ -247,20 +247,29 @@ describe("Kindred Coercion — X vampires no older than the reactor, X blood", (
     return state;
   }
 
-  it("offers every choice of eligible vampires, the same age included and the older excluded", () => {
+  const basic = (engine: VtesEngine): string[] =>
+    ids(engine).filter((id) => id.startsWith("play:Kindred Coercion:basic:"));
+  /** Bob chooses X, and then his vampires, in order. */
+  function play(engine: VtesEngine, mode: string, ...targets: string[]): void {
+    runTrace(engine, [
+      ["Bob", `play:Kindred Coercion:${mode}:W:${targets.length}:kc1`],
+      ...targets.map((t): [string, string] => ["Bob", `${PICK}${t}`]),
+    ]);
+  }
+  const PICK = "choice:Kindred Coercion:kc1:prePlayPick:";
+  const inHand = (state: GameState): boolean => state.seats[1]!.hand.some((c) => c.id === "kc1");
+
+  it("offers one play per X, then each eligible vampire: the same age, never an older one", () => {
     const state = table();
     const engine = toPolling(state);
     walkTo(engine, "Bob");
-    const o = ids(engine).filter((id) => id.startsWith("play:Kindred Coercion:basic:"));
-    expect(o).toEqual(
-      expect.arrayContaining([
-        "play:Kindred Coercion:basic:W:V1:1:kc1",
-        "play:Kindred Coercion:basic:W:N:1:kc1",
-        "play:Kindred Coercion:basic:W:V1,N:2:kc1",
-      ]),
-    );
-    expect(o).toHaveLength(3);
-    expect(o.some((id) => id.includes("M"))).toBe(false);
+    expect(basic(engine)).toEqual(["play:Kindred Coercion:basic:W:1:kc1", "play:Kindred Coercion:basic:W:2:kc1"]);
+    engine.choose("play:Kindred Coercion:basic:W:2:kc1");
+    // W has no title, so it has no votes to give up; M is older.
+    expect(ids(engine)).toEqual([`${PICK}V1`, `${PICK}N`]);
+    engine.choose(`${PICK}N`);
+    // Nobody is chosen twice, and there's no way to stop at one.
+    expect(ids(engine)).toEqual([`${PICK}V1`]);
   });
 
   it("X is bounded by the reactor's blood", () => {
@@ -268,9 +277,85 @@ describe("Kindred Coercion — X vampires no older than the reactor, X blood", (
     find(state, "W").blood = 1;
     const engine = toPolling(state);
     walkTo(engine, "Bob");
-    const o = ids(engine).filter((id) => id.startsWith("play:Kindred Coercion:basic:"));
-    expect(o).toContain("play:Kindred Coercion:basic:W:V1:1:kc1");
-    expect(o.some((id) => id.includes(":2:"))).toBe(false);
+    expect(basic(engine)).toEqual(["play:Kindred Coercion:basic:W:1:kc1"]);
+  });
+
+  it("isn't offered without blood, or without a vampire to name", () => {
+    for (const tweak of [
+      (s: GameState) => void (find(s, "W").blood = 0),
+      (s: GameState) => void [find(s, "V1"), find(s, "N")].forEach((m) => (m.capacity = 9)),
+    ]) {
+      const state = table();
+      tweak(state);
+      const engine = toPolling(state);
+      walkTo(engine, "Bob");
+      expect(basic(engine)).toEqual([]);
+    }
+  });
+
+  it("fixes X and the vampires before anybody can answer the card", () => {
+    const state = table();
+    const engine = toPolling(state);
+    walkTo(engine, "Bob");
+    engine.choose("play:Kindred Coercion:basic:W:2:kc1");
+    // Nothing is spent or announced until the last pick, and nobody else is
+    // asked anything in between.
+    expect(engine.decision()!.seat).toBe("Bob");
+    expect(inHand(state)).toBe(true);
+    expect(find(state, "W").blood).toBe(3);
+    engine.choose(`${PICK}V1`);
+    expect(engine.decision()!.seat).toBe("Bob");
+    expect(inHand(state)).toBe(true);
+    engine.choose(`${PICK}N`);
+    expect(inHand(state)).toBe(false);
+    expect(find(state, "W").blood).toBe(1);
+    expect(engine.decision()!.window).toBe("card.asPlayed");
+    const top = state.frames.at(-1)!;
+    expect(top.kind === "cardPlay" ? top.params : null).toMatchObject({ xBlood: "2", chosen: "V1,N" });
+    expect(ref(state).abstaining ?? []).toEqual([]);
+  });
+
+  it("canceled by Direct Intervention, \"its cost is not paid\": all X blood comes back", () => {
+    // The general rule is that a canceled reaction still pays (p. 16), so X
+    // is spent at the play. The canceling card's own text gives it back.
+    const state = table();
+    state.seats[2]!.hand.push({ id: "di1", name: "Direct Intervention" });
+    const engine = toPolling(state);
+    walkTo(engine, "Bob");
+    play(engine, "basic", "V1", "N");
+    walkTo(engine, "Carol");
+    runTrace(engine, [["Carol", "play:Direct Intervention"]]);
+    expect(find(state, "W").blood).toBe(1); // spent, and not canceled yet
+    runTrace(engine, pass3);
+    expect(find(state, "W").blood).toBe(3);
+    finish(engine, state);
+    expect(state.eventLog.some((e) => e.type === "VampireAbstained")).toBe(false);
+  });
+
+  it("asks a number of questions and options that grows with the vampires, not with their sets", () => {
+    // 12 voters and 8 blood: 3,796 sets of 1 to 8 of them for each level.
+    const state = table();
+    Object.assign(find(state, "W"), { capacity: 10, blood: 8, title: null });
+    const seats = state.seats;
+    for (let i = 0; i < 9; i++) {
+      const at = seats[i % 3]!;
+      at.minions.push(makeMinion(`T${i}`, at.id, { title: "primogen", capacity: 4 }));
+    }
+    const engine = toPolling(state);
+    walkTo(engine, "Bob");
+    for (const mode of ["basic", "superior"]) {
+      const o = ids(engine).filter((id) => id.startsWith(`play:Kindred Coercion:${mode}:W:`));
+      expect(o).toEqual([1, 2, 3, 4, 5, 6, 7, 8].map((x) => `play:Kindred Coercion:${mode}:W:${x}:kc1`));
+    }
+    engine.choose("play:Kindred Coercion:basic:W:8:kc1");
+    for (let left = 12; left > 4; left--) {
+      const o = ids(engine);
+      expect(o).toHaveLength(left);
+      expect(o.every((id) => id.startsWith(PICK))).toBe(true);
+      engine.choose(o[0]!);
+    }
+    expect(engine.decision()!.window).toBe("card.asPlayed");
+    expect(find(state, "W").blood).toBe(0);
   });
 
   it("basic: pays X blood as it is played and both targets abstain", () => {
@@ -278,7 +363,7 @@ describe("Kindred Coercion — X vampires no older than the reactor, X blood", (
     const engine = toPolling(state);
     runTrace(engine, [["Alice", "vote:V1:for"]]);
     walkTo(engine, "Bob");
-    runTrace(engine, [["Bob", "play:Kindred Coercion:basic:W:V1,N:2"]]);
+    play(engine, "basic", "V1", "N");
     expect(find(state, "W").blood).toBe(1); // paid at the play (p. 16)
     runTrace(engine, pass3);
     expect(ref(state).abstaining).toEqual(expect.arrayContaining(["V1", "N"]));
@@ -291,7 +376,8 @@ describe("Kindred Coercion — X vampires no older than the reactor, X blood", (
     const engine = toPolling(state);
     runTrace(engine, [["Alice", "vote:V1:for"]]);
     walkTo(engine, "Bob");
-    runTrace(engine, [["Bob", "play:Kindred Coercion:superior:W:V1:1"], ...pass3]);
+    play(engine, "superior", "V1");
+    runTrace(engine, pass3);
     const o = ids(engine);
     expect(o).toContain("choice:Kindred Coercion:kc1:coerce:abstain");
     expect(o).toContain("choice:Kindred Coercion:kc1:coerce:against");
@@ -305,7 +391,8 @@ describe("Kindred Coercion — X vampires no older than the reactor, X blood", (
     const state = table();
     const engine = toPolling(state);
     walkTo(engine, "Bob");
-    runTrace(engine, [["Bob", "play:Kindred Coercion:superior:W:N:1"], ...pass3]);
+    play(engine, "superior", "N");
+    runTrace(engine, pass3);
     runTrace(engine, [["Bob", "choice:Kindred Coercion:kc1:coerce:for"]]);
     walkTo(engine, "Carol");
     const o = ids(engine);

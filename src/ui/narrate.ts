@@ -178,7 +178,7 @@ export function narrate(ev: GameEvent, state: GameState): LogLine | null {
                     // the game saying the least of any of them; the card
                     // now travels on the event.
                     ev.cardName
-                    ? `takes the ${ev.cardName} action${at}`
+                    ? `takes the ${ev.cardName} action${at}${ev.playsCard ? ` with ${ev.playsCard}` : ""}`
                     : `takes an action${at}`;
       return { text: `${who} ${kind}.`, weight: "major" };
     }
@@ -382,6 +382,8 @@ export function narrate(ev: GameEvent, state: GameState): LogLine | null {
       return { text: `${m(ev.minion)} prevents ${plural(ev.amount, "damage", "damage")}.`, weight: "normal" };
     case "DamageMended":
       return { text: `${m(ev.minion)} mends ${plural(ev.amount, "damage", "damage")}.`, weight: "minor" };
+    case "CapacityReduced":
+      return { text: `${m(ev.minion)} loses ${ev.amount} capacity.`, weight: "normal" };
     case "DamageImmune":
       return {
         text: `${m(ev.minion)} is immune to ${plural(ev.amount, "damage", "damage")}${ev.source ? ` from ${m(ev.source)}` : ""}.`,
