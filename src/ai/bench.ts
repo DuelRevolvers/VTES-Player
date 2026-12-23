@@ -31,6 +31,10 @@
  * Like `batch.ts`, this takes a `buildState` rather than importing the
  * deck builder: the AI layer must not reach into the UI's, so the caller
  * wires the decks (principle 1).
+ *
+ * It is in two halves so a run can be split across processes: `playGames`
+ * plays and returns one raw row per game, and `summarizeGames` is pure
+ * arithmetic over rows. Merge ROWS, in deal order, never averages.
  */
 
 import type { Agent } from "../engine/agent.ts";
@@ -93,6 +97,70 @@ export interface MatchSummary {
   meanVictoryPointsBySeat: number[];
   /** One reproducing seed per distinct error message. */
   errorSeeds: Record<string, number>;
+  /** 95% margin with each DEAL as one sample: the rotations of a deal share
+   *  a shuffle, so they are averaged before the standard error is taken. */
+  dealMargin: number;
+  /** Per side: what a search agent did and overruled. `null` for a side
+   *  whose agent exposes no counters (a plain policy). */
+  search: [SearchStats | null, SearchStats | null];
+  /** Per side: time spent in `decide`, for search agents only. Wall clock,
+   *  so it is the one field two identical runs may disagree on. */
+  timing: [TimingStats | null, TimingStats | null];
+}
+
+export interface OverruleTally {
+  decisions: number;
+  overruled: number;
+}
+
+export interface SearchStats {
+  /** By the policy's option kind. */
+  tally: Record<string, OverruleTally>;
+  /** By `"<policy kind>-><chosen kind>"`. */
+  overrules: Record<string, number>;
+  simulationsRun: number;
+  simulationFailures: number;
+  /** Whatever else the agent counts, by its own names. Absent when it
+   *  counts nothing else. */
+  counters?: Record<string, number>;
+}
+
+export interface TimingStats {
+  calls: number;
+  meanMs: number;
+  p95Ms: number;
+  maxMs: number;
+}
+
+/** What the bench reads off an agent, structurally: a policy has none of
+ *  it, and works all the same. */
+interface SearchCounters {
+  tally?: Record<string, OverruleTally>;
+  overrules?: Record<string, number>;
+  simulationsRun?: number;
+  simulationFailures?: number;
+  counters?: Record<string, number>;
+}
+
+/** One game, raw. Plain data, so it can cross a process boundary. */
+export interface GameRow {
+  /** Which match the deal belongs to (a deck name, when runs are pooled). */
+  group: string;
+  deal: number;
+  seed: number;
+  rotation: number;
+  /** Policy index by seat index. */
+  which: number[];
+  /** By seat index, as is `ousted`. */
+  victoryPoints: number[];
+  ousted: boolean[];
+  /** Seat index holding the most VPs alone, or null on a shared lead. */
+  leader: number | null;
+  draw: boolean;
+  error?: string;
+  /** Counters for this game, summed over each side's seats. */
+  search: [SearchStats | null, SearchStats | null];
+  decisionMs: [number[], number[]];
 }
 
 /**
@@ -135,8 +203,134 @@ function standardError(xs: number[]): number {
   return Math.sqrt(variance / xs.length);
 }
 
-export function runMatch(opts: MatchOptions): MatchSummary {
-  const { policies, seats, deals, seed, buildState, registry } = opts;
+/** Add one set of counters into a running total (`null` when neither has
+ *  any). Always copies, so no agent's own objects are ever mutated. */
+function addCounters(into: SearchStats | null, from: SearchCounters | null): SearchStats | null {
+  if (
+    !from ||
+    (from.tally === undefined &&
+      from.overrules === undefined &&
+      from.simulationsRun === undefined &&
+      from.simulationFailures === undefined &&
+      from.counters === undefined)
+  ) {
+    return into;
+  }
+  const out = into ?? { tally: {}, overrules: {}, simulationsRun: 0, simulationFailures: 0 };
+  for (const [kind, t] of Object.entries(from.tally ?? {})) {
+    const sum = (out.tally[kind] ??= { decisions: 0, overruled: 0 });
+    sum.decisions += t.decisions;
+    sum.overruled += t.overruled;
+  }
+  for (const [key, n] of Object.entries(from.overrules ?? {})) {
+    out.overrules[key] = (out.overrules[key] ?? 0) + n;
+  }
+  out.simulationsRun += from.simulationsRun ?? 0;
+  out.simulationFailures += from.simulationFailures ?? 0;
+  if (from.counters) {
+    const sums = (out.counters ??= {});
+    for (const [key, n] of Object.entries(from.counters)) sums[key] = (sums[key] ?? 0) + n;
+  }
+  return out;
+}
+
+/** The same agent, with each `decide` call's duration pushed to `times`. */
+function timed(agent: Agent, times: number[]): Agent {
+  return {
+    decide: (...args: Parameters<Agent["decide"]>) => {
+      const t0 = performance.now();
+      const choice = agent.decide(...args);
+      times.push(performance.now() - t0);
+      return choice;
+    },
+  };
+}
+
+/**
+ * Play the deals `from .. from + count - 1` of a match, every rotation of
+ * each, and return the raw rows. A deal's seed depends only on its number,
+ * so any split of the deals plays the same games.
+ */
+export function playGames(
+  opts: MatchOptions,
+  from = 0,
+  count = opts.deals - from,
+  group = "",
+): GameRow[] {
+  const { policies, seats, seed, buildState, registry } = opts;
+  const rows: GameRow[] = [];
+
+  for (let d = from; d < from + count; d++) {
+    const gameSeed = seed + d;
+    for (let rotation = 0; rotation < seats.length; rotation++) {
+      const which = assignment(rotation, seats.length);
+      const agents: Record<SeatId, Agent> = {};
+      const made: Agent[] = [];
+      const decisionMs: [number[], number[]] = [[], []];
+      const policyBySeat: Record<SeatId, string> = {};
+      seats.forEach((id, i) => {
+        const side = which[i]!;
+        const p = policies[side]!;
+        // The tie-breaking stream belongs to the SEAT, not to the policy:
+        // rotating the assignment must not also change the dice, or the
+        // rotation would be measuring two things at once.
+        const agent = p.make(gameSeed * 1000 + i);
+        made.push(agent);
+        const searches = (agent as SearchCounters).simulationsRun !== undefined;
+        agents[id] = searches ? timed(agent, decisionMs[side]!) : agent;
+        policyBySeat[id] = p.name;
+      });
+
+      // Every rotation replays the SAME DEAL. That is the whole point of
+      // the pairing: the shuffle is held constant and only the seating of
+      // the policies moves.
+      const result = runGame(gameSeed, buildState(gameSeed), agents, registry);
+
+      const search: GameRow["search"] = [null, null];
+      made.forEach((agent, i) => {
+        const side = which[i]!;
+        search[side] = addCounters(search[side]!, agent as SearchCounters);
+      });
+      const points = seats.map((id) => result.victoryPoints[id] ?? 0);
+      const best = Math.max(...points);
+      const leaders = points.flatMap((v, i) => (v === best ? [i] : []));
+      const row: GameRow = {
+        group,
+        deal: d,
+        seed: gameSeed,
+        rotation,
+        which,
+        victoryPoints: points,
+        ousted: seats.map((id) => (result.pool[id] ?? 0) <= 0),
+        // A shared lead is nobody's win — otherwise a four-way tie on
+        // zero would count as four wins.
+        leader: leaders.length === 1 ? leaders[0]! : null,
+        draw: result.winner === null,
+        search,
+        decisionMs,
+      };
+      if (result.error) row.error = result.error;
+      rows.push(row);
+      opts.onGame?.(result, policyBySeat, d * seats.length + rotation);
+    }
+  }
+  return rows;
+}
+
+function timingOf(times: number[]): TimingStats | null {
+  if (times.length === 0) return null;
+  const sorted = [...times].sort((a, b) => a - b);
+  return {
+    calls: sorted.length,
+    meanMs: mean(sorted),
+    p95Ms: sorted[Math.ceil(0.95 * sorted.length) - 1]!,
+    maxMs: sorted[sorted.length - 1]!,
+  };
+}
+
+/** Turn raw rows into the result. Pure: rows in the same order give the
+ *  same numbers to the last bit, however they were played. */
+export function summarizeGames(rows: GameRow[], names: [string, string]): MatchSummary {
   const vp: [number[], number[]] = [[], []];
   /**
    * Per GAME, policy 0's mean VP minus policy 1's.
@@ -160,65 +354,50 @@ export function runMatch(opts: MatchOptions): MatchSummary {
    * having more chairs.
    */
   const perGameDiff: number[] = [];
+  const diffsByDeal = new Map<string, number[]>();
   const wins = [0, 0];
   const ousted = [0, 0];
-  const seatVp: number[][] = seats.map(() => []);
+  const seatVp: number[][] = [];
   const errorSeeds: Record<string, number> = {};
+  const search: MatchSummary["search"] = [null, null];
+  const times: [number[], number[]] = [[], []];
   let draws = 0;
   let errors = 0;
-  let index = 0;
 
-  for (let d = 0; d < deals; d++) {
-    const gameSeed = seed + d;
-    for (let rotation = 0; rotation < seats.length; rotation++) {
-      const which = assignment(rotation, seats.length);
-      const agents: Record<SeatId, Agent> = {};
-      const policyBySeat: Record<SeatId, string> = {};
-      seats.forEach((id, i) => {
-        const p = policies[which[i]!]!;
-        // The tie-breaking stream belongs to the SEAT, not to the policy:
-        // rotating the assignment must not also change the dice, or the
-        // rotation would be measuring two things at once.
-        agents[id] = p.make(gameSeed * 1000 + i);
-        policyBySeat[id] = p.name;
-      });
+  for (const row of rows) {
+    if (row.error) {
+      errors++;
+      errorSeeds[row.error] ??= row.seed;
+    }
+    if (row.draw) draws++;
 
-      // Every rotation replays the SAME DEAL. That is the whole point of
-      // the pairing: the shuffle is held constant and only the seating of
-      // the policies moves.
-      const result = runGame(gameSeed, buildState(gameSeed), agents, registry);
-      index++;
-      if (result.error) {
-        errors++;
-        errorSeeds[result.error] ??= gameSeed;
-      }
-      if (result.winner === null) draws++;
-
-      const best = Math.max(...seats.map((id) => result.victoryPoints[id] ?? 0));
-      const leaders = seats.filter((id) => (result.victoryPoints[id] ?? 0) === best);
-      const inGame: [number[], number[]] = [[], []];
-      seats.forEach((id, i) => {
-        const p = which[i]!;
-        const points = result.victoryPoints[id] ?? 0;
-        vp[p]!.push(points);
-        inGame[p]!.push(points);
-        seatVp[i]!.push(points);
-        // A shared lead is nobody's win — otherwise a four-way tie on
-        // zero would count as four wins.
-        if (leaders.length === 1 && leaders[0] === id) wins[p]!++;
-        if ((result.pool[id] ?? 0) <= 0) ousted[p]!++;
-      });
-      // Only when both policies actually had a seat: a one-sided game
-      // says nothing about the difference between them.
-      if (inGame[0].length > 0 && inGame[1].length > 0) {
-        perGameDiff.push(mean(inGame[0]) - mean(inGame[1]));
-      }
-      opts.onGame?.(result, policyBySeat, index - 1);
+    const inGame: [number[], number[]] = [[], []];
+    row.which.forEach((p, i) => {
+      const points = row.victoryPoints[i]!;
+      vp[p]!.push(points);
+      inGame[p]!.push(points);
+      (seatVp[i] ??= []).push(points);
+      if (row.leader === i) wins[p]!++;
+      if (row.ousted[i]) ousted[p]!++;
+    });
+    // Only when both policies actually had a seat: a one-sided game
+    // says nothing about the difference between them.
+    if (inGame[0].length > 0 && inGame[1].length > 0) {
+      const diff = mean(inGame[0]) - mean(inGame[1]);
+      perGameDiff.push(diff);
+      const key = `${row.group}\n${row.deal}`;
+      const deal = diffsByDeal.get(key);
+      if (deal) deal.push(diff);
+      else diffsByDeal.set(key, [diff]);
+    }
+    for (const side of [0, 1] as const) {
+      search[side] = addCounters(search[side], row.search[side]);
+      for (const ms of row.decisionMs[side]) times[side].push(ms);
     }
   }
 
   const score = (i: 0 | 1): PolicyScore => ({
-    name: policies[i].name,
+    name: names[i],
     games: vp[i].length,
     meanVictoryPoints: mean(vp[i]),
     standardError: standardError(vp[i]),
@@ -237,12 +416,52 @@ export function runMatch(opts: MatchOptions): MatchSummary {
     difference,
     margin,
     significant: Math.abs(difference) > margin,
-    games: index,
+    games: rows.length,
     draws,
     errors,
     meanVictoryPointsBySeat: seatVp.map(mean),
     errorSeeds,
+    dealMargin: 1.96 * standardError([...diffsByDeal.values()].map(mean)),
+    search,
+    timing: [timingOf(times[0]), timingOf(times[1])],
   };
+}
+
+export function runMatch(opts: MatchOptions): MatchSummary {
+  return summarizeGames(playGames(opts), [opts.policies[0].name, opts.policies[1].name]);
+}
+
+/** The overrule tally, simulation counts and decision times of each side
+ *  that has them. Empty for a match between two plain policies. */
+export function formatSearch(s: MatchSummary): string[] {
+  const lines: string[] = [];
+  for (const side of [0, 1] as const) {
+    const stats = s.search[side];
+    if (!stats) continue;
+    const t = s.timing[side];
+    lines.push(
+      "",
+      `${s.policies[side].name}: ${stats.simulationsRun} simulations, ` +
+        `${stats.simulationFailures} failed`,
+    );
+    if (t) {
+      lines.push(
+        `  decide: mean ${t.meanMs.toFixed(1)} ms, p95 ${t.p95Ms.toFixed(1)} ms, ` +
+          `max ${t.maxMs.toFixed(1)} ms (${t.calls} calls)`,
+      );
+    }
+    // In the agent's own order, zeros included: a 0 here is a finding.
+    const counted = Object.entries(stats.counters ?? {});
+    if (counted.length > 0) lines.push("  counters:");
+    for (const [key, n] of counted) lines.push(`    ${key.padEnd(24)} ${n}`);
+    const kinds = Object.entries(stats.tally).sort((a, b) => b[1].overruled - a[1].overruled);
+    if (kinds.length > 0) lines.push("  overruled / decisions, by the policy's kind:");
+    for (const [kind, k] of kinds) lines.push(`    ${kind.padEnd(24)} ${k.overruled} / ${k.decisions}`);
+    const pairs = Object.entries(stats.overrules).sort((a, b) => b[1] - a[1]);
+    if (pairs.length > 0) lines.push("  overrules, policy -> chosen:");
+    for (const [key, n] of pairs) lines.push(`    ${key.padEnd(40)} ${n}`);
+  }
+  return lines;
 }
 
 export function formatMatch(s: MatchSummary, seats: SeatId[]): string {
@@ -268,8 +487,11 @@ export function formatMatch(s: MatchSummary, seats: SeatId[]): string {
     row(b),
     "",
     verdict,
+    `difference ${s.difference.toFixed(3)} VP: per-game margin ±${s.margin.toFixed(3)}, ` +
+      `per-deal margin ±${s.dealMargin.toFixed(3)}`,
     "",
     `seat bias (cancelled by rotation, shown so it can be judged): ${bias}`,
     ...Object.entries(s.errorSeeds).map(([msg, seed]) => `  ERROR seed ${seed}: ${msg}`),
+    ...formatSearch(s),
   ].join("\n");
 }

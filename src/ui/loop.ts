@@ -64,7 +64,13 @@ import {
   stillOffered,
 } from "./render.ts";
 import type { UiSettings } from "./settings.ts";
-import { botAgentFor, playstyleOf } from "./botagent.ts";
+import {
+  attachSavedBots,
+  botAgentFor,
+  handSeat,
+  seatsToHandOver,
+  type RememberedBots,
+} from "./botagent.ts";
 import { loadSettings, saveSettings, seatSeed } from "./settings.ts";
 import {
   actionForKey,
@@ -92,6 +98,7 @@ import { PlayClock } from "./playclock.ts";
 import type { DrawView } from "./tournament.ts";
 import { clockFace, tournamentEnding } from "./tournament.ts";
 import type { SavedGame } from "./history.ts";
+import type { DeckSource } from "./newgame.ts";
 import { saveShareImage, shareInputFrom } from "./shareimage.ts";
 
 /**
@@ -227,6 +234,10 @@ export interface TableIdentity {
    * never gained its "Bot" suffix.
    */
   faces?: () => Record<string, SeatFace>;
+  /** A seat's deck source, so a seat handed to the AI plays its deck's
+   *  style (docs/ai-playstyles-design.md §6). Null when nothing knows it:
+   *  a loaded save holds only the resolved card lists. */
+  deckOf?: (seat: string) => DeckSource | null;
   /**
    * The seats a REMOTE player is sitting in, from the host's side.
    *
@@ -338,6 +349,8 @@ export class DebugApp {
    */
   private handOrder: Record<string, string[]> = {};
   private settingsOpen = false;
+  /** What each seat taken back from a bot was, for ticking "AI" again. */
+  private readonly handedBack: RememberedBots = new Map();
   /** The Concede to… picker is open (§9.4.9). Picking a seat in it is
    *  the offerer's confirmation. */
   private concedeOpen = false;
@@ -471,8 +484,9 @@ export class DebugApp {
         if (on) this.transport.setAutoPass(seat, true);
       }
       // A seat handed to the AI stays handed over across a reload.
-      for (const [seat, on] of Object.entries(this.settings.aiSeats)) {
-        if (on) this.transport.setAgent(seat, botAgentFor(seat));
+      for (const seat of seatsToHandOver(this.settings.aiSeats, this.transport.agentSeats)) {
+        // No "Bot N" slot, so no Profile override: the deck's style.
+        this.transport.setAgent(seat, botAgentFor(seat, { deck: this.table.deckOf?.(seat) ?? null }));
       }
     }
     // Your own seat's auto-pass, to the authority: the standing switches
@@ -2371,22 +2385,12 @@ export class DebugApp {
               // Without this, loading someone else's file at the table
               // leaves every seat waiting on a human who is not there.
               if (save.botSeats && this.transport instanceof LocalTransport) {
-                const wanted = new Set(save.botSeats);
-                for (const seat of save.setup.decks.map((d) => d.seat)) {
-                  this.transport.setAgent(
-                    seat,
-                    wanted.has(seat)
-                      ? botAgentFor(seat, {
-                          // The save says how each bot was PLAYING, so a load
-                          // resumes the same game rather than the same board.
-                          ...(playstyleOf({ playstyle: save.botPlaystyles?.[seat] })
-                            ? { playstyle: playstyleOf({ playstyle: save.botPlaystyles?.[seat] })! }
-                            : {}),
-                        })
-                      : null,
-                  );
-                }
+                // The save says how each bot was PLAYING, so a load resumes
+                // the same game rather than the same board.
+                attachSavedBots(this.transport, save, save.botSeats);
               }
+              // Kinds remembered for the AI box belonged to the old game.
+              this.handedBack.clear();
             })
             .catch((err: unknown) =>
               tell({ title: "That file could not be loaded", body: (err as Error).message }),
@@ -2950,7 +2954,7 @@ export class DebugApp {
         saveSettings(this.settings);
         // A fresh agent per seat, seeded from the seat name so two AI
         // seats do not make identical choices in identical spots.
-        t.setAgent(seat, on ? botAgentFor(seat) : null);
+        handSeat(t, this.handedBack, seat, on, this.table.deckOf?.(seat) ?? null);
         this.paint();
       });
     }

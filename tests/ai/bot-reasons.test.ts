@@ -28,7 +28,6 @@ import {
   type Factor,
 } from "../../src/ai/reasons.ts";
 import { preyOf } from "../../src/ai/seats.ts";
-import { SearchAgent } from "../../src/ai/search.ts";
 import { buildHandlerRegistry } from "../../src/cards/effects/cards.ts";
 import type { Agent, PlayerView } from "../../src/engine/agent.ts";
 import { PassAgent, viewFor } from "../../src/engine/agent.ts";
@@ -381,8 +380,9 @@ describe("no line", () => {
   });
 
   it("from agents that have nothing to say: the interface is optional", () => {
-    const quiet: Agent[] = [new PassAgent(), new SearchAgent({ registry, seed: 1 })];
-    for (const a of quiet) expect(a.explain).toBeUndefined();
+    // `SearchAgent` has its own tests, in search-explain.test.ts.
+    const quiet: Agent = new PassAgent();
+    expect(quiet.explain).toBeUndefined();
   });
 });
 

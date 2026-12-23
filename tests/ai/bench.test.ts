@@ -17,8 +17,16 @@
  */
 
 import { describe, expect, it } from "vitest";
-import { assignment, runMatch, type PolicySpec } from "../../src/ai/bench.ts";
+import {
+  assignment,
+  playGames,
+  runMatch,
+  summarizeGames,
+  type GameRow,
+  type PolicySpec,
+} from "../../src/ai/bench.ts";
 import { HeuristicAgent } from "../../src/ai/heuristic.ts";
+import { SearchAgent } from "../../src/ai/search.ts";
 import { buildHandlerRegistry } from "../../src/cards/effects/cards.ts";
 import { preconDeck, supportedPrecons } from "../../src/ui/deckimport.ts";
 import { buildGame } from "../../src/ui/decks.ts";
@@ -168,5 +176,110 @@ describe("what the harness reports", () => {
     });
     expect(summary.meanVictoryPointsBySeat).toHaveLength(SEATS.length);
     for (const v of summary.meanVictoryPointsBySeat) expect(v).toBeGreaterThanOrEqual(0);
+  });
+});
+
+describe("merging raw rows", () => {
+  const options = {
+    policies: [baseline, { ...baseline, name: "same" }] as [PolicySpec, PolicySpec],
+    seats: SEATS,
+    deals: 4,
+    seed: 1,
+    buildState,
+    registry,
+  };
+
+  it("gives the same summary when the deals are played in parts", () => {
+    const parts = [playGames(options, 0, 1), playGames(options, 1, 2), playGames(options, 3, 1)];
+    // Through JSON, which is how rows come back from a worker.
+    const rows = JSON.parse(JSON.stringify(parts.flat())) as GameRow[];
+    expect(summarizeGames(rows, ["baseline", "same"])).toEqual(runMatch(options));
+  });
+});
+
+describe("the per-deal margin", () => {
+  /** A two-seat game in which policy 0 finished `diff` VPs ahead. */
+  const row = (deal: number, diff: number, group = ""): GameRow => ({
+    group,
+    deal,
+    seed: deal,
+    rotation: 0,
+    which: [0, 1],
+    victoryPoints: diff > 0 ? [diff, 0] : [0, -diff],
+    ousted: [false, false],
+    leader: null,
+    draw: false,
+    search: [null, null],
+    decisionMs: [[], []],
+  });
+
+  it("averages a deal's games before taking the standard error", () => {
+    const s = summarizeGames([row(0, 2), row(0, -2), row(1, 1), row(1, 1)], ["a", "b"]);
+    expect(s.difference).toBeCloseTo(0.5, 10);
+    // Deal means 0 and 1: standard error 0.5.
+    expect(s.dealMargin).toBeCloseTo(1.96 * 0.5, 10);
+    // Four games 2, -2, 1, 1: variance 3.
+    expect(s.margin).toBeCloseTo(1.96 * Math.sqrt(3 / 4), 10);
+  });
+
+  it("keeps the same deal number of two pooled decks apart", () => {
+    const s = summarizeGames([row(0, 0, "x"), row(0, 1, "y")], ["a", "b"]);
+    expect(s.dealMargin).toBeCloseTo(1.96 * 0.5, 10);
+  });
+});
+
+describe("search agents on both sides", () => {
+  const search = (name: string): PolicySpec => ({
+    name,
+    make: (s) => new SearchAgent({ registry, seed: s }),
+  });
+
+  it("finds exactly no difference against itself, and counts both sides", () => {
+    const summary = runMatch({
+      policies: [search("search"), search("base-search")],
+      seats: SEATS,
+      deals: 1,
+      seed: 1,
+      buildState: (seed) => buildGame({ decks, seed, maxTurns: 16 }),
+      registry,
+    });
+    expect(summary.errors).toBe(0);
+    expect(summary.difference).toBe(0);
+    for (const side of [0, 1] as const) {
+      expect(summary.search[side]!.simulationsRun).toBeGreaterThan(0);
+      expect(summary.timing[side]!.calls).toBeGreaterThan(0);
+    }
+    // Complementary rotations: each side played the other's games.
+    expect(summary.search[0]).toEqual(summary.search[1]);
+  });
+
+  it("reads overrule counters from any agent that has them, and sums them", () => {
+    const counting: PolicySpec = {
+      name: "counting",
+      make: (s) =>
+        Object.assign(new HeuristicAgent({ seed: s }), {
+          tally: { bleed: { decisions: 3, overruled: 1 } },
+          overrules: { "bleed->pass": 1 },
+          simulationsRun: 5,
+          simulationFailures: 0,
+        }),
+    };
+    const summary = runMatch({
+      policies: [counting, baseline],
+      seats: SEATS,
+      deals: 1,
+      seed: 1,
+      buildState: (seed) => buildGame({ decks, seed, maxTurns: 8 }),
+      registry,
+    });
+    // Four rotations, two counting seats in each.
+    expect(summary.search[0]).toEqual({
+      tally: { bleed: { decisions: 24, overruled: 8 } },
+      overrules: { "bleed->pass": 8 },
+      simulationsRun: 40,
+      simulationFailures: 0,
+    });
+    expect(summary.search[1]).toBeNull();
+    expect(summary.timing[1]).toBeNull();
   });
 });

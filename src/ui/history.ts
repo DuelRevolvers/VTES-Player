@@ -15,6 +15,7 @@ import type { CommandLogEntry } from "../engine/index.ts";
 import { VtesEngine } from "../engine/index.ts";
 import type { GameSetup } from "./decks.ts";
 import { buildGame } from "./decks.ts";
+import { isDifficulty } from "./settings.ts";
 
 export interface SavedGame {
   version: 1;
@@ -56,6 +57,12 @@ export interface SavedGame {
    * backwards-compatible path and the correct path are the same path.
    */
   botPlaystyles?: Record<string, string>;
+  /**
+   * Which bot seats were Hard, keyed by seat id, for the same reason as
+   * `botPlaystyles`. Only Hard seats are written; an absent entry (and so
+   * every older save) is Normal.
+   */
+  botDifficulties?: Record<string, string>;
   /**
    * How long the game has been PLAYED, in milliseconds — the table's
    * `PlayClock`, which counts only while a table is open
@@ -125,6 +132,7 @@ export function toSave(
   commands: CommandLogEntry[],
   botSeats?: string[],
   botPlaystyles?: Record<string, string>,
+  botDifficulties?: Record<string, string>,
 ): SavedGame {
   return {
     version: 1,
@@ -134,6 +142,7 @@ export function toSave(
     // Omitted entirely when empty, so a table of humans writes the same
     // save it always did.
     ...(botPlaystyles && Object.keys(botPlaystyles).length > 0 ? { botPlaystyles } : {}),
+    ...(botDifficulties && Object.keys(botDifficulties).length > 0 ? { botDifficulties } : {}),
   };
 }
 
@@ -169,6 +178,11 @@ export function isSavedGame(value: unknown): value is SavedGame {
     if (typeof s.botPlaystyles !== "object" || s.botPlaystyles === null) return false;
     if (Array.isArray(s.botPlaystyles)) return false;
     if (!Object.values(s.botPlaystyles).every((v) => isPlaystyle(v))) return false;
+  }
+  if (s.botDifficulties !== undefined) {
+    if (typeof s.botDifficulties !== "object" || s.botDifficulties === null) return false;
+    if (Array.isArray(s.botDifficulties)) return false;
+    if (!Object.values(s.botDifficulties).every((v) => isDifficulty(v))) return false;
   }
   if (s.playedMs !== undefined) {
     if (typeof s.playedMs !== "number" || !Number.isFinite(s.playedMs) || s.playedMs < 0) return false;

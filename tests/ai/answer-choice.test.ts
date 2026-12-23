@@ -14,11 +14,12 @@
  */
 
 import { describe, expect, it } from "vitest";
-import { HeuristicAgent } from "../../src/ai/heuristic.ts";
+import { DEFAULT_WEIGHTS, HeuristicAgent } from "../../src/ai/heuristic.ts";
 import { viewFor } from "../../src/engine/agent.ts";
+import { VtesEngine } from "../../src/engine/engine.ts";
 import type { DecisionPoint, LegalOption } from "../../src/engine/options.ts";
 import type { GameState } from "../../src/engine/state.ts";
-import { threeSeatGame } from "../engine/fixtures.ts";
+import { testRegistry, threeSeatGame } from "../engine/fixtures.ts";
 
 const ME = "Alice";
 
@@ -61,10 +62,76 @@ describe("paying a cost in the cheaper currency", () => {
     expect(decide(state, toll("V1"))).toContain(":pool");
   });
 
-  it("burns POOL when the named vampire has left play", () => {
-    // A derived read must be TOTAL: the frame can outlive the minion.
+  it("sees no saving in blood when the named vampire has left play", () => {
+    // A derived read must be TOTAL: the frame can outlive the minion. The
+    // two answers tie, so this reads the scores: the choice is a coin flip.
     const state = threeSeatGame();
-    expect(decide(state, toll("ghost"))).toContain(":pool");
+    const options = toll("ghost");
+    const dp: DecisionPoint = { seq: 1, seat: ME, window: "choice", options };
+    const [pool, blood] = options.map((o) =>
+      new HeuristicAgent().score(o, dp, viewFor(state, ME)),
+    );
+    expect(blood).toBe(pool);
+  });
+});
+
+describe("a contested card: pay, or yield", () => {
+  // The engine's own question, so its real options (p. 17).
+  const contest = (pool: number) => {
+    const state = threeSeatGame();
+    const library = (id: string) => ({
+      card: { id, name: "Elder Library" },
+      locked: false,
+      usedThisPhase: false,
+      statics: {},
+      tags: [],
+    });
+    state.seats[0]!.permanents.push(library("a1"));
+    state.seats[1]!.permanents.push(library("b1"));
+    state.seats[0]!.pool = pool;
+    const tf = state.frames[0]!;
+    if (tf.kind !== "turn") throw new Error("fixture");
+    Object.assign(tf, { phase: "unlock", unlockDone: false, edgeDone: false, unlockAbilitiesDone: false });
+    const dp = new VtesEngine(state, testRegistry).decision()!;
+    expect(dp.options.map((o) => o.id.split(":").at(-1))).toEqual(["pay", "yield"]);
+    return { dp, view: viewFor(state, ME) };
+  };
+  const scores = (pool: number, contestPay: number): number[] => {
+    const { dp, view } = contest(pool);
+    const agent = new HeuristicAgent({ weights: { contestPay } });
+    return dp.options.map((o) => agent.score(o, dp, view));
+  };
+  const floor = DEFAULT_WEIGHTS.poolFloor;
+
+  it("ties at the default weight of 0, whatever the pool", () => {
+    expect(DEFAULT_WEIGHTS.contestPay).toBe(0);
+    for (const pool of [1, floor + 1, floor + 2, 10]) {
+      expect(scores(pool, 0)).toEqual([DEFAULT_WEIGHTS.answerChoice, DEFAULT_WEIGHTS.answerChoice]);
+    }
+  });
+
+  it("leaves a contested TITLE alone: that one costs the vampire blood", () => {
+    const state = threeSeatGame();
+    const id = state.seats[0]!.minions[0]!.id;
+    const options = ["pay", "yield"].map(
+      (answer): LegalOption => ({
+        id: `choice:contest:${id}:contest:${answer}`,
+        kind: "answerChoice",
+        label: answer,
+        params: { answer },
+      }),
+    );
+    const dp: DecisionPoint = { seq: 1, seat: ME, window: "choice", options };
+    const agent = new HeuristicAgent({ weights: { contestPay: 3 } });
+    const [pay, yielding] = options.map((o) => agent.score(o, dp, viewFor(state, ME)));
+    expect(yielding).toBe(pay);
+  });
+
+  it("with a positive weight, pays while that leaves more than the floor, and yields otherwise", () => {
+    const [pay, yielding] = scores(floor + 2, 3) as [number, number];
+    expect(pay - yielding).toBe(3);
+    const [payLow, yieldLow] = scores(floor + 1, 3) as [number, number];
+    expect(yieldLow - payLow).toBe(3);
   });
 });
 

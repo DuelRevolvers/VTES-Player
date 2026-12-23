@@ -51,7 +51,7 @@ import type { DeckList, GameSetup } from "./decks.ts";
 import { dealtDecks } from "./deckcopy.ts";
 import type { GameLog } from "./gamelog.ts";
 import type { SavedGame } from "./history.ts";
-import { playstyleOf } from "./botagent.ts";
+import { difficultyOf, playstyleOf } from "./botagent.ts";
 import { freshEngine, replay, toSave, undo, undoToActionStart } from "./history.ts";
 import type { GameResult } from "./results.ts";
 import { resultFrom } from "./results.ts";
@@ -213,7 +213,7 @@ const NO_SEAT = "\u0000nobody";
 export const AUTO_PASS_DELAY_MS: readonly [number, number] = [1000, 3000];
 
 /** Is this the event that shows the table a choice a bot may explain (§7.1)?
- *  All four are public to every seat (`EVENT_SIGHT` in `engine/wire.ts`).
+ *  All of them are public to every seat (`EVENT_SIGHT` in `engine/wire.ts`).
  *  `TermsChosen` names no seat: only the caller chooses terms, and only
  *  the choice just applied can have made it. */
 function showsChoice(ev: GameEvent, seat: SeatId): boolean {
@@ -221,6 +221,8 @@ function showsChoice(ev: GameEvent, seat: SeatId): boolean {
     case "ActionAnnounced":
     case "BlockDeclared":
     case "VoteCast":
+    case "ContestPaid":
+    case "ContestYielded":
       return ev.seat === seat;
     case "TermsChosen":
       return true;
@@ -893,6 +895,11 @@ export class LocalTransport implements GameTransport {
     return out;
   }
 
+  /** The agent playing a seat, or null for a person. */
+  agentAt(seat: SeatId): Agent | null {
+    return this.agents[seat] ?? null;
+  }
+
   /**
    * Hand a seat to an AI, or take it back (phase 5).
    *
@@ -1096,9 +1103,16 @@ export class LocalTransport implements GameTransport {
         // How each bot was PLAYING, so a load resumes the same game
         // rather than the same board (docs/ai-playstyles-design.md §9.1).
         Object.fromEntries(
-          Object.entries(this.agentSeats)
+          // The agents themselves: `agentSeats` holds only `true`.
+          Object.entries(this.agents)
             .map(([seat, agent]) => [seat, playstyleOf(agent)])
             .filter((e): e is [string, string] => e[1] !== null),
+        ),
+        // Only the Hard ones: an absent entry is Normal.
+        Object.fromEntries(
+          Object.entries(this.agents)
+            .filter(([, agent]) => difficultyOf(agent) === "hard")
+            .map(([seat]) => [seat, "hard"]),
         ),
       ),
       // Where the time limit's clock was (§9.4.4); only with a limit.

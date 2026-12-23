@@ -640,11 +640,17 @@ export const RULE_SECTIONS: RuleSection[] = [
         involves you, such as a bleed you can block. Turn it off with
         <b>Tips</b> in ⚙ Settings.</li>
         <li><b>💡 Hint</b>, on your decision bar, lists the five options a
-        bot would rate best, with a bar for each. Click one to see where it
-        is; you still make the move. It's how a bot plays, not a way to
-        win. In a shared game, the host chooses whether to <b>Allow
+        Normal bot would rate best, with a bar for each. Click one to see
+        where it is; you still make the move. It's how a bot plays, not a
+        way to win. In a shared game, the host chooses whether to <b>Allow
         hints</b> (never under tournament rules). Turn the button off with
         <b>Hints</b> in ⚙ Settings.</li>
+        <li><b>Bot difficulty.</b> In Settings → Bots, on the main menu,
+        each bot seat has a <b>Difficulty</b>, Normal or Hard, separate
+        from how it plays. Hard looks one move ahead before it decides. It
+        never sees hidden cards. Press <b>Save names</b> to keep your
+        choice; saved games remember it. Bots in a hosted game, a bot that
+        takes over a seat and the tutorial's bots play Normal.</li>
         <li><b>New to the game?</b> Choose <b>Learn to play</b> on the main
         menu. It deals a short guided game, your Toreador against two bots'
         Ministry, and a panel walks you through two turns: transfers, a
