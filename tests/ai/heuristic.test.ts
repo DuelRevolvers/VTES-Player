@@ -832,4 +832,10 @@ describe("an influence transfer says what the vampire would unlock", () => {
     // test exists so raising it is a deliberate act rather than a tidy-up.
     expect(DEFAULT_WEIGHTS.influenceUnlocks).toBe(0);
   });
+
+  it("never pays for a new crypt card — a measured result", () => {
+    // At 3 it cost 0.36 VP a seat at mixed tables, over 800 games
+    // (docs/ai-value-function-design.md §9.5). Below `pass` means never.
+    expect(DEFAULT_WEIGHTS.cryptDraw).toBeLessThan(DEFAULT_WEIGHTS.pass);
+  });
 });

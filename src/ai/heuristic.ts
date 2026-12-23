@@ -110,6 +110,12 @@ export interface Weights {
    * (docs/richer-options-design.md §7).
    */
   influenceUnlocks: number;
+  /**
+   * Paying 4 transfers and 1 pool for a new crypt card. **ZERO, as a
+   * MEASURED RESULT:** below `pass`, so the bot never does it. At the old
+   * value of 3 it cost 0.36 VP a seat at mixed tables and 0.20 at mirror
+   * tables (docs/ai-value-function-design.md §9.5).
+   */
   cryptDraw: number;
   influenceOut: number;
   /** Rescuing and diablerising are situational but usually good. */
@@ -468,7 +474,8 @@ export const DEFAULT_WEIGHTS: Weights = {
   influenceCapacity: 0.1,
   // ZERO by measurement, not by omission — see the Weights comment.
   influenceUnlocks: 0,
-  cryptDraw: 3,
+  // ZERO by measurement, not by omission — see the Weights comment.
+  cryptDraw: 0,
   /**
    * Left at 12, and MEASURED rather than assumed.
    *

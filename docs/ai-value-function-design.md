@@ -678,14 +678,26 @@ What to know about them:
 
 ### 9.5 Changes that would make the Normal bot stronger
 
-These are bench results only. Neither is on, because they change the bot
-that people play against today. These two matches ran before the seed fix
-in §9.6.
+`cryptDraw=0` is on: Aaron approved it on December 23, 2026. `contestPay=4`
+is off, because it helps only mirror tables. The matches in this table ran
+before the seed fix in §9.6.
 
 | Policy weight | Mixed | Mirror |
 | --- | --- | --- |
 | `cryptDraw=0`: don't pay 4 transfers and 1 pool for a new crypt card | +0.33 ±0.09 | +0.22 ±0.10 |
 | `contestPay=4`: pay to keep a contested card instead of flipping a coin | 0.00 ±0.09 | +0.35 ±0.10 |
+
+A rerun of `cryptDraw=0` against `cryptDraw=3` on 0.13.91, after the seed fix:
+
+| Bot | Tables | Games | Lead in VP per seat |
+| --- | --- | --- | --- |
+| Normal | Mixed, two tables | 800 | +0.36 ±0.10 |
+| Normal | Mirror, four decks | 640 | +0.20 ±0.13 |
+| Hard | Mixed, two tables | 800 | 0.00 ±0.10 |
+
+The Hard bot shares this policy, but its two sides tied exactly on every
+deal. The leads over the Normal bot in §9.1 and §9.4 are from before this
+change, so expect them to be smaller now.
 
 ### 9.6 Bugs found on the way
 
@@ -696,8 +708,7 @@ in §9.6.
   fix, and the stage results in §9.2 ran before it.
 - **Fixed: saves lost the bots' playstyles,** because the transport wrote
   them from a list that held only `true`.
-- **Open: `faceDownMinion` (`src/engine/agent.ts`) leaves `titleCity` and
-  `path` on face-down vampires.** That can reveal something about a hidden
-  vampire to a remote player's browser. No bot uses it. The fix is an engine
-  change, so it needs the owner's approval.
+- **Fixed in 0.13.91: `faceDownMinion` (`src/engine/agent.ts`) left
+  `titleCity` and `path` on face-down vampires.** That could reveal a hidden
+  vampire to a remote player's browser (`docs/stand-in-ids-design.md` §10).
 - **Open: bots in hosted games** play Normal and ignore playstyle.
