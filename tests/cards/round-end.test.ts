@@ -172,17 +172,22 @@ describe("Hunting the Quarry (102329) — no sub-step was needed", () => {
     );
   });
 
-  it("NEGATIVE SPACE: not offered when the combat ended PREMATURELY", () => {
+  it("NEGATIVE SPACE: not offered once a combatant is not ready; an early end alone is no bar", () => {
     // A combatant left the ready region (p. 30): End of Round still runs,
     // but "both combatants are still ready" is false and the card says so.
+    // An effect that ended the combat is not that: "can be played if the
+    // round ends prematurely" [RTR 20030519].
     const { state, engine } = intoCombat([["Alice", "Hunting the Quarry"]], {
       v1: { cel: "superior" },
     });
+    expect(walkTo(engine, "play:Hunting the Quarry:superior")).toBe(true);
     const cf = combat(state)!;
+    expect(cf.step).toBe("endOfRound");
     cf.endedPrematurely = true;
-    expect(optionIds(engine).some((o) => o.startsWith("play:Hunting the Quarry"))).toBe(
-      false,
-    );
+    const has = (): boolean => optionIds(engine).some((o) => o.startsWith("play:Hunting the Quarry"));
+    expect(has()).toBe(true);
+    find(state, "M").inTorpor = true;
+    expect(has()).toBe(false);
   });
 });
 

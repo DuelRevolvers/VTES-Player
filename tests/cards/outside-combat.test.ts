@@ -180,6 +180,34 @@ describe("Saulot's Guiding Wisdom (102258)", () => {
     expect(cf && cf.kind === "combat" ? cf.step : "gone").toBe("endOfRound");
   });
 
+  it("…and Telepathic Tracking superior starts a new round instead; the lock stays paid (§14.17.17)", () => {
+    const state = combatGame();
+    withSaulot(state);
+    find(state, "W").disciplines = { aus: "superior" };
+    state.seats[1]!.hand.push({ id: "tt1", name: "Telepathic Tracking" });
+    const engine = new VtesEngine(state, testRegistry);
+    const until = (done: () => boolean): void => {
+      for (let i = 0; i < 60 && !done(); i++) {
+        const dp = engine.decision()!;
+        runTrace(engine, [[dp.seat, (dp.options.find((o) => o.id === "pass") ?? dp.options[0]!).id]]);
+      }
+      expect(done()).toBe(true);
+    };
+    const has = (prefix: string) => (): boolean => engine.decision()!.options.some((o) => o.id.startsWith(prefix));
+    runTrace(engine, [["Alice", "play:Umbrous Clutch:superior:V1:W"]]);
+    until(has("ability:Saulot's Guiding Wisdom:sgw:endcombat"));
+    runTrace(engine, [["Alice", "ability:Saulot's Guiding Wisdom:sgw:endcombat"]]);
+    until(has("play:Telepathic Tracking:superior:W"));
+    runTrace(engine, [["Bob", "play:Telepathic Tracking:superior:W:tt1"]]);
+    const cf = state.frames.find((f) => f.kind === "combat");
+    if (!cf || cf.kind !== "combat") throw new Error("no combat");
+    until(() => cf.round === 2);
+    expect(state.frames).toContain(cf);
+    expect(find(state, "S1").locked).toBe(true);
+    // Locked, so it cannot end round 2 as well.
+    expect(has("ability:Saulot's Guiding Wisdom")()).toBe(false);
+  });
+
   it("cannot end a combat its own bearer is in", () => {
     // "another minion you control" — the Salubri itself does not count.
     const state = threeSeatGame();

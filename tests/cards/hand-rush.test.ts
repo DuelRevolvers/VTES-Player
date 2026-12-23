@@ -359,6 +359,24 @@ describe("Monomancy (101241)", () => {
     expect(state.eventLog.some((e) => e.type === "CardBurned" && e.cardId === "a0")).toBe(false);
   });
 
+  it("still attaches when a new round replaces the ending its target chose (Telepathic Tracking, §14.17.17)", () => {
+    const { state, engine } = start();
+    must(state, "W").disciplines = { aus: "superior" };
+    seat(state, "Bob").hand = [{ id: "tt", name: "Telepathic Tracking" }];
+    runTrace(engine, [["Alice", "pass"], ["Bob", "endcombat:Monomancy:a0"]]);
+    const cf = combat(state)!;
+    walk(engine, state, () => cf.round === 2, { Bob: ["play:Telepathic Tracking:superior:W"] });
+    expect(combat(state)).toBe(cf);
+    // Not yet: the card goes on when the combat really ends.
+    expect(must(state, "W").attached.some((p) => p.card.name === "Monomancy")).toBe(false);
+    const seen: string[] = [];
+    walk(engine, state, () => (seen.push(...ids(engine)), actionOver(state)()));
+    expect(state.eventLog.some((e) => e.type === "DamageInflicted")).toBe(true);
+    // "…during the FIRST round of combat": no second offer.
+    expect(seen.some((o) => o.startsWith("endcombat:"))).toBe(false);
+    expect(must(state, "W").attached.find((p) => p.card.name === "Monomancy")?.statics.bleed).toBe(-1);
+  });
+
   it("is not offered after range, nor in round 2; a combat ended otherwise BURNS the card", () => {
     const { state, engine } = start();
     // A press for Alice, so a second round happens.

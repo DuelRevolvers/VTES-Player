@@ -5824,21 +5824,22 @@ function compileCombatCard(spec: CardSpec): CardHandler {
               }
             }
             // "Only usable if COMBAT WOULD END" — a finished fact by the
-            // time this window opens, because the press step ran first.
-            // `endedPrematurely` is set for two reasons: a combatant left
-            // the ready region (p. 30), or an effect ended the combat (a
-            // resolved "Strike: combat ends", `endCombatFromOutside`).
-            // "This can interrupt the resolution of an effect that ends a
-            // combat" (Psyche! superior, `interruptsCombatEnding`) lifts the
-            // second half only: the first is still refused by
-            // `onlyIfBothCombatantsReady` below, which both cards print.
-            // docs/hand-play-design.md §14.17.3
-            if (
-              mode.usable?.includes("onlyIfCombatWouldEnd") &&
-              (cf.willContinue ||
-                (cf.endedPrematurely && !mode.usable.includes("interruptsCombatEnding")))
-            ) {
+            // time this window opens, because the press step ran first. An
+            // effect that ended the combat early (`endedPrematurely`) is no
+            // bar: "can be played if the round ends prematurely"
+            // [RTR 20030519]. The other early end, a combatant no longer
+            // ready (p. 30), is refused by `onlyIfBothCombatantsReady`
+            // below, which every card with the term prints.
+            // docs/hand-play-design.md §14.17.17
+            if (mode.usable?.includes("onlyIfCombatWouldEnd") && cf.willContinue) {
               refuse(ctx, "window", "only if combat would end");
+              continue;
+            }
+            // "Only usable if combat is ABOUT TO END" (Hunting the Quarry
+            // basic) replaces nothing, so Psyche!'s queued combat, the next
+            // gate, is no bar to it.
+            if (mode.usable?.includes("onlyIfCombatAboutToEnd") && cf.willContinue) {
+              refuse(ctx, "window", "only if combat is about to end");
               continue;
             }
             // Psyche! has REPLACED the ending with a queued combat, so a
@@ -5868,6 +5869,13 @@ function compileCombatCard(spec: CardSpec): CardHandler {
             }
             const restart = mode.effects.find((e) => e.kind === "startNewRound");
             if (restart && restart.kind === "startNewRound") {
+              // "Effects that are played when a combat 'would end' (eg.
+              // Telepathic Tracking) cannot be play[ed] afterwards"
+              // (Hunting the Quarry basic [ANK 20191219]).
+              if (cf.aboutToEndPlayed) {
+                refuse(ctx, "window", "an about-to-end card was played");
+                continue;
+              }
               if (m.blood < (restart.bloodCost ?? 0)) {
                 refuse(ctx, "cost", `${restart.bloodCost ?? 0} blood`);
                 continue;
@@ -6016,6 +6024,7 @@ function compileCombatCard(spec: CardSpec): CardHandler {
 
     resolve(play, ops) {
       const mode = modeOf(spec, play.mode, play.params["variant"]);
+      if (mode.usable?.includes("onlyIfCombatAboutToEnd")) ops.markAboutToEndPlayed();
       for (const e of mode.effects) {
         switch (e.kind) {
           case "handCombat": {

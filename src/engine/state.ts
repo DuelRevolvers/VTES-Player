@@ -4829,6 +4829,12 @@ export interface CombatFrame {
    *  after combat is lost [LSJ 19980109] [RTR 20020501].
    *  docs/keepers-of-tradition-design.md §1 */
   rematch?: boolean;
+  /** An "only usable if combat is about to end" card resolved (Hunting the
+   *  Quarry basic). A card that starts a new round when combat "would end"
+   *  can't be played after it [ANK 20191219]. Never reset: once it is set, no
+   *  new round can start, so it ends with the frame.
+   *  docs/hand-play-design.md §14.17.17 */
+  aboutToEndPlayed?: boolean;
   cycle: ImpulseCycle;
 }
 

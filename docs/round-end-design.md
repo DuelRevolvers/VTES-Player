@@ -45,16 +45,19 @@ turns one card into a wave.
 
 Three usable rules, all reading the frame:
 
-- **`onlyIfCombatWouldEnd`** — `!cf.willContinue && !cf.endedPrematurely`.
-  The second half matters: a combat that ended *prematurely* (a combatant
-  left the ready region, p. 30) reaches End of Round too, and neither
-  card can restart that one — Hunting the Quarry says so in as many words
-  ("only usable if both combatants are still ready"), and Telepathic
-  Tracking repeats it.
+- **`onlyIfCombatWouldEnd`** — `!cf.willContinue`. A combat that an
+  effect ended early counts [RTR 20030519]. Until 0.13.74 it didn't, which
+  was wrong.
 - **`onlyIfBothCombatantsReady`** — `combatantReady` on both, the same
-  helper the press transition uses.
-- **`startNewRound`**, optionally with a blood cost, which is just
-  `cf.willContinue = true` before the settle loop reads it.
+  helper the press transition uses. This is what refuses a combat that
+  ended because a combatant left the ready region (p. 30). Both cards
+  print it.
+- **`startNewRound`**, optionally with a blood cost, which sets
+  `cf.willContinue = true` before the settle loop reads it, and first
+  undoes an early end (`hand-play-design.md` §14.17.17).
+
+Hunting the Quarry's basic says "about to end", not "would end", so it has
+its own term, `onlyIfCombatAboutToEnd` (0.13.74).
 
 **Reading on record: "instead" is not a cancel.** The card replaces the
 ending, and everything that would have happened at End of Round — riders,

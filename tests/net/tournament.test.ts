@@ -153,12 +153,14 @@ describe("draw by agreement (VEKN 3.6)", () => {
 
 describe("the time limit (VEKN 3.1.1, §9.4.4)", () => {
   it("is told to every table, and calls time when it runs out", async () => {
-    const t = await table({ timeLimitMs: 150 });
+    // A real clock: long enough that seating the table on a busy machine
+    // (the full suite) can't use it all up before the first look.
+    const t = await table({ timeLimitMs: 1500 });
     const left = t.peers["Bob"]!.timeLeft();
     expect(left?.running).toBe(true);
     expect(left!.ms).toBeGreaterThan(0);
-    expect(left!.ms).toBeLessThanOrEqual(150);
-    await wait(250);
+    expect(left!.ms).toBeLessThanOrEqual(1500);
+    await wait(1600);
     await settle();
     expect(types(t.host)).toContain("TimeCalled");
     expect(t.host.timeLeft()).toEqual({ ms: 0, running: false });

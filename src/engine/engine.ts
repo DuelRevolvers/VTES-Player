@@ -407,10 +407,16 @@ const kindsWhere = (fate: "lost" | "kept"): ReadonlySet<AfterCombatRider["kind"]
     (Object.keys(NEW_COMBAT_FATE) as Array<AfterCombatRider["kind"]>).filter((k) => NEW_COMBAT_FATE[k] === fate),
   );
 /** The after-combat riders a new combat drops (`NEW_COMBAT_FATE`). Read by
- *  the rematch filter in `settleCombat` and by `reactAfterBlockCombat`. */
+ *  `dropLostToNewCombat`, the one filter. */
 export const LOST_TO_NEW_COMBAT: ReadonlySet<AfterCombatRider["kind"]> = kindsWhere("lost");
 /** The after-combat riders a new combat keeps (`NEW_COMBAT_FATE`). */
 export const KEPT_BY_NEW_COMBAT: ReadonlySet<AfterCombatRider["kind"]> = kindsWhere("kept");
+/** Drop the riders that a replaced ending loses. The one filter for Psyche!'s
+ *  rematch (`settleCombat`), Fast Reaction (`reactAfterBlockCombat`) and a new
+ *  round after an early end (`startNewRound`). Hand play §14.17.17. */
+function dropLostToNewCombat(cf: CombatFrame): void {
+  cf.afterCombatEnds = cf.afterCombatEnds.filter((r) => !LOST_TO_NEW_COMBAT.has(r.kind));
+}
 
 /** "<cardId>/<blood>/<pool>[,…]" — the payment split a play option carried
  *  (docs/cost-sources-design.md §4). */
@@ -3868,9 +3874,7 @@ export class VtesEngine implements EngineOps {
             // card go, and Trap's burn, Morbidity's return and a rush's own
             // outcome stay, because none is the effect that ended the
             // combat. Hand play §14.17.3, question 6.
-            if (cf.rematch) {
-              cf.afterCombatEnds = cf.afterCombatEnds.filter((r) => !LOST_TO_NEW_COMBAT.has(r.kind));
-            }
+            if (cf.rematch) dropLostToNewCombat(cf);
             this.emit({ type: "CombatEnded", rounds: cf.round });
             this.pop();
             // AFTER the pop, not before: a hook here may raise a choice
@@ -7589,9 +7593,30 @@ export class VtesEngine implements EngineOps {
    *  (Hunting the Quarry superior, Telepathic Tracking superior) — the
    *  ending is replaced, so nothing that would have happened at the end
    *  has happened yet and nothing needs undoing.
-   *  docs/round-end-design.md §1 */
+   *
+   *  After an effect that ended the combat early ("can be played if the
+   *  round ends prematurely" [RTR 20030519]), that ending is replaced too:
+   *  what it would have done after combat is lost [RTR 20020501]
+   *  [LSJ 19980109], Rötschreck's lock and torpor included, and the damage
+   *  the ended round never resolved does not reach the new one. The round
+   *  boundary in `settleCombat` resets everything else.
+   *  docs/round-end-design.md §1, docs/hand-play-design.md §14.17.17 */
   startNewRound(): void {
-    this.requireCombat().willContinue = true;
+    const cf = this.requireCombat();
+    if (cf.endedPrematurely) {
+      cf.endedPrematurely = false;
+      dropLostToNewCombat(cf);
+      cf.rotschreck = null;
+      cf.pendingDamage = [];
+    }
+    cf.willContinue = true;
+  }
+
+  /** An "only usable if combat is about to end" card resolved (Hunting the
+   *  Quarry basic): "effects that are played when a combat 'would end'
+   *  cannot be played afterwards" [ANK 20191219]. */
+  markAboutToEndPlayed(): void {
+    this.requireCombat().aboutToEndPlayed = true;
   }
 
   /** "Queue a combat with the opposing minion" (Psyche! superior) — the
@@ -12331,7 +12356,7 @@ export class VtesEngine implements EngineOps {
       // Oubliette by hand: "if the combat continues or a new combat begins,
       // no blood is burned" [RTR 20020501]. The same list as Psyche!'s
       // rematch, so the two cannot drift.
-      held.afterCombatEnds = held.afterCombatEnds.filter((r) => !LOST_TO_NEW_COMBAT.has(r.kind));
+      dropLostToNewCombat(held);
     }
     delete af.blockCombatEnded;
     const m = findMinion(this.state, reactor);

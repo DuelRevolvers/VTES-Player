@@ -920,7 +920,7 @@ export const cardSpecs: CardSpec[] = [
       {
         level: "basic",
         discipline: ["cel", "tha"],
-        usable: ["onlyIfCombatWouldEnd", "onlyIfBothCombatantsReady"],
+        usable: ["onlyIfCombatAboutToEnd", "onlyIfBothCombatantsReady"],
         effects: [
           {
             kind: "attachInCombat",
@@ -7603,9 +7603,9 @@ export const cardSpecs: CardSpec[] = [
     // round starting. What the ending effect would have done after combat
     // is lost [LSJ 19980109]; the new combat is part of the same action
     // [LSJ 20021213]. "This can interrupt the resolution of an effect that
-    // ends a combat" is `interruptsCombatEnding`: it is offered after a
-    // "Strike: combat ends" or any other effect that ends the combat, while
-    // both combatants are ready (docs/hand-play-design.md §14.17.3).
+    // ends a combat" needs no term of its own: `onlyIfCombatWouldEnd` holds
+    // after a "Strike: combat ends" or any other effect that ends the combat,
+    // while both combatants are ready (docs/hand-play-design.md §14.17.17).
     krcgId: 101507,
     name: "Psyche!",
     cardType: "combat",
@@ -7616,7 +7616,7 @@ export const cardSpecs: CardSpec[] = [
       {
         level: "superior",
         discipline: "cel",
-        usable: ["onlyIfCombatWouldEnd", "interruptsCombatEnding", "onlyIfBothCombatantsReady"],
+        usable: ["onlyIfCombatWouldEnd", "onlyIfBothCombatantsReady"],
         effects: [{ kind: "queueRematch" }],
       },
     ],

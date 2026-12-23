@@ -6623,7 +6623,8 @@ more faults: `ledger-closeout.md` §8.
 #### 14.17.17 Design: Telepathic Tracking and Hunting the Quarry after a combat ends early
 
 This is question 7 of §14.17.7, approved as "design them first, then build".
-It's a design only. Nothing here is built.
+The owner approved all four questions (2026-12-22). Built in 0.13.74,
+§14.17.18.
 
 **The cards.**
 
@@ -6821,3 +6822,35 @@ by `runTrace`, on a blocked bleed with real strikes:
    card on him or her". If a superior restarts that combat, does the card
    still attach? `outcome` is kept in `NEW_COMBAT_FATE`, and the vampire did
    "do so". Recommended: yes, it attaches, which needs no code.
+
+#### 14.17.18 Built: Telepathic Tracking and Hunting the Quarry (0.13.74)
+
+§14.17.17 as designed, with all four questions answered yes (owner,
+2026-12-22).
+
+- **The gate.** `onlyIfCombatWouldEnd` no longer reads `endedPrematurely`.
+  `interruptsCombatEnding` is retired from `spec.ts` and from Psyche!, whose
+  behavior is unchanged.
+- **The new round.** `startNewRound()` undoes an early end: it clears
+  `endedPrematurely`, `rotschreck` and `pendingDamage`, and drops the lost
+  riders through `dropLostToNewCombat`, which the rematch and Fast Reaction
+  now share.
+- **About to end.** Hunting the Quarry's basic carries
+  `onlyIfCombatAboutToEnd`. As it resolves, `markAboutToEndPlayed()` sets
+  `CombatFrame.aboutToEndPlayed`, and the gate then refuses a
+  `startNewRound` mode ("an about-to-end card was played"). A canceled
+  basic sets nothing.
+- **Tests.** `keepers-combat.test.ts` holds most of them. Rötschreck's is in
+  `torpor-in-combat.test.ts`, Saulot's Guiding Wisdom's in
+  `outside-combat.test.ts`, and Monomancy's in `hand-rush.test.ts`.
+  Immortal Grapple superior stands in for Forearm Block as the "if another
+  round occurs" grant.
+- **A test that passed for the wrong reason.** `round-end.test.ts`'s "not
+  offered when the combat ended PREMATURELY" set the flag at Before Range,
+  where Hunting the Quarry is never offered. It now asks in End of Round,
+  and tells an early end (offered) from a combatant that isn't ready
+  (refused).
+- **Known bot weakness, not fixed.** A bot whose own strike ended the combat
+  still plays one of these cards, or Psyche! (since 0.13.54), and so loses
+  what the strike won. `HeuristicAgent` scores a combat card from its cost
+  and effect category, which don't say that the ending was the bot's own.

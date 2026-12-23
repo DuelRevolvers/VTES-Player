@@ -2772,18 +2772,18 @@ export type UsabilityRule =
    *  usually carries riders that would otherwise apply at long range. */
   | "onlyAtCloseRange"
   /** "Only usable if combat would end" — read at `combat.endOfRound`,
-   *  where `willContinue` is already a finished fact, and excluding a
-   *  combat that ended prematurely (p. 30) unless the mode also carries
-   *  `interruptsCombatEnding`. docs/round-end-design.md §1 */
+   *  where `willContinue` is already a finished fact. A combat that an
+   *  effect ended early counts: "can be played if the round ends
+   *  prematurely" [RTR 20030519]. One that ended because a combatant is no
+   *  longer ready (p. 30) is refused by `onlyIfBothCombatantsReady`, which
+   *  every card with this term also prints. Refused after Psyche! too
+   *  [ANK 20191219]. docs/round-end-design.md §1 */
   | "onlyIfCombatWouldEnd"
-  /** "This can interrupt the resolution of an effect that ends a combat"
-   *  (Psyche! superior): `onlyIfCombatWouldEnd` no longer refuses a combat
-   *  that an effect ended (a resolved "Strike: combat ends", or
-   *  `endCombatFromOutside`). A combat that ended because a combatant is no
-   *  longer ready is still refused, by `onlyIfBothCombatantsReady`. Read
-   *  only beside `onlyIfCombatWouldEnd`, in the compiler's
-   *  `combat.endOfRound` gate. docs/hand-play-design.md §14.17.3 */
-  | "interruptsCombatEnding"
+  /** "Only usable if combat is ABOUT TO END" (Hunting the Quarry basic):
+   *  the same moment, but the card replaces nothing, so it is still offered
+   *  after Psyche!. Once it resolves, no "would end" card can start a new
+   *  round [ANK 20191219]. docs/hand-play-design.md §14.17.17 */
+  | "onlyIfCombatAboutToEnd"
   /** "Only usable if both combatants are still ready." */
   | "onlyIfBothCombatantsReady"
   /** "Not usable if any NON-MANDATORY actions have been performed this turn"

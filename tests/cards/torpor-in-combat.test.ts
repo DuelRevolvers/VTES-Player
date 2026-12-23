@@ -485,4 +485,28 @@ describe("Rötschreck (101654)", () => {
     expect(m.torporPending).toBeUndefined();
     expect(m.attached.some((p) => p.card.name === "Rötschreck")).toBe(true);
   });
+
+  it("sends nobody to torpor when Telepathic Tracking superior starts a new round instead (§14.17.17)", () => {
+    const { state, m, engine } = aggravatedSetup();
+    m.disciplines = { aus: "superior" };
+    state.seats[1]!.hand.push({ id: "tt1", name: "Telepathic Tracking" });
+    walkToWindow(engine, "Bob", "combat.chooseStrike");
+    play(engine, state, "Bob", "play:Rötschreck:-:M");
+    walkToWindow(engine, "Bob", "combat.endOfRound");
+    const cf = combat(state);
+    expect(cf.rotschreck).toBe("M");
+    play(engine, state, "Bob", "play:Telepathic Tracking:superior:M");
+    expect(cf.rotschreck).toBeNull();
+    // Plain strikes from here, so only Rötschreck could send M to torpor.
+    cf.allDamageAggravated = false;
+    // Blocking locked M already; unlocked here, so a lock would show.
+    m.locked = false;
+    finishCombat(engine, state);
+    expect(cf.round).toBe(2);
+    expect(m.locked).toBe(false);
+    expect(m.inTorpor).toBe(false);
+    expect(m.torporPending).toBeUndefined();
+    // The card stays on the vampire either way.
+    expect(m.attached.some((p) => p.card.name === "Rötschreck")).toBe(true);
+  });
 });

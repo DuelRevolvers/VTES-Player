@@ -656,7 +656,7 @@ describe("Psyche! superior interrupts an effect that ends combat (§14.17.3)", (
     });
   });
 
-  it("NEGATIVE: Telepathic Tracking and Hunting the Quarry stay refused after a combat-ends strike (question 7); at a plain end, offered", () => {
+  it("Telepathic Tracking and Hunting the Quarry are offered after a combat-ends strike as at a plain end (question 7)", () => {
     for (const ends of [true, false]) {
       const label = ends ? "after Torrent" : "plain end";
       const { engine, log } = psycheTable([
@@ -668,12 +668,325 @@ describe("Psyche! superior interrupts an effect that ends combat (§14.17.3)", (
       toEndOfRound(engine, "Bob", ends ? "Torrent" : undefined);
       // Positive control in the same decision: Psyche! is offered both ways.
       expect(offered(engine, `${PSY}M:`), label).toBe(true);
-      expect(offered(engine, "play:Telepathic Tracking:superior:M:"), label).toBe(!ends);
-      expect(offered(engine, "play:Hunting the Quarry:superior:M:"), label).toBe(!ends);
+      expect(offered(engine, "play:Telepathic Tracking:superior:M:"), label).toBe(true);
+      expect(offered(engine, "play:Hunting the Quarry:superior:M:"), label).toBe(true);
+      expect(offered(engine, "play:Hunting the Quarry:basic:M:"), label).toBe(true);
       for (const name of ["Telepathic Tracking", "Hunting the Quarry"] as const) {
-        expect(reasons(engine, log, name).includes("only if combat would end"), `${name}, ${label}`).toBe(ends);
+        const why = reasons(engine, log, name);
+        expect(why, `${name}, ${label}`).not.toContain("only if combat would end");
+        expect(why, `${name}, ${label}`).not.toContain("only if combat is about to end");
       }
     }
+  });
+});
+
+/** The two superiors that say "Instead, start a new round". */
+const RESTARTS = ["Telepathic Tracking", "Hunting the Quarry"] as const;
+const optionOf = (engine: VtesEngine, name: string, level: string, who: string, id: string): string | undefined =>
+  ids(engine).find((x) => x.startsWith(`play:${name}:${level}:${who}:`) && x.endsWith(`:${id}`));
+/** `who` plays `name`'s card `id` at `level`, and it resolves. */
+function playCard(engine: VtesEngine, name: string, level: string, who: string, id: string): void {
+  const opt = optionOf(engine, name, level, who, id);
+  expect(opt, `${name} ${level} ${who} ${id}`).toBeDefined();
+  playThrough(engine, opt!);
+}
+/** On to the first decision of `cf`'s round `n`. */
+function toRound(engine: VtesEngine, cf: CombatFrame, n: number): void {
+  drive(engine, () => {
+    engine.decision();
+    return cf.round === n;
+  });
+  expect(engine.state.frames).toContain(cf);
+}
+
+describe("a new round after an effect ended the combat early (§14.17.17)", () => {
+  it("after Torrent: played, round 2 opens clean at close range and the bleed fails as blocked; passed, it continues", () => {
+    for (const name of RESTARTS) {
+      for (const play of [true, false]) {
+        const label = `${name}, ${play ? "played" : "passed"}`;
+        const { state, engine, first } = psycheTable([["Alice", "t", "Torrent"], ["Bob", "r", name]]);
+        toEndOfRound(engine, "Bob", "Torrent");
+        expect(first.endedPrematurely, label).toBe(true);
+        expect(first.afterCombatEnds.map((r) => r.kind), label).toEqual(["continueAction"]);
+        if (play) {
+          playCard(engine, name, "superior", "M", "r");
+          toRound(engine, first, 2);
+          expect(first.step, label).toBe("beforeRange");
+          expect(first.range, label).toBe("close");
+          expect(first.strikes, label).toEqual({ acting: null, opposing: null });
+          expect(first.endedPrematurely, label).toBe(false);
+          expect(first.willContinue, label).toBe(false);
+          // "…continuing the action as if unblocked will be lost" [RTR 20020501].
+          expect(first.afterCombatEnds, label).toEqual([]);
+          expect(resolved(state), label).toEqual([]);
+        }
+        drive(engine, () => resolved(state).length > 0, ["strike:hand"]);
+        // One combat, not a second: round 2 was really fought.
+        expect(began(state), label).toBe(1);
+        expect(first.round, label).toBe(play ? 2 : 1);
+        expect(state.eventLog.some((e) => e.type === "DamageInflicted"), label).toBe(play);
+        expect(resolved(state), label).toEqual([!play]);
+      }
+    }
+  });
+
+  it("Hunting the Quarry after Form of Mist: its player burns exactly 1 blood; Form of Mist's blood and stealth never come", () => {
+    const { state, engine, first } = psycheTable([["Alice", "fm", "Form of Mist"], ["Bob", "hq", "Hunting the Quarry"]]);
+    toEndOfRound(engine, "Bob", "Form of Mist");
+    expect(first.afterCombatEnds).toEqual([{ kind: "continueAction", minion: "V1", bloodCost: 1, stealth: 1 }]);
+    const [v1, m] = [must(state, "V1").blood, must(state, "M").blood];
+    playCard(engine, "Hunting the Quarry", "superior", "M", "hq");
+    toRound(engine, first, 2);
+    expect(must(state, "M").blood).toBe(m - 1);
+    expect(must(state, "V1").blood).toBe(v1);
+    drive(engine, () => resolved(state).length > 0, ["strike:hand"]);
+    // Round 2's hand strike for 1, and nothing for Form of Mist.
+    expect(must(state, "V1").blood).toBe(v1 - 1);
+    expect(mistStealth(state)).toBe(0);
+    expect(resolved(state)).toEqual([false]);
+  });
+
+  it("an unlock is kept (Majesty superior): the striker stays unlocked in round 2 [LSJ 19980109]", () => {
+    for (const name of RESTARTS) {
+      const { state, engine, first } = psycheTable([["Alice", "mj", "Majesty"], ["Bob", "r", name]]);
+      expect(must(state, "V1").locked, name).toBe(true);
+      toEndOfRound(engine, "Bob", "Majesty");
+      expect(first.endedPrematurely, name).toBe(true);
+      playCard(engine, name, "superior", "M", "r");
+      toRound(engine, first, 2);
+      expect(must(state, "V1").locked, name).toBe(false);
+    }
+  });
+
+  it("Trap stays in play through round 2 and burns once, when the combat really ends", () => {
+    const { state, engine, first } = psycheTable([
+      ["Alice", "tr", "Trap"],
+      ["Alice", "t", "Torrent"],
+      ["Bob", "tt", "Telepathic Tracking"],
+    ]);
+    const trapInPlay = (): boolean => seat(state, "Alice").permanents.some((p) => p.card.id === "tr");
+    const burned = (): number => (seat(state, "Alice").ashHeap ?? []).filter((c) => c.id === "tr").length;
+    drive(engine, () => offered(engine, "play:Trap:basic:V1"));
+    playThrough(engine, ids(engine).find((x) => x.startsWith("play:Trap:basic:V1"))!);
+    toEndOfRound(engine, "Bob", "Torrent");
+    expect(first.afterCombatEnds.map((r) => r.kind).sort()).toEqual(["burnCard", "continueAction"]);
+    playCard(engine, "Telepathic Tracking", "superior", "M", "tt");
+    toRound(engine, first, 2);
+    expect(first.afterCombatEnds.map((r) => r.kind)).toEqual(["burnCard"]);
+    expect([trapInPlay(), burned()]).toEqual([true, 0]);
+    drive(engine, popped(state, first), ["strike:hand"]);
+    expect([trapInPlay(), burned()]).toEqual([false, 1]);
+  });
+
+  it("Morbidity keeps its blood through round 2 and returns it once, when the combat really ends", () => {
+    const { state, engine, first } = psycheTable(
+      [["Alice", "mo", "Morbidity"], ["Alice", "t", "Torrent"], ["Bob", "tt", "Telepathic Tracking"]],
+      (s) => {
+        must(s, "V1").clan = testRegistry["Morbidity"]?.requiresClans?.()?.[0] ?? null;
+      },
+    );
+    const morbidity = () => seat(state, "Alice").permanents.find((p) => p.card.id === "mo");
+    const stem = (x: string): boolean => x.startsWith("play:Morbidity:basic:V1:") && /:2:/.test(x);
+    drive(engine, () => ids(engine).some(stem));
+    playThrough(engine, ids(engine).find(stem)!);
+    toEndOfRound(engine, "Bob", "Torrent");
+    playCard(engine, "Telepathic Tracking", "superior", "M", "tt");
+    toRound(engine, first, 2);
+    expect(morbidity()?.counters).toBe(2);
+    // 5, less Morbidity's 2 and Telepathic Tracking's cost of 1.
+    expect(must(state, "M").blood).toBe(2);
+    drive(engine, popped(state, first), ["strike:hand"]);
+    expect(morbidity()).toBeUndefined();
+    // Round 2's hand strike took 1, and the 2 came back once.
+    expect(must(state, "M").blood).toBe(3);
+  });
+
+  it("a hand window's \"combat ends\" in damage resolution: the unresolved damage is gone, and \"if another round occurs\" applies", () => {
+    const END = "Hand End";
+    const { state, engine, first } = psycheTable(
+      [["Bob", "ig", "Immortal Grapple"], ["Alice", "he", END], ["Bob", "tt", "Telepathic Tracking"]],
+      (s) => {
+        must(s, "M").disciplines["pot"] = "superior";
+        s.handPlay!.cards[END] = {
+          ...oublietteDef(),
+          name: END,
+          types: ["Combat"],
+          poolCost: 0,
+          bloodCost: 0,
+          requiresClans: [],
+          requiresSects: [],
+          requiresTitles: [],
+          requiresTitled: false,
+          modes: [
+            { level: "basic", disciplines: [], directed: false, bleed: false, combat: { window: "damageResolution" } },
+          ],
+        };
+      },
+    );
+    const grapple = "play:Immortal Grapple:superior:M:";
+    drive(engine, () => offered(engine, grapple));
+    playThrough(engine, ids(engine).find((x) => x.startsWith(grapple))!);
+    drive(engine, () => offered(engine, `play:${END}:basic:V1:`), ["strike:hand"]);
+    expect(first.pendingDamage.length).toBeGreaterThan(0);
+    runTrace(engine, [["Alice", ids(engine).find((x) => x.startsWith(`play:${END}:basic:V1:`))!]]);
+    const endTool = `choice:${END}:he:hand:endcombat`;
+    drive(engine, () => offered(engine, endTool));
+    runTrace(engine, [["Alice", endTool]]);
+    drive(engine, isAt(engine, "Bob", "combat.endOfRound"));
+    expect(first.endedPrematurely).toBe(true);
+    const blood = [must(state, "V1").blood, must(state, "M").blood];
+    playCard(engine, "Telepathic Tracking", "superior", "M", "tt");
+    toRound(engine, first, 2);
+    expect(first.pendingDamage).toEqual([]);
+    // Only Telepathic Tracking's own cost: round 1's strikes never landed.
+    expect([must(state, "V1").blood, must(state, "M").blood]).toEqual([blood[0], blood[1]! - 1]);
+    // "If another round of combat occurs, that round is at close range (skip
+    // the determine range step)" (Immortal Grapple superior).
+    expect(first.rangeSetThisRound).toBe(true);
+    expect(first.range).toBe("close");
+  });
+
+  it("NEGATIVE: a combatant going to torpor, by the readiness gate alone; ready, offered", () => {
+    for (const torpor of [true, false]) {
+      const label = torpor ? "M to torpor" : "M ready";
+      const { engine, log, first } = psycheTable(
+        [["Alice", "tt", "Telepathic Tracking"], ["Alice", "hq", "Hunting the Quarry"]],
+        (s) => {
+          Object.assign(must(s, "V1").disciplines, { aus: "superior" });
+          must(s, "V1").strength = 2;
+          must(s, "M").blood = torpor ? 1 : 5;
+        },
+      );
+      toEndOfRound(engine, "Alice");
+      expect(first.endedPrematurely, label).toBe(torpor);
+      for (const name of RESTARTS) {
+        expect(offered(engine, `play:${name}:superior:V1:`), `${name}, ${label}`).toBe(!torpor);
+        const why = reasons(engine, log, name);
+        expect(why.includes("both combatants must be ready"), `${name}, ${label}`).toBe(torpor);
+        expect(why, `${name}, ${label}`).not.toContain("only if combat would end");
+      }
+    }
+  });
+
+  it("NEGATIVE: after Psyche! neither superior is offered [ANK 20191219], but Hunting the Quarry's basic is", () => {
+    const { engine, log, state, first } = psycheTable([
+      ["Alice", "t", "Torrent"],
+      ["Bob", "p", "Psyche!"],
+      ["Bob", "tt", "Telepathic Tracking"],
+      ["Bob", "hq", "Hunting the Quarry"],
+    ]);
+    toEndOfRound(engine, "Bob", "Torrent");
+    psyche(engine, "M", "p");
+    drive(engine, () => popped(state, first)() || isAt(engine, "Bob", "combat.endOfRound")());
+    expect(combat(state)).toBe(first);
+    for (const name of RESTARTS) {
+      expect(offered(engine, `play:${name}:superior:M:`), name).toBe(false);
+      expect(reasons(engine, log, name), name).toContain("another combat is already queued");
+    }
+    playCard(engine, "Hunting the Quarry", "basic", "M", "hq");
+    drive(engine, popped(state, first));
+    // The rematch still happens, with the card on V1.
+    expect(began(state)).toBe(2);
+    expect(must(state, "V1").attached.some((p) => p.card.id === "hq")).toBe(true);
+  });
+
+  it("NEGATIVE: after one superior, nothing else replaces that ending; Psyche! is offered again when the new round ends", () => {
+    const { engine, log, first } = psycheTable([
+      ["Alice", "t", "Torrent"],
+      ["Bob", "p", "Psyche!"],
+      ["Bob", "tt", "Telepathic Tracking"],
+      ["Bob", "hq", "Hunting the Quarry"],
+    ]);
+    toEndOfRound(engine, "Bob", "Torrent");
+    playCard(engine, "Telepathic Tracking", "superior", "M", "tt");
+    drive(engine, () => first.round === 2 || isAt(engine, "Bob", "combat.endOfRound")());
+    expect(first.round).toBe(1);
+    expect(offered(engine, `${PSY}M:`)).toBe(false);
+    expect(offered(engine, "play:Hunting the Quarry:")).toBe(false);
+    expect(reasons(engine, log, "Psyche!")).toContain("only if combat would end");
+    const why = reasons(engine, log, "Hunting the Quarry");
+    expect(why).toContain("only if combat would end");
+    expect(why).toContain("only if combat is about to end");
+    toRound(engine, first, 2);
+    drive(engine, isAt(engine, "Bob", "combat.endOfRound"), ["strike:hand", "press:end"]);
+    expect(first.round).toBe(2);
+    expect(offered(engine, `${PSY}M:`)).toBe(true);
+    expect(offered(engine, "play:Hunting the Quarry:superior:M:")).toBe(true);
+  });
+
+  it("NEGATIVE: Hunting the Quarry's superior needs 1 blood; with 1, offered", () => {
+    for (const blood of [0, 1]) {
+      const { engine, log, state } = psycheTable([["Alice", "t", "Torrent"], ["Bob", "hq", "Hunting the Quarry"]]);
+      toEndOfRound(engine, "Bob", "Torrent");
+      must(state, "M").blood = blood;
+      expect(offered(engine, "play:Hunting the Quarry:superior:M:"), `${blood}`).toBe(blood === 1);
+      expect(reasons(engine, log, "Hunting the Quarry").includes("1 blood"), `${blood}`).toBe(blood === 0);
+    }
+  });
+
+  it("NEGATIVE: one Hunting the Quarry a vampire each combat, the restarted round included; the other vampire's is offered", () => {
+    const { engine, first } = psycheTable([
+      ["Alice", "t", "Torrent"],
+      ["Alice", "hv", "Hunting the Quarry"],
+      ["Bob", "h1", "Hunting the Quarry"],
+      ["Bob", "h2", "Hunting the Quarry"],
+    ]);
+    toEndOfRound(engine, "Bob", "Torrent");
+    expect(optionOf(engine, "Hunting the Quarry", "superior", "M", "h2")).toBeDefined();
+    playCard(engine, "Hunting the Quarry", "superior", "M", "h1");
+    toRound(engine, first, 2);
+    const seen: string[] = [];
+    drive(
+      engine,
+      () => {
+        seen.push(...ids(engine));
+        return !engine.state.frames.includes(first);
+      },
+      ["strike:hand", "press:end"],
+    );
+    expect(seen.some((x) => x.startsWith("play:Hunting the Quarry:superior:V1:"))).toBe(true);
+    expect(seen.some((x) => /^play:Hunting the Quarry:\w+:M:/.test(x))).toBe(false);
+  });
+});
+
+describe("Hunting the Quarry basic: no \"would end\" card after it [ANK 20191219] (§14.17.17, question 2)", () => {
+  it("bars Telepathic Tracking superior, after an early end as at a plain end; before it, offered", () => {
+    for (const ends of [true, false]) {
+      const label = ends ? "after Torrent" : "plain end";
+      const { engine, log, state, first } = psycheTable([
+        ["Alice", "t", "Torrent"],
+        ["Bob", "hq", "Hunting the Quarry"],
+        ["Bob", "tt", "Telepathic Tracking"],
+      ]);
+      toEndOfRound(engine, "Bob", ends ? "Torrent" : undefined);
+      expect(offered(engine, "play:Telepathic Tracking:superior:M:"), label).toBe(true);
+      playCard(engine, "Hunting the Quarry", "basic", "M", "hq");
+      expect(must(state, "V1").attached.some((p) => p.card.id === "hq"), label).toBe(true);
+      expect(first.aboutToEndPlayed, label).toBe(true);
+      drive(engine, () => popped(state, first)() || isAt(engine, "Bob", "combat.endOfRound")());
+      expect(combat(state), label).toBe(first);
+      expect(offered(engine, "play:Telepathic Tracking:superior:M:"), label).toBe(false);
+      expect(reasons(engine, log, "Telepathic Tracking"), label).toContain("an about-to-end card was played");
+      // The combat ends, and Torrent still continues the bleed: the basic
+      // replaced nothing.
+      drive(engine, () => resolved(state).length > 0, ["strike:hand"]);
+      expect(first.round, label).toBe(1);
+      expect(resolved(state), label).toEqual([ends]);
+    }
+  });
+
+  it("CONTROL: a superior Hunting the Quarry sets no such bar, so Telepathic Tracking is offered at round 2's end", () => {
+    const { engine, first } = psycheTable([
+      ["Alice", "t", "Torrent"],
+      ["Bob", "hq", "Hunting the Quarry"],
+      ["Bob", "tt", "Telepathic Tracking"],
+    ]);
+    toEndOfRound(engine, "Bob", "Torrent");
+    playCard(engine, "Hunting the Quarry", "superior", "M", "hq");
+    expect(first.aboutToEndPlayed).toBeUndefined();
+    toRound(engine, first, 2);
+    drive(engine, isAt(engine, "Bob", "combat.endOfRound"), ["strike:hand", "press:end"]);
+    expect(offered(engine, "play:Telepathic Tracking:superior:M:")).toBe(true);
   });
 });
 

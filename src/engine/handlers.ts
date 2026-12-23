@@ -329,9 +329,13 @@ export interface EngineOps {
    *  docs/weapon-riders-design.md §4 */
   grantContinueOnlyPress(minion: MinionId, count: number): void;
   /** "Only usable if combat would end. Instead, start a new round"
-   *  (Hunting the Quarry, Telepathic Tracking).
+   *  (Hunting the Quarry, Telepathic Tracking). Also undoes an early end.
    *  docs/round-end-design.md §1 */
   startNewRound(): void;
+  /** A mode "only usable if combat is about to end" resolved (Hunting the
+   *  Quarry basic), so no "would end" card can start a new round after it
+   *  [ANK 20191219]. docs/hand-play-design.md §14.17.17 */
+  markAboutToEndPlayed(): void;
   /** "Queue a combat with the opposing minion" when combat is about to
    *  end (Psyche! superior). docs/keepers-of-tradition-design.md §1 */
   queueRematch(): void;
