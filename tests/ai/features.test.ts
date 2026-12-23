@@ -10,6 +10,7 @@ import type { GameState, PermanentInPlay, SeatId } from "../../src/engine/state.
 import { FEATURES, features, type Features } from "../../src/ai/features.ts";
 import { HeuristicAgent } from "../../src/ai/heuristic.ts";
 import { DEFAULT_SEARCH_WEIGHTS, SearchAgent, type SearchWeights } from "../../src/ai/search.ts";
+import fit from "../../config/search-weights.json" with { type: "json" };
 import { buildHandlerRegistry } from "../../src/cards/effects/cards.ts";
 import { preconDeck, supportedPrecons } from "../../src/ui/deckimport.ts";
 import { buildGame } from "../../src/ui/decks.ts";
@@ -178,6 +179,7 @@ describe("over a real game", () => {
     // But for `contestedTitle`, which came after the fit and is no feature.
     const weights: SearchWeights = {
       ...DEFAULT_SEARCH_WEIGHTS,
+      fitted: 0,
       contested: 7,
       inPlay: 1.7,
       contestedTitle: 0,
@@ -193,6 +195,31 @@ describe("over a real game", () => {
       expect(total).toBeCloseTo(agent.evaluate(state, seat), 6);
     }
     expect(cases.some((c) => features(c.state, c.seat).ousted === 1)).toBe(true);
+  });
+
+  it("is what `fitted` prices, but for a victory point and an oust, and 0 turns it off", () => {
+    const evaluate = (fitted: number, state: GameState, seat: SeatId): number =>
+      (new SearchAgent({ registry, weights: { fitted } }) as unknown as {
+        evaluate(state: GameState, me: SeatId): number;
+      }).evaluate(state, seat);
+    const { victoryPoints, ousted } = DEFAULT_SEARCH_WEIGHTS;
+    const byHand = handWeights();
+    let apart = 0;
+    for (const { state, seat } of [...sample, { state: table(), seat: "Alice" }]) {
+      const f = features(state, seat);
+      const { victoryPoints: _replaced, ...weights } = fit.weights;
+      const more = Object.entries(weights).reduce(
+        (n, [name, w]) => n + w * f[name as keyof typeof f],
+        fit.intercept,
+      );
+      const total =
+        f.victoryPoints * victoryPoints +
+        (f.ousted ? ousted : fit.policyUnitsPerVictoryPoint * more);
+      expect(evaluate(1, state, seat)).toBeCloseTo(total, 6);
+      const hand = FEATURES.reduce((n, name) => n + byHand[name] * f[name], 0);
+      if (Math.abs(evaluate(0, state, seat) - hand) < 1e-6 && Math.abs(total - hand) > 1) apart++;
+    }
+    expect(apart).toBeGreaterThan(sample.length / 2);
   });
 });
 

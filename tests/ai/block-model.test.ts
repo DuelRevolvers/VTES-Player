@@ -35,7 +35,7 @@ function bleedValue(
   const bleed = dp.options.find((o) => o.id === "bleed:V1")!;
   // Cards in hand are priced at nothing, so holding one is worth only what
   // playing it does.
-  const agent = new SearchAgent({ registry, seed: 3, weights: { hand: 0, ...weights } });
+  const agent = new SearchAgent({ registry, seed: 3, weights: { fitted: 0, hand: 0, ...weights } });
   const world = agent.determinize(redactFor(state, "Alice"), "Alice");
   const { simulate } = agent as unknown as {
     simulate(w: GameState, d: DecisionPoint, o: LegalOption): number | null;

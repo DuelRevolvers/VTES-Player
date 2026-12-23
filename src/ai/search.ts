@@ -121,7 +121,7 @@ export interface SearchWeights {
   /** 1 prices a position with the weights fitted from bot games
    *  (config/search-weights.json) in place of every weight above except
    *  `victoryPoints` and `ousted`: the fit prices an oust too low.
-   *  docs/ai-value-function-design.md §5.9 */
+   *  0 goes back to the weights above. docs/ai-value-function-design.md §9.4 */
   fitted: number;
 }
 
@@ -146,7 +146,9 @@ export const DEFAULT_SEARCH_WEIGHTS: SearchWeights = {
   searchInfluence: 1,
   finishActions: 1,
   modelBlocks: 0,
-  fitted: 0,
+  // THE OFF SWITCH for the fitted weights: set it to 0, and the Hard bot
+  // plays on the hand-set weights above, with its reasons for them.
+  fitted: 1,
 };
 
 /** The titles `seat` can go on contesting: see `contestedTitle`. Two of its

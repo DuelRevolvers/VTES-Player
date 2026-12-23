@@ -156,7 +156,7 @@ describe("the search agent", () => {
       contested: 4,
       modelBlocks: 0,
       inPlay: 0,
-      fitted: 0,
+      fitted: 1,
     });
   });
 
@@ -176,7 +176,7 @@ describe("the search agent", () => {
       const dp = engine.decision()!;
       expect(dp.seat).toBe("Bob");
       expect(dp.options.map((o) => o.kind)).toEqual(["pass", "declareBlock", "declareBlock"]);
-      const agent = new SearchAgent({ registry, seed: 2, weights: { blood: 50, finishActions } });
+      const agent = new SearchAgent({ registry, seed: 2, weights: { fitted: 0, blood: 50, finishActions } });
       const chosen = agent.decide(dp, dp.options, viewFor(state, "Bob"), redactFor(state, "Bob"));
       return { chosen, agent };
     };
@@ -376,7 +376,7 @@ describe("the search agent", () => {
   });
 
   it("pays to keep a contest only when a contested card is worth something", () => {
-    const contest = (contested: number): string => {
+    const contest = (contested?: number): string => {
       const state = threeSeatGame();
       state.seats[0]!.permanents.push(library("a1"));
       state.seats[1]!.permanents.push(library("b1"));
@@ -385,10 +385,12 @@ describe("the search agent", () => {
       tf.unlockDone = false;
       tf.edgeDone = false;
       tf.unlockAbilitiesDone = false;
-      return pick(state, { contested });
+      return pick(state, contested === undefined ? {} : { fitted: 0, contested });
     };
     expect(contest(0)).toMatch(/:yield$/);
     expect(contest(4)).toMatch(/:pay$/);
+    // The fitted weights price one too.
+    expect(contest()).toMatch(/:pay$/);
   });
 
   describe("a contested title, which costs the vampire blood", () => {
@@ -426,7 +428,8 @@ describe("the search agent", () => {
       for (let seed = 1; seed <= 8; seed++) {
         const view = viewFor(state, "Alice");
         coins.add(new HeuristicAgent({ seed }).decide(dp, dp.options, view));
-        const agent = new SearchAgent({ registry, seed, weights });
+        // The fitted weights have no price for a title.
+        const agent = new SearchAgent({ registry, seed, weights: { fitted: 0, ...weights } });
         picks.add(agent.decide(dp, dp.options, view, redactFor(state, "Alice")));
         // Its sentences are about a contested card, so there is none.
         expect(agent.explain()).toBeNull();
@@ -466,7 +469,7 @@ describe("the search agent", () => {
       tf.phase = "master";
       tf.masterActionsLeft = 1;
       // Cards in hand priced at nothing, so only the pool and the card count.
-      return pick(state, { inPlay, hand: 0 });
+      return pick(state, { fitted: 0, inPlay, hand: 0 });
     };
     expect(master(0)).toBe("pass");
     expect(master(4)).toMatch(/^play:Elder Library:/);

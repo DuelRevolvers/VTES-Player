@@ -37,7 +37,7 @@ Settled decisions and the reason for each. Don't reopen one unless the owner doe
 - **No table of card names anywhere in the AI** (`docs/ai-improvements-roadmap-2026-09-18.md`).
 - **Playstyles are for feel, not strength.** No style beat the default when benchmarked (`docs/ai-playstyles-design.md` §9.4). That section also contests the claim that bots never play defensive permanents.
 - **The search bot is the optional Hard bot** (approved 2026-12-22). `HeuristicAgent` stays the default. Difficulty is separate from playstyle, and saves remember both. Results are in `docs/ai-value-function-design.md` §9.
-- **The owner reviews fitted weights before they ship.** They're built and switched off (`fitted: 0`, §9.4).
+- **The Hard bot plays on the fitted weights** (approved 2026-12-23). `fitted: 0` in `src/ai/search.ts` turns them off. It's a code switch, not a player setting. The owner reviews any new fit before it ships (§9.4).
 - **Bots don't read ash heaps or guess hands,** and permanents keep their price in the policy (2026-12-22, §7).
 
 ## Licenses and permissions

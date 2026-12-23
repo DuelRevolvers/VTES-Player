@@ -7,7 +7,7 @@
  *   npm run bench -- --precon "Hecata" --seats 5
  *   npm run bench -- --precon "Hecata,Ministry"   -- each deck, then pooled
  *   npm run bench -- --precon "Hecata+Toreador+Brujah+Nosferatu"  -- one deck per seat
- *   npm run bench -- --search 1 --against-search preyPool=40 --workers 14
+ *   npm run bench -- --search 1 --against-search fitted=0,preyPool=40 --workers 14
  *   npm run bench -- --json result.json
  *
  * `--weights` builds the CHALLENGER by overriding those weights on the
@@ -101,7 +101,13 @@ function parseWeights(spec: string): Partial<Weights> {
   return out;
 }
 
-/** `--search lookahead=1,pool=4` → the search agent's value weights. A
+/** The hand-set prices that `fitted` replaces. */
+const REPLACED_BY_FIT: ReadonlyArray<keyof SearchWeights> = [
+  "pool", "preyPool", "predatorPool", "board", "uncontrolled",
+  "contested", "contestedTitle", "inPlay", "blood", "hand",
+];
+
+/** `--search fitted=0,pool=4` → the search agent's value weights. A
  *  bare `--search 1` means "defaults", which is the common case. */
 function parseSearchWeights(spec: string): Partial<SearchWeights> {
   const out: Partial<SearchWeights> = {};
@@ -116,6 +122,10 @@ function parseSearchWeights(spec: string): Partial<SearchWeights> {
     const n = Number(v);
     if (!Number.isFinite(n)) throw new Error(`search weight "${k}" is not a number: "${v}"`);
     (out as Record<string, number>)[k] = n;
+  }
+  const unused = REPLACED_BY_FIT.filter((k) => k in out);
+  if (unused.length > 0 && (out.fitted ?? DEFAULT_SEARCH_WEIGHTS.fitted) !== 0) {
+    throw new Error(`the fitted weights replace ${unused.join(", ")}; add fitted=0 to use them`);
   }
   return out;
 }
