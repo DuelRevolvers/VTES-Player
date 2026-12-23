@@ -281,6 +281,21 @@ describe("Nod (101295) — rearrange the equipment on your ready minions", () =>
       .filter((o) => o.startsWith(Q))
       .map((o) => o.slice(Q.length));
 
+  it("never gives equipment to a minion that can't have any (Bone Shambler)", () => {
+    const { engine } = game((s) => {
+      attach(s, "V1", "bat", "Baseball Bat");
+      seat(s, "Alice").minions.push(makeMinion("Z", "Alice"));
+      must(s, "Z").attached.push({
+        card: { id: "Z", name: "Bone Shambler" },
+        locked: false,
+        usedThisPhase: false,
+        statics: { cannotBeEquipped: { retainers: true } },
+        tags: [],
+      });
+    });
+    expect(answers(engine).sort()).toEqual(["bat:V1", "bat:V2", "done"]);
+  });
+
   it("asks for a destination for each equipment, then moves it all at once", () => {
     const { state, engine } = game((s) => {
       attach(s, "V1", "bat", "Baseball Bat");

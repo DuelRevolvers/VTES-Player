@@ -20,6 +20,8 @@ import {
   readAction,
   type ActionRead,
   mayTakeEquipment,
+  cannotBeEquipped,
+  locationBearers,
   damageAggravatedAgainst,
   immuneToDamage,
   disciplinesOf,
@@ -112,6 +114,7 @@ import type {
   DelayedDrawCondition,
   HeldReplacement,
   ReplaceBy,
+  ReplaceExtraOwed,
   CardInstanceId,
   CardPlayFrame,
   AfterCombatRider,
@@ -157,6 +160,9 @@ import {
   TIME_UP,
   TITLE_VOTES,
   gameWinner,
+  burnedAtCombatEnd,
+  dodgesOnly,
+  isHandStrike,
   isTableCommand,
   resolvePerSeat,
   secretSeat,
@@ -177,6 +183,7 @@ import {
   nextStriker,
   pressBarred,
   rangeAlreadySet,
+  strikeForced,
   mustHunt,
   newCycle,
   standingSeats,
@@ -191,6 +198,10 @@ import {
  * docs/temporary-hand-size-design.md §4
  */
 const HAND_SIZE_DOWN = "handSizeDown";
+/** "…draw an additional card and discard down to your hand size" (Infernal
+ *  Pursuit): one discard for each additional card that arrived, answered by
+ *  the engine for the same reason. docs/brujah-camarilla-design.md §14.4 */
+const REPLACE_EXTRA_DISCARD = "replaceExtraDiscard";
 /**
  * Every event that adds a card to play, takes one out, or moves one to
  * another seat — the ways a hand size read off cards in play can change.
@@ -726,6 +737,34 @@ export class VtesEngine implements EngineOps {
     // of the card text runs now.
     const entry = this.findEntry(cardId);
     if (entry) this.registry[entry.card.name]?.onControlChanged?.(entry, to, this, from);
+    if (entry) this.rehomeLocation(entry, to);
+  }
+
+  /**
+   * A location ON A MINION (Palatial Estate, Pier 13) "may be put on any
+   * minion if the controller changes. If the new controller has no
+   * minions, it is burned" [RTR 19960112]. The location's own handler asks
+   * (`rehomeChoice`, compile.ts), as soon as control changes.
+   * docs/brujah-antitribu-design.md §10.6
+   */
+  private rehomeLocation(entry: PermanentInPlay, to: SeatId): void {
+    // The printed "represents a location and does not count as equipment".
+    // Any other location on a minion would be a master, which stays put.
+    if (!entry.tags.includes("location") || !entry.tags.includes("notEquipment")) return;
+    const bearer = this.state.seats
+      .flatMap((s) => s.minions)
+      .find((m) => m.attached.some((p) => p.card.id === entry.card.id));
+    if (!bearer || bearer.controller === to) return;
+    if (locationBearers(this.state, this.registry, entry, to).length === 0) {
+      this.burnPermanent(entry.card.id);
+      return;
+    }
+    this.raiseChoice({
+      seat: to,
+      cardName: entry.card.name,
+      cardId: entry.card.id,
+      key: "rehome",
+    });
   }
 
   /** Hand size = 7 + statics (p. 7): draw up when it grows. */
@@ -1130,6 +1169,9 @@ export class VtesEngine implements EngineOps {
         break;
       case "TorporPrevented":
         delete getMinion(this.state, ev.minion).torporPending;
+        // The trip is off, so the Stake that caused it stays where it is
+        // (owner, 2026-12-22). `deferTorpor` puts it back: that trip is late.
+        delete getMinion(this.state, ev.minion).stakedBy;
         break;
       case "DisciplineGained": {
         // "Gain ONE LEVEL": absent → basic, basic → superior, and superior is
@@ -1277,6 +1319,8 @@ export class VtesEngine implements EngineOps {
       }
       case "LeftTorpor":
         getMinion(this.state, ev.minion).inTorpor = false;
+        // "…as long as he or she remains in torpor" (Wooden Stake).
+        delete getMinion(this.state, ev.minion).noUnlockWhileInTorpor;
         break;
       case "PermanentEnteredPlay": {
         // A card cannot be in play AND in a pile. `resolveCardPlay` files a
@@ -1764,7 +1808,12 @@ export class VtesEngine implements EngineOps {
         const i = from.attached.findIndex((p) => p.card.id === ev.cardId);
         if (i < 0) break;
         const [entry] = from.attached.splice(i, 1);
-        if (entry) to.attached.push(entry);
+        if (!entry) break;
+        // "A minion card in play is controlled by the controller of the
+        // minion it is on" (p. 10), so a controller written down by an
+        // earlier change of control follows the new bearer.
+        if (entry.controller !== undefined) entry.controller = to.controller;
+        to.attached.push(entry);
         break;
       }
       case "AllyEnteredPlay": {
@@ -1982,6 +2031,14 @@ export class VtesEngine implements EngineOps {
             if (a.card.id === m!.id || a.controller !== undefined) continue;
             if (this.registry[a.card.name]?.isMasterCard === true) a.controller = ev.from;
           }
+          // And a location on it (Pier 13) whose controller IS written down,
+          // because it was stolen earlier: it follows its bearer (p. 10).
+          // Only a location: "you still control this card" (Heroic Might)
+          // writes its player down too, and must not follow.
+          for (const a of m!.attached) {
+            if (!a.tags.includes("location") || a.controller !== ev.from) continue;
+            if (this.registry[a.card.name]?.isMasterCard !== true) a.controller = ev.to;
+          }
           m!.controller = ev.to;
           getSeat(this.state, ev.to).minions.push(m!);
         } else {
@@ -2146,6 +2203,12 @@ export class VtesEngine implements EngineOps {
         this.pop();
         continue;
       }
+
+      // A replacement that brings additional cards (Infernal Pursuit) is
+      // finished before anything else goes on, but after every question
+      // already open: a store's draw, or Learjet's.
+      // docs/brujah-camarilla-design.md §14.4
+      if (top.kind !== "choice" && top.kind !== "secret" && this.settleReplaceExtra()) continue;
 
       if (top.kind === "cardPlay" && cycleQuiescent(top.cycle)) {
         this.resolveCardPlay(top);
@@ -3587,6 +3650,12 @@ export class VtesEngine implements EngineOps {
     // all the damage is handled" (p. 32), so in damage resolution the step
     // waits for the queue to empty — and so comes before a first strike's
     // second half and before the press step. docs/commons-design.md §4.1
+    //
+    // A Wooden Stake's victim is sent at that same moment, first, so the
+    // step can be played into for them too.
+    if (cf.stakeVictims?.length && cf.pendingDamage.length === 0 && this.sendStakedToTorpor(cf)) {
+      return true;
+    }
     if (
       cf.step !== "goingToTorpor" &&
       cf.step !== "endOfRound" &&
@@ -3645,6 +3714,21 @@ export class VtesEngine implements EngineOps {
           if (sb && sb.round === cf.round) {
             const side = cf.acting === sb.minion ? "acting" : cf.opposing === sb.minion ? "opposing" : null;
             if (side) cf.strikes[side] = { ...HAND_STRIKE, damage: 0 };
+          }
+          // "If a minion is committed to a strike other than a hand strike
+          // (e.g. used a maneuver from a gun), then he gets no strike"
+          // [TOM 19951217], under Immortal Grapple: the same no-op. The
+          // commitment is for this strike only (p. 30), so it's spent here
+          // and an additional strike is chosen freely. A forced hand strike
+          // (Haymaker) is one the minion can make.
+          // docs/brujah-camarilla-design.md §13.8
+          for (const side of ["acting", "opposing"] as const) {
+            const weapon = cf.committedStrike[side];
+            if (!cf.handStrikesOnly || weapon === null || strikeForced(cf, side)) continue;
+            const entry = this.findEntry(weapon);
+            if (!entry || this.registry[entry.card.name]?.weaponStrike?.handStrike) continue;
+            cf.strikes[side] = { ...HAND_STRIKE, damage: 0 };
+            cf.committedStrike[side] = null;
           }
           cf.step = "chooseStrike";
           return true;
@@ -3890,6 +3974,20 @@ export class VtesEngine implements EngineOps {
               }
             }
           } else {
+            // The combat is complete, and nothing has followed it yet. A
+            // card in play may ask its question here (Akram: "after
+            // completing combat … begin another combat"), before every
+            // after-combat effect, because a new combat makes some of them
+            // lost [LSJ 19980109]. Asked once, with the frame still on the
+            // stack; `settle` comes back here when it's answered.
+            // docs/brujah-camarilla-design.md §14.2
+            if (!cf.endingAsked) {
+              cf.endingAsked = true;
+              for (const { entry, owner } of this.allEntries()) {
+                this.registry[entry.card.name]?.onCombatEnding?.(entry, owner, cf, this);
+              }
+              if (this.top() !== cf) return true;
+            }
             // "Burn this card at the END OF COMBAT" (Blood Brother
             // Ambush) — an ally that exists only for one fight. Before
             // the event, so the combatant list is still intact.
@@ -4548,6 +4646,12 @@ export class VtesEngine implements EngineOps {
         // A draw-up, so Learjet is asked once it is done (§7.2).
         const by = cp.heldReplacement?.by;
         if (by !== undefined) this.offerReplaceBonus(cp.seat, by);
+      }
+      // "…(including when you draw to replace THIS card)" (Infernal
+      // Pursuit): the effect is in force by now, so this draw brings its
+      // additional card. docs/brujah-camarilla-design.md §14.4
+      if (cp.heldReplacement?.kind === "resolve") {
+        this.drawToReplace(cp.seat, "replace", cp.heldReplacement.by);
       }
       // An action card's "do not replace until after this action": its
       // action exists now, so the draw waits on it. A card that announced
@@ -6638,25 +6742,25 @@ export class VtesEngine implements EngineOps {
       amount = this.combatStrength(cf, from) + strike.handBonus;
       // "…will be strike: HAND STRIKE AT +N DAMAGE" (Haymaker) — the
       // bonus rides the round, not the Strike, because the card forces
-      // the strike rather than declaring one.
-      if (strike.source === "hand") amount += cf.forcedHandStrike?.[from] ?? 0;
-      // "This vampire's HAND damage is aggravated" — the round-scoped flag
-      // (Claws of the Dead) or the combat-long one (Bone Spur superior).
-      // `!strike.ranged` because a RANGED strength strike (Earthshock) is
-      // not a hand strike, and this branch is now reached by both. Every
-      // card that existed before wave 76 is close-range here, so the
-      // narrowing changes nothing for them.
-      // docs/aggravated-damage-design.md §2, undodgeable-strikes §2
-      if (!strike.ranged) {
-        if (cf.handStrikesAggravated[from]) aggravated = true;
-        if (cf.handStrikesAggravatedCombat?.[from]) aggravated = true;
-        // "Damage from Succubus's HAND strikes is aggravated" — standing,
-        // on the minion. A melee weapon's strength strike is a WEAPON
-        // strike, so `source` decides, not the branch.
-        if (strike.source === "hand") {
-          const striker = findMinion(this.state, from === "acting" ? cf.acting : cf.opposing);
-          if (striker?.attached.some((p) => p.statics.aggravatedHandStrikes)) aggravated = true;
-        }
+      // the strike rather than declaring one. The INITIAL strike only: an
+      // additional hand strike this round is an ordinary one.
+      if (strike.source === "hand" && cf.strikeRound === "normal") {
+        amount += cf.forcedHandStrike?.[from] ?? 0;
+      }
+    }
+    // "This vampire's HAND damage is aggravated" — the round-scoped flag
+    // (Claws of the Dead), the combat-long one (Bone Spur superior), or the
+    // standing one on the minion (Succubus, Hektor). A melee weapon's or
+    // Earthshock's strength strike is not a hand strike; Bundi's is.
+    // docs/aggravated-damage-design.md §2, brujah-camarilla-design.md §13.3
+    if (isHandStrike(strike)) {
+      const striker = findMinion(this.state, from === "acting" ? cf.acting : cf.opposing);
+      if (
+        cf.handStrikesAggravated[from] ||
+        cf.handStrikesAggravatedCombat?.[from] ||
+        striker?.attached.some((p) => p.statics.aggravatedHandStrikes)
+      ) {
+        aggravated = true;
       }
     }
     // "For the remainder of combat, all damaging strikes that require
@@ -6721,7 +6825,7 @@ export class VtesEngine implements EngineOps {
    */
   aggravatedStrikeDamage(cf: CombatFrame, from: "acting" | "opposing"): number {
     const strike = cf.strikes[from];
-    if (!strike || strike.dodge || strike.combatEnds || strike.stealBlood > 0) return 0;
+    if (!strike || dodgesOnly(strike) || strike.combatEnds || strike.stealBlood > 0) return 0;
     if (strike.incapacitate) return 0;
     const source = findMinion(this.state, from === "acting" ? cf.acting : cf.opposing);
     const victim = findMinion(this.state, from === "acting" ? cf.opposing : cf.acting);
@@ -6771,6 +6875,13 @@ export class VtesEngine implements EngineOps {
       (findMinion(this.state, minion)?.attached.some((p) => p.card.id === strike.weaponCard) ??
         false);
     const armedAtStart = { acting: armed(sa, cf.acting), opposing: armed(so, cf.opposing) };
+    // What each weapon IS, read at the same moment and for the same reason:
+    // the blows below land one after the other, and a weapon the first one
+    // destroys must not lose its marks on the second.
+    const marksAtStart = {
+      acting: sa ? this.weaponMarksOf(sa) : {},
+      opposing: so ? this.weaponMarksOf(so) : {},
+    };
     const resolves = (side: "acting" | "opposing"): boolean =>
       armedAtStart[side] &&
       (phase === "both" ||
@@ -6816,8 +6927,9 @@ export class VtesEngine implements EngineOps {
     const inflict = (from: "acting" | "opposing", strike: Strike | null): void => {
       if (!strike) return;
       // A dodge deals no damage; a minion whose own strike is a dodge is
-      // protected from the opposing strike's effects (p. 33).
-      if (strike.dodge) return;
+      // protected from the opposing strike's effects (p. 33). One that is a
+      // hand strike too (Stutter-Step) goes on to inflict its damage.
+      if (dodgesOnly(strike)) return;
       const victimStrike = from === "acting" ? cf.strikes.opposing : cf.strikes.acting;
       const victim = from === "acting" ? cf.opposing : cf.acting;
       const source = from === "acting" ? cf.acting : cf.opposing;
@@ -6975,7 +7087,7 @@ export class VtesEngine implements EngineOps {
       let landed = true;
       // "Immune to damage from weapons" (Mictlantecuhtli): every packet a
       // weapon's strike makes, its ammo's included (§14.17.16).
-      const fromWeapon = this.isWeaponStrike(strike) ? { fromWeapon: true } : {};
+      const { fromWeapon, fromGun, fromMeleeWeapon, torporOver } = marksAtStart[from];
       if (amount > 0) {
         landed = this.pushPendingDamage(cf, {
           minion: victim,
@@ -6983,10 +7095,11 @@ export class VtesEngine implements EngineOps {
           source,
           aggravated,
           ...(strike.noPreventBy?.length ? { noPreventBy: strike.noPreventBy } : {}),
-          ...fromWeapon,
-          ...(this.isGunStrike(strike) ? { fromGun: true } : {}),
-          ...(strike.source === "hand" ? { fromHandStrike: true } : {}),
-          ...(this.meleeWeaponOf(strike) ? { fromMeleeWeapon: this.meleeWeaponOf(strike)! } : {}),
+          ...(fromWeapon ? { fromWeapon } : {}),
+          ...(fromGun ? { fromGun } : {}),
+          ...(isHandStrike(strike) ? { fromHandStrike: true } : {}),
+          ...(fromMeleeWeapon ? { fromMeleeWeapon } : {}),
+          ...(torporOver ? { torporOver } : {}),
           ...(cf.strikeRound === "normal" ? { fromInitialStrike: true } : {}),
           ...(preventAuto > 0 ? { preventAuto } : {}),
           ...escape,
@@ -7005,8 +7118,8 @@ export class VtesEngine implements EngineOps {
           source,
           aggravated: true,
           ...(strike.noPreventBy?.length ? { noPreventBy: strike.noPreventBy } : {}),
-          ...fromWeapon,
-          ...(this.isGunStrike(strike) ? { fromGun: true } : {}),
+          ...(fromWeapon ? { fromWeapon } : {}),
+          ...(fromGun ? { fromGun } : {}),
           ...(cf.strikeRound === "normal" ? { fromInitialStrike: true } : {}),
           ...(preventAuto > 0 ? { preventAuto } : {}),
           ...escape,
@@ -7290,7 +7403,12 @@ export class VtesEngine implements EngineOps {
         const fixed = ws?.damage ?? null;
         cf.strikes[side] = {
           source: "weapon",
+          // By CARD, as the weapon's own strike names it: Armor of
+          // Vitality, the Wooden Stake and Hexaped all ask which weapon.
+          weaponCard: strike.useWeapon,
           name: entry.card.name,
+          // Bundi's is still a hand strike here [LSJ 20090114].
+          ...(ws?.handStrike ? { handStrike: true } : {}),
           handBonus: fixed === null ? (ws?.handBonus ?? 0) + cardBonus : 0,
           ...disciplines,
           damage: fixed === null ? null : fixed + cardBonus,
@@ -7317,6 +7435,7 @@ export class VtesEngine implements EngineOps {
       source: strike.weaponCard ? "weapon" : "card",
       ...(strike.weaponCard ? { weaponCard: strike.weaponCard } : {}),
       name: play.card.name,
+      ...(strike.handStrike ? { handStrike: true } : {}),
       handBonus: strike.handBonus ?? 0,
       ...disciplines,
       damage: strike.damage ?? null,
@@ -7477,11 +7596,34 @@ export class VtesEngine implements EngineOps {
     return true;
   }
 
+  /** What the weapon behind this strike marks its damage with. Read before
+   *  any blow lands (`marksAtStart`), never as the damage is made. */
+  private weaponMarksOf(
+    strike: Strike,
+  ): Pick<PendingDamage, "fromWeapon" | "fromGun" | "fromMeleeWeapon" | "torporOver"> {
+    const melee = this.meleeWeaponOf(strike);
+    return {
+      ...(this.isWeaponStrike(strike) ? { fromWeapon: true } : {}),
+      ...(this.isGunStrike(strike) ? { fromGun: true } : {}),
+      ...(melee ? { fromMeleeWeapon: melee } : {}),
+      ...this.torporOverOf(strike),
+    };
+  }
+
   /** The melee weapon this strike was made with, if it was one — by CARD,
    *  never by name, for the reason `isGunStrike` gives. */
   private meleeWeaponOf(strike: Strike): CardInstanceId | null {
     if (strike.source !== "weapon" || !strike.weaponCard) return null;
     return this.findEntry(strike.weaponCard)?.tags.includes("melee") ? strike.weaponCard : null;
+  }
+
+  /** The Wooden Stake's clause on this strike's damage, whether the bearer
+   *  strikes with it or a card says "use a melee weapon strike". */
+  private torporOverOf(strike: Strike): Pick<PendingDamage, "torporOver"> {
+    if (strike.source !== "weapon" || !strike.weaponCard) return {};
+    const entry = this.findEntry(strike.weaponCard);
+    const over = entry ? this.registry[entry.card.name]?.weaponStrike?.torporOverDamage : undefined;
+    return over === undefined ? {} : { torporOver: { card: strike.weaponCard, damage: over } };
   }
 
   /**
@@ -7600,6 +7742,22 @@ export class VtesEngine implements EngineOps {
     if (limited) cf.usedLimitedAddl[side] = true;
   }
 
+  /** "This vampire cannot use any additional strikes this round"
+   *  (Stutter-Step superior). */
+  barOwnAdditionalStrikes(play: CardPlayFrame): void {
+    const cf = this.requireCombat();
+    this.barAdditionalStrikes(cf, this.sideOf(cf, play.minion));
+  }
+
+  /** "…cannot USE any additional strikes this round" (Target Head,
+   *  Stutter-Step superior). Not only no new ones: a strike already granted
+   *  this round is taken away too. */
+  private barAdditionalStrikes(cf: CombatFrame, side: "acting" | "opposing"): void {
+    cf.noAdditionalStrikes ??= { acting: false, opposing: false };
+    cf.noAdditionalStrikes[side] = true;
+    cf.additionalStrikes[side] = 0;
+  }
+
   /**
    * Load an ammo card into a gun for the rest of this combat
    * (docs/ammo-design.md §4).
@@ -7705,14 +7863,7 @@ export class VtesEngine implements EngineOps {
     cf.aimRiders![side] = [];
     for (const r of riders) {
       if (r.barPress) cf.restrict[victim].press = true;
-      if (r.barAdditionalStrikes) {
-        cf.noAdditionalStrikes ??= { acting: false, opposing: false };
-        cf.noAdditionalStrikes[victim] = true;
-        // A strike already granted this round is taken away too — the card
-        // says they cannot USE any additional strikes, not that they
-        // cannot be granted one.
-        cf.additionalStrikes[victim] = 0;
-      }
+      if (r.barAdditionalStrikes) this.barAdditionalStrikes(cf, victim);
       if (r.strengthPenalty) {
         cf.strengthBonus[victim] -= r.strengthPenalty;
       }
@@ -8162,7 +8313,7 @@ export class VtesEngine implements EngineOps {
     minionId: MinionId,
     cardId: string,
     amount: number,
-    scope: "round" | "combat" = "round",
+    scope: "round" | "combat" | "strike" = "round",
   ): void {
     const cf = this.requireCombat();
     const pd = cf.pendingDamage[0];
@@ -8170,7 +8321,8 @@ export class VtesEngine implements EngineOps {
     if (pd.minion !== minionId) {
       throw new Error("only the minion taking damage may prevent it");
     }
-    if (scope === "combat") cf.usedThisCombat.push(cardId);
+    if (scope === "strike") pd.preventedBy = [...(pd.preventedBy ?? []), cardId];
+    else if (scope === "combat") cf.usedThisCombat.push(cardId);
     else cf.usedThisRound.push(cardId);
     this.emit({ type: "DamagePrevented", minion: pd.minion, amount });
     pd.amount -= amount;
@@ -8379,6 +8531,8 @@ export class VtesEngine implements EngineOps {
     surcharge?: number;
     /** "…reduced by 1 pool or by up to 2 blood" (Jack of Both Sides). */
     cut?: { pool: number; blood: number };
+    /** Ravnos Cache's counters, as an action card pays with them. */
+    payFrom?: string;
     counters?: number;
     statics?: PermanentStatics;
   }): void {
@@ -8426,13 +8580,19 @@ export class VtesEngine implements EngineOps {
         : priced;
     const halved = args.halfCost ? { ...full, ...halvedCost(full) } : full;
     // A cost cut chosen with the card (Jack of Both Sides), never below 0.
-    const price = args.cut
+    const trimmed = args.cut
       ? {
           ...halved,
           pool: Math.max(0, halved.pool - args.cut.pool),
           blood: Math.max(0, halved.blood - args.cut.blood),
         }
       : halved;
+    const covered = this.spendCostSources(parsePayFrom(args.payFrom));
+    const price = {
+      ...trimmed,
+      pool: Math.max(0, trimmed.pool - covered.pool),
+      blood: Math.max(0, trimmed.blood - covered.blood),
+    };
     this.consumeOncePlayCostMods(handler, args.mode, undefined);
     // "…can pay up to half the cost rounded down with their blood"
     // (Contraband superior): blood substitutes for pool, one for one.
@@ -8933,6 +9093,8 @@ export class VtesEngine implements EngineOps {
       pressOnCloseStrike?: boolean;
       /** A hand strike printed on an ally (Escaped Mental Patient). */
       hand?: boolean;
+      /** A weapon strike that is a hand strike too (Bundi). */
+      handStrike?: boolean;
       /** "…burn him at the end of combat if this strike has resolved". */
       burnSelfIfResolved?: boolean;
       /** The Disciplines the strike requires (Heroic Might's 2R). */
@@ -8950,6 +9112,7 @@ export class VtesEngine implements EngineOps {
       cf.strikes[side] = {
         source: "hand",
         name: strike.name,
+        handStrike: true,
         handBonus: strike.handBonus ?? 0,
         damage: strike.damage,
         ranged: false,
@@ -8966,6 +9129,7 @@ export class VtesEngine implements EngineOps {
     cf.strikes[side] = {
       source: "weapon",
       name: strike.name,
+      ...(strike.handStrike ? { handStrike: true } : {}),
       handBonus: strike.handBonus ?? 0,
       damage: strike.damage,
       ranged: strike.ranged,
@@ -9288,6 +9452,7 @@ export class VtesEngine implements EngineOps {
     };
     switch (held.kind) {
       case "afterResolve":
+      case "resolve":
         // Drawn by `resolveCardPlay` on the resolved path only — a cancelled
         // card never reaches that line, so nothing is held anywhere.
         return true;
@@ -10370,7 +10535,51 @@ export class VtesEngine implements EngineOps {
     }
     this.notifyLeaveReady(id, "torpor");
     this.emit({ type: "WentToTorpor", minion: id });
+    this.stakeArrives(id);
     this.notifyCombatLeave(id, by);
+  }
+
+  /**
+   * "If more than 1 damage is inflicted on an opposing vampire by this
+   * weapon in a given combat, that vampire is sent to torpor" (Wooden
+   * Stake) — once all the damage of the strike resolution is handled
+   * (p. 31). A vampire the damage itself wounded is on the way already;
+   * the Stake still follows. docs/brujah-antitribu-design.md §10.4
+   */
+  private sendStakedToTorpor(cf: CombatFrame): boolean {
+    const victims = cf.stakeVictims ?? [];
+    if (victims.length === 0) return false;
+    cf.stakeVictims = [];
+    for (const v of victims) {
+      const m = findMinion(this.state, v.minion);
+      if (!m) continue; // burned by the rest of the damage
+      m.stakedBy = v.card;
+      this.vampireToTorpor(m.id, v.by);
+      // Wounded by the same damage, and in torpor before this ran.
+      this.stakeArrives(m.id);
+    }
+    return true;
+  }
+
+  /**
+   * "In that case, this card is transferred to that vampire, and he or she
+   * doesn't unlock as normal … as long as he or she remains in torpor" —
+   * when the vampire ARRIVES (owner, 2026-12-22). The unlock clause holds
+   * even if the Stake is gone, and a vampire that can't have equipment
+   * burns it [LSJ 19980831].
+   */
+  private stakeArrives(id: MinionId): void {
+    const m = findMinion(this.state, id);
+    if (!m?.inTorpor || m.stakedBy === undefined) return;
+    const card = m.stakedBy;
+    delete m.stakedBy;
+    m.noUnlockWhileInTorpor = true;
+    const holder = this.state.seats
+      .flatMap((s) => s.minions)
+      .find((x) => x.attached.some((p) => p.card.id === card));
+    if (!holder || holder.id === m.id) return;
+    if (cannotBeEquipped(m, "equipment")) this.burnPermanent(card);
+    else this.emit({ type: "EquipmentMoved", cardId: card, from: holder.id, to: m.id });
   }
 
   /**
@@ -10444,8 +10653,11 @@ export class VtesEngine implements EngineOps {
     const m = findMinion(this.state, minionId);
     if (!cf || !m?.torporPending) return;
     if (cf.acting !== m.id && cf.opposing !== m.id) return;
+    const stake = m.stakedBy;
     this.emit({ type: "TorporPrevented", minion: m.id });
     m.torporDeferred = true;
+    // The trip is late, not off: the Stake moves when combat ends.
+    if (stake !== undefined) m.stakedBy = stake;
     (cf.persisting ??= []).push(m.id);
     cf.presses[this.sideOf(cf, m.id)] += 1;
     this.emit({ type: "PressGranted", minion: m.id });
@@ -10515,6 +10727,7 @@ export class VtesEngine implements EngineOps {
       // A hook can have burned it in between.
       if (!findMinion(this.state, m.id)) continue;
       this.emit({ type: "WentToTorpor", minion: m.id });
+      this.stakeArrives(m.id);
       if (pending.other !== null) this.fireCombatLeave(m.id, pending.other, pending.by ?? null);
     }
   }
@@ -11110,15 +11323,9 @@ export class VtesEngine implements EngineOps {
   /** "…or if the combat is CANCELED" — the other half of Blood Brother
    *  Ambush's last sentence. docs/no-combat-design.md §3 */
   private burnOneFightAllies(cf: CombatFrame): void {
-    for (const id of [cf.acting, cf.opposing]) {
-      const m = findMinion(this.state, id);
-      if (!m) continue;
-      if (m.attached.some((p) => p.statics.burnAtCombatEnd)) this.burnMinion(m.id);
-    }
-    // A strike that burns its striker once resolved (Escaped Mental
-    // Patient): nothing saves him [LSJ 20001127-2]. Read total — he may
-    // already be gone.
-    for (const id of cf.burnAtCombatEnd ?? []) {
+    // Nothing saves a striker whose strike burns him [LSJ 20001127-2]. Read
+    // total: one burn can take the other minion with it.
+    for (const id of burnedAtCombatEnd(this.state, cf)) {
       if (findMinion(this.state, id)) this.burnMinion(id);
     }
   }
@@ -11837,8 +12044,16 @@ export class VtesEngine implements EngineOps {
    *  counters in between just pays less, and the rest comes out of blood
    *  and pool as normal. */
   private spendCostCounters(af: ActionFrame): { blood: number; pool: number } {
+    return this.spendCostSources(af.costFromCards ?? []);
+  }
+
+  /** The same spend for a card played outside an action (Pier 13,
+   *  Concealed Weapon), which has no action frame to carry the split. */
+  private spendCostSources(
+    wants: ReturnType<typeof parsePayFrom>,
+  ): { blood: number; pool: number } {
     const paid = { blood: 0, pool: 0 };
-    for (const want of af.costFromCards ?? []) {
+    for (const want of wants) {
       const entry = this.findEntry(want.cardId);
       if (!entry?.costSource) continue;
       // A LOCKING source that is already locked has nothing to give: it was
@@ -15539,6 +15754,20 @@ export class VtesEngine implements EngineOps {
     // a fully prevented item never reaches here.
     if (side && pd.amount > 0) cf.damageTakenThisRound[side] += pd.amount;
     const before = findMinion(this.state, pd.minion);
+    // The Wooden Stake's own damage, over the whole combat, after
+    // prevention (owner, 2026-12-18). Only a vampire is sent to torpor.
+    if (pd.torporOver && pd.amount > 0 && before?.kind === "vampire") {
+      const key = `${pd.torporOver.card}:${pd.minion}`;
+      const total = (cf.stakeDamage?.[key] ?? 0) + pd.amount;
+      (cf.stakeDamage ??= {})[key] = total;
+      if (total > pd.torporOver.damage) {
+        (cf.stakeVictims ??= []).push({
+          card: pd.torporOver.card,
+          minion: pd.minion,
+          by: pd.source,
+        });
+      }
+    }
     const wasInPlay = !!before;
     // "Blood LOST to damage" is not "damage taken": a vampire who cannot
     // mend everything burns only what they had, and an ally burns life,
@@ -16123,6 +16352,10 @@ export class VtesEngine implements EngineOps {
     /** The card ANNOUNCES an action once it resolves (an action card), so
      *  "after this action" means an action that does not exist yet. */
     ownAction?: boolean;
+    /** The mode played replaces its card once it has resolved, because its
+     *  own effect reaches that draw (Infernal Pursuit superior).
+     *  docs/brujah-camarilla-design.md §14.4 */
+    onResolve?: boolean;
     /** The minion that played the card AS AN ACTING MINION, if one did:
      *  carried with the hold to the moment the replacement is drawn, where
      *  Learjet is asked [PIB 20110718]. docs/malkavian-design.md §7.2 */
@@ -16204,6 +16437,8 @@ export class VtesEngine implements EngineOps {
       afForDraw.drawAfter.push(seat.id);
       (afForDraw.drawAfterBy ??= []).push(...record);
       return { kind: "afterAction", actionId: afForDraw.actionId, ...tag };
+    } else if (args.onResolve) {
+      return { kind: "resolve", ...tag };
     } else {
       this.drawToReplace(seat.id, "replace", by);
     }
@@ -16227,13 +16462,114 @@ export class VtesEngine implements EngineOps {
     kind: "replace" | "extra" = "replace",
     by?: MinionId,
   ): boolean {
-    const seat = getSeat(this.state, seatId);
     // "Each time you would replace a card, instead burn 1 counter from
     // this card" (Visit from the Capuchin). This goes FIRST and keeps
     // precedence over the redirect below: a draw that does not happen
     // cannot be redirected (docs/library-search-design.md §6). Nor is it
     // a draw to replace, so Learjet is not asked.
+    //
+    // "Each time you replace a card … draw an additional card and discard"
+    // (Infernal Pursuit): the replacement joins a queue that `settle`
+    // works through, and one that arrives while another is unfinished
+    // waits its turn [ANK 20180925-1].
+    // docs/brujah-camarilla-design.md §14.4
+    const cf = kind === "replace" ? this.combatFrame() : null;
+    if (cf && (cf.replaceExtra ?? []).some((g) => g.seat === seatId)) {
+      const owed = (cf.replaceExtraOwed ??= []);
+      const busy = owed.some((r) => r.seat === seatId);
+      const mine: ReplaceExtraOwed = {
+        seat: seatId,
+        waiting: true,
+        left: 0,
+        drawn: 0,
+        ...(by !== undefined ? { by } : {}),
+      };
+      owed.push(mine);
+      return busy ? false : this.startReplaceExtra(cf, mine);
+    }
     if (kind === "replace" && this.spendCounterSink(seatId)) return false;
+    return this.drawOne(seatId, kind, by);
+  }
+
+  /** Make the replacement a queued record waits for, and count the
+   *  additional cards it brings: one for each copy in effect. A counter
+   *  sink that takes the replacement takes those with it, because no card
+   *  was replaced. docs/brujah-camarilla-design.md §14.4 */
+  private startReplaceExtra(cf: CombatFrame, r: ReplaceExtraOwed): boolean {
+    if (this.spendCounterSink(r.seat)) {
+      cf.replaceExtraOwed = (cf.replaceExtraOwed ?? []).filter((x) => x !== r);
+      return false;
+    }
+    r.waiting = false;
+    r.left = (cf.replaceExtra ?? []).filter((g) => g.seat === r.seat).length;
+    return this.drawOne(r.seat, "replace", r.by);
+  }
+
+  /**
+   * One step of the oldest replacement that Infernal Pursuit adds to: the
+   * replacement itself if it waited, then each additional card, then "X
+   * cards (where X is the number of extra cards you drew)" discarded
+   * [ANK 20180925-1]. All the additional cards come before the first
+   * discard [TOM 19950921-2]. Counting the cards that arrived, rather than
+   * comparing with the hand size, keeps a hand that is short a held
+   * replacement short. True when it did something.
+   * docs/brujah-camarilla-design.md §14.4
+   */
+  private settleReplaceExtra(): boolean {
+    const cf = this.combatFrame();
+    const r = cf?.replaceExtraOwed?.[0];
+    if (!cf || !r) return false;
+    const seat = getSeat(this.state, r.seat);
+    if (seat.ousted) {
+      cf.replaceExtraOwed!.shift();
+      return true;
+    }
+    if (r.waiting) {
+      this.startReplaceExtra(cf, r);
+      return true;
+    }
+    // The last additional card may have come from a store, through a
+    // question: whether it arrived is known only now.
+    if (r.handWas !== undefined) {
+      if (seat.hand.length > r.handWas) r.drawn += 1;
+      delete r.handWas;
+    }
+    if (r.left > 0) {
+      r.left -= 1;
+      r.handWas = seat.hand.length;
+      this.drawOne(r.seat, "extra");
+      return true;
+    }
+    const source = (cf.replaceExtra ?? []).find((g) => g.seat === r.seat);
+    if (r.drawn > 0 && source && seat.hand.length > 0) {
+      r.drawn -= 1;
+      this.raiseChoice({
+        seat: r.seat,
+        cardName: source.cardName,
+        cardId: source.cardId,
+        key: REPLACE_EXTRA_DISCARD,
+      });
+      return true;
+    }
+    cf.replaceExtraOwed!.shift();
+    return true;
+  }
+
+  /** "For the remainder of the combat, each time you replace a card, draw
+   *  an additional card and discard" (Infernal Pursuit): one more copy in
+   *  effect for the card's player. docs/brujah-camarilla-design.md §14.4 */
+  grantReplaceExtra(play: CardPlayFrame): void {
+    const cf = this.combatFrame();
+    if (!cf) return;
+    (cf.replaceExtra ??= []).push({
+      seat: play.seat,
+      cardName: play.card.name,
+      cardId: play.card.id,
+    });
+  }
+
+  /** The draw itself, once nothing has replaced or queued it. */
+  private drawOne(seatId: SeatId, kind: "replace" | "extra", by?: MinionId): boolean {
     // "If you would draw a card from your library, you can draw one of
     // those cards instead" (Black Market Cache, Shilmulo Tarot). Only
     // asked when a live store can actually supply the draw, so an empty
@@ -16359,10 +16695,13 @@ export class VtesEngine implements EngineOps {
    * docs/bearer-rush-grants-design.md §5
    */
   private raisePrePlayPick(option: Extract<LegalOption, { kind: "playCard" }>): boolean {
-    const picks = this.registry[option.name]?.prePlayPicks?.(option, this.state);
+    const handler = this.registry[option.name];
+    const picks = handler?.prePlayPicks?.(option, this.state);
+    const plan = handler?.prePlayPlan?.(option, this.state, this.registry);
     // No candidates left cannot happen (the enumerator caps X by the minions
     // there are), and a picker with no options would wedge the game.
-    if (!picks || picks.remaining <= 0 || picks.candidates.length === 0) return false;
+    const owed = picks ? picks.remaining > 0 && picks.candidates.length > 0 : (plan?.length ?? 0) > 0;
+    if (!owed) return false;
     this.raiseChoice({
       seat: this.currentSeatOfTop(),
       cardName: option.name,
@@ -16585,6 +16924,7 @@ export class VtesEngine implements EngineOps {
       fromHand: store === null,
       delayedByAction,
       ownAction: asAction,
+      onResolve: handler.replacesOnResolve?.(option.mode, option.params["variant"]) ?? false,
       ...(playedActing !== undefined ? { by: playedActing } : {}),
     });
     const replaceBonusNow = this.replaceBonusHold;
@@ -16852,6 +17192,15 @@ export class VtesEngine implements EngineOps {
   private choiceOptionsFor(frame: ChoiceFrame): LegalOption[] {
     if (frame.key === PRE_PLAY_PICK) {
       const option = JSON.parse(frame.params["option"] ?? "{}") as Extract<LegalOption, { kind: "playCard" }>;
+      const plan = this.registry[option.name]?.prePlayPlan?.(option, this.state, this.registry);
+      if (plan) {
+        return plan.map((a) => ({
+          id: `choice:${frame.cardName}:${frame.cardId}:${PRE_PLAY_PICK}:${a.key}`,
+          kind: "answerChoice" as const,
+          label: `${frame.cardName}: ${a.label}`,
+          params: a.params,
+        }));
+      }
       const picks = this.registry[option.name]?.prePlayPicks?.(option, this.state);
       const done = (option.params["chosen"] ?? "").split(",").filter(Boolean).length;
       return (picks?.candidates ?? []).map((id) => ({
@@ -16943,11 +17292,13 @@ export class VtesEngine implements EngineOps {
         },
       ];
     }
-    if (frame.key === HAND_SIZE_DOWN) {
+    if (frame.key === HAND_SIZE_DOWN || frame.key === REPLACE_EXTRA_DISCARD) {
+      const what =
+        frame.key === HAND_SIZE_DOWN ? "Discard down to hand size" : `${frame.cardName}: discard`;
       return getSeat(this.state, frame.seat).hand.map((c) => ({
-        id: `choice:${frame.cardName}:${frame.cardId}:${HAND_SIZE_DOWN}:${c.id}`,
+        id: `choice:${frame.cardName}:${frame.cardId}:${frame.key}:${c.id}`,
         kind: "answerChoice" as const,
-        label: `Discard down to hand size: ${c.name}`,
+        label: frame.key === HAND_SIZE_DOWN ? `${what}: ${c.name}` : `${what} ${c.name}`,
         params: { card: c.id },
       }));
     }
@@ -17116,7 +17467,10 @@ export class VtesEngine implements EngineOps {
     if (frame.key === PRE_PLAY_PICK) {
       const play = JSON.parse(frame.params["option"] ?? "{}") as Extract<LegalOption, { kind: "playCard" }>;
       const chosen = [...(play.params["chosen"] ?? "").split(",").filter(Boolean), option.params["minion"] ?? ""];
-      const next = { ...play, params: { ...play.params, chosen: chosen.filter(Boolean).join(",") } };
+      const added = this.registry[play.name]?.prePlayPlan
+        ? option.params
+        : { chosen: chosen.filter(Boolean).join(",") };
+      const next = { ...play, params: { ...play.params, ...added } };
       // Another pick owed? Ask it. Otherwise the play goes ahead with every
       // detail fixed, and the as-played window opens on it as usual.
       if (!this.raisePrePlayPick(next)) this.playCard(next);
@@ -17199,6 +17553,12 @@ export class VtesEngine implements EngineOps {
       }
       if (!findMinion(this.state, af.acting)) return;
       this.startBlockCombat(af, blocker, blockerSeat);
+      return;
+    }
+    if (frame.key === REPLACE_EXTRA_DISCARD) {
+      // Not a play, so not replaced (p. 7). `settle` asks for the next one.
+      const card = option.params["card"];
+      if (card) this.discardFromHand(frame.seat, card, false);
       return;
     }
     if (frame.key === HAND_SIZE_DOWN) {

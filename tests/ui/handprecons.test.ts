@@ -23,9 +23,10 @@ const find = (set: string, name: string) => all.find((p) => p.set === set && p.n
 const DEALABLE = { set: "Anarchs", name: "Anarch Barons" };
 const dealableFile: CatalogFile = file;
 const findDealable = () => find(DEALABLE.set, DEALABLE.name);
-// Negative control: 96% built, and Pier 13 is an equipment card that is a
-// location in play, which hand play has no rule for.
-const BLOCKED = { set: "Sabbat War", name: "Brujah antitribu" };
+// Negative control: Create Gargoyle becomes a minion, which hand play has no
+// rule for. (Sabbat War's Brujah antitribu held this place until wave 138
+// built it whole.)
+const BLOCKED = { set: "Heirs to the Blood", name: "Gargoyles" };
 
 describe("the half-built legacy precons", () => {
   // §13.12 (0.13.45): Go Anarch was the last card between this deck and
@@ -40,13 +41,13 @@ describe("the half-built legacy precons", () => {
     expect(all.flatMap((d) => d.blocked.map((b) => b.name))).not.toContain("Go Anarch");
   });
 
-  // §13.2 (0.13.44): Deploy the Hand is played by hand now, so wave D7's
-  // Wooden Stake is the one card left between this deck and the table.
-  it("NEGATIVE: Black Hand's Toreador antitribu waits on Wooden Stake alone", () => {
+  // §13.2 (0.13.44): Deploy the Hand is played by hand, and wave 138 built
+  // Wooden Stake, the last card between this deck and the table.
+  it("Black Hand's Toreador antitribu is dealable, now that Wooden Stake is built", () => {
     const p = find("Black Hand", "Toreador antitribu");
     expect(p).toBeDefined();
-    expect(p!.dealable).toBe(false);
-    expect(p!.blocked.map((b) => b.name)).toEqual(["Wooden Stake"]);
+    expect(p!.dealable).toBe(true);
+    expect(p!.blocked).toEqual([]);
     // And no deck is held back by the three cards Tool 1 carries.
     const tool1 = ["Deploy the Hand", "Sabbat Threat", "Antediluvian Awakening"];
     expect(all.flatMap((d) => d.blocked.map((b) => b.name)).filter((n) => tool1.includes(n))).toEqual([]);
@@ -66,8 +67,8 @@ describe("the half-built legacy precons", () => {
     expect(p).toBeDefined();
     expect(p!.dealable).toBe(false);
     expect(p!.problems).toEqual([]);
-    const pier = p!.blocked.find((b) => b.name === "Pier 13, Port of Baltimore");
-    expect(pier?.reason).toBe("an equipment card that is a location in play can't be played by hand yet");
+    const gargoyle = p!.blocked.find((b) => b.name === "Create Gargoyle");
+    expect(gargoyle?.reason).toMatch(/^a card that becomes a minion can't be played by hand yet/);
     expect(handPreconSource(file, BLOCKED.set, BLOCKED.name)).toBeNull();
   });
 
@@ -88,8 +89,11 @@ describe("the half-built legacy precons", () => {
       for (const n of whole2) names.add(n);
       expect(all.filter((p) => p.set === old && names.has(p.name))).toEqual([]);
     }
-    // Camarilla Edition's Brujah has no First Blood counterpart, so it stays.
-    expect(find("Camarilla Edition", "Brujah")).toBeDefined();
+    // Camarilla Edition's Brujah has no First Blood counterpart, so it isn't
+    // dropped as an original. Wave D8 built it whole, so it's offered as a
+    // whole precon and no longer listed here.
+    expect(whole.has("Camarilla Edition|Brujah")).toBe(true);
+    expect(find("Camarilla Edition", "Brujah")).toBeUndefined();
   });
 });
 

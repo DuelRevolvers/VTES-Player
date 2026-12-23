@@ -1006,6 +1006,65 @@ than the 1,130 in the table above; the difference is 3 Conviction cards
 a slightly different discipline test. Re-derive it rather than trusting
 either number.
 
+### Bundle D wave D8 — strikes and the combat loop (2 library, 1 crypt), 0.13.82 (2026-12-23)
+
+`docs/brujah-camarilla-design.md` §14. The wave built Stutter-Step, Akram
+(G2), and Infernal Pursuit. Library 1,061 → 1,063, crypt 387 → 388, total
+1,448 → 1,451, supported 1,249 → 1,252, precon decks 51 → 53. Camarilla
+Edition's Brujah and Keepers of Tradition's Brujah are complete, which
+finishes Bundle D.
+
+- **New:** a strike that is a hand strike and a dodge (`withHandStrike`);
+  `notAsAdditionalStrike` and `noAdditionalStrikesSelf`;
+  `permanent.rematchAfterCombat` on the hook `onCombatEnding`; and
+  `extraOnReplace`, a queue of replacements that each bring additional cards.
+- **Engine defect found and fixed** (§13.8, row 11): Undead Strength, Brute
+  Force, and Projectile let a minion strike with a weapon while it couldn't
+  use equipment.
+
+### Bundle D wave D7 — equipment that prevents (2 library), 2026-12-23, 0.13.81
+
+`docs/brujah-camarilla-design.md` §13. The wave built Flak Jacket and
+Bundi. Library 1,059 → 1,061, crypt 387, total 1,446 → 1,448, supported
+1,247 → 1,249, precon decks 51. Both Brujah decks in Bundle D now wait only
+for wave D8.
+
+- **New:** `Strike.handStrike` and the question `isHandStrike`, for a strike
+  that is a hand strike and a weapon's strike at once; `weapon.handStrike`;
+  `permanent.preventEachMeleeStrike`; and the `"strike"` scope of
+  `preventDamageAbility`.
+- **Engine defects found and fixed** (§13.8): the game stopped when Immortal
+  Grapple met a minion committed to a gun; Immortal Grapple let Brute Force
+  use a sword, and allowed Earthshock; Wolf Claws made a sword's damage
+  aggravated; a card's hand strike wasn't one for Forearm Block or Hektor;
+  Kevlar Vest worked for a minion that can't use equipment; Haymaker's bonus
+  repeated on an additional strike; and weapons were still offered after
+  Haymaker or Wind Dance fixed the strike.
+
+### Bundle C wave 138 — equipment and Rave (4 library), 2026-12-22, 0.13.80
+
+`docs/brujah-antitribu-design.md` §10 (built note §10.9), after the
+owner's 2026-12-22 answers to §10.6. Sword of Judgment, Wooden Stake,
+Pier 13, Port of Baltimore, and Rave. Library 1,055 → 1,059, crypt 387,
+total 1,442 → 1,446, supported 1,243 → 1,247, precon decks 50 → 51.
+**Sabbat War Brujah antitribu is at 100% and joins the chooser**, which
+finishes Bundle C. Black Hand's Toreador antitribu becomes dealable at an
+Any card table.
+
+- **New:** `weapon.usableByClan`, `weapon.additionalStrikeEachRound`,
+  `weapon.torporOverDamage`, `permanent.phaseEquip`, the action effect
+  `moveToVampires` with the hook `prePlayPlan`, the condition
+  `bearerClan`, and `locationsOf`.
+- **Rule change (owner):** moving equipment no longer asks the card's
+  requirement [ANK 20180719-3], and a card that names its bearer works
+  only for that bearer (Treasured Samadji, Enchanted Marionette, Shilmulo
+  Tarot, Sword of the Archangel).
+- **Found:** a minion that "cannot have or use equipment" could take it
+  with the equip action or Nod; equipping from the hand without an action
+  skipped "only one" and "cannot have equipment", and Ravnos Cache
+  couldn't pay for it; and a location on a minion couldn't be stolen,
+  voted on, or counted.
+
 ### Bundle D wave D6 — uncontrolled regions and locations (2 library, 1 crypt), 2026-12-18, 0.13.38
 
 `docs/brujah-camarilla-design.md` §11. The wave built Menele (G3), Cairo

@@ -3630,7 +3630,7 @@ export class Shell {
               // second line: a player choosing blind should be able
               // to tell a combat deck from a vote deck without
               // opening 60 cards.
-              const style = preconStyle(p.name);
+              const style = preconStyle(p.name, p.set);
               // The set travels WITH the name. The panel groups by set
               // already, but a player scrolling it reads the button,
               // not the heading it scrolled past — and the clan names
@@ -3677,7 +3677,7 @@ export class Shell {
     const cls = seat === null ? "precon hprecon dbprecon" : "precon hprecon";
     const seatAttr = seat === null ? "" : ` data-i="${seat}"`;
     const button = (p: HandPreconSummary): string => {
-      const style = preconStyle(p.name);
+      const style = preconStyle(p.name, p.set);
       const hand = `${p.byHand} ${p.byHand === 1 ? "card" : "cards"} played by hand`;
       return `<button class="${cls}"${seatAttr} data-set="${esc(p.set)}" data-name="${esc(p.name)}"
                       title="${esc(`${p.name} — ${p.set}. ${hand}${style ? `. ${style}` : ""}`)}">

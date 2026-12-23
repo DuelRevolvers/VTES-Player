@@ -112,6 +112,7 @@ export const EFFECT_TAGS: Record<EffectPrimitive["kind"], PlayEffectTag | null> 
   // the vocabulary has no "cards" currency — `board` is the honest bucket.
   discardHandRedraw: "board",
   tableDiscardRedraw: "board",
+  extraOnReplace: "board",
   redeemVampireFromAsh: "poolGain",
   actionGainPool: "poolGain",
   eachOwnReadyVampireBloodToPool: "poolGain",
@@ -120,6 +121,7 @@ export const EFFECT_TAGS: Record<EffectPrimitive["kind"], PlayEffectTag | null> 
   burnLocation: "deny",
   burnCostlyWeapon: "deny",
   rearrangeEquipment: "board",
+  moveToVampires: "board",
   cryptToUncontrolled: null,
   lockAllMatching: "deny",
   distributePerVoteMargin: "poolGain",
@@ -207,6 +209,7 @@ export const EFFECT_TAGS: Record<EffectPrimitive["kind"], PlayEffectTag | null> 
   actorCombatRider: "combat",
   addStrength: "combat",
   additionalStrike: "combat",
+  noAdditionalStrikesSelf: "combat",
   afterCombatEnds: "combat",
   blockerCombatCostMod: "combat",
   blockerCombatRider: "combat",
@@ -467,6 +470,8 @@ export function summariseEffects(effects: readonly EffectPrimitive[]): PlayEffec
   for (const e of effects) {
     const tag = EFFECT_TAGS[e.kind];
     if (tag) add(byTag, tag, amountOf(e));
+    // The same primitive, with a hand strike in it (Stutter-Step superior).
+    if (e.kind === "strikeDodge" && e.withHandStrike) add(byTag, "strikeAndDodge");
   }
   return finish(byTag);
 }

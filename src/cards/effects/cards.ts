@@ -7,7 +7,7 @@
  */
 
 import type { ActionFrame, CardHandler, CardInstanceId, CardPlayFrame, ChoiceFrame, ConditionalStatic, MinionId, EngineOps, GameState, HandlerRegistry, LegalOption, MinionState, PermanentInPlay, PermanentStatics, PlayContext, PlayCostCardType, SeatId, VampireTitle } from "../../engine/index.ts";
-import { sequencingOrder, barsFrenzyCards, cannotDiablerize, blockEligibleSeats, blockWouldSucceed, bleedGateBlood, bleedBarred, canReact, reactionsBarred, mayAttemptBlock, canAct, isMinionCardPlay, isGehennaTags, playCostFor, canGainBlood, capacityOf, CITY_TITLES, disciplinesOf, nextStriker, handSizeOf, minionHasTag, currentBleed, currentIntercept, currentStealth, findMinion, getMinion, getSeat, hasVoice, isReady, maneuverBarred, noTimingWindow, playOptionId, predatorOf, preyOf, referendumOpenToPlay, untargetableBy, vampireMayVote, vampireVotes, equipmentMovable, ALL_DISCIPLINES, ALL_CLANS } from "../../engine/index.ts";
+import { sequencingOrder, barsFrenzyCards, cannotDiablerize, blockEligibleSeats, blockWouldSucceed, bleedGateBlood, bleedBarred, canReact, reactionsBarred, mayAttemptBlock, canAct, isMinionCardPlay, isGehennaTags, playCostFor, canGainBlood, capacityOf, CITY_TITLES, disciplinesOf, nextStriker, strikeForced, handSizeOf, minionHasTag, currentBleed, currentIntercept, currentStealth, findMinion, getMinion, getSeat, hasVoice, isReady, maneuverBarred, noTimingWindow, playOptionId, predatorOf, preyOf, referendumOpenToPlay, untargetableBy, vampireMayVote, vampireVotes, equipmentMovable, locationsOf, ALL_DISCIPLINES, ALL_CLANS } from "../../engine/index.ts";
 import {
   allocToParams,
   applyReferendumRiders,
@@ -1338,7 +1338,7 @@ export const cardSpecs: CardSpec[] = [
       // The V5 pool's only two keyword cards (Immortal Grapple, Target
       // Vitals) are unsupported, so this correctly matches nothing today
       // — the Wall Street Night precedent (§5).
-      cancelKeywordCard: { blood: 1, keywords: ["grapple", "aim"] },
+      cancelKeywordCard: { blood: 1, keywords: ["grapple", "aim"], clan: "Salubri" },
       unlockOnKill: true,
     },
     permanent: { where: "bearer", statics: {}, tags: ["weapon", "melee"] },
@@ -1765,7 +1765,8 @@ export const cardSpecs: CardSpec[] = [
     requiresClan: ["Ravnos"],
     permanent: {
       where: "bearer",
-      statics: { bleed: 1 },
+      // "This RAVNOS": another clan's minion can take it, but not use it.
+      statics: { conditional: [{ bleed: 1, bearerClan: "Ravnos" }] },
       tags: ["equipment"],
       grantsStrikePerCombat: { kind: "dodge", clan: "Ravnos" },
     },
@@ -18879,6 +18880,7 @@ export const cardSpecs: CardSpec[] = [
         fillOnEntry: { from: "libraryTop", count: 2 },
         redirectsDraw: true,
         requiresReadyBearer: true,
+        redirectBearerClan: "Ravnos",
         addTopInUnlockPhase: true,
       },
     },
@@ -19320,6 +19322,169 @@ export const cardSpecs: CardSpec[] = [
     bloodCost: 0,
     usable: [],
     modes: [{ level: "basic", discipline: null, effects: [{ kind: "refSwitchSeats" }] }],
+  },
+  // --- Bundle D wave D7: equipment that prevents
+  //     (docs/brujah-camarilla-design.md §13) ---
+  {
+    // "The minion with this equipment may prevent 1 damage each combat."
+    // Any damage: no "only one" either, so two copies prevent 1 each.
+    krcgId: 100739,
+    name: "Flak Jacket",
+    cardType: "equipment",
+    bloodCost: 0,
+    poolCost: 1,
+    permanent: {
+      where: "bearer",
+      statics: {},
+      tags: ["Flak Jacket"],
+      preventByStrikeSource: { fromGun: 1, otherwise: 1 },
+    },
+    usable: [],
+    modes: [{ level: "basic", discipline: null, effects: [] }],
+  },
+  {
+    // "Melee weapon. Strike: hand strike at +1 damage. (This strike is both
+    //  a hand strike and a melee weapon strike). Bearer may prevent 1 damage
+    //  from each melee weapon strike made against him or her."
+    krcgId: 100267,
+    name: "Bundi",
+    cardType: "equipment",
+    bloodCost: 0,
+    poolCost: 2,
+    weapon: { damage: null, handBonus: 1, ranged: false, aggravated: false, handStrike: true },
+    permanent: {
+      where: "bearer",
+      statics: {},
+      tags: ["weapon", "melee"],
+      preventEachMeleeStrike: 1,
+    },
+    usable: [],
+    modes: [{ level: "basic", discipline: null, effects: [] }],
+  },
+  // --- Bundle D wave D8: strikes and the combat loop
+  //     (docs/brujah-camarilla-design.md §14) ---
+  {
+    // "[cel] Strike: dodge. [CEL] Strike: hand strike and dodge. Only usable
+    //  if both strike: hand strike and strike: dodges could be chosen
+    //  (individually). Only usable at close range. Not usable as an
+    //  additional strike, and this vampire cannot use any additional strikes
+    //  this round." "Both could be chosen" needs no term of its own: Immortal
+    // Grapple refuses a dodge, and a forced or committed strike offers no
+    // card at all.
+    krcgId: 101889,
+    name: "Stutter-Step",
+    cardType: "combat",
+    bloodCost: 0,
+    usable: [],
+    modes: [
+      { level: "basic", discipline: "cel", effects: [{ kind: "strikeDodge" }] },
+      {
+        level: "superior",
+        discipline: "cel",
+        usable: ["onlyAtCloseRange", "notAsAdditionalStrike"],
+        effects: [
+          { kind: "strikeDodge", withHandStrike: true },
+          { kind: "noAdditionalStrikesSelf" },
+        ],
+      },
+    ],
+  },
+  {
+    // "[cel] Press. [CEL] For the remainder of the combat, each time you
+    //  replace a card (including when you draw to replace this card), draw an
+    //  additional card and discard down to your hand size."
+    krcgId: 100980,
+    name: "Infernal Pursuit",
+    cardType: "combat",
+    bloodCost: 0,
+    usable: [],
+    modes: [
+      { level: "basic", discipline: "cel", effects: [{ kind: "press", continueOnly: false }] },
+      {
+        level: "superior",
+        discipline: "cel",
+        effects: [{ kind: "extraOnReplace", ownReplacement: true }],
+      },
+    ],
+  },
+  // --- Bundle C wave 138: equipment and Rave
+  //     (docs/brujah-antitribu-design.md §10) ---
+  {
+    // "Unique melee weapon. Strength+1 damage each strike, with an optional
+    //  additional strike (limited) each round. Only usable by Brujah
+    //  antitribu."
+    krcgId: 101919,
+    name: "Sword of Judgment",
+    cardType: "equipment",
+    bloodCost: 0,
+    poolCost: 2,
+    unique: true,
+    requiresClan: ["Brujah antitribu"],
+    weapon: {
+      damage: null,
+      handBonus: 1,
+      ranged: false,
+      aggravated: false,
+      additionalStrikeEachRound: true,
+      usableByClan: "Brujah antitribu",
+    },
+    permanent: { where: "bearer", statics: {}, tags: ["weapon", "melee"] },
+    usable: [],
+    modes: [{ level: "basic", discipline: null, effects: [] }],
+  },
+  {
+    // "Melee weapon. Strike: strength damage. If more than 1 damage is
+    //  inflicted on an opposing vampire by this weapon in a given combat,
+    //  that vampire is sent to torpor. In that case, this card is
+    //  transferred to that vampire, and he or she doesn't unlock as normal
+    //  during the unlock phase as long as he or she remains in torpor."
+    krcgId: 102192,
+    name: "Wooden Stake",
+    cardType: "equipment",
+    bloodCost: 0,
+    poolCost: 0,
+    weapon: { damage: null, handBonus: 0, ranged: false, aggravated: false, torporOverDamage: 1 },
+    permanent: { where: "bearer", statics: {}, tags: ["weapon", "melee"] },
+    usable: [],
+    modes: [{ level: "basic", discipline: null, effects: [] }],
+  },
+  {
+    // "This equipment card represents a location and does not count as
+    //  equipment while in play. Unique. During your influence phase, this
+    //  minion may equip with a non-location, non-unique equipment card from
+    //  your hand (requirements and cost apply as normal). This is not an
+    //  action and cannot be blocked."
+    krcgId: 101400,
+    name: "Pier 13, Port of Baltimore",
+    cardType: "equipment",
+    bloodCost: 2,
+    poolCost: 0,
+    unique: true,
+    permanent: {
+      where: "bearer",
+      statics: {},
+      tags: ["location", "notEquipment"],
+      notEquipment: true,
+      phaseEquip: { nonUniqueOnly: true, nonLocationOnly: true },
+    },
+    usable: [],
+    modes: [{ level: "basic", discipline: null, effects: [] }],
+  },
+  {
+    // "+1 stealth action. Move as much blood (or life) and/or equipment
+    //  from the acting minion to any ready vampires you control."
+    krcgId: 101549,
+    name: "Rave",
+    cardType: "action",
+    bloodCost: 0,
+    usable: [],
+    modes: [
+      {
+        level: "basic",
+        discipline: null,
+        effects: [{ kind: "actionStealth", amount: 1 }, { kind: "moveToVampires" }],
+      },
+    ],
   },
   // --- Bundle C wave 137: maneuvers, the round's end and the hunt
   //     (docs/brujah-antitribu-design.md §9) ---
@@ -21787,7 +21952,14 @@ export const cardSpecs: CardSpec[] = [
     requiresClan: ["Malkavian antitribu"],
     permanent: {
       where: "bearer",
-      statics: { bleed: 1, conditional: [{ stealth: 1, actionKinds: ["bleed"] }] },
+      // "This MALKAVIAN ANTITRIBU": another clan's minion can take it, but
+      // not use it.
+      statics: {
+        conditional: [
+          { bleed: 1, bearerClan: "Malkavian antitribu" },
+          { stealth: 1, actionKinds: ["bleed"], bearerClan: "Malkavian antitribu" },
+        ],
+      },
       tags: [],
     },
     usable: [],
@@ -23537,6 +23709,11 @@ export const cryptSpecs: CardSpec[] = [
     statics: { bleed: 1 },
     unlockBloodToUncontrolled: { amount: 2, youngerOnly: true },
   }),
+  // Bundle D, wave D8 (docs/brujah-camarilla-design.md §14.2).
+  // "Camarilla primogen: Once each turn after completing combat, if Akram
+  //  and the opposing minion are still ready, Akram may burn 1 blood to
+  //  begin another combat with the opposing minion."
+  cryptPerm(200033, "Akram (G2)", { rematchAfterCombat: { bloodCost: 1 } }),
 ];
 
 /** A crypt card whose whole ability is unconditional statics. */
@@ -26440,6 +26617,10 @@ const timeAuctionRules: AuctionRules = {
     const entry = bearer.attached.find((a) => a.card.id === target);
     if (!entry) return; // the incoming copy of a unique, burned (p. 17)
     const h = ops.registry[entry.card.name];
+    // A location that "does not count as equipment" is put on its new
+    // controller's minion by the change of control itself, for every card
+    // that takes one (`rehomeLocation`).
+    if (entry.tags.includes("location") && entry.tags.includes("notEquipment")) return;
     const possession = h?.isEquipment === true || h?.isRetainer === true || entry.tags.includes("location");
     if (!possession || bearer.controller === leader) return;
     // A possession needs a minion of its new controller to sit on. With
@@ -27168,9 +27349,7 @@ function locationsInPlay(
   state: GameState,
 ): Array<{ entry: PermanentInPlay; controller: SeatId }> {
   return state.seats.flatMap((s) =>
-    s.permanents
-      .filter((p) => p.tags.includes("location"))
-      .map((entry) => ({ entry, controller: entry.controller ?? s.id })),
+    locationsOf(state, s.id).map((entry) => ({ entry, controller: s.id })),
   );
 }
 
@@ -27749,7 +27928,7 @@ const magnum44: CardHandler = {
       ];
     }
     if (ctx.window === "combat.chooseStrike") {
-      if (nextStriker(cf) !== side) return [];
+      if (nextStriker(cf) !== side || strikeForced(cf, side)) return [];
       const committed = cf.committedStrike[side];
       if (committed !== null && committed !== entry.card.id) return [];
       // "Strikes that are not hand strikes cannot be used this round"
@@ -28185,8 +28364,7 @@ const warGhoul: CardHandler = {
     if (ghoul.locked || ghoul.inTorpor) return [];
     const options: LegalOption[] = [];
     for (const s of ctx.state.seats) {
-      for (const p of s.permanents) {
-        if (!p.tags.includes("location")) continue;
+      for (const p of locationsOf(ctx.state, s.id)) {
         options.push({
           id: `ability:War Ghoul:${entry.card.id}:burnloc:${p.card.id}`,
           kind: "useAbility",
@@ -29254,8 +29432,7 @@ const openWar: CardHandler = {
       }
       for (const s of ctx.state.seats) {
         if (s.ousted) continue;
-        for (const p of s.permanents) {
-          if (!p.tags.includes("location")) continue;
+        for (const p of locationsOf(ctx.state, s.id)) {
           opts.push({
             id: `act:Open War:${entry.card.id}:raze:${actor.id}:${p.card.id}`,
             kind: "useEntryAction",
@@ -32417,23 +32594,6 @@ const voxSenis: CardHandler = (() => {
   };
 })();
 
-/** Every face-up location `seat` controls, wherever the card sits. */
-function locationsControlledBy(state: GameState, seat: SeatId): PermanentInPlay[] {
-  const out: PermanentInPlay[] = [];
-  for (const s of state.seats) {
-    for (const p of s.permanents) {
-      if ((p.controller ?? s.id) === seat && p.tags.includes("location")) out.push(p);
-    }
-    for (const m of s.minions) {
-      for (const p of m.attached) {
-        if (p.card.id === m.id) continue;
-        if ((p.controller ?? m.controller) === seat && p.tags.includes("location")) out.push(p);
-      }
-    }
-  }
-  return out;
-}
-
 /**
  * Osric Vladislav (201085) — "Osric can burn a location you control to get
  * +1 stealth for the current action." Only while he is acting and stealth
@@ -32453,7 +32613,7 @@ const osricVladislav: CardHandler = (() => {
       if (!osric || ctx.seat !== osric.controller) return out;
       const af = ctx.action;
       if (!af || af.acting !== osric.id || !stealthIsNeeded(ctx, af.actionId)) return out;
-      for (const loc of locationsControlledBy(ctx.state, osric.controller)) {
+      for (const loc of locationsOf(ctx.state, osric.controller)) {
         out.push({
           id: `ability:${NAME}:${entry.card.id}:${loc.card.id}`,
           kind: "useAbility",
@@ -32474,7 +32634,7 @@ const osricVladislav: CardHandler = (() => {
       const osric = owner.minion === null ? null : findMinion(ops.state, owner.minion);
       const id = choice.params["location"] ?? "";
       if (!af || !osric) return;
-      if (!locationsControlledBy(ops.state, osric.controller).some((p) => p.card.id === id)) return;
+      if (!locationsOf(ops.state, osric.controller).some((p) => p.card.id === id)) return;
       ops.burnPermanent(id);
       ops.emit({ type: "StealthModified", actionId: af.actionId, delta: 1, source: NAME });
     },
@@ -32966,7 +33126,7 @@ const weightedWalkingStick: CardHandler = (() => {
       if (!side) return [];
       // "The opposing minion cannot use equipment" (Terror Frenzy).
       if (cf.restrict[side].equipment) return [];
-      if (nextStriker(cf) !== side) return [];
+      if (nextStriker(cf) !== side || strikeForced(cf, side)) return [];
       const committed = cf.committedStrike[side];
       if (committed !== null && committed !== entry.card.id) return [];
       // "Strikes that are not hand strikes cannot be used this round"

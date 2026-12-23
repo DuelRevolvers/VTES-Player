@@ -4418,9 +4418,9 @@ closest, by the number of distinct cards hand play refuses
 
 | Deck | Refused cards | What blocks it |
 | --- | ---: | --- |
-| Black Hand / Toreador antitribu | 1 | Wooden Stake: wave D7 or Bundle C wave 138 (§13.5) |
-| Keepers of Tradition / Brujah | 1 | Stutter-Step: wave D8 |
-| Camarilla Edition / Brujah | 3 | Waves D7 and D8 |
+| Black Hand / Toreador antitribu | 0 | Dealable since Bundle C wave 138 built Wooden Stake |
+| Keepers of Tradition / Brujah | 0 | Complete since Bundle D wave D8 built Stutter-Step |
+| Camarilla Edition / Brujah | 0 | Complete since Bundle D waves D7 and D8 |
 | Legacies of Blood / Ishtarri | 3 | Ishtarri Kholo, which stays refused (§9.8) |
 | Black Hand / Nosferatu antitribu | 3 | Courier and Marijava Thuggee (allies); Shakar |
 | Sabbat Preconstructed / Parliament of Shadows | 4 | Mylan Horseed (an ally); Jake Washington (a master that becomes an ally); Oubliette; Shadow Body |

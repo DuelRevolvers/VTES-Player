@@ -989,8 +989,23 @@ export type EffectPrimitive =
    *  (Backflip): a rider ON the strike, not a second effect in the mode,
    *  because the mode resolves in ONE window and a standalone `press`
    *  belongs to the press step. The shape `strikeDamage` already uses.
-   *  docs/strike-sources-design.md §3 */
-  | { kind: "strikeDodge"; riders?: { press?: number; maneuver?: number } }
+   *  docs/strike-sources-design.md §3
+   *
+   *  `withHandStrike` is "Strike: HAND STRIKE AND DODGE" (Stutter-Step
+   *  superior): one strike that is both, so it dodges and also inflicts
+   *  strength damage. Not a hand strike for `makesHandStrike`, because "it
+   *  cannot be used if only hand strikes … are allowed" [LSJ 20010919].
+   *  docs/brujah-camarilla-design.md §14.3 */
+  | {
+      kind: "strikeDodge";
+      withHandStrike?: true;
+      riders?: { press?: number; maneuver?: number };
+    }
+  /** "…and this vampire cannot use any additional strikes this round"
+   *  (Stutter-Step superior): the player's own side of Target Head's bar,
+   *  strikes already granted this round included.
+   *  docs/brujah-camarilla-design.md §14.3 */
+  | { kind: "noAdditionalStrikesSelf" }
   /** "Strike: N (R) (aggravated) damage" — a card weapon-like strike
    *  (Body Flare); optional maneuver/press riders (Aid from Bats). */
   | {
@@ -1671,6 +1686,13 @@ export type EffectPrimitive =
    *  is already a combat queued.)" (Psyche! superior). The same End of
    *  Round window as `startNewRound`. docs/keepers-of-tradition-design.md §1 */
   | { kind: "queueRematch" }
+  /** "For the remainder of the combat, each time you replace a card …,
+   *  draw an additional card and discard down to your hand size" (Infernal
+   *  Pursuit superior). Playable in the determine range, before strikes,
+   *  and press steps. `ownReplacement`: "(including when you draw to
+   *  replace this card)", so this mode's own replacement is drawn once the
+   *  card has resolved. docs/brujah-camarilla-design.md §14.4 */
+  | { kind: "extraOnReplace"; ownReplacement?: true }
   /** "Lock this vampire. This vampire enters combat with the acting minion.
    *  The first round of this new combat, the acting minion cannot strike"
    *  (Fast Reaction); `press` optional presses at superior. Played in the
@@ -2386,6 +2408,12 @@ export type EffectPrimitive =
    *  it all moves at once [ANK 20190717-1].
    *  docs/brujah-camarilla-design.md §10 */
   | { kind: "rearrangeEquipment" }
+  /** "Move as much blood (or life) and/or equipment from the acting minion
+   *  to any ready vampires you control" (Rave). The plan is made before
+   *  the action is announced (p. 25), through `prePlayPlan`, and carried
+   *  out all at once at resolution.
+   *  docs/brujah-antitribu-design.md §10.4 */
+  | { kind: "moveToVampires" }
   /** "Move the top card from your crypt to your uncontrolled region"
    *  (Effective Management). *"Cannot be played when the target crypt is
    *  empty"* [RTR 20000501], so the option is gated, not a no-op. */
@@ -2771,6 +2799,10 @@ export type UsabilityRule =
    *  of the above. Worth stating even on a hand-strike card: such a card
    *  usually carries riders that would otherwise apply at long range. */
   | "onlyAtCloseRange"
+  /** "Not usable as an additional strike" (Stutter-Step superior): only as
+   *  the initial strike of the round, `CombatFrame.strikeRound`.
+   *  docs/brujah-camarilla-design.md §14.3 */
+  | "notAsAdditionalStrike"
   /** "Only usable if combat would end" — read at `combat.endOfRound`,
    *  where `willContinue` is already a finished fact. A combat that an
    *  effect ended early counts: "can be played if the round ends
@@ -3384,6 +3416,11 @@ export interface CardSpec {
      *  normal)" — compiled by `addCombatEquip`, the helper the hand
      *  vampires' `combatEquip` uses. docs/malkavian-design.md §14.4 */
     combatEquip?: { tags: string[]; once?: true; unlessHolding?: string[] };
+    /** "During your influence phase, this minion may equip with a
+     *  non-location, non-unique equipment card from your hand" (Pier 13) —
+     *  once each influence phase (p. 16), not an action, and in torpor too
+     *  (owner, 2026-12-22). docs/brujah-antitribu-design.md §10.4 */
+    phaseEquip?: { nonUniqueOnly?: boolean; nonLocationOnly?: boolean };
     /** "…they can equip with the FIRST equipment you find in your library
      *  as a +N stealth equip action" (Vast Wealth) — a granted action
      *  whose effect is a deterministic search (§4). */
@@ -3418,6 +3455,8 @@ export interface CardSpec {
       redirectsDraw?: boolean;
       /** "…while this Ravnos is ready" — gates `redirectsDraw` only. */
       requiresReadyBearer?: boolean;
+      /** "…this RAVNOS" — gates `redirectsDraw` the same way. */
+      redirectBearerClan?: string;
       /** "If this location has no cards on it, burn it." */
       burnWhenEmpty?: boolean;
       /** "During your unlock phase, you can move the top card of your
@@ -4070,6 +4109,16 @@ export interface CardSpec {
        *  covered. docs/first-blood-ventrue-design.md §1 */
       opposingStrikesOnly?: boolean;
     };
+    /** "Bearer may prevent N damage from EACH MELEE WEAPON STRIKE made
+     *  against him or her" (Bundi): once for each strike, not each round,
+     *  whatever the bearer strikes with [LSJ 19971215].
+     *  docs/brujah-camarilla-design.md §13.4 */
+    preventEachMeleeStrike?: number;
+    /** "Once each turn after completing combat, if Akram and the opposing
+     *  minion are still ready, Akram may burn N blood to begin another
+     *  combat with the opposing minion." Psyche! superior's queued combat,
+     *  asked by `onCombatEnding`. docs/brujah-camarilla-design.md §14.2 */
+    rematchAfterCombat?: { bloodCost: number };
     /** "Once each combat, this Ravnos can strike: dodge" (Treasured
      *  Samadji) — equipment that grants a SPECIFIED strike without being
      *  a weapon. docs/weapon-riders-design.md §1, §7 */
@@ -5147,7 +5196,31 @@ export interface CardSpec {
      *  cost is not paid" (Sword of the Archangel). The V5 pool's only two
      *  keyword cards are unsupported, so this correctly matches nothing
      *  today. docs/weapon-riders-design.md §5 */
-    cancelKeywordCard?: { blood: number; keywords: string[] };
+    cancelKeywordCard?: {
+      blood: number;
+      keywords: string[];
+      /** "…THIS SALUBRI can burn 1 blood": another clan's bearer can't
+       *  (p. 41; docs/brujah-antitribu-design.md §10.6). */
+      clan?: string;
+    };
+    /** "ONLY USABLE BY Brujah antitribu" (Sword of Judgment) — a minion of
+     *  another clan can carry it, but gets no strike and no additional
+     *  strike from it. docs/brujah-antitribu-design.md §10.4 */
+    usableByClan?: string;
+    /** "Strike: HAND STRIKE at +1 damage. (This strike is both a hand
+     *  strike and a melee weapon strike)" (Bundi). It can be chosen under
+     *  "hand strikes only", and what improves a hand strike improves it.
+     *  docs/brujah-camarilla-design.md §13.3 */
+    handStrike?: true;
+    /** "The bearer gets an optional additional strike (limited) each
+     *  round, even if they don't use this weapon's strike" (Sword of
+     *  Judgment). docs/brujah-antitribu-design.md §10.4 */
+    additionalStrikeEachRound?: boolean;
+    /** "If MORE THAN N damage is inflicted on an opposing vampire by this
+     *  weapon in a given combat, that vampire is sent to torpor", and the
+     *  weapon follows them (Wooden Stake).
+     *  docs/brujah-antitribu-design.md §10.4 */
+    torporOverDamage?: number;
     /** "Once each turn, if the opposing vampire is burned during this
      *  weapon's strike resolution and the bearer remains ready, the
      *  bearer can unlock at the end of combat" (Sword of the Archangel).

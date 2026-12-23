@@ -2,8 +2,9 @@
 
 Status: **APPROVED** (owner, 2026-12-18; §5.1). D1 is built (0.13.33,
 §6), D2 (0.13.34, §7), D3 (0.13.35, §8), D4 (0.13.36, §9) and D5
-(0.13.37, §10) and D6 (0.13.38, §11). D7 and D8 wait for Bundle C wave
-138.
+(0.13.37, §10) and D6 (0.13.38, §11). D7 is built (0.13.81,
+§13). D8 is built (0.13.82, §14), which finishes the bundle: both decks
+are at 100%.
 
 ## 0. The decks and what is left
 
@@ -158,21 +159,21 @@ of the source of the loss", but not for entering combat with 0 blood:
 | Cairo International Airport | C×1 | Master: unique location. Any minion you control may burn 1 blood on an uncontrolled minion in your prey's uncontrolled region as a Ⓓ action. | New target zone. |
 | Rampage | C×1 | [pot] Ⓓ Burn any location. If you control it, this is a +1 stealth action. | Burning a location is built (Arson); the stealth condition is new. |
 
-### Wave D7 — armor and weapons (3), after Bundle C wave 138 is merged
+### Wave D7 — armor and weapons (built, §13)
 
 | Card | Decks | Needs | Built? |
 | --- | --- | --- | --- |
-| Flak Jacket | C×1 | The bearer may prevent 1 damage each combat. | Likely: the "prevent 1 damage each combat" sentence is built. |
-| Bundi | K×2 | Melee weapon. Strike: hand strike at +1 damage, which is both a hand strike and a melee weapon strike. The bearer may prevent 1 damage from each melee weapon strike against them. | New: a strike of two kinds at once, and prevention per strike. Rulings: it "inherits all of the properties of the base hand strike", and preventing with it doesn't force the bearer to strike with it. |
-| Wooden Stake | C×1 | Melee weapon. Strike: strength damage. If it inflicts more than 1 damage on an opposing vampire in one combat, that vampire goes to torpor, the Stake moves to them, and they don't unlock as normal while they stay in torpor. | **New kernel work.** Rulings: the no-unlock effect stays if the Stake is later burned or moved, and if the vampire can't have equipment, the Stake is burned but the effect still applies [LSJ 19980831]. |
+| Flak Jacket | C×1 | The bearer may prevent 1 damage each combat. | Built in 0.13.81 (§13.2). |
+| Bundi | K×2 | Melee weapon. Strike: hand strike at +1 damage, which is both a hand strike and a melee weapon strike. The bearer may prevent 1 damage from each melee weapon strike against them. | Built in 0.13.81 (§13.4). |
+| Wooden Stake (built, wave 138) | C×1 | Melee weapon. Strike: strength damage. If it inflicts more than 1 damage on an opposing vampire in one combat, that vampire goes to torpor, the Stake moves to them, and they don't unlock as normal while they stay in torpor. | Yes (`brujah-antitribu-design.md` §10.9). Rulings: the no-unlock effect stays if the Stake is later burned or moved, and if the vampire can't have equipment, the Stake is burned but the effect still applies [LSJ 19980831]. |
 
-### Wave D8 — strikes and the combat loop (3), after Bundle C wave 138 is merged
+### Wave D8 — strikes and the combat loop (built, §14)
 
 | Card | Decks | Needs | Built? |
 | --- | --- | --- | --- |
-| Akram (G2), primogen | C×1 | Once each turn, after combat, if he and the opposing minion are both still ready, he may burn 1 blood to begin another combat with that minion. | New. Ruling: a new combat drops any "after combat" effects except unlocks [LSJ 19980109] [RTR 20020501]. |
-| Stutter-Step | C×1 K×4 | [cel] Strike: dodge. [CEL] Strike: hand strike and dodge, at close range only; not as an additional strike, and no additional strikes this round. | Dodge is built; a strike of two kinds is new (shared with Bundi). Ruling: it can't be used if only hand strikes or only dodges are allowed [LSJ 20010919]. |
-| Infernal Pursuit | C×1 | [cel] Press. [CEL] For the rest of combat, each time you replace a card (this one included), draw 1 more and discard down to hand size. | Press is built; the draw rider is new. Rulings: the discard need not be a card just drawn [TOM 19950924]; if cancelled as played, only one card is drawn [LSJ 20021022]. |
+| Akram (G2), primogen | C×1 | Once each turn, after combat, if he and the opposing minion are both still ready, he may burn 1 blood to begin another combat with that minion. | Built (§14.2). Ruling: a new combat drops any "after combat" effects except unlocks [LSJ 19980109] [RTR 20020501]. |
+| Stutter-Step | C×1 K×4 | [cel] Strike: dodge. [CEL] Strike: hand strike and dodge, at close range only; not as an additional strike, and no additional strikes this round. | Built (§14.3). Ruling: it can't be used if only hand strikes or only dodges are allowed [LSJ 20010919]. |
+| Infernal Pursuit | C×1 | [cel] Press. [CEL] For the rest of combat, each time you replace a card (this one included), draw 1 more and discard down to hand size. | Built (§14.4). Rulings: the discard need not be a card just drawn [TOM 19950924]; if cancelled as played, only one card is drawn [LSJ 20021022]. |
 
 ## 2. Order
 
@@ -786,10 +787,12 @@ receiving vampire doesn't already have that card's `exclusiveKey`.
 1. **Source:** any other minion you control, a vampire in torpor
    included.
 2. **Choosing several cards:** one option for each set.
-3. **Requirements: CHECKED.** The receiving minion must meet the card's
-   printed clan or Discipline requirement, as if it were playing the
-   card. This replaces the recommended reading in §12.4. Cathedral asks
-   the same question through the same helper, so the two can't drift.
+3. **Requirements: NOT checked** (owner, 2026-12-22, wave 138; this
+   reverses the 2026-12-18 answer). [ANK 20180719-3]: requirements are
+   for playing a card, and moving it isn't playing it. A card that names
+   its bearer is used only by that type of bearer (p. 41), which each
+   card's own clauses ask (`brujah-antitribu-design.md` §10.6). The
+   equip action, Cathedral and Rave share one helper.
 
 ### 12.6 Built (0.13.41)
 
@@ -819,3 +822,516 @@ receiving vampire doesn't already have that card's `exclusiveKey`.
   - Herbert Westin's draw follows it.
 - **Cathedral:** Living Manse, a second Laptop Computer and an unmet
   requirement are refused, with a positive control.
+
+## 13. Wave D7: built (0.13.81)
+
+The owner's standing answer is to go with the recommended readings
+(§13.5).
+
+### 13.1 The cards' text and rulings
+
+- **Flak Jacket (100739)**, equipment, 1 pool: "Equipment. The minion with
+  this equipment may prevent 1 damage each combat."
+- **Bundi (100267)**, equipment, 2 pool: "Melee weapon. Strike: hand strike
+  at +1 damage. (This strike is both a hand strike and a melee weapon
+  strike). Bearer may prevent 1 damage from each melee weapon strike made
+  against him or her."
+
+KRCG has no rulings for Flak Jacket. The rulings for Bundi:
+
+- Preventing with it doesn't force the bearer to strike with it
+  [LSJ 19971215].
+- Its strike inherits every property of the base hand strike
+  [TOM 19960225] [LSJ 20071020], and effects that improve hand strikes
+  apply to it [LSJ 20071020].
+- You can't use it with a card that says "Strike: make a hand strike". You
+  can use it with "make a weapon strike" (Brute Force). That strike is
+  still a hand strike, so you can choose it under Immortal Grapple
+  [LSJ 20080702-1] [LSJ 20090114].
+
+### 13.2 Flak Jacket
+
+It's data only. It uses Kevlar Vest's clause,
+`preventByStrikeSource: { fromGun: 1, otherwise: 1 }`, with no
+`exclusiveKey`, because the card prints no "only one". The latch is
+`cf.usedThisCombat`, by card instance, and a new combat starts a new one.
+
+### 13.3 A strike that is two kinds at once
+
+`Strike.source` says where the damage formula comes from, so it can't say
+what kind a strike is. A card's hand strike has `source: "card"`, Bundi's
+has `"weapon"`, and the granted dodge and combat-ends strikes are built
+from `HAND_STRIKE`. The optional field `Strike.handStrike` marks a hand
+strike whatever its source, and `isHandStrike` in `src/engine/state.ts` is
+the one question. The other kinds already have a reader: `meleeWeaponOf`
+for a melee weapon strike, and `strike.dodge` for a dodge.
+
+These places set the field:
+
+| Strike | Set in |
+| --- | --- |
+| Bundi's own strike | `chooseWeaponStrike`, from the spec's `weapon.handStrike` |
+| "Use a melee weapon strike" with Bundi | The `useWeapon` branch of `chooseCardStrike`, copied from the weapon |
+| A card's "Strike: hand strike at +N" | `chooseCardStrike`, when `makesHandStrike` in `compile.ts` says so |
+| An ally's printed hand strike (Escaped Mental Patient) | `chooseWeaponStrike`, with its `hand` parameter |
+| "A hand strike" declared for a card played by hand | `submitStrike` in `handplay.ts`, unless a weapon is played |
+
+`makesHandStrike` covers `strikeHandBonus` unless it's `ranged`, and
+Sculpt the Flesh superior. Every `strikeHandBonus` card prints "Strike:
+hand strike" except Earthshock ("strength ranged damage"). A test pins
+that list.
+
+These places ask about a hand strike:
+
+| Place | Bundi's strike |
+| --- | --- |
+| Wolf Claws, Bone Spur, and Hektor's aggravated damage | Aggravated |
+| `fromHandStrike` on the damage (Forearm Block) | Prevented as a hand strike |
+| Card strikes under Immortal Grapple | Needs `makesHandStrike` |
+| A card's melee weapon choice under Immortal Grapple | Offered. Other weapons aren't |
+| A weapon's own strike under Immortal Grapple | Offered. Other weapons' strikes aren't |
+| Haymaker's bonus | Keeps asking `source`, because the card fixes a plain hand strike |
+
+Bundi's strike is still a melee weapon strike for Armor of Vitality, Blood
+Fury, and another Bundi.
+
+### 13.4 Bundi
+
+- `weapon.handStrike: true` marks its strike (§13.3).
+- The permanent clause `preventEachMeleeStrike: 1` is its prevention. It's
+  offered when the damage is from the opposing minion's melee weapon
+  strike, and this Bundi hasn't prevented any of that damage yet.
+- `preventDamageAbility` has a new `"strike"` scope. It records the card on
+  the damage item, in `PendingDamage.preventedBy`, instead of on a round or
+  combat latch. One melee weapon strike makes one damage item, because
+  only ammunition splits a strike's damage in two.
+- Preventing doesn't set `committedStrike` [LSJ 19971215].
+
+### 13.5 Readings
+
+1. **Two Bundis each prevent 1 from one strike.** The card has no "only
+   one" clause, and each copy has its own ability.
+2. **Blood Fury stops a Bundi strike.** It's a strike with a weapon, and
+   being a hand strike too doesn't remove that.
+3. **"Cannot use equipment" stops both preventions.** Preventing with
+   equipment is using it.
+
+### 13.6 Tests
+
+- `tests/cards/hand-strike-kinds.test.ts` covers the defects in §13.8 and
+  the forced strikes.
+- `tests/cards/brujah-camarilla-d7.test.ts` covers the two cards, including
+  when each strike and prevention isn't offered.
+
+Both cards are in the fuzz library.
+
+### 13.7 Existing tests changed
+
+- `bigger-strikes.test.ts` expected Brute Force to offer an ordinary melee
+  weapon under Immortal Grapple, citing [LSJ 20090114]. That ruling is
+  about Bundi, whose strike is a hand strike. The test now expects only the
+  hand strike.
+- `hand-play-permanents.test.ts` used Flak Jacket as its unbuilt
+  equipment. It now uses The Ancestor's Talisman.
+
+### 13.8 Engine defects found
+
+All but row 9 are fixed:
+
+| # | Defect | Fix |
+| --- | --- | --- |
+| 1 | A card's "use a melee weapon strike" didn't name its weapon | Fixed in 0.13.80 |
+| 2 | Under Immortal Grapple, Brute Force offered a sword, and Earthshock was offered | §13.3 |
+| 3 | Wolf Claws made a sword's damage aggravated | `isHandStrike` |
+| 4 | A card's hand strike (Undead Strength) wasn't a hand strike for Forearm Block or Hektor | `Strike.handStrike` |
+| 5 | Kevlar Vest was offered to a minion that can't use equipment | `equipmentBarred` in `compile.ts`. Lodin's ability shares the clause but isn't equipment, so it's still offered |
+| 6 | A weapon destroyed in the same strike step lost its marks | Fixed in 0.13.80 |
+| 7 | Haymaker's bonus also applied to an additional hand strike | The initial strike only |
+| 8 | The game stopped. A minion committed to a gun by its maneuver had no options after Immortal Grapple | The minion gets no strike [TOM 19951217]. The commitment ends there, so an additional strike is free |
+| 9 | The engine draws a replacement before the as-played period (page 7 puts it after), and `handSizeOf` ignores held replacements | Not fixed. D8 handles it for Infernal Pursuit only (§14.4) |
+| 10 | After Haymaker fixed a hand strike, or Wind Dance fixed a dodge, weapons and granted strikes were still offered | `strikeForced` in `state.ts`, asked by each strike source in play |
+| 11 | A card's "use a weapon strike" (Undead Strength, Brute Force) doesn't ask whether the minion can use equipment | Fixed in wave D8, for every card that strikes with a weapon in play: `orMeleeWeapon` (Undead Strength, Brute Force) and `orRangedWeapon` (Projectile) both ask `equipmentBarred` |
+
+## 14. Wave D8: built (0.13.82)
+
+The wave is Akram (G2), Stutter-Step, and Infernal Pursuit. §14.1 to §14.7
+are the design as it was approved, and §14.8 says what was built and where
+it differs.
+
+### 14.1 The cards' text and rulings
+
+- **Akram (G2) (200033)**, Brujah, capacity 8, `pot pre CEL QUI`: "Camarilla
+  primogen: Once each turn after completing combat, if Akram and the
+  opposing minion are still ready, Akram may burn 1 blood to begin another
+  combat with the opposing minion."
+- **Stutter-Step (101889)**, combat, no cost: "[cel] Strike: dodge. [CEL]
+  Strike: hand strike and dodge. Only usable if both strike: hand strike and
+  strike: dodges could be chosen (individually). Only usable at close range.
+  Not usable as an additional strike, and this vampire cannot use any
+  additional strikes this round."
+- **Infernal Pursuit (100980)**, combat, no cost: "[cel] Press. [CEL] For the
+  remainder of the combat, each time you replace a card (including when you
+  draw to replace this card), draw an additional card and discard down to
+  your hand size."
+
+**Akram**
+
+- The new combat loses "effects that end combat and then do something else
+  after combat (include continuing the action as if unblocked)… except for
+  unlock effects" [LSJ 19980109] [RTR 20020501].
+- He can't use it if a combat is already queued [RTR 20020501].
+- "Once each turn" is once during each player's turn [ANK 20180719-4].
+
+**Stutter-Step**
+
+- The strike is both a hand strike and a dodge. It can't be used if only
+  hand strikes, or only dodges, are allowed [LSJ 20010919].
+- The dodge protects from the opponent's strike, even one with first strike.
+  The hand strike inflicts damage in normal strike resolution
+  [ANK 20180913-1].
+- The minion can't play a card that provides an additional strike, even for
+  another effect of that card (Acrobatics) [LSJ 20011214-5].
+
+**Infernal Pursuit**
+
+- The discard needn't be a card just drawn [TOM 19950924].
+- If it's canceled as it's played, it has no effect and only one card is
+  drawn [LSJ 20021022].
+- After it's successfully played, a later card that's canceled as it's
+  played still gets the additional card [ANK 20191211].
+- If an effect would replace more than one card, replace and draw the
+  additional cards one replacement at a time, "discarding each time X cards
+  (where X is the number of extra cards you drew)" [ANK 20180925-1]
+  [LSJ 20100506]. Effects that make you discard are subject to it
+  [ANK 20180925-1].
+- With several copies, draw all the additional cards at once each time, then
+  discard down [TOM 19950921-2].
+
+### 14.2 Akram
+
+**What exists.**
+
+Psyche! queues a rematch through `cf.rematch`
+(`queueRematch`). The end branch of `settleCombat` then runs in this order:
+
+1. `burnOneFightAllies`.
+2. If `cf.rematch`, `dropLostToNewCombat`.
+3. `CombatEnded`, then the pop.
+4. `openAfterBlockCombat` (Fast Reaction; refuses when `cf.rematch`), or the
+   surviving after-combat riders.
+5. `notifyCombatEnded`, damage after combat, and held replacements.
+6. `expireHandSizeBonus`.
+7. If `cf.rematch` and both are ready, `pushCombat` with the same sides and
+   the same `fromBlock`.
+8. Undead Persistence's torpor, then Rötschreck's lock and torpor.
+
+**What is new.**
+
+A permanent clause, `rematchAfterCombat: { bloodCost: 1 }`, asked at the top
+of that branch, before step 1. The branch is reached after the end of round
+step has closed and the combat isn't continuing.
+
+- Raise an optional choice for Akram's controller, set
+  `cf.rematchAsked = true`, and return to `settle`.
+- On yes: emit `BloodBurned` 1, set the entry's `usedThisTurn`, and set
+  `cf.rematch = true`. `settle` re-enters the branch and the existing path
+  does the rest.
+- On no: nothing. The combat ends as it does now.
+
+The question is asked only when all of these hold:
+
+- Akram is a combatant, has at least 1 blood, and hasn't used it this turn.
+  `TurnBegan` resets `usedThisTurn` for every seat, which
+  is [ANK 20180719-4].
+- Both combatants are ready, and `burnOneFightAllies` isn't about to burn
+  either one.
+- `!cf.rematch`, and the action has no `queuedCombats`. Move that test out of
+  Psyche!'s gate into one helper, `combatQueued`, that
+  both use.
+
+"Camarilla primogen:" states his sect and title. It isn't a condition, and
+the engine reads other such prefixes the same way (Eugene, Gotsdam).
+
+The clause is a choice, not an end of round ability. Psyche! and Telepathic
+Tracking are played when combat "would end", so they come first. After a
+Psyche!, Akram's question isn't asked for that combat, but it's asked after
+the new one.
+
+**The trace.**
+
+**The action.** The new combat is part of the current action. `af.step`
+doesn't change. After a blocked action, it stays `"blocked"`, `fromBlock`
+carries over, and the action fails after the last combat.
+After a rush, the rush's own `outcome` stays with the first combat.
+
+**The combat.** `pushCombat` makes a new frame, so these start again: round
+1, range, once-each-combat latches (Flak Jacket), ammunition, credits,
+strength and hand size grants, `handStrikesAggravatedCombat`, and Infernal
+Pursuit. Locked state, blood, and damage already mended stay.
+
+**After combat.** `NEW_COMBAT_FATE` already decides:
+
+| Effect | Result |
+| --- | --- |
+| `continueAction`, `damage`, `gainBlood`, `stun`, `attachSelf`, `burnWindow` | Lost |
+| `burnCard`, `returnStoredBlood`, `outcome` | Kept |
+| "Combat ends, and unlock" (`unlockSelf`) | Kept: it's emitted as the strike resolves, so nothing is left to drop |
+| Rötschreck's lock and torpor | Lost when the rematch starts |
+| Held "after combat" replacements | Drawn before the new combat [LSJ 20001122] |
+| Fast Reaction | Not open after the first combat; open after the last one |
+
+**If one combatant leaves in between.** Damage after combat (FBI Special
+Affairs Division) can remove a combatant at step 5. Step 7 then starts no
+combat, and the blood stays burned.
+
+**Tests.**
+
+- He burns 1 blood, and a second combat begins at round 1 with the same
+  sides.
+- It's offered when he blocks, when he's blocked, and after a rush, and
+  against an ally.
+- It isn't offered with 0 blood, if either combatant is in torpor or burned,
+  after a combat he wasn't in, or a second time in the same turn.
+- It's offered again in the next player's turn.
+- It isn't offered after Psyche! `[CEL]` queues a combat, nor while Hedonism
+  has one queued. It's offered after Psyche!'s own combat.
+- After it's used, Psyche! can still be played at the end of the second
+  combat.
+- An opponent's "combat ends, continue the action as if unblocked"
+  (Torrent) is lost, and the action ends blocked.
+- Majesty's unlock survives.
+- Declining keeps Torrent's rider.
+- Flak Jacket is usable again in the second combat.
+- A held replacement is drawn before the second combat.
+- The action resolves once, after the second combat.
+
+### 14.3 Stutter-Step
+
+**What exists.** `strikeDodge`, `onlyAtCloseRange`, and
+`cf.noAdditionalStrikes` with its gates in `compile.ts`,
+`handplay.ts`, and `engine.ts`.
+
+**What is new**
+
+1. `strikeDodge` takes `withHandStrike: true`, which builds the strike in
+   §13.3.
+2. A usable rule, `notAsAdditionalStrike`: refuse when
+   `cf.strikeRound !== "normal"`. Today only the `additionalStrike` branch
+   has that check.
+3. The effect `noAdditionalStrikesSelf`: set
+   `cf.noAdditionalStrikes[side] = true` and `cf.additionalStrikes[side] = 0`,
+   as `fireAimRiders` does for Target Head.
+
+"Both could be chosen individually" is met by gates that exist: Immortal
+Grapple refuses it, a forced dodge or forced hand strike
+returns early, and a committed weapon offers no
+card strikes. No playable card bars only dodges.
+
+The basic mode is a plain `strikeDodge`, usable at any range and as an
+additional strike.
+
+**Tests**
+
+- `[CEL]`: the opponent's hand strike does nothing, and the opponent takes
+  strength damage.
+- `[CEL]` against a first strike: it dodges, and still inflicts damage.
+- `[CEL]` against "combat ends": no damage.
+- `[CEL]` against an undodgeable strike: both take damage.
+- `[CEL]` against a plain dodge, and against another Stutter-Step: no damage.
+- With Wolf Claws its damage is aggravated. Forearm Block prevents 2 of it.
+- Under Blood Fury it still inflicts damage.
+- `[CEL]` isn't offered at long range, as an additional strike, under
+  Immortal Grapple, after Haymaker, or after a weapon's maneuver.
+- After `[CEL]`, Blur and Acrobatics aren't offered that round. They're
+  offered in the next round.
+- `[cel]` is offered at long range and as an additional strike, isn't offered
+  under Immortal Grapple, and leaves later additional strikes alone.
+
+### 14.4 Infernal Pursuit
+
+**The replacement path today.**
+
+1. `scheduleReplacement` runs as the card is played. It
+   holds the draw if the card says so, or calls `drawToReplace` at once.
+2. `drawToReplace` checks the counter sink, then a store
+   redirect (Black Market Cache), then draws, then offers Learjet.
+3. `resolveCardPlay` releases an `afterResolve`,
+   `ownAction`, or canceled hold.
+4. The end of combat flushes `cf.drawAfterCombat` after the pop.
+
+The engine draws before the as-played period, but page 7 puts the draw after
+it. For this card the difference matters: if it draws first, the draw for
+Infernal Pursuit itself comes before the effect exists.
+
+**What is new.**
+
+1. **Its own replacement waits.** A per-mode flag, `replaceOnResolve: true`,
+   makes `scheduleReplacement` return a new `HeldReplacement` kind,
+   `"resolve"`. `resolveCardPlay` draws it after the card resolves. The
+   canceled and player-gone branches release it and draw as usual
+   [LSJ 20021022]. Only this card changes; moving every draw after the
+   as-played period is a separate piece of work (defect 9).
+2. **The grant.** `CombatFrame.replaceExtra?: SeatId[]`, one entry per
+   resolved copy. It dies with the frame.
+3. **The hook.** `drawToReplace` with kind `"replace"`, when the frame has N
+   entries for the seat, records `{ seat, n }` on
+   `cf.replaceExtraOwed`. The hook is skipped if the counter sink took the
+   replacement, because then no card was replaced.
+4. **The settlement.** `settle` handles `replaceExtraOwed` when the top frame
+   isn't a choice: draw up to N, count the X that arrived, and ask for X
+   discards, one at a time, from the whole hand. The discards aren't
+   replaced.
+5. **One replacement at a time.** A second replacement for the same seat
+   waits in the same queue until the first one's discards are done
+   [ANK 20180925-1].
+
+The effect is mandatory: the card doesn't say "may".
+
+**Which draws it reaches.**
+
+| Draw | Reached? |
+| --- | --- |
+| Any card that Methuselah plays and replaces during the combat, by any of their minions | Yes |
+| Infernal Pursuit's own replacement | Yes, the copy being resolved included |
+| A canceled card's replacement | Yes [ANK 20191211] |
+| A discard that's replaced during the combat | Yes [ANK 20180925-1] |
+| A held replacement released during the combat | Yes, one at a time |
+| "Do not replace until after combat" | No: the combat is over |
+| Held for the action, turn, or unlock phase | No, unless released during the combat |
+| Extra draws (kind `"extra"`), including its own and Learjet's | No: they aren't replacements |
+| The opponent's replacements | No |
+| A rematch or a later combat | No |
+
+**Store redirect.** The `drawFrom` choice supplies the replacement, and the
+extras are settled after the answer. Each extra can also be redirected.
+
+**Learjet.** Learjet's question [LSJ 20050224-4] is a choice frame, so it's
+answered before `settle` reaches the extras. Learjet's extra isn't a
+replacement, so it doesn't feed the grant.
+
+**Hand size.** Page 7 says that cards replaced later reduce your hand size,
+but `handSizeOf` ignores held replacements. Counting X
+instead of comparing with the hand size gives the ruling's result either way.
+
+**Tests.**
+
+- `[cel]`: a press, to continue or to end.
+- `[CEL]`: its own replacement brings two cards, and then one discard.
+- The discard can be a card that was already in hand.
+- The next combat card brings two cards and one discard, and so does the
+  first card in round 2.
+- Two copies: three cards and two discards, asked after all three are drawn.
+- Canceled as played: one card, no discard, and the next card replaces
+  normally.
+- After it's in effect, a canceled card still brings the additional card.
+- Brute Force (after combat): one card, no additional card.
+- With a card held until after combat, the hand ends at its reduced size: no
+  extra discard and no missing one.
+- An empty library: no additional card and no discard. One card left: the
+  replacement only.
+- The opponent's cards replace normally.
+- After the combat, and in a rematch, cards replace normally.
+- Visit from the Capuchin takes the replacement: no additional card.
+- Black Market Cache and Learjet, each with it, in the preceding order.
+- `[CEL]` isn't offered before range is determined, or during damage
+  resolution.
+
+### 14.5 Dodge readers to change
+
+- `inflict` returns early on `strike.dodge`. Stutter-Step's hand strike must
+  still inflict damage, so return only when the strike isn't a hand strike
+  too.
+- `aggravatedStrikeDamage` (Rötschreck's gate) needs the same condition.
+- The other readers ask whether the opponent dodged (`strikeDodged`), and
+  need no change.
+
+If both minions play Stutter-Step, each dodges the other, and neither is
+damaged. The strike card gate under Immortal Grapple also needs no change:
+`strikeDodge` isn't in `makesHandStrike`, so Stutter-Step stays refused
+[LSJ 20010919].
+
+### 14.6 Readings
+
+The owner's standing answer is to go with these:
+
+1. **Akram is asked before every other after-combat effect.** The new combat
+   makes the others lost [LSJ 19980109], so a later question would leave
+   nothing to lose.
+2. **A vampire held up by Undead Persistence is "still ready",** as it is
+   for Psyche! [LSJ 20030214].
+3. **Infernal Pursuit `[CEL]` is played in the determine range, before
+   strikes, and press steps.** `combatWindowFor` returns one window, so this
+   needs `combatWindowsFor`. If that's too costly, use before strikes only,
+   as for Bone Spur.
+4. **Learjet comes before Infernal Pursuit's additional card.** No ruling
+   gives an order.
+5. **Stutter-Step `[CEL]` loses additional strikes gained earlier in the
+   round:** "this vampire cannot use any additional strikes this round".
+
+### 14.7 Build order
+
+Build Stutter-Step first, because it reuses §13.3, then Akram, and then
+Infernal Pursuit. The AI needs a score for Akram's question, Stutter-Step
+`[CEL]`, and Infernal Pursuit's discard. After the wave, confirm both decks
+in `docs/card-status-by-set.md`, and propose a playstyle (§5.1, answer 8).
+`"bruiser"` is the starting suggestion.
+
+### 14.8 What was built
+
+The readings in §14.6 are built as written, reading 3 included.
+
+**Where it is**
+
+- **Stutter-Step:** `strikeDodge` with `withHandStrike`, the usable rule
+  `notAsAdditionalStrike`, and the effect `noAdditionalStrikesSelf`.
+  `dodgesOnly` in `state.ts` is the question `inflict` and
+  `aggravatedStrikeDamage` now ask.
+- **Akram:** `permanent.rematchAfterCombat`. `combatQueued` and
+  `burnedAtCombatEnd` in `state.ts` are shared with Psyche! and
+  `burnOneFightAllies`.
+- **Infernal Pursuit:** the effect `extraOnReplace`. `drawToReplace` queues
+  the replacement on `cf.replaceExtraOwed`, and `settleReplaceExtra` works
+  through the queue one step at a time.
+
+**What differs from the design**
+
+1. **Akram is asked through a handler hook, `onCombatEnding`,** and the
+   latch is `cf.endingAsked`, not `cf.rematchAsked`. The engine asks every
+   card in play once, so the loop doesn't know about his clause.
+2. **`cf.replaceExtra` holds the card's name and id as well as the seat,** so
+   that the discard question can name the card that asks it.
+3. **The flag for a late replacement is on the effect** (`ownReplacement`),
+   not on the mode. The handler answers `replacesOnResolve` per mode.
+4. **An action's own hold comes first.** Under Consign to Oblivion, Infernal
+   Pursuit's replacement waits for the end of the action like the others.
+5. **Each additional card is counted by watching the hand grow,** because a
+   store's question means the draw isn't finished when it's asked for.
+6. **Defect 11 was real, and wider than reported.** Projectile had it too
+   (§13.8).
+
+**The AI**
+
+- Akram's question is scored as a press, after the blood it costs. The AI
+  declines if its own strike ended the combat, or if he'd have no blood left.
+- Stutter-Step `[CEL]` carries the tag `strikeAndDodge`. It's worth the hand
+  strike, plus the dodge when the minion is losing.
+- Infernal Pursuit's discard uses the score that every forced discard has:
+  lose the card there are most of.
+
+**The decks.** Both are complete, and both play `"bruiser"`. Each has a style
+line of its own, because "Brujah" alone names the Anarch deck.
+
+**Tests.** `stutter-step.test.ts` (with defect 11), `akram.test.ts`, and
+`infernal-pursuit.test.ts` in `tests/cards/`, on the fixture
+`block-combat.ts`, and `tests/ai/brujah-camarilla-scoring.test.ts`. The
+three cards are in the fuzz game. The test for two replacements at once calls
+the engine's discard twice, rather than playing a card that does it.
+
+**Existing tests changed.** No rule expectation changed. Two tests list what
+the pool holds:
+
+- `brujah-data-wave.test.ts` lists the legacy Brujah that each wave built.
+  Akram joins the list.
+- `handprecons.test.ts` expected Camarilla Edition's Brujah among the
+  half-built decks. It's whole now, so the test expects it among the whole
+  ones.

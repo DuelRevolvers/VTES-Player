@@ -162,8 +162,8 @@ describe("the reader deals 'does not unlock as normal' where a built rule keeps 
     ).toMatch(/^a combat effect no tool applies yet: .*does not unlock as normal/);
   });
 
-  it("NEGATIVE: Wooden Stake stays refused, for its transfer", () => {
-    expect(refusal(card("Wooden Stake"))).toMatch(/^no tool moves a card in play from one minion to another yet: /);
+  it("NEGATIVE: a card that moves another card between minions stays refused", () => {
+    expect(refusal(card("Fleecing the Gaje"))).toMatch(/^no tool moves a card in play from one minion to another yet: /);
   });
 });
 

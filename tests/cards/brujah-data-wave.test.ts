@@ -190,6 +190,7 @@ describe("the opening (§0.2)", () => {
     201362, // Theo Bell (G2), D4
     200591, // Herbert Westin, D5
     200975, // Menele, D6
+    200033, // Akram, D8
   ];
 
   it("admits exactly those 12, the four built and the later waves', and no other legacy Brujah", () => {

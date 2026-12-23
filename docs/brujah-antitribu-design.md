@@ -1086,3 +1086,272 @@ in `src/ui/deckimport.ts`; Sabbat War is at 96%, waiting on wave 138.
   fixture exposed that the import report counts hand-played LIBRARY cards
   only, while the precon count includes hand-played vampires. The test
   now checks each kind against its own total.
+
+## 10. Wave 138 — design (equipment that moves)
+
+Status: **APPROVED (owner, 2026-12-22).** All five answers in §10.6 are
+as recommended.
+
+Four cards. After this wave Sabbat War is at 100%, and Bundle C is
+finished (§2).
+
+### 10.1 The cards (printed text from `data/vtes-raw.json`)
+
+| Card | Id | Text |
+| --- | --- | --- |
+| Sword of Judgment | 101919 | Equipment, Brujah antitribu, 2 pool. Unique melee weapon. Strength+1 damage each strike, with an optional additional strike (limited) each round. Only usable by Brujah antitribu. |
+| Wooden Stake | 102192 | Equipment, no cost. Melee weapon. Strike: strength damage. If more than 1 damage is inflicted on an opposing vampire by this weapon in a given combat, that vampire is sent to torpor. In that case, this card is transferred to that vampire, and he or she doesn't unlock as normal during the unlock phase as long as he or she remains in torpor. |
+| Pier 13, Port of Baltimore | 101400 | Equipment, **2 blood**. This equipment card represents a location and does not count as equipment while in play. Unique. During your influence phase, this minion may equip with a non-location, non-unique equipment card from your hand (requirements and cost apply as normal). This is not an action and cannot be blocked. |
+| Rave | 101549 | Action, no cost. +1 stealth action. Move as much blood (or life) and/or equipment from the acting minion to any ready vampires you control. |
+
+The rulings that shape the build:
+
+- **Sword of Judgment:** the additional strike is there even if the
+  bearer doesn't use the Sword's strike [LSJ 20030213-2]. In the same
+  thread, LSJ gives the reason: a weapon's maneuver is tied to striking
+  with it, and its other effects aren't.
+- **Clan equipment, 25 cards including the Sword:** once in play, another
+  minion that doesn't meet the requirements can take it with the equip
+  action [ANK 20180719-3]. The reason given is that requirements are for
+  playing the card, and moving it isn't playing it.
+- **Wooden Stake:** the "doesn't unlock" effect goes on if the Stake is
+  burned or moved, and if the victim can't have equipment, the Stake is
+  burned and the effect still applies [LSJ 19980831]. An infernal
+  vampire's controller can still pay to unlock them [LSJ 20050114].
+- **Pier 13:** when its controller changes, the new controller puts it on
+  any minion of theirs, or it's burned if they have none [RTR 19960112].
+  An action that targets it is directed at its controller
+  [LSJ 20090324]. It's equipment in hand, library and ash heap, both
+  equipment and a location as it's played, and only a location in play
+  [LSJ 20080114].
+- **Rave** has no rulings.
+
+### 10.2 What the rules already settle
+
+These need no answer from the owner:
+
+- **Pier 13 works once each influence phase.** "During X, do Y" means one
+  Y for each X (p. 16).
+- **Pier 13's equip isn't an action.** So it needs no unlocked minion, it
+  can't be blocked, and "after a successful equip action" (Herbert
+  Westin, Baseball Bat) doesn't follow it.
+- **Rave's details are fixed when it's announced.** "All details of the
+  action are defined when the action is announced, including the
+  target(s), the cost, the effects" (p. 25). The equip action says the
+  same about the cards it takes (p. 21). This answers the handoff's
+  question about when the player chooses.
+- **Rave can take an ally's last life.** "As much … as" sets no floor, and
+  an ally with no life is burned (p. 32). The equipment and the life move
+  together, so the planned equipment still arrives.
+- **Wooden Stake counts its own damage only,** over the whole combat,
+  after prevention (owner, 2026-12-18, `brujah-camarilla-design.md` §5.1).
+
+### 10.3 What already exists
+
+- **Sword of Judgment:** the strike is `weapon: { damage: null,
+  handBonus: 1 }`. `grantAdditionalStrikeTo(minion, 1, true)` grants a
+  limited additional strike, and `usedLimitedAddl` holds the one limited
+  source each round.
+- **Wooden Stake:** the strike is `handBonus: 0`. `PendingDamage` already
+  carries `fromMeleeWeapon`, the card the damage came from, and
+  `resolveCombatDamage` is the one place combat damage lands after
+  prevention. `vampireToTorpor` is the one way into torpor, and
+  `EquipmentMoved` moves a card with its counters.
+- **Pier 13:** `notEquipment` with the tags `location` and
+  `notEquipment` is the pattern of Palatial Estate and three others.
+  `playFromHandChoices` and `applyPlayFromHand` already equip from the
+  hand at normal cost, with `nonUniqueOnly` and `nonLocationOnly`.
+  `abilityOptionsFor` already asks for abilities in `turn.influence`.
+- **Rave:** `mayTakeEquipment` is the question every equipment move
+  should ask, and Cathedral's `carryBlood` moves blood as `BloodBurned`
+  plus `BloodGained`.
+
+### 10.4 What is new
+
+1. **`weapon.usableByClan`, for the Sword.** The weapon's options aren't
+   offered to a bearer of another clan. The strike cards that let a
+   minion "use a melee weapon strike" (`orMeleeWeapon`, Anticipation and
+   others) list weapons themselves, so that list asks the same question.
+2. **`weapon.additionalStrikeEachRound`, for the Sword.** An option in
+   `combat.chooseStrike`, in the normal pair of strikes, where the
+   additional-strike cards are offered. It's once each round, and only if
+   no other limited source was used. It commits nothing, so any strike
+   may follow. It isn't offered when additional strikes are barred
+   (Target Head) or when the bearer can't use equipment.
+   `additionalStrikeSelf` (AK-47) stays separate, because it commits the
+   strike to the weapon.
+3. **`weapon.torporOverDamage: 1`, for the Stake.** It rides on the
+   strike and then on the damage, so it works even if the Stake has left
+   play by then. The combat frame adds up the damage for each weapon and
+   victim. When the total passes 1, the vampire is sent to torpor through
+   `vampireToTorpor`, after all the damage of that strike resolution is
+   handled (p. 31). An ally isn't affected.
+4. **`MinionState.noUnlockWhileInTorpor`, for the Stake.** It's set on the
+   vampire, not on the card, so it outlives the Stake. The unlock sweep
+   reads it, and `LeftTorpor` clears it. The Stake's move is an
+   `EquipmentMoved`, or a burn if the vampire can't have equipment. The
+   Stake then belongs to the vampire like any equipment, so another
+   minion can take it.
+5. **`permanent.phaseEquip`, for Pier 13.** One option for each card and
+   payment, in `turn.influence`, once each phase.
+6. **`moveToVampires`, for Rave.** An action effect with a plan that's
+   chosen at announcement, through choice frames raised before the table
+   answers the action:
+   - One question for each piece of equipment: which ready vampire gets
+     it, or leave it.
+   - Then one question for each ready vampire: how much blood, from 0 to
+     what the actor has left, capped at the room that vampire has.
+   - The plan must move at least one thing, and Rave isn't offered when
+     nothing could move.
+   - At resolution, everything moves at once. A vampire that's no longer
+     ready gets nothing, and their share stays with the actor.
+
+   Choice frames, because one option for each full plan would run to
+   thousands for a vampire with 10 blood and five receivers.
+7. **One helper for a location on a minion,** if question 4 is a yes.
+
+### 10.5 Gaps found while reading the code
+
+I found these by reading; no test has shown them yet. Each gets a failing
+test before its fix.
+
+- **`mayTakeEquipment` doesn't ask `cannotBeEquipped`.** So Bone Shambler
+  and Gravebound Drone ("cannot have or use equipment") can take a weapon
+  with the basic equip action. Nod's `rearrangeFeasible` has the same gap.
+- **`bearerRefuses` doesn't ask `cannotBeEquipped` or `exclusiveKey`.** So
+  an equip from the hand outside an action (Contraband, White Lily) can
+  give a minion a second "only one" card. Pier 13 uses this path.
+- **Ravnos Cache can't pay on that path.** "Minions you control can lock
+  this location to use those counters to pay some or all of the … cost of
+  equipment they equip", but `playFromHandChoices` never offers
+  `paymentSplits`. Pier 13 needs it.
+- **A location on a minion can't be stolen or voted on.** The target lists
+  for Dominate Kine, New Management and Disputed Territory read only
+  `seat.permanents` (question 4).
+
+### 10.6 Questions for the owner
+
+1. **Moving equipment to a minion that doesn't meet its requirement.** On
+   2026-12-18 you chose to check it (`brujah-camarilla-design.md` §12.5).
+   I hadn't shown you [ANK 20180719-3], which says the opposite, and not
+   only for the Sword. It covers seven cards already built: Blade of
+   Bellona, Enchanted Marionette, Femur of Toomler, Kali's Fang, Mummy's
+   Tongue, Shilmulo Tarot and Treasured Samadji. The rulebook agrees: "If
+   the equipment refers to a type of bearer … then the equipment can be
+   used only by that type of bearer" (p. 41). So a minion may hold what
+   it can't use.
+
+   **Recommended: remove the check for every move** (the equip action,
+   Cathedral and Rave), not only for the Sword. Then a card that names
+   its bearer works only for that bearer. That adds a clan condition to
+   Enchanted Marionette ("This Malkavian antitribu"), Treasured Samadji's
+   bleed and Shilmulo Tarot ("This Ravnos"), and Sword of the Archangel's
+   cancel ("this Salubri"). The alternative is an exception for the Sword
+   alone, which leaves the other seven against their own ruling.
+2. **Rave, when the actor has less blood at resolution than planned**
+   (they paid for a stealth card, for example). The card and the rules
+   don't say who goes short. **Recommended:** fill the vampires in the
+   order you named them until the blood runs out.
+3. **Wooden Stake, when the trip to torpor is stopped or delayed.** "That
+   vampire is sent to torpor. In that case, this card is transferred to
+   that vampire". In the [LSJ 19980831] thread, LSJ says the transfer
+   happens when the victim goes to torpor. **Recommended:** the Stake
+   moves when the vampire arrives. So it stays with its bearer if a Minor
+   Boon stops the trip or Amaranth replaces it, and with Undead
+   Persistence it moves when combat ends.
+4. **Stealing a location that's on a minion.** [RTR 19960112] covers Pier
+   13 and names Palatial Estate and Disputed Territory, but today only
+   Malkavian Time Auction can change who controls such a card.
+   **Recommended:** fix it in this wave with one helper that every
+   "location" question uses. The new controller chooses the minion. This
+   also changes four built cards: Palatial Estate, Catacombs, Living
+   Manse and Sacré-Cœur Cathedral. The alternative is to leave it for a
+   wave of its own, and then Pier 13 would join the pool with a ruling
+   that rarely applies.
+5. **Pier 13 on a vampire in torpor.** "During your influence phase, this
+   minion may equip". The rulebook's "any ready minion" (p. 21) is about
+   the equip action, and this isn't one. **Recommended:** it works in
+   torpor, like other abilities [LSJ 20011022].
+
+### 10.7 Tests (scenario, per card)
+
+- **Sword of Judgment:** strength+1; the additional strike follows a hand
+  strike as well as the Sword's; once each round, and again in round 2;
+  not with another limited source, and not under Target Head; another
+  clan's bearer can take it but gets neither the strike nor the
+  additional strike, not even through a "melee weapon strike" card; only
+  a Brujah antitribu can play it from the hand.
+- **Wooden Stake:** 2 damage in one strike, and 1 plus 1 over two rounds,
+  send the vampire to torpor with the Stake on them; 1 damage, prevented
+  damage, damage from another source, and an ally don't; the count
+  starts again in the next combat; the vampire stays locked through their
+  unlock phase, also after the Stake is burned or taken; they unlock
+  normally after a rescue; a fixture vampire that can't have equipment
+  burns the Stake and still doesn't unlock; the cases in question 3.
+- **Pier 13:** costs 2 blood; offered once each influence phase, for a
+  locked minion too; not for a unique card, a location, a card whose
+  requirement or cost isn't met, or a second "only one" card; Ravnos
+  Cache can pay; never offered to the equip action or to "burn an
+  equipment"; a contested copy; the cases in questions 4 and 5.
+- **Rave:** blood and equipment to two vampires; from an ally, its last
+  life included; undirected, +1 stealth; the plan is known before blocks;
+  a blocked Rave moves nothing; a receiver sent to torpor before
+  resolution; no more than a vampire's room; not offered with no other
+  ready vampire or nothing to move; Living Manse stays; question 2.
+- **The four gaps in §10.5,** each with a positive control.
+- **Existing tests that change:** `tests/ui/handprecons.test.ts` (a new
+  negative control in place of this deck; Black Hand Toreador antitribu
+  becomes dealable at Any card tables),
+  `tests/cards/hand-play-unlock.test.ts` (a new refused card in place of
+  the Stake), and `tests/cards/equip-from-minion.test.ts` (the
+  requirement tests, if question 1 is a yes).
+
+### 10.8 When the deck is whole
+
+- **Playstyle:** "bruiser" in `config/deck-playstyles.json`, like the
+  other two Brujah antitribu decks.
+- **Play-style line:** `src/ui/deckimport.ts` keys lines by deck name, so
+  Sabbat War would show Third Edition's line about Kine Resources
+  Contested and Crusades, which it doesn't have. I'd key the line by set
+  and name, with the name alone as the fallback. That also solves the two
+  Camarilla "Brujah" decks after D8.
+
+### 10.9 Built (0.13.80)
+
+All four cards, with scenario tests in
+`tests/cards/brujah-antitribu-equipment.test.ts`. **Sabbat War Brujah
+antitribu is at 100%**, and Bundle C is finished. Black Hand's Toreador
+antitribu, which waited on Wooden Stake alone, is dealable at an Any card
+table.
+
+- **Rave's plan uses the pre-announcement picker** that Bloodlust uses,
+  through the new hook `prePlayPlan`. So the plan is complete while Rave
+  is still in hand, before anyone can cancel or block it. For the blood,
+  each question offers every vampire and amount, instead of one question
+  for each vampire as §10.4 planned. The player then names the order, and
+  question 2's answer depends on that order.
+- **The Stake moves on arrival** (`stakeArrives`), called wherever a
+  vampire goes to torpor. `MinionState.stakedBy` marks the trip.
+  `TorporPrevented` clears it, and `deferTorpor` (Undead Persistence)
+  puts it back.
+- **`locationsOf` is the one list of a Methuselah's locations,** on a
+  minion or not. `changePermanentControl` asks the new controller for a
+  bearer, so every steal gets it. Malkavian Time Auction gave up its own
+  copy for these locations.
+- **The four gaps in §10.5 were real, and are fixed.**
+- **Found:** `EquipmentMoved` left an old `controller` on a card whose
+  control had changed before. It follows the bearer now.
+- **Found:** General Perfidio Díos, War Ghoul, Open War, hand-size
+  effects that count locations, and Savannah's lock price also missed a
+  location on a minion.
+- **Found:** a card that says "use a melee weapon strike" (Brute Force)
+  made the weapon's strike without naming the weapon, so the Stake's
+  clause and Armor of Vitality missed it. The strike names it now.
+- **Found in review:** a weapon destroyed by the opposing strike in the
+  same step lost its marks, because they were read as each blow landed.
+  `marksAtStart` reads them before either blow. A stolen location also
+  stayed with its old controller when its bearer was stolen later, and
+  an equip-from-hand payment (`handPay`) has its own param, so that an
+  action card doesn't spend Ravnos Cache on itself.
+- **Play-style lines** can be keyed `<set>|<name>`, with the name alone
+  as the fallback. Sabbat War's deck has its own line.

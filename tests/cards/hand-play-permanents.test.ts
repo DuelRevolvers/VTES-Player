@@ -116,12 +116,12 @@ function carried(state: GameState, name: string, id: string, extra: Partial<Perm
 
 describe("the reader deals an equipment card or retainer by its outside", () => {
   it("a plain equipment card: the equip action, and its text used by hand", () => {
-    const v = handCardDef(card("Flak Jacket"));
+    const v = handCardDef(card("The Ancestor's Talisman"));
     if (!("def" in v)) throw new Error(v.refused);
     expect(v.def.types).toEqual(["Equipment"]);
     expect(v.def.weapon).toBeUndefined();
     expect(v.def.life).toBeUndefined();
-    expect(v.def.ability).toBe("The minion with this equipment may prevent 1 damage each combat.");
+    expect(v.def.ability).toBe("The bearer gets +1 intercept during actions requiring Dominate [dom] or Presence [pre].");
   });
 
   it("a retainer's life comes from its header (p. 22)", () => {

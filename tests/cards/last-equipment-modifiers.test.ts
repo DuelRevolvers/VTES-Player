@@ -119,6 +119,8 @@ describe("every equipment card is tagged `equipment` (§1)", () => {
       "Catacombs",
       "Living Manse",
       "Palatial Estate",
+      // Bundle C wave 138.
+      "Pier 13, Port of Baltimore",
       "Sacré-Cœur Cathedral, France",
     ]);
   });
