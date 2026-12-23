@@ -330,7 +330,7 @@ describe("a coin flip", () => {
     const dp = engine.decision()!;
     expect(dp.seat).toBe("Alice");
     expect(dp.options.some((o) => o.id.startsWith("play:Walk through Arcadia"))).toBe(true);
-    const weights = { blood: 1000, hand: -1500, finishActions: 0 };
+    const weights = { fitted: 0, blood: 1000, hand: -1500, finishActions: 0 };
     const agent = new Agent({ registry, seed: 5, weights });
     const id = agent.decide(dp, dp.options, viewFor(engine.state, "Alice"), redactFor(engine.state, "Alice"));
     expect(agent.simulationsRun).toBeGreaterThan(1);

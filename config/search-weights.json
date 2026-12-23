@@ -1,6 +1,6 @@
 {
   "about": "Fitted by scripts/fit-search-weights.mts (docs/ai-value-function-design.md §5.9). An estimate of a living seat's final VP is victoryPoints + intercept + the sum of weights x features (src/ai/features.ts). An ousted seat's is its victoryPoints.",
-  "reviewedByOwner": false,
+  "reviewedByOwner": true,
   "unit": "victory points still to be scored",
   "poolSplit": 8,
   "intercept": -0.295817,

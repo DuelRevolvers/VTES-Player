@@ -74,6 +74,8 @@ function contest(pool: number): GameState {
   return state;
 }
 
+/** The lookahead has sentences for the hand-set weights only. */
+const BY_HAND = { fitted: 0 };
 const BLEEDS = "Bleeds Bob, its prey, for 1.";
 
 describe("a reason for the move that was made", () => {
@@ -82,7 +84,7 @@ describe("a reason for the move that was made", () => {
     // wants and could explain.
     const state = threeSeatGame();
     state.seats[0]!.hand = [];
-    const x = ask(state, { weights: { preyPool: 40 } });
+    const x = ask(state, { weights: { ...BY_HAND, preyPool: 40 } });
     expect([x.own, x.ownReason]).toEqual(["bleed:V1", BLEEDS]);
     expect(x.chosen).not.toBe("bleed:V1");
     expect(x.reason).toBeNull();
@@ -94,34 +96,34 @@ describe("a reason for the move that was made", () => {
     const state = threeSeatGame();
     state.seats[0]!.hand = [];
     const policyWeights = { bleedPrey: 0.1, bleedPerPoint: 0, hunt: -5 };
-    const x = ask(state, { policyWeights });
+    const x = ask(state, { policyWeights, weights: BY_HAND });
     expect(x.own).not.toBe("bleed:V1");
     expect(x.ownReason).toBeNull();
     expect([x.chosen, x.reason]).toEqual(["bleed:V1", BLEEDS]);
     // When the pool is worth hardly more than the difference, the same bleed
     // isn't clearly about it.
-    const close = ask(state, { policyWeights, weights: { preyPool: -0.36 } });
+    const close = ask(state, { policyWeights, weights: { ...BY_HAND, preyPool: -0.36 } });
     expect([close.chosen, close.reason]).toEqual(["bleed:V1", null]);
   });
 
   it("a contested card kept, or given up for the last pool, whichever way the policy leaned", () => {
     const kept = new Set<boolean>();
     for (let seed = 1; seed <= 12; seed++) {
-      const x = ask(contest(10), { seed });
+      const x = ask(contest(10), { seed, weights: BY_HAND });
       expect(x.chosen).toMatch(/:pay$/);
       // The policy flips a coin here. Whether the search overruled it is the
       // bot's own business, so the line is the same.
       kept.add(x.own === x.chosen);
       expect(x.reason).toBe("Pays to keep the contested card, which yielding would burn.");
 
-      const poor = ask(contest(1), { seed });
+      const poor = ask(contest(1), { seed, weights: BY_HAND });
       expect(poor.chosen).toMatch(/:yield$/);
       expect(poor.reason).toBe("Yields the contested card: paying would take Alice's last pool.");
     }
     expect(kept.size).toBe(2);
     // With a contested card worth nothing, it yields to save a pool, and
     // there is no sentence for that.
-    const cheap = ask(contest(10), { weights: { contested: 0 } });
+    const cheap = ask(contest(10), { weights: { ...BY_HAND, contested: 0 } });
     expect(cheap.chosen).toMatch(/:yield$/);
     expect(cheap.reason).toBeNull();
   });
@@ -233,7 +235,7 @@ describe("nothing hidden", () => {
       blockBleed: 0.1,
       blockPerBleedPoint: 0,
     };
-    const agent = new SearchAgent({ registry, seed: 9, policyWeights });
+    const agent = new SearchAgent({ registry, seed: 9, policyWeights, weights: BY_HAND });
     const policy = new HeuristicAgent({ weights: policyWeights });
     const seen = { choices: 0, lines: 0, lookahead: 0, otherHands: 0, otherOptions: 0 };
     for (let i = 0; ; i++) {
@@ -286,7 +288,7 @@ describe("nothing hidden", () => {
     state.knowledge = { Alice: ["d1"] };
     state.seats[0]!.deckList = { crypt: [], library: ["Conditioning", "Villein"] };
     state.seats[0]!.library = [{ id: "l1", name: "Villein" }];
-    const agent = new SearchAgent({ registry, seed: 3 });
+    const agent = new SearchAgent({ registry, seed: 3, weights: BY_HAND });
     const dp = new VtesEngine(state, registry).decision()!;
     const masked = redactFor(state, "Alice");
     // What it holds, and knows of its deck, is there to be seen.

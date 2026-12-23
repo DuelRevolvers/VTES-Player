@@ -210,7 +210,8 @@ const MIXED = [
 const SEATS: SeatId[] = ["A", "B", "C", "D"];
 const MAX_TURNS = 60;
 const CHUNK = 7;
-const SEARCHER: Partial<SearchWeights> = { contested: 4, finishActions: 1 };
+// On the hand-set weights, or the next fit would learn from the last one.
+const SEARCHER: Partial<SearchWeights> = { contested: 4, finishActions: 1, fitted: 0 };
 
 interface Plan {
   table: string;

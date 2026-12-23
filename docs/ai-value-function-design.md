@@ -281,8 +281,8 @@ earlier work.
 - **Bench:** run both settings on Hecata, 240 games each:
 
   ```sh
-  npm run bench -- --search board=3 --deals 60 --precon Hecata
-  npm run bench -- --search uncontrolled=1.3 --deals 60 --precon Hecata
+  npm run bench -- --search fitted=0,board=3 --deals 60 --precon Hecata
+  npm run bench -- --search fitted=0,uncontrolled=1.3 --deals 60 --precon Hecata
   ```
 
   Then run the better setting on all four decks, 240 games each, with
@@ -641,11 +641,17 @@ decision averages 1.8 ms, 95% take 8 ms or less, and the longest took
   can't show what the bot holds. Most overrules stay silent, because no
   public reason explains them.
 
-### 9.4 Fitted weights: better, and switched off for review
+### 9.4 Fitted weights: better, and on
 
 `scripts/fit-search-weights.mts` fitted `config/search-weights.json` from
 2,002 games. On 604 games that it hadn't seen, the fitted weights predict
-future VP better than the hand-set weights on every table.
+future VP better than the hand-set weights on every table. The owner
+approved them on December 23, 2026.
+
+To turn them off, set `fitted` to 0 in `DEFAULT_SEARCH_WEIGHTS`
+(`src/ai/search.ts`). The Hard bot then plays on the hand-set weights again.
+One test expects the default, and the tests of the hand-set weights set
+`fitted: 0` themselves.
 
 `fitted: 1` against the hand-set weights, search against search:
 
@@ -656,7 +662,11 @@ future VP better than the hand-set weights on every table.
 | Mixed, decks that no tuning used | 800 | +0.07 ±0.10 |
 | Mirror | 960 | +0.04 ±0.10 |
 
-Before you review them, note the following:
+A shorter rerun on the cards of 0.13.88, over 300 games at three mixed tables,
+gave +0.19 ±0.17 against the hand-set weights and +1.09 ±0.12 against the
+Normal bot. The +0.81 in §9.1 is for the hand-set weights.
+
+What to know about them:
 
 - **On their own, they can score ousting your prey as a loss,** because the
   next prey usually has more pool. So `fitted: 1` keeps the hand-set prices

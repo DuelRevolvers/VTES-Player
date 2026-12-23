@@ -160,7 +160,7 @@ deduction**, because deck lists are private in VTES.
 ```
 npm run bench -- --search 1 --deals 30 --precon Hecata
 npm run bench -- --search lookahead=0 --deals 30     # the control
-npm run bench -- --search pool=4,preyPool=-3 --deals 30
+npm run bench -- --search fitted=0,pool=4,preyPool=-3 --deals 30
 ```
 
 `--search` puts the search agent in the challenger seat; its value weights

@@ -138,7 +138,7 @@ describe("an option nobody looked at", () => {
     state.seats[0]!.hand = [];
     const dp = new VtesEngine(state, registry).decision()!;
     const ask = (maxSteps: number): string =>
-      new SearchAgent({ registry, seed: 3, maxSteps, weights: { preyPool: 40 } }).decide(
+      new SearchAgent({ registry, seed: 3, maxSteps, weights: { fitted: 0, preyPool: 40 } }).decide(
         dp,
         dp.options,
         viewFor(state, "Alice"),

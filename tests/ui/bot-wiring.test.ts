@@ -128,7 +128,8 @@ describe("the screens use those functions", () => {
   });
 });
 
-/** Alice and Bob contest a card, and Alice's Hard bot settles hers. */
+/** Alice and Bob contest a card, and Alice's search bot settles hers. It
+ *  plays on the hand-set weights, which have a reason for a contest. */
 function contest(pool: number): LocalTransport {
   const state = threeSeatGame();
   const library = (id: string) => ({
@@ -148,8 +149,9 @@ function contest(pool: number): LocalTransport {
     unlockAbilitiesDone: false,
   });
   const t = new LocalTransport({ setup, explainBots: true });
-  (t as unknown as { engine: VtesEngine }).engine = new VtesEngine(state, buildHandlerRegistry());
-  t.setAgent("Alice", botAgentFor("Alice", { difficulty: "hard" }));
+  const registry = buildHandlerRegistry();
+  (t as unknown as { engine: VtesEngine }).engine = new VtesEngine(state, registry);
+  t.setAgent("Alice", new SearchAgent({ registry, seed: 3, weights: { fitted: 0 } }));
   return t;
 }
 
