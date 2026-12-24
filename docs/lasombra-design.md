@@ -1,6 +1,6 @@
 # Bundle G — Lasombra and Kiasyd
 
-Status: **waves G1 to G5 BUILT** (December 23, 2026; §8). The rest is planned.
+Status: **waves G1 to G7 BUILT** (December 23, 2026; §8). The rest is planned.
 The owner opened the bundle and said to use the recommended answer on each
 open question, so §5 records the answers that the waves use.
 
@@ -352,6 +352,8 @@ round [TOM 19960521].
 
 ### Wave G6 — strikes that a card gives each round (5)
 
+**BUILT** (December 23, 2026). §8.6 lists what differs from this section.
+
 | Card | Decks | Needs | Built? |
 | --- | --- | --- | --- |
 | Antón de Concepción (G4), archbishop | P×2 | 1 optional maneuver in the first round of combat. | `roundManeuvers` (`state.ts:4491`) is filled from a card's rider (`engine.ts:6127`). New: a static that fills it at combat start. |
@@ -386,6 +388,8 @@ reads `spec.permanent.statics`.
   strike with it.
 
 ### Wave G7 — taking from the opponent (3)
+
+**BUILT** (December 23, 2026). §8.7 lists what differs from this section.
 
 | Card | Decks | Needs | Built? |
 | --- | --- | --- | --- |
@@ -827,7 +831,8 @@ V5 "Lasombra" deck show different lines.
 3. **A crypt static can't offer a ranged strike.** The offer for
    `rangedDamageStrike` returns early unless a mode has an `attachSelf` grant
    (`compile.ts:21206`). Read only. It's harmless until Aurora, unless E4 or
-   G6 fixes it first.
+   G6 fixes it first. **Settled:** a vampire's own strike has its own offer,
+   `permanent.ownStrike` (§8.6).
 4. **`actionDamageMinion` takes ready minions only,** so it can't be reused
    for a card that says "any minion" without a flag (`compile.ts:3120`). Read
    only. Not a defect for the cards that use it, which print "ready".
@@ -864,11 +869,12 @@ V5 "Lasombra" deck show different lines.
 10. **FIXED in G5 (§8.5). A strike card's maneuver was a credit for the whole
     combat.** It must be used by playing the card in the determine range step,
     and then that card is the strike (p. 29).
-11. **Aid from Bats' superior has no maneuver.** It prints "As above, with 1
-    optional press", which includes the basic maneuver. The spec has only the
-    press. Read only. Not fixed.
-12. **Obedient Flesh's maneuver lasts too long.** It prints "this round", but
-    the spec uses the credit for the whole combat. Read only. Not fixed.
+11. **FIXED in G6 (§8.6). Aid from Bats' superior had no maneuver.** It prints
+    "As above, with 1 optional press", which includes the basic maneuver. No
+    other built strike card has the same gap.
+12. **FIXED in G7 (§8.7). Obedient Flesh's maneuver lasted too long.** It
+    prints "this round", but the spec used the credit for the whole combat.
+    Darkness Within needed the same fix.
 13. **A strike committed to a weapon stops additional strike cards and aim
     cards from the hand.** Only strikes should be stopped (p. 29). Read only.
     Not fixed.
@@ -878,6 +884,18 @@ V5 "Lasombra" deck show different lines.
     are already built.
 15. **A strike card played by hand can't be played for its maneuver** in the
     determine range step. Read only. Not fixed.
+16. **Projectile isn't offered after its gun's maneuver.** "A minion who
+    maneuvers with a gun may still use Projectile to shoot with that gun as
+    his initial strike that round" [LSJ 20050304]. Defect 13 is the cause.
+    Read only. Not fixed.
+17. **Projectile skips three limits on a weapon:** not usable in the first
+    round, only at long range, and not in the round it was attached. The
+    weapon's own strike checks them. Read only. Not fixed.
+18. **Telepathic Tracking's maneuver lasts past its round.** It gives "1
+    optional maneuver that round", the round that its press starts, but the
+    credit lasts for the rest of the combat. The pool for one round is cleared
+    as that round starts, so it needs a pool for the next one. Read only. Not
+    fixed.
 
 ## 8. What was built
 
@@ -1112,3 +1130,104 @@ strike it holds.
 **Tests.** `tests/cards/lasombra-strikes.test.ts`, and
 `tests/ai/lasombra-scoring.test.ts` for both waves. All 11 cards are in the
 fuzz decks.
+
+### 8.6 Wave G6 (December 23, 2026)
+
+- **Aurora, Luca, and Leopold:** `permanent.ownStrike`, which replaces Laika's
+  `strikeForBlood`. One shape holds the damage or the blood stolen, a cost in
+  blood, the first round it works in, and "once each round".
+  `ownStrikeOpen` answers whether it can be used.
+- **Antón:** the static `maneuverFirstRound`, read when combat starts.
+- **Tinglestripe:** an equipment card with two modes. The mode it's equipped
+  with is kept as the static `superiorVersion`, and `weapon.superiorStrike`
+  holds the 1R strike and its maneuver.
+- **Aid from Bats:** the superior has the basic's maneuver (§7, defect 11).
+
+**Departure: who can strike with Tinglestripe.** Section 1 says that a bearer
+without Mytherceria can't strike with it. The rulebook says otherwise: equipment
+that requires a Discipline uses the basic version when it's put into play by
+other means than equipping (p. 22). So the requirement belongs to the equip
+action, and a later bearer uses the version it was equipped at.
+
+**Rule corrected: an additional strike after a weapon's maneuver.** "For
+additional strikes, any strike can be chosen, even if a maneuver of a strike
+card or a weapon has been used" (p. 30). The engine kept the minion committed
+to the weapon. Without this fix, a minion that maneuvered with Tinglestripe
+would have had no strike to choose. `CombatFrame.committedAdditional` keeps the
+commitment for the additional strikes that must use the same gun (AK-47,
+Caseless Rounds).
+
+**Built cards whose behavior changed**
+
+- **Every weapon with a maneuver,** such as .44 Magnum: any strike can follow
+  as an additional strike.
+- **Weapons usable once each round or combat,** such as Chainsaw, Brass
+  Knuckles, Combat Shotgun, and Mark V: a strike through Anticipation, Brute
+  Force, Projectile, or a similar card counts as the use. A used weapon isn't
+  offered through such a card, and doesn't offer its maneuver.
+- **Aid from Bats** (superior), as described earlier.
+
+**Bots.** A vampire's own strike is scored by one helper, `scoreOwnStrike`. A
+steal is worth nothing against an empty minion. Of Tinglestripe's two strikes,
+the bigger one wins.
+
+**Tests.** `tests/cards/lasombra-own-strikes.test.ts` and
+`tests/ai/lasombra-scoring.test.ts`.
+
+### 8.7 Wave G7 (December 23, 2026)
+
+- **Absorb the Mind:** `stealMaster` on `strikeStealBlood`. `stealableMasters`
+  is the one question, and it asks the master's own terms through
+  `couldBePutOn` [LSJ 20011205-2]. With one candidate, the card moves with no
+  question.
+- **Autonomic Mastery:** `strikeBurnAllyOrRetainer`, with one option for the
+  ally and one for each retainer. The superior is `strikeHandBonus` with
+  `capDamage: 0`, `endsCombatAfter`, and `onlyVsAllyOrYounger`. Combat ends once
+  the damage of that resolution is dealt, and the End of Round step still
+  occurs.
+- **Darkness Within:** `combatBloodDrain`. `CombatFrame.bloodDrains` moves the
+  blood in the normal strike resolution, and the after-combat rider
+  `halfStoredBlood` pays out. A new combat keeps the rider (§5, question 13).
+
+**One place moves blood.** `takeByStrikes` moves everything that a pass of
+strike resolution takes, before any damage. `askAsStrikesResolve` asks what must
+be decided first: which master, and whether a drain comes before or after the
+steals [LSJ 20020301]. The second question goes to the acting minion's
+controller, and only when the order changes where blood ends up.
+
+**Rules corrected**
+
+- **A dodge stops a strike that steals blood.** It "protects the dodging minion
+  and their possessions from the effects of the opposing strike" (p. 33). The
+  engine let the steal through.
+- **Two such strikes move their blood at the same time** (p. 51). The engine
+  moved the blocker's first, so a full vampire lost what it took.
+- **A maneuver that a combat card gives before range is for that round**
+  (p. 29).
+- **An acting ally that the blocker's strike burns still strikes.** Strikes
+  resolve simultaneously (p. 30).
+
+A dodge doesn't protect a retainer (p. 33), so Autonomic Mastery burns the
+retainer of a dodging minion.
+
+**Built cards whose behavior changed**
+
+- **The strikes that steal blood** follow the first two corrections: Theft of
+  Vitae, Drain Essence, Form of the Cobra (basic), Diversion [tha], Hunger of
+  Marduk, and Kraken's Kiss.
+- **Obedient Flesh:** its maneuver ends with the round (§7, defect 12).
+- **Entombment** (basic), when the blocker plays it against an acting ally.
+
+**Hand play (§0.4).** Darkness Within left the list of refused cards in
+`hand-play-modifier-placing.test.ts`. Its sentence is still tested, on a card
+that isn't built.
+
+**Bots.** They play Autonomic Mastery's superior when they would survive one
+more strike but not two. They put their own drain after the steals, and a
+rival's before.
+
+**Progress.** Parliament of Shadows is at 96%, Lasombra at 90%, and Kiasyd at
+90%, each a point above §2.
+
+**Tests.** `tests/cards/lasombra-taking.test.ts` and
+`tests/ai/lasombra-scoring.test.ts`. All eight cards are in the fuzz decks.

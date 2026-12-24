@@ -1,5 +1,5 @@
 {
- "fetchedAt": "2026-12-23T23:26:42.990Z",
+ "fetchedAt": "2026-12-24T00:18:13.649Z",
  "pool": [
   "Fifth Edition",
   "Fifth Edition (Anarch)",
@@ -115,6 +115,32 @@
     "sets": [
      "Ancient Hearts",
      "Camarilla Edition"
+    ]
+   },
+   "supported": true
+  },
+  "100013": {
+   "card": {
+    "kind": "library",
+    "id": 100013,
+    "name": "Absorb the Mind",
+    "types": [
+     "Combat"
+    ],
+    "clans": [],
+    "disciplines": [
+     "myt",
+     "dom"
+    ],
+    "poolCost": null,
+    "bloodCost": null,
+    "cardText": "[dom] Strike: dodge.\n[myt] Strike: ranged. Steal 1 blood.\n[MYT] Strike: ranged. Steal 1 blood and steal 1 master: Discipline card from the opposing vampire (put it on this striking vampire).",
+    "burnOption": false,
+    "image": "https://static.krcg.org/card/absorbthemind.jpg",
+    "sets": [
+     "Bloodlines",
+     "Legacies of Blood",
+     "Heirs to the Blood"
     ]
    },
    "supported": true
@@ -1363,6 +1389,30 @@
      "Vampire: The Eternal Struggle",
      "Sabbat War",
      "Camarilla Edition"
+    ]
+   },
+   "supported": true
+  },
+  "100117": {
+   "card": {
+    "kind": "library",
+    "id": 100117,
+    "name": "Autonomic Mastery",
+    "types": [
+     "Combat"
+    ],
+    "clans": [],
+    "disciplines": [
+     "dom"
+    ],
+    "poolCost": null,
+    "bloodCost": null,
+    "cardText": "Only usable at close range.\n[dom] Strike: burn the opposing non-wraith ally or a non-wraith retainer on the opposing minion.\n[DOM] Strike: hand strike. Damage from this strike is reduced to zero. Combat ends immediately after this strike resolves, unless it is dodged. Only usable in combat with a non-wraith ally or a younger vampire.",
+    "burnOption": false,
+    "image": "https://static.krcg.org/card/autonomicmastery.jpg",
+    "sets": [
+     "Lords of the Night",
+     "Heirs to the Blood"
     ]
    },
    "supported": true
@@ -5127,6 +5177,32 @@
     "sets": [
      "Keepers of Tradition Reprint",
      "Keepers of Tradition"
+    ]
+   },
+   "supported": true
+  },
+  "100497": {
+   "card": {
+    "kind": "library",
+    "id": 100497,
+    "name": "Darkness Within",
+    "types": [
+     "Combat"
+    ],
+    "clans": [],
+    "disciplines": [
+     "obt"
+    ],
+    "poolCost": null,
+    "bloodCost": 1,
+    "cardText": "Only usable before range is determined. A vampire can play only one Darkness Within each combat.\n[obt] Put this card in play. Move 1 blood or life from the opposing minion to this card even at long range each round this combat during normal strike resolution. After combat ends, move half the blood rounded up from this card to this vampire and burn this card.\n[OBT] As above, with 1 optional maneuver.",
+    "burnOption": false,
+    "image": "https://static.krcg.org/card/darknesswithin.jpg",
+    "sets": [
+     "Sabbat War",
+     "Third Edition",
+     "Heirs to the Blood",
+     "Print on Demand"
     ]
    },
    "supported": true
@@ -20138,6 +20214,30 @@
    },
    "supported": true
   },
+  "101985": {
+   "card": {
+    "kind": "library",
+    "id": 101985,
+    "name": "Tinglestripe",
+    "types": [
+     "Equipment"
+    ],
+    "clans": [],
+    "disciplines": [
+     "myt"
+    ],
+    "poolCost": null,
+    "bloodCost": null,
+    "cardText": "Weapon. This weapon can be used to strike only once each round.\n[myt] Strike: 2R damage.\n[MYT] As above, or strike: 1R damage, with 1 optional maneuver each combat.",
+    "burnOption": false,
+    "image": "https://static.krcg.org/card/tinglestripe.jpg",
+    "sets": [
+     "Heirs to the Blood Reprint",
+     "Heirs to the Blood"
+    ]
+   },
+   "supported": true
+  },
   "101986": {
    "card": {
     "kind": "library",
@@ -26315,6 +26415,32 @@
    },
    "supported": true
   },
+  "200114": {
+   "card": {
+    "kind": "crypt",
+    "id": 200114,
+    "name": "Antón de Concepción (G4)",
+    "clan": "Lasombra",
+    "capacity": 9,
+    "group": 4,
+    "disciplines": {
+     "Aus": "basic",
+     "Ani": "superior",
+     "Dom": "superior",
+     "Obt": "superior",
+     "Pot": "superior"
+    },
+    "cardText": "Sabbat Archbishop of Chicago: Antón gets 1 optional maneuver during the first round of combat.",
+    "advanced": false,
+    "image": "https://static.krcg.org/card/antondeconcepciong4.jpg",
+    "sets": [
+     "Third Edition",
+     "Sabbat Preconstructed",
+     "Print on Demand"
+    ]
+   },
+   "supported": true
+  },
   "200116": {
    "card": {
     "kind": "crypt",
@@ -26530,6 +26656,31 @@
     ]
    },
    "supported": false
+  },
+  "200150": {
+   "card": {
+    "kind": "crypt",
+    "id": 200150,
+    "name": "Aurora Van Brande, Paladin (G2)",
+    "clan": "Lasombra",
+    "capacity": 6,
+    "group": 2,
+    "disciplines": {
+     "Dom": "basic",
+     "For": "basic",
+     "Pot": "basic",
+     "Obt": "superior"
+    },
+    "cardText": "Sabbat: Aurora can strike: 1R damage.",
+    "advanced": false,
+    "image": "https://static.krcg.org/card/auroravanbrandepalading2.jpg",
+    "sets": [
+     "Sabbat",
+     "Sabbat War",
+     "Print on Demand"
+    ]
+   },
+   "supported": true
   },
   "200151": {
    "card": {
@@ -29249,6 +29400,34 @@
    },
    "supported": false
   },
+  "200867": {
+   "card": {
+    "kind": "crypt",
+    "id": 200867,
+    "name": "Luca Italicus (G4)",
+    "clan": "Lasombra",
+    "capacity": 10,
+    "group": 4,
+    "disciplines": {
+     "Tha": "basic",
+     "Dom": "superior",
+     "For": "superior",
+     "Nec": "superior",
+     "Obt": "superior",
+     "Pot": "superior"
+    },
+    "cardText": "Sabbat Archbishop of Philadelphia: Once each round of combat after the first, Luca can strike: 2R damage.",
+    "advanced": false,
+    "image": "https://static.krcg.org/card/lucaitalicusg4.jpg",
+    "sets": [
+     "Third Edition",
+     "Heirs to the Blood",
+     "Sabbat Preconstructed",
+     "Print on Demand"
+    ]
+   },
+   "supported": true
+  },
   "200874": {
    "card": {
     "kind": "crypt",
@@ -31329,6 +31508,31 @@
     "cardText": "Sabbat priscus: Once each round, Lady Vadislava can burn 1 blood to make the damage from her hand strikes aggravated that round.",
     "advanced": false,
     "image": "https://static.krcg.org/card/ladyvadislavag5.jpg",
+    "sets": [
+     "Sabbat Preconstructed",
+     "Print on Demand"
+    ]
+   },
+   "supported": true
+  },
+  "201517": {
+   "card": {
+    "kind": "crypt",
+    "id": 201517,
+    "name": "Lord Leopold Valdemar (G5)",
+    "clan": "Lasombra",
+    "capacity": 8,
+    "group": 5,
+    "disciplines": {
+     "Cel": "basic",
+     "Dom": "basic",
+     "Obf": "basic",
+     "Obt": "superior",
+     "Pot": "superior"
+    },
+    "cardText": "Sabbat priscus: Leopold can strike, ranged: steal 2 blood or life (becoming blood).",
+    "advanced": false,
+    "image": "https://static.krcg.org/card/lordleopoldvaldemarg5.jpg",
     "sets": [
      "Sabbat Preconstructed",
      "Print on Demand"

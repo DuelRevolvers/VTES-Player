@@ -1144,6 +1144,7 @@ describe("LOST_TO_NEW_COMBAT: every after-combat rider is sorted (question 6)", 
     burnBlood: { fate: "lost", card: "Oubliette" },
     burnCard: { fate: "kept", card: "Trap" },
     returnStoredBlood: { fate: "kept", card: "Morbidity" },
+    halfStoredBlood: { fate: "kept", card: "Darkness Within" },
     outcome: { fate: "kept", card: "a rush action's payoff" },
   };
   const kinds = Object.keys(SORTED) as Array<AfterCombatRider["kind"]>;

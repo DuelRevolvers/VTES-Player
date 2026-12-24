@@ -92,6 +92,7 @@ import {
   currentIntercept,
   isUndeadAlly,
   minionHasTag,
+  stealableMasters,
   cardRequiresDiscipline,
   otherCopies,
   currentStealth,
@@ -129,6 +130,8 @@ import {
   halvedCost,
   isHandStrike,
   strikeChosen,
+  ownStrikeOpen,
+  weaponSpent,
 } from "../../engine/index.ts";
 import type {
   CardMode,
@@ -5331,6 +5334,7 @@ function combatWindowFor(mode: CardMode): WindowId | null {
       case "strikeAttachToVictim":
       case "strikeAttachSelfWeapon":
       case "strikeIncapacitate":
+      case "strikeBurnAllyOrRetainer":
       case "additionalStrike":
         return "combat.chooseStrike";
       // The only primitive whose window is DATA. One printed mechanic
@@ -5380,6 +5384,8 @@ function combatWindowFor(mode: CardMode): WindowId | null {
       case "autoPreventAfterFirst":
       case "frenzyShield":
       case "combatBloodStore":
+      // "Only usable before range is determined" (Darkness Within).
+      case "combatBloodDrain":
       // "Only usable before range is determined during the first round"
       // (Trap). docs/commons-design.md §2
       case "trapPress":
@@ -5537,6 +5543,7 @@ function setsStrike(e: EffectPrimitive): boolean {
     case "strikeAttachToVictim":
     case "strikeAttachSelfWeapon":
     case "strikeIncapacitate":
+    case "strikeBurnAllyOrRetainer":
       return true;
     default:
       return false;
@@ -5868,6 +5875,20 @@ function compileCombatCard(spec: CardSpec): CardHandler {
             continue;
           }
         }
+        // "Only usable in combat with a non-wraith ally or a younger vampire"
+        // (Autonomic Mastery). Younger is a smaller capacity, never the same.
+        const ends = mode.effects.find((e) => e.kind === "strikeHandBonus" && e.onlyVsAllyOrYounger);
+        if (ends?.kind === "strikeHandBonus" && ends.onlyVsAllyOrYounger) {
+          const opp = findMinion(ctx.state, side === "acting" ? cf.opposing : cf.acting);
+          const fits =
+            opp?.kind === "ally"
+              ? !minionHasTag(opp, ends.onlyVsAllyOrYounger.notTag)
+              : opp?.kind === "vampire" && capacityOf(opp) < capacityOf(m);
+          if (!fits) {
+            refuse(ctx, "target", `an opposing non-${ends.onlyVsAllyOrYounger.notTag} ally or younger vampire`);
+            continue;
+          }
+        }
         // "Frenzy cards cannot be used ON this vampire" (Tranquility
         // Shield). Which vampire a frenzy mode is used on comes from its
         // own effects, not a list of card names — see
@@ -6156,6 +6177,7 @@ function compileCombatCard(spec: CardSpec): CardHandler {
                 // Under Immortal Grapple, only a weapon whose strike is a
                 // hand strike too: Bundi [LSJ 20090114].
                 if (cf.handStrikesOnly && !ws?.handStrike) continue;
+                if (weaponSpent(cf, p.card.id, ws?.usableOnce)) continue;
                 options.push(
                   makeOption(spec, card, m, mode, { weapon: p.card.id }),
                 );
@@ -6170,7 +6192,13 @@ function compileCombatCard(spec: CardSpec): CardHandler {
             if (sd?.kind === "strikeDamage" && sd.orRangedWeapon && mayArm) {
               for (const p of m.attached) {
                 if (!p.tags.includes("weapon") || p.tags.includes("melee")) continue;
+                const ws = ctx.registry[p.card.name]?.weaponStrike;
+                if (weaponSpent(cf, p.card.id, ws?.usableOnce)) continue;
                 options.push(makeOption(spec, card, m, mode, { weapon: p.card.id }));
+                // Either of Tinglestripe's strikes is a ranged weapon strike.
+                if (ws?.superiorDamage !== undefined && p.statics.superiorVersion) {
+                  options.push(makeOption(spec, card, m, mode, { weapon: p.card.id, version: "superior" }));
+                }
               }
             }
             // "NOT USABLE against a minion with FLIGHT" (Earthshock) — a gate
@@ -6185,6 +6213,31 @@ function compileCombatCard(spec: CardSpec): CardHandler {
                 refuse(ctx, "target", "not against a minion with flight");
                 continue;
               }
+            }
+            // "Strike: burn the opposing non-wraith ally or a non-wraith
+            // retainer on the opposing minion" (Autonomic Mastery): chosen as
+            // the strike is, one option for each; with none, no option.
+            const burnOne = mode.effects.find((x) => x.kind === "strikeBurnAllyOrRetainer");
+            if (burnOne?.kind === "strikeBurnAllyOrRetainer") {
+              const foe = findMinion(ctx.state, side === "acting" ? cf.opposing : cf.acting);
+              // "…cannot be the target of cards requiring …" (Martinelli's
+              // Ring), as for Entombment.
+              if (foe && bearerBarsCard(foe, specRequirement(spec))) {
+                refuse(ctx, "barred");
+                break;
+              }
+              const before = options.length;
+              if (foe?.kind === "ally" && !minionHasTag(foe, burnOne.notTag)) {
+                options.push(makeOption(spec, card, m, mode, {}));
+              }
+              for (const p of foe?.attached ?? []) {
+                if (!p.tags.includes("retainer") || p.tags.includes(burnOne.notTag)) continue;
+                options.push(makeOption(spec, card, m, mode, { retainer: p.card.id }));
+              }
+              if (options.length === before) {
+                refuse(ctx, "target", `a non-${burnOne.notTag} ally or retainer`);
+              }
+              break;
             }
             // "Choose A WEAPON POSSESSED BY THE OPPOSING MINION. Strike:
             // X damage, where X is its pool cost" (Up Yours!, §2). One
@@ -6824,6 +6877,7 @@ function compileCombatCard(spec: CardSpec): CardHandler {
               ...(e.undodgeable ? { undodgeable: true } : {}),
               ...(e.firstStrike ? { firstStrike: true } : {}),
               ...(e.capDamage !== undefined ? { capDamage: e.capDamage } : {}),
+              ...(e.endsCombatAfter ? { endsCombatAfter: true } : {}),
               ...(e.torporAfterDamage !== undefined ? { torporAfterDamage: e.torporAfterDamage } : {}),
               // "Strike: STRENGTH RANGED damage" (Earthshock) — strength for
               // the amount, but the blow reaches (§2).
@@ -7063,6 +7117,7 @@ function compileCombatCard(spec: CardSpec): CardHandler {
               aggravated: e.aggravated,
               ...(e.undodgeable ? { undodgeable: true } : {}),
               ...(play.params["weapon"] ? { useWeapon: play.params["weapon"] } : {}),
+              ...(play.params["version"] === "superior" ? { useSuperiorStrike: true } : {}),
               ...(e.riders?.noPreventBy ? { noPreventBy: e.riders.noPreventBy } : {}),
               ...(e.riders?.selfDamage ? { selfDamage: e.riders.selfDamage } : {}),
               ...(e.riders?.preventOpposing ? { preventOpposing: e.riders.preventOpposing } : {}),
@@ -7205,8 +7260,25 @@ function compileCombatCard(spec: CardSpec): CardHandler {
           case "combatBloodStore":
             ops.storeCombatBlood(play, Number(play.params["x"] ?? "0"));
             break;
+          case "combatBloodDrain":
+            ops.startBloodDrain(play, e.amount);
+            break;
+          case "strikeBurnAllyOrRetainer": {
+            const retainer = play.params["retainer"];
+            ops.chooseCardStrike(
+              play,
+              retainer
+                ? { damage: 0, burnRetainer: retainer }
+                : { incapacitate: true, incapacitateAllyOnly: true },
+            );
+            break;
+          }
           case "strikeStealBlood":
-            ops.chooseCardStrike(play, { stealBlood: e.amount, ranged: true });
+            ops.chooseCardStrike(play, {
+              stealBlood: e.amount,
+              ranged: true,
+              ...(e.stealMaster ? { stealMaster: true } : {}),
+            });
             if (e.riders?.press) {
               for (let i = 0; i < e.riders.press; i++) ops.grantPress(play);
             }
@@ -12154,6 +12226,20 @@ function compileEquipment(spec: CardSpec): CardHandler {
       ...(spec.permanent?.tags ?? []),
       ...(spec.permanent?.exclusiveKey ? [spec.permanent.exclusiveKey] : []),
     ],
+    // Equipment that prints two versions (Tinglestripe): a mode's statics
+    // are what its version adds, as a retainer's are. Put into play any way
+    // but equipping, it's the basic version (p. 22): `permanentStatics`.
+    ...(spec.modes.some((x) => x.statics)
+      ? {
+          permanentEntry(mode: DisciplineLevel | null) {
+            const own = spec.modes.find((x) => x.level === mode)?.statics;
+            return {
+              statics: { ...(handler.permanentStatics ?? {}), ...(own ?? {}) },
+              tags: handler.permanentTags ?? [],
+            };
+          },
+        }
+      : {}),
 
     options(card, ctx) {
       if (ctx.window !== "turn.minion") return refuseAll(ctx, "window");
@@ -12199,23 +12285,28 @@ function compileEquipment(spec: CardSpec): CardHandler {
           refuse(ctx, "limit", "one per minion");
           continue;
         }
-        const mode = spec.modes[0] ?? { level: "basic" as const, discipline: null, effects: [] };
-        // Per minion, because a play-cost modifier can name one of them
-        // (docs/play-cost-design.md §3).
-        const cost = costOf(spec, ctx, m, mode);
-        // "Only a Methuselah with enough pool can play a card with a pool
-        // cost" (p. 9); paid at resolution for action cards. Counters on
-        // a cost source (Ravnos Cache) count toward affording it.
-        for (const split of paymentSplits(ctx, m, cost, "equipment")) {
-          if (m.blood < split.blood || seat.pool < split.pool) {
-            refuse(
-              ctx,
-              "cost",
-              seat.pool < split.pool ? `${split.pool} pool` : `${split.blood} blood`,
-            );
-            continue;
+        const plain = { level: "basic" as const, discipline: null, effects: [] };
+        for (const mode of spec.modes.length > 0 ? spec.modes : [plain]) {
+          // Equipment that requires a Discipline (Tinglestripe): the level
+          // it's equipped at fixes its version (p. 22).
+          if (mode.discipline !== null && refused(ctx, modeRefusal(m, mode, spec, ctx.state))) continue;
+          // Per minion, because a play-cost modifier can name one of them
+          // (docs/play-cost-design.md §3).
+          const cost = costOf(spec, ctx, m, mode);
+          // "Only a Methuselah with enough pool can play a card with a pool
+          // cost" (p. 9); paid at resolution for action cards. Counters on
+          // a cost source (Ravnos Cache) count toward affording it.
+          for (const split of paymentSplits(ctx, m, cost, "equipment")) {
+            if (m.blood < split.blood || seat.pool < split.pool) {
+              refuse(
+                ctx,
+                "cost",
+                seat.pool < split.pool ? `${split.pool} pool` : `${split.blood} blood`,
+              );
+              continue;
+            }
+            options.push(makeOption(spec, card, m, mode, split.params));
           }
-          options.push(makeOption(spec, card, m, mode, split.params));
         }
       }
       return options;
@@ -12281,6 +12372,8 @@ function addWeaponAbilities(spec: CardSpec, handler: CardHandler): void {
       ...(w.torporOverDamage !== undefined ? { torporOverDamage: w.torporOverDamage } : {}),
       ...(w.usableByClan !== undefined ? { usableByClan: w.usableByClan } : {}),
       ...(w.handStrike ? { handStrike: true } : {}),
+      ...(w.usableOnce ? { usableOnce: w.usableOnce } : {}),
+      ...(w.superiorStrike ? { superiorDamage: w.superiorStrike.damage } : {}),
     };
     const priorOptions = handler.abilityOptions?.bind(handler);
     const priorUse = handler.useAbility?.bind(handler);
@@ -12329,9 +12422,14 @@ function addWeaponAbilities(spec: CardSpec, handler: CardHandler): void {
       ) {
         return [];
       }
-      const maneuverLimit = w.maneuversPerCombat ?? (w.maneuverPerCombat ? 1 : 0);
+      // The strike that only the superior version adds, and its maneuver.
+      const second = entry.statics.superiorVersion ? w.superiorStrike : undefined;
+      const maneuverLimit =
+        w.maneuversPerCombat ?? (w.maneuverPerCombat || second?.maneuverPerCombat ? 1 : 0);
       if (maneuverLimit > 0 && ctx.window === "combat.range") {
         if (cf.awaiting !== side) return [];
+        // No maneuver if the strike can't be used [LSJ 20021028].
+        if (weaponSpent(cf, entry.card.id, w.usableOnce)) return [];
         // A weapon's maneuver is a maneuver: a bar on the direction applies
         // to it as to any other (Terror Frenzy, Drawing Out the Beast).
         if (maneuverBarred(cf, side)) return [];
@@ -12386,8 +12484,7 @@ function addWeaponAbilities(spec: CardSpec, handler: CardHandler): void {
         // "…only usable once each combat/round". By CARD INSTANCE, per
         // the ruling that a second copy allows a second use
         // [ANK 20230316] — both markers are already instance-keyed.
-        if (w.usableOnce === "combat" && cf.usedThisCombat.includes(entry.card.id)) return [];
-        if (w.usableOnce === "round" && cf.usedThisRound.includes(entry.card.id)) return [];
+        if (weaponSpent(cf, entry.card.id, w.usableOnce)) return [];
         // "NOT USABLE AGAINST a vampire with Celerity, an ally, or a
         // retainer" (Waxen Poetica) — read from the opposing minion, and
         // a gate on the option rather than a fizzle, so the bearer is
@@ -12406,15 +12503,22 @@ function addWeaponAbilities(spec: CardSpec, handler: CardHandler): void {
           : w.damage === null
             ? `strength+${w.handBonus ?? 0}`
             : `${w.damage}${w.ranged ? "R" : ""}`;
-        return [
-          {
-            id: `ability:${spec.name}:${entry.card.id}:strike`,
-            kind: "useAbility",
-            label: `${spec.name}: strike (${dmg}${w.aggravated && !w.combatEndsStrike ? " aggravated" : ""})`,
-            source: entry.card.id,
-            params: { action: "strike" },
-          },
-        ];
+        const own = {
+          id: `ability:${spec.name}:${entry.card.id}:strike`,
+          kind: "useAbility" as const,
+          label: `${spec.name}: strike (${dmg}${w.aggravated && !w.combatEndsStrike ? " aggravated" : ""})`,
+          source: entry.card.id,
+          params: { action: "strike" },
+        };
+        if (!second) return [own];
+        const other = {
+          ...own,
+          id: `${own.id}:superior`,
+          label: `${spec.name}: strike (${second.damage}${w.ranged ? "R" : ""})`,
+          params: { action: "strike", version: "superior" },
+        };
+        // Its maneuver is the second strike's, so that is the one it chose.
+        return second.maneuverPerCombat && committed === entry.card.id ? [other] : [own, other];
       }
       // "If the bearer BLOCKS, they can, before range is determined, set
       // the range for the first round to long, and their initial strike
@@ -12608,7 +12712,8 @@ function addWeaponAbilities(spec: CardSpec, handler: CardHandler): void {
       }
       ops.chooseWeaponStrike(owner.minion, entry.card.id, {
         name: spec.name,
-        damage: w.damage,
+        damage:
+          choice.params["version"] === "superior" && w.superiorStrike ? w.superiorStrike.damage : w.damage,
         ranged: w.ranged,
         handBonus: w.handBonus ?? 0,
         aggravated: w.aggravated,
@@ -12633,7 +12738,7 @@ function addWeaponAbilities(spec: CardSpec, handler: CardHandler): void {
       // gun, this round" (AK-47, §2).
       if (w.additionalStrikeSelf) {
         ops.grantAdditionalStrikeTo(owner.minion, 1, true);
-        ops.commitStrikeTo(owner.minion, entry.card.id);
+        ops.commitStrikeTo(owner.minion, entry.card.id, true);
       }
     };
     handler.abilityOptions = (entry, owner, ctx) => [
@@ -14641,12 +14746,15 @@ export function compileSpec(spec: CardSpec): CardHandler {
       spec.requiresControlledTitle === undefined &&
       spec.requiresControlledPath === undefined &&
       spec.requiresControlledCapacityAbove === undefined;
+    const fits = (state: GameState, seat: SeatId, bearer: MinionId): boolean =>
+      attachTargets(state, seat, spec).some((m) => m.id === bearer);
+    if (p.attach) handler.couldBePutOn = fits;
     if (plain) {
       handler.masterEntry = (state, seat, bearer) => {
         const attaches = p.attach !== undefined;
         // "Put this card on a minion you control" (Secure Haven): the
         // bearer must be one its own play could have chosen.
-        if (attaches && !attachTargets(state, seat, spec).some((m) => m.id === bearer.id)) return null;
+        if (attaches && !fits(state, seat, bearer.id)) return null;
         return { statics: p.statics, tags: [...tags], attaches };
       };
     }
@@ -14946,6 +15054,50 @@ export function compileSpec(spec: CardSpec): CardHandler {
       apply: (frame, _choice, ops) => {
         if (ops.state.edge === null) ops.takeEdge(frame.seat);
       },
+    };
+  }
+
+  // "…steal 1 master: Discipline card from the opposing vampire" (Absorb the
+  // Mind). The engine asks the striker as the strike resolves, when there's
+  // more than one. It isn't "can", so there's no answer that takes none.
+  // docs/lasombra-design.md §8.7
+  if (spec.modes.some((m) => m.effects.some((e) => e.kind === "strikeStealBlood" && e.stealMaster))) {
+    choiceByKey["stealMaster"] = {
+      options: (frame, state, registry) => {
+        const cf = [...state.frames].reverse().find((f) => f.kind === "combat");
+        if (cf?.kind !== "combat") return [];
+        const side = (["acting", "opposing"] as const).find(
+          (s) => cf.strikes[s]?.stealMaster?.cardId === frame.cardId,
+        );
+        if (!side) return [];
+        return stealableMasters(state, registry, cf, side).map((p) => ({
+          id: `choice:${spec.name}:${frame.cardId}:stealMaster:${p.card.id}`,
+          kind: "answerChoice" as const,
+          label: `${spec.name}: steal ${p.card.name}`,
+          params: { master: p.card.id },
+        }));
+      },
+      apply: (frame, choice, ops) => {
+        const master = choice.params["master"];
+        if (master) ops.chooseStolenMaster(frame.cardId, master);
+      },
+    };
+  }
+
+  // "Usable at the same time as effects that steal blood; the acting minion's
+  // controller orders them" [LSJ 20020301] (Darkness Within). Raised only when
+  // the order changes something. docs/lasombra-design.md §8.7
+  if (spec.modes.some((m) => m.effects.some((e) => e.kind === "combatBloodDrain"))) {
+    choiceByKey["drainOrder"] = {
+      options: (frame) =>
+        (["before", "after"] as const).map((order) => ({
+          id: `choice:${spec.name}:${frame.cardId}:drainOrder:${order}`,
+          kind: "answerChoice" as const,
+          label: `${spec.name}: move its blood ${order} the strikes steal blood`,
+          params: { order, drain: frame.cardId },
+        })),
+      apply: (frame, choice, ops) =>
+        ops.orderBloodDrain(frame.cardId, choice.params["order"] === "before" ? "before" : "after"),
     };
   }
 
@@ -22511,7 +22663,7 @@ function addLocationAbilities(spec: CardSpec, handler: CardHandler): void {
   const toUnc = perm?.unlockBloodToUncontrolled;
   const gainIf = perm?.unlockGainIfInPlay;
   const strikeGrant = perm?.grantsStrikePerCombat;
-  const paidStrike = perm?.strikeForBlood;
+  const ownStrike = perm?.ownStrike;
   const vest = perm?.preventByStrikeSource;
   const parry = perm?.preventEachMeleeStrike;
   const refight = perm?.rematchAfterCombat;
@@ -22557,7 +22709,7 @@ function addLocationAbilities(spec: CardSpec, handler: CardHandler): void {
     !toUnc &&
     !gainIf &&
     !strikeGrant &&
-    !paidStrike &&
+    !ownStrike &&
     !vest &&
     !parry &&
     !refight &&
@@ -22587,7 +22739,7 @@ function addLocationAbilities(spec: CardSpec, handler: CardHandler): void {
     spec.cardType === "equipment" && equipmentBarred(cf, bearer);
 
   if (frenzy) handler.abilityInAsPlayed = true;
-  if (paidStrike) handler.rangedStrikeForBlood = paidStrike.blood;
+  if (ownStrike) handler.ownStrike = ownStrike;
   // "ANY Methuselah can …": the options above are built for `ctx.seat`, and
   // without this flag the engine only asks the controller's card at all.
   if (transfers?.burnByAnySeat || transfers?.tutor) handler.abilityAnySeat = true;
@@ -23439,17 +23591,18 @@ function addLocationAbilities(spec: CardSpec, handler: CardHandler): void {
         });
       }
     }
-    // "Laika can burn 1 blood to strike: 2R damage": no limit, so every
-    // strike she chooses, while she has the blood. The gates are a weapon
-    // strike's, less the ones about equipment. docs/tzimisce-design.md §8.5
-    if (paidStrike && ctx.combat && ctx.window === "combat.chooseStrike" && owner.minion) {
+    // "Aurora can strike: 1R damage", and Laika's, Luca's and Leopold's: every
+    // strike the vampire chooses, unless the card prints a price or a limit
+    // (`ownStrikeOpen`). The gates are a weapon strike's, less the ones about
+    // equipment. docs/lasombra-design.md §8.6
+    if (ownStrike && ctx.combat && ctx.window === "combat.chooseStrike" && owner.minion) {
       const cf = ctx.combat;
       const bearer = findMinion(ctx.state, owner.minion);
       const side = cf.acting === owner.minion ? "acting" : cf.opposing === owner.minion ? "opposing" : null;
       if (
         side &&
         bearer &&
-        bearer.blood >= paidStrike.blood &&
+        ownStrikeOpen(cf, entry, bearer, ownStrike) &&
         nextStriker(cf) === side &&
         !strikeForced(cf, side) &&
         // Not a hand strike (Immortal Grapple), and not the weapon this
@@ -23457,15 +23610,21 @@ function addLocationAbilities(spec: CardSpec, handler: CardHandler): void {
         !cf.handStrikesOnly &&
         cf.committedStrike[side] === null
       ) {
+        const does =
+          ownStrike.steal !== undefined
+            ? `steal ${ownStrike.steal} blood or life (ranged)`
+            : `${ownStrike.damage ?? 0}R damage`;
         out.push({
           id: `ability:${spec.name}:${entry.card.id}:strike`,
           kind: "useAbility",
-          label: `${spec.name}: burn ${paidStrike.blood} blood to strike: ${paidStrike.damage}R damage`,
+          label: `${spec.name}: ${ownStrike.blood ? `burn ${ownStrike.blood} blood to ` : ""}strike: ${does}`,
           source: entry.card.id,
           params: {
-            act: "strikeForBlood",
-            blood: String(paidStrike.blood),
-            damage: String(paidStrike.damage),
+            act: "ownStrike",
+            blood: String(ownStrike.blood ?? 0),
+            ...(ownStrike.steal !== undefined
+              ? { steal: String(ownStrike.steal) }
+              : { damage: String(ownStrike.damage ?? 0) }),
           },
         });
       }
@@ -24607,17 +24766,21 @@ function addLocationAbilities(spec: CardSpec, handler: CardHandler): void {
       ops.grantStrikeToMinion(owner.minion, { kind: strikeGrant.kind });
     };
   }
-  if (paidStrike) {
-    // Paid as it's chosen, so a dodge doesn't save the blood. The op is the
-    // weapons', and `isWeaponStrike` asks the card's tag, as for Heroic
-    // Might's strike.
-    extraUse["strikeForBlood"] = (entry, owner, _choice, ops) => {
+  if (ownStrike) {
+    // Paid, and used for the round, as it's chosen, so a dodge gives neither
+    // back. The op is the weapons', and `isWeaponStrike` asks the card's tag,
+    // as for Heroic Might's strike.
+    extraUse["ownStrike"] = (entry, owner, _choice, ops) => {
       if (!owner.minion) return;
-      ops.emit({ type: "BloodBurned", minion: owner.minion, amount: paidStrike.blood });
+      if (ownStrike.blood) {
+        ops.emit({ type: "BloodBurned", minion: owner.minion, amount: ownStrike.blood });
+      }
+      if (ownStrike.oncePerRound) ops.markUsedThisRound(entry.card.id);
       ops.chooseWeaponStrike(owner.minion, entry.card.id, {
         name: spec.name,
-        damage: paidStrike.damage,
+        damage: ownStrike.damage ?? 0,
         ranged: true,
+        ...(ownStrike.steal !== undefined ? { stealBlood: ownStrike.steal } : {}),
       });
     };
   }

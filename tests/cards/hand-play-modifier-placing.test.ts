@@ -446,7 +446,8 @@ describe("the reader deals a combat card that stays in play the same way", () =>
     ["Withering", /^a combat card put on the opposing minion .*"Place this card on the opposing minion\."/],
     ["Chiram's Hold", /^a card given to another Methuselah .*"Give this card to the controller of the acting minion/],
     ["Conquer the Beast", /^no built rule puts a combat card in its player's region yet: "Put this card in play with 3 counters\."/],
-    ["Darkness Within", /^no built rule puts a combat card in its player's region yet: "Put this card in play\."/],
+    // Darkness Within left this list: Bundle G wave G7 built it. Its sentence
+    // is checked in the next test.
     ["Vitae Block", /^no built rule puts a combat card in its player's region yet/],
     ["Mummify", /^a card placed this way .*"This vampire unlocks and goes into torpor; put this card on the vampire\."/],
     ["Brother's Blood", /^its requirement can't be checked yet: "Requires a ready Blood Brother of the same circle as another one in combat\."/],
@@ -455,6 +456,17 @@ describe("the reader deals a combat card that stays in play the same way", () =>
   ])("NEGATIVE: %s is refused with its sentence", (name, why) => {
     const v = handCardDef(card(name));
     expect("refused" in v && v.refused).toMatch(why);
+  });
+
+  it("NEGATIVE: Darkness Within's sentence is refused on a card that isn't built", () => {
+    const v = handCardDef(
+      rewordedCombat(
+        "Only usable before range is determined.\nPut this card in play. Move 1 blood or life from the opposing minion to this card even at long range each round this combat during normal strike resolution. After combat ends, move half the blood rounded up from this card to this vampire and burn this card.",
+      ),
+    );
+    expect("refused" in v && v.refused).toMatch(
+      /^no built rule puts a combat card in its player's region yet: "Put this card in play\."/,
+    );
   });
 });
 

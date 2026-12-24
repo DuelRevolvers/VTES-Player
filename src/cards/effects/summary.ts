@@ -159,6 +159,8 @@ export const EFFECT_TAGS: Record<EffectPrimitive["kind"], PlayEffectTag | null> 
   bloodPerVoteMargin: "bloodGain",
   bloodToUncontrolledKin: "bloodGain",
   combatBloodStore: "bloodGain",
+  combatBloodDrain: "steal",
+  strikeBurnAllyOrRetainer: "damage",
   gainOpposingBloodLost: "bloodGain",
   refSectPayout: "bloodGain",
   uncontrolledSectBlood: "bloodGain",
@@ -389,6 +391,7 @@ const STATIC_TAGS: Partial<Record<keyof PermanentStatics, PlayEffectTag>> = {
   pressPerCombat: "combat",
   continuePressPerCombat: "combat",
   maneuverPerCombat: "combat",
+  maneuverFirstRound: "combat",
   rangedDamageBonus: "combat",
   combatRoundDamage: "damage",
   burnToPrevent: "prevent",
@@ -438,7 +441,7 @@ const PERMANENT_TAGS: Record<string, PlayEffectTag> = {
   rushGrant: "combat",
   combatGrantForCounter: "combat",
   grantsStrikePerCombat: "combat",
-  strikeForBlood: "damage",
+  ownStrike: "damage",
   strike: "combat",
   preventForOther: "prevent",
   grantsTitle: "votes",
@@ -486,6 +489,7 @@ export function summariseEffects(effects: readonly EffectPrimitive[]): PlayEffec
     if (tag) add(byTag, tag, amountOf(e));
     // The same primitive, with a hand strike in it (Stutter-Step superior).
     if (e.kind === "strikeDodge" && e.withHandStrike) add(byTag, "strikeAndDodge");
+    if (e.kind === "strikeHandBonus" && e.endsCombatAfter) add(byTag, "endsCombatAfter");
     if (e.kind === "handStrikesAggravated") add(byTag, "aggravatedHands", e.bloodCost ?? 0);
   }
   return finish(byTag);

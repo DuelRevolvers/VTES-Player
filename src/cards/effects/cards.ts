@@ -6153,6 +6153,126 @@ export const cardSpecs: CardSpec[] = [
       },
     ],
   },
+  // --- Bundle G, wave G6: strikes that a card gives each round
+  // (docs/lasombra-design.md §1, §8.6) ---
+  {
+    // "Weapon. This weapon can be used to strike only once each round.
+    //  [myt] Strike: 2R damage.
+    //  [MYT] As above, or strike: 1R damage, with 1 optional maneuver each
+    //  combat."
+    // The level it's equipped at fixes its version (p. 22), for whoever
+    // bears it later. No maneuver if the strike can't be used
+    // [LSJ 20021028].
+    krcgId: 101985,
+    name: "Tinglestripe",
+    cardType: "equipment",
+    bloodCost: 0,
+    weapon: {
+      damage: 2,
+      ranged: true,
+      aggravated: false,
+      usableOnce: "round",
+      superiorStrike: { damage: 1, maneuverPerCombat: true },
+    },
+    permanent: { where: "bearer", statics: {}, tags: ["weapon"] },
+    usable: [],
+    modes: [
+      { level: "basic", discipline: "myt", effects: [] },
+      { level: "superior", discipline: "myt", statics: { superiorVersion: true }, effects: [] },
+    ],
+  },
+  {
+    // "[dom] Strike: dodge.
+    //  [myt] Strike: ranged. Steal 1 blood.
+    //  [MYT] Strike: ranged. Steal 1 blood and steal 1 master: Discipline
+    //  card from the opposing vampire (put it on this striking vampire)."
+    // Usable against a vampire with no blood [RTR 20010711].
+    // docs/lasombra-design.md §8.7
+    krcgId: 100013,
+    name: "Absorb the Mind",
+    cardType: "combat",
+    bloodCost: 0,
+    usable: [],
+    modes: [
+      { level: "basic", variant: "dom", discipline: "dom", effects: [{ kind: "strikeDodge" }] },
+      {
+        level: "basic",
+        variant: "myt",
+        discipline: "myt",
+        effects: [{ kind: "strikeStealBlood", amount: 1 }],
+      },
+      {
+        level: "superior",
+        variant: "myt",
+        discipline: "myt",
+        effects: [{ kind: "strikeStealBlood", amount: 1, stealMaster: true }],
+      },
+    ],
+  },
+  {
+    // "Only usable at close range.
+    //  [dom] Strike: burn the opposing non-wraith ally or a non-wraith
+    //  retainer on the opposing minion.
+    //  [DOM] Strike: hand strike. Damage from this strike is reduced to zero.
+    //  Combat ends immediately after this strike resolves, unless it is
+    //  dodged. Only usable in combat with a non-wraith ally or a younger
+    //  vampire." The opposing strike still does its damage [LSJ 20071112].
+    // docs/lasombra-design.md §8.7
+    krcgId: 100117,
+    name: "Autonomic Mastery",
+    cardType: "combat",
+    bloodCost: 0,
+    usable: [],
+    modes: [
+      {
+        level: "basic",
+        discipline: "dom",
+        usable: ["onlyAtCloseRange"],
+        effects: [{ kind: "strikeBurnAllyOrRetainer", notTag: "wraith" }],
+      },
+      {
+        level: "superior",
+        discipline: "dom",
+        usable: ["onlyAtCloseRange"],
+        effects: [
+          {
+            kind: "strikeHandBonus",
+            bonus: 0,
+            capDamage: 0,
+            endsCombatAfter: true,
+            onlyVsAllyOrYounger: { notTag: "wraith" },
+          },
+        ],
+      },
+    ],
+  },
+  {
+    // "Only usable before range is determined. A vampire can play only one
+    //  Darkness Within each combat.
+    //  [obt] Put this card in play. Move 1 blood or life from the opposing
+    //  minion to this card even at long range each round this combat during
+    //  normal strike resolution. After combat ends, move half the blood
+    //  rounded up from this card to this vampire and burn this card.
+    //  [OBT] As above, with 1 optional maneuver." The maneuver is for this
+    //  round (p. 29). docs/lasombra-design.md §8.7
+    krcgId: 100497,
+    name: "Darkness Within",
+    cardType: "combat",
+    bloodCost: 1,
+    combatLimit: "combat",
+    usable: [],
+    modes: [
+      { level: "basic", discipline: "obt", effects: [{ kind: "combatBloodDrain", amount: 1 }] },
+      {
+        level: "superior",
+        discipline: "obt",
+        effects: [
+          { kind: "combatBloodDrain", amount: 1 },
+          { kind: "combatCredits", maneuver: 1 },
+        ],
+      },
+    ],
+  },
   {
     // "Only usable as the action is announced. [obf] or [pre] Minions must
     // burn 1 blood to attempt to block this action. [OBF] or [PRE] As
@@ -7636,7 +7756,16 @@ export const cardSpecs: CardSpec[] = [
       {
         level: "superior",
         discipline: "ani",
-        effects: [{ kind: "strikeDamage", amount: 1, ranged: true, aggravated: false, riders: { press: 1 } }],
+        // "As above, with 1 optional press": the maneuver too.
+        effects: [
+          {
+            kind: "strikeDamage",
+            amount: 1,
+            ranged: true,
+            aggravated: false,
+            riders: { maneuver: 1, press: 1 },
+          },
+        ],
       },
     ],
   },
@@ -24836,7 +24965,7 @@ export const cryptSpecs: CardSpec[] = [
     aggravatedForBlood: { blood: 1, per: "round" },
   }),
   // "Sabbat: Laika can burn 1 blood to strike: 2R damage."
-  cryptPerm(200807, "Laika (G4)", { strikeForBlood: { blood: 1, damage: 2 } }),
+  cryptPerm(200807, "Laika (G4)", { ownStrike: { blood: 1, damage: 2 } }),
   // --- Bundle E, wave E5 (docs/tzimisce-design.md §8.6) ---
   // "Sabbat: Morrow can put 1 graft counter on an ally as a Ⓓ action. An
   //  ally with any graft counters gets -1 stealth. Black Hand." What the
@@ -24930,6 +25059,20 @@ export const cryptSpecs: CardSpec[] = [
   flatCrypt(200874, "Lucita (G2)", {
     opposingInterceptPenalty: { amount: 1, younger: true, youngerSects: ["sabbat"] },
   }),
+  // --- Bundle G, wave G6 (docs/lasombra-design.md §1, §8.6) ---
+  // "Sabbat Archbishop of Chicago: Antón gets 1 optional maneuver during the
+  //  first round of combat."
+  flatCrypt(200114, "Antón de Concepción (G4)", { maneuverFirstRound: 1 }),
+  // "Sabbat: Aurora can strike: 1R damage."
+  cryptPerm(200150, "Aurora Van Brande, Paladin (G2)", { ownStrike: { damage: 1 } }),
+  // "Sabbat Archbishop of Philadelphia: Once each round of combat after the
+  //  first, Luca can strike: 2R damage."
+  cryptPerm(200867, "Luca Italicus (G4)", {
+    ownStrike: { damage: 2, fromRound: 2, oncePerRound: true },
+  }),
+  // "Sabbat priscus: Leopold can strike, ranged: steal 2 blood or life
+  //  (becoming blood)."
+  cryptPerm(201517, "Lord Leopold Valdemar (G5)", { ownStrike: { steal: 2 } }),
 ];
 
 /** A crypt card whose whole ability is unconditional statics. */

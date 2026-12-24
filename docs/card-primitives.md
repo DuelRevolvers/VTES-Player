@@ -255,6 +255,12 @@ torpor; burns a wounded/torpor vampire that can't pay 1 blood/point),
 and the `onlyAfterFirstRound` combat usability. Cards: Body Flare (pro),
 Walk of Flame (tha), Theft of Vitae (tha), Aid from Bats (ani).
 
+A strike that a vampire's own card gives is `permanent.ownStrike` (Laika,
+Aurora, Luca, Leopold), and a weapon's second strike is
+`weapon.superiorStrike` (Tinglestripe). See docs/lasombra-design.md §8.6. For
+what a strike or a card takes from the opponent, see §8.7: `stealMaster`,
+`strikeBurnAllyOrRetainer`, `endsCombatAfter`, and `combatBloodDrain`.
+
 Votes-during-polling gate (docs/polling-votes-design.md,
 tests/cards/polling-votes.test.ts): the `referendum.polling` window
 accepts card plays; `modifyVotes` grants the playing seat votes (an

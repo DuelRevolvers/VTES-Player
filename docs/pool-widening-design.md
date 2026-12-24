@@ -1006,6 +1006,26 @@ than the 1,130 in the table above; the difference is 3 Conviction cards
 a slightly different discipline test. Re-derive it rather than trusting
 either number.
 
+### Bundle G waves G6 and G7 — a card's own strikes, and taking from the opponent (4 library, 4 crypt), 2026-12-23
+
+`docs/lasombra-design.md` §8.6 and §8.7. Built Antón de Concepción (G4),
+Aurora Van Brande, Paladin (G2), Luca Italicus (G4), Lord Leopold Valdemar
+(G5), Tinglestripe, Absorb the Mind, Autonomic Mastery, and Darkness Within.
+Library 1,103 → 1,107, crypt 444 → 448, total 1,547 → 1,555, supported
+1,323 → 1,331. Parliament of Shadows is at 96%, Sabbat War's Lasombra at 90%,
+and Kiasyd at 90%.
+
+- **New:** one shape for a strike that a vampire's own card gives, a weapon
+  whose version depends on the level it was equipped at, a stolen Discipline
+  master, a strike that burns a retainer, a strike after which combat ends, and
+  blood taken each round.
+- **Rules corrected:** a dodge stops a strike that steals blood (p. 33), and
+  two such strikes move their blood at the same time (p. 51). After a weapon's
+  maneuver, an additional strike is chosen freely (p. 30). A maneuver that a
+  combat card gives before range is for that round (p. 29).
+- **Behavior changed on built cards:** §8.6 and §8.7 list them.
+- **Found, not fixed:** `docs/lasombra-design.md` §7, defects 16 to 18.
+
 ### Bundle G waves G4 and G5 — intercept, and shadow strikes (10 library, 1 crypt), 2026-12-23
 
 `docs/lasombra-design.md` §8.4 and §8.5. Built Aura Absorption, Folderol, Fae

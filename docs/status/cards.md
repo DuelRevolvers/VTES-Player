@@ -4,7 +4,7 @@ What's next for building cards. Update this file in place. The history of each w
 
 ## Next
 
-1. **Bundle G, Lasombra and Kiasyd, wave G6** (`docs/lasombra-design.md` §1): strikes that a card gives each round. The bundle is open, and its questions use the recommended answers (§5). Waves G1 to G5 are built (December 23, 2026; §8). One reading waits on the owner: whether a minion already attempting to block pays to carry on when Tenebrous Form is played (§8.3).
+1. **Bundle G, Lasombra and Kiasyd, wave G8** (`docs/lasombra-design.md` §1): minions entering play. The bundle is open, and its questions use the recommended answers (§5). Waves G1 to G7 are built (December 23, 2026; §8). One reading waits on the owner: whether a minion already attempting to block pays to carry on when Tenebrous Form is played (§8.3).
 
 Bundles A to F are finished. Bundle E, Tzimisce, was the last (December 23, 2026; `docs/tzimisce-design.md` §8). H isn't scheduled.
 

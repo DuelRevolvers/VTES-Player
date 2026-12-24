@@ -570,6 +570,8 @@ export const DEFAULT_WEIGHTS: Weights = {
     returnedDamage: 0,
     // `scorePlay` refuses it: see there.
     strikeAgain: 0,
+    // Priced by the fight at hand in `scorePlay`, never flat.
+    endsCombatAfter: 0,
     // This policy hardly uses what it sees in a rival's hand, so a look only
     // loses to the same card's other mode. docs/tzimisce-design.md §8.9
     look: -0.5,
@@ -847,10 +849,11 @@ export class HeuristicAgent implements Agent {
         return w.diablerize;
 
       case "useAbility":
-        // A STRIKE THAT COSTS BLOOD (Laika), and hand strikes made
-        // aggravated for blood (Lambach). docs/tzimisce-design.md §8.5
-        if (o.params["act"] === "strikeForBlood") {
-          return this.scorePaidStrike(Number(o.params["blood"]), Number(o.params["damage"]), view, me);
+        // A VAMPIRE'S OWN RANGED STRIKE (Laika, Aurora, Luca, Leopold), and
+        // hand strikes made aggravated for blood (Lambach).
+        // docs/tzimisce-design.md §8.5, docs/lasombra-design.md §8.6
+        if (o.params["act"] === "ownStrike") {
+          return this.scoreOwnStrike(o.params, view, me);
         }
         if (o.params["act"] === "aggravated") {
           const spend = Number(o.params["blood"]);
@@ -860,7 +863,12 @@ export class HeuristicAgent implements Agent {
         // engine says which abilities are ranged strikes, so this is a
         // positive reason to pick the gun rather than the leftover after
         // the hand strike was penalised.
-        if (o.strikeReaches && view.combat?.range === "long") return w.strikeRangedAtLong;
+        if (o.strikeReaches && view.combat?.range === "long") {
+          // The smaller of a weapon's two strikes, when both are there
+          // (Tinglestripe). docs/lasombra-design.md §8.6
+          return w.strikeRangedAtLong - (o.params["version"] === "superior" ? 0.5 : 0);
+        }
+        if (o.params["action"] === "strike" && o.params["version"] === "superior") return w.playCard - 0.5;
         // NEVER BUY OUT A BOON. "Burn this card by giving that Methuselah 6
         // pool" (Extremis Boon) is six pool now against a debt this policy
         // cannot price, so it keeps paying the debt instead.
@@ -1146,6 +1154,16 @@ export class HeuristicAgent implements Agent {
       const { mine } = this.fight(view, me);
       if (view.combat?.endedByMyStrike || (mine && mine.blood <= spend)) return w.selfOustGuard;
       return this.moreCombat(view, me, spend);
+    }
+
+    // A DRAIN BEFORE OR AFTER THE STEALS (Darkness Within), asked only when it
+    // matters. My own goes last: my steal then takes all it can, and theirs
+    // has filled up before mine bites. Theirs goes first, for the mirror
+    // reasons. docs/lasombra-design.md §8.7
+    const drain = o.params["drain"];
+    if (drain !== undefined) {
+      const mine = seatOf(view, me)?.permanents.some((p) => p.card.id === drain) === true;
+      return base + ((o.params["order"] === "after") === mine ? 1 : 0);
     }
 
     // DISCARD X FOR X INTERCEPT (Angelica): stop at what the block needs.
@@ -1886,17 +1904,24 @@ export class HeuristicAgent implements Agent {
   }
 
   /**
-   * A ranged strike bought with blood (Laika's 2R). At long range it's worth
-   * what a gun is, because hands don't reach. Up close it has to do more
-   * than the hand strike, by more than its blood is worth. Never with the
-   * last blood: a vampire on 0 must hunt (p. 21).
-   * docs/tzimisce-design.md §8.5
+   * A vampire's own ranged strike, which may cost blood (Laika's 2R). At
+   * long range it's worth what a gun is, because hands don't reach. Up close
+   * it has to do more than the hand strike, by more than its blood is worth.
+   * Never with the last blood: a vampire on 0 must hunt (p. 21). A strike
+   * that steals (Leopold) is worth nothing against an empty minion, and
+   * otherwise what a granted steal is.
+   * docs/tzimisce-design.md §8.5, docs/lasombra-design.md §8.6
    */
-  private scorePaidStrike(blood: number, damage: number, view: PlayerView, me: SeatId): number {
+  private scoreOwnStrike(params: Record<string, string>, view: PlayerView, me: SeatId): number {
     const w = this.w;
     const { mine, foe } = this.fight(view, me);
-    if (!mine || mine.blood <= blood) return w.selfOustGuard;
+    const blood = Number(params["blood"] ?? "0");
+    if (!mine || (blood > 0 && mine.blood <= blood)) return w.selfOustGuard;
+    const steals = params["steal"] !== undefined;
+    if (steals && foe?.blood === 0) return 0;
     if (view.combat?.range === "long") return w.strikeRangedAtLong;
+    const damage = Number(params["steal"] ?? params["damage"]);
+    if (steals) return w.strikeDamage + 1 + (foe?.kind === "ally" && damage >= foe.blood ? w.strikeLethal : 0);
     const lethal = foe !== null && damage >= foe.blood;
     return w.strikeDamage + (lethal ? w.strikeLethal : 0) + (damage - power(mine)) - blood * 0.5;
   }
@@ -2126,6 +2151,17 @@ export class HeuristicAgent implements Agent {
     // holds a better answer to theirs, and this policy doesn't plan two plays
     // ahead. It chose the best strike it had, so it keeps it.
     if ((o.effects ?? []).some((e) => e.tag === "strikeAgain")) return w.selfOustGuard;
+
+    // A STRIKE THAT DOES NOTHING BUT END THE COMBAT AFTER IT (Autonomic
+    // Mastery superior) takes this round's strike and refuses the next. It's
+    // for a minion who stands after one of theirs and wouldn't after two;
+    // anyone else would rather strike. docs/lasombra-design.md §8.7
+    if ((o.effects ?? []).some((e) => e.tag === "endsCombatAfter")) {
+      const { mine, foe, lethal } = this.fight(view, me);
+      if (!mine || !foe || lethal) return 0;
+      const theirs = power(foe);
+      return mine.blood > theirs && mine.blood <= theirs * 2 ? w.dodgeWhenLosing : 0;
+    }
 
     // SAVING MY OWN VAMPIRE FROM BEING BURNED (Reform Body): the window opens
     // only for its controller, and the superior gives the same and 2 blood.

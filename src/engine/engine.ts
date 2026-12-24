@@ -78,6 +78,7 @@ import {
   rushTargetOk,
   sequencingOrder,
   startingLifeBonus,
+  stealableMasters,
   titleContestKey,
   titleContestBloodCost,
   forcesTitleYield,
@@ -134,6 +135,7 @@ import type {
   AfterCombatRider,
   AimRider,
   AmmoLoad,
+  BloodDrain,
   ChoiceFrame,
   CombatFrame,
   CombatRoundDamageRider,
@@ -180,6 +182,8 @@ import {
   isHandStrike,
   noteStrikeGifts,
   openGrants,
+  ownStrikeOpen,
+  weaponSpent,
   strikeChosen,
   strikeGiftsOf,
   takeBackStrike,
@@ -429,8 +433,8 @@ const ON_OPPOSING_MINION: ReadonlySet<AfterCombatRider["kind"]> = new Set<AfterC
  *   `burnWindow` (Oubliette by hand).
  * - `kept`: a rider that is not the effect that ended the combat. `burnCard`
  *   (Trap's "burn this card at the end of combat"), `returnStoredBlood`
- *   (Morbidity's "after combat ends, move all the blood from this card…")
- *   and `outcome` (a rush action's own payoff).
+ *   (Morbidity's "after combat ends, move all the blood from this card…"),
+ *   `halfStoredBlood` (Darkness Within's) and `outcome` (a rush action's own payoff).
  *
  * Keyed by the kind union, so a new rider kind fails typecheck until it is
  * sorted. An unlock is never a rider: `unlockSelf` is emitted as the strike
@@ -446,6 +450,7 @@ const NEW_COMBAT_FATE: Readonly<Record<AfterCombatRider["kind"], "lost" | "kept"
   burnWindow: "lost",
   burnCard: "kept",
   returnStoredBlood: "kept",
+  halfStoredBlood: "kept",
   outcome: "kept",
 };
 const kindsWhere = (fate: "lost" | "kept"): ReadonlySet<AfterCombatRider["kind"]> =>
@@ -3963,12 +3968,14 @@ export class VtesEngine implements EngineOps {
           // ([RTR 19990105]); when nobody has one, the step is skipped
           // entirely and resolution follows declaration as it always did.
           if (this.openBeforeResolution(cf)) return true;
+          if (this.askAsStrikesResolve(cf)) return true;
           this.resolveStrikes(cf);
           return true;
         }
         return false;
       case "beforeResolution":
         if (cycleQuiescent(cf.cycle)) {
+          if (this.askAsStrikesResolve(cf)) return true;
           this.resolveStrikes(cf);
           return true;
         }
@@ -3991,6 +3998,19 @@ export class VtesEngine implements EngineOps {
         // answer (docs/round-recurring-combat-design.md §5).
         if (this.drainAutoPrevented(cf)) return true;
         if (cf.pendingDamage.length === 0 && this.settleStrikeBatch(cf)) return true;
+        if (cf.pendingDamage.length === 0 && cf.endsAfterStrikes) {
+          // "Combat ends immediately after this strike resolves" (Autonomic
+          // Mastery): before an opposing strike that hasn't resolved, any
+          // additional strikes, and the press step, whatever has been
+          // pressed. The End of Round step still occurs (p. 32).
+          delete cf.endsAfterStrikes;
+          delete cf.strengthAfterStep;
+          cf.pendingSecondStrike = null;
+          cf.endedPrematurely = true;
+          cf.step = "endOfRound";
+          cf.cycle = newCycle(this.combatOrder(cf));
+          return true;
+        }
         if (cf.pendingDamage.length === 0 && cf.pendingSecondStrike) {
           // THE SECOND HALF OF A FIRST-STRIKE ROUND. The first strike has
           // finished resolving, damage and all, which is the first moment
@@ -4002,6 +4022,7 @@ export class VtesEngine implements EngineOps {
           if (this.combatantReady(striker)) {
             // CLEARED AFTER, not before: `resolveStrikes` reads this
             // field to know whose strike the second phase is.
+            if (this.askAsStrikesResolve(cf, "second")) return true;
             this.resolveStrikes(cf, "second");
           }
           cf.pendingSecondStrike = null;
@@ -4033,6 +4054,14 @@ export class VtesEngine implements EngineOps {
             // "for additional strikes, any strike can be chosen" (p. 30).
             releaseHeldStrike(cf, "acting");
             releaseHeldStrike(cf, "opposing");
+            // …"even if a maneuver of a strike card or a weapon has been
+            // used" (p. 30): the commitment was the initial strike's, unless
+            // the additional strike is the gun's own (AK-47).
+            // docs/lasombra-design.md §8.6
+            for (const side of ["acting", "opposing"] as const) {
+              if (!cf.committedAdditional?.[side]) cf.committedStrike[side] = null;
+            }
+            delete cf.committedAdditional;
             cf.step = "chooseStrike";
           } else {
             // "If either minion inflicts MORE DAMAGE than the other this
@@ -4173,6 +4202,7 @@ export class VtesEngine implements EngineOps {
             // Strike commitment is per round; the weapon-maneuver limit
             // and strength overrides last the whole combat.
             cf.committedStrike = { acting: null, opposing: null };
+            delete cf.committedAdditional;
             delete cf.heldStrike;
             cf.willContinue = false;
             cf.cycle = newCycle(this.combatOrder(cf));
@@ -4711,7 +4741,8 @@ export class VtesEngine implements EngineOps {
     if (held) return held.ranged;
     for (const p of m.attached) {
       const h = this.handler(p.card.name);
-      if (h?.weaponProfile?.ranged || (h?.rangedStrikeForBlood ?? Infinity) <= m.blood) return true;
+      if (h?.weaponProfile?.ranged && !weaponSpent(cf, p.card.id, h.weaponStrike?.usableOnce)) return true;
+      if (h?.ownStrike && ownStrikeOpen(cf, p, m, h.ownStrike)) return true;
     }
     return openGrants(cf, side).some((g) => g.kind === "stealBlood");
   }
@@ -5898,6 +5929,20 @@ export class VtesEngine implements EngineOps {
           this.burnPermanent(r.cardId);
           break;
         }
+        case "halfStoredBlood": {
+          // "Move half the blood rounded up from this card to this vampire
+          // and burn this card" (Darkness Within). The rest goes to the bank
+          // with the card, and so does all of it without the vampire.
+          const found = this.allEntries().find((e) => e.entry.card.id === r.cardId);
+          if (!found) break;
+          const half = Math.ceil((found.entry.counters ?? 0) / 2);
+          if (half > 0 && findMinion(this.state, r.to)) {
+            this.emit({ type: "CountersChanged", cardId: r.cardId, delta: -half });
+            this.emit({ type: "BloodGained", minion: r.to, amount: half });
+          }
+          this.burnPermanent(r.cardId);
+          break;
+        }
         case "attachSelf": {
           if (!findMinion(this.state, r.minion)) break;
           this.putPermanentInPlay({
@@ -6888,6 +6933,12 @@ export class VtesEngine implements EngineOps {
       }
       return n;
     };
+    // "…during the first round of combat" (Antón de Concepción).
+    const firstRoundManeuvers = (minionId: MinionId): number =>
+      getMinion(this.state, minionId).attached.reduce(
+        (n, p) => n + (p.statics.maneuverFirstRound ?? 0),
+        0,
+      );
     this.state.frames.push({
       kind: "combat",
       acting,
@@ -6948,7 +6999,10 @@ export class VtesEngine implements EngineOps {
           combatManeuvers(opposing),
       },
       closeManeuvers: { acting: 0, opposing: 0 },
-      roundManeuvers: { acting: 0, opposing: 0 },
+      roundManeuvers: {
+        acting: firstRoundManeuvers(acting),
+        opposing: firstRoundManeuvers(opposing),
+      },
       preventCreditsFirstRound: { acting: 0, opposing: 0 },
       unlockForBlood: { acting: 0, opposing: 0 },
       grantedCombatEnds: { acting: false, opposing: false },
@@ -7203,7 +7257,7 @@ export class VtesEngine implements EngineOps {
   aggravatedStrikeDamage(cf: CombatFrame, from: "acting" | "opposing"): number {
     const strike = cf.strikes[from];
     if (!strike || dodgesOnly(strike) || strike.combatEnds || strike.stealBlood > 0) return 0;
-    if (strike.incapacitate) return 0;
+    if (strike.incapacitate || strike.burnRetainer) return 0;
     const source = findMinion(this.state, from === "acting" ? cf.acting : cf.opposing);
     const victim = findMinion(this.state, from === "acting" ? cf.opposing : cf.acting);
     if (!source || !victim || victim.kind !== "vampire") return 0;
@@ -7232,10 +7286,9 @@ export class VtesEngine implements EngineOps {
     // having it is the same as neither: "strikes are resolved
     // simultaneously" (p. 33).
     if (phase === "both") {
-      const fsA = this.hasFirstStrike(cf, "acting");
-      const fsO = this.hasFirstStrike(cf, "opposing");
-      if (fsA !== fsO && !(sa?.combatEnds || so?.combatEnds)) {
-        cf.pendingSecondStrike = fsA ? "opposing" : "acting";
+      const first = this.firstStriker(cf);
+      if (first) {
+        cf.pendingSecondStrike = first === "acting" ? "opposing" : "acting";
         this.resolveStrikes(cf, "first");
         return;
       }
@@ -7334,18 +7387,10 @@ export class VtesEngine implements EngineOps {
       // Found by the fuzz on seed 1 the moment a card that burns allies
       // outside combat entered the deck; the gap predates it.
       if (!findMinion(this.state, source) || !findMinion(this.state, victim)) return;
-      // "Steal blood" strikes move blood before damage (p. 33) — not
-      // damage, so not dodged or prevented; ranged.
-      if (strike.stealBlood > 0) {
-        if (cf.range === "long" && !strike.ranged) return;
-        const v = getMinion(this.state, victim);
-        const taken = Math.min(v.blood, strike.stealBlood);
-        if (taken > 0) {
-          this.emit({ type: "BloodBurned", minion: victim, amount: taken });
-          this.emit({ type: "BloodGained", minion: source, amount: taken });
-        }
-        return;
-      }
+      // "Steal blood" strikes move blood before damage and deal none (p. 33):
+      // `takeByStrikes`, above. One that burns a retainer deals none either:
+      // `burnStruckRetainers`, below.
+      if (strike.stealBlood > 0 || strike.burnRetainer) return;
       // A dodge "cancels the effects of the opposing strike on this
       // minion" (p. 33) — damage and these non-damage strike effects
       // alike, unless it cannot be dodged (`strikeDodged`).
@@ -7570,14 +7615,30 @@ export class VtesEngine implements EngineOps {
       delete strike.torporAfterDamage;
       if (!this.overDamageWatch(cf, watch, null)) (cf.damageWatch ??= []).push(watch);
     }
+    const sides = (["acting", "opposing"] as const).filter((side) => cf.strikes[side] && resolves(side));
+    // "Combat ends immediately after this strike resolves, unless it is
+    // dodged" (Autonomic Mastery): acted on once this pass's damage is dealt.
+    for (const side of sides) {
+      const strike = cf.strikes[side]!;
+      if (!strike.endsCombatAfter || !this.strikeReaches(cf, strike)) continue;
+      if (!this.strikeDodged(cf, side, strike)) cf.endsAfterStrikes = true;
+    }
     if (sa && resolves("acting")) this.queueStrikeRiders(cf, "acting", sa);
     if (so && resolves("opposing")) this.queueStrikeRiders(cf, "opposing", so);
     // Before either blow, because two strikes that resolve together are
     // simultaneous; a first strike that already landed is not undone.
     if (sa && resolves("acting")) this.applyWeaponNullification(cf, "acting", sa);
     if (so && resolves("opposing")) this.applyWeaponNullification(cf, "opposing", so);
-    if (resolves("opposing")) inflict("opposing", so);
-    if (resolves("acting")) inflict("acting", sa);
+    this.takeByStrikes(cf, sides, phase);
+    // A strike that burns the opposing ally goes last: the two are
+    // simultaneous (p. 30), so the ally's own strike still lands.
+    const burnsAlly = (strike: Strike | null, victim: MinionId): number =>
+      Number(strike?.incapacitate === true && findMinion(this.state, victim)?.kind === "ally");
+    const order = [
+      { side: "opposing" as const, strike: so, late: burnsAlly(so, cf.acting) },
+      { side: "acting" as const, strike: sa, late: burnsAlly(sa, cf.opposing) },
+    ].sort((a, b) => a.late - b.late);
+    for (const { side, strike } of order) if (resolves(side)) inflict(side, strike);
     // AMMO EFFECTS THAT ARE NOT DAMAGE, applied once per gun strike that
     // actually resolved.
     //
@@ -7607,7 +7668,7 @@ export class VtesEngine implements EngineOps {
         const bearer = from === "acting" ? cf.acting : cf.opposing;
         if (findMinion(this.state, bearer)) {
           this.grantAdditionalStrikeTo(bearer, 1, true);
-          cf.committedStrike[from] = strike.weaponCard;
+          this.commitStrikeTo(bearer, strike.weaponCard, true);
         }
       }
       // "Burn the gun after strike resolution" (Dragon's Breath Rounds).
@@ -7701,6 +7762,7 @@ export class VtesEngine implements EngineOps {
     // is resolving on its own: the round is not over, and every one of
     // these is "each round", not "each strike".
     if (phase === "first") {
+      this.burnStruckRetainers(cf, sides);
       this.sortDamage(cf, cf.pendingDamage);
       cf.step = "damageResolution";
       return;
@@ -7755,8 +7817,218 @@ export class VtesEngine implements EngineOps {
         if (r.when === "strikeResolution") this.inflictRoundDamage(cf, r);
       }
     }
+    // After the retainers' own output, which is simultaneous with it.
+    this.burnStruckRetainers(cf, sides);
     this.sortDamage(cf, cf.pendingDamage);
     cf.step = "damageResolution";
+  }
+
+  /** The side whose strike resolves on its own first, or null when they
+   *  resolve together: both or neither has first strike (p. 33), or combat
+   *  ends before any strike. */
+  private firstStriker(cf: CombatFrame): "acting" | "opposing" | null {
+    if (cf.strikes.acting?.combatEnds || cf.strikes.opposing?.combatEnds) return null;
+    const acting = this.hasFirstStrike(cf, "acting");
+    return acting === this.hasFirstStrike(cf, "opposing") ? null : acting ? "acting" : "opposing";
+  }
+
+  /** "Strike: burn … a non-wraith retainer on the opposing minion"
+   *  (Autonomic Mastery). No dodge is asked: "retainers are not protected"
+   *  (p. 33). */
+  private burnStruckRetainers(cf: CombatFrame, sides: ReadonlyArray<"acting" | "opposing">): void {
+    for (const side of sides) {
+      const strike = cf.strikes[side];
+      if (!strike?.burnRetainer || !this.strikeReaches(cf, strike)) continue;
+      if (this.findEntry(strike.burnRetainer)) this.burnPermanent(strike.burnRetainer);
+    }
+  }
+
+  /** At long range, only a ranged strike has any effect (p. 30). */
+  private strikeReaches(cf: CombatFrame, strike: Strike): boolean {
+    return cf.range !== "long" || strike.ranged;
+  }
+
+  /**
+   * Does this side's strike take blood or life now? The one question for the
+   * move and for what is asked before it. It reaches, both minions are in
+   * play, and it isn't dodged: a dodge "protects the dodging minion and their
+   * possessions from the effects of the opposing strike" (p. 33), and stealing
+   * isn't damage, so prevention doesn't come into it.
+   */
+  private stealLands(cf: CombatFrame, from: "acting" | "opposing"): boolean {
+    const strike = cf.strikes[from];
+    if (!strike || strike.stealBlood <= 0) return false;
+    if (!this.strikeReaches(cf, strike)) return false;
+    if (!findMinion(this.state, cf.acting) || !findMinion(this.state, cf.opposing)) return false;
+    return !this.strikeDodged(cf, from, strike);
+  }
+
+  chooseStolenMaster(strikeCard: CardInstanceId, master: CardInstanceId): void {
+    const cf = this.requireCombat();
+    for (const side of ["acting", "opposing"] as const) {
+      const steal = cf.strikes[side]?.stealMaster;
+      if (steal?.cardId === strikeCard) steal.chosen = master;
+    }
+  }
+
+  orderBloodDrain(cardId: CardInstanceId, order: "before" | "after"): void {
+    const drain = this.requireCombat().bloodDrains?.find((d) => d.cardId === cardId);
+    if (drain) drain.order = order;
+  }
+
+  /** The drains that take something in this pass: "each round this combat
+   *  during NORMAL strike resolution", so not while a first strike resolves
+   *  on its own, nor with an additional strike. */
+  private drainsNow(cf: CombatFrame, phase: "both" | "first" | "second"): BloodDrain[] {
+    if (phase === "first" || cf.strikeRound !== "normal") return [];
+    return (cf.bloodDrains ?? []).filter(
+      (d) =>
+        this.findEntry(d.cardId) !== null &&
+        findMinion(this.state, d.from === "acting" ? cf.opposing : cf.acting) !== null,
+    );
+  }
+
+  /**
+   * What moves, as events, and where everything ends up. The steals are
+   * simultaneous: "if two vampires steal blood from each other, the blood is
+   * moved simultaneously" (p. 51), so both leave before either arrives, and a
+   * full vampire that loses 2 has room for 2. A drain comes before or after
+   * them, by its `order`.
+   */
+  private bloodMoves(
+    cf: CombatFrame,
+    steals: ReadonlyArray<"acting" | "opposing">,
+    drains: ReadonlyArray<BloodDrain>,
+  ): { events: GameEvent[]; result: string } {
+    const other = { acting: "opposing", opposing: "acting" } as const;
+    const at = (side: "acting" | "opposing") => findMinion(this.state, cf[side]);
+    const room = (side: "acting" | "opposing"): number => {
+      const m = at(side);
+      return m?.kind === "vampire" ? capacityOf(m) : Infinity;
+    };
+    const blood = { acting: at("acting")?.blood ?? 0, opposing: at("opposing")?.blood ?? 0 };
+    const held: Record<CardInstanceId, number> = {};
+    const events: GameEvent[] = [];
+    const drain = (d: BloodDrain): void => {
+      const victim = other[d.from];
+      const n = Math.min(d.amount, blood[victim]);
+      if (n <= 0) return;
+      blood[victim] -= n;
+      held[d.cardId] = n;
+      events.push({ type: "BloodBurned", minion: cf[victim], amount: n });
+      events.push({ type: "CountersChanged", cardId: d.cardId, delta: n });
+    };
+    drains.filter((d) => d.order === "before").forEach(drain);
+    const taken = steals
+      .map((from) => ({ from, n: Math.min(blood[other[from]], cf.strikes[from]?.stealBlood ?? 0) }))
+      .filter((t) => t.n > 0);
+    for (const t of taken) {
+      blood[other[t.from]] -= t.n;
+      events.push({ type: "BloodBurned", minion: cf[other[t.from]], amount: t.n });
+    }
+    for (const t of taken) {
+      blood[t.from] = Math.max(blood[t.from], Math.min(room(t.from), blood[t.from] + t.n));
+      events.push({ type: "BloodGained", minion: cf[t.from], amount: t.n });
+    }
+    drains.filter((d) => d.order !== "before").forEach(drain);
+    // Sorted, so that two drains' order between themselves says nothing.
+    const kept = Object.keys(held).sort().map((k) => `${k}=${held[k]}`);
+    return { events, result: [blood.acting, blood.opposing, ...kept].join(",") };
+  }
+
+  /**
+   * What must be decided as strikes resolve, before anything moves. One
+   * question a call; the settle loop asks again after each answer. True while
+   * one is open.
+   *
+   *  - Which master: Discipline card to steal, when there's more than one: the
+   *    striker's choice, as the strike resolves, so a card played after the
+   *    strike was chosen can still change what's there.
+   *  - A drain before or after the steals: the acting minion's controller's
+   *    [LSJ 20020301], and only when it changes where blood ends up.
+   *
+   * docs/lasombra-design.md §8.7
+   */
+  private askAsStrikesResolve(cf: CombatFrame, phase: "both" | "second" = "both"): boolean {
+    if (cf.strikes.acting?.combatEnds || cf.strikes.opposing?.combatEnds) return false;
+    const first = phase === "both" ? this.firstStriker(cf) : null;
+    const alone = phase === "second" ? (cf.pendingSecondStrike ?? null) : first;
+    const sides = alone ? [alone] : (["acting", "opposing"] as const);
+    const steals = sides.filter((side) => this.stealLands(cf, side));
+    for (const side of steals) {
+      const steal = cf.strikes[side]?.stealMaster;
+      if (!steal || steal.chosen !== undefined) continue;
+      if (stealableMasters(this.state, this.registry, cf, side).length < 2) continue;
+      const seat = findMinion(this.state, cf[side])!.controller;
+      this.raiseChoice({ seat, cardName: steal.name, cardId: steal.cardId, key: "stealMaster" });
+      return true;
+    }
+    if (steals.length === 0) return false;
+    const drains = this.drainsNow(cf, first ? "first" : phase);
+    for (const d of drains) {
+      if (d.order !== undefined) continue;
+      // Whatever another drain's order turns out to be.
+      const rest = drains.filter((x) => x !== d);
+      const worlds = rest.reduce<BloodDrain[][]>(
+        (acc, r) =>
+          (r.order ? [r.order] : (["before", "after"] as const)).flatMap((order) =>
+            acc.map((w) => [...w, { ...r, order }]),
+          ),
+        [[]],
+      );
+      const matters = worlds.some(
+        (w) =>
+          this.bloodMoves(cf, steals, [...w, { ...d, order: "before" }]).result !==
+          this.bloodMoves(cf, steals, [...w, { ...d, order: "after" }]).result,
+      );
+      if (!matters) continue;
+      const seat = findMinion(this.state, cf.acting)?.controller ?? cf.actingSeat;
+      this.raiseChoice({ seat, cardName: d.name, cardId: d.cardId, key: "drainOrder" });
+      return true;
+    }
+    return false;
+  }
+
+  /** The blood, life and master cards that this pass's strikes and drains
+   *  move, before any damage (p. 33). */
+  private takeByStrikes(
+    cf: CombatFrame,
+    sides: ReadonlyArray<"acting" | "opposing">,
+    phase: "both" | "first" | "second",
+  ): void {
+    const steals = sides.filter((side) => this.stealLands(cf, side));
+    // Each picked before either moves, because they are simultaneous.
+    const masters = steals.flatMap((side) => {
+      const steal = cf.strikes[side]?.stealMaster;
+      if (!steal) return [];
+      const there = stealableMasters(this.state, this.registry, cf, side);
+      const pick = there.find((p) => p.card.id === steal.chosen) ?? there[0];
+      return pick ? [{ card: pick.card.id, to: cf[side] }] : [];
+    });
+    const drains = this.drainsNow(cf, phase);
+    for (const e of this.bloodMoves(cf, steals, drains).events) this.emit(e);
+    for (const d of drains) delete d.order;
+    for (const m of masters) this.moveAttachment(m.card, m.to);
+  }
+
+  startBloodDrain(play: CardPlayFrame, amount: number): void {
+    const cf = this.requireCombat();
+    if (!play.minion) return;
+    this.putPermanentInPlay({
+      card: play.card,
+      seat: play.seat,
+      attachTo: null,
+      statics: {},
+      tags: [play.card.name],
+      counters: 0,
+    });
+    (cf.bloodDrains ??= []).push({
+      cardId: play.card.id,
+      name: play.card.name,
+      from: this.sideOf(cf, play.minion),
+      amount,
+    });
+    this.addAfterCombatRider({ kind: "halfStoredBlood", cardId: play.card.id, to: play.minion });
   }
 
   /** Acting minion's damage is handled first (p. 29); for a given victim,
@@ -7861,7 +8133,12 @@ export class VtesEngine implements EngineOps {
         // A FIXED-damage weapon (a gun) ignores `handBonus` at resolution, so
         // the card's bonus has to fold into the number; a strength-based one
         // (every melee weapon in the pool) takes it as a bonus.
-        const fixed = ws?.damage ?? null;
+        const own = strike.useSuperiorStrike ? ws?.superiorDamage : ws?.damage;
+        const fixed = own ?? null;
+        // A use of the weapon like any other: "can be used to strike only
+        // once each round".
+        if (ws?.usableOnce === "combat") this.markUsedThisCombat(strike.useWeapon);
+        else if (ws?.usableOnce === "round") this.markUsedThisRound(strike.useWeapon);
         cf.strikes[side] = {
           source: "weapon",
           // By CARD, as the weapon's own strike names it: Armor of
@@ -7907,6 +8184,9 @@ export class VtesEngine implements EngineOps {
       dodge: strike.dodge ?? false,
       aggravated: strike.aggravated ?? false,
       stealBlood: strike.stealBlood ?? 0,
+      ...(strike.stealMaster ? { stealMaster: { cardId: play.card.id, name: play.card.name } } : {}),
+      ...(strike.burnRetainer ? { burnRetainer: strike.burnRetainer } : {}),
+      ...(strike.endsCombatAfter ? { endsCombatAfter: true as const } : {}),
       ...(strike.undodgeable ? { undodgeable: true } : {}),
           ...(strike.firstStrike ? { firstStrike: true } : {}),
           ...(strike.capDamage !== undefined ? { capDamage: strike.capDamage } : {}),
@@ -8168,10 +8448,14 @@ export class VtesEngine implements EngineOps {
   }
 
   /** "…their initial strike that round must be with this weapon"
-   *  (Sniper Rifle) — the .44 ruling's commitment, from a card in play. */
-  commitStrikeTo(minion: MinionId, cardId: CardInstanceId): void {
+   *  (Sniper Rifle) — the .44 ruling's commitment, from a card in play.
+   *  `additional`: "an additional strike, only usable to strike with this
+   *  gun" (AK-47, Caseless Rounds), so it holds past the initial strike. */
+  commitStrikeTo(minion: MinionId, cardId: CardInstanceId, additional = false): void {
     const cf = this.requireCombat();
-    cf.committedStrike[this.sideOf(cf, minion)] = cardId;
+    const side = this.sideOf(cf, minion);
+    cf.committedStrike[side] = cardId;
+    if (additional) (cf.committedAdditional ??= {})[side] = true;
   }
 
   /** "Set the range for the round": the range, and the round's mark, so
@@ -9610,6 +9894,8 @@ export class VtesEngine implements EngineOps {
       burnSelfIfResolved?: boolean;
       /** The Disciplines the strike requires (Heroic Might's 2R). */
       disciplines?: string[];
+      /** "Strike, ranged: steal N blood or life" (Leopold), no damage. */
+      stealBlood?: number;
     },
   ): void {
     const cf = this.requireCombat();
@@ -9648,7 +9934,7 @@ export class VtesEngine implements EngineOps {
       unlockSelf: false,
       dodge: false,
       aggravated: strike.aggravated ?? false,
-      stealBlood: 0,
+      stealBlood: strike.stealBlood ?? 0,
       weaponCard: cardId,
       ...(strike.disciplines?.length ? { disciplines: [...strike.disciplines] } : {}),
       ...(strike.depletes ? { depletesCard: cardId } : {}),
@@ -11833,8 +12119,11 @@ export class VtesEngine implements EngineOps {
 
   grantManeuverCredit(play: CardPlayFrame): void {
     const cf = this.requireCombat();
-    const side = this.sideOf(cf, play.minion);
-    cf.maneuverCredits[side] += 1;
+    // A combat card's maneuver "must be used that round of combat" (p. 29).
+    // One played at the press step is for the round that follows (Telepathic
+    // Tracking), so it has to outlast the round boundary.
+    if (cf.step === "beforeRange" && play.minion) this.grantRoundManeuverTo(play.minion);
+    else cf.maneuverCredits[this.sideOf(cf, play.minion)] += 1;
   }
 
   grantCloseManeuver(play: CardPlayFrame): void {
@@ -15302,7 +15591,7 @@ export class VtesEngine implements EngineOps {
           options.map((o) => {
             if (o.kind !== "useAbility") return o;
             const h = this.handler(this.findEntry(o.source)?.card.name ?? "");
-            return h?.weaponProfile?.ranged || h?.rangedStrikeForBlood !== undefined
+            return h?.weaponProfile?.ranged || h?.ownStrike !== undefined
               ? { ...o, strikeReaches: true }
               : o;
           }),

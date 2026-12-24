@@ -62,6 +62,8 @@ describe("the opening (§0.2)", () => {
     200644, 201120, 200476, 201452, 200092,
     // G4: Lucita (G2).
     200874,
+    // G6: Antón (G4), Aurora (G2), Luca (G4), Leopold (G5).
+    200114, 200150, 200867, 201517,
   ];
 
   const crypt = Object.values(reg.entries)

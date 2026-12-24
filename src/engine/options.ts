@@ -120,6 +120,9 @@ export type PlayEffectTag =
   /** This minion's chosen strike is canceled for another (Primal Instincts
    *  superior). docs/tzimisce-design.md §8.10 */
   | "strikeAgain"
+  /** A strike that does no damage, takes the opposing one, and then ends the
+   *  combat (Autonomic Mastery superior). docs/lasombra-design.md §8.7 */
+  | "endsCombatAfter"
   /** Looking at other Methuselahs' hands, and nothing else (Pulse of the
    *  Canaille basic). docs/tzimisce-design.md §8.9 */
   | "look";

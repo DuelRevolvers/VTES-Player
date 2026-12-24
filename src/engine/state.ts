@@ -1405,6 +1405,14 @@ export interface PermanentStatics {
    *  `pressPerCombat`, granted at combat start. The aura already had this
    *  field (Brujah Debate radiates it); an attached card did not. */
   maneuverPerCombat?: number;
+  /** "Antón gets N optional maneuver(s) during the first round of combat":
+   *  a round credit, so it's gone in round 2. docs/lasombra-design.md §8.6 */
+  maneuverFirstRound?: number;
+  /** The superior version of a card in play that prints two (Tinglestripe):
+   *  the level it was brought into play at fixes it (p. 22), so another
+   *  bearer uses the same one. Absent on the basic version.
+   *  docs/lasombra-design.md §8.6 */
+  superiorVersion?: true;
   /** "Minions in combat with the employer cannot strike: combat ends"
    *  (Dog Pack) — gates the opposing minion's combat-ends strikes.
    *
@@ -3913,6 +3921,11 @@ export type AfterCombatRider =
    *  exists for — so the blood is simply gone and the card still burns.
    *  docs/combat-attachments-design.md §6 */
   | { kind: "returnStoredBlood"; cardId: CardInstanceId; to: MinionId }
+  /** "After combat ends, move HALF the blood rounded up from this card to
+   *  this vampire and burn this card" (Darkness Within): the rest goes to
+   *  the bank, and all of it does if the vampire has left play.
+   *  docs/lasombra-design.md §8.7 */
+  | { kind: "halfStoredBlood"; cardId: CardInstanceId; to: MinionId }
   /** "Burn this card at the end of combat" (Trap) — a card put in play by
    *  a combat card, with nothing to hand back. docs/commons-design.md §2 */
   | { kind: "burnCard"; cardId: CardInstanceId }
@@ -4259,6 +4272,20 @@ export interface Strike {
   /** "Strike: steal N blood" — moves N blood/life from the victim to the
    *  striker instead of dealing damage (p. 33); ranged. 0 = not a steal. */
   stealBlood: number;
+  /** "…and steal 1 master: Discipline card from the opposing vampire"
+   *  (Absorb the Mind). `chosen` is the striker's answer when there's more
+   *  than one to take, asked as the strike resolves.
+   *  docs/lasombra-design.md §8.7 */
+  stealMaster?: { cardId: CardInstanceId; name: string; chosen?: CardInstanceId };
+  /** "Strike: burn … a non-wraith retainer on the opposing minion"
+   *  (Autonomic Mastery). No damage, and a dodge doesn't protect a retainer
+   *  (p. 33). docs/lasombra-design.md §8.7 */
+  burnRetainer?: CardInstanceId;
+  /** "Combat ends immediately after this strike resolves, unless it is
+   *  dodged" (Autonomic Mastery). Not a `combatEnds` strike: it resolves in
+   *  the normal order, beside the opposing one [LSJ 20071112].
+   *  docs/lasombra-design.md §8.7 */
+  endsCombatAfter?: true;
   /** "Strike: put this card on the opposing minion with N counters"
    *  (Touch of Oblivion) — the played card becomes an entry on the
    *  victim when the strike resolves (docs/counter-sinks-design.md). */
@@ -4539,6 +4566,59 @@ export const NO_STRIKE: Strike = { ...HAND_STRIKE, damage: 0, none: true };
  *  docs/tzimisce-design.md §8.10 */
 export function openGrants(cf: CombatFrame, side: "acting" | "opposing"): GrantedStrike[] {
   return (cf.grantedStrikes?.[side] ?? []).filter((g) => g.takenInRound !== cf.round);
+}
+
+/** A card in play that takes blood or life from one combatant each round
+ *  (`CombatFrame.bloodDrains`). */
+export interface BloodDrain {
+  cardId: CardInstanceId;
+  name: string;
+  /** The side of the vampire that played it; the other side loses blood. */
+  from: "acting" | "opposing";
+  amount: number;
+  /** Before or after the strikes that steal blood in this resolution, by the
+   *  acting minion's controller [LSJ 20020301]. Asked only when the order
+   *  changes something, and forgotten once the blood has moved. */
+  order?: "before" | "after";
+}
+
+/** A ranged strike a minion's own card gives it: fixed damage, or "steal N
+ *  blood or life (becoming blood)". docs/lasombra-design.md §8.6 */
+export interface OwnStrike {
+  damage?: number;
+  steal?: number;
+  /** "… can burn 1 blood to strike" (Laika), paid as it's chosen. */
+  blood?: number;
+  /** "Once each round of combat AFTER THE FIRST" (Luca Italicus): 2. */
+  fromRound?: number;
+  oncePerRound?: true;
+}
+
+/** May `bearer` still take its card's own strike this round? The one
+ *  question for the offer and for what reaches at long range. */
+export function ownStrikeOpen(
+  cf: CombatFrame,
+  entry: PermanentInPlay,
+  bearer: MinionState,
+  s: OwnStrike,
+): boolean {
+  return (
+    bearer.blood >= (s.blood ?? 0) &&
+    cf.round >= (s.fromRound ?? 1) &&
+    !(s.oncePerRound && cf.usedThisRound.includes(entry.card.id))
+  );
+}
+
+/** Has a weapon "usable only once each round" (or combat) been used? By
+ *  card instance [ANK 20230316], and whether its strike was its own or a
+ *  card's "use a weapon strike" (Projectile, Anticipation). */
+export function weaponSpent(
+  cf: CombatFrame,
+  weapon: CardInstanceId,
+  usableOnce: "combat" | "round" | undefined,
+): boolean {
+  if (usableOnce === undefined) return false;
+  return (usableOnce === "combat" ? cf.usedThisCombat : cf.usedThisRound).includes(weapon);
 }
 
 /** Has `side` a strike that somebody chose and that hasn't resolved? */
@@ -5122,6 +5202,14 @@ export interface CombatFrame {
   /** "This combat, <X> takes N damage each round" (Carrion Crows, Weather
    *  Control). docs/round-recurring-combat-design.md §3 */
   roundDamage: CombatRoundDamageRider[];
+  /** "Move 1 blood or life from the opposing minion to this card … each
+   *  round this combat during normal strike resolution" (Darkness Within).
+   *  docs/lasombra-design.md §8.7 */
+  bloodDrains?: BloodDrain[];
+  /** A strike that ends combat after it resolves has resolved undodged
+   *  (`Strike.endsCombatAfter`): the combat ends once the damage of this
+   *  resolution is dealt. */
+  endsAfterStrikes?: true;
   /** "If a damage is successfully inflicted on this vampire in a given
    *  round, any ADDITIONAL damage inflicted on them in the same round is
    *  automatically prevented" (Flesh of Marble) — "nonAgg" at [pro],
@@ -5187,6 +5275,10 @@ export interface CombatFrame {
   /** Using a weapon's maneuver commits that weapon's strike for the
    *  round (.44 ruling, p. 47); one weapon maneuver per combat. */
   committedStrike: { acting: CardInstanceId | null; opposing: CardInstanceId | null };
+  /** That commitment covers the next additional strike too, because the
+   *  additional strike is the gun's own (AK-47, Caseless Rounds). Any other
+   *  is for the initial strike only (p. 30). */
+  committedAdditional?: { acting?: true; opposing?: true };
   usedWeaponManeuver: { acting: CardInstanceId | null; opposing: CardInstanceId | null };
   /** How many maneuvers each WEAPON has spent this combat. The side slot
    *  above still holds "one weapon per side", but a weapon printed with

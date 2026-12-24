@@ -4,7 +4,7 @@
  * data; compileSpec() turns it into the engine's CardHandler.
  */
 
-import type { ActionKind, AshRevive, DelayedDrawCondition, HandDamage, HandUnblockedIf, ConditionalStatic, DisciplineLevel, OutcomeCondition, PermanentAura, PermanentCostSource, PermanentCounterSink, PermanentStatics, PlayCostCardType, PlayCostMod, Sect, VampireTitle } from "../../engine/index.ts";
+import type { ActionKind, AshRevive, DelayedDrawCondition, HandDamage, HandUnblockedIf, ConditionalStatic, DisciplineLevel, OutcomeCondition, OwnStrike, PermanentAura, PermanentCostSource, PermanentCounterSink, PermanentStatics, PlayCostCardType, PlayCostMod, Sect, VampireTitle } from "../../engine/index.ts";
 
 /**
  * Which cards in hand a `playFromHand` effect may bring into play, and on
@@ -919,6 +919,12 @@ export type EffectPrimitive =
       /** "If more than N damage is inflicted with this strike, ignore the
        *  excess" (Quick Jab). docs/first-strike-cards-design.md §1 */
       capDamage?: number;
+      /** "Combat ends immediately after this strike resolves, unless it is
+       *  dodged" (Autonomic Mastery). docs/lasombra-design.md §8.7 */
+      endsCombatAfter?: true;
+      /** "Only usable in combat with a non-\<tag\> ally or a younger vampire"
+       *  (Autonomic Mastery): a gate on the option. */
+      onlyVsAllyOrYounger?: { notTag: string };
       /** "If this striking minion takes N or more damage this combat, they go
        *  to torpor" (Kraken's Kiss). docs/tzimisce-design.md §8.10 */
       torporAfterDamage?: number;
@@ -1463,7 +1469,26 @@ export type EffectPrimitive =
       skipNextUnlock?: boolean;
     }
   /** "Strike, ranged: steal N blood" (Theft of Vitae). */
-  | { kind: "strikeStealBlood"; amount: number; riders?: { maneuver?: number; press?: number } }
+  | {
+      kind: "strikeStealBlood";
+      amount: number;
+      /** "…and steal 1 master: Discipline card from the opposing vampire (put
+       *  it on this striking vampire)" (Absorb the Mind). Still a strike
+       *  against a minion with no such card, or no blood [RTR 20010711].
+       *  docs/lasombra-design.md §8.7 */
+      stealMaster?: true;
+      riders?: { maneuver?: number; press?: number };
+    }
+  /** "Strike: burn the opposing non-wraith ally or a non-wraith retainer on
+   *  the opposing minion" (Autonomic Mastery): one option for each.
+   *  docs/lasombra-design.md §8.7 */
+  | { kind: "strikeBurnAllyOrRetainer"; notTag: string }
+  /** "Put this card in play. Move N blood or life from the opposing minion to
+   *  this card even at long range each round this combat during normal strike
+   *  resolution. After combat ends, move half the blood rounded up from this
+   *  card to this vampire and burn this card" (Darkness Within).
+   *  docs/lasombra-design.md §8.7 */
+  | { kind: "combatBloodDrain"; amount: number }
   /**
    * "Choose a weapon possessed by the opposing minion. Strike: ranged; X
    * damage, where X is the amount of damage the chosen weapon would inflict
@@ -4268,10 +4293,12 @@ export interface CardSpec {
      *  Round-scoped either way, so it reuses the flag the combat cards set
      *  (docs/crypt-wave-3.md §3); `per` is only how often. */
     aggravatedForBlood?: { blood: number; per: "round" | "combat" };
-    /** "Laika can burn 1 blood to strike: 2R damage." A strike with no
-     *  printed limit, paid as it's chosen, on additional strikes too. No
-     *  weapon strike: her card isn't one. docs/tzimisce-design.md §8.5 */
-    strikeForBlood?: { blood: number; damage: number };
+    /** A ranged strike the vampire's own card gives: "Aurora can strike:
+     *  1R damage", "Leopold can strike, ranged: steal 2 blood or life", or
+     *  one that costs blood, paid as it's chosen (Laika). With no printed
+     *  limit it's there for every strike, additional ones too. No weapon
+     *  strike: the card isn't one. docs/lasombra-design.md §8.6 */
+    ownStrike?: OwnStrike;
     /** "\<This vampire\> inflicts +N damage with RANGED strikes (even at
      *  close range)" (Noluthando). The parenthetical describes existing
      *  behaviour — a ranged strike already works at close range — so the
@@ -5366,6 +5393,11 @@ export interface CardSpec {
      *  keying it to the bearer would silently take one away. Note this is
      *  not `spec.combatLimit`, which is per VAMPIRE (p. 32). */
     usableOnce?: "combat" | "round";
+    /** "[SUP] As above, OR strike: 1R damage, with 1 optional maneuver each
+     *  combat" (Tinglestripe): a second strike, and a maneuver that chooses
+     *  that one, on the superior version only (`superiorVersion`).
+     *  docs/lasombra-design.md §8.6 */
+    superiorStrike?: { damage: number; maneuverPerCombat?: true };
     /** "After the bearer strikes with this gun, they get 1 optional
      *  additional strike (limited), ONLY USABLE TO STRIKE WITH THIS GUN,
      *  this round" (AK-47). The restriction is the .44 ruling's

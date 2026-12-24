@@ -312,6 +312,13 @@ function fourSeatGame(seed: number): GameState {
     "Entombment",
     "Shadow Body",
     "Oubliette",
+    // Wave G6 (§8.6): a weapon with two strikes, equipped at a level.
+    "Tinglestripe",
+    // Wave G7 (§8.7): a stolen master, a burned retainer and an ended combat,
+    // and blood taken each round.
+    "Absorb the Mind",
+    "Autonomic Mastery",
+    "Darkness Within",
     // Wave D3 (docs/data-cards-plan.md §7.2): the union-filter master and
     // the chosen-Discipline trifle.
     "Abombwe",
@@ -2082,6 +2089,11 @@ function fourSeatGame(seed: number): GameState {
             ["w93", "Angelica, The Canonicus (G2)", { cel: "basic" as const, obf: "basic" as const, dom: "superior" as const, obt: "superior" as const, pot: "superior" as const }],
             // Wave G4: intercept lost to younger Sabbat vampires only.
             ["w94", "Lucita (G2)", { cel: "basic" as const, pot: "basic" as const, dom: "superior" as const, for: "superior" as const, obt: "superior" as const }],
+            // Wave G6: a first-round maneuver, and three strikes of their own.
+            ["w95", "Antón de Concepción (G4)", { aus: "basic" as const, ani: "superior" as const, dom: "superior" as const, obt: "superior" as const, pot: "superior" as const }],
+            ["w96", "Aurora Van Brande, Paladin (G2)", { dom: "basic" as const, for: "basic" as const, pot: "basic" as const, obt: "superior" as const }],
+            ["w97", "Luca Italicus (G4)", { tha: "basic" as const, dom: "superior" as const, for: "superior" as const, nec: "superior" as const, obt: "superior" as const, pot: "superior" as const }],
+            ["w98", "Lord Leopold Valdemar (G5)", { cel: "basic" as const, dom: "basic" as const, obf: "basic" as const, obt: "superior" as const, pot: "superior" as const }],
           ] as const
         ).map(([suffix, crypt, disciplines]) => {
           const brujahAntitribu = WAVE_134_CRYPT.has(crypt);
@@ -2213,6 +2225,16 @@ function fourSeatGame(seed: number): GameState {
               : {}),
             ...(crypt === "Lucita (G2)"
               ? { clan: "Lasombra" as const, sect: "independent" as const, capacity: 8 }
+              : {}),
+            ...(crypt === "Antón de Concepción (G4)"
+              ? { clan: "Lasombra" as const, title: "archbishop" as const, titleCity: "Chicago", capacity: 9 }
+              : {}),
+            ...(crypt === "Aurora Van Brande, Paladin (G2)" ? { clan: "Lasombra" as const, capacity: 6 } : {}),
+            ...(crypt === "Luca Italicus (G4)"
+              ? { clan: "Lasombra" as const, title: "archbishop" as const, titleCity: "Philadelphia", capacity: 10 }
+              : {}),
+            ...(crypt === "Lord Leopold Valdemar (G5)"
+              ? { clan: "Lasombra" as const, title: "priscus" as const, capacity: 8 }
               : {}),
           });
           const entry = testRegistry[crypt]!.cryptEntry!();

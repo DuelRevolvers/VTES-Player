@@ -1964,6 +1964,29 @@ export function locationBearers(
 }
 
 /**
+ * The master: Discipline cards that `side`'s strike could steal from the
+ * opposing VAMPIRE (Absorb the Mind). Not one that couldn't be played on the
+ * thief, such as one for a Discipline they have at superior
+ * [LSJ 20011205-2]. Asked for the question, its options, and the move.
+ * docs/lasombra-design.md §8.7
+ */
+export function stealableMasters(
+  state: GameState,
+  registry: HandlerRegistry,
+  cf: CombatFrame,
+  side: "acting" | "opposing",
+): PermanentInPlay[] {
+  const thief = findMinion(state, side === "acting" ? cf.acting : cf.opposing);
+  const victim = findMinion(state, side === "acting" ? cf.opposing : cf.acting);
+  if (!thief || victim?.kind !== "vampire") return [];
+  return victim.attached.filter(
+    (p) =>
+      p.tags.includes("discipline") &&
+      registry[p.card.name]?.couldBePutOn?.(state, thief.controller, thief.id) === true,
+  );
+}
+
+/**
  * Every location a Methuselah controls: in their play area, and on a
  * minion (Palatial Estate, Pier 13: "represents a location and does not
  * count as equipment while in play"). One question, because the readers

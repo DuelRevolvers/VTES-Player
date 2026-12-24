@@ -1,9 +1,10 @@
 /**
- * What the AI makes of Bundle G's waves G2 to G5 (docs/lasombra-design.md
- * §8.2 to §8.5): blood for bleed, pool for an unlock, a vampire's turn for
+ * What the AI makes of Bundle G's waves G2 to G7 (docs/lasombra-design.md
+ * §8.2 to §8.7): blood for bleed, pool for an unlock, a vampire's turn for
  * another master, a set of master cards for intercept, a combat canceled, a
- * card burned to break a block, a strike card played for its maneuver, and a
- * Darksight burned. Every option comes from the real engine.
+ * card burned to break a block, a strike card played for its maneuver, a
+ * Darksight burned, a vampire's own strike, a strike that only ends the
+ * combat, and the order of a drain. Every option comes from the real engine.
  */
 import { describe, expect, it } from "vitest";
 import { HeuristicAgent } from "../../src/ai/heuristic.ts";
@@ -176,6 +177,99 @@ describe("a strike card played for its maneuver (§8.5)", () => {
   it("isn't used to give up a range the strike already reaches at", () => {
     const { state, engine } = inRange("Shadow Strike", "long");
     expect(answer(state, engine)).toBe("pass");
+  });
+});
+
+/** Alice's V1, whose ability or cards `tweak` gives, at her strike. */
+const striking = (tweak: Tweak, range: "close" | "long" = "close") => {
+  const { state, engine } = board((s) => {
+    for (const who of ["Alice", "Bob"]) stock(s, who, 3, "Vessel");
+    tweak(s);
+  });
+  pick(engine, "bleed:V1");
+  drive(engine, () => combat(state)?.step === "chooseStrike" && engine.decision()?.seat === "Alice", ["block:M"]);
+  combat(state)!.range = range;
+  return { state, engine };
+};
+
+describe("a vampire's own free strike (§8.6)", () => {
+  const LEO = "Lord Leopold Valdemar (G5)";
+  const own = `ability:${LEO}:V1:strike`;
+  const at = (range: "close" | "long", theirs = 7): string => {
+    const { state, engine } = striking((s) => {
+      asVampire(s, "V1", LEO);
+      must(s, "V1").blood = 4;
+      must(s, "M").blood = theirs;
+    }, range);
+    expect(offered(engine, own)).toBe(true);
+    return answer(state, engine);
+  };
+  it("is taken at either range, and not against a minion with nothing to steal", () => {
+    expect(at("close")).toContain(own);
+    expect(at("long")).toContain(own);
+    expect(at("close", 0)).toBe("strike:hand");
+  });
+});
+
+describe("the two strikes of Tinglestripe (§8.6)", () => {
+  it("makes the bigger one at long range, and never the smaller one up close", () => {
+    const at = (range: "close" | "long") => {
+      const r = striking(
+        (s) => attach(s, "V1", "t", "Tinglestripe", { statics: { superiorVersion: true } }),
+        range,
+      );
+      expect(offered(r.engine, "ability:Tinglestripe:t:strike:superior")).toBe(true);
+      return r;
+    };
+    const far = at("long");
+    expect(answer(far.state, far.engine)).toBe("ability:Tinglestripe:t:strike");
+    // Up close a weapon's strike ties with the hand strike, as any gun's does.
+    const near = at("close");
+    expect(answer(near.state, near.engine)).not.toBe("ability:Tinglestripe:t:strike:superior");
+  });
+});
+
+describe("a strike that only ends the combat (Autonomic Mastery superior, §8.7)", () => {
+  const PLAY = "play:Autonomic Mastery:superior";
+  const at = (mine: number, strength: number, theirs = 7): string => {
+    const { state, engine } = striking((s) => {
+      must(s, "V1").disciplines = { dom: "superior" };
+      Object.assign(must(s, "M"), { capacity: 7, strength, blood: theirs });
+      must(s, "V1").blood = mine;
+      give(s, "Alice", "Autonomic Mastery");
+    });
+    expect(offered(engine, PLAY)).toBe(true);
+    return answer(state, engine);
+  };
+  it("is for a vampire who stands after one more strike and not after two", () => {
+    expect(at(4, 3)).toContain(PLAY);
+    expect(at(8, 1)).toBe("strike:hand");
+    expect(at(3, 3)).toBe("strike:hand");
+    // One hand strike ends it.
+    expect(at(4, 3, 1)).toBe("strike:hand");
+  });
+});
+
+describe("a drain ordered against a steal (Darkness Within, §8.7)", () => {
+  /** `player`'s vampire has drained; the other one steals while it's full. */
+  const asked = (player: "V1" | "M"): string => {
+    const thief = player === "V1" ? "M" : "V1";
+    const { state, engine } = board((s) => {
+      must(s, player).disciplines = { obt: "basic" };
+      must(s, thief).disciplines = { tha: "superior" };
+      must(s, thief).blood = 8;
+      give(s, player === "V1" ? "Alice" : "Bob", "Darkness Within");
+      give(s, player === "V1" ? "Bob" : "Alice", "Theft of Vitae");
+      for (const who of ["Alice", "Bob"]) stock(s, who, 3, "Vessel");
+    });
+    pick(engine, "bleed:V1");
+    drive(engine, can(engine, "choice:Darkness Within:"), ["block:M", "play:Darkness Within:", "play:Theft of Vitae:superior"]);
+    expect(engine.decision()?.seat).toBe("Alice");
+    return answer(state, engine);
+  };
+  it("puts my own last, and a rival's first", () => {
+    expect(asked("V1")).toMatch(/:after$/);
+    expect(asked("M")).toMatch(/:before$/);
   });
 });
 

@@ -44,6 +44,7 @@ import type {
   SeatId,
   StrikeKind,
   GrantedStrike,
+  OwnStrike,
   Strike,
   VoteGrants,
 } from "./state.ts";
@@ -261,6 +262,17 @@ export interface EngineOps {
    *  vampire to this card" (Morbidity) — the store is the entry's
    *  counters. docs/combat-attachments-design.md §6 */
   storeCombatBlood(play: CardPlayFrame, amount: number): void;
+  /** "Put this card in play. Move N blood or life from the opposing minion to
+   *  this card … each round this combat during normal strike resolution",
+   *  and half of it to the player's vampire after combat (Darkness Within).
+   *  docs/lasombra-design.md §8.7 */
+  startBloodDrain(play: CardPlayFrame, amount: number): void;
+  /** The acting minion's controller's answer: this drain before or after the
+   *  strikes that steal blood [LSJ 20020301]. */
+  orderBloodDrain(cardId: CardInstanceId, order: "before" | "after"): void;
+  /** The striker's answer: which master: Discipline card this strike card
+   *  takes (Absorb the Mind). */
+  chooseStolenMaster(strikeCard: CardInstanceId, master: CardInstanceId): void;
   /** "…and send them to torpor" (Disarm) — a vampire sent to torpor
    *  outside the damage pipeline; an ally is burned instead, as
    *  `strikeIncapacitate` already reads it (p. 22). */
@@ -320,7 +332,7 @@ export interface EngineOps {
   /** "…and their initial strike that round must be with this weapon"
    *  (Sniper Rifle) — the .44 ruling's commitment, set from a card in
    *  play rather than by a maneuver. docs/weapon-riders-design.md §3 */
-  commitStrikeTo(minion: MinionId, cardId: CardInstanceId): void;
+  commitStrikeTo(minion: MinionId, cardId: CardInstanceId, additional?: boolean): void;
   /** "Set the range for the round" (High Ground, Sniper Rifle, Omael Kuman,
    *  the hand `range` tool): the range and the round's mark, which skips
    *  Determine Range [RTR 19970630] [ANK 20180720]. False, and nothing
@@ -1226,6 +1238,8 @@ export interface EngineOps {
       /** The Disciplines the strike requires, for "strikes that require
        *  Potence" (Increased Strength): Heroic Might's 2R. */
       disciplines?: string[];
+      /** "Strike, ranged: steal N blood or life" (Leopold), no damage. */
+      stealBlood?: number;
     },
   ): void;
 }
@@ -1286,6 +1300,11 @@ export interface CardStrikeParams {
   aggravated?: boolean;
   /** "Strike: steal N blood" (Theft of Vitae). */
   stealBlood?: number;
+  /** See `Strike.stealMaster`, `burnRetainer` and `endsCombatAfter`
+   *  (docs/lasombra-design.md §8.7). */
+  stealMaster?: true;
+  burnRetainer?: CardInstanceId;
+  endsCombatAfter?: true;
   /** "Damage from this strike cannot be prevented by cards requiring
    *  Fortitude [for]" (Blood Fury, Soul Burn, Soulgrinder superior).
    *  docs/discipline-filtered-design.md §3 */
@@ -1296,6 +1315,9 @@ export interface CardStrikeParams {
   /** Use this WEAPON instead of a hand strike, keeping the card's bonus
    *  (Anticipation: "hand strike OR use a melee weapon strike"). */
   useWeapon?: CardInstanceId;
+  /** …and of that weapon's strikes, the one its superior version adds
+   *  (Tinglestripe). docs/lasombra-design.md §8.6 */
+  useSuperiorStrike?: true;
   /** A strike shaped by hand for a WEAPON played by hand (step 6,
    *  docs/hand-play-design.md §9.8): the params are the strike as its
    *  player shaped it, and it is a weapon strike made with this card for
@@ -1585,11 +1607,17 @@ export interface CardHandler {
     /** "This strike is both a hand strike and a melee weapon strike"
      *  (Bundi). docs/brujah-camarilla-design.md §13.3 */
     handStrike?: boolean;
+    /** "This weapon can be used to strike only once each round" (or each
+     *  combat), whichever card uses its strike. Asked in `weaponSpent`. */
+    usableOnce?: "combat" | "round";
+    /** The strike that only the superior version adds: "or strike: 1R
+     *  damage" (Tinglestripe). Asked in `weaponAlsoStrike`. */
+    superiorDamage?: number;
   };
-  /** The blood this card's own ranged strike costs its minion, for a strike
-   *  that's no weapon's (Laika). Read beside `weaponProfile.ranged` for what
-   *  reaches at long range. docs/tzimisce-design.md §8.5 */
-  rangedStrikeForBlood?: number;
+  /** This card's own ranged strike, one that's no weapon's (Laika, Aurora,
+   *  Luca, Leopold). May it be taken: `ownStrikeOpen`.
+   *  docs/lasombra-design.md §8.6 */
+  ownStrike?: OwnStrike;
   weaponProfile?: {
     /** Strength and other bonuses are NOT counted [LSJ 20020821]
      *  [LSJ 20020904], so a strength-based weapon is measured off the
@@ -1919,6 +1947,11 @@ export interface CardHandler {
    *  names them (Goblinism), since a master carries no `permanentTags`.
    *  docs/hand-play-design.md §12.10.2 question 11 */
   masterTags?(): string[];
+  /** Could `seat` put this master on `bearer`, by every term it prints about
+   *  who may have it? Asked when it changes hands: "can't steal a Discipline
+   *  that could not be played on the stealing vampire" [LSJ 20011205-2]
+   *  (Absorb the Mind). docs/lasombra-design.md §8.7 */
+  couldBePutOn?(state: GameState, seat: SeatId, bearer: MinionId): boolean;
   /** A plain master put in play from a pile (Bindusara, Goblinism): no
    *  counters, aura, title, payout, controller requirement or Discipline,
    *  and on a minion only where it goes on one of its controller's own.
