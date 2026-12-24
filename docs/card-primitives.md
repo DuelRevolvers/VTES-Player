@@ -298,6 +298,22 @@ and §8.11 (tests/cards/lasombra-kernel-masters.test.ts):
 | `bearerPoison` | 1 counter for each card of a Discipline that the bearer plays, and a burn when they pass its capacity | Vicissitude Poisoning |
 | `contestLocation` | contest another Methuselah's location as if this were the same card | Political Seizure |
 
+Shapes from docs/anarchs-design.md §8.2 (tests/cards/becoming-anarch.test.ts):
+
+| Field | What it does | Card |
+|---|---|---|
+| `permanent.attach.becomesSect` | the vampire that this card goes on changes sect, before the card lands | Galaric's Legacy |
+| `permanent.attach.untitled`, `notSect` | only a non-titled vampire, or one of no listed sect | Galaric's Legacy |
+| `actionOthersDiscardRandom` | an action directed at each other Methuselah, who each discard 1 card at random | Border Skirmish |
+| `actionBurnLife` | a directed action that burns life from another Methuselah's ally or retainer | Smash and Grab |
+| `actionOnPermanent.seats: "predatorOrPrey"` | only your predator's or prey's cards | Smash and Grab |
+| `failAction.lockSelf` | lock the reacting minion to make the action fail | The Mole |
+
+Read a title with `effectiveTitle`, not with `m.title`: a title that doesn't fit
+its vampire's sect gives nothing (p. 39). Read who an action is directed at with
+`actionTargets` or `actionDirectedAt`, not with `af.target`, unless the action
+is a bleed.
+
 The hook `onActionEnded` fires as an action leaves the stack, successful or
 not, before any combat that it queued.
 

@@ -31,16 +31,20 @@ const findDealable = () => find(DEALABLE.set, DEALABLE.name);
 const BLOCKED = { set: "Heirs to the Blood", name: "Gargoyles" };
 
 describe("the half-built legacy precons", () => {
-  // §13.12 (0.13.45): Go Anarch was the last card between this deck and
-  // the table, and it's played by hand now. The library look (§13.3,
-  // 0.13.43) plays Kurt Densch's look.
-  it("the real Anarch Barons is dealable, and Go Anarch is among its hand cards", () => {
+  // §13.12 (0.13.45): Go Anarch, played by hand, was the last card between
+  // this deck and the table. It's built since Bundle H's wave H2, so Free
+  // States Rant is the unbuilt library card that this deck plays by hand.
+  // The library look (§13.3, 0.13.43) plays Kurt Densch's look.
+  it("the real Anarch Barons is dealable, with a built Go Anarch and an unbuilt Free States Rant", () => {
     const p = find("Anarchs", "Anarch Barons");
     expect(p).toBeDefined();
     expect(p!.dealable).toBe(true);
     expect(p!.blocked).toEqual([]);
     const cards = handPreconCards(file, "Anarchs", "Anarch Barons")!;
-    expect(cards.some((c) => c.card.name === "Go Anarch")).toBe(true);
+    const status = (name: string) => cards.find((c) => c.card.name === name)?.card.status;
+    expect(status("Go Anarch")).toBe("playable");
+    expect(status("Free States Rant")).toBe("absent");
+    expect(p!.byHand).toBeGreaterThan(0);
     expect(all.flatMap((d) => d.blocked.map((b) => b.name))).not.toContain("Go Anarch");
   });
 

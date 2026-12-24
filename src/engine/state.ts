@@ -67,6 +67,8 @@ export type ActionKind =
   /** The basic equip action, equipping from another minion you control
    *  (p. 20). Equipping from the hand is the card's own action. */
   | "equip"
+  /** The basic Become Anarch action (p. 24). */
+  | "becomeAnarch"
   | "cardEffect";
 export type TurnPhase = "unlock" | "master" | "minion" | "influence" | "discard";
 
@@ -429,8 +431,11 @@ export interface MinionState {
    *  Nightmares). Distinct from `corruption`, which is keyed by the seat
    *  that placed it. */
   counters?: Record<string, number>;
-  /** Fixture/import-set title (p. 28); votes derive via TITLE_VOTES.
-   *  Null for untitled vampires and all allies. */
+  /** The title this vampire HOLDS, which it may not benefit from: a title
+   *  that doesn't fit the sect is dormant (p. 39). A rule or a card that
+   *  asks what title a vampire has reads `effectiveTitle` (derived.ts), and
+   *  only bookkeeping reads this. Null for untitled vampires and all
+   *  allies. docs/anarchs-design.md §8.2 */
   title: VampireTitle | null;
   /** "Sterile vampires cannot perform actions to put new vampires in
    *  play" (glossary, p. 42). A real rulebook trait that **no V5 card
@@ -464,9 +469,7 @@ export interface MinionState {
    *
    * "While the title is being contested, the vampires involved in the
    * contest are treated as if they have no title" — so `title` is set to
-   * null and the claim parks here. That means every one of the ~30 sites
-   * reading `title` is correct with no change and no derived accessor:
-   * the field already means "the title you have and benefit from".
+   * null and the claim parks here, and `effectiveTitle` answers null.
    * Winning restores it from here; yielding drops it for good.
    */
   titleContest?: { title: VampireTitle; city?: string };
@@ -564,6 +567,9 @@ export interface MinionState {
    *  play, so a vampire moved back from an ash heap comes back as printed
    *  [LSJ 20040726] (hand play §12.10.4). */
   printedTitle?: { title: VampireTitle | null; titleCity?: string };
+  /** The printed sect, kept the first time it changes in play, for the same
+   *  return as printed. docs/anarchs-design.md §8.2 */
+  printedSect?: Sect | null;
   /** Equipment, retainers, and on-vampire masters (Blood Doll). */
   attached: PermanentInPlay[];
 }
@@ -1464,8 +1470,11 @@ export interface PermanentStatics {
    *  Praxis Seizure riders) — `capacityBonus` with a condition on the
    *  BEARER's clan, read in `capacityOf` rather than folded at entry, since
    *  the card goes on whichever vampire called it.
+   *  `whileTitle`: only while the bearer has the benefit of that title ("if
+   *  the PRINCE is…"), so the bonus goes with a lost [TOM 19960210] or a
+   *  dormant title (p. 39).
    *  docs/title-riders-design.md §2 */
-  capacityBonusIfClan?: { clan: string; amount: number };
+  capacityBonusIfClan?: { clan: string; amount: number; whileTitle?: VampireTitle };
   /** "If Violet successfully inflicts 2 OR MORE damage with a hand strike to
    *  an opposing vampire in combat, that vampire gets -1 capacity at the end
    *  of combat" (Violet Tremain). Asked where the damage lands, after
@@ -2461,7 +2470,7 @@ export type GameEvent =
   /** `playsCard` is the NAME of the hand card this action equips or employs
    *  (Jack of Both Sides), which is public at announcement
    *  [LSJ 20100130]. Never its ID: the card itself isn't shown yet. */
-  | { type: "ActionAnnounced"; actionId: ActionId; actionKind: ActionKind; acting: MinionId; seat: SeatId; target: SeatId | null; directed: boolean; targetMinion?: MinionId | null; cardName?: string; cardTypes?: PlayCostCardType[]; cardTags?: string[]; playsCard?: string }
+  | { type: "ActionAnnounced"; actionId: ActionId; actionKind: ActionKind; acting: MinionId; seat: SeatId; target: SeatId | null; directed: boolean; targetSeats?: SeatId[]; targetMinion?: MinionId | null; cardName?: string; cardTypes?: PlayCostCardType[]; cardTags?: string[]; playsCard?: string }
   /** `variant`: which of two lines at one level was played ("[aus]" or
    *  "[val]"), when the card has two; a limit "at [val]" reads it. */
   | { type: "CardPlayed"; cardId: CardInstanceId; name: string; seat: SeatId; minion: MinionId | null; mode: DisciplineLevel | null; variant?: string }
@@ -3368,6 +3377,11 @@ export interface ActionFrame {
    *  blocks (§3.4). */
   target: SeatId | null;
   directed: boolean;
+  /** "Ⓓ Each other Methuselah…" (Border Skirmish): the action is directed at
+   *  several Methuselahs, clockwise from the acting one, and each may block
+   *  (p. 25). `target` is null then, so ask `actionTargets`, never `target`,
+   *  who an action is directed at. docs/anarchs-design.md §8.2 */
+  targetSeats?: SeatId[];
   /** Non-null for actions directed at a minion (rush; later diablerie,
    *  rescue — docs/rush-actions-design.md). Directedness derives from
    *  the target's controller: another Methuselah's minion → directed at
@@ -3560,7 +3574,8 @@ export interface ActionFrame {
    *  granting card sits anywhere else. docs/equipment-rush-design.md §3 */
   grantedBy?: CardInstanceId;
   /** "…as a Ⓓ action that costs 2 pool" — a granted action's own cost,
-   *  paid at resolution and only on success (p. 27). */
+   *  paid at resolution and only on success (p. 27). The basic Become
+   *  Anarch action's 1 or 2 blood too, defined at announcement (p. 24). */
   grantedCost: { pool?: number; blood?: number } | null;
   /** "…can use those counters to pay some or all of the cost" — the split
    *  chosen at announcement, spent at resolution like the rest of the cost

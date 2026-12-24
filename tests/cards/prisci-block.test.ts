@@ -366,9 +366,10 @@ describe("cards that say \"votes and ballots\"", () => {
 
   it("Closed Session's bar on a sect bars its prisci's ballots", () => {
     const state = prisci();
-    find(state, "M").sect = "camarilla";
+    // Sabbat: a priscus of any other sect has a dormant title (p. 39).
+    find(state, "M").sect = "sabbat";
     toPolling(state);
-    ref(state).voteRestriction = { sect: "camarilla" };
+    ref(state).voteRestriction = { sect: "sabbat" };
     expect(ids(state, "Bob").some((id) => id.includes("ballot:W"))).toBe(false);
     expect(ids(state, "Bob")).toContain("vote:ballot:M:for");
   });

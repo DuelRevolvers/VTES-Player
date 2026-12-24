@@ -7,6 +7,7 @@
  */
 
 import {
+  actionTargets,
   blockEligibleSeats,
   currentBleed,
   currentIntercept,
@@ -162,12 +163,15 @@ const DOES: Record<ActionKind, string> = {
   diablerize: "commits diablerie",
   rescue: "attempts a rescue",
   equip: "equips",
+  becomeAnarch: "tries to become Anarch",
   cardEffect: "takes an action",
 };
 
 function actionNow(state: GameState, af: ActionFrame, you: SeatId | null): Body {
   const actor = cap(theirs(state, af.acting, af.actingSeat, you));
-  const target = af.target === null ? null : af.target === you ? "you" : af.target;
+  // Several, for "each other Methuselah" (Border Skirmish).
+  const at = af.directed ? actionTargets(af) : af.target === null ? [] : [af.target];
+  const target = at.length === 0 ? null : at.map((s) => (s === you ? "you" : s)).join(" and ");
   let title: string;
   if (af.actionKind === "bleed") {
     title = `${actor} bleeds ${target ?? "nobody"} for ${currentBleed(state, af)}`;

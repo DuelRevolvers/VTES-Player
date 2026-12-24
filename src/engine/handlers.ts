@@ -277,6 +277,14 @@ export interface EngineOps {
    *  outside the damage pipeline; an ally is burned instead, as
    *  `strikeIncapacitate` already reads it (p. 22). */
   sendToTorpor(minion: MinionId): void;
+  /** "…they become Anarch": THE way a minion's sect changes, whatever says
+   *  so (Go Anarch, Galaric's Legacy, the Become Anarch action, Trophy:
+   *  Chosen). Nothing happens to a minion already of that sect, or gone.
+   *  What follows from it is the engine's: a title that doesn't fit goes
+   *  dormant (`effectiveTitle`), and a card that says "if this vampire
+   *  changes sects, burn this card" burns.
+   *  docs/anarchs-design.md §8.2 */
+  changeSect(minion: MinionId, sect: Sect): void;
   /** "…to prevent that vampire from going to torpor" (Minor Boon): clears
    *  `torporPending` and fires `onTorporPrevented`. */
   preventTorpor(minion: MinionId): void;
@@ -1400,6 +1408,9 @@ export interface CardActionParams {
    *  card that targets a SEAT rather than a minion, chosen at
    *  announcement. Directed, so only that Methuselah may block (p. 25). */
   targetSeat?: SeatId;
+  /** "Ⓓ Each other Methuselah…" (Border Skirmish): directed at every other
+   *  Methuselah in the game, and each of them may block, clockwise (p. 25). */
+  targetEachOther?: true;
   /** "Ⓓ Burn a location" / "Ⓓ Steal a location" played from hand — an
    *  action card that targets a CARD IN PLAY, directed at its controller.
    *  docs/permanent-target-actions-design.md */
@@ -1811,6 +1822,13 @@ export interface CardHandler {
    *  requiresClans; a hand-rolled handler answering undefined would fail
    *  a filter silently, so backfillCentralQueries supplies a default. */
   requiresSects?(): string[];
+  /** Does this card do something for `m` that it does only for a minion of
+   *  `sect`? In the HAND: "requires an Anarch", with every other printed
+   *  requirement met by `m`. In PLAY: a clause that names the sect ("lock
+   *  to give an Anarch you control +1 stealth"). Asked to say what a sect
+   *  change is worth (`sectGain` on the Become Anarch option), never
+   *  whether a play is legal. docs/anarchs-design.md §8.2 */
+  worksForSect?(m: MinionState, sect: Sect, zone: "hand" | "play"): boolean;
   /** Title-granting political action (Malkavian/Toreador Justicar, Cardinal
    *  Benediction): its card is held aside until the referendum resolves —
    *  attached to the chosen vampire on a pass, burned on a fail. */

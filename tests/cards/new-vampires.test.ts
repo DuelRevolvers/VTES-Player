@@ -134,9 +134,13 @@ describe("Third Tradition: Progeny (101973)", () => {
     expect(walkTo(make({ title: null }).engine, "play:Third Tradition", 6)).toBe(false);
   });
 
+  it("an Anarch's justicar title is dormant, so it can't play the card (p. 39)", () => {
+    expect(walkTo(make({ title: "justicar", sect: "anarch" }).engine, "play:Third Tradition", 6)).toBe(false);
+  });
+
   it("makes a CAMARILLA vampire whatever the sire's sect, and bars it from acting", () => {
-    // A justicar need not be Camarilla in the fixture; the childe still is.
-    const { state, engine } = make({ title: "justicar", sect: "anarch" });
+    // The fixture's justicar has no sect to copy; the childe still has one.
+    const { state, engine } = make({ title: "justicar", sect: null });
     resolve(engine, state, "play:Third Tradition");
     const token = find(state, "tp")!;
     expect(token.sect).toBe("camarilla");
@@ -212,7 +216,8 @@ describe("Creation Rites (100441)", () => {
   });
 
   it("makes a SABBAT vampire that cannot act, and gives at most ONE blood", () => {
-    const { state, engine } = make({ sect: "anarch" });
+    // No sect to copy; an Anarch archbishop's title would be dormant (p. 39).
+    const { state, engine } = make({ sect: null });
     resolve(engine, state, "play:Creation Rites");
     runTrace(engine, [["Alice", `${P}searchDiscipline:library:l1`]]);
     // Room for 2 after the master — Progeny would offer 2; this card says 1.

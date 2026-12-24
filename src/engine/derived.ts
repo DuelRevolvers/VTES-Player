@@ -32,6 +32,7 @@ import type {
   CardRequirement,
   SeatId,
   SeatState,
+  Sect,
 } from "./state.ts";
 import type { HandlerRegistry } from "./handlers.ts";
 import type { LegalOption } from "./options.ts";
@@ -48,6 +49,27 @@ import {
   isReady,
   mustHunt,
 } from "./state.ts";
+import { effectiveTitle, titleFitsSect } from "./titles.ts";
+
+export { effectiveTitle, titleFitsSect };
+
+/**
+ * What the basic Become Anarch action would cost `m`, or null if `m` can't
+ * take it: "Who can become Anarch: any ready untitled non-Anarch vampire.
+ * Cost: 2 blood, or 1 blood if the controller controls at least 1 other
+ * ready Anarch" (p. 24). Whether `m` is free to act, and whether it holds
+ * the blood, is the caller's question. docs/anarchs-design.md §8.2
+ */
+export function becomeAnarchCost(state: GameState, m: MinionState): number | null {
+  if (m.kind !== "vampire" || !isReady(m) || m.sect === "anarch" || effectiveTitle(m) !== null) return null;
+  return controlsOtherReady(state, m, "anarch") ? 1 : 2;
+}
+
+/** Does `m`'s controller control another ready minion of `sect`? */
+export function controlsOtherReady(state: GameState, m: MinionState, sect: Sect): boolean {
+  const seat = state.seats.find((s) => s.id === m.controller);
+  return seat?.minions.some((x) => x.id !== m.id && x.sect === sect && isReady(x)) ?? false;
+}
 
 /**
  * A vampire's capacity, including cards that raise it (the Discipline
@@ -66,9 +88,17 @@ export function capacityOf(m: MinionState): number {
     // Praxis Seizure riders) — conditional on the BEARER, so it is read here
     // where the bearer is in hand, never folded at entry. A contested title
     // card leaves `attached` entirely (p. 17), so a contest switches this off
-    // with no code of its own. docs/title-riders-design.md §2
+    // with no code of its own. "The PRINCE" is read too: a title that is
+    // lost or dormant takes the capacity with it (p. 39, [TOM 19960210]).
+    // docs/title-riders-design.md §2
     const ifClan = p.statics.capacityBonusIfClan;
-    if (ifClan !== undefined && m.clan === ifClan.clan) capacity += ifClan.amount;
+    if (
+      ifClan !== undefined &&
+      m.clan === ifClan.clan &&
+      (ifClan.whileTitle === undefined || effectiveTitle(m) === ifClan.whileTitle)
+    ) {
+      capacity += ifClan.amount;
+    }
   }
   // "…that vampire gets -1 capacity" (Violet Tremain): "a vampire's capacity
   // can never be reduced below one" [RTR 19990712].
@@ -494,16 +524,28 @@ export function sequencingOrder(
  * Takes the announcement event as well as the frame: both carry the pair.
  */
 export function actionDirectedAt(
-  af: { directed: boolean; target: SeatId | null },
+  af: { directed: boolean; target: SeatId | null; targetSeats?: SeatId[] },
   seat: SeatId,
 ): boolean {
-  return af.directed && af.target === seat;
+  return actionTargets(af).includes(seat);
 }
 
-/** Directed: only the targeted Methuselah(s) may block; undirected: prey
- *  first, then predator (rulebook p. 25). */
+/** Every Methuselah a directed action is directed at, in the order they
+ *  block (p. 25): one for almost every action, and several for "each other
+ *  Methuselah…" (Border Skirmish). Empty for an undirected action. */
+export function actionTargets(af: {
+  directed: boolean;
+  target: SeatId | null;
+  targetSeats?: SeatId[];
+}): SeatId[] {
+  if (!af.directed) return [];
+  return af.targetSeats ?? (af.target === null ? [] : [af.target]);
+}
+
+/** Directed: only the targeted Methuselah(s) may block, clockwise if there
+ *  are several; undirected: prey first, then predator (rulebook p. 25). */
 export function defendersFor(state: GameState, af: ActionFrame): SeatId[] {
-  if (af.directed) return af.target === null ? [] : [af.target];
+  if (af.directed) return actionTargets(af);
   return [preyOf(state, af.actingSeat), predatorOf(state, af.actingSeat)];
 }
 
@@ -813,7 +855,8 @@ export function meetsClanAsThough(m: MinionState, clans: readonly string[], asCo
 
 /** "Karl can play cards requiring a justicar as if he were a justicar". */
 export function meetsTitleAsThough(m: MinionState, titles: readonly VampireTitle[]): boolean {
-  if (m.title !== null && titles.includes(m.title)) return true;
+  const title = effectiveTitle(m);
+  if (title !== null && titles.includes(title)) return true;
   return m.attached.some((p) => (p.statics.playsAsTitle ?? []).some((t) => titles.includes(t)));
 }
 
@@ -958,10 +1001,10 @@ function auraReaches(aura: PermanentAura, minion: MinionState): boolean {
   if (aura.tag !== undefined && !minionHasTag(minion, aura.tag)) return false;
   if (aura.clan !== undefined && minion.clan !== aura.clan) return false;
   if (aura.sect !== undefined && minion.sect !== aura.sect) return false;
-  if (aura.titledOnly && minion.title === null) return false;
-  if (aura.untitledOnly && minion.title !== null) return false;
+  if (aura.titledOnly && effectiveTitle(minion) === null) return false;
+  if (aura.untitledOnly && effectiveTitle(minion) !== null) return false;
   // "PRIMOGEN … get one less vote" — one named title.
-  if (aura.title !== undefined && minion.title !== aura.title) return false;
+  if (aura.title !== undefined && effectiveTitle(minion) !== aura.title) return false;
   return true;
 }
 
@@ -1455,8 +1498,8 @@ function conditionHolds(
       const a = findMinion(state, announced.acting);
       const f = c.actingMinion;
       if (!a) return false;
-      if (f.titled === true && a.title === null) return false;
-      if (f.titled === false && a.title !== null) return false;
+      if (f.titled === true && effectiveTitle(a) === null) return false;
+      if (f.titled === false && effectiveTitle(a) !== null) return false;
       if (f.clan !== undefined) {
         const want = Array.isArray(f.clan) ? f.clan : [f.clan];
         if (a.clan === null || !want.includes(a.clan)) return false;
@@ -1484,9 +1527,8 @@ function conditionHolds(
       [c.controller?.targetControlsReadyClan, true],
     ] as const) {
       if (!clans) continue;
-      if (announced.target === null) return false;
-      const seat = state.seats.find((s) => s.id === announced.target);
-      const has = seat?.minions.some(
+      const targets = actionTargets(announced);
+      const has = state.seats.filter((s) => targets.includes(s.id)).flatMap((s) => s.minions).some(
         (m) =>
           m.clan !== null &&
           clans.includes(m.clan) &&
@@ -1497,11 +1539,11 @@ function conditionHolds(
     }
     const titles = c.controller?.targetControlsReadyTitle;
     if (titles) {
-      if (announced.target === null) return false;
-      const seat = state.seats.find((s) => s.id === announced.target);
-      const has = seat?.minions.some(
-        (m) => m.title !== null && titles.includes(m.title) && isReady(m),
-      );
+      const targets = actionTargets(announced);
+      const has = state.seats.filter((s) => targets.includes(s.id)).flatMap((s) => s.minions).some((m) => {
+        const title = effectiveTitle(m);
+        return title !== null && titles.includes(title) && isReady(m);
+      });
       if (!has) return false;
     }
   }
@@ -1531,7 +1573,7 @@ function conditionHolds(
     const foe = opposingCombatantOf(state, bearer.id);
     const f = c.inCombatWith;
     if (!foe) return false;
-    if (f.titled === true && foe.title === null) return false;
+    if (f.titled === true && effectiveTitle(foe) === null) return false;
     if (f.clan !== undefined && foe.clan !== f.clan) return false;
     if (f.kind !== undefined && foe.kind !== f.kind) return false;
     if (f.younger === true && capacityOf(foe) >= capacityOf(bearer)) return false;
@@ -1545,13 +1587,10 @@ function conditionHolds(
     if (cc.poolAtMost !== undefined && seat.pool > cc.poolAtMost) return false;
     if (cc.hasEdge === true && state.edge !== bearer.controller) return false;
     if (cc.controlsReadyTitle) {
-      const has = seat.minions.some(
-        (m) =>
-          m.kind === "vampire" &&
-          isReady(m) &&
-          m.title !== null &&
-          cc.controlsReadyTitle!.includes(m.title),
-      );
+      const has = seat.minions.some((m) => {
+        const title = effectiveTitle(m);
+        return m.kind === "vampire" && isReady(m) && title !== null && cc.controlsReadyTitle!.includes(title);
+      });
       if (!has) return false;
     }
     if (cc.locations !== undefined) {
@@ -2179,8 +2218,22 @@ export function bearerBarsCard(m: MinionState, req: CardRequirement | undefined)
   });
 }
 
+/** What makes this vampire's title unique, or null: the key of a title
+ *  contest (p. 18). A dormant title claims nothing (p. 39). */
 export function titleContestKey(m: MinionState): string | null {
-  const claim = m.titleContest ?? (m.title === null ? null : { title: m.title, city: m.titleCity });
+  const title = effectiveTitle(m);
+  return claimKey(m, m.titleContest ?? (title === null ? null : { title, city: m.titleCity }));
+}
+
+/** The key that a DORMANT title would claim, so that the contest sweep can
+ *  see that somebody else claims it: "if their title is contested, they
+ *  immediately yield the old title" (p. 39). Null for a title in force. */
+export function dormantTitleKey(m: MinionState): string | null {
+  if (m.titleContest !== undefined || m.title === null || effectiveTitle(m) !== null) return null;
+  return claimKey(m, { title: m.title, city: m.titleCity });
+}
+
+function claimKey(m: MinionState, claim: { title: VampireTitle; city?: string | undefined } | null): string | null {
   if (!claim) return null;
   switch (claim.title) {
     case "prince":
@@ -3000,8 +3053,8 @@ export function mayAttemptBlock(state: GameState, af: ActionFrame, m: MinionStat
   if (
     actor &&
     actor.kind === "vampire" &&
-    actor.title !== null &&
-    m.title === null &&
+    effectiveTitle(actor) !== null &&
+    effectiveTitle(m) === null &&
     m.attached.some((p) => p.statics.cannotBlockTitledWhileUntitled)
   ) {
     return false;
@@ -3040,7 +3093,7 @@ export function mayAttemptBlock(state: GameState, af: ActionFrame, m: MinionStat
   }
   if (noAllies && m.kind === "ally") return false;
   if (br.noVampires && m.kind === "vampire") return false;
-  if (br.noTitled && m.kind === "vampire" && m.title !== null) return false;
+  if (br.noTitled && m.kind === "vampire" && effectiveTitle(m) !== null) return false;
   if (br.cannotBlock.includes(m.id)) return false;
   // "…the blocking minion's controller cannot attempt to block this action
   // again" (Crocodile's Tongue).
@@ -3054,9 +3107,10 @@ export function mayAttemptBlock(state: GameState, af: ActionFrame, m: MinionStat
   }
   // "Volker cannot attempt to block primogen" — the same bar on the actor's
   // title. An ally has no title.
+  const actorTitle = actor ? effectiveTitle(actor) : null;
   if (
-    actor?.title != null &&
-    m.attached.some((p) => p.statics.cannotBlockTitles?.includes(actor.title!))
+    actorTitle !== null &&
+    m.attached.some((p) => p.statics.cannotBlockTitles?.includes(actorTitle))
   ) {
     return false;
   }
@@ -3171,7 +3225,8 @@ export function vampireVotes(
   // (Saulot's Guiding Wisdom represents "a unique Independent title worth
   // 2 votes", which is not one of the eleven VampireTitles).
   const cardVotes = m.attached.reduce((n, p) => n + (p.statics.votes ?? 0), 0);
-  const titleVotes = m.title === null ? 0 : TITLE_VOTES[m.title];
+  const title = effectiveTitle(m);
+  const titleVotes = title === null ? 0 : TITLE_VOTES[title];
   // Global vote statics ("titled Brujah get +1 vote, Ventrue get −1",
   // New Carthage). CLAMPED at zero: a negative subtracts a Ventrue's
   // votes, it never hands their opponents votes against
@@ -3185,11 +3240,11 @@ export function vampireVotes(
     // "Non-Anarch TITLES are worth -1 vote" (Fee Stake): a vampire
     // with no title has no title to devalue, and the clamp below is
     // what keeps a negative from handing anyone votes against.
-    if (v.titledOnly && m.title == null) return n;
+    if (v.titledOnly && title === null) return n;
     if (v.notSect !== undefined && m.sect === v.notSect) return n;
     // "Each NON-PRISCUS titled vampire gets -1 vote" (Eat the Rich); the
     // priscus's half is `priscusBallotDelta`, read in `vampireBallots`.
-    if (v.notTitle !== undefined && m.title === v.notTitle) return n;
+    if (v.notTitle !== undefined && title === v.notTitle) return n;
     return n + v.amount;
   }, 0);
   // "While this Anarch is Toreador, they get +1 vote during
@@ -3219,7 +3274,7 @@ export function vampireVotes(
     // "Each <clan> / each cardinal gets +1 vote" — read now, so a
     // vampire that left the ready region has lost it.
     if (r.clan !== undefined && (m.kind !== "vampire" || m.clan !== r.clan)) return n;
-    if (r.title !== undefined && (m.kind !== "vampire" || m.title !== r.title)) return n;
+    if (r.title !== undefined && (m.kind !== "vampire" || title !== r.title)) return n;
     return n + r.amount;
   }, 0);
   // Votes a card gave THIS vampire are its own, cast with the rest of
@@ -3276,11 +3331,12 @@ export function vampireVotes(
  */
 export function vampireBallots(rf: ReferendumFrame, m: MinionState): number {
   if (m.kind !== "vampire") return 0;
-  const fromTitle = m.title === null ? 0 : (TITLE_BALLOTS[m.title] ?? 0);
+  const title = effectiveTitle(m);
+  const fromTitle = title === null ? 0 : (TITLE_BALLOTS[title] ?? 0);
   // "+1 ballot" (Gratiano), with or without the title [LSJ 20040519].
   const fromCards = m.attached.reduce((n, p) => n + (p.statics.ballots ?? 0), 0);
   // "Each PRISCUS gets -1 ballot" (Eat the Rich).
-  const delta = m.title === "priscus" ? (rf.priscusBallotDelta ?? 0) : 0;
+  const delta = title === "priscus" ? (rf.priscusBallotDelta ?? 0) : 0;
   return Math.max(0, fromTitle + fromCards + delta);
 }
 
@@ -3292,8 +3348,8 @@ export function vampireBallots(rf: ReferendumFrame, m: MinionState): number {
  * 20211009], and no ballots [LSJ 20041025]. So nothing here reads a
  * referendum, a condition, or a one-way bonus.
  *
- * A contested title is not on the vampire (`title` is null while it is
- * contested, p. 17), so it counts for nothing without being asked.
+ * A contested title (p. 18) and a dormant one (p. 39) count for nothing:
+ * `effectiveTitle` answers null for both.
  * docs/lasombra-design.md §8.9
  */
 export function standingVotes(
@@ -3302,9 +3358,10 @@ export function standingVotes(
   auras: readonly AuraInPlay[] = aurasInPlay(state),
 ): number {
   if (m.kind !== "vampire") return 0;
+  const title = effectiveTitle(m);
   return Math.max(
     0,
-    (m.title === null ? 0 : TITLE_VOTES[m.title]) +
+    (title === null ? 0 : TITLE_VOTES[title]) +
       m.attached.reduce((n, p) => n + (p.statics.votes ?? 0), 0) +
       (m.votesGained ?? 0) +
       auraBonus(state, m, "votes", auras),
@@ -3702,7 +3759,7 @@ export function pollingOptionsFor(
     // THE count — the abstain cards and the forced cast read the same one
     // (docs/vote-changing-design.md §3.1).
     const { votes, ...bonus } = vampireVotes(state, rf, m, auras);
-    const label = `${m.name} (${m.title ?? "titled by a card"})`;
+    const label = `${m.name} (${effectiveTitle(m) ?? "titled by a card"})`;
     if (votes + Math.max(bonus.for, bonus.against) > 0) both(m.id, votes, label, m, bonus);
     // Its ballots in the prisci sub-referendum, a source of their own: a
     // priscus with a vote from a card casts each when it likes, one way

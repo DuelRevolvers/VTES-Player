@@ -654,7 +654,8 @@ describe("Guru (100872)", () => {
     const state = threeSeatGame();
     const v1 = find(state, "V1");
     v1.sect = "sabbat";
-    v1.title = "prince";
+    // A Sabbat title: a prince's would be dormant on a Sabbat vampire (p. 39).
+    v1.title = "archbishop";
     v1.attached.push(archetype("Guru", "g1"));
     state.seats[0]!.hand.push({ id: "au1", name: "Anarchist Uprising" });
     const engine = new VtesEngine(state, testRegistry);

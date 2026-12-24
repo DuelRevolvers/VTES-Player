@@ -1,7 +1,7 @@
 # Bundle H — Anarchs
 
-Status: **IN PROGRESS** (December 24, 2026). Wave H1 is built (§8.1), with
-defects 2 and 3 of §7. Wave H2 is next. The owner opened the bundle and said
+Status: **IN PROGRESS** (December 24, 2026). Waves H1 (§8.1) and H2 (§8.2)
+are built, with defects 1, 2, and 3 of §7. Wave H3 is next. The owner opened the bundle and said
 to use the recommended answer on each open question, so §5 records the
 answers that the waves use.
 
@@ -156,7 +156,7 @@ she's influenced out [RTR 20180303].
 - **Ingrid:** **not** in torpor, and **not** in the phase in which she
   enters play. +2 arrives once, not each time that the phase resumes.
 
-### Wave H2 — becoming Anarch, and the cards that need one (6)
+### Wave H2 — becoming Anarch, and the cards that need one (6): BUILT
 
 | Card | Decks | Needs | Built? |
 | --- | --- | --- | --- |
@@ -526,7 +526,7 @@ defects 2 and 3.
 | --- | ---: | ---: | ---: |
 | Now | 74% | 72% | 81% |
 | H1 (built) | 78% | 79% | 87% |
-| H2 | 91% | 90% | 87% |
+| H2 (built) | 91% | 90% | 87% |
 | H3 | 91% | 93% | 90% |
 | H4 | 93% | 94% | 92% |
 | H5 | 99% | 94% | 92% |
@@ -659,11 +659,11 @@ that deck R and the V5 Gangrel decks show different lines.
 "Confirmed" means that a script outside the repo ran the engine and showed
 the result. The test suite wasn't run.
 
-1. **A vampire keeps its title's votes and city claim after its sect
-   changes.** Confirmed: a Camarilla prince changed to Sabbat by
+1. **Fixed (§8.2).** **A vampire keeps its title's votes and city claim after
+   its sect changes.** Confirmed: a Camarilla prince changed to Sabbat by
    `MinionSectChanged` still has 2 votes and a city claim. The rulebook says
    that they "lose the benefit of the title" (p. 39). Trophy: Chosen can
-   cause it today. Fix in H2.
+   cause it.
 2. **Fixed (§8.1).** **You can control two copies of the same vampire.** Confirmed: with
    Jeremy MacNeil in play and a second, full copy uncontrolled, `inf:out` is
    offered, and both end up ready. The rulebook says "You cannot control
@@ -673,9 +673,9 @@ the result. The test suite wasn't run.
 3. **Fixed (§8.1).** **Two printings of one vampire don't contest.** Confirmed with Theo Bell
    (G2) and Theo Bell (G6), which are both in the pool: the sweep compares
    names that include the group.
-4. **A locked vampire that's already attempting to block can't use an
-   unlock-and-block card** [ANK 20181122-2]. Read only (`compile.ts:7051`).
-   Bundle E already lists it (E7).
+4. **Fixed (Bundle E, wave E7).** **A locked vampire that's already attempting
+   to block can't use an unlock-and-block card** [ANK 20181122-2]. The Mole's
+   tests cover it.
 5. **`docs/hand-play-design.md` §14.17.15 cites p. 23 for Become Anarch.**
    Read only. It's on p. 24.
 6. **You can play a second copy of a unique library card while your first copy
@@ -690,6 +690,27 @@ the result. The test suite wasn't run.
    only. The caution in `src/ui/deckbuild.ts` counts copies of one card. No
    two printings in the pool can share a deck today, because their groups
    aren't consecutive (p. 4). The merge in H8 can make it matter.
+9. **A vampire that wins a title contest loses its city.** Read only.
+   `settleUnlockContests` emits `TitleGranted` without the claim's `city`, and
+   the reducer then deletes `titleCity`. A prince who wins the contest for
+   Paris is no longer the Prince of Paris, so a later claim to that city
+   doesn't contest them. The grant that puts back a title when Political
+   Seizure's contest ends has the same gap.
+10. **Saulot's Guiding Wisdom gives votes, but no title.** Read only. The card
+    says that the bearer "represents a unique Independent title worth
+    2 votes". The engine adds 2 votes, so the bearer counts as untitled: it
+    can take the Become Anarch action, and Go Anarch accepts it.
+11. **The Fee Stakes' extra vote doesn't check the sect.** Read only. The cards
+    say "While this Anarch is Toreador", and `votesWhenCalling` checks only
+    the clan.
+12. **A bot can swap cards on Storage Annex without end.** Confirmed, and older
+    than this wave: in one simulated game in 30 with five preconstructed
+    decks, a bot repeated `ability:Storage Annex:…:swap:…` until the
+    simulator's limit of 20,000 decisions. The swap has no limit per phase.
+13. **`COST_REFUSED` in `src/ui/handcards.ts` says that the Become Anarch action
+    isn't built.** It is now (§8.2), so the reason to refuse Brunhilde (G3 ADV)
+    is out of date. It's for the hand-play session, with
+    `tests/cards/hand-play-brunhilde.test.ts`.
 
 ## 8. What was built
 
@@ -749,3 +770,102 @@ They contest.
 
 **Tests:** `tests/engine/unique-vampires.test.ts` and
 `tests/cards/anarchs-data-wave.test.ts`.
+
+### 8.2 Wave H2: becoming Anarch, and dormant titles (December 24, 2026)
+
+**One helper for a sect change.** `EngineOps.changeSect` emits
+`MinionSectChanged`, which does nothing if the sect is already that one. Go
+Anarch, Galaric's Legacy, the Become Anarch action, and Trophy: Chosen call it,
+and H8's merge will. The first change records the printed sect
+(`MinionState.printedSect`), so a vampire that burns goes to the ash heap with
+the sect on its card, and the table can show that the sect changed.
+
+**Titles that don't fit the sect.** "If a vampire with a title changes clans or
+sects to a clan or sect inappropriate for their title, they lose the benefit of
+the title until their clan or sect changes appropriately. If they receive a new
+title, or if their title is contested, they immediately yield the old title"
+(p. 39). So the title is suspended, not lost. It's called dormant, and a vampire
+with a dormant title "counts as untitled" [ANK 20190211].
+
+`src/engine/titles.ts` holds the rule. `titleFitsSect` has the table (pp. 39
+and 40), and `effectiveTitle` returns the title that the vampire has the benefit
+of. The stored `title` doesn't change.
+
+| Titles | Sect |
+| --- | --- |
+| Primogen, prince, justicar, Inner Circle | Camarilla |
+| Bishop, archbishop, priscus, cardinal, regent | Sabbat |
+| Baron | Anarch |
+| Magaji, kholo | Laibon |
+| `votes1`, `votes2` (a printed number of votes) | Any [LSJ 20010714] |
+
+What each reader asks:
+
+- **The benefit** (`effectiveTitle`): votes, ballots, city claims and contests,
+  title requirements, "titled" and "non-titled" in card text, blocks that a
+  title bars, auras, the extra capacity from a Praxis Seizure
+  [TOM 19960210], and bots.
+- **The stored title:** the reducers, the return from an ash heap, and the
+  badge on the table, which adds "(dormant)".
+- **Receiving a title:** "A vampire must belong to the appropriate sect to
+  receive a title" (p. 39), so the Justicar cards offer only Camarilla vampires.
+
+A dormant title claims nothing. When another vampire claims it, the dormant one
+is yielded for good, with no contest. A vampire whose sect changes in the middle
+of a contest yields its claim. Gratiano keeps his 1 ballot, because the ballot
+is his card's and not the title's [LSJ 20040519].
+
+**The Become Anarch action** (p. 24). The option is `anarch:<minion>`.
+
+- **Who:** any ready vampire that is unlocked, untitled, and not Anarch. A
+  dormant title counts as untitled.
+- **Terms:** undirected, at +1 stealth.
+- **Cost:** 2 blood, or 1 if you control another ready Anarch. The cost is set
+  when the action is announced (p. 25) and paid only if it succeeds (p. 27).
+  The option isn't offered to a vampire that can't pay it (p. 9).
+- **Result:** the vampire becomes Anarch. It stays locked, and no card enters
+  play.
+
+The page doesn't limit the action to once each turn. A vampire that succeeds is
+Anarch, so it can't take the action again.
+
+**Bots.** The option carries `sectGain`: the cards in hand and in play that need
+an Anarch, less the cards that need the sect that the vampire leaves. A sect that
+another ready minion already has counts for neither. Bots take the action only
+when the number is above 0. In 30 simulated games with one Anarchs deck (its
+built cards) and four other preconstructed decks, bots took it 13 times, in 13
+games. In 30 games with the other preconstructed decks, they never took it.
+
+**An action directed at several Methuselahs.** Border Skirmish is one action
+directed at each other Methuselah, so each of them may block, clockwise (p. 25).
+`ActionFrame.targetSeats` lists them and `target` is null. `actionTargets` in
+`derived.ts` returns them for any action. The block order, "directed at you", the
+conditions about the target's vampires, and the table's bars use it. A new reader
+of `af.target` must decide which of the two it needs.
+
+**The cards.** All six are specs.
+
+- **Skullduggery:** [obf]'s maneuver uses the existing `actorCombatRider`.
+- **Smash and Grab:** [ani] can't target your own ally or retainer (§5,
+  question 10). [pot] reaches your predator and prey only.
+- **The Mole:** [dom] locks the vampire as part of the effect
+  (`failAction.lockSelf`). If something locks it first, the action doesn't fail.
+
+**Behavior that changed on built cards.** Every built card that reads a title
+follows the rule above. Tremere Justicar no longer offers a Sabbat Tremere, and
+Zane's title needs the right sect.
+
+**Readings to confirm.**
+
+- "Another ready Anarch" counts any ready minion of the Anarch sect, so an
+  Anarch ally lowers the cost.
+- A vampire that became Anarch and then moves to the uncontrolled region keeps
+  the new sect.
+
+**Tests:** `tests/cards/becoming-anarch.test.ts`,
+`tests/engine/become-anarch.test.ts`, `tests/engine/dormant-titles.test.ts`, and
+`tests/ui/sect-badges.test.ts`. The six cards are in the fuzz decks, whose random
+games almost never play them. So a script outside the repo also played 60 random
+games with the bundle's decks and extra copies of the six cards: it played every
+card, and no invariant broke. A Bundle H table belongs in
+`tests/engine/fuzz-decks.ts` when the decks are whole.

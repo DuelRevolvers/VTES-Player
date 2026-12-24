@@ -26,6 +26,7 @@ import type {
   SeatId,
   TurnPhase,
 } from "../engine/index.ts";
+import { actionTargets } from "../engine/index.ts";
 
 export type CellState = "done" | "current" | "next";
 
@@ -218,6 +219,7 @@ const ACTION_NAME: Record<ActionKind, string> = {
   diablerize: "Diablerie",
   rescue: "Rescue",
   equip: "Equip",
+  becomeAnarch: "Become Anarch",
   cardEffect: "Action",
 };
 
@@ -225,7 +227,8 @@ function actionSubject(f: ActionFrame): string {
   // The action card is face up from the announcement (p. 25), so naming
   // it reveals nothing.
   const what = f.card ? f.card.instance.name : ACTION_NAME[f.actionKind];
-  return f.directed && f.target ? `${what} at ${f.target}` : what;
+  const at = actionTargets(f);
+  return at.length > 0 ? `${what} at ${at.join(" and ")}` : what;
 }
 
 function referendumSubject(f: ReferendumFrame): string {

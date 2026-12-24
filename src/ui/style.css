@@ -574,6 +574,8 @@ body:has(#tut-veil) .hinted { position: relative; z-index: 902; pointer-events: 
 .badge.torpor { background: #3a2a3a; }
 .badge.awake { background: #2a3a4a; }
 .badge.title { background: var(--gold); color: #201c14; }
+.badge.title.dormant { background: var(--line); color: inherit; }
+.badge.sect { background: #2a4a3a; }
 .badge.edge { background: var(--gold); color: #201c14; }
 .badge.out { background: var(--accent); }
 

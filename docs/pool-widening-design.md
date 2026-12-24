@@ -1006,6 +1006,21 @@ than the 1,130 in the table above; the difference is 3 Conviction cards
 a slightly different discipline test. Re-derive it rather than trusting
 either number.
 
+### Bundle H wave H2 — becoming Anarch, and the cards that need one, December 24, 2026
+
+`docs/anarchs-design.md` §8.2. Built Go Anarch, Galaric's Legacy, Skullduggery,
+Border Skirmish, Smash and Grab, and The Mole.
+
+- **New:** the rulebook's Become Anarch action (p. 24), one helper for every
+  sect change, an action directed at several Methuselahs, and life burned from
+  an ally or a retainer.
+- **Rules corrected:** a title that doesn't fit its vampire's sect is dormant
+  (p. 39). It gives no votes, ballots, or city, and doesn't meet a requirement.
+- **Behavior changed on built cards:** every card that reads a title follows
+  that rule. The Justicar cards offer only Camarilla vampires, and a Praxis
+  Seizure's extra capacity goes with the prince's title.
+- **Found, not fixed:** `docs/anarchs-design.md` §7, defects 9 to 13.
+
 ### Bundle H wave H1 — the Anarchs openings and their data vampires, December 24, 2026
 
 `docs/anarchs-design.md` §8.1. Opened Gangrel groups 2 and 3, and group 3 of

@@ -81,8 +81,13 @@ import {
   sequencingOrder,
   startingLifeBonus,
   stealableMasters,
+  becomeAnarchCost,
+  controlsOtherReady,
+  dormantTitleKey,
+  effectiveTitle,
   titleContestKey,
   titleContestBloodCost,
+  titleFitsSect,
   forcesTitleYield,
   bearerBarsCard,
   unlockSuppressed,
@@ -273,7 +278,7 @@ const PRE_PLAY_PICK = "prePlayPick";
  * A burnt vampire as it would come back from an ash heap (hand play
  * §12.10.4 build 2): "a new card", with no counters, cards or continuous
  * effects carried over [LSJ 20040726]. Only its printed traits are kept,
- * its printed title restored (`printedTitle`), and only its own
+ * its printed title and sect restored (`printedTitle`, `printedSect`), and only its own
  * self-attached entry (its printed text), reset. Blood, region and lock
  * are the move's to set.
  */
@@ -303,7 +308,7 @@ function freshFromAshHeap(m: MinionState): MinionState {
     calledPoliticalThisTurn: false,
     title: title.title,
     clan: m.clan,
-    sect: m.sect,
+    sect: m.printedSect !== undefined ? m.printedSect : m.sect,
     cannotActThisTurn: false,
     playedSinceUnlock: [],
     attached: self
@@ -924,6 +929,13 @@ export class VtesEngine implements EngineOps {
     this.checkWithdrawal(ev);
     this.burnBarredCards(ev);
     if (ev.type === "MinionSectChanged") this.burnOnSectChange(ev.minion);
+  }
+
+  /** See `EngineOps.changeSect`. */
+  changeSect(minion: MinionId, sect: Sect): void {
+    const m = findMinion(this.state, minion);
+    if (!m || m.sect === sect) return;
+    this.emit({ type: "MinionSectChanged", minion, sect });
   }
 
   /** "If this vampire changes sects, burn this card" (Go Anarch). Asked
@@ -1834,7 +1846,9 @@ export class VtesEngine implements EngineOps {
         break;
       }
       case "MinionSectChanged": {
-        getMinion(this.state, ev.minion).sect = ev.sect;
+        const changed = getMinion(this.state, ev.minion);
+        if (changed.printedSect === undefined) changed.printedSect = changed.sect;
+        changed.sect = ev.sect;
         break;
       }
       case "RedListMarked": {
@@ -2654,6 +2668,28 @@ export class VtesEngine implements EngineOps {
       return true;
     }
 
+    // "…or if their title is contested, they immediately yield the old
+    // title" (p. 39): a dormant title that somebody else claims, and a
+    // claim in a contest that its vampire's sect no longer fits. Two
+    // dormant titles claim nothing, so they don't contest each other.
+    for (const s of this.state.seats) {
+      if (s.ousted) continue;
+      for (const m of s.minions) {
+        if (m.kind !== "vampire") continue;
+        const dormant = dormantTitleKey(m);
+        const claimed =
+          dormant !== null &&
+          this.state.seats.some(
+            (o) =>
+              !o.ousted && o.minions.some((x) => x.kind === "vampire" && x.id !== m.id && titleContestKey(x) === dormant),
+          );
+        const unfit = m.titleContest !== undefined && !titleFitsSect(m.sect, m.titleContest.title);
+        if (!claimed && !unfit) continue;
+        this.emit({ type: "TitleYielded", minion: m.id, title: m.titleContest?.title ?? m.title! });
+        return true;
+      }
+    }
+
     // Titles (p. 18). Same shape, keyed by what makes the title unique.
     const byTitle = new Map<string, MinionState[]>();
     for (const s of this.state.seats) {
@@ -2671,7 +2707,7 @@ export class VtesEngine implements EngineOps {
       // forbids contesting a card with yourself and p. 18 says no such
       // thing about titles, so two of your own vampires claiming one city
       // both lose the benefit until one yields.
-      const fresh = rivals.filter((m) => m.titleContest === undefined && m.title !== null);
+      const fresh = rivals.filter((m) => m.titleContest === undefined && effectiveTitle(m) !== null);
       if (fresh.length === 0) continue;
       for (const m of fresh) {
         this.emit({
@@ -3555,9 +3591,10 @@ export class VtesEngine implements EngineOps {
     const titles = hunted.attached.flatMap((p) => p.statics.noBloodHuntWhileControllerHasReadyTitle ?? []);
     if (
       titles.length > 0 &&
-      getSeat(this.state, hunted.controller).minions.some(
-        (m) => m.kind === "vampire" && isReady(m) && m.title !== null && titles.includes(m.title),
-      )
+      getSeat(this.state, hunted.controller).minions.some((m) => {
+        const title = effectiveTitle(m);
+        return m.kind === "vampire" && isReady(m) && title !== null && titles.includes(title);
+      })
     ) {
       return;
     }
@@ -5317,6 +5354,13 @@ export class VtesEngine implements EngineOps {
       target = params.targetSeat;
       directed = true;
     }
+    let targetSeats: SeatId[] | null = null;
+    if (params.targetEachOther) {
+      // `sequencingOrder` is the acting Methuselah, then clockwise, without
+      // the ousted: the order in which the targets may block (p. 25).
+      targetSeats = sequencingOrder(this.state, seat, []).slice(1);
+      directed = true;
+    }
     if (params.political) {
       // One political action per vampire per turn (p. 24) — recorded at
       // announcement, like bledThisTurn.
@@ -5350,6 +5394,7 @@ export class VtesEngine implements EngineOps {
       target,
       directed,
       cardName: play.card.name,
+      ...(targetSeats ? { targetSeats } : {}),
       ...(params.targetMinion ? { targetMinion: params.targetMinion } : {}),
       ...(announcedTypes.length > 0 ? { cardTypes: announcedTypes } : {}),
       ...(announcedTags.length > 0 ? { cardTags: announcedTags } : {}),
@@ -5388,6 +5433,7 @@ export class VtesEngine implements EngineOps {
       actingSeat: seat,
       target,
       directed,
+      ...(targetSeats ? { targetSeats: [...targetSeats] } : {}),
       targetMinion: params.targetMinion ?? null,
       rushRiders: params.rushRiders
         ? {
@@ -9756,7 +9802,7 @@ export class VtesEngine implements EngineOps {
       if (w.until === "titledVampireTorpor") {
         if (ev.type !== "WentToTorpor") return false;
         const m = findMinion(this.state, ev.minion);
-        return !!m && m.kind === "vampire" && m.title != null;
+        return !!m && m.kind === "vampire" && effectiveTitle(m) !== null;
       }
       // "…until your PREY is ousted": the ring is read here, before the
       // oust is applied and the seating closes up around the gap.
@@ -12766,9 +12812,7 @@ export class VtesEngine implements EngineOps {
       // "…they become Anarch" (Go Anarch): before the card lands, so its
       // own "if this vampire changes sects, burn this card" waits for a
       // later change. docs/hand-play-design.md §13.12
-      if (entry.becomesSect && findMinion(this.state, bearer)?.sect !== entry.becomesSect) {
-        this.emit({ type: "MinionSectChanged", minion: bearer, sect: entry.becomesSect });
-      }
+      if (entry.becomesSect) this.changeSect(bearer, entry.becomesSect);
       this.emit({
         type: "PermanentEnteredPlay",
         seat: af.actingSeat,
@@ -13491,6 +13535,9 @@ export class VtesEngine implements EngineOps {
           });
         }
       }
+      // "If the action is successful, the acting vampire is now of the
+      // Anarch sect" (p. 24): no card, and no unlock.
+      if (af.actionKind === "becomeAnarch") this.changeSect(af.acting, "anarch");
       // A granted action that is not a rush: its effect belongs to the
       // card that granted it (docs/granted-actions-design.md §4.2). If the
       // granting card left play mid-action, the effect simply does not
@@ -15092,6 +15139,21 @@ export class VtesEngine implements EngineOps {
         });
       }
       for (const o of this.equipFromOptions(seat.minions, m)) options.push(o);
+      // "Any ready untitled non-Anarch vampire" can become Anarch (p. 24).
+      // The cost is defined now and paid on success, so a vampire who
+      // doesn't have it can't take the action (p. 9, p. 25).
+      const toAnarch = becomeAnarchCost(this.state, m);
+      if (toAnarch !== null && m.blood >= toAnarch && canRepeatAction(this.state, m, "becomeAnarch")) {
+        options.push({
+          id: `anarch:${m.id}`,
+          kind: "takeAction",
+          label: `${m.name}: become Anarch (costs ${toAnarch} blood)`,
+          minion: m.id,
+          action: "becomeAnarch",
+          cost: { blood: toAnarch },
+          sectGain: this.sectGainOf(seat, m, "anarch"),
+        });
+      }
     }
     // Action cards: their handlers enumerate legal announcements here. A
     // hunt action card is a hunt, so Restricted Vitae bars it like the
@@ -15218,6 +15280,27 @@ export class VtesEngine implements EngineOps {
     });
   }
 
+  /**
+   * How many of this Methuselah's cards `m` turns on by becoming `sect`,
+   * less those that it turns off by leaving its own. A sect that another
+   * ready minion of theirs already has is neither gained nor lost.
+   * docs/anarchs-design.md §8.2
+   */
+  private sectGainOf(seat: SeatState, m: MinionState, sect: Sect): number {
+    const counted = (s: Sect): number => {
+      if (controlsOtherReady(this.state, m, s)) return 0;
+      const works = (name: string, zone: "hand" | "play"): boolean =>
+        this.registry[name]?.worksForSect?.(m, s, zone) === true;
+      return (
+        seat.hand.filter((c) => works(c.name, "hand")).length +
+        this.allEntries().filter(
+          ({ entry, owner }) => (entry.controller ?? owner.seat) === seat.id && works(entry.card.name, "play"),
+        ).length
+      );
+    };
+    return counted(sect) - (m.sect === null ? 0 : counted(m.sect));
+  }
+
   /** Whether `o` is an ACTION by a stuck vampire (p. 19). */
   private stuckActs(o: LegalOption, stuck: ReadonlySet<MinionId>): boolean {
     if (stuck.size === 0) return false;
@@ -15249,6 +15332,7 @@ export class VtesEngine implements EngineOps {
       if (actionTollFor(m, "other") === 0) return true;
       let cost = 0;
       if (o.action === "bleed") cost = bleedGateBlood(this.state, m, preyOf(this.state, m.controller));
+      if (o.action === "becomeAnarch") cost = o.cost?.blood ?? 0;
       if (o.action === "leaveTorpor") cost = 2 + torporActionTax(this.state);
       if (o.action === "rescue" && o.targetMinion) {
         const victim = findMinion(this.state, o.targetMinion);
@@ -17416,7 +17500,16 @@ export class VtesEngine implements EngineOps {
     let inherentStealth = 0;
     let targetMinion: MinionId | null = null;
     let rescueSplit: { fromActor: number; fromVictim: number } | null = null;
-    if (kind === "bleed") {
+    let cost: { blood: number } | null = null;
+    if (kind === "becomeAnarch") {
+      // Undirected, +1 stealth (p. 24). "All details of the action are
+      // defined when the action is announced, including … the cost" (p. 25),
+      // so another Anarch who comes or goes mid-action doesn't move it.
+      inherentStealth = 1;
+      const blood = becomeAnarchCost(this.state, m);
+      if (blood === null) throw new Error(`${m.id} can't become Anarch`);
+      cost = { blood };
+    } else if (kind === "bleed") {
       m.bledThisTurn = true; // one bleed per minion per turn (p. 20)
       target = preyOf(this.state, tf.seat); // default target: your prey
       directed = true;
@@ -17500,7 +17593,7 @@ export class VtesEngine implements EngineOps {
       combatOutcome: null,
       targetPermanent: null,
       grantedEffect: null,
-      grantedCost: null,
+      grantedCost: cost,
       rescueSplit,
       // The cards announced, and the sort of action this is, which an
       // equip card would have told by its type (Herbert Westin's draw).

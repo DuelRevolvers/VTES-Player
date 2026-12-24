@@ -1473,8 +1473,10 @@ complete. It has its playstyle and its line (§6).
 | Heirs to the Blood | Kiasyd |
 | Sabbat War | Tzimisce |
 
-The seeds are 53, 139, and 258, chosen from a search of seeds 1 to 300.
-Together they play every card in the table.
+The seeds were 53, 139, and 258, chosen from a search of seeds 1 to 300.
+Since Bundle H's wave H2 moved every random game, the three files play seeds
+942, 902, and 519, from a search of seeds 300 to 989. Together they play every
+card in the table.
 
 **Not in the table,** because no option names them: Carolina, Charles,
 Ermenegildo, Lisette, Omme, Roderick, Mitchell, Lucita, Antón, Gratiano, and

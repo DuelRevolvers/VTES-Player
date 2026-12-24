@@ -96,6 +96,8 @@ export interface PlayerView {
     actingSeat: SeatId;
     /** The seat the action is directed at, if any (p. 25). */
     target: SeatId | null;
+    /** Every Methuselah it's directed at, when that is several. */
+    targetSeats?: SeatId[];
     directed: boolean;
     /** The acting minion's stealth as it stands. */
     stealth: number;
@@ -520,6 +522,7 @@ export function viewFor(state: GameState, seat: SeatId): PlayerView {
           acting: af.acting,
           actingSeat: af.actingSeat,
           target: af.target,
+          ...(af.targetSeats ? { targetSeats: [...af.targetSeats] } : {}),
           directed: af.directed,
           stealth: currentStealth(state, af.actionId),
           cardName: af.card?.instance.name ?? null,

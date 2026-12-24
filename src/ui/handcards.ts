@@ -1618,6 +1618,7 @@ const EVERY_ACTION_KIND: Record<ActionKind, true> = {
   diablerize: true,
   rescue: true,
   equip: true,
+  becomeAnarch: true,
   cardEffect: true,
 };
 /** "bleed" / "bleeding" and "hunt" / "hunting": the two kinds a self-penalty

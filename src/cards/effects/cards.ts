@@ -7,7 +7,7 @@
  */
 
 import type { ActionFrame, CardHandler, CardInstanceId, CardPlayFrame, ChoiceFrame, ConditionalStatic, MinionId, EngineOps, GameState, HandlerRegistry, LegalOption, MinionState, PermanentInPlay, PermanentStatics, PlayContext, PlayCostCardType, SeatId, VampireTitle } from "../../engine/index.ts";
-import { sequencingOrder, barsFrenzyCards, burnAnsweredAs, cannotDiablerize, blockEligibleSeats, blockWouldSucceed, bleedGateBlood, bleedBarred, canReact, reactionsBarred, unlockAndBlockUse, canAct, isMinionCardPlay, isGehennaTags, playCostFor, canGainBlood, capacityOf, CITY_TITLES, disciplinesOf, nextStriker, strikeForced, handSizeOf, minionHasTag, currentBleed, currentIntercept, currentStealth, findMinion, getMinion, getSeat, hasVoice, isReady, maneuverBarred, strikeManeuverBarred, noTimingWindow, playOptionId, predatorOf, preyOf, referendumOpenToPlay, untargetableBy, vampireMayVote, voteGroup, leftToCast, equipmentMovable, locationsOf, ALL_DISCIPLINES, ALL_CLANS } from "../../engine/index.ts";
+import { sequencingOrder, barsFrenzyCards, burnAnsweredAs, cannotDiablerize, blockEligibleSeats, blockWouldSucceed, bleedGateBlood, bleedBarred, canReact, reactionsBarred, unlockAndBlockUse, canAct, isMinionCardPlay, isGehennaTags, playCostFor, canGainBlood, capacityOf, CITY_TITLES, disciplinesOf, nextStriker, strikeForced, handSizeOf, minionHasTag, currentBleed, currentIntercept, currentStealth, findMinion, getMinion, getSeat, hasVoice, isReady, maneuverBarred, strikeManeuverBarred, noTimingWindow, playOptionId, predatorOf, preyOf, referendumOpenToPlay, untargetableBy, vampireMayVote, voteGroup, leftToCast, equipmentMovable, locationsOf, actionDirectedAt, effectiveTitle, titleFitsSect, ALL_DISCIPLINES, ALL_CLANS } from "../../engine/index.ts";
 import {
   allocToParams,
   applyReferendumRiders,
@@ -176,7 +176,7 @@ function praxisSeizure(
       // rider eleven cities add (docs/title-riders-design.md §2).
       statics:
         capacityIfClan !== undefined
-          ? { capacityBonusIfClan: { clan: capacityIfClan, amount: 1 } }
+          ? { capacityBonusIfClan: { clan: capacityIfClan, amount: 1, whileTitle: "prince" } }
           : {},
       tags: [`Prince of ${city}`],
     },
@@ -24070,6 +24070,208 @@ export const cardSpecs: CardSpec[] = [
     usable: [],
     modes: [{ level: "basic", discipline: null, effects: [] }],
   },
+  // --- Bundle H, wave H2 (docs/anarchs-design.md §1, §8.2) ---
+  {
+    // "+1 stealth action. Requires a ready non-titled, non-Anarch vampire.
+    //  Put this card on the acting vampire; they become Anarch and unlock.
+    //  If this vampire changes sects, burn this card."
+    // Not the rulebook's Become Anarch action, so no blood [ANK 20181017].
+    krcgId: 100840,
+    name: "Go Anarch",
+    cardType: "action",
+    bloodCost: 0,
+    requiresVampire: true,
+    requiresUntitled: true,
+    requiresNotSect: ["anarch"],
+    usable: [],
+    modes: [
+      {
+        level: "basic",
+        discipline: null,
+        effects: [
+          { kind: "actionStealth", amount: 1 },
+          {
+            kind: "attachSelf",
+            becomesSect: "anarch",
+            unlockActor: true,
+            statics: { burnOnSectChange: true },
+          },
+        ],
+      },
+    ],
+  },
+  {
+    // "Trifle. Put this card on a ready non-titled, non-Anarch vampire you
+    //  control to make them Anarch. If this vampire changes sects, burn this
+    //  card." The sect itself changes [LSJ 20100811].
+    krcgId: 100798,
+    name: "Galaric's Legacy",
+    cardType: "master",
+    bloodCost: 0,
+    poolCost: 0,
+    trifle: true,
+    permanent: {
+      where: "bearer",
+      statics: { burnOnSectChange: true },
+      tags: ["Galaric's Legacy"],
+      attach: {
+        scope: "own",
+        kind: "vampire",
+        readyOnly: true,
+        untitled: true,
+        notSect: ["anarch"],
+        becomesSect: "anarch",
+      },
+    },
+    usable: [],
+    modes: [{ level: "basic", discipline: null, effects: [] }],
+  },
+  {
+    // "Requires a ready anarch.
+    //  [obf] Ⓓ Bleed at +1 stealth, with an optional maneuver in the
+    //  resulting combat if the action is blocked.
+    //  [pre] Ⓓ Bleed at +1 bleed.
+    //  [pro] Ⓓ Bleed at +1 stealth."
+    krcgId: 101796,
+    name: "Skullduggery",
+    cardType: "action",
+    bloodCost: 0,
+    requiresSect: ["anarch"],
+    usable: [],
+    modes: [
+      {
+        level: "basic",
+        discipline: "obf",
+        variant: "obf",
+        effects: [
+          { kind: "actionBleed", bonus: 0 },
+          { kind: "actionStealth", amount: 1 },
+          { kind: "actorCombatRider", maneuver: 1 },
+        ],
+      },
+      {
+        level: "basic",
+        discipline: "pre",
+        variant: "pre",
+        effects: [{ kind: "actionBleed", bonus: 1 }],
+      },
+      {
+        level: "basic",
+        discipline: "pro",
+        variant: "pro",
+        effects: [
+          { kind: "actionBleed", bonus: 0 },
+          { kind: "actionStealth", amount: 1 },
+        ],
+      },
+    ],
+  },
+  {
+    // "+1 stealth action. Requires a ready anarch.
+    //  Ⓓ Each other Methuselah discards one card at random from his or her
+    //  hand, and this anarch unlocks at the end of the turn."
+    // One action directed at all of them, so each may block (p. 25).
+    krcgId: 100240,
+    name: "Border Skirmish",
+    cardType: "action",
+    bloodCost: 0,
+    requiresSect: ["anarch"],
+    successUnlocksActor: "endOfTurn",
+    usable: [],
+    modes: [
+      {
+        level: "basic",
+        discipline: null,
+        effects: [{ kind: "actionStealth", amount: 1 }, { kind: "actionOthersDiscardRandom" }],
+      },
+    ],
+  },
+  {
+    // "Requires an Anarch.
+    //  [ani] +1 stealth action. Ⓓ Burn 2 life from an ally or retainer.
+    //  [dem] Ⓓ Bleed with +1 bleed.
+    //  [pot] +1 stealth action. Ⓓ Burn a location controlled by your
+    //  predator or prey."
+    // Directed at the target's controller [LSJ 20090324]. An ally it burns
+    // is burned by a Ⓓ action [ANK 20220507].
+    krcgId: 101809,
+    name: "Smash and Grab",
+    cardType: "action",
+    bloodCost: 0,
+    requiresSect: ["anarch"],
+    usable: [],
+    modes: [
+      {
+        level: "basic",
+        discipline: "ani",
+        variant: "ani",
+        effects: [
+          { kind: "actionStealth", amount: 1 },
+          { kind: "actionBurnLife", amount: 2 },
+        ],
+      },
+      {
+        level: "basic",
+        discipline: "dem",
+        variant: "dem",
+        effects: [{ kind: "actionBleed", bonus: 1 }],
+      },
+      {
+        level: "basic",
+        discipline: "pot",
+        variant: "pot",
+        effects: [
+          { kind: "actionStealth", amount: 1 },
+          { kind: "actionOnPermanent", what: "location", outcome: "burn", seats: "predatorOrPrey" },
+        ],
+      },
+    ],
+  },
+  {
+    // "Requires a ready anarch. Only usable when a non-anarch minion is
+    //  acting.
+    //  [ani] Only usable by a locked vampire. This vampire unlocks and
+    //  attempts to block.
+    //  [cel] +1 intercept. Not usable if the acting minion has Celerity
+    //  [cel].
+    //  [dom] Only usable when you are being bled by a younger vampire. Lock
+    //  this vampire to cause the action to fail."
+    // [ani] works for a vampire already attempting to block
+    // [ANK 20181122-2], and the block goes ahead if the action loses its
+    // target [LSJ 20090514]. [dom] isn't usable during a block attempt or
+    // after a successful block [ANK 20260316] [LSJ 20041022].
+    krcgId: 101233,
+    name: "The Mole",
+    cardType: "reaction",
+    bloodCost: 0,
+    requiresSect: ["anarch"],
+    usable: [],
+    modes: [
+      {
+        level: "basic",
+        discipline: "ani",
+        variant: "ani",
+        usable: ["byLockedMinion", "byVampire"],
+        actingIf: { notSects: ["anarch"] },
+        effects: [{ kind: "unlockAndAttemptBlock" }],
+      },
+      {
+        level: "basic",
+        discipline: "cel",
+        variant: "cel",
+        actingIf: { notSects: ["anarch"], lacksDiscipline: ["cel"] },
+        effects: [{ kind: "modifyIntercept", amount: 1 }],
+      },
+      {
+        level: "basic",
+        discipline: "dom",
+        variant: "dom",
+        usable: ["bleedTargetsYou", "notDuringOrAfterBlock"],
+        actingIf: { notSects: ["anarch"], vampire: true, younger: true },
+        effects: [{ kind: "failAction", lockSelf: true }],
+      },
+    ],
+  },
 ];
 
 /** A master trophy: no cost, no play window of its own, `permanent` is what
@@ -26144,12 +26346,10 @@ const absolutionOfTheDiabolist: CardHandler = {
     // "Requires a ready justicar or Inner Circle member" — one you control,
     // and READY: the requirement is about who can grant absolution, not about
     // who is being burned, so it is never the victim.
-    const ok = seat.minions.some(
-      (m) =>
-        m.kind === "vampire" &&
-        isReady(m) &&
-        (m.title === "justicar" || m.title === "innerCircle"),
-    );
+    const ok = seat.minions.some((m) => {
+      const title = effectiveTitle(m);
+      return m.kind === "vampire" && isReady(m) && (title === "justicar" || title === "innerCircle");
+    });
     if (!ok) {
       return seat.minions.some((m) => m.kind === "vampire" && isReady(m))
         ? refuseAll(ctx, "title", "justicar or Inner Circle member")
@@ -28984,8 +29184,8 @@ const trophyDiscipline = trophyChoice(
  * Hand. If he or she was already Black Hand when receiving this card, he or
  * she is a Seraph." Burning it has no other effect [LSJ 20070309-1]; Black
  * Hand is a trait, kept if the sect changes [LSJ 20070322]. "Becomes
- * Sabbat" is the one sect change in the pool (`MinionSectChanged`).
- * docs/hand-play-design.md §9.7
+ * Sabbat" is a sect change (`changeSect`), so a title that isn't a Sabbat
+ * one goes dormant (p. 39). docs/hand-play-design.md §9.7
  */
 const trophyChosenCompiled = compileSpec(specByName("Trophy: Chosen"));
 const trophyChosen: CardHandler = {
@@ -29022,7 +29222,7 @@ const trophyChosen: CardHandler = {
     }
     if (!m) return;
     ops.emit({ type: "BloodGained", minion: m.id, amount: 4 });
-    if (m.sect !== "sabbat") ops.emit({ type: "MinionSectChanged", minion: m.id, sect: "sabbat" });
+    ops.changeSect(m.id, "sabbat");
     if (m.locked) ops.emit({ type: "MinionUnlocked", minion: m.id });
   },
 };
@@ -29862,7 +30062,8 @@ const shadowCast: CardHandler = {
     const ba = ctx.blockAttempt;
     if (!af || !ba || af.acting !== owner.minion) return [];
     // "…directed at the same Methuselah".
-    if (!af.directed || af.target === null || af.target !== entry.againstSeat) return [];
+    const same = entry.againstSeat !== undefined ? [entry.againstSeat] : (entry.chosenSeats ?? []);
+    if (!same.some((s) => actionDirectedAt(af, s))) return [];
     // p. 26: stealth only when it is needed.
     if (
       currentIntercept(ctx.state, af.actionId, ba.blocker) <
@@ -30008,7 +30209,8 @@ const unlicensedTaxicab: CardHandler = {
     if (owner.minion === null || info.acting !== owner.minion) return;
     const blocker = findMinion(ops.state, info.blocker);
     if (!blocker || blocker.kind !== "vampire") return;
-    if (blocker.title !== "prince" && blocker.title !== "archbishop") return;
+    const title = effectiveTitle(blocker);
+    if (title !== "prince" && title !== "archbishop") return;
     ops.burnPermanent(entry.card.id);
   },
 };
@@ -30390,6 +30592,10 @@ function titleGrant(opts: {
    *  referendum" (Investiture) — the inverse of `restrictSect`. */
   banSect?: "camarilla" | "anarch" | "sabbat" | "independent";
 }): CardHandler {
+  // "A vampire must belong to the appropriate sect to receive a title"
+  // (p. 39), whether or not the card says it: four of the Justicars print
+  // no "Camarilla". docs/anarchs-design.md §8.2
+  const eligible = (m: MinionState): boolean => opts.eligible(m) && titleFitsSect(m.sect, opts.title);
   return {
     ...compileSpec(specByName(opts.name)),
     isTitleGrant: true,
@@ -30398,7 +30604,7 @@ function titleGrant(opts: {
       for (const s of state.seats) {
         if (s.ousted) continue;
         for (const m of s.minions) {
-          if (m.kind !== "vampire" || !opts.eligible(m)) continue;
+          if (m.kind !== "vampire" || !eligible(m)) continue;
           options.push({
             id: `terms:${m.id}`,
             kind: "chooseTerms",
@@ -30427,7 +30633,7 @@ function titleGrant(opts: {
       const m = target ? findMinion(ops.state, target) : null;
       // The chosen vampire must still qualify: `eligible` is the card's own
       // clause, "ready" only where it prints it (the Justicars) (§6.7).
-      if (!m || !opts.eligible(m) || !cardId) {
+      if (!m || !eligible(m) || !cardId) {
         // No valid target (none chosen, or it left play): burn the held card.
         if (cardId) ops.emit({ type: "CardBurned", cardId, name: opts.name });
         return;
@@ -30682,7 +30888,7 @@ const organizedResistance: CardHandler = {
     // the price gate records its own.
     if (seat.minions.length === 0) refuse(ctx, "actor");
     const baron = seat.minions.find((m) => {
-      if (!(m.kind === "vampire" && m.title === "baron")) {
+      if (!(m.kind === "vampire" && effectiveTitle(m) === "baron")) {
         refuse(ctx, "title", "baron");
         return false;
       }
@@ -30927,7 +31133,7 @@ const powerbaseMadrid: CardHandler = {
       for (const s of ctx.state.seats) {
         if (s.ousted) continue;
         for (const m of s.minions) {
-          if (m.kind !== "vampire" || m.sect !== "sabbat" || m.title === null || !isReady(m)) {
+          if (m.kind !== "vampire" || m.sect !== "sabbat" || effectiveTitle(m) === null || !isReady(m)) {
             continue;
           }
           opts.push({
@@ -33128,7 +33334,7 @@ const rebel: CardHandler = {
     // a type of action whatever provided it (p. 24), and a granted one has
     // no card. docs/granted-action-requirements-design.md §4
     const isPolitical = af?.political === true;
-    const isTitled = acting !== null && acting.kind === "vampire" && acting.title !== null;
+    const isTitled = acting !== null && acting.kind === "vampire" && effectiveTitle(acting) !== null;
     if (!isPolitical && !isTitled) return;
     entry.usedThisTurn = true;
     ops.emit({ type: "BloodGained", minion: owner.minion, amount: 1 });
@@ -33393,7 +33599,7 @@ const emissary: CardHandler = {
     // Not a referendum you called, before votes: not its window.
     if (!caller) return refuseAll(ctx, "window");
     const seat = getSeat(ctx.state, ctx.seat);
-    if (!seat.minions.some((m) => m.kind === "vampire" && isReady(m) && m.title === "baron")) {
+    if (!seat.minions.some((m) => m.kind === "vampire" && isReady(m) && effectiveTitle(m) === "baron")) {
       return refuseAll(ctx, "title", "ready baron");
     }
     // Free as printed, but a surcharge can put a price on it (Jane Sims).
@@ -33993,7 +34199,7 @@ function princesFor(state: GameState, zaneId: MinionId): MinionState[] {
     if (s.ousted) continue;
     for (const m of s.minions) {
       if (m.id === zaneId || m.kind !== "vampire") continue;
-      if (m.title === "prince" && m.titleCity !== undefined) out.push(m);
+      if (effectiveTitle(m) === "prince" && m.titleCity !== undefined) out.push(m);
     }
   }
   return out;
@@ -34002,7 +34208,9 @@ const zane: CardHandler = {
   ...zaneBase,
   actionOptions(entry, owner, ctx) {
     const z = owner.minion ? findMinion(ctx.state, owner.minion) : null;
-    if (!z || z.title === "prince" || princesFor(ctx.state, z.id).length === 0) return [];
+    // Only a Camarilla vampire can receive the title (p. 39).
+    if (!z || !titleFitsSect(z.sect, "prince")) return [];
+    if (effectiveTitle(z) === "prince" || princesFor(ctx.state, z.id).length === 0) return [];
     return zaneBase.actionOptions?.(entry, owner, ctx) ?? [];
   },
   referendumTerms(frame, state) {
@@ -34018,7 +34226,7 @@ const zane: CardHandler = {
     const z = frame.callingMinion ? findMinion(ops.state, frame.callingMinion) : null;
     const prince = findMinion(ops.state, frame.terms["target"] ?? "");
     // Gone, or no longer a prince: the referendum passed with nothing to do.
-    if (!z || !prince || prince.title !== "prince" || prince.titleCity === undefined) return;
+    if (!z || !prince || effectiveTitle(prince) !== "prince" || prince.titleCity === undefined) return;
     ops.emit({ type: "TitleGranted", minion: z.id, title: "prince", city: prince.titleCity });
   },
 };
@@ -34801,7 +35009,7 @@ const sela: CardHandler = (() => {
       const prey = getSeat(ops.state, preyOf(ops.state, me.controller));
       if (prey.id === me.controller) return;
       for (const m of [...prey.minions]) {
-        if (m.title !== "bishop" || !isReady(m) || m.blood <= 0) continue;
+        if (effectiveTitle(m) !== "bishop" || !isReady(m) || m.blood <= 0) continue;
         ops.emit({ type: "BloodBurned", minion: m.id, amount: 1 });
       }
     },
@@ -34814,7 +35022,7 @@ function rigbyBishops(state: GameState, rigbySeat: SeatId): MinionState[] {
   const pred = predatorOf(state, rigbySeat);
   if (pred === rigbySeat) return [];
   return getSeat(state, pred).minions.filter(
-    (m) => m.kind === "vampire" && m.title === "bishop" && m.blood < capacityOf(m),
+    (m) => m.kind === "vampire" && effectiveTitle(m) === "bishop" && m.blood < capacityOf(m),
   );
 }
 

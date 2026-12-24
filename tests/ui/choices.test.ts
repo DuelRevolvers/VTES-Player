@@ -6,12 +6,12 @@
 import { describe, expect, it } from "vitest";
 import playtestDecks from "../../config/playtest-decks.json";
 import type { DecisionPoint, GameState, LegalOption } from "../../src/engine/index.ts";
-import { redactFor, rngInt } from "../../src/engine/index.ts";
+import { VtesEngine, redactFor, rngInt } from "../../src/engine/index.ts";
 import { askFor } from "../../src/ui/bars.ts";
 import { answerWording, groupCardMenu, groupChoices, type ChoiceGroup } from "../../src/ui/choices.ts";
 import type { DeckDef } from "../../src/ui/decks.ts";
 import { LocalTransport } from "../../src/ui/transport.ts";
-import { makeMinion, threeSeatGame } from "../engine/fixtures.ts";
+import { makeMinion, testRegistry, threeSeatGame } from "../engine/fixtures.ts";
 
 const config = playtestDecks as unknown as { decks: DeckDef[] };
 
@@ -222,6 +222,28 @@ describe("groupCardMenu", () => {
     expect(groups.map((g) => g.label)).toEqual(["Actions", "Card text"]);
     expect(groups[0]!.tiles.map((t) => t.title)).toEqual(["Bleed Bob", "Hunt"]);
     expect(groups[1]!.tiles[0]!.title).toBe("Unlock");
+  });
+
+  it("lists Become Anarch with the vampire's other basic actions, with its cost", () => {
+    const state = table();
+    const engine = new VtesEngine(state, testRegistry);
+    const all = engine.decision()!.options;
+    const options = all.filter((o) => "minion" in o && o.minion === "V1");
+    const groups = groupCardMenu(state, options, "Alice");
+    expectAllOnce(groups, options);
+    const actions = groups.find((g) => g.label === "Actions")!;
+    expect(actions.tiles.map((t) => [t.title, t.detail])).toContainEqual(["Become Anarch", "Costs 2 blood"]);
+    expect(actions.tiles.map((t) => t.title)).toContain("Hunt");
+    // The list of every choice names who it is for, in the same group.
+    const list = groupsFor(all, state).find((g) => g.label === "Actions")!;
+    expect(list.tiles.map((t) => t.title)).toContain("V1: become Anarch");
+  });
+
+  it("says when a target's title is dormant (p. 39)", () => {
+    const state = table();
+    state.seats[1]!.minions[1]!.sect = "sabbat";
+    const tiles = groupsFor([answer("W"), answer("V1"), answer("M")], state).flatMap((g) => g.tiles);
+    expect(tiles.find((t) => t.option.id === "choice:X:M")!.detail).toContain("Prince (dormant)");
   });
 });
 

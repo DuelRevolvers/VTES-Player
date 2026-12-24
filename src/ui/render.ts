@@ -23,7 +23,7 @@ import type {
 } from "../engine/index.ts";
 import type { DecisionPoint, LegalOption } from "../engine/index.ts";
 import { isFaceDown, prisciBlock, resolvePerSeat } from "../engine/index.ts";
-import { capacityOf, currentIntercept, currentStealth, damageToCome, predatorOf, preyOf } from "../engine/index.ts";
+import { capacityOf, effectiveTitle, currentIntercept, currentStealth, damageToCome, predatorOf, preyOf } from "../engine/index.ts";
 // The one reader of the `seat=N,seat=N` allocation format is the one that
 // writes it (`allocToParams` beside it), so the picker below cannot drift
 // from the option ids the engine enumerates.
@@ -503,6 +503,16 @@ function attachedList(m: MinionState, ctx: TableCtx | null): string {
     .join("")}</div>`;
 }
 
+/** The title badge. A title that doesn't fit the vampire's sect is still on
+ *  the vampire but gives nothing (p. 39), so the badge says so. */
+function titleBadge(m: MinionState): string {
+  if (!m.title) return "";
+  const name = esc(TITLE_BADGE[m.title] ?? m.title);
+  return effectiveTitle(m) !== null
+    ? `<span class="badge title">${name}</span>`
+    : `<span class="badge title dormant" title="No benefit from this title while ${esc(m.name)} is ${esc(m.sect ?? "of no sect")}">${name} (dormant)</span>`;
+}
+
 /**
  * A minion: the actual card scan, with the state that a physical table
  * would show with counters and card orientation laid over it — blood pips,
@@ -514,7 +524,12 @@ function minionTile(m: MinionState, highlight: boolean, ctx: TableCtx | null): s
   const badges = [
     m.inTorpor ? `<span class="badge torpor">torpor</span>` : "",
     m.awake ? `<span class="badge awake">awake</span>` : "",
-    m.title ? `<span class="badge title">${esc(TITLE_BADGE[m.title] ?? m.title)}</span>` : "",
+    titleBadge(m),
+    // The scan shows the printed sect, and nothing else on the table says
+    // that a vampire changed it: the Become Anarch action leaves no card.
+    m.printedSect !== undefined && m.sect !== null && m.sect !== m.printedSect
+      ? `<span class="badge sect" title="${esc(m.name)}'s sect is now ${esc(m.sect)}">${esc(m.sect)}</span>`
+      : "",
     // Political Struggle's, which no card in play shows any more.
     m.votesGained ? `<span class="badge title">+${m.votesGained} votes</span>` : "",
   ].join("");
@@ -1085,7 +1100,7 @@ function frameLine(f: Frame): string {
         (f.phase === "master" ? ` · MPA ${f.masterActionsLeft}` : "");
     case "action":
       return `<b>action</b> ${esc(f.actionKind)} ${esc(f.acting)}` +
-        (f.target ? ` → ${esc(f.target)}` : "") +
+        (f.target || f.targetSeats ? ` → ${esc((f.targetSeats ?? [f.target]).join(", "))}` : "") +
         ` · step ${esc(f.step)}` +
         (f.blockCosts.length ? ` · toll ${f.blockCosts.reduce((a, c) => a + c.amount, 0)}` : "") +
         (f.noUnlock ? " · no-unlock" : "");

@@ -71,7 +71,10 @@ describe("the Camarilla clause", () => {
     expect(ids).not.toContain("terms:W"); // Sabbat Lasombra
   });
 
-  it("Tremere Justicar does not print it, so a Sabbat Tremere qualifies", () => {
+  // The card doesn't print the clause, but the rules do: "A vampire must
+  // belong to the appropriate sect to receive a title" (p. 39), and justicar
+  // is a Camarilla title. docs/anarchs-design.md §8.2
+  it("Tremere Justicar does not print it, and a Sabbat Tremere still can't receive the title", () => {
     const state = threeSeatGame();
     Object.assign(state.seats[0]!.minions[0]!, { clan: "Tremere", sect: "camarilla" });
     Object.assign(state.seats[1]!.minions[0]!, { clan: "Tremere", sect: "sabbat" });
@@ -81,6 +84,6 @@ describe("the Camarilla clause", () => {
 
     const ids = engine.decision()!.options.map((o) => o.id);
     expect(ids).toContain("terms:V1");
-    expect(ids).toContain("terms:W");
+    expect(ids).not.toContain("terms:W");
   });
 });

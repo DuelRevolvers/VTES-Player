@@ -1283,9 +1283,10 @@ better strike in hand, and it doesn't plan two plays ahead.
 
 **Fuzz games with real decks.** `tests/engine/fuzz-decks.ts` plays the
 bundle's four decks at one table, with every vampire ready, under the
-invariants and limits of the other seeds. Seeds 25, 138, and 252 each play all
-four E9 cards, and print a tally. Before they were chosen, seeds 1 to 540 ran
-once:
+invariants and limits of the other seeds. Seeds 25, 138, and 252 each played all
+four E9 cards, and print a tally. Since Bundle H's wave H2 the three files play
+seeds 700, 821, and 980 instead. Before the first three were chosen, seeds 1 to
+540 ran once:
 
 - 22 of the first 360 failed on Violet Tremain's capacity loss. The engine was
   right, and the check's own count didn't know the event `CapacityReduced`.

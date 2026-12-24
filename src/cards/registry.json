@@ -1,5 +1,5 @@
 {
- "fetchedAt": "2026-12-24T08:46:50.557Z",
+ "fetchedAt": "2026-12-24T09:39:04.069Z",
  "pool": [
   "Fifth Edition",
   "Fifth Edition (Anarch)",
@@ -2510,6 +2510,27 @@
      "Sabbat War",
      "Third Edition",
      "Print on Demand"
+    ]
+   },
+   "supported": true
+  },
+  "100240": {
+   "card": {
+    "kind": "library",
+    "id": 100240,
+    "name": "Border Skirmish",
+    "types": [
+     "Action"
+    ],
+    "clans": [],
+    "disciplines": [],
+    "poolCost": null,
+    "bloodCost": null,
+    "cardText": "+1 stealth action. Requires a ready anarch.\nⒹ Each other Methuselah discards one card at random from his or her hand, and this anarch unlocks at the end of the turn.",
+    "burnOption": false,
+    "image": "https://static.krcg.org/card/borderskirmish.jpg",
+    "sets": [
+     "Anarchs"
     ]
    },
    "supported": true
@@ -8670,6 +8691,27 @@
    },
    "supported": true
   },
+  "100798": {
+   "card": {
+    "kind": "library",
+    "id": 100798,
+    "name": "Galaric's Legacy",
+    "types": [
+     "Master"
+    ],
+    "clans": [],
+    "disciplines": [],
+    "poolCost": null,
+    "bloodCost": null,
+    "cardText": "Trifle.\nPut this card on a ready non-titled, non-Anarch vampire you control to make them Anarch. If this vampire changes sects, burn this card.",
+    "burnOption": false,
+    "image": "https://static.krcg.org/card/galaricslegacy.jpg",
+    "sets": [
+     "Anarchs"
+    ]
+   },
+   "supported": true
+  },
   "100799": {
    "card": {
     "kind": "library",
@@ -8966,6 +9008,27 @@
      "Vampire: The Eternal Struggle",
      "Sabbat",
      "Kindred Most Wanted"
+    ]
+   },
+   "supported": true
+  },
+  "100840": {
+   "card": {
+    "kind": "library",
+    "id": 100840,
+    "name": "Go Anarch",
+    "types": [
+     "Action"
+    ],
+    "clans": [],
+    "disciplines": [],
+    "poolCost": null,
+    "bloodCost": null,
+    "cardText": "+1 stealth action. Requires a ready non-titled, non-Anarch vampire.\nPut this card on the acting vampire; they become Anarch and unlock. If this vampire changes sects, burn this card.",
+    "burnOption": false,
+    "image": "https://static.krcg.org/card/goanarch.jpg",
+    "sets": [
+     "Anarchs"
     ]
    },
    "supported": true
@@ -12691,6 +12754,31 @@
     "sets": [
      "Anarchs",
      "Kindred Most Wanted"
+    ]
+   },
+   "supported": true
+  },
+  "101233": {
+   "card": {
+    "kind": "library",
+    "id": 101233,
+    "name": "The Mole",
+    "types": [
+     "Reaction"
+    ],
+    "clans": [],
+    "disciplines": [
+     "ani",
+     "cel",
+     "dom"
+    ],
+    "poolCost": null,
+    "bloodCost": null,
+    "cardText": "Requires a ready anarch. Only usable when a non-anarch minion is acting.\n[ani] Only usable by a locked vampire. This vampire unlocks and attempts to block.\n[cel] +1 intercept. Not usable if the acting minion has Celerity [cel].\n[dom] Only usable when you are being bled by a younger vampire. Lock this vampire to cause the action to fail.",
+    "burnOption": false,
+    "image": "https://static.krcg.org/card/molethe.jpg",
+    "sets": [
+     "Anarchs"
     ]
    },
    "supported": true
@@ -18454,6 +18542,31 @@
    },
    "supported": true
   },
+  "101796": {
+   "card": {
+    "kind": "library",
+    "id": 101796,
+    "name": "Skullduggery",
+    "types": [
+     "Action"
+    ],
+    "clans": [],
+    "disciplines": [
+     "obf",
+     "pre",
+     "pro"
+    ],
+    "poolCost": null,
+    "bloodCost": null,
+    "cardText": "Requires a ready anarch.\n[obf] Ⓓ Bleed at +1 stealth, with an optional maneuver in the resulting combat if the action is blocked.\n[pre] Ⓓ Bleed at +1 bleed.\n[pro] Ⓓ Bleed at +1 stealth.",
+    "burnOption": false,
+    "image": "https://static.krcg.org/card/skullduggery.jpg",
+    "sets": [
+     "Anarchs"
+    ]
+   },
+   "supported": true
+  },
   "101798": {
    "card": {
     "kind": "library",
@@ -18638,6 +18751,32 @@
     "image": "https://static.krcg.org/card/slumhuntingground.jpg",
     "sets": [
      "Fifth Edition"
+    ]
+   },
+   "supported": true
+  },
+  "101809": {
+   "card": {
+    "kind": "library",
+    "id": 101809,
+    "name": "Smash and Grab",
+    "types": [
+     "Action"
+    ],
+    "clans": [],
+    "disciplines": [
+     "ani",
+     "dem",
+     "pot"
+    ],
+    "poolCost": null,
+    "bloodCost": null,
+    "cardText": "Requires an Anarch.\n[ani] +1 stealth action. Ⓓ Burn 2 life from an ally or retainer.\n[dem] Ⓓ Bleed with +1 bleed.\n[pot] +1 stealth action. Ⓓ Burn a location controlled by your predator or prey.",
+    "burnOption": false,
+    "image": "https://static.krcg.org/card/smashandgrab.jpg",
+    "sets": [
+     "Anarchs",
+     "Print on Demand"
     ]
    },
    "supported": true

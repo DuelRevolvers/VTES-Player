@@ -1765,6 +1765,16 @@ function fourSeatGame(seed: number): GameState {
     // Bundle D, wave D6: uncontrolled regions and locations.
     "Cairo Int'l Airport",
     "Rampage",
+    // Bundle H, wave H2 (docs/anarchs-design.md §8.2): two cards that change
+    // a vampire's sect, a bleed with a maneuver in the block's combat, an
+    // action directed at every other Methuselah, life burned from an ally or
+    // a retainer, and a reaction that locks its vampire to fail a bleed.
+    "Go Anarch",
+    "Galaric's Legacy",
+    "Skullduggery",
+    "Border Skirmish",
+    "Smash and Grab",
+    "The Mole",
   ];
   const seats = ["A", "B", "C", "D"].map((id, i) => {
     const cards: CardInstance[] = [];
@@ -1843,7 +1853,9 @@ function fourSeatGame(seed: number): GameState {
           blood: 3,
           capacity: 4,
           clan: i % 2 === 0 ? ("Salubri" as const) : ("Ravnos" as const),
-          sect: "anarch" as const,
+          // The justicar below must be Camarilla, or the title is dormant
+          // (p. 39) and the cards that need one are never offered.
+          sect: i % 2 === 0 ? ("camarilla" as const) : ("anarch" as const),
           // Temptation of Greater Power requires a ready justicar, and the
           // Justicar title cards in these decks are rarely played: in 150
           // seeds without this it was offered 0 times. No clan Justicar in
@@ -1886,6 +1898,9 @@ function fourSeatGame(seed: number): GameState {
           capacity: 5,
           clan: "Tremere" as const,
           sect: "camarilla" as const,
+          // `a`'s prince or primogen is of another sect, so that title is
+          // dormant (p. 39) until a sect change; this one is in force.
+          title: i % 2 === 0 ? ("prince" as const) : ("primogen" as const),
         }),
         // Crocodile's Tongue (wave 119) needs an Auspex vampire OLDER than
         // the capacity-4 blockers, or it is dealt and never played.

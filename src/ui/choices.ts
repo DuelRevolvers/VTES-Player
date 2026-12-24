@@ -12,7 +12,7 @@ import type {
   SeatId,
   VampireTitle,
 } from "../engine/index.ts";
-import { capacityOf, isFaceDown, predatorOf, preyOf } from "../engine/index.ts";
+import { capacityOf, effectiveTitle, isFaceDown, predatorOf, preyOf } from "../engine/index.ts";
 
 /** `card` is the name for the scan, or null when there is none to show. */
 export interface ChoiceTile {
@@ -428,7 +428,8 @@ function cardFacts(ctx: Ctx, c: TableCard): string | null {
     if (c.name === null) return null;
     return join(
       m.inTorpor ? "Torpor" : m.locked ? "Locked" : "Ready",
-      m.title ? TITLE_WORD[m.title] : null,
+      // A title that doesn't fit the sect gives nothing (p. 39).
+      m.title ? `${TITLE_WORD[m.title]}${effectiveTitle(m) === null ? " (dormant)" : ""}` : null,
       m.kind === "vampire" ? `${m.blood} of ${capacityOf(m)} blood` : `${m.blood} life`,
     );
   }
@@ -522,6 +523,9 @@ function tileFor(ctx: Ctx, o: LegalOption): ChoiceTile {
       if (o.action === "hunt") {
         const gain = o.gain === undefined ? null : `Gain ${o.gain} blood`;
         return make(who(m, "Hunt"), join(gain, must), scan(m));
+      }
+      if (o.action === "becomeAnarch") {
+        return make(who(m, "Become Anarch"), `Costs ${o.cost?.blood ?? 0} blood`, scan(m));
       }
       if (o.action === "leaveTorpor") return make(who(m, "Leave torpor"), factsOf(m), scan(m));
       if (o.targetMinion && o.action === "diablerize") {

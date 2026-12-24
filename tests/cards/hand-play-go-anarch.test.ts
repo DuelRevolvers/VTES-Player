@@ -19,7 +19,7 @@ import { handSpecFor, registryFor } from "../../src/cards/effects/handplay.ts";
 import type { DecisionPoint, GameState, HandCardDef, MinionState } from "../../src/engine/index.ts";
 import { VtesEngine, findMinion } from "../../src/engine/index.ts";
 import { handCardDef } from "../../src/ui/handcards.ts";
-import { testRegistry, threeSeatGame } from "../engine/fixtures.ts";
+import { registryWithout, threeSeatGame } from "../engine/fixtures.ts";
 
 const catalog = catalogFile as unknown as CatalogFile;
 const card = (name: string): CatalogCard => catalog.cards.find((x) => x.name === name)!;
@@ -40,7 +40,9 @@ function game(edit: (v1: MinionState) => void = () => {}): { state: GameState; e
   const v1 = findMinion(state, "V1")!;
   v1.sect = "camarilla";
   edit(v1);
-  return { state, engine: new VtesEngine(state, registryFor(state, testRegistry)) };
+  // Go Anarch is built now (docs/anarchs-design.md §8.2), and a built card
+  // wins, so the by-hand version is asked of the registry without it.
+  return { state, engine: new VtesEngine(state, registryFor(state, registryWithout(GO))) };
 }
 
 const ids = (dp: DecisionPoint | null): string[] => (dp ? dp.options.map((o) => o.id) : []);

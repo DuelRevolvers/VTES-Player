@@ -149,7 +149,7 @@ export const RULE_SECTIONS: RuleSection[] = [
     pages: "p. 19–24",
     body: `
       <p>Any <b>ready unlocked</b> minion you control may act. A vampire's
-      two basic actions need no card:</p>
+      basic actions need no card:</p>
       <ul>
         <li><b>Bleed</b> — directed at your prey, 0 stealth, no cost. If it
         succeeds, the target burns pool equal to the bleed amount
@@ -160,6 +160,12 @@ export const RULE_SECTIONS: RuleSection[] = [
         ready unlocked vampire with <b>no blood must hunt</b>; that is a
         mandatory action, and none of your other minions may take a
         non-mandatory action while it is pending.</li>
+        <li><b>Become Anarch</b> — undirected, <b>+1 stealth</b>, for a
+        vampire who has no title and isn't Anarch. It costs <b>2 blood</b>,
+        or <b>1 blood</b> if you control another ready Anarch. If it
+        succeeds, the vampire's sect is now Anarch. (p. 24) A vampire whose
+        title doesn't fit their sect keeps the title but gets no benefit
+        from it. (p. 39)</li>
       </ul>
       <p>Instead of a basic action a minion may play an <b>action card</b>,
       or use an action granted by a card in play. Other action types:

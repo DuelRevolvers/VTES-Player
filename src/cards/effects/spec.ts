@@ -1244,8 +1244,13 @@ export type EffectPrimitive =
    *  is no blocker to spare — which is what separates this from
    *  `endAction`. A failed bleed transfers no pool, so "burns no pool"
    *  needs no clause of its own.
-   *  docs/last-equipment-modifiers-design.md §6 */
-  | { kind: "failAction" }
+   *  docs/last-equipment-modifiers-design.md §6
+   *
+   *  `lockSelf`: "LOCK THIS VAMPIRE to cause the action to fail" (The Mole).
+   *  The lock is the price, so a locked vampire can't play it, and one that
+   *  is locked by resolution doesn't make the action fail.
+   *  docs/anarchs-design.md §8.2 */
+  | { kind: "failAction"; lockSelf?: true }
   /** "…and the ACTING VAMPIRE GOES TO TORPOR" (Mistaken Identity) — after
    *  `failAction` on the same mode. docs/brujah-antitribu-design.md §9.3 */
   | { kind: "actorToTorpor" }
@@ -2685,6 +2690,17 @@ export type EffectPrimitive =
    *  is a target (no "ready", §6.2); a vampire with no blood is not, as
    *  the burn would do nothing. docs/tremere-antitribu-design.md §6.1 */
   | { kind: "actionBurnBloodOrDamage"; blood: number; damage: number }
+  /** "Ⓓ BURN N LIFE from an ally or retainer" (Smash and Grab) — a burn, not
+   *  damage, so nothing prevents it. One list of other Methuselahs' allies
+   *  and retainers, whatever their life; not your own, because the card
+   *  prints Ⓓ (owner, docs/anarchs-design.md §5 question 10). An ally rides
+   *  as `targetMinion`, a retainer as `targetPermanent`. §8.2 */
+  | { kind: "actionBurnLife"; amount: number }
+  /** "Ⓓ EACH OTHER METHUSELAH discards one card at random from his or her
+   *  hand" (Border Skirmish) — one action directed at all of them, so each
+   *  may block, clockwise (p. 25). An empty hand discards nothing, and a
+   *  hand draws back up (p. 7). docs/anarchs-design.md §8.2 */
+  | { kind: "actionOthersDiscardRandom" }
   /** "Draw N cards. Discard down to your hand size afterward" (Distraction
    *  basic) — a draw with no target, kept beside the family because it is the
    *  other half of one of its cards. §3 */
@@ -2770,6 +2786,8 @@ export type EffectPrimitive =
        *  `ownStealth` is its stealth. docs/brujah-camarilla-design.md §11 */
       includeOwn?: boolean;
       ownStealth?: number;
+      /** "…a location controlled by YOUR PREDATOR OR PREY" (Smash and Grab). */
+      seats?: "predatorOrPrey";
     }
   /** "Ⓓ Steal an ally controlled by another Methuselah" (Entrancement) —
    *  control moves on a successful action; the target is fixed at
@@ -3593,6 +3611,15 @@ export interface CardSpec {
        *  it, a vampire in torpor is a legal target (owner ruling
        *  2026-12-02; docs/tremere-antitribu-design.md §6.7). */
       readyOnly?: boolean;
+      /** "…on a ready NON-TITLED, NON-ANARCH vampire" (Galaric's Legacy). A
+       *  dormant title counts as untitled [ANK 20190211], and a minion with
+       *  no sect meets `notSect`. docs/anarchs-design.md §8.2 */
+      untitled?: true;
+      notSect?: Sect[];
+      /** "…to MAKE THEM ANARCH" (Galaric's Legacy): the bearer joins this
+       *  sect just before the card lands, so its own `burnOnSectChange`
+       *  isn't set off by it. docs/anarchs-design.md §8.2 */
+      becomesSect?: Sect;
       /** "Put this card on a BLACK HAND vampire" (Dominion) — the
        *  `blackHand` tag on an attached entry, the trait `notBlackHand`
        *  reads. docs/malkavian-design.md §8 */

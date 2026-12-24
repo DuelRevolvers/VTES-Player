@@ -64,6 +64,8 @@ export const EFFECT_TAGS: Record<EffectPrimitive["kind"], PlayEffectTag | null> 
   actionTorporVampire: "damage",
   torporCombatOpponent: "damage",
   actionBurnBloodOrDamage: "damage",
+  actionBurnLife: "damage",
+  actionOthersDiscardRandom: "deny",
   actionDrawThenDiscard: "board",
   eachUnlockedVampireGainsBlood: "bloodGain",
   otherMinionPaysBlood: "stealth",
@@ -500,7 +502,7 @@ export function summariseEffects(effects: readonly EffectPrimitive[]): PlayEffec
     // The same primitive, with a hand strike in it (Stutter-Step superior).
     if (e.kind === "strikeDodge" && e.withHandStrike) add(byTag, "strikeAndDodge");
     if (e.kind === "strikeHandBonus" && e.endsCombatAfter) add(byTag, "endsCombatAfter");
-    if (e.kind === "actionDamageMinion") add(byTag, "hurtsTarget");
+    if (e.kind === "actionDamageMinion" || e.kind === "actionBurnLife") add(byTag, "hurtsTarget");
     if (e.kind === "handStrikesAggravated") add(byTag, "aggravatedHands", e.bloodCost ?? 0);
   }
   return finish(byTag);

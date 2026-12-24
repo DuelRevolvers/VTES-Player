@@ -187,6 +187,18 @@ export type LegalOption =
        *  take from it, both fixed at announcement (p. 20). */
       equipFrom?: MinionId;
       equipCards?: CardInstanceId[];
+      /** Become Anarch only: the blood it costs (p. 24), defined now and
+       *  paid on success. */
+      cost?: { blood: number };
+      /**
+       * Become Anarch only: how many cards in this Methuselah's hand, or
+       * under their control, the change turns on, less those it turns off.
+       * A person sees both; a bot would have to know every card's sect
+       * clause to ask, and the engine does. It counts HAND cards, so it is
+       * for the seat that decides, and `publicOptions` strips it.
+       * docs/anarchs-design.md §8.2
+       */
+      sectGain?: number;
     }
   | { id: string; kind: "endMinionPhase"; label: string }
   /** "Announce your intent to withdraw during your unlock phase" (p. 38) —

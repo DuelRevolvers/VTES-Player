@@ -26,6 +26,7 @@
 import type { Agent, PlayerView } from "../engine/agent.ts";
 import type { DecisionPoint, LegalOption, PlayEffect, PlayEffectTag, WindowId } from "../engine/options.ts";
 import type { MinionState, SeatId } from "../engine/state.ts";
+import { effectiveTitle } from "../engine/titles.ts";
 import { type Factor, type Trace, reasonFor } from "./reasons.ts";
 import { predatorOf, preyOf, relationTo, swappedRing } from "./seats.ts";
 
@@ -58,6 +59,12 @@ export interface Weights {
    * pricing it like any other hunt.
    */
   huntFutile: number;
+  /** The basic Become Anarch action, when it turns on at least one card in
+   *  the hand or on the table; its negative when it turns on none. Below a
+   *  bleed at the prey for one card, and above it for three. */
+  becomeAnarch: number;
+  /** …per card it turns on, up to three. */
+  becomeAnarchPerCard: number;
   /** Getting vampires out is the whole early game. */
   influenceTransfer: number;
   /**
@@ -469,6 +476,8 @@ export const DEFAULT_WEIGHTS: Weights = {
   // Below `pass` (0.5): a hunt that gains nothing still locks the vampire.
   huntFutile: -0.5,
   hunt: 1,
+  becomeAnarch: 8,
+  becomeAnarchPerCard: 3,
   influenceTransfer: 6,
   influenceProgress: 6,
   influenceCapacity: 0.1,
@@ -1456,6 +1465,18 @@ export class HeuristicAgent implements Agent {
         // and worth more the emptier they are.
         return (actor.blood <= 1 ? w.hunt + 2 : w.hunt) + (gain - 1);
       }
+      case "becomeAnarch": {
+        // Worth what it turns on: the hand and table cards that need an
+        // Anarch, which the engine counts, less those that need the sect
+        // the vampire leaves. With nothing to turn on it's a lock and a
+        // cost for nothing. docs/anarchs-design.md §8.2
+        const gain = o.sectGain ?? 0;
+        const cost = o.cost?.blood ?? 0;
+        if (!actor || gain <= 0) return -w.becomeAnarch;
+        // A vampire it leaves with no blood must hunt next turn (p. 21).
+        const emptied = actor.blood <= cost ? w.becomeAnarch / 2 : 0;
+        return w.becomeAnarch + Math.min(gain, 3) * w.becomeAnarchPerCard - cost - emptied;
+      }
       case "leaveTorpor":
         return w.rescue;
       case "rescue":
@@ -1822,8 +1843,10 @@ export class HeuristicAgent implements Agent {
         // A bleed aimed at somebody else. Stopping it protects a player
         // we are not trying to protect, and costs us the blocker. An
         // equip from another minion moves gear the table already sees.
+        // A vampire becoming Anarch takes nothing from anybody.
         case "bleed":
         case "equip":
+        case "becomeAnarch":
           return w.blockOther;
       }
     };
@@ -2260,7 +2283,7 @@ export class HeuristicAgent implements Agent {
         // A card that wins its bearer's votes (Political Struggle) goes on a
         // titled one. docs/lasombra-design.md §8.9
         const tags = (o.effects ?? []).map((e) => e.tag);
-        if (tags.includes("deny") && tags.includes("votes") && holder.m.title !== null) prize = 1;
+        if (tags.includes("deny") && tags.includes("votes") && effectiveTitle(holder.m) !== null) prize = 1;
         const hostile = (o.effects ?? []).some(
           (e) =>
             e.tag === "deny" ||

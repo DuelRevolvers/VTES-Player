@@ -53,7 +53,7 @@
 | Fall 2002 Storyline promo (2002)         |     1 |     1 | **100%** |               0 |      100% |         0 |    0 |    0 |    0 |       0 |        0 |      0 |
 | 2003 Tournament promo (2002)             |     1 |     1 | **100%** |               0 |      100% |         0 |    0 |    0 |    0 |       0 |        0 |      0 |
 | Anarchs promo (2003)                     |     1 |     0 |   **0%** |               0 |        0% |         1 |    0 |    0 |    0 |       0 |        1 |      0 |
-| Anarchs (2003)                           |   260 |   141 |  **54%** |              19 |       62% |        56 |   35 |    8 |    1 |       2 |       54 |      0 |
+| Anarchs (2003)                           |   260 |   147 |  **57%** |              19 |       64% |        51 |   32 |    6 |    0 |       2 |       54 |      0 |
 | Summer 2003 Storyline promo (2003)       |     2 |     0 |   **0%** |               0 |        0% |         0 |    1 |    0 |    0 |       0 |        1 |      0 |
 | Black Hand promo (2003)                  |     1 |     1 | **100%** |               0 |      100% |         0 |    0 |    0 |    0 |       0 |        0 |      0 |
 | Black Hand (2003)                        |   286 |   146 |  **51%** |              11 |       55% |        83 |   44 |   15 |    6 |      16 |       48 |      0 |
@@ -144,23 +144,23 @@
 | 2025 CC Promo (2025)                     |     2 |     2 | **100%** |               0 |      100% |         0 |    0 |    0 |    0 |       0 |        0 |      0 |
 | ★ Sabbat V5 (2025)                       |   146 |   124 |  **85%** |              22 |      100% |         0 |    0 |    0 |    0 |       0 |        0 |      0 |
 | 2025 European GP Promo (2025)            |     1 |     1 | **100%** |               0 |      100% |         0 |    0 |    0 |    0 |       0 |        0 |      0 |
-| Print on Demand                          |   943 |   181 |  **19%** |              36 |       23% |       359 |  119 |    3 |  252 |      52 |      300 |      0 |
-| **All unique cards**                     |  4149 |  1355 |  **33%** |             257 |       39% |      1296 |  687 |  125 |  430 |     247 |     1028 |     20 |
+| Print on Demand                          |   943 |   182 |  **19%** |              36 |       23% |       358 |  119 |    3 |  251 |      52 |      300 |      0 |
+| **All unique cards**                     |  4149 |  1361 |  **33%** |             257 |       39% |      1291 |  684 |  123 |  429 |     247 |     1028 |     20 |
 
 ## Totals
 
 |                                                                            |    Cards |    % |
 | -------------------------------------------------------------------------- | -------: | ---: |
-| Built                                                                      |     1355 |  33% |
+| Built                                                                      |     1361 |  33% |
 | Whole, no build (V5 crypt)                                                 |      257 |   6% |
-| Planned T1 (library, no discipline)                                        |      687 |  17% |
-| Planned T2 (library, pool disciplines)                                     |      125 |   3% |
-| Planned T3 (library, legacy discipline)                                    |      430 |  10% |
+| Planned T1 (library, no discipline)                                        |      684 |  16% |
+| Planned T2 (library, pool disciplines)                                     |      123 |   3% |
+| Planned T3 (library, legacy discipline)                                    |      429 |  10% |
 | Planned §7 gate (legacy vampire, whole)                                    |      247 |   6% |
 | Planned §7 build (legacy vampire, ability)                                 |     1028 |  25% |
 | Imbued (out of scope)                                                      |       20 |   0% |
 | **Total**                                                                  | **4149** | 100% |
-| Hand play (not built, dealt at Any card tables; overlaps the planned rows) |     1296 |  31% |
+| Hand play (not built, dealt at Any card tables; overlaps the planned rows) |     1291 |  31% |
 
 Nothing is cut or blocked: every card not yet built is in one of the five
 planned buckets, except the Imbued. No date is attached to a bucket — waves land on the owner's
@@ -292,8 +292,8 @@ Two decks are left out on purpose, at the owner's word (2026-09-15):
 | Tzimisce                        | Sabbat War            | 2000 |    12 |      77 |      **100%** |         0 | yes         | —                             |
 | Ventrue antitribu               | Sabbat War            | 2000 |    12 |      77 |       **80%** |        13 | yes         | —                             |
 | Brujah                          | Camarilla Edition     | 2002 |    12 |      77 |      **100%** |         0 | yes         | —                             |
-| Anarch Barons                   | Anarchs               | 2003 |    12 |      77 |       **78%** |        20 | yes         | —                             |
-| Anarch Gang                     | Anarchs               | 2003 |    12 |      77 |       **79%** |        10 | yes         | —                             |
+| Anarch Barons                   | Anarchs               | 2003 |    12 |      77 |       **91%** |         8 | yes         | —                             |
+| Anarch Gang                     | Anarchs               | 2003 |    12 |      77 |       **90%** |         4 | yes         | —                             |
 | Gangrel                         | Anarchs               | 2003 |    12 |      77 |       **87%** |         6 | yes         | —                             |
 | Malkavian antitribu             | Black Hand            | 2003 |    12 |      77 |      **100%** |         0 | yes         | —                             |
 | Nosferatu antitribu             | Black Hand            | 2003 |    12 |      77 |       **78%** |        20 | yes         | —                             |
