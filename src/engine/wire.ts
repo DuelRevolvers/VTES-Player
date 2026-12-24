@@ -212,6 +212,9 @@ export const EVENT_SIGHT: { [K in GameEvent["type"]]: Sight<EventOf<K>> } = {
   ContestPaid: PUBLIC,
   ContestYielded: PUBLIC,
   ContestWon: PUBLIC,
+  // Political Seizure contests in the open, and what it takes is face up.
+  ContestLapsed: PUBLIC,
+  ContestSeized: PUBLIC,
   TitleContested: PUBLIC,
   TitleYielded: PUBLIC,
   PermanentShuffledIntoLibrary: { saw: bySeat, ids: ["cardId"], names: [], rekey: true },

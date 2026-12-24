@@ -123,6 +123,15 @@ export type PlayEffectTag =
   /** A strike that does no damage, takes the opposing one, and then ends the
    *  combat (Autonomic Mastery superior). docs/lasombra-design.md §8.7 */
   | "endsCombatAfter"
+  /** One rival minion can't block or react while the chosen vampire acts this
+   *  turn (Blind Spot): stealth for a vampire that is going to act, and
+   *  nothing for one that isn't. docs/lasombra-design.md §8.10 */
+  | "barsMinion"
+  /** An action that does its damage to the minion or retainer it names, so
+   *  never one of this seat's own (Shadow Twin, Horseshoes). Apart from
+   *  `damage`, which a weapon for your own minion carries too.
+   *  docs/lasombra-design.md §8.10 */
+  | "hurtsTarget"
   /** Looking at other Methuselahs' hands, and nothing else (Pulse of the
    *  Canaille basic). docs/tzimisce-design.md §8.9 */
   | "look";

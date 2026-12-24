@@ -1,11 +1,12 @@
 /**
- * What the AI makes of Bundle G's waves G2 to G9 (docs/lasombra-design.md
- * §8.2 to §8.9): blood for bleed, pool for an unlock, a vampire's turn for
+ * What the AI makes of Bundle G's waves G2 to G11 (docs/lasombra-design.md
+ * §8.2 to §8.11): blood for bleed, pool for an unlock, a vampire's turn for
  * another master, a set of master cards for intercept, a combat canceled, a
  * card burned to break a block, a strike card played for its maneuver, a
  * Darksight burned, a vampire's own strike, a strike that only ends the
- * combat, the order of a drain, allies that help any vampire, and votes won
- * from a rival. Every option comes from the real engine.
+ * combat, the order of a drain, allies that help any vampire, votes won from
+ * a rival, cards that name another card or minion, a hunt that steals, a
+ * poison, and a location to contest. Every option comes from the real engine.
  */
 import { describe, expect, it } from "vitest";
 import { HeuristicAgent } from "../../src/ai/heuristic.ts";
@@ -357,6 +358,104 @@ describe("votes, and what they leave behind (§8.9)", () => {
     const { state, engine } = after("V1", "Antonio Delgado (G2)");
     drive(engine, can(engine, "unlock:discard:V1"), ["vote:caller:for", "end"]);
     expect(answer(state, engine)).toBe("unlock:discard:V1");
+  });
+});
+
+describe("cards that name another card or minion (§8.10)", () => {
+  /** Alice's V1 has bled, and can use Obtenebration and Potence. */
+  const spent: Tweak = (s) => {
+    Object.assign(must(s, "V1"), { bledThisTurn: true, clan: "Kiasyd", disciplines: { obt: "basic", pot: "basic" } });
+  };
+  const place = (s: GameState, who: string, id: string): void => {
+    seat(s, who).permanents.push({
+      card: { id, name: "Elder Library" }, locked: false, usedThisPhase: false, statics: {}, tags: ["location"],
+    });
+  };
+
+  it("chooses a vampire that can act for Blind Spot, and bars a minion that can block", () => {
+    const g = board((s) => {
+      Object.assign(s.frames[0]!, { phase: "master", masterActionsLeft: 1 });
+      seat(s, "Alice").minions.push({ ...structuredClone(must(s, "V1")), id: "V2", name: "V2", locked: true });
+      must(s, "W").locked = true;
+      give(s, "Alice", "Blind Spot");
+    });
+    expect(offered(g.engine, "play:Blind Spot:-:V2:")).toBe(true);
+    expect(answer(g.state, g.engine)).toContain("play:Blind Spot:-:V1:");
+    pick(g.engine, "play:Blind Spot:-:V1:");
+    expect(offered(g.engine, "choice:Blind Spot:Alice-h0:prePlayPick:W")).toBe(true);
+    must(g.state, "M").capacity = 5;
+    expect(answer(g.state, g.engine)).toMatch(/:prePlayPick:(M|A)$/);
+  });
+
+  it("never hurts its own minion with Shadow Twin, and takes the kill", () => {
+    const { state, engine } = board((s) => {
+      spent(s);
+      seat(s, "Bob").minions.push(makeAlly("A", "Bob", 1));
+      give(s, "Alice", "Shadow Twin");
+    });
+    expect(offered(engine, "play:Shadow Twin:basic:V1:V1:")).toBe(true);
+    expect(answer(state, engine)).toContain("play:Shadow Twin:basic:V1:A:");
+  });
+
+  it("never burns its own location with Goblinism", () => {
+    const play = (...who: string[]): string => {
+      const { state, engine } = board((s) => {
+        spent(s);
+        for (const w of who) place(s, w, `lib-${w}`);
+        give(s, "Alice", "Goblinism");
+      });
+      expect(offered(engine, "play:Goblinism:basic:V1:pot:lib-")).toBe(true);
+      return answer(state, engine);
+    };
+    expect(play("Alice")).not.toContain("play:Goblinism");
+    expect(play("Bob")).toContain("play:Goblinism:basic:V1:pot:lib-Bob:");
+  });
+});
+
+describe("masters that reach into the kernel (§8.11)", () => {
+  const masterPhase = (s: GameState): void => {
+    Object.assign(s.frames[0]!, { phase: "master", masterActionsLeft: 1 });
+  };
+
+  it("hunts a rival's vampire that has blood when Legacy of Caine leaves no other hunt", () => {
+    const { state, engine } = board((s) => {
+      seat(s, "Alice").minions.push({ ...structuredClone(must(s, "V1")), id: "V2", name: "V2" });
+      attach(s, "V1", "legacy", "Legacy of Caine", { controller: "Bob" });
+      must(s, "V1").blood = 0;
+      must(s, "M").blood = 0;
+      must(s, "W").blood = 0;
+    });
+    expect(ids(engine).filter((o) => o.includes(":stealhunt:V1:"))).toHaveLength(4);
+    expect(answer(state, engine)).toContain(":stealhunt:V1:N");
+  });
+
+  it("poisons a rival who can play Vicissitude, the smaller one first, and never its own vampire", () => {
+    const poison = (who: string[]): string => {
+      const { state, engine } = board((s) => {
+        masterPhase(s);
+        for (const id of who) Object.assign(must(s, id), { clan: "Tzimisce", disciplines: { vic: "basic" } });
+        give(s, "Alice", "Vicissitude Poisoning");
+      });
+      expect(ids(engine).filter((o) => o.startsWith("play:Vicissitude Poisoning"))).toHaveLength(who.length);
+      return answer(state, engine);
+    };
+    expect(poison(["V1"])).not.toContain("play:");
+    expect(poison(["V1", "M", "N"])).toContain("play:Vicissitude Poisoning:-:N:");
+  });
+
+  it("contests the prey's location first with Political Seizure", () => {
+    const { state, engine } = board((s) => {
+      masterPhase(s);
+      seat(s, "Alice").pool = 25;
+      for (const [who, name] of [["Carol", "Elder Library"], ["Bob", "Channel 10"]] as const) {
+        seat(s, who).permanents.push({
+          card: { id: `lib-${who}`, name }, locked: false, usedThisPhase: false, statics: {}, tags: ["location"],
+        });
+      }
+      give(s, "Alice", "Political Seizure");
+    });
+    expect(ids(engine).filter((o) => o.startsWith("play:Political Seizure"))).toHaveLength(2);
+    expect(answer(state, engine)).toContain("play:Political Seizure:-:lib-Bob:");
   });
 });
 

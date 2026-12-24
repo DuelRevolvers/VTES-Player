@@ -951,6 +951,7 @@ function aurasOf(entry: PermanentInPlay): PermanentAura[] {
 function auraReaches(aura: PermanentAura, minion: MinionState): boolean {
   // "ALLIES get …" (The Unmasking).
   if (aura.kind !== undefined && minion.kind !== aura.kind) return false;
+  if (aura.tag !== undefined && !minionHasTag(minion, aura.tag)) return false;
   if (aura.clan !== undefined && minion.clan !== aura.clan) return false;
   if (aura.sect !== undefined && minion.sect !== aura.sect) return false;
   if (aura.titledOnly && minion.title === null) return false;
@@ -1708,6 +1709,8 @@ export function auraBlocksHunt(state: GameState, minion: MinionState): boolean {
   // minion, which `auraFlag` cannot see — it reads play areas only.
   // docs/equipment-rush-design.md §3
   if (bearerCannotHunt(minion)) return true;
+  // "This vampire cannot hunt as normal" (Legacy of Caine): this hunt alone.
+  if (minion.attached.some((p) => p.statics.cannotHuntAsNormal === true)) return true;
   return auraFlag(state, minion, "cannotHunt");
 }
 
@@ -2594,11 +2597,13 @@ export function activePlayCostMods(
   af: ActionFrame | null,
   cf: CombatFrame | null,
   /** The minion the card being played TARGETS, if any — a different
-   *  question from who pays (design §2). */
-  target?: MinionId | null,
+   *  question from who pays (design §2). A list when the card names more
+   *  than one (Blind Spot). */
+  target?: MinionId | readonly MinionId[] | null,
   /** The Methuselah playing the card, for `controllerOnly` modifiers. */
   payerSeat?: SeatId | null,
 ): PlayCostMod[] {
+  const targets = target == null ? [] : typeof target === "string" ? [target] : target;
   const mods: PlayCostMod[] = [...(af?.playCostMods ?? []), ...(cf?.playCostMods ?? [])].filter(
     // "…costs the OPPOSING vampire +1 blood" (Terror Frenzy superior):
     // a frame-scoped modifier can name exactly one payer. An optional one
@@ -2654,7 +2659,7 @@ export function activePlayCostMods(
         }
         // "…targeting THIS minion" (Secure Haven, Villein's self-clause):
         // keyed to what the card being played aims at, not to who pays.
-        if (mod.onTarget && m.id !== target) continue;
+        if (mod.onTarget && !targets.includes(m.id)) continue;
         // "…cost YOU +1 pool" (Villein) — the card's controller only.
         if (mod.controllerOnly && payerSeat !== undefined) {
           const owner = p.controller ?? m.controller;
@@ -2722,7 +2727,7 @@ export function playCostFor(
   cf: CombatFrame | null,
   /** The minion this card TARGETS, and the seat paying — both needed for
    *  modifiers keyed to something other than the payer (design §2). */
-  target?: MinionId | null,
+  target?: MinionId | readonly MinionId[] | null,
   payerSeat?: SeatId | null,
 ): { blood: number; pool: number } {
   let blood = card.bloodCost;

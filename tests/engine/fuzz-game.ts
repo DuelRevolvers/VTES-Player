@@ -329,6 +329,17 @@ function fourSeatGame(seed: number): GameState {
     // Wave G9 (§8.9): a bleed reduced or 4 votes, and votes won from a rival.
     "Covincraft",
     "Political Struggle",
+    // Wave G10 (§8.10): cards that name another card or minion.
+    "Blind Spot",
+    "Song of Pan",
+    "Shadow Twin",
+    "Goblinism",
+    "Zaire River Ferry",
+    // Wave G11 (§8.11): another way to hunt, a burn as an action or a combat
+    // ends, and a contest over a location that isn't a copy.
+    "Legacy of Caine",
+    "Vicissitude Poisoning",
+    "Political Seizure",
     // Wave D3 (docs/data-cards-plan.md §7.2): the union-filter master and
     // the chosen-Discipline trifle.
     "Abombwe",
@@ -2493,9 +2504,13 @@ export function playFuzzGame(
       let cap = capacities.get(m.id) ?? Number.POSITIVE_INFINITY;
       let knownCap = capacities.has(m.id);
       const bonusOnMe = new Map<string, number>();
+      // Every card's, because one can move here from another minion
+      // (Absorb the Mind, diablerie).
+      const bonusOf = new Map<string, number>();
       for (const ev of state.eventLog) {
         if (ev.type === "PermanentEnteredPlay") {
           const bonus = ev.statics.capacityBonus ?? 0;
+          bonusOf.set(ev.cardId, bonus);
           if (bonus !== 0 && ev.attachedTo === m.id) {
             bonusOnMe.set(ev.cardId, bonus);
             cap += bonus;
@@ -2506,6 +2521,11 @@ export function playFuzzGame(
           if (bonus !== undefined && ev.to !== m.id) {
             bonusOnMe.delete(ev.cardId);
             cap -= bonus;
+          }
+          const arriving = bonusOf.get(ev.cardId) ?? 0;
+          if (arriving !== 0 && bonus === undefined && ev.to === m.id) {
+            bonusOnMe.set(ev.cardId, arriving);
+            cap += arriving;
           }
         }
         if (ev.type === "PermanentBurned") {

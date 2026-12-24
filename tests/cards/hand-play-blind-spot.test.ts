@@ -17,7 +17,7 @@ import { registryFor } from "../../src/cards/effects/handplay.ts";
 import type { GameState, HandCardDef, TurnFrame } from "../../src/engine/index.ts";
 import { VtesEngine, turnBarred } from "../../src/engine/index.ts";
 import { handCardDef } from "../../src/ui/handcards.ts";
-import { makeAlly, makeMinion, testRegistry, threeSeatGame } from "../engine/fixtures.ts";
+import { makeAlly, makeMinion, registryWithout, threeSeatGame } from "../engine/fixtures.ts";
 
 const catalog = catalogFile as unknown as CatalogFile;
 const blindSpot = (): HandCardDef => {
@@ -47,7 +47,9 @@ function game(): { engine: VtesEngine; state: GameState } {
     makeAlly("A1", "Bob", 2),
   ];
   state.seats[1]!.hand = [{ id: "d1", name: "Deflection" }];
-  const engine = new VtesEngine(state, registryFor(state, testRegistry));
+  // The card has been built since (tests/cards/lasombra-naming.test.ts), and a
+  // built handler wins over a def.
+  const engine = new VtesEngine(state, registryFor(state, registryWithout("Blind Spot")));
   return { engine, state };
 }
 

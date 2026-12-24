@@ -619,6 +619,10 @@ export interface EngineOps {
     until?: "endOfTurn" | "borrowerUnlock" | "borrowerNextTurnEnd",
   ): void;
   changePermanentControl(cardId: CardInstanceId, to: SeatId): void;
+  /** "This card contests the chosen location as if it were the same card"
+   *  (Political Seizure), for `card` as `seat` plays it.
+   *  docs/lasombra-design.md §8.11 */
+  contestLocation(card: CardInstance, seat: SeatId, locationId: CardInstanceId): void;
   /** The Methuselah controlling a card in play, or null if it has left. */
   controllerOfEntry(cardId: CardInstanceId): SeatId | null;
   /** Add/remove a seat's corruption counters on a minion. */
@@ -1469,12 +1473,13 @@ export interface CardHandler {
    *  each answer into `params.chosen`, and plays the card once none
    *  remain. Null when this play needs no picks. Kindred Coercion's X
    *  vampires are picked the same way, and `silences` says that a pick
-   *  takes that vampire's votes away, which the bots read.
+   *  takes that vampire's votes away, which the bots read. `bars` says the
+   *  same of a minion that can't block or react (Blind Spot).
    *  docs/bearer-rush-grants-design.md §5 */
   prePlayPicks?(
     option: Extract<LegalOption, { kind: "playCard" }>,
     state: GameState,
-  ): { remaining: number; candidates: MinionId[]; silences?: true } | null;
+  ): { remaining: number; candidates: MinionId[]; silences?: true; bars?: true } | null;
   /** "Move as much blood and/or equipment … to any ready vampires you
    *  control" (Rave): the general form of the picks, for a plan that isn't
    *  a list of minions. Returns the answers to the NEXT question the play
@@ -1876,6 +1881,9 @@ export interface CardHandler {
      *  an open hand", Revelations superior). Hard-coded empty until
      *  2026-09-02, which was invisible while all ten users had none. */
     statics?: PermanentStatics;
+    /** What it does for the minions it names while it sits there ("All
+     *  Kiasyd and changeling allies get +1 bleed", Song of Pan). */
+    auras?: PermanentAura[];
     /** "Put this card in play, LOCKED" (Gather) — so its own ability
      *  cannot be used until it unlocks, which is the turn's delay the card
      *  is paying for. docs/uncontrolled-graduation-design.md §3 */
@@ -2150,6 +2158,15 @@ export interface CardHandler {
     entry: PermanentInPlay,
     owner: { seat: SeatId; minion: MinionId | null },
     cf: CombatFrame,
+    ops: EngineOps,
+  ): void;
+  /** An action has ended, successful or not: "burn this vampire at the end
+   *  of the current action or combat" (Vicissitude Poisoning). Its frame is
+   *  off the stack, and a combat that it queued hasn't started.
+   *  docs/lasombra-design.md §8.11 */
+  onActionEnded?(
+    entry: PermanentInPlay,
+    owner: { seat: SeatId; minion: MinionId | null },
     ops: EngineOps,
   ): void;
   /** A combat has ended (Monster). The `CombatEnded` event carries only
@@ -2577,12 +2594,14 @@ export interface CardHandler {
   /** "…or its controller changes" (The Rack) — fired on the entry after
    *  control of it moves, with the seat that now controls it and the seat
    *  that just lost it ("burn 4 pool when you lose control", High Museum
-   *  of Art). docs/malkavian-design.md §12.6 */
+   *  of Art). `from` is null for a location taken in a contest (Political
+   *  Seizure): it was out of play, so nobody loses control of it now.
+   *  docs/malkavian-design.md §12.6, docs/lasombra-design.md §8.11 */
   onControlChanged?(
     entry: PermanentInPlay,
     to: SeatId,
     ops: EngineOps,
-    from: SeatId,
+    from: SeatId | null,
   ): void;
   /** This unique card has just been turned face down by a contest (p. 17):
    *  `seat` is the claimant, who no longer controls it ("including when it

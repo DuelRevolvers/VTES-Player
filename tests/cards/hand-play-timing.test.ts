@@ -755,7 +755,8 @@ describe("Deed the Heart's Desire's restrictions, enforced through the block bar
   });
 
   it("NEGATIVE: a restriction no bar enforces, or a loosening, is refused with the sentence", () => {
-    // Blind Spot is dealt since 0.13.10 (hand-play-blind-spot.test.ts).
+    // Blind Spot was dealt from 0.13.10 (hand-play-blind-spot.test.ts), and
+    // has been built since.
     expect(why("Confusion of the Eye")).toBe(
       `it restricts an opponent in a way no block bar enforces yet: "The acting vampire cannot cast any votes or ballots in this referendum."`,
     );

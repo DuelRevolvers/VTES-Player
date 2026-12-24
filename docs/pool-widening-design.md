@@ -1006,6 +1006,23 @@ than the 1,130 in the table above; the difference is 3 Conviction cards
 a slightly different discipline test. Re-derive it rather than trusting
 either number.
 
+### Bundle G waves G10 and G11 — cards that name another card, and the kernel masters, 2026-12-23
+
+`docs/lasombra-design.md` §8.10 and §8.11. Built Blind Spot, Song of Pan,
+Shadow Twin, Goblinism, Zaire River Ferry, Legacy of Caine, Vicissitude
+Poisoning, and Political Seizure. Kiasyd and Sabbat War's Lasombra are
+complete, each with its playstyle and its line, so Bundle G is finished.
+
+- **New:** a minion barred while one vampire acts, damage to any minion or
+  retainer, an aura for allies of one sub-type, damage at the discard phase, a
+  lock that makes an action fail, a bar on the basic hunt alone, a hunt that
+  steals, a hook for the end of an action, and a contest over a card that isn't
+  a copy.
+- **Behavior changed on built cards:** Khabar: Glory, Shadow Cloak, and Festivo
+  dello Estinto burn in their own controller's unlock phase. Bots play
+  Horseshoes, Rampage, and Week of Nightmares' hunt better.
+- **Found, not fixed:** `docs/lasombra-design.md` §7, defect 22.
+
 ### Bundle G waves G8 and G9 — minions entering play, and votes and ballots, 2026-12-23
 
 `docs/lasombra-design.md` §8.8 and §8.9. Built Zillah's Valley, Shade, Mylan

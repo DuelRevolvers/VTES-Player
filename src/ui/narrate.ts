@@ -497,7 +497,17 @@ export function narrate(ev: GameEvent, state: GameState): LogLine | null {
       return { text: `${ev.name} is burned.`, weight: "normal" };
 
     // -- contests (p. 17-18) -----------------------------------------------
+    case "ContestLapsed":
+      return { text: `${ev.seat}'s ${ev.name} is burned: its contest is over.`, weight: "normal" };
+    case "ContestSeized":
+      return {
+        text: `${ev.from} yields ${ev.name}, and ${ev.seat} takes control of it, face up.`,
+        weight: "major",
+      };
     case "ContestBegan":
+      if (ev.contests) {
+        return { text: `${ev.seat} contests ${ev.contests.name} with ${ev.name}.`, weight: "major" };
+      }
       return {
         text: `${ev.name} is contested: ${ev.seat}'s copy goes face down, out of play.`,
         weight: "major",

@@ -375,6 +375,11 @@ export interface MinionState {
   playsAsVampire?: Record<string, DisciplineLevel>;
   /** One bleed action per minion per turn (p. 20). */
   bledThisTurn: boolean;
+  /** This minion's bleed action of 1 or more succeeded this turn (p. 20):
+   *  what "who did not successfully bleed this turn" asks (Song of Pan). Set
+   *  where the bleed succeeds, and cleared on TurnBegan.
+   *  docs/lasombra-design.md §8.10 */
+  bledSuccessfullyThisTurn?: boolean;
   /** One political action per vampire per turn (p. 24). */
   calledPoliticalThisTurn: boolean;
   /** "…who did not hunt during that minion phase" (Thirst). Set when a
@@ -1838,6 +1843,10 @@ export interface PermanentStatics {
    *  (`bearerCannotHunt`). Owner, 2026-12-13.
    *  docs/brujah-antitribu-design.md §9.3 */
   cannotHunt?: boolean;
+  /** "This vampire cannot hunt AS NORMAL" (Legacy of Caine) — the basic hunt
+   *  alone (`auraBlocksHunt`). "Other non-standard hunt actions are still
+   *  permitted" [LSJ 20090606]. docs/lasombra-design.md §8.11 */
+  cannotHuntAsNormal?: boolean;
   /** "…if they must hunt, they go to torpor instead" (Pulled Fangs) —
    *  settled when the turn frame surfaces in its controller's minion
    *  phase, for a vampire that can act and owes a hunt (`mustHunt`). */
@@ -1951,6 +1960,9 @@ export interface PermanentAura {
    *  first aura that reaches minions by KIND rather than by clan or sect.
    *  Read in `auraReaches` with the other minion filters. */
   kind?: MinionKind;
+  /** "All … CHANGELING allies get +1 bleed" (Song of Pan): the printed
+   *  sub-type, asked with `kind`. docs/lasombra-design.md §8.10 */
+  tag?: string;
   /** Conditional statics the aura gives every minion it reaches — "+1
    *  intercept AGAINST VAMPIRES" (The Unmasking). Read by the same
    *  `conditionHolds` as a card's own `statics.conditional`, against the
@@ -2221,6 +2233,12 @@ export interface ContestedCard {
    *  bearer loses the title while the card is out of play (p. 17,
    *  "out of play"), and a contest can be won turns later. */
   title?: VampireTitle;
+  /** "This card contests the chosen location AS IF IT WERE THE SAME CARD"
+   *  (Political Seizure): the location, by card and by name. It's never a
+   *  copy of the location itself, so it can't come into play as one
+   *  [LSJ 19980223]. Public, as every contested card is.
+   *  docs/lasombra-design.md §8.11 */
+  contests?: { id: CardInstanceId; name: string };
 }
 
 export interface SeatState {
@@ -2743,7 +2761,18 @@ export type GameEvent =
       /** The title the card was granting, carried so the event alone can
        *  rebuild the state on replay. */
       title?: VampireTitle;
+      /** The location that this card contests, for a card that was never in
+       *  play (Political Seizure). */
+      contests?: { id: CardInstanceId; name: string };
     }
+  /** A card that contested another as if it were the same card (Political
+   *  Seizure) leaves the contest without being yielded: the location is
+   *  taken instead, or no copy of it is left. `CardBurned` files it. */
+  | { type: "ContestLapsed"; seat: SeatId; cardId: CardInstanceId; name: string }
+  /** "If the last copy of that location would be yielded, instead … take
+   *  control of the other card, face up" (Political Seizure): `from` would
+   *  have yielded it. docs/lasombra-design.md §8.11 */
+  | { type: "ContestSeized"; seat: SeatId; from: SeatId; cardId: CardInstanceId; name: string }
   /** "The cost to contest a card is 1 pool, which you pay during each of
    *  your unlock phases" — the pool itself moves via PoolBurned. */
   | { type: "ContestPaid"; seat: SeatId; cardId: CardInstanceId; name: string }

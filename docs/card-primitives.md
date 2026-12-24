@@ -280,6 +280,27 @@ The hook `onPoliticalActionResolved` says which vampires cast in a political
 action's referendum, once that referendum is over. `onActionResolved` fires
 before it's called.
 
+Shapes from docs/lasombra-design.md §8.10 (tests/cards/lasombra-naming.test.ts)
+and §8.11 (tests/cards/lasombra-kernel-masters.test.ts):
+
+| Field | What it does | Card |
+|---|---|---|
+| `barPreyMinionThisTurn` | while one vampire of yours acts this turn, a chosen minion of your prey's can't block or play reactions | Blind Spot |
+| `actionDamageMinion.any` | any minion or retainer, ready or in torpor | Shadow Twin |
+| `attachSelf.onActionTarget` | the card goes on the minion that its other clause named | Shadow Twin |
+| `putInPlayOnSuccess.unlockActor` | unlock the acting minion as the card enters play | Song of Pan |
+| `aura.tag` | an aura for minions with one tag, such as `changeling` | Song of Pan |
+| `discardPhaseToll` | burn the card as your discard phase begins, and damage your minions that didn't bleed successfully | Song of Pan |
+| `equipmentAbilities.lockToFailAction`, `lockForStealth` | lock the equipment to make an action directed at the bearer fail, or for stealth in the bearer's action | Zaire River Ferry |
+| `attach.scope: "others"` | a master on another Methuselah's minion only | Legacy of Caine |
+| `cannotHuntAsNormal` (static) | bars the basic hunt, and no other hunt | Legacy of Caine |
+| `bearerStealHunt` | the bearer can hunt by stealing 1 blood from another vampire | Legacy of Caine |
+| `bearerPoison` | 1 counter for each card of a Discipline that the bearer plays, and a burn when they pass its capacity | Vicissitude Poisoning |
+| `contestLocation` | contest another Methuselah's location as if this were the same card | Political Seizure |
+
+The hook `onActionEnded` fires as an action leaves the stack, successful or
+not, before any combat that it queued.
+
 Votes-during-polling gate (docs/polling-votes-design.md,
 tests/cards/polling-votes.test.ts): the `referendum.polling` window
 accepts card plays; `modifyVotes` grants the playing seat votes (an

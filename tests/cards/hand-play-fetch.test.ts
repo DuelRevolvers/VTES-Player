@@ -28,7 +28,7 @@ import { registryFor } from "../../src/cards/effects/handplay.ts";
 import type { GameState, HandCardDef, HandVampireDef, HandlerRegistry, MinionState } from "../../src/engine/index.ts";
 import { VtesEngine, currentStealth } from "../../src/engine/index.ts";
 import { handCardDef, handVampireDef } from "../../src/ui/handcards.ts";
-import { runTrace, testRegistry, threeSeatGame } from "../engine/fixtures.ts";
+import { registryWithout, runTrace, testRegistry, threeSeatGame } from "../engine/fixtures.ts";
 
 const catalog = catalogFile as unknown as CatalogFile;
 const card = (name: string): CatalogCard => {
@@ -478,7 +478,9 @@ function searchBoard(
     { id: "f1", name: "Conditioning" },
     ...library.map((n, i) => ({ id: `l${i}`, name: n })),
   ];
-  return { state, engine: new VtesEngine(state, registryFor(state, testRegistry)) };
+  // Goblinism has been built since, and a built handler wins over a def.
+  const base = play === GOBLINISM ? registryWithout(play.name) : testRegistry;
+  return { state, engine: new VtesEngine(state, registryFor(state, base)) };
 }
 
 /** Announce the `level` play of `play` with V1, let it succeed, and return

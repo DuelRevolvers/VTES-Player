@@ -791,7 +791,7 @@ export class VtesEngine implements EngineOps {
     const bearer = this.state.seats
       .flatMap((s) => s.minions)
       .find((m) => m.attached.some((p) => p.card.id === entry.card.id));
-    if (!bearer || bearer.controller === to) return;
+    if (bearer?.controller === to) return;
     if (locationBearers(this.state, this.registry, entry, to).length === 0) {
       this.burnPermanent(entry.card.id);
       return;
@@ -1061,6 +1061,7 @@ export class VtesEngine implements EngineOps {
           for (const m of seat.minions) {
             delete m.discardPhaseUnlockFree;
             delete m.actionSurcharge;
+            delete m.bledSuccessfullyThisTurn;
           }
         }
         break;
@@ -1645,6 +1646,10 @@ export class VtesEngine implements EngineOps {
           // "Has been contested" (Toy Chest Test) outlives the contest.
           m.contested = true;
           seat.minions = seat.minions.filter((x) => x.id !== ev.minion);
+        } else if (ev.contests) {
+          // Political Seizure goes straight from the hand to the contest: it
+          // has no life in play to keep. docs/lasombra-design.md §8.11
+          held.contests = { ...ev.contests };
         } else {
           const found = this.allEntries().find((e) => e.entry.card.id === ev.cardId);
           if (!found) break;
@@ -1663,11 +1668,27 @@ export class VtesEngine implements EngineOps {
       }
       case "ContestPaid":
         break; // the pool moves via PoolBurned; this is the log's record
+      case "ContestLapsed":
       case "ContestYielded": {
         // "A yielded card is burned." The pile entry goes; the card is
         // filed in its OWNER's ash heap (p. 16) by the burn below.
         const seat = getSeat(this.state, ev.seat);
         seat.contested = (seat.contested ?? []).filter((c) => c.card.id !== ev.cardId);
+        break;
+      }
+      case "ContestSeized": {
+        // Face up and under its new controller at once, unlocked as a card
+        // that wins its contest is (p. 17). On the minion it came off while
+        // that minion is in play; `seizeContested` moves it if it must move.
+        const from = getSeat(this.state, ev.from);
+        const held = (from.contested ?? []).find((c) => c.card.id === ev.cardId);
+        if (!held?.permanent) break;
+        from.contested = (from.contested ?? []).filter((c) => c.card.id !== ev.cardId);
+        held.permanent.locked = false;
+        held.permanent.controller = ev.seat;
+        const bearer = held.bearer === undefined ? null : findMinion(this.state, held.bearer);
+        if (bearer) bearer.attached.push(held.permanent);
+        else getSeat(this.state, ev.seat).permanents.push(held.permanent);
         break;
       }
       case "ContestWon": {
@@ -2518,6 +2539,17 @@ export class VtesEngine implements EngineOps {
       entry?: PermanentInPlay;
       bearer?: MinionId;
     }
+    // A location that isn't unique claims nothing by itself, but one that a
+    // Political Seizure contests does: a second Seizure goes on contesting
+    // what the first has just taken. docs/lasombra-design.md §8.11
+    const seized = new Set<string>();
+    for (const s of this.state.seats) {
+      if (s.ousted) continue;
+      for (const c of s.contested ?? []) if (c.contests) seized.add(this.contestKeyOf(c));
+    }
+    const canClaim = (p: PermanentInPlay): boolean =>
+      this.registry[p.card.name]?.isUnique === true ||
+      (seized.size > 0 && seized.has(this.contestKey(p.card)));
     /** Every claim on a unique name, in table order: THE one walk, made
      *  twice below, so the two passes cannot disagree about what claims. */
     const eachClaim = (
@@ -2532,14 +2564,14 @@ export class VtesEngine implements EngineOps {
     ): void => {
       for (const s of this.state.seats) {
         if (s.ousted) continue;
-        for (const c of s.contested ?? []) visit(c.card.name, s.id, true);
+        for (const c of s.contested ?? []) visit(this.contestKeyOf(c), s.id, true);
         for (const p of s.permanents) {
-          if (this.registry[p.card.name]?.isUnique === true) {
+          if (canClaim(p)) {
             // "CONTROL of the card is being contested" (p. 17), so the
             // claimant is the controller — which is not always the seat
             // holding the card, since a master played on another
             // Methuselah's minion stays yours (p. 16).
-            visit(p.card.name, p.controller ?? s.id, false, undefined, p);
+            visit(this.contestKey(p.card), p.controller ?? s.id, false, undefined, p);
           }
         }
         for (const m of s.minions) {
@@ -2548,13 +2580,26 @@ export class VtesEngine implements EngineOps {
             // The minion's own card is the minion, already counted; count
             // it twice and every unique ally would contest with itself.
             if (p.card.id === m.id) continue;
-            if (this.registry[p.card.name]?.isUnique === true) {
-              visit(p.card.name, p.controller ?? m.controller, false, undefined, p, m.id);
+            if (canClaim(p)) {
+              visit(this.contestKey(p.card), p.controller ?? m.controller, false, undefined, p, m.id);
             }
           }
         }
       }
     };
+    // Political Seizure contests a location, so once no copy of it is left
+    // (its holder was ousted), nothing is contested and the card burns.
+    // docs/lasombra-design.md §8.11
+    for (const s of this.state.seats) {
+      if (s.ousted) continue;
+      const stray = (s.contested ?? []).find(
+        (c) => c.contests !== undefined && this.contestCopies(this.contestKeyOf(c)) === 0,
+      );
+      if (stray) {
+        this.lapseContest(s.id, stray.card);
+        return true;
+      }
+    }
     // "If MORE THAN ONE unique card with the same name is brought into
     // play" — by more than one Methuselah. A seat cannot contest with
     // itself (p. 17's deck-construction note), and the one way that can
@@ -2587,35 +2632,7 @@ export class VtesEngine implements EngineOps {
     for (const [name, list] of claims) {
       const toMove = list.filter((c) => !c.held);
       if (toMove.length === 0) continue; // already all face down: stable
-      for (const c of toMove) {
-        // A TITLE card going face down takes the title with it: the card
-        // is "out of play" (p. 17), so the bearer is no longer a prince
-        // while the contest stands. `burnPermanent` has always done this
-        // for a title card that is burned; the contested path did not,
-        // which left a Praxis Seizure's — and a Regent's — bearer holding
-        // a title granted by a card that was no longer there.
-        const bearer =
-          c.bearer !== undefined && c.entry?.tags.includes("title")
-            ? findMinion(this.state, c.bearer)
-            : null;
-        const heldTitle = bearer?.title ?? undefined;
-        if (bearer && heldTitle !== undefined) {
-          this.emit({ type: "TitleLost", minion: bearer.id });
-        }
-        this.emit({
-          type: "ContestBegan",
-          seat: c.seat,
-          cardId: c.minion ? c.minion.id : c.entry!.card.id,
-          name,
-          ...(c.minion ? { minion: c.minion.id } : {}),
-          ...(c.bearer !== undefined ? { bearer: c.bearer } : {}),
-          ...(heldTitle !== undefined ? { title: heldTitle } : {}),
-        });
-        // "…burn 4 pool when you lose control (including when it …
-        // becomes contested)" (High Museum of Art). The entry object is
-        // the one now parked in the contested pile. §12.6
-        if (c.entry) this.registry[c.entry.card.name]?.onContested?.(c.entry, c.seat, this);
-      }
+      for (const c of toMove) this.turnContestedDown(c.entry?.card.name ?? name, c);
       return true;
     }
 
@@ -2651,12 +2668,148 @@ export class VtesEngine implements EngineOps {
     return false;
   }
 
-  /** Every seat holding a copy of this contested name, in play or held. */
+  /** A card in play goes face down in a contest, out of play (p. 17). */
+  private turnContestedDown(
+    name: string,
+    c: { seat: SeatId; minion?: MinionState; entry?: PermanentInPlay; bearer?: MinionId },
+  ): void {
+    // A TITLE card going face down takes the title with it: the card
+    // is "out of play" (p. 17), so the bearer is no longer a prince
+    // while the contest stands. `burnPermanent` has always done this
+    // for a title card that is burned; the contested path did not,
+    // which left a Praxis Seizure's — and a Regent's — bearer holding
+    // a title granted by a card that was no longer there.
+    const bearer =
+      c.bearer !== undefined && c.entry?.tags.includes("title")
+        ? findMinion(this.state, c.bearer)
+        : null;
+    const heldTitle = bearer?.title ?? undefined;
+    if (bearer && heldTitle !== undefined) {
+      this.emit({ type: "TitleLost", minion: bearer.id });
+    }
+    this.emit({
+      type: "ContestBegan",
+      seat: c.seat,
+      cardId: c.minion ? c.minion.id : c.entry!.card.id,
+      name,
+      ...(c.minion ? { minion: c.minion.id } : {}),
+      ...(c.bearer !== undefined ? { bearer: c.bearer } : {}),
+      ...(heldTitle !== undefined ? { title: heldTitle } : {}),
+    });
+    // "…burn 4 pool when you lose control (including when it …
+    // becomes contested)" (High Museum of Art). The entry object is
+    // the one now parked in the contested pile. §12.6
+    if (c.entry) this.registry[c.entry.card.name]?.onContested?.(c.entry, c.seat, this);
+  }
+
+  /**
+   * What a contested card is contested AS (p. 17): its name, for every
+   * unique card. Political Seizure is contested as the location that it
+   * names. A location that isn't unique is contested as that one card, so
+   * another copy of it stays in play. docs/lasombra-design.md §8.11
+   */
+  private contestKeyOf(c: ContestedCard): string {
+    if (c.minion) return c.card.name;
+    return this.contestKey(c.contests ?? c.card);
+  }
+
+  private contestKey({ id, name }: { id: CardInstanceId; name: string }): string {
+    return this.registry[name]?.isUnique === true ? name : `#${id}`;
+  }
+
+  /** How many copies of a contested location there are, in play or held,
+   *  without a Political Seizure that only contests one. */
+  private contestCopies(key: string): number {
+    const held = this.state.seats
+      .filter((s) => !s.ousted)
+      .flatMap((s) => s.contested ?? [])
+      .filter((c) => c.contests === undefined && this.contestKeyOf(c) === key).length;
+    const inPlay = this.allEntries().filter(
+      ({ entry }) => entry.card.name === key || `#${entry.card.id}` === key,
+    ).length;
+    return held + inPlay;
+  }
+
+  /** "This card contests the chosen location as if it were the same card,
+   *  even if the other location is not unique" (Political Seizure): both go
+   *  face down. A location that has left play, or that `seat` has come to
+   *  control, leaves nothing to contest. docs/lasombra-design.md §8.11 */
+  contestLocation(card: CardInstance, seat: SeatId, locationId: CardInstanceId): void {
+    const found = this.allEntries().find((e) => e.entry.card.id === locationId);
+    const holder = found ? this.controllerOfEntry(locationId) : null;
+    if (!found || holder === null || holder === seat) return;
+    const { entry, owner } = found;
+    this.emit({
+      type: "ContestBegan",
+      seat,
+      cardId: card.id,
+      name: card.name,
+      contests: { id: locationId, name: entry.card.name },
+    });
+    this.turnContestedDown(entry.card.name, {
+      seat: holder,
+      entry,
+      ...(owner.minion !== null ? { bearer: owner.minion } : {}),
+    });
+  }
+
+  /** Burn a card that contested another as if it were the same card, when
+   *  its contest is over without its being yielded. */
+  private lapseContest(seat: SeatId, card: CardInstance): void {
+    this.emit({ type: "ContestLapsed", seat, cardId: card.id, name: card.name });
+    this.emit({ type: "CardBurned", cardId: card.id, name: card.name, seat });
+  }
+
+  /** Who takes `held` if `from` yields it: the player of the Political
+   *  Seizure that contests it, when it's the last copy. Of 2 of them, the
+   *  first clockwise from `from`; the other one contests on. */
+  private seizerOf(from: SeatId, held: ContestedCard): { seat: SeatId; card: CardInstance } | null {
+    if (!held.permanent || held.contests) return null;
+    const key = this.contestKeyOf(held);
+    const { seats } = this.state;
+    const at = seats.findIndex((s) => s.id === from);
+    for (const s of [...seats.slice(at + 1), ...seats.slice(0, at)]) {
+      const rival = s.ousted
+        ? undefined
+        : (s.contested ?? []).find((c) => c.contests !== undefined && this.contestKeyOf(c) === key);
+      if (rival) return this.contestCopies(key) > 1 ? null : { seat: s.id, card: rival.card };
+    }
+    return null;
+  }
+
+  /**
+   * "If the last copy of that location would be yielded, instead burn this
+   * card and take control of the other card, face up" (Political Seizure).
+   * True if that is what happened to the card that `from` is yielding.
+   * docs/lasombra-design.md §8.11
+   */
+  private seizeContested(from: SeatId, held: ContestedCard): boolean {
+    const rival = this.seizerOf(from, held);
+    const entry = held.permanent;
+    if (!rival || !entry) return false;
+    this.lapseContest(rival.seat, rival.card);
+    this.emit({ type: "ContestSeized", seat: rival.seat, from, cardId: held.card.id, name: held.card.name });
+    // `null`: nobody controlled it while it was contested, so nobody loses
+    // control of it now (High Museum of Art paid for that already).
+    this.registry[held.card.name]?.onControlChanged?.(entry, rival.seat, this, null);
+    // One off a minion goes on any minion of its new controller
+    // [RTR 19960112]. A master stays on the minion that it was put on, and
+    // with that minion gone it has nowhere to return to, as when a contest
+    // is won.
+    if (held.bearer !== undefined) {
+      const bearerless = !findMinion(this.state, held.bearer);
+      if (bearerless && !entry.tags.includes("notEquipment")) this.burnPermanent(entry.card.id);
+      else this.rehomeLocation(entry, rival.seat);
+    }
+    return true;
+  }
+
+  /** Every seat holding a copy of this contested card, in play or held. */
   private contestClaimants(name: string): Set<SeatId> {
     const out = new Set<SeatId>();
     for (const s of this.state.seats) {
       if (s.ousted) continue;
-      if ((s.contested ?? []).some((c) => c.card.name === name)) out.add(s.id);
+      if ((s.contested ?? []).some((c) => this.contestKeyOf(c) === name)) out.add(s.id);
       for (const p of s.permanents) {
         if (p.card.name === name) out.add(p.controller ?? s.id);
       }
@@ -2688,7 +2841,13 @@ export class VtesEngine implements EngineOps {
     //    then the card is unlocked and turned face up during your NEXT
     //    unlock phase, ending the contest."
     for (const held of [...(seat.contested ?? [])]) {
-      if (this.contestClaimants(held.card.name).size > 1) continue;
+      if (this.contestClaimants(this.contestKeyOf(held)).size > 1) continue;
+      // Political Seizure has no location of its own to turn face up. Left
+      // with only its player's own copy, it burns.
+      if (held.contests) {
+        this.lapseContest(seat.id, held.card);
+        return true;
+      }
       this.emit({
         type: "ContestWon",
         seat: seat.id,
@@ -4969,7 +5128,10 @@ export class VtesEngine implements EngineOps {
       // rather than guessed: filing a card that entered play would file
       // it a second time when it is later burnt.
       // docs/ash-heap-design.md §3
-      if (!cp.asAction && !this.allEntries().some((e) => e.entry.card.id === cp.card.id)) {
+      // A card that went straight into a contest (Political Seizure) is out
+      // of play and face down, not burned.
+      const contesting = (getSeat(this.state, cp.seat).contested ?? []).some((c) => c.card.id === cp.card.id);
+      if (!cp.asAction && !contesting && !this.allEntries().some((e) => e.entry.card.id === cp.card.id)) {
         this.toAshHeap(cp.seat, cp.card);
       }
       // "Do not replace this card until AFTER you discard your hand" (Deal
@@ -10137,7 +10299,7 @@ export class VtesEngine implements EngineOps {
     mode: DisciplineLevel | null,
     variant: string | undefined,
     minion: MinionState | null,
-    target?: MinionId | null,
+    target?: MinionId | readonly MinionId[] | null,
     payerSeat?: SeatId | null,
     xBlood = 0,
     /** The play uses an optional reducer (`COST_CREDIT`). */
@@ -12540,6 +12702,7 @@ export class VtesEngine implements EngineOps {
         linkedMinion: af.acting,
       };
       if (entry.counters !== undefined) ev.counters = entry.counters;
+      if (entry.auras !== undefined) ev.auras = entry.auras;
       // "Choose a vampire and put this card in play" (Distant Friend): the
       // vampire chosen at announcement, written down as the card arrives.
       if (entry.chosenMinion !== undefined) ev.chosenMinion = entry.chosenMinion;
@@ -13177,6 +13340,8 @@ export class VtesEngine implements EngineOps {
           if (payer === af.bleedPayer) af.bleedBoonPaid = true;
         }
         if (bleed >= 1) {
+          const bleeder = findMinion(this.state, af.acting);
+          if (bleeder) bleeder.bledSuccessfullyThisTurn = true;
           // Successful bleed of 1+ → the acting minion's controller takes
           // the Edge, whoever the final target is (p. 21; FAQ p. 46).
           // "If you would get the Edge, it is BURNED INSTEAD" (Leverage):
@@ -13848,6 +14013,10 @@ export class VtesEngine implements EngineOps {
     const boon = af.bleedBoonCard;
     if (boon !== undefined && !af.bleedBoonPaid && this.allEntries().some((e) => e.entry.card.id === boon)) {
       this.burnPermanent(boon);
+    }
+    // "…at the end of the current action" (Vicissitude Poisoning).
+    for (const { entry, owner } of this.allEntries()) {
+      this.registry[entry.card.name]?.onActionEnded?.(entry, owner, this);
     }
     // "Lock this vampire and the blocking minion, and queue a combat
     // between them" (Hedonism). Queued, not entered: the action it was
@@ -18052,7 +18221,12 @@ export class VtesEngine implements EngineOps {
     // OVERLOADED: Deflection's target is a SEAT. Resolving it through
     // findMinion is total and answers null for a seat id, so a card that
     // targets a seat prices exactly as it always did (design §2).
-    const targetMinion = findMinion(this.state, option.params["target"] ?? "")?.id ?? null;
+    // Minions picked before the play (`prePlayPicks`) are targets too, so
+    // "master cards targeting this minion cost 1 additional pool" (Secure
+    // Haven) reaches Blind Spot's second minion.
+    const targetMinions = [option.params["target"], ...(option.params["chosen"] ?? "").split(",")].filter(
+      (id): id is MinionId => !!id && findMinion(this.state, id) !== null,
+    );
     const creditName = option.params[COST_CREDIT];
     const price = asAction
       ? { blood: 0, pool: 0 }
@@ -18061,7 +18235,7 @@ export class VtesEngine implements EngineOps {
           option.mode,
           option.params["variant"],
           payer,
-          targetMinion,
+          targetMinions,
           seat.id,
           handler.printedXBlood?.(option.mode, option.params) ?? 0,
           creditName !== undefined,
@@ -18516,7 +18690,7 @@ export class VtesEngine implements EngineOps {
         id: `choice:${frame.cardName}:${frame.cardId}:${PRE_PLAY_PICK}:${id}`,
         kind: "answerChoice" as const,
         label: `${frame.cardName}: choose ${findMinion(this.state, id)?.name ?? id} (${done + 1} of ${done + picks!.remaining})`,
-        params: { minion: id, ...(picks?.silences ? { silences: "1" } : {}) },
+        params: { minion: id, ...(picks?.silences ? { silences: "1" } : {}), ...(picks?.bars ? { bars: "1" } : {}) },
       }));
     }
     if (frame.key === BLOCK_LOCK_DISCARD) {
@@ -18654,11 +18828,17 @@ export class VtesEngine implements EngineOps {
             params: { answer: "pay" },
           });
         }
+        // Political Seizure: what's yielded isn't burned, and the seat that
+        // it goes to is as public as the contest is.
+        const seizer = this.seizerOf(frame.seat, held);
+        if (seizer) for (const o of out) if ("params" in o && o.params) o.params["seizedBy"] = seizer.seat;
         out.push({
           id: `choice:${CONTEST}:${id}:${CONTEST}:yield`,
           kind: "answerChoice" as const,
-          label: `Yield ${held.card.name} (it is burned)`,
-          params: { answer: "yield" },
+          label: seizer
+            ? `Yield ${held.card.name} (${seizer.seat} takes control of it)`
+            : `Yield ${held.card.name} (it is burned)`,
+          params: { answer: "yield", ...(seizer ? { seizedBy: seizer.seat } : {}) },
         });
         return out;
       }
@@ -18921,6 +19101,7 @@ export class VtesEngine implements EngineOps {
           });
           return;
         }
+        if (this.seizeContested(frame.seat, held)) return;
         // "A yielded card is burned. ANY CARDS OR COUNTERS STACKED ON THE
         // YIELDED CARD ARE ALSO BURNED" — which is what keeping the whole
         // object in the pile makes possible.

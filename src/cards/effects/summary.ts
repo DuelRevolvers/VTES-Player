@@ -127,6 +127,8 @@ export const EFFECT_TAGS: Record<EffectPrimitive["kind"], PlayEffectTag | null> 
   moveToVampires: "board",
   cryptToUncontrolled: null,
   lockAllMatching: "deny",
+  barPreyMinionThisTurn: "barsMinion",
+  contestLocation: "steal",
   distributePerVoteMargin: "poolGain",
   actionStealPool: "poolDrain",
   burnPoolVotedAgainst: "poolDrain",
@@ -405,6 +407,7 @@ const STATIC_TAGS: Partial<Record<keyof PermanentStatics, PlayEffectTag>> = {
   cannotBeBlockedBy: "stealth",
   // Taking something away from the other side.
   cannotBlock: "deny",
+  cannotHuntAsNormal: "deny",
   cannotBlockKind: "deny",
   cannotBlockTitledWhileUntitled: "deny",
   cannotBlockClans: "deny",
@@ -455,6 +458,8 @@ const PERMANENT_TAGS: Record<string, PlayEffectTag | PlayEffectTag[]> = {
   searchEquipGrant: "search",
   torporRescue: "board",
   frenzyCancel: "deny",
+  // Poison for its bearer, so never for one of your own.
+  bearerPoison: ["deny", "hurtsTarget"],
   preReferendumAmbush: "deny",
 };
 
@@ -495,6 +500,7 @@ export function summariseEffects(effects: readonly EffectPrimitive[]): PlayEffec
     // The same primitive, with a hand strike in it (Stutter-Step superior).
     if (e.kind === "strikeDodge" && e.withHandStrike) add(byTag, "strikeAndDodge");
     if (e.kind === "strikeHandBonus" && e.endsCombatAfter) add(byTag, "endsCombatAfter");
+    if (e.kind === "actionDamageMinion") add(byTag, "hurtsTarget");
     if (e.kind === "handStrikesAggravated") add(byTag, "aggravatedHands", e.bloodCost ?? 0);
   }
   return finish(byTag);
