@@ -65,11 +65,27 @@ Three interception points, all of which had to agree:
    *attempt*, so it pays the same toll, and simply does not happen if the
    vampire cannot.
 
-**A toll played during an attempt** (December 23, 2026). A minion that is
-already attempting to block when the toll arrives, and that would owe it, can
-resign the attempt and pay nothing [LSJ 20031121-2]. `imposeBlockCost` sets
-`mayCancel` on the attempt for that. Whether the minion pays to carry on is a
-question for the owner (`docs/lasombra-design.md` §8.3); as built, it doesn't.
+**A toll played during an attempt** (December 24, 2026). A minion that is
+already attempting to block when the toll arrives pays to carry on, or resigns
+and pays nothing [LSJ 20031121-2]. Tenebrous Form, Where the Veil Thins, and
+Unthinkable Humiliation can arrive then. Seeds of Terror and Stiff Contempt
+can't, because they're played as the action is announced.
+
+- **The question.** `imposeBlockCost` raises an engine-owned choice
+  (`BLOCK_COST`) for the blocker's controller as the card resolves:
+  `choice:<card>:<blocker>:blockCost:pay` or `:resign`.
+- **What it costs** is the new card's toll only. The attempt has already paid
+  any earlier one, and each card asks for its own.
+- **No question:** a minion that's exempt carries on, and one that can't pay
+  resigns.
+- **Resigning** ends the attempt at once (`resignBlock`), with no window. It's a
+  canceled attempt, not a failed one, so the minion doesn't lock, and can attempt
+  again at the full toll.
+- **Paying with an ally's last life** burns the ally, and its attempt ends.
+- **Bots** pay only if `scoreBlock` would declare the block at that price, and
+  never with an ally's last life.
+
+Dawn Operation's own cancel (`mayCancel`) is separate, and costs nothing.
 
 ## 4. Action-wide intercept (new)
 

@@ -994,8 +994,9 @@ was not blocked [LSJ 20070219], and the after-action window still opens
    minion carrying a `cannotHunt` card. Week of Nightmares' aura ("do not
    hunt as normal") keeps barring only the basic hunt [LSJ 20090606].
 6. **`vulnerableTo.actionsToBurn: 2`.** Each successful action adds a
-   counter; the second burns the card. The action is undirected (the text
-   prints no Ⓓ), +1 stealth, open to any vampire, the bearer included
+   counter; the second burns the card. The action has +1 stealth and is
+   open to any vampire, the bearer included. It's directed at the
+   Methuselah who controls the bearer, and undirected on your own minion
    (question 4). The per-minion use check also starts reading the right
    key: it compared against `burnCard` for every outcome, so it never
    matched Heartblood of the Clan's `addCounterToCard` (a latent defect).
@@ -1042,12 +1043,12 @@ was not blocked [LSJ 20070219], and the after-action window still opens
    recommend this round: he locks before range and the maneuver is used
    in that round's range step, the same p. 29 rule as a combat card's
    maneuver. The other reading keeps an unused one for later rounds.
-4. **Pulled Fangs' burn action: undirected?** The text prints no Ⓓ, so I
-   recommend undirected (prey and predator may block, as for a hunt). The
-   other reading treats it as directed at the card's controller, as most
-   "burn this card" actions are.
+4. **Pulled Fangs' burn action: directed?** It's directed at the Methuselah
+   who controls the vampire it's on, and undirected if that's you. The owner
+   decided this on December 24, 2026, and it replaces the first answer
+   (`docs/tzimisce-design.md` §8.7).
 
-**Owner, 2026-12-13: all four as recommended.**
+**Owner, 2026-12-13: questions 1 to 3 as recommended.**
 
 ### 9.6 Built (0.13.14)
 

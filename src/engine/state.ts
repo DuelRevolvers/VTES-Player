@@ -1947,6 +1947,9 @@ export interface PermanentStatics {
     whileReady?: boolean;
     whileInCombat?: boolean;
     perLocation?: boolean;
+    /** From a `[MERGED]` line, so only while this card is the advanced one
+     *  of a merged vampire (Dancin' Dana, p. 37). */
+    whileMerged?: boolean;
   };
   /** "While the bearer is ready, this equipment cannot be moved or stolen"
    *  (Eye of Hazimel), read through `equipmentMovable` by every option
@@ -2537,7 +2540,7 @@ export type GameEvent =
   /** `playsCard` is the NAME of the hand card this action equips or employs
    *  (Jack of Both Sides), which is public at announcement
    *  [LSJ 20100130]. Never its ID: the card itself isn't shown yet. */
-  | { type: "ActionAnnounced"; actionId: ActionId; actionKind: ActionKind; acting: MinionId; seat: SeatId; target: SeatId | null; directed: boolean; targetSeats?: SeatId[]; targetMinion?: MinionId | null; cardName?: string; cardTypes?: PlayCostCardType[]; cardTags?: string[]; playsCard?: string }
+  | { type: "ActionAnnounced"; actionId: ActionId; actionKind: ActionKind; acting: MinionId; seat: SeatId; target: SeatId | null; directed: boolean; targetSeats?: SeatId[]; targetMinion?: MinionId | null; targetMinions?: MinionId[]; cardName?: string; cardTypes?: PlayCostCardType[]; cardTags?: string[]; playsCard?: string }
   /** `variant`: which of two lines at one level was played ("[aus]" or
    *  "[val]"), when the card has two; a limit "at [val]" reads it. */
   | { type: "CardPlayed"; cardId: CardInstanceId; name: string; seat: SeatId; minion: MinionId | null; mode: DisciplineLevel | null; variant?: string }
@@ -3478,6 +3481,11 @@ export interface ActionFrame {
    *  the target's controller: another Methuselah's minion → directed at
    *  that seat; your own → undirected (p. 25, p. 52). */
   targetMinion: MinionId | null;
+  /** Several minions, named or swept up by one action (Esbat, Taunt the
+   *  Caged Beast `[ANI]`, Patshiv). `targetMinion` is null then, so ask
+   *  `minionsDirectedAt` whether an action is directed at a minion.
+   *  docs/tzimisce-design.md §8.7 */
+  targetMinions?: MinionId[];
   /** "During that combat" rider credits fixed at announcement (Umbrous
    *  Clutch superior's maneuver) — folded into the combat frame if the
    *  rush succeeds. */
@@ -4056,6 +4064,10 @@ export interface BlockAttemptFrame {
    *  does not lock them and does not spend their right to attempt again
    *  (p. 25). docs/dawn-operation-design.md */
   cancelled?: boolean;
+  /** Canceled by not paying a block cost that arrived mid-attempt, so the
+   *  attempt ends at once and nobody plays into it.
+   *  docs/block-tax-design.md §3 */
+  resigned?: boolean;
   /** "The action resolves as if unblocked instead" (Lesser Boon) — the
    *  attempt neither succeeds nor fails: no `BlockSucceeded`, so nothing
    *  that reads a successful block sees one [RTR 20080808], and the
@@ -6610,9 +6622,37 @@ export interface HandVampireDef {
   /** "Rescuing a vampire from torpor costs Miriam -1 blood": Doc Martina's
    *  built `rescueDiscount` (§12.10.1). */
   rescueDiscount?: { amount: number };
+  /** An ADVANCED vampire's `[MERGED]` line, when the merge can be played;
+   *  empty for one that prints none. A def saved before December 24, 2026
+   *  has neither field, so its vampire never merges.
+   *  docs/hand-play-merge-design.md §2 */
+  merged?: HandMergedLine;
+  /** Why an advanced vampire can't merge, when its line can't be played. */
+  mergeRefused?: string;
   text: string;
   image?: string;
 }
+
+/** What a `[MERGED]` line gives (p. 37). It applies only while the vampire
+ *  is merged. docs/hand-play-merge-design.md §2 */
+export interface HandMergedLine {
+  /** The engine's, as for a built merge (`CardHandler.merged`). */
+  sect?: Sect;
+  title?: VampireTitle;
+  city?: string;
+  /** The text that the player applies, in the advanced card's window. */
+  ability?: string;
+  /** "Appolonius can enter combat with a minion as a Ⓓ action". */
+  rush?: HandVampireDef["rush"];
+  /** "While Dancin' Dana is in combat, you get +1 hand size". */
+  handSizeAura?: HandVampireDef["handSizeAura"];
+  /** "Gengis gets +1 level of Auspex [aus]" is 1, and "she has superior
+   *  Spiritus [SPI]" is "superior". */
+  disciplines?: Record<string, MergedLevel>;
+}
+
+/** A Discipline that a merge gives: one more level, or superior. */
+export type MergedLevel = 1 | "superior";
 
 /** The combat step a hand combat card is played in (docs/hand-play-design.md
  *  §9.5 step 4, owner answer 4): read from its printed shape, as

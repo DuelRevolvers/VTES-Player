@@ -936,7 +936,7 @@ fuzz game. No Baali is dealt there, so it never offers Zara's rush.
 | 17 | Second Tradition: Domain's block is offered to a prince with 0 blood, though it "cannot be played if the minion cannot afford to burn the blood" [ANK 20210226] | Not fixed. Confirmed by a run |
 | 18 | A card played after a block resolves, before combat (Cats' Guidance; by reading, Forced Vigilance, Minor Irritation, and hand cards), is offered again before range in later rounds. Cardinal Sin isn't | Not fixed. Confirmed by a run for Cats' Guidance |
 | 19 | A locked but awake vampire that plays Eagle's Sight's superior is unlocked by it, though the card doesn't say so | Not fixed. Read only |
-| 20 | An action on another Methuselah's minion is undirected on some cards and directed on others (§8.7, "Which actions are directed") | Not fixed. It waits on the owner, because an earlier answer covers one of the cards |
+| 20 | An action on another Methuselah's minion is undirected on some cards and directed on others (§8.7, "Which actions are directed") | Fixed on December 24, 2026: the target decides (§8.7). Tested in `tests/cards/directed-by-target.test.ts` |
 | 21 | A card that prevents "damage from the opposing minion's strike" is also offered against environmental damage, such as a retainer's or Blood of Acid's. Seen on Skin of Steel, Leathery Hide, and Superior Mettle; at least 10 other built cards print the words | Not fixed. Confirmed by a run. It was there before E9 |
 | 22 | A gun strike that Primal Instincts cancels still counts as a use of the gun, which only Glaser Rounds reads. No ruling found | Not fixed. Read only |
 
@@ -1056,7 +1056,7 @@ Assistant's discount. It fails without E2's fix.
 - **Root of Vitality:** the effect `actionRescue` announces an action of the
   kind `rescue` with no default cost, so cards that read "a rescue"
   (Catacombs, Minor Boon) see one. The superior is
-  `actionAddBloodToVampire` with `alliesOnly` and `directs`.
+  `actionAddBloodToVampire` with `alliesOnly`.
 - **Jack of Both Sides:** `playFromHand` with `costCut`, which hand play
   already had.
 
@@ -1081,29 +1081,41 @@ Assistant's discount. It fails without E2's fix.
 7. **Torpid Blood's +1 blood still applies to Root of Vitality.** It isn't
    part of the default cost that [ANK 20181017] removes.
 
-**Which actions are directed.** Page 25 says that an action on another
-Methuselah's minion is directed at them, so Local 1111 and Root of Vitality
-are. Neither card has the Ⓓ icon. Page 20 says that a card usually has one
-if its action is typically directed, and "if not it is considered
-undirected". Touch of Valeren, Fifth Tradition: Hospitality, and Precognizant
-Mobility were built on that sentence, and they're unchanged.
+**Which actions are directed** (owner, December 24, 2026). An action is
+directed because of its target, not because of a printed Ⓓ, which is only a
+reminder. It's directed if it targets another Methuselah, or a minion or card
+that they control (p. 25, and the glossary). If the acting minion's controller
+controls the target, it's undirected. Rulings agree: "undirected if you control
+the target, directed at the controller of the target otherwise" (Renewed Vigor
+[PIB 20121210], Mylan Horseed [PIB 20121028]).
 
-**This needs an answer from the owner.** The two readings conflict:
+- **One helper decides.** `aimOf` in `engine.ts` takes what the action targets,
+  for action cards and for actions that a card in play grants. No spec says
+  "directed" or "undirected". A card has to pass its target: `targetMinion`,
+  `targetMinions` for several, `targetPermanent`, or `targetSeat`.
+- **Who controls a card on a minion.** The minion's controller does (p. 16), so
+  the action to burn it is directed at them, whoever played it, and undirected
+  on your own minion (Lunatic Eruption [LSJ 20010328]). A master is its
+  player's (p. 9, Haven Uncovered). So is a location on a minion
+  [LSJ 20090324], and a card that says "you still control this card"
+  (`playerKeepsControl`). `seatTargetedThrough` answers this. The entry's own
+  `controller` is still the player, because ash heaps and payoffs read it.
+- **Several Methuselahs.** An action that targets the minions of several is
+  directed at all of them, and they may block clockwise: Esbat, Patshiv, and
+  Taunt the Caged Beast [ANI].
+- **"An action directed at a minion you control"** is `minionsDirectedAt`.
+- **Still undirected:** an action that targets an ash heap (glossary,
+  [LSJ 20010627]), such as Shroud of Decay [OBL], and every political action
+  (p. 26).
 
-- **By page 25,** an action on another Methuselah's minion or card is
-  directed, whatever is printed. Rulings on the same kind of action agree:
-  "undirected if you control the target, directed at the controller of the
-  target otherwise" (Renewed Vigor [PIB 20121210], Mylan Horseed
-  [PIB 20121028]).
-- **On December 13, 2026, the owner chose the other reading for one card.**
-  Pulled Fangs' burn action is undirected because its text prints no Ⓓ
-  (`docs/brujah-antitribu-design.md` §9.5, question 4).
+These changed: Touch of Valeren, Fifth Tradition: Hospitality, Precognizant
+Mobility, Saulot's Healing Touch, Esbat, Patshiv, Taunt the Caged Beast, and the
+actions on Pulled Fangs, Bonecraft, Fleshcraft, Heartblood of the Clan,
+Darksight, The Haunting, Shattered Mirror, and Sculpt the Flesh. Six cards print
+Ⓓ and were announced as undirected by mistake: Entrancement, Far Mastery,
+Graverobbing, Puppet Master, Slaughtering the Herd, and Revelations.
 
-If page 25 applies everywhere, these built cards change when their target
-belongs to another Methuselah: Touch of Valeren, Fifth Tradition:
-Hospitality, Precognizant Mobility, and the actions that burn Pulled Fangs,
-Bonecraft, Fleshcraft, Heartblood of the Clan, The Haunting, and Shattered
-Mirror. Each one's own rulings still have to be checked.
+Tested in `tests/cards/directed-by-target.test.ts`.
 
 **The bots.** They feed and rescue only their own minions, and put a graft
 counter only on a rival's ally that has none. They lock Pentex™ Loves You!

@@ -19,6 +19,8 @@ import type {
   HandLook,
   HandSeatPhase,
   HandVampireDef,
+  HandMergedLine,
+  MergedLevel,
   HandCombatWindow,
   HandUnblockedIf,
   HandLimit,
@@ -29,7 +31,7 @@ import type {
   PlayCostMod,
   Sect,
 } from "../engine/index.ts";
-import { ALL_CLANS } from "../engine/index.ts";
+import { ALL_CLANS, CITY_TITLES, isAdvancedName } from "../engine/index.ts";
 import { VIRTUE_CODES, type CatalogCard } from "../cards/catalog.ts";
 import { readCryptClause } from "./cardinfo.ts";
 
@@ -452,8 +454,8 @@ const NO_TOOL: ReadonlyArray<[RegExp, string]> = [
     "removing a minion in play from the game can't be played by hand yet",
   ],
   [
-    // An advanced vampire is dealt as a plain one, with no merge (§9.5
-    // answer 6), so nothing puts one under or over its base.
+    // The merge (p. 37) is the engine's own option, for 4 transfers and 1
+    // pool. A card that merges two versions some other way has no tool.
     /\bunder or over\b/i,
     "no move tool puts an advanced vampire with its base",
   ],
@@ -1789,10 +1791,130 @@ const VAMPIRE_FAILS = /\b(?:may|can)\b[^.]*\bto cause\b[^.]*\bto fail\b/i;
  * which the engine enforces, and its ability, which its player plays by
  * hand. Refused when its sect, title or a trait can't be modelled, or its
  * ability loosens a rule or needs a tool there isn't (owner answer 5).
- * Advanced vampires are dealt plain, so their merged text never applies
- * (owner answer 6).
+ *
+ * An advanced vampire's `[MERGED]` line never refuses the card. When the
+ * line can't be played, only the merge is refused (owner, 2026-12-24;
+ * docs/hand-play-merge-design.md §7).
  */
 export function handVampireDef(card: CatalogCard): HandVampireVerdict {
+  const v = unmergedVampireDef(card);
+  if ("refused" in v || !isAdvancedName(card.name)) return v;
+  const line = readMergedLine(card);
+  if ("refused" in line) return { def: { ...v.def, mergeRefused: line.refused } };
+  // One entry holds one granted action and one hand-size static, so a line
+  // that gives a second one has no place to go. No card prints both.
+  const { rush, handSizeAura } = line.merged;
+  if ((rush && (v.def.rush || v.def.action || v.def.actionSearch)) || (handSizeAura && v.def.handSizeAura)) {
+    return { def: { ...v.def, mergeRefused: "a second action or hand-size rule on one card has no built rule yet" } };
+  }
+  return { def: { ...v.def, merged: line.merged } };
+}
+
+export type MergedLineVerdict = { merged: HandMergedLine } | { refused: string };
+
+const upperOrLower = (word: string): string => `[${word[0]!.toUpperCase()}${word[0]!}]${word.slice(1)}`;
+const MERGED_TITLES = ["[Ii]nner [Cc]ircle", ...Object.keys(TITLE_WORDS).map(upperOrLower)].join("|");
+/** An opening that names a title, whether or not the engine has it: Karsh's
+ *  "Imperator (3 votes)", Kemintiri's "3 votes (titled)". */
+const NAMES_A_TITLE = new RegExp(`\\b(?:${MERGED_TITLES}|[Ii]mperator|titled)\\b|\\(\\d+ votes?\\)`);
+const MERGED_SECTS = "Camarilla|Sabbat|Anarch|Independent|Laibon";
+/** Effects that no tool applies, and that the readers of a plain vampire and
+ *  of a card in play let through. For `[MERGED]` lines only: cards that print
+ *  the first two are dealt today (Basilia, Drum of Xipe Totec). */
+const MERGED_REFUSED: ReadonlyArray<[RegExp, string]> = [
+  // The aggravated tool works in the window of a strike made by hand, and a
+  // vampire's own window isn't one.
+  [/\bhand strikes?\b[^.]*\baggravated\b|\baggravated hand strikes?\b/i, "making hand strikes aggravated has no tool yet"],
+  [/\bhas (?:basic|superior) (?:\[[a-zA-Z]{3}\]|[A-Z][a-z]+)/, "a Discipline grant can't be played by hand"],
+  [/\bcapacity is (?:not )?(?:reduced|increased)\b/i, "a change of capacity has no tool yet"],
+  [/\bbecomes? non-/i, "taking a trait away has no tool yet"],
+];
+const MERGED_DISC = String.raw`\p{Lu}[\p{L} ]*? \[([a-zA-Z]{3})\]`;
+
+/**
+ * An advanced vampire's `[MERGED]` line, or why the merge can't be played
+ * (docs/hand-play-merge-design.md §2). It fails closed: a sect or a title is
+ * read only when the whole opening, up to the first period or colon, is a
+ * sect, the card's own clan, a title that the engine has, and its city.
+ * The text goes through every check that a plain vampire's does, so the
+ * decisions about what can be played by hand hold for it too.
+ */
+export function readMergedLine(card: CatalogCard): MergedLineVerdict {
+  const lines = card.text.split("\n").filter((l) => /^\s*\[MERGED\]/.test(l));
+  if (lines.length === 0) return { merged: {} };
+  if (lines.length > 1) return { refused: "its [MERGED] text can't be read" };
+  const line = lines[0]!.replace(/^\s*\[MERGED\]\s*/, "").trim();
+
+  const opening = /^[^.:]*/.exec(line)![0].trim();
+  const own = [card.clans[0] ?? "", ...Object.keys(CLAN_ALIASES).filter((a) => CLAN_ALIASES[a] === card.clans[0])]
+    .filter((c) => c !== "")
+    .join("|");
+  const parts = new RegExp(
+    `^(?:(${MERGED_SECTS})(?: |$))?(?:(?:${own})(?: |$))?(?:(${MERGED_TITLES})(?: of (\\p{Lu}[\\p{L}'-]*(?: \\p{Lu}[\\p{L}'-]*)*))?)?$`,
+    "u",
+  ).exec(opening);
+  const merged: HandMergedLine = {};
+  let text = line;
+  if (parts && (parts[1] !== undefined || parts[2] !== undefined)) {
+    // The one reader of sects, titles and cities wants a sect in front. The
+    // card's own is lent to it, and not kept: a title alone mustn't move a
+    // vampire that changed sects.
+    const clause = readCryptClause(`${parts[1] === undefined ? `${card.sect ?? "Camarilla"} ` : ""}${opening}.`);
+    const wantsCity = clause.title !== null && CITY_TITLES.includes(clause.title);
+    if (
+      clause.sect === null ||
+      clause.ability !== null ||
+      (clause.title === null) !== (parts[2] === undefined) ||
+      wantsCity !== (parts[3] !== undefined) ||
+      clause.titleCity !== parts[3]
+    ) {
+      return { refused: `its merged sect or title can't be read: "${opening}"` };
+    }
+    if (parts[1] !== undefined) merged.sect = clause.sect;
+    if (clause.title !== null) merged.title = clause.title;
+    if (clause.titleCity !== undefined) merged.city = clause.titleCity;
+    text = line.slice(line.indexOf(opening) + opening.length + 1).trim();
+  } else if (NAMES_A_TITLE.test(opening) || new RegExp(`^(?:${MERGED_SECTS}|${own})\\b`).test(opening)) {
+    return { refused: `its merged sect or title can't be read: "${opening}"` };
+  }
+
+  // "Gengis gets +1 level of Auspex [aus] and Celerity [cel]." and "…, and
+  // she has superior Spiritus [SPI].", whose first half stays as text.
+  const first = /^[^\s,(]+/.exec(card.name)![0].replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  const disciplines: Record<string, MergedLevel> = {};
+  const more = new RegExp(`^(?:${first}|He|She) gets \\+1 level of ${MERGED_DISC}(?: and ${MERGED_DISC})?\\.$`, "u").exec(text);
+  const superior = new RegExp(`^(?:(.+), and (?:he|she)|${first}|He|She) has superior ${MERGED_DISC}\\.$`, "u").exec(text);
+  if (more) {
+    for (const code of [more[1], more[2]]) if (code !== undefined) disciplines[code.toLowerCase()] = 1;
+    text = "";
+  } else if (superior) {
+    disciplines[superior[2]!.toLowerCase()] = "superior";
+    text = superior[1] === undefined ? "" : `${superior[1]}.`;
+  }
+  if (Object.keys(disciplines).length > 0) merged.disciplines = disciplines;
+
+  if (text === "") return { merged };
+  const noTool = MERGED_REFUSED.find(([re]) => re.test(text));
+  if (noTool) return { refused: noTool[1] };
+  const v = unmergedVampireDef({ ...card, title: null, text: `Independent: ${text}` });
+  // The reason alone, because the table puts it in a sentence of its own.
+  if ("refused" in v) return { refused: v.refused.replace(/: ".*"$/s, "") };
+  const extra = Object.keys(v.def).filter((k) => !MERGED_TEXT_KEYS.has(k));
+  if (extra.length > 0) return { refused: `a rule that applies only while merged isn't built yet (${extra.join(", ")})` };
+  if (v.def.ability !== undefined) merged.ability = v.def.ability;
+  if (v.def.rush) merged.rush = v.def.rush;
+  if (v.def.handSizeAura) merged.handSizeAura = v.def.handSizeAura;
+  return { merged };
+}
+/** What reading the line's text as a vampire's may fill in: the card's own
+ *  face, and what `HandMergedLine` carries. */
+const MERGED_TEXT_KEYS: ReadonlySet<string> = new Set([
+  ...["id", "name", "clan", "capacity", "group", "disciplines", "sect", "title", "path", "text", "image"],
+  ...["ability", "rush", "handSizeAura"],
+]);
+
+/** The vampire as it is before a merge, whatever its `[MERGED]` line says. */
+function unmergedVampireDef(card: CatalogCard): HandVampireVerdict {
   if (card.kind !== "crypt" || !card.types.includes("Vampire")) {
     return { refused: "imbued are out of scope" };
   }
@@ -1819,7 +1941,7 @@ export function handVampireDef(card: CatalogCard): HandVampireVerdict {
   const loosened: Partial<HandVampireDef> = {};
   let handSize: HandVampireDef["handSize"];
   const kept: string[] = [];
-  // Merged text never applies (answer 6), so it is not read at all.
+  // The merged text is `readMergedLine`'s, so it never refuses the card.
   const lines = (clause.ability ?? "").split("\n").filter((l) => !/^\s*\[MERGED\]/.test(l));
   for (const s of lines.join("\n").split(/(?<=\.)\s+|\n/)) {
     let t = s.trim();

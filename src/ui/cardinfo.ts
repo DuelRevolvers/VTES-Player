@@ -39,23 +39,45 @@ for (const entry of Object.values(reg.entries)) {
  * repaint a built card. Names are kept across games: a def is a card's
  * printed face, the same in every game that deals it.
  */
-const handByName = new Map<string, { image: string | null; cardText: string }>();
+const handByName = new Map<string, HandFace>();
+
+interface HandFace {
+  image: string | null;
+  cardText: string;
+  /** An advanced vampire's merge: whether this game's def has one, or why it
+   *  doesn't. A game saved before December 24, 2026 has neither. */
+  merges: boolean;
+  mergeRefused: string | null;
+}
 
 export function rememberHandCards(
   handPlay: { cards: Record<string, HandCardDef>; vampires?: Record<string, HandVampireDef> } | undefined,
 ): void {
   if (!handPlay) return;
   // A hand vampire's face too (step 5): its scan and text, by its name.
-  const faces: Array<{ name: string; image?: string; text: string }> = [
+  const faces: Array<Pick<HandVampireDef, "name" | "image" | "text" | "merged" | "mergeRefused">> = [
     ...Object.values(handPlay.cards),
     ...Object.values(handPlay.vampires ?? {}),
   ];
   for (const def of faces) {
     if (byName.has(def.name)) continue;
     // A def saved before step 3 carries no scan; a text tile stands in.
-    const next = { image: def.image ?? null, cardText: def.text };
+    const next: HandFace = {
+      image: def.image ?? null,
+      cardText: def.text,
+      merges: def.merged !== undefined,
+      mergeRefused: def.mergeRefused ?? null,
+    };
     const had = handByName.get(def.name);
-    if (had && had.image === next.image && had.cardText === next.cardText) continue;
+    if (
+      had &&
+      had.image === next.image &&
+      had.cardText === next.cardText &&
+      had.merges === next.merges &&
+      had.mergeRefused === next.mergeRefused
+    ) {
+      continue;
+    }
     // A NEW name must reach the log's link pattern, which is built once.
     if (!had) namePattern = null;
     handByName.set(def.name, next);
@@ -73,6 +95,18 @@ export function imageFor(name: string): string | null {
  *  played by hand isn't. */
 export function isBuiltCard(name: string): boolean {
   return byName.get(name)?.supported === true;
+}
+
+/** Can this advanced vampire merge with its base card? The table's side of
+ *  the engine's question (`CardHandler.merged`): it's built, or it's played
+ *  by hand and its def has a merge. docs/hand-play-merge-design.md §5 */
+export function canMerge(advanced: string): boolean {
+  return isBuiltCard(advanced) || handByName.get(advanced)?.merges === true;
+}
+
+/** Why this hand-played advanced vampire can't merge, or null. */
+export function mergeRefusal(advanced: string): string | null {
+  return handByName.get(advanced)?.mergeRefused ?? null;
 }
 
 export function cardText(name: string): string | null {

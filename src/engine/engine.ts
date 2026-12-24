@@ -84,6 +84,7 @@ import {
   preyOf,
   prospectiveBleed,
   rushTargetOk,
+  minionsDirectedAt,
   sequencingOrder,
   startingLifeBonus,
   stealableMasters,
@@ -368,17 +369,20 @@ function disciplinesMerged(m: MinionState, advanced: MinionState): MinionState["
  * `incoming`, the other version of `m`, joins it (p. 37). The vampire is the
  * one that was in play: its ID, blood, region, lock, counters, cards, and
  * the effects on it stay. "The advanced card applies in full", so the name,
- * clan, capacity, Disciplines, and title become its, and "the text on the
- * base card still applies, but the rest of the card is ignored". The sect is
- * the engine's next step (`mergeVampires`), as a sect change.
+ * clan, capacity, and Disciplines become its, and "the text on the base card
+ * still applies, but the rest of the card is ignored". The sect and the
+ * title are the engine's next steps (`mergeVampires`), as a sect change and
+ * a title gained (`newTitle`).
  *
- * A title gained in play stays unless the merge brings one: "if a vampire
- * with a title gains another, they lose the first title" (p. 39), and a
- * contested one is yielded. The card that gave the old title stays on the
- * vampire, and gives nothing any more.
+ * The title that the vampire has stays unless the merge brings one: "if a
+ * vampire with a title gains another, they lose the first title" (p. 39),
+ * and a contested one is yielded. The card that gave the old title stays on
+ * the vampire, and gives nothing any more. The base card's printed title is
+ * text, so it stays too (owner, 2026-12-24), unless the advanced card prints
+ * one, which has precedence even if it was lost before the merge.
  *
  * Answers whether the title that the vampire had, or claimed, is gone.
- * docs/anarchs-design.md §8.8
+ * docs/anarchs-design.md §8.8, docs/hand-play-merge-design.md §7
  */
 function mergeInto(m: MinionState, incoming: MinionState, newTitle: boolean): boolean {
   const was = freshFromAshHeap(m);
@@ -389,7 +393,7 @@ function mergeInto(m: MinionState, incoming: MinionState, newTitle: boolean): bo
   if (upgrade) {
     const claim = m.titleContest ?? { title: m.title, city: m.titleCity };
     const gained = claim.title !== null && (claim.title !== base.title || claim.city !== base.titleCity);
-    if (!gained || advanced.title !== null) losesTitle = true;
+    if (!gained && advanced.title !== null) losesTitle = true;
     m.disciplines = disciplinesMerged(m, advanced);
     m.name = advanced.name;
     m.clan = advanced.clan;
@@ -400,9 +404,12 @@ function mergeInto(m: MinionState, incoming: MinionState, newTitle: boolean): bo
     else delete m.sterile;
   }
   if (losesTitle) {
-    m.title = upgrade && !newTitle ? advanced.title : null;
-    if (m.title !== null && advanced.titleCity !== undefined) m.titleCity = advanced.titleCity;
-    else delete m.titleCity;
+    // A new one takes the old one's place when it's granted, so that "if
+    // Sela becomes an archbishop" can see what the title was before.
+    if (!newTitle) {
+      m.title = null;
+      delete m.titleCity;
+    }
     delete m.titleContest;
     for (const p of m.attached) p.tags = p.tags.filter((t) => t !== "title");
   }
@@ -467,6 +474,11 @@ const TROPHY_MOVE = "trophyMove";
  *  over a title, where there is no card to ask at all.
  *  docs/contested-design.md §4 */
 const CONTEST = "contest";
+/** "Minions must burn 1 blood to attempt to block", played while a minion is
+ *  attempting (Tenebrous Form): pay to carry on, or resign the attempt and
+ *  pay nothing [LSJ 20031121-2]. Engine-owned, as the toll is.
+ *  docs/block-tax-design.md §3 */
+const BLOCK_COST = "blockCost";
 
 /**
  * The strike riders a dodge cancels: "dodge only cancels effects that are
@@ -853,6 +865,64 @@ export class VtesEngine implements EngineOps {
       }
     }
     return null;
+  }
+
+  /**
+   * Who an action that targets this card is directed at: its controller by
+   * the rulebook. "A minion card in play is controlled by the controller of
+   * the minion it is on" (p. 16), so burning your own vampire's Pulled Fangs
+   * isn't directed, whoever played it (Lunatic Eruption [LSJ 20010328]).
+   * Three kinds answer to the controller on the entry instead: a master
+   * (p. 9, Haven Uncovered), a card that says "you still control this card",
+   * and a location on a minion [LSJ 20090324].
+   *
+   * The entry's own `controller` is the PLAYER for every card put on
+   * another Methuselah's minion, and ash heaps and payoffs read it, so
+   * `controllerOfEntry` stays as it is. docs/tzimisce-design.md §8.7
+   */
+  private seatTargetedThrough(cardId: CardInstanceId): SeatId | null {
+    for (const seat of this.state.seats) {
+      for (const m of seat.minions) {
+        const att = m.attached.find((x) => x.card.id === cardId);
+        if (!att || isOwnCard(m, cardId)) continue;
+        const h = this.registry[att.card.name];
+        const answersToPlayer =
+          h?.isMasterCard === true || h?.playerKeepsControl === true || att.tags.includes("location");
+        if (!answersToPlayer) return m.controller;
+      }
+    }
+    return this.controllerOfEntry(cardId);
+  }
+
+  /**
+   * Whom an action is directed at, from what it targets and nothing else:
+   * "if the action targets one or more other Methuselahs or things
+   * controlled by other Methuselahs, then the action is called directed"
+   * (p. 25). The Ⓓ is a reminder. One helper for action cards and for
+   * actions that a card in play grants. docs/tzimisce-design.md §8.7
+   */
+  private aimOf(
+    seat: SeatId,
+    at: {
+      bleed: boolean;
+      minions: MinionId[];
+      permanent: CardInstanceId | null;
+      seat: SeatId | null;
+      eachOther: boolean;
+    },
+  ): { target: SeatId | null; directed: boolean; targetSeats: SeatId[] | null } {
+    // In the order they may block: clockwise from the acting Methuselah.
+    const others = sequencingOrder(this.state, seat, []).slice(1);
+    if (at.eachOther) return { target: null, directed: true, targetSeats: others };
+    const hit = new Set<SeatId | null>(at.minions.map((id) => getMinion(this.state, id).controller));
+    if (at.permanent !== null) hit.add(this.seatTargetedThrough(at.permanent));
+    hit.add(at.seat);
+    const seats = others.filter((s) => hit.has(s));
+    if (seats.length > 1) return { target: null, directed: true, targetSeats: seats };
+    if (seats.length === 1) return { target: seats[0]!, directed: true, targetSeats: null };
+    // Prey is a bleed's default target, and a bleed is always directed (p. 20).
+    if (at.bleed) return { target: preyOf(this.state, seat), directed: true, targetSeats: null };
+    return { target: null, directed: false, targetSeats: null };
   }
 
   changeMinionControl(minionId: MinionId, to: SeatId): void {
@@ -2570,8 +2640,12 @@ export class VtesEngine implements EngineOps {
       }
 
       // A canceled action's attempt closes at once: no reaction or modifier
-      // can be played afterward [RTR 20180719].
-      if (top.kind === "blockAttempt" && (cycleQuiescent(top.cycle) || this.action()?.canceled)) {
+      // can be played afterward [RTR 20180719]. So does one resigned rather
+      // than paid for.
+      if (
+        top.kind === "blockAttempt" &&
+        (cycleQuiescent(top.cycle) || top.resigned || this.action()?.canceled)
+      ) {
         this.resolveBlockAttempt(top);
         continue;
       }
@@ -5167,7 +5241,7 @@ export class VtesEngine implements EngineOps {
       minion: af.acting,
       seat: af.actingSeat,
       target: af.target,
-      targetMinion: af.targetMinion ?? null,
+      directedAt: minionsDirectedAt(this.state, af).map((m) => m.id),
     };
     for (const { entry, owner } of this.activeEntries()) {
       this.registry[entry.card.name]?.onActionAnnounced?.(entry, owner, info, this);
@@ -5555,53 +5629,24 @@ export class VtesEngine implements EngineOps {
     // play time, so a canceled card can be replayed.
     m.playedSinceUnlock.push(play.card.name);
 
-    let target: SeatId | null = null;
-    let directed = false;
-    if (params.actionKind === "bleed") {
-      // An enhanced bleed follows all bleed rules (p. 23): one bleed per
-      // minion per turn, prey as default target, directed.
-      m.bledThisTurn = true;
-      target = preyOf(this.state, seat);
-      directed = true;
-    }
+    // An enhanced bleed follows all bleed rules (p. 23): one bleed per
+    // minion per turn, prey as default target, directed.
+    if (params.actionKind === "bleed") m.bledThisTurn = true;
     // A hunt action card is a hunt (Thirst's "who did not hunt") — read at
     // announcement like the basic hunt. docs/hunt-success-design.md §1
     if (params.actionKind === "hunt") m.huntedThisPhase = true;
-    if (params.targetMinion && !params.targetNotDirecting) {
-      // Rush: directed iff the target minion belongs to another
-      // Methuselah (p. 25; Warrens ruling p. 52) — unless the card names a
-      // minion while printing no Ⓓ, which is the one case where the
-      // target's controller does not direct the action
-      // (docs/choosing-a-minion-design.md §5).
-      const controller = getMinion(this.state, params.targetMinion).controller;
-      if (controller !== seat) {
-        target = controller;
-        directed = true;
-      }
-    }
-    if (params.targetPermanent) {
-      // "Ⓓ Burn a location" / "Ⓓ Steal a location" from hand — directed
-      // at the card's CONTROLLER, who alone may block (p. 25), the same
-      // rule a granted action targeting a card in play already uses.
-      const controller = this.controllerOfEntry(params.targetPermanent);
-      if (controller !== null && controller !== seat) {
-        target = controller;
-        directed = true;
-      }
-    }
-    if (params.targetSeat && params.targetSeat !== seat) {
-      // "Steal 1 pool from another Methuselah" — an action aimed at a
-      // SEAT: directed, so only that Methuselah may block (p. 25).
-      target = params.targetSeat;
-      directed = true;
-    }
-    let targetSeats: SeatId[] | null = null;
-    if (params.targetEachOther) {
-      // `sequencingOrder` is the acting Methuselah, then clockwise, without
-      // the ousted: the order in which the targets may block (p. 25).
-      targetSeats = sequencingOrder(this.state, seat, []).slice(1);
-      directed = true;
-    }
+    // One minion alone is `targetMinion`, whatever the card could have named.
+    const several = [...new Set(params.targetMinions ?? [])];
+    const targetMinion = params.targetMinion ?? (several.length === 1 ? several[0]! : null);
+    const targetMinions = several.length > 1 ? several : null;
+    const noCombat = params.noCombat === true || several.length > 0;
+    const { target, directed, targetSeats } = this.aimOf(seat, {
+      bleed: params.actionKind === "bleed",
+      minions: targetMinions ?? (targetMinion ? [targetMinion] : []),
+      permanent: params.targetPermanent ?? null,
+      seat: params.targetSeat ?? null,
+      eachOther: params.targetEachOther === true,
+    });
     if (params.political) {
       // One political action per vampire per turn (p. 24) — recorded at
       // announcement, like bledThisTurn.
@@ -5636,7 +5681,8 @@ export class VtesEngine implements EngineOps {
       directed,
       cardName: play.card.name,
       ...(targetSeats ? { targetSeats } : {}),
-      ...(params.targetMinion ? { targetMinion: params.targetMinion } : {}),
+      ...(targetMinion ? { targetMinion } : {}),
+      ...(targetMinions ? { targetMinions } : {}),
       ...(announcedTypes.length > 0 ? { cardTypes: announcedTypes } : {}),
       ...(announcedTags.length > 0 ? { cardTags: announcedTags } : {}),
       ...(params.playsCard ? { playsCard: params.playsCard.name } : {}),
@@ -5651,8 +5697,8 @@ export class VtesEngine implements EngineOps {
         ? "hunt"
         : entersCombat({
               actionKind: params.actionKind,
-              targetMinion: params.targetMinion ?? null,
-              ...(params.noCombat ? { noCombatOnSuccess: true } : {}),
+              targetMinion,
+              ...(noCombat ? { noCombatOnSuccess: true } : {}),
               grantedEffect: null,
             })
           ? "enterCombat"
@@ -5675,7 +5721,8 @@ export class VtesEngine implements EngineOps {
       target,
       directed,
       ...(targetSeats ? { targetSeats: [...targetSeats] } : {}),
-      targetMinion: params.targetMinion ?? null,
+      targetMinion,
+      ...(targetMinions ? { targetMinions: [...targetMinions] } : {}),
       rushRiders: params.rushRiders
         ? {
             maneuver: params.rushRiders.maneuver ?? 0,
@@ -5695,7 +5742,7 @@ export class VtesEngine implements EngineOps {
       // like every other action detail (docs/rush-outcome-design.md §2).
       combatOutcome: params.combatOutcome ?? null,
       targetPermanent: params.targetPermanent ?? null,
-      ...(params.noCombat ? { noCombatOnSuccess: true } : {}),
+      ...(noCombat ? { noCombatOnSuccess: true } : {}),
       ...(params.invertCombatRoles ? { invertCombatRoles: true } : {}),
       ...(params.lockTarget ? { lockTargetOnSuccess: true } : {}),
       ...(params.rushTargetFilter ? { rushTargetFilter: params.rushTargetFilter } : {}),
@@ -6330,6 +6377,22 @@ export class VtesEngine implements EngineOps {
     };
     for (const { entry, owner } of this.activeEntries()) {
       this.registry[entry.card.name]?.onBlocksDeclined?.(entry, owner, info, this);
+    }
+  }
+
+  /** Notify in-play cards that a minion performed an action, whatever its
+   *  result: resolved or canceled. docs/anarchs-design.md §8.7 */
+  private notifyActionPerformed(af: ActionFrame, success: boolean): void {
+    const info = {
+      actionId: af.actionId,
+      success,
+      canceled: af.canceled === true,
+      acting: af.acting,
+      actingSeat: af.actingSeat,
+      actionKind: af.actionKind,
+    };
+    for (const { entry, owner } of this.activeEntries()) {
+      this.registry[entry.card.name]?.onActionPerformed?.(entry, owner, info, this);
     }
   }
 
@@ -9538,22 +9601,13 @@ export class VtesEngine implements EngineOps {
       ...(grant !== undefined ? { grant } : {}),
     });
 
-    // Directedness derives from what the action targets — the controller
-    // of the target minion, or of the target card in play; an action with
-    // neither is undirected (p. 25).
-    let target: SeatId | null = null;
-    let directed = false;
     // "This vampire can BLEED as a Ⓓ action" (Codex of the Edenic
     // Groundskeepers). A granted action was always `cardEffect`; a granted
     // bleed follows all bleed rules (p. 23) exactly as an enhanced bleed
     // from a card does — one per minion per turn, prey as the default
     // target, directed. docs/granted-bleed-design.md
     const actionKind = args.actionKind ?? "cardEffect";
-    if (actionKind === "bleed") {
-      m.bledThisTurn = true;
-      target = preyOf(this.state, seat);
-      directed = true;
-    }
+    if (actionKind === "bleed") m.bledThisTurn = true;
     // One political action per vampire per turn (p. 24), recorded at
     // announcement like `bledThisTurn`.
     if (args.political) m.calledPoliticalThisTurn = true;
@@ -9564,16 +9618,13 @@ export class VtesEngine implements EngineOps {
     if (actionKind === "hunt") m.huntedThisPhase = true;
     const targetMinion = args.targetMinion ?? null;
     const targetPermanent = args.targetPermanent ?? null;
-    const targetController =
-      targetMinion !== null
-        ? getMinion(this.state, targetMinion).controller
-        : targetPermanent !== null
-          ? this.controllerOfEntry(targetPermanent)
-          : (args.targetSeat ?? null);
-    if (targetController !== null && targetController !== seat) {
-      target = targetController;
-      directed = true;
-    }
+    const { target, directed, targetSeats } = this.aimOf(seat, {
+      bleed: actionKind === "bleed",
+      minions: targetMinion !== null ? [targetMinion] : [],
+      permanent: targetPermanent,
+      seat: args.targetSeat ?? null,
+      eachOther: false,
+    });
     this.emit({
       type: "ActionAnnounced",
       actionId,
@@ -9583,6 +9634,7 @@ export class VtesEngine implements EngineOps {
       target,
       directed,
       cardName: entry.card.name,
+      ...(targetSeats ? { targetSeats } : {}),
       ...(targetMinion !== null ? { targetMinion } : {}),
       // A political action is a type of action whatever provided it
       // (p. 24), and `cardTypes` is what the conditional statics ask
@@ -9631,6 +9683,7 @@ export class VtesEngine implements EngineOps {
       actingSeat: seat,
       target,
       directed,
+      ...(targetSeats ? { targetSeats: [...targetSeats] } : {}),
       targetMinion,
       targetPermanent,
       ...(args.referendumSource ? { referendumSource: args.referendumSource } : {}),
@@ -10392,6 +10445,15 @@ export class VtesEngine implements EngineOps {
       ...(to.title !== null ? { newTitle: true as const } : {}),
     });
     this.notifyUncontrolledLeft(cardId);
+    // "[MERGED] Gengis gets +1 level of Auspex [aus] and Celerity [cel]":
+    // gained like any other level, so basic becomes superior and superior is
+    // the ceiling. They go when the cards come apart, as all gained ones do.
+    for (const [discipline, level] of Object.entries(to.disciplines)) {
+      const m = getMinion(this.state, minion);
+      for (let n = level === "superior" ? 2 : level; n > 0 && m.disciplines[discipline] !== "superior"; n--) {
+        this.emit({ type: "DisciplineGained", minion, discipline });
+      }
+    }
     if (to.sect !== null) this.changeSect(minion, to.sect);
     if (to.title !== null) {
       this.emit({
@@ -11463,7 +11525,8 @@ export class VtesEngine implements EngineOps {
   }
 
   /** The end of a canceled action: its card is burned, as a blocked one's is
-   *  (p. 27), and `finishAction` runs what is due as the action ends. There's
+   *  (p. 27), cards that answer an action performed are told, and
+   *  `finishAction` runs what is due as the action ends. There's
    *  no `ActionResolved`, no after-resolution damage, unlock, offer, or
    *  window [RTR 20180719], and no "before action resolution" penalty
    *  (Forced Awakening's comes "when the action begins to resolve"
@@ -11480,6 +11543,8 @@ export class VtesEngine implements EngineOps {
         });
       }
       this.emit({ type: "ActionCanceled", actionId: af.actionId, acting: af.acting });
+      // "The action was still taken" [ANK 20210124].
+      this.notifyActionPerformed(af, false);
       this.burnDiablerieTrophies(af.diablerists ?? []);
       af.resolvedSuccess = false;
       this.finishAction(af, false);
@@ -11810,19 +11875,39 @@ export class VtesEngine implements EngineOps {
     const af = this.action();
     if (!af) throw new Error("imposeBlockCost outside an action");
     af.blockCosts.push({ ...cost, source });
-    // "A minion previously attempting to block can resign his attempt and
-    // pay no blood" [LSJ 20031121-2]: the toll is paid as an attempt is
-    // declared, so the one under way isn't charged, and may stop.
-    // docs/lasombra-design.md §8.3
-    const ba = this.blockAttempt();
-    const blocker = ba && findMinion(this.state, ba.blocker);
-    if (ba && blocker && owesBlockCost(cost, blocker)) ba.mayCancel = true;
     this.emit({
       type: "BlockCostImposed",
       actionId: af.actionId,
       amount: cost.amount,
       source,
     });
+    // "A minion previously attempting to block can resign his attempt and
+    // pay no blood" [LSJ 20031121-2]: this cost, and only this one, is asked
+    // of the attempt under way. What it paid as it began stays paid. An
+    // attempt that is already ending has nothing to carry on.
+    const ba = this.blockAttempt();
+    const blocker = ba && findMinion(this.state, ba.blocker);
+    if (!ba || !blocker || ba.cancelled || ba.forceFail || ba.asIfUnblocked) return;
+    if (!owesBlockCost(cost, blocker)) return;
+    // A minion who can't pay can't carry on (an ally has no blood, p. 22).
+    if ((blocker.kind === "ally" && cost.payWith === "blood") || blocker.blood < cost.amount) {
+      this.resignBlock(ba);
+      return;
+    }
+    this.raiseChoice({
+      seat: ba.blockerSeat,
+      cardName: source,
+      cardId: blocker.id,
+      key: BLOCK_COST,
+      params: { amount: String(cost.amount) },
+    });
+  }
+
+  /** The attempt ends at once, unpaid. As any canceled attempt, it hasn't
+   *  failed: the minion isn't locked, and may attempt again at the price. */
+  private resignBlock(ba: BlockAttemptFrame): void {
+    ba.cancelled = true;
+    ba.resigned = true;
   }
 
   /** "Minions get -1 intercept" (Unthinkable Humiliation superior) — an
@@ -14150,6 +14235,7 @@ export class VtesEngine implements EngineOps {
     // Cards that answer an action having resolved (the archetypes). Fired
     // with the frame still on the stack, so a handler can still read what
     // was played during it (docs/archetypes-design.md §3).
+    this.notifyActionPerformed(af, success);
     this.notifyActionResolved(af, success);
     af.resolvedSuccess = success;
     // The blood hunt is on top of the stack, and everything printed for
@@ -19514,6 +19600,38 @@ export class VtesEngine implements EngineOps {
         params: { minion: id, ...(picks?.silences ? { silences: "1" } : {}), ...(picks?.bars ? { bars: "1" } : {}) },
       }));
     }
+    if (frame.key === BLOCK_COST) {
+      const ba = this.blockAttempt();
+      const m = findMinion(this.state, frame.cardId);
+      if (!ba || !m) return [];
+      const cost = Number(frame.params["amount"]);
+      const intercept = currentIntercept(this.state, ba.actionId, m.id);
+      const stealth = currentStealth(this.state, ba.actionId);
+      const id = `choice:${frame.cardName}:${frame.cardId}:${BLOCK_COST}`;
+      return [
+        {
+          id: `${id}:pay`,
+          kind: "answerChoice" as const,
+          label:
+            `${m.name}: burn ${cost} ${m.kind === "ally" ? "life" : "blood"} to keep trying to block ` +
+            `(${intercept} vs ${stealth}${intercept >= stealth ? "" : ", would fail"})`,
+          // The numbers a declared block gives, for the same decision.
+          params: {
+            answer: "pay",
+            minion: m.id,
+            blockCost: String(cost),
+            intercept: String(intercept),
+            stealth: String(stealth),
+          },
+        },
+        {
+          id: `${id}:resign`,
+          kind: "answerChoice" as const,
+          label: `${m.name}: stop trying to block, and pay nothing`,
+          params: { answer: "resign", minion: m.id, blockCost: "0" },
+        },
+      ];
+    }
     if (frame.key === BLOCK_LOCK_DISCARD) {
       const d = frame.params["discipline"] ?? "";
       const who = findMinion(this.state, frame.params["minion"] ?? "");
@@ -19903,6 +20021,13 @@ export class VtesEngine implements EngineOps {
       // The weapon can have gone in the meantime (the same strike burned
       // it, its bearer left play) — a derived read must be total.
       if (card && this.findEntry(card)) this.burnPermanent(card);
+      return;
+    }
+    if (frame.key === BLOCK_COST) {
+      const ba = this.blockAttempt();
+      if (!ba || ba.blocker !== frame.cardId) return;
+      if (option.params["answer"] === "resign") this.resignBlock(ba);
+      else this.emit({ type: "BloodBurned", minion: ba.blocker, amount: Number(frame.params["amount"]) });
       return;
     }
     if (frame.key === CONTEST) {

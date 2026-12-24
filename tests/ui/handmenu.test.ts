@@ -273,6 +273,41 @@ describe("Done", () => {
   });
 });
 
+// docs/hand-play-merge-design.md §5
+describe("an advanced vampire's window says whether its [MERGED] text applies", () => {
+  const ON = "Merged: the [MERGED] text applies now.";
+  const OFF = "Not merged: the [MERGED] text doesn't apply.";
+  /** The header of the window of card "h1", with that card in play. */
+  const header = (name: string, text: string, merged: "advanced" | "base" | null): string => {
+    const { state, dp } = actionWindow();
+    const other = { id: "other", name: "Somebody" };
+    const m = makeMinion("h1", "Alice", { name });
+    if (merged) {
+      const own = { ...m, id: "h1", name };
+      const second = { ...m, ...other };
+      m.merged = merged === "advanced" ? { base: second, advanced: own } : { base: own, advanced: second };
+    }
+    state.seats[0]!.minions.push(m);
+    state.handPlay!.cards[name] = { ...def(["Action"]), name, text };
+    return handMenuMarkup({ ...need(dp, state), card: name }, null, state, draw);
+  };
+
+  it("only for an advanced card that prints one", () => {
+    const line = "Camarilla: +1 bleed.\n[MERGED] +1 stealth.";
+    expect(header("Menu Elder (G2 ADV)", line, "advanced")).toContain(ON);
+    expect(header("Menu Elder (G2 ADV)", line, null)).toContain(OFF);
+    for (const html of [
+      header("Menu Elder (G2 ADV)", "Camarilla: +1 bleed.", "advanced"),
+      header("Menu Elder (G2)", "Camarilla: +1 bleed.", "base"),
+      header("Menu Elder (G2)", "Camarilla: +1 bleed.", null),
+    ]) {
+      expect(html).toContain("Playing by hand");
+      expect(html).not.toContain(ON);
+      expect(html).not.toContain(OFF);
+    }
+  });
+});
+
 describe("the view", () => {
   it("persists for the same card, falls back when its category empties, and resets for a new card", () => {
     const { state, engine, dp } = actionWindow();

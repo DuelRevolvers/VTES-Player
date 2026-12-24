@@ -1035,12 +1035,9 @@ action, and stop at what the block needs.
 
 **Readings**
 
-- **A minion already attempting when Tenebrous Form is played** can resign and
-  pay nothing [LSJ 20031121-2]. **If it carries on, it doesn't pay.** The toll
-  is paid as an attempt is declared (`docs/block-tax-design.md` §3), and the
-  ruling doesn't say that carrying on costs blood. It could be read that way.
-  The cited thread, as far as it could be read, doesn't settle it, so this is
-  a question for the owner.
+- **A minion already attempting when Tenebrous Form is played** pays to carry
+  on, or resigns and pays nothing [LSJ 20031121-2] (owner, December 24, 2026).
+  `docs/block-tax-design.md` §3 has the details.
 - **Shroud of Absence and Stone Travel's superior lines need stealth to be
   needed** (p. 26), as Mind Tricks and Alacrity do. Tenebrous Form's superior
   doesn't, as Where the Veil Thins doesn't: its toll works without an attempt.
@@ -1049,7 +1046,7 @@ action, and stop at what the block needs.
 
 - **Where the Veil Thins and Unthinkable Humiliation** carry the same resign
   ruling, and it lives in the shared `imposeBlockCost`, so a minion that's
-  already attempting can now resign against them too. Seeds of Terror carries
+  already attempting pays or resigns against them too. Seeds of Terror carries
   it as well, but it's played only as the action is announced, before any
   attempt.
 - **Night Terrors:** §7, defect 9. Shroud of Absence uses the same strike, so
@@ -1064,7 +1061,8 @@ conditions on one line, so those cases read the card's own text as an unbuilt
 card.
 
 **Bots.** They cancel the combat only if they'd lose it, and burn Vaulderie
-only once the block would succeed. They don't resign from a block, as before.
+only once the block would succeed. They pay to carry on blocking only if they
+would declare the block at that price, and resign otherwise.
 
 **Tests.** `tests/cards/lasombra-stealth.test.ts`. The 12 cards of G2 and G3
 are in the fuzz decks. The deck percentages match §2 for deck P (82%), W (73%),
@@ -1092,9 +1090,9 @@ and K (66%).
    way.
 2. **Lucita's filter** is `youngerSects` beside `younger`, not a general `all`.
 
-**Reading.** Darksight's burn action prints no Ⓓ, so it's undirected, as
-Bonecraft's is. The owner's open question about such actions
-(`docs/tzimisce-design.md` §8.3) covers it.
+**Reading.** Darksight's burn action is directed at the Methuselah who controls
+the minion it's on, and undirected on your own minion
+(`docs/tzimisce-design.md` §8.7, December 24, 2026).
 
 **Built cards whose behavior changed**
 

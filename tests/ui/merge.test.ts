@@ -9,7 +9,9 @@
  */
 import { describe, expect, it } from "vitest";
 import { redactFor, VtesEngine } from "../../src/engine/index.ts";
-import type { GameEvent, GameState, LegalOption, MinionState } from "../../src/engine/index.ts";
+import type { GameEvent, GameState, HandVampireDef, LegalOption, MinionState } from "../../src/engine/index.ts";
+import { registryFor } from "../../src/cards/effects/handplay.ts";
+import { AliasBook } from "../../src/net/aliases.ts";
 import { askFor } from "../../src/ui/bars.ts";
 import { groupChoices } from "../../src/ui/choices.ts";
 import { narrate } from "../../src/ui/narrate.ts";
@@ -202,6 +204,83 @@ describe("after the merge", () => {
     const { state } = merged();
     const ev = state.eventLog.find((e: GameEvent) => e.type === "VampireMerged")!;
     expect(narrate(ev, state)?.text).toBe(`Alice merges ${BASE} and ${ADV} into one vampire.`);
+  });
+});
+
+// docs/hand-play-merge-design.md §5
+describe("a pair played by hand", () => {
+  const HAND_BASE = "Ui Elder (G2)";
+  const HAND_ADV = "Ui Elder (G2 ADV)";
+  const hand = (name: string, extra: Partial<HandVampireDef> = {}): HandVampireDef => ({
+    id: name === HAND_ADV ? 999012 : 999011,
+    name,
+    clan: "Brujah",
+    capacity: 5,
+    group: 2,
+    disciplines: {},
+    sect: "camarilla",
+    title: null,
+    text: "Camarilla.",
+    ...extra,
+  });
+  const vampire = (id: string, name: string, over: Partial<MinionState> = {}): MinionState =>
+    makeMinion(id, "Alice", {
+      name,
+      owner: "Alice",
+      attached: [
+        { card: { id, name }, controller: "Alice", owner: "Alice", locked: false, usedThisPhase: false, statics: {}, tags: [] },
+      ],
+      ...over,
+    });
+  function handTable(first: string, second: string, adv: Partial<HandVampireDef>): { state: GameState; engine: VtesEngine } {
+    const { state } = table((s) => {
+      const alice = s.seats[0]!;
+      alice.minions[1] = vampire("a", first, { blood: 5 });
+      alice.uncontrolled[0]!.card = vampire("b", second, { blood: 0 });
+    });
+    const defs = [hand(HAND_BASE), hand(HAND_ADV, adv)];
+    state.handPlay = { cards: {}, vampires: Object.fromEntries(defs.map((d) => [String(d.id), d])) };
+    return { state, engine: new VtesEngine(state, registryFor(state, testRegistry)) };
+  }
+
+  it("has the badge and the option on both cards, in both directions", () => {
+    for (const [first, second, has] of [[HAND_BASE, HAND_ADV, "base"], [HAND_ADV, HAND_BASE, "advanced"]] as const) {
+      const { state, engine } = handTable(first, second, { merged: { ability: "+1 bleed." } });
+      for (const id of ["a", "b"]) expect(optionsOn(state, engine, id)).toContain("inf:merge:b");
+      const html = screen(state, engine);
+      expect(html).toContain("merges: 4 transfers + 1 pool");
+      expect(html).toContain(`You control the ${has} version of this vampire`);
+      expect(html).not.toContain(">already in play<");
+    }
+  });
+
+  it("a refused merge has no option and no promise, and its tooltip says why", () => {
+    for (const [first, second] of [[HAND_BASE, HAND_ADV], [HAND_ADV, HAND_BASE]] as const) {
+      const { state, engine } = handTable(first, second, { mergeRefused: 'it has no "tool" yet' });
+      expect(engine.decision()!.options.map((o) => o.id)).not.toContain("inf:merge:b");
+      const html = screen(state, engine);
+      expect(html).toContain(">already in play<");
+      expect(html).toContain("These two can't merge here, because it has no &quot;tool&quot; yet");
+      expect(html).not.toContain("merges: 4 transfers");
+    }
+  });
+
+  it("an old game, whose def says nothing about a merge, gets neither the badge nor a reason, even after a new one", () => {
+    const now = handTable(HAND_BASE, HAND_ADV, { merged: {} });
+    expect(screen(now.state, now.engine)).toContain("merges: 4 transfers");
+    const { state, engine } = handTable(HAND_BASE, HAND_ADV, {});
+    const html = screen(state, engine);
+    expect(html).toContain(">already in play<");
+    expect(html).not.toMatch(/merges: 4 transfers|can't merge here/);
+  });
+
+  it("a rival's screen shows no badge and no reason", () => {
+    for (const extra of [{ merged: {} }, { mergeRefused: "a secret reason" }]) {
+      const { state } = handTable(HAND_BASE, HAND_ADV, extra);
+      const sent = new AliasBook().state(redactFor(state, "Bob"), "Bob");
+      const bobs = screen(sent, null, { localSeat: "Bob" });
+      expect(bobs).not.toMatch(/merges: 4 transfers|>already in play<|secret reason|ADV\)/);
+    }
   });
 });
 

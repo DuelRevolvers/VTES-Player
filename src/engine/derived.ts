@@ -20,6 +20,7 @@ import type {
   DisciplineLevel,
   GameEvent,
   GameState,
+  MergedLevel,
   MinionId,
   MinionState,
   PendingDamage,
@@ -543,6 +544,26 @@ export function actionTargets(af: {
   return af.targetSeats ?? (af.target === null ? [] : [af.target]);
 }
 
+/** The minions a directed action is directed at: the ones it targets that
+ *  aren't the acting Methuselah's own. An action on your own minion isn't
+ *  directed (p. 25), so "an action directed at a minion you control" never
+ *  means your own action. Takes the announcement event or the frame. */
+export function minionsDirectedAt(
+  state: GameState,
+  af: {
+    directed: boolean;
+    targetMinion?: MinionId | null;
+    targetMinions?: MinionId[];
+  } & ({ actingSeat: SeatId } | { seat: SeatId }),
+): MinionState[] {
+  if (!af.directed) return [];
+  const from = "actingSeat" in af ? af.actingSeat : af.seat;
+  const ids = af.targetMinions ?? (af.targetMinion ? [af.targetMinion] : []);
+  return ids
+    .map((id) => findMinion(state, id))
+    .filter((m): m is MinionState => m !== null && m.controller !== from);
+}
+
 /** Directed: only the targeted Methuselah(s) may block, clockwise if there
  *  are several; undirected: prey first, then predator (rulebook p. 25). */
 export function defendersFor(state: GameState, af: ActionFrame): SeatId[] {
@@ -830,6 +851,7 @@ export function handSizeOf(state: GameState, seatId: SeatId): number {
         const reaches =
           a.who === "each" || (a.who === "you" ? s.id === seatId : preyOf(state, s.id) === seatId);
         if (!reaches) continue;
+        if (a.whileMerged && !isMergedCard(m, p.card.id)) continue;
         if (a.whileReady && !isReady(m)) continue;
         if (a.whileInCombat && !state.frames.some((f) => f.kind === "combat" && (f.acting === m.id || f.opposing === m.id))) {
           continue;
@@ -1449,6 +1471,13 @@ export function isOwnCard(m: Pick<MinionState, "id" | "merged">, cardId: CardIns
   return cardId === m.id || cardId === m.merged?.base.id || cardId === m.merged?.advanced.id;
 }
 
+/** Is this card the ADVANCED one of a merged vampire, so that its `[MERGED]`
+ *  text applies (p. 37)? Always asked, never stored, so there is nothing to
+ *  undo when the two cards come apart. docs/hand-play-merge-design.md §3 */
+export function isMergedCard(m: Pick<MinionState, "merged">, cardId: CardInstanceId): boolean {
+  return cardId === m.merged?.advanced.id;
+}
+
 /** The entries that carry a minion's own printed text: none for a vampire
  *  with no ability, and up to two for a merged one. */
 export function ownEntries(m: MinionState): PermanentInPlay[] {
@@ -1465,9 +1494,9 @@ export function ownEntries(m: MinionState): PermanentInPlay[] {
  * [ANK 20220805-2]. Neither may be merged already, and two versions of the
  * same kind are only copies.
  *
- * `isBuilt` says whether an advanced card's merge is built
- * (`CardHandler.merged`): a vampire played by hand is dealt as a plain one,
- * with no merge (docs/hand-play-design.md §9.5).
+ * `isBuilt` says whether an advanced card's merge can be played
+ * (`CardHandler.merged`): a built one's, or a hand-played one's whose
+ * `[MERGED]` line was read (docs/hand-play-merge-design.md §2).
  *
  * For the seat that owns the answer only, as `isSecondCopyFor` is.
  * docs/anarchs-design.md §8.8
@@ -1498,9 +1527,49 @@ export interface MergeResult {
   capacity: number;
   /** The sect that the merge gives, or null to leave the one it has. */
   sect: Sect | null;
-  /** The title that the [MERGED] line gives, and its city. */
+  /** The title that the merge gives, and its city, or null to leave the
+   *  one it has. */
   title: VampireTitle | null;
   city?: string;
+  /** The Discipline levels that the [MERGED] line adds to the advanced
+   *  card's and to those gained in play. */
+  disciplines: Record<string, MergedLevel>;
+}
+
+/**
+ * The printed title that this card still has, or null. A title that's lost
+ * in play is gone "for the remainder of the game" (p. 18), or because the
+ * vampire gained another (p. 39), and a vampire remembers it in the
+ * uncontrolled region [LSJ 20010809-3]. One in a contest isn't lost yet.
+ */
+function printedTitleKept(m: MinionState): { title: VampireTitle; city?: string } | null {
+  const printed = m.printedTitle ?? m;
+  const now = m.titleContest ?? { title: m.title, city: m.titleCity };
+  if (printed.title === null || now.title !== printed.title || now.city !== printed.titleCity) return null;
+  return { title: printed.title, ...(printed.titleCity !== undefined ? { city: printed.titleCity } : {}) };
+}
+
+/**
+ * The title that the card that joins brings with it, or null.
+ *
+ * An advanced card's applies in full (p. 37). A base card's is text that
+ * "still applies" (p. 37), unless the advanced card prints a title, or the
+ * vampire has one already (owner, 2026-12-24). A contested title doesn't
+ * count as one (p. 18), and neither does a dormant one [ANK 20190211], but
+ * only a title that fits the vampire's sect can replace either (p. 39).
+ * docs/hand-play-merge-design.md §7
+ */
+function titleOfJoiner(
+  inPlay: MinionState,
+  incoming: MinionState,
+  sect: Sect | null | undefined,
+): { title: VampireTitle; city?: string } | null {
+  const brings = printedTitleKept(incoming);
+  if (!brings || isAdvancedName(incoming.name)) return brings;
+  if ((inPlay.printedTitle ?? inPlay).title !== null) return null;
+  const has = inPlay.titleContest?.title ?? inPlay.title;
+  if (has === null) return brings;
+  return effectiveTitle(inPlay) === null && titleFitsSect(sect, brings.title) ? brings : null;
 }
 
 /**
@@ -1508,8 +1577,8 @@ export interface MergeResult {
  * card conflicts with the base card (a different sect, for example), the
  * advanced card has precedence", so the advanced card's sect applies when it
  * joins, even to a vampire that changed sects [ANK 20180524]. One already in
- * play keeps a sect it changed to. The [MERGED] line beats both.
- * docs/anarchs-design.md §8.8
+ * play keeps a sect it changed to. The [MERGED] line beats both, and for the
+ * title too. docs/anarchs-design.md §8.8
  */
 export function mergeResult(
   inPlay: MinionState,
@@ -1519,13 +1588,16 @@ export function mergeResult(
   const upgrade = isAdvancedName(incoming.name);
   const [base, advanced] = upgrade ? [inPlay, incoming] : [incoming, inPlay];
   const line = registry[advanced.name]?.merged ?? {};
+  const sect = line.sect ?? (upgrade ? advanced.sect : null);
+  const title = line.title !== undefined ? { title: line.title, city: line.city } : titleOfJoiner(inPlay, incoming, sect ?? inPlay.sect);
   return {
     base: base.name,
     advanced: advanced.name,
     capacity: advanced.capacity,
-    sect: line.sect ?? (upgrade ? advanced.sect : null),
-    title: line.title ?? null,
-    ...(line.city !== undefined ? { city: line.city } : {}),
+    sect,
+    title: title?.title ?? null,
+    ...(title?.city !== undefined ? { city: title.city } : {}),
+    disciplines: { ...line.disciplines },
   };
 }
 
@@ -1612,12 +1684,14 @@ function conditionHolds(
     // directed against Sabbat vampires you control" (Communal Haven:
     // Temple). Derived on each read: control can change mid-action.
     if (c.targetMinion) {
-      const t = announced.targetMinion ? findMinion(state, announced.targetMinion) : null;
       const f = c.targetMinion;
-      if (!t) return false;
-      if (f.kind !== undefined && t.kind !== f.kind) return false;
-      if (f.sect !== undefined && t.sect !== f.sect) return false;
-      if (f.ownedByBearerController === true && t.controller !== bearer.controller) return false;
+      const hit = minionsDirectedAt(state, announced).some(
+        (t) =>
+          (f.kind === undefined || t.kind === f.kind) &&
+          (f.sect === undefined || t.sect === f.sect) &&
+          (f.ownedByBearerController !== true || t.controller === bearer.controller),
+      );
+      if (!hit) return false;
     }
     for (const [clans, readyOnly] of [
       [c.controller?.targetControlsClan, false],

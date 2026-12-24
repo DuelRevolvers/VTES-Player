@@ -7,6 +7,23 @@ Settled decisions and the reason for each. Don't reopen one unless the owner doe
 - **Order of precedence.** A card's own text and its own rulings come first, even over a general ruling that's already built (2026-11-25). Next come general rulings and the V5 rulebook. Card text beats the rulebook (the Golden Rule, p. 16). Source: `docs/first-blood-toreador-design.md` §0.1.
 - **No house rules where the rules speak** (2026-11-29). The platform plays VTES as written, not a variant. An earlier "ready-only" house rule was rolled back because [LSJ 20011022] contradicted it (`docs/ready-only-audit-design.md`). Propose a house rule only when the rulings and the rulebook are both silent or contradictory, and say so.
 
+### Readings the owner approved
+
+All of these are from 2026-12-24.
+
+- **An action is directed because of its target, not because of a printed Ⓓ.** It's directed if it targets another Methuselah, or a minion or card that they control (p. 25, and the glossary). This replaces the answer of 2026-12-13 for Pulled Fangs' burn action (`docs/tzimisce-design.md` §8.7).
+- **A minion already attempting to block pays to carry on** when Tenebrous Form or a card like it is played, or resigns and pays nothing [LSJ 20031121-2] (`docs/lasombra-design.md` §8.3).
+- **An action that The Kiss of Ra cancels was still performed** [ANK 20210124], so it counts for Forward Momentum. It never resolved, so it doesn't count for "after resolution" (`docs/anarchs-design.md` §8.7).
+- **An advanced vampire played by hand can merge** (p. 37). This replaces the answer of 2026-12-06, which assumed that no merge rule existed (`docs/hand-play-design.md` §9.5). It's built, with the owner's three answers (`docs/hand-play-merge-design.md` §7): a base card's title still applies when the advanced card gives none, a `[MERGED]` line that can't be played refuses only the merge, and five vampires get small engine rules.
+- **You can't bring out another copy of a vampire while yours is contested,** because you can't voluntarily contest a card with yourself (p. 17; `docs/anarchs-design.md` §8.1).
+- **An Anarch ally lowers the cost of Become Anarch,** because page 24 says "Anarch", not "vampire". **A vampire that became Anarch stays Anarch in the uncontrolled region** (`docs/anarchs-design.md` §8.2).
+- **Ira Rivers's extra draw comes as the card is played,** even if the card is replaced later (`docs/anarchs-design.md` §8.4).
+- **Tranquility Shield cancels the press that Frenzy gave the round.** **Improvised Tactics draws before the first press** (`docs/anarchs-design.md` §8.6).
+- **Learjet and Shilmulo Tarot still draw while their bearer can't use equipment,** because they say "you" (`docs/anarchs-design.md` §8.7).
+- **After a merge,** Discipline levels gained in play stay, and the vampire is one card in the crypt too. If its cards have different owners, it goes to the uncontrolled region of the owner of the card that was in play first (`docs/anarchs-design.md` §8.8).
+- **Alvaro abstained if the referendum was canceled** (`docs/lasombra-design.md` §8.9).
+- **Shadow Twin can damage the acting minion,** because it says "any minion" (`docs/lasombra-design.md` §8.10).
+
 ## Card pool
 
 - **No partial cards** (2026-09-08): "We can't half-ass any card, ever. We need all cards added to this platform working at 100% entirely or we literally can't play the game correctly."
