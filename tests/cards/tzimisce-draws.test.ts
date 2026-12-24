@@ -33,6 +33,14 @@ function watch(engine: VtesEngine, until: () => boolean, prefer: string[] = []):
   return seen;
 }
 
+/** Pass until the as-played window is closed, or a question is asked. */
+function closeWindow(engine: VtesEngine, state: GameState): void {
+  drive(
+    engine,
+    () => state.frames.at(-1)?.kind === "choice" || !state.frames.some((f) => f.kind === "cardPlay"),
+  );
+}
+
 /** V1 bleeds and M blocks. `who` is the named vampire, holding `cards`. */
 function fight(
   who: "V1" | "M",
@@ -58,6 +66,7 @@ describe("Count Vladimir Rustovitch's extra draw", () => {
     const { state, engine } = fight("V1", VLAD, ["Rapid Change"]);
     drive(engine, strikeTime(engine, "Alice"));
     pick(engine, "play:Rapid Change:superior");
+    closeWindow(engine, state);
     // The replacement is in hand before the question [LSJ 20050224-4].
     expect(seat(state, "Alice").hand.map((c) => c.id)).toEqual(["Alice-l0"]);
     expect(ids(engine).sort()).toEqual([draw(VLAD, "V1"), "pass"].sort());
@@ -74,6 +83,7 @@ describe("Count Vladimir Rustovitch's extra draw", () => {
     const { state, engine } = fight("V1", VLAD, ["Rapid Change"]);
     drive(engine, strikeTime(engine, "Alice"));
     pick(engine, "play:Rapid Change:superior");
+    closeWindow(engine, state);
     pick(engine, "pass");
     expect(seat(state, "Alice").hand.map((c) => c.id)).toEqual(["Alice-l0"]);
   });
@@ -82,6 +92,7 @@ describe("Count Vladimir Rustovitch's extra draw", () => {
     const { state, engine } = fight("V1", VLAD, ["Rapid Change", ...Array<string>(6).fill("Conditioning")]);
     drive(engine, strikeTime(engine, "Alice"));
     pick(engine, "play:Rapid Change:superior");
+    closeWindow(engine, state);
     pick(engine, draw(VLAD, "V1"));
     const { hand } = seat(state, "Alice");
     expect(hand).toHaveLength(8);
@@ -99,6 +110,7 @@ describe("Count Vladimir Rustovitch's extra draw", () => {
     const { state, engine } = fight("M", VLAD, ["Rapid Change"]);
     drive(engine, strikeTime(engine, "Bob"), ["strike:hand"]);
     pick(engine, "play:Rapid Change:superior");
+    closeWindow(engine, state);
     expect(engine.decision()!.seat).toBe("Bob");
     pick(engine, draw(VLAD, "M"));
     expect(seat(state, "Bob").hand.map((c) => c.id)).toEqual(["Bob-l0", "Bob-l1"]);
@@ -108,6 +120,7 @@ describe("Count Vladimir Rustovitch's extra draw", () => {
     const { state, engine } = fight("V1", VLAD, ["Dodge"]);
     drive(engine, strikeTime(engine, "Alice"));
     pick(engine, "play:Dodge");
+    closeWindow(engine, state);
     expect(offered(engine, draw(VLAD, "V1"))).toBe(false);
     expect(seat(state, "Alice").hand).toEqual([]);
     const seen = watch(engine, can(engine, draw(VLAD, "V1")));
@@ -152,8 +165,8 @@ describe("Count Vladimir Rustovitch's extra draw", () => {
     pick(engine, "bleed:V1");
     drive(engine, can(engine, "play:Rapid Change:basic"), ["block:M"]);
     pick(engine, "play:Rapid Change:basic");
-    expect(seat(state, "Alice").hand.map((c) => c.id)).toEqual(["Alice-l0"]);
     const seen = watch(engine, at(engine, "Alice", "turn.minion"));
+    expect(seat(state, "Alice").hand.map((c) => c.id)).toEqual(["Alice-l0"]);
     expect(seen.some(isBonus)).toBe(false);
   });
 
@@ -163,8 +176,9 @@ describe("Count Vladimir Rustovitch's extra draw", () => {
     });
     drive(engine, strikeTime(engine, "Alice"));
     pick(engine, "play:Rapid Change:superior");
+    const seen = watch(engine, combatOver(state));
     expect(seat(state, "Alice").hand.map((c) => c.id)).toEqual(["only"]);
-    expect(watch(engine, combatOver(state)).some(isBonus)).toBe(false);
+    expect(seen.some(isBonus)).toBe(false);
   });
 });
 
@@ -221,7 +235,7 @@ describe("Duality's extra draw", () => {
   });
 
   it("is asked for an action modifier too: any card type counts", () => {
-    const { engine } = board((s) => {
+    const { state, engine } = board((s) => {
       asVampire(s, "V1", DUALITY);
       must(s, "V1").disciplines = { vic: "basic" };
       give(s, "Alice", "Plasmic Form");
@@ -230,6 +244,7 @@ describe("Duality's extra draw", () => {
     pick(engine, "bleed:V1");
     drive(engine, can(engine, "play:Plasmic Form:basic"), ["block:M"]);
     pick(engine, "play:Plasmic Form:basic");
+    closeWindow(engine, state);
     expect(offered(engine, draw(DUALITY, "V1"))).toBe(true);
   });
 

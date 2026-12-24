@@ -521,8 +521,9 @@ reversed if the owner rules otherwise.
   draw-up is done.
 - **Timing fix.** A choice raised while a card is played lands under the
   card's own play frame, so it would wait for the whole action to end.
-  The offer is held during `scheduleReplacement` and raised just after
-  the play frame is pushed.
+  The offer comes with the replacement, which is drawn while the play
+  frame is still open, once its as-played window has closed
+  (`docs/replacement-timing-design.md`).
 - **The choice.** `choice:Learjet:<id>:replaceBonus:draw` or `pass`. Yes
   raises `replaceBonusDiscard`, which is mandatory and offers the whole
   hand, then draws one extra card. The discard is not replaced.

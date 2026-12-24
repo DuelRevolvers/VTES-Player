@@ -139,6 +139,7 @@ import type {
   CardInstance,
   DelayedDrawCondition,
   HeldReplacement,
+  OwedDraw,
   PlayedBy,
   ReplaceBy,
   ReplaceExtraOwed,
@@ -614,14 +615,6 @@ export class VtesEngine implements EngineOps {
   private resolvingPlay: CardPlayFrame | null = null;
   private deferChoices = false;
   private deferredChoices: Array<Parameters<VtesEngine["raiseChoice"]>[0]> = [];
-  /** Learjet offers made while a card is being PLAYED: raised only once the
-   *  card's own play frame is pushed, so they sit above it and are asked
-   *  straight after the replacement draw. Raised beneath it they would
-   *  wait for the whole action to end. docs/malkavian-design.md §7.2 */
-  private replaceBonusHold: ReplaceBy[] | null = null;
-  /** The card being played has had its `onPlay` askers asked (Ira Rivers).
-   *  Transient, like the hold above. docs/anarchs-design.md §8.4 */
-  private playBonusAsked = false;
 
   // -- frame helpers --------------------------------------------------------
 
@@ -995,7 +988,12 @@ export class VtesEngine implements EngineOps {
 
   private reconcileHandSize(seatId: SeatId): void {
     const seat = getSeat(this.state, seatId);
-    while (seat.hand.length < this.handSizeOf(seatId) && seat.library.length > 0) {
+    // A replacement still owed to an open play is drawn later, so it isn't
+    // drawn here too. docs/replacement-timing-design.md §3
+    const owed = this.state.frames
+      .flatMap((f) => (f.kind === "cardPlay" ? (f.owedDraws ?? []) : []))
+      .filter((d) => d.seat === seatId && d.draw).length;
+    while (seat.hand.length + owed < this.handSizeOf(seatId) && seat.library.length > 0) {
       // STOP when the draw did not actually happen. A draw can be
       // redirected to a store (Black Market Cache, Shilmulo Tarot), which
       // asks a question instead of drawing — and this loop's condition is
@@ -2538,7 +2536,11 @@ export class VtesEngine implements EngineOps {
       // docs/brujah-camarilla-design.md §14.4
       if (top.kind !== "choice" && top.kind !== "secret" && this.settleReplaceExtra()) continue;
 
+      // The as-played window has closed, so the replacement is drawn, and
+      // what it asks is answered, before the card takes effect (p. 7).
+      // docs/replacement-timing-design.md §3
       if (top.kind === "cardPlay" && cycleQuiescent(top.cycle)) {
+        if (this.settleOwedDraw(top)) continue;
         this.resolveCardPlay(top);
         continue;
       }
@@ -5394,7 +5396,7 @@ export class VtesEngine implements EngineOps {
         this.toAshHeap(cp.seat, cp.card);
       }
       if (cp.heldReplacement && this.releaseHeldReplacement(cp.seat, cp.card.id, cp.heldReplacement)) {
-        this.drawToReplace(cp.seat, "replace", cp.heldReplacement.by);
+        this.replaceOnceOpen(cp.seat, cp.heldReplacement.by);
       }
     } else if (!cp.canceled) {
       // Held for `cancelPendingCard`'s check that a card cancelling
@@ -5446,7 +5448,7 @@ export class VtesEngine implements EngineOps {
       // Pursuit): the effect is in force by now, so this draw brings its
       // additional card. docs/brujah-camarilla-design.md §14.4
       if (cp.heldReplacement?.kind === "resolve") {
-        this.drawToReplace(cp.seat, "replace", cp.heldReplacement.by);
+        this.replaceOnceOpen(cp.seat, cp.heldReplacement.by);
       }
       // An action card's "do not replace until after this action": its
       // action exists now, so the draw waits on it. A card that announced
@@ -5526,7 +5528,7 @@ export class VtesEngine implements EngineOps {
       // clause is canceled as well and the card is replaced normally"
       // [LSJ 20080630].
       if (cp.heldReplacement && this.releaseHeldReplacement(cp.seat, cp.card.id, cp.heldReplacement)) {
-        this.drawToReplace(cp.seat, "replace", cp.heldReplacement.by);
+        this.replaceOnceOpen(cp.seat, cp.heldReplacement.by);
       }
     }
     // Playing an effect hands the impulse back to the acting Methuselah in
@@ -18523,12 +18525,16 @@ export class VtesEngine implements EngineOps {
      *  own effect reaches that draw (Infernal Pursuit superior).
      *  docs/brujah-camarilla-design.md §14.4 */
     onResolve?: boolean;
+    /** The card opens an as-played window, so a draw that nothing else
+     *  holds waits for that window to close (p. 7): "asPlayed" is returned
+     *  instead of drawing. docs/replacement-timing-design.md §3 */
+    asPlayed?: boolean;
     /** The minion play this replaces, if a minion played the card: carried
      *  with the hold to the moment the replacement is drawn, where
      *  `replaceBonusDraw` is asked [PIB 20110718].
      *  docs/malkavian-design.md §7.2 */
     by?: PlayedBy;
-  }): HeldReplacement | undefined {
+  }): HeldReplacement | "asPlayed" | undefined {
     const seat = getSeat(this.state, args.seat);
     const handler = args.handler;
     const afForDraw = this.action();
@@ -18607,10 +18613,51 @@ export class VtesEngine implements EngineOps {
       return { kind: "afterAction", actionId: afForDraw.actionId, ...tag };
     } else if (args.onResolve) {
       return { kind: "resolve", ...tag };
+    } else if (args.asPlayed) {
+      return "asPlayed";
     } else {
       this.drawToReplace(seat.id, "replace", by);
     }
     return undefined;
+  }
+
+  /** One step of what `cp`'s closed as-played window owes: a replacement,
+   *  or Ira Rivers's question. True when it did something, so `settle` goes
+   *  round again and any question the draw raised is answered first.
+   *
+   *  A cancel or a wake closes its own window while the window it was played
+   *  in is still open, so `playCard` records what it's owed on the outermost
+   *  play instead: cards aren't replaced during the as-played window
+   *  [LSJ 20061207]. docs/replacement-timing-design.md §3 */
+  private settleOwedDraw(cp: CardPlayFrame): boolean {
+    const owed = cp.owedDraws;
+    const next = owed?.[0];
+    if (!owed || !next) return false;
+    if (next.draw && !getSeat(this.state, next.seat).ousted) {
+      delete next.draw;
+      this.drawToReplace(next.seat, "replace", next.by);
+      return true;
+    }
+    owed.shift();
+    if (next.askPlayed && next.by) this.offerReplaceBonus(next.seat, next.by, true);
+    return true;
+  }
+
+  /** The play whose as-played window encloses every other one open now. A
+   *  resolving card's frame is already popped, so each of these is open. */
+  private outermostPlay(): CardPlayFrame | undefined {
+    return this.state.frames.find((f): f is CardPlayFrame => f.kind === "cardPlay");
+  }
+
+  /** Draw a replacement now, or once the as-played window that is still
+   *  open around this card closes. docs/replacement-timing-design.md §3 */
+  private replaceOnceOpen(seat: SeatId, by?: PlayedBy): void {
+    const outer = this.outermostPlay();
+    if (!outer) {
+      this.drawToReplace(seat, "replace", by);
+      return;
+    }
+    (outer.owedDraws ??= []).push({ seat, draw: true, ...(by !== undefined ? { by } : {}) });
   }
 
   /** "Whenever you play a card from your hand, you draw another from your
@@ -18748,11 +18795,6 @@ export class VtesEngine implements EngineOps {
       // before Learjet is answered [LSJ 20050224-4]: frames are a stack.
       if (kind === "replace" && by !== undefined) {
         this.offerReplaceBonus(seatId, by);
-        // Under the redirect for the same reason, so not above the play too.
-        if (this.replaceBonusHold && !this.playBonusAsked) {
-          this.playBonusAsked = true;
-          this.offerReplaceBonus(seatId, by, true);
-        }
       }
       this.raiseChoice({
         seat: seatId,
@@ -18763,10 +18805,7 @@ export class VtesEngine implements EngineOps {
       return false;
     }
     this.drawFromLibrary(seatId);
-    if (kind === "replace" && by !== undefined) {
-      if (this.replaceBonusHold) this.replaceBonusHold.push({ seat: seatId, by });
-      else this.offerReplaceBonus(seatId, by);
-    }
+    if (kind === "replace" && by !== undefined) this.offerReplaceBonus(seatId, by);
     return true;
   }
 
@@ -18783,10 +18822,11 @@ export class VtesEngine implements EngineOps {
    *  Rustovitch, Duality). docs/tzimisce-design.md §8.9
    *
    *  `atPlay` asks the cards that print "when <this vampire> PLAYS a card"
-   *  (Ira Rivers) instead of the ones that print "replace". `playCard` asks
-   *  those once, after a replacement that is drawn then. Their draw needs no
-   *  replacement, so a held one doesn't delay it, and a card played from a
-   *  store counts. docs/anarchs-design.md §8.4 */
+   *  (Ira Rivers) instead of the ones that print "replace".
+   *  `settleOwedDraw` asks those once, when the as-played window has closed
+   *  and any replacement due then is drawn. Their draw needs no replacement,
+   *  so a held one doesn't delay it, and a card played from a store or
+   *  canceled counts. docs/anarchs-design.md §8.4 */
   private offerReplaceBonus(seatId: SeatId, by: PlayedBy, atPlay = false): void {
     const seat = getSeat(this.state, seatId);
     const m = seat.minions.find((x) => x.id === by.minion);
@@ -19127,9 +19167,7 @@ export class VtesEngine implements EngineOps {
             requires: [...(handler.requiresDisciplines?.(option.mode, option.params["variant"]) ?? [])],
           }
         : undefined;
-    this.replaceBonusHold = [];
-    this.playBonusAsked = false;
-    const heldReplacement = this.scheduleReplacement({
+    const replacement = this.scheduleReplacement({
       seat: seat.id,
       cardId: card.id,
       handler,
@@ -19137,10 +19175,20 @@ export class VtesEngine implements EngineOps {
       delayedByAction,
       ownAction: asAction,
       onResolve: handler.replacesOnResolve?.(option.mode, option.params["variant"]) ?? false,
+      asPlayed: true,
       ...(playedBy !== undefined ? { by: playedBy } : {}),
     });
-    const replaceBonusNow = this.replaceBonusHold;
-    this.replaceBonusHold = null;
+    const heldReplacement = replacement === "asPlayed" ? undefined : replacement;
+    // Paid out by `settleOwedDraw` when the outermost open window closes:
+    // this card's own, unless it's played inside another's.
+    const owedDraw: OwedDraw | null =
+      replacement === "asPlayed" || playedBy !== undefined
+        ? {
+            seat: seat.id,
+            ...(replacement === "asPlayed" ? { draw: true as const } : {}),
+            ...(playedBy !== undefined ? { by: playedBy, askPlayed: true as const } : {}),
+          }
+        : null;
     // The as-played window: only cancel-as-played and wake effects may be
     // used inside it (p. 7); normal sequencing order applies — outside an
     // action, the impulse still starts with the turn's Methuselah (p. 8),
@@ -19242,13 +19290,9 @@ export class VtesEngine implements EngineOps {
       cycle: newCycle(order),
     };
     this.state.frames.push(frame);
+    if (owedDraw) ((this.outermostPlay() ?? frame).owedDraws ??= []).push(owedDraw);
     if (beneath?.kind === "cardPlay") this.applyCancelShields(frame, beneath);
     this.applyRedirectShield(frame);
-    // Learjet, above the play: asked now, with the replacement in hand.
-    for (const r of replaceBonusNow) this.offerReplaceBonus(r.seat, r.by);
-    // "When Ira PLAYS a card that requires Auspex": whether or not the card
-    // was replaced. docs/anarchs-design.md §8.4
-    if (playedBy && !this.playBonusAsked) this.offerReplaceBonus(seat.id, playedBy, true);
   }
 
   /** "The next card that would change the target of this bleed is canceled

@@ -301,6 +301,8 @@ describe("waves E7 and E8", () => {
     });
     drive(engine, strikeTime(engine, "Alice"));
     pick(engine, "play:Rapid Change:superior");
+    // The question comes when the as-played window has closed.
+    drive(engine, () => state.frames.at(-1)?.kind === "choice");
     const yes = answer(state, engine);
     expect(yes).toBe(`choice:${VLAD}:V1:replaceBonus:draw`);
     engine.choose(yes);

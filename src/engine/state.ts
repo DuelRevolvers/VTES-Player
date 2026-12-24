@@ -699,6 +699,21 @@ export type DelayedDrawCondition =
    *  docs/hunt-success-design.md §5 */
   | "vampireHunts";
 
+/** What a played card is owed once the as-played window has closed: "even
+ *  drawing to replace cards, comes after this time period" (p. 7).
+ *  docs/replacement-timing-design.md §3 */
+export interface OwedDraw {
+  seat: SeatId;
+  /** The replacement is still to be drawn. Absent once it is drawn, or if
+   *  the card draws none now (a store play, a "do not replace until"). */
+  draw?: true;
+  /** The minion play, for `replaceBonusDraw`. */
+  by?: PlayedBy;
+  /** Ask the cards that print "when <this vampire> plays a card" (Ira
+   *  Rivers), after the replacement. */
+  askPlayed?: true;
+}
+
 /** Where a card's own "do not replace until …" clause held its draw — one
  *  case per branch of `scheduleReplacement`, so a cancel can take exactly
  *  that hold back. docs/out-of-turn-cancels-design.md §5 */
@@ -1084,9 +1099,9 @@ export interface PermanentStatics {
    *  Discipline ("a card requiring Vicissitude Duality played"). The card's
    *  own handler words the question. docs/tzimisce-design.md §8.9
    *
-   *  `onPlay`: "WHEN Ira PLAYS a card that requires Auspex": asked as the
-   *  card is played, after its replacement if that is drawn then, and never
-   *  at a later replacement. docs/anarchs-design.md §8.4 */
+   *  `onPlay`: "WHEN Ira PLAYS a card that requires Auspex": asked when the
+   *  card's as-played window closes, after its replacement if that is drawn
+   *  then, and never at a later replacement. docs/anarchs-design.md §8.4 */
   replaceBonusDraw?: { acting?: true; type?: PlayCostCardType; requires?: string; onPlay?: true };
   /** "This ally can play NON-ACTION cards requiring basic \<D\> as a
    *  vampire" (Spectral Servitor) — p. 11's play-as-a-vampire rule with
@@ -6235,6 +6250,11 @@ export interface CardPlayFrame {
    *  cancelled with the card and the card is replaced normally
    *  [LSJ 20080630]. docs/out-of-turn-cancels-design.md §5 */
   heldReplacement?: HeldReplacement;
+  /** The draws that wait for this card's as-played window to close, in the
+   *  order the cards were played: its own replacement, and those of the
+   *  cancels and wakes played inside the window.
+   *  docs/replacement-timing-design.md §3 */
+  owedDraws?: OwedDraw[];
   /** KRCG abbreviations of the Disciplines this card's chosen mode
    *  requires, denormalized when the frame is pushed so a
    *  cancel-as-played effect can filter by them ("cancel a combat card

@@ -948,7 +948,7 @@ All but row 9 are fixed:
 | 6 | A weapon destroyed in the same strike step lost its marks | Fixed in 0.13.80 |
 | 7 | Haymaker's bonus also applied to an additional hand strike | The initial strike only |
 | 8 | The game stopped. A minion committed to a gun by its maneuver had no options after Immortal Grapple | The minion gets no strike [TOM 19951217]. The commitment ends there, so an additional strike is free |
-| 9 | The engine draws a replacement before the as-played period (page 7 puts it after), and `handSizeOf` ignores held replacements | Not fixed. D8 handles it for Infernal Pursuit only (§14.4) |
+| 9 | The engine draws a replacement before the as-played period (page 7 puts it after), and `handSizeOf` ignores held replacements | The draw timing is fixed for every card (`docs/replacement-timing-design.md`). The hand size isn't |
 | 10 | After Haymaker fixed a hand strike, or Wind Dance fixed a dodge, weapons and granted strikes were still offered | `strikeForced` in `state.ts`, asked by each strike source in play |
 | 11 | A card's "use a weapon strike" (Undead Strength, Brute Force) doesn't ask whether the minion can use equipment | Fixed in wave D8, for every card that strikes with a weapon in play: `orMeleeWeapon` (Undead Strength, Brute Force) and `orRangedWeapon` (Projectile) both ask `equipmentBarred` |
 
@@ -1149,7 +1149,8 @@ additional strike.
 
 ### 14.4 Infernal Pursuit
 
-**The replacement path today.**
+**The replacement path when this was built.** Since then, every replacement
+waits for the as-played period to end (`docs/replacement-timing-design.md`).
 
 1. `scheduleReplacement` runs as the card is played. It
    holds the draw if the card says so, or calls `drawToReplace` at once.

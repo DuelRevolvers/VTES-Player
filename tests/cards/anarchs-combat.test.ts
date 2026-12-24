@@ -374,6 +374,8 @@ describe("Improvised Tactics (100965)", () => {
       stock(s, "Alice", 12);
       must(s, "M").blood = 0;
     });
+    // Trap's own replacement is drawn when its as-played window closes.
+    drive(engine, () => !state.frames.some((f) => f.kind === "cardPlay"));
     const library = seat(state, "Alice").library.length;
     drive(engine, combatOver(state));
     expect(must(state, "M").inTorpor).toBe(true);

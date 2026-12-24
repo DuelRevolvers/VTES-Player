@@ -99,10 +99,12 @@ function equipFromHand(name: string, setup: (state: GameState) => void = () => {
   return { state, engine };
 }
 
-/** Pass the equip action to resolution (the NRA PAC trace). */
-function resolveUnblocked(engine: VtesEngine): void {
+/** Pass the equip action to resolution (the NRA PAC trace). `announced` runs
+ *  once the card's as-played window has closed and its action is under way. */
+function resolveUnblocked(engine: VtesEngine, announced: () => void = () => {}): void {
+  runTrace(engine, [["Alice", "pass"], ["Bob", "pass"], ["Carol", "pass"]]);
+  announced();
   runTrace(engine, [
-    ["Alice", "pass"], ["Bob", "pass"], ["Carol", "pass"],
     ["Alice", "pass"], ["Bob", "pass"], ["Carol", "pass"],
     ["Alice", "pass"], ["Bob", "pass"], ["Carol", "pass"],
     ["Alice", "pass"], ["Bob", "pass"], ["Carol", "pass"],
@@ -116,9 +118,11 @@ function resolveUnblocked(engine: VtesEngine): void {
 describe("Baseball Bat (100137)", () => {
   it("unlocks the equipper at the end of the turn, and replaces after the action", () => {
     const { state, engine } = equipFromHand("Baseball Bat");
-    // "Do not replace until after this action": announced, not yet drawn.
-    expect(state.seats[0]!.library.map((c) => c.id)).toEqual(["lib1"]);
-    resolveUnblocked(engine);
+    resolveUnblocked(engine, () => {
+      // "Do not replace until after this action": announced, not yet drawn.
+      expect(state.frames.at(-1)?.kind).toBe("action");
+      expect(state.seats[0]!.library.map((c) => c.id)).toEqual(["lib1"]);
+    });
     expect(find(state, "V1").attached.map((p) => p.card.name)).toEqual(["Baseball Bat"]);
     expect(state.seats[0]!.library).toEqual([]);
     expect(find(state, "V1").locked).toBe(true);
@@ -183,7 +187,9 @@ describe("Baseball Bat (100137)", () => {
       throw new Error("Arson not offered");
     }
     runTrace(engine, [["Alice", play]]);
-    passUntil(engine, "pass");
+    // Close the card's as-played window, which announces the action.
+    runTrace(engine, [["Alice", "pass"], ["Bob", "pass"], ["Carol", "pass"]]);
+    expect(state.frames.at(-1)?.kind).toBe("action");
     expect(state.seats[0]!.library.map((c) => c.id)).toEqual(["lib1"]);
   });
 

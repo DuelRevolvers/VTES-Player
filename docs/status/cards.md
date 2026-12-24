@@ -8,7 +8,7 @@ No bundle is open. The owner chooses the next one.
 
 Bundles A to H are finished. Bundle H, Anarchs, was the last (December 24, 2026; `docs/anarchs-design.md` §8). Its three decks are whole. It also built the merge of a base and an advanced vampire (§8.8), so an advanced vampire can now join the pool when its own text and its `[MERGED]` line are built.
 
-One known engine gap has no owner decision yet: the engine draws a replacement before the as-played period, and page 7 puts the draw after it (`docs/brujah-camarilla-design.md` §13.8, row 9). Only Infernal Pursuit draws at the right time.
+One known engine gap has no owner decision yet: page 7 says that cards replaced later reduce your hand size, but `handSizeOf` ignores held replacements (`docs/replacement-timing-design.md` §7).
 
 The prisci vote as one block of 3, decided by their ballots (`docs/ballots-design.md` §2).
 ## Waiting on the owner
@@ -16,7 +16,7 @@ The prisci vote as one block of 3, decided by their ballots (`docs/ballots-desig
 - **While your copy of a vampire is contested, can you influence out another copy?** Built as no, because the new copy would contest your own card (`docs/anarchs-design.md` §8.1).
 - **Does an Anarch ally lower the cost of the Become Anarch action?** Built as yes, because page 24 says "at least 1 other ready Anarch" and not "vampire" (`docs/anarchs-design.md` §8.2).
 - **Does a vampire that became Anarch keep the new sect when it moves to the uncontrolled region?** Built as yes (`docs/anarchs-design.md` §8.2).
-- **Does Ira Rivers's additional draw come as the card is played, even if that card is replaced later (Read the Winds)?** Built as yes, because the card says "when Ira plays", not "after you replace" (`docs/anarchs-design.md` §8.4).
+- **Does Ira Rivers's additional draw come when the card's as-played window closes, even if that card is replaced later (Read the Winds)?** Built as yes, because the card says "when Ira plays", not "after you replace" (`docs/anarchs-design.md` §8.4).
 - **Does Tranquility Shield, played later in the same round, cancel the press that Frenzy gave the round?** Built as yes, because the press is an effect of a frenzy card used on that vampire (`docs/anarchs-design.md` §8.6).
 - **Does the Improvised Tactics draw come before the first press?** Built as yes, so the card drawn can be the press (`docs/anarchs-design.md` §8.6).
 - **While "cannot use equipment" lasts, can the Methuselah still draw with Learjet or Shilmulo Tarot?** Built as yes, because the cards say "you", and the bar is on the minion (`docs/anarchs-design.md` §8.7).
