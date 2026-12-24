@@ -216,6 +216,10 @@ export type LegalOption =
        *  content is outside the summary vocabulary — which is a real
        *  answer, not a missing one. */
       effects?: PlayEffect[];
+      /** A strike card played for its maneuver, which chooses the strike too
+       *  (p. 29): whether that strike reaches at long range. Set only in the
+       *  determine range step, for the reason `rangedStrikeAvailable` is. */
+      strikeManeuver?: { reaches: boolean };
     }
   /** An answer to a ChoiceFrame;  carries the picked value(s). */
   | {
@@ -268,7 +272,9 @@ export type LegalOption =
       id: string;
       kind: "chooseStrike";
       label: string;
-      strike: StrikeKind;
+      /** `card`: the strike of the strike card played for its maneuver this
+       *  round (`CombatFrame.heldStrike`). */
+      strike: StrikeKind | "card";
       /** Which equipment a `burnEquipment` strike destroys — chosen with
        *  the strike, so it rides in the option id. */
       params?: Record<string, string>;

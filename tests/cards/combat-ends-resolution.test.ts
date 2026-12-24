@@ -27,7 +27,7 @@ import { registryFor } from "../../src/cards/effects/handplay.ts";
 import type { ActionFrame, CombatFrame, DecisionPoint, GameState, HandCardDef, MinionState } from "../../src/engine/index.ts";
 import { VtesEngine, stunned } from "../../src/engine/index.ts";
 import { handCardDef } from "../../src/ui/handcards.ts";
-import { runTrace, testRegistry, threeSeatGame } from "../engine/fixtures.ts";
+import { registryWithout, runTrace, threeSeatGame } from "../engine/fixtures.ts";
 
 const catalog = catalogFile as unknown as CatalogFile;
 const card = (name: string): CatalogCard => {
@@ -87,7 +87,9 @@ function game(alice: Hand, bob: Hand = [], o: { blocker?: "W" | "M"; wBlood?: nu
   return state;
 }
 
-const engineFor = (state: GameState): VtesEngine => new VtesEngine(state, registryFor(state, testRegistry));
+/** Bundle G's wave G5 built Oubliette; here it's still played by hand. */
+const BASE = registryWithout(OUB);
+const engineFor = (state: GameState): VtesEngine => new VtesEngine(state, registryFor(state, BASE));
 const ids = (dp: DecisionPoint | null): string[] => (dp ? dp.options.map((o) => o.id) : []);
 const tool = (name: string, id: string, answer: string): string => `choice:${name}:${id}:hand:${answer}`;
 const combat = (state: GameState): CombatFrame | undefined =>

@@ -5,10 +5,20 @@
  */
 
 import { buildHandlerRegistry } from "../../src/cards/effects/cards.ts";
-import type { DecisionPoint, GameState, MinionState } from "../../src/engine/index.ts";
+import type { DecisionPoint, GameState, HandlerRegistry, MinionState } from "../../src/engine/index.ts";
 import { VtesEngine } from "../../src/engine/index.ts";
 
 export const testRegistry = buildHandlerRegistry();
+
+/** The registry as it was before `name` was built, for a hand-play test
+ *  whose subject has since been built: `registryFor` keeps a built handler
+ *  over a def of the same name. Throws when `name` isn't built, so a test
+ *  can't go on using it for nothing. */
+export function registryWithout(name: string): HandlerRegistry {
+  const { [name]: built, ...rest } = testRegistry;
+  if (!built) throw new Error(`${name} isn't built`);
+  return rest;
+}
 
 // ---------------------------------------------------------------------------
 // Game setup

@@ -945,6 +945,13 @@ export class HeuristicAgent implements Agent {
           if (!named || o.onTarget === "nothing") return w.selfOustGuard;
           if ((o.onTarget === "helps") !== (named.seat === me)) return w.selfOustGuard;
         }
+        // STEALTH TAKEN FROM A MINION (Darksight): burning the card helps
+        // only its bearer, so only this seat's own.
+        // docs/lasombra-design.md §8.4
+        const marked = view.seats
+          .flatMap((s) => s.minions)
+          .find((m) => m.attached.some((p) => p.card.id === o.source && p.statics.stealthWhenBleeding));
+        if (marked && findMinion(view, marked.id)?.seat !== me) return w.selfOustGuard;
         // Never the last blood (burning Bonecraft costs 2): a vampire on 0
         // must hunt (p. 21).
         const actor = findMinion(view, o.minion)?.m;
@@ -1870,6 +1877,10 @@ export class HeuristicAgent implements Agent {
         return w.strikeDamage + 1;
       case "stealBlood":
         return w.strikeDamage + 1;
+      case "card":
+        // Chosen when the card was played for its maneuver, and the only
+        // strike there is. docs/lasombra-design.md §8.5
+        return w.strikeDamage;
     }
     return 0;
   }
@@ -1988,6 +1999,17 @@ export class HeuristicAgent implements Agent {
     // vampire at 0 blood must hunt and can do nothing else (p. 21).
     const payer = o.minion === null ? null : findMinion(view, o.minion)?.m;
     if (payer && cost.blood > 0 && payer.blood - cost.blood <= 0) return w.selfOustGuard;
+
+    // A STRIKE CARD PLAYED FOR ITS MANEUVER (Shadow Strike, Slam) is
+    // `scoreManeuver`'s question, about the strike it commits to. The new
+    // range is the one that strike is made at, so it's worth a card only
+    // when it opens for a strike that reaches, or closes for one that
+    // doesn't. docs/lasombra-design.md §8.5
+    if (o.strikeManeuver) {
+      const long = view.combat?.range === "long";
+      if (long === o.strikeManeuver.reaches) return w.pass - 1;
+      return (long ? w.maneuverToClose : w.maneuverToOpen) - cost.blood * 0.5;
+    }
 
     // NEVER KEEP YOUR OWN PREY IN THE GAME. In the oust window a play saves
     // the Methuselah it names (Life Boon), and when that is our prey it

@@ -28,6 +28,7 @@ import type {
   PermanentInPlay,
   ReferendumFrame,
   SeatId,
+  Strike,
 } from "../engine/index.ts";
 import {
   PRISCI_BLOCK_VOTES,
@@ -205,6 +206,12 @@ const RANGE_LABEL: Record<CombatFrame["range"], string> = {
   long: "Long range",
 };
 
+/** The strike this side has chosen, a strike card played for its maneuver
+ *  included: the card is face up, and it's the strike they'll make (p. 29). */
+export function strikeShown(cf: CombatFrame, side: "acting" | "opposing"): Strike | null {
+  return cf.strikes[side] ?? cf.heldStrike?.[side] ?? null;
+}
+
 function combatSide(
   state: GameState,
   cf: CombatFrame,
@@ -216,7 +223,7 @@ function combatSide(
   const m = findMinion(state, id);
   const attached = m ? m.attached.filter((p) => p.card.id !== m.id) : [];
   const keys = [id, ...attached.map((p) => p.card.id)];
-  const strike = cf.strikes[role];
+  const strike = strikeShown(cf, role);
   return {
     role,
     id,

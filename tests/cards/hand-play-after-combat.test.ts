@@ -22,7 +22,7 @@ import { VtesEngine } from "../../src/engine/index.ts";
 import { handCardDef } from "../../src/ui/handcards.ts";
 import { handPrecons } from "../../src/ui/handprecons.ts";
 import { narrate } from "../../src/ui/narrate.ts";
-import { makeAlly, runTrace, testRegistry, threeSeatGame } from "../engine/fixtures.ts";
+import { makeAlly, registryWithout, runTrace, threeSeatGame } from "../engine/fixtures.ts";
 
 const catalog = catalogFile as unknown as CatalogFile;
 const card = (name: string): CatalogCard => {
@@ -79,7 +79,10 @@ function game(): GameState {
   return state;
 }
 
-const engineFor = (state: GameState): VtesEngine => new VtesEngine(state, registryFor(state, testRegistry));
+/** Bundle G's wave G5 built Oubliette, and it's the one card that prints this
+ *  clause, so these tests play it by hand as it was. */
+const BASE = registryWithout(OUB);
+const engineFor = (state: GameState): VtesEngine => new VtesEngine(state, registryFor(state, BASE));
 const ids = (dp: DecisionPoint | null): string[] => (dp ? dp.options.map((o) => o.id) : []);
 const tool = (name: string, id: string, answer: string): string => `choice:${name}:${id}:hand:${answer}`;
 const combat = (state: GameState): CombatFrame | undefined =>
@@ -516,11 +519,13 @@ describe("Parliament of Shadows", () => {
   });
 
   it("NEGATIVE control: with Oubliette's clause unread, Oubliette blocks it", () => {
+    // Oubliette is built (Bundle G wave G5), so the control puts it back
+    // outside the pool as well.
     const unread: CatalogFile = {
       ...catalog,
       cards: catalog.cards.map((c) =>
         c.name === OUB
-          ? { ...c, text: "[obt] Strike: combat ends.\n[OBT] As above, and the opposing minion burns 1 blood after combat ends." }
+          ? { ...c, status: "absent" as const, text: "[obt] Strike: combat ends.\n[OBT] As above, and the opposing minion burns 1 blood after combat ends." }
           : c,
       ),
     };

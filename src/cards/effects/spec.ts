@@ -201,6 +201,9 @@ export type EffectPrimitive =
       unlockForBlood?: number;
       /** "…can strike: combat ends during the first round". */
       combatEndsStrike?: boolean;
+      /** "…with 1 optional maneuver OR press during the resulting combat"
+       *  (Eyes of the Night superior): one credit, either kind. */
+      maneuverOrPress?: number;
     }
   /** The mirror, for the ACTING minion: "if this vampire is blocked, they
    *  can prevent 1 damage during the resulting combat" (Beast Meld);
@@ -272,8 +275,11 @@ export type EffectPrimitive =
    *  intercept" (Eyes of the Wild) — a repeatable, action-scoped grant. */
   | { kind: "grantBurnForIntercept" }
   /** "If this vampire blocks, put this card on the acting minion; you still
-   *  control it" (Melange) — attached at block success. */
-  | { kind: "attachToActorOnBlock" }
+   *  control it" (Melange) — attached at block success. With
+   *  `stealthWhenBleeding`, the card is really on the minion, and the minion
+   *  gets that much stealth when bleeding the reacting vampire's controller
+   *  (Darksight). docs/lasombra-design.md §8.4 */
+  | { kind: "attachToActorOnBlock"; stealthWhenBleeding?: number }
   /** "Change the target of the bleed" (Deflection: to a chosen other
    *  Methuselah; My Enemy's Enemy: to your predator's predator). */
   | {
@@ -948,7 +954,12 @@ export type EffectPrimitive =
        *  pool, since no V5 vampire prints it. §4 */
       notVsFlight?: boolean;
       riders?: {
+        /** The strike's own maneuver, used by playing the card in the
+         *  determine range step (p. 29). docs/lasombra-design.md §8.5 */
         maneuver?: number;
+        /** "…with 1 optional maneuver only usable to get to close range"
+         *  (Slam superior). */
+        maneuverOnlyToClose?: true;
         press?: number;
         /** "…with an optional press ONLY USABLE TO CONTINUE combat" (Mighty
          *  Grapple superior) — this round only, like `press`.
@@ -1134,8 +1145,13 @@ export type EffectPrimitive =
       /** "…put this card on this vampire", burnable for +1 stealth. */
       attachSelf?: boolean;
       /** "…if this vampire was blocked, they can burn N blood to continue
-       *  the action as if unblocked, with +M stealth." */
-      continueAction?: { bloodCost: number; stealth: number };
+       *  the action as if unblocked, with +M stealth." `action`: which
+       *  action it names, "a non-bleed non-political action" (Shadow
+       *  Body); omitted, any. */
+      continueAction?: { bloodCost: number; stealth: number; action?: HandUnblockedIf };
+      /** "…the opposing minion burns N blood or life after combat ends (even
+       *  at long range)" (Oubliette). docs/lasombra-design.md §8.5 */
+      burnBloodOpposing?: number;
       /** "Opposing vampire gains N blood (even at long range)" (Mercy for the
        *  Weak). docs/after-combat-payoffs-design.md §2 */
       gainBloodOpposing?: number;
@@ -1438,7 +1454,14 @@ export type EffectPrimitive =
    *  touch. `skipNextUnlock`: "…and the opposing vampire does not unlock as
    *  normal during their next unlock phase" (Coma superior), the one-shot
    *  `MinionState.skipNextUnlock`. docs/malkavian-design.md §10 */
-  | { kind: "strikeIncapacitate"; vampireOnly?: boolean; skipNextUnlock?: boolean }
+  | {
+      kind: "strikeIncapacitate";
+      vampireOnly?: boolean;
+      /** "Strike: burn the opposing ALLY" (Entombment). Not offered against
+       *  a vampire. docs/lasombra-design.md §8.5 */
+      allyOnly?: boolean;
+      skipNextUnlock?: boolean;
+    }
   /** "Strike, ranged: steal N blood" (Theft of Vitae). */
   | { kind: "strikeStealBlood"; amount: number; riders?: { maneuver?: number; press?: number } }
   /**

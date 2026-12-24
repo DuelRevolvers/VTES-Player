@@ -20,7 +20,7 @@ import type { ActionFrame, CombatFrame, DecisionPoint, GameState, HandCardDef } 
 import { VtesEngine } from "../../src/engine/index.ts";
 import { handCardDef } from "../../src/ui/handcards.ts";
 import { handPrecons } from "../../src/ui/handprecons.ts";
-import { runTrace, testRegistry, threeSeatGame } from "../engine/fixtures.ts";
+import { registryWithout, runTrace, threeSeatGame } from "../engine/fixtures.ts";
 
 const catalog = catalogFile as unknown as CatalogFile;
 const card = (name: string): CatalogCard => {
@@ -86,7 +86,10 @@ function game(extra: HandCardDef[] = []): GameState {
   return state;
 }
 
-const engineFor = (state: GameState): VtesEngine => new VtesEngine(state, registryFor(state, testRegistry));
+/** Bundle G's wave G5 built Shadow Body, and it's the one card that prints
+ *  this rider with its condition, so these tests play it by hand as it was. */
+const BASE = registryWithout(SB);
+const engineFor = (state: GameState): VtesEngine => new VtesEngine(state, registryFor(state, BASE));
 const ids = (dp: DecisionPoint | null): string[] => (dp ? dp.options.map((o) => o.id) : []);
 const tool = (name: string, id: string, answer: string): string => `choice:${name}:${id}:hand:${answer}`;
 const combat = (state: GameState): CombatFrame | undefined =>

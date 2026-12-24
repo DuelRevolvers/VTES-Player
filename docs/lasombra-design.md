@@ -1,6 +1,6 @@
 # Bundle G — Lasombra and Kiasyd
 
-Status: **waves G1 to G3 BUILT** (December 23, 2026; §8). The rest is planned.
+Status: **waves G1 to G5 BUILT** (December 23, 2026; §8). The rest is planned.
 The owner opened the bundle and said to use the recommended answer on each
 open question, so §5 records the answers that the waves use.
 
@@ -861,6 +861,23 @@ V5 "Lasombra" deck show different lines.
    Night Terrors' "combat ends" was offered in a round where only hand
    strikes can be used (Immortal Grapple), and against a minion that bars it
    (Dog Pack).
+10. **FIXED in G5 (§8.5). A strike card's maneuver was a credit for the whole
+    combat.** It must be used by playing the card in the determine range step,
+    and then that card is the strike (p. 29).
+11. **Aid from Bats' superior has no maneuver.** It prints "As above, with 1
+    optional press", which includes the basic maneuver. The spec has only the
+    press. Read only. Not fixed.
+12. **Obedient Flesh's maneuver lasts too long.** It prints "this round", but
+    the spec uses the credit for the whole combat. Read only. Not fixed.
+13. **A strike committed to a weapon stops additional strike cards and aim
+    cards from the hand.** Only strikes should be stopped (p. 29). Read only.
+    Not fixed.
+14. **Bots never reduce a bleed.** The score of a `modifyBleed` effect is its
+    amount times a positive weight, so a reducer such as Folderol scores below
+    a pass. Read only. Not fixed, because it changes how bots play cards that
+    are already built.
+15. **A strike card played by hand can't be played for its maneuver** in the
+    determine range step. Read only. Not fixed.
 
 ## 8. What was built
 
@@ -1003,3 +1020,95 @@ only once the block would succeed. They don't resign from a block, as before.
 **Tests.** `tests/cards/lasombra-stealth.test.ts`. The 12 cards of G2 and G3
 are in the fuzz decks. The deck percentages match §2 for deck P (82%), W (73%),
 and K (66%).
+
+### 8.4 Wave G4 (December 23, 2026)
+
+- **Aura Absorption and Folderol:** data, with an [aus] and a [myt] variant at
+  basic. Folderol's superior uses `onlyDuringBleed`.
+- **Fae Contortion:** data, with a cancel and two maneuvers at basic.
+  `cancelsAsPlayed` and `setsStrike` now take the variant, because one level
+  can hold a cancel and a maneuver.
+- **Eyes of the Night:** `maneuverOrPress` on `blockerCombatRider`.
+- **Darksight:** `stealthWhenBleeding` on `attachToActorOnBlock`. The card
+  remembers the vampire that played it. `currentStealth` compares that
+  vampire's controller with the bleed's current target, so the penalty follows
+  a bleed that's redirected.
+- **Lucita (G2):** `youngerSects` on `opposingInterceptPenalty`.
+
+**What differs from the design**
+
+1. **Folderol is offered on a bleed that's already 0.** The design's test said
+   it isn't, but a bleed can be reduced "to 0 or less" (p. 46), and a later
+   increase then starts from below 0. Built bleed reducers already work this
+   way.
+2. **Lucita's filter** is `youngerSects` beside `younger`, not a general `all`.
+
+**Reading.** Darksight's burn action prints no Ⓓ, so it's undirected, as
+Bonecraft's is. The owner's open question about such actions
+(`docs/tzimisce-design.md` §8.3) covers it.
+
+**Built cards whose behavior changed**
+
+- **Melange** is no longer attached if it left the ash heap before the block
+  [ANK 20220805]. It shares `attachToActorOnBlock` with Darksight.
+
+**Bots.** They burn a Darksight only when it's on their own minion.
+
+**Tests.** `tests/cards/lasombra-intercept.test.ts`.
+
+### 8.5 Wave G5 (December 23, 2026)
+
+- **Arms of the Abyss:** data.
+- **Entombment:** `allyOnly` on `strikeIncapacitate`.
+- **Shadow Body:** `continueAction.action`, the same condition that hand play
+  uses, read by the same helper (`blockedActionOf`).
+- **Oubliette:** `burnBloodOpposing` on `afterCombatEnds`, a rider of kind
+  `burnBlood`.
+- **Shadow Strike:** data, but its maneuver needed a rule that the engine
+  didn't have.
+
+**A maneuver on a strike card.** "To use a maneuver from a strike card, the
+minion plays the strike card during this step instead of during the choose
+strike step" (p. 29). The engine gave a credit when the strike was chosen, too
+late for that round, and the credit then lasted for the combat. Now:
+
+- The card is offered in the determine range step. `resolveCardPlay` puts its
+  strike in `CombatFrame.heldStrike` and maneuvers.
+- The minion is committed to that strike for the round. It can't play another
+  strike card or use a weapon's maneuver (`strikeManeuverBarred`).
+- In the choose strike step, its one option is `strike:card`. Other cards that
+  aren't strikes, such as additional strike cards, can still be played.
+- If the strike can't be made, such as a ranged one under Immortal Grapple,
+  the minion has no strike [TOM 19951217].
+- A minion that can't strike isn't offered the maneuver [LSJ 20001126].
+- If the card is canceled, there's no maneuver, and the strike is free (p. 30).
+
+**Built cards whose behavior changed**
+
+- **Aid from Bats (basic), Diversion [tha], Mercury's Arrow (basic), Slam
+  (superior), and Thrown Gate** use the maneuver as described earlier. Slam's
+  works only to get to close range, as it prints.
+- **Every weapon with a maneuver** refuses it when the bearer can't strike, or
+  is committed to another strike. An ability that grants a strike is refused
+  in the same way.
+- **Diversion's** [tha] line counts as a strike card, and its other lines
+  don't.
+
+**Shadow Body's action card.** The ruling that the action card must still be
+in the ash heap [LSJ 20070808-1] needs no code. The engine keeps a blocked
+action's card with the action until the action ends, so nothing can take it.
+
+**Hand play (§0.4).** The cases that used Shadow Body and Oubliette as unbuilt
+cards now take them out of the registry (`registryWithout` in
+`tests/engine/fixtures.ts`). The `burnWindow` rider stays for hand play.
+
+**Progress.** Parliament of Shadows is at 89%, Lasombra at 89%, and Kiasyd at
+80%, each a point above §2.
+
+**Bots.** They play a strike card for its maneuver when the new range suits the
+strike, and not when it already does. They value `strike:card` as they do the
+strike it holds.
+
+**Tests.** `tests/cards/lasombra-strikes.test.ts`, and
+`tests/ai/lasombra-scoring.test.ts` for both waves. All 11 cards are in the
+fuzz decks.

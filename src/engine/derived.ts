@@ -1668,6 +1668,16 @@ export function currentStealth(state: GameState, actionId: ActionId): number {
       // "Assamites get +1 stealth when bleeding" (The Khabar: Community).
       if (announced.actionKind === "bleed") {
         stealth += auraBonus(state, acting, "bleedStealth");
+        // "The attached minion gets -1 stealth when bleeding this reacting
+        // vampire's controller" (Darksight). The bleed's target as it stands,
+        // so a redirected bleed counts for the Methuselah it goes to.
+        const af = state.frames.find((f) => f.kind === "action" && f.actionId === actionId);
+        const target = af?.kind === "action" ? af.target : announced.target;
+        for (const p of acting.attached) {
+          const s = p.statics.stealthWhenBleeding;
+          if (!s) continue;
+          if (target === (findMinion(state, s.vampire)?.controller ?? s.seat)) stealth += s.amount;
+        }
       }
       // "Sabbat vampires get −1 stealth during HUNT actions" (Festivo dello
       // Estinto) — written beside its sibling on purpose, and signed: this is
@@ -2190,6 +2200,9 @@ export function blockerMatchesFilter(
     youngerThan?: MinionId;
     sects?: string[];
     clans?: string[];
+    /** Narrows `youngerThan` rather than adding to the union: "younger
+     *  SABBAT vampires" (Lucita). */
+    youngerSects?: string[];
   },
 ): boolean {
   if ((filter.kinds ?? []).includes(blocker.kind)) return true;
@@ -2201,7 +2214,9 @@ export function blockerMatchesFilter(
   if (filter.youngerThan !== undefined) {
     const older = actor && actor.id === filter.youngerThan ? actor : null;
     // "Younger" compares DERIVED capacity, so a granted point counts.
-    if (older && blocker.kind === "vampire" && capacityOf(blocker) < capacityOf(older)) {
+    const ofSect =
+      !filter.youngerSects || (blocker.sect !== null && filter.youngerSects.includes(blocker.sect));
+    if (older && ofSect && blocker.kind === "vampire" && capacityOf(blocker) < capacityOf(older)) {
       return true;
     }
   }
@@ -2277,6 +2292,7 @@ export function currentIntercept(
           ...(pen.kinds ? { kinds: pen.kinds } : {}),
           ...(pen.younger ? { youngerThan: actor.id } : {}),
           ...(pen.clans ? { clans: pen.clans } : {}),
+          ...(pen.youngerSects ? { youngerSects: pen.youngerSects } : {}),
         })
       ) {
         intercept -= pen.amount;

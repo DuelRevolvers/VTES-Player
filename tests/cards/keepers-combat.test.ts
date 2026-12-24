@@ -26,7 +26,7 @@ import type { Refusal } from "../../src/engine/refusals.ts";
 import { buildHandlerRegistry } from "../../src/cards/effects/cards.ts";
 import { registryFor } from "../../src/cards/effects/handplay.ts";
 import { handCardDef } from "../../src/ui/handcards.ts";
-import { runTrace, testRegistry, threeSeatGame } from "../engine/fixtures.ts";
+import { registryWithout, runTrace, testRegistry, threeSeatGame } from "../engine/fixtures.ts";
 
 const handlers = buildHandlerRegistry();
 
@@ -397,7 +397,8 @@ function psycheTable(
   for (const [s, id, name] of cards) seat(state, s).hand.push({ id, name });
   tweak(state);
   const log: Logged[] = [];
-  const engine = new VtesEngine(state, watching(registryFor(state, testRegistry), log));
+  // Bundle G's wave G5 built Oubliette; here it's still played by hand.
+  const engine = new VtesEngine(state, watching(registryFor(state, registryWithout(OUB)), log));
   runTrace(engine, [
     ["Alice", "bleed:V1"],
     ["Alice", "pass"], ["Bob", "pass"], ["Carol", "pass"],
@@ -1140,6 +1141,7 @@ describe("LOST_TO_NEW_COMBAT: every after-combat rider is sorted (question 6)", 
     gainBlood: { fate: "lost", card: "Mercy for the Weak" },
     stun: { fate: "lost", card: "Kiss of Cathari" },
     burnWindow: { fate: "lost", card: "Oubliette by hand" },
+    burnBlood: { fate: "lost", card: "Oubliette" },
     burnCard: { fate: "kept", card: "Trap" },
     returnStoredBlood: { fate: "kept", card: "Morbidity" },
     outcome: { fate: "kept", card: "a rush action's payoff" },

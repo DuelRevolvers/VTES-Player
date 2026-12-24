@@ -44,6 +44,7 @@ import { phaseBarFor, trackerFor, type Tracker } from "./steps.ts";
 import { chainFor, seatColorFor, type ChainLink } from "./chain.ts";
 import {
   stageWindowFor,
+  strikeShown,
   voteBreakdown,
   type BlockVotes,
   type CombatSide,
@@ -1061,7 +1062,7 @@ function combatStrip(state: GameState, who: StepWho, restore = false): string {
       <span>${esc(cf.range)} range</span>
       ${stepTracker(cf, who)}
       <span class="vs">${side(cf.acting, "acting")} <b>⚔</b> ${side(cf.opposing, "opposing")}</span>
-      <span>strikes: ${strikeOf(cf.strikes.acting)} / ${strikeOf(cf.strikes.opposing)}</span>
+      <span>strikes: ${strikeOf(strikeShown(cf, "acting"))} / ${strikeOf(strikeShown(cf, "opposing"))}</span>
       <span>pending damage: ${pending}</span>
       ${restore ? RESTORE_BUTTON : ""}
     </div>`;
