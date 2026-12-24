@@ -34,7 +34,6 @@ function screen(state: GameState, dp: DecisionPoint, over: Partial<RenderInput> 
     cardTextPx: 15,
     seatFaces: {},
     localSeat: "Alice",
-    stageWindows: true,
     ashOpen: null,
     canLeave: false,
     canChat: false,

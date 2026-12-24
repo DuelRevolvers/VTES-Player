@@ -260,12 +260,11 @@ describe("Save successful (owner request, 2026-11-28)", () => {
     expect(shell).toMatch(/\.savekeep[\s\S]{0,400}showSaved\(/);
     expect(shell).toMatch(/#botnames-save[\s\S]{0,3000}showSaved\(/);
     expect(shell).toMatch(/\.decksave[\s\S]{0,700}showSaved\(/);
-    expect(loop).toMatch(/saveAs\(name[\s\S]{0,600}showSaved\(/);
+    expect(loop).toMatch(/openSaveList\([\s\S]{0,400}showSaved\(/);
   });
 
   it("follows the downloads too (the owner's choice)", () => {
     expect(shell).toMatch(/#bk-download[\s\S]{0,400}showSaved\(/);
-    expect(loop).toMatch(/#download[\s\S]{0,200}showSaved\(/);
   });
 
   it("says nothing on the AUTOMATIC saves", () => {

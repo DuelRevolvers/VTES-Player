@@ -22,6 +22,6 @@ describe("minionName for a vampire that has left play", () => {
   });
 
   it("does not take another card's name from the ash heap", () => {
-    expect(minionName(table([{ id: "Bot 2-c8", name: "Nikolaus Vermeulen" }]), "Bot 2-c9")).toBe("Bot 2-c9");
+    expect(minionName(table([{ id: "Bot 2-c8", name: "Nikolaus Vermeulen" }]), "Bot 2-c9")).toBe("a minion");
   });
 });

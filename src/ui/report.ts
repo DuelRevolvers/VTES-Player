@@ -1,9 +1,11 @@
 /**
  * Report a problem (docs/meialua-ideas-design.md §8.5).
  *
- * ONE FILE, DOWNLOADED, SENT NOWHERE. The player attaches it to their
- * report themselves; the platform has no backend to send it to and is not
- * getting one (profiles are local only).
+ * ONE FILE: sent from the report form (`reportform.ts`), and offered as a
+ * download. The platform has no server, so it is posted to a small mail
+ * script (docs/report-mailer.md). It goes only when the player presses
+ * Send Report, and holds nothing about them or their device beyond what
+ * is below.
  *
  * WHAT IT HOLDS DEPENDS ON WHO MADE IT:
  *  - The HOST holds the engine, so a host's report carries the whole
@@ -36,6 +38,8 @@ export interface GameReport {
   createdAt: string;
   /** What the player typed about the problem. May be empty. */
   description: string;
+  /** The kind of problem the player chose. Older reports have none. */
+  category?: string;
   /** The log as this player's screen showed it, one line each. */
   log: string[];
   /** A host's report: the whole game, which replays exactly. */
@@ -101,6 +105,7 @@ export function isGameReport(value: unknown): value is GameReport {
   if (r.kind !== "vtes-report" || r.reportVersion !== 1) return false;
   if (typeof r.platformVersion !== "string" || typeof r.createdAt !== "string") return false;
   if (typeof r.description !== "string") return false;
+  if (r.category !== undefined && typeof r.category !== "string") return false;
   if (!Array.isArray(r.log) || !r.log.every((l) => typeof l === "string")) return false;
   // Exactly one of the two: a host's game or a guest's view.
   if ((r.save === undefined) === (r.guest === undefined)) return false;
@@ -142,6 +147,53 @@ export async function readReportFile(file: File): Promise<OpenedReport> {
  *  no command log, and a table that is only looked at needs none. */
 export function guestStateOf(report: { guest: NonNullable<GameReport["guest"]> }): GameState {
   return { ...report.guest.state, commandLog: [] } as unknown as GameState;
+}
+
+/**
+ * Where reports are sent: the mail script's web address
+ * (docs/report-mailer.md says how to get it). Empty means sending is off,
+ * and fails without a request. Never an email address: this repo is public.
+ */
+export const REPORT_URL = "";
+
+export interface SendOptions {
+  url?: string;
+  fetch?: typeof fetch;
+  timeoutMs?: number;
+  /** Cancels the send. */
+  signal?: AbortSignal;
+}
+
+/**
+ * Post a report to the mail script. True only for a readable reply with
+ * `ok: true`; never throws. The body is plain text on purpose: a JSON
+ * content type makes the browser ask permission first (a CORS preflight),
+ * which Google Apps Script can't answer.
+ */
+export async function sendReport(report: GameReport, options: SendOptions = {}): Promise<boolean> {
+  const { url = REPORT_URL, timeoutMs = 30_000, signal } = options;
+  if (url === "" || signal?.aborted) return false;
+  const abort = new AbortController();
+  const stop = (): void => abort.abort();
+  signal?.addEventListener("abort", stop);
+  const timer = setTimeout(stop, timeoutMs);
+  try {
+    const reply = await (options.fetch ?? fetch)(url, {
+      method: "POST",
+      headers: { "Content-Type": "text/plain;charset=utf-8" },
+      body: JSON.stringify(report),
+      credentials: "omit",
+      redirect: "follow",
+      signal: abort.signal,
+    });
+    const answer: unknown = await reply.json();
+    return (answer as { ok?: unknown } | null)?.ok === true;
+  } catch {
+    return false;
+  } finally {
+    clearTimeout(timer);
+    signal?.removeEventListener("abort", stop);
+  }
 }
 
 /** Offer the report as a .json download. */

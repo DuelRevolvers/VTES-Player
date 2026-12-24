@@ -81,9 +81,6 @@ label.tablekind { display: block; cursor: pointer; }
   .phasebar .tfull { display: none; }
   .phasebar .tshort { display: inline; }
 }
-/* The sentence beside a window's step tracker (§3.1). */
-.trackline { font-size: 12px; color: var(--ink); }
-
 /* A card played in a window's combat, framed in its player's colour (§3.3). */
 .chainlink {
   font-size: 12px; padding: 1px 6px; border-radius: 3px; cursor: default;
@@ -98,6 +95,30 @@ label.tablekind { display: block; cursor: pointer; }
   padding: 4px 12px; cursor: pointer; font-size: 12px;
 }
 .gear:hover { background: var(--line); }
+
+/* --- the header's Menu: above the table and the combat window (32), under
+   dialogs and their scrim (40) --- */
+.tmwrap { position: relative; flex: none; }
+#menu-btn { white-space: nowrap; }
+#menu-btn[aria-expanded="true"] { border-color: var(--gold); color: var(--gold); }
+.tmenu {
+  position: absolute; top: calc(100% + 8px); right: 0; width: 300px; z-index: 39;
+  max-height: calc(100vh - 80px); overflow-y: auto;
+  background: var(--panel); border: 1px solid var(--gold); border-radius: 6px; padding: 6px;
+  box-shadow: 0 8px 28px rgba(0, 0, 0, .65); text-align: left;
+}
+.tmenu[hidden] { display: none; }
+.tmenu h4 { margin: 8px 10px 4px; font-size: 12px; font-weight: 600; color: var(--dim); }
+.tmenu .tmgroup + .tmgroup { border-top: 1px solid var(--line); margin-top: 6px; }
+.tmenu .mi {
+  display: flex; align-items: center; justify-content: space-between; gap: 12px;
+  width: 100%; height: 34px; padding: 0 10px; box-sizing: border-box;
+  background: none; border: 0; border-radius: 4px; color: var(--ink);
+  font-size: 14px; text-align: left; cursor: pointer;
+}
+.tmenu .mi:hover:not(:disabled) { background: var(--line); }
+.tmenu .mi:disabled { opacity: .4; cursor: default; }
+.tmenu kbd { font: inherit; font-size: 12px; color: var(--dim); border: 1px solid var(--line); border-radius: 3px; padding: 0 6px; }
 
 /* --- the action bar, below the hand ------------------------------------ */
 
@@ -1240,15 +1261,6 @@ button.pile.opens:hover { border-color: var(--gold); color: var(--gold); }
   to { transform: scaleX(1); }
 }
 
-/* "Your decision" (§5.1). Not a dialog: no scrim, no focus, nothing that
-   stands between the player and the decision it is telling them about. */
-.tablenotice {
-  position: fixed; top: 14px; left: 50%; transform: translateX(-50%);
-  z-index: 1000; cursor: pointer;
-  background: var(--panel); color: var(--gold); border: 1px solid var(--gold);
-  border-radius: 6px; padding: 8px 18px; font-size: 14px; font-weight: 600;
-  box-shadow: 0 8px 28px rgba(0, 0, 0, .55);
-}
 /* The platform's own questions (dialog.ts), in place of the browser's
    confirm, prompt and alert. On document.body like the box above, so
    nothing here can lean on .shell's button and input styles. */
@@ -1284,6 +1296,47 @@ button.pile.opens:hover { border-color: var(--gold); color: var(--gold); }
 .askcard button.primary { background: var(--accent); border-color: var(--accent); }
 .askcard button.danger { color: var(--blood); border-color: var(--blood); }
 .askcard button:focus-visible { outline: 2px solid var(--gold); outline-offset: 2px; }
+
+/* The save list (savelist.ts) and the report form (reportform.ts). */
+.askcard.saves { width: min(680px, 92vw); max-height: 92vh; overflow: auto; }
+.askcard.rep { width: min(520px, 92vw); max-height: 92vh; overflow: auto; }
+.askcard h4 {
+  display: flex; justify-content: space-between; margin: 14px 0 6px;
+  font-size: 13px; font-weight: 600; color: var(--ink);
+}
+.askcard h4 span { font-weight: 400; color: var(--dim); }
+.askcard .err { color: var(--blood); margin: 6px 0 0; }
+.newsave { display: flex; gap: 8px; align-items: center; }
+.askcard .newsave input { flex: 1; min-width: 0; margin: 0; }
+.slist { display: flex; flex-direction: column; gap: 4px; max-height: min(380px, 48vh); overflow: auto; padding: 2px; }
+.srow { display: flex; flex: none; gap: 4px; align-items: stretch; }
+.askcard .srow .spick {
+  flex: 1; min-width: 0; display: grid; grid-template-columns: auto 1fr auto;
+  gap: 2px 8px; align-items: baseline; text-align: left; padding: 8px 12px;
+}
+.srow .spick b { grid-column: 1; grid-row: 1; font-size: 14px; overflow-wrap: anywhere; }
+.srow .spick i { grid-column: 2; grid-row: 1; font-style: normal; font-size: 12px; color: var(--gold); }
+.srow .sinfo { grid-column: 1 / -1; grid-row: 2; font-size: 12px; color: var(--dim); overflow-wrap: anywhere; }
+.srow .swhen { grid-column: 3; grid-row: 1; font-size: 12px; color: var(--dim); }
+.askcard .srow .spick:hover { border-color: var(--gold); background: var(--field); }
+.askcard .srow .sx { font-size: 12px; padding: 0 10px; background: none; }
+.askcard .srow .del { color: var(--blood); }
+.askcard .srow.auto .spick { border-color: #6d5c34; }
+.askcard .askrow .left { margin-right: auto; }
+.askcard.rep label { display: block; margin: 12px 0; font-size: 13px; color: var(--ink); }
+.askcard.rep label[hidden] { display: none; }
+.askcard select, .askcard textarea {
+  width: 100%; box-sizing: border-box; margin: 4px 0 2px;
+  background: var(--field); color: var(--ink);
+  border: 1px solid var(--line); border-radius: 4px; padding: 6px 8px;
+  font-family: inherit; font-size: 13px;
+}
+.askcard select:focus, .askcard textarea:focus { outline: 1px solid var(--gold); }
+.askcard textarea { resize: vertical; }
+.askcard.rep .why { display: block; font-size: 12px; color: var(--blood); }
+.askcard.rep .why:empty { display: none; }
+.askcard.rep .fine { font-size: 12px; color: var(--dim); }
+.askcard button:disabled { opacity: .6; cursor: default; }
 
 /* Saved games. The same row as a saved deck's, with one more column: when
    it was saved, which is what tells two games at the same table apart. */
@@ -2325,12 +2378,11 @@ button.keybind.capturing { color: var(--gold); border-color: var(--gold); }
 #decision.byhand > .handmenu { flex: 0 1 var(--hm-h); }
 /* The menu is the tallest footer there is: smaller cards, still whole. */
 .stagewin:has(#decision.byhand) { --sw-ch: clamp(90px, 16vh, 260px); }
-/* On a short screen the rows need the height more: the step line goes (the
-   title still says the round and range), and the footer takes its share. */
+/* On a short screen the rows need the height more: the cards shrink, and
+   the footer takes its share. */
 @media (max-height: 800px) {
   #decision.byhand { --hm-h: 30vh; }
   .stagewin:has(#decision.byhand) { --sw-ch: 80px; }
-  .stagewin:has(#decision.byhand) .swtrack { display: none; }
   .stagewin:has(#decision.byhand) .swfoot { max-height: 66%; }
 }
 .stagewin .swfoot > #decision.byhand { flex-wrap: nowrap; align-items: stretch; }
@@ -2344,7 +2396,6 @@ button.keybind.capturing { color: var(--gold); border-color: var(--gold); }
 .stagewin .swfoot > .decision:not(.thinking):not(.over) > :not(.ogroup) { flex: 1 0 100%; margin: 0; }
 .stagewin .swfoot .ogroup { flex: 0 1 auto; max-width: 100%; margin: 0; align-items: center; }
 .stagewin .swfoot .olabel { min-width: 0; max-width: 150px; flex: none; text-align: left; }
-.stagewin .swtrack { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
 .stagewin .swsides { display: flex; align-items: flex-start; gap: 12px; }
 .stagewin .swvs { align-self: center; font-size: 22px; color: var(--gold); }
 .stagewin .swside,
@@ -2399,6 +2450,7 @@ body:has(#tut-veil) .stagewin:has(.hinted) { z-index: 900; pointer-events: none;
 .stagewin .swseats { border-collapse: collapse; font-size: 12px; width: 100%; }
 .stagewin .swseats th,
 .stagewin .swseats td { text-align: left; padding: 3px 6px; border-bottom: 1px solid var(--line); }
+.stagewin .swseats td:first-child { white-space: nowrap; }
 .stagewin .swblock { font-size: 12px; padding: 4px 6px; }
 
 /* Rulings (docs/meialua-ideas-design.md §8.1) and the Judge (§8.2). */

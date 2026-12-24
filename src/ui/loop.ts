@@ -24,15 +24,16 @@ import { cardText } from "./cardinfo.ts";
 import { wireCardSuggest } from "./cardlinks.ts";
 import { chatProblem, onChat } from "./chat.ts";
 import { DevServerSink, GameLog } from "./gamelog.ts";
-import { downloadSave, readSaveFile } from "./history.ts";
-import { downloadReport, guestReport, hostReport } from "./report.ts";
-import { autoSave, loadSaves, saveAs } from "./savedgames.ts";
-import { showNotice, showSaved } from "./notice.ts";
+import { guestReport, hostReport } from "./report.ts";
+import { openReportForm } from "./reportform.ts";
+import { openLoadList, openSaveList } from "./savelist.ts";
+import { autoSave, loadSaves } from "./savedgames.ts";
+import { showSaved } from "./notice.ts";
 import { copyDeck, type CopyableDeck } from "./deckcopy.ts";
-import { alertFor, alertMessage, startTitleBlink } from "./alert.ts";
+import { alertFor, startTitleBlink } from "./alert.ts";
 import { cuesBetween, loadSounds, playCues, soundSnap, wakeSound, type SoundSnap } from "./sound.ts";
 import type { NudgeView } from "./nudge.ts";
-import { nudgeButton, nudgedMessage } from "./nudge.ts";
+import { nudgeButton } from "./nudge.ts";
 import type { Ping, PingTarget } from "./ping.ts";
 import { PING_MAX_PX, PING_MS, pingSelector, pingTargetOf } from "./ping.ts";
 import { guardNow, type GuardKeep } from "./misclick.ts";
@@ -326,7 +327,7 @@ export interface TableIdentity {
   playedMs?: number;
   /** The report this table is showing (§8.5), with a `ReplayTransport`:
    *  what the player wrote, and the platform and time that wrote it. */
-  report?: { description: string; platformVersion: string; createdAt: string };
+  report?: { description: string; category?: string; platformVersion: string; createdAt: string };
 }
 
 /** The decision on the table, or none. Named because `waitingFor` reads
@@ -507,6 +508,9 @@ export class DebugApp {
     if (!keyListening) {
       keyListening = true;
       document.addEventListener("keydown", (ev) => activeTable?.onKey(ev));
+      // A click elsewhere closes the header's Menu. On the way down, so a
+      // handler that stops the click can't leave it open.
+      document.addEventListener("click", (ev) => activeTable?.onClickAway(ev), true);
       // An open card menu is placed by measurement, so measure again.
       window.addEventListener("resize", () => activeTable?.placeCardMenus());
     }
@@ -854,6 +858,7 @@ export class DebugApp {
     // thrown away — see `saveScroll`.
     this.saveScroll();
     this.saveHandMenu();
+    const menuFocus = this.menuFocus();
     const dp = this.transport.decision();
     const state = this.transport.view();
     this.pruneSelection(dp, state);
@@ -1008,7 +1013,8 @@ export class DebugApp {
       volume: this.settings.volume,
       misclickGuard: this.settings.misclickGuard,
       guard: guard.remainingMs > 0 ? guard : null,
-      stageWindows: this.settings.stageWindows,
+      menuOpen: this.menuOpen,
+      nudgedFrom: this.nudge !== null && this.nudge.seq === dp?.seq ? this.nudge.from : null,
       stageWindowMin: this.stageWindowMin,
       handMenuView: this.handMenuView,
       transferPlan: this.transferPlan,
@@ -1039,6 +1045,7 @@ export class DebugApp {
     this.numberOptions();
     this.restoreScroll();
     this.restoreHandMenu();
+    if (menuFocus) this.root.querySelector<HTMLElement>(`#${menuFocus}`)?.focus({ preventScroll: true });
     this.placeCardMenus();
     // Keep the event log pinned to the newest entry, unless the reader had
     // scrolled up (see `saveScroll`).
@@ -1216,11 +1223,12 @@ export class DebugApp {
             .view()
             .seats.flatMap((s) => s.uncontrolled)
             .find((u) => r.stopped?.endsWith(`:${u.card.id}`))?.card.name;
-          showNotice(
-            `Sent ${r.sent} of ${plan.steps.length} transfers. Stopped at ${
+          void tell({
+            title: "Not all transfers were sent",
+            body: `Sent ${r.sent} of ${plan.steps.length} transfers. Stopped at ${
               name ?? r.stopped
             }: that transfer is no longer offered.`,
-          );
+          });
         }
       })
       .catch((err: unknown) => {
@@ -1286,16 +1294,24 @@ export class DebugApp {
     });
     if (mine) this.alertSeq = mine.seq;
     else if (this.alertSeq === null) this.alertSeq = -1;
-    if (kinds.includes("notice") && mine) showNotice(alertMessage(mine));
     if (kinds.includes("tone")) playCues(["decision"], this.settings.volume);
     if (kinds.includes("title")) startTitleBlink();
   }
 
-  /** Somebody nudged this player (§5.2): the §5.1 alert, with the Alerts
-   *  switch not asked — a person asked for it. The chime plays only while
-   *  Sound is on (§11.2): every sound is under that one switch. */
+  /** Who nudged this player, and about which decision (`dp.seq`): the
+   *  bottom bar says so until that decision is answered. */
+  private nudge: { from: string; seq: number } | null = null;
+
+  /** Somebody nudged this player (§5.2): the bottom bar says who, and the
+   *  §5.1 alert plays with the Alerts switch not asked — a person asked for
+   *  it. The chime plays only while Sound is on (§11.2): every sound is
+   *  under that one switch. */
   private nudged(from: string): void {
-    showNotice(nudgedMessage(from));
+    const seq = this.transport.decision()?.seq;
+    if (seq !== undefined) {
+      this.nudge = { from, seq };
+      this.paint();
+    }
     if (this.settings.sound) playCues(["decision"], this.settings.volume);
     if (typeof document !== "undefined" && document.hidden) startTitleBlink();
   }
@@ -1693,12 +1709,91 @@ export class DebugApp {
     });
   }
 
+  /** The header's Menu is open. Kept here, so a repaint keeps it open. */
+  private menuOpen = false;
+
+  /** The id of the focused Menu button, or null: the repaint gives its new
+   *  self the focus back. */
+  private menuFocus(): string | null {
+    const el = typeof document === "undefined" ? null : document.activeElement;
+    return el && this.root.contains(el) && el.closest(".tmwrap") ? el.id : null;
+  }
+
+  /** Open or close the Menu in place: no repaint, which would replace the
+   *  button being clicked. */
+  private setMenu(open: boolean): void {
+    this.menuOpen = open;
+    const panel = this.root.querySelector<HTMLElement>("#tmenu");
+    if (panel) panel.hidden = !open;
+    this.root.querySelector("#menu-btn")?.setAttribute("aria-expanded", String(open));
+  }
+
   /**
-   * A shortcut. It presses a button that is on screen and nothing else,
-   * so it can never do what a click could not (keybinds.ts).
+   * A pop-up opened from the Menu, which has closed under it. A keyboard
+   * player was left on **Menu**; a repaint while the pop-up was up has
+   * replaced that button, so the new one gets the focus.
+   */
+  private async overMenu<T>(open: () => Promise<T>): Promise<T> {
+    const onMenu = typeof document !== "undefined" && document.activeElement?.id === "menu-btn";
+    const answer = await open();
+    if (onMenu) this.root.querySelector<HTMLElement>("#menu-btn")?.focus({ preventScroll: true });
+    return answer;
+  }
+
+  /**
+   * Menu and its items. A mouse click leaves no focus behind (`detail` is 0
+   * for the keyboard), so the next Space still passes; a keyboard player
+   * keeps their place, on **Menu** once they have chosen.
+   */
+  private wireMenu(): void {
+    const button = this.root.querySelector<HTMLButtonElement>("#menu-btn");
+    button?.addEventListener("click", (ev) => {
+      this.setMenu(!this.menuOpen);
+      if (ev.detail > 0) button.blur();
+    });
+    const panel = this.root.querySelector<HTMLElement>("#tmenu");
+    // Capture: closed before the item's own handler runs, which may repaint.
+    // A disabled item sends no click, so the Menu stays open on it.
+    panel?.addEventListener(
+      "click",
+      (ev) => {
+        if (!(ev.target as Element).closest("button")) return;
+        const hadFocus = panel.contains(document.activeElement);
+        this.setMenu(false);
+        if (!hadFocus) return;
+        if (ev.detail > 0) (document.activeElement as HTMLElement).blur();
+        else button?.focus({ preventScroll: true });
+      },
+      true,
+    );
+  }
+
+  /** A real click outside the Menu closes it. A shortcut's own click isn't
+   *  trusted, so passing priority by key leaves the Menu as it was. */
+  onClickAway(ev: Event): void {
+    if (!this.menuOpen || !ev.isTrusted) return;
+    if ((ev.target as Element | null)?.closest?.(".tmwrap")) return;
+    this.setMenu(false);
+  }
+
+  /**
+   * A shortcut. It presses a button of this table and nothing else, so it
+   * can never do what a click could not (keybinds.ts).
    */
   onKey(ev: KeyboardEvent): void {
-    if (!this.root.isConnected || !this.root.querySelector("#decision")) return;
+    if (!this.root.isConnected) return;
+    const inMenu = (ev.target as Element | null)?.closest?.(".tmwrap") != null;
+    // Escape closes the Menu and does nothing else.
+    if (this.menuOpen && ev.key === "Escape") {
+      ev.preventDefault();
+      ev.stopPropagation();
+      this.setMenu(false);
+      if (inMenu) this.root.querySelector<HTMLElement>("#menu-btn")?.focus({ preventScroll: true });
+      return;
+    }
+    // Space and Enter on a focused Menu button press that button.
+    if (inMenu && (ev.key === " " || ev.key === "Enter")) return;
+    if (!this.root.querySelector("#decision")) return;
     if (ev.repeat || typingIn(ev.target)) return;
     // While the tutorial's script runs, only its panel answers (§8.3).
     if (this.tutor) return;
@@ -1741,6 +1836,7 @@ export class DebugApp {
       description: report?.description ?? "",
       platformVersion: report?.platformVersion ?? PLATFORM_VERSION,
       createdAt: report?.createdAt ?? "",
+      ...(report?.category ? { category: report.category } : {}),
       seats: t.still ? [] : seats,
       handSeat: this.viewHand ?? t.nextSeat() ?? this.table.localSeat ?? seats[0] ?? null,
     };
@@ -2282,6 +2378,7 @@ export class DebugApp {
   }
 
   private wire(): void {
+    this.wireMenu();
     this.wireHand();
     this.wireTable();
     this.wireChoiceList();
@@ -2428,9 +2525,6 @@ export class DebugApp {
         this.paint();
       });
     }
-    // Report a problem (§8.5). THE GAME AS IT WAS AT THE CLICK, as with
-    // Save: the dialog does not stop the table, so the report is of the
-    // moment the player saw the problem, not of when they finished typing.
     // THE REPORT VIEWER (§8.5). The transport moves and says so; the
     // table repaints on its notice, as it does for any game.
     if (this.transport instanceof ReplayTransport) {
@@ -2447,26 +2541,20 @@ export class DebugApp {
         });
       }
     }
-    on("#report", async () => {
+    // Report a problem (§8.5). THE GAME AS IT WAS AT THE CLICK, as with
+    // Save: the form does not stop the table, so the report is of the
+    // moment the player saw the problem, not of when they finished typing.
+    on("#report", () => {
       const state = this.transport.view();
       const save = history ? this.snapshot(history) : null;
       const seat = this.table.localSeat ?? null;
-      const text = await askText({
-        title: "Report a problem",
-        // The question goes last, right over the box: the box itself has
-        // only a screen-reader label (as the kick dialog does it).
-        body:
-          "This downloads a file about this game. Nothing is sent anywhere: attach the file to your report.\n\n" +
-          (save
-            ? "The file holds the whole game, including every player's hand and deck."
-            : "You don't hold the game's full record, so the file holds only what your seat can see.") +
-          "\n\nWhat went wrong?",
-        label: "What went wrong?",
-        ok: "Download report",
-      });
-      if (text === null) return;
-      downloadReport(save ? hostReport(save, state, text.trim()) : guestReport(seat, state, text.trim()));
-      showSaved("The report is in your browser's downloads.");
+      void this.overMenu(() =>
+        openReportForm({
+          host: save !== null,
+          make: ({ description }) =>
+            save ? hostReport(save, state, description) : guestReport(seat, state, description),
+        }),
+      );
     });
     // The Hint panel (§7.3). A row points at its option; it never plays it.
     on("#hint-btn", () => {
@@ -2525,63 +2613,43 @@ export class DebugApp {
       on("#undo-action", () => this.rewindOrAsk("undoAction"));
       on("#restart", () => this.rewindOrAsk("restart"));
       on("#save", async () => {
-        // A NAME, because there is more than one slot now. Cancelling is
-        // not an error and neither is an empty box — both mean "no, not
-        // after all", and the automatic slot has this turn anyway.
-        const suggested = loadSaves().filter((s) => !s.auto).length + 1;
-        // THE GAME AS IT WAS AT THE CLICK. The name box does not freeze
-        // the table the way the browser's did (dialog.ts): bots go on
-        // playing while it is open, and the save is of the moment you
-        // asked for, not of whenever you finished typing.
+        // THE GAME AS IT WAS AT THE CLICK. The save list does not freeze
+        // the table: bots go on playing while it is open, and the save is
+        // of the moment you asked for.
         const snapshot = this.snapshot(history);
         const label = this.saveLabel();
-        const name = await askText({ title: "Save this game as", value: `Game ${suggested}`, ok: "Save" });
-        if (name === null || name.trim() === "") return;
-        const problem = saveAs(name, snapshot, label);
-        // Unlike the autosave, this was asked for — so a refusal is said
-        // out loud rather than swallowed, and so is a success (owner
-        // request, 2026-11-28). The Last game slot rewritten every turn
-        // says nothing: a box each turn would interrupt play.
-        if (problem) void tell({ title: "This game was not saved", body: problem });
-        else showSaved(`This game is saved as "${name.trim()}".`);
+        const saved = await this.overMenu(() => openSaveList({ snapshot, label }));
+        // A save somebody asked for says so (owner request, 2026-11-28);
+        // a refusal is said in the list. The Last game slot says nothing.
+        if (saved) showSaved(`This game is saved as "${saved.savedAs}".`);
       });
-      on("#download", () => {
-        downloadSave(this.snapshot(history));
-        showSaved("This game's file is in your browser's downloads.");
-      });
-      on("#load", () => {
+      on("#load", async () => {
         // Hidden while shared; refused too, in case a repaint is behind.
         if (this.shared()) return;
-        const input = document.createElement("input");
-        input.type = "file";
-        input.accept = "application/json";
-        input.addEventListener("change", () => {
-          const file = input.files?.[0];
-          if (!file) return;
-          void readSaveFile(file)
-            .then((save) => {
-              void history.load(save);
-              // A different game, so its own clock (§9.2).
-              this.clock = new PlayClock(save.playedMs ?? 0);
-              // THE AGENTS DO NOT COME WITH IT. `load` replaces the engine
-              // and leaves the transport's agents alone — which is right
-              // when the seats are the same game's and wrong when they are
-              // not, so a save that says who its bots were is honoured.
-              // Without this, loading someone else's file at the table
-              // leaves every seat waiting on a human who is not there.
-              if (save.botSeats && this.transport instanceof LocalTransport) {
-                // The save says how each bot was PLAYING, so a load resumes
-                // the same game rather than the same board.
-                attachSavedBots(this.transport, save, save.botSeats);
-              }
-              // Kinds remembered for the AI box belonged to the old game.
-              this.handedBack.clear();
-            })
-            .catch((err: unknown) =>
-              tell({ title: "That file could not be loaded", body: (err as Error).message }),
-            );
-        });
-        input.click();
+        const choice = await this.overMenu(() => openLoadList());
+        // Asked again: the table went on while the list was up.
+        if (!choice || this.shared()) return;
+        const save = choice.game;
+        try {
+          void history.load(save);
+          // A different game, so its own clock (§9.2).
+          this.clock = new PlayClock(save.playedMs ?? 0);
+          // THE AGENTS DO NOT COME WITH IT. `load` replaces the engine
+          // and leaves the transport's agents alone — which is right
+          // when the seats are the same game's and wrong when they are
+          // not, so a save that says who its bots were is honoured.
+          // Without this, loading someone else's file at the table
+          // leaves every seat waiting on a human who is not there.
+          if (save.botSeats && this.transport instanceof LocalTransport) {
+            // The save says how each bot was PLAYING, so a load resumes
+            // the same game rather than the same board.
+            attachSavedBots(this.transport, save, save.botSeats);
+          }
+          // Kinds remembered for the AI box belonged to the old game.
+          this.handedBack.clear();
+        } catch (err) {
+          void tell({ title: "That game could not be loaded", body: (err as Error).message });
+        }
       });
     }
 
@@ -2991,15 +3059,7 @@ export class DebugApp {
       playCues(["decision"], this.settings.volume);
     });
 
-    // Combat and vote windows (§3.10): this client's own, so wired for
-    // every transport, and repainted at once so the window opens or shuts.
-    const windows = this.root.querySelector<HTMLInputElement>("#stage-windows");
-    windows?.addEventListener("change", () => {
-      this.settings.stageWindows = windows.checked;
-      saveSettings(this.settings);
-      this.paint();
-    });
-    // The two event switches (§3.2), this client's own like the windows.
+    // The two event switches (§3.2), this client's own.
     const eventSwitch = (sel: string, set: (on: boolean) => void): void => {
       const box = this.root.querySelector<HTMLInputElement>(sel);
       box?.addEventListener("change", () => {

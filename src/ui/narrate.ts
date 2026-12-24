@@ -11,14 +11,24 @@
  *  - Never leak. The log is rendered from the same redacted state the table
  *    is, so a card the viewer may not see is described as "a card".
  *
- * Anything without a sentence falls through to a readable last resort
- * rather than being hidden — an unnarrated event is a gap to fill, not a
- * thing to swallow.
+ * Every event type has a case, and the switch is exhaustive: a new type is
+ * a compile error here until somebody writes its sentence, or decides that
+ * it has none because the line beside it already says it.
  */
 
-import type { BlockSide, GameEvent, GameState, HandZone, MinionId } from "../engine/index.ts";
+import { disciplineName } from "../cards/catalog.ts";
+import type {
+  ActionKind,
+  BlockSide,
+  GameEvent,
+  GameState,
+  HandZone,
+  MinionId,
+  SeatId,
+  VampireTitle,
+} from "../engine/index.ts";
 import { isFaceDown } from "../engine/index.ts";
-import { PLACEHOLDER } from "../engine/wire.ts";
+import { PLACEHOLDER, sightOf } from "../engine/wire.ts";
 
 /** How important a line is — the log dims the routine bookkeeping. */
 export type LogWeight = "major" | "normal" | "minor";
@@ -28,7 +38,136 @@ export interface LogLine {
   weight: LogWeight;
 }
 
-/** Resolve a minion id to its name, wherever it is on the table. */
+/** What the log itself says about the cards it names. */
+interface LogRecord {
+  /** The events read so far, as the engine appends to one array. */
+  read: number;
+  /** Every card that a PUBLIC event named, and the last seat that the event
+   *  gave it to. An id keeps its card for the whole game. */
+  cards: Map<string, { name: string; seat: SeatId | null }>;
+  /** The event type that last mentioned each card. */
+  last: Map<string, GameEvent["type"]>;
+  /** The trips to an ash heap that no line beside them explains. */
+  unexplained: WeakSet<GameEvent>;
+  /** The log's length when the table was last looked over (`rememberTable`). */
+  lookedAt: number;
+  /** The terms of each referendum, in its caller's words, kept from when it
+   *  was on the table. */
+  terms: WeakMap<GameEvent, string>;
+}
+
+const records = new WeakMap<GameState["eventLog"], LogRecord>();
+
+/** The events that put a card in an ash heap and have a line of their own,
+ *  or follow one ("plays X"). */
+const EXPLAINS_ASH_HEAP: ReadonlySet<GameEvent["type"]> = new Set<GameEvent["type"]>([
+  "CardPlayed",
+  "CardResolved",
+  "CardCanceled",
+  "CardFailed",
+  "CardDiscarded",
+  "CardBurned",
+  "LibraryTopBurned",
+  "PermanentBurned",
+]);
+
+/**
+ * Read the log once and keep it: a card that has left the table is still
+ * named by the public event that showed it. Only events that EVENT_SIGHT
+ * calls public are read, so nothing here names a card the table never saw.
+ */
+function recordOf(log: GameState["eventLog"]): LogRecord {
+  let rec = records.get(log);
+  if (!rec || rec.read > log.length) {
+    rec = {
+      read: 0,
+      cards: new Map(),
+      last: new Map(),
+      unexplained: new WeakSet(),
+      lookedAt: -1,
+      terms: new WeakMap(),
+    };
+    records.set(log, rec);
+  }
+  for (; rec.read < log.length; rec.read++) {
+    const ev = log[rec.read]!;
+    const e = ev as { cardId?: unknown; name?: unknown; minion?: unknown; seat?: unknown; controller?: unknown };
+    if (typeof e.cardId !== "string" || e.cardId === PLACEHOLDER) continue;
+    if (ev.type === "CardToAshHeap" && !EXPLAINS_ASH_HEAP.has(rec.last.get(e.cardId) ?? ev.type)) {
+      rec.unexplained.add(ev);
+    }
+    rec.last.set(e.cardId, ev.type);
+    if (sightOf(ev) !== "public" || typeof e.name !== "string") continue;
+    if (e.name === PLACEHOLDER || isFaceDown({ name: e.name })) continue;
+    const before = rec.cards.get(e.cardId);
+    const seat = ev.type === "PermanentEnteredPlay" ? (ev.controller ?? ev.seat) : (before?.seat ?? null);
+    rec.cards.set(e.cardId, { name: e.name, seat });
+    // A contested or recruited minion has an id of its own beside its card's.
+    const named = ev.type === "ContestBegan" || ev.type === "AllyEnteredPlay" || ev.type === "VampireTokenEnteredPlay";
+    if (named && ev.minion !== undefined) rec.cards.set(ev.minion, { name: e.name, seat });
+  }
+  return rec;
+}
+
+/** A peer is sent a new log with every message, so what it remembers is kept
+ *  by the wire's stand-in ID, which is random and never means two cards. */
+const WIRE_ID = /^k:[0-9a-f]{12}$/;
+const wireNames = new Map<string, string>();
+
+/**
+ * Remember the minions that are face up in play. An ousted Methuselah's
+ * minions leave the game with no event that names them (p. 43), and the
+ * whole log above still talks about them. Asked once for each new length of
+ * the log. A game that is loaded or rewound starts with nothing remembered.
+ */
+function rememberTable(state: GameState): void {
+  const rec = recordOf(state.eventLog);
+  if (rec.lookedAt === state.eventLog.length) return;
+  rec.lookedAt = state.eventLog.length;
+  for (const seat of state.seats) {
+    for (const x of seat.minions) {
+      if (isFaceDown(x) || x.id === PLACEHOLDER) continue;
+      if (WIRE_ID.test(x.id)) wireNames.set(x.id, x.name);
+      else if (!rec.cards.has(x.id)) rec.cards.set(x.id, { name: x.name, seat: null });
+    }
+  }
+}
+
+/** The name of a card in play, or of one that a public event named. Never a
+ *  card that is only in a hand or a pile. */
+function publicCard(state: GameState, id: string): { name: string; seat: SeatId | null } | null {
+  for (const seat of state.seats) {
+    for (const p of seat.permanents ?? []) {
+      if (p.card.id === id && !isFaceDown(p.card)) return { name: p.card.name, seat: p.controller ?? seat.id };
+    }
+    for (const x of seat.minions) {
+      for (const p of x.attached ?? []) {
+        if (p.card.id === id && !isFaceDown(p.card)) return { name: p.card.name, seat: p.controller ?? seat.id };
+      }
+    }
+  }
+  return recordOf(state.eventLog).cards.get(id) ?? null;
+}
+
+/** May the viewer read the card that this event names? The wire masks a
+ *  peer's log, but the host's own log is the engine's, so the host asks the
+ *  same rule (`EVENT_SIGHT`) here. `redactFor` gives `ownPiles` to the
+ *  viewer's seat alone, and only a state nobody redacted has a readable
+ *  library or crypt. */
+function mayRead(state: GameState, ev: GameEvent): boolean {
+  const sight = sightOf(ev);
+  if (sight === "public" || (sight.nameHidden && !sight.nameHidden(ev))) return true;
+  const viewer = state.seats.find((s) => s.ownPiles !== undefined)?.id ?? null;
+  if (viewer !== null) return sight.saw(ev, viewer);
+  const open = state.seats.some((s) => [...(s.library ?? []), ...(s.crypt ?? [])].some((c) => !isFaceDown(c)));
+  return open || sight.saw(ev, null);
+}
+
+/** What a minion is called when nothing public names it any more. */
+const A_MINION = "a minion";
+
+/** Resolve a minion id to its name, wherever it is on the table. Never the
+ *  id: a minion that nothing names any more is "a minion". */
 export function minionName(state: GameState, id: MinionId | null | undefined): string {
   if (!id) return "someone";
   for (const seat of state.seats) {
@@ -45,11 +184,7 @@ export function minionName(state: GameState, id: MinionId | null | undefined): s
   for (const seat of state.seats) {
     for (const c of seat.ashHeap ?? []) if (c.id === id) return c.name;
   }
-  for (const ev of state.eventLog) {
-    if (ev.type === "AllyEnteredPlay" && ev.minion === id) return ev.name;
-    if (ev.type === "VampireTokenEnteredPlay" && ev.minion === id) return ev.name;
-  }
-  return id;
+  return recordOf(state.eventLog).cards.get(id)?.name ?? wireNames.get(id) ?? A_MINION;
 }
 
 /** "Alice's Nikolaus Vermeulen" — a minion with its controller. */
@@ -63,36 +198,30 @@ export function owned(state: GameState, id: MinionId | null | undefined): string
   return minionName(state, id);
 }
 
-/** A card name the viewer is allowed to read, or a neutral placeholder. */
-function cardName(state: GameState, cardId: string, known?: string): string {
-  if (known && !isFaceDown({ name: known })) return known;
+/** A drawn card's name, while it is in a hand that the viewer may read. */
+function handCardName(state: GameState, cardId: string): string {
   for (const seat of state.seats) {
     for (const c of seat.hand) {
       if (c.id === cardId) return isFaceDown(c) ? "a card" : c.name;
     }
   }
-  return known && known.length > 0 ? known : "a card";
+  return "a card";
 }
 
 /** A minion's owned name, or a card in play's name, for an id that may be
  *  either (a hand tool's lock and counter reach both). */
 function inPlayName(state: GameState, id: string | undefined): string {
   if (!id) return "a card";
-  for (const seat of state.seats) {
-    if (seat.minions.some((x) => x.id === id)) return owned(state, id);
-    const p =
-      seat.permanents.find((x) => x.card.id === id) ??
-      seat.minions.flatMap((x) => x.attached).find((x) => x.card.id === id);
-    if (p) return isFaceDown(p.card) ? "a card" : p.card.name;
-  }
-  return "a card";
+  if (state.seats.some((seat) => seat.minions.some((x) => x.id === id))) return owned(state, id);
+  return publicCard(state, id)?.name ?? "a card";
 }
 
 /** A name from an event, or "a card" when the wire masked it. */
 const seen = (name: string): string =>
   name === PLACEHOLDER || isFaceDown({ name }) ? "a card" : name;
 
-const plural = (n: number, one: string, many = `${one}s`): string =>
+/** "2 votes", but "2 blood" and "2 pool", as every card prints them. */
+const plural = (n: number, one: string, many = one === "blood" || one === "pool" ? one : `${one}s`): string =>
   `${n} ${n === 1 ? one : many}`;
 
 /** Where the prisci block stands after a ballot moved, or nothing when none
@@ -143,11 +272,113 @@ function handMove(ev: Extract<GameEvent, { type: "HandToolUsed" }>): string {
   return `move ${card} from ${pile}'s ${from[ev.from ?? "hand"]} ${where}`;
 }
 
+/** A title as the table says it: the noun, and the noun with its article. */
+const TITLES: Record<VampireTitle, readonly [string, string]> = {
+  primogen: ["primogen", "a primogen"],
+  prince: ["prince", "a prince"],
+  baron: ["baron", "a baron"],
+  justicar: ["justicar", "a justicar"],
+  innerCircle: ["Inner Circle member", "an Inner Circle member"],
+  bishop: ["bishop", "a bishop"],
+  archbishop: ["archbishop", "an archbishop"],
+  priscus: ["priscus", "a priscus"],
+  cardinal: ["cardinal", "a cardinal"],
+  regent: ["regent", "the regent"],
+  // Printed on independent vampires (p. 40), never granted or contested.
+  votes1: ["1 vote", "titled, with 1 vote"],
+  votes2: ["2 votes", "titled, with 2 votes"],
+  magaji: ["magaji", "a magaji"],
+  kholo: ["kholo", "a kholo"],
+};
+
+/** A source that is no card. The stealth that an action has of its own names
+ *  the action's kind. */
+const SOURCES: Record<ActionKind | "unlock-and-block", string> = {
+  bleed: "bleed",
+  hunt: "hunt",
+  leaveTorpor: "leaving torpor",
+  diablerize: "diablerie",
+  rescue: "rescue",
+  equip: "equip",
+  cardEffect: "the action",
+  "unlock-and-block": "unlocking to block",
+};
+const sourceSays = (source: string): string => (SOURCES as Record<string, string | undefined>)[source] ?? source;
+
+/** "gets a stun counter", "loses 2 stun counters", "gets 3 counters". */
+const countersMoved = (delta: number, kind = ""): string => {
+  const what = kind ? `${kind} counter` : "counter";
+  const n = Math.abs(delta);
+  return `${delta > 0 ? "gets" : "loses"} ${n === 1 ? `a ${what}` : `${n} ${what}s`}`;
+};
+
+/**
+ * A referendum's terms in words, or null when nothing readable is left.
+ *
+ * While the referendum is on the table, that is the sentence its caller
+ * chose (`termsLabel`), and it is kept. When nobody saw it there, only the
+ * event is left, so the line names who and what was chosen; the line before
+ * it names the card.
+ */
+function termsSay(ev: Extract<GameEvent, { type: "TermsChosen" }>, state: GameState): string | null {
+  const isSeat = (x: string): boolean => state.seats.some((s) => s.id === x);
+  /** A chosen thing by name, or null for an id that nothing names. */
+  const thing = (id: string): string | null => {
+    if (isSeat(id)) return id;
+    const name = minionName(state, id);
+    return name === A_MINION ? (publicCard(state, id)?.name ?? null) : owned(state, id);
+  };
+  const ids: string[] = [];
+  const parts: string[] = [];
+  for (const [key, value] of Object.entries(ev.terms)) {
+    // `x` and `swap` count and flag; `others` is everyone not chosen.
+    if (key === "x" || key === "swap" || key === "others") continue;
+    if (key === "clan") {
+      parts.push(value);
+      continue;
+    }
+    for (const item of value.split(",").filter(Boolean)) {
+      // "Bob=2" and "card:<id>=1" carry their own amounts.
+      const [who = "", amount] = item.split("=");
+      const id = who.replace(/^card:/, "");
+      if (!isSeat(id)) ids.push(id);
+      const name = thing(id);
+      if (name !== null) parts.push(amount !== undefined && isSeat(id) ? `${amount} to ${name}` : name);
+    }
+  }
+  const kept = recordOf(state.eventLog).terms;
+  const frame = (state.frames ?? []).find((f) => f.kind === "referendum" && f.actionId === ev.actionId);
+  const label = frame?.kind === "referendum" && frame.step !== "terms" ? frame.termsLabel : undefined;
+  // A label can spell a choice by its id ("Expel: …"). Those terms are read
+  // from the event instead.
+  if (label && !ids.some((id) => label.includes(id))) {
+    // "Allocate: Bob=2,Carol=1" is "allocate 2 to Bob, 1 to Carol".
+    let said = label.replace(/^Choose:? /, "").replace(/^Allocate: /, "allocate ");
+    for (const s of [...state.seats].sort((a, b) => b.id.length - a.id.length)) {
+      said = said
+        .split(`${s.id}=`)
+        .map((rest, i) => (i === 0 ? rest : rest.replace(/^\d+/, (n) => `${n} to ${s.id}`)))
+        .join("");
+    }
+    said = said.replace(/,(?=\S)/g, ", ").replace(/^(Grant|Take|Banish|Burn|Lock) /, (verb) => verb.toLowerCase());
+    kept.set(ev, said);
+    return said;
+  }
+  return kept.get(ev) ?? (parts.length > 0 ? parts.join(", ") : null);
+}
+
 /**
  * One event as a sentence, or null to omit it — used only for events that
- * are pure internal bookkeeping with no table-visible effect.
+ * repeat the line beside them, or that the table can't see.
  */
 export function narrate(ev: GameEvent, state: GameState): LogLine | null {
+  if (state.eventLog) rememberTable(state);
+  const line = sentence(ev, state);
+  // "A minion locks.", but a player's own name keeps the case they gave it.
+  return line && /^an? /.test(line.text) ? { ...line, text: `A${line.text.slice(1)}` } : line;
+}
+
+function sentence(ev: GameEvent, state: GameState): LogLine | null {
   const M = (id: MinionId | null | undefined): string => owned(state, id);
   const m = (id: MinionId | null | undefined): string => minionName(state, id);
 
@@ -187,6 +418,11 @@ export function narrate(ev: GameEvent, state: GameState): LogLine | null {
         text: ev.success ? "The action succeeds." : "The action fails.",
         weight: "normal",
       };
+    case "ActionContinued":
+      return { text: "The action continues as if unblocked.", weight: "normal" };
+    case "CardResolved":
+      // "X plays Y" has already said it.
+      return null;
     case "CardPlayed":
       return {
         text: `${ev.minion ? M(ev.minion) : ev.seat} plays ${ev.name}${
@@ -209,11 +445,20 @@ export function narrate(ev: GameEvent, state: GameState): LogLine | null {
       // The tool's own line (`HandToolUsed`) says who did it; this is the
       // count the table now sees.
       return {
-        text: `${ev.seat} ${ev.delta > 0 ? "gets" : "loses"} ${Math.abs(ev.delta) === 1 ? `a ${ev.name} counter` : `${Math.abs(ev.delta)} ${ev.name} counters`} (${ev.card}).`,
+        text: `${ev.seat} ${countersMoved(ev.delta, ev.name)} (${ev.card}).`,
         weight: "minor",
       };
+    case "MinionExpelled":
+      return {
+        text: `${M(ev.minion)} can't block, play reaction cards, or cast votes or ballots this turn.`,
+        weight: "major",
+      };
+    case "RedListMarked":
+      return { text: `${ev.seat} marks ${M(ev.minion)}, a Red List minion, for this turn.`, weight: "normal" };
 
     // -- blocking ----------------------------------------------------------
+    case "BlocksDeclined":
+      return { text: `${ev.seat} doesn't block.`, weight: "minor" };
     case "BlockDeclared":
       return { text: `${M(ev.blocker)} attempts to block.`, weight: "normal" };
     case "BlockSucceeded":
@@ -225,12 +470,12 @@ export function narrate(ev: GameEvent, state: GameState): LogLine | null {
       return { text: `${M(ev.blocker)} withdraws from the block.`, weight: "normal" };
     case "StealthModified":
       return {
-        text: `Stealth ${ev.delta >= 0 ? "+" : ""}${ev.delta} (${ev.source}).`,
+        text: `Stealth ${ev.delta >= 0 ? "+" : ""}${ev.delta} (${sourceSays(ev.source)}).`,
         weight: "minor",
       };
     case "InterceptModified":
       return {
-        text: `${m(ev.minion)}: intercept ${ev.delta >= 0 ? "+" : ""}${ev.delta} (${ev.source}).`,
+        text: `${m(ev.minion)}: intercept ${ev.delta >= 0 ? "+" : ""}${ev.delta} (${sourceSays(ev.source)}).`,
         weight: "minor",
       };
     case "HandToolUsed": {
@@ -249,7 +494,7 @@ export function narrate(ev: GameEvent, state: GameState): LogLine | null {
             if (ev.pile === undefined) return `${n} blood ${to} ${M(ev.target)}`;
             // Face down to all but its owner (p. 14): named only to them.
             const nm = minionName(state, ev.target);
-            const named = nm !== ev.target && nm !== "a face-down vampire" && nm !== PLACEHOLDER;
+            const named = nm !== A_MINION && nm !== "a face-down vampire" && nm !== PLACEHOLDER;
             return `${n} blood ${to} ${named ? nm : `a vampire in ${ev.pile}'s uncontrolled region`}`;
           }
           case "lock":
@@ -391,6 +636,8 @@ export function narrate(ev: GameEvent, state: GameState): LogLine | null {
       };
     case "WentToTorpor":
       return { text: `${M(ev.minion)} goes to torpor.`, weight: "major" };
+    case "LeftTorpor":
+      return { text: `${M(ev.minion)} leaves torpor.`, weight: "major" };
     case "TorporPending":
       return { text: `${M(ev.minion)} is going to torpor.`, weight: "normal" };
     case "TorporPrevented":
@@ -401,6 +648,10 @@ export function narrate(ev: GameEvent, state: GameState): LogLine | null {
       return { text: `${M(ev.minion)} is saved from being burned.`, weight: "major" };
     case "CombatEnded":
       return { text: `Combat ends after ${plural(ev.rounds, "round")}.`, weight: "normal" };
+    case "CombatCancelled":
+      return { text: `${m(ev.acting)} and ${m(ev.opposing)} don't enter combat.`, weight: "normal" };
+    case "PressGranted":
+      return { text: `${m(ev.minion)} gets an optional press.`, weight: "minor" };
     case "PressUsed":
       return {
         text: ev.toContinue ? `${ev.seat} presses to continue combat.` : `${ev.seat} cancels the press.`,
@@ -420,6 +671,28 @@ export function narrate(ev: GameEvent, state: GameState): LogLine | null {
       return { text: `${ev.seat} burns ${plural(ev.amount, "pool")}.`, weight: "major" };
     case "EdgeTaken":
       return { text: `${ev.seat} takes the Edge.`, weight: "normal" };
+    case "EdgeBurned":
+      return { text: `${ev.seat} burns the Edge.`, weight: "normal" };
+    case "HuntingGroundUsed":
+      // Bookkeeping for "one hunting ground each turn": the blood gained has
+      // its own line.
+      return null;
+    case "CorruptionChanged":
+      return {
+        text: `${M(ev.minion)} ${countersMoved(ev.delta, "corruption")} of ${ev.seat}'s.`,
+        weight: "normal",
+      };
+    case "MinionCountersChanged":
+      return { text: `${M(ev.minion)} ${countersMoved(ev.delta, ev.kind)}.`, weight: "normal" };
+    case "CountersChanged":
+      if (ev.delta === 0) return null;
+      return { text: `${inPlayName(state, ev.cardId)} ${countersMoved(ev.delta)}.`, weight: "minor" };
+    case "RetainerLifeBurned":
+      return { text: `${inPlayName(state, ev.cardId)} burns ${ev.amount} life.`, weight: "normal" };
+    case "RetainerLifeGained":
+      return { text: `${inPlayName(state, ev.cardId)} gains ${ev.amount} life.`, weight: "normal" };
+    case "CoinFlipped":
+      return { text: `${M(ev.minion)} flips a coin: ${ev.tails ? "tails" : "heads"}.`, weight: "normal" };
     case "SecretPicked":
       return { text: `${ev.seat} chooses secretly.`, weight: "minor" };
     case "SecretRevealed": {
@@ -446,6 +719,29 @@ export function narrate(ev: GameEvent, state: GameState): LogLine | null {
       return { text: `${m(ev.minion)} wakes.`, weight: "minor" };
     case "MinionBurned":
       return { text: `${M(ev.minion)} is burned.`, weight: "major" };
+    case "MinionRemovedFromGame":
+      return { text: `${M(ev.minion)} is removed from the game.`, weight: "major" };
+    case "DiablerieCommitted":
+      return { text: `${M(ev.diablerist)} commits diablerie on ${M(ev.victim)}.`, weight: "major" };
+    case "BloodHuntCalled":
+      return { text: `A blood hunt is called on ${M(ev.diablerist)}.`, weight: "major" };
+    case "MinionSectChanged":
+      return {
+        text: `${M(ev.minion)} becomes ${ev.sect.charAt(0).toUpperCase()}${ev.sect.slice(1)}.`,
+        weight: "normal",
+      };
+    case "DisciplineGained":
+      return { text: `${M(ev.minion)} gains a level of ${disciplineName(ev.discipline)}.`, weight: "normal" };
+    case "TitleGranted": {
+      const [noun, withArticle] = TITLES[ev.title];
+      const title = ev.city ? `${noun} of ${ev.city}` : withArticle;
+      return {
+        text: ev.restored ? `${M(ev.minion)} is ${title} again.` : `${M(ev.minion)} becomes ${title}.`,
+        weight: "major",
+      };
+    }
+    case "TitleLost":
+      return { text: `${M(ev.minion)} loses their title.`, weight: "major" };
     case "MinionMovedFromAshHeap":
       return {
         text:
@@ -478,7 +774,7 @@ export function narrate(ev: GameEvent, state: GameState): LogLine | null {
       };
     case "ControlChanged":
       return {
-        text: `${ev.target === "minion" ? m(ev.id) : "A card"} now answers to ${ev.to}.`,
+        text: `${ev.target === "minion" ? m(ev.id) : inPlayName(state, ev.id)} now answers to ${ev.to}.`,
         weight: "major",
       };
 
@@ -494,7 +790,22 @@ export function narrate(ev: GameEvent, state: GameState): LogLine | null {
         weight: "normal",
       };
     case "PermanentBurned":
-      return { text: `${ev.name} is burned.`, weight: "normal" };
+      return { text: `${ev.name} is ${ev.removed ? "removed from the game" : "burned"}.`, weight: "normal" };
+    case "CardRemovedFromGame":
+      return { text: `${ev.name} is removed from the game.`, weight: "normal" };
+    case "PermanentMoved":
+      return { text: `${inPlayName(state, ev.cardId)} moves to ${M(ev.to)}.`, weight: "normal" };
+    case "PermanentSetAside":
+      // Held only until its card's question is answered: that answer is the
+      // next line about it, "moves to" or "is burned".
+      return null;
+    case "EquipmentMoved":
+      return {
+        text: `${inPlayName(state, ev.cardId)} moves from ${M(ev.from)} to ${M(ev.to)}.`,
+        weight: "normal",
+      };
+    case "TrophyAwarded":
+      return { text: `${inPlayName(state, ev.cardId)} is awarded to ${M(ev.to)}.`, weight: "major" };
 
     // -- contests (p. 17-18) -----------------------------------------------
     case "ContestLapsed":
@@ -526,26 +837,46 @@ export function narrate(ev: GameEvent, state: GameState): LogLine | null {
       };
     case "TitleContested":
       return {
-        text: `${m(ev.minion)}'s claim to ${ev.title}${
+        text: `${m(ev.minion)}'s claim to ${TITLES[ev.title][0]}${
           ev.city ? ` of ${ev.city}` : ""
         } is contested — no title until it is settled.`,
         weight: "major",
       };
     case "TitleYielded":
       return {
-        text: `${m(ev.minion)} yields the title of ${ev.title}, for good.`,
+        text: `${m(ev.minion)} yields the title of ${TITLES[ev.title][0]}, for good.`,
         weight: "major",
       };
     case "PermanentLocked":
-      return { text: `${cardName(state, ev.cardId)} is locked.`, weight: "minor" };
+    case "PermanentUnlocked": {
+      const verb = ev.type === "PermanentLocked" ? "lock" : "unlock";
+      const card = publicCard(state, ev.cardId);
+      return {
+        text: card?.seat ? `${card.seat} ${verb}s ${card.name}.` : `${card?.name ?? "a card"} ${verb}s.`,
+        weight: "minor",
+      };
+    }
     case "CardBurned":
       return { text: `${ev.name} goes to the ash heap.`, weight: "minor" };
+    case "CardToAshHeap":
+      // Every other trip there follows a line that says why, and names it.
+      return recordOf(state.eventLog).unexplained.has(ev)
+        ? { text: `${ev.name} goes to ${ev.seat}'s ash heap.`, weight: "minor" }
+        : null;
+    case "LibraryTopRevealed":
+      return { text: `${ev.name} is revealed on top of ${ev.seat}'s library.`, weight: "normal" };
+    case "LibraryTopBurned":
+      return { text: `${ev.name} is burned from ${ev.seat}'s library.`, weight: "normal" };
 
     // -- hidden zones (never name a card the viewer cannot see) ------------
     case "CardDrawn":
-      return { text: `${ev.seat} draws ${cardName(state, ev.cardId)}.`, weight: "minor" };
+      return {
+        text: `${ev.seat} draws ${mayRead(state, ev) ? handCardName(state, ev.cardId) : "a card"}.`,
+        weight: "minor",
+      };
     case "CardDiscarded":
-      return { text: `${ev.seat} discards ${cardName(state, ev.cardId)}.`, weight: "minor" };
+      // Face up in the ash heap (p. 16), so the log's own record names it.
+      return { text: `${ev.seat} discards ${publicCard(state, ev.cardId)?.name ?? "a card"}.`, weight: "minor" };
     case "CryptCardDrawn":
       return { text: `${ev.seat} draws a vampire from their crypt.`, weight: "minor" };
     case "CryptCardSearched":
@@ -559,29 +890,29 @@ export function narrate(ev: GameEvent, state: GameState): LogLine | null {
     case "LibraryShuffled":
       return { text: `${ev.seat} shuffles their library.`, weight: "minor" };
     case "CardStored":
-      // A face-DOWN store must not name the card: the log is rendered
-      // against the same redacted state the table sees, and `cardName`
-      // resolves a hidden card to a placeholder, but the event itself
-      // carries the real name, so it is only used when it is public.
+      // A face-DOWN store must not name the card: the event itself carries
+      // the real name, so it is only used when it is public. The card it
+      // sits on is in play, and always is.
       return {
         text: ev.faceUp
-          ? `${ev.seat} puts ${ev.name} on ${cardName(state, ev.holder)}, out of play.`
-          : `${ev.seat} puts a card face down on ${cardName(state, ev.holder)}.`,
+          ? `${ev.seat} puts ${ev.name} on ${inPlayName(state, ev.holder)}, out of play.`
+          : `${ev.seat} puts a card face down on ${inPlayName(state, ev.holder)}.`,
         weight: "minor",
       };
     case "StoredCardDrawn":
       return {
-        text: `${ev.seat} draws from ${cardName(state, ev.holder)} instead of their library.`,
+        text: `${ev.seat} draws from ${inPlayName(state, ev.holder)} instead of their library.`,
         weight: "minor",
       };
 
     // -- cards moving somewhere face down ----------------------------------
     // A peer is sent these MASKED (docs/stand-in-ids-design.md §3.4): the
     // card's ID is a placeholder and, where nobody was shown it, so is its
-    // name. `seen` reads either; none of these lines needs the ID.
+    // name. `seen` reads either; none of these lines needs the ID. The
+    // host's own log is not masked, so `mayRead` asks the same rule here.
     case "CardBuried":
       return {
-        text: `${ev.seat} puts ${seen(ev.name)} from their hand on the bottom of their library.`,
+        text: `${ev.seat} puts ${mayRead(state, ev) ? seen(ev.name) : "a card"} from their hand on the bottom of their library.`,
         weight: "minor",
       };
     case "LibraryCardMoved":
@@ -594,7 +925,7 @@ export function narrate(ev: GameEvent, state: GameState): LogLine | null {
       };
     case "StoredCardToLibrary":
       return {
-        text: `${ev.seat} puts ${seen(ev.name)} from ${cardName(state, ev.holder)} into their library.`,
+        text: `${ev.seat} puts ${mayRead(state, ev) ? seen(ev.name) : "a card"} from ${inPlayName(state, ev.holder)} into their library.`,
         weight: "minor",
       };
     case "PermanentShuffledIntoLibrary":
@@ -603,10 +934,14 @@ export function narrate(ev: GameEvent, state: GameState): LogLine | null {
         weight: "minor",
       };
     case "CardTakenFromAshHeap":
-      return { text: `${ev.seat} takes a card from their ash heap into their hand.`, weight: "minor" };
+      // The ash heap is public, so the table saw which card.
+      return {
+        text: `${ev.seat} takes ${publicCard(state, ev.cardId)?.name ?? "a card"} from their ash heap into their hand.`,
+        weight: "minor",
+      };
     case "CardSearchedToHand":
       return {
-        text: `${ev.seat} searches their library and takes ${seen(ev.name)} into their hand.`,
+        text: `${ev.seat} searches their library and takes ${mayRead(state, ev) ? seen(ev.name) : "a card"} into their hand.`,
         weight: "minor",
       };
     case "CardReturnedToHand":
@@ -629,7 +964,7 @@ export function narrate(ev: GameEvent, state: GameState): LogLine | null {
     case "MovedToUncontrolled":
       return { text: `A vampire returns to ${ev.seat}'s uncontrolled region.`, weight: "normal" };
     case "UncontrolledChosen":
-      return { text: `${cardName(state, ev.cardId)} chooses a vampire in an uncontrolled region.`, weight: "minor" };
+      return { text: `${inPlayName(state, ev.cardId)} chooses a vampire in an uncontrolled region.`, weight: "minor" };
     case "UncontrolledBloodAdded":
     case "PoolMovedToUncontrolled":
       return {
@@ -650,6 +985,15 @@ export function narrate(ev: GameEvent, state: GameState): LogLine | null {
     // -- politics ----------------------------------------------------------
     case "ReferendumCalled":
       return { text: `${ev.seat} calls a referendum with ${ev.cardName}.`, weight: "major" };
+    case "TermsChosen": {
+      const terms = termsSay(ev, state);
+      return { text: terms === null ? "The terms are chosen." : `Terms: ${terms}.`, weight: "normal" };
+    }
+    case "ReferendumCancelled":
+      return {
+        text: `The ${ev.cardName ? `referendum with ${ev.cardName}` : "blood hunt referendum"} is cancelled.`,
+        weight: "major",
+      };
     case "VoteCast":
       return {
         text:
@@ -720,6 +1064,10 @@ export function narrate(ev: GameEvent, state: GameState): LogLine | null {
         text: ev.half ? `${ev.seat} gains ½ victory point.` : `${ev.seat} gains a victory point.`,
         weight: "major",
       };
+    case "VictoryPointLost":
+      return { text: `${ev.seat} loses a victory point.`, weight: "major" };
+    case "GameEnded":
+      return { text: ev.winner ? `${ev.winner} wins the game.` : "The game ends with no winner.", weight: "major" };
     case "PoolDebtChanged":
       return {
         text:
@@ -730,15 +1078,12 @@ export function narrate(ev: GameEvent, state: GameState): LogLine | null {
       };
 
     default: {
-      // Readable last resort: the event name spaced out, plus its scalar
-      // fields. A gap to fill, not a thing to hide.
-      const { type, ...rest } = ev as GameEvent & Record<string, unknown>;
-      const words = type.replace(/([a-z])([A-Z])/g, "$1 $2").toLowerCase();
-      const detail = Object.entries(rest)
-        .filter(([, v]) => v !== null && v !== undefined && typeof v !== "object")
-        .map(([, v]) => String(v))
-        .join(" ");
-      return { text: `${words}${detail ? ` (${detail})` : ""}.`, weight: "minor" };
+      // A new event type is a compile error here until it has a case. At run
+      // time only a newer host or a newer save gets this far, and a type
+      // this build doesn't know has no line: its fields may hold an id.
+      const unknown: never = ev;
+      void unknown;
+      return null;
     }
   }
 }

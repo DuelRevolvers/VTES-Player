@@ -3,9 +3,9 @@
  *
  * A player in another browser tab had no way to know a decision had come
  * to them, so an online table sat waiting on somebody reading their mail.
- * This says so in up to three ways, each off a switch in Settings:
+ * The bottom bar already shows the decision. This adds up to two ways to
+ * say so, off the switches in Settings:
  *
- *  - a NOTICE on screen (`showNotice` in notice.ts),
  *  - a soft TONE: the **decision** sound (sound.ts, §11), so it plays
  *    only while Sound is on,
  *  - a blinking tab TITLE while the page is hidden.
@@ -20,8 +20,8 @@
 
 import type { DecisionPoint, SeatId } from "../engine/index.ts";
 
-/** The three ways to say it. */
-export type AlertKind = "notice" | "tone" | "title";
+/** The ways to say it. */
+export type AlertKind = "tone" | "title";
 
 export interface AlertOptions {
   /** Whose turn it is — the seat on the turn frame — or null between
@@ -70,16 +70,7 @@ export function alertFor(
   const sound = opts.sound === true;
   if (hidden) return sound ? ["title", "tone"] : ["title"];
   if (dp.seat === opts.turnSeat || !isUrgent(dp)) return [];
-  return sound ? ["notice", "tone"] : ["notice"];
-}
-
-/** What the notice says. Names the KIND of question, never a card: the
- *  decision bar is where the detail is. */
-export function alertMessage(dp: DecisionPoint): string {
-  if (dp.options.some((o) => o.kind === "declareBlock")) return "You can block this action.";
-  if (dp.window === "referendum.polling") return "Cast your vote.";
-  if (dp.window.startsWith("combat.")) return "Your move in combat.";
-  return "Your decision.";
+  return sound ? ["tone"] : [];
 }
 
 /** The word the tab title alternates with. */

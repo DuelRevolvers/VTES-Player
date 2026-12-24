@@ -221,11 +221,6 @@ export function downloadJson(value: unknown, prefix: string): void {
   URL.revokeObjectURL(url);
 }
 
-/** Offer the save as a .json download — the file to hand over with a bug. */
-export function downloadSave(save: SavedGame): void {
-  downloadJson(save, "vtes-game");
-}
-
 /**
  * The game inside a file: a saved game as it is, or the `save` a host's
  * problem report carries (§8.5, `report.ts`). The report's kind is checked

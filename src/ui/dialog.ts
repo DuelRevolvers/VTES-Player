@@ -19,6 +19,10 @@
  *
  * ONE AT A TIME. A question asked while another is up waits for it.
  *
+ * `openPopup` is the same box holding more than a question (the save list,
+ * the report form). Its own questions stack over it and don't wait, or it
+ * would wait for itself; only the top box hears the keyboard.
+ *
  * Every word people typed goes in with `textContent`, never `innerHTML`:
  * deck names and seat names are both in these questions.
  */
@@ -56,6 +60,39 @@ function inTurn<T>(open: () => Promise<T>): Promise<T> {
   return turn;
 }
 
+/** What a popup's `build` is handed. */
+export interface Popup<T> {
+  /** The card to fill. */
+  card: HTMLDivElement;
+  /** Take the popup down and answer with `value`. */
+  close(value: T): void;
+  /** A yes-or-no question over this popup. */
+  askConfirm(ask: Ask): Promise<boolean>;
+  /** A typed answer over this popup, or null. */
+  askText(ask: AskForText): Promise<string | null>;
+}
+
+export interface PopupOptions<T> {
+  /** The dialog's name for a screen reader. */
+  label: string;
+  /** Classes added to the card. */
+  className: string;
+  /** The answer when Escape or the backdrop backs out. */
+  cancelValue: T;
+  /** False keeps a click on the backdrop from closing: a form with typing in it. */
+  backdrop?: boolean;
+  /** Fill the card. What it returns runs as the popup closes. */
+  build(popup: Popup<T>): void | (() => void);
+}
+
+/**
+ * A box with its own contents, in turn with the questions. Enter in an
+ * input carrying `data-enter="<selector>"` presses that button.
+ */
+export function openPopup<T>(options: PopupOptions<T>): Promise<T> {
+  return inTurn(() => popup(options));
+}
+
 /** Yes or no. Resolves true only for the yes button (or Enter on it). */
 export function askConfirm(ask: Ask): Promise<boolean> {
   return inTurn(() => show(ask, null, false)).then((a) => a.ok);
@@ -67,9 +104,7 @@ export function askConfirm(ask: Ask): Promise<boolean> {
  * the callers that care tell the two apart, as they did with `prompt`.
  */
 export function askText(ask: AskForText): Promise<string | null> {
-  return inTurn(() => show(ask, { value: ask.value ?? "", label: ask.label ?? ask.title }, false)).then(
-    (a) => (a.ok ? a.text : null),
-  );
+  return inTurn(() => show(ask, field(ask), false)).then((a) => (a.ok ? a.text : null));
 }
 
 /** A message with one button. Resolves when it is closed. */
@@ -77,22 +112,138 @@ export function tell(ask: Pick<Ask, "title" | "body" | "ok">): Promise<void> {
   return inTurn(() => show(ask, null, true)).then(() => undefined);
 }
 
+function field(ask: AskForText): { value: string; label: string } {
+  return { value: ask.value ?? "", label: ask.label ?? ask.title };
+}
+
+/** The boxes now up, the top one last. */
+const layers: object[] = [];
+
+/** The dim backdrop and its card, not yet on the page. */
+function frame(role: string): { box: HTMLDivElement; card: HTMLDivElement } {
+  const box = document.createElement("div");
+  box.className = "askdialog";
+  box.setAttribute("role", role);
+  box.setAttribute("aria-modal", "true");
+  const card = document.createElement("div");
+  card.className = "askcard";
+  box.append(card);
+  return { box, card };
+}
+
+/**
+ * Put a box up: it holds the keyboard while it is on top, and backs out on
+ * a click on the backdrop. Returns the way to take it down.
+ */
+function mount(
+  box: HTMLDivElement,
+  keys: (ev: KeyboardEvent) => void,
+  backOut: (() => void) | null,
+): () => void {
+  // Focus goes back where it was, if that is still on the page — most
+  // answers are followed by a repaint that replaces it.
+  const before = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+  const layer = {};
+
+  const onKey = (ev: KeyboardEvent): void => {
+    if (layers[layers.length - 1] !== layer) return;
+    // Never preventDefault on an ordinary key: typing in the box is the
+    // key's default action, and it still happens after stopPropagation.
+    // Immediate, so a box this key closes can't hand it to the one under.
+    ev.stopImmediatePropagation();
+    keys(ev);
+  };
+
+  // A click on the dim backdrop backs out, as the Deck Builder's "Save
+  // before closing?" box does. Only when the press STARTED there: a drag
+  // that selects text in the box and lets go outside it is not a click
+  // on the backdrop, though the browser reports it as one.
+  let pressedOutside = false;
+  box.addEventListener("mousedown", (ev) => {
+    pressedOutside = ev.target === box;
+  });
+  box.addEventListener("click", (ev) => {
+    if (pressedOutside && ev.target === box) backOut?.();
+  });
+
+  layers.push(layer);
+  window.addEventListener("keydown", onKey, true);
+  document.body.append(box);
+
+  return () => {
+    window.removeEventListener("keydown", onKey, true);
+    layers.splice(layers.indexOf(layer), 1);
+    box.remove();
+    if (before?.isConnected) before.focus();
+  };
+}
+
+/** Round the box's own controls; Tab must not walk onto the page. */
+function cycle(ev: KeyboardEvent, stops: HTMLElement[]): void {
+  ev.preventDefault();
+  const at = stops.indexOf(document.activeElement as HTMLElement);
+  const step = ev.shiftKey ? -1 : 1;
+  const next = at === -1 ? (step === 1 ? 0 : stops.length - 1) : at + step;
+  stops[(next + stops.length) % stops.length]?.focus();
+}
+
+function popup<T>(options: PopupOptions<T>): Promise<T> {
+  if (typeof document === "undefined") return Promise.resolve(options.cancelValue);
+
+  return new Promise<T>((resolve) => {
+    const { box, card } = frame("dialog");
+    box.setAttribute("aria-label", options.label);
+    card.className = `askcard ${options.className}`;
+
+    let unmount: (() => void) | null = null;
+    let onClose: void | (() => void);
+    let closed = false;
+    const close = (value: T): void => {
+      if (closed) return;
+      closed = true;
+      unmount?.();
+      onClose?.();
+      resolve(value);
+    };
+
+    const onKey = (ev: KeyboardEvent): void => {
+      if (ev.key === "Escape") {
+        ev.preventDefault();
+        close(options.cancelValue);
+      } else if (ev.key === "Enter") {
+        // A button and a textarea keep Enter's own meaning.
+        const press = (ev.target as HTMLElement | null)?.dataset?.["enter"];
+        if (!press) return;
+        ev.preventDefault();
+        card.querySelector<HTMLButtonElement>(press)?.click();
+      } else if (ev.key === "Tab") {
+        const all = card.querySelectorAll<HTMLButtonElement>("button, input, select, textarea");
+        // Not the disabled ones, nor any inside something hidden.
+        cycle(ev, Array.from(all).filter((el) => !el.disabled && el.offsetParent !== null));
+      }
+    };
+
+    unmount = mount(box, onKey, options.backdrop === false ? null : () => close(options.cancelValue));
+    onClose = options.build({
+      card,
+      close,
+      askConfirm: (ask) => show(ask, null, false).then((a) => a.ok),
+      askText: (ask) => show(ask, field(ask), false).then((a) => (a.ok ? a.text : null)),
+    });
+  });
+}
+
 function show(
   ask: Ask,
-  field: { value: string; label: string } | null,
+  typed: { value: string; label: string } | null,
   messageOnly: boolean,
 ): Promise<Answer> {
   // No page (a test in Node): nothing can be asked, so nothing is agreed.
   if (typeof document === "undefined") return Promise.resolve({ ok: false, text: "" });
 
   return new Promise<Answer>((resolve) => {
-    const box = document.createElement("div");
-    box.className = "askdialog";
-    box.setAttribute("role", messageOnly ? "alertdialog" : "dialog");
-    box.setAttribute("aria-modal", "true");
+    const { box, card } = frame(messageOnly ? "alertdialog" : "dialog");
     box.setAttribute("aria-labelledby", "askdialog-title");
-    const card = document.createElement("div");
-    card.className = "askcard";
     const title = document.createElement("h2");
     title.id = "askdialog-title";
     title.textContent = ask.title;
@@ -105,11 +256,11 @@ function show(
     }
 
     let input: HTMLInputElement | null = null;
-    if (field) {
+    if (typed) {
       input = document.createElement("input");
       input.type = "text";
-      input.value = field.value;
-      input.setAttribute("aria-label", field.label);
+      input.value = typed.value;
+      input.setAttribute("aria-label", typed.label);
       card.append(input);
     }
 
@@ -126,23 +277,14 @@ function show(
     yes.textContent = ask.ok ?? "OK";
     row.append(yes);
     card.append(row);
-    box.append(card);
 
-    // Focus goes back where it was, if that is still on the page — most
-    // answers are followed by a repaint that replaces it.
-    const before = document.activeElement instanceof HTMLElement ? document.activeElement : null;
-
+    let unmount: (() => void) | null = null;
     const finish = (ok: boolean): void => {
-      window.removeEventListener("keydown", onKey, true);
-      box.remove();
-      if (before?.isConnected) before.focus();
+      unmount?.();
       resolve({ ok, text: input?.value ?? "" });
     };
 
     const onKey = (ev: KeyboardEvent): void => {
-      // Never preventDefault on an ordinary key: typing in the box is the
-      // key's default action, and it still happens after stopPropagation.
-      ev.stopPropagation();
       if (ev.key === "Escape") {
         ev.preventDefault();
         finish(messageOnly);
@@ -152,31 +294,14 @@ function show(
         ev.preventDefault();
         finish(document.activeElement !== no);
       } else if (ev.key === "Tab") {
-        // Round the dialog's own controls; Tab must not walk onto the page.
-        ev.preventDefault();
-        const stops = [input, no, yes].filter((el): el is HTMLInputElement | HTMLButtonElement => el !== null);
-        const at = stops.indexOf(document.activeElement as HTMLInputElement | HTMLButtonElement);
-        const step = ev.shiftKey ? -1 : 1;
-        stops[(at + step + stops.length) % stops.length]?.focus();
+        cycle(ev, [input, no, yes].filter((el): el is HTMLInputElement | HTMLButtonElement => el !== null));
       }
     };
 
     yes.addEventListener("click", () => finish(true));
     no?.addEventListener("click", () => finish(false));
-    // A click on the dim backdrop backs out, as the Deck Builder's "Save
-    // before closing?" box does. Only when the press STARTED there: a drag
-    // that selects text in the box and lets go outside it is not a click
-    // on the backdrop, though the browser reports it as one.
-    let pressedOutside = false;
-    box.addEventListener("mousedown", (ev) => {
-      pressedOutside = ev.target === box;
-    });
-    box.addEventListener("click", (ev) => {
-      if (pressedOutside && ev.target === box) finish(messageOnly);
-    });
 
-    window.addEventListener("keydown", onKey, true);
-    document.body.append(box);
+    unmount = mount(box, onKey, () => finish(messageOnly));
     if (input) {
       input.focus();
       input.select();

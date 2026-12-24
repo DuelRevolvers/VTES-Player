@@ -20,10 +20,14 @@ import type { GameState, ReferendumFrame } from "../../src/engine/index.ts";
 import { VtesEngine, newCycle } from "../../src/engine/index.ts";
 import type { RenderInput } from "../../src/ui/render.ts";
 import { render } from "../../src/ui/render.ts";
+import { stageWindowKey } from "../../src/ui/stagewindow.ts";
 import { runTrace, testRegistry, threeSeatGame } from "../engine/fixtures.ts";
 
+/** With the vote window minimized: the top bar says the terms and totals
+ *  only then. */
 function screen(state: GameState, over: Partial<RenderInput> = {}): string {
   return render({
+    stageWindowMin: stageWindowKey(state),
     state,
     dp: null,
     eventFilter: "",

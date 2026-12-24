@@ -10,7 +10,9 @@ It replaces the stage band (`actionStrip`, `voteStrip`, `combatStrip`), the tip 
 - **Cards played:** one row, newest first: the scan, the name, who played it, its mode, what it chose, and whether it was canceled. It merges `chainFor` with the `cardPlay` frames, with no card shown twice.
 - **Latest event** (`#playback`): the scene now playing, with "N more" and **Skip** (`#pb-continue`, same key) while others wait. When the queue is empty, the last scene stays, without **Skip**.
 
-Nothing that the old strips said is lost. What doesn't fit in a section goes in its tooltip: each possible blocker's intercept, votes by seat and by source, strikes, damage to come, and the referendum's terms. The terms, the running vote, strikes, and damage to come are visible text whenever no window over the table shows them.
+Nothing that the old strips said is lost. What doesn't fit in a section goes in its tooltip: each possible blocker's intercept, votes by seat and by source, strikes, damage to come, and the referendum's terms. The round, the range, the terms, the running vote, strikes, and damage to come are visible text only while no window over the table shows them, which is while it's minimized. The steps are only here: the windows have no step row (owner-approved 2026-12-24).
+
+**The header** (owner-approved 2026-12-24) keeps **Undo**, **Undo action**, and **Leave**. Everything else is in **☰ Menu**, in three groups. The panel is drawn even while closed, so each item keeps its handler and its shortcut key. A combat or vote always opens its window, and nothing pops up to say the table is waiting: the bottom bar does, and also says who nudged you.
 
 ## 2. Bottom bar: 88 px, under the hand
 

@@ -365,7 +365,7 @@ describe("Karsh (G3 ADV): +3 votes of his own in any blood hunt", () => {
 
 describe("the referendum window and the phase tip", () => {
   const seatRow = (state: GameState, seat: string) => {
-    const win = stageWindowFor(state, null, "Alice", new Map());
+    const win = stageWindowFor(state, new Map());
     if (win?.kind !== "referendum") throw new Error("no referendum window");
     return { row: win.seats.find((s) => s.seat === seat)!, tally: win.tally };
   };

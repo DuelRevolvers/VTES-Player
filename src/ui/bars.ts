@@ -231,8 +231,11 @@ function combatNow(state: GameState, cf: CombatFrame, you: SeatId | null, window
     (d) => `${d.amount}${d.aggravated ? " aggravated" : ""} on ${minionName(state, d.minion)}`,
   );
 
-  const facts = [`Round ${cf.round}`, range];
+  // The open window's title says the round and range, and its sides the
+  // strikes and damage; the bar says them only while it's minimized.
+  const facts: string[] = [];
   if (!windowOpen) {
+    facts.push(`Round ${cf.round}`, range);
     if (strikes.some((s) => s.what)) {
       facts.push(`Strikes: ${strikes.map((s) => `${s.who} ${s.what ?? "not chosen"}`).join(", ")}`);
     }

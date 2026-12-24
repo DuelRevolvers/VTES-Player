@@ -85,14 +85,14 @@ const decision = (options: LegalOption[]): DecisionPoint =>
 describe("stageWindowFor (3.10)", () => {
   it("opens nothing when no combat or referendum is on the stack", () => {
     const state = table();
-    expect(stageWindowFor(state, null, "Alice", new Map())).toBeNull();
+    expect(stageWindowFor(state, new Map())).toBeNull();
     expect(stageWindowKey(state)).toBeNull();
   });
 
   it("opens a combat window on a combat frame, with both combatants", () => {
     const state = table();
     state.frames.push(combatFrame());
-    const win = stageWindowFor(state, null, "Alice", new Map())!;
+    const win = stageWindowFor(state, new Map())!;
     expect(win.kind).toBe("combat");
     if (win.kind !== "combat") return;
     expect(win.header).toBe("Combat · Round 2 · Close range");
@@ -104,7 +104,6 @@ describe("stageWindowFor (3.10)", () => {
     expect(win.sides[0].attached.map((p) => p.card.name)).toEqual([".44 Magnum"]);
     expect(win.sides[0].capacity).toBe(5);
     expect(win.sides[1].damage).toEqual([{ amount: 2, aggravated: true }]);
-    expect(win.tracker?.cells.some((c) => c.state === "current")).toBe(true);
   });
 
   it("keys the window by its frame, so a Minimize is forgotten with it", () => {
@@ -122,7 +121,7 @@ describe("stageWindowFor (3.10)", () => {
     const elsewhere = ability("ability:Rötschreck Ward:loc1:", "loc1");
     const dp = decision([strike, elsewhere, { id: "pass", kind: "pass", label: "Pass" } as LegalOption]);
     const onTable = actionsByTableCard(dp, state);
-    const win = stageWindowFor(state, dp, "Alice", onTable)!;
+    const win = stageWindowFor(state, onTable)!;
     if (win.kind !== "combat") throw new Error("expected a combat window");
     expect(win.sides[0].options.map((o) => o.id)).toEqual([strike.id]);
     expect(win.covered.map((o) => o.id)).toEqual([elsewhere.id]);
@@ -141,7 +140,7 @@ describe("stageWindowFor (3.10)", () => {
       { id: "block:N", kind: "declareBlock", label: "N blocks", minion: "N" } as unknown as LegalOption,
     ];
     const onTable = actionsByTableCard(decision(options), state);
-    const win = stageWindowFor(state, decision(options), "Alice", onTable)!;
+    const win = stageWindowFor(state, onTable)!;
     if (win.kind !== "combat") throw new Error("expected a combat window");
     const shown = [...win.sides.flatMap((s) => s.options), ...win.covered].map((o) => o.id);
     const drawn = new Set([...onTable.values()].flat().map((o) => o.id));
@@ -155,7 +154,7 @@ describe("stageWindowFor (3.10)", () => {
     const state = table();
     state.seats[1]!.ashHeap = [{ id: "Gone1", name: "Lost Childe" }];
     state.frames.push(combatFrame({ opposing: "Gone1" }));
-    const win = stageWindowFor(state, null, "Alice", new Map())!;
+    const win = stageWindowFor(state, new Map())!;
     if (win.kind !== "combat") throw new Error("expected a combat window");
     expect(win.sides[1].minion).toBeNull();
     expect(win.sides[1].name).toBe("Lost Childe");
@@ -168,7 +167,7 @@ describe("stageWindowFor (3.10)", () => {
     const state = table();
     state.seats[1]!.minions.push(makeMinion("A1", "Bob", { kind: "ally", blood: 3, capacity: 3 }));
     state.frames.push(combatFrame({ opposing: "A1" }));
-    const win = stageWindowFor(state, null, "Alice", new Map())!;
+    const win = stageWindowFor(state, new Map())!;
     if (win.kind !== "combat") throw new Error("expected a combat window");
     expect(win.sides[1].capacity).toBeNull();
   });
@@ -176,11 +175,11 @@ describe("stageWindowFor (3.10)", () => {
   it("takes the inner of a combat and a referendum", () => {
     const state = table();
     state.frames.push(referendumFrame(), combatFrame());
-    expect(stageWindowFor(state, null, "Alice", new Map())?.kind).toBe("combat");
+    expect(stageWindowFor(state, new Map())?.kind).toBe("combat");
     state.frames.pop();
     state.frames.pop();
     state.frames.push(combatFrame(), referendumFrame());
-    expect(stageWindowFor(state, null, "Alice", new Map())?.kind).toBe("referendum");
+    expect(stageWindowFor(state, new Map())?.kind).toBe("referendum");
   });
 });
 
@@ -192,7 +191,7 @@ function openReferendum(state: GameState): ReferendumFrame {
 }
 
 function referendumWindow(state: GameState) {
-  const win = stageWindowFor(state, null, "Alice", new Map());
+  const win = stageWindowFor(state, new Map());
   if (!win || win.kind !== "referendum") throw new Error("expected a referendum window");
   return win;
 }
@@ -393,12 +392,32 @@ describe("the window on screen (3.10)", () => {
     expect(now(html)).toContain(`id="stagewin-restore"`);
   });
 
-  it("switched off, draws the combat in the top bar only", () => {
+  it("says the round and range in the window's title while open, in the top bar while minimized", () => {
     const state = table();
     state.frames.push(combatFrame());
-    const html = screen(state, null, { stageWindows: false });
-    expect(html).not.toContain("stagewin");
-    expect(now(html)).toContain("Combat:");
+    const facts = (html: string): string => /<span class="facts">([^<]*)</.exec(now(html))?.[1] ?? "";
+    const open = screen(state, null);
+    expect(windowHtml(open)).toContain("Combat · Round 2 · Close range");
+    expect(facts(open)).toBe("");
+    // The top bar's steps are the only steps on the screen.
+    expect(windowHtml(open)).not.toContain("tracker");
+    const min = screen(state, null, { stageWindowMin: stageWindowKey(state) });
+    expect(facts(min)).toContain("Round 2 · Close range");
+    expect(facts(min)).toContain("Strikes:");
+    expect(facts(min)).toContain("Damage to come:");
+  });
+
+  it("says the terms and votes in the window while open, in the top bar while minimized", () => {
+    const state = table();
+    openReferendum(state).termsLabel = "3 pool damage";
+    const open = screen(state, null);
+    expect(windowHtml(open)).toContain("not cast (on the table)");
+    expect(now(open)).not.toContain(`class="facts"`);
+    expect(windowHtml(open)).not.toContain("tracker");
+    // The card is named in the title, not again in a line about the step.
+    expect(windowHtml(open)).not.toContain("trackline");
+    const min = screen(state, null, { stageWindowMin: stageWindowKey(state) });
+    expect(now(min)).toContain("3 pool damage · 0 for, 0 against · Would fail");
   });
 
   it("draws every covered option as a button with the same option id", () => {
@@ -439,18 +458,16 @@ describe("the decision bar in the window (3.10)", () => {
     }
   });
 
-  it("goes back under the hand when the window is minimized or switched off", () => {
+  it("goes back under the hand when the window is minimized", () => {
     const state = table();
     state.frames.push(combatFrame());
     const key = stageWindowKey(state);
-    for (const extra of [{ stageWindowMin: key }, { stageWindows: false }]) {
-      const html = screen(state, decision([ability("a1", "loc1"), pass]), extra);
-      expect(windowHtml(html)).toBe("");
-      expect(count(html, `id="decision"`)).toBe(1);
-      expect(html.indexOf(`id="decision"`)).toBeGreaterThan(html.indexOf(`<div class="bottom">`));
-      // Outside the minion phase the table card's choice is listed too.
-      expect(count(html.slice(html.indexOf(`<div class="bottom">`)), `data-opt="a1"`)).toBe(1);
-    }
+    const html = screen(state, decision([ability("a1", "loc1"), pass]), { stageWindowMin: key });
+    expect(windowHtml(html)).toBe("");
+    expect(count(html, `id="decision"`)).toBe(1);
+    expect(html.indexOf(`id="decision"`)).toBeGreaterThan(html.indexOf(`<div class="bottom">`));
+    // Outside the minion phase the table card's choice is listed too.
+    expect(count(html.slice(html.indexOf(`<div class="bottom">`)), `data-opt="a1"`)).toBe(1);
   });
 
   it("carries the bars that stand in for the buttons", () => {
@@ -517,7 +534,9 @@ describe("the decision bar in the window (3.10)", () => {
     const dp = { ...decision([play as unknown as LegalOption, pass]), window: "combat.endOfRound" } as DecisionPoint;
     expect(screen(state, dp)).toContain("in your hand ↓");
     // Under the hand, the lit hand is directly above, so no arrow is needed.
-    expect(screen(state, dp, { stageWindows: false })).toContain("Click or drag a lit card in your hand.");
+    expect(screen(state, dp, { stageWindowMin: stageWindowKey(state) })).toContain(
+      "Click or drag a lit card in your hand.",
+    );
   });
 });
 
@@ -576,7 +595,6 @@ function screen(
     cardTextPx: 15,
     seatFaces: {},
     localSeat: "Alice",
-    stageWindows: true,
     ashOpen: null,
     canLeave: false,
     canChat: false,

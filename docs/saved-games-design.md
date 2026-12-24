@@ -57,14 +57,17 @@ Two kinds of slot, and the difference is **who writes them**:
 | | Auto slot | Named slot |
 |---|---|---|
 | Written by | the table, every turn | a person, once |
-| How many | exactly one | up to `MAX_SAVES` (5) |
-| Overwritten | constantly | never |
+| How many | exactly one | up to `MAX_SAVES` (20) |
+| Overwritten | constantly | only when the player picks it (§12) |
 | Id | `AUTO_ID` | generated |
 
 `MAX_SAVES` is a guard, not a rule: a save carries its table's whole deck
 lists plus every decision in it, and the origin's few megabytes of
 `localStorage` are shared with the profile avatar, the deck library and
-the leaderboard. **The cap counts only named slots** — the automatic one
+the leaderboard. A full three-seat bot game saves at about 40 KB, so 20
+fit; the owner asked for a normal save list on December 24, 2026. A write
+the browser refuses leaves the old saves as they were.
+**The cap counts only named slots** — the automatic one
 is the app's own and must never be squeezed out by a full store.
 
 ### ONE store, not two
@@ -278,3 +281,16 @@ and the two messages that named the old place (leaving a game, loading a
 save as a backup) name the new one.
 - **No screenshot or board thumbnail on a row.** The seat list and turn
   number are what tell two saves apart at a glance.
+
+## 12. The save list at the table (owner request, 2026-12-24)
+
+**Save** and **Load** at the table each open the saves as a list
+(`savelist.ts`, in `dialog.ts`'s box).
+
+- **Save** has a **New save** row, holding the first free "Game N", and
+  then the named saves. Clicking one asks first, and `overwriteSave` keeps
+  its id and name. **Last game** isn't listed.
+- **Load** lists **Last game** first, then the named saves, and **Load
+  from file…**. It asks before it replaces the game.
+- **Rename** and **Delete** work in place on a named save.
+- The save is of the game at the click: bots play on while the list is up.

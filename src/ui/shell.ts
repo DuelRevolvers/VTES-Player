@@ -292,6 +292,7 @@ import {
   loadSaves,
   renameSave,
 } from "./savedgames.ts";
+import { ago, esc, seatsText, turnText } from "./saverows.ts";
 import type { SavedGame } from "./history.ts";
 import { readSaveFile } from "./history.ts";
 import type { OpenedReport } from "./report.ts";
@@ -301,9 +302,6 @@ import { concedeAsks, concedeTargets } from "./tournament.ts";
 import { LocalTransport } from "./transport.ts";
 import type { RewindKind } from "./transport.ts";
 import { TUTORIAL, TUTORIAL_BOTS, tutorialAgents, tutorialSeat, tutorialSetup } from "./tutorial.ts";
-
-const esc = (s: string): string =>
-  s.replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]!);
 
 type Screen =
   | "profile"
@@ -315,26 +313,6 @@ type Screen =
   | "leaderboard"
   | "loadgame"
   | "table";
-
-/**
- * "2 minutes ago", for a saved game's row.
- *
- * Relative rather than a timestamp because the question a player is
- * actually asking is "is this the one I was just playing?", and a clock
- * time makes them work that out. Falls back to the date once it stops
- * being a useful answer.
- */
-function ago(iso: string): string {
-  const then = Date.parse(iso);
-  if (!Number.isFinite(then)) return "";
-  const secs = Math.max(0, Math.round((Date.now() - then) / 1000));
-  if (secs < 60) return "just now";
-  const mins = Math.round(secs / 60);
-  if (mins < 60) return `${mins} minute${mins === 1 ? "" : "s"} ago`;
-  const hours = Math.round(mins / 60);
-  if (hours < 24) return `${hours} hour${hours === 1 ? "" : "s"} ago`;
-  return new Date(then).toLocaleDateString();
-}
 
 /**
  * The Build tab's divider (deck-builder-design.md §20.4): the deck column
@@ -1034,8 +1012,8 @@ export class Shell {
   private saveRow(s: SaveSlot): string {
     // The seat list is what tells two saves apart at a glance, far more
     // than the date does, so it is the widest thing in the row.
-    const who = s.seats.length > 0 ? s.seats.join(", ") : "unknown table";
-    const turn = s.turn > 0 ? `turn ${s.turn}` : "mid-game";
+    const who = seatsText(s.seats);
+    const turn = turnText(s.turn);
     return `
       <div class="lobbyrow saverow">
         <span class="lname">${esc(s.name)}${
@@ -3130,7 +3108,7 @@ export class Shell {
         Portions are the copyrights and trademarks of Paradox Interactive AB,
         used with permission — <b>worldofdarkness.com</b>.
         Card data and scans from <b>KRCG</b>. Full credits in
-        <b>❔ How to Play</b>.
+        <b>How to Play</b>.
       </p>
       <!--
         The build people can point at in a bug report (owner request
@@ -5597,6 +5575,7 @@ export class Shell {
         ? {
             report: {
               description: report.description,
+              ...(report.category ? { category: report.category } : {}),
               platformVersion: report.platformVersion,
               createdAt: report.createdAt,
             },

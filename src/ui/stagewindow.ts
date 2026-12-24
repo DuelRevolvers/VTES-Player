@@ -20,7 +20,6 @@
 import type {
   BlockSide,
   CombatFrame,
-  DecisionPoint,
   GameState,
   LegalOption,
   MinionId,
@@ -42,7 +41,6 @@ import {
   votesNotCast,
 } from "../engine/index.ts";
 import { chainFor, type ChainLink } from "./chain.ts";
-import { trackerFor, type Tracker } from "./steps.ts";
 
 /** One combatant, as the combat window draws it. */
 export interface CombatSide {
@@ -78,7 +76,6 @@ export type StageWindow =
       frame: CombatFrame;
       /** "Combat · Round 2 · Close range". */
       header: string;
-      tracker: Tracker | null;
       sides: [CombatSide, CombatSide];
       /** The cards played in this combat: 3.3's `inCombat` links. */
       chain: ChainLink[];
@@ -91,7 +88,6 @@ export type StageWindow =
       frame: ReferendumFrame;
       /** "Kine Resources Contested · called by Alice". */
       header: string;
-      tracker: Tracker | null;
       tally: VoteTally;
       /** A row for each seat still in the game. */
       seats: SeatVotes[];
@@ -251,8 +247,6 @@ function combatSide(
  */
 export function stageWindowFor(
   state: GameState,
-  dp: DecisionPoint | null,
-  you: SeatId | null,
   table: ReadonlyMap<string, LegalOption[]>,
 ): StageWindow | null {
   const inner = innerStageFrame(state);
@@ -271,7 +265,6 @@ export function stageWindowFor(
       key,
       frame: cf,
       header: `Combat · Round ${cf.round} · ${RANGE_LABEL[cf.range]}`,
-      tracker: trackerFor(cf, dp, you),
       sides,
       chain: chainFor(state).filter((l) => l.inCombat),
       covered: all.filter((o) => !drawn.has(o.id)),
@@ -285,7 +278,6 @@ export function stageWindowFor(
     key,
     frame: rf,
     header: `${what} · called by ${rf.caller}`,
-    tracker: trackerFor(rf, dp, you),
     tally,
     seats,
     // A vote on a vampire, or a cancel, is drawn on the table card the

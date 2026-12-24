@@ -73,10 +73,9 @@ describe("what each screen asks", () => {
   it("saves the game as it was at the click, not at the answer", () => {
     // `this.snapshot` is the transport's save plus the play clock (§9.2).
     const at = loop.indexOf("const snapshot = this.snapshot(history);");
-    const asked = loop.indexOf(`await askText({ title: "Save this game as"`);
+    const asked = loop.indexOf("openSaveList({ snapshot, label })");
     expect(at).toBeGreaterThan(-1);
     expect(asked).toBeGreaterThan(at);
-    expect(loop).toContain("saveAs(name, snapshot, label)");
   });
 
   it("names the act on every delete, and marks it as one that cannot be undone", () => {

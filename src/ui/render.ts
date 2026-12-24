@@ -38,7 +38,7 @@ import type { PassSwitches } from "./passswitches.ts";
 import type { ConnectionBanner } from "./connection.ts";
 import type { DropBanner } from "./dropseat.ts";
 import { clockText } from "./dropseat.ts";
-import type { NudgeButton } from "./nudge.ts";
+import { nudgedMessage, type NudgeButton } from "./nudge.ts";
 import type { RewindBanner } from "./rewindask.ts";
 import { phaseBarFor, type Tracker } from "./steps.ts";
 import { seatColorFor } from "./chain.ts";
@@ -542,7 +542,6 @@ function minionTile(m: MinionState, highlight: boolean, ctx: TableCtx | null): s
         ${mark.body}
       </div>
       <div class="mline">
-        <span class="mid">${esc(m.id)}</span>
         ${m.locked ? `<span class="badge lock">locked</span>` : ""}
         ${badges}
       </div>
@@ -841,6 +840,59 @@ function playedCardMarkup(c: PlayedCard, state: GameState): string {
 }
 
 /**
+ * THE HEADER'S MENU: everything in the header but Undo, Undo action and
+ * Leave. THE PANEL IS DRAWN EVEN WHILE CLOSED, only hidden, so each button
+ * keeps its handler and its shortcut key (keybinds.ts presses buttons), and
+ * a group with nothing in it is left out. A key is shown only beside a
+ * button that `KEY_BUTTONS` presses.
+ */
+function tableMenuMarkup(input: RenderInput): string {
+  const binds = input.keybinds ?? DEFAULT_KEYBINDS;
+  const item = (id: string, label: string, attrs = "", action: KeyAction | null = null): string => {
+    const key = action ? binds[action] : "";
+    return `<button id="${id}" ${attrs} class="mi"><span>${label}</span>${key ? `<kbd>${esc(key)}</kbd>` : ""}</button>`;
+  };
+  const off = (on: unknown): string => (on ? "disabled" : "");
+  const asks = input.shared ? `title="asks the other players first"` : "";
+  const group = (name: string, items: string[]): string => {
+    const shown = items.filter(Boolean).join("");
+    return shown ? `<div class="tmgroup" role="group" aria-label="${name}"><h4>${name}</h4>${shown}</div>` : "";
+  };
+  const thisGame = [
+    input.canRewind ? item("save", "Save", "", "save") : "",
+    // HIDDEN WHILE SHARED (owner ruling 2026-12-04): a save can deal a
+    // different table from the one the other players sat down at.
+    input.canRewind && !input.shared ? item("load", "Load", "", "load") : "",
+    input.canRewind ? item("restart", "Restart", `${off(input.rewind)} ${asks}`) : "",
+    input.canOfferDraw
+      ? item("offer-draw", "Offer a draw",
+          `${off(input.draw)} title="VEKN 3.6: if everyone still in agrees, the game ends and each of you scores ½ VP"`)
+      : "",
+    (input.concedeTo?.length ?? 0) > 0
+      ? item("concede-open", "Concede to…",
+          `${off(input.draw)} title="VEKN 3.5: you and everyone else still in concede to one player"`)
+      : "",
+  ];
+  const table = [
+    item("settings-btn", "Settings", "", "settings"),
+    input.canModerate ? item("mod-btn", "Moderation", "", "moderation") : "",
+  ];
+  const help = [
+    item("help-btn", "How to Play", "", "help"),
+    // A guest has no history and can still report what their seat saw. Not
+    // on a report's own table (§8.5): it is already a report.
+    input.replay
+      ? ""
+      : item("report", "Report a problem", `title="send a report about this game"`),
+  ];
+  const open = input.menuOpen === true;
+  return `<div class="tmwrap">
+    <button id="menu-btn" class="gear" aria-haspopup="true" aria-expanded="${open}" aria-controls="tmenu">☰ Menu</button>
+    <div class="tmenu" id="tmenu"${open ? "" : " hidden"}>${group("This game", thisGame)}${group("Table", table)}${group("Help", help)}</div>
+  </div>`;
+}
+
+/**
  * THE TOP BAR (docs/table-bars-design.md §1): **Now**, **Cards played** and
  * **Latest event**, at one height in every state, so the table never moves.
  * The loop fills `#playback` with each scene (`sceneBannerMarkup`).
@@ -946,11 +998,6 @@ function combatSideMarkup(s: CombatSide): string {
  * what they answer. The body scrolls and the footer doesn't.
  */
 function stageWindowMarkup(win: StageWindow, state: GameState, slot: string): string {
-  const tracker = win.tracker
-    ? `<div class="swtrack">${trackerMarkup(win.tracker, "steps")}<span class="trackline">${esc(
-        win.tracker.line,
-      )}</span></div>`
-    : "";
   const head = `<div class="swhead"><b>${esc(win.header)}</b><span class="spacer"></span>
     <button id="stagewin-min" class="gear" title="Close the window; Restore is in the top bar">Minimize</button></div>`;
   if (win.kind === "combat") {
@@ -969,7 +1016,6 @@ function stageWindowMarkup(win: StageWindow, state: GameState, slot: string): st
     return `<section class="stagewin combatwin" aria-label="Combat">
       ${head}
       <div class="swbody" id="stagewin-body">
-        ${tracker}
         <div class="swsides">
           ${combatSideMarkup(win.sides[0])}
           <div class="swvs">⚔</div>
@@ -986,7 +1032,7 @@ function stageWindowMarkup(win: StageWindow, state: GameState, slot: string): st
       <div class="swvote">
         ${voteCardMarkup(win.frame)}
         <div class="swinfo">
-          ${voteTermsMarkup(win.frame)}${tracker}${voteTallyMarkup(win.tally)}
+          ${voteTermsMarkup(win.frame)}${voteTallyMarkup(win.tally)}
           ${voteSeatsMarkup(win.seats)}${blockMarkup(win.tally.block)}
         </div>
       </div>
@@ -2856,9 +2902,9 @@ function generalSettings(
           Alerts
         </label>
         <p class="setnote">
-          Tells you when the table is waiting for you: a notice for a block,
-          a vote or a combat choice, and a blinking tab title while you're in
-          another tab. With Sound on, a soft chime plays too.
+          Tells you when the table is waiting for you to block, vote, or
+          choose in combat. The tab title blinks while you're in another tab.
+          With Sound on, a soft chime plays too.
         </p>
       </section>
 
@@ -2877,18 +2923,6 @@ function generalSettings(
         <p class="setnote">
           Cards drawn and played, blood and pool, combat hits, ousts and the
           alert chime. Off until you turn it on. Sounds by Kenney (CC0).
-        </p>
-      </section>
-
-      <section>
-        <div class="sethead">Windows</div>
-        <label class="toggle">
-          <input type="checkbox" id="stage-windows" ${input.stageWindows === true ? "checked" : ""} />
-          Combat and vote windows
-        </label>
-        <p class="setnote">
-          Opens a window over the table for each combat and each vote, and
-          closes it when they end. Off keeps them to the top bar and the table.
         </p>
       </section>
 
@@ -3137,6 +3171,8 @@ export interface ReplayBarView {
   failure: { at: number; reason: string } | null;
   /** What the player wrote, and the platform and time that wrote it. */
   description: string;
+  /** The kind of problem, when the report has one. */
+  category?: string;
   platformVersion: string;
   createdAt: string;
   /** The seats whose hand can be opened, and the one that is. */
@@ -3346,10 +3382,11 @@ export interface RenderInput {
   /** The guard in force on the decision on screen, worked out by the loop
    *  (`guardNow`), or null. View state: it never reaches the engine. */
   guard?: { remainingMs: number; totalMs: number } | null;
-  /** The **Combat and vote windows** switch, as stored (§3.10). The loop
-   *  always passes the stored value, which defaults to on; ABSENT reads as
-   *  off, so a render that does not ask for the window draws the strips. */
-  stageWindows?: boolean;
+  /** The header's Menu is open. View state, kept by the loop. */
+  menuOpen?: boolean;
+  /** Who nudged this player about the decision on screen (§5.2), or null.
+   *  View state, kept by the loop. */
+  nudgedFrom?: string | null;
   /** The key of the window this client minimized (`StageWindow.key`), or
    *  null. View state, kept by the loop: no message, nothing saved. */
   stageWindowMin?: string | null;
@@ -3491,9 +3528,10 @@ export function sceneBannerMarkup(scene: Scene, waiting: number, skip = waiting 
  */
 export function replayBarMarkup(v: ReplayBarView): string {
   const made = v.createdAt.slice(0, 16).replace("T", " ");
-  const words = v.description.trim()
+  const category = v.category ? `<div class="rv-words"><b>Category:</b> ${esc(v.category)}</div>` : "";
+  const words = category + (v.description.trim()
     ? `<div class="rv-words"><b>What went wrong:</b> ${esc(v.description.trim())}</div>`
-    : `<div class="rv-words dim">The player wrote nothing about the problem.</div>`;
+    : `<div class="rv-words dim">The player wrote nothing about the problem.</div>`);
   const version =
     v.platformVersion === PLATFORM_VERSION
       ? ""
@@ -3583,10 +3621,7 @@ export function render(input: RenderInput): string {
   for (const list of ctx?.actions.values() ?? []) for (const o of list) onTable.add(o);
   // THE WINDOW OVER THE TABLE (§3.10, §3.11): derived from the stack on
   // every paint, so it closes the moment its frame does.
-  const win =
-    input.stageWindows !== true
-      ? null
-      : stageWindowFor(state, dp, input.localSeat, ctx.actions);
+  const win = stageWindowFor(state, ctx.actions);
   const winMin = win !== null && input.stageWindowMin === win.key;
   const openWin = winMin ? null : win;
   // The window covers the card a hint points at, so the outline is on its
@@ -3645,7 +3680,9 @@ export function render(input: RenderInput): string {
     held?.status ??
     (() => {
       const ask = askFor(state, dp!);
-      return { yours: true, label: "Your decision", q: ask.q, why: input.tips === true ? ask.why : "" };
+      // A NUDGE takes the reason's line, whatever Tips says: a person sent it.
+      const why = input.nudgedFrom ? nudgedMessage(input.nudgedFrom) : input.tips === true ? ask.why : "";
+      return { yours: true, label: "Your decision", q: ask.q, why };
     })();
   const plan = deciding ? planBarMarkup(input.transferPlan ?? null, dp, state) : "";
   // In a window, a table card's option is a button in this bar.
@@ -3761,76 +3798,18 @@ export function render(input: RenderInput): string {
       ${timeLimitChip(input.timeLeft ?? null)}
       <span class="spacer"></span>
       ${
-        input.canOfferDraw
-          ? `<button id="offer-draw" ${input.draw ? "disabled" : ""}
-              title="VEKN 3.6: if everyone still in agrees, the game ends and each of you scores ½ VP">Offer a draw</button>`
-          : ""
-      }
-      ${
-        (input.concedeTo?.length ?? 0) > 0
-          ? `<button id="concede-open" ${input.draw ? "disabled" : ""}
-              title="VEKN 3.5: you and everyone else still in concede to one player">Concede to…</button>`
-          : ""
-      }
-      <!--
-        REPORT A PROBLEM (§8.5) is outside the Undo group on purpose: a
-        guest has no history and so no group, and a guest can still make
-        a report of what their seat saw.
-      -->
-      ${
-        // Not on a report's own table (§8.5): it is already a report.
-        input.replay
-          ? ""
-          : `<button id="report" title="download a file about this game to attach to a bug report">Report a problem</button>`
-      }
-      ${
         // A client without history (a peer, phase 6) cannot rewind a shared
-        // game, so the group is absent rather than shown disabled.
+        // game, so these are absent rather than shown disabled.
         input.canRewind
           ? `<div class="controls">
         <button id="undo" ${input.canUndo && !input.rewind ? "" : "disabled"}
           ${input.shared ? `title="asks the other players first"` : ""}>Undo</button>
         <button id="undo-action" ${input.canUndo && !input.rewind ? "" : "disabled"}
           ${input.shared ? `title="asks the other players first"` : ""}>Undo action</button>
-        <button id="save">Save</button>
-        ${
-          // HIDDEN WHILE SHARED (owner ruling 2026-12-04): a save can deal a
-          // different table from the one the other players sat down at.
-          input.shared ? "" : `<button id="load">Load</button>`
-        }
-        <!--
-          SAVING AND DOWNLOADING ARE TWO THINGS, and Save used to be both:
-          it wrote the browser's slot AND dropped a .json in Downloads, so
-          a player keeping a position collected a file they never asked
-          for. The file is for handing over with a bug report, which is a
-          different errand and now has its own button.
-        -->
-        <!--
-          "DOWNLOAD LOG" (owner request), because that is what the file
-          is: a save records the whole command log, so opening it replays
-          every decision of the game from the deal. "Download" on its own
-          sat next to Save and Load and read as a third way to do the
-          same thing.
-        -->
-        <button id="download" title="the game's full log as a .json, to attach to a bug report">
-          Download Log
-        </button>
-        <button id="restart" ${input.rewind ? "disabled" : ""}
-          ${input.shared ? `title="asks the other players first"` : ""}>Restart</button>
       </div>`
           : ""
       }
-      <button id="help-btn" class="gear" title="How to play">❔ How to Play</button>
-      ${
-        // Beside How to Play and Settings, not tucked into the chat panel
-        // (owner request). It is a peer of those two: a menu about the
-        // table, reached the same way, and a shield glyph on a chat
-        // header was not something anybody would find.
-        input.canModerate
-          ? `<button id="mod-btn" class="gear" title="Moderation">🛡 Moderation</button>`
-          : ""
-      }
-      <button id="settings-btn" class="gear" title="Settings">⚙ Settings</button>
+      ${tableMenuMarkup(input)}
       ${
         input.replay
           ? `<button id="rv-close" class="gear leave" title="Close the report">✕ Close</button>`

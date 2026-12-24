@@ -2578,6 +2578,13 @@ into its own release.
   table and from the main menu, through `savedGameFrom` in `history.ts`.
   Load refuses a guest's report and says why.
 - **How to play** describes the button.
+
+**Changed (owner request, December 24, 2026).** The button opens a form:
+a category, what happened, and **Send Report** (`reportform.ts`). The
+report is posted to the owner's mail script (`report-mailer.md`), and can
+be downloaded after, whether or not it was sent. `REPORT_URL` in
+`report.ts` holds the address, and sending is off while it's empty.
+`category` is a new optional field, so `reportVersion` stays 1.
 - **Tests** (`tests/ui/report.test.ts`): a host's report replays to the
   same position; a guest's holds no command log, no RNG, no saved game and
   no card another seat keeps hidden; a broken report is refused.

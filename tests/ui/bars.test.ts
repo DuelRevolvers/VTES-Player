@@ -189,7 +189,9 @@ describe("nowFor", () => {
       "Damage to come: 2 aggravated on W",
     ]);
     const open = nowFor(state, null, "Bob", true);
-    expect(open.facts).toEqual(["Round 2", "Close range"]);
+    // The open window's title and sides say all of it.
+    expect(open.facts).toEqual([]);
+    expect(open.detail).toContain("Round 2, close range");
     expect(open.detail).toContain("Damage to come: 2 aggravated on W");
     expect(nowFor(state, null, null, false).title).toBe("Combat: Alice's V1 and Bob's W");
   });

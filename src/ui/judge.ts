@@ -190,7 +190,7 @@ export function zoomRulingsLine(name: string, file: RulingsFile | null): string 
   if (!file) return "";
   const id = file.names[name];
   const n = id === undefined ? 0 : rulingsFor(file, id).length;
-  return n > 0 ? `Rulings (${n}): read them in ❔ How to Play → Judge.` : "";
+  return n > 0 ? `Rulings (${n}): read them in How to Play → Judge.` : "";
 }
 
 /** The How to Play panel's tabs: the rules summary, and the Judge. */

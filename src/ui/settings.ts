@@ -146,12 +146,6 @@ export interface UiSettings {
    */
   misclickGuard: boolean;
   /**
-   * Open a window over the table for a combat or a referendum
-   * (docs/meialua-ideas-design.md §3.10, §3.11). On by default; off draws
-   * the strips in the band only.
-   */
-  stageWindows: boolean;
-  /**
    * Play what just happened as a banner over the table, one event at a
    * time (docs/meialua-ideas-design.md §3.2). On by default.
    */
@@ -340,7 +334,6 @@ export const DEFAULT_SETTINGS: UiSettings = {
   sound: false,
   volume: 0.6,
   misclickGuard: true,
-  stageWindows: true,
   showEvents: true,
   waitForEvents: false,
   motion: true,
@@ -474,7 +467,6 @@ export function loadSettings(): UiSettings {
           ? parsed.volume
           : DEFAULT_SETTINGS.volume,
       misclickGuard: parsed.misclickGuard !== false,
-      stageWindows: parsed.stageWindows !== false,
       showEvents: parsed.showEvents !== false,
       // Off unless stored ON.
       waitForEvents: parsed.waitForEvents === true,

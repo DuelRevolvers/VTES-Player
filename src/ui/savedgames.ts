@@ -43,10 +43,11 @@ const LEGACY_KEY = "vtes-debug-game";
  * Not a rule — a guard. A save carries its table's whole deck lists plus
  * every decision made in it, and the origin's few megabytes of
  * localStorage are shared with the profile avatar, the deck library and
- * the leaderboard. Five is enough to keep the positions worth keeping and
- * small enough that a save can never evict a profile.
+ * the leaderboard. A full three-seat bot game saves at about 40 KB, so
+ * twenty stay well inside that. A write the browser refuses changes
+ * nothing: the old saves stay, and the player is told.
  */
-export const MAX_SAVES = 5;
+export const MAX_SAVES = 20;
 
 export const MAX_SAVE_NAME = 40;
 
@@ -222,8 +223,8 @@ function newId(): string {
  * Silently does nothing when storage refuses. An autosave is a courtesy
  * happening in the background at the top of a turn, and interrupting a
  * game to say a courtesy failed would be worse than the courtesy failing
- * — the named slots and the file download are both still there, and both
- * DO report their problems, because those are things somebody asked for.
+ * — the named slots are still there, and they DO report their problems,
+ * because those are things somebody asked for.
  */
 export function autoSave(game: SavedGame, label: SaveLabel): void {
   const rest = loadSaves().filter((s) => !s.auto);
@@ -261,6 +262,21 @@ export function saveAs(name: string, game: SavedGame, label: SaveLabel): string 
       game,
     },
   ]);
+}
+
+/**
+ * Put another game in a named slot. Its id and name stay; the game, the
+ * label and the time are the new ones. Returns the problem, or null.
+ */
+export function overwriteSave(id: string, game: SavedGame, label: SaveLabel): string | null {
+  const slots = loadSaves();
+  const slot = slots.find((s) => s.id === id);
+  if (!slot) return "that save is no longer there";
+  if (slot.auto) return `"${AUTO_NAME}" is written by the table, not by hand`;
+  const savedAt = new Date().toISOString();
+  return write(
+    slots.map((s) => (s.id === id ? { ...s, savedAt, turn: label.turn, seats: label.seats, game } : s)),
+  );
 }
 
 /**

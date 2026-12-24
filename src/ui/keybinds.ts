@@ -1,8 +1,8 @@
 /**
  * Keyboard shortcuts for the table (owner request, 2026-09-25).
  *
- * A KEY PRESSES A BUTTON THAT IS ALREADY ON SCREEN — it never submits an
- * option id of its own. That is the whole safety argument: a shortcut can
+ * A KEY PRESSES A BUTTON THE TABLE HAS DRAWN (on screen, or in the closed
+ * header Menu) — it never submits an option id of its own. That is the whole safety argument: a shortcut can
  * do nothing a click could not, the `isThinking` guard and every other
  * check behind a button's click handler apply to it unchanged, and a key
  * whose button is absent (Undo on a peer, Moderation for a guest) does

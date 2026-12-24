@@ -1,11 +1,10 @@
 /**
  * The table's 2026-09-18 pass (docs/table-ux-2026-09-18.md).
  *
- * The five of that pass that live at the TABLE, rather than in the
+ * The ones of that pass that live at the TABLE, rather than in the
  * lobby: a stage band that never changes size, the running vote tally in
  * it, the allocation dialog that replaces a column of enumerated splits,
- * the Download button's label, and turn 1 being announced in the log like
- * every other turn. (§§1–2, the deck picker's folds and the bot's die,
+ * and turn 1 being announced in the log like every other turn. (§§1–2, the deck picker's folds and the bot's die,
  * are markup inside `Shell` and are covered by the build.)
  *
  * `render()` is a pure function of (state, decision), so all of it is
@@ -21,6 +20,7 @@ import { buildGame, MIN_CRYPT, MIN_LIBRARY } from "../../src/ui/decks.ts";
 import type { RenderInput } from "../../src/ui/render.ts";
 import { allocationChoices, allocKey, render } from "../../src/ui/render.ts";
 import { narrate } from "../../src/ui/narrate.ts";
+import { stageWindowKey } from "../../src/ui/stagewindow.ts";
 import { threeSeatGame } from "../engine/fixtures.ts";
 
 function screen(state: unknown, over: Partial<RenderInput> = {}): string {
@@ -150,9 +150,12 @@ describe("the running vote tally", () => {
     } as never);
     return state;
   };
+  /** The top bar says the totals only while the vote window is minimized. */
+  const minimized = (state: ReturnType<typeof threeSeatGame>): string =>
+    screen(state, { stageWindowMin: stageWindowKey(state) });
 
   it("shows both totals and which way the referendum is going", () => {
-    const html = screen(
+    const html = minimized(
       withReferendum([
         { seat: "Alice", source: "m1", count: 3, inFavor: true },
         { seat: "Bob", source: "m2", count: 1, inFavor: false },
@@ -165,7 +168,7 @@ describe("the running vote tally", () => {
   });
 
   it("calls a TIE a failure, which is the rule and not a rounding", () => {
-    const html = screen(
+    const html = minimized(
       withReferendum([
         { seat: "Alice", source: "m1", count: 2, inFavor: true },
         { seat: "Bob", source: "m2", count: 2, inFavor: false },
@@ -268,13 +271,6 @@ describe("the allocation dialog", () => {
     const html = screen(threeSeatGame(), { dp, allocOpen: true });
     expect(html).not.toContain("alloc-open");
     expect(html).not.toContain("allocmodal");
-  });
-});
-
-describe("the history controls", () => {
-  it("says Download Log, because the file is the whole command log", () => {
-    const html = screen(threeSeatGame());
-    expect(html).toContain("Download Log");
   });
 });
 

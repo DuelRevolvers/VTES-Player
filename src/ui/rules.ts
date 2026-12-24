@@ -552,20 +552,28 @@ export const RULE_SECTIONS: RuleSection[] = [
         <li><b>Hover any card</b> for a full-size scan and its rules
         text.</li>
         <li><b>Hidden information is masked</b> — cards you may not see show
-        as card backs. ⚙ Settings has a debug switch that reveals
+        as card backs. Settings has a debug switch that reveals
         everything, plus per-seat <b>auto-pass</b> for seats with nothing to
         decide. For your own seat it also has <b>End my phase when there's
         nothing to do</b>, which ends your minion phase for you when ending
         it is the only choice you have. The debug switch is off while
         another player is seated at your table.</li>
+        <li><b>☰ Menu</b>, at the top of the table, holds Save, Load,
+        Restart, draws and concessions, Settings, Moderation, How to Play and
+        Report a problem. It shows what you can use at this table, and each
+        item's shortcut key, which also works while the Menu is closed.
+        <b>Undo</b>, <b>Undo action</b> and <b>Leave</b> stay beside it.</li>
         <li><b>Undo, Save and Load</b> replay the game from its command log,
-        so a loaded game is the same game, not a snapshot.</li>
-        <li><b>Report a problem</b>, in the table's top bar, downloads a file
-        to attach to a bug report, with what you type about the problem.
-        Nothing is sent anywhere. If you're hosting or playing alone, the
-        file holds the whole game, including every player's hand and deck,
-        and <b>Load</b> opens it at the moment you made it. If you joined
-        someone else's game, it holds only what your seat can see.</li>
+        so a loaded game is the same game, not a snapshot. <b>Save</b> and
+        <b>Load</b> each open a list of your saves: pick a new one or one to
+        overwrite, or one to load. <b>Load</b> can also open a file.</li>
+        <li><b>Report a problem</b>, in ☰ Menu, sends a report. Choose the
+        kind of problem, write what happened, and press <b>Send Report</b>.
+        You can then download a copy, also if it couldn't be sent. If
+        you're hosting or playing alone, the report holds the whole game,
+        including every player's hand and deck, and <b>Load</b> opens the
+        downloaded copy at the moment you made it. If you joined someone
+        else's game, it holds only what your seat can see.</li>
         <li><b>Open a report…</b>, on the main menu under your saved games,
         shows a report without playing it: every card is face up, and
         <b>Back</b>, <b>Forward</b>, <b>Start</b> and <b>End</b> step
@@ -611,22 +619,23 @@ export const RULE_SECTIONS: RuleSection[] = [
         accepts within 30 seconds, the game ends that way too. Bots never
         agree to a draw. <b>Tournament-legal decks</b> refuses banned cards
         and half decks.</li>
-        <li><b>Alerts</b> tell you when the table is waiting for you: a
-        notice when you can block, vote or act in combat, and a blinking tab
-        title while you're in another tab. ⚙ Settings has <b>Alerts</b> and
-        <b>Alert sound</b>, both on to start.</li>
+        <li><b>Alerts</b> tell you when the table is waiting for you to
+        block, vote, or choose in combat. The tab title blinks while you're
+        in another tab. With <b>Sound</b> on, a soft chime plays too. Both
+        switches are in Settings: Alerts starts on, and Sound starts
+        off.</li>
         <li><b>When you can block</b>, No block waits 1.5 seconds before it
         can be pressed, with a bar that fills until it's ready, so a stray
         click or key can't throw the block away. Turn it off with
-        <b>Misclick guard</b> in ⚙ Settings → Controls.</li>
+        <b>Misclick guard</b> in Settings → Controls.</li>
         <li><b>A combat or a vote opens a window over the table</b>: the
         combatants with their blood, cards and strikes, or the terms and the
         votes so far. It closes the moment the combat or vote ends. While it's
         open, your buttons are at the bottom of the window, including moves
         on cards it covers. <b>Minimize</b> closes it and puts the buttons
         back in the bottom bar, and <b>Restore</b>, in the <b>Now</b> section
-        of the top bar, brings it back (key W). Turn it off with <b>Combat and
-        vote windows</b> in ⚙ Settings.</li>
+        of the top bar, brings it back (key W). While it's minimized, the top
+        bar shows the round and range, or the vote totals.</li>
         <li><b>In your influence phase</b>, each uncontrolled vampire you can
         transfer to has <b>+1</b> and <b>−1</b> buttons. Plan every transfer,
         check the plan in the bottom bar, then press <b>Confirm
@@ -635,25 +644,25 @@ export const RULE_SECTIONS: RuleSection[] = [
         <li><b>What just happened shows in Latest event</b>, in the top bar,
         one event at a time. While more are waiting, <b>Skip</b> (key C)
         jumps to the end. Turn it off with <b>Show events one at a time</b>
-        in ⚙ Settings. <b>Wait for events before my decision</b> holds your
+        in Settings. <b>Wait for events before my decision</b> holds your
         buttons until the events have played.</li>
         <li><b>A long list of choices</b> shows its first five in the bottom
         bar. <b>Show all choices</b> opens them over the table in labeled
         groups, and <b>Hide list</b> closes it. A card with many choices has
         one button there, which opens that card's menu.</li>
         <li><b>In your minion phase, a minion glows</b> when it has an
-        action it can take now. Turn it off with <b>Glow</b> in ⚙
+        action it can take now. Turn it off with <b>Glow</b> in
         Settings.</li>
         <li><b>A short reason under the question</b>, in the bottom bar, says
         what the current step is for, and on other players' turns, tells you
         when something involves you, such as a bleed you can block. This tip
-        follows <b>Tips</b> in ⚙ Settings.</li>
+        follows <b>Tips</b> in Settings.</li>
         <li><b>💡 Hint</b>, on your decision bar, lists the five options a
         Normal bot would rate best, with a bar for each. Click one to see
         where it is; you still make the move. It's how a bot plays, not a
         way to win. In a shared game, the host chooses whether to <b>Allow
         hints</b> (never under tournament rules). Turn the button off with
-        <b>Hints</b> in ⚙ Settings.</li>
+        <b>Hints</b> in Settings.</li>
         <li><b>Bot difficulty.</b> In Settings → Bots, on the main menu,
         each bot seat has a <b>Difficulty</b>, Normal or Hard, separate
         from how it plays. Hard looks one move ahead before it decides. It
@@ -676,7 +685,7 @@ export const RULE_SECTIONS: RuleSection[] = [
         <li><b>Cards slide</b> when they move, and a card that leaves the
         table slides to its ash heap. Blood and pool that change show
         +N or −N, and drops fly from one to the other when the move is
-        certain. Turn it off with <b>Motion</b> in ⚙
+        certain. Turn it off with <b>Motion</b> in
         Settings; your system's reduce-motion setting turns it off too.</li>
         <li>The <b>game log</b> on the right narrates every event in plain
         English and can be filtered. A bot adds a line when it has a clear

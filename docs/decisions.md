@@ -27,6 +27,9 @@ Settled decisions and the reason for each. Don't reopen one unless the owner doe
 
 ## Product
 
+- **Problem reports are emailed to the owner** (2026-12-24), through a Google Apps Script under the owner's account, because the site has no server (`docs/report-mailer.md`). The owner's address stays out of the repo, the built site, and the form, because all of them are public. The form says what a report contains before it's sent.
+- **Save and Load open a list of saves** (2026-12-24), like most games. Players overwrite a save or make a new one, up to 20. **Last game** is written only by the table (`docs/saved-games-design.md`).
+
 - **Profiles are local only** (2026-09-04). GitHub Pages is static and PeerJS is peer-to-peer, so accounts or a shared leaderboard would need a paid, hosted service. Rooms use codes and join links, and a username is unique only within a room.
 - **Never auto-skip a player.** Auto-pass is per seat and off by default. The pass clock is host-only, never runs on a seat's own turn, and only takes a `pass` that's already offered, because a player's own turn is where the real decisions are (`docs/pass-timeout-design.md` §0).
 - **The deck advisor's "Evidence age" caution stays as built** (2026-11-28), even though it shows on most popular cards because they're often reprinted (`docs/deck-advice-design.md` §9.2).
