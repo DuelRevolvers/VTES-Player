@@ -37,7 +37,7 @@ Each of these can look like a bug. Don't "fix" one without the owner.
 ## Lessons: things that drift
 
 - **One question asked in two places will drift.** Funnel it through one helper, and re-point readers of the poorer record (`docs/master-intercept-design.md` §1). "One place" is itself a claim to check (`docs/before-range-attachments-design.md`).
-- **`seat.permanents` misses attached cards.** Use `allEntries()`.
+- **`seat.permanents` misses attached cards.** Use `allEntries()`, or `activeEntries()` to call hooks: it skips a retainer that lost its abilities (`docs/anarchs-design.md` §8.3).
 - **An event no reducer reads is a log line** (`docs/out-of-turn-cancels-design.md` §5).
 - **An enumerator in a re-offering window needs its own latch** (`docs/table-ux-2026-09-20.md` §2).
 - **Half-right is the worst state for a bug** (`docs/justicars-design.md`).

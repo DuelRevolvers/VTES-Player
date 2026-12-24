@@ -171,6 +171,8 @@ export const CLANS: string[] = [
   "Brujah",
   // Bundle C opened its groups 2–4 (0.11.99, config/crypt-groups.json).
   "Brujah antitribu",
+  // Bundle H opened its group 3 (wave H3, config/crypt-groups.json).
+  "Caitiff",
   "Gangrel",
   "Hecata",
   // Bundle G opened its group 4 (wave G1, config/crypt-groups.json).
@@ -1056,8 +1058,12 @@ export interface PermanentStatics {
    *  Which of this minion's cards count, every field ANDed: played `acting`
    *  (Learjet), of a type ("a COMBAT card Vladimir played"), or requiring a
    *  Discipline ("a card requiring Vicissitude Duality played"). The card's
-   *  own handler words the question. docs/tzimisce-design.md §8.9 */
-  replaceBonusDraw?: { acting?: true; type?: PlayCostCardType; requires?: string };
+   *  own handler words the question. docs/tzimisce-design.md §8.9
+   *
+   *  `onPlay`: "WHEN Ira PLAYS a card that requires Auspex": asked as the
+   *  card is played, after its replacement if that is drawn then, and never
+   *  at a later replacement. docs/anarchs-design.md §8.4 */
+  replaceBonusDraw?: { acting?: true; type?: PlayCostCardType; requires?: string; onPlay?: true };
   /** "This ally can play NON-ACTION cards requiring basic \<D\> as a
    *  vampire" (Spectral Servitor) — p. 11's play-as-a-vampire rule with
    *  the action half withheld. `playsAsVampire` puts the Disciplines on
@@ -1570,6 +1576,17 @@ export interface PermanentStatics {
    *  the one helper every frenzy-card target list asks.
    *  docs/keepers-of-tradition-design.md §1 */
   noFrenzyCards?: boolean;
+  /** "Contracts cannot be placed on Iliana": read by `barsContracts`, which
+   *  every contract's target list asks. A contract already on her stays.
+   *  docs/anarchs-design.md §8.3 */
+  noContracts?: boolean;
+  /** "Ruth gets first strike WHEN STRIKING WITH A GUN": `firstStrike`, for a
+   *  strike made with a gun only. docs/anarchs-design.md §8.3 */
+  firstStrikeWithGun?: boolean;
+  /** "Retainers employed by minions opposing Stanislava in combat lose their
+   *  abilities". `syncSilencedRetainers` applies it.
+   *  docs/anarchs-design.md §8.3 */
+  silencesOpposingRetainers?: boolean;
   /** "This vampire cannot block UNDIRECTED actions" (Kaymakli Barrier) —
    *  the same restriction keyed on the ACTION rather than on the actor, so
    *  it bars a bleed at the table's other end and leaves the bearer free to
@@ -2206,6 +2223,12 @@ export interface PermanentInPlay {
    *  this copy's clause, and a second copy must not inherit it.
    *  docs/gehenna-unlock-design.md §4 */
   exemptSeats?: SeatId[];
+  /** This retainer has lost its abilities, because its employer opposes
+   *  Stanislava in combat. What it had is kept here, and `statics` and the
+   *  auras are empty, so no derived read has to learn to skip it. Hooks and
+   *  abilities skip an entry that has this. Written and cleared only by
+   *  `syncSilencedRetainers`. Public. docs/anarchs-design.md §8.3 */
+  silenced?: { statics: PermanentStatics; aura?: PermanentAura; auras?: PermanentAura[] };
 }
 
 /** A face-down-ish crypt card sitting in the uncontrolled region with the
@@ -3575,8 +3598,13 @@ export interface ActionFrame {
   grantedBy?: CardInstanceId;
   /** "…as a Ⓓ action that costs 2 pool" — a granted action's own cost,
    *  paid at resolution and only on success (p. 27). The basic Become
-   *  Anarch action's 1 or 2 blood too, defined at announcement (p. 24). */
-  grantedCost: { pool?: number; blood?: number } | null;
+   *  Anarch action's 1 or 2 blood too, defined at announcement (p. 24).
+   *  `edge`: the acting Methuselah burns the Edge (Hrothulf). */
+  grantedCost: { pool?: number; blood?: number; edge?: true } | null;
+  /** Set as the action succeeds when its Edge cost couldn't be paid: "no
+   *  effect because … cost can't be paid in full" [ANK 20220218]. Read by
+   *  `startRushCombat`. docs/anarchs-design.md §8.3 */
+  costUnpaid?: true;
   /** "…can use those counters to pay some or all of the cost" — the split
    *  chosen at announcement, spent at resolution like the rest of the cost
    *  (docs/cost-sources-design.md §2). Empty for a play paid in full by

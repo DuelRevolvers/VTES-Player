@@ -156,6 +156,7 @@ describe("the opening (§0.2)", () => {
     201467, // White Lily, F9
     // Malkavian group 3, H1: the six that print no ability, then David Morgan.
     200012, 200374, 200444, 200990, 201141, 201381, 200326,
+    201212, // Ruth McGinley, H3
   ];
 
   it("admits exactly those 17, the nine built and the later waves', and no other legacy Malkavian", () => {

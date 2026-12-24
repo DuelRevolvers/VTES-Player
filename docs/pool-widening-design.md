@@ -1006,6 +1006,30 @@ than the 1,130 in the table above; the difference is 3 Conviction cards
 a slightly different discipline test. Re-derive it rather than trusting
 either number.
 
+### Bundle H wave H4 — looks, draws, and the unlock phase, December 24, 2026
+
+`docs/anarchs-design.md` §8.4. Built Ramona (G2), Beckett (G3), Gerard Rafin
+(G3), Kurt Densch (G3), and Ira Rivers (G3).
+
+- **New:** blood moved between two of your vampires in the unlock phase, a look
+  at a random card in your prey's hand, a private look at your top library card
+  with a move to the bottom, an action that draws and then discards down, and an
+  additional draw asked as a card is played.
+- **Behavior changed on built cards:** none.
+- **Found, not fixed:** nothing new.
+
+### Bundle H wave H3 — rushes and one-line crypt rules, December 24, 2026
+
+`docs/anarchs-design.md` §8.3. Opened Caitiff group 3, which admits only Eddie
+Gaines (G3). Built Faruq (G2), Hrothulf (G3), Iliana (G2), Ruth McGinley (G3),
+Stanislava (G2), and Eddie Gaines.
+
+- **New:** a rush that costs the Edge, strength for the actor in a rush, a
+  vampire that contracts can't target, first strike with a gun, retainers that
+  lose their abilities for a combat, and a hunt that skips the next unlock.
+- **Behavior changed on built cards:** none.
+- **Found, not fixed:** nothing new.
+
 ### Bundle H wave H2 — becoming Anarch, and the cards that need one, December 24, 2026
 
 `docs/anarchs-design.md` §8.2. Built Go Anarch, Galaric's Legacy, Skullduggery,

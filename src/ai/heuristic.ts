@@ -919,6 +919,16 @@ export class HeuristicAgent implements Agent {
           const mine = findMinion(view, o.params["minion"] ?? "")?.m;
           return mine && mine.blood > Number(o.params["blood"]) ? w.playCard : w.selfOustGuard;
         }
+        // BLOOD FROM ONE OF MY OWN VAMPIRES TO ANOTHER (Ramona): only from
+        // one that has at least 2 more, or a swap back is next turn's best
+        // move. That also leaves the source blood to spare.
+        // docs/anarchs-design.md §8.4
+        if (o.params["act"] === "bloodFrom") {
+          const from = findMinion(view, o.params["from"] ?? "")?.m;
+          const to = findMinion(view, o.params["to"] ?? "")?.m;
+          if (!from || !to || from.blood - to.blood < 2) return -1;
+          return w.playCard + (from.blood - to.blood) * 0.1;
+        }
         // A POOL TO UNLOCK (Pherydima): a blocker for the table's turn, when
         // the pool is spare, by `payToCancel`'s measure.
         if (o.params["act"] === "poolUnlock") {
@@ -993,6 +1003,22 @@ export class HeuristicAgent implements Agent {
         const actor = findMinion(view, o.minion)?.m;
         const blood = o.cost?.blood ?? 0;
         if (actor && blood > 0 && actor.blood <= blood) return w.selfOustGuard;
+        // A RUSH THAT BURNS THE EDGE (Hrothulf): the Edge is a pool next
+        // turn and a vote until then, so only for a fight that one strike
+        // wins and that the actor walks away from. Otherwise below passing.
+        // docs/anarchs-design.md §8.3
+        if (o.cost?.edge) {
+          const foe = findMinion(view, o.params["target"] ?? "")?.m;
+          const wins = actor && foe && power(actor) >= foe.blood && power(foe) < actor.blood;
+          return wins ? w.playCard : Math.min(0, w.pass - 1);
+        }
+        // AN ACTION THAT ONLY DRAWS (Beckett): new cards for old, worth half
+        // a card, so after a bleed or a hunt that's needed. Not from a
+        // library that is about to run out.
+        // docs/anarchs-design.md §8.4
+        if (o.params["draws"] !== undefined) {
+          return Number(o.params["library"]) > 2 * Number(o.params["draws"]) ? w.playCard / 2 : -1;
+        }
         // A HUNT THAT STEALS (Legacy of Caine, Week of Nightmares) is worth
         // a hunt: nothing off an empty vampire, and from a rival before one
         // of this seat's own, which only moves the blood.
@@ -1168,6 +1194,15 @@ export class HeuristicAgent implements Agent {
       const ranges = (o.params["rivalRanges"] ?? "").split(",").filter(Boolean).map(Number);
       const value = secretNumberValue(n, ranges, seatOf(view, me)?.pool ?? 0);
       return value === null ? w.selfOustGuard : base + value;
+    }
+
+    // THE TOP CARD TO THE BOTTOM, for a blood (Kurt Densch): only a card that
+    // none of my minions could play, and only with blood to spare. The
+    // engine says which card it is, to this seat alone.
+    // docs/anarchs-design.md §8.4
+    if (o.params["topCard"] === "bury") {
+      const payer = findMinion(view, o.id.split(":")[2] ?? "")?.m;
+      return o.params["dead"] === "1" && payer && payer.blood > 2 ? base + 1 : base - 1;
     }
 
     // WHOSE VOTES TO TAKE, and what becomes of them (Kindred Coercion).

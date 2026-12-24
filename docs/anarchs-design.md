@@ -1,7 +1,7 @@
 # Bundle H — Anarchs
 
-Status: **IN PROGRESS** (December 24, 2026). Waves H1 (§8.1) and H2 (§8.2)
-are built, with defects 1, 2, and 3 of §7. Wave H3 is next. The owner opened the bundle and said
+Status: **IN PROGRESS** (December 24, 2026). Waves H1 to H4 (§8.1 to §8.4)
+are built, with defects 1, 2, and 3 of §7. Wave H5 is next. The owner opened the bundle and said
 to use the recommended answer on each open question, so §5 records the
 answers that the waves use.
 
@@ -42,7 +42,7 @@ In `config/crypt-groups.json`, add two entries to `open` and extend five:
 
 | Clan | Now | After |
 | --- | --- | --- |
-| Caitiff | closed | 3, in wave H3 (§8.1) |
+| Caitiff | closed | 3, opened in wave H3 (§8.3) |
 | Gangrel | closed | 2, 3 |
 | Malkavian | 4, 5 | 3, 4, 5 |
 | Nosferatu | 4, 5 | 3, 4, 5 |
@@ -60,9 +60,8 @@ only their wave.
   Valois Sang (Tremere 3) has basic Necromancy and is admitted in H1.
   Bundle E adds `"nec"` in wave E4. If E4 hasn't landed, H1 must add it.
   `tests/cards/burn-the-equipment.test.ts` asserts the list.
-- `CLANS` (`src/engine/state.ts:161`): **"Caitiff" is missing**. No
-  Caitiff is admitted in H1, so add it in H3 with Eddie Gaines, and not
-  before. `tests/cards/clan-vocabulary.test.ts` asserts the list.
+- `CLANS` (`src/engine/state.ts:161`): "Caitiff" was missing. H3 added it
+  with Eddie Gaines. `tests/cards/clan-vocabulary.test.ts` asserts the list.
 - `config/supported.json`: one line for each built card, wave by wave.
 - Generated files: `src/cards/registry.json`, `src/cards/catalog.json`,
   `src/cards/deck-norms.json`, `data/registry-report.txt`, and
@@ -234,7 +233,7 @@ contests, and title requirements. The printed title stays on the minion.
   an equal capacity, for an ally's bleed, for a bleed of someone else, or
   during a block. After [dom], Freak Drive's superior isn't offered.
 
-### Wave H3 — rushes and one-line crypt rules (6)
+### Wave H3 — rushes and one-line crypt rules (6): BUILT
 
 Open Caitiff group 3 in this wave, with Eddie Gaines (§8.1).
 
@@ -277,7 +276,7 @@ in the end-of-round code.
 - **Eddie:** stays locked for one unlock phase and unlocks at the next. A
   blocked hunt doesn't lock him down. Another card can still unlock him.
 
-### Wave H4 — looks, draws, and the unlock phase (5)
+### Wave H4 — looks, draws, and the unlock phase (5): BUILT
 
 | Card | Decks | Needs | Built? |
 | --- | --- | --- | --- |
@@ -527,8 +526,8 @@ defects 2 and 3.
 | Now | 74% | 72% | 81% |
 | H1 (built) | 78% | 79% | 87% |
 | H2 (built) | 91% | 90% | 87% |
-| H3 | 91% | 93% | 90% |
-| H4 | 93% | 94% | 92% |
+| H3 (built) | 91% | 93% | 90% |
+| H4 (built) | 93% | 94% | 92% |
 | H5 | 99% | 94% | 92% |
 | H6 | 99% | 98% | 94% |
 | H7 | 99% | 99% | 99% |
@@ -869,3 +868,98 @@ games almost never play them. So a script outside the repo also played 60 random
 games with the bundle's decks and extra copies of the six cards: it played every
 card, and no invariant broke. A Bundle H table belongs in
 `tests/engine/fuzz-decks.ts` when the decks are whole.
+
+### 8.3 Wave H3: rushes and one-line crypt rules (December 24, 2026)
+
+**The opening.** Caitiff group 3 admits Eddie Gaines and no other vampire. Hanna
+Redmonds, Lisa Noble, both cards of Maldavis, Nedal, and Sandra White print
+abilities that aren't built, so they stay out.
+
+**Costs in the Edge.** `rush.cost.edge` prices an action in the Edge.
+
+- The action is offered only while its Methuselah holds the Edge.
+- The Edge burns when the action succeeds [LSJ 20030519]. A blocked action keeps
+  it.
+- If the Edge is gone before resolution, the action succeeds with no effect, so
+  no combat starts [ANK 20220218]. `ActionFrame.costUnpaid` records it.
+
+**Silenced retainers.** `silencesOpposingRetainers` is Stanislava's clause.
+`syncSilencedRetainers` works out from the combat frames which retainers are
+silenced, and makes the entries match. For each one, it moves `statics`, `aura`,
+and `auras` into `PermanentInPlay.silenced`, and puts them back afterward.
+
+- **When it runs:** as combat begins, at each step of a combat, and when a combat
+  frame leaves the stack. So the abilities come back however combat ends, and a
+  retainer that changes minion in the middle is right too.
+- **A burned retainer, or one whose minion leaves play,** takes its record with
+  it, because the record is on the entry. Nothing else lists silenced retainers.
+- **Hooks:** every loop that calls a card's hooks uses `activeEntries()`, which
+  leaves out silenced entries. A search for a card by its ID uses
+  `allEntries()`.
+- **What stays:** the retainer keeps its life, and can still be struck.
+- **The table** shows a "no abilities" badge on the retainer.
+
+**The other cards.**
+
+- **Faruq:** `rush.riders.strength` gives the actor strength in that combat only.
+- **Iliana:** `noContracts` removes her from the targets of the two cards that
+  are contracts. It also counts in torpor [LSJ 20011022].
+- **Ruth McGinley:** `firstStrikeWithGun` asks the strike that she makes.
+- **Eddie Gaines:** `huntSkipsNextUnlock` sets `skipNextUnlock`, so another card
+  can still unlock him.
+
+**Bots** burn the Edge for a rush only when the strike can empty the target, and
+the target can't empty the actor.
+
+**Tests:** `tests/cards/anarchs-rushes.test.ts`, and the badge in
+`tests/ui/sect-badges.test.ts`.
+
+### 8.4 Wave H4: looks, draws, and the unlock phase (December 24, 2026)
+
+**The unlock phase.** Ramona, Gerard Rafin, and Kurt Densch each have an ability
+in their controller's unlock phase, once each phase. "Ready" is asked only where
+it's printed: for Gerard, and for the Gangrel that Ramona takes blood from.
+Ramona and Kurt work in torpor [LSJ 20011022].
+
+- **Ramona** (`unlockBloodFrom`) isn't offered blood that she can't hold.
+- **Kurt** (`unlockTopToBottom`) can look with no blood, because only the move
+  costs any. The move isn't offered when the library has one card, because the
+  card is already at the bottom.
+
+**Hidden cards.** Each look emits `CardsRevealed` to one seat.
+
+- **Gerard** (`unlockPeekPreyHand`): the seeded generator chooses the card. After
+  that, his controller sees it face up in the prey's hand, as with Fortune
+  Teller. The prey sees that a card was looked at, and not which one.
+- **Kurt:** every library stays face down in every view, his controller's
+  included. Only the question's `card` field names the card, and only the
+  deciding seat gets the question. The option IDs (`bury` and `keep`), the
+  labels, the parameters, the frame, and both logs name nothing.
+
+**Beckett** uses a new arm of `grantedAction`, `drawThenDiscard`. A granted
+action is offered once each turn, even if he unlocks. It isn't offered with an
+empty library.
+
+**Ira Rivers: a difference from the plan.** The plan was to ask after the
+replacement, as for Duality. But Duality prints "after you replace", and Ira
+prints "when Ira plays". So `replaceBonusDraw.onPlay` asks as the card is played:
+
+- If the replacement is drawn then, it comes first [LSJ 20050224-4].
+- Read the Winds isn't replaced until after the action. The question still comes
+  as it's played, and doesn't come again with the late replacement.
+- A mode that doesn't require Auspex doesn't count.
+
+**Bots.**
+
+- **Ramona:** only from a Gangrel that has at least 2 more blood than she has.
+- **Beckett:** worth less than playing a card, and not with 6 or fewer cards in
+  the library.
+- **Kurt:** moves a minion card that none of the seat's minions could play, and
+  only with more than 2 blood. The option carries that answer as `dead`, for the
+  seat that saw the card.
+
+**Reading to confirm.** Ira's question comes as the card is played, even when its
+replacement comes later.
+
+**Tests:** `tests/cards/anarchs-looks.test.ts` and
+`tests/ai/information-boundary.test.ts`.

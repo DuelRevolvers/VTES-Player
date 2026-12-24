@@ -2145,6 +2145,21 @@ function fourSeatGame(seed: number): GameState {
             ["w105", "David Morgan, The Scourge (G3)", { aus: "basic" as const, pot: "basic" as const }],
             ["w106", "Katarina (G2)", { pot: "basic" as const, pro: "basic" as const, ani: "superior" as const, for: "superior" as const }],
             ["w107", "Ingrid Rossler (G2)", { dom: "basic" as const, ani: "superior" as const, for: "superior" as const, pro: "superior" as const }],
+            // Wave H3: two rushes, a bar on contracts, first strike with a
+            // gun, retainers that lose their abilities, and a hunt that
+            // costs an unlock.
+            ["w108", "Faruq (G2)", { dom: "basic" as const, for: "basic" as const, pot: "basic" as const, ani: "superior" as const, pro: "superior" as const }],
+            ["w109", "Hrothulf (G3)", { dom: "basic" as const, pot: "basic" as const, pro: "basic" as const, cel: "superior" as const, for: "superior" as const, pre: "superior" as const }],
+            ["w110", "Iliana (G2)", { tha: "basic" as const, dom: "superior" as const, for: "superior" as const, pro: "superior" as const }],
+            ["w111", "Ruth McGinley (G3)", { aus: "basic" as const, cel: "basic" as const, obf: "basic" as const, dem: "superior" as const }],
+            ["w112", "Stanislava (G2)", { ani: "superior" as const, cel: "superior" as const, dom: "superior" as const, for: "superior" as const, pro: "superior" as const }],
+            ["w113", "Eddie Gaines (G3)", { dem: "basic" as const, pot: "basic" as const }],
+            // Wave H4: looks, draws, and the unlock phase.
+            ["w114", "Ramona (G2)", { for: "basic" as const, pro: "basic" as const }],
+            ["w115", "Beckett (G3)", { cel: "basic" as const, ani: "superior" as const, for: "superior" as const, pro: "superior" as const }],
+            ["w116", "Gerard Rafin (G3)", { ani: "basic" as const, for: "basic" as const, obf: "superior" as const, pot: "superior" as const }],
+            ["w117", "Kurt Densch (G3)", { ani: "basic" as const, aus: "basic" as const, cel: "basic" as const, obf: "superior" as const, pot: "superior" as const }],
+            ["w118", "Ira Rivers (G3)", { ani: "basic" as const, pre: "basic" as const, aus: "superior" as const, cel: "superior" as const }],
           ] as const
         )
           // Each of these to one seat, a different one from seed to seed. A
@@ -2319,6 +2334,39 @@ function fourSeatGame(seed: number): GameState {
               : {}),
             ...(crypt === "Ingrid Rossler (G2)"
               ? { clan: "Gangrel" as const, sect: "camarilla" as const, title: "prince" as const, titleCity: "Geneva", capacity: 9 }
+              : {}),
+            ...(crypt === "Faruq (G2)"
+              ? { clan: "Gangrel" as const, sect: "camarilla" as const, capacity: 8 }
+              : {}),
+            ...(crypt === "Hrothulf (G3)"
+              ? { clan: "Ventrue" as const, sect: "camarilla" as const, capacity: 8 }
+              : {}),
+            ...(crypt === "Iliana (G2)"
+              ? { clan: "Gangrel" as const, sect: "camarilla" as const, capacity: 7 }
+              : {}),
+            ...(crypt === "Ruth McGinley (G3)"
+              ? { clan: "Malkavian" as const, sect: "camarilla" as const, title: "primogen" as const, capacity: 6 }
+              : {}),
+            ...(crypt === "Stanislava (G2)"
+              ? { clan: "Gangrel" as const, sect: "camarilla" as const, title: "innerCircle" as const, capacity: 11 }
+              : {}),
+            ...(crypt === "Eddie Gaines (G3)"
+              ? { clan: "Caitiff" as const, sect: "camarilla" as const, blood: 1, capacity: 1 }
+              : {}),
+            ...(crypt === "Ramona (G2)"
+              ? { clan: "Gangrel" as const, sect: "camarilla" as const, capacity: 4 }
+              : {}),
+            ...(crypt === "Beckett (G3)"
+              ? { clan: "Gangrel" as const, sect: "independent" as const, capacity: 7 }
+              : {}),
+            ...(crypt === "Gerard Rafin (G3)"
+              ? { clan: "Nosferatu" as const, sect: "camarilla" as const, capacity: 6 }
+              : {}),
+            ...(crypt === "Kurt Densch (G3)"
+              ? { clan: "Nosferatu" as const, sect: "camarilla" as const, capacity: 8 }
+              : {}),
+            ...(crypt === "Ira Rivers (G3)"
+              ? { clan: "Toreador" as const, sect: "camarilla" as const, title: "prince" as const, titleCity: "Dallas", capacity: 7 }
               : {}),
           });
           const entry = testRegistry[crypt]!.cryptEntry!();

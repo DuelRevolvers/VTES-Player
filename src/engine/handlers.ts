@@ -163,9 +163,10 @@ export interface EngineOps {
       /** The action's own stealth bonus ("as a +1 stealth action"). */
       stealth?: number;
       /** "…as a Ⓓ action that costs 2 pool / 1 blood" — paid at
-       *  resolution, only on success (p. 27). */
-      cost?: { pool?: number; blood?: number };
-      riders?: { maneuver?: number; press?: number };
+       *  resolution, only on success (p. 27). `edge`: the acting
+       *  Methuselah's Edge (Hrothulf). */
+      cost?: { pool?: number; blood?: number; edge?: true };
+      riders?: { maneuver?: number; press?: number; strength?: number };
       /** "…as a +1 stealth POLITICAL action" (Anarch Revolt, War of Ages):
        *  one per vampire per turn (p. 24), and undirected — such a grant
        *  passes no `targetPermanent` even though it aims at a card in

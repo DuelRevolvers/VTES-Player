@@ -309,6 +309,23 @@ Shapes from docs/anarchs-design.md §8.2 (tests/cards/becoming-anarch.test.ts):
 | `actionOnPermanent.seats: "predatorOrPrey"` | only your predator's or prey's cards | Smash and Grab |
 | `failAction.lockSelf` | lock the reacting minion to make the action fail | The Mole |
 
+Shapes from docs/anarchs-design.md §8.3 (tests/cards/anarchs-rushes.test.ts) and
+§8.4 (tests/cards/anarchs-looks.test.ts):
+
+| Field | What it does | Card |
+|---|---|---|
+| `rush.cost.edge` | a crypt rush that burns the Edge if it succeeds | Hrothulf |
+| `rush.riders.strength` | strength for the actor in the rush's combat | Faruq |
+| `statics.noContracts` | contracts can't be placed on the vampire | Iliana |
+| `statics.firstStrikeWithGun` | first strike with a gun only | Ruth McGinley |
+| `statics.silencesOpposingRetainers` | the opposing minion's retainers lose their abilities for the combat | Stanislava |
+| `huntSkipsNextUnlock` | after a successful hunt, no normal unlock in the next unlock phase | Eddie Gaines |
+| `unlockBloodFrom` | in your unlock phase, move blood from your ready vampire of a clan to this one | Ramona |
+| `unlockPeekPreyHand` | in your unlock phase, if ready, look at a random card in your prey's hand | Gerard Rafin |
+| `unlockTopToBottom` | in your unlock phase, look at your top library card, and burn blood to move it to the bottom | Kurt Densch |
+| `grantedAction.do: "drawThenDiscard"` | an action that draws cards, then discards down | Beckett |
+| `replaceBonusDraw.onPlay` | the additional draw is asked as the card is played, not as it's replaced | Ira Rivers |
+
 Read a title with `effectiveTitle`, not with `m.title`: a title that doesn't fit
 its vampire's sect gives nothing (p. 39). Read who an action is directed at with
 `actionTargets` or `actionDirectedAt`, not with `af.target`, unless the action

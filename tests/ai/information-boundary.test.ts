@@ -37,7 +37,7 @@ import { HeuristicAgent } from "../../src/ai/heuristic.ts";
 import { buildHandlerRegistry } from "../../src/cards/effects/cards.ts";
 import { preconDeck, supportedPrecons } from "../../src/ui/deckimport.ts";
 import { buildGame } from "../../src/ui/decks.ts";
-import { at, board, can, drive, give, must, pick } from "../cards/block-combat.ts";
+import { asVampire, at, board, can, drive, give, must, pick } from "../cards/block-combat.ts";
 
 const registry = buildHandlerRegistry();
 const SEATS: SeatId[] = ["A", "B", "C", "D"];
@@ -324,6 +324,59 @@ describe("the AI sees only what a player at the table can see", () => {
       expect(leaks(redactFor(state, viewer), seen)).toEqual([]);
       expect(JSON.stringify(redactFor(state, viewer).frames)).not.toMatch(/Majesty|Dodge/);
     }
+  });
+
+  // Bundle H, wave H4 (docs/anarchs-design.md §8.4). It's Alice's turn, so
+  // walk to Bob's unlock phase: his M is the vampire, and Carol is his prey.
+  const LIBRARY = [{ id: "top", name: "Majesty" }, { id: "next", name: "Dodge" }];
+  const lookedBy = (name: string, ability: string) => {
+    const { state, engine } = board((s) => {
+      asVampire(s, "M", name);
+      s.seats.find((x) => x.id === "Bob")!.library = structuredClone(LIBRARY);
+      give(s, "Carol", "Majesty", "Dodge");
+    });
+    drive(engine, can(engine, ability), ["end"]);
+    const before = new Map(["Alice", "Bob", "Carol", ""].map((v) => [v, redactFor(state, v)] as const));
+    pick(engine, ability);
+    return { state, engine, before };
+  };
+
+  it("Gerard Rafin shows one card of the prey's hand to the seat that looked, and to no other", () => {
+    const { state, before } = lookedBy("Gerard Rafin (G3)", "ability:Gerard Rafin (G3):M:peekhand");
+    const hand = new Set(["Carol-h0", "Carol-h1"]);
+    // Positive control: the looker sees exactly one of the two.
+    expect(leaks(redactFor(state, "Bob"), hand)).toHaveLength(1);
+    expect(leaks(before.get("Bob"), hand)).toEqual([]);
+    for (const viewer of ["Alice", ""]) {
+      expect(leaks(viewFor(state, viewer), hand), viewer).toEqual([]);
+      expect(leaks(redactFor(state, viewer), hand), viewer).toEqual([]);
+      expect(JSON.stringify(redactFor(state, viewer)), viewer).not.toMatch(/Majesty|Dodge/);
+    }
+    // Nor does the log say which card it was, to anyone.
+    expect(JSON.stringify(state.eventLog)).not.toMatch(/Majesty|Dodge/);
+    expect(JSON.stringify(state.commandLog)).not.toMatch(/Majesty|Dodge|Carol-h/);
+  });
+
+  it("Kurt Densch's look names the card in the looker's question, and in no view, log, ID, or label", () => {
+    const { state, engine } = lookedBy("Kurt Densch (G3)", "ability:Kurt Densch (G3):M:looktop");
+    const dp = engine.decision()!;
+    expect(dp.seat).toBe("Bob");
+    expect(dp.options.map((o) => (o.kind === "answerChoice" ? o.card : ""))).toEqual(["Majesty", "Majesty"]);
+    expect(JSON.stringify(dp.options.map((o) => [o.id, o.label]))).not.toMatch(/Majesty|top"/);
+    const deck = new Set(["top", "next"]);
+    const clean = (): void => {
+      for (const viewer of ["Alice", "Bob", "Carol", ""]) {
+        expect(leaks(viewFor(state, viewer), deck), viewer).toEqual([]);
+        expect(leaks(redactFor(state, viewer), deck), viewer).toEqual([]);
+        expect(JSON.stringify(redactFor(state, viewer).frames), viewer).not.toMatch(/Majesty|Dodge/);
+      }
+      expect(JSON.stringify(state.eventLog)).not.toMatch(/Majesty|Dodge/);
+      expect(JSON.stringify(state.commandLog)).not.toMatch(/Majesty|Dodge/);
+    };
+    clean();
+    pick(engine, "choice:Kurt Densch (G3):M:topCard:bury");
+    expect(state.seats.find((s) => s.id === "Bob")!.library.map((c) => c.id)).toEqual(["next", "top"]);
+    clean();
   });
 
   it("catches a leak when there is one — the positive control", () => {

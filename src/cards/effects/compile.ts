@@ -113,6 +113,7 @@ import {
   untargetableBy,
   bearerBarsCard,
   barsFrenzyCards,
+  barsContracts,
   predatorOf,
   preyOf,
   turnSeatOf,
@@ -2765,8 +2766,6 @@ function combinedMode(spec: CardSpec, m: MinionState): CardMode {
   return { level: "basic", discipline: null, effects };
 }
 
-/** The mode list to enumerate for this actor: one synthetic combined mode
- *  for a `multiDiscipline` card, the printed modes otherwise. */
 /**
  * The sects a card's in-play clauses work for: every `sect` or
  * `requiresSect` filter in its `permanent`, whichever clause holds it ("lock
@@ -2791,6 +2790,8 @@ function sectsNamedIn(clause: unknown): ReadonlySet<Sect> {
   return out;
 }
 
+/** The mode list to enumerate for this actor: one synthetic combined mode
+ *  for a `multiDiscipline` card, the printed modes otherwise. */
 function modesFor(spec: CardSpec, m: MinionState): CardMode[] {
   return spec.multiDiscipline ? [combinedMode(spec, m)] : spec.modes;
 }
@@ -9950,6 +9951,8 @@ export function attachTargets(
       // p. 34 bars a vampire in torpor from acting, not from having a card
       // put on it. docs/tremere-antitribu-design.md §6.7
       if (a.readyOnly === true && !isReady(m)) continue;
+      // "Contracts cannot be placed on Iliana."
+      if (spec.permanent?.tags?.includes("contract") && barsContracts(m)) continue;
       if (a.kind !== undefined && m.kind !== a.kind) continue;
       // "…a vampire who has committed diablerie since your last turn"
       // (Rogue), asked of the seat playing the card.
@@ -13178,13 +13181,17 @@ function rushGrant(
       }
       const actor = getMinion(ctx.state, owner.minion);
       if (!canAct(actor)) return [];
+      // "If you control the Edge, … can burn it" (Hrothulf).
+      if (rush.cost?.edge && ctx.state.edge !== actor.controller) return [];
       const options: LegalOption[] = [];
       for (const t of enumerateRushTargets(ctx.state, actor, filter)) {
         const target = getMinion(ctx.state, t);
         options.push({
           id: `act:${spec.name}:${entry.card.id}:${t}`,
           kind: "useEntryAction",
-          label: `${actor.name}: enter combat with ${target.name} (${spec.name})`,
+          label:
+            `${actor.name}: ${rush.cost?.edge ? "burn the Edge to " : ""}enter combat with ` +
+            `${target.name} (${spec.name})`,
           source: entry.card.id,
           minion: actor.id,
           params: { target: t },
@@ -13205,6 +13212,8 @@ function rushGrant(
         ...(rush?.cost ? { cost: rush.cost } : {}),
         // "…as a +1 stealth Ⓓ action" (Amelia).
         ...(rush?.stealth ? { stealth: rush.stealth } : {}),
+        // "In that combat, Faruq gets +1 strength".
+        ...(rush?.riders ? { riders: rush.riders } : {}),
         // The printed target terms, asked again at resolution: a target
         // that stopped qualifying fizzles the rush [LSJ 20070411]. Before
         // 0.11.66 a granted rush was never re-asked.
@@ -17194,6 +17203,17 @@ export function compileSpec(spec: CardSpec): CardHandler {
       }
     };
   }
+  // "If Eddie successfully hunts, he does not unlock as normal during his
+  // next unlock phase." The hook fires for a hunt that gained blood only.
+  if (perm?.huntSkipsNextUnlock) {
+    const priorHunt = handler.onHuntSuccess?.bind(handler);
+    handler.onHuntSuccess = (entry, owner, info, ops) => {
+      priorHunt?.(entry, owner, info, ops);
+      if (owner.minion === null || owner.minion !== info.actingMinion) return;
+      const hunter = findMinion(ops.state, owner.minion);
+      if (hunter) hunter.skipNextUnlock = true;
+    };
+  }
   // "If the attached vampire is burned or sent to torpor, this card is
   // burned and the acting vampire gets +X votes" (Political Struggle). The
   // acting vampire is the one that announced the card, kept as it lands. X
@@ -18817,6 +18837,17 @@ function addCryptAbilities(
           out.push({ key: "reorder", label: "look at your library", params: {} });
           break;
         }
+        case "drawThenDiscard": {
+          const left = getSeat(state, seat).library.length;
+          if (left === 0) break;
+          const n = ga.amount ?? 1;
+          out.push({
+            key: "draw",
+            label: `draw ${n} card${n === 1 ? "" : "s"}, then discard down to hand size`,
+            params: { draws: String(Math.min(n, left)), library: String(left) },
+          });
+          break;
+        }
         case "stripMinion": {
           for (const s of state.seats) {
             for (const m of s.minions) {
@@ -19218,6 +19249,10 @@ function addCryptAbilities(
           });
           return;
         }
+        case "drawThenDiscard":
+          ops.drawCards(seat, ga.amount ?? 1);
+          ops.discardDownToHandSize(seat, spec.name, entry.card.id);
+          return;
         case "stripMinion": {
           const m = p["target"] ? findMinion(ops.state, p["target"]) : null;
           if (!m) return;
@@ -19323,6 +19358,55 @@ function addCryptAbilities(
           cardName: spec.name,
           cardId: frame.cardId,
         });
+      },
+    };
+  }
+
+  // The question after Kurt Densch's look (`unlockTopToBottom`). `card` names
+  // the card, so the seat that looked reads it here, and only that seat gets
+  // the options. The ID, the label, and the params name nothing, because the
+  // command log and a game log keep them. docs/anarchs-design.md §8.4
+  const topToBottom = perm?.unlockTopToBottom;
+  if (topToBottom) {
+    const { blood } = topToBottom;
+    choiceByKey["topCard"] = {
+      options: (frame, state, registry) => {
+        const { library } = getSeat(state, frame.seat);
+        const top = library[0];
+        if (!top) return [];
+        const base = `choice:${spec.name}:${frame.cardId}:topCard`;
+        const out: LegalOption[] = [];
+        const bearer = findMinion(state, frame.cardId);
+        // The only card is already at the bottom, so a move would only burn
+        // the blood (docs/futile-options-design.md).
+        if (bearer && bearer.blood >= blood && library.length > 1) {
+          out.push({
+            id: `${base}:bury`,
+            kind: "answerChoice" as const,
+            label: `Burn ${blood} blood to move it to the bottom of your library`,
+            params: {
+              topCard: "bury",
+              ...(deadInHand(state, frame.seat, registry, top.name) ? { dead: "1" } : {}),
+            },
+            card: top.name,
+          });
+        }
+        out.push({
+          id: `${base}:keep`,
+          kind: "answerChoice" as const,
+          label: "Leave it on top of your library",
+          params: { topCard: "keep" },
+          card: top.name,
+        });
+        return out;
+      },
+      apply: (frame, choice, ops) => {
+        if (choice.params["topCard"] !== "bury") return;
+        const { library } = getSeat(ops.state, frame.seat);
+        const top = library[0];
+        if (!top) return;
+        ops.emit({ type: "BloodBurned", minion: frame.cardId, amount: blood });
+        ops.moveLibraryCardTo(frame.seat, top.id, library.length - 1);
       },
     };
   }
@@ -23282,6 +23366,21 @@ function addPreyEdgeBurn(spec: CardSpec, handler: CardHandler): void {
   };
 }
 
+/** A vampire that `unlockBloodFrom` can take blood from: "any ready Gangrel". */
+const bloodSourceOk = (m: MinionState, from: { clan: string; amount: number }): boolean =>
+  m.kind === "vampire" && m.clan === from.clan && isReady(m) && m.blood >= from.amount;
+
+/** Is this library card one that `seat` could never play as things stand? A
+ *  minion card that none of its minions meets the requirements of, in play
+ *  or uncontrolled: a hint for the bot that looked at it, never a rule. */
+function deadInHand(state: GameState, seatId: SeatId, registry: HandlerRegistry, name: string): boolean {
+  const h = registry[name];
+  if (!h?.modesPlayableBy || h.isMasterCard || h.isEventCard) return false;
+  const seat = getSeat(state, seatId);
+  const mine = [...seat.minions, ...seat.uncontrolled.map((u) => u.card)];
+  return mine.every((m) => h.modesPlayableBy!(m).length === 0);
+}
+
 function addLocationAbilities(spec: CardSpec, handler: CardHandler): void {
   const perm = spec.permanent;
   const afterBlood = perm?.afterActionBlood;
@@ -23293,6 +23392,9 @@ function addLocationAbilities(spec: CardSpec, handler: CardHandler): void {
   const drawBury = perm?.unlockDrawBury;
   const toUnc = perm?.unlockBloodToUncontrolled;
   const gainIf = perm?.unlockGainIfInPlay;
+  const bloodFrom = perm?.unlockBloodFrom;
+  const peekHand = perm?.unlockPeekPreyHand;
+  const topToBottom = perm?.unlockTopToBottom;
   const strikeGrant = perm?.grantsStrikePerCombat;
   const ownStrike = perm?.ownStrike;
   const vest = perm?.preventByStrikeSource;
@@ -23339,6 +23441,9 @@ function addLocationAbilities(spec: CardSpec, handler: CardHandler): void {
     !drawBury &&
     !toUnc &&
     !gainIf &&
+    !bloodFrom &&
+    !peekHand &&
+    !topToBottom &&
     !strikeGrant &&
     !ownStrike &&
     !vest &&
@@ -24167,6 +24272,59 @@ function addLocationAbilities(spec: CardSpec, handler: CardHandler): void {
             params: { act: "toUncontrolled", target: u.card.id },
           });
         }
+      }
+    }
+    // "During your unlock phase, you may move 1 blood from any ready Gangrel
+    // you control to Ramona." Ramona can be in torpor
+    // [LSJ 20011022], and a full vampire takes nothing, so a move to one
+    // isn't offered. Once per phase (p. 16).
+    if (bloodFrom && ctx.window === "turn.unlock" && ctx.turnSeat === controller && !entry.usedThisPhase) {
+      const bearer = owner.minion ? findMinion(ctx.state, owner.minion) : null;
+      if (bearer && bearer.controller === controller && canGainBlood(bearer)) {
+        for (const m of getSeat(ctx.state, controller).minions) {
+          if (m.id === bearer.id || !bloodSourceOk(m, bloodFrom)) continue;
+          out.push({
+            id: `ability:${spec.name}:${entry.card.id}:bloodfrom:${m.id}`,
+            kind: "useAbility",
+            label: `${spec.name}: move ${bloodFrom.amount} blood from ${m.name}`,
+            source: entry.card.id,
+            params: { act: "bloodFrom", from: m.id, to: bearer.id },
+          });
+        }
+      }
+    }
+    // "During your unlock phase, if Gerard is ready, you may look at 1 card
+    // at random from your prey's hand."
+    if (peekHand && ctx.window === "turn.unlock" && ctx.turnSeat === controller && !entry.usedThisPhase) {
+      const bearer = owner.minion ? findMinion(ctx.state, owner.minion) : null;
+      if (
+        bearer &&
+        bearer.controller === controller &&
+        isReady(bearer) &&
+        getSeat(ctx.state, preyOf(ctx.state, controller)).hand.length > 0
+      ) {
+        out.push({
+          id: `ability:${spec.name}:${entry.card.id}:peekhand`,
+          kind: "useAbility",
+          label: `${spec.name}: look at a random card in your prey's hand`,
+          source: entry.card.id,
+          params: { act: "peekHand" },
+        });
+      }
+    }
+    // "During your unlock phase, you may look at the top card of your
+    // library": no "ready", so in torpor too [LSJ 20011022], and with no
+    // blood, because only the move costs any.
+    if (topToBottom && ctx.window === "turn.unlock" && ctx.turnSeat === controller && !entry.usedThisPhase) {
+      const bearer = owner.minion ? findMinion(ctx.state, owner.minion) : null;
+      if (bearer && bearer.controller === controller && getSeat(ctx.state, controller).library.length > 0) {
+        out.push({
+          id: `ability:${spec.name}:${entry.card.id}:looktop`,
+          kind: "useAbility",
+          label: `${spec.name}: look at the top card of your library`,
+          source: entry.card.id,
+          params: { act: "lookTop" },
+        });
       }
     }
     // "If the card named /Purchase Pact/ is in play during your unlock phase,
@@ -25456,6 +25614,38 @@ function addLocationAbilities(spec: CardSpec, handler: CardHandler): void {
       if (!bearer) return;
       entry.usedThisPhase = true;
       ops.emit({ type: "BloodGained", minion: bearer.id, amount: gainIf.amount });
+    };
+  }
+  if (bloodFrom) {
+    extraUse["bloodFrom"] = (entry, owner, choice, ops) => {
+      const bearer = owner.minion ? findMinion(ops.state, owner.minion) : null;
+      const from = findMinion(ops.state, choice.params["from"] ?? "");
+      if (!bearer || !from || !bloodSourceOk(from, bloodFrom)) return;
+      entry.usedThisPhase = true;
+      ops.emit({ type: "BloodBurned", minion: from.id, amount: bloodFrom.amount });
+      ops.emit({ type: "BloodGained", minion: bearer.id, amount: bloodFrom.amount });
+    };
+  }
+  if (peekHand) {
+    extraUse["peekHand"] = (entry, owner, _choice, ops) => {
+      const controller = entry.controller ?? owner.seat;
+      const { hand } = getSeat(ops.state, preyOf(ops.state, controller));
+      if (hand.length === 0) return;
+      // The seeded generator, so a replay sees the same card.
+      const card = hand[ops.randomIndex(hand.length)];
+      if (!card) return;
+      entry.usedThisPhase = true;
+      ops.emit({ type: "CardsRevealed", to: controller, cards: [card.id] });
+    };
+  }
+  if (topToBottom) {
+    extraUse["lookTop"] = (entry, owner, _choice, ops) => {
+      const controller = entry.controller ?? owner.seat;
+      const top = getSeat(ops.state, controller).library[0];
+      if (!top) return;
+      entry.usedThisPhase = true;
+      ops.emit({ type: "CardsRevealed", to: controller, cards: [top.id] });
+      ops.raiseChoice({ seat: controller, cardName: spec.name, cardId: entry.card.id, key: "topCard" });
     };
   }
   if (drawBury) {

@@ -4413,6 +4413,21 @@ export interface CardSpec {
      *  phase, Radu can gain 1 blood" (Radu Bistri). Once per phase, with the
      *  named card under any controller. docs/tzimisce-design.md §1, E2 */
     unlockGainIfInPlay?: { card: string; amount: number };
+    /** "During your unlock phase, you may move 1 blood from any ready Gangrel
+     *  you control to Ramona." `unlockBloodToUncontrolled` the other way, once
+     *  per phase. Only the source has to be ready: the bearer can be in
+     *  torpor [LSJ 20011022]. docs/anarchs-design.md §8.4 */
+    unlockBloodFrom?: { clan: string; amount: number };
+    /** "During your unlock phase, if Gerard is ready, you may look at 1 card
+     *  at random from your prey's hand." Fortune Teller's
+     *  `peekPreyRandomCard` in another phase, with "ready" printed.
+     *  docs/anarchs-design.md §8.4 */
+    unlockPeekPreyHand?: true;
+    /** "During your unlock phase, you may look at the top card of your
+     *  library, and Kurt may burn 1 blood to move that card to the bottom of
+     *  your library." Only the question's `card` names it, and only its
+     *  controller gets the question. docs/anarchs-design.md §8.4 */
+    unlockTopToBottom?: { blood: number };
     /** Abilities an ALLY's own card text gives it, all keyed on the
      *  self-attached entry (docs/vozhd-allies-design.md §4). */
     allyAbilities?: {
@@ -4978,7 +4993,12 @@ export interface CardSpec {
          *  own [PIB 20121028]. `notSect` and `minCapacity` say who is legal,
          *  at announcement and again at resolution.
          *  docs/lasombra-design.md §8.8 */
-        | "unlockVampire";
+        | "unlockVampire"
+        /** `drawThenDiscard` — "Beckett can allow you to draw 3 cards from
+         *  your library as a +1 stealth action. Discard down to your hand
+         *  size afterward": `amount` cards, or what's left. Not offered with
+         *  an empty library. docs/anarchs-design.md §8.4 */
+        | "drawThenDiscard";
       /** Who may take the action. Omitted: the card's own minion (the
        *  bearer, or the ally or retainer itself). `"controller"`: "ANY
        *  MINION YOU CONTROL may …" (Cairo Int'l Airport), a seat card
@@ -5033,7 +5053,8 @@ export interface CardSpec {
       /** Ⓓ — directed at the target's controller, who alone may block
        *  (p. 25). Undirected otherwise, so anyone may. */
       directed?: boolean;
-      /** Blood added (`addBlood`) or cards looked at (`reorderTop`). */
+      /** Blood added (`addBlood`), cards looked at (`reorderTop`), or cards
+       *  drawn (`drawThenDiscard`). */
       amount?: number;
       /** `addBlood`: "…to a ready VAMPIRE you control" (Procurer), where
        *  Seraphina's arm says "minion" and reaches allies too.
@@ -5184,6 +5205,11 @@ export interface CardSpec {
      *  Free, unlike Fiendish Tongue's `discardPhaseUnlockOnBleed`.
      *  docs/lasombra-design.md §8.9 */
     freeDiscardUnlockOnPass?: true;
+    /** "If \<this vampire\> successfully hunts, he does not unlock as normal
+     *  during his next unlock phase" (Eddie Gaines): the bearer's own hunt,
+     *  and the one-shot `MinionState.skipNextUnlock`, so another card can
+     *  still unlock him. docs/anarchs-design.md §8.3 */
+    huntSkipsNextUnlock?: true;
     /** "If the attached vampire is burned or sent to torpor, this card is
      *  burned and the acting vampire gets +X votes, where X is the number of
      *  non-contested votes this vampire has" (Political Struggle). It also
@@ -5642,7 +5668,14 @@ export interface CardSpec {
    *  docs/wraith-zombie-design.md §4 */
   rush?: {
     targets: "minion" | "vampire";
-    cost?: { blood?: number; pool?: number };
+    /** `edge`: "If you control the Edge, Hrothulf can BURN IT to enter combat
+     *  …": offered only to the Methuselah who has the Edge, and burned only
+     *  if the action succeeds [LSJ 20030519]. docs/anarchs-design.md §8.3 */
+    cost?: { blood?: number; pool?: number; edge?: true };
+    /** "In that combat, Faruq gets +1 strength": for the rush's own combat,
+     *  never for the one that a block starts (p. 27).
+     *  docs/anarchs-design.md §8.3 */
+    riders?: { strength?: number };
     /** "…can enter combat with a LOCKED vampire" (Nathaniel Bordruff).
      *  `enumerateRushTargets` has always understood this; no crypt card
      *  had asked for it (docs/crypt-wave-2.md §1). */

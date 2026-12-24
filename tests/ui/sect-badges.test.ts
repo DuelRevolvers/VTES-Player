@@ -79,6 +79,49 @@ describe("the title and sect badges", () => {
   });
 });
 
+describe("a retainer that has lost its abilities (docs/anarchs-design.md §8.3)", () => {
+  /** V1 employs Murder of Crows, and W, who may be Stanislava, blocks. */
+  function fight(stanislava: boolean): { during: string; after: string } {
+    const state = threeSeatGame();
+    for (const id of ["V1", "W"]) findMinion(state, id)!.blood = 5;
+    const on = (id: string, card: { id: string; name: string }, statics: object, tags: string[]): void => {
+      const m = findMinion(state, id)!;
+      m.attached.push({ card, controller: m.controller, locked: false, usedThisPhase: false, statics, tags });
+    };
+    on("V1", { id: "crow", name: "Murder of Crows" }, { combatRoundDamage: { amount: 1, ranged: true } }, ["retainer"]);
+    findMinion(state, "V1")!.attached[0]!.life = 1;
+    if (stanislava) {
+      on("W", { id: "W", name: "Stanislava (G2)" }, testRegistry["Stanislava (G2)"]!.cryptEntry!().statics, []);
+    }
+    const engine = new VtesEngine(state, testRegistry);
+    const inCombat = (): boolean => state.frames.some((f) => f.kind === "combat");
+    const step = (until: () => boolean): void => {
+      for (let i = 0; i < 100 && !until(); i++) {
+        const o = engine.decision()!.options.map((x) => x.id);
+        engine.choose(["block:W", "strike:hand", "pass"].find((x) => o.includes(x)) ?? o[0]!);
+      }
+      expect(until()).toBe(true);
+    };
+    engine.choose("bleed:V1");
+    step(inCombat);
+    const during = screen(state);
+    step(() => !inCombat());
+    return { during, after: screen(state) };
+  }
+
+  it("says so on the card during that combat, and not after it", () => {
+    const { during, after } = fight(true);
+    expect(during).toContain(
+      `<span class="badge silenced" title="Murder of Crows has lost its abilities until this combat ends">no abilities</span>`,
+    );
+    expect(after).not.toContain("badge silenced");
+  });
+
+  it("NEGATIVE: says nothing in a combat without Stanislava", () => {
+    expect(fight(false).during).not.toContain("badge silenced");
+  });
+});
+
 describe("the bars and the rules page", () => {
   it("names every Methuselah that Border Skirmish is directed at", () => {
     const state = threeSeatGame();

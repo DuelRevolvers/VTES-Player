@@ -143,8 +143,18 @@ describe("the openings (§0.2)", () => {
     Malkavian: [200326],
     Toreador: [201328],
   };
+  /** Built since, by a later wave of the bundle. */
+  const LATER: Record<string, number[]> = {
+    // Wave H3: Faruq, Iliana, Stanislava; Ruth McGinley; Hrothulf. Wave H4:
+    // Beckett, Ramona; Gerard Rafin, Kurt Densch; Ira Rivers.
+    Gangrel: [200457, 200626, 201312, 200183, 201158],
+    Malkavian: [201212],
+    Nosferatu: [200510, 200795],
+    Toreador: [200639],
+    Ventrue: [200608],
+  };
 
-  it("admits exactly the 33 that print no ability and the six built", () => {
+  it("admits exactly the 33 that print no ability, the six built, and the later waves'", () => {
     expect(Object.values(FREE).flat()).toHaveLength(33);
     const legacy = (clan: string, groups: string[]) =>
       Object.values(reg.entries)
@@ -156,7 +166,9 @@ describe("the openings (§0.2)", () => {
         .sort();
     for (const clan of Object.keys(FREE)) {
       const groups = clan === "Gangrel" ? ["G2", "G3"] : ["G3"];
-      expect(legacy(clan, groups), clan).toEqual([...FREE[clan]!, ...(BUILT[clan] ?? [])].sort());
+      expect(legacy(clan, groups), clan).toEqual(
+        [...FREE[clan]!, ...(BUILT[clan] ?? []), ...(LATER[clan] ?? [])].sort(),
+      );
     }
   });
 

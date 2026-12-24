@@ -2177,6 +2177,15 @@ export function barsFrenzyCards(m: MinionState): boolean {
 }
 
 /**
+ * "Contracts cannot be placed on Iliana": the one question that every
+ * contract's target list asks. A passive vampire ability, so it applies in
+ * torpor too [LSJ 20011022]. docs/anarchs-design.md §8.3
+ */
+export function barsContracts(m: MinionState): boolean {
+  return m.attached.some((p) => p.statics.noContracts === true);
+}
+
+/**
  * "Any vampire contesting Rafael's title must yield during their unlock
  * phase" (Rafael de Corazon, Hardestadt): does some RIVAL claiming the same
  * title as `m` force `m` to yield? A passive vampire ability, so a torpid

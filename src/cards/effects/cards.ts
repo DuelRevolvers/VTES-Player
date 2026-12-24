@@ -7,7 +7,7 @@
  */
 
 import type { ActionFrame, CardHandler, CardInstanceId, CardPlayFrame, ChoiceFrame, ConditionalStatic, MinionId, EngineOps, GameState, HandlerRegistry, LegalOption, MinionState, PermanentInPlay, PermanentStatics, PlayContext, PlayCostCardType, SeatId, VampireTitle } from "../../engine/index.ts";
-import { sequencingOrder, barsFrenzyCards, burnAnsweredAs, cannotDiablerize, blockEligibleSeats, blockWouldSucceed, bleedGateBlood, bleedBarred, canReact, reactionsBarred, unlockAndBlockUse, canAct, isMinionCardPlay, isGehennaTags, playCostFor, canGainBlood, capacityOf, CITY_TITLES, disciplinesOf, nextStriker, strikeForced, handSizeOf, minionHasTag, currentBleed, currentIntercept, currentStealth, findMinion, getMinion, getSeat, hasVoice, isReady, maneuverBarred, strikeManeuverBarred, noTimingWindow, playOptionId, predatorOf, preyOf, referendumOpenToPlay, untargetableBy, vampireMayVote, voteGroup, leftToCast, equipmentMovable, locationsOf, actionDirectedAt, effectiveTitle, titleFitsSect, ALL_DISCIPLINES, ALL_CLANS } from "../../engine/index.ts";
+import { sequencingOrder, barsContracts, barsFrenzyCards,burnAnsweredAs, cannotDiablerize, blockEligibleSeats, blockWouldSucceed, bleedGateBlood, bleedBarred, canReact, reactionsBarred, unlockAndBlockUse, canAct, isMinionCardPlay, isGehennaTags, playCostFor, canGainBlood, capacityOf, CITY_TITLES, disciplinesOf, nextStriker, strikeForced, handSizeOf, minionHasTag, currentBleed, currentIntercept, currentStealth, findMinion, getMinion, getSeat, hasVoice, isReady, maneuverBarred, strikeManeuverBarred, noTimingWindow, playOptionId, predatorOf, preyOf, referendumOpenToPlay, untargetableBy, vampireMayVote, voteGroup, leftToCast, equipmentMovable, locationsOf, actionDirectedAt, effectiveTitle, titleFitsSect, ALL_DISCIPLINES, ALL_CLANS } from "../../engine/index.ts";
 import {
   allocToParams,
   applyReferendumRiders,
@@ -25717,6 +25717,63 @@ export const cryptSpecs: CardSpec[] = [
   //  its transfers, so never in the phase that she comes out in
   //  [RTR 20180303].
   condCrypt(200634, "Ingrid Rossler (G2)", [{ transfers: 2, whileReady: true }]),
+  // --- Bundle H, wave H3 (docs/anarchs-design.md §1, §8.3) ---
+  // "Camarilla: Faruq may enter combat with any Assamite controlled by
+  //  another Methuselah as a Ⓓ action. In that combat, Faruq gets +1
+  //  strength." "Assamite" is the V5 Banu Haqim clan.
+  rushCrypt(200457, "Faruq (G2)", {
+    targets: "vampire",
+    othersOnly: true,
+    clans: ["Banu Haqim"],
+    riders: { strength: 1 },
+  }),
+  // "Camarilla: If you control the Edge, Hrothulf can burn it to enter combat
+  //  with a ready minion controlled by another Methuselah as a Ⓓ action."
+  rushCrypt(200608, "Hrothulf (G3)", { targets: "minion", othersOnly: true, cost: { edge: true } }),
+  // "Camarilla: Contracts cannot be placed on Iliana."
+  flatCrypt(200626, "Iliana (G2)", { noContracts: true }),
+  // "Camarilla primogen: Ruth gets first strike when striking with a gun."
+  flatCrypt(201212, "Ruth McGinley (G3)", { firstStrikeWithGun: true }),
+  // "Camarilla Gangrel Inner Circle: Retainers employed by minions opposing
+  //  Stanislava in combat lose their abilities. Allies cannot block her. +2
+  //  bleed."
+  flatCrypt(201312, "Stanislava (G2)", {
+    silencesOpposingRetainers: true,
+    alliesCannotBlock: true,
+    bleed: 2,
+  }),
+  // "Camarilla: If Eddie successfully hunts, he does not unlock as normal
+  //  during his next unlock phase."
+  cryptPerm(200400, "Eddie Gaines (G3)", { huntSkipsNextUnlock: true }),
+  // --- Bundle H, wave H4 (docs/anarchs-design.md §1, §8.4) ---
+  // "Camarilla: During your unlock phase, you may move 1 blood from any ready
+  //  Gangrel you control to Ramona."
+  cryptPerm(201158, "Ramona (G2)", { unlockBloodFrom: { clan: "Gangrel", amount: 1 } }),
+  // "Independent: Beckett can allow you to draw 3 cards from your library as
+  //  a +1 stealth action. Discard down to your hand size afterward."
+  cryptPerm(200183, "Beckett (G3)", {
+    grantedAction: { do: "drawThenDiscard", stealth: 1, amount: 3 },
+  }),
+  // "Camarilla: During your unlock phase, if Gerard is ready, you may look at
+  //  1 card at random from your prey's hand."
+  cryptPerm(200510, "Gerard Rafin (G3)", { unlockPeekPreyHand: true }),
+  // "Camarilla: During your unlock phase, you may look at the top card of
+  //  your library, and Kurt may burn 1 blood to move that card to the bottom
+  //  of your library. +1 intercept."
+  cryptPerm(200795, "Kurt Densch (G3)", {
+    statics: { intercept: 1 },
+    unlockTopToBottom: { blood: 1 },
+  }),
+  // "Camarilla Prince of Dallas: Ira gets +1 intercept when attempting to
+  //  block political actions. When Ira plays a card that requires Auspex
+  //  [aus], you may draw an additional card from your library (discard down
+  //  to your hand size afterward)." Bespoke overlay: `replaceBonusVampire`.
+  condCrypt(
+    200639,
+    "Ira Rivers (G3)",
+    [{ intercept: 1, actionCardTypes: ["politicalAction"] }],
+    { replaceBonusDraw: { requires: "aus", onPlay: true } },
+  ),
 ];
 
 /** A crypt card whose whole ability is unconditional statics. */
@@ -33031,11 +33088,13 @@ const priorityContract: CardHandler = {
     );
     if (assamites.length === 0) return refuseAll(ctx, "target", "a ready Assamite you control");
     const prey = getSeat(ctx.state, preyOf(ctx.state, ctx.seat));
-    if (prey.minions.length === 0) refuse(ctx, "target", "a minion controlled by your prey");
+    // "Contracts cannot be placed on Iliana."
+    const targets = prey.minions.filter((m) => !barsContracts(m));
+    if (targets.length === 0) refuse(ctx, "target", "a minion controlled by your prey");
     const options: LegalOption[] = [];
     for (const a of assamites) {
       // "a minion controlled by your prey" — no "ready" (§6.7).
-      for (const t of prey.minions) {
+      for (const t of targets) {
         options.push({
           id: `play:Priority Contract:-:-:${a.id}:${t.id}:${card.id}`,
           kind: "playCard",
@@ -33990,6 +34049,9 @@ function replaceBonusVampire(name: string): CardHandler {
 }
 const vladimirRustovitch = replaceBonusVampire("Count Vladimir Rustovitch (G4)");
 const duality = replaceBonusVampire("Duality (G4)");
+/** Ira Rivers (200639): the same question, raised as the card is played
+ *  rather than as it's replaced. docs/anarchs-design.md §8.4 */
+const iraRivers = replaceBonusVampire("Ira Rivers (G3)");
 
 const epikasta: CardHandler = {
   ...compileSpec(cryptSpecByName(EPIKASTA)),
@@ -35964,6 +36026,7 @@ export function buildHandlerRegistry(): HandlerRegistry {
     epikasta,
     vladimirRustovitch,
     duality,
+    iraRivers,
     voxDomini,
     auraOfInvincibility,
     bounty,

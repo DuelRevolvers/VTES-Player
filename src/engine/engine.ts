@@ -560,6 +560,9 @@ export class VtesEngine implements EngineOps {
    *  straight after the replacement draw. Raised beneath it they would
    *  wait for the whole action to end. docs/malkavian-design.md §7.2 */
   private replaceBonusHold: ReplaceBy[] | null = null;
+  /** The card being played has had its `onPlay` askers asked (Ira Rivers).
+   *  Transient, like the hold above. docs/anarchs-design.md §8.4 */
+  private playBonusAsked = false;
 
   // -- frame helpers --------------------------------------------------------
 
@@ -568,7 +571,60 @@ export class VtesEngine implements EngineOps {
   }
 
   private pop(): void {
-    this.state.frames.pop();
+    const gone = this.state.frames.pop();
+    // Before anything that follows the combat reads a retainer.
+    if (gone?.kind === "combat") this.syncSilencedRetainers();
+  }
+
+  /**
+   * "Retainers employed by minions opposing Stanislava in combat lose their
+   * abilities" [approved reading: docs/anarchs-design.md §5, question 11].
+   *
+   * The set is derived again from the combats on the stack each time, and
+   * the entries are made to match it. So a retainer comes back however the
+   * combat ends, and one that arrives, moves, or leaves in the middle needs
+   * no case of its own. The contested zone is swept because a card there
+   * keeps its entry; a burned card doesn't have one. `entering` is a combat
+   * whose frame isn't on the stack yet. docs/anarchs-design.md §8.3
+   */
+  private syncSilencedRetainers(entering?: { acting: MinionId; opposing: MinionId }): void {
+    const silencer = (id: MinionId): boolean =>
+      (findMinion(this.state, id)?.attached ?? []).some((p) => p.statics.silencesOpposingRetainers === true);
+    const opposed = new Set<MinionId>();
+    const combats: Array<{ acting: MinionId; opposing: MinionId }> = this.state.frames.filter(
+      (f): f is CombatFrame => f.kind === "combat",
+    );
+    for (const c of entering ? [...combats, entering] : combats) {
+      if (silencer(c.acting)) opposed.add(c.opposing);
+      if (silencer(c.opposing)) opposed.add(c.acting);
+    }
+    const match = (p: PermanentInPlay, silent: boolean): void => {
+      if (silent && !p.silenced) {
+        p.silenced = { statics: p.statics };
+        if (p.aura !== undefined) p.silenced.aura = p.aura;
+        if (p.auras !== undefined) p.silenced.auras = p.auras;
+        // Replaced, never changed in place: a spec's statics are shared.
+        p.statics = {};
+        delete p.aura;
+        delete p.auras;
+      } else if (!silent && p.silenced) {
+        const had = p.silenced;
+        p.statics = had.statics;
+        if (had.aura !== undefined) p.aura = had.aura;
+        if (had.auras !== undefined) p.auras = had.auras;
+        delete p.silenced;
+      }
+    };
+    for (const s of this.state.seats) {
+      for (const p of s.permanents) match(p, false);
+      for (const m of s.minions) {
+        for (const p of m.attached) match(p, opposed.has(m.id) && p.tags.includes("retainer"));
+      }
+      for (const c of s.contested ?? []) {
+        if (c.permanent) match(c.permanent, false);
+        for (const p of c.minion?.attached ?? []) match(p, false);
+      }
+    }
   }
 
   action(): ActionFrame | null {
@@ -1010,7 +1066,7 @@ export class VtesEngine implements EngineOps {
       before,
       restored: ev.restored === true,
     };
-    for (const { entry, owner } of this.allEntries()) {
+    for (const { entry, owner } of this.activeEntries()) {
       this.registry[entry.card.name]?.onTitleGained?.(entry, owner, info, this);
     }
   }
@@ -2205,7 +2261,7 @@ export class VtesEngine implements EngineOps {
       // same reason: all three failure sites pass through this point.
       if (af && af.actionId === ev.actionId) {
         const info = { actionId: ev.actionId, blocker: ev.blocker, acting: af.acting };
-        for (const { entry, owner } of this.allEntries()) {
+        for (const { entry, owner } of this.activeEntries()) {
           this.registry[entry.card.name]?.onBlockFailed?.(entry, owner, info, this);
         }
       }
@@ -2267,6 +2323,10 @@ export class VtesEngine implements EngineOps {
     for (;;) {
       const top = this.top();
       if (!top) return;
+
+      // A retainer that arrived, moved, or was released in the middle of a
+      // combat. The combat's own start and end are `pushCombat` and `pop`.
+      if (this.state.frames.some((f) => f.kind === "combat")) this.syncSilencedRetainers();
 
       // An ally or retainer that has lost its last life is burned (p. 22,
       // p. 31–32) — checked before any frame transition so a combat with a
@@ -3150,7 +3210,12 @@ export class VtesEngine implements EngineOps {
       // Burned separately it was filed first, as a second plain card. An
       // ally's entry IS its card, so `PermanentBurned` still files that.
       if (p.card.id === minionId && m.kind === "vampire") continue;
-      if (p.card.id !== minionId && elsewhere && this.handler(p.card.name).movesOffBurningBearer) {
+      if (
+        p.card.id !== minionId &&
+        elsewhere &&
+        !p.silenced &&
+        this.handler(p.card.name).movesOffBurningBearer
+      ) {
         this.emit({
           type: "PermanentSetAside",
           cardId: p.card.id,
@@ -3307,7 +3372,7 @@ export class VtesEngine implements EngineOps {
     const half = this.state.tournament !== undefined;
     // Before the event, while "your predator" still names a neighbour
     // (Gambit Accepted, [RTR 20040501]).
-    for (const { entry, owner } of this.allEntries()) {
+    for (const { entry, owner } of this.activeEntries()) {
       this.registry[entry.card.name]?.onSeatWithdrew?.(entry, owner, seatId, this);
     }
     this.emit({ type: "Withdrew", seat: seatId, ...(half ? { half: true as const } : {}) });
@@ -3472,7 +3537,7 @@ export class VtesEngine implements EngineOps {
     // Cards that answer a diablerie do so before the blood hunt is called
     // (Regent, docs/granted-rush-design.md §6). The victim is still in
     // play here, so a card on it can move itself off before the burn.
-    for (const { entry, owner } of this.allEntries()) {
+    for (const { entry, owner } of this.activeEntries()) {
       this.registry[entry.card.name]?.onDiablerie?.(
         entry,
         owner,
@@ -3812,7 +3877,7 @@ export class VtesEngine implements EngineOps {
         // Grasp the Ghostly's pathos (hand play §12.10.4): on a card this
         // seat controls, wherever it sits, 1 counter a phase, and out of the
         // game when none are left.
-        for (const { entry, owner } of this.allEntries()) {
+        for (const { entry, owner } of this.activeEntries()) {
           if (!entry.statics.counterUpkeep || (entry.controller ?? owner.seat) !== seat.id) continue;
           if ((entry.counters ?? 0) > 0) this.emit({ type: "CountersChanged", cardId: entry.card.id, delta: -1 });
           if ((entry.counters ?? 0) <= 0) {
@@ -3824,7 +3889,7 @@ export class VtesEngine implements EngineOps {
         // ATTACHED cards too: this scanned only seat-level permanents until
         // 2026-08-31, which was invisible while every user was a location,
         // and wrong the moment one sat on a vampire (Fame).
-        for (const { entry, owner } of this.allEntries()) {
+        for (const { entry, owner } of this.activeEntries()) {
           this.registry[entry.card.name]?.onAnyUnlock?.(entry, owner, seat.id, this);
         }
         tf.unlockDone = true;
@@ -3880,7 +3945,7 @@ export class VtesEngine implements EngineOps {
         // Fame found it and `onBleedSuccess` had after that. Every crypt
         // ability and every retainer is ATTACHED, so the hook did not
         // exist for them (docs/retainer-upkeep-design.md §1).
-        for (const { entry, owner } of this.allEntries()) {
+        for (const { entry, owner } of this.activeEntries()) {
           this.registry[entry.card.name]?.onMasterPhase?.(entry, owner, tf.seat, this);
         }
         return true;
@@ -3959,7 +4024,7 @@ export class VtesEngine implements EngineOps {
     // is read before it: the oust rewrites adjacency, and this is the
     // last moment "your prey" still names this seat.
     for (const v of victims) {
-      for (const { entry, owner } of this.allEntries()) {
+      for (const { entry, owner } of this.activeEntries()) {
         this.registry[entry.card.name]?.onSeatOusted?.(entry, owner, v, this);
       }
     }
@@ -3983,7 +4048,7 @@ export class VtesEngine implements EngineOps {
   /** The game is over: "at the end of the game" cards answer (Gambit
    *  Accepted), then it ends — whichever way it ended. */
   private endGame(winner: SeatId | null): void {
-    for (const { entry, owner } of this.allEntries()) {
+    for (const { entry, owner } of this.activeEntries()) {
       this.registry[entry.card.name]?.onGameEnd?.(entry, owner, this);
     }
     // Under tournament scoring the winner is the game win (VEKN 3.7.1),
@@ -4482,7 +4547,7 @@ export class VtesEngine implements EngineOps {
             // docs/brujah-camarilla-design.md §14.2
             if (!cf.endingAsked) {
               cf.endingAsked = true;
-              for (const { entry, owner } of this.allEntries()) {
+              for (const { entry, owner } of this.activeEntries()) {
                 this.registry[entry.card.name]?.onCombatEnding?.(entry, owner, cf, this);
               }
               if (this.top() !== cf) return true;
@@ -4825,7 +4890,7 @@ export class VtesEngine implements EngineOps {
     const casters = af.referendumCasters;
     if (!casters) return false;
     delete af.referendumCasters;
-    for (const { entry, owner } of this.allEntries()) {
+    for (const { entry, owner } of this.activeEntries()) {
       this.registry[entry.card.name]?.onPoliticalActionResolved?.(entry, owner, { actionId: af.actionId, casters }, this);
     }
     return true;
@@ -4858,7 +4923,7 @@ export class VtesEngine implements EngineOps {
     }
     delete this.state.referendumAftermath;
     const info = { actionId: am.actionId, callingMinion: am.callingMinion };
-    for (const { entry, owner } of this.allEntries()) {
+    for (const { entry, owner } of this.activeEntries()) {
       this.registry[entry.card.name]?.onReferendumPassed?.(entry, owner, info, this);
     }
     for (const r of am.riders) this.applyAfterEffect(r, am);
@@ -4930,7 +4995,7 @@ export class VtesEngine implements EngineOps {
       target: af.target,
       targetMinion: af.targetMinion ?? null,
     };
-    for (const { entry, owner } of this.allEntries()) {
+    for (const { entry, owner } of this.activeEntries()) {
       this.registry[entry.card.name]?.onActionAnnounced?.(entry, owner, info, this);
     }
   }
@@ -4971,7 +5036,7 @@ export class VtesEngine implements EngineOps {
       votedAgainst,
       ...(rf.cancelledBy !== undefined ? { cancelledBy: rf.cancelledBy } : {}),
     };
-    for (const { entry, owner } of this.allEntries()) {
+    for (const { entry, owner } of this.activeEntries()) {
       this.registry[entry.card.name]?.onReferendumLost?.(entry, owner, info, this);
     }
   }
@@ -5269,7 +5334,7 @@ export class VtesEngine implements EngineOps {
       const political = (handler.costTypes?.(cp.mode, cp.params["variant"]) ?? []).includes(
         "politicalAction",
       );
-      for (const { entry, owner } of this.allEntries()) {
+      for (const { entry, owner } of this.activeEntries()) {
         this.registry[entry.card.name]?.onCardCanceled?.(
           entry,
           owner,
@@ -5972,7 +6037,7 @@ export class VtesEngine implements EngineOps {
    *  of (Storage Annex) answers null, so its card cannot be played by an
    *  id alone. docs/store-plays-design.md §3 */
   private storeHolding(cardId: CardInstanceId, seat: SeatId): PermanentInPlay | null {
-    for (const { entry, owner } of this.allEntries()) {
+    for (const { entry, owner } of this.activeEntries()) {
       if (!this.registry[entry.card.name]?.storePlay) continue;
       if (owner.seat !== seat) continue;
       if ((entry.stored ?? []).some((c) => c.id === cardId)) return entry;
@@ -6004,6 +6069,14 @@ export class VtesEngine implements EngineOps {
     return out;
   }
 
+  /** The entries whose text works: every loop that calls a card's hooks
+   *  walks this one. A retainer that has lost its abilities (Stanislava) is
+   *  still in play, so a search for a card by its ID uses `allEntries`.
+   *  docs/anarchs-design.md §8.3 */
+  private activeEntries(): ReturnType<VtesEngine["allEntries"]> {
+    return this.allEntries().filter(({ entry }) => entry.silenced === undefined);
+  }
+
   /** Notify in-play cards that a minion is about to leave the ready
    *  region (docs/granted-rush-design.md §6). Fired before the burn or
    *  torpor event so the minion, its controller and its attached cards
@@ -6013,7 +6086,7 @@ export class VtesEngine implements EngineOps {
     if (!m) return;
     this.fbiAllyBurn(m, how);
     const info = { minion, controller: m.controller, how, combat: this.combatLeft(minion) };
-    for (const { entry, owner } of this.allEntries()) {
+    for (const { entry, owner } of this.activeEntries()) {
       this.registry[entry.card.name]?.onLeaveReady?.(entry, owner, info, this);
     }
   }
@@ -6079,7 +6152,7 @@ export class VtesEngine implements EngineOps {
       actionKind: af.actionKind,
       target: af.target,
     };
-    for (const { entry, owner } of this.allEntries()) {
+    for (const { entry, owner } of this.activeEntries()) {
       this.registry[entry.card.name]?.onBlocksDeclined?.(entry, owner, info, this);
     }
   }
@@ -6094,7 +6167,7 @@ export class VtesEngine implements EngineOps {
       actingSeat: af.actingSeat,
       actionKind: af.actionKind,
     };
-    for (const { entry, owner } of this.allEntries()) {
+    for (const { entry, owner } of this.activeEntries()) {
       this.registry[entry.card.name]?.onActionResolved?.(entry, owner, info, this);
     }
     // "Burn this card after resolving this vampire's action" (Enrage
@@ -6471,7 +6544,7 @@ export class VtesEngine implements EngineOps {
       rushBy: cf.rushBy ?? null,
       leftReady: cf.leftReady ?? [],
     };
-    for (const { entry, owner } of this.allEntries()) {
+    for (const { entry, owner } of this.activeEntries()) {
       this.registry[entry.card.name]?.onCombatEnded?.(entry, owner, info, this);
     }
   }
@@ -6483,7 +6556,7 @@ export class VtesEngine implements EngineOps {
     const opposing = side === "acting" ? cf.opposing : cf.acting;
     if (!findMinion(this.state, striker)) return;
     const info = { striker, opposing, strike };
-    for (const { entry, owner } of this.allEntries()) {
+    for (const { entry, owner } of this.activeEntries()) {
       this.registry[entry.card.name]?.onStrikeResolved?.(entry, owner, info, this);
     }
   }
@@ -6549,7 +6622,7 @@ export class VtesEngine implements EngineOps {
       acting: af.acting,
       actingSeat: af.actingSeat,
     };
-    for (const { entry, owner } of this.allEntries()) {
+    for (const { entry, owner } of this.activeEntries()) {
       this.registry[entry.card.name]?.onBlockDeclared?.(entry, owner, info, this);
     }
   }
@@ -6583,7 +6656,7 @@ export class VtesEngine implements EngineOps {
     // cards, so Egidia Arrú's drain — a crypt ability, and every crypt
     // ability is attached — never fired. The bug `onBleedSuccess` and
     // `onAnyUnlock` had before it. docs/archetypes-design.md §7
-    for (const { entry, owner } of this.allEntries()) {
+    for (const { entry, owner } of this.activeEntries()) {
       this.registry[entry.card.name]?.onCombatLeave?.(entry, owner, info, this);
     }
   }
@@ -7163,6 +7236,8 @@ export class VtesEngine implements EngineOps {
     rushBy: MinionId | null = null,
   ): void {
     this.emit({ type: "CombatBegan", acting, opposing });
+    // Before the credits below are read from the retainers.
+    this.syncSilencedRetainers({ acting, opposing });
     // "1 optional press each combat" statics (Dread Mastiff superior):
     // granted once, persisting across rounds until spent.
     const combatPresses = (minionId: MinionId): number => {
@@ -7314,7 +7389,7 @@ export class VtesEngine implements EngineOps {
     // enters combat", docs/hand-play-design.md §12.4). `allEntries()`, so a
     // crypt card's own entry is reached (hunt-payouts-design.md §5).
     const began = { acting, opposing };
-    for (const { entry, owner } of this.allEntries()) {
+    for (const { entry, owner } of this.activeEntries()) {
       this.registry[entry.card.name]?.onCombatBegan?.(entry, owner, began, this);
     }
   }
@@ -7339,7 +7414,11 @@ export class VtesEngine implements EngineOps {
     // TOTAL READ: a combatant can leave play between choosing a strike
     // and resolving it, and a minion who is gone has no statics.
     const m = findMinion(this.state, side === "acting" ? cf.acting : cf.opposing);
-    return (m?.attached ?? []).some((p) => p.statics.firstStrike === true);
+    const strike = cf.strikes[side];
+    const gun = strike !== null && this.isGunStrike(strike);
+    return (m?.attached ?? []).some(
+      (p) => p.statics.firstStrike === true || (gun && p.statics.firstStrikeWithGun === true),
+    );
   }
 
   /**
@@ -9062,7 +9141,7 @@ export class VtesEngine implements EngineOps {
       ...(played.variant !== undefined ? { variant: played.variant } : {}),
       minion: played.minion,
     };
-    for (const { entry, owner } of this.allEntries()) {
+    for (const { entry, owner } of this.activeEntries()) {
       this.registry[entry.card.name]?.onCardPlayed?.(entry, owner, info, this);
     }
   }
@@ -9181,8 +9260,8 @@ export class VtesEngine implements EngineOps {
       targetMinion?: MinionId | null;
       targetPermanent?: CardInstanceId | null;
       stealth?: number;
-      cost?: { pool?: number; blood?: number };
-      riders?: { maneuver?: number; press?: number };
+      cost?: { pool?: number; blood?: number; edge?: true };
+      riders?: { maneuver?: number; press?: number; strength?: number };
       /** Defaults to `cardEffect`, which every granted action was before
        *  Codex of the Edenic Groundskeepers wanted a granted BLEED. */
       actionKind?: ActionKind;
@@ -9316,6 +9395,7 @@ export class VtesEngine implements EngineOps {
       rushRiders: {
         maneuver: args.riders?.maneuver ?? 0,
         press: args.riders?.press ?? 0,
+        ...(args.riders?.strength ? { strength: args.riders.strength } : {}),
       },
       combatOutcome: null,
       grantedCost: args.cost ? { ...args.cost } : null,
@@ -9722,11 +9802,13 @@ export class VtesEngine implements EngineOps {
     const entry = this.findPermanent(cardId);
     // A title exists only while the card representing it is in play
     // (docs/granted-rush-design.md §7).
-    this.registry[entry.card.name]?.onLeavePlay?.(
-      entry,
-      { seat: this.controllerOfEntry(cardId) ?? entry.owner ?? this.state.seats[0]!.id, minion: null },
-      this,
-    );
+    if (!entry.silenced) {
+      this.registry[entry.card.name]?.onLeavePlay?.(
+        entry,
+        { seat: this.controllerOfEntry(cardId) ?? entry.owner ?? this.state.seats[0]!.id, minion: null },
+        this,
+      );
+    }
     // The bearer is found BEFORE the card leaves: a title and the Eye of
     // Hazimel's damage both need it, and afterwards there is none to find.
     const bearer = this.state.seats
@@ -9889,7 +9971,7 @@ export class VtesEngine implements EngineOps {
     // trigger (Harvest Rites, and every crypt ability) never fired.
     // docs/hunt-payouts-design.md §5
     const huntInfo = { actingMinion: af.acting, actingSeat: af.actingSeat };
-    for (const { entry, owner } of this.allEntries()) {
+    for (const { entry, owner } of this.activeEntries()) {
       this.registry[entry.card.name]?.onHuntSuccess?.(entry, owner, huntInfo, this);
     }
     // "Do not replace until a vampire successfully hunts" (Restricted Vitae).
@@ -11869,7 +11951,7 @@ export class VtesEngine implements EngineOps {
     if (!m || !pending) return;
     this.emit({ type: "TorporPrevented", minion: m.id });
     const info = { minion: m.id, rushBy: pending.rushBy ?? null };
-    for (const { entry, owner } of this.allEntries()) {
+    for (const { entry, owner } of this.activeEntries()) {
       this.registry[entry.card.name]?.onTorporPrevented?.(entry, owner, info, this);
     }
   }
@@ -13033,7 +13115,7 @@ export class VtesEngine implements EngineOps {
     const s = getSeat(this.state, seat);
     if (s.hand.some((c) => names.has(c.name))) return true;
     if (s.library.some((c) => names.has(c.name))) return true;
-    for (const { entry, owner } of this.allEntries()) {
+    for (const { entry, owner } of this.activeEntries()) {
       if (owner.seat !== seat) continue;
       if (!this.registry[entry.card.name]?.storePlay) continue;
       if ((entry.stored ?? []).some((c) => names.has(c.name))) return true;
@@ -13437,7 +13519,7 @@ export class VtesEngine implements EngineOps {
           // the same bug `onAnyUnlock` had before Fame found it
           // (docs/pool-drain-design.md), and it made Gostoso's hook dead.
           const info = { actingMinion: af.acting, actingSeat: af.actingSeat, target: af.target, amount: bleed };
-          for (const { entry, owner } of this.allEntries()) {
+          for (const { entry, owner } of this.activeEntries()) {
             this.registry[entry.card.name]?.onBleedSuccess?.(entry, owner, info, this);
           }
         }
@@ -13533,6 +13615,14 @@ export class VtesEngine implements EngineOps {
             seat: af.actingSeat,
             amount: af.grantedCost.pool,
           });
+        }
+        // "…can burn it" (Hrothulf): the Edge, only if the action succeeds
+        // [LSJ 20030519]. An Edge lost since the announcement can't pay, and
+        // an action whose "cost can't be paid in full" has no effect
+        // [ANK 20220218].
+        if (af.grantedCost.edge) {
+          if (this.state.edge === af.actingSeat) this.burnEdge(af.actingSeat);
+          else af.costUnpaid = true;
         }
       }
       // "If the action is successful, the acting vampire is now of the
@@ -13897,6 +13987,7 @@ export class VtesEngine implements EngineOps {
    */
   private startRushCombat(af: ActionFrame): boolean {
     if (!af.targetMinion || !entersCombat(af)) return false;
+    if (af.costUnpaid) return false;
     const actor = findMinion(this.state, af.acting);
     const target = findMinion(this.state, af.targetMinion);
     // Every term the card printed about its target, re-read HERE. A target
@@ -14080,7 +14171,7 @@ export class VtesEngine implements EngineOps {
       this.burnPermanent(boon);
     }
     // "…at the end of the current action" (Vicissitude Poisoning).
-    for (const { entry, owner } of this.allEntries()) {
+    for (const { entry, owner } of this.activeEntries()) {
       this.registry[entry.card.name]?.onActionEnded?.(entry, owner, this);
     }
     // "Lock this vampire and the blocking minion, and queue a combat
@@ -14794,6 +14885,7 @@ export class VtesEngine implements EngineOps {
       }
       for (const m of s.minions) {
         for (const p of m.attached) {
+          if (p.silenced) continue;
           const h = this.registry[p.card.name];
           if (foreign && !h?.abilityAnySeat) continue;
           if (asPlayed && !h?.abilityInAsPlayed) continue;
@@ -15524,7 +15616,7 @@ export class VtesEngine implements EngineOps {
     // offered in the strike window and a stored action card announces an
     // action, because the card's own handler decides that, not the store.
     // docs/store-plays-design.md §2
-    for (const { entry, owner } of this.allEntries()) {
+    for (const { entry, owner } of this.activeEntries()) {
       const sp = this.registry[entry.card.name]?.storePlay;
       if (!sp || (entry.stored ?? []).length === 0) continue;
       if (owner.seat !== seat) continue;
@@ -16074,7 +16166,7 @@ export class VtesEngine implements EngineOps {
         // "After each Methuselah's minion phase ENDS, …" (Thirst) — fired
         // before the influence phase opens, and before `tf.phase` moves,
         // because the clause asks about the phase that is closing.
-        for (const { entry, owner } of this.allEntries()) {
+        for (const { entry, owner } of this.activeEntries()) {
           this.registry[entry.card.name]?.onMinionPhaseEnd?.(entry, owner, tf.seat, this);
         }
         tf.phase = "influence";
@@ -16093,7 +16185,7 @@ export class VtesEngine implements EngineOps {
         tf.transfersLeft = Math.min(tf.turnNumber, 4) + bonus;
         // "During your influence phase, …" (Frontal Assault) — every card
         // in play sees the phase begin (docs/granted-rush-design.md §6).
-        for (const { entry, owner } of this.allEntries()) {
+        for (const { entry, owner } of this.activeEntries()) {
           this.registry[entry.card.name]?.onInfluencePhase?.(entry, owner, tf.seat, this);
         }
         return;
@@ -16197,7 +16289,7 @@ export class VtesEngine implements EngineOps {
         // this card" (Tomb of Rameses III) — after the counter has landed,
         // so a card that reads the total sees this one
         // (docs/uncontrolled-graduation-design.md §4).
-        for (const { entry, owner } of this.allEntries()) {
+        for (const { entry, owner } of this.activeEntries()) {
           this.registry[entry.card.name]?.onTransferToUncontrolled?.(
             entry,
             owner,
@@ -16836,7 +16928,7 @@ export class VtesEngine implements EngineOps {
         // Servant). The family had openers for master, influence and
         // discard and a CLOSER for the minion phase, and nothing here
         // (docs/retainer-upkeep-design.md §1).
-        for (const { entry, owner } of this.allEntries()) {
+        for (const { entry, owner } of this.activeEntries()) {
           this.registry[entry.card.name]?.onMinionPhase?.(entry, owner, tf.seat, this);
         }
         return;
@@ -16846,7 +16938,7 @@ export class VtesEngine implements EngineOps {
         // "AT THE END OF your influence phase, …" (Tomb of Rameses III) —
         // fired before `tf.phase` moves, because the clause asks about the
         // phase that is closing. The `onMinionPhaseEnd` treatment.
-        for (const { entry, owner } of this.allEntries()) {
+        for (const { entry, owner } of this.activeEntries()) {
           this.registry[entry.card.name]?.onInfluencePhaseEnd?.(entry, owner, tf.seat, this);
         }
         tf.phase = "discard";
@@ -16899,7 +16991,7 @@ export class VtesEngine implements EngineOps {
         // card" (The Coven) — every card in play sees the phase begin,
         // the `onMasterPhase` / `onInfluencePhase` pattern.
         // docs/cross-table-masters-design.md §4
-        for (const { entry, owner } of this.allEntries()) {
+        for (const { entry, owner } of this.activeEntries()) {
           this.registry[entry.card.name]?.onDiscardPhase?.(entry, owner, tf.seat, this);
         }
         return;
@@ -18117,7 +18209,14 @@ export class VtesEngine implements EngineOps {
     if (source) {
       // Raised UNDER the redirect, so the replacement is drawn and seen
       // before Learjet is answered [LSJ 20050224-4]: frames are a stack.
-      if (kind === "replace" && by !== undefined) this.offerReplaceBonus(seatId, by);
+      if (kind === "replace" && by !== undefined) {
+        this.offerReplaceBonus(seatId, by);
+        // Under the redirect for the same reason, so not above the play too.
+        if (this.replaceBonusHold && !this.playBonusAsked) {
+          this.playBonusAsked = true;
+          this.offerReplaceBonus(seatId, by, true);
+        }
+      }
       this.raiseChoice({
         seat: seatId,
         cardName: source.card.name,
@@ -18144,8 +18243,14 @@ export class VtesEngine implements EngineOps {
    *
    *  Every card on the minion that counts this play is asked, each with its
    *  own filter: Learjet, and a vampire's own ability (Count Vladimir
-   *  Rustovitch, Duality). docs/tzimisce-design.md §8.9 */
-  private offerReplaceBonus(seatId: SeatId, by: PlayedBy): void {
+   *  Rustovitch, Duality). docs/tzimisce-design.md §8.9
+   *
+   *  `atPlay` asks the cards that print "when <this vampire> PLAYS a card"
+   *  (Ira Rivers) instead of the ones that print "replace". `playCard` asks
+   *  those once, after a replacement that is drawn then. Their draw needs no
+   *  replacement, so a held one doesn't delay it, and a card played from a
+   *  store counts. docs/anarchs-design.md §8.4 */
+  private offerReplaceBonus(seatId: SeatId, by: PlayedBy, atPlay = false): void {
     const seat = getSeat(this.state, seatId);
     const m = seat.minions.find((x) => x.id === by.minion);
     if (!m) return;
@@ -18154,7 +18259,7 @@ export class VtesEngine implements EngineOps {
     if (seat.library.length === 0 && !this.drawRedirectSource(seatId)) return;
     for (const p of m.attached) {
       const f = p.statics.replaceBonusDraw;
-      if (!f) continue;
+      if (!f || (f.onPlay === true) !== atPlay) continue;
       if (f.acting && !by.acting) continue;
       if (f.type !== undefined && !by.types.includes(f.type)) continue;
       if (f.requires !== undefined && !by.requires.includes(f.requires)) continue;
@@ -18191,7 +18296,7 @@ export class VtesEngine implements EngineOps {
    *  library right now — it must hold cards, and its own condition must
    *  hold (Shilmulo Tarot: "while this Ravnos is ready"). */
   private drawRedirectSource(seatId: SeatId): PermanentInPlay | null {
-    for (const { entry, owner } of this.allEntries()) {
+    for (const { entry, owner } of this.activeEntries()) {
       if ((entry.controller ?? owner.seat) !== seatId) continue;
       if (!entry.stored || entry.stored.length === 0) continue;
       if (!this.registry[entry.card.name]?.canRedirectDraw?.(entry, owner, this.state)) {
@@ -18407,7 +18512,7 @@ export class VtesEngine implements EngineOps {
         // additional cards" (Servitor of Irad) — every card in play is told,
         // whoever played the Gehenna card, and the offer belongs to the
         // bearer's controller (docs/hand-churn-design.md §5).
-        for (const { entry, owner } of this.allEntries()) {
+        for (const { entry, owner } of this.activeEntries()) {
           this.registry[entry.card.name]?.onGehennaPlayed?.(entry, owner, this);
         }
         // "After ANOTHER Gehenna event is played, burn 1 counter from this
@@ -18486,6 +18591,7 @@ export class VtesEngine implements EngineOps {
           }
         : undefined;
     this.replaceBonusHold = [];
+    this.playBonusAsked = false;
     const heldReplacement = this.scheduleReplacement({
       seat: seat.id,
       cardId: card.id,
@@ -18603,6 +18709,9 @@ export class VtesEngine implements EngineOps {
     this.applyRedirectShield(frame);
     // Learjet, above the play: asked now, with the replacement in hand.
     for (const r of replaceBonusNow) this.offerReplaceBonus(r.seat, r.by);
+    // "When Ira PLAYS a card that requires Auspex": whether or not the card
+    // was replaced. docs/anarchs-design.md §8.4
+    if (playedBy && !this.playBonusAsked) this.offerReplaceBonus(seat.id, playedBy, true);
   }
 
   /** "The next card that would change the target of this bleed is canceled

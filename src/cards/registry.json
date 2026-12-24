@@ -1,5 +1,5 @@
 {
- "fetchedAt": "2026-12-24T09:39:04.069Z",
+ "fetchedAt": "2026-12-24T10:25:59.470Z",
  "pool": [
   "Fifth Edition",
   "Fifth Edition (Anarch)",
@@ -27399,6 +27399,29 @@
    },
    "supported": false
   },
+  "200183": {
+   "card": {
+    "kind": "crypt",
+    "id": 200183,
+    "name": "Beckett (G3)",
+    "clan": "Gangrel",
+    "capacity": 7,
+    "group": 3,
+    "disciplines": {
+     "Cel": "basic",
+     "Ani": "superior",
+     "For": "superior",
+     "Pro": "superior"
+    },
+    "cardText": "Independent: Beckett can allow you to draw 3 cards from your library as a +1 stealth action. Discard down to your hand size afterward.",
+    "advanced": false,
+    "image": "https://static.krcg.org/card/beckettg3.jpg",
+    "sets": [
+     "Anarchs"
+    ]
+   },
+   "supported": true
+  },
   "200185": {
    "card": {
     "kind": "crypt",
@@ -28426,6 +28449,27 @@
    },
    "supported": false
   },
+  "200400": {
+   "card": {
+    "kind": "crypt",
+    "id": 200400,
+    "name": "Eddie Gaines (G3)",
+    "clan": "Caitiff",
+    "capacity": 1,
+    "group": 3,
+    "disciplines": {
+     "Dem": "basic",
+     "Pot": "basic"
+    },
+    "cardText": "Camarilla: If Eddie successfully hunts, he does not unlock as normal during his next unlock phase.",
+    "advanced": false,
+    "image": "https://static.krcg.org/card/eddiegainesg3.jpg",
+    "sets": [
+     "Anarchs"
+    ]
+   },
+   "supported": true
+  },
   "200406": {
    "card": {
     "kind": "crypt",
@@ -28796,6 +28840,31 @@
    },
    "supported": false
   },
+  "200457": {
+   "card": {
+    "kind": "crypt",
+    "id": 200457,
+    "name": "Faruq (G2)",
+    "clan": "Gangrel",
+    "capacity": 8,
+    "group": 2,
+    "disciplines": {
+     "Dom": "basic",
+     "For": "basic",
+     "Pot": "basic",
+     "Ani": "superior",
+     "Pro": "superior"
+    },
+    "cardText": "Camarilla: Faruq may enter combat with any Assamite controlled by another Methuselah as a Ⓓ action. In that combat, Faruq gets +1 strength.",
+    "advanced": false,
+    "image": "https://static.krcg.org/card/faruqg2.jpg",
+    "sets": [
+     "Ancient Hearts",
+     "Anarchs"
+    ]
+   },
+   "supported": true
+  },
   "200458": {
    "card": {
     "kind": "crypt",
@@ -29024,6 +29093,31 @@
      "Black Hand",
      "Third Edition",
      "Print on Demand"
+    ]
+   },
+   "supported": true
+  },
+  "200510": {
+   "card": {
+    "kind": "crypt",
+    "id": 200510,
+    "name": "Gerard Rafin (G3)",
+    "clan": "Nosferatu",
+    "capacity": 6,
+    "group": 3,
+    "disciplines": {
+     "Ani": "basic",
+     "For": "basic",
+     "Obf": "superior",
+     "Pot": "superior"
+    },
+    "cardText": "Camarilla: During your unlock phase, if Gerard is ready, you may look at 1 card at random from your prey's hand.",
+    "advanced": false,
+    "image": "https://static.krcg.org/card/gerardrafing3.jpg",
+    "sets": [
+     "Camarilla Edition",
+     "Anarchs",
+     "Blood Shadowed Court"
     ]
    },
    "supported": true
@@ -29513,6 +29607,33 @@
    },
    "supported": false
   },
+  "200608": {
+   "card": {
+    "kind": "crypt",
+    "id": 200608,
+    "name": "Hrothulf (G3)",
+    "clan": "Ventrue",
+    "capacity": 8,
+    "group": 3,
+    "disciplines": {
+     "Dom": "basic",
+     "Pot": "basic",
+     "Pro": "basic",
+     "Cel": "superior",
+     "For": "superior",
+     "Pre": "superior"
+    },
+    "cardText": "Camarilla: If you control the Edge, Hrothulf can burn it to enter combat with a ready minion controlled by another Methuselah as a Ⓓ action.",
+    "advanced": false,
+    "image": "https://static.krcg.org/card/hrothulfg3.jpg",
+    "sets": [
+     "Camarilla Edition",
+     "Anarchs",
+     "Blood Shadowed Court"
+    ]
+   },
+   "supported": true
+  },
   "200610": {
    "card": {
     "kind": "crypt",
@@ -29582,6 +29703,30 @@
     ]
    },
    "supported": false
+  },
+  "200626": {
+   "card": {
+    "kind": "crypt",
+    "id": 200626,
+    "name": "Iliana (G2)",
+    "clan": "Gangrel",
+    "capacity": 7,
+    "group": 2,
+    "disciplines": {
+     "Tha": "basic",
+     "Dom": "superior",
+     "For": "superior",
+     "Pro": "superior"
+    },
+    "cardText": "Camarilla: Contracts cannot be placed on Iliana.",
+    "advanced": false,
+    "image": "https://static.krcg.org/card/ilianag2.jpg",
+    "sets": [
+     "Ancient Hearts",
+     "Anarchs"
+    ]
+   },
+   "supported": true
   },
   "200627": {
    "card": {
@@ -29653,6 +29798,31 @@
      "Dark Sovereigns",
      "Anarchs",
      "Twenty-Fifth Anniversary"
+    ]
+   },
+   "supported": true
+  },
+  "200639": {
+   "card": {
+    "kind": "crypt",
+    "id": 200639,
+    "name": "Ira Rivers (G3)",
+    "clan": "Toreador",
+    "capacity": 7,
+    "group": 3,
+    "disciplines": {
+     "Ani": "basic",
+     "Pre": "basic",
+     "Aus": "superior",
+     "Cel": "superior"
+    },
+    "cardText": "Camarilla Prince of Dallas: Ira gets +1 intercept when attempting to block political actions. When Ira plays a card that requires Auspex [aus], you may draw an additional card from your library (discard down to your hand size afterward).",
+    "advanced": false,
+    "image": "https://static.krcg.org/card/irariversg3.jpg",
+    "sets": [
+     "Camarilla Edition",
+     "Anarchs",
+     "Blood Shadowed Court"
     ]
    },
    "supported": true
@@ -30191,6 +30361,32 @@
     ]
    },
    "supported": false
+  },
+  "200795": {
+   "card": {
+    "kind": "crypt",
+    "id": 200795,
+    "name": "Kurt Densch (G3)",
+    "clan": "Nosferatu",
+    "capacity": 8,
+    "group": 3,
+    "disciplines": {
+     "Ani": "basic",
+     "Aus": "basic",
+     "Cel": "basic",
+     "Obf": "superior",
+     "Pot": "superior"
+    },
+    "cardText": "Camarilla: During your unlock phase, you may look at the top card of your library, and Kurt may burn 1 blood to move that card to the bottom of your library. +1 intercept.",
+    "advanced": false,
+    "image": "https://static.krcg.org/card/kurtdenschg3.jpg",
+    "sets": [
+     "Camarilla Edition",
+     "Anarchs",
+     "Blood Shadowed Court"
+    ]
+   },
+   "supported": true
   },
   "200796": {
    "card": {
@@ -31503,6 +31699,28 @@
    },
    "supported": false
   },
+  "201158": {
+   "card": {
+    "kind": "crypt",
+    "id": 201158,
+    "name": "Ramona (G2)",
+    "clan": "Gangrel",
+    "capacity": 4,
+    "group": 2,
+    "disciplines": {
+     "For": "basic",
+     "Pro": "basic"
+    },
+    "cardText": "Camarilla: During your unlock phase, you may move 1 blood from any ready Gangrel you control to Ramona.",
+    "advanced": false,
+    "image": "https://static.krcg.org/card/ramonag2.jpg",
+    "sets": [
+     "Final Nights",
+     "Anarchs"
+    ]
+   },
+   "supported": true
+  },
   "201169": {
    "card": {
     "kind": "crypt",
@@ -31757,6 +31975,31 @@
     ]
    },
    "supported": false
+  },
+  "201212": {
+   "card": {
+    "kind": "crypt",
+    "id": 201212,
+    "name": "Ruth McGinley (G3)",
+    "clan": "Malkavian",
+    "capacity": 6,
+    "group": 3,
+    "disciplines": {
+     "Aus": "basic",
+     "Cel": "basic",
+     "Obf": "basic",
+     "Dem": "superior"
+    },
+    "cardText": "Camarilla primogen: Ruth gets first strike when striking with a gun.",
+    "advanced": false,
+    "image": "https://static.krcg.org/card/ruthmcginleyg3.jpg",
+    "sets": [
+     "Camarilla Edition",
+     "Anarchs",
+     "Blood Shadowed Court"
+    ]
+   },
+   "supported": true
   },
   "201213": {
    "card": {
@@ -32035,6 +32278,32 @@
     ]
    },
    "supported": false
+  },
+  "201312": {
+   "card": {
+    "kind": "crypt",
+    "id": 201312,
+    "name": "Stanislava (G2)",
+    "clan": "Gangrel",
+    "capacity": 11,
+    "group": 2,
+    "disciplines": {
+     "Ani": "superior",
+     "Cel": "superior",
+     "Dom": "superior",
+     "For": "superior",
+     "Pro": "superior"
+    },
+    "cardText": "Camarilla Gangrel Inner Circle: Retainers employed by minions opposing Stanislava in combat lose their abilities. Allies cannot block her. +2 bleed.",
+    "advanced": false,
+    "image": "https://static.krcg.org/card/stanislavag2.jpg",
+    "sets": [
+     "Dark Sovereigns",
+     "Anarchs",
+     "Twenty-Fifth Anniversary"
+    ]
+   },
+   "supported": true
   },
   "201313": {
    "card": {

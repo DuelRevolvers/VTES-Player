@@ -421,8 +421,9 @@ const NO_TOOL: ReadonlyArray<[RegExp, string]> = [
   // infernal requirement was, 0.12.48).
   [/\babstain\b|\bcancel (?:their|his|her|its|that vampire's) votes\b/i, "forcing a vampire to abstain has no tool yet"],
   // "Retainers employed by minions opposing Stanislava in combat lose their
-  // abilities": no rule takes a card's abilities away, so a bot's retainer
-  // would keep them. Found when §12.3 lifted her block bar (0.12.96).
+  // abilities": the engine does this for a built card (`silenced`, wave H3),
+  // but no hand tool sets it, so a bot's retainer would keep them. Found
+  // when §12.3 lifted her block bar (0.12.96).
   [/\blose (?:their|its|his|her|all) abilities\b/i, "taking a card's abilities away has no rule yet"],
   [
     /\b(?:take|takes|gains?) control of\b|\bsteals? (?:a|an|the|any|that|this|target|equipment)\b/i,

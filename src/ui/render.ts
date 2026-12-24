@@ -497,10 +497,20 @@ function attachedList(m: MinionState, ctx: TableCtx | null): string {
         ${cardImage(p.card.name, "tiny", p.locked)}
         ${counterOverlay(p.counters)}
         ${storeOverlay((p.stored ?? []).length)}
+        ${silencedBadge(p)}
         ${mark.body}
       </div>`;
     })
     .join("")}</div>`;
+}
+
+/** A retainer that has lost its abilities until this combat ends
+ *  (Stanislava). The scan still prints them, so the table has to say it.
+ *  docs/anarchs-design.md §8.3 */
+function silencedBadge(p: PermanentInPlay): string {
+  return p.silenced
+    ? `<span class="badge silenced" title="${esc(p.card.name)} has lost its abilities until this combat ends">no abilities</span>`
+    : "";
 }
 
 /** The title badge. A title that doesn't fit the vampire's sect is still on
@@ -929,7 +939,7 @@ function combatSideMarkup(s: CombatSide): string {
               `<span class="swatt${p.locked ? " islocked" : ""}"${p.locked ? ` title="Locked"` : ""}>${cardImage(
                 p.card.name,
                 "swatt-img",
-              )}${p.locked ? `<span class="swlock">Locked</span>` : ""}</span>`,
+              )}${p.locked ? `<span class="swlock">Locked</span>` : ""}${silencedBadge(p)}</span>`,
           )
           .join("")}</div>`;
   const damage = s.damage

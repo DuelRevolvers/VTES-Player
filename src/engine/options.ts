@@ -356,8 +356,9 @@ export type LegalOption =
        *  docs/granted-hunts-design.md §3 */
       huntAction?: true;
       /** The granted action's own cost, paid on success (p. 27). The gate
-       *  adds it to a toll paid at announcement. */
-      cost?: { blood?: number; pool?: number };
+       *  adds it to a toll paid at announcement. `edge`: it burns the
+       *  Edge (Hrothulf). */
+      cost?: { blood?: number; pool?: number; edge?: true };
       /** What the action does to the minion it names, when the card can name
        *  any Methuselah's (Local 1111, Dr. Morrow), so that a bot doesn't
        *  feed a rival or hurt its own. docs/tzimisce-design.md §8.7 */
