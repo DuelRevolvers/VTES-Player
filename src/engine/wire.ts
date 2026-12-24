@@ -236,6 +236,11 @@ export const EVENT_SIGHT: { [K in GameEvent["type"]]: Sight<EventOf<K>> } = {
   // lands in a crypt nobody looks through (Memory's Fading Glimpse).
   UncontrolledBuried: { saw: bySeat, ids: ["minion"], names: [], rekey: true },
   VampireEnteredPlay: PUBLIC,
+  // The other version leaves the uncontrolled region face up (p. 37), so
+  // everybody saw it. Its IDs are declared all the same: while the merged
+  // vampire is face down, or out of the game, a host that starts again finds
+  // the second card's ID nowhere but here, and must not send the real one.
+  VampireMerged: { saw: () => true, ids: ["minion", "cardId"], names: [], rekey: false },
   LeftTorpor: PUBLIC,
   TorporPending: PUBLIC,
   TorporPrevented: PUBLIC,

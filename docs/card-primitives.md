@@ -354,6 +354,20 @@ Shapes from docs/anarchs-design.md §8.7 (tests/cards/anarchs-actions.test.ts):
 | `selfDamageAfterAction.evenIfBlocked` | on an action card, the damage comes whether or not the action succeeds | Force of Will |
 | `usable: ["byLockedMinion"]` on an action card | only a locked vampire can take the action, and it doesn't lock again | Force of Will |
 
+Shapes from docs/anarchs-design.md §8.8 (tests/cards/anarchs-other-minions.test.ts
+and tests/cards/anarchs-merge.test.ts):
+
+| Field | What it does | Card |
+|---|---|---|
+| `permanent.vulnerableTo.outcome: "borrowBearer"` | an action on the vampire with this text: unlock it, and control it until the end of the turn | Gengis |
+| `permanent.vulnerableTo.bearerCannotBlock` | that vampire can't block the action | Gengis |
+| `permanent.masterSearchGrant` | any other vampire of a clan can search its controller's library for a Discipline master and put it on itself | Lord Ashton |
+| `merged` (crypt) | the `[MERGED]` line: a sect, a title, and its city. Every advanced vampire needs the field, `{}` if it prints no line, because without it the vampire can't merge | Jeremy MacNeil (ADV) |
+
+Ask whether an entry is the minion itself with `isOwnCard`, and read a minion's own
+text with `ownEntries`. A merged vampire has two cards, so `card.id === m.id`
+misses one.
+
 Use `cancelAction` only when a ruling says that the action never reached
 resolution. Otherwise, use `endAction`.
 

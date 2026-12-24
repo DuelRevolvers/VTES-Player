@@ -48,7 +48,7 @@ export const WINDOW_TIP: Record<WindowId, string> = {
   "turn.minion":
     "Minion phase: each ready minion may take one action, such as bleeding your prey or hunting. End the phase when you're done.",
   "turn.influence":
-    "Influence phase: 1 transfer moves 1 pool onto a vampire in your uncontrolled region, and 4 transfers and 1 pool bring out a new crypt card. Transfers left are on the phase bar.",
+    "Influence phase: 1 transfer moves 1 pool onto an uncontrolled vampire. 4 transfers and 1 pool bring out a new crypt card, or merge two versions of a vampire. Transfers left are on the phase bar.",
   "turn.discard":
     "Discard phase: discard a card and draw a new one, or end your turn.",
   "action.announce":

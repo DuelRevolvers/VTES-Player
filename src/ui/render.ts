@@ -22,13 +22,13 @@ import type {
   SeatState,
 } from "../engine/index.ts";
 import type { DecisionPoint, LegalOption } from "../engine/index.ts";
-import { isFaceDown, prisciBlock, resolvePerSeat } from "../engine/index.ts";
+import { isAdvancedName, isFaceDown, isOwnCard, isSecondCopyFor, mergePartner, prisciBlock, resolvePerSeat } from "../engine/index.ts";
 import { capacityOf, effectiveTitle, currentIntercept, currentStealth, damageToCome, predatorOf, preyOf } from "../engine/index.ts";
 // The one reader of the `seat=N,seat=N` allocation format is the one that
 // writes it (`allocToParams` beside it), so the picker below cannot drift
 // from the option ids the engine enumerates.
 import { parseAlloc } from "../cards/effects/compile.ts";
-import { cardNamePattern, cardText, imageFor, rememberHandCards } from "./cardinfo.ts";
+import { cardNamePattern, cardText, imageFor, isBuiltCard, rememberHandCards } from "./cardinfo.ts";
 import { chatLines, MAX_CHAT_TEXT } from "./chat.ts";
 import { minionName, narrate, owned } from "./narrate.ts";
 import type { RuleSection } from "./rules.ts";
@@ -239,6 +239,9 @@ function planBarMarkup(
     return id;
   };
   const rows = [...transferRows(dp, live).values()].filter((r) => r.delta !== 0);
+  // A merge burns the counters on the card that joins (p. 37), and it needs
+  // all 4 transfers, so say so before pool goes there.
+  const wasted = rows.filter((r) => r.delta > 0 && r.add?.kind === "transferToVampire" && r.add.mergesWith);
   const used = planTransfers(live, dp);
   const left = transfersLeft(state);
   return `<div class="tplanbar" id="tplanbar">
@@ -250,6 +253,9 @@ function planBarMarkup(
       )
       .join("")}
     <span class="dim">uses ${used} of ${left} transfer${left === 1 ? "" : "s"}</span>
+    ${wasted
+      .map((r) => `<span class="tplannote">Counters on ${esc(nameOf(r.minion))} are burned when it merges.</span>`)
+      .join("")}
     <button id="tplan-confirm" class="primary">Confirm transfers</button>
     <button id="tplan-clear">Clear</button>
   </div>`;
@@ -312,8 +318,16 @@ export function actionsByTableCard(
   state: GameState,
 ): Map<string, LegalOption[]> {
   const drawn = tableEntityIds(state);
+  // A merged vampire is one card on the table, under one ID.
+  const mergedInto = new Map<string, string>();
+  for (const s of state.seats) {
+    for (const m of s.minions) {
+      if (m.merged) for (const c of [m.merged.base, m.merged.advanced]) mergedInto.set(c.id, m.id);
+    }
+  }
   const by = new Map<string, LegalOption[]>();
-  const add = (key: string | null | undefined, o: LegalOption): void => {
+  const add = (id: string | null | undefined, o: LegalOption): void => {
+    const key = id ? (mergedInto.get(id) ?? id) : null;
     if (!key || !drawn.has(key)) return;
     const list = by.get(key) ?? [];
     if (!list.includes(o)) list.push(o);
@@ -350,6 +364,11 @@ export function actionsByTableCard(
       case "transferToPool":
       case "influenceOut":
         add(o.minion, o);
+        break;
+      // On both cards: the player may look at either one.
+      case "mergeVampires":
+        add(o.minion, o);
+        add(o.with, o);
         break;
       case "useAbility":
         add(o.source, o);
@@ -479,18 +498,50 @@ function disciplineList(m: MinionState): string {
  * what makes hiding it safe: an option about it is indexed under the same
  * key as the minion, so `minionTile` already lights and badges it. Nothing
  * becomes unreachable — which is the property to preserve, since a missing
- * option looks exactly like an illegal one.
+ * option looks exactly like an illegal one. A merged vampire's other card
+ * has an ID of its own, so `actionsByTableCard` files it under the minion.
  */
 function isSelfEntry(m: MinionState, p: PermanentInPlay): boolean {
-  return p.card.id === m.id;
+  return isOwnCard(m, p.card.id);
+}
+
+/** The base card under a merged vampire's advanced one, which is how the
+ *  two lie on a table (p. 37): its text still applies, so it has to be there
+ *  to read. No `data-tcard`, because the options are on the vampire.
+ *  docs/anarchs-design.md §8.8 */
+function baseCardUnder(m: MinionState): string {
+  return m.merged
+    ? `<div class="attached-card basecard" title="The base card: its text still applies, and nothing else on it (p. 37)">
+        ${cardImage(m.merged.base.name, "tiny")}
+      </div>`
+    : "";
+}
+
+/** The merged badge, on the table and in the uncontrolled region. */
+function mergedBadge(m: MinionState): string {
+  return m.merged
+    ? `<span class="badge merged" title="Merged: ${esc(m.merged.advanced.name)} on ${esc(m.merged.base.name)}. Everything on the advanced card applies, and the text on the base card (p. 37)">merged</span>`
+    : "";
+}
+
+/** Why an uncontrolled vampire that this seat already has can't come out,
+ *  and what to do with it instead. Asked only of a card that the viewer can
+ *  read. docs/anarchs-design.md §8.1, §8.8 */
+function secondCopyBadge(seat: SeatState, card: MinionState): string {
+  if (isFaceDown(card) || !isSecondCopyFor(seat, card)) return "";
+  const partner = mergePartner(seat, card, isBuiltCard);
+  return partner
+    ? `<span class="badge merged" title="You control the ${isAdvancedName(card.name) ? "base" : "advanced"} version of this vampire, so this card can't come out. In your influence phase, 4 transfers and 1 pool merge the two into one vampire (p. 37)">merges: 4 transfers + 1 pool</span>`
+    : `<span class="badge copy" title="You already have this vampire, so this copy can't come out while that one stays (p. 17)">already in play</span>`;
 }
 
 function attachedList(m: MinionState, ctx: TableCtx | null): string {
   const attached = m.attached.filter((p) => !isSelfEntry(m, p));
-  if (attached.length === 0) return "";
+  const under = baseCardUnder(m);
+  if (attached.length === 0 && under === "") return "";
   // Equipment, retainers and attached masters render as their own (small)
   // scans, tucked under the minion they sit on.
-  return `<div class="attached-cards">${attached
+  return `<div class="attached-cards">${under}${attached
     .map((p) => {
       const mark = tableActionMarks(p.card.id, ctx);
       return `<div class="attached-card ${mark.cls}" data-tcard="${esc(p.card.id)}">
@@ -535,6 +586,7 @@ function minionTile(m: MinionState, highlight: boolean, ctx: TableCtx | null): s
     m.inTorpor ? `<span class="badge torpor">torpor</span>` : "",
     m.awake ? `<span class="badge awake">awake</span>` : "",
     titleBadge(m),
+    mergedBadge(m),
     // The scan shows the printed sect, and nothing else on the table says
     // that a vampire changed it: the Become Anarch action leaves no card.
     m.printedSect !== undefined && m.sect !== null && m.sect !== m.printedSect
@@ -732,7 +784,9 @@ function seatMat(
                     isFaceDown(u.card)
                       ? `<div class="mline"><span class="mid">${u.counters} counters</span></div>`
                       : `<div class="mline"><span class="mid">${u.counters}/${capacityOf(u.card)} to control</span></div>
-                         <div class="mdisc">${disciplineList(u.card)}</div>`
+                         <div class="mdisc">${disciplineList(u.card)}</div>
+                         ${mergedBadge(u.card)}${secondCopyBadge(seat, u.card)}
+                         ${u.card.merged ? `<div class="attached-cards">${baseCardUnder(u.card)}</div>` : ""}`
                   }
                   ${planButtonsMarkup(u.card.id, ctx?.plan?.get(u.card.id))}
                 </div>`;

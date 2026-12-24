@@ -1226,7 +1226,9 @@ code:**
    (Theo Bell, Nathaniel Bordruff), so `act:hand:` reads as a card named
    "hand". A built crypt ability is `ability:<VampireName>:…` (Kalinda).
 8. **§7 leaves advanced vampires to "if merging works from the def
-   alone".** Merging doesn't exist: the engine has no merge transfer,
+   alone".** (Out of date since December 24, 2026: the merge is on p. 37 of
+   the rulebook, and it's built for built cards. See
+   `docs/anarchs-design.md` §8.8.) Merging doesn't exist: the engine has no merge transfer,
    and no advanced vampire is in the registry (0 of 316 crypt cards).
    The V5 rulebook, p. 6, says only that an advanced card "is a vampire
    card in all respects, so it can be influenced in the normal manner".

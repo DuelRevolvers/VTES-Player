@@ -191,6 +191,8 @@ describe("the opening (§0.2)", () => {
     200591, // Herbert Westin, D5
     200975, // Menele, D6
     200033, // Akram, D8
+    200502, // Gengis, Bundle H's H8
+    200694, // Jeremy MacNeil (ADV), H8
   ];
 
   it("admits exactly those 12, the four built and the later waves', and no other legacy Brujah", () => {

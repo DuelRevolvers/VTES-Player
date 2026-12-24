@@ -12,7 +12,7 @@ import type {
   SeatId,
   VampireTitle,
 } from "../engine/index.ts";
-import { capacityOf, effectiveTitle, isFaceDown, predatorOf, preyOf } from "../engine/index.ts";
+import { capacityOf, effectiveTitle, isFaceDown, isOwnCard, predatorOf, preyOf } from "../engine/index.ts";
 
 /** `card` is the name for the scan, or null when there is none to show. */
 export interface ChoiceTile {
@@ -173,7 +173,7 @@ function findCard(ctx: Ctx, id: string): TableCard | null {
   const shown = (name: string): string | null => (isFaceDown({ name }) ? null : name);
   for (const s of ctx.state.seats) {
     for (const m of s.minions) {
-      if (m.id === id) return { seat: s.id, name: shown(m.name), minion: m };
+      if (isOwnCard(m, id)) return { seat: s.id, name: shown(m.name), minion: m };
       for (const p of m.attached) {
         if (p.card.id === id) {
           const bearer = shown(m.name);
@@ -299,6 +299,7 @@ const KIND_GROUP: Record<LegalOption["kind"], GroupName> = {
   transferToPool: g("toPool", "Take pool back"),
   cryptDraw: g("draw", "Draw"),
   influenceOut: g("out", "Bring into play"),
+  mergeVampires: g("merge", "Merge two versions of a vampire"),
 };
 
 function kindGroup(ctx: Ctx, o: LegalOption): GroupName {
@@ -648,6 +649,18 @@ function tileFor(ctx: Ctx, o: LegalOption): ChoiceTile {
       return make("Draw a crypt card", "4 transfers and 1 pool");
     case "influenceOut":
       return make(nameOf(ctx, o.minion), factsOf(o.minion), scan(o.minion));
+    case "mergeVampires":
+      // "Merge Jeremy MacNeil (ADV)": the price, then what they become.
+      return make(
+        `Merge ${nameOf(ctx, o.minion)}`,
+        join(
+          `${plural(o.transfers, "transfer")} and 1 pool`,
+          `capacity ${o.capacity}`,
+          o.sect ? cap(o.sect) : null,
+          o.title ? `${TITLE_WORD[o.title]}${o.city ? ` of ${o.city}` : ""}` : null,
+        ),
+        scan(o.minion),
+      );
     case "burnForIntercept":
       return make(
         nameOf(ctx, o.minion),

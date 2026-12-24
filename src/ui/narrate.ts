@@ -17,7 +17,7 @@
  */
 
 import type { BlockSide, GameEvent, GameState, HandZone, MinionId } from "../engine/index.ts";
-import { isFaceDown } from "../engine/index.ts";
+import { isFaceDown, isOwnCard } from "../engine/index.ts";
 import { PLACEHOLDER } from "../engine/wire.ts";
 
 /** How important a line is — the log dims the routine bookkeeping. */
@@ -32,9 +32,10 @@ export interface LogLine {
 export function minionName(state: GameState, id: MinionId | null | undefined): string {
   if (!id) return "someone";
   for (const seat of state.seats) {
-    for (const m of seat.minions) if (m.id === id) return isFaceDown(m) ? "a vampire" : m.name;
+    // `isOwnCard`: a line from before a merge names the card that joined.
+    for (const m of seat.minions) if (isOwnCard(m, id)) return isFaceDown(m) ? "a vampire" : m.name;
     for (const u of seat.uncontrolled) {
-      if (u.card.id === id) return isFaceDown(u.card) ? "a face-down vampire" : u.card.name;
+      if (isOwnCard(u.card, id)) return isFaceDown(u.card) ? "a face-down vampire" : u.card.name;
     }
     for (const m of seat.crypt) if (m.id === id) return "a vampire in the crypt";
   }
@@ -462,6 +463,11 @@ export function narrate(ev: GameEvent, state: GameState): LogLine | null {
     case "VampireEnteredPlay":
       return {
         text: `${ev.seat} brings ${minionName(state, ev.minion)} into play with ${plural(ev.blood, "blood")}.`,
+        weight: "major",
+      };
+    case "VampireMerged":
+      return {
+        text: `${ev.seat} merges ${ev.base} and ${ev.advanced} into one vampire.`,
         weight: "major",
       };
     case "AllyEnteredPlay":

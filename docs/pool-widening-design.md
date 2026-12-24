@@ -1006,6 +1006,24 @@ than the 1,130 in the table above; the difference is 3 Conviction cards
 a slightly different discipline test. Re-derive it rather than trusting
 either number.
 
+### Bundle H wave H8 — other minions, and the merge, December 24, 2026
+
+`docs/anarchs-design.md` §8.8. Built Gengis (G3), Lord Ashton (G3), and Jeremy
+MacNeil (G3 ADV), the first advanced vampire. Bundle H is complete: Anarch Barons,
+Anarch Gang, and the Anarchs Gangrel deck are whole, and each has a playstyle and a
+line of its own.
+
+- **New:** the merge of a base and an advanced vampire (p. 37) for any pair, a loan
+  that any Methuselah's vampire can take, and a hidden library search that belongs
+  to another Methuselah's card.
+- **Behavior changed on built cards:** a vampire back from the ash heap has its
+  printed Disciplines, the winner of a title contest keeps the city, and bots don't
+  swap the card on Storage Annex, which they could do without end.
+- **Fuzz:** a check that every crypt card is in one place, and real-deck games with
+  the three decks.
+- **Found, not fixed:** rows 24 to 28 of §7. The last says how seldom bots take
+  any action but a bleed.
+
 ### Bundle H wave H7 — how an action ends, December 24, 2026
 
 `docs/anarchs-design.md` §8.7. Built Uncontrollable Rage, Force of Will, and The

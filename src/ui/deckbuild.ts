@@ -16,6 +16,7 @@
  */
 
 import type { CatalogCard, CatalogFile } from "../cards/catalog.ts";
+import { isAdvancedName, vampireNameOf } from "../engine/index.ts";
 import { cryptGroupProblem, MAX_LIBRARY, MIN_CRYPT, MIN_LIBRARY } from "./decks.ts";
 import { findDeckName, findHalfDeck, isSideboardHeader, sideboardLine } from "./deckimport.ts";
 import { findTheme, type ThemeId } from "./deckthemes.ts";
@@ -318,6 +319,28 @@ export function reviewDraft(draft: DeckDraft, byId: Map<number, CatalogCard>): D
       `${dupes.length} unique card${dupes.length === 1 ? " is" : "s are"} in here more than ` +
         `once (${dupes.map((d) => `${d.card.name} ×${d.copies}`).join(", ")}). ` +
         `That is legal, but you can only control one at a time (p. 14).`,
+    );
+  }
+
+  // A base card and an advanced card are the same vampire (p. 37), so they
+  // are a duplicate too, but a useful one: they merge. Only an advanced card
+  // that's built can (docs/anarchs-design.md §8.8); one played by hand is
+  // dealt as a plain vampire.
+  for (const adv of rows) {
+    if (adv.card.kind !== "crypt" || !isAdvancedName(adv.card.name) || !isUnique(adv.card)) continue;
+    const base = rows.find(
+      (r) =>
+        r.card.kind === "crypt" &&
+        !isAdvancedName(r.card.name) &&
+        vampireNameOf(r.card.name) === vampireNameOf(adv.card.name),
+    );
+    if (!base) continue;
+    cautions.push(
+      `${base.card.name} and ${adv.card.name} are the same vampire, so you can't have them ` +
+        `in play as two vampires. ` +
+        (cardState(adv.card) === "built"
+          ? `With one in play, you can merge the other with it for 4 transfers and 1 pool (p. 37).`
+          : `Here they can't merge, because the advanced card is played by hand.`),
     );
   }
 

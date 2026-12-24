@@ -10,6 +10,7 @@ import { describe, expect, it } from "vitest";
 import playstyles from "../../config/deck-playstyles.json" with { type: "json" };
 import registry from "../../src/cards/registry.json";
 import type { CardRegistry } from "../../src/cards/types.ts";
+import { botAgentFor, playstyleOf } from "../../src/ui/botagent.ts";
 import { buildGame } from "../../src/ui/decks.ts";
 import { preconDeck, preconStyle, supportedPrecons } from "../../src/ui/deckimport.ts";
 import type { TableConfig } from "../../src/ui/newgame.ts";
@@ -382,6 +383,27 @@ describe("precon play-style lines", () => {
       expect(given, set).toBe(style);
     }
     expect(preconStyle("Lasombra", "Fifth Edition")).not.toBe(preconStyle("Lasombra", "Sabbat War"));
+  });
+
+  it("offers Bundle H's three decks, and keeps Anarchs' Gangrel apart from V5's", () => {
+    const decks = [
+      ["Anarch Barons", /Fee Stakes crown its barons/, "politician"],
+      ["Anarch Gang", /Ambush and Harass/, "bruiser"],
+      ["Gangrel", /Bum's Rush/, "bruiser"],
+    ] as const;
+    for (const [name, line, style] of decks) {
+      const p = supportedPrecons().find((d) => d.set === "Anarchs" && d.name === name);
+      expect(p?.unsupported, name).toEqual([]);
+      expect(p!.playable, name).toBe(true);
+      expect(preconStyle(name, "Anarchs"), name).toMatch(line);
+      expect(playstyles.styles[`Anarchs|${name}`], name).toBe(style);
+      // A bot that is dealt the deck plays that way.
+      const bot = botAgentFor("Bob", { deck: { kind: "precon", set: "Anarchs", name } });
+      expect(playstyleOf(bot), name).toBe(style);
+    }
+    const v5 = supportedPrecons().filter((p) => p.name === "Gangrel" && p.set !== "Anarchs");
+    expect(v5.map((p) => p.set).sort()).toEqual(["Fifth Edition (Anarch)", "New Blood II"]);
+    for (const p of v5) expect(preconStyle(p.name, p.set)).not.toBe(preconStyle("Gangrel", "Anarchs"));
   });
 
   it("shares one line between a clan's full deck and its New Blood half", () => {

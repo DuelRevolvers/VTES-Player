@@ -16,7 +16,7 @@ Settled decisions and the reason for each. Don't reopen one unless the owner doe
   - Discipline masters are always built (2026-12-03), because every Discipline enters the pool eventually (`docs/data-cards-plan.md` §7).
 - **Clans open one at a time, each with the owner's approval** (2026-11-08). Opening a bare group list used to open every clan in the group at once.
 - **An older precon joins the deck chooser only at 100%** (`docs/libertine-ball-design.md` §5).
-- **Out of scope:** Conviction and the Imbued, which the engine has no model for. Clan changes too. **Sect changes are in scope** (2026-12-24) for Trophy: Chosen, Go Anarch, Galaric's Legacy, the rulebook's Become Anarch action, and the merge that Bundle H builds later, because the owner opened Bundle H and approved its recommended answers (`docs/anarchs-design.md` §5, question 2).
+- **Out of scope:** Conviction and the Imbued, which the engine has no model for. Clan changes too. **Sect changes are in scope** (2026-12-24) for Trophy: Chosen, Go Anarch, Galaric's Legacy, the rulebook's Become Anarch action, and the merge of an advanced vampire (p. 37), because the owner opened Bundle H and approved its recommended answers (`docs/anarchs-design.md` §5, question 2).
 
 ## Hand play
 

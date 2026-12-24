@@ -46,6 +46,7 @@ Each of these can look like a bug. Don't "fix" one without the owner.
 
 - **Derived reads must be total:** `findMinion`, never `getMinion`.
 - **Read a title with `effectiveTitle`, never `m.title`:** a title that doesn't fit its vampire's sect gives nothing (p. 39, `docs/anarchs-design.md` §8.2). In the same way, `actionTargets` says who an action is directed at.
+- **A minion can be two cards** (a merged vampire, p. 37). Ask `isOwnCard`, never `card.id === m.id` (`docs/anarchs-design.md` §8.8).
 - **Choice frames are a stack:** the last one raised is asked first.
 - **A strike is chosen in one window and resolved in another.** So are prevention costs and announced target lists.
 - **A filter on state that the announcement changes is evaluated twice.** Exclude the actor at enumeration, and re-derive at resolution.

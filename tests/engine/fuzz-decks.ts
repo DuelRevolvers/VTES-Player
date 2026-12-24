@@ -15,11 +15,15 @@
  */
 
 import { describe, expect, it } from "vitest";
+import registryJson from "../../src/cards/registry.json";
+import { vampireNameOf } from "../../src/engine/index.ts";
 import type { DeckVampire, SnapshotDeck } from "../../src/ui/decks.ts";
 import { buildGame, STARTING_POOL } from "../../src/ui/decks.ts";
 import { preconDeck } from "../../src/ui/deckimport.ts";
 import { testRegistry } from "./fixtures.ts";
 import { FUZZ_MAX_TURNS, playFuzzGame } from "./fuzz-game.ts";
+
+const entries = (registryJson as unknown as { entries: Record<string, { card: { name: string } }> }).entries;
 
 export interface FuzzTable {
   /** `[set, name]` for each seat. */
@@ -75,11 +79,34 @@ export const LASOMBRA: FuzzTable = {
   ],
 };
 
+/** Bundle H's three decks (docs/anarchs-design.md), a Brujah deck for the
+ *  cards that need another Methuselah's Brujah, and what the bundle built. */
+export const ANARCHS: FuzzTable = {
+  decks: [
+    ["Anarchs", "Anarch Barons"],
+    ["Anarchs", "Anarch Gang"],
+    ["Anarchs", "Gangrel"],
+    ["Camarilla Edition", "Brujah"],
+  ],
+  cards: [
+    "Border Skirmish", "Ecstatic Agony", "Force of Will", "Free States Rant", "Frenzy", "Galaric's Legacy", "Go Anarch",
+    "Improvised Tactics", "The Kiss of Ra", "The Mole", "Skullduggery", "Smash and Grab", "Uncontrollable Rage",
+    "Beckett (G3)", "Faruq (G2)", "Gengis (G3)", "Gerard Rafin (G3)", "Hrothulf (G3)", "Iliana (G2)",
+    "Ilyana Ravidovich (G3)", "Ingrid Rossler (G2)", "Ira Rivers (G3)", "Jeremy MacNeil (G3 ADV)", "Katarina (G2)",
+    "Kurt Densch (G3)", "Lord Ashton (G3)", "Michael Luther (G3)", "Ramona (G2)", "Ruth McGinley (G3)",
+    "Stanislava (G2)", "Sundown (G3)", "Xaviar (G3)",
+  ],
+};
+
+/** The tally's name for the merge (p. 37), which is a transfer and names no
+ *  card. It's counted for every table. */
+export const MERGE = "Merge";
+
 export type Tally = Map<string, { offered: number; played: number }>;
 
 /** The table's starting position. */
 export function seatsOf(table: FuzzTable, seed: number): SnapshotDeck[] {
-  const inPlay = new Set<number>();
+  const inPlay = new Set<string>();
   const seats: SnapshotDeck[] = [];
   // The first seat dealt keeps the shared vampires, so that turns too.
   for (let k = 0; k < table.decks.length; k++) {
@@ -90,9 +117,12 @@ export function seatsOf(table: FuzzTable, seed: number): SnapshotDeck[] {
     const ready: DeckVampire[] = [];
     const spare: DeckVampire[] = [];
     for (const v of deck.crypt) {
-      if (inPlay.has(v.id)) spare.push(v);
+      // By name, because the base and the advanced version of a vampire are
+      // one vampire (p. 37). The seat with both can merge them.
+      const name = vampireNameOf(entries[v.id]!.card.name);
+      if (inPlay.has(name)) spare.push(v);
       else {
-        inPlay.add(v.id);
+        inPlay.add(name);
         ready.push(v);
       }
     }
@@ -114,9 +144,10 @@ export function playDecks(table: FuzzTable, seed: number): Tally {
   const unknown = table.cards.filter((c) => !testRegistry[c]);
   if (unknown.length > 0) throw new Error(`not cards: ${unknown.join(", ")}`);
   const state = buildGame({ decks: seatsOf(table, seed), seed, maxTurns: FUZZ_MAX_TURNS });
-  const tally: Tally = new Map(table.cards.map((c) => [c, { offered: 0, played: 0 }]));
+  const tally: Tally = new Map([...table.cards, MERGE].map((c) => [c, { offered: 0, played: 0 }]));
   // `play:<Name>:…`, `ability:<Name>:…`, `act:<Name>:…`, `choice:<Name>:…`
   const cardOf = (id: string): string | undefined => {
+    if (id.startsWith("inf:merge:")) return MERGE;
     const rest = id.slice(id.indexOf(":") + 1);
     return table.cards.find((c) => rest === c || rest.startsWith(`${c}:`));
   };

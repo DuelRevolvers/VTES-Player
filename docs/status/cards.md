@@ -4,9 +4,9 @@ What's next for building cards. Update this file in place. The history of each w
 
 ## Next
 
-1. **Bundle H, Anarchs, wave H8** (`docs/anarchs-design.md` §1): other Methuselahs' minions, and the merge. It's the last and riskiest wave. The owner opened the bundle, and its questions use the recommended answers (§5). H1 to H7 (§8.1 to §8.7) are built.
+No bundle is open. The owner chooses the next one.
 
-Bundles A to G are finished. Bundle G, Lasombra and Kiasyd, was the last (December 23, 2026; `docs/lasombra-design.md` §8).
+Bundles A to H are finished. Bundle H, Anarchs, was the last (December 24, 2026; `docs/anarchs-design.md` §8). Its three decks are whole. It also built the merge of a base and an advanced vampire (§8.8), so an advanced vampire can now join the pool when its own text and its `[MERGED]` line are built.
 
 One known engine gap has no owner decision yet: the engine draws a replacement before the as-played period, and page 7 puts the draw after it (`docs/brujah-camarilla-design.md` §13.8, row 9). Only Infernal Pursuit draws at the right time.
 
@@ -21,6 +21,10 @@ The prisci vote as one block of 3, decided by their ballots (`docs/ballots-desig
 - **Does the Improvised Tactics draw come before the first press?** Built as yes, so the card drawn can be the press (`docs/anarchs-design.md` §8.6).
 - **While "cannot use equipment" lasts, can the Methuselah still draw with Learjet or Shilmulo Tarot?** Built as yes, because the cards say "you", and the bar is on the minion (`docs/anarchs-design.md` §8.7).
 - **Does an action that The Kiss of Ra cancels count as resolved for cards such as Forward Momentum?** Built as no, because the ruling says that the action never reached resolution (`docs/anarchs-design.md` §8.7).
+- **Can an advanced vampire played by hand merge?** Built as no, which was the owner's answer on December 6, 2026. That answer rested on a rulebook with no merge rule, and page 37 has one (`docs/hand-play-design.md` §9.5, question 6).
+- **Does a merged vampire that's moved to the crypt stay one card?** Built as yes. Page 37 names only the uncontrolled region (`docs/anarchs-design.md` §8.8).
+- **If a merged vampire's two cards have different owners, whose uncontrolled region does it go to?** Built as the owner of the card that was in play (`docs/anarchs-design.md` §8.8).
+- **Do Discipline levels gained in play stay after a merge?** Built as yes, on top of the advanced card's (`docs/anarchs-design.md` §8.8).
 - **Is an action on another Methuselah's minion directed when the card prints no Ⓓ?** Page 25 says yes. On December 13, 2026, the owner said no for Pulled Fangs' burn action. Nine built cards follow the "no" reading (`docs/tzimisce-design.md` §8.7).
 - **Does a minion already attempting to block pay to carry on when Tenebrous Form is played?** (`docs/lasombra-design.md` §8.3)
 - **Did Alvaro abstain in a referendum that was canceled?** Built as yes (`docs/lasombra-design.md` §8.9).

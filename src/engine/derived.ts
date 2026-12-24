@@ -11,6 +11,7 @@ import type {
   BlockSide,
   CastRecord,
   CardInstance,
+  CardInstanceId,
   ActionFrame,
   ActionId,
   ActionKind,
@@ -1432,6 +1433,102 @@ export function isSecondCopyFor(
   );
 }
 
+/** Is this name an ADVANCED version's? The registry marks it: "(G3 ADV)". */
+export function isAdvancedName(name: string): boolean {
+  return / \((?:G\d+|ANY) ADV\)$/.test(name);
+}
+
+/**
+ * Is this card the minion itself, and not a card on it? A minion's own text
+ * rides in `attached` under its own card's ID, and a merged vampire has two
+ * cards (p. 37). THE one test for it: burning, contesting, stealing, and
+ * drawing the cards on a minion all have to leave these alone.
+ * docs/anarchs-design.md §8.8
+ */
+export function isOwnCard(m: Pick<MinionState, "id" | "merged">, cardId: CardInstanceId): boolean {
+  return cardId === m.id || cardId === m.merged?.base.id || cardId === m.merged?.advanced.id;
+}
+
+/** The entries that carry a minion's own printed text: none for a vampire
+ *  with no ability, and up to two for a merged one. */
+export function ownEntries(m: MinionState): PermanentInPlay[] {
+  return m.attached.filter((p) => isOwnCard(m, p.card.id));
+}
+
+/**
+ * The vampire that this uncontrolled card could merge with, or null.
+ *
+ * "If you already control the advanced or the associated regular 'base'
+ * vampire and the other version of the vampire is in your uncontrolled
+ * region" (p. 37): controlled, so ready or in torpor, borrowed included,
+ * and not face down in a contest. A base of a later group is a base too
+ * [ANK 20220805-2]. Neither may be merged already, and two versions of the
+ * same kind are only copies.
+ *
+ * `isBuilt` says whether an advanced card's merge is built
+ * (`CardHandler.merged`): a vampire played by hand is dealt as a plain one,
+ * with no merge (docs/hand-play-design.md §9.5).
+ *
+ * For the seat that owns the answer only, as `isSecondCopyFor` is.
+ * docs/anarchs-design.md §8.8
+ */
+export function mergePartner(
+  seat: Pick<SeatState, "minions">,
+  card: MinionState,
+  isBuilt: (advanced: string) => boolean,
+): MinionState | null {
+  if (card.merged || card.nonUnique === true) return null;
+  const partner = seat.minions.find(
+    (m) =>
+      m.kind === "vampire" &&
+      m.nonUnique !== true &&
+      vampireNameOf(m.name) === vampireNameOf(card.name),
+  );
+  if (!partner || partner.merged) return null;
+  if (isAdvancedName(partner.name) === isAdvancedName(card.name)) return null;
+  const advanced = isAdvancedName(card.name) ? card.name : partner.name;
+  return isBuilt(advanced) ? partner : null;
+}
+
+/** What merging `incoming` into `inPlay` makes of the vampire (p. 37). */
+export interface MergeResult {
+  base: string;
+  advanced: string;
+  /** The advanced card's printed one: it applies in full. */
+  capacity: number;
+  /** The sect that the merge gives, or null to leave the one it has. */
+  sect: Sect | null;
+  /** The title that the [MERGED] line gives, and its city. */
+  title: VampireTitle | null;
+  city?: string;
+}
+
+/**
+ * The one answer for the option, the event, and the bots. "If the advanced
+ * card conflicts with the base card (a different sect, for example), the
+ * advanced card has precedence", so the advanced card's sect applies when it
+ * joins, even to a vampire that changed sects [ANK 20180524]. One already in
+ * play keeps a sect it changed to. The [MERGED] line beats both.
+ * docs/anarchs-design.md §8.8
+ */
+export function mergeResult(
+  inPlay: MinionState,
+  incoming: MinionState,
+  registry: HandlerRegistry,
+): MergeResult {
+  const upgrade = isAdvancedName(incoming.name);
+  const [base, advanced] = upgrade ? [inPlay, incoming] : [incoming, inPlay];
+  const line = registry[advanced.name]?.merged ?? {};
+  return {
+    base: base.name,
+    advanced: advanced.name,
+    capacity: advanced.capacity,
+    sect: line.sect ?? (upgrade ? advanced.sect : null),
+    title: line.title ?? null,
+    ...(line.city !== undefined ? { city: line.city } : {}),
+  };
+}
+
 /** Is a card of this name in play, under any controller, on the table or
  *  attached to a minion? (Radu Bistri, Mausoleum) */
 export function cardNamedInPlay(state: GameState, name: string): boolean {
@@ -2135,9 +2232,11 @@ export function stunned(m: MinionState): boolean {
  * "Wraith" and "zombie" appear NOWHERE in the rulebook — like "ghoul",
  * they are printed words other cards filter on, with no rules of their
  * own. docs/wraith-zombie-design.md §1
+ *
+ * A merged vampire has the text of both its cards (p. 37), so both count.
  */
 export function minionTags(m: MinionState): string[] {
-  return m.attached.find((e) => e.card.id === m.id)?.tags ?? [];
+  return ownEntries(m).flatMap((e) => e.tags);
 }
 
 /** Does this minion print any of these sub-types? */

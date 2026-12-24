@@ -2,7 +2,7 @@
 
 Every card lands with a deterministic scenario test in `tests/cards/`, written with `runTrace`. Run one file with `npx vitest run tests/cards/<name>.test.ts`. Run everything with `npm run check`.
 
-The fuzz test plays seeded four-seat games to the end and reports the seed of a failure. Its invariants are options that are unique and not empty, blood within [0, capacity], lock at announcement, and pool and blood conserved by replay. Its decks hold every card, so one bundle's cards almost never come up: `tests/engine/fuzz-decks.ts` plays the same game with real preconstructed decks. Add a table and a few seeds there when a bundle completes its decks.
+The fuzz test plays seeded four-seat games to the end and reports the seed of a failure. Its invariants are options that are unique and not empty, blood within [0, capacity], lock at announcement, pool and blood conserved by replay, and each crypt card in one place. Its decks hold every card, so one bundle's cards almost never come up: `tests/engine/fuzz-decks.ts` plays the same game with real preconstructed decks. Add a table and a few seeds there when a bundle completes its decks.
 
 ## Tests that lie
 
@@ -34,4 +34,4 @@ Trace tests match these by prefix:
 - `choice:<Name>:<cardInstanceId>:<key>:<answer>`: a choice; declining is `pass`
 - `vote:<source>:for|against`, where the source is a minion id, `ballot:<minion>` (a priscus), `blood:<minion>:<offer>`, `ownblood:<minion>`, `edge`, `grant:<cardId>`, `grantFor:`, `grantAgainst:`, `caller`, `hunted:<minion>`, or `card:<id>`
 - `endcombat:<Name>:<cardInstanceId>`, `cancelcombat:<Name>:<minion>` (the acting minion's, Stone Travel), `maneuver:credit`, `maneuver:blood`, `strike:ranged:<damage>`, `terms:<…>`, `cancelvotes:<locker>:<target>`, `diablerize:offer:<blocker>:<victim>`
-- Built in: `pass`, `end`, `bleed:<minion>`, `hunt:<minion>`, `leave:<minion>`, `anarch:<minion>` (the Become Anarch action, p. 24), `block:<minion>`, `diablerize:<actor>:<victim>`, `rescue:<actor>:<victim>:<actorPortion>`, `equip:<actor>:<source>:<card,card…>`, `strike:hand`, `strike:card` (the strike card already played for its maneuver), `press:continue|end`, `inf:add/take/out:<id>`, `inf:crypt`, `edge:gain`, `discard:<cardId>`, `burn:intercept:<minion>`, `burn:bleed:<minion>`
+- Built in: `pass`, `end`, `bleed:<minion>`, `hunt:<minion>`, `leave:<minion>`, `anarch:<minion>` (the Become Anarch action, p. 24), `block:<minion>`, `diablerize:<actor>:<victim>`, `rescue:<actor>:<victim>:<actorPortion>`, `equip:<actor>:<source>:<card,card…>`, `strike:hand`, `strike:card` (the strike card already played for its maneuver), `press:continue|end`, `inf:add/take/out:<id>`, `inf:merge:<uncontrolled id>` (p. 37), `inf:crypt`, `edge:gain`, `discard:<cardId>`, `burn:intercept:<minion>`, `burn:bleed:<minion>`

@@ -69,6 +69,12 @@ export function imageFor(name: string): string | null {
   return url ? scanUrl(url) : null;
 }
 
+/** Is this card in the pool, so that it does all that it prints? A card
+ *  played by hand isn't. */
+export function isBuiltCard(name: string): boolean {
+  return byName.get(name)?.supported === true;
+}
+
 export function cardText(name: string): string | null {
   return byName.get(name)?.cardText ?? handByName.get(name)?.cardText ?? null;
 }

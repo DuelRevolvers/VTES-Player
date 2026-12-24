@@ -473,6 +473,7 @@ const PERMANENT_TAGS: Record<string, PlayEffectTag | PlayEffectTag[]> = {
   politicalGrant: "votes",
   searchToHand: "search",
   searchEquipGrant: "search",
+  masterSearchGrant: "search",
   torporRescue: "board",
   frenzyCancel: "deny",
   // Poison for its bearer, so never for one of your own.

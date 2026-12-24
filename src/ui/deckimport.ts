@@ -744,6 +744,14 @@ const PRECON_STYLE: Record<string, string> = {
     "Lasombra elders who like a fight — Thrown Gate and Arms of the Abyss win it, Oubliette and Shadow Body leave it, and old titles carry the vote.",
   "Parliament of Shadows":
     "Sabbat politics from the dark — archbishops and cardinals slip Kine Resources Contested past every block, and Govern the Unaligned finishes what the vote began.",
+  // --- Anarchs (legacy, whole since Bundle H wave H8) --- Read off the decks
+  // (docs/anarchs-design.md §6). The bare "Gangrel" is the V5 decks' line.
+  "Anarch Barons":
+    "Anarch votes — Go Anarch turns the crypt, Fee Stakes crown its barons, and Bewitching Oration carries Kine Resources Contested.",
+  "Anarch Gang":
+    "A street gang that picks fights — Ambush and Harass start them, Undead Strength ends them, and Smash and Grab breaks what's left.",
+  "Anarchs|Gangrel":
+    "Gangrel hunters — Bum's Rush finds the fight, Claws of the Dead and Bone Spur win it, and Earth Control slips the bleed past blockers.",
   // --- Anarch ---
   "Banu Haqim": "Assassins: rushes your prey's minions down and bleeds through the gap they leave.",
   Brujah: "Aggressive Anarch beatdown — cheap vampires, rushes, and pressure from turn one.",
