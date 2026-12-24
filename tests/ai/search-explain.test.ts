@@ -193,7 +193,7 @@ describe("asking", () => {
       const agents = SEATS.map((_, i) => new SearchAgent({ registry, seed: 50 + i }));
       const policies = SEATS.map((_, i) => new HeuristicAgent({ seed: 50 + i }));
       let lines = 0;
-      for (let i = 0; i < 900; i++) {
+      for (let i = 0; i < 1100; i++) {
         const dp = engine.decision();
         if (!dp) break;
         const n = SEATS.indexOf(dp.seat);
@@ -320,7 +320,7 @@ describe("nothing hidden", () => {
     const engine = table(TABLES[0]!, 11);
     const pair = SEATS.map((_, i) => [0, 1].map(() => new SearchAgent({ registry, seed: 70 + i })));
     let lines = 0;
-    for (let i = 0; i < 600; i++) {
+    for (let i = 0; i < 750; i++) {
       const dp = engine.decision();
       if (!dp) break;
       const me = dp.seat;

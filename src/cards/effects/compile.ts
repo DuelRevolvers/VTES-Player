@@ -70,6 +70,7 @@ import {
   auraBlocksPolitical,
   bleedGateBlood,
   bleedBarred,
+  prospectiveBleed,
   canAct,
   canActLocked,
   canActFromTorpor,
@@ -3852,6 +3853,30 @@ function attachTargetOk(
   return !(filter.notTitles !== undefined && title !== null && filter.notTitles.includes(title));
 }
 
+/**
+ * What an action card that bleeds would bleed for, or undefined for a mode
+ * that doesn't. It reads the mode as `resolve` does: the last bonus, and the
+ * lowest cap. The target is the prey (p. 21) unless the card chose a seat.
+ * docs/ai-action-prices-design.md §3
+ */
+function announcedBleed(
+  state: GameState,
+  m: MinionState,
+  mode: CardMode,
+  params: Record<string, string>,
+): number | undefined {
+  let bonus: number | undefined;
+  let cap = Infinity;
+  for (const e of mode.effects) {
+    if (e.kind !== "actionBleed") continue;
+    bonus = e.bonus;
+    cap = Math.min(cap, e.poolCap ?? Infinity);
+  }
+  if (bonus === undefined) return undefined;
+  const target = params["seat"] ?? preyOf(state, m.controller);
+  return Math.min(prospectiveBleed(state, m, target) + bonus, cap);
+}
+
 /** Action cards: playing the card announces the action (rulebook p. 25). */
 function compileActionCard(spec: CardSpec): CardHandler {
   const hasAttachSelf = spec.modes.some((m) =>
@@ -3947,9 +3972,11 @@ function compileActionCard(spec: CardSpec): CardHandler {
                 : `${cost.blood + torporTax + more.blood} blood`,
             );
           }
+          const bleed = splits.length > 0 ? announcedBleed(ctx.state, m, mode, params) : undefined;
           for (const s of splits) {
             const option = makeOption(spec, card, m, mode, { ...params, ...s.params });
             if (option.kind === "playCard" && more.blood + more.pool > 0) option.more = { ...more };
+            if (option.kind === "playCard" && bleed !== undefined) option.bleed = bleed;
             options.push(option);
           }
         };

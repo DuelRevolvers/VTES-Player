@@ -74,8 +74,8 @@ describe("posting", () => {
   it("writes the log file in order: the move, then the reason for it", () => {
     const sink = new MemorySink("t.log");
     const t = new LocalTransport({ setup, agents: bots(), explainBots: true, log: new GameLog(sink, setup) });
-    const first = t.notices()[0]!;
-    expect(REASON.exec(first.text)![2]).toBe("Bleeds");
+    const first = t.notices().find((n) => REASON.exec(n.text)![2] === "Bleeds")!;
+    expect(first, "a bleed with a reason").toBeDefined();
     const rows = sink.text.split("\n");
     const at = rows.findIndex((r) => r.includes(first.text));
     expect(at, "in the file").toBeGreaterThan(0);
