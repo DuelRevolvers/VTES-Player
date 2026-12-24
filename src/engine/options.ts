@@ -248,6 +248,13 @@ export type LegalOption =
        *  Sides). Whoever asks what the action costs must add it: the toll
        *  gate, the button, and the bots. Absent when there is none. */
       more?: { blood: number; pool: number };
+      /** An ACTION CARD THAT BLEEDS: the whole bleed it announces, as the
+       *  built-in bleed's `bleed` is, up to the card's own cap on the pool
+       *  burned. The `bleed` tag in `effects` is only what the card adds,
+       *  and an ally or equipment has that tag too. Absent for every other
+       *  play, and for the same card's modes that don't bleed.
+       *  docs/ai-action-prices-design.md §3 */
+      bleed?: number;
       /** What this play would DO, in families
        *  (docs/richer-options-design.md §5). Empty for a card whose whole
        *  content is outside the summary vocabulary — which is a real

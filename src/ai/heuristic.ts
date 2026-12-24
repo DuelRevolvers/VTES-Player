@@ -1575,25 +1575,20 @@ export class HeuristicAgent implements Agent {
         // fixtures working rather than assuming 1
         // (docs/richer-options-design.md).
         const amount = o.bleed ?? actor?.bleedAmount ?? 1;
-        // A bleed the target can absorb forever is still progress; a
-        // bleed that can OUST them is the whole game.
-        const target = prey ? seatOf(view, prey) : null;
+        const price = this.bleedPrice(view, prey, amount);
         // NOTE: between "ousts them" and "does not" there is nothing — a
         // bleed at a prey on 4 scores exactly like one at a prey on 25.
         // A pressure GRADIENT was built here and measured: it flips 0 of
         // 7361 decisions even at 5x strength, because the prey's pool is
         // the same for every bleed option in a decision and so cannot
         // change an argmax (docs/richer-options-design.md §8).
-        const lethal = target && amount >= target.pool ? 25 : 0;
         // ONE factor, because one sentence says all of it: the prey, the
         // amount, and whether it is their last pool.
         if (prey) {
-          trace?.(
-            { kind: "bleed", seat: prey, amount, last: lethal > 0 },
-            w.bleedPrey + amount * w.bleedPerPoint + lethal,
-          );
+          const last = amount >= (seatOf(view, prey)?.pool ?? Infinity);
+          trace?.({ kind: "bleed", seat: prey, amount, last }, price);
         }
-        return w.bleedPrey + amount * w.bleedPerPoint + lethal;
+        return price;
       }
       case "hunt": {
         if (!actor) return 0;
@@ -2620,7 +2615,19 @@ export class HeuristicAgent implements Agent {
     // invisible here and only its price was not — so the policy reliably
     // preferred the cheapest card in hand, which is the opposite of how
     // the game is played.
-    score += this.effectValue(o.effects) + prize + avoided - wound;
+    //
+    // AN ACTION CARD THAT BLEEDS is the plain bleed it replaces, and then
+    // some. Priced for its bonus alone, it lost to that plain bleed every
+    // time. Force of Will has its own rule, in `wound`, and a bleed aimed
+    // at some other seat is not the prey's.
+    // docs/ai-action-prices-design.md §3
+    const aimed = o.params["seat"] ?? prey;
+    let effects = o.effects;
+    if (o.bleed !== undefined && !hurt && prey !== null && aimed === prey) {
+      score += this.bleedPrice(view, prey, o.bleed);
+      effects = effects?.filter((e) => e.tag !== "bleed");
+    }
+    score += this.effectValue(effects) + prize + avoided - wound;
     // A STRIKE THAT IS ALSO A DODGE (Stutter-Step superior) is worth what
     // its hand strike is, and the dodge on top when this minion is losing.
     // Unlike a plain dodge, that holds when the strike is lethal too:
@@ -2633,6 +2640,15 @@ export class HeuristicAgent implements Agent {
     // Prefer using cards during our own actions over speculative ones.
     if (windowIsOurAction(dp.window)) score += 1;
     return score;
+  }
+
+  /** What a bleed is worth, by the built-in action or by a card. A bleed the
+   *  target can absorb forever is still progress; a bleed that can OUST them
+   *  is the whole game. */
+  private bleedPrice(view: PlayerView, target: SeatId | null, amount: number): number {
+    const seat = target ? seatOf(view, target) : null;
+    const lethal = seat && amount >= seat.pool ? 25 : 0;
+    return this.w.bleedPrey + amount * this.w.bleedPerPoint + lethal;
   }
 
   /**

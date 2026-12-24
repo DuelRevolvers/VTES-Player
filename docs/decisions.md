@@ -46,6 +46,7 @@ Settled decisions and the reason for each. Don't reopen one unless the owner doe
 - **The search bot is the optional Hard bot** (approved 2026-12-22). `HeuristicAgent` stays the default. Difficulty is separate from playstyle, and saves remember both. Results are in `docs/ai-value-function-design.md` §9.
 - **Bots in hosted games follow the host's bot settings** (2026-12-23), because the host's browser runs them. A bot that takes over a player's seat is Normal, with the deck's style.
 - **The Hard bot plays on the fitted weights** (approved 2026-12-23). `fitted: 0` in `src/ai/search.ts` turns them off. It's a code switch, not a player setting. The owner reviews any new fit before it ships (§9.4).
+- **Bots price an action card by the action it takes** (approved 2026-12-24): bleed cards first, then votes, then rushes, with a bench after each (`docs/ai-action-prices-design.md`). How much strength the Bruiser gives up to fight is still open.
 - **Bots don't read ash heaps or guess hands,** and permanents keep their price in the policy (2026-12-22, §7).
 
 ## Licenses and permissions

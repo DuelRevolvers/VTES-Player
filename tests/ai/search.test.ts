@@ -314,10 +314,12 @@ describe("the search agent", () => {
       return m;
     };
     const deck = count(mine.deckList!.library);
+    // A burned vampire is in the ash heap too, and never was in the library.
+    const crypt = new Set(mine.deckList!.crypt);
     const held = count([
       ...mine.library.map((c) => c.name),
       ...mine0.hand.map((c) => c.name),
-      ...(mine0.ashHeap ?? []).map((c) => c.name),
+      ...(mine0.ashHeap ?? []).map((c) => c.name).filter((n) => !crypt.has(n)),
     ]);
     for (const [name, n] of held) {
       expect(n, `more copies of ${name} than the deck holds`).toBeLessThanOrEqual(
