@@ -192,7 +192,7 @@ describe("who can merge", () => {
     expect(now.filter((i) => i.startsWith("inf:merge") || i.startsWith("inf:out"))).toEqual([]);
   });
 
-  it("not with an advanced vampire that isn't built: it's dealt as a plain vampire", () => {
+  it("not with an advanced vampire whose handler declares no merge: it's a plain vampire", () => {
     const { state } = phase(THEO, THEO_ADV);
     expect(ids(new VtesEngine(state, testRegistry))).not.toContain(MERGE);
     expect(ids(new VtesEngine(state, registry))).toContain(MERGE); // the control
@@ -361,10 +361,147 @@ describe("which card's traits apply", () => {
 });
 
 describe("titles (p. 39)", () => {
-  it("the base card's printed title is ignored; one gained in play stays", () => {
-    expect(merged(THEO, THEO_ADV, { a: { title: "prince", titleCity: "Paris" } }).m.title).toBeNull();
+  it("a title gained in play stays", () => {
     const gained = merged(THEO, THEO_ADV, { a: { title: "votes1", printedTitle: { title: null } } }).m;
     expect(gained.title).toBe("votes1");
+  });
+
+  // "The text on the base card still applies" (p. 37), and a title is
+  // printed there (owner, 2026-12-24; docs/hand-play-merge-design.md §7).
+  // The advanced Theo Bell is Sabbat, and prints no title.
+  describe("the base card's printed title", () => {
+    const MIAMI = { title: "archbishop", titleCity: "Miami" } as const;
+    const joins = (a: Partial<MinionState>, b: Partial<MinionState> = MIAMI) => merged(THEO_ADV, THEO, { a, b });
+
+    it("still applies, with its city, in both directions", () => {
+      const inPlay = merged(THEO, THEO_ADV, { a: { ...MIAMI } });
+      const joined = joins({});
+      for (const { m } of [inPlay, joined]) {
+        expect(m).toMatchObject(MIAMI);
+        expect(effectiveTitle(m)).toBe("archbishop");
+      }
+      // The option and the log say so when it's a change.
+      expect(ofType(joined.state, "TitleGranted")).toMatchObject([{ minion: "a", title: "archbishop", city: "Miami" }]);
+      expect(ofType(inPlay.state, "TitleGranted")).toEqual([]);
+      const option = phase(THEO_ADV, THEO, { b: { ...MIAMI } }).engine.decision()!.options.find((o) => o.id === MERGE);
+      expect(option).toMatchObject({ title: "archbishop", city: "Miami" });
+    });
+
+    it("can be contested by another vampire of its city", () => {
+      const { state, engine } = phase(THEO_ADV, THEO, { b: { ...MIAMI } });
+      Object.assign(state.seats[1]!.minions[0]!, { sect: "sabbat", ...MIAMI });
+      runTrace(engine, [["Alice", MERGE]]);
+      engine.decision();
+      expect(find(state, "a")).toMatchObject({ title: null, titleContest: { title: "archbishop", city: "Miami" } });
+    });
+
+    it("stays in a contest that it was in before", () => {
+      const { m } = merged(THEO, THEO_ADV, {
+        a: { sect: "sabbat", title: null, titleCity: "Miami", printedTitle: { ...MIAMI }, titleContest: { title: "archbishop", city: "Miami" } },
+      });
+      expect(m).toMatchObject({ title: null, titleContest: { title: "archbishop", city: "Miami" } });
+    });
+
+    it("gives nothing while it doesn't fit the sect, and comes back with it (p. 39)", () => {
+      for (const { state, engine, m } of [
+        merged(THEO, THEO_ADV, { a: { title: "prince", titleCity: "Paris" } }),
+        joins({}, { title: "prince", titleCity: "Paris" }),
+      ]) {
+        expect(m.title).toBe("prince");
+        expect(effectiveTitle(m)).toBeNull();
+        engine.changeSect("a", "camarilla");
+        expect(effectiveTitle(find(state, "a"))).toBe("prince");
+      }
+    });
+
+    it("isn't given back by the merge once it's lost: 'for the remainder of the game' (p. 18)", () => {
+      // Yielded, in play.
+      const { state, engine } = phase(THEO, THEO_ADV, { a: { sect: "sabbat", ...MIAMI } });
+      engine.emit({ type: "TitleYielded", minion: "a", title: "archbishop" });
+      runTrace(engine, [["Alice", MERGE]]);
+      expect(find(state, "a").title).toBeNull();
+      expect(find(state, "a").titleCity).toBeUndefined();
+
+      // Lost in play, then sent to the uncontrolled region: it remembers
+      // [LSJ 20010809-3]. The control is the same card with its title.
+      const lost = { ...MIAMI, title: null, printedTitle: { ...MIAMI } };
+      expect(joins({}, lost).m.title).toBeNull();
+      expect(ofType(joins({}, lost).state, "TitleGranted")).toEqual([]);
+      expect(joins({}).m.title).toBe("archbishop");
+    });
+
+    it("isn't given back when another title replaced it, in play or before the card joins (p. 39)", () => {
+      const replaced = { title: "bishop", printedTitle: { ...MIAMI } } as const;
+      expect(merged(THEO, THEO_ADV, { a: { ...replaced } }).m.title).toBe("bishop");
+      // What the joining card gained in play isn't text on it.
+      expect(joins({}, { ...replaced }).m.title).toBeNull();
+    });
+
+    it("doesn't replace another title that the vampire has", () => {
+      const { m } = joins({ title: "priscus", printedTitle: { title: null } });
+      expect(m).toMatchObject({ title: "priscus" });
+      expect(m.titleCity).toBeUndefined();
+    });
+
+    it("replaces a contested title, which is no title (p. 18), and a dormant one [ANK 20190211], only if it fits", () => {
+      const contested = { title: null, printedTitle: { title: null }, titleContest: { title: "archbishop", city: "Boston" } } as const;
+      const dormant = { title: "baron", titleCity: "Boston", printedTitle: { title: null } } as const;
+      for (const a of [contested, dormant]) {
+        const { m } = joins({ ...a });
+        expect(m).toMatchObject(MIAMI);
+        expect(m.titleContest).toBeUndefined();
+      }
+      const misfit = { title: "prince", titleCity: "Paris" } as const;
+      expect(joins({ ...contested }, misfit).m).toMatchObject({ title: null, titleContest: { city: "Boston" } });
+      expect(joins({ ...dormant }, misfit).m).toMatchObject({ title: "baron", titleCity: "Boston" });
+    });
+
+    it("gives way to a title that the advanced card prints, even one that the vampire has lost", () => {
+      expect(merged(THEO, THEO_ADV, { a: { ...MIAMI }, b: { title: "cardinal" } }).m).toMatchObject({ title: "cardinal" });
+      expect(merged(THEO, THEO_ADV, { a: { ...MIAMI }, b: { title: "cardinal" } }).m.titleCity).toBeUndefined();
+      expect(joins({ title: "cardinal" }).m.title).toBe("cardinal");
+      expect(joins({ title: null, printedTitle: { title: "cardinal" } }).m.title).toBeNull();
+      // The advanced card lost it in play, and was sent back.
+      const back = merged(THEO, THEO_ADV, { a: { ...MIAMI }, b: { title: null, printedTitle: { title: "cardinal" } } });
+      expect(back.m.title).toBeNull();
+    });
+
+    it("gives way to the [MERGED] line's", () => {
+      expect(merged(ADV, BASE, { b: { title: "prince", titleCity: "Boston" } }).m).toMatchObject({
+        title: "baron",
+        titleCity: "Los Angeles",
+      });
+    });
+
+    it("is the base card's own again once the vampire burns", () => {
+      const { state, engine } = joins({});
+      engine.burnMinion("a");
+      const [advanced, base] = ["a", "b"].map((id) => state.seats[0]!.ashHeap!.find((c) => c.id === id));
+      expect(advanced).toMatchObject({ name: THEO_ADV });
+      engine.emit({ type: "MinionMovedFromAshHeap", heapSeat: "Alice", cardId: "b", name: base!.name, seat: "Alice", region: "ready", blood: 1, locked: false });
+      expect(find(state, "b")).toMatchObject({ name: THEO, ...MIAMI });
+      engine.emit({ type: "MinionMovedFromAshHeap", heapSeat: "Alice", cardId: "a", name: advanced!.name, seat: "Alice", region: "ready", blood: 1, locked: false });
+      expect(find(state, "a").title).toBeNull();
+    });
+  });
+
+  it("a card about becoming titled sees the title that the vampire had before (Sela)", () => {
+    // Her advanced card is played by hand, so a stand-in declares its merge.
+    const SELA_ADV = "Sela (G2 ADV)";
+    const withSela: HandlerRegistry = { ...registry, [SELA_ADV]: { ...registry[THEO_ADV]!, name: SELA_ADV } };
+    const burned = (before: Partial<MinionState>): string[] => {
+      const { state } = phase("Sela (G2)", THEO_ADV, {
+        a: { sect: "sabbat", ...before },
+        b: { name: SELA_ADV, title: "archbishop", titleCity: "Rome" },
+      });
+      // Bob is her prey, with two bishops, and Carol isn't.
+      for (const s of state.seats.slice(1)) for (const m of s.minions) Object.assign(m, { sect: "sabbat", title: "bishop", blood: 3 });
+      runTrace(new VtesEngine(state, withSela), [["Alice", MERGE]]);
+      expect(find(state, "a")).toMatchObject({ title: "archbishop", titleCity: "Rome" });
+      return ofType(state, "BloodBurned").map((e) => e.minion);
+    };
+    expect(burned({ title: "bishop" })).toEqual(["W", "M"]);
+    expect(burned({ title: "archbishop", titleCity: "Miami", printedTitle: { title: "bishop" } })).toEqual([]);
   });
 
   it("the advanced card's printed title applies when it joins", () => {

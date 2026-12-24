@@ -24,9 +24,10 @@
 
 import { describe, expect, it } from "vitest";
 import { registryFor } from "../../src/cards/effects/handplay.ts";
-import type { CardInstance, GameEvent, GameState, HandCardDef } from "../../src/engine/index.ts";
+import type { CardInstance, GameEvent, GameState, HandCardDef, HandVampireDef, LegalOption, MinionState } from "../../src/engine/index.ts";
 import { capacityOf, deckGatedIndex, isDeckGatedWindow, rngInt, VtesEngine } from "../../src/engine/index.ts";
 import { makeAlly, makeMinion, testRegistry } from "./fixtures.ts";
+import { cryptCardsOf } from "./fuzz-game.ts";
 
 const WIDE = Number(process.env["HAND_FUZZ_SEEDS"] ?? "0");
 // Ten standing seeds since 0.12.37: the gap 4 tools changed the walk in
@@ -587,8 +588,85 @@ function checkLimits(state: GameState, seed: number): void {
   }
 }
 
-function playHandFuzzGame(seed: number, cov: Coverage): void {
+/** The advanced card of each pair on `mergingTable`. */
+const MERGING: HandVampireDef[] = ["A", "B", "C", "D"].map((id, i) => ({
+  ...vampireDef(`Fuzz Elder ${id} (G2 ADV)`, 999100 + i),
+  capacity: 6,
+  merged: {
+    // Each has one text, and it's the merged one, so a window under this
+    // card's name shows that the vampire is merged.
+    ability: "Gain 1 pool.",
+    rush: { targets: "minion" as const, othersOnly: true as const },
+    ...[
+      // Two barons of one city, so their title can be contested (p. 18).
+      { sect: "anarch" as const, title: "baron" as const, city: "Fuzzville" },
+      {},
+      { sect: "anarch" as const, title: "baron" as const, city: "Fuzzville", disciplines: { dom: 1 as const, cel: 1 as const } },
+      { handSizeAura: { amount: 1, who: "you" as const, whileInCombat: true as const }, disciplines: { aus: "superior" as const } },
+    ][i],
+  },
+}));
+
+/** A merge, or the rush that only a merged vampire of `mergingTable` has. */
+const isMerging = (o: LegalOption): boolean => o.kind === "mergeVampires" || o.id.startsWith("act:Fuzz Elder ");
+
+function vampireDef(name: string, id: number): HandVampireDef {
+  return {
+    id,
+    name,
+    clan: "Brujah",
+    capacity: 5,
+    group: 2,
+    disciplines: { dom: "basic", pre: "basic" },
+    sect: "camarilla",
+    title: null,
+    text: "",
+  };
+}
+
+/** `anyCardTable`, where each seat also has both versions of a vampire
+ *  played by hand, one in play and the other uncontrolled: the base card in
+ *  play for A and B, and the advanced one for C and D.
+ *  docs/hand-play-merge-design.md §6 */
+function mergingTable(seed: number): GameState {
   const state = anyCardTable(seed);
+  const bases = MERGING.map((d, i) => ({
+    ...vampireDef(d.name.replace(" ADV", ""), 999000 + i),
+    ability: "Burn 1 pool.",
+    ...(i === 3 ? { title: "bishop" as const, sect: "sabbat" as const } : {}),
+  }));
+  state.handPlay!.vampires = Object.fromEntries([...bases, ...MERGING].map((d) => [String(d.id), d]));
+  const registry = registryFor(state, testRegistry);
+  state.seats.forEach((seat, i) => {
+    const card = (d: HandVampireDef, id: string, blood: number): MinionState => {
+      const entry = registry[d.name]!.cryptEntry!();
+      return makeMinion(id, seat.id, {
+        name: d.name,
+        owner: seat.id,
+        clan: d.clan,
+        capacity: d.capacity,
+        disciplines: { ...d.disciplines },
+        sect: d.sect,
+        title: d.title,
+        blood,
+        attached: [{ card: { id, name: d.name }, locked: false, usedThisPhase: false, statics: entry.statics, tags: entry.tags }],
+      });
+    };
+    const [first, second] = i < 2 ? [bases[i]!, MERGING[i]!] : [MERGING[i]!, bases[i]!];
+    seat.minions.push(card(first, `${seat.id}m`, 5));
+    seat.uncontrolled.push({ card: card(second, `${seat.id}n`, 0), counters: 0 });
+  });
+  // From the fifth turn on, every seat has the 4 transfers that a merge
+  // costs in its first influence phase. The game is as long as the others.
+  const turn = state.frames[0]!;
+  if (turn.kind !== "turn") throw new Error("no turn frame");
+  turn.turnNumber += 4;
+  state.maxTurns! += 4;
+  return state;
+}
+
+function playHandFuzzGame(seed: number, cov: Coverage, state: GameState = anyCardTable(seed)): void {
+  const pairIds = new Set(state.seats.flatMap((s) => [`${s.id}m`, `${s.id}n`]).filter((id) => cryptCardsOf(state).includes(id)));
   const initialPools = new Map(state.seats.map((s) => [s.id, s.pool]));
   const initialBlood = new Map(state.seats.flatMap((s) => s.minions.map((m) => [m.id, m.blood] as const)));
   const capacities = new Map(
@@ -649,6 +727,12 @@ function playHandFuzzGame(seed: number, cov: Coverage): void {
         }
       }
     }
+    // A merge puts two cards in one vampire, and a burn makes them two again:
+    // none is ever in two places (docs/anarchs-design.md §8.8).
+    if (pairIds.size > 0) {
+      const found = cryptCardsOf(state).filter((id) => pairIds.has(id));
+      if (new Set(found).size !== found.length) throw new Error(`${where}: a crypt card in two places: ${found.join(", ")}`);
+    }
 
     // THE WALKER. In a hand window: sometimes a tool, at most three, then
     // Done. Elsewhere: a hand play a third of the time it is offered, so
@@ -692,6 +776,12 @@ function playHandFuzzGame(seed: number, cov: Coverage): void {
         choice = done.id;
         toolUses.delete(window);
       }
+    } else if (dp.options.some((o) => o.kind === "mergeVampires") || (dp.options.some(isMerging) && pick(2) === 0)) {
+      // Four transfers at once is one option in a phase of single ones, and
+      // a vampire seldom lives long at this table, so a merge is always
+      // taken. The merged rush is one action among many, so it's taken half
+      // of the time. Only `mergingTable` ever offers either.
+      choice = dp.options.find(isMerging)!.id;
     } else {
       const offered = dp.options.filter((o) => o.kind === "playCard" && handNames.has(o.name));
       // A card no seed has played yet comes first, as an unused tool family
@@ -753,8 +843,11 @@ function playHandFuzzGame(seed: number, cov: Coverage): void {
     for (const m of seat.minions) {
       let blood = initialBlood.get(m.id) ?? 0;
       let isAlly = m.kind === "ally" && initialBlood.has(m.id);
-      const cap = capacities.get(m.id) ?? Number.POSITIVE_INFINITY;
+      let cap = capacities.get(m.id) ?? Number.POSITIVE_INFINITY;
       for (const ev of state.eventLog) {
+        // The advanced card's capacity, until the cards come apart (p. 37).
+        if (ev.type === "VampireMerged" && ev.minion === m.id) cap = ev.capacity;
+        if (ev.type === "MinionBurned" && ev.minion === m.id) cap = capacities.get(m.id) ?? cap;
         if (ev.type === "VampireEnteredPlay" && ev.minion === m.id) blood = ev.blood;
         if (ev.type === "AllyEnteredPlay" && ev.minion === m.id) {
           blood = ev.life;
@@ -833,5 +926,42 @@ describe("random-playout fuzzing of an Any card table (seeded)", () => {
     // Owner answer 7: a limit was reached and refused, so `checkLimits`
     // above did not pass only because nothing was ever played twice.
     expect(cov.limited.size).toBeGreaterThan(0);
+  });
+});
+
+describe("the same, with a hand-played pair in each seat that can merge (p. 37)", () => {
+  const cov: Coverage = { played: new Set(), windows: new Set(), tools: new Map(), limited: new Set() };
+  const events: GameEvent[] = [];
+  const commands: string[] = [];
+  // Four standing seeds reach everything that the last test asks for, at
+  // about 20 seconds each. All ten passed when this table was added.
+  for (const seed of WIDE > 0 ? SEEDS : SEEDS.slice(0, 4)) {
+    it(`seed ${seed}: reaches game end with invariants intact`, () => {
+      const state = mergingTable(seed);
+      playHandFuzzGame(seed, cov, state);
+      events.push(...state.eventLog);
+      commands.push(...state.commandLog.map((c) => c.option));
+    });
+  }
+
+  it("the seeds between them merged both ways, used both texts, and rushed", () => {
+    const merges = events.filter((e) => e.type === "VampireMerged");
+    // The vampire that joined in A or B is the advanced one, and in C or D
+    // the base one.
+    expect(new Set(merges.map((e) => e.minion))).toEqual(new Set(["Am", "Bm", "Cm", "Dm"]));
+    const used = (name: RegExp): boolean => [...cov.windows].some((w) => name.test(w));
+    expect(used(/^Fuzz Elder . \(G2 ADV\)$/), "the merged text").toBe(true);
+    expect(used(/^Fuzz Elder . \(G2\)$/), "the base card's text").toBe(true);
+    // Seat C's two levels and seat D's one: dom is basic on the card, and
+    // aus isn't on it at all, so its superior is two gains.
+    for (const [minion, discipline] of [["Cm", "dom"], ["Cm", "cel"], ["Dm", "aus"]]) {
+      expect(events.some((e) => e.type === "DisciplineGained" && e.minion === minion && e.discipline === discipline)).toBe(true);
+    }
+    expect(events.some((e) => e.type === "TitleGranted" && e.city === "Fuzzville")).toBe(true);
+    // The rush that only a merged vampire has.
+    expect(commands.some((c) => /^act:Fuzz Elder . \(G2 ADV\):/.test(c))).toBe(true);
+    // A merged vampire came apart.
+    const merged = new Set(merges.map((e) => e.minion));
+    expect(events.some((e) => e.type === "MinionBurned" && merged.has(e.minion))).toBe(true);
   });
 });

@@ -28,7 +28,7 @@ import { capacityOf, effectiveTitle, currentIntercept, currentStealth, damageToC
 // writes it (`allocToParams` beside it), so the picker below cannot drift
 // from the option ids the engine enumerates.
 import { parseAlloc } from "../cards/effects/compile.ts";
-import { cardNamePattern, cardText, imageFor, isBuiltCard, rememberHandCards } from "./cardinfo.ts";
+import { canMerge, cardNamePattern, cardText, imageFor, mergeRefusal, rememberHandCards } from "./cardinfo.ts";
 import { chatLines, MAX_CHAT_TEXT } from "./chat.ts";
 import { minionName, narrate, owned } from "./narrate.ts";
 import type { RuleSection } from "./rules.ts";
@@ -531,10 +531,15 @@ function mergedBadge(m: MinionState): string {
  *  read. docs/anarchs-design.md §8.1, §8.8 */
 function secondCopyBadge(seat: SeatState, card: MinionState): string {
   if (isFaceDown(card) || !isSecondCopyFor(seat, card)) return "";
-  const partner = mergePartner(seat, card, isBuiltCard);
-  return partner
-    ? `<span class="badge merged" title="You control the ${isAdvancedName(card.name) ? "base" : "advanced"} version of this vampire, so this card can't come out. In your influence phase, 4 transfers and 1 pool merge the two into one vampire (p. 37)">merges: 4 transfers + 1 pool</span>`
-    : `<span class="badge copy" title="You already have this vampire, so this copy can't come out while that one stays (p. 17)">already in play</span>`;
+  if (mergePartner(seat, card, canMerge)) {
+    return `<span class="badge merged" title="You control the ${isAdvancedName(card.name) ? "base" : "advanced"} version of this vampire, so this card can't come out. In your influence phase, 4 transfers and 1 pool merge the two into one vampire (p. 37)">merges: 4 transfers + 1 pool</span>`;
+  }
+  // The other version, whose [MERGED] line can't be played: say why.
+  const other = mergePartner(seat, card, () => true);
+  const why = other ? mergeRefusal(isAdvancedName(card.name) ? card.name : other.name) : null;
+  return `<span class="badge copy" title="You already have this vampire, so this copy can't come out while that one stays (p. 17)${
+    why === null ? "" : `. These two can't merge here, because ${esc(why)}`
+  }">already in play</span>`;
 }
 
 function attachedList(m: MinionState, ctx: TableCtx | null): string {

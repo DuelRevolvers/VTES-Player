@@ -368,17 +368,20 @@ function disciplinesMerged(m: MinionState, advanced: MinionState): MinionState["
  * `incoming`, the other version of `m`, joins it (p. 37). The vampire is the
  * one that was in play: its ID, blood, region, lock, counters, cards, and
  * the effects on it stay. "The advanced card applies in full", so the name,
- * clan, capacity, Disciplines, and title become its, and "the text on the
- * base card still applies, but the rest of the card is ignored". The sect is
- * the engine's next step (`mergeVampires`), as a sect change.
+ * clan, capacity, and Disciplines become its, and "the text on the base card
+ * still applies, but the rest of the card is ignored". The sect and the
+ * title are the engine's next steps (`mergeVampires`), as a sect change and
+ * a title gained (`newTitle`).
  *
- * A title gained in play stays unless the merge brings one: "if a vampire
- * with a title gains another, they lose the first title" (p. 39), and a
- * contested one is yielded. The card that gave the old title stays on the
- * vampire, and gives nothing any more.
+ * The title that the vampire has stays unless the merge brings one: "if a
+ * vampire with a title gains another, they lose the first title" (p. 39),
+ * and a contested one is yielded. The card that gave the old title stays on
+ * the vampire, and gives nothing any more. The base card's printed title is
+ * text, so it stays too (owner, 2026-12-24), unless the advanced card prints
+ * one, which has precedence even if it was lost before the merge.
  *
  * Answers whether the title that the vampire had, or claimed, is gone.
- * docs/anarchs-design.md §8.8
+ * docs/anarchs-design.md §8.8, docs/hand-play-merge-design.md §7
  */
 function mergeInto(m: MinionState, incoming: MinionState, newTitle: boolean): boolean {
   const was = freshFromAshHeap(m);
@@ -389,7 +392,7 @@ function mergeInto(m: MinionState, incoming: MinionState, newTitle: boolean): bo
   if (upgrade) {
     const claim = m.titleContest ?? { title: m.title, city: m.titleCity };
     const gained = claim.title !== null && (claim.title !== base.title || claim.city !== base.titleCity);
-    if (!gained || advanced.title !== null) losesTitle = true;
+    if (!gained && advanced.title !== null) losesTitle = true;
     m.disciplines = disciplinesMerged(m, advanced);
     m.name = advanced.name;
     m.clan = advanced.clan;
@@ -400,9 +403,12 @@ function mergeInto(m: MinionState, incoming: MinionState, newTitle: boolean): bo
     else delete m.sterile;
   }
   if (losesTitle) {
-    m.title = upgrade && !newTitle ? advanced.title : null;
-    if (m.title !== null && advanced.titleCity !== undefined) m.titleCity = advanced.titleCity;
-    else delete m.titleCity;
+    // A new one takes the old one's place when it's granted, so that "if
+    // Sela becomes an archbishop" can see what the title was before.
+    if (!newTitle) {
+      m.title = null;
+      delete m.titleCity;
+    }
     delete m.titleContest;
     for (const p of m.attached) p.tags = p.tags.filter((t) => t !== "title");
   }
@@ -10438,6 +10444,15 @@ export class VtesEngine implements EngineOps {
       ...(to.title !== null ? { newTitle: true as const } : {}),
     });
     this.notifyUncontrolledLeft(cardId);
+    // "[MERGED] Gengis gets +1 level of Auspex [aus] and Celerity [cel]":
+    // gained like any other level, so basic becomes superior and superior is
+    // the ceiling. They go when the cards come apart, as all gained ones do.
+    for (const [discipline, level] of Object.entries(to.disciplines)) {
+      const m = getMinion(this.state, minion);
+      for (let n = level === "superior" ? 2 : level; n > 0 && m.disciplines[discipline] !== "superior"; n--) {
+        this.emit({ type: "DisciplineGained", minion, discipline });
+      }
+    }
     if (to.sect !== null) this.changeSect(minion, to.sect);
     if (to.title !== null) {
       this.emit({

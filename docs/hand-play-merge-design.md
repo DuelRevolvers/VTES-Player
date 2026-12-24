@@ -1,6 +1,6 @@
 # Merging an advanced vampire played by hand
 
-Status: APPROVED by the owner (December 24, 2026), with the recommended answer to each question in section 7. Not built yet.
+Status: APPROVED by the owner (December 24, 2026), with the recommended answer to each question in section 7. BUILT on December 24, 2026, all five steps. Section 8 lists what differs from the plan. Where this document says "today" or "needs", it means the code before that.
 
 ## Summary
 
@@ -191,3 +191,27 @@ Each step ends with `npm run check`. The size is medium: about eight source file
 1. **Does a base card's title still apply after a merge, if the advanced card and its `[MERGED]` line give no title?** The built rule says no: `mergeInto` drops it. Page 37 says that "the text on the base card still applies", and that the advanced card wins only where the two conflict. A title is printed in the card's text, and page 40 describes the votes of Independent vampires "as listed on card text". No ruling in `src/cards/rulings.json` settles it. Two pairs depend on it: Quentin King III would stay Prince of Boston, and Ambrogino Giovanni would keep his 1 vote. No built pair changes. **RECOMMENDED: yes, the title applies,** in both directions, unless the vampire already has another title.
 2. **When a `[MERGED]` line can't be played, should the merge be refused, or the whole card?** This affects Sébastien Goulet, Sundown, and Zack North. **RECOMMENDED: refuse only the merge.** The three cards stay playable as they are today, and the table gives the reason. Refusing the cards would take them out of decks that use them now.
 3. **Should groups D and E be built too?** They're five cards, and each needs a small engine rule that only works while the vampire is merged. **RECOMMENDED: yes.** Otherwise their merges are refused, and two of the five, Gengis and Louis Fortier, have base cards that are already built.
+
+## 8. As built (December 24, 2026)
+
+The 39 pairs sort into the groups in section 1, with no changes. These parts differ from the plan:
+
+- **`mergeResult` and `mergeInto` did change,** for the base card's title. `mergeResult` now returns the title that the merge gives, from whichever card, and `mergeVampires` grants it with `TitleGranted`. The old title stays until then, so that "If Sela becomes an archbishop" can see what the title was before.
+- **`mergeResult` also returns the Discipline levels** of the `[MERGED]` line.
+- **The check for "has superior" applies only to `[MERGED]` lines.** In the shared list, it would have refused two equipment cards that are dealt today, Changeling Skin Mask and Drum of Xipe Totec.
+- **Three more refusals for `[MERGED]` lines.** The first two are a change of capacity (Tariq and Valerius, whom hand play refuses anyway) and a trait taken away ("becomes non-"). The third is a second granted action or hand-size rule on one card. No card prints that today.
+- **The labels in the hand window** say "its advanced card's ability" or "its base card's ability" on a merged vampire, because both cards can have one.
+
+### The title rule in full
+
+The title comes from the `[MERGED]` line. If the line has none, it's the advanced card's printed title, and if there isn't one, the base card's. The rules decide the rest:
+
+| Case | Result |
+| --- | --- |
+| The base card's title was yielded, lost, or replaced in play | The merge doesn't give it back, in either direction. A yielded title is gone "for the remainder of the game" (p. 18), and a vampire that gains a title loses the first one (p. 39). |
+| The vampire lost it, and then went to the uncontrolled region | It's still lost, because the vampire remembers it there [LSJ 20010809-3]. |
+| The advanced card printed a title, and lost it | The merge doesn't give it back, and the base card's title doesn't take its place, because the advanced card has precedence (p. 37). |
+| The base card's title is contested as the advanced card joins | The contest goes on, unless the merge gives another title. |
+| The advanced card in play has another title from play | That title stays. If it's contested (p. 18) or dormant [ANK 20190211], the base card's title replaces it, but only if it fits the vampire's sect. |
+| The title doesn't fit the merged vampire's sect | The vampire has it, and it does nothing (p. 39). |
+| The merged vampire burns | Each card is as printed again, title included. |

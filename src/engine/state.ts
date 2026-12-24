@@ -1947,6 +1947,9 @@ export interface PermanentStatics {
     whileReady?: boolean;
     whileInCombat?: boolean;
     perLocation?: boolean;
+    /** From a `[MERGED]` line, so only while this card is the advanced one
+     *  of a merged vampire (Dancin' Dana, p. 37). */
+    whileMerged?: boolean;
   };
   /** "While the bearer is ready, this equipment cannot be moved or stolen"
    *  (Eye of Hazimel), read through `equipmentMovable` by every option
@@ -6613,9 +6616,37 @@ export interface HandVampireDef {
   /** "Rescuing a vampire from torpor costs Miriam -1 blood": Doc Martina's
    *  built `rescueDiscount` (§12.10.1). */
   rescueDiscount?: { amount: number };
+  /** An ADVANCED vampire's `[MERGED]` line, when the merge can be played;
+   *  empty for one that prints none. A def saved before December 24, 2026
+   *  has neither field, so its vampire never merges.
+   *  docs/hand-play-merge-design.md §2 */
+  merged?: HandMergedLine;
+  /** Why an advanced vampire can't merge, when its line can't be played. */
+  mergeRefused?: string;
   text: string;
   image?: string;
 }
+
+/** What a `[MERGED]` line gives (p. 37). It applies only while the vampire
+ *  is merged. docs/hand-play-merge-design.md §2 */
+export interface HandMergedLine {
+  /** The engine's, as for a built merge (`CardHandler.merged`). */
+  sect?: Sect;
+  title?: VampireTitle;
+  city?: string;
+  /** The text that the player applies, in the advanced card's window. */
+  ability?: string;
+  /** "Appolonius can enter combat with a minion as a Ⓓ action". */
+  rush?: HandVampireDef["rush"];
+  /** "While Dancin' Dana is in combat, you get +1 hand size". */
+  handSizeAura?: HandVampireDef["handSizeAura"];
+  /** "Gengis gets +1 level of Auspex [aus]" is 1, and "she has superior
+   *  Spiritus [SPI]" is "superior". */
+  disciplines?: Record<string, MergedLevel>;
+}
+
+/** A Discipline that a merge gives: one more level, or superior. */
+export type MergedLevel = 1 | "superior";
 
 /** The combat step a hand combat card is played in (docs/hand-play-design.md
  *  §9.5 step 4, owner answer 4): read from its printed shape, as

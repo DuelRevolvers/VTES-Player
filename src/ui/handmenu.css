@@ -18,6 +18,7 @@
 .handmenu .hmcard { flex: 1; min-width: 0; }
 .handmenu .hmtitle { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .handmenu .hmtitle b { color: var(--gold); }
+.handmenu .hmmerged { margin-top: 2px; font-size: 12px; }
 /* Three lines of the card's text, and the rest by scrolling. */
 .handmenu .hmtext {
   margin-top: 2px; max-height: 3.9em; overflow-y: auto;

@@ -25,6 +25,7 @@ import type {
   DisciplineLevel,
   GameEvent,
   GameState,
+  MergedLevel,
   MinionId,
   MinionState,
   PermanentAura,
@@ -2040,10 +2041,11 @@ export interface CardHandler {
    *  dropped here, so no crypt card could carry one (§7.3). */
   cryptEntry?(): { statics: PermanentStatics; tags: string[]; aura?: PermanentAura };
   /** An ADVANCED vampire that can merge (p. 37), with what its [MERGED]
-   *  line gives as traits: a sect, and a title with its city. Empty for a
-   *  card with no such line. Absent on one that isn't built, which then
-   *  isn't offered a merge (`mergePartner`). docs/anarchs-design.md §8.8 */
-  merged?: { sect?: Sect; title?: VampireTitle; city?: string };
+   *  line gives as traits: a sect, a title with its city, and Discipline
+   *  levels. Empty for a card with no such line. Absent on one whose merge
+   *  can't be played, which then isn't offered one (`mergePartner`).
+   *  docs/anarchs-design.md §8.8, docs/hand-play-merge-design.md §2 */
+  merged?: { sect?: Sect; title?: VampireTitle; city?: string; disciplines?: Record<string, MergedLevel> };
   allyEntry?(mode: DisciplineLevel | null): {
     life: number;
     strength: number;

@@ -4,7 +4,7 @@
  * data; compileSpec() turns it into the engine's CardHandler.
  */
 
-import type { ActionKind, AshRevive, DelayedDrawCondition, HandDamage, HandUnblockedIf, ConditionalStatic, DisciplineLevel, OutcomeCondition, OwnStrike, PermanentAura, PermanentCostSource, PermanentCounterSink, PermanentStatics, PlayCostCardType, PlayCostMod, Sect, VampireTitle } from "../../engine/index.ts";
+import type { ActionKind, AshRevive, DelayedDrawCondition, HandDamage, HandUnblockedIf, ConditionalStatic, DisciplineLevel, MergedLevel, OutcomeCondition, OwnStrike, PermanentAura, PermanentCostSource, PermanentCounterSink, PermanentStatics, PlayCostCardType, PlayCostMod, Sect, VampireTitle } from "../../engine/index.ts";
 
 /**
  * Which cards in hand a `playFromHand` effect may bring into play, and on
@@ -5730,9 +5730,10 @@ export interface CardSpec {
    *  Baron of Los Angeles" (Jeremy MacNeil). The line "only applies if the
    *  card is merged" (p. 37), so it's never in `permanent`. Every advanced
    *  card that is built declares this, `{}` when it prints no such line:
-   *  without it the vampire isn't offered a merge.
-   *  docs/anarchs-design.md §8.8 */
-  merged?: { sect?: Sect; title?: VampireTitle; city?: string };
+   *  without it the vampire isn't offered a merge. `disciplines`: "Gengis
+   *  gets +1 level of Auspex [aus]" is 1, "she has superior Spiritus" is
+   *  "superior". docs/anarchs-design.md §8.8 */
+  merged?: { sect?: Sect; title?: VampireTitle; city?: string; disciplines?: Record<string, MergedLevel> };
   /** "Can enter combat with a minion/vampire as a Ⓓ action" granted by
    *  this card in play — to the ally itself, or to the employer for
    *  retainers (Twisted Bloodhound). */

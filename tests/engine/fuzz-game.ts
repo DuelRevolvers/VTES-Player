@@ -68,7 +68,7 @@ function cardIdsOf(m: MinionState): string[] {
 
 /** Every place where a crypt card can be, by ID: in play, uncontrolled, in
  *  the crypt, in an ash heap, or in a contest. */
-function cryptCardsOf(state: GameState): string[] {
+export function cryptCardsOf(state: GameState): string[] {
   return state.seats.flatMap((s) => [
     ...s.minions.flatMap(cardIdsOf),
     ...s.uncontrolled.flatMap((u) => cardIdsOf(u.card)),

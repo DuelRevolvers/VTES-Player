@@ -285,9 +285,9 @@ tool use, so the table can see it. Lasting effects are the most common
 kind of vampire ability, so a vampire played by hand will be enforced
 less than a library card played by hand.
 
-**Advanced vampires** are allowed only if merging works from the def
-alone. If it doesn't, the deck import refuses them with a reason. This
-is checked at build time.
+**Advanced vampires** are dealt, and since December 24, 2026, they can
+merge with their base card. A `[MERGED]` line that can't be played
+refuses only the merge. See `docs/hand-play-merge-design.md`.
 
 ## 8. Limits
 
@@ -1227,8 +1227,8 @@ code:**
    "hand". A built crypt ability is `ability:<VampireName>:…` (Kalinda).
 8. **§7 leaves advanced vampires to "if merging works from the def
    alone".** (Out of date since December 24, 2026: the merge is on p. 37 of
-   the rulebook, and it's built for built cards. See
-   `docs/anarchs-design.md` §8.8.) Merging doesn't exist: the engine has no merge transfer,
+   the rulebook, and it's built for cards played by hand too. See
+   `docs/hand-play-merge-design.md`.) Merging doesn't exist: the engine has no merge transfer,
    and no advanced vampire is in the registry (0 of 316 crypt cards).
    The V5 rulebook, p. 6, says only that an advanced card "is a vampire
    card in all respects, so it can be influenced in the normal manner".
@@ -1609,7 +1609,8 @@ Only what the rules and the code can't settle:
    one fits, so a bot is bound as a person is; a card with no matching
    bar is refused. Which bars exist is checked first, at build time.
 6. **As recommended:** advanced vampires are dealt as plain vampires,
-   with no merge.
+   with no merge. (Replaced on December 24, 2026: page 37 has a merge
+   rule, so they can merge. See `docs/hand-play-merge-design.md`.)
 7. **Self-limits (asked December 7, 2026, after 0.12.35):** the 14 hand
    cards that limit their own plays ("only one X each turn", once per
    game) have those limits ENFORCED through the rules built cards use
