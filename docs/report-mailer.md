@@ -16,7 +16,7 @@ Only the owner can do this, because it runs under their Google account.
 6. Check your inbox for an email with the subject **VTES report: Test (test)**.
 7. Click **Deploy** > **New deployment**. Click the gear icon, and choose **Web app**.
 8. Set **Execute as** to **Me** and **Who has access** to **Anyone**, and click **Deploy**.
-9. Copy the **Web app URL**, which ends in `/exec`. The site needs this address. It isn't a secret.
+9. Copy the **Web app URL**, which ends in `/exec`, and put it in `REPORT_URL` in `src/ui/report.ts`. It isn't a secret.
 
 ## Change the script
 

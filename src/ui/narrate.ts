@@ -731,11 +731,6 @@ function sentence(ev: GameEvent, state: GameState): LogLine | null {
       return { text: `${M(ev.diablerist)} commits diablerie on ${M(ev.victim)}.`, weight: "major" };
     case "BloodHuntCalled":
       return { text: `A blood hunt is called on ${M(ev.diablerist)}.`, weight: "major" };
-    case "MinionSectChanged":
-      return {
-        text: `${M(ev.minion)} becomes ${ev.sect.charAt(0).toUpperCase()}${ev.sect.slice(1)}.`,
-        weight: "normal",
-      };
     case "DisciplineGained":
       return { text: `${M(ev.minion)} gains a level of ${disciplineName(ev.discipline)}.`, weight: "normal" };
     case "TitleGranted": {

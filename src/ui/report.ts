@@ -154,7 +154,8 @@ export function guestStateOf(report: { guest: NonNullable<GameReport["guest"]> }
  * (docs/report-mailer.md says how to get it). Empty means sending is off,
  * and fails without a request. Never an email address: this repo is public.
  */
-export const REPORT_URL = "";
+export const REPORT_URL =
+  "https://script.google.com/macros/s/AKfycbzNd_iS2odftB-vtRLJmTvWKwfL_8mxRU7xXEcvkRcdjetUZ6G5eicyDjlMA4m7lueRDA/exec";
 
 export interface SendOptions {
   url?: string;

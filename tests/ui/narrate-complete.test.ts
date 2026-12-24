@@ -272,7 +272,7 @@ describe("the wording", () => {
     [{ type: "PermanentSetAside", cardId: "Bob-lib-1", seat: "Bob" }, null],
     [{ type: "RedListMarked", seat: "Alice", minion: "W" }, "Alice marks Bob's Casey Snyder, a Red List minion, for this turn."],
     [{ type: "TrophyAwarded", cardId: "Bob-lib-1", to: "W", controller: "Bob", statics: {}, tags: [] }, "The Barrens is awarded to Bob's Casey Snyder."],
-    [{ type: "MinionSectChanged", minion: "V1", sect: "sabbat" }, "Alice's Nik Sikko becomes Sabbat."],
+    [{ type: "MinionSectChanged", minion: "V1", sect: "sabbat" }, "Nik Sikko becomes Sabbat."],
     [{ type: "HuntingGroundUsed", minion: "V1" }, null],
     [{ type: "CorruptionChanged", minion: "V1", seat: "Bob", delta: 1 }, "Alice's Nik Sikko gets a corruption counter of Bob's."],
     [{ type: "MinionCountersChanged", minion: "V1", kind: "stun", delta: -2 }, "Alice's Nik Sikko loses 2 stun counters."],

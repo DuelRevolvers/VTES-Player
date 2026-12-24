@@ -127,9 +127,13 @@ describe("sending", () => {
     const fetch = answers(`{"ok":true}`);
     expect(await sendReport(report, { url: "", fetch })).toBe(false);
     expect(fetch).not.toHaveBeenCalled();
-    // As the site stands, until the owner deploys the mailer.
-    if (REPORT_URL === "") expect(await sendReport(report, { fetch })).toBe(false);
-    expect(REPORT_URL).not.toContain("@");
+  });
+
+  it("goes to the owner's script by default, and never to an email address", async () => {
+    const fetch = answers(`{"ok":true}`);
+    expect(await sendReport(report, { fetch })).toBe(true);
+    expect(fetch).toHaveBeenCalledWith(REPORT_URL, expect.anything());
+    expect(REPORT_URL).toMatch(/^https:\/\/script\.google\.com\/macros\/s\/[\w-]+\/exec$/);
   });
 });
 
