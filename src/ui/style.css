@@ -15,6 +15,62 @@
   /* Counters on a card in play. Teal so a card's counters are never read
      as blood at a glance — the pips are deliberately the same shape. */
   --counter: #3fc2b8;
+
+  /* Shared colors that depend on the surface around them. These are the
+     Classic values; the other looks change them in looktokens.css. */
+  --ink-soft: #cdc9db;
+  --ink-faint: #6a6580;
+  --ink-strong: #fff;
+  --on-accent: #e8e6f0;
+  --on-gold: #201c14;
+  --on-gold-bar: #17141c;
+  --on-mark: #000;
+  --line-strong: #6b6780;
+  --rule-faint: rgba(255, 255, 255, 0.12);
+  --track: rgba(255, 255, 255, .08);
+  --note-bg: rgba(0, 0, 0, .25);
+  --count-bg: rgba(0, 0, 0, .35);
+  --scan-bg: #0f0e14;
+  --window-bg: rgba(20, 22, 31, .97);
+  --tut-bg: #1d1418;
+  --hint: #f0d58a;
+  --pointed: #6fd3ff;
+  --plan: #e8c170;
+  --note-warm: #f0b070;
+  --flow-up: #7fe08a;
+  --flow-down: #ff7a7a;
+  --passing: #6fcf8f;
+  --by-hand: #f0a868;
+  --scope-ink: #5c596b;
+  --scope-line: #47455a;
+  --spick-auto: #6d5c34;
+  --foot: #8b8b93;
+  --foot-faint: #6a6a72;
+  /* the deck advisor, and its discipline chips */
+  --guide: #6fa8c8;
+  --on-guide: #111;
+  --disc-ok: #5d9c6b;
+  --disc-nosup: #c9a227;
+  --disc-none: #c0504d;
+  /* the two fixed bars and what opens above them (bars.css) */
+  --bar-bg: #191824;
+  --bar-yours: #211e27;
+  --bar-muted: #aaa5bf;
+  --over-bg: #1b1a24;
+  --scroll: #4a4660;
+  --quiet: #2b2838;
+  --quiet-line: #5b576f;
+  --option: #4d3f1e;
+  --option-hover: #66532a;
+  --option-ink: #fff6df;
+  --option-weak-line: #8a713a;
+  --go: #35313f;
+  --go-hover: #494457;
+  --tile: #3a3020;
+  --tile-hover: #54431f;
+  --tile-line: #a3843c;
+  --tile-muted: #d8caa4;
+  --heading-gold: #e8d9b0;
 }
 
 * { box-sizing: border-box; }
@@ -67,11 +123,11 @@ label.tablekind { display: block; cursor: pointer; }
 .tcell.done { color: var(--ink); opacity: .65; }
 .tcell.done::before { content: "✓"; }
 .tcell.current {
-  background: var(--accent); border-color: var(--accent); color: var(--ink);
+  background: var(--accent); border-color: var(--accent); color: var(--on-accent);
   font-weight: 700;
 }
 .tcell .tcount {
-  background: rgba(0, 0, 0, .35); border-radius: 8px; padding: 0 5px;
+  background: var(--count-bg); border-radius: 8px; padding: 0 5px;
 }
 .tshort { display: none; }
 /* At 1,280 px the host's full row of buttons leaves the bar about 390 px,
@@ -240,7 +296,7 @@ button.opt.declareBlock.wouldfail { border-color: var(--line); color: var(--dim)
 }
 .helpsearch:focus { outline: none; border-color: var(--accent); }
 .rulebody mark {
-  background: var(--gold); color: #000; border-radius: 2px; padding: 0 1px;
+  background: var(--gold); color: var(--on-mark); border-radius: 2px; padding: 0 1px;
 }
 
 .controls { display: flex; flex-direction: row; gap: 4px; }
@@ -313,7 +369,7 @@ button.opt.declareBlock.wouldfail { border-color: var(--line); color: var(--dim)
 .events { overflow-y: auto; flex: 1; }
 .ev { font-size: 12px; padding: 2px 0; line-height: 1.35; }
 .ev.major { color: var(--ink); font-weight: 600; }
-.ev.normal { color: #cdc9db; }
+.ev.normal { color: var(--ink-soft); }
 .ev.minor { color: var(--dim); font-size: 11px; }
 /* A line that is not an engine event — a seat changing hands. In the log
    rather than the chat (owner request), and marked so it does not read as
@@ -324,7 +380,7 @@ button.opt.declareBlock.wouldfail { border-color: var(--line); color: var(--dim)
 }
 .evtype {
   font-family: ui-monospace, Consolas, monospace; font-size: 9px;
-  color: #6a6580; margin-left: 4px;
+  color: var(--ink-faint); margin-left: 4px;
 }
 .toggle { display: flex; align-items: center; gap: 4px; font-size: 11px; color: var(--dim); cursor: pointer; }
 .toggle input { margin: 0; }
@@ -379,7 +435,7 @@ button.opt.declareBlock.wouldfail { border-color: var(--line); color: var(--dim)
 .pfmin {
   width: 24px; height: 22px; padding: 0; flex: none; cursor: pointer;
   font: 700 14px/18px "Segoe UI", sans-serif;
-  background: var(--panel); color: var(--ink); border: 1px solid #6b6780; border-radius: 4px;
+  background: var(--panel); color: var(--ink); border: 1px solid var(--line-strong); border-radius: 4px;
 }
 .pfmin:hover { border-color: var(--gold); color: var(--gold); }
 
@@ -404,7 +460,7 @@ button.opt.declareBlock.wouldfail { border-color: var(--line); color: var(--dim)
 .scanwrap {
   position: relative; display: inline-flex; align-items: center;
   justify-content: center; overflow: hidden;
-  background: #0f0e14; border: 1px solid var(--line); border-radius: 4px;
+  background: var(--scan-bg); border: 1px solid var(--line); border-radius: 4px;
   flex: none;
   --cw: 66px; --ch: 92px;
   width: var(--cw); height: var(--ch);
@@ -548,9 +604,9 @@ button.opt.declareBlock.wouldfail { border-color: var(--line); color: var(--dim)
 /* Transfer planning (meialua-ideas §4.2). */
 .tplan { display: flex; align-items: center; justify-content: center; gap: 6px; margin-top: 3px; }
 .tplanbtn { padding: 1px 8px; font-size: 12px; }
-.tplandelta { min-width: 2.2em; text-align: center; font-weight: 600; color: #e8c170; }
+.tplandelta { min-width: 2.2em; text-align: center; font-weight: 600; color: var(--plan); }
 .tplanbar { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; padding: 6px 10px;
-  margin: 4px 0; border: 1px solid #e8c170; border-radius: 6px; background: rgba(232, 193, 112, .08); }
+  margin: 4px 0; border: 1px solid var(--plan); border-radius: 6px; background: rgba(232, 193, 112, .08); }
 .tplanrow { font-weight: 600; }
 /* Compact log (meialua-ideas §7.2): a run of identical lines, ×N. */
 .ev .times { font-size: 11px; font-weight: 700; opacity: .7; }
@@ -561,8 +617,8 @@ button.opt.declareBlock.wouldfail { border-color: var(--line); color: var(--dim)
 .mat .pool { position: relative; }
 .flowdelta { position: absolute; left: 50%; top: -4px; transform: translateX(-50%); pointer-events: none;
   font-size: 13px; font-weight: 800; text-shadow: 0 1px 2px #000; animation: flowrise 1.2s ease-out forwards; }
-.flowdelta.up { color: #7fe08a; }
-.flowdelta.down { color: #ff7a7a; }
+.flowdelta.up { color: var(--flow-up); }
+.flowdelta.down { color: var(--flow-down); }
 @keyframes flowrise { from { opacity: 1; margin-top: 0; } to { opacity: 0; margin-top: -22px; } }
 .flowdrop { width: 9px; height: 9px; margin: -4px 0 0 -4px; border-radius: 50% 50% 50% 0;
   background: #c0161f; box-shadow: 0 0 4px rgba(255, 60, 60, .8); }
@@ -570,7 +626,7 @@ button.opt.declareBlock.wouldfail { border-color: var(--line); color: var(--dim)
 .seatname[data-matview] { cursor: pointer; text-decoration: underline dotted; }
 .settings.matview { width: min(1100px, 95vw); max-height: 90vh; overflow: auto; }
 .settings.matview .mat { width: 100%; }
-.minion.pointed > .cardslot, .perm-card.pointed { outline: 3px solid #6fd3ff; outline-offset: 2px; }
+.minion.pointed > .cardslot, .perm-card.pointed { outline: 3px solid var(--pointed); outline-offset: 2px; }
 .playmenu .pgroup { padding: 4px 8px 2px; font-size: 11px; font-weight: 700; opacity: .7;
   text-transform: uppercase; letter-spacing: .04em; }
 /* The report viewer's bar (meialua-ideas §8.5). */
@@ -579,7 +635,7 @@ button.opt.declareBlock.wouldfail { border-color: var(--line); color: var(--dim)
 .replaybar .rv-row { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
 .replaybar .rv-count { font-weight: 700; min-width: 140px; text-align: center; }
 .replaybar .rv-next { margin-left: 8px; }
-.replaybar .rv-note { color: #f0b070; }
+.replaybar .rv-note { color: var(--note-warm); }
 .replaybar .rv-note.dim { color: inherit; }
 .replaybar .rv-hand.on { outline: 2px solid rgba(120, 160, 220, .8); }
 /* The Hint button and panel (meialua-ideas §7.3). */
@@ -592,19 +648,19 @@ button.opt.declareBlock.wouldfail { border-color: var(--line); color: var(--dim)
 .hintpanel li { margin: 2px 0; }
 .hintrow { display: grid; grid-template-columns: minmax(0, 1fr) auto 120px; gap: 8px;
   align-items: center; width: 100%; text-align: left; padding: 2px 6px; }
-.hintrow.picked { outline: 2px solid #f0d58a; }
+.hintrow.picked { outline: 2px solid var(--hint); }
 .hintlabel { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .hintwhere { font-size: 11px; opacity: .65; }
-.hintbar { height: 8px; background: rgba(255, 255, 255, .08); border-radius: 4px; overflow: hidden; }
-.hintbar i { display: block; height: 100%; background: #f0d58a; }
-.hinted { outline: 3px solid #f0d58a !important; outline-offset: 2px; }
+.hintbar { height: 8px; background: var(--track); border-radius: 4px; overflow: hidden; }
+.hintbar i { display: block; height: 100%; background: var(--hint); }
+.hinted { outline: 3px solid var(--hint) !important; outline-offset: 2px; }
 /* Learn to play (meialua-ideas §8.3). The veil takes every click meant for
    the table; the panel sits above it. The option the step sends keeps its
    outline, raised over the veil so it reads as the thing to look at. */
 .tutveil { position: fixed; inset: 0; background: rgba(0, 0, 0, .62); z-index: 900; }
 .tutpanel { position: fixed; top: 56px; left: 50%; transform: translateX(-50%); z-index: 901;
   width: min(560px, 92vw); padding: 12px 16px; border: 1px solid rgba(240, 213, 138, .6);
-  border-radius: 8px; background: #1d1418; box-shadow: 0 8px 28px rgba(0, 0, 0, .6); }
+  border-radius: 8px; background: var(--tut-bg); box-shadow: 0 8px 28px rgba(0, 0, 0, .6); }
 .tutpanel .tuthead { display: flex; justify-content: space-between; font-size: 13px; }
 .tutpanel .tuttext { margin: 8px 0; line-height: 1.45; }
 .tutpanel .tuttip { margin: 0 0 8px; font-size: 12px; opacity: .85; }
@@ -614,10 +670,10 @@ button.opt.declareBlock.wouldfail { border-color: var(--line); color: var(--dim)
 .tutpanel .tutskip { margin-left: auto; font-size: 12px; }
 body:has(#tut-veil) .hinted { position: relative; z-index: 902; pointer-events: none; }
 /* Ready-minion glow (meialua-ideas §3.8). */
-.minion.glow .cardslot { box-shadow: 0 0 0 2px #f0d58a, 0 0 14px 3px rgba(240, 213, 138, .65);
+.minion.glow .cardslot { box-shadow: 0 0 0 2px var(--hint), 0 0 14px 3px rgba(240, 213, 138, .65);
   border-radius: 6px; animation: readyglow 1.6s ease-in-out infinite alternate; }
-@keyframes readyglow { from { box-shadow: 0 0 0 2px #f0d58a, 0 0 6px 1px rgba(240, 213, 138, .4); }
-  to { box-shadow: 0 0 0 2px #f0d58a, 0 0 16px 4px rgba(240, 213, 138, .75); } }
+@keyframes readyglow { from { box-shadow: 0 0 0 2px var(--hint), 0 0 6px 1px rgba(240, 213, 138, .4); }
+  to { box-shadow: 0 0 0 2px var(--hint), 0 0 16px 4px rgba(240, 213, 138, .75); } }
 @media (prefers-reduced-motion: reduce) { .minion.glow .cardslot { animation: none; } }
 /* Seat badges relative to you (meialua-ideas §3.7): one colour per relation. */
 .relbadge { padding: 1px 6px; border-radius: 8px; font-size: 11px; font-weight: 700; color: #111; }
@@ -685,13 +741,13 @@ body:has(#tut-veil) .hinted { position: relative; z-index: 902; pointer-events: 
 }
 .badge.torpor { background: #3a2a3a; }
 .badge.awake { background: #2a3a4a; }
-.badge.title { background: var(--gold); color: #201c14; }
+.badge.title { background: var(--gold); color: var(--on-gold); }
 .badge.title.dormant { background: var(--line); color: inherit; }
 .badge.sect { background: #2a4a3a; }
 .badge.merged { background: #3a3a5a; }
 /* Under the small scan of a retainer that has lost its abilities. */
 .badge.silenced { display: block; margin-top: 2px; background: var(--line); color: inherit; text-align: center; line-height: 1.4; }
-.badge.edge { background: var(--gold); color: #201c14; }
+.badge.edge { background: var(--gold); color: var(--on-gold); }
 .badge.out { background: var(--accent); }
 
 .attached { display: flex; flex-wrap: wrap; gap: 3px; margin-top: 3px; }
@@ -713,10 +769,10 @@ body:has(#tut-veil) .hinted { position: relative; z-index: 902; pointer-events: 
 .pile {
   box-sizing: border-box; display: inline-block; flex: none; height: 22px; margin: 0; padding: 0 9px;
   font: 500 12px/20px "Segoe UI", system-ui, sans-serif; white-space: nowrap;
-  border: 1px solid transparent; border-radius: 4px; background: var(--line); color: #cdc9db;
+  border: 1px solid transparent; border-radius: 4px; background: var(--line); color: var(--ink-soft);
 }
-.pile.opens { border-color: #6b6780; }
-.pile b { color: #fff; margin-left: 3px; }
+.pile.opens { border-color: var(--line-strong); }
+.pile b { color: var(--ink-strong); margin-left: 3px; }
 .pile.crypt { background: #43301f; }
 .pile.library { background: #1f3a3a; }
 .pile.ash { background: #2a2a2a; color: var(--dim); }
@@ -794,7 +850,7 @@ body:has(#tut-veil) .hinted { position: relative; z-index: 902; pointer-events: 
 
 .playdot {
   position: absolute; right: -5px; top: -5px; z-index: 3;
-  background: var(--gold); color: #201c14;
+  background: var(--gold); color: var(--on-gold);
   border-radius: 9px; padding: 0 6px;
   font-size: 10px; font-weight: 700;
 }
@@ -967,7 +1023,7 @@ body:has(#tut-veil) .hinted { position: relative; z-index: 902; pointer-events: 
    buried in the paragraph. */
 .rulebody .rulenote {
   border-left: 2px solid var(--gold); padding: 6px 10px;
-  background: rgba(0, 0, 0, .25); color: var(--dim);
+  background: var(--note-bg); color: var(--dim);
 }
 .rulebody .rulenote b { color: var(--gold); }
 
@@ -1179,7 +1235,7 @@ button.pile.opens:hover { border-color: var(--gold); color: var(--gold); }
 /* Leaving the game. Set apart from the other header buttons, and confirmed
    before it does anything. */
 .gear.leave { color: var(--blood); }
-.gear.leave:hover { background: var(--blood); color: var(--ink); }
+.gear.leave:hover { background: var(--blood); color: var(--on-accent); }
 
 /* The hand while somebody else is deciding: still yours to read, but
    nothing on it is playable, so it does not invite a click. */
@@ -1328,7 +1384,7 @@ button.pile.opens:hover { border-color: var(--gold); color: var(--gold); }
 .savenoticecard h2 { margin: 0 0 8px; font-size: 18px; color: var(--gold); font-weight: 600; }
 .savenoticecard p { margin: 0 0 16px; color: var(--ink); font-size: 13px; line-height: 1.5; overflow-wrap: anywhere; }
 .savenoticecard button {
-  background: var(--accent); color: var(--ink); border: 1px solid var(--accent);
+  background: var(--accent); color: var(--on-accent); border: 1px solid var(--accent);
   border-radius: 4px; padding: 7px 26px; cursor: pointer; font-size: 13px;
 }
 .savenoticecard button:focus-visible { outline: 2px solid var(--gold); outline-offset: 2px; }
@@ -1416,7 +1472,7 @@ button.pile.opens:hover { border-color: var(--gold); color: var(--gold); }
 .askcard .srow .spick:hover { border-color: var(--gold); background: var(--field); }
 .askcard .srow .sx { font-size: 12px; padding: 0 10px; background: none; }
 .askcard .srow .del { color: var(--blood); }
-.askcard .srow.auto .spick { border-color: #6d5c34; }
+.askcard .srow.auto .spick { border-color: var(--spick-auto); }
 .askcard .askrow .left { margin-right: auto; }
 .askcard.rep label { display: block; margin: 12px 0; font-size: 13px; color: var(--ink); }
 .askcard.rep label[hidden] { display: none; }
@@ -1611,14 +1667,14 @@ button.pile.opens:hover { border-color: var(--gold); color: var(--gold); }
    rather than behind a modal (see shell.ts, menuScreen). */
 .menuwrap .attribution {
   max-width: 640px; margin: 14px auto 4px; text-align: center;
-  font-size: 11px; line-height: 1.5; color: #8b8b93;
+  font-size: 11px; line-height: 1.5; color: var(--foot);
 }
 /* The build number, under the copyright and quieter than it: the least
    important thing on the screen, and it should look it. Selectable, so it
    can be copied into a bug report. */
 .menuwrap .version {
   margin: 0 auto 14px; text-align: center;
-  font-size: 9px; letter-spacing: .06em; color: #6a6a72;
+  font-size: 9px; letter-spacing: .06em; color: var(--foot-faint);
 }
 .shell .card.menu .menubuttons { align-items: stretch; max-width: 320px; margin: 18px auto; }
 
@@ -1943,7 +1999,7 @@ button.pile.opens:hover { border-color: var(--gold); color: var(--gold); }
 /* How many are chosen, beside the label — a collapsed multi-select
    otherwise hides the filter that is making the results look wrong. */
 .csn {
-  background: var(--accent); color: var(--ink); border-radius: 8px;
+  background: var(--accent); color: var(--on-accent); border-radius: 8px;
   padding: 0 6px; font-size: 10px; margin-left: 4px;
 }
 .csrange { display: flex; flex-direction: column; gap: 4px; font-size: 12px; }
@@ -1990,9 +2046,9 @@ button.pile.opens:hover { border-color: var(--gold); color: var(--gold); }
   border: 1px solid var(--line); color: var(--dim); white-space: nowrap;
 }
 .cstat.built { color: var(--good); border-color: var(--good); }
-.cstat.hand { color: #f0a868; border-color: #f0a868; }
+.cstat.hand { color: var(--by-hand); border-color: var(--by-hand); }
 .cstat.absent { color: var(--dim); border-color: var(--dim); }
-.cstat.scope { color: #5c596b; border-color: #47455a; }
+.cstat.scope { color: var(--scope-ink); border-color: var(--scope-line); }
 .cstat.partial { color: var(--blood); border-color: var(--blood); }
 /* The play count beside an unbuilt card's badge (hand-play-design.md, step 7). */
 .csplays { font-size: 10px; color: var(--dim); margin-left: 6px; white-space: nowrap; }
@@ -2052,7 +2108,7 @@ button.pile.opens:hover { border-color: var(--gold); color: var(--gold); }
 .cspager-top { margin: 12px 0 8px; }
 .shell button.cspage { padding: 6px 11px; min-width: 36px; }
 .shell button.cspage.on {
-  background: var(--accent); border-color: var(--accent); color: var(--ink);
+  background: var(--accent); border-color: var(--accent); color: var(--on-accent);
 }
 .shell button.cspage.off { opacity: .35; }
 .csgap { color: var(--dim); padding: 0 2px; }
@@ -2118,7 +2174,7 @@ button.pile.opens:hover { border-color: var(--gold); color: var(--gold); }
 }
 .dbverdict.ok { color: var(--good); border-color: var(--good); }
 .dbverdict.warn { color: var(--gold); border-color: var(--gold); }
-.dbverdict.hand { color: #f0a868; border-color: #f0a868; }
+.dbverdict.hand { color: var(--by-hand); border-color: var(--by-hand); }
 .dbverdict.short { color: var(--blood); border-color: var(--blood); }
 .dbissue { margin: 8px 0 0; }
 /* A CAUTION IS NOT AN ERROR. The rulebook's own word for a duplicated
@@ -2187,7 +2243,7 @@ button.pile.opens:hover { border-color: var(--gold); color: var(--gold); }
    in the summary — the summary is a list of names, and this is where you
    are actually looking. */
 .dbrow.absent .dbcard, .dbrow.scope .dbcard, .dbrow.partial .dbcard { color: var(--blood); }
-.dbrow.hand .dbcard { color: #f0a868; }
+.dbrow.hand .dbcard { color: var(--by-hand); }
 
 /* --- adding from the search ------------------------------------------- */
 
@@ -2250,20 +2306,20 @@ button.pile.opens:hover { border-color: var(--gold); color: var(--gold); }
    7px above the label. */
 .dbswitch .note { margin: 0; }
 /* the guided build (phase 2): the advisor's colour, never red or gold */
-.dbask { border-left: 2px solid #6fa8c8; padding-left: 8px; margin: 8px 0; }
+.dbask { border-left: 2px solid var(--guide); padding-left: 8px; margin: 8px 0; }
 .dbask p { margin: 0 0 6px; }
 .dbguideopen { margin: 6px 0; gap: 8px; align-items: center; }
 .dbguideopen .note { margin: 0; }
 .dbguide {
-  margin: 8px 0 10px; border-left: 2px solid #6fa8c8; padding-left: 8px;
+  margin: 8px 0 10px; border-left: 2px solid var(--guide); padding-left: 8px;
 }
 .dbsteps { display: flex; gap: 4px; margin-bottom: 6px; }
 .dbstep {
   min-width: 28px; padding: 2px 8px; border-radius: 12px;
-  border: 1px solid #6fa8c8; background: transparent; color: #6fa8c8;
+  border: 1px solid var(--guide); background: transparent; color: var(--guide);
 }
-.dbstep.on { background: #6fa8c8; color: #111; font-weight: 600; }
-.dbguidehead { color: #6fa8c8; font-weight: 600; margin-bottom: 4px; }
+.dbstep.on { background: var(--guide); color: var(--on-guide); font-weight: 600; }
+.dbguidehead { color: var(--guide); font-weight: 600; margin-bottom: 4px; }
 .dbguide .note { margin: 0 0 6px; }
 .dbguidenow { margin: 4px 0 8px; }
 .dbguide .row { gap: 8px; align-items: center; }
@@ -2272,9 +2328,9 @@ button.pile.opens:hover { border-color: var(--gold); color: var(--gold); }
 .dbthemerow { flex-wrap: wrap; gap: 6px; margin-bottom: 6px; }
 .dbtheme {
   padding: 3px 10px; border-radius: 12px;
-  border: 1px solid #6fa8c8; background: transparent; color: #6fa8c8;
+  border: 1px solid var(--guide); background: transparent; color: var(--guide);
 }
-.dbtheme.on { background: #6fa8c8; color: #111; font-weight: 600; }
+.dbtheme.on { background: var(--guide); color: var(--on-guide); font-weight: 600; }
 /* The discipline lines under CRYPT and LIBRARY (deck-builder-design.md
    §20.5): a chip per discipline, marked by what the crypt can do with
    the library's cards. */
@@ -2293,28 +2349,28 @@ button.pile.opens:hover { border-color: var(--gold); color: var(--gold); }
   -webkit-mask: var(--icon) center / contain no-repeat;
   mask: var(--icon) center / contain no-repeat;
 }
-.dbdiscchip.ok { border-color: #5d9c6b; }
-.dbdiscchip.nosup { border-color: #c9a227; }
-.dbdiscchip.none { border-color: #c0504d; }
+.dbdiscchip.ok { border-color: var(--disc-ok); }
+.dbdiscchip.nosup { border-color: var(--disc-nosup); }
+.dbdiscchip.none { border-color: var(--disc-none); }
 .dbdisctable { margin: 0 0 10px; font-size: 12px; }
-.dbdisctable summary { cursor: pointer; color: #6fa8c8; }
+.dbdisctable summary { cursor: pointer; color: var(--guide); }
 .dbdisctable table { border-collapse: collapse; margin: 6px 0 4px; }
 .dbdisctable th, .dbdisctable td { padding: 2px 8px; text-align: right; border-bottom: 1px solid var(--line); }
 .dbdisctable th:first-child, .dbdisctable td:first-child, .dbdisctable td:last-child { text-align: left; }
 .dbdisctable .note { margin: 0; }
 /* The banner over the Card suggestions view in the search. */
 .dbsuggestview {
-  margin: 6px 0 8px; padding: 6px 8px; border-left: 2px solid #6fa8c8;
+  margin: 6px 0 8px; padding: 6px 8px; border-left: 2px solid var(--guide);
   background: rgba(111, 168, 200, 0.08);
 }
 .dbsuggestview .note { margin: 0 0 4px; }
 .dbadvice {
-  margin-top: 10px; border-left: 2px solid #6fa8c8; padding-left: 8px;
+  margin-top: 10px; border-left: 2px solid var(--guide); padding-left: 8px;
 }
-.dbadvicehead { color: #6fa8c8; font-weight: 600; margin-bottom: 4px; }
+.dbadvicehead { color: var(--guide); font-weight: 600; margin-bottom: 4px; }
 .dbtip { margin: 6px 0; }
 .dbtip > p { margin: 0; }
-.dbtip details summary { cursor: pointer; color: #6fa8c8; font-size: 0.9em; }
+.dbtip details summary { cursor: pointer; color: var(--guide); font-size: 0.9em; }
 .dbtip details .note { margin: 4px 0 0; }
 .dbtip .dbtipclose { margin-left: 6px; font-size: 0.85em; }
 /* "Often played with this deck" (deck-advice-design.md §6.2): inside the
@@ -2368,7 +2424,7 @@ button.pile.opens:hover { border-color: var(--gold); color: var(--gold); }
 .shell .dkadd button { padding: 0 8px; line-height: 1.5; }
 /* A card the player cannot deal, marked in the grid as well as the list. */
 .dkcell.absent .dkpic, .dkcell.scope .dkpic, .dkcell.partial .dkpic { border-color: var(--blood); }
-.dkcell.hand .dkpic { border-color: #f0a868; }
+.dkcell.hand .dkpic { border-color: var(--by-hand); }
 
 
 /* --- "save before closing?" -------------------------------------------- */
@@ -2426,7 +2482,7 @@ button.keybind.capturing { color: var(--gold); border-color: var(--gold); }
   width: min(1040px, calc(100% - 16px)); height: min(calc(100% - 12px), 760px);
   overflow: hidden;
   display: flex; flex-direction: column;
-  border-radius: 6px; background: rgba(20, 22, 31, .97);
+  border-radius: 6px; background: var(--window-bg);
   border: 1px solid var(--gold); box-shadow: 0 8px 28px rgba(0, 0, 0, .6);
   overflow-wrap: anywhere;
   /* Every scan is sized through --cw/--ch, at a card's 358:500, so the
@@ -2540,7 +2596,7 @@ body:has(#tut-veil) .stagewin:has(.hinted) { z-index: 900; pointer-events: none;
 .stagewin .swbar .bagainst { background: var(--accent); }
 .stagewin .swbar .bnot { background: repeating-linear-gradient(45deg, #444 0 4px, #333 4px 8px); }
 .stagewin .swnums { margin-top: 4px; font-size: 13px; }
-.stagewin .swtally.passing .swnums > b:last-of-type { color: #6fcf8f; }
+.stagewin .swtally.passing .swnums > b:last-of-type { color: var(--passing); }
 .stagewin .swtally.failing .swnums > b:last-of-type { color: var(--accent); }
 .stagewin .swseats { border-collapse: collapse; font-size: 12px; width: 100%; }
 .stagewin .swseats th,
@@ -2566,7 +2622,7 @@ button.rulecard:hover:not(:disabled), button.judgelink:hover:not(:disabled) {
 .csback, .judgeback { margin-right: 0.5rem; }
 .judgerow { gap: 0.5rem; align-items: center; }
 .judgerow .helpsearch { flex: 1; }
-.judgecard { margin: 0.9rem 0; padding-top: 0.6rem; border-top: 1px solid rgba(255, 255, 255, 0.12); }
+.judgecard { margin: 0.9rem 0; padding-top: 0.6rem; border-top: 1px solid var(--rule-faint); }
 .judgecard h4 { margin: 0 0 0.4rem; }
 .judgecard h5 { margin: 0.6rem 0 0; }
 .judgeplay { margin: 0.2rem 0 0.4rem; font-weight: 600; }

@@ -142,9 +142,10 @@ const DECK_TABS: Array<{ id: DeckTab; label: string }> = [
   { id: "search", label: "Card search" },
 ];
 
-type SettingsTab = "profile" | "bots" | "controls";
+type SettingsTab = "profile" | "look" | "bots" | "controls";
 const SETTINGS_TABS: Array<{ id: SettingsTab; label: string }> = [
   { id: "profile", label: "Profile" },
+  { id: "look", label: "Look" },
   { id: "bots", label: "Bots" },
   { id: "controls", label: "Controls" },
 ];
@@ -162,6 +163,7 @@ const LOAD_TABS: Array<{ id: LoadTab; label: string }> = [
   { id: "backup", label: "Backup" },
 ];
 const isLoadTab = (t: string | undefined): t is LoadTab => LOAD_TABS.some((s) => s.id === t);
+import { lookPane, wireLookPane } from "./looks.ts";
 import type { LobbyState } from "../net/lobby.ts";
 import { LobbyHost, LobbyPeer, hintsAllowed } from "../net/lobby.ts";
 import type { HostSession } from "../net/host.ts";
@@ -812,7 +814,9 @@ export class Shell {
     if (!p) return this.profileForm();
     const tab = this.settingsTab;
     const body =
-      tab === "bots"
+      tab === "look"
+        ? `<div class="supported">${lookPane(loadSettings())}</div>`
+        : tab === "bots"
         ? this.botNamesPanel()
         : tab === "controls"
           ? `<div class="supported">${controlsPanel(loadSettings().keybinds, this.keyCapturing, loadSettings().misclickGuard)}</div>`
@@ -4192,6 +4196,11 @@ export class Shell {
         setGuard: (on) => saveSettings({ ...loadSettings(), misclickGuard: on }),
       },
     );
+    wireLookPane(this.root, {
+      get: () => loadSettings(),
+      set: (patch) => saveSettings({ ...loadSettings(), ...patch }),
+      repaint: () => this.paint(),
+    });
     this.wireDeckBuild();
     this.wireCardSearch();
     this.wireNewGame();

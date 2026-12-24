@@ -13,4 +13,10 @@ The owner approves a mockup before each part is coded, and sees each part before
   - Under 80 px, Disciplines are hidden and titles sit on the card. A planned transfer does too, so that the cards keep their size in the influence phase.
   - The vote window also shows who loses pool (approved the same day). Parity Shift's seat map named the wrong terms key, so the bots now see that loss as well.
   - **Not tested in a browser:** pings, and the merged and ousted badges at small sizes.
-- **Part 5, overall look:** colors, backgrounds, and the design of the table, then the main menu and the game setup screens. The owner asked for this on 2026-12-23. Show a few directions to choose from first.
+- **Part 5, overall look** (mockup approved 2026-12-24). Built, in `src/ui/looks.ts` and `looks.css`. The owner was shown three directions and asked for all of them, with the old look kept as the default:
+  - **Look** is a tab in both **Settings** screens, with **Classic**, **Candlelit table**, **Modern Nights**, and **Elysium gallery** (light). Every screen follows the look.
+  - Seven colors can be changed, and each look keeps its own. Text on a chosen color turns black or white.
+  - **Title font** changes only the text whose font the looks change (owner's rule): titles, names, and main menu buttons, plus most other text in Modern Nights. It offers the looks' four fonts, Constantia, and Trebuchet MS. They're Windows fonts, so other systems show a substitute.
+  - The main menu fits one screen in every look. Before, a short window cut off the banner.
+  - `looktokens.css` has each look's values for the shared colors that `style.css` declares. A new color in a stylesheet needs a variable there, or it breaks the light look.
+  - **Not tested in a browser:** multiplayer, playing cards by hand, and moderation with other people at the table.

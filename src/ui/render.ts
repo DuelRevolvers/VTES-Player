@@ -54,6 +54,7 @@ import {
 } from "./stagewindow.ts";
 import { AI_SPEEDS, CARD_SIZES, CARD_TEXT_SIZES, PASS_TIMEOUTS, type CardSize } from "./settings.ts";
 import { minimizeLabel } from "./playfields.ts";
+import { lookPane, type LookSettings } from "./looks.ts";
 import { controlsPanel, DEFAULT_KEYBINDS, type KeyAction } from "./keybinds.ts";
 import { isGuarded } from "./misclick.ts";
 import { playRowFor, type RowCard } from "./playrow.ts";
@@ -802,7 +803,7 @@ function seatMat(
   return `
     <section class="mat ${seat.ousted ? "ousted" : ""} ${dp?.seat === seat.id ? "deciding" : ""}${
       minimized ? " mini" : ""
-    }" data-seat="${esc(seat.id)}">
+    }${localSeat === seat.id ? " own" : ""}" data-seat="${esc(seat.id)}">
       <header>
         ${seatThumb(seat.id, face)}
         <span class="seatname" data-matview="${esc(seat.id)}" title="Show this player's area full width${
@@ -2831,6 +2832,11 @@ function turnStatus(state: GameState, you: string | null): string {
     }</span>`;
 }
 
+/** Drawn, because the ⏻ character shows as an empty box on Windows. */
+const POWER_ICON =
+  `<svg class="powericon" viewBox="0 0 16 16" width="12" height="12" aria-hidden="true" fill="none" ` +
+  `stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M8 1.5v6"/><path d="M4.6 3.8a5.6 5.6 0 1 0 6.8 0"/></svg>`;
+
 /**
  * The settings menu. Auto-pass is PER SEAT and off by default: the standing
  * rule is that a player is never skipped, so each seat opts in, and even
@@ -2864,28 +2870,33 @@ function settingsPanel(input: RenderInput): string {
       <input type="checkbox" class="autopass-seat" data-seat="${esc(id)}"
              ${input.autoPass[id] ? "checked" : ""} /> ${esc(id)}${you(id)}
     </label>`;
+  const tabs = { general: "General", look: "Look", controls: "Controls" } as const;
+  const tab = input.settingsTab ?? "general";
+  // On the Look tab the dialog moves over the log and the scrim stops
+  // dimming, so the table shows what is being chosen.
+  const looking = tab === "look" ? " looking" : "";
   return `
-    <div class="scrim" id="settings-scrim"></div>
-    <div class="settings" id="settings" role="dialog" aria-label="Settings">
+    <div class="scrim${looking}" id="settings-scrim"></div>
+    <div class="settings${looking}" id="settings" role="dialog" aria-label="Settings">
       <header>
         <h3>Settings</h3>
         <button id="settings-close" title="Close">✕</button>
       </header>
       <div class="dbtabs" role="tablist">
-        ${(["general", "controls"] as const)
+        ${Object.entries(tabs)
           .map(
-            (t) =>
-              `<button class="dbtab settab${(input.settingsTab ?? "general") === t ? " on" : ""}" role="tab"
-                       aria-selected="${(input.settingsTab ?? "general") === t}" data-settab="${t}">${
-                t === "general" ? "General" : "Controls"
-              }</button>`,
+            ([t, label]) =>
+              `<button class="dbtab settab${tab === t ? " on" : ""}" role="tab"
+                       aria-selected="${tab === t}" data-settab="${t}">${label}</button>`,
           )
           .join("")}
       </div>
       ${
-        input.settingsTab === "controls"
+        tab === "controls"
           ? `<section>${controlsPanel(input.keybinds ?? DEFAULT_KEYBINDS, input.keyCapturing ?? null, input.misclickGuard !== false)}</section>`
-          : generalSettings(input, authority, allOn, seats, seatRow)
+          : tab === "look"
+            ? lookPane(input.lookSettings ?? { look: "classic", lookColors: {}, lookFonts: {} })
+            : generalSettings(input, authority, allOn, seats, seatRow)
       }
     </div>`;
 }
@@ -3349,7 +3360,9 @@ export interface RenderInput {
   /** Whether the settings dialog is open. */
   settingsOpen: boolean;
   /** Which tab of it is showing; General when absent. */
-  settingsTab?: "general" | "controls";
+  settingsTab?: "general" | "look" | "controls";
+  /** The look, colors and fonts its Look tab shows; Classic when absent. */
+  lookSettings?: LookSettings;
   /** The keyboard shortcuts (the defaults when absent), and the one
    *  waiting for a new key. */
   keybinds?: Record<KeyAction, string>;
@@ -3933,7 +3946,7 @@ export function render(input: RenderInput): string {
         input.replay
           ? `<button id="rv-close" class="gear leave" title="Close the report">✕ Close</button>`
           : input.canLeave
-            ? `<button id="leave-btn" class="gear leave" title="Leave this game">⏻ Leave</button>`
+            ? `<button id="leave-btn" class="gear leave" title="Leave this game">${POWER_ICON} Leave</button>`
             : ""
       }
     </div>

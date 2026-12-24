@@ -1,0 +1,269 @@
+/* The four looks (looks.ts). Imported last, so these rules win ties.
+
+   looks.ts puts `look-<id>` on <html>, and `set-<color>` or `set-font` for
+   what is in force. Every rule that restyles the table or the menus is under
+   one of those, so Classic with nothing changed looks as it did before. */
+
+/* --- each look's shared colors ------------------------------------------ */
+
+:root.look-candlelit {
+  --bg: #150b08; --panel: #24140e; --panel2: #301b12; --line: #5e4028; --ink: #f3e8d6;
+  --dim: #b39c7e; --accent: #9c2f22; --gold: #e0b45f; --blood: #ef6a50; --field: #1b0f0a;
+}
+:root.look-nights {
+  --bg: #070708; --panel: #0d0d0f; --panel2: #17171a; --line: #2c2c31; --ink: #f6f4f1;
+  --dim: #97949a; --accent: #c8102e; --gold: #f1e7d3; --blood: #ff3b52; --field: #17171a;
+}
+:root.look-elysium {
+  --bg: #cfc9bc; --panel: #f4f1ea; --panel2: #e9e4d9; --line: #c4bcab; --ink: #241f1b;
+  --dim: #655d52; --accent: #7c1c2b; --gold: #8a5a0c; --blood: #a81828; --good: #2f6b44; --field: #fff;
+}
+
+/* --- the colors a player can change ------------------------------------- */
+
+.set-bg body { background: var(--c-bg); }
+
+.set-other .mat:not(.own) { background: var(--c-other); }
+.set-mine .mat.own { background: var(--c-mine); }
+.set-other .mat:not(.own) :is(.pfbody, .pflabel) { color: var(--ink-other); }
+.set-mine .mat.own :is(.pfbody, .pflabel) { color: var(--ink-mine); }
+.set-other .mat:not(.own) .pflabel, .set-mine .mat.own .pflabel { opacity: .8; }
+/* These two looks draw no plate behind the header, so its text sits on the
+   playfield's own color. */
+:is(.look-classic, .look-nights).set-other .mat:not(.own) header { color: var(--ink-other); }
+:is(.look-classic, .look-nights).set-mine .mat.own header { color: var(--ink-mine); }
+
+.set-prey .relbadge.prey { background: var(--c-prey); color: var(--ink-prey); }
+.set-pred .relbadge.predator { background: var(--c-pred); color: var(--ink-pred); }
+
+.set-hi .playdot { background: var(--c-hi); color: var(--ink-hi); }
+.set-hi .handslot.playable:not(.selected) .scanwrap { border-color: var(--c-hi); }
+/* Classic keeps its pulse in the chosen color; the other looks hold still. */
+.look-classic.set-hi .minion.glow .cardslot {
+  box-shadow: 0 0 0 2px var(--c-hi), 0 0 14px 3px color-mix(in srgb, var(--c-hi) 65%, transparent);
+  animation-name: readyglow-chosen;
+}
+@keyframes readyglow-chosen {
+  from { box-shadow: 0 0 0 2px var(--c-hi), 0 0 6px 1px color-mix(in srgb, var(--c-hi) 40%, transparent); }
+  to { box-shadow: 0 0 0 2px var(--c-hi), 0 0 16px 4px color-mix(in srgb, var(--c-hi) 75%, transparent); }
+}
+@media (prefers-reduced-motion: reduce) { .look-classic.set-hi .minion.glow .cardslot { animation: none; } }
+:is(.look-candlelit, .look-nights) .minion.glow .cardslot {
+  animation: none;
+  box-shadow: 0 0 0 2px var(--c-hi), 0 0 14px 3px color-mix(in srgb, var(--c-hi) 65%, transparent);
+}
+.look-elysium .minion.glow .cardslot {
+  animation: none;
+  box-shadow: 0 0 0 3px var(--c-hi), 0 0 12px 3px color-mix(in srgb, var(--c-hi) 55%, transparent);
+}
+
+/* Classic's buttons already follow --accent, which looks.ts sets; only the
+   text on them needs a rule. */
+.look-classic.set-btn :is(.tcell.current, .shell button.primary),
+.look-classic.set-btn .shell button:hover:not(:disabled):not(.linkish, .on, .looktile) { color: var(--ink-btn); }
+:is(.look-candlelit, .look-nights, .look-elysium) :is(.tcell.current, .shell button.primary),
+:is(.look-candlelit, .look-nights, .look-elysium) .shell button:hover:not(:disabled):not(.linkish, .on, .looktile) {
+  background: var(--c-btn); border-color: var(--c-btn); color: var(--ink-btn);
+}
+.set-btn .askbar .pass button.opt.go {
+  background: var(--c-btn); border-color: color-mix(in srgb, var(--c-btn), #fff 30%); color: var(--ink-btn);
+}
+
+/* --- the title font ----------------------------------------------------- */
+
+/* Exactly the text the looks restyle. */
+.set-font :is(.nowline, .ask .q, .ask .who, .seatname, .panel h3, .shell h1, .shell h2, .settings h3, .card.menu .menubuttons button) {
+  font-family: var(--look-font);
+}
+/* Modern Nights sets its body text too. A card's own text keeps its font. */
+.look-nights body, .look-nights .shell :is(button, input, select) { font-family: var(--look-font); }
+.look-nights .zoom { font-family: "Segoe UI", system-ui, sans-serif; }
+
+/* --- Candlelit table ---------------------------------------------------- */
+
+.look-candlelit :is(.lower, .shell) {
+  background:
+    radial-gradient(ellipse 75% 90% at 38% 34%, rgba(255, 176, 92, .20), transparent 70%),
+    repeating-linear-gradient(92deg, rgba(0, 0, 0, .10) 0 2px, transparent 2px 7px, rgba(255, 190, 120, .025) 7px 9px, transparent 9px 15px),
+    linear-gradient(color-mix(in srgb, var(--c-bg), #fff 5%), color-mix(in srgb, var(--c-bg), #000 38%));
+}
+.look-candlelit .top { background: linear-gradient(#33200f, #22130c); border-bottom: 1px solid #8a6636; }
+.look-candlelit .nowbar { background: linear-gradient(#22130c, #1a0e09); border-bottom: 1px solid #8a6636; }
+.look-candlelit .nowline { font-size: 19px; }
+.look-candlelit .ask .q { font-size: 17px; }
+.look-candlelit .panel h3 { text-transform: none; letter-spacing: 0; font-size: 14px; color: var(--gold); }
+.look-candlelit :is(.nowbar .eyebrow, .ask .eyebrow, .ask .why) { color: var(--dim); }
+.look-candlelit .mat {
+  border: 1px solid #8a6636; border-radius: 8px; overflow: visible;
+  box-shadow: 0 3px 10px rgba(0, 0, 0, .55), inset 0 0 0 3px rgba(0, 0, 0, .22);
+}
+.look-candlelit .mat:not(.own) {
+  background: radial-gradient(ellipse at 50% 0, color-mix(in srgb, var(--c-other), #fff 7%), color-mix(in srgb, var(--c-other), #000 24%) 78%);
+}
+.look-candlelit .mat.own {
+  background: radial-gradient(ellipse at 50% 0, color-mix(in srgb, var(--c-mine), #fff 7%), color-mix(in srgb, var(--c-mine), #000 24%) 78%);
+}
+.look-candlelit .mat.deciding { border-color: var(--gold); box-shadow: 0 0 0 1px var(--gold), 0 0 22px rgba(255, 186, 92, .30); }
+/* The acting and selected outlines are the accent, which a red mat hides. */
+.look-candlelit .mat .cardslot { --accent: #ff8a5c; }
+.look-candlelit .mat :is(.pfbody, .pfempty) { --dim: #cbb698; }
+.look-candlelit .mat header { background: rgba(20, 9, 5, .72); border-bottom: 1px solid rgba(224, 180, 95, .32); border-radius: 7px 7px 0 0; }
+.look-candlelit .piles { background: rgba(20, 9, 5, .62); border-top: 1px solid rgba(224, 180, 95, .22); border-radius: 0 0 7px 7px; }
+.look-candlelit :is(.pile, .pile.crypt, .pile.library, .pile.ash) { background: rgba(0, 0, 0, .34); color: #e3cfae; }
+.look-candlelit .pile.opens { border-color: #a98249; }
+/* `:where` keeps the shadow weaker than style.css's own card filters, such as
+   the grey on a card that can't be played. */
+:where(.look-candlelit :is(.cardslot, .perm-card, .handslot)) .scanwrap { filter: drop-shadow(0 2px 3px rgba(0, 0, 0, .6)); }
+.look-candlelit .scanwrap.cardback { background: repeating-linear-gradient(45deg, #3b1712 0 6px, #331310 6px 12px); border-color: #a98249; color: #d9bf98; }
+.look-candlelit .lower .bottom { background: linear-gradient(#33200f, #1f110a); border: 1px solid #8a6636; border-radius: 8px; }
+.look-candlelit .hand { background: none; border-bottom: 1px solid rgba(224, 180, 95, .22); }
+.look-candlelit .decision.askbar.yours { background: rgba(0, 0, 0, .28); border-top: 1px solid var(--gold); border-radius: 0 0 8px 8px; }
+.look-candlelit .askbar .pass button.opt.go { background-image: linear-gradient(rgba(255, 255, 255, .16), rgba(0, 0, 0, .14)); font-weight: 700; }
+.look-candlelit .shell button.primary { background-image: linear-gradient(rgba(255, 255, 255, .16), rgba(0, 0, 0, .14)); }
+.look-candlelit .askbar .pass .row .hintbtn { background: #3a2316; border-color: #8a6636; }
+.look-candlelit .panel { background: rgba(26, 14, 9, .90); border-color: #8a6636; border-radius: 8px; }
+.look-candlelit .ev.normal { color: #dcc9ab; }
+.look-candlelit .tcell { border-radius: 10px; }
+.look-candlelit :is(.shell .card, .settings) { background: linear-gradient(#2e1c12, #1f110a); border-color: #8a6636; border-radius: 10px; }
+.look-candlelit .shell h1 { font-size: 23px; }
+.look-candlelit .shell .card.menu .menubuttons button { font-size: 16px; }
+.look-candlelit .shell :is(.attribution, .version) { color: #cbb491; }
+
+/* --- Modern Nights ------------------------------------------------------ */
+
+.look-nights *, .look-nights *::before { border-radius: 0 !important; }
+.look-nights .playdot, .look-nights .cap-overlay { border-radius: 50% !important; }
+.look-nights :is(.lower, .shell) {
+  background:
+    linear-gradient(118deg, transparent 0 34%, color-mix(in srgb, var(--c-btn) 14%, transparent) 34% 52%, transparent 52%),
+    radial-gradient(ellipse at 40% 110%, color-mix(in srgb, var(--c-btn) 20%, var(--c-bg)), var(--c-bg) 62%);
+}
+.look-nights .top { background: #070708; border-bottom: 3px solid var(--accent); }
+.look-nights .nowbar { background: #0d0d0f; border-bottom-color: #2c2c31; }
+.look-nights .tcell { text-transform: uppercase; letter-spacing: .05em; font-size: 11.5px; }
+.look-nights .tcell:not(.current) { background: none; border-color: transparent; }
+.look-nights .nowline { font-size: 20px; font-stretch: 75%; text-transform: uppercase; letter-spacing: .02em; }
+.look-nights .ask .q { font-size: 17px; line-height: 20px; font-stretch: 75%; text-transform: uppercase; letter-spacing: .02em; }
+.look-nights .seatname { font-size: 15px; line-height: 18px; font-stretch: 75%; text-transform: uppercase; letter-spacing: .04em; text-decoration: none; }
+.look-nights :is(.nowbar .eyebrow, .ask .eyebrow, .panel h3) { color: var(--dim); text-transform: uppercase; letter-spacing: .1em; font-size: 10.5px; }
+.look-nights .ask .eyebrow { line-height: 15px; flex: none; }
+.look-nights .ask .why { color: #b7b4ba; }
+.look-nights .mat { border: 0; border-top: 2px solid #4b4b52; }
+.look-nights .mat:has(.relbadge.prey) { border-top-color: var(--c-prey); }
+.look-nights .mat:has(.relbadge.predator) { border-top-color: var(--c-pred); }
+.look-nights .mat:has(.relbadge.grandprey) { border-top-color: #e8a25c; }
+.look-nights .mat:has(.relbadge.grandpredator) { border-top-color: #8fb3e0; }
+.look-nights .mat.deciding { border-top-color: #fff; box-shadow: none; }
+.look-nights .mat.deciding:not(.own) { background: color-mix(in srgb, var(--c-other), #fff 7%); }
+.look-nights .mat header { padding-top: 2px; padding-bottom: 2px; }
+.look-nights :is(.mat header, .piles) { background: none; border-color: #26262b; }
+.look-nights :is(.pile, .pile.crypt, .pile.library, .pile.ash) { background: none; border: 0; color: var(--dim); padding: 0 8px 0 0; }
+.look-nights .pile.opens { text-decoration: underline; text-underline-offset: 3px; }
+.look-nights .seatface.bot { display: none; }
+.look-nights .badge.title:not(.dormant) { background: #f1e7d3; color: #111; }
+.look-nights .scanwrap.cardback { background: #1c1c20; border-color: #55555c; color: #97949a; }
+.look-nights .lower .bottom { background: #0d0d0f; border-top: 3px solid #fff; }
+.look-nights .hand { background: none; border-bottom: 1px solid #26262b; }
+.look-nights .decision.askbar.yours { background: #17171a; border-top: 0; }
+.look-nights .yours .ask .who { background: var(--accent); color: #fff; }
+.look-nights .askbar .pass button.opt.go { text-transform: uppercase; letter-spacing: .05em; font-weight: 700; }
+.look-nights .askbar .pass .row .hintbtn { background: #17171a; border-color: #4b4b52; }
+.look-nights .panel { background: rgba(13, 13, 15, .92); border: 0; border-top: 3px solid #4b4b52; }
+.look-nights .ev.normal { color: #cfccd2; }
+.look-nights :is(.shell .card, .settings) { background: rgba(13, 13, 15, .95); border: 0; border-top: 3px solid var(--c-btn); }
+.look-nights :is(.shell h1, .settings h3) { text-transform: uppercase; font-stretch: 75%; font-size: 24px; letter-spacing: .03em; color: #fff; }
+.look-nights .settings h3 { font-size: 18px; }
+.look-nights .shell .card.menu .menubuttons button { text-transform: uppercase; letter-spacing: .07em; font-stretch: 75%; font-size: 16px; }
+.look-nights .shell :is(.attribution, .version) { color: #a5a2a8; }
+
+/* --- Elysium gallery ---------------------------------------------------- */
+
+.look-elysium :is(.lower, .shell) {
+  background:
+    linear-gradient(115deg, transparent 0 22%, rgba(255, 255, 255, .35) 23%, transparent 25% 57%, rgba(120, 108, 90, .12) 58%, transparent 60%),
+    linear-gradient(160deg, color-mix(in srgb, var(--c-bg), #fff 25%), color-mix(in srgb, var(--c-bg), #000 6%));
+}
+.look-elysium .top { background: #f4f1ea; border-bottom: 2px solid var(--accent); }
+.look-elysium .nowbar { background: #faf8f3; }
+.look-elysium .nowline { font-size: 18px; }
+.look-elysium .panel h3 { text-transform: none; letter-spacing: 0; font-size: 14px; color: var(--ink); }
+.look-elysium :is(.nowbar .eyebrow, .ask .eyebrow, .ask .why) { color: var(--dim); }
+.look-elysium .yours .ask .who { background: var(--accent); color: #fff; }
+.look-elysium .mat { border-color: #bdb4a2; border-radius: 3px; box-shadow: 0 2px 6px rgba(60, 48, 30, .22); }
+.look-elysium .mat.deciding { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent), 0 3px 12px rgba(60, 48, 30, .32); }
+.look-elysium :is(.mat header, .piles) { background: #efebe1; }
+.look-elysium :is(.pile, .pile.crypt, .pile.library, .pile.ash) { background: #ddd6c7; color: #4a4238; }
+.look-elysium .pile b { color: #1d1915; }
+.look-elysium .pile.opens { border-color: #8b806d; }
+:where(.look-elysium :is(.cardslot, .perm-card, .handslot)) .scanwrap { filter: drop-shadow(0 2px 3px rgba(50, 38, 20, .5)); }
+.look-elysium .scanwrap.cardback { background: repeating-linear-gradient(45deg, #6d2430 0 6px, #641f2b 6px 12px); border-color: #4b141e; color: #f0dcd4; }
+.look-elysium :is(.cap-overlay, .badge.title:not(.dormant), .badge.edge) { background: #e2b64f; color: #201c14; }
+.look-elysium .blood-overlay { color: #ff8a7d; }
+.look-elysium :is(.lower .bottom, .hand) { background: #f4f1ea; }
+.look-elysium .decision.askbar.yours { background: #faf8f3; border-top-color: var(--accent); }
+.look-elysium .picks .say { color: #3b342c; }
+.look-elysium .askbar .pass .row .hintbtn { background: #fff; border-color: #a99f8c; }
+.look-elysium .ev.normal { color: #3f382f; }
+.look-elysium :is(.shell .card, .settings) { background: #faf8f3; border-color: #bdb4a2; box-shadow: 0 6px 22px rgba(60, 48, 30, .28); border-radius: 4px; }
+.look-elysium :is(.shell h1, .settings h3) { color: var(--accent); }
+.look-elysium .shell .card.menu .menubuttons button { font-size: 15px; }
+.look-elysium .shell :is(.attribution, .version) { color: #4f483e; }
+/* The title art is dark, so it gets a framed plate on the pale wall. */
+.look-elysium .menuwrap .banner {
+  box-sizing: border-box; background: #17110f; padding: 6px 18px; margin-bottom: 8px;
+  border: 6px solid #b08a45; outline: 1px solid #6e5423; box-shadow: 0 8px 20px rgba(50, 38, 20, .4);
+}
+
+/* --- the main menu fits one screen, in every look ----------------------- */
+
+/* `safe`, so a short window scrolls from the top instead of cutting it off. */
+.shell.centred { align-items: safe center; padding: 14px 20px; }
+.menuwrap .banner { width: auto; max-width: 100%; max-height: 26vh; }
+.shell .card.menu { padding: 12px 26px; }
+.shell .card.menu .note { margin-bottom: 4px; }
+.shell .card.menu .menubuttons { margin: 10px auto; gap: 6px; }
+.shell .card.menu .menubuttons button { padding-top: 6px; padding-bottom: 6px; }
+.menuwrap .attribution { margin-top: 8px; }
+.menuwrap .version { margin-bottom: 0; }
+
+/* --- the Look tab ------------------------------------------------------- */
+
+.lookpane { padding: 12px 14px; text-align: left; }
+.shell .lookpane { padding: 6px 0 0; }
+.lookpane h4 { margin: 0 0 8px; font-size: 13px; color: var(--ink); }
+.lookpane h4 + .setnote { margin-top: -4px; }
+.looktiles { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 16px; }
+.shell .looktiles { grid-template-columns: repeat(4, 1fr); }
+.shell .lookpane button.looktile, .lookpane button.looktile {
+  padding: 5px; background: var(--panel2); border: 2px solid var(--line); color: var(--ink);
+  font: 600 12px "Segoe UI", sans-serif; border-radius: 6px; text-align: center; cursor: pointer;
+}
+.shell .lookpane button.looktile:hover { border-color: var(--dim); }
+.lookpane button.looktile[aria-checked="true"], .shell .lookpane button.looktile[aria-checked="true"] {
+  border-color: var(--c-btn, var(--accent)); box-shadow: 0 0 0 1px var(--c-btn, var(--accent));
+}
+.pv { height: 58px; display: grid; grid-template-columns: 1fr 1fr; grid-template-rows: 1fr 10px; gap: 4px; padding: 5px; margin-bottom: 5px; }
+.pv i { display: block; border: 1px solid rgba(128, 128, 128, .35); }
+.pv u { grid-column: 2; height: 9px; }
+.fontrow { display: flex; gap: 10px; align-items: center; margin-bottom: 6px; font-size: 13px; color: var(--ink); }
+.lookpane .fontrow select {
+  background: var(--panel2); color: var(--ink); border: 1px solid var(--line); border-radius: 3px; padding: 3px 6px; font-size: 13px;
+}
+.colorrow { display: grid; grid-template-columns: 1fr 44px 58px; gap: 8px; align-items: center; min-height: 30px; font-size: 13px; color: var(--ink); }
+.colorrow small { color: var(--dim); font-size: 11.5px; margin-left: 6px; }
+.lookpane .colorrow input[type="color"] { width: 44px; height: 24px; padding: 1px; border: 1px solid var(--dim); background: var(--panel2); cursor: pointer; }
+.shell .lookpane .colorrow button, .lookpane .colorrow button {
+  padding: 2px 6px; font-size: 11.5px; background: none; border: 1px solid var(--line); color: var(--ink); border-radius: 4px; cursor: pointer;
+}
+.lookpane .foot { display: flex; gap: 10px; align-items: center; margin-top: 10px; }
+.lookpane .foot button {
+  padding: 5px 12px; font-size: 12.5px; background: var(--panel2); color: var(--ink); border: 1px solid var(--line); border-radius: 4px; cursor: pointer;
+}
+.lookpane button:disabled { opacity: .4; cursor: default; }
+
+/* In a game, the Look tab's dialog sits over the log and the table isn't
+   dimmed, so a choice can be seen as it is made. */
+.scrim.looking { background: none; }
+.settings.looking { left: auto; right: 8px; transform: translateY(-50%); width: 400px; max-height: 92vh; }
+
+.powericon { vertical-align: -1px; }
