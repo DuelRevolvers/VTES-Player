@@ -4,14 +4,16 @@ What's next for building cards. Update this file in place. The history of each w
 
 ## Next
 
-1. **Bundle G, Lasombra and Kiasyd, wave G8** (`docs/lasombra-design.md` §1): minions entering play. The bundle is open, and its questions use the recommended answers (§5). Waves G1 to G7 are built (December 23, 2026; §8). One reading waits on the owner: whether a minion already attempting to block pays to carry on when Tenebrous Form is played (§8.3).
+1. **Bundle H, Anarchs, wave H1** (`docs/anarchs-design.md` §1): the clan openings and the data vampires. The owner opened the bundle, and its questions use the recommended answers (§5).
 
-Bundles A to F are finished. Bundle E, Tzimisce, was the last (December 23, 2026; `docs/tzimisce-design.md` §8). H isn't scheduled.
+Bundles A to G are finished. Bundle G, Lasombra and Kiasyd, was the last (December 23, 2026; `docs/lasombra-design.md` §8).
 
 One known engine gap has no owner decision yet: the engine draws a replacement before the as-played period, and page 7 puts the draw after it (`docs/brujah-camarilla-design.md` §13.8, row 9). Only Infernal Pursuit draws at the right time.
 
-The prisci vote as one block of 3, decided by their ballots (`docs/ballots-design.md` §2). A card that gives "+1 ballot", such as Gratiano (G2), adds to `vampireBallots`.
-
+The prisci vote as one block of 3, decided by their ballots (`docs/ballots-design.md` §2).
 ## Waiting on the owner
 
 - **Is an action on another Methuselah's minion directed when the card prints no Ⓓ?** Page 25 says yes. On December 13, 2026, the owner said no for Pulled Fangs' burn action. Nine built cards follow the "no" reading (`docs/tzimisce-design.md` §8.7).
+- **Does a minion already attempting to block pay to carry on when Tenebrous Form is played?** (`docs/lasombra-design.md` §8.3)
+- **Did Alvaro abstain in a referendum that was canceled?** Built as yes (`docs/lasombra-design.md` §8.9).
+- **Can Shadow Twin damage the acting minion itself?** The card says "any minion". Built as yes (`docs/lasombra-design.md` §8.10).

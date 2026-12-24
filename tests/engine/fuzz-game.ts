@@ -319,6 +319,27 @@ function fourSeatGame(seed: number): GameState {
     "Absorb the Mind",
     "Autonomic Mastery",
     "Darkness Within",
+    // Wave G8 (§8.8): blood for an old uncontrolled vampire, a demon
+    // retainer, two allies, and an ally whose action can be repeated.
+    "Zillah's Valley",
+    "Shade",
+    "Mylan Horseed",
+    "Jake Washington",
+    "Nocturn",
+    // Wave G9 (§8.9): a bleed reduced or 4 votes, and votes won from a rival.
+    "Covincraft",
+    "Political Struggle",
+    // Wave G10 (§8.10): cards that name another card or minion.
+    "Blind Spot",
+    "Song of Pan",
+    "Shadow Twin",
+    "Goblinism",
+    "Zaire River Ferry",
+    // Wave G11 (§8.11): another way to hunt, a burn as an action or a combat
+    // ends, and a contest over a location that isn't a copy.
+    "Legacy of Caine",
+    "Vicissitude Poisoning",
+    "Political Seizure",
     // Wave D3 (docs/data-cards-plan.md §7.2): the union-filter master and
     // the chosen-Discipline trifle.
     "Abombwe",
@@ -2094,8 +2115,18 @@ function fourSeatGame(seed: number): GameState {
             ["w96", "Aurora Van Brande, Paladin (G2)", { dom: "basic" as const, for: "basic" as const, pot: "basic" as const, obt: "superior" as const }],
             ["w97", "Luca Italicus (G4)", { tha: "basic" as const, dom: "superior" as const, for: "superior" as const, nec: "superior" as const, obt: "superior" as const, pot: "superior" as const }],
             ["w98", "Lord Leopold Valdemar (G5)", { cel: "basic" as const, dom: "basic" as const, obf: "basic" as const, obt: "superior" as const, pot: "superior" as const }],
+            // Wave G9: a second ballot, blood for an abstention, and a free
+            // unlock after a passed referendum.
+            ["w99", "Gratiano (G2)", { obf: "basic" as const, pot: "basic" as const, dom: "superior" as const, obt: "superior" as const }],
+            ["w100", "Alvaro, The Scion of Angelica (G2)", { dom: "basic" as const, pre: "basic" as const, obt: "superior" as const, pot: "superior" as const }],
+            ["w101", "Antonio Delgado (G2)", { tha: "basic" as const, dom: "superior" as const, obt: "superior" as const, pot: "superior" as const }],
           ] as const
-        ).map(([suffix, crypt, disciplines]) => {
+        )
+          // Each of these to one seat, a different one from seed to seed. A
+          // copy for every seat put over 400 minions on the table, and seed
+          // 88 reached DECISION_CAP without a loop (owner, December 23, 2026).
+          .filter((_, n) => (n + i + seed) % 4 === 0)
+          .map(([suffix, crypt, disciplines]) => {
           const brujahAntitribu = WAVE_134_CRYPT.has(crypt);
           const m = makeMinion(`${id}${suffix}`, id, {
             blood: 3,
@@ -2235,6 +2266,15 @@ function fourSeatGame(seed: number): GameState {
               : {}),
             ...(crypt === "Lord Leopold Valdemar (G5)"
               ? { clan: "Lasombra" as const, title: "priscus" as const, capacity: 8 }
+              : {}),
+            ...(crypt === "Gratiano (G2)"
+              ? { clan: "Lasombra" as const, title: "priscus" as const, capacity: 8 }
+              : {}),
+            ...(crypt === "Alvaro, The Scion of Angelica (G2)"
+              ? { clan: "Lasombra" as const, title: "archbishop" as const, titleCity: "Pittsburgh", capacity: 9 }
+              : {}),
+            ...(crypt === "Antonio Delgado (G2)"
+              ? { clan: "Lasombra" as const, title: "archbishop" as const, titleCity: "Atlanta", capacity: 9 }
               : {}),
           });
           const entry = testRegistry[crypt]!.cryptEntry!();
@@ -2464,9 +2504,13 @@ export function playFuzzGame(
       let cap = capacities.get(m.id) ?? Number.POSITIVE_INFINITY;
       let knownCap = capacities.has(m.id);
       const bonusOnMe = new Map<string, number>();
+      // Every card's, because one can move here from another minion
+      // (Absorb the Mind, diablerie).
+      const bonusOf = new Map<string, number>();
       for (const ev of state.eventLog) {
         if (ev.type === "PermanentEnteredPlay") {
           const bonus = ev.statics.capacityBonus ?? 0;
+          bonusOf.set(ev.cardId, bonus);
           if (bonus !== 0 && ev.attachedTo === m.id) {
             bonusOnMe.set(ev.cardId, bonus);
             cap += bonus;
@@ -2477,6 +2521,11 @@ export function playFuzzGame(
           if (bonus !== undefined && ev.to !== m.id) {
             bonusOnMe.delete(ev.cardId);
             cap -= bonus;
+          }
+          const arriving = bonusOf.get(ev.cardId) ?? 0;
+          if (arriving !== 0 && bonus === undefined && ev.to === m.id) {
+            bonusOnMe.set(ev.cardId, arriving);
+            cap += arriving;
           }
         }
         if (ev.type === "PermanentBurned") {

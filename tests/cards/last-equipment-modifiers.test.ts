@@ -124,6 +124,8 @@ describe("every equipment card is tagged `equipment` (§1)", () => {
       // Bundle C wave 138.
       "Pier 13, Port of Baltimore",
       "Sacré-Cœur Cathedral, France",
+      // Bundle G wave G10.
+      "Zaire River Ferry",
     ]);
   });
 

@@ -11,10 +11,10 @@ import { describe, expect, it } from "vitest";
 import catalogFile from "../../src/cards/catalog.json";
 import type { CatalogCard, CatalogFile } from "../../src/cards/catalog.ts";
 import { handSpecFor, registryFor } from "../../src/cards/effects/handplay.ts";
-import type { DecisionPoint, GameState, HandCardDef } from "../../src/engine/index.ts";
+import type { DecisionPoint, GameState, HandCardDef, HandlerRegistry } from "../../src/engine/index.ts";
 import { VtesEngine, findMinion } from "../../src/engine/index.ts";
 import { handCardDef } from "../../src/ui/handcards.ts";
-import { testRegistry, threeSeatGame } from "../engine/fixtures.ts";
+import { registryWithout, testRegistry, threeSeatGame } from "../engine/fixtures.ts";
 
 const catalog = catalogFile as unknown as CatalogFile;
 const card = (name: string): CatalogCard => catalog.cards.find((x) => x.name === name)!;
@@ -31,12 +31,16 @@ const refusal = (name: string): string => {
 const MYLAN = "Mylan Horseed";
 const ids = (dp: DecisionPoint | null): string[] => (dp ? dp.options.map((o) => o.id) : []);
 
+/** Mylan and Jake are built since Bundle G, so a game that deals them by hand
+ *  starts from the registry as it was before. */
+const baseFor = (name: string): HandlerRegistry => (testRegistry[name] ? registryWithout(name) : testRegistry);
+
 /** Alice's turn, with `name` in her hand and dealt by hand. */
 function game(name: string): { state: GameState; engine: VtesEngine } {
   const state = threeSeatGame();
   state.handPlay = { cards: { [name]: defOf(name) } };
   state.seats[0]!.hand = [{ id: "h0", name }];
-  return { state, engine: new VtesEngine(state, registryFor(state, testRegistry)) };
+  return { state, engine: new VtesEngine(state, registryFor(state, baseFor(name))) };
 }
 
 /** Pass or Done until only the turn frame is left. */
@@ -170,7 +174,7 @@ describe("an ally at the table (§14.2)", () => {
     resolve(engine);
     const jake = findMinion(state, "h0")!;
     expect(jake).toMatchObject({ kind: "ally", blood: 1, strength: 0, bleedAmount: 0, cannotActThisTurn: false });
-    expect(registryFor(state, testRegistry)[JAKE]!.permanentTags).toEqual(["mortal"]);
+    expect(registryFor(state, baseFor(JAKE))[JAKE]!.permanentTags).toEqual(["mortal"]);
     expect((state.seats[0]!.ashHeap ?? []).some((c) => c.name === JAKE)).toBe(false);
     expect(ids(engine.decision())).toContain(`ability:${JAKE}:h0:hand`);
   });

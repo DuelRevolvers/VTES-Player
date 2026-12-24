@@ -735,6 +735,15 @@ const PRECON_STYLE: Record<string, string> = {
     "Rumble and War Ghoul start fights that Body Arsenal and Starvation of Marena finish, while Raven Spies block.",
   "Sabbat War|Tzimisce":
     "Sabbat elders with a trick for every fight — Body Arsenal and Chiropteran Marauder claw, Changeling slips past blockers, and old titles carry the vote.",
+  // --- Bundle G (legacy): Sabbat Preconstructed, whole since wave G8, Heirs
+  // to the Blood (G10), and Sabbat War (G11) --- Read off the decks
+  // (docs/lasombra-design.md §6). The bare "Lasombra" is the V5 decks' line.
+  Kiasyd:
+    "Stealth bleed from the fae side — Stone Travel walks past the blockers, and Govern the Unaligned and Bonding make each bleed count.",
+  "Sabbat War|Lasombra":
+    "Lasombra elders who like a fight — Thrown Gate and Arms of the Abyss win it, Oubliette and Shadow Body leave it, and old titles carry the vote.",
+  "Parliament of Shadows":
+    "Sabbat politics from the dark — archbishops and cardinals slip Kine Resources Contested past every block, and Govern the Unaligned finishes what the vote began.",
   // --- Anarch ---
   "Banu Haqim": "Assassins: rushes your prey's minions down and bleeds through the gap they leave.",
   Brujah: "Aggressive Anarch beatdown — cheap vampires, rushes, and pressure from turn one.",

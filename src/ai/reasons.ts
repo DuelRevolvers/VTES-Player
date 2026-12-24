@@ -390,7 +390,12 @@ function sentence(f: Factor, o: LegalOption, view: PlayerView): string | null {
   }
   if (o.kind === "answerChoice") {
     // The event above the line names the card.
-    if (f.kind === "keepContested") return "Pays to keep the contested card, which yielding would burn.";
+    if (f.kind === "keepContested") {
+      // Yielding the last copy to a Political Seizure hands the card over.
+      return o.params["seizedBy"] !== undefined
+        ? "Pays to keep the contested card, which yielding would give up."
+        : "Pays to keep the contested card, which yielding would burn.";
+    }
     if (f.kind === "lastPoolToContest") {
       return `Yields the contested card: paying would take ${view.you}'s last pool.`;
     }

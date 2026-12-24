@@ -30,6 +30,7 @@ import type {
   CombatRoundDamageRider,
   MinionState,
   SeatId,
+  PermanentAura,
   PermanentInPlay,
   PermanentStatics,
   PlayContext,
@@ -107,6 +108,7 @@ import {
   playCostFor,
   typesAsPlayed,
   cardNamedInPlay,
+  standingVotes,
   untargetableBy,
   bearerBarsCard,
   barsFrenzyCards,
@@ -643,7 +645,9 @@ export function requirementRefusal(m: MinionState, spec: CardSpec): Refusal | nu
   // on this vampire", Blessing of Chaos): the bearer would have it.
   // docs/malkavian-design.md §14.6
   if (
-    spec.modes.some((md) => md.effects.some((e) => e.kind === "attachSelf" && e.target === undefined)) &&
+    spec.modes.some((md) =>
+      md.effects.some((e) => e.kind === "attachSelf" && e.target === undefined && !e.onActionTarget),
+    ) &&
     bearerBarsCard(m, specRequirement(spec))
   ) {
     return { code: "barred" };
@@ -1094,6 +1098,21 @@ export function modeRefusal(
   if (mode.discipline !== null && state !== null) {
     const af = state.frames.find((f) => f.kind === "action");
     if (af?.kind === "action" && af.disciplineCardsBarred?.includes(m.id)) return { code: "barred" };
+  }
+  // "Nocturn can play NON-ALLY cards requiring basic Obtenebration as a
+  // vampire": the permission doesn't reach these types, so they're judged
+  // on what the ally has of its own. docs/lasombra-design.md §8.8
+  if (mode.discipline !== null && m.playsAsVampire) {
+    const except = m.attached.find((e) => e.card.id === m.id)?.statics.playsAsVampireExcept;
+    if (except) {
+      const types = spec.cardType
+        ? costTypesOf({ cardType: spec.cardType }, mode)
+        : (spec.costTypes?.(mode.level) ?? []);
+      if (types.some((t) => except.includes(t))) {
+        const { playsAsVampire: _none, ...own } = m;
+        if (!disciplineOk(own, mode)) return { code: "actor" };
+      }
+    }
   }
   if (disciplineOk(m, mode)) return null;
   const d = mode.discipline!;
@@ -3009,6 +3028,25 @@ function chooseOwnMinionsOf(mode: CardMode): { extra: number } | null {
   return null;
 }
 
+/**
+ * "…and an ally or younger vampire controlled by your prey" (Blind Spot):
+ * who may be chosen with `actor`. Ready or not, because the card doesn't say
+ * "ready" (p. 44, "Target"). Only a minion the player can pay for: a card on
+ * either one can raise the price (Secure Haven).
+ * docs/lasombra-design.md §8.10
+ */
+function barPartners(state: GameState, handler: CardHandler, actor: MinionState): MinionState[] {
+  const seat = getSeat(state, actor.controller);
+  const prey = preyOf(state, seat.id);
+  if (prey === seat.id) return [];
+  return getSeat(state, prey).minions.filter(
+    (m) =>
+      (m.kind === "ally" || capacityOf(m) < capacityOf(actor)) &&
+      playCostFor(state, pricedCardOf(handler, null, undefined), null, null, null, [actor.id, m.id], seat.id).pool <=
+        seat.pool,
+  );
+}
+
 type ForceAbstain = Extract<EffectPrimitive, { kind: "forceAbstain" }>;
 
 /**
@@ -3386,6 +3424,19 @@ function enumerateActionTargets(
     }
     return targets;
   }
+  if (e.kind === "actionDamageMinion" && e.any) {
+    // "…on ANY minion or retainer" (Shadow Twin): the acting vampire's own
+    // side too, and no "ready", so torpor is no bar.
+    // docs/lasombra-design.md §8.10
+    for (const s of state.seats) {
+      if (s.ousted) continue;
+      for (const m of s.minions) {
+        if (!untargetableBy(m, seatId, actor, cardDisciplines)) targets.push(m.id);
+        for (const p of m.attached) if (p.tags.includes("retainer")) targets.push(p.card.id);
+      }
+    }
+    return targets;
+  }
   if (e.kind === "actionDamageMinion") {
     // "…on a READY minion" — any seat's, including the actor's own side.
     for (const s of state.seats) {
@@ -3437,6 +3488,7 @@ function enumerateActionTargets(
       if (e.clan !== undefined && u.card.clan !== e.clan) continue;
       // "…a younger vampire WITH DEMENTATION" (The Call): either level.
       if (e.discipline !== undefined && disciplinesOf(u.card)[e.discipline] === undefined) continue;
+      if (e.minCapacity !== undefined && capacityOf(u.card) < e.minCapacity) continue;
       if (!uncontrolledCanTakeCounters(u)) continue;
       if (younger(capacityOf(u.card), e.youngerOnly)) targets.push(u.card.id);
     }
@@ -3630,6 +3682,30 @@ function enumeratePermanentTargets(
   return out;
 }
 
+/**
+ * The printed terms of "put this card on a \<minion\>", for `t` as `actor`
+ * acts. One predicate, asked as the action is offered and, for a card that
+ * names another Methuselah's minion, again as it lands [LSJ 20070411].
+ */
+function attachTargetOk(
+  filter: NonNullable<Extract<EffectPrimitive, { kind: "attachSelf" }>["targetFilter"]>,
+  actor: MinionState,
+  t: MinionState,
+): boolean {
+  if (filter.kind !== undefined && t.kind !== filter.kind) return false;
+  // "…on a YOUNGER READY VAMPIRE" (Kaymakli Barrier). Ready is p. 6's ready
+  // — a vampire in torpor is not one — and "younger" is smaller capacity
+  // than the acting vampire.
+  if (filter.inTorporToo !== true && !isReady(t)) return false;
+  if (filter.youngerThanActor === true && capacityOf(t) >= capacityOf(actor)) return false;
+  // "…controlled by another Methuselah" (Political Struggle).
+  if (filter.othersOnly === true && t.controller === actor.controller) return false;
+  // "…on a vampire who is not a prince, a justicar or an Inner Circle
+  // member" (Blood Hunt) — the title it holds NOW, so a card-held title bars
+  // it as a printed one does.
+  return !(filter.notTitles !== undefined && t.title !== null && filter.notTitles.includes(t.title));
+}
+
 /** Action cards: playing the card announces the action (rulebook p. 25). */
 function compileActionCard(spec: CardSpec): CardHandler {
   const hasAttachSelf = spec.modes.some((m) =>
@@ -3796,25 +3872,7 @@ function compileActionCard(spec: CardSpec): CardHandler {
                 refuse(ctx, "target");
                 continue;
               }
-              // "…on a YOUNGER READY VAMPIRE" (Kaymakli Barrier). Ready is
-              // p. 6's ready — a vampire in torpor is not one — and
-              // "younger" is smaller capacity than the acting vampire.
-              if (filter?.kind !== undefined && t.kind !== filter.kind) {
-                refuse(ctx, "target");
-                continue;
-              }
-              if (filter !== undefined && filter.inTorporToo !== true && !isReady(t)) {
-                refuse(ctx, "target");
-                continue;
-              }
-              if (filter?.youngerThanActor === true && capacityOf(t) >= capacityOf(m)) {
-                refuse(ctx, "target");
-                continue;
-              }
-              // "…on a vampire who is not a prince, a justicar or an Inner
-              // Circle member" (Blood Hunt) — the title it holds NOW, so a
-              // card-held title bars it as a printed one does.
-              if (filter?.notTitles !== undefined && t.title !== null && filter.notTitles.includes(t.title)) {
+              if (filter !== undefined && !attachTargetOk(filter, m, t)) {
                 refuse(ctx, "target");
                 continue;
               }
@@ -4193,6 +4251,11 @@ function compileActionCard(spec: CardSpec): CardHandler {
           // docs/choosing-a-minion-design.md §5
           const target = play.params["target"];
           if (!target) throw new Error(`${spec.name}: no target minion`);
+          // A retainer (Shadow Twin) is a card in play, not a minion.
+          if (e.kind === "actionDamageMinion" && e.any && !findMinion(ops.state, target)) {
+            params.targetPermanent = target;
+            continue;
+          }
           params.targetMinion = target;
           // Named to be AFFECTED, never to be fought (the Mind Numb shape).
           params.noCombat = true;
@@ -4355,6 +4418,13 @@ function compileActionCard(spec: CardSpec): CardHandler {
             if (e.unlockActor) {
               const actor = findMinion(ops.state, af.acting);
               if (actor?.locked) ops.emit({ type: "MinionUnlocked", minion: af.acting });
+            }
+            break;
+          case "putInPlayOnSuccess":
+            // "Unlock this acting Kiasyd and put this card in play" (Song of
+            // Pan). The card enters through `putsInPlayOnSuccess`.
+            if (e.unlockActor && findMinion(ops.state, af.acting)?.locked) {
+              ops.emit({ type: "MinionUnlocked", minion: af.acting });
             }
             break;
           case "selfDamageAfterAction":
@@ -4653,6 +4723,11 @@ function compileActionCard(spec: CardSpec): CardHandler {
             break;
           }
           case "actionDamageMinion": {
+            // "…or retainer" (Shadow Twin), if it's still in play.
+            if (e.any && af.targetPermanent) {
+              if (ops.controllerOfEntry(af.targetPermanent) !== null) ops.burnRetainerLife(af.targetPermanent, e.amount);
+              break;
+            }
             const who = af.targetMinion;
             if (!who || !findMinion(ops.state, who)) break;
             // Environmental: nobody's damage, so no prevention window opens and
@@ -5140,7 +5215,20 @@ function compileActionCard(spec: CardSpec): CardHandler {
         grantsTitle?: VampireTitle;
         grantsTitleCity?: string;
         becomesSect?: Sect;
+        bearerStillOk?: (actor: MinionState, bearer: MinionState) => boolean;
       } = { statics, tags: [spec.name, ...(eff.tags ?? [])] };
+      // Asked only of a card that must land on another Methuselah's minion.
+      // The older ones land wherever their target is
+      // (docs/lasombra-design.md §7).
+      const filter = eff.targetFilter;
+      if (filter?.othersOnly) r.bearerStillOk = (actor, bearer) => attachTargetOk(filter, actor, bearer);
+      // "Put this card on the target minion" (Shadow Twin superior): asked
+      // only so that a retainer, or a minion that has left play, leaves the
+      // card to burn. docs/lasombra-design.md §8.10
+      if (eff.onActionTarget) {
+        r.bearerFromTarget = true;
+        r.bearerStillOk = () => true;
+      }
       if (eff.locked) r.locked = true;
       if (eff.becomesSect) r.becomesSect = eff.becomesSect;
       // "…to represent the unique Anarch title of Baron of Boston" — the
@@ -5239,9 +5327,12 @@ function compileActionCard(spec: CardSpec): CardHandler {
         locked?: boolean;
         chosenMinion?: MinionId;
         chosenMinions?: MinionId[];
+        auras?: PermanentAura[];
       } = {
         tags: eff.tags ?? [spec.name, "location"],
       };
+      // "All Kiasyd and changeling allies get +1 bleed" (Song of Pan).
+      if (spec.permanent?.auras) r.auras = spec.permanent.auras;
       if (eff.counters !== undefined) r.counters = eff.counters;
       // "Choose a vampire and put this card in play" (Distant Friend): the
       // vampire chosen at announcement goes onto the entry.
@@ -9755,7 +9846,7 @@ export function attachTargets(
       ? [getSeat(state, seatId)]
       : a.scope === "prey"
         ? [getSeat(state, preyOf(state, seatId))]
-        : state.seats.filter((s) => !s.ousted);
+        : state.seats.filter((s) => !s.ousted && (a.scope !== "others" || s.id !== seatId));
   const out: MinionState[] = [];
   for (const s of seats) {
     if (s.ousted) continue;
@@ -10499,6 +10590,25 @@ function compileMasterCard(spec: CardSpec): CardHandler {
             }
             if (options.length === 0) refuse(ctx, "target");
             return options;
+          case "contestLocation":
+            for (const s of ctx.state.seats) {
+              if (s.ousted || s.id === ctx.seat) continue;
+              for (const p of locationsOf(ctx.state, s.id)) {
+                options.push(
+                  makeMasterOption(spec, card, { permanent: p.card.id }, `contest ${s.id}'s ${p.card.name}`),
+                );
+              }
+            }
+            if (options.length === 0) refuse(ctx, "target");
+            return options;
+          case "barPreyMinionThisTurn":
+            // The second minion is asked for next (`prePlayPicks`).
+            for (const m of seat.minions) {
+              if (m.kind !== "vampire" || barPartners(ctx.state, handler, m).length === 0) continue;
+              options.push(makeMasterOption(spec, card, { target: m.id }, `while ${m.name} acts`));
+            }
+            if (options.length === 0) refuse(ctx, "target");
+            return options;
           case "takeControlOfMinion":
             // "…controlled by ANOTHER Methuselah" is in all three cards, so it
             // is the rule here rather than a filter: taking your own minion is
@@ -10581,6 +10691,7 @@ function compileMasterCard(spec: CardSpec): CardHandler {
               if (e.sect !== undefined && u.card.sect !== e.sect) continue;
               if (e.titledOnly && u.card.title === null) continue;
               if (e.discipline !== undefined && disciplinesOf(u.card)[e.discipline] === undefined) continue;
+              if (e.minCapacity !== undefined && capacityOf(u.card) < e.minCapacity) continue;
               options.push(
                 makeMasterOption(spec, card, { target: u.card.id }, `${e.amount} blood to ${u.card.name}`),
               );
@@ -10882,6 +10993,19 @@ function compileMasterCard(spec: CardSpec): CardHandler {
             const t = play.params["target"];
             if (!t) throw new Error(`${spec.name}: no target`);
             ops.emit({ type: "MinionLocked", minion: t });
+            break;
+          }
+          case "contestLocation": {
+            const chosen = play.params["permanent"];
+            if (!chosen) throw new Error(`${spec.name}: no location`);
+            ops.contestLocation(play.card, play.seat, chosen);
+            break;
+          }
+          case "barPreyMinionThisTurn": {
+            const acting = play.params["target"];
+            const minion = play.params["chosen"];
+            if (!acting || !minion) throw new Error(`${spec.name}: no target`);
+            ops.emit({ type: "MinionBarredThisTurn", acting, minion, card: play.card.id, name: spec.name });
             break;
           }
           case "takeControlOfMinion": {
@@ -11543,6 +11667,57 @@ export function permanentCounterGrant(
     resolveGrantedAction(entry, af, ops) {
       if (!g || af.grantedEffect?.key !== "addCounter") return;
       ops.addCounters(entry.card.id, g.amount);
+    },
+  };
+}
+
+/**
+ * "He or she may hunt by stealing 1 blood from another vampire as a Ⓓ
+ * action" (Legacy of Caine) — Week of Nightmares' hunt for the bearer alone.
+ *
+ * Any other vampire: the card doesn't say whose, so one of your own counts,
+ * and such an action is undirected (p. 25). One with no blood is a legal
+ * target, and the hunt then fails [LSJ 20050720-2]. Once per turn for each
+ * copy, as an action granted by a card in play (p. 20). There's no
+ * `resolveGrantedAction`: the engine's `payHunt` pays.
+ * docs/granted-hunts-design.md §3, docs/lasombra-design.md §8.11
+ */
+function bearerStealHuntGrant(
+  name: string,
+  stealth: number,
+): Pick<CardHandler, "actionOptions" | "useActionOption"> {
+  const KEY = "stealHunt";
+  return {
+    actionOptions(entry, owner, ctx) {
+      if (ctx.window !== "turn.minion" || owner.minion === null) return [];
+      const actor = findMinion(ctx.state, owner.minion);
+      if (!actor || actor.controller !== ctx.seat || !canAct(actor)) return [];
+      // "Cannot perform the same action again this turn" names the hunt.
+      if (!canRepeatAction(ctx.state, actor, "hunt")) return [];
+      if ((entry.grantedActionUses ?? []).some((u) => u.minion === actor.id && u.key === KEY)) return [];
+      return ctx.state.seats
+        .filter((s) => !s.ousted)
+        .flatMap((s) => s.minions)
+        .filter((v) => v.kind === "vampire" && v.id !== actor.id && !untargetableBy(v, actor.controller, actor))
+        .map((v) => ({
+          id: `act:${name}:${entry.card.id}:stealhunt:${actor.id}:${v.id}`,
+          kind: "useEntryAction" as const,
+          label: `${actor.name}: hunt — steal 1 blood from ${v.name}`,
+          source: entry.card.id,
+          minion: actor.id,
+          params: { target: v.id },
+          huntAction: true as const,
+        }));
+    },
+    useActionOption(entry, _owner, choice, ops) {
+      const target = choice.params["target"];
+      if (!target) throw new Error(`${name}: no victim`);
+      ops.announceEntryAction(entry, choice.minion, {
+        effect: { key: KEY, params: { target } },
+        actionKind: "hunt",
+        targetMinion: target,
+        stealth,
+      });
     },
   };
 }
@@ -14805,6 +14980,18 @@ export function compileSpec(spec: CardSpec): CardHandler {
       };
     };
   }
+  // Blind Spot's second minion, picked once the first is chosen.
+  if (spec.modes.some((m) => m.effects.some((e) => e.kind === "barPreyMinionThisTurn"))) {
+    handler.prePlayPicks = (option, state) => {
+      const actor = findMinion(state, option.params["target"] ?? "");
+      if (!actor) return null;
+      return {
+        remaining: option.params["chosen"] ? 0 : 1,
+        candidates: barPartners(state, handler, actor).map((m) => m.id),
+        bars: true,
+      };
+    };
+  }
   // What this mode would DO, in families — so an agent can weigh one play
   // against another without reading card text, and the screen could one
   // day say (docs/richer-options-design.md §5). Per MODE, because the
@@ -16798,6 +16985,155 @@ export function compileSpec(spec: CardSpec): CardHandler {
       if (!earlier) ops.emit({ type: "MinionUnlocked", minion: recruiter.id });
     };
   }
+  // "…and this vampire can perform this action again this turn, with the
+  // cost increased by 1 blood (cumulative)" (Nocturn superior). Granted by a
+  // SUCCESSFUL recruit, which is when an ally enters play (p. 22), and only
+  // by this card's own action: a Nocturn that another card brought in
+  // announced something else. The next announcement puts the name back under
+  // the once-a-turn bar (p. 20), so a blocked one, or one at basic, is the
+  // last. docs/lasombra-design.md §8.8
+  if (spec.modes.some((m) => m.statics?.recruitAgain)) {
+    const priorEnter = handler.onEnterPlay?.bind(handler);
+    handler.onEnterPlay = (entry, owner, ops) => {
+      priorEnter?.(entry, owner, ops);
+      const again = entry.statics.recruitAgain;
+      const af = ops.action();
+      if (!again || af?.card?.instance.id !== entry.card.id) return;
+      if (!findMinion(ops.state, af.acting)) return;
+      ops.emit({ type: "ActionRepeatGranted", minion: af.acting, cardName: spec.name, blood: again.blood });
+    };
+  }
+  // "During your discard phase, burn this card and inflict 1 unpreventable
+  // damage on each Kiasyd or changeling ally you control who did not
+  // successfully bleed this turn" (Song of Pan). In torpor too: the card
+  // doesn't say "ready". docs/lasombra-design.md §8.10
+  if (perm?.discardPhaseToll) {
+    const { damage, who } = perm.discardPhaseToll;
+    const priorDiscard = handler.onDiscardPhase?.bind(handler);
+    handler.onDiscardPhase = (entry, owner, turnSeat, ops) => {
+      priorDiscard?.(entry, owner, turnSeat, ops);
+      const you = entry.controller ?? owner.seat;
+      if (turnSeat !== you) return;
+      ops.burnPermanent(entry.card.id);
+      const idle = getSeat(ops.state, you).minions.filter(
+        (m) =>
+          m.bledSuccessfullyThisTurn !== true &&
+          (m.clan === who.clan || (m.kind === "ally" && minionHasTag(m, who.allyTag))),
+      );
+      for (const m of idle) ops.applyEnvironmentalDamage(m.id, damage, false);
+    };
+  }
+  // "After resolution of any political action, if Alvaro abstained (even in
+  // torpor), he can gain 2 blood": he cast no vote and no ballot, titled or
+  // not [LSJ 20010526]. Not asked when he's full, since the blood would
+  // drain away (p. 6). docs/lasombra-design.md §8.9
+  if (perm?.gainIfAbstained) {
+    const { blood } = perm.gainIfAbstained;
+    const hungry = (state: GameState, id: MinionId | null | undefined): MinionState | null => {
+      const v = id ? findMinion(state, id) : null;
+      return v && v.blood < capacityOf(v) ? v : null;
+    };
+    const priorResolved = handler.onPoliticalActionResolved?.bind(handler);
+    handler.onPoliticalActionResolved = (entry, owner, info, ops) => {
+      priorResolved?.(entry, owner, info, ops);
+      if (owner.minion === null || info.casters.includes(owner.minion)) return;
+      if (!hungry(ops.state, owner.minion)) return;
+      ops.raiseChoice({
+        seat: owner.seat,
+        cardName: spec.name,
+        cardId: entry.card.id,
+        key: "gainAbstained",
+        params: { minion: owner.minion },
+        optional: true,
+      });
+    };
+    choiceByKey["gainAbstained"] = {
+      options: (frame, state) => {
+        const v = hungry(state, frame.params["minion"]);
+        return v
+          ? [
+              {
+                id: `choice:${spec.name}:${frame.cardId}:gainAbstained:gain`,
+                kind: "answerChoice" as const,
+                label: `${v.name} gains ${blood} blood`,
+                params: { gives: String(Math.min(blood, capacityOf(v) - v.blood)), target: v.id },
+              },
+            ]
+          : [];
+      },
+      apply: (frame, _choice, ops) => {
+        const v = hungry(ops.state, frame.params["minion"]);
+        if (v) ops.emit({ type: "BloodGained", minion: v.id, amount: blood });
+      },
+    };
+  }
+  // "If Antonio performs a political action whose referendum passes, he can
+  // unlock during the discard phase." Every referendum is a minion's action,
+  // so the calling vampire is the one who performed it.
+  if (perm?.freeDiscardUnlockOnPass) {
+    const priorPassed = handler.onReferendumPassed?.bind(handler);
+    handler.onReferendumPassed = (entry, owner, info, ops) => {
+      priorPassed?.(entry, owner, info, ops);
+      if (owner.minion !== null && info.callingMinion === owner.minion) {
+        ops.grantFreeDiscardPhaseUnlock(owner.minion);
+      }
+    };
+  }
+  // "If the attached vampire is burned or sent to torpor, this card is
+  // burned and the acting vampire gets +X votes" (Political Struggle). The
+  // acting vampire is the one that announced the card, kept as it lands. X
+  // is read before the event, so the bearer still has its title, however it
+  // is burned [LSJ 19990119], and before any blood hunt [LSJ 20050707].
+  // docs/lasombra-design.md §8.9
+  if (perm?.votesFromLostBearer) {
+    const priorEnter = handler.onEnterPlay?.bind(handler);
+    handler.onEnterPlay = (entry, owner, ops) => {
+      priorEnter?.(entry, owner, ops);
+      const af = ops.action();
+      if (af) entry.chosen = af.acting;
+    };
+    const priorLeave = handler.onLeaveReady?.bind(handler);
+    handler.onLeaveReady = (entry, owner, info, ops) => {
+      priorLeave?.(entry, owner, info, ops);
+      if (owner.minion === null || info.minion !== owner.minion || info.how === "removed") return;
+      const bearer = findMinion(ops.state, owner.minion);
+      const votes = bearer ? standingVotes(ops.state, bearer) : 0;
+      ops.burnPermanent(entry.card.id);
+      const winner = entry.chosen ? findMinion(ops.state, entry.chosen) : null;
+      if (winner && votes > 0) {
+        ops.emit({ type: "VotesGained", minion: winner.id, amount: votes, source: spec.name });
+      }
+    };
+  }
+  // "…add UP TO 4 blood" (Jake Washington): how much, once he has burned.
+  // Never more than the vampire can hold, since the rest would drain away
+  // (p. 6).
+  if (perm?.allyAbilities?.unlockBurnForBlood) {
+    const { upTo } = perm.allyAbilities.unlockBurnForBlood;
+    const most = (state: GameState, id: string | undefined): number => {
+      const v = findMinion(state, id ?? "");
+      return v ? Math.min(upTo, Math.max(0, capacityOf(v) - v.blood)) : 0;
+    };
+    choiceByKey["addUpTo"] = {
+      options: (frame, state) => {
+        const v = findMinion(state, frame.params["target"] ?? "");
+        const out: LegalOption[] = [];
+        for (let n = 1; n <= most(state, frame.params["target"]); n++) {
+          out.push({
+            id: `choice:${spec.name}:${frame.cardId}:addUpTo:${n}`,
+            kind: "answerChoice" as const,
+            label: `Add ${n} blood to ${v!.name}`,
+            params: { gives: String(n), target: v!.id },
+          });
+        }
+        return out;
+      },
+      apply: (frame, choice, ops) => {
+        const n = Math.min(Number(choice.params["gives"] ?? "0"), most(ops.state, frame.params["target"]));
+        if (n > 0) ops.emit({ type: "BloodGained", minion: frame.params["target"]!, amount: n });
+      },
+    };
+  }
   // "During your unlock phase, burn this ally" — and, at superior, "you
   // can burn 1 pool instead" (Spectral Servitor). Per-mode, so it is read
   // off the ENTRY's statics rather than the spec.
@@ -17213,6 +17549,13 @@ export function compileSpec(spec: CardSpec): CardHandler {
     // act:<Name>:<cardId>:counter:<actor>
     providers.push({ owns: (id) => id.includes(":counter:"), ...permanentCounterGrant(spec) });
   }
+  if (spec.permanent?.bearerStealHunt) {
+    // act:<Name>:<cardId>:stealhunt:<actor>:<victim>
+    providers.push({
+      owns: (id) => id.includes(":stealhunt:"),
+      ...bearerStealHuntGrant(spec.name, spec.permanent.bearerStealHunt.stealth),
+    });
+  }
   if (spec.permanent?.searchEquipGrant) {
     // act:<Name>:<cardId>:equip:<actor>
     providers.push({ owns: (id) => id.includes(":equip:"), ...searchEquipGrant(spec) });
@@ -17469,7 +17812,55 @@ export function compileSpec(spec: CardSpec): CardHandler {
   addDeclinedBleedBonus(spec, handler);
   addOptionCost(spec, handler);
   addRehomeChoice(handler);
+  addBearerPoison(spec, handler);
   return handler;
+}
+
+/**
+ * "Put 1 poison counter on this card each time this vampire plays a card
+ * requiring Vicissitude [vic]. If the number of poison counters on this card
+ * is greater than this vampire's capacity, burn this vampire at the end of
+ * the current action or combat" (Vicissitude Poisoning).
+ *
+ * - The level played decides what the card requires, so another mode of a
+ *   two-Discipline card doesn't count. A canceled card is still played
+ *   [ANK 20190104], and `onCardPlayed` runs before any cancel.
+ * - A master's or an event's `minion` is a target, not the player.
+ * - The count is compared as each combat and each action ends, not
+ *   remembered from when it was passed: a capacity that has grown past it by
+ *   then saves the vampire. docs/lasombra-design.md §5 question 9, §8.11
+ */
+function addBearerPoison(spec: CardSpec, handler: CardHandler): void {
+  const poison = spec.permanent?.bearerPoison;
+  if (!poison) return;
+  const priorPlayed = handler.onCardPlayed?.bind(handler);
+  const priorCombat = handler.onCombatEnded?.bind(handler);
+  const priorAction = handler.onActionEnded?.bind(handler);
+  const burnIfPoisoned = (
+    entry: PermanentInPlay,
+    owner: { minion: MinionId | null },
+    ops: EngineOps,
+  ): void => {
+    const bearer = owner.minion === null ? null : findMinion(ops.state, owner.minion);
+    if (bearer && (entry.counters ?? 0) > capacityOf(bearer)) ops.burnMinion(bearer.id);
+  };
+  handler.onCardPlayed = (entry, owner, info, ops) => {
+    priorPlayed?.(entry, owner, info, ops);
+    if (owner.minion === null || info.minion !== owner.minion) return;
+    const played = ops.registry[info.name];
+    if (!played || played.isMasterCard || played.isEventCard) return;
+    if ((played.requiresDisciplines?.(info.mode, info.variant) ?? []).includes(poison.discipline)) {
+      ops.addCounters(entry.card.id, 1);
+    }
+  };
+  handler.onCombatEnded = (entry, owner, info, ops) => {
+    priorCombat?.(entry, owner, info, ops);
+    burnIfPoisoned(entry, owner, ops);
+  };
+  handler.onActionEnded = (entry, owner, ops) => {
+    priorAction?.(entry, owner, ops);
+    burnIfPoisoned(entry, owner, ops);
+  };
 }
 
 /**
@@ -17503,7 +17894,13 @@ function addRehomeChoice(handler: CardHandler): void {
     const from = ops.state.seats
       .flatMap((s) => s.minions)
       .find((m) => m.attached.some((p) => p.card.id === frame.cardId));
-    if (!from || !to || from.id === to || !findMinion(ops.state, to)) return;
+    if (!to || from?.id === to || !findMinion(ops.state, to)) return;
+    // The minion it came off can have left play while it was contested
+    // (Political Seizure). docs/lasombra-design.md §8.11
+    if (!from) {
+      ops.moveAttachment(frame.cardId, to);
+      return;
+    }
     ops.emit({ type: "EquipmentMoved", cardId: frame.cardId, from: from.id, to });
   };
 }
@@ -17929,6 +18326,13 @@ function addCryptAbilities(
       // "…to a ready VAMPIRE you control" (Procurer).
       (!ga.vampiresOnly || m.kind === "vampire") &&
       (!ga.others || (m.id !== actor.id && m.sect === ga.others.sect));
+    /** Is `m` who the `unlockVampire` arm's card names? Asked at
+     *  announcement, and again as the action resolves. */
+    const unlockTargetOk = (m: MinionState): boolean =>
+      m.kind === "vampire" &&
+      isReady(m) &&
+      (ga.notSect === undefined || m.sect !== ga.notSect) &&
+      (ga.minCapacity === undefined || capacityOf(m) >= ga.minCapacity);
     /** Every legal answer to this action, each carrying its own params.
      *  Enumerated at ANNOUNCEMENT (p. 25), so a blocked action has
      *  already fixed what it would have done. */
@@ -17993,6 +18397,26 @@ function addCryptAbilities(
               targetMinion: m.id,
               ...(ga.others ? { onTarget: "helps" as const } : {}),
             });
+          }
+          break;
+        }
+        case "unlockVampire": {
+          // "…unlock a ready non-Camarilla vampire with capacity 8 or more"
+          // (Mylan Horseed): the card names no controller, so any
+          // Methuselah's [PIB 20121028]. An unlocked one has nothing to
+          // unlock (docs/futile-options-design.md).
+          for (const s of state.seats) {
+            if (s.ousted) continue;
+            for (const m of s.minions) {
+              if (!m.locked || !unlockTargetOk(m)) continue;
+              out.push({
+                key: `unlock:${m.id}`,
+                label: `unlock ${m.name}${s.id === seat ? "" : ` (${s.id})`}`,
+                params: { target: m.id },
+                targetMinion: m.id,
+                onTarget: "helps",
+              });
+            }
           }
           break;
         }
@@ -18494,6 +18918,14 @@ function addCryptAbilities(
             amount = Math.min(amount, Math.max(0, capacityOf(m) - m.blood));
           }
           if (amount > 0) ops.emit({ type: "BloodGained", minion: m.id, amount });
+          return;
+        }
+        case "unlockVampire": {
+          // A target that has gone to torpor or changed sect since the
+          // announcement: the action succeeds and does nothing
+          // [LSJ 20070411].
+          const m = p["target"] ? findMinion(ops.state, p["target"]) : null;
+          if (m?.locked && unlockTargetOk(m)) ops.emit({ type: "MinionUnlocked", minion: m.id });
           return;
         }
         case "addCounterToAlly": {
@@ -20278,6 +20710,37 @@ function addEquipmentAbilities(spec: CardSpec, handler: CardHandler): void {
       }
     }
 
+    // "Lock as an action directed at this Lasombra is announced to have that
+    // action fail" (Zaire River Ferry). No "ready" printed, so a bearer in
+    // torpor is covered too [LSJ 20011022]. docs/lasombra-design.md §8.10
+    const ltf = eq.lockToFailAction;
+    if (ltf && !entry.locked && ctx.action && bearer.clan === ltf.bearerClan) {
+      const af = ctx.action;
+      if (af.directed && af.targetMinion === bearer.id && asAnnouncedOpen(ctx, af)) {
+        out.push({
+          id: `ability:${spec.name}:${entry.card.id}:lockfail`,
+          kind: "useAbility",
+          label: `${spec.name}: lock to make this action fail`,
+          source: entry.card.id,
+          params: { do: "lockfail" },
+        });
+      }
+    }
+    // "Lock to give this Lasombra +1 stealth."
+    const lfs = eq.lockForStealth;
+    if (lfs && !entry.locked && ctx.action && bearer.clan === lfs.bearerClan) {
+      const af = ctx.action;
+      if (af.acting === bearer.id && stealthNeeded(ctx.state, af, ctx.blockAttempt)) {
+        out.push({
+          id: `ability:${spec.name}:${entry.card.id}:stealth`,
+          kind: "useAbility",
+          label: `${spec.name}: lock for +${lfs.amount} stealth`,
+          source: entry.card.id,
+          params: { do: "stealth" },
+        });
+      }
+    }
+
     // "They can burn this card before range is determined to end combat."
     if (eq.burnToEndCombat && ctx.window === "combat.beforeRange" && ctx.combat) {
       const cf = ctx.combat;
@@ -20414,6 +20877,23 @@ function addEquipmentAbilities(spec: CardSpec, handler: CardHandler): void {
         amount: eq.burnBloodToFailAction.blood,
       });
       ops.failAction();
+      return;
+    }
+    if (act === "lockfail" && eq.lockToFailAction) {
+      ops.lockPermanent(entry.card.id);
+      ops.failAction();
+      return;
+    }
+    if (act === "stealth" && eq.lockForStealth) {
+      const af = ops.action();
+      if (!af) return;
+      ops.lockPermanent(entry.card.id);
+      ops.emit({
+        type: "StealthModified",
+        actionId: af.actionId,
+        delta: eq.lockForStealth.amount,
+        source: spec.name,
+      });
       return;
     }
     if (act === "unblockable" && eq.announceUnblockable && owner.minion) {
@@ -21366,6 +21846,26 @@ function addAllyAbilities(spec: CardSpec, handler: CardHandler): void {
           });
         }
       }
+      // "…burn Jake to add up to 4 blood to a READY vampire with NO BLOOD":
+      // one option per vampire, whoever controls them; the amount is asked
+      // once Jake has burned.
+      if (ab?.unlockBurnForBlood) {
+        for (const s of ctx.state.seats) {
+          if (s.ousted) continue;
+          for (const v of s.minions) {
+            if (v.kind !== "vampire" || !isReady(v) || v.blood > 0 || !canGainBlood(v)) continue;
+            out.push({
+              id: `ability:${spec.name}:${entry.card.id}:burnforblood:${v.id}`,
+              kind: "useAbility",
+              label: `Burn ${spec.name} to add up to ${ab.unlockBurnForBlood.upTo} blood to ${v.name}${
+                s.id === owner.seat ? "" : ` (${s.id})`
+              }`,
+              source: entry.card.id,
+              params: { do: "burnforblood", target: v.id },
+            });
+          }
+        }
+      }
       const siphon = ab?.unlockSiphon;
       if (siphon && !entry.usedThisPhase) {
         // "…not to exceed its starting life": an ally's `capacity` field
@@ -21715,6 +22215,17 @@ function addAllyAbilities(spec: CardSpec, handler: CardHandler): void {
       case "burnunlock":
         ops.emit({ type: "MinionUnlocked", minion: choice.params["target"]! });
         ops.burnMinion(me);
+        return;
+      case "burnforblood":
+        ops.burnMinion(me);
+        ops.raiseChoice({
+          seat: owner.seat,
+          cardName: spec.name,
+          cardId: entry.card.id,
+          key: "addUpTo",
+          params: { target: choice.params["target"]! },
+          optional: false,
+        });
         return;
       case "stealth": {
         const af = ops.action();
@@ -22249,9 +22760,14 @@ function discardPhaseCountdown(handler: CardHandler): void {
 }
 
 function burnAtControllerUnlock(handler: CardHandler): void {
-  const priorUnlock = handler.onControllerUnlock;
-  handler.onControllerUnlock = (entry, owner, ops) => {
-    priorUnlock?.(entry, owner, ops);
+  // YOUR unlock phase is the card's controller's (p. 16), who may not control
+  // its bearer (Shadow Twin). `onControllerUnlock` fires in the bearer's
+  // controller's, so this asks at every unlock phase.
+  // docs/lasombra-design.md §8.10
+  const priorUnlock = handler.onAnyUnlock?.bind(handler);
+  handler.onAnyUnlock = (entry, owner, unlockingSeat, ops) => {
+    priorUnlock?.(entry, owner, unlockingSeat, ops);
+    if (unlockingSeat !== (entry.controller ?? owner.seat)) return;
     ops.burnPermanent(entry.card.id);
   };
 }

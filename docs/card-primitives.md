@@ -53,7 +53,7 @@ compiler is the single place where card-type rules live:
 | `redirectBleed` | lockSelf | `TargetChanged` (+ `MinionLocked`) | never while a block attempt is ongoing (p. 27 B.2); target may not be the acting minion's controller or an ousted seat |
 | `actionBleed` | bonus | (announces a bleed action) | action cards only; the acting minion must not have bled this turn; the bonus is not "(limited)" |
 | `actionStealth` | amount | `StealthModified` at announce | action cards only — "+1 stealth action" |
-| `addUncontrolledBlood` | amount, youngerOnly | `UncontrolledBloodAdded` on success | action cards only; target (an uncontrolled vampire, younger than the actor if required) fixed at announcement |
+| `addUncontrolledBlood` | amount, youngerOnly, minCapacity | `UncontrolledBloodAdded` on success | action cards, and masters (Zillah's Valley); target (an uncontrolled vampire, younger than the actor if required) fixed at announcement |
 | `strikeHandBonus` | bonus | strike set | combat, choose-strike window, own strike unchosen |
 | `strikeCombatEnds` | unlockSelf | strike set (+`MinionUnlocked`) | combat, choose-strike window; resolves before all other strikes |
 | `setStrength` | value | `StrengthSet` | combat, before-range window; lasts the whole combat (frame-scoped) |
@@ -260,6 +260,46 @@ Aurora, Luca, Leopold), and a weapon's second strike is
 `weapon.superiorStrike` (Tinglestripe). See docs/lasombra-design.md §8.6. For
 what a strike or a card takes from the opponent, see §8.7: `stealMaster`,
 `strikeBurnAllyOrRetainer`, `endsCombatAfter`, and `combatBloodDrain`.
+
+Shapes from docs/lasombra-design.md §8.8 (tests/cards/lasombra-allies.test.ts)
+and §8.9 (tests/cards/lasombra-ballots.test.ts):
+
+| Field | What it does | Card |
+|---|---|---|
+| `grantedAction.do: "unlockVampire"` | an action to unlock any ready vampire, with `notSect` and `minCapacity` | Mylan Horseed |
+| `allyAbilities.unlockBurnForBlood` | burn the ally in your unlock phase to add up to N blood to an empty ready vampire | Jake Washington |
+| `playsAsVampireExcept` (static) | card types that an ally can't play "as a vampire" | Nocturn |
+| `recruitAgain` (static) | after a successful recruit, the vampire can repeat it this turn for more blood | Nocturn |
+| `ballots` (static) | ballots in the prisci block, beside the title's | Gratiano (G2) |
+| `gainIfAbstained` | blood after a political action in which this vampire cast nothing | Alvaro (G2) |
+| `freeDiscardUnlockOnPass` | a free unlock in the discard phase after its referendum passes | Antonio Delgado (G2) |
+| `votesFromLostBearer` | the acting vampire gains the bearer's votes when the bearer is burned or goes to torpor | Political Struggle |
+| `attachSelf.targetFilter.othersOnly` | another Methuselah's minion, asked again as the card lands | Political Struggle |
+
+The hook `onPoliticalActionResolved` says which vampires cast in a political
+action's referendum, once that referendum is over. `onActionResolved` fires
+before it's called.
+
+Shapes from docs/lasombra-design.md §8.10 (tests/cards/lasombra-naming.test.ts)
+and §8.11 (tests/cards/lasombra-kernel-masters.test.ts):
+
+| Field | What it does | Card |
+|---|---|---|
+| `barPreyMinionThisTurn` | while one vampire of yours acts this turn, a chosen minion of your prey's can't block or play reactions | Blind Spot |
+| `actionDamageMinion.any` | any minion or retainer, ready or in torpor | Shadow Twin |
+| `attachSelf.onActionTarget` | the card goes on the minion that its other clause named | Shadow Twin |
+| `putInPlayOnSuccess.unlockActor` | unlock the acting minion as the card enters play | Song of Pan |
+| `aura.tag` | an aura for minions with one tag, such as `changeling` | Song of Pan |
+| `discardPhaseToll` | burn the card as your discard phase begins, and damage your minions that didn't bleed successfully | Song of Pan |
+| `equipmentAbilities.lockToFailAction`, `lockForStealth` | lock the equipment to make an action directed at the bearer fail, or for stealth in the bearer's action | Zaire River Ferry |
+| `attach.scope: "others"` | a master on another Methuselah's minion only | Legacy of Caine |
+| `cannotHuntAsNormal` (static) | bars the basic hunt, and no other hunt | Legacy of Caine |
+| `bearerStealHunt` | the bearer can hunt by stealing 1 blood from another vampire | Legacy of Caine |
+| `bearerPoison` | 1 counter for each card of a Discipline that the bearer plays, and a burn when they pass its capacity | Vicissitude Poisoning |
+| `contestLocation` | contest another Methuselah's location as if this were the same card | Political Seizure |
+
+The hook `onActionEnded` fires as an action leaves the stack, successful or
+not, before any combat that it queued.
 
 Votes-during-polling gate (docs/polling-votes-design.md,
 tests/cards/polling-votes.test.ts): the `referendum.polling` window

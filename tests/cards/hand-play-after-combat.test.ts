@@ -23,6 +23,7 @@ import { handCardDef } from "../../src/ui/handcards.ts";
 import { handPrecons } from "../../src/ui/handprecons.ts";
 import { narrate } from "../../src/ui/narrate.ts";
 import { makeAlly, registryWithout, runTrace, threeSeatGame } from "../engine/fixtures.ts";
+import { asHalfBuilt } from "./hand-precon-fixture.ts";
 
 const catalog = catalogFile as unknown as CatalogFile;
 const card = (name: string): CatalogCard => {
@@ -490,7 +491,10 @@ describe("Oubliette beside Fast Reaction's window after the block combat", () =>
 // ---------------------------------------------------------------------------
 
 describe("Parliament of Shadows", () => {
-  const deckOf = (file: CatalogFile) => handPrecons(file).find((p) => p.name === "Parliament of Shadows");
+  // Every card in it is built (Bundle G wave G8), so the registry deals it.
+  // These tests ask whether hand play carries it with the two unbuilt.
+  const deckOf = (file: CatalogFile) =>
+    handPrecons(asHalfBuilt(file, "Sabbat Preconstructed", "Parliament of Shadows", [OUB, "Carolina Vález (G5)"]))[0];
 
   // Dealable from 0.13.49 until §14.16 (0.13.52), whose vampire-reader
   // audit refused Carolina Vález's "immune to damage from allies and
@@ -498,6 +502,7 @@ describe("Parliament of Shadows", () => {
   it("is no longer held back by Oubliette, nor by Carolina Vález: it is dealable", () => {
     const deck = deckOf(catalog);
     expect(deck).toBeDefined();
+    expect(deck!.byHand).toBeGreaterThan(0);
     expect(deck!.blocked).toEqual([]);
     expect(deck!.problems).toEqual([]);
     expect(deck!.dealable).toBe(true);

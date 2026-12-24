@@ -212,6 +212,9 @@ export const EVENT_SIGHT: { [K in GameEvent["type"]]: Sight<EventOf<K>> } = {
   ContestPaid: PUBLIC,
   ContestYielded: PUBLIC,
   ContestWon: PUBLIC,
+  // Political Seizure contests in the open, and what it takes is face up.
+  ContestLapsed: PUBLIC,
+  ContestSeized: PUBLIC,
   TitleContested: PUBLIC,
   TitleYielded: PUBLIC,
   PermanentShuffledIntoLibrary: { saw: bySeat, ids: ["cardId"], names: [], rekey: true },
@@ -263,6 +266,8 @@ export const EVENT_SIGHT: { [K in GameEvent["type"]]: Sight<EventOf<K>> } = {
   VotesChanged: PUBLIC,
   ReferendumCancelled: PUBLIC,
   MinionExpelled: PUBLIC,
+  ActionRepeatGranted: PUBLIC,
+  VotesGained: PUBLIC,
   UncontrolledBloodAdded: { saw: bySeat, ids: ["minion"], names: [], rekey: false },
   UncontrolledBloodBurned: { saw: bySeat, ids: ["minion"], names: [], rekey: false },
   // "Choose a vampire in your uncontrolled region" (Gather): the event names

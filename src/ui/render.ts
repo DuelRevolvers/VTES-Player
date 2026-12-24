@@ -515,6 +515,8 @@ function minionTile(m: MinionState, highlight: boolean, ctx: TableCtx | null): s
     m.inTorpor ? `<span class="badge torpor">torpor</span>` : "",
     m.awake ? `<span class="badge awake">awake</span>` : "",
     m.title ? `<span class="badge title">${esc(TITLE_BADGE[m.title] ?? m.title)}</span>` : "",
+    // Political Struggle's, which no card in play shows any more.
+    m.votesGained ? `<span class="badge title">+${m.votesGained} votes</span>` : "",
   ].join("");
   const counters = m.counters
     ? Object.entries(m.counters)
@@ -2134,7 +2136,12 @@ function contestedPanel(state: GameState, seatId: string | null): string {
   if (!seatId) return "";
   const seat = state.seats.find((s) => s.id === seatId);
   if (!seat) return "";
-  const cards = (seat.contested ?? []).map((c) => c.card);
+  // Political Seizure contests a location that isn't its own copy, so its
+  // name alone wouldn't say what is contested.
+  const cards = (seat.contested ?? []).map((c) => ({
+    name: c.card.name,
+    label: c.contests ? `${c.card.name} (contests ${c.contests.name})` : c.card.name,
+  }));
   return `
     <div class="scrim" id="contested-scrim"></div>
     <div class="settings ashheap" id="contestedview" role="dialog" aria-label="Contested cards">
@@ -2154,7 +2161,7 @@ function contestedPanel(state: GameState, seatId: string | null): string {
             : `<div class="cardgrid">${cards
                 .map(
                   (c) => `<div class="gridcard">${cardImage(c.name, "small")}
-                    <span class="gcname">${esc(c.name)}</span></div>`,
+                    <span class="gcname">${esc(c.label)}</span></div>`,
                 )
                 .join("")}</div>`
         }

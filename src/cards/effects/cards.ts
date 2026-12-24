@@ -6153,6 +6153,68 @@ export const cardSpecs: CardSpec[] = [
       },
     ],
   },
+  // --- Bundle G, wave G9: votes and ballots
+  // (docs/lasombra-design.md §1, §8.9) ---
+  {
+    // "Reduce a bleed against you by 1.
+    //  Only usable during a referendum. This Kiasyd gains 4 votes."
+    // Not in a referendum that passes automatically [PIB 20150105]: that
+    // one has no polling step to play it in.
+    krcgId: 100437,
+    name: "Covincraft",
+    cardType: "reaction",
+    bloodCost: 0,
+    requiresClan: ["Kiasyd"],
+    usable: [],
+    modes: [
+      {
+        level: "basic",
+        discipline: null,
+        variant: "reduce",
+        usable: ["bleedTargetsYou"],
+        effects: [{ kind: "modifyBleed", amount: -1, limited: false }],
+      },
+      { level: "basic", discipline: null, variant: "votes", effects: [{ kind: "modifyVotes", amount: 4 }] },
+    ],
+  },
+  {
+    // "+1 stealth action.
+    //  Ⓓ Put this card on a ready vampire controlled by another Methuselah.
+    //  The acting vampire can enter combat with the attached vampire as a +1
+    //  stealth Ⓓ action. If the attached vampire is burned or sent to
+    //  torpor, this card is burned and the acting vampire gets +X votes,
+    //  where X is the number of non-contested votes this vampire has."
+    // Only the vampire who performed the action gets the rush and the
+    // votes. It prints no "only one", so copies stack.
+    krcgId: 101418,
+    name: "Political Struggle",
+    cardType: "action",
+    bloodCost: 0,
+    requiresClan: ["Lasombra"],
+    permanent: {
+      where: "bearer",
+      statics: {},
+      tags: [],
+      rushGrant: { who: { scope: "chosen" }, target: { scope: "bearer" }, stealth: 1 },
+      votesFromLostBearer: true,
+    },
+    usable: [],
+    modes: [
+      {
+        level: "basic",
+        discipline: null,
+        effects: [
+          { kind: "actionStealth", amount: 1 },
+          {
+            kind: "attachSelf",
+            target: "anyMinion",
+            targetFilter: { kind: "vampire", othersOnly: true },
+            stacks: true,
+          },
+        ],
+      },
+    ],
+  },
   // --- Bundle G, wave G6: strikes that a card gives each round
   // (docs/lasombra-design.md §1, §8.6) ---
   {
@@ -11924,6 +11986,87 @@ export const cardSpecs: CardSpec[] = [
     ],
   },
   {
+    // "Add 4 blood to a vampire in your uncontrolled region with capacity 8
+    // or more." docs/lasombra-design.md §8.8
+    krcgId: 102207,
+    name: "Zillah's Valley",
+    cardType: "master",
+    bloodCost: 0,
+    poolCost: 5,
+    usable: [],
+    modes: [
+      {
+        level: "basic",
+        discipline: null,
+        effects: [{ kind: "addUncontrolledBlood", amount: 4, youngerOnly: false, minCapacity: 8 }],
+      },
+    ],
+  },
+  {
+    // "Choose a vampire you control and an ally or younger vampire controlled
+    // by your prey. While the first chosen vampire is acting this turn, the
+    // other chosen minion cannot block or play reaction cards."
+    // docs/lasombra-design.md §8.10
+    krcgId: 100188,
+    name: "Blind Spot",
+    cardType: "master",
+    bloodCost: 0,
+    usable: [],
+    modes: [{ level: "basic", discipline: null, effects: [{ kind: "barPreyMinionThisTurn" }] }],
+  },
+  {
+    // "Put this card on a vampire with a capacity above 6 controlled by
+    // another Methuselah. This vampire cannot hunt as normal. He or she may
+    // hunt by stealing 1 blood from another vampire as a Ⓓ action."
+    // docs/lasombra-design.md §8.11
+    krcgId: 101086,
+    name: "Legacy of Caine",
+    cardType: "master",
+    bloodCost: 0,
+    usable: [],
+    modes: [{ level: "basic", discipline: null, effects: [] }],
+    permanent: {
+      where: "bearer",
+      statics: { cannotHuntAsNormal: true },
+      attach: { scope: "others", kind: "vampire", minCapacity: 7 },
+      bearerStealHunt: { stealth: 1 },
+    },
+  },
+  {
+    // "Put this card on a Tzimisce. Put 1 poison counter on this card each
+    // time this vampire plays a card requiring Vicissitude [vic]. If the
+    // number of poison counters on this card is greater than this vampire's
+    // capacity, burn this vampire at the end of the current action or
+    // combat." docs/lasombra-design.md §8.11
+    krcgId: 102117,
+    name: "Vicissitude Poisoning",
+    cardType: "master",
+    bloodCost: 0,
+    usable: [],
+    modes: [{ level: "basic", discipline: null, effects: [] }],
+    permanent: {
+      where: "bearer",
+      statics: {},
+      attach: { scope: "any", kind: "vampire", clan: "Tzimisce" },
+      bearerPoison: { discipline: "vic" },
+    },
+  },
+  {
+    // "Choose a location controlled by another Methuselah. This card contests
+    // the chosen location as if it were the same card, even if the other
+    // location is not unique. If the last copy of that location would be
+    // yielded, instead burn this card and take control of the other card,
+    // face up." The Lasombra icon on a master is no requirement (p. 10).
+    // docs/lasombra-design.md §8.11
+    krcgId: 101416,
+    name: "Political Seizure",
+    cardType: "master",
+    bloodCost: 0,
+    poolCost: 2,
+    usable: [],
+    modes: [{ level: "basic", discipline: null, effects: [{ kind: "contestLocation" }] }],
+  },
+  {
     krcgId: 101217,
     name: "Minion Tap",
     cardType: "master",
@@ -12312,6 +12455,26 @@ export const cardSpecs: CardSpec[] = [
     ],
   },
   {
+    // "Demon with 2 life. [obt] Shade inflicts 1 damage on the opposing
+    // minion each round of combat during normal strike resolution at close
+    // range. [OBT] As above, but Shade has 3 life."
+    // docs/lasombra-design.md §8.8
+    krcgId: 101734,
+    name: "Shade",
+    cardType: "retainer",
+    bloodCost: 1,
+    permanent: {
+      where: "bearer",
+      statics: { combatRoundDamage: { amount: 1, ranged: false } },
+      tags: ["demon"],
+    },
+    usable: [],
+    modes: [
+      { level: "basic", discipline: "obt", retainerLife: 2, effects: [] },
+      { level: "superior", discipline: "obt", retainerLife: 3, effects: [] },
+    ],
+  },
+  {
     krcgId: 100568,
     name: "Dog Pack",
     requiresClan: ["Gangrel"],
@@ -12650,6 +12813,57 @@ export const cardSpecs: CardSpec[] = [
       statics: { cannotBlockKind: "vampire" },
       tags: ["mortal"],
       allyAbilities: { lockToHealAlly: { life: 1 } },
+    },
+    usable: [],
+    modes: [{ level: "basic", discipline: null, effects: [] }],
+  },
+  {
+    // "Unique changeling with 1 life. 0 strength, 1 bleed. Once each combat,
+    // Mylan can strike: dodge. He can unlock a ready non-Camarilla vampire
+    // with capacity 8 or more as a +1 stealth action. Mylan cannot block
+    // vampires." The action is directed at another Methuselah's vampire and
+    // undirected on yours [PIB 20121028]. docs/lasombra-design.md §8.8
+    krcgId: 101261,
+    name: "Mylan Horseed",
+    cardType: "ally",
+    bloodCost: 0,
+    poolCost: 1,
+    unique: true,
+    ally: { life: 1, strength: 0, bleed: 1, subtype: "changeling" },
+    permanent: {
+      where: "bearer",
+      statics: { cannotBlockKind: "vampire" },
+      tags: [],
+      grantsStrikePerCombat: { kind: "dodge" },
+      grantedAction: {
+        do: "unlockVampire",
+        stealth: 1,
+        directed: true,
+        notSect: "camarilla",
+        minCapacity: 8,
+      },
+    },
+    usable: [],
+    modes: [{ level: "basic", discipline: null, effects: [] }],
+  },
+  {
+    // "Unique. Put this card in play; it becomes a unique mortal ally with 1
+    // life, 0 strength and 0 bleed. During your unlock phase, you can burn
+    // Jake to add up to 4 blood to a ready vampire with no blood." He's a
+    // master card everywhere but in play [LSJ 20071014], and he enters
+    // without being recruited, so he can act at once (p. 22).
+    // docs/lasombra-design.md §8.8
+    krcgId: 101019,
+    name: "Jake Washington",
+    cardType: "master",
+    bloodCost: 0,
+    unique: true,
+    ally: { life: 1, strength: 0, bleed: 0, subtype: "mortal" },
+    permanent: {
+      where: "bearer",
+      statics: {},
+      tags: [],
+      allyAbilities: { unlockBurnForBlood: { upTo: 4 } },
     },
     usable: [],
     modes: [{ level: "basic", discipline: null, effects: [] }],
@@ -22236,6 +22450,41 @@ export const cardSpecs: CardSpec[] = [
     ],
   },
   {
+    // "Demon with 1 life. 1 strength, 1 bleed.
+    //  [obt] Nocturn can perform actions the turn it is recruited. Unlock
+    //  this vampire if this is their first successful recruit ally action
+    //  this turn. Nocturn can play non-ally cards requiring basic
+    //  Obtenebration [obt] as a vampire. Burn Nocturn during your unlock
+    //  phase.
+    //  [OBT] As above, and this vampire can perform this action again this
+    //  turn, with the cost increased by 1 blood (cumulative)."
+    // docs/lasombra-design.md §8.8
+    krcgId: 101293,
+    name: "Nocturn",
+    cardType: "ally",
+    bloodCost: 1,
+    poolCost: 0,
+    ally: {
+      life: 1,
+      strength: 1,
+      bleed: 1,
+      subtype: "demon",
+      actsWhenRecruited: true,
+      unlockRecruiterOnFirst: true,
+      playsAsVampire: { obt: "basic" },
+    },
+    permanent: {
+      where: "bearer",
+      statics: { playsAsVampireExcept: ["ally"], unlockSelfBurn: {} },
+      tags: [],
+    },
+    usable: [],
+    modes: [
+      { level: "basic", discipline: "obt", effects: [] },
+      { level: "superior", discipline: "obt", statics: { recruitAgain: { blood: 1 } }, effects: [] },
+    ],
+  },
+  {
     // "Zombie with 6 life. 3 strength, 0 bleed.
     //  [obl] After this ally enters play, burn it unless you remove an
     //  ally or vampire in your ash heap from the game. This ally cannot
@@ -23410,6 +23659,162 @@ export const cardSpecs: CardSpec[] = [
     },
     usable: [],
     modes: [{ level: "basic", discipline: null, effects: [] }],
+  },
+  {
+    // "While in play, this equipment card represents a location and does not
+    //  count as equipment. Haven. Unique. Lock as an action directed at this
+    //  Lasombra is announced to have that action fail. Lock to give this
+    //  Lasombra +1 stealth. A vampire can have only one haven."
+    // A new controller may put it on any minion [RTR 19960112], so each
+    // ability asks for a Lasombra; it's a haven on anybody.
+    // docs/lasombra-design.md §8.10
+    krcgId: 102203,
+    name: "Zaire River Ferry",
+    cardType: "equipment",
+    bloodCost: 2,
+    poolCost: 0,
+    unique: true,
+    requiresClan: ["Lasombra"],
+    permanent: {
+      where: "bearer",
+      statics: {},
+      tags: ["location", "notEquipment", "haven"],
+      notEquipment: true,
+      exclusiveKey: "haven",
+      equipmentAbilities: {
+        lockToFailAction: { bearerClan: "Lasombra" },
+        lockForStealth: { amount: 1, bearerClan: "Lasombra" },
+      },
+    },
+    usable: [],
+    modes: [{ level: "basic", discipline: null, effects: [] }],
+  },
+  {
+    // "+1 stealth action.
+    //  [obt] Ⓓ Inflict 1 unpreventable damage on any minion or retainer.
+    //  [OBT] As above, and put this card on the target minion; you still
+    //  control this card. The attached minion gets -1 stealth. Burn this card
+    //  during your unlock phase."
+    // On a retainer, [OBT] does nothing more [LSJ 20010303]. It prints no
+    // "only one", so two of them take 2 stealth. docs/lasombra-design.md §8.10
+    krcgId: 101746,
+    name: "Shadow Twin",
+    cardType: "action",
+    bloodCost: 0,
+    usable: [],
+    modes: [
+      {
+        level: "basic",
+        discipline: "obt",
+        effects: [
+          { kind: "actionStealth", amount: 1 },
+          { kind: "actionDamageMinion", amount: 1, directed: true, any: true },
+        ],
+      },
+      {
+        level: "superior",
+        discipline: "obt",
+        effects: [
+          { kind: "actionStealth", amount: 1 },
+          { kind: "actionDamageMinion", amount: 1, directed: true, any: true },
+          {
+            kind: "attachSelf",
+            onActionTarget: true,
+            stacks: true,
+            statics: { stealth: -1 },
+            burnAtControllerUnlock: true,
+          },
+        ],
+      },
+    ],
+  },
+  {
+    // "[pot] Ⓓ Burn a location.
+    //  [myt] +1 stealth action. Search your library for a location or
+    //  equipment that is a location while in play. Show it to the other
+    //  players and put it in your hand. Shuffle and discard afterward.
+    //  [MYT] As [myt] above, and if the location or equipment is a haven, you
+    //  may put it on this vampire instead (requirements and cost, if any, must
+    //  be met and paid as normal)."
+    // Burning your own location isn't directed [LSJ 20090324], and it prints
+    // no added stealth. docs/lasombra-design.md §8.10
+    krcgId: 100841,
+    name: "Goblinism",
+    cardType: "action",
+    bloodCost: 0,
+    usable: [],
+    modes: [
+      {
+        level: "basic",
+        discipline: "pot",
+        variant: "pot",
+        effects: [{ kind: "actionOnPermanent", what: "location", outcome: "burn", includeOwn: true }],
+      },
+      {
+        level: "basic",
+        discipline: "myt",
+        variant: "myt",
+        effects: [
+          { kind: "actionStealth", amount: 1 },
+          {
+            kind: "searchEquip",
+            cardTypes: ["master", "equipment"],
+            tags: ["location"],
+            toHand: { intoPlayTags: [] },
+          },
+        ],
+      },
+      {
+        level: "superior",
+        discipline: "myt",
+        effects: [
+          { kind: "actionStealth", amount: 1 },
+          {
+            kind: "searchEquip",
+            cardTypes: ["master", "equipment"],
+            tags: ["location"],
+            toHand: { intoPlayTags: ["haven"] },
+          },
+        ],
+      },
+    ],
+  },
+  {
+    // "+1 stealth action. Unique.
+    //  Unlock this acting Kiasyd and put this card in play. All Kiasyd and
+    //  changeling allies get +1 bleed. During your discard phase, burn this
+    //  card and inflict 1 unpreventable damage on each Kiasyd or changeling
+    //  ally you control who did not successfully bleed this turn."
+    // "All" is every Methuselah's; the damage is on yours only.
+    // docs/lasombra-design.md §8.10
+    krcgId: 101826,
+    name: "Song of Pan",
+    cardType: "action",
+    bloodCost: 0,
+    poolCost: 1,
+    unique: true,
+    requiresClan: ["Kiasyd"],
+    permanent: {
+      where: "seat",
+      statics: {},
+      tags: ["Song of Pan"],
+      auras: [
+        { scope: "global", clan: "Kiasyd", bleed: 1 },
+        { scope: "global", kind: "ally", tag: "changeling", bleed: 1 },
+      ],
+      discardPhaseToll: { damage: 1, who: { clan: "Kiasyd", allyTag: "changeling" } },
+    },
+    usable: [],
+    modes: [
+      {
+        level: "basic",
+        discipline: null,
+        effects: [
+          { kind: "actionStealth", amount: 1 },
+          { kind: "putInPlayOnSuccess", unlockActor: true, tags: ["Song of Pan"] },
+        ],
+      },
+    ],
   },
   // --- Bundle E, wave E7: blocks and their aftermath (§8.8) ---
   {
@@ -25073,6 +25478,20 @@ export const cryptSpecs: CardSpec[] = [
   // "Sabbat priscus: Leopold can strike, ranged: steal 2 blood or life
   //  (becoming blood)."
   cryptPerm(201517, "Lord Leopold Valdemar (G5)", { ownStrike: { steal: 2 } }),
+  // --- Bundle G, wave G9 (docs/lasombra-design.md §1, §8.9) ---
+  // "Sabbat priscus: +1 ballot. +1 bleed." He keeps the 1 ballot if he
+  // loses or changes his title [LSJ 20040519].
+  flatCrypt(200534, "Gratiano (G2)", { ballots: 1, bleed: 1 }),
+  // "Sabbat Archbishop of Pittsburgh: After resolution of any political
+  //  action, if Alvaro abstained (even in torpor), he can gain 2 blood. +1
+  //  bleed."
+  cryptPerm(200063, "Alvaro, The Scion of Angelica (G2)", {
+    statics: { bleed: 1 },
+    gainIfAbstained: { blood: 2 },
+  }),
+  // "Sabbat Archbishop of Atlanta: If Antonio performs a political action
+  //  whose referendum passes, he can unlock during the discard phase."
+  cryptPerm(200117, "Antonio Delgado (G2)", { freeDiscardUnlockOnPass: true }),
 ];
 
 /** A crypt card whose whole ability is unconditional statics. */
@@ -33956,7 +34375,7 @@ const highMuseum: CardHandler = (() => {
     },
     onControlChanged(entry, to, ops, from) {
       base.onControlChanged?.(entry, to, ops, from);
-      burnPoolUpTo(ops, from, GAIN);
+      if (from !== null) burnPoolUpTo(ops, from, GAIN);
       gain(ops, to);
     },
     onLeavePlay(entry, owner, ops) {

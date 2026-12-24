@@ -951,6 +951,7 @@ function aurasOf(entry: PermanentInPlay): PermanentAura[] {
 function auraReaches(aura: PermanentAura, minion: MinionState): boolean {
   // "ALLIES get …" (The Unmasking).
   if (aura.kind !== undefined && minion.kind !== aura.kind) return false;
+  if (aura.tag !== undefined && !minionHasTag(minion, aura.tag)) return false;
   if (aura.clan !== undefined && minion.clan !== aura.clan) return false;
   if (aura.sect !== undefined && minion.sect !== aura.sect) return false;
   if (aura.titledOnly && minion.title === null) return false;
@@ -1708,6 +1709,8 @@ export function auraBlocksHunt(state: GameState, minion: MinionState): boolean {
   // minion, which `auraFlag` cannot see — it reads play areas only.
   // docs/equipment-rush-design.md §3
   if (bearerCannotHunt(minion)) return true;
+  // "This vampire cannot hunt as normal" (Legacy of Caine): this hunt alone.
+  if (minion.attached.some((p) => p.statics.cannotHuntAsNormal === true)) return true;
   return auraFlag(state, minion, "cannotHunt");
 }
 
@@ -2594,11 +2597,13 @@ export function activePlayCostMods(
   af: ActionFrame | null,
   cf: CombatFrame | null,
   /** The minion the card being played TARGETS, if any — a different
-   *  question from who pays (design §2). */
-  target?: MinionId | null,
+   *  question from who pays (design §2). A list when the card names more
+   *  than one (Blind Spot). */
+  target?: MinionId | readonly MinionId[] | null,
   /** The Methuselah playing the card, for `controllerOnly` modifiers. */
   payerSeat?: SeatId | null,
 ): PlayCostMod[] {
+  const targets = target == null ? [] : typeof target === "string" ? [target] : target;
   const mods: PlayCostMod[] = [...(af?.playCostMods ?? []), ...(cf?.playCostMods ?? [])].filter(
     // "…costs the OPPOSING vampire +1 blood" (Terror Frenzy superior):
     // a frame-scoped modifier can name exactly one payer. An optional one
@@ -2654,7 +2659,7 @@ export function activePlayCostMods(
         }
         // "…targeting THIS minion" (Secure Haven, Villein's self-clause):
         // keyed to what the card being played aims at, not to who pays.
-        if (mod.onTarget && m.id !== target) continue;
+        if (mod.onTarget && !targets.includes(m.id)) continue;
         // "…cost YOU +1 pool" (Villein) — the card's controller only.
         if (mod.controllerOnly && payerSeat !== undefined) {
           const owner = p.controller ?? m.controller;
@@ -2722,7 +2727,7 @@ export function playCostFor(
   cf: CombatFrame | null,
   /** The minion this card TARGETS, and the seat paying — both needed for
    *  modifiers keyed to something other than the payer (design §2). */
-  target?: MinionId | null,
+  target?: MinionId | readonly MinionId[] | null,
   payerSeat?: SeatId | null,
 ): { blood: number; pool: number } {
   let blood = card.bloodCost;
@@ -2751,6 +2756,9 @@ export function playCostFor(
       blood += mod.amount;
     }
   }
+  // "…again this turn, with the cost increased by 1 blood (cumulative)"
+  // (Nocturn). docs/lasombra-design.md §8.8
+  blood += minion?.actionSurcharge?.[card.name] ?? 0;
   // "Does not burn blood to pay the cost" (Dragos): after every other
   // modifier, so a surcharge is waived too. The pool part stands.
   return { blood: waived ? 0 : Math.max(0, blood), pool: Math.max(0, pool) };
@@ -3187,6 +3195,9 @@ export function vampireVotes(
     0,
     titleVotes +
       cardVotes +
+      // "…the acting vampire gets +X votes" (Political Struggle), kept after
+      // the card that gave them has burned.
+      (m.votesGained ?? 0) +
       auraBonus(state, m, "votes", auras) +
       // "While you control 1 or more locations, Neserian gets +1
       // vote" — a crypt card's conditional static, board-conditioned.
@@ -3226,9 +3237,38 @@ export function vampireVotes(
 export function vampireBallots(rf: ReferendumFrame, m: MinionState): number {
   if (m.kind !== "vampire") return 0;
   const fromTitle = m.title === null ? 0 : (TITLE_BALLOTS[m.title] ?? 0);
+  // "+1 ballot" (Gratiano), with or without the title [LSJ 20040519].
+  const fromCards = m.attached.reduce((n, p) => n + (p.statics.ballots ?? 0), 0);
   // "Each PRISCUS gets -1 ballot" (Eat the Rich).
   const delta = m.title === "priscus" ? (rf.priscusBallotDelta ?? 0) : 0;
-  return Math.max(0, fromTitle + delta);
+  return Math.max(0, fromTitle + fromCards + delta);
+}
+
+/**
+ * The votes `m` has with no referendum in sight: its title's, and those that
+ * a card gives it for good. What "X is the number of non-contested votes this
+ * vampire has" counts (Political Struggle): "Permanent bonuses given by cards
+ * in play and abilities are included. But not the conditional bonuses" [ANK
+ * 20211009], and no ballots [LSJ 20041025]. So nothing here reads a
+ * referendum, a condition, or a one-way bonus.
+ *
+ * A contested title is not on the vampire (`title` is null while it is
+ * contested, p. 17), so it counts for nothing without being asked.
+ * docs/lasombra-design.md §8.9
+ */
+export function standingVotes(
+  state: GameState,
+  m: MinionState,
+  auras: readonly AuraInPlay[] = aurasInPlay(state),
+): number {
+  if (m.kind !== "vampire") return 0;
+  return Math.max(
+    0,
+    (m.title === null ? 0 : TITLE_VOTES[m.title]) +
+      m.attached.reduce((n, p) => n + (p.statics.votes ?? 0), 0) +
+      (m.votesGained ?? 0) +
+      auraBonus(state, m, "votes", auras),
+  );
 }
 
 /** The source key of a vampire's ballots: a source of its own beside the

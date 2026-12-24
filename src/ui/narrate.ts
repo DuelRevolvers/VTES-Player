@@ -434,6 +434,14 @@ export function narrate(ev: GameEvent, state: GameState): LogLine | null {
       return { text: `${m(ev.minion)} locks.`, weight: "minor" };
     case "MinionUnlocked":
       return { text: `${m(ev.minion)} unlocks.`, weight: "minor" };
+    // Nocturn at superior, and Political Struggle's payoff.
+    case "ActionRepeatGranted":
+      return {
+        text: `${M(ev.minion)} can perform ${ev.cardName} again this turn, for ${ev.blood} more blood.`,
+        weight: "minor",
+      };
+    case "VotesGained":
+      return { text: `${M(ev.minion)} gains ${plural(ev.amount, "vote")} from ${ev.source}.`, weight: "major" };
     case "MinionWoke":
       return { text: `${m(ev.minion)} wakes.`, weight: "minor" };
     case "MinionBurned":
@@ -489,7 +497,17 @@ export function narrate(ev: GameEvent, state: GameState): LogLine | null {
       return { text: `${ev.name} is burned.`, weight: "normal" };
 
     // -- contests (p. 17-18) -----------------------------------------------
+    case "ContestLapsed":
+      return { text: `${ev.seat}'s ${ev.name} is burned: its contest is over.`, weight: "normal" };
+    case "ContestSeized":
+      return {
+        text: `${ev.from} yields ${ev.name}, and ${ev.seat} takes control of it, face up.`,
+        weight: "major",
+      };
     case "ContestBegan":
+      if (ev.contests) {
+        return { text: `${ev.seat} contests ${ev.contests.name} with ${ev.name}.`, weight: "major" };
+      }
       return {
         text: `${ev.name} is contested: ${ev.seat}'s copy goes face down, out of play.`,
         weight: "major",

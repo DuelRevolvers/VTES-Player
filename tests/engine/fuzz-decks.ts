@@ -51,6 +51,30 @@ export const TZIMISCE: FuzzTable = {
   ],
 };
 
+/** Bundle G's three decks (docs/lasombra-design.md), a Tzimisce deck for the
+ *  cards that need one, and what the bundle built. */
+export const LASOMBRA: FuzzTable = {
+  decks: [
+    ["Sabbat Preconstructed", "Parliament of Shadows"],
+    ["Sabbat War", "Lasombra"],
+    ["Heirs to the Blood", "Kiasyd"],
+    ["Sabbat War", "Tzimisce"],
+  ],
+  // Antonio Delgado's unlock is offered as `unlock:discard:<minion>`, which
+  // doesn't name him, so he isn't listed.
+  cards: [
+    "Isanwayen (G4)", "Pherydima (G4)", "Francisco Domingo de Polonia (G2)", "Virginie, Prodigy (G4)",
+    "Angelica, The Canonicus (G2)", "Shroud of Night", "Shroud of Absence", "Blanket of Night", "Tenebrous Form",
+    "Stone Travel", "Vaulderie", "Aura Absorption", "Folderol", "Fae Contortion", "Eyes of the Night", "Darksight",
+    "Arms of the Abyss", "Shadow Strike", "Entombment", "Shadow Body", "Oubliette",
+    "Aurora Van Brande, Paladin (G2)", "Luca Italicus (G4)", "Lord Leopold Valdemar (G5)", "Tinglestripe",
+    "Absorb the Mind", "Autonomic Mastery", "Darkness Within", "Zillah's Valley", "Shade", "Mylan Horseed",
+    "Jake Washington", "Nocturn", "Alvaro, The Scion of Angelica (G2)", "Covincraft", "Political Struggle",
+    "Blind Spot", "Song of Pan", "Shadow Twin", "Goblinism", "Zaire River Ferry", "Legacy of Caine",
+    "Vicissitude Poisoning", "Political Seizure",
+  ],
+};
+
 export type Tally = Map<string, { offered: number; played: number }>;
 
 /** The table's starting position. */

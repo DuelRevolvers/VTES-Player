@@ -1,5 +1,5 @@
 {
- "fetchedAt": "2026-12-24T00:18:13.649Z",
+ "fetchedAt": "2026-12-24T04:52:39.283Z",
  "pool": [
   "Fifth Edition",
   "Fifth Edition (Anarch)",
@@ -2038,6 +2038,28 @@
      "Camarilla Edition",
      "Third Edition",
      "Print on Demand"
+    ]
+   },
+   "supported": true
+  },
+  "100188": {
+   "card": {
+    "kind": "library",
+    "id": 100188,
+    "name": "Blind Spot",
+    "types": [
+     "Master"
+    ],
+    "clans": [],
+    "disciplines": [],
+    "poolCost": null,
+    "bloodCost": null,
+    "cardText": "Master.\nChoose a vampire you control and an ally or younger vampire controlled by your prey. While the first chosen vampire is acting this turn, the other chosen minion cannot block or play reaction cards.",
+    "burnOption": false,
+    "image": "https://static.krcg.org/card/blindspot.jpg",
+    "sets": [
+     "Sword of Caine",
+     "Heirs to the Blood"
     ]
    },
    "supported": true
@@ -4568,6 +4590,30 @@
     "image": "https://static.krcg.org/card/coventhe.jpg",
     "sets": [
      "Fifth Edition"
+    ]
+   },
+   "supported": true
+  },
+  "100437": {
+   "card": {
+    "kind": "library",
+    "id": 100437,
+    "name": "Covincraft",
+    "types": [
+     "Reaction"
+    ],
+    "clans": [
+     "Kiasyd"
+    ],
+    "disciplines": [],
+    "poolCost": null,
+    "bloodCost": null,
+    "cardText": "[REACTION] Reduce a bleed against you by 1.\n[REACTION] Only usable during a referendum. This Kiasyd gains 4 votes.",
+    "burnOption": false,
+    "image": "https://static.krcg.org/card/covincraft.jpg",
+    "sets": [
+     "Legacies of Blood",
+     "Heirs to the Blood"
     ]
    },
    "supported": true
@@ -8924,6 +8970,31 @@
    },
    "supported": true
   },
+  "100841": {
+   "card": {
+    "kind": "library",
+    "id": 100841,
+    "name": "Goblinism",
+    "types": [
+     "Action"
+    ],
+    "clans": [],
+    "disciplines": [
+     "myt",
+     "pot"
+    ],
+    "poolCost": null,
+    "bloodCost": null,
+    "cardText": "[pot] Ⓓ Burn a location.\n[myt] +1 stealth action. Search your library for a location or equipment that is a location while in play. Show it to the other players and put it in your hand. Shuffle and discard afterward.\n[MYT] As [myt] above, and if the location or equipment is a haven, you may put it on this vampire instead (requirements and cost, if any, must be met and paid as normal).",
+    "burnOption": false,
+    "image": "https://static.krcg.org/card/goblinism.jpg",
+    "sets": [
+     "Legacies of Blood",
+     "Heirs to the Blood"
+    ]
+   },
+   "supported": true
+  },
   "100842": {
    "card": {
     "kind": "library",
@@ -10432,6 +10503,30 @@
    },
    "supported": true
   },
+  "101019": {
+   "card": {
+    "kind": "library",
+    "id": 101019,
+    "name": "Jake Washington",
+    "types": [
+     "Master"
+    ],
+    "clans": [],
+    "disciplines": [],
+    "poolCost": null,
+    "bloodCost": null,
+    "cardText": "Unique.\nPut this card in play; it becomes a unique mortal ally with 1 life, 0 strength and 0 bleed. During your unlock phase, you can burn Jake to add up to 4 blood to a ready vampire with no blood.",
+    "burnOption": false,
+    "image": "https://static.krcg.org/card/jakewashington.jpg",
+    "sets": [
+     "Final Nights",
+     "Keepers of Tradition",
+     "Sabbat Preconstructed",
+     "Promo"
+    ]
+   },
+   "supported": true
+  },
   "101022": {
    "card": {
     "kind": "library",
@@ -11064,6 +11159,29 @@
     "image": "https://static.krcg.org/card/leatheryhide.jpg",
     "sets": [
      "Kindred Most Wanted"
+    ]
+   },
+   "supported": true
+  },
+  "101086": {
+   "card": {
+    "kind": "library",
+    "id": 101086,
+    "name": "Legacy of Caine",
+    "types": [
+     "Master"
+    ],
+    "clans": [],
+    "disciplines": [],
+    "poolCost": null,
+    "bloodCost": null,
+    "cardText": "Master.\nPut this card on a vampire with a capacity above 6 controlled by another Methuselah. This vampire cannot hunt as normal. He or she may hunt by stealing 1 blood from another vampire as a Ⓓ action.",
+    "burnOption": false,
+    "image": "https://static.krcg.org/card/legacyofcaine.jpg",
+    "sets": [
+     "Sabbat",
+     "Sabbat War",
+     "Third Edition"
     ]
    },
    "supported": true
@@ -12913,6 +13031,30 @@
    },
    "supported": true
   },
+  "101261": {
+   "card": {
+    "kind": "library",
+    "id": 101261,
+    "name": "Mylan Horseed",
+    "types": [
+     "Ally"
+    ],
+    "clans": [],
+    "disciplines": [],
+    "poolCost": 1,
+    "bloodCost": null,
+    "cardText": "Unique changeling with 1 life. 0 strength, 1 bleed.\nOnce each combat, Mylan can strike: dodge. He can unlock a ready non-Camarilla vampire with capacity 8 or more as a +1 stealth action. Mylan cannot block vampires.",
+    "burnOption": false,
+    "image": "https://static.krcg.org/card/mylanhorseed.jpg",
+    "sets": [
+     "Gehenna",
+     "Kindred Most Wanted",
+     "Third Edition",
+     "Sabbat Preconstructed"
+    ]
+   },
+   "supported": true
+  },
   "101265": {
    "card": {
     "kind": "library",
@@ -13212,6 +13354,31 @@
     "image": "https://static.krcg.org/card/notrace.jpg",
     "sets": [
      "New Blood"
+    ]
+   },
+   "supported": true
+  },
+  "101293": {
+   "card": {
+    "kind": "library",
+    "id": 101293,
+    "name": "Nocturn",
+    "types": [
+     "Ally"
+    ],
+    "clans": [],
+    "disciplines": [
+     "obt"
+    ],
+    "poolCost": null,
+    "bloodCost": 1,
+    "cardText": "Demon with 1 life. 1 strength, 1 bleed.\n[obt] Nocturn can perform actions the turn it is recruited. Unlock this vampire if this is their first successful recruit ally action this turn. Nocturn can play non-ally cards requiring basic Obtenebration [obt] as a vampire. Burn Nocturn during your unlock phase.\n[OBT] As above, and this vampire can perform this action again this turn, with the cost increased by 1 blood (cumulative).",
+    "burnOption": false,
+    "image": "https://static.krcg.org/card/nocturn.jpg",
+    "sets": [
+     "Sword of Caine",
+     "Heirs to the Blood",
+     "Print on Demand"
     ]
    },
    "supported": true
@@ -14313,6 +14480,31 @@
    },
    "supported": true
   },
+  "101416": {
+   "card": {
+    "kind": "library",
+    "id": 101416,
+    "name": "Political Seizure",
+    "types": [
+     "Master"
+    ],
+    "clans": [
+     "Lasombra"
+    ],
+    "disciplines": [],
+    "poolCost": 2,
+    "bloodCost": null,
+    "cardText": "Choose a location controlled by another Methuselah. This card contests the chosen location as if it were the same card, even if the other location is not unique. If the last copy of that location would be yielded, instead burn this card and take control of the other card, face up.",
+    "burnOption": false,
+    "image": "https://static.krcg.org/card/politicalseizure.jpg",
+    "sets": [
+     "Sabbat",
+     "Sabbat War",
+     "Print on Demand"
+    ]
+   },
+   "supported": true
+  },
   "101417": {
    "card": {
     "kind": "library",
@@ -14337,6 +14529,32 @@
      "Sabbat Preconstructed",
      "Twenty-Fifth Anniversary",
      "Thirtieth Anniversary"
+    ]
+   },
+   "supported": true
+  },
+  "101418": {
+   "card": {
+    "kind": "library",
+    "id": 101418,
+    "name": "Political Struggle",
+    "types": [
+     "Action"
+    ],
+    "clans": [
+     "Lasombra"
+    ],
+    "disciplines": [],
+    "poolCost": null,
+    "bloodCost": null,
+    "cardText": "+1 stealth action.\nⒹ Put this card on a ready vampire controlled by another Methuselah. The acting vampire can enter combat with the attached vampire as a +1 stealth Ⓓ action. If the attached vampire is burned or sent to torpor, this card is burned and the acting vampire gets +X votes, where X is the number of non-contested votes this vampire has.",
+    "burnOption": false,
+    "image": "https://static.krcg.org/card/politicalstruggle.jpg",
+    "sets": [
+     "Sabbat",
+     "Sabbat War",
+     "Third Edition",
+     "Print on Demand"
     ]
    },
    "supported": true
@@ -17698,6 +17916,31 @@
    },
    "supported": true
   },
+  "101734": {
+   "card": {
+    "kind": "library",
+    "id": 101734,
+    "name": "Shade",
+    "types": [
+     "Retainer"
+    ],
+    "clans": [],
+    "disciplines": [
+     "obt"
+    ],
+    "poolCost": null,
+    "bloodCost": 1,
+    "cardText": "Demon with 2 life.\n[obt] Shade inflicts 1 damage on the opposing minion each round of combat during normal strike resolution at close range.\n[OBT] As above, but Shade has 3 life.",
+    "burnOption": false,
+    "image": "https://static.krcg.org/card/shade.jpg",
+    "sets": [
+     "Sabbat",
+     "Sabbat War",
+     "Print on Demand"
+    ]
+   },
+   "supported": true
+  },
   "101735": {
    "card": {
     "kind": "library",
@@ -17795,6 +18038,30 @@
     "sets": [
      "Sabbat War",
      "Third Edition",
+     "Print on Demand"
+    ]
+   },
+   "supported": true
+  },
+  "101746": {
+   "card": {
+    "kind": "library",
+    "id": 101746,
+    "name": "Shadow Twin",
+    "types": [
+     "Action"
+    ],
+    "clans": [],
+    "disciplines": [
+     "obt"
+    ],
+    "poolCost": null,
+    "bloodCost": null,
+    "cardText": "+1 stealth action.\n[obt] Ⓓ Inflict 1 unpreventable damage on any minion or retainer.\n[OBT] As above, and put this card on the target minion; you still control this card. The attached minion gets -1 stealth. Burn this card during your unlock phase.",
+    "burnOption": false,
+    "image": "https://static.krcg.org/card/shadowtwin.jpg",
+    "sets": [
+     "Sabbat War",
      "Print on Demand"
     ]
    },
@@ -18598,6 +18865,30 @@
      "Sabbat War",
      "Final Nights",
      "Black Hand"
+    ]
+   },
+   "supported": true
+  },
+  "101826": {
+   "card": {
+    "kind": "library",
+    "id": 101826,
+    "name": "Song of Pan",
+    "types": [
+     "Action"
+    ],
+    "clans": [
+     "Kiasyd"
+    ],
+    "disciplines": [],
+    "poolCost": 1,
+    "bloodCost": null,
+    "cardText": "+1 stealth action. Unique.\nUnlock this acting Kiasyd and put this card in play. All Kiasyd and changeling allies get +1 bleed. During your discard phase, burn this card and inflict 1 unpreventable damage on each Kiasyd or changeling ally you control who did not successfully bleed this turn.",
+    "burnOption": false,
+    "image": "https://static.krcg.org/card/songofpan.jpg",
+    "sets": [
+     "Legacies of Blood",
+     "Heirs to the Blood"
     ]
    },
    "supported": true
@@ -21762,6 +22053,29 @@
    },
    "supported": true
   },
+  "102117": {
+   "card": {
+    "kind": "library",
+    "id": 102117,
+    "name": "Vicissitude Poisoning",
+    "types": [
+     "Master"
+    ],
+    "clans": [],
+    "disciplines": [],
+    "poolCost": null,
+    "bloodCost": null,
+    "cardText": "Put this card on a Tzimisce. Put 1 poison counter on this card each time this vampire plays a card requiring Vicissitude [vic]. If the number of poison counters on this card is greater than this vampire's capacity, burn this vampire at the end of the current action or combat.",
+    "burnOption": false,
+    "image": "https://static.krcg.org/card/vicissitudepoisoning.jpg",
+    "sets": [
+     "Sabbat",
+     "Sabbat War",
+     "Print on Demand"
+    ]
+   },
+   "supported": true
+  },
   "102121": {
    "card": {
     "kind": "library",
@@ -22663,6 +22977,31 @@
    },
    "supported": true
   },
+  "102203": {
+   "card": {
+    "kind": "library",
+    "id": 102203,
+    "name": "Zaire River Ferry",
+    "types": [
+     "Equipment"
+    ],
+    "clans": [
+     "Lasombra"
+    ],
+    "disciplines": [],
+    "poolCost": null,
+    "bloodCost": 2,
+    "cardText": "While in play, this equipment card represents a location and does not count as equipment. Haven. Unique.\nLock as an action directed at this Lasombra is announced to have that action fail. Lock to give this Lasombra +1 stealth. A vampire can have only one haven.",
+    "burnOption": false,
+    "image": "https://static.krcg.org/card/zaireriverferry.jpg",
+    "sets": [
+     "Legacies of Blood",
+     "Heirs to the Blood",
+     "Print on Demand"
+    ]
+   },
+   "supported": true
+  },
   "102204": {
    "card": {
     "kind": "library",
@@ -22707,6 +23046,33 @@
     "sets": [
      "The Unaligned",
      "Anthology"
+    ]
+   },
+   "supported": true
+  },
+  "102207": {
+   "card": {
+    "kind": "library",
+    "id": 102207,
+    "name": "Zillah's Valley",
+    "types": [
+     "Master"
+    ],
+    "clans": [],
+    "disciplines": [],
+    "poolCost": 5,
+    "bloodCost": null,
+    "cardText": "Add 4 blood to a vampire in your uncontrolled region with capacity 8 or more.",
+    "burnOption": false,
+    "image": "https://static.krcg.org/card/zillahsvalley.jpg",
+    "sets": [
+     "Final Nights",
+     "Black Hand",
+     "Legacies of Blood",
+     "Keepers of Tradition",
+     "Sabbat Preconstructed",
+     "Twenty-Fifth Anniversary",
+     "Thirtieth Anniversary"
     ]
    },
    "supported": true
@@ -26247,6 +26613,31 @@
    },
    "supported": false
   },
+  "200063": {
+   "card": {
+    "kind": "crypt",
+    "id": 200063,
+    "name": "Alvaro, The Scion of Angelica (G2)",
+    "clan": "Lasombra",
+    "capacity": 9,
+    "group": 2,
+    "disciplines": {
+     "Dom": "basic",
+     "Pre": "basic",
+     "Obt": "superior",
+     "Pot": "superior"
+    },
+    "cardText": "Sabbat Archbishop of Pittsburgh: After resolution of any political action, if Alvaro abstained (even in torpor), he can gain 2 blood. +1 bleed.",
+    "advanced": false,
+    "image": "https://static.krcg.org/card/alvarothescionofangelicag2.jpg",
+    "sets": [
+     "Sabbat",
+     "Sabbat War",
+     "Print on Demand"
+    ]
+   },
+   "supported": true
+  },
   "200067": {
    "card": {
     "kind": "crypt",
@@ -26461,6 +26852,31 @@
     "sets": [
      "Third Edition",
      "Sabbat Preconstructed"
+    ]
+   },
+   "supported": true
+  },
+  "200117": {
+   "card": {
+    "kind": "crypt",
+    "id": 200117,
+    "name": "Antonio Delgado (G2)",
+    "clan": "Lasombra",
+    "capacity": 9,
+    "group": 2,
+    "disciplines": {
+     "Tha": "basic",
+     "Dom": "superior",
+     "Obt": "superior",
+     "Pot": "superior"
+    },
+    "cardText": "Sabbat Archbishop of Atlanta: If Antonio performs a political action whose referendum passes, he can unlock during the discard phase.",
+    "advanced": false,
+    "image": "https://static.krcg.org/card/antoniodelgadog2.jpg",
+    "sets": [
+     "Sabbat",
+     "Sabbat War",
+     "Print on Demand"
     ]
    },
    "supported": true
@@ -28044,6 +28460,31 @@
     ]
    },
    "supported": false
+  },
+  "200534": {
+   "card": {
+    "kind": "crypt",
+    "id": 200534,
+    "name": "Gratiano (G2)",
+    "clan": "Lasombra",
+    "capacity": 8,
+    "group": 2,
+    "disciplines": {
+     "Obf": "basic",
+     "Pot": "basic",
+     "Dom": "superior",
+     "Obt": "superior"
+    },
+    "cardText": "Sabbat priscus: Gratiano gets +1 ballot. +1 bleed.",
+    "advanced": false,
+    "image": "https://static.krcg.org/card/gratianog2.jpg",
+    "sets": [
+     "Sabbat",
+     "Sabbat War",
+     "Print on Demand"
+    ]
+   },
+   "supported": true
   },
   "200544": {
    "card": {
@@ -42094,6 +42535,192 @@
    ]
   },
   {
+   "set": "Heirs to the Blood",
+   "name": "Kiasyd",
+   "cards": [
+    {
+     "id": 100013,
+     "copies": 3
+    },
+    {
+     "id": 100111,
+     "copies": 4
+    },
+    {
+     "id": 100117,
+     "copies": 1
+    },
+    {
+     "id": 100177,
+     "copies": 1
+    },
+    {
+     "id": 100188,
+     "copies": 2
+    },
+    {
+     "id": 100236,
+     "copies": 6
+    },
+    {
+     "id": 100292,
+     "copies": 2
+    },
+    {
+     "id": 100327,
+     "copies": 1
+    },
+    {
+     "id": 100437,
+     "copies": 2
+    },
+    {
+     "id": 100497,
+     "copies": 2
+    },
+    {
+     "id": 100572,
+     "copies": 1
+    },
+    {
+     "id": 100666,
+     "copies": 1
+    },
+    {
+     "id": 100689,
+     "copies": 3
+    },
+    {
+     "id": 100755,
+     "copies": 2
+    },
+    {
+     "id": 100841,
+     "copies": 1
+    },
+    {
+     "id": 100845,
+     "copies": 6
+    },
+    {
+     "id": 101249,
+     "copies": 1
+    },
+    {
+     "id": 101256,
+     "copies": 4
+    },
+    {
+     "id": 101293,
+     "copies": 2
+    },
+    {
+     "id": 101309,
+     "copies": 3
+    },
+    {
+     "id": 101312,
+     "copies": 1
+    },
+    {
+     "id": 101321,
+     "copies": 3
+    },
+    {
+     "id": 101334,
+     "copies": 3
+    },
+    {
+     "id": 101415,
+     "copies": 1
+    },
+    {
+     "id": 101743,
+     "copies": 4
+    },
+    {
+     "id": 101774,
+     "copies": 1
+    },
+    {
+     "id": 101826,
+     "copies": 1
+    },
+    {
+     "id": 101875,
+     "copies": 6
+    },
+    {
+     "id": 101896,
+     "copies": 1
+    },
+    {
+     "id": 101985,
+     "copies": 2
+    },
+    {
+     "id": 102113,
+     "copies": 1
+    },
+    {
+     "id": 102121,
+     "copies": 2
+    },
+    {
+     "id": 102180,
+     "copies": 2
+    },
+    {
+     "id": 102203,
+     "copies": 1
+    },
+    {
+     "id": 200085,
+     "copies": 1
+    },
+    {
+     "id": 200203,
+     "copies": 1
+    },
+    {
+     "id": 200311,
+     "copies": 1
+    },
+    {
+     "id": 200435,
+     "copies": 1
+    },
+    {
+     "id": 200644,
+     "copies": 2
+    },
+    {
+     "id": 200857,
+     "copies": 1
+    },
+    {
+     "id": 200867,
+     "copies": 1
+    },
+    {
+     "id": 201081,
+     "copies": 1
+    },
+    {
+     "id": 201120,
+     "copies": 1
+    },
+    {
+     "id": 201195,
+     "copies": 1
+    },
+    {
+     "id": 201452,
+     "copies": 1
+    }
+   ]
+  },
+  {
    "set": "Keepers of Tradition",
    "name": "Brujah",
    "cards": [
@@ -43120,6 +43747,164 @@
    ]
   },
   {
+   "set": "Sabbat Preconstructed",
+   "name": "Parliament of Shadows",
+   "cards": [
+    {
+     "id": 100059,
+     "copies": 1
+    },
+    {
+     "id": 100064,
+     "copies": 1
+    },
+    {
+     "id": 100131,
+     "copies": 2
+    },
+    {
+     "id": 100177,
+     "copies": 2
+    },
+    {
+     "id": 100401,
+     "copies": 4
+    },
+    {
+     "id": 100518,
+     "copies": 4
+    },
+    {
+     "id": 100845,
+     "copies": 6
+    },
+    {
+     "id": 100984,
+     "copies": 1
+    },
+    {
+     "id": 101019,
+     "copies": 1
+    },
+    {
+     "id": 101056,
+     "copies": 8
+    },
+    {
+     "id": 101238,
+     "copies": 1
+    },
+    {
+     "id": 101261,
+     "copies": 1
+    },
+    {
+     "id": 101271,
+     "copies": 1
+    },
+    {
+     "id": 101309,
+     "copies": 2
+    },
+    {
+     "id": 101321,
+     "copies": 2
+    },
+    {
+     "id": 101334,
+     "copies": 3
+    },
+    {
+     "id": 101350,
+     "copies": 1
+    },
+    {
+     "id": 101415,
+     "copies": 1
+    },
+    {
+     "id": 101417,
+     "copies": 1
+    },
+    {
+     "id": 101430,
+     "copies": 1
+    },
+    {
+     "id": 101437,
+     "copies": 1
+    },
+    {
+     "id": 101591,
+     "copies": 1
+    },
+    {
+     "id": 101712,
+     "copies": 4
+    },
+    {
+     "id": 101735,
+     "copies": 3
+    },
+    {
+     "id": 101743,
+     "copies": 4
+    },
+    {
+     "id": 101774,
+     "copies": 4
+    },
+    {
+     "id": 101775,
+     "copies": 4
+    },
+    {
+     "id": 101957,
+     "copies": 2
+    },
+    {
+     "id": 102063,
+     "copies": 2
+    },
+    {
+     "id": 102121,
+     "copies": 4
+    },
+    {
+     "id": 102137,
+     "copies": 2
+    },
+    {
+     "id": 102207,
+     "copies": 2
+    },
+    {
+     "id": 200114,
+     "copies": 2
+    },
+    {
+     "id": 200249,
+     "copies": 2
+    },
+    {
+     "id": 200867,
+     "copies": 2
+    },
+    {
+     "id": 201513,
+     "copies": 2
+    },
+    {
+     "id": 201517,
+     "copies": 2
+    },
+    {
+     "id": 201518,
+     "copies": 2
+    }
+   ]
+  },
+  {
    "set": "Sabbat War",
    "name": "Brujah antitribu",
    "cards": [
@@ -43393,6 +44178,272 @@
     },
     {
      "id": 201442,
+     "copies": 1
+    }
+   ]
+  },
+  {
+   "set": "Sabbat War",
+   "name": "Lasombra",
+   "cards": [
+    {
+     "id": 100046,
+     "copies": 1
+    },
+    {
+     "id": 100091,
+     "copies": 3
+    },
+    {
+     "id": 100135,
+     "copies": 1
+    },
+    {
+     "id": 100199,
+     "copies": 1
+    },
+    {
+     "id": 100200,
+     "copies": 2
+    },
+    {
+     "id": 100236,
+     "copies": 1
+    },
+    {
+     "id": 100244,
+     "copies": 1
+    },
+    {
+     "id": 100386,
+     "copies": 1
+    },
+    {
+     "id": 100401,
+     "copies": 2
+    },
+    {
+     "id": 100410,
+     "copies": 1
+    },
+    {
+     "id": 100498,
+     "copies": 2
+    },
+    {
+     "id": 100557,
+     "copies": 1
+    },
+    {
+     "id": 100572,
+     "copies": 1
+    },
+    {
+     "id": 100616,
+     "copies": 1
+    },
+    {
+     "id": 100629,
+     "copies": 1
+    },
+    {
+     "id": 100651,
+     "copies": 1
+    },
+    {
+     "id": 100685,
+     "copies": 2
+    },
+    {
+     "id": 100723,
+     "copies": 1
+    },
+    {
+     "id": 100739,
+     "copies": 1
+    },
+    {
+     "id": 100784,
+     "copies": 1
+    },
+    {
+     "id": 100845,
+     "copies": 2
+    },
+    {
+     "id": 101015,
+     "copies": 1
+    },
+    {
+     "id": 101073,
+     "copies": 2
+    },
+    {
+     "id": 101086,
+     "copies": 1
+    },
+    {
+     "id": 101190,
+     "copies": 1
+    },
+    {
+     "id": 101209,
+     "copies": 1
+    },
+    {
+     "id": 101225,
+     "copies": 1
+    },
+    {
+     "id": 101312,
+     "copies": 1
+    },
+    {
+     "id": 101334,
+     "copies": 1
+    },
+    {
+     "id": 101415,
+     "copies": 1
+    },
+    {
+     "id": 101416,
+     "copies": 1
+    },
+    {
+     "id": 101417,
+     "copies": 1
+    },
+    {
+     "id": 101418,
+     "copies": 1
+    },
+    {
+     "id": 101424,
+     "copies": 1
+    },
+    {
+     "id": 101524,
+     "copies": 1
+    },
+    {
+     "id": 101662,
+     "copies": 1
+    },
+    {
+     "id": 101669,
+     "copies": 1
+    },
+    {
+     "id": 101698,
+     "copies": 2
+    },
+    {
+     "id": 101734,
+     "copies": 1
+    },
+    {
+     "id": 101735,
+     "copies": 2
+    },
+    {
+     "id": 101743,
+     "copies": 4
+    },
+    {
+     "id": 101745,
+     "copies": 2
+    },
+    {
+     "id": 101746,
+     "copies": 1
+    },
+    {
+     "id": 101775,
+     "copies": 1
+    },
+    {
+     "id": 101856,
+     "copies": 1
+    },
+    {
+     "id": 101909,
+     "copies": 1
+    },
+    {
+     "id": 101978,
+     "copies": 4
+    },
+    {
+     "id": 101982,
+     "copies": 4
+    },
+    {
+     "id": 102023,
+     "copies": 1
+    },
+    {
+     "id": 102094,
+     "copies": 2
+    },
+    {
+     "id": 102117,
+     "copies": 1
+    },
+    {
+     "id": 102137,
+     "copies": 4
+    },
+    {
+     "id": 102145,
+     "copies": 1
+    },
+    {
+     "id": 200063,
+     "copies": 1
+    },
+    {
+     "id": 200092,
+     "copies": 1
+    },
+    {
+     "id": 200117,
+     "copies": 1
+    },
+    {
+     "id": 200150,
+     "copies": 1
+    },
+    {
+     "id": 200239,
+     "copies": 1
+    },
+    {
+     "id": 200476,
+     "copies": 1
+    },
+    {
+     "id": 200534,
+     "copies": 1
+    },
+    {
+     "id": 200622,
+     "copies": 1
+    },
+    {
+     "id": 200842,
+     "copies": 1
+    },
+    {
+     "id": 200874,
+     "copies": 1
+    },
+    {
+     "id": 201000,
+     "copies": 1
+    },
+    {
+     "id": 201157,
      "copies": 1
     }
    ]

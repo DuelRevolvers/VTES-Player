@@ -575,6 +575,10 @@ export const DEFAULT_WEIGHTS: Weights = {
     // This policy hardly uses what it sees in a rival's hand, so a look only
     // loses to the same card's other mode. docs/tzimisce-design.md §8.9
     look: -0.5,
+    // Priced by the vampire it frees in `scorePlay`, never flat.
+    barsMinion: 0,
+    // Priced by the target in `scorePlay`, never flat.
+    hurtsTarget: 0,
   },
   selfOustGuard: -1000,
   strikeLethal: 12,
@@ -671,6 +675,15 @@ function allMinions(view: PlayerView): Array<{ m: MinionState; seat: SeatId }> {
 
 function findMinion(view: PlayerView, id: string): { m: MinionState; seat: SeatId } | null {
   return allMinions(view).find((x) => x.m.id === id) ?? null;
+}
+
+/** Is this card in play controlled by `me`, on a minion or not? */
+function controlsCard(view: PlayerView, me: SeatId, cardId: string): boolean {
+  return view.seats.some(
+    (s) =>
+      s.permanents.some((p) => p.card.id === cardId && (p.controller ?? s.id) === me) ||
+      s.minions.some((m) => m.attached.some((p) => p.card.id === cardId && (p.controller ?? s.id) === me)),
+  );
 }
 
 /** A rough "how hard does this minion hit" — printed strength plus any
@@ -929,6 +942,12 @@ export class HeuristicAgent implements Agent {
           const hit = findMinion(view, o.params["target"] ?? "");
           return hit && hit.seat !== me ? w.playCard : w.selfOustGuard;
         }
+        // BLOOD FOR ANYBODY'S EMPTY VAMPIRE, and the ally is gone (Jake
+        // Washington): only for one of my own, which would have to hunt.
+        // docs/lasombra-design.md §8.8
+        if (o.params["do"] === "burnforblood") {
+          return findMinion(view, o.params["target"] ?? "")?.seat === me ? w.playCard : w.selfOustGuard;
+        }
         // A LOCK THAT OFFERS A BURN to a chosen vampire (Pentex™ Loves
         // You!, The Rumor Mill): only to one of my own that can spare the
         // blood. For intercept, it also has to be a rival's action, and one
@@ -965,6 +984,17 @@ export class HeuristicAgent implements Agent {
         const actor = findMinion(view, o.minion)?.m;
         const blood = o.cost?.blood ?? 0;
         if (actor && blood > 0 && actor.blood <= blood) return w.selfOustGuard;
+        // A HUNT THAT STEALS (Legacy of Caine, Week of Nightmares) is worth
+        // a hunt: nothing off an empty vampire, and from a rival before one
+        // of this seat's own, which only moves the blood.
+        // docs/lasombra-design.md §8.11
+        const victim = o.huntAction === true ? findMinion(view, o.params["target"] ?? "") : null;
+        if (actor && victim) {
+          const steals = victim.m.blood > 0 && actor.blood < actor.capacity;
+          if (actor.blood === 0) return w.huntWhenEmpty + (steals ? 1 : 0) - (victim.seat === me ? 0.5 : 0);
+          if (!steals || victim.seat === me) return w.huntFutile;
+          return actor.blood <= 1 ? w.hunt + 2 : w.hunt;
+        }
         // An ability of a card already in play costs nothing to try and
         // is usually why the card is there.
         return w.playCard;
@@ -1136,6 +1166,14 @@ export class HeuristicAgent implements Agent {
     if (o.params["silences"] === "1") {
       return base + this.silenceWorth(view, me, o.params["minion"] ?? "");
     }
+    // WHICH OF THE PREY'S MINIONS TO SHUT OUT (Blind Spot): one that could
+    // block now, and the best blocker of those. docs/lasombra-design.md §8.10
+    if (o.params["bars"] === "1") {
+      const m = findMinion(view, o.params["minion"] ?? "")?.m;
+      if (!m) return base;
+      const intercept = m.attached.reduce((n, p) => n + (p.statics.intercept ?? 0), 0);
+      return base + (m.locked || m.inTorpor ? 0 : 1 + intercept);
+    }
     if (o.params["coerces"] === "1" && view.referendum) {
       const answer = o.params["answer"];
       if (answer === "abstain") return base + 1;
@@ -1154,6 +1192,13 @@ export class HeuristicAgent implements Agent {
       const { mine } = this.fight(view, me);
       if (view.combat?.endedByMyStrike || (mine && mine.blood <= spend)) return w.selfOustGuard;
       return this.moreCombat(view, me, spend);
+    }
+
+    // HOW MUCH BLOOD TO ADD (Jake Washington): all of it to my own vampire.
+    // docs/lasombra-design.md §8.8
+    if (o.params["gives"] !== undefined) {
+      const n = Number(o.params["gives"]);
+      return base + (findMinion(view, o.params["target"] ?? "")?.seat === me ? n : -n);
     }
 
     // A DRAIN BEFORE OR AFTER THE STEALS (Darkness Within), asked only when it
@@ -2205,9 +2250,14 @@ export class HeuristicAgent implements Agent {
     // an option that targets a minion this seat does not control has to
     // carry at least one effect that hurts, or it is not considered.
     const onTarget = o.params["target"];
+    let prize = 0;
     if (onTarget) {
       const holder = findMinion(view, onTarget);
       if (holder && holder.seat !== me) {
+        // A card that wins its bearer's votes (Political Struggle) goes on a
+        // titled one. docs/lasombra-design.md §8.9
+        const tags = (o.effects ?? []).map((e) => e.tag);
+        if (tags.includes("deny") && tags.includes("votes") && holder.m.title !== null) prize = 1;
         const hostile = (o.effects ?? []).some(
           (e) =>
             e.tag === "deny" ||
@@ -2217,6 +2267,69 @@ export class HeuristicAgent implements Agent {
         );
         if (!hostile) return w.selfOustGuard;
       }
+    }
+
+    // DAMAGE THAT NAMES ITS TARGET (Shadow Twin) can name this seat's own
+    // minion or retainer: never that. It's worth most where 1 point takes
+    // something off the table. docs/lasombra-design.md §8.10
+    if (onTarget && (o.effects ?? []).some((e) => e.tag === "hurtsTarget")) {
+      const named = findMinion(view, onTarget);
+      const bearer = view.seats
+        .flatMap((s) => s.minions)
+        .find((m) => m.attached.some((p) => p.card.id === onTarget));
+      const side = named?.seat ?? bearer?.controller;
+      if (side === undefined || side === me) return w.selfOustGuard;
+      const damage = (o.effects ?? []).find((e) => e.tag === "damage");
+      // POISON (Vicissitude Poisoning) does nothing to a vampire without the
+      // Discipline, and burns a small one first. docs/lasombra-design.md §8.11
+      if (!damage) {
+        if (named?.m.disciplines["vic"] === undefined) return w.selfOustGuard;
+        prize += (6 - named.m.capacity) * 0.2;
+      }
+      const hurt = damage?.amount ?? (damage ? 1 : 0);
+      const life = named
+        ? named.m.inTorpor
+          ? Infinity
+          : named.m.kind === "ally"
+            ? named.m.blood
+            : named.m.blood + 1
+        : (bearer?.attached.find((p) => p.card.id === onTarget)?.life ?? Infinity);
+      if (life <= hurt) prize += 1;
+      else if (named?.m.inTorpor) prize -= 0.5;
+    }
+
+    // BURNING A LOCATION that may be this seat's own (Goblinism, Rampage):
+    // only a rival's. docs/lasombra-design.md §8.10
+    const permanent = o.params["permanent"];
+    if (
+      permanent !== undefined &&
+      (o.effects ?? []).some((e) => e.tag === "deny") &&
+      controlsCard(view, me, permanent)
+    ) {
+      return w.selfOustGuard;
+    }
+
+    // A MASTER THAT TAKES A LOCATION (Political Seizure) costs its holder 1
+    // pool a turn while they fight for it: the prey's first.
+    // docs/lasombra-design.md §8.11
+    const prey = preyOf(view, me);
+    if (
+      permanent !== undefined &&
+      prey !== null &&
+      o.minion === null &&
+      (o.effects ?? []).some((e) => e.tag === "steal") &&
+      controlsCard(view, prey, permanent)
+    ) {
+      prize += 0.5;
+    }
+
+    // CLEARING THE WAY FOR ONE VAMPIRE (Blind Spot) is worth the bleed it
+    // lets through, and nothing for a vampire that can't act this turn.
+    // docs/lasombra-design.md §8.10
+    if ((o.effects ?? []).some((e) => e.tag === "barsMinion")) {
+      const freed = findMinion(view, onTarget ?? "");
+      if (!freed || freed.seat !== me || freed.m.locked || freed.m.inTorpor) return w.selfOustGuard;
+      prize += freed.m.bleedAmount * 0.5;
     }
 
     // THE GRADIENT, above the cliff. A point of pool is dearer the less
@@ -2237,7 +2350,7 @@ export class HeuristicAgent implements Agent {
     // invisible here and only its price was not — so the policy reliably
     // preferred the cheapest card in hand, which is the opposite of how
     // the game is played.
-    score += this.effectValue(o.effects);
+    score += this.effectValue(o.effects) + prize;
     // A STRIKE THAT IS ALSO A DODGE (Stutter-Step superior) is worth what
     // its hand strike is, and the dodge on top when this minion is losing.
     // Unlike a plain dodge, that holds when the strike is lethal too:

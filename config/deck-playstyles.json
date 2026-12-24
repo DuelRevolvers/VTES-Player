@@ -57,6 +57,9 @@
     "Sabbat V5|Path of Caine": "builder",
     "Sabbat V5|Path of Cathari": "stalker",
     "Sabbat V5|Path of Death": "bruiser",
-    "Sabbat V5|Path of Power and the Inner Voice": "politician"
+    "Sabbat V5|Path of Power and the Inner Voice": "politician",
+    "Sabbat Preconstructed|Parliament of Shadows": "politician",
+    "Heirs to the Blood|Kiasyd": "stalker",
+    "Sabbat War|Lasombra": "bruiser"
   }
 }

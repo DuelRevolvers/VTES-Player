@@ -162,7 +162,7 @@ describe("the reader: Shakar", () => {
     ["Infamous Warlock", /^a placement target the engine doesn't check .*Tremere antitribu with a title/],
     ["Maleficia", /^a placement target the engine doesn't check .*an infernal vampire/],
     ["The Damned", /^a placement target the engine doesn't check .*capacity below 5/],
-    ["Legacy of Caine", /^a placement target the engine doesn't check .*controlled by another Methuselah/],
+    ["Oath of Loyalty", /^a placement target the engine doesn't check .*controlled by another Methuselah/],
   ])("NEGATIVE: %s keeps a refusal at its placement, by reason", (name, reason) => {
     expect(why(card(name))).toMatch(reason);
   });
@@ -203,20 +203,22 @@ describe("the reader: Shakar", () => {
   });
 
   it("NEGATIVE: on another Methuselah's vampire, a card with text used by hand is still refused", () => {
-    // Vicissitude Poisoning's counters and burn would be its player's to apply.
-    expect(why(card("Vicissitude Poisoning"))).toMatch(/^a master put on another Methuselah's minion/);
+    // Society of Leopold's burn would be its player's to apply.
+    expect(why(card("Society of Leopold"))).toMatch(/^a master put on another Methuselah's minion/);
     // Shakar's text with one clause left for the hand.
     expect(why(variant(`Master.\nPut this card on a Black Hand vampire. ${RUSH} This vampire gets +1 bleed.`))).toMatch(
       /^a master put on another Methuselah's minion/,
     );
   });
 
-  it("the five masters §14.5 names keep a refusal past their placement (none is dealt)", () => {
+  // §14.5's fifth, Vicissitude Poisoning, has been built since; Tragic Love
+  // Affair has the same refusal.
+  it("the masters §14.5 names keep a refusal past their placement (none is dealt)", () => {
     expect(why(card("Galaric's Legacy"))).toMatch(/^a placement target the engine doesn't check /);
     expect(why(card("Blooding by the Code"))).toMatch(/^a Discipline grant can't be played by hand: "level of Valeren"/);
     expect(why(card("Houngan"))).toMatch(/^a master placed this way .*Any other Samedi may move this card/);
     expect(why(card("Talons of the Dead"))).toMatch(/^spending a master phase action from a card in play has no tool yet/);
-    expect(why(card("Vicissitude Poisoning"))).toMatch(/^a master put on another Methuselah's minion/);
+    expect(why(card("Tragic Love Affair"))).toMatch(/^a master put on another Methuselah's minion/);
   });
 
   it("Ishtarri Warlord is dealt: its placement is the engine's, its clause its player's", () => {

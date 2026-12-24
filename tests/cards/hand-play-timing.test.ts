@@ -755,7 +755,8 @@ describe("Deed the Heart's Desire's restrictions, enforced through the block bar
   });
 
   it("NEGATIVE: a restriction no bar enforces, or a loosening, is refused with the sentence", () => {
-    // Blind Spot is dealt since 0.13.10 (hand-play-blind-spot.test.ts).
+    // Blind Spot was dealt from 0.13.10 (hand-play-blind-spot.test.ts), and
+    // has been built since.
     expect(why("Confusion of the Eye")).toBe(
       `it restricts an opponent in a way no block bar enforces yet: "The acting vampire cannot cast any votes or ballots in this referendum."`,
     );
@@ -784,7 +785,7 @@ describe("the §9.4 text shapes, refused or split with a reason", () => {
     expect(why("Muricia's Call")).toBe(
       "an employ retainer action is played as a plain action by hand, so its kind can't be kept yet",
     );
-    expect(why("Covincraft")).toBe("a line played one way only can't be read without its Disciplines");
+    expect(why("The Eldest Are Kholo")).toBe("a line played one way only can't be read without its Disciplines");
     // The mid-line Ⓓ inside an action a master grants: it stays in play.
     expect(why("Nosferatu Hosting")).toBe("cards that stay in play can't be played by hand yet");
   });

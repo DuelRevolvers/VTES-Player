@@ -360,6 +360,30 @@ describe("precon play-style lines", () => {
     }
   });
 
+  it("offers Bundle G's Parliament of Shadows, with a playstyle and a line", () => {
+    const [set, name] = ["Sabbat Preconstructed", "Parliament of Shadows"] as const;
+    const p = supportedPrecons().find((d) => d.set === set && d.name === name);
+    expect(p?.unsupported).toEqual([]);
+    expect(p!.playable).toBe(true);
+    expect(preconStyle(name, set)).toMatch(/Sabbat politics/);
+    expect(playstyles.styles[`${set}|${name}`]).toBe("politician");
+  });
+
+  it("offers Bundle G's other 2 decks, and keeps Sabbat War's Lasombra apart from V5's", () => {
+    const decks = [
+      ["Heirs to the Blood", "Kiasyd", /Stone Travel/, playstyles.styles["Heirs to the Blood|Kiasyd"], "stalker"],
+      ["Sabbat War", "Lasombra", /Thrown Gate/, playstyles.styles["Sabbat War|Lasombra"], "bruiser"],
+    ] as const;
+    for (const [set, name, line, given, style] of decks) {
+      const p = supportedPrecons().find((d) => d.set === set && d.name === name);
+      expect(p?.unsupported, set).toEqual([]);
+      expect(p!.playable, set).toBe(true);
+      expect(preconStyle(name, set), set).toMatch(line);
+      expect(given, set).toBe(style);
+    }
+    expect(preconStyle("Lasombra", "Fifth Edition")).not.toBe(preconStyle("Lasombra", "Sabbat War"));
+  });
+
   it("shares one line between a clan's full deck and its New Blood half", () => {
     // Deliberate: they are the same clan and the same plan at half the
     // size, and two lines that drifted apart would be worse than one.

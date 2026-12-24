@@ -127,6 +127,8 @@ export const EFFECT_TAGS: Record<EffectPrimitive["kind"], PlayEffectTag | null> 
   moveToVampires: "board",
   cryptToUncontrolled: null,
   lockAllMatching: "deny",
+  barPreyMinionThisTurn: "barsMinion",
+  contestLocation: "steal",
   distributePerVoteMargin: "poolGain",
   actionStealPool: "poolDrain",
   burnPoolVotedAgainst: "poolDrain",
@@ -384,6 +386,7 @@ const STATIC_TAGS: Partial<Record<keyof PermanentStatics, PlayEffectTag>> = {
   stealth: "stealth",
   intercept: "intercept",
   votes: "votes",
+  ballots: "votes",
   voteBonus: "votes",
   ownBloodHuntControllerVotes: "votes",
   votesAfterEdgeBurned: "votes",
@@ -404,6 +407,7 @@ const STATIC_TAGS: Partial<Record<keyof PermanentStatics, PlayEffectTag>> = {
   cannotBeBlockedBy: "stealth",
   // Taking something away from the other side.
   cannotBlock: "deny",
+  cannotHuntAsNormal: "deny",
   cannotBlockKind: "deny",
   cannotBlockTitledWhileUntitled: "deny",
   cannotBlockClans: "deny",
@@ -419,7 +423,7 @@ const STATIC_TAGS: Partial<Record<keyof PermanentStatics, PlayEffectTag>> = {
 
 /** The named clauses of a `permanent` / `ally` block, where one says
  *  something sharper than "puts a card in play". Partial, as above. */
-const PERMANENT_TAGS: Record<string, PlayEffectTag> = {
+const PERMANENT_TAGS: Record<string, PlayEffectTag | PlayEffectTag[]> = {
   huntingGround: "bloodGain",
   afterActionBlood: "bloodGain",
   bleedSuccessBlood: "bloodGain",
@@ -437,6 +441,10 @@ const PERMANENT_TAGS: Record<string, PlayEffectTag> = {
   bleedForBlood: "bleed",
   discardForIntercept: "intercept",
   burnToFailBlock: "stealth",
+  gainIfAbstained: "bloodGain",
+  freeDiscardUnlockOnPass: "unlock",
+  // Aimed at its bearer, whose votes are what the card is worth.
+  votesFromLostBearer: ["deny", "votes"],
   extraEquipStealth: "stealth",
   rushGrant: "combat",
   combatGrantForCounter: "combat",
@@ -450,6 +458,8 @@ const PERMANENT_TAGS: Record<string, PlayEffectTag> = {
   searchEquipGrant: "search",
   torporRescue: "board",
   frenzyCancel: "deny",
+  // Poison for its bearer, so never for one of your own.
+  bearerPoison: ["deny", "hurtsTarget"],
   preReferendumAmbush: "deny",
 };
 
@@ -490,6 +500,7 @@ export function summariseEffects(effects: readonly EffectPrimitive[]): PlayEffec
     // The same primitive, with a hand strike in it (Stutter-Step superior).
     if (e.kind === "strikeDodge" && e.withHandStrike) add(byTag, "strikeAndDodge");
     if (e.kind === "strikeHandBonus" && e.endsCombatAfter) add(byTag, "endsCombatAfter");
+    if (e.kind === "actionDamageMinion") add(byTag, "hurtsTarget");
     if (e.kind === "handStrikesAggravated") add(byTag, "aggravatedHands", e.bloodCost ?? 0);
   }
   return finish(byTag);
@@ -518,8 +529,7 @@ export function summarisePermanent(spec: CardSpec): PlayEffect[] {
   if (!perm) return finish(byTag);
   for (const key of Object.keys(perm)) {
     if (perm[key] === undefined) continue;
-    const tag = PERMANENT_TAGS[key];
-    if (tag) add(byTag, tag);
+    for (const tag of [PERMANENT_TAGS[key] ?? []].flat()) add(byTag, tag);
   }
   const statics = (perm["statics"] ?? {}) as Record<string, unknown>;
   for (const key of Object.keys(statics)) {

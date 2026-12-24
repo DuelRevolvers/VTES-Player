@@ -39,7 +39,7 @@ So a ballot isn't a vote, and the two are kept apart:
 | Question | Where |
 | --- | --- |
 | How many ballots does a title give? | `TITLE_BALLOTS` (a priscus, 1). `TITLE_VOTES.priscus` is 0 |
-| How many does this vampire have now? | `vampireBallots`, a number, so "+1 ballot" is one more term |
+| How many does this vampire have now? | `vampireBallots`: the title's, and the `ballots` static that a card gives (Gratiano), which stays without the title [LSJ 20040519] |
 | What was cast? | `ReferendumFrame.ballots`, beside `votes`. Read both with `castsIn` |
 | Where does the block go? | `prisciBlock`, derived from the ballots on every read, never stored |
 | What does the referendum stand at? | `referendumTally`, which adds the block |
