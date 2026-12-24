@@ -26,7 +26,7 @@ Each of these can look like a bug. Don't "fix" one without the owner.
 - **A canceled action card** doesn't lock, pay, or use its limit. Other canceled cards pay, unless the canceller says "no cost is paid" (p. 16).
 - **Stun:** lock the minion and add a stun counter. It doesn't unlock as normal, and that unlock phase burns all the counters it had at the start of the turn.
 - **Open War's 4-counter payout** goes to the card's controller.
-- **Equipment combat credits** are read once, when the combat frame is pushed [RTR 20010710].
+- **Equipment combat credits** are counted once, when the combat frame is pushed. "Cannot use equipment" takes away the unspent ones, and what else the card gives its bearer, only while the bar lasts [RTR 20010710]. Read and spend them through `usableCredits` and `spendCredit` (`docs/anarchs-design.md` §8.7).
 - **A referendum with no legal choice of terms** passes with no effect, except where [LSJ 20100129] refuses the call (Lextalionis, `refAttachToChosen`).
 
 ## Known deviations (intentional)

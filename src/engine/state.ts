@@ -27,7 +27,7 @@ export type Range = "close" | "long";
 /** The built-in strike declarations. `hand` is always available;
  *  `combatEnds` and `burnEquipment` are GRANTED by a rider or a card and
  *  offered only while the frame says so. */
-export type StrikeKind = "hand" | "combatEnds" | "burnEquipment" | "dodge" | "stealBlood";
+export type StrikeKind = "hand" | "combatEnds" | "burnEquipment" | "dodge" | "stealBlood" | "ranged";
 
 /** A specified strike a card has granted, with whatever number it
  *  carries ("strike, ranged: steal 2 blood", Hunger of Marduk superior).
@@ -57,6 +57,12 @@ export interface GrantedStrike {
   eachRound?: true;
   /** The round an `eachRound` grant was last taken in. */
   takenInRound?: number;
+  /** "At long range, each round, this minion may strike for 2R damage EACH
+   *  STRIKE" (Improvised Tactics): a `ranged` strike of `amount` damage that
+   *  taking doesn't spend. `name` is the card's, and `disciplines` what it
+   *  required, so Increased Strength adds to it [LSJ 20030611].
+   *  docs/anarchs-design.md §8.6 */
+  longRange?: { name: string; disciplines: string[] };
 }
 export type ActionKind =
   | "bleed"
@@ -1206,6 +1212,11 @@ export interface PermanentStatics {
    *  `hunted:<vampire>`, derived in `pollingOptionsFor`.
    *  docs/hand-play-design.md §14.17.20 */
   ownBloodHuntControllerVotes?: number;
+  /** "During a referendum, Sundown can burn N blood to gain M votes": the
+   *  bearer's own votes, once each referendum and while locked too
+   *  [ANK 20220705]. One source, `ownblood:<vampire>` (`ownBloodVoteOf`).
+   *  docs/anarchs-design.md §8.5 */
+  ownBloodVote?: { blood: number; votes: number };
   /** "This card comes into play with N counters" (Fueled by Heart's
    *  Blood) — applied as the permanent enters, so the clock is already
    *  running when the first "as played" window opens.
@@ -1521,6 +1532,15 @@ export interface PermanentStatics {
    *  the card grants, and the Disciplines that strike requires. On the
    *  entry because only one version of the card grants it. */
   rangedDamageStrike?: { damage: number; disciplines: string[] };
+  /** "Each round of combat, this vampire gets +X strength, where X is the
+   *  amount of damage successfully inflicted on this vampire in the previous
+   *  round of this combat" (Ecstatic Agony), off
+   *  `CombatFrame.damageTakenLastRound`. docs/anarchs-design.md §8.6 */
+  strengthFromLastRound?: true;
+  /** "Once per combat, this vampire may press to continue combat if any
+   *  damage has been successfully inflicted on him or her in the current
+   *  round" (Ecstatic Agony superior). docs/anarchs-design.md §8.6 */
+  continuePressIfDamaged?: true;
   /** "This minion cannot block" (Pentex™ Subversion) — a persistent
    *  restriction on the bearer, unlike the action-scoped
    *  `ActionFrame.blockRestrictions`. */
@@ -2229,6 +2249,12 @@ export interface PermanentInPlay {
    *  abilities skip an entry that has this. Written and cleared only by
    *  `syncSilencedRetainers`. Public. docs/anarchs-design.md §8.3 */
   silenced?: { statics: PermanentStatics; aura?: PermanentAura; auras?: PermanentAura[] };
+  /** Equipment whose bearer can't use it in the combat going on (Frenzy,
+   *  Form of the Bat): the `EQUIPMENT_USE_STATICS` it had, taken out of
+   *  `statics` until the bar ends. The rest of `statics` still applies, and
+   *  so do the card's hooks. Written and cleared only by
+   *  `syncBarredEquipment`. Public. docs/anarchs-design.md §8.7 */
+  withheld?: PermanentStatics;
 }
 
 /** A face-down-ish crypt card sitting in the uncontrolled region with the
@@ -2677,6 +2703,9 @@ export type GameEvent =
   | { type: "SeatsSwitched"; a: SeatId; b: SeatId }
   | { type: "EdgeTaken"; seat: SeatId }
   | { type: "ActionResolved"; actionId: ActionId; success: boolean }
+  /** The action was canceled before it resolved (The Kiss of Ra), so there's
+   *  no `ActionResolved` for it. docs/anarchs-design.md §8.7 */
+  | { type: "ActionCanceled"; actionId: ActionId; acting: MinionId }
   /** "Continue the action as if unblocked" (Go-getter superior). A
    *  DISTINCT event rather than a second `ActionResolved` for the same
    *  actionId: the log is the record, one resolution really did happen and
@@ -3863,6 +3892,32 @@ export interface ActionFrame {
      *  `cardName`/`cardId` route that frame back to the card's handler. */
     optOut?: { blood: number; cardName: string; cardId: string };
   }>;
+  /** The after-resolution window is open ahead of that damage, which lands
+   *  as the window closes: a card played there "can be played before or
+   *  after the damage is taken" [LSJ 20010715]. The window opens again
+   *  afterward. docs/anarchs-design.md §8.7 */
+  damageAfterWindow?: true;
+  /** "The current action is ended (without combat)" by a card whose ruling
+   *  says that it never reached resolution (The Kiss of Ra), so nothing
+   *  that waits for a resolution happens. `cancelAction` sets it, and
+   *  `endAction` doesn't. docs/anarchs-design.md §8.7 */
+  canceled?: true;
+  /** `endAction` ended it: the action reached resolution, and no modifier or
+   *  reaction can be played ahead of its damage [RTR 20180719]. */
+  endedEarly?: true;
+  /** A block of this action succeeded, whatever happened since. Unlike
+   *  `blockedBy`, continuing the action doesn't clear it: a canceled action
+   *  can be taken again "but not if it was blocked then continued before"
+   *  [LSJ 20090220]. */
+  wasBlocked?: true;
+  /** The use that `announceEntryAction` recorded for this action, so that
+   *  `cancelAction` can take it back. */
+  entryUse?: { cardId: CardInstanceId; key: string; grant?: string };
+  /** "This vampire's hand strikes inflict +N damage, aggravated, until the
+   *  end of the action" (Uncontrollable Rage). `strikeDamageOf` reads it off
+   *  the live action, so it reaches every round of every combat inside the
+   *  action, and nothing after it. docs/anarchs-design.md §8.7 */
+  handStrikesThisAction?: Array<{ minion: MinionId; bonus: number }>;
   /** "Queue a combat between them" (Hedonism) — a combat between two
    *  minions NEITHER of which is the acting minion, entered only once this
    *  action is off the stack. Same shape as `afterResolutionDamage`.
@@ -4846,6 +4901,9 @@ export interface AmmoLoad {
   additionalStrikeRound?: number;
 }
 
+/** The combat-long credit pools that equipment adds to as combat begins. */
+export type EquipmentCreditPool = "maneuverCredits" | "pressesCombat" | "pressesContinueOnly";
+
 export interface CombatFrame {
   kind: "combat";
   acting: MinionId;
@@ -5080,6 +5138,15 @@ export interface CombatFrame {
   /** "1 optional maneuver during that combat" credits (rush riders):
    *  persist across rounds until spent, usable in the range step. */
   maneuverCredits: { acting: number; opposing: number };
+  /** How many of the unspent credits in each pool came from equipment. The
+   *  pools count them too, so read a pool through `usableCredits` and spend
+   *  from it through `spendCredit`. OPTIONAL: absent when no equipment gave
+   *  any, and in a frame saved before this field.
+   *  docs/anarchs-design.md §8.7 */
+  equipmentCredits?: {
+    acting: Partial<Record<EquipmentCreditPool, number>>;
+    opposing: Partial<Record<EquipmentCreditPool, number>>;
+  };
   /** "This round, this vampire gets 1 optional maneuver, ONLY usable to
    *  get to close range" (Angel's Gift). Its own counter because
    *  `maneuverCredits` is combat-long and unrestricted: this one is reset
@@ -5336,6 +5403,9 @@ export interface CombatFrame {
    *  input `autoPreventAfterFirst` reads ("successfully inflicted", not
    *  merely queued). Reset at the round boundary. */
   damageTakenThisRound: { acting: number; opposing: number };
+  /** The same count for the round before this one (Ecstatic Agony). None in
+   *  the first round. docs/anarchs-design.md §8.6 */
+  damageTakenLastRound?: { acting: number; opposing: number };
   /** "This combat, frenzy cards cannot be used on this vampire"
    *  (Tranquility Shield) — a gate on OPTIONS: a frenzy mode is not
    *  offered when the combatant it would be used on is immune.
@@ -5358,10 +5428,29 @@ export interface CombatFrame {
    *  combatant's controller plays a card, and burns when combat ends.
    *  docs/commons-design.md §2 */
   traps?: CardInstanceId[];
-  /** Trap presses provided this press step but not yet standing: "another
-   *  press to continue cannot be used while one stands" [ANK 20200525-1],
-   *  so a second Trap's press waits until the first is cancelled. */
+  /** "In this round, that vampire cannot use equipment and cannot use
+   *  presses to end combat. This round has a press, only usable to continue
+   *  combat" (Frenzy): one for each copy played, on the side of the chosen
+   *  vampire, gone at the round boundary. The press is the round's own, so
+   *  it stands as a Trap's does; `seat` played the card. Read the bars
+   *  through `pressBarred` and `equipmentUseBarred`.
+   *  docs/anarchs-design.md §8.6 */
+  roundFrenzies?: Array<{ on: "acting" | "opposing"; seat: SeatId }>;
+  /** Presses that the round's own providers (`traps`, `roundFrenzies`) gave
+   *  this press step but that don't stand yet: "another press to continue
+   *  cannot be used while one stands" [ANK 20200525-1], so a second one
+   *  waits until the first is cancelled. */
   trapPressesQueued?: number;
+  /** "During the press step each round, draw one card. Discard down to your
+   *  hand size afterward" (Improvised Tactics), for the rest of the combat.
+   *  docs/anarchs-design.md §8.6 */
+  pressStepDraws?: Array<{ seat: SeatId; name: string; cardId: CardInstanceId }>;
+  /** "Once each round, this vampire may burn 1 blood to get one maneuver"
+   *  (Improvised Tactics), for the rest of the combat; `usedIn` is the round
+   *  it was last used in. docs/anarchs-design.md §8.6 */
+  paidManeuver?: Partial<
+    Record<"acting" | "opposing", { blood: number; name: string; usedIn?: number }>
+  >;
   /** Card instances whose "each round of combat" ability was used this
    *  round (War Ghoul's prevention) — cleared when a new round begins. */
   usedThisRound: CardInstanceId[];
@@ -7338,7 +7427,76 @@ export function pressBarred(
 ): boolean {
   const r = cf.restrict[side];
   if (r.press) return true;
-  return toContinue ? !!r.noPressToContinue : !!r.noPressToEnd;
+  if (toContinue) return !!r.noPressToContinue;
+  return !!r.noPressToEnd || (cf.roundFrenzies ?? []).some((f) => f.on === side);
+}
+
+/** "Cannot use equipment", for the combat (Terror Frenzy) or for this round
+ *  (Frenzy). Equipment already used stays used [TOM 19960326]. */
+export function equipmentUseBarred(cf: CombatFrame, side: "acting" | "opposing"): boolean {
+  return cf.restrict[side].equipment || (cf.roundFrenzies ?? []).some((f) => f.on === side);
+}
+
+/**
+ * The statics through which equipment gives its bearer something in combat.
+ * "The minion cannot use the discipline nor the maneuver provided if some
+ * effect prevents him to use the equipment" [RTR 20010710], so
+ * `syncBarredEquipment` withholds these while the bearer is barred.
+ *
+ * Not here: a maneuver or a press, which is counted as combat begins
+ * (`equipmentCredits`), and what isn't the bearer using the card: a
+ * drawback, a rule about the card itself (Eye of Hazimel can't be stolen),
+ * and a draw that the card gives its controller (Learjet).
+ * `tests/cards/equipment-bar.test.ts` sorts every static that built
+ * equipment has into one group or the other. docs/anarchs-design.md §8.7
+ */
+export const EQUIPMENT_USE_STATICS = [
+  "disciplineGrant",
+  "disciplineGrants",
+  "strength",
+  "playCostMod",
+  "mandatoryFirstRoundPress",
+] as const satisfies ReadonlyArray<keyof PermanentStatics>;
+
+/** The unspent credits of one pool that `side` can use now: all of them,
+ *  less the ones its equipment gave while it can't use equipment.
+ *  docs/anarchs-design.md §8.7 */
+export function usableCredits(
+  cf: CombatFrame,
+  side: "acting" | "opposing",
+  pool: EquipmentCreditPool,
+): number {
+  const all = cf[pool]?.[side] ?? 0;
+  if (!equipmentUseBarred(cf, side)) return all;
+  return Math.max(0, all - (cf.equipmentCredits?.[side][pool] ?? 0));
+}
+
+/** Spend one of them. The equipment's goes first when it can be used: it's
+ *  the one that a later bar would take away. */
+export function spendCredit(
+  cf: CombatFrame,
+  side: "acting" | "opposing",
+  pool: EquipmentCreditPool,
+): void {
+  const all = cf[pool];
+  if (!all || usableCredits(cf, side, pool) <= 0) throw new Error(`no ${pool} to spend`);
+  all[side] -= 1;
+  const own = cf.equipmentCredits?.[side];
+  if (own?.[pool] && !equipmentUseBarred(cf, side)) own[pool] -= 1;
+}
+
+/** Ecstatic Agony's press: the cards of this side's minion that can still
+ *  give one now. Damage has to have landed on it this round, and each card
+ *  gives one press a combat. docs/anarchs-design.md §8.6 */
+export function damagedPresses(
+  state: GameState,
+  cf: CombatFrame,
+  side: "acting" | "opposing",
+): PermanentInPlay[] {
+  if (cf.damageTakenThisRound[side] <= 0) return [];
+  return (findMinion(state, cf[side])?.attached ?? []).filter(
+    (p) => p.statics.continuePressIfDamaged && !cf.usedThisCombat.includes(p.card.id),
+  );
 }
 
 export function isReady(m: MinionState): boolean {
@@ -7363,7 +7521,19 @@ export function canReact(m: MinionState): boolean {
 /** May take an action: ready, unlocked, and not a just-recruited ally
  *  (p. 22 — the flag never gates blocking or reacting). */
 export function canAct(m: MinionState): boolean {
-  if (!isReady(m) || m.locked || m.cannotActThisTurn) return false;
+  return !m.locked && nothingElseBarsActing(m);
+}
+
+/** May take an action that is "only usable by a locked vampire" (Force of
+ *  Will): `canAct`'s twin, with the lock required instead of barred.
+ *  docs/anarchs-design.md §8.7 */
+export function canActLocked(m: MinionState): boolean {
+  return m.locked && nothingElseBarsActing(m);
+}
+
+/** Everything but the lock that `canAct` asks. */
+function nothingElseBarsActing(m: MinionState): boolean {
+  if (!isReady(m) || m.cannotActThisTurn) return false;
   // The rulebook's "stuck" vampire (p. 47): a vampire with no blood MUST
   // hunt (p. 21), and all mandatory actions come before any others
   // (p. 19) — so one barred from hunting again this turn (Change of

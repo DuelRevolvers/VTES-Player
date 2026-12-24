@@ -1,7 +1,7 @@
 # Bundle H — Anarchs
 
-Status: **IN PROGRESS** (December 24, 2026). Waves H1 to H4 (§8.1 to §8.4)
-are built, with defects 1, 2, and 3 of §7. Wave H5 is next. The owner opened the bundle and said
+Status: **IN PROGRESS** (December 24, 2026). Waves H1 to H7 (§8.1 to §8.7)
+are built, with defects 1, 2, 3, 16, 17, and 18 of §7. Wave H8 is next. The owner opened the bundle and said
 to use the recommended answer on each open question, so §5 records the
 answers that the waves use.
 
@@ -319,7 +319,9 @@ and Kurt print no "ready", so both work in torpor [LSJ 20011022]. Ramona's
   **Not** asked for a Celerity card, for another vampire's Auspex card, or
   for the non-Auspex mode of a card. +1 intercept **not** on a bleed.
 
-### Wave H5 — referendums (4)
+### Wave H5 — referendums (4): BUILT
+
+What was built is in §8.5.
 
 | Card | Decks | Needs | Built? |
 | --- | --- | --- | --- |
@@ -357,7 +359,9 @@ that he starts or that he's drawn into.
   or with too few ready vampires. A prince casts 1 vote and burning the
   Edge gives 2. No vampire gets 4 points. Failed: nobody burns blood.
 
-### Wave H6 — combat (4)
+### Wave H6 — combat (4): BUILT
+
+What was built is in §8.6.
 
 | Card | Decks | Needs | Built? |
 | --- | --- | --- | --- |
@@ -403,7 +407,9 @@ card with counters or a one-round grant. Both go through
   offered a weapon strike or a press to end; the opponent is. Next round,
   both return. With a Trap in play, only one press stands at a time.
 
-### Wave H7 — how an action ends (3)
+### Wave H7 — how an action ends (3): BUILT
+
+§8.7 says where the build differs from this plan.
 
 | Card | Decks | Needs | Built? |
 | --- | --- | --- | --- |
@@ -528,9 +534,9 @@ defects 2 and 3.
 | H2 (built) | 91% | 90% | 87% |
 | H3 (built) | 91% | 93% | 90% |
 | H4 (built) | 93% | 94% | 92% |
-| H5 | 99% | 94% | 92% |
-| H6 | 99% | 98% | 94% |
-| H7 | 99% | 99% | 99% |
+| H5 (built) | 99% | 94% | 92% |
+| H6 (built) | 99% | 98% | 94% |
+| H7 (built) | 99% | 99% | 99% |
 | H8 | **100%** | **100%** | **100%** |
 
 - Each deck waits for one vampire in H8, the riskiest wave.
@@ -710,6 +716,40 @@ the result. The test suite wasn't run.
     isn't built.** It is now (§8.2), so the reason to refuse Brunhilde (G3 ADV)
     is out of date. It's for the hand-play session, with
     `tests/cards/hand-play-brunhilde.test.ts`.
+14. **A vote bought through Mob Rule or Rant! ignores the toll of Alexander
+    Silverson.** Read only. `pollingOptionsFor` sets the offer's `toll` to 1,
+    the price of the vote, and adds nothing for him.
+15. **Mob Rule and Rant! share one count of bought votes.** Read only.
+    `bloodVotesBought` counts by vampire and not by card, so a vote bought
+    through one card uses up the other card's limit.
+16. **Fixed (§8.7).** **A maneuver or press from equipment survives a "cannot
+    use equipment" bar.** Older than this bundle. The same was true of a
+    Discipline, strength, or a cost reduction from equipment, of the
+    equipment that's burned to use it (Leather Jacket), and of Treasured
+    Samadji's dodge.
+17. **Fixed (§8.7).** **A bar played after Sniper Rifle set the range left its
+    bearer with no legal strike.** Confirmed: the strike was committed to a
+    weapon that couldn't be used, so the list of options was empty.
+18. **Fixed (§8.7).** **A retainer stayed silenced after a canceled combat.**
+    Read, and tested since: `cancelCombat` takes the combat frame off the stack without
+    `pop`, so nothing gave the retainer its abilities back.
+19. **A maneuver or press credit stays with a minion whose equipment leaves in
+    the middle of combat.** Read only. The credits are numbers in the combat
+    frame, so stealing or destroying IR Goggles doesn't take the unspent
+    maneuver away.
+20. **After Change of Target, more modifiers and reactions can still be
+    played.** Confirmed: the attempt's window opens again for every seat, and a
+    second Change of Target could be played in it. A ruling says that "no other
+    modifier or reaction can be played afterwards" [RTR 20180719]. Every card
+    that uses `endAction` has the same gap. The Kiss of Ra doesn't (§8.7).
+21. **A combat that Hedonism queued still happens after Change of Target.**
+    Confirmed. "Combat does not occur if the action ends prematurely"
+    [LSJ 20090826].
+22. **Invigorate's "this action" effects reach only the block's combat, and its
+    aggravated hand strikes only the first round.** Read only.
+    `startBlockCombat` copies `actorCombatRider` into the combat, so a rush's
+    combat and a second combat don't get it. `handStrikesThisAction` (§8.7) is a
+    pattern that would fix it.
 
 ## 8. What was built
 
@@ -963,3 +1003,225 @@ replacement comes later.
 
 **Tests:** `tests/cards/anarchs-looks.test.ts` and
 `tests/ai/information-boundary.test.ts`.
+
+### 8.5 Wave H5: referendums (December 24, 2026)
+
+**Sundown** has the static `ownBloodVote`. The vote is a source of his own,
+`ownblood:<minion>`, with the option ID `vote:ownblood:<minion>:for|against`.
+
+- He uses it once each referendum [ANK 20220705], locked or not. He has to be
+  ready and have the blood.
+- The vote is his, so it goes the same way as his other votes (p. 28), and
+  every bar and toll on them applies. An abstention doesn't give the vote back
+  to buy again.
+
+**Ilyana** uses `ownBloodHuntControllerVotes`, and `interceptForBlood`, a new
+clause for a crypt card. It's offered while she attempts to block and needs the
+intercept (p. 26), once each action.
+
+**Michael** has `lockToChangeVotes` and `combatBeginsDraw`.
+
+- One option names each Camarilla vampire whose votes can change, your own
+  included (§5, question 8). If both ways would change something, a second
+  question asks which way.
+- `votesMayTurn` is the one check for whether a vampire's votes can go a given
+  way. The offer and `changeVotes` both ask it.
+- The draw is asked as combat begins, once each combat, and not with an empty
+  library.
+
+**The impulse after an ability that asks a question.** Using an effect gives the
+impulse back to the acting Methuselah (p. 8). The engine gave it back only when
+the ability left nothing on the stack, so an ability that raised a choice kept
+the cycle where it was. `useAbility` now looks under the choice. This applies to
+every ability in a cycle window that asks a question, not only to Michael's.
+
+**Free States Rant** is `refAllocateBloodBurn`, with Eat the Rich's
+`referendumRiders`. `bloodPointTerms` asks one question at a time:
+
+1. `terms:burns:<vampire>`: which ready vampire gets points.
+2. `terms:points:<n>`: how many, from 1 to 3. If only one number is possible,
+   this isn't asked.
+
+The questions repeat until no points are left. A vampire is asked about once.
+Each offer leaves room for the points that remain, so no answer is a dead end.
+The card isn't offered when the ready vampires can't take every point
+[LSJ 20010810]. A vampire with less blood than its points is a legal choice and
+burns what it has (§5, question 9).
+
+**Bots.**
+
+- They never burn a vampire's last blood for one vote. This also covers the
+  votes that Mob Rule and Rant! sell.
+- Ilyana's intercept is used only when it reaches the action, and not with her
+  last blood.
+- Michael turns a rival's votes only when they go the wrong way or aren't cast.
+- Free States Rant's points go to rival vampires that have blood to lose. The
+  bot's own vampires come last. It votes on the allocation by the same worth.
+
+**Tests:** `tests/cards/anarchs-referendums.test.ts`.
+
+### 8.6 Wave H6: combat (December 24, 2026)
+
+**Frenzy** is the overlay `frenzyMaster`. Any Methuselah can play it out of turn,
+before range in any round, on either combatant that's a ready vampire.
+
+- `CombatFrame.roundFrenzies` holds one entry for each copy: the side of the
+  chosen vampire, and who played the card. The next round clears it.
+- `pressBarred` and the new `equipmentUseBarred` read the entries. Everything
+  that asks "can this minion use equipment?" now calls `equipmentUseBarred`.
+- **The press.** `standProvidedPresses` counts each entry and each Trap with a
+  counter as one press. The first stands before anyone is asked. The rest wait in
+  `trapPressesQueued`, and one takes its place each time that a press to end
+  cancels the one that stands [ANK 20200525-1]. `cf.traps` and its cards work as
+  before.
+- The bar covers everything that equipment gives its bearer, a maneuver or press
+  counted as combat began included (§8.7).
+
+**Xaviar** uses `preventByStrikeSource`, as Kevlar Vest does, for his 1
+prevention. `strengthForBlood` is the new clause for his strength. It has its own
+key in `usedThisCombat`, so one ability doesn't use up the other.
+
+**Ecstatic Agony** puts two statics on its entry.
+
+- `strengthFromLastRound`: `combatStrength` adds `damageTakenLastRound`, which
+  the round change copies from `damageTakenThisRound`. Prevented damage isn't in
+  that count. The bonus is added after an effect that sets strength, as the other
+  one-round bonuses are. Two copies each add it.
+- `continuePressIfDamaged` (superior): `damagedPresses` finds the presses, for
+  the offer and for the use.
+
+**Improvised Tactics** has three effects that last for the combat.
+
+- `pressStepDraw`: the card is drawn as the press step begins, before the first
+  press is asked for, so it can be that press. The discard down comes next.
+- `longRangeStrike`: a `ranged` granted strike that isn't spent. It's offered
+  only at long range, for each strike, additional strikes included. It carries
+  the Discipline, so Increased Strength adds to it [LSJ 20030611].
+- `maneuverForBlood`: the option `maneuver:blood`, beside `maneuver:credit`. Every
+  bar on maneuver credits applies to it.
+
+**Bots.**
+
+- **Frenzy:** only on the minion that the bot's own minion is fighting, only when
+  the bot isn't losing, and only to disarm it or to get a second round that
+  finishes it.
+- **Xaviar:** burns the blood when his hands don't already finish the fight and
+  he keeps more than 1 blood.
+- **Improvised Tactics:** takes the 2R strike at long range, and never burns the
+  last blood for a maneuver.
+
+**Readings to confirm.**
+
+- Tranquility Shield, played later in the same round, cancels Frenzy's press as
+  well as its bars, because the press is an effect of a card used on that vampire.
+- The Improvised Tactics draw comes before the first press, not after the presses.
+
+**Tests:** `tests/cards/anarchs-combat.test.ts`.
+
+### 8.7 "Cannot use equipment", and wave H7 (December 24, 2026)
+
+**The rule.** "The minion cannot use the discipline nor the maneuver provided if
+some effect prevents him to use the equipment" [RTR 20010710]. So a bar takes
+away everything that equipment gives its bearer, for as long as the bar lasts.
+What was used before the bar stays used [TOM 19960326], and what comes from
+anything else stays. The cards that set a bar are Frenzy, for one round, and Form
+of the Bat, Drawing Out the Beast, and Terror Frenzy, for the combat.
+`equipmentUseBarred` is still the one question.
+
+- **Credits.** The pools count every maneuver and press, as before.
+  `CombatFrame.equipmentCredits` says how many of the unspent ones came from
+  equipment. `usableCredits` leaves those out while the bar lasts, and
+  `spendCredit` spends the equipment's first when there's no bar, because it's
+  the one that a later bar would take away.
+- **Statics.** `syncBarredEquipment` works out from the combat frames which
+  equipment can't be used, as `syncSilencedRetainers` does. It moves
+  `EQUIPMENT_USE_STATICS` (granted Disciplines, strength, the cost of cards, and
+  the mandatory press) from `statics` to `PermanentInPlay.withheld`, and puts them
+  back afterward. The rest of the entry stays, so Eye of Hazimel still can't be
+  stolen, and still burns its bearer when it burns.
+- **Abilities.** `addEquipmentAbilities` and Treasured Samadji's strike now ask
+  the same question that weapons, Kevlar Vest, and Bundi asked already. Living
+  Manse isn't equipment while it's in play, so it's still offered.
+- **Talbot's Chainsaw.** Its mandatory press isn't owed by a barred bearer. A
+  ruling lists that press among the presses that a minion "uses"
+  [ANK 20200525-1], and a benefit that isn't optional is still one that the
+  equipment provides [LSJ 19980722] [RTR 20010710].
+- **A strike that's already committed to the weapon** (Sniper Rifle set the
+  range, and then Frenzy came) is no strike, by the ruling that Immortal Grapple
+  already uses [TOM 19951217]. The range stays set.
+- **When a combat frame leaves the stack,** call `syncCombatEntries`.
+  `cancelCombat` didn't, which also left a retainer silenced (§7, row 18).
+
+**Readings to confirm.**
+
+- Learjet's draw and Shilmulo Tarot's draw still work, because the cards say
+  "you", the Methuselah, and the bar is on the minion.
+- Martinelli's Ring still keeps its cards off the bearer. It's a limit on other
+  cards, and nobody uses it.
+
+`tests/cards/equipment-bar.test.ts` sorts every static that built equipment has
+into withheld, credit, or kept, so a new one has to be placed.
+
+**Tests:** `tests/cards/equipment-bar.test.ts`.
+
+**Wave H7: a canceled action.** The Kiss of Ra uses `cancelAction`, and Change of
+Target, Mirror Walk, and Red Herring keep `endAction`. The rulings set the two
+apart: an action that ends early "has reached resolution" [LSJ 20070709], and one
+that The Kiss of Ra stops "has not reached resolution, it is effectively canceled"
+[ANK 20211015].
+
+| | `endAction` | `cancelAction` |
+| --- | --- | --- |
+| Resolution | resolves as unsuccessful (`ActionResolved`) | none (`ActionCanceled`) |
+| Damage after resolution | applied | dropped |
+| After-resolution window | opens | doesn't open |
+| The block attempt's window | opens again (§7, row 20) | closes at once |
+| Penalties "before action resolution" | due | not due [LSJ 19990421] |
+| A combat queued by Hedonism | happens (§7, row 21) | doesn't happen [LSJ 20090826] |
+| The same action again this turn | no | yes, unless a block succeeded earlier |
+
+"The same action again" covers the card's name, the bleed, the political action,
+the hunt that steals blood, and the use of an action that a card in play grants
+(`ActionFrame.entryUse`). An action that was blocked and then continued counts
+[LSJ 20090220] (`ActionFrame.wasBlocked`). That answers §5, question 6, for this
+card: the ruling is more specific than page 20.
+
+**Uncontrollable Rage** is `handStrikesThisAction`. The bonus is on the action
+frame, and `strikeDamageOf` reads it from there. The plan was a field on
+`actorCombatRider`, which reaches only the block's combat, and the card says
+"until the end of the action".
+
+**Force of Will** uses `byLockedMinion` on an action card, which asks
+`canActLocked`. A vampire who is locked already doesn't lock again, so there's no
+`MinionLocked`. `selfDamageAfterAction.evenIfBlocked` queues the damage at the
+announcement. The rest waits for a success, as before.
+
+**The window before the damage.** Cards such as Freak Drive "can be played before
+or after the damage is taken" [LSJ 20010715]. `damageThenWindow` opens the
+after-resolution window before the damage too, when somebody could play in it.
+[PIB 20150915] says the same of every such card, so Daring the Dawn and the other
+`selfDamageAfterAction` cards changed with it. An action that `endAction` ended
+keeps its old order.
+
+**Bots.**
+
+- **Force of Will:** to take the prey's last pool, or for a bleed of 4 or more
+  that doesn't burn the vampire. Never for less, because either version sends the
+  vampire to torpor.
+- **The Kiss of Ra:** only when the block would succeed. The view now says so, in
+  `action.attempt`. The superior is worth more against a bigger blocker, and the
+  basic is for a fight that the vampire would lose.
+- **Uncontrollable Rage:** only for an action that enters combat, which the view
+  gives as `action.entersCombat`. It's played before anyone can block, so a bleed
+  might never use it.
+
+**Readings to confirm.**
+
+- A canceled action doesn't use "after resolution" text on cards in play, such as
+  Forward Momentum.
+- Force of Will's damage isn't printed as "environmental", and Daring the Dawn's
+  is. Both land as damage with no source minion (§5, question 13).
+
+**Tests:** `tests/cards/anarchs-actions.test.ts`. The fuzz check that a lock comes
+right before each announcement now asks, for a card in `BY_LOCKED_VAMPIRE`, that
+the vampire was locked already.

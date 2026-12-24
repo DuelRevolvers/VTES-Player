@@ -1,5 +1,5 @@
 {
- "fetchedAt": "2026-12-24T10:25:59.470Z",
+ "fetchedAt": "2026-12-24T14:09:58.780Z",
  "pool": [
   "Fifth Edition",
   "Fifth Edition (Anarch)",
@@ -6494,6 +6494,30 @@
    },
    "supported": true
   },
+  "100611": {
+   "card": {
+    "kind": "library",
+    "id": 100611,
+    "name": "Ecstatic Agony",
+    "types": [
+     "Action"
+    ],
+    "clans": [],
+    "disciplines": [
+     "aus"
+    ],
+    "poolCost": null,
+    "bloodCost": null,
+    "cardText": "+1 stealth action.\n[aus] Put this card on this acting vampire. Each round of combat, this vampire gets +X strength, where X is the amount of damage successfully inflicted on this vampire in the previous round of this combat.\n[AUS] As above, and once per combat, this vampire may press to continue combat if any damage has been successfully inflicted on him or her in the current round.",
+    "burnOption": false,
+    "image": "https://static.krcg.org/card/ecstaticagony.jpg",
+    "sets": [
+     "Final Nights",
+     "Anarchs"
+    ]
+   },
+   "supported": true
+  },
   "100616": {
    "card": {
     "kind": "library",
@@ -8244,6 +8268,33 @@
    },
    "supported": true
   },
+  "100759": {
+   "card": {
+    "kind": "library",
+    "id": 100759,
+    "name": "Force of Will",
+    "types": [
+     "Action"
+    ],
+    "clans": [],
+    "disciplines": [
+     "for"
+    ],
+    "poolCost": null,
+    "bloodCost": 1,
+    "cardText": "Only usable by a locked vampire.\n[for] Ⓓ Bleed with +1 bleed. After resolution, this vampire takes 2 unpreventable aggravated damage even if the action is blocked.\n[FOR] As above, but with +2 bleed, and the acting vampire takes only 1 unpreventable aggravated damage.",
+    "burnOption": false,
+    "image": "https://static.krcg.org/card/forceofwill.jpg",
+    "sets": [
+     "Dark Sovereigns",
+     "Final Nights",
+     "Anarchs",
+     "Kindred Most Wanted",
+     "Third Edition"
+    ]
+   },
+   "supported": true
+  },
   "100760": {
    "card": {
     "kind": "library",
@@ -8622,6 +8673,56 @@
      "Fifth Edition (Companion)",
      "Sabbat V5",
      "New Blood III"
+    ]
+   },
+   "supported": true
+  },
+  "100790": {
+   "card": {
+    "kind": "library",
+    "id": 100790,
+    "name": "Free States Rant",
+    "types": [
+     "Political Action"
+    ],
+    "clans": [],
+    "disciplines": [],
+    "poolCost": null,
+    "bloodCost": null,
+    "cardText": "Requires an Independent or Anarch vampire.\nAllocate X points among one or more ready vampires, where X is half the capacity of the acting vampire (rounded up). No more than 3 points points can be allocated to each vampire. Successful referendum means each vampire burns 1 blood for each point allocated. In this referendum, non-priscus titles are worth 1 less vote each, priscus title is worth 1 less ballot, and burning the Edge is worth 1 additional vote.",
+    "burnOption": false,
+    "image": "https://static.krcg.org/card/freestatesrant.jpg",
+    "sets": [
+     "Final Nights",
+     "Anarchs",
+     "Kindred Most Wanted",
+     "Lords of the Night"
+    ]
+   },
+   "supported": true
+  },
+  "100791": {
+   "card": {
+    "kind": "library",
+    "id": 100791,
+    "name": "Frenzy",
+    "types": [
+     "Master"
+    ],
+    "clans": [],
+    "disciplines": [],
+    "poolCost": null,
+    "bloodCost": null,
+    "cardText": "Master: out-of-turn. Frenzy.\nOnly usable before range is chosen. Choose a vampire in combat. In this round, that vampire cannot use equipment and cannot use presses to end combat. This round has a press, only usable to continue combat.",
+    "burnOption": false,
+    "image": "https://static.krcg.org/card/frenzy.jpg",
+    "sets": [
+     "Jyhad",
+     "Vampire: The Eternal Struggle",
+     "Camarilla Edition",
+     "Anarchs",
+     "Legacies of Blood",
+     "Third Edition"
     ]
    },
    "supported": true
@@ -10041,6 +10142,31 @@
    },
    "supported": true
   },
+  "100965": {
+   "card": {
+    "kind": "library",
+    "id": 100965,
+    "name": "Improvised Tactics",
+    "types": [
+     "Combat"
+    ],
+    "clans": [],
+    "disciplines": [
+     "aus",
+     "pot",
+     "pro"
+    ],
+    "poolCost": null,
+    "bloodCost": null,
+    "cardText": "Requires a ready anarch. Only usable before range is determined on the first round. A minion can play only 1 Improvised Tactics each combat.\n[aus] During the press step each round, draw one card. Discard down to your hand size afterward.\n[pot] At long range, each round, this minion may strike for 2R damage each strike.\n[pro] Once each round, this vampire may burn 1 blood to get one maneuver.",
+    "burnOption": false,
+    "image": "https://static.krcg.org/card/improvisedtactics.jpg",
+    "sets": [
+     "Anarchs"
+    ]
+   },
+   "supported": true
+  },
   "100968": {
    "card": {
     "kind": "library",
@@ -10980,6 +11106,33 @@
     "image": "https://static.krcg.org/card/kingstonpenitentiaryontario.jpg",
     "sets": [
      "Kindred Most Wanted"
+    ]
+   },
+   "supported": true
+  },
+  "101062": {
+   "card": {
+    "kind": "library",
+    "id": 101062,
+    "name": "The Kiss of Ra",
+    "types": [
+     "Action Modifier"
+    ],
+    "clans": [],
+    "disciplines": [
+     "for"
+    ],
+    "poolCost": null,
+    "bloodCost": 3,
+    "cardText": "Only usable when a vampire who does not have Fortitude [for] attempts to block this acting minion.\n[for] The block attempt is canceled, the blocking vampire burns 2 blood, and the current action is ended (without combat).\n[FOR] As above, and send the blocking vampire to torpor.",
+    "burnOption": false,
+    "image": "https://static.krcg.org/card/kissofrathe.jpg",
+    "sets": [
+     "Ancient Hearts",
+     "Final Nights",
+     "Camarilla Edition",
+     "Anarchs",
+     "Legacies of Blood"
     ]
    },
    "supported": true
@@ -21456,6 +21609,31 @@
    },
    "supported": true
   },
+  "102058": {
+   "card": {
+    "kind": "library",
+    "id": 102058,
+    "name": "Uncontrollable Rage",
+    "types": [
+     "Action Modifier"
+    ],
+    "clans": [],
+    "disciplines": [
+     "pro"
+    ],
+    "poolCost": null,
+    "bloodCost": 2,
+    "cardText": "Only usable when the action is announced.\n[pro] This vampire's hand strikes inflict +1 damage, aggravated, until the end of the action.\n[PRO] As above, but the hand strikes inflict +2 damage, aggravated.",
+    "burnOption": false,
+    "image": "https://static.krcg.org/card/uncontrollablerage.jpg",
+    "sets": [
+     "Ancient Hearts",
+     "Anarchs",
+     "Third Edition"
+    ]
+   },
+   "supported": true
+  },
   "102059": {
    "card": {
     "kind": "library",
@@ -29751,6 +29929,31 @@
    },
    "supported": false
   },
+  "200629": {
+   "card": {
+    "kind": "crypt",
+    "id": 200629,
+    "name": "Ilyana Ravidovich (G3)",
+    "clan": "Ventrue",
+    "capacity": 5,
+    "group": 3,
+    "disciplines": {
+     "Aus": "basic",
+     "Dom": "basic",
+     "For": "basic",
+     "Pre": "basic"
+    },
+    "cardText": "Camarilla: You get 2 additional votes in any referendum to call a blood hunt on Ilyana. Once each action, Ilyana may burn 1 blood to get +1 intercept.",
+    "advanced": false,
+    "image": "https://static.krcg.org/card/ilyanaravidovichg3.jpg",
+    "sets": [
+     "Camarilla Edition",
+     "Anarchs",
+     "Blood Shadowed Court"
+    ]
+   },
+   "supported": true
+  },
   "200631": {
    "card": {
     "kind": "crypt",
@@ -31088,6 +31291,27 @@
    },
    "supported": true
   },
+  "200982": {
+   "card": {
+    "kind": "crypt",
+    "id": 200982,
+    "name": "Michael Luther (G3)",
+    "clan": "Toreador",
+    "capacity": 4,
+    "group": 3,
+    "disciplines": {
+     "Aus": "basic",
+     "Pre": "basic"
+    },
+    "cardText": "Camarilla: You may lock Michael during a referendum to change the votes and ballots of a Camarilla vampire to votes and ballots of your choice. When Michael enters combat, you may draw 1 card. Discard down to your hand size afterward.",
+    "advanced": false,
+    "image": "https://static.krcg.org/card/michaellutherg3.jpg",
+    "sets": [
+     "Anarchs"
+    ]
+   },
+   "supported": true
+  },
   "200990": {
    "card": {
     "kind": "crypt",
@@ -32380,6 +32604,29 @@
    },
    "supported": true
   },
+  "201325": {
+   "card": {
+    "kind": "crypt",
+    "id": 201325,
+    "name": "Sundown (G3)",
+    "clan": "Nosferatu",
+    "capacity": 6,
+    "group": 3,
+    "disciplines": {
+     "Obf": "basic",
+     "Pre": "basic",
+     "Ani": "superior",
+     "Pot": "superior"
+    },
+    "cardText": "Camarilla: During a referendum, Sundown can burn 1 blood to gain 1 vote.",
+    "advanced": false,
+    "image": "https://static.krcg.org/card/sundowng3.jpg",
+    "sets": [
+     "Anarchs"
+    ]
+   },
+   "supported": true
+  },
   "201328": {
    "card": {
     "kind": "crypt",
@@ -33046,6 +33293,32 @@
     ]
    },
    "supported": false
+  },
+  "201477": {
+   "card": {
+    "kind": "crypt",
+    "id": 201477,
+    "name": "Xaviar (G3)",
+    "clan": "Gangrel",
+    "capacity": 10,
+    "group": 3,
+    "disciplines": {
+     "Aus": "basic",
+     "Cel": "basic",
+     "Pot": "basic",
+     "Ani": "superior",
+     "For": "superior",
+     "Pro": "superior"
+    },
+    "cardText": "Independent: Xaviar has 2 votes (titled). He can prevent 1 damage each combat. Once each combat, before range is determined, he may burn 2 blood to get +2 strength for the remainder of combat.",
+    "advanced": false,
+    "image": "https://static.krcg.org/card/xaviarg3.jpg",
+    "sets": [
+     "Anarchs promo",
+     "Anarchs"
+    ]
+   },
+   "supported": true
   },
   "201490": {
    "card": {

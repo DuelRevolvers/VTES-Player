@@ -1475,7 +1475,9 @@ complete. It has its playstyle and its line (§6).
 
 The seeds were 53, 139, and 258, chosen from a search of seeds 1 to 300.
 Since Bundle H's wave H2 moved every random game, the three files play seeds
-942, 902, and 519, from a search of seeds 300 to 989. Together they play every
+942, 902, and 519, from a search of seeds 300 to 989. Wave H5 moved those games
+again. No seed from 1 to 1200 plays everything that seed 519 was chosen for, so
+there are now four files: seeds 7, 366, 928, and 1014. Together they play every
 card in the table.
 
 **Not in the table,** because no option names them: Carolina, Charles,

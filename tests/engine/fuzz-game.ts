@@ -29,6 +29,8 @@ import {
 } from "../../src/engine/index.ts";
 import { makeMinion, testRegistry } from "./fixtures.ts";
 
+/** The built action cards that are "only usable by a locked vampire". */
+const BY_LOCKED_VAMPIRE: ReadonlySet<string> = new Set(["Force of Will"]);
 const DECISION_CAP = 100_000;
 /** Why 15: see `fourSeatGame`. */
 export const FUZZ_MAX_TURNS = 15;
@@ -1775,6 +1777,18 @@ function fourSeatGame(seed: number): GameState {
     "Border Skirmish",
     "Smash and Grab",
     "The Mole",
+    // Wave H5 (§8.5): blood burned by allocation, one vampire at a time.
+    "Free States Rant",
+    // Wave H6 (§8.6): last round's damage as strength, three combat-long
+    // effects, and a round's own press.
+    "Ecstatic Agony",
+    "Improvised Tactics",
+    "Frenzy",
+    // Wave H7 (§8.7): hand strikes for a whole action, a bleed by a locked
+    // vampire, and an action that's canceled before it resolves.
+    "Uncontrollable Rage",
+    "Force of Will",
+    "The Kiss of Ra",
   ];
   const seats = ["A", "B", "C", "D"].map((id, i) => {
     const cards: CardInstance[] = [];
@@ -2160,6 +2174,14 @@ function fourSeatGame(seed: number): GameState {
             ["w116", "Gerard Rafin (G3)", { ani: "basic" as const, for: "basic" as const, obf: "superior" as const, pot: "superior" as const }],
             ["w117", "Kurt Densch (G3)", { ani: "basic" as const, aus: "basic" as const, cel: "basic" as const, obf: "superior" as const, pot: "superior" as const }],
             ["w118", "Ira Rivers (G3)", { ani: "basic" as const, pre: "basic" as const, aus: "superior" as const, cel: "superior" as const }],
+            // Wave H5: a vote bought with blood, votes in her own blood hunt
+            // and intercept for blood, and another vampire's votes changed.
+            ["w119", "Sundown (G3)", { obf: "basic" as const, pre: "basic" as const, ani: "superior" as const, pot: "superior" as const }],
+            ["w120", "Ilyana Ravidovich (G3)", { aus: "basic" as const, dom: "basic" as const, for: "basic" as const, pre: "basic" as const }],
+            ["w121", "Michael Luther (G3)", { aus: "basic" as const, pre: "basic" as const }],
+            // Wave H6: 2 votes as a title, one prevention a combat, and
+            // strength for blood.
+            ["w122", "Xaviar (G3)", { aus: "basic" as const, cel: "basic" as const, pot: "basic" as const, ani: "superior" as const, for: "superior" as const, pro: "superior" as const }],
           ] as const
         )
           // Each of these to one seat, a different one from seed to seed. A
@@ -2368,6 +2390,18 @@ function fourSeatGame(seed: number): GameState {
             ...(crypt === "Ira Rivers (G3)"
               ? { clan: "Toreador" as const, sect: "camarilla" as const, title: "prince" as const, titleCity: "Dallas", capacity: 7 }
               : {}),
+            ...(crypt === "Sundown (G3)"
+              ? { clan: "Nosferatu" as const, sect: "camarilla" as const, capacity: 6 }
+              : {}),
+            ...(crypt === "Ilyana Ravidovich (G3)"
+              ? { clan: "Ventrue" as const, sect: "camarilla" as const, capacity: 5 }
+              : {}),
+            ...(crypt === "Michael Luther (G3)"
+              ? { clan: "Toreador" as const, sect: "camarilla" as const, capacity: 4 }
+              : {}),
+            ...(crypt === "Xaviar (G3)"
+              ? { clan: "Gangrel" as const, sect: "independent" as const, title: "votes2" as const, capacity: 10 }
+              : {}),
           });
           const entry = testRegistry[crypt]!.cryptEntry!();
           m.attached.push({
@@ -2556,10 +2590,21 @@ export function playFuzzGame(
   ).toBe("GameEnded");
 
   // Lock-state legality: every action announcement is immediately
-  // preceded by the lock of its acting minion (p. 19, p. 25).
+  // preceded by the lock of its acting minion (p. 19, p. 25). The one
+  // exception is a card "only usable by a locked vampire": there's nothing
+  // to lock, and the last lock event of that vampire must be a lock.
+  const lockedNow = new Set<string>();
   state.eventLog.forEach((ev, i) => {
+    if (ev.type === "MinionLocked") lockedNow.add(ev.minion);
+    if (ev.type === "MinionUnlocked") lockedNow.delete(ev.minion);
     if (ev.type === "ActionAnnounced") {
       const prev = state.eventLog[i - 1];
+      if (ev.cardName !== undefined && BY_LOCKED_VAMPIRE.has(ev.cardName)) {
+        if (!lockedNow.has(ev.acting) || (prev?.type === "MinionLocked" && prev.minion === ev.acting)) {
+          throw new Error(`[seed ${seed}] ${ev.cardName} announced by ${ev.acting}, who wasn't locked already`);
+        }
+        return;
+      }
       if (!prev || prev.type !== "MinionLocked" || prev.minion !== ev.acting) {
         throw new Error(
           `[seed ${seed}] ActionAnnounced for ${ev.acting} not preceded by its lock`,

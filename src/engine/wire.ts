@@ -172,6 +172,7 @@ export const EVENT_SIGHT: { [K in GameEvent["type"]]: Sight<EventOf<K>> } = {
   PoolGained: PUBLIC,
   EdgeTaken: PUBLIC,
   ActionResolved: PUBLIC,
+  ActionCanceled: PUBLIC,
   ActionContinued: PUBLIC,
   ActionInterceptModified: PUBLIC,
   BlockCostImposed: PUBLIC,

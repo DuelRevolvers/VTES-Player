@@ -32,10 +32,10 @@ const BLOCKED = { set: "Heirs to the Blood", name: "Gargoyles" };
 
 describe("the half-built legacy precons", () => {
   // §13.12 (0.13.45): Go Anarch, played by hand, was the last card between
-  // this deck and the table. It's built since Bundle H's wave H2, so Free
-  // States Rant is the unbuilt library card that this deck plays by hand.
-  // The library look (§13.3, 0.13.43) plays Kurt Densch's look.
-  it("the real Anarch Barons is dealable, with a built Go Anarch and an unbuilt Free States Rant", () => {
+  // this deck and the table. It's built since Bundle H's wave H2, and the
+  // deck's last library card, Free States Rant, since wave H5. The library
+  // look (§13.3, 0.13.43) plays Kurt Densch's look.
+  it("the real Anarch Barons is dealable, with a built Go Anarch and Free States Rant", () => {
     const p = find("Anarchs", "Anarch Barons");
     expect(p).toBeDefined();
     expect(p!.dealable).toBe(true);
@@ -43,7 +43,7 @@ describe("the half-built legacy precons", () => {
     const cards = handPreconCards(file, "Anarchs", "Anarch Barons")!;
     const status = (name: string) => cards.find((c) => c.card.name === name)?.card.status;
     expect(status("Go Anarch")).toBe("playable");
-    expect(status("Free States Rant")).toBe("absent");
+    expect(status("Free States Rant")).toBe("playable");
     expect(p!.byHand).toBeGreaterThan(0);
     expect(all.flatMap((d) => d.blocked.map((b) => b.name))).not.toContain("Go Anarch");
   });
@@ -67,6 +67,9 @@ describe("the half-built legacy precons", () => {
     expect(p!.problems).toEqual([]);
     expect(p!.byHand).toBeGreaterThan(0);
     expect(p!.dealable).toBe(true);
+    // One of its library cards that is played by hand, because it isn't built.
+    const cards = handPreconCards(file, DEALABLE.set, DEALABLE.name)!;
+    expect(cards.find((c) => c.card.name === "Steam Tunnels")?.card.status).toBe("absent");
   });
 
   it("NEGATIVE: greys out a deck with a card hand play refuses, and says why", () => {

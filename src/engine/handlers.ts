@@ -496,6 +496,15 @@ export interface EngineOps {
   /** "Frenzy cards cannot be used on this vampire this combat; cancel the
    *  effects of those already used on them" (Tranquility Shield). §6 */
   shieldFromFrenzy(play: CardPlayFrame): void;
+  /** Frenzy: this round, the vampire can't use equipment or press to end
+   *  combat, and the round has a press to continue. */
+  frenzyThisRound(minion: MinionId, seat: SeatId): void;
+  /** "During the press step each round, draw one card" (Improvised
+   *  Tactics), for the rest of the combat. */
+  drawEachPressStep(play: CardPlayFrame): void;
+  /** "Once each round, this vampire may burn N blood to get one maneuver"
+   *  (Improvised Tactics), for the rest of the combat. */
+  sellManeuverEachRound(play: CardPlayFrame, blood: number): void;
   /** Prevent damage on the currently-resolving pending damage.
    *  `destroyMeleeWeapon`: "…and if any of the damage was from the opposing
    *  minion's melee weapon, that weapon is destroyed" (Armor of Vitality
@@ -789,6 +798,14 @@ export interface EngineOps {
    *  pending block attempt is CANCELLED, not failed, so the blocker is
    *  not locked for blocking (p. 47). docs/end-action-design.md §3 */
   endAction(args?: { unlockActor?: boolean; lockBlocker?: boolean }): void;
+  /** "The current action is ended (without combat)" by a card that cancels
+   *  it before resolution (The Kiss of Ra): nothing that waits for a
+   *  resolution happens, and the same action can be taken again.
+   *  docs/anarchs-design.md §8.7 */
+  cancelAction(): void;
+  /** "This vampire's hand strikes inflict +N damage, aggravated, until the
+   *  end of the action" (Uncontrollable Rage). docs/anarchs-design.md §8.7 */
+  boostHandStrikesThisAction(minion: MinionId, bonus: number): void;
   /** "…cannot perform the same action again this turn" — for the acting
    *  minion, or for every minion of the acting Methuselah. */
   barRepeatAction(scope: "minion" | "seat"): void;

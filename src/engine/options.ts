@@ -132,6 +132,17 @@ export type PlayEffectTag =
    *  `damage`, which a weapon for your own minion carries too.
    *  docs/lasombra-design.md §8.10 */
   | "hurtsTarget"
+  /** After the action, however it goes, its own actor takes this much
+   *  aggravated damage that nothing can prevent: torpor at the least (Force
+   *  of Will). docs/anarchs-design.md §8.7 */
+  | "hurtsActor"
+  /** This action's hand strikes hit harder and are aggravated (Uncontrollable
+   *  Rage): worth something only in an action that fights.
+   *  docs/anarchs-design.md §8.7 */
+  | "handsThisAction"
+  /** This seat's own action ends so that the block doesn't happen (The Kiss
+   *  of Ra). docs/anarchs-design.md §8.7 */
+  | "cancelsAction"
   /** Looking at other Methuselahs' hands, and nothing else (Pulse of the
    *  Canaille basic). docs/tzimisce-design.md §8.9 */
   | "look";
@@ -315,6 +326,8 @@ export type LegalOption =
       kind: "useManeuver";
       label: string;
       rangedStrikeAvailable?: boolean;
+      /** The blood it burns (Improvised Tactics); a credit costs none. */
+      blood?: number;
     }
   | {
       id: string;
@@ -479,8 +492,9 @@ export type LegalOption =
       kind: "castVote";
       label: string;
       /** Minion id, "ballot:<minion>", "edge", "caller",
-       *  "card:<cardInstanceId>", or "hunted:<minion>" (the hunted vampire's
-       *  controller's own votes). */
+       *  "card:<cardInstanceId>", "hunted:<minion>" (the hunted vampire's
+       *  controller's own votes), or "ownblood:<minion>" (votes that the
+       *  vampire's own text sells it). */
       source: string;
       count: number;
       inFavor: boolean;
@@ -499,7 +513,8 @@ export type LegalOption =
        *  grant. docs/vampire-votes-design.md §4.4 */
       minion?: MinionId;
       /** Blood the CASTING VAMPIRE burns to cast this way (Alexander
-       *  Silverson). Already checked affordable — an option carrying a
+       *  Silverson), or to get the votes at all (Sundown). Already checked
+       *  affordable — an option carrying a
        *  toll the voter cannot pay is not enumerated.
        *  docs/crypt-wave-6.md §2 */
       toll?: number;

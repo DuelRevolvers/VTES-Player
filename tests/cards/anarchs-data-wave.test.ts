@@ -146,12 +146,13 @@ describe("the openings (§0.2)", () => {
   /** Built since, by a later wave of the bundle. */
   const LATER: Record<string, number[]> = {
     // Wave H3: Faruq, Iliana, Stanislava; Ruth McGinley; Hrothulf. Wave H4:
-    // Beckett, Ramona; Gerard Rafin, Kurt Densch; Ira Rivers.
-    Gangrel: [200457, 200626, 201312, 200183, 201158],
+    // Beckett, Ramona; Gerard Rafin, Kurt Densch; Ira Rivers. Wave H5:
+    // Sundown; Michael Luther; Ilyana Ravidovich. Wave H6: Xaviar.
+    Gangrel: [200457, 200626, 201312, 200183, 201158, 201477],
     Malkavian: [201212],
-    Nosferatu: [200510, 200795],
-    Toreador: [200639],
-    Ventrue: [200608],
+    Nosferatu: [200510, 200795, 201325],
+    Toreador: [200639, 200982],
+    Ventrue: [200608, 200629],
   };
 
   it("admits exactly the 33 that print no ability, the six built, and the later waves'", () => {

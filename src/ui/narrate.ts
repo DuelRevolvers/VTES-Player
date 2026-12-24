@@ -190,6 +190,8 @@ export function narrate(ev: GameEvent, state: GameState): LogLine | null {
         text: ev.success ? "The action succeeds." : "The action fails.",
         weight: "normal",
       };
+    case "ActionCanceled":
+      return { text: "The action is canceled.", weight: "normal" };
     case "CardPlayed":
       return {
         text: `${ev.minion ? M(ev.minion) : ev.seat} plays ${ev.name}${

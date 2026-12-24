@@ -151,6 +151,7 @@ export const EFFECT_TAGS: Record<EffectPrimitive["kind"], PlayEffectTag | null> 
   takeControlOfMinion: "board",
   refChooseSeatsBurn: "poolDrain",
   refLockAndAllocate: "poolDrain",
+  refAllocateBloodBurn: "deny",
 
   // Blood.
   actionAddBloodToVampire: "bloodGain",
@@ -178,6 +179,7 @@ export const EFFECT_TAGS: Record<EffectPrimitive["kind"], PlayEffectTag | null> 
   // shape, the way `strikeDamage` does.
   loadAmmo: "damage",
   handStrikesAggravated: "damage",
+  handStrikesThisAction: "handsThisAction",
   roundDamage: "damage",
   selfDamageAfterAction: "damage",
   strikeWeaponCost: "damage",
@@ -234,6 +236,10 @@ export const EFFECT_TAGS: Record<EffectPrimitive["kind"], PlayEffectTag | null> 
   setRangeLong: "combat",
   press: "combat",
   trapPress: "combat",
+  // A card a round, and no "cards" currency, so `board`.
+  pressStepDraw: "board",
+  longRangeStrike: "combat",
+  maneuverForBlood: "combat",
   roundCloseManeuver: "combat",
   rushRiders: "combat",
   setStrength: "combat",
@@ -294,6 +300,9 @@ export const EFFECT_TAGS: Record<EffectPrimitive["kind"], PlayEffectTag | null> 
   failAction: "deny",
   actorToTorpor: "deny",
   actorBurnsBloodOrLife: "deny",
+  cancelAction: "cancelsAction",
+  blockerBurnsBlood: "deny",
+  blockerToTorpor: "deny",
   failBlockAttempt: "deny",
   handStrikesOnly: "deny",
   interposeOnBlocker: "deny",
@@ -391,8 +400,11 @@ const STATIC_TAGS: Partial<Record<keyof PermanentStatics, PlayEffectTag>> = {
   ballots: "votes",
   voteBonus: "votes",
   ownBloodHuntControllerVotes: "votes",
+  ownBloodVote: "votes",
   votesAfterEdgeBurned: "votes",
   strength: "combat",
+  strengthFromLastRound: "combat",
+  continuePressIfDamaged: "combat",
   pressPerCombat: "combat",
   continuePressPerCombat: "combat",
   maneuverPerCombat: "combat",
@@ -442,6 +454,9 @@ const PERMANENT_TAGS: Record<string, PlayEffectTag | PlayEffectTag[]> = {
   stealthGrant: "stealth",
   bleedForBlood: "bleed",
   discardForIntercept: "intercept",
+  interceptForBlood: "intercept",
+  strengthForBlood: "combat",
+  lockToChangeVotes: "votes",
   burnToFailBlock: "stealth",
   gainIfAbstained: "bloodGain",
   freeDiscardUnlockOnPass: "unlock",
@@ -504,6 +519,8 @@ export function summariseEffects(effects: readonly EffectPrimitive[]): PlayEffec
     if (e.kind === "strikeHandBonus" && e.endsCombatAfter) add(byTag, "endsCombatAfter");
     if (e.kind === "actionDamageMinion" || e.kind === "actionBurnLife") add(byTag, "hurtsTarget");
     if (e.kind === "handStrikesAggravated") add(byTag, "aggravatedHands", e.bloodCost ?? 0);
+    // Force of Will: the price of the action, whatever comes of it.
+    if (e.kind === "selfDamageAfterAction" && e.evenIfBlocked) add(byTag, "hurtsActor", e.amount);
   }
   return finish(byTag);
 }

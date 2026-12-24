@@ -1847,6 +1847,29 @@ function auraFlag(
 }
 
 /**
+ * "An action to enter combat": the test that starts a successful rush's
+ * combat, and the exemption Enrage superior's toll grants. ONE predicate,
+ * so the toll cannot exempt an action that never fights or charge one that
+ * does. Only rush (a cardEffect with a minion target) enters combat; a
+ * card that names a minion only for directedness says `noCombatOnSuccess`,
+ * and a granted action with its own effect key resolves elsewhere.
+ * docs/bearer-rush-grants-design.md §3
+ */
+export function entersCombat(a: {
+  actionKind: ActionKind;
+  targetMinion: MinionId | null;
+  noCombatOnSuccess?: boolean;
+  grantedEffect: { key: string } | null;
+}): boolean {
+  return (
+    a.actionKind === "cardEffect" &&
+    a.targetMinion !== null &&
+    !a.noCombatOnSuccess &&
+    (a.grantedEffect === null || a.grantedEffect.key === "enterCombat")
+  );
+}
+
+/**
  * What "the same action" means for "…cannot perform the same action again
  * this turn" (Change of Target, Obedience, Delaying Tactics): the CARD's
  * name for an action a card announced, and the `ActionKind` otherwise.
@@ -3500,15 +3523,7 @@ export function vampireMayVoteThatWay(
   m: MinionState,
   inFavor: boolean,
 ): boolean {
-  if (!vampireMayVote(rf, m)) return false;
-  if (
-    !inFavor &&
-    rf.variant === "bloodHunt" &&
-    m.attached.some((p) => p.statics.cannotVoteAgainstBloodHunt)
-  ) {
-    return false;
-  }
-  return true;
+  return vampireMayVote(rf, m) && votesMayTurn(rf, m, inFavor);
 }
 
 /** May this vampire buy votes from this blood-vote offer now (Mob Rule,
@@ -3524,6 +3539,29 @@ export function bloodVoteOfferFor(
   if (offer.sect !== undefined && m.sect !== offer.sect) return false;
   const spent = rf.bloodVotesBought?.[m.id] ?? 0;
   return !(offer.maxBloodPerMinion !== undefined && spent >= offer.maxBloodPerMinion);
+}
+
+/** "Sundown can burn 1 blood to gain 1 vote", only once each referendum
+ *  [ANK 20220705]: what `m`'s own text can still buy in `rf`, or null. Votes
+ *  taken back by an abstention stay bought. This doesn't ask the bars, which are
+ *  `vampireMayVote`. docs/anarchs-design.md §8.5 */
+export function ownBloodVoteOf(
+  rf: ReferendumFrame,
+  m: MinionState,
+): { source: string; blood: number; votes: number } | null {
+  const sale = m.attached.find((p) => p.statics.ownBloodVote !== undefined)?.statics.ownBloodVote;
+  if (!sale || !isReady(m) || m.blood < sale.blood) return null;
+  const source = `ownblood:${m.id}`;
+  return rf.usedSources.includes(source) ? null : { source, ...sale };
+}
+
+/** May a card make this vampire's votes go this way? "Troius cannot cast
+ *  votes or ballots AGAINST blood hunt referendums", so none of his can be
+ *  turned against one either. docs/first-blood-tremere-design.md §1 */
+export function votesMayTurn(rf: ReferendumFrame, m: MinionState, inFavor: boolean): boolean {
+  return (
+    inFavor || rf.variant !== "bloodHunt" || !m.attached.some((p) => p.statics.cannotVoteAgainstBloodHunt)
+  );
 }
 
 /** A vampire's votes so far in `rf`: the direction its first cast fixed
@@ -3655,7 +3693,8 @@ export function pollingOptionsFor(
    *  paid in BLOOD, so only a minion can pay it, and a card or Edge vote
    *  is untolled by construction. Once the voter has cast, its votes are
    *  one group (p. 28): only its direction is offered, less what it has
-   *  already cast from this source. `ballot`: the count is ballots. */
+   *  already cast from this source. `ballot`: the count is ballots.
+   *  `price`: blood that the votes themselves cost, paid with any toll. */
   const both = (
     source: string,
     count: number,
@@ -3663,6 +3702,7 @@ export function pollingOptionsFor(
     voter?: MinionState,
     bonus?: { for: number; against: number },
     ballot = false,
+    price = 0,
   ): void => {
     const group = voter ? voteGroup(rf, voter.id) : null;
     // One blood buys "votes and ballots" together, and the toll "applies only
@@ -3682,7 +3722,7 @@ export function pollingOptionsFor(
       const already = group ? group.castFrom(source) : 0;
       const n = count + (inFavor ? (bonus?.for ?? 0) : (bonus?.against ?? 0)) - already;
       if (n <= 0) continue;
-      const toll = !inFavor && tolled ? againstToll : 0;
+      const toll = price + (!inFavor && tolled ? againstToll : 0);
       // A voter who cannot pay cannot vote that way — the option is not
       // offered, rather than offered and then failing.
       if (toll > 0 && voter!.blood < toll) continue;
@@ -3698,8 +3738,9 @@ export function pollingOptionsFor(
         ...(ballot ? { ballot: true as const, swing: ballotSwing(rf, n, inFavor) } : {}),
         ...(voter ? { minion: voter.id } : {}),
         ...(toll > 0 ? { toll } : {}),
-        // A ballot's source isn't a minion id, so say who pays.
-        ...(toll > 0 && ballot && voter ? { tollFrom: voter.id } : {}),
+        // A ballot's source isn't a minion id, nor is a vote's that a
+        // vampire's own text sells, so say who pays.
+        ...(toll > 0 && voter && source !== voter.id ? { tollFrom: voter.id } : {}),
       });
     }
   };
@@ -3775,6 +3816,9 @@ export function pollingOptionsFor(
     // (p. 28, p. 40). docs/ballots-design.md §2
     const ballots = vampireBallots(rf, m);
     if (ballots > 0) both(ballotSource(m.id), ballots, label, m, undefined, true);
+    // Sundown's vote is his own too, so it goes his group's way.
+    const own = ownBloodVoteOf(rf, m);
+    if (own) both(own.source, own.votes, `${m.name}'s ability`, m, undefined, false, own.blood);
   }
   if (state.edge === seat && !rf.usedSources.includes("edge")) {
     // "…burning the Edge is worth 1 ADDITIONAL vote" (Eat the Rich) — the
@@ -3975,6 +4019,6 @@ export function hasVoice(state: GameState, rf: ReferendumFrame, m: MinionState):
   if (castsIn(rf).some((v) => v.minion === m.id)) return true;
   if (vampireBallots(rf, m) > 0) return true;
   const v = vampireVotes(state, rf, m);
-  if (v.votes + Math.max(v.for, v.against) > 0) return true;
+  if (v.votes + Math.max(v.for, v.against) > 0 || ownBloodVoteOf(rf, m)) return true;
   return (rf.bloodVoteOffers ?? []).some((o) => bloodVoteOfferFor(rf, o, m));
 }

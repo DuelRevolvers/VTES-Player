@@ -318,7 +318,8 @@ export function voteBreakdown(
 
 /** A vote source in words. `source` is the engine's key: a minion id,
  *  "edge", "caller", `grant:<card>`, `card:<card>`, `blood:<minion>`,
- *  `ballot:<minion>`, `hunted:<minion>` or `table:<card>:<seat>`. */
+ *  `ownblood:<minion>`, `ballot:<minion>`, `hunted:<minion>` or
+ *  `table:<card>:<seat>`. */
 function sourceLabel(state: GameState, rf: ReferendumFrame, source: string): string {
   // Only the prisci block's row draws these, and it says they're ballots.
   if (source.startsWith("ballot:")) return sourceLabel(state, rf, source.slice("ballot:".length));
@@ -327,8 +328,9 @@ function sourceLabel(state: GameState, rf: ReferendumFrame, source: string): str
   const grant = /^grant(?:For|Against)?:(.+)$/.exec(source);
   if (grant) return rf.voteGrants[grant[1]!]?.name ?? "a card";
   if (source.startsWith("card:")) return "card from hand";
-  if (source.startsWith("blood:")) {
-    const id = source.slice("blood:".length);
+  const bought = /^(?:own)?blood:(.+)$/.exec(source);
+  if (bought) {
+    const id = bought[1]!;
     return `${findMinion(state, id)?.name ?? nameOfGone(state, id)}, with blood`;
   }
   // Ilyana Ravidovich's votes are her controller's, a block apart from any

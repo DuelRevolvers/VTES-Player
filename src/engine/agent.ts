@@ -8,6 +8,8 @@
 import type { DecisionPoint, LegalOption } from "./options.ts";
 import type { ActionKind, CardInstance, CombatStep, GameState, MinionId, MinionState, PermanentInPlay, Range, SeatId, SecretFrame, Strike } from "./state.ts";
 import {
+  blockWouldSucceed,
+  entersCombat,
   castsIn,
   currentBleed,
   currentIntercept,
@@ -101,6 +103,13 @@ export interface PlayerView {
     directed: boolean;
     /** The acting minion's stealth as it stands. */
     stealth: number;
+    /** The block attempt that is open, and whether it would succeed as the
+     *  numbers stand. All face up, like the stealth.
+     *  docs/anarchs-design.md §8.7 */
+    attempt?: { blocker: MinionId; wouldSucceed: boolean };
+    /** The action enters combat if it succeeds (a rush): announced face up
+     *  (p. 25). */
+    entersCombat?: true;
     /**
      * A BLEED's live value, if this action is one — every static, aura,
      * conditional and modifier already played folded in.
@@ -514,6 +523,11 @@ export function viewFor(state: GameState, seat: SeatId): PlayerView {
   // the REAL state rather than the redacted copy: these are derived sums
   // over the event log, and every term in them was played face up.
   const af = [...state.frames].reverse().find((f) => f.kind === "action");
+  const ba = [...state.frames].reverse().find((f) => f.kind === "blockAttempt");
+  const attempt =
+    af?.kind === "action" && ba?.kind === "blockAttempt" && ba.actionId === af.actionId && !ba.cancelled
+      ? { blocker: ba.blocker, wouldSucceed: blockWouldSucceed(state, ba.actionId, ba.blocker) }
+      : null;
   const action =
     af && af.kind === "action"
       ? {
@@ -525,6 +539,8 @@ export function viewFor(state: GameState, seat: SeatId): PlayerView {
           ...(af.targetSeats ? { targetSeats: [...af.targetSeats] } : {}),
           directed: af.directed,
           stealth: currentStealth(state, af.actionId),
+          ...(attempt ? { attempt } : {}),
+          ...(entersCombat(af) ? { entersCombat: true as const } : {}),
           cardName: af.card?.instance.name ?? null,
           political: af.political === true,
           // Only for a bleed: every other action kind has no such number,

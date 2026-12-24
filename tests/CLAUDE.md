@@ -32,6 +32,6 @@ Trace tests match these by prefix:
 - `act:<Name>:<cardInstanceId>:<targetMinion>`: a granted rush
 - `act:<Name>:<cardInstanceId>:<what>:<actingMinion>`: any other granted action
 - `choice:<Name>:<cardInstanceId>:<key>:<answer>`: a choice; declining is `pass`
-- `vote:<source>:for|against`, where the source is a minion id, `ballot:<minion>` (a priscus), `blood:<minion>:<offer>`, `edge`, `grant:<cardId>`, `grantFor:`, `grantAgainst:`, `caller`, `hunted:<minion>`, or `card:<id>`
-- `endcombat:<Name>:<cardInstanceId>`, `cancelcombat:<Name>:<minion>` (the acting minion's, Stone Travel), `maneuver:credit`, `terms:<…>`, `cancelvotes:<locker>:<target>`, `diablerize:offer:<blocker>:<victim>`
+- `vote:<source>:for|against`, where the source is a minion id, `ballot:<minion>` (a priscus), `blood:<minion>:<offer>`, `ownblood:<minion>`, `edge`, `grant:<cardId>`, `grantFor:`, `grantAgainst:`, `caller`, `hunted:<minion>`, or `card:<id>`
+- `endcombat:<Name>:<cardInstanceId>`, `cancelcombat:<Name>:<minion>` (the acting minion's, Stone Travel), `maneuver:credit`, `maneuver:blood`, `strike:ranged:<damage>`, `terms:<…>`, `cancelvotes:<locker>:<target>`, `diablerize:offer:<blocker>:<victim>`
 - Built in: `pass`, `end`, `bleed:<minion>`, `hunt:<minion>`, `leave:<minion>`, `anarch:<minion>` (the Become Anarch action, p. 24), `block:<minion>`, `diablerize:<actor>:<victim>`, `rescue:<actor>:<victim>:<actorPortion>`, `equip:<actor>:<source>:<card,card…>`, `strike:hand`, `strike:card` (the strike card already played for its maneuver), `press:continue|end`, `inf:add/take/out:<id>`, `inf:crypt`, `edge:gain`, `discard:<cardId>`, `burn:intercept:<minion>`, `burn:bleed:<minion>`

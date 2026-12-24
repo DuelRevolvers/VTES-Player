@@ -559,6 +559,11 @@ export type EffectPrimitive =
        *  the damage so the question can be asked before it lands
        *  (docs/ledger-closeout.md §10). */
       optOutBlood?: number;
+      /** "…even if the action is blocked" (Force of Will): on an ACTION
+       *  card, queued as the action is announced instead of on its success.
+       *  An action modifier's is queued as it's played either way.
+       *  docs/anarchs-design.md §8.7 */
+      evenIfBlocked?: true;
     }
   // Action-card primitives: what the announced action IS.
   | {
@@ -1281,6 +1286,22 @@ export type EffectPrimitive =
        *  Tactics). */
       barRepeat?: "minion" | "seat";
     }
+  /** "The block attempt is canceled … and the current action is ended
+   *  (without combat)" (The Kiss of Ra). Not `endAction`: its ruling says
+   *  that the action never reached resolution, so after-resolution damage
+   *  and cards don't happen, and the same action can be taken again. List it
+   *  after the effects that name the blocker. docs/anarchs-design.md §8.7 */
+  | { kind: "cancelAction" }
+  /** "The blocking vampire burns N blood" (The Kiss of Ra), or as much as it
+   *  has, while its attempt is open. */
+  | { kind: "blockerBurnsBlood"; amount: number }
+  /** "…and send the blocking vampire to torpor" (The Kiss of Ra superior). */
+  | { kind: "blockerToTorpor" }
+  /** "This vampire's hand strikes inflict +N damage, aggravated, until the
+   *  end of the action" (Uncontrollable Rage): every round of every combat
+   *  in the action, and all of the damage [LSJ 20011204]. `actorCombatRider`
+   *  reaches only the combat of a block. docs/anarchs-design.md §8.7 */
+  | { kind: "handStrikesThisAction"; bonus: number }
   /** "Minions who attempt to block this action and fail become locked
    *  before action resolution" (Faceless Night). */
   | { kind: "lockFailedBlockers" }
@@ -1535,6 +1556,20 @@ export type EffectPrimitive =
   /** `eachRound` is "ONCE EACH ROUND this combat, this vampire can strike…"
    *  (Kraken's Kiss superior). docs/tzimisce-design.md §8.10 */
   | { kind: "grantStealBloodStrike"; amount: number; eachRound?: true }
+  /** "During the press step each round, draw one card. Discard down to your
+   *  hand size afterward" (Improvised Tactics [aus]), for the rest of the
+   *  combat. Not when combat ends before the step [LSJ 20010312].
+   *  docs/anarchs-design.md §8.6 */
+  | { kind: "pressStepDraw" }
+  /** "At long range, each round, this minion may strike for NR damage each
+   *  strike" (Improvised Tactics [pot]), for the rest of the combat. The
+   *  strike requires the Discipline the card was played with
+   *  [LSJ 20030611]. docs/anarchs-design.md §8.6 */
+  | { kind: "longRangeStrike"; damage: number }
+  /** "Once each round, this vampire may burn N blood to get one maneuver"
+   *  (Improvised Tactics [pro]), for the rest of the combat. The blood isn't
+   *  a card cost [ANK 20210226]. docs/anarchs-design.md §8.6 */
+  | { kind: "maneuverForBlood"; blood: number }
   /** "Burn N blood to cancel the opposing minion's STRIKE CARD as it is
    *  played, and its cost is not paid (the minion chooses a strike
    *  again)" (Anticipation superior) — the Vozhd of Gravesend's clause
@@ -2326,6 +2361,12 @@ export type EffectPrimitive =
       /** Points per chosen minion. */
       pointsEach: number;
     }
+  /** "Allocate X points among one or more ready vampires, where X is half
+   *  the capacity of the acting vampire (rounded up). No more than N points
+   *  can be allocated to each vampire. … each vampire burns 1 blood for each
+   *  point" (Free States Rant). One vampire at a time (`bloodPointTerms`).
+   *  docs/anarchs-design.md §8.5 */
+  | { kind: "refAllocateBloodBurn"; maxEach: number }
   | {
       kind: "refChooseSeatsBurn";
       base: number;
@@ -5184,6 +5225,24 @@ export interface CardSpec {
      *  Resolution" [ANK 20231124] [LSJ 19970718]. Not "(limited)": p. 20's
      *  rule is about action modifier cards. docs/lasombra-design.md §8.2 */
     bleedForBlood?: { blood: number; amount: number; oncePerTurn?: true };
+    /** "Once each action, Ilyana may burn N blood to get +M intercept":
+     *  while they attempt to block and need it (p. 26). The equipment
+     *  clause of the same name asks a Discipline and has no limit.
+     *  docs/anarchs-design.md §8.5 */
+    interceptForBlood?: { blood: number; amount: number };
+    /** "Once each combat, before range is determined, he may burn N blood to
+     *  get +M strength for the remainder of combat" (Xaviar).
+     *  docs/anarchs-design.md §8.6 */
+    strengthForBlood?: { blood: number; amount: number };
+    /** "You may lock Michael during a referendum to change the votes and
+     *  ballots of a \<sect\> vampire to votes and ballots of your choice":
+     *  once each referendum, even if he unlocks [LSJ 20041207], and in
+     *  torpor [LSJ 20011022]. docs/anarchs-design.md §8.5 */
+    lockToChangeVotes?: { sect: Sect };
+    /** "When Michael enters combat, you may draw N card. Discard down to
+     *  your hand size afterward." Asked as each combat begins, never in a
+     *  later round. docs/anarchs-design.md §8.5 */
+    combatBeginsDraw?: number;
     /** "You may burn this card when a \<Sabbat vampire\> attempts to block
      *  the vampire with this card. That blocking attempt fails, and that
      *  minion can't attempt to block this action again" (Vaulderie). "You"

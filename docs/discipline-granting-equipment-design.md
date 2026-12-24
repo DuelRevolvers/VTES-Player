@@ -54,26 +54,17 @@ here.
 *"The minion cannot use the discipline nor the maneuver provided if some
 effect prevents him to use the equipment"* [RTR 20010710].
 
-The engine does not honour this, and the reason is older than this wave.
-`cf.maneuverCredits` is **summed when the combat frame is pushed**, from
-`p.statics.maneuverPerCombat` across the minion's attached cards. The one
-card in the pool that sets `restrict.equipment` is **Form of the Bat**,
-whose rider is applied in `resolveBlockAttempt` — *after* the push. The
-credit is already in the frame by the time the restriction exists, so
-nothing can take it back. Biothaumaturgic Experiment has had this gap
-since it landed; the Drum inherits it rather than creating it.
+**The engine follows this ruling since December 24, 2026**
+(`docs/anarchs-design.md` §8.7). Before that, it was a known deviation, for
+two reasons that still shape the code:
 
-The granted **Discipline** has a second reason: `disciplinesOf(m)` takes a
-minion and nothing else. It is frame-blind by construction, and it is
-called from option enumerators, the pricer and the requirement check —
-every one of which would have to learn to pass a combat frame. Neither
-half is fixable without making maneuver credits derived rather than
-stored, which is the standing *"anything scoped to a live frame is DERIVED
-on every read"* lesson pointing at existing state.
-
-**Recorded as a known deviation**, the sibling of the `.44 Magnum` one
-already on the list: the equipment-restriction static is enforced at the
-weapon-option gate and nowhere else.
+- **The maneuver.** `cf.maneuverCredits` is summed when the combat frame is
+  pushed, and every bar comes later. So the frame also counts how many of
+  those credits came from equipment (`cf.equipmentCredits`), and
+  `usableCredits` leaves them out on each read while the bar lasts.
+- **The Discipline.** `disciplinesOf(m)` takes a minion and no frame. So
+  `syncBarredEquipment` moves the grant from the entry's `statics` to
+  `withheld` while the bar lasts, and no reader has to change.
 
 ## §4 — "Any Tremere" means any Methuselah's
 
@@ -101,8 +92,8 @@ for the rest.
 
 Second finding, from the Drum's ruling rather than its text: **equipment
 statics that become combat credits are read once, when the combat is
-pushed**, so an effect that forbids equipment mid-block cannot revoke
-them. Pre-existing, now written down (§3).
+pushed**, so an effect that forbids equipment mid-block could not revoke
+them. Fixed later (§3).
 
 ## What is left
 
