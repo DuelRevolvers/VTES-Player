@@ -1,0 +1,179 @@
+/* What each look does to the smaller shared colors declared in style.css's
+   :root. The looks themselves are in looks.css. */
+
+:root.look-candlelit {
+  --ink-soft: #dccbb0;
+  --ink-faint: #9d8567;
+  --ink-strong: #fff9ef;
+  --on-accent: #f3e8d6;
+  --on-gold: #241507;
+  --on-gold-bar: #1b0f0a;
+  --on-mark: #000;
+  --count-bg: rgba(255, 255, 255, .3);
+  --line-strong: #8a6a4a;
+  --scan-bg: #100806;
+  --window-bg: rgba(30, 17, 12, .97);
+  --tut-bg: #24140e;
+  --scope-ink: #9d8567;
+  --scope-line: #6a5040;
+  --spick-auto: #9a7a40;
+  --foot: #a68f72;
+  --foot-faint: #9d8567;
+  --bar-bg: #1e110c;
+  --bar-yours: #2a1910;
+  --bar-muted: #bda689;
+  --over-bg: #1e110c;
+  --scroll: #6a4a34;
+  --quiet: #331e14;
+  --quiet-line: #8a6a4a;
+  --option: #4f3718;
+  --option-hover: #664820;
+  --option-ink: #fff3da;
+  --option-weak-line: #94723a;
+  --go: #3d281c;
+  --go-hover: #503526;
+  --tile: #3d2a15;
+  --tile-hover: #57391a;
+  --tile-line: #b08a42;
+  --tile-muted: #dcc69c;
+  --heading-gold: #ecd29c;
+}
+
+:root.look-nights {
+  --ink-soft: #d0ced3;
+  --ink-faint: #85828a;
+  --ink-strong: #fff;
+  --on-accent: #fff;
+  --on-gold: #14100a;
+  --on-gold-bar: #0d0d0f;
+  --line-strong: #66666f;
+  --scan-bg: #050506;
+  --window-bg: rgba(13, 13, 15, .97);
+  --tut-bg: #121214;
+  --scope-ink: #85828a;
+  --scope-line: #4a4a52;
+  --spick-auto: #8a8270;
+  --foot: #97949a;
+  --foot-faint: #85828a;
+  --bar-bg: #0d0d0f;
+  --bar-yours: #171316;
+  --bar-muted: #aba8ae;
+  --over-bg: #121214;
+  --scroll: #44444b;
+  --quiet: #1c1c20;
+  --quiet-line: #6a6a73;
+  --option: #2a1418;
+  --option-hover: #451a22;
+  --option-ink: #f8efe2;
+  --option-weak-line: #7a6a60;
+  --go: #232327;
+  --go-hover: #34343a;
+  --tile: #1f1a1a;
+  --tile-hover: #3a1a20;
+  --tile-line: #8a7f6c;
+  --tile-muted: #c9c0b0;
+  --heading-gold: #f1e7d3;
+}
+
+/* The light look: pale surfaces, so every one of these turns dark-on-light. */
+:root.look-elysium {
+  --ink-soft: #3d3731;
+  --ink-faint: #665e53;
+  --ink-strong: #17120e;
+  --on-accent: #fff;
+  --on-gold: #fff;
+  --on-gold-bar: #fff;
+  --on-mark: #fff;
+  --line-strong: #7d735f;
+  --rule-faint: rgba(0, 0, 0, .14);
+  --track: rgba(0, 0, 0, .12);
+  --note-bg: rgba(0, 0, 0, .05);
+  --count-bg: rgba(0, 0, 0, .08);
+  --scan-bg: #ddd7ca;
+  --window-bg: rgba(244, 241, 234, .98);
+  --tut-bg: #fbf6e8;
+  --hint: #855606;
+  --pointed: #0b6a94;
+  --plan: #7a5208;
+  --note-warm: #8c4708;
+  --flow-up: #1c6a32;
+  --flow-down: #a81828;
+  --passing: #1f6b3c;
+  --by-hand: #94480a;
+  --scope-ink: #625d69;
+  --scope-line: #8a8490;
+  --spick-auto: #8a6a1c;
+  --foot: #3f3a33;
+  --foot-faint: #4d473f;
+  --guide: #1f5f7d;
+  --on-guide: #fff;
+  --disc-ok: #356e46;
+  --disc-nosup: #7c5e05;
+  --disc-none: #a8322c;
+  --bar-bg: #ece8de;
+  --bar-yours: #f9f3e0;
+  --bar-muted: #5a534a;
+  --over-bg: #f4f1ea;
+  --scroll: #a89f8c;
+  --quiet: #e4dfd3;
+  --quiet-line: #7d735f;
+  --option: #f3e4bd;
+  --option-hover: #ead59a;
+  --option-ink: #2a1f08;
+  --option-weak-line: #8a7440;
+  --go: #ded8ca;
+  --go-hover: #d0c9b8;
+  --tile: #f6ecd0;
+  --tile-hover: #ecdba6;
+  --tile-line: #8a6a1c;
+  --tile-muted: #5c4a1e;
+  --heading-gold: #6e4a08;
+  /* teal as text on a white panel */
+  --counter: #0b6660;
+}
+
+/* Plates laid over a card scan stay dark on every look, so what is written
+   on them takes the dark-surface colors back. */
+:root.look-elysium :is(.blood-overlay, .counter-overlay, .store-overlay,
+  .dkcopies, .swlock, .stackcount, .chip.counter,
+  .pfcol.sm .tplandelta, .mat.mini .tplandelta) {
+  --ink: #f3e8d6;
+  --dim: #b39c7e;
+  --gold: #e0b45f;
+  --blood: #ef6a50;
+  --counter: #3fc2b8;
+  --hint: #f0d58a;
+  --plan: #e8c170;
+  --flow-up: #7fe08a;
+  --flow-down: #ff7a7a;
+}
+:root.look-elysium .store-overlay { color: var(--ink); }
+
+/* Rules that put a strong fill behind text they never color: the inherited
+   ink is dark here. :where() keeps each at the weight of the rule it
+   completes, so a button with its own color still wins. (The menus buttons
+   are colored in looks.css.) */
+:where(:root.look-elysium) button.opt:hover,
+:where(:root.look-elysium) button.opt:hover .pdetail,
+:where(:root.look-elysium) .askcard button.primary,
+:where(:root.look-elysium) .badge.out { color: var(--on-accent); }
+:root.look-elysium .precon:not(.blocked):hover :is(.pset, .pstyle) { color: var(--ink-btn, var(--on-accent)); }
+
+/* Fills that stay dark, under inherited text. The piles are repainted pale in
+   looks.css, all but the contested one. */
+:root.look-elysium :is(.badge.torpor, .badge.awake, .badge.sect, .badge.merged, .chip.perm,
+  .pile.contested b) { color: #fff; }
+
+:root.look-elysium .handmenu { color-scheme: light; }
+:root.look-elysium .handmenu button.handdone,
+:root.look-elysium .handmenu button.handdone:hover { color: #fff; }
+:root.look-elysium .handmenu button.handdone .kbdhint { color: #fff; border-color: #fff; }
+
+:root.look-elysium .flowdelta { text-shadow: 0 1px 2px #fff; }
+:root.look-elysium :is(.blood-overlay, .counter-overlay) .flowdelta { text-shadow: 0 1px 2px #000; }
+
+/* These two looks' red accent is too deep to read as text on their panels. */
+:root:is(.look-candlelit, .look-nights) :is(.vagainst, .clabel, .vterm.loses, .swdamage .agg,
+  .swtally.failing .swnums > b:last-of-type, .fatal h2) { color: var(--blood); }
+/* Their blood is bright enough that light text on it washes out. */
+:root:is(.look-candlelit, .look-nights) .gear.leave:hover { color: var(--bg); }

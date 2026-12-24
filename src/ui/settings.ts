@@ -13,11 +13,14 @@
 
 import { isPlaystyle, type Playstyle } from "../ai/playstyles.ts";
 import { cleanKeybinds, DEFAULT_KEYBINDS, type KeyAction } from "./keybinds.ts";
+import { isColorId, isFontId, isHex, isLook, LOOKS, OWN_FONT, type LookSettings } from "./looks.ts";
 import { nameProblem } from "./profile.ts";
 
 const KEY = "vtes-ui-settings";
 
-export interface UiSettings {
+/** The look, its colors and its title font (`LookSettings`, looks.ts) are
+ *  preferences like the rest; one choice serves the menus and the table. */
+export interface UiSettings extends LookSettings {
   /** Seat id → answer automatically when Pass is that seat's only option. */
   autoPass: Record<string, boolean>;
   /** Seat id → "don't ask me to block undirected actions", the one standing
@@ -353,6 +356,9 @@ export const DEFAULT_SETTINGS: UiSettings = {
   tips: true,
   hints: true,
   cardSize: "auto",
+  look: "classic",
+  lookColors: {},
+  lookFonts: {},
 };
 
 /** A stable per-seat seed, so two AI seats do not make identical choices
@@ -411,12 +417,37 @@ function cleanBotDifficulties(value: unknown): string[] {
   return value.slice(0, MAX_BOT_NAMES).map((d) => (isDifficulty(d) ? d : "normal"));
 }
 
+/** Stored colors, made safe to use: they are written into inline styles, so
+ *  only known looks, known ids and `#rrggbb` survive. */
+function cleanLookColors(value: unknown): LookSettings["lookColors"] {
+  const out: LookSettings["lookColors"] = {};
+  if (!value || typeof value !== "object") return out;
+  for (const { id: look } of LOOKS) {
+    const stored = (value as Record<string, unknown>)[look];
+    if (!stored || typeof stored !== "object") continue;
+    const colors = Object.entries(stored).filter(([id, hex]) => isColorId(id) && isHex(hex));
+    if (colors.length > 0) out[look] = Object.fromEntries(colors);
+  }
+  return out;
+}
+
+/** Stored title fonts: known ids only, and never a look's own. */
+function cleanLookFonts(value: unknown): LookSettings["lookFonts"] {
+  const out: LookSettings["lookFonts"] = {};
+  if (!value || typeof value !== "object") return out;
+  for (const { id: look } of LOOKS) {
+    const font = (value as Record<string, unknown>)[look];
+    if (isFontId(font) && font !== OWN_FONT[look]) out[look] = font;
+  }
+  return out;
+}
+
 export function loadSettings(): UiSettings {
   try {
     const raw = localStorage.getItem(KEY);
     // The spread would share DEFAULT_SETTINGS' own objects and arrays with
     // every caller, so each mutable field is replaced with a fresh one.
-    if (!raw) return { ...DEFAULT_SETTINGS, autoPass: {}, passUndirected: {}, passEndPhase: {}, aiSeats: {}, botNames: [], botPlaystyles: [], botDifficulties: [], keybinds: { ...DEFAULT_KEYBINDS } };
+    if (!raw) return { ...DEFAULT_SETTINGS, autoPass: {}, passUndirected: {}, passEndPhase: {}, aiSeats: {}, botNames: [], botPlaystyles: [], botDifficulties: [], keybinds: { ...DEFAULT_KEYBINDS }, lookColors: {}, lookFonts: {} };
     const parsed = JSON.parse(raw) as Partial<UiSettings>;
     return {
       autoPass:
@@ -488,9 +519,12 @@ export function loadSettings(): UiSettings {
       tips: parsed.tips !== false,
       hints: parsed.hints !== false,
       cardSize: CARD_SIZES.find((c) => c.id === parsed.cardSize)?.id ?? DEFAULT_SETTINGS.cardSize,
+      look: isLook(parsed.look) ? parsed.look : DEFAULT_SETTINGS.look,
+      lookColors: cleanLookColors(parsed.lookColors),
+      lookFonts: cleanLookFonts(parsed.lookFonts),
     };
   } catch {
-    return { ...DEFAULT_SETTINGS, autoPass: {}, passUndirected: {}, passEndPhase: {}, aiSeats: {}, botNames: [], botPlaystyles: [], botDifficulties: [], keybinds: { ...DEFAULT_KEYBINDS } };
+    return { ...DEFAULT_SETTINGS, autoPass: {}, passUndirected: {}, passEndPhase: {}, aiSeats: {}, botNames: [], botPlaystyles: [], botDifficulties: [], keybinds: { ...DEFAULT_KEYBINDS }, lookColors: {}, lookFonts: {} };
   }
 }
 

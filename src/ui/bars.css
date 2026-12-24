@@ -7,7 +7,7 @@
   flex: 0 0 100px; height: 100px; overflow: hidden; display: grid;
   grid-template-columns: minmax(0, 1fr) clamp(260px, 26%, 420px) clamp(220px, 21%, 340px);
   grid-template-rows: 100%;
-  background: #191824; border-bottom: 1px solid var(--line);
+  background: var(--bar-bg); border-bottom: 1px solid var(--line);
 }
 .nowbar > section {
   min-width: 0; min-height: 0; overflow: hidden; padding: 6px 14px;
@@ -16,11 +16,11 @@
 .nowbar > section + section { border-left: 1px solid var(--line); }
 .nowbar .eyebrow {
   flex: none; height: 18px; display: flex; gap: 8px; align-items: center;
-  font-size: 11px; font-weight: 600; color: #aaa5bf; white-space: nowrap;
+  font-size: 11px; font-weight: 600; color: var(--bar-muted); white-space: nowrap;
 }
 .nowbar .eyebrow button {
   margin-left: auto; height: 18px; padding: 0 9px; line-height: 16px; font-size: 11px; cursor: pointer;
-  background: #2b2838; color: var(--ink); border: 1px solid #5b576f; border-radius: 4px;
+  background: var(--quiet); color: var(--ink); border: 1px solid var(--quiet-line); border-radius: 4px;
 }
 .nowline {
   flex: none; font-size: 17px; font-weight: 700; line-height: 22px;
@@ -30,7 +30,7 @@
 .nowrow { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 14px; max-height: 40px; overflow: hidden; }
 .nowrow .tcell { font-size: 11px; }
 .nowrow .facts {
-  min-width: 0; font-size: 12px; line-height: 17px; color: #cdc9db;
+  min-width: 0; font-size: 12px; line-height: 17px; color: var(--ink-soft);
   display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;
 }
 
@@ -38,7 +38,7 @@
 .pcard { flex: none; display: flex; gap: 7px; width: 186px; min-width: 0; }
 .pcard .scanwrap.pc-scan { --cw: 43px; --ch: 60px; flex: none; border: 2px solid var(--seat-color, var(--line)); }
 .pcard .pc-scan .scanfallback { font-size: 8px; }
-.pcinfo { min-width: 0; display: flex; flex-direction: column; font-size: 12px; line-height: 16px; color: #aaa5bf; }
+.pcinfo { min-width: 0; display: flex; flex-direction: column; font-size: 12px; line-height: 16px; color: var(--bar-muted); }
 .pcinfo > * { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .pcinfo b { color: var(--ink); font-size: 13px; }
 .pcard.latest .pcinfo b { color: var(--gold); }
@@ -49,8 +49,8 @@
   font-size: 15px; font-weight: 600; line-height: 20px;
   display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;
 }
-.playback .pbline.major { color: #f0d58a; font-weight: 700; }
-.playback .pbminor { font-size: 12px; color: #aaa5bf; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.playback .pbline.major { color: var(--hint); font-weight: 700; }
+.playback .pbminor { font-size: 12px; color: var(--bar-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 
 /* --- the bottom bar: 88 px ---------------------------------------------- */
 
@@ -60,46 +60,46 @@
   flex: none; height: 88px; max-height: none; padding: 0; overflow: visible;
   display: grid; grid-template-rows: 100%;
   grid-template-columns: clamp(220px, 30%, 330px) minmax(0, 1fr) clamp(180px, 20%, 200px);
-  background: #191824; border-top: 3px solid var(--line);
+  background: var(--bar-bg); border-top: 3px solid var(--line);
 }
-.decision.askbar.yours { border-top-color: var(--gold); background: #211e27; }
+.decision.askbar.yours { border-top-color: var(--gold); background: var(--bar-yours); }
 .askbar > .ask, .askbar > .picks, .askbar > .pass { min-width: 0; min-height: 0; padding: 5px 12px; }
 .askbar > .ask { display: flex; flex-direction: column; gap: 2px; justify-content: center; overflow: hidden; }
-.ask .eyebrow { line-height: 16px; font-size: 11px; font-weight: 600; color: #aaa5bf; }
-.yours .ask .who { background: var(--gold); color: #17141c; border-radius: 3px; padding: 1px 7px; font-weight: 700; }
+.ask .eyebrow { line-height: 16px; font-size: 11px; font-weight: 600; color: var(--bar-muted); }
+.yours .ask .who { background: var(--gold); color: var(--on-gold-bar); border-radius: 3px; padding: 1px 7px; font-weight: 700; }
 .ask .q { font-size: 16px; font-weight: 700; line-height: 21px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .ask .why {
-  font-size: 12px; line-height: 15px; color: #aaa5bf;
+  font-size: 12px; line-height: 15px; color: var(--bar-muted);
   display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;
 }
-.askbar:not(.yours) .q { color: #aaa5bf; font-weight: 600; }
+.askbar:not(.yours) .q { color: var(--bar-muted); font-weight: 600; }
 
 /* Choices wrap, and scroll when there are more than fit. */
 .askbar > .picks {
   display: flex; flex-wrap: wrap; gap: 6px; align-content: safe center; align-items: center;
-  overflow-y: auto; scrollbar-width: thin; scrollbar-color: #6b6780 transparent;
+  overflow-y: auto; scrollbar-width: thin; scrollbar-color: var(--line-strong) transparent;
   border-left: 1px solid var(--line); border-right: 1px solid var(--line);
 }
-.picks .say { font-size: 14px; color: #cdc9db; }
+.picks .say { font-size: 14px; color: var(--ink-soft); }
 .picks .tplanbar { display: contents; }
 
 /* Muted gold for a choice; neutral for the one option that moves on, so it
    doesn't look recommended; weaker still for a block that would fail. */
 .askbar .picks button.opt, .askbar .tplanbar button {
   min-height: 30px; padding: 3px 12px; border-radius: 5px; cursor: pointer;
-  font-size: 13px; font-weight: 600; background: #4d3f1e; color: #fff6df; border: 1px solid var(--gold);
+  font-size: 13px; font-weight: 600; background: var(--option); color: var(--option-ink); border: 1px solid var(--gold);
 }
-.askbar .picks button.opt:hover, .askbar .tplanbar button:hover { background: #66532a; }
-.askbar .picks button.opt.wouldfail { background: #2b2838; border-color: #8a713a; color: #cdc9db; }
-.askbar button.opt small { font-weight: 400; font-size: 12px; color: #aaa5bf; margin-left: 6px; }
+.askbar .picks button.opt:hover, .askbar .tplanbar button:hover { background: var(--option-hover); }
+.askbar .picks button.opt.wouldfail { background: var(--quiet); border-color: var(--option-weak-line); color: var(--ink-soft); }
+.askbar button.opt small { font-weight: 400; font-size: 12px; color: var(--bar-muted); margin-left: 6px; }
 
 .askbar > .pass { display: flex; flex-direction: column; gap: 4px; justify-content: center; }
 .askbar .pass button.opt.go {
   height: 40px; width: 100%; padding: 0 6px; flex: none; border-radius: 5px; cursor: pointer;
-  font-size: 14px; font-weight: 600; background: #35313f; border: 1px solid #cdc9db; color: #fff;
+  font-size: 14px; font-weight: 600; background: var(--go); border: 1px solid var(--ink-soft); color: var(--ink-strong);
   line-height: 16px; overflow: hidden;
 }
-.askbar .pass button.opt.go:hover { background: #494457; }
+.askbar .pass button.opt.go:hover { background: var(--go-hover); }
 .askbar .pass .row { display: flex; gap: 6px; align-items: center; justify-content: space-between; min-height: 22px; }
 /* --- one button style, and thin dark scrollbars, on the table screen --- */
 /* No specificity, so any class that styles a button still wins. */
@@ -108,7 +108,7 @@
   font-size: 12px; cursor: pointer;
 }
 :where(.top, .nowbar, .lower) :where(button:disabled) { opacity: .45; cursor: default; }
-.nowbar, .nowbar *, .lower, .lower * { scrollbar-width: thin; scrollbar-color: #4a4660 transparent; }
+.nowbar, .nowbar *, .lower, .lower * { scrollbar-width: thin; scrollbar-color: var(--scroll) transparent; }
 
 /* --- choices as a grouped grid (§2a) --- */
 .askbar .picks.grid {
@@ -125,37 +125,37 @@
 }
 .askbar .picks .cell > small { margin: 0; font-size: 11.5px; line-height: 14px; opacity: .85; }
 .askbar .picks button.cell:not(.opt):not(.more) {
-  color: #fff6df; background: #3a3020; border: 1px solid #a3843c; border-radius: 5px;
+  color: var(--option-ink); background: var(--tile); border: 1px solid var(--tile-line); border-radius: 5px;
 }
 .askbar .picks .cell.more {
-  align-items: center; background: #2b2838; border: 1px solid #cdc9db; border-radius: 5px; color: #fff;
+  align-items: center; background: var(--quiet); border: 1px solid var(--ink-soft); border-radius: 5px; color: var(--ink-strong);
 }
 .askbar .picks.grid .say { align-self: center; font-size: 12.5px; line-height: 16px; }
 .askbar .openlist { display: flex; gap: 12px; align-items: center; }
 .listbtn {
   height: 26px; padding: 0 12px; cursor: pointer; font-size: 12.5px;
-  background: #2b2838; color: var(--ink); border: 1px solid #5b576f; border-radius: 4px;
+  background: var(--quiet); color: var(--ink); border: 1px solid var(--quiet-line); border-radius: 4px;
 }
 .overpanel.sheet { display: flex; flex-direction: column; overflow: hidden; padding: 0; }
 .sheet header { display: flex; gap: 12px; align-items: baseline; padding: 10px 14px; flex: none; }
 .sheet header .listbtn { margin-left: auto; }
 .sheetgroups { overflow-y: auto; min-height: 0; padding: 0 14px 14px; }
-.sheet h4, .playmenu h4 { margin: 10px 0 6px; font-size: 13px; font-weight: 600; color: #e8d9b0; }
-.sheet h4 small { margin-left: 8px; font-weight: 400; font-size: 12px; color: #aaa5bf; }
+.sheet h4, .playmenu h4 { margin: 10px 0 6px; font-size: 13px; font-weight: 600; color: var(--heading-gold); }
+.sheet h4 small { margin-left: 8px; font-weight: 400; font-size: 12px; color: var(--bar-muted); }
 .tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 8px; }
 .sheet .tile, .stagewin .swfoot .tile {
   position: relative; display: flex; gap: 10px; align-items: center; min-width: 0; min-height: 52px; margin: 0;
   padding: 5px 10px; text-align: left; cursor: pointer; font-size: 14px; line-height: 18px;
-  color: #fff6df; background: #3a3020; border: 1px solid #a3843c; border-radius: 5px;
+  color: var(--option-ink); background: var(--tile); border: 1px solid var(--tile-line); border-radius: 5px;
 }
 .stagewin .swfoot .tile { min-height: 44px; }
-.sheet .tile:hover, .stagewin .swfoot .tile:hover { background: #54431f; border-color: var(--gold); }
+.sheet .tile:hover, .stagewin .swfoot .tile:hover { background: var(--tile-hover); border-color: var(--gold); }
 .sheet .tile.wouldfail, .stagewin .swfoot .tile.wouldfail { opacity: .65; }
 .sheet .tile.hinted, .stagewin .swfoot .tile.hinted, .askbar .picks .cell.hinted { outline: 2px solid var(--gold); outline-offset: -1px; }
 .tile .scanwrap.tile-scan { --cw: 29px; --ch: 40px; flex: none; }
 .tile .tt { min-width: 0; }
 .tile b { display: block; font-weight: 600; }
-.tile small, .askbar button.opt.tile small { display: block; margin: 0; font-size: 12px; line-height: 15px; color: #d8caa4; }
+.tile small, .askbar button.opt.tile small { display: block; margin: 0; font-size: 12px; line-height: 15px; color: var(--tile-muted); }
 .cell .kbdhint, .tile .kbdhint { position: absolute; right: 3px; top: 2px; margin: 0; }
 .stagewin .swfoot .obuttons { flex: 1 1 auto; }
 /* Two groups, such as votes for and against, sit side by side, each with its
@@ -169,15 +169,15 @@
 .playmenu.tiled { width: min(420px, 90vw); max-width: 420px; }
 .playmenu .phead { display: flex; gap: 10px; align-items: baseline; padding: 4px 6px 0; }
 .playmenu h4 { margin: 6px 4px 3px; }
-.playmenu.tiled .ptiles .opt { background: #3a3020; border-color: #a3843c; }
-.playmenu.tiled .ptiles .opt:hover { background: #54431f; border-color: var(--gold); }
+.playmenu.tiled .ptiles .opt { background: var(--tile); border-color: var(--tile-line); }
+.playmenu.tiled .ptiles .opt:hover { background: var(--tile-hover); border-color: var(--gold); }
 .playmenu .ptiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 4px; }
 .handslot.pointed { animation: pointed 0.6s ease-in-out 3; }
 @keyframes pointed { 50% { transform: translateY(-10px); } }
 
 .askbar .pass .row .hintbtn, .askbar .pass .row .passwait, .stagewin .swfoot .dhead .hintbtn {
   margin: 0; height: 24px; padding: 0 10px; border-radius: 4px; cursor: pointer;
-  font-size: 12px; background: #2b2838; color: var(--ink); border: 1px solid #5b576f;
+  font-size: 12px; background: var(--quiet); color: var(--ink); border: 1px solid var(--quiet-line);
 }
 .askbar .pass .row .passclock { margin-left: auto; }
 
@@ -185,7 +185,7 @@
 .stagewin .swfoot .dhead { align-items: center; }
 .stagewin .swfoot .dhead .q { font-size: 15px; margin-right: auto; }
 .stagewin .swfoot .dhead .hintbtn, .stagewin .swfoot .dhead .passclock { margin-left: 0; }
-.stagewin .swfoot button.opt.go { padding: 5px 16px; border-color: #cdc9db; background: #35313f; font-weight: 600; }
+.stagewin .swfoot button.opt.go { padding: 5px 16px; border-color: var(--ink-soft); background: var(--go); font-weight: 600; }
 
 /* --- what opens over the table, above the hand -------------------------- */
 
@@ -196,7 +196,7 @@
   max-height: calc(100vh - 400px);
 }
 .overstack > * {
-  min-height: 0; margin: 0; background: #1b1a24; border: 1px solid var(--gold);
+  min-height: 0; margin: 0; background: var(--over-bg); border: 1px solid var(--gold);
   border-radius: 6px; box-shadow: 0 -8px 28px rgba(0, 0, 0, .6);
 }
 .overstack > .hintpanel { flex: 0 1 auto; max-height: 180px; overflow-y: auto; padding: 6px 10px; }

@@ -68,6 +68,7 @@ import {
   stillOffered,
 } from "./render.ts";
 import type { UiSettings } from "./settings.ts";
+import { wireLookPane } from "./looks.ts";
 import {
   attachSavedBots,
   botAgentFor,
@@ -335,6 +336,12 @@ export interface TableIdentity {
  *  better with it than with the union spelled out. */
 type LegalDecision = DecisionPoint | null;
 
+/** A control whose native popup a repaint would close: a dropdown in the
+ *  Settings or moderation dialog, or a color picker on the Look tab. */
+const holdsPaint = (el: Element): boolean =>
+  (el.tagName === "SELECT" && el.closest("#settings, #mod-panel") !== null) ||
+  (el.tagName === "INPUT" && el.getAttribute("type") === "color" && el.closest(".lookpane") !== null);
+
 const escapeText = (s: string): string =>
   s.replace(/[&<>]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;" })[c]!);
 
@@ -360,7 +367,7 @@ export class DebugApp {
    *  the offerer's confirmation. */
   private concedeOpen = false;
   /** Which tab of the settings dialog is showing. View state. */
-  private settingsTab: "general" | "controls" = "general";
+  private settingsTab: "general" | "look" | "controls" = "general";
   /** The shortcut waiting for its new key on the Controls tab. */
   private keyCapturing: KeyAction | null = null;
   /** Whether the How to Play panel is open. Pure view state, like
@@ -609,16 +616,14 @@ export class DebugApp {
    * menu snapped shut on every bot move. While one of those selects has
    * focus the repaint is HELD, and caught up the moment it lets go. Only
    * the dialogs, not the table: a held table must never hide a decision.
+   * The Look tab's color pickers are held the same way (`holdsPaint`).
    */
   private paintHeld = false;
 
   private selectHeld(): boolean {
     const el = typeof document === "undefined" ? null : document.activeElement;
     return (
-      el !== null &&
-      el.tagName === "SELECT" &&
-      this.root.contains(el) &&
-      el.closest("#settings, #mod-panel") !== null
+      el !== null && holdsPaint(el) && this.root.contains(el)
     );
   }
 
@@ -632,14 +637,15 @@ export class DebugApp {
       "change",
       (e) => {
         const t = e.target as HTMLElement | null;
-        if (t?.tagName === "SELECT" && t.closest("#settings, #mod-panel")) t.blur();
+        if (t && holdsPaint(t)) t.blur();
       },
       true,
     );
     // Focus moving elsewhere lets go too — but after the click that moved
     // it has landed, or catching up would replace the button mid-click.
     this.root.addEventListener("focusout", (e) => {
-      if (!this.paintHeld || (e.target as HTMLElement | null)?.tagName !== "SELECT") return;
+      const t = e.target as HTMLElement | null;
+      if (!this.paintHeld || !t || !holdsPaint(t)) return;
       window.addEventListener("click", () => setTimeout(flush, 0), { once: true });
       setTimeout(flush, 400);
     });
@@ -949,6 +955,7 @@ export class DebugApp {
       handOrder: this.handOrder[this.handSeat() ?? ""] ?? [],
       settingsOpen: this.settingsOpen,
       settingsTab: this.settingsTab,
+      lookSettings: this.settings,
       keybinds: this.settings.keybinds,
       keyCapturing: this.keyCapturing,
       helpOpen: this.helpOpen,
@@ -3043,10 +3050,23 @@ export class DebugApp {
     });
     for (const tab of Array.from(this.root.querySelectorAll<HTMLElement>("[data-settab]"))) {
       tab.addEventListener("click", () => {
-        this.settingsTab = tab.dataset["settab"] === "controls" ? "controls" : "general";
+        const id = tab.dataset["settab"];
+        this.settingsTab = id === "controls" || id === "look" ? id : "general";
         this.paint();
       });
     }
+    // The repaint refits the mats too (`fitPlayfields`), which a title
+    // font or a look can need.
+    wireLookPane(this.root, {
+      get: () => this.settings,
+      set: (patch) => {
+        Object.assign(this.settings, patch);
+        // Over the stored blob, not this table's copy, which Learn to play
+        // holds changed in memory.
+        saveSettings({ ...loadSettings(), ...patch });
+      },
+      repaint: () => this.paint(),
+    });
     wireControls(
       this.root,
       (a) => {
