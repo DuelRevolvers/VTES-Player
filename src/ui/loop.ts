@@ -16,6 +16,7 @@
 import type { DecisionPoint, GameState, LegalOption, SeatId } from "../engine/index.ts";
 import type { Playstyle } from "../ai/playstyles.ts";
 import { hintsFor } from "./hint.ts";
+import { handMenu, handMenuClick, resolveHandMenuView, type HandMenuView } from "./handmenu.ts";
 import { TUTORIAL_SEAT, TutorialRunner } from "./tutorial.ts";
 import type { DeckDef, GameSetup } from "./decks.ts";
 import { validateDecks } from "./decks.ts";
@@ -847,13 +848,19 @@ export class DebugApp {
     // Read the scroll positions BEFORE the markup that holds them is
     // thrown away — see `saveScroll`.
     this.saveScroll();
+    this.saveHandMenu();
     const dp = this.transport.decision();
     const state = this.transport.view();
     this.pruneSelection(dp, state);
     this.pruneAlloc(dp);
     // A Minimize belongs to one window (§3.10): forget it once the stack
     // would open another, or none.
-    if (this.stageWindowMin !== stageWindowKey(state)) this.stageWindowMin = null;
+    const winKey = stageWindowKey(state);
+    if (this.stageWindowMin !== winKey) this.stageWindowMin = null;
+    if (this.stageWindowSeen !== winKey) {
+      this.stageWindowSeen = winKey;
+      delete this.scrollTops["stagewin-body"];
+    }
     // The Hint panel and its pointer belong to one decision (§7.3).
     if (this.hintSeq !== (dp?.seq ?? null)) this.hintSeq = null;
     if (this.hintPick && this.hintPick.seq !== dp?.seq) this.hintPick = null;
@@ -989,6 +996,7 @@ export class DebugApp {
       guard: guard.remainingMs > 0 ? guard : null,
       stageWindows: this.settings.stageWindows,
       stageWindowMin: this.stageWindowMin,
+      handMenuView: this.handMenuView,
       transferPlan: this.transferPlan,
       showEvents: this.settings.showEvents,
       waitForEvents: this.settings.waitForEvents,
@@ -1015,6 +1023,7 @@ export class DebugApp {
     this.drawScene();
     this.numberOptions();
     this.restoreScroll();
+    this.restoreHandMenu();
     // Keep the event log pinned to the newest entry, unless the reader had
     // scrolled up (see `saveScroll`).
     const log = this.root.querySelector("#events");
@@ -1423,7 +1432,10 @@ export class DebugApp {
    * a different rule and the one it already had.
    */
   private readonly scrollTops: Record<string, { top: number; left: number }> = {};
-  private static readonly SCROLLED = ["table", "decision", "chatlines"];
+  private static readonly SCROLLED = ["table", "decision", "stagewin-body", "chatlines"];
+  /** The window (`stageWindowKey`) the last paint was for: another combat
+   *  or vote starts at the top, not where the last one was scrolled to. */
+  private stageWindowSeen: string | null = null;
 
   private saveScroll(): void {
     for (const id of DebugApp.SCROLLED) {
@@ -1598,8 +1610,14 @@ export class DebugApp {
    * said Block. And the primary key must still SEE the Pass it would
    * press, or with one block left it would press the block instead.
    * `onKey` refuses a disabled target, which is what makes keys wait.
+   *
+   * NONE while the hand play menu has a search box. Its buttons change with
+   * the open category and the search, and a click on a result leaves the
+   * box: the next word typed would press them, and Space would press Done
+   * whenever a search matched nothing.
    */
   private optionButtons(): HTMLButtonElement[] {
+    if (this.root.querySelector("#handmenu-search")) return [];
     return Array.from(
       this.root.querySelectorAll<HTMLButtonElement>("#decision button.opt[data-opt]"),
     ).filter((b) => !b.disabled || b.dataset["guard"] !== undefined);
@@ -2006,6 +2024,9 @@ export class DebugApp {
     // Any other answer clears the transfer plan (§4.2): a crypt draw or a
     // vampire moved out changes what can be planned.
     this.transferPlan = null;
+    // A card in play keeps its id, so its next use by hand would open on
+    // this one's search.
+    if (id.endsWith(":hand:done")) this.handMenuView = null;
     // Disable the whole bar while the submission is in flight: over a
     // network the answer does not come back on this tick, and a second
     // click would submit against a stale decision.
@@ -2098,6 +2119,55 @@ export class DebugApp {
     });
   }
 
+  /** The hand play menu's open category and search (`handmenu.ts`). This
+   *  client's alone. Kept when no menu is up, because a tool can raise
+   *  another window before the menu comes back; a new card starts fresh. */
+  private handMenuView: HandMenuView | null = null;
+  /** The rows' scroll, and the list it was for: another list starts at the top. */
+  private handMenuScroll: { list: string; top: number } = { list: "", top: 0 };
+  /** The caret in the search box, or null when it isn't being typed in. */
+  private handMenuCaret: number | null = null;
+
+  private saveHandMenu(): void {
+    const rows = this.root.querySelector<HTMLElement>("#handmenu-rows");
+    if (rows) this.handMenuScroll = { list: rows.dataset["hmList"] ?? "", top: rows.scrollTop };
+    const box = this.root.querySelector<HTMLInputElement>("#handmenu-search");
+    this.handMenuCaret = box && document.activeElement === box ? (box.selectionStart ?? box.value.length) : null;
+  }
+
+  /** Any repaint replaces the box, a bot's move included, so the caret goes
+   *  back after every one of them, not only after a keystroke. */
+  private restoreHandMenu(): void {
+    const rows = this.root.querySelector<HTMLElement>("#handmenu-rows");
+    if (rows && rows.dataset["hmList"] === this.handMenuScroll.list) rows.scrollTop = this.handMenuScroll.top;
+    if (this.handMenuCaret === null) return;
+    const box = this.root.querySelector<HTMLInputElement>("#handmenu-search");
+    box?.focus({ preventScroll: true });
+    box?.setSelectionRange(this.handMenuCaret, this.handMenuCaret);
+  }
+
+  private wireHandMenu(): void {
+    if (!this.root.querySelector("#handmenu")) return;
+    const menu = handMenu(this.transport.decision(), this.transport.view());
+    if (!menu) return;
+    const view = (): HandMenuView => resolveHandMenuView(menu, this.handMenuView);
+    for (const btn of Array.from(
+      this.root.querySelectorAll<HTMLElement>("[data-hm-cat], [data-hm-sub], [data-hm-clear]"),
+    )) {
+      btn.addEventListener("click", () => {
+        const next = handMenuClick(view(), btn.dataset);
+        if (!next) return;
+        this.handMenuView = next;
+        this.paint();
+      });
+    }
+    const box = this.root.querySelector<HTMLInputElement>("#handmenu-search");
+    box?.addEventListener("input", () => {
+      this.handMenuView = { ...view(), query: box.value };
+      this.paint();
+    });
+  }
+
   private wire(): void {
     this.wireHand();
     this.wireTable();
@@ -2120,6 +2190,7 @@ export class DebugApp {
         this.submitOption(id);
       });
     }
+    this.wireHandMenu();
     // ANSWERING ONE STEP OF A STEPPED MENU. These carry `data-narrow` and
     // NOT `data-opt`, so the handler above cannot mistake one for a move —
     // the same separation `data-peek` already relies on. Split on the

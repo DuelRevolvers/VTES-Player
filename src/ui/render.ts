@@ -70,6 +70,7 @@ import { compactLines, type CompactRow, type LogRow } from "./compactlog.ts";
 import { stackPermanents } from "./stacks.ts";
 import { BADGE_LABEL, seatBadge } from "./seatbadge.ts";
 import { glowingMinions } from "./glow.ts";
+import { handMenu, handMenuMarkup, type HandMenuView } from "./handmenu.ts";
 import { phaseTipFor, type PhaseTip } from "./phasetips.ts";
 import { refusalText } from "./refusal.ts";
 import { judgeDataNow, judgeMarkup, type HelpTab } from "./judge.ts";
@@ -1119,28 +1120,41 @@ function bloodAgainst(blood: number, capacity: number | null): string {
     <span class="dim"> ${blood} / ${capacity}</span>`;
 }
 
-/** An option drawn in a window: the decision bar's button markup and the
- *  same option id, so the one handler that submits `data-opt` answers it. */
-function windowOption(o: LegalOption, state: GameState): string {
-  const p = describePlay(o, state);
-  return `<button class="opt ${o.kind}" data-opt="${esc(o.id)}" title="${esc(o.label)}"${targetsAttr(o, state)}>
-    <span class="pmain">${esc(p.main)}</span>
-    ${p.detail ? `<span class="pdetail">${esc(p.detail)}</span>` : ""}${costTag(o)}
-  </button>`;
+/** The bar's group for options on table cards the window covers. */
+const COVERED_LABEL = "On the table";
+
+/**
+ * The bar's group for an option drawn on a table card while the window
+ * covers it: under its combatant's name, with the other votes, or **On the
+ * table**. Every option gets one, so the window hides no legal move.
+ */
+function windowGroup(win: StageWindow, o: LegalOption): { key: string; label: string } {
+  if (win.kind === "combat") {
+    const side = win.sides.find((s) => s.options.some((x) => x.id === o.id));
+    // Keyed by minion, not by name: two combatants can share a name.
+    if (side) return { key: `side:${side.id}`, label: `${side.name} · ${side.seat}` };
+  }
+  const label = o.kind === "castVote" ? GROUP_LABEL["castVote"]! : COVERED_LABEL;
+  return { key: label, label };
 }
 
-/** The **On the table** row: options on table cards the window covers. */
-function coveredRow(covered: LegalOption[], state: GameState): string {
-  if (covered.length === 0) return "";
-  return `<div class="swcovered">
-    <span class="clabel" title="Options on cards the window covers">ON THE TABLE</span>
-    ${covered.map((o) => windowOption(o, state)).join("")}
-  </div>`;
+/** The covered card an option is on, where its label doesn't say: away from
+ *  the card, "Unlock" alone names nothing. */
+function sourceTag(o: LegalOption, state: GameState | null): string {
+  if (!state || (o.kind !== "useAbility" && o.kind !== "useEntryAction")) return "";
+  const name = tableCardName(state, o.source);
+  return name && !o.label.includes(name) ? ` <span class="pdetail">${esc(name)}</span>` : "";
 }
 
-/** One combatant in the combat window. Scans carry `data-zoom` (from
- *  `cardImage`) and never `data-id`. */
-function combatSideMarkup(s: CombatSide, state: GameState): string {
+/**
+ * One combatant in the combat window: its whole card, and its text beside
+ * it. Scans carry `data-zoom` (from `cardImage`) and never `data-id`. Its
+ * options are in the footer's decision bar, under its name.
+ *
+ * NOTHING HERE IS TURNED ON ITS SIDE. A locked card is upright and says
+ * "Locked", because a rotated one takes its text's room.
+ */
+function combatSideMarkup(s: CombatSide): string {
   const head = `<div class="swrole dim">${s.role === "acting" ? "Acting" : "Opposing"} · ${esc(s.seat)}</div>`;
   const m = s.minion;
   if (!m) {
@@ -1151,7 +1165,13 @@ function combatSideMarkup(s: CombatSide, state: GameState): string {
     s.attached.length === 0
       ? ""
       : `<div class="swattached">${s.attached
-          .map((p) => `<span class="swatt">${cardImage(p.card.name, "tiny", p.locked)}</span>`)
+          .map(
+            (p) =>
+              `<span class="swatt${p.locked ? " islocked" : ""}"${p.locked ? ` title="Locked"` : ""}>${cardImage(
+                p.card.name,
+                "swatt-img",
+              )}${p.locked ? `<span class="swlock">Locked</span>` : ""}</span>`,
+          )
           .join("")}</div>`;
   const damage = s.damage
     .map(
@@ -1160,24 +1180,28 @@ function combatSideMarkup(s: CombatSide, state: GameState): string {
     )
     .join("");
   return `<div class="swside">
-    ${head}
-    <div class="swscan">${cardImage(m.name, "swscan-img", m.locked)}</div>
-    <div><b>${esc(m.name)}</b>${m.locked ? ` <span class="dim">locked</span>` : ""}</div>
-    <div class="swblood">${bloodAgainst(m.blood, s.capacity)}</div>
-    ${attached}
-    <div class="swstrike">Strike: ${s.strike ? `<b>${esc(s.strike)}</b>` : `<span class="dim">not chosen</span>`}</div>
-    ${damage}
-    ${s.options.length > 0 ? `<div class="swopts">${s.options.map((o) => windowOption(o, state)).join("")}</div>` : ""}
+    <div class="swscan">${cardImage(m.name, "swscan-img")}</div>
+    <div class="swinfo">
+      ${head}
+      <div class="swname"><b>${esc(m.name)}</b>${m.locked ? ` <span class="swlock">Locked</span>` : ""}</div>
+      <div class="swblood">${bloodAgainst(m.blood, s.capacity)}</div>
+      <div class="swstrike">Strike: ${s.strike ? `<b>${esc(s.strike)}</b>` : `<span class="dim">not chosen</span>`}</div>
+      ${damage}
+      ${attached}
+    </div>
   </div>`;
 }
 
 /**
  * THE WINDOW OVER THE TABLE (§3.10, §3.11). A sibling of the table
  * scroller, so it stays put while the table scrolls, and not modal: the
- * hand, the decision bar, the log and the chat stay usable, and answers
- * stay in the decision bar.
+ * hand, the log and the chat stay usable.
+ *
+ * `slot` is the decision bar and its companions (`decisionSlot` in
+ * `render`): the window's footer while it's open, so the buttons are beside
+ * what they answer. The body scrolls and the footer doesn't.
  */
-function stageWindowMarkup(win: StageWindow, state: GameState): string {
+function stageWindowMarkup(win: StageWindow, state: GameState, slot: string): string {
   const tracker = win.tracker
     ? `<div class="swtrack">${trackerMarkup(win.tracker, "steps")}<span class="trackline">${esc(
         win.tracker.line,
@@ -1199,18 +1223,31 @@ function stageWindowMarkup(win: StageWindow, state: GameState): string {
             })
             .join("")}</div>`;
     return `<section class="stagewin combatwin" aria-label="Combat">
-      ${head}${tracker}
-      <div class="swsides">
-        ${combatSideMarkup(win.sides[0], state)}
-        <div class="swvs">⚔</div>
-        ${combatSideMarkup(win.sides[1], state)}
+      ${head}
+      <div class="swbody" id="stagewin-body">
+        ${tracker}
+        <div class="swsides">
+          ${combatSideMarkup(win.sides[0])}
+          <div class="swvs">⚔</div>
+          ${combatSideMarkup(win.sides[1])}
+        </div>
+        ${chain}
       </div>
-      ${chain}${coveredRow(win.covered, state)}
+      <div class="swfoot">${slot}</div>
     </section>`;
   }
   return `<section class="stagewin votewin" aria-label="Referendum">
-    ${head}${voteTermsMarkup(win.frame)}${tracker}${voteTallyMarkup(win.tally)}
-    ${voteSeatsMarkup(win.seats)}${blockMarkup(win.tally.block)}${coveredRow(win.covered, state)}
+    ${head}
+    <div class="swbody" id="stagewin-body">
+      <div class="swvote">
+        ${voteCardMarkup(win.frame)}
+        <div class="swinfo">
+          ${voteTermsMarkup(win.frame)}${tracker}${voteTallyMarkup(win.tally)}
+          ${voteSeatsMarkup(win.seats)}${blockMarkup(win.tally.block)}
+        </div>
+      </div>
+    </div>
+    <div class="swfoot">${slot}</div>
   </section>`;
 }
 
@@ -1226,17 +1263,20 @@ function blockMarkup(b: BlockVotes | null): string {
   </div>`;
 }
 
-/** The card's scan beside its terms, written out (§3.11). A blood hunt has
- *  no calling card (p. 35). */
+/** The calling card's scan, beside its terms and the tally (§3.11). A blood
+ *  hunt has no calling card (p. 35). */
+function voteCardMarkup(rf: Extract<Frame, { kind: "referendum" }>): string {
+  return rf.variant !== "bloodHunt" && rf.cardName
+    ? `<div class="swscan">${cardImage(rf.cardName, "swscan-img")}</div>`
+    : "";
+}
+
+/** The terms, written out. */
 function voteTermsMarkup(rf: Extract<Frame, { kind: "referendum" }>): string {
-  const scan =
-    rf.variant !== "bloodHunt" && rf.cardName
-      ? `<div class="swcard">${cardImage(rf.cardName, "swcard-img")}</div>`
-      : "";
   const terms = termsSummary(rf);
-  return `<div class="swterms">${scan}<div class="swtermtext">${
+  return `<div class="swterms">${
     terms || `<span class="dim">${rf.step === "terms" ? "terms not chosen yet" : "no terms to choose"}</span>`
-  }</div></div>`;
+  }</div>`;
 }
 
 const NOT_CAST_TIP =
@@ -1759,6 +1799,11 @@ function decisionBar(
   /** The Wait button is still open on this decision (§4.7). Read only
    *  where the deciding seat's own bar is drawn, never the watchers'. */
   passWait = false,
+  /** The open window this bar is the footer of (§3.10), or null in its
+   *  usual place under the hand. */
+  win: StageWindow | null = null,
+  /** What the hand play menu has open, or null for its first category. */
+  handView: HandMenuView | null = null,
 ): string {
   const hinted = (id: string): string => (hint?.picked === id ? " hinted" : "");
   const waitButton = passWaitButton(passClockMs, passWait);
@@ -1806,6 +1851,23 @@ function decisionBar(
         <span class="dim">${esc(dp.window)}</span>
       </div>`;
   }
+  // PLAYING A CARD BY HAND has its own menu. Asked before the card grid,
+  // which takes any answer that names a card: it would draw these as one
+  // long list, and it drew the cards in another player's hand.
+  const byHand = state ? handMenu(dp, state) : null;
+  if (byHand && state) {
+    return `
+      <div class="decision byhand" id="decision">
+        <div class="dhead">
+          <span class="dseat">${esc(dp.seat)}</span>
+          <span class="dwindow">${esc(dp.window)}</span>
+          <span class="dim">seq ${dp.seq}</span>
+          ${passClockChip(passClockMs)}${waitButton}
+          ${hintButton}
+        </div>
+        ${handMenuMarkup(byHand, handView, state, { esc, cardImage }, hint?.picked ?? null)}
+      </div>`;
+  }
   // A choice that picks a CARD is shown as cards. Looking through a
   // library or an ash heap is exactly the moment a player needs to read
   // what they are choosing between, and a column of names is the one
@@ -1843,7 +1905,12 @@ function decisionBar(
       </div>`;
   }
 
-  const groups = new Map<string, LegalOption[]>();
+  const groups = new Map<string, { label: string; opts: LegalOption[] }>();
+  const put = (key: string, label: string, o: LegalOption): void => {
+    const g = groups.get(key) ?? { label, opts: [] };
+    g.opts.push(o);
+    groups.set(key, g);
+  };
   let cardPlays = 0;
   let tablePlays = 0;
   // Every legal split of an allocation is an option, and there are dozens
@@ -1865,28 +1932,33 @@ function decisionBar(
     // the same reason. What is left here is what no card could carry: end
     // the phase, pass, strike, press, vote from the Edge, answer a
     // question.
+    //
+    // Except under an open window, which covers those cards: there each is
+    // a button here like the rest, so it has its key number too.
     if (onTable.has(o)) {
-      tablePlays += 1;
+      if (win) {
+        const g = windowGroup(win, o);
+        put(g.key, g.label, o);
+      } else tablePlays += 1;
       continue;
     }
     const label = GROUP_LABEL[o.kind] ?? o.kind;
-    const list = groups.get(label) ?? [];
-    list.push(o);
-    groups.set(label, list);
+    put(label, label, o);
   }
   // CARDS YOU CAN PLAY NOW (§4.1): in combat, a block or a vote, the
   // playable cards themselves, in place of the "From hand" signpost. Each
   // is a scan that selects its hand card, so the play menu that opens is
   // the hand card's own — one menu, not a copy of it.
   if (cardPlays > 0) {
-    groups.set(row.length > 0 ? ROW_LABEL : "From hand", []);
+    const label = row.length > 0 ? ROW_LABEL : "From hand";
+    groups.set(label, { label, opts: [] });
   }
   if (tablePlays > 0) {
-    groups.set("On the table", []);
+    groups.set(COVERED_LABEL, { label: COVERED_LABEL, opts: [] });
   }
-  const body = [...groups.entries()]
+  const body = [...groups.values()]
     .map(
-      ([label, opts]) => `
+      ({ label, opts }) => `
       <div class="ogroup${label === ROW_LABEL ? " playrow" : ""}">
         <div class="olabel">${esc(label)}</div>
         <div class="obuttons">${
@@ -1906,10 +1978,10 @@ function decisionBar(
             : opts.length === 0
             ? // Both empty groups are signposts to somewhere else on the
               // screen: the hand is directly above this bar, the table
-              // further up again.
+              // further up again. In a window, the hand is below it.
               `<span class="hint">${
                 label === "From hand"
-                  ? "click or drag a lit card in your hand ↑"
+                  ? `click or drag a lit card in your hand ${win ? "↓" : "↑"}`
                   : "click a lit card on the table ↑"
               }</span>`
             : opts
@@ -1925,7 +1997,7 @@ function decisionBar(
                       o.kind === "declareBlock" && !o.wouldSucceed ? " wouldfail" : ""
                     }${hinted(o.id)}" data-opt="${esc(o.id)}" title="${esc(o.id)}"${targetsAttr(o, state)}${
                       guard && isGuarded(o) ? " disabled data-guard" : ""
-                    }>${esc(o.label)}${
+                    }>${esc(o.label)}${win && onTable.has(o) ? sourceTag(o, state) : ""}${
                       // THE MISCLICK GUARD (§4.3): held, with a bar that
                       // fills over what is LEFT of the guard, starting from
                       // how far it has already run — a repaint mid-guard
@@ -3444,6 +3516,9 @@ export interface RenderInput {
   /** The key of the window this client minimized (`StageWindow.key`), or
    *  null. View state, kept by the loop: no message, nothing saved. */
   stageWindowMin?: string | null;
+  /** The hand play menu's open category and search, or null. View state,
+   *  kept by the loop from tool to tool of one card. */
+  handMenuView?: HandMenuView | null;
   /** The transfer plan being made (§4.2), or null. View state, kept by
    *  the loop; dropped by `livePlan` once the decision moves on. */
   transferPlan?: TransferPlan | null;
@@ -3677,6 +3752,63 @@ export function render(input: RenderInput): string {
       ? null
       : stageWindowFor(state, dp, input.localSeat, ctx.actions);
   const winMin = win !== null && input.stageWindowMin === win.key;
+  const openWin = winMin ? null : win;
+  // The window covers the card a hint points at, so the outline is on its
+  // button in the footer instead.
+  if (openWin) ctx.hinted = null;
+
+  // THE DECISION BAR AND WHAT RIDES WITH IT, built once and drawn in one of
+  // two places: the open window's footer, or under the hand. Never both,
+  // so there is one `#decision` for the keys, the clock and the handlers.
+  const decisionSlot = `
+    ${deciding ? planBarMarkup(input.transferPlan ?? null, dp, state) : ""}
+    ${
+      // In a window, a table card's option is a button in this bar.
+      hint?.entries && dp ? hintPanelMarkup(dp, hint.entries, hint.picked, openWin ? new Set() : onTable) : ""
+    }
+    ${
+      // A REPORT (§8.5) has no decision on purpose; "Game over" would
+      // be wrong about a game that is still going in it.
+      input.replay
+        ? `<div class="decision" id="decision"><span class="dim">${
+            input.replay.still
+              ? "A report from a guest's seat. Nobody plays here."
+              : "A report. Step through it with the bar at the top; nobody plays here."
+          }</span></div>`
+        : // THE LINK IS DOWN (§6.2): there is no decision to show, and
+          // "Game over" would be wrong about a game that is going on.
+          input.connection && input.connection.kind !== "connecting"
+          ? `<div class="decision thinking" id="decision">
+               <span class="dim">Not connected to the host. The table is as you last saw it.</span>
+             </div>`
+          : // WAIT FOR EVENTS (§3.2): this player asked to see the banner
+            // through before their buttons appear. Still `#decision`, so the
+            // keys keep working, Continue included.
+            deciding && dp && input.holdDecision
+            ? `<div class="decision thinking" id="decision">
+                 <b>${esc(dp.seat)}</b>: your decision appears when the events
+                 banner finishes. <span class="dim">Continue skips it.</span>
+               </div>`
+            : decisionBar(
+                dp,
+                input.thinking,
+                onTable,
+                input.waitingFor,
+                input.passClockMs,
+                input.guard ?? null,
+                playRowFor(dp, playsByCard(dp), (id) => handCardName(state, dp?.seat ?? null, id)),
+                input.selectedCard,
+                state,
+                hint
+                  ? { picked, cards: hintCards }
+                  : tut && picked
+                    ? { picked, cards: hintCards, button: false }
+                    : null,
+                input.passWait ?? false,
+                openWin,
+                input.handMenuView ?? null,
+              )
+    }`;
 
   // THE LOG IS EVENTS AND NOTICES, IN ORDER. A notice is not an engine
   // event — a seat changing hands changes nothing in the game — but it
@@ -3728,7 +3860,8 @@ export function render(input: RenderInput): string {
   // Layout, top to bottom: a slim header, the table, then YOUR half of the
   // screen — your hand with the action bar directly beneath it, so the
   // cards and the buttons that act on them sit together under your cursor
-  // rather than at opposite ends of the window.
+  // rather than at opposite ends of the window. While a combat or a vote is
+  // in the window over the table, the action bar is that window's footer.
   return `
     <div class="top">
       <div class="turnstatus">${turnStatus(state, input.localSeat)}</div>
@@ -3851,7 +3984,7 @@ export function render(input: RenderInput): string {
               )
               .join("")}
           </div>
-          ${win && !winMin ? stageWindowMarkup(win, state) : ""}
+          ${openWin ? stageWindowMarkup(openWin, state, decisionSlot) : ""}
         </div>
         <div class="bottom">
           ${handStrip(
@@ -3864,51 +3997,7 @@ export function render(input: RenderInput): string {
             input.playNarrow ?? {},
             picked,
           )}
-          ${deciding ? planBarMarkup(input.transferPlan ?? null, dp, state) : ""}
-          ${hint?.entries && dp ? hintPanelMarkup(dp, hint.entries, hint.picked, onTable) : ""}
-          ${
-            // A REPORT (§8.5) has no decision on purpose; "Game over" would
-            // be wrong about a game that is still going in it.
-            input.replay
-              ? `<div class="decision" id="decision"><span class="dim">${
-                  input.replay.still
-                    ? "A report from a guest's seat. Nobody plays here."
-                    : "A report. Step through it with the bar at the top; nobody plays here."
-                }</span></div>`
-              :
-            // THE LINK IS DOWN (§6.2): there is no decision to show, and
-            // "Game over" would be wrong about a game that is going on.
-            input.connection && input.connection.kind !== "connecting"
-              ? `<div class="decision thinking" id="decision">
-                   <span class="dim">Not connected to the host. The table is as you last saw it.</span>
-                 </div>`
-              :
-            // WAIT FOR EVENTS (§3.2): this player asked to see the banner
-            // through before their buttons appear. Still `#decision`, so the
-            // keys keep working, Continue included.
-            deciding && dp && input.holdDecision
-              ? `<div class="decision thinking" id="decision">
-                   <b>${esc(dp.seat)}</b>: your decision appears when the events
-                   banner finishes. <span class="dim">Continue skips it.</span>
-                 </div>`
-              : decisionBar(
-            dp,
-            input.thinking,
-            onTable,
-            input.waitingFor,
-            input.passClockMs,
-            input.guard ?? null,
-            playRowFor(dp, playsByCard(dp), (id) => handCardName(state, dp?.seat ?? null, id)),
-            input.selectedCard,
-            state,
-            hint
-              ? { picked, cards: hintCards }
-              : tut && picked
-                ? { picked, cards: hintCards, button: false }
-                : null,
-            input.passWait ?? false,
-          )
-          }
+          ${openWin ? "" : decisionSlot}
         </div>
       </div>
       <aside class="side">

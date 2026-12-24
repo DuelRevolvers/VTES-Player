@@ -1,0 +1,97 @@
+/* The hand play menu (src/ui/handmenu.ts). Its height is fixed, so nothing
+   moves under the pointer when a category opens or a tool is used: only the
+   rows scroll. The container sets --hm-h to fit. */
+
+.handmenu {
+  height: var(--hm-h, 320px); min-height: 0;
+  display: flex; flex-direction: column; gap: 6px;
+  color: var(--ink); font-size: 13px; line-height: 1.3; text-align: left;
+  color-scheme: dark; /* dark scrollbars */
+}
+
+/* --- the header: never scrolls, so Done is always there ----------------- */
+
+.handmenu .hmhead {
+  flex: none; display: flex; align-items: center; gap: 10px;
+  padding-bottom: 6px; border-bottom: 1px solid var(--line);
+}
+.handmenu .hmcard { flex: 1; min-width: 0; }
+.handmenu .hmtitle { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.handmenu .hmtitle b { color: var(--gold); }
+/* Three lines of the card's text, and the rest by scrolling. */
+.handmenu .hmtext {
+  margin-top: 2px; max-height: 3.9em; overflow-y: auto;
+  font-size: 12px; color: var(--dim); white-space: pre-line;
+}
+/* Gold and solid, where every action is small and dark. */
+.handmenu button.handdone {
+  flex: none; padding: 11px 20px; border: 2px solid var(--gold); border-radius: 6px;
+  background: var(--gold); color: var(--bg); font-size: 15px; font-weight: 700;
+}
+/* The shortcut's number is dim gray everywhere else, unreadable on gold. */
+.handmenu button.handdone .kbdhint { color: var(--bg); border-color: var(--bg); }
+.handmenu button.handdone:hover { background: var(--ink); border-color: var(--gold); color: var(--bg); }
+
+/* --- categories, tabs and search ---------------------------------------- */
+
+.handmenu .hmbody { flex: 1; min-height: 0; display: flex; gap: 8px; }
+.handmenu .hmcats {
+  flex: 0 0 196px; min-height: 0; overflow-y: auto;
+  display: flex; flex-direction: column; gap: 2px;
+}
+.handmenu .hmcat, .handmenu .hmsub, .handmenu .hmclear {
+  border: 1px solid transparent; border-radius: 3px;
+  background: var(--panel); color: var(--ink); font: inherit; cursor: pointer;
+}
+/* They share out the column's height, so all nine fit a short menu. */
+.handmenu .hmcat {
+  flex: 1 0 20px; max-height: 28px; padding: 0 8px;
+  display: flex; align-items: center; justify-content: space-between; gap: 6px;
+  text-align: left; white-space: nowrap;
+}
+.handmenu .hmsub { padding: 1px 9px; }
+.handmenu .hmcat:hover, .handmenu .hmsub:hover { border-color: var(--gold); }
+.handmenu .hmcat[aria-pressed="true"], .handmenu .hmsub[aria-pressed="true"] {
+  background: var(--panel2); border-color: var(--gold); color: var(--gold);
+}
+.handmenu .hmcount { color: var(--dim); font-size: 11px; font-variant-numeric: tabular-nums; }
+/* Inside the box: the column would clip an outline drawn round it. */
+.handmenu .hmcat.hinted, .handmenu .hmsub.hinted { outline-offset: -3px; }
+
+.handmenu .hmpane { flex: 1; min-width: 0; min-height: 0; display: flex; flex-direction: column; gap: 4px; }
+.handmenu .hmbar { flex: none; height: 26px; display: flex; align-items: center; gap: 4px; }
+.handmenu .hmtabs { flex: 1; min-width: 0; display: flex; align-items: center; gap: 4px; white-space: nowrap; }
+.handmenu #handmenu-search {
+  flex: 0 1 230px; min-width: 0; height: 24px; padding: 0 8px;
+  background: var(--bg); color: var(--ink); border: 1px solid var(--line); border-radius: 3px;
+  font: inherit;
+}
+.handmenu #handmenu-search:focus { border-color: var(--gold); outline: none; }
+.handmenu .hmclear { flex: none; width: 24px; height: 24px; padding: 0; }
+.handmenu .hmclear:hover { border-color: var(--gold); }
+/* Kept in place, so typing doesn't shift the box. */
+.handmenu .hmclear:disabled { visibility: hidden; }
+
+/* --- the rows: the one part that scrolls -------------------------------- */
+
+.handmenu .hmrows {
+  flex: 1; min-height: 0; overflow-y: auto; scrollbar-gutter: stable; padding: 2px 6px;
+  border: 1px solid var(--line); border-radius: 4px; background: var(--panel);
+  display: grid; grid-template-columns: repeat(auto-fill, minmax(min(400px, 100%), 1fr));
+  column-gap: 18px; align-content: start;
+}
+.handmenu .hmheading, .handmenu .hmempty, .handmenu .hmwide { grid-column: 1 / -1; }
+.handmenu .hmheading { padding: 5px 2px 1px; color: var(--gold); font-size: 12px; }
+.handmenu .hmempty { padding: 14px 2px; color: var(--dim); }
+.handmenu .hmrow {
+  display: flex; align-items: center; gap: 8px; min-width: 0;
+  padding: 3px 2px; border-bottom: 1px solid var(--line);
+}
+.handmenu .hmname { flex: 1 1 0; min-width: 0; overflow-wrap: anywhere; }
+.handmenu .hmname .dim { font-size: 12px; }
+.handmenu .hmwhere { font-size: 12px; color: var(--ink); opacity: .8; }
+.handmenu .hmbuttons { flex: 0 1 auto; max-width: 68%; display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 4px; }
+.handmenu .hmrow > .hmbuttons:first-child { max-width: 100%; }
+.handmenu .hmwide .hmname { flex: 0 0 190px; }
+.handmenu .hmwide .hmbuttons { flex: 1; max-width: none; justify-content: flex-start; }
+.handmenu .hmrow .opt { font-size: 12px; }

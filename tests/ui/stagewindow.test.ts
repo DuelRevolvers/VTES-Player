@@ -5,8 +5,9 @@
  *
  * The property that matters most is that THE WINDOW NEVER HIDES A LEGAL
  * MOVE: it covers the table area, so every option the decision draws on a
- * table card must reappear in the window, on a combatant or in the **On the
- * table** row. A missing option looks exactly like an illegal one.
+ * table card must reappear in the window's footer, which is the decision bar
+ * itself while the window is open. A missing option looks exactly like an
+ * illegal one.
  */
 
 import { readFileSync } from "node:fs";
@@ -399,9 +400,144 @@ describe("the window on screen (3.10)", () => {
     const state = table();
     state.frames.push(combatFrame());
     const dp = decision([ability("ability:Rötschreck Ward:loc1:", "loc1")]);
-    const html = screen(state, dp);
-    const row = html.slice(html.indexOf(`class="swcovered"`));
-    expect(row).toContain(`data-opt="ability:Rötschreck Ward:loc1:"`);
+    const win = windowHtml(screen(state, dp));
+    expect(win).toContain(`data-opt="ability:Rötschreck Ward:loc1:"`);
+    expect(win).toContain("On the table");
+  });
+});
+
+/** The open window's markup, or "" when none is drawn. */
+function windowHtml(html: string): string {
+  const at = html.indexOf(`<section class="stagewin`);
+  return at < 0 ? "" : html.slice(at, html.indexOf("</section>", at));
+}
+
+const count = (html: string, part: string): number => html.split(part).length - 1;
+
+describe("the decision bar in the window (3.10)", () => {
+  const pass = { id: "pass", kind: "pass", label: "Pass" } as LegalOption;
+
+  it("is the window's footer while it's open, once on the page", () => {
+    for (const frame of [combatFrame(), referendumFrame()]) {
+      const state = table();
+      state.frames.push(frame);
+      const html = screen(state, decision([pass]));
+      expect(count(html, `id="decision"`)).toBe(1);
+      const foot = windowHtml(html).split(`class="swfoot"`)[1] ?? "";
+      expect(foot).toContain(`id="decision"`);
+      expect(foot).toContain(`data-opt="pass"`);
+      // The hand stays where it was, without the bar.
+      const bottom = html.slice(html.indexOf(`<div class="bottom">`), html.indexOf("<aside"));
+      expect(bottom).toContain(`id="hand"`);
+      expect(bottom).not.toContain(`id="decision"`);
+    }
+  });
+
+  it("goes back under the hand when the window is minimized or switched off", () => {
+    const state = table();
+    state.frames.push(combatFrame());
+    const key = stageWindowKey(state);
+    for (const extra of [{ stageWindowMin: key }, { stageWindows: false }]) {
+      const html = screen(state, decision([ability("a1", "loc1"), pass]), extra);
+      expect(windowHtml(html)).toBe("");
+      expect(count(html, `id="decision"`)).toBe(1);
+      expect(html.indexOf(`id="decision"`)).toBeGreaterThan(html.indexOf(`<div class="bottom">`));
+      // The table is in reach again, so the signpost points at it.
+      expect(html).toContain("click a lit card on the table");
+    }
+  });
+
+  it("carries the bars that stand in for the buttons", () => {
+    const state = table();
+    state.frames.push(combatFrame());
+    const dp = decision([ability("a1", "loc1"), pass]);
+    const variants: Array<[Partial<RenderInput>, string]> = [
+      [{ holdDecision: true }, "your decision appears when the events"],
+      [{ waitingFor: "Bob" }, "is deciding…"],
+      [{ thinking: true }, "is deciding…"],
+    ];
+    for (const [extra, words] of variants) {
+      const html = screen(state, dp, extra);
+      expect(count(html, `id="decision"`)).toBe(1);
+      expect(windowHtml(html)).toContain(words);
+      // Not answerable now, so no option anywhere in the window.
+      expect(windowHtml(html)).not.toContain("data-opt=");
+    }
+  });
+
+  it("draws every option on a table card once, in the footer, under its combatant or its kind", () => {
+    const state = table();
+    state.frames.push(combatFrame());
+    const options = [
+      ability("a1", "gun1"),
+      ability("a2", "loc1"),
+      ability("a3", "V1"),
+      ability("a4", "W"),
+      { id: "block:N", kind: "declareBlock", label: "N blocks", minion: "N" } as unknown as LegalOption,
+      pass,
+    ];
+    const win = windowHtml(screen(state, decision(options)));
+    const foot = win.split(`class="swfoot"`)[1] ?? "";
+    for (const o of options) {
+      expect(count(win, `data-opt="${o.id}"`), o.id).toBe(1);
+      expect(foot).toContain(`data-opt="${o.id}"`);
+    }
+    for (const label of ["V1 · Alice", "W · Bob", "On the table"]) {
+      expect(count(foot, `<div class="olabel">${label}</div>`), label).toBe(1);
+    }
+    // No signpost to the cards the window covers.
+    expect(win).not.toContain("click a lit card on the table");
+    // An option whose label doesn't name its card says which card it is.
+    expect(foot).toContain(`<span class="pdetail">Rötschreck Ward</span>`);
+  });
+
+  it("puts a covered vampire's vote with the other votes", () => {
+    const state = table();
+    openReferendum(state);
+    const vote = (source: string): LegalOption =>
+      ({ id: `vote:${source}:for`, kind: "castVote", label: `${source}: 2 votes for`, source, count: 2, inFavor: true }) as LegalOption;
+    const win = windowHtml(screen(state, decision([vote("edge"), vote("V1"), pass])));
+    expect(count(win, `<div class="olabel">Votes</div>`)).toBe(1);
+    expect(count(win, `data-opt="vote:edge:for"`)).toBe(1);
+    expect(count(win, `data-opt="vote:V1:for"`)).toBe(1);
+  });
+
+  it("points down at the hand from the window, and up from under it", () => {
+    const state = table();
+    state.frames.push(combatFrame());
+    state.seats[0]!.hand.push({ id: "h0", name: "Immortal Grapple" });
+    const play = { id: "p:h0", kind: "playCard", card: "h0", name: "Immortal Grapple", label: "Play", params: {} };
+    // A combat window that draws no row of playable cards, so the hint shows.
+    const dp = { ...decision([play as unknown as LegalOption, pass]), window: "combat.endOfRound" } as DecisionPoint;
+    expect(screen(state, dp)).toContain("in your hand ↓");
+    expect(screen(state, dp, { stageWindows: false })).toContain("in your hand ↑");
+  });
+});
+
+describe("cards in the window (3.10)", () => {
+  it("draws a locked combatant and a locked card on it upright, and says Locked", () => {
+    const state = table();
+    const v1 = state.seats[0]!.minions[0]!;
+    v1.locked = true;
+    v1.attached[0]!.locked = true;
+    state.seats[1]!.minions[0]!.locked = false;
+    state.frames.push(combatFrame());
+    const win = windowHtml(screen(state, null));
+    expect(win).not.toMatch(/class="scanwrap[^"]*\blocked\b/);
+    expect(count(win, `class="swlock">Locked<`)).toBe(2);
+    expect(win).toContain(`class="swatt islocked"`);
+  });
+
+  it("sizes every scan through --cw and --ch, never a bare width", () => {
+    // A width alone leaves the height at the default, which crops the card.
+    const css = readFileSync(new URL("../../src/ui/style.css", import.meta.url), "utf8");
+    const rules = [...css.matchAll(/([^{}]*\.scanwrap[^{}]*)\{([^}]*)\}/g)];
+    expect(rules.length).toBeGreaterThan(0);
+    for (const [, selector, body] of rules) {
+      const fromVars = body!.replace("width: var(--cw); height: var(--ch);", "");
+      if (/\.scan(\.[a-z]+)?\s*$/.test(selector!)) continue; // the image inside
+      expect(fromVars, selector).not.toMatch(/(^|[;\s])(width|height):/);
+    }
   });
 });
 

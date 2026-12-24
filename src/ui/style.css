@@ -1325,7 +1325,7 @@ button.pile.opens:hover { border-color: var(--gold); color: var(--gold); }
 }
 #decision .playrow .rowcard:hover { border-color: var(--gold); }
 #decision .playrow .rowcard.selected { border-color: var(--gold); box-shadow: 0 0 0 2px var(--gold); }
-#decision .playrow .rowcard .scanwrap { width: 54px; }
+#decision .playrow .rowcard .scanwrap { --ch: 76px; --cw: calc(var(--ch) * 358 / 500); }
 
 /* The misclick guard (§4.3): No block, held, with a bar filling along its
    foot. `--from` is how far it had run when this paint drew it. */
@@ -2363,42 +2363,130 @@ button.keybind.capturing { color: var(--gold); border-color: var(--gold); }
 
 /* --- the window over the table (§3.10, §3.11) ---------------------------
    A sibling of the table scroller inside .main, so it stays put while the
-   table scrolls and covers the table area only: the hand, the action bar,
-   the log and the chat stay usable. Not modal. */
+   table scrolls and covers the table area only: the hand, the log and the
+   chat stay usable. Not modal.
+
+   ITS HEIGHT IS FIXED, not fitted to its contents, for two reasons: the
+   buttons in its footer stay where they are from step to step, just above
+   the hand, and the footer's 55% cap needs a height to be a share of.
+   Its z-index is over a selected table card (30) and under the menus that
+   open from the hand (36). */
 .lower .main { position: relative; }
 .stagewin {
-  position: absolute; z-index: 20;
-  top: 4%; left: 50%; transform: translateX(-50%);
-  width: min(760px, 94%); max-height: 92%; overflow: auto;
-  display: flex; flex-direction: column; gap: 8px;
-  padding: 10px 12px; border-radius: 6px;
-  background: rgba(20, 22, 31, .97);
+  position: absolute; z-index: 32;
+  bottom: 6px; left: 50%; transform: translateX(-50%);
+  width: min(1040px, calc(100% - 16px)); height: min(calc(100% - 12px), 760px);
+  overflow: hidden;
+  display: flex; flex-direction: column;
+  border-radius: 6px; background: rgba(20, 22, 31, .97);
   border: 1px solid var(--gold); box-shadow: 0 8px 28px rgba(0, 0, 0, .6);
+  overflow-wrap: anywhere;
+  /* Every scan is sized through --cw/--ch, at a card's 358:500, so the
+     whole card shows. By the screen's height, so a short screen keeps room
+     for the text and the buttons. */
+  --sw-ch: clamp(150px, 24vh, 320px);
 }
-.stagewin .swhead { display: flex; align-items: center; gap: 8px; font-size: 14px; }
+.stagewin .swhead {
+  flex: none; display: flex; align-items: center; gap: 8px;
+  padding: 6px 12px; font-size: 14px; border-bottom: 1px solid var(--line);
+}
+.stagewin .swhead .gear { flex: none; }
+.stagewin .swbody {
+  flex: 1 1 0; min-height: 0; overflow-y: auto;
+  display: flex; flex-direction: column; gap: 10px; padding: 8px 12px;
+}
+/* A flex column squeezes its children before it scrolls. */
+.stagewin .swbody > * { flex: none; }
+/* The decision bar's place while the window is open. It scrolls itself, as
+   it does under the hand, so its scroll is kept across repaints. */
+.stagewin .swfoot {
+  flex: none; max-height: 55%; display: flex; flex-direction: column;
+  background: var(--panel); border-top: 2px solid var(--accent);
+}
+.stagewin .swfoot > * { flex: none; margin-left: 12px; margin-right: 12px; }
+.stagewin .swfoot > .hintpanel { max-height: 120px; overflow-y: auto; }
+.stagewin .swfoot > .decision {
+  flex: 0 1 auto; min-height: 0; max-height: none; margin: 0;
+}
+/* The hand play menu scrolls its own rows. The bar around it never does, or
+   Done could be scrolled out of sight. */
+#decision.byhand {
+  display: flex; flex-direction: column; max-height: none; overflow: hidden;
+  --hm-h: clamp(230px, 36vh, 380px);
+  flex: 0 1 auto; min-height: 0;
+}
+/* On a short screen the menu gives way before the page is cut off, and an
+   open Hint panel keeps to two lines, or it would leave the menu no rows. */
+.bottom:has(> #decision.byhand) { flex-shrink: 1; min-height: 0; }
+.hintpanel:has(+ #decision.byhand),
+.stagewin .swfoot > .hintpanel:has(+ #decision.byhand) {
+  flex: none; max-height: 56px; overflow-y: auto; margin-top: 2px; margin-bottom: 0;
+}
+#decision.byhand > .dhead { flex: none; }
+#decision.byhand > .handmenu { flex: 0 1 var(--hm-h); }
+/* The menu is the tallest footer there is: smaller cards, still whole. */
+.stagewin:has(#decision.byhand) { --sw-ch: clamp(90px, 16vh, 260px); }
+/* On a short screen the rows need the height more: the step line goes (the
+   title still says the round and range), and the footer takes its share. */
+@media (max-height: 800px) {
+  #decision.byhand { --hm-h: 30vh; }
+  .stagewin:has(#decision.byhand) { --sw-ch: 80px; }
+  .stagewin:has(#decision.byhand) .swtrack { display: none; }
+  .stagewin:has(#decision.byhand) .swfoot { max-height: 66%; }
+}
+.stagewin .swfoot > #decision.byhand { flex-wrap: nowrap; align-items: stretch; }
+.stagewin .swfoot > #decision.byhand > .dhead { flex: none; }
+.stagewin .swfoot > #decision.byhand > .handmenu { flex: 0 1 var(--hm-h); }
+/* Groups sit side by side here, not one to a row: every row the footer
+   takes is one the cards above it lose. Anything else keeps a full row. */
+.stagewin .swfoot > .decision:not(.thinking):not(.over) {
+  display: flex; flex-wrap: wrap; align-items: center; gap: 6px 20px;
+}
+.stagewin .swfoot > .decision:not(.thinking):not(.over) > :not(.ogroup) { flex: 1 0 100%; margin: 0; }
+.stagewin .swfoot .ogroup { flex: 0 1 auto; max-width: 100%; margin: 0; align-items: center; }
+.stagewin .swfoot .olabel { min-width: 0; max-width: 150px; flex: none; text-align: left; }
 .stagewin .swtrack { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
-.stagewin .swsides { display: flex; align-items: flex-start; justify-content: center; gap: 12px; }
+.stagewin .swsides { display: flex; align-items: flex-start; gap: 12px; }
 .stagewin .swvs { align-self: center; font-size: 22px; color: var(--gold); }
-.stagewin .swside {
-  flex: 1; min-width: 0; display: flex; flex-direction: column; align-items: center; gap: 4px;
-  text-align: center; font-size: 12px;
+.stagewin .swside,
+.stagewin .swvote { display: flex; align-items: flex-start; gap: 12px; font-size: 13px; }
+.stagewin .swside { flex: 1 1 0; min-width: 0; }
+.stagewin .swside.gone { flex-direction: column; justify-content: center; gap: 4px; min-height: 120px; }
+.stagewin .swscan { flex: none; line-height: 0; }
+.stagewin .swscan .scanwrap { --ch: var(--sw-ch); --cw: calc(var(--ch) * 358 / 500); }
+.stagewin .swinfo {
+  flex: 1 1 0; min-width: 0; display: flex; flex-direction: column; gap: 5px;
 }
-.stagewin .swside.gone { justify-content: center; min-height: 120px; }
-.stagewin .swscan { width: 170px; }
-.stagewin .swscan .scanwrap { width: 100%; }
-.stagewin .swattached { display: flex; flex-wrap: wrap; justify-content: center; gap: 4px; }
-.stagewin .swatt .scanwrap { width: 48px; }
+.stagewin .swvote .swinfo { gap: 8px; }
+.stagewin .swname { font-size: 15px; line-height: 1.25; }
+.stagewin .swlock {
+  display: inline-block; padding: 0 6px; border-radius: 8px;
+  background: rgba(10, 8, 12, .88); border: 1px solid var(--gold); color: var(--gold);
+  font-size: 10px; font-weight: 700; line-height: 1.5; vertical-align: middle;
+  white-space: nowrap;
+}
+.stagewin .swattached { display: flex; flex-wrap: wrap; gap: 6px; }
+.stagewin .swatt { position: relative; line-height: 0; }
+.stagewin .swatt .scanwrap { --ch: 90px; --cw: calc(var(--ch) * 358 / 500); }
+.stagewin .swatt.islocked .scanwrap { filter: brightness(.6); }
+.stagewin .swatt .swlock {
+  position: absolute; left: 50%; bottom: 4px; transform: translateX(-50%); z-index: 2;
+  pointer-events: none;
+}
 .stagewin .pipempty { opacity: .45; }
 .stagewin .swdamage .agg { color: var(--accent); }
-.stagewin .swopts,
-.stagewin .swcovered,
-.stagewin .swchain { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; justify-content: center; }
-.stagewin .swcovered { border-top: 1px solid var(--line); padding-top: 6px; }
+.stagewin .swchain { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
 .swrestore { margin-left: auto; }
-.stagewin .swterms { display: flex; gap: 10px; align-items: flex-start; }
-.stagewin .swcard { width: 120px; flex: none; }
-.stagewin .swcard .scanwrap { width: 100%; }
-.stagewin .swtermtext { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; font-size: 13px; }
+.stagewin .swterms { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.stagewin .vterm { white-space: normal; }
+/* Learn to play: the veil would dim the option it points at, and a button
+   can't rise out of the window, so the window rises with it. Over the veil
+   (900), under the panel (901), and still not clickable. */
+body:has(#tut-veil) .stagewin:has(.hinted) { z-index: 900; pointer-events: none; }
+/* Menus that open upward from the hand, over the window. A long one
+   scrolls, because its top would be cut off at the table's edge. */
+.hand .playmenu, .hand .refusalnote { z-index: 36; }
+.hand .playmenu { max-height: calc(100vh - 320px); overflow-y: auto; }
 .stagewin .swbar {
   display: flex; height: 10px; border-radius: 5px; overflow: hidden;
   background: var(--panel2); border: 1px solid var(--line);

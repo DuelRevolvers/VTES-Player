@@ -21,4 +21,4 @@ Nothing is approved yet. To propose the next tool, rank the refused clauses by h
 
 ## Where the code is
 
-The reader that decides what a hand card can do is `src/ui/handcards.ts`, and the handlers are in `src/cards/effects/handplay.ts`. What each reader refuses, and why, is in `PERMANENT_REFUSED` and `ALLY_REFUSED`.
+The reader that decides what a hand card can do is `src/ui/handcards.ts`, and the handlers are in `src/cards/effects/handplay.ts`. What each reader refuses, and why, is in `PERMANENT_REFUSED` and `ALLY_REFUSED`. The hand window's categorized menu is `src/ui/handmenu.ts` with `handmenu.css` (`docs/hand-play-design.md`, "The hand play menu").

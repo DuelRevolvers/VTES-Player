@@ -10,9 +10,8 @@
  *
  * IT NEVER HIDES A LEGAL MOVE. The window covers the table area, so every
  * option the decision draws on a table card (`actionsByTableCard`) is
- * either drawn on a combatant inside the window or listed in `covered`,
- * which the window draws in its **On the table** row. The same option ids,
- * from the one `DecisionPoint`: nothing here asks a rules question.
+ * listed on its combatant or in `covered`, and the window's footer draws
+ * both as buttons. The same option ids, from the one `DecisionPoint`: nothing here asks a rules question.
  *
  * IT SHOWS NOTHING NEW. The combatants, the cards on them and the cards
  * played are face up; a guest's state is already masked by `wire.ts`.
@@ -283,7 +282,7 @@ export function stageWindowFor(
     tally,
     seats,
     // A vote on a vampire, or a cancel, is drawn on the table card the
-    // window covers, so all of them are listed in its On the table row.
+    // window covers, so all of them are listed for its footer.
     covered: all,
   };
 }

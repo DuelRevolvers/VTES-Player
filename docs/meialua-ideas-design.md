@@ -712,7 +712,7 @@ design left open:
 - `stageWindowFor(state, dp, you, table)` takes the table index
   (`actionsByTableCard`) instead of the design's `drawnInWindow`: the
   module decides what it draws on the combatants, and `covered` is the
-  rest. `covered` holds options, not ids, so the row can draw them.
+  rest. `covered` holds options, not ids, so the footer can draw them.
 - **A Minimize is remembered by a key**, the window's kind and its place
   on the stack (`stageWindowKey`), and the loop forgets it on the first
   paint whose stack would open a different window or none.
@@ -733,23 +733,27 @@ opens or closes (owner request; the comment on `stage()` says why).
 **Design:** while a combat frame is on the stack, a window opens over the
 middle of the table.
 
-- **It covers the table area only.** The hand, the decision bar, the log,
-  and the chat stay visible and usable. The window is a sibling of the
-  table scroller, not a child, so it stays put when the table scrolls.
-- **It isn't modal, and it doesn't answer the decision.** Answers stay in
-  the decision bar, where 4.1 adds **Cards you can play now**. That keeps
-  one place to answer.
+- **It covers the table area only.** The hand, the log, and the chat stay
+  visible and usable. The window is a sibling of the table scroller, not a
+  child, so it stays put when the table scrolls.
+- **It isn't modal, and the decision bar is its footer.** While the window
+  is open, the whole bar (every button, Pass, the clock, Hint, and 4.1's
+  **Cards you can play now**) is inside it, and the footer never scrolls
+  away. That keeps one place to answer. Changed at the owner's request,
+  2026-12-23: the buttons were at the far end of the screen from the fight
+  they belonged to.
 - **Contents, top to bottom:**
   - A header, such as "Combat · Round 2 · Close range", and
     **Minimize**.
   - The step tracker from 3.1 (`trackerFor` on the combat frame), with
     its plain sentence.
   - The acting minion on the left and the opposing minion on the right.
-    Each shows its scan at hover-preview size, its name, its
-    controller's seat, its blood as pips against its capacity, whether
-    it's locked, the cards attached to it (equipment and retainers), and
-    its strike this round. Damage waiting to land on a combatant shows
-    under it, marked "agg" when it's aggravated.
+    Each shows its whole card (358:500, sized with `--cw` and `--ch`)
+    with the text beside it: its name, its controller's seat, its blood as
+    pips against its capacity, the cards attached to it (equipment and
+    retainers), and its strike this round. A locked card stays upright and
+    says "Locked". Damage waiting to land on a combatant shows with its
+    text, marked "agg" when it's aggravated.
   - The cards played in this combat: the `inCombat` links of 3.3's chain,
     each framed in its player's colour.
 - **A combatant that left the table mid-combat** shows as "left combat"
@@ -760,14 +764,14 @@ middle of the table.
   masked by `wire.ts`, so a guest sees nothing new.
 - **The window never hides a legal move.** A decision can draw an option
   on a table card (`actionsByTableCard`), such as a weapon's strike, and
-  the window can cover that card. The window draws the combatants'
-  option buttons on their cards inside the window. It lists every other
-  option on a card it covers in a footer row, **On the table**. Both use
-  the same button markup and the same option id: it's one option from
-  the one `DecisionPoint`, drawn a second time, not a second rules
-  question.
+  the window can cover that card. Each such option is an ordinary button
+  in the footer, so keys 1–9 reach it. A combatant's options sit under its
+  name, votes sit with the other votes, and the rest sit under **On the
+  table**. It's the same option id from the one `DecisionPoint`, not a
+  second rules question.
 - **Minimize** shrinks the window to today's strip in the band, and the
-  strip gets a **Restore** button. Whether it's minimized belongs to this
+  strip gets a **Restore** button. The decision bar goes back under the
+  hand. Whether it's minimized belongs to this
   client, not the game: no message, nothing saved. It resets when a paint
   finds no combat frame, so the next combat opens full size.
 - **The window closes the moment the combat ends** (owner, December 4,
@@ -835,8 +839,10 @@ into `derived.ts`. **Messages:** no change.
   uses. A note under the bar names them only when there are some.
 - A referendum that must fail (`forcedFail`) shows **Would fail**
   whatever the totals.
-- Every vote and cancel option on a table card goes to **On the table**
-  in the window. Answers stay in the decision bar.
+- Vote and cancel options on table cards are buttons in the window's
+  footer, which is the decision bar (3.10). Changed at the owner's request,
+  2026-12-23: the buttons were at the far end of the screen from the fight
+  they belonged to.
 - The header reads "card name · called by seat", or "Blood hunt · called
   by seat".
 - An ousted seat gets no row.
@@ -858,8 +864,8 @@ contents, top to bottom:
 
 - A header: the card name, or "Blood hunt", the caller, and
   **Minimize**.
-- The card's scan beside its terms, written out in full
-  (`termsSummary`).
+- The whole card (358:500) beside its terms, written out in full
+  (`termsSummary`), and the tally.
 - The step tracker from 3.1: Terms, Votes, Result, and After.
 - **The tally:** For, Against, and Not cast, as a bar and as numbers,
   with "Would pass" or "Would fail". Keep `voteStrip`'s test: more for

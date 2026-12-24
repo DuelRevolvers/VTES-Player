@@ -120,6 +120,28 @@ window opens. The unlock and master windows are asked until they're
 empty, and an option that consumes nothing is offered again forever
 (`table-ux-2026-09-20.md` §2, the Shilmulo Tarot bug).
 
+### The hand play menu
+
+Added at the owner's request, 2026-12-23: a window can offer over a
+hundred tools, and a flat list was hard to use. `src/ui/handmenu.ts` draws
+the window's options as a menu.
+
+- Tools are grouped into categories by their `tool` param, never by their
+  labels. The grouping is a `Record` over the engine's tool type, so a new
+  tool without a category is a type error.
+- An option the menu can't place goes to **Other** or keeps its engine
+  label, so it never hides a legal move.
+- A row is one target. Moves are tabbed by the pile they come from, and a
+  search covers every button.
+- The header shows the card's text and **Done with this card**, which is
+  always visible.
+- While the menu has a search box, the option keys (1 to 9 and Space) do
+  nothing. The buttons change with the search, so a key could press Done
+  or a tool by accident.
+- The open category and search are view state on this client only. They
+  stay from one tool to the next for the same card. The engine's options,
+  ids, and labels don't change.
+
 ## 3. Two kinds of table
 
 Meia Lua lets a table turn its automatic rules on or off. Here the

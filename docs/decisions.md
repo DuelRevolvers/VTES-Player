@@ -30,6 +30,8 @@ Settled decisions and the reason for each. Don't reopen one unless the owner doe
 - **Profiles are local only** (2026-09-04). GitHub Pages is static and PeerJS is peer-to-peer, so accounts or a shared leaderboard would need a paid, hosted service. Rooms use codes and join links, and a username is unique only within a room.
 - **Never auto-skip a player.** Auto-pass is per seat and off by default. The pass clock is host-only, never runs on a seat's own turn, and only takes a `pass` that's already offered, because a player's own turn is where the real decisions are (`docs/pass-timeout-design.md` §0).
 - **The deck advisor's "Evidence age" caution stays as built** (2026-11-28), even though it shows on most popular cards because they're often reprinted (`docs/deck-advice-design.md` §9.2).
+- **The decision buttons are in the open combat or referendum window** (2026-12-23), because they were at the far end of the screen from the fight they belonged to. Minimize puts them back under the hand (`docs/meialua-ideas-design.md` §3.10).
+- **Hand play has a categorized menu with search and a permanent Done button** (2026-12-23), because the flat list of actions was hard to use and Done was easy to miss (`docs/hand-play-design.md`, "The hand play menu").
 
 ## AI
 

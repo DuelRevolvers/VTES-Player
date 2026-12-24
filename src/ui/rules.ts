@@ -621,11 +621,11 @@ export const RULE_SECTIONS: RuleSection[] = [
         <b>Misclick guard</b> in ⚙ Settings → Controls.</li>
         <li><b>A combat or a vote opens a window over the table</b>: the
         combatants with their blood, cards and strikes, or the terms and the
-        votes so far. It closes the moment the combat or vote ends. Answer
-        in the action bar as usual; any move on a card the window covers is
-        listed in its <b>On the table</b> row. <b>Minimize</b> shrinks it to
-        a strip above the table, and <b>Restore</b> brings it back (key W).
-        Turn it off with <b>Combat and vote windows</b> in ⚙ Settings.</li>
+        votes so far. It closes the moment the combat or vote ends. While it's
+        open, your buttons are at the bottom of the window, including moves
+        on cards it covers. <b>Minimize</b> shrinks it to a strip above the
+        table and puts the buttons back under your hand, and <b>Restore</b>
+        brings it back (key W). Turn it off with <b>Combat and vote windows</b> in ⚙ Settings.</li>
         <li><b>In your influence phase</b>, each uncontrolled vampire you can
         transfer to has <b>+1</b> and <b>−1</b> buttons. Plan every transfer,
         check the plan above the action bar, then press <b>Confirm
