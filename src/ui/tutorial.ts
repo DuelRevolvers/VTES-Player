@@ -231,3 +231,28 @@ export class TutorialRunner {
     };
   }
 }
+
+/**
+ * The decision and the state a paint draws, with the script brought up to
+ * date first: a step with a check finishes when the game says so, on
+ * whichever paint first sees it.
+ *
+ * READ AGAIN AFTER `end`. It turns the script's auto-pass off, and the
+ * transport steps the game forward at once when that changes, so a bot
+ * whose move was on the timer plays there and then. The bar was drawn from
+ * the decision read before that, and offered the bot's old choices on your
+ * turn.
+ */
+export function readTable(
+  table: { decision(): DecisionPoint | null; view(): GameState },
+  tutor: TutorialRunner | null,
+  end: () => void,
+): { dp: DecisionPoint | null; state: GameState } {
+  // In this order: `decision()` settles the game.
+  const dp = table.decision();
+  const state = table.view();
+  tutor?.sync(state);
+  if (!tutor?.ended) return { dp, state };
+  end();
+  return { dp: table.decision(), state: table.view() };
+}

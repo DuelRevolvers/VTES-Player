@@ -17,7 +17,7 @@ import type { DecisionPoint, GameState, LegalOption, SeatId } from "../engine/in
 import type { Playstyle } from "../ai/playstyles.ts";
 import { hintsFor } from "./hint.ts";
 import { handMenu, handMenuClick, resolveHandMenuView, type HandMenuView } from "./handmenu.ts";
-import { TUTORIAL_SEAT, TutorialRunner } from "./tutorial.ts";
+import { TUTORIAL_SEAT, TutorialRunner, readTable } from "./tutorial.ts";
 import type { DeckDef, GameSetup } from "./decks.ts";
 import { validateDecks } from "./decks.ts";
 import { cardText } from "./cardinfo.ts";
@@ -854,13 +854,14 @@ export class DebugApp {
   }
 
   private repaint(): void {
+    // FIRST, because ending the tutorial's script plays the game on and
+    // repaints from inside this call: anything read before it is stale.
+    const { dp, state } = readTable(this.transport, this.tutor, () => this.endTutorial());
     // Read the scroll positions BEFORE the markup that holds them is
     // thrown away — see `saveScroll`.
     this.saveScroll();
     this.saveHandMenu();
     const menuFocus = this.menuFocus();
-    const dp = this.transport.decision();
-    const state = this.transport.view();
     this.pruneSelection(dp, state);
     this.pruneAlloc(dp);
     // A Minimize belongs to one window (§3.10): forget it once the stack
@@ -877,10 +878,7 @@ export class DebugApp {
     if (this.hintSeq !== (dp?.seq ?? null)) this.hintSeq = null;
     if (this.hintPick && this.hintPick.seq !== dp?.seq) this.hintPick = null;
     const hintsOn = this.settings.hints && (this.table.hints?.allowed() ?? true);
-    // Learn to play (§8.3): a step with a check finishes when the game
-    // says so, on whichever paint first sees it.
-    this.tutor?.sync(state);
-    if (this.tutor?.ended) this.endTutorial();
+    // Learn to play (§8.3). `readTable` has already moved the script on.
     const tutorial =
       this.tutor?.view(dp, this.busy || this.isThinking() || this.waitingFor(dp) !== null) ?? null;
     const guard = guardNow(this.guardKeep, dp, Date.now(), this.settings.misclickGuard);

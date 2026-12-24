@@ -5,7 +5,7 @@
  * runner the app uses. If a card wave or a bot change alters the deal,
  * this file fails, not the tutorial.
  */
-import { describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { DecisionPoint, GameState } from "../../src/engine/index.ts";
 import { LocalTransport } from "../../src/ui/transport.ts";
 import {
@@ -16,6 +16,7 @@ import {
   TutorialRunner,
   checkHolds,
   fill,
+  readTable,
   tutorialAgents,
   tutorialSeat,
   tutorialSetup,
@@ -238,6 +239,60 @@ describe("the runner", () => {
     expect(r.step).toBeNull();
     r.pressed();
     expect(r.view(null, false)).toBeNull();
+  });
+});
+
+describe("skipping the script while a bot's move is on the timer", () => {
+  beforeEach(() => void vi.useFakeTimers());
+  afterEach(() => void vi.useRealTimers());
+
+  /** Play the script to the `nth` pause on a bot's move, and stop there. */
+  async function atPause(nth: number): Promise<{ t: LocalTransport; r: TutorialRunner }> {
+    const t = table(TUTORIAL_SEAT);
+    const r = new TutorialRunner(TUTORIAL_SEAT);
+    t.setAiDelay(1000);
+    for (let guard = 0, pauses = 0; guard < 400; guard++) {
+      if (t.isThinking) {
+        if (++pauses === nth) return { t, r };
+        vi.advanceTimersByTime(1000);
+        continue;
+      }
+      const view = r.view(t.decision(), false)!;
+      if (!view.button.enabled) {
+        vi.runOnlyPendingTimers();
+        continue;
+      }
+      if (view.pointAt !== null) await t.choose(view.pointAt);
+      r.pressed();
+      r.sync(t.view());
+    }
+    throw new Error(`never reached pause ${nth}`);
+  }
+
+  it("draws the decision the game has moved on to, not the bot's old one", async () => {
+    const landedOn = new Set<string | undefined>();
+    for (let nth = 1; nth <= 12; nth++) {
+      const { t, r } = await atPause(nth);
+      const old = t.decision()!;
+      expect(TUTORIAL_BOTS, `pause ${nth}`).toContain(old.seat);
+      r.end();
+      // What the loop's `endTutorial` does to the transport.
+      const { dp, state } = readTable(t, r, () => t.setAutoPass(TUTORIAL_SEAT, false));
+      expect(dp!.seq, `pause ${nth}`).toBeGreaterThan(old.seq);
+      expect(dp, `pause ${nth}`).toEqual(t.decision());
+      expect(state, `pause ${nth}`).toEqual(t.view());
+      landedOn.add(dp!.seat);
+    }
+    // The reported case: the skip hands the turn straight to you.
+    expect(landedOn).toContain(TUTORIAL_SEAT);
+  });
+
+  it("leaves the game alone while the script runs", async () => {
+    const { t, r } = await atPause(1);
+    const old = t.decision()!;
+    const { dp } = readTable(t, r, () => expect.unreachable("the script hasn't ended"));
+    expect(dp!.seq).toBe(old.seq);
+    expect(t.isThinking).toBe(true);
   });
 });
 
