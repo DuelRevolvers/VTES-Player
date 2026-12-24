@@ -2751,6 +2751,9 @@ export function playCostFor(
       blood += mod.amount;
     }
   }
+  // "…again this turn, with the cost increased by 1 blood (cumulative)"
+  // (Nocturn). docs/lasombra-design.md §8.8
+  blood += minion?.actionSurcharge?.[card.name] ?? 0;
   // "Does not burn blood to pay the cost" (Dragos): after every other
   // modifier, so a surcharge is waived too. The pool part stands.
   return { blood: waived ? 0 : Math.max(0, blood), pool: Math.max(0, pool) };
@@ -3187,6 +3190,9 @@ export function vampireVotes(
     0,
     titleVotes +
       cardVotes +
+      // "…the acting vampire gets +X votes" (Political Struggle), kept after
+      // the card that gave them has burned.
+      (m.votesGained ?? 0) +
       auraBonus(state, m, "votes", auras) +
       // "While you control 1 or more locations, Neserian gets +1
       // vote" — a crypt card's conditional static, board-conditioned.
@@ -3226,9 +3232,38 @@ export function vampireVotes(
 export function vampireBallots(rf: ReferendumFrame, m: MinionState): number {
   if (m.kind !== "vampire") return 0;
   const fromTitle = m.title === null ? 0 : (TITLE_BALLOTS[m.title] ?? 0);
+  // "+1 ballot" (Gratiano), with or without the title [LSJ 20040519].
+  const fromCards = m.attached.reduce((n, p) => n + (p.statics.ballots ?? 0), 0);
   // "Each PRISCUS gets -1 ballot" (Eat the Rich).
   const delta = m.title === "priscus" ? (rf.priscusBallotDelta ?? 0) : 0;
-  return Math.max(0, fromTitle + delta);
+  return Math.max(0, fromTitle + fromCards + delta);
+}
+
+/**
+ * The votes `m` has with no referendum in sight: its title's, and those that
+ * a card gives it for good. What "X is the number of non-contested votes this
+ * vampire has" counts (Political Struggle): "Permanent bonuses given by cards
+ * in play and abilities are included. But not the conditional bonuses" [ANK
+ * 20211009], and no ballots [LSJ 20041025]. So nothing here reads a
+ * referendum, a condition, or a one-way bonus.
+ *
+ * A contested title is not on the vampire (`title` is null while it is
+ * contested, p. 17), so it counts for nothing without being asked.
+ * docs/lasombra-design.md §8.9
+ */
+export function standingVotes(
+  state: GameState,
+  m: MinionState,
+  auras: readonly AuraInPlay[] = aurasInPlay(state),
+): number {
+  if (m.kind !== "vampire") return 0;
+  return Math.max(
+    0,
+    (m.title === null ? 0 : TITLE_VOTES[m.title]) +
+      m.attached.reduce((n, p) => n + (p.statics.votes ?? 0), 0) +
+      (m.votesGained ?? 0) +
+      auraBonus(state, m, "votes", auras),
+  );
 }
 
 /** The source key of a vampire's ballots: a source of its own beside the

@@ -384,6 +384,7 @@ const STATIC_TAGS: Partial<Record<keyof PermanentStatics, PlayEffectTag>> = {
   stealth: "stealth",
   intercept: "intercept",
   votes: "votes",
+  ballots: "votes",
   voteBonus: "votes",
   ownBloodHuntControllerVotes: "votes",
   votesAfterEdgeBurned: "votes",
@@ -419,7 +420,7 @@ const STATIC_TAGS: Partial<Record<keyof PermanentStatics, PlayEffectTag>> = {
 
 /** The named clauses of a `permanent` / `ally` block, where one says
  *  something sharper than "puts a card in play". Partial, as above. */
-const PERMANENT_TAGS: Record<string, PlayEffectTag> = {
+const PERMANENT_TAGS: Record<string, PlayEffectTag | PlayEffectTag[]> = {
   huntingGround: "bloodGain",
   afterActionBlood: "bloodGain",
   bleedSuccessBlood: "bloodGain",
@@ -437,6 +438,10 @@ const PERMANENT_TAGS: Record<string, PlayEffectTag> = {
   bleedForBlood: "bleed",
   discardForIntercept: "intercept",
   burnToFailBlock: "stealth",
+  gainIfAbstained: "bloodGain",
+  freeDiscardUnlockOnPass: "unlock",
+  // Aimed at its bearer, whose votes are what the card is worth.
+  votesFromLostBearer: ["deny", "votes"],
   extraEquipStealth: "stealth",
   rushGrant: "combat",
   combatGrantForCounter: "combat",
@@ -518,8 +523,7 @@ export function summarisePermanent(spec: CardSpec): PlayEffect[] {
   if (!perm) return finish(byTag);
   for (const key of Object.keys(perm)) {
     if (perm[key] === undefined) continue;
-    const tag = PERMANENT_TAGS[key];
-    if (tag) add(byTag, tag);
+    for (const tag of [PERMANENT_TAGS[key] ?? []].flat()) add(byTag, tag);
   }
   const statics = (perm["statics"] ?? {}) as Record<string, unknown>;
   for (const key of Object.keys(statics)) {

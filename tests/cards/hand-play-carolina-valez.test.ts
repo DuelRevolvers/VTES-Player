@@ -26,6 +26,7 @@ import { VtesEngine, findMinion } from "../../src/engine/index.ts";
 import { handCardDef, handVampireDef } from "../../src/ui/handcards.ts";
 import { handPrecons } from "../../src/ui/handprecons.ts";
 import { makeAlly, makeMinion, runTrace, testRegistry, threeSeatGame } from "../engine/fixtures.ts";
+import { asHalfBuilt } from "./hand-precon-fixture.ts";
 
 const catalog = catalogFile as unknown as CatalogFile;
 const card = (name: string): CatalogCard => {
@@ -188,11 +189,14 @@ describe("the reader lifts her exact sentence (§14.17.4)", () => {
 });
 
 describe("Sabbat Preconstructed / Parliament of Shadows", () => {
-  const deckOf = (file: CatalogFile) => handPrecons(file).find((p) => p.name === "Parliament of Shadows");
+  // Every card in it is built (Bundle G wave G8), so the registry deals it.
+  // These tests ask whether hand play carries it with Carolina unbuilt.
+  const deckOf = (file: CatalogFile) => handPrecons(asHalfBuilt(file, "Sabbat Preconstructed", "Parliament of Shadows", [CAROLINA]))[0];
 
   it("is dealable at Any card tables: Carolina was its only blocker (§14.16)", () => {
     const deck = deckOf(catalog);
     expect(deck).toBeDefined();
+    expect(deck!.byHand).toBeGreaterThan(0);
     expect(deck!.blocked).toEqual([]);
     expect(deck!.problems).toEqual([]);
     expect(deck!.dealable).toBe(true);

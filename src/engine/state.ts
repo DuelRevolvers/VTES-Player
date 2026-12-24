@@ -533,6 +533,20 @@ export interface MinionState {
    *  necessarily happened earlier in the same turn.
    *  docs/last-buildable-design.md §1 */
   discardPhaseUnlock?: boolean;
+  /** The same permission with no blood to burn: "if Antonio performs a
+   *  political action whose referendum passes, he can unlock during the
+   *  discard phase" (Antonio Delgado). Cleared on TurnBegan too.
+   *  docs/lasombra-design.md §8.9 */
+  discardPhaseUnlockFree?: boolean;
+  /** "…this vampire can perform this action again this turn, with the cost
+   *  increased by 1 blood (cumulative)" (Nocturn superior): the blood that
+   *  each named card costs this minion on top of its price. Cleared on
+   *  TurnBegan. docs/lasombra-design.md §8.8 */
+  actionSurcharge?: Record<string, number>;
+  /** "…the acting vampire gets +X votes" (Political Struggle): votes that
+   *  stay with this vampire after the card that gave them has burned
+   *  (§5, question 14). docs/lasombra-design.md §8.9 */
+  votesGained?: number;
   /** Card names this minion has played since its controller's last unlock
    *  phase — for "between their unlock phases" limits (On the Qui Vive). */
   playedSinceUnlock: string[];
@@ -1039,6 +1053,17 @@ export interface PermanentStatics {
    *  the ally and every enumerator reads `disciplinesOf`, so the
    *  restriction is one gate where ACTION cards are offered. */
   playsAsVampireNonActionOnly?: boolean;
+  /** "Nocturn can play NON-ALLY cards requiring basic Obtenebration as a
+   *  vampire": the card types that the permission doesn't cover. It bars a
+   *  card only when the permission is what would meet its Discipline, so an
+   *  ally card that requires no Discipline is still playable (p. 22, "any
+   *  ready minion"). Read by `modeRefusal`. docs/lasombra-design.md §8.8 */
+  playsAsVampireExcept?: PlayCostCardType[];
+  /** "…this vampire can perform this action again this turn, with the cost
+   *  increased by N blood (cumulative)" (Nocturn superior): granted to the
+   *  recruiting vampire as this ally enters play.
+   *  docs/lasombra-design.md §8.8 */
+  recruitAgain?: { blood: number };
   /** "During a bleed action, LOCK ANOTHER COPY of this ally you control
    *  (or burn 1 life from one) to give this ally +N bleed" (Bone Shambler,
    *  Gravebound Drone superior). "Another copy" is a QUERY over minions
@@ -1307,6 +1332,11 @@ export interface PermanentStatics {
    *  with these and NO title is still a vote source.
    *  docs/outside-combat-design.md §4 */
   votes?: number;
+  /** "+1 ballot" (Gratiano): ballots in the prisci sub-referendum that
+   *  come from a card and not from the title, so a bearer that is no longer
+   *  a priscus keeps them [LSJ 20040519]. Read by `vampireBallots`.
+   *  docs/lasombra-design.md §8.9 */
+  ballots?: number;
   /** "While this Anarch is Toreador …, they get +1 vote during
    *  referendums THEY CALL" (Fee Stake: Boston, New York, Seattle) —
    *  scoped to the referendum's calling minion, which no
@@ -2877,6 +2907,12 @@ export type GameEvent =
   /** "Cannot play reaction cards, block or cast votes or ballots this
    *  turn" (Expulsion). */
   | { type: "MinionExpelled"; minion: MinionId }
+  /** "This vampire can perform this action again this turn, with the cost
+   *  increased by 1 blood (cumulative)" (Nocturn superior): the named card's
+   *  once-a-turn bar (p. 20) lifts, and its price rises by `blood`. */
+  | { type: "ActionRepeatGranted"; minion: MinionId; cardName: string; blood: number }
+  /** "The acting vampire gets +X votes" (Political Struggle), for good. */
+  | { type: "VotesGained"; minion: MinionId; amount: number; source: string }
   | { type: "UncontrolledBloodAdded"; seat: SeatId; minion: MinionId; amount: number }
   /** Blood burned from a card in `seat`'s uncontrolled region, to the bank
    *  (Cairo Int'l Airport). docs/brujah-camarilla-design.md §11 */
@@ -3378,6 +3414,11 @@ export interface ActionFrame {
    *  continued as if unblocked (Go-getter) fights AFTER that window, and
    *  must not open it a second time. */
   afterResolutionOpened?: boolean;
+  /** The vampires that cast a vote or a ballot in this political action's
+   *  referendum, written as the referendum leaves the stack and dropped once
+   *  `onPoliticalActionResolved` has been told (Alvaro asks who abstained).
+   *  Absent when no referendum was held. docs/lasombra-design.md §8.9 */
+  referendumCasters?: MinionId[];
   /** The announcing card's `beforeActionSuccess` has been asked. The latch
    *  that makes it once: the action waits at state C while the question it
    *  raised is answered, and resumes into its success the next time

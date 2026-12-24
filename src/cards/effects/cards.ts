@@ -6153,6 +6153,68 @@ export const cardSpecs: CardSpec[] = [
       },
     ],
   },
+  // --- Bundle G, wave G9: votes and ballots
+  // (docs/lasombra-design.md §1, §8.9) ---
+  {
+    // "Reduce a bleed against you by 1.
+    //  Only usable during a referendum. This Kiasyd gains 4 votes."
+    // Not in a referendum that passes automatically [PIB 20150105]: that
+    // one has no polling step to play it in.
+    krcgId: 100437,
+    name: "Covincraft",
+    cardType: "reaction",
+    bloodCost: 0,
+    requiresClan: ["Kiasyd"],
+    usable: [],
+    modes: [
+      {
+        level: "basic",
+        discipline: null,
+        variant: "reduce",
+        usable: ["bleedTargetsYou"],
+        effects: [{ kind: "modifyBleed", amount: -1, limited: false }],
+      },
+      { level: "basic", discipline: null, variant: "votes", effects: [{ kind: "modifyVotes", amount: 4 }] },
+    ],
+  },
+  {
+    // "+1 stealth action.
+    //  Ⓓ Put this card on a ready vampire controlled by another Methuselah.
+    //  The acting vampire can enter combat with the attached vampire as a +1
+    //  stealth Ⓓ action. If the attached vampire is burned or sent to
+    //  torpor, this card is burned and the acting vampire gets +X votes,
+    //  where X is the number of non-contested votes this vampire has."
+    // Only the vampire who performed the action gets the rush and the
+    // votes. It prints no "only one", so copies stack.
+    krcgId: 101418,
+    name: "Political Struggle",
+    cardType: "action",
+    bloodCost: 0,
+    requiresClan: ["Lasombra"],
+    permanent: {
+      where: "bearer",
+      statics: {},
+      tags: [],
+      rushGrant: { who: { scope: "chosen" }, target: { scope: "bearer" }, stealth: 1 },
+      votesFromLostBearer: true,
+    },
+    usable: [],
+    modes: [
+      {
+        level: "basic",
+        discipline: null,
+        effects: [
+          { kind: "actionStealth", amount: 1 },
+          {
+            kind: "attachSelf",
+            target: "anyMinion",
+            targetFilter: { kind: "vampire", othersOnly: true },
+            stacks: true,
+          },
+        ],
+      },
+    ],
+  },
   // --- Bundle G, wave G6: strikes that a card gives each round
   // (docs/lasombra-design.md §1, §8.6) ---
   {
@@ -11924,6 +11986,23 @@ export const cardSpecs: CardSpec[] = [
     ],
   },
   {
+    // "Add 4 blood to a vampire in your uncontrolled region with capacity 8
+    // or more." docs/lasombra-design.md §8.8
+    krcgId: 102207,
+    name: "Zillah's Valley",
+    cardType: "master",
+    bloodCost: 0,
+    poolCost: 5,
+    usable: [],
+    modes: [
+      {
+        level: "basic",
+        discipline: null,
+        effects: [{ kind: "addUncontrolledBlood", amount: 4, youngerOnly: false, minCapacity: 8 }],
+      },
+    ],
+  },
+  {
     krcgId: 101217,
     name: "Minion Tap",
     cardType: "master",
@@ -12312,6 +12391,26 @@ export const cardSpecs: CardSpec[] = [
     ],
   },
   {
+    // "Demon with 2 life. [obt] Shade inflicts 1 damage on the opposing
+    // minion each round of combat during normal strike resolution at close
+    // range. [OBT] As above, but Shade has 3 life."
+    // docs/lasombra-design.md §8.8
+    krcgId: 101734,
+    name: "Shade",
+    cardType: "retainer",
+    bloodCost: 1,
+    permanent: {
+      where: "bearer",
+      statics: { combatRoundDamage: { amount: 1, ranged: false } },
+      tags: ["demon"],
+    },
+    usable: [],
+    modes: [
+      { level: "basic", discipline: "obt", retainerLife: 2, effects: [] },
+      { level: "superior", discipline: "obt", retainerLife: 3, effects: [] },
+    ],
+  },
+  {
     krcgId: 100568,
     name: "Dog Pack",
     requiresClan: ["Gangrel"],
@@ -12650,6 +12749,57 @@ export const cardSpecs: CardSpec[] = [
       statics: { cannotBlockKind: "vampire" },
       tags: ["mortal"],
       allyAbilities: { lockToHealAlly: { life: 1 } },
+    },
+    usable: [],
+    modes: [{ level: "basic", discipline: null, effects: [] }],
+  },
+  {
+    // "Unique changeling with 1 life. 0 strength, 1 bleed. Once each combat,
+    // Mylan can strike: dodge. He can unlock a ready non-Camarilla vampire
+    // with capacity 8 or more as a +1 stealth action. Mylan cannot block
+    // vampires." The action is directed at another Methuselah's vampire and
+    // undirected on yours [PIB 20121028]. docs/lasombra-design.md §8.8
+    krcgId: 101261,
+    name: "Mylan Horseed",
+    cardType: "ally",
+    bloodCost: 0,
+    poolCost: 1,
+    unique: true,
+    ally: { life: 1, strength: 0, bleed: 1, subtype: "changeling" },
+    permanent: {
+      where: "bearer",
+      statics: { cannotBlockKind: "vampire" },
+      tags: [],
+      grantsStrikePerCombat: { kind: "dodge" },
+      grantedAction: {
+        do: "unlockVampire",
+        stealth: 1,
+        directed: true,
+        notSect: "camarilla",
+        minCapacity: 8,
+      },
+    },
+    usable: [],
+    modes: [{ level: "basic", discipline: null, effects: [] }],
+  },
+  {
+    // "Unique. Put this card in play; it becomes a unique mortal ally with 1
+    // life, 0 strength and 0 bleed. During your unlock phase, you can burn
+    // Jake to add up to 4 blood to a ready vampire with no blood." He's a
+    // master card everywhere but in play [LSJ 20071014], and he enters
+    // without being recruited, so he can act at once (p. 22).
+    // docs/lasombra-design.md §8.8
+    krcgId: 101019,
+    name: "Jake Washington",
+    cardType: "master",
+    bloodCost: 0,
+    unique: true,
+    ally: { life: 1, strength: 0, bleed: 0, subtype: "mortal" },
+    permanent: {
+      where: "bearer",
+      statics: {},
+      tags: [],
+      allyAbilities: { unlockBurnForBlood: { upTo: 4 } },
     },
     usable: [],
     modes: [{ level: "basic", discipline: null, effects: [] }],
@@ -22236,6 +22386,41 @@ export const cardSpecs: CardSpec[] = [
     ],
   },
   {
+    // "Demon with 1 life. 1 strength, 1 bleed.
+    //  [obt] Nocturn can perform actions the turn it is recruited. Unlock
+    //  this vampire if this is their first successful recruit ally action
+    //  this turn. Nocturn can play non-ally cards requiring basic
+    //  Obtenebration [obt] as a vampire. Burn Nocturn during your unlock
+    //  phase.
+    //  [OBT] As above, and this vampire can perform this action again this
+    //  turn, with the cost increased by 1 blood (cumulative)."
+    // docs/lasombra-design.md §8.8
+    krcgId: 101293,
+    name: "Nocturn",
+    cardType: "ally",
+    bloodCost: 1,
+    poolCost: 0,
+    ally: {
+      life: 1,
+      strength: 1,
+      bleed: 1,
+      subtype: "demon",
+      actsWhenRecruited: true,
+      unlockRecruiterOnFirst: true,
+      playsAsVampire: { obt: "basic" },
+    },
+    permanent: {
+      where: "bearer",
+      statics: { playsAsVampireExcept: ["ally"], unlockSelfBurn: {} },
+      tags: [],
+    },
+    usable: [],
+    modes: [
+      { level: "basic", discipline: "obt", effects: [] },
+      { level: "superior", discipline: "obt", statics: { recruitAgain: { blood: 1 } }, effects: [] },
+    ],
+  },
+  {
     // "Zombie with 6 life. 3 strength, 0 bleed.
     //  [obl] After this ally enters play, burn it unless you remove an
     //  ally or vampire in your ash heap from the game. This ally cannot
@@ -25073,6 +25258,20 @@ export const cryptSpecs: CardSpec[] = [
   // "Sabbat priscus: Leopold can strike, ranged: steal 2 blood or life
   //  (becoming blood)."
   cryptPerm(201517, "Lord Leopold Valdemar (G5)", { ownStrike: { steal: 2 } }),
+  // --- Bundle G, wave G9 (docs/lasombra-design.md §1, §8.9) ---
+  // "Sabbat priscus: +1 ballot. +1 bleed." He keeps the 1 ballot if he
+  // loses or changes his title [LSJ 20040519].
+  flatCrypt(200534, "Gratiano (G2)", { ballots: 1, bleed: 1 }),
+  // "Sabbat Archbishop of Pittsburgh: After resolution of any political
+  //  action, if Alvaro abstained (even in torpor), he can gain 2 blood. +1
+  //  bleed."
+  cryptPerm(200063, "Alvaro, The Scion of Angelica (G2)", {
+    statics: { bleed: 1 },
+    gainIfAbstained: { blood: 2 },
+  }),
+  // "Sabbat Archbishop of Atlanta: If Antonio performs a political action
+  //  whose referendum passes, he can unlock during the discard phase."
+  cryptPerm(200117, "Antonio Delgado (G2)", { freeDiscardUnlockOnPass: true }),
 ];
 
 /** A crypt card whose whole ability is unconditional statics. */

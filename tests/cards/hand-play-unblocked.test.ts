@@ -21,6 +21,7 @@ import { VtesEngine } from "../../src/engine/index.ts";
 import { handCardDef } from "../../src/ui/handcards.ts";
 import { handPrecons } from "../../src/ui/handprecons.ts";
 import { registryWithout, runTrace, threeSeatGame } from "../engine/fixtures.ts";
+import { asHalfBuilt } from "./hand-precon-fixture.ts";
 
 const catalog = catalogFile as unknown as CatalogFile;
 const card = (name: string): CatalogCard => {
@@ -443,9 +444,12 @@ describe("Parliament of Shadows", () => {
   // back. §14.16 (0.13.52): the vampire-reader audit refused Carolina
   // Vález's immunity; §14.17.11 (0.13.56) built it, so nothing holds it
   // back (tests/cards/hand-play-carolina-valez.test.ts).
+  // Every card in it is built now (Bundle G wave G8), so the registry deals
+  // it. This asks whether hand play carries it with Shadow Body unbuilt.
   it("no longer waits on Shadow Body", () => {
-    const deck = handPrecons(catalog).find((p) => p.name === "Parliament of Shadows");
+    const deck = handPrecons(asHalfBuilt(catalog, "Sabbat Preconstructed", "Parliament of Shadows", [SB]))[0];
     expect(deck).toBeDefined();
+    expect(deck!.byHand).toBeGreaterThan(0);
     const blocked = deck!.blocked.map((b) => b.name);
     expect(blocked).not.toContain(SB);
     expect(blocked).toEqual([]);

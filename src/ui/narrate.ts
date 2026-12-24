@@ -434,6 +434,14 @@ export function narrate(ev: GameEvent, state: GameState): LogLine | null {
       return { text: `${m(ev.minion)} locks.`, weight: "minor" };
     case "MinionUnlocked":
       return { text: `${m(ev.minion)} unlocks.`, weight: "minor" };
+    // Nocturn at superior, and Political Struggle's payoff.
+    case "ActionRepeatGranted":
+      return {
+        text: `${M(ev.minion)} can perform ${ev.cardName} again this turn, for ${ev.blood} more blood.`,
+        weight: "minor",
+      };
+    case "VotesGained":
+      return { text: `${M(ev.minion)} gains ${plural(ev.amount, "vote")} from ${ev.source}.`, weight: "major" };
     case "MinionWoke":
       return { text: `${m(ev.minion)} wakes.`, weight: "minor" };
     case "MinionBurned":

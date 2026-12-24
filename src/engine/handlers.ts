@@ -937,6 +937,9 @@ export interface EngineOps {
    *  (Fiendish Tongue) — recorded on the minion, since the card granting
    *  it is burnt at resolution. docs/last-buildable-design.md §1 */
   grantDiscardPhaseUnlock(minion: MinionId): void;
+  /** "…he can unlock during the discard phase" (Antonio Delgado): the same,
+   *  with nothing to burn. docs/lasombra-design.md §8.9 */
+  grantFreeDiscardPhaseUnlock(minion: MinionId): void;
   /** "Equip this vampire with a melee weapon from your hand" / "employ an
    *  animal retainer from your hand" / "recruit or employ an ally or
    *  retainer from your hand" — bring a permanent card into play from
@@ -1838,6 +1841,10 @@ export interface CardHandler {
      *  (Tier of Souls' steal target).
      *  docs/action-attachments-design.md §9 */
     bearerFromTarget?: boolean;
+    /** The chosen bearer's printed terms, asked again as the card lands: if
+     *  they no longer hold, the card has nowhere to go and burns
+     *  [LSJ 20070411]. docs/lasombra-design.md §8.9 */
+    bearerStillOk?: (actor: MinionState, bearer: MinionState) => boolean;
     /** "…to represent the unique Anarch title of Baron of Boston"
      *  (Fee Stake) — the title the bearer holds while the card is on
      *  them, and the CITY it contests on. docs/fee-stake-design.md §2 */
@@ -2480,6 +2487,20 @@ export interface CardHandler {
     entry: PermanentInPlay,
     owner: { seat: SeatId; minion: MinionId | null },
     info: { actionId: ActionId; callingMinion: MinionId | null },
+    ops: EngineOps,
+  ): void;
+  /** A political action has resolved, and its referendum is over: passed,
+   *  failed, or cancelled ("after resolution of ANY POLITICAL ACTION, if
+   *  Alvaro abstained"). `casters` are the minions that cast a vote or a
+   *  ballot in it, so every other one abstained [LSJ 20010526]. Fired when
+   *  the referendum's effects, riders, and questions are done.
+   *  `onActionResolved` can't answer this: it fires as the action succeeds,
+   *  before the referendum is called. Not fired for a blocked action or a
+   *  blood hunt. docs/lasombra-design.md §8.9 */
+  onPoliticalActionResolved?(
+    entry: PermanentInPlay,
+    owner: { seat: SeatId; minion: MinionId | null },
+    info: { actionId: ActionId; casters: readonly MinionId[] },
     ops: EngineOps,
   ): void;
   /** A minion gained a title (Sela: "if Sela becomes an archbishop").

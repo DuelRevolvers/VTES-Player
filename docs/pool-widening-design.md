@@ -1006,6 +1006,20 @@ than the 1,130 in the table above; the difference is 3 Conviction cards
 a slightly different discipline test. Re-derive it rather than trusting
 either number.
 
+### Bundle G waves G8 and G9 — minions entering play, and votes and ballots, 2026-12-23
+
+`docs/lasombra-design.md` §8.8 and §8.9. Built Zillah's Valley, Shade, Mylan
+Horseed, Jake Washington, Nocturn, Gratiano (G2), Alvaro, The Scion of Angelica
+(G2), Antonio Delgado (G2), Covincraft, and Political Struggle. Parliament of
+Shadows is complete, with its playstyle and its line.
+
+- **New:** an action that unlocks any vampire, an ally that burns for blood, an
+  ally whose recruit can be repeated in the same turn, ballots from a card, a
+  hook for the end of a political action, a free unlock in the discard phase,
+  and votes won from a rival's vampire.
+- **Behavior changed on built cards:** none.
+- **Found, not fixed:** `docs/lasombra-design.md` §7, defects 19 to 21.
+
 ### Bundle G waves G6 and G7 — a card's own strikes, and taking from the opponent (4 library, 4 crypt), 2026-12-23
 
 `docs/lasombra-design.md` §8.6 and §8.7. Built Antón de Concepción (G4),

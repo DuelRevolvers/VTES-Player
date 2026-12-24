@@ -360,6 +360,15 @@ describe("precon play-style lines", () => {
     }
   });
 
+  it("offers Bundle G's Parliament of Shadows, with a playstyle and a line", () => {
+    const [set, name] = ["Sabbat Preconstructed", "Parliament of Shadows"] as const;
+    const p = supportedPrecons().find((d) => d.set === set && d.name === name);
+    expect(p?.unsupported).toEqual([]);
+    expect(p!.playable).toBe(true);
+    expect(preconStyle(name, set)).toMatch(/Sabbat politics/);
+    expect(playstyles.styles[`${set}|${name}`]).toBe("politician");
+  });
+
   it("shares one line between a clan's full deck and its New Blood half", () => {
     // Deliberate: they are the same clan and the same plan at half the
     // size, and two lines that drifted apart would be worse than one.

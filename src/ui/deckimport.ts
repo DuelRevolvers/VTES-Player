@@ -735,6 +735,10 @@ const PRECON_STYLE: Record<string, string> = {
     "Rumble and War Ghoul start fights that Body Arsenal and Starvation of Marena finish, while Raven Spies block.",
   "Sabbat War|Tzimisce":
     "Sabbat elders with a trick for every fight — Body Arsenal and Chiropteran Marauder claw, Changeling slips past blockers, and old titles carry the vote.",
+  // --- Sabbat Preconstructed (legacy, whole since Bundle G wave G8) ---
+  // Read off the deck (docs/lasombra-design.md §6).
+  "Parliament of Shadows":
+    "Sabbat politics from the dark — archbishops and cardinals slip Kine Resources Contested past every block, and Govern the Unaligned finishes what the vote began.",
   // --- Anarch ---
   "Banu Haqim": "Assassins: rushes your prey's minions down and bleeds through the gap they leave.",
   Brujah: "Aggressive Anarch beatdown — cheap vampires, rushes, and pressure from turn one.",

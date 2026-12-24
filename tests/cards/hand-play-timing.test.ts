@@ -784,7 +784,7 @@ describe("the §9.4 text shapes, refused or split with a reason", () => {
     expect(why("Muricia's Call")).toBe(
       "an employ retainer action is played as a plain action by hand, so its kind can't be kept yet",
     );
-    expect(why("Covincraft")).toBe("a line played one way only can't be read without its Disciplines");
+    expect(why("The Eldest Are Kholo")).toBe("a line played one way only can't be read without its Disciplines");
     // The mid-line Ⓓ inside an action a master grants: it stays in play.
     expect(why("Nosferatu Hosting")).toBe("cards that stay in play can't be played by hand yet");
   });

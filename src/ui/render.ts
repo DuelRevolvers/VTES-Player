@@ -512,6 +512,8 @@ function minionTile(m: MinionState, highlight: boolean, ctx: TableCtx | null): s
     m.inTorpor ? `<span class="badge torpor">torpor</span>` : "",
     m.awake ? `<span class="badge awake">awake</span>` : "",
     m.title ? `<span class="badge title">${esc(TITLE_BADGE[m.title] ?? m.title)}</span>` : "",
+    // Political Struggle's, which no card in play shows any more.
+    m.votesGained ? `<span class="badge title">+${m.votesGained} votes</span>` : "",
   ].join("");
   const counters = m.counters
     ? Object.entries(m.counters)

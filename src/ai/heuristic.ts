@@ -929,6 +929,12 @@ export class HeuristicAgent implements Agent {
           const hit = findMinion(view, o.params["target"] ?? "");
           return hit && hit.seat !== me ? w.playCard : w.selfOustGuard;
         }
+        // BLOOD FOR ANYBODY'S EMPTY VAMPIRE, and the ally is gone (Jake
+        // Washington): only for one of my own, which would have to hunt.
+        // docs/lasombra-design.md §8.8
+        if (o.params["do"] === "burnforblood") {
+          return findMinion(view, o.params["target"] ?? "")?.seat === me ? w.playCard : w.selfOustGuard;
+        }
         // A LOCK THAT OFFERS A BURN to a chosen vampire (Pentex™ Loves
         // You!, The Rumor Mill): only to one of my own that can spare the
         // blood. For intercept, it also has to be a rival's action, and one
@@ -1154,6 +1160,13 @@ export class HeuristicAgent implements Agent {
       const { mine } = this.fight(view, me);
       if (view.combat?.endedByMyStrike || (mine && mine.blood <= spend)) return w.selfOustGuard;
       return this.moreCombat(view, me, spend);
+    }
+
+    // HOW MUCH BLOOD TO ADD (Jake Washington): all of it to my own vampire.
+    // docs/lasombra-design.md §8.8
+    if (o.params["gives"] !== undefined) {
+      const n = Number(o.params["gives"]);
+      return base + (findMinion(view, o.params["target"] ?? "")?.seat === me ? n : -n);
     }
 
     // A DRAIN BEFORE OR AFTER THE STEALS (Darkness Within), asked only when it
@@ -2205,9 +2218,14 @@ export class HeuristicAgent implements Agent {
     // an option that targets a minion this seat does not control has to
     // carry at least one effect that hurts, or it is not considered.
     const onTarget = o.params["target"];
+    let prize = 0;
     if (onTarget) {
       const holder = findMinion(view, onTarget);
       if (holder && holder.seat !== me) {
+        // A card that wins its bearer's votes (Political Struggle) goes on a
+        // titled one. docs/lasombra-design.md §8.9
+        const tags = (o.effects ?? []).map((e) => e.tag);
+        if (tags.includes("deny") && tags.includes("votes") && holder.m.title !== null) prize = 1;
         const hostile = (o.effects ?? []).some(
           (e) =>
             e.tag === "deny" ||
@@ -2237,7 +2255,7 @@ export class HeuristicAgent implements Agent {
     // invisible here and only its price was not — so the policy reliably
     // preferred the cheapest card in hand, which is the opposite of how
     // the game is played.
-    score += this.effectValue(o.effects);
+    score += this.effectValue(o.effects) + prize;
     // A STRIKE THAT IS ALSO A DODGE (Stutter-Step superior) is worth what
     // its hand strike is, and the dodge on top when this minion is losing.
     // Unlike a plain dodge, that holds when the strike is lethal too:

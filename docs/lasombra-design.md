@@ -1,6 +1,6 @@
 # Bundle G — Lasombra and Kiasyd
 
-Status: **waves G1 to G7 BUILT** (December 23, 2026; §8). The rest is planned.
+Status: **waves G1 to G9 BUILT** (December 23, 2026; §8). The rest is planned.
 The owner opened the bundle and said to use the recommended answer on each
 open question, so §5 records the answers that the waves use.
 
@@ -433,6 +433,8 @@ damage, so nothing prevents it and Carolina isn't immune.
 
 ### Wave G8 — minions entering play (5)
 
+**BUILT** (December 23, 2026). §8.8 lists what differs from this section.
+
 This wave finishes deck P.
 
 | Card | Decks | Needs | Built? |
@@ -485,6 +487,8 @@ the ash heap [LSJ 20071014] and his starting life is 1 [LSJ 20030520-2].
   unlock phase, with no pool option.
 
 ### Wave G9 — votes and ballots (5)
+
+**BUILT** (December 23, 2026). §8.9 lists what differs from this section.
 
 | Card | Decks | Needs | Built? |
 | --- | --- | --- | --- |
@@ -896,6 +900,22 @@ V5 "Lasombra" deck show different lines.
     credit lasts for the rest of the combat. The pool for one round is cleared
     as that round starts, so it needs a pool for the next one. Read only. Not
     fixed.
+19. **Spectral Servitor can't play any action card.** Its bar,
+    `playsAsVampireNonActionOnly`, covers every ally, retainer, and action
+    card, even one that requires no Discipline. The card limits only what it
+    plays "as a vampire", and any ready minion can play the rest (p. 22).
+    `playsAsVampireExcept` (§8.8) is the shape that it needs. Read only. Not
+    fixed.
+20. **A card that goes on a chosen minion doesn't ask its target's terms
+    again.** Kaymakli Barrier, Phantasmagoria, Enrage, and the others land on a
+    target that stopped qualifying during the action, against
+    [LSJ 20070411]. If the target left play, the card goes on the acting minion
+    instead. Read only: `enterPermanentFromAction` (`engine.ts`).
+    `bearerStillOk` (§8.9) is the check that they need. Not fixed.
+21. **Playing an ally, a retainer, or equipment from the hand skips "cannot
+    perform the same action again this turn"** (Change of Target, Obedience).
+    `permanentActionOptions` (`compile.ts`) asks `playedSinceUnlock` but not
+    `canRepeatAction`, which the other action cards ask. Read only. Not fixed.
 
 ## 8. What was built
 
@@ -1231,3 +1251,100 @@ rival's before.
 
 **Tests.** `tests/cards/lasombra-taking.test.ts` and
 `tests/ai/lasombra-scoring.test.ts`. All eight cards are in the fuzz decks.
+
+### 8.8 Wave G8 (December 23, 2026)
+
+- **Zillah's Valley:** `addUncontrolledBlood` on a master, with a new
+  `minCapacity`.
+- **Shade:** data only, as planned.
+- **Mylan Horseed:** `grantedAction` with `do: "unlockVampire"`, `notSect`, and
+  `minCapacity`. The terms are asked when he announces the action and again at
+  resolution [LSJ 20070411]. An ally's subtype can be `changeling`.
+- **Jake Washington:** `allyAbilities.unlockBurnForBlood`. The vampire is
+  chosen first, then Jake burns, then the amount is asked: from 1 to 4, or to
+  what the vampire can hold. The card says "a ready vampire", so another
+  Methuselah's empty vampire is a target.
+- **Nocturn:** two statics. `playsAsVampireExcept: ["ally"]` lists the card
+  types that he can't play with [obt], and `recruitAgain` allows the repeat.
+
+**Nocturn's repeat.** A successful superior recruit emits
+`ActionRepeatGranted`. It takes the name off the vampire's `playedSinceUnlock`
+and adds 1 blood to `actionSurcharge` for that name, which `playCostFor` reads.
+Both end with the turn. A recruit at basic, or a blocked one, grants nothing,
+so it's the last one that turn.
+
+**Where this differs from §1**
+
+- **Spectral Servitor keeps its own static.** §1 planned one list for both
+  cards. Servitor's bar covers every action card, even one that requires no
+  Discipline, and that's wrong (§7, defect 19). Nocturn's bar covers only a
+  card whose requirement he meets by playing as a vampire, so any minion's
+  action card (p. 22) stays open to him.
+
+**Hand play (§0.4).** The tests in `hand-play-allies.test.ts` that play Mylan
+and Jake by hand still do. They start from the registry as it was before the
+two cards were built (`registryWithout`). Three tests that deal Parliament of
+Shadows by hand put its list back through `hand-precon-fixture.ts`, because the
+catalogue lists only half-built decks.
+
+**Bots.** They burn Jake only for their own empty vampire, and give it as much
+as they can. Mylan unlocks only their own vampires.
+
+**Progress.** Parliament of Shadows is at 100%. It has its playstyle and its
+line (§6).
+
+**Tests.** `tests/cards/lasombra-allies.test.ts` and
+`tests/ai/lasombra-scoring.test.ts`. All five cards are in the fuzz decks.
+
+### 8.9 Wave G9 (December 23, 2026)
+
+**The prisci block** was built before this wave (`docs/ballots-design.md`).
+Items 1 to 7 in §1 are true, and `tests/cards/prisci-block.test.ts`,
+`tests/ui/stagewindow.test.ts`, `tests/ui/narrate-ballots.test.ts`, and
+`tests/ai/vote-economy.test.ts` hold them. Its place in item 3 differs: the
+block is `prisciBlock`, which `referendumTally` adds.
+
+- **Gratiano:** a `ballots` static, which `vampireBallots` adds whatever his
+  title is.
+- **Alvaro:** `gainIfAbstained`, on a new hook, `onPoliticalActionResolved`.
+- **Antonio Delgado:** `freeDiscardUnlockOnPass`. `discardPhaseUnlockFree` is
+  the permission that Fiendish Tongue gives, with no blood to burn.
+- **Covincraft:** data only, as planned.
+- **Political Struggle:** `attachSelf` with `targetFilter.othersOnly`,
+  `rushGrant` with `who: { scope: "chosen" }`, and `votesFromLostBearer`, which
+  also records the acting vampire on the card. The payoff emits `VotesGained`,
+  and `votesGained` on the vampire keeps the votes (§5, question 14). Moving to
+  the uncontrolled region or the ash heap loses them.
+
+**Where this differs from §1**
+
+- **`onActionResolved` can't tell Alvaro anything.** It fires as a political
+  action succeeds, before its referendum is called. The new hook fires when
+  the referendum is over, with its effects, riders, and questions done, and
+  gives the vampires that cast. `ActionFrame.referendumCasters` carries them.
+- **Alvaro and a canceled referendum.** He's asked: the action resolved, and
+  he cast nothing that stands. §5, question 5, says that a referendum "was
+  held", and no ruling covers one that's canceled.
+- **Alvaro at full blood isn't asked.** The blood would drain away (p. 6).
+
+**X in Political Struggle** is `standingVotes`: the title, the votes that cards
+give for good, and votes gained earlier. It leaves out conditional votes and
+votes for one referendum [ANK 20211009], ballots [LSJ 20041025], and a
+contested title, which `title` doesn't hold (p. 17). A vampire that's removed
+from the game or leaves for the uncontrolled region pays nothing, because the
+card says "burned or sent to torpor".
+
+**A target that stops qualifying.** Political Struggle asks its target's terms
+again as it lands, and burns if they no longer hold [LSJ 20070411]. The older
+cards that go on a chosen minion don't ask (§7, defect 20).
+
+**Hand play (§0.4).** `hand-play-timing.test.ts` named Covincraft as a card
+that hand play refuses. It names The Eldest Are Kholo now, which hand play
+refuses with the same sentence.
+
+**Bots.** They put Political Struggle on a rival's vampire, a titled one if
+they can. They take Alvaro's blood and Antonio's unlock. They don't play
+Covincraft to reduce a bleed (§7, defect 14).
+
+**Tests.** `tests/cards/lasombra-ballots.test.ts` and
+`tests/ai/lasombra-scoring.test.ts`. All five cards are in the fuzz decks.

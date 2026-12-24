@@ -585,6 +585,10 @@ export type EffectPrimitive =
        *  region" (The Call): the printed Discipline, at either level.
        *  docs/malkavian-design.md §11 */
       discipline?: string;
+      /** "…a vampire in your uncontrolled region WITH CAPACITY 8 OR MORE"
+       *  (Zillah's Valley): inclusive, on the derived capacity.
+       *  docs/lasombra-design.md §8.8 */
+      minCapacity?: number;
     }
   /** "Ⓓ Move an uncontrolled minion from your prey's uncontrolled region
    *  to the bottom of his or her crypt. Move all of the blood on that card
@@ -751,6 +755,11 @@ export type EffectPrimitive =
       targetFilter?: {
         kind?: "vampire" | "ally";
         youngerThanActor?: boolean;
+        /** "…CONTROLLED BY ANOTHER METHUSELAH" (Political Struggle). With
+         *  it, the whole filter is asked again as the card lands, and a
+         *  target that stopped qualifying leaves the card to burn
+         *  [LSJ 20070411]. docs/lasombra-design.md §8.9 */
+        othersOnly?: true;
         /** "…on a vampire who is NOT a prince, a justicar or an Inner
          *  Circle member" (Blood Hunt) — the current title, printed or
          *  card-held. docs/marked-vampires-design.md §3 */
@@ -4427,6 +4436,12 @@ export interface CardSpec {
        *  2026-12-13). Usable the turn he is recruited [ANK 20180517].
        *  docs/brujah-antitribu-design.md §9.3 */
       lockForManeuver?: { clan: string };
+      /** "During your unlock phase, you can burn Jake to add up to 4 blood
+       *  to a ready vampire with no blood" (Jake Washington): any
+       *  Methuselah's, since the card names no controller. The vampire is
+       *  chosen first, Jake burns, and the amount is a second question.
+       *  docs/lasombra-design.md §8.8 */
+      unlockBurnForBlood?: { upTo: number };
     };
     /** "\<who\> can add N counters to this card as a [+M stealth] action"
      *  — a granted action whose whole effect is an accumulator
@@ -4883,7 +4898,15 @@ export interface CardSpec {
          *  Airport). Directed at the prey's SEAT, as Memory's Fading
          *  Glimpse is: a card there is nobody's minion yet. Only a card
          *  with blood on it is a target. docs/brujah-camarilla-design.md §11 */
-        | "burnUncontrolledBlood";
+        | "burnUncontrolledBlood"
+        /** `unlockVampire` — "can unlock a ready non-Camarilla vampire with
+         *  capacity 8 or more as a +1 stealth action" (Mylan Horseed): any
+         *  Methuselah's locked vampire. With `directed`, the action is
+         *  directed at another Methuselah's vampire and undirected on your
+         *  own [PIB 20121028]. `notSect` and `minCapacity` say who is legal,
+         *  at announcement and again at resolution.
+         *  docs/lasombra-design.md §8.8 */
+        | "unlockVampire";
       /** Who may take the action. Omitted: the card's own minion (the
        *  bearer, or the ally or retainer itself). `"controller"`: "ANY
        *  MINION YOU CONTROL may …" (Cairo Int'l Airport), a seat card
@@ -4897,6 +4920,10 @@ export interface CardSpec {
       /** `burnBlood`: "…from a SABBAT vampire" (Hannibal). Re-read at
        *  resolution, like `youngerOnly`. */
       targetSect?: Sect;
+      /** `unlockVampire`: "…a ready NON-CAMARILLA vampire" (Mylan Horseed). */
+      notSect?: Sect;
+      /** `unlockVampire`: "…with capacity 8 OR MORE": inclusive. */
+      minCapacity?: number;
       /** `burnBlood`: "…steal UP TO 2 blood" (Hannibal) — `amount` is the
        *  most; how much is asked at RESOLUTION, when the blood is there to
        *  be counted. docs/malkavian-design.md §11 */
@@ -5070,6 +5097,23 @@ export interface CardSpec {
      *  is the card's controller, whoever controls the vampire (p. 16).
      *  docs/lasombra-design.md §8.3 */
     burnToFailBlock?: PartyCondition;
+    /** "After resolution of any political action, if \<this vampire\>
+     *  abstained (even in torpor), they can gain N blood" (Alvaro): they
+     *  cast no vote and no ballot in its referendum, titled or not
+     *  [LSJ 20010526]. docs/lasombra-design.md §8.9 */
+    gainIfAbstained?: { blood: number };
+    /** "If \<this vampire\> performs a political action whose referendum
+     *  passes, they can unlock during the discard phase" (Antonio Delgado).
+     *  Free, unlike Fiendish Tongue's `discardPhaseUnlockOnBleed`.
+     *  docs/lasombra-design.md §8.9 */
+    freeDiscardUnlockOnPass?: true;
+    /** "If the attached vampire is burned or sent to torpor, this card is
+     *  burned and the acting vampire gets +X votes, where X is the number of
+     *  non-contested votes this vampire has" (Political Struggle). It also
+     *  records the acting vampire as the card's `chosen` minion, which
+     *  `rushGrant`'s `who: { scope: "chosen" }` reads.
+     *  docs/lasombra-design.md §8.9 */
+    votesFromLostBearer?: true;
     /** "During an action, \<this vampire\> can discard X \<type\> cards to
      *  get +X intercept" (Angelica): once each action, only if it needs
      *  intercept, "but she can get more than she needs" [LSJ 20010111].
@@ -5329,7 +5373,7 @@ export interface CardSpec {
      *  declare its sub-type in one place and be filtered in another. The
      *  word carries no rules of its own: it appears nowhere in the
      *  rulebook, exactly like "ghoul". docs/wraith-zombie-design.md §§1–2 */
-    subtype?: "wraith" | "zombie" | "ghoul" | "mortal" | "mage" | "demon";
+    subtype?: "wraith" | "zombie" | "ghoul" | "mortal" | "mage" | "demon" | "changeling";
     /** "This ally cannot have or use equipment (or retainers)" (Bone
      *  Shambler, Gravebound Drone) — a gate on OPTIONS: the ally is not
      *  offered as a bearer. */

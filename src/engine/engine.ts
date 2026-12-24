@@ -1056,7 +1056,26 @@ export class VtesEngine implements EngineOps {
           // chance, and it is always the discard phase of the same turn
           // the bleed happened in.
           for (const m of seat.minions) m.discardPhaseUnlock = false;
+          // The same chance with no price (Antonio Delgado), and "the cost
+          // increased by 1 blood" THIS TURN (Nocturn).
+          for (const m of seat.minions) {
+            delete m.discardPhaseUnlockFree;
+            delete m.actionSurcharge;
+          }
         }
+        break;
+      }
+      case "ActionRepeatGranted": {
+        const m = findMinion(this.state, ev.minion);
+        if (!m) break;
+        m.playedSinceUnlock = m.playedSinceUnlock.filter((n) => n !== ev.cardName);
+        const was = m.actionSurcharge?.[ev.cardName] ?? 0;
+        m.actionSurcharge = { ...m.actionSurcharge, [ev.cardName]: was + ev.blood };
+        break;
+      }
+      case "VotesGained": {
+        const m = findMinion(this.state, ev.minion);
+        if (m) m.votesGained = (m.votesGained ?? 0) + ev.amount;
         break;
       }
       case "MinionExpelled": {
@@ -2116,6 +2135,8 @@ export class VtesEngine implements EngineOps {
         const idx = seat.minions.findIndex((m) => m.id === ev.minion);
         if (idx < 0) throw new Error(`no minion to banish: ${ev.minion}`);
         const [m] = seat.minions.splice(idx, 1);
+        // Votes that Political Struggle gave go when the vampire leaves play.
+        delete m!.votesGained;
         const home = getSeat(this.state, m!.owner ?? ev.seat);
         m!.controller = home.id;
         home.uncontrolled.push({ card: m!, counters: m!.blood });
@@ -2362,6 +2383,7 @@ export class VtesEngine implements EngineOps {
           // has finished — and with it, every question it raised. On to what
           // was printed for after action resolution, then the end of the
           // action. docs/hand-rush-design.md §5.1–§5.3
+          if (this.notifyPoliticalActionResolved(top)) continue;
           this.afterActionPayoff(top);
           continue;
         }
@@ -2390,6 +2412,7 @@ export class VtesEngine implements EngineOps {
         // tally, no ReferendumResolved, no applyReferendum, and the
         // calling card was already handed back.
         if (top.cancelled) {
+          this.recordReferendumCasters(top);
           this.pop();
           // "…is CANCELED or fails" (Cedrick) — fired after the pop, so a
           // ChoiceFrame a hook raises is not eaten by it.
@@ -4416,6 +4439,7 @@ export class VtesEngine implements EngineOps {
     for (const v of rf.votes) {
       if (v.minion !== undefined) votesByMinion[v.minion] = (votesByMinion[v.minion] ?? 0) + v.count;
     }
+    this.recordReferendumCasters(rf);
     this.pop();
     this.emit({
       type: "ReferendumResolved",
@@ -4568,6 +4592,29 @@ export class VtesEngine implements EngineOps {
       riders: [...(rf.afterEffects ?? [])],
     };
     this.handler(rf.cardName).applyReferendum?.(rf, this);
+  }
+
+  /** A political action's referendum is leaving the stack: who cast in it, on
+   *  the action that called it, for `onPoliticalActionResolved`. A blood hunt
+   *  is no political action (p. 35). docs/lasombra-design.md §8.9 */
+  private recordReferendumCasters(rf: ReferendumFrame): void {
+    if (rf.variant !== "political") return;
+    const af = this.state.frames.find((f): f is ActionFrame => f.kind === "action" && f.actionId === rf.actionId);
+    if (!af) return;
+    af.referendumCasters = [...new Set(castsIn(rf).flatMap((v) => (v.minion === undefined ? [] : [v.minion])))];
+  }
+
+  /** "After resolution of any political action" (Alvaro): told once, when the
+   *  action has surfaced again, so the referendum's effects and questions are
+   *  all done. False when there is nothing to tell. */
+  private notifyPoliticalActionResolved(af: ActionFrame): boolean {
+    const casters = af.referendumCasters;
+    if (!casters) return false;
+    delete af.referendumCasters;
+    for (const { entry, owner } of this.allEntries()) {
+      this.registry[entry.card.name]?.onPoliticalActionResolved?.(entry, owner, { actionId: af.actionId, casters }, this);
+    }
+    return true;
   }
 
   /**
@@ -11157,6 +11204,13 @@ export class VtesEngine implements EngineOps {
     if (m) m.discardPhaseUnlock = true;
   }
 
+  /** "…he can unlock during the discard phase" (Antonio Delgado): the same
+   *  permission, with nothing to burn. docs/lasombra-design.md §8.9 */
+  grantFreeDiscardPhaseUnlock(minion: MinionId): void {
+    const m = findMinion(this.state, minion);
+    if (m) m.discardPhaseUnlockFree = true;
+  }
+
   /** "During this action, minions cannot unlock" (The Sleeping Mind). */
   preventUnlockDuringAction(): void {
     const af = this.action();
@@ -12519,6 +12573,14 @@ export class VtesEngine implements EngineOps {
       // reading it here put the card on the victim
       // (docs/action-attachments-design.md §9).
       const chosen = entry.bearerFromTarget ? af.card.params["target"] : undefined;
+      // "…on a ready vampire controlled by another Methuselah" (Political
+      // Struggle): one that stopped being it, or left play, leaves the card
+      // nowhere to go, so it burns.
+      if (entry.bearerStillOk) {
+        const actor = findMinion(this.state, af.acting);
+        const target = chosen ? findMinion(this.state, chosen) : null;
+        if (!actor || !target || !entry.bearerStillOk(actor, target)) return false;
+      }
       const bearer = chosen && findMinion(this.state, chosen) ? chosen : af.acting;
       // "…they become Anarch" (Go Anarch): before the card lands, so its
       // own "if this vampire changes sects, burn this card" waits for a
@@ -14360,11 +14422,15 @@ export class VtesEngine implements EngineOps {
         // not say "discard phase action" (docs/last-buildable-design.md §1).
         for (const m of getSeat(this.state, tf.seat).minions) {
           // No "ready" printed (tremere-antitribu §6.7).
-          if (!m.discardPhaseUnlock || !m.locked || m.blood < 1) continue;
+          if (!m.locked) continue;
+          // Antonio Delgado's costs nothing, so with both he is asked for
+          // that one.
+          const free = m.discardPhaseUnlockFree === true;
+          if (!free && (!m.discardPhaseUnlock || m.blood < 1)) continue;
           options.push({
             id: `unlock:discard:${m.id}`,
             kind: "burnForUnlock",
-            label: `${m.name}: burn 1 blood to unlock`,
+            label: free ? `Unlock ${m.name}` : `${m.name}: burn 1 blood to unlock`,
             minion: m.id,
           });
         }
@@ -16060,6 +16126,11 @@ export class VtesEngine implements EngineOps {
         // Fiendish Tongue's discard-phase unlock. One chance: the
         // permission is spent whether or not the minion later re-locks.
         const m = getMinion(this.state, option.minion);
+        if (m.discardPhaseUnlockFree) {
+          this.emit({ type: "MinionUnlocked", minion: option.minion });
+          delete m.discardPhaseUnlockFree;
+          return;
+        }
         this.emit({ type: "BloodBurned", minion: option.minion, amount: 1 });
         this.emit({ type: "MinionUnlocked", minion: option.minion });
         m.discardPhaseUnlock = false;
