@@ -2748,6 +2748,8 @@ function vulnerableVerb(outcome: string | undefined, political: boolean): string
       return "raid";
     case "addCounter":
       return "feed";
+    case "borrowBearer":
+      return "borrow";
     default:
       return "burn";
   }
@@ -2765,6 +2767,7 @@ const VULNERABLE_VERBS = [
       "burnCounters",
       "takeCounters",
       "addCounter",
+      "borrowBearer",
     ] as const
   ).map((o) => vulnerableVerb(o, false)),
 ];
@@ -11851,6 +11854,113 @@ export function searchEquipGrant(
 }
 
 /**
+ * "Any other Gangrel can search his or her controller's library for an
+ * Animalism, Fortitude or Protean Master: Discipline card and move it to
+ * himself or herself as a +1 stealth action" (Lord Ashton).
+ *
+ * The option reads only what the table can see. Whether the library has a
+ * match is for the searcher alone, after the action succeeds (p. 48): the
+ * question is asked even when "Find nothing" is its only answer, and the
+ * library is shuffled either way (p. 14), so a miss and a refusal look the
+ * same to everyone else. docs/anarchs-design.md §8.8
+ */
+function masterSearchGrant(
+  name: string,
+  g: NonNullable<NonNullable<CardSpec["permanent"]>["masterSearchGrant"]>,
+): Required<Pick<CardHandler, "actionOptions" | "useActionOption" | "resolveGrantedAction">> & {
+  choice: {
+    options: (frame: ChoiceFrame, state: GameState) => LegalOption[];
+    apply: (
+      frame: ChoiceFrame,
+      choice: Extract<LegalOption, { kind: "answerChoice" }>,
+      ops: EngineOps,
+    ) => void;
+  };
+} {
+  const KEY = "findMaster";
+  /** The masters that could go on `m`: each says "Cannot be put on a
+   *  vampire with superior …" its Discipline. */
+  const wanted = (m: MinionState): string[] =>
+    Object.keys(g.masters).filter((n) => disciplinesOf(m)[g.masters[n]!] !== "superior");
+  return {
+    actionOptions(entry, owner, ctx) {
+      if (ctx.window !== "turn.minion") return [];
+      return getSeat(ctx.state, ctx.seat)
+        .minions.filter(
+          (m) =>
+            m.id !== owner.minion &&
+            m.kind === "vampire" &&
+            m.clan === g.clan &&
+            canAct(m) &&
+            !(entry.grantedActionUses ?? []).some((u) => u.minion === m.id && u.key === KEY),
+        )
+        .map((m) => ({
+          id: `act:${name}:${entry.card.id}:master:${m.id}`,
+          kind: "useEntryAction" as const,
+          label: `${m.name}: search your library for a Discipline master (${name})`,
+          source: entry.card.id,
+          minion: m.id,
+          // For the bots, and from the vampire alone, never the library.
+          params: { act: "findMaster", wanted: wanted(m).join(",") },
+        }));
+    },
+    useActionOption(entry, _owner, choice, ops) {
+      ops.announceEntryAction(entry, choice.minion, {
+        effect: { key: KEY },
+        stealth: g.stealth,
+        ...grantRequirement({ clan: g.clan }),
+      });
+    },
+    resolveGrantedAction(entry, af, ops) {
+      if (af.grantedEffect?.key !== KEY) return;
+      ops.raiseChoice({
+        seat: af.actingSeat,
+        cardName: name,
+        cardId: entry.card.id,
+        key: KEY,
+        params: { minion: af.acting },
+        // Not optional: declining would skip the shuffle.
+        optional: false,
+      });
+    },
+    choice: {
+      options: (frame, state) => {
+        const actor = findMinion(state, frame.params["minion"] ?? "");
+        const { library } = getSeat(state, frame.seat);
+        // One option for each card, not for each copy.
+        const found = (actor ? wanted(actor) : []).flatMap((n) => {
+          const c = library.find((x) => x.name === n);
+          return c ? [c] : [];
+        });
+        return [
+          ...found.map((c) => ({
+            id: `choice:${name}:${frame.cardId}:${KEY}:${c.id}`,
+            kind: "answerChoice" as const,
+            label: `Put ${c.name} on ${actor?.name ?? "the vampire"}`,
+            params: { found: c.id },
+          })),
+          // "You are free not to find any" (p. 48).
+          {
+            id: `choice:${name}:${frame.cardId}:${KEY}:none`,
+            kind: "answerChoice" as const,
+            label: "Find nothing",
+            params: { found: "none" },
+          },
+        ];
+      },
+      apply: (frame, choice, ops) => {
+        const card = choice.params["found"];
+        const actor = findMinion(ops.state, frame.params["minion"] ?? "");
+        if (card && card !== "none" && actor) {
+          ops.attachFromZone({ seat: frame.seat, cardId: card, zone: "library", attachTo: actor.id });
+        }
+        ops.shuffleLibrary(frame.seat);
+      },
+    },
+  };
+}
+
+/**
  * The requirement a GRANTED action confers: it "is considered to be an
  * action requiring the listed clan" [LSJ 20080604], and the list is the
  * grant's own WHO — the same filter that decides who may act, so the two
@@ -12341,7 +12451,9 @@ export function vulnerableGrant(
               ? "takeCounters"
               : v?.outcome === "addCounter"
                 ? "addCounterToCard"
-                : "burnCard";
+                : v?.outcome === "borrowBearer"
+                  ? "borrowBearer"
+                  : "burnCard";
   const eligible = (
     state: GameState,
     m: MinionState,
@@ -12386,9 +12498,16 @@ export function vulnerableGrant(
       // Enumerated for the acting seat, whoever controls the card.
       const acting = getSeat(ctx.state, ctx.seat);
       const verb = vulnerableVerb(v.outcome, political);
+      // "…unlock GENGIS and take control of HIM": the action names a vampire,
+      // so Secure Haven and its like are asked, as for any minion target.
+      const taken =
+        v.outcome === "borrowBearer" && owner.minion !== null
+          ? findMinion(ctx.state, owner.minion)
+          : null;
       const options: LegalOption[] = [];
       for (const m of acting.minions) {
         if (!eligible(ctx.state, m, owner.seat, owner.minion)) continue;
+        if (taken && untargetableBy(taken, ctx.seat, m)) continue;
         if (v.cost?.blood !== undefined && m.blood < v.cost.blood) continue;
         if (v.cost?.pool !== undefined && acting.pool < v.cost.pool) continue;
         if (
@@ -12405,10 +12524,12 @@ export function vulnerableGrant(
           kind: "useEntryAction",
           label: political
             ? `${m.name}: call a referendum to burn ${spec.name} (${owner.seat}'s)`
-            : `${m.name}: ${verb} ${spec.name} (${owner.seat}'s)`,
+            : taken
+              ? `${m.name}: unlock ${taken.name} (${owner.seat}'s) and control them until the end of the turn`
+              : `${m.name}: ${verb} ${spec.name} (${owner.seat}'s)`,
           source: entry.card.id,
           minion: m.id,
-          params: {},
+          params: taken ? { act: "borrow", target: taken.id } : {},
           ...(v?.cost ? { cost: v.cost } : {}),
         });
       }
@@ -12437,7 +12558,14 @@ export function vulnerableGrant(
             // is what makes an action directed at the card's controller
             // when they are somebody else, and Heartblood of the Clan
             // prints no Ⓓ. The resolve is handed the entry either way.
-            ...(v.undirected === true ? {} : { targetPermanent: entry.card.id }),
+            ...(v.undirected === true
+              ? {}
+              : v.outcome === "borrowBearer"
+                ? { targetMinion: choice.params["target"] ?? null }
+                : { targetPermanent: entry.card.id }),
+            ...(v.bearerCannotBlock && _owner.minion !== null
+              ? { cannotBlock: [_owner.minion] }
+              : {}),
           };
       const stealth = (v.stealth ?? 0) + stealthFor(actor);
       if (stealth !== 0) args.stealth = stealth;
@@ -12452,6 +12580,15 @@ export function vulnerableGrant(
         // Control moves to the acting minion's controller (p. 16); the
         // card stays in play with its counters and lock state.
         ops.changePermanentControl(entry.card.id, af.actingSeat);
+        return;
+      }
+      if (af.grantedEffect?.key === "borrowBearer") {
+        // Unlock first, then move: the printed order. The loan is the one
+        // Puppet Master makes, so `endTurn` gives them back.
+        const taken = bearerOf(ops.state, entry.card.id);
+        if (!taken) return;
+        if (taken.locked) ops.emit({ type: "MinionUnlocked", minion: taken.id });
+        ops.borrowMinion(taken.id, af.actingSeat);
         return;
       }
       if (af.grantedEffect?.key === "shuffleCard") {
@@ -17863,6 +18000,12 @@ export function compileSpec(spec: CardSpec): CardHandler {
   if (spec.permanent?.searchEquipGrant) {
     // act:<Name>:<cardId>:equip:<actor>
     providers.push({ owns: (id) => id.includes(":equip:"), ...searchEquipGrant(spec) });
+  }
+  if (spec.permanent?.masterSearchGrant) {
+    // act:<Name>:<cardId>:master:<actor>
+    const { choice, ...grant } = masterSearchGrant(spec.name, spec.permanent.masterSearchGrant);
+    providers.push({ owns: (id) => id.includes(":master:"), ...grant });
+    choiceByKey["findMaster"] = choice;
   }
   if (spec.permanent?.politicalGrant) {
     // act:<Name>:<cardId>:referendum:<actor>
@@ -26206,6 +26349,7 @@ function compileCrypt(spec: CardSpec): CardHandler {
     // entry exactly as an ally's does, so the rush needed nothing new
     // (docs/crypt-wave-2.md §1).
     ...rushGrant(spec),
+    ...(spec.merged ? { merged: spec.merged } : {}),
   };
 }
 

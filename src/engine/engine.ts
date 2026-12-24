@@ -65,6 +65,10 @@ import {
   cannotDiablerize,
   isRedList,
   isSecondCopyFor,
+  isAdvancedName,
+  isOwnCard,
+  mergePartner,
+  mergeResult,
   vampireNameOf,
   TROPHY_AWARDED_TAG,
   TROPHY_TAG,
@@ -311,7 +315,7 @@ function freshFromAshHeap(m: MinionState): MinionState {
     locked: false,
     awake: false,
     inTorpor: false,
-    disciplines: { ...m.disciplines },
+    disciplines: { ...(m.printedDisciplines ?? m.disciplines) },
     bledThisTurn: false,
     calledPoliticalThisTurn: false,
     title: title.title,
@@ -340,6 +344,76 @@ function freshFromAshHeap(m: MinionState): MinionState {
  *  in play, for `freshFromAshHeap`. */
 function notePrintedTitle(m: MinionState): void {
   m.printedTitle ??= { title: m.title, ...(m.titleCity !== undefined ? { titleCity: m.titleCity } : {}) };
+}
+
+/** "Spend 4 transfers and 1 pool counter" to merge (p. 37). */
+const MERGE_TRANSFERS = 4;
+
+/** The advanced card's Disciplines with the levels that `m` gained in play
+ *  on top: "the counters and cards on the vampire already in play remain"
+ *  (p. 37), and a level gained for good is as much the vampire's. */
+function disciplinesMerged(m: MinionState, advanced: MinionState): MinionState["disciplines"] {
+  const level = (d: DisciplineLevel | undefined): number => (d === undefined ? 0 : d === "basic" ? 1 : 2);
+  const out = { ...advanced.disciplines };
+  const printed = m.printedDisciplines ?? m.disciplines;
+  for (const [d, now] of Object.entries(m.disciplines)) {
+    const gained = level(now) - level(printed[d]);
+    if (gained > 0) out[d] = level(out[d]) + gained >= 2 ? "superior" : "basic";
+  }
+  return out;
+}
+
+/**
+ * `incoming`, the other version of `m`, joins it (p. 37). The vampire is the
+ * one that was in play: its ID, blood, region, lock, counters, cards, and
+ * the effects on it stay. "The advanced card applies in full", so the name,
+ * clan, capacity, Disciplines, and title become its, and "the text on the
+ * base card still applies, but the rest of the card is ignored". The sect is
+ * the engine's next step (`mergeVampires`), as a sect change.
+ *
+ * A title gained in play stays unless the merge brings one: "if a vampire
+ * with a title gains another, they lose the first title" (p. 39), and a
+ * contested one is yielded. The card that gave the old title stays on the
+ * vampire, and gives nothing any more.
+ *
+ * Answers whether the title that the vampire had, or claimed, is gone.
+ * docs/anarchs-design.md §8.8
+ */
+function mergeInto(m: MinionState, incoming: MinionState, newTitle: boolean): boolean {
+  const was = freshFromAshHeap(m);
+  const joined = freshFromAshHeap(incoming);
+  const upgrade = isAdvancedName(joined.name);
+  const [base, advanced] = upgrade ? [was, joined] : [joined, was];
+  let losesTitle = newTitle;
+  if (upgrade) {
+    const claim = m.titleContest ?? { title: m.title, city: m.titleCity };
+    const gained = claim.title !== null && (claim.title !== base.title || claim.city !== base.titleCity);
+    if (!gained || advanced.title !== null) losesTitle = true;
+    m.disciplines = disciplinesMerged(m, advanced);
+    m.name = advanced.name;
+    m.clan = advanced.clan;
+    m.capacity = advanced.capacity;
+    if (advanced.path !== undefined) m.path = advanced.path;
+    else delete m.path;
+    if (advanced.sterile) m.sterile = true;
+    else delete m.sterile;
+  }
+  if (losesTitle) {
+    m.title = upgrade && !newTitle ? advanced.title : null;
+    if (m.title !== null && advanced.titleCity !== undefined) m.titleCity = advanced.titleCity;
+    else delete m.titleCity;
+    delete m.titleContest;
+    for (const p of m.attached) p.tags = p.tags.filter((t) => t !== "title");
+  }
+  m.printedTitle = {
+    title: advanced.title,
+    ...(advanced.titleCity !== undefined ? { titleCity: advanced.titleCity } : {}),
+  };
+  m.printedSect = advanced.sect;
+  m.printedDisciplines = { ...advanced.disciplines };
+  m.attached.push(...joined.attached.map((p) => ({ ...p, controller: m.controller })));
+  m.merged = { base, advanced };
+  return losesTitle;
 }
 
 /** Does this rush outcome keep the played card aside, out of the ash heap,
@@ -872,7 +946,7 @@ export class VtesEngine implements EngineOps {
       const already =
         taker.permanents.some((p) => p.card.name === moving.card.name) ||
         taker.minions.some((m) =>
-          m.attached.some((p) => p.card.id !== m.id && p.card.name === moving.card.name),
+          m.attached.some((p) => !isOwnCard(m, p.card.id) && p.card.name === moving.card.name),
         );
       if (already) {
         this.burnPermanent(cardId);
@@ -1129,7 +1203,7 @@ export class VtesEngine implements EngineOps {
     const m = findMinion(this.state, to);
     if (!m || !m.attached.some((p) => p.statics.barsCardsRequiring)) return;
     for (const p of [...m.attached]) {
-      if (p.card.id === m.id) continue;
+      if (isOwnCard(m, p.card.id)) continue;
       const h = this.registry[p.card.name];
       const req = {
         clans: h?.requiresClans?.() ?? [],
@@ -1366,6 +1440,7 @@ export class VtesEngine implements EngineOps {
         // docs/torpor-prey-design.md §3
         const gained = findMinion(this.state, ev.minion);
         if (!gained) break;
+        gained.printedDisciplines ??= { ...gained.disciplines };
         gained.disciplines[ev.discipline] =
           gained.disciplines[ev.discipline] === undefined ? "basic" : "superior";
         break;
@@ -1502,6 +1577,21 @@ export class VtesEngine implements EngineOps {
         const enteredOn = this.state.frames[0];
         if (enteredOn?.kind === "turn") entry.card.enteredPlayTurn = enteredOn.turnNumber;
         seat.minions.push(entry.card);
+        break;
+      }
+      case "VampireMerged": {
+        const seat = getSeat(this.state, ev.seat);
+        const { card } = findUncontrolled(this.state, ev.seat, ev.cardId);
+        seat.uncontrolled = seat.uncontrolled.filter((u) => u.card.id !== ev.cardId);
+        // Its owner is written down as it leaves the region, like one that
+        // enters play (p. 16).
+        card.owner ??= ev.seat;
+        if (!mergeInto(getMinion(this.state, ev.minion), card, ev.newTitle === true)) break;
+        // A title card of its own that is contested won't give the old title
+        // back when it's won.
+        for (const s of this.state.seats) {
+          for (const held of s.contested ?? []) if (held.bearer === ev.minion) delete held.title;
+        }
         break;
       }
       case "LeftTorpor":
@@ -2133,25 +2223,37 @@ export class VtesEngine implements EngineOps {
             }
           : {};
         if (burnt && burnt.kind === "vampire") {
-          const owner = burnt.owner ?? burnt.controller;
-          const heap = (getSeat(this.state, owner).ashHeap ??= []);
-          // A pile holds an instance once: should the card already be
-          // there (an older log that filed a vampire's self entry as a
-          // card), this record replaces it.
-          const at = heap.findIndex((c) => c.id === burnt.id);
-          if (at >= 0) heap.splice(at, 1);
-          heap.push({
-            id: burnt.id,
-            name: burnt.name,
-            crypt: true,
-            // DERIVED capacity, not the printed field: a vampire that was
-            // carrying a +1-capacity master when it burned was that big,
-            // and a token vampire has no printed card to go back to.
-            capacity: capacityOf(burnt),
-            ...records,
-            disciplines: { ...burnt.disciplines },
-            printed: freshFromAshHeap(burnt),
-          });
+          const file = (printed: MinionState, as: { capacity: number; disciplines: MinionState["disciplines"] }): void => {
+            const heap = (getSeat(this.state, printed.owner ?? burnt.controller).ashHeap ??= []);
+            // A pile holds an instance once: should the card already be
+            // there (an older log that filed a vampire's self entry as a
+            // card), this record replaces it.
+            const at = heap.findIndex((c) => c.id === printed.id);
+            if (at >= 0) heap.splice(at, 1);
+            heap.push({
+              id: printed.id,
+              name: printed.name,
+              crypt: true,
+              capacity: as.capacity,
+              ...records,
+              disciplines: { ...as.disciplines },
+              printed,
+            });
+          };
+          // DERIVED capacity, not the printed field: a vampire that was
+          // carrying a +1-capacity master when it burned was that big,
+          // and a token vampire has no printed card to go back to.
+          const asBurnt = { capacity: capacityOf(burnt), disciplines: burnt.disciplines };
+          if (burnt.merged) {
+            // "Treated as a single vampire card … until the vampire is
+            // burned" (p. 37): from here on they are two cards, each in its
+            // owner's ash heap. The advanced one is what the vampire was.
+            // docs/anarchs-design.md §8.8
+            file(burnt.merged.base, burnt.merged.base);
+            file(burnt.merged.advanced, asBurnt);
+          } else {
+            file(freshFromAshHeap(burnt), asBurnt);
+          }
         } else if (burnt) {
           // An ally's card was filed by its own entry's `PermanentBurned`.
           const owner = burnt.owner ?? burnt.controller;
@@ -2237,7 +2339,7 @@ export class VtesEngine implements EngineOps {
           // the vampire, p. 9; no trophy is in the pool.)
           // docs/auctions-design.md §5
           for (const a of m!.attached) {
-            if (a.card.id === m!.id || a.controller !== undefined) continue;
+            if (isOwnCard(m!, a.card.id) || a.controller !== undefined) continue;
             if (this.registry[a.card.name]?.isMasterCard === true) a.controller = ev.from;
           }
           // And a location on it (Pier 13) whose controller IS written down,
@@ -2722,7 +2824,7 @@ export class VtesEngine implements EngineOps {
           for (const p of m.attached) {
             // The minion's own card is the minion, already counted; count
             // it twice and every unique ally would contest with itself.
-            if (p.card.id === m.id) continue;
+            if (isOwnCard(m, p.card.id)) continue;
             if (canClaim(p)) {
               visit(this.contestKey(p.card), p.controller ?? m.controller, false, undefined, p, m.id);
             }
@@ -2984,7 +3086,7 @@ export class VtesEngine implements EngineOps {
       for (const m of s.minions) {
         if (this.uniqueMinion(m) && this.minionContestKey(m) === name) out.add(m.controller);
         for (const p of m.attached) {
-          if (p.card.id !== m.id && p.card.name === name) out.add(p.controller ?? m.controller);
+          if (!isOwnCard(m, p.card.id) && p.card.name === name) out.add(p.controller ?? m.controller);
         }
       }
     }
@@ -3041,7 +3143,14 @@ export class VtesEngine implements EngineOps {
         .flatMap((s) => s.minions)
         .filter((x) => x.id !== m.id && titleContestKey(x) === key);
       if (rivals.length > 0) continue;
-      this.emit({ type: "TitleGranted", minion: m.id, title: claim.title });
+      // With its city, or the title that was won names none and can't be
+      // contested again (p. 39).
+      this.emit({
+        type: "TitleGranted",
+        minion: m.id,
+        title: claim.title,
+        ...(claim.city !== undefined ? { city: claim.city } : {}),
+      });
       delete m.titleContest;
       return true;
     }
@@ -3263,9 +3372,9 @@ export class VtesEngine implements EngineOps {
       // card and keeps the entry on the fresh copy (hand play §12.10.4).
       // Burned separately it was filed first, as a second plain card. An
       // ally's entry IS its card, so `PermanentBurned` still files that.
-      if (p.card.id === minionId && m.kind === "vampire") continue;
+      if (isOwnCard(m, p.card.id) && m.kind === "vampire") continue;
       if (
-        p.card.id !== minionId &&
+        !isOwnCard(m, p.card.id) &&
         elsewhere &&
         !p.silenced &&
         this.handler(p.card.name).movesOffBurningBearer
@@ -3319,7 +3428,7 @@ export class VtesEngine implements EngineOps {
         type: "PermanentBurned",
         cardId: p.card.id,
         name: p.card.name,
-        ...(p.card.id === minionId ? { removed: true } : {}),
+        ...(isOwnCard(m, p.card.id) ? { removed: true } : {}),
       });
     }
     this.emit({ type: "MinionRemovedFromGame", minion: minionId });
@@ -9409,6 +9518,7 @@ export class VtesEngine implements EngineOps {
        *  Shop, hand play §12.10.4): the sort the action is, which a card
        *  announcing it would have told by its type (p. 21–24). */
       cardTypes?: PlayCostCardType[];
+      cannotBlock?: MinionId[];
     },
   ): void {
     const m = getMinion(this.state, minionId);
@@ -9567,7 +9677,12 @@ export class VtesEngine implements EngineOps {
       noUnlock: false,
       afterResolutionDamage: [],
       queuedCombats: [],
-      blockRestrictions: { noAllies: false, noVampires: false, noTitled: false, cannotBlock: [] },
+      blockRestrictions: {
+        noAllies: false,
+        noVampires: false,
+        noTitled: false,
+        cannotBlock: [...(args.cannotBlock ?? [])],
+      },
       cycle: newCycle([seat]),
     };
     frame.cycle = newCycle(
@@ -10240,6 +10355,51 @@ export class VtesEngine implements EngineOps {
       blood: Math.min(entry.counters, capacityOf(entry.card)),
     });
     this.notifyUncontrolledLeft(minion);
+  }
+
+  /**
+   * "You can spend 4 transfers and 1 pool counter to move the vampire card
+   * from your uncontrolled region to the controlled vampire card" (p. 37).
+   * The caller has paid. Not entering play [LSJ 20030519-2], so there is no
+   * Masquerade Enforcement tax [LSJ 20030527] and no "put into play" stamp.
+   *
+   * "Any counters or cards (if any) on the vampire coming from the
+   * uncontrolled region are burned": its cards go to their owners' ash
+   * heaps (p. 16). Then one sect change, to where the merged vampire ends
+   * up: the [MERGED] line's sect, else the advanced card's if that card is
+   * the one that joined ("changes sect as it is merged. If it had an anarch
+   * token, it is burned" [ANK 20180524]), else the one it has.
+   * docs/anarchs-design.md §8.8
+   */
+  private mergeVampires(seatId: SeatId, cardId: MinionId, minion: MinionId): void {
+    const { card, counters } = findUncontrolled(this.state, seatId, cardId);
+    const to = mergeResult(getMinion(this.state, minion), card, this.registry);
+    if (counters > 0) {
+      this.emit({ type: "UncontrolledBloodBurned", seat: seatId, minion: cardId, amount: counters });
+    }
+    for (const p of card.attached) {
+      if (!isOwnCard(card, p.card.id)) this.toAshHeap(p.owner ?? seatId, p.card);
+    }
+    this.emit({
+      type: "VampireMerged",
+      seat: seatId,
+      minion,
+      cardId,
+      base: to.base,
+      advanced: to.advanced,
+      capacity: to.capacity,
+      ...(to.title !== null ? { newTitle: true as const } : {}),
+    });
+    this.notifyUncontrolledLeft(cardId);
+    if (to.sect !== null) this.changeSect(minion, to.sect);
+    if (to.title !== null) {
+      this.emit({
+        type: "TitleGranted",
+        minion,
+        title: to.title,
+        ...(to.city !== undefined ? { city: to.city } : {}),
+      });
+    }
   }
 
   /** "Burn this card when this vampire LEAVES the uncontrolled region"
@@ -15272,6 +15432,27 @@ export class VtesEngine implements EngineOps {
       // have a second copy handy in case the first is burned" (p. 17).
       // docs/anarchs-design.md §8.1
       const secondCopy = isSecondCopyFor(seat, u.card);
+      // The base and the advanced version of one vampire merge instead
+      // (p. 37). King's Rising doesn't bar it: no counter moves.
+      // docs/anarchs-design.md §8.8
+      const partner = secondCopy
+        ? mergePartner(seat, u.card, (name) => this.registry[name]?.merged !== undefined)
+        : null;
+      if (partner && tf.transfersLeft >= MERGE_TRANSFERS && seat.pool >= 1) {
+        const to = mergeResult(partner, u.card, this.registry);
+        options.push({
+          id: `inf:merge:${u.card.id}`,
+          kind: "mergeVampires",
+          label: `Merge ${u.card.name} with ${partner.name} (${MERGE_TRANSFERS} transfers + 1 pool)`,
+          minion: u.card.id,
+          with: partner.id,
+          transfers: MERGE_TRANSFERS,
+          capacity: to.capacity,
+          ...(to.sect !== null ? { sect: to.sect } : {}),
+          ...(to.title !== null ? { title: to.title } : {}),
+          ...(to.city !== undefined ? { city: to.city } : {}),
+        });
+      }
       // Not past capacity: those counters "drain back to the blood bank"
       // the instant the vampire enters play (p. 6), so the transfer would
       // burn a pool counter for nothing. Found in an owner playtest —
@@ -15284,6 +15465,7 @@ export class VtesEngine implements EngineOps {
           minion: u.card.id,
           playableCards: this.playableFromHand(seat, u.card),
           ...(secondCopy ? { secondCopy: true as const } : {}),
+          ...(partner ? { mergesWith: partner.id } : {}),
           transfers: 1,
         });
       }
@@ -16638,6 +16820,13 @@ export class VtesEngine implements EngineOps {
         if (!cryptTop) throw new Error("crypt draw from empty crypt");
         this.emit({ type: "PoolBurned", seat: tf.seat, amount: 1 });
         this.emit({ type: "CryptCardDrawn", seat: tf.seat, minion: cryptTop.id });
+        return;
+      }
+      case "mergeVampires": {
+        const tf = top as TurnFrame;
+        tf.transfersLeft -= option.transfers;
+        this.emit({ type: "PoolBurned", seat: tf.seat, amount: 1 });
+        this.mergeVampires(tf.seat, option.minion, option.with);
         return;
       }
       case "influenceOut": {
@@ -19689,8 +19878,16 @@ export class VtesEngine implements EngineOps {
         });
         const stacked = held.minion ? held.minion.attached : [];
         for (const p of stacked) {
-          if (p.card.id === held.card.id) continue;
+          if (p.card.id === held.card.id || (held.minion && isOwnCard(held.minion, p.card.id))) continue;
           this.toAshHeap(p.owner ?? frame.seat, p.card);
+        }
+        // A merged vampire is two cards again, each its owner's (p. 37).
+        const pair = held.minion?.merged;
+        if (pair) {
+          for (const card of [pair.base, pair.advanced]) {
+            this.emit({ type: "CardBurned", cardId: card.id, name: card.name, seat: card.owner ?? frame.seat });
+          }
+          return;
         }
         this.emit({
           type: "CardBurned",

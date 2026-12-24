@@ -34,6 +34,7 @@ import {
   capacityOf,
   damageToCome,
   findMinion,
+  isOwnCard,
   prisciBlock,
   referendumPasses,
   referendumTally,
@@ -217,7 +218,7 @@ function combatSide(
   const id = role === "acting" ? cf.acting : cf.opposing;
   const seat = role === "acting" ? cf.actingSeat : cf.opposingSeat;
   const m = findMinion(state, id);
-  const attached = m ? m.attached.filter((p) => p.card.id !== m.id) : [];
+  const attached = m ? m.attached.filter((p) => !isOwnCard(m, p.card.id)) : [];
   const keys = [id, ...attached.map((p) => p.card.id)];
   const strike = strikeShown(cf, role);
   return {

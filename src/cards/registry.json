@@ -1,5 +1,5 @@
 {
- "fetchedAt": "2026-12-24T14:09:58.780Z",
+ "fetchedAt": "2026-12-24T14:41:31.883Z",
  "pool": [
   "Fifth Edition",
   "Fifth Edition (Anarch)",
@@ -29275,6 +29275,31 @@
    },
    "supported": true
   },
+  "200502": {
+   "card": {
+    "kind": "crypt",
+    "id": 200502,
+    "name": "Gengis (G3)",
+    "clan": "Brujah",
+    "capacity": 3,
+    "group": 3,
+    "disciplines": {
+     "Aus": "basic",
+     "Cel": "basic",
+     "Pot": "basic"
+    },
+    "cardText": "Camarilla: Any Brujah controlled by another Methuselah can take a Ⓓ action to unlock Gengis and take control of him until the end of the turn. Gengis cannot block that action.",
+    "advanced": false,
+    "image": "https://static.krcg.org/card/gengisg3.jpg",
+    "sets": [
+     "Camarilla Edition",
+     "Anarchs",
+     "Kindred Most Wanted",
+     "Blood Shadowed Court"
+    ]
+   },
+   "supported": true
+  },
   "200510": {
    "card": {
     "kind": "crypt",
@@ -30260,6 +30285,30 @@
    },
    "supported": false
   },
+  "200694": {
+   "card": {
+    "kind": "crypt",
+    "id": 200694,
+    "name": "Jeremy MacNeil (G3 ADV)",
+    "clan": "Brujah",
+    "capacity": 8,
+    "group": 3,
+    "disciplines": {
+     "Cel": "basic",
+     "Chi": "basic",
+     "Aus": "superior",
+     "Pot": "superior",
+     "Pre": "superior"
+    },
+    "cardText": "Advanced, Independent: Jeremy can enter combat with a younger vampire controlled by your predator or prey as a Ⓓ action.\n[MERGED] Anarch Baron of Los Angeles.",
+    "advanced": true,
+    "image": "https://static.krcg.org/card/jeremymacneilg3adv.jpg",
+    "sets": [
+     "Anarchs"
+    ]
+   },
+   "supported": true
+  },
   "200696": {
    "card": {
     "kind": "crypt",
@@ -30922,6 +30971,28 @@
     ]
    },
    "supported": false
+  },
+  "200853": {
+   "card": {
+    "kind": "crypt",
+    "id": 200853,
+    "name": "Lord Ashton (G3)",
+    "clan": "Gangrel",
+    "capacity": 5,
+    "group": 3,
+    "disciplines": {
+     "For": "basic",
+     "Pro": "basic",
+     "Ani": "superior"
+    },
+    "cardText": "Independent: Any other Gangrel can search his or her controller's library for an Animalism, Fortitude or Protean Master: Discipline card and move it to himself or herself as a +1 stealth action.",
+    "advanced": false,
+    "image": "https://static.krcg.org/card/lordashtong3.jpg",
+    "sets": [
+     "Anarchs"
+    ]
+   },
+   "supported": true
   },
   "200857": {
    "card": {
@@ -42983,6 +43054,688 @@
     },
     {
      "id": 201776,
+     "copies": 1
+    }
+   ]
+  },
+  {
+   "set": "Anarchs",
+   "name": "Anarch Barons",
+   "cards": [
+    {
+     "id": 100031,
+     "copies": 1
+    },
+    {
+     "id": 100036,
+     "copies": 1
+    },
+    {
+     "id": 100055,
+     "copies": 2
+    },
+    {
+     "id": 100056,
+     "copies": 2
+    },
+    {
+     "id": 100058,
+     "copies": 1
+    },
+    {
+     "id": 100059,
+     "copies": 3
+    },
+    {
+     "id": 100157,
+     "copies": 4
+    },
+    {
+     "id": 100251,
+     "copies": 4
+    },
+    {
+     "id": 100323,
+     "copies": 2
+    },
+    {
+     "id": 100414,
+     "copies": 2
+    },
+    {
+     "id": 100557,
+     "copies": 1
+    },
+    {
+     "id": 100567,
+     "copies": 1
+    },
+    {
+     "id": 100570,
+     "copies": 1
+    },
+    {
+     "id": 100583,
+     "copies": 1
+    },
+    {
+     "id": 100586,
+     "copies": 1
+    },
+    {
+     "id": 100640,
+     "copies": 3
+    },
+    {
+     "id": 100704,
+     "copies": 1
+    },
+    {
+     "id": 100712,
+     "copies": 1
+    },
+    {
+     "id": 100715,
+     "copies": 1
+    },
+    {
+     "id": 100717,
+     "copies": 1
+    },
+    {
+     "id": 100736,
+     "copies": 1
+    },
+    {
+     "id": 100790,
+     "copies": 2
+    },
+    {
+     "id": 100840,
+     "copies": 4
+    },
+    {
+     "id": 101056,
+     "copies": 3
+    },
+    {
+     "id": 101144,
+     "copies": 2
+    },
+    {
+     "id": 101217,
+     "copies": 3
+    },
+    {
+     "id": 101233,
+     "copies": 4
+    },
+    {
+     "id": 101380,
+     "copies": 1
+    },
+    {
+     "id": 101480,
+     "copies": 2
+    },
+    {
+     "id": 101541,
+     "copies": 3
+    },
+    {
+     "id": 101711,
+     "copies": 1
+    },
+    {
+     "id": 101796,
+     "copies": 4
+    },
+    {
+     "id": 101896,
+     "copies": 2
+    },
+    {
+     "id": 101948,
+     "copies": 3
+    },
+    {
+     "id": 101951,
+     "copies": 1
+    },
+    {
+     "id": 102109,
+     "copies": 1
+    },
+    {
+     "id": 102131,
+     "copies": 3
+    },
+    {
+     "id": 102137,
+     "copies": 3
+    },
+    {
+     "id": 200115,
+     "copies": 1
+    },
+    {
+     "id": 200256,
+     "copies": 1
+    },
+    {
+     "id": 200629,
+     "copies": 1
+    },
+    {
+     "id": 200639,
+     "copies": 1
+    },
+    {
+     "id": 200693,
+     "copies": 2
+    },
+    {
+     "id": 200694,
+     "copies": 1
+    },
+    {
+     "id": 200795,
+     "copies": 1
+    },
+    {
+     "id": 200982,
+     "copies": 1
+    },
+    {
+     "id": 201317,
+     "copies": 1
+    },
+    {
+     "id": 201325,
+     "copies": 1
+    },
+    {
+     "id": 201328,
+     "copies": 1
+    }
+   ]
+  },
+  {
+   "set": "Anarchs",
+   "name": "Anarch Gang",
+   "cards": [
+    {
+     "id": 100043,
+     "copies": 1
+    },
+    {
+     "id": 100046,
+     "copies": 2
+    },
+    {
+     "id": 100093,
+     "copies": 1
+    },
+    {
+     "id": 100199,
+     "copies": 3
+    },
+    {
+     "id": 100240,
+     "copies": 3
+    },
+    {
+     "id": 100244,
+     "copies": 1
+    },
+    {
+     "id": 100312,
+     "copies": 1
+    },
+    {
+     "id": 100435,
+     "copies": 1
+    },
+    {
+     "id": 100504,
+     "copies": 2
+    },
+    {
+     "id": 100563,
+     "copies": 4
+    },
+    {
+     "id": 100567,
+     "copies": 1
+    },
+    {
+     "id": 100611,
+     "copies": 1
+    },
+    {
+     "id": 100644,
+     "copies": 1
+    },
+    {
+     "id": 100693,
+     "copies": 1
+    },
+    {
+     "id": 100704,
+     "copies": 1
+    },
+    {
+     "id": 100744,
+     "copies": 3
+    },
+    {
+     "id": 100759,
+     "copies": 1
+    },
+    {
+     "id": 100774,
+     "copies": 1
+    },
+    {
+     "id": 100798,
+     "copies": 4
+    },
+    {
+     "id": 100845,
+     "copies": 1
+    },
+    {
+     "id": 100886,
+     "copies": 1
+    },
+    {
+     "id": 100897,
+     "copies": 1
+    },
+    {
+     "id": 100965,
+     "copies": 2
+    },
+    {
+     "id": 101073,
+     "copies": 2
+    },
+    {
+     "id": 101131,
+     "copies": 1
+    },
+    {
+     "id": 101191,
+     "copies": 1
+    },
+    {
+     "id": 101259,
+     "copies": 1
+    },
+    {
+     "id": 101343,
+     "copies": 1
+    },
+    {
+     "id": 101424,
+     "copies": 1
+    },
+    {
+     "id": 101475,
+     "copies": 1
+    },
+    {
+     "id": 101515,
+     "copies": 1
+    },
+    {
+     "id": 101523,
+     "copies": 2
+    },
+    {
+     "id": 101524,
+     "copies": 1
+    },
+    {
+     "id": 101543,
+     "copies": 1
+    },
+    {
+     "id": 101613,
+     "copies": 1
+    },
+    {
+     "id": 101669,
+     "copies": 2
+    },
+    {
+     "id": 101791,
+     "copies": 3
+    },
+    {
+     "id": 101792,
+     "copies": 1
+    },
+    {
+     "id": 101809,
+     "copies": 3
+    },
+    {
+     "id": 101850,
+     "copies": 1
+    },
+    {
+     "id": 101896,
+     "copies": 1
+    },
+    {
+     "id": 101905,
+     "copies": 2
+    },
+    {
+     "id": 101948,
+     "copies": 1
+    },
+    {
+     "id": 101983,
+     "copies": 2
+    },
+    {
+     "id": 101993,
+     "copies": 1
+    },
+    {
+     "id": 102012,
+     "copies": 2
+    },
+    {
+     "id": 102060,
+     "copies": 1
+    },
+    {
+     "id": 102061,
+     "copies": 3
+    },
+    {
+     "id": 102137,
+     "copies": 2
+    },
+    {
+     "id": 200211,
+     "copies": 1
+    },
+    {
+     "id": 200324,
+     "copies": 1
+    },
+    {
+     "id": 200326,
+     "copies": 1
+    },
+    {
+     "id": 200373,
+     "copies": 1
+    },
+    {
+     "id": 200396,
+     "copies": 1
+    },
+    {
+     "id": 200400,
+     "copies": 1
+    },
+    {
+     "id": 200442,
+     "copies": 1
+    },
+    {
+     "id": 200502,
+     "copies": 1
+    },
+    {
+     "id": 200510,
+     "copies": 1
+    },
+    {
+     "id": 200608,
+     "copies": 1
+    },
+    {
+     "id": 201135,
+     "copies": 1
+    },
+    {
+     "id": 201212,
+     "copies": 1
+    }
+   ]
+  },
+  {
+   "set": "Anarchs",
+   "name": "Gangrel",
+   "cards": [
+    {
+     "id": 100029,
+     "copies": 2
+    },
+    {
+     "id": 100093,
+     "copies": 1
+    },
+    {
+     "id": 100126,
+     "copies": 1
+    },
+    {
+     "id": 100199,
+     "copies": 2
+    },
+    {
+     "id": 100237,
+     "copies": 3
+    },
+    {
+     "id": 100266,
+     "copies": 4
+    },
+    {
+     "id": 100290,
+     "copies": 2
+    },
+    {
+     "id": 100301,
+     "copies": 2
+    },
+    {
+     "id": 100308,
+     "copies": 3
+    },
+    {
+     "id": 100356,
+     "copies": 3
+    },
+    {
+     "id": 100501,
+     "copies": 2
+    },
+    {
+     "id": 100568,
+     "copies": 1
+    },
+    {
+     "id": 100585,
+     "copies": 2
+    },
+    {
+     "id": 100600,
+     "copies": 3
+    },
+    {
+     "id": 100601,
+     "copies": 2
+    },
+    {
+     "id": 100618,
+     "copies": 2
+    },
+    {
+     "id": 100698,
+     "copies": 1
+    },
+    {
+     "id": 100749,
+     "copies": 1
+    },
+    {
+     "id": 100759,
+     "copies": 2
+    },
+    {
+     "id": 100771,
+     "copies": 3
+    },
+    {
+     "id": 100772,
+     "copies": 2
+    },
+    {
+     "id": 100788,
+     "copies": 1
+    },
+    {
+     "id": 100791,
+     "copies": 1
+    },
+    {
+     "id": 100807,
+     "copies": 1
+    },
+    {
+     "id": 100863,
+     "copies": 3
+    },
+    {
+     "id": 100897,
+     "copies": 1
+    },
+    {
+     "id": 100936,
+     "copies": 1
+    },
+    {
+     "id": 101062,
+     "copies": 1
+    },
+    {
+     "id": 101073,
+     "copies": 1
+    },
+    {
+     "id": 101217,
+     "copies": 1
+    },
+    {
+     "id": 101340,
+     "copies": 1
+    },
+    {
+     "id": 101498,
+     "copies": 1
+    },
+    {
+     "id": 101547,
+     "copies": 2
+    },
+    {
+     "id": 101550,
+     "copies": 2
+    },
+    {
+     "id": 101613,
+     "copies": 1
+    },
+    {
+     "id": 101654,
+     "copies": 1
+    },
+    {
+     "id": 101693,
+     "copies": 2
+    },
+    {
+     "id": 101707,
+     "copies": 1
+    },
+    {
+     "id": 101790,
+     "copies": 2
+    },
+    {
+     "id": 101905,
+     "copies": 2
+    },
+    {
+     "id": 101984,
+     "copies": 1
+    },
+    {
+     "id": 102058,
+     "copies": 1
+    },
+    {
+     "id": 102071,
+     "copies": 4
+    },
+    {
+     "id": 102212,
+     "copies": 1
+    },
+    {
+     "id": 200183,
+     "copies": 1
+    },
+    {
+     "id": 200265,
+     "copies": 1
+    },
+    {
+     "id": 200457,
+     "copies": 1
+    },
+    {
+     "id": 200626,
+     "copies": 1
+    },
+    {
+     "id": 200634,
+     "copies": 1
+    },
+    {
+     "id": 200761,
+     "copies": 1
+    },
+    {
+     "id": 200853,
+     "copies": 1
+    },
+    {
+     "id": 200994,
+     "copies": 1
+    },
+    {
+     "id": 201090,
+     "copies": 1
+    },
+    {
+     "id": 201158,
+     "copies": 1
+    },
+    {
+     "id": 201312,
+     "copies": 1
+    },
+    {
+     "id": 201477,
      "copies": 1
     }
    ]

@@ -459,7 +459,7 @@ function fullAsk(state: GameState, dp: DecisionPoint): AskView {
         ? base
         : ask("End your minion phase?", "No minion has an action to take now.");
     case "turn.influence":
-      return has("transferToVampire") || has("transferToPool") || has("cryptDraw")
+      return has("transferToVampire") || has("transferToPool") || has("cryptDraw") || has("mergeVampires")
         ? base
         : ask("Finish your influence phase?", "You have no transfers to spend now.");
     case "turn.discard":

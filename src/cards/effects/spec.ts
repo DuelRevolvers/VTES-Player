@@ -3683,6 +3683,17 @@ export interface CardSpec {
      *  as a +N stealth equip action" (Vast Wealth) — a granted action
      *  whose effect is a deterministic search (§4). */
     searchEquipGrant?: { stealth?: number; cardTypes: PlayCostCardType[] };
+    /** "Any other Gangrel can search his or her controller's library for an
+     *  Animalism, Fortitude or Protean Master: Discipline card and move it to
+     *  himself or herself as a +1 stealth action" (Lord Ashton): any
+     *  Methuselah's vampire of `clan` but the bearer, on its own turn. The
+     *  card is moved, not played: no cost, and no master phase action.
+     *
+     *  HIDDEN: the option can't say whether the library has a match, and the
+     *  search is asked about, and the library shuffled, either way.
+     *  `masters` is each card that the text names, with its Discipline.
+     *  docs/anarchs-design.md §8.8 */
+    masterSearchGrant?: { clan: string; masters: Record<string, string>; stealth: number };
     /** Cards held OUT OF PLAY on this card (docs/library-search-design.md
      *  §5): Black Market Cache, Shilmulo Tarot, Fleshforge Chamber. */
     store?: {
@@ -5425,7 +5436,16 @@ export interface CardSpec {
          *  outcome differs, so it belongs here rather than in a parallel
          *  grant nobody would keep in step.
          *  docs/uncontrolled-graduation-design.md §6 */
-        | "addCounter";
+        | "addCounter"
+        /** "…can take a Ⓓ action to UNLOCK GENGIS AND TAKE CONTROL OF HIM
+         *  until the end of the turn": the outcome is on the vampire whose
+         *  card this is, not on the card. The action is directed at that
+         *  vampire, so whatever keeps other Methuselahs' actions off them
+         *  applies. docs/anarchs-design.md §8.8 */
+        | "borrowBearer";
+      /** "Gengis cannot block that action": the bearer can't. Their
+       *  controller's other minions can. */
+      bearerCannotBlock?: true;
       /** The action has NO Ⓓ icon (Heartblood of the Clan) — printed
        *  actions against a card are directed unless the card says
        *  otherwise, so this is the exception and not the default. */
@@ -5717,6 +5737,13 @@ export interface CardSpec {
    *  a card that filters on one never reads another card's spec.
    *  docs/weapon-riders-design.md §5 */
   keywords?: string[];
+  /** An ADVANCED crypt card, and what its [MERGED] line gives: "Anarch
+   *  Baron of Los Angeles" (Jeremy MacNeil). The line "only applies if the
+   *  card is merged" (p. 37), so it's never in `permanent`. Every advanced
+   *  card that is built declares this, `{}` when it prints no such line:
+   *  without it the vampire isn't offered a merge.
+   *  docs/anarchs-design.md §8.8 */
+  merged?: { sect?: Sect; title?: VampireTitle; city?: string };
   /** "Can enter combat with a minion/vampire as a Ⓓ action" granted by
    *  this card in play — to the ally itself, or to the employer for
    *  retainers (Twisted Bloodhound). */

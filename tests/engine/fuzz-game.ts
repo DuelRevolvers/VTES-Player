@@ -8,7 +8,8 @@
  *  - games terminate (decision cap + engine turn-limit safeguard);
  *  - counter conservation: replaying the event log over the initial
  *    pools/blood reproduces the final state exactly (event-sourcing
- *    integrity).
+ *    integrity);
+ *  - every crypt card is in exactly one place, or was removed from the game.
  *
  * Failures report the seed that produced them.
  *
@@ -19,7 +20,13 @@
  */
 
 import { describe, expect, it } from "vitest";
-import type { CardInstance, DecisionPoint, GameState, LegalOption } from "../../src/engine/index.ts";
+import type {
+  CardInstance,
+  DecisionPoint,
+  GameState,
+  LegalOption,
+  MinionState,
+} from "../../src/engine/index.ts";
 import {
   capacityOf,
   deckGatedIndex,
@@ -43,6 +50,34 @@ const WAVE_134_CRYPT: ReadonlySet<string> = new Set([
   "Hugo (G2)",
 ]);
 
+/** The advanced vampire that can merge, and the Disciplines that both of
+ *  his cards print. */
+const JEREMY_ADV = "Jeremy MacNeil (G3 ADV)";
+const JEREMY_LEVELS = {
+  cel: "basic",
+  chi: "basic",
+  aus: "superior",
+  pot: "superior",
+  pre: "superior",
+} as const;
+
+/** A minion's card, or the two cards of a merged vampire. */
+function cardIdsOf(m: MinionState): string[] {
+  return m.merged ? [m.merged.base.id, m.merged.advanced.id] : [m.id];
+}
+
+/** Every place where a crypt card can be, by ID: in play, uncontrolled, in
+ *  the crypt, in an ash heap, or in a contest. */
+function cryptCardsOf(state: GameState): string[] {
+  return state.seats.flatMap((s) => [
+    ...s.minions.flatMap(cardIdsOf),
+    ...s.uncontrolled.flatMap((u) => cardIdsOf(u.card)),
+    ...s.crypt.flatMap(cardIdsOf),
+    ...(s.ashHeap ?? []).map((c) => c.id),
+    ...(s.contested ?? []).flatMap((c) => (c.minion ? cardIdsOf(c.minion) : [c.card.id])),
+  ]);
+}
+
 class RandomAgent {
   private readonly rng: { rngState: number };
   constructor(seed: number) {
@@ -53,7 +88,7 @@ class RandomAgent {
   }
 }
 
-function fourSeatGame(seed: number): GameState {
+export function fourSeatGame(seed: number): GameState {
   const rng = { rngState: seed >>> 0 || 1 };
   const deckNames = [
     "Conditioning",
@@ -2182,6 +2217,11 @@ function fourSeatGame(seed: number): GameState {
             // Wave H6: 2 votes as a title, one prevention a combat, and
             // strength for blood.
             ["w122", "Xaviar (G3)", { aus: "basic" as const, cel: "basic" as const, pot: "basic" as const, ani: "superior" as const, for: "superior" as const, pro: "superior" as const }],
+            // Wave H8: any Brujah can borrow Gengis, any Gangrel can search
+            // with Lord Ashton's text, and an advanced vampire can merge.
+            ["w123", "Gengis (G3)", { aus: "basic" as const, cel: "basic" as const, pot: "basic" as const }],
+            ["w124", "Lord Ashton (G3)", { for: "basic" as const, pro: "basic" as const, ani: "superior" as const }],
+            ["w125", JEREMY_ADV, { ...JEREMY_LEVELS }],
           ] as const
         )
           // Each of these to one seat, a different one from seed to seed. A
@@ -2402,6 +2442,14 @@ function fourSeatGame(seed: number): GameState {
             ...(crypt === "Xaviar (G3)"
               ? { clan: "Gangrel" as const, sect: "independent" as const, title: "votes2" as const, capacity: 10 }
               : {}),
+            ...(crypt === "Gengis (G3)"
+              ? { clan: "Brujah" as const, sect: "camarilla" as const, capacity: 3 }
+              : {}),
+            ...(crypt === "Lord Ashton (G3)" ? { clan: "Gangrel" as const, sect: "independent" as const } : {}),
+            // His printed name, which the merge reads.
+            ...(crypt === JEREMY_ADV
+              ? { name: crypt, clan: "Brujah" as const, sect: "independent" as const, capacity: 8 }
+              : {}),
           });
           const entry = testRegistry[crypt]!.cryptEntry!();
           m.attached.push({
@@ -2431,6 +2479,22 @@ function fourSeatGame(seed: number): GameState {
       outOfTurnMasterUsed: false,
       permanents: [],
     };
+  });
+  // The base card of the advanced vampire waits with whoever holds him, so
+  // that they can merge. The Anarchs decks in `fuzz-decks.ts` have it the
+  // other way around.
+  const held = seats.filter((s) => s.minions.some((m) => m.name === JEREMY_ADV));
+  if (held.length !== 1) throw new Error(`${held.length} seats hold ${JEREMY_ADV}`);
+  held[0]!.uncontrolled.push({
+    card: makeMinion(`${held[0]!.id}u2`, held[0]!.id, {
+      name: "Jeremy MacNeil (G3)",
+      blood: 0,
+      capacity: 7,
+      clan: "Brujah",
+      sect: "camarilla",
+      disciplines: { ...JEREMY_LEVELS },
+    }),
+    counters: 2,
   });
   return {
     seats,
@@ -2480,6 +2544,14 @@ export function playFuzzGame(
       ...s.crypt.map((m) => [m.id, m.capacity] as const),
     ]),
   );
+  const cryptIds: ReadonlySet<string> = new Set(cryptCardsOf(state));
+  /** The crypt cards removed from the game, and each merged vampire's other
+   *  card, read from the event log up to `eventsRead`. */
+  const removed = new Set<string>();
+  const mergedWith = new Map<string, string>();
+  /** Who controlled each crypt card in play at the decision before. */
+  const controlledBy = new Map<string, string>();
+  let eventsRead = 0;
   const engine = new VtesEngine(state, testRegistry);
   const agent = new RandomAgent(seed * 7919 + 17);
 
@@ -2569,6 +2641,46 @@ export function playFuzzGame(
       }
     }
 
+    // NO CRYPT CARD IS IN TWO PLACES, and none is lost: a merge puts two
+    // cards in one minion, and a burn makes them two again
+    // (docs/anarchs-design.md §8.8).
+    {
+      const found = new Set<string>();
+      for (const id of cryptCardsOf(state)) {
+        if (!cryptIds.has(id)) continue;
+        if (found.has(id)) throw new Error(`[seed ${seed}] step ${steps}: crypt card ${id} is in two places`);
+        found.add(id);
+      }
+      for (; eventsRead < state.eventLog.length; eventsRead++) {
+        const ev = state.eventLog[eventsRead]!;
+        if (ev.type === "VampireMerged") mergedWith.set(ev.minion, ev.cardId);
+        if (ev.type === "MinionBurned") mergedWith.delete(ev.minion);
+        if (ev.type === "CardRemovedFromGame") removed.add(ev.cardId);
+        if (ev.type === "MinionRemovedFromGame" || ev.type === "UncontrolledRemovedFromGame") {
+          removed.add(ev.minion);
+          const other = mergedWith.get(ev.minion);
+          if (other !== undefined) removed.add(other);
+        }
+        // "All the cards you control are removed from the game" (p. 43).
+        if (ev.type === "ControlChanged" && ev.target === "minion") {
+          controlledBy.set(ev.id, ev.to);
+          const other = mergedWith.get(ev.id);
+          if (other !== undefined) controlledBy.set(other, ev.to);
+        }
+        if (ev.type === "Ousted") {
+          for (const [id, seat] of controlledBy) if (seat === ev.seat) removed.add(id);
+        }
+      }
+      controlledBy.clear();
+      for (const s of state.seats) {
+        for (const m of s.minions) for (const id of cardIdsOf(m)) controlledBy.set(id, s.id);
+      }
+      const lost = [...cryptIds].filter((id) => !found.has(id) && !removed.has(id));
+      if (lost.length > 0) {
+        throw new Error(`[seed ${seed}] step ${steps}: crypt cards not in any zone: ${lost.join(", ")}`);
+      }
+    }
+
     const choice = dp.options[agent.pick(dp.options.length)]!;
     watch(dp, choice);
     try {
@@ -2640,6 +2752,7 @@ export function playFuzzGame(
       // mis-clamps every gain before or after the card was there.
       let cap = capacities.get(m.id) ?? Number.POSITIVE_INFINITY;
       let knownCap = capacities.has(m.id);
+      let merged: number | null = null;
       const bonusOnMe = new Map<string, number>();
       // Every card's, because one can move here from another minion
       // (Absorb the Mind, diablerie).
@@ -2676,6 +2789,17 @@ export function playFuzzGame(
         // [LSJ 20051103].
         if (ev.type === "CapacityReduced" && ev.minion === m.id) {
           cap -= ev.amount;
+        }
+        // A merged vampire has the advanced card's capacity (p. 37), and
+        // the bonuses on it stay. Once burned, it's two cards again, and
+        // this one is as printed.
+        if (ev.type === "VampireMerged" && ev.minion === m.id) {
+          cap += ev.capacity - capacities.get(m.id)!;
+          merged = ev.capacity;
+        }
+        if (ev.type === "MinionBurned" && ev.minion === m.id && merged !== null) {
+          cap -= merged - capacities.get(m.id)!;
+          merged = null;
         }
         if (ev.type === "VampireEnteredPlay" && ev.minion === m.id) {
           blood = ev.blood;

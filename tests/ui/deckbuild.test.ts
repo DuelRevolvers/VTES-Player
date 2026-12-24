@@ -212,6 +212,33 @@ describe("what the rules DO NOT say", () => {
     expect(review.cautions.join(" ")).toMatch(/legal/i);
   });
 
+  describe("a base and an advanced version of one vampire (p. 37)", () => {
+    const pair = (...names: string[]): string => {
+      const d = names.reduce((acc, n) => setCount(acc, card(n).id, 1), legalDeck());
+      return reviewDraft(d, byId).cautions.join("\n");
+    };
+
+    it("says they're one vampire, and that they can merge", () => {
+      const text = pair("Jeremy MacNeil (G3)", "Jeremy MacNeil (G3 ADV)");
+      expect(text).toContain("Jeremy MacNeil (G3) and Jeremy MacNeil (G3 ADV) are the same vampire");
+      expect(text).toContain("4 transfers and 1 pool (p. 37)");
+      expect(text).not.toContain("played by hand");
+    });
+
+    it("doesn't promise a merge for an advanced card that isn't built", () => {
+      const text = pair("Gengis (G3)", "Gengis (G3 ADV)");
+      expect(text).toContain("Gengis (G3) and Gengis (G3 ADV) are the same vampire");
+      expect(text).toContain("they can't merge, because the advanced card is played by hand");
+      expect(text).not.toContain("4 transfers");
+    });
+
+    it("says nothing about one version alone, or two different vampires", () => {
+      expect(pair("Jeremy MacNeil (G3 ADV)")).not.toContain("the same vampire");
+      expect(pair("Jeremy MacNeil (G3)")).not.toContain("the same vampire");
+      expect(pair("Jeremy MacNeil (G3 ADV)", "Gengis (G3)")).not.toContain("the same vampire");
+    });
+  });
+
   it("treats a banned card as a TOURNAMENT restriction, not a rules failure", () => {
     // "banned" appears nowhere in the V5 rulebook. It is a VEKN
     // tournament list, and a deck holding one is still a legal deck.

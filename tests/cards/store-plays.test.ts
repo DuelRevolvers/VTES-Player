@@ -12,8 +12,9 @@
  */
 
 import { describe, expect, it } from "vitest";
+import { HeuristicAgent } from "../../src/ai/heuristic.ts";
 import type { GameState, MinionState, PermanentInPlay } from "../../src/engine/index.ts";
-import { VtesEngine } from "../../src/engine/index.ts";
+import { viewFor, VtesEngine } from "../../src/engine/index.ts";
 import { makeMinion, runTrace, testRegistry, threeSeatGame } from "../engine/fixtures.ts";
 
 function find(state: GameState, id: string): MinionState {
@@ -264,5 +265,22 @@ describe("Storage Annex (101877)", () => {
     const entry = alice(state).permanents.find((p) => p.card.id === "sa");
     expect(entry?.stored?.map((c) => c.id)).toEqual(["c1"]);
     expect(alice(state).hand.map((c) => c.id)).toEqual(["em"]);
+    // The card sets no limit, so the swap back is legal too.
+    expect(ids(engine)).toContain("ability:Storage Annex:sa:swap:em");
+  });
+
+  it("a bot doesn't swap: nothing stops it from doing so without end", () => {
+    const { state, engine } = game();
+    runTrace(engine, [
+      ["Alice", "play:Storage Annex"],
+      ...asPlayed,
+      ["Alice", "choice:Storage Annex:sa:fillStore:hand:em"],
+    ]);
+    const dp = engine.decision()!;
+    expect(dp.options.map((o) => o.id)).toContain("ability:Storage Annex:sa:swap:c1");
+    for (const seed of [1, 2, 3, 4, 5]) {
+      const id = new HeuristicAgent({ seed }).decide(dp, dp.options, viewFor(state, "Alice"));
+      expect(id).not.toContain(":swap:");
+    }
   });
 });

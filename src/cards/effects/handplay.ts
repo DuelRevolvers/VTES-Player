@@ -47,7 +47,7 @@ import type {
   SeatId,
   VampireTitle,
 } from "../../engine/index.ts";
-import { RED_LIST_TAG, SLAVE_TAG_PREFIX, TITLE_SECT, blockedActionOf, canAct, capacityOf, combatEndsBarred, currentBleed, findMinion, isReady, newCycle, preyOf, rangeAlreadySet } from "../../engine/index.ts";
+import { RED_LIST_TAG, SLAVE_TAG_PREFIX, TITLE_SECT, blockedActionOf, canAct, capacityOf, combatEndsBarred, currentBleed, findMinion, isOwnCard, isReady, newCycle, preyOf, rangeAlreadySet } from "../../engine/index.ts";
 import { backfillCentralQueries } from "./cards.ts";
 import {
   HAND_WINDOW_KEY,
@@ -1135,7 +1135,7 @@ export function handToolOptions(frame: ChoiceFrame, state: GameState): LegalOpti
   for (const s of standing) {
     const entries = [
       ...s.permanents,
-      ...s.minions.flatMap((m) => m.attached.filter((p) => p.card.id !== m.id)),
+      ...s.minions.flatMap((m) => m.attached.filter((p) => !isOwnCard(m, p.card.id))),
     ];
     for (const p of entries) {
       const name = p.card.name;
@@ -2964,7 +2964,7 @@ function addBledLook(h: CardHandler, name: string): void {
 function bearerOf(entry: PermanentInPlay, owner: { minion: string | null }, state: GameState): Holder | null {
   if (owner.minion === null) return null;
   const m = findMinion(state, owner.minion);
-  if (!m || m.id === entry.card.id || !m.attached.some((p) => p.card.id === entry.card.id)) return null;
+  if (!m || isOwnCard(m, entry.card.id) || !m.attached.some((p) => p.card.id === entry.card.id)) return null;
   // A master on a vampire is its own player's, not the bearer's (p. 16);
   // an equipment card or a retainer has no controller of its own.
   return { seat: entry.controller ?? m.controller, minion: m };

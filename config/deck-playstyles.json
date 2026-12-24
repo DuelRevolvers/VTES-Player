@@ -60,6 +60,9 @@
     "Sabbat V5|Path of Power and the Inner Voice": "politician",
     "Sabbat Preconstructed|Parliament of Shadows": "politician",
     "Heirs to the Blood|Kiasyd": "stalker",
-    "Sabbat War|Lasombra": "bruiser"
+    "Sabbat War|Lasombra": "bruiser",
+    "Anarchs|Anarch Barons": "politician",
+    "Anarchs|Anarch Gang": "bruiser",
+    "Anarchs|Gangrel": "bruiser"
   }
 }

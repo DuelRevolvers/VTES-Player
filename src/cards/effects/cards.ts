@@ -7,7 +7,7 @@
  */
 
 import type { ActionFrame, CardHandler, CardInstanceId, CardPlayFrame, ChoiceFrame, ConditionalStatic, MinionId, EngineOps, GameState, HandlerRegistry, LegalOption, MinionState, PermanentInPlay, PermanentStatics, PlayContext, PlayCostCardType, SeatId, VampireTitle } from "../../engine/index.ts";
-import { sequencingOrder, barsContracts, barsFrenzyCards, equipmentUseBarred, burnAnsweredAs, cannotDiablerize, blockEligibleSeats, blockWouldSucceed, bleedGateBlood, bleedBarred, canReact, reactionsBarred, unlockAndBlockUse, canAct, isMinionCardPlay, isGehennaTags, playCostFor, canGainBlood, capacityOf, CITY_TITLES, disciplinesOf, nextStriker, strikeForced, handSizeOf, minionHasTag, currentBleed, currentIntercept, currentStealth, findMinion, getMinion, getSeat, hasVoice, isReady, maneuverBarred, strikeManeuverBarred, noTimingWindow, playOptionId, predatorOf, preyOf, referendumOpenToPlay, untargetableBy, vampireMayVote, voteGroup, leftToCast, equipmentMovable, locationsOf, actionDirectedAt, effectiveTitle, titleFitsSect, ALL_DISCIPLINES, ALL_CLANS } from "../../engine/index.ts";
+import { sequencingOrder, barsContracts, barsFrenzyCards, equipmentUseBarred, burnAnsweredAs, cannotDiablerize, blockEligibleSeats, blockWouldSucceed, bleedGateBlood, bleedBarred, canReact, reactionsBarred, unlockAndBlockUse, canAct, isMinionCardPlay, isGehennaTags, playCostFor, canGainBlood, capacityOf, CITY_TITLES, disciplinesOf, nextStriker, strikeForced, handSizeOf, minionHasTag, currentBleed, currentIntercept, currentStealth, findMinion, getMinion, getSeat, hasVoice, isReady, maneuverBarred, strikeManeuverBarred, noTimingWindow, playOptionId, predatorOf, preyOf, referendumOpenToPlay, untargetableBy, vampireMayVote, voteGroup, leftToCast, equipmentMovable, locationsOf, actionDirectedAt, effectiveTitle, titleFitsSect, isOwnCard, ALL_DISCIPLINES, ALL_CLANS } from "../../engine/index.ts";
 import {
   allocToParams,
   applyReferendumRiders,
@@ -26002,6 +26002,39 @@ export const cryptSpecs: CardSpec[] = [
     preventByStrikeSource: { fromGun: 1, otherwise: 1 },
     strengthForBlood: { blood: 2, amount: 2 },
   }),
+  // --- Bundle H, wave H8 (docs/anarchs-design.md §1, §8.8) ---
+  // "Camarilla: Any Brujah controlled by another Methuselah can take a Ⓓ
+  //  action to unlock Gengis and take control of him until the end of the
+  //  turn. Gengis cannot block that action."
+  cryptPerm(200502, "Gengis (G3)", {
+    vulnerableTo: {
+      who: { kind: "vampire", clan: "Brujah", othersOnly: true },
+      outcome: "borrowBearer",
+      bearerCannotBlock: true,
+    },
+  }),
+  // "Independent: Any other Gangrel can search his or her controller's
+  //  library for an Animalism, Fortitude or Protean Master: Discipline card
+  //  and move it to himself or herself as a +1 stealth action." The clan, not
+  //  Gangrel antitribu.
+  cryptPerm(200853, "Lord Ashton (G3)", {
+    masterSearchGrant: {
+      clan: "Gangrel",
+      masters: { Animalism: "ani", Fortitude: "for", Protean: "pro" },
+      stealth: 1,
+    },
+  }),
+  // "Advanced, Independent: Jeremy can enter combat with a younger vampire
+  //  controlled by your predator or prey as a Ⓓ action. [MERGED] Anarch
+  //  Baron of Los Angeles." The one advanced vampire in the pool.
+  {
+    ...rushCrypt(200694, "Jeremy MacNeil (G3 ADV)", {
+      targets: "vampire",
+      youngerOnly: true,
+      controlledBy: "predatorOrPrey",
+    }),
+    merged: { sect: "anarch", title: "baron", city: "Los Angeles" },
+  },
 ];
 
 /** A crypt card whose whole ability is unconditional statics. */
@@ -28947,7 +28980,7 @@ function cardsControlledBy(state: GameState, seat: SeatId): Array<{ id: string; 
     for (const m of s.minions) {
       if (m.controller === seat) out.push({ id: m.id, name: m.name });
       for (const a of m.attached) {
-        if (a.card.id === m.id) continue;
+        if (isOwnCard(m, a.card.id)) continue;
         // A sale moves the card to the buyer's minion, so an Eye of
         // Hazimel on a ready bearer is not for sale (equipmentMovable).
         if (!equipmentMovable(m, a)) continue;
@@ -32473,7 +32506,7 @@ const heartrender: CardHandler = {
       for (const bearer of s.minions) {
         for (const p of bearer.attached) {
           // Retainers only, and never the bearer's own card text.
-          if (p.card.id === bearer.id) continue;
+          if (isOwnCard(bearer, p.card.id)) continue;
           if (!p.tags.includes("retainer")) continue;
           if (p.tags.includes("wraith") || p.tags.includes("zombie")) continue;
           opts.push({
@@ -35134,9 +35167,8 @@ const osricVladislav: CardHandler = (() => {
     ...base,
     abilityOptions(entry, owner, ctx) {
       const out: LegalOption[] = [...(base.abilityOptions?.(entry, owner, ctx) ?? [])];
-      if (owner.minion === null || entry.card.id !== owner.minion) return out;
-      const osric = findMinion(ctx.state, owner.minion);
-      if (!osric || ctx.seat !== osric.controller) return out;
+      const osric = owner.minion === null ? null : findMinion(ctx.state, owner.minion);
+      if (!osric || !isOwnCard(osric, entry.card.id) || ctx.seat !== osric.controller) return out;
       const af = ctx.action;
       if (!af || af.acting !== osric.id || !stealthIsNeeded(ctx, af.actionId)) return out;
       for (const loc of locationsOf(ctx.state, osric.controller)) {
@@ -35181,9 +35213,8 @@ const lutzVonHohenzollern: CardHandler = (() => {
     ...base,
     onReferendumPassed(entry, owner, info, ops) {
       base.onReferendumPassed?.(entry, owner, info, ops);
-      if (owner.minion === null || entry.card.id !== owner.minion) return;
-      const lutz = findMinion(ops.state, owner.minion);
-      if (!lutz || !isReady(lutz)) return;
+      const lutz = owner.minion === null ? null : findMinion(ops.state, owner.minion);
+      if (!lutz || !isOwnCard(lutz, entry.card.id) || !isReady(lutz)) return;
       const you = getSeat(ops.state, lutz.controller);
       if (you.ousted) return;
       const prey = preyOf(ops.state, you.id);

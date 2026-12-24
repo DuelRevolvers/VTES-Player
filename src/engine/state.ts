@@ -578,8 +578,26 @@ export interface MinionState {
   /** The printed sect, kept the first time it changes in play, for the same
    *  return as printed. docs/anarchs-design.md §8.2 */
   printedSect?: Sect | null;
+  /** The printed Disciplines, kept the first time a level is gained for
+   *  good (`DisciplineGained`), so a merge can give the levels gained in
+   *  play to the advanced card's. docs/anarchs-design.md §8.8 */
+  printedDisciplines?: Record<string, DisciplineLevel>;
+  /** MERGED (p. 37): "treated as a single vampire card … until the vampire
+   *  is burned", and here are its two cards, for that moment and for the
+   *  screen. Present exactly while the vampire is merged. The vampire is
+   *  this record, under the ID of the card that was in play first, with the
+   *  advanced card's name and traits; both cards' own text rides in
+   *  `attached` (`isOwnCard`). docs/anarchs-design.md §8.8 */
+  merged?: MergedCards;
   /** Equipment, retainers, and on-vampire masters (Blood Doll). */
   attached: PermanentInPlay[];
+}
+
+/** The two cards of a merged vampire, each as printed: a card with its own
+ *  ID, its own owner, and nothing on it but its own text. */
+export interface MergedCards {
+  base: MinionState;
+  advanced: MinionState;
 }
 
 export interface CardInstance {
@@ -2881,6 +2899,22 @@ export type GameEvent =
    *  is never put in the library [LSJ 20041201]. docs/malkavian-design.md §11 */
   | { type: "UncontrolledBuried"; seat: SeatId; minion: MinionId }
   | { type: "VampireEnteredPlay"; seat: SeatId; minion: MinionId; blood: number }
+  /** The base and the advanced version of one vampire became one (p. 37):
+   *  `cardId` left `seat`'s uncontrolled region for `minion`, which was in
+   *  play. Not entering play [LSJ 20030519-2]. `capacity` is the advanced
+   *  card's printed one, for a replay of the log; `newTitle` says that the
+   *  [MERGED] line brings a title, so an older one is lost (p. 39).
+   *  docs/anarchs-design.md §8.8 */
+  | {
+      type: "VampireMerged";
+      seat: SeatId;
+      minion: MinionId;
+      cardId: CardInstanceId;
+      base: string;
+      advanced: string;
+      capacity: number;
+      newTitle?: true;
+    }
   | { type: "LeftTorpor"; minion: MinionId }
   /** A vampire is going to torpor and a Minor Boon could still stop it
    *  (`MinionState.torporPending`). docs/boons-design.md §4 */

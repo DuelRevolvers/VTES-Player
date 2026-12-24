@@ -11,7 +11,9 @@ import type {
   DisciplineLevel,
   MinionId,
   SeatId,
+  Sect,
   StrikeKind,
+  VampireTitle,
 } from "./state.ts";
 import type { Refusal } from "./refusals.ts";
 
@@ -572,6 +574,10 @@ export type LegalOption =
        *  the deciding seat only, like every option.
        *  docs/anarchs-design.md §8.1 */
       secondCopy?: true;
+      /** …and the vampire of theirs that it can merge with (p. 37), said
+       *  whether or not the transfers for it are there.
+       *  docs/anarchs-design.md §8.8 */
+      mergesWith?: MinionId;
       /** The transfers this costs (p. 36). Stated by the engine so the
        *  screen's transfer plan never works it out for itself
        *  (docs/meialua-ideas-design.md §4.2). */
@@ -579,7 +585,25 @@ export type LegalOption =
     }
   | { id: string; kind: "transferToPool"; label: string; minion: MinionId; transfers: number }
   | { id: string; kind: "cryptDraw"; label: string }
-  | { id: string; kind: "influenceOut"; label: string; minion: MinionId };
+  | { id: string; kind: "influenceOut"; label: string; minion: MinionId }
+  /** Merge `minion`, in the uncontrolled region, with the other version of
+   *  the same vampire, `with` (p. 37). docs/anarchs-design.md §8.8 */
+  | {
+      id: string;
+      kind: "mergeVampires";
+      label: string;
+      minion: MinionId;
+      with: MinionId;
+      transfers: number;
+      /** What it makes of the vampire (`mergeResult`): the advanced card's
+       *  printed capacity, and the sect and the title that it gives. Stated
+       *  here because a card's [MERGED] line is in the registry, which
+       *  neither a bot nor the screen may read. */
+      capacity: number;
+      sect?: Sect;
+      title?: VampireTitle;
+      city?: string;
+    };
 
 export interface DecisionPoint {
   seq: number;

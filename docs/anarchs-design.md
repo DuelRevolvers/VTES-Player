@@ -1,9 +1,9 @@
 # Bundle H — Anarchs
 
-Status: **IN PROGRESS** (December 24, 2026). Waves H1 to H7 (§8.1 to §8.7)
-are built, with defects 1, 2, 3, 16, 17, and 18 of §7. Wave H8 is next. The owner opened the bundle and said
-to use the recommended answer on each open question, so §5 records the
-answers that the waves use.
+Status: **BUILT** (December 24, 2026). All eight waves (§8.1 to §8.8) are built,
+and the three decks are whole. Defects 1, 2, 3, 8, 12, 16, 17, 18, and 23 of §7
+are fixed, and half of 9. The owner opened the bundle and said to use the recommended answer on
+each open question, so §5 records the answers that the waves use.
 
 Line numbers are from the working tree at 0.13.79 plus the uncommitted
 wave 138 work. Search for the symbol if a line has moved. "Built" means
@@ -468,6 +468,8 @@ action card is replaced before it's played [ANK 20181208].
 
 ### Wave H8 — other Methuselahs' minions, and the merge (3)
 
+**BUILT.** §8.8 says how, and where it differs from this plan.
+
 | Card | Decks | Needs | Built? |
 | --- | --- | --- | --- |
 | Gengis (G3) | G×1 | Another Methuselah's Brujah can take a Ⓓ action to unlock Gengis and control him until the end of the turn. He can't block it. | `vulnerableTo.who` (`clan`, `othersOnly`, `spec.ts:4909`) and `borrowMinion` (`engine.ts:659`). New: that outcome, on a minion, and the block bar. |
@@ -537,9 +539,9 @@ defects 2 and 3.
 | H5 (built) | 99% | 94% | 92% |
 | H6 (built) | 99% | 98% | 94% |
 | H7 (built) | 99% | 99% | 99% |
-| H8 | **100%** | **100%** | **100%** |
+| H8 (built) | **100%** | **100%** | **100%** |
 
-- Each deck waits for one vampire in H8, the riskiest wave.
+- Each deck waited for one vampire in H8, the riskiest wave.
 - **Dependencies on earlier bundles:** H1 needs `"nec"` (E4). H2 needs E7's
   already-blocking fix. H4's Ira needs D8 and E8. H7 needs D7's
   `isHandStrike`.
@@ -633,7 +635,8 @@ sees them in `src/engine/wire.ts`.
 
 ## 6. Playstyles and play-style lines
 
-Add these when each deck reaches 100%, not before. In
+**Built** with wave H8. The Anarch Barons line starts with "Anarch votes",
+because the test wants the word "vote" or another plan. In
 `config/deck-playstyles.json`:
 
 | Key | Style | Why |
@@ -646,7 +649,7 @@ In `PRECON_STYLE` (`src/ui/deckimport.ts:657`), which already accepts a
 `<set>|<name>` key. The bare `Gangrel` line belongs to the V5 decks, so deck
 R needs the set key; without one, it silently shows the V5 line:
 
-- `"Anarch Barons"`: "Anarch politics — Go Anarch turns the crypt, Fee
+- `"Anarch Barons"`: "Anarch votes — Go Anarch turns the crypt, Fee
   Stakes crown its barons, and Bewitching Oration carries Kine Resources
   Contested."
 - `"Anarch Gang"`: "A street gang that picks fights — Ambush and Harass
@@ -656,8 +659,9 @@ R needs the set key; without one, it silently shows the V5 line:
   of the Dead and Bone Spur win it, and Earth Control slips the bleed past
   blockers."
 
-`tests/ui/newgame.test.ts` checks that each line names a plan. Add a test
-that deck R and the V5 Gangrel decks show different lines.
+`tests/ui/newgame.test.ts` checks that each line names a plan, that deck R and
+the V5 Gangrel decks show different lines, and that a bot dealt one of the
+three decks plays its style.
 
 ## 7. Existing defects found while planning
 
@@ -691,16 +695,18 @@ the result. The test suite wasn't run.
    already control.** Read only. `ashReviveChoices` checks vampires, since
    §8.1. It matters only for a unique ally, by hand play (Daemonic
    Possession).
-8. **The deck builder doesn't warn about two printings of one vampire.** Read
-   only. The caution in `src/ui/deckbuild.ts` counts copies of one card. No
-   two printings in the pool can share a deck today, because their groups
-   aren't consecutive (p. 4). The merge in H8 can make it matter.
-9. **A vampire that wins a title contest loses its city.** Read only.
+8. **Fixed for a base and an advanced card (§8.8).** **The deck builder doesn't
+   warn about two printings of one vampire.** The caution in
+   `src/ui/deckbuild.ts` counts copies of one card. A base and an advanced card
+   now get a caution of their own. No other two printings in the pool can share
+   a deck, because their groups aren't consecutive (p. 4).
+9. **The first half is fixed (§8.8).** **A vampire that wins a title contest
+   loses its city.** Read only.
    `settleUnlockContests` emits `TitleGranted` without the claim's `city`, and
    the reducer then deletes `titleCity`. A prince who wins the contest for
    Paris is no longer the Prince of Paris, so a later claim to that city
-   doesn't contest them. The grant that puts back a title when Political
-   Seizure's contest ends has the same gap.
+   doesn't contest them. The grant that puts back a title when a contest for the
+   card that gave it ends (`ContestWon`) has the same gap, and still does.
 10. **Saulot's Guiding Wisdom gives votes, but no title.** Read only. The card
     says that the bearer "represents a unique Independent title worth
     2 votes". The engine adds 2 votes, so the bearer counts as untitled: it
@@ -708,7 +714,8 @@ the result. The test suite wasn't run.
 11. **The Fee Stakes' extra vote doesn't check the sect.** Read only. The cards
     say "While this Anarch is Toreador", and `votesWhenCalling` checks only
     the clan.
-12. **A bot can swap cards on Storage Annex without end.** Confirmed, and older
+12. **Fixed (§8.8): bots no longer swap.** The card sets no limit, so a person
+    still can. **A bot can swap cards on Storage Annex without end.** Confirmed, and older
     than this wave: in one simulated game in 30 with five preconstructed
     decks, a bot repeated `ability:Storage Annex:…:swap:…` until the
     simulator's limit of 20,000 decisions. The swap has no limit per phase.
@@ -750,6 +757,30 @@ the result. The test suite wasn't run.
     `startBlockCombat` copies `actorCombatRider` into the combat, so a rush's
     combat and a second combat don't get it. `handStrikesThisAction` (§8.7) is a
     pattern that would fix it.
+23. **Fixed (§8.8).** **A vampire back from the ash heap kept the Discipline
+    levels that it had gained in play.** Read, and tested since. Its sect and
+    title were already restored to the printed ones.
+24. **A vampire that's yielded in a contest is filed as a plain card.** Read
+    only. `CardBurned` files it with neither the `crypt` mark nor the printed
+    card that `MinionBurned` keeps, so "a library card in the ash heap" can pick
+    it, and a card that returns a vampire can't. If it was stolen, it goes to its
+    controller's ash heap, not its owner's (p. 16). A merged vampire's two cards
+    do go to their owners.
+25. **Burning an old title card takes away a newer title.** Read only. The title
+    card's `title` tag isn't cleared when another title replaces its title. The
+    merge clears it.
+26. **In a hidden library search, a bot can't tell a find from "Find nothing".**
+    Read only. The choices that `searchDiscipline` and `searchToHand` raise score
+    the same, so the bot picks one at random. Lord Ashton's search says which
+    choices find a card.
+27. **A loan of a borrowed minion overwrites the first loan.** Read only.
+    `controlRevertsTo` holds one seat, so the minion goes back to the second
+    owner and not to the first.
+28. **Bots seldom take any action but a bleed.** Confirmed, and older than this
+    bundle: in 20 games with this bundle's decks and 15 with older ones, about 9
+    of 10 actions were bleeds. Kine Resources Contested was offered in 200
+    decisions and called 4 times. Bum's Rush was offered in 246 and Harass in 157,
+    and no bot played either. Each bot had its deck's style.
 
 ## 8. What was built
 
@@ -1225,3 +1256,115 @@ keeps its old order.
 **Tests:** `tests/cards/anarchs-actions.test.ts`. The fuzz check that a lock comes
 right before each announcement now asks, for a card in `BY_LOCKED_VAMPIRE`, that
 the vampire was locked already.
+
+### 8.8 Wave H8: other Methuselahs' minions, and the merge (December 24, 2026)
+
+**Gengis** is `vulnerableTo` with the outcome `borrowBearer`. The action is directed
+at Gengis, so whatever keeps other Methuselahs' actions off a vampire applies. It
+unlocks him, and his controller changes until the end of the turn, as with any
+loan. `bearerCannotBlock` keeps him, and only him, from blocking. He can be taken
+while he's unlocked, and while he's in torpor, where he stays.
+
+**Lord Ashton** is `masterSearchGrant`. Any other Gangrel has the action on its own
+Methuselah's turn. It isn't directed. The search is hidden, in these ways:
+
+- The option, its ID, and its label are the same whatever the library holds. It's
+  offered even when the library is empty.
+- The choice is always raised, with "Find nothing" in it, for the searcher only.
+  So the table sees that a search happened, and not what it found.
+- The library is shuffled either way. A miss logs the shuffle and nothing else.
+- The master that's found is moved, not played, and it's public once it lands.
+- A master whose limit the Gangrel fails ("Cannot be put on a vampire with superior
+  Animalism") isn't a choice.
+- Bots count the cards of their own deck list that they haven't seen, as a player
+  can. The view gives them nothing else.
+
+`tests/ai/information-boundary.test.ts` compares a hit with a miss in the options,
+the views, and the network events.
+
+**The merge** (p. 37) is a rule for any pair, not a card. The parts:
+
+- `mergePartner` (`derived.ts`) is the one question "can these two merge?", and
+  `mergeResult` is what the vampire becomes. The option `inf:merge:<id>`, the
+  event, the bots, and the table all read those two.
+- `MinionState.merged` holds both cards as printed, `{ base, advanced }`. The plan
+  had one field for the other card, but both are needed to make two cards again.
+- Each card's text is an entry in `attached` under that card's own ID.
+  `isOwnCard` says whether an entry is the minion itself. Never compare a card's
+  ID with the minion's: a merged vampire has a second card.
+- `CardSpec.merged` is the `[MERGED]` line. An advanced vampire that's built
+  declares it, even if it's empty, and that's how the rule knows that its merge
+  is built. An advanced vampire played by hand is a plain one.
+
+| Question | As built |
+| --- | --- |
+| Who | A vampire that you control, ready or in torpor, borrowed or stolen included, and the other version in your uncontrolled region. Not a vampire in a contest, two cards of the same version, or a vampire that's merged already. The base can be of any group [ANK 20220805-2]. |
+| Price | 4 transfers and 1 pool. The last pool can pay it, and that ousts you (p. 9). |
+| Bars | It isn't influencing a vampire out, so cards about that don't apply [LSJ 20030527]. |
+| Stays | The ID, blood, lock, counters, cards, and effects of the vampire in play. |
+| Burns | The counters and cards on the card that joins. |
+| Entering play | No [LSJ 20030519-2]. |
+| Capacity, clan, Disciplines | The advanced card's, with the levels gained in play on top. Blood above the capacity drains. |
+| Text | Both cards'. |
+| Sect | The `[MERGED]` line's. If it has none, the advanced card's when that card joins, even if the base had changed sects [ANK 20180524]. An advanced card in play keeps its sect. |
+| Title | The base card's printed title is ignored. A title gained in play stays, unless the merge brings one, which replaces it (p. 39). A title in a contest is yielded then. |
+| Burned | Two cards again, each in its owner's ash heap. Each can come back alone, as printed. |
+| Removed from the game | Both cards. |
+| Contested | One card. It contests other copies (p. 37), comes back whole, and yields both cards. |
+| Stolen or borrowed | It moves whole, and goes back whole. A thief who has a copy burns both cards of the stolen one (p. 17). |
+| Uncontrolled region | One card, face down to other seats, which comes out merged. |
+
+**Sect, then title.** A vampire that's already Anarch doesn't change sects, so it
+keeps Go Anarch. The old title's card stays on the vampire but gives nothing.
+Another Baron of Los Angeles contests the title (p. 18), which is how defect 9
+matters here, so the unlock phase now gives the winner the city too.
+
+**The network.** `VampireMerged` is public: both cards are face up. Its IDs are
+declared in `wire.ts`, so other seats get stand-ins for both, on a host that has
+just started again too. A face-down vampire is built from its public fields, so it
+doesn't say that it's merged. Before the merge, no other seat learns that the two
+could merge.
+
+**The table.** The option is on both cards. The uncontrolled card says "merges: 4
+transfers + 1 pool", or "already in play" for a second copy of the same version.
+The transfer plan warns that counters on that card burn. A merged vampire has a
+badge, and its base card is under it to read. The rules page and the phase tip
+explain the rule.
+
+**Bots** merge when the vampire gains capacity or a title. They wait when the
+transfers would finish another vampire, or when they have fewer than two ready
+vampires and one to build. They don't go down to the pool that they keep. In 20
+games with the three decks, they took all 5 merges that they were offered. They
+borrow Gengis from their prey while he's unlocked, and search with Lord Ashton
+only when their deck still has a master to find. Both compete with a bleed, so
+they're rare (§7, row 28).
+
+**Behavior changed on built cards.**
+
+- A vampire back from the ash heap has its printed Disciplines, without the levels
+  it gained in play (§7, row 23). A merged vampire's two cards need it.
+- The winner of a title contest in the unlock phase keeps the city (§7, row 9).
+- Bots don't swap the card on Storage Annex (§7, row 12). With three more decks in
+  the pool, a game in `tests/ai/bot-reasons.test.ts` was dealt the card and never
+  ended.
+
+**Readings to confirm.**
+
+- **A merged vampire that's moved to the crypt stays one card.** Page 37 says
+  "even if sent to the uncontrolled region somehow, until the vampire is burned",
+  and nothing about the crypt.
+- **If the two cards have different owners,** a merged vampire sent to the
+  uncontrolled region goes to the owner of the card that was in play.
+- **Discipline levels gained in play stay** on top of the advanced card's. Page 37
+  says that "any effects in play that targeted the vampire now target the merged
+  version", and a Discipline master is one.
+- **An advanced vampire played by hand doesn't merge** (`docs/hand-play-design.md`
+  §9.5, question 6). The owner's answer rested on a rulebook with no merge rule,
+  and page 37 has one.
+
+**Tests:** `tests/cards/anarchs-other-minions.test.ts`,
+`tests/engine/merge.test.ts` (the rule), `tests/cards/anarchs-merge.test.ts`
+(Jeremy and the bots), and `tests/ui/merge.test.ts` (the table). The fuzz games
+check at every decision that no crypt card is lost or in two places, and
+`tests/engine/fuzz-decks.ts` has a table with the three decks, whose seeds each
+play a merge.

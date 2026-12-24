@@ -31,20 +31,15 @@ const findDealable = () => find(DEALABLE.set, DEALABLE.name);
 const BLOCKED = { set: "Heirs to the Blood", name: "Gargoyles" };
 
 describe("the half-built legacy precons", () => {
-  // §13.12 (0.13.45): Go Anarch, played by hand, was the last card between
-  // this deck and the table. It's built since Bundle H's wave H2, and the
-  // deck's last library card, Free States Rant, since wave H5. The library
-  // look (§13.3, 0.13.43) plays Kurt Densch's look.
-  it("the real Anarch Barons is dealable, with a built Go Anarch and Free States Rant", () => {
-    const p = find("Anarchs", "Anarch Barons");
-    expect(p).toBeDefined();
-    expect(p!.dealable).toBe(true);
-    expect(p!.blocked).toEqual([]);
-    const cards = handPreconCards(file, "Anarchs", "Anarch Barons")!;
-    const status = (name: string) => cards.find((c) => c.card.name === name)?.card.status;
-    expect(status("Go Anarch")).toBe("playable");
-    expect(status("Free States Rant")).toBe("playable");
-    expect(p!.byHand).toBeGreaterThan(0);
+  // Anarch Barons was dealable by hand from 0.13.45. Bundle H's wave H8 built
+  // its last cards, so it's a whole precon now, and so are the set's others.
+  it("the Anarchs decks are whole, and no longer listed here", () => {
+    const whole = supportedPrecons().filter((p) => p.set === "Anarchs");
+    expect(whole.map((p) => p.name).sort()).toEqual(["Anarch Barons", "Anarch Gang", "Gangrel"]);
+    for (const p of whole) {
+      expect(p.unsupported, p.name).toEqual([]);
+      expect(find("Anarchs", p.name), p.name).toBeUndefined();
+    }
     expect(all.flatMap((d) => d.blocked.map((b) => b.name))).not.toContain("Go Anarch");
   });
 

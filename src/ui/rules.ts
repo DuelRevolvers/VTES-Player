@@ -134,10 +134,23 @@ export const RULE_SECTIONS: RuleSection[] = [
             vampire into your pool.</li>
             <li>4 transfers and 1 pool: move a vampire from your crypt to
             your uncontrolled region.</li>
+            <li>4 transfers and 1 pool: merge the base and the advanced
+            version of one vampire, one that you control and one in your
+            uncontrolled region. (p. 37)</li>
           </ul>
           When an uncontrolled vampire has <b>counters equal to their
           capacity</b>, move them face up to your ready region, unlocked —
           the counters stay on them as blood.
+          <br>
+          You can't bring out a second copy of a vampire you control. An
+          <b>advanced</b> vampire, marked (ADV), is the same vampire as the
+          card without the mark, so if you have one of the two in play,
+          <b>merge</b> the other one with it. The vampire in play keeps its
+          blood and everything on it. What was on the card that joins is
+          burned. The advanced card then applies in full, and only the text
+          of the base card is added to it. Text after <b>[MERGED]</b> works
+          only on a merged vampire. They stay one vampire until it's burned.
+          (p. 17, p. 37)
         </li>
         <li><b>Discard phase.</b> One discard phase action: discard a card
         from hand and draw a replacement. Not saveable. (p. 36)</li>
@@ -646,7 +659,10 @@ export const RULE_SECTIONS: RuleSection[] = [
         transfer to has <b>+1</b> and <b>−1</b> buttons. Plan every transfer,
         check the plan in the bottom bar, then press <b>Confirm
         transfers</b>. The transfers are sent one at a time, so Undo steps
-        back one transfer.</li>
+        back one transfer. A card that can merge with a vampire you control
+        says so under it, and the <b>Merge</b> button is on both cards while
+        you have 4 transfers and 1 pool. A merged vampire has a
+        <b>merged</b> badge and shows its base card under it.</li>
         <li><b>What just happened shows in Latest event</b>, in the top bar,
         one event at a time. While more are waiting, <b>Skip</b> (key C)
         jumps to the end. Turn it off with <b>Show events one at a time</b>

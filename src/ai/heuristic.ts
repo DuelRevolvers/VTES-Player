@@ -125,6 +125,9 @@ export interface Weights {
    */
   cryptDraw: number;
   influenceOut: number;
+  /** Merging the base and the advanced version of a vampire (p. 37), when
+   *  it gains something and no other vampire needs the transfers. */
+  mergeVampires: number;
   /** Rescuing and diablerising are situational but usually good. */
   rescue: number;
   diablerize: number;
@@ -499,6 +502,9 @@ export const DEFAULT_WEIGHTS: Weights = {
    * nothing is noise in a table whose whole purpose is to be argued with.
    */
   influenceOut: 12,
+  // Above any one transfer (up to about 12.8), so that a phase for merging
+  // starts with it: it needs all 4 transfers.
+  mergeVampires: 14,
   rescue: 5,
   diablerize: 9,
   blockBleed: 3,
@@ -859,6 +865,8 @@ export class HeuristicAgent implements Agent {
         return this.scoreInfluence(o, view, me);
       case "influenceOut":
         return w.influenceOut;
+      case "mergeVampires":
+        return this.scoreMerge(o, dp, view, me);
       case "cryptDraw":
         return w.cryptDraw;
       case "transferToPool":
@@ -937,6 +945,11 @@ export class HeuristicAgent implements Agent {
           if (!from || !to || from.blood - to.blood < 2) return -1;
           return w.playCard + (from.blood - to.blood) * 0.1;
         }
+        // A HAND CARD FOR THE ONE IN STORE (Storage Annex): never. The card
+        // sets no limit, and a bot has no way to say which of the two is
+        // better, so each swap looked as good as the last, and it swapped
+        // without end. docs/anarchs-design.md §7, row 12
+        if (o.params["act"] === "swap") return -w.playCard;
         // A POOL TO UNLOCK (Pherydima): a blocker for the table's turn, when
         // the pool is spare, by `payToCancel`'s measure.
         if (o.params["act"] === "poolUnlock") {
@@ -1029,6 +1042,36 @@ export class HeuristicAgent implements Agent {
           .flatMap((s) => s.minions)
           .find((m) => m.attached.some((p) => p.card.id === o.source && p.statics.stealthWhenBleeding));
         if (marked && findMinion(view, marked.id)?.seat !== me) return w.selfOustGuard;
+        // A VAMPIRE BORROWED FOR THE TURN (Gengis): one action spent for one
+        // of his. Off the prey while he's unlocked, it also takes a blocker
+        // away, so it comes just before a bleed that he'd make as well as
+        // the actor. Not from torpor, or with no blood, when all he could do
+        // is leave it or hunt. docs/anarchs-design.md §8.8
+        if (o.params["act"] === "borrow") {
+          const him = findMinion(view, o.params["target"] ?? "");
+          if (!him || him.m.inTorpor || him.m.blood === 0) return w.selfOustGuard;
+          if (him.seat !== prey || him.m.locked) return w.playCard;
+          const his = him.m.bleedAmount + him.m.attached.reduce((n, p) => n + (p.statics.bleed ?? 0), 0);
+          return w.bleedPrey + his * w.bleedPerPoint + 1;
+        }
+        // A SEARCH FOR A DISCIPLINE MASTER (Lord Ashton): only while my deck,
+        // as I built it, has a copy of a wanted one that I haven't seen since
+        // (in my hand, my ash heap, or play). That's a player's own count,
+        // and says nothing about where the copy is.
+        // docs/anarchs-design.md §8.8
+        if (o.params["act"] === "findMaster") {
+          const seat = seatOf(view, me);
+          const seen = [
+            ...(Array.isArray(seat?.hand) ? seat.hand : []),
+            ...(seat?.ashHeap ?? []),
+            ...view.seats.flatMap((s) => s.minions.flatMap((m) => m.attached.map((p) => p.card))),
+          ];
+          const left = (o.params["wanted"] ?? "").split(",").some((n) => {
+            const count = (cards: string[]): number => cards.filter((x) => x === n).length;
+            return count(seat?.deckList?.library ?? []) > count(seen.map((c) => c.name));
+          });
+          return left ? w.playCard : w.selfOustGuard;
+        }
         // Never the last blood (burning Bonecraft costs 2): a vampire on 0
         // must hunt (p. 21).
         const actor = findMinion(view, o.minion)?.m;
@@ -1235,6 +1278,10 @@ export class HeuristicAgent implements Agent {
       const payer = findMinion(view, o.id.split(":")[2] ?? "")?.m;
       return o.params["dead"] === "1" && payer && payer.blood > 2 ? base + 1 : base - 1;
     }
+
+    // A DISCIPLINE MASTER FOUND (Lord Ashton): that's what the action was
+    // for. docs/anarchs-design.md §8.8
+    if (o.params["found"] !== undefined) return o.params["found"] === "none" ? base : base + 1;
 
     // WHOSE VOTES TO TAKE, and what becomes of them (Kindred Coercion).
     // docs/vote-changing-design.md §2
@@ -1470,6 +1517,40 @@ export class HeuristicAgent implements Agent {
       w.influenceCapacity * capacity +
       w.influenceUnlocks * unlocks
     );
+  }
+
+  /**
+   * MERGE the two versions of one vampire (p. 37): 4 transfers and 1 pool,
+   * so a whole influence phase.
+   *
+   * It gains something when the vampire gets bigger or gets a title it
+   * doesn't have. The transfers are needed more elsewhere when they'd bring
+   * out another vampire this phase, or when there's one to build and fewer
+   * than two in play: a second vampire is a second action every turn. The
+   * merge then waits, below every useful transfer and above passing.
+   * docs/anarchs-design.md §8.8
+   */
+  private scoreMerge(
+    o: Extract<LegalOption, { kind: "mergeVampires" }>,
+    dp: DecisionPoint,
+    view: PlayerView,
+    me: SeatId,
+  ): number {
+    const w = this.w;
+    if (poolAfter(view, me, 1) <= w.poolFloor) return w.selfOustGuard;
+    const seat = seatOf(view, me);
+    const now = seat?.minions.find((m) => m.id === o.with);
+    if (!seat || !now) return -w.mergeVampires;
+    const gains = o.capacity > now.capacity || (o.title !== undefined && o.title !== effectiveTitle(now));
+    if (!gains) return -w.mergeVampires;
+    const toBuild = dp.options.flatMap((x) => {
+      if (x.kind !== "transferToVampire" || x.secondCopy) return [];
+      const u = seat.uncontrolled.find((e) => e.card?.id === x.minion);
+      return u?.card ? [Math.max(0, u.card.capacity - u.counters)] : [];
+    });
+    const ready = seat.minions.filter((m) => !m.inTorpor).length;
+    const wait = toBuild.some((left) => left <= o.transfers) || (ready < 2 && toBuild.length > 0);
+    return wait ? w.influenceTransfer / 2 : w.mergeVampires;
   }
 
   private scoreAction(

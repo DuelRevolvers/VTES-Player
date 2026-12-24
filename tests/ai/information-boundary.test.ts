@@ -379,6 +379,43 @@ describe("the AI sees only what a player at the table can see", () => {
     clean();
   });
 
+  // Bundle H, wave H8 (docs/anarchs-design.md §8.8). It's Alice's turn, Bob's M
+  // is Lord Ashton, and Alice's V1 is a Gangrel.
+  it("Lord Ashton's search names the masters in the searcher's question, and only the one that lands anywhere else", () => {
+    const { state, engine } = board((s) => {
+      asVampire(s, "M", "Lord Ashton (G3)");
+      must(s, "V1").clan = "Gangrel";
+      s.seats[0]!.library = [
+        { id: "lib0", name: "Protean" }, { id: "lib1", name: "Dodge" }, { id: "lib2", name: "Fortitude" },
+      ];
+    });
+    const deck = new Set(["lib0", "lib1", "lib2"]);
+    /** What has been said about the library, but for the cards in `landed`. */
+    const clean = (names: RegExp, landed: string[] = []): void => {
+      const hidden = new Set([...deck].filter((id) => !landed.includes(id)));
+      for (const viewer of ["Alice", "Bob", "Carol", ""]) {
+        expect(leaks(viewFor(state, viewer), hidden), viewer).toEqual([]);
+        expect(leaks(redactFor(state, viewer), hidden), viewer).toEqual([]);
+        expect(JSON.stringify(redactFor(state, viewer).frames), viewer).not.toMatch(names);
+      }
+      expect(JSON.stringify([state.eventLog, state.commandLog])).not.toMatch(names);
+    };
+    // The action itself: no word on whether there's a match.
+    const act = engine.decision()!.options.find((o) => o.id.startsWith("act:Lord Ashton (G3):M:master:V1"))!;
+    expect(JSON.stringify([act.id, act.label])).not.toMatch(/Protean|Fortitude|lib\d/);
+    pick(engine, act.id);
+    drive(engine, can(engine, "choice:Lord Ashton (G3):M:findMaster:"));
+    const dp = engine.decision()!;
+    expect(dp.seat).toBe("Alice");
+    expect(dp.options.map((o) => o.label).join()).toMatch(/Fortitude.*Protean/);
+    clean(/Protean|Fortitude|Dodge/);
+    pick(engine, "choice:Lord Ashton (G3):M:findMaster:lib0");
+    // The card that landed is face up for everyone. The rest isn't.
+    expect(must(state, "V1").attached.map((p) => p.card.name)).toEqual(["Protean"]);
+    expect(leaks(redactFor(state, "Carol"), deck)).toEqual(["lib0 = Protean"]);
+    clean(/Fortitude|Dodge/, ["lib0"]);
+  });
+
   it("catches a leak when there is one — the positive control", () => {
     // A measuring instrument has to be measured first. Without this, the
     // test above passes on a detector that can see nothing at all, which

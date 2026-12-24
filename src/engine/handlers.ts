@@ -191,6 +191,9 @@ export interface EngineOps {
        *  card: a hand vampire's printed action (docs/hand-play-design.md
        *  §9.5 step 5). Directed at that seat when it is another's. */
       targetSeat?: SeatId | null;
+      /** "Gengis cannot block that action": minions that can't block this
+       *  one action. docs/anarchs-design.md §8.8 */
+      cannotBlock?: MinionId[];
     },
   ): void;
   /** Ability-based prevention (War Ghoul's "prevent 1 each round"):
@@ -2032,6 +2035,11 @@ export interface CardHandler {
    *  "Baali get +1 bleed when bleeding you" (Hektor): it used to be
    *  dropped here, so no crypt card could carry one (§7.3). */
   cryptEntry?(): { statics: PermanentStatics; tags: string[]; aura?: PermanentAura };
+  /** An ADVANCED vampire that can merge (p. 37), with what its [MERGED]
+   *  line gives as traits: a sect, and a title with its city. Empty for a
+   *  card with no such line. Absent on one that isn't built, which then
+   *  isn't offered a merge (`mergePartner`). docs/anarchs-design.md §8.8 */
+  merged?: { sect?: Sect; title?: VampireTitle; city?: string };
   allyEntry?(mode: DisciplineLevel | null): {
     life: number;
     strength: number;
