@@ -115,9 +115,10 @@ describe("the opening (§0.2)", () => {
   const entry = (id: number) => reg.entries[id];
   const open = (cryptGroups as { open: Array<{ clan: string; groups: number[] }> }).open;
 
-  it("opens Malkavian antitribu 2–4 and Malkavian 4–5, one clan each", () => {
+  // Bundle H's wave H1 opened Malkavian group 3 beside F1's 4 and 5.
+  it("opens Malkavian antitribu 2–4 and Malkavian 3–5, one clan each", () => {
     expect(open).toContainEqual({ clan: "Malkavian antitribu", groups: [2, 3, 4] });
-    expect(open).toContainEqual({ clan: "Malkavian", groups: [4, 5] });
+    expect(open).toContainEqual({ clan: "Malkavian", groups: [3, 4, 5] });
   });
 
   // Apache Jones, Artemis, Beauregard Krueller, Bloodfeud, Boy Toy, Claven,
@@ -153,6 +154,9 @@ describe("the opening (§0.2)", () => {
     200043, // Aleister Crowley, F10
     200631, // Imogen, F10
     201467, // White Lily, F9
+    // Malkavian group 3, H1: the six that print no ability, then David Morgan.
+    200012, 200374, 200444, 200990, 201141, 201381, 200326,
+    201212, // Ruth McGinley, H3
   ];
 
   it("admits exactly those 17, the nine built and the later waves', and no other legacy Malkavian", () => {
@@ -178,8 +182,9 @@ describe("the opening (§0.2)", () => {
     expect(entry(200566)).toBeUndefined();
   });
 
-  it("keeps out a vampire with no ability in a closed group (Adelaide Davis, G3)", () => {
-    expect(entry(200012)).toBeUndefined();
+  // Adelaide Davis (G3) was the example here until H1 opened her group.
+  it("keeps out a vampire with no ability in a closed group (Ohanna, G2)", () => {
+    expect(entry(201073)).toBeUndefined();
   });
 });
 

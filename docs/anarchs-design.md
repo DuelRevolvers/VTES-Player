@@ -1,8 +1,9 @@
 # Bundle H — Anarchs
 
-Status: **PLANNED** (December 22, 2026). The owner opened the bundle and
-said to use the recommended answer on each open question, so §5 records
-the answers that the waves use. Nothing here is built yet.
+Status: **IN PROGRESS** (December 24, 2026). Waves H1 to H7 (§8.1 to §8.7)
+are built, with defects 1, 2, 3, 16, 17, and 18 of §7. Wave H8 is next. The owner opened the bundle and said
+to use the recommended answer on each open question, so §5 records the
+answers that the waves use.
 
 Line numbers are from the working tree at 0.13.79 plus the uncommitted
 wave 138 work. Search for the symbol if a line has moved. "Built" means
@@ -41,7 +42,7 @@ In `config/crypt-groups.json`, add two entries to `open` and extend five:
 
 | Clan | Now | After |
 | --- | --- | --- |
-| Caitiff | closed | 3 |
+| Caitiff | closed | 3, opened in wave H3 (§8.3) |
 | Gangrel | closed | 2, 3 |
 | Malkavian | 4, 5 | 3, 4, 5 |
 | Nosferatu | 4, 5 | 3, 4, 5 |
@@ -59,9 +60,8 @@ only their wave.
   Valois Sang (Tremere 3) has basic Necromancy and is admitted in H1.
   Bundle E adds `"nec"` in wave E4. If E4 hasn't landed, H1 must add it.
   `tests/cards/burn-the-equipment.test.ts` asserts the list.
-- `CLANS` (`src/engine/state.ts:161`): **"Caitiff" is missing**. No
-  Caitiff is admitted in H1, so add it in H3 with Eddie Gaines, and not
-  before. `tests/cards/clan-vocabulary.test.ts` asserts the list.
+- `CLANS` (`src/engine/state.ts:161`): "Caitiff" was missing. H3 added it
+  with Eddie Gaines. `tests/cards/clan-vocabulary.test.ts` asserts the list.
 - `config/supported.json`: one line for each built card, wave by wave.
 - Generated files: `src/cards/registry.json`, `src/cards/catalog.json`,
   `src/cards/deck-norms.json`, `data/registry-report.txt`, and
@@ -127,7 +127,7 @@ fuzz decks (`tests/engine/fuzz-game.ts`). Files are in
 (`compile.ts:21455`) has a guard that repeats the list of clauses. A new
 clause that isn't in the guard compiles, typechecks, and offers nothing.
 
-### Wave H1 — the openings and the data vampires (6, plus the 33 free)
+### Wave H1 — the openings and the data vampires (6, plus the 33 free): BUILT
 
 | Card | Decks | Needs | Built? |
 | --- | --- | --- | --- |
@@ -155,7 +155,7 @@ she's influenced out [RTR 20180303].
 - **Ingrid:** **not** in torpor, and **not** in the phase in which she
   enters play. +2 arrives once, not each time that the phase resumes.
 
-### Wave H2 — becoming Anarch, and the cards that need one (6)
+### Wave H2 — becoming Anarch, and the cards that need one (6): BUILT
 
 | Card | Decks | Needs | Built? |
 | --- | --- | --- | --- |
@@ -233,7 +233,9 @@ contests, and title requirements. The printed title stays on the minion.
   an equal capacity, for an ally's bleed, for a bleed of someone else, or
   during a block. After [dom], Freak Drive's superior isn't offered.
 
-### Wave H3 — rushes and one-line crypt rules (6)
+### Wave H3 — rushes and one-line crypt rules (6): BUILT
+
+Open Caitiff group 3 in this wave, with Eddie Gaines (§8.1).
 
 | Card | Decks | Needs | Built? |
 | --- | --- | --- | --- |
@@ -274,7 +276,7 @@ in the end-of-round code.
 - **Eddie:** stays locked for one unlock phase and unlocks at the next. A
   blocked hunt doesn't lock him down. Another card can still unlock him.
 
-### Wave H4 — looks, draws, and the unlock phase (5)
+### Wave H4 — looks, draws, and the unlock phase (5): BUILT
 
 | Card | Decks | Needs | Built? |
 | --- | --- | --- | --- |
@@ -317,7 +319,9 @@ and Kurt print no "ready", so both work in torpor [LSJ 20011022]. Ramona's
   **Not** asked for a Celerity card, for another vampire's Auspex card, or
   for the non-Auspex mode of a card. +1 intercept **not** on a bleed.
 
-### Wave H5 — referendums (4)
+### Wave H5 — referendums (4): BUILT
+
+What was built is in §8.5.
 
 | Card | Decks | Needs | Built? |
 | --- | --- | --- | --- |
@@ -355,7 +359,9 @@ that he starts or that he's drawn into.
   or with too few ready vampires. A prince casts 1 vote and burning the
   Edge gives 2. No vampire gets 4 points. Failed: nobody burns blood.
 
-### Wave H6 — combat (4)
+### Wave H6 — combat (4): BUILT
+
+What was built is in §8.6.
 
 | Card | Decks | Needs | Built? |
 | --- | --- | --- | --- |
@@ -401,7 +407,9 @@ card with counters or a one-round grant. Both go through
   offered a weapon strike or a press to end; the opponent is. Next round,
   both return. With a Trap in play, only one press stands at a time.
 
-### Wave H7 — how an action ends (3)
+### Wave H7 — how an action ends (3): BUILT
+
+§8.7 says where the build differs from this plan.
 
 | Card | Decks | Needs | Built? |
 | --- | --- | --- | --- |
@@ -522,13 +530,13 @@ defects 2 and 3.
 | After wave | B | G | R |
 | --- | ---: | ---: | ---: |
 | Now | 74% | 72% | 81% |
-| H1 | 78% | 79% | 87% |
-| H2 | 91% | 90% | 87% |
-| H3 | 91% | 93% | 90% |
-| H4 | 93% | 94% | 92% |
-| H5 | 99% | 94% | 92% |
-| H6 | 99% | 98% | 94% |
-| H7 | 99% | 99% | 99% |
+| H1 (built) | 78% | 79% | 87% |
+| H2 (built) | 91% | 90% | 87% |
+| H3 (built) | 91% | 93% | 90% |
+| H4 (built) | 93% | 94% | 92% |
+| H5 (built) | 99% | 94% | 92% |
+| H6 (built) | 99% | 98% | 94% |
+| H7 (built) | 99% | 99% | 99% |
 | H8 | **100%** | **100%** | **100%** |
 
 - Each deck waits for one vampire in H8, the riskiest wave.
@@ -656,23 +664,564 @@ that deck R and the V5 Gangrel decks show different lines.
 "Confirmed" means that a script outside the repo ran the engine and showed
 the result. The test suite wasn't run.
 
-1. **A vampire keeps its title's votes and city claim after its sect
-   changes.** Confirmed: a Camarilla prince changed to Sabbat by
+1. **Fixed (§8.2).** **A vampire keeps its title's votes and city claim after
+   its sect changes.** Confirmed: a Camarilla prince changed to Sabbat by
    `MinionSectChanged` still has 2 votes and a city claim. The rulebook says
    that they "lose the benefit of the title" (p. 39). Trophy: Chosen can
-   cause it today. Fix in H2.
-2. **You can control two copies of the same vampire.** Confirmed: with
+   cause it.
+2. **Fixed (§8.1).** **You can control two copies of the same vampire.** Confirmed: with
    Jeremy MacNeil in play and a second, full copy uncontrolled, `inf:out` is
    offered, and both end up ready. The rulebook says "You cannot control
    more than one of the same unique card at a time" (p. 17). Any deck with
    two copies of a vampire can do it. Fix this one on its own, before the
    bundle.
-3. **Two printings of one vampire don't contest.** Confirmed with Theo Bell
+3. **Fixed (§8.1).** **Two printings of one vampire don't contest.** Confirmed with Theo Bell
    (G2) and Theo Bell (G6), which are both in the pool: the sweep compares
-   names that include the group. Fix in H8 with `vampireNameOf`, or with
-   defect 2.
-4. **A locked vampire that's already attempting to block can't use an
-   unlock-and-block card** [ANK 20181122-2]. Read only (`compile.ts:7051`).
-   Bundle E already lists it (E7).
+   names that include the group.
+4. **Fixed (Bundle E, wave E7).** **A locked vampire that's already attempting
+   to block can't use an unlock-and-block card** [ANK 20181122-2]. The Mole's
+   tests cover it.
 5. **`docs/hand-play-design.md` §14.17.15 cites p. 23 for Become Anarch.**
    Read only. It's on p. 24.
+6. **You can play a second copy of a unique library card while your first copy
+   is in a contest.** Read only. `seatControlsCopy` (`compile.ts`) doesn't
+   look at the cards that you hold face down in a contest, and page 17 bars
+   contesting with yourself.
+7. **An effect that returns an ally to play doesn't check for a copy that you
+   already control.** Read only. `ashReviveChoices` checks vampires, since
+   §8.1. It matters only for a unique ally, by hand play (Daemonic
+   Possession).
+8. **The deck builder doesn't warn about two printings of one vampire.** Read
+   only. The caution in `src/ui/deckbuild.ts` counts copies of one card. No
+   two printings in the pool can share a deck today, because their groups
+   aren't consecutive (p. 4). The merge in H8 can make it matter.
+9. **A vampire that wins a title contest loses its city.** Read only.
+   `settleUnlockContests` emits `TitleGranted` without the claim's `city`, and
+   the reducer then deletes `titleCity`. A prince who wins the contest for
+   Paris is no longer the Prince of Paris, so a later claim to that city
+   doesn't contest them. The grant that puts back a title when Political
+   Seizure's contest ends has the same gap.
+10. **Saulot's Guiding Wisdom gives votes, but no title.** Read only. The card
+    says that the bearer "represents a unique Independent title worth
+    2 votes". The engine adds 2 votes, so the bearer counts as untitled: it
+    can take the Become Anarch action, and Go Anarch accepts it.
+11. **The Fee Stakes' extra vote doesn't check the sect.** Read only. The cards
+    say "While this Anarch is Toreador", and `votesWhenCalling` checks only
+    the clan.
+12. **A bot can swap cards on Storage Annex without end.** Confirmed, and older
+    than this wave: in one simulated game in 30 with five preconstructed
+    decks, a bot repeated `ability:Storage Annex:…:swap:…` until the
+    simulator's limit of 20,000 decisions. The swap has no limit per phase.
+13. **`COST_REFUSED` in `src/ui/handcards.ts` says that the Become Anarch action
+    isn't built.** It is now (§8.2), so the reason to refuse Brunhilde (G3 ADV)
+    is out of date. It's for the hand-play session, with
+    `tests/cards/hand-play-brunhilde.test.ts`.
+14. **A vote bought through Mob Rule or Rant! ignores the toll of Alexander
+    Silverson.** Read only. `pollingOptionsFor` sets the offer's `toll` to 1,
+    the price of the vote, and adds nothing for him.
+15. **Mob Rule and Rant! share one count of bought votes.** Read only.
+    `bloodVotesBought` counts by vampire and not by card, so a vote bought
+    through one card uses up the other card's limit.
+16. **Fixed (§8.7).** **A maneuver or press from equipment survives a "cannot
+    use equipment" bar.** Older than this bundle. The same was true of a
+    Discipline, strength, or a cost reduction from equipment, of the
+    equipment that's burned to use it (Leather Jacket), and of Treasured
+    Samadji's dodge.
+17. **Fixed (§8.7).** **A bar played after Sniper Rifle set the range left its
+    bearer with no legal strike.** Confirmed: the strike was committed to a
+    weapon that couldn't be used, so the list of options was empty.
+18. **Fixed (§8.7).** **A retainer stayed silenced after a canceled combat.**
+    Read, and tested since: `cancelCombat` takes the combat frame off the stack without
+    `pop`, so nothing gave the retainer its abilities back.
+19. **A maneuver or press credit stays with a minion whose equipment leaves in
+    the middle of combat.** Read only. The credits are numbers in the combat
+    frame, so stealing or destroying IR Goggles doesn't take the unspent
+    maneuver away.
+20. **After Change of Target, more modifiers and reactions can still be
+    played.** Confirmed: the attempt's window opens again for every seat, and a
+    second Change of Target could be played in it. A ruling says that "no other
+    modifier or reaction can be played afterwards" [RTR 20180719]. Every card
+    that uses `endAction` has the same gap. The Kiss of Ra doesn't (§8.7).
+21. **A combat that Hedonism queued still happens after Change of Target.**
+    Confirmed. "Combat does not occur if the action ends prematurely"
+    [LSJ 20090826].
+22. **Invigorate's "this action" effects reach only the block's combat, and its
+    aggravated hand strikes only the first round.** Read only.
+    `startBlockCombat` copies `actorCombatRider` into the combat, so a rush's
+    combat and a second combat don't get it. `handStrikesThisAction` (§8.7) is a
+    pattern that would fix it.
+
+## 8. What was built
+
+### 8.1 Wave H1, and the same unique vampire (December 24, 2026)
+
+**The rule.** These sentences decide which cards are the same vampire:
+
+- "All crypt cards represent unique minions", and unique cards "with the same
+  name" are contested (p. 17). The group isn't part of the name, so two
+  printings contest.
+- An advanced vampire "will contest other copies of the same vampire (advanced
+  or not) in play" (p. 37). So the advanced marker isn't part of the name
+  either.
+- "You cannot control more than one of the same unique card at a time, and you
+  cannot voluntarily contest cards with yourself". When an effect forces it,
+  "you simply burn the incoming copy" (p. 17).
+- You "cannot bring more than one copy of a unique vampire out"
+  [LSJ 20040722].
+
+**What the engine does.** `vampireNameOf` (`derived.ts`) removes the group and
+the advanced marker from a registry name. `isSecondCopyFor` says whether a
+vampire is a second copy for a Methuselah. The rules apply in these places:
+
+- **Contests:** the sweep, the contested pile, and its claimants compare
+  printed names. Each card keeps its own name in the log.
+- **Influence:** a second copy isn't offered `inf:out`. Transfers onto it stay
+  legal, because page 36 lets you move them to any vampire in your uncontrolled
+  region. It stays there in case the first copy burns, which page 17 suggests.
+- **Gather and Tomb of Rameses III:** neither one offers to move a second copy
+  to the ready region.
+- **Control changes:** a stolen or borrowed vampire burns if its new controller
+  has any printing of it.
+- **Hand play:** an effect that returns a vampire from an ash heap to the ready
+  region skips a second copy.
+- **Bots:** an option to add a transfer to a second copy says so
+  (`secondCopy`), and a bot scores it as a waste. Only the deciding seat sees
+  the option.
+
+**The merge isn't blocked.** Page 37 moves the other version from your
+uncontrolled region onto the one in play. That version stays uncontrolled, and
+transfers onto it stay legal. H8 builds the merge as its own option.
+
+**A reading to confirm.** A vampire that you're contesting is out of play, face
+down. The engine still bars you from influencing out another copy, because the
+new copy would contest your own card.
+
+**The vampires.** All six are data, with no new engine code. The gate admits the
+33 free vampires that §0.2 lists, and no others. The registry calls David
+Morgan "David Morgan, The Scourge (G3)".
+
+**A difference from the plan.** Caitiff group 3 opens in H3, not in H1. It has
+no vampire to admit before Eddie Gaines, and
+`tests/cards/pool-widening.test.ts` requires each open group to admit one.
+
+Evan Klein now has two printings in the pool (G3 and G6), as Theo Bell does.
+They contest.
+
+**Tests:** `tests/engine/unique-vampires.test.ts` and
+`tests/cards/anarchs-data-wave.test.ts`.
+
+### 8.2 Wave H2: becoming Anarch, and dormant titles (December 24, 2026)
+
+**One helper for a sect change.** `EngineOps.changeSect` emits
+`MinionSectChanged`, which does nothing if the sect is already that one. Go
+Anarch, Galaric's Legacy, the Become Anarch action, and Trophy: Chosen call it,
+and H8's merge will. The first change records the printed sect
+(`MinionState.printedSect`), so a vampire that burns goes to the ash heap with
+the sect on its card, and the table can show that the sect changed.
+
+**Titles that don't fit the sect.** "If a vampire with a title changes clans or
+sects to a clan or sect inappropriate for their title, they lose the benefit of
+the title until their clan or sect changes appropriately. If they receive a new
+title, or if their title is contested, they immediately yield the old title"
+(p. 39). So the title is suspended, not lost. It's called dormant, and a vampire
+with a dormant title "counts as untitled" [ANK 20190211].
+
+`src/engine/titles.ts` holds the rule. `titleFitsSect` has the table (pp. 39
+and 40), and `effectiveTitle` returns the title that the vampire has the benefit
+of. The stored `title` doesn't change.
+
+| Titles | Sect |
+| --- | --- |
+| Primogen, prince, justicar, Inner Circle | Camarilla |
+| Bishop, archbishop, priscus, cardinal, regent | Sabbat |
+| Baron | Anarch |
+| Magaji, kholo | Laibon |
+| `votes1`, `votes2` (a printed number of votes) | Any [LSJ 20010714] |
+
+What each reader asks:
+
+- **The benefit** (`effectiveTitle`): votes, ballots, city claims and contests,
+  title requirements, "titled" and "non-titled" in card text, blocks that a
+  title bars, auras, the extra capacity from a Praxis Seizure
+  [TOM 19960210], and bots.
+- **The stored title:** the reducers, the return from an ash heap, and the
+  badge on the table, which adds "(dormant)".
+- **Receiving a title:** "A vampire must belong to the appropriate sect to
+  receive a title" (p. 39), so the Justicar cards offer only Camarilla vampires.
+
+A dormant title claims nothing. When another vampire claims it, the dormant one
+is yielded for good, with no contest. A vampire whose sect changes in the middle
+of a contest yields its claim. Gratiano keeps his 1 ballot, because the ballot
+is his card's and not the title's [LSJ 20040519].
+
+**The Become Anarch action** (p. 24). The option is `anarch:<minion>`.
+
+- **Who:** any ready vampire that is unlocked, untitled, and not Anarch. A
+  dormant title counts as untitled.
+- **Terms:** undirected, at +1 stealth.
+- **Cost:** 2 blood, or 1 if you control another ready Anarch. The cost is set
+  when the action is announced (p. 25) and paid only if it succeeds (p. 27).
+  The option isn't offered to a vampire that can't pay it (p. 9).
+- **Result:** the vampire becomes Anarch. It stays locked, and no card enters
+  play.
+
+The page doesn't limit the action to once each turn. A vampire that succeeds is
+Anarch, so it can't take the action again.
+
+**Bots.** The option carries `sectGain`: the cards in hand and in play that need
+an Anarch, less the cards that need the sect that the vampire leaves. A sect that
+another ready minion already has counts for neither. Bots take the action only
+when the number is above 0. In 30 simulated games with one Anarchs deck (its
+built cards) and four other preconstructed decks, bots took it 13 times, in 13
+games. In 30 games with the other preconstructed decks, they never took it.
+
+**An action directed at several Methuselahs.** Border Skirmish is one action
+directed at each other Methuselah, so each of them may block, clockwise (p. 25).
+`ActionFrame.targetSeats` lists them and `target` is null. `actionTargets` in
+`derived.ts` returns them for any action. The block order, "directed at you", the
+conditions about the target's vampires, and the table's bars use it. A new reader
+of `af.target` must decide which of the two it needs.
+
+**The cards.** All six are specs.
+
+- **Skullduggery:** [obf]'s maneuver uses the existing `actorCombatRider`.
+- **Smash and Grab:** [ani] can't target your own ally or retainer (§5,
+  question 10). [pot] reaches your predator and prey only.
+- **The Mole:** [dom] locks the vampire as part of the effect
+  (`failAction.lockSelf`). If something locks it first, the action doesn't fail.
+
+**Behavior that changed on built cards.** Every built card that reads a title
+follows the rule above. Tremere Justicar no longer offers a Sabbat Tremere, and
+Zane's title needs the right sect.
+
+**Readings to confirm.**
+
+- "Another ready Anarch" counts any ready minion of the Anarch sect, so an
+  Anarch ally lowers the cost.
+- A vampire that became Anarch and then moves to the uncontrolled region keeps
+  the new sect.
+
+**Tests:** `tests/cards/becoming-anarch.test.ts`,
+`tests/engine/become-anarch.test.ts`, `tests/engine/dormant-titles.test.ts`, and
+`tests/ui/sect-badges.test.ts`. The six cards are in the fuzz decks, whose random
+games almost never play them. So a script outside the repo also played 60 random
+games with the bundle's decks and extra copies of the six cards: it played every
+card, and no invariant broke. A Bundle H table belongs in
+`tests/engine/fuzz-decks.ts` when the decks are whole.
+
+### 8.3 Wave H3: rushes and one-line crypt rules (December 24, 2026)
+
+**The opening.** Caitiff group 3 admits Eddie Gaines and no other vampire. Hanna
+Redmonds, Lisa Noble, both cards of Maldavis, Nedal, and Sandra White print
+abilities that aren't built, so they stay out.
+
+**Costs in the Edge.** `rush.cost.edge` prices an action in the Edge.
+
+- The action is offered only while its Methuselah holds the Edge.
+- The Edge burns when the action succeeds [LSJ 20030519]. A blocked action keeps
+  it.
+- If the Edge is gone before resolution, the action succeeds with no effect, so
+  no combat starts [ANK 20220218]. `ActionFrame.costUnpaid` records it.
+
+**Silenced retainers.** `silencesOpposingRetainers` is Stanislava's clause.
+`syncSilencedRetainers` works out from the combat frames which retainers are
+silenced, and makes the entries match. For each one, it moves `statics`, `aura`,
+and `auras` into `PermanentInPlay.silenced`, and puts them back afterward.
+
+- **When it runs:** as combat begins, at each step of a combat, and when a combat
+  frame leaves the stack. So the abilities come back however combat ends, and a
+  retainer that changes minion in the middle is right too.
+- **A burned retainer, or one whose minion leaves play,** takes its record with
+  it, because the record is on the entry. Nothing else lists silenced retainers.
+- **Hooks:** every loop that calls a card's hooks uses `activeEntries()`, which
+  leaves out silenced entries. A search for a card by its ID uses
+  `allEntries()`.
+- **What stays:** the retainer keeps its life, and can still be struck.
+- **The table** shows a "no abilities" badge on the retainer.
+
+**The other cards.**
+
+- **Faruq:** `rush.riders.strength` gives the actor strength in that combat only.
+- **Iliana:** `noContracts` removes her from the targets of the two cards that
+  are contracts. It also counts in torpor [LSJ 20011022].
+- **Ruth McGinley:** `firstStrikeWithGun` asks the strike that she makes.
+- **Eddie Gaines:** `huntSkipsNextUnlock` sets `skipNextUnlock`, so another card
+  can still unlock him.
+
+**Bots** burn the Edge for a rush only when the strike can empty the target, and
+the target can't empty the actor.
+
+**Tests:** `tests/cards/anarchs-rushes.test.ts`, and the badge in
+`tests/ui/sect-badges.test.ts`.
+
+### 8.4 Wave H4: looks, draws, and the unlock phase (December 24, 2026)
+
+**The unlock phase.** Ramona, Gerard Rafin, and Kurt Densch each have an ability
+in their controller's unlock phase, once each phase. "Ready" is asked only where
+it's printed: for Gerard, and for the Gangrel that Ramona takes blood from.
+Ramona and Kurt work in torpor [LSJ 20011022].
+
+- **Ramona** (`unlockBloodFrom`) isn't offered blood that she can't hold.
+- **Kurt** (`unlockTopToBottom`) can look with no blood, because only the move
+  costs any. The move isn't offered when the library has one card, because the
+  card is already at the bottom.
+
+**Hidden cards.** Each look emits `CardsRevealed` to one seat.
+
+- **Gerard** (`unlockPeekPreyHand`): the seeded generator chooses the card. After
+  that, his controller sees it face up in the prey's hand, as with Fortune
+  Teller. The prey sees that a card was looked at, and not which one.
+- **Kurt:** every library stays face down in every view, his controller's
+  included. Only the question's `card` field names the card, and only the
+  deciding seat gets the question. The option IDs (`bury` and `keep`), the
+  labels, the parameters, the frame, and both logs name nothing.
+
+**Beckett** uses a new arm of `grantedAction`, `drawThenDiscard`. A granted
+action is offered once each turn, even if he unlocks. It isn't offered with an
+empty library.
+
+**Ira Rivers: a difference from the plan.** The plan was to ask after the
+replacement, as for Duality. But Duality prints "after you replace", and Ira
+prints "when Ira plays". So `replaceBonusDraw.onPlay` asks as the card is played:
+
+- If the replacement is drawn then, it comes first [LSJ 20050224-4].
+- Read the Winds isn't replaced until after the action. The question still comes
+  as it's played, and doesn't come again with the late replacement.
+- A mode that doesn't require Auspex doesn't count.
+
+**Bots.**
+
+- **Ramona:** only from a Gangrel that has at least 2 more blood than she has.
+- **Beckett:** worth less than playing a card, and not with 6 or fewer cards in
+  the library.
+- **Kurt:** moves a minion card that none of the seat's minions could play, and
+  only with more than 2 blood. The option carries that answer as `dead`, for the
+  seat that saw the card.
+
+**Reading to confirm.** Ira's question comes as the card is played, even when its
+replacement comes later.
+
+**Tests:** `tests/cards/anarchs-looks.test.ts` and
+`tests/ai/information-boundary.test.ts`.
+
+### 8.5 Wave H5: referendums (December 24, 2026)
+
+**Sundown** has the static `ownBloodVote`. The vote is a source of his own,
+`ownblood:<minion>`, with the option ID `vote:ownblood:<minion>:for|against`.
+
+- He uses it once each referendum [ANK 20220705], locked or not. He has to be
+  ready and have the blood.
+- The vote is his, so it goes the same way as his other votes (p. 28), and
+  every bar and toll on them applies. An abstention doesn't give the vote back
+  to buy again.
+
+**Ilyana** uses `ownBloodHuntControllerVotes`, and `interceptForBlood`, a new
+clause for a crypt card. It's offered while she attempts to block and needs the
+intercept (p. 26), once each action.
+
+**Michael** has `lockToChangeVotes` and `combatBeginsDraw`.
+
+- One option names each Camarilla vampire whose votes can change, your own
+  included (§5, question 8). If both ways would change something, a second
+  question asks which way.
+- `votesMayTurn` is the one check for whether a vampire's votes can go a given
+  way. The offer and `changeVotes` both ask it.
+- The draw is asked as combat begins, once each combat, and not with an empty
+  library.
+
+**The impulse after an ability that asks a question.** Using an effect gives the
+impulse back to the acting Methuselah (p. 8). The engine gave it back only when
+the ability left nothing on the stack, so an ability that raised a choice kept
+the cycle where it was. `useAbility` now looks under the choice. This applies to
+every ability in a cycle window that asks a question, not only to Michael's.
+
+**Free States Rant** is `refAllocateBloodBurn`, with Eat the Rich's
+`referendumRiders`. `bloodPointTerms` asks one question at a time:
+
+1. `terms:burns:<vampire>`: which ready vampire gets points.
+2. `terms:points:<n>`: how many, from 1 to 3. If only one number is possible,
+   this isn't asked.
+
+The questions repeat until no points are left. A vampire is asked about once.
+Each offer leaves room for the points that remain, so no answer is a dead end.
+The card isn't offered when the ready vampires can't take every point
+[LSJ 20010810]. A vampire with less blood than its points is a legal choice and
+burns what it has (§5, question 9).
+
+**Bots.**
+
+- They never burn a vampire's last blood for one vote. This also covers the
+  votes that Mob Rule and Rant! sell.
+- Ilyana's intercept is used only when it reaches the action, and not with her
+  last blood.
+- Michael turns a rival's votes only when they go the wrong way or aren't cast.
+- Free States Rant's points go to rival vampires that have blood to lose. The
+  bot's own vampires come last. It votes on the allocation by the same worth.
+
+**Tests:** `tests/cards/anarchs-referendums.test.ts`.
+
+### 8.6 Wave H6: combat (December 24, 2026)
+
+**Frenzy** is the overlay `frenzyMaster`. Any Methuselah can play it out of turn,
+before range in any round, on either combatant that's a ready vampire.
+
+- `CombatFrame.roundFrenzies` holds one entry for each copy: the side of the
+  chosen vampire, and who played the card. The next round clears it.
+- `pressBarred` and the new `equipmentUseBarred` read the entries. Everything
+  that asks "can this minion use equipment?" now calls `equipmentUseBarred`.
+- **The press.** `standProvidedPresses` counts each entry and each Trap with a
+  counter as one press. The first stands before anyone is asked. The rest wait in
+  `trapPressesQueued`, and one takes its place each time that a press to end
+  cancels the one that stands [ANK 20200525-1]. `cf.traps` and its cards work as
+  before.
+- The bar covers everything that equipment gives its bearer, a maneuver or press
+  counted as combat began included (§8.7).
+
+**Xaviar** uses `preventByStrikeSource`, as Kevlar Vest does, for his 1
+prevention. `strengthForBlood` is the new clause for his strength. It has its own
+key in `usedThisCombat`, so one ability doesn't use up the other.
+
+**Ecstatic Agony** puts two statics on its entry.
+
+- `strengthFromLastRound`: `combatStrength` adds `damageTakenLastRound`, which
+  the round change copies from `damageTakenThisRound`. Prevented damage isn't in
+  that count. The bonus is added after an effect that sets strength, as the other
+  one-round bonuses are. Two copies each add it.
+- `continuePressIfDamaged` (superior): `damagedPresses` finds the presses, for
+  the offer and for the use.
+
+**Improvised Tactics** has three effects that last for the combat.
+
+- `pressStepDraw`: the card is drawn as the press step begins, before the first
+  press is asked for, so it can be that press. The discard down comes next.
+- `longRangeStrike`: a `ranged` granted strike that isn't spent. It's offered
+  only at long range, for each strike, additional strikes included. It carries
+  the Discipline, so Increased Strength adds to it [LSJ 20030611].
+- `maneuverForBlood`: the option `maneuver:blood`, beside `maneuver:credit`. Every
+  bar on maneuver credits applies to it.
+
+**Bots.**
+
+- **Frenzy:** only on the minion that the bot's own minion is fighting, only when
+  the bot isn't losing, and only to disarm it or to get a second round that
+  finishes it.
+- **Xaviar:** burns the blood when his hands don't already finish the fight and
+  he keeps more than 1 blood.
+- **Improvised Tactics:** takes the 2R strike at long range, and never burns the
+  last blood for a maneuver.
+
+**Readings to confirm.**
+
+- Tranquility Shield, played later in the same round, cancels Frenzy's press as
+  well as its bars, because the press is an effect of a card used on that vampire.
+- The Improvised Tactics draw comes before the first press, not after the presses.
+
+**Tests:** `tests/cards/anarchs-combat.test.ts`.
+
+### 8.7 "Cannot use equipment", and wave H7 (December 24, 2026)
+
+**The rule.** "The minion cannot use the discipline nor the maneuver provided if
+some effect prevents him to use the equipment" [RTR 20010710]. So a bar takes
+away everything that equipment gives its bearer, for as long as the bar lasts.
+What was used before the bar stays used [TOM 19960326], and what comes from
+anything else stays. The cards that set a bar are Frenzy, for one round, and Form
+of the Bat, Drawing Out the Beast, and Terror Frenzy, for the combat.
+`equipmentUseBarred` is still the one question.
+
+- **Credits.** The pools count every maneuver and press, as before.
+  `CombatFrame.equipmentCredits` says how many of the unspent ones came from
+  equipment. `usableCredits` leaves those out while the bar lasts, and
+  `spendCredit` spends the equipment's first when there's no bar, because it's
+  the one that a later bar would take away.
+- **Statics.** `syncBarredEquipment` works out from the combat frames which
+  equipment can't be used, as `syncSilencedRetainers` does. It moves
+  `EQUIPMENT_USE_STATICS` (granted Disciplines, strength, the cost of cards, and
+  the mandatory press) from `statics` to `PermanentInPlay.withheld`, and puts them
+  back afterward. The rest of the entry stays, so Eye of Hazimel still can't be
+  stolen, and still burns its bearer when it burns.
+- **Abilities.** `addEquipmentAbilities` and Treasured Samadji's strike now ask
+  the same question that weapons, Kevlar Vest, and Bundi asked already. Living
+  Manse isn't equipment while it's in play, so it's still offered.
+- **Talbot's Chainsaw.** Its mandatory press isn't owed by a barred bearer. A
+  ruling lists that press among the presses that a minion "uses"
+  [ANK 20200525-1], and a benefit that isn't optional is still one that the
+  equipment provides [LSJ 19980722] [RTR 20010710].
+- **A strike that's already committed to the weapon** (Sniper Rifle set the
+  range, and then Frenzy came) is no strike, by the ruling that Immortal Grapple
+  already uses [TOM 19951217]. The range stays set.
+- **When a combat frame leaves the stack,** call `syncCombatEntries`.
+  `cancelCombat` didn't, which also left a retainer silenced (§7, row 18).
+
+**Readings to confirm.**
+
+- Learjet's draw and Shilmulo Tarot's draw still work, because the cards say
+  "you", the Methuselah, and the bar is on the minion.
+- Martinelli's Ring still keeps its cards off the bearer. It's a limit on other
+  cards, and nobody uses it.
+
+`tests/cards/equipment-bar.test.ts` sorts every static that built equipment has
+into withheld, credit, or kept, so a new one has to be placed.
+
+**Tests:** `tests/cards/equipment-bar.test.ts`.
+
+**Wave H7: a canceled action.** The Kiss of Ra uses `cancelAction`, and Change of
+Target, Mirror Walk, and Red Herring keep `endAction`. The rulings set the two
+apart: an action that ends early "has reached resolution" [LSJ 20070709], and one
+that The Kiss of Ra stops "has not reached resolution, it is effectively canceled"
+[ANK 20211015].
+
+| | `endAction` | `cancelAction` |
+| --- | --- | --- |
+| Resolution | resolves as unsuccessful (`ActionResolved`) | none (`ActionCanceled`) |
+| Damage after resolution | applied | dropped |
+| After-resolution window | opens | doesn't open |
+| The block attempt's window | opens again (§7, row 20) | closes at once |
+| Penalties "before action resolution" | due | not due [LSJ 19990421] |
+| A combat queued by Hedonism | happens (§7, row 21) | doesn't happen [LSJ 20090826] |
+| The same action again this turn | no | yes, unless a block succeeded earlier |
+
+"The same action again" covers the card's name, the bleed, the political action,
+the hunt that steals blood, and the use of an action that a card in play grants
+(`ActionFrame.entryUse`). An action that was blocked and then continued counts
+[LSJ 20090220] (`ActionFrame.wasBlocked`). That answers §5, question 6, for this
+card: the ruling is more specific than page 20.
+
+**Uncontrollable Rage** is `handStrikesThisAction`. The bonus is on the action
+frame, and `strikeDamageOf` reads it from there. The plan was a field on
+`actorCombatRider`, which reaches only the block's combat, and the card says
+"until the end of the action".
+
+**Force of Will** uses `byLockedMinion` on an action card, which asks
+`canActLocked`. A vampire who is locked already doesn't lock again, so there's no
+`MinionLocked`. `selfDamageAfterAction.evenIfBlocked` queues the damage at the
+announcement. The rest waits for a success, as before.
+
+**The window before the damage.** Cards such as Freak Drive "can be played before
+or after the damage is taken" [LSJ 20010715]. `damageThenWindow` opens the
+after-resolution window before the damage too, when somebody could play in it.
+[PIB 20150915] says the same of every such card, so Daring the Dawn and the other
+`selfDamageAfterAction` cards changed with it. An action that `endAction` ended
+keeps its old order.
+
+**Bots.**
+
+- **Force of Will:** to take the prey's last pool, or for a bleed of 4 or more
+  that doesn't burn the vampire. Never for less, because either version sends the
+  vampire to torpor.
+- **The Kiss of Ra:** only when the block would succeed. The view now says so, in
+  `action.attempt`. The superior is worth more against a bigger blocker, and the
+  basic is for a fight that the vampire would lose.
+- **Uncontrollable Rage:** only for an action that enters combat, which the view
+  gives as `action.entersCombat`. It's played before anyone can block, so a bleed
+  might never use it.
+
+**Readings to confirm.**
+
+- A canceled action doesn't use "after resolution" text on cards in play, such as
+  Forward Momentum.
+- Force of Will's damage isn't printed as "environmental", and Daring the Dawn's
+  is. Both land as damage with no source minion (§5, question 13).
+
+**Tests:** `tests/cards/anarchs-actions.test.ts`. The fuzz check that a lock comes
+right before each announcement now asks, for a card in `BY_LOCKED_VAMPIRE`, that
+the vampire was locked already.

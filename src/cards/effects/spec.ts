@@ -559,6 +559,11 @@ export type EffectPrimitive =
        *  the damage so the question can be asked before it lands
        *  (docs/ledger-closeout.md §10). */
       optOutBlood?: number;
+      /** "…even if the action is blocked" (Force of Will): on an ACTION
+       *  card, queued as the action is announced instead of on its success.
+       *  An action modifier's is queued as it's played either way.
+       *  docs/anarchs-design.md §8.7 */
+      evenIfBlocked?: true;
     }
   // Action-card primitives: what the announced action IS.
   | {
@@ -1244,8 +1249,13 @@ export type EffectPrimitive =
    *  is no blocker to spare — which is what separates this from
    *  `endAction`. A failed bleed transfers no pool, so "burns no pool"
    *  needs no clause of its own.
-   *  docs/last-equipment-modifiers-design.md §6 */
-  | { kind: "failAction" }
+   *  docs/last-equipment-modifiers-design.md §6
+   *
+   *  `lockSelf`: "LOCK THIS VAMPIRE to cause the action to fail" (The Mole).
+   *  The lock is the price, so a locked vampire can't play it, and one that
+   *  is locked by resolution doesn't make the action fail.
+   *  docs/anarchs-design.md §8.2 */
+  | { kind: "failAction"; lockSelf?: true }
   /** "…and the ACTING VAMPIRE GOES TO TORPOR" (Mistaken Identity) — after
    *  `failAction` on the same mode. docs/brujah-antitribu-design.md §9.3 */
   | { kind: "actorToTorpor" }
@@ -1276,6 +1286,22 @@ export type EffectPrimitive =
        *  Tactics). */
       barRepeat?: "minion" | "seat";
     }
+  /** "The block attempt is canceled … and the current action is ended
+   *  (without combat)" (The Kiss of Ra). Not `endAction`: its ruling says
+   *  that the action never reached resolution, so after-resolution damage
+   *  and cards don't happen, and the same action can be taken again. List it
+   *  after the effects that name the blocker. docs/anarchs-design.md §8.7 */
+  | { kind: "cancelAction" }
+  /** "The blocking vampire burns N blood" (The Kiss of Ra), or as much as it
+   *  has, while its attempt is open. */
+  | { kind: "blockerBurnsBlood"; amount: number }
+  /** "…and send the blocking vampire to torpor" (The Kiss of Ra superior). */
+  | { kind: "blockerToTorpor" }
+  /** "This vampire's hand strikes inflict +N damage, aggravated, until the
+   *  end of the action" (Uncontrollable Rage): every round of every combat
+   *  in the action, and all of the damage [LSJ 20011204]. `actorCombatRider`
+   *  reaches only the combat of a block. docs/anarchs-design.md §8.7 */
+  | { kind: "handStrikesThisAction"; bonus: number }
   /** "Minions who attempt to block this action and fail become locked
    *  before action resolution" (Faceless Night). */
   | { kind: "lockFailedBlockers" }
@@ -1530,6 +1556,20 @@ export type EffectPrimitive =
   /** `eachRound` is "ONCE EACH ROUND this combat, this vampire can strike…"
    *  (Kraken's Kiss superior). docs/tzimisce-design.md §8.10 */
   | { kind: "grantStealBloodStrike"; amount: number; eachRound?: true }
+  /** "During the press step each round, draw one card. Discard down to your
+   *  hand size afterward" (Improvised Tactics [aus]), for the rest of the
+   *  combat. Not when combat ends before the step [LSJ 20010312].
+   *  docs/anarchs-design.md §8.6 */
+  | { kind: "pressStepDraw" }
+  /** "At long range, each round, this minion may strike for NR damage each
+   *  strike" (Improvised Tactics [pot]), for the rest of the combat. The
+   *  strike requires the Discipline the card was played with
+   *  [LSJ 20030611]. docs/anarchs-design.md §8.6 */
+  | { kind: "longRangeStrike"; damage: number }
+  /** "Once each round, this vampire may burn N blood to get one maneuver"
+   *  (Improvised Tactics [pro]), for the rest of the combat. The blood isn't
+   *  a card cost [ANK 20210226]. docs/anarchs-design.md §8.6 */
+  | { kind: "maneuverForBlood"; blood: number }
   /** "Burn N blood to cancel the opposing minion's STRIKE CARD as it is
    *  played, and its cost is not paid (the minion chooses a strike
    *  again)" (Anticipation superior) — the Vozhd of Gravesend's clause
@@ -2321,6 +2361,12 @@ export type EffectPrimitive =
       /** Points per chosen minion. */
       pointsEach: number;
     }
+  /** "Allocate X points among one or more ready vampires, where X is half
+   *  the capacity of the acting vampire (rounded up). No more than N points
+   *  can be allocated to each vampire. … each vampire burns 1 blood for each
+   *  point" (Free States Rant). One vampire at a time (`bloodPointTerms`).
+   *  docs/anarchs-design.md §8.5 */
+  | { kind: "refAllocateBloodBurn"; maxEach: number }
   | {
       kind: "refChooseSeatsBurn";
       base: number;
@@ -2685,6 +2731,17 @@ export type EffectPrimitive =
    *  is a target (no "ready", §6.2); a vampire with no blood is not, as
    *  the burn would do nothing. docs/tremere-antitribu-design.md §6.1 */
   | { kind: "actionBurnBloodOrDamage"; blood: number; damage: number }
+  /** "Ⓓ BURN N LIFE from an ally or retainer" (Smash and Grab) — a burn, not
+   *  damage, so nothing prevents it. One list of other Methuselahs' allies
+   *  and retainers, whatever their life; not your own, because the card
+   *  prints Ⓓ (owner, docs/anarchs-design.md §5 question 10). An ally rides
+   *  as `targetMinion`, a retainer as `targetPermanent`. §8.2 */
+  | { kind: "actionBurnLife"; amount: number }
+  /** "Ⓓ EACH OTHER METHUSELAH discards one card at random from his or her
+   *  hand" (Border Skirmish) — one action directed at all of them, so each
+   *  may block, clockwise (p. 25). An empty hand discards nothing, and a
+   *  hand draws back up (p. 7). docs/anarchs-design.md §8.2 */
+  | { kind: "actionOthersDiscardRandom" }
   /** "Draw N cards. Discard down to your hand size afterward" (Distraction
    *  basic) — a draw with no target, kept beside the family because it is the
    *  other half of one of its cards. §3 */
@@ -2770,6 +2827,8 @@ export type EffectPrimitive =
        *  `ownStealth` is its stealth. docs/brujah-camarilla-design.md §11 */
       includeOwn?: boolean;
       ownStealth?: number;
+      /** "…a location controlled by YOUR PREDATOR OR PREY" (Smash and Grab). */
+      seats?: "predatorOrPrey";
     }
   /** "Ⓓ Steal an ally controlled by another Methuselah" (Entrancement) —
    *  control moves on a successful action; the target is fixed at
@@ -3593,6 +3652,15 @@ export interface CardSpec {
        *  it, a vampire in torpor is a legal target (owner ruling
        *  2026-12-02; docs/tremere-antitribu-design.md §6.7). */
       readyOnly?: boolean;
+      /** "…on a ready NON-TITLED, NON-ANARCH vampire" (Galaric's Legacy). A
+       *  dormant title counts as untitled [ANK 20190211], and a minion with
+       *  no sect meets `notSect`. docs/anarchs-design.md §8.2 */
+      untitled?: true;
+      notSect?: Sect[];
+      /** "…to MAKE THEM ANARCH" (Galaric's Legacy): the bearer joins this
+       *  sect just before the card lands, so its own `burnOnSectChange`
+       *  isn't set off by it. docs/anarchs-design.md §8.2 */
+      becomesSect?: Sect;
       /** "Put this card on a BLACK HAND vampire" (Dominion) — the
        *  `blackHand` tag on an attached entry, the trait `notBlackHand`
        *  reads. docs/malkavian-design.md §8 */
@@ -4386,6 +4454,21 @@ export interface CardSpec {
      *  phase, Radu can gain 1 blood" (Radu Bistri). Once per phase, with the
      *  named card under any controller. docs/tzimisce-design.md §1, E2 */
     unlockGainIfInPlay?: { card: string; amount: number };
+    /** "During your unlock phase, you may move 1 blood from any ready Gangrel
+     *  you control to Ramona." `unlockBloodToUncontrolled` the other way, once
+     *  per phase. Only the source has to be ready: the bearer can be in
+     *  torpor [LSJ 20011022]. docs/anarchs-design.md §8.4 */
+    unlockBloodFrom?: { clan: string; amount: number };
+    /** "During your unlock phase, if Gerard is ready, you may look at 1 card
+     *  at random from your prey's hand." Fortune Teller's
+     *  `peekPreyRandomCard` in another phase, with "ready" printed.
+     *  docs/anarchs-design.md §8.4 */
+    unlockPeekPreyHand?: true;
+    /** "During your unlock phase, you may look at the top card of your
+     *  library, and Kurt may burn 1 blood to move that card to the bottom of
+     *  your library." Only the question's `card` names it, and only its
+     *  controller gets the question. docs/anarchs-design.md §8.4 */
+    unlockTopToBottom?: { blood: number };
     /** Abilities an ALLY's own card text gives it, all keyed on the
      *  self-attached entry (docs/vozhd-allies-design.md §4). */
     allyAbilities?: {
@@ -4951,7 +5034,12 @@ export interface CardSpec {
          *  own [PIB 20121028]. `notSect` and `minCapacity` say who is legal,
          *  at announcement and again at resolution.
          *  docs/lasombra-design.md §8.8 */
-        | "unlockVampire";
+        | "unlockVampire"
+        /** `drawThenDiscard` — "Beckett can allow you to draw 3 cards from
+         *  your library as a +1 stealth action. Discard down to your hand
+         *  size afterward": `amount` cards, or what's left. Not offered with
+         *  an empty library. docs/anarchs-design.md §8.4 */
+        | "drawThenDiscard";
       /** Who may take the action. Omitted: the card's own minion (the
        *  bearer, or the ally or retainer itself). `"controller"`: "ANY
        *  MINION YOU CONTROL may …" (Cairo Int'l Airport), a seat card
@@ -5006,7 +5094,8 @@ export interface CardSpec {
       /** Ⓓ — directed at the target's controller, who alone may block
        *  (p. 25). Undirected otherwise, so anyone may. */
       directed?: boolean;
-      /** Blood added (`addBlood`) or cards looked at (`reorderTop`). */
+      /** Blood added (`addBlood`), cards looked at (`reorderTop`), or cards
+       *  drawn (`drawThenDiscard`). */
       amount?: number;
       /** `addBlood`: "…to a ready VAMPIRE you control" (Procurer), where
        *  Seraphina's arm says "minion" and reaches allies too.
@@ -5136,6 +5225,24 @@ export interface CardSpec {
      *  Resolution" [ANK 20231124] [LSJ 19970718]. Not "(limited)": p. 20's
      *  rule is about action modifier cards. docs/lasombra-design.md §8.2 */
     bleedForBlood?: { blood: number; amount: number; oncePerTurn?: true };
+    /** "Once each action, Ilyana may burn N blood to get +M intercept":
+     *  while they attempt to block and need it (p. 26). The equipment
+     *  clause of the same name asks a Discipline and has no limit.
+     *  docs/anarchs-design.md §8.5 */
+    interceptForBlood?: { blood: number; amount: number };
+    /** "Once each combat, before range is determined, he may burn N blood to
+     *  get +M strength for the remainder of combat" (Xaviar).
+     *  docs/anarchs-design.md §8.6 */
+    strengthForBlood?: { blood: number; amount: number };
+    /** "You may lock Michael during a referendum to change the votes and
+     *  ballots of a \<sect\> vampire to votes and ballots of your choice":
+     *  once each referendum, even if he unlocks [LSJ 20041207], and in
+     *  torpor [LSJ 20011022]. docs/anarchs-design.md §8.5 */
+    lockToChangeVotes?: { sect: Sect };
+    /** "When Michael enters combat, you may draw N card. Discard down to
+     *  your hand size afterward." Asked as each combat begins, never in a
+     *  later round. docs/anarchs-design.md §8.5 */
+    combatBeginsDraw?: number;
     /** "You may burn this card when a \<Sabbat vampire\> attempts to block
      *  the vampire with this card. That blocking attempt fails, and that
      *  minion can't attempt to block this action again" (Vaulderie). "You"
@@ -5157,6 +5264,11 @@ export interface CardSpec {
      *  Free, unlike Fiendish Tongue's `discardPhaseUnlockOnBleed`.
      *  docs/lasombra-design.md §8.9 */
     freeDiscardUnlockOnPass?: true;
+    /** "If \<this vampire\> successfully hunts, he does not unlock as normal
+     *  during his next unlock phase" (Eddie Gaines): the bearer's own hunt,
+     *  and the one-shot `MinionState.skipNextUnlock`, so another card can
+     *  still unlock him. docs/anarchs-design.md §8.3 */
+    huntSkipsNextUnlock?: true;
     /** "If the attached vampire is burned or sent to torpor, this card is
      *  burned and the acting vampire gets +X votes, where X is the number of
      *  non-contested votes this vampire has" (Political Struggle). It also
@@ -5615,7 +5727,14 @@ export interface CardSpec {
    *  docs/wraith-zombie-design.md §4 */
   rush?: {
     targets: "minion" | "vampire";
-    cost?: { blood?: number; pool?: number };
+    /** `edge`: "If you control the Edge, Hrothulf can BURN IT to enter combat
+     *  …": offered only to the Methuselah who has the Edge, and burned only
+     *  if the action succeeds [LSJ 20030519]. docs/anarchs-design.md §8.3 */
+    cost?: { blood?: number; pool?: number; edge?: true };
+    /** "In that combat, Faruq gets +1 strength": for the rush's own combat,
+     *  never for the one that a block starts (p. 27).
+     *  docs/anarchs-design.md §8.3 */
+    riders?: { strength?: number };
     /** "…can enter combat with a LOCKED vampire" (Nathaniel Bordruff).
      *  `enumerateRushTargets` has always understood this; no crypt card
      *  had asked for it (docs/crypt-wave-2.md §1). */

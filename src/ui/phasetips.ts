@@ -18,6 +18,7 @@ import {
   blockEligibleSeats,
   findMinion,
   huntedControllerVotes,
+  ownBloodVoteOf,
   vampireBallots,
   vampireMayVote,
   vampireVotes,
@@ -189,11 +190,16 @@ function referendumTip(state: GameState, rf: ReferendumFrame, me: SeatId): strin
     const v = vampireVotes(state, rf, m);
     return v.votes + Math.max(v.for, v.against) > 0;
   });
+  // Sundown's vote, bought by his own text.
+  const seller = (seat?.minions ?? []).find(
+    (m) => m.kind === "vampire" && vampireMayVote(rf, m) && ownBloodVoteOf(rf, m) !== null,
+  );
   // Ilyana Ravidovich's votes, her controller's own (§14.17.20).
   const hunted = huntedControllerVotes(state, rf, me);
   const sources = [
     titled ? "your titled vampires" : null,
     hunted ? `${hunted.vampire.name}'s ability` : null,
+    seller ? `${seller.name}'s ability` : null,
     state.edge === me ? "the Edge" : null,
   ]
     .filter((s): s is string => s !== null)

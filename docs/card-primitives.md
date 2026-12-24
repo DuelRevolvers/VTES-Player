@@ -298,6 +298,73 @@ and §8.11 (tests/cards/lasombra-kernel-masters.test.ts):
 | `bearerPoison` | 1 counter for each card of a Discipline that the bearer plays, and a burn when they pass its capacity | Vicissitude Poisoning |
 | `contestLocation` | contest another Methuselah's location as if this were the same card | Political Seizure |
 
+Shapes from docs/anarchs-design.md §8.2 (tests/cards/becoming-anarch.test.ts):
+
+| Field | What it does | Card |
+|---|---|---|
+| `permanent.attach.becomesSect` | the vampire that this card goes on changes sect, before the card lands | Galaric's Legacy |
+| `permanent.attach.untitled`, `notSect` | only a non-titled vampire, or one of no listed sect | Galaric's Legacy |
+| `actionOthersDiscardRandom` | an action directed at each other Methuselah, who each discard 1 card at random | Border Skirmish |
+| `actionBurnLife` | a directed action that burns life from another Methuselah's ally or retainer | Smash and Grab |
+| `actionOnPermanent.seats: "predatorOrPrey"` | only your predator's or prey's cards | Smash and Grab |
+| `failAction.lockSelf` | lock the reacting minion to make the action fail | The Mole |
+
+Shapes from docs/anarchs-design.md §8.3 (tests/cards/anarchs-rushes.test.ts) and
+§8.4 (tests/cards/anarchs-looks.test.ts):
+
+| Field | What it does | Card |
+|---|---|---|
+| `rush.cost.edge` | a crypt rush that burns the Edge if it succeeds | Hrothulf |
+| `rush.riders.strength` | strength for the actor in the rush's combat | Faruq |
+| `statics.noContracts` | contracts can't be placed on the vampire | Iliana |
+| `statics.firstStrikeWithGun` | first strike with a gun only | Ruth McGinley |
+| `statics.silencesOpposingRetainers` | the opposing minion's retainers lose their abilities for the combat | Stanislava |
+| `huntSkipsNextUnlock` | after a successful hunt, no normal unlock in the next unlock phase | Eddie Gaines |
+| `unlockBloodFrom` | in your unlock phase, move blood from your ready vampire of a clan to this one | Ramona |
+| `unlockPeekPreyHand` | in your unlock phase, if ready, look at a random card in your prey's hand | Gerard Rafin |
+| `unlockTopToBottom` | in your unlock phase, look at your top library card, and burn blood to move it to the bottom | Kurt Densch |
+| `grantedAction.do: "drawThenDiscard"` | an action that draws cards, then discards down | Beckett |
+| `replaceBonusDraw.onPlay` | the additional draw is asked as the card is played, not as it's replaced | Ira Rivers |
+
+Shapes from docs/anarchs-design.md §8.5 (tests/cards/anarchs-referendums.test.ts)
+and §8.6 (tests/cards/anarchs-combat.test.ts):
+
+| Field | What it does | Card |
+|---|---|---|
+| `statics.ownBloodVote` | once each referendum, burn blood for the vampire's own votes | Sundown |
+| `interceptForBlood` (crypt) | once each action, burn blood for intercept | Ilyana Ravidovich |
+| `lockToChangeVotes` | lock to change the votes and ballots of a vampire of one sect | Michael Luther |
+| `combatBeginsDraw` | you can draw as the vampire enters combat, then discard down | Michael Luther |
+| `refAllocateBloodBurn` | allocate points among ready vampires, who each burn that much blood | Free States Rant |
+| `strengthForBlood` | once each combat, before range, burn blood for strength | Xaviar |
+| `statics.strengthFromLastRound` | strength equal to the damage taken in the previous round | Ecstatic Agony |
+| `statics.continuePressIfDamaged` | once each combat, a press to continue in a round that did damage | Ecstatic Agony |
+| `pressStepDraw` | each press step, draw 1 card and discard down | Improvised Tactics |
+| `longRangeStrike` | strike for ranged damage at long range, for the rest of the combat | Improvised Tactics |
+| `maneuverForBlood` | once each round, burn blood for a maneuver | Improvised Tactics |
+
+Shapes from docs/anarchs-design.md §8.7 (tests/cards/anarchs-actions.test.ts):
+
+| Field | What it does | Card |
+|---|---|---|
+| `cancelAction` | cancel the block attempt and the action before it resolves; put it last in the mode | The Kiss of Ra |
+| `blockerBurnsBlood` | the minion attempting to block burns blood | The Kiss of Ra |
+| `blockerToTorpor` | the minion attempting to block goes to torpor | The Kiss of Ra |
+| `handStrikesThisAction` | the vampire's hand strikes do more, aggravated damage in every combat of the action | Uncontrollable Rage |
+| `selfDamageAfterAction.evenIfBlocked` | on an action card, the damage comes whether or not the action succeeds | Force of Will |
+| `usable: ["byLockedMinion"]` on an action card | only a locked vampire can take the action, and it doesn't lock again | Force of Will |
+
+Use `cancelAction` only when a ruling says that the action never reached
+resolution. Otherwise, use `endAction`.
+
+Ask whether a minion can use equipment with `equipmentUseBarred`, not with
+`cf.restrict`: Frenzy bars it for one round only.
+
+Read a title with `effectiveTitle`, not with `m.title`: a title that doesn't fit
+its vampire's sect gives nothing (p. 39). Read who an action is directed at with
+`actionTargets` or `actionDirectedAt`, not with `af.target`, unless the action
+is a bleed.
+
 The hook `onActionEnded` fires as an action leaves the stack, successful or
 not, before any combat that it queued.
 

@@ -471,9 +471,14 @@ describe("the reader, on the real cards", () => {
   };
 
   it("admits the pattern A cards", () => {
-    for (const n of ["Truth in Ink", "Mole's Tunneling", "The Kiss of Ra", "Mental Maze", "Phantom Speaker"]) {
+    for (const n of ["Truth in Ink", "Mole's Tunneling", "Mental Maze", "Phantom Speaker"]) {
       expect(read(n).name).toBe(n);
     }
+    // The Kiss of Ra is built since Bundle H's wave H7. Its line is still
+    // read, and no unbuilt card prints it.
+    const kiss = handCardDef(index.byName.get("the kiss of ra")!);
+    if (!("def" in kiss)) throw new Error(kiss.refused);
+    expect(kiss.def.timing).toEqual(["blockerNoFortitude"]);
   });
 
   it("Faerie Wards, refused 0.12.56 to 0.12.93, is dealt: its superior line's 'does not unlock as normal' is the skipUnlock tool (§12.6)", () => {

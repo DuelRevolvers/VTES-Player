@@ -41,6 +41,11 @@ Nosferatu and Sabbat Banu Haqim all exist in the V5 crypt, so
 `camarillaOnly` decides whether they can be made justicar. The tests
 assert it both ways with the same fixture.
 
+**Corrected December 24, 2026.** The clause doesn't decide it. "A vampire
+must belong to the appropriate sect to receive a title" (p. 39), and
+justicar is a Camarilla title, so all eight cards offer only Camarilla
+vampires. See `docs/anarchs-design.md` §8.2.
+
 ## §3 What it found: two Justicars shipped without `unique`
 
 *"The **unique** Camarilla title of Malkavian Justicar."*
@@ -93,7 +98,8 @@ questions, not eight repetitions of one card:
   a vote cast at all can only be the card's own;
 - Lasombra Justicar offers the Camarilla Lasombra and **not** the Sabbat
   one;
-- Tremere Justicar offers **both**, because it does not print the clause.
+- Tremere Justicar doesn't print the clause, and doesn't offer the Sabbat
+  Tremere either (p. 39; see the correction in §2).
 
 There was no Justicar scenario test at all before this wave; the two in
 the pool were covered only by appearing in the fuzz decks.

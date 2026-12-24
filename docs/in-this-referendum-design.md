@@ -60,9 +60,9 @@ The payout is `refChooseSeatsBurn` with a new sibling to `capBonus`:
 `titledBonus` — "+3 if they control a ready TITLED vampire" — asked of the same
 ready vampires.
 
-Its twin, **Free States Rant**, prints the identical vote clause and stays out:
-it allocates points among **vampires**, and the only allocation primitive
-(`refAllocateBurn`) allocates among seats.
+Its twin, **Free States Rant**, prints the identical vote clause. It allocates
+points among **vampires**, so it has its own primitive, `refAllocateBloodBurn`
+(`docs/anarchs-design.md` §8.5).
 
 ## 4. Istanbul, and a correction to wave 93
 

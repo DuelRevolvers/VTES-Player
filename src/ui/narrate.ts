@@ -300,6 +300,7 @@ const SOURCES: Record<ActionKind | "unlock-and-block", string> = {
   diablerize: "diablerie",
   rescue: "rescue",
   equip: "equip",
+  becomeAnarch: "becoming Anarch",
   cardEffect: "the action",
   "unlock-and-block": "unlocking to block",
 };
@@ -390,7 +391,8 @@ function sentence(ev: GameEvent, state: GameState): LogLine | null {
     // -- actions -----------------------------------------------------------
     case "ActionAnnounced": {
       const who = M(ev.acting);
-      const at = ev.target ? ` targeting ${ev.target}` : "";
+      const seats = ev.targetSeats ?? (ev.target ? [ev.target] : []);
+      const at = seats.length > 0 ? ` targeting ${seats.join(" and ")}` : "";
       const kind =
         ev.actionKind === "bleed"
           ? `bleeds ${ev.target ?? "their prey"}`
@@ -404,6 +406,8 @@ function sentence(ev: GameEvent, state: GameState): LogLine | null {
                   ? "attempts a rescue"
                   : ev.actionKind === "equip"
                     ? "equips from another minion"
+                    : ev.actionKind === "becomeAnarch"
+                    ? "tries to become Anarch"
                     : // NAME THE ACTION. A card-driven action used to read
                     // "takes an action", which is the commonest line in
                     // the game saying the least of any of them; the card
@@ -423,6 +427,8 @@ function sentence(ev: GameEvent, state: GameState): LogLine | null {
     case "CardResolved":
       // "X plays Y" has already said it.
       return null;
+    case "ActionCanceled":
+      return { text: "The action is canceled.", weight: "normal" };
     case "CardPlayed":
       return {
         text: `${ev.minion ? M(ev.minion) : ev.seat} plays ${ev.name}${
@@ -833,6 +839,11 @@ function sentence(ev: GameEvent, state: GameState): LogLine | null {
     case "ContestWon":
       return {
         text: `${ev.seat} wins the contest for ${ev.name}; it returns, unlocked.`,
+        weight: "major",
+      };
+    case "MinionSectChanged":
+      return {
+        text: `${m(ev.minion)} becomes ${ev.sect[0]!.toUpperCase()}${ev.sect.slice(1)}.`,
         weight: "major",
       };
     case "TitleContested":

@@ -1,5 +1,5 @@
 {
- "fetchedAt": "2026-12-24T04:52:39.283Z",
+ "fetchedAt": "2026-12-24T14:09:58.780Z",
  "pool": [
   "Fifth Edition",
   "Fifth Edition (Anarch)",
@@ -2510,6 +2510,27 @@
      "Sabbat War",
      "Third Edition",
      "Print on Demand"
+    ]
+   },
+   "supported": true
+  },
+  "100240": {
+   "card": {
+    "kind": "library",
+    "id": 100240,
+    "name": "Border Skirmish",
+    "types": [
+     "Action"
+    ],
+    "clans": [],
+    "disciplines": [],
+    "poolCost": null,
+    "bloodCost": null,
+    "cardText": "+1 stealth action. Requires a ready anarch.\nⒹ Each other Methuselah discards one card at random from his or her hand, and this anarch unlocks at the end of the turn.",
+    "burnOption": false,
+    "image": "https://static.krcg.org/card/borderskirmish.jpg",
+    "sets": [
+     "Anarchs"
     ]
    },
    "supported": true
@@ -6473,6 +6494,30 @@
    },
    "supported": true
   },
+  "100611": {
+   "card": {
+    "kind": "library",
+    "id": 100611,
+    "name": "Ecstatic Agony",
+    "types": [
+     "Action"
+    ],
+    "clans": [],
+    "disciplines": [
+     "aus"
+    ],
+    "poolCost": null,
+    "bloodCost": null,
+    "cardText": "+1 stealth action.\n[aus] Put this card on this acting vampire. Each round of combat, this vampire gets +X strength, where X is the amount of damage successfully inflicted on this vampire in the previous round of this combat.\n[AUS] As above, and once per combat, this vampire may press to continue combat if any damage has been successfully inflicted on him or her in the current round.",
+    "burnOption": false,
+    "image": "https://static.krcg.org/card/ecstaticagony.jpg",
+    "sets": [
+     "Final Nights",
+     "Anarchs"
+    ]
+   },
+   "supported": true
+  },
   "100616": {
    "card": {
     "kind": "library",
@@ -8223,6 +8268,33 @@
    },
    "supported": true
   },
+  "100759": {
+   "card": {
+    "kind": "library",
+    "id": 100759,
+    "name": "Force of Will",
+    "types": [
+     "Action"
+    ],
+    "clans": [],
+    "disciplines": [
+     "for"
+    ],
+    "poolCost": null,
+    "bloodCost": 1,
+    "cardText": "Only usable by a locked vampire.\n[for] Ⓓ Bleed with +1 bleed. After resolution, this vampire takes 2 unpreventable aggravated damage even if the action is blocked.\n[FOR] As above, but with +2 bleed, and the acting vampire takes only 1 unpreventable aggravated damage.",
+    "burnOption": false,
+    "image": "https://static.krcg.org/card/forceofwill.jpg",
+    "sets": [
+     "Dark Sovereigns",
+     "Final Nights",
+     "Anarchs",
+     "Kindred Most Wanted",
+     "Third Edition"
+    ]
+   },
+   "supported": true
+  },
   "100760": {
    "card": {
     "kind": "library",
@@ -8605,6 +8677,56 @@
    },
    "supported": true
   },
+  "100790": {
+   "card": {
+    "kind": "library",
+    "id": 100790,
+    "name": "Free States Rant",
+    "types": [
+     "Political Action"
+    ],
+    "clans": [],
+    "disciplines": [],
+    "poolCost": null,
+    "bloodCost": null,
+    "cardText": "Requires an Independent or Anarch vampire.\nAllocate X points among one or more ready vampires, where X is half the capacity of the acting vampire (rounded up). No more than 3 points points can be allocated to each vampire. Successful referendum means each vampire burns 1 blood for each point allocated. In this referendum, non-priscus titles are worth 1 less vote each, priscus title is worth 1 less ballot, and burning the Edge is worth 1 additional vote.",
+    "burnOption": false,
+    "image": "https://static.krcg.org/card/freestatesrant.jpg",
+    "sets": [
+     "Final Nights",
+     "Anarchs",
+     "Kindred Most Wanted",
+     "Lords of the Night"
+    ]
+   },
+   "supported": true
+  },
+  "100791": {
+   "card": {
+    "kind": "library",
+    "id": 100791,
+    "name": "Frenzy",
+    "types": [
+     "Master"
+    ],
+    "clans": [],
+    "disciplines": [],
+    "poolCost": null,
+    "bloodCost": null,
+    "cardText": "Master: out-of-turn. Frenzy.\nOnly usable before range is chosen. Choose a vampire in combat. In this round, that vampire cannot use equipment and cannot use presses to end combat. This round has a press, only usable to continue combat.",
+    "burnOption": false,
+    "image": "https://static.krcg.org/card/frenzy.jpg",
+    "sets": [
+     "Jyhad",
+     "Vampire: The Eternal Struggle",
+     "Camarilla Edition",
+     "Anarchs",
+     "Legacies of Blood",
+     "Third Edition"
+    ]
+   },
+   "supported": true
+  },
   "100793": {
    "card": {
     "kind": "library",
@@ -8666,6 +8788,27 @@
     "sets": [
      "Gehenna",
      "Echoes of Gehenna"
+    ]
+   },
+   "supported": true
+  },
+  "100798": {
+   "card": {
+    "kind": "library",
+    "id": 100798,
+    "name": "Galaric's Legacy",
+    "types": [
+     "Master"
+    ],
+    "clans": [],
+    "disciplines": [],
+    "poolCost": null,
+    "bloodCost": null,
+    "cardText": "Trifle.\nPut this card on a ready non-titled, non-Anarch vampire you control to make them Anarch. If this vampire changes sects, burn this card.",
+    "burnOption": false,
+    "image": "https://static.krcg.org/card/galaricslegacy.jpg",
+    "sets": [
+     "Anarchs"
     ]
    },
    "supported": true
@@ -8966,6 +9109,27 @@
      "Vampire: The Eternal Struggle",
      "Sabbat",
      "Kindred Most Wanted"
+    ]
+   },
+   "supported": true
+  },
+  "100840": {
+   "card": {
+    "kind": "library",
+    "id": 100840,
+    "name": "Go Anarch",
+    "types": [
+     "Action"
+    ],
+    "clans": [],
+    "disciplines": [],
+    "poolCost": null,
+    "bloodCost": null,
+    "cardText": "+1 stealth action. Requires a ready non-titled, non-Anarch vampire.\nPut this card on the acting vampire; they become Anarch and unlock. If this vampire changes sects, burn this card.",
+    "burnOption": false,
+    "image": "https://static.krcg.org/card/goanarch.jpg",
+    "sets": [
+     "Anarchs"
     ]
    },
    "supported": true
@@ -9978,6 +10142,31 @@
    },
    "supported": true
   },
+  "100965": {
+   "card": {
+    "kind": "library",
+    "id": 100965,
+    "name": "Improvised Tactics",
+    "types": [
+     "Combat"
+    ],
+    "clans": [],
+    "disciplines": [
+     "aus",
+     "pot",
+     "pro"
+    ],
+    "poolCost": null,
+    "bloodCost": null,
+    "cardText": "Requires a ready anarch. Only usable before range is determined on the first round. A minion can play only 1 Improvised Tactics each combat.\n[aus] During the press step each round, draw one card. Discard down to your hand size afterward.\n[pot] At long range, each round, this minion may strike for 2R damage each strike.\n[pro] Once each round, this vampire may burn 1 blood to get one maneuver.",
+    "burnOption": false,
+    "image": "https://static.krcg.org/card/improvisedtactics.jpg",
+    "sets": [
+     "Anarchs"
+    ]
+   },
+   "supported": true
+  },
   "100968": {
    "card": {
     "kind": "library",
@@ -10917,6 +11106,33 @@
     "image": "https://static.krcg.org/card/kingstonpenitentiaryontario.jpg",
     "sets": [
      "Kindred Most Wanted"
+    ]
+   },
+   "supported": true
+  },
+  "101062": {
+   "card": {
+    "kind": "library",
+    "id": 101062,
+    "name": "The Kiss of Ra",
+    "types": [
+     "Action Modifier"
+    ],
+    "clans": [],
+    "disciplines": [
+     "for"
+    ],
+    "poolCost": null,
+    "bloodCost": 3,
+    "cardText": "Only usable when a vampire who does not have Fortitude [for] attempts to block this acting minion.\n[for] The block attempt is canceled, the blocking vampire burns 2 blood, and the current action is ended (without combat).\n[FOR] As above, and send the blocking vampire to torpor.",
+    "burnOption": false,
+    "image": "https://static.krcg.org/card/kissofrathe.jpg",
+    "sets": [
+     "Ancient Hearts",
+     "Final Nights",
+     "Camarilla Edition",
+     "Anarchs",
+     "Legacies of Blood"
     ]
    },
    "supported": true
@@ -12691,6 +12907,31 @@
     "sets": [
      "Anarchs",
      "Kindred Most Wanted"
+    ]
+   },
+   "supported": true
+  },
+  "101233": {
+   "card": {
+    "kind": "library",
+    "id": 101233,
+    "name": "The Mole",
+    "types": [
+     "Reaction"
+    ],
+    "clans": [],
+    "disciplines": [
+     "ani",
+     "cel",
+     "dom"
+    ],
+    "poolCost": null,
+    "bloodCost": null,
+    "cardText": "Requires a ready anarch. Only usable when a non-anarch minion is acting.\n[ani] Only usable by a locked vampire. This vampire unlocks and attempts to block.\n[cel] +1 intercept. Not usable if the acting minion has Celerity [cel].\n[dom] Only usable when you are being bled by a younger vampire. Lock this vampire to cause the action to fail.",
+    "burnOption": false,
+    "image": "https://static.krcg.org/card/molethe.jpg",
+    "sets": [
+     "Anarchs"
     ]
    },
    "supported": true
@@ -18454,6 +18695,31 @@
    },
    "supported": true
   },
+  "101796": {
+   "card": {
+    "kind": "library",
+    "id": 101796,
+    "name": "Skullduggery",
+    "types": [
+     "Action"
+    ],
+    "clans": [],
+    "disciplines": [
+     "obf",
+     "pre",
+     "pro"
+    ],
+    "poolCost": null,
+    "bloodCost": null,
+    "cardText": "Requires a ready anarch.\n[obf] Ⓓ Bleed at +1 stealth, with an optional maneuver in the resulting combat if the action is blocked.\n[pre] Ⓓ Bleed at +1 bleed.\n[pro] Ⓓ Bleed at +1 stealth.",
+    "burnOption": false,
+    "image": "https://static.krcg.org/card/skullduggery.jpg",
+    "sets": [
+     "Anarchs"
+    ]
+   },
+   "supported": true
+  },
   "101798": {
    "card": {
     "kind": "library",
@@ -18638,6 +18904,32 @@
     "image": "https://static.krcg.org/card/slumhuntingground.jpg",
     "sets": [
      "Fifth Edition"
+    ]
+   },
+   "supported": true
+  },
+  "101809": {
+   "card": {
+    "kind": "library",
+    "id": 101809,
+    "name": "Smash and Grab",
+    "types": [
+     "Action"
+    ],
+    "clans": [],
+    "disciplines": [
+     "ani",
+     "dem",
+     "pot"
+    ],
+    "poolCost": null,
+    "bloodCost": null,
+    "cardText": "Requires an Anarch.\n[ani] +1 stealth action. Ⓓ Burn 2 life from an ally or retainer.\n[dem] Ⓓ Bleed with +1 bleed.\n[pot] +1 stealth action. Ⓓ Burn a location controlled by your predator or prey.",
+    "burnOption": false,
+    "image": "https://static.krcg.org/card/smashandgrab.jpg",
+    "sets": [
+     "Anarchs",
+     "Print on Demand"
     ]
    },
    "supported": true
@@ -21313,6 +21605,31 @@
     "image": "https://static.krcg.org/card/twowrongs.jpg",
     "sets": [
      "2008 Tournament promo"
+    ]
+   },
+   "supported": true
+  },
+  "102058": {
+   "card": {
+    "kind": "library",
+    "id": 102058,
+    "name": "Uncontrollable Rage",
+    "types": [
+     "Action Modifier"
+    ],
+    "clans": [],
+    "disciplines": [
+     "pro"
+    ],
+    "poolCost": null,
+    "bloodCost": 2,
+    "cardText": "Only usable when the action is announced.\n[pro] This vampire's hand strikes inflict +1 damage, aggravated, until the end of the action.\n[PRO] As above, but the hand strikes inflict +2 damage, aggravated.",
+    "burnOption": false,
+    "image": "https://static.krcg.org/card/uncontrollablerage.jpg",
+    "sets": [
+     "Ancient Hearts",
+     "Anarchs",
+     "Third Edition"
     ]
    },
    "supported": true
@@ -26469,6 +26786,29 @@
    },
    "supported": true
   },
+  "200012": {
+   "card": {
+    "kind": "crypt",
+    "id": 200012,
+    "name": "Adelaide Davis (G3)",
+    "clan": "Malkavian",
+    "capacity": 4,
+    "group": 3,
+    "disciplines": {
+     "Aus": "basic",
+     "Dem": "basic",
+     "Obf": "basic"
+    },
+    "cardText": "Camarilla.",
+    "advanced": false,
+    "image": "https://static.krcg.org/card/adelaidedavisg3.jpg",
+    "sets": [
+     "Camarilla Edition",
+     "Blood Shadowed Court"
+    ]
+   },
+   "supported": false
+  },
   "200025": {
    "card": {
     "kind": "crypt",
@@ -26606,6 +26946,27 @@
     "cardText": "Camarilla.",
     "advanced": false,
     "image": "https://static.krcg.org/card/allisonmallerg3.jpg",
+    "sets": [
+     "Camarilla Edition",
+     "Blood Shadowed Court"
+    ]
+   },
+   "supported": false
+  },
+  "200058": {
+   "card": {
+    "kind": "crypt",
+    "id": 200058,
+    "name": "Almiro Suarez (G3)",
+    "clan": "Tremere",
+    "capacity": 2,
+    "group": 3,
+    "disciplines": {
+     "Aus": "basic"
+    },
+    "cardText": "Camarilla.",
+    "advanced": false,
+    "image": "https://static.krcg.org/card/almirosuarezg3.jpg",
     "sets": [
      "Camarilla Edition",
      "Blood Shadowed Court"
@@ -26780,6 +27141,30 @@
    },
    "supported": false
   },
+  "200110": {
+   "card": {
+    "kind": "crypt",
+    "id": 200110,
+    "name": "Antoinette, She Who Watches (G3)",
+    "clan": "Toreador",
+    "capacity": 6,
+    "group": 3,
+    "disciplines": {
+     "Cel": "basic",
+     "Obf": "basic",
+     "Aus": "superior",
+     "Pre": "superior"
+    },
+    "cardText": "Camarilla primogen.",
+    "advanced": false,
+    "image": "https://static.krcg.org/card/antoinetteshewhowatchesg3.jpg",
+    "sets": [
+     "Camarilla Edition",
+     "Blood Shadowed Court"
+    ]
+   },
+   "supported": false
+  },
   "200113": {
    "card": {
     "kind": "crypt",
@@ -26828,6 +27213,29 @@
      "Third Edition",
      "Sabbat Preconstructed",
      "Print on Demand"
+    ]
+   },
+   "supported": true
+  },
+  "200115": {
+   "card": {
+    "kind": "crypt",
+    "id": 200115,
+    "name": "Antonino (G3)",
+    "clan": "Gangrel",
+    "capacity": 6,
+    "group": 3,
+    "disciplines": {
+     "Ani": "basic",
+     "Pre": "basic",
+     "Pro": "basic",
+     "For": "superior"
+    },
+    "cardText": "Independent: Antonino gets +1 stealth on undirected actions.",
+    "advanced": false,
+    "image": "https://static.krcg.org/card/antoninog3.jpg",
+    "sets": [
+     "Anarchs"
     ]
    },
    "supported": true
@@ -27169,6 +27577,29 @@
    },
    "supported": false
   },
+  "200183": {
+   "card": {
+    "kind": "crypt",
+    "id": 200183,
+    "name": "Beckett (G3)",
+    "clan": "Gangrel",
+    "capacity": 7,
+    "group": 3,
+    "disciplines": {
+     "Cel": "basic",
+     "Ani": "superior",
+     "For": "superior",
+     "Pro": "superior"
+    },
+    "cardText": "Independent: Beckett can allow you to draw 3 cards from your library as a +1 stealth action. Discard down to your hand size afterward.",
+    "advanced": false,
+    "image": "https://static.krcg.org/card/beckettg3.jpg",
+    "sets": [
+     "Anarchs"
+    ]
+   },
+   "supported": true
+  },
   "200185": {
    "card": {
     "kind": "crypt",
@@ -27311,6 +27742,48 @@
     ]
    },
    "supported": true
+  },
+  "200211": {
+   "card": {
+    "kind": "crypt",
+    "id": 200211,
+    "name": "Bobby Lemon (G3)",
+    "clan": "Gangrel",
+    "capacity": 4,
+    "group": 3,
+    "disciplines": {
+     "Pro": "basic",
+     "Ani": "superior"
+    },
+    "cardText": "Independent.",
+    "advanced": false,
+    "image": "https://static.krcg.org/card/bobbylemong3.jpg",
+    "sets": [
+     "Anarchs"
+    ]
+   },
+   "supported": false
+  },
+  "200214": {
+   "card": {
+    "kind": "crypt",
+    "id": 200214,
+    "name": "Bothwell (G3)",
+    "clan": "Gangrel",
+    "capacity": 3,
+    "group": 3,
+    "disciplines": {
+     "Ani": "basic",
+     "For": "basic"
+    },
+    "cardText": "Independent.",
+    "advanced": false,
+    "image": "https://static.krcg.org/card/bothwellg3.jpg",
+    "sets": [
+     "Anarchs"
+    ]
+   },
+   "supported": false
   },
   "200215": {
    "card": {
@@ -27521,6 +27994,73 @@
    },
    "supported": false
   },
+  "200256": {
+   "card": {
+    "kind": "crypt",
+    "id": 200256,
+    "name": "Catherine du Bois (G3)",
+    "clan": "Ventrue",
+    "capacity": 5,
+    "group": 3,
+    "disciplines": {
+     "For": "basic",
+     "Obf": "basic",
+     "Pre": "basic",
+     "Dom": "superior"
+    },
+    "cardText": "Camarilla.",
+    "advanced": false,
+    "image": "https://static.krcg.org/card/catherineduboisg3.jpg",
+    "sets": [
+     "Camarilla Edition",
+     "Anarchs",
+     "Blood Shadowed Court"
+    ]
+   },
+   "supported": false
+  },
+  "200265": {
+   "card": {
+    "kind": "crypt",
+    "id": 200265,
+    "name": "Chandler Hungerford (G2)",
+    "clan": "Gangrel",
+    "capacity": 3,
+    "group": 2,
+    "disciplines": {
+     "Pro": "superior"
+    },
+    "cardText": "Camarilla: Chandler gets +1 intercept when attempting to block other Gangrel.",
+    "advanced": false,
+    "image": "https://static.krcg.org/card/chandlerhungerfordg2.jpg",
+    "sets": [
+     "Dark Sovereigns",
+     "Anarchs"
+    ]
+   },
+   "supported": true
+  },
+  "200276": {
+   "card": {
+    "kind": "crypt",
+    "id": 200276,
+    "name": "Clarissa Steinburgen (G3)",
+    "clan": "Nosferatu",
+    "capacity": 3,
+    "group": 3,
+    "disciplines": {
+     "Ani": "basic",
+     "Obf": "basic"
+    },
+    "cardText": "Camarilla.",
+    "advanced": false,
+    "image": "https://static.krcg.org/card/clarissasteinburgeng3.jpg",
+    "sets": [
+     "Anarchs"
+    ]
+   },
+   "supported": false
+  },
   "200280": {
    "card": {
     "kind": "crypt",
@@ -27587,6 +28127,31 @@
     "image": "https://static.krcg.org/card/cliftonderrikg4.jpg",
     "sets": [
      "Twilight Rebellion"
+    ]
+   },
+   "supported": false
+  },
+  "200285": {
+   "card": {
+    "kind": "crypt",
+    "id": 200285,
+    "name": "Cohn Rose (G3)",
+    "clan": "Tremere",
+    "capacity": 5,
+    "group": 3,
+    "disciplines": {
+     "Aus": "basic",
+     "Dom": "basic",
+     "Pre": "basic",
+     "Tha": "superior"
+    },
+    "cardText": "Camarilla.",
+    "advanced": false,
+    "image": "https://static.krcg.org/card/cohnroseg3.jpg",
+    "sets": [
+     "Camarilla Edition",
+     "Kindred Most Wanted",
+     "Blood Shadowed Court"
     ]
    },
    "supported": false
@@ -27734,6 +28299,52 @@
    },
    "supported": false
   },
+  "200324": {
+   "card": {
+    "kind": "crypt",
+    "id": 200324,
+    "name": "Darva Felispa (G3)",
+    "clan": "Nosferatu",
+    "capacity": 3,
+    "group": 3,
+    "disciplines": {
+     "Ani": "basic",
+     "Pot": "basic"
+    },
+    "cardText": "Camarilla.",
+    "advanced": false,
+    "image": "https://static.krcg.org/card/darvafelispag3.jpg",
+    "sets": [
+     "Camarilla Edition",
+     "Anarchs",
+     "Blood Shadowed Court"
+    ]
+   },
+   "supported": false
+  },
+  "200326": {
+   "card": {
+    "kind": "crypt",
+    "id": 200326,
+    "name": "David Morgan, The Scourge (G3)",
+    "clan": "Malkavian",
+    "capacity": 3,
+    "group": 3,
+    "disciplines": {
+     "Aus": "basic",
+     "Pot": "basic"
+    },
+    "cardText": "Camarilla: David gets +1 intercept when attempting to block a vampire of capacity 2 or less.",
+    "advanced": false,
+    "image": "https://static.krcg.org/card/davidmorganthescourgeg3.jpg",
+    "sets": [
+     "Camarilla Edition",
+     "Anarchs",
+     "Blood Shadowed Court"
+    ]
+   },
+   "supported": true
+  },
   "200339": {
    "card": {
     "kind": "crypt",
@@ -27754,6 +28365,28 @@
      "Sabbat",
      "Sabbat War",
      "Print on Demand"
+    ]
+   },
+   "supported": false
+  },
+  "200342": {
+   "card": {
+    "kind": "crypt",
+    "id": 200342,
+    "name": "Diana Vick (G3)",
+    "clan": "Ventrue",
+    "capacity": 3,
+    "group": 3,
+    "disciplines": {
+     "Dom": "basic",
+     "Pre": "basic"
+    },
+    "cardText": "Camarilla.",
+    "advanced": false,
+    "image": "https://static.krcg.org/card/dianavickg3.jpg",
+    "sets": [
+     "Camarilla Edition",
+     "Blood Shadowed Court"
     ]
    },
    "supported": false
@@ -27827,6 +28460,53 @@
     ]
    },
    "supported": true
+  },
+  "200373": {
+   "card": {
+    "kind": "crypt",
+    "id": 200373,
+    "name": "Dr. Allan Woodstock (G3)",
+    "clan": "Gangrel",
+    "capacity": 5,
+    "group": 3,
+    "disciplines": {
+     "Ani": "basic",
+     "Aus": "basic",
+     "For": "basic",
+     "Pro": "superior"
+    },
+    "cardText": "Independent.",
+    "advanced": false,
+    "image": "https://static.krcg.org/card/drallanwoodstockg3.jpg",
+    "sets": [
+     "Anarchs"
+    ]
+   },
+   "supported": false
+  },
+  "200374": {
+   "card": {
+    "kind": "crypt",
+    "id": 200374,
+    "name": "Dr. Douglas Netchurch (G3)",
+    "clan": "Malkavian",
+    "capacity": 6,
+    "group": 3,
+    "disciplines": {
+     "Dem": "basic",
+     "Dom": "basic",
+     "Aus": "superior",
+     "Obf": "superior"
+    },
+    "cardText": "Camarilla.",
+    "advanced": false,
+    "image": "https://static.krcg.org/card/drdouglasnetchurchg3.jpg",
+    "sets": [
+     "Camarilla Edition",
+     "Blood Shadowed Court"
+    ]
+   },
+   "supported": false
   },
   "200381": {
    "card": {
@@ -27923,6 +28603,96 @@
    },
    "supported": true
   },
+  "200396": {
+   "card": {
+    "kind": "crypt",
+    "id": 200396,
+    "name": "Earl (G3)",
+    "clan": "Ventrue",
+    "capacity": 4,
+    "group": 3,
+    "disciplines": {
+     "Dom": "basic",
+     "For": "basic",
+     "Pot": "basic"
+    },
+    "cardText": "Camarilla.",
+    "advanced": false,
+    "image": "https://static.krcg.org/card/earlg3.jpg",
+    "sets": [
+     "Camarilla Edition",
+     "Anarchs",
+     "Blood Shadowed Court"
+    ]
+   },
+   "supported": false
+  },
+  "200400": {
+   "card": {
+    "kind": "crypt",
+    "id": 200400,
+    "name": "Eddie Gaines (G3)",
+    "clan": "Caitiff",
+    "capacity": 1,
+    "group": 3,
+    "disciplines": {
+     "Dem": "basic",
+     "Pot": "basic"
+    },
+    "cardText": "Camarilla: If Eddie successfully hunts, he does not unlock as normal during his next unlock phase.",
+    "advanced": false,
+    "image": "https://static.krcg.org/card/eddiegainesg3.jpg",
+    "sets": [
+     "Anarchs"
+    ]
+   },
+   "supported": true
+  },
+  "200406": {
+   "card": {
+    "kind": "crypt",
+    "id": 200406,
+    "name": "Ehrich Weiss (G3)",
+    "clan": "Tremere",
+    "capacity": 3,
+    "group": 3,
+    "disciplines": {
+     "Dom": "basic",
+     "Tha": "basic"
+    },
+    "cardText": "Camarilla.",
+    "advanced": false,
+    "image": "https://static.krcg.org/card/ehrichweissg3.jpg",
+    "sets": [
+     "Camarilla Edition",
+     "Blood Shadowed Court"
+    ]
+   },
+   "supported": false
+  },
+  "200407": {
+   "card": {
+    "kind": "crypt",
+    "id": 200407,
+    "name": "Elena Gutierrez (G3)",
+    "clan": "Ventrue",
+    "capacity": 4,
+    "group": 3,
+    "disciplines": {
+     "Aus": "basic",
+     "Dom": "basic",
+     "Pre": "basic"
+    },
+    "cardText": "Camarilla.",
+    "advanced": false,
+    "image": "https://static.krcg.org/card/elenagutierrezg3.jpg",
+    "sets": [
+     "Camarilla Edition",
+     "Blood Shadowed Court"
+    ]
+   },
+   "supported": false
+  },
   "200408": {
    "card": {
     "kind": "crypt",
@@ -27989,6 +28759,27 @@
     "sets": [
      "Black Hand",
      "Sabbat Preconstructed"
+    ]
+   },
+   "supported": false
+  },
+  "200420": {
+   "card": {
+    "kind": "crypt",
+    "id": 200420,
+    "name": "Emerson Wilkershire III (G3)",
+    "clan": "Toreador",
+    "capacity": 2,
+    "group": 3,
+    "disciplines": {
+     "Pre": "basic"
+    },
+    "cardText": "Camarilla.",
+    "advanced": false,
+    "image": "https://static.krcg.org/card/emersonwilkershireiiig3.jpg",
+    "sets": [
+     "Camarilla Edition",
+     "Blood Shadowed Court"
     ]
    },
    "supported": false
@@ -28113,6 +28904,55 @@
    },
    "supported": true
   },
+  "200442": {
+   "card": {
+    "kind": "crypt",
+    "id": 200442,
+    "name": "Eugenio Estevez (G3)",
+    "clan": "Tremere",
+    "capacity": 6,
+    "group": 3,
+    "disciplines": {
+     "Dom": "basic",
+     "For": "basic",
+     "Aus": "superior",
+     "Tha": "superior"
+    },
+    "cardText": "Camarilla.",
+    "advanced": false,
+    "image": "https://static.krcg.org/card/eugenioestevezg3.jpg",
+    "sets": [
+     "Camarilla Edition",
+     "Anarchs",
+     "Blood Shadowed Court"
+    ]
+   },
+   "supported": false
+  },
+  "200444": {
+   "card": {
+    "kind": "crypt",
+    "id": 200444,
+    "name": "Evan Klein (G3)",
+    "clan": "Malkavian",
+    "capacity": 5,
+    "group": 3,
+    "disciplines": {
+     "Aus": "basic",
+     "Dem": "basic",
+     "Pre": "basic",
+     "Obf": "superior"
+    },
+    "cardText": "Camarilla.",
+    "advanced": false,
+    "image": "https://static.krcg.org/card/evankleing3.jpg",
+    "sets": [
+     "Camarilla Edition",
+     "Blood Shadowed Court"
+    ]
+   },
+   "supported": false
+  },
   "200446": {
    "card": {
     "kind": "crypt",
@@ -28177,6 +29017,31 @@
     ]
    },
    "supported": false
+  },
+  "200457": {
+   "card": {
+    "kind": "crypt",
+    "id": 200457,
+    "name": "Faruq (G2)",
+    "clan": "Gangrel",
+    "capacity": 8,
+    "group": 2,
+    "disciplines": {
+     "Dom": "basic",
+     "For": "basic",
+     "Pot": "basic",
+     "Ani": "superior",
+     "Pro": "superior"
+    },
+    "cardText": "Camarilla: Faruq may enter combat with any Assamite controlled by another Methuselah as a Ⓓ action. In that combat, Faruq gets +1 strength.",
+    "advanced": false,
+    "image": "https://static.krcg.org/card/faruqg2.jpg",
+    "sets": [
+     "Ancient Hearts",
+     "Anarchs"
+    ]
+   },
+   "supported": true
   },
   "200458": {
    "card": {
@@ -28410,6 +29275,31 @@
    },
    "supported": true
   },
+  "200510": {
+   "card": {
+    "kind": "crypt",
+    "id": 200510,
+    "name": "Gerard Rafin (G3)",
+    "clan": "Nosferatu",
+    "capacity": 6,
+    "group": 3,
+    "disciplines": {
+     "Ani": "basic",
+     "For": "basic",
+     "Obf": "superior",
+     "Pot": "superior"
+    },
+    "cardText": "Camarilla: During your unlock phase, if Gerard is ready, you may look at 1 card at random from your prey's hand.",
+    "advanced": false,
+    "image": "https://static.krcg.org/card/gerardrafing3.jpg",
+    "sets": [
+     "Camarilla Edition",
+     "Anarchs",
+     "Blood Shadowed Court"
+    ]
+   },
+   "supported": true
+  },
   "200530": {
    "card": {
     "kind": "crypt",
@@ -28560,6 +29450,28 @@
     ]
    },
    "supported": true
+  },
+  "200552": {
+   "card": {
+    "kind": "crypt",
+    "id": 200552,
+    "name": "Gustavo Morales (G3)",
+    "clan": "Gangrel",
+    "capacity": 4,
+    "group": 3,
+    "disciplines": {
+     "Ani": "basic",
+     "Cel": "basic",
+     "For": "basic"
+    },
+    "cardText": "Independent.",
+    "advanced": false,
+    "image": "https://static.krcg.org/card/gustavomoralesg3.jpg",
+    "sets": [
+     "Anarchs"
+    ]
+   },
+   "supported": false
   },
   "200554": {
    "card": {
@@ -28873,6 +29785,33 @@
    },
    "supported": false
   },
+  "200608": {
+   "card": {
+    "kind": "crypt",
+    "id": 200608,
+    "name": "Hrothulf (G3)",
+    "clan": "Ventrue",
+    "capacity": 8,
+    "group": 3,
+    "disciplines": {
+     "Dom": "basic",
+     "Pot": "basic",
+     "Pro": "basic",
+     "Cel": "superior",
+     "For": "superior",
+     "Pre": "superior"
+    },
+    "cardText": "Camarilla: If you control the Edge, Hrothulf can burn it to enter combat with a ready minion controlled by another Methuselah as a Ⓓ action.",
+    "advanced": false,
+    "image": "https://static.krcg.org/card/hrothulfg3.jpg",
+    "sets": [
+     "Camarilla Edition",
+     "Anarchs",
+     "Blood Shadowed Court"
+    ]
+   },
+   "supported": true
+  },
   "200610": {
    "card": {
     "kind": "crypt",
@@ -28943,6 +29882,30 @@
    },
    "supported": false
   },
+  "200626": {
+   "card": {
+    "kind": "crypt",
+    "id": 200626,
+    "name": "Iliana (G2)",
+    "clan": "Gangrel",
+    "capacity": 7,
+    "group": 2,
+    "disciplines": {
+     "Tha": "basic",
+     "Dom": "superior",
+     "For": "superior",
+     "Pro": "superior"
+    },
+    "cardText": "Camarilla: Contracts cannot be placed on Iliana.",
+    "advanced": false,
+    "image": "https://static.krcg.org/card/ilianag2.jpg",
+    "sets": [
+     "Ancient Hearts",
+     "Anarchs"
+    ]
+   },
+   "supported": true
+  },
   "200627": {
    "card": {
     "kind": "crypt",
@@ -28966,6 +29929,31 @@
    },
    "supported": false
   },
+  "200629": {
+   "card": {
+    "kind": "crypt",
+    "id": 200629,
+    "name": "Ilyana Ravidovich (G3)",
+    "clan": "Ventrue",
+    "capacity": 5,
+    "group": 3,
+    "disciplines": {
+     "Aus": "basic",
+     "Dom": "basic",
+     "For": "basic",
+     "Pre": "basic"
+    },
+    "cardText": "Camarilla: You get 2 additional votes in any referendum to call a blood hunt on Ilyana. Once each action, Ilyana may burn 1 blood to get +1 intercept.",
+    "advanced": false,
+    "image": "https://static.krcg.org/card/ilyanaravidovichg3.jpg",
+    "sets": [
+     "Camarilla Edition",
+     "Anarchs",
+     "Blood Shadowed Court"
+    ]
+   },
+   "supported": true
+  },
   "200631": {
    "card": {
     "kind": "crypt",
@@ -28988,6 +29976,56 @@
      "Sabbat",
      "Black Hand",
      "Print on Demand"
+    ]
+   },
+   "supported": true
+  },
+  "200634": {
+   "card": {
+    "kind": "crypt",
+    "id": 200634,
+    "name": "Ingrid Rossler (G2)",
+    "clan": "Gangrel",
+    "capacity": 9,
+    "group": 2,
+    "disciplines": {
+     "Dom": "basic",
+     "Ani": "superior",
+     "For": "superior",
+     "Pro": "superior"
+    },
+    "cardText": "Camarilla Prince of Geneva: If Ingrid is ready at the start of your influence phase, you get +2 transfers.",
+    "advanced": false,
+    "image": "https://static.krcg.org/card/ingridrosslerg2.jpg",
+    "sets": [
+     "Dark Sovereigns",
+     "Anarchs",
+     "Twenty-Fifth Anniversary"
+    ]
+   },
+   "supported": true
+  },
+  "200639": {
+   "card": {
+    "kind": "crypt",
+    "id": 200639,
+    "name": "Ira Rivers (G3)",
+    "clan": "Toreador",
+    "capacity": 7,
+    "group": 3,
+    "disciplines": {
+     "Ani": "basic",
+     "Pre": "basic",
+     "Aus": "superior",
+     "Cel": "superior"
+    },
+    "cardText": "Camarilla Prince of Dallas: Ira gets +1 intercept when attempting to block political actions. When Ira plays a card that requires Auspex [aus], you may draw an additional card from your library (discard down to your hand size afterward).",
+    "advanced": false,
+    "image": "https://static.krcg.org/card/irariversg3.jpg",
+    "sets": [
+     "Camarilla Edition",
+     "Anarchs",
+     "Blood Shadowed Court"
     ]
    },
    "supported": true
@@ -29337,6 +30375,30 @@
    },
    "supported": false
   },
+  "200761": {
+   "card": {
+    "kind": "crypt",
+    "id": 200761,
+    "name": "Katarina (G2)",
+    "clan": "Gangrel",
+    "capacity": 9,
+    "group": 2,
+    "disciplines": {
+     "Pot": "basic",
+     "Pro": "basic",
+     "Ani": "superior",
+     "For": "superior"
+    },
+    "cardText": "Camarilla Prince of Glasgow: Katarina gets +1 bleed when bleeding a Methuselah who controls a ready Ravnos.",
+    "advanced": false,
+    "image": "https://static.krcg.org/card/katarinag2.jpg",
+    "sets": [
+     "Dark Sovereigns",
+     "Anarchs"
+    ]
+   },
+   "supported": true
+  },
   "200763": {
    "card": {
     "kind": "crypt",
@@ -29482,6 +30544,53 @@
    },
    "supported": false
   },
+  "200794": {
+   "card": {
+    "kind": "crypt",
+    "id": 200794,
+    "name": "Krid (G3)",
+    "clan": "Nosferatu",
+    "capacity": 2,
+    "group": 3,
+    "disciplines": {
+     "Obf": "basic"
+    },
+    "cardText": "Camarilla.",
+    "advanced": false,
+    "image": "https://static.krcg.org/card/kridg3.jpg",
+    "sets": [
+     "Camarilla Edition",
+     "Blood Shadowed Court"
+    ]
+   },
+   "supported": false
+  },
+  "200795": {
+   "card": {
+    "kind": "crypt",
+    "id": 200795,
+    "name": "Kurt Densch (G3)",
+    "clan": "Nosferatu",
+    "capacity": 8,
+    "group": 3,
+    "disciplines": {
+     "Ani": "basic",
+     "Aus": "basic",
+     "Cel": "basic",
+     "Obf": "superior",
+     "Pot": "superior"
+    },
+    "cardText": "Camarilla: During your unlock phase, you may look at the top card of your library, and Kurt may burn 1 blood to move that card to the bottom of your library. +1 intercept.",
+    "advanced": false,
+    "image": "https://static.krcg.org/card/kurtdenschg3.jpg",
+    "sets": [
+     "Camarilla Edition",
+     "Anarchs",
+     "Blood Shadowed Court"
+    ]
+   },
+   "supported": true
+  },
   "200796": {
    "card": {
     "kind": "crypt",
@@ -29626,6 +30735,28 @@
     ]
    },
    "supported": true
+  },
+  "200812": {
+   "card": {
+    "kind": "crypt",
+    "id": 200812,
+    "name": "Lana Butcher (G3)",
+    "clan": "Ventrue",
+    "capacity": 3,
+    "group": 3,
+    "disciplines": {
+     "Dom": "basic",
+     "For": "basic"
+    },
+    "cardText": "Camarilla.",
+    "advanced": false,
+    "image": "https://static.krcg.org/card/lanabutcherg3.jpg",
+    "sets": [
+     "Camarilla Edition",
+     "Blood Shadowed Court"
+    ]
+   },
+   "supported": false
   },
   "200822": {
    "card": {
@@ -30040,6 +31171,27 @@
    },
    "supported": false
   },
+  "200952": {
+   "card": {
+    "kind": "crypt",
+    "id": 200952,
+    "name": "Masika St. John (G3)",
+    "clan": "Tremere",
+    "capacity": 3,
+    "group": 3,
+    "disciplines": {
+     "Tha": "superior"
+    },
+    "cardText": "Camarilla.",
+    "advanced": false,
+    "image": "https://static.krcg.org/card/masikastjohng3.jpg",
+    "sets": [
+     "Camarilla Edition",
+     "Blood Shadowed Court"
+    ]
+   },
+   "supported": false
+  },
   "200967": {
    "card": {
     "kind": "crypt",
@@ -30138,6 +31290,72 @@
     ]
    },
    "supported": true
+  },
+  "200982": {
+   "card": {
+    "kind": "crypt",
+    "id": 200982,
+    "name": "Michael Luther (G3)",
+    "clan": "Toreador",
+    "capacity": 4,
+    "group": 3,
+    "disciplines": {
+     "Aus": "basic",
+     "Pre": "basic"
+    },
+    "cardText": "Camarilla: You may lock Michael during a referendum to change the votes and ballots of a Camarilla vampire to votes and ballots of your choice. When Michael enters combat, you may draw 1 card. Discard down to your hand size afterward.",
+    "advanced": false,
+    "image": "https://static.krcg.org/card/michaellutherg3.jpg",
+    "sets": [
+     "Anarchs"
+    ]
+   },
+   "supported": true
+  },
+  "200990": {
+   "card": {
+    "kind": "crypt",
+    "id": 200990,
+    "name": "Milo, The Invisible Horror (G3)",
+    "clan": "Malkavian",
+    "capacity": 3,
+    "group": 3,
+    "disciplines": {
+     "Aus": "basic",
+     "Obf": "basic"
+    },
+    "cardText": "Camarilla.",
+    "advanced": false,
+    "image": "https://static.krcg.org/card/milotheinvisiblehorrorg3.jpg",
+    "sets": [
+     "Camarilla Edition",
+     "Blood Shadowed Court"
+    ]
+   },
+   "supported": false
+  },
+  "200994": {
+   "card": {
+    "kind": "crypt",
+    "id": 200994,
+    "name": "Mirembe Kabbada (G2)",
+    "clan": "Gangrel",
+    "capacity": 5,
+    "group": 2,
+    "disciplines": {
+     "Ani": "basic",
+     "Pro": "superior",
+     "Ser": "superior"
+    },
+    "cardText": "Camarilla.",
+    "advanced": false,
+    "image": "https://static.krcg.org/card/mirembekabbadag2.jpg",
+    "sets": [
+     "Ancient Hearts",
+     "Anarchs"
+    ]
+   },
+   "supported": false
   },
   "201000": {
    "card": {
@@ -30252,6 +31470,27 @@
     ]
    },
    "supported": true
+  },
+  "201014": {
+   "card": {
+    "kind": "crypt",
+    "id": 201014,
+    "name": "Mouse (G3)",
+    "clan": "Nosferatu",
+    "capacity": 2,
+    "group": 3,
+    "disciplines": {
+     "Ani": "basic"
+    },
+    "cardText": "Camarilla.",
+    "advanced": false,
+    "image": "https://static.krcg.org/card/mouseg3.jpg",
+    "sets": [
+     "Camarilla Edition",
+     "Blood Shadowed Court"
+    ]
+   },
+   "supported": false
   },
   "201020": {
    "card": {
@@ -30394,6 +31633,28 @@
     ]
    },
    "supported": true
+  },
+  "201090": {
+   "card": {
+    "kind": "crypt",
+    "id": 201090,
+    "name": "Panagos Levidis (G2)",
+    "clan": "Gangrel",
+    "capacity": 3,
+    "group": 2,
+    "disciplines": {
+     "Ani": "basic",
+     "Obf": "basic"
+    },
+    "cardText": "Camarilla.",
+    "advanced": false,
+    "image": "https://static.krcg.org/card/panagoslevidisg2.jpg",
+    "sets": [
+     "Ancient Hearts",
+     "Anarchs"
+    ]
+   },
+   "supported": false
   },
   "201097": {
    "card": {
@@ -30539,6 +31800,30 @@
    },
    "supported": false
   },
+  "201141": {
+   "card": {
+    "kind": "crypt",
+    "id": 201141,
+    "name": "Quentin King III (G3)",
+    "clan": "Malkavian",
+    "capacity": 7,
+    "group": 3,
+    "disciplines": {
+     "Obf": "basic",
+     "Pre": "basic",
+     "Aus": "superior",
+     "Dem": "superior"
+    },
+    "cardText": "Camarilla Prince of Boston.",
+    "advanced": false,
+    "image": "https://static.krcg.org/card/quentinkingiiig3.jpg",
+    "sets": [
+     "Camarilla Edition",
+     "Blood Shadowed Court"
+    ]
+   },
+   "supported": false
+  },
   "201146": {
    "card": {
     "kind": "crypt",
@@ -30637,6 +31922,28 @@
     ]
    },
    "supported": false
+  },
+  "201158": {
+   "card": {
+    "kind": "crypt",
+    "id": 201158,
+    "name": "Ramona (G2)",
+    "clan": "Gangrel",
+    "capacity": 4,
+    "group": 2,
+    "disciplines": {
+     "For": "basic",
+     "Pro": "basic"
+    },
+    "cardText": "Camarilla: During your unlock phase, you may move 1 blood from any ready Gangrel you control to Ramona.",
+    "advanced": false,
+    "image": "https://static.krcg.org/card/ramonag2.jpg",
+    "sets": [
+     "Final Nights",
+     "Anarchs"
+    ]
+   },
+   "supported": true
   },
   "201169": {
    "card": {
@@ -30893,6 +32200,31 @@
    },
    "supported": false
   },
+  "201212": {
+   "card": {
+    "kind": "crypt",
+    "id": 201212,
+    "name": "Ruth McGinley (G3)",
+    "clan": "Malkavian",
+    "capacity": 6,
+    "group": 3,
+    "disciplines": {
+     "Aus": "basic",
+     "Cel": "basic",
+     "Obf": "basic",
+     "Dem": "superior"
+    },
+    "cardText": "Camarilla primogen: Ruth gets first strike when striking with a gun.",
+    "advanced": false,
+    "image": "https://static.krcg.org/card/ruthmcginleyg3.jpg",
+    "sets": [
+     "Camarilla Edition",
+     "Anarchs",
+     "Blood Shadowed Court"
+    ]
+   },
+   "supported": true
+  },
   "201213": {
    "card": {
     "kind": "crypt",
@@ -31104,6 +32436,29 @@
    },
    "supported": false
   },
+  "201289": {
+   "card": {
+    "kind": "crypt",
+    "id": 201289,
+    "name": "Sir Henry Johnson (G3)",
+    "clan": "Toreador",
+    "capacity": 4,
+    "group": 3,
+    "disciplines": {
+     "Aus": "basic",
+     "Pot": "basic",
+     "Pre": "basic"
+    },
+    "cardText": "Camarilla.",
+    "advanced": false,
+    "image": "https://static.krcg.org/card/sirhenryjohnsong3.jpg",
+    "sets": [
+     "Camarilla Edition",
+     "Blood Shadowed Court"
+    ]
+   },
+   "supported": false
+  },
   "201300": {
    "card": {
     "kind": "crypt",
@@ -31124,6 +32479,55 @@
     ]
    },
    "supported": false
+  },
+  "201307": {
+   "card": {
+    "kind": "crypt",
+    "id": 201307,
+    "name": "Sophia Watson (G3)",
+    "clan": "Gangrel",
+    "capacity": 6,
+    "group": 3,
+    "disciplines": {
+     "Obf": "basic",
+     "Pro": "basic",
+     "Ani": "superior",
+     "For": "superior"
+    },
+    "cardText": "Independent.",
+    "advanced": false,
+    "image": "https://static.krcg.org/card/sophiawatsong3.jpg",
+    "sets": [
+     "Anarchs"
+    ]
+   },
+   "supported": false
+  },
+  "201312": {
+   "card": {
+    "kind": "crypt",
+    "id": 201312,
+    "name": "Stanislava (G2)",
+    "clan": "Gangrel",
+    "capacity": 11,
+    "group": 2,
+    "disciplines": {
+     "Ani": "superior",
+     "Cel": "superior",
+     "Dom": "superior",
+     "For": "superior",
+     "Pro": "superior"
+    },
+    "cardText": "Camarilla Gangrel Inner Circle: Retainers employed by minions opposing Stanislava in combat lose their abilities. Allies cannot block her. +2 bleed.",
+    "advanced": false,
+    "image": "https://static.krcg.org/card/stanislavag2.jpg",
+    "sets": [
+     "Dark Sovereigns",
+     "Anarchs",
+     "Twenty-Fifth Anniversary"
+    ]
+   },
+   "supported": true
   },
   "201313": {
    "card": {
@@ -31196,6 +32600,55 @@
      "Sabbat",
      "Sabbat War",
      "Print on Demand"
+    ]
+   },
+   "supported": true
+  },
+  "201325": {
+   "card": {
+    "kind": "crypt",
+    "id": 201325,
+    "name": "Sundown (G3)",
+    "clan": "Nosferatu",
+    "capacity": 6,
+    "group": 3,
+    "disciplines": {
+     "Obf": "basic",
+     "Pre": "basic",
+     "Ani": "superior",
+     "Pot": "superior"
+    },
+    "cardText": "Camarilla: During a referendum, Sundown can burn 1 blood to gain 1 vote.",
+    "advanced": false,
+    "image": "https://static.krcg.org/card/sundowng3.jpg",
+    "sets": [
+     "Anarchs"
+    ]
+   },
+   "supported": true
+  },
+  "201328": {
+   "card": {
+    "kind": "crypt",
+    "id": 201328,
+    "name": "Suzanne Kadim (G3)",
+    "clan": "Toreador",
+    "capacity": 7,
+    "group": 3,
+    "disciplines": {
+     "Aus": "basic",
+     "Dom": "basic",
+     "Obf": "basic",
+     "Cel": "superior",
+     "Pre": "superior"
+    },
+    "cardText": "Camarilla: +1 bleed.",
+    "advanced": false,
+    "image": "https://static.krcg.org/card/suzannekadimg3.jpg",
+    "sets": [
+     "Camarilla Edition",
+     "Anarchs",
+     "Blood Shadowed Court"
     ]
    },
    "supported": true
@@ -31388,6 +32841,30 @@
    },
    "supported": true
   },
+  "201381": {
+   "card": {
+    "kind": "crypt",
+    "id": 201381,
+    "name": "Tony (G3)",
+    "clan": "Malkavian",
+    "capacity": 6,
+    "group": 3,
+    "disciplines": {
+     "Dom": "basic",
+     "Obf": "basic",
+     "Aus": "superior",
+     "Dem": "superior"
+    },
+    "cardText": "Camarilla.",
+    "advanced": false,
+    "image": "https://static.krcg.org/card/tonyg3.jpg",
+    "sets": [
+     "Camarilla Edition",
+     "Blood Shadowed Court"
+    ]
+   },
+   "supported": false
+  },
   "201388": {
    "card": {
     "kind": "crypt",
@@ -31532,6 +33009,30 @@
     ]
    },
    "supported": true
+  },
+  "201424": {
+   "card": {
+    "kind": "crypt",
+    "id": 201424,
+    "name": "Valois Sang, The Watcher (G3)",
+    "clan": "Tremere",
+    "capacity": 6,
+    "group": 3,
+    "disciplines": {
+     "Nec": "basic",
+     "Tha": "basic",
+     "Aus": "superior",
+     "Dom": "superior"
+    },
+    "cardText": "Camarilla.",
+    "advanced": false,
+    "image": "https://static.krcg.org/card/valoissangthewatcherg3.jpg",
+    "sets": [
+     "Camarilla Edition",
+     "Blood Shadowed Court"
+    ]
+   },
+   "supported": false
   },
   "201428": {
    "card": {
@@ -31769,6 +33270,56 @@
    },
    "supported": true
   },
+  "201474": {
+   "card": {
+    "kind": "crypt",
+    "id": 201474,
+    "name": "Wolfgang (G3)",
+    "clan": "Nosferatu",
+    "capacity": 4,
+    "group": 3,
+    "disciplines": {
+     "For": "basic",
+     "Obf": "basic",
+     "Pot": "basic"
+    },
+    "cardText": "Camarilla.",
+    "advanced": false,
+    "image": "https://static.krcg.org/card/wolfgangg3.jpg",
+    "sets": [
+     "Camarilla Edition",
+     "Kindred Most Wanted",
+     "Blood Shadowed Court"
+    ]
+   },
+   "supported": false
+  },
+  "201477": {
+   "card": {
+    "kind": "crypt",
+    "id": 201477,
+    "name": "Xaviar (G3)",
+    "clan": "Gangrel",
+    "capacity": 10,
+    "group": 3,
+    "disciplines": {
+     "Aus": "basic",
+     "Cel": "basic",
+     "Pot": "basic",
+     "Ani": "superior",
+     "For": "superior",
+     "Pro": "superior"
+    },
+    "cardText": "Independent: Xaviar has 2 votes (titled). He can prevent 1 damage each combat. Once each combat, before range is determined, he may burn 2 blood to get +2 strength for the remainder of combat.",
+    "advanced": false,
+    "image": "https://static.krcg.org/card/xaviarg3.jpg",
+    "sets": [
+     "Anarchs promo",
+     "Anarchs"
+    ]
+   },
+   "supported": true
+  },
   "201490": {
    "card": {
     "kind": "crypt",
@@ -31813,6 +33364,28 @@
      "Third Edition",
      "Sabbat Preconstructed",
      "Print on Demand"
+    ]
+   },
+   "supported": false
+  },
+  "201496": {
+   "card": {
+    "kind": "crypt",
+    "id": 201496,
+    "name": "Yvette, The Hopeless (G3)",
+    "clan": "Toreador",
+    "capacity": 3,
+    "group": 3,
+    "disciplines": {
+     "Aus": "basic",
+     "Cel": "basic"
+    },
+    "cardText": "Camarilla.",
+    "advanced": false,
+    "image": "https://static.krcg.org/card/yvettethehopelessg3.jpg",
+    "sets": [
+     "Camarilla Edition",
+     "Blood Shadowed Court"
     ]
    },
    "supported": false

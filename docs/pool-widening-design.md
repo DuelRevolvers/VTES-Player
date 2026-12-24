@@ -1006,6 +1006,107 @@ than the 1,130 in the table above; the difference is 3 Conviction cards
 a slightly different discipline test. Re-derive it rather than trusting
 either number.
 
+### Bundle H wave H7 — how an action ends, December 24, 2026
+
+`docs/anarchs-design.md` §8.7. Built Uncontrollable Rage, Force of Will, and The
+Kiss of Ra, after the rule that Frenzy needed: "cannot use equipment" takes away
+everything that equipment gives.
+
+- **New:** an action that's canceled before it resolves, an action by a locked
+  vampire, damage after resolution even if the action is blocked, and a hand-strike
+  bonus that lasts for the action.
+- **Behavior changed on built cards:** Frenzy, Form of the Bat, Drawing Out the
+  Beast, and Terror Frenzy now bar a maneuver, a press, a Discipline, strength, and
+  a cost reduction from equipment, and equipment that's burned to use it. Cards
+  usable after resolution can be played before the damage of Daring the Dawn and
+  the cards like it, as well as after.
+- **Found and fixed:** a bar after Sniper Rifle left no legal strike, and a retainer
+  stayed silenced after a canceled combat (§7, rows 17 and 18).
+- **Found, not fixed:** rows 19 to 22 of §7. Two are about Change of Target.
+
+### Bundle H wave H6 — combat, December 24, 2026
+
+`docs/anarchs-design.md` §8.6. Built Xaviar (G3), Ecstatic Agony, Improvised
+Tactics, and Frenzy.
+
+- **New:** a round's own press that shares Trap's queue, bars that last one round,
+  strength bought with blood, strength from the last round's damage, a press after
+  damage, a draw each press step, a strike for 2R at long range, and a maneuver
+  bought with blood.
+- **Behavior changed on built cards:** none.
+- **Found, and fixed before wave H7:** a maneuver or press that equipment gave
+  survives a "cannot use equipment" bar (§7, row 16). It was known before.
+
+### Bundle H wave H5 — referendums, December 24, 2026
+
+`docs/anarchs-design.md` §8.5. Built Sundown (G3), Ilyana Ravidovich (G3), Michael
+Luther (G3), and Free States Rant.
+
+- **New:** a vote that a vampire's own text sells, intercept for blood on a crypt
+  card, a lock that changes another vampire's votes, a draw as combat begins, and
+  blood burned by points among ready vampires.
+- **Behavior changed on built cards:** an ability that asks a question now gives
+  the impulse back to the acting Methuselah (p. 8), as other abilities do. Bots
+  don't burn a vampire's last blood for one vote from Mob Rule or Rant!.
+- **Found, not fixed:** two defects in the votes that Mob Rule and Rant! sell (§7,
+  rows 14 and 15).
+
+### Bundle H wave H4 — looks, draws, and the unlock phase, December 24, 2026
+
+`docs/anarchs-design.md` §8.4. Built Ramona (G2), Beckett (G3), Gerard Rafin
+(G3), Kurt Densch (G3), and Ira Rivers (G3).
+
+- **New:** blood moved between two of your vampires in the unlock phase, a look
+  at a random card in your prey's hand, a private look at your top library card
+  with a move to the bottom, an action that draws and then discards down, and an
+  additional draw asked as a card is played.
+- **Behavior changed on built cards:** none.
+- **Found, not fixed:** nothing new.
+
+### Bundle H wave H3 — rushes and one-line crypt rules, December 24, 2026
+
+`docs/anarchs-design.md` §8.3. Opened Caitiff group 3, which admits only Eddie
+Gaines (G3). Built Faruq (G2), Hrothulf (G3), Iliana (G2), Ruth McGinley (G3),
+Stanislava (G2), and Eddie Gaines.
+
+- **New:** a rush that costs the Edge, strength for the actor in a rush, a
+  vampire that contracts can't target, first strike with a gun, retainers that
+  lose their abilities for a combat, and a hunt that skips the next unlock.
+- **Behavior changed on built cards:** none.
+- **Found, not fixed:** nothing new.
+
+### Bundle H wave H2 — becoming Anarch, and the cards that need one, December 24, 2026
+
+`docs/anarchs-design.md` §8.2. Built Go Anarch, Galaric's Legacy, Skullduggery,
+Border Skirmish, Smash and Grab, and The Mole.
+
+- **New:** the rulebook's Become Anarch action (p. 24), one helper for every
+  sect change, an action directed at several Methuselahs, and life burned from
+  an ally or a retainer.
+- **Rules corrected:** a title that doesn't fit its vampire's sect is dormant
+  (p. 39). It gives no votes, ballots, or city, and doesn't meet a requirement.
+- **Behavior changed on built cards:** every card that reads a title follows
+  that rule. The Justicar cards offer only Camarilla vampires, and a Praxis
+  Seizure's extra capacity goes with the prince's title.
+- **Found, not fixed:** `docs/anarchs-design.md` §7, defects 9 to 13.
+
+### Bundle H wave H1 — the Anarchs openings and their data vampires, December 24, 2026
+
+`docs/anarchs-design.md` §8.1. Opened Gangrel groups 2 and 3, and group 3 of
+Malkavian, Nosferatu, Toreador, Tremere, and Ventrue. Built Suzanne Kadim (G3),
+Antonino (G3), Chandler Hungerford (G2), David Morgan, The Scourge (G3),
+Katarina (G2), and Ingrid Rossler (G2). The vampires in those groups that print
+no ability came in with them.
+
+- **New:** one definition of the same unique vampire, by printed name without
+  the group or the advanced marker.
+- **Rules corrected:** two printings of one vampire contest, and you can't bring
+  out a second copy of a vampire that you control (p. 17).
+- **Behavior changed on built cards:** Gather and Tomb of Rameses III don't
+  offer a second copy, and a stolen or borrowed vampire burns if its new
+  controller has any printing of it.
+- **Found, not fixed:** `docs/anarchs-design.md` §7, defects 6 to 8.
+
 ### Bundle G waves G10 and G11 — cards that name another card, and the kernel masters, 2026-12-23
 
 `docs/lasombra-design.md` §8.10 and §8.11. Built Blind Spot, Song of Pan,
@@ -3002,7 +3103,8 @@ case — one caught only by a "no cardinal, no grant" assertion added for it.
 `simulate:politics` clean.
 
 Deferred with blockers: Free States Rant (Eat the Rich's twin in the vote clause,
-but it allocates among VAMPIRES and `refAllocateBurn` allocates among seats);
+but it allocates among VAMPIRES and `refAllocateBurn` allocates among seats;
+built since, in Bundle H's wave H5);
 Praxis Venice (the Giovanni/Hecata question).
 
 ### Wave 93 — the title riders (14 cards), 2026-09-26

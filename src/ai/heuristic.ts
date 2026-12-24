@@ -26,6 +26,7 @@
 import type { Agent, PlayerView } from "../engine/agent.ts";
 import type { DecisionPoint, LegalOption, PlayEffect, PlayEffectTag, WindowId } from "../engine/options.ts";
 import type { MinionState, SeatId } from "../engine/state.ts";
+import { effectiveTitle } from "../engine/titles.ts";
 import { type Factor, type Trace, reasonFor } from "./reasons.ts";
 import { predatorOf, preyOf, relationTo, swappedRing } from "./seats.ts";
 
@@ -58,6 +59,12 @@ export interface Weights {
    * pricing it like any other hunt.
    */
   huntFutile: number;
+  /** The basic Become Anarch action, when it turns on at least one card in
+   *  the hand or on the table; its negative when it turns on none. Below a
+   *  bleed at the prey for one card, and above it for three. */
+  becomeAnarch: number;
+  /** …per card it turns on, up to three. */
+  becomeAnarchPerCard: number;
   /** Getting vampires out is the whole early game. */
   influenceTransfer: number;
   /**
@@ -469,6 +476,8 @@ export const DEFAULT_WEIGHTS: Weights = {
   // Below `pass` (0.5): a hunt that gains nothing still locks the vampire.
   huntFutile: -0.5,
   hunt: 1,
+  becomeAnarch: 8,
+  becomeAnarchPerCard: 3,
   influenceTransfer: 6,
   influenceProgress: 6,
   influenceCapacity: 0.1,
@@ -579,6 +588,11 @@ export const DEFAULT_WEIGHTS: Weights = {
     barsMinion: 0,
     // Priced by the target in `scorePlay`, never flat.
     hurtsTarget: 0,
+    // Each priced or refused by the action at hand in `scorePlay`, never
+    // flat. docs/anarchs-design.md §8.7
+    hurtsActor: 0,
+    handsThisAction: 0,
+    cancelsAction: 0,
   },
   selfOustGuard: -1000,
   strikeLethal: 12,
@@ -685,6 +699,9 @@ function controlsCard(view: PlayerView, me: SeatId, cardId: string): boolean {
       s.minions.some((m) => m.attached.some((p) => p.card.id === cardId && (p.controller ?? s.id) === me)),
   );
 }
+
+/** The least bleed worth a vampire in torpor (Force of Will). */
+const BLEED_WORTH_TORPOR = 4;
 
 /** A rough "how hard does this minion hit" — printed strength plus any
  *  strength its attached cards advertise. The view shows attachments on
@@ -910,6 +927,16 @@ export class HeuristicAgent implements Agent {
           const mine = findMinion(view, o.params["minion"] ?? "")?.m;
           return mine && mine.blood > Number(o.params["blood"]) ? w.playCard : w.selfOustGuard;
         }
+        // BLOOD FROM ONE OF MY OWN VAMPIRES TO ANOTHER (Ramona): only from
+        // one that has at least 2 more, or a swap back is next turn's best
+        // move. That also leaves the source blood to spare.
+        // docs/anarchs-design.md §8.4
+        if (o.params["act"] === "bloodFrom") {
+          const from = findMinion(view, o.params["from"] ?? "")?.m;
+          const to = findMinion(view, o.params["to"] ?? "")?.m;
+          if (!from || !to || from.blood - to.blood < 2) return -1;
+          return w.playCard + (from.blood - to.blood) * 0.1;
+        }
         // A POOL TO UNLOCK (Pherydima): a blocker for the table's turn, when
         // the pool is spare, by `payToCancel`'s measure.
         if (o.params["act"] === "poolUnlock") {
@@ -930,6 +957,29 @@ export class HeuristicAgent implements Agent {
         // succeed, and not before.
         if (o.params["act"] === "failBlock") {
           return o.params["needed"] === "1" ? w.playCard : -1;
+        }
+        // BLOOD FOR INTERCEPT (Ilyana): only when it reaches the action, and
+        // never the last blood (p. 21). docs/anarchs-design.md §8.5
+        if (o.params["act"] === "interceptForBlood") {
+          const mine = findMinion(view, o.params["minion"] ?? "")?.m;
+          const spare = mine !== undefined && mine.blood > Number(o.params["blood"]);
+          return spare && o.params["enough"] === "1" ? w.playCard : w.selfOustGuard;
+        }
+        // BLOOD FOR STRENGTH ALL COMBAT (Xaviar): when his hands don't already
+        // finish the fight, the added strength counts, and he keeps enough
+        // blood to stand what comes back. docs/anarchs-design.md §8.6
+        if (o.params["act"] === "strengthForBlood") {
+          const spend = Number(o.params["blood"]);
+          const { mine, foe, lethal, losing } = this.fight(view, me, spend);
+          if (!mine || !foe || lethal || losing || mine.blood <= spend + 1) return w.selfOustGuard;
+          return w.playCard;
+        }
+        // A LOCK TO TURN A VAMPIRE'S VOTES (Michael Luther): a rival's, cast
+        // the way I don't want or not cast yet. The choice that follows says
+        // which way. docs/anarchs-design.md §8.5
+        if (o.params["act"] === "turnVotes") {
+          const worth = this.silenceWorth(view, me, o.params["target"] ?? "");
+          return worth > 0 ? w.pass + worth : w.selfOustGuard;
         }
         // MASTER CARDS FOR INTERCEPT (Angelica): only when the hand holds
         // enough of them to reach the action.
@@ -984,6 +1034,22 @@ export class HeuristicAgent implements Agent {
         const actor = findMinion(view, o.minion)?.m;
         const blood = o.cost?.blood ?? 0;
         if (actor && blood > 0 && actor.blood <= blood) return w.selfOustGuard;
+        // A RUSH THAT BURNS THE EDGE (Hrothulf): the Edge is a pool next
+        // turn and a vote until then, so only for a fight that one strike
+        // wins and that the actor walks away from. Otherwise below passing.
+        // docs/anarchs-design.md §8.3
+        if (o.cost?.edge) {
+          const foe = findMinion(view, o.params["target"] ?? "")?.m;
+          const wins = actor && foe && power(actor) >= foe.blood && power(foe) < actor.blood;
+          return wins ? w.playCard : Math.min(0, w.pass - 1);
+        }
+        // AN ACTION THAT ONLY DRAWS (Beckett): new cards for old, worth half
+        // a card, so after a bleed or a hunt that's needed. Not from a
+        // library that is about to run out.
+        // docs/anarchs-design.md §8.4
+        if (o.params["draws"] !== undefined) {
+          return Number(o.params["library"]) > 2 * Number(o.params["draws"]) ? w.playCard / 2 : -1;
+        }
         // A HUNT THAT STEALS (Legacy of Caine, Week of Nightmares) is worth
         // a hunt: nothing off an empty vampire, and from a rival before one
         // of this seat's own, which only moves the blood.
@@ -1159,6 +1225,15 @@ export class HeuristicAgent implements Agent {
       const ranges = (o.params["rivalRanges"] ?? "").split(",").filter(Boolean).map(Number);
       const value = secretNumberValue(n, ranges, seatOf(view, me)?.pool ?? 0);
       return value === null ? w.selfOustGuard : base + value;
+    }
+
+    // THE TOP CARD TO THE BOTTOM, for a blood (Kurt Densch): only a card that
+    // none of my minions could play, and only with blood to spare. The
+    // engine says which card it is, to this seat alone.
+    // docs/anarchs-design.md §8.4
+    if (o.params["topCard"] === "bury") {
+      const payer = findMinion(view, o.id.split(":")[2] ?? "")?.m;
+      return o.params["dead"] === "1" && payer && payer.blood > 2 ? base + 1 : base - 1;
     }
 
     // WHOSE VOTES TO TAKE, and what becomes of them (Kindred Coercion).
@@ -1374,6 +1449,9 @@ export class HeuristicAgent implements Agent {
     if (!this.boardless(view, me) && poolAfter(view, me, 1) <= w.poolFloor) {
       return w.selfOustGuard;
     }
+    // A second copy of a vampire this seat has can't come out (p. 17), so a
+    // counter on it buys nothing: priced as undoing influence is.
+    if (o.secondCopy) return -w.influenceTransfer;
     const entry = seat?.uncontrolled.find((u) => u.card?.id === o.minion);
     // A vampire the view will not show us (it cannot be one of ours) —
     // score it as an ordinary transfer rather than guessing.
@@ -1453,6 +1531,18 @@ export class HeuristicAgent implements Agent {
         // and worth more the emptier they are.
         return (actor.blood <= 1 ? w.hunt + 2 : w.hunt) + (gain - 1);
       }
+      case "becomeAnarch": {
+        // Worth what it turns on: the hand and table cards that need an
+        // Anarch, which the engine counts, less those that need the sect
+        // the vampire leaves. With nothing to turn on it's a lock and a
+        // cost for nothing. docs/anarchs-design.md §8.2
+        const gain = o.sectGain ?? 0;
+        const cost = o.cost?.blood ?? 0;
+        if (!actor || gain <= 0) return -w.becomeAnarch;
+        // A vampire it leaves with no blood must hunt next turn (p. 21).
+        const emptied = actor.blood <= cost ? w.becomeAnarch / 2 : 0;
+        return w.becomeAnarch + Math.min(gain, 3) * w.becomeAnarchPerCard - cost - emptied;
+      }
       case "leaveTorpor":
         return w.rescue;
       case "rescue":
@@ -1501,6 +1591,13 @@ export class HeuristicAgent implements Agent {
     // must not be trusted with anything but money
     // (docs/ai-vote-economy-design.md §4).
     if (o.decided && cost > 0) return w.pass - 1;
+
+    // NOT THE LAST BLOOD FOR ONE BOUGHT VOTE (Sundown, Mob Rule): a vampire
+    // on 0 must hunt (p. 21). docs/anarchs-design.md §8.5
+    if (/^(own)?blood:/.test(o.source) && o.count <= 1) {
+      const payer = findMinion(view, o.tollFrom ?? "")?.m;
+      if (payer && payer.blood <= (o.toll ?? 0)) return w.pass - 1;
+    }
 
     // No referendum projected (an older view, or a granted referendum
     // that declared nothing): fall back to the old prior rather than to
@@ -1603,6 +1700,14 @@ export class HeuristicAgent implements Agent {
       }
     }
 
+    // Free States Rant's allocation.
+    for (const share of ref.terms["burns"]?.split(",") ?? []) {
+      const [id, points] = share.split("=");
+      const worth = this.bloodBurnWorth(view, me, id ?? "", Number(points));
+      value += worth;
+      if (worth !== 0) trace?.({ kind: "other" }, worth);
+    }
+
     // Nothing priceable — a title grant, or a card that charges the table
     // from the board rather than from its terms. Fall back to the prior:
     // mine is probably good for me, theirs is probably good for them.
@@ -1663,6 +1768,14 @@ export class HeuristicAgent implements Agent {
     // can all go to a rival. A card is worth less than the same point of a
     // prey's pool, and never my own.
     if (o.params["locks"] !== undefined) return w.answerChoice + Number(o.params["locks"]) * 0.5;
+    // Free States Rant's points: where they burn the most blood that isn't
+    // mine. My own vampires come last, even with no blood to burn.
+    const burnsFrom = o.params["burnsFrom"];
+    if (burnsFrom !== undefined) {
+      const own = findMinion(view, burnsFrom)?.seat === me;
+      const worth = this.bloodBurnWorth(view, me, burnsFrom, Number(o.params["points"]));
+      return w.answerChoice + worth - (own ? 1 : 0);
+    }
     if (o.burnsCardOf !== undefined) return w.answerChoice + (o.burnsCardOf === me ? -2 : 0.5);
     if (!o.perSeat) return w.answerChoice;
     let value = w.answerChoice;
@@ -1705,8 +1818,14 @@ export class HeuristicAgent implements Agent {
     const w = this.w;
     const long = view.combat?.range === "long";
     const armed = o.rangedStrikeAvailable === true;
-    if (long && !armed) return w.maneuverToClose;
-    if (!long && armed) return w.maneuverToOpen;
+    // One that burns blood (Improvised Tactics) comes after a free one, and
+    // never takes the last blood (p. 21). docs/anarchs-design.md §8.6
+    const price = (o.blood ?? 0) * 0.5;
+    const side = view.combat?.side;
+    const mine = side ? findMinion(view, view.combat![side])?.m : undefined;
+    if (price > 0 && (mine?.blood ?? 0) <= (o.blood ?? 0)) return w.pass - 1;
+    if (long && !armed) return w.maneuverToClose - price;
+    if (!long && armed) return w.maneuverToOpen - price;
     return w.pass - 1;
   }
 
@@ -1721,6 +1840,14 @@ export class HeuristicAgent implements Agent {
     const cast = ref.cast?.[minion];
     if (cast === undefined) return 1;
     return cast === this.referendumValue(ref, view, me) > 0 ? -1 : 3;
+  }
+
+  /** What it is worth to `me` that a vampire burns up to `points` blood: at
+   *  most what it has, and half as much as the same pool.
+   *  docs/anarchs-design.md §8.5 */
+  private bloodBurnWorth(view: PlayerView, me: SeatId, minion: string, points: number): number {
+    const t = findMinion(view, minion);
+    return t ? -Math.min(points, t.m.blood) * this.poolWeight(view, me, t.seat) * 0.5 : 0;
   }
 
   /** What a point of pool moving onto `seat` is worth to `me`. */
@@ -1819,8 +1946,10 @@ export class HeuristicAgent implements Agent {
         // A bleed aimed at somebody else. Stopping it protects a player
         // we are not trying to protect, and costs us the blocker. An
         // equip from another minion moves gear the table already sees.
+        // A vampire becoming Anarch takes nothing from anybody.
         case "bleed":
         case "equip":
+        case "becomeAnarch":
           return w.blockOther;
       }
     };
@@ -1940,6 +2069,10 @@ export class HeuristicAgent implements Agent {
         return w.strikeDamage + 1;
       case "stealBlood":
         return w.strikeDamage + 1;
+      case "ranged":
+        // Offered only at long range (Improvised Tactics), so it's worth what
+        // a gun is there. docs/anarchs-design.md §8.6
+        return w.strikeRangedAtLong;
       case "card":
         // Chosen when the card was played for its maneuver, and the only
         // strike there is. docs/lasombra-design.md §8.5
@@ -2068,7 +2201,48 @@ export class HeuristicAgent implements Agent {
     // it lightly, and refuse a play that would empty the payer, since a
     // vampire at 0 blood must hunt and can do nothing else (p. 21).
     const payer = o.minion === null ? null : findMinion(view, o.minion)?.m;
+
+    // A BLEED THAT WOUNDS ITS OWN VAMPIRE (Force of Will): a point of
+    // aggravated damage is torpor, and each one after it burns a blood or the
+    // vampire (p. 32). Worth that when it takes the prey's last pool, which
+    // is worth burning the vampire too, or when the bleed is big and the
+    // vampire survives it. Never for a small bleed.
+    // docs/anarchs-design.md §8.7
+    let wound = 0;
+    const hurt = (o.effects ?? []).find((e) => e.tag === "hurtsActor");
+    if (hurt) {
+      const target = preyOf(view, me);
+      if (!payer || target === null) return w.selfOustGuard;
+      const bonus = (o.effects ?? []).find((e) => e.tag === "bleed")?.amount ?? 0;
+      const amount =
+        payer.bleedAmount + payer.attached.reduce((n, p) => n + (p.statics.bleed ?? 0), 0) + bonus;
+      if (amount >= (seatOf(view, target)?.pool ?? Infinity)) return w.bleedPrey + amount * w.bleedPerPoint + 25;
+      const survives = payer.blood - cost.blood >= (hurt.amount ?? 1) - 1;
+      if (amount < BLEED_WORTH_TORPOR || !survives) return w.selfOustGuard;
+      wound = w.rescue;
+    }
     if (payer && cost.blood > 0 && payer.blood - cost.blood <= 0) return w.selfOustGuard;
+
+    // HARDER HANDS FOR AN ACTION THAT WON'T FIGHT (Uncontrollable Rage). It's
+    // played before anyone can block, so only a rush is sure to use it.
+    // docs/anarchs-design.md §8.7
+    if ((o.effects ?? []).some((e) => e.tag === "handsThisAction") && !view.action?.entersCombat) {
+      return w.selfOustGuard;
+    }
+
+    // ENDING MY OWN ACTION TO AVOID A BLOCK (The Kiss of Ra) throws the
+    // action away, so never for a block that fails anyway. Sending the
+    // blocker to torpor is worth more, the bigger the blocker.
+    // docs/anarchs-design.md §8.7
+    let avoided = 0;
+    if ((o.effects ?? []).some((e) => e.tag === "cancelsAction")) {
+      const attempt = view.action?.attempt;
+      const blocker = attempt?.wouldSucceed ? findMinion(view, attempt.blocker)?.m : null;
+      if (!blocker) return w.selfOustGuard;
+      // The basic version is for a fight that this vampire would lose.
+      const beaten = !!payer && power(blocker) >= payer.blood;
+      avoided = o.mode === "superior" ? 1 + blocker.capacity * 0.3 : beaten ? 1 : 0;
+    }
 
     // A STRIKE CARD PLAYED FOR ITS MANEUVER (Shadow Strike, Slam) is
     // `scoreManeuver`'s question, about the strike it commits to. The new
@@ -2174,6 +2348,21 @@ export class HeuristicAgent implements Agent {
       if (!t || t.seat !== me || Number(aggravated) - 1 <= t.m.blood) return w.selfOustGuard;
     }
 
+    // NO EQUIPMENT, NO PRESS TO END, AND ANOTHER ROUND (Frenzy): only on the
+    // minion that mine is fighting, and only in a fight I want to go on. It
+    // spends the next master phase action too (p. 9), so there has to be
+    // something to gain: a weapon to take away, or a minion that one round of
+    // hand strikes leaves standing and two don't.
+    // docs/anarchs-design.md §8.6
+    const frenzied = o.params["frenzied"];
+    if (frenzied !== undefined) {
+      const { mine, foe } = this.fight(view, me);
+      if (!mine || foe?.id !== frenzied || this.moreCombat(view, me) <= 0) return w.selfOustGuard;
+      const armed = foe.attached.some((p) => p.tags.includes("equipment"));
+      const inTwo = power(mine) < foe.blood && power(mine) * 2 >= foe.blood;
+      if (!armed && !inTwo) return w.selfOustGuard;
+    }
+
     // AGGRAVATED HANDS THAT WON'T LAND (Claws of the Dead, Chiropteran
     // Marauder) are a wasted card. docs/tzimisce-design.md §8.5
     const hands = (o.effects ?? []).find((e) => e.tag === "aggravatedHands");
@@ -2257,7 +2446,7 @@ export class HeuristicAgent implements Agent {
         // A card that wins its bearer's votes (Political Struggle) goes on a
         // titled one. docs/lasombra-design.md §8.9
         const tags = (o.effects ?? []).map((e) => e.tag);
-        if (tags.includes("deny") && tags.includes("votes") && holder.m.title !== null) prize = 1;
+        if (tags.includes("deny") && tags.includes("votes") && effectiveTitle(holder.m) !== null) prize = 1;
         const hostile = (o.effects ?? []).some(
           (e) =>
             e.tag === "deny" ||
@@ -2350,7 +2539,7 @@ export class HeuristicAgent implements Agent {
     // invisible here and only its price was not — so the policy reliably
     // preferred the cheapest card in hand, which is the opposite of how
     // the game is played.
-    score += this.effectValue(o.effects) + prize;
+    score += this.effectValue(o.effects) + prize + avoided - wound;
     // A STRIKE THAT IS ALSO A DODGE (Stutter-Step superior) is worth what
     // its hand strike is, and the dodge on top when this minion is losing.
     // Unlike a plain dodge, that holds when the strike is lethal too:

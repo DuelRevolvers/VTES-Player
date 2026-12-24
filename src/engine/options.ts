@@ -132,6 +132,17 @@ export type PlayEffectTag =
    *  `damage`, which a weapon for your own minion carries too.
    *  docs/lasombra-design.md §8.10 */
   | "hurtsTarget"
+  /** After the action, however it goes, its own actor takes this much
+   *  aggravated damage that nothing can prevent: torpor at the least (Force
+   *  of Will). docs/anarchs-design.md §8.7 */
+  | "hurtsActor"
+  /** This action's hand strikes hit harder and are aggravated (Uncontrollable
+   *  Rage): worth something only in an action that fights.
+   *  docs/anarchs-design.md §8.7 */
+  | "handsThisAction"
+  /** This seat's own action ends so that the block doesn't happen (The Kiss
+   *  of Ra). docs/anarchs-design.md §8.7 */
+  | "cancelsAction"
   /** Looking at other Methuselahs' hands, and nothing else (Pulse of the
    *  Canaille basic). docs/tzimisce-design.md §8.9 */
   | "look";
@@ -187,6 +198,18 @@ export type LegalOption =
        *  take from it, both fixed at announcement (p. 20). */
       equipFrom?: MinionId;
       equipCards?: CardInstanceId[];
+      /** Become Anarch only: the blood it costs (p. 24), defined now and
+       *  paid on success. */
+      cost?: { blood: number };
+      /**
+       * Become Anarch only: how many cards in this Methuselah's hand, or
+       * under their control, the change turns on, less those it turns off.
+       * A person sees both; a bot would have to know every card's sect
+       * clause to ask, and the engine does. It counts HAND cards, so it is
+       * for the seat that decides, and `publicOptions` strips it.
+       * docs/anarchs-design.md §8.2
+       */
+      sectGain?: number;
     }
   | { id: string; kind: "endMinionPhase"; label: string }
   /** "Announce your intent to withdraw during your unlock phase" (p. 38) —
@@ -303,6 +326,8 @@ export type LegalOption =
       kind: "useManeuver";
       label: string;
       rangedStrikeAvailable?: boolean;
+      /** The blood it burns (Improvised Tactics); a credit costs none. */
+      blood?: number;
     }
   | {
       id: string;
@@ -344,8 +369,9 @@ export type LegalOption =
        *  docs/granted-hunts-design.md §3 */
       huntAction?: true;
       /** The granted action's own cost, paid on success (p. 27). The gate
-       *  adds it to a toll paid at announcement. */
-      cost?: { blood?: number; pool?: number };
+       *  adds it to a toll paid at announcement. `edge`: it burns the
+       *  Edge (Hrothulf). */
+      cost?: { blood?: number; pool?: number; edge?: true };
       /** What the action does to the minion it names, when the card can name
        *  any Methuselah's (Local 1111, Dr. Morrow), so that a bot doesn't
        *  feed a rival or hurt its own. docs/tzimisce-design.md §8.7 */
@@ -466,8 +492,9 @@ export type LegalOption =
       kind: "castVote";
       label: string;
       /** Minion id, "ballot:<minion>", "edge", "caller",
-       *  "card:<cardInstanceId>", or "hunted:<minion>" (the hunted vampire's
-       *  controller's own votes). */
+       *  "card:<cardInstanceId>", "hunted:<minion>" (the hunted vampire's
+       *  controller's own votes), or "ownblood:<minion>" (votes that the
+       *  vampire's own text sells it). */
       source: string;
       count: number;
       inFavor: boolean;
@@ -486,7 +513,8 @@ export type LegalOption =
        *  grant. docs/vampire-votes-design.md §4.4 */
       minion?: MinionId;
       /** Blood the CASTING VAMPIRE burns to cast this way (Alexander
-       *  Silverson). Already checked affordable — an option carrying a
+       *  Silverson), or to get the votes at all (Sundown). Already checked
+       *  affordable — an option carrying a
        *  toll the voter cannot pay is not enumerated.
        *  docs/crypt-wave-6.md §2 */
       toll?: number;
@@ -539,6 +567,11 @@ export type LegalOption =
        * choices that have more than one candidate.
        */
       playableCards?: number;
+      /** This vampire is a second copy of one that this Methuselah already
+       *  has, so it can't come out while the first stays (p. 17). Said to
+       *  the deciding seat only, like every option.
+       *  docs/anarchs-design.md §8.1 */
+      secondCopy?: true;
       /** The transfers this costs (p. 36). Stated by the engine so the
        *  screen's transfer plan never works it out for itself
        *  (docs/meialua-ideas-design.md §4.2). */

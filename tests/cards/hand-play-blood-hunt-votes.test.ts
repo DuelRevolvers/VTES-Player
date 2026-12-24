@@ -23,7 +23,7 @@ import { VtesEngine, findMinion, pollingOptionsFor, unownedVotesIn, viewFor, vot
 import { handVampireDef } from "../../src/ui/handcards.ts";
 import { phaseTipFor } from "../../src/ui/phasetips.ts";
 import { stageWindowFor } from "../../src/ui/stagewindow.ts";
-import { makeMinion, testRegistry, threeSeatGame } from "../engine/fixtures.ts";
+import { makeMinion, registryWithout, threeSeatGame } from "../engine/fixtures.ts";
 
 const catalog = catalogFile as unknown as CatalogFile;
 const card = (name: string): CatalogCard => {
@@ -45,6 +45,8 @@ const withAbility = (name: string, ability: string): CatalogCard => {
 const STYLES = "Styles Margs (G5)";
 const ILYANA = "Ilyana Ravidovich (G3)";
 const KARSH = "Karsh (G3 ADV)";
+// Ilyana is built since Bundle H's wave H5, and is still dealt by hand here.
+const BASE = registryWithout(ILYANA);
 const STYLES_TEXT = "Blood hunt referendums called on Styles get +2 votes in favor of the referendum.";
 const ILYANA_TEXT = "You get 2 additional votes in any referendum to call a blood hunt on Ilyana.";
 const KARSH_TEXT = "He gets +3 votes in blood hunt referendums.";
@@ -55,7 +57,7 @@ function dealAs(state: GameState, name: string, seatId: string, id: string, over
   const def = dealt(card(name));
   if (bare) delete def.bloodHuntVotes;
   state.handPlay = { cards: {}, vampires: { ...(state.handPlay?.vampires ?? {}), [String(def.id)]: def } };
-  const entry = registryFor(state, testRegistry)[def.name]!.cryptEntry!();
+  const entry = registryFor(state, BASE)[def.name]!.cryptEntry!();
   const s = state.seats.find((x) => x.id === seatId)!;
   const i = s.minions.findIndex((m) => m.id === id);
   if (i < 0) throw new Error(`no ${id} at ${seatId}`);
@@ -103,7 +105,7 @@ function hunt(name: string, cast: string[] = [], opts: { bare?: boolean; setUp?:
   dealAs(state, name, "Alice", "V1", {}, opts.bare);
   Object.assign(findMinion(state, "W")!, { inTorpor: true, blood: 1, capacity: 3 });
   opts.setUp?.(state);
-  const engine = new VtesEngine(state, registryFor(state, testRegistry));
+  const engine = new VtesEngine(state, registryFor(state, BASE));
   const offered: string[] = [];
   const decided: unknown[] = [];
   engine.choose("diablerize:V1:W");
@@ -150,7 +152,7 @@ describe("each sentence is read into its static (§14.17.20)", () => {
     expect(def.ability ?? "").not.toContain(sentence);
     const state = threeSeatGame();
     state.handPlay = { cards: {}, vampires: { [String(def.id)]: def } };
-    expect(registryFor(state, testRegistry)[def.name]!.cryptEntry!().statics).toMatchObject(onEntry);
+    expect(registryFor(state, BASE)[def.name]!.cryptEntry!().statics).toMatchObject(onEntry);
   });
 
   it("only that sentence leaves the ability: Styles has none, Ilyana and Karsh keep the rest", () => {
@@ -312,7 +314,7 @@ describe("Ilyana Ravidovich: 2 votes for her controller", () => {
       state.seats.forEach((s) => (s.hand = []));
       if (seatId === "Bob") Object.assign(findMinion(state, "V1")!, { title: "prince" });
       poll(state, id);
-      const engine = new VtesEngine(state, registryFor(state, testRegistry));
+      const engine = new VtesEngine(state, registryFor(state, BASE));
       const dp = engine.decision()!;
       expect(dp.seat).toBe("Alice");
       return new HeuristicAgent({ seed: 4 }).decide(dp, dp.options, viewFor(state, "Alice"));

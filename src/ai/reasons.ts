@@ -111,7 +111,8 @@ export function publicOf(view: PlayerView): PlayerView {
  *
  * Left out: cards in hand, a vote bought with a card from hand (`card:`),
  * and abilities, which can ask for one. `decided` is stripped because the
- * engine counts unseen decks to answer it.
+ * engine counts unseen decks to answer it, and `sectGain` because it counts
+ * cards in the hand.
  */
 export function publicOptions(options: LegalOption[]): LegalOption[] {
   const out: LegalOption[] = [];
@@ -119,11 +120,15 @@ export function publicOptions(options: LegalOption[]): LegalOption[] {
     switch (o.kind) {
       case "pass":
       case "endMinionPhase":
-      case "takeAction":
       case "declareBlock":
       case "chooseTerms":
         out.push(o);
         break;
+      case "takeAction": {
+        const { sectGain: _hand, ...rest } = o;
+        out.push(rest);
+        break;
+      }
       case "castVote": {
         if (o.source.startsWith("card:")) break;
         const { decided: _unseen, ...rest } = o;

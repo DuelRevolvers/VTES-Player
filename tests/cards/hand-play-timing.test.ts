@@ -273,8 +273,13 @@ describe("gap 1: a hand card's printed timing, enforced through the built rules"
       `its timing can't be read yet: "Only usable by a locked vampire in torpor."`,
     );
     expect(why("Resume the Coil")).toBe(`its timing can't be read yet: "Only usable by a vampire in torpor."`);
-    // A timing on a type the rules don't read it on.
-    expect(why("Force of Will")).toBe(`its timing can't be read on Action cards yet: "Only usable by a locked vampire."`);
+    // A timing on a type the rules don't read it on. Force of Will is built
+    // since Bundle H's wave H7, and no unbuilt card has such a line, so this
+    // reads its printed text all the same.
+    const force = handCardDef(index.byName.get("force of will")!);
+    expect("refused" in force ? force.refused : "ADMITTED").toBe(
+      `its timing can't be read on Action cards yet: "Only usable by a locked vampire."`,
+    );
   });
 
   it("reads the timing a real card prints into its def", () => {

@@ -163,9 +163,10 @@ export interface EngineOps {
       /** The action's own stealth bonus ("as a +1 stealth action"). */
       stealth?: number;
       /** "…as a Ⓓ action that costs 2 pool / 1 blood" — paid at
-       *  resolution, only on success (p. 27). */
-      cost?: { pool?: number; blood?: number };
-      riders?: { maneuver?: number; press?: number };
+       *  resolution, only on success (p. 27). `edge`: the acting
+       *  Methuselah's Edge (Hrothulf). */
+      cost?: { pool?: number; blood?: number; edge?: true };
+      riders?: { maneuver?: number; press?: number; strength?: number };
       /** "…as a +1 stealth POLITICAL action" (Anarch Revolt, War of Ages):
        *  one per vampire per turn (p. 24), and undirected — such a grant
        *  passes no `targetPermanent` even though it aims at a card in
@@ -277,6 +278,14 @@ export interface EngineOps {
    *  outside the damage pipeline; an ally is burned instead, as
    *  `strikeIncapacitate` already reads it (p. 22). */
   sendToTorpor(minion: MinionId): void;
+  /** "…they become Anarch": THE way a minion's sect changes, whatever says
+   *  so (Go Anarch, Galaric's Legacy, the Become Anarch action, Trophy:
+   *  Chosen). Nothing happens to a minion already of that sect, or gone.
+   *  What follows from it is the engine's: a title that doesn't fit goes
+   *  dormant (`effectiveTitle`), and a card that says "if this vampire
+   *  changes sects, burn this card" burns.
+   *  docs/anarchs-design.md §8.2 */
+  changeSect(minion: MinionId, sect: Sect): void;
   /** "…to prevent that vampire from going to torpor" (Minor Boon): clears
    *  `torporPending` and fires `onTorporPrevented`. */
   preventTorpor(minion: MinionId): void;
@@ -487,6 +496,15 @@ export interface EngineOps {
   /** "Frenzy cards cannot be used on this vampire this combat; cancel the
    *  effects of those already used on them" (Tranquility Shield). §6 */
   shieldFromFrenzy(play: CardPlayFrame): void;
+  /** Frenzy: this round, the vampire can't use equipment or press to end
+   *  combat, and the round has a press to continue. */
+  frenzyThisRound(minion: MinionId, seat: SeatId): void;
+  /** "During the press step each round, draw one card" (Improvised
+   *  Tactics), for the rest of the combat. */
+  drawEachPressStep(play: CardPlayFrame): void;
+  /** "Once each round, this vampire may burn N blood to get one maneuver"
+   *  (Improvised Tactics), for the rest of the combat. */
+  sellManeuverEachRound(play: CardPlayFrame, blood: number): void;
   /** Prevent damage on the currently-resolving pending damage.
    *  `destroyMeleeWeapon`: "…and if any of the damage was from the opposing
    *  minion's melee weapon, that weapon is destroyed" (Armor of Vitality
@@ -780,6 +798,14 @@ export interface EngineOps {
    *  pending block attempt is CANCELLED, not failed, so the blocker is
    *  not locked for blocking (p. 47). docs/end-action-design.md §3 */
   endAction(args?: { unlockActor?: boolean; lockBlocker?: boolean }): void;
+  /** "The current action is ended (without combat)" by a card that cancels
+   *  it before resolution (The Kiss of Ra): nothing that waits for a
+   *  resolution happens, and the same action can be taken again.
+   *  docs/anarchs-design.md §8.7 */
+  cancelAction(): void;
+  /** "This vampire's hand strikes inflict +N damage, aggravated, until the
+   *  end of the action" (Uncontrollable Rage). docs/anarchs-design.md §8.7 */
+  boostHandStrikesThisAction(minion: MinionId, bonus: number): void;
   /** "…cannot perform the same action again this turn" — for the acting
    *  minion, or for every minion of the acting Methuselah. */
   barRepeatAction(scope: "minion" | "seat"): void;
@@ -1400,6 +1426,9 @@ export interface CardActionParams {
    *  card that targets a SEAT rather than a minion, chosen at
    *  announcement. Directed, so only that Methuselah may block (p. 25). */
   targetSeat?: SeatId;
+  /** "Ⓓ Each other Methuselah…" (Border Skirmish): directed at every other
+   *  Methuselah in the game, and each of them may block, clockwise (p. 25). */
+  targetEachOther?: true;
   /** "Ⓓ Burn a location" / "Ⓓ Steal a location" played from hand — an
    *  action card that targets a CARD IN PLAY, directed at its controller.
    *  docs/permanent-target-actions-design.md */
@@ -1811,6 +1840,13 @@ export interface CardHandler {
    *  requiresClans; a hand-rolled handler answering undefined would fail
    *  a filter silently, so backfillCentralQueries supplies a default. */
   requiresSects?(): string[];
+  /** Does this card do something for `m` that it does only for a minion of
+   *  `sect`? In the HAND: "requires an Anarch", with every other printed
+   *  requirement met by `m`. In PLAY: a clause that names the sect ("lock
+   *  to give an Anarch you control +1 stealth"). Asked to say what a sect
+   *  change is worth (`sectGain` on the Become Anarch option), never
+   *  whether a play is legal. docs/anarchs-design.md §8.2 */
+  worksForSect?(m: MinionState, sect: Sect, zone: "hand" | "play"): boolean;
   /** Title-granting political action (Malkavian/Toreador Justicar, Cardinal
    *  Benediction): its card is held aside until the referendum resolves —
    *  attached to the chosen vampire on a pass, burned on a fail. */

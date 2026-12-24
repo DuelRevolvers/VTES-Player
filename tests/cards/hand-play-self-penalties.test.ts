@@ -44,8 +44,8 @@ const withAbility = (name: string, ability: string): CatalogCard => {
 };
 
 const OWN_WHY = "its own penalty has a condition no built static checks, so the engine can't apply it by itself";
-const NOT_BLEED: ActionKind[] = ["hunt", "leaveTorpor", "diablerize", "rescue", "equip", "cardEffect"];
-const NOT_HUNT: ActionKind[] = ["bleed", "leaveTorpor", "diablerize", "rescue", "equip", "cardEffect"];
+const NOT_BLEED: ActionKind[] = ["hunt", "leaveTorpor", "diablerize", "rescue", "equip", "becomeAnarch", "cardEffect"];
+const NOT_HUNT: ActionKind[] = ["bleed", "leaveTorpor", "diablerize", "rescue", "equip", "becomeAnarch", "cardEffect"];
 
 const ALFRED = "Alfred Benezri (G3)";
 const BLYTHE = "Blythe Candeleria (G2)";

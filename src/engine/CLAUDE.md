@@ -26,7 +26,7 @@ Each of these can look like a bug. Don't "fix" one without the owner.
 - **A canceled action card** doesn't lock, pay, or use its limit. Other canceled cards pay, unless the canceller says "no cost is paid" (p. 16).
 - **Stun:** lock the minion and add a stun counter. It doesn't unlock as normal, and that unlock phase burns all the counters it had at the start of the turn.
 - **Open War's 4-counter payout** goes to the card's controller.
-- **Equipment combat credits** are read once, when the combat frame is pushed [RTR 20010710].
+- **Equipment combat credits** are counted once, when the combat frame is pushed. "Cannot use equipment" takes away the unspent ones, and what else the card gives its bearer, only while the bar lasts [RTR 20010710]. Read and spend them through `usableCredits` and `spendCredit` (`docs/anarchs-design.md` §8.7).
 - **A referendum with no legal choice of terms** passes with no effect, except where [LSJ 20100129] refuses the call (Lextalionis, `refAttachToChosen`).
 
 ## Known deviations (intentional)
@@ -37,7 +37,7 @@ Each of these can look like a bug. Don't "fix" one without the owner.
 ## Lessons: things that drift
 
 - **One question asked in two places will drift.** Funnel it through one helper, and re-point readers of the poorer record (`docs/master-intercept-design.md` §1). "One place" is itself a claim to check (`docs/before-range-attachments-design.md`).
-- **`seat.permanents` misses attached cards.** Use `allEntries()`.
+- **`seat.permanents` misses attached cards.** Use `allEntries()`, or `activeEntries()` to call hooks: it skips a retainer that lost its abilities (`docs/anarchs-design.md` §8.3).
 - **An event no reducer reads is a log line** (`docs/out-of-turn-cancels-design.md` §5).
 - **An enumerator in a re-offering window needs its own latch** (`docs/table-ux-2026-09-20.md` §2).
 - **Half-right is the worst state for a bug** (`docs/justicars-design.md`).
@@ -45,6 +45,7 @@ Each of these can look like a bug. Don't "fix" one without the owner.
 ## Lessons: reads and layers
 
 - **Derived reads must be total:** `findMinion`, never `getMinion`.
+- **Read a title with `effectiveTitle`, never `m.title`:** a title that doesn't fit its vampire's sect gives nothing (p. 39, `docs/anarchs-design.md` §8.2). In the same way, `actionTargets` says who an action is directed at.
 - **Choice frames are a stack:** the last one raised is asked first.
 - **A strike is chosen in one window and resolved in another.** So are prevention costs and announced target lists.
 - **A filter on state that the announcement changes is evaluated twice.** Exclude the actor at enumeration, and re-derive at resolution.

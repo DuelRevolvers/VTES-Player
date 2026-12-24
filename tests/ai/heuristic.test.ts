@@ -451,6 +451,21 @@ describe("choosing which vampire to influence", () => {
     expect(choose(engine)).toBe("inf:out:DONE");
   });
 
+  it("puts no counters on a second copy of a vampire it controls, which can't come out (p. 17)", () => {
+    const setup = [
+      { id: "TWIN", capacity: 4, counters: 3 },
+      { id: "FRESH", capacity: 9, counters: 0 },
+    ];
+    expect(choose(influencePhase(setup))).toBe("inf:add:TWIN"); // the control
+    const both = influencePhase(setup);
+    both.state.seats[0]!.minions.push(makeMinion("first", "Alice", { name: "TWIN" }));
+    expect(choose(both)).toBe("inf:add:FRESH");
+    // With nothing else to influence, it keeps its pool.
+    const alone = influencePhase(setup.slice(0, 1));
+    alone.state.seats[0]!.minions.push(makeMinion("first", "Alice", { name: "TWIN" }));
+    expect(choose(alone)).toBe("pass");
+  });
+
   it("still influences rather than passing, however expensive the vampire", () => {
     // THE FAILURE THAT WOULD MATTER MOST. The progress term is a bonus,
     // never a penalty, so an expensive vampire is still worth more than

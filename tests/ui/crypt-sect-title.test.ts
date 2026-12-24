@@ -47,11 +47,15 @@ const TITLE_WORDS: Array<{ word: string; title: VampireTitle }> = (
   .map((t) => ({ word: t === "innerCircle" ? "inner circle" : t, title: t }))
   .sort((a, b) => b.word.length - a.word.length);
 
-/** The title a card PRINTS, read independently of the importer. */
-function printedTitle(clause: string): VampireTitle | null {
-  const lower = clause.toLowerCase();
+/** The title a card PRINTS, read independently of the importer: a title word
+ *  in the clause, or "Xaviar has 2 votes (titled)", which page 40 treats as a
+ *  title and which comes after the clause. */
+function printedTitle(text: string): VampireTitle | null {
+  const lower = clauseOf(text).toLowerCase();
+  const votes = /\b([12]) votes? \(titled\)/.exec(text)?.[1];
   return (
-    TITLE_WORDS.find((t) => new RegExp(`\\b${t.word}\\b`).test(lower))?.title ?? null
+    TITLE_WORDS.find((t) => new RegExp(`\\b${t.word}\\b`).test(lower))?.title ??
+    (votes === undefined ? null : votes === "1" ? "votes1" : "votes2")
   );
 }
 
@@ -81,8 +85,7 @@ describe("every crypt card's title", () => {
   it("is read whenever the card prints one — a missed title is a lost vote", () => {
     const missed: string[] = [];
     for (const c of crypt) {
-      const clause = clauseOf(c.cardText).toLowerCase();
-      const printed = printedTitle(clause);
+      const printed = printedTitle(c.cardText);
       if (!printed) continue;
       const got = importCryptCard(c.id).title;
       if (got !== printed) {
@@ -95,11 +98,10 @@ describe("every crypt card's title", () => {
   });
 
   it("invents no title for a card that prints none", () => {
-    const invented = crypt.filter((c) => {
-      const clause = clauseOf(c.cardText).toLowerCase();
-      return printedTitle(clause) === null && importCryptCard(c.id).title !== null;
-    });
-    expect(invented.map((c) => `${c.name}: ${clauseOf(c.cardText)}`)).toEqual([]);
+    const invented = crypt.filter(
+      (c) => printedTitle(c.cardText) === null && importCryptCard(c.id).title !== null,
+    );
+    expect(invented.map((c) => `${c.name}:${clauseOf(c.cardText)}`)).toEqual([]);
   });
 
   it("reads the city for every city title, and for no other title", () => {

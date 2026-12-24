@@ -19,10 +19,10 @@ const index = indexCatalog(file);
 const all = handPrecons(file);
 const find = (set: string, name: string) => all.find((p) => p.set === set && p.name === name);
 
-// Positive control. Anarch Barons is the real deck hand play carries: the
-// library look (§13.3, 0.13.43) plays Kurt Densch's look, and §13.12
-// (0.13.45) plays Go Anarch, the last card that held it back.
-const DEALABLE = { set: "Anarchs", name: "Anarch Barons" };
+// Positive control: a real deck that hand play carries, with vampires and
+// library cards played by hand. Anarch Barons held this place until Bundle H,
+// which builds its cards wave by wave.
+const DEALABLE = { set: "Black Hand", name: "Nosferatu antitribu" };
 const dealableFile: CatalogFile = file;
 const findDealable = () => find(DEALABLE.set, DEALABLE.name);
 // Negative control: Create Gargoyle becomes a minion, which hand play has no
@@ -31,15 +31,20 @@ const findDealable = () => find(DEALABLE.set, DEALABLE.name);
 const BLOCKED = { set: "Heirs to the Blood", name: "Gargoyles" };
 
 describe("the half-built legacy precons", () => {
-  // §13.12 (0.13.45): Go Anarch was the last card between this deck and
-  // the table, and it's played by hand now.
-  it("the real Anarch Barons is dealable, and Go Anarch is among its hand cards", () => {
-    const p = find(DEALABLE.set, DEALABLE.name);
+  // §13.12 (0.13.45): Go Anarch, played by hand, was the last card between
+  // this deck and the table. It's built since Bundle H's wave H2, and the
+  // deck's last library card, Free States Rant, since wave H5. The library
+  // look (§13.3, 0.13.43) plays Kurt Densch's look.
+  it("the real Anarch Barons is dealable, with a built Go Anarch and Free States Rant", () => {
+    const p = find("Anarchs", "Anarch Barons");
     expect(p).toBeDefined();
     expect(p!.dealable).toBe(true);
     expect(p!.blocked).toEqual([]);
-    const cards = handPreconCards(file, DEALABLE.set, DEALABLE.name)!;
-    expect(cards.some((c) => c.card.name === "Go Anarch")).toBe(true);
+    const cards = handPreconCards(file, "Anarchs", "Anarch Barons")!;
+    const status = (name: string) => cards.find((c) => c.card.name === name)?.card.status;
+    expect(status("Go Anarch")).toBe("playable");
+    expect(status("Free States Rant")).toBe("playable");
+    expect(p!.byHand).toBeGreaterThan(0);
     expect(all.flatMap((d) => d.blocked.map((b) => b.name))).not.toContain("Go Anarch");
   });
 
@@ -62,6 +67,9 @@ describe("the half-built legacy precons", () => {
     expect(p!.problems).toEqual([]);
     expect(p!.byHand).toBeGreaterThan(0);
     expect(p!.dealable).toBe(true);
+    // One of its library cards that is played by hand, because it isn't built.
+    const cards = handPreconCards(file, DEALABLE.set, DEALABLE.name)!;
+    expect(cards.find((c) => c.card.name === "Steam Tunnels")?.card.status).toBe("absent");
   });
 
   it("NEGATIVE: greys out a deck with a card hand play refuses, and says why", () => {
@@ -121,7 +129,7 @@ describe("dealing one", () => {
 
   it("reads back as the printed deck, every copy, named as the precon is", () => {
     expect(source.kind).toBe("paste");
-    expect(source.name).toBe("Anarch Barons — Anarchs");
+    expect(source.name).toBe("Nosferatu antitribu — Black Hand");
     const { deck, report } = importDeck(source.kind === "paste" ? source.text : "", "Alice", index);
     expect(report.unknown).toEqual([]);
     expect(deck).not.toBeNull();

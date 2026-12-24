@@ -29,6 +29,8 @@ import {
 } from "../../src/engine/index.ts";
 import { makeMinion, testRegistry } from "./fixtures.ts";
 
+/** The built action cards that are "only usable by a locked vampire". */
+const BY_LOCKED_VAMPIRE: ReadonlySet<string> = new Set(["Force of Will"]);
 const DECISION_CAP = 100_000;
 /** Why 15: see `fourSeatGame`. */
 export const FUZZ_MAX_TURNS = 15;
@@ -1765,6 +1767,28 @@ function fourSeatGame(seed: number): GameState {
     // Bundle D, wave D6: uncontrolled regions and locations.
     "Cairo Int'l Airport",
     "Rampage",
+    // Bundle H, wave H2 (docs/anarchs-design.md §8.2): two cards that change
+    // a vampire's sect, a bleed with a maneuver in the block's combat, an
+    // action directed at every other Methuselah, life burned from an ally or
+    // a retainer, and a reaction that locks its vampire to fail a bleed.
+    "Go Anarch",
+    "Galaric's Legacy",
+    "Skullduggery",
+    "Border Skirmish",
+    "Smash and Grab",
+    "The Mole",
+    // Wave H5 (§8.5): blood burned by allocation, one vampire at a time.
+    "Free States Rant",
+    // Wave H6 (§8.6): last round's damage as strength, three combat-long
+    // effects, and a round's own press.
+    "Ecstatic Agony",
+    "Improvised Tactics",
+    "Frenzy",
+    // Wave H7 (§8.7): hand strikes for a whole action, a bleed by a locked
+    // vampire, and an action that's canceled before it resolves.
+    "Uncontrollable Rage",
+    "Force of Will",
+    "The Kiss of Ra",
   ];
   const seats = ["A", "B", "C", "D"].map((id, i) => {
     const cards: CardInstance[] = [];
@@ -1843,7 +1867,9 @@ function fourSeatGame(seed: number): GameState {
           blood: 3,
           capacity: 4,
           clan: i % 2 === 0 ? ("Salubri" as const) : ("Ravnos" as const),
-          sect: "anarch" as const,
+          // The justicar below must be Camarilla, or the title is dormant
+          // (p. 39) and the cards that need one are never offered.
+          sect: i % 2 === 0 ? ("camarilla" as const) : ("anarch" as const),
           // Temptation of Greater Power requires a ready justicar, and the
           // Justicar title cards in these decks are rarely played: in 150
           // seeds without this it was offered 0 times. No clan Justicar in
@@ -1886,6 +1912,9 @@ function fourSeatGame(seed: number): GameState {
           capacity: 5,
           clan: "Tremere" as const,
           sect: "camarilla" as const,
+          // `a`'s prince or primogen is of another sect, so that title is
+          // dormant (p. 39) until a sect change; this one is in force.
+          title: i % 2 === 0 ? ("prince" as const) : ("primogen" as const),
         }),
         // Crocodile's Tongue (wave 119) needs an Auspex vampire OLDER than
         // the capacity-4 blockers, or it is dealt and never played.
@@ -2120,6 +2149,39 @@ function fourSeatGame(seed: number): GameState {
             ["w99", "Gratiano (G2)", { obf: "basic" as const, pot: "basic" as const, dom: "superior" as const, obt: "superior" as const }],
             ["w100", "Alvaro, The Scion of Angelica (G2)", { dom: "basic" as const, pre: "basic" as const, obt: "superior" as const, pot: "superior" as const }],
             ["w101", "Antonio Delgado (G2)", { tha: "basic" as const, dom: "superior" as const, obt: "superior" as const, pot: "superior" as const }],
+            // Bundle H, wave H1: +1 bleed, stealth on undirected actions,
+            // two conditional intercepts, bleed against a ready Ravnos, and
+            // +2 transfers. The free vampires bring nothing that this list
+            // doesn't have. Printed clan, sect, title and capacity.
+            ["w102", "Suzanne Kadim (G3)", { aus: "basic" as const, dom: "basic" as const, obf: "basic" as const, cel: "superior" as const, pre: "superior" as const }],
+            ["w103", "Antonino (G3)", { ani: "basic" as const, pre: "basic" as const, pro: "basic" as const, for: "superior" as const }],
+            ["w104", "Chandler Hungerford (G2)", { pro: "superior" as const }],
+            ["w105", "David Morgan, The Scourge (G3)", { aus: "basic" as const, pot: "basic" as const }],
+            ["w106", "Katarina (G2)", { pot: "basic" as const, pro: "basic" as const, ani: "superior" as const, for: "superior" as const }],
+            ["w107", "Ingrid Rossler (G2)", { dom: "basic" as const, ani: "superior" as const, for: "superior" as const, pro: "superior" as const }],
+            // Wave H3: two rushes, a bar on contracts, first strike with a
+            // gun, retainers that lose their abilities, and a hunt that
+            // costs an unlock.
+            ["w108", "Faruq (G2)", { dom: "basic" as const, for: "basic" as const, pot: "basic" as const, ani: "superior" as const, pro: "superior" as const }],
+            ["w109", "Hrothulf (G3)", { dom: "basic" as const, pot: "basic" as const, pro: "basic" as const, cel: "superior" as const, for: "superior" as const, pre: "superior" as const }],
+            ["w110", "Iliana (G2)", { tha: "basic" as const, dom: "superior" as const, for: "superior" as const, pro: "superior" as const }],
+            ["w111", "Ruth McGinley (G3)", { aus: "basic" as const, cel: "basic" as const, obf: "basic" as const, dem: "superior" as const }],
+            ["w112", "Stanislava (G2)", { ani: "superior" as const, cel: "superior" as const, dom: "superior" as const, for: "superior" as const, pro: "superior" as const }],
+            ["w113", "Eddie Gaines (G3)", { dem: "basic" as const, pot: "basic" as const }],
+            // Wave H4: looks, draws, and the unlock phase.
+            ["w114", "Ramona (G2)", { for: "basic" as const, pro: "basic" as const }],
+            ["w115", "Beckett (G3)", { cel: "basic" as const, ani: "superior" as const, for: "superior" as const, pro: "superior" as const }],
+            ["w116", "Gerard Rafin (G3)", { ani: "basic" as const, for: "basic" as const, obf: "superior" as const, pot: "superior" as const }],
+            ["w117", "Kurt Densch (G3)", { ani: "basic" as const, aus: "basic" as const, cel: "basic" as const, obf: "superior" as const, pot: "superior" as const }],
+            ["w118", "Ira Rivers (G3)", { ani: "basic" as const, pre: "basic" as const, aus: "superior" as const, cel: "superior" as const }],
+            // Wave H5: a vote bought with blood, votes in her own blood hunt
+            // and intercept for blood, and another vampire's votes changed.
+            ["w119", "Sundown (G3)", { obf: "basic" as const, pre: "basic" as const, ani: "superior" as const, pot: "superior" as const }],
+            ["w120", "Ilyana Ravidovich (G3)", { aus: "basic" as const, dom: "basic" as const, for: "basic" as const, pre: "basic" as const }],
+            ["w121", "Michael Luther (G3)", { aus: "basic" as const, pre: "basic" as const }],
+            // Wave H6: 2 votes as a title, one prevention a combat, and
+            // strength for blood.
+            ["w122", "Xaviar (G3)", { aus: "basic" as const, cel: "basic" as const, pot: "basic" as const, ani: "superior" as const, for: "superior" as const, pro: "superior" as const }],
           ] as const
         )
           // Each of these to one seat, a different one from seed to seed. A
@@ -2275,6 +2337,70 @@ function fourSeatGame(seed: number): GameState {
               : {}),
             ...(crypt === "Antonio Delgado (G2)"
               ? { clan: "Lasombra" as const, title: "archbishop" as const, titleCity: "Atlanta", capacity: 9 }
+              : {}),
+            // Bundle H.
+            ...(crypt === "Suzanne Kadim (G3)"
+              ? { clan: "Toreador" as const, sect: "camarilla" as const, capacity: 7 }
+              : {}),
+            ...(crypt === "Antonino (G3)"
+              ? { clan: "Gangrel" as const, sect: "independent" as const, capacity: 6 }
+              : {}),
+            ...(crypt === "Chandler Hungerford (G2)"
+              ? { clan: "Gangrel" as const, sect: "camarilla" as const, capacity: 3 }
+              : {}),
+            ...(crypt === "David Morgan, The Scourge (G3)"
+              ? { clan: "Malkavian" as const, sect: "camarilla" as const, capacity: 3 }
+              : {}),
+            ...(crypt === "Katarina (G2)"
+              ? { clan: "Gangrel" as const, sect: "camarilla" as const, title: "prince" as const, titleCity: "Glasgow", capacity: 9 }
+              : {}),
+            ...(crypt === "Ingrid Rossler (G2)"
+              ? { clan: "Gangrel" as const, sect: "camarilla" as const, title: "prince" as const, titleCity: "Geneva", capacity: 9 }
+              : {}),
+            ...(crypt === "Faruq (G2)"
+              ? { clan: "Gangrel" as const, sect: "camarilla" as const, capacity: 8 }
+              : {}),
+            ...(crypt === "Hrothulf (G3)"
+              ? { clan: "Ventrue" as const, sect: "camarilla" as const, capacity: 8 }
+              : {}),
+            ...(crypt === "Iliana (G2)"
+              ? { clan: "Gangrel" as const, sect: "camarilla" as const, capacity: 7 }
+              : {}),
+            ...(crypt === "Ruth McGinley (G3)"
+              ? { clan: "Malkavian" as const, sect: "camarilla" as const, title: "primogen" as const, capacity: 6 }
+              : {}),
+            ...(crypt === "Stanislava (G2)"
+              ? { clan: "Gangrel" as const, sect: "camarilla" as const, title: "innerCircle" as const, capacity: 11 }
+              : {}),
+            ...(crypt === "Eddie Gaines (G3)"
+              ? { clan: "Caitiff" as const, sect: "camarilla" as const, blood: 1, capacity: 1 }
+              : {}),
+            ...(crypt === "Ramona (G2)"
+              ? { clan: "Gangrel" as const, sect: "camarilla" as const, capacity: 4 }
+              : {}),
+            ...(crypt === "Beckett (G3)"
+              ? { clan: "Gangrel" as const, sect: "independent" as const, capacity: 7 }
+              : {}),
+            ...(crypt === "Gerard Rafin (G3)"
+              ? { clan: "Nosferatu" as const, sect: "camarilla" as const, capacity: 6 }
+              : {}),
+            ...(crypt === "Kurt Densch (G3)"
+              ? { clan: "Nosferatu" as const, sect: "camarilla" as const, capacity: 8 }
+              : {}),
+            ...(crypt === "Ira Rivers (G3)"
+              ? { clan: "Toreador" as const, sect: "camarilla" as const, title: "prince" as const, titleCity: "Dallas", capacity: 7 }
+              : {}),
+            ...(crypt === "Sundown (G3)"
+              ? { clan: "Nosferatu" as const, sect: "camarilla" as const, capacity: 6 }
+              : {}),
+            ...(crypt === "Ilyana Ravidovich (G3)"
+              ? { clan: "Ventrue" as const, sect: "camarilla" as const, capacity: 5 }
+              : {}),
+            ...(crypt === "Michael Luther (G3)"
+              ? { clan: "Toreador" as const, sect: "camarilla" as const, capacity: 4 }
+              : {}),
+            ...(crypt === "Xaviar (G3)"
+              ? { clan: "Gangrel" as const, sect: "independent" as const, title: "votes2" as const, capacity: 10 }
               : {}),
           });
           const entry = testRegistry[crypt]!.cryptEntry!();
@@ -2464,10 +2590,21 @@ export function playFuzzGame(
   ).toBe("GameEnded");
 
   // Lock-state legality: every action announcement is immediately
-  // preceded by the lock of its acting minion (p. 19, p. 25).
+  // preceded by the lock of its acting minion (p. 19, p. 25). The one
+  // exception is a card "only usable by a locked vampire": there's nothing
+  // to lock, and the last lock event of that vampire must be a lock.
+  const lockedNow = new Set<string>();
   state.eventLog.forEach((ev, i) => {
+    if (ev.type === "MinionLocked") lockedNow.add(ev.minion);
+    if (ev.type === "MinionUnlocked") lockedNow.delete(ev.minion);
     if (ev.type === "ActionAnnounced") {
       const prev = state.eventLog[i - 1];
+      if (ev.cardName !== undefined && BY_LOCKED_VAMPIRE.has(ev.cardName)) {
+        if (!lockedNow.has(ev.acting) || (prev?.type === "MinionLocked" && prev.minion === ev.acting)) {
+          throw new Error(`[seed ${seed}] ${ev.cardName} announced by ${ev.acting}, who wasn't locked already`);
+        }
+        return;
+      }
       if (!prev || prev.type !== "MinionLocked" || prev.minion !== ev.acting) {
         throw new Error(
           `[seed ${seed}] ActionAnnounced for ${ev.acting} not preceded by its lock`,

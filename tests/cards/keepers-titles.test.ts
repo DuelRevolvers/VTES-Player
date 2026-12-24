@@ -551,6 +551,26 @@ describe("Martinelli's Ring", () => {
     expect(on(barred, "M")).toBe(true);
   });
 
+  it("Bundle H, wave H2: Smash and Grab counts as the Discipline that it's played with", () => {
+    // "When played, a multi-Disciplines card counts as requiring the
+    // Discipline(s) being used" [LSJ 20011204-3]. [dem] is a bleed, aimed at
+    // another Methuselah, and [ani] doesn't require Dementation.
+    const plays = (discipline: string): string[] => {
+      const state = threeSeatGame();
+      const v1 = state.seats[0]!.minions[0]!;
+      Object.assign(v1, { sect: "anarch", disciplines: { [discipline]: "basic" } });
+      onMinion(v1, "ring1", "Martinelli's Ring");
+      const ally = makeAlly("A1", "Bob", 2);
+      onMinion(ally, "ring2", "Martinelli's Ring");
+      state.seats[1]!.minions.push(ally);
+      state.seats[0]!.hand.push({ id: "sg1", name: "Smash and Grab" });
+      return ids(new VtesEngine(state, testRegistry)).filter((i) => i.startsWith("play:Smash and Grab"));
+    };
+    expect(plays("dem")).toHaveLength(1);
+    expect(plays("ani")).toHaveLength(1);
+    expect(plays("ani")[0]).toContain("A1");
+  });
+
   it("every pool card the Ring can bar is one this file has checked", () => {
     // Pinned on purpose: a new card requiring Malkavian, Malkavian
     // antitribu, Dementation or Serpentis must be read against the Ring
@@ -585,6 +605,7 @@ describe("Martinelli's Ring", () => {
       "Random Patterns", // both halves, both sides, malkavian-intercept-wave.test.ts (wave F4)
       "Shattered Mirror", // blocker and actor sides, malkavian-block-wave.test.ts (wave F3)
       "Sleep of Reason", // a bearer is never its target, malkavian-torpor-wave.test.ts (wave F5)
+      "Smash and Grab", // [dem] is a bleed, aimed at another Methuselah, tested above (Bundle H, wave H2)
       "The Call", // its target is in an uncontrolled region, where no Ring can be (wave F6)
       "The Haunting", // put on a minion: the bearer is never a target, tested above (wave F7a)
       "Truth of a Thousand Lies", // both levels, tested above (wave D2)

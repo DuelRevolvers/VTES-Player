@@ -219,7 +219,8 @@ describe("Absolution of the Diabolist (100012) — the blood hunt is called off"
 
 describe("The Hunt Club (100946) — the victim cannot vote on its own pyre", () => {
   it("bars the bearer's votes in a blood hunt called on the bearer", () => {
-    const { state, engine } = game();
+    // Camarilla, or its prince's title would be dormant (p. 39).
+    const { state, engine } = game({ sect: "camarilla" });
     // V1 is a PRINCE, so it has votes of its own to lose.
     find(state, "V1")!.title = "prince";
     find(state, "V1")!.attached.push(
@@ -233,7 +234,7 @@ describe("The Hunt Club (100946) — the victim cannot vote on its own pyre", ()
   });
 
   it("CONTROL: the same prince without the card DOES vote", () => {
-    const { state, engine } = game();
+    const { state, engine } = game({ sect: "camarilla" });
     find(state, "V1")!.title = "prince";
     engine.choose("diablerize:V1:W");
     expect(allOffered(engine, state).some((o) => o.startsWith("vote:V1"))).toBe(true);
