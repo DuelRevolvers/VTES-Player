@@ -149,6 +149,6 @@ describe("a minion's own card is not drawn twice", () => {
     const tile = html.split(`data-minion="${v1.id}"`)[1] ?? "";
     expect(tile.slice(0, 800)).toContain(`class="playdot"`);
     // ...and the option is NOT left stranded on the action bar as well.
-    expect(html).toContain("On the table");
+    expect(html).toContain("Click a lit card on the table");
   });
 });

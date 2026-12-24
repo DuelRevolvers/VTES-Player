@@ -9,6 +9,7 @@
 import { Shell } from "./ui/shell.ts";
 import "./ui/style.css";
 import "./ui/handmenu.css";
+import "./ui/bars.css";
 
 const app = document.querySelector<HTMLDivElement>("#app");
 if (app) new Shell(app);

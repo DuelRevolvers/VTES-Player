@@ -248,7 +248,7 @@ describe("the table's cards", () => {
 
   it("signposts the table from the bar", () => {
     const { t } = withTableActions();
-    expect(screen(t)).toContain("click a lit card on the table");
+    expect(screen(t)).toMatch(/Click a lit card on the table/);
   });
 
   it("lights nothing while an AI's move is being watched", () => {

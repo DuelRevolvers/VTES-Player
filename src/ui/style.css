@@ -81,21 +81,16 @@ label.tablekind { display: block; cursor: pointer; }
   .phasebar .tfull { display: none; }
   .phasebar .tshort { display: inline; }
 }
-/* A step tracker on the stage (§3.1): the cells, then one plain sentence. */
-.steptrack { display: inline-flex; gap: 8px; align-items: baseline; flex-wrap: wrap; }
-.steptrack .tcell { font-size: 11px; }
+/* The sentence beside a window's step tracker (§3.1). */
 .trackline { font-size: 12px; color: var(--ink); }
 
-/* The card chain (§3.3): each card framed in its player's colour. */
-.chain { display: inline-flex; gap: 4px; align-items: baseline; flex-wrap: wrap; }
+/* A card played in a window's combat, framed in its player's colour (§3.3). */
 .chainlink {
   font-size: 12px; padding: 1px 6px; border-radius: 3px; cursor: default;
   border: 1px solid var(--seat-color, var(--line));
   border-left-width: 4px; background: var(--panel2);
 }
-.chainlink .pmode { margin-left: 4px; color: var(--dim); }
 .chainlink.canceled { text-decoration: line-through; opacity: .6; }
-.chaincombat { margin-left: 6px; }
 
 .gear {
   background: var(--panel2); color: var(--ink);
@@ -146,12 +141,6 @@ label.tablekind { display: block; cursor: pointer; }
 }
 
 .dhead { display: flex; gap: 10px; align-items: baseline; margin-bottom: 6px; }
-.dseat { font-weight: 700; font-size: 15px; color: var(--gold); }
-.dwindow {
-  font-family: ui-monospace, Consolas, monospace;
-  background: var(--panel2); padding: 1px 6px; border-radius: 3px;
-  color: var(--dim);
-}
 
 /* The pass clock, ticking down in the decision bar. Gold while there is
    time and blood-red under five seconds — the same two colours the rest
@@ -236,47 +225,13 @@ button.opt.declareBlock.wouldfail { border-color: var(--line); color: var(--dim)
 .controls button:hover:not(:disabled) { background: var(--line); }
 .controls button:disabled { opacity: .4; cursor: default; }
 
-/* --- the stage ---------------------------------------------------------- */
+/* --- the vote window's numbers ------------------------------------------ */
 
-/* THE BAND NEVER GOES AWAY. Its height is the height of one strip with a
-   card scan in it (86px of scan plus the strip's own padding), so a card
-   arriving on the stack fills the space that was already there instead of
-   shoving the table down. `min-height`, not `height`: a vote with a
-   combat under it is genuinely taller, and clipping that would cost more
-   than the jump it saves. */
-.stage {
-  min-height: 100px;
-  display: flex; flex-direction: column;
-  border-bottom: 1px solid var(--line);
-  background: #14161f;
-}
-.stage > * { border-bottom: none; }
-.stageidle {
-  flex: 1; display: flex; align-items: center; padding: 6px 12px;
-  font-size: 11px; letter-spacing: .04em;
-}
-
-/* --- vote strip (the running tally) ------------------------------------- */
-
-.votestrip {
-  display: flex; gap: 14px; align-items: center; flex-wrap: wrap;
-  background: #1e1b2e; border-bottom: 1px solid var(--gold);
-  padding: 6px 12px; font-size: 12px;
-}
-.votetot {
-  display: inline-flex; gap: 5px; align-items: baseline;
-  padding: 2px 9px; border-radius: 10px;
-  border: 1px solid var(--line); background: var(--panel2);
-  font-variant-numeric: tabular-nums;
-}
-.votetot.passing { border-color: var(--good); }
-.votetot.failing { border-color: var(--accent); }
 .vfor { color: var(--good); }
 .vagainst { color: var(--accent); }
-/* The TERMS, right beside the card's name: what everyone is voting on.
-   A pool swing is signed and coloured the way the tally is — a seat
-   losing pool reads in the accent, a seat gaining it in the good. */
-.voteterms { display: inline-flex; gap: 5px; align-items: baseline; flex-wrap: wrap; }
+/* The TERMS: what everyone is voting on. A pool swing is signed and
+   coloured the way the tally is — a seat losing pool reads in the accent,
+   a seat gaining it in the good. */
 .vterm {
   font-size: 11px; padding: 1px 7px; border-radius: 10px;
   background: var(--panel2); border: 1px solid var(--line); white-space: nowrap;
@@ -284,52 +239,7 @@ button.opt.declareBlock.wouldfail { border-color: var(--line); color: var(--dim)
 }
 .vterm.loses { color: var(--accent); border-color: var(--accent); }
 .vterm.gains { color: var(--good); border-color: var(--good); }
-.voteseats { display: inline-flex; gap: 6px; flex-wrap: wrap; }
-.vseat {
-  font-size: 11px; padding: 2px 7px; border-radius: 10px;
-  background: var(--panel2); border: 1px solid var(--line); white-space: nowrap;
-  color: var(--dim);
-}
-/* A seat that has cast something is the one worth reading. */
-.vseat.voted { color: var(--ink); border-color: var(--gold); }
-.vseat .num { margin-left: 5px; font-variant-numeric: tabular-nums; }
-
-/* --- combat strip (the battlefield) ------------------------------------ */
-
-.combat {
-  display: flex; gap: 16px; align-items: center; flex-wrap: wrap;
-  background: #2a1714; border-bottom: 1px solid var(--accent);
-  padding: 6px 12px;
-}
 .clabel { font-weight: 700; color: var(--accent); letter-spacing: .08em; }
-.combat .vs { font-size: 14px; }
-.combatant { white-space: nowrap; }
-
-/* The card being played, across the top of the whole table, so everyone
-   can read it while it is on the stack — the combat strip's job, widened
-   to every card. */
-.playstrip {
-  display: flex; gap: 18px; align-items: center; flex-wrap: wrap;
-  background: #1b2033; border-bottom: 1px solid var(--gold);
-  padding: 6px 12px;
-}
-.playing { display: inline-flex; gap: 8px; align-items: center; }
-.playinfo { display: flex; flex-direction: column; gap: 1px; font-size: 12px; }
-.playinfo b { color: var(--gold); font-size: 13px; }
-.pmode { font-size: 10px; text-transform: uppercase; letter-spacing: .05em; color: var(--accent); }
-.scanwrap.playing-scan { --cw: 62px; --ch: 86px; }
-.actinfo { display: inline-flex; gap: 10px; align-items: baseline; font-size: 12px; }
-.actminions { display: inline-flex; gap: 6px; flex-wrap: wrap; }
-.am {
-  font-size: 11px; padding: 2px 7px; border-radius: 10px;
-  background: var(--panel2); border: 1px solid var(--line); white-space: nowrap;
-}
-.am .num { color: var(--dim); margin-left: 5px; font-variant-numeric: tabular-nums; }
-.am.acting { border-color: var(--accent); }
-.am.acting .num { color: var(--accent); }
-/* Intercept has caught stealth: this minion's block would land. */
-.am.canblock { border-color: var(--good); }
-.am.canblock .num { color: var(--good); }
 
 /* --- main split -------------------------------------------------------- */
 
@@ -475,14 +385,12 @@ button.opt.declareBlock.wouldfail { border-color: var(--line); color: var(--dim)
 }
 
 .scanwrap.minion-scan { --cw: 108px; --ch: 150px; }
-.scanwrap.combat-scan { --cw: 52px; --ch: 72px; }
 .scanwrap.small { --cw: 66px; --ch: 92px; }
 .scanwrap.tiny { --cw: 40px; --ch: 56px; }
 .scanwrap.hand-card { --cw: 76px; --ch: 106px; cursor: zoom-in; }
 
 /* Counters and capacity laid over the card, as they sit on the table. */
 .cardslot { position: relative; display: inline-block; }
-.cardslot.mini { vertical-align: middle; }
 .blood-overlay {
   position: absolute; left: 3px; bottom: 3px; z-index: 2;
   background: rgba(10, 8, 12, .82); border-radius: 8px;
@@ -531,18 +439,6 @@ button.opt.declareBlock.wouldfail { border-color: var(--line); color: var(--dim)
 .tplanbar { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; padding: 6px 10px;
   margin: 4px 0; border: 1px solid #e8c170; border-radius: 6px; background: rgba(232, 193, 112, .08); }
 .tplanrow { font-weight: 600; }
-/* Event playback banner (meialua-ideas §3.2): over the table, never
-   blocking a click outside itself. */
-.playback { position: fixed; top: 64px; left: 50%; transform: translateX(-50%); z-index: 60;
-  display: flex; align-items: center; gap: 12px; max-width: min(720px, 90vw); padding: 8px 14px;
-  border: 1px solid #8a6d3b; border-radius: 8px; background: rgba(20, 14, 14, .94);
-  box-shadow: 0 6px 24px rgba(0, 0, 0, .5); }
-.playback[hidden] { display: none; }
-.playback .pbcard { width: 54px; border-radius: 4px; }
-.playback .pbtext { flex: 1; }
-.playback .pbline { font-size: 15px; }
-.playback .pbline.major { font-weight: 700; color: #f0d58a; }
-.playback .pbminor { font-size: 12px; opacity: .75; }
 /* Compact log (meialua-ideas §7.2): a run of identical lines, ×N. */
 .ev .times { font-size: 11px; font-weight: 700; opacity: .7; }
 /* Card movement (meialua-ideas §3.5): a card that left the table, fading
@@ -564,12 +460,6 @@ button.opt.declareBlock.wouldfail { border-color: var(--line); color: var(--dim)
 .minion.pointed > .cardslot, .perm-card.pointed { outline: 3px solid #6fd3ff; outline-offset: 2px; }
 .playmenu .pgroup { padding: 4px 8px 2px; font-size: 11px; font-weight: 700; opacity: .7;
   text-transform: uppercase; letter-spacing: .04em; }
-/* Phase tips (meialua-ideas §8.4). */
-.phasetip { padding: 4px 12px; font-size: 13px; background: rgba(240, 213, 138, .08);
-  border-bottom: 1px solid rgba(240, 213, 138, .2); }
-.phasetip.watch { background: rgba(200, 60, 60, .12); border-bottom-color: rgba(200, 60, 60, .35); }
-.phasetip .tipmark { font-size: 11px; font-weight: 700; text-transform: uppercase;
-  letter-spacing: .04em; opacity: .7; margin-right: 4px; }
 /* The report viewer's bar (meialua-ideas §8.5). */
 .replaybar { padding: 6px 12px; font-size: 13px; background: rgba(120, 160, 220, .08);
   border-bottom: 1px solid rgba(120, 160, 220, .25); display: flex; flex-direction: column; gap: 4px; }
@@ -698,14 +588,18 @@ body:has(#tut-veil) .hinted { position: relative; z-index: 902; pointer-events: 
 .chip.perm { background: #23303a; }
 .chip.card { background: var(--panel2); border: 1px solid var(--line); font-size: 11px; padding: 2px 7px; }
 
+/* One row, one height; only the piles that open have a border (§2a). */
 .piles {
-  display: flex; gap: 6px; padding: 5px 8px; margin-top: auto;
+  display: flex; gap: 6px; padding: 5px 8px; margin-top: auto; align-items: center;
   border-top: 1px solid var(--line); background: var(--panel2);
 }
 .pile {
-  font-size: 10px; letter-spacing: .04em; padding: 1px 6px;
-  border-radius: 2px; background: var(--line);
+  box-sizing: border-box; display: inline-block; flex: none; height: 22px; margin: 0; padding: 0 9px;
+  font: 500 12px/20px "Segoe UI", system-ui, sans-serif; white-space: nowrap;
+  border: 1px solid transparent; border-radius: 4px; background: var(--line); color: #cdc9db;
 }
+.pile.opens { border-color: #6b6780; }
+.pile b { color: #fff; margin-left: 3px; }
 .pile.crypt { background: #43301f; }
 .pile.library { background: #1f3a3a; }
 .pile.ash { background: #2a2a2a; color: var(--dim); }
@@ -715,15 +609,21 @@ body:has(#tut-veil) .hinted { position: relative; z-index: 902; pointer-events: 
 
 /* --- hand -------------------------------------------------------------- */
 
-/* The hand sits inside .bottom, directly above the action bar. It never
-   scrolls horizontally away from you: it wraps, and the whole bottom
-   section is capped so the table above always stays visible. */
+/* The hand sits inside .bottom, directly above the action bar, at one
+   height, so the table never moves. A hand too wide for it overlaps its
+   cards like a fan; nothing scrolls, so a card's menu is never clipped. */
 .hand {
-  display: flex; gap: 5px; align-items: flex-end; flex-wrap: wrap;
+  display: flex; gap: 5px; align-items: flex-end; flex-wrap: nowrap;
   padding: 8px 12px 6px; background: var(--panel);
   border-bottom: 1px dotted var(--line);
   overflow: visible; flex: 0 0 auto;
 }
+/* Scoped to the table: the deck builder also uses a "hand" class. */
+:where(.bottom) > .hand { height: 122px; }
+:where(.dbrow, .cstat, .dbverdict, .dkcell).hand { flex-wrap: wrap; }
+.hand > .hlabel { flex: 0 0 auto; }
+.hand > .handslot { flex: 0 1 auto; min-width: 0; }
+.hand > .handslot:last-of-type { flex-shrink: 0; }
 /* TWO LINES, NOT ONE SENTENCE (owner request): the seat's name, and the
    hint under it. Beside the name the hint pushed the first card along and
    read as part of the label; stacked, the eye takes the name first and the
@@ -2415,9 +2315,8 @@ button.keybind.capturing { color: var(--gold); border-color: var(--gold); }
   --hm-h: clamp(230px, 36vh, 380px);
   flex: 0 1 auto; min-height: 0;
 }
-/* On a short screen the menu gives way before the page is cut off, and an
-   open Hint panel keeps to two lines, or it would leave the menu no rows. */
-.bottom:has(> #decision.byhand) { flex-shrink: 1; min-height: 0; }
+/* In a window's footer an open Hint panel keeps to two lines, or it would
+   leave the menu no rows. */
 .hintpanel:has(+ #decision.byhand),
 .stagewin .swfoot > .hintpanel:has(+ #decision.byhand) {
   flex: none; max-height: 56px; overflow-y: auto; margin-top: 2px; margin-bottom: 0;
@@ -2486,7 +2385,7 @@ body:has(#tut-veil) .stagewin:has(.hinted) { z-index: 900; pointer-events: none;
 /* Menus that open upward from the hand, over the window. A long one
    scrolls, because its top would be cut off at the table's edge. */
 .hand .playmenu, .hand .refusalnote { z-index: 36; }
-.hand .playmenu { max-height: calc(100vh - 320px); overflow-y: auto; }
+.hand .playmenu { max-height: calc(100vh - 390px); overflow-y: auto; }
 .stagewin .swbar {
   display: flex; height: 10px; border-radius: 5px; overflow: hidden;
   background: var(--panel2); border: 1px solid var(--line);

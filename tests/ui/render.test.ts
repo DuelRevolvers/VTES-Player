@@ -162,14 +162,13 @@ describe("the Learn to play panel (§8.3)", () => {
     // Text from the script is escaped like any other.
     expect(html).toContain("Skip it &lt;this&gt; time.");
     expect((html.match(/ hinted"/g) ?? []).length).toBe(1);
-    expect(html).toMatch(/class="opt pass hinted" data-opt="pass"/);
+    expect(html).toMatch(/class="opt pass go hinted" data-opt="pass"/);
     expect(html).not.toContain('id="hint-btn"');
   });
 
   it("moves the phase tip into the panel", () => {
     const html = screen({ tutorial: step, tips: true });
     expect(html).toContain('class="tuttip"');
-    expect(html).not.toContain('class="phasetip');
   });
 
   it("disables its button while you wait, and outlines nothing", () => {
@@ -221,7 +220,7 @@ describe("the Hint button (§7.3)", () => {
   it("a picked hint marks its option, and nothing else", () => {
     const html = screen({ hint: { ...open, picked: "pass" } });
     expect((html.match(/ hinted"/g) ?? []).length).toBe(1);
-    expect(html).toMatch(/class="opt pass hinted" data-opt="pass"/);
+    expect(html).toMatch(/class="opt pass go hinted" data-opt="pass"/);
     expect(screen({ hint: open })).not.toMatch(/ hinted"/);
   });
 
@@ -231,16 +230,18 @@ describe("the Hint button (§7.3)", () => {
   });
 });
 
-describe("the phase tip line (§8.4)", () => {
+describe("the bar's reason, which follows the phase tips setting (§8.4)", () => {
   it("is drawn with Tips on, and not at all with Tips off", () => {
-    expect(screen({ tips: true })).toContain('class="phasetip window"');
-    expect(screen({ tips: false })).not.toContain("phasetip");
-    expect(screen()).not.toContain("phasetip");
+    expect(screen({ tips: true })).toContain('class="why"');
+    expect(screen({ tips: false })).not.toContain('class="why"');
+    expect(screen()).not.toContain('class="why"');
   });
 
-  it("speaks only of a decision this client may answer", () => {
-    // Somebody else's seat is being asked: no window tip on this screen.
-    expect(screen({ tips: true, waitingFor: "someone" })).not.toContain("phasetip window");
+  it("asks only of a decision this client may answer", () => {
+    // Somebody else's seat is being asked: nothing here is this client's.
+    const html = screen({ tips: true, waitingFor: "someone" });
+    expect(html).not.toContain("Your decision");
+    expect(html).toContain("someone is deciding");
   });
 
   it("has its switch in Settings", () => {
@@ -311,7 +312,7 @@ describe("the rendered table", () => {
   it("puts the action bar BELOW the hand, not at the top of the screen", () => {
     const html = screen();
     const hand = html.indexOf('class="hand"');
-    const actions = html.indexOf('class="decision"');
+    const actions = html.indexOf('id="decision"');
     const table = html.indexOf('class="table"');
     expect(hand).toBeGreaterThan(-1);
     expect(actions).toBeGreaterThan(-1);
@@ -717,7 +718,7 @@ describe("the pass clock in the decision bar", () => {
 
   it("is drawn while waiting on somebody else, so the table can see the wait", () => {
     const html = screen({ waitingFor: "Bob", passClockMs: 9000 });
-    expect(html).toContain("is deciding…");
+    expect(html).toContain("is deciding");
     expect(html).toContain('id="passclock"');
     expect(html).toContain("<b>9s</b>");
   });
@@ -752,7 +753,7 @@ describe("the Wait button on the pass clock", () => {
 
   it("is not drawn on somebody else's decision, only the chip is", () => {
     const html = screen({ waitingFor: "Bob", passClockMs: 9000, passWait: true });
-    expect(html).toContain("is deciding…");
+    expect(html).toContain("is deciding");
     expect(html).toContain('id="passclock"');
     expect(html).not.toContain(BUTTON);
   });

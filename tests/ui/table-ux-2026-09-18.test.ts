@@ -89,7 +89,10 @@ function allocDecision(
   } as DecisionPoint;
 }
 
-describe("the stage: a band that never resizes", () => {
+/** The top bar's visible facts. */
+const facts = (html: string): string => /<span class="facts">([^<]*)<\/span>/.exec(html)?.[1] ?? "";
+
+describe("the top bar: one height in every state", () => {
   it("is drawn with nothing on the stack at all", () => {
     // THE POINT OF THE WHOLE CHANGE. The strips used to be absent when
     // there was nothing to say, so the table jumped a hundred pixels
@@ -97,14 +100,14 @@ describe("the stage: a band that never resizes", () => {
     const state = threeSeatGame();
     state.frames = state.frames.filter((f) => f.kind === "turn");
     const html = screen(state);
-    expect(html).toContain(`class="stage"`);
-    expect(html).toContain("stageidle");
+    expect(html).toContain(`class="nowbar"`);
+    expect(html).toContain("No cards played yet");
     // …and nothing pretending to be a card or a combat inside it.
-    expect(html).not.toContain(`class="playstrip"`);
-    expect(html).not.toContain(`class="combat"`);
+    expect(html).not.toContain(`class="pcard`);
+    expect(html).not.toContain("Combat:");
   });
 
-  it("puts the card being played inside the same band, not above it", () => {
+  it("puts the card being played inside the same bar, not above it", () => {
     const state = threeSeatGame();
     state.frames.push({
       kind: "cardPlay",
@@ -112,14 +115,16 @@ describe("the stage: a band that never resizes", () => {
       minion: null,
       card: { id: "c1", name: "Govern the Unaligned" },
       mode: null,
+      params: {},
     } as never);
     const html = screen(state);
-    const stageAt = html.indexOf(`class="stage"`);
-    const playAt = html.indexOf(`class="playstrip"`);
-    expect(stageAt).toBeGreaterThanOrEqual(0);
-    expect(playAt).toBeGreaterThan(stageAt);
+    const barAt = html.indexOf(`class="nowbar"`);
+    const playAt = html.indexOf(`class="pcard`);
+    expect(barAt).toBeGreaterThanOrEqual(0);
+    expect(playAt).toBeGreaterThan(barAt);
+    expect(playAt).toBeLessThan(html.indexOf(`id="playback"`));
     // The idle filler is gone the moment there is something to show.
-    expect(html).not.toContain("stageidle");
+    expect(html).not.toContain("No cards played yet");
   });
 });
 
@@ -153,14 +158,10 @@ describe("the running vote tally", () => {
         { seat: "Bob", source: "m2", count: 1, inFavor: false },
       ]),
     );
-    expect(html).toContain(`class="clabel">VOTE`);
-    expect(html).toContain("Kine Resources Contested");
-    expect(html).toContain(`<b class="vfor">3</b>`);
-    expect(html).toContain(`<b class="vagainst">1</b>`);
+    expect(html).toContain("referendum: Kine Resources Contested");
     // "More for than against passes; ties fail" (p. 28) — the same test
     // the engine's tally makes.
-    expect(html).toContain("would pass");
-    expect(html).toContain("votetot passing");
+    expect(facts(html)).toContain("3 for, 1 against · Would pass");
   });
 
   it("calls a TIE a failure, which is the rule and not a rounding", () => {
@@ -170,20 +171,17 @@ describe("the running vote tally", () => {
         { seat: "Bob", source: "m2", count: 2, inFavor: false },
       ]),
     );
-    expect(html).toContain("would fail");
-    expect(html).toContain("votetot failing");
+    expect(facts(html)).toContain("2 for, 2 against · Would fail");
   });
 
-  it("marks the seats that have cast, and lists the ones that have not", () => {
+  it("lists every seat's votes in the tooltip, those with none included", () => {
     const html = screen(
       withReferendum([{ seat: "Bob", source: "m2", count: 2, inFavor: false }]),
     );
-    // Every standing seat has a pill — a seat with nothing cast is a fact
-    // about the vote, not an omission.
-    expect(html).toContain(`title="Alice: 0 for, 0 against"`);
-    expect(html).toContain(`title="Bob: 0 for, 2 against"`);
-    // …but only the one that has voted is lit.
-    expect(html).toContain(`class="vseat voted"`);
+    // Every standing seat has a line — a seat with nothing cast is a fact
+    // about the vote, not an omission. Alice is this client's own seat.
+    expect(html).toContain("You: 0 for, 0 against");
+    expect(html).toContain("Bob: 0 for, 2 against");
   });
 
   it("is absent when no referendum is on the stack", () => {
@@ -191,7 +189,7 @@ describe("the running vote tally", () => {
     // would read as "0 for, 0 against" through every turn of the game.
     const state = threeSeatGame();
     state.frames = state.frames.filter((f) => f.kind === "turn");
-    expect(screen(state)).not.toContain("votestrip");
+    expect(screen(state)).not.toContain(" against");
   });
 });
 

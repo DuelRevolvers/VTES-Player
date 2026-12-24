@@ -81,6 +81,9 @@ function polling(over: Partial<ReferendumFrame>): GameState {
   return state;
 }
 
+/** The top bar's visible facts. */
+const facts = (html: string): string => /<span class="facts">([^<]*)<\/span>/.exec(html)?.[1] ?? "";
+
 describe("the vote bar says what is being voted on", () => {
   it("shows an allocation as signed pool, by seat", () => {
     const html = screen(
@@ -92,13 +95,11 @@ describe("the vote bar says what is being voted on", () => {
       }),
     );
     expect(html).toContain("Kine Resources Contested");
-    expect(html).toContain("voteterms");
     // Burning pool off a seat reads as a MINUS, whatever the raw key says.
-    expect(html).toContain(`<span class="vterm loses">Bob −3</span>`);
-    expect(html).toContain(`<span class="vterm loses">Carol −1</span>`);
     // Alice was allocated nothing, so she is not listed at all — a zero
     // beside two real numbers reads as a third term.
-    expect(html).not.toContain(">Alice ");
+    expect(facts(html)).toContain("Bob −3, Carol −1 ·");
+    expect(facts(html)).not.toMatch(/(Alice|You) [+−]/);
   });
 
   it("signs a GAIN the other way, on the same terms key", () => {
@@ -114,9 +115,9 @@ describe("the vote bar says what is being voted on", () => {
         effectKind: "burn",
       }),
     );
-    expect(html).toContain(`<span class="vterm loses">Alice −2</span>`);
-    expect(html).toContain(`<span class="vterm loses">Bob −3</span>`);
-    expect(html).toContain(`<span class="vterm gains">Carol +1</span>`);
+    expect(facts(html)).toMatch(/(Alice|You) −2/);
+    expect(facts(html)).toContain("Bob −3");
+    expect(facts(html)).toContain("Carol +1");
   });
 
   it("falls back to the caller's own sentence when the terms name no seat", () => {
@@ -135,14 +136,14 @@ describe("the vote bar says what is being voted on", () => {
     // THE NEGATIVE. Both of these have an empty `terms`, and an empty
     // summary must read as "nothing to say" rather than as an empty box.
     const beforeTerms = screen(polling({ step: "terms", seatMap: { losers: { key: "alloc" } } }));
-    expect(beforeTerms).toContain("votestrip"); // the bar itself is there
-    expect(beforeTerms).not.toContain("voteterms");
+    // The tally itself is there, led by the words that stand in for terms.
+    expect(facts(beforeTerms)).toMatch(/^Terms not chosen yet · 0 for/);
 
     const hunt = screen(
       polling({ variant: "bloodHunt", cardName: "", bloodHuntTarget: "V1", terms: {} }),
     );
-    expect(hunt).toContain("blood hunt");
-    expect(hunt).not.toContain("voteterms");
+    expect(hunt).toContain("Blood hunt");
+    expect(facts(hunt)).toMatch(/^0 for/);
   });
 });
 
@@ -169,6 +170,6 @@ describe("the engine records the terms it offered", () => {
 
     const rf = state.frames.find((f) => f.kind === "referendum");
     expect(rf?.kind === "referendum" && rf.termsLabel).toBe(offered!.label);
-    expect(screen(state)).toContain(`<span class="vterm loses">Bob −3</span>`);
+    expect(facts(screen(state))).toMatch(/Bob −3/);
   });
 });

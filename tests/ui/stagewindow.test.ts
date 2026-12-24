@@ -302,10 +302,10 @@ describe("stageWindowFor (3.11)", () => {
     expect(row(state, "Carol").notCast.some((e) => e.label === "N")).toBe(false);
     expect(voteBreakdown(state, rf).for).toEqual([{ label: "the prisci block", count: 3 }]);
     expect(screen(state, null)).toContain("Prisci block:</b> 3 votes for");
-    // Minimized, the strip's total has the block and a chip that says so.
-    const strip = screen(state, null, { stageWindowMin: stageWindowKey(state) });
-    expect(strip).toContain(`<b class="vfor">3</b> for`);
-    expect(strip).toContain("block's ballots: 1 for, 0 against.");
+    // Minimized, the top bar's total has the block and its tooltip says so.
+    const bar = screen(state, null, { stageWindowMin: stageWindowKey(state) });
+    expect(bar).toMatch(/<span class="facts">[^<]*3 for, 0 against/);
+    expect(bar).toContain("Prisci block: 1 ballots for, 0 against; 3 votes for, 0 against");
   });
 
   it("counts the block under Not cast only while it abstains and a ballot is left", () => {
@@ -356,44 +356,49 @@ describe("the referendum window on screen (3.11)", () => {
     const seats = html.slice(html.indexOf(`class="swseats"`));
     expect(seats).toContain("<td>Alice</td>");
     expect(seats).not.toContain("<td>Carol</td>");
-    // The window took the vote strip's place in the band.
-    expect(html).not.toContain(`<div class="votestrip">`);
+    // The window shows the tally, so the top bar leaves it out.
+    expect(html).not.toMatch(/<span class="facts">[^<]* against/);
   });
 
-  it("minimized, draws the vote strip with Restore", () => {
+  it("minimized, draws the tally in the top bar with Restore", () => {
     const state = table();
     openReferendum(state);
     const html = screen(state, null, { stageWindowMin: stageWindowKey(state) });
     expect(html).not.toContain("votewin");
     expect(html).toContain(`id="stagewin-restore"`);
+    expect(html).toMatch(/<span class="facts">[^<]* against/);
   });
 });
 
 describe("the window on screen (3.10)", () => {
-  it("draws the window over the table and drops the combat strip from the band", () => {
+  /** The top bar's **Now** section. */
+  const now = (html: string): string => /<section class="nb-now"[\s\S]*?<\/section>/.exec(html)?.[0] ?? "";
+
+  it("draws the window over the table, and no Restore", () => {
     const state = table();
     state.frames.push(combatFrame());
     const html = screen(state, null);
     expect(html).toContain(`class="stagewin combatwin"`);
     expect(html).toContain(`id="stagewin-min"`);
-    expect(html).not.toContain(`<div class="combat">`);
+    expect(now(html)).toContain("Combat:");
+    expect(html).not.toContain("stagewin-restore");
   });
 
-  it("minimized, draws the strip with Restore and no window", () => {
+  it("minimized, draws Restore in the top bar and no window", () => {
     const state = table();
     state.frames.push(combatFrame());
     const html = screen(state, null, { stageWindowMin: stageWindowKey(state) });
     expect(html).not.toContain("stagewin combatwin");
-    expect(html).toContain(`<div class="combat">`);
-    expect(html).toContain(`id="stagewin-restore"`);
+    expect(now(html)).toContain("Combat:");
+    expect(now(html)).toContain(`id="stagewin-restore"`);
   });
 
-  it("switched off, draws the strip only, as before", () => {
+  it("switched off, draws the combat in the top bar only", () => {
     const state = table();
     state.frames.push(combatFrame());
     const html = screen(state, null, { stageWindows: false });
     expect(html).not.toContain("stagewin");
-    expect(html).toContain(`<div class="combat">`);
+    expect(now(html)).toContain("Combat:");
   });
 
   it("draws every covered option as a button with the same option id", () => {
@@ -402,7 +407,8 @@ describe("the window on screen (3.10)", () => {
     const dp = decision([ability("ability:Rötschreck Ward:loc1:", "loc1")]);
     const win = windowHtml(screen(state, dp));
     expect(win).toContain(`data-opt="ability:Rötschreck Ward:loc1:"`);
-    expect(win).toContain("On the table");
+    // Its label names the card; the group says what kind of choice it is.
+    expect(win).toContain("Play or use a card");
   });
 });
 
@@ -442,8 +448,8 @@ describe("the decision bar in the window (3.10)", () => {
       expect(windowHtml(html)).toBe("");
       expect(count(html, `id="decision"`)).toBe(1);
       expect(html.indexOf(`id="decision"`)).toBeGreaterThan(html.indexOf(`<div class="bottom">`));
-      // The table is in reach again, so the signpost points at it.
-      expect(html).toContain("click a lit card on the table");
+      // Outside the minion phase the table card's choice is listed too.
+      expect(count(html.slice(html.indexOf(`<div class="bottom">`)), `data-opt="a1"`)).toBe(1);
     }
   });
 
@@ -453,8 +459,8 @@ describe("the decision bar in the window (3.10)", () => {
     const dp = decision([ability("a1", "loc1"), pass]);
     const variants: Array<[Partial<RenderInput>, string]> = [
       [{ holdDecision: true }, "your decision appears when the events"],
-      [{ waitingFor: "Bob" }, "is deciding…"],
-      [{ thinking: true }, "is deciding…"],
+      [{ waitingFor: "Bob" }, "is deciding"],
+      [{ thinking: true }, "is deciding"],
     ];
     for (const [extra, words] of variants) {
       const html = screen(state, dp, extra);
@@ -465,7 +471,7 @@ describe("the decision bar in the window (3.10)", () => {
     }
   });
 
-  it("draws every option on a table card once, in the footer, under its combatant or its kind", () => {
+  it("draws every option on a table card once, in the footer, under what it does", () => {
     const state = table();
     state.frames.push(combatFrame());
     const options = [
@@ -482,13 +488,13 @@ describe("the decision bar in the window (3.10)", () => {
       expect(count(win, `data-opt="${o.id}"`), o.id).toBe(1);
       expect(foot).toContain(`data-opt="${o.id}"`);
     }
-    for (const label of ["V1 · Alice", "W · Bob", "On the table"]) {
+    for (const label of ["Play or use a card", "Block with"]) {
       expect(count(foot, `<div class="olabel">${label}</div>`), label).toBe(1);
     }
     // No signpost to the cards the window covers.
     expect(win).not.toContain("click a lit card on the table");
     // An option whose label doesn't name its card says which card it is.
-    expect(foot).toContain(`<span class="pdetail">Rötschreck Ward</span>`);
+    expect(foot).toContain("On Rötschreck Ward");
   });
 
   it("puts a covered vampire's vote with the other votes", () => {
@@ -497,7 +503,7 @@ describe("the decision bar in the window (3.10)", () => {
     const vote = (source: string): LegalOption =>
       ({ id: `vote:${source}:for`, kind: "castVote", label: `${source}: 2 votes for`, source, count: 2, inFavor: true }) as LegalOption;
     const win = windowHtml(screen(state, decision([vote("edge"), vote("V1"), pass])));
-    expect(count(win, `<div class="olabel">Votes</div>`)).toBe(1);
+    expect(count(win, `<div class="olabel">Vote for</div>`)).toBe(1);
     expect(count(win, `data-opt="vote:edge:for"`)).toBe(1);
     expect(count(win, `data-opt="vote:V1:for"`)).toBe(1);
   });
@@ -510,7 +516,8 @@ describe("the decision bar in the window (3.10)", () => {
     // A combat window that draws no row of playable cards, so the hint shows.
     const dp = { ...decision([play as unknown as LegalOption, pass]), window: "combat.endOfRound" } as DecisionPoint;
     expect(screen(state, dp)).toContain("in your hand ↓");
-    expect(screen(state, dp, { stageWindows: false })).toContain("in your hand ↑");
+    // Under the hand, the lit hand is directly above, so no arrow is needed.
+    expect(screen(state, dp, { stageWindows: false })).toContain("Click or drag a lit card in your hand.");
   });
 });
 

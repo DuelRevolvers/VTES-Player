@@ -32,6 +32,8 @@ Settled decisions and the reason for each. Don't reopen one unless the owner doe
 - **The deck advisor's "Evidence age" caution stays as built** (2026-11-28), even though it shows on most popular cards because they're often reprinted (`docs/deck-advice-design.md` §9.2).
 - **The decision buttons are in the open combat or referendum window** (2026-12-23), because they were at the far end of the screen from the fight they belonged to. Minimize puts them back under the hand (`docs/meialua-ideas-design.md` §3.10).
 - **Hand play has a categorized menu with search and a permanent Done button** (2026-12-23), because the flat list of actions was hard to use and Done was easy to miss (`docs/hand-play-design.md`, "The hand play menu").
+- **The table screen has two bars that never change size** (2026-12-23), because the table used to move whenever a card, combat, or vote appeared. Taller content opens over the table (`docs/table-bars-design.md`).
+- **Choices are a grouped grid, never one long line of buttons** (2026-12-23), because scrolling a small part of the bar felt bad. A long list opens over the table with a button. Clicking a card to open its own menu stays (`docs/table-bars-design.md` §2a).
 
 ## AI
 

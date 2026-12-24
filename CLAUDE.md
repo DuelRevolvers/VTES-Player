@@ -13,6 +13,7 @@ A browser platform for Vampire: The Eternal Struggle (VTES, V5) with AI players 
 | Task | Read first |
 | --- | --- |
 | Build cards: waves and bundles | `docs/status/cards.md` |
+| Change the table screen or its look | `docs/status/ui-refresh.md`, then `docs/table-bars-design.md` |
 | Hand play: unbuilt cards played by hand | `docs/status/hand-play.md` |
 | Propose a rule reading, a scope change, or a feature | `docs/decisions.md` |
 | Touch a mechanic | Its design doc, `docs/<mechanic>-design.md`, before its code |

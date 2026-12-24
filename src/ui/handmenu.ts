@@ -661,6 +661,8 @@ export function handMenuMarkup(
   draw: HandMenuDraw,
   /** The option a hint points at. */
   hinted: string | null = null,
+  /** False where the bar draws Done itself (table-bars-design §2). */
+  withDone = true,
 ): string {
   const { esc, cardImage } = draw;
   const open = resolveHandMenuView(menu, view);
@@ -738,8 +740,12 @@ export function handMenuMarkup(
           <div class="hmtitle">Playing by hand: <b>${esc(menu.card)}</b></div>
           ${text ? `<div class="hmtext" title="${esc(text)}">${esc(text)}</div>` : ""}
         </div>
-        <button class="opt handdone${menu.done.id === hinted ? " hinted" : ""}" data-opt="${esc(menu.done.id)}"
-                title="${esc(menu.done.label)}">Done with this card</button>
+        ${
+          withDone
+            ? `<button class="opt handdone${menu.done.id === hinted ? " hinted" : ""}" data-opt="${esc(menu.done.id)}"
+                title="${esc(menu.done.label)}">Done with this card</button>`
+            : ""
+        }
       </div>
       ${
         small

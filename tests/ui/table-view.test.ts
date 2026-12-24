@@ -129,7 +129,7 @@ describe("the ash heap", () => {
 
     const html = screen(t);
     for (const s of state.seats) {
-      expect(html).toContain(`ASH ${(s.ashHeap ?? []).length}`);
+      expect(html).toContain(`Ash <b>${(s.ashHeap ?? []).length}</b>`);
     }
   });
 
@@ -195,16 +195,18 @@ describe("the strip across the top of the table", () => {
 
   it("appears while an action is in progress, and not before one", () => {
     const fresh = new LocalTransport({ setup });
-    expect(screen(fresh)).not.toContain("playstrip");
-    expect(screen(midAction())).toContain("playstrip");
+    expect(screen(fresh)).not.toContain("Stealth ");
+    expect(screen(midAction())).toContain(`<span class="facts">Stealth `);
   });
 
   it("shows the acting minion's stealth and every possible blocker's intercept", () => {
     const t = midAction();
     const html = screen(t);
     // Both numbers, by name — the two that decide whether a block lands.
-    expect(html).toContain("stealth ");
-    expect(html).toContain("int ");
+    // Stealth is visible; each blocker's intercept is in Now's tooltip.
+    const tip = /<section class="nb-now" title="([^"]*)"/.exec(html)?.[1] ?? "";
+    expect(html).toContain(`<span class="facts">Stealth `);
+    expect(tip).toContain("Intercept against this action:");
     // Every ready minion of every OTHER seat is listed: those are the ones
     // that could still be blocking.
     const state = t.view();
@@ -215,7 +217,8 @@ describe("the strip across the top of the table", () => {
       .flatMap((s) => s.minions)
       .filter((m) => !m.inTorpor);
     expect(others.length).toBeGreaterThan(0);
-    for (const m of others) expect(html).toContain(m.name);
+    // The screen drops the crypt group from a name that no one else shares.
+    for (const m of others) expect(tip).toContain(m.name.replace(/ \(G\d+\)/, ""));
   });
 });
 

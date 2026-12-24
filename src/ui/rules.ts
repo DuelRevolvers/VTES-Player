@@ -623,26 +623,31 @@ export const RULE_SECTIONS: RuleSection[] = [
         combatants with their blood, cards and strikes, or the terms and the
         votes so far. It closes the moment the combat or vote ends. While it's
         open, your buttons are at the bottom of the window, including moves
-        on cards it covers. <b>Minimize</b> shrinks it to a strip above the
-        table and puts the buttons back under your hand, and <b>Restore</b>
-        brings it back (key W). Turn it off with <b>Combat and vote windows</b> in ⚙ Settings.</li>
+        on cards it covers. <b>Minimize</b> closes it and puts the buttons
+        back in the bottom bar, and <b>Restore</b>, in the <b>Now</b> section
+        of the top bar, brings it back (key W). Turn it off with <b>Combat and
+        vote windows</b> in ⚙ Settings.</li>
         <li><b>In your influence phase</b>, each uncontrolled vampire you can
         transfer to has <b>+1</b> and <b>−1</b> buttons. Plan every transfer,
-        check the plan above the action bar, then press <b>Confirm
+        check the plan in the bottom bar, then press <b>Confirm
         transfers</b>. The transfers are sent one at a time, so Undo steps
         back one transfer.</li>
-        <li><b>What just happened plays as a banner</b> over the table, one
-        event at a time. <b>Continue</b> (key C) skips to the end. Turn it
-        off with <b>Show events one at a time</b> in ⚙ Settings. <b>Wait for
-        events before my decision</b> holds your buttons until the banner
-        has played.</li>
+        <li><b>What just happened shows in Latest event</b>, in the top bar,
+        one event at a time. While more are waiting, <b>Skip</b> (key C)
+        jumps to the end. Turn it off with <b>Show events one at a time</b>
+        in ⚙ Settings. <b>Wait for events before my decision</b> holds your
+        buttons until the events have played.</li>
+        <li><b>A long list of choices</b> shows its first five in the bottom
+        bar. <b>Show all choices</b> opens them over the table in labeled
+        groups, and <b>Hide list</b> closes it. A card with many choices has
+        one button there, which opens that card's menu.</li>
         <li><b>In your minion phase, a minion glows</b> when it has an
         action it can take now. Turn it off with <b>Glow</b> in ⚙
         Settings.</li>
-        <li><b>A tip line under the header</b> says what the current step
-        is for, and on other players' turns, tells you when something
-        involves you, such as a bleed you can block. Turn it off with
-        <b>Tips</b> in ⚙ Settings.</li>
+        <li><b>A short reason under the question</b>, in the bottom bar, says
+        what the current step is for, and on other players' turns, tells you
+        when something involves you, such as a bleed you can block. This tip
+        follows <b>Tips</b> in ⚙ Settings.</li>
         <li><b>💡 Hint</b>, on your decision bar, lists the five options a
         Normal bot would rate best, with a bar for each. Click one to see
         where it is; you still make the move. It's how a bot plays, not a

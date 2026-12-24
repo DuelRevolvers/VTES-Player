@@ -9,7 +9,6 @@ import type { DecisionPoint, Frame, GameState } from "../../src/engine/index.ts"
 import { VtesEngine } from "../../src/engine/index.ts";
 import { testRegistry, threeSeatGame } from "../engine/fixtures.ts";
 import { phaseTipFor, WINDOW_TIP } from "../../src/ui/phasetips.ts";
-import { phaseTipMarkup } from "../../src/ui/render.ts";
 
 const seat = (state: GameState, id: string) => state.seats.find((s) => s.id === id)!;
 
@@ -154,14 +153,5 @@ describe("phaseTipFor: other players' turns", () => {
     expect(phaseTipFor(state, null, "Bob", false)?.text).toBe(
       "Alice called a referendum. You can vote with your titled vampires when polling reaches you.",
     );
-  });
-});
-
-describe("phaseTipMarkup", () => {
-  it("draws nothing with no tip, and escapes the text", () => {
-    expect(phaseTipMarkup(null)).toBe("");
-    const html = phaseTipMarkup({ kind: "watch", text: "<b>x</b>" });
-    expect(html).toContain('class="phasetip watch"');
-    expect(html).not.toContain("<b>x</b>");
   });
 });

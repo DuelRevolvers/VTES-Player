@@ -55,7 +55,7 @@ export const KEY_LABELS: Record<KeyAction, string> = {
   settings: "Settings",
   help: "How to Play",
   stageWindow: "Minimize / restore the combat or vote window",
-  continueEvents: "Continue: skip the events banner to the end",
+  continueEvents: "Skip: jump past the events still waiting in Latest event",
 };
 
 export const DEFAULT_KEYBINDS: Record<KeyAction, string> = {

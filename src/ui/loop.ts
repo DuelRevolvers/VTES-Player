@@ -37,6 +37,8 @@ import type { Ping, PingTarget } from "./ping.ts";
 import { PING_MAX_PX, PING_MS, pingSelector, pingTargetOf } from "./ping.ts";
 import { guardNow, type GuardKeep } from "./misclick.ts";
 import { stageWindowKey } from "./stagewindow.ts";
+import { menuHidesPreview, placeMenu } from "./menuplace.ts";
+import { staleScrolls } from "./viewstate.ts";
 import { livePlan, nudgePlan, runPlan, transfersLeft, type TransferPlan } from "./transferplan.ts";
 import { catchUp, sceneMs, type Playback, type Scene } from "./playback.ts";
 import {
@@ -505,6 +507,8 @@ export class DebugApp {
     if (!keyListening) {
       keyListening = true;
       document.addEventListener("keydown", (ev) => activeTable?.onKey(ev));
+      // An open card menu is placed by measurement, so measure again.
+      window.addEventListener("resize", () => activeTable?.placeCardMenus());
     }
     // Any state change repaints, whoever caused it — our own click today, a
     // message from the host once a peer transport exists.
@@ -746,8 +750,9 @@ export class DebugApp {
       .elementFromPoint(this.pointer.x, this.pointer.y)
       ?.closest<HTMLElement>("[data-zoom]");
     const p = this.root.querySelector<HTMLDivElement>("#zoom");
-    if (!under || !p) {
+    if (!under || !p || this.menuCovers(under)) {
       this.hovering = null;
+      if (p) p.hidden = true;
       return;
     }
     const img = p.querySelector("img");
@@ -861,6 +866,8 @@ export class DebugApp {
       this.stageWindowSeen = winKey;
       delete this.scrollTops["stagewin-body"];
     }
+    for (const id of staleScrolls(this.listSeq, dp?.seq ?? null)) delete this.scrollTops[id];
+    this.listSeq = dp?.seq ?? null;
     // The Hint panel and its pointer belong to one decision (§7.3).
     if (this.hintSeq !== (dp?.seq ?? null)) this.hintSeq = null;
     if (this.hintPick && this.hintPick.seq !== dp?.seq) this.hintPick = null;
@@ -876,12 +883,19 @@ export class DebugApp {
     // EVENT PLAYBACK (§3.2): queue the scenes since the last paint. With
     // the switch off the count still moves, so turning it on later never
     // replays the past.
+    // A log that got shorter is another point in the game: the scene on
+    // show hasn't happened in it.
+    if (this.playback && state.eventLog.length < this.playback.seen) this.lastScene = null;
     this.playback = catchUp(this.playback, state);
-    if (!this.settings.showEvents) this.playback.queue = [];
+    if (!this.settings.showEvents) {
+      this.playback.queue = [];
+      this.lastScene = null;
+    }
     // THE REPORT VIEWER (§8.5) plays one step forward as events; a jump
     // (Back, Start, End) would otherwise queue the whole game's scenes.
     if (this.transport instanceof ReplayTransport && this.transport.lastMove !== "forward") {
       this.playback.queue = [];
+      this.lastScene = null;
     }
     // CARD MOVEMENT (§3.5): where every card was, before the markup that
     // holds them is thrown away. Any slide still running ends here.
@@ -1018,12 +1032,14 @@ export class DebugApp {
           : null,
       matOpen: this.matOpen,
       tutorial,
+      listOpen: this.listOpen,
     });
     this.wire();
     this.drawScene();
     this.numberOptions();
     this.restoreScroll();
     this.restoreHandMenu();
+    this.placeCardMenus();
     // Keep the event log pinned to the newest entry, unless the reader had
     // scrolled up (see `saveScroll`).
     const log = this.root.querySelector("#events");
@@ -1108,20 +1124,23 @@ export class DebugApp {
   /** Fill the banner with the scene at the head of the queue, without
    *  repainting the table, and time it. */
   private drawScene(): void {
-    const el = this.root.querySelector<HTMLDivElement>("#playback");
+    const el = this.root.querySelector<HTMLElement>("#playback");
     const queue = this.playback?.queue ?? [];
     const scene = queue[0];
+    // The last scene stays on show, without Skip, once the queue is empty.
+    if (scene) this.lastScene = scene;
+    const shown = scene ?? this.lastScene;
+    if (el && shown) {
+      const waiting = Math.max(0, queue.length - 1);
+      const skip = waiting > 0 || (scene !== undefined && this.settings.waitForEvents);
+      el.innerHTML = sceneBannerMarkup(shown, waiting, skip);
+      el.querySelector("#pb-continue")?.addEventListener("click", () => this.skipScenes());
+    }
     if (!scene) {
       if (this.sceneTimer !== null) clearTimeout(this.sceneTimer);
       this.sceneTimer = null;
       this.sceneTimerFor = null;
-      if (el) el.hidden = true;
       return;
-    }
-    if (el) {
-      el.innerHTML = sceneBannerMarkup(scene, queue.length - 1);
-      el.hidden = false;
-      el.querySelector("#pb-continue")?.addEventListener("click", () => this.skipScenes());
     }
     if (this.sceneTimerFor === scene) return;
     if (this.sceneTimer !== null) clearTimeout(this.sceneTimer);
@@ -1134,9 +1153,15 @@ export class DebugApp {
     }, sceneMs(scene, queue.length - 1));
   }
 
-  /** Continue: skip to the end of the queue. */
+  /** The newest scene shown, kept after the queue empties. View state. */
+  private lastScene: Scene | null = null;
+
+  /** Skip: jump to the newest scene and end the queue. */
   private skipScenes(): void {
-    if (this.playback) this.playback.queue = [];
+    if (this.playback) {
+      this.lastScene = this.playback.queue.at(-1) ?? this.lastScene;
+      this.playback.queue = [];
+    }
     this.afterScenes();
   }
 
@@ -1432,10 +1457,21 @@ export class DebugApp {
    * a different rule and the one it already had.
    */
   private readonly scrollTops: Record<string, { top: number; left: number }> = {};
-  private static readonly SCROLLED = ["table", "decision", "stagewin-body", "chatlines"];
+  private static readonly SCROLLED = [
+    "table",
+    "decision",
+    "picks",
+    "picker-grid",
+    "choice-list",
+    "hint-panel",
+    "stagewin-body",
+    "chatlines",
+  ];
   /** The window (`stageWindowKey`) the last paint was for: another combat
    *  or vote starts at the top, not where the last one was scrolled to. */
   private stageWindowSeen: string | null = null;
+  /** The decision (`dp.seq`) the choice lists were last painted for. */
+  private listSeq: number | null = null;
 
   private saveScroll(): void {
     for (const id of DebugApp.SCROLLED) {
@@ -1517,6 +1553,11 @@ export class DebugApp {
       const target = (ev.target as HTMLElement).closest<HTMLElement>("[data-zoom]");
       const p = panel();
       if (!target || !p || this.holding) return;
+      if (this.menuCovers(target)) {
+        this.hovering = null;
+        p.hidden = true;
+        return;
+      }
       const img = p.querySelector("img");
       const text = p.querySelector<HTMLDivElement>(".zoomtext");
       const name = p.querySelector<HTMLDivElement>(".zoomname");
@@ -1546,6 +1587,10 @@ export class DebugApp {
         name.classList.add("fading");
       }
       p.hidden = false;
+      // A repaint can put a card under a still pointer: no mousemove follows
+      // to place the panel, and it would sit in the top-left corner.
+      this.pointer = { x: ev.clientX, y: ev.clientY };
+      this.positionPreview(p);
     });
     this.root.addEventListener("mouseout", (ev) => {
       const target = (ev.target as HTMLElement).closest("[data-zoom]");
@@ -1569,6 +1614,11 @@ export class DebugApp {
       }
       this.positionPreview(p);
     });
+  }
+
+  /** The preview would cover the menu open on this same card. */
+  private menuCovers(target: HTMLElement): boolean {
+    return menuHidesPreview<Node>(target, Array.from(this.root.querySelectorAll<HTMLElement>(".playmenu")));
   }
 
   /**
@@ -2168,9 +2218,73 @@ export class DebugApp {
     });
   }
 
+  /** The player left the full list of choices open. View state, kept across
+   *  repaints and decisions until they hide it (table-bars-design §2a). */
+  private listOpen = false;
+
+  private wireChoiceList(): void {
+    for (const btn of Array.from(this.root.querySelectorAll<HTMLElement>("[data-list]"))) {
+      btn.addEventListener("click", () => {
+        const what = btn.dataset["list"];
+        this.listOpen = what === "show";
+        this.paint();
+        // Plays from the hand close the list and point out the lit cards.
+        if (what !== "hand") return;
+        for (const slot of Array.from(this.root.querySelectorAll(".handslot.playable"))) {
+          slot.classList.add("pointed");
+        }
+      });
+    }
+    // The one tile for a card with many choices opens that card's menu.
+    for (const btn of Array.from(this.root.querySelectorAll<HTMLElement>("[data-cardmenu]"))) {
+      btn.addEventListener("click", () => {
+        if (this.isThinking()) return;
+        this.listOpen = false;
+        this.selectedCard = btn.dataset["cardmenu"] ?? null;
+        this.paint();
+        this.root.querySelector("#table .playmenu")?.scrollIntoView({ block: "nearest", inline: "nearest" });
+      });
+    }
+  }
+
+  /** Keep a clicked card's menu fully on screen: a table card's inside the
+   *  table, a hand card's (which opens upward) inside the window. */
+  placeCardMenus(): void {
+    for (const menu of Array.from(this.root.querySelectorAll<HTMLElement>(".playmenu"))) {
+      const anchor = menu.offsetParent;
+      if (!(anchor instanceof HTMLElement)) continue;
+      // Measured from the card's corner, so an earlier placement can't
+      // narrow it.
+      menu.style.left = "0px";
+      menu.style.top = menu.closest("#table") ? "0px" : "";
+      const card = anchor.getBoundingClientRect();
+      const table = menu.closest<HTMLElement>("#table");
+      if (!table) {
+        const width = menu.offsetWidth;
+        const left = Math.max(4, Math.min((card.left + card.right - width) / 2, window.innerWidth - width - 4));
+        menu.style.left = `${Math.round(left - card.left)}px`;
+        menu.style.transform = "none";
+        continue;
+      }
+      const t = table.getBoundingClientRect();
+      const bounds = { left: t.left, top: t.top, right: t.left + table.clientWidth, bottom: t.top + table.clientHeight };
+      menu.style.maxHeight = `${bounds.bottom - bounds.top}px`;
+      menu.style.overflowY = "auto";
+      const at = placeMenu({ width: menu.offsetWidth, height: menu.offsetHeight }, card, bounds);
+      Object.assign(menu.style, {
+        left: `${Math.round(at.left - card.left)}px`,
+        top: `${Math.round(at.top - card.top)}px`,
+        bottom: "auto",
+        margin: "0",
+        transform: "none",
+      });
+    }
+  }
+
   private wire(): void {
     this.wireHand();
     this.wireTable();
+    this.wireChoiceList();
     // MINIMIZE AND RESTORE the window over the table (§3.10). View state
     // only: neither asks the engine anything.
     this.root.querySelector("#stagewin-min")?.addEventListener("click", () => {
