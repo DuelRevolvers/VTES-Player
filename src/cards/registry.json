@@ -1,5 +1,5 @@
 {
- "fetchedAt": "2026-12-24T04:52:39.283Z",
+ "fetchedAt": "2026-12-24T08:46:50.557Z",
  "pool": [
   "Fifth Edition",
   "Fifth Edition (Anarch)",
@@ -26469,6 +26469,29 @@
    },
    "supported": true
   },
+  "200012": {
+   "card": {
+    "kind": "crypt",
+    "id": 200012,
+    "name": "Adelaide Davis (G3)",
+    "clan": "Malkavian",
+    "capacity": 4,
+    "group": 3,
+    "disciplines": {
+     "Aus": "basic",
+     "Dem": "basic",
+     "Obf": "basic"
+    },
+    "cardText": "Camarilla.",
+    "advanced": false,
+    "image": "https://static.krcg.org/card/adelaidedavisg3.jpg",
+    "sets": [
+     "Camarilla Edition",
+     "Blood Shadowed Court"
+    ]
+   },
+   "supported": false
+  },
   "200025": {
    "card": {
     "kind": "crypt",
@@ -26606,6 +26629,27 @@
     "cardText": "Camarilla.",
     "advanced": false,
     "image": "https://static.krcg.org/card/allisonmallerg3.jpg",
+    "sets": [
+     "Camarilla Edition",
+     "Blood Shadowed Court"
+    ]
+   },
+   "supported": false
+  },
+  "200058": {
+   "card": {
+    "kind": "crypt",
+    "id": 200058,
+    "name": "Almiro Suarez (G3)",
+    "clan": "Tremere",
+    "capacity": 2,
+    "group": 3,
+    "disciplines": {
+     "Aus": "basic"
+    },
+    "cardText": "Camarilla.",
+    "advanced": false,
+    "image": "https://static.krcg.org/card/almirosuarezg3.jpg",
     "sets": [
      "Camarilla Edition",
      "Blood Shadowed Court"
@@ -26780,6 +26824,30 @@
    },
    "supported": false
   },
+  "200110": {
+   "card": {
+    "kind": "crypt",
+    "id": 200110,
+    "name": "Antoinette, She Who Watches (G3)",
+    "clan": "Toreador",
+    "capacity": 6,
+    "group": 3,
+    "disciplines": {
+     "Cel": "basic",
+     "Obf": "basic",
+     "Aus": "superior",
+     "Pre": "superior"
+    },
+    "cardText": "Camarilla primogen.",
+    "advanced": false,
+    "image": "https://static.krcg.org/card/antoinetteshewhowatchesg3.jpg",
+    "sets": [
+     "Camarilla Edition",
+     "Blood Shadowed Court"
+    ]
+   },
+   "supported": false
+  },
   "200113": {
    "card": {
     "kind": "crypt",
@@ -26828,6 +26896,29 @@
      "Third Edition",
      "Sabbat Preconstructed",
      "Print on Demand"
+    ]
+   },
+   "supported": true
+  },
+  "200115": {
+   "card": {
+    "kind": "crypt",
+    "id": 200115,
+    "name": "Antonino (G3)",
+    "clan": "Gangrel",
+    "capacity": 6,
+    "group": 3,
+    "disciplines": {
+     "Ani": "basic",
+     "Pre": "basic",
+     "Pro": "basic",
+     "For": "superior"
+    },
+    "cardText": "Independent: Antonino gets +1 stealth on undirected actions.",
+    "advanced": false,
+    "image": "https://static.krcg.org/card/antoninog3.jpg",
+    "sets": [
+     "Anarchs"
     ]
    },
    "supported": true
@@ -27312,6 +27403,48 @@
    },
    "supported": true
   },
+  "200211": {
+   "card": {
+    "kind": "crypt",
+    "id": 200211,
+    "name": "Bobby Lemon (G3)",
+    "clan": "Gangrel",
+    "capacity": 4,
+    "group": 3,
+    "disciplines": {
+     "Pro": "basic",
+     "Ani": "superior"
+    },
+    "cardText": "Independent.",
+    "advanced": false,
+    "image": "https://static.krcg.org/card/bobbylemong3.jpg",
+    "sets": [
+     "Anarchs"
+    ]
+   },
+   "supported": false
+  },
+  "200214": {
+   "card": {
+    "kind": "crypt",
+    "id": 200214,
+    "name": "Bothwell (G3)",
+    "clan": "Gangrel",
+    "capacity": 3,
+    "group": 3,
+    "disciplines": {
+     "Ani": "basic",
+     "For": "basic"
+    },
+    "cardText": "Independent.",
+    "advanced": false,
+    "image": "https://static.krcg.org/card/bothwellg3.jpg",
+    "sets": [
+     "Anarchs"
+    ]
+   },
+   "supported": false
+  },
   "200215": {
    "card": {
     "kind": "crypt",
@@ -27521,6 +27654,73 @@
    },
    "supported": false
   },
+  "200256": {
+   "card": {
+    "kind": "crypt",
+    "id": 200256,
+    "name": "Catherine du Bois (G3)",
+    "clan": "Ventrue",
+    "capacity": 5,
+    "group": 3,
+    "disciplines": {
+     "For": "basic",
+     "Obf": "basic",
+     "Pre": "basic",
+     "Dom": "superior"
+    },
+    "cardText": "Camarilla.",
+    "advanced": false,
+    "image": "https://static.krcg.org/card/catherineduboisg3.jpg",
+    "sets": [
+     "Camarilla Edition",
+     "Anarchs",
+     "Blood Shadowed Court"
+    ]
+   },
+   "supported": false
+  },
+  "200265": {
+   "card": {
+    "kind": "crypt",
+    "id": 200265,
+    "name": "Chandler Hungerford (G2)",
+    "clan": "Gangrel",
+    "capacity": 3,
+    "group": 2,
+    "disciplines": {
+     "Pro": "superior"
+    },
+    "cardText": "Camarilla: Chandler gets +1 intercept when attempting to block other Gangrel.",
+    "advanced": false,
+    "image": "https://static.krcg.org/card/chandlerhungerfordg2.jpg",
+    "sets": [
+     "Dark Sovereigns",
+     "Anarchs"
+    ]
+   },
+   "supported": true
+  },
+  "200276": {
+   "card": {
+    "kind": "crypt",
+    "id": 200276,
+    "name": "Clarissa Steinburgen (G3)",
+    "clan": "Nosferatu",
+    "capacity": 3,
+    "group": 3,
+    "disciplines": {
+     "Ani": "basic",
+     "Obf": "basic"
+    },
+    "cardText": "Camarilla.",
+    "advanced": false,
+    "image": "https://static.krcg.org/card/clarissasteinburgeng3.jpg",
+    "sets": [
+     "Anarchs"
+    ]
+   },
+   "supported": false
+  },
   "200280": {
    "card": {
     "kind": "crypt",
@@ -27587,6 +27787,31 @@
     "image": "https://static.krcg.org/card/cliftonderrikg4.jpg",
     "sets": [
      "Twilight Rebellion"
+    ]
+   },
+   "supported": false
+  },
+  "200285": {
+   "card": {
+    "kind": "crypt",
+    "id": 200285,
+    "name": "Cohn Rose (G3)",
+    "clan": "Tremere",
+    "capacity": 5,
+    "group": 3,
+    "disciplines": {
+     "Aus": "basic",
+     "Dom": "basic",
+     "Pre": "basic",
+     "Tha": "superior"
+    },
+    "cardText": "Camarilla.",
+    "advanced": false,
+    "image": "https://static.krcg.org/card/cohnroseg3.jpg",
+    "sets": [
+     "Camarilla Edition",
+     "Kindred Most Wanted",
+     "Blood Shadowed Court"
     ]
    },
    "supported": false
@@ -27734,6 +27959,52 @@
    },
    "supported": false
   },
+  "200324": {
+   "card": {
+    "kind": "crypt",
+    "id": 200324,
+    "name": "Darva Felispa (G3)",
+    "clan": "Nosferatu",
+    "capacity": 3,
+    "group": 3,
+    "disciplines": {
+     "Ani": "basic",
+     "Pot": "basic"
+    },
+    "cardText": "Camarilla.",
+    "advanced": false,
+    "image": "https://static.krcg.org/card/darvafelispag3.jpg",
+    "sets": [
+     "Camarilla Edition",
+     "Anarchs",
+     "Blood Shadowed Court"
+    ]
+   },
+   "supported": false
+  },
+  "200326": {
+   "card": {
+    "kind": "crypt",
+    "id": 200326,
+    "name": "David Morgan, The Scourge (G3)",
+    "clan": "Malkavian",
+    "capacity": 3,
+    "group": 3,
+    "disciplines": {
+     "Aus": "basic",
+     "Pot": "basic"
+    },
+    "cardText": "Camarilla: David gets +1 intercept when attempting to block a vampire of capacity 2 or less.",
+    "advanced": false,
+    "image": "https://static.krcg.org/card/davidmorganthescourgeg3.jpg",
+    "sets": [
+     "Camarilla Edition",
+     "Anarchs",
+     "Blood Shadowed Court"
+    ]
+   },
+   "supported": true
+  },
   "200339": {
    "card": {
     "kind": "crypt",
@@ -27754,6 +28025,28 @@
      "Sabbat",
      "Sabbat War",
      "Print on Demand"
+    ]
+   },
+   "supported": false
+  },
+  "200342": {
+   "card": {
+    "kind": "crypt",
+    "id": 200342,
+    "name": "Diana Vick (G3)",
+    "clan": "Ventrue",
+    "capacity": 3,
+    "group": 3,
+    "disciplines": {
+     "Dom": "basic",
+     "Pre": "basic"
+    },
+    "cardText": "Camarilla.",
+    "advanced": false,
+    "image": "https://static.krcg.org/card/dianavickg3.jpg",
+    "sets": [
+     "Camarilla Edition",
+     "Blood Shadowed Court"
     ]
    },
    "supported": false
@@ -27827,6 +28120,53 @@
     ]
    },
    "supported": true
+  },
+  "200373": {
+   "card": {
+    "kind": "crypt",
+    "id": 200373,
+    "name": "Dr. Allan Woodstock (G3)",
+    "clan": "Gangrel",
+    "capacity": 5,
+    "group": 3,
+    "disciplines": {
+     "Ani": "basic",
+     "Aus": "basic",
+     "For": "basic",
+     "Pro": "superior"
+    },
+    "cardText": "Independent.",
+    "advanced": false,
+    "image": "https://static.krcg.org/card/drallanwoodstockg3.jpg",
+    "sets": [
+     "Anarchs"
+    ]
+   },
+   "supported": false
+  },
+  "200374": {
+   "card": {
+    "kind": "crypt",
+    "id": 200374,
+    "name": "Dr. Douglas Netchurch (G3)",
+    "clan": "Malkavian",
+    "capacity": 6,
+    "group": 3,
+    "disciplines": {
+     "Dem": "basic",
+     "Dom": "basic",
+     "Aus": "superior",
+     "Obf": "superior"
+    },
+    "cardText": "Camarilla.",
+    "advanced": false,
+    "image": "https://static.krcg.org/card/drdouglasnetchurchg3.jpg",
+    "sets": [
+     "Camarilla Edition",
+     "Blood Shadowed Court"
+    ]
+   },
+   "supported": false
   },
   "200381": {
    "card": {
@@ -27923,6 +28263,75 @@
    },
    "supported": true
   },
+  "200396": {
+   "card": {
+    "kind": "crypt",
+    "id": 200396,
+    "name": "Earl (G3)",
+    "clan": "Ventrue",
+    "capacity": 4,
+    "group": 3,
+    "disciplines": {
+     "Dom": "basic",
+     "For": "basic",
+     "Pot": "basic"
+    },
+    "cardText": "Camarilla.",
+    "advanced": false,
+    "image": "https://static.krcg.org/card/earlg3.jpg",
+    "sets": [
+     "Camarilla Edition",
+     "Anarchs",
+     "Blood Shadowed Court"
+    ]
+   },
+   "supported": false
+  },
+  "200406": {
+   "card": {
+    "kind": "crypt",
+    "id": 200406,
+    "name": "Ehrich Weiss (G3)",
+    "clan": "Tremere",
+    "capacity": 3,
+    "group": 3,
+    "disciplines": {
+     "Dom": "basic",
+     "Tha": "basic"
+    },
+    "cardText": "Camarilla.",
+    "advanced": false,
+    "image": "https://static.krcg.org/card/ehrichweissg3.jpg",
+    "sets": [
+     "Camarilla Edition",
+     "Blood Shadowed Court"
+    ]
+   },
+   "supported": false
+  },
+  "200407": {
+   "card": {
+    "kind": "crypt",
+    "id": 200407,
+    "name": "Elena Gutierrez (G3)",
+    "clan": "Ventrue",
+    "capacity": 4,
+    "group": 3,
+    "disciplines": {
+     "Aus": "basic",
+     "Dom": "basic",
+     "Pre": "basic"
+    },
+    "cardText": "Camarilla.",
+    "advanced": false,
+    "image": "https://static.krcg.org/card/elenagutierrezg3.jpg",
+    "sets": [
+     "Camarilla Edition",
+     "Blood Shadowed Court"
+    ]
+   },
+   "supported": false
+  },
   "200408": {
    "card": {
     "kind": "crypt",
@@ -27989,6 +28398,27 @@
     "sets": [
      "Black Hand",
      "Sabbat Preconstructed"
+    ]
+   },
+   "supported": false
+  },
+  "200420": {
+   "card": {
+    "kind": "crypt",
+    "id": 200420,
+    "name": "Emerson Wilkershire III (G3)",
+    "clan": "Toreador",
+    "capacity": 2,
+    "group": 3,
+    "disciplines": {
+     "Pre": "basic"
+    },
+    "cardText": "Camarilla.",
+    "advanced": false,
+    "image": "https://static.krcg.org/card/emersonwilkershireiiig3.jpg",
+    "sets": [
+     "Camarilla Edition",
+     "Blood Shadowed Court"
     ]
    },
    "supported": false
@@ -28112,6 +28542,55 @@
     ]
    },
    "supported": true
+  },
+  "200442": {
+   "card": {
+    "kind": "crypt",
+    "id": 200442,
+    "name": "Eugenio Estevez (G3)",
+    "clan": "Tremere",
+    "capacity": 6,
+    "group": 3,
+    "disciplines": {
+     "Dom": "basic",
+     "For": "basic",
+     "Aus": "superior",
+     "Tha": "superior"
+    },
+    "cardText": "Camarilla.",
+    "advanced": false,
+    "image": "https://static.krcg.org/card/eugenioestevezg3.jpg",
+    "sets": [
+     "Camarilla Edition",
+     "Anarchs",
+     "Blood Shadowed Court"
+    ]
+   },
+   "supported": false
+  },
+  "200444": {
+   "card": {
+    "kind": "crypt",
+    "id": 200444,
+    "name": "Evan Klein (G3)",
+    "clan": "Malkavian",
+    "capacity": 5,
+    "group": 3,
+    "disciplines": {
+     "Aus": "basic",
+     "Dem": "basic",
+     "Pre": "basic",
+     "Obf": "superior"
+    },
+    "cardText": "Camarilla.",
+    "advanced": false,
+    "image": "https://static.krcg.org/card/evankleing3.jpg",
+    "sets": [
+     "Camarilla Edition",
+     "Blood Shadowed Court"
+    ]
+   },
+   "supported": false
   },
   "200446": {
    "card": {
@@ -28561,6 +29040,28 @@
    },
    "supported": true
   },
+  "200552": {
+   "card": {
+    "kind": "crypt",
+    "id": 200552,
+    "name": "Gustavo Morales (G3)",
+    "clan": "Gangrel",
+    "capacity": 4,
+    "group": 3,
+    "disciplines": {
+     "Ani": "basic",
+     "Cel": "basic",
+     "For": "basic"
+    },
+    "cardText": "Independent.",
+    "advanced": false,
+    "image": "https://static.krcg.org/card/gustavomoralesg3.jpg",
+    "sets": [
+     "Anarchs"
+    ]
+   },
+   "supported": false
+  },
   "200554": {
    "card": {
     "kind": "crypt",
@@ -28992,6 +29493,31 @@
    },
    "supported": true
   },
+  "200634": {
+   "card": {
+    "kind": "crypt",
+    "id": 200634,
+    "name": "Ingrid Rossler (G2)",
+    "clan": "Gangrel",
+    "capacity": 9,
+    "group": 2,
+    "disciplines": {
+     "Dom": "basic",
+     "Ani": "superior",
+     "For": "superior",
+     "Pro": "superior"
+    },
+    "cardText": "Camarilla Prince of Geneva: If Ingrid is ready at the start of your influence phase, you get +2 transfers.",
+    "advanced": false,
+    "image": "https://static.krcg.org/card/ingridrosslerg2.jpg",
+    "sets": [
+     "Dark Sovereigns",
+     "Anarchs",
+     "Twenty-Fifth Anniversary"
+    ]
+   },
+   "supported": true
+  },
   "200644": {
    "card": {
     "kind": "crypt",
@@ -29337,6 +29863,30 @@
    },
    "supported": false
   },
+  "200761": {
+   "card": {
+    "kind": "crypt",
+    "id": 200761,
+    "name": "Katarina (G2)",
+    "clan": "Gangrel",
+    "capacity": 9,
+    "group": 2,
+    "disciplines": {
+     "Pot": "basic",
+     "Pro": "basic",
+     "Ani": "superior",
+     "For": "superior"
+    },
+    "cardText": "Camarilla Prince of Glasgow: Katarina gets +1 bleed when bleeding a Methuselah who controls a ready Ravnos.",
+    "advanced": false,
+    "image": "https://static.krcg.org/card/katarinag2.jpg",
+    "sets": [
+     "Dark Sovereigns",
+     "Anarchs"
+    ]
+   },
+   "supported": true
+  },
   "200763": {
    "card": {
     "kind": "crypt",
@@ -29478,6 +30028,27 @@
      "Sabbat War",
      "Black Hand",
      "Print on Demand"
+    ]
+   },
+   "supported": false
+  },
+  "200794": {
+   "card": {
+    "kind": "crypt",
+    "id": 200794,
+    "name": "Krid (G3)",
+    "clan": "Nosferatu",
+    "capacity": 2,
+    "group": 3,
+    "disciplines": {
+     "Obf": "basic"
+    },
+    "cardText": "Camarilla.",
+    "advanced": false,
+    "image": "https://static.krcg.org/card/kridg3.jpg",
+    "sets": [
+     "Camarilla Edition",
+     "Blood Shadowed Court"
     ]
    },
    "supported": false
@@ -29626,6 +30197,28 @@
     ]
    },
    "supported": true
+  },
+  "200812": {
+   "card": {
+    "kind": "crypt",
+    "id": 200812,
+    "name": "Lana Butcher (G3)",
+    "clan": "Ventrue",
+    "capacity": 3,
+    "group": 3,
+    "disciplines": {
+     "Dom": "basic",
+     "For": "basic"
+    },
+    "cardText": "Camarilla.",
+    "advanced": false,
+    "image": "https://static.krcg.org/card/lanabutcherg3.jpg",
+    "sets": [
+     "Camarilla Edition",
+     "Blood Shadowed Court"
+    ]
+   },
+   "supported": false
   },
   "200822": {
    "card": {
@@ -30040,6 +30633,27 @@
    },
    "supported": false
   },
+  "200952": {
+   "card": {
+    "kind": "crypt",
+    "id": 200952,
+    "name": "Masika St. John (G3)",
+    "clan": "Tremere",
+    "capacity": 3,
+    "group": 3,
+    "disciplines": {
+     "Tha": "superior"
+    },
+    "cardText": "Camarilla.",
+    "advanced": false,
+    "image": "https://static.krcg.org/card/masikastjohng3.jpg",
+    "sets": [
+     "Camarilla Edition",
+     "Blood Shadowed Court"
+    ]
+   },
+   "supported": false
+  },
   "200967": {
    "card": {
     "kind": "crypt",
@@ -30138,6 +30752,51 @@
     ]
    },
    "supported": true
+  },
+  "200990": {
+   "card": {
+    "kind": "crypt",
+    "id": 200990,
+    "name": "Milo, The Invisible Horror (G3)",
+    "clan": "Malkavian",
+    "capacity": 3,
+    "group": 3,
+    "disciplines": {
+     "Aus": "basic",
+     "Obf": "basic"
+    },
+    "cardText": "Camarilla.",
+    "advanced": false,
+    "image": "https://static.krcg.org/card/milotheinvisiblehorrorg3.jpg",
+    "sets": [
+     "Camarilla Edition",
+     "Blood Shadowed Court"
+    ]
+   },
+   "supported": false
+  },
+  "200994": {
+   "card": {
+    "kind": "crypt",
+    "id": 200994,
+    "name": "Mirembe Kabbada (G2)",
+    "clan": "Gangrel",
+    "capacity": 5,
+    "group": 2,
+    "disciplines": {
+     "Ani": "basic",
+     "Pro": "superior",
+     "Ser": "superior"
+    },
+    "cardText": "Camarilla.",
+    "advanced": false,
+    "image": "https://static.krcg.org/card/mirembekabbadag2.jpg",
+    "sets": [
+     "Ancient Hearts",
+     "Anarchs"
+    ]
+   },
+   "supported": false
   },
   "201000": {
    "card": {
@@ -30252,6 +30911,27 @@
     ]
    },
    "supported": true
+  },
+  "201014": {
+   "card": {
+    "kind": "crypt",
+    "id": 201014,
+    "name": "Mouse (G3)",
+    "clan": "Nosferatu",
+    "capacity": 2,
+    "group": 3,
+    "disciplines": {
+     "Ani": "basic"
+    },
+    "cardText": "Camarilla.",
+    "advanced": false,
+    "image": "https://static.krcg.org/card/mouseg3.jpg",
+    "sets": [
+     "Camarilla Edition",
+     "Blood Shadowed Court"
+    ]
+   },
+   "supported": false
   },
   "201020": {
    "card": {
@@ -30395,6 +31075,28 @@
    },
    "supported": true
   },
+  "201090": {
+   "card": {
+    "kind": "crypt",
+    "id": 201090,
+    "name": "Panagos Levidis (G2)",
+    "clan": "Gangrel",
+    "capacity": 3,
+    "group": 2,
+    "disciplines": {
+     "Ani": "basic",
+     "Obf": "basic"
+    },
+    "cardText": "Camarilla.",
+    "advanced": false,
+    "image": "https://static.krcg.org/card/panagoslevidisg2.jpg",
+    "sets": [
+     "Ancient Hearts",
+     "Anarchs"
+    ]
+   },
+   "supported": false
+  },
   "201097": {
    "card": {
     "kind": "crypt",
@@ -30534,6 +31236,30 @@
     "sets": [
      "Camarilla Edition",
      "Anarchs",
+     "Blood Shadowed Court"
+    ]
+   },
+   "supported": false
+  },
+  "201141": {
+   "card": {
+    "kind": "crypt",
+    "id": 201141,
+    "name": "Quentin King III (G3)",
+    "clan": "Malkavian",
+    "capacity": 7,
+    "group": 3,
+    "disciplines": {
+     "Obf": "basic",
+     "Pre": "basic",
+     "Aus": "superior",
+     "Dem": "superior"
+    },
+    "cardText": "Camarilla Prince of Boston.",
+    "advanced": false,
+    "image": "https://static.krcg.org/card/quentinkingiiig3.jpg",
+    "sets": [
+     "Camarilla Edition",
      "Blood Shadowed Court"
     ]
    },
@@ -31104,6 +31830,29 @@
    },
    "supported": false
   },
+  "201289": {
+   "card": {
+    "kind": "crypt",
+    "id": 201289,
+    "name": "Sir Henry Johnson (G3)",
+    "clan": "Toreador",
+    "capacity": 4,
+    "group": 3,
+    "disciplines": {
+     "Aus": "basic",
+     "Pot": "basic",
+     "Pre": "basic"
+    },
+    "cardText": "Camarilla.",
+    "advanced": false,
+    "image": "https://static.krcg.org/card/sirhenryjohnsong3.jpg",
+    "sets": [
+     "Camarilla Edition",
+     "Blood Shadowed Court"
+    ]
+   },
+   "supported": false
+  },
   "201300": {
    "card": {
     "kind": "crypt",
@@ -31121,6 +31870,29 @@
     "image": "https://static.krcg.org/card/smashg4.jpg",
     "sets": [
      "Third Edition"
+    ]
+   },
+   "supported": false
+  },
+  "201307": {
+   "card": {
+    "kind": "crypt",
+    "id": 201307,
+    "name": "Sophia Watson (G3)",
+    "clan": "Gangrel",
+    "capacity": 6,
+    "group": 3,
+    "disciplines": {
+     "Obf": "basic",
+     "Pro": "basic",
+     "Ani": "superior",
+     "For": "superior"
+    },
+    "cardText": "Independent.",
+    "advanced": false,
+    "image": "https://static.krcg.org/card/sophiawatsong3.jpg",
+    "sets": [
+     "Anarchs"
     ]
    },
    "supported": false
@@ -31196,6 +31968,32 @@
      "Sabbat",
      "Sabbat War",
      "Print on Demand"
+    ]
+   },
+   "supported": true
+  },
+  "201328": {
+   "card": {
+    "kind": "crypt",
+    "id": 201328,
+    "name": "Suzanne Kadim (G3)",
+    "clan": "Toreador",
+    "capacity": 7,
+    "group": 3,
+    "disciplines": {
+     "Aus": "basic",
+     "Dom": "basic",
+     "Obf": "basic",
+     "Cel": "superior",
+     "Pre": "superior"
+    },
+    "cardText": "Camarilla: +1 bleed.",
+    "advanced": false,
+    "image": "https://static.krcg.org/card/suzannekadimg3.jpg",
+    "sets": [
+     "Camarilla Edition",
+     "Anarchs",
+     "Blood Shadowed Court"
     ]
    },
    "supported": true
@@ -31388,6 +32186,30 @@
    },
    "supported": true
   },
+  "201381": {
+   "card": {
+    "kind": "crypt",
+    "id": 201381,
+    "name": "Tony (G3)",
+    "clan": "Malkavian",
+    "capacity": 6,
+    "group": 3,
+    "disciplines": {
+     "Dom": "basic",
+     "Obf": "basic",
+     "Aus": "superior",
+     "Dem": "superior"
+    },
+    "cardText": "Camarilla.",
+    "advanced": false,
+    "image": "https://static.krcg.org/card/tonyg3.jpg",
+    "sets": [
+     "Camarilla Edition",
+     "Blood Shadowed Court"
+    ]
+   },
+   "supported": false
+  },
   "201388": {
    "card": {
     "kind": "crypt",
@@ -31532,6 +32354,30 @@
     ]
    },
    "supported": true
+  },
+  "201424": {
+   "card": {
+    "kind": "crypt",
+    "id": 201424,
+    "name": "Valois Sang, The Watcher (G3)",
+    "clan": "Tremere",
+    "capacity": 6,
+    "group": 3,
+    "disciplines": {
+     "Nec": "basic",
+     "Tha": "basic",
+     "Aus": "superior",
+     "Dom": "superior"
+    },
+    "cardText": "Camarilla.",
+    "advanced": false,
+    "image": "https://static.krcg.org/card/valoissangthewatcherg3.jpg",
+    "sets": [
+     "Camarilla Edition",
+     "Blood Shadowed Court"
+    ]
+   },
+   "supported": false
   },
   "201428": {
    "card": {
@@ -31769,6 +32615,30 @@
    },
    "supported": true
   },
+  "201474": {
+   "card": {
+    "kind": "crypt",
+    "id": 201474,
+    "name": "Wolfgang (G3)",
+    "clan": "Nosferatu",
+    "capacity": 4,
+    "group": 3,
+    "disciplines": {
+     "For": "basic",
+     "Obf": "basic",
+     "Pot": "basic"
+    },
+    "cardText": "Camarilla.",
+    "advanced": false,
+    "image": "https://static.krcg.org/card/wolfgangg3.jpg",
+    "sets": [
+     "Camarilla Edition",
+     "Kindred Most Wanted",
+     "Blood Shadowed Court"
+    ]
+   },
+   "supported": false
+  },
   "201490": {
    "card": {
     "kind": "crypt",
@@ -31813,6 +32683,28 @@
      "Third Edition",
      "Sabbat Preconstructed",
      "Print on Demand"
+    ]
+   },
+   "supported": false
+  },
+  "201496": {
+   "card": {
+    "kind": "crypt",
+    "id": 201496,
+    "name": "Yvette, The Hopeless (G3)",
+    "clan": "Toreador",
+    "capacity": 3,
+    "group": 3,
+    "disciplines": {
+     "Aus": "basic",
+     "Cel": "basic"
+    },
+    "cardText": "Camarilla.",
+    "advanced": false,
+    "image": "https://static.krcg.org/card/yvettethehopelessg3.jpg",
+    "sets": [
+     "Camarilla Edition",
+     "Blood Shadowed Court"
     ]
    },
    "supported": false

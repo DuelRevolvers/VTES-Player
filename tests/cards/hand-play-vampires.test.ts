@@ -545,7 +545,9 @@ describe("hand vampire loosenings (§9.7 group 4)", () => {
     expect(read("Abraham Mellon (G6)").playsAs).toEqual({ clans: ["Tremere"] });
     expect(read("Lisandro Giovanni (G3)").playsAs?.clans).toEqual(["Samedi", "Ventrue antitribu"]);
     expect(read("Karl Schrekt (G6)").playsAs).toEqual({ titles: ["justicar"] });
-    expect(read("Ingrid Rossler (G2)").transfers).toBe(2);
+    // Ingrid Rossler ("+2 transfers") was read here until Bundle H wave H1
+    // built her as a real card; Len prints the same sentence with +1.
+    expect(read("Len Konopka (G3)").transfers).toBe(1);
     expect(read("Justine, Elder of Dallas (G1)").noLockForBlocking).toEqual({ vampireCapacityAtMost: 3 });
     // Aristotle de Laurent ("each Methuselah gets +1") was read here until
     // Bundle F wave F2b built him as a real card; Jan is the same family.

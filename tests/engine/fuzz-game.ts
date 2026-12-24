@@ -2120,6 +2120,16 @@ function fourSeatGame(seed: number): GameState {
             ["w99", "Gratiano (G2)", { obf: "basic" as const, pot: "basic" as const, dom: "superior" as const, obt: "superior" as const }],
             ["w100", "Alvaro, The Scion of Angelica (G2)", { dom: "basic" as const, pre: "basic" as const, obt: "superior" as const, pot: "superior" as const }],
             ["w101", "Antonio Delgado (G2)", { tha: "basic" as const, dom: "superior" as const, obt: "superior" as const, pot: "superior" as const }],
+            // Bundle H, wave H1: +1 bleed, stealth on undirected actions,
+            // two conditional intercepts, bleed against a ready Ravnos, and
+            // +2 transfers. The free vampires bring nothing that this list
+            // doesn't have. Printed clan, sect, title and capacity.
+            ["w102", "Suzanne Kadim (G3)", { aus: "basic" as const, dom: "basic" as const, obf: "basic" as const, cel: "superior" as const, pre: "superior" as const }],
+            ["w103", "Antonino (G3)", { ani: "basic" as const, pre: "basic" as const, pro: "basic" as const, for: "superior" as const }],
+            ["w104", "Chandler Hungerford (G2)", { pro: "superior" as const }],
+            ["w105", "David Morgan, The Scourge (G3)", { aus: "basic" as const, pot: "basic" as const }],
+            ["w106", "Katarina (G2)", { pot: "basic" as const, pro: "basic" as const, ani: "superior" as const, for: "superior" as const }],
+            ["w107", "Ingrid Rossler (G2)", { dom: "basic" as const, ani: "superior" as const, for: "superior" as const, pro: "superior" as const }],
           ] as const
         )
           // Each of these to one seat, a different one from seed to seed. A
@@ -2275,6 +2285,25 @@ function fourSeatGame(seed: number): GameState {
               : {}),
             ...(crypt === "Antonio Delgado (G2)"
               ? { clan: "Lasombra" as const, title: "archbishop" as const, titleCity: "Atlanta", capacity: 9 }
+              : {}),
+            // Bundle H.
+            ...(crypt === "Suzanne Kadim (G3)"
+              ? { clan: "Toreador" as const, sect: "camarilla" as const, capacity: 7 }
+              : {}),
+            ...(crypt === "Antonino (G3)"
+              ? { clan: "Gangrel" as const, sect: "independent" as const, capacity: 6 }
+              : {}),
+            ...(crypt === "Chandler Hungerford (G2)"
+              ? { clan: "Gangrel" as const, sect: "camarilla" as const, capacity: 3 }
+              : {}),
+            ...(crypt === "David Morgan, The Scourge (G3)"
+              ? { clan: "Malkavian" as const, sect: "camarilla" as const, capacity: 3 }
+              : {}),
+            ...(crypt === "Katarina (G2)"
+              ? { clan: "Gangrel" as const, sect: "camarilla" as const, title: "prince" as const, titleCity: "Glasgow", capacity: 9 }
+              : {}),
+            ...(crypt === "Ingrid Rossler (G2)"
+              ? { clan: "Gangrel" as const, sect: "camarilla" as const, title: "prince" as const, titleCity: "Geneva", capacity: 9 }
               : {}),
           });
           const entry = testRegistry[crypt]!.cryptEntry!();

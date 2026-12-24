@@ -1006,6 +1006,23 @@ than the 1,130 in the table above; the difference is 3 Conviction cards
 a slightly different discipline test. Re-derive it rather than trusting
 either number.
 
+### Bundle H wave H1 — the Anarchs openings and their data vampires, December 24, 2026
+
+`docs/anarchs-design.md` §8.1. Opened Gangrel groups 2 and 3, and group 3 of
+Malkavian, Nosferatu, Toreador, Tremere, and Ventrue. Built Suzanne Kadim (G3),
+Antonino (G3), Chandler Hungerford (G2), David Morgan, The Scourge (G3),
+Katarina (G2), and Ingrid Rossler (G2). The vampires in those groups that print
+no ability came in with them.
+
+- **New:** one definition of the same unique vampire, by printed name without
+  the group or the advanced marker.
+- **Rules corrected:** two printings of one vampire contest, and you can't bring
+  out a second copy of a vampire that you control (p. 17).
+- **Behavior changed on built cards:** Gather and Tomb of Rameses III don't
+  offer a second copy, and a stolen or borrowed vampire burns if its new
+  controller has any printing of it.
+- **Found, not fixed:** `docs/anarchs-design.md` §7, defects 6 to 8.
+
 ### Bundle G waves G10 and G11 — cards that name another card, and the kernel masters, 2026-12-23
 
 `docs/lasombra-design.md` §8.10 and §8.11. Built Blind Spot, Song of Pan,

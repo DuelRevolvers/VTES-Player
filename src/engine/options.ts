@@ -539,6 +539,11 @@ export type LegalOption =
        * choices that have more than one candidate.
        */
       playableCards?: number;
+      /** This vampire is a second copy of one that this Methuselah already
+       *  has, so it can't come out while the first stays (p. 17). Said to
+       *  the deciding seat only, like every option.
+       *  docs/anarchs-design.md §8.1 */
+      secondCopy?: true;
       /** The transfers this costs (p. 36). Stated by the engine so the
        *  screen's transfer plan never works it out for itself
        *  (docs/meialua-ideas-design.md §4.2). */

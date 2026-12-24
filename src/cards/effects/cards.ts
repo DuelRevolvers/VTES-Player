@@ -25492,6 +25492,29 @@ export const cryptSpecs: CardSpec[] = [
   // "Sabbat Archbishop of Atlanta: If Antonio performs a political action
   //  whose referendum passes, he can unlock during the discard phase."
   cryptPerm(200117, "Antonio Delgado (G2)", { freeDiscardUnlockOnPass: true }),
+  // --- Bundle H, wave H1 (docs/anarchs-design.md §1, §8.1) ---
+  // "Camarilla: +1 bleed."
+  flatCrypt(201328, "Suzanne Kadim (G3)", { bleed: 1 }),
+  // "Independent: Antonino gets +1 stealth on undirected actions."
+  condCrypt(200115, "Antonino (G3)", [{ stealth: 1, actionDirected: false }]),
+  // "Camarilla: Chandler gets +1 intercept when attempting to block other
+  //  Gangrel." The clan, not Gangrel antitribu.
+  condCrypt(200265, "Chandler Hungerford (G2)", [{ intercept: 1, actingMinion: { clan: "Gangrel" } }]),
+  // "Camarilla: David gets +1 intercept when attempting to block a vampire
+  //  of capacity 2 or less." The capacity as it stands, masters included.
+  condCrypt(200326, "David Morgan, The Scourge (G3)", [
+    { intercept: 1, actingMinion: { kind: "vampire", maxCapacity: 2 } },
+  ]),
+  // "Camarilla Prince of Glasgow: Katarina gets +1 bleed when bleeding a
+  //  Methuselah who controls a ready Ravnos." Constanza Vinti's shape.
+  condCrypt(200761, "Katarina (G2)", [
+    { bleed: 1, actionKinds: ["bleed"], controller: { targetControlsReadyClan: ["Ravnos"] } },
+  ]),
+  // "Camarilla Prince of Geneva: If Ingrid is ready at the start of your
+  //  influence phase, you get +2 transfers." Read once, as the phase grants
+  //  its transfers, so never in the phase that she comes out in
+  //  [RTR 20180303].
+  condCrypt(200634, "Ingrid Rossler (G2)", [{ transfers: 2, whileReady: true }]),
 ];
 
 /** A crypt card whose whole ability is unconditional statics. */

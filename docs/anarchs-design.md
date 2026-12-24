@@ -1,8 +1,9 @@
 # Bundle H — Anarchs
 
-Status: **PLANNED** (December 22, 2026). The owner opened the bundle and
-said to use the recommended answer on each open question, so §5 records
-the answers that the waves use. Nothing here is built yet.
+Status: **IN PROGRESS** (December 24, 2026). Wave H1 is built (§8.1), with
+defects 2 and 3 of §7. Wave H2 is next. The owner opened the bundle and said
+to use the recommended answer on each open question, so §5 records the
+answers that the waves use.
 
 Line numbers are from the working tree at 0.13.79 plus the uncommitted
 wave 138 work. Search for the symbol if a line has moved. "Built" means
@@ -41,7 +42,7 @@ In `config/crypt-groups.json`, add two entries to `open` and extend five:
 
 | Clan | Now | After |
 | --- | --- | --- |
-| Caitiff | closed | 3 |
+| Caitiff | closed | 3, in wave H3 (§8.1) |
 | Gangrel | closed | 2, 3 |
 | Malkavian | 4, 5 | 3, 4, 5 |
 | Nosferatu | 4, 5 | 3, 4, 5 |
@@ -127,7 +128,7 @@ fuzz decks (`tests/engine/fuzz-game.ts`). Files are in
 (`compile.ts:21455`) has a guard that repeats the list of clauses. A new
 clause that isn't in the guard compiles, typechecks, and offers nothing.
 
-### Wave H1 — the openings and the data vampires (6, plus the 33 free)
+### Wave H1 — the openings and the data vampires (6, plus the 33 free): BUILT
 
 | Card | Decks | Needs | Built? |
 | --- | --- | --- | --- |
@@ -234,6 +235,8 @@ contests, and title requirements. The printed title stays on the minion.
   during a block. After [dom], Freak Drive's superior isn't offered.
 
 ### Wave H3 — rushes and one-line crypt rules (6)
+
+Open Caitiff group 3 in this wave, with Eddie Gaines (§8.1).
 
 | Card | Decks | Needs | Built? |
 | --- | --- | --- | --- |
@@ -522,7 +525,7 @@ defects 2 and 3.
 | After wave | B | G | R |
 | --- | ---: | ---: | ---: |
 | Now | 74% | 72% | 81% |
-| H1 | 78% | 79% | 87% |
+| H1 (built) | 78% | 79% | 87% |
 | H2 | 91% | 90% | 87% |
 | H3 | 91% | 93% | 90% |
 | H4 | 93% | 94% | 92% |
@@ -661,18 +664,88 @@ the result. The test suite wasn't run.
    `MinionSectChanged` still has 2 votes and a city claim. The rulebook says
    that they "lose the benefit of the title" (p. 39). Trophy: Chosen can
    cause it today. Fix in H2.
-2. **You can control two copies of the same vampire.** Confirmed: with
+2. **Fixed (§8.1).** **You can control two copies of the same vampire.** Confirmed: with
    Jeremy MacNeil in play and a second, full copy uncontrolled, `inf:out` is
    offered, and both end up ready. The rulebook says "You cannot control
    more than one of the same unique card at a time" (p. 17). Any deck with
    two copies of a vampire can do it. Fix this one on its own, before the
    bundle.
-3. **Two printings of one vampire don't contest.** Confirmed with Theo Bell
+3. **Fixed (§8.1).** **Two printings of one vampire don't contest.** Confirmed with Theo Bell
    (G2) and Theo Bell (G6), which are both in the pool: the sweep compares
-   names that include the group. Fix in H8 with `vampireNameOf`, or with
-   defect 2.
+   names that include the group.
 4. **A locked vampire that's already attempting to block can't use an
    unlock-and-block card** [ANK 20181122-2]. Read only (`compile.ts:7051`).
    Bundle E already lists it (E7).
 5. **`docs/hand-play-design.md` §14.17.15 cites p. 23 for Become Anarch.**
    Read only. It's on p. 24.
+6. **You can play a second copy of a unique library card while your first copy
+   is in a contest.** Read only. `seatControlsCopy` (`compile.ts`) doesn't
+   look at the cards that you hold face down in a contest, and page 17 bars
+   contesting with yourself.
+7. **An effect that returns an ally to play doesn't check for a copy that you
+   already control.** Read only. `ashReviveChoices` checks vampires, since
+   §8.1. It matters only for a unique ally, by hand play (Daemonic
+   Possession).
+8. **The deck builder doesn't warn about two printings of one vampire.** Read
+   only. The caution in `src/ui/deckbuild.ts` counts copies of one card. No
+   two printings in the pool can share a deck today, because their groups
+   aren't consecutive (p. 4). The merge in H8 can make it matter.
+
+## 8. What was built
+
+### 8.1 Wave H1, and the same unique vampire (December 24, 2026)
+
+**The rule.** These sentences decide which cards are the same vampire:
+
+- "All crypt cards represent unique minions", and unique cards "with the same
+  name" are contested (p. 17). The group isn't part of the name, so two
+  printings contest.
+- An advanced vampire "will contest other copies of the same vampire (advanced
+  or not) in play" (p. 37). So the advanced marker isn't part of the name
+  either.
+- "You cannot control more than one of the same unique card at a time, and you
+  cannot voluntarily contest cards with yourself". When an effect forces it,
+  "you simply burn the incoming copy" (p. 17).
+- You "cannot bring more than one copy of a unique vampire out"
+  [LSJ 20040722].
+
+**What the engine does.** `vampireNameOf` (`derived.ts`) removes the group and
+the advanced marker from a registry name. `isSecondCopyFor` says whether a
+vampire is a second copy for a Methuselah. The rules apply in these places:
+
+- **Contests:** the sweep, the contested pile, and its claimants compare
+  printed names. Each card keeps its own name in the log.
+- **Influence:** a second copy isn't offered `inf:out`. Transfers onto it stay
+  legal, because page 36 lets you move them to any vampire in your uncontrolled
+  region. It stays there in case the first copy burns, which page 17 suggests.
+- **Gather and Tomb of Rameses III:** neither one offers to move a second copy
+  to the ready region.
+- **Control changes:** a stolen or borrowed vampire burns if its new controller
+  has any printing of it.
+- **Hand play:** an effect that returns a vampire from an ash heap to the ready
+  region skips a second copy.
+- **Bots:** an option to add a transfer to a second copy says so
+  (`secondCopy`), and a bot scores it as a waste. Only the deciding seat sees
+  the option.
+
+**The merge isn't blocked.** Page 37 moves the other version from your
+uncontrolled region onto the one in play. That version stays uncontrolled, and
+transfers onto it stay legal. H8 builds the merge as its own option.
+
+**A reading to confirm.** A vampire that you're contesting is out of play, face
+down. The engine still bars you from influencing out another copy, because the
+new copy would contest your own card.
+
+**The vampires.** All six are data, with no new engine code. The gate admits the
+33 free vampires that §0.2 lists, and no others. The registry calls David
+Morgan "David Morgan, The Scourge (G3)".
+
+**A difference from the plan.** Caitiff group 3 opens in H3, not in H1. It has
+no vampire to admit before Eddie Gaines, and
+`tests/cards/pool-widening.test.ts` requires each open group to admit one.
+
+Evan Klein now has two printings in the pool (G3 and G6), as Theo Bell does.
+They contest.
+
+**Tests:** `tests/engine/unique-vampires.test.ts` and
+`tests/cards/anarchs-data-wave.test.ts`.

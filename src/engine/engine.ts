@@ -63,6 +63,8 @@ import {
   torporActionTax,
   cannotDiablerize,
   isRedList,
+  isSecondCopyFor,
+  vampireNameOf,
   TROPHY_AWARDED_TAG,
   TROPHY_TAG,
   slaveBarred,
@@ -683,7 +685,12 @@ export class VtesEngine implements EngineOps {
     // BURN THE INCOMING COPY of the unique card)" (p. 17). Stealing is
     // the only effect that can force it, so this is where it belongs —
     // the sweep in settle cannot tell which copy is the incoming one.
-    if (this.uniqueMinion(m) && getSeat(this.state, to).minions.some((x) => x.name === m.name)) {
+    const taker = getSeat(this.state, to);
+    const secondCopy =
+      m.kind === "vampire"
+        ? isSecondCopyFor(taker, m)
+        : this.uniqueMinion(m) && taker.minions.some((x) => x.name === m.name);
+    if (secondCopy) {
       this.burnMinion(minionId);
       return;
     }
@@ -2517,6 +2524,14 @@ export class VtesEngine implements EngineOps {
     return self !== undefined && this.registry[self.card.name]?.isUnique === true;
   }
 
+  /** What a unique minion is contested as: an ally by its card's name, and
+   *  a vampire by its printed one, because every printing of a vampire,
+   *  advanced or not, is the same vampire (p. 17, p. 37).
+   *  docs/anarchs-design.md §8.1 */
+  private minionContestKey(m: MinionState): string {
+    return m.kind === "vampire" ? vampireNameOf(m.name) : m.name;
+  }
+
   /**
    * Start any contest that the board now demands (p. 17-18).
    *
@@ -2575,7 +2590,7 @@ export class VtesEngine implements EngineOps {
           }
         }
         for (const m of s.minions) {
-          if (this.uniqueMinion(m)) visit(m.name, m.controller, false, m);
+          if (this.uniqueMinion(m)) visit(this.minionContestKey(m), m.controller, false, m);
           for (const p of m.attached) {
             // The minion's own card is the minion, already counted; count
             // it twice and every unique ally would contest with itself.
@@ -2602,8 +2617,9 @@ export class VtesEngine implements EngineOps {
     }
     // "If MORE THAN ONE unique card with the same name is brought into
     // play" — by more than one Methuselah. A seat cannot contest with
-    // itself (p. 17's deck-construction note), and the one way that can
-    // be forced is handled where control changes. This sweep runs several
+    // itself (p. 17's deck-construction note): the ways to bring out a
+    // second copy aren't offered (`isSecondCopyFor`), and the one way that
+    // can be forced is handled where control changes. This sweep runs several
     // times a decision and nearly always finds nothing, so the names two
     // seats claim are found first and only those claims are gathered.
     const firstSeat = new Map<string, SeatId>();
@@ -2632,7 +2648,9 @@ export class VtesEngine implements EngineOps {
     for (const [name, list] of claims) {
       const toMove = list.filter((c) => !c.held);
       if (toMove.length === 0) continue; // already all face down: stable
-      for (const c of toMove) this.turnContestedDown(c.entry?.card.name ?? name, c);
+      // Each under its own card's name: two printings of one vampire share
+      // the key, and the log names the cards.
+      for (const c of toMove) this.turnContestedDown(c.entry?.card.name ?? c.minion?.name ?? name, c);
       return true;
     }
 
@@ -2704,12 +2722,12 @@ export class VtesEngine implements EngineOps {
 
   /**
    * What a contested card is contested AS (p. 17): its name, for every
-   * unique card. Political Seizure is contested as the location that it
+   * unique card (a minion's is `minionContestKey`). Political Seizure is contested as the location that it
    * names. A location that isn't unique is contested as that one card, so
    * another copy of it stays in play. docs/lasombra-design.md §8.11
    */
   private contestKeyOf(c: ContestedCard): string {
-    if (c.minion) return c.card.name;
+    if (c.minion) return this.minionContestKey(c.minion);
     return this.contestKey(c.contests ?? c.card);
   }
 
@@ -2814,7 +2832,7 @@ export class VtesEngine implements EngineOps {
         if (p.card.name === name) out.add(p.controller ?? s.id);
       }
       for (const m of s.minions) {
-        if (m.name === name && this.uniqueMinion(m)) out.add(m.controller);
+        if (this.uniqueMinion(m) && this.minionContestKey(m) === name) out.add(m.controller);
         for (const p of m.attached) {
           if (p.card.id !== m.id && p.card.name === name) out.add(p.controller ?? m.controller);
         }
@@ -14824,6 +14842,12 @@ export class VtesEngine implements EngineOps {
     // is free (p. 36). docs/transfer-currency-design.md §3
     const barred = seat.permanents.some((p) => p.statics.barsUncontrolledTransfers);
     for (const u of seat.uncontrolled) {
+      // A second copy of a vampire this Methuselah already has stays where
+      // it is (p. 17) [LSJ 20040722]. Its transfers are ordinary ones: p. 36
+      // says "a vampire in your uncontrolled region", and "you may wish to
+      // have a second copy handy in case the first is burned" (p. 17).
+      // docs/anarchs-design.md §8.1
+      const secondCopy = isSecondCopyFor(seat, u.card);
       // Not past capacity: those counters "drain back to the blood bank"
       // the instant the vampire enters play (p. 6), so the transfer would
       // burn a pool counter for nothing. Found in an owner playtest —
@@ -14835,6 +14859,7 @@ export class VtesEngine implements EngineOps {
           label: `Move 1 pool onto ${u.card.name} (1 transfer)`,
           minion: u.card.id,
           playableCards: this.playableFromHand(seat, u.card),
+          ...(secondCopy ? { secondCopy: true as const } : {}),
           transfers: 1,
         });
       }
@@ -14848,6 +14873,7 @@ export class VtesEngine implements EngineOps {
         });
       }
       if (
+        !secondCopy &&
         u.counters >= capacityOf(u.card) &&
         (this.tableStatic("influenceOutPoolTax") === 0 ||
           // The last pool may pay it, and ousts (owner, 2026-12-05).

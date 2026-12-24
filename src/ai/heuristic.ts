@@ -1374,6 +1374,9 @@ export class HeuristicAgent implements Agent {
     if (!this.boardless(view, me) && poolAfter(view, me, 1) <= w.poolFloor) {
       return w.selfOustGuard;
     }
+    // A second copy of a vampire this seat has can't come out (p. 17), so a
+    // counter on it buys nothing: priced as undoing influence is.
+    if (o.secondCopy) return -w.influenceTransfer;
     const entry = seat?.uncontrolled.find((u) => u.card?.id === o.minion);
     // A vampire the view will not show us (it cannot be one of ours) —
     // score it as an ordinary transfer rather than guessing.

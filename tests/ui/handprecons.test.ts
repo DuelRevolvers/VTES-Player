@@ -19,10 +19,10 @@ const index = indexCatalog(file);
 const all = handPrecons(file);
 const find = (set: string, name: string) => all.find((p) => p.set === set && p.name === name);
 
-// Positive control. Anarch Barons is the real deck hand play carries: the
-// library look (§13.3, 0.13.43) plays Kurt Densch's look, and §13.12
-// (0.13.45) plays Go Anarch, the last card that held it back.
-const DEALABLE = { set: "Anarchs", name: "Anarch Barons" };
+// Positive control: a real deck that hand play carries, with vampires and
+// library cards played by hand. Anarch Barons held this place until Bundle H,
+// which builds its cards wave by wave.
+const DEALABLE = { set: "Black Hand", name: "Nosferatu antitribu" };
 const dealableFile: CatalogFile = file;
 const findDealable = () => find(DEALABLE.set, DEALABLE.name);
 // Negative control: Create Gargoyle becomes a minion, which hand play has no
@@ -32,13 +32,14 @@ const BLOCKED = { set: "Heirs to the Blood", name: "Gargoyles" };
 
 describe("the half-built legacy precons", () => {
   // §13.12 (0.13.45): Go Anarch was the last card between this deck and
-  // the table, and it's played by hand now.
+  // the table, and it's played by hand now. The library look (§13.3,
+  // 0.13.43) plays Kurt Densch's look.
   it("the real Anarch Barons is dealable, and Go Anarch is among its hand cards", () => {
-    const p = find(DEALABLE.set, DEALABLE.name);
+    const p = find("Anarchs", "Anarch Barons");
     expect(p).toBeDefined();
     expect(p!.dealable).toBe(true);
     expect(p!.blocked).toEqual([]);
-    const cards = handPreconCards(file, DEALABLE.set, DEALABLE.name)!;
+    const cards = handPreconCards(file, "Anarchs", "Anarch Barons")!;
     expect(cards.some((c) => c.card.name === "Go Anarch")).toBe(true);
     expect(all.flatMap((d) => d.blocked.map((b) => b.name))).not.toContain("Go Anarch");
   });
@@ -121,7 +122,7 @@ describe("dealing one", () => {
 
   it("reads back as the printed deck, every copy, named as the precon is", () => {
     expect(source.kind).toBe("paste");
-    expect(source.name).toBe("Anarch Barons — Anarchs");
+    expect(source.name).toBe("Nosferatu antitribu — Black Hand");
     const { deck, report } = importDeck(source.kind === "paste" ? source.text : "", "Alice", index);
     expect(report.unknown).toEqual([]);
     expect(deck).not.toBeNull();

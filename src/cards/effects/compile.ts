@@ -131,8 +131,10 @@ import {
   locationsOf,
   halvedCost,
   isHandStrike,
+  isSecondCopyFor,
   strikeChosen,
   ownStrikeOpen,
+  vampireNameOf,
   weaponSpent,
 } from "../../engine/index.ts";
 import type {
@@ -2685,14 +2687,27 @@ const VULNERABLE_VERBS = [
  *
  * A vampire coming out of the uncontrolled region contests a vampire in
  * play with the SAME NAME (p. 17) — a crypt card's uniqueness is its name,
- * and a contest is keyed on it. Any seat's copy counts: the contest is
- * between the two cards, not between two Methuselahs.
+ * and a contest is keyed on it (`vampireNameOf`, so another printing
+ * counts). Any seat's copy counts: the contest is between the two cards,
+ * not between two Methuselahs.
  * docs/uncontrolled-graduation-design.md §3
  */
 function wouldContestInPlay(state: GameState, minion: MinionId): boolean {
   const entry = state.seats.flatMap((s) => s.uncontrolled).find((u) => u.card.id === minion);
   if (!entry) return false;
-  return state.seats.some((s) => s.minions.some((m) => m.name === entry.card.name));
+  const name = vampireNameOf(entry.card.name);
+  return state.seats.some((s) =>
+    s.minions.some((m) => m.kind === "vampire" && vampireNameOf(m.name) === name),
+  );
+}
+
+/** Is this uncontrolled vampire a second copy of one that its Methuselah
+ *  already has, so that they can't move it to the ready region (p. 17)
+ *  [LSJ 20040722]? docs/anarchs-design.md §8.1 */
+function isOwnSecondCopy(state: GameState, seatId: SeatId, minion: MinionId): boolean {
+  const seat = getSeat(state, seatId);
+  const u = seat.uncontrolled.find((x) => x.card.id === minion);
+  return u !== undefined && isSecondCopyFor(seat, u.card);
 }
 
 /** Does an unlock drain apply to the Methuselah whose phase it is?
@@ -23518,7 +23533,8 @@ function addLocationAbilities(spec: CardSpec, handler: CardHandler): void {
         // the option, not a no-op on use, so the player is never offered a
         // move that cannot happen (§3).
         const contested =
-          grad.notIfContest === true && wouldContestInPlay(ctx.state, chosen);
+          (grad.notIfContest === true && wouldContestInPlay(ctx.state, chosen)) ||
+          isOwnSecondCopy(ctx.state, controller, chosen);
         if (still && !contested) {
           out.push({
             id: `ability:${spec.name}:${entry.card.id}:graduate:${chosen}`,
@@ -24944,6 +24960,7 @@ function addLocationAbilities(spec: CardSpec, handler: CardHandler): void {
         // "…AND ON THIS CARD": the Tomb's own counters count toward the
         // threshold without ever moving onto the vampire.
         if (u.counters + (entry.counters ?? 0) < capacityOf(u.card)) return;
+        if (isOwnSecondCopy(ops.state, controller, chosen)) return;
         ops.raiseChoice({
           seat: controller,
           cardName: spec.name,

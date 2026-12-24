@@ -31,6 +31,7 @@ import type {
   RushTargetFilter,
   CardRequirement,
   SeatId,
+  SeatState,
 } from "./state.ts";
 import type { HandlerRegistry } from "./handlers.ts";
 import type { LegalOption } from "./options.ts";
@@ -401,6 +402,8 @@ export function enteredPlaySinceLastTurn(
  *   play [ANK 20210813], with every Discipline in `superior` at superior
  *   (Blessed Resilience).
  * A vampire comes back from its `printed` record; an ally from its handler.
+ * One that would be a second copy of a vampire the seat already has can't go
+ * straight to the ready region (p. 17), but can wait in the uncontrolled one.
  */
 export function ashReviveChoices(
   state: GameState,
@@ -425,6 +428,7 @@ export function ashReviveChoices(
         if (revive.from === "ownBurnedFromPlay" && !card.burnedFromPlay) continue;
         if ((revive.superior ?? []).some((d) => card.disciplines?.[d] !== "superior")) continue;
       }
+      if (vampire && revive.region === "ready" && isSecondCopyFor(getSeat(state, seat), card.printed!)) continue;
       out.push({ heap: s.id, card });
     }
   }
@@ -1342,11 +1346,47 @@ export function actionCardTypes(af: ActionFrame, registry: HandlerRegistry): Pla
     : types;
 }
 
+/**
+ * A crypt card's printed name: the registry's name without the group and
+ * the advanced mark that it adds, so "Theo Bell (G2)", "Theo Bell (G6)" and
+ * "Theo Bell (G2 ADV)" are all "Theo Bell". THE name that says which vampire
+ * a card is: a contest is between unique cards "with the same name" (p. 17),
+ * and an advanced vampire contests "other copies of the same vampire
+ * (advanced or not)" (p. 37). docs/anarchs-design.md §8.1
+ */
+export function vampireNameOf(name: string): string {
+  return name.replace(/ \((?:G\d+|ANY)(?: ADV)?\)$/, "");
+}
+
 /** Is this the vampire a card names between slashes ("/Ludmijla Rakoczy/")?
- *  The registry's crypt names add the group, "Ludmijla Rakoczy (G5)", which
- *  isn't part of the printed name. */
+ *  Any printing of them is. */
 export function isVampireNamed(m: MinionState, printed: string): boolean {
-  return m.kind === "vampire" && (m.name === printed || m.name.startsWith(`${printed} (`));
+  return m.kind === "vampire" && vampireNameOf(m.name) === printed;
+}
+
+/**
+ * Would this vampire be a second copy of a unique one that `seat` already
+ * has? "You cannot control more than one of the same unique card at a time,
+ * and you cannot voluntarily contest cards with yourself" (p. 17), so its
+ * Methuselah can't bring it out [LSJ 20040722]. A copy of theirs that's face
+ * down in a contest counts, because the new one would join that contest.
+ *
+ * Ask it only on behalf of the seat that owns the answer: about a vampire
+ * in an uncontrolled region, it gives away who that is.
+ * docs/anarchs-design.md §8.1
+ */
+export function isSecondCopyFor(
+  seat: Pick<SeatState, "minions" | "contested">,
+  vampire: Pick<MinionState, "name" | "nonUnique">,
+): boolean {
+  if (vampire.nonUnique === true) return false;
+  const name = vampireNameOf(vampire.name);
+  const same = (m: MinionState): boolean =>
+    m.kind === "vampire" && m.nonUnique !== true && vampireNameOf(m.name) === name;
+  return (
+    seat.minions.some(same) ||
+    (seat.contested ?? []).some((c) => c.minion !== undefined && same(c.minion))
+  );
 }
 
 /** Is a card of this name in play, under any controller, on the table or
