@@ -187,16 +187,16 @@ describe("the oust cliff", () => {
 });
 
 describe("PARITY SHIFT, whose signs are reversed", () => {
-  const PARITY = { losers: { key: "chosen", each: 3 }, gainers: { key: "alloc" } };
+  const PARITY = { losers: { key: "victim", each: 3 }, gainers: { key: "alloc" } };
 
   it("aims the LOSS at the prey and the GAIN at itself", () => {
     const state = callerState("Alice");
     const options: LegalOption[] = [
-      { chosen: "Bob", alloc: "Alice=3" },
-      { chosen: "Alice", alloc: "Bob=3" },
-      { chosen: "Carol", alloc: "Bob=3" },
+      { victim: "Bob", alloc: "Alice=3" },
+      { victim: "Alice", alloc: "Bob=3" },
+      { victim: "Carol", alloc: "Bob=3" },
     ].map((params) => ({
-      id: `terms:${params.chosen}:${params.alloc}`,
+      id: `terms:${params.victim}:${params.alloc}`,
       kind: "chooseTerms" as const,
       label: "",
       params,

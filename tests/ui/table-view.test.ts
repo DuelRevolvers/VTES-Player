@@ -71,9 +71,11 @@ describe("the seat grid", () => {
     expect(seatColumns(0)).toBe(1);
   });
 
-  it("tells the stylesheet how many across", () => {
+  it("draws that many columns, with every mat in one", () => {
     const t = new LocalTransport({ setup });
-    expect(screen(t)).toContain(`--seat-cols:${seatColumns(seats.length)}`);
+    const html = screen(t);
+    expect(html.split(`<div class="pfcol">`).length - 1).toBe(seatColumns(seats.length));
+    for (const s of seats) expect(html).toContain(`data-seat="${s}"`);
   });
 });
 

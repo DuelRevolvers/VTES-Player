@@ -48,7 +48,8 @@ function screen(over: Partial<RenderInput> = {}, state: GameState = threeSeatGam
   });
 }
 
-const header = (html: string): string => html.slice(html.indexOf(`<div class="top">`), html.indexOf(`<div class="nowbar">`));
+const SIZE_BUTTONS = ["pfsize-auto", "pfsize-large", "pfsize-medium", "pfsize-small"];
+const header =(html: string): string => html.slice(html.indexOf(`<div class="top">`), html.indexOf(`<div class="nowbar">`));
 const panel = (html: string): string => {
   const top = header(html);
   return top.slice(top.indexOf(`id="tmenu"`));
@@ -67,24 +68,25 @@ describe("the header's Menu", () => {
     expect(ids(top).at(-1)).toBe("leave-btn");
   });
 
-  it("gives a host all three groups, in order", () => {
+  it("gives a host all four groups, in order", () => {
     const html = screen({ canOfferDraw: true, concedeTo: ["Bob"], canModerate: true });
-    expect(groups(html)).toEqual(["This game", "Table", "Help"]);
+    expect(groups(html)).toEqual(["This game", "Table", "Card size", "Help"]);
     expect(ids(panel(html)).filter((i) => i !== "leave-btn")).toEqual([
-      "save", "load", "restart", "offer-draw", "concede-open", "settings-btn", "mod-btn", "help-btn", "report",
+      "save", "load", "restart", "offer-draw", "concede-open", "settings-btn", "mod-btn", ...SIZE_BUTTONS,
+      "help-btn", "report",
     ]);
   });
 
   it("leaves out This game for a guest with nothing in it", () => {
     const html = screen({ canRewind: false, canUndo: false });
-    expect(groups(html)).toEqual(["Table", "Help"]);
-    expect(ids(panel(html)).filter((i) => i !== "leave-btn")).toEqual(["settings-btn", "help-btn", "report"]);
+    expect(groups(html)).toEqual(["Table", "Card size", "Help"]);
+    expect(ids(panel(html)).filter((i) => i !== "leave-btn")).toEqual(["settings-btn", ...SIZE_BUTTONS, "help-btn", "report"]);
     expect(header(html)).not.toContain(`id="undo"`);
   });
 
   it("gives a guest the draw and the concession the table offers", () => {
     const html = screen({ canRewind: false, canOfferDraw: true, concedeTo: ["Bob"] });
-    expect(groups(html)).toEqual(["This game", "Table", "Help"]);
+    expect(groups(html)).toEqual(["This game", "Table", "Card size", "Help"]);
     expect(ids(panel(html))).toContain("offer-draw");
     expect(ids(panel(html))).toContain("concede-open");
     expect(ids(panel(html))).not.toContain("save");
@@ -112,7 +114,7 @@ describe("the header's Menu", () => {
 
   it("has no Report or Leave in the report viewer, and Close instead", () => {
     const html = screen({ replay: report, canRewind: false });
-    expect(groups(html)).toEqual(["Table", "Help"]);
+    expect(groups(html)).toEqual(["Table", "Card size", "Help"]);
     expect(ids(panel(html))).not.toContain("report");
     expect(header(html)).toContain(`id="rv-close"`);
     expect(header(html)).not.toContain(`id="leave-btn"`);

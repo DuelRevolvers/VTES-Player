@@ -123,16 +123,16 @@ describe("voting on somebody else's referendum", () => {
     // allocate-burn beside it. Chosen = Alice means Alice LOSES.
     const againstMe = withReferendum({
       cardName: "Parity Shift",
-      seatMap: { losers: { key: "chosen", each: 3 }, gainers: { key: "alloc" } },
-      terms: { chosen: "Alice", alloc: "Carol=3" },
+      seatMap: { losers: { key: "victim", each: 3 }, gainers: { key: "alloc" } },
+      terms: { victim: "Alice", alloc: "Carol=3" },
     });
     expect(decide(againstMe, fork())).toBe("vote:V1:against");
 
     // And chosen = Bob (the prey) with Alice gaining is the best kind.
     const forMe = withReferendum({
       cardName: "Parity Shift",
-      seatMap: { losers: { key: "chosen", each: 3 }, gainers: { key: "alloc" } },
-      terms: { chosen: "Bob", alloc: "Alice=3" },
+      seatMap: { losers: { key: "victim", each: 3 }, gainers: { key: "alloc" } },
+      terms: { victim: "Bob", alloc: "Alice=3" },
     });
     expect(decide(forMe, fork())).toBe("vote:V1:for");
   });

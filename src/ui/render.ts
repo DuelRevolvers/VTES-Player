@@ -52,7 +52,8 @@ import {
   type VoteSourceCount,
   type VoteTally,
 } from "./stagewindow.ts";
-import { AI_SPEEDS, CARD_TEXT_SIZES, PASS_TIMEOUTS } from "./settings.ts";
+import { AI_SPEEDS, CARD_SIZES, CARD_TEXT_SIZES, PASS_TIMEOUTS, type CardSize } from "./settings.ts";
+import { minimizeLabel } from "./playfields.ts";
 import { controlsPanel, DEFAULT_KEYBINDS, type KeyAction } from "./keybinds.ts";
 import { isGuarded } from "./misclick.ts";
 import { playRowFor, type RowCard } from "./playrow.ts";
@@ -617,9 +618,12 @@ function minionTile(m: MinionState, highlight: boolean, ctx: TableCtx | null): s
         <div class="blood-overlay" data-flow="blood:${esc(m.id)}">${pips(m.blood)}</div>
         ${m.kind === "vampire" ? `<div class="cap-overlay">${capacityOf(m)}</div>` : ""}
         ${mark.body}
+        ${
+          // The turned card shows it; this says it to a screen reader.
+          m.locked ? `<span class="sr">locked</span>` : ""
+        }
       </div>
       <div class="mline">
-        ${m.locked ? `<span class="badge lock">locked</span>` : ""}
         ${badges}
       </div>
       <div class="mdisc">${disciplineList(m)}</div>
@@ -679,16 +683,25 @@ function seatsAroundTable(state: GameState, localSeat: string | null): Array<Sea
   for (let c = cols - 2; c >= 0; c--) cells.push([rows - 1, c]);
   for (let r = rows - 2; r >= 1; r--) cells.push([r, 0]);
 
-  // Placed into the grid, then read back row-major, which is the order a
-  // CSS grid fills from. HOLES ARE KEPT as nulls: dropping them would let
-  // the next mat slide up into the gap and undo the placement — which is
-  // the whole reason this returns a sparse array.
+  // Placed into the grid, then read back row-major. HOLES ARE KEPT as
+  // nulls: dropping them here would shift the next mat into another column
+  // and undo the placement.
   const grid: Array<SeatState | null> = new Array(rows * cols).fill(null);
   order.forEach((s, i) => {
     const cell = cells[i];
     if (cell) grid[cell[0] * cols + cell[1]] = s;
   });
   return grid;
+}
+
+/** The mats by column: the grid of `seatsAroundTable` read down instead of
+ *  across, so that a short mat leaves no gap under it. Holes are dropped. */
+function tableColumns(state: GameState, localSeat: string | null): SeatState[][] {
+  const columns: SeatState[][] = Array.from({ length: seatColumns(state.seats.length) }, () => []);
+  seatsAroundTable(state, localSeat).forEach((s, i) => {
+    if (s) columns[i % columns.length]!.push(s);
+  });
+  return columns;
 }
 
 /**
@@ -715,62 +728,35 @@ function seatMat(
   localSeat: string | null,
   /** The Nudge button (§5.2), drawn on this mat when it is the asked seat's. */
   nudge: NudgeButton | null = null,
+  /** Whether the mat is minimized; null draws no button to do it. */
+  minimized: boolean | null = null,
 ): string {
   const ready = seat.minions.filter((m) => !m.inTorpor);
   const torpor = seat.minions.filter((m) => m.inTorpor);
   const acting = state.frames.find((f) => f.kind === "action");
   const actingId = acting && acting.kind === "action" ? acting.acting : null;
 
-  const zone = (label: string, body: string): string =>
-    `<div class="zone"><div class="zlabel">${label}</div><div class="zbody">${body}</div></div>`;
+  // Empty sections share one line instead of taking a group each.
+  const groups: string[] = [];
+  const none: string[] = [];
+  const zone = (label: string, body: string): void => {
+    if (body === "") {
+      none.push(label.toLowerCase());
+      return;
+    }
+    groups.push(
+      `<div class="pfgroup${label === "Ready" ? "" : " ctl"}" title="${label}"><div class="pflabel">${label}</div><div class="zbody">${body}</div></div>`,
+    );
+  };
 
-  return `
-    <section class="mat ${seat.ousted ? "ousted" : ""} ${dp?.seat === seat.id ? "deciding" : ""}" data-seat="${esc(seat.id)}">
-      <header>
-        ${seatThumb(seat.id, face)}
-        <span class="seatname" data-matview="${esc(seat.id)}" title="Show this player's area full width">${esc(
-          face?.label ?? seat.id,
-        )}</span>
-        ${(() => {
-          // THE SEAT'S RELATION TO YOU (§3.7); none for a spectator.
-          const b = seatBadge(state, localSeat, seat.id);
-          return b ? `<span class="relbadge ${b}">${BADGE_LABEL[b]}</span>` : "";
-        })()}
-        ${
-          // Who they bleed and who bleeds them, small and unbolded beside
-          // the name. Read through `preyOf`/`predatorOf` rather than the
-          // seat array, so an OUST moves it: "when your prey is ousted,
-          // the next Methuselah to your left becomes your new prey"
-          // (p. 15). A one-seat table names nobody.
-          seat.ousted || state.seats.filter((s) => !s.ousted).length < 2
-            ? ""
-            : `<span class="rel">prey ${esc(preyOf(state, seat.id))} &middot; predator ${esc(
-                predatorOf(state, seat.id),
-              )}</span>`
-        }
-        ${state.edge === seat.id ? `<span class="badge edge">EDGE</span>` : ""}
-        ${seat.ousted ? `<span class="badge out">ousted</span>` : ""}
-        ${nudge?.seat === seat.id ? nudgeMarkup(nudge) : ""}
-        <span class="spacer"></span>
-        <span class="pool" title="pool" data-flow="pool:${esc(seat.id)}">🩸 ${seat.pool}</span>
-        <span class="vp" title="victory points">VP ${seat.victoryPoints}</span>
-        ${
-          // Temptation of Greater Power's credit: owed, and paid 1 a turn.
-          (seat.poolDebt ?? 0) > 0
-            ? `<span class="badge debt" title="pool owed to the blood bank: 1 is paid in each discard phase">owes ${seat.poolDebt}</span>`
-            : ""
-        }
-      </header>
-
-      ${zone("READY", ready.length ? ready.map((m) => minionTile(m, m.id === actingId, ctx)).join("") : `<span class="dim">empty</span>`)}
-      ${zone("TORPOR", torpor.length ? torpor.map((m) => minionTile(m, false, ctx)).join("") : `<span class="dim">empty</span>`)}
-      ${zone(
-        "UNCONTROLLED",
-        seat.uncontrolled.length
-          ? seat.uncontrolled
-              .map((u) => {
-                const mark = tableActionMarks(u.card.id, ctx);
-                return `<div class="minion uncontrolled ${mark.cls}" data-tcard="${esc(u.card.id)}">
+  zone("Ready", ready.map((m) => minionTile(m, m.id === actingId, ctx)).join(""));
+  zone("Torpor", torpor.map((m) => minionTile(m, false, ctx)).join(""));
+  zone(
+    "Uncontrolled",
+    seat.uncontrolled
+      .map((u) => {
+        const mark = tableActionMarks(u.card.id, ctx);
+        return `<div class="minion uncontrolled ${mark.cls}" data-tcard="${esc(u.card.id)}">
                   <div class="cardslot">
                     ${cardImage(u.card.name, "minion-scan")}
                     ${mark.body}
@@ -789,24 +775,71 @@ function seatMat(
                   }
                   ${planButtonsMarkup(u.card.id, ctx?.plan?.get(u.card.id))}
                 </div>`;
-              })
-              .join("")
-          : `<span class="dim">empty</span>`,
-      )}
-      ${zone(
-        "CARDS IN PLAY",
-        seat.permanents.length
-          ? // STACKED COPIES (§3.4): identical plain copies are one tile.
-            stackPermanents(
-              seat.permanents,
-              (id) =>
-                (ctx?.actions.has(id) ?? false) || (ctx?.stores.has(id) ?? false) || ctx?.selected === id,
-              ctx?.spread,
-            )
-              .map((s) => permanentTile(s.entry, ctx, s.ids.length))
-              .join("")
-          : `<span class="dim">empty</span>`,
-      )}
+      })
+      .join(""),
+  );
+  zone(
+    "Cards in play",
+    // STACKED COPIES (§3.4): identical plain copies are one tile.
+    stackPermanents(
+      seat.permanents,
+      (id) => (ctx?.actions.has(id) ?? false) || (ctx?.stores.has(id) ?? false) || ctx?.selected === id,
+      ctx?.spread,
+    )
+      .map((s) => permanentTile(s.entry, ctx, s.ids.length))
+      .join(""),
+  );
+
+  // Who they bleed and who bleeds them. Read through `preyOf`/`predatorOf`
+  // rather than the seat array, so an OUST moves it (p. 15). A one-seat
+  // table names nobody.
+  const rel =
+    seat.ousted || state.seats.filter((s) => !s.ousted).length < 2
+      ? ""
+      : `prey ${esc(preyOf(state, seat.id))} &middot; predator ${esc(predatorOf(state, seat.id))}`;
+  const min = minimized === null ? null : minimizeLabel(minimized);
+
+  return `
+    <section class="mat ${seat.ousted ? "ousted" : ""} ${dp?.seat === seat.id ? "deciding" : ""}${
+      minimized ? " mini" : ""
+    }" data-seat="${esc(seat.id)}">
+      <header>
+        ${seatThumb(seat.id, face)}
+        <span class="seatname" data-matview="${esc(seat.id)}" title="Show this player's area full width${
+          // A narrow mat hides `.rel` and can cut a long name short.
+          `\n${esc(face?.label ?? seat.id)}${rel ? `: ${rel}` : ""}`
+        }">${esc(face?.label ?? seat.id)}</span>
+        ${(() => {
+          // THE SEAT'S RELATION TO YOU (§3.7); none for a spectator.
+          const b = seatBadge(state, localSeat, seat.id);
+          return b ? `<span class="relbadge ${b}">${BADGE_LABEL[b]}</span>` : "";
+        })()}
+        ${rel ? `<span class="rel">${rel}</span>` : ""}
+        ${state.edge === seat.id ? `<span class="badge edge">EDGE</span>` : ""}
+        ${seat.ousted ? `<span class="badge out">ousted</span>` : ""}
+        ${nudge?.seat === seat.id ? nudgeMarkup(nudge) : ""}
+        <span class="spacer"></span>
+        <span class="pool" title="pool" data-flow="pool:${esc(seat.id)}">🩸 ${seat.pool}</span>
+        <span class="vp" title="victory points">VP ${seat.victoryPoints}</span>
+        ${
+          // Temptation of Greater Power's credit: owed, and paid 1 a turn.
+          (seat.poolDebt ?? 0) > 0
+            ? `<span class="badge debt" title="pool owed to the blood bank: 1 is paid in each discard phase">owes ${seat.poolDebt}</span>`
+            : ""
+        }
+        ${
+          min
+            ? `<button class="pfmin" data-pfmin="${esc(seat.id)}" title="${min.title}" aria-label="${min.title}" aria-expanded="${!minimized}">${min.text}</button>`
+            : ""
+        }
+      </header>
+
+      <div class="pfbody">${groups.join("")}</div>
+      ${
+        none.length
+          ? `<div class="pfempty" title="Empty: ${none.join(", ")}">Empty: ${none.join(", ")}</div>`
+          : ""
+      }
 
       <footer class="piles">
         ${
@@ -965,9 +998,13 @@ function tableMenuMarkup(input: RenderInput): string {
       : item("report", "Report a problem", `title="send a report about this game"`),
   ];
   const open = input.menuOpen === true;
+  const size = input.cardSize ?? "auto";
+  const sizes = `<div class="pfsize">${CARD_SIZES.map(
+    (c) => `<button id="pfsize-${c.id}" data-pfsize="${c.id}" aria-pressed="${c.id === size}">${c.label}</button>`,
+  ).join("")}</div>`;
   return `<div class="tmwrap">
     <button id="menu-btn" class="gear" aria-haspopup="true" aria-expanded="${open}" aria-controls="tmenu">☰ Menu</button>
-    <div class="tmenu" id="tmenu"${open ? "" : " hidden"}>${group("This game", thisGame)}${group("Table", table)}${group("Help", help)}</div>
+    <div class="tmenu" id="tmenu"${open ? "" : " hidden"}>${group("This game", thisGame)}${group("Table", table)}${group("Card size", [sizes])}${group("Help", help)}</div>
   </div>`;
 }
 
@@ -3463,6 +3500,9 @@ export interface RenderInput {
   guard?: { remainingMs: number; totalMs: number } | null;
   /** The header's Menu is open. View state, kept by the loop. */
   menuOpen?: boolean;
+  /** The mats' card size, and which seats' mats are minimized. */
+  cardSize?: CardSize;
+  minimizedSeats?: readonly string[];
   /** Who nudged this player about the decision on screen (§5.2), or null.
    *  View state, kept by the loop. */
   nudgedFrom?: string | null;
@@ -3917,12 +3957,24 @@ export function render(input: RenderInput): string {
     <div class="lower">
       <div class="leftcol">
         <div class="main">
-          <div class="table" id="table" style="--seat-cols:${seatColumns(state.seats.length)}">
-            ${seatsAroundTable(state, input.localSeat)
-              .map((s) =>
-                s === null
-                  ? `<div class="matgap"></div>`
-                  : seatMat(state, s, dp, input.seatFaces[s.id], ctx, input.localSeat, input.nudge ?? null),
+          <div class="table" id="table">
+            ${tableColumns(state, input.localSeat)
+              .map(
+                (column) =>
+                  `<div class="pfcol">${column
+                    .map((s) =>
+                      seatMat(
+                        state,
+                        s,
+                        dp,
+                        input.seatFaces[s.id],
+                        ctx,
+                        input.localSeat,
+                        input.nudge ?? null,
+                        input.minimizedSeats?.includes(s.id) ?? false,
+                      ),
+                    )
+                    .join("")}</div>`,
               )
               .join("")}
           </div>

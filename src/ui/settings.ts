@@ -177,7 +177,19 @@ export interface UiSettings {
    * §7.3). On by default; a shared game also needs the host to allow it.
    */
   hints: boolean;
+  /** How big the cards on the seat mats are (playfields.ts). */
+  cardSize: CardSize;
 }
+
+/** The card sizes offered in the header's Menu; `px` is a minion card's
+ *  width, and Auto has none. */
+export const CARD_SIZES = [
+  { id: "auto", label: "Auto", px: null },
+  { id: "large", label: "Large", px: 108 },
+  { id: "medium", label: "Medium", px: 80 },
+  { id: "small", label: "Small", px: 56 },
+] as const;
+export type CardSize = (typeof CARD_SIZES)[number]["id"];
 
 /** The autosave intervals offered in Load a game → Backup. Off first. */
 export const AUTOSAVE_CHOICES: { minutes: number; label: string }[] = [
@@ -340,6 +352,7 @@ export const DEFAULT_SETTINGS: UiSettings = {
   glow: true,
   tips: true,
   hints: true,
+  cardSize: "auto",
 };
 
 /** A stable per-seat seed, so two AI seats do not make identical choices
@@ -474,6 +487,7 @@ export function loadSettings(): UiSettings {
       glow: parsed.glow !== false,
       tips: parsed.tips !== false,
       hints: parsed.hints !== false,
+      cardSize: CARD_SIZES.find((c) => c.id === parsed.cardSize)?.id ?? DEFAULT_SETTINGS.cardSize,
     };
   } catch {
     return { ...DEFAULT_SETTINGS, autoPass: {}, passUndirected: {}, passEndPhase: {}, aiSeats: {}, botNames: [], botPlaystyles: [], botDifficulties: [], keybinds: { ...DEFAULT_KEYBINDS } };

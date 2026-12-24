@@ -17872,7 +17872,8 @@ export const cardSpecs: CardSpec[] = [
     // opposite way round from a plain allocate-burn. Declared here rather
     // than inferred from the terms for exactly that reason.
     referendumEffect: "burn",
-    referendumSeats: { losers: { key: "chosen", each: 3 }, gainers: { key: "alloc" } },
+    // The keys are the ones its `referendumTerms` writes.
+    referendumSeats: { losers: { key: "victim", each: 3 }, gainers: { key: "alloc" } },
     requiresTitle: ["prince", "justicar"],
     usable: [],
     modes: [{ level: "basic", discipline: null, effects: [] }], // bespoke terms

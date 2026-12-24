@@ -39,7 +39,7 @@ Owner-approved 2026-12-23, from a second mockup. A list of choices is never one 
 - **The menu on a clicked card** uses the same tiles and group labels, with the card's name and the number of choices at the top. The one-question-at-a-time steps for big menus are unchanged.
 - **In a window's footer,** the same groups and tiles are used, without **Show all**.
 
-The pile boxes on each mat (Crypt, Library, Hand, Ash, Contested) are one row of equal height, 22 px. Only the ones that open have a border.
+The pile boxes on each mat (Crypt, Library, Hand, Ash, Contested) are one row of equal height, 20 px. Only the ones that open have a border.
 
 `src/ui/choices.ts` is pure: it turns options into groups and tiles, and never builds or changes an option id.
 

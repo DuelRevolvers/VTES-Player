@@ -176,4 +176,28 @@ describe("the engine records the terms it offered", () => {
     expect(rf?.kind === "referendum" && rf.termsLabel).toBe(offered!.label);
     expect(facts(screen(state))).toMatch(/Bob −3/);
   });
+
+  // Played for real: a hand-written `terms` can agree with a seat map that
+  // the card's own terms don't, which hid the loser here.
+  it("says who loses pool to Parity Shift as well as who gains it", () => {
+    const state = threeSeatGame();
+    state.seats[0]!.minions[0]!.title = "prince";
+    state.seats[1]!.pool = 14;
+    state.seats[0]!.hand.push({ id: "ps1", name: "Parity Shift" });
+    const engine = new VtesEngine(state, testRegistry);
+    runTrace(engine, [
+      ["Alice", "play:Parity Shift"],
+      ["Alice", "pass"], ["Bob", "pass"], ["Carol", "pass"],
+      ["Alice", "pass"], ["Bob", "pass"], ["Carol", "pass"],
+      ["Alice", "pass"], ["Bob", "pass"], ["Carol", "pass"],
+      ["Alice", "pass"], ["Bob", "pass"], ["Carol", "pass"],
+      ["Alice", "terms:Bob:Alice=1,Carol=2"],
+    ]);
+    expect(facts(screen(state))).toContain("Bob −3, Alice +1, Carol +2");
+    const open = screen(state, { stageWindowMin: null });
+    const terms = open.split(`<div class="swterms">`)[1]?.split("</div>")[0] ?? "";
+    expect(terms).toContain(`<span class="vterm loses">Bob −3</span>`);
+    expect(terms).toContain(`<span class="vterm gains">Alice +1</span>`);
+    expect(terms).toContain(`<span class="vterm gains">Carol +2</span>`);
+  });
 });

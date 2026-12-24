@@ -75,7 +75,8 @@ import {
   seatsToHandOver,
   type RememberedBots,
 } from "./botagent.ts";
-import { loadSettings, saveSettings, seatSeed } from "./settings.ts";
+import { CARD_SIZES, loadSettings, saveSettings, seatSeed, type CardSize } from "./settings.ts";
+import { fitPlayfields, minimizeLabel } from "./playfields.ts";
 import {
   actionForKey,
   KEY_BUTTONS,
@@ -511,8 +512,9 @@ export class DebugApp {
       // A click elsewhere closes the header's Menu. On the way down, so a
       // handler that stops the click can't leave it open.
       document.addEventListener("click", (ev) => activeTable?.onClickAway(ev), true);
-      // An open card menu is placed by measurement, so measure again.
-      window.addEventListener("resize", () => activeTable?.placeCardMenus());
+      // The mats and an open card menu are sized by measurement, so
+      // measure again.
+      window.addEventListener("resize", () => activeTable?.refit());
     }
     // Any state change repaints, whoever caused it — our own click today, a
     // message from the host once a peer transport exists.
@@ -1012,6 +1014,8 @@ export class DebugApp {
       misclickGuard: this.settings.misclickGuard,
       guard: guard.remainingMs > 0 ? guard : null,
       menuOpen: this.menuOpen,
+      cardSize: this.settings.cardSize,
+      minimizedSeats: [...this.minimized],
       nudgedFrom: this.nudge !== null && this.nudge.seq === dp?.seq ? this.nudge.from : null,
       stageWindowMin: this.stageWindowMin,
       handMenuView: this.handMenuView,
@@ -1041,6 +1045,9 @@ export class DebugApp {
     this.wire();
     this.drawScene();
     this.numberOptions();
+    // Before anything that measures where a card is; the decision bar is
+    // complete by now, so the table has its height.
+    fitPlayfields(this.root, this.settings.cardSize);
     this.restoreScroll();
     this.restoreHandMenu();
     if (menuFocus) this.root.querySelector<HTMLElement>(`#${menuFocus}`)?.focus({ preventScroll: true });
@@ -1707,6 +1714,50 @@ export class DebugApp {
     });
   }
 
+  /** The seats whose mats are minimized. View state, for this table only. */
+  private readonly minimized = new Set<string>();
+
+  /** Size the mats again without a repaint. */
+  refit(): void {
+    fitPlayfields(this.root, this.settings.cardSize);
+    this.placeCardMenus();
+  }
+
+  /** The minimize buttons and the card sizes. Both act in place, so the
+   *  Menu stays open and sizes can be compared. */
+  private wirePlayfields(): void {
+    for (const button of Array.from(this.root.querySelectorAll<HTMLButtonElement>("[data-pfmin]"))) {
+      button.addEventListener("click", (ev) => {
+        const seat = button.dataset["pfmin"] ?? "";
+        const mini = !this.minimized.has(seat);
+        if (mini) this.minimized.add(seat);
+        else this.minimized.delete(seat);
+        button.closest(".mat")?.classList.toggle("mini", mini);
+        const { text, title } = minimizeLabel(mini);
+        button.textContent = text;
+        button.title = title;
+        button.setAttribute("aria-label", title);
+        button.setAttribute("aria-expanded", String(!mini));
+        // A mouse click leaves no focus, so the next Space still passes.
+        if (ev.detail > 0) button.blur();
+        this.refit();
+      });
+    }
+    const sizes = Array.from(this.root.querySelectorAll<HTMLButtonElement>("[data-pfsize]"));
+    for (const button of sizes) {
+      button.addEventListener("click", (ev) => {
+        const size: CardSize = CARD_SIZES.find((c) => c.id === button.dataset["pfsize"])?.id ?? "auto";
+        this.settings.cardSize = size;
+        // Over the stored blob, not this table's copy, which Learn to play
+        // holds changed in memory.
+        saveSettings({ ...loadSettings(), cardSize: size });
+        for (const b of sizes) b.setAttribute("aria-pressed", String(b === button));
+        if (ev.detail > 0) button.blur();
+        this.refit();
+      });
+    }
+  }
+
   /** The header's Menu is open. Kept here, so a repaint keeps it open. */
   private menuOpen = false;
 
@@ -1755,7 +1806,9 @@ export class DebugApp {
     panel?.addEventListener(
       "click",
       (ev) => {
-        if (!(ev.target as Element).closest("button")) return;
+        const target = ev.target as Element;
+        // A card size leaves the Menu open (`wirePlayfields`).
+        if (!target.closest("button") || target.closest("[data-pfsize]")) return;
         const hadFocus = panel.contains(document.activeElement);
         this.setMenu(false);
         if (!hadFocus) return;
@@ -2377,6 +2430,7 @@ export class DebugApp {
 
   private wire(): void {
     this.wireMenu();
+    this.wirePlayfields();
     this.wireHand();
     this.wireTable();
     this.wireChoiceList();
