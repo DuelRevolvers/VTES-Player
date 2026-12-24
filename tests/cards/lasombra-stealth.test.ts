@@ -10,8 +10,8 @@
  * V1, W and M have 7 blood of 8.
  */
 
-import { beforeAll, describe, expect, it } from "vitest";
-import type { GameState, LegalOption, MinionState, VtesEngine } from "../../src/engine/index.ts";
+import { describe, expect, it } from "vitest";
+import type { GameState, MinionState, VtesEngine } from "../../src/engine/index.ts";
 import { blockTollFor, currentStealth } from "../../src/engine/index.ts";
 import { makeAlly, makeMinion } from "../engine/fixtures.ts";
 import {
@@ -318,35 +318,131 @@ describe("Tenebrous Form (101957)", () => {
     expect(having(engine, TENEBROUS)).toEqual([`play:${TENEBROUS}:basic:V1:Alice-h0`]);
     play(state, engine, `play:${TENEBROUS}:basic`);
     expect(blockTollFor(action(state), must(state, "W"))).toBe(0);
-    drive(engine, () => engine.decision()?.seat === "Bob");
-    expect(offered(engine, "cancelblock:")).toBe(false);
+    expect(state.frames.at(-1)?.kind).toBe("blockAttempt");
+    expect(blood(state, "M")).toBe(7);
+  });
+});
+
+// ---------------------------------------------------------------------------
+// A toll that arrives while a minion is attempting [LSJ 20031121-2]
+// (docs/block-tax-design.md §3)
+// ---------------------------------------------------------------------------
+
+describe("a minion already attempting pays to carry on, or resigns and pays nothing [LSJ 20031121-2]", () => {
+  const PAY = `choice:${TENEBROUS}:M:blockCost:pay`;
+  const RESIGN = `choice:${TENEBROUS}:M:blockCost:resign`;
+  const bike: Tweak = (s) => void attach(s, "M", "sb", "Sport Bike");
+  /** Tenebrous Form's toll lands on `blocker`'s attempt. */
+  const taxed = (tweak: Tweak = () => {}, blocker = "M", cards = [TENEBROUS]) => {
+    const r = attempted({ obt: "superior" }, cards, tweak, "bleed:V1", blocker);
+    play(r.state, r.engine, `play:${TENEBROUS}:superior`);
+    return r;
+  };
+
+  it("asks its controller at once, with those two answers and no others", () => {
+    const { engine } = taxed();
+    expect(engine.decision()!.seat).toBe("Bob");
+    expect(ids(engine)).toEqual([PAY, RESIGN]);
   });
 
-  it.each(["M", "AL"])("%s, already attempting, can resign and pays nothing [LSJ 20031121-2]", (who) => {
-    const { state, engine } = attempted({ obt: "superior" }, [TENEBROUS], (s) => {
-      seat(s, "Bob").minions.push(makeAlly("AL", "Bob", 2));
-    }, "bleed:V1", who);
-    const before = blood(state, who);
-    play(state, engine, `play:${TENEBROUS}:superior`);
-    drive(engine, can(engine, `cancelblock:${who}`));
-    expect(engine.decision()!.seat).toBe("Bob");
-    pick(engine, `cancelblock:${who}`);
-    drive(engine, () => events(state, "BlockAttemptCancelled").length > 0);
-    expect(blood(state, who)).toBe(before);
+  it("paying burns 1 blood, once, and the attempt goes on and can succeed", () => {
+    const { state, engine } = taxed(bike);
+    pick(engine, PAY);
+    expect(blood(state, "M")).toBe(6);
+    expect(state.frames.at(-1)?.kind).toBe("blockAttempt");
+    drive(engine, () => events(state, "BlockSucceeded").length > 0);
+    expect(blood(state, "M")).toBe(6);
+    expect(events(state, "BlockAttemptCancelled")).toEqual([]);
+  });
+
+  it("resigning ends the attempt at once: nothing paid, no lock, and a new attempt costs 1", () => {
+    const { state, engine } = taxed(bike);
+    pick(engine, RESIGN);
+    expect(events(state, "BlockAttemptCancelled")).toHaveLength(1);
+    expect(events(state, "BlockFailed")).toEqual([]);
+    expect([blood(state, "M"), must(state, "M").locked]).toEqual([7, false]);
+    expect(state.frames.at(-1)?.kind).toBe("action");
+    drive(engine, can(engine, "block:M"));
+    pick(engine, "block:M");
+    expect(blood(state, "M")).toBe(6);
+  });
+
+  it.each([
+    ["a vampire with no blood", "M", (s: GameState) => void (must(s, "M").blood = 0)],
+    ["an ally, which has no blood to burn", "AL", (s: GameState) => void seat(s, "Bob").minions.push(makeAlly("AL", "Bob", 2))],
+  ])("%s can't carry on: no question, and the attempt ends", (_what, who, tweak) => {
+    const { state, engine } = taxed(tweak, who);
+    expect(ids(engine).filter((i) => i.includes("blockCost"))).toEqual([]);
+    expect(events(state, "BlockAttemptCancelled").map((e) => e.blocker)).toEqual([who]);
+    expect(state.frames.at(-1)?.kind).toBe("action");
     expect(must(state, who).locked).toBe(false);
   });
 
-  it("NEGATIVE: a blocker with Obtenebration owes nothing, so it has nothing to resign for", () => {
-    const { state, engine } = attempted({ obt: "superior" }, [TENEBROUS], (s) => {
-      must(s, "M").disciplines = { obt: "basic" };
-    });
-    play(state, engine, `play:${TENEBROUS}:superior`);
+  it("NEGATIVE: a blocker with Obtenebration is asked nothing, and its attempt goes on", () => {
+    const { state, engine } = taxed((s) => void (must(s, "M").disciplines = { obt: "basic" }));
+    expect(state.frames.at(-1)?.kind).toBe("blockAttempt");
     const seen: string[] = [];
     drive(engine, () => {
       seen.push(...ids(engine));
       return state.frames.at(-1)?.kind !== "blockAttempt";
     });
-    expect(seen.filter((i) => i.startsWith("cancelblock:"))).toEqual([]);
+    expect(seen.filter((i) => i.includes("blockCost") || i.startsWith("cancelblock:"))).toEqual([]);
+    expect(events(state, "BlockFailed")).toHaveLength(1);
+    expect(blood(state, "M")).toBe(7);
+  });
+
+  it("two such cards each charge, and what the attempt already paid isn't charged again", () => {
+    // Unthinkable Humiliation comes first, before any attempt: M pays 1 to
+    // begin. Tenebrous Form then asks 1 more, not 2.
+    const { state, engine } = acting({ obt: "superior", pot: "basic" }, ["Unthinkable Humiliation", TENEBROUS], bike);
+    drive(engine, can(engine, "play:Unthinkable Humiliation:basic"));
+    play(state, engine, "play:Unthinkable Humiliation:basic");
+    toAttempt(state, engine);
+    expect(blood(state, "M")).toBe(6);
+    play(state, engine, `play:${TENEBROUS}:superior`);
+    pick(engine, PAY);
+    expect(blood(state, "M")).toBe(5);
+    expect(state.frames.at(-1)?.kind).toBe("blockAttempt");
+  });
+
+  it("two of them during one attempt ask twice", () => {
+    const { state, engine } = taxed(bike, "M", [TENEBROUS, "Unthinkable Humiliation"]);
+    pick(engine, PAY);
+    must(state, "V1").disciplines = { pot: "basic" };
+    drive(engine, can(engine, "play:Unthinkable Humiliation:basic"));
+    play(state, engine, "play:Unthinkable Humiliation:basic");
+    pick(engine, "choice:Unthinkable Humiliation:M:blockCost:pay");
+    expect(blood(state, "M")).toBe(5);
+  });
+
+  it("Unthinkable Humiliation: an ally pays with its life, down to the last of it", () => {
+    const life = (n: number) => {
+      const { state, engine } = attempted({ pot: "basic" }, ["Unthinkable Humiliation"], (s) => {
+        seat(s, "Bob").minions.push(makeAlly("AL", "Bob", n));
+      }, "bleed:V1", "AL");
+      play(state, engine, "play:Unthinkable Humiliation:basic");
+      expect(ids(engine)).toEqual(["pay", "resign"].map((a) => `choice:Unthinkable Humiliation:AL:blockCost:${a}`));
+      pick(engine, "choice:Unthinkable Humiliation:AL:blockCost:pay");
+      drive(engine, over(state));
+      return state;
+    };
+    const two = life(2);
+    expect(events(two, "BlockSucceeded").map((e) => e.blocker)).toEqual(["AL"]);
+    const one = life(1);
+    expect(seat(one, "Bob").minions.some((m) => m.id === "AL")).toBe(false);
+    expect(events(one, "BlockSucceeded")).toEqual([]);
+  });
+
+  it("Where the Veil Thins asks the same, of a minion without Oblivion only", () => {
+    const veil = (disc: Disc) => {
+      const { state, engine } = attempted({ obl: "superior" }, ["Where the Veil Thins"], (s) => {
+        must(s, "M").disciplines = disc;
+      });
+      play(state, engine, "play:Where the Veil Thins:superior");
+      return ids(engine).filter((i) => i.includes("blockCost"));
+    };
+    expect(veil({})).toEqual(["pay", "resign"].map((a) => `choice:Where the Veil Thins:M:blockCost:${a}`));
+    expect(veil({ obl: "basic" })).toEqual([]);
   });
 });
 
@@ -570,23 +666,5 @@ describe("Vaulderie (102094)", () => {
       return over(state)();
     }, ["block:M"]);
     expect([...asked]).toEqual(["Carol"]);
-  });
-});
-
-// ---------------------------------------------------------------------------
-// The shared code: the same ruling and bars on cards built before
-// ---------------------------------------------------------------------------
-
-describe("the block toll's ruling, on the other cards that carry it [LSJ 20031121-2]", () => {
-  let options: LegalOption[] = [];
-  beforeAll(() => {
-    const { state, engine } = attempted({ obl: "superior" }, ["Where the Veil Thins"]);
-    play(state, engine, "play:Where the Veil Thins:superior");
-    drive(engine, () => engine.decision()?.seat === "Bob");
-    options = engine.decision()!.options;
-  });
-
-  it("Where the Veil Thins: a minion already attempting can resign", () => {
-    expect(options.map((o) => o.id)).toContain("cancelblock:M");
   });
 });

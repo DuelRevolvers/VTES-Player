@@ -79,8 +79,9 @@ of torpor when it gains.
 "This Salubri can add 1 blood or life to another ready minion … as a +1
 stealth action" is the granted-actions gate with a target and **no
 combat** — the Cave of Apples shape (a granted action that targets a
-minion without entering combat). It is undirected: it helps rather than
-attacks, and takes no `targetMinion`, so nothing is pushed.
+minion without entering combat). It's directed when the minion is another
+Methuselah's, and undirected when it's yours (`docs/tzimisce-design.md` §8.7,
+December 24, 2026).
 
 ## 3. Cards
 

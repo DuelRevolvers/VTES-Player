@@ -189,20 +189,21 @@ it on each read (`preyOf`) rather than storing it — the rule
 > After a vampire who follows the Path of Cathari you control performs an
 > action, you can burn 2 counters from this card to unlock them.
 
-Two clauses, both on `onActionResolved`, which fires from the **single**
-`ActionResolved` emit site — win or lose — with the action frame still on
-the stack.
+Two clauses, both about an action **performed**, whatever its result. That
+includes one that The Kiss of Ra cancels: "the action was still taken"
+[ANK 20210124] (owner, December 24, 2026). `onActionPerformed` fires as the
+action resolves or is canceled, with the action frame still on the stack
+(`docs/anarchs-design.md` §8.7).
 
 **Both halves of clause 1 are one hook, deliberately.** The obvious build
-uses `onBleedSuccess` for the +1 and `onActionResolved` for the −1, and
+uses `onBleedSuccess` for the +1 and `onActionPerformed` for the −1, and
 that is a trap: the two would then carry **two separate definitions of
 "successful (for 1 or more)"**, in different files, and the day one
 changes the card starts both adding and burning a counter. One hook, one
 test: `success && currentBleed(state, af) >= 1`.
 
-`onActionResolved`'s info gained **`actionKind`**, which it already had
-on the frame and simply never passed on. That is what lets the hook tell
-a bleed from any other action without a second lookup.
+The hook's info has **`actionKind`**, which lets it tell a bleed from any
+other action without a second lookup.
 
 **Reading on record: a BLOCKED bleed burns a counter.** The card's
 "otherwise" is unqualified, and p. 27 is explicit that a blocked action
@@ -222,7 +223,9 @@ Show of Force one — the difference being that this has a price (2
 counters). It is a plain built-in option in the acting seat's existing
 `action.afterResolution` window rather than a ChoiceFrame, for the Dawn
 Operation reason: **that seat is already being asked**, so a frame would
-interrupt a decision they were about to get anyway.
+interrupt a decision they were about to get anyway. A canceled action has no
+such window, so there it is a ChoiceFrame (`pathUnlock`), asked once the action
+is over.
 
 **"Performs an action" is not "performs a successful action".** No
 success test on clause 2 — a vampire whose action was blocked has still

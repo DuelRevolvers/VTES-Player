@@ -109,9 +109,9 @@ The fill is the interesting half. "Any Assamite can add 1 blood to this
 card as an action" is the **`vulnerableTo` family with a friendly
 outcome**: same question of who may act, same cost at resolution, same
 p. 27 success — only the outcome differs, so it is `outcome: "addCounter"`
-there rather than a parallel grant nobody would keep in step. It prints no
-Ⓓ, hence `undirected: true`, which is what keeps the action from becoming
-directed when it is another Methuselah's Assamite feeding your card.
+there rather than a parallel grant nobody would keep in step. When another
+Methuselah's Assamite feeds your card, the action is directed at you
+(`docs/tzimisce-design.md` §8.7, December 24, 2026).
 
 **What it found: the granted-action recogniser was a regex spelling the
 verbs.** An option id is `act:<Name>:<cardId>:<verb>:<actor>`, and the

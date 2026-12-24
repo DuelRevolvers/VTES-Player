@@ -1208,6 +1208,7 @@ that The Kiss of Ra stops "has not reached resolution, it is effectively cancele
 | Resolution | resolves as unsuccessful (`ActionResolved`) | none (`ActionCanceled`) |
 | Damage after resolution | applied | dropped |
 | After-resolution window | opens | doesn't open |
+| Cards that react to an action performed | told | told [ANK 20210124] |
 | The block attempt's window | opens again (§7, row 20) | closes at once |
 | Penalties "before action resolution" | due | not due [LSJ 19990421] |
 | A combat queued by Hedonism | happens (§7, row 21) | doesn't happen [LSJ 20090826] |
@@ -1218,6 +1219,21 @@ the hunt that steals blood, and the use of an action that a card in play grants
 (`ActionFrame.entryUse`). An action that was blocked and then continued counts
 [LSJ 20090220] (`ActionFrame.wasBlocked`). That answers §5, question 6, for this
 card: the ruling is more specific than page 20.
+
+**A canceled action was still performed** (owner, December 24, 2026): "the action
+was still taken" [ANK 20210124]. Two hooks keep the difference:
+
+- **`onActionPerformed`** fires whatever the result, canceled actions included.
+  Only Forward Momentum uses it: "after a vampire … bleeds" and "after a vampire
+  … performs an action". A canceled bleed isn't successful, so it burns 1
+  counter. There's no after-resolution window, so the unlock comes as a question
+  once the action is over.
+- **`onActionResolved`** fires only when the action resolves. Its users print
+  "successful" (Perfectionist, Aaradhya, Keegan, Aline Gädeke, "Mother" Anja
+  Giovanni, Sakura, and Herbert Westin) or "resolved" and "resolution" (Dabbler
+  and Věnceslava).
+
+Enrage, "after resolving this vampire's action", stays in play too.
 
 **Uncontrollable Rage** is `handStrikesThisAction`. The bonus is on the action
 frame, and `strikeDamageOf` reads it from there. The plan was a field on
@@ -1250,8 +1266,6 @@ keeps its old order.
 
 **Readings to confirm.**
 
-- A canceled action doesn't use "after resolution" text on cards in play, such as
-  Forward Momentum.
 - Force of Will's damage isn't printed as "environmental", and Daring the Dawn's
   is. Both land as damage with no source minion (§5, question 13).
 

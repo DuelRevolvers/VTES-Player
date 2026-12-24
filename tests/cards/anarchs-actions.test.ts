@@ -13,7 +13,7 @@ import { viewFor } from "../../src/engine/agent.ts";
 import type { ActionFrame, GameState } from "../../src/engine/index.ts";
 import { VtesEngine } from "../../src/engine/index.ts";
 import {
-  at, attach, blood, board, can, combat, combatOver, drive, events, give, ids, must, offered, pick, seat, strikeTime, taken,
+  asVampire, at, attach, blood, board, can, combat, combatOver, drive, events, give, ids, must, offered, pick, seat, strikeTime, taken,
 } from "./block-combat.ts";
 import { makeAlly, makeMinion, testRegistry } from "../engine/fixtures.ts";
 
@@ -349,6 +349,98 @@ describe("The Kiss of Ra (101062)", () => {
     });
     expect(windows).toEqual([]);
     expect(seat(state, "Alice").hand.map((c) => c.name).sort()).toEqual(["Change of Target", "Freak Drive"]);
+  });
+
+  describe("the action was still taken [ANK 20210124], but never resolved [ANK 20211015]", () => {
+    const UNLOCK = "choice:Forward Momentum:fm:pathUnlock:yes";
+    const momentum = (counters: number, path = "Cathari"): Tweak => (s) => {
+      must(s, "V1").path = path;
+      seat(s, "Alice").permanents.push({
+        card: { id: "fm", name: "Forward Momentum" },
+        locked: false,
+        usedThisPhase: false,
+        counters,
+        statics: {},
+        tags: [],
+      });
+    };
+    const left = (state: GameState): number =>
+      seat(state, "Alice").permanents.find((p) => p.card.id === "fm")!.counters ?? 0;
+    const kissed = (tweak: Tweak, start = "bleed:V1", disc: Record<string, "basic" | "superior"> = FOR) => {
+      const r = alice(disc, ["The Kiss of Ra", "Freak Drive"], (s) => {
+        attach(s, "M", "bike", "Sport Bike");
+        tweak(s);
+      });
+      pick(r.engine, start);
+      drive(r.engine, attempt(r.state), ["block:M"]);
+      drive(r.engine, noAction(r.state), [KISS]);
+      expect(events(r.state, "ActionCanceled")).toHaveLength(1);
+      expect(events(r.state, "ActionResolved")).toEqual([]);
+      return r;
+    };
+
+    it("Forward Momentum: a canceled bleed burns 1 counter, and 2 more unlock the vampire", () => {
+      const { state, engine } = kissed(momentum(3));
+      expect(left(state)).toBe(2);
+      expect(engine.decision()!.seat).toBe("Alice");
+      expect(ids(engine).sort()).toEqual([UNLOCK, "pass"]);
+      pick(engine, UNLOCK);
+      expect(left(state)).toBe(0);
+      expect(must(state, "V1").locked).toBe(false);
+    });
+
+    it("declining keeps the counters, and the vampire stays locked", () => {
+      const { state, engine } = kissed(momentum(3));
+      pick(engine, "pass");
+      expect([left(state), must(state, "V1").locked]).toEqual([2, true]);
+      expect(engine.decision()!.window).toBe("turn.minion");
+    });
+
+    it("a canceled hunt burns no counter, and offers the unlock", () => {
+      const { state, engine } = kissed(momentum(2), "hunt:V1");
+      expect(left(state)).toBe(2);
+      expect(offered(engine, UNLOCK)).toBe(true);
+    });
+
+    it("NEGATIVE: no offer with fewer than 2 counters left, or off the Path", () => {
+      const short = kissed(momentum(2));
+      expect(left(short.state)).toBe(1);
+      expect(short.engine.decision()!.window).toBe("turn.minion");
+      const off = kissed(momentum(3, "Caine"));
+      expect(left(off.state)).toBe(3);
+      expect(off.engine.decision()!.window).toBe("turn.minion");
+    });
+
+    it("NEGATIVE: Dabbler and Věnceslava wait for the action to resolve", () => {
+      // The same three Disciplines, and the same pool burned from the prey:
+      // a bleed that resolves pays both cards.
+      const busy: Tweak = (s) => {
+        attach(s, "V1", "dab", "Dabbler");
+        asVampire(s, "V1", "Věnceslava, The Implacable (G6)");
+      };
+      const during = (r: { state: GameState }): void => {
+        const f = r.state.frames.find((x) => x.kind === "action");
+        if (f?.kind !== "action") throw new Error("no action");
+        for (const card of ["Threats", "Lost in Crowds", "Freak Drive"]) f.played.push({ minion: "V1", card });
+      };
+      const run = (cancel: boolean) => {
+        const r = alice({ ...FOR, dom: "basic", obf: "basic" }, cancel ? ["The Kiss of Ra"] : [], busy);
+        const pool = seat(r.state, "Alice").pool;
+        pick(r.engine, "bleed:V1");
+        drive(r.engine, () => !noAction(r.state)());
+        during(r);
+        r.state.eventLog.push({ type: "PoolBurned", seat: "Bob", amount: 1 });
+        if (cancel) drive(r.engine, attempt(r.state), ["block:M"]);
+        let asked = false;
+        drive(r.engine, () => {
+          asked ||= offered(r.engine, "choice:Dabbler");
+          return r.engine.decision()?.window === "turn.minion";
+        }, cancel ? [KISS] : []);
+        return { asked, gained: seat(r.state, "Alice").pool - pool, canceled: events(r.state, "ActionCanceled").length };
+      };
+      expect(run(false)).toEqual({ asked: true, gained: 1, canceled: 0 });
+      expect(run(true)).toEqual({ asked: false, gained: 0, canceled: 1 });
+    });
   });
 
   it("the same vampire can bleed again once unlocked", () => {

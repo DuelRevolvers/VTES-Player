@@ -73,7 +73,7 @@ Its two modes differ only in the number, which makes it the wave's control for
 the **targeting itself**: if the target plumbing were wrong, both modes would be
 wrong in the same way and nothing about prevention or age could be blamed.
 
-## 5. What the wave found: the Ⓓ is the CARD's, not the target's
+## 5. What the wave found: a target offered is not a target delivered
 
 Every filter test passed on the first run and **every payoff test failed** —
 three assertions, three cards, all of them "nothing happened".
@@ -88,33 +88,11 @@ the applies read it, found nothing, and returned quietly. Nothing threw, nothing
 logged, and a wave that only asserted its option lists would have admitted three
 inert cards.
 
-Fixing it surfaced the real rules question. `announceCardAction` derives
-directedness from the target's controller (p. 25, the rush shape): name another
-Methuselah's minion and the action is directed at them, so **they alone may
-block**. That is right for Distraction and Horseshoes — both print Ⓓ — and
-**wrong for Precognizant Mobility, which prints none**. It is a +1 stealth
-*undirected* action that happens to be able to unlock somebody else's vampire,
-and any seat may block it. The Ⓓ is a property of the card, not a consequence of
-naming a minion.
-
-So:
-
-- `CardActionParams.targetNotDirecting` — the sibling of `noCombat`. Both say
-  "I named this minion for a narrower reason than the rush shape assumes":
-  `noCombat` means *do not fight it*, `targetNotDirecting` means *do not aim the
-  action at its controller*.
-- `directed: boolean` is **required** on all three primitives. Not optional with
-  a default: the family is split 2–1 on the question, so either default would be
-  a silently wrong answer for at least one card. A new card in this family is a
-  compile error until it declares its Ⓓ — the `referendumPolarity` treatment.
-
-The test pins it as a pair on the *same* named minion: Precognizant Mobility
-naming Bob's elder is `directed: false`, `target: null`; Horseshoes naming the
-same minion is `directed: true`, `target: "Bob"`. Either card alone would look
-plausible with the wrong answer.
-
-A mutation check confirmed the flag is load-bearing: dropping it makes exactly
-the undirected assertion fail, and nothing else.
+**Directedness comes from the target** (owner, December 24, 2026). All three
+cards are directed when they name another Methuselah's minion, so that Methuselah
+alone may block, and undirected when they name yours (p. 25). Precognizant
+Mobility prints no Ⓓ, and that doesn't matter. The wave went by the Ⓓ at first,
+with a flag on each card. The flags are gone (`docs/tzimisce-design.md` §8.7).
 
 ## 6. Tests
 
@@ -127,8 +105,7 @@ own ally; the damage filter offers all four and refuses one put into torpor.
 
 Fuzz: all three added to the decks. The fuzz is what walks the gap between the
 choice and the resolution — the named minion can be burned, torpored or stolen in
-between — and it exercises one undirected card beside two directed ones on an
-otherwise identical option shape.
+between.
 
 ## 7. Counts
 

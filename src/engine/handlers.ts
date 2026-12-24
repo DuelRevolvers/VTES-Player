@@ -1460,13 +1460,12 @@ export interface CardActionParams {
    *  can commit diablerie may diablerize the actor" (Recure of the
    *  Homeland) — the default leave-torpor action's blocked branch. */
   blockedAsTorpor?: boolean;
-  /** "Unlock a vampire" (Precognizant Mobility) — this action names a minion
-   *  but prints NO Ⓓ, so naming another Methuselah's vampire must not make it
-   *  directed at them (p. 25: the Ⓓ is what directs an action, not the
-   *  target's controller). The sibling of `noCombat`: both say "I named this
-   *  minion for a narrower reason than the rush shape assumes".
-   *  docs/choosing-a-minion-design.md §5 */
-  targetNotDirecting?: boolean;
+  /** Several minions, named or swept up ("1 blood to each of two unlocked
+   *  Sabbat vampires", Esbat; "each ready unlocked Ravnos", Patshiv): the
+   *  action is directed at every other Methuselah who controls one (p. 25;
+   *  Wave of Insanity's "lock all allies" [RTR 20081119]). Never a rush.
+   *  One minion alone rides as `targetMinion`, so pass the list as it is. */
+  targetMinions?: MinionId[];
 }
 
 export interface CardHandler {
@@ -1563,6 +1562,11 @@ export interface CardHandler {
   requiresSuperiorDiscipline?(mode: DisciplineLevel | null, variant?: string): boolean;
   /** Master cards: played by the Methuselah for a master phase action. */
   isMasterCard?: boolean;
+  /** "You still control this card" printed on a minion card that goes on
+   *  another Methuselah's minion (Phantasmagoria). Without it, "a minion
+   *  card in play is controlled by the controller of the minion it is on"
+   *  (p. 16). Read when an action targets the card. */
+  playerKeepsControl?: boolean;
   /** An EVENT card: put into play with a discard phase action, once each
    *  game (p. 37). docs/events-design.md §1 */
   isEventCard?: boolean;
@@ -2162,6 +2166,25 @@ export interface CardHandler {
     info: { actingMinion: MinionId; actingSeat: SeatId; target: SeatId; amount: number },
     ops: EngineOps,
   ): void;
+  /** A minion has performed an action, whatever its result: "after a vampire
+   *  … performs an action" (Forward Momentum). Fired just before
+   *  `onActionResolved`, and also for an action that `cancelAction` stopped,
+   *  which "was still taken" [ANK 20210124] though it never resolved
+   *  [ANK 20211015]. `canceled` says that no after-resolution window
+   *  follows. docs/anarchs-design.md §8.7 */
+  onActionPerformed?(
+    entry: PermanentInPlay,
+    owner: { seat: SeatId; minion: MinionId | null },
+    info: {
+      actionId: ActionId;
+      success: boolean;
+      canceled: boolean;
+      acting: MinionId;
+      actingSeat: SeatId;
+      actionKind: ActionKind;
+    },
+    ops: EngineOps,
+  ): void;
   /** An action has just resolved, successfully or not (the archetypes —
    *  docs/archetypes-design.md §2). Fired at the `ActionResolved` emit,
    *  with the action frame still on the stack, so `ops.action()` still
@@ -2394,15 +2417,13 @@ export interface CardHandler {
   onActionAnnounced?(
     entry: PermanentInPlay,
     owner: { seat: SeatId; minion: MinionId | null },
-    /** `targetMinion` comes off the EVENT, not the frame: the frame is not
-     *  pushed until after `ActionAnnounced` is emitted, so anything read
-     *  here through `ops.action()` would be the PREVIOUS action's.
-     *  docs/crypt-wave-7.md §1 */
+    /** `directedAt`: the minions the action is directed at, so none for an
+     *  action on the actor's own side (p. 25). docs/crypt-wave-7.md §1 */
     info: {
       minion: MinionId;
       seat: SeatId;
       target: SeatId | null;
-      targetMinion: MinionId | null;
+      directedAt: MinionId[];
     },
     ops: EngineOps,
   ): void;

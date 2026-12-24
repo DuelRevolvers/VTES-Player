@@ -1279,6 +1279,25 @@ export class HeuristicAgent implements Agent {
       return o.params["dead"] === "1" && payer && payer.blood > 2 ? base + 1 : base - 1;
     }
 
+    // PAY TO CARRY ON BLOCKING, or resign for nothing (Tenebrous Form): the
+    // judgement `scoreBlock` makes of a block at that price, against passing.
+    // An ally that pays its last life is burned, and blocks nothing.
+    // docs/block-tax-design.md §3
+    if (o.params["blockCost"] !== undefined) {
+      if (o.params["answer"] === "resign") return w.pass;
+      const minion = o.params["minion"] ?? "";
+      const toll = Number(o.params["blockCost"]);
+      const blocker = findMinion(view, minion)?.m;
+      if (!blocker || (blocker.kind === "ally" && blocker.blood <= toll)) return -Infinity;
+      const intercept = Number(o.params["intercept"]);
+      const stealth = Number(o.params["stealth"]);
+      return this.scoreBlock(
+        { id: o.id, kind: "declareBlock", label: o.label, minion, intercept, stealth, wouldSucceed: intercept >= stealth, toll },
+        view,
+        me,
+      );
+    }
+
     // A DISCIPLINE MASTER FOUND (Lord Ashton): that's what the action was
     // for. docs/anarchs-design.md §8.8
     if (o.params["found"] !== undefined) return o.params["found"] === "none" ? base : base + 1;

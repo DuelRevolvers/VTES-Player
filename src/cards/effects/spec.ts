@@ -631,11 +631,6 @@ export type EffectPrimitive =
       /** "…to an ALLY" (Root of Vitality): with `allies`, no vampire is a
        *  target. */
       alliesOnly?: boolean;
-      /** The minion chosen is the action's target, so choosing another
-       *  Methuselah's directs it at them: "if the action targets … things
-       *  controlled by other Methuselahs, then the action is called
-       *  directed" (p. 25). docs/tzimisce-design.md §8.7 */
-      directs?: boolean;
     }
   /** "Rescue a vampire from torpor" printed on an action card (Root of
    *  Vitality): any Methuselah's torpid vampire, chosen as the action is
@@ -906,7 +901,7 @@ export type EffectPrimitive =
    *  controlled by your prey (not usable when only one other Methuselah is
    *  in the game). The chosen vampires enter combat. If only one is ready
    *  at the end of that combat, he or she gains N blood" (Taunt the Caged
-   *  Beast `[ANI]`). An undirected action whose actor does not fight: both
+   *  Beast `[ANI]`). Directed at both (p. 25), and its actor does not fight: both
    *  vampires are chosen at announcement (p. 25), and on success they are
    *  queued into a combat with the PREY's vampire in the first slot, since
    *  it goes first [LSJ 20070319]. docs/hand-rush-design.md §4.6 */
@@ -2691,26 +2686,19 @@ export type EffectPrimitive =
    * The two modes differ ONLY in the filter, which is what makes this family's
    * negative space the interesting part.
    *
-   * `directed` is the card's Ⓓ, and it is REQUIRED on every kind in this
-   * family: naming another Methuselah's minion does not by itself make an
-   * action directed (p. 25), and Precognizant Mobility prints no Ⓓ while its
-   * two siblings do. A default here would be a wrong answer for half the
-   * family. docs/choosing-a-minion-design.md §2, §5
+   * The minion chosen directs the action, printed Ⓓ or not (p. 25).
+   * docs/choosing-a-minion-design.md §2, §5
    */
-  | {
-      kind: "actionUnlockMinion";
-      scope: "youngerOrAlly" | "anyVampire";
-      directed: boolean;
-    }
+  | { kind: "actionUnlockMinion"; scope: "youngerOrAlly" | "anyVampire" }
   /** "Ⓓ Lock a minion controlled by your predator or prey" (Distraction
    *  superior) — the mirror, with a RELATION filter rather than an age one. §3 */
-  | { kind: "actionLockMinion"; scope: "predatorOrPrey"; directed: boolean }
+  | { kind: "actionLockMinion"; scope: "predatorOrPrey" }
   /** "Ⓓ Inflict N unpreventable damage on a READY minion" (Horseshoes) —
    *  environmental damage, so there is no prevention window to open and no
    *  combat. §4 With `any`, "…on ANY minion OR RETAINER" (Shadow Twin): one
    *  list of both, in torpor or not. A retainer rides as `targetPermanent`,
    *  as Cryptic Mission's does. docs/lasombra-design.md §8.10 */
-  | { kind: "actionDamageMinion"; amount: number; directed: boolean; any?: true }
+  | { kind: "actionDamageMinion"; amount: number; any?: true }
   /** "Ⓓ Send a younger vampire with 0 or 1 blood to torpor" (Sleep of
    *  Reason); `youngerOnly: false` is its superior's "the same age or
    *  older". A READY vampire (one in torpor cannot be sent there), named at
@@ -3377,6 +3365,11 @@ export interface CardSpec {
   /** Unique: a seat may not voluntarily play a second copy (p. 17).
    *  Cross-player contests are not modeled yet (see CLAUDE.md gaps). */
   unique?: boolean;
+  /** "You still control this card" on a minion card that goes on another
+   *  Methuselah's minion (Phantasmagoria): an action on the card is directed
+   *  at you, not at the minion's controller (p. 16).
+   *  docs/tzimisce-design.md §8.7 */
+  playerKeepsControl?: true;
   /** "A Methuselah may have only one X in play" (Communal Haven: Temple):
    *  the per-seat gate `unique` has, WITHOUT the card being unique — two
    *  Methuselahs may each hold one, and nothing is contested (p. 17).
@@ -4809,11 +4802,11 @@ export interface CardSpec {
      *  card; OTHERWISE, burn 1 counter from this card" (Forward Momentum).
      *
      *  Both directions are ONE clause on purpose. Splitting them across
-     *  `onBleedSuccess` (add) and `onActionResolved` (burn) would put two
+     *  `onBleedSuccess` (add) and `onActionPerformed` (burn) would put two
      *  separate definitions of "successful for 1 or more" in two files,
      *  and the day one drifted the card would add AND burn on the same
      *  bleed. A blocked bleed counts as unsuccessful (p. 27: it still
-     *  resolves), and so does one reduced to 0.
+     *  resolves), and so do one reduced to 0 and one that was canceled.
      *  docs/path-cards-design.md §5 */
     pathBleedCounters?: { path: string; amount: number };
     /** "After a vampire who follows the Path of \<x\> you control PERFORMS
@@ -5446,10 +5439,6 @@ export interface CardSpec {
       /** "Gengis cannot block that action": the bearer can't. Their
        *  controller's other minions can. */
       bearerCannotBlock?: true;
-      /** The action has NO Ⓓ icon (Heartblood of the Clan) — printed
-       *  actions against a card are directed unless the card says
-       *  otherwise, so this is the exception and not the default. */
-      undirected?: boolean;
       /** "Any vampire(s) can burn this card with TWO +1 stealth actions"
        *  (Pulled Fangs) — each successful action adds a counter to the
        *  card, and the Nth burns it. Two actions in total, by whomever

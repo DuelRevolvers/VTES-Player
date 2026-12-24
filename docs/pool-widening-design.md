@@ -1209,8 +1209,8 @@ Parliament of Shadows is at 82%, Sabbat War's Lasombra at 73%, and Kiasyd at
   (`bloodCost` on the three `modify…` effects), a lock as the price of failing
   a block, and a card in play burned to fail one (`burnToFailBlock`).
 - **Behavior changed on built cards:** a minion already attempting to block
-  can resign when Where the Veil Thins or Unthinkable Humiliation is played
-  [LSJ 20031121-2]. Night Terrors' strike now obeys Immortal Grapple and Dog
+  pays or resigns when Where the Veil Thins or Unthinkable Humiliation is
+  played [LSJ 20031121-2]. Night Terrors' strike now obeys Immortal Grapple and Dog
   Pack.
 
 ### Bundle G wave G2 — vampires who pay, and the Pander opening (6 crypt), 2026-12-23
@@ -1279,8 +1279,8 @@ Edition's two Tzimisce decks are whole.** Sabbat War's Tzimisce is at 96%.
 - **Revolutionary Council asks one question at a time**
   (`docs/last-buildable-design.md` §4.1). An old saved game in which somebody
   chose its terms stops loading at that command.
-- **Waits on the owner:** whether an action on another Methuselah's minion is
-  directed when the card prints no Ⓓ (`docs/tzimisce-design.md` §8.7).
+- **Answered on December 24, 2026:** an action on another Methuselah's minion is
+  directed, whatever the card prints (`docs/tzimisce-design.md` §8.7).
 
 ### Bundle E waves E5 and E6 — marks on the opponent, and cards that feed your minions (6 library, 3 crypt), 2026-12-23
 
@@ -3363,15 +3363,9 @@ hand-written list of the same kinds. `af.targetMinion` was `null` on all three
 cards, the applies read it, found nothing and returned quietly. Nothing threw.
 A wave that asserted only its option lists would have admitted three inert cards.
 
-**And the fix surfaced the rules question underneath it: the Ⓓ belongs to the
-CARD.** `announceCardAction` derives directedness from the named minion's
-controller (p. 25, the rush shape) — right for Distraction and Horseshoes, which
-print Ⓓ, and wrong for Precognizant Mobility, which prints none and is a +1
-stealth *undirected* action that any seat may block. So
-`CardActionParams.targetNotDirecting` is the new sibling of `noCombat` (one says
-"do not fight it", the other "do not aim at its controller"), and `directed` is a
-**required** field on all three primitives: the family is split 2–1, so either
-default would be silently wrong for at least one card.
+**And the fix surfaced the rules question underneath it: does the Ⓓ or the target
+make an action directed?** The target does (p. 25; owner, December 24, 2026,
+`docs/tzimisce-design.md` §8.7). This wave went by the Ⓓ, and that code is gone.
 
 Also: `actionDrawThenDiscard` uses `discardDownToHandSize`, the wave-86 trap
 applied before it bit.

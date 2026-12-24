@@ -433,7 +433,7 @@ built "a location that is equipment in hand" (`notEquipment` and the
 
 | Card | How it's built |
 | --- | --- |
-| The Haunting | Phantasmagoria's shape: `attachSelf` on any minion, and `unlockBurnLife: 1`, the upkeep Gregory Winter uses. "Their unlock phase" is the bearer's controller's, which is where the attached-card unlock hook already fires. An ally burns life and leaves play at 0. The burn clause prints no Ⓓ, so `vulnerableTo` is `undirected` (Heartblood of the Clan's precedent). [DEM] adds `actionStealth 1`. |
+| The Haunting | Phantasmagoria's shape: `attachSelf` on any minion, and `unlockBurnLife: 1`, the upkeep Gregory Winter uses. "Their unlock phase" is the bearer's controller's, which is where the attached-card unlock hook already fires. An ally burns life and leaves play at 0. The burn action is directed at the bearer's controller, and undirected on your own minion (`docs/tzimisce-design.md` §8.7, December 24, 2026). [DEM] adds `actionStealth 1`. |
 | Cooler | `startsWithCounters: 4` (counted on entry by both put-in-play paths) and a blood store with a new offer kind, **`cardToBearer`**: during the controller's unlock phase, once, only while the bearer is a ready vampire below capacity. `burnWhenEmpty` burns it when the last counter leaves. |
 | Palatial Estate | Living Manse's location shape, `unique`. A new static, **`masterPhaseBearerBlood`**, read by an `onMasterPhase` hook: on the controller's master phase only, to the bearer whether ready or in torpor (the card names no state), never past capacity. Mandatory, so it is not an option. |
 | Catacombs | Living Manse's location shape, `unique`. `rescueDiscount: { amount: 1 }`, which `rescueDiscountFor` already takes off the action "regardless of who pays" [PIB 20110918], and a conditional +1 stealth on `rescue` actions only. |
@@ -553,7 +553,7 @@ changed, so no design review was needed first. Tests:
   superior doesn't). "The action ends unsuccessfully immediately, no
   other action modifier or reaction can be played afterwards"
   [RTR 20180719] [ANK 20200207]. The burn is `vulnerableTo` with
-  `bearerOnly`, `kind: "vampire"`, 1 blood and `undirected` (no Ⓓ). "A
+  `bearerOnly`, `kind: "vampire"`, and 1 blood, so it's undirected. "A
   minion can have only one": the reaction enumerator's `exclusiveKey`
   gate now asks the acting minion when the card puts itself there.
 - **Circumspect Revelation.** "Requires a Black Hand vampire" is

@@ -543,6 +543,26 @@ export function actionTargets(af: {
   return af.targetSeats ?? (af.target === null ? [] : [af.target]);
 }
 
+/** The minions a directed action is directed at: the ones it targets that
+ *  aren't the acting Methuselah's own. An action on your own minion isn't
+ *  directed (p. 25), so "an action directed at a minion you control" never
+ *  means your own action. Takes the announcement event or the frame. */
+export function minionsDirectedAt(
+  state: GameState,
+  af: {
+    directed: boolean;
+    targetMinion?: MinionId | null;
+    targetMinions?: MinionId[];
+  } & ({ actingSeat: SeatId } | { seat: SeatId }),
+): MinionState[] {
+  if (!af.directed) return [];
+  const from = "actingSeat" in af ? af.actingSeat : af.seat;
+  const ids = af.targetMinions ?? (af.targetMinion ? [af.targetMinion] : []);
+  return ids
+    .map((id) => findMinion(state, id))
+    .filter((m): m is MinionState => m !== null && m.controller !== from);
+}
+
 /** Directed: only the targeted Methuselah(s) may block, clockwise if there
  *  are several; undirected: prey first, then predator (rulebook p. 25). */
 export function defendersFor(state: GameState, af: ActionFrame): SeatId[] {
@@ -1612,12 +1632,14 @@ function conditionHolds(
     // directed against Sabbat vampires you control" (Communal Haven:
     // Temple). Derived on each read: control can change mid-action.
     if (c.targetMinion) {
-      const t = announced.targetMinion ? findMinion(state, announced.targetMinion) : null;
       const f = c.targetMinion;
-      if (!t) return false;
-      if (f.kind !== undefined && t.kind !== f.kind) return false;
-      if (f.sect !== undefined && t.sect !== f.sect) return false;
-      if (f.ownedByBearerController === true && t.controller !== bearer.controller) return false;
+      const hit = minionsDirectedAt(state, announced).some(
+        (t) =>
+          (f.kind === undefined || t.kind === f.kind) &&
+          (f.sect === undefined || t.sect === f.sect) &&
+          (f.ownedByBearerController !== true || t.controller === bearer.controller),
+      );
+      if (!hit) return false;
     }
     for (const [clans, readyOnly] of [
       [c.controller?.targetControlsClan, false],
