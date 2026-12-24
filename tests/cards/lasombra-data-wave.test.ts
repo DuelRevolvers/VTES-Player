@@ -60,6 +60,8 @@ describe("the opening (§0.2)", () => {
     // G2: Isanwayen, Pherydima, Francisco, Virginie, Angelica. (Mitchell is
     // Pander: lasombra-payers.test.ts.)
     200644, 201120, 200476, 201452, 200092,
+    // G4: Lucita (G2).
+    200874,
   ];
 
   const crypt = Object.values(reg.entries)

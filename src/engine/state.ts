@@ -1668,7 +1668,16 @@ export interface PermanentStatics {
     /** "TZIMISCE get −1 intercept against Rutor" — a fourth arm of the
      *  same union. docs/first-blood-tremere-design.md §1 */
     clans?: string[];
+    /** "Younger SABBAT vampires get −1 intercept against Lucita" — not an
+     *  arm: a younger vampire has to be of one of these sects as well.
+     *  docs/lasombra-design.md §8.4 */
+    youngerSects?: Sect[];
   };
+  /** "The attached minion gets −1 stealth when bleeding THIS REACTING
+   *  VAMPIRE'S CONTROLLER" (Darksight): the reacting vampire, whose
+   *  controller is read as things stand, and the Methuselah who controlled
+   *  it, for when it has left play. docs/lasombra-design.md §8.4 */
+  stealthWhenBleeding?: { amount: number; vampire: MinionId; seat: SeatId };
   /** "Vampires attempting to block the attached vampire burn 1 blood"
    *  (Archon) — the persistent twin of `ActionFrame.blockCosts`, keyed on
    *  the bearer rather than on one action. docs/opposing-statics-design.md §2 */
@@ -3610,6 +3619,9 @@ export interface ActionFrame {
       /** "…they can strike: combat ends during the first round"
        *  (Night Terrors). */
       combatEndsStrike?: boolean;
+      /** "…with 1 optional maneuver or press during the resulting combat"
+       *  (Eyes of the Night superior): one credit, either kind. */
+      maneuverOrPress?: number;
     }
   >;
   /** The mirror of `blockerCombatRiders`, for the ACTING minion: "if this
@@ -3675,8 +3687,15 @@ export interface ActionFrame {
   interceptBurnGrants: InterceptBurnGrant[];
   /** "If this vampire blocks, put this card on the acting minion; you still
    *  control it" (Melange) — attached (as a seat-level permanent of the
-   *  blocker, tagged with the actor) when this blocker's block succeeds. */
-  attachOnBlock: Array<{ blocker: MinionId; cardId: CardInstanceId; cardName: string; seat: SeatId }>;
+   *  blocker, tagged with the actor) when this blocker's block succeeds.
+   *  With `stealthWhenBleeding` (Darksight) it's attached to the actor. */
+  attachOnBlock: Array<{
+    blocker: MinionId;
+    cardId: CardInstanceId;
+    cardName: string;
+    seat: SeatId;
+    stealthWhenBleeding?: number;
+  }>;
   /** Card-in-play instance ids whose "once each action" ability was used
    *  this action (Under Siege) — action-scoped, clears when the frame pops.
    *  A card whose limit covers every copy records its NAME here instead
@@ -3881,6 +3900,10 @@ export type AfterCombatRider =
    * make it reachable.
    */
   | { kind: "gainBlood"; minion: MinionId; amount: number }
+  /** "…the opposing minion burns N blood or life after combat ends (even at
+   *  long range)" (Oubliette). Not damage [LSJ 20080226]. The hand-played
+   *  card asks its player instead (`burnWindow`). */
+  | { kind: "burnBlood"; minion: MinionId; amount: number }
   /** "…if the range is close, stun the opposing minion" (Kiss of
    *  Cathari). docs/stun-design.md §5 */
   | { kind: "stun"; source: MinionId; closeRangeOnly: boolean }
@@ -4336,6 +4359,9 @@ export interface Strike {
    *  phase" (Coma superior) sets `MinionState.skipNextUnlock`.
    *  docs/malkavian-design.md §10 */
   incapacitateVampireOnly?: boolean;
+  /** "Strike: burn the opposing ALLY" (Entombment): a vampire is not sent
+   *  to torpor. */
+  incapacitateAllyOnly?: boolean;
   incapacitateSkipUnlock?: boolean;
   /** "Strike: burn equipment" (Heroic Might) — a strike that destroys
    *  rather than damages: it inflicts nothing and burns the named
@@ -4666,6 +4692,12 @@ export interface CombatFrame {
    *  the strike is chosen (`noteStrikeGifts`). OPTIONAL: an older frame has
    *  none. docs/tzimisce-design.md §8.10 */
   strikeGiftsFrom?: { side: "acting" | "opposing"; before: StrikeGifts };
+  /** The strike of a strike card played for its maneuver in the determine
+   *  range step: "effectively choosing their strike as well" (p. 29). It
+   *  waits here, with `committedStrike` naming its card, until the minion's
+   *  turn to choose. OPTIONAL: most rounds have none.
+   *  docs/lasombra-design.md §8.5 */
+  heldStrike?: { acting?: Strike; opposing?: Strike };
   /** "If the opposing minion's strike successfully inflicts any damage on
    *  THIS minion this round, the opposing minion gets an optional press"
    *  (Backstep). One entry per card played, spent when the damage lands.
@@ -6995,6 +7027,38 @@ export function strikeForced(cf: CombatFrame, side: "acting" | "opposing"): bool
     : cf.forcedAdditionalStrike[side] !== null;
 }
 
+/**
+ * May `side` NOT use the maneuver of this strike card or weapon? Using it
+ * chooses the strike (p. 29), so it needs a strike to choose: "minions that
+ * cannot strike, cannot play or use the maneuver from a strike"
+ * [LSJ 20001126], and a minion that has used one "cannot use a second strike
+ * card or weapon to maneuver again in the same round" (p. 29). The one
+ * question for both sources, beside `maneuverBarred`.
+ * docs/lasombra-design.md §8.5
+ */
+export function strikeManeuverBarred(
+  cf: CombatFrame,
+  side: "acting" | "opposing",
+  cardId: CardInstanceId,
+): boolean {
+  const committed = cf.committedStrike[side];
+  if (committed !== null && committed !== cardId) return true;
+  if (cf.suppressStrikesRound === cf.round) return true;
+  const minion = side === "acting" ? cf.acting : cf.opposing;
+  return cf.strikeBarred?.round === cf.round && cf.strikeBarred.minion === minion;
+}
+
+/** Let go of a strike card's held strike and its commitment, both of which
+ *  are for the initial strike of the round only (p. 30). Returns it. */
+export function releaseHeldStrike(cf: CombatFrame, side: "acting" | "opposing"): Strike | null {
+  const held = cf.heldStrike?.[side];
+  if (!cf.heldStrike || !held) return null;
+  delete cf.heldStrike[side];
+  if (!cf.heldStrike.acting && !cf.heldStrike.opposing) delete cf.heldStrike;
+  cf.committedStrike[side] = null;
+  return held;
+}
+
 /** Is there "already a combat queued" [RTR 20020501]? Psyche!'s rematch
  *  after this one, or a combat queued on the action (Hedonism). The one
  *  question for every card that queues another: Psyche! and Akram.
@@ -7032,14 +7096,26 @@ export function rangeAlreadySet(cf: CombatFrame): boolean {
  * the blocker, who wasn't blocked. The combat came from a block
  * [RTR 19970630], of the nearest action below it. The one question every
  * `continueAction` rider asks before it is queued. Hand play §14.17.12.
+ *
+ * `cond` is the action the card names: "a non-bleed non-political action"
+ * (Shadow Body, built and by hand). A political action is known by the
+ * frame's flag, as `viewFor` knows it.
  */
-export function blockedActionOf(state: GameState, cf: CombatFrame, minion: MinionId): ActionFrame | null {
+export function blockedActionOf(
+  state: GameState,
+  cf: CombatFrame,
+  minion: MinionId,
+  cond: HandUnblockedIf = "any",
+): ActionFrame | null {
   if (!cf.fromBlock || cf.acting !== minion) return null;
   const at = state.frames.indexOf(cf);
   for (let i = at - 1; i >= 0; i--) {
     const f = state.frames[i]!;
     if (f.kind !== "action") continue;
-    return f.acting === minion && f.step === "blocked" && f.blockedBy === cf.opposing ? f : null;
+    if (f.acting !== minion || f.step !== "blocked" || f.blockedBy !== cf.opposing) return null;
+    if (cond !== "any" && f.actionKind === "bleed") return null;
+    if (cond === "nonBleedNonPolitical" && f.political === true) return null;
+    return f;
   }
   return null;
 }

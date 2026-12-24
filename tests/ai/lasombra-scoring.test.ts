@@ -1,8 +1,9 @@
 /**
- * What the AI makes of Bundle G's waves G2 and G3 (docs/lasombra-design.md
- * §8.2, §8.3): blood for bleed, pool for an unlock, a vampire's turn for
- * another master, a set of master cards for intercept, a combat canceled, and
- * a card burned to break a block. Every option comes from the real engine.
+ * What the AI makes of Bundle G's waves G2 to G5 (docs/lasombra-design.md
+ * §8.2 to §8.5): blood for bleed, pool for an unlock, a vampire's turn for
+ * another master, a set of master cards for intercept, a combat canceled, a
+ * card burned to break a block, a strike card played for its maneuver, and a
+ * Darksight burned. Every option comes from the real engine.
  */
 import { describe, expect, it } from "vitest";
 import { HeuristicAgent } from "../../src/ai/heuristic.ts";
@@ -146,5 +147,53 @@ describe("a card burned to break a block (Vaulderie)", () => {
     expect(attempted("bleed:V1")).toBe(BURN);
     // A hunt's 1 stealth beats M's 0 intercept as things stand.
     expect(attempted("hunt:V1")).not.toBe(BURN);
+  });
+});
+
+describe("a strike card played for its maneuver (§8.5)", () => {
+  /** V1 holds `card` in the determine range step, at `range`. */
+  const inRange = (card: string, range: "close" | "long") => {
+    const { state, engine } = board((s) => {
+      must(s, "V1").disciplines = { obt: "basic", pot: "superior" };
+      give(s, "Alice", card);
+      stock(s, "Alice", 3, "Vessel");
+    });
+    pick(engine, "bleed:V1");
+    drive(engine, () => combat(state)?.step === "range" && engine.decision()?.seat === "Alice", ["block:M"]);
+    combat(state)!.range = range;
+    expect(offered(engine, `play:${card}:`)).toBe(true);
+    return { state, engine };
+  };
+  it("opens for a strike that reaches, closes for one that doesn't, and then makes that strike", () => {
+    const { state, engine } = inRange("Shadow Strike", "close");
+    expect(answer(state, engine)).toMatch(/^play:Shadow Strike:basic/);
+    pick(engine, "play:Shadow Strike:basic");
+    drive(engine, () => combat(state)?.step === "chooseStrike" && engine.decision()?.seat === "Alice");
+    expect(answer(state, engine)).toBe("strike:card");
+    const slam = inRange("Slam", "long");
+    expect(answer(slam.state, slam.engine)).toMatch(/^play:Slam:superior/);
+  });
+  it("isn't used to give up a range the strike already reaches at", () => {
+    const { state, engine } = inRange("Shadow Strike", "long");
+    expect(answer(state, engine)).toBe("pass");
+  });
+});
+
+describe("burning a Darksight (§8.4)", () => {
+  /** V1 has bled; `bearer` carries the card. */
+  const on = (bearer: string): string => {
+    const { state, engine } = board((s) => {
+      must(s, "V1").bledThisTurn = true;
+      attach(s, bearer, "dk", "Darksight", {
+        controller: "Bob",
+        statics: { stealthWhenBleeding: { amount: -1, vampire: "M", seat: "Bob" } },
+      });
+    });
+    expect(engine.decision()!.options.some((o) => o.kind === "useEntryAction" && o.source === "dk")).toBe(true);
+    return answer(state, engine);
+  };
+  it("is worth an action on this seat's own minion, and never on a rival's", () => {
+    expect(on("V1")).toContain(":dk:");
+    expect(on("N")).not.toContain(":dk:");
   });
 });

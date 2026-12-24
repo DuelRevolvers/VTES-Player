@@ -7,7 +7,7 @@
  */
 
 import type { ActionFrame, CardHandler, CardInstanceId, CardPlayFrame, ChoiceFrame, ConditionalStatic, MinionId, EngineOps, GameState, HandlerRegistry, LegalOption, MinionState, PermanentInPlay, PermanentStatics, PlayContext, PlayCostCardType, SeatId, VampireTitle } from "../../engine/index.ts";
-import { sequencingOrder, barsFrenzyCards, burnAnsweredAs, cannotDiablerize, blockEligibleSeats, blockWouldSucceed, bleedGateBlood, bleedBarred, canReact, reactionsBarred, unlockAndBlockUse, canAct, isMinionCardPlay, isGehennaTags, playCostFor, canGainBlood, capacityOf, CITY_TITLES, disciplinesOf, nextStriker, strikeForced, handSizeOf, minionHasTag, currentBleed, currentIntercept, currentStealth, findMinion, getMinion, getSeat, hasVoice, isReady, maneuverBarred, noTimingWindow, playOptionId, predatorOf, preyOf, referendumOpenToPlay, untargetableBy, vampireMayVote, voteGroup, leftToCast, equipmentMovable, locationsOf, ALL_DISCIPLINES, ALL_CLANS } from "../../engine/index.ts";
+import { sequencingOrder, barsFrenzyCards, burnAnsweredAs, cannotDiablerize, blockEligibleSeats, blockWouldSucceed, bleedGateBlood, bleedBarred, canReact, reactionsBarred, unlockAndBlockUse, canAct, isMinionCardPlay, isGehennaTags, playCostFor, canGainBlood, capacityOf, CITY_TITLES, disciplinesOf, nextStriker, strikeForced, handSizeOf, minionHasTag, currentBleed, currentIntercept, currentStealth, findMinion, getMinion, getSeat, hasVoice, isReady, maneuverBarred, strikeManeuverBarred, noTimingWindow, playOptionId, predatorOf, preyOf, referendumOpenToPlay, untargetableBy, vampireMayVote, voteGroup, leftToCast, equipmentMovable, locationsOf, ALL_DISCIPLINES, ALL_CLANS } from "../../engine/index.ts";
 import {
   allocToParams,
   applyReferendumRiders,
@@ -5898,6 +5898,261 @@ export const cardSpecs: CardSpec[] = [
       },
     ],
   },
+  // --- Bundle G, wave G4: intercept, and cards with two Disciplines
+  // (docs/lasombra-design.md §1, §8.4) ---
+  {
+    // "[aus] [REACTION] This vampire burns 1 blood to get +1 intercept.
+    //  [myt] [REACTION] +1 intercept.
+    //  [MYT] [ACTION MODIFIER] +1 stealth."
+    // The blood is an effect: without it the card can't be played, and
+    // nothing discounts it [ANK 20210226].
+    krcgId: 100111,
+    name: "Aura Absorption",
+    cardType: "modifierOrReaction",
+    bloodCost: 0,
+    usable: [],
+    modes: [
+      {
+        level: "basic",
+        discipline: "aus",
+        variant: "aus",
+        role: "reaction",
+        effects: [{ kind: "modifyIntercept", amount: 1, bloodCost: 1 }],
+      },
+      {
+        level: "basic",
+        discipline: "myt",
+        variant: "myt",
+        role: "reaction",
+        effects: [{ kind: "modifyIntercept", amount: 1 }],
+      },
+      {
+        level: "superior",
+        discipline: "myt",
+        role: "modifier",
+        effects: [{ kind: "modifyStealth", amount: 1 }],
+      },
+    ],
+  },
+  {
+    // "[aus] This vampire burns 1 blood to reduce a bleed against you by 1.
+    //  [myt] Reduce a bleed against you by 1.
+    //  [MYT] Reduce a bleed against any Methuselah by 1."
+    // The superior still needs the impulse [ANK 20200607]. A reduction isn't
+    // "(limited)", and a bleed can go below 0 (p. 46).
+    krcgId: 100755,
+    name: "Folderol",
+    cardType: "reaction",
+    bloodCost: 0,
+    usable: [],
+    modes: [
+      {
+        level: "basic",
+        discipline: "aus",
+        variant: "aus",
+        usable: ["bleedTargetsYou"],
+        effects: [{ kind: "modifyBleed", amount: -1, limited: false, bloodCost: 1 }],
+      },
+      {
+        level: "basic",
+        discipline: "myt",
+        variant: "myt",
+        usable: ["bleedTargetsYou"],
+        effects: [{ kind: "modifyBleed", amount: -1, limited: false }],
+      },
+      {
+        level: "superior",
+        discipline: "myt",
+        usable: ["onlyDuringBleed"],
+        effects: [{ kind: "modifyBleed", amount: -1, limited: false }],
+      },
+    ],
+  },
+  {
+    // "[myt] [REFLEX] Cancel a grapple card as it is played, and its cost is
+    //  not paid.
+    //  [obt] [COMBAT] Maneuver.
+    //  [myt] [COMBAT] Maneuver.
+    //  [MYT] [ACTION MODIFIER] +1 stealth."
+    // A reflex cancels a card played against this minion (p. 12).
+    krcgId: 100689,
+    name: "Fae Contortion",
+    cardType: "modifierOrCombat",
+    bloodCost: 0,
+    usable: [],
+    modes: [
+      {
+        level: "basic",
+        discipline: "myt",
+        variant: "cancel",
+        effects: [{ kind: "cancelCombatCard", bloodCost: 0, keywords: ["grapple"] }],
+      },
+      { level: "basic", discipline: "obt", variant: "obt", effects: [{ kind: "maneuver" }] },
+      { level: "basic", discipline: "myt", variant: "myt", effects: [{ kind: "maneuver" }] },
+      { level: "superior", discipline: "myt", effects: [{ kind: "modifyStealth", amount: 1 }] },
+    ],
+  },
+  {
+    // "[obt] +1 intercept.
+    //  [OBT] As above, with 1 optional maneuver or press during the
+    //  resulting combat if this vampire blocks."
+    krcgId: 100685,
+    name: "Eyes of the Night",
+    cardType: "reaction",
+    bloodCost: 0,
+    usable: [],
+    modes: [
+      { level: "basic", discipline: "obt", effects: [{ kind: "modifyIntercept", amount: 1 }] },
+      {
+        level: "superior",
+        discipline: "obt",
+        effects: [
+          { kind: "modifyIntercept", amount: 1 },
+          { kind: "blockerCombatRider", maneuverOrPress: 1 },
+        ],
+      },
+    ],
+  },
+  {
+    // "[obt] +1 intercept.
+    //  [OBT] As above, and if this vampire blocks, put this card on the
+    //  acting minion. The attached minion gets -1 stealth when bleeding this
+    //  reacting vampire's controller. Any minion can burn this card as a +1
+    //  stealth action."
+    // The burn prints no Ⓓ icon, so it's undirected.
+    krcgId: 100498,
+    name: "Darksight",
+    cardType: "reaction",
+    bloodCost: 1,
+    permanent: {
+      where: "bearer",
+      statics: {},
+      tags: [],
+      vulnerableTo: { stealth: 1, undirected: true },
+    },
+    usable: [],
+    modes: [
+      { level: "basic", discipline: "obt", effects: [{ kind: "modifyIntercept", amount: 1 }] },
+      {
+        level: "superior",
+        discipline: "obt",
+        effects: [
+          { kind: "modifyIntercept", amount: 1 },
+          { kind: "attachToActorOnBlock", stealthWhenBleeding: -1 },
+        ],
+      },
+    ],
+  },
+  // --- Bundle G, wave G5: shadow strikes (docs/lasombra-design.md §1,
+  // §8.5) ---
+  {
+    // "[obt] Strike: dodge.
+    //  [OBT] As above, with 1 additional strike (limited)."
+    krcgId: 100091,
+    name: "Arms of the Abyss",
+    cardType: "combat",
+    bloodCost: 0,
+    usable: [],
+    modes: [
+      { level: "basic", discipline: "obt", effects: [{ kind: "strikeDodge" }] },
+      {
+        level: "superior",
+        discipline: "obt",
+        effects: [{ kind: "strikeDodge" }, { kind: "additionalStrike", count: 1, limited: true }],
+      },
+    ],
+  },
+  {
+    // "[obt] Strike: strength ranged damage, with 1 optional maneuver.
+    //  [OBT] As above, with 1 optional press."
+    // The maneuver is used by playing the card in the determine range step
+    // (p. 29); the press is for the current round [TOM 19960521].
+    krcgId: 101745,
+    name: "Shadow Strike",
+    cardType: "combat",
+    bloodCost: 1,
+    usable: [],
+    modes: [
+      {
+        level: "basic",
+        discipline: "obt",
+        effects: [{ kind: "strikeHandBonus", bonus: 0, ranged: true, riders: { maneuver: 1 } }],
+      },
+      {
+        level: "superior",
+        discipline: "obt",
+        effects: [
+          { kind: "strikeHandBonus", bonus: 0, ranged: true, riders: { maneuver: 1, press: 1 } },
+        ],
+      },
+    ],
+  },
+  {
+    // "[obt] Strike: burn the opposing ally.
+    //  [OBT] Strike: send the opposing vampire to torpor."
+    // Close range only [LSJ 20000110], and the vampire is wounded
+    // [LSJ 20090622-2].
+    krcgId: 100651,
+    name: "Entombment",
+    cardType: "combat",
+    bloodCost: 2,
+    usable: [],
+    modes: [
+      { level: "basic", discipline: "obt", effects: [{ kind: "strikeIncapacitate", allyOnly: true }] },
+      {
+        level: "superior",
+        discipline: "obt",
+        effects: [{ kind: "strikeIncapacitate", vampireOnly: true }],
+      },
+    ],
+  },
+  {
+    // "[obt] Strike: combat ends.
+    //  [OBT] As above, and if this vampire was blocked while performing a
+    //  non-bleed non-political action, the action continues as if unblocked."
+    krcgId: 101735,
+    name: "Shadow Body",
+    cardType: "combat",
+    bloodCost: 1,
+    usable: [],
+    modes: [
+      { level: "basic", discipline: "obt", effects: [{ kind: "strikeCombatEnds", unlockSelf: false }] },
+      {
+        level: "superior",
+        discipline: "obt",
+        effects: [
+          { kind: "strikeCombatEnds", unlockSelf: false },
+          {
+            kind: "afterCombatEnds",
+            continueAction: { bloodCost: 0, stealth: 0, action: "nonBleedNonPolitical" },
+          },
+        ],
+      },
+    ],
+  },
+  {
+    // "[obt] Strike: combat ends.
+    //  [OBT] As above, and the opposing minion burns 1 blood or life after
+    //  combat ends (even at long range)."
+    // Not damage [LSJ 20080226], and after combat, so Taste of Vitae doesn't
+    // see it [LSJ 20031123].
+    krcgId: 101334,
+    name: "Oubliette",
+    cardType: "combat",
+    bloodCost: 1,
+    usable: [],
+    modes: [
+      { level: "basic", discipline: "obt", effects: [{ kind: "strikeCombatEnds", unlockSelf: false }] },
+      {
+        level: "superior",
+        discipline: "obt",
+        effects: [
+          { kind: "strikeCombatEnds", unlockSelf: false },
+          { kind: "afterCombatEnds", burnBloodOpposing: 1 },
+        ],
+      },
+    ],
+  },
   {
     // "Only usable as the action is announced. [obf] or [pre] Minions must
     // burn 1 blood to attempt to block this action. [OBF] or [PRE] As
@@ -8632,8 +8887,7 @@ export const cardSpecs: CardSpec[] = [
   },
   {
     // "[pot] Strike: hand strike at +2 damage. [POT] As above, with 1
-    // optional maneuver (modeled as a general maneuver credit; the printed
-    // 'only to get to close range' restriction is not enforced)."
+    // optional maneuver, only usable to get to close range."
     krcgId: 101798,
     name: "Slam",
     cardType: "combat",
@@ -8641,7 +8895,13 @@ export const cardSpecs: CardSpec[] = [
     usable: [],
     modes: [
       { level: "basic", discipline: "pot", effects: [{ kind: "strikeHandBonus", bonus: 2 }] },
-      { level: "superior", discipline: "pot", effects: [{ kind: "strikeHandBonus", bonus: 2, riders: { maneuver: 1 } }] },
+      {
+        level: "superior",
+        discipline: "pot",
+        effects: [
+          { kind: "strikeHandBonus", bonus: 2, riders: { maneuver: 1, maneuverOnlyToClose: true } },
+        ],
+      },
     ],
   },
   // --- After combat ends (docs/after-combat-ends-design.md) ---
@@ -24665,6 +24925,11 @@ export const cryptSpecs: CardSpec[] = [
   cryptPerm(200092, "Angelica, The Canonicus (G2)", {
     discardForIntercept: { cardTypes: ["master"] },
   }),
+  // --- Bundle G, wave G4 (docs/lasombra-design.md §1, §8.4) ---
+  // "Independent: Younger Sabbat vampires get -1 intercept against Lucita."
+  flatCrypt(200874, "Lucita (G2)", {
+    opposingInterceptPenalty: { amount: 1, younger: true, youngerSects: ["sabbat"] },
+  }),
 ];
 
 /** A crypt card whose whole ability is unconditional statics. */
@@ -28928,6 +29193,8 @@ const magnum44: CardHandler = {
       // A bar on the maneuver's direction (Drawing Out the Beast) covers
       // the gun's maneuver as it covers every other.
       if (maneuverBarred(cf, side)) return [];
+      // It chooses the gun's strike, so there has to be one to choose.
+      if (strikeManeuverBarred(cf, side, entry.card.id)) return [];
       if (cf.usedWeaponManeuver[side] !== null) return [];
       return [
         {

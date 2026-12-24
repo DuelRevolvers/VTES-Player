@@ -323,7 +323,6 @@ describe("the reader deals a reaction that stays in play the same way", () => {
   // none is dealt. Each refusal names its sentence.
   it.each([
     ["Aversion", /^a reaction put on the acting minion, another Methuselah's, .*"Put this card on the acting minion\."/],
-    ["Darksight", /^a reaction put on the acting minion, another Methuselah's, .*"As above, and if this vampire blocks, put this card on the acting minion\."/],
     ["Extortion", /^a reaction put on the acting minion, another Methuselah's/],
     ["Sins of the Cauchemar", /^a reaction put on the acting minion, another Methuselah's, .*"Put this card on the acting vampire\."/],
     ["Undying Thirst", /^a reaction put on the acting minion, another Methuselah's/],
@@ -338,14 +337,16 @@ describe("the reader deals a reaction that stays in play the same way", () => {
     expect("refused" in v && v.refused).toMatch(why);
   });
 
-  // Bundle E's wave E7 built it, so its own text is read as an unbuilt card.
-  it("NEGATIVE: Cardinal Sin: Failure of Mission's text is refused with its sentence", () => {
-    const real = catalog.cards.find((x) => x.name === "Cardinal Sin: Failure of Mission");
+  // Bundle E's wave E7 and Bundle G's wave G4 built these, so their own text
+  // is read as an unbuilt card's.
+  it.each([
+    ["Cardinal Sin: Failure of Mission", /^a reaction put on the acting minion, another Methuselah's, .*"Put this card on that vampire\."/],
+    ["Darksight", /^a reaction put on the acting minion, another Methuselah's, .*"As above, and if this vampire blocks, put this card on the acting minion\."/],
+  ])("NEGATIVE: %s's text is refused with its sentence", (name, why) => {
+    const real = catalog.cards.find((x) => x.name === name);
     expect(real?.status).toBe("playable");
     const v = handCardDef({ ...real!, status: "absent" });
-    expect("refused" in v && v.refused).toMatch(
-      /^a reaction put on the acting minion, another Methuselah's, .*"Put this card on that vampire\."/,
-    );
+    expect("refused" in v && v.refused).toMatch(why);
   });
 });
 

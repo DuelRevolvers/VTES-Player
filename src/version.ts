@@ -11,7 +11,7 @@
  * rule from the owner (2026-09-07). It is not semver in the library sense,
  * it is a build counter people can point at.
  */
-export const PLATFORM_VERSION = "0.14.00";
+export const PLATFORM_VERSION = "0.14.01";
 
 /** As it is written on screen: "platform v0.8.0". */
 export const PLATFORM_VERSION_LABEL = `platform v${PLATFORM_VERSION}`;

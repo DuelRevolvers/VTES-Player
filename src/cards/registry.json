@@ -1,5 +1,5 @@
 {
- "fetchedAt": "2026-12-23T22:51:07.021Z",
+ "fetchedAt": "2026-12-23T23:26:42.990Z",
  "pool": [
   "Fifth Edition",
   "Fifth Edition (Anarch)",
@@ -973,6 +973,31 @@
    },
    "supported": true
   },
+  "100091": {
+   "card": {
+    "kind": "library",
+    "id": 100091,
+    "name": "Arms of the Abyss",
+    "types": [
+     "Combat"
+    ],
+    "clans": [],
+    "disciplines": [
+     "obt"
+    ],
+    "poolCost": null,
+    "bloodCost": null,
+    "cardText": "[obt] Strike: dodge.\n[OBT] As above, with 1 additional strike (limited).",
+    "burnOption": false,
+    "image": "https://static.krcg.org/card/armsoftheabyss.jpg",
+    "sets": [
+     "Sabbat",
+     "Sabbat War",
+     "Print on Demand"
+    ]
+   },
+   "supported": true
+  },
   "100093": {
    "card": {
     "kind": "library",
@@ -1208,6 +1233,33 @@
      "Ancient Hearts",
      "Final Nights",
      "Print on Demand"
+    ]
+   },
+   "supported": true
+  },
+  "100111": {
+   "card": {
+    "kind": "library",
+    "id": 100111,
+    "name": "Aura Absorption",
+    "types": [
+     "Action Modifier",
+     "Reaction"
+    ],
+    "clans": [],
+    "disciplines": [
+     "myt",
+     "aus"
+    ],
+    "poolCost": null,
+    "bloodCost": null,
+    "cardText": "[aus] [REACTION] This vampire burns 1 blood to get +1 intercept.\n[myt] [REACTION] +1 intercept.\n[MYT] [ACTION MODIFIER] +1 stealth.",
+    "burnOption": false,
+    "image": "https://static.krcg.org/card/auraabsorption.jpg",
+    "sets": [
+     "Bloodlines",
+     "Legacies of Blood",
+     "Heirs to the Blood"
     ]
    },
    "supported": true
@@ -5079,6 +5131,31 @@
    },
    "supported": true
   },
+  "100498": {
+   "card": {
+    "kind": "library",
+    "id": 100498,
+    "name": "Darksight",
+    "types": [
+     "Reaction"
+    ],
+    "clans": [],
+    "disciplines": [
+     "obt"
+    ],
+    "poolCost": null,
+    "bloodCost": 1,
+    "cardText": "[obt] +1 intercept.\n[OBT] As above, and if this vampire blocks, put this card on the acting minion. The attached minion gets -1 stealth when bleeding this reacting vampire's controller. Any minion can burn this card as a +1 stealth action.",
+    "burnOption": false,
+    "image": "https://static.krcg.org/card/darksight.jpg",
+    "sets": [
+     "Sabbat War",
+     "Third Edition",
+     "Print on Demand"
+    ]
+   },
+   "supported": true
+  },
   "100501": {
    "card": {
     "kind": "library",
@@ -6725,6 +6802,32 @@
    },
    "supported": true
   },
+  "100651": {
+   "card": {
+    "kind": "library",
+    "id": 100651,
+    "name": "Entombment",
+    "types": [
+     "Combat"
+    ],
+    "clans": [],
+    "disciplines": [
+     "obt"
+    ],
+    "poolCost": null,
+    "bloodCost": 2,
+    "cardText": "[obt] Strike: burn the opposing ally.\n[OBT] Strike: send the opposing vampire to torpor.",
+    "burnOption": false,
+    "image": "https://static.krcg.org/card/entombment.jpg",
+    "sets": [
+     "Sabbat",
+     "Sabbat War",
+     "Twenty-Fifth Anniversary",
+     "Print on Demand"
+    ]
+   },
+   "supported": true
+  },
   "100652": {
    "card": {
     "kind": "library",
@@ -7053,6 +7156,31 @@
    },
    "supported": true
   },
+  "100685": {
+   "card": {
+    "kind": "library",
+    "id": 100685,
+    "name": "Eyes of the Night",
+    "types": [
+     "Reaction"
+    ],
+    "clans": [],
+    "disciplines": [
+     "obt"
+    ],
+    "poolCost": null,
+    "bloodCost": null,
+    "cardText": "[obt] +1 intercept.\n[OBT] As above, with 1 optional maneuver or press during the resulting combat if this vampire blocks.",
+    "burnOption": false,
+    "image": "https://static.krcg.org/card/eyesofthenight.jpg",
+    "sets": [
+     "Sabbat",
+     "Sabbat War",
+     "Print on Demand"
+    ]
+   },
+   "supported": true
+  },
   "100687": {
    "card": {
     "kind": "library",
@@ -7098,6 +7226,33 @@
     "image": "https://static.krcg.org/card/fadefromview.jpg",
     "sets": [
      "Sabbat"
+    ]
+   },
+   "supported": true
+  },
+  "100689": {
+   "card": {
+    "kind": "library",
+    "id": 100689,
+    "name": "Fae Contortion",
+    "types": [
+     "Action Modifier",
+     "Combat"
+    ],
+    "clans": [],
+    "disciplines": [
+     "myt",
+     "obt"
+    ],
+    "poolCost": null,
+    "bloodCost": null,
+    "cardText": "[myt] [REFLEX] Cancel a grapple card as it is played, and its cost is not paid.\n[obt] [COMBAT] Maneuver.\n[myt] [COMBAT] Maneuver.\n[MYT] [ACTION MODIFIER] +1 stealth.",
+    "burnOption": false,
+    "image": "https://static.krcg.org/card/faecontortion.jpg",
+    "sets": [
+     "Legacies of Blood",
+     "Heirs to the Blood",
+     "Print on Demand"
     ]
    },
    "supported": true
@@ -7916,6 +8071,32 @@
     "image": "https://static.krcg.org/card/focustheblood.jpg",
     "sets": [
      "The Unaligned"
+    ]
+   },
+   "supported": true
+  },
+  "100755": {
+   "card": {
+    "kind": "library",
+    "id": 100755,
+    "name": "Folderol",
+    "types": [
+     "Reaction"
+    ],
+    "clans": [],
+    "disciplines": [
+     "myt",
+     "aus"
+    ],
+    "poolCost": null,
+    "bloodCost": null,
+    "cardText": "[aus] This vampire burns 1 blood to reduce a bleed against you by 1.\n[myt] Reduce a bleed against you by 1.\n[MYT] Reduce a bleed against any Methuselah by 1.",
+    "burnOption": false,
+    "image": "https://static.krcg.org/card/folderol.jpg",
+    "sets": [
+     "Bloodlines",
+     "Legacies of Blood",
+     "Heirs to the Blood"
     ]
    },
    "supported": true
@@ -13279,6 +13460,33 @@
    },
    "supported": true
   },
+  "101334": {
+   "card": {
+    "kind": "library",
+    "id": 101334,
+    "name": "Oubliette",
+    "types": [
+     "Combat"
+    ],
+    "clans": [],
+    "disciplines": [
+     "obt"
+    ],
+    "poolCost": null,
+    "bloodCost": 1,
+    "cardText": "[obt] Strike: combat ends.\n[OBT] As above, and the opposing minion burns 1 blood or life after combat ends (even at long range).",
+    "burnOption": false,
+    "image": "https://static.krcg.org/card/oubliette.jpg",
+    "sets": [
+     "Sabbat War",
+     "Third Edition",
+     "Heirs to the Blood",
+     "Sabbat Preconstructed",
+     "Print on Demand"
+    ]
+   },
+   "supported": true
+  },
   "101337": {
    "card": {
     "kind": "library",
@@ -17414,6 +17622,32 @@
    },
    "supported": true
   },
+  "101735": {
+   "card": {
+    "kind": "library",
+    "id": 101735,
+    "name": "Shadow Body",
+    "types": [
+     "Combat"
+    ],
+    "clans": [],
+    "disciplines": [
+     "obt"
+    ],
+    "poolCost": null,
+    "bloodCost": 1,
+    "cardText": "[obt] Strike: combat ends.\n[OBT] As above, and if this vampire was blocked while performing a non-bleed non-political action, the action continues as if unblocked.",
+    "burnOption": false,
+    "image": "https://static.krcg.org/card/shadowbody.jpg",
+    "sets": [
+     "Sabbat",
+     "Sabbat War",
+     "Sabbat Preconstructed",
+     "Print on Demand"
+    ]
+   },
+   "supported": true
+  },
   "101741": {
    "card": {
     "kind": "library",
@@ -17460,6 +17694,31 @@
      "Third Edition",
      "Heirs to the Blood",
      "Sabbat Preconstructed",
+     "Print on Demand"
+    ]
+   },
+   "supported": true
+  },
+  "101745": {
+   "card": {
+    "kind": "library",
+    "id": 101745,
+    "name": "Shadow Strike",
+    "types": [
+     "Combat"
+    ],
+    "clans": [],
+    "disciplines": [
+     "obt"
+    ],
+    "poolCost": null,
+    "bloodCost": 1,
+    "cardText": "[obt] Strike: strength ranged damage, with 1 optional maneuver.\n[OBT] As above, with 1 optional press.",
+    "burnOption": false,
+    "image": "https://static.krcg.org/card/shadowstrike.jpg",
+    "sets": [
+     "Sabbat War",
+     "Third Edition",
      "Print on Demand"
     ]
    },
@@ -28989,6 +29248,32 @@
     ]
    },
    "supported": false
+  },
+  "200874": {
+   "card": {
+    "kind": "crypt",
+    "id": 200874,
+    "name": "Lucita (G2)",
+    "clan": "Lasombra",
+    "capacity": 8,
+    "group": 2,
+    "disciplines": {
+     "Cel": "basic",
+     "Pot": "basic",
+     "Dom": "superior",
+     "For": "superior",
+     "Obt": "superior"
+    },
+    "cardText": "Independent: Younger Sabbat vampires get -1 intercept against Lucita.",
+    "advanced": false,
+    "image": "https://static.krcg.org/card/lucitag2.jpg",
+    "sets": [
+     "Sabbat War promo",
+     "Sabbat War",
+     "Print on Demand"
+    ]
+   },
+   "supported": true
   },
   "200877": {
    "card": {

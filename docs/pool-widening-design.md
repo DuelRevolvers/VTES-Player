@@ -1006,6 +1006,26 @@ than the 1,130 in the table above; the difference is 3 Conviction cards
 a slightly different discipline test. Re-derive it rather than trusting
 either number.
 
+### Bundle G waves G4 and G5 — intercept, and shadow strikes (10 library, 1 crypt), 2026-12-23
+
+`docs/lasombra-design.md` §8.4 and §8.5. Built Aura Absorption, Folderol, Fae
+Contortion, Eyes of the Night, Darksight, Lucita (G2), Arms of the Abyss,
+Shadow Strike, Entombment, Shadow Body, and Oubliette. Library 1,093 → 1,103,
+crypt 443 → 444, total 1,536 → 1,547, supported 1,312 → 1,323. Parliament of
+Shadows is at 89%, Sabbat War's Lasombra at 89%, and Kiasyd at 80%.
+
+- **New:** a maneuver or press for a blocker, stealth that depends on who's
+  being bled, an incapacitating strike for allies only, a blocked action that
+  continues only if it's of the right kind, and blood burned from the opponent
+  after combat.
+- **New rule:** a strike card's maneuver is used by playing the card in the
+  determine range step, and it's then the round's strike (p. 29).
+- **Behavior changed on built cards:** Aid from Bats, Diversion, Mercury's
+  Arrow, Slam, and Thrown Gate follow that rule. A weapon's maneuver is refused
+  if its bearer can't make that strike. Melange isn't attached if it has left
+  the ash heap.
+- **Found, not fixed:** `docs/lasombra-design.md` §7, defects 11 to 15.
+
 ### Bundle G wave G3 — stealth and failed blocks (6 library), 2026-12-23
 
 `docs/lasombra-design.md` §8.3. Built Shroud of Night, Shroud of Absence,

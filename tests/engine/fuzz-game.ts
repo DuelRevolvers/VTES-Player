@@ -298,7 +298,21 @@ function fourSeatGame(seed: number): GameState {
     "Tenebrous Form",
     "Stone Travel",
     "Vaulderie",
-    // Wave D3(docs/data-cards-plan.md §7.2): the union-filter master and
+    // Wave G4 (§8.4): cards with two Disciplines, a maneuver or press for a
+    // blocker, and a reaction left on the acting minion.
+    "Aura Absorption",
+    "Folderol",
+    "Fae Contortion",
+    "Eyes of the Night",
+    "Darksight",
+    // Wave G5 (§8.5): a strike card played for its maneuver, a burned ally,
+    // an action that goes on, and blood burned after combat.
+    "Arms of the Abyss",
+    "Shadow Strike",
+    "Entombment",
+    "Shadow Body",
+    "Oubliette",
+    // Wave D3 (docs/data-cards-plan.md §7.2): the union-filter master and
     // the chosen-Discipline trifle.
     "Abombwe",
     "Agent of Power",
@@ -2066,6 +2080,8 @@ function fourSeatGame(seed: number): GameState {
             ["w91", "Francisco Domingo de Polonia (G2)", { pro: "basic" as const, dom: "superior" as const, obt: "superior" as const, pot: "superior" as const, pre: "superior" as const }],
             ["w92", "Virginie, Prodigy (G4)", { obt: "basic" as const, dom: "superior" as const, pot: "superior" as const }],
             ["w93", "Angelica, The Canonicus (G2)", { cel: "basic" as const, obf: "basic" as const, dom: "superior" as const, obt: "superior" as const, pot: "superior" as const }],
+            // Wave G4: intercept lost to younger Sabbat vampires only.
+            ["w94", "Lucita (G2)", { cel: "basic" as const, pot: "basic" as const, dom: "superior" as const, for: "superior" as const, obt: "superior" as const }],
           ] as const
         ).map(([suffix, crypt, disciplines]) => {
           const brujahAntitribu = WAVE_134_CRYPT.has(crypt);
@@ -2194,6 +2210,9 @@ function fourSeatGame(seed: number): GameState {
               : {}),
             ...(crypt === "Angelica, The Canonicus (G2)"
               ? { clan: "Lasombra" as const, title: "cardinal" as const, capacity: 10 }
+              : {}),
+            ...(crypt === "Lucita (G2)"
+              ? { clan: "Lasombra" as const, sect: "independent" as const, capacity: 8 }
               : {}),
           });
           const entry = testRegistry[crypt]!.cryptEntry!();

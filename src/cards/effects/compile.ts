@@ -22,6 +22,7 @@ import type {
   EngineOps,
   GameState,
   HandDamage,
+  HandUnblockedIf,
   HandlerRegistry,
   LegalOption,
   MinionId,
@@ -47,6 +48,7 @@ import {
   pricedCardOf,
   isDeckGatedWindow,
   maneuverBarred,
+  strikeManeuverBarred,
   nextStriker,
   noTimingWindow,
   pressBarred,
@@ -2764,7 +2766,7 @@ function afterCombatRidersOf(
   // "If this vampire was blocked": only the blocked actor's strike carries
   // it. A blocker's Torrent or Form of Mist still ends combat, but queues no
   // continue and costs no blood (hand play §14.17.12).
-  if (e.continueAction && blockedHere(ops, minion)) {
+  if (e.continueAction && blockedHere(ops, minion, e.continueAction.action)) {
     out.push({
       kind: "continueAction",
       minion,
@@ -2782,16 +2784,26 @@ function afterCombatRidersOf(
       out.push({ kind: "gainBlood", minion: foe, amount: e.gainBloodOpposing });
     }
   }
+  // "The opposing minion burns N blood or life after combat ends (even at
+  // long range)" (Oubliette): the opponent named the same way.
+  if (e.burnBloodOpposing) {
+    const cfNow = ops.state.frames.find((f) => f.kind === "combat");
+    if (cfNow?.kind === "combat") {
+      const foe = cfNow.acting === minion ? cfNow.opposing : cfNow.acting;
+      out.push({ kind: "burnBlood", minion: foe, amount: e.burnBloodOpposing });
+    }
+  }
   return out;
 }
 
-/** Was `minion` blocked, in the combat being fought now? `blockedActionOf`
- *  asked of the innermost combat. */
-function blockedHere(ops: EngineOps, minion: string): boolean {
+/** Was `minion` blocked, in the combat being fought now, while performing
+ *  the action the card names? `blockedActionOf` asked of the innermost
+ *  combat. */
+function blockedHere(ops: EngineOps, minion: string, action?: HandUnblockedIf): boolean {
   const frames = ops.state.frames;
   for (let i = frames.length - 1; i >= 0; i--) {
     const f = frames[i]!;
-    if (f.kind === "combat") return blockedActionOf(ops.state, f, minion) !== null;
+    if (f.kind === "combat") return blockedActionOf(ops.state, f, minion, action) !== null;
   }
   return false;
 }
@@ -5472,7 +5484,63 @@ function combatWindowsFor(mode: CardMode): WindowId[] {
   if (w === "combat.beforeStrikes" && mode.effects.some(makesHandsAggravated)) {
     return ["combat.beforeStrikes", "combat.beforeResolution"];
   }
+  // "To use a maneuver from a strike card, the minion plays the strike card
+  // during this step [determine range] instead of during the choose strike
+  // step" (p. 29). docs/lasombra-design.md §8.5
+  if (w === "combat.chooseStrike" && strikeManeuverOf(mode)) return ["combat.range", w];
   return w ? [w] : [];
+}
+
+/** The maneuver this mode's STRIKE comes with ("Strike: strength ranged
+ *  damage, with 1 optional maneuver", Shadow Strike), or null. The one
+ *  reader of the strike effects' `riders.maneuver`. */
+function strikeManeuverOf(mode: CardMode): { reaches: boolean; onlyToClose: boolean } | null {
+  for (const e of mode.effects) {
+    switch (e.kind) {
+      case "strikeHandBonus":
+        if (e.riders?.maneuver) {
+          return { reaches: e.ranged === true, onlyToClose: e.riders.maneuverOnlyToClose === true };
+        }
+        break;
+      case "strikeDamage":
+        if (e.riders?.maneuver) return { reaches: e.ranged, onlyToClose: false };
+        break;
+      // Both work at any range (p. 33).
+      case "strikeStealBlood":
+      case "strikeDodge":
+        if (e.riders?.maneuver) return { reaches: true, onlyToClose: false };
+        break;
+      default:
+        break;
+    }
+  }
+  return null;
+}
+
+/** Does this effect choose the minion's strike? An additional strike, an
+ *  aim and a swapped order share the step and don't
+ *  (`CardHandler.setsStrike`). */
+function setsStrike(e: EffectPrimitive): boolean {
+  switch (e.kind) {
+    case "handCombat":
+      return e.window === "combat.chooseStrike";
+    case "strikeHandBonus":
+    case "strikeCombatEnds":
+    case "strikeDodge":
+    case "strikeDamage":
+    case "strikeWeaponCost":
+    case "strikeWeaponDamage":
+    case "strikeDestroyEquipment":
+    case "strikeStealEquipment":
+    case "strikePreventHandStrike":
+    case "strikeStealBlood":
+    case "strikeAttachToVictim":
+    case "strikeAttachSelfWeapon":
+    case "strikeIncapacitate":
+      return true;
+    default:
+      return false;
+  }
 }
 
 /** "Damage from this vampire's hand strikes is aggravated", for the round or
@@ -5783,10 +5851,13 @@ function compileCombatCard(spec: CardSpec): CardHandler {
         // "Strike: send the opposing VAMPIRE to torpor" (Coma): against an
         // ally the strike does nothing, so it is not offered
         // (docs/futile-options-design.md).
-        if (mode.effects.some((e) => e.kind === "strikeIncapacitate" && e.vampireOnly === true)) {
+        // "Strike: burn the opposing ALLY" (Entombment) is the mirror.
+        const incap = mode.effects.find((e) => e.kind === "strikeIncapacitate");
+        if (incap?.kind === "strikeIncapacitate" && (incap.vampireOnly || incap.allyOnly)) {
           const opp = findMinion(ctx.state, side === "acting" ? cf.opposing : cf.acting);
-          if (opp?.kind !== "vampire") {
-            refuse(ctx, "target", "an opposing vampire");
+          const wanted = incap.vampireOnly ? "vampire" : "ally";
+          if (opp?.kind !== wanted) {
+            refuse(ctx, "target", `an opposing ${wanted}`);
             continue;
           }
           // "The bearer cannot … be the target of cards requiring …
@@ -5943,7 +6014,29 @@ function compileCombatCard(spec: CardSpec): CardHandler {
           options.push(makeOption(spec, card, m, mode, {}));
           continue;
         }
-        switch (ctx.window) {
+        // A strike card played for its maneuver: the range step's gates
+        // first, then every gate of the strike it chooses, because "the
+        // optional maneuver cannot be used if the strike cannot be used"
+        // [LSJ 20021028]. docs/lasombra-design.md §8.5
+        const viaStrike = ctx.window === "combat.range" ? strikeManeuverOf(mode) : null;
+        const firstNew = options.length;
+        if (viaStrike) {
+          if (cf.awaiting !== side) { refuse(ctx, "window"); continue; }
+          if (maneuverBarred(cf, side)) { refuse(ctx, "barred", "cannot maneuver"); continue; }
+          if (!modeRequiresOneOf(mode, cf.moveDisciplines?.[side])) {
+            refuse(ctx, "barred", "maneuver needs a named Discipline");
+            continue;
+          }
+          if (strikeManeuverBarred(cf, side, card.id)) {
+            refuse(ctx, "barred", "no strike left to choose this round");
+            continue;
+          }
+          if (viaStrike.onlyToClose && cf.range === "close") {
+            refuse(ctx, "other", "already at close range");
+            continue;
+          }
+        }
+        switch (viaStrike ? "combat.chooseStrike" : ctx.window) {
           case "combat.chooseStrike": {
             if (cf.strikes[side] !== null) { refuse(ctx, "window", "strike already chosen"); continue; }
             // "…and only if THIS VAMPIRE WOULD CHOOSE HIS OR HER STRIKE
@@ -6676,6 +6769,11 @@ function compileCombatCard(spec: CardSpec): CardHandler {
             refuse(ctx, "window");
             break;
         }
+        if (viaStrike) {
+          for (const o of options.slice(firstNew)) {
+            if (o.kind === "playCard") o.strikeManeuver = { reaches: viaStrike.reaches };
+          }
+        }
       }
       return options;
     },
@@ -6733,9 +6831,9 @@ function compileCombatCard(spec: CardSpec): CardHandler {
               ...(play.params["weapon"] ? { useWeapon: play.params["weapon"] } : {}),
               ...(e.riders?.noPreventBy ? { noPreventBy: e.riders.noPreventBy } : {}),
             });
-            if (e.riders?.maneuver) {
-              for (let i = 0; i < e.riders.maneuver; i++) ops.grantManeuverCredit(play);
-            }
+            // `riders.maneuver` isn't granted here, or at the three sites
+            // below: a strike's maneuver is used by playing the card in the
+            // determine range step (p. 29), which `strikeManeuverOf` opens.
             // "…with an optional press" — the PER-ROUND pool. All four
             // rider sites used to grant a combat-long press, so the credit
             // outlived the round its strike happened in: "the optional
@@ -6797,7 +6895,6 @@ function compileCombatCard(spec: CardSpec): CardHandler {
               ...(e.withHandStrike ? { handStrike: true } : {}),
             });
             for (let i = 0; i < (e.riders?.press ?? 0); i++) ops.grantPress(play);
-            for (let i = 0; i < (e.riders?.maneuver ?? 0); i++) ops.grantManeuverCredit(play);
             break;
           case "noAdditionalStrikesSelf":
             ops.barOwnAdditionalStrikes(play);
@@ -6971,9 +7068,6 @@ function compileCombatCard(spec: CardSpec): CardHandler {
               ...(e.riders?.preventOpposing ? { preventOpposing: e.riders.preventOpposing } : {}),
               ...(e.riders?.celerityEscape ? { escapeBlood: e.riders.celerityEscape } : {}),
             });
-            if (e.riders?.maneuver) {
-              for (let i = 0; i < e.riders.maneuver; i++) ops.grantManeuverCredit(play);
-            }
             if (e.riders?.press) {
               for (let i = 0; i < e.riders.press; i++) ops.grantPress(play);
             }
@@ -7056,6 +7150,7 @@ function compileCombatCard(spec: CardSpec): CardHandler {
             ops.chooseCardStrike(play, {
               incapacitate: true,
               ...(e.vampireOnly ? { incapacitateVampireOnly: true } : {}),
+              ...(e.allyOnly ? { incapacitateAllyOnly: true } : {}),
               ...(e.skipNextUnlock ? { incapacitateSkipUnlock: true } : {}),
             });
             break;
@@ -7112,9 +7207,6 @@ function compileCombatCard(spec: CardSpec): CardHandler {
             break;
           case "strikeStealBlood":
             ops.chooseCardStrike(play, { stealBlood: e.amount, ranged: true });
-            if (e.riders?.maneuver) {
-              for (let i = 0; i < e.riders.maneuver; i++) ops.grantManeuverCredit(play);
-            }
             if (e.riders?.press) {
               for (let i = 0; i < e.riders.press; i++) ops.grantPress(play);
             }
@@ -7444,6 +7536,9 @@ function effectsRefusal(
         if (e.perActingStealth && currentStealth(ctx.state, af.actionId) <= 0) {
           return { code: "window", detail: "no stealth" };
         }
+        // A bleed already at 0 can still be reduced: it can be "reduced to 0
+        // or less" (p. 46), and an increase later in the action counts from
+        // there. docs/lasombra-design.md §8.4
         // "+X bleed (limited)" is always an increase, whatever X turns out
         // to be, so a variable bonus is gated the same way a fixed one is.
         if (
@@ -9146,6 +9241,7 @@ function compileModifierOrReaction(spec: CardSpec): CardHandler {
             if (e.noEquipment) riders.noEquipment = true;
             if (e.unlockForBlood) riders.unlockForBlood = e.unlockForBlood;
             if (e.combatEndsStrike) riders.combatEndsStrike = true;
+            if (e.maneuverOrPress) riders.maneuverOrPress = e.maneuverOrPress;
             ops.grantBlockerCombatRider(play.minion, riders);
             break;
           }
@@ -9215,7 +9311,7 @@ function compileModifierOrReaction(spec: CardSpec): CardHandler {
           }
           case "attachToActorOnBlock": {
             if (!play.minion) throw new Error(`${spec.name}: no playing minion`);
-            ops.attachToActorOnBlock(play.minion, play.card.id, spec.name, play.seat);
+            ops.attachToActorOnBlock(play.minion, play.card.id, spec.name, play.seat, e.stealthWhenBleeding);
             break;
           }
           case "burnIfNotBlocking":
@@ -12239,6 +12335,8 @@ function addWeaponAbilities(spec: CardSpec, handler: CardHandler): void {
         // A weapon's maneuver is a maneuver: a bar on the direction applies
         // to it as to any other (Terror Frenzy, Drawing Out the Beast).
         if (maneuverBarred(cf, side)) return [];
+        // It chooses this weapon's strike, so there has to be one to choose.
+        if (strikeManeuverBarred(cf, side, entry.card.id)) return [];
         // One weapon per side, but that weapon may have more than one.
         const spentByThis = cf.weaponManeuversUsed?.[entry.card.id] ?? 0;
         const sideSlot = cf.usedWeaponManeuver[side];
@@ -14608,11 +14706,12 @@ export function compileSpec(spec: CardSpec): CardHandler {
     summariseMode(spec, spec.modes.length === 0 ? [] : modeOf(spec, mode, variant).effects);
   // A mode that cancels the card it is played against (Anticipation's
   // superior, Death Seeker, Disengage) — per MODE, since Anticipation's
-  // basic does not. docs/out-of-turn-cancels-design.md §4
+  // basic does not, and per VARIANT, since Fae Contortion's and Disengage's
+  // other basic modes don't. docs/out-of-turn-cancels-design.md §4
   const cancelKinds = new Set(["cancelStrikeCard", "cancelCombatCard"]);
   if (spec.modes.some((m) => m.effects.some((e) => cancelKinds.has(e.kind)))) {
-    handler.cancelsAsPlayed = (mode) =>
-      modeOf(spec, mode, undefined).effects.some((e) => cancelKinds.has(e.kind));
+    handler.cancelsAsPlayed = (mode, variant) =>
+      modeOf(spec, mode, variant).effects.some((e) => cancelKinds.has(e.kind));
   }
   // A card played by hand whose line cancels "as it is played" says so too,
   // so Dark Influences' shield sees it as it sees a built cancel. Any line
@@ -14689,6 +14788,8 @@ export function compileSpec(spec: CardSpec): CardHandler {
     if (spec.modes.length === 0) return false;
     return combatWindowFor(modeOf(spec, mode, variant)) === "combat.chooseStrike";
   };
+  handler.setsStrike = (mode, variant) =>
+    spec.modes.length > 0 && modeOf(spec, mode, variant).effects.some(setsStrike);
   // "(including when you draw to replace this card)" (Infernal Pursuit).
   // docs/brujah-camarilla-design.md §14.4
   if (spec.modes.some((m) => m.effects.some((e) => e.kind === "extraOnReplace"))) {
@@ -23321,6 +23422,8 @@ function addLocationAbilities(spec: CardSpec, handler: CardHandler): void {
         bearer &&
         nextStriker(cf) === side &&
         !strikeForced(cf, side) &&
+        // A strike already chosen by its maneuver can't be this one (p. 30).
+        cf.committedStrike[side] === null &&
         (strikeGrant.clan === undefined || bearer.clan === strikeGrant.clan) &&
         // A price the bearer cannot pay is not an option (Agnieszka).
         bearer.blood >= (strikeGrant.bloodCost ?? 0) &&

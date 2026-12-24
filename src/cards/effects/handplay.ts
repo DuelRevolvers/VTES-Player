@@ -1361,16 +1361,10 @@ const COMBAT_PARAMS = [
  * offered where the rider would do nothing: the combat came from a block
  * [RTR 19970630], of the action below it, which is still blocked by this
  * combat's opponent, and its actor is the card's minion, never the
- * blocker. A political action
- * is known by the frame's flag, as `viewFor` knows it.
+ * blocker. The built cards' question, asked in one place (§14.17.12).
  */
 function unblockedHolds(state: GameState, cf: CombatFrame, minion: string, cond: HandUnblockedIf): boolean {
-  // The built cards' question, asked in one place (§14.17.12).
-  const af = blockedActionOf(state, cf, minion);
-  if (!af) return false;
-  if (cond === "any") return true;
-  if (af.actionKind === "bleed") return false;
-  return cond === "nonBleed" || af.political !== true;
+  return blockedActionOf(state, cf, minion, cond) !== null;
 }
 
 function strikeOf(frame: ChoiceFrame): { kind: StrikeKind; n: number; ranged: boolean; agg: boolean; first: boolean } {

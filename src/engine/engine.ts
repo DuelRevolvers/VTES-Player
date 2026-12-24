@@ -203,6 +203,7 @@ import {
   nextStriker,
   pressBarred,
   rangeAlreadySet,
+  releaseHeldStrike,
   strikeForced,
   mustHunt,
   newCycle,
@@ -399,13 +400,15 @@ const CONTEST = "contest";
 /**
  * The strike riders a dodge cancels: "dodge only cancels effects that are
  * directed at the dodging minion" (p. 33). Each of these is an effect on the
- * opposing minion: `burnWindow` (Oubliette by hand), `damage` (Catatonic
+ * opposing minion: `burnBlood` (Oubliette: "if the strike is dodged, no
+ * blood is burned" [LSJ 19980526]), `burnWindow` (it by hand), `damage` (Catatonic
  * Fear), `stun` (Kiss of Cathari) and `gainBlood` (Mercy for the Weak).
  * `continueAction` (Torrent, Form of Mist, Tool B) and `attachSelf` (Pass
  * Through Shadow) act on the striker or the action, so a dodge leaves them
  * be. Read by `queueStrikeRiders`. Hand play §14.17.2, questions 2 and 4.
  */
 const ON_OPPOSING_MINION: ReadonlySet<AfterCombatRider["kind"]> = new Set<AfterCombatRider["kind"]>([
+  "burnBlood",
   "burnWindow",
   "damage",
   "stun",
@@ -422,7 +425,8 @@ const ON_OPPOSING_MINION: ReadonlySet<AfterCombatRider["kind"]> = new Set<AfterC
  * - `lost`: the "do something else" of a "Strike: combat ends" card.
  *   `damage` (Catatonic Fear), `attachSelf` (Pass Through Shadow),
  *   `continueAction` (Torrent, Form of Mist, Tool B), `gainBlood` (Mercy for
- *   the Weak), `stun` (Kiss of Cathari), `burnWindow` (Oubliette by hand).
+ *   the Weak), `stun` (Kiss of Cathari), `burnBlood` (Oubliette),
+ *   `burnWindow` (Oubliette by hand).
  * - `kept`: a rider that is not the effect that ended the combat. `burnCard`
  *   (Trap's "burn this card at the end of combat"), `returnStoredBlood`
  *   (Morbidity's "after combat ends, move all the blood from this card…")
@@ -438,6 +442,7 @@ const NEW_COMBAT_FATE: Readonly<Record<AfterCombatRider["kind"], "lost" | "kept"
   continueAction: "lost",
   gainBlood: "lost",
   stun: "lost",
+  burnBlood: "lost",
   burnWindow: "lost",
   burnCard: "kept",
   returnStoredBlood: "kept",
@@ -3919,6 +3924,18 @@ export class VtesEngine implements EngineOps {
             const side = cf.acting === sb.minion ? "acting" : cf.opposing === sb.minion ? "opposing" : null;
             if (side) cf.strikes[side] = { ...NO_STRIKE };
           }
+          // A strike card's strike, chosen for its maneuver, goes with a
+          // strike that can't be made, and under Immortal Grapple unless
+          // it's a hand strike: the rule below, for a card.
+          for (const side of ["acting", "opposing"] as const) {
+            const held = cf.heldStrike?.[side];
+            if (!held) continue;
+            if (cf.strikes[side] !== null) releaseHeldStrike(cf, side);
+            else if (cf.handStrikesOnly && !isHandStrike(held) && !strikeForced(cf, side)) {
+              releaseHeldStrike(cf, side);
+              cf.strikes[side] = { ...NO_STRIKE };
+            }
+          }
           // "If a minion is committed to a strike other than a hand strike
           // (e.g. used a maneuver from a gun), then he gets no strike"
           // [TOM 19951217], under Immortal Grapple: the same no-op. The
@@ -4012,6 +4029,10 @@ export class VtesEngine implements EngineOps {
             // same range, only for minions with additional strikes (p. 32).
             cf.strikeRound = "additional";
             cf.strikes = { acting: null, opposing: null };
+            // Only a forced strike (Haymaker) leaves one held this long, and
+            // "for additional strikes, any strike can be chosen" (p. 30).
+            releaseHeldStrike(cf, "acting");
+            releaseHeldStrike(cf, "opposing");
             cf.step = "chooseStrike";
           } else {
             // "If either minion inflicts MORE DAMAGE than the other this
@@ -4152,6 +4173,7 @@ export class VtesEngine implements EngineOps {
             // Strike commitment is per round; the weapon-maneuver limit
             // and strength overrides last the whole combat.
             cf.committedStrike = { acting: null, opposing: null };
+            delete cf.heldStrike;
             cf.willContinue = false;
             cf.cycle = newCycle(this.combatOrder(cf));
             // "…before range is determined EACH ROUND this combat"
@@ -4684,6 +4706,9 @@ export class VtesEngine implements EngineOps {
     // (Immortal Grapple) takes every weapon off the table, so nothing
     // reaches however the minion is armed.
     if (cf.handStrikesOnly) return false;
+    // The strike card this minion maneuvered with is the strike it makes.
+    const held = cf.heldStrike?.[side];
+    if (held) return held.ranged;
     for (const p of m.attached) {
       const h = this.handler(p.card.name);
       if (h?.weaponProfile?.ranged || (h?.rangedStrikeForBlood ?? Infinity) <= m.blood) return true;
@@ -4857,6 +4882,7 @@ export class VtesEngine implements EngineOps {
       } finally {
         this.resolvingPlay = outer;
       }
+      this.maneuverWithStrikeCard(cp, parent);
       this.emit({ type: "CardResolved", cardId: cp.card.id, name: cp.card.name });
       // "A card is played by … placing it from the hand in the ash heap
       // UPON RESOLUTION" (p. 8) — but only if it did not go INTO PLAY
@@ -5801,6 +5827,16 @@ export class VtesEngine implements EngineOps {
           this.emit({ type: "BloodGained", minion: r.minion, amount: r.amount });
           break;
         }
+        case "burnBlood": {
+          // "The opposing minion burns 1 blood or life after combat ends
+          // (even at long range)" (Oubliette): no range read. One that has
+          // left play, or has none left, burns nothing; an ally's last life
+          // burns the ally in the settle sweep.
+          const who = findMinion(this.state, r.minion);
+          const n = Math.min(r.amount, who?.blood ?? 0);
+          if (n > 0) this.emit({ type: "BloodBurned", minion: r.minion, amount: n });
+          break;
+        }
         case "damage": {
           // "…if the range is close" means the range as combat ENDED,
           // which is what the captured frame holds.
@@ -6382,9 +6418,25 @@ export class VtesEngine implements EngineOps {
       af.step = "blocked";
       // "If this vampire blocks, put this card on the acting minion; you
       // still control it" (Melange) — a seat-level permanent of the blocker,
-      // tagged with the actor it sits on.
+      // tagged with the actor it sits on. A card with its own clause for the
+      // minion (Darksight) is on the minion itself. Either one waits in the
+      // ash heap, and does nothing if it has left it [ANK 20220805].
       for (const a of af.attachOnBlock) {
         if (a.blocker !== ba.blocker) continue;
+        if (!this.state.seats.some((s) => s.ashHeap?.some((c) => c.id === a.cardId))) continue;
+        if (a.stealthWhenBleeding !== undefined) {
+          const bearer = findMinion(this.state, af.acting);
+          if (!bearer) continue;
+          this.putPermanentInPlay({
+            card: { id: a.cardId, name: a.cardName },
+            seat: bearer.controller,
+            attachTo: bearer.id,
+            statics: { stealthWhenBleeding: { amount: a.stealthWhenBleeding, vampire: a.blocker, seat: a.seat } },
+            tags: [a.cardName],
+            controller: a.seat,
+          });
+          continue;
+        }
         this.emit({
           type: "PermanentEnteredPlay",
           seat: a.seat,
@@ -6459,6 +6511,10 @@ export class VtesEngine implements EngineOps {
         if (cf) {
           cf.maneuverCredits.opposing += rider.maneuver;
           cf.pressesCombat.opposing += rider.press;
+          // "…1 optional maneuver or press" (Eyes of the Night superior).
+          if (rider.maneuverOrPress) {
+            (cf.maneuverOrPress ??= { acting: 0, opposing: 0 }).opposing += rider.maneuverOrPress;
+          }
           // "If they block, neither combatant strikes the first round."
           if (rider.noStrikeFirstRound) cf.suppressStrikesRound = cf.round;
           // "Strike cards cost the acting minion +1 blood or life during
@@ -7390,6 +7446,8 @@ export class VtesEngine implements EngineOps {
         const v = findMinion(this.state, victim);
         // "…the opposing VAMPIRE" (Coma): an ally is out of its reach.
         if (strike.incapacitateVampireOnly && v?.kind !== "vampire") return;
+        // "…burn the opposing ALLY" (Entombment basic), the mirror.
+        if (strike.incapacitateAllyOnly && v?.kind !== "ally") return;
         // "…and the opposing vampire does not unlock as normal during
         // their next unlock phase" (Coma superior), the one-shot form the
         // unlock sweep spends. Redundant on an infernal vampire, who may
@@ -7919,6 +7977,7 @@ export class VtesEngine implements EngineOps {
         : {}),
       ...(strike.incapacitate ? { incapacitate: true } : {}),
       ...(strike.incapacitateVampireOnly ? { incapacitateVampireOnly: true } : {}),
+      ...(strike.incapacitateAllyOnly ? { incapacitateAllyOnly: true } : {}),
       ...(strike.incapacitateSkipUnlock ? { incapacitateSkipUnlock: true } : {}),
       ...(strike.noPreventBy?.length ? { noPreventBy: strike.noPreventBy } : {}),
     };
@@ -8478,6 +8537,27 @@ export class VtesEngine implements EngineOps {
     cf.awaiting = side === "acting" ? "opposing" : "acting";
     cf.declines = 0;
     this.emit({ type: "RangeSet", range: cf.range });
+  }
+
+  /**
+   * "To use a maneuver from a strike card, the minion plays the strike card
+   * during this step instead of during the choose strike step" and is
+   * "effectively choosing their strike as well" (p. 29). The card has just
+   * resolved and set its strike, so hold that strike for the minion's turn
+   * to choose, commit the minion to it, and make the maneuver.
+   * docs/lasombra-design.md §8.5
+   */
+  private maneuverWithStrikeCard(play: CardPlayFrame, parent: Frame | null): void {
+    if (parent?.kind !== "combat" || parent.step !== "range" || !play.minion) return;
+    if (parent.acting !== play.minion && parent.opposing !== play.minion) return;
+    const side = this.sideOf(parent, play.minion);
+    const strike = parent.strikes[side];
+    if (!strike) return;
+    noteStrikeGifts(parent);
+    parent.strikes[side] = null;
+    parent.heldStrike = { ...parent.heldStrike, [side]: strike };
+    parent.committedStrike[side] = play.card.id;
+    this.applyManeuver(play);
   }
 
   applyPressCard(play: CardPlayFrame, toContinue: boolean): void {
@@ -10008,6 +10088,7 @@ export class VtesEngine implements EngineOps {
       noEquipment?: boolean;
       unlockForBlood?: number;
       combatEndsStrike?: boolean;
+      maneuverOrPress?: number;
     },
   ): void {
     const af = this.action();
@@ -10021,6 +10102,9 @@ export class VtesEngine implements EngineOps {
     if (riders.unlockForBlood) cur.unlockForBlood = riders.unlockForBlood;
     if (riders.combatEndsStrike) cur.combatEndsStrike = true;
     if (riders.playCostMod) cur.playCostMod = riders.playCostMod;
+    if (riders.maneuverOrPress) {
+      cur.maneuverOrPress = (cur.maneuverOrPress ?? 0) + riders.maneuverOrPress;
+    }
     af.blockerCombatRiders[minion] = cur;
   }
 
@@ -10493,11 +10577,24 @@ export class VtesEngine implements EngineOps {
   }
 
   /** "If this vampire blocks, put this card on the acting minion; you still
-   *  control it" (Melange) — recorded on the action, attached at block. */
-  attachToActorOnBlock(minion: MinionId, cardId: CardInstanceId, cardName: string, seat: SeatId): void {
+   *  control it" (Melange, Darksight) — recorded on the action, attached at
+   *  block. */
+  attachToActorOnBlock(
+    minion: MinionId,
+    cardId: CardInstanceId,
+    cardName: string,
+    seat: SeatId,
+    stealthWhenBleeding?: number,
+  ): void {
     const af = this.action();
     if (!af) throw new Error("attachToActorOnBlock outside an action");
-    af.attachOnBlock.push({ blocker: minion, cardId, cardName, seat });
+    af.attachOnBlock.push({
+      blocker: minion,
+      cardId,
+      cardName,
+      seat,
+      ...(stealthWhenBleeding !== undefined ? { stealthWhenBleeding } : {}),
+    });
   }
 
   /** Add/remove a seat's corruption counters on a minion (The Platinum
@@ -15094,7 +15191,27 @@ export class VtesEngine implements EngineOps {
         // error. A commitment to a card that has left play is no
         // commitment: the minion strikes with their hands.
         const committedCard = cf.committedStrike[side];
-        if (committedCard === null || this.findEntry(committedCard) === null) {
+        const held = cf.heldStrike?.[side];
+        if (held) {
+          // The strike card was played for its maneuver, so this is its
+          // strike and no other (p. 30). A card that isn't a strike is
+          // still playable: an additional strike, an aim.
+          options.push({
+            id: "strike:card",
+            kind: "chooseStrike",
+            label: `Strike: ${held.name ?? "the card you maneuvered with"}`,
+            strike: "card",
+          });
+          options.push(
+            ...this.keepOptions(
+              this.handlerOptions(seat, "combat.chooseStrike"),
+              (o) =>
+                o.kind !== "playCard" ||
+                !this.handler(o.name).setsStrike?.(o.mode, o.params["variant"]),
+              { code: "barred", detail: "the strike is committed to the card you maneuvered with" },
+            ),
+          );
+        } else if (committedCard === null || this.findEntry(committedCard) === null) {
           options.push({
             id: "strike:hand",
             kind: "chooseStrike",
@@ -15694,6 +15811,16 @@ export class VtesEngine implements EngineOps {
         if (top.kind !== "combat") throw new Error("strike outside combat");
         const side = nextStriker(top);
         if (!side) throw new Error("no striker awaiting a strike");
+        if (option.strike === "card") {
+          // Chosen, and announced, when the card was played at range. The
+          // commitment was for this strike only (p. 30).
+          const held = releaseHeldStrike(top, side);
+          if (!held) throw new Error("no strike card held");
+          top.strikes[side] = held;
+          // What a card played since gave is its own, not this strike's.
+          delete top.strikeGiftsFrom;
+          return;
+        }
         // A granted strike is SPENT when taken, whichever kind it is — for
         // good, or for this round (`eachRound`). Two grants of one kind can
         // differ in size (Hunger of Marduk beside Kraken's Kiss), and the
@@ -17744,7 +17871,8 @@ export class VtesEngine implements EngineOps {
       ...(handler.isEventCard ? { isEvent: true } : {}),
       ...(isGehennaCard(handler) ? { isGehenna: true } : {}),
       ...(outOfTurnPlay ? { isOutOfTurnMaster: true } : {}),
-      ...(beneath?.kind === "cardPlay" && handler.cancelsAsPlayed?.(option.mode)
+      ...(beneath?.kind === "cardPlay" &&
+      handler.cancelsAsPlayed?.(option.mode, option.params["variant"])
         ? { cancels: true }
         : {}),
       // docs/bleed-redirects-design.md §1
@@ -17759,12 +17887,17 @@ export class VtesEngine implements EngineOps {
       // "Cancel a STRIKE card as it is played" (The Vozhd of Gravesend) —
       // per-MODE, since a dual-mode combat card can have a strike mode and
       // a non-strike one. docs/vozhd-allies-design.md §5
-      isStrike: !!this.handler(card.name).isStrikeCard?.(option.mode),
+      // Per VARIANT too: Diversion prints a strike beside two modes that
+      // aren't one.
+      isStrike: !!this.handler(card.name).isStrikeCard?.(option.mode, option.params["variant"]),
       // "…cancel a combat card that would RESTRICT THIS ANARCH'S CHOICE
       // OF STRIKES" (Groundfighting) — per-MODE for the same reason
       // `isStrike` is. docs/cancel-in-combat-design.md §3
       ...(() => {
-        const bar = this.handler(card.name).restrictsStrikeChoice?.(option.mode);
+        const bar = this.handler(card.name).restrictsStrikeChoice?.(
+          option.mode,
+          option.params["variant"],
+        );
         return bar ? { restrictsStrikeChoice: bar } : {};
       })(),
       // Printed keywords ("Grapple.", "Aim.") — Sword of the Archangel

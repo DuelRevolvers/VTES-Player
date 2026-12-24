@@ -303,8 +303,9 @@ describe("a card's 'Strike: hand strike' is a hand strike (defect 4)", () => {
     );
     expect(strength.length).toBeGreaterThan(10);
     const other = strength.filter((s) => !/strike: hand strike/i.test(text.get(s.krcgId) ?? ""));
-    // Kraken's Kiss: "Strike: strength+1 ranged damage."
-    expect(other.map((s) => s.name).sort()).toEqual(["Earthshock", "Kraken's Kiss"]);
+    // Kraken's Kiss: "Strike: strength+1 ranged damage." Shadow Strike:
+    // "Strike: strength ranged damage, …"
+    expect(other.map((s) => s.name).sort()).toEqual(["Earthshock", "Kraken's Kiss", "Shadow Strike"]);
     for (const m of other.flatMap((s) => s.modes)) {
       const strikes = m.effects.filter((e) => e.kind === "strikeHandBonus");
       expect(strikes).toHaveLength(1);

@@ -76,11 +76,14 @@ function settle(engine: VtesEngine, steps = 4): void {
 }
 
 /** Walk to the strike step and return Alice's options there. */
-function atStrike(engine: VtesEngine): string[] {
+const atStrike = (engine: VtesEngine): string[] => until(engine, "combat.chooseStrike");
+
+/** Walk to `window` and return the options there. */
+function until(engine: VtesEngine, window: string): string[] {
   for (let i = 0; i < 12; i++) {
     const dp = engine.decision();
     if (!dp) return [];
-    if (dp.window === "combat.chooseStrike") return dp.options.map((o) => o.id);
+    if (dp.window === window) return dp.options.map((o) => o.id);
     const pick = dp.options.find((o) => o.id === "pass");
     if (!pick) return [];
     engine.choose(pick.id);
@@ -142,24 +145,27 @@ describe("the maneuver rider", () => {
   it("Thrown Gate carries it at BOTH levels and Mercury's Arrow only at the inferior", () => {
     // A rider quietly copied onto the superior is invisible in a test that
     // only plays one mode, so the two cards are asserted against each other.
-    for (const [card, d, supHasRider] of [
-      ["Thrown Gate", { pot: "superior" as const }, true],
-      ["Mercury's Arrow", { cel: "superior" as const }, false],
+    // "To use a maneuver from a strike card, the minion plays the strike card
+    // during this step instead of during the choose strike step" (p. 29), so
+    // the rider shows as the line being offered in the determine range step.
+    for (const [card, d, lines] of [
+      ["Thrown Gate", { pot: "superior" as const }, ["basic", "superior"]],
+      ["Mercury's Arrow", { cel: "superior" as const }, ["basic"]],
     ] as const) {
-      for (const [mode, expected] of [
-        ["basic", true],
-        ["superior", supHasRider],
-      ] as const) {
-        const a = armed(card, d);
-        const ids = atStrike(a.engine);
+      const a = armed(card, d);
+      const atRange = until(a.engine, "combat.range");
+      expect(atRange.filter((x) => x.startsWith(`play:${card}`)).map((x) => x.split(":")[2])).toEqual([...lines]);
+      // Both lines are strikes, so both are there in the strike step.
+      const ids = atStrike(a.engine);
+      for (const mode of ["basic", "superior"]) {
+        const b = armed(card, d);
         const id = ids.find((x) => x.startsWith(`play:${card}:${mode}`));
         expect(id, `${card} ${mode} not offered`).toBeDefined();
-        a.engine.choose(id!);
-        settle(a.engine);
-        expect(
-          combat(a.state).maneuverCredits.acting,
-          `${card} ${mode} maneuver credit`,
-        ).toBe(expected ? 1 : 0);
+        atStrike(b.engine);
+        b.engine.choose(id!);
+        settle(b.engine);
+        // Played there, the strike has no maneuver left to give.
+        expect(combat(b.state).maneuverCredits.acting, `${card} ${mode}`).toBe(0);
       }
     }
   });

@@ -534,6 +534,7 @@ export interface EngineOps {
       noEquipment?: boolean;
       unlockForBlood?: number;
       combatEndsStrike?: boolean;
+      maneuverOrPress?: number;
     },
   ): void;
   /** "This vampire unlocks and attempts to block" (Sense the Savage Way) —
@@ -576,8 +577,16 @@ export interface EngineOps {
    *  Siege) — action-scoped. */
   markInPlayAbilityUsed(cardId: CardInstanceId): void;
   /** "If this vampire blocks, put this card on the acting minion; you still
-   *  control it" (Melange). */
-  attachToActorOnBlock(minion: MinionId, cardId: CardInstanceId, cardName: string, seat: SeatId): void;
+   *  control it" (Melange). With `stealthWhenBleeding`, attached to that
+   *  minion itself, which gets that stealth when bleeding the reacting
+   *  vampire's controller (Darksight). */
+  attachToActorOnBlock(
+    minion: MinionId,
+    cardId: CardInstanceId,
+    cardName: string,
+    seat: SeatId,
+    stealthWhenBleeding?: number,
+  ): void;
   /** Add/remove generic counters on a card in play (counter cards). */
   addCounters(cardId: CardInstanceId, amount: number): void;
   removeCounters(cardId: CardInstanceId, amount: number): void;
@@ -1263,6 +1272,8 @@ export interface CardStrikeParams {
   incapacitate?: boolean;
   /** Coma: vampires only, and its superior's skipped unlock. */
   incapacitateVampireOnly?: boolean;
+  /** Entombment's basic: allies only. */
+  incapacitateAllyOnly?: boolean;
   incapacitateSkipUnlock?: boolean;
   combatEnds?: boolean;
   unlockSelf?: boolean;
@@ -1614,6 +1625,11 @@ export interface CardHandler {
    *  so no card reads another card's spec.
    *  docs/vozhd-allies-design.md §5 */
   isStrikeCard?(mode: DisciplineLevel | null, variant?: string): boolean;
+  /** Does this mode CHOOSE the minion's strike? Narrower than
+   *  `isStrikeCard`, whose window an additional strike and an aim share: a
+   *  minion whose strike is already chosen by a strike card's maneuver may
+   *  still play those. docs/lasombra-design.md §8.5 */
+  setsStrike?(mode: DisciplineLevel | null, variant?: string): boolean;
   /** Is this mode's replacement drawn once the card has resolved, because
    *  its own effect reaches that draw (Infernal Pursuit superior)? Per
    *  MODE, so not a `delayedReplace` value.
@@ -1707,7 +1723,7 @@ export interface CardHandler {
    *  wake). Stamped on the frame as `cancels`; Dark Influences' shield reads
    *  it, and `cancelPendingCard` throws for a resolving card that cancels
    *  without declaring it. docs/out-of-turn-cancels-design.md §4 */
-  cancelsAsPlayed?(mode: DisciplineLevel | null): boolean;
+  cancelsAsPlayed?(mode: DisciplineLevel | null, variant?: string): boolean;
   /** This mode is played "as the action is announced". Such a card does
    *  NOT close the as-announced window for the next one; a "regular"
    *  action modifier or reaction does [ANK 20190425]. Answered centrally
