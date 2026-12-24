@@ -781,8 +781,9 @@ the result. The test suite wasn't run.
     of 10 actions were bleeds. Kine Resources Contested was offered in 200
     decisions and called 4 times. Bum's Rush was offered in 246 and Harass in 157,
     and no bot played either. Each bot had its deck's style. The causes and the
-    three fixes are in `docs/ai-action-prices-design.md`. The first is built:
-    bots now play their bleed cards. Votes and rushes are still to come.
+    three fixes are in `docs/ai-action-prices-design.md`. Two are built:
+    bots now play their bleed cards and call referendums that move pool. Rushes
+    are still to come.
 
 ## 8. What was built
 

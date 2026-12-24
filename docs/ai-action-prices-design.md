@@ -1,7 +1,7 @@
 # Action prices: why bots only bleed
 
-**Status: approved by the owner on December 24, 2026. Change 1 is built (§3).
-Changes 2 and 3 aren't. The Bruiser question in §9 is open.**
+**Status: approved by the owner on December 24, 2026. Changes 1 and 2 are built
+(§3 and §4). Change 3 isn't, and the Bruiser question in §9 is open.**
 
 About 9 of 10 actions that a Normal bot takes are plain bleeds. This design has
 three separate changes, in build order. Each one gets its own bench and can ship
@@ -105,7 +105,9 @@ no line, so there are fewer lines than before.
 
 - **Engine:** an option for a political action reports the pool that each choice
   of terms would move, from the card's own `referendumTerms` and
-  `referendumSeats`. These are public facts.
+  `referendumSeats`. It also reports the standing votes of each seat's ready
+  vampires, so that the bots don't keep a second copy of the voting rules. These
+  are public facts.
 - **Policy:** it takes the best choice for this seat, valued with the weights
   that already price votes. A point there counts as a point of bleed, so the
   price is `bleedPrey + value * bleedPerPoint`, plus the existing bonus for an
@@ -118,8 +120,30 @@ no line, so there are fewer lines than before.
   does. The rest keep today's price. Titles and cards put in play have no pool
   value to read, and Parity Shift already scores close to a bleed.
 
+- **Last pool:** a bot refuses a call when every choice takes its own last pool.
+- **What everyone pays:** the seat map had no place for the 1 pool that each
+  Methuselah burns to Screw the Masquerade!, so a bot on 1 pool could have ousted
+  itself. The map now has `alsoLose`, which also corrects the vote bar.
+- **Not counted:** the Edge, ballots, vote cards in hand, and a card's own vote
+  rules, such as the -1 vote for titled vampires in Eat the Rich.
+
 **Prediction:** Kine Resources Contested is called 8 to 10 times as often, with
 no measurable change in strength.
+
+**Measured as built,** against the shipped bot (0.14.20, which has change 1),
+with seeds from 2001:
+
+| Bots | Games | Difference | Plain bleeds, new and old | Kine Resources Contested called, new and old |
+| --- | --- | --- | --- | --- |
+| Normal | 960 | +0.008 ±0.048 | 73% and 76% | 549 and 65 |
+| Bruiser | 480 | +0.025 ±0.058 | 75% and 77% | 202 and 36 |
+| Politician | 480 | **+0.147 ±0.100** | 75% and 81% | 570 and 66 |
+| Hard | 480 | +0.021 ±0.040 | 68% and 69% | 159 and 78 |
+
+Normal, Bruiser, and Hard bots used the same tables as in §3. The Politician used
+the two mixed tables and Toreador. No table was measurably worse. The Brujah,
+Hecata, and Nosferatu mirror matches have none of the 11 cards, so nothing changed
+there. For Hard bots, 2.0% of decisions took more than 100 ms, the same as before.
 
 ## 5. Change 3: let bots rush, and make it the Bruiser's habit
 

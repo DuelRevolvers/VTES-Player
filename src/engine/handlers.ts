@@ -1758,9 +1758,12 @@ export interface CardHandler {
   referendumEffect?: "burn" | "gain" | "other";
   /** Which terms key names the seats that lose pool and which names those
    *  that gain it. Absent where the terms name no seats — most
-   *  pool-moving referendums charge the table from the BOARD instead. */
+   *  pool-moving referendums charge the table from the BOARD instead.
+   *  `alsoLose` is a second loss on top of `losers`: the share that every
+   *  Methuselah pays (Screw the Masquerade!). */
   referendumSeats?: {
     losers?: { key: string; each?: number };
+    alsoLose?: { key: string; each?: number };
     gainers?: { key: string; each?: number };
   };
   /** Which combatant this frenzy mode is used ON: true when its effects

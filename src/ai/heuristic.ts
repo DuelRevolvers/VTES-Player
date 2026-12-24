@@ -709,6 +709,10 @@ function controlsCard(view: PlayerView, me: SeatId, cardId: string): boolean {
 /** The least bleed worth a vampire in torpor (Force of Will). */
 const BLEED_WORTH_TORPOR = 4;
 
+/** What's left of a referendum's price when this seat isn't ahead on votes.
+ *  A guess that nothing has tuned. docs/ai-action-prices-design.md §4 */
+const CALL_WITHOUT_THE_VOTES = 0.4;
+
 /** A rough "how hard does this minion hit" — printed strength plus any
  *  strength its attached cards advertise. The view shows attachments on
  *  face-up minions, so this is information the AI is entitled to. */
@@ -2627,7 +2631,17 @@ export class HeuristicAgent implements Agent {
       score += this.bleedPrice(view, prey, o.bleed);
       effects = effects?.filter((e) => e.tag !== "bleed");
     }
-    score += this.effectValue(effects) + prize + avoided - wound;
+    // A POLITICAL ACTION is worth its referendum, when that beats what the
+    // effect tags say. A tag has no amount, so 4 pool read as 1.
+    // docs/ai-action-prices-design.md §4
+    let worth = this.effectValue(effects);
+    if (o.referendum) {
+      // Never call one that costs this seat its last pool whatever it chooses.
+      const fatal = (c: Record<SeatId, number>): boolean => (c[me] ?? 0) < 0 && pool + c[me]! <= 0;
+      if (o.referendum.choices.every(fatal)) return w.selfOustGuard;
+      worth = Math.max(worth, this.callPrice(o.referendum, view, me));
+    }
+    score += worth + prize + avoided - wound;
     // A STRIKE THAT IS ALSO A DODGE (Stutter-Step superior) is worth what
     // its hand strike is, and the dodge on top when this minion is losing.
     // Unlike a plain dodge, that holds when the strike is lethal too:
@@ -2649,6 +2663,48 @@ export class HeuristicAgent implements Agent {
     const seat = target ? seatOf(view, target) : null;
     const lethal = seat && amount >= seat.pool ? 25 : 0;
     return this.w.bleedPrey + amount * this.w.bleedPerPoint + lethal;
+  }
+
+  /**
+   * What calling a referendum is worth, by the best choice of terms for this
+   * seat. It uses the weights that price a vote, and a point there counts as
+   * a point of bleed. A choice that is no good for this seat is worth
+   * nothing, so the card keeps its other price.
+   *
+   * The call loses most of its worth when it isn't likely to pass: this
+   * seat's votes and the card's own, against the votes of the seats that the
+   * choice takes pool from and half of everyone else's.
+   * docs/ai-action-prices-design.md §4
+   */
+  private callPrice(
+    call: NonNullable<Extract<LegalOption, { kind: "playCard" }>["referendum"]>,
+    view: PlayerView,
+    me: SeatId,
+  ): number {
+    const w = this.w;
+    let best = { value: 0, oust: 0 };
+    let terms: Record<SeatId, number> = {};
+    for (const choice of call.choices) {
+      let value = 0;
+      let oust = 0;
+      for (const [seat, delta] of Object.entries(choice)) {
+        value += delta * this.poolWeight(view, me, seat);
+        const pool = seatOf(view, seat)?.pool ?? 0;
+        if (delta < 0 && pool + delta <= 0) oust += this.oustWeight(view, me, seat);
+      }
+      if (value + oust > best.value + best.oust) {
+        best = { value, oust };
+        terms = choice;
+      }
+    }
+    if (best.value + best.oust <= 0) return 0;
+    const ours = (call.votes[me] ?? 0) + 1;
+    let theirs = 0;
+    for (const [seat, votes] of Object.entries(call.votes)) {
+      if (seat !== me) theirs += (terms[seat] ?? 0) < 0 ? votes : votes / 2;
+    }
+    const price = w.bleedPrey + best.value * w.bleedPerPoint + best.oust;
+    return ours > theirs ? price : price * CALL_WITHOUT_THE_VOTES;
   }
 
   /**

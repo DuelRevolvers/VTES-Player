@@ -3181,7 +3181,11 @@ export interface ImpulseCycle {
  */
 export function resolvePerSeat(
   terms: Record<string, string>,
-  map: { losers?: { key: string; each?: number }; gainers?: { key: string; each?: number } },
+  map: {
+    losers?: { key: string; each?: number };
+    alsoLose?: { key: string; each?: number };
+    gainers?: { key: string; each?: number };
+  },
 ): Record<SeatId, number> {
   const out: Record<SeatId, number> = {};
   /** The seats one key names, each with the amount that key carries. */
@@ -3208,6 +3212,7 @@ export function resolvePerSeat(
     }
   };
   apply(map.losers, -1);
+  apply(map.alsoLose, -1);
   apply(map.gainers, 1);
   return out;
 }
@@ -5931,6 +5936,7 @@ export interface ReferendumFrame {
    *  Absent where the terms name no seats. */
   seatMap?: {
     losers?: { key: string; each?: number };
+    alsoLose?: { key: string; each?: number };
     gainers?: { key: string; each?: number };
   };
   /** The caller's choices (allocations, chosen seats/minions). */

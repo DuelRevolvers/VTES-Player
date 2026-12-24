@@ -52,6 +52,7 @@ import {
   currentBleed,
   currentIntercept,
   currentStealth,
+  standingVotes,
   defendersFor,
   entersCombat,
   handSizeOf,
@@ -15967,7 +15968,7 @@ export class VtesEngine implements EngineOps {
    * never spends it. docs/tzimisce-design.md §8.4
    */
   private playsOf(handler: CardHandler, card: CardInstance, ctx: PlayContext): LegalOption[] {
-    const plays = handler.options(card, ctx);
+    const plays = this.withReferendum(handler, card, handler.options(card, ctx), ctx);
     const cf = ctx.combat;
     const credits = (cf?.playCostMods ?? []).filter((mod) => mod.optional !== undefined);
     if (!cf || credits.length === 0) return plays;
@@ -15999,6 +16000,61 @@ export class VtesEngine implements EngineOps {
       });
     }
     return out;
+  }
+
+  /**
+   * What a political action's referendum could do, stamped on its plays. It
+   * asks the card's own `referendumTerms` and seat map, as the terms decision
+   * does, so a bot can weigh the call before it is made.
+   * docs/ai-action-prices-design.md §4
+   */
+  private withReferendum(
+    handler: CardHandler,
+    card: CardInstance,
+    plays: LegalOption[],
+    ctx: PlayContext,
+  ): LegalOption[] {
+    const seatMap = handler.referendumSeats;
+    const first = plays.find((o) => o.kind === "playCard");
+    if (!handler.isPoliticalAction || !seatMap || first?.kind !== "playCard") return plays;
+    // Asked once for the card, for its first caller: which vampire calls it
+    // can change what else a choice does (Cold War), but not the pool.
+    const frame: ReferendumFrame = {
+      kind: "referendum",
+      actionId: "",
+      caller: ctx.seat,
+      cardName: card.name,
+      cardInstanceId: card.id,
+      variant: "political",
+      bloodHuntTarget: null,
+      callingMinion: first.minion,
+      voteGrants: {},
+      step: "terms",
+      terms: {},
+      votes: [],
+      usedSources: [],
+      cycle: newCycle([ctx.seat]),
+      played: [],
+    };
+    // Two choices that move the same pool are one choice here, and one that
+    // moves none (burn a location instead) says nothing.
+    const choices = new Map<string, Record<SeatId, number>>();
+    for (const t of handler.referendumTerms?.(frame, this.state) ?? []) {
+      if (t.kind !== "chooseTerms") continue;
+      const perSeat = resolvePerSeat(t.params, seatMap);
+      if (Object.keys(perSeat).length > 0) choices.set(JSON.stringify(perSeat), perSeat);
+    }
+    if (choices.size === 0) return plays;
+    const auras = aurasInPlay(this.state);
+    const votes: Record<SeatId, number> = {};
+    for (const s of this.state.seats) {
+      if (s.ousted) continue;
+      votes[s.id] = s.minions
+        .filter(isReady)
+        .reduce((sum, m) => sum + standingVotes(this.state, m, auras), 0);
+    }
+    const referendum = { choices: [...choices.values()], votes };
+    return plays.map((o) => (o.kind === "playCard" ? { ...o, referendum } : o));
   }
 
   private handlerOptions(seat: SeatId, window: WindowId): LegalOption[] {

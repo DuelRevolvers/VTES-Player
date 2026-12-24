@@ -13950,6 +13950,9 @@ const REFERENDUM_POLARITY: Record<ReferendumPrimitive["kind"], ReferendumEffectK
 export interface ReferendumSeatMap {
   /** Terms key naming the seats that LOSE pool. */
   losers?: { key: string; each?: number };
+  /** Terms key naming the seats that lose pool on top of that: the share
+   *  every Methuselah pays (Screw the Masquerade!). */
+  alsoLose?: { key: string; each?: number };
   /** Terms key naming the seats that GAIN it. */
   gainers?: { key: string; each?: number };
 }
@@ -13986,6 +13989,9 @@ export function referendumSeatMap(primitive: EffectPrimitive | null): Referendum
       // a scorer that under-rates a burn still votes for it.
       return {
         losers: { key: "seats", each: primitive.base },
+        ...(primitive.everySeatBurns !== undefined
+          ? { alsoLose: { key: "everyone", each: primitive.everySeatBurns } }
+          : {}),
         ...(primitive.othersGain !== undefined ? { gainers: { key: "others", each: primitive.othersGain } } : {}),
       };
     case "refBurnSeatOrLocation":
@@ -14519,9 +14525,10 @@ function compilePoliticalAction(spec: CardSpec): CardHandler {
             label: `Choose: ${chosen.join(", ")}`,
             params: {
               seats: chosen.join(","),
-              // Named in the terms only so the seat map can say who gains;
-              // the payout re-reads who is standing.
+              // Named in the terms only so the seat map can say who gains,
+              // or that everyone pays; the payout re-reads who is standing.
               ...(primitive.othersGain !== undefined ? { others: others.join(",") } : {}),
+              ...(primitive.everySeatBurns !== undefined ? { everyone: standing.join(",") } : {}),
             },
           });
         }

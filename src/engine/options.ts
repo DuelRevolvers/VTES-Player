@@ -255,6 +255,15 @@ export type LegalOption =
        *  play, and for the same card's modes that don't bleed.
        *  docs/ai-action-prices-design.md §3 */
       bleed?: number;
+      /** A POLITICAL ACTION whose terms name the seats that gain or lose
+       *  pool: what each choice of terms would move if the referendum were
+       *  called now, as `perSeat` on `chooseTerms` says it (negative means
+       *  that seat burns pool), and the votes that each seat's ready
+       *  vampires have for good (`standingVotes`). All of it is face up.
+       *  Absent for a card whose terms move no pool that the engine can
+       *  read, which is most of them.
+       *  docs/ai-action-prices-design.md §4 */
+      referendum?: { choices: Array<Record<SeatId, number>>; votes: Record<SeatId, number> };
       /** What this play would DO, in families
        *  (docs/richer-options-design.md §5). Empty for a card whose whole
        *  content is outside the summary vocabulary — which is a real
