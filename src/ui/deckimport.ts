@@ -752,6 +752,18 @@ const PRECON_STYLE: Record<string, string> = {
     "A street gang that picks fights — Ambush and Harass start them, Undead Strength ends them, and Smash and Grab breaks what's left.",
   "Anarchs|Gangrel":
     "Gangrel hunters — Bum's Rush finds the fight, Claws of the Dead and Bone Spur win it, and Earth Control slips the bleed past blockers.",
+  // --- Sabbat War (legacy, whole since Bundle I wave I8) --- Read off the
+  // deck (docs/sabbat-clans-design.md §6).
+  "Ventrue antitribu":
+    "Sabbat votes. Bribes helps Conservative Agitation and Consanguineous Boon pass, and Dominate turns bleeds away.",
+  // --- Black Hand (legacy, whole since Bundle I wave I9) ---
+  "Nosferatu antitribu":
+    "Sabbat ambushers. Ambush picks the fight, thrown gates and sewer lids win it from range, and Guard Dogs block.",
+  "Toreador antitribu":
+    "Titles and blades. Templar and Bewitching Oration win the votes, and Blur with a Meat Cleaver wins the fights.",
+  // --- Kindred Most Wanted (legacy, whole since Bundle I wave I11) ---
+  "Gangrel antitribu":
+    "Claws and speed. Bum's Rush and Ambush start fights, Claws of the Dead finish them, and Superior Mettle takes the hits.",
   // --- Anarch ---
   "Banu Haqim": "Assassins: rushes your prey's minions down and bleeds through the gap they leave.",
   Brujah: "Aggressive Anarch beatdown — cheap vampires, rushes, and pressure from turn one.",

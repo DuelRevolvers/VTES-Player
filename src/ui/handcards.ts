@@ -1727,10 +1727,11 @@ function vampireRefusal(text: string, name: string): string | undefined {
   const own = ownNames(name);
   const extras: Array<[RegExp, string]> = [
     // §14.17.14: "If Harlan is diablerized, no blood hunt can be called"
-    // (Harlan Graves, March Halcyon). The engine calls the blood hunt by
-    // itself (`pushBloodHunt`, p. 35); the built bars sit on the
-    // diablerist, never on the vampire diablerized.
-    [/\bno blood hunt can be called\b/i, "a bar on the blood hunt for diablerizing this vampire has no built rule yet"],
+    // (Harlan Graves). The engine calls the blood hunt by itself
+    // (`pushBloodHunt`, p. 35). March Halcyon's `noBloodHuntIfDiablerized`
+    // is a built card's bar on the vampire diablerized, which this reader
+    // doesn't lift yet.
+    [/\bno blood hunt can be called\b/i, "a bar on the blood hunt for diablerizing this vampire can't be read yet"],
     // §14.17.14: "During your unlock phase, roll a 6-sided die. On a 1 or 2,
     // Ozzy gets +1 stealth, on a 5 or 6, Ozzy gets -1 bleed …" (J. Oswald
     // "Ozzy" Hyde-White): no built tool rolls a die and holds its result

@@ -311,6 +311,7 @@ export interface EngineOps {
       maneuver: boolean | "toClose" | "toLong";
       press: boolean | "toContinue" | "toEnd";
       equipment: boolean;
+      strikeCards?: boolean;
     },
   ): void;
   /** "Put this card in play with 3 counters … burn this card at the end
@@ -507,8 +508,9 @@ export interface EngineOps {
    *  Tactics), for the rest of the combat. */
   drawEachPressStep(play: CardPlayFrame): void;
   /** "Once each round, this vampire may burn N blood to get one maneuver"
-   *  (Improvised Tactics), for the rest of the combat. */
-  sellManeuverEachRound(play: CardPlayFrame, blood: number): void;
+   *  (Improvised Tactics), for the rest of the combat, or "once this round"
+   *  (Quick Meld). */
+  sellManeuver(play: CardPlayFrame, blood: number, lasts: "round" | "combat"): void;
   /** Prevent damage on the currently-resolving pending damage.
    *  `destroyMeleeWeapon`: "…and if any of the damage was from the opposing
    *  minion's melee weapon, that weapon is destroyed" (Armor of Vitality
@@ -653,6 +655,9 @@ export interface EngineOps {
   /** Named counters on a minion that belong to no Methuselah (hostage
    *  counters, nightmare counters). Removal clamps at 0. */
   addMinionCounters(minion: MinionId, kind: string, amount: number): void;
+  /** The same on a card in play (vandal counters), apart from its own
+   *  `counters`. docs/sabbat-clans-design.md §8 */
+  addNamedCounters(cardId: CardInstanceId, kind: string, amount: number): void;
   /** "Stun a minion": lock them and put a stun counter on them. A minion
    *  with one or more stun counters does not unlock as normal at the
    *  beginning of their controller's unlock phase, and the counters they
@@ -819,8 +824,11 @@ export interface EngineOps {
   lockFailedBlockers(): void;
   /** "Prevent N damage to a minion or retainer in combat" played by a
    *  vampire NOT in that combat — the victim is named, not assumed.
-   *  docs/outside-combat-design.md */
-  preventDamageFor(minion: MinionId, amount: number): void;
+   *  docs/outside-combat-design.md
+   *  `requires`: the Disciplines that the preventing card requires, which
+   *  Poker asks about. Left out for an ability of a card in play: no built one
+   *  requires a Discipline. */
+  preventDamageFor(minion: MinionId, amount: number, requires?: readonly string[]): void;
   /** "End a combat involving another minion you control", from outside it
    *  (Saulot's Guiding Wisdom). End of Round still runs (p. 32). */
   endCombatFromOutside(): void;
@@ -1220,6 +1228,8 @@ export interface EngineOps {
    *  Ambush) — returns the new minion's id. docs/no-combat-design.md §3 */
   putAllyFromCardInPlay(play: CardPlayFrame, mode: DisciplineLevel | null): MinionId | null;
   grantFirstStrike(side: "acting" | "opposing"): void;
+  /** The same, for the minion that plays this card (Shadow Feint). */
+  grantFirstStrikeThisRound(play: CardPlayFrame): void;
   /** "If another round occurs, this minion gets first strike that round"
    *  (Forearm Block). docs/first-strike-cards-design.md §2 */
   grantFirstStrikeNextRound(play: CardPlayFrame): void;
@@ -1419,6 +1429,8 @@ export interface CardActionParams {
     pressContinueOnly?: number;
     handSize?: number;
     opposingMayEnd?: boolean;
+    /** What the actor gets if the target is Red List (Big Game). */
+    againstRedList?: { maneuverOrPress: number; unlockAtEnd: true };
   };
   /** "At the end of that combat, if <who is standing>, <payoff>" — a
    *  rider installed on the rush's own combat (docs/rush-outcome-design.md
@@ -1494,6 +1506,10 @@ export interface CardHandler {
    *  a vampire who must hunt may play it and Restricted Vitae's bar reaches
    *  it. docs/hunt-success-design.md §1 */
   huntAction?: boolean;
+  /** The card's action diablerizes a vampire in torpor (Cloak of Blood,
+   *  Stealing Years), so a vampire who must attempt a diablerie may play it.
+   *  Its victim is `params.target`. docs/sabbat-clans-design.md §8 */
+  diablerieAction?: boolean;
   /** Whether this mode is an ACTION TO ENTER COMBAT — what Enrage
    *  superior's toll exempts. Asked by the minion phase's toll gate, which
    *  has only the play option; the charge itself reads the announced
@@ -1508,11 +1524,25 @@ export interface CardHandler {
    *  takes that vampire's votes away, which the bots read. `bars` says the
    *  same of a minion that can't block or react (Blind Spot), and `helps`
    *  that a pick helps that minion, whoever controls it (Bloodlust).
+   *  `strips` says that a pick takes a title and does this much damage
+   *  (Inquisition).
+   *
+   *  `mayStop`: "choose ONE OR MORE" (Inquisition), so once something is
+   *  chosen the player can also say that's all, which puts `picked: "1"` on
+   *  the play. `remaining` is then every minion left to choose.
    *  docs/bearer-rush-grants-design.md §5 */
   prePlayPicks?(
     option: Extract<LegalOption, { kind: "playCard" }>,
     state: GameState,
-  ): { remaining: number; candidates: MinionId[]; silences?: true; bars?: true; helps?: true } | null;
+  ): {
+    remaining: number;
+    candidates: MinionId[];
+    silences?: true;
+    bars?: true;
+    helps?: true;
+    strips?: number;
+    mayStop?: true;
+  } | null;
   /** "Move as much blood and/or equipment … to any ready vampires you
    *  control" (Rave): the general form of the picks, for a plan that isn't
    *  a list of minions. Returns the answers to the NEXT question the play
@@ -1647,6 +1677,13 @@ export interface CardHandler {
     /** "If more than N damage is inflicted … that vampire is sent to
      *  torpor" (Wooden Stake). docs/brujah-antitribu-design.md §10.4 */
     torporOverDamage?: number;
+    /** "Damage inflicted on a Kiasyd by this weapon is aggravated" (Poker).
+     *  docs/sabbat-clans-design.md §8 */
+    aggravatedVsClan?: string;
+    /** "If all of the damage done by this strike is prevented by a card or
+     *  cards that require Fortitude, burn this weapon after strike
+     *  resolution" (Poker). */
+    burnsIfPreventedBy?: string;
     /** "Only usable by Brujah antitribu" (Sword of Judgment): another
      *  clan's minion may carry it but not strike with it, by a card that
      *  says "use a melee weapon strike" either. */
@@ -1853,6 +1890,15 @@ export interface CardHandler {
    *  requiresClans; a hand-rolled handler answering undefined would fail
    *  a filter silently, so backfillCentralQueries supplies a default. */
   requiresSects?(): string[];
+  /** The titles that this card names in its requirement ("requires a prince
+   *  or justicar"). Central, like its siblings. Read by a vampire that pays
+   *  to meet one (Matteus). docs/sabbat-clans-design.md §8 */
+  requiresTitles?(): VampireTitle[];
+  /** Can only a titled vampire call this card's referendum: the one that the
+   *  card calls from hand, or the one that it grants once it's in play? Read
+   *  once, as the referendum opens (`ReferendumFrame.requiresTitledCaller`).
+   *  docs/sabbat-clans-design.md §8 */
+  referendumRequiresTitle?(fromCardInPlay: boolean): boolean;
   /** Does this card do something for `m` that it does only for a minion of
    *  `sect`? In the HAND: "requires an Anarch", with every other printed
    *  requirement met by `m`. In PLAY: a clause that names the sect ("lock
@@ -1941,6 +1987,11 @@ export interface CardHandler {
   /** Referendum step 1: the caller's term choices (p. 27). Empty/absent
    *  means the referendum has no terms and goes straight to polling. */
   referendumTerms?(frame: ReferendumFrame, state: GameState): LegalOption[];
+  /** The terms are whole and polling is about to begin: "the chosen minion's
+   *  controller gets 2 additional votes…" (Trumped-Up Charges).
+   *  `referendumSetup` runs before there are terms to read.
+   *  docs/red-list-design.md §8 */
+  onTermsChosen?(frame: ReferendumFrame, ops: EngineOps): void;
   /** Referendum step 3: apply the card's effects after the referendum
    *  passes. Failed referendums never call this. */
   applyReferendum?(frame: ReferendumFrame, ops: EngineOps): void;
@@ -1977,6 +2028,11 @@ export interface CardHandler {
    *  honoured by the political-action compiler alone and a master carrying it
    *  could be played twice. docs/hand-churn-design.md §4 */
   oncePerGameName?: string;
+  /** "Only one Instability may be played each turn" (`table`) and "YOU may
+   *  play only one Patronage per turn" (`seat`): the name to look for among
+   *  this turn's plays. Read beside `oncePerGameName`, so it holds for every
+   *  card type. docs/sabbat-clans-design.md §8 */
+  oncePerTurnName?: { name: string; per: "table" | "seat" };
   storePlay?: {
     /** "THIS Gangrel can play these cards": the bearer and nobody else. */
     bearerOnly?: boolean;
@@ -2333,6 +2389,12 @@ export interface CardHandler {
     choice: Extract<LegalOption, { kind: "useAbility" }>,
     ops: EngineOps,
   ): void;
+  /** What a counter on a Methuselah DOES in their own unlock phase, with no
+   *  "may" ("a Methuselah with a target counter chooses …", Deploy the Hand).
+   *  Called once a phase, by the counter's card name: when that Methuselah
+   *  picks it out of the phase's effects, or as they finish the phase (p. 17).
+   *  docs/sabbat-clans-design.md §8 */
+  onSeatCounterUnlock?(seat: SeatId, name: string, ops: EngineOps): void;
   /** This card's in-play abilities are also offered during the AS-PLAYED
    *  period of another card. p. 7 allows only cancels and wakes there, so
    *  the default is off and only a card that IS a cancel opts in
@@ -2701,6 +2763,12 @@ export interface CardHandler {
     af: ActionFrame,
     ops: EngineOps,
   ): void;
+  /** The blood for which `m`, with this entry, can make up `short` points of
+   *  intercept once it attempts to block, or null if it can't ("may burn 1
+   *  blood to get +1 intercept", Ilyana, Matteus). It fills in
+   *  `declareBlock.interceptPrice`, so that a bot can count on an ability
+   *  that is offered only during the attempt. */
+  interceptPrice?(entry: PermanentInPlay, m: MinionState, af: ActionFrame, state: GameState, short: number): number | null;
   /** In-play activated/phase abilities: enumerate options for the entry's
    *  controller at this window; apply one. */
   abilityOptions?(
@@ -2747,12 +2815,14 @@ export type HandlerRegistry = Record<string, CardHandler>;
  */
 export type DeckGatedWindow =
   | "action.afterResolution"
+  | "action.afterDiablerie"
   | "combat.beforeResolution"
   | "combat.damageResolution"
   | "burning";
 
 export const DECK_GATED_WINDOWS: readonly DeckGatedWindow[] = [
   "action.afterResolution",
+  "action.afterDiablerie",
   "combat.beforeResolution",
   "combat.damageResolution",
   "burning",
@@ -2775,6 +2845,7 @@ export function deckGatedIndex(registry: HandlerRegistry): DeckGatedIndex {
   if (cached) return cached;
   const index: Record<DeckGatedWindow, Set<string>> = {
     "action.afterResolution": new Set(),
+    "action.afterDiablerie": new Set(),
     "combat.beforeResolution": new Set(),
     "combat.damageResolution": new Set(),
     burning: new Set(),
@@ -2824,6 +2895,7 @@ export function pricedCardOf(
     types: handler.costTypes?.(mode, variant) ?? [],
     requires: handler.requiresDisciplines?.(mode, variant) ?? [],
     requiresClans: handler.requiresClans?.() ?? [],
+    requiresTitles: handler.requiresTitles?.() ?? [],
     tags: handler.permanentTags ?? [],
     ...(minionCardRedirects(handler, mode, variant) ? { redirectsBleed: true } : {}),
     ...(handler.requiresSuperiorDiscipline?.(mode, variant) ? { requiresSuperior: true } : {}),

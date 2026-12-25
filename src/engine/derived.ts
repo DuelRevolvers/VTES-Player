@@ -51,9 +51,11 @@ import {
   isReady,
   mustHunt,
 } from "./state.ts";
+import { isRedList } from "./redlist.ts";
 import { effectiveTitle, titleFitsSect } from "./titles.ts";
 
 export { effectiveTitle, titleFitsSect };
+export { isRedList, RED_LIST_TAG } from "./redlist.ts";
 
 /**
  * What the basic Become Anarch action would cost `m`, or null if `m` can't
@@ -175,6 +177,7 @@ export function rushTargetOk(
   if (f.notClan !== undefined && m.clan === f.notClan) return false;
   // "…any younger NON-BLACK HAND vampire" (Shakar, by hand, §14.14).
   if (f.notBlackHand && isBlackHand(m)) return false;
+  if (f.redList && !isRedList(m)) return false;
   // "He cannot … take actions to enter combat with them" (Reginald Moore,
   // hand play §12.10.4): a bar on the ACTOR, the mirror of Tyler McGill's
   // `cannotBlockClans`. An ally has no clan.
@@ -407,6 +410,25 @@ export function committedDiablerieSinceLastTurn(
   if (got === undefined) return false;
   const last = getSeat(state, since).lastTurnEnded;
   return last === undefined || got > last;
+}
+
+/** "Any Methuselah who has attempted an unsuccessful bleeding action since
+ *  your last turn" (Donatien): the same window again [LSJ 20020429], so a
+ *  bleed that failed earlier this turn counts. */
+export function bledUnsuccessfullySinceLastTurn(state: GameState, seat: SeatId, since: SeatId): boolean {
+  const got = getSeat(state, seat).lastUnsuccessfulBleedTurn;
+  if (got === undefined) return false;
+  const last = getSeat(state, since).lastTurnEnded;
+  return last === undefined || got > last;
+}
+
+/** The vampires in an ash heap. A library card that became a vampire (The
+ *  Embrace) "is not a vampire in the ash heap" [LSJ 20020115]; the entry it
+ *  put on itself says that it was one (docs/token-vampire-design.md §2). */
+export function vampiresInAshHeap(seat: SeatState): CardInstance[] {
+  return (seat.ashHeap ?? []).filter(
+    (c) => c.crypt === true && !c.printed?.attached.some((p) => p.card.id === c.id && p.tags.includes("vampire")),
+  );
 }
 
 /** "A vampire … that has been PUT INTO PLAY since your last turn" (Toy
@@ -673,6 +695,10 @@ function bleedOf(
       if (!n) continue;
       if (af.target === preyOf(state, p.controller ?? acting.controller)) bleed += n;
     }
+    // "+X bleed, where X is the number of vampires in the target
+    // Methuselah's ash heap" (Yong-Sun, Harmonist ADV).
+    const each = acting.attached.reduce((n, p) => n + (p.statics.bleedPerTargetAshVampire ?? 0), 0);
+    if (each !== 0) bleed += each * vampiresInAshHeap(getSeat(state, af.target)).length;
   }
   // "Ravnos get +1 bleed" — a clan-wide aura from a card in play.
   bleed += auraBonus(state, acting, "bleed", auras);
@@ -920,6 +946,22 @@ export function meetsTitleAsThough(m: MinionState, titles: readonly VampireTitle
   const title = effectiveTitle(m);
   if (title !== null && titles.includes(title)) return true;
   return m.attached.some((p) => (p.statics.playsAsTitle ?? []).some((t) => titles.includes(t)));
+}
+
+/**
+ * The extra blood that lets `m` play an ACTION CARD requiring one of
+ * `titles`: 0 when `m` meets it, a price ("may burn 1 additional blood to
+ * play an action card that requires an archbishop or cardinal", Matteus), or
+ * null when `m` can't. The gate (`requirementRefusal`) and the cost
+ * (`playCostFor`) both ask here, so an offered card is always paid for.
+ */
+export function titleSurcharge(m: MinionState, titles: readonly VampireTitle[]): number | null {
+  if (meetsTitleAsThough(m, titles)) return 0;
+  const prices = m.attached.flatMap((p) => {
+    const pays = p.statics.paysToMeetTitle;
+    return pays?.titles.some((t) => titles.includes(t)) ? [pays.blood] : [];
+  });
+  return prices.length > 0 ? Math.min(...prices) : null;
 }
 
 /**
@@ -1712,6 +1754,7 @@ function conditionHolds(
         const want = Array.isArray(f.clan) ? f.clan : [f.clan];
         if (a.clan === null || !want.includes(a.clan)) return false;
       }
+      if (f.sect !== undefined && a.sect !== f.sect) return false;
       if (f.kind !== undefined && a.kind !== f.kind) return false;
       if (f.maxCapacity !== undefined && capacityOf(a) > f.maxCapacity) return false;
       // Relative to the BEARER's DERIVED capacity, so a granted point
@@ -1788,6 +1831,7 @@ function conditionHolds(
     if (f.kind !== undefined && foe.kind !== f.kind) return false;
     if (f.younger === true && capacityOf(foe) >= capacityOf(bearer)) return false;
     if (f.tag !== undefined && !minionHasTag(foe, f.tag)) return false;
+    if (f.redList === true && !isRedList(foe)) return false;
   }
   // Board conditions, every one derived on this read.
   const cc = c.controller;
@@ -2123,6 +2167,17 @@ export function noTimingWindow(window: string): boolean {
   );
 }
 
+/** Everything that has happened since the current turn began, oldest first:
+ *  the record behind "each turn" limits and "after this turn ends". A query
+ *  over the log, so there is nothing to reset. */
+export function eventsThisTurn(state: GameState): GameEvent[] {
+  const log = state.eventLog;
+  for (let i = log.length - 1; i >= 0; i--) {
+    if (log[i]!.type === "TurnBegan") return log.slice(i);
+  }
+  return [...log];
+}
+
 export function heldHostage(m: MinionState): boolean {
   return (m.counters?.["hostage"] ?? 0) > 0;
 }
@@ -2164,23 +2219,39 @@ export function cannotDiablerize(m: MinionState): boolean {
   return m.attached.some((p) => p.statics.cannotDiablerize === true);
 }
 
+/** "When any OLDER vampires are in torpor that \<this vampire\> may
+ *  diablerize, he must attempt a diablerie action" (Phillipe Rigaud): is a
+ *  diablerie of `victim` one that `m` owes? Whether he may take it is the
+ *  option list's to say (`mandatoryDiableries`). The card excludes nobody's
+ *  vampires, so his own controller's count (docs/sabbat-clans-design.md §5).
+ *
+ *  Only an older victim discharges it. The card says "a diablerie action"
+ *  and could be read to allow a younger one, but the older vampire is what
+ *  compels him, and "there is an opportunity for diablerie" until that one
+ *  is taken [ANK 20211010]. */
+export function owesDiablerie(m: MinionState, victim: MinionState): boolean {
+  return m.attached.some((p) => p.statics.mustDiablerizeOlder === true) && capacityOf(victim) > capacityOf(m);
+}
+
+/** "Any vampire casting votes or ballots against this referendum burns N
+ *  blood when the results are tallied": what a card played on it says
+ *  (Cheval de Bataille), and what the calling vampire's own text says
+ *  (Hartmut Stover). The tally charges it, and a vote's option names it. */
+export function tallyTaxAgainst(state: GameState, rf: ReferendumFrame): number {
+  const caller = rf.callingMinion ? findMinion(state, rf.callingMinion) : null;
+  const own = caller?.attached.reduce((n, p) => n + (p.statics.tallyTaxAgainst?.blood ?? 0), 0) ?? 0;
+  return (rf.againstBloodTaxAtTally ?? 0) + own;
+}
+
 /** The tag a slave's crypt entry carries: `slave:<clan>` ("Tremere
  *  slave.", p. 41). */
 export const SLAVE_TAG_PREFIX = "slave:";
-
-/** "Red List." (p. 41) rides as a tag on the minion's own card. */
-export const RED_LIST_TAG = "redList";
 
 /** Every master trophy in play carries this tag (p. 9). */
 export const TROPHY_TAG = "trophy";
 /** A trophy on a vampire: "it cannot be awarded again" (p. 9). An
  *  unawarded one sits in its controller's play area with no effect. */
 export const TROPHY_AWARDED_TAG = "trophyAwarded";
-
-/** Is this minion Red List (p. 41)? */
-export function isRedList(m: MinionState): boolean {
-  return m.attached.some((p) => p.tags.includes(RED_LIST_TAG));
-}
 
 /** The clan a minion is a slave to (p. 41), or null for a free minion. */
 export function slaveClanOf(m: MinionState): string | null {
@@ -2254,13 +2325,48 @@ export function mayTakeEquipment(
  * "This ally cannot have or use equipment (or retainers)" (Bone Shambler,
  * Gravebound Drone). Read off the minion's OWN card text — an ally carries
  * it as a self-attached entry — so a piece of equipment already on some
- * other minion can never make this true by accident.
- * docs/wraith-zombie-design.md §4
+ * other minion can never make this true by accident. A merged vampire's text
+ * is on two cards (p. 37).
+ *
+ * `tags` are the incoming card's. He "can equip with an equipment that is a
+ * location in play" (Beast, Enkidu) [LSJ 20050315]: such a card "does not
+ * count as equipment while in play" (Living Manse).
+ * docs/wraith-zombie-design.md §4, docs/sabbat-clans-design.md §8
  */
-export function cannotBeEquipped(m: MinionState, kind: "equipment" | "retainer"): boolean {
-  const st = m.attached.find((e) => e.card.id === m.id)?.statics.cannotBeEquipped;
-  if (!st) return false;
-  return kind === "equipment" ? true : st.retainers === true;
+export function cannotBeEquipped(
+  m: MinionState,
+  kind: "equipment" | "retainer",
+  tags: readonly string[] = [],
+): boolean {
+  if (kind === "equipment" && tags.includes("notEquipment")) return false;
+  return m.attached.some((e) => {
+    const st = isOwnCard(m, e.card.id) ? e.statics.cannotBeEquipped : undefined;
+    return st !== undefined && (kind === "equipment" || st.retainers === true);
+  });
+}
+
+/** The types that are "action cards": each is played as an action. */
+const ACTION_CARD_TYPES: readonly PlayCostCardType[] = ["action", "politicalAction", "ally", "retainer", "equipment"];
+export const playedAsAction = (types: readonly PlayCostCardType[]): boolean =>
+  types.some((t) => ACTION_CARD_TYPES.includes(t));
+
+/**
+ * The card on this minion that stops it from playing a card of these types,
+ * or null: "cannot recruit allies or employ retainers" (Depravity), "cannot
+ * play action cards" (Beast). `types` are what the card is played as
+ * (`CardHandler.costTypes` with a mode), so the combat half of an
+ * Action/Combat card stays playable [PIB 20150924-2]. Asked once, where the
+ * engine collects every play (`handlerOptions`), so a new card type or a
+ * bespoke handler can't miss it. docs/sabbat-clans-design.md §8
+ */
+export function playBar(m: MinionState, types: readonly PlayCostCardType[]): PermanentInPlay | null {
+  return (
+    m.attached.find(
+      (p) =>
+        (p.statics.cannotPlayCardTypes ?? []).some((t) => types.includes(t)) ||
+        (p.statics.cannotPlayActionCards === true && playedAsAction(types)),
+    ) ?? null
+  );
 }
 
 /** The minions `seat` may put a location on when they take control of it:
@@ -2871,6 +2977,9 @@ export interface PricedCard {
    *  docs/retainer-wave-design.md §4 */
   requiresClans?: string[];
   tags?: string[];
+  /** The titles the card requires (`requiresTitles`), for a vampire that pays
+   *  to meet them (Matteus). */
+  requiresTitles?: VampireTitle[];
   /** "Minion cards that CHANGE THE TARGET OF A BLEED" (Narrow Minds) —
    *  what the card does, not what it is. docs/events-design.md §3 */
   redirectsBleed?: boolean;
@@ -2971,6 +3080,14 @@ export function activePlayCostMods(
         // can never come from one, and neither can a target-scoped one.
         if (mod.minions === "bearer" || mod.onTarget) continue;
         if (mod.controllerOnly && payerSeat !== undefined && payerSeat !== seat.id) continue;
+        // "…cost LASOMBRA 1 fewer blood" (the Path masters): no "you", so
+        // the clan's vampires under any Methuselah pay less.
+        if (
+          mod.payerClan !== undefined &&
+          !(minion?.kind === "vampire" && minion.clan != null && mod.payerClan.includes(minion.clan))
+        ) {
+          continue;
+        }
         mods.push(mod);
       }
     }
@@ -3096,6 +3213,11 @@ export function playCostFor(
   // "…again this turn, with the cost increased by 1 blood (cumulative)"
   // (Nocturn). docs/lasombra-design.md §8.8
   blood += minion?.actionSurcharge?.[card.name] ?? 0;
+  // "…may burn 1 additional blood to play an action card that requires an
+  // archbishop or cardinal" (Matteus), when his own title doesn't meet it.
+  if (minion && card.requiresTitles && card.requiresTitles.length > 0 && playedAsAction(played.types)) {
+    blood += titleSurcharge(minion, card.requiresTitles) ?? 0;
+  }
   // "Does not burn blood to pay the cost" (Dragos): after every other
   // modifier, so a surcharge is waived too. The pool part stands.
   return { blood: waived ? 0 : Math.max(0, blood), pool: Math.max(0, pool) };
@@ -3925,6 +4047,13 @@ export function pollingOptionsFor(
   const caller = rf.callingMinion ? findMinion(state, rf.callingMinion) : null;
   const againstToll =
     caller?.attached.reduce((n, p) => n + (p.statics.voteTollAgainst?.blood ?? 0), 0) ?? 0;
+  // What a vampire burns once, at the tally, for casting against. Not asked
+  // of the voter here: one with no blood casts freely.
+  const tallyTax = tallyTaxAgainst(state, rf);
+  const atTally = (voter: MinionState, toll: number): number =>
+    castsIn(rf).some((v) => v.minion === voter.id && !v.inFavor)
+      ? 0
+      : Math.max(0, Math.min(tallyTax, voter.blood - toll));
   /** `voter` is the vampire casting, when the source is one — a toll is
    *  paid in BLOOD, so only a minion can pay it, and a card or Edge vote
    *  is untolled by construction. Once the voter has cast, its votes are
@@ -3962,12 +4091,14 @@ export function pollingOptionsFor(
       // A voter who cannot pay cannot vote that way — the option is not
       // offered, rather than offered and then failing.
       if (toll > 0 && voter!.blood < toll) continue;
+      const later = voter && !inFavor ? atTally(voter, toll) : 0;
       options.push({
         id: `vote:${source}:${inFavor ? "for" : "against"}`,
         kind: "castVote",
         label:
           `${label}: ${n} ${unit}${n > 1 ? "s" : ""} ${inFavor ? "for" : "against"}` +
           (toll > 0 ? ` (burn ${toll} blood)` : ""),
+        ...(later > 0 ? { tallyTax: later } : {}),
         source,
         count: n,
         inFavor,
@@ -4023,7 +4154,9 @@ export function pollingOptionsFor(
       for (const inFavor of [true, false]) {
         if (direction !== null && direction !== inFavor) continue;
         if (!vampireMayVoteThatWay(rf, m, inFavor)) continue;
+        const later = inFavor ? 0 : atTally(m, 1);
         options.push({
+          ...(later > 0 ? { tallyTax: later } : {}),
           id: `vote:blood:${m.id}:${offerIndex}:${inFavor ? "for" : "against"}`,
           kind: "castVote",
           label: `${m.name}: burn 1 blood for ${n} vote${n > 1 ? "s" : ""} ${
@@ -4060,7 +4193,15 @@ export function pollingOptionsFor(
     // "…burning the Edge is worth 1 ADDITIONAL vote" (Eat the Rich) — the
     // count is the option's, so the tally reads it without knowing why.
     // docs/in-this-referendum-design.md §2
-    both("edge", 1 + (rf.edgeVoteBonus ?? 0), "Burn the Edge");
+    //
+    // "When you burn the Edge for a vote, you gain an additional vote"
+    // (Vincent Day): his controller's, and part of the Edge's vote, so both
+    // go one way. In torpor too [LSJ 20011022].
+    // docs/sabbat-clans-design.md §8
+    const own = getSeat(state, seat)
+      .minions.flatMap((m) => m.attached)
+      .reduce((n, p) => n + (p.statics.edgeVoteBonus ?? 0), 0);
+    both("edge", 1 + (rf.edgeVoteBonus ?? 0) + own, "Burn the Edge");
   }
   // A Methuselah's card-granted votes ("you get +3 votes", Ventrue
   // Headquarters): one source per granting card (p. 28, "or other
@@ -4085,10 +4226,15 @@ export function pollingOptionsFor(
   // its uncast votes with it. One source per card and seat: `voteGrants`
   // is keyed by card with one seat, and cannot hold it.
   // docs/malkavian-design.md §12.3
+  //
+  // "YOU get 1 additional vote during each POLITICAL ACTION" (City Gangrel
+  // Connections): the same for its controller alone, and never in a blood
+  // hunt, which "is not an action" (p. 35). docs/sabbat-clans-design.md §8
   for (const s of state.seats) {
     if (s.ousted) continue;
     for (const p of s.permanents) {
-      const n = p.statics.votePerSeat ?? 0;
+      const yours = s.id === seat && rf.variant === "political" ? (p.statics.controllerPoliticalVotes ?? 0) : 0;
+      const n = (p.statics.votePerSeat ?? 0) + yours;
       const source = `table:${p.card.id}:${seat}`;
       if (n > 0 && !rf.usedSources.includes(source)) both(source, n, p.card.name);
     }

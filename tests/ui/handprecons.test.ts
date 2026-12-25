@@ -15,16 +15,42 @@ import { handPreconCards, handPrecons, handPreconSource } from "../../src/ui/han
 import { buildTable, type TableConfig } from "../../src/ui/newgame.ts";
 
 const file = catalogJson as unknown as CatalogFile;
-const index = indexCatalog(file);
 const all = handPrecons(file);
 const find = (set: string, name: string) => all.find((p) => p.set === set && p.name === name);
 
-// Positive control: a real deck that hand play carries, with vampires and
-// library cards played by hand. Anarch Barons held this place until Bundle H,
-// which builds its cards wave by wave.
+// Positive control: a deck that hand play carries. No half-built precon does
+// any more: Bundle I's wave I9 built the last two whole. So this catalogue
+// lists those two as half-built, with a vampire and two library cards of
+// theirs printed under names that the pool doesn't have. The importer asks
+// the registry what's built, so a new name is what makes them unbuilt, and no
+// later wave can change that.
 const DEALABLE = { set: "Black Hand", name: "Nosferatu antitribu" };
-const dealableFile: CatalogFile = file;
-const findDealable = () => find(DEALABLE.set, DEALABLE.name);
+const UNBUILT: Record<string, string> = {
+  "Kendrick (G2)": "Unbuilt Kendrick",
+  "Brick Laying": "Unbuilt Laying",
+  "Deploy the Hand": "Unbuilt Deploy",
+};
+const precons = (registryJson as unknown as { precons: PreconDeck[] }).precons;
+const wholeDeck = (set: string, name: string): PreconDeck => {
+  const deck = precons.find((p) => p.set === set && p.name === name);
+  if (!deck) throw new Error(`no ${set} ${name}`);
+  return deck;
+};
+const dealableFile: CatalogFile = {
+  ...file,
+  cards: file.cards.map((c) => {
+    const name = UNBUILT[c.name];
+    return name === undefined ? c : { ...c, name, printedName: name, status: "absent" as const };
+  }),
+  handPrecons: [
+    ...(file.handPrecons ?? []),
+    wholeDeck(DEALABLE.set, DEALABLE.name),
+    wholeDeck("Black Hand", "Toreador antitribu"),
+  ],
+};
+const index = indexCatalog(dealableFile);
+const listed = handPrecons(dealableFile);
+const findDealable = (name = DEALABLE.name) => listed.find((p) => p.set === DEALABLE.set && p.name === name);
 // Negative control: Create Gargoyle becomes a minion, which hand play has no
 // rule for. (Sabbat War's Brujah antitribu held this place until wave 138
 // built it whole.)
@@ -46,13 +72,18 @@ describe("the half-built legacy precons", () => {
   // §13.2 (0.13.44): Deploy the Hand is played by hand, and wave 138 built
   // Wooden Stake, the last card between this deck and the table.
   it("Black Hand's Toreador antitribu is dealable, now that Wooden Stake is built", () => {
-    const p = find("Black Hand", "Toreador antitribu");
+    const p = findDealable("Toreador antitribu");
     expect(p).toBeDefined();
+    expect(p!.byHand).toBeGreaterThan(0);
     expect(p!.dealable).toBe(true);
     expect(p!.blocked).toEqual([]);
     // And no deck is held back by the three cards Tool 1 carries.
     const tool1 = ["Deploy the Hand", "Sabbat Threat", "Antediluvian Awakening"];
     expect(all.flatMap((d) => d.blocked.map((b) => b.name)).filter((n) => tool1.includes(n))).toEqual([]);
+  });
+
+  it("lists neither of Black Hand's two decks now that they're whole", () => {
+    for (const name of ["Nosferatu antitribu", "Toreador antitribu"]) expect(find("Black Hand", name), name).toBeUndefined();
   });
 
   it("offers a deck whose every card is built or played by hand", () => {
@@ -63,8 +94,8 @@ describe("the half-built legacy precons", () => {
     expect(p!.byHand).toBeGreaterThan(0);
     expect(p!.dealable).toBe(true);
     // One of its library cards that is played by hand, because it isn't built.
-    const cards = handPreconCards(file, DEALABLE.set, DEALABLE.name)!;
-    expect(cards.find((c) => c.card.name === "Steam Tunnels")?.card.status).toBe("absent");
+    const cards = handPreconCards(dealableFile, DEALABLE.set, DEALABLE.name)!;
+    expect(cards.find((c) => c.card.name === "Unbuilt Laying")?.card.status).toBe("absent");
   });
 
   it("NEGATIVE: greys out a deck with a card hand play refuses, and says why", () => {

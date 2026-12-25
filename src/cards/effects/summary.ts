@@ -60,6 +60,8 @@ export const EFFECT_TAGS: Record<EffectPrimitive["kind"], PlayEffectTag | null> 
   unlockOnBleedSuccess: "unlock",
   actionUnlockMinion: "unlock",
   actionLockMinion: "deny",
+  actionBurnHavenOrLock: "deny",
+  actionStripTitle: "deny",
   actionDamageMinion: "damage",
   actionTorporVampire: "damage",
   torporCombatOpponent: "damage",
@@ -122,7 +124,7 @@ export const EFFECT_TAGS: Record<EffectPrimitive["kind"], PlayEffectTag | null> 
   actionGainPool: "poolGain",
   eachOwnReadyVampireBloodToPool: "poolGain",
   burnTorpidVampire: "deny",
-  burnRecentVampire: "deny",
+  burnVampire: "deny",
   burnLocation: "deny",
   burnCostlyWeapon: "deny",
   rearrangeEquipment: "board",
@@ -163,6 +165,7 @@ export const EFFECT_TAGS: Record<EffectPrimitive["kind"], PlayEffectTag | null> 
   bloodOnBleedSuccess: "bloodGain",
   bloodPerVoteMargin: "bloodGain",
   bloodToUncontrolledKin: "bloodGain",
+  eachKinBloodToUncontrolled: "bloodGain",
   combatBloodStore: "bloodGain",
   combatBloodDrain: "steal",
   strikeBurnAllyOrRetainer: "damage",
@@ -206,6 +209,7 @@ export const EFFECT_TAGS: Record<EffectPrimitive["kind"], PlayEffectTag | null> 
   opposingStrength: "combat",
   strikeWeaponDamage: "combat",
   strikesUndodgeableRound: "combat",
+  firstStrikeThisRound: "combat",
   swapStrikeOrder: "combat",
   handSizeOnNextRound: "combat",
   strikeStealEquipment: "combat",
@@ -258,6 +262,7 @@ export const EFFECT_TAGS: Record<EffectPrimitive["kind"], PlayEffectTag | null> 
   mirrorPoolLossToCaller: "poolDrain",
   attachFromAshHeapOnPass: "votes",
   forceAbstain: "votes",
+  changeVotes: "votes",
   modifyAllVotes: "votes",
   modifyVotes: "votes",
   restrictVotes: "votes",
@@ -266,6 +271,8 @@ export const EFFECT_TAGS: Record<EffectPrimitive["kind"], PlayEffectTag | null> 
   discardPhaseUnlockOnBleed: "unlock",
   lockCardToUnlockBearer: "unlock",
   unlockActor: "unlock",
+  // The hunt's referendum isn't called (Rebirth), as `cancelReferendum`.
+  noBloodHunt: "deny",
   unlockAfterResolution: "unlock",
   unlockMinion: "unlock",
   lockSelfUnlockOther: "unlock",
@@ -283,6 +290,7 @@ export const EFFECT_TAGS: Record<EffectPrimitive["kind"], PlayEffectTag | null> 
   actionOnPermanent: "deny",
   actionRemoveFromAshHeap: "deny",
   actionStun: "deny",
+  actionMakeRedList: "makesRedList",
   burnIfNotBlocking: "deny",
   cancelReferendum: "deny",
   // A second choice of strike, once the other strike is known.
@@ -350,6 +358,7 @@ export const EFFECT_TAGS: Record<EffectPrimitive["kind"], PlayEffectTag | null> 
   refAttachToChosen: "board",
   refPutInPlay: "board",
   refPutInPlayOnSeats: "board",
+  refSeatCounters: "damage",
   // Cards back from the ash heap: no "cards" currency, so `board`.
   refAshHeapToLibrary: "board",
   strikeAttachToVictim: "board",
@@ -392,6 +401,7 @@ const STATIC_TAGS: Partial<Record<keyof PermanentStatics, PlayEffectTag>> = {
   bleed: "bleed",
   bleedAgainstPrey: "bleed",
   bleedPerAttached: "bleed",
+  bleedPerTargetAshVampire: "bleed",
   bleedFromCopy: "bleed",
   bleedFromClanBlood: "bleed",
   stealth: "stealth",
@@ -401,6 +411,8 @@ const STATIC_TAGS: Partial<Record<keyof PermanentStatics, PlayEffectTag>> = {
   voteBonus: "votes",
   ownBloodHuntControllerVotes: "votes",
   ownBloodVote: "votes",
+  controllerPoliticalVotes: "votes",
+  edgeVoteBonus: "votes",
   votesAfterEdgeBurned: "votes",
   strength: "combat",
   strengthFromLastRound: "combat",
@@ -427,6 +439,7 @@ const STATIC_TAGS: Partial<Record<keyof PermanentStatics, PlayEffectTag>> = {
   cannotBlockClans: "deny",
   cannotRushClans: "deny",
   cannotPlayCardTypes: "deny",
+  cannotPlayActionCards: "deny",
   cannotPlayCardNames: "deny",
   untargetableByOthers: "deny",
   opposingCannotCombatEnds: "deny",
@@ -444,6 +457,7 @@ const PERMANENT_TAGS: Record<string, PlayEffectTag | PlayEffectTag[]> = {
   bloodToPool: "poolGain",
   actionPoolGain: "poolGain",
   unlockDrain: "poolDrain",
+  unlockDrainOrBurnVampire: "poolDrain",
   unlockToll: "poolDrain",
   leaveReadyDrain: "poolDrain",
   combatLeaveDrain: "poolDrain",
@@ -456,7 +470,10 @@ const PERMANENT_TAGS: Record<string, PlayEffectTag | PlayEffectTag[]> = {
   discardForIntercept: "intercept",
   interceptForBlood: "intercept",
   strengthForBlood: "combat",
+  setRange: "combat",
   lockToChangeVotes: "votes",
+  forcesAbstention: "votes",
+  reduceBleedForBlood: "prevent",
   burnToFailBlock: "stealth",
   gainIfAbstained: "bloodGain",
   freeDiscardUnlockOnPass: "unlock",
@@ -518,7 +535,20 @@ export function summariseEffects(effects: readonly EffectPrimitive[]): PlayEffec
     // The same primitive, with a hand strike in it (Stutter-Step superior).
     if (e.kind === "strikeDodge" && e.withHandStrike) add(byTag, "strikeAndDodge");
     if (e.kind === "strikeHandBonus" && e.endsCombatAfter) add(byTag, "endsCombatAfter");
+    if (e.kind === "actionUnlockMinion" && e.unlockActor) add(byTag, "unlocksActor");
     if (e.kind === "actionDamageMinion" || e.kind === "actionBurnLife") add(byTag, "hurtsTarget");
+    if (e.kind === "actionBurnHavenOrLock") {
+      add(byTag, "locksTarget");
+      if (e.damage !== undefined) {
+        add(byTag, "damage", e.damage);
+        add(byTag, "hurtsTarget");
+      }
+    }
+    if (e.kind === "actionEnterCombat" && e.againstRedList) add(byTag, "huntsRedList");
+    if (e.kind === "refAttachToChosen" && e.votesPerRedList) add(byTag, "makesRedList");
+    if (e.kind === "burnVampire" ||e.kind === "burnTorpidVampire") add(byTag, "burnsVampire");
+    // Kindred Coercion's X vampires are picked, and priced, one at a time.
+    if (e.kind === "changeVotes" || (e.kind === "forceAbstain" && !e.xTargets)) add(byTag, "silence");
     if (e.kind === "handStrikesAggravated") add(byTag, "aggravatedHands", e.bloodCost ?? 0);
     // Force of Will: the price of the action, whatever comes of it.
     if (e.kind === "selfDamageAfterAction" && e.evenIfBlocked) add(byTag, "hurtsActor", e.amount);

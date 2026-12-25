@@ -20,7 +20,9 @@
  */
 import { describe, expect, it } from "vitest";
 import catalogFile from "../../src/cards/catalog.json";
+import registryFile from "../../src/cards/registry.json";
 import type { CatalogCard, CatalogFile } from "../../src/cards/catalog.ts";
+import type { PreconDeck } from "../../src/cards/types.ts";
 import { handSpecFor, registryFor } from "../../src/cards/effects/handplay.ts";
 import { redactFor } from "../../src/engine/agent.ts";
 import type { DecisionPoint, GameEvent, GameState, HandCardDef, MinionState } from "../../src/engine/index.ts";
@@ -28,7 +30,7 @@ import { VtesEngine, currentIntercept, findMinion } from "../../src/engine/index
 import { sightOf } from "../../src/engine/wire.ts";
 import { handCardDef, readLook } from "../../src/ui/handcards.ts";
 import { handPrecons } from "../../src/ui/handprecons.ts";
-import { makeAlly, makeMinion, testRegistry, threeSeatGame } from "../engine/fixtures.ts";
+import { makeAlly, makeMinion, registryWithout, threeSeatGame } from "../engine/fixtures.ts";
 
 const catalog = catalogFile as unknown as CatalogFile;
 const card = (name: string): CatalogCard => {
@@ -81,7 +83,9 @@ function table(opts: { courier?: boolean; locked?: boolean } = {}): GameState {
   return state;
 }
 
-const engineFor = (state: GameState): VtesEngine => new VtesEngine(state, registryFor(state, testRegistry));
+/** Courier is built since Bundle I wave I7; here he stays the hand card. */
+const BASE = registryWithout(COURIER);
+const engineFor = (state: GameState): VtesEngine => new VtesEngine(state, registryFor(state, BASE));
 const ids = (dp: DecisionPoint | null): string[] => (dp ? dp.options.map((o) => o.id) : []);
 const tool = (id: string, answer: string): string => `choice:${COURIER}:${id}:hand:${answer}`;
 /** A Courier's bleed window: one that offers a Courier tool by hand. */
@@ -469,7 +473,10 @@ describe("'-1 intercept when attempting to block a vampire', by the engine", () 
 // ---------------------------------------------------------------------------
 
 describe("Black Hand / Nosferatu antitribu", () => {
-  const deckOf = (file: CatalogFile) => handPrecons(file).find((p) => p.name === "Nosferatu antitribu" && p.set === "Black Hand");
+  // Whole since Bundle I wave I9, so its list is read as a half-built one.
+  const { precons } = registryFile as unknown as { precons: PreconDeck[] };
+  const list = precons.filter((p) => p.name === "Nosferatu antitribu" && p.set === "Black Hand");
+  const deckOf = (file: CatalogFile) => handPrecons({ ...file, handPrecons: list })[0];
 
   // Dealable from step 5 (0.13.51) until §14.16 (0.13.52), whose audit
   // refused Cailean's "skip the Determine Range step", and dealable again
@@ -482,11 +489,15 @@ describe("Black Hand / Nosferatu antitribu", () => {
     expect(deck!.dealable).toBe(true);
   });
 
-  it("NEGATIVE control: with Cailean's skip in other words, Cailean blocks it again", () => {
+  it("NEGATIVE control: with Cailean unbuilt and his skip in other words, Cailean blocks it again", () => {
+    // He is built since Bundle I wave I3, and a built card is never read, so
+    // this catalogue has him unbuilt.
     const other: CatalogFile = {
       ...catalog,
       cards: catalog.cards.map((c) =>
-        c.name === "Cailean (G2)" ? { ...c, text: c.text.replace("for that round. If", "for the combat. If") } : c,
+        c.name === "Cailean (G2)"
+          ? { ...c, status: "absent" as const, text: c.text.replace("for that round. If", "for the combat. If") }
+          : c,
       ),
     };
     const deck = deckOf(other)!;
@@ -494,10 +505,14 @@ describe("Black Hand / Nosferatu antitribu", () => {
     expect(deck.dealable).toBe(false);
   });
 
-  it("NEGATIVE control: with Courier's look unread, Courier blocks it", () => {
+  it("NEGATIVE control: with Courier unbuilt and his look unread, Courier blocks it", () => {
+    // He is built since Bundle I wave I7, and a built card is never read, so
+    // this catalogue has him unbuilt.
     const unread: CatalogFile = {
       ...catalog,
-      cards: catalog.cards.map((c) => (c.name === COURIER ? { ...c, text: c.text.replace("the top card", "the top two cards") } : c)),
+      cards: catalog.cards.map((c) =>
+        c.name === COURIER ? { ...c, status: "absent" as const, text: c.text.replace("the top card", "the top two cards") } : c,
+      ),
     };
     const deck = deckOf(unread)!;
     expect(deck.blocked.map((b) => b.name)).toEqual([COURIER]);

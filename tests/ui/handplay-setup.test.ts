@@ -202,7 +202,8 @@ describe("handCardDef", () => {
     expect("def" in seraphCard && seraphCard.def.requiresTag).toBe("seraph");
     const both = handCardDef({ ...card("Knotted Cord"), text: "Requires a Black Hand Seraph.\nGain 1 pool." });
     expect("refused" in both && both.refused).toMatch(/requirement can't be checked yet/);
-    expect(why("Rebirth")).toBe(`its requirement can't be checked yet: "Requires a Red List minion."`);
+    // Rebirth held this place until J2 built it.
+    expect(why("Priority Shift")).toBe(`its requirement can't be checked yet: "Requires a ready, titled, non-Red List vampire."`);
     // Magaji is a title since 0.12.47 (§9.7 group 2), so it is checked now.
     expect(why("Belonging Grants Protection")).toBe("ADMITTED");
     expect(why("Auto-da-fé")).toMatch(/Inquisitor/);

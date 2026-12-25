@@ -442,8 +442,13 @@ function levelOf(o: Extract<LegalOption, { kind: "playCard" }>): string | null {
   return o.mode === "superior" ? "Superior" : o.mode === "basic" ? "Basic" : null;
 }
 
+/** What a directed action costs this vampire extra (Talons of the Dead). */
+function surchargeText(o: { surcharge?: number }): string | null {
+  return o.surcharge ? `Costs ${o.surcharge} extra blood` : null;
+}
+
 function costText(o: Extract<LegalOption, { kind: "playCard" }>): string | null {
-  const blood = (o.cost?.blood ?? 0) + (o.more?.blood ?? 0);
+  const blood = (o.cost?.blood ?? 0) + (o.more?.blood ?? 0) + (o.surcharge ?? 0);
   const pool = (o.cost?.pool ?? 0) + (o.more?.pool ?? 0);
   return (
     [blood > 0 ? `${blood} blood` : "", pool > 0 ? `${pool} pool` : ""].filter(Boolean).join(", ") ||
@@ -509,7 +514,8 @@ function tileFor(ctx: Ctx, o: LegalOption): ChoiceTile {
       return make(o.label === "pass" ? "Pass" : o.label);
     case "takeAction": {
       const m = o.minion;
-      const must = o.label.includes("(mandatory)") ? "Mandatory" : null;
+      const extra = surchargeText(o);
+      const must = join(o.label.includes("(mandatory)") ? "Mandatory" : null, extra);
       const owner = findCard(ctx, m)?.seat;
       if (o.action === "bleed" && owner) {
         const prey = preyOf(ctx.state, owner);
@@ -531,14 +537,14 @@ function tileFor(ctx: Ctx, o: LegalOption): ChoiceTile {
       if (o.action === "leaveTorpor") return make(who(m, "Leave torpor"), factsOf(m), scan(m));
       if (o.targetMinion && o.action === "diablerize") {
         const t = o.targetMinion;
-        return make(who(m, `Diablerise ${nameOf(ctx, t)}`), factsOf(t), scan(t));
+        return make(who(m, `Diablerise ${nameOf(ctx, t)}`), join(factsOf(t), must), scan(t));
       }
       if (o.targetMinion && o.action === "rescue") {
         const t = o.targetMinion;
         const pay = /\(pay (\d+)\/(\d+)\)/.exec(o.label);
         return make(
           who(m, `Rescue ${nameOf(ctx, t)}`),
-          pay ? `Blood: rescuer ${pay[1]}, rescued ${pay[2]}` : factsOf(t),
+          join(pay ? `Blood: rescuer ${pay[1]}, rescued ${pay[2]}` : factsOf(t), extra),
           scan(t),
         );
       }
@@ -592,7 +598,7 @@ function tileFor(ctx: Ctx, o: LegalOption): ChoiceTile {
       const actor = o.kind === "useEntryAction" ? scan(o.minion) : null;
       const title = unprefixed(unprefixed(o.label, source), ctx.menu ? actor : null);
       const on = !ctx.menu && source && !title.includes(source) ? `On ${source}` : null;
-      return make(title, on, source);
+      return make(title, o.kind === "useEntryAction" ? join(on, surchargeText(o)) : on, source);
     }
     case "castVote": {
       const cut = o.label.lastIndexOf(": ");
@@ -612,6 +618,7 @@ function tileFor(ctx: Ctx, o: LegalOption): ChoiceTile {
           burns ? `Burn 1 blood for ${votes}` : votes,
           from ? from[2]! : null,
           o.toll ? `costs ${o.toll} blood` : null,
+          o.tallyTax ? `burns ${o.tallyTax} blood at the tally` : null,
         ),
         scan(source),
       );

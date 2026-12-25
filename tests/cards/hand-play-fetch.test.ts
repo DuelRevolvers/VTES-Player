@@ -71,7 +71,7 @@ function board(play: string, hand?: HandVampireDef) {
   let registry: HandlerRegistry = testRegistry;
   if (hand) {
     state.handPlay = { cards: {}, vampires: { [String(hand.id)]: hand } };
-    registry = registryFor(state, testRegistry);
+    registry = registryFor(state, testRegistry[hand.name] ? registryWithout(hand.name) : testRegistry);
   }
   const v1 = find(state, "V1");
   Object.assign(v1, { capacity: 6, blood: 5, clan: "Toreador", sect: "camarilla", sterile: false });

@@ -161,6 +161,7 @@ export const EVENT_SIGHT: { [K in GameEvent["type"]]: Sight<EventOf<K>> } = {
   PermanentMoved: PUBLIC,
   PermanentSetAside: PUBLIC,
   RedListMarked: PUBLIC,
+  RedListGained: PUBLIC,
   TrophyAwarded: PUBLIC,
   MinionSectChanged: PUBLIC,
   HuntingGroundUsed: PUBLIC,
@@ -206,6 +207,7 @@ export const EVENT_SIGHT: { [K in GameEvent["type"]]: Sight<EventOf<K>> } = {
   CardsRevealed: { saw: (e, v) => e.to === v, ids: ["cards"], names: [], rekey: false },
   PermanentEnteredPlay: PUBLIC,
   CountersChanged: PUBLIC,
+  PermanentCountersChanged: PUBLIC,
   PermanentBurned: PUBLIC,
   // Contested cards are turned face down (p. 17), but everybody knows which
   // they are: they were in play a moment ago.

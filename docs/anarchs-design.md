@@ -1002,7 +1002,7 @@ Ramona and Kurt work in torpor [LSJ 20011022].
 
 **Hidden cards.** Each look emits `CardsRevealed` to one seat.
 
-- **Gerard** (`unlockPeekPreyHand`): the seeded generator chooses the card. After
+- **Gerard** (`peekPreyHand`): the seeded generator chooses the card. After
   that, his controller sees it face up in the prey's hand, as with Fortune
   Teller. The prey sees that a card was looked at, and not which one.
 - **Kurt:** every library stays face down in every view, his controller's

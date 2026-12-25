@@ -669,14 +669,16 @@ describe("handCardDef: cancelling as it is played", () => {
 
 describe("handCardDef: effects no tool applies (§9.4 gap 4)", () => {
   it.each([
-    // Sense Death is a plain rush, admitted in 0.12.37; Big Game's combat
-    // is no Discipline line, so it can't be read as one.
-    ["Big Game", /starts a combat/],
+    // Sense Death is a plain rush, admitted in 0.12.37; Siren's Lure starts
+    // its combat after the action, so it can't be read as one. Big Game held
+    // this place until J2 built it.
+    ["Siren's Lure", /starts a combat/],
     ["Legend of the Leopard", /taking control/],
     ["Corruption", /taking control|counters that mean something/],
     // Its [SER] vote bar is read first since 0.12.44; its counters refuse it too.
     ["Velvet Tongue", /counters that mean something|restricts an opponent.*cannot cast votes/],
-    ["Inquisition", /title change/],
+    // Inquisition held this place until I11 built it.
+    ["Framing an Ancient Grudge", /title change/],
     ["Gestalt", /Discipline grant/],
     ["The Portrait", /further action/],
     // Memory's Fading Glimpse held this place until F6 built it (0.13.24).
@@ -698,7 +700,7 @@ describe("handCardDef: effects no tool applies (§9.4 gap 4)", () => {
   });
 
   it("admits the cards a move path now reaches", () => {
-    for (const name of ["Scarlet Lore", "Clio's Kiss", "Coroner's Contact", "Whispers from the Dead", "Bay and Howl"]) {
+    for (const name of ["Scarlet Lore", "Clio's Kiss", "Coroner's Contact", "Whispers from the Dead", "Convergence"]) {
       expect(why(name), name).toBe("ADMITTED");
     }
   });

@@ -108,8 +108,18 @@ export function replay(setup: GameSetup, commands: CommandLogEntry[]): VtesEngin
  * vampire voting the same way. Every other id is itself, and one that isn't
  * offered still fails loudly in `choose`. Only a vote asks the engine for its
  * options here, so a long replay costs no more.
+ *
+ * The rush into a marked Red List minion is the other one: it was the
+ * minion's own card's, `act:<card>:<id>:rush:<actor>:<target>`, and is now the
+ * rulebook's, `redlist:rush:<actor>:<target>` (docs/red-list-design.md §8).
  */
 export function loggedOption(engine: VtesEngine, id: string): string {
+  const rush = /^act:.+:rush:(.+)$/.exec(id);
+  if (rush) {
+    const now = `redlist:rush:${rush[1]}`;
+    const offered = (engine.decision()?.options ?? []).map((o) => o.id);
+    return !offered.includes(id) && offered.includes(now) ? now : id;
+  }
   const old = /^vote:(.+):(for|against)$/.exec(id);
   if (!old || old[1]!.startsWith("ballot:")) return id;
   const options = engine.decision()?.options ?? [];

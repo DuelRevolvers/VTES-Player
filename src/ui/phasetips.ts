@@ -57,6 +57,8 @@ export const WINDOW_TIP: Record<WindowId, string> = {
     "The action is under way. The acting minion can add stealth, and a Methuselah who may block can add intercept and try to block.",
   "action.afterResolution":
     "The action has resolved. Cards played after an action resolves go now.",
+  "action.afterDiablerie":
+    "The diablerie succeeded. Cards played before the blood hunt go now.",
   "action.afterBlockCombat":
     "The block's combat is over and the action is still blocked. Cards played after a combat with a blocking minion go now.",
   "action.beforeReferendum":

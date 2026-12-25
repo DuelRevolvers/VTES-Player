@@ -221,3 +221,47 @@ describe("negative space", () => {
     expect(decide(state, [HAND, DODGE])).toBe(HAND.id);
   });
 });
+
+describe("setting the range (Cailean, Michael diCarlo, Omael Kuman)", () => {
+  const PASS: LegalOption = { id: "pass", kind: "pass", label: "pass" };
+  const set = (to: "close" | "long", armed: boolean, cost = 0): LegalOption => ({
+    id: `set:${to}`,
+    kind: "useAbility",
+    label: `Set the range to ${to}`,
+    source: "c1",
+    params: {},
+    setsRange: { to, blood: cost, rangedStrikeAvailable: armed },
+  });
+  /** V1's blood and strength against W's, and a gun on W. */
+  const facing = (mine: number, foeStrength: number, gun = false): GameState => {
+    const state = inCombat("close", 9);
+    for (const m of state.seats.flatMap((s) => s.minions)) {
+      if (m.id === "V1") m.blood = mine;
+      if (m.id !== "W") continue;
+      m.strength = foeStrength;
+      if (gun) m.attached.push({ card: { id: "g", name: ".44 Magnum" }, locked: false, usedThisPhase: false, statics: {}, tags: ["weapon", "gun"] });
+    }
+    return state;
+  };
+  const both = (armed: boolean, cost = 0): LegalOption[] => [PASS, set("close", armed, cost), set("long", armed, cost)];
+
+  it("long with a strike that reaches, close without one", () => {
+    expect(decide(facing(5, 1), both(true))).toBe("set:long");
+    expect(decide(facing(5, 1), both(false))).toBe("set:close");
+  });
+
+  it("long, out of reach, when its hands would lose the fight; but not from a gun", () => {
+    expect(decide(facing(2, 5), both(false))).toBe("set:long");
+    expect(decide(facing(2, 5, true), both(false))).toBe("set:close");
+  });
+
+  it("offered only long (Michael), a healthy unarmed vampire leaves it", () => {
+    expect(decide(facing(5, 1), [PASS, set("long", false)])).toBe("pass");
+  });
+
+  it("never pays its last blood, and pays for close only against a gun", () => {
+    expect(decide(facing(1, 1), both(true, 1))).toBe("pass");
+    expect(decide(facing(5, 1), both(false, 1))).toBe("pass");
+    expect(decide(facing(5, 1, true), both(false, 1))).toBe("set:close");
+  });
+});

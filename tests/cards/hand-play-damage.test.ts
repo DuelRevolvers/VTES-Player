@@ -131,6 +131,8 @@ describe("the reader stores the damage a card prints outside a strike", () => {
   });
 
   it("Brick Laying: only the superior line deals it ('As above, and inflict 1 damage')", () => {
+    // Built since Bundle I wave I9. No unbuilt card prints this, and only its
+    // text is read here.
     const d = libraryDef(card("Brick Laying"));
     expect(d.modes.map((m) => m.level)).toEqual(["basic", "superior"]);
     expect(d.modes[0]!.damage).toBeUndefined();

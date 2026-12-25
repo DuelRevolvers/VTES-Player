@@ -79,7 +79,7 @@ function game(opts: { phase?: TurnFrame["phase"]; trophies?: CardSpec[] } = {}):
 }
 
 const ids = (e: VtesEngine): string[] => e.decision()?.options.map((o) => o.id) ?? [];
-const RUSH = `act:${RED}:W:rush:V1:W`;
+const RUSH = "redlist:rush:V1:W";
 
 describe("Red List: the mark and the action (p. 41)", () => {
   it("the Red List tag rides on the minion's own card", () => {
@@ -120,7 +120,9 @@ describe("Red List: the mark and the action (p. 41)", () => {
     const af = state.frames.find((f) => f.kind === "action");
     expect(af?.kind === "action" && af.targetMinion).toBe("W");
     expect(af?.kind === "action" && af.directed).toBe(true);
-    expect(state.eventLog.some((e) => e.type === "StealthModified" && e.delta === 1 && e.source === RED)).toBe(true);
+    expect(state.eventLog.some((e) => e.type === "StealthModified" && e.delta === 1 && e.source === "Red List")).toBe(true);
+    // The rule's one action, and none on the vampire's own card.
+    expect(state.eventLog.filter((e) => e.type === "ActionAnnounced" && e.cardName === RED)).toEqual([]);
     expect(tf.redListActed).toEqual(["V1"]);
   });
 

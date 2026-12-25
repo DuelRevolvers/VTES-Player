@@ -284,6 +284,7 @@ function targetOf(state: GameState, me: SeatId, id: string): Target | null {
         detail: facts(
           p.locked ? "locked" : "unlocked",
           (p.counters ?? 0) > 0 && plural(p.counters ?? 0, "counter"),
+          ...Object.entries(p.namedCounters ?? {}).map(([kind, n]) => n > 0 && plural(n, `${kind} counter`)),
           p.life !== undefined && `${p.life} life`,
         ),
       };

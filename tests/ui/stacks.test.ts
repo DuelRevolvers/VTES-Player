@@ -36,6 +36,8 @@ describe("stackPermanents", () => {
   it("a locked copy, a copy with a counter, and a copy with an option each stay apart", () => {
     expect(shape([copy("a"), copy("b", { locked: true })])).toEqual([["a"], ["b"]]);
     expect(shape([copy("a"), copy("b", { counters: 1 })])).toEqual([["a"], ["b"]]);
+    const vandal = { namedCounters: { vandal: 1 } };
+    expect(shape([copy("a", vandal), copy("b", vandal)])).toEqual([["a"], ["b"]]);
     expect(shape([copy("a"), copy("b")], (id) => id === "b")).toEqual([["a"], ["b"]]);
   });
 

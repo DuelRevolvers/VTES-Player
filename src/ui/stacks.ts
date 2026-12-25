@@ -22,7 +22,7 @@ export interface PermStack {
 
 /** Whether nothing on the entry could tell it from another copy. */
 function plain(p: PermanentInPlay): boolean {
-  return !p.counters && (p.stored ?? []).length === 0 && !p.boonTarget && !p.boonCreditor;
+  return !p.counters && !p.namedCounters && (p.stored ?? []).length === 0 && !p.boonTarget && !p.boonCreditor;
 }
 
 /** Everything about the entry but its id. Two copies with equal keys can

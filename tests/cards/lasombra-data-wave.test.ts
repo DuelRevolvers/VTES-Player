@@ -72,8 +72,8 @@ describe("the opening (§0.2)", () => {
     .map((e) => e.card)
     .filter((c) => c.kind === "crypt");
 
-  it("opens Lasombra 2, 4 and 5 and Kiasyd 4", () => {
-    expect(open).toContainEqual({ clan: "Lasombra", groups: [2, 4, 5] });
+  it("opens Lasombra 2, 4 and 5 and Kiasyd 4; Bundle J added Lasombra 3", () => {
+    expect(open).toContainEqual({ clan: "Lasombra", groups: [2, 3, 4, 5] });
     expect(open).toContainEqual({ clan: "Kiasyd", groups: [4] });
   });
 
@@ -90,6 +90,8 @@ describe("the opening (§0.2)", () => {
   it("admits exactly those 12, the six built, and the later waves', and no other legacy Lasombra or Kiasyd", () => {
     const legacy = crypt
       .filter((c) => c.clan === "Lasombra" || c.clan === "Kiasyd")
+      // Group 3 is Bundle J's: red-list-openings-wave.test.ts lists it.
+      .filter((c) => Number(c.group) !== 3)
       .filter((c) => !c.sets.some((s) => /Fifth|Sabbat V5|New Blood/.test(s)))
       .map((c) => c.id)
       .sort();

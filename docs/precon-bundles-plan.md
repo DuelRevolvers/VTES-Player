@@ -92,3 +92,23 @@ The scan is not a checked-in script. It reads the same inputs as
 list and the re-release rule) and lists each deck's unbuilt card ids. To
 redo it, copy that loop, collect the unbuilt ids per deck instead of a
 count, and take unions over the decks of each bundle.
+
+## 6. The last 18 decks (December 24, 2026)
+
+Bundles A to H are finished, and the owner asked for the rest of the precons
+next. The 18 decks in §4 lack 343 different cards. Few cards are shared, so
+these bundles group decks by what they open, not by what they save. The
+counts are from 0.14.33.
+
+| Bundle, in order | Decks | Vampires | Library | New Discipline |
+| --- | --- | ---: | ---: | --- |
+| I. Sabbat clans | Ventrue antitribu (79%), Nosferatu antitribu (77%), Toreador antitribu (77%), Gangrel antitribu (71%) | 47 | 27 | none |
+| J. Red List | Alastors (80%), Anathema (77%) | 19 | 10 | none |
+| K. Laibon | Guruhi (69%), Ishtarri (69%), Osebo (64%), Akunanse (61%) | 24 | 40 | Abombwe |
+| L. Heirs to the Blood | Salubri antitribu (66%), Samedi (57%), Gargoyles (52%) | 25 | 40 | Valeren, Thanatosis, Visceratika, Flight |
+| M. Followers of Set and Baali | Followers of Set (39%), Baali (51%) | 16 | 34 | Serpentis, Daimoinon |
+| N. Independent clans | Giovanni (52%), Ravnos (46%), Assamite (35%) | 18 | 56 | Chimerstry, Quietus |
+
+The order runs from the least new engine work to the most. Some of the
+"new" Disciplines are already in the pool through other clans, so check
+before you add one.

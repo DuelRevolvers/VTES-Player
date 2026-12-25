@@ -321,7 +321,7 @@ Shapes from docs/anarchs-design.md §8.3 (tests/cards/anarchs-rushes.test.ts) an
 | `statics.silencesOpposingRetainers` | the opposing minion's retainers lose their abilities for the combat | Stanislava |
 | `huntSkipsNextUnlock` | after a successful hunt, no normal unlock in the next unlock phase | Eddie Gaines |
 | `unlockBloodFrom` | in your unlock phase, move blood from your ready vampire of a clan to this one | Ramona |
-| `unlockPeekPreyHand` | in your unlock phase, if ready, look at a random card in your prey's hand | Gerard Rafin |
+| `peekPreyHand` | in your unlock or master phase, if ready, look at a random card in your prey's hand, and with `discards` your prey discards it if it's of that type | Gerard Rafin, Kendrick |
 | `unlockTopToBottom` | in your unlock phase, look at your top library card, and burn blood to move it to the bottom | Kurt Densch |
 | `grantedAction.do: "drawThenDiscard"` | an action that draws cards, then discards down | Beckett |
 | `replaceBonusDraw.onPlay` | the additional draw is asked when the card's as-played window closes, even if its replacement comes later | Ira Rivers |
@@ -363,6 +363,70 @@ and tests/cards/anarchs-merge.test.ts):
 | `permanent.vulnerableTo.bearerCannotBlock` | that vampire can't block the action | Gengis |
 | `permanent.masterSearchGrant` | any other vampire of a clan can search its controller's library for a Discipline master and put it on itself | Lord Ashton |
 | `merged` (crypt) | the `[MERGED]` line: a sect, a title and its city, and `disciplines` (1 for one more level, `"superior"` for superior; only Gengis, Louis Fortier, and Maria Stone, all played by hand, use it). Every advanced vampire needs the field, `{}` if it prints no line, because without it the vampire can't merge | Jeremy MacNeil (ADV) |
+
+Shapes from docs/sabbat-clans-design.md §8, waves I2 to I5
+(tests/cards/sabbat-clans-library-wave.test.ts and the tests for the rush, bleed, and
+votes waves):
+
+| Field | What it does | Card |
+|---|---|---|
+| `statics.playCostMod.payerClan` | the discount goes by the clan of the vampire that pays, not by the card's icon | The Path of the Feral Heart |
+| `statics.cannotPlayActionCards` | no card is played as an action; the combat half of an Action/Combat card is allowed | Beast |
+| `setRange` | set the range before it's determined, each round or in the first round of the vampire's own rush | Cailean, Michael diCarlo |
+| `grantedAction.target: "bledUnsuccessfully"` | bleed any Methuselah who attempted an unsuccessful bleed since your last turn | Donatien |
+| `reduceBleedForBlood` | once each action, burn blood to reduce a bleed against you by an ally or a younger vampire | Greta Kircher |
+| `interceptForBlood.repeatable`, `political`, `actingTitles` | no limit for each action, only in a political action, and only against those titles | Matteus |
+| `statics.paysToMeetTitle` | burn blood to meet a requirement for a title that the vampire doesn't have | Matteus |
+| `statics.bleedPerTargetAshVampire` | more bleed for each vampire in the target's ash heap | Yong-Sun (ADV) |
+| `forcesAbstention` | burn blood, or lock the card, to make a vampire abstain | Kateline Nadasdy, Quentin, Demonstration |
+| `statics.edgeVoteBonus` | burning the Edge gives its owner more votes | Vincent Day |
+| `changeVotes` | change a younger vampire's votes and ballots to votes and ballots of your choice | Kindred Manipulation |
+| `statics.controllerPoliticalVotes` | votes for the card's controller in a political action | City Gangrel Connections |
+| `failsTitledCall`, `evenWithoutVotes` | the referendum fails if it requires a titled vampire; the bar covers votes gained later | Confusion of the Eye |
+
+Waves I6 to I8 (tests/cards/sabbat-clans-blood-wave.test.ts, and the tests for the looks
+and Ventrue waves):
+
+| Field | What it does | Card |
+|---|---|---|
+| `oncePerTurnByName` | one card with that name each turn, for the table or for each Methuselah | Instability, Patronage |
+| `eachKinBloodToUncontrolled` | each of your ready vampires of a clan gives blood to one in your uncontrolled region | Bay and Howl |
+| `bloodStore` with `perClan` | enters play with 1 blood for each vampire of a clan that you control | Ventrue Investment |
+| `unlockBloodTo` | in your unlock phase, move blood to any other controlled vampire of a sect | Kyle Strathcona |
+| `unlockLeaveTorpor` | in your unlock phase, burn blood to leave torpor; it isn't an action | Venere |
+| `burnToUnlockBearer` | the bearer burns the card to unlock, after the turn it was put in play | Zillah's Tears |
+| `actionUnlockMinion.scope.youngerOfClan`, `unlockActor` | unlock a younger vampire of a clan, and the acting vampire | Patronage |
+| `lockToLookAtPreyLibrary` | lock in your master phase to look at the top of your prey's library | Steam Tunnels |
+| `bleedLibraryLook` | after your minion's successful bleed, look at the target's top library card, and lock to discard it | Courier |
+| `unlockLockIfOutnumber` | in your unlock phase, lock every copy if you control more of them than Black Hand vampires | Marijava Thuggee |
+| `grantedAction.do: "damageVampire"` | a directed action that damages a ready vampire | Marijava Thuggee |
+| `burnVampire` | burn a vampire by sect, clan, and capacity, with `sinceLastTurn` for new ones only | Out of Control, Toy Chest Test |
+| `unlockDrainOrBurnVampire` | in each unlock phase, that Methuselah burns pool, or burns a vampire to burn the card | Antediluvian Awakening |
+| `statics.noBloodHuntIfDiablerized` | no blood hunt is called for the diablerie of this vampire | March Halcyon |
+| `grantedAction.do: "addCounterToLocation"` | a directed action that puts a named counter on a location, and burns it at its cost | Dominique |
+| `strikeCards`, `thisRoundOnly` | the opposing minion can't play strike cards; the effect covers one round | Thoughts Betrayed |
+
+Waves I9 to I11 (tests/cards/sabbat-clans-counters-wave.test.ts,
+tests/cards/sabbat-clans-claws-wave.test.ts, and
+tests/cards/sabbat-clans-bishops-wave.test.ts):
+
+| Field | What it does | Card |
+|---|---|---|
+| `weapon.aggravatedVsClan` | the weapon's damage is aggravated against one clan | Poker |
+| `weapon.burnsIfPreventedBy` | burn the weapon if cards that require a Discipline prevent all of its damage | Poker |
+| `actionBurnHavenOrLock` | a directed action that burns a haven, or locks an ally or a younger vampire, with optional damage | Brick Laying |
+| `refSeatCounters` | the referendum gives counters to the chosen Methuselahs, and the counter has clauses of its own | Deploy the Hand |
+| `firstStrikeThisRound`, `strikesUndodgeableRound` | first strike, or strikes that can't be dodged, for one round | Shadow Feint |
+| `maneuverForBlood.thisRound` | the maneuver for blood is for this round only | Quick Meld |
+| `statics.strikeBonusVsNonMortalAllies` | more strike damage against an ally that isn't mortal | Harry Reese |
+| `statics.additionalStrikePerCombat` | one additional strike each combat, which the minion must use | Black Spiral Buddy |
+| `masterPhaseBurn.by: "bearerController"` | only the bearer's controller can use a master phase action to burn the card | Talons of the Dead |
+| `statics.tallyTaxAgainst` | a vampire that voted against the bearer's referendum burns blood at the tally | Hartmut Stover |
+| `poolForEdge` | burn the Edge in your discard phase to gain pool | Hartmut Stover |
+| `statics.mustDiablerizeOlder` | the vampire must attempt a diablerie of an older vampire in torpor, if it can | Phillipe Rigaud |
+| `actionStripTitle` | choose one or more vampires with a title, who lose it and take unpreventable damage | Inquisition |
+
+To move equipment from one minion to another, ask `mayTakeEquipment`. Diablerie does too.
 
 Ask whether an entry is the minion itself with `isOwnCard`, and read a minion's own
 text with `ownEntries`. A merged vampire has two cards, so `card.id === m.id`

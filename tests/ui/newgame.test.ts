@@ -406,6 +406,48 @@ describe("precon play-style lines", () => {
     for (const p of v5) expect(preconStyle(p.name, p.set)).not.toBe(preconStyle("Gangrel", "Anarchs"));
   });
 
+  it("offers Bundle I's Ventrue antitribu, with a playstyle and a line of its own", () => {
+    const [set, name] = ["Sabbat War", "Ventrue antitribu"] as const;
+    const p = supportedPrecons().find((d) => d.set === set && d.name === name);
+    expect(p?.unsupported).toEqual([]);
+    expect(p!.playable).toBe(true);
+    expect(preconStyle(name, set)).toMatch(/Bribes helps Conservative Agitation/);
+    expect(preconStyle(name, set)).not.toBe(preconStyle("Ventrue", "Fifth Edition"));
+    expect(playstyles.styles[`${set}|${name}`]).toBe("politician");
+    // A bot that is dealt the deck plays that way.
+    expect(playstyleOf(botAgentFor("Bob", { deck: { kind: "precon", set, name } }))).toBe("politician");
+  });
+
+  it("offers Bundle I's Black Hand decks, each with a playstyle and a line of its own", () => {
+    const decks = [
+      ["Nosferatu antitribu", /Ambush picks the fight/, "bruiser", "Nosferatu"],
+      ["Toreador antitribu", /Templar and Bewitching Oration/, "politician", "Toreador"],
+    ] as const;
+    for (const [name, line, style, camarilla] of decks) {
+      const p = supportedPrecons().find((d) => d.set === "Black Hand" && d.name === name);
+      expect(p?.unsupported, name).toEqual([]);
+      expect(p!.playable, name).toBe(true);
+      expect(preconStyle(name, "Black Hand"), name).toMatch(line);
+      expect(preconStyle(name, "Black Hand"), name).not.toBe(preconStyle(camarilla, "Fifth Edition"));
+      expect(playstyles.styles[`Black Hand|${name}`], name).toBe(style);
+      // A bot that is dealt the deck plays that way.
+      const bot = botAgentFor("Bob", { deck: { kind: "precon", set: "Black Hand", name } });
+      expect(playstyleOf(bot), name).toBe(style);
+    }
+  });
+
+  it("offers Bundle I's Gangrel antitribu deck, with a playstyle and a line of its own", () => {
+    const [set, name] = ["Kindred Most Wanted", "Gangrel antitribu"] as const;
+    const p = supportedPrecons().find((d) => d.set === set && d.name === name);
+    expect(p?.unsupported).toEqual([]);
+    expect(p!.playable).toBe(true);
+    expect(preconStyle(name, set)).toMatch(/Superior Mettle takes the hits/);
+    expect(preconStyle(name, set)).not.toBe(preconStyle("Gangrel", "Fifth Edition"));
+    expect(playstyles.styles[`${set}|${name}`]).toBe("bruiser");
+    // A bot that is dealt the deck plays that way.
+    expect(playstyleOf(botAgentFor("Bob", { deck: { kind: "precon", set, name } }))).toBe("bruiser");
+  });
+
   it("shares one line between a clan's full deck and its New Blood half", () => {
     // Deliberate: they are the same clan and the same plan at half the
     // size, and two lines that drifted apart would be worse than one.

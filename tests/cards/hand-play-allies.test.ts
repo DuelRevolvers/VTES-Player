@@ -110,7 +110,7 @@ describe("the ally reader (§14.2)", () => {
     // Positive controls: an ally with only a plain action, and one with
     // its own unlock-phase clause.
     expect(refusal("Leonardo, Mortician")).toBe("accepted");
-    expect(refusal("Black Spiral Buddy")).toBe("accepted");
+    expect(refusal("Harzomatuili")).toBe("accepted");
     expect(refusal("Courier")).toBe("accepted");
   });
 
@@ -121,7 +121,7 @@ describe("the ally reader (§14.2)", () => {
     expect(spec.permanent?.tags).toEqual(["ghoul"]);
     const state = threeSeatGame();
     state.handPlay = { cards: { "Marijava Thuggee": defOf("Marijava Thuggee") } };
-    const entry = registryFor(state, testRegistry)["Marijava Thuggee"]!.allyEntry!("basic");
+    const entry = registryFor(state, baseFor("Marijava Thuggee"))["Marijava Thuggee"]!.allyEntry!("basic");
     expect(entry).toMatchObject({ life: 3, strength: 1, bleed: 1, disciplines: { obf: "basic" }, tags: ["ghoul"] });
     expect(handSpecFor(defOf(MYLAN)).unique).toBe(true);
   });

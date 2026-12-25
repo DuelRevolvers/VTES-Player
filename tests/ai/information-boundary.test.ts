@@ -37,6 +37,7 @@ import { HeuristicAgent } from "../../src/ai/heuristic.ts";
 import { buildHandlerRegistry } from "../../src/cards/effects/cards.ts";
 import { preconDeck, supportedPrecons } from "../../src/ui/deckimport.ts";
 import { buildGame } from "../../src/ui/decks.ts";
+import { makeAlly } from "../engine/fixtures.ts";
 import { asVampire, at, board, can, drive, give, must, pick } from "../cards/block-combat.ts";
 
 const registry = buildHandlerRegistry();
@@ -377,6 +378,71 @@ describe("the AI sees only what a player at the table can see", () => {
     pick(engine, "choice:Kurt Densch (G3):M:topCard:bury");
     expect(state.seats.find((s) => s.id === "Bob")!.library.map((c) => c.id)).toEqual(["next", "top"]);
     clean();
+  });
+
+  // Bundle I, wave I7 (docs/sabbat-clans-design.md §8). It's Alice's turn, and
+  // Bob is her prey. What multiplayer sends is in
+  // tests/cards/sabbat-clans-looks-wave.test.ts.
+  it("Kendrick shows one card of the prey's hand to the seat that looked, and to no other", () => {
+    const { state, engine } = board((s) => {
+      asVampire(s, "V1", "Kendrick (G2)");
+      give(s, "Bob", "Majesty", "Dodge");
+      const tf = s.frames[0]!;
+      if (tf.kind === "turn") tf.phase = "master";
+    });
+    const hand = new Set(["Bob-h0", "Bob-h1"]);
+    expect(leaks(viewFor(state, "Alice"), hand)).toEqual([]);
+    pick(engine, "ability:Kendrick (G2):V1:peekhand");
+    // Positive control: the looker sees exactly one of the two.
+    expect(leaks(redactFor(state, "Alice"), hand)).toHaveLength(1);
+    for (const viewer of ["Carol", ""]) {
+      expect(leaks(viewFor(state, viewer), hand), viewer).toEqual([]);
+      expect(leaks(redactFor(state, viewer), hand), viewer).toEqual([]);
+    }
+    expect(JSON.stringify([state.eventLog, state.commandLog])).not.toMatch(/Majesty|Dodge/);
+  });
+
+  it("Steam Tunnels and Courier name a card in the looker's question, and in no seat's view", () => {
+    const seen = new Set(["top", "next"]);
+    const clean = (state: GameState): void => {
+      for (const viewer of ["Alice", "Bob", "Carol", ""]) {
+        expect(leaks(viewFor(state, viewer), seen), viewer).toEqual([]);
+        expect(leaks(redactFor(state, viewer), seen), viewer).toEqual([]);
+        expect(JSON.stringify(redactFor(state, viewer).frames), viewer).not.toMatch(/Majesty|Dodge/);
+      }
+      expect(JSON.stringify([state.eventLog, state.commandLog])).not.toMatch(/Majesty|Dodge/);
+    };
+    const look = (name: string, id: string, where: "seat" | "ally") =>
+      board((s) => {
+        s.seats[1]!.library = structuredClone(LIBRARY);
+        const entry = { card: { id, name }, locked: false, usedThisPhase: false, statics: {}, tags: [] };
+        if (where === "seat") {
+          s.seats[0]!.permanents.push(entry);
+          const tf = s.frames[0]!;
+          if (tf.kind === "turn") tf.phase = "master";
+        } else {
+          s.seats[0]!.minions.push(makeAlly(id, "Alice", 1, { name, attached: [entry] }));
+        }
+      });
+
+    const tunnels = look("Steam Tunnels", "st", "seat");
+    pick(tunnels.engine, "ability:Steam Tunnels:st:lookpile");
+    expect(tunnels.engine.decision()!.seat).toBe("Alice");
+    expect(tunnels.engine.decision()!.options[0]!.label).toContain("Majesty, Dodge");
+    clean(tunnels.state);
+
+    const courier = look("Courier", "co", "ally");
+    pick(courier.engine, "bleed:V1");
+    drive(courier.engine, can(courier.engine, "choice:Courier:co:bledLook:look"));
+    clean(courier.state);
+    pick(courier.engine, "choice:Courier:co:bledLook:look");
+    const dp = courier.engine.decision()!;
+    expect(dp.seat).toBe("Alice");
+    expect(dp.options.map((o) => (o.kind === "answerChoice" ? o.card : ""))).toEqual(["Majesty", "Majesty"]);
+    expect(JSON.stringify(dp.options.map((o) => [o.id, o.label]))).not.toMatch(/Majesty|top"/);
+    clean(courier.state);
+    pick(courier.engine, "choice:Courier:co:bledCard:keep");
+    clean(courier.state);
   });
 
   // Bundle H, wave H8 (docs/anarchs-design.md §8.8). It's Alice's turn, Bob's M

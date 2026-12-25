@@ -2165,7 +2165,10 @@ export function applyHandTool(
       else ops.addRoundStrengthTo(target, delta);
       return;
     case "prevent":
-      if (target) ops.preventDamageFor(target, 1);
+      if (target) {
+        const requires = (frame.params["disciplines"] ?? "").split(",").filter((d) => d !== "");
+        ops.preventDamageFor(target, 1, requires);
+      }
       return;
     case "firstStrike": {
       const wc = windowCombat(ops.state, frame);
@@ -2474,21 +2477,6 @@ function handVampireHandler(def: HandVampireDef): CardHandler {
         ...(def.flight ? ["flight"] : []),
         ...(def.slaveOf ? [`${SLAVE_TAG_PREFIX}${def.slaveOf}`] : []),
       ],
-      // "Any ready vampire they control may enter combat with a marked Red
-      // List minion as a +1 stealth Ⓓ action that costs 1 blood. Each
-      // vampire can perform this action only once each turn" (p. 41).
-      ...(def.redList
-        ? {
-            rushGrant: {
-              who: { scope: "any" as const, kind: "vampire" as const, othersOnly: true },
-              cost: { blood: 1 },
-              target: { scope: "bearer" as const },
-              stealth: 1,
-              whileMarked: true,
-              oncePerTurnPerVampire: true,
-            },
-          }
-        : {}),
       // "During its controller's unlock phase, they may burn 1 pool to
       // unlock that Infernal minion" (p. 40): no "ready", so in torpor too.
       ...(def.infernal
@@ -2507,14 +2495,13 @@ function handVampireHandler(def: HandVampireDef): CardHandler {
   const vampireOf = (entry: PermanentInPlay, owner: { minion: string | null }, state: GameState): Holder | null =>
     holding(selfCard(entry, owner, state));
   // "[MERGED] … Appolonius can enter combat with a minion as a Ⓓ action":
-  // the built rush, offered only while the vampire is merged. The Red List
-  // rush (`:rush:`) is other vampires' and stays.
+  // the built rush, offered only while the vampire is merged. It is the one
+  // action on the card here: the hand-play ability is added below.
   if (!def.rush && line?.rush) {
     const actions = h.actionOptions;
     h.actionOptions = (entry, owner, ctx) => {
       const m = selfCard(entry, owner, ctx.state);
-      const options = actions?.(entry, owner, ctx) ?? [];
-      return m && isMergedCard(m, entry.card.id) ? options : options.filter((o) => o.id.includes(":rush:"));
+      return m && isMergedCard(m, entry.card.id) ? (actions?.(entry, owner, ctx) ?? []) : [];
     };
   }
   // The [MERGED] text is part of the advanced card's window, and only while
@@ -2715,6 +2702,8 @@ function addSeatCounterUse(h: CardHandler, def: HandCardDef): void {
   h.seatCounterOptions = (seat, counter, ctx) => {
     const c = counter === name ? ctx.state.seats.find((s) => s.id === seat)?.counters?.[counter] : undefined;
     if (!c || c.card !== def.name) return [];
+    // Their OWN unlock phase only: the engine asks in every window.
+    if (ctx.window !== "turn.unlock" || ctx.turnSeat !== seat) return [];
     const { key, used } = useLatch(ctx);
     if (used.has(`${source}#${key}`)) return [];
     return seatPhaseUses(ctx.state, def.name, source, `ability:${def.name}:${seat}-${name}`, seat, c.by, key, sp.clause, {

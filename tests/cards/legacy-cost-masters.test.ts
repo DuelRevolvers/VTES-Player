@@ -3,7 +3,9 @@
  * (docs/pool-widening-design.md §6).
  *
  * Therbold Realty, Centralized Background Check, Bureaucratic Overload,
- * and the four Path masters.
+ * and the Path masters (the fifth, the Feral Heart, came with Bundle I wave
+ * I2, which found that the first four never cut a cost: they asked for the
+ * clan's icon on the CARD, and the text asks for a vampire of the clan).
  *
  * THE QUESTION THAT MATTERS is WHOSE cost each one changes. A seat-level
  * modifier reaches every Methuselah unless it says otherwise, so
@@ -27,6 +29,7 @@ const WAVE: Array<[number, string]> = [
   [101365, "The Path of Night"],
   [101366, "The Path of Paradox"],
   [101373, "The Path of Typhon"],
+  [101370, "The Path of the Feral Heart"],
 ];
 
 /** Put a spec-compiled master in play at seat level, statics and all. */
@@ -106,14 +109,32 @@ describe("scope: whose cost changes", () => {
 });
 
 describe("the Path masters", () => {
-  const PATHS: Array<[string, string]> = [
-    ["The Path of Metamorphosis", "Tzimisce"],
-    ["The Path of Night", "Lasombra"],
-    ["The Path of Paradox", "Ravnos"],
-    ["The Path of Typhon", "Ministry"],
+  const PATHS: Array<[string, string, string]> = [
+    ["The Path of Metamorphosis", "Tzimisce", "vic"],
+    ["The Path of Night", "Lasombra", "obt"],
+    ["The Path of Paradox", "Ravnos", "chi"],
+    ["The Path of Typhon", "Ministry", "ser"],
+    ["The Path of the Feral Heart", "Gangrel antitribu", "pro"],
   ];
 
-  for (const [name, clan] of PATHS) {
+  for (const [name, clan, discipline] of PATHS) {
+    it(`${name} cuts a card that ${clan} pay for, with no clan icon on the card`, () => {
+      const state = threeSeatGame();
+      const [v1, bobs] = [state.seats[0]!.minions[0]!, state.seats[1]!.minions[0]!];
+      // Bob's own vampires are cut by Alice's Path too: "cost <clan>".
+      v1.clan = clan;
+      bobs.clan = clan;
+      const blood = (m: typeof v1, requires: string[]): number =>
+        playCostFor(state, { name: "x", bloodCost: 2, poolCost: 0, types: ["action"], requires }, m, null, null).blood;
+      expect(blood(v1, [discipline])).toBe(2);
+      inPlay(state, 0, "path", name);
+      expect(blood(v1, [discipline])).toBe(1);
+      expect(blood(bobs, [discipline])).toBe(1);
+      expect(blood(v1, ["dom"])).toBe(2);
+      v1.clan = "Toreador";
+      expect(blood(v1, [discipline])).toBe(2);
+    });
+
     it(`${name} names ${clan}, a clan that EXISTS in this pool`, () => {
       // The Wall Street Night precedent cuts one way only: a discount for
       // a discipline nothing requires is fine, because the card still
@@ -128,7 +149,7 @@ describe("the Path masters", () => {
       expect(clans.size).toBeGreaterThan(5); // the check is not vacuous
       expect(clans.has(clan)).toBe(true);
       const mod = testRegistry[name]?.permanentStatics?.playCostMod;
-      expect(mod !== undefined && !Array.isArray(mod) ? mod.requiresClan : undefined).toEqual([clan]);
+      expect(mod !== undefined && !Array.isArray(mod) ? mod.payerClan : undefined).toEqual([clan]);
     });
   }
 
@@ -168,7 +189,7 @@ describe("the Path masters", () => {
 describe("the admission path (§6)", () => {
   const reg = registry as unknown as CardRegistry;
 
-  it("all seven are in the pool, implemented, and named as printed", () => {
+  it("all eight are in the pool, implemented, and named as printed", () => {
     const wrong = WAVE.filter(([id, name]) => {
       const e = reg.entries[id];
       return !e || !e.supported || e.card.name !== name;

@@ -108,7 +108,7 @@ const BUILT: Array<[string, string, ConditionalStatic[], string | undefined]> = 
   [VOLO, "Volo gets -1 stealth when hunting.", [{ stealth: -1, actionKinds: ["hunt"] }], undefined],
 ];
 
-const BLOOD_HUNT_WHY = "a bar on the blood hunt for diablerizing this vampire has no built rule yet";
+const BLOOD_HUNT_WHY = "a bar on the blood hunt for diablerizing this vampire can't be read yet";
 const DIE_WHY = "a die roll's lasting result on this vampire has no built tool, so the engine can't apply it by itself";
 const OZZY_ROLL =
   "During your unlock phase, roll a 6-sided die. On a 1 or 2, Ozzy gets +1 stealth, on a 5 or 6, Ozzy gets -1 bleed and +1 strength. This effect lasts until your next unlock phase.";
@@ -122,7 +122,8 @@ const REFUSED: Array<[string, string, string]> = [
   ["Hillanvale (G6)", "She gets -1 intercept against non-Independent, non-Anarch vampires.", `${OWN_WHY}: "She gets -1 intercept"`],
   [OZZY, OZZY_ROLL, `${DIE_WHY}: "roll a 6-sided die"`],
   ["Lisa Noble (G3)", "Lisa gets -1 strength on the first round of combat.", `${OWN_WHY}: "Lisa gets -1 strength"`],
-  // March Halcyon prints Harlan's blood hunt sentence alone.
+  // March Halcyon prints Harlan's blood hunt sentence alone. Bundle I's wave
+  // I8 built him, so his text is only a fixture for the reader here.
   [MARCH, "If March is diablerized, no blood hunt can be called.", `${BLOOD_HUNT_WHY}: "no blood hunt can be called"`],
   [
     "Martin Franckel (G3)",

@@ -16,13 +16,15 @@
  */
 import { describe, expect, it } from "vitest";
 import catalogFile from "../../src/cards/catalog.json";
+import registryFile from "../../src/cards/registry.json";
 import type { CatalogCard, CatalogFile } from "../../src/cards/catalog.ts";
+import type { PreconDeck } from "../../src/cards/types.ts";
 import { handSpecFor, registryFor } from "../../src/cards/effects/handplay.ts";
 import type { DecisionPoint, GameState, HandCardDef, MinionState, PermanentInPlay } from "../../src/engine/index.ts";
 import { VtesEngine, findMinion } from "../../src/engine/index.ts";
 import { handCardDef } from "../../src/ui/handcards.ts";
 import { handPrecons } from "../../src/ui/handprecons.ts";
-import { makeAlly, makeMinion, testRegistry, threeSeatGame } from "../engine/fixtures.ts";
+import { makeAlly, makeMinion, registryWithout, threeSeatGame } from "../engine/fixtures.ts";
 
 const catalog = catalogFile as unknown as CatalogFile;
 const card = (name: string): CatalogCard => {
@@ -74,7 +76,9 @@ function masterPhase(state: GameState): GameState {
   return state;
 }
 
-const engineFor = (state: GameState): VtesEngine => new VtesEngine(state, registryFor(state, testRegistry));
+/** Shakar is built since Bundle I wave I2; here it stays the hand card. */
+const BASE = registryWithout(SHAKAR);
+const engineFor = (state: GameState): VtesEngine => new VtesEngine(state, registryFor(state, BASE));
 const ids = (dp: DecisionPoint | null): string[] => (dp ? dp.options.map((o) => o.id) : []);
 const plays = (dp: DecisionPoint | null): string[] => ids(dp).filter((id) => id.startsWith(`play:${SHAKAR}:`));
 const rushes = (dp: DecisionPoint | null, card = "sk"): string[] =>
@@ -211,13 +215,14 @@ describe("the reader: Shakar", () => {
     );
   });
 
-  // §14.5's fifth, Vicissitude Poisoning, has been built since; Tragic Love
-  // Affair has the same refusal.
+  // Two of §14.5's have been built since: Vicissitude Poisoning, whose refusal
+  // Tragic Love Affair has too, and Talons of the Dead, whose refusal
+  // Failsafe has too.
   it("the masters §14.5 names keep a refusal past their placement (none is dealt)", () => {
     expect(why(card("Galaric's Legacy"))).toMatch(/^a placement target the engine doesn't check /);
     expect(why(card("Blooding by the Code"))).toMatch(/^a Discipline grant can't be played by hand: "level of Valeren"/);
     expect(why(card("Houngan"))).toMatch(/^a master placed this way .*Any other Samedi may move this card/);
-    expect(why(card("Talons of the Dead"))).toMatch(/^spending a master phase action from a card in play has no tool yet/);
+    expect(why(card("Failsafe"))).toMatch(/^spending a master phase action from a card in play has no tool yet/);
     expect(why(card("Tragic Love Affair"))).toMatch(/^a master put on another Methuselah's minion/);
   });
 
@@ -400,7 +405,10 @@ describe("the rush Shakar grants", () => {
 // ---------------------------------------------------------------------------
 
 describe("Black Hand / Nosferatu antitribu", () => {
-  const deckOf = (file: CatalogFile) => handPrecons(file).find((p) => p.name === "Nosferatu antitribu" && p.set === "Black Hand");
+  // Whole since Bundle I wave I9, so its list is read as a half-built one.
+  const { precons } = registryFile as unknown as { precons: PreconDeck[] };
+  const list = precons.filter((p) => p.name === "Nosferatu antitribu" && p.set === "Black Hand");
+  const deckOf = (file: CatalogFile) => handPrecons({ ...file, handPrecons: list })[0];
 
   // Dealable from step 5 (0.13.51) until §14.16 (0.13.52), whose audit
   // refused Cailean, and dealable again since §14.17.5 (0.13.55) carries
@@ -412,10 +420,13 @@ describe("Black Hand / Nosferatu antitribu", () => {
     expect(deck!.dealable).toBe(true);
   });
 
-  it("NEGATIVE control: with Shakar's rush unread, Shakar blocks it again", () => {
+  it("NEGATIVE control: with Shakar unbuilt and its rush unread, Shakar blocks it again", () => {
+    // Shakar is built since Bundle I wave I2, and a built card is never
+    // read, so this catalogue has it unbuilt.
     const unread: CatalogFile = {
       ...catalog,
-      cards: catalog.cards.map((c) => (c.name === SHAKAR ? { ...c, text: c.text.replace(" any younger ", " any older ") } : c)),
+      cards: catalog.cards.map((c) =>
+        c.name === SHAKAR ? { ...c, status: "absent" as const, text: c.text.replace(" any younger ", " any older ") } : c),
     };
     const deck = deckOf(unread)!;
     expect(deck.blocked.map((b) => b.name)).toEqual([SHAKAR]);

@@ -1006,6 +1006,170 @@ than the 1,130 in the table above; the difference is 3 Conviction cards
 a slightly different discipline test. Re-derive it rather than trusting
 either number.
 
+### Bundle J wave J2 — becoming Red List, December 25, 2026
+
+`docs/red-list-design.md` §8. Built Red List, Trumped-Up Charges, Big Game, Rebirth, and
+Echo (G4).
+
+- **New:** a minion that becomes Red List, a window between a diablerie action and its
+  blood hunt, referendum votes for each Red List minion in play, and a rush that gives a
+  maneuver or press and an unlock against a Red List minion.
+- **Behavior changed on built cards:** the rush into a marked Red List minion is the
+  engine's own action, not one of the minion's cards (Enkidu, Alexis, and vampires played
+  by hand). A minion that gained the trait shows a "Red List" badge.
+- **Found, not fixed:** when Go-getter continues a blocked diablerie as if unblocked, the
+  victim isn't burned (`continueActionUnblocked` doesn't call `commitActionDiablerie`).
+
+### Bundle J wave J1 — four clan openings and the data cards, December 25, 2026
+
+`docs/red-list-design.md` §8. Opened Giovanni 4, Ravnos 4, Lasombra 3, and Nosferatu
+antitribu 4, which bring in 16 vampires that need no code. Built Madame Guil (G3), Alexis
+Sorokin (G4), and Forced March.
+
+- **New:** nothing in the engine. Giovanni is now a clan that the engine knows.
+- **Behavior changed on built cards:** an action that steals equipment (Saankaláxt, Tutu,
+  and now Alexis) doesn't offer the acting vampire's own equipment, or equipment that the
+  acting vampire can't have. Bots no longer steal from their own minions.
+
+### Bundle I wave I11 — Hartmut, Phillipe, and Inquisition, December 25, 2026
+
+`docs/sabbat-clans-design.md` §8. Built Hartmut Stover (G3), Phillipe Rigaud (G4), and
+Inquisition. Kindred Most Wanted's Gangrel antitribu deck is whole, which completes
+Bundle I.
+
+- **New:** a blood cost at the tally for voting against one vampire's referendums, pool
+  for the Edge in the discard phase, a diablerie that a vampire must attempt, and an
+  action that takes the titles of one or more vampires.
+- **Behavior changed on built cards:** a diablerist no longer takes equipment that it
+  can't have (Beast, Enkidu, and a second vehicle or other "only one" card). That
+  equipment burns with the victim. Change of Target stops a second diablerie. A vote
+  against a referendum with Cheval de Bataille shows its blood cost.
+- **Found, not fixed:** a barred slave is offered directed action cards, AK-47 gives
+  additional strikes without a limit, and nobody discards down when a ready vampire with
+  a hand size bonus burns.
+
+### Bundle I wave I10 — combat cards for the Gangrel antitribu deck, December 25, 2026
+
+`docs/sabbat-clans-design.md` §8. Built Shadow Feint, Quick Meld, Harry Reese (G3), Black
+Spiral Buddy, and Talons of the Dead.
+
+- **New:** first strike for one round, a maneuver sold for one round, extra strike damage
+  against allies that aren't mortal, an additional strike that a minion must use once each
+  combat, and a master phase burn that belongs to the bearer's controller alone.
+- **Behavior changed on built cards:** a vampire with Kaymakli Barrier isn't offered a
+  directed action that it can't pay the additional blood for, on top of the action's own
+  cost. The button shows that blood, and the bots count it. Survivalist is now a mortal,
+  and Amam the Devourer no longer is, as their cards say.
+
+### Bundle I wave I9 — Poker, Brick Laying, and Deploy the Hand, December 25, 2026
+
+`docs/sabbat-clans-design.md` §8. Built Poker, Brick Laying, and Deploy the Hand. Black
+Hand's Nosferatu antitribu and Toreador antitribu decks are whole.
+
+- **New:** prevention records what its card required, so a weapon can burn itself when a
+  Discipline prevents its damage. Also a weapon that's aggravated against one clan, an
+  action on a location or a minion, and a referendum that gives counters to Methuselahs.
+- **Behavior changed on built cards:** none in play. The log no longer shows more damage
+  prevented than there was, and the table shows a Methuselah's counters as badges.
+- **Found, not fixed:** Blood Fury's bar on prevention doesn't reach prevention that
+  recurs each round (Tranquility Shield).
+
+### Bundle I wave I8 — the rest of the Ventrue antitribu deck, December 25, 2026
+
+`docs/sabbat-clans-design.md` §8. Built March Halcyon (G2), Dominique (G2), Out of
+Control, Antediluvian Awakening, and Thoughts Betrayed. Sabbat War's Ventrue antitribu
+deck is whole.
+
+- **New:** a bar on the blood hunt that the victim carries, a master that burns a vampire
+  by clan, a tax in each unlock phase with a way out, a bar on strike cards, round damage
+  for one round, and named counters on a card in play. `burnVampire` replaces
+  `burnRecentVampire` (Toy Chest Test).
+- **Behavior changed on built cards:** a blood store's offer that spends a master phase
+  action can be used once for each action [LSJ 20020814]. This applies to Protracted
+  Investment, Short-Term Investment, Slave Auction, Secret Horde, Swiss Cut, Ventrue
+  Investment, and Powerbase: New York. Bots no longer burn their own vampire with Toy
+  Chest Test or Vulnerability.
+- **Found, not fixed:** Open War's fund and Maabara's move back to the library cost no
+  master phase action, although both cards say "use a master phase action".
+
+### Bundle I wave I7 — hidden cards and Marijava, December 25, 2026
+
+`docs/sabbat-clans-design.md` §8. Built Kendrick (G2), Courier, Steam Tunnels, and
+Marijava Thuggee.
+
+- **New:** a look at a bled Methuselah's library, a look at the prey's library from a
+  card in play, and damage to a vampire as a granted action. `peekPreyHand` replaces
+  `unlockPeekPreyHand` (Gerard Rafin), and works in the master phase too.
+- **Behavior changed on built cards:** none.
+
+### Bundle I wave I6 — blood, pool, and unlocking, December 25, 2026
+
+`docs/sabbat-clans-design.md` §8. Built Kyle Strathcona (G2), Venere Carboni (G3),
+Ventrue Investment, Bay and Howl, Patronage, and Zillah's Tears.
+
+- **New:** `oncePerTurnByName` counts by the table or by the Methuselah, for every card
+  type. Also a store that starts with 1 blood for each vampire of a clan.
+- **Behavior changed on built cards:** a canceled Instability still uses up the turn's
+  only one.
+- **Found here, fixed in wave I8:** an investment could be cashed only once a phase, even
+  with a second master phase action.
+
+### Bundle I wave I5 — votes, December 25, 2026
+
+`docs/sabbat-clans-design.md` §8. Built Quentin (G2), Vincent Day (G2), Kindred
+Manipulation, Demonstration, City Gangrel Connections, and Confusion of the Eye.
+
+- **New:** `permanent.forcesAbstention`, which Kateline Nadasdy uses too, the
+  `changeVotes` effect, and a referendum that knows whether it needs a titled caller.
+- **Behavior changed on built cards:** bots now play abstention cards on rivals, and
+  never on their own vampires.
+
+### Bundle I wave I4 — bleeds and intercept, December 25, 2026
+
+`docs/sabbat-clans-design.md` §8. Built Donatien (G2), Greta Kircher (G2), Matteus
+(G2), Teresita (G3), and Yong-Sun (G2 ADV).
+
+- **New:** a granted bleed at chosen Methuselahs, a paid title requirement
+  (`paysToMeetTitle`), and intercept that can be bought more than once.
+- **Fixed:** a bar on repeating a bleed didn't reach granted bleeds (Codex of the
+  Edenic Groundskeepers).
+- **Behavior changed on built cards:** a bot blocks with Ilyana Ravidovich when her
+  blood can buy the intercept that she lacks.
+- **Found, not fixed:** The Embrace and cards like it count as crypt cards in an ash heap.
+
+### Bundle I wave I3 — rushes, bars, and the range, December 24, 2026
+
+`docs/sabbat-clans-design.md` §8. Built Beast (G2), Enkidu (G4), Cailean (G2), and
+Michael diCarlo (G4), who opened Banu Haqim group 4.
+
+- **New:** a vampire that can't play action cards, a vampire that sets the range
+  (`permanent.setRange`), and the first built Red List vampire (`RED_LIST_RUSH`).
+- **Behavior changed on built cards:** a minion that can't have equipment can't get
+  it from a strike, a combat card, or an auction. Vast Wealth burns an equipment
+  that it can't place. Omael Kuman works only in his employer's combat.
+- **Found, not fixed:** Vast Wealth leaves an equipment that its finder can't afford.
+
+### Bundle I wave I2 — five library cards, December 24, 2026
+
+`docs/sabbat-clans-design.md` §8. Built Shakar, Nosferatu Kingdom, Shadow of the
+Beast, Quicken Sight, and The Path of the Feral Heart.
+
+- **New:** a cost cut that asks the clan of the vampire that pays
+  (`PlayCostMod.payerClan`).
+- **Behavior changed on built cards:** the four Paths already built now cut costs,
+  which they never did. A referendum to burn a card does nothing if the card has
+  left play.
+
+### Bundle I wave I1 — the Sabbat clan openings and their data vampires, December 24, 2026
+
+`docs/sabbat-clans-design.md` §8. Opened Ventrue antitribu group 2, Nosferatu
+antitribu groups 2 and 3, and Gangrel antitribu groups 3 and 4, and added groups
+2 and 3 to Toreador antitribu. Built Dylan (G2), Lazverinus, Calebos, Jost Werner,
+Ingram Frizer, Skryta Zyleta, Miller Delmardigan, Mitru, Christanius, and Jessica
+(G2 ADV). The 37 vampires in those groups that print no ability came in with them.
+
+- **New:** three clans in `CLANS`. No other engine code.
+
 ### Bundle H wave H8 — other minions, and the merge, December 24, 2026
 
 `docs/anarchs-design.md` §8.8. Built Gengis (G3), Lord Ashton (G3), and Jeremy

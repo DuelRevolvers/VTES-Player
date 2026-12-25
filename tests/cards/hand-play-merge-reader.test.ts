@@ -297,13 +297,16 @@ describe("what a deck gets", () => {
 
   // The design's §1. A pair is an advanced card whose base can be in the
   // same deck: both are built or dealt by hand.
-  it("39 hand-played advanced vampires have a base to merge with, and three of them can't", () => {
+  it("37 hand-played advanced vampires have a base to merge with, and three of them can't", () => {
     const basesOf = (c: CatalogCard, state: CardState): CatalogCard[] =>
       crypt.filter((b) => !isAdvancedName(b.name) && vampireNameOf(b.name) === vampireNameOf(c.name) && cardState(b) === state);
     const hand = advanced.filter((c) => cardState(c) === "hand");
     const pairs = hand.filter((c) => basesOf(c, "built").length + basesOf(c, "hand").length > 0);
-    expect(pairs).toHaveLength(39);
-    expect(pairs.filter((c) => basesOf(c, "built").length > 0)).toHaveLength(10);
+    // 38 until Bundle I's wave I4 built Yong-Sun's advanced card.
+    expect(pairs).toHaveLength(37);
+    // Dylan and Maria Stone's base cards came in with Bundle I's openings, and
+    // wave I8 built Dominique's.
+    expect(pairs.filter((c) => basesOf(c, "built").length > 0)).toHaveLength(13);
     const refused = pairs.filter((c) => {
       const v = handVampireDef(c);
       return "def" in v && v.def.mergeRefused !== undefined;

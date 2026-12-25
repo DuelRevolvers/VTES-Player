@@ -156,6 +156,7 @@ export const ACTION_CELL: Record<ActionStep, ActionCell> = {
   blocked: "blocks",
   afterBlockCombat: "blocks",
   burning: "resolve", // a card may still save the vampire it would burn
+  afterDiablerie: "resolve", // the blood hunt, part of the action, is next
   rushCombat: "resolve", // a successful rush's combat runs inside resolution
   beforeReferendum: "resolve",
   referendum: "resolve",
@@ -195,6 +196,7 @@ const ACTION_SAYS: Record<ActionStep, string> = {
   blocked: "blocked",
   afterBlockCombat: "blocked; the block combat is over",
   burning: "successful; a vampire is about to be burned",
+  afterDiablerie: "successful; before the blood hunt",
   rushCombat: "successful; the rush's combat",
   beforeReferendum: "successful; before the referendum",
   referendum: "successful; the referendum is under way",

@@ -556,10 +556,24 @@ function attachedList(m: MinionState, ctx: TableCtx | null): string {
         ${counterOverlay(p.counters)}
         ${storeOverlay((p.stored ?? []).length)}
         ${silencedBadge(p)}
+        ${namedCounterBadges(p)}
         ${mark.body}
       </div>`;
     })
     .join("")}</div>`;
+}
+
+/** Counters that another card put on this one (Dominique's vandal counters),
+ *  by name, because the pips are the card's own. A player has to see how
+ *  close the location is to burning. docs/sabbat-clans-design.md §8 */
+function namedCounterBadges(p: PermanentInPlay): string {
+  return Object.entries(p.namedCounters ?? {})
+    .filter(([, n]) => n > 0)
+    .map(
+      ([kind, n]) =>
+        `<span class="badge named" title="${n} ${esc(kind)} counter(s) on ${esc(p.card.name)}">${esc(kind)} ${n}</span>`,
+    )
+    .join("");
 }
 
 /** A retainer that has lost its abilities until this combat ends
@@ -598,6 +612,10 @@ function minionTile(m: MinionState, highlight: boolean, ctx: TableCtx | null): s
     // that a vampire changed it: the Become Anarch action leaves no card.
     m.printedSect !== undefined && m.sect !== null && m.sect !== m.printedSect
       ? `<span class="badge sect" title="${esc(m.name)}'s sect is now ${esc(m.sect)}">${esc(m.sect)}</span>`
+      : "",
+    // Red List leaves no card on the minion that it makes Red List either.
+    m.redList
+      ? `<span class="badge sect" title="${esc(m.name)} became Red List: any Methuselah can mark it and enter combat with it (p. 41)">Red List</span>`
       : "",
     // Political Struggle's, which no card in play shows any more.
     m.votesGained ? `<span class="badge title">+${m.votesGained} votes</span>` : "",
@@ -650,6 +668,7 @@ function permanentTile(p: PermanentInPlay, ctx: TableCtx | null, copies = 1): st
     ${counterOverlay(p.counters)}
     ${storeOverlay((p.stored ?? []).length)}
     ${boonOverlay(p.boonTarget, p.boonCreditor)}
+    ${namedCounterBadges(p)}
     ${mark.body}
   </div>`;
 }
@@ -822,6 +841,9 @@ function seatMat(
         })()}
         ${rel ? `<span class="rel">${rel}</span>` : ""}
         ${state.edge === seat.id ? `<span class="badge edge">EDGE</span>` : ""}
+        ${Object.entries(seat.counters ?? {})
+          .map(([name, c]) => `<span class="badge" title="${esc(`${name} counter (${c.card})`)}">${esc(name)}</span>`)
+          .join("")}
         ${seat.ousted ? `<span class="badge out">ousted</span>` : ""}
         ${nudge?.seat === seat.id ? nudgeMarkup(nudge) : ""}
         <span class="spacer"></span>
@@ -2806,8 +2828,9 @@ function resolveId(state: GameState, value: string): string {
 function costTag(o: LegalOption): string {
   if (o.kind !== "playCard" || !o.cost) return "";
   const parts: string[] = [];
-  // The card an action equips or employs is part of the price.
-  const blood = o.cost.blood + (o.more?.blood ?? 0);
+  // The card an action equips or employs is part of the price, and so is a
+  // surcharge on directed actions.
+  const blood = o.cost.blood + (o.more?.blood ?? 0) + (o.surcharge ?? 0);
   const pool = o.cost.pool + (o.more?.pool ?? 0);
   if (blood > 0) parts.push(`${blood}🩸`);
   if (pool > 0) parts.push(`${pool}◈`);

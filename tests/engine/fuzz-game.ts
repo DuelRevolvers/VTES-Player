@@ -1824,6 +1824,56 @@ export function fourSeatGame(seed: number): GameState {
     "Uncontrollable Rage",
     "Force of Will",
     "The Kiss of Ra",
+    // Bundle I, wave I2 (docs/sabbat-clans-design.md §1): a rush for a Black
+    // Hand vampire, a location that feeds uncontrolled Nosferatu antitribu,
+    // a maneuver and a press each combat, a two-Discipline intercept, and
+    // cheaper Protean for Gangrel antitribu.
+    "Shakar",
+    "Nosferatu Kingdom",
+    "Shadow of the Beast",
+    "Quicken Sight",
+    "The Path of the Feral Heart",
+    // Bundle I, wave I5: a vampire's votes turned or canceled, a vote in each
+    // political action, and a bar on the caller's votes.
+    "Kindred Manipulation",
+    "Demonstration",
+    "City Gangrel Connections",
+    "Confusion of the Eye",
+    // Bundle I, wave I6: blood, pool, and unlocking.
+    "Ventrue Investment",
+    "Bay and Howl",
+    "Patronage",
+    "Zillah's Tears",
+    // Bundle I, wave I7: private looks at a library, and an ally's damage as
+    // an action.
+    "Courier",
+    "Steam Tunnels",
+    "Marijava Thuggee",
+    // Bundle I, wave I8: a vampire burned from hand, a question in each
+    // unlock phase, and a bar on strike cards.
+    "Out of Control",
+    "Antediluvian Awakening",
+    "Thoughts Betrayed",
+    // Bundle I, wave I9: a weapon that Fortitude burns, a haven to burn, and a
+    // question in the unlock phase of each seat with a counter.
+    "Poker",
+    "Brick Laying",
+    "Deploy the Hand",
+    // Bundle I, wave I10: first strike and a bought maneuver for one round, an
+    // ally that must strike again, and a surcharge on every directed action.
+    "Shadow Feint",
+    "Quick Meld",
+    "Black Spiral Buddy",
+    "Talons of the Dead",
+    // Bundle I, wave I11: one or more bishops, picked one at a time.
+    "Inquisition",
+    // Bundle J, wave J1: unlocks after a successful action.
+    "Forced March",
+    // Bundle J, wave J2: becoming Red List, and what comes of it.
+    "Red List",
+    "Trumped-Up Charges",
+    "Big Game",
+    "Rebirth",
   ];
   const seats = ["A", "B", "C", "D"].map((id, i) => {
     const cards: CardInstance[] = [];
@@ -2222,6 +2272,59 @@ export function fourSeatGame(seed: number): GameState {
             ["w123", "Gengis (G3)", { aus: "basic" as const, cel: "basic" as const, pot: "basic" as const }],
             ["w124", "Lord Ashton (G3)", { for: "basic" as const, pro: "basic" as const, ani: "superior" as const }],
             ["w125", JEREMY_ADV, { ...JEREMY_LEVELS }],
+            // Bundle I, wave I1: flat statics, Black Hand, two Celerity
+            // cuts, a hand size, and stealth on political actions. The free
+            // vampires print no ability. Printed clan, title and capacity.
+            ["w126", "Dylan (G2)", { aus: "basic" as const, cel: "basic" as const, dom: "basic" as const, for: "basic" as const, pro: "basic" as const }],
+            ["w127", "Lazverinus, Thrall of Lambach (G2)", { pro: "basic" as const, aus: "superior" as const, dom: "superior" as const, for: "superior" as const, pot: "superior" as const }],
+            ["w128", "Calebos (G2)", { cel: "basic" as const, ani: "superior" as const, obf: "superior" as const, pot: "superior" as const }],
+            ["w129", "Jost Werner (G2)", { ani: "basic" as const, aus: "superior" as const, pre: "superior" as const }],
+            ["w130", "Ingram Frizer (G3)", { ani: "basic" as const, pot: "basic" as const, aus: "superior" as const, obf: "superior" as const }],
+            ["w131", "Skryta Zyleta (G3)", { obf: "basic" as const, pot: "basic" as const, pro: "basic" as const, cel: "superior" as const }],
+            ["w132", "Miller Delmardigan, Teacher of Bahari (G2)", { aus: "basic" as const, pro: "basic" as const, cel: "superior" as const, pre: "superior" as const }],
+            ["w133", "Mitru the Hunter (G4)", { ani: "basic" as const, for: "basic" as const, cel: "superior" as const, obf: "superior" as const, pro: "superior" as const }],
+            ["w134", "Christanius Lionel, The Mad Chronicler (G2)", { pot: "basic" as const, ani: "superior" as const, obf: "superior" as const }],
+            ["w135", "Jessica (G2 ADV)", { aus: "superior" as const, cel: "superior" as const, obt: "superior" as const, pre: "superior" as const }],
+            // Bundle I, wave I3 (docs/sabbat-clans-design.md §8): the vampire
+            // that plays no action card and carries nothing, the Red List
+            // vampire with a rush of his own, and the two that set the range.
+            ["w136", "Beast, The Leatherface of Detroit (G2)", { ani: "basic" as const, cel: "basic" as const, obf: "superior" as const, pot: "superior" as const }],
+            ["w137", "Enkidu, The Noah (G4)", { for: "basic" as const, ani: "superior" as const, cel: "superior" as const, obf: "superior" as const, pot: "superior" as const, pro: "superior" as const }],
+            ["w138", "Cailean (G2)", { dom: "basic" as const, ani: "superior" as const, obf: "superior" as const, pot: "superior" as const, pre: "superior" as const }],
+            ["w139", "Michael diCarlo (G4)", { obf: "basic" as const, qui: "basic" as const, cel: "superior" as const }],
+            // Bundle I, wave I4: a bleed at whoever failed one, blood to cut
+            // a bleed, blood for a title and for intercept, intercept by
+            // sect, and a bleed counted from an ash heap.
+            ["w140", "Donatien (G2)", { cel: "basic" as const, pot: "basic" as const, aus: "superior" as const, pre: "superior" as const }],
+            ["w141", "Greta Kircher (G2)", { obf: "basic" as const, aus: "superior" as const, cel: "superior" as const, pre: "superior" as const }],
+            ["w142", "Matteus, Flesh Sculptor (G2)", { aus: "superior" as const, cel: "superior" as const, pre: "superior" as const, vic: "superior" as const }],
+            ["w143", "Teresita, The Godmother (G3)", { for: "basic" as const, ani: "superior" as const, obf: "superior" as const, pot: "superior" as const }],
+            ["w144", "Yong-Sun, Harmonist (G2 ADV)", { aus: "basic" as const, ani: "superior" as const, obf: "superior" as const, pot: "superior" as const, tha: "superior" as const }],
+            // Bundle I, wave I5: blood to make a vampire abstain, and a
+            // dearer Edge.
+            ["w145", "Quentin (G2)", { cel: "basic" as const, obt: "basic" as const, aus: "superior" as const, dom: "superior" as const, for: "superior" as const }],
+            ["w146", "Vincent Day, Paladin and Paragon (G2)", { aus: "basic" as const, dom: "basic" as const, for: "basic" as const, pot: "basic" as const, tha: "basic" as const }],
+            // Bundle I, wave I6: 1 blood to another Sabbat vampire, and 1
+            // blood to leave torpor.
+            ["w147", "Kyle Strathcona, Cardinal of Canada (G2)", { for: "basic" as const, aus: "superior" as const, dom: "superior" as const, pot: "superior" as const, pre: "superior" as const }],
+            ["w148", "Venere Carboni (G3)", { ani: "basic" as const, aus: "superior" as const, cel: "superior" as const, pre: "superior" as const }],
+            // Bundle I, wave I7: a look that discards a political action.
+            ["w149", "Kendrick (G2)", { aus: "basic" as const, obf: "basic" as const, ani: "superior" as const, pot: "superior" as const }],
+            // Bundle I, wave I8: a bar on the blood hunt, and counters on
+            // locations.
+            ["w150", "March Halcyon (G2)", { for: "basic" as const }],
+            ["w151", "Dominique (G2)", { ani: "basic" as const, dom: "basic" as const, vic: "basic" as const, aus: "superior" as const, for: "superior" as const }],
+            // Bundle I, wave I10.
+            ["w152", "Harry Reese (G3)", { cel: "basic" as const, obf: "basic" as const, for: "superior" as const, pro: "superior" as const }],
+            // Bundle I, wave I11: a charge at the tally, and a diablerie that
+            // he must attempt.
+            ["w153", "Hartmut Stover (G3)", { dom: "basic" as const, for: "basic" as const, cel: "superior" as const, obf: "superior" as const, pro: "superior" as const }],
+            ["w154", "Phillipe Rigaud (G4)", { ani: "basic" as const, aus: "basic" as const, obt: "basic" as const, dom: "superior" as const, obf: "superior" as const, pro: "superior" as const }],
+            // Bundle J, wave J1: a justicar, and a Red List thief.
+            ["w155", "Madame Guil (G3)", { for: "basic" as const, pot: "basic" as const, ser: "basic" as const, aus: "superior" as const, cel: "superior" as const, pre: "superior" as const }],
+            ["w156", "Alexis Sorokin (G4)", { for: "basic" as const, cel: "superior" as const, chi: "superior" as const, obf: "superior" as const, pro: "superior" as const }],
+            // Bundle J, wave J2: stronger against a Red List minion.
+            ["w157", "Echo (G4)", { aus: "basic" as const, dom: "basic" as const, cel: "superior" as const, obf: "superior" as const, pot: "superior" as const }],
           ] as const
         )
           // Each of these to one seat, a different one from seed to seed. A
@@ -2326,6 +2429,62 @@ export function fourSeatGame(seed: number): GameState {
             ...(crypt === "Count Vladimir Rustovitch (G4)" ? { capacity: 9 } : {}),
             ...(crypt === "Tryphosa (G4)"
               ? { clan: "Malkavian" as const, sect: "camarilla" as const, title: "prince" as const, titleCity: "Rome" }
+              : {}),
+            // Bundle I.
+            ...(crypt === "Dylan (G2)" ? { clan: "Ventrue antitribu" as const, capacity: 6 } : {}),
+            ...(crypt === "Lazverinus, Thrall of Lambach (G2)"
+              ? { clan: "Ventrue antitribu" as const, title: "archbishop" as const, titleCity: "Houston", capacity: 10 }
+              : {}),
+            ...(crypt === "Calebos (G2)"
+              ? { clan: "Nosferatu antitribu" as const, title: "bishop" as const, capacity: 8 }
+              : {}),
+            ...(crypt === "Jost Werner (G2)" ? { capacity: 6, clan: "Toreador antitribu" as const } : {}),
+            ...(crypt === "Ingram Frizer (G3)" || crypt === "Christanius Lionel, The Mad Chronicler (G2)"
+              ? { clan: "Nosferatu antitribu" as const, capacity: 6 }
+              : {}),
+            ...(crypt === "Skryta Zyleta (G3)" ? { clan: "Gangrel antitribu" as const, capacity: 5 } : {}),
+            ...(crypt === "Miller Delmardigan, Teacher of Bahari (G2)" || crypt === "Jessica (G2 ADV)"
+              ? { clan: "Toreador antitribu" as const, title: "bishop" as const, capacity: 8 }
+              : {}),
+            ...(crypt === "Mitru the Hunter (G4)" ? { clan: "Gangrel antitribu" as const, capacity: 8 } : {}),
+            ...(crypt === "Beast, The Leatherface of Detroit (G2)"
+              ? { clan: "Nosferatu antitribu" as const, capacity: 7 }
+              : {}),
+            ...(crypt === "Enkidu, The Noah (G4)" ? { clan: "Gangrel antitribu" as const, capacity: 11 } : {}),
+            ...(crypt === "Harry Reese (G3)" ? { clan: "Gangrel antitribu" as const, capacity: 6 } : {}),
+            ...(crypt === "Hartmut Stover (G3)"
+              ? { clan: "Gangrel antitribu" as const, title: "archbishop" as const, titleCity: "Berlin", capacity: 10 }
+              : {}),
+            ...(crypt === "Phillipe Rigaud (G4)" ? { clan: "Gangrel antitribu" as const, capacity: 7 } : {}),
+            ...(crypt === "Cailean (G2)"
+              ? { clan: "Nosferatu antitribu" as const, title: "archbishop" as const, titleCity: "Detroit", capacity: 10 }
+              : {}),
+            ...(crypt === "Michael diCarlo (G4)" ? { clan: "Banu Haqim" as const, capacity: 5 } : {}),
+            ...(crypt === "Donatien (G2)"
+              ? { clan: "Toreador antitribu" as const, title: "cardinal" as const, capacity: 9 }
+              : {}),
+            ...(crypt === "Greta Kircher (G2)" ? { clan: "Toreador antitribu" as const, capacity: 7 } : {}),
+            ...(crypt === "Matteus, Flesh Sculptor (G2)"
+              ? { clan: "Toreador antitribu" as const, title: "priscus" as const, capacity: 10 }
+              : {}),
+            ...(crypt === "Teresita, The Godmother (G3)" ? { clan: "Nosferatu antitribu" as const, capacity: 7 } : {}),
+            ...(crypt === "Quentin (G2)"
+              ? { clan: "Ventrue antitribu" as const, title: "bishop" as const, capacity: 9 }
+              : {}),
+            ...(crypt === "Vincent Day, Paladin and Paragon (G2)" ? { clan: "Ventrue antitribu" as const } : {}),
+            ...(crypt === "Dominique (G2)" ? { clan: "Ventrue antitribu" as const, capacity: 7 } : {}),
+            ...(crypt === "March Halcyon (G2)" ? { clan: "Pander" as const, capacity: 1, blood: 1 } : {}),
+            ...(crypt === "Kendrick (G2)"
+              ? { clan: "Nosferatu antitribu" as const, title: "priscus" as const, capacity: 7 }
+              : {}),
+            ...(crypt === "Kyle Strathcona, Cardinal of Canada (G2)"
+              ? { clan: "Ventrue antitribu" as const, title: "cardinal" as const, capacity: 9 }
+              : {}),
+            ...(crypt === "Venere Carboni (G3)"
+              ? { clan: "Toreador antitribu" as const, title: "priscus" as const, capacity: 8 }
+              : {}),
+            ...(crypt === "Yong-Sun, Harmonist (G2 ADV)"
+              ? { clan: "Nosferatu antitribu" as const, title: "cardinal" as const, capacity: 10 }
               : {}),
             // Bundle G.
             ...(crypt === "Carolina Vález (G5)"
@@ -2449,6 +2608,16 @@ export function fourSeatGame(seed: number): GameState {
             // His printed name, which the merge reads.
             ...(crypt === JEREMY_ADV
               ? { name: crypt, clan: "Brujah" as const, sect: "independent" as const, capacity: 8 }
+              : {}),
+            // Bundle J.
+            ...(crypt === "Madame Guil (G3)"
+              ? { clan: "Toreador" as const, sect: "camarilla" as const, title: "justicar" as const, capacity: 10 }
+              : {}),
+            ...(crypt === "Alexis Sorokin (G4)"
+              ? { clan: "Ravnos" as const, sect: "independent" as const, capacity: 8 }
+              : {}),
+            ...(crypt === "Echo (G4)"
+              ? { clan: "Nosferatu" as const, sect: "camarilla" as const, capacity: 7 }
               : {}),
           });
           const entry = testRegistry[crypt]!.cryptEntry!();
@@ -2653,7 +2822,12 @@ export function playFuzzGame(
       }
       for (; eventsRead < state.eventLog.length; eventsRead++) {
         const ev = state.eventLog[eventsRead]!;
-        if (ev.type === "VampireMerged") mergedWith.set(ev.minion, ev.cardId);
+        if (ev.type === "VampireMerged") {
+          mergedWith.set(ev.minion, ev.cardId);
+          // The merge can cost its controller the last pool, and the ousting
+          // comes before the next decision (seed 5).
+          controlledBy.set(ev.cardId, ev.seat);
+        }
         if (ev.type === "MinionBurned") mergedWith.delete(ev.minion);
         if (ev.type === "CardRemovedFromGame") removed.add(ev.cardId);
         if (ev.type === "MinionRemovedFromGame" || ev.type === "UncontrolledRemovedFromGame") {

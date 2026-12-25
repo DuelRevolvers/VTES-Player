@@ -122,6 +122,19 @@ describe("a retainer that has lost its abilities (docs/anarchs-design.md §8.3)"
   });
 });
 
+describe("the Red List badge", () => {
+  // The Red List card leaves nothing on the minion that it chose.
+  it("shows on a minion that became Red List, and on no other", () => {
+    const badge = (on: boolean): number => {
+      const state = threeSeatGame();
+      if (on) findMinion(state, "V1")!.redList = true;
+      return screen(state).split(`title="V1 became Red List`).length - 1;
+    };
+    expect(badge(true)).toBe(1);
+    expect(badge(false)).toBe(0);
+  });
+});
+
 describe("the bars and the rules page", () => {
   it("names every Methuselah that Border Skirmish is directed at", () => {
     const state = threeSeatGame();

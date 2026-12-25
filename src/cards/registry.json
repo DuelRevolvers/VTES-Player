@@ -1,5 +1,5 @@
 {
- "fetchedAt": "2026-12-24T14:41:31.883Z",
+ "fetchedAt": "2026-12-25T14:58:14.350Z",
  "pool": [
   "Fifth Edition",
   "Fifth Edition (Anarch)",
@@ -790,6 +790,30 @@
      "Final Nights",
      "Camarilla Edition",
      "First Blood"
+    ]
+   },
+   "supported": true
+  },
+  "100073": {
+   "card": {
+    "kind": "library",
+    "id": 100073,
+    "name": "Antediluvian Awakening",
+    "types": [
+     "Master"
+    ],
+    "clans": [],
+    "disciplines": [],
+    "poolCost": null,
+    "bloodCost": null,
+    "cardText": "Unique.\nPut this card in play. During each Methuselah's unlock phase, that Methuselah burns 1 pool unless they burn a vampire they control with capacity 4 or more to burn this card.",
+    "burnOption": false,
+    "image": "https://static.krcg.org/card/antediluvianawakening.jpg",
+    "sets": [
+     "Dark Sovereigns",
+     "Sabbat War",
+     "Heirs to the Blood",
+     "Promo"
     ]
    },
    "supported": true
@@ -1667,6 +1691,29 @@
    },
    "supported": true
   },
+  "100143": {
+   "card": {
+    "kind": "library",
+    "id": 100143,
+    "name": "Bay and Howl",
+    "types": [
+     "Master"
+    ],
+    "clans": [
+     "Gangrel antitribu"
+    ],
+    "disciplines": [],
+    "poolCost": null,
+    "bloodCost": null,
+    "cardText": "Master.\nMove 1 blood from each ready Gangrel antitribu you control to a Gangrel antitribu in your uncontrolled region.",
+    "burnOption": false,
+    "image": "https://static.krcg.org/card/bayandhowl.jpg",
+    "sets": [
+     "Kindred Most Wanted"
+    ]
+   },
+   "supported": true
+  },
   "100145": {
    "card": {
     "kind": "library",
@@ -1832,6 +1879,27 @@
    },
    "supported": true
   },
+  "100159": {
+   "card": {
+    "kind": "library",
+    "id": 100159,
+    "name": "Big Game",
+    "types": [
+     "Action"
+    ],
+    "clans": [],
+    "disciplines": [],
+    "poolCost": null,
+    "bloodCost": null,
+    "cardText": "Do not replace until after this action.\nⒹ Enter combat with a ready minion controlled by another Methuselah. If that minion is a Red List minion, this minion gets an optional maneuver or press in that combat and unlocks at the end of the action if he or she is still ready.",
+    "burnOption": false,
+    "image": "https://static.krcg.org/card/biggame.jpg",
+    "sets": [
+     "Kindred Most Wanted"
+    ]
+   },
+   "supported": true
+  },
   "100162": {
    "card": {
     "kind": "library",
@@ -1893,6 +1961,31 @@
     "image": "https://static.krcg.org/card/blackforestbase.jpg",
     "sets": [
      "Sabbat V5"
+    ]
+   },
+   "supported": true
+  },
+  "100170": {
+   "card": {
+    "kind": "library",
+    "id": 100170,
+    "name": "Black Spiral Buddy",
+    "types": [
+     "Ally"
+    ],
+    "clans": [
+     "Gangrel antitribu"
+    ],
+    "disciplines": [],
+    "poolCost": 4,
+    "bloodCost": null,
+    "cardText": "Werewolf with 3 life. 1 strength, 0 bleed.\nDamage from Black Spiral Buddy's hand strikes is aggravated. Once each combat, Black Spiral Buddy gets an additional strike (limited). If Black Spiral Buddy has fewer than 3 life during your unlock phase, he gains 1 life.",
+    "burnOption": false,
+    "image": "https://static.krcg.org/card/blackspiralbuddy.jpg",
+    "sets": [
+     "Sabbat",
+     "Kindred Most Wanted",
+     "Third Edition"
     ]
    },
    "supported": true
@@ -2704,6 +2797,31 @@
      "Anarchs",
      "Kindred Most Wanted",
      "Third Edition"
+    ]
+   },
+   "supported": true
+  },
+  "100253": {
+   "card": {
+    "kind": "library",
+    "id": 100253,
+    "name": "Brick Laying",
+    "types": [
+     "Action"
+    ],
+    "clans": [],
+    "disciplines": [
+     "pot"
+    ],
+    "poolCost": null,
+    "bloodCost": null,
+    "cardText": "[pot] Ⓓ Burn a haven on an ally or younger vampire, or lock an ally or younger vampire.\n[POT] As above, and inflict 1 damage on that minion.",
+    "burnOption": false,
+    "image": "https://static.krcg.org/card/bricklaying.jpg",
+    "sets": [
+     "Black Hand",
+     "Legacies of Blood",
+     "Keepers of Tradition"
     ]
    },
    "supported": true
@@ -3856,6 +3974,30 @@
    },
    "supported": true
   },
+  "100351": {
+   "card": {
+    "kind": "library",
+    "id": 100351,
+    "name": "City Gangrel Connections",
+    "types": [
+     "Master"
+    ],
+    "clans": [
+     "Gangrel antitribu"
+    ],
+    "disciplines": [],
+    "poolCost": null,
+    "bloodCost": null,
+    "cardText": "Master: unique location.\nYou get 1 additional vote during each political action.",
+    "burnOption": false,
+    "image": "https://static.krcg.org/card/citygangrelconnections.jpg",
+    "sets": [
+     "Sabbat",
+     "Kindred Most Wanted"
+    ]
+   },
+   "supported": true
+  },
   "100354": {
    "card": {
     "kind": "library",
@@ -4348,6 +4490,30 @@
    },
    "supported": true
   },
+  "100406": {
+   "card": {
+    "kind": "library",
+    "id": 100406,
+    "name": "Confusion of the Eye",
+    "types": [
+     "Reaction"
+    ],
+    "clans": [],
+    "disciplines": [
+     "obf"
+    ],
+    "poolCost": null,
+    "bloodCost": null,
+    "cardText": "[obf] Reduce a younger vampire's or an ally's bleed against you by 1.\n[OBF] Only usable during a referendum before any votes and ballots are cast. Not usable on a referendum that is automatically passing. The acting vampire cannot cast any votes or ballots in this referendum. If the referendum requires a titled vampire, the referendum fails.",
+    "burnOption": false,
+    "image": "https://static.krcg.org/card/confusionoftheeye.jpg",
+    "sets": [
+     "Kindred Most Wanted",
+     "Lords of the Night"
+    ]
+   },
+   "supported": true
+  },
   "100409": {
    "card": {
     "kind": "library",
@@ -4590,6 +4756,31 @@
     "image": "https://static.krcg.org/card/corruptionspurge.jpg",
     "sets": [
      "Ancient Hearts"
+    ]
+   },
+   "supported": true
+  },
+  "100434": {
+   "card": {
+    "kind": "library",
+    "id": 100434,
+    "name": "Courier",
+    "types": [
+     "Ally"
+    ],
+    "clans": [
+     "Nosferatu antitribu"
+    ],
+    "disciplines": [],
+    "poolCost": null,
+    "bloodCost": 2,
+    "cardText": "Mortal with 1 life. 0 strength, 1 bleed.\nCourier gets -1 intercept when attempting to block a vampire. When a minion you control successfully bleeds, you may look at the top card of the library of the Methuselah being bled, and you may lock the Courier to discard that card.",
+    "burnOption": false,
+    "image": "https://static.krcg.org/card/courier.jpg",
+    "sets": [
+     "Sabbat War",
+     "Black Hand",
+     "Third Edition"
     ]
    },
    "supported": true
@@ -5568,6 +5759,31 @@
    },
    "supported": true
   },
+  "100522": {
+   "card": {
+    "kind": "library",
+    "id": 100522,
+    "name": "Demonstration",
+    "types": [
+     "Master"
+    ],
+    "clans": [
+     "Ventrue antitribu"
+    ],
+    "disciplines": [],
+    "poolCost": 1,
+    "bloodCost": null,
+    "cardText": "Unique master.\nPut this card in play. Lock to cancel the votes and ballots of any vampire during the referendum of a political action.",
+    "burnOption": false,
+    "image": "https://static.krcg.org/card/demonstration.jpg",
+    "sets": [
+     "Sabbat",
+     "Sabbat War",
+     "Third Edition"
+    ]
+   },
+   "supported": true
+  },
   "100524": {
    "card": {
     "kind": "library",
@@ -5592,6 +5808,28 @@
      "Third Edition",
      "Keepers of Tradition",
      "Print on Demand"
+    ]
+   },
+   "supported": true
+  },
+  "100525": {
+   "card": {
+    "kind": "library",
+    "id": 100525,
+    "name": "Deploy the Hand",
+    "types": [
+     "Political Action"
+    ],
+    "clans": [],
+    "disciplines": [],
+    "poolCost": null,
+    "bloodCost": null,
+    "cardText": "Requires a ready archbishop, cardinal or regent.\nChoose one or more Methuselahs who do not have a target counter. Successful referendum means each chosen Methuselah gets a target counter. During his or her unlock phase, a Methuselah with a target counter chooses one of his or her ready minions, who takes 2 unpreventable damage. A Methuselah may burn the Edge to burn his or her target counter.",
+    "burnOption": false,
+    "image": "https://static.krcg.org/card/deploythehand.jpg",
+    "sets": [
+     "Black Hand",
+     "Third Edition"
     ]
    },
    "supported": true
@@ -8316,6 +8554,33 @@
    },
    "supported": true
   },
+  "100761": {
+   "card": {
+    "kind": "library",
+    "id": 100761,
+    "name": "Forced March",
+    "types": [
+     "Action Modifier"
+    ],
+    "clans": [],
+    "disciplines": [
+     "cel",
+     "for"
+    ],
+    "poolCost": null,
+    "bloodCost": null,
+    "cardText": "A vampire can play only one Forced March each turn.\n[cel][for] Only usable after resolution of a successful action. Unlock this vampire.\n[CEL][FOR] +1 stealth. After action resolution, if the action was successful, this vampire can burn 1 blood to unlock.",
+    "burnOption": false,
+    "image": "https://static.krcg.org/card/forcedmarch.jpg",
+    "sets": [
+     "Kindred Most Wanted",
+     "Legacies of Blood",
+     "Lords of the Night",
+     "Twenty-Fifth Anniversary"
+    ]
+   },
+   "supported": true
+  },
   "100762": {
    "card": {
     "kind": "library",
@@ -10382,6 +10647,27 @@
    },
    "supported": true
   },
+  "100988": {
+   "card": {
+    "kind": "library",
+    "id": 100988,
+    "name": "Inquisition",
+    "types": [
+     "Action"
+    ],
+    "clans": [],
+    "disciplines": [],
+    "poolCost": null,
+    "bloodCost": null,
+    "cardText": "Requires a ready Sabbat vampire. +1 stealth action.\nⒹ Choose one or more bishops. Each of the chosen bishops loses his or her title and takes 2 unpreventable damage. The controllers of the chosen bishops may attempt to block in addition to the normally eligible blockers.",
+    "burnOption": false,
+    "image": "https://static.krcg.org/card/inquisition.jpg",
+    "sets": [
+     "Kindred Most Wanted"
+    ]
+   },
+   "supported": true
+  },
   "100993": {
    "card": {
     "kind": "library",
@@ -10986,6 +11272,30 @@
      "Vampire: The Eternal Struggle",
      "Camarilla Edition",
      "Keepers of Tradition"
+    ]
+   },
+   "supported": true
+  },
+  "101051": {
+   "card": {
+    "kind": "library",
+    "id": 101051,
+    "name": "Kindred Manipulation",
+    "types": [
+     "Action Modifier"
+    ],
+    "clans": [
+     "Ventrue antitribu"
+    ],
+    "disciplines": [],
+    "poolCost": null,
+    "bloodCost": 1,
+    "cardText": "Only usable during a referendum.\nChange the votes and ballots of a younger vampire to votes and ballots of your choice.",
+    "burnOption": false,
+    "image": "https://static.krcg.org/card/kindredmanipulation.jpg",
+    "sets": [
+     "Sabbat War",
+     "Third Edition"
     ]
    },
    "supported": true
@@ -12247,6 +12557,27 @@
     "sets": [
      "Lords of the Night",
      "Print on Demand"
+    ]
+   },
+   "supported": true
+  },
+  "101165": {
+   "card": {
+    "kind": "library",
+    "id": 101165,
+    "name": "Marijava Thuggee",
+    "types": [
+     "Ally"
+    ],
+    "clans": [],
+    "disciplines": [],
+    "poolCost": 2,
+    "bloodCost": null,
+    "cardText": "Ghoul with 3 life. 1 strength, 1 bleed. Requires a ready Black Hand vampire.\nThe thuggee can play cards requiring basic Obfuscate [obf] as a vampire. He can inflict 1 damage on a ready vampire as a Ⓓ action. During your unlock phase, if the number of thuggees you control is greater than the number of Black Hand vampires you control, lock all the thuggees you control.",
+    "burnOption": false,
+    "image": "https://static.krcg.org/card/marijavathuggee.jpg",
+    "sets": [
+     "Black Hand"
     ]
    },
    "supported": true
@@ -13670,6 +14001,32 @@
    },
    "supported": true
   },
+  "101300": {
+   "card": {
+    "kind": "library",
+    "id": 101300,
+    "name": "Nosferatu Kingdom",
+    "types": [
+     "Master"
+    ],
+    "clans": [
+     "Nosferatu antitribu"
+    ],
+    "disciplines": [],
+    "poolCost": 2,
+    "bloodCost": null,
+    "cardText": "Master: unique location.\nDuring your influence phase, lock to move 1 blood from the blood bank to a Nosferatu antitribu in your uncontrolled region.",
+    "burnOption": false,
+    "image": "https://static.krcg.org/card/nosferatukingdom.jpg",
+    "sets": [
+     "Sabbat",
+     "Sabbat War",
+     "Black Hand",
+     "Third Edition"
+    ]
+   },
+   "supported": true
+  },
   "101302": {
    "card": {
     "kind": "library",
@@ -13967,6 +14324,28 @@
      "Heirs to the Blood",
      "Sabbat Preconstructed",
      "Print on Demand"
+    ]
+   },
+   "supported": true
+  },
+  "101335": {
+   "card": {
+    "kind": "library",
+    "id": 101335,
+    "name": "Out of Control",
+    "types": [
+     "Master"
+    ],
+    "clans": [],
+    "disciplines": [],
+    "poolCost": 2,
+    "bloodCost": null,
+    "cardText": "Master.\nBurn a Brujah antitribu with capacity below 6. Only one Out of Control can be played during a game.",
+    "burnOption": false,
+    "image": "https://static.krcg.org/card/outofcontrol.jpg",
+    "sets": [
+     "Sabbat",
+     "Sabbat War"
     ]
    },
    "supported": true
@@ -14283,6 +14662,31 @@
    },
    "supported": true
   },
+  "101370": {
+   "card": {
+    "kind": "library",
+    "id": 101370,
+    "name": "The Path of the Feral Heart",
+    "types": [
+     "Master"
+    ],
+    "clans": [
+     "Gangrel antitribu"
+    ],
+    "disciplines": [],
+    "poolCost": 1,
+    "bloodCost": null,
+    "cardText": "Unique master.\nPut this card in play. Cards that require Protean [pro] cost Gangrel antitribu 1 less blood. Any minion may burn this card as a Ⓓ action; if that minion is a vampire, he or she takes 1 unpreventable damage when this card is burned.",
+    "burnOption": false,
+    "image": "https://static.krcg.org/card/pathoftheferalheartthe.jpg",
+    "sets": [
+     "Sabbat War",
+     "Kindred Most Wanted",
+     "Third Edition"
+    ]
+   },
+   "supported": true
+  },
   "101373": {
    "card": {
     "kind": "library",
@@ -14304,6 +14708,31 @@
      "Ancient Hearts",
      "Final Nights",
      "Print on Demand"
+    ]
+   },
+   "supported": true
+  },
+  "101375": {
+   "card": {
+    "kind": "library",
+    "id": 101375,
+    "name": "Patronage",
+    "types": [
+     "Action"
+    ],
+    "clans": [
+     "Toreador antitribu"
+    ],
+    "disciplines": [],
+    "poolCost": 1,
+    "bloodCost": null,
+    "cardText": "+1 stealth action.\nUnlock a younger Toreador antitribu and this acting vampire. You may play only one Patronage per turn.",
+    "burnOption": false,
+    "image": "https://static.krcg.org/card/patronage.jpg",
+    "sets": [
+     "Sabbat War",
+     "Black Hand",
+     "Third Edition"
     ]
    },
    "supported": true
@@ -14648,6 +15077,29 @@
     "sets": [
      "Gehenna",
      "Keepers of Tradition"
+    ]
+   },
+   "supported": true
+  },
+  "101408": {
+   "card": {
+    "kind": "library",
+    "id": 101408,
+    "name": "Poker",
+    "types": [
+     "Equipment"
+    ],
+    "clans": [],
+    "disciplines": [],
+    "poolCost": null,
+    "bloodCost": null,
+    "cardText": "Melee weapon.\nStrength+1 damage each strike. Damage inflicted on a Kiasyd by this weapon is aggravated. If all of the damage done by this strike is prevented by a card or cards that require Fortitude [for], burn this weapon after strike resolution.",
+    "burnOption": false,
+    "image": "https://static.krcg.org/card/poker.jpg",
+    "sets": [
+     "Bloodlines",
+     "Black Hand",
+     "Legacies of Blood"
     ]
    },
    "supported": true
@@ -16289,6 +16741,58 @@
    },
    "supported": true
   },
+  "101530": {
+   "card": {
+    "kind": "library",
+    "id": 101530,
+    "name": "Quick Meld",
+    "types": [
+     "Combat"
+    ],
+    "clans": [],
+    "disciplines": [
+     "pro"
+    ],
+    "poolCost": null,
+    "bloodCost": null,
+    "cardText": "[pro] Maneuver.\n[PRO] As above, and once this round, this vampire may burn 1 blood for an additional maneuver.",
+    "burnOption": false,
+    "image": "https://static.krcg.org/card/quickmeld.jpg",
+    "sets": [
+     "Sabbat",
+     "Sabbat War",
+     "Kindred Most Wanted",
+     "Third Edition",
+     "Keepers of Tradition"
+    ]
+   },
+   "supported": true
+  },
+  "101531": {
+   "card": {
+    "kind": "library",
+    "id": 101531,
+    "name": "Quicken Sight",
+    "types": [
+     "Reaction"
+    ],
+    "clans": [],
+    "disciplines": [
+     "aus",
+     "cel"
+    ],
+    "poolCost": null,
+    "bloodCost": null,
+    "cardText": "[aus][cel] +1 intercept, with an optional maneuver in the resulting combat if this vampire successfully blocks.\n[AUS][CEL] As above, but with +2 intercept.",
+    "burnOption": false,
+    "image": "https://static.krcg.org/card/quickensight.jpg",
+    "sets": [
+     "Black Hand",
+     "Legacies of Blood"
+    ]
+   },
+   "supported": true
+  },
   "101532": {
    "card": {
     "kind": "library",
@@ -16766,6 +17270,27 @@
    },
    "supported": true
   },
+  "101565": {
+   "card": {
+    "kind": "library",
+    "id": 101565,
+    "name": "Rebirth",
+    "types": [
+     "Action Modifier"
+    ],
+    "clans": [],
+    "disciplines": [],
+    "poolCost": null,
+    "bloodCost": null,
+    "cardText": "Requires a Red List minion. Only usable when a diablerie action is successful.\nNo blood hunt may be called, and this vampire unlocks. A vampire can play only one Rebirth each turn.",
+    "burnOption": false,
+    "image": "https://static.krcg.org/card/rebirth.jpg",
+    "sets": [
+     "Kindred Most Wanted"
+    ]
+   },
+   "supported": true
+  },
   "101566": {
    "card": {
     "kind": "library",
@@ -16852,6 +17377,27 @@
     "sets": [
      "Black Hand",
      "Third Edition"
+    ]
+   },
+   "supported": true
+  },
+  "101574": {
+   "card": {
+    "kind": "library",
+    "id": 101574,
+    "name": "Red List",
+    "types": [
+     "Action"
+    ],
+    "clans": [],
+    "disciplines": [],
+    "poolCost": null,
+    "bloodCost": null,
+    "cardText": "Requires a ready, titled, non-Red List vampire.\nⒹ Choose a ready ally or a ready younger vampire. The chosen minion becomes Red List. That minion may not attempt to block this action.",
+    "burnOption": false,
+    "image": "https://static.krcg.org/card/redlist.jpg",
+    "sets": [
+     "Kindred Most Wanted"
     ]
    },
    "supported": true
@@ -18208,6 +18754,59 @@
    },
    "supported": true
   },
+  "101738": {
+   "card": {
+    "kind": "library",
+    "id": 101738,
+    "name": "Shadow Feint",
+    "types": [
+     "Combat"
+    ],
+    "clans": [],
+    "disciplines": [
+     "cel",
+     "obf"
+    ],
+    "poolCost": null,
+    "bloodCost": 1,
+    "cardText": "Only usable before range is determined.\n[cel][obf] This vampire gets first strike this round.\n[CEL][OBF] As above, and this vampire's strikes cannot be dodged this round.",
+    "burnOption": false,
+    "image": "https://static.krcg.org/card/shadowfeint.jpg",
+    "sets": [
+     "Bloodlines",
+     "Kindred Most Wanted",
+     "Lords of the Night"
+    ]
+   },
+   "supported": true
+  },
+  "101740": {
+   "card": {
+    "kind": "library",
+    "id": 101740,
+    "name": "Shadow of the Beast",
+    "types": [
+     "Action"
+    ],
+    "clans": [],
+    "disciplines": [
+     "pro"
+    ],
+    "poolCost": null,
+    "bloodCost": 1,
+    "cardText": "[pro] Put this card on the acting vampire. The vampire with this card gets an optional maneuver each combat. A vampire may have only one Shadow of the Beast.\n[PRO] As above, and this vampire gets an optional press each combat.",
+    "burnOption": false,
+    "image": "https://static.krcg.org/card/shadowofthebeast.jpg",
+    "sets": [
+     "Vampire: The Eternal Struggle",
+     "Sabbat",
+     "Sabbat War",
+     "Kindred Most Wanted",
+     "Third Edition"
+    ]
+   },
+   "supported": true
+  },
   "101741": {
    "card": {
     "kind": "library",
@@ -18304,6 +18903,27 @@
     "sets": [
      "Sabbat War",
      "Print on Demand"
+    ]
+   },
+   "supported": true
+  },
+  "101748": {
+   "card": {
+    "kind": "library",
+    "id": 101748,
+    "name": "Shakar",
+    "types": [
+     "Master"
+    ],
+    "clans": [],
+    "disciplines": [],
+    "poolCost": 1,
+    "bloodCost": null,
+    "cardText": "Master.\nPut this card on a Black Hand vampire. This Black Hand vampire can enter combat with any younger non-Black Hand vampire as a Ⓓ action. A vampire can have only one Shakar.",
+    "burnOption": false,
+    "image": "https://static.krcg.org/card/shakar.jpg",
+    "sets": [
+     "Black Hand"
     ]
    },
    "supported": true
@@ -19591,6 +20211,30 @@
    },
    "supported": true
   },
+  "101868": {
+   "card": {
+    "kind": "library",
+    "id": 101868,
+    "name": "Steam Tunnels",
+    "types": [
+     "Master"
+    ],
+    "clans": [
+     "Nosferatu antitribu"
+    ],
+    "disciplines": [],
+    "poolCost": null,
+    "bloodCost": null,
+    "cardText": "Master: unique location.\nLock this card during your master phase to look at the top three cards in your prey's library.",
+    "burnOption": false,
+    "image": "https://static.krcg.org/card/steamtunnels.jpg",
+    "sets": [
+     "Sabbat",
+     "Black Hand"
+    ]
+   },
+   "supported": true
+  },
   "101870": {
    "card": {
     "kind": "library",
@@ -20075,6 +20719,31 @@
      "Camarilla Edition",
      "Keepers of Tradition",
      "Twenty-Fifth Anniversary"
+    ]
+   },
+   "supported": true
+  },
+  "101933": {
+   "card": {
+    "kind": "library",
+    "id": 101933,
+    "name": "Talons of the Dead",
+    "types": [
+     "Master"
+    ],
+    "clans": [
+     "Gangrel antitribu"
+    ],
+    "disciplines": [],
+    "poolCost": 2,
+    "bloodCost": null,
+    "cardText": "Unique master.\nPut this card on a Gangrel antitribu you control. Damage from this vampire's hand strikes is aggravated. Directed actions cost this vampire an additional blood. This vampire's controller may use a master phase action to burn this card.",
+    "burnOption": false,
+    "image": "https://static.krcg.org/card/talonsofthedead.jpg",
+    "sets": [
+     "Black Hand",
+     "Kindred Most Wanted",
+     "Third Edition"
     ]
    },
    "supported": true
@@ -20666,6 +21335,33 @@
     "sets": [
      "Gehenna",
      "Echoes of Gehenna"
+    ]
+   },
+   "supported": true
+  },
+  "101976": {
+   "card": {
+    "kind": "library",
+    "id": 101976,
+    "name": "Thoughts Betrayed",
+    "types": [
+     "Combat"
+    ],
+    "clans": [],
+    "disciplines": [
+     "dom"
+    ],
+    "poolCost": null,
+    "bloodCost": 2,
+    "cardText": "Only usable before range is determined on the first round.\n[dom] Opposing minion takes 1 additional damage in the first round of combat during normal strike resolution.\n[DOM] Opposing minion cannot play any strike cards for the duration of this combat.",
+    "burnOption": false,
+    "image": "https://static.krcg.org/card/thoughtsbetrayed.jpg",
+    "sets": [
+     "Dark Sovereigns",
+     "Sabbat War",
+     "Final Nights",
+     "Camarilla Edition",
+     "Third Edition"
     ]
    },
    "supported": true
@@ -21514,6 +22210,27 @@
    },
    "supported": true
   },
+  "102042": {
+   "card": {
+    "kind": "library",
+    "id": 102042,
+    "name": "Trumped-Up Charges",
+    "types": [
+     "Political Action"
+    ],
+    "clans": [],
+    "disciplines": [],
+    "poolCost": null,
+    "bloodCost": null,
+    "cardText": "Requires a titled non-Red List vampire.\nChoose a ready non-Red List minion. If this referendum succeeds, put this card on that minion. This minion is now Red List. In this referendum, the chosen minion's controller gets 2 additional votes for every Red List minion in play. Any titled vampire may call a referendum to burn this card as a +1 stealth political action. Burn this card if the minion is no longer Red List.",
+    "burnOption": false,
+    "image": "https://static.krcg.org/card/trumpedupcharges.jpg",
+    "sets": [
+     "Kindred Most Wanted"
+    ]
+   },
+   "supported": true
+  },
   "102044": {
    "card": {
     "kind": "library",
@@ -22250,6 +22967,31 @@
     "image": "https://static.krcg.org/card/ventrueheadquarters.jpg",
     "sets": [
      "Fifth Edition"
+    ]
+   },
+   "supported": true
+  },
+  "102110": {
+   "card": {
+    "kind": "library",
+    "id": 102110,
+    "name": "Ventrue Investment",
+    "types": [
+     "Master"
+    ],
+    "clans": [
+     "Ventrue antitribu"
+    ],
+    "disciplines": [],
+    "poolCost": null,
+    "bloodCost": null,
+    "cardText": "Master. Investment.\nPut this card in play with 1 blood on it for each Ventrue antitribu you control. You may use a master phase action to move 1 blood from this card to your pool. Burn this card if it has no blood.",
+    "burnOption": false,
+    "image": "https://static.krcg.org/card/ventrueinvestment.jpg",
+    "sets": [
+     "Sabbat",
+     "Sabbat War",
+     "Third Edition"
     ]
    },
    "supported": true
@@ -23363,6 +24105,28 @@
     "sets": [
      "The Unaligned",
      "Anthology"
+    ]
+   },
+   "supported": true
+  },
+  "102206": {
+   "card": {
+    "kind": "library",
+    "id": 102206,
+    "name": "Zillah's Tears",
+    "types": [
+     "Action"
+    ],
+    "clans": [],
+    "disciplines": [],
+    "poolCost": null,
+    "bloodCost": null,
+    "cardText": "+1 stealth action. Requires a ready Sabbat vampire.\nPut this card on this acting vampire and move 1 blood from the blood bank to this vampire. This Sabbat vampire can burn this card any time after this turn ends to unlock. A vampire can have only one Zillah's Tears.",
+    "burnOption": false,
+    "image": "https://static.krcg.org/card/zillahstears.jpg",
+    "sets": [
+     "Black Hand",
+     "Third Edition"
     ]
    },
    "supported": true
@@ -26738,6 +27502,28 @@
    },
    "supported": true
   },
+  "200002": {
+   "card": {
+    "kind": "crypt",
+    "id": 200002,
+    "name": "Aaron Bathurst (G4)",
+    "clan": "Nosferatu antitribu",
+    "capacity": 4,
+    "group": 4,
+    "disciplines": {
+     "For": "basic",
+     "Obf": "basic",
+     "Pot": "basic"
+    },
+    "cardText": "Sabbat.",
+    "advanced": false,
+    "image": "https://static.krcg.org/card/aaronbathurstg4.jpg",
+    "sets": [
+     "Third Edition"
+    ]
+   },
+   "supported": false
+  },
   "200003": {
    "card": {
     "kind": "crypt",
@@ -26805,6 +27591,28 @@
     "sets": [
      "Camarilla Edition",
      "Blood Shadowed Court"
+    ]
+   },
+   "supported": false
+  },
+  "200020": {
+   "card": {
+    "kind": "crypt",
+    "id": 200020,
+    "name": "Agatha (G2)",
+    "clan": "Nosferatu antitribu",
+    "capacity": 4,
+    "group": 2,
+    "disciplines": {
+     "Obf": "basic",
+     "Pot": "superior"
+    },
+    "cardText": "Sabbat.",
+    "advanced": false,
+    "image": "https://static.krcg.org/card/agathag2.jpg",
+    "sets": [
+     "Sabbat",
+     "Sabbat War"
     ]
    },
    "supported": false
@@ -26930,6 +27738,31 @@
    },
    "supported": true
   },
+  "200050": {
+   "card": {
+    "kind": "crypt",
+    "id": 200050,
+    "name": "Alexis Sorokin (G4)",
+    "clan": "Ravnos",
+    "capacity": 8,
+    "group": 4,
+    "disciplines": {
+     "For": "basic",
+     "Cel": "superior",
+     "Chi": "superior",
+     "Obf": "superior",
+     "Pro": "superior"
+    },
+    "cardText": "Independent: Once each combat, Alexis can strike: dodge. She can steal an equipment as a Ⓓ action. She gets +1 bleed against a Methuselah who controls a ready Toreador. Red List.",
+    "advanced": false,
+    "image": "https://static.krcg.org/card/alexissoroking4.jpg",
+    "sets": [
+     "Kindred Most Wanted",
+     "Print on Demand"
+    ]
+   },
+   "supported": true
+  },
   "200056": {
    "card": {
     "kind": "crypt",
@@ -26970,6 +27803,28 @@
     "sets": [
      "Camarilla Edition",
      "Blood Shadowed Court"
+    ]
+   },
+   "supported": false
+  },
+  "200059": {
+   "card": {
+    "kind": "crypt",
+    "id": 200059,
+    "name": "Almodo Giovanni (G4)",
+    "clan": "Giovanni",
+    "capacity": 3,
+    "group": 4,
+    "disciplines": {
+     "Dom": "basic",
+     "Pot": "basic"
+    },
+    "cardText": "Independent.",
+    "advanced": false,
+    "image": "https://static.krcg.org/card/almodogiovannig4.jpg",
+    "sets": [
+     "Kindred Most Wanted",
+     "Print on Demand"
     ]
    },
    "supported": false
@@ -27554,6 +28409,31 @@
    },
    "supported": true
   },
+  "200179": {
+   "card": {
+    "kind": "crypt",
+    "id": 200179,
+    "name": "Beast, The Leatherface of Detroit (G2)",
+    "clan": "Nosferatu antitribu",
+    "capacity": 7,
+    "group": 2,
+    "disciplines": {
+     "Ani": "basic",
+     "Cel": "basic",
+     "Obf": "superior",
+     "Pot": "superior"
+    },
+    "cardText": "Sabbat: Beast cannot play action cards. He cannot have or use equipment or retainers. Beast may enter combat with any ready minion controlled by another Methuselah as a Ⓓ action. +1 strength.",
+    "advanced": false,
+    "image": "https://static.krcg.org/card/beasttheleatherfaceofdetroitg2.jpg",
+    "sets": [
+     "Sabbat",
+     "Sabbat War",
+     "Black Hand"
+    ]
+   },
+   "supported": true
+  },
   "200182": {
    "card": {
     "kind": "crypt",
@@ -27673,6 +28553,50 @@
    },
    "supported": true
   },
+  "200197": {
+   "card": {
+    "kind": "crypt",
+    "id": 200197,
+    "name": "Bill Butler (G4)",
+    "clan": "Gangrel antitribu",
+    "capacity": 3,
+    "group": 4,
+    "disciplines": {
+     "Pot": "basic",
+     "Pro": "basic"
+    },
+    "cardText": "Sabbat.",
+    "advanced": false,
+    "image": "https://static.krcg.org/card/billbutlerg4.jpg",
+    "sets": [
+     "Third Edition"
+    ]
+   },
+   "supported": false
+  },
+  "200198": {
+   "card": {
+    "kind": "crypt",
+    "id": 200198,
+    "name": "Billy (G2)",
+    "clan": "Ventrue antitribu",
+    "capacity": 5,
+    "group": 2,
+    "disciplines": {
+     "Dom": "basic",
+     "For": "basic",
+     "Aus": "superior"
+    },
+    "cardText": "Sabbat.",
+    "advanced": false,
+    "image": "https://static.krcg.org/card/billyg2.jpg",
+    "sets": [
+     "Sabbat",
+     "Sabbat War"
+    ]
+   },
+   "supported": false
+  },
   "200203": {
    "card": {
     "kind": "crypt",
@@ -27694,6 +28618,27 @@
      "Kindred Most Wanted",
      "Heirs to the Blood",
      "Print on Demand"
+    ]
+   },
+   "supported": false
+  },
+  "200207": {
+   "card": {
+    "kind": "crypt",
+    "id": 200207,
+    "name": "Blister (G4)",
+    "clan": "Nosferatu antitribu",
+    "capacity": 3,
+    "group": 4,
+    "disciplines": {
+     "Obf": "basic",
+     "Pot": "basic"
+    },
+    "cardText": "Sabbat.",
+    "advanced": false,
+    "image": "https://static.krcg.org/card/blisterg4.jpg",
+    "sets": [
+     "Third Edition"
     ]
    },
    "supported": false
@@ -27830,6 +28775,29 @@
    },
    "supported": false
   },
+  "200218": {
+   "card": {
+    "kind": "crypt",
+    "id": 200218,
+    "name": "Brian Thompson (G4)",
+    "clan": "Ravnos",
+    "capacity": 4,
+    "group": 4,
+    "disciplines": {
+     "Ani": "basic",
+     "Chi": "basic",
+     "For": "basic"
+    },
+    "cardText": "Independent.",
+    "advanced": false,
+    "image": "https://static.krcg.org/card/brianthompsong4.jpg",
+    "sets": [
+     "Lords of the Night",
+     "Print on Demand"
+    ]
+   },
+   "supported": false
+  },
   "200220": {
    "card": {
     "kind": "crypt",
@@ -27896,6 +28864,57 @@
     "image": "https://static.krcg.org/card/bryanvandueseng2.jpg",
     "sets": [
      "Sabbat",
+     "Black Hand"
+    ]
+   },
+   "supported": true
+  },
+  "200232": {
+   "card": {
+    "kind": "crypt",
+    "id": 200232,
+    "name": "Cailean (G2)",
+    "clan": "Nosferatu antitribu",
+    "capacity": 10,
+    "group": 2,
+    "disciplines": {
+     "Dom": "basic",
+     "Ani": "superior",
+     "Obf": "superior",
+     "Pot": "superior",
+     "Pre": "superior"
+    },
+    "cardText": "Sabbat Archbishop of Detroit: Each round of combat, before range is determined, Cailean can set the range for that round. If he does so, skip the Determine Range step for that round.",
+    "advanced": false,
+    "image": "https://static.krcg.org/card/caileang2.jpg",
+    "sets": [
+     "Sabbat",
+     "Sabbat War",
+     "Black Hand"
+    ]
+   },
+   "supported": true
+  },
+  "200234": {
+   "card": {
+    "kind": "crypt",
+    "id": 200234,
+    "name": "Calebos (G2)",
+    "clan": "Nosferatu antitribu",
+    "capacity": 8,
+    "group": 2,
+    "disciplines": {
+     "Cel": "basic",
+     "Ani": "superior",
+     "Obf": "superior",
+     "Pot": "superior"
+    },
+    "cardText": "Sabbat bishop: +1 strength.",
+    "advanced": false,
+    "image": "https://static.krcg.org/card/calebosg2.jpg",
+    "sets": [
+     "Sabbat",
+     "Sabbat War",
      "Black Hand"
     ]
    },
@@ -27973,6 +28992,27 @@
    },
    "supported": true
   },
+  "200251": {
+   "card": {
+    "kind": "crypt",
+    "id": 200251,
+    "name": "Carter (G2)",
+    "clan": "Toreador antitribu",
+    "capacity": 2,
+    "group": 2,
+    "disciplines": {
+     "Cel": "basic"
+    },
+    "cardText": "Sabbat.",
+    "advanced": false,
+    "image": "https://static.krcg.org/card/carterg2.jpg",
+    "sets": [
+     "Sabbat",
+     "Sabbat War"
+    ]
+   },
+   "supported": false
+  },
   "200254": {
    "card": {
     "kind": "crypt",
@@ -28036,6 +29076,51 @@
     "sets": [
      "Dark Sovereigns",
      "Anarchs"
+    ]
+   },
+   "supported": true
+  },
+  "200267": {
+   "card": {
+    "kind": "crypt",
+    "id": 200267,
+    "name": "Charlie Tyne (G4)",
+    "clan": "Gangrel antitribu",
+    "capacity": 4,
+    "group": 4,
+    "disciplines": {
+     "Obf": "basic",
+     "Pro": "basic",
+     "Ser": "basic"
+    },
+    "cardText": "Sabbat.",
+    "advanced": false,
+    "image": "https://static.krcg.org/card/charlietyneg4.jpg",
+    "sets": [
+     "Third Edition"
+    ]
+   },
+   "supported": false
+  },
+  "200272": {
+   "card": {
+    "kind": "crypt",
+    "id": 200272,
+    "name": "Christanius Lionel, The Mad Chronicler (G2)",
+    "clan": "Nosferatu antitribu",
+    "capacity": 6,
+    "group": 2,
+    "disciplines": {
+     "Pot": "basic",
+     "Ani": "superior",
+     "Obf": "superior"
+    },
+    "cardText": "Sabbat: While Christanius is ready, your hand size is increased by 1.",
+    "advanced": false,
+    "image": "https://static.krcg.org/card/christaniuslionelthemadchroniclerg2.jpg",
+    "sets": [
+     "Final Nights",
+     "Black Hand"
     ]
    },
    "supported": true
@@ -28253,6 +29338,51 @@
    },
    "supported": true
   },
+  "200299": {
+   "card": {
+    "kind": "crypt",
+    "id": 200299,
+    "name": "Creamy Jade (G3)",
+    "clan": "Toreador antitribu",
+    "capacity": 5,
+    "group": 3,
+    "disciplines": {
+     "Aus": "basic",
+     "Cel": "basic",
+     "Vic": "basic",
+     "Pre": "superior"
+    },
+    "cardText": "Sabbat.",
+    "advanced": false,
+    "image": "https://static.krcg.org/card/creamyjadeg3.jpg",
+    "sets": [
+     "Camarilla Edition",
+     "Blood Shadowed Court"
+    ]
+   },
+   "supported": false
+  },
+  "200300": {
+   "card": {
+    "kind": "crypt",
+    "id": 200300,
+    "name": "Cristobal Ghiberti (G4)",
+    "clan": "Giovanni",
+    "capacity": 2,
+    "group": 4,
+    "disciplines": {
+     "Nec": "basic"
+    },
+    "cardText": "Independent.",
+    "advanced": false,
+    "image": "https://static.krcg.org/card/cristobalghibertig4.jpg",
+    "sets": [
+     "Kindred Most Wanted",
+     "Print on Demand"
+    ]
+   },
+   "supported": false
+  },
   "200303": {
    "card": {
     "kind": "crypt",
@@ -28295,6 +29425,27 @@
     "sets": [
      "Legacies of Blood",
      "Heirs to the Blood"
+    ]
+   },
+   "supported": false
+  },
+  "200315": {
+   "card": {
+    "kind": "crypt",
+    "id": 200315,
+    "name": "Dani (G2)",
+    "clan": "Nosferatu antitribu",
+    "capacity": 2,
+    "group": 2,
+    "disciplines": {
+     "Ani": "basic"
+    },
+    "cardText": "Sabbat.",
+    "advanced": false,
+    "image": "https://static.krcg.org/card/danig2.jpg",
+    "sets": [
+     "Sabbat",
+     "Black Hand"
     ]
    },
    "supported": false
@@ -28345,6 +29496,26 @@
    },
    "supported": true
   },
+  "200336": {
+   "card": {
+    "kind": "crypt",
+    "id": 200336,
+    "name": "Denette Stensen (G4)",
+    "clan": "Gangrel antitribu",
+    "capacity": 2,
+    "group": 4,
+    "disciplines": {
+     "Obf": "basic"
+    },
+    "cardText": "Sabbat.",
+    "advanced": false,
+    "image": "https://static.krcg.org/card/denettestenseng4.jpg",
+    "sets": [
+     "Kindred Most Wanted"
+    ]
+   },
+   "supported": false
+  },
   "200339": {
    "card": {
     "kind": "crypt",
@@ -28364,6 +29535,29 @@
     "sets": [
      "Sabbat",
      "Sabbat War",
+     "Print on Demand"
+    ]
+   },
+   "supported": false
+  },
+  "200340": {
+   "card": {
+    "kind": "crypt",
+    "id": 200340,
+    "name": "Devyn (G4)",
+    "clan": "Ravnos",
+    "capacity": 4,
+    "group": 4,
+    "disciplines": {
+     "Ani": "basic",
+     "Chi": "basic",
+     "Pre": "basic"
+    },
+    "cardText": "Sabbat.",
+    "advanced": false,
+    "image": "https://static.krcg.org/card/devyng4.jpg",
+    "sets": [
+     "Kindred Most Wanted",
      "Print on Demand"
     ]
    },
@@ -28438,6 +29632,31 @@
    },
    "supported": false
   },
+  "200357": {
+   "card": {
+    "kind": "crypt",
+    "id": 200357,
+    "name": "Dominique (G2)",
+    "clan": "Ventrue antitribu",
+    "capacity": 7,
+    "group": 2,
+    "disciplines": {
+     "Ani": "basic",
+     "Dom": "basic",
+     "Vic": "basic",
+     "Aus": "superior",
+     "For": "superior"
+    },
+    "cardText": "Sabbat: As a Ⓓ action, Dominique may put a vandal counter on a location. If a location has a number of vandal counters equal to its cost (or 1 vandal counter if it has no cost), burn it.",
+    "advanced": false,
+    "image": "https://static.krcg.org/card/dominiqueg2.jpg",
+    "sets": [
+     "Sabbat",
+     "Sabbat War"
+    ]
+   },
+   "supported": true
+  },
   "200364": {
    "card": {
     "kind": "crypt",
@@ -28457,6 +29676,31 @@
     "sets": [
      "Dark Sovereigns",
      "Camarilla Edition"
+    ]
+   },
+   "supported": true
+  },
+  "200367": {
+   "card": {
+    "kind": "crypt",
+    "id": 200367,
+    "name": "Donatien (G2)",
+    "clan": "Toreador antitribu",
+    "capacity": 9,
+    "group": 2,
+    "disciplines": {
+     "Cel": "basic",
+     "Pot": "basic",
+     "Aus": "superior",
+     "Pre": "superior"
+    },
+    "cardText": "Sabbat cardinal: As a Ⓓ action, Donatien may bleed any Methuselah who has attempted an unsuccessful bleeding action since your last turn. +1 bleed.",
+    "advanced": false,
+    "image": "https://static.krcg.org/card/donatieng2.jpg",
+    "sets": [
+     "Sabbat",
+     "Sabbat War",
+     "Black Hand"
     ]
    },
    "supported": true
@@ -28603,6 +29847,31 @@
    },
    "supported": true
   },
+  "200394": {
+   "card": {
+    "kind": "crypt",
+    "id": 200394,
+    "name": "Dylan (G2)",
+    "clan": "Ventrue antitribu",
+    "capacity": 6,
+    "group": 2,
+    "disciplines": {
+     "Aus": "basic",
+     "Cel": "basic",
+     "Dom": "basic",
+     "For": "basic",
+     "Pro": "basic"
+    },
+    "cardText": "Sabbat: +1 bleed.",
+    "advanced": false,
+    "image": "https://static.krcg.org/card/dylang2.jpg",
+    "sets": [
+     "Sabbat",
+     "Sabbat War"
+    ]
+   },
+   "supported": true
+  },
   "200396": {
    "card": {
     "kind": "crypt",
@@ -28626,6 +29895,31 @@
     ]
    },
    "supported": false
+  },
+  "200399": {
+   "card": {
+    "kind": "crypt",
+    "id": 200399,
+    "name": "Echo (G4)",
+    "clan": "Nosferatu",
+    "capacity": 7,
+    "group": 4,
+    "disciplines": {
+     "Aus": "basic",
+     "Dom": "basic",
+     "Cel": "superior",
+     "Obf": "superior",
+     "Pot": "superior"
+    },
+    "cardText": "Camarilla: Echo gets +1 strength in combat with a Red List minion.",
+    "advanced": false,
+    "image": "https://static.krcg.org/card/echog4.jpg",
+    "sets": [
+     "Kindred Most Wanted promo",
+     "Kindred Most Wanted"
+    ]
+   },
+   "supported": true
   },
   "200400": {
    "card": {
@@ -28804,6 +30098,31 @@
      "Keepers of Tradition Reprint",
      "Keepers of Tradition",
      "First Blood"
+    ]
+   },
+   "supported": true
+  },
+  "200424": {
+   "card": {
+    "kind": "crypt",
+    "id": 200424,
+    "name": "Enkidu, The Noah (G4)",
+    "clan": "Gangrel antitribu",
+    "capacity": 11,
+    "group": 4,
+    "disciplines": {
+     "For": "basic",
+     "Ani": "superior",
+     "Cel": "superior",
+     "Obf": "superior",
+     "Pot": "superior",
+     "Pro": "superior"
+    },
+    "cardText": "Sabbat. Red List: Enkidu can enter combat with any minion as a Ⓓ action. If Enkidu successfully performs an action to employ a retainer, he unlocks at the end of the turn. He cannot have or use equipment. +2 strength.",
+    "advanced": false,
+    "image": "https://static.krcg.org/card/enkiduthenoahg4.jpg",
+    "sets": [
+     "Kindred Most Wanted"
     ]
    },
    "supported": true
@@ -29136,6 +30455,29 @@
    },
    "supported": true
   },
+  "200480": {
+   "card": {
+    "kind": "crypt",
+    "id": 200480,
+    "name": "Frank Litzpar (G4)",
+    "clan": "Nosferatu antitribu",
+    "capacity": 5,
+    "group": 4,
+    "disciplines": {
+     "Ani": "basic",
+     "For": "basic",
+     "Pot": "basic",
+     "Obf": "superior"
+    },
+    "cardText": "Sabbat.",
+    "advanced": false,
+    "image": "https://static.krcg.org/card/franklitzparg4.jpg",
+    "sets": [
+     "Third Edition"
+    ]
+   },
+   "supported": false
+  },
   "200481": {
    "card": {
     "kind": "crypt",
@@ -29177,6 +30519,29 @@
     "sets": [
      "Sabbat",
      "Sabbat War"
+    ]
+   },
+   "supported": false
+  },
+  "200484": {
+   "card": {
+    "kind": "crypt",
+    "id": 200484,
+    "name": "Frère Marc (G4)",
+    "clan": "Gangrel antitribu",
+    "capacity": 6,
+    "group": 4,
+    "disciplines": {
+     "Aus": "basic",
+     "For": "basic",
+     "Pro": "superior",
+     "Tha": "superior"
+    },
+    "cardText": "Sabbat.",
+    "advanced": false,
+    "image": "https://static.krcg.org/card/freremarcg4.jpg",
+    "sets": [
+     "Third Edition"
     ]
    },
    "supported": false
@@ -29300,6 +30665,30 @@
    },
    "supported": true
   },
+  "200509": {
+   "card": {
+    "kind": "crypt",
+    "id": 200509,
+    "name": "Gerard (G2)",
+    "clan": "Ventrue antitribu",
+    "capacity": 5,
+    "group": 2,
+    "disciplines": {
+     "Aus": "basic",
+     "Dom": "basic",
+     "For": "basic",
+     "Obt": "basic"
+    },
+    "cardText": "Sabbat.",
+    "advanced": false,
+    "image": "https://static.krcg.org/card/gerardg2.jpg",
+    "sets": [
+     "Sabbat",
+     "Sabbat War"
+    ]
+   },
+   "supported": false
+  },
   "200510": {
    "card": {
     "kind": "crypt",
@@ -29397,6 +30786,30 @@
      "Sabbat",
      "Sabbat War",
      "Print on Demand"
+    ]
+   },
+   "supported": true
+  },
+  "200540": {
+   "card": {
+    "kind": "crypt",
+    "id": 200540,
+    "name": "Greta Kircher (G2)",
+    "clan": "Toreador antitribu",
+    "capacity": 7,
+    "group": 2,
+    "disciplines": {
+     "Obf": "basic",
+     "Aus": "superior",
+     "Cel": "superior",
+     "Pre": "superior"
+    },
+    "cardText": "Sabbat: Once each action, if Greta is ready and you are being bled by an ally or a younger vampire, Greta may burn a blood to reduce the bleed amount by one.",
+    "advanced": false,
+    "image": "https://static.krcg.org/card/gretakircherg2.jpg",
+    "sets": [
+     "Sabbat War",
+     "Black Hand"
     ]
    },
    "supported": true
@@ -29697,6 +31110,56 @@
    },
    "supported": true
   },
+  "200574": {
+   "card": {
+    "kind": "crypt",
+    "id": 200574,
+    "name": "Harry Reese (G3)",
+    "clan": "Gangrel antitribu",
+    "capacity": 6,
+    "group": 3,
+    "disciplines": {
+     "Cel": "basic",
+     "Obf": "basic",
+     "For": "superior",
+     "Pro": "superior"
+    },
+    "cardText": "Sabbat: Damage-dealing strikes Harry makes against non-mortal allies are at +1 damage.",
+    "advanced": false,
+    "image": "https://static.krcg.org/card/harryreeseg3.jpg",
+    "sets": [
+     "Anarchs",
+     "Kindred Most Wanted"
+    ]
+   },
+   "supported": true
+  },
+  "200575": {
+   "card": {
+    "kind": "crypt",
+    "id": 200575,
+    "name": "Hartmut Stover (G3)",
+    "clan": "Gangrel antitribu",
+    "capacity": 10,
+    "group": 3,
+    "disciplines": {
+     "Dom": "basic",
+     "For": "basic",
+     "Cel": "superior",
+     "Obf": "superior",
+     "Pro": "superior"
+    },
+    "cardText": "Sabbat Archbishop of Berlin: Any vampire casting votes or ballots against a referendum called by Hartmut burns 1 blood once results are tallied. You can burn the Edge during your discard phase to gain 1 pool.",
+    "advanced": false,
+    "image": "https://static.krcg.org/card/hartmutstoverg3.jpg",
+    "sets": [
+     "Gehenna",
+     "Kindred Most Wanted",
+     "Twenty-Fifth Anniversary"
+    ]
+   },
+   "supported": true
+  },
   "200583": {
    "card": {
     "kind": "crypt",
@@ -29764,6 +31227,28 @@
     ]
    },
    "supported": true
+  },
+  "200595": {
+   "card": {
+    "kind": "crypt",
+    "id": 200595,
+    "name": "Hester Reed (G3)",
+    "clan": "Lasombra",
+    "capacity": 3,
+    "group": 3,
+    "disciplines": {
+     "Obt": "basic",
+     "Pot": "basic"
+    },
+    "cardText": "Sabbat.",
+    "advanced": false,
+    "image": "https://static.krcg.org/card/hesterreedg3.jpg",
+    "sets": [
+     "Black Hand",
+     "Print on Demand"
+    ]
+   },
+   "supported": false
   },
   "200596": {
    "card": {
@@ -29882,6 +31367,29 @@
     ]
    },
    "supported": true
+  },
+  "200617": {
+   "card": {
+    "kind": "crypt",
+    "id": 200617,
+    "name": "Ian Wallingford (G2)",
+    "clan": "Toreador antitribu",
+    "capacity": 6,
+    "group": 2,
+    "disciplines": {
+     "Aus": "basic",
+     "Cel": "superior",
+     "Pre": "superior"
+    },
+    "cardText": "Sabbat bishop.",
+    "advanced": false,
+    "image": "https://static.krcg.org/card/ianwallingfordg2.jpg",
+    "sets": [
+     "Sabbat",
+     "Black Hand"
+    ]
+   },
+   "supported": false
   },
   "200622": {
    "card": {
@@ -30005,6 +31513,29 @@
    },
    "supported": true
   },
+  "200633": {
+   "card": {
+    "kind": "crypt",
+    "id": 200633,
+    "name": "Ingram Frizer (G3)",
+    "clan": "Nosferatu antitribu",
+    "capacity": 6,
+    "group": 3,
+    "disciplines": {
+     "Ani": "basic",
+     "Pot": "basic",
+     "Aus": "superior",
+     "Obf": "superior"
+    },
+    "cardText": "Sabbat. Black Hand.",
+    "advanced": false,
+    "image": "https://static.krcg.org/card/ingramfrizerg3.jpg",
+    "sets": [
+     "Black Hand"
+    ]
+   },
+   "supported": true
+  },
   "200634": {
    "card": {
     "kind": "crypt",
@@ -30029,6 +31560,28 @@
     ]
    },
    "supported": true
+  },
+  "200635": {
+   "card": {
+    "kind": "crypt",
+    "id": 200635,
+    "name": "Ingrid Russo (G2)",
+    "clan": "Ventrue antitribu",
+    "capacity": 4,
+    "group": 2,
+    "disciplines": {
+     "For": "basic",
+     "Dom": "superior"
+    },
+    "cardText": "Sabbat.",
+    "advanced": false,
+    "image": "https://static.krcg.org/card/ingridrussog2.jpg",
+    "sets": [
+     "Sabbat",
+     "Sabbat War"
+    ]
+   },
+   "supported": false
   },
   "200639": {
    "card": {
@@ -30236,6 +31789,27 @@
    },
    "supported": true
   },
+  "200687": {
+   "card": {
+    "kind": "crypt",
+    "id": 200687,
+    "name": "Jeffrey Mullins (G4)",
+    "clan": "Gangrel antitribu",
+    "capacity": 4,
+    "group": 4,
+    "disciplines": {
+     "Cel": "basic",
+     "Obf": "superior"
+    },
+    "cardText": "Sabbat.",
+    "advanced": false,
+    "image": "https://static.krcg.org/card/jeffreymullinsg4.jpg",
+    "sets": [
+     "Kindred Most Wanted"
+    ]
+   },
+   "supported": false
+  },
   "200692": {
    "card": {
     "kind": "crypt",
@@ -30333,6 +31907,75 @@
    },
    "supported": true
   },
+  "200699": {
+   "card": {
+    "kind": "crypt",
+    "id": 200699,
+    "name": "Jessica (G2)",
+    "clan": "Toreador antitribu",
+    "capacity": 7,
+    "group": 2,
+    "disciplines": {
+     "Aus": "superior",
+     "Cel": "superior",
+     "Obt": "superior",
+     "Pre": "superior"
+    },
+    "cardText": "Sabbat bishop.",
+    "advanced": false,
+    "image": "https://static.krcg.org/card/jessicag2.jpg",
+    "sets": [
+     "Sabbat",
+     "Black Hand"
+    ]
+   },
+   "supported": false
+  },
+  "200700": {
+   "card": {
+    "kind": "crypt",
+    "id": 200700,
+    "name": "Jessica (G2 ADV)",
+    "clan": "Toreador antitribu",
+    "capacity": 8,
+    "group": 2,
+    "disciplines": {
+     "Aus": "superior",
+     "Cel": "superior",
+     "Obt": "superior",
+     "Pre": "superior"
+    },
+    "cardText": "Advanced, Sabbat bishop: Jessica gets +1 stealth on political actions.\n[MERGED] Archbishop of Brussels.",
+    "advanced": true,
+    "image": "https://static.krcg.org/card/jessicag2adv.jpg",
+    "sets": [
+     "Black Hand",
+     "2004 promo"
+    ]
+   },
+   "supported": true
+  },
+  "200701": {
+   "card": {
+    "kind": "crypt",
+    "id": 200701,
+    "name": "Jesús Alcalá (G3)",
+    "clan": "Gangrel antitribu",
+    "capacity": 2,
+    "group": 3,
+    "disciplines": {
+     "Cel": "basic"
+    },
+    "cardText": "Sabbat.",
+    "advanced": false,
+    "image": "https://static.krcg.org/card/jesusalcalag3.jpg",
+    "sets": [
+     "Black Hand",
+     "Kindred Most Wanted"
+    ]
+   },
+   "supported": false
+  },
   "200707": {
    "card": {
     "kind": "crypt",
@@ -30399,6 +32042,75 @@
     "sets": [
      "Third Edition",
      "Sabbat Preconstructed"
+    ]
+   },
+   "supported": false
+  },
+  "200719": {
+   "card": {
+    "kind": "crypt",
+    "id": 200719,
+    "name": "Josef (G2)",
+    "clan": "Nosferatu antitribu",
+    "capacity": 4,
+    "group": 2,
+    "disciplines": {
+     "Ani": "basic",
+     "Obf": "basic",
+     "Obt": "basic"
+    },
+    "cardText": "Sabbat.",
+    "advanced": false,
+    "image": "https://static.krcg.org/card/josefg2.jpg",
+    "sets": [
+     "Sabbat",
+     "Black Hand"
+    ]
+   },
+   "supported": false
+  },
+  "200727": {
+   "card": {
+    "kind": "crypt",
+    "id": 200727,
+    "name": "Jost Werner (G2)",
+    "clan": "Toreador antitribu",
+    "capacity": 6,
+    "group": 2,
+    "disciplines": {
+     "Ani": "basic",
+     "Aus": "superior",
+     "Pre": "superior"
+    },
+    "cardText": "Sabbat: +1 stealth.",
+    "advanced": false,
+    "image": "https://static.krcg.org/card/jostwernerg2.jpg",
+    "sets": [
+     "Sabbat",
+     "Sabbat War",
+     "Black Hand"
+    ]
+   },
+   "supported": true
+  },
+  "200729": {
+   "card": {
+    "kind": "crypt",
+    "id": 200729,
+    "name": "Juan Cali (G2)",
+    "clan": "Ventrue antitribu",
+    "capacity": 3,
+    "group": 2,
+    "disciplines": {
+     "Aus": "basic",
+     "For": "basic"
+    },
+    "cardText": "Sabbat.",
+    "advanced": false,
+    "image": "https://static.krcg.org/card/juancalig2.jpg",
+    "sets": [
+     "Sabbat",
+     "Sabbat War"
     ]
    },
    "supported": false
@@ -30489,6 +32201,30 @@
     "sets": [
      "Third Edition",
      "Sabbat Preconstructed"
+    ]
+   },
+   "supported": true
+  },
+  "200771": {
+   "card": {
+    "kind": "crypt",
+    "id": 200771,
+    "name": "Kendrick (G2)",
+    "clan": "Nosferatu antitribu",
+    "capacity": 7,
+    "group": 2,
+    "disciplines": {
+     "Aus": "basic",
+     "Obf": "basic",
+     "Ani": "superior",
+     "Pot": "superior"
+    },
+    "cardText": "Sabbat priscus: If Kendrick is ready during your master phase, you may look at a card at random from your prey's hand. If it is a political action card, your prey discards it.",
+    "advanced": false,
+    "image": "https://static.krcg.org/card/kendrickg2.jpg",
+    "sets": [
+     "Sabbat",
+     "Black Hand"
     ]
    },
    "supported": true
@@ -30663,6 +32399,30 @@
    },
    "supported": false
   },
+  "200797": {
+   "card": {
+    "kind": "crypt",
+    "id": 200797,
+    "name": "Kyle Strathcona, Cardinal of Canada (G2)",
+    "clan": "Ventrue antitribu",
+    "capacity": 9,
+    "group": 2,
+    "disciplines": {
+     "For": "basic",
+     "Aus": "superior",
+     "Dom": "superior",
+     "Pot": "superior",
+     "Pre": "superior"
+    },
+    "cardText": "Sabbat cardinal: During your unlock phase, you may move 1 blood from Kyle to any other controlled Sabbat vampire.",
+    "advanced": false,
+    "image": "https://static.krcg.org/card/kylestrathconacardinalofcanadag2.jpg",
+    "sets": [
+     "Sabbat War"
+    ]
+   },
+   "supported": true
+  },
   "200800": {
    "card": {
     "kind": "crypt",
@@ -30685,6 +32445,30 @@
     ]
    },
    "supported": true
+  },
+  "200802": {
+   "card": {
+    "kind": "crypt",
+    "id": 200802,
+    "name": "Lachlan, Noddist (G2)",
+    "clan": "Toreador antitribu",
+    "capacity": 8,
+    "group": 2,
+    "disciplines": {
+     "Dom": "basic",
+     "Aus": "superior",
+     "Cel": "superior",
+     "Pre": "superior"
+    },
+    "cardText": "Sabbat Archbishop of Chicago.",
+    "advanced": false,
+    "image": "https://static.krcg.org/card/lachlannoddistg2.jpg",
+    "sets": [
+     "Sabbat",
+     "Black Hand"
+    ]
+   },
+   "supported": false
   },
   "200803": {
    "card": {
@@ -30831,6 +32615,31 @@
    },
    "supported": true
   },
+  "200823": {
+   "card": {
+    "kind": "crypt",
+    "id": 200823,
+    "name": "Lazverinus, Thrall of Lambach (G2)",
+    "clan": "Ventrue antitribu",
+    "capacity": 10,
+    "group": 2,
+    "disciplines": {
+     "Pro": "basic",
+     "Aus": "superior",
+     "Dom": "superior",
+     "For": "superior",
+     "Pot": "superior"
+    },
+    "cardText": "Sabbat Archbishop of Houston: +2 strength.",
+    "advanced": false,
+    "image": "https://static.krcg.org/card/lazverinusthralloflambachg2.jpg",
+    "sets": [
+     "Sabbat",
+     "Sabbat War"
+    ]
+   },
+   "supported": true
+  },
   "200827": {
    "card": {
     "kind": "crypt",
@@ -30926,6 +32735,28 @@
     ]
    },
    "supported": true
+  },
+  "200849": {
+   "card": {
+    "kind": "crypt",
+    "id": 200849,
+    "name": "Lolita (G2)",
+    "clan": "Toreador antitribu",
+    "capacity": 3,
+    "group": 2,
+    "disciplines": {
+     "For": "basic",
+     "Pre": "basic"
+    },
+    "cardText": "Sabbat.",
+    "advanced": false,
+    "image": "https://static.krcg.org/card/lolitag2.jpg",
+    "sets": [
+     "Sabbat",
+     "Black Hand"
+    ]
+   },
+   "supported": false
   },
   "200850": {
    "card": {
@@ -31168,6 +32999,51 @@
    },
    "supported": true
   },
+  "200880": {
+   "card": {
+    "kind": "crypt",
+    "id": 200880,
+    "name": "Lukas (G4)",
+    "clan": "Nosferatu antitribu",
+    "capacity": 8,
+    "group": 4,
+    "disciplines": {
+     "Pre": "basic",
+     "Ser": "basic",
+     "Ani": "superior",
+     "Obf": "superior",
+     "Pot": "superior"
+    },
+    "cardText": "Sabbat Archbishop of Toronto.",
+    "advanced": false,
+    "image": "https://static.krcg.org/card/lukasg4.jpg",
+    "sets": [
+     "Third Edition"
+    ]
+   },
+   "supported": false
+  },
+  "200882": {
+   "card": {
+    "kind": "crypt",
+    "id": 200882,
+    "name": "Lula Burch (G4)",
+    "clan": "Gangrel antitribu",
+    "capacity": 3,
+    "group": 4,
+    "disciplines": {
+     "For": "basic",
+     "Pro": "basic"
+    },
+    "cardText": "Sabbat.",
+    "advanced": false,
+    "image": "https://static.krcg.org/card/lulaburchg4.jpg",
+    "sets": [
+     "Third Edition"
+    ]
+   },
+   "supported": false
+  },
   "200890": {
    "card": {
     "kind": "crypt",
@@ -31189,6 +33065,33 @@
     "sets": [
      "Keepers of Tradition Reprint",
      "Keepers of Tradition"
+    ]
+   },
+   "supported": true
+  },
+  "200896": {
+   "card": {
+    "kind": "crypt",
+    "id": 200896,
+    "name": "Madame Guil (G3)",
+    "clan": "Toreador",
+    "capacity": 10,
+    "group": 3,
+    "disciplines": {
+     "For": "basic",
+     "Pot": "basic",
+     "Ser": "basic",
+     "Aus": "superior",
+     "Cel": "superior",
+     "Pre": "superior"
+    },
+    "cardText": "Camarilla Toreador Justicar: +1 bleed.",
+    "advanced": false,
+    "image": "https://static.krcg.org/card/madameguilg3.jpg",
+    "sets": [
+     "Camarilla Edition",
+     "Kindred Most Wanted",
+     "Blood Shadowed Court"
     ]
    },
    "supported": true
@@ -31217,6 +33120,99 @@
     ]
    },
    "supported": true
+  },
+  "200911": {
+   "card": {
+    "kind": "crypt",
+    "id": 200911,
+    "name": "March Halcyon (G2)",
+    "clan": "Pander",
+    "capacity": 1,
+    "group": 2,
+    "disciplines": {
+     "For": "basic"
+    },
+    "cardText": "Sabbat: If March is diablerized, no blood hunt can be called.",
+    "advanced": false,
+    "image": "https://static.krcg.org/card/marchhalcyong2.jpg",
+    "sets": [
+     "Sabbat",
+     "Sabbat War",
+     "Print on Demand"
+    ]
+   },
+   "supported": true
+  },
+  "200922": {
+   "card": {
+    "kind": "crypt",
+    "id": 200922,
+    "name": "Maria Stone (G3)",
+    "clan": "Gangrel antitribu",
+    "capacity": 5,
+    "group": 3,
+    "disciplines": {
+     "Cel": "basic",
+     "Obf": "basic",
+     "Pro": "basic",
+     "For": "superior"
+    },
+    "cardText": "Sabbat.",
+    "advanced": false,
+    "image": "https://static.krcg.org/card/mariastoneg3.jpg",
+    "sets": [
+     "Black Hand",
+     "Kindred Most Wanted"
+    ]
+   },
+   "supported": false
+  },
+  "200933": {
+   "card": {
+    "kind": "crypt",
+    "id": 200933,
+    "name": "Marion French (G4)",
+    "clan": "Ravnos",
+    "capacity": 3,
+    "group": 4,
+    "disciplines": {
+     "Ani": "basic",
+     "Chi": "basic"
+    },
+    "cardText": "Independent.",
+    "advanced": false,
+    "image": "https://static.krcg.org/card/marionfrenchg4.jpg",
+    "sets": [
+     "Kindred Most Wanted",
+     "Print on Demand"
+    ]
+   },
+   "supported": false
+  },
+  "200940": {
+   "card": {
+    "kind": "crypt",
+    "id": 200940,
+    "name": "Marlene, The Infernalist (G2)",
+    "clan": "Ventrue antitribu",
+    "capacity": 6,
+    "group": 2,
+    "disciplines": {
+     "Dem": "basic",
+     "For": "basic",
+     "Tha": "basic",
+     "Aus": "superior",
+     "Dom": "superior"
+    },
+    "cardText": "Sabbat.",
+    "advanced": false,
+    "image": "https://static.krcg.org/card/marlenetheinfernalistg2.jpg",
+    "sets": [
+     "Sabbat",
+     "Sabbat War"
+    ]
+   },
+   "supported": false
   },
   "200949": {
    "card": {
@@ -31262,6 +33258,30 @@
     ]
    },
    "supported": false
+  },
+  "200960": {
+   "card": {
+    "kind": "crypt",
+    "id": 200960,
+    "name": "Matteus, Flesh Sculptor (G2)",
+    "clan": "Toreador antitribu",
+    "capacity": 10,
+    "group": 2,
+    "disciplines": {
+     "Aus": "superior",
+     "Cel": "superior",
+     "Pre": "superior",
+     "Vic": "superior"
+    },
+    "cardText": "Sabbat priscus: Matteus may burn 1 additional blood to play an action card that requires an archbishop or cardinal. He may burn 1 blood to get +1 intercept against an archbishop, cardinal or regent attempting a political action.",
+    "advanced": false,
+    "image": "https://static.krcg.org/card/matteusfleshsculptorg2.jpg",
+    "sets": [
+     "Sabbat",
+     "Black Hand"
+    ]
+   },
+   "supported": true
   },
   "200967": {
    "card": {
@@ -31338,6 +33358,29 @@
    },
    "supported": true
   },
+  "200978": {
+   "card": {
+    "kind": "crypt",
+    "id": 200978,
+    "name": "Mercy, Knight Inquisitor (G2)",
+    "clan": "Toreador antitribu",
+    "capacity": 5,
+    "group": 2,
+    "disciplines": {
+     "Cel": "basic",
+     "Dom": "basic",
+     "Pre": "basic",
+     "Aus": "superior"
+    },
+    "cardText": "Sabbat.",
+    "advanced": false,
+    "image": "https://static.krcg.org/card/mercyknightinquisitorg2.jpg",
+    "sets": [
+     "Sabbat War"
+    ]
+   },
+   "supported": false
+  },
   "200980": {
    "card": {
     "kind": "crypt",
@@ -31362,6 +33405,29 @@
    },
    "supported": true
   },
+  "200981": {
+   "card": {
+    "kind": "crypt",
+    "id": 200981,
+    "name": "Michael diCarlo (G4)",
+    "clan": "Banu Haqim",
+    "capacity": 5,
+    "group": 4,
+    "disciplines": {
+     "Obf": "basic",
+     "Qui": "basic",
+     "Cel": "superior"
+    },
+    "cardText": "Sabbat: If Michael performs a successful action to enter combat with a minion, he can set the range for the first round of the resulting combat to long.",
+    "advanced": false,
+    "image": "https://static.krcg.org/card/michaeldicarlog4.jpg",
+    "sets": [
+     "Kindred Most Wanted",
+     "Print on Demand"
+    ]
+   },
+   "supported": true
+  },
   "200982": {
    "card": {
     "kind": "crypt",
@@ -31379,6 +33445,30 @@
     "image": "https://static.krcg.org/card/michaellutherg3.jpg",
     "sets": [
      "Anarchs"
+    ]
+   },
+   "supported": true
+  },
+  "200989": {
+   "card": {
+    "kind": "crypt",
+    "id": 200989,
+    "name": "Miller Delmardigan, Teacher of Bahari (G2)",
+    "clan": "Toreador antitribu",
+    "capacity": 8,
+    "group": 2,
+    "disciplines": {
+     "Aus": "basic",
+     "Pro": "basic",
+     "Cel": "superior",
+     "Pre": "superior"
+    },
+    "cardText": "Sabbat bishop: Cards that require Celerity [cel] cost Miller one less blood. +1 strength.",
+    "advanced": false,
+    "image": "https://static.krcg.org/card/millerdelmardiganteacherofbaharig2.jpg",
+    "sets": [
+     "Sabbat War",
+     "Black Hand"
     ]
    },
    "supported": true
@@ -31447,6 +33537,30 @@
      "Sabbat",
      "Sabbat War",
      "Print on Demand"
+    ]
+   },
+   "supported": true
+  },
+  "201002": {
+   "card": {
+    "kind": "crypt",
+    "id": 201002,
+    "name": "Mitru the Hunter (G4)",
+    "clan": "Gangrel antitribu",
+    "capacity": 8,
+    "group": 4,
+    "disciplines": {
+     "Ani": "basic",
+     "For": "basic",
+     "Cel": "superior",
+     "Obf": "superior",
+     "Pro": "superior"
+    },
+    "cardText": "Sabbat: Cards that require Celerity [cel] cost Mitru 1 less blood.",
+    "advanced": false,
+    "image": "https://static.krcg.org/card/mitruthehunterg4.jpg",
+    "sets": [
+     "Kindred Most Wanted"
     ]
    },
    "supported": true
@@ -31636,6 +33750,28 @@
    },
    "supported": true
   },
+  "201041": {
+   "card": {
+    "kind": "crypt",
+    "id": 201041,
+    "name": "Neel Ramanathan (G4)",
+    "clan": "Ravnos",
+    "capacity": 3,
+    "group": 4,
+    "disciplines": {
+     "Ani": "basic",
+     "For": "basic"
+    },
+    "cardText": "Independent.",
+    "advanced": false,
+    "image": "https://static.krcg.org/card/neelramanathang4.jpg",
+    "sets": [
+     "Lords of the Night",
+     "Print on Demand"
+    ]
+   },
+   "supported": false
+  },
   "201054": {
    "card": {
     "kind": "crypt",
@@ -31653,6 +33789,114 @@
     "sets": [
      "Keepers of Tradition Reprint",
      "Keepers of Tradition"
+    ]
+   },
+   "supported": false
+  },
+  "201055": {
+   "card": {
+    "kind": "crypt",
+    "id": 201055,
+    "name": "Nicholas Chang (G3)",
+    "clan": "Toreador antitribu",
+    "capacity": 2,
+    "group": 3,
+    "disciplines": {
+     "Aus": "basic"
+    },
+    "cardText": "Sabbat.",
+    "advanced": false,
+    "image": "https://static.krcg.org/card/nicholaschangg3.jpg",
+    "sets": [
+     "Black Hand"
+    ]
+   },
+   "supported": false
+  },
+  "201058": {
+   "card": {
+    "kind": "crypt",
+    "id": 201058,
+    "name": "Nigel the Shunned (G2)",
+    "clan": "Nosferatu antitribu",
+    "capacity": 5,
+    "group": 2,
+    "disciplines": {
+     "Obf": "basic",
+     "Ani": "superior",
+     "Pot": "superior"
+    },
+    "cardText": "Sabbat.",
+    "advanced": false,
+    "image": "https://static.krcg.org/card/nigeltheshunnedg2.jpg",
+    "sets": [
+     "Sabbat",
+     "Sabbat War"
+    ]
+   },
+   "supported": false
+  },
+  "201068": {
+   "card": {
+    "kind": "crypt",
+    "id": 201068,
+    "name": "Nunzio Giovanni (G4)",
+    "clan": "Giovanni",
+    "capacity": 3,
+    "group": 4,
+    "disciplines": {
+     "Nec": "basic",
+     "Pot": "basic"
+    },
+    "cardText": "Independent.",
+    "advanced": false,
+    "image": "https://static.krcg.org/card/nunziogiovannig4.jpg",
+    "sets": [
+     "Lords of the Night",
+     "Print on Demand"
+    ]
+   },
+   "supported": false
+  },
+  "201074": {
+   "card": {
+    "kind": "crypt",
+    "id": 201074,
+    "name": "Old Neddacka (G4)",
+    "clan": "Nosferatu antitribu",
+    "capacity": 2,
+    "group": 4,
+    "disciplines": {
+     "Obf": "basic"
+    },
+    "cardText": "Sabbat.",
+    "advanced": false,
+    "image": "https://static.krcg.org/card/oldneddackag4.jpg",
+    "sets": [
+     "Third Edition"
+    ]
+   },
+   "supported": false
+  },
+  "201077": {
+   "card": {
+    "kind": "crypt",
+    "id": 201077,
+    "name": "Olivia (G2)",
+    "clan": "Nosferatu antitribu",
+    "capacity": 5,
+    "group": 2,
+    "disciplines": {
+     "Vic": "basic",
+     "Obf": "superior",
+     "Pot": "superior"
+    },
+    "cardText": "Sabbat bishop.",
+    "advanced": false,
+    "image": "https://static.krcg.org/card/oliviag2.jpg",
+    "sets": [
+     "Sabbat",
+     "Black Hand"
     ]
    },
    "supported": false
@@ -31704,6 +33948,28 @@
     ]
    },
    "supported": true
+  },
+  "201088": {
+   "card": {
+    "kind": "crypt",
+    "id": 201088,
+    "name": "Ox, Viceroy of the Hollows (G2)",
+    "clan": "Nosferatu antitribu",
+    "capacity": 6,
+    "group": 2,
+    "disciplines": {
+     "Ani": "superior",
+     "Obf": "superior",
+     "Pot": "superior"
+    },
+    "cardText": "Sabbat.",
+    "advanced": false,
+    "image": "https://static.krcg.org/card/oxviceroyofthehollowsg2.jpg",
+    "sets": [
+     "Sabbat War"
+    ]
+   },
+   "supported": false
   },
   "201090": {
    "card": {
@@ -31846,6 +34112,54 @@
    },
    "supported": true
   },
+  "201123": {
+   "card": {
+    "kind": "crypt",
+    "id": 201123,
+    "name": "Phillipe Rigaud (G4)",
+    "clan": "Gangrel antitribu",
+    "capacity": 7,
+    "group": 4,
+    "disciplines": {
+     "Ani": "basic",
+     "Aus": "basic",
+     "Obt": "basic",
+     "Dom": "superior",
+     "Obf": "superior",
+     "Pro": "superior"
+    },
+    "cardText": "Sabbat. Black Hand: Phillipe cannot block undirected actions. When any older vampires are in torpor that Phillipe may diablerize, he must attempt a diablerie action (unless he must hunt).",
+    "advanced": false,
+    "image": "https://static.krcg.org/card/philliperigaudg4.jpg",
+    "sets": [
+     "Kindred Most Wanted"
+    ]
+   },
+   "supported": true
+  },
+  "201134": {
+   "card": {
+    "kind": "crypt",
+    "id": 201134,
+    "name": "Primo Giovanni (G4)",
+    "clan": "Giovanni",
+    "capacity": 4,
+    "group": 4,
+    "disciplines": {
+     "Dom": "basic",
+     "Nec": "basic",
+     "Pot": "basic"
+    },
+    "cardText": "Independent.",
+    "advanced": false,
+    "image": "https://static.krcg.org/card/primogiovannig4.jpg",
+    "sets": [
+     "Lords of the Night",
+     "Print on Demand"
+    ]
+   },
+   "supported": false
+  },
   "201135": {
    "card": {
     "kind": "crypt",
@@ -31870,6 +34184,31 @@
     ]
    },
    "supported": false
+  },
+  "201140": {
+   "card": {
+    "kind": "crypt",
+    "id": 201140,
+    "name": "Quentin (G2)",
+    "clan": "Ventrue antitribu",
+    "capacity": 9,
+    "group": 2,
+    "disciplines": {
+     "Cel": "basic",
+     "Obt": "basic",
+     "Aus": "superior",
+     "Dom": "superior",
+     "For": "superior"
+    },
+    "cardText": "Sabbat bishop: Once each political action, Quentin may burn 1 blood to force a vampire to abstain (this can cancel that vampire's votes and ballots).",
+    "advanced": false,
+    "image": "https://static.krcg.org/card/quenting2.jpg",
+    "sets": [
+     "Sabbat",
+     "Sabbat War"
+    ]
+   },
+   "supported": true
   },
   "201141": {
    "card": {
@@ -32016,6 +34355,30 @@
    },
    "supported": true
   },
+  "201165": {
+   "card": {
+    "kind": "crypt",
+    "id": 201165,
+    "name": "Raphaela Giovanni (G4)",
+    "clan": "Giovanni",
+    "capacity": 6,
+    "group": 4,
+    "disciplines": {
+     "Pot": "basic",
+     "Pre": "basic",
+     "Dom": "superior",
+     "Nec": "superior"
+    },
+    "cardText": "Independent.",
+    "advanced": false,
+    "image": "https://static.krcg.org/card/raphaelagiovannig4.jpg",
+    "sets": [
+     "Kindred Most Wanted",
+     "Print on Demand"
+    ]
+   },
+   "supported": false
+  },
   "201169": {
    "card": {
     "kind": "crypt",
@@ -32058,6 +34421,28 @@
     ]
    },
    "supported": true
+  },
+  "201178": {
+   "card": {
+    "kind": "crypt",
+    "id": 201178,
+    "name": "Remilliard, Devout Crusader (G2)",
+    "clan": "Toreador antitribu",
+    "capacity": 4,
+    "group": 2,
+    "disciplines": {
+     "Pre": "basic",
+     "Aus": "superior"
+    },
+    "cardText": "Sabbat.",
+    "advanced": false,
+    "image": "https://static.krcg.org/card/remilliarddevoutcrusaderg2.jpg",
+    "sets": [
+     "Sabbat",
+     "Sabbat War"
+    ]
+   },
+   "supported": false
   },
   "201182": {
    "card": {
@@ -32322,6 +34707,28 @@
    },
    "supported": true
   },
+  "201218": {
+   "card": {
+    "kind": "crypt",
+    "id": 201218,
+    "name": "Sabrina (G3)",
+    "clan": "Toreador antitribu",
+    "capacity": 4,
+    "group": 3,
+    "disciplines": {
+     "Aus": "basic",
+     "Cel": "basic",
+     "Pre": "basic"
+    },
+    "cardText": "Sabbat.",
+    "advanced": false,
+    "image": "https://static.krcg.org/card/sabrinag3.jpg",
+    "sets": [
+     "Black Hand"
+    ]
+   },
+   "supported": false
+  },
   "201222": {
    "card": {
     "kind": "crypt",
@@ -32367,6 +34774,27 @@
     ]
    },
    "supported": true
+  },
+  "201231": {
+   "card": {
+    "kind": "crypt",
+    "id": 201231,
+    "name": "Samson (G2)",
+    "clan": "Ventrue antitribu",
+    "capacity": 2,
+    "group": 2,
+    "disciplines": {
+     "Dom": "basic"
+    },
+    "cardText": "Sabbat.",
+    "advanced": false,
+    "image": "https://static.krcg.org/card/samsong2.jpg",
+    "sets": [
+     "Sabbat",
+     "Tenth Anniversary"
+    ]
+   },
+   "supported": false
   },
   "201237": {
    "card": {
@@ -32414,6 +34842,28 @@
     ]
    },
    "supported": true
+  },
+  "201251": {
+   "card": {
+    "kind": "crypt",
+    "id": 201251,
+    "name": "Scarlet Carson O'Toole (G3)",
+    "clan": "Gangrel antitribu",
+    "capacity": 4,
+    "group": 3,
+    "disciplines": {
+     "Pro": "basic",
+     "Cel": "superior"
+    },
+    "cardText": "Sabbat.",
+    "advanced": false,
+    "image": "https://static.krcg.org/card/scarletcarsonotooleg3.jpg",
+    "sets": [
+     "Anarchs",
+     "Kindred Most Wanted"
+    ]
+   },
+   "supported": false
   },
   "201254": {
    "card": {
@@ -32483,6 +34933,27 @@
    },
    "supported": true
   },
+  "201276": {
+   "card": {
+    "kind": "crypt",
+    "id": 201276,
+    "name": "Shannon Price, the Whisperer (G2)",
+    "clan": "Nosferatu antitribu",
+    "capacity": 3,
+    "group": 2,
+    "disciplines": {
+     "Ani": "basic",
+     "Obf": "basic"
+    },
+    "cardText": "Sabbat.",
+    "advanced": false,
+    "image": "https://static.krcg.org/card/shannonpricethewhispererg2.jpg",
+    "sets": [
+     "Sabbat War"
+    ]
+   },
+   "supported": false
+  },
   "201278": {
    "card": {
     "kind": "crypt",
@@ -32529,6 +35000,30 @@
     ]
    },
    "supported": false
+  },
+  "201296": {
+   "card": {
+    "kind": "crypt",
+    "id": 201296,
+    "name": "Skryta Zyleta (G3)",
+    "clan": "Gangrel antitribu",
+    "capacity": 5,
+    "group": 3,
+    "disciplines": {
+     "Obf": "basic",
+     "Pot": "basic",
+     "Pro": "basic",
+     "Cel": "superior"
+    },
+    "cardText": "Sabbat. Black Hand.",
+    "advanced": false,
+    "image": "https://static.krcg.org/card/skrytazyletag3.jpg",
+    "sets": [
+     "Black Hand",
+     "Kindred Most Wanted"
+    ]
+   },
+   "supported": true
   },
   "201300": {
    "card": {
@@ -32646,6 +35141,26 @@
      "Anarchs",
      "Kindred Most Wanted",
      "Blood Shadowed Court"
+    ]
+   },
+   "supported": false
+  },
+  "201318": {
+   "card": {
+    "kind": "crypt",
+    "id": 201318,
+    "name": "Stick (G4)",
+    "clan": "Nosferatu antitribu",
+    "capacity": 3,
+    "group": 4,
+    "disciplines": {
+     "Ani": "superior"
+    },
+    "cardText": "Sabbat.",
+    "advanced": false,
+    "image": "https://static.krcg.org/card/stickg4.jpg",
+    "sets": [
+     "Third Edition"
     ]
    },
    "supported": false
@@ -32771,6 +35286,29 @@
    },
    "supported": false
   },
+  "201354": {
+   "card": {
+    "kind": "crypt",
+    "id": 201354,
+    "name": "Teresita, The Godmother (G3)",
+    "clan": "Nosferatu antitribu",
+    "capacity": 7,
+    "group": 3,
+    "disciplines": {
+     "For": "basic",
+     "Ani": "superior",
+     "Obf": "superior",
+     "Pot": "superior"
+    },
+    "cardText": "Sabbat. Black Hand Seraph: Teresita gets +1 intercept against Camarilla vampires.",
+    "advanced": false,
+    "image": "https://static.krcg.org/card/teresitathegodmotherg3.jpg",
+    "sets": [
+     "Black Hand"
+    ]
+   },
+   "supported": true
+  },
   "201356": {
    "card": {
     "kind": "crypt",
@@ -32889,6 +35427,28 @@
    },
    "supported": true
   },
+  "201377": {
+   "card": {
+    "kind": "crypt",
+    "id": 201377,
+    "name": "Tock (G3)",
+    "clan": "Nosferatu antitribu",
+    "capacity": 4,
+    "group": 3,
+    "disciplines": {
+     "Obf": "basic",
+     "Pot": "basic",
+     "Pre": "basic"
+    },
+    "cardText": "Sabbat.",
+    "advanced": false,
+    "image": "https://static.krcg.org/card/tockg3.jpg",
+    "sets": [
+     "Black Hand"
+    ]
+   },
+   "supported": false
+  },
   "201379": {
    "card": {
     "kind": "crypt",
@@ -32911,6 +35471,28 @@
     ]
    },
    "supported": true
+  },
+  "201380": {
+   "card": {
+    "kind": "crypt",
+    "id": 201380,
+    "name": "Tommy (G2)",
+    "clan": "Nosferatu antitribu",
+    "capacity": 3,
+    "group": 2,
+    "disciplines": {
+     "Ani": "basic",
+     "Pot": "basic"
+    },
+    "cardText": "Sabbat.",
+    "advanced": false,
+    "image": "https://static.krcg.org/card/tommyg2.jpg",
+    "sets": [
+     "Sabbat",
+     "Sabbat War"
+    ]
+   },
+   "supported": false
   },
   "201381": {
    "card": {
@@ -33105,6 +35687,30 @@
    },
    "supported": false
   },
+  "201425": {
+   "card": {
+    "kind": "crypt",
+    "id": 201425,
+    "name": "Vanessa (G2)",
+    "clan": "Ventrue antitribu",
+    "capacity": 6,
+    "group": 2,
+    "disciplines": {
+     "Aus": "basic",
+     "Pre": "basic",
+     "Dom": "superior",
+     "For": "superior"
+    },
+    "cardText": "Sabbat.",
+    "advanced": false,
+    "image": "https://static.krcg.org/card/vanessag2.jpg",
+    "sets": [
+     "Sabbat",
+     "Sabbat War"
+    ]
+   },
+   "supported": false
+  },
   "201428": {
    "card": {
     "kind": "crypt",
@@ -33151,6 +35757,29 @@
    },
    "supported": true
   },
+  "201435": {
+   "card": {
+    "kind": "crypt",
+    "id": 201435,
+    "name": "Venere Carboni (G3)",
+    "clan": "Toreador antitribu",
+    "capacity": 8,
+    "group": 3,
+    "disciplines": {
+     "Ani": "basic",
+     "Aus": "superior",
+     "Cel": "superior",
+     "Pre": "superior"
+    },
+    "cardText": "Sabbat priscus: If Venere is in torpor during your unlock phase, he may burn 1 blood to move to your ready region.",
+    "advanced": false,
+    "image": "https://static.krcg.org/card/venerecarbonig3.jpg",
+    "sets": [
+     "Black Hand"
+    ]
+   },
+   "supported": true
+  },
   "201438": {
    "card": {
     "kind": "crypt",
@@ -33175,6 +35804,30 @@
    },
    "supported": true
   },
+  "201441": {
+   "card": {
+    "kind": "crypt",
+    "id": 201441,
+    "name": "Victor Revell, Loyalist (G2)",
+    "clan": "Toreador antitribu",
+    "capacity": 5,
+    "group": 2,
+    "disciplines": {
+     "Aus": "basic",
+     "Dem": "basic",
+     "Pre": "basic",
+     "Cel": "superior"
+    },
+    "cardText": "Sabbat.",
+    "advanced": false,
+    "image": "https://static.krcg.org/card/victorrevellloyalistg2.jpg",
+    "sets": [
+     "Sabbat",
+     "Sabbat War"
+    ]
+   },
+   "supported": false
+  },
   "201442": {
    "card": {
     "kind": "crypt",
@@ -33195,6 +35848,30 @@
     ]
    },
    "supported": false
+  },
+  "201448": {
+   "card": {
+    "kind": "crypt",
+    "id": 201448,
+    "name": "Vincent Day, Paladin and Paragon (G2)",
+    "clan": "Ventrue antitribu",
+    "capacity": 5,
+    "group": 2,
+    "disciplines": {
+     "Aus": "basic",
+     "Dom": "basic",
+     "For": "basic",
+     "Pot": "basic",
+     "Tha": "basic"
+    },
+    "cardText": "Sabbat: When you burn the Edge for a vote, you gain an additional vote.",
+    "advanced": false,
+    "image": "https://static.krcg.org/card/vincentdaypaladinandparagong2.jpg",
+    "sets": [
+     "Sabbat War"
+    ]
+   },
+   "supported": true
   },
   "201449": {
    "card": {
@@ -33387,6 +36064,53 @@
     "sets": [
      "Anarchs promo",
      "Anarchs"
+    ]
+   },
+   "supported": true
+  },
+  "201479": {
+   "card": {
+    "kind": "crypt",
+    "id": 201479,
+    "name": "Xendil Charmer (G4)",
+    "clan": "Gangrel antitribu",
+    "capacity": 7,
+    "group": 4,
+    "disciplines": {
+     "Obf": "basic",
+     "Cel": "superior",
+     "Pro": "superior",
+     "Ser": "superior"
+    },
+    "cardText": "Sabbat priscus.",
+    "advanced": false,
+    "image": "https://static.krcg.org/card/xendilcharmerg4.jpg",
+    "sets": [
+     "Third Edition"
+    ]
+   },
+   "supported": false
+  },
+  "201489": {
+   "card": {
+    "kind": "crypt",
+    "id": 201489,
+    "name": "Yong-Sun, Harmonist (G2 ADV)",
+    "clan": "Nosferatu antitribu",
+    "capacity": 10,
+    "group": 2,
+    "disciplines": {
+     "Aus": "basic",
+     "Ani": "superior",
+     "Obf": "superior",
+     "Pot": "superior",
+     "Tha": "superior"
+    },
+    "cardText": "Advanced, Sabbat cardinal: Yong-Sun gets +X bleed, where X is the number of vampires in the target Methuselah's ash heap.",
+    "advanced": true,
+    "image": "https://static.krcg.org/card/yongsunharmonistg2adv.jpg",
+    "sets": [
+     "Black Hand"
     ]
    },
    "supported": true
@@ -43932,6 +46656,394 @@
   },
   {
    "set": "Black Hand",
+   "name": "Nosferatu antitribu",
+   "cards": [
+    {
+     "id": 100046,
+     "copies": 5
+    },
+    {
+     "id": 100149,
+     "copies": 2
+    },
+    {
+     "id": 100199,
+     "copies": 2
+    },
+    {
+     "id": 100200,
+     "copies": 1
+    },
+    {
+     "id": 100220,
+     "copies": 2
+    },
+    {
+     "id": 100253,
+     "copies": 1
+    },
+    {
+     "id": 100301,
+     "copies": 3
+    },
+    {
+     "id": 100308,
+     "copies": 3
+    },
+    {
+     "id": 100434,
+     "copies": 1
+    },
+    {
+     "id": 100442,
+     "copies": 1
+    },
+    {
+     "id": 100549,
+     "copies": 1
+    },
+    {
+     "id": 100585,
+     "copies": 3
+    },
+    {
+     "id": 100617,
+     "copies": 2
+    },
+    {
+     "id": 100687,
+     "copies": 4
+    },
+    {
+     "id": 100698,
+     "copies": 2
+    },
+    {
+     "id": 100863,
+     "copies": 5
+    },
+    {
+     "id": 100971,
+     "copies": 2
+    },
+    {
+     "id": 101007,
+     "copies": 2
+    },
+    {
+     "id": 101073,
+     "copies": 1
+    },
+    {
+     "id": 101081,
+     "copies": 1
+    },
+    {
+     "id": 101165,
+     "copies": 2
+    },
+    {
+     "id": 101209,
+     "copies": 2
+    },
+    {
+     "id": 101300,
+     "copies": 1
+    },
+    {
+     "id": 101340,
+     "copies": 1
+    },
+    {
+     "id": 101343,
+     "copies": 2
+    },
+    {
+     "id": 101550,
+     "copies": 3
+    },
+    {
+     "id": 101748,
+     "copies": 2
+    },
+    {
+     "id": 101753,
+     "copies": 1
+    },
+    {
+     "id": 101825,
+     "copies": 1
+    },
+    {
+     "id": 101827,
+     "copies": 2
+    },
+    {
+     "id": 101868,
+     "copies": 1
+    },
+    {
+     "id": 101913,
+     "copies": 4
+    },
+    {
+     "id": 101945,
+     "copies": 2
+    },
+    {
+     "id": 101982,
+     "copies": 3
+    },
+    {
+     "id": 101983,
+     "copies": 4
+    },
+    {
+     "id": 102133,
+     "copies": 1
+    },
+    {
+     "id": 102145,
+     "copies": 1
+    },
+    {
+     "id": 200179,
+     "copies": 1
+    },
+    {
+     "id": 200232,
+     "copies": 1
+    },
+    {
+     "id": 200234,
+     "copies": 1
+    },
+    {
+     "id": 200272,
+     "copies": 1
+    },
+    {
+     "id": 200315,
+     "copies": 1
+    },
+    {
+     "id": 200633,
+     "copies": 1
+    },
+    {
+     "id": 200719,
+     "copies": 1
+    },
+    {
+     "id": 200771,
+     "copies": 1
+    },
+    {
+     "id": 201077,
+     "copies": 1
+    },
+    {
+     "id": 201354,
+     "copies": 1
+    },
+    {
+     "id": 201377,
+     "copies": 1
+    },
+    {
+     "id": 201489,
+     "copies": 1
+    }
+   ]
+  },
+  {
+   "set": "Black Hand",
+   "name": "Toreador antitribu",
+   "cards": [
+    {
+     "id": 100020,
+     "copies": 4
+    },
+    {
+     "id": 100043,
+     "copies": 2
+    },
+    {
+     "id": 100099,
+     "copies": 1
+    },
+    {
+     "id": 100157,
+     "copies": 3
+    },
+    {
+     "id": 100227,
+     "copies": 4
+    },
+    {
+     "id": 100285,
+     "copies": 1
+    },
+    {
+     "id": 100392,
+     "copies": 4
+    },
+    {
+     "id": 100410,
+     "copies": 4
+    },
+    {
+     "id": 100466,
+     "copies": 1
+    },
+    {
+     "id": 100525,
+     "copies": 1
+    },
+    {
+     "id": 100557,
+     "copies": 1
+    },
+    {
+     "id": 100586,
+     "copies": 2
+    },
+    {
+     "id": 100724,
+     "copies": 1
+    },
+    {
+     "id": 101089,
+     "copies": 2
+    },
+    {
+     "id": 101190,
+     "copies": 3
+    },
+    {
+     "id": 101346,
+     "copies": 1
+    },
+    {
+     "id": 101375,
+     "copies": 1
+    },
+    {
+     "id": 101408,
+     "copies": 2
+    },
+    {
+     "id": 101495,
+     "copies": 2
+    },
+    {
+     "id": 101531,
+     "copies": 2
+    },
+    {
+     "id": 101627,
+     "copies": 2
+    },
+    {
+     "id": 101769,
+     "copies": 2
+    },
+    {
+     "id": 101779,
+     "copies": 3
+    },
+    {
+     "id": 101867,
+     "copies": 2
+    },
+    {
+     "id": 101948,
+     "copies": 4
+    },
+    {
+     "id": 101949,
+     "copies": 4
+    },
+    {
+     "id": 101952,
+     "copies": 5
+    },
+    {
+     "id": 102014,
+     "copies": 1
+    },
+    {
+     "id": 102064,
+     "copies": 2
+    },
+    {
+     "id": 102137,
+     "copies": 3
+    },
+    {
+     "id": 102192,
+     "copies": 3
+    },
+    {
+     "id": 102206,
+     "copies": 2
+    },
+    {
+     "id": 102207,
+     "copies": 2
+    },
+    {
+     "id": 200367,
+     "copies": 1
+    },
+    {
+     "id": 200540,
+     "copies": 1
+    },
+    {
+     "id": 200617,
+     "copies": 1
+    },
+    {
+     "id": 200699,
+     "copies": 1
+    },
+    {
+     "id": 200700,
+     "copies": 1
+    },
+    {
+     "id": 200727,
+     "copies": 1
+    },
+    {
+     "id": 200802,
+     "copies": 1
+    },
+    {
+     "id": 200849,
+     "copies": 1
+    },
+    {
+     "id": 200960,
+     "copies": 1
+    },
+    {
+     "id": 200989,
+     "copies": 1
+    },
+    {
+     "id": 201218,
+     "copies": 1
+    },
+    {
+     "id": 201435,
+     "copies": 1
+    }
+   ]
+  },
+  {
+   "set": "Black Hand",
    "name": "Tremere antitribu",
    "cards": [
     {
@@ -45643,6 +48755,212 @@
    ]
   },
   {
+   "set": "Kindred Most Wanted",
+   "name": "Gangrel antitribu",
+   "cards": [
+    {
+     "id": 100020,
+     "copies": 3
+    },
+    {
+     "id": 100046,
+     "copies": 3
+    },
+    {
+     "id": 100085,
+     "copies": 1
+    },
+    {
+     "id": 100143,
+     "copies": 1
+    },
+    {
+     "id": 100149,
+     "copies": 2
+    },
+    {
+     "id": 100170,
+     "copies": 1
+    },
+    {
+     "id": 100199,
+     "copies": 3
+    },
+    {
+     "id": 100266,
+     "copies": 4
+    },
+    {
+     "id": 100288,
+     "copies": 1
+    },
+    {
+     "id": 100351,
+     "copies": 1
+    },
+    {
+     "id": 100356,
+     "copies": 5
+    },
+    {
+     "id": 100406,
+     "copies": 3
+    },
+    {
+     "id": 100588,
+     "copies": 1
+    },
+    {
+     "id": 100749,
+     "copies": 3
+    },
+    {
+     "id": 100752,
+     "copies": 2
+    },
+    {
+     "id": 100759,
+     "copies": 1
+    },
+    {
+     "id": 100769,
+     "copies": 2
+    },
+    {
+     "id": 100771,
+     "copies": 2
+    },
+    {
+     "id": 100801,
+     "copies": 2
+    },
+    {
+     "id": 100838,
+     "copies": 2
+    },
+    {
+     "id": 100988,
+     "copies": 1
+    },
+    {
+     "id": 101082,
+     "copies": 3
+    },
+    {
+     "id": 101125,
+     "copies": 2
+    },
+    {
+     "id": 101145,
+     "copies": 1
+    },
+    {
+     "id": 101288,
+     "copies": 4
+    },
+    {
+     "id": 101340,
+     "copies": 1
+    },
+    {
+     "id": 101370,
+     "copies": 1
+    },
+    {
+     "id": 101498,
+     "copies": 1
+    },
+    {
+     "id": 101530,
+     "copies": 1
+    },
+    {
+     "id": 101550,
+     "copies": 1
+    },
+    {
+     "id": 101738,
+     "copies": 2
+    },
+    {
+     "id": 101740,
+     "copies": 1
+    },
+    {
+     "id": 101817,
+     "copies": 2
+    },
+    {
+     "id": 101824,
+     "copies": 2
+    },
+    {
+     "id": 101889,
+     "copies": 4
+    },
+    {
+     "id": 101905,
+     "copies": 3
+    },
+    {
+     "id": 101933,
+     "copies": 1
+    },
+    {
+     "id": 102137,
+     "copies": 2
+    },
+    {
+     "id": 102191,
+     "copies": 1
+    },
+    {
+     "id": 200336,
+     "copies": 1
+    },
+    {
+     "id": 200424,
+     "copies": 1
+    },
+    {
+     "id": 200574,
+     "copies": 1
+    },
+    {
+     "id": 200575,
+     "copies": 1
+    },
+    {
+     "id": 200687,
+     "copies": 2
+    },
+    {
+     "id": 200701,
+     "copies": 1
+    },
+    {
+     "id": 200981,
+     "copies": 1
+    },
+    {
+     "id": 201002,
+     "copies": 1
+    },
+    {
+     "id": 201123,
+     "copies": 1
+    },
+    {
+     "id": 201251,
+     "copies": 1
+    },
+    {
+     "id": 201296,
+     "copies": 1
+    }
+   ]
+  },
+  {
    "set": "Sabbat Preconstructed",
    "name": "Den of Fiends",
    "cards": [
@@ -47060,6 +50378,304 @@
     },
     {
      "id": 201449,
+     "copies": 1
+    }
+   ]
+  },
+  {
+   "set": "Sabbat War",
+   "name": "Ventrue antitribu",
+   "cards": [
+    {
+     "id": 100059,
+     "copies": 1
+    },
+    {
+     "id": 100064,
+     "copies": 1
+    },
+    {
+     "id": 100073,
+     "copies": 1
+    },
+    {
+     "id": 100114,
+     "copies": 1
+    },
+    {
+     "id": 100199,
+     "copies": 1
+    },
+    {
+     "id": 100236,
+     "copies": 3
+    },
+    {
+     "id": 100244,
+     "copies": 1
+    },
+    {
+     "id": 100246,
+     "copies": 1
+    },
+    {
+     "id": 100251,
+     "copies": 2
+    },
+    {
+     "id": 100394,
+     "copies": 1
+    },
+    {
+     "id": 100410,
+     "copies": 3
+    },
+    {
+     "id": 100414,
+     "copies": 4
+    },
+    {
+     "id": 100426,
+     "copies": 1
+    },
+    {
+     "id": 100465,
+     "copies": 1
+    },
+    {
+     "id": 100492,
+     "copies": 1
+    },
+    {
+     "id": 100518,
+     "copies": 2
+    },
+    {
+     "id": 100522,
+     "copies": 1
+    },
+    {
+     "id": 100557,
+     "copies": 2
+    },
+    {
+     "id": 100567,
+     "copies": 1
+    },
+    {
+     "id": 100572,
+     "copies": 1
+    },
+    {
+     "id": 100644,
+     "copies": 3
+    },
+    {
+     "id": 100666,
+     "copies": 1
+    },
+    {
+     "id": 100703,
+     "copies": 1
+    },
+    {
+     "id": 100760,
+     "copies": 2
+    },
+    {
+     "id": 100774,
+     "copies": 1
+    },
+    {
+     "id": 100845,
+     "copies": 1
+    },
+    {
+     "id": 101051,
+     "copies": 1
+    },
+    {
+     "id": 101081,
+     "copies": 1
+    },
+    {
+     "id": 101103,
+     "copies": 1
+    },
+    {
+     "id": 101217,
+     "copies": 1
+    },
+    {
+     "id": 101309,
+     "copies": 1
+    },
+    {
+     "id": 101323,
+     "copies": 1
+    },
+    {
+     "id": 101335,
+     "copies": 1
+    },
+    {
+     "id": 101380,
+     "copies": 1
+    },
+    {
+     "id": 101490,
+     "copies": 1
+    },
+    {
+     "id": 101517,
+     "copies": 1
+    },
+    {
+     "id": 101520,
+     "copies": 1
+    },
+    {
+     "id": 101535,
+     "copies": 1
+    },
+    {
+     "id": 101543,
+     "copies": 1
+    },
+    {
+     "id": 101569,
+     "copies": 1
+    },
+    {
+     "id": 101578,
+     "copies": 1
+    },
+    {
+     "id": 101608,
+     "copies": 1
+    },
+    {
+     "id": 101613,
+     "copies": 2
+    },
+    {
+     "id": 101649,
+     "copies": 1
+    },
+    {
+     "id": 101667,
+     "copies": 1
+    },
+    {
+     "id": 101682,
+     "copies": 1
+    },
+    {
+     "id": 101712,
+     "copies": 1
+    },
+    {
+     "id": 101769,
+     "copies": 1
+    },
+    {
+     "id": 101791,
+     "copies": 1
+    },
+    {
+     "id": 101850,
+     "copies": 1
+    },
+    {
+     "id": 101856,
+     "copies": 1
+    },
+    {
+     "id": 101896,
+     "copies": 1
+    },
+    {
+     "id": 101905,
+     "copies": 1
+    },
+    {
+     "id": 101948,
+     "copies": 2
+    },
+    {
+     "id": 101951,
+     "copies": 1
+    },
+    {
+     "id": 101976,
+     "copies": 1
+    },
+    {
+     "id": 102060,
+     "copies": 1
+    },
+    {
+     "id": 102071,
+     "copies": 1
+    },
+    {
+     "id": 102110,
+     "copies": 1
+    },
+    {
+     "id": 102137,
+     "copies": 2
+    },
+    {
+     "id": 102208,
+     "copies": 1
+    },
+    {
+     "id": 200357,
+     "copies": 1
+    },
+    {
+     "id": 200394,
+     "copies": 1
+    },
+    {
+     "id": 200509,
+     "copies": 1
+    },
+    {
+     "id": 200635,
+     "copies": 1
+    },
+    {
+     "id": 200729,
+     "copies": 1
+    },
+    {
+     "id": 200797,
+     "copies": 1
+    },
+    {
+     "id": 200823,
+     "copies": 1
+    },
+    {
+     "id": 200911,
+     "copies": 1
+    },
+    {
+     "id": 200940,
+     "copies": 1
+    },
+    {
+     "id": 201140,
+     "copies": 1
+    },
+    {
+     "id": 201425,
+     "copies": 1
+    },
+    {
+     "id": 201448,
      "copies": 1
     }
    ]

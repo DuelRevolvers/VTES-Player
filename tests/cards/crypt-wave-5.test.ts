@@ -471,6 +471,18 @@ describe("Luciano Carvalho", () => {
     expect(find(state, "V1").attached.some((p) => p.card.id === "pet")).toBe(false);
   });
 
+  it("does not move it to a vampire that can't have retainers (Beast)", () => {
+    const { state, engine } = withCrypt("Luciano Carvalho (G7)", (s) => {
+      s.seats[0]!.minions.push(makeMinion("V8", "Alice"), makeMinion("V9", "Alice"));
+      attach(find(s, "V1"), "pet", "Raven Spy", {}, ["animal"]);
+      attach(find(s, "V9"), "V9", "Zip Gun", { cannotBeEquipped: { retainers: true } }, []);
+    });
+    expect(toPhase(engine, state, "discard")).toBe(true);
+    const o = optionIds(engine);
+    expect(o.some((x) => x.includes("discardPhaseChoice:pet:V8"))).toBe(true);
+    expect(o.some((x) => x.includes("discardPhaseChoice:pet:V9"))).toBe(false);
+  });
+
   it("does not move a retainer that is not an ANIMAL", () => {
     const { state, engine } = withCrypt("Luciano Carvalho (G7)", (s) => {
       s.seats[0]!.minions.push(makeMinion("V9", "Alice"));

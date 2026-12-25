@@ -198,9 +198,9 @@ describe("who can merge", () => {
     expect(ids(new VtesEngine(state, registry))).toContain(MERGE); // the control
   });
 
-  it("every advanced vampire in the pool declares its merge, and Jeremy is the only one", () => {
+  it("every advanced vampire in the pool declares its merge: Jeremy, Jessica, and Yong-Sun", () => {
     const pool = Object.values(registryFile.entries).map((e) => e.card.name).filter(isAdvancedName);
-    expect(pool).toEqual([ADV]);
+    expect(pool.sort()).toEqual([ADV, "Jessica (G2 ADV)", "Yong-Sun, Harmonist (G2 ADV)"].sort());
     expect(pool.filter((n) => testRegistry[n]?.merged === undefined)).toEqual([]);
   });
 });

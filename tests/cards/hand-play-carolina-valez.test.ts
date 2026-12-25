@@ -25,7 +25,7 @@ import type { DecisionPoint, GameEvent, GameState, HandCardDef, HandVampireDef, 
 import { VtesEngine, findMinion } from "../../src/engine/index.ts";
 import { handCardDef, handVampireDef } from "../../src/ui/handcards.ts";
 import { handPrecons } from "../../src/ui/handprecons.ts";
-import { makeAlly, makeMinion, runTrace, testRegistry, threeSeatGame } from "../engine/fixtures.ts";
+import { makeAlly, makeMinion, registryWithout, runTrace, testRegistry, threeSeatGame } from "../engine/fixtures.ts";
 import { asHalfBuilt } from "./hand-precon-fixture.ts";
 
 const catalog = catalogFile as unknown as CatalogFile;
@@ -403,7 +403,8 @@ describe("an ally's damage outside combat (Marijava Thuggee by hand)", () => {
   const run = (target: "W" | "M") => {
     const state = table([mari()]);
     seatCarolina(state, 1, 0, "W", true);
-    const reg = registryFor(state, testRegistry);
+    // He is built since Bundle I wave I7; here he stays the hand card.
+    const reg = registryFor(state, registryWithout(MARI));
     const entry = reg[MARI]!.allyEntry!("basic");
     state.seats[0]!.minions.push(
       makeAlly("A", "Alice", 3, {

@@ -2392,17 +2392,16 @@ export const cardSpecs: CardSpec[] = [
       //  minion can burn this card as a Ⓓ action that inflicts 1
       //  unpreventable environmental damage on acting vampires."
       //
-      // The four Path masters differ only in the discipline and the clan.
-      // NONE of those disciplines is required by anything in the pool
-      // yet, so the price clause correctly matches nothing today — the
-      // Wall Street Night precedent. The burn action is live regardless,
-      // and it is the half that can be got wrong.
+      // The Path masters differ only in the discipline and the clan.
       [101364, "The Path of Metamorphosis", "vic", "Tzimisce"],
       [101365, "The Path of Night", "obt", "Lasombra"],
       [101366, "The Path of Paradox", "chi", "Ravnos"],
       // "Followers of Set" is the MINISTRY — the registry's V5 name, and
       // the reason tests/cards/clan-vocabulary.test.ts exists.
       [101373, "The Path of Typhon", "ser", "Ministry"],
+      // An older wording of the same card: "…if that minion is a vampire, he
+      // or she takes 1 unpreventable damage when this card is burned."
+      [101370, "The Path of the Feral Heart", "pro", "Gangrel antitribu"],
     ] as Array<[number, string, string, string]>
   ).map(([krcgId, name, discipline, clan]): CardSpec => ({
     krcgId,
@@ -2418,7 +2417,8 @@ export const cardSpecs: CardSpec[] = [
           amount: -1,
           pays: "blood",
           requiresDiscipline: [discipline],
-          requiresClan: [clan],
+          // Whoever pays, not the card's own clan icon.
+          payerClan: [clan],
         },
       },
       tags: [],
@@ -2495,7 +2495,7 @@ export const cardSpecs: CardSpec[] = [
       {
         level: "basic",
         discipline: null,
-        effects: [{ kind: "burnRecentVampire", sect: "sabbat", capacityBelow: 4 }],
+        effects: [{ kind: "burnVampire", sect: "sabbat", capacityBelow: 4, sinceLastTurn: true }],
       },
     ],
   },
@@ -5038,7 +5038,6 @@ export const cardSpecs: CardSpec[] = [
       life: 3,
       strength: 2,
       bleed: 0,
-      subtype: "mortal",
       opposingBurnedGainLife: 1,
       shuffleIntoLibraryOnBurn: true,
     },
@@ -7594,7 +7593,7 @@ export const cardSpecs: CardSpec[] = [
     bloodCost: 0,
     poolCost: 0,
     requiresEdge: "preyOrUncontrolled",
-    oncePerTurnByName: true,
+    oncePerTurnByName: "table",
     usable: [],
     modes: [
       {
@@ -20804,7 +20803,7 @@ export const cardSpecs: CardSpec[] = [
     permanent: {
       where: "bearer",
       statics: {},
-      tags: [],
+      tags: ["mortal"],
       allyAbilities: { lockForManeuver: { clan: "Brujah antitribu" } },
     },
     usable: [],
@@ -24484,6 +24483,762 @@ export const cardSpecs: CardSpec[] = [
       },
     ],
   },
+  // --- Bundle I, wave I2 (docs/sabbat-clans-design.md §1): data only. The
+  //     fifth card, The Path of the Feral Heart, is in the Path list. ---
+  {
+    // "Master.
+    //  Put this card on a Black Hand vampire. This Black Hand vampire can
+    //  enter combat with any younger non-Black Hand vampire as a Ⓓ action.
+    //  A vampire can have only one Shakar."
+    //
+    // Dominion's placement: any Methuselah's Black Hand vampire, in torpor
+    // too (p. 44, "Target"). The rush needs a bearer that is still Black
+    // Hand as it's offered [LSJ 20080604]. "Any" vampire has no "controlled
+    // by another Methuselah", so your own is a target, undirected (p. 25).
+    krcgId: 101748,
+    name: "Shakar",
+    cardType: "master",
+    bloodCost: 0,
+    poolCost: 1,
+    permanent: {
+      where: "bearer",
+      statics: {},
+      tags: ["Shakar"],
+      exclusiveKey: "Shakar",
+      attach: { scope: "any", kind: "vampire", blackHand: true },
+      rushGrant: {
+        who: { scope: "bearer", blackHand: true },
+        target: { scope: "any", kind: "vampire", youngerOnly: true, notBlackHand: true },
+      },
+    },
+    usable: [],
+    modes: [{ level: "basic", discipline: null, effects: [] }],
+  },
+  {
+    // "Master: unique location.
+    //  During your influence phase, lock to move 1 blood from the blood bank
+    //  to a Nosferatu antitribu in your uncontrolled region."
+    krcgId: 101300,
+    name: "Nosferatu Kingdom",
+    cardType: "master",
+    bloodCost: 0,
+    poolCost: 2,
+    unique: true,
+    permanent: {
+      where: "seat",
+      statics: {},
+      tags: ["location"],
+      lockGrant: { grant: "uncontrolledBlood", amount: 1, clan: "Nosferatu antitribu" },
+    },
+    usable: [],
+    modes: [{ level: "basic", discipline: null, effects: [] }],
+  },
+  {
+    // "[pro] Put this card on the acting vampire. The vampire with this card
+    //  gets an optional maneuver each combat. A vampire may have only one
+    //  Shadow of the Beast.
+    //  [PRO] As above, and this vampire gets an optional press each combat."
+    // "Only one" is `attachSelf`'s duplicate bar, any copy on the vampire.
+    krcgId: 101740,
+    name: "Shadow of the Beast",
+    cardType: "action",
+    bloodCost: 1,
+    poolCost: 0,
+    usable: [],
+    modes: [
+      { level: "basic", discipline: "pro", effects: [{ kind: "attachSelf", maneuverPerCombat: 1 }] },
+      {
+        level: "superior",
+        discipline: "pro",
+        effects: [{ kind: "attachSelf", maneuverPerCombat: 1, statics: { pressPerCombat: 1 } }],
+      },
+    ],
+  },
+  {
+    // "[aus][cel] +1 intercept, with an optional maneuver in the resulting
+    //  combat if this vampire successfully blocks.
+    //  [AUS][CEL] As above, but with +2 intercept."
+    krcgId: 101531,
+    name: "Quicken Sight",
+    cardType: "reaction",
+    bloodCost: 0,
+    usable: [],
+    modes: [
+      {
+        level: "basic",
+        discipline: { all: ["aus", "cel"] },
+        effects: [{ kind: "modifyIntercept", amount: 1 }, { kind: "blockerCombatRider", maneuver: 1 }],
+      },
+      {
+        level: "superior",
+        discipline: { all: ["aus", "cel"] },
+        effects: [{ kind: "modifyIntercept", amount: 2 }, { kind: "blockerCombatRider", maneuver: 1 }],
+      },
+    ],
+  },
+  // --- Bundle I, wave I5 (docs/sabbat-clans-design.md §8): votes. ---
+  {
+    // "Only usable during a referendum.
+    //  Change the votes and ballots of a younger vampire to votes and
+    //  ballots of your choice."
+    //
+    // An action modifier, so it can't be played in a blood hunt (p. 35).
+    krcgId: 101051,
+    name: "Kindred Manipulation",
+    cardType: "actionModifier",
+    bloodCost: 1,
+    requiresClan: ["Ventrue antitribu"],
+    usable: [],
+    modes: [{ level: "basic", discipline: null, effects: [{ kind: "changeVotes", age: "younger" }] }],
+  },
+  {
+    // "Unique master.
+    //  Put this card in play. Lock to cancel the votes and ballots of any
+    //  vampire during the referendum of a political action."
+    krcgId: 100522,
+    name: "Demonstration",
+    cardType: "master",
+    bloodCost: 0,
+    poolCost: 1,
+    unique: true,
+    permanent: { where: "seat", statics: {}, tags: [], forcesAbstention: { lock: true } },
+    usable: [],
+    modes: [{ level: "basic", discipline: null, effects: [] }],
+  },
+  {
+    // "Master: unique location.
+    //  You get 1 additional vote during each political action."
+    krcgId: 100351,
+    name: "City Gangrel Connections",
+    cardType: "master",
+    bloodCost: 0,
+    poolCost: 0,
+    unique: true,
+    permanent: { where: "seat", statics: { controllerPoliticalVotes: 1 }, tags: ["location"] },
+    usable: [],
+    modes: [{ level: "basic", discipline: null, effects: [] }],
+  },
+  {
+    // "[obf] Reduce a younger vampire's or an ally's bleed against you by 1.
+    //  [OBF] Only usable during a referendum before any votes and ballots are
+    //  cast. Not usable on a referendum that is automatically passing. The
+    //  acting vampire cannot cast any votes or ballots in this referendum. If
+    //  the referendum requires a titled vampire, the referendum fails."
+    krcgId: 100406,
+    name: "Confusion of the Eye",
+    cardType: "reaction",
+    bloodCost: 0,
+    usable: [],
+    modes: [
+      {
+        level: "basic",
+        discipline: "obf",
+        usable: ["bleedTargetsYou"],
+        actingIf: { allyOrYounger: true },
+        effects: [{ kind: "modifyBleed", amount: -1, limited: false }],
+      },
+      {
+        level: "superior",
+        discipline: "obf",
+        effects: [
+          {
+            kind: "forceAbstain",
+            callingMinionOnly: true,
+            beforeVotesCast: true,
+            notWhenAutoPassing: true,
+            evenWithoutVotes: true,
+            failsTitledCall: true,
+          },
+        ],
+      },
+    ],
+  },
+  // --- Bundle I, wave I6 (docs/sabbat-clans-design.md §8): blood, pool, and
+  // unlocking. ---
+  {
+    // "Master. Investment.
+    //  Put this card in play with 1 blood on it for each Ventrue antitribu
+    //  you control. You may use a master phase action to move 1 blood from
+    //  this card to your pool. Burn this card if it has no blood."
+    krcgId: 102110,
+    name: "Ventrue Investment",
+    cardType: "master",
+    bloodCost: 0,
+    poolCost: 0,
+    permanent: {
+      where: "seat",
+      statics: {},
+      tags: ["investment"],
+      bloodStore: {
+        start: { perClan: "Ventrue antitribu" },
+        offers: [{ window: "master", usesMasterAction: true, kind: "cardToPool", amount: 1 }],
+        burnWhenEmpty: true,
+      },
+    },
+    usable: [],
+    modes: [{ level: "basic", discipline: null, effects: [] }],
+  },
+  {
+    // "Master.
+    //  Move 1 blood from each ready Gangrel antitribu you control to a
+    //  Gangrel antitribu in your uncontrolled region."
+    krcgId: 100143,
+    name: "Bay and Howl",
+    cardType: "master",
+    bloodCost: 0,
+    poolCost: 0,
+    usable: [],
+    modes: [
+      {
+        level: "basic",
+        discipline: null,
+        effects: [{ kind: "eachKinBloodToUncontrolled", clan: "Gangrel antitribu", amount: 1 }],
+      },
+    ],
+  },
+  {
+    // "+1 stealth action.
+    //  Unlock a younger Toreador antitribu and this acting vampire. You may
+    //  play only one Patronage per turn."
+    //
+    // Anybody's Toreador antitribu, and directed when it's another
+    // Methuselah's (p. 25). With nobody to unlock, it isn't offered.
+    krcgId: 101375,
+    name: "Patronage",
+    cardType: "action",
+    bloodCost: 0,
+    poolCost: 1,
+    requiresClan: ["Toreador antitribu"],
+    oncePerTurnByName: "seat",
+    usable: [],
+    modes: [
+      {
+        level: "basic",
+        discipline: null,
+        effects: [
+          { kind: "actionStealth", amount: 1 },
+          { kind: "actionUnlockMinion", scope: { youngerOfClan: "Toreador antitribu" }, unlockActor: true },
+        ],
+      },
+    ],
+  },
+  {
+    // "+1 stealth action. Requires a ready Sabbat vampire.
+    //  Put this card on this acting vampire and move 1 blood from the blood
+    //  bank to this vampire. This Sabbat vampire can burn this card any time
+    //  after this turn ends to unlock. A vampire can have only one Zillah's
+    //  Tears."
+    krcgId: 102206,
+    name: "Zillah's Tears",
+    cardType: "action",
+    bloodCost: 0,
+    poolCost: 0,
+    requiresSect: ["sabbat"],
+    permanent: { where: "bearer", statics: {}, tags: [], burnToUnlockBearer: { sect: "sabbat" } },
+    usable: [],
+    modes: [
+      {
+        level: "basic",
+        discipline: null,
+        effects: [
+          { kind: "actionStealth", amount: 1 },
+          { kind: "attachSelf" },
+          { kind: "actionGainBlood", amount: 1 },
+        ],
+      },
+    ],
+  },
+  // --- Bundle I, wave I7 (docs/sabbat-clans-design.md §8). ---
+  {
+    // "Mortal with 1 life. 0 strength, 1 bleed.
+    //  Courier gets -1 intercept when attempting to block a vampire. When a
+    //  minion you control successfully bleeds, you may look at the top card of
+    //  the library of the Methuselah being bled, and you may lock the Courier
+    //  to discard that card."
+    krcgId: 100434,
+    name: "Courier",
+    cardType: "ally",
+    bloodCost: 2,
+    poolCost: 0,
+    requiresClan: ["Nosferatu antitribu"],
+    ally: { life: 1, strength: 0, bleed: 1, subtype: "mortal" },
+    permanent: {
+      where: "bearer",
+      statics: { conditional: [{ intercept: -1, actingMinion: { kind: "vampire" } }] },
+      tags: [],
+      bleedLibraryLook: { lockToDiscard: true },
+    },
+    usable: [],
+    modes: [{ level: "basic", discipline: null, effects: [] }],
+  },
+  {
+    // "Ghoul with 3 life. 1 strength, 1 bleed. Requires a ready Black Hand
+    //  vampire.
+    //  The thuggee can play cards requiring basic Obfuscate [obf] as a
+    //  vampire. He can inflict 1 damage on a ready vampire as a Ⓓ action.
+    //  During your unlock phase, if the number of thuggees you control is
+    //  greater than the number of Black Hand vampires you control, lock all
+    //  the thuggees you control."
+    // A ghoul isn't mortal [ANK 20200203-2]. Black Hand is a trait, whatever
+    // the vampire's sect [ANK 20180807].
+    krcgId: 101165,
+    name: "Marijava Thuggee",
+    cardType: "ally",
+    bloodCost: 0,
+    poolCost: 2,
+    requiresVampire: true,
+    requiresAttachedTag: ["blackHand"],
+    ally: { life: 3, strength: 1, bleed: 1, subtype: "ghoul", playsAsVampire: { obf: "basic" } },
+    permanent: {
+      where: "bearer",
+      statics: {},
+      tags: [],
+      grantedAction: { do: "damageVampire", amount: 1, directed: true },
+      unlockLockIfOutnumber: "blackHand",
+    },
+    usable: [],
+    modes: [{ level: "basic", discipline: null, effects: [] }],
+  },
+  {
+    // "Master: unique location.
+    //  Lock this card during your master phase to look at the top three cards
+    //  in your prey's library."
+    krcgId: 101868,
+    name: "Steam Tunnels",
+    cardType: "master",
+    bloodCost: 0,
+    poolCost: 0,
+    unique: true,
+    permanent: {
+      where: "seat",
+      statics: {},
+      tags: ["location"],
+      lockToLookAtPreyLibrary: { count: 3 },
+    },
+    usable: [],
+    modes: [{ level: "basic", discipline: null, effects: [] }],
+  },
+  // --- Bundle I, wave I8 (docs/sabbat-clans-design.md §8): the rest of the
+  // Ventrue antitribu deck. ---
+  {
+    // "Master.
+    //  Burn a Brujah antitribu with capacity below 6. Only one Out of Control
+    //  can be played during a game."
+    //
+    // Any Methuselah's, in torpor too: the card says neither "another" nor
+    // "ready", as Toy Chest Test doesn't. "During a game" is everybody's.
+    krcgId: 101335,
+    name: "Out of Control",
+    cardType: "master",
+    bloodCost: 0,
+    poolCost: 2,
+    oncePerGameByName: true,
+    usable: [],
+    modes: [
+      {
+        level: "basic",
+        discipline: null,
+        effects: [{ kind: "burnVampire", clan: "Brujah antitribu", capacityBelow: 6 }],
+      },
+    ],
+  },
+  {
+    // "Unique.
+    //  Put this card in play. During each Methuselah's unlock phase, that
+    //  Methuselah burns 1 pool unless they burn a vampire they control with
+    //  capacity 4 or more to burn this card."
+    krcgId: 100073,
+    name: "Antediluvian Awakening",
+    cardType: "master",
+    bloodCost: 0,
+    poolCost: 0,
+    unique: true,
+    permanent: {
+      where: "seat",
+      statics: {},
+      tags: [],
+      unlockDrainOrBurnVampire: { pool: 1, minCapacity: 4 },
+    },
+    usable: [],
+    modes: [{ level: "basic", discipline: null, effects: [] }],
+  },
+  {
+    // "Only usable before range is determined on the first round.
+    //  [dom] Opposing minion takes 1 additional damage in the first round of
+    //  combat during normal strike resolution.
+    //  [DOM] Opposing minion cannot play any strike cards for the duration of
+    //  this combat."
+    //
+    // [dom] is environmental [RTR 19970630], so a dodge doesn't stop it and a
+    // "combat ends" strike does [RTR 19941109]. It isn't a strike, and the
+    // card names no range, so it lands at long range too.
+    krcgId: 101976,
+    name: "Thoughts Betrayed",
+    cardType: "combat",
+    bloodCost: 2,
+    usable: [],
+    modes: [
+      {
+        level: "basic",
+        discipline: "dom",
+        usable: ["onlyFirstRound"],
+        effects: [
+          {
+            kind: "roundDamage",
+            amount: 1,
+            targets: "opposing",
+            ranged: true,
+            when: "strikeResolution",
+            thisRoundOnly: true,
+          },
+        ],
+      },
+      {
+        level: "superior",
+        discipline: "dom",
+        usable: ["onlyFirstRound"],
+        effects: [{ kind: "restrictOpponent", strikeCards: true }],
+      },
+    ],
+  },
+  // --- Bundle I, wave I9 (docs/sabbat-clans-design.md §8): the rest of the
+  // Nosferatu antitribu and Toreador antitribu decks. ---
+  {
+    // "Melee weapon. Strength+1 damage each strike. Damage inflicted on a
+    //  Kiasyd by this weapon is aggravated. If all of the damage done by this
+    //  strike is prevented by a card or cards that require Fortitude [for],
+    //  burn this weapon after strike resolution."
+    //
+    // The aggravated damage has a condition, so the weapon itself isn't one
+    // that does aggravated damage [LSJ 20020729].
+    krcgId: 101408,
+    name: "Poker",
+    cardType: "equipment",
+    bloodCost: 0,
+    poolCost: 0,
+    weapon: {
+      damage: null,
+      handBonus: 1,
+      ranged: false,
+      aggravated: false,
+      aggravatedVsClan: "Kiasyd",
+      burnsIfPreventedBy: "for",
+    },
+    permanent: { where: "bearer", statics: {}, tags: ["weapon", "melee"] },
+    usable: [],
+    modes: [{ level: "basic", discipline: null, effects: [] }],
+  },
+  {
+    // "[pot] Ⓓ Burn a haven on an ally or younger vampire, or lock an ally or
+    //  younger vampire.
+    //  [POT] As above, and inflict 1 damage on that minion."
+    //
+    // An ally that [POT] burns is burned by a Ⓓ action [ANK 20220507]. Only
+    // [pot] reaches Secure Haven, whose minion [POT] would target (owner,
+    // docs/sabbat-clans-design.md §5).
+    krcgId: 100253,
+    name: "Brick Laying",
+    cardType: "action",
+    bloodCost: 0,
+    usable: [],
+    modes: [
+      { level: "basic", discipline: "pot", effects: [{ kind: "actionBurnHavenOrLock" }] },
+      { level: "superior", discipline: "pot", effects: [{ kind: "actionBurnHavenOrLock", damage: 1 }] },
+    ],
+  },
+  {
+    // "Requires a ready archbishop, cardinal or regent.
+    //  Choose one or more Methuselahs who do not have a target counter.
+    //  Successful referendum means each chosen Methuselah gets a target
+    //  counter. During his or her unlock phase, a Methuselah with a target
+    //  counter chooses one of his or her ready minions, who takes 2
+    //  unpreventable damage. A Methuselah may burn the Edge to burn his or her
+    //  target counter."
+    krcgId: 100525,
+    name: "Deploy the Hand",
+    cardType: "politicalAction",
+    bloodCost: 0,
+    requiresTitle: ["archbishop", "cardinal", "regent"],
+    usable: [],
+    modes: [
+      {
+        level: "basic",
+        discipline: null,
+        effects: [{ kind: "refSeatCounters", counter: "target", unlockDamage: 2 }],
+      },
+    ],
+  },
+
+  // --- Bundle I, wave I11 (docs/sabbat-clans-design.md §8) ---
+  {
+    // "Requires a ready Sabbat vampire. +1 stealth action.
+    //  Ⓓ Choose one or more bishops. Each of the chosen bishops loses his or
+    //  her title and takes 2 unpreventable damage. The controllers of the
+    //  chosen bishops may attempt to block in addition to the normally
+    //  eligible blockers."
+    //
+    // The last sentence is `inquisitionBlockers` (compile.ts).
+    krcgId: 100988,
+    name: "Inquisition",
+    cardType: "action",
+    bloodCost: 0,
+    requiresVampire: true,
+    requiresSect: ["sabbat"],
+    usable: [],
+    modes: [
+      {
+        level: "basic",
+        discipline: null,
+        effects: [
+          { kind: "actionStealth", amount: 1 },
+          { kind: "actionStripTitle", title: "bishop", damage: 2 },
+        ],
+      },
+    ],
+  },
+
+  // --- Bundle I, wave I10 (docs/sabbat-clans-design.md §8) ---
+  {
+    // "Only usable before range is determined.
+    //  [cel][obf] This vampire gets first strike this round.
+    //  [CEL][OBF] As above, and this vampire's strikes cannot be dodged this
+    //  round."
+    // The opposing minion can still dodge; the dodge does nothing
+    // [LSJ 20030902-2] [LSJ 20060808-1].
+    krcgId: 101738,
+    name: "Shadow Feint",
+    cardType: "combat",
+    bloodCost: 1,
+    usable: [],
+    modes: [
+      {
+        level: "basic",
+        discipline: { all: ["cel", "obf"] },
+        effects: [{ kind: "firstStrikeThisRound" }],
+      },
+      {
+        level: "superior",
+        discipline: { all: ["cel", "obf"] },
+        effects: [{ kind: "firstStrikeThisRound" }, { kind: "strikesUndodgeableRound", window: "beforeRange" }],
+      },
+    ],
+  },
+  {
+    // "[pro] Maneuver.
+    //  [PRO] As above, and once this round, this vampire may burn 1 blood for
+    //  an additional maneuver."
+    krcgId: 101530,
+    name: "Quick Meld",
+    cardType: "combat",
+    bloodCost: 0,
+    usable: [],
+    modes: [
+      { level: "basic", discipline: "pro", effects: [{ kind: "maneuver" }] },
+      {
+        level: "superior",
+        discipline: "pro",
+        effects: [{ kind: "maneuver" }, { kind: "maneuverForBlood", blood: 1, thisRound: true }],
+      },
+    ],
+  },
+  {
+    // "Werewolf with 3 life. 1 strength, 0 bleed.
+    //  Damage from Black Spiral Buddy's hand strikes is aggravated. Once each
+    //  combat, Black Spiral Buddy gets an additional strike (limited). If
+    //  Black Spiral Buddy has fewer than 3 life during your unlock phase, he
+    //  gains 1 life."  Gangrel antitribu icon.
+    // He can't choose not to use the additional strike [PIB 20121028]. The
+    // life is in the bespoke `blackSpiralBuddy`.
+    krcgId: 100170,
+    name: "Black Spiral Buddy",
+    cardType: "ally",
+    bloodCost: 0,
+    poolCost: 4,
+    requiresClan: ["Gangrel antitribu"],
+    ally: { life: 3, strength: 1, bleed: 0 },
+    permanent: {
+      where: "bearer",
+      statics: { aggravatedHandStrikes: true, additionalStrikePerCombat: true },
+      tags: ["werewolf"],
+    },
+    usable: [],
+    modes: [{ level: "basic", discipline: null, effects: [] }],
+  },
+  {
+    // "Unique master.
+    //  Put this card on a Gangrel antitribu you control. Damage from this
+    //  vampire's hand strikes is aggravated. Directed actions cost this
+    //  vampire an additional blood. This vampire's controller may use a
+    //  master phase action to burn this card."
+    krcgId: 101933,
+    name: "Talons of the Dead",
+    cardType: "master",
+    bloodCost: 0,
+    poolCost: 2,
+    unique: true,
+    permanent: {
+      where: "bearer",
+      statics: { aggravatedHandStrikes: true, directedActionBloodTax: 1 },
+      tags: ["Talons of the Dead"],
+      attach: { scope: "own", kind: "vampire", clan: "Gangrel antitribu" },
+      masterPhaseBurn: { by: "bearerController", usesMasterAction: true },
+    },
+    usable: [],
+    modes: [{ level: "basic", discipline: null, effects: [] }],
+  },
+  // --- Bundle J, wave J1 (docs/red-list-design.md §1): data only. ---
+  {
+    // "A vampire can play only one Forced March each turn.
+    //  [cel][for] Only usable after resolution of a successful action.
+    //  Unlock this vampire.
+    //  [CEL][FOR] +1 stealth. After action resolution, if the action was
+    //  successful, this vampire can burn 1 blood to unlock."
+    //
+    // Basic is Freak Drive's, played in the after-resolution window
+    // [ANK 20190425]. Superior is Paths in Two Worlds': the blood isn't the
+    // card's cost, so nothing reduces it [ANK 20210226]. An action that
+    // fizzles was still successful [ANK 20220218].
+    krcgId: 100761,
+    name: "Forced March",
+    cardType: "actionModifier",
+    bloodCost: 0,
+    oncePerTurnPerVampire: true,
+    usable: [],
+    modes: [
+      {
+        level: "basic",
+        discipline: { all: ["cel", "for"] },
+        usable: ["afterResolutionByActor", "ifActionSucceeded"],
+        effects: [{ kind: "unlockActor" }],
+      },
+      {
+        level: "superior",
+        discipline: { all: ["cel", "for"] },
+        effects: [
+          { kind: "modifyStealth", amount: 1 },
+          { kind: "unlockAfterResolution", blood: 1, target: "self", ifSuccessful: true },
+        ],
+      },
+    ],
+  },
+  // --- Bundle J, wave J2 (docs/red-list-design.md §1): becoming Red List
+  //     (p. 41). ---
+  {
+    // "Requires a ready, titled, non-Red List vampire.
+    //  Ⓓ Choose a ready ally or a ready younger vampire. The chosen minion
+    //  becomes Red List. That minion may not attempt to block this action."
+    //
+    // For good: a trait [LSJ 20081120-1] on the minion (`MinionState.redList`).
+    krcgId: 101574,
+    name: "Red List",
+    cardType: "action",
+    bloodCost: 0,
+    requiresTitled: true,
+    requiresNotRedList: true,
+    usable: [],
+    modes: [
+      {
+        level: "basic",
+        discipline: null,
+        effects: [{ kind: "actionMakeRedList" }, { kind: "blockRestriction", who: "chosen" }],
+      },
+    ],
+  },
+  {
+    // "Requires a titled non-Red List vampire.
+    //  Choose a ready non-Red List minion. If this referendum succeeds, put
+    //  this card on that minion. This minion is now Red List. In this
+    //  referendum, the chosen minion's controller gets 2 additional votes for
+    //  every Red List minion in play. Any titled vampire may call a
+    //  referendum to burn this card as a +1 stealth political action. Burn
+    //  this card if the minion is no longer Red List."
+    //
+    // Archon's terms and The New Inquisition's burn, whose action requires a
+    // title [LSJ 20080604]. Terms aren't targeting, so Secure Haven doesn't
+    // protect from them [ANK 20221019-3].
+    krcgId: 102042,
+    name: "Trumped-Up Charges",
+    cardType: "politicalAction",
+    bloodCost: 0,
+    requiresTitled: true,
+    requiresNotRedList: true,
+    permanent: {
+      where: "bearer",
+      statics: { burnWhenBearerNotRedList: true },
+      tags: ["redList"],
+      vulnerableTo: { who: { titled: true }, stealth: 1, via: "politicalAction" },
+    },
+    usable: [],
+    modes: [
+      {
+        level: "basic",
+        discipline: null,
+        effects: [
+          {
+            kind: "refAttachToChosen",
+            who: { ready: true, anyMinion: true, notRedList: true },
+            votesPerRedList: 2,
+          },
+        ],
+      },
+    ],
+  },
+  {
+    // "Do not replace until after this action.
+    //  Ⓓ Enter combat with a ready minion controlled by another Methuselah.
+    //  If that minion is a Red List minion, this minion gets an optional
+    //  maneuver or press in that combat and unlocks at the end of the action
+    //  if he or she is still ready."
+    //
+    // Bum's Rush, with one credit spent as either. "That minion" is the
+    // target, and "this minion" the acting one [ANK 20180518].
+    krcgId: 100159,
+    name: "Big Game",
+    cardType: "action",
+    bloodCost: 0,
+    delayedReplace: "afterAction",
+    usable: [],
+    modes: [
+      {
+        level: "basic",
+        discipline: null,
+        effects: [
+          {
+            kind: "actionEnterCombat",
+            targets: "minion",
+            othersOnly: true,
+            againstRedList: { maneuverOrPress: 1, unlockAtEnd: true },
+          },
+        ],
+      },
+    ],
+  },
+  {
+    // "Requires a Red List minion. Only usable when a diablerie action is
+    //  successful.
+    //  No blood hunt may be called, and this vampire unlocks. A vampire can
+    //  play only one Rebirth each turn."
+    //
+    // Played after the diablerie and before its hunt, as every such modifier
+    // is [ANK 20201228] (Ritual of the Bitter Rose, Slake the Thirst). It
+    // can't "follow" Amaranth or Abactor, which aren't diablerie actions
+    // [ANK 20190701], nor a victim who saved themself [LSJ 19970224].
+    // docs/red-list-design.md §8
+    krcgId: 101565,
+    name: "Rebirth",
+    cardType: "actionModifier",
+    bloodCost: 0,
+    requiresRedList: true,
+    oncePerTurnPerVampire: true,
+    usable: ["afterDiablerieAction"],
+    modes: [
+      {
+        level: "basic",
+        discipline: null,
+        effects: [{ kind: "noBloodHunt" }, { kind: "unlockActor" }],
+      },
+    ],
+  },
 ];
 
 /** A master trophy: no cost, no play window of its own, `permanent` is what
@@ -24690,8 +25445,11 @@ export const cryptSpecs: CardSpec[] = [
   // unless you have the Edge." Read by `titleContestBloodCost`. Whole but
   // inert: nothing else in the pool is Prince of Prague (§1).
   flatCrypt(201430, "Vasily (G5)", { contestSurchargeUnlessEdge: 1 }),
-  // Bespoke overlays: `kateline` and `epikasta`.
-  cryptPerm(200763, "Kateline Nadasdy (G4)", {}),
+  // "During the polling step of a political action, Kateline can burn 1 blood
+  //  to force a non-acting vampire to abstain."
+  // docs/first-blood-toreador-design.md §1
+  cryptPerm(200763, "Kateline Nadasdy (G4)", { forcesAbstention: { blood: 1, notActing: true } }),
+  // Bespoke overlay: `epikasta`.
   cryptPerm(200427, "Epikasta Rigatos (G4)", {}),
 
   // ---- Wave 120: Keepers of Tradition combat (docs/keepers-of-tradition-design.md §1)
@@ -25560,8 +26318,7 @@ export const cryptSpecs: CardSpec[] = [
   flatCrypt(200822, "Lazarus James (G4)", { bleed: 1 }),
   // Bundle F, wave F2a (docs/malkavian-design.md §6).
   // "Sabbat: Giovanni get +1 bleed against you. +1 stealth." Hektor's aura
-  //  with another clan: whole, and inert until a Giovanni is in the pool.
-  //  The registry keeps Giovanni and Hecata apart, so a Hecata isn't one.
+  //  with another clan. The registry keeps Giovanni and Hecata apart, so a Hecata isn't one.
   cryptPerm(200572, "Harold Zettler, Pentex Director (G4)", {
     statics: { stealth: 1 },
     aura: { scope: "global", clan: "Giovanni", bleedAgainstController: 1 },
@@ -25968,7 +26725,7 @@ export const cryptSpecs: CardSpec[] = [
   }),
   // "Camarilla: During your unlock phase, if Gerard is ready, you may look at
   //  1 card at random from your prey's hand."
-  cryptPerm(200510, "Gerard Rafin (G3)", { unlockPeekPreyHand: true }),
+  cryptPerm(200510, "Gerard Rafin (G3)", { peekPreyHand: { phase: "unlock" } }),
   // "Camarilla: During your unlock phase, you may look at the top card of
   //  your library, and Kurt may burn 1 blood to move that card to the bottom
   //  of your library. +1 intercept."
@@ -26046,6 +26803,178 @@ export const cryptSpecs: CardSpec[] = [
     }),
     merged: { sect: "anarch", title: "baron", city: "Los Angeles" },
   },
+  // --- Bundle I, wave I1 (docs/sabbat-clans-design.md §1): data only. ---
+  // "Sabbat: +1 bleed."
+  flatCrypt(200394, "Dylan (G2)", { bleed: 1 }),
+  // "Sabbat Archbishop of Houston: +2 strength."
+  flatCrypt(200823, "Lazverinus, Thrall of Lambach (G2)", { strength: 2 }),
+  // "Sabbat bishop: +1 strength."
+  flatCrypt(200234, "Calebos (G2)", { strength: 1 }),
+  // "Sabbat: +1 stealth."
+  flatCrypt(200727, "Jost Werner (G2)", { stealth: 1 }),
+  // "Sabbat. Black Hand." Mosfair's shape: a spec only to carry the tag
+  // (p. 40; the trait survives a change of sect [ANK 20180807]).
+  cryptPerm(200633, "Ingram Frizer (G3)", { tags: ["blackHand"] }),
+  cryptPerm(201296, "Skryta Zyleta (G3)", { tags: ["blackHand"] }),
+  // "Sabbat bishop: Cards that require Celerity [cel] cost Miller one less
+  //  blood. +1 strength." Uta Kovacs's discount with another Discipline.
+  flatCrypt(200989, "Miller Delmardigan, Teacher of Bahari (G2)", {
+    strength: 1,
+    playCostMod: { amount: -1, pays: "blood", requiresDiscipline: ["cel"], minions: "bearer" },
+  }),
+  // "Sabbat: Cards that require Celerity [cel] cost Mitru 1 less blood."
+  flatCrypt(201002, "Mitru the Hunter (G4)", {
+    playCostMod: { amount: -1, pays: "blood", requiresDiscipline: ["cel"], minions: "bearer" },
+  }),
+  // "Sabbat: While Christanius is ready, your hand size is increased by 1."
+  condCrypt(200272, "Christanius Lionel, The Mad Chronicler (G2)", [{ handSize: 1, whileReady: true }]),
+  // "Advanced, Sabbat bishop: Jessica gets +1 stealth on political actions.
+  //  [MERGED] Archbishop of Brussels." The line names no sect, so the merged
+  //  vampire keeps the one she has.
+  {
+    ...condCrypt(200700, "Jessica (G2 ADV)", [{ stealth: 1, actionCardTypes: ["politicalAction"] }]),
+    merged: { title: "archbishop", city: "Brussels" },
+  },
+  // --- Bundle I, wave I3 (docs/sabbat-clans-design.md §8). ---
+  // "Sabbat: Beast cannot play action cards. He cannot have or use equipment
+  //  or retainers. Beast may enter combat with any ready minion controlled by
+  //  another Methuselah as a Ⓓ action. +1 strength."
+  rushCrypt(200179, "Beast, The Leatherface of Detroit (G2)", { targets: "minion", othersOnly: true }, {
+    cannotPlayActionCards: true,
+    cannotBeEquipped: { retainers: true },
+    strength: 1,
+  }),
+  // "Sabbat. Red List: Enkidu can enter combat with any minion as a Ⓓ action.
+  //  If Enkidu successfully performs an action to employ a retainer, he
+  //  unlocks at the end of the turn. He cannot have or use equipment.
+  //  +2 strength." Two rushes: his own (`rush`), against anyone, his
+  //  controller's minions too, and the Red List rule's against him, which is
+  //  the engine's (`redListRushOptions`).
+  {
+    ...rushCrypt(200424, "Enkidu, The Noah (G4)", { targets: "minion" }),
+    permanent: {
+      where: "bearer",
+      statics: { unlockAfterSuccessfulPlay: ["retainer"], cannotBeEquipped: {}, strength: 2 },
+      tags: ["redList"],
+    },
+  },
+  // "Sabbat Archbishop of Detroit: Each round of combat, before range is
+  //  determined, Cailean can set the range for that round. If he does so,
+  //  skip the Determine Range step for that round."
+  cryptPerm(200232, "Cailean (G2)", { setRange: { rounds: "each", to: ["close", "long"] } }),
+  // "Sabbat: If Michael performs a successful action to enter combat with a
+  //  minion, he can set the range for the first round of the resulting combat
+  //  to long."
+  cryptPerm(200981, "Michael diCarlo (G4)", { setRange: { rounds: "first", to: ["long"], afterOwnRush: true } }),
+  // --- Bundle I, wave I4 (docs/sabbat-clans-design.md §8). ---
+  // "Sabbat cardinal: As a Ⓓ action, Donatien may bleed any Methuselah who
+  //  has attempted an unsuccessful bleeding action since your last turn.
+  //  +1 bleed." The last sentence is every bleed's.
+  cryptPerm(200367, "Donatien (G2)", {
+    statics: { bleed: 1 },
+    bleedGrant: { who: { scope: "bearer" }, target: "bledUnsuccessfully" },
+  }),
+  // "Sabbat: Once each action, if Greta is ready and you are being bled by an
+  //  ally or a younger vampire, Greta may burn a blood to reduce the bleed
+  //  amount by one."
+  cryptPerm(200540, "Greta Kircher (G2)", { reduceBleedForBlood: { blood: 1, amount: 1 } }),
+  // "Sabbat priscus: Matteus may burn 1 additional blood to play an action
+  //  card that requires an archbishop or cardinal. He may burn 1 blood to get
+  //  +1 intercept against an archbishop, cardinal or regent attempting a
+  //  political action." His own title already meets a card that lists
+  //  "priscus" too, such as War Party.
+  cryptPerm(200960, "Matteus, Flesh Sculptor (G2)", {
+    statics: { paysToMeetTitle: { titles: ["archbishop", "cardinal"], blood: 1 } },
+    interceptForBlood: {
+      blood: 1,
+      amount: 1,
+      repeatable: true,
+      political: true,
+      actingTitles: ["archbishop", "cardinal", "regent"],
+    },
+  }),
+  // "Sabbat. Black Hand Seraph: Teresita gets +1 intercept against Camarilla
+  //  vampires." Two traits (p. 40), neither lost with the sect
+  //  [ANK 20180807].
+  cryptPerm(201354, "Teresita, The Godmother (G3)", {
+    statics: { conditional: [{ intercept: 1, actingMinion: { kind: "vampire", sect: "camarilla" } }] },
+    tags: ["blackHand", "seraph"],
+  }),
+  // "Advanced, Sabbat cardinal: Yong-Sun gets +X bleed, where X is the number
+  //  of vampires in the target Methuselah's ash heap." No [MERGED] line.
+  {
+    ...flatCrypt(201489, "Yong-Sun, Harmonist (G2 ADV)", { bleedPerTargetAshVampire: 1 }),
+    merged: {},
+  },
+  // --- Bundle I, wave I5 (docs/sabbat-clans-design.md §8). ---
+  // "Sabbat bishop: Once each political action, Quentin may burn 1 blood to
+  //  force a vampire to abstain (this can cancel that vampire's votes and
+  //  ballots)." Any vampire, the acting one and his own side's included.
+  cryptPerm(201140, "Quentin (G2)", { forcesAbstention: { blood: 1 } }),
+  // "Sabbat: When you burn the Edge for a vote, you gain an additional vote."
+  flatCrypt(201448, "Vincent Day, Paladin and Paragon (G2)", { edgeVoteBonus: 1 }),
+  // --- Bundle I, wave I6 (docs/sabbat-clans-design.md §8). ---
+  // "Sabbat cardinal: During your unlock phase, you may move 1 blood from
+  //  Kyle to any other controlled Sabbat vampire."
+  cryptPerm(200797, "Kyle Strathcona, Cardinal of Canada (G2)", {
+    unlockBloodTo: { sect: "sabbat", amount: 1 },
+  }),
+  // "Sabbat priscus: If Venere is in torpor during your unlock phase, he may
+  //  burn 1 blood to move to your ready region."
+  cryptPerm(201435, "Venere Carboni (G3)", { unlockLeaveTorpor: { blood: 1 } }),
+  // --- Bundle I, wave I7 (docs/sabbat-clans-design.md §8). ---
+  // "Sabbat priscus: If Kendrick is ready during your master phase, you may
+  //  look at a card at random from your prey's hand. If it is a political
+  //  action card, your prey discards it."
+  cryptPerm(200771, "Kendrick (G2)", { peekPreyHand: { phase: "master", discards: "politicalAction" } }),
+  // --- Bundle I, wave I8 (docs/sabbat-clans-design.md §8). ---
+  // "Sabbat: If March is diablerized, no blood hunt can be called."
+  flatCrypt(200911, "March Halcyon (G2)", { noBloodHuntIfDiablerized: true }),
+  // "Sabbat: As a Ⓓ action, Dominique may put a vandal counter on a location.
+  //  If a location has a number of vandal counters equal to its cost (or 1
+  //  vandal counter if it has no cost), burn it."
+  cryptPerm(200357, "Dominique (G2)", {
+    grantedAction: { do: "addCounterToLocation", counter: "vandal", directed: true },
+  }),
+  // --- Bundle I, wave I10 (docs/sabbat-clans-design.md §8). ---
+  // "Sabbat: Damage-dealing strikes Harry makes against non-mortal allies are
+  //  at +1 damage."
+  flatCrypt(200574, "Harry Reese (G3)", { strikeBonusVsNonMortalAllies: 1 }),
+  // --- Bundle I, wave I11 (docs/sabbat-clans-design.md §8). ---
+  // "Sabbat Archbishop of Berlin: Any vampire casting votes or ballots
+  //  against a referendum called by Hartmut burns 1 blood once results are
+  //  tallied. You can burn the Edge during your discard phase to gain 1 pool."
+  cryptPerm(200575, "Hartmut Stover (G3)", {
+    statics: { tallyTaxAgainst: { blood: 1 } },
+    poolForEdge: 1,
+  }),
+  // "Sabbat. Black Hand: Phillipe cannot block undirected actions. When any
+  //  older vampires are in torpor that Phillipe may diablerize, he must
+  //  attempt a diablerie action (unless he must hunt)."
+  cryptPerm(201123, "Phillipe Rigaud (G4)", {
+    statics: { cannotBlockUndirected: true, mustDiablerizeOlder: true },
+    tags: ["blackHand"],
+  }),
+  // --- Bundle J, wave J1 (docs/red-list-design.md §1): data only. ---
+  // "Camarilla Toreador Justicar: +1 bleed."
+  flatCrypt(200896, "Madame Guil (G3)", { bleed: 1 }),
+  // "Independent: Once each combat, Alexis can strike: dodge. She can steal
+  //  an equipment as a Ⓓ action. She gets +1 bleed against a Methuselah who
+  //  controls a ready Toreador. Red List."
+  cryptPerm(200050, "Alexis Sorokin (G4)", {
+    statics: {
+      conditional: [{ bleed: 1, actionKinds: ["bleed"], controller: { targetControlsReadyClan: ["Toreador"] } }],
+    },
+    grantsStrikePerCombat: { kind: "dodge" },
+    grantedAction: { do: "stealEquipment", directed: true },
+    tags: ["redList"],
+  }),
+  // --- Bundle J, wave J2 (docs/red-list-design.md §1). ---
+  // "Camarilla: Echo gets +1 strength in combat with a Red List minion."
+  // Asked through `isRedList`, so a gained trait counts too.
+  cryptPerm(200399, "Echo (G4)", {
+    statics: { conditional: [{ strength: 1, inCombatWith: { redList: true } }] },
+  }),
 ];
 
 /** A crypt card whose whole ability is unconditional statics. */
@@ -29013,6 +29942,22 @@ function bearerOf(state: GameState, cardId: CardInstanceId): MinionState | null 
   return null;
 }
 
+/** `seat`'s minions that can have the equipment, retainer, or location in
+ *  play `cardId`: not one that "cannot have or use equipment (or retainers)"
+ *  (Beast, Enkidu, Bone Shambler). */
+function possessionBearers(
+  state: GameState,
+  registry: HandlerRegistry,
+  seat: SeatId,
+  cardId: CardInstanceId,
+): MinionState[] {
+  const entry = bearerOf(state, cardId)?.attached.find((a) => a.card.id === cardId);
+  if (!entry) return [];
+  const h = registry[entry.card.name];
+  const kind = h?.isRetainer ? "retainer" : h?.isEquipment ? "equipment" : null;
+  return getSeat(state, seat).minions.filter((m) => kind === null || !cannotBeEquipped(m, kind, entry.tags));
+}
+
 /**
  * Malkavian Time Auction (101158) — "Master. Choose a card you control.
  * Starting to your left and proceeding clockwise, other Methuselahs may bid
@@ -29069,8 +30014,8 @@ const timeAuctionRules: AuctionRules = {
     const possession = h?.isEquipment === true || h?.isRetainer === true || entry.tags.includes("location");
     if (!possession || bearer.controller === leader) return;
     // A possession needs a minion of its new controller to sit on. With
-    // none, there is nothing to put it on, and it is burned.
-    if (getSeat(ops.state, leader).minions.length === 0) {
+    // none that can have it, there is nothing to put it on, and it is burned.
+    if (possessionBearers(ops.state, ops.registry, leader, target).length === 0) {
       ops.burnPermanent(target);
       return;
     }
@@ -29116,11 +30061,11 @@ const malkavianTimeAuction: CardHandler = {
       seller: play.seat,
     });
   },
-  choiceOptions(frame, state) {
+  choiceOptions(frame, state, registry) {
     if (frame.key === "bid") return auctionOptions(this.name, frame, state, timeAuctionRules);
     // "…the new controller chooses a new target they control for them."
     const what = frame.params["targetName"] ?? frame.params["target"];
-    return getSeat(state, frame.seat).minions.map((m) => ({
+    return possessionBearers(state, registry, frame.seat, frame.params["target"] ?? "").map((m) => ({
       id: `choice:${this.name}:${frame.cardId}:bearer:${m.id}`,
       kind: "answerChoice" as const,
       label: `${this.name}: put ${what} on ${m.name}`,
@@ -30699,6 +31644,17 @@ const doubleDeuce: CardHandler = {
     if (m.blood <= 2) {
       ops.emit({ type: "BloodGained", minion: m.id, amount: 1 });
     }
+  },
+};
+
+/** Black Spiral Buddy (100170) — the Double Deuce treatment: "If Black Spiral
+ *  Buddy has fewer than 3 life during your unlock phase, he gains 1 life". */
+const blackSpiralBuddy: CardHandler = {
+  ...compileSpec(specByName("Black Spiral Buddy")),
+  onControllerUnlock(_entry, owner, ops) {
+    if (!owner.minion) return;
+    const m = getMinion(ops.state, owner.minion);
+    if (m.blood < 3) ops.emit({ type: "BloodGained", minion: m.id, amount: 1 });
   },
 };
 
@@ -34305,57 +35261,6 @@ const mustafa: CardHandler = {
 };
 
 /**
- * Kateline Nadasdy (200763) — "During the polling step of a political
- * action, Kateline can burn 1 blood to force a non-acting vampire to
- * abstain." Mustafa's shape with the abstain cards' effect. Her rulings:
- * usable while locked or in torpor, once per referendum [ANK 20220705]
- * [LSJ 20100705]; it cancels votes and ballots [LSJ 20100311]. Not during
- * an automatically passing referendum, the family's gate [PIB 20150105].
- * docs/first-blood-toreador-design.md §1
- */
-const KATELINE = "Kateline Nadasdy (G4)";
-const kateline: CardHandler = {
-  ...compileSpec(cryptSpecByName(KATELINE)),
-  abilityOptions(entry, owner, ctx) {
-    if (ctx.window !== "referendum.polling" || !owner.minion || ctx.seat !== owner.seat) return [];
-    const rf = ctx.referendum;
-    // "…of a POLITICAL ACTION": never a blood hunt.
-    if (!rf || rf.variant !== "political" || !referendumOpenToPlay(rf)) return [];
-    if ((rf.usesThisReferendum ?? []).includes(entry.card.id)) return [];
-    const her = findMinion(ctx.state, owner.minion);
-    if (!her || her.blood < 1) return [];
-    const out: LegalOption[] = [];
-    for (const s of ctx.state.seats) {
-      for (const t of s.minions) {
-        if (t.kind !== "vampire" || !isReady(t)) continue;
-        // "…a NON-ACTING vampire".
-        if (t.id === rf.callingMinion || rf.abstaining?.includes(t.id)) continue;
-        // Nothing to cast, buy or take back is nothing to abstain from.
-        if (!hasVoice(ctx.state, rf, t)) continue;
-        out.push({
-          id: `ability:${KATELINE}:${entry.card.id}:${t.id}`,
-          kind: "useAbility",
-          label: `${her.name}: burn 1 blood — ${t.name} abstains`,
-          source: entry.card.id,
-          params: { target: t.id },
-        });
-      }
-    }
-    return out;
-  },
-  useAbility(entry, owner, choice, ops) {
-    const rf = referendumOf(ops.state);
-    const target = choice.params["target"] ?? "";
-    if (!rf || !owner.minion || !findMinion(ops.state, owner.minion) || !findMinion(ops.state, target)) {
-      return;
-    }
-    rf.usesThisReferendum = [...(rf.usesThisReferendum ?? []), entry.card.id];
-    ops.emit({ type: "BloodBurned", minion: owner.minion, amount: 1 });
-    ops.forceAbstain(target);
-  },
-};
-
-/**
  * Epikasta Rigatos (200427) — "You can move an action card Epikasta played
  * from your ash heap to your library after resolution (shuffle
  * afterward)." Only the card of THAT action [ANK 20180628], played the
@@ -36312,6 +37217,7 @@ export function buildHandlerRegistry(): HandlerRegistry {
     vessel,
     magnum44,
     doubleDeuce,
+    blackSpiralBuddy,
     streetRoyals47,
     homunculus,
     freakishConglomeration,
@@ -36392,7 +37298,6 @@ export function buildHandlerRegistry(): HandlerRegistry {
     zane,
     alejandroAguirre,
     charnas,
-    kateline,
     epikasta,
     vladimirRustovitch,
     duality,

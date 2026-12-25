@@ -104,6 +104,18 @@ describe("counters on a card in play", () => {
     expect(html).toContain(`<span class="pips counters">●●</span>`);
   });
 
+  it("names the counters another card put there, apart from the card's own (Dominique)", () => {
+    const state = threeSeatGame();
+    state.seats[0]!.permanents.push({ ...permanent("lib1", "Arcane Library", 2), namedCounters: { vandal: 1 } });
+    state.seats[0]!.minions[0]!.attached.push({ ...permanent("est1", "Palatial Estate"), namedCounters: { vandal: 1 } });
+    // One that has none left shows nothing.
+    state.seats[0]!.permanents.push({ ...permanent("lib2", "Channel 10"), namedCounters: { vandal: 0 } });
+    const html = screen(state);
+    expect(html).toContain(`<span class="pips counters">●●</span>`);
+    expect(html.match(/<span class="badge named"[^>]*>vandal 1<\/span>/g)).toHaveLength(2);
+    expect(html).not.toContain("vandal 0");
+  });
+
   it("gives up on pips past a handful, the way blood does", () => {
     const state = threeSeatGame();
     state.seats[0]!.permanents.push(permanent("gate3", "The Gate of Acheron", 9));

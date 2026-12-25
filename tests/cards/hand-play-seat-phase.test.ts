@@ -116,6 +116,11 @@ describe("readSeatPhase (§13.2)", () => {
   });
 });
 
+// Bundle I's wave I9 built Deploy the Hand, the only card with this counter,
+// so the hand-played card is its text under another name.
+const DEPLOY = "Hand Deploy";
+const deployDef = (): HandCardDef => ({ ...def("Deploy the Hand"), name: DEPLOY });
+
 describe("the seatCounter tool (§13.2)", () => {
   it("gives a counter up to the card's cap, and burns one only from a seat that has one", () => {
     const { engine, state } = game([def("Sabbat Threat")], "Alice", "minion");
@@ -143,16 +148,18 @@ describe("the seatCounter tool (§13.2)", () => {
   });
 
   it("is offered only in the window of a card that gives the counter", () => {
-    const { engine, state } = game([def("Sabbat Threat"), def("Antediluvian Awakening")], "Alice", "minion");
-    openWindow(state, "Antediluvian Awakening", "Alice");
+    const { engine, state } = game([def("Sabbat Threat"), eachDef()], "Alice", "minion");
+    openWindow(state, EACH, "Alice");
+    // The window is there, and has other tools.
+    expect(ids(engine)).toContain(`choice:${EACH}:w1:hand:done`);
     expect(ids(engine).filter((id) => id.includes("seatcounter"))).toEqual([]);
   });
 
-  it("Deploy the Hand gives one target counter at most", () => {
-    const { engine, state } = game([def("Deploy the Hand")], "Alice", "minion");
-    openWindow(state, "Deploy the Hand", "Alice");
-    engine.choose("choice:Deploy the Hand:w1:hand:seatcounter:Carol:target:+1");
-    expect(ids(engine)).not.toContain("choice:Deploy the Hand:w1:hand:seatcounter:Carol:target:+1");
+  it("a card like Deploy the Hand gives one target counter at most", () => {
+    const { engine, state } = game([deployDef()], "Alice", "minion");
+    openWindow(state, DEPLOY, "Alice");
+    engine.choose(`choice:${DEPLOY}:w1:hand:seatcounter:Carol:target:+1`);
+    expect(ids(engine)).not.toContain(`choice:${DEPLOY}:w1:hand:seatcounter:Carol:target:+1`);
     // The referendum's window deals no damage.
     expect(ids(engine).filter((id) => id.includes(":hand:damage:"))).toEqual([]);
   });
@@ -161,13 +168,13 @@ describe("the seatCounter tool (§13.2)", () => {
 describe("the window in a counter holder's own unlock phase (§13.2)", () => {
   /** Bob holds Alice's target counter; it is `seat`'s turn. */
   const held = (seat: string, phase: TurnFrame["phase"] = "unlock") => {
-    const g = game([def("Deploy the Hand")], seat, phase);
-    g.state.seats[1]!.counters = { target: { count: 1, card: "Deploy the Hand", by: "Alice" } };
+    const g = game([deployDef()], seat, phase);
+    g.state.seats[1]!.counters = { target: { count: 1, card: DEPLOY, by: "Alice" } };
     return g;
   };
-  const USE = "ability:Deploy the Hand:Bob-target:hand";
-  const HANDOVER = "ability:Deploy the Hand:Bob-target:handover";
-  const WIN = "choice:Deploy the Hand:Bob-target-counter:hand:";
+  const USE = `ability:${DEPLOY}:Bob-target:hand`;
+  const HANDOVER = `ability:${DEPLOY}:Bob-target:handover`;
+  const WIN = `choice:${DEPLOY}:Bob-target-counter:hand:`;
 
   it("is offered to the holder in their own unlock phase, once, and deals the clause's damage", () => {
     const { engine, state } = held("Bob");
@@ -185,7 +192,7 @@ describe("the window in a counter holder's own unlock phase (§13.2)", () => {
     expect(ids(engine)).not.toContain(USE);
     expect(ids(engine)).not.toContain(HANDOVER);
     const used = ofType(state, "HandToolUsed").find((e) => e.tool === "use")!;
-    expect(used).toMatchObject({ seat: "Bob", card: "Deploy the Hand", target: "seatCounter:target" });
+    expect(used).toMatchObject({ seat: "Bob", card: DEPLOY, target: "seatCounter:target" });
     expect(used.onBehalfOf).toBeUndefined();
   });
 
@@ -223,19 +230,24 @@ describe("the window in a counter holder's own unlock phase (§13.2)", () => {
 
   it("offers no handover when the holder is the card's player", () => {
     const { engine, state } = held("Bob");
-    state.seats[1]!.counters = { target: { count: 1, card: "Deploy the Hand", by: "Bob" } };
+    state.seats[1]!.counters = { target: { count: 1, card: DEPLOY, by: "Bob" } };
     expect(ids(engine)).toContain(USE);
     expect(ids(engine)).not.toContain(HANDOVER);
   });
 });
 
-describe("Antediluvian Awakening: each Methuselah's unlock phase (§13.2)", () => {
+// Bundle I's wave I8 built Antediluvian Awakening, the only card with this
+// clause, so the hand-played card is its text under another name.
+const EACH = "Hand Awakening";
+const eachDef = (): HandCardDef => ({ ...def("Antediluvian Awakening"), name: EACH });
+
+describe("a card like Antediluvian Awakening: each Methuselah's unlock phase (§13.2)", () => {
   const inPlay = (seat: string, phase: TurnFrame["phase"] = "unlock") => {
-    const g = game([def("Antediluvian Awakening")], seat, phase);
-    g.state.seats[0]!.permanents.push({ card: { id: "aa", name: "Antediluvian Awakening" }, locked: false, usedThisPhase: false, statics: {}, tags: [] });
+    const g = game([eachDef()], seat, phase);
+    g.state.seats[0]!.permanents.push({ card: { id: "aa", name: EACH }, locked: false, usedThisPhase: false, statics: {}, tags: [] });
     return g;
   };
-  const opt = (rest: string): string => `ability:Antediluvian Awakening:aa:${rest}`;
+  const opt = (rest: string): string => `ability:${EACH}:aa:${rest}`;
 
   it("is offered to each other Methuselah in their own unlock phase, once", () => {
     const { engine, state } = inPlay("Bob");
@@ -246,12 +258,12 @@ describe("Antediluvian Awakening: each Methuselah's unlock phase (§13.2)", () =
     // "… unless they burn a vampire they control … to burn this card."
     expect(ids(engine)).toEqual(
       expect.arrayContaining([
-        "choice:Antediluvian Awakening:aa:hand:pool:Bob:-1",
-        "choice:Antediluvian Awakening:aa:hand:burn:W",
-        "choice:Antediluvian Awakening:aa:hand:burncard:aa",
+        `choice:${EACH}:aa:hand:pool:Bob:-1`,
+        `choice:${EACH}:aa:hand:burn:W`,
+        `choice:${EACH}:aa:hand:burncard:aa`,
       ]),
     );
-    engine.choose("choice:Antediluvian Awakening:aa:hand:done");
+    engine.choose(`choice:${EACH}:aa:hand:done`);
     expect(ids(engine)).not.toContain(opt("hand"));
     expect(ofType(state, "HandToolUsed").find((e) => e.tool === "use")).toMatchObject({ seat: "Bob", target: "aa" });
   });

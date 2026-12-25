@@ -32,6 +32,7 @@ export const PLAY_ROW: Record<WindowId, boolean> = {
   "action.announce": false,
   "action.effects": false,
   "action.afterResolution": false,
+  "action.afterDiablerie": false,
   "action.afterBlockCombat": false,
   "action.beforeReferendum": false,
   "card.asPlayed": false,

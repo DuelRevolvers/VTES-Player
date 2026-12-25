@@ -61,6 +61,10 @@
     "Sabbat Preconstructed|Parliament of Shadows": "politician",
     "Heirs to the Blood|Kiasyd": "stalker",
     "Sabbat War|Lasombra": "bruiser",
+    "Sabbat War|Ventrue antitribu": "politician",
+    "Black Hand|Nosferatu antitribu": "bruiser",
+    "Black Hand|Toreador antitribu": "politician",
+    "Kindred Most Wanted|Gangrel antitribu": "bruiser",
     "Anarchs|Anarch Barons": "politician",
     "Anarchs|Anarch Gang": "bruiser",
     "Anarchs|Gangrel": "bruiser"

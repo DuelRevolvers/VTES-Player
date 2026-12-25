@@ -99,7 +99,7 @@ describe("whom an action's text can be aimed at", () => {
     // No Ⓓ, and a target that another Methuselah may control.
     ["Panacea", ["aus:either", "obe:either", "obe^:either"]],
     ["Siphon", [":either"]],
-    ["Patronage", [":either"]],
+    ["Belonging Grants Protection", [":either"]],
     // One line names "an ally", and the bleed keeps its own target.
     ["Rayzeel's Song", ["ani:either", "val:Ⓓ", "val^:either"]],
     // "Another ready Blood Brother", and one in your uncontrolled region.
@@ -164,20 +164,20 @@ describe("the player says whom the action is aimed at", () => {
   const PANACEA = "play:Panacea:basic:V1:";
 
   it("a card with no Ⓓ is offered undirected, and at each other Methuselah", () => {
-    const { plays } = table(cardDef("Patronage"));
+    const { plays } = table(cardDef("Siphon"));
     expect(plays().map((o) => o.id)).toEqual(
-      ["undirected", "Bob", "Carol"].map((at) => `play:Patronage:basic:V1:${at}:h1`),
+      ["undirected", "Bob", "Carol"].map((at) => `play:Siphon:basic:V1:${at}:h1`),
     );
   });
 
   it("undirected, the prey and the predator may block; aimed at Carol, she alone may", () => {
-    const own = table(cardDef("Patronage"));
-    expect(announce(own.state, own.engine, "play:Patronage:basic:V1:undirected:h1")).toMatchObject({
+    const own = table(cardDef("Siphon"));
+    expect(announce(own.state, own.engine, "play:Siphon:basic:V1:undirected:h1")).toMatchObject({
       directed: false,
       asked: ["Bob", "Carol"],
     });
-    const hers = table(cardDef("Patronage"));
-    expect(announce(hers.state, hers.engine, "play:Patronage:basic:V1:Carol:h1")).toEqual({
+    const hers = table(cardDef("Siphon"));
+    expect(announce(hers.state, hers.engine, "play:Siphon:basic:V1:Carol:h1")).toEqual({
       directed: true,
       at: "Carol",
       asked: ["Carol"],
@@ -233,7 +233,7 @@ describe("the player says whom the action is aimed at", () => {
       for (const m of d.modes) delete m.aim;
       return d;
     };
-    expect(table(saved("Patronage")).plays().map((o) => o.id)).toEqual(["play:Patronage:basic:V1:h1"]);
+    expect(table(saved("Siphon")).plays().map((o) => o.id)).toEqual(["play:Siphon:basic:V1:h1"]);
     expect(
       table(saved("Jar the Soul"))
         .plays()
@@ -243,7 +243,7 @@ describe("the player says whom the action is aimed at", () => {
   });
 
   it("the menu can ask it as a question, and words the undirected way", () => {
-    const { state, plays } = table(cardDef("Patronage"));
+    const { state, plays } = table(cardDef("Siphon"));
     expect(playAxes(plays())).toEqual(["seat"]);
     expect(plays().map((o) => describePlay(o, state).detail.split(", ").at(-1))).toEqual([
       "undirected",

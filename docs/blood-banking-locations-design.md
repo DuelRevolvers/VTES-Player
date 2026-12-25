@@ -60,6 +60,15 @@ the raid reads the same field the `burnCounters` outcome already did.
 each offer. A per-offer latch would have let Washington invest and cash
 out in the same unlock phase.
 
+**An offer with `usesMasterAction` is outside the latch** (December 25, 2026).
+"Use a master phase action to…" pays for each use and prints no limit, so it
+works once for each master phase action. [LSJ 20020814] says so of Edward
+Neally's ability, which has the same wording. The offer neither reads nor
+spends the latch. Before, New York and the investments worked once a phase,
+even with a second action. Every offer that doesn't spend an action keeps the
+latch. Bots buy New York's blood only when the card is empty and the pool is
+spare.
+
 **Futile options are not offered.** `cardToPool` on an empty card is not
 enumerated: it would spend the phase's one use for nothing
 (`docs/futile-options-design.md`). `poolToCardMatched` stops one short of

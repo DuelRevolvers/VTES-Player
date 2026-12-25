@@ -747,6 +747,9 @@ body:has(#tut-veil) .hinted { position: relative; z-index: 902; pointer-events: 
 .badge.merged { background: #3a3a5a; }
 /* Under the small scan of a retainer that has lost its abilities. */
 .badge.silenced { display: block; margin-top: 2px; background: var(--line); color: inherit; text-align: center; line-height: 1.4; }
+/* Under a card's scan: counters that another card put on it, in the same
+   teal as every counter. */
+.badge.named { display: block; margin-top: 2px; background: #1f3330; color: var(--counter); text-align: center; line-height: 1.4; }
 .badge.edge { background: var(--gold); color: var(--on-gold); }
 .badge.out { background: var(--accent); }
 

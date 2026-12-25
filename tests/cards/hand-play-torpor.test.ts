@@ -16,7 +16,7 @@ import { registryFor } from "../../src/cards/effects/handplay.ts";
 import type { DecisionPoint, GameState, HandVampireDef, SeatId } from "../../src/engine/index.ts";
 import { VtesEngine, findMinion } from "../../src/engine/index.ts";
 import { handVampireDef } from "../../src/ui/handcards.ts";
-import { makeMinion, testRegistry, threeSeatGame } from "../engine/fixtures.ts";
+import { makeMinion, registryWithout, threeSeatGame } from "../engine/fixtures.ts";
 
 const catalog = catalogFile as unknown as CatalogFile;
 const card = (name: string): CatalogCard => {
@@ -30,6 +30,8 @@ const venere = ((): HandVampireDef => {
   if ("refused" in v) throw new Error(`Venere refused: ${v.refused}`);
   return v.def;
 })();
+/** Venere is built since Bundle I wave I6; here he stays a hand vampire. */
+const BASE = registryWithout(venere.name);
 const MOVE = `ability:${venere.name}:VC:ready`;
 
 /**
@@ -39,7 +41,7 @@ const MOVE = `ability:${venere.name}:VC:ready`;
 function game(holder: SeatId, turn: SeatId, at: { inTorpor: boolean; blood: number }): VtesEngine {
   const state: GameState = threeSeatGame();
   state.handPlay = { cards: {}, vampires: { [String(venere.id)]: venere } };
-  const registryNow = registryFor(state, testRegistry);
+  const registryNow = registryFor(state, BASE);
   const entry = registryNow[venere.name]!.cryptEntry!();
   state.seats
     .find((s) => s.id === holder)!

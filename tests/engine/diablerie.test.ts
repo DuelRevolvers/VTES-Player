@@ -346,6 +346,36 @@ describe("diablerie step 2 — taking the victim's equipment", () => {
     const v1 = state.seats[0]!.minions.find((m) => m.id === "V1")!;
     expect(v1.attached.map((p) => p.card.id)).toContain("g1");
   });
+
+  /** V1 has `own` and diablerizes T: what V1 has at the end, and whether
+   *  `g1` burned. */
+  const take = (own: PermanentInPlay[], ...victims: PermanentInPlay[]) => {
+    const state = game(victims);
+    state.seats[0]!.minions[0]!.attached.push(...own);
+    const engine = new VtesEngine(state, testRegistry);
+    runTrace(engine, commitAndSurvive);
+    const v1 = state.seats[0]!.minions.find((m) => m.id === "V1")!;
+    return {
+      has: v1.attached.map((p) => p.card.id).filter((id) => id !== "V1"),
+      burned: state.eventLog.some((e) => e.type === "PermanentBurned" && e.cardId === "g1"),
+      inHeap: (state.seats[1]!.ashHeap ?? []).some((c) => c.id === "g1"),
+    };
+  };
+
+  it.each(["Beast, The Leatherface of Detroit (G2)", "Enkidu, The Noah (G4)"])(
+    "%s cannot have equipment, so it burns with the victim",
+    (name) => {
+      const text: PermanentInPlay = { ...gear("V1", name, []), statics: testRegistry[name]!.cryptEntry!().statics! };
+      expect(take([text], gear("g1", ".44 Magnum", ["equipment"]))).toEqual({ has: [], burned: true, inHeap: true });
+    },
+  );
+
+  it("a diablerist can have only one vehicle, so a second one burns with the victim", () => {
+    const truck = gear("mine", "Delivery Truck", ["equipment", "vehicle"]);
+    const copter = gear("g1", "Helicopter", ["equipment", "vehicle"]);
+    expect(take([truck], copter)).toEqual({ has: ["mine"], burned: true, inHeap: true });
+    expect(take([], copter)).toEqual({ has: ["g1"], burned: false, inHeap: false });
+  });
 });
 
 describe("diablerie step 4 — the older victim's Discipline", () => {

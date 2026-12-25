@@ -363,10 +363,13 @@ describe("the crypt pipeline", () => {
     expect(handlers[card.name]?.cryptEntry?.().statics.bleed).toBe(1);
   });
 
-  it("a vampire with a bare sect/title line gets NO entry", () => {
+  it("a vampire with a bare sect/title line gets NO entry", async () => {
+    const { importCryptCard } = await import("../../src/ui/cardinfo.ts");
     // 118 of the 217 are like this, and they must stay untouched.
     expect(handlers["Ariane (G5)"]?.cryptEntry).toBeDefined();
-    expect(handlers["Nosferatu Kingdom"]).toBeUndefined();
+    // "Sabbat." and nothing else.
+    expect(importCryptCard(200020).name).toBe("Agatha (G2)");
+    expect(handlers["Agatha (G2)"]).toBeUndefined();
   });
 
   it("Azucena's age comparison uses DERIVED capacity", () => {

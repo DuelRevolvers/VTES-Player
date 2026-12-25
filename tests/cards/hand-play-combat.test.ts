@@ -534,7 +534,8 @@ describe("handCardDef: combat cards", () => {
 
   it.each([
     ["Growing Fury", /no tool applies/],
-    ["Big Game", /starts a combat/],
+    // Big Game held this place until J2 built it.
+    ["Siren's Lure", /starts a combat/],
     ["Charge of the Buffalo", /more than enter combat/],
     ["Blissful Agony", /another card's plays|limits/],
     ["Death of the Drum", /no tool applies/],

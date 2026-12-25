@@ -75,9 +75,8 @@ describe("the twins — 5 for 2 against 3 for 1", () => {
     expect(entry()?.counters).toBe(2);
     expect(state.seats[0]!.pool).toBe(pool + 1);
     // "USE A MASTER PHASE ACTION to move 1 blood" — the draw SPENDS the action.
-    // Read directly: "no second draw offered" would also hold for the store's
-    // own once-per-phase limit, and the first draft of this case asserted only
-    // that — a mutation that made the draw free passed it.
+    // Read directly, because "no second draw offered" can hold for another
+    // reason: until Bundle I's wave I8, the store's own once-a-phase limit.
     expect(actionsLeft()).toBe(0);
   });
 

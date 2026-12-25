@@ -180,6 +180,13 @@ export const CLANS: string[] = [
   // Bundle H opened its group 3 (wave H3, config/crypt-groups.json).
   "Caitiff",
   "Gangrel",
+  // Bundle I opened groups 3–4 of this one, groups 2–3 of Nosferatu
+  // antitribu and group 2 of Ventrue antitribu (wave I1,
+  // config/crypt-groups.json).
+  "Gangrel antitribu",
+  // Bundle J opened its group 4 (wave J1, config/crypt-groups.json). KRCG
+  // keeps it apart from Hecata, so it's a clan of its own.
+  "Giovanni",
   "Hecata",
   // Bundle G opened its group 4 (wave G1, config/crypt-groups.json).
   "Kiasyd",
@@ -189,6 +196,7 @@ export const CLANS: string[] = [
   "Malkavian antitribu",
   "Ministry",
   "Nosferatu",
+  "Nosferatu antitribu",
   // Bundle G opened its group 2 (wave G2, config/crypt-groups.json).
   "Pander",
   "Ravnos",
@@ -201,6 +209,7 @@ export const CLANS: string[] = [
   "Tremere antitribu",
   "Tzimisce",
   "Ventrue",
+  "Ventrue antitribu",
 ];
 
 /**
@@ -454,6 +463,12 @@ export interface MinionState {
    *  `clan`/`sect`/`title` are set by fixtures now.
    *  docs/token-vampire-design.md §4 */
   sterile?: boolean;
+  /** "The chosen minion becomes Red List" (Red List): a trait
+   *  [LSJ 20081120-1] that no card in play carries, so it stays with the
+   *  minion through torpor, a change of control and a merge, and goes when
+   *  the minion leaves play. `isRedList` is the one question.
+   *  docs/red-list-design.md §8 */
+  redList?: true;
   /** The Path of Enlightenment this vampire follows ("Cathari", "Power and
    *  the Inner Voice", "Death and the Soul").
    *
@@ -812,6 +827,10 @@ export interface PlayCostMod {
   /** "…a ghoul ally REQUIRING A TZIMISCE" (Szlachta Assistant) — the
    *  clan half, off `CardHandler.requiresClans`. */
   requiresClan?: string[];
+  /** "Cards requiring Obtenebration cost LASOMBRA 1 fewer blood" (the Path
+   *  masters): the clan of the vampire that PAYS, under any controller.
+   *  `requiresClan` asks for the clan icon on the card instead. */
+  payerClan?: string[];
   /** "…a GHOUL ally" — a printed sub-type, off
    *  `CardHandler.permanentTags`. docs/retainer-wave-design.md §4 */
   tags?: string[];
@@ -961,6 +980,10 @@ export interface ConditionalStatic {
     /** A list is the UNION: "−1 intercept against Lasombra AND Tzimisce"
      *  (Hugo) is one condition met by either clan, never both at once. */
     clan?: string | string[];
+    /** "+1 intercept against CAMARILLA vampires" (Teresita): the sect the
+     *  acting vampire has now, so the bonus comes and goes when it changes
+     *  during the action [ANK 20190416]. */
+    sect?: Sect;
     kind?: MinionKind;
     younger?: boolean;
     older?: boolean;
@@ -994,6 +1017,9 @@ export interface ConditionalStatic {
     younger?: boolean;
     /** "…with a WEREWOLF" (Count Vladimir Rustovitch): a printed sub-type. */
     tag?: string;
+    /** "…with a RED LIST minion" (Echo): `isRedList`, because a `tag` would
+     *  miss the trait on a minion that gained it. */
+    redList?: true;
   };
   /** A condition on the BEARER's controller and the board around them —
    *  "while you have 9 or fewer pool", "while you have the Edge", "while
@@ -1273,11 +1299,24 @@ export interface PermanentStatics {
    *  (`table:<cardId>:<seat>`), blood hunts included. Derived in
    *  `pollingOptionsFor`. docs/malkavian-design.md §12.3 */
   votePerSeat?: number;
+  /** "You get N additional vote during each political action" (City Gangrel
+   *  Connections): the controller's own, in any Methuselah's political
+   *  action, and never in a blood hunt. docs/sabbat-clans-design.md §8 */
+  controllerPoliticalVotes?: number;
+  /** "When you burn the Edge for a vote, you gain an additional vote"
+   *  (Vincent Day): added to the Edge's vote for this vampire's controller.
+   *  `ReferendumFrame.edgeVoteBonus` is one referendum's, for everybody.
+   *  docs/sabbat-clans-design.md §8 */
+  edgeVoteBonus?: number;
   /** "Blood hunts cannot be called on vampires with capacity greater than
    *  the number of counters on this card who diablerize a YOUNGER
    *  vampire" (Fueled by Heart's Blood). Reads this entry's counters, so
    *  it is a static that names a clock rather than a fixed number. */
   barsBloodHuntAboveCounters?: boolean;
+  /** "If March is diablerized, no blood hunt can be called" (March Halcyon):
+   *  a bar that the VICTIM carries, whoever the diablerist is.
+   *  docs/sabbat-clans-design.md §8 */
+  noBloodHuntIfDiablerized?: boolean;
   /** "When a vampire with capacity less than X is blocked WHILE HUNTING,
    *  where X is the number of counters on this card, burn that vampire
    *  and all the counters on this card" (Dr. Marisa Fletcher, CDC).
@@ -1319,6 +1358,13 @@ export interface PermanentStatics {
    *  action. The mirror of a conditional bonus, read off the same
    *  `CardHandler.costTypes` answer. */
   cannotPlayCardTypes?: PlayCostCardType[];
+  /** "Beast cannot play action cards": every card played as an action, so
+   *  political actions, allies, retainers, and equipment too (pp. 21–23;
+   *  "equipping with a card from your hand" is playing an action card
+   *  [LSJ 20050413-1]). Apart from `cannotPlayCardTypes`, which also refuses
+   *  a card that something else puts on the bearer: Beast can still get a
+   *  location that way [LSJ 20050315]. Read by `playBar`. */
+  cannotPlayActionCards?: true;
   /** "They cannot play cards named /Torn Signpost/" (Preternatural
    *  Strength) — by NAME rather than by printed type, and unlike
    *  `cannotPlayCardTypes` it is not limited to cards played as an
@@ -1361,6 +1407,11 @@ export interface PermanentStatics {
    *  direction of the `bleedAuraAgainst` question.
    *  docs/action-attachments-design.md §3 */
   bleedAgainstPrey?: number;
+  /** "+X bleed, where X is the number of vampires in the target
+   *  Methuselah's ash heap" (Yong-Sun, Harmonist ADV): this much for each,
+   *  read against whoever the target is now, so a redirected bleed counts
+   *  the new target's. `vampiresInAshHeap` says what counts. */
+  bleedPerTargetAshVampire?: number;
   /** "If the attached minion is BLOCKED, they burn N blood or life before
    *  block resolution" (Phantasmagoria superior). Not `blockCosts` (paid
    *  by the blocker to attempt) and not `notBlockPenalties` (paid for
@@ -1569,6 +1620,15 @@ export interface PermanentStatics {
    *  Strength's per-combat `CombatFrame.disciplineStrikeBonus`, read in
    *  the same loop. §6.1 */
   strikeBonusForDiscipline?: { discipline: string; amount: number };
+  /** "Damage-dealing strikes Harry makes against non-mortal allies are at +1
+   *  damage" (Harry Reese). An ally whose card says "mortal" has that tag.
+   *  Read in the same place. docs/sabbat-clans-design.md §8 */
+  strikeBonusVsNonMortalAllies?: number;
+  /** "Once each combat, \<this minion\> gets an additional strike (limited)"
+   *  (Black Spiral Buddy). It isn't a choice [PIB 20121028], so the engine
+   *  gives it in the first round that it can be used in
+   *  (`giveOwnAdditionalStrike`). docs/sabbat-clans-design.md §8 */
+  additionalStrikePerCombat?: true;
   /** "This vampire can strike: 2R damage" (Heroic Might superior): a strike
    *  the card grants, and the Disciplines that strike requires. On the
    *  entry because only one version of the card grants it. */
@@ -1664,6 +1724,11 @@ export interface PermanentStatics {
   /** "…or when this minion's controller has less than N pool" (Lesser
    *  Boon) — swept in `settle`, so it holds whichever way the pool moved. §2 */
   burnWhenBearerControllerPoolBelow?: number;
+  /** "Burn this card if the minion is no longer Red List" (Trumped-Up
+   *  Charges), swept in the same place. The card itself makes its bearer Red
+   *  List and no built card takes the trait away, so nothing in the pool
+   *  reaches this yet. docs/red-list-design.md §8 */
+  burnWhenBearerNotRedList?: true;
   /** "This vampire cannot bleed you" (Minor Boon) — "you" is this card's
    *  controller, and a redirect to them is barred too [PIB 20130711]. §4 */
   cannotBleedController?: boolean;
@@ -1849,6 +1914,17 @@ export interface PermanentStatics {
    *  charged, and a voter who cannot pay simply cannot vote that way.
    *  docs/crypt-wave-6.md §2 */
   voteTollAgainst?: { blood: number };
+  /** "Any vampire casting votes or ballots AGAINST a referendum called by
+   *  \<this vampire\> burns N blood ONCE RESULTS ARE TALLIED" (Hartmut
+   *  Stover). Not a toll: it's never asked before a cast, and a vampire with
+   *  no blood votes freely. Cheval de Bataille's charge, on the calling
+   *  vampire. Read through `tallyTaxAgainst`. docs/sabbat-clans-design.md §8 */
+  tallyTaxAgainst?: { blood: number };
+  /** "When any older vampires are in torpor that \<this vampire\> may
+   *  diablerize, he must attempt a diablerie action (unless he must hunt)"
+   *  (Phillipe Rigaud). Read through `owesDiablerie`.
+   *  docs/sabbat-clans-design.md §8 */
+  mustDiablerizeOlder?: true;
   /** "If you control a LOCKED MINION, \<this vampire\> must bleed with +N
    *  bleed as a Ⓓ action unless she must hunt" (Elen Kamjian). Read in
    *  two places that must agree — the mandatory-action gate in
@@ -1949,6 +2025,11 @@ export interface PermanentStatics {
   /** "Karl can play cards requiring a justicar as if he were a justicar":
    *  a title requirement met by this minion. Gives no votes. */
   playsAsTitle?: VampireTitle[];
+  /** "Matteus may burn 1 additional blood to play an action card that
+   *  requires an archbishop or cardinal": the same for an action card alone
+   *  (`playedAsAction`), at a price added to the card's cost. A card that
+   *  his own title meets costs nothing extra. Read by `titleSurcharge`. */
+  paysToMeetTitle?: { titles: VampireTitle[]; blood: number };
   /** "She can recruit a werewolf ally as if she met the requirements of
    *  playing that card" (Petaniqua, Winterlich): every requirement of an
    *  ALLY carrying one of these tags is met by this minion, read in
@@ -2223,6 +2304,11 @@ export interface PermanentInPlay {
    *  the many bespoke counter cards). Distinct from `life`/blood — a plain
    *  tally the card's own rules accumulate and spend. */
   counters?: number;
+  /** Counters that ANOTHER card put here, by their name (Dominique's vandal
+   *  counters), as `MinionState.counters` is for a minion. Apart from
+   *  `counters`, because the card's own rules never count or spend these.
+   *  They stay when the card changes hands. docs/sabbat-clans-design.md §8 */
+  namedCounters?: Record<string, number>;
   /** "A minion cannot perform *each action* via the same copy of a card in
    *  play more than once each turn, even if they unlock" (p. 20) — the
    *  limit is per minion, per granted action, per copy, so one seat-level
@@ -2414,6 +2500,12 @@ export interface SeatState {
    *  "since your last turn means between the end of your last turn and
    *  now" [LSJ 20020429]. Absent until the seat's first turn ends. */
   lastTurnEnded?: number;
+  /** The turn number on which a minion of this seat last took a bleed action
+   *  that didn't bleed successfully ("a Methuselah who has attempted an
+   *  unsuccessful bleeding action since your last turn", Donatien): blocked,
+   *  ended early, or resolved for 0 (p. 20, p. 46). Written as the action
+   *  ends. */
+  lastUnsuccessfulBleedTurn?: number;
   /** Cards awaiting "do not replace until your next unlock phase". */
   delayedDraws: number;
   /** The minion plays behind the `delayedDraws` cards — never longer than
@@ -2719,6 +2811,8 @@ export type GameEvent =
   /** "Use a master phase action to mark a Red List minion for the current
    *  turn" (p. 41). Reduced onto the turn frame's `redListMarked`. */
   | { type: "RedListMarked"; seat: SeatId; minion: MinionId }
+  /** "The chosen minion becomes Red List" (Red List). */
+  | { type: "RedListGained"; minion: MinionId }
   /** A trophy ALREADY IN PLAY, not yet awarded, moved to a vampire (p. 9,
    *  p. 41). It takes the effects it had none of while unawarded, is
    *  controlled by the vampire's controller and "cannot be awarded again".
@@ -2851,6 +2945,8 @@ export type GameEvent =
   // Influence phase (p. 35–36) and torpor transitions.
   | { type: "PermanentEnteredPlay"; seat: SeatId; cardId: CardInstanceId; name: string; attachedTo: MinionId | null; statics: PermanentStatics; tags: string[]; life?: number; counters?: number; aura?: PermanentAura; auras?: PermanentAura[]; costSource?: PermanentCostSource; counterSink?: PermanentCounterSink; controller?: SeatId; owner?: SeatId; preventsUnlock?: MinionId; unblockable?: { minion: MinionId; exceptBleed?: boolean }; againstSeat?: SeatId; linkedMinion?: MinionId; chosenMinion?: MinionId; chosenMinions?: MinionId[]; chosenSeats?: SeatId[] }
   | { type: "CountersChanged"; cardId: CardInstanceId; delta: number }
+  /** A named counter on a card in play changed (vandal). */
+  | { type: "PermanentCountersChanged"; cardId: CardInstanceId; kind: string; delta: number }
   /** `removed`: the card leaves play WITHOUT reaching the ash heap —
    *  "removed from the game … cannot be retrieved or affected in any way"
    *  (p. 16). Used for the self-attached card of a minion that is removed
@@ -3338,17 +3434,15 @@ export interface TurnFrame {
   unlockDone: boolean;
   /** Edge pool-gain decision handled (only asked of the Edge holder). */
   edgeDone: boolean;
-  /** "Only one <card> may be played each turn" (Instability), by NAME and
-   *  across the whole table — the printed line makes the TURN the scope,
-   *  not the seat. Appended as such a card resolves; the frame dies with
-   *  the turn, which is the whole of the bookkeeping.
-   *  docs/the-edge-design.md §4 */
-  oncePerTurnCards?: string[];
   /** Unlock-phase permanent abilities declined/finished (Vessel etc.). */
   unlockAbilitiesDone: boolean;
   /** Other seats that passed their "during any Methuselah's unlock phase"
    *  abilities (Homunculus) — asked after the turn's seat, clockwise. */
   unlockOthersDone: SeatId[];
+  /** Counters on this turn's Methuselah whose mandatory unlock-phase question
+   *  (Deploy the Hand's target counter) has been raised, by name. Optional so
+   *  older saves load. docs/sabbat-clans-design.md §8 */
+  seatCountersAsked?: string[];
   /** Seats that have taken their one burn-option discard this unlock
    *  phase (p. 17: "limited to one such discard each unlock phase").
    *  Optional so older saves and fixtures load. docs/burn-option-design.md */
@@ -3456,6 +3550,11 @@ export type ActionStep =
    *  asked for a card first (Reform Body); the resolution goes on from
    *  there. */
   | "burning"
+  /** A diablerie action has succeeded and its blood hunt is not called yet:
+   *  a card "can be played after a diablerie, before the blood hunt"
+   *  [ANK 20201228] (Rebirth). Opens only when the acting Methuselah's deck
+   *  could hold one. docs/red-list-design.md §8 */
+  | "afterDiablerie"
   | "rushCombat"
   | "beforeReferendum"
   | "referendum"
@@ -3987,6 +4086,9 @@ export interface ActionFrame {
   /** The use that `announceEntryAction` recorded for this action, so that
    *  `cancelAction` can take it back. */
   entryUse?: { cardId: CardInstanceId; key: string; grant?: string };
+  /** The rulebook's rush into a marked Red List minion (p. 41), whose use is
+   *  on the turn frame (`redListActed`): `cancelAction` takes it back. */
+  redListRush?: true;
   /** "This vampire's hand strikes inflict +N damage, aggravated, until the
    *  end of the action" (Uncontrollable Rage). `strikeDamageOf` reads it off
    *  the live action, so it reaches every round of every combat inside the
@@ -4048,6 +4150,14 @@ export interface ActionFrame {
    *  action was to diablerize saved himself.
    *  docs/tzimisce-design.md §8.10 */
   burnAsked?: { entered: boolean; noDiablerie?: true };
+  /** The diablerist owed the blood hunt that waits for step
+   *  `afterDiablerie`, or null when none can be called on it. "No blood hunt
+   *  may be called" (Rebirth) sets it to null. */
+  huntDue?: MinionId | null;
+  /** "…and unlocks at the end of the action if he or she is still ready"
+   *  (Big Game): the acting minion, set as its combat with a Red List target
+   *  begins and read in `finishAction`. */
+  unlockActorAtEnd?: true;
   /** "X cannot block this action" restrictions (Seduction, Visions of
    *  Gehenna) — consulted by the block-eligibility generator. */
   blockRestrictions: {
@@ -4239,6 +4349,12 @@ export interface RushRiders {
    *  round" (Monomancy) — offered to the TARGET, from a card not in play.
    *  docs/hand-rush-design.md §4.4 */
   opposingMayEnd?: boolean;
+  /** "If that minion is a Red List minion, this minion gets an optional
+   *  maneuver or press in that combat and unlocks at the end of the action
+   *  if he or she is still ready" (Big Game): "that minion" is the target
+   *  and "this minion" the actor [ANK 20180518]. Asked as the combat begins.
+   *  docs/red-list-design.md §8 */
+  againstRedList?: { maneuverOrPress: number; unlockAtEnd: true };
 }
 
 /** "Ⓓ Enter combat with <which minion>" — every term a rush card prints
@@ -4272,6 +4388,8 @@ export interface RushTargetFilter {
    *  docs/hand-play-design.md §14.14): `isBlackHand`, the trait's one
    *  question. */
   notBlackHand?: boolean;
+  /** "…with a marked RED LIST minion" (p. 41): `isRedList`. */
+  redList?: true;
   /** "…a VAMPIRE OF CAPACITY BELOW 4" (Amelia, as 3), "…a vampire with
    *  capacity 4 or less or with an ally" (Scourge, as 4) — bounds vampires
    *  only, so an ally passes unless `targets` says "vampire". Derived
@@ -4387,6 +4505,12 @@ export interface PendingDamage {
    *  Stake): the weapon and N, on the item because the weapon can have
    *  left play by the time it lands. docs/brujah-antitribu-design.md §10.4 */
   torporOver?: { card: CardInstanceId; damage: number };
+  /** "If all of the damage done by this strike is prevented by a card or
+   *  cards that require Fortitude [for], burn this weapon after strike
+   *  resolution" (Poker): the weapon and the Discipline. The first point
+   *  that anything else prevents, or that lands, ends it (`lowerDamage`).
+   *  docs/sabbat-clans-design.md §8 */
+  burnsIfPreventedBy?: { card: CardInstanceId; discipline: string };
   /** This damage came from a strike in the round's NORMAL strike
    *  sub-round, i.e. the striker's INITIAL strike, not an additional one —
    *  the question Superior Mettle asks. Set at the push chokepoint for
@@ -4463,6 +4587,9 @@ export interface CombatRoundDamageRider {
   /** "…but the amount is increased by 1 in each subsequent round"
    *  (Weather Control superior) — `amount + (round - startRound)`. */
   escalate?: boolean;
+  /** "…in the first round of combat" (Thoughts Betrayed, playable in that
+   *  round alone): the round it was installed in, and no other. */
+  thisRoundOnly?: boolean;
   /** The round the rider was installed in; the baseline `escalate`
    *  counts from, so the amount stays a pure function of the frame. */
   startRound: number;
@@ -4982,6 +5109,16 @@ export interface AmmoLoad {
 /** The combat-long credit pools that equipment adds to as combat begins. */
 export type EquipmentCreditPool = "maneuverCredits" | "pressesCombat" | "pressesContinueOnly";
 
+/** A maneuver that a combatant may buy with blood, once a round. */
+export interface PaidManeuver {
+  blood: number;
+  name: string;
+  /** The round it was last used in. */
+  usedIn?: number;
+  /** "Once THIS round" (Quick Meld): the one round it can be used in. */
+  onlyRound?: number;
+}
+
 export interface CombatFrame {
   kind: "combat";
   acting: MinionId;
@@ -5418,6 +5555,9 @@ export interface CombatFrame {
    *  damage of this strike resolution is handled (p. 31). `card` is a Wooden
    *  Stake, which goes with its victim; Kraken's Kiss leaves nothing. */
   stakeVictims?: Array<{ card?: CardInstanceId; minion: MinionId; by: MinionId | null }>;
+  /** Weapons to burn once all the damage of this strike resolution is handled
+   *  (`PendingDamage.burnsIfPreventedBy`). */
+  weaponsToBurn?: CardInstanceId[];
   /** "If this striking minion takes 4 or more damage this combat, they go to
    *  torpor" (Kraken's Kiss): one entry for each such strike that resolved.
    *  OPTIONAL: an older frame has none. docs/tzimisce-design.md §8.10 */
@@ -5457,6 +5597,10 @@ export interface CombatFrame {
   /** How much of that rate has been spent this round — reset at the round
    *  boundary beside `handStrikesAggravated`. */
   preventPerRoundUsed: { acting: number; opposing: number };
+  /** What the card behind each point of that rate required, one entry a
+   *  point, spent in order: Poker asks whether a Fortitude card prevented its
+   *  damage. OPTIONAL: an older frame has none. */
+  preventPerRoundBy?: { acting: string[][]; opposing: string[][] };
   /** "This combat, <X> takes N damage each round" (Carrion Crows, Weather
    *  Control). docs/round-recurring-combat-design.md §3 */
   roundDamage: CombatRoundDamageRider[];
@@ -5524,11 +5668,9 @@ export interface CombatFrame {
    *  docs/anarchs-design.md §8.6 */
   pressStepDraws?: Array<{ seat: SeatId; name: string; cardId: CardInstanceId }>;
   /** "Once each round, this vampire may burn 1 blood to get one maneuver"
-   *  (Improvised Tactics), for the rest of the combat; `usedIn` is the round
-   *  it was last used in. docs/anarchs-design.md §8.6 */
-  paidManeuver?: Partial<
-    Record<"acting" | "opposing", { blood: number; name: string; usedIn?: number }>
-  >;
+   *  (Improvised Tactics), one for each card played.
+   *  docs/anarchs-design.md §8.6 */
+  paidManeuvers?: Partial<Record<"acting" | "opposing", PaidManeuver[]>>;
   /** Card instances whose "each round of combat" ability was used this
    *  round (War Ghoul's prevention) — cleared when a new round begins. */
   usedThisRound: CardInstanceId[];
@@ -5646,6 +5788,9 @@ export interface CombatFrame {
    *  (Rolling with the Punches superior) — per side, reset each round,
    *  checked at the `pushPendingDamage` chokepoint (§4). */
   preventAllFrom: { acting: boolean; opposing: boolean };
+  /** What the card that set `preventAllFrom` required, for Poker's question.
+   *  Reset with it. OPTIONAL: an older frame has none. */
+  preventAllFromBy?: Partial<Record<"acting" | "opposing", string[]>>;
   /** "For the remainder of combat, all damaging strikes that require
    *  Potence made by this vampire inflict +1 damage" (Increased Strength)
    *  — per side, combat-long, one entry per play so two plays stack. Read
@@ -5665,6 +5810,8 @@ export interface CombatFrame {
   initialStrikeBuy?: {
     cost: { acting: number; opposing: number };
     usedRound: { acting: number; opposing: number };
+    /** What the card required, for Poker's question. */
+    by?: Partial<Record<"acting" | "opposing", string[]>>;
   };
   /** "…the opposing minion CANNOT USE CARDS REQUIRING Protean [pro] or
    *  Vicissitude [vic] until the end of combat" (Powder of Rigidity). On
@@ -5921,6 +6068,11 @@ export interface ReferendumFrame {
    *  Yoruba Shrine's `forcedFail` alone, which lets polling finish
    *  (owner ruling 2026-10-24). */
   pollingEnded?: boolean;
+  /** Only a titled vampire can call this referendum
+   *  (`CardHandler.referendumRequiresTitle`, read as it opens): "if the
+   *  referendum requires a titled vampire, the referendum fails" (Confusion
+   *  of the Eye). docs/sabbat-clans-design.md §8 */
+  requiresTitledCaller?: true;
   /** Yoruba Shrine: the referendum resolves normally but as a FAILURE.
    *  Not the same as cancelling it (§3 of the design doc). */
   forcedFail?: boolean;
@@ -7395,6 +7547,10 @@ export interface CombatRestrict {
   noManeuverToLong?: boolean;
   noPressToContinue?: boolean;
   noPressToEnd?: boolean;
+  /** "Opposing minion cannot play any strike cards for the duration of this
+   *  combat" (Thoughts Betrayed superior). Asked of every play in
+   *  `strikeCardBarred`. docs/sabbat-clans-design.md §8 */
+  strikeCards?: boolean;
 }
 
 /** Is `side` barred from maneuvering NOW? A maneuver always flips the

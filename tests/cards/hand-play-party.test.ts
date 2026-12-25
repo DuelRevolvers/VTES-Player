@@ -420,8 +420,13 @@ describe("the reader, on the real cards", () => {
     expect("def" in handCardDef({ ...scrying, status: "absent" })).toBe(true);
     // §9.6 pattern F (0.12.44): its automatic-pass sentence now reads, and
     // the vote bar it places on the actor, which nothing enforces by hand,
-    // refuses it instead.
-    expect(verdict("Confusion of the Eye")).toMatch(/restricts an opponent[^"]*"The acting vampire cannot cast any votes/);
+    // refuses it instead. Bundle I built the card, so it is read as unbuilt.
+    const confusion = index5.byName.get("confusion of the eye")!;
+    expect(confusion.status).toBe("playable");
+    const read = handCardDef({ ...confusion, status: "absent" });
+    expect("refused" in read && read.refused).toMatch(
+      /restricts an opponent[^"]*"The acting vampire cannot cast any votes/,
+    );
   });
 
   it("admits the pattern D cards", () => {

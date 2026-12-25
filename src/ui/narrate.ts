@@ -462,6 +462,8 @@ function sentence(ev: GameEvent, state: GameState): LogLine | null {
       };
     case "RedListMarked":
       return { text: `${ev.seat} marks ${M(ev.minion)}, a Red List minion, for this turn.`, weight: "normal" };
+    case "RedListGained":
+      return { text: `${M(ev.minion)} becomes Red List.`, weight: "major" };
 
     // -- blocking ----------------------------------------------------------
     case "BlocksDeclined":
@@ -694,6 +696,8 @@ function sentence(ev: GameEvent, state: GameState): LogLine | null {
     case "CountersChanged":
       if (ev.delta === 0) return null;
       return { text: `${inPlayName(state, ev.cardId)} ${countersMoved(ev.delta)}.`, weight: "minor" };
+    case "PermanentCountersChanged":
+      return { text: `${inPlayName(state, ev.cardId)} ${countersMoved(ev.delta, ev.kind)}.`, weight: "normal" };
     case "RetainerLifeBurned":
       return { text: `${inPlayName(state, ev.cardId)} burns ${ev.amount} life.`, weight: "normal" };
     case "RetainerLifeGained":

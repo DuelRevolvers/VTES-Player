@@ -420,7 +420,21 @@ export type EffectPrimitive =
        *  Coercion superior) — asked per target at resolution, by the card's
        *  own choice frames. docs/vote-changing-design.md §2 */
       changeInstead?: boolean;
+      /** "The acting vampire CANNOT cast any votes or ballots in this
+       *  referendum" (Confusion of the Eye): a bar that also stops votes that
+       *  a card gives it later, so a vampire with none is no futile target. */
+      evenWithoutVotes?: true;
+      /** "If the referendum requires a titled vampire, the referendum fails"
+       *  (Confusion of the Eye). It still polls. Reads
+       *  `ReferendumFrame.requiresTitledCaller`. */
+      failsTitledCall?: true;
     }
+  /** "Change the votes and ballots of a younger vampire to votes and ballots
+   *  of your choice" (Kindred Manipulation): the vampire and the direction
+   *  are chosen as it's played. It also limits a vampire that hasn't voted
+   *  [RTR 19991001] [LSJ 20030828], and never works on a referendum that
+   *  passes automatically [PIB 20150105]. docs/sabbat-clans-design.md §8 */
+  | { kind: "changeVotes"; age: "younger" }
   /** "Cancel the referendum. If you played a political action card to call
    *  this referendum, return it to its owner's hand" (Telepathic Vote
    *  Counting inferior). NOT the same as failing it. */
@@ -881,6 +895,11 @@ export type EffectPrimitive =
         /** "In that combat, your hand size is increased by one" (Rumble). */
         handSize?: number;
       };
+      /** "If that minion is a Red List minion, this minion gets an optional
+       *  maneuver or press in that combat and unlocks at the end of the
+       *  action if he or she is still ready" (Big Game).
+       *  docs/red-list-design.md §8 */
+      againstRedList?: { maneuverOrPress: number; unlockAtEnd: true };
       /** "At the end of that combat, if <who is standing>, <payoff>"
        *  (Abuse of Power, Pillars Fall, Hunting the Beast).
        *  docs/rush-outcome-design.md §2 */
@@ -1302,6 +1321,9 @@ export type EffectPrimitive =
   | { kind: "lockFailedBlockers" }
   /** "Unlock this vampire" in the after-resolution window (Freak Drive). */
   | { kind: "unlockActor" }
+  /** "No blood hunt may be called" (Rebirth), played between a successful
+   *  diablerie action and its hunt. docs/red-list-design.md §8 */
+  | { kind: "noBloodHunt" }
   /**
    * "Unlock this vampire AT THE END OF THE TURN" (Zephyr basic) — the same
    * payoff as `unlockActor` one clock later, so the vampire is still locked
@@ -1445,6 +1467,11 @@ export type EffectPrimitive =
    *  announcement (p. 25) and rides in the option id.
    *  docs/stun-design.md §6 */
   | { kind: "actionStun" }
+  /** "Ⓓ Choose a ready ally or a ready younger vampire. The chosen minion
+   *  becomes Red List" (Red List): chosen at announcement, as `actionStun`
+   *  is. A minion that is Red List already isn't offered: it can't become
+   *  so again. docs/red-list-design.md §8 */
+  | { kind: "actionMakeRedList" }
   /** "Equip this vampire with a melee weapon FROM YOUR HAND" and its
    *  siblings — bring a permanent card into play outside its own
    *  equip/employ/recruit action (docs/play-from-hand-design.md). */
@@ -1563,8 +1590,10 @@ export type EffectPrimitive =
   | { kind: "longRangeStrike"; damage: number }
   /** "Once each round, this vampire may burn N blood to get one maneuver"
    *  (Improvised Tactics [pro]), for the rest of the combat. The blood isn't
-   *  a card cost [ANK 20210226]. docs/anarchs-design.md §8.6 */
-  | { kind: "maneuverForBlood"; blood: number }
+   *  a card cost [ANK 20210226]. docs/anarchs-design.md §8.6
+   *  `thisRound`: "once THIS round" (Quick Meld [PRO]), so it ends with the
+   *  round. It goes with the card's own `maneuver`, in that step. */
+  | { kind: "maneuverForBlood"; blood: number; thisRound?: true }
   /** "Burn N blood to cancel the opposing minion's STRIKE CARD as it is
    *  played, and its cost is not paid (the minion chooses a strike
    *  again)" (Anticipation superior) — the Vozhd of Gravesend's clause
@@ -1727,6 +1756,10 @@ export type EffectPrimitive =
       maneuver?: boolean | "toClose" | "toLong";
       press?: boolean | "toContinue" | "toEnd";
       equipment?: boolean;
+      /** "Opposing minion cannot play any STRIKE CARDS for the duration of
+       *  this combat" (Thoughts Betrayed superior).
+       *  docs/sabbat-clans-design.md §8 */
+      strikeCards?: boolean;
     }
   /** "Damage from this vampire's hand strikes is aggravated this round"
    *  (Claws of the Dead, Wolf Claws) — before strikes. */
@@ -1761,7 +1794,11 @@ export type EffectPrimitive =
    * question the effect cannot answer for itself.
    * docs/round-sequencing-design.md §3
    */
-  | { kind: "strikesUndodgeableRound"; window: "beforeStrikes" | "chooseStrike" }
+  | { kind: "strikesUndodgeableRound"; window: "beforeRange" | "beforeStrikes" | "chooseStrike" }
+  /** "Only usable before range is determined. This vampire gets first strike
+   *  this round" (Shadow Feint): every strike it makes this round, the
+   *  additional ones too. docs/sabbat-clans-design.md §8 */
+  | { kind: "firstStrikeThisRound" }
   /** "Instead, the opposing minion chooses his or her strike first" (Rapid
    *  Thought superior) — offered only to the side that WOULD choose first. §2 */
   | { kind: "swapStrikeOrder" }
@@ -2101,6 +2138,9 @@ export type EffectPrimitive =
       /** "…increased by 1 in each subsequent round" (Weather Control
        *  superior). */
       escalate?: boolean;
+      /** "…in the FIRST ROUND of combat" (Thoughts Betrayed, playable in that
+       *  round alone): the round it's played in, and no other. */
+      thisRoundOnly?: true;
     }
   /** "This combat, if a damage is successfully inflicted on this vampire
    *  in a given round, any additional damage in the same round is
@@ -2288,6 +2328,10 @@ export type EffectPrimitive =
    *  heap rather than sitting in play.
    *  docs/crypt-and-uncontrolled-design.md §3 */
   | { kind: "bloodToUncontrolledKin"; max: number }
+  /** "Move N blood from EACH ready \<clan\> you control to a \<clan\> in your
+   *  uncontrolled region" (Bay and Howl). Only the recipient is chosen, and
+   *  it needn't be younger. docs/sabbat-clans-design.md §8 */
+  | { kind: "eachKinBloodToUncontrolled"; clan: string; amount: number }
   /** "Choose a \<filter\> vampire. Successful referendum means this card
    *  is put ON the chosen vampire" (Archon) — `refPutInPlay` with a
    *  bearer chosen in the terms. docs/opposing-statics-design.md §2 */
@@ -2312,7 +2356,17 @@ export type EffectPrimitive =
          *  Alastor). Without it a vampire in torpor may be chosen
          *  (docs/tremere-antitribu-design.md §6.7). */
         ready?: boolean;
+        /** "Choose a ready non-Red List MINION" (Trumped-Up Charges): an ally
+         *  too. docs/red-list-design.md §8 */
+        anyMinion?: boolean;
+        /** "Choose a ready NON-RED LIST minion" (Trumped-Up Charges). */
+        notRedList?: boolean;
       };
+      /** "In this referendum, the chosen minion's controller gets N
+       *  additional votes for every Red List minion in play" (Trumped-Up
+       *  Charges): given as the terms are chosen, and in torpor counts
+       *  too. docs/red-list-design.md §8 */
+      votesPerRedList?: number;
       /** "…put this card on the chosen vampire AND UNLOCK THIS ACTING
        *  VAMPIRE" (Scourge) — on a pass only. */
       unlockCaller?: boolean;
@@ -2434,6 +2488,18 @@ export type EffectPrimitive =
    *  print that exclusion — and with no seat free the card cannot be
    *  played [LSJ 20100129]. docs/tremere-antitribu-design.md §10.3 */
   | { kind: "refPutInPlayOnSeats"; choose: "one" | "oneOrMore" }
+  /** "Choose one or more Methuselahs who do not have a target counter.
+   *  Successful referendum means each chosen Methuselah gets a target
+   *  counter. During his or her unlock phase, a Methuselah with a target
+   *  counter chooses one of his or her ready minions, who takes 2
+   *  unpreventable damage. A Methuselah may burn the Edge to burn his or her
+   *  target counter" (Deploy the Hand).
+   *
+   *  The card itself goes to the ash heap, so the counter's clauses are found
+   *  by the counter's card name (`seatCounterOptions`). With nobody left to
+   *  choose, the card can't be played [LSJ 20100129].
+   *  docs/sabbat-clans-design.md §8 */
+  | { kind: "refSeatCounters"; counter: string; unlockDamage: number }
   /** "Choose one or more Methuselahs. Successful referendum means each
    *  chosen Methuselah chooses up to three library cards in their ash heap
    *  and shuffles them into their library" (Reinforcements). Each chosen
@@ -2594,8 +2660,11 @@ export type EffectPrimitive =
    *  contested)" (Toy Chest Test). ANY Methuselah's, ready or in torpor —
    *  the card says neither "another" nor "ready" (owner, 2026-12-03).
    *  The target is re-checked at resolution with the same predicate,
-   *  `recentVampireOk`. docs/brujah-antitribu-design.md §5.2 */
-  | { kind: "burnRecentVampire"; sect: Sect; capacityBelow: number }
+   *  `burnVampireOk`. docs/brujah-antitribu-design.md §5.2
+   *
+   *  Without `sinceLastTurn`, any vampire that fits: "Burn a Brujah antitribu
+   *  with capacity below 6" (Out of Control). docs/sabbat-clans-design.md §8 */
+  | { kind: "burnVampire"; sect?: Sect; clan?: string; capacityBelow: number; sinceLastTurn?: true }
   /** "Burn a location" (Unnatural Disaster) — any Methuselah's, keyed on
    *  the printed `location` tag rather than on the card type, because an
    *  equipment card can print "represents a location" (Living Manse,
@@ -2691,10 +2760,33 @@ export type EffectPrimitive =
    * The minion chosen directs the action, printed Ⓓ or not (p. 25).
    * docs/choosing-a-minion-design.md §2, §5
    */
-  | { kind: "actionUnlockMinion"; scope: "youngerOrAlly" | "anyVampire" }
+  | {
+      kind: "actionUnlockMinion";
+      /** `youngerOfClan`: "Unlock a younger Toreador antitribu" (Patronage),
+       *  any Methuselah's. docs/sabbat-clans-design.md §8 */
+      scope: "youngerOrAlly" | "anyVampire" | { youngerOfClan: string };
+      /** "…AND THIS ACTING VAMPIRE" (Patronage). */
+      unlockActor?: true;
+    }
   /** "Ⓓ Lock a minion controlled by your predator or prey" (Distraction
    *  superior) — the mirror, with a RELATION filter rather than an age one. §3 */
   | { kind: "actionLockMinion"; scope: "predatorOrPrey" }
+  /** "Ⓓ Burn a haven on an ally or younger vampire, or lock an ally or
+   *  younger vampire" (Brick Laying); with `damage`, "…and inflict N damage
+   *  on that minion", which can be prevented. Other Methuselahs' only,
+   *  because the card prints Ⓓ. A haven is named by its card. Without
+   *  `damage` the haven is the only target, so Secure Haven can be burned;
+   *  with it, its minion is one too, so it can't (owner).
+   *  docs/sabbat-clans-design.md §8 */
+  | { kind: "actionBurnHavenOrLock"; damage?: number }
+  /** "Ⓓ Choose one or more \<title\>s. Each of the chosen \<title\>s loses his
+   *  or her title and takes N unpreventable damage" (Inquisition). Anybody's,
+   *  the player's own and one in torpor included, because the card names no
+   *  controller and doesn't say "ready". They're picked one at a time before
+   *  the action is announced (`prePlayPicks`), and each is read again as it
+   *  resolves. Who may block is `inquisitionBlockers`' answer (compile.ts).
+   *  docs/sabbat-clans-design.md §8 */
+  | { kind: "actionStripTitle"; title: VampireTitle; damage: number }
   /** "Ⓓ Inflict N unpreventable damage on a READY minion" (Horseshoes) —
    *  environmental damage, so there is no prevention window to open and no
    *  combat. §4 With `any`, "…on ANY minion OR RETAINER" (Shadow Twin): one
@@ -2856,8 +2948,9 @@ export type BloodStoreOffer = {
   /** "During your unlock phase" / "as a master phase action" / "during
    *  your influence phase" (Heartblood of the Clan). */
   window: "unlock" | "master" | "influence";
-  /** "As a MASTER PHASE ACTION" — spends the turn's one (p. 8). A card
-   *  that merely says "during your master phase" does not. */
+  /** "As a MASTER PHASE ACTION" — spends one (p. 8), and so works once for
+   *  each that you have [LSJ 20020814]. A card that merely says "during your
+   *  master phase" spends none, and works once a phase (p. 16). */
   usesMasterAction?: boolean;
   /** "…burn 1 pool to…" — a price, paid on use, not a cost of the card. */
   poolCost?: number;
@@ -2943,6 +3036,12 @@ export type UsabilityRule =
    *  own window, `action.afterBlockCombat`, and no other. Not if a combat
    *  is already queued [RTR 20020501]. */
   | "afterBlockCombat"
+  /** "Only usable when a diablerie action is successful" (Rebirth): after the
+   *  diablerie and before its blood hunt [ANK 20201228], in its own window,
+   *  `action.afterDiablerie`, and no other. Amaranth isn't a diablerie
+   *  action [ANK 20190701], so it never opens one.
+   *  docs/red-list-design.md §8 */
+  | "afterDiablerieAction"
   /** "Only usable after a combat involving THIS vampire and <the acting
    *  minion>; only usable if the opposing vampire is ready" (Cardinal Sin:
    *  Insubordination). A reactor is never the acting minion, so the combat
@@ -3801,6 +3900,12 @@ export interface CardSpec {
        *  by their `huntingGround` tag. docs/stores-you-fill-design.md §4 */
       perHuntingGround?: boolean;
     };
+    /** "During each Methuselah's unlock phase, that Methuselah burns 1 pool
+     *  UNLESS THEY BURN A VAMPIRE they control with capacity 4 or more to
+     *  burn this card" (Antediluvian Awakening): `unlockDrain` with a way
+     *  out, asked of the Methuselah whose phase it is and mandatory. With no
+     *  such vampire there is nothing to ask. docs/sabbat-clans-design.md §8 */
+    unlockDrainOrBurnVampire?: { pool: number; minCapacity: number };
     /** "For each counter on this card, that Methuselah burns 1 pool OR
      *  \<something else\>" — a toll of X units where the PAYER chooses how
      *  each unit is paid (docs/unlock-tolls-design.md §2).
@@ -3858,6 +3963,10 @@ export interface CardSpec {
         /** "…with X blood where X is the number of Methuselahs in the game"
          *  (Slave Auction) — the standing ones, at play. */
         | { perMethuselah: true }
+        /** "…with 1 blood on it for each Ventrue antitribu you control"
+         *  (Ventrue Investment), ready or not. With none it burns at once,
+         *  as a store sized by X does. docs/sabbat-clans-design.md §8 */
+        | { perClan: string }
         /** "Move 2X blood … to this card" (Secret Horde), "put X+1
          *  counters on this card" (Bounty) — X being the `poolCostX`
          *  chosen at play. A store sized by X that starts EMPTY burns at
@@ -4467,11 +4576,46 @@ export interface CardSpec {
      *  per phase. Only the source has to be ready: the bearer can be in
      *  torpor [LSJ 20011022]. docs/anarchs-design.md §8.4 */
     unlockBloodFrom?: { clan: string; amount: number };
+    /** "During your unlock phase, you may move 1 blood from Kyle to any other
+     *  controlled Sabbat vampire" (Kyle Strathcona): ANY Methuselah's, ready
+     *  or in torpor, but not an uncontrolled one. Once per phase, and in
+     *  torpor too [LSJ 20011022]. docs/sabbat-clans-design.md §5, question 2 */
+    unlockBloodTo?: { sect: Sect; amount: number };
+    /** "If Venere is in torpor during your unlock phase, he may burn 1 blood
+     *  to move to your ready region." Not an action, so nobody can block it
+     *  and no action tax applies. docs/sabbat-clans-design.md §8 */
+    unlockLeaveTorpor?: { blood: number };
+    /** "This Sabbat vampire can burn this card any time after this turn ends
+     *  to unlock" (Zillah's Tears): the turn it was put in play. The bearer
+     *  does it, so the offer goes to the bearer's controller, and only while
+     *  the bearer is of that sect. docs/sabbat-clans-design.md §8 */
+    burnToUnlockBearer?: { sect: Sect };
     /** "During your unlock phase, if Gerard is ready, you may look at 1 card
      *  at random from your prey's hand." Fortune Teller's
      *  `peekPreyRandomCard` in another phase, with "ready" printed.
-     *  docs/anarchs-design.md §8.4 */
-    unlockPeekPreyHand?: true;
+     *  docs/anarchs-design.md §8.4
+     *
+     *  "If Kendrick is ready during your MASTER phase, you may look at a card
+     *  at random from your prey's hand. If it is a political action card,
+     *  your prey DISCARDS it": the look is optional and the discard isn't.
+     *  docs/sabbat-clans-design.md §8 */
+    peekPreyHand?: { phase: "unlock" | "master"; discards?: "politicalAction" };
+    /** "Lock this card during your master phase to look at the top three
+     *  cards in your prey's library" (Steam Tunnels). Only the question that
+     *  follows names them, and only its controller gets the question.
+     *  docs/sabbat-clans-design.md §8 */
+    lockToLookAtPreyLibrary?: { count: number };
+    /** "When a minion you control successfully bleeds, you may look at the
+     *  top card of the library of the Methuselah being bled, and you may lock
+     *  the Courier to discard that card." Locked or not, he lets you look
+     *  once for each bleed [LSJ 20001102] [LSJ 20001102-2], but only an
+     *  unlocked one can lock. docs/sabbat-clans-design.md §8 */
+    bleedLibraryLook?: { lockToDiscard: true };
+    /** "During your unlock phase, if the number of thuggees you control is
+     *  greater than the number of Black Hand vampires you control, lock all
+     *  the thuggees you control" (Marijava Thuggee): counted by this card's
+     *  name. docs/sabbat-clans-design.md §8 */
+    unlockLockIfOutnumber?: "blackHand";
     /** "During your unlock phase, you may look at the top card of your
      *  library, and Kurt may burn 1 blood to move that card to the bottom of
      *  your library." Only the question's `card` names it, and only its
@@ -4604,6 +4748,11 @@ export interface CardSpec {
      *  the printed removal price, offered to EVERY Methuselah and only
      *  when they can pay it. docs/pool-drain-design.md §7 */
     masterPhaseBurn?: {
+      /** "THIS VAMPIRE'S CONTROLLER may use a master phase action to burn
+       *  this card" (Talons of the Dead): not every Methuselah, and not the
+       *  card's own controller, if they aren't the same.
+       *  docs/sabbat-clans-design.md §8 */
+      by?: "bearerController";
       /** "…use a master phase action and…" (Tension). Judgment does not. */
       usesMasterAction?: boolean;
       /** "…discard two master cards." */
@@ -4690,15 +4839,6 @@ export interface CardSpec {
        *  grant spends the card that offers it.
        *  docs/round-end-design.md §5 */
       burnsCard?: boolean;
-      /** Red List (p. 41): "Any ready vampire they control may enter combat
-       *  with a MARKED Red List minion". Offered only while the bearer is
-       *  on the turn frame's `redListMarked`; only the turn's Methuselah
-       *  can have marked it, so "they control" is the acting seat. */
-      whileMarked?: boolean;
-      /** "Each vampire can perform this action only once each turn" (p. 41):
-       *  across every copy, so it is kept per vampire on the turn frame
-       *  (`redListActed`), not per copy as `enterCombat` is. */
-      oncePerTurnPerVampire?: boolean;
     };
     /** "This vampire can BLEED as a Ⓓ action that costs 1 blood" (Codex
      *  of the Edenic Groundskeepers) — the granted-action sibling of
@@ -4712,7 +4852,17 @@ export interface CardSpec {
       /** "…gets +N bleed if the target Methuselah controls no ready
        *  unlocked minions" — evaluated at ANNOUNCEMENT (§1). */
       bonusIfTargetHasNoUnlocked?: number;
+      /** "…may bleed ANY METHUSELAH WHO HAS ATTEMPTED AN UNSUCCESSFUL
+       *  BLEEDING ACTION SINCE YOUR LAST TURN" (Donatien): one option for
+       *  each other Methuselah who has, instead of the prey (who can be one
+       *  of them). `bledUnsuccessfullySinceLastTurn` is the question. */
+      target?: "bledUnsuccessfully";
     };
+    /** "Once each action, if Greta is ready and you are being bled by an ally
+     *  or a younger vampire, Greta may burn N blood to reduce the bleed
+     *  amount by M." Not a reaction, so she can be locked.
+     *  docs/sabbat-clans-design.md §8 */
+    reduceBleedForBlood?: { blood: number; amount: number };
     /** "He or she may hunt by stealing 1 blood from another vampire as a Ⓓ
      *  action" (Legacy of Caine): a hunt of the bearer's, aimed at any other
      *  vampire, and paid by `payHunt`. `stealth` is the hunt action's own +1
@@ -5029,6 +5179,14 @@ export interface CardSpec {
          *  What the counter does is read by its name (`COUNTER_STEALTH` in
          *  derived.ts), so it outlasts him. docs/tzimisce-design.md §8.6 */
         | "addCounterToAlly"
+        /** `addCounterToLocation` — "As a Ⓓ action, Dominique may put a
+         *  vandal counter on a location. If a location has a number of vandal
+         *  counters equal to its cost (or 1 vandal counter if it has no
+         *  cost), burn it": `counter` is the name, and a cost in blood counts
+         *  as one in pool does [LSJ 20001118]. A Ⓓ action, so another
+         *  Methuselah's location, as for `burnPermanent`.
+         *  docs/sabbat-clans-design.md §8 */
+        | "addCounterToLocation"
         /** `burnUncontrolledBlood` — "burn 1 blood on an uncontrolled minion
          *  in your prey's uncontrolled region as a Ⓓ action" (Cairo Int'l
          *  Airport). Directed at the prey's SEAT, as Memory's Fading
@@ -5047,14 +5205,21 @@ export interface CardSpec {
          *  your library as a +1 stealth action. Discard down to your hand
          *  size afterward": `amount` cards, or what's left. Not offered with
          *  an empty library. docs/anarchs-design.md §8.4 */
-        | "drawThenDiscard";
+        | "drawThenDiscard"
+        /** `damageVampire` — "He can inflict 1 damage on a ready vampire as
+         *  a Ⓓ action" (Marijava Thuggee): `amount` normal damage outside
+         *  combat, with the actor as its source. A Ⓓ action, so another
+         *  Methuselah's vampire, as for `burnBlood`. Ready when the action
+         *  is announced and when it resolves.
+         *  docs/sabbat-clans-design.md §8 */
+        | "damageVampire";
       /** Who may take the action. Omitted: the card's own minion (the
        *  bearer, or the ally or retainer itself). `"controller"`: "ANY
        *  MINION YOU CONTROL may …" (Cairo Int'l Airport), a seat card
        *  offering it to each of its controller's minions, each once a turn
        *  (p. 20). docs/brujah-camarilla-design.md §11 */
       actors?: "controller";
-      /** `addCounterToAlly`: the counter's name. */
+      /** `addCounterToAlly`, `addCounterToLocation`: the counter's name. */
       counter?: string;
       /** `burnSelfAndBurnMinion`, `takeControl`: the clan the victim must be. */
       targetClan?: string;
@@ -5237,7 +5402,17 @@ export interface CardSpec {
      *  while they attempt to block and need it (p. 26). The equipment
      *  clause of the same name asks a Discipline and has no limit.
      *  docs/anarchs-design.md §8.5 */
-    interceptForBlood?: { blood: number; amount: number };
+    interceptForBlood?: {
+      blood: number;
+      amount: number;
+      /** "He may burn 1 blood to get +1 intercept against an archbishop,
+       *  cardinal or regent attempting a political action" (Matteus), with
+       *  no "once each action": he "can use his ability to get intercept
+       *  multiple times during the same action" [ANK 20180307-2]. */
+      repeatable?: true;
+      political?: true;
+      actingTitles?: VampireTitle[];
+    };
     /** "Once each combat, before range is determined, he may burn N blood to
      *  get +M strength for the remainder of combat" (Xaviar).
      *  docs/anarchs-design.md §8.6 */
@@ -5247,10 +5422,26 @@ export interface CardSpec {
      *  once each referendum, even if he unlocks [LSJ 20041207], and in
      *  torpor [LSJ 20011022]. docs/anarchs-design.md §8.5 */
     lockToChangeVotes?: { sect: Sect };
+    /** "During the polling step of a political action, Kateline can burn 1
+     *  blood to force a non-acting vampire to abstain", Quentin's the same
+     *  for any vampire, and "lock to cancel the votes and ballots of any
+     *  vampire during the referendum of a political action" (Demonstration).
+     *  The blood is the bearer's, once each referendum; `lock` locks this
+     *  card. docs/sabbat-clans-design.md §8 */
+    forcesAbstention?: { blood?: number; lock?: true; notActing?: true };
     /** "When Michael enters combat, you may draw N card. Discard down to
      *  your hand size afterward." Asked as each combat begins, never in a
      *  later round. docs/anarchs-design.md §8.5 */
     combatBeginsDraw?: number;
+    /** "Each round of combat, before range is determined, Cailean can set the
+     *  range for that round. If he does so, skip the Determine Range step"
+     *  (`rounds: "each"`). "If Michael performs a successful action to enter
+     *  combat with a minion, he can set the range for the first round of the
+     *  resulting combat to long" (`afterOwnRush`, never a combat that a
+     *  block started). Once set, nothing resets it [RTR 19970630]
+     *  [ANK 20180720]. Omael Kuman's `burnBloodToSetRange` is the same offer
+     *  at a price. docs/sabbat-clans-design.md §8 */
+    setRange?: { rounds: "each" | "first"; to: Array<"close" | "long">; afterOwnRush?: true };
     /** "You may burn this card when a \<Sabbat vampire\> attempts to block
      *  the vampire with this card. That blocking attempt fails, and that
      *  minion can't attempt to block this action again" (Vaulderie). "You"
@@ -5320,6 +5511,9 @@ export interface CardSpec {
      *  vampire\>" (Kalinda). The Edge is a shared token, so this is a
      *  cost paid from the table rather than from a resource of yours. */
     unlockForEdge?: boolean | "discardPhase";
+    /** "You can burn the Edge during your discard phase to gain N pool"
+     *  (Hartmut Stover). docs/sabbat-clans-design.md §8 */
+    poolForEdge?: number;
     /** "You can unlock \<this vampire\> after a referendum called by them
      *  passes" (Sybren van Oosten). The `referendum.afterResolution`
      *  window, which already opens only on a PASS. */
@@ -5660,6 +5854,16 @@ export interface CardSpec {
      *  weapon follows them (Wooden Stake).
      *  docs/brujah-antitribu-design.md §10.4 */
     torporOverDamage?: number;
+    /** "Damage inflicted on a Kiasyd by this weapon is aggravated" (Poker):
+     *  this weapon's strikes only, and not in the weapon's printed profile
+     *  [LSJ 20020729]. docs/sabbat-clans-design.md §8 */
+    aggravatedVsClan?: string;
+    /** "If all of the damage done by this strike is prevented by a card or
+     *  cards that require Fortitude [for], burn this weapon after strike
+     *  resolution" (Poker): the Discipline. A prevention that this never
+     *  names, or one point that lands, keeps the weapon.
+     *  docs/sabbat-clans-design.md §8 */
+    burnsIfPreventedBy?: string;
     /** "Once each turn, if the opposing vampire is burned during this
      *  weapon's strike resolution and the bearer remains ready, the
      *  bearer can unlock at the end of combat" (Sword of the Archangel).
@@ -5839,6 +6043,11 @@ export interface CardSpec {
   /** "Requires a NON-TITLED vampire" (Go Anarch) — no title at all, the
    *  inverse of `requiresTitled`. docs/hand-play-design.md §13.12 */
   requiresUntitled?: boolean;
+  /** "Requires a RED LIST minion" (Rebirth), or a "NON-RED LIST vampire"
+   *  (Red List, Trumped-Up Charges), as `isRedList` answers it.
+   *  docs/red-list-design.md §8 */
+  requiresRedList?: boolean;
+  requiresNotRedList?: boolean;
   /** "Requires a Ravnos" etc. — the playing vampire's clan. */
   requiresClan?: string[];
   /** "Only usable by a … minion WITH A GUN" (Suppressing Fire) — the
@@ -5957,11 +6166,12 @@ export interface CardSpec {
    *  `whileInPlay` is "do not replace AS LONG AS THIS CARD IS IN PLAY"
    *  (Dragonbound): the draw comes when the card leaves play, however it
    *  leaves. docs/gehenna-events-design.md §3 */
-  /** "ONLY ONE <card> MAY BE PLAYED EACH TURN" (Instability) — by NAME
-   *  and across the whole table, which is what the printed line means:
-   *  the turn is the scope, not the seat. Recorded on the turn frame as
-   *  the card resolves. docs/the-edge-design.md §4 */
-  oncePerTurnByName?: boolean;
+  /** "ONLY ONE <card> MAY BE PLAYED EACH TURN" (Instability), by anybody
+   *  (`table`), or "YOU may play only one Patronage per turn" (`seat`). By
+   *  NAME, for every card type: `oncePerGameByName`'s query over the log,
+   *  back to the start of the turn. docs/the-edge-design.md §4,
+   *  docs/sabbat-clans-design.md §8 */
+  oncePerTurnByName?: "table" | "seat";
   /** "Only one \<card\> can be played or called in a GAME" (Political
    *  Stranglehold) — `oncePerTurnByName` with no reset, so it is a QUERY
    *  over the event log rather than a latch anywhere: a `CardPlayed` with

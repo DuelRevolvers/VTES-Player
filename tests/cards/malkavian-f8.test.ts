@@ -488,6 +488,29 @@ describe("Osric Vladislav (201085)", () => {
     ).toBe(true);
   });
 
+  // Found by fuzz seed 4, Bundle I wave I2: the passed referendum tried to
+  // burn a card that had already left play.
+  it("can burn the location that his own action calls a referendum to burn", () => {
+    const ARBORETUM = "Elysium: The Arboretum";
+    const state = threeSeatGame();
+    seat(state, "Alice").minions.push(
+      asVampire(makeMinion("O", "Alice", { capacity: 7, blood: 4, sect: "camarilla", clan: "Malkavian" }), OSRIC),
+    );
+    seat(state, "Alice").permanents.push(master("ar", ARBORETUM, "Alice"));
+    // Enough to reach a political action's +1 stealth, so more is needed.
+    minion(state, "W").attached.push({
+      card: { id: "x", name: "x" }, locked: false, usedThisPhase: false, statics: { intercept: 1 }, tags: [],
+    });
+    const engine = new VtesEngine(state, testRegistry);
+    drive(
+      engine, state,
+      [["Alice", `act:${ARBORETUM}:ar:vote:O`], ["Bob", "block:W"], ["Alice", `ability:${OSRIC}:O:ar`], ["Alice", "vote:caller:for"]],
+      () => state.eventLog.some((e) => e.type === "ReferendumResolved") && !state.frames.some((f) => f.kind === "action"),
+    );
+    expect(state.eventLog.filter((e) => e.type === "ReferendumResolved").map((e) => e.passed)).toEqual([true]);
+    expect(state.eventLog.filter((e) => e.type === "PermanentBurned").map((e) => e.cardId)).toEqual(["ar"]);
+  });
+
   it("NEGATIVE SPACE: not when another of Alice's vampires is acting", () => {
     const { engine, seen } = bleed(false);
     expect(ids(engine).some((x) => x.startsWith(`ability:${OSRIC}:`))).toBe(false);

@@ -30,6 +30,10 @@ export type WindowId =
   /** After the action has resolved, before its frame leaves the stack
    *  (Freak Drive) — docs/after-resolution-design.md. */
   | "action.afterResolution"
+  /** A diablerie action has succeeded and its blood hunt is not called yet
+   *  (Rebirth) [ANK 20201228]. Opens only when the acting Methuselah's deck
+   *  could hold a card for it. docs/red-list-design.md §8 */
+  | "action.afterDiablerie"
   /** A block combat has ended and the action is still blocked (Fast
    *  Reaction). Opens only when some seat can use it.
    *  docs/tremere-antitribu-design.md §7 */
@@ -134,6 +138,13 @@ export type PlayEffectTag =
    *  `damage`, which a weapon for your own minion carries too.
    *  docs/lasombra-design.md §8.10 */
   | "hurtsTarget"
+  /** An action that locks the minion it names, or burns the haven it names
+   *  (Brick Laying). Worth most on a neighbor's unlocked minion.
+   *  docs/sabbat-clans-design.md §8 */
+  | "locksTarget"
+  /** The vampire it names is burned, whoever controls it (Out of Control,
+   *  Toy Chest Test, Vulnerability). docs/sabbat-clans-design.md §8 */
+  | "burnsVampire"
   /** After the action, however it goes, its own actor takes this much
    *  aggravated damage that nothing can prevent: torpor at the least (Force
    *  of Will). docs/anarchs-design.md §8.7 */
@@ -145,13 +156,28 @@ export type PlayEffectTag =
   /** This seat's own action ends so that the block doesn't happen (The Kiss
    *  of Ra). docs/anarchs-design.md §8.7 */
   | "cancelsAction"
+  /** This action unlocks its own actor when it succeeds (Patronage), so that
+   *  minion keeps the action it would have taken.
+   *  docs/sabbat-clans-design.md §8 */
+  | "unlocksActor"
   /** Looking at other Methuselahs' hands, and nothing else (Pulse of the
    *  Canaille basic). docs/tzimisce-design.md §8.9 */
   | "look"
+  /** The vampire it names abstains, or its votes go another way (Pulling
+   *  Strings, Kindred Manipulation). Worth what those votes are worth to this
+   *  seat, whoever controls it. docs/sabbat-clans-design.md §8 */
+  | "silence"
   /** An action that enters combat with the minion it names (Bum's Rush).
    *  Apart from `combat`, which equipment and combat cards carry too: this
    *  one is hostile to its target. docs/ai-action-prices-design.md §5 */
-  | "rush";
+  | "rush"
+  /** A rush that is better against a Red List minion (Big Game).
+   *  docs/red-list-design.md §8 */
+  | "huntsRedList"
+  /** The minion it names becomes Red List, so any Methuselah's vampires can
+   *  come for it (Red List). Never one of this seat's own.
+   *  docs/red-list-design.md §8 */
+  | "makesRedList";
 
 /** One family of effect, with its size when it has one. An ABSENT amount
  *  means the effect is not counted in units (a cancel, a wake) — it does
@@ -207,6 +233,12 @@ export type LegalOption =
       /** Become Anarch only: the blood it costs (p. 24), defined now and
        *  paid on success. */
       cost?: { blood: number };
+      /** A DIRECTED action by a vampire whose directed actions cost
+       *  additional blood (Kaymakli Barrier, Talons of the Dead): how much.
+       *  Burned at announcement, on top of any `cost`. The same field on
+       *  `playCard` and `useEntryAction`. Absent when there is none.
+       *  docs/sabbat-clans-design.md §8 */
+      surcharge?: number;
       /**
        * Become Anarch only: how many cards in this Methuselah's hand, or
        * under their control, the change turns on, less those it turns off.
@@ -252,6 +284,9 @@ export type LegalOption =
        *  Sides). Whoever asks what the action costs must add it: the toll
        *  gate, the button, and the bots. Absent when there is none. */
       more?: { blood: number; pool: number };
+      /** What a directed action costs its vampire on top of all that, as
+       *  `takeAction.surcharge` says. */
+      surcharge?: number;
       /** An ACTION CARD THAT BLEEDS: the whole bleed it announces, as the
        *  built-in bleed's `bleed` is, up to the card's own cap on the pool
        *  burned. The `bleed` tag in `effects` is only what the card adds,
@@ -277,6 +312,10 @@ export type LegalOption =
        *  helps another Methuselah's (Bloodlust at a high X). The bots read
        *  it. docs/bearer-rush-grants-design.md §9.3 */
       helpsRival?: true;
+      /** An action that takes titles (Inquisition): the vampires it could
+       *  choose, whoever controls them, and the damage each would take. The
+       *  bots price it from this. docs/sabbat-clans-design.md §8 */
+      mayStrip?: { minions: MinionId[]; damage: number };
       /** A strike card played for its maneuver, which chooses the strike too
        *  (p. 29): whether that strike reaches at long range. Set only in the
        *  determine range step, for the reason `rangedStrikeAvailable` is. */
@@ -328,6 +367,9 @@ export type LegalOption =
       /** Blood or life this minion pays to ATTEMPT (docs/block-tax-design.md).
        *  Paid to attempt, not to succeed. */
       toll: number;
+      /** An attempt that would fail, by a minion that can buy the intercept
+       *  it lacks once it attempts (Matteus): the blood that takes. */
+      interceptPrice?: number;
     }
   | {
       id: string;
@@ -374,6 +416,14 @@ export type LegalOption =
        * because the gun works (docs/ai-combat-range-design.md §5.1).
        */
       strikeReaches?: boolean;
+      /**
+       * This ability SETS THE RANGE for the round (Omael Kuman, Cailean,
+       * Michael diCarlo), for this much of its minion's blood.
+       * `rangedStrikeAvailable` is `useManeuver`'s, for the same reason: it
+       * decides which range helps. The engine fills it in.
+       * docs/sabbat-clans-design.md §8
+       */
+      setsRange?: { to: "close" | "long"; blood: number; rangedStrikeAvailable?: boolean };
     }
   /** An action granted by a card in play ("can enter combat as a Ⓓ
    *  action" — rush design §2.5): announcing it locks the minion and
@@ -385,6 +435,10 @@ export type LegalOption =
       source: CardInstanceId;
       minion: MinionId;
       params: Record<string, string>;
+      /** The rulebook's own action, not a card's: the rush into a marked Red
+       *  List minion (p. 41). `source` is that minion.
+       *  docs/red-list-design.md §8 */
+      rule?: "redListRush";
       /** An action TO ENTER COMBAT — what Enrage superior's toll exempts.
        *  Said by the enumerator, because the option is all the gate has to
        *  ask before the action exists (docs/bearer-rush-grants-design.md §3). */
@@ -398,10 +452,17 @@ export type LegalOption =
        *  adds it to a toll paid at announcement. `edge`: it burns the
        *  Edge (Hrothulf). */
       cost?: { blood?: number; pool?: number; edge?: true };
+      /** What a directed action costs its vampire on top of `cost`, as
+       *  `takeAction.surcharge` says. */
+      surcharge?: number;
       /** What the action does to the minion it names, when the card can name
        *  any Methuselah's (Local 1111, Dr. Morrow), so that a bot doesn't
        *  feed a rival or hurt its own. docs/tzimisce-design.md §8.7 */
       onTarget?: "helps" | "hurts" | "nothing";
+      /** A granted BLEED: whom it goes at, and what it's worth as announced
+       *  now, as `takeAction.bleed` says for the basic one. A grant can aim
+       *  past the prey (Donatien). docs/sabbat-clans-design.md §8 */
+      bleedAt?: { seat: SeatId; amount: number };
     }
   /** Spend a "1 optional maneuver during that combat" credit. */
   /** Spend a "can prevent N damage during the resulting combat" credit
@@ -549,6 +610,11 @@ export type LegalOption =
        *  `ballot:<minion>`, which are not minion ids.
        *  docs/referendum-blood-design.md §1 */
       tollFrom?: MinionId;
+      /** Blood that `minion` burns once the results are tallied, for this
+       *  cast against (Hartmut Stover, Cheval de Bataille). It's no toll: a
+       *  vampire with none still votes. Absent once an earlier cast owes it.
+       *  docs/sabbat-clans-design.md §8 */
+      tallyTax?: number;
       /**
        * Set when the outcome cannot change however this vote is cast —
        * "more for than against passes, ties fail" (p. 28) already decided

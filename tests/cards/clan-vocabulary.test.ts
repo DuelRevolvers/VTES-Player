@@ -31,9 +31,9 @@ interface RegistryShape {
  * This is the set that matters, and the distinction became load-bearing
  * when the library widened past V5 (docs/pool-widening-design.md §6). A
  * library card carries a clan too, but it is an ICON or a requirement,
- * not a vampire: Morgue Hunting Ground is a Giovanni card and no Giovanni
+ * not a vampire: Base Hunting Ground is an Osebo card and no Osebo
  * exists in this pool. Letting those into the vocabulary would offer
- * "Giovanni" in a Consanguineous Boon referendum, where it can never
+ * "Osebo" in a Consanguineous Boon referendum, where it can never
  * match anyone — the p. 49 list is the clans in the game, not the clans
  * printed on cardboard.
  */
@@ -51,9 +51,6 @@ function cryptClans(): Set<string> {
  * without that clan — this is NOT the route for an inert card.
  */
 const OWNER_ADMITTED: Record<string, string> = {
-  // Swiss Cut pays your pool and grows without one; only its "or to a
-  // ready Giovanni you control" payout waits for a Giovanni group.
-  Giovanni: "Swiss Cut, owner ruling 2026-12-01 (docs/x-cost-investments-design.md §6)",
   // Hektor's aggravated hand strikes play today; only "Baali get +1 bleed
   // when bleeding you" waits for a Baali group. Built and tested with a
   // stand-in Baali, as reviewed (docs/brujah-antitribu-design.md §7.1).
@@ -104,7 +101,7 @@ describe("clan vocabulary", () => {
   it("no card implementation filters on a clan no VAMPIRE in the pool has", () => {
     // These literals are compared against `MinionState.clan`, so the
     // standard is the crypt's vocabulary, not the registry's. A filter
-    // naming a library card's clan icon ("Giovanni", "Osebo") compiles,
+    // naming a library card's clan icon ("Osebo", "Samedi") compiles,
     // reads fine, and matches nobody — the same silent failure as the
     // "Assamite" bug, one widening later.
     for (const file of ["../../src/cards/effects/cards.ts", "../../src/cards/effects/compile.ts"]) {

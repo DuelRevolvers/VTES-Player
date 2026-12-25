@@ -277,6 +277,23 @@ describe("Malkavian Time Auction — the two highest bidders pay you", () => {
     expect((seat(state, "Alice").ashHeap ?? []).map((c) => c.id)).toContain("mag");
   });
 
+  it("never on a minion that can't have equipment (Beast, Enkidu); with nobody else, it burns", () => {
+    const won = (barred: string[]): { state: GameState; engine: VtesEngine } => {
+      const { state, engine } = auction();
+      for (const id of barred) minion(state, id).attached.push(entry(id, "Zip Gun", { statics: { cannotBeEquipped: {} } }));
+      play(engine, "Alice", "play:Malkavian Time Auction:-:mag:mta");
+      runTrace(engine, [
+        ["Bob", "choice:Malkavian Time Auction:mta:bid:1"],
+        ["Carol", "choice:Malkavian Time Auction:mta:bid:pass"],
+      ]);
+      return { state, engine };
+    };
+    expect(ids(won(["W"]).engine)).toEqual(["choice:Malkavian Time Auction:mta:bearer:M"]);
+    const both = won(["W", "M"]);
+    both.engine.decision();
+    expect((seat(both.state, "Alice").ashHeap ?? []).map((c) => c.id)).toContain("mag");
+  });
+
   it("a master on a minion changes controller and stays where it is", () => {
     const { state, engine } = auction();
     play(engine, "Alice", "play:Malkavian Time Auction:-:hu:mta");

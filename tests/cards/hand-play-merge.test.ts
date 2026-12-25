@@ -528,7 +528,8 @@ describe("the real pairs merge, in both directions", () => {
         const now = new VtesEngine(state, engine.registry);
         const offered = ids(now.decision()).filter((o) => o.startsWith("ability:") && o.endsWith(":hand"));
         const want = [base, advanced].flatMap((name) => {
-          const def = Object.values(state.handPlay!.vampires!).find((d) => d.name === name);
+          // A pair that's built whole, such as Jessica's, has no hand vampires.
+          const def = Object.values(state.handPlay?.vampires ?? {}).find((d) => d.name === name);
           return def?.ability !== undefined || def?.merged?.ability !== undefined ? [use(name, name === first ? a : b)] : [];
         });
         expect(offered.sort()).toEqual(want.sort());

@@ -26,7 +26,7 @@ import { registryFor } from "../../src/cards/effects/handplay.ts";
 import type { CombatFrame, DecisionPoint, GameState, HandCardDef, HandVampireDef, MinionState, PermanentInPlay } from "../../src/engine/index.ts";
 import { RANGE_ALREADY_SET, VtesEngine, rangeAlreadySet } from "../../src/engine/index.ts";
 import { handVampireDef } from "../../src/ui/handcards.ts";
-import { makeMinion, runTrace, testRegistry, threeSeatGame } from "../engine/fixtures.ts";
+import { makeMinion, registryWithout, runTrace, testRegistry, threeSeatGame } from "../engine/fixtures.ts";
 
 const catalog = catalogFile as unknown as CatalogFile;
 
@@ -87,7 +87,9 @@ interface Setup {
 function intoCombat(s: Setup = {}): { state: GameState; engine: VtesEngine } {
   const state = threeSeatGame();
   state.handPlay = { cards: { [HAND_RANGE]: HAND_RANGE_DEF }, ...(s.vampire ? { vampires: { [String(s.vampire.id)]: s.vampire } } : {}) };
-  const registry = registryFor(state, testRegistry);
+  // A hand vampire that has since been built (Cailean, Bundle I wave I3)
+  // stays the hand one here.
+  const registry = registryFor(state, s.vampire ? registryWithout(s.vampire.name) : testRegistry);
   if (s.vampire) {
     const e = registry[s.vampire.name]!.cryptEntry!();
     state.seats[0]!.minions[0] = makeMinion("V1", "Alice", {

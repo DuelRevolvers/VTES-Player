@@ -31,6 +31,7 @@ Trace tests match these by prefix:
 - `play:<Name>:<mode|->:<minion>:<params…>:<cardInstanceId>`: a card from hand. A second one that ends in `:credit` spends an optional discount (Inner Essence)
 - `ability:<Name>:<cardInstanceId>:<params>`: an ability in play
 - `act:<Name>:<cardInstanceId>:<targetMinion>`: a granted rush
+- `redlist:mark:<minion>` and `redlist:rush:<actor>:<minion>`: the mark, and the rush into a marked Red List minion (p. 41)
 - `act:<Name>:<cardInstanceId>:<what>:<actingMinion>`: any other granted action
 - `choice:<Name>:<cardInstanceId>:<key>:<answer>`: a choice; declining is `pass`
 - `vote:<source>:for|against`, where the source is a minion id, `ballot:<minion>` (a priscus), `blood:<minion>:<offer>`, `ownblood:<minion>`, `edge`, `grant:<cardId>`, `grantFor:`, `grantAgainst:`, `caller`, `hunted:<minion>`, or `card:<id>`

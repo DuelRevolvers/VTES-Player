@@ -396,6 +396,7 @@ const ASK: Record<WindowId, AskView> = {
   "action.announce": ask("Play anything as it's announced?", "These cards go now, before stealth, intercept or blocks."),
   "action.effects": ask("Play anything on this action?", "Stealth, intercept and other cards for this action go now."),
   "action.afterResolution": ask("Play anything now it's resolved?", "Cards played after an action resolves go now."),
+  "action.afterDiablerie": ask("Play anything before the blood hunt?", "Cards played after a successful diablerie go now."),
   "action.afterBlockCombat": ask(
     "Play anything after the combat?",
     "The action is still blocked. Cards for after a combat with a blocking minion go now.",

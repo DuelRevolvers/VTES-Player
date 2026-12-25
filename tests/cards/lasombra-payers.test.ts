@@ -59,10 +59,11 @@ function offeredUntilOver(state: GameState, engine: VtesEngine, prefer: string[]
 describe("the Pander opening (§0.2)", () => {
   const reg = registry as unknown as CardRegistry;
 
-  it("opens Pander group 2, which admits Mitchell and nobody else", () => {
+  // March Halcyon was built in Bundle I's wave I8.
+  it("opens Pander group 2, which admits Mitchell and March Halcyon, and nobody else", () => {
     expect((cryptGroups as { open: unknown[] }).open).toContainEqual({ clan: "Pander", groups: [2] });
     const pander = Object.values(reg.entries).filter((e) => e.card.kind === "crypt" && e.card.clan === "Pander");
-    expect(pander.map((e) => e.card.name)).toEqual([MITCHELL]);
+    expect(pander.map((e) => e.card.name).sort()).toEqual(["March Halcyon (G2)", MITCHELL].sort());
     expect(CLANS).toContain("Pander");
   });
 

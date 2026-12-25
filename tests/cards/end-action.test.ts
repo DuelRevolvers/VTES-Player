@@ -312,7 +312,9 @@ describe("Delaying Tactics (100519)", () => {
     expect(state.frames.some((f) => f.kind === "referendum")).toBe(false);
     expect(find(state, "V1").locked).toBe(false);
     expect(state.seats[0]!.cannotRepeat).toContain("Kine Resources Contested");
-    expect(state.seats[0]!.hand.some((c) => c.id === "kr")).toBe(true);
+    expect(state.seats[0]!.hand.filter((c) => c.id === "kr")).toHaveLength(1);
+    // Returned, so it has left the ash heap: one card is never in two places.
+    expect((state.seats[0]!.ashHeap ?? []).some((c) => c.id === "kr")).toBe(false);
 
     // The bar is seat-wide: even another vampire cannot play the copy.
     state.seats[0]!.minions.push(

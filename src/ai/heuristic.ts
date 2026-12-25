@@ -26,6 +26,7 @@
 import type { Agent, PlayerView } from "../engine/agent.ts";
 import type { DecisionPoint, LegalOption, PlayEffect, PlayEffectTag, WindowId } from "../engine/options.ts";
 import type { MinionState, SeatId } from "../engine/state.ts";
+import { isRedList, RED_LIST_TAG } from "../engine/redlist.ts";
 import { effectiveTitle } from "../engine/titles.ts";
 import { type Factor, type Trace, reasonFor } from "./reasons.ts";
 import { predatorOf, preyOf, relationTo, swappedRing } from "./seats.ts";
@@ -598,17 +599,29 @@ export const DEFAULT_WEIGHTS: Weights = {
     // This policy hardly uses what it sees in a rival's hand, so a look only
     // loses to the same card's other mode. docs/tzimisce-design.md §8.9
     look: -0.5,
+    // Priced by the votes it takes in `scorePlay`, never flat.
+    silence: 0,
     // Priced by the vampire it frees in `scorePlay`, never flat.
     barsMinion: 0,
     // Priced by the target in `scorePlay`, never flat.
     hurtsTarget: 0,
+    // Priced by the target in `scorePlay`, never flat.
+    locksTarget: 0,
+    // Priced by the target in `scorePlay`, never flat.
+    burnsVampire: 0,
     // Each priced or refused by the action at hand in `scorePlay`, never
     // flat. docs/anarchs-design.md §8.7
     hurtsActor: 0,
     handsThisAction: 0,
     cancelsAction: 0,
+    // Priced by the action that the actor keeps in `scorePlay`, never flat.
+    unlocksActor: 0,
     // Priced by its target in `rushPrice`, never flat.
     rush: 0,
+    // Each priced by the minion it names in `scorePlay`, never flat.
+    // docs/red-list-design.md §8
+    huntsRedList: 0,
+    makesRedList: 0,
   },
   rush: 0,
   selfOustGuard: -1000,
@@ -730,6 +743,11 @@ const CALL_WITHOUT_THE_VOTES = 0.4;
 const RUSH_SHARE = { me: 0, prey: 1, predator: 0.7, cross: 0.2 };
 const RUSH_INTO_TORPOR = 8;
 
+/** The least that a chosen vampire's title and wounds are worth, for a bot to
+ *  give its controller a chance to block (Inquisition).
+ *  docs/sabbat-clans-design.md §8 */
+const STRIP_ENOUGH = 0.65;
+
 /** A rough "how hard does this minion hit" — printed strength plus any
  *  strength its attached cards advertise. The view shows attachments on
  *  face-up minions, so this is information the AI is entitled to. */
@@ -849,7 +867,7 @@ export class HeuristicAgent implements Agent {
         return w.pass;
 
       case "takeAction":
-        return this.scoreAction(o, view, me, prey, trace);
+        return this.scoreAction(o, view, me, prey, trace) - this.surchargePrice(o, view);
 
       case "endMinionPhase":
         // Slightly worse than passing, so the AI does not close its phase
@@ -922,6 +940,9 @@ export class HeuristicAgent implements Agent {
         if (o.params["act"] === "ownStrike") {
           return this.scoreOwnStrike(o.params, view, me);
         }
+        // THE RANGE, SET FOR THE ROUND (Cailean, Michael diCarlo, Omael
+        // Kuman). docs/sabbat-clans-design.md §8
+        if (o.setsRange) return this.scoreSetRange(o.setsRange, view, me);
         if (o.params["act"] === "aggravated") {
           const spend = Number(o.params["blood"]);
           return this.aggravationPays(view, me, spend) ? w.playCard - spend * 0.5 : w.selfOustGuard;
@@ -974,6 +995,41 @@ export class HeuristicAgent implements Agent {
           if (!from || !to || from.blood - to.blood < 2) return -1;
           return w.playCard + (from.blood - to.blood) * 0.1;
         }
+        // BLOOD FROM ONE OF MY VAMPIRES TO ANYBODY'S (Kyle Strathcona): by
+        // the same measure, but never to a rival's.
+        // docs/sabbat-clans-design.md §8
+        if (o.params["act"] === "bloodTo") {
+          const from = findMinion(view, o.params["from"] ?? "")?.m;
+          const to = findMinion(view, o.params["to"] ?? "");
+          if (to?.seat !== me || !from || from.blood - to.m.blood < 2) return w.selfOustGuard;
+          return w.playCard + (from.blood - to.m.blood) * 0.1;
+        }
+        // A CARD BURNED ONCE TO UNLOCK ITS VAMPIRE (Zillah's Tears): for a
+        // second action in my own turn, or for a block that reaches an
+        // action aimed at me. Otherwise it keeps. Not from torpor.
+        // docs/sabbat-clans-design.md §8
+        if (o.params["act"] === "burnToUnlock") {
+          const mine = findMinion(view, o.params["minion"] ?? "")?.m;
+          if (!mine || mine.inTorpor) return w.selfOustGuard;
+          if (dp.window === "turn.minion") return mine.blood > 0 ? w.playCard : w.selfOustGuard;
+          const act = view.action;
+          if (!act || act.actingSeat === me || act.target !== me || act.attempt?.wouldSucceed) return w.selfOustGuard;
+          return act.stealth <= (act.intercept[mine.id] ?? 0) ? w.playCard : w.selfOustGuard;
+        }
+        // MY OWN MASTER, OFF MY OWN VAMPIRE (Talons of the Dead): it was put
+        // there for what it gives, which the blood it costs doesn't undo.
+        // docs/sabbat-clans-design.md §8
+        if (o.params["act"] === "burnFromBearer") return w.selfOustGuard;
+        // THE EDGE FOR A COUNTER THAT HURTS MY MINIONS (Deploy the Hand): in
+        // my own unlock phase, once the Edge has paid its pool, and only with
+        // a minion to spare the damage. Until then the Edge keeps. Its effect
+        // comes at the end of the phase anyway, so never early.
+        // docs/sabbat-clans-design.md §8
+        if (o.params["act"] === "seatCounterNow") return -w.playCard;
+        if (o.params["act"] === "seatCounterEdge") {
+          const ready = seatOf(view, me)?.minions.some((m) => !m.inTorpor) === true;
+          return dp.window === "turn.unlock" && ready ? Math.min(w.playCard, w.gainEdge - 0.5) : -w.playCard;
+        }
         // A HAND CARD FOR THE ONE IN STORE (Storage Annex): never. The card
         // sets no limit, and a bot has no way to say which of the two is
         // better, so each swap looked as good as the last, and it swapped
@@ -983,6 +1039,14 @@ export class HeuristicAgent implements Agent {
         // the pool is spare, by `payToCancel`'s measure.
         if (o.params["act"] === "poolUnlock") {
           return poolAfter(view, me, Number(o.params["pool"])) >= w.poolFloor + 2 ? w.playCard : w.selfOustGuard;
+        }
+        // POOL NOW FOR BLOOD TO CASH LATER (Powerbase: New York): only onto
+        // an empty card, so each further master phase action cashes what is
+        // there, and only when the pool is spare, by `payToCancel`'s measure.
+        // docs/blood-banking-locations-design.md §2
+        if (o.params["buys"] !== undefined) {
+          const spare = poolAfter(view, me, Number(o.params["buys"])) >= w.poolFloor + 2;
+          return spare && Number(o.params["held"]) === 0 ? w.playCard : w.selfOustGuard;
         }
         // A VAMPIRE'S TURN FOR ANOTHER MASTER (Isanwayen): only with a
         // master card in hand that the actions left can't play.
@@ -1007,6 +1071,16 @@ export class HeuristicAgent implements Agent {
           const spare = mine !== undefined && mine.blood > Number(o.params["blood"]);
           return spare && o.params["enough"] === "1" ? w.playCard : w.selfOustGuard;
         }
+        // BLOOD FOR A SMALLER BLEED (Greta Kircher): a point of pool for a
+        // point of blood, but not the last one (p. 21), not for a bleed that
+        // is already worth nothing, and not while a block is stopping it.
+        // docs/sabbat-clans-design.md §8
+        if (o.params["act"] === "reduceBleed") {
+          const mine = findMinion(view, o.params["minion"] ?? "")?.m;
+          const spare = mine !== undefined && mine.blood > Number(o.params["blood"]);
+          const stopped = view.action?.attempt?.wouldSucceed === true;
+          return spare && !stopped && (view.action?.bleed ?? 0) > 0 ? w.playCard : w.selfOustGuard;
+        }
         // BLOOD FOR STRENGTH ALL COMBAT (Xaviar): when his hands don't already
         // finish the fight, the added strength counts, and he keeps enough
         // blood to stand what comes back. docs/anarchs-design.md §8.6
@@ -1022,6 +1096,15 @@ export class HeuristicAgent implements Agent {
         if (o.params["act"] === "turnVotes") {
           const worth = this.silenceWorth(view, me, o.params["target"] ?? "");
           return worth > 0 ? w.pass + worth : w.selfOustGuard;
+        }
+        // BLOOD OR A LOCK TO MAKE A VAMPIRE ABSTAIN (Quentin, Demonstration):
+        // only one that voted against what I want, because it works once, and
+        // never with the last blood (p. 21). docs/sabbat-clans-design.md §8
+        if (o.params["act"] === "silence") {
+          const user = findMinion(view, o.params["minion"] ?? "")?.m;
+          const spare = user === undefined || user.blood > Number(o.params["blood"]);
+          const worth = this.silenceWorth(view, me, o.params["target"] ?? "");
+          return spare && worth > 1 ? w.pass + worth : w.selfOustGuard;
         }
         // MASTER CARDS FOR INTERCEPT (Angelica): only when the hand holds
         // enough of them to reach the action.
@@ -1064,6 +1147,11 @@ export class HeuristicAgent implements Agent {
           if (!named || o.onTarget === "nothing") return w.selfOustGuard;
           if ((o.onTarget === "helps") !== (named.seat === me)) return w.selfOustGuard;
         }
+        // EQUIPMENT TAKEN FROM MY OWN MINION (Alexis Sorokin): an action
+        // spent to move my own card. docs/red-list-design.md §8
+        if (o.params["stealsFrom"] !== undefined && findMinion(view, o.params["stealsFrom"])?.seat === me) {
+          return w.selfOustGuard;
+        }
         // STEALTH TAKEN FROM A MINION (Darksight): burning the card helps
         // only its bearer, so only this seat's own.
         // docs/lasombra-design.md §8.4
@@ -1071,6 +1159,13 @@ export class HeuristicAgent implements Agent {
           .flatMap((s) => s.minions)
           .find((m) => m.attached.some((p) => p.card.id === o.source && p.statics.stealthWhenBleeding));
         if (marked && findMinion(view, marked.id)?.seat !== me) return w.selfOustGuard;
+        // A CARD THAT MAKES ITS BEARER RED LIST (Trumped-Up Charges):
+        // burning it helps only its bearer, so only this seat's own.
+        // docs/red-list-design.md §8
+        const outlaw = view.seats
+          .flatMap((s) => s.minions)
+          .find((m) => m.attached.some((p) => p.card.id === o.source && p.card.id !== m.id && p.tags.includes(RED_LIST_TAG)));
+        if (outlaw && findMinion(view, outlaw.id)?.seat !== me) return w.selfOustGuard;
         // A VAMPIRE BORROWED FOR THE TURN (Gengis): one action spent for one
         // of his. Off the prey while he's unlocked, it also takes a blocker
         // away, so it comes just before a bleed that he'd make as well as
@@ -1104,8 +1199,15 @@ export class HeuristicAgent implements Agent {
         // Never the last blood (burning Bonecraft costs 2): a vampire on 0
         // must hunt (p. 21).
         const actor = findMinion(view, o.minion)?.m;
-        const blood = o.cost?.blood ?? 0;
+        const blood = (o.cost?.blood ?? 0) + (o.surcharge ?? 0);
         if (actor && blood > 0 && actor.blood <= blood) return w.selfOustGuard;
+        // A GRANTED BLEED (Codex of the Edenic Groundskeepers, Donatien) is
+        // worth what the basic one is, less its cost, and past the prey it's
+        // as poor as any other. docs/sabbat-clans-design.md §8
+        if (o.bleedAt) {
+          if (o.bleedAt.seat !== prey) return w.bleedNonPrey;
+          return this.bleedPrice(view, prey, o.bleedAt.amount) - blood * 0.5;
+        }
         // A RUSH THAT BURNS THE EDGE (Hrothulf): the Edge is a pool next
         // turn and a vote until then, so only for a fight that one strike
         // wins and that the actor walks away from. Otherwise below passing.
@@ -1115,6 +1217,21 @@ export class HeuristicAgent implements Agent {
           const wins = actor && foe && fells(power(actor), foe) && !fells(power(foe), actor);
           return wins ? w.playCard : Math.min(0, w.pass - 1);
         }
+        // DAMAGE AS AN ACTION (Marijava Thuggee): worth a won fight when it
+        // sends the target to torpor, and the prey's before anyone else's.
+        // Otherwise it only wounds, so it comes after a bleed.
+        // docs/sabbat-clans-design.md §8
+        if (o.params["damage"] !== undefined) {
+          const hit = findMinion(view, o.params["target"] ?? "");
+          if (!hit) return w.selfOustGuard;
+          const share = RUSH_SHARE[relationTo(view, me, hit.seat)];
+          const downs = fells(Number(o.params["damage"]), hit.m);
+          return w.playCard / 2 + share * (downs ? w.strikeLethal + w.playCard : w.playCard / 4);
+        }
+        // A COUNTER TOWARD BURNING A RIVAL'S LOCATION (Dominique): the burn,
+        // shared among the actions that it still takes.
+        // docs/sabbat-clans-design.md §8
+        if (o.params["left"] !== undefined) return w.playCard / Number(o.params["left"]);
         // AN ACTION THAT ONLY DRAWS (Beckett): new cards for old, worth half
         // a card, so after a bleed or a hunt that's needed. Not from a
         // library that is about to run out.
@@ -1308,6 +1425,16 @@ export class HeuristicAgent implements Agent {
       return o.params["dead"] === "1" && payer && payer.blood > 2 ? base + 1 : base - 1;
     }
 
+    // A LOCK TO DISCARD THE CARD JUST SEEN on another library (Courier): only
+    // a reaction that my prey could play, which is what stops my next bleed.
+    // For anything else, the ally is worth more unlocked, for his own bleed.
+    // The engine says which card it is, to this seat alone.
+    // docs/sabbat-clans-design.md §8
+    if (o.params["bledCard"] === "discard") {
+      const stopsMe = o.params["reaction"] === "1" && o.params["dead"] !== "1";
+      return stopsMe && o.params["pile"] === preyOf(view, me) ? base + 1 : base - 1;
+    }
+
     // PAY TO CARRY ON BLOCKING, or resign for nothing (Tenebrous Form): the
     // judgement `scoreBlock` makes of a block at that price, against passing.
     // An ally that pays its last life is burned, and blocks nothing.
@@ -1363,11 +1490,31 @@ export class HeuristicAgent implements Agent {
       }
       return base + 1 / Math.max(1, m.capacity - (m.corruption?.[me] ?? 0));
     }
+    // WHICH OF MY MINIONS TAKES DAMAGE THAT NOTHING PREVENTS (Deploy the
+    // Hand): the one with the most to spare. Torpor and a burned ally are the
+    // worst, then a vampire left with no blood (p. 21), and an ally never gets
+    // its life back. docs/sabbat-clans-design.md §8
+    if (o.params["suffers"] !== undefined) {
+      const m = findMinion(view, o.params["minion"] ?? "")?.m;
+      if (!m) return base;
+      const n = Number(o.params["suffers"]);
+      const spare = m.blood - n;
+      if (m.kind === "ally" ? spare <= 0 : spare < 0) return base - 6 - m.capacity * 0.3;
+      return base - (m.kind === "ally" ? 2 : 0) - (spare === 0 ? 1.5 : 0) + Math.min(spare, 8) * 0.1;
+    }
     // WHOM TO HELP (Bloodlust's press and rush): my own, never a rival's.
     // docs/bearer-rush-grants-design.md §9.3
     if (o.params["helps"] === "1") {
       return findMinion(view, o.params["minion"] ?? "")?.seat === me ? base : w.selfOustGuard;
     }
+    // WHOSE TITLE TO TAKE (Inquisition), best first, and when to stop: each
+    // Methuselah who is named can try to block, so a bishop across the table
+    // isn't worth a pick. docs/sabbat-clans-design.md §8
+    if (o.params["strips"] !== undefined) {
+      const worth = this.stripWorth(view, me, o.params["minion"] ?? "", Number(o.params["strips"]));
+      return worth > 0 ? base + worth : w.selfOustGuard;
+    }
+    if (o.params["picked"] === "1") return base + STRIP_ENOUGH;
     if (o.params["coerces"] === "1" && view.referendum) {
       const answer = o.params["answer"];
       if (answer === "abstain") return base + 1;
@@ -1427,6 +1574,15 @@ export class HeuristicAgent implements Agent {
     // its life, and it declines an optional frame that only takes pool.
     if (pay === "pool") {
       return base + (w.choicePayBloodEmpty - 1) * this.poolUrgency(view, me);
+    }
+    // A VAMPIRE INSTEAD OF THE POOL (Antediluvian Awakening): only when the
+    // pool would be the last, because the card taxes the whole table. Then the
+    // one that is worth least: in torpor first, and then the smallest.
+    // docs/sabbat-clans-design.md §8
+    if (pay === "vampire") {
+      const given = findMinion(view, o.params["pick"] ?? "")?.m;
+      if (!given || poolAfter(view, me, Number(o.params["amount"])) > 0) return w.selfOustGuard;
+      return base + (given.inTorpor ? 1 : 0) - given.capacity * 0.05;
     }
     if (pay === "blood") {
       const payer = o.params["pick"] ? findMinion(view, o.params["pick"]) : null;
@@ -1625,6 +1781,20 @@ export class HeuristicAgent implements Agent {
     return wait ? w.influenceTransfer / 2 : w.mergeVampires;
   }
 
+  /**
+   * What a directed action's extra blood is worth (Talons of the Dead): half
+   * a point each, as a granted action's cost is. When it's the last blood,
+   * the next turn goes to a hunt as well (p. 21), so that hunt is its price.
+   * A bleed that ousts is still worth far more.
+   * docs/sabbat-clans-design.md §8
+   */
+  private surchargePrice(o: Extract<LegalOption, { kind: "takeAction" }>, view: PlayerView): number {
+    const blood = o.surcharge ?? 0;
+    if (blood === 0) return 0;
+    const actor = findMinion(view, o.minion)?.m;
+    return blood * 0.5 + (actor && actor.blood <= blood ? this.w.hunt + 2 : 0);
+  }
+
   private scoreAction(
     o: Extract<LegalOption, { kind: "takeAction" }>,
     view: PlayerView,
@@ -1727,7 +1897,9 @@ export class HeuristicAgent implements Agent {
   ): number {
     const w = this.w;
     const ref = view.referendum;
-    const cost = (o.toll ?? 0) * w.voteTollCost;
+    // Blood is blood, whether it's burned to cast or once the votes are
+    // tallied (Hartmut Stover).
+    const cost = ((o.toll ?? 0) + (o.tallyTax ?? 0)) * w.voteTollCost;
 
     // NEVER PAY INTO A SETTLED REFERENDUM. "More for than against passes,
     // ties fail" (p. 28) — and the engine has already worked out that no
@@ -1848,6 +2020,11 @@ export class HeuristicAgent implements Agent {
       }
     }
 
+    // Deploy the Hand's counters.
+    const wounds = this.woundsWorth(view, me, ref.terms["wounds"]);
+    value += wounds;
+    if (wounds !== 0) trace?.({ kind: "other" }, wounds);
+
     // Free States Rant's allocation.
     for (const share of ref.terms["burns"]?.split(",") ?? []) {
       const [id, points] = share.split("=");
@@ -1924,6 +2101,15 @@ export class HeuristicAgent implements Agent {
       const worth = this.bloodBurnWorth(view, me, burnsFrom, Number(o.params["points"]));
       return w.answerChoice + worth - (own ? 1 : 0);
     }
+    if (o.params["wounds"] !== undefined) {
+      return w.answerChoice + this.woundsWorth(view, me, o.params["wounds"]);
+    }
+    // Trumped-Up Charges: the rival minion that I can hunt best. Its
+    // controller gets votes too, for every rival alike.
+    if (o.params["hunted"] !== undefined) {
+      const worth = this.outlawWorth(view, me, o.params["minion"] ?? "");
+      return worth > 0 ? w.answerChoice + worth : w.selfOustGuard;
+    }
     if (o.burnsCardOf !== undefined) return w.answerChoice + (o.burnsCardOf === me ? -2 : 0.5);
     if (!o.perSeat) return w.answerChoice;
     let value = w.answerChoice;
@@ -1977,6 +2163,52 @@ export class HeuristicAgent implements Agent {
     return w.pass - 1;
   }
 
+  /**
+   * Which range to set for the round, by `scoreManeuver`'s question: who can
+   * strike there? Long with a strike that reaches. Without one, close, which
+   * also stops the other minion from maneuvering away; but long when this
+   * fight is being lost, because no hand strike lands there (p. 29), unless
+   * the other minion carries a gun. The other range is worth less than
+   * passing. A range that costs blood is bought only where it changes
+   * something: never close against bare hands, and never with the last blood
+   * (p. 21). docs/sabbat-clans-design.md §8
+   */
+  private scoreSetRange(
+    r: { to: "close" | "long"; blood: number; rangedStrikeAvailable?: boolean },
+    view: PlayerView,
+    me: SeatId,
+  ): number {
+    const w = this.w;
+    const { mine, foe, lethal, losing } = this.fight(view, me);
+    if (r.blood > 0 && (mine?.blood ?? 0) <= r.blood) return w.selfOustGuard;
+    const armed = r.rangedStrikeAvailable === true;
+    const foeShoots = foe?.attached.some((p) => p.tags.includes("gun")) === true;
+    const hide = !armed && !foeShoots && losing && !lethal;
+    if (r.to !== (armed || hide ? "long" : "close")) return w.pass - 1;
+    if (r.to === "close" && r.blood > 0 && !foeShoots) return w.pass - 1;
+    return (hide ? w.dodgeWhenLosing : armed ? w.maneuverToOpen : w.playCard) - r.blood * 0.5;
+  }
+
+  /** What damage to a minion of each of these Methuselahs, in every unlock
+   *  phase of theirs, is worth to this seat (Deploy the Hand): as 1.5 pool a
+   *  seat. docs/sabbat-clans-design.md §8 */
+  private woundsWorth(view: PlayerView, me: SeatId, seats: string | undefined): number {
+    return (seats ?? "")
+      .split(",")
+      .filter(Boolean)
+      .reduce((n, seat) => n - 1.5 * this.poolWeight(view, me, seat), 0);
+  }
+
+  /** What taking this vampire's title and doing it this much damage is worth
+   *  (Inquisition): a vote for the rest of the game, some blood, and much
+   *  more when it goes to torpor. By `RUSH_SHARE`, so 0 for my own. */
+  private stripWorth(view: PlayerView, me: SeatId, minion: string, damage: number): number {
+    const t = findMinion(view, minion);
+    if (!t || t.seat === me) return 0;
+    const downs = !t.m.inTorpor && fells(damage, t.m);
+    return RUSH_SHARE[relationTo(view, me, t.seat)] * (1 + (downs ? 2 : 0.5));
+  }
+
   /** What taking this vampire's votes is worth: the most when it cast them
    *  the way this seat doesn't want, something when it hasn't voted, and less
    *  than nothing when it's on this seat's side. */
@@ -1986,6 +2218,10 @@ export class HeuristicAgent implements Agent {
     if (!ref || !t) return 0;
     if (t.seat === me) return -2;
     const cast = ref.cast?.[minion];
+    // The calling vampire will vote for its own referendum.
+    if (cast === undefined && minion === ref.callingMinion) {
+      return this.referendumValue(ref, view, me) < 0 ? 1 : -1;
+    }
     if (cast === undefined) return 1;
     return cast === this.referendumValue(ref, view, me) > 0 ? -1 : 3;
   }
@@ -2054,10 +2290,15 @@ export class HeuristicAgent implements Agent {
     // this to build the option in the first place, so asking it is both
     // cheaper and safer than re-deriving from the view
     // (docs/richer-options-design.md §1).
-    if (!o.wouldSucceed) return -Infinity;
+    //
+    // One that this minion can pay to win (Matteus) can succeed, when it
+    // keeps some blood (p. 21), and it ends the loop too: each attempt
+    // burns blood, or the price is out of reach the next time.
+    const price = o.wouldSucceed ? 0 : (o.interceptPrice ?? Infinity);
+    if (price > 0 && blocker.blood - o.toll <= price) return -Infinity;
     // The toll is paid to ATTEMPT, not to succeed — so it is a real cost
     // even on a block that works.
-    const toll = o.toll;
+    const toll = o.toll + price;
 
     // What is the action worth stopping? A bleed at us is pool; anything
     // else is worth less.
@@ -2327,9 +2568,10 @@ export class HeuristicAgent implements Agent {
     // (docs/richer-options-design.md §2).
     const pool = seatOf(view, me)?.pool ?? 0;
     // `more` is the card that the action equips or employs (Jack of Both
-    // Sides), or a rescue's tax: paid as the action resolves.
+    // Sides), or a rescue's tax: paid as the action resolves. `surcharge` is
+    // a directed action's extra blood (Talons of the Dead).
     const cost = {
-      blood: (o.cost?.blood ?? 0) + (o.more?.blood ?? 0),
+      blood: (o.cost?.blood ?? 0) + (o.more?.blood ?? 0) + (o.surcharge ?? 0),
       pool: (o.cost?.pool ?? 0) + (o.more?.pool ?? 0),
     };
 
@@ -2563,6 +2805,19 @@ export class HeuristicAgent implements Agent {
       if (x > against.length || payer.blood - cost.blood - x <= 0) return w.selfOustGuard;
       silenced = x * 0.5 + (o.mode === "superior" ? 0.1 : 0);
     }
+    // ONE NAMED VAMPIRE'S VOTES (Pulling Strings, Confusion of the Eye): not
+    // my own vampire's, and not votes that go my way. Turning them (Kindred
+    // Manipulation) is only for votes already cast against me, to my side.
+    // docs/sabbat-clans-design.md §8
+    const silences = view.referendum !== undefined && (o.effects ?? []).some((e) => e.tag === "silence");
+    if (view.referendum && silences) {
+      const worth = this.silenceWorth(view, me, o.params["target"] ?? "");
+      const way = o.params["way"];
+      const wanted = this.referendumValue(view.referendum, view, me) > 0;
+      if (worth <= (way === undefined ? 0 : 1)) return w.selfOustGuard;
+      if (way !== undefined && (way === "for") !== wanted) return w.selfOustGuard;
+      silenced = worth * 0.5;
+    }
 
     // NEVER CANCEL YOUR OWN CARD. Inside another card's as-played window a
     // "deny" play is a cancel of that card (p. 7), and Direct Intervention
@@ -2612,10 +2867,37 @@ export class HeuristicAgent implements Agent {
             e.tag === "damage" ||
             e.tag === "poolDrain" ||
             e.tag === "steal" ||
+            e.tag === "silence" ||
+            e.tag === "makesRedList" ||
             e.tag === "rush",
         );
         if (!hostile) return w.selfOustGuard;
       }
+    }
+
+    // A RUSH THAT PAYS MORE AGAINST A RED LIST MINION (Big Game): the credit
+    // and the unlock are worth about a card, by whose minion it is.
+    // docs/red-list-design.md §8
+    if (onTarget && (o.effects ?? []).some((e) => e.tag === "huntsRedList")) {
+      const quarry = findMinion(view, onTarget);
+      if (quarry && isRedList(quarry.m)) prize += RUSH_SHARE[relationTo(view, me, quarry.seat)];
+    }
+
+    // MAKING A MINION RED LIST (Red List, and Trumped-Up Charges, whose
+    // minion is chosen in the terms): never my own, and worth most on one
+    // that a vampire of mine can beat. docs/red-list-design.md §8
+    if ((o.effects ?? []).some((e) => e.tag === "makesRedList")) {
+      const worth = onTarget
+        ? this.outlawWorth(view, me, onTarget)
+        : Math.max(
+            0,
+            ...view.seats
+              .flatMap((s) => s.minions)
+              .filter((m) => !m.inTorpor && !isRedList(m))
+              .map((m) => this.outlawWorth(view, me, m.id)),
+          );
+      if (worth <= 0) return w.selfOustGuard;
+      prize += worth;
     }
 
     // DAMAGE THAT NAMES ITS TARGET (Shadow Twin) can name this seat's own
@@ -2645,6 +2927,42 @@ export class HeuristicAgent implements Agent {
         : (bearer?.attached.find((p) => p.card.id === onTarget)?.life ?? Infinity);
       if (life <= hurt) prize += 1;
       else if (named?.m.inTorpor) prize -= 0.5;
+    }
+
+    // LOCKING A MINION OR BURNING ITS HAVEN (Brick Laying): the prey's first,
+    // because its unlocked minions block. A minion in torpor blocks nobody,
+    // and a locked one only takes the damage. docs/sabbat-clans-design.md §8
+    if (onTarget && (o.effects ?? []).some((e) => e.tag === "locksTarget")) {
+      const named = findMinion(view, onTarget);
+      const seat =
+        named?.seat ??
+        view.seats.flatMap((s) => s.minions).find((m) => m.attached.some((p) => p.card.id === onTarget))
+          ?.controller;
+      if (seat === undefined || seat === me) return w.selfOustGuard;
+      const works = named === null || (!named.m.locked && !named.m.inTorpor);
+      prize += RUSH_SHARE[relationTo(view, me, seat)] * (works ? 1 : 0.2);
+    }
+
+    // BURNING A VAMPIRE (Out of Control, Toy Chest Test, Vulnerability): never
+    // my own, and worth about the pool its controller put into it, less for
+    // one in torpor. A vampire across the table isn't worth the card.
+    // docs/sabbat-clans-design.md §8
+    if (onTarget && (o.effects ?? []).some((e) => e.tag === "burnsVampire")) {
+      const burned = findMinion(view, onTarget);
+      if (!burned || burned.seat === me) return w.selfOustGuard;
+      const share = RUSH_SHARE[relationTo(view, me, burned.seat)];
+      prize += (share * (2 + burned.m.capacity)) / (burned.m.inTorpor ? 2 : 1);
+    }
+
+    // TAKING TITLES (Inquisition): the rivals' that are worth choosing, and
+    // nothing when the only bishops are my own or across the table. The picks
+    // that follow are scored the same way, in `scoreChoice`.
+    // docs/sabbat-clans-design.md §8
+    if (o.mayStrip) {
+      const { minions, damage } = o.mayStrip;
+      const worth = minions.map((id) => this.stripWorth(view, me, id, damage)).filter((n) => n > STRIP_ENOUGH);
+      if (worth.length === 0) return w.selfOustGuard;
+      prize += worth.reduce((a, b) => a + b, 0);
     }
 
     // BURNING A LOCATION that may be this seat's own (Goblinism, Rampage):
@@ -2679,6 +2997,16 @@ export class HeuristicAgent implements Agent {
       const freed = findMinion(view, onTarget ?? "");
       if (!freed || freed.seat !== me || freed.m.locked || freed.m.inTorpor) return w.selfOustGuard;
       prize += freed.m.bleedAmount * 0.5;
+    }
+
+    // UNLOCKING ITS OWN ACTOR AND ANOTHER (Patronage) comes before that
+    // actor's bleed, which is still there afterward, so it's worth that bleed
+    // and a little more. It's worth nothing for one in torpor, which can't
+    // act or block. docs/sabbat-clans-design.md §8
+    if (payer && (o.effects ?? []).some((e) => e.tag === "unlocksActor")) {
+      const other = findMinion(view, onTarget ?? "")?.m;
+      if (!other || other.inTorpor) return w.selfOustGuard;
+      prize += w.bleedPrey + payer.bleedAmount * w.bleedPerPoint + 0.5;
     }
 
     // THE GRADIENT, above the cliff. A point of pool is dearer the less
@@ -2765,6 +3093,18 @@ export class HeuristicAgent implements Agent {
     const falls = fells(power(target.m), attacker, attacker.blood - spend);
     const share = RUSH_SHARE[relationTo(view, me, target.seat)];
     return (w.rush + (wins ? w.strikeLethal : 0)) * share - (falls ? RUSH_INTO_TORPOR : 0);
+  }
+
+  /** What it's worth to make this minion Red List (p. 41): nothing on my
+   *  own, and more on one that a ready vampire of mine would beat, since I
+   *  can then mark it and fight it. docs/red-list-design.md §8 */
+  private outlawWorth(view: PlayerView, me: SeatId, id: string): number {
+    const t = findMinion(view, id);
+    if (!t || t.seat === me) return 0;
+    const beaten = (seatOf(view, me)?.minions ?? []).some(
+      (m) => m.kind === "vampire" && !m.inTorpor && m.blood > 1 && fells(power(m), t.m) && !fells(power(t.m), m, m.blood - 1),
+    );
+    return RUSH_SHARE[relationTo(view, me, t.seat)] * (beaten ? 2 : 0.5);
   }
 
   /**

@@ -132,6 +132,8 @@ describe("the reader deals an equipment card or retainer by its outside", () => 
 
   it("a weapon's header gives its tags: a gun, a melee weapon", () => {
     const gun = handCardDef(card("Kpist m/45"));
+    // Built since Bundle I wave I9. Hand play refuses each melee weapon that's
+    // still unbuilt, and only the header is read here.
     const club = handCardDef(card("Poker"));
     if (!("def" in gun) || !("def" in club)) throw new Error("refused");
     expect(gun.def.weapon).toEqual({ gun: true });
