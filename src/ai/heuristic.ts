@@ -1344,6 +1344,25 @@ export class HeuristicAgent implements Agent {
       const intercept = m.attached.reduce((n, p) => n + (p.statics.intercept ?? 0), 0);
       return base + (m.locked || m.inTorpor ? 0 : 1 + intercept);
     }
+    // WHICH MINION OF THE METHUSELAH I BLED TO HINDER (Break the Bonds, The
+    // Platinum Protocol): never one of my own. No redirect in the pool sends
+    // a bleed back to its own Methuselah, so that is a guard, not a case
+    // that comes up. docs/secure-haven-design.md §4
+    const hinders = o.params["hinders"];
+    if (hinders !== undefined) {
+      const held = findMinion(view, o.params["pick"] ?? "");
+      if (!held) return base;
+      if (held.seat === me) return w.selfOustGuard;
+      const m = held.m;
+      // A lock stops a blocker, so the best one of those, and one in torpor
+      // blocks nothing. Counters pay off in numbers on one minion (Cave of
+      // Apples steals at its capacity), so the one closest to that.
+      if (hinders === "lock") {
+        const intercept = m.attached.reduce((n, p) => n + (p.statics.intercept ?? 0), 0);
+        return base + (m.inTorpor ? 0 : 1 + intercept);
+      }
+      return base + 1 / Math.max(1, m.capacity - (m.corruption?.[me] ?? 0));
+    }
     // WHOM TO HELP (Bloodlust's press and rush): my own, never a rival's.
     // docs/bearer-rush-grants-design.md §9.3
     if (o.params["helps"] === "1") {
