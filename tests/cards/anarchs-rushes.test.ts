@@ -267,14 +267,17 @@ describe("Hrothulf (200608) — burn the Edge to enter combat", () => {
     }
 
     it("burns the Edge for a fight that one strike wins", () => {
-      const v = values(1);
+      const v = values(0);
       expect(v.rush).toBeGreaterThan(v.pass);
     });
 
     it("NEGATIVE: doesn't burn it for a fight that it can't win at once, or might not walk away from", () => {
       const healthy = values(4);
       expect(healthy.rush).toBeLessThan(healthy.pass);
-      const deadly = values(1, 6);
+      // A vampire on 1 blood mends his 1 damage and stays up (p. 31).
+      const mends = values(1);
+      expect(mends.rush).toBeLessThan(mends.pass);
+      const deadly = values(0, 6);
       expect(deadly.rush).toBeLessThan(deadly.pass);
     });
   });

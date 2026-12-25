@@ -229,3 +229,23 @@ decisions took more than 100 ms, the same as before.
 The Bruiser can give up at most 0.13 victory points per seat to fight (owner,
 2026-12-24). That's what rushing cost it in the prototype, out of the 0.20 that
 it gained from bleed cards.
+
+## 10. When a strike ends a fight
+
+A vampire mends with its last blood and stays up, so it goes to torpor only when
+damage is more than its blood (p. 31). An ally is burned when damage reaches its
+life. The bots used the ally's rule for both, so they dodged strikes that they
+could mend, and counted on strikes that only emptied a vampire.
+
+`fells` in `src/ai/heuristic.ts` is now the one place that asks this. Strikes,
+dodges, presses, rushes, and the cards that weigh a fight all use it.
+
+The owner approved this fix on 2026-12-24. Bots rarely chose differently, about
+once in 2,200 decisions. Against 0.14.26, on seeds from 5001, nothing changed
+measurably:
+
+| Bots | Games | Victory points per seat |
+| --- | --- | --- |
+| Normal | 960 | 0.002 ±0.030 |
+| Bruiser | 960 | -0.016 ±0.020 |
+| Hard | 480 | 0.004 ±0.040 |

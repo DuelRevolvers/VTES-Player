@@ -21,7 +21,7 @@ import type { CombatFrame, GameState } from "../../src/engine/state.ts";
 import { threeSeatGame } from "../engine/fixtures.ts";
 
 /** Alice's V1 against Bob's W, at the range given. */
-function inCombat(range: "close" | "long", foeBlood = 1): GameState {
+function inCombat(range: "close" | "long", foeBlood = 0): GameState {
   const state = threeSeatGame();
   const foe = state.seats[1]!.minions.find((m) => m.id === "W")!;
   foe.blood = foeBlood;
@@ -75,23 +75,59 @@ describe("a hand strike at long range", () => {
   });
 
   it("does NOT collect the lethal bonus it cannot deliver", () => {
-    // The foe is on 1 blood, so a landed hand strike would end it (p. 31).
+    // The foe is on 0 blood, so a landed hand strike would end it (p. 31).
     // At long range it lands on nothing, and a dodge is worth more.
-    expect(decide(inCombat("long", 1), [HAND, DODGE])).toBe(DODGE.id);
+    expect(decide(inCombat("long", 0), [HAND, DODGE])).toBe(DODGE.id);
   });
 
   it("is still the right answer at CLOSE range", () => {
     // The negative control. Same fixture, same options, one fact
     // different — without this the test would pass on a policy that
     // simply hated hand strikes.
-    expect(decide(inCombat("close", 1), [HAND, GUN])).toBe(HAND.id);
-    expect(decide(inCombat("close", 1), [HAND, DODGE])).toBe(HAND.id);
+    expect(decide(inCombat("close", 0), [HAND, GUN])).toBe(HAND.id);
+    expect(decide(inCombat("close", 0), [HAND, DODGE])).toBe(HAND.id);
   });
 
   it("is taken when it is the ONLY option, unreachable or not", () => {
     // A strike must be chosen. The penalty has to lose to the other
     // strikes without making the option unpickable.
     expect(decide(inCombat("long"), [HAND])).toBe(HAND.id);
+  });
+});
+
+describe("what one strike does to a minion (p. 31)", () => {
+  // A vampire mends with its last blood and stays up, so it falls only to
+  // MORE damage than its blood. An ally is burned at its last life. The bots
+  // used the ally's rule for both. docs/ai-action-prices-design.md §10
+  const versus = (who: "V1" | "W", blood: number, kind: "vampire" | "ally"): string => {
+    const state = inCombat("close", 9);
+    for (const m of state.seats.flatMap((s) => s.minions)) {
+      if (m.id === "V1" || m.id === "W") Object.assign(m, { strength: 3, blood: 9 });
+      if (m.id === who) Object.assign(m, { blood, kind });
+    }
+    return decide(state, [HAND, DODGE]);
+  };
+
+  it("dodges when their strike is more than a vampire can mend", () => {
+    expect(versus("V1", 2, "vampire")).toBe(DODGE.id);
+    expect(versus("V1", 3, "vampire")).toBe(HAND.id);
+  });
+
+  it("dodges when their strike takes an ally's last life", () => {
+    expect(versus("V1", 3, "ally")).toBe(DODGE.id);
+    expect(versus("V1", 4, "ally")).toBe(HAND.id);
+  });
+
+  it("gives the finishing bonus only to a strike that finishes", () => {
+    const bonus = (blood: number, kind: "vampire" | "ally"): boolean => {
+      const state = inCombat("close", blood);
+      Object.assign(state.seats[1]!.minions.find((m) => m.id === "W")!, { kind });
+      state.seats[0]!.minions.find((m) => m.id === "V1")!.strength = 3;
+      const dp: DecisionPoint = { seq: 1, seat: "Alice", window: "combat.chooseStrike", options: [HAND] };
+      return new HeuristicAgent({ seed: 11 }).score(HAND, dp, viewFor(state, "Alice")) > 10;
+    };
+    expect([bonus(2, "vampire"), bonus(3, "vampire")]).toEqual([true, false]);
+    expect([bonus(3, "ally"), bonus(4, "ally")]).toEqual([true, false]);
   });
 });
 
