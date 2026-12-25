@@ -215,7 +215,7 @@ export const EFFECT_TAGS: Record<EffectPrimitive["kind"], PlayEffectTag | null> 
   strikeDodge: "prevent",
 
   // Positional advantage in a fight, which is not damage by itself.
-  actionEnterCombat: "combat",
+  actionEnterCombat: "rush",
   actionPairCombat: "combat",
   actorCombatRider: "combat",
   addStrength: "combat",

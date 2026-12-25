@@ -1,7 +1,7 @@
 # Action prices: why bots only bleed
 
-**Status: approved by the owner on December 24, 2026. Changes 1 and 2 are built
-(§3 and §4). Change 3 isn't, and the Bruiser question in §9 is open.**
+**Status: approved by the owner on December 24, 2026. All three changes are built
+(§3 to §5).**
 
 About 9 of 10 actions that a Normal bot takes are plain bleeds. This design has
 three separate changes, in build order. Each one gets its own bench and can ship
@@ -154,17 +154,39 @@ there. For Hard bots, 2.0% of decisions took more than 100 ms, the same as befor
 - **Price:** a new weight, `rush`, is worth its full value against the prey, 0.7
   of it against the predator, and 0.2 across the table. Add `strikeLethal`, on
   the same scale, when one hand strike would send the target to torpor. Take off
-  8 when the target's hand strike would do the same to the attacker.
-- **Default weight: 0,** with the old price of 2, so other styles play as they do
-  now. Every price tried on the default weights lost a little.
+  8 when the target's hand strike would do the same to the attacker. A vampire
+  goes to torpor when the damage is more than its blood, and an ally is burned
+  when the damage equals its life. The prototype counted equal damage for both.
+- **Default weight: 0,** with the old price of 2. Other styles can now rush a
+  rival when they have nothing better than a hunt or a pass, and never do it
+  instead of a bleed. Every higher price tried on the default weights lost a
+  little.
 - **Bruiser weight: 20,** just over its plain bleed of 19.
 
 The price reads strength and blood, not the combat cards in the bot's hand. So a
-Bruiser sometimes starts a fight that it has no cards for.
+Bruiser sometimes starts a fight that it has no cards for. It also leaves out the
+strength that a rush card adds, such as the +2 on Purity of the Beast. Rushes
+that a card in play grants aren't cards from hand, so this price doesn't cover
+them.
 
 **Prediction:** Bruisers rush in about 3% of their actions, and stay at least
 level with today's Bruiser. On the Anarchs table the prototype was behind by
 0.16 ±0.13, so that table is the one to watch.
+
+**Measured as built,** against the shipped bot (0.14.23, which has changes 1 and
+2), with seeds from 2001. The Bruiser has a second run, with seeds from 3001:
+
+| Bots | Games | Difference | Plain bleeds, new and old | Bum's Rush and Harass played, new and old |
+| --- | --- | --- | --- | --- |
+| Bruiser | 1,920 | **-0.070 ±0.037** | 71% and 75% | 1,056 and 9 |
+| Normal | 960 | 0.000 ±0.000 | 73% and 73% | 6 and 6 |
+| Hard | 480 | -0.008 ±0.016 | 68% and 68% | 6 and 0 |
+
+The tables are the same as in §3. For the Bruiser, the Anarchs table was at -0.09
+±0.08, the older decks at -0.09 ±0.06, and Brujah at -0.03 ±0.05. That is the
+price of fighting, and it's within the owner's limit (§9).
+No table was measurably worse for Normal or Hard bots. For Hard bots, 2.0% of
+decisions took more than 100 ms, the same as before.
 
 ## 6. Not proposed
 
@@ -199,11 +221,11 @@ level with today's Bruiser. On the Anarchs table the prototype was behind by
 4. Ship a change if no table is measurably worse, with one repeat on new seeds
    for a table that looks worse. Change 1 must also be measurably better overall.
    For change 3, that rule covers the default weights, and the Bruiser follows
-   the owner's answer in §9.
+   the owner's limit in §9.
 5. Update row 28 in `docs/anarchs-design.md` §7.
 
-## 9. Question for the owner
+## 9. The owner's limit for the Bruiser
 
-How much strength can the Bruiser give up to fight? At 20, rushing uses up about
-0.13 of the 0.20 victory points that it gains from bleed cards. The margins are
-about 0.1, so both numbers are rough. Ask before building change 3.
+The Bruiser can give up at most 0.13 victory points per seat to fight (owner,
+2026-12-24). That's what rushing cost it in the prototype, out of the 0.20 that
+it gained from bleed cards.

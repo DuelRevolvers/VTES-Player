@@ -7,7 +7,10 @@
  */
 
 import { describe, expect, it } from "vitest";
-import { HeuristicAgent } from "../../src/ai/heuristic.ts";
+import { HeuristicAgent, type Weights } from "../../src/ai/heuristic.ts";
+import { PLAYSTYLES } from "../../src/ai/playstyles.ts";
+import { cardSpecs } from "../../src/cards/effects/cards.ts";
+import { summariseMode } from "../../src/cards/effects/summary.ts";
 import { viewFor } from "../../src/engine/agent.ts";
 import { VtesEngine } from "../../src/engine/engine.ts";
 import { currentBleed } from "../../src/engine/index.ts";
@@ -173,5 +176,68 @@ describe("a political action reports what its referendum could do", () => {
     const engine = new VtesEngine(state, testRegistry);
     expect(plays(engine)).toHaveLength(1); // offered, and refused
     expect(choice(engine)).not.toMatch(/^play:/);
+  });
+});
+
+describe("a rush", () => {
+  const RUSH = "Bum's Rush";
+  const bot = (state: GameState, weights: Partial<Weights> = {}): Play | null => {
+    const dp = new VtesEngine(state, testRegistry).decision()!;
+    const id = new HeuristicAgent({ seed: 1, weights }).decide(dp, dp.options, viewFor(state, dp.seat));
+    return dp.options.find((o): o is Play => o.kind === "playCard" && o.id === id) ?? null;
+  };
+  const targets = (state: GameState): string[] =>
+    plays(new VtesEngine(state, testRegistry)).map((o) => o.params["target"]!);
+  /** Alice can only rush or pass. */
+  const noBleed = (): GameState => game(RUSH, { bledThisTurn: true });
+
+  it("is tagged on every card mode that enters combat, and only there", () => {
+    const modes = cardSpecs.flatMap((s) => s.modes.map((m) => ({ s, m })));
+    const rushes = modes.filter(({ m }) => m.effects.some((e) => e.kind === "actionEnterCombat"));
+    expect(rushes.length).toBeGreaterThan(0);
+    for (const { s, m } of modes) {
+      const tagged = summariseMode(s, m.effects).some((e) => e.tag === "rush");
+      expect(tagged, `${s.name} ${m.level}`).toBe(m.effects.some((e) => e.kind === "actionEnterCombat"));
+    }
+  });
+
+  it("isn't refused at a rival for being a gift, and keeps a card's price by default", () => {
+    expect(bot(noBleed())?.params["target"]).toMatch(/^(W|M)$/);
+    // With a bleed to take instead, only the Bruiser prefers the fight.
+    expect(bot(game(RUSH, {}))).toBeNull();
+  });
+
+  it("is never played on the bot's own minion", () => {
+    const state = noBleed();
+    state.seats[0]!.minions.push(makeMinion("V2", "Alice", { blood: 1, locked: true }));
+    for (const seat of state.seats.slice(1)) seat.minions = [];
+    expect(targets(state)).toContain("V2"); // offered, and refused
+    expect(bot(state)).toBeNull();
+    expect(bot(state, PLAYSTYLES.bruiser)).toBeNull();
+  });
+
+  it("is a Bruiser's choice over a plain bleed, at the prey first", () => {
+    const state = game(RUSH, {});
+    expect(targets(state).length).toBeGreaterThan(2); // the predator's too
+    expect(bot(state, PLAYSTYLES.bruiser)?.params["target"]).toMatch(/^(W|M)$/);
+
+    // One hand strike for 2 sends the vampire on 1 blood to torpor. The one on
+    // 2 blood mends with its last blood, and stays up.
+    for (const [w, m, best] of [[1, 2, "W"], [2, 1, "M"]] as const) {
+      state.seats[0]!.minions[0]!.strength = 2;
+      state.seats[1]!.minions[0]!.blood = w;
+      state.seats[1]!.minions[1]!.blood = m;
+      expect(bot(state, PLAYSTYLES.bruiser)?.params["target"]).toBe(best);
+    }
+  });
+
+  it("isn't worth it to a Bruiser that one strike back would send to torpor", () => {
+    const against = (strength: number): Play | null => {
+      const state = game(RUSH, { blood: 4 });
+      for (const m of state.seats.slice(1).flatMap((s) => s.minions)) Object.assign(m, { strength, blood: 5 });
+      return bot(state, PLAYSTYLES.bruiser);
+    };
+    expect(against(4)).not.toBeNull(); // 4 blood mends 4 damage
+    expect(against(5)).toBeNull();
   });
 });

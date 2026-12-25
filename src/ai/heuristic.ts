@@ -262,6 +262,14 @@ export interface Weights {
    * pays out later than any of them.
    */
   effectValue: Record<PlayEffectTag, number>;
+  /**
+   * Entering combat with the prey's minion by an action card (Bum's Rush).
+   * It takes the place of `playCard`, so it compares with `bleedPrey` plus
+   * the bleed. At 0, a rush keeps the price of any other card: every price
+   * tried on the default weights lost a little.
+   * docs/ai-action-prices-design.md §5
+   */
+  rush: number;
   /** Never oust yourself. Dominates everything. */
   selfOustGuard: number;
   /** Combat. */
@@ -599,7 +607,10 @@ export const DEFAULT_WEIGHTS: Weights = {
     hurtsActor: 0,
     handsThisAction: 0,
     cancelsAction: 0,
+    // Priced by its target in `rushPrice`, never flat.
+    rush: 0,
   },
+  rush: 0,
   selfOustGuard: -1000,
   strikeLethal: 12,
   strikeDamage: 2,
@@ -712,6 +723,12 @@ const BLEED_WORTH_TORPOR = 4;
 /** What's left of a referendum's price when this seat isn't ahead on votes.
  *  A guess that nothing has tuned. docs/ai-action-prices-design.md §4 */
 const CALL_WITHOUT_THE_VOTES = 0.4;
+
+/** What a rush is worth against each seat, as a share of `Weights.rush`, and
+ *  what it loses when the target would send the attacker to torpor.
+ *  docs/ai-action-prices-design.md §5 */
+const RUSH_SHARE = { me: 0, prey: 1, predator: 0.7, cross: 0.2 };
+const RUSH_INTO_TORPOR = 8;
 
 /** A rough "how hard does this minion hit" — printed strength plus any
  *  strength its attached cards advertise. The view shows attachments on
@@ -2537,10 +2554,20 @@ export class HeuristicAgent implements Agent {
     // (a corruption counter, a lock, a burn) and is a gift otherwise. So
     // an option that targets a minion this seat does not control has to
     // carry at least one effect that hurts, or it is not considered.
+    //
+    // A RUSH is the reverse: "enter combat with a minion" can name one of
+    // this seat's own, and a bot never attacks itself.
+    // docs/ai-action-prices-design.md §5
     const onTarget = o.params["target"];
+    const rushes = (o.effects ?? []).some((e) => e.tag === "rush");
     let prize = 0;
+    let fight = 0;
     if (onTarget) {
       const holder = findMinion(view, onTarget);
+      if (rushes && holder?.seat === me) return w.selfOustGuard;
+      if (rushes && holder && payer && w.rush > 0) {
+        fight = this.rushPrice(view, me, payer, holder, cost.blood) - w.playCard;
+      }
       if (holder && holder.seat !== me) {
         // A card that wins its bearer's votes (Political Struggle) goes on a
         // titled one. docs/lasombra-design.md §8.9
@@ -2551,7 +2578,8 @@ export class HeuristicAgent implements Agent {
             e.tag === "deny" ||
             e.tag === "damage" ||
             e.tag === "poolDrain" ||
-            e.tag === "steal",
+            e.tag === "steal" ||
+            e.tag === "rush",
         );
         if (!hostile) return w.selfOustGuard;
       }
@@ -2660,7 +2688,7 @@ export class HeuristicAgent implements Agent {
       if (o.referendum.choices.every(fatal)) return w.selfOustGuard;
       worth = Math.max(worth, this.callPrice(o.referendum, view, me));
     }
-    score += worth + prize + avoided - wound;
+    score += worth + prize + fight + avoided - wound;
     // A STRIKE THAT IS ALSO A DODGE (Stutter-Step superior) is worth what
     // its hand strike is, and the dodge on top when this minion is losing.
     // Unlike a plain dodge, that holds when the strike is lethal too:
@@ -2682,6 +2710,32 @@ export class HeuristicAgent implements Agent {
     const seat = target ? seatOf(view, target) : null;
     const lethal = seat && amount >= seat.pool ? 25 : 0;
     return this.w.bleedPrey + amount * this.w.bleedPerPoint + lethal;
+  }
+
+  /**
+   * What entering combat with a rival's minion is worth: most against the
+   * prey, and more when one hand strike would send the target to torpor (or
+   * burn it, for an ally). It loses worth when the target's hand strike would
+   * do that to the attacker, once the attacker has paid `spend` blood for the
+   * card. It reads strength and blood, not the combat cards in hand.
+   * docs/ai-action-prices-design.md §5
+   */
+  private rushPrice(
+    view: PlayerView,
+    me: SeatId,
+    attacker: MinionState,
+    target: { m: MinionState; seat: SeatId },
+    spend: number,
+  ): number {
+    const w = this.w;
+    // A vampire mends with its last blood and stays up, so it takes a point
+    // more (p. 31). An ally is burned at its last life.
+    const fells = (by: MinionState, m: MinionState, blood: number): boolean =>
+      power(by) >= (m.kind === "ally" ? blood : blood + 1);
+    const wins = fells(attacker, target.m, target.m.blood);
+    const falls = fells(target.m, attacker, attacker.blood - spend);
+    const share = RUSH_SHARE[relationTo(view, me, target.seat)];
+    return (w.rush + (wins ? w.strikeLethal : 0)) * share - (falls ? RUSH_INTO_TORPOR : 0);
   }
 
   /**

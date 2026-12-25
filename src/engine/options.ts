@@ -147,7 +147,11 @@ export type PlayEffectTag =
   | "cancelsAction"
   /** Looking at other Methuselahs' hands, and nothing else (Pulse of the
    *  Canaille basic). docs/tzimisce-design.md §8.9 */
-  | "look";
+  | "look"
+  /** An action that enters combat with the minion it names (Bum's Rush).
+   *  Apart from `combat`, which equipment and combat cards carry too: this
+   *  one is hostile to its target. docs/ai-action-prices-design.md §5 */
+  | "rush";
 
 /** One family of effect, with its size when it has one. An ABSENT amount
  *  means the effect is not counted in units (a cancel, a wake) — it does

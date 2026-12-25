@@ -73,9 +73,11 @@ export const PLAYSTYLES: Record<Playstyle, Partial<Weights>> = {
    *
    * Bleeds harder and values the bleed's size more, presses combat,
    * blocks less readily, and is markedly less afraid of a losing fight.
-   * Note it is NOT "combat" — §5 of the design doc records that this
-   * bucket holds stealth-bleed decks that never fight, so the style is
-   * about pressing an advantage rather than about punching.
+   * It starts fights when its deck holds the cards for them, just ahead of
+   * a plain bleed (19), and gives up a little strength to do it (owner,
+   * 2026-12-24). §5 of the design doc records that this bucket also holds
+   * stealth-bleed decks that never fight, and those have no rush to play.
+   * docs/ai-action-prices-design.md §5
    */
   bruiser: {
     bleedPrey: 16,
@@ -86,6 +88,7 @@ export const PLAYSTYLES: Record<Playstyle, Partial<Weights>> = {
     pressToFinish: 8,
     pressWhenLosing: -2,
     strikeDamage: 4,
+    rush: 20,
     hunt: 0,
     // It is in a RACE, and pool held back is tempo it never spends. The
     // lowest threshold of any style and the default floor: it will go
