@@ -1336,6 +1336,11 @@ export class HeuristicAgent implements Agent {
       const intercept = m.attached.reduce((n, p) => n + (p.statics.intercept ?? 0), 0);
       return base + (m.locked || m.inTorpor ? 0 : 1 + intercept);
     }
+    // WHOM TO HELP (Bloodlust's press and rush): my own, never a rival's.
+    // docs/bearer-rush-grants-design.md §9.3
+    if (o.params["helps"] === "1") {
+      return findMinion(view, o.params["minion"] ?? "")?.seat === me ? base : w.selfOustGuard;
+    }
     if (o.params["coerces"] === "1" && view.referendum) {
       const answer = o.params["answer"];
       if (answer === "abstain") return base + 1;
@@ -2516,6 +2521,9 @@ export class HeuristicAgent implements Agent {
     // SAVING MY OWN VAMPIRE FROM BEING BURNED (Reform Body): the window opens
     // only for its controller, and the superior gives the same and 2 blood.
     if (dp.window === "burning") return w.playCard + w.strikeLethal + (o.mode === "superior" ? 1 : 0);
+
+    // Bloodlust at an X that would have to help a rival's minion too.
+    if (o.helpsRival) return w.selfOustGuard;
 
     // "FORCE X VAMPIRES TO ABSTAIN" (Kindred Coercion), for X blood: one X
     // for each rival vampire that voted the way this seat doesn't want, and

@@ -39,6 +39,14 @@ const discarded = (state: GameState, who = "Alice"): string[] =>
   events(state, "CardDiscarded").filter((e) => e.seat === who).map((e) => e.cardId);
 const asked = (engine: VtesEngine) => (): boolean => offered(engine, DISCARD);
 
+/** Pass until the as-played window is closed, or a question is asked. */
+function closeWindow(engine: VtesEngine, state: GameState): void {
+  drive(
+    engine,
+    () => state.frames.at(-1)?.kind === "choice" || !state.frames.some((f) => f.kind === "cardPlay"),
+  );
+}
+
 /** Play it in the determine range step, resolve it, and stop at the first
  *  question it asks (or wherever `until` says). */
 function inEffect(engine: VtesEngine, until: () => boolean = asked(engine)): void {
@@ -129,15 +137,18 @@ describe("Infernal Pursuit [CEL]: the additional card", () => {
     discard(engine, "Alice-l1");
     drive(engine, strikeTime(engine, "Alice"));
     pick(engine, STEP);
+    closeWindow(engine, state);
     expect(asked(engine)()).toBe(true);
     expect(drawn(state).slice(2)).toEqual(["Alice-l2", "Alice-l3"]);
     discard(engine, "Alice-l3");
     drive(engine, at(engine, "Alice", "combat.press"));
     pick(engine, PRESS);
+    closeWindow(engine, state);
     discard(engine, "Alice-l5");
     drive(engine, () => combat(state)!.round === 2);
     drive(engine, strikeTime(engine, "Alice"));
     pick(engine, STEP);
+    closeWindow(engine, state);
     discard(engine, "Alice-l7");
     expect(drawn(state)).toHaveLength(8);
     expect(hand(state)).toEqual(["Alice-l0", "Alice-l2", "Alice-l4", "Alice-l6"]);
@@ -218,9 +229,10 @@ describe("Infernal Pursuit [CEL] and cancels", () => {
     discard(engine, "Alice-l1");
     drive(engine, strikeTime(engine, "Alice"));
     pick(engine, STEP);
-    discard(engine, "Alice-l3");
     drive(engine, can(engine, "play:Direct Intervention"));
     pick(engine, "play:Direct Intervention");
+    closeWindow(engine, state);
+    discard(engine, "Alice-l3");
     drive(engine, () => events(state, "CardCanceled").length === 1);
     expect(events(state, "CardCanceled").map((e) => e.name)).toEqual(["Stutter-Step"]);
     expect(drawn(state)).toHaveLength(4);
@@ -236,11 +248,13 @@ describe("Infernal Pursuit [CEL]: what it doesn't reach", () => {
     expect(hand(state)).toHaveLength(3);
     drive(engine, strikeTime(engine, "Alice"));
     pick(engine, "play:Dodge");
+    closeWindow(engine, state);
     expect(asked(engine)()).toBe(false);
     expect(hand(state)).toEqual(["Alice-h2", "Alice-l0"]);
     // Another card now: two in, one out, and the hand stays one short.
     drive(engine, at(engine, "Alice", "combat.press"));
     pick(engine, PRESS);
+    closeWindow(engine, state);
     discard(engine, "Alice-l3");
     expect(asked(engine)()).toBe(false);
     expect(hand(state)).toEqual(["Alice-l0", "Alice-l2"]);

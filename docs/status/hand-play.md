@@ -12,6 +12,8 @@ Everything approved is built, through §14.17.20 (0.13.77), and every question i
 
 An advanced vampire played by hand can merge with its base card (December 24, 2026; `docs/hand-play-merge-design.md`). Of the 39 whose base card can be in the same deck, 36 can merge.
 
+When an action's text can target your own side or another Methuselah's, you say whom it's aimed at as you announce it (December 24, 2026; `docs/hand-play-design.md` §9.9).
+
 ## Next
 
 Nothing is approved yet. To propose the next tool, rank the refused clauses by how many blocked older decks each one would unblock (`src/ui/handprecons.ts`), and ask the owner.

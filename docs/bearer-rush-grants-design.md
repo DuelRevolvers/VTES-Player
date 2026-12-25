@@ -5,6 +5,8 @@ answered §5 on 2026-10-28: pickers before announcement (1a), and the Grove
 cancels action-time frenzy cards (yes). All §4 readings were accepted. §9
 records what the build changed from this design and what it found; the
 owner answered both §9.2 questions the same day, with no code change.
+§9.3 records the owner's later answer: Bloodlust can choose anyone's minions
+(December 24, 2026).
 
 ## 0. The family
 
@@ -206,16 +208,17 @@ them is wrong.
   whatever the outcome.** That includes a blocked action, a hunt and a
   rush. A card canceled as it's played isn't an attempted action, so the
   Enrage stays.
-- **Bloodlust chooses only your own minions.** The card has no Ⓓ. By the
-  glossary, an action that targets another Methuselah's minion is a
-  directed action. Card text wins (p. 16), so the chosen minions are yours.
-  They can be ready or in torpor, vampires or allies, and the acting
-  vampire can be one of them.
+- **Bloodlust chooses any minions, another Methuselah's included** (owner,
+  December 24, 2026), because "Choose X minions" names no controller. They
+  can be ready or in torpor, vampires or allies, and the acting vampire can
+  be one of them. This replaces the first reading, which took the missing Ⓓ
+  to mean that the minions are yours. A Ⓓ is only a reminder
+  (`docs/tzimisce-design.md` §8.7). What follows is in §9.3.
 - **Bloodlust's X can be 0.** At inferior that chooses no minions and the
   card does nothing, which is still a legal play (to cycle the card). At
   superior, X = 0 chooses one minion for free. X can't exceed the acting
   vampire's blood, and the minions must be distinct, so X is also capped by
-  how many minions you control.
+  how many minions in play can be chosen.
 - **Enrage and Bloodlust burn at the end of the turn they're played in.**
   Both are action cards, so that's always your own turn.
 - **Tranquility Shield doesn't touch Enrage or Bloodlust.** Its text covers
@@ -358,3 +361,24 @@ Chainsaw), and the rest are inert, out of scope or another family.
   changed for them.
 - **The frenzy classification test names every frenzy card.** It now lists
   Bloodlust and Enrage beside Deep Song as frenzy ACTION cards.
+
+### 9.3 Bloodlust chooses anyone's minions (December 24, 2026)
+
+- **It targets the minions that it chooses.** The action is directed at every
+  other Methuselah who controls one, and they may block clockwise. It's
+  undirected if all of them are yours, or if X chooses none. No combat follows
+  from the choice.
+- **Every bar on being a target applies:** Secure Haven, "cannot be the target
+  of … actions requiring … Presence", Martinelli's Ring, and Gotsdam. One list,
+  `choosableMinions`, caps X and fills the pickers.
+- **What another Methuselah's chosen minion gets.** It gets the press in every
+  combat for the rest of your turn, whichever side it's on: when one of yours
+  enters combat with it, or when it blocks. "May enter combat … as a Ⓓ action"
+  gives it nothing by itself, because a minion acts only in its own
+  controller's minion phase (p. 18), and the card burns at the end of your
+  turn. It could act if you took control of it during that turn.
+- **Meditative Grove** cancels it if it chose a Salubri that the Grove's
+  controller controls, whoever played it.
+- **The bots** give nothing to a rival. A pick carries `helps`, and a play
+  whose X needs more minions than the player has carries `helpsRival`. The
+  policy refuses both (`tests/ai/bloodlust-scoring.test.ts`).

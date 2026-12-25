@@ -324,7 +324,7 @@ Shapes from docs/anarchs-design.md §8.3 (tests/cards/anarchs-rushes.test.ts) an
 | `unlockPeekPreyHand` | in your unlock phase, if ready, look at a random card in your prey's hand | Gerard Rafin |
 | `unlockTopToBottom` | in your unlock phase, look at your top library card, and burn blood to move it to the bottom | Kurt Densch |
 | `grantedAction.do: "drawThenDiscard"` | an action that draws cards, then discards down | Beckett |
-| `replaceBonusDraw.onPlay` | the additional draw is asked as the card is played, not as it's replaced | Ira Rivers |
+| `replaceBonusDraw.onPlay` | the additional draw is asked when the card's as-played window closes, even if its replacement comes later | Ira Rivers |
 
 Shapes from docs/anarchs-design.md §8.5 (tests/cards/anarchs-referendums.test.ts)
 and §8.6 (tests/cards/anarchs-combat.test.ts):

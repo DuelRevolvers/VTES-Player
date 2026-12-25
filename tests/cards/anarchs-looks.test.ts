@@ -404,6 +404,14 @@ describe("Kurt Densch (200795): the top card of your library", () => {
 
 // ---------------------------------------------------------------------------
 
+/** Pass until the as-played window is closed, or a question is asked. */
+function closeWindow(engine: VtesEngine, state: GameState): void {
+  drive(
+    engine,
+    () => state.frames.at(-1)?.kind === "choice" || !state.frames.some((f) => f.kind === "cardPlay"),
+  );
+}
+
 describe("Ira Rivers (200639)", () => {
   const DRAW = (m: string): string => `choice:${IRA}:${m}:replaceBonus:draw`;
   const isBonus = (o: string): boolean => o.includes(`choice:${IRA}`);
@@ -436,6 +444,7 @@ describe("Ira Rivers (200639)", () => {
       const { state, engine } = bled(["Enhanced Senses"], (s) => lend(s, "V1", { stealth: 1 }));
       drive(engine, can(engine, "play:Enhanced Senses:basic"), ["block:M"]);
       pick(engine, "play:Enhanced Senses:basic");
+      closeWindow(engine, state);
       expect(hand(state)).toEqual(["Bob-l0"]);
       expect(ids(engine).sort()).toEqual([DRAW("M"), "pass"].sort());
       pick(engine, DRAW("M"));
@@ -448,6 +457,7 @@ describe("Ira Rivers (200639)", () => {
       drive(engine, () => combat(state) !== undefined, ["block:M"]);
       drive(engine, strikeTime(engine, "Bob"));
       pick(engine, "play:Read Intentions:superior");
+      closeWindow(engine, state);
       expect(offered(engine, DRAW("M"))).toBe(true);
     });
 
@@ -456,6 +466,7 @@ describe("Ira Rivers (200639)", () => {
       drive(engine, () => combat(state) !== undefined, ["block:M"]);
       drive(engine, strikeTime(engine, "Bob"));
       pick(engine, "play:Read Intentions:superior");
+      closeWindow(engine, state);
       pick(engine, "pass");
       expect(hand(state)).toEqual(["Bob-l0"]);
     });
@@ -465,6 +476,7 @@ describe("Ira Rivers (200639)", () => {
       drive(engine, () => combat(state) !== undefined, ["block:M"]);
       drive(engine, strikeTime(engine, "Bob"));
       pick(engine, "play:Read Intentions:superior");
+      closeWindow(engine, state);
       pick(engine, DRAW("M"));
       expect(ids(engine)).toHaveLength(8);
       expect(ids(engine).every((o) => o.startsWith(`choice:${IRA}:M:replaceBonusDiscard:`))).toBe(true);
@@ -472,10 +484,12 @@ describe("Ira Rivers (200639)", () => {
       expect(seat(state, "Bob").hand).toHaveLength(7);
     });
 
-    it("is asked as Read the Winds is played, though that isn't replaced until after the action", () => {
+    it("is asked for Read the Winds after its window, though that isn't replaced until after the action", () => {
       const { state, engine } = bled(["Read the Winds"], (s) => lend(s, "V1", { stealth: 1 }));
       drive(engine, can(engine, "play:Read the Winds:basic"), ["block:M"]);
       pick(engine, "play:Read the Winds:basic");
+      expect(hand(state)).toEqual([]);
+      closeWindow(engine, state);
       expect(hand(state)).toEqual([]);
       pick(engine, DRAW("M"));
       expect(hand(state)).toEqual(["Bob-l0"]);
@@ -527,6 +541,8 @@ describe("Ira Rivers (200639)", () => {
       drive(engine, () => combat(state) !== undefined, ["block:M"]);
       drive(engine, strikeTime(engine, "Bob"));
       pick(engine, "play:Read Intentions:superior");
+      closeWindow(engine, state);
+      expect(hand(state)).toEqual(["Bob-l0"]); // replaced, and nothing is left
       expect(offered(engine, DRAW("M"))).toBe(false);
     });
   });

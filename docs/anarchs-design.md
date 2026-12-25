@@ -1016,11 +1016,12 @@ empty library.
 
 **Ira Rivers: a difference from the plan.** The plan was to ask after the
 replacement, as for Duality. But Duality prints "after you replace", and Ira
-prints "when Ira plays". So `replaceBonusDraw.onPlay` asks as the card is played:
+prints "when Ira plays". So `replaceBonusDraw.onPlay` asks once the as-played
+window closes, canceled or not (`docs/replacement-timing-design.md`):
 
 - If the replacement is drawn then, it comes first [LSJ 20050224-4].
 - Read the Winds isn't replaced until after the action. The question still comes
-  as it's played, and doesn't come again with the late replacement.
+  when its window closes, and doesn't come again with the late replacement.
 - A mode that doesn't require Auspex doesn't count.
 
 **Bots.**
@@ -1032,8 +1033,8 @@ prints "when Ira plays". So `replaceBonusDraw.onPlay` asks as the card is played
   only with more than 2 blood. The option carries that answer as `dead`, for the
   seat that saw the card.
 
-**Reading to confirm.** Ira's question comes as the card is played, even when its
-replacement comes later.
+**Reading to confirm.** Ira's question comes when the card's as-played window
+closes, even when its replacement comes later.
 
 **Tests:** `tests/cards/anarchs-looks.test.ts` and
 `tests/ai/information-boundary.test.ts`.

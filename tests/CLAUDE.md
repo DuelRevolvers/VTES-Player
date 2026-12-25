@@ -9,6 +9,7 @@ The fuzz test plays seeded four-seat games to the end and reports the seed of a 
 - **Empty for the wrong reason.** Only an assertion about what must not be offered catches an option list that's too wide or too narrow. Assert the negative space in every card test.
 - **A guard clause in a test is a silent skip.** Build the fixture, or assert that it's there.
 - **When every case is a negative, the test is about the fixture.**
+- **A check right after a play proves nothing about draws.** The as-played window is still open, and no card is replaced until it closes (`docs/replacement-timing-design.md`). Pass until the `cardPlay` frame is gone, and then check.
 - **Pin the reason, not the count.**
 - **A card in the fuzz decks isn't a card the fuzz can play.** Tally what's offered. The seeds are a regression guard, not a search.
 - **Red fuzz after a deck change is usually a latent engine bug that got dealt in.**

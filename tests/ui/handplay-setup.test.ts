@@ -47,10 +47,11 @@ describe("handCardDef", () => {
     expect(v.def.types).toEqual(["Action"]);
     // Its basic mode is directed ("Ⓓ"). Its superior mode reads "As
     // [ani][obf] above", so it is directed too: it repeats that line.
-    // Neither is a bleed (§9.2: only "Ⓓ Bleed" is).
+    // Neither is a bleed (§9.2: only "Ⓓ Bleed" is). "Choose any Methuselah"
+    // allows its own player, so it can also be undirected (§9.9).
     expect(v.def.modes).toEqual([
-      { level: "basic", disciplines: ["ani", "obf"], directed: true, bleed: false },
-      { level: "superior", disciplines: ["ani", "obf"], directed: true, bleed: false },
+      { level: "basic", disciplines: ["ani", "obf"], directed: true, aim: "either", bleed: false },
+      { level: "superior", disciplines: ["ani", "obf"], directed: true, aim: "either", bleed: false },
     ]);
   });
 

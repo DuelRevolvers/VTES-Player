@@ -14,9 +14,13 @@
 import { describe, expect, it } from "vitest";
 import registry from "../../src/cards/registry.json";
 import type { CardRegistry } from "../../src/cards/types.ts";
-import { importCryptCard } from "../../src/ui/cardinfo.ts";
-import { CITY_TITLES, TITLE_VOTES } from "../../src/engine/index.ts";
+import { importCryptCard, readCryptClause } from "../../src/ui/cardinfo.ts";
+import catalogFile from "../../src/cards/catalog.json";
+import type { CatalogFile } from "../../src/cards/catalog.ts";
+import { handVampireDef } from "../../src/ui/handcards.ts";
+import { CITY_TITLES, TITLE_VOTES, titleContestKey } from "../../src/engine/index.ts";
 import type { VampireTitle } from "../../src/engine/index.ts";
+import { makeMinion } from "../engine/fixtures.ts";
 
 const reg = registry as unknown as CardRegistry;
 const crypt = Object.values(reg.entries)
@@ -118,5 +122,52 @@ describe("every crypt card's title", () => {
         expect(v.titleCity, `${c.name} is not a city title`).toBeUndefined();
       }
     }
+  });
+});
+
+describe("a city with full stops in it", () => {
+  const all = (catalogFile as unknown as CatalogFile).cards.filter((c) => c.kind === "crypt");
+  const DC = "Washington, D.C.";
+
+  it("Washington, D.C. is read whole, and none of it is left in the ability", () => {
+    const read = all
+      .filter((c) => c.text.includes(DC))
+      .map((c) => {
+        const { title, titleCity, ability } = readCryptClause(c.text);
+        return [c.name, title, titleCity, ability?.split(" ").slice(0, 3).join(" ")];
+      });
+    expect(read).toEqual([
+      ["Armin Brenner (G4)", "archbishop", DC, "When a referendum"],
+      ["Benjamin Rose (G5)", "prince", DC, "Benjamin can call"],
+      ["Marcus Vitel (G3)", "prince", DC, "Marcus can burn"],
+      ["Sascha Vykos, The Angel of Caine (G2 ADV)", "archbishop", DC, "If Sascha is"],
+    ]);
+    expect(readCryptClause(`Camarilla Prince of ${DC}`)).toMatchObject({ titleCity: DC, ability: null });
+  });
+
+  it("NEGATIVE: any other clause still ends at its first full stop or colon", () => {
+    let checked = 0;
+    for (const c of all) {
+      if (c.text.includes(DC)) continue;
+      const { sect, titleCity } = readCryptClause(c.text);
+      if (sect === null) continue;
+      checked++;
+      if (titleCity !== undefined) expect(clauseOf(c.text).endsWith(` of ${titleCity}`), c.name).toBe(true);
+    }
+    expect(checked).toBeGreaterThan(1000);
+  });
+
+  it("a hand-played prince contests the same city as a built one and Praxis Seizure", () => {
+    const v = handVampireDef(all.find((c) => c.name === "Marcus Vitel (G3)")!);
+    if (!("def" in v)) throw new Error(`refused: ${v.refused}`);
+    expect(v.def.titleCity).toBe(DC);
+    const built = importCryptCard(200190); // Benjamin Rose
+    const key = (city: string | undefined): string | null =>
+      titleContestKey(makeMinion("P", "Alice", { sect: "camarilla", title: "prince", ...(city ? { titleCity: city } : {}) }));
+    expect(key(v.def.titleCity)).not.toBeNull();
+    expect(key(v.def.titleCity)).toBe(key(built.titleCity));
+    expect(key(v.def.titleCity)).toBe(key("Praxis Seizure: Washington, D.C.".split(": ")[1]));
+    // NEGATIVE: another city isn't contested.
+    expect(key(v.def.titleCity)).not.toBe(key("Chicago"));
   });
 });

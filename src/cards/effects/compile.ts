@@ -99,6 +99,7 @@ import {
   isUndeadAlly,
   minionHasTag,
   stealableMasters,
+  UNDIRECTED,
   cardRequiresDiscipline,
   otherCopies,
   currentStealth,
@@ -3151,11 +3152,31 @@ function partyRefusal(mode: CardMode, player: MinionState, af: ActionFrame, ctx:
 
 /** "Choose X minions and put this card in play" (Bloodlust), if this mode
  *  prints it. docs/bearer-rush-grants-design.md §3 */
-function chooseOwnMinionsOf(mode: CardMode): { extra: number } | null {
+function chooseMinionsOf(mode: CardMode): { extra: number } | null {
   for (const e of mode.effects) {
-    if (e.kind === "putInPlayOnSuccess" && e.chooseOwnMinions) return e.chooseOwnMinions;
+    if (e.kind === "putInPlayOnSuccess" && e.chooseMinions) return e.chooseMinions;
   }
   return null;
+}
+
+/**
+ * The minions that such a play may choose: anyone's, ready or in torpor, the
+ * acting vampire among them, because the card names no controller and
+ * doesn't say "ready" (glossary, "Target"). Choosing one is targeting it, so
+ * every bar on being a target applies. The one list: the play options count
+ * it, and the pickers offer it. docs/bearer-rush-grants-design.md §4
+ */
+function choosableMinions(state: GameState, actor: MinionState, spec: CardSpec, mode: CardMode): MinionState[] {
+  return state.seats
+    .filter((s) => !s.ousted)
+    .flatMap((s) => s.minions)
+    .filter(
+      (m) =>
+        !untargetableBy(m, actor.controller, actor, modeDisciplines(mode)) &&
+        !bearerBarsCard(m, specRequirement(spec)) &&
+        // "Frenzy cards cannot be played on him" (Gotsdam).
+        !(spec.frenzy && barsFrenzyCards(m)),
+    );
 }
 
 /**
@@ -3402,16 +3423,36 @@ function ashHeapPicks(
   return out;
 }
 
-/** The terms a blood-bank action prints for who gains, and nothing else. */
+/** Whose blood-bank action it is, for the bars on being its target. */
+interface BankBloodBy {
+  seat: SeatId;
+  /** Null once the acting minion has left play. */
+  actor: MinionState | null;
+  disciplines: string[];
+}
+
+/** The same, for an announced action. */
+function bankBloodBy(state: GameState, af: ActionFrame, mode: CardMode): BankBloodBy {
+  return { seat: af.actingSeat, actor: findMinion(state, af.acting), disciplines: modeDisciplines(mode) };
+}
+
+/**
+ * The terms a blood-bank action prints for who gains, and whether its action
+ * can target them: "each ready unlocked Ravnos" targets every one that it
+ * feeds, so "this minion cannot be the target of other Methuselahs' actions"
+ * (Secure Haven) leaves its bearer out, unless it's the player's own (owner,
+ * December 24, 2026; docs/blood-bank-actions-design.md §2).
+ */
 function bankBloodFilterOk(
   m: MinionState,
-  seatId: string,
+  by: BankBloodBy,
   who: import("./spec.ts").BankBloodFilter,
 ): boolean {
+  if (untargetableBy(m, by.seat, by.actor ?? undefined, by.disciplines)) return false;
   if (m.kind !== "vampire" || !isReady(m)) return false;
   // "…you control" — absent, the card names no controller and the whole
   // table qualifies (Patshiv).
-  if (who.ownOnly && m.controller !== seatId) return false;
+  if (who.ownOnly && m.controller !== by.seat) return false;
   if (who.unlockedOnly && m.locked) return false;
   if (who.clan !== undefined && m.clan !== who.clan) return false;
   return who.sect === undefined || m.sect === who.sect;
@@ -3431,21 +3472,20 @@ function bankBloodFilterOk(
  */
 function bankBloodRecipients(
   state: GameState,
-  seatId: string,
+  by: BankBloodBy,
   who: import("./spec.ts").BankBloodFilter,
-  /** The acting minion, excluded from an UNLOCKED-only card. It locks at
-   *  announcement (p. 25), so it can never satisfy that condition when
-   *  the effect resolves — the `actionStun` precedent. Enumeration runs
-   *  BEFORE the lock, which is the only reason this argument is needed:
-   *  at resolution `m.locked` already answers it. */
-  actor?: MinionState,
+  /** Asked before the announcement: the acting minion is excluded from an
+   *  UNLOCKED-only card. It locks at announcement (p. 25), so it can never
+   *  satisfy that condition when the effect resolves — the `actionStun`
+   *  precedent. At resolution `m.locked` already answers it. */
+  beforeAnnouncement = false,
 ): MinionState[] {
   const out: MinionState[] = [];
   for (const s of state.seats) {
     if (s.ousted) continue;
     for (const m of s.minions) {
-      if (!bankBloodFilterOk(m, seatId, who)) continue;
-      if (who.unlockedOnly && m.id === actor?.id) continue;
+      if (!bankBloodFilterOk(m, by, who)) continue;
+      if (beforeAnnouncement && who.unlockedOnly && m.id === by.actor?.id) continue;
       if (!canGainBlood(m)) continue;
       out.push(m);
     }
@@ -3537,6 +3577,8 @@ function enumerateActionTargets(
       for (const m of s.minions) {
         // No "ready" printed: torpor is no bar to being locked (§6.7).
         if (m.locked) continue; // already locked
+        // "Cannot be the target of other Methuselahs' actions" (Secure Haven).
+        if (untargetableBy(m, seatId, actor, cardDisciplines)) continue;
         targets.push(m.id);
       }
     }
@@ -3585,6 +3627,7 @@ function enumerateActionTargets(
     for (const s of state.seats) {
       for (const m of s.minions) {
         if (!isReady(m)) continue;
+        if (untargetableBy(m, seatId, actor, cardDisciplines)) continue;
         targets.push(m.id);
       }
     }
@@ -3608,13 +3651,18 @@ function enumerateActionTargets(
     // "ready", so a vampire in torpor is a target (owner ruling
     // 2026-12-02); a vampire with no blood is not, as nothing would burn
     // (docs/futile-options-design.md). A retainer is named by its CARD,
-    // the `actionSteal` shape. docs/tremere-antitribu-design.md §6.1
+    // the `actionSteal` shape, and a bearer that can't be a target doesn't
+    // protect it [TOM 19951208-1]. docs/tremere-antitribu-design.md §6.1
     for (const s of state.seats) {
       if (s.ousted) continue;
       for (const m of s.minions) {
         if (m.id === actor.id) continue;
-        if (untargetableBy(m, seatId, actor, cardDisciplines)) continue;
-        if (m.kind === "ally" || (m.kind === "vampire" && m.blood > 0)) targets.push(m.id);
+        if (
+          (m.kind === "ally" || (m.kind === "vampire" && m.blood > 0)) &&
+          !untargetableBy(m, seatId, actor, cardDisciplines)
+        ) {
+          targets.push(m.id);
+        }
         for (const p of m.attached) {
           if (p.tags.includes("retainer")) targets.push(p.card.id);
         }
@@ -3626,10 +3674,7 @@ function enumerateActionTargets(
     // One option per (split × set of recipients). The recipients ride in
     // the target param joined by `|`, which is what lets a two-recipient
     // card travel on the one-target rider every other action uses.
-    // Each recipient is a target, so Secure Haven's bar applies.
-    const pool = bankBloodRecipients(state, seatId, e.who, actor).filter(
-      (m) => !untargetableBy(m, seatId, actor, cardDisciplines),
-    );
+    const pool = bankBloodRecipients(state, { seat: seatId, actor, disciplines: cardDisciplines }, e.who, true);
     for (const sp of e.splits) {
       for (const combo of combinations(
         pool.map((m) => m.id),
@@ -3761,8 +3806,9 @@ function enumerateActionTargets(
       for (const m of s.minions) {
         if (e.what === "retainer") {
           if (m.kind !== "vampire" || m.id === actor.id) continue;
-          if (untargetableBy(m, seatId, actor, cardDisciplines)) continue;
-          // The target is the RETAINER, not its bearer.
+          // The target is the RETAINER, not its bearer, so the bearer's
+          // Secure Haven doesn't bar it: "actions that target retainers …
+          // on the minion are allowed" [TOM 19951208-1].
           for (const p of m.attached) {
             if (p.tags.includes("retainer")) targets.push(p.card.id);
           }
@@ -4093,17 +4139,20 @@ function compileActionCard(spec: CardSpec): CardHandler {
             }
             continue;
           }
-          const chooseOwn = chooseOwnMinionsOf(mode);
-          if (chooseOwn) {
+          const choose = chooseMinionsOf(mode);
+          if (choose) {
             // "Cost: X blood. Choose X minions" (Bloodlust): one option per
             // X, which the acting vampire must be able to pay (p. 9) and
             // which must leave enough distinct minions to choose. The
             // minions themselves are picked before announcement.
-            // Only minions a frenzy card may be played ON count (Gotsdam).
-            const choosable = seat.minions.filter((c) => !(spec.frenzy && barsFrenzyCards(c))).length;
-            if (chooseOwn.extra > choosable) refuse(ctx, "target", "not enough minions");
-            for (let x = 0; x <= m.blood && x + chooseOwn.extra <= choosable; x++) {
+            const choosable = choosableMinions(ctx.state, m, spec, mode);
+            const own = choosable.filter((c) => c.controller === ctx.seat).length;
+            if (choose.extra > choosable.length) refuse(ctx, "target", "not enough minions");
+            for (let x = 0; x <= m.blood && x + choose.extra <= choosable.length; x++) {
+              const from = options.length;
               push(mode, { xBlood: String(x) });
+              if (x + choose.extra <= own) continue;
+              for (const o of options.slice(from)) if (o.kind === "playCard") o.helpsRival = true;
             }
             continue;
           }
@@ -4188,6 +4237,8 @@ function compileActionCard(spec: CardSpec): CardHandler {
               ts?.kind === "actionTargetSeat" && ts.seats === "predatorOrPrey"
                 ? new Set([predatorOf(ctx.state, ctx.seat), preyOf(ctx.state, ctx.seat)])
                 : null;
+            // The target decides (p. 25), and only the player knows it.
+            if (ts?.kind === "actionTargetSeat" && ts.orUndirected) push(mode, { seat: UNDIRECTED });
             for (const s of ctx.state.seats) {
               if (s.ousted || s.id === ctx.seat) continue;
               if (near && !near.has(s.id)) {
@@ -4199,8 +4250,8 @@ function compileActionCard(spec: CardSpec): CardHandler {
           } else if (removeFromAsh) {
             // "Remove N cards in <whose> ash heap from the game to
             // <payoff>". The cards are chosen at announcement like any
-            // other target (p. 25); the action is UNDIRECTED whatever the
-            // ash heap belongs to (glossary), so no target seat is set.
+            // other target (p. 25). The ash heap itself never directs the
+            // action (glossary); burning its owner's pool does (`resolve`).
             const picks = ashHeapPicks(ctx, m, removeFromAsh);
             if (picks.length === 0) refuse(ctx, "target");
             for (const pick of picks) {
@@ -4470,11 +4521,27 @@ function compileActionCard(spec: CardSpec): CardHandler {
           }
         }
         if (e.kind === "peekAndDiscard") params.targetSeat = preyOf(ops.state, play.seat);
+        if (e.kind === "actionRemoveFromAshHeap" && e.burnPool !== undefined) {
+          // The ash heap alone is undirected (glossary, [LSJ 20010627]).
+          // "…to burn 3 of their pool" targets the Methuselah too, so the
+          // action is directed at them. docs/ash-heap-design.md §5
+          const heap = play.params["heap"];
+          if (!heap) throw new Error(`${spec.name}: no ash heap chosen`);
+          params.targetSeat = heap;
+        }
         if (e.kind === "actionPairCombat") {
           // The actor fights neither; both of their controllers are targets.
           const { prey, pred } = play.params;
           if (!prey || !pred) throw new Error(`${spec.name}: no chosen vampires`);
           params.targetMinions = [prey, pred];
+        }
+        if (e.kind === "putInPlayOnSuccess" && e.chooseMinions) {
+          // "Choose X minions" (Bloodlust): choosing one is targeting it, so
+          // the action is directed at whoever else controls one. None is
+          // fought. docs/bearer-rush-grants-design.md §4
+          params.targetMinions = (play.params["chosen"] ?? "")
+            .split(",")
+            .filter((id) => id !== "" && findMinion(ops.state, id) !== null);
         }
         if (e.kind === "bankBloodSplit") {
           const target = play.params["target"];
@@ -4484,11 +4551,17 @@ function compileActionCard(spec: CardSpec): CardHandler {
         if (e.kind === "bankBloodSweep") {
           // A sweep is directed at everybody who controls one, as "lock all
           // allies" is (Wave of Insanity [LSJ 20080809-1] [RTR 20081119]);
-          // the acting minion's own don't count. A full vampire is one too.
+          // the acting minion's own don't count. A full vampire is one too,
+          // and one that can't be a target (Secure Haven) isn't.
+          const by: BankBloodBy = {
+            seat: play.seat,
+            actor: play.minion ? findMinion(ops.state, play.minion) : null,
+            disciplines: modeDisciplines(mode),
+          };
           params.targetMinions = ops.state.seats
             .filter((s) => !s.ousted)
             .flatMap((s) => s.minions)
-            .filter((m) => bankBloodFilterOk(m, play.seat, e.who))
+            .filter((m) => bankBloodFilterOk(m, by, e.who))
             .map((m) => m.id);
         }
         if (e.kind === "actionOthersDiscardRandom") params.targetEachOther = true;
@@ -4509,7 +4582,7 @@ function compileActionCard(spec: CardSpec): CardHandler {
         if (e.kind === "actionStealPool" || e.kind === "actionTargetSeat") {
           const seat = play.params["seat"];
           if (!seat) throw new Error(`${spec.name}: no target Methuselah`);
-          params.targetSeat = seat;
+          if (seat !== UNDIRECTED) params.targetSeat = seat;
         }
         if (e.kind === "actionOnPermanent") {
           const permanent = play.params["permanent"];
@@ -4865,7 +4938,7 @@ function compileActionCard(spec: CardSpec): CardHandler {
             // bank" — re-derived AT RESOLUTION, never from a list taken at
             // announcement: the action locks the actor (p. 25) and a
             // reaction can burn, lock or torpor a vampire in between.
-            for (const m of bankBloodRecipients(ops.state, af.actingSeat, e.who)) {
+            for (const m of bankBloodRecipients(ops.state, bankBloodBy(ops.state, af, mode), e.who)) {
               ops.emit({ type: "BloodGained", minion: m.id, amount: e.amount });
             }
             break;
@@ -4884,7 +4957,7 @@ function compileActionCard(spec: CardSpec): CardHandler {
             // resolves, and the card's filter is a condition on the
             // MOMENT THE BLOOD MOVES.
             const still = new Set(
-              bankBloodRecipients(ops.state, af.actingSeat, e.who).map((m) => m.id),
+              bankBloodRecipients(ops.state, bankBloodBy(ops.state, af, mode), e.who).map((m) => m.id),
             );
             for (const id of chosen) {
               if (!still.has(id)) continue;
@@ -5517,21 +5590,19 @@ function compileActionCard(spec: CardSpec): CardHandler {
         (level === null || m.level === level) &&
         m.effects.some((e) => e.kind === "actionEnterCombat"),
     );
-  if (spec.modes.some((m) => chooseOwnMinionsOf(m) !== null)) {
+  if (spec.modes.some((m) => chooseMinionsOf(m) !== null)) {
     handler.prePlayPicks = (option, state) => {
-      const extra = chooseOwnMinionsOf(modeOf(spec, option.mode, option.params["variant"]))?.extra;
+      const mode = modeOf(spec, option.mode, option.params["variant"]);
+      const extra = chooseMinionsOf(mode)?.extra;
       const actor = option.minion ? findMinion(state, option.minion) : null;
       if (extra === undefined || !actor) return null;
       const want = Number(option.params["xBlood"] ?? "0") + extra;
       const picked = (option.params["chosen"] ?? "").split(",").filter(Boolean);
-      // Distinct minions YOU control, ready or in torpor, the acting
-      // vampire among them (design §4).
-      const candidates = getSeat(state, actor.controller)
-        .minions.filter((m) => !picked.includes(m.id))
-        // "Frenzy cards cannot be played on him" (Gotsdam).
-        .filter((m) => !(spec.frenzy && barsFrenzyCards(m)))
-        .map((m) => m.id);
-      return { remaining: want - picked.length, candidates };
+      // Distinct minions, each asked for once.
+      const candidates = choosableMinions(state, actor, spec, mode)
+        .map((m) => m.id)
+        .filter((id) => !picked.includes(id));
+      return { remaining: want - picked.length, candidates, helps: true };
     };
   }
   if (spec.modes.some((m) => m.effects.some((e) => e.kind === "moveToVampires"))) {
@@ -5600,7 +5671,7 @@ function compileActionCard(spec: CardSpec): CardHandler {
       if (eff.chooseVampire === true && chosen !== undefined) r.chosenMinion = chosen;
       // "Choose X minions and put this card in play" (Bloodlust): the
       // minions picked before announcement, as a list.
-      if (eff.chooseOwnMinions) {
+      if (eff.chooseMinions) {
         r.chosenMinions = (playParams?.["chosen"] ?? "").split(",").filter(Boolean);
       }
       // "Put this card in play, LOCKED" (Gather) — the card pays a turn
@@ -13464,8 +13535,12 @@ function permanentActionOptions(
       }
       if (spec.employOnAnyMinion) {
         // "Put Charnas on a minion": one option per minion in play that
-        // can have a retainer — the actor, another of yours, or a rival's.
-        const targets = employTargets(ctx.state);
+        // can have a retainer — the actor, another of yours, or a rival's,
+        // unless it "cannot be the target of other Methuselahs' actions"
+        // (Secure Haven).
+        const targets = employTargets(ctx.state).filter(
+          (t) => !untargetableBy(t, ctx.seat, m, modeDisciplines(mode)),
+        );
         if (targets.length === 0) refuse(ctx, "target");
         for (const t of targets) {
           // "The bearer cannot have … cards requiring …" (Martinelli's Ring).
@@ -19051,13 +19126,12 @@ function addCryptAbilities(
         case "stealRetainer": {
           // "…can steal a retainer as a Ⓓ action" (Virgil): a Ⓓ action, so
           // another Methuselah's — the burnPermanent convention — on any of
-          // their minions. The bearer's "cannot be the target of other
-          // Methuselahs' actions" (Secure Haven) covers what it carries,
-          // Far Mastery's guard. docs/malkavian-design.md §11
+          // their minions. The retainer is the target, so its bearer's
+          // Secure Haven doesn't bar it [TOM 19951208-1], as for Far
+          // Mastery. docs/malkavian-design.md §11
           for (const s of state.seats) {
             if (s.ousted || s.id === seat) continue;
             for (const m of s.minions) {
-              if (untargetableBy(m, seat, actor)) continue;
               for (const p of m.attached) {
                 if (!p.tags.includes("retainer")) continue;
                 out.push({
@@ -19301,7 +19375,9 @@ function addCryptAbilities(
                   key: `card:${p.card.id}`,
                   label: `burn ${p.card.name} on ${m.name}`,
                   params: { target: m.id, what: "card", card: p.card.id },
-                  targetMinion: m.id,
+                  // No `targetMinion`: the card on the minion is the target,
+                  // and "actions that target … other cards on the minion are
+                  // allowed" past a Secure Haven [TOM 19951208-1].
                 });
               }
             }
