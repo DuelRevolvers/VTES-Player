@@ -119,6 +119,11 @@ addressed to the *target*, the shape Fragment of the Book of Nod
 established); `[OBL]` "remove 7 cards in your prey's ash heap from the
 game to burn 3 of their pool" — enumerated only when there are 7 to
 remove, since a card that provably cannot pay its own cost is not offered.
+The acting Methuselah chooses the 7 [LSJ 20090710], one question at a time
+(`ashRemove`), as the action resolves. No ruling gives that timing for this
+card; Siphon's cards are chosen when the action succeeds [PIB 20110725]. With
+exactly 7 there's no question. With fewer than 7 by then, nothing is removed
+and no pool is burned.
 
 **Psychophagia** (102302) — full. A **+1 stealth hunt action** (the
 `actionKind` matters: it is a hunt, so p. 21's rules apply) that removes

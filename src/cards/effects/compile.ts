@@ -5282,11 +5282,26 @@ function compileActionCard(spec: CardSpec): CardHandler {
               // "Remove AN ALLY in any Methuselah's ash heap".
               ops.removeFromAshHeap(heapSeat, one);
             } else {
-              // "Remove 7 cards in your prey's ash heap" — the cards are
-              // not named on the card, so the top N go. Re-read here
-              // rather than at announcement: the heap can have changed.
-              for (const c of heap.slice(0, e.count)) {
-                ops.removeFromAshHeap(heapSeat, c.id);
+              // "Remove 7 cards in your prey's ash heap from the game TO
+              // burn 3 of their pool". Read again here, because the heap can
+              // have changed since the announcement: with fewer than 7 the
+              // removal can't be made, so nothing is removed or burned.
+              if (heap.length < e.count) break;
+              // "The cards to remove are chosen by the player playing it.
+              // There is no order to the ash heap" [LSJ 20090710]. The
+              // question is asked once the action is over; the pool below is
+              // burned now, as part of the action, because these cards are
+              // certain to go. docs/ash-heap-design.md §6
+              if (heap.length === e.count) {
+                for (const c of heap) ops.removeFromAshHeap(heapSeat, c.id);
+              } else if (af.card) {
+                ops.raiseChoice({
+                  seat: af.actingSeat,
+                  cardName: spec.name,
+                  cardId: af.card.instance.id,
+                  key: "ashRemove",
+                  params: { heap: heapSeat, left: String(e.count) },
+                });
               }
             }
             if (e.burnPool) {
@@ -16364,6 +16379,40 @@ export function compileSpec(spec: CardSpec): CardHandler {
             cardId: frame.cardId,
             key: "targetDiscard",
             params: { left: String(left) },
+          });
+        }
+      },
+    };
+  }
+  // "Remove 7 cards in your prey's ash heap from the game" (Shroud of Decay):
+  // the acting Methuselah picks them [LSJ 20090710], one question at a time.
+  // Not optional: they pick WHICH cards go, not whether.
+  // docs/ash-heap-design.md §6
+  if (spec.modes.some((m) => m.effects.some((e) => e.kind === "actionRemoveFromAshHeap" && e.cardTypes === undefined))) {
+    choiceByKey["ashRemove"] = {
+      options: (frame, state) =>
+        // Library cards only, as the play counted them.
+        (getSeat(state, frame.params["heap"] ?? "").ashHeap ?? [])
+          .filter((c) => !c.crypt)
+          .map((c) => ({
+            id: `choice:${spec.name}:${frame.cardId}:ashRemove:${c.id}`,
+            kind: "answerChoice" as const,
+            label: `Remove ${c.name} from the game (${frame.params["left"]} left to choose)`,
+            params: { pick: c.id },
+          })),
+      apply: (frame, choice, ops) => {
+        const heap = frame.params["heap"];
+        const pick = choice.params["pick"];
+        if (heap === undefined || pick === undefined) throw new Error(`${spec.name}: no ash heap card chosen`);
+        ops.removeFromAshHeap(heap, pick);
+        const left = Number(frame.params["left"]) - 1;
+        if (left > 0) {
+          ops.raiseChoice({
+            seat: frame.seat,
+            cardName: spec.name,
+            cardId: frame.cardId,
+            key: "ashRemove",
+            params: { heap, left: String(left) },
           });
         }
       },

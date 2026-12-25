@@ -18,7 +18,7 @@ Nothing.
 
 ## Known bugs, not approved to fix
 
-- Shroud of Decay's superior removes the top seven cards instead of letting the player choose them [LSJ 20090710], and burns 3 pool with fewer than seven.
+- Marchesa Liliana removes the top seven cards of your ash heap instead of letting you choose them. An ash heap has no order [LSJ 20090710].
 - Revelation of the Serpent burns the 2 counters without asking and picks the minion itself, though the card says "can".
 - Kaymakli Barrier's surcharge on directed actions isn't gated for cards with a blood cost.
 - The `actionBurnBloodOrDamage` effect can't choose the acting minion's own retainers.
@@ -28,4 +28,5 @@ Older ones are in `docs/anarchs-design.md` §7.
 
 ## Waiting on the owner
 
-Whether to fix the known bugs, and which cards come next.
+- Does a burned vampire count toward Shroud of Decay's "7 cards"? The game counts only library cards for it, but it counts burned vampires for Marchesa Liliana. Recommended: yes, it counts, because The Gate of Acheron says "library card" and these two say "cards".
+- Whether to fix the known bugs, and which cards come next.
