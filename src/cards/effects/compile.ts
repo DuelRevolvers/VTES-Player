@@ -46,6 +46,7 @@ import type {
 import {
   actionDirectedAt,
   actionTargets,
+  minionsDirectedAt,
   ashReviveChoices,
   pricedCardOf,
   isDeckGatedWindow,
@@ -3092,8 +3093,7 @@ function actionHolds(c: ActionCondition, af: ActionFrame, ctx: PlayContext): boo
   if (c.notKinds?.some((k) => sorts.includes(k))) return false;
   if (c.directed !== undefined && af.directed !== c.directed) return false;
   if (c.atYours) {
-    const t = af.targetMinion === null ? null : findMinion(ctx.state, af.targetMinion);
-    const minionOk = t !== null && t.controller === ctx.seat;
+    const minionOk = minionsDirectedAt(ctx.state, af).some((t) => t.controller === ctx.seat);
     const locationOk =
       c.atYours === "minionOrLocation" &&
       af.targetPermanent !== null &&
@@ -3402,6 +3402,21 @@ function ashHeapPicks(
   return out;
 }
 
+/** The terms a blood-bank action prints for who gains, and nothing else. */
+function bankBloodFilterOk(
+  m: MinionState,
+  seatId: string,
+  who: import("./spec.ts").BankBloodFilter,
+): boolean {
+  if (m.kind !== "vampire" || !isReady(m)) return false;
+  // "…you control" — absent, the card names no controller and the whole
+  // table qualifies (Patshiv).
+  if (who.ownOnly && m.controller !== seatId) return false;
+  if (who.unlockedOnly && m.locked) return false;
+  if (who.clan !== undefined && m.clan !== who.clan) return false;
+  return who.sect === undefined || m.sect === who.sect;
+}
+
 /**
  * The vampires a blood-bank action may feed
  * (docs/blood-bank-actions-design.md §2).
@@ -3428,14 +3443,9 @@ function bankBloodRecipients(
   const out: MinionState[] = [];
   for (const s of state.seats) {
     if (s.ousted) continue;
-    // "…you control" — absent, the card names no controller and the whole
-    // table qualifies (Patshiv).
-    if (who.ownOnly && s.id !== seatId) continue;
     for (const m of s.minions) {
-      if (m.kind !== "vampire" || !isReady(m)) continue;
-      if (who.unlockedOnly && (m.locked || m.id === actor?.id)) continue;
-      if (who.clan !== undefined && m.clan !== who.clan) continue;
-      if (who.sect !== undefined && m.sect !== who.sect) continue;
+      if (!bankBloodFilterOk(m, seatId, who)) continue;
+      if (who.unlockedOnly && m.id === actor?.id) continue;
       if (!canGainBlood(m)) continue;
       out.push(m);
     }
@@ -3511,6 +3521,8 @@ function enumerateActionTargets(
         } else if (!(m.kind === "ally" || younger(capacityOf(m), true))) {
           continue;
         }
+        // "Cannot be the target of other Methuselahs' actions" (Secure Haven).
+        if (untargetableBy(m, seatId, actor, cardDisciplines)) continue;
         targets.push(m.id);
       }
     }
@@ -3614,7 +3626,10 @@ function enumerateActionTargets(
     // One option per (split × set of recipients). The recipients ride in
     // the target param joined by `|`, which is what lets a two-recipient
     // card travel on the one-target rider every other action uses.
-    const pool = bankBloodRecipients(state, seatId, e.who, actor);
+    // Each recipient is a target, so Secure Haven's bar applies.
+    const pool = bankBloodRecipients(state, seatId, e.who, actor).filter(
+      (m) => !untargetableBy(m, seatId, actor, cardDisciplines),
+    );
     for (const sp of e.splits) {
       for (const combo of combinations(
         pool.map((m) => m.id),
@@ -4347,7 +4362,11 @@ function compileActionCard(spec: CardSpec): CardHandler {
           params.actionKind = "rescue";
           params.targetMinion = target;
         }
-        if (e.kind === "actionAddBloodToVampire" && e.directs) {
+        if (
+          e.kind === "actionAddBloodToVampire" ||
+          e.kind === "stealMinionOnSuccess" ||
+          e.kind === "attachToOpponent"
+        ) {
           // Named for directedness (p. 25), never to fight.
           const target = play.params["target"];
           if (!target) throw new Error(`${spec.name}: no target`);
@@ -4438,10 +4457,39 @@ function compileActionCard(spec: CardSpec): CardHandler {
           params.targetMinion = target;
           // Named to be AFFECTED, never to be fought (the Mind Numb shape).
           params.noCombat = true;
-          // And the Ⓓ is the card's, not the target's: Precognizant Mobility
-          // unlocks another Methuselah's vampire without being directed at
-          // them (p. 25).
-          if (!e.directed) params.targetNotDirecting = true;
+        }
+        if (e.kind === "actionSteal") {
+          // A retainer is a card in play; an ally or a torpid vampire is a
+          // minion. The Ⓓ points at its controller either way (p. 25).
+          const target = play.params["target"];
+          if (!target) throw new Error(`${spec.name}: no steal target`);
+          if (e.what === "retainer") params.targetPermanent = target;
+          else {
+            params.targetMinion = target;
+            params.noCombat = true;
+          }
+        }
+        if (e.kind === "peekAndDiscard") params.targetSeat = preyOf(ops.state, play.seat);
+        if (e.kind === "actionPairCombat") {
+          // The actor fights neither; both of their controllers are targets.
+          const { prey, pred } = play.params;
+          if (!prey || !pred) throw new Error(`${spec.name}: no chosen vampires`);
+          params.targetMinions = [prey, pred];
+        }
+        if (e.kind === "bankBloodSplit") {
+          const target = play.params["target"];
+          if (!target) throw new Error(`${spec.name}: no recipients`);
+          params.targetMinions = target.split("|");
+        }
+        if (e.kind === "bankBloodSweep") {
+          // A sweep is directed at everybody who controls one, as "lock all
+          // allies" is (Wave of Insanity [LSJ 20080809-1] [RTR 20081119]);
+          // the acting minion's own don't count. A full vampire is one too.
+          params.targetMinions = ops.state.seats
+            .filter((s) => !s.ousted)
+            .flatMap((s) => s.minions)
+            .filter((m) => bankBloodFilterOk(m, play.seat, e.who))
+            .map((m) => m.id);
         }
         if (e.kind === "actionOthersDiscardRandom") params.targetEachOther = true;
         if (e.kind === "actionBurnBloodOrDamage" || e.kind === "actionBurnLife") {
@@ -12581,15 +12629,12 @@ export function vulnerableGrant(
           }
         : {
             effect: { key: effectKey },
-            // An UNDIRECTED grant passes no `targetPermanent` — that field
-            // is what makes an action directed at the card's controller
-            // when they are somebody else, and Heartblood of the Clan
-            // prints no Ⓓ. The resolve is handed the entry either way.
-            ...(v.undirected === true
-              ? {}
-              : v.outcome === "borrowBearer"
-                ? { targetMinion: choice.params["target"] ?? null }
-                : { targetPermanent: entry.card.id }),
+            // The card itself is the target, so the action is directed at
+            // whoever controls it, printed Ⓓ or not (p. 25).
+            // docs/tzimisce-design.md §8.7
+            ...(v.outcome === "borrowBearer"
+              ? { targetMinion: choice.params["target"] ?? null }
+              : { targetPermanent: entry.card.id }),
             ...(v.bearerCannotBlock && _owner.minion !== null
               ? { cannotBlock: [_owner.minion] }
               : {}),
@@ -13950,6 +13995,9 @@ const REFERENDUM_POLARITY: Record<ReferendumPrimitive["kind"], ReferendumEffectK
 export interface ReferendumSeatMap {
   /** Terms key naming the seats that LOSE pool. */
   losers?: { key: string; each?: number };
+  /** Terms key naming the seats that lose pool on top of that: the share
+   *  every Methuselah pays (Screw the Masquerade!). */
+  alsoLose?: { key: string; each?: number };
   /** Terms key naming the seats that GAIN it. */
   gainers?: { key: string; each?: number };
 }
@@ -13986,6 +14034,9 @@ export function referendumSeatMap(primitive: EffectPrimitive | null): Referendum
       // a scorer that under-rates a burn still votes for it.
       return {
         losers: { key: "seats", each: primitive.base },
+        ...(primitive.everySeatBurns !== undefined
+          ? { alsoLose: { key: "everyone", each: primitive.everySeatBurns } }
+          : {}),
         ...(primitive.othersGain !== undefined ? { gainers: { key: "others", each: primitive.othersGain } } : {}),
       };
     case "refBurnSeatOrLocation":
@@ -14519,9 +14570,10 @@ function compilePoliticalAction(spec: CardSpec): CardHandler {
             label: `Choose: ${chosen.join(", ")}`,
             params: {
               seats: chosen.join(","),
-              // Named in the terms only so the seat map can say who gains;
-              // the payout re-reads who is standing.
+              // Named in the terms only so the seat map can say who gains,
+              // or that everyone pays; the payout re-reads who is standing.
               ...(primitive.othersGain !== undefined ? { others: others.join(",") } : {}),
+              ...(primitive.everySeatBurns !== undefined ? { everyone: standing.join(",") } : {}),
             },
           });
         }
@@ -15332,6 +15384,7 @@ export function compileSpec(spec: CardSpec): CardHandler {
   // spec. Central here for the same reason as `costTypes` below.
   // docs/play-from-hand-design.md §7
   if (spec.unique) handler.isUnique = true;
+  if (spec.playerKeepsControl) handler.playerKeepsControl = true;
   // A master put in play from a pile (docs/hand-play-design.md §12.10.2
   // question 11): its kinds as it would sit in play, as `compileMasterCard`
   // tags it, and the entry itself for a PLAIN master only. Everything that
@@ -17283,14 +17336,14 @@ export function compileSpec(spec: CardSpec): CardHandler {
   // otherwise, burn 1 counter" + "after such a vampire performs an action,
   // you can burn 2 counters to unlock them" (Forward Momentum).
   //
-  // Both clauses hang off `onActionResolved`, which fires from the single
-  // `ActionResolved` emit — win or lose — with the frame still on the
+  // Both clauses ask only that the vampire bled or acted, so they hang off
+  // `onActionPerformed`: resolved or canceled, with the frame still on the
   // stack, so the bleed amount is still readable.
   // docs/path-cards-design.md §5
   if (perm?.pathBleedCounters) {
     const pbc = perm.pathBleedCounters;
-    const prior = handler.onActionResolved?.bind(handler);
-    handler.onActionResolved = (entry, owner, info, ops) => {
+    const prior = handler.onActionPerformed?.bind(handler);
+    handler.onActionPerformed = (entry, owner, info, ops) => {
       prior?.(entry, owner, info, ops);
       if (info.actionKind !== "bleed") return;
       if (info.actingSeat !== owner.seat) return;
@@ -17347,6 +17400,43 @@ export function compileSpec(spec: CardSpec): CardHandler {
       if (!af) return;
       ops.addCounters(entry.card.id, -puc.counters);
       ops.emit({ type: "MinionUnlocked", minion: af.acting });
+    };
+    // A canceled action has no after-resolution window, so the offer is a
+    // question of its own, asked once the action is over.
+    const priorPerformed = handler.onActionPerformed?.bind(handler);
+    handler.onActionPerformed = (entry, owner, info, ops) => {
+      priorPerformed?.(entry, owner, info, ops);
+      if (!info.canceled || info.actingSeat !== owner.seat) return;
+      const actor = findMinion(ops.state, info.acting);
+      if (!actor || actor.kind !== "vampire" || actor.path !== puc.path) return;
+      if (!actor.locked || (entry.counters ?? 0) < puc.counters) return;
+      ops.raiseChoice({
+        seat: owner.seat,
+        cardName: spec.name,
+        cardId: entry.card.id,
+        key: "pathUnlock",
+        params: { minion: actor.id },
+        optional: true,
+      });
+    };
+    choiceByKey["pathUnlock"] = {
+      options: (frame, state) => {
+        const actor = findMinion(state, frame.params["minion"] ?? "");
+        const self = getSeat(state, frame.seat).permanents.find((p) => p.card.id === frame.cardId);
+        if (!actor?.locked || (self?.counters ?? 0) < puc.counters) return [];
+        return [
+          {
+            id: `choice:${spec.name}:${frame.cardId}:pathUnlock:yes`,
+            kind: "answerChoice" as const,
+            label: `${spec.name}: burn ${puc.counters} counters to unlock ${actor.name}`,
+            params: { minion: actor.id },
+          },
+        ];
+      },
+      apply: (frame, _choice, ops) => {
+        ops.addCounters(frame.cardId, -puc.counters);
+        ops.emit({ type: "MinionUnlocked", minion: frame.params["minion"]! });
+      },
     };
   }
   if (perm?.afterReferendumBurn) {
@@ -19982,7 +20072,7 @@ function addCryptAbilities(
       // "…directed at HIM" is a MINION target, which is narrower than
       // "directed at you": a bleed targets a SEAT and so never qualifies
       // (the Szlachta Bodyguard reading).
-      if (owner.minion === null || info.targetMinion !== owner.minion) return;
+      if (owner.minion === null || !info.directedAt.includes(owner.minion)) return;
       // Rolled here, at the moment the card acts — never during
       // enumeration, which is a pure read.
       const tails = ops.randomIndex(2) === 0;
@@ -21457,12 +21547,12 @@ function addEquipmentAbilities(spec: CardSpec, handler: CardHandler): void {
     const bba = eq.burnBloodToFailAction;
     if (bba && ctx.action && isReady(bearer) && bearer.blood >= bba.blood) {
       const af = ctx.action;
-      const aimed = af.targetMinion ? findMinion(ctx.state, af.targetMinion) : null;
+      const aimed = minionsDirectedAt(ctx.state, af).some((t) => t.id === bearer.id);
       // *"Cannot be used while a block is being attempted, or has already
       // been successful"* [ANK 20260316] [LSJ 20041022] — state A, which
       // is the same gate the ally form already reads.
       const sectOk = bba.requiresSect === undefined || bearer.sect === bba.requiresSect;
-      if (sectOk && aimed?.id === bearer.id && af.step === "A" && !ctx.blockAttempt) {
+      if (sectOk && aimed && af.step === "A" && !ctx.blockAttempt) {
         out.push({
           id: `ability:${spec.name}:${entry.card.id}:failaction`,
           kind: "useAbility",
@@ -21479,7 +21569,8 @@ function addEquipmentAbilities(spec: CardSpec, handler: CardHandler): void {
     const ltf = eq.lockToFailAction;
     if (ltf && !entry.locked && ctx.action && bearer.clan === ltf.bearerClan) {
       const af = ctx.action;
-      if (af.directed && af.targetMinion === bearer.id && asAnnouncedOpen(ctx, af)) {
+      const aimed = minionsDirectedAt(ctx.state, af).some((t) => t.id === bearer.id);
+      if (aimed && asAnnouncedOpen(ctx, af)) {
         out.push({
           id: `ability:${spec.name}:${entry.card.id}:lockfail`,
           kind: "useAbility",
@@ -22150,8 +22241,7 @@ function addRetainerAbilities(spec: CardSpec, handler: CardHandler): void {
     // directed at a SEAT and does not qualify (§5).
     if (ra.burnToFailAction) {
       const af = ctx.action;
-      const aimed = af?.targetMinion ? findMinion(ctx.state, af.targetMinion) : null;
-      if (af && aimed && aimed.controller === ctx.seat) {
+      if (af && minionsDirectedAt(ctx.state, af).some((t) => t.controller === ctx.seat)) {
         out.push({
           id: `ability:${spec.name}:${entry.card.id}:failaction`,
           kind: "useAbility",
@@ -22811,11 +22901,12 @@ function addAllyAbilities(spec: CardSpec, handler: CardHandler): void {
     const bfa = ab.burnToFailAction;
     if (bfa && ctx.seat === owner.seat && ctx.action) {
       const af = ctx.action;
-      const aimed = af.targetMinion ? findMinion(ctx.state, af.targetMinion) : null;
-      const kindOk = bfa.targetKind === "minion" || aimed?.kind === "ally";
+      const aimed = minionsDirectedAt(ctx.state, af).some(
+        (t) => t.controller === owner.seat && (bfa.targetKind === "minion" || t.kind === "ally"),
+      );
       // "As it is ANNOUNCED": state A, before any block attempt, and
       // before any regular modifier or reaction [ANK 20190425].
-      if (aimed && aimed.controller === owner.seat && kindOk && asAnnouncedOpen(ctx, af)) {
+      if (aimed && asAnnouncedOpen(ctx, af)) {
         out.push({
           id: `ability:${spec.name}:${entry.card.id}:failaction`,
           kind: "useAbility",

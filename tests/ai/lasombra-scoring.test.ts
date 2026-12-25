@@ -459,6 +459,47 @@ describe("masters that reach into the kernel (§8.11)", () => {
   });
 });
 
+describe("a block cost that lands mid-attempt: pay, or resign (docs/block-tax-design.md §3)", () => {
+  /** `who` is attempting to block, and the card is played. "choice:…:pay" or
+   *  "choice:…:resign". */
+  const asked = (act: string, card: string, who: string, tweak: Tweak = () => {}): string => {
+    const { state, engine } = board((s) => {
+      must(s, "V1").disciplines = { obt: "superior", pot: "basic" };
+      must(s, "V1").blood = 5;
+      seat(s, "Bob").minions.push(makeAlly("AL", "Bob", 1));
+      give(s, "Alice", card);
+      attach(s, "M", "sb", "Sport Bike", { statics: { intercept: 3 } });
+      tweak(s);
+    });
+    pick(engine, act);
+    drive(engine, () => state.frames.at(-1)?.kind === "blockAttempt", [`block:${who}`]);
+    drive(engine, can(engine, `play:${card}`));
+    pick(engine, `play:${card}:${card === "Tenebrous Form" ? "superior" : "basic"}`);
+    drive(engine, can(engine, `choice:${card}`));
+    expect(engine.decision()!.seat).toBe("Bob");
+    return answer(state, engine).split(":").at(-1)!;
+  };
+  const TENEBROUS = "Tenebrous Form";
+
+  it("pays to stop a bleed, even with the last blood", () => {
+    expect(asked("bleed:V1", TENEBROUS, "M")).toBe("pay");
+    expect(asked("bleed:V1", TENEBROUS, "M", (s) => void (must(s, "M").blood = 1))).toBe("pay");
+  });
+
+  it("resigns when the block would fail anyway", () => {
+    expect(asked("bleed:V1", TENEBROUS, "M", (s) => void (must(s, "M").attached = []))).toBe("resign");
+  });
+
+  it("doesn't pay to stop a hunt, its last blood least of all", () => {
+    expect(asked("hunt:V1", TENEBROUS, "M")).toBe("resign");
+    expect(asked("hunt:V1", TENEBROUS, "M", (s) => void (must(s, "M").blood = 1))).toBe("resign");
+  });
+
+  it("never pays an ally's last life", () => {
+    expect(asked("bleed:V1", "Unthinkable Humiliation", "AL")).toBe("resign");
+  });
+});
+
 describe("burning a Darksight (§8.4)", () => {
   /** V1 has bled; `bearer` carries the card. */
   const on = (bearer: string): string => {

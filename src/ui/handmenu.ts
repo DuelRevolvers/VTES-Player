@@ -19,7 +19,7 @@
  */
 
 import type { DecisionPoint, GameState, HandTool, HandZone, LegalOption, MinionState, SeatId } from "../engine/index.ts";
-import { capacityOf, isFaceDown } from "../engine/index.ts";
+import { capacityOf, isAdvancedName, isFaceDown, isMergedCard } from "../engine/index.ts";
 import { cardText } from "./cardinfo.ts";
 import { fold } from "./cardlinks.ts";
 import { optionTargets } from "./pointers.ts";
@@ -654,6 +654,17 @@ const SMALL_MENU = 8;
 /** A row with more buttons than this takes the pane's whole width. */
 const WIDE_ROW = 4;
 
+/** Whether an advanced vampire's `[MERGED]` text, which its player applies
+ *  here, is on (p. 37). Nothing for a card that prints none.
+ *  docs/hand-play-merge-design.md §5 */
+function mergedTextLine(menu: HandMenu, state: GameState, text: string): string {
+  if (!isAdvancedName(menu.card) || !text.includes("[MERGED]")) return "";
+  const on = state.seats.some((s) => s.minions.some((m) => isMergedCard(m, menu.key)));
+  return `<div class="hmmerged">${
+    on ? "Merged: the [MERGED] text applies now." : "Not merged: the [MERGED] text doesn't apply."
+  }</div>`;
+}
+
 export function handMenuMarkup(
   menu: HandMenu,
   view: HandMenuView | null,
@@ -738,6 +749,7 @@ export function handMenuMarkup(
         ${cardImage(menu.card, "tiny")}
         <div class="hmcard">
           <div class="hmtitle">Playing by hand: <b>${esc(menu.card)}</b></div>
+          ${mergedTextLine(menu, state, text)}
           ${text ? `<div class="hmtext" title="${esc(text)}">${esc(text)}</div>` : ""}
         </div>
         ${

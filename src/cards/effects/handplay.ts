@@ -47,7 +47,7 @@ import type {
   SeatId,
   VampireTitle,
 } from "../../engine/index.ts";
-import { RED_LIST_TAG, SLAVE_TAG_PREFIX, TITLE_SECT, blockedActionOf, canAct, capacityOf, combatEndsBarred, currentBleed, findMinion, isOwnCard, isReady, newCycle, preyOf, rangeAlreadySet } from "../../engine/index.ts";
+import { RED_LIST_TAG, SLAVE_TAG_PREFIX, TITLE_SECT, blockedActionOf, canAct, capacityOf, combatEndsBarred, currentBleed, findMinion, isMergedCard, isOwnCard, isReady, newCycle, preyOf, rangeAlreadySet } from "../../engine/index.ts";
 import { backfillCentralQueries } from "./cards.ts";
 import {
   HAND_WINDOW_KEY,
@@ -2340,6 +2340,11 @@ function combatantParams(state: GameState, id: string): Record<string, string> {
  * action is not, as no action is (p. 34).
  */
 function handVampireHandler(def: HandVampireDef): CardHandler {
+  const line = def.merged;
+  // A vampire has one granted rush and one hand-size static of its own, so
+  // the reader refuses a line that would add a second (`handVampireDef`).
+  const rush = def.rush ?? line?.rush;
+  const handSizeAura = def.handSizeAura ?? (line?.handSizeAura ? { ...line.handSizeAura, whileMerged: true } : undefined);
   const conditional = [
     ...(def.handSize
       ? [{ handSize: def.handSize.amount, ...(def.handSize.whileReady ? { whileReady: true as const } : {}) }]
@@ -2370,7 +2375,20 @@ function handVampireHandler(def: HandVampireDef): CardHandler {
     bloodCost: 0,
     poolCost: 0,
     // §12.4: its printed rush, as the built Theo Bell (G6) carries it.
-    ...(def.rush ? { rush: { ...def.rush, ...(def.rush.cost ? { cost: { ...def.rush.cost } } : {}) } } : {}),
+    ...(rush ? { rush: { ...rush, ...(rush.cost ? { cost: { ...rush.cost } } : {}) } } : {}),
+    // An advanced card whose [MERGED] line can be played (p. 37). A def from
+    // before December 24, 2026 has none, so an old game replays with no
+    // merge. docs/hand-play-merge-design.md §2
+    ...(line
+      ? {
+          merged: {
+            ...(line.sect !== undefined ? { sect: line.sect } : {}),
+            ...(line.title !== undefined ? { title: line.title } : {}),
+            ...(line.city !== undefined ? { city: line.city } : {}),
+            ...(line.disciplines ? { disciplines: { ...line.disciplines } } : {}),
+          },
+        }
+      : {}),
     permanent: {
       where: "bearer",
       statics: {
@@ -2385,7 +2403,7 @@ function handVampireHandler(def: HandVampireDef): CardHandler {
           ? { playsAsClan: { clans: [...def.playsAs.clans], ...(def.playsAs.controllerToo ? { controllerToo: true } : {}) } }
           : {}),
         ...(def.playsAs?.titles ? { playsAsTitle: [...def.playsAs.titles] } : {}),
-        ...(def.handSizeAura ? { handSizeAura: { ...def.handSizeAura } } : {}),
+        ...(handSizeAura ? { handSizeAura: { ...handSizeAura } } : {}),
         // §12.5 path 2 (Máddji's and Kuyén's shape) and §12.10.1 (each
         // cost sentence's built shape), so the engine charges the change
         // and its gate. One modifier, or a list when the vampire prints two.
@@ -2474,9 +2492,30 @@ function handVampireHandler(def: HandVampireDef): CardHandler {
     usable: [],
     modes: [],
   });
+  /** The vampire whose own card this is: a merged one is two cards, under
+   *  the ID of the one that was in play first (p. 37). */
+  const selfCard = (entry: PermanentInPlay, owner: { minion: string | null }, state: GameState): MinionState | null => {
+    const m = owner.minion === null ? null : findMinion(state, owner.minion);
+    return m && isOwnCard(m, entry.card.id) ? m : null;
+  };
   const vampireOf = (entry: PermanentInPlay, owner: { minion: string | null }, state: GameState): Holder | null =>
-    holding(owner.minion !== null && owner.minion === entry.card.id ? findMinion(state, owner.minion) : null);
-  addHandUse(h, def.name, def.ability !== undefined, def.action, vampireOf, false, false, def);
+    holding(selfCard(entry, owner, state));
+  // "[MERGED] … Appolonius can enter combat with a minion as a Ⓓ action":
+  // the built rush, offered only while the vampire is merged. The Red List
+  // rush (`:rush:`) is other vampires' and stays.
+  if (!def.rush && line?.rush) {
+    const actions = h.actionOptions;
+    h.actionOptions = (entry, owner, ctx) => {
+      const m = selfCard(entry, owner, ctx.state);
+      const options = actions?.(entry, owner, ctx) ?? [];
+      return m && isMergedCard(m, entry.card.id) ? options : options.filter((o) => o.id.includes(":rush:"));
+    };
+  }
+  // The [MERGED] text is part of the advanced card's window, and only while
+  // the vampire is merged.
+  const hasAbility = (entry: PermanentInPlay, m: MinionState | null): boolean =>
+    def.ability !== undefined || (line?.ability !== undefined && m !== null && isMergedCard(m, entry.card.id));
+  addHandUse(h, def.name, hasAbility, def.action, vampireOf, false, false, def);
   // §12.10.2 question 11: "Bindusara can take an action to allow you to
   // search your library for an Arcane Library, Elder Library or Fragment of
   // the Book of Nod and put that card in play". On success the built search
@@ -2522,16 +2561,17 @@ function handVampireHandler(def: HandVampireDef): CardHandler {
   if (def.torporToReady) {
     const priorOptions = h.abilityOptions;
     const priorUse = h.useAbility;
-    const mayMove = (entry: PermanentInPlay, seat: SeatId, state: GameState): boolean => {
+    /** The vampire that may move now, or null. */
+    const mover = (entry: PermanentInPlay, owner: { minion: string | null }, seat: SeatId, state: GameState): MinionState | null => {
       const tf = state.frames[0];
-      if (tf?.kind !== "turn" || tf.phase !== "unlock" || tf.seat !== seat) return false;
-      const controller = state.seats.find((s) => s.minions.some((x) => x.id === entry.card.id));
-      const m = findMinion(state, entry.card.id);
-      return controller?.id === seat && m !== null && m.inTorpor === true && m.blood >= 1;
+      if (tf?.kind !== "turn" || tf.phase !== "unlock" || tf.seat !== seat) return null;
+      const m = selfCard(entry, owner, state);
+      const controller = state.seats.find((s) => s.minions.some((x) => x.id === m?.id));
+      return m && controller?.id === seat && m.inTorpor === true && m.blood >= 1 ? m : null;
     };
     h.abilityOptions = (entry, owner, ctx) => {
       const out = priorOptions?.(entry, owner, ctx) ?? [];
-      if (ctx.window !== "turn.unlock" || owner.minion !== entry.card.id || !mayMove(entry, ctx.seat, ctx.state)) return out;
+      if (ctx.window !== "turn.unlock" || !mover(entry, owner, ctx.seat, ctx.state)) return out;
       return [
         ...out,
         {
@@ -2548,9 +2588,10 @@ function handVampireHandler(def: HandVampireDef): CardHandler {
         priorUse?.(entry, owner, choice, ops);
         return;
       }
-      if (!mayMove(entry, owner.seat, ops.state)) return;
-      ops.emit({ type: "BloodBurned", minion: entry.card.id, amount: 1 });
-      ops.emit({ type: "LeftTorpor", minion: entry.card.id });
+      const m = mover(entry, owner, owner.seat, ops.state);
+      if (!m) return;
+      ops.emit({ type: "BloodBurned", minion: m.id, amount: 1 });
+      ops.emit({ type: "LeftTorpor", minion: m.id });
     };
   }
   // §12.5 path 3b: "Once each combat, before range is determined, Fatima
@@ -2569,13 +2610,13 @@ function handVampireHandler(def: HandVampireDef): CardHandler {
   // while it is uncontrolled (no owner minion).
   if (def.entersCombat) {
     h.onCombatBegan = (entry, owner, info, ops) => {
-      if (owner.minion === null || owner.minion !== entry.card.id) return;
-      if (info.acting !== owner.minion && info.opposing !== owner.minion) return;
+      const self = selfCard(entry, owner, ops.state);
+      if (!self || (info.acting !== self.id && info.opposing !== self.id)) return;
       raiseHandWindow(ops, {
         seat: owner.seat,
         cardName: def.name,
         cardId: entry.card.id,
-        actor: owner.minion,
+        actor: self.id,
         ...(def.damage ? { damage: def.damage } : {}),
         ...(def.skipUnlock ? { skipUnlock: true } : {}),
       });
@@ -2679,6 +2720,13 @@ function addSeatCounterUse(h: CardHandler, def: HandCardDef): void {
   };
 }
 
+/** Which of a merged vampire's two cards an option comes from, so that the
+ *  player can tell the two options apart (p. 37). */
+function ownCardWord(m: MinionState, cardId: string): string {
+  if (!m.merged) return "";
+  return isMergedCard(m, cardId) ? "advanced card's " : "base card's ";
+}
+
 /**
  * `hand:use` and a printed action, on whatever a hand card puts in play: a
  * hand vampire's own entry (step 5) or a permanent on its minion (step 6).
@@ -2693,7 +2741,9 @@ function addSeatCounterUse(h: CardHandler, def: HandCardDef): void {
 function addHandUse(
   h: CardHandler,
   name: string,
-  hasAbility: boolean,
+  /** Does it have text to use? Asked each time where that depends on the
+   *  minion, as a [MERGED] line's does. */
+  hasAbility: boolean | ((entry: PermanentInPlay, holder: MinionState | null) => boolean),
   act: HandVampireDef["action"],
   holderOf: (entry: PermanentInPlay, owner: { seat: SeatId; minion: string | null }, state: GameState) => Holder | null,
   weapon: boolean,
@@ -2735,14 +2785,15 @@ function addHandUse(
     const { key, used } = useLatch(ctx);
     // "Cannot be used during an action" (§12.7): not while one is under way.
     const barred = notDuringAction && ctx.action !== null;
-    if (hasAbility && !barred && !used.has(`${entry.card.id}#${key}`)) {
+    const usable = typeof hasAbility === "function" ? hasAbility(entry, m) : hasAbility;
+    if (usable && !barred && !used.has(`${entry.card.id}#${key}`)) {
       out.push({
         id: `ability:${name}:${entry.card.id}:hand`,
         kind: "useAbility",
         label: !m
           ? `${name}: use it by hand`
-          : m.id === entry.card.id
-            ? `${m.name}: use its ability by hand`
+          : isOwnCard(m, entry.card.id)
+            ? `${m.name}: use its ${ownCardWord(m, entry.card.id)}ability by hand`
             : `${m.name}: use ${name} by hand`,
         source: entry.card.id,
         params: { hand: "1", latch: key },
@@ -2819,7 +2870,7 @@ function addHandUse(
     const at = (seat: SeatId | null): LegalOption => ({
       id: seat === null ? base : `${base}:${seat}`,
       kind: "useEntryAction",
-      label: `${m.name}: take ${m.id === entry.card.id ? "its" : `${name}'s`} action by hand${seat === null ? "" : ` at ${seat}`}`,
+      label: `${m.name}: take ${isOwnCard(m, entry.card.id) ? `its ${ownCardWord(m, entry.card.id)}` : `${name}'s `}action by hand${seat === null ? "" : ` at ${seat}`}`,
       source: entry.card.id,
       minion: m.id,
       params: { hand: "1", minion: m.id, ...(seat === null ? {} : { seat }) },

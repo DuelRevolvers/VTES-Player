@@ -88,17 +88,25 @@ function announce(engine: VtesEngine, state: GameState, id: string) {
 
 // ---------------------------------------------------------------------------
 
-describe("the Ⓓ belongs to the CARD, not to the target's controller", () => {
-  // This is the wave's find (§5). All three cards name a minion at
-  // announcement, but only two print Ⓓ — and naming another Methuselah's
-  // minion is not by itself what directs an action (p. 25).
-  it("Precognizant Mobility is UNDIRECTED even when it unlocks Bob's vampire", () => {
+describe("an action is directed by its target, not by a printed Ⓓ (p. 25)", () => {
+  // Only two of the three print Ⓓ, "as a reminder".
+  // tests/cards/directed-by-target.test.ts has the rest of the pool.
+  it("Precognizant Mobility is directed at Bob when it unlocks Bob's vampire", () => {
     const a = table("Precognizant Mobility", { aus: "superior" });
     const id = options(a.engine).find((o) =>
       o.startsWith("play:Precognizant Mobility:superior:V1:BE"),
     );
     const af = announce(a.engine, a.state, id!);
     expect(af.targetMinion).toBe("BE"); // the target reached the frame at all
+    expect(af.directed).toBe(true);
+    expect(af.target).toBe("Bob");
+  });
+
+  it("Precognizant Mobility is undirected when it unlocks your own ally", () => {
+    const a = table("Precognizant Mobility", { aus: "basic" });
+    const id = options(a.engine).find((o) => o.startsWith("play:Precognizant Mobility:basic:V1:AL"));
+    const af = announce(a.engine, a.state, id!);
+    expect(af.targetMinion).toBe("AL");
     expect(af.directed).toBe(false);
     expect(af.target).toBeNull();
   });

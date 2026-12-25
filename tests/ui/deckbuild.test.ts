@@ -225,10 +225,27 @@ describe("what the rules DO NOT say", () => {
       expect(text).not.toContain("played by hand");
     });
 
-    it("doesn't promise a merge for an advanced card that isn't built", () => {
-      const text = pair("Gengis (G3)", "Gengis (G3 ADV)");
-      expect(text).toContain("Gengis (G3) and Gengis (G3 ADV) are the same vampire");
-      expect(text).toContain("they can't merge, because the advanced card is played by hand");
+    it("says the same for an advanced card that's played by hand", () => {
+      for (const name of ["Gengis (G3", "Quentin King III (G3", "Dylan (G2"]) {
+        const text = pair(`${name})`, `${name} ADV)`);
+        expect(text).toContain(`${name}) and ${name} ADV) are the same vampire`);
+        expect(text).toContain("With one in play, you can merge the other with it for 4 transfers and 1 pool (p. 37).");
+        expect(text).not.toContain("can't merge");
+      }
+    });
+
+    it("says why the two can't merge, when the [MERGED] line can't be played", () => {
+      const text = pair("Sundown (G3)", "Sundown (G3 ADV)");
+      expect(text).toContain("Sundown (G3) and Sundown (G3 ADV) are the same vampire");
+      expect(text).toContain("Here they can't merge, because forcing a vampire to abstain has no tool yet.");
+      expect(text).not.toContain("4 transfers");
+    });
+
+    it("says that an advanced card isn't playable here, and not that it's played by hand", () => {
+      const text = pair("Lucita (G2)", "Lucita (G2 ADV)");
+      expect(text).toContain("Lucita (G2) and Lucita (G2 ADV) are the same vampire");
+      expect(text).toContain("The advanced card can't be played here yet.");
+      expect(text).not.toContain("played by hand");
       expect(text).not.toContain("4 transfers");
     });
 

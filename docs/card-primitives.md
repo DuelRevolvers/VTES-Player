@@ -362,7 +362,7 @@ and tests/cards/anarchs-merge.test.ts):
 | `permanent.vulnerableTo.outcome: "borrowBearer"` | an action on the vampire with this text: unlock it, and control it until the end of the turn | Gengis |
 | `permanent.vulnerableTo.bearerCannotBlock` | that vampire can't block the action | Gengis |
 | `permanent.masterSearchGrant` | any other vampire of a clan can search its controller's library for a Discipline master and put it on itself | Lord Ashton |
-| `merged` (crypt) | the `[MERGED]` line: a sect, a title, and its city. Every advanced vampire needs the field, `{}` if it prints no line, because without it the vampire can't merge | Jeremy MacNeil (ADV) |
+| `merged` (crypt) | the `[MERGED]` line: a sect, a title and its city, and `disciplines` (1 for one more level, `"superior"` for superior; only Gengis, Louis Fortier, and Maria Stone, all played by hand, use it). Every advanced vampire needs the field, `{}` if it prints no line, because without it the vampire can't merge | Jeremy MacNeil (ADV) |
 
 Ask whether an entry is the minion itself with `isOwnCard`, and read a minion's own
 text with `ownEntries`. A merged vampire has two cards, so `card.id === m.id`

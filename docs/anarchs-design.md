@@ -781,8 +781,9 @@ the result. The test suite wasn't run.
     of 10 actions were bleeds. Kine Resources Contested was offered in 200
     decisions and called 4 times. Bum's Rush was offered in 246 and Harass in 157,
     and no bot played either. Each bot had its deck's style. The causes and the
-    three fixes are in `docs/ai-action-prices-design.md`. The first is built:
-    bots now play their bleed cards. Votes and rushes are still to come.
+    three fixes are in `docs/ai-action-prices-design.md`. Two are built:
+    bots now play their bleed cards and call referendums that move pool. Rushes
+    are still to come.
 
 ## 8. What was built
 
@@ -1209,6 +1210,7 @@ that The Kiss of Ra stops "has not reached resolution, it is effectively cancele
 | Resolution | resolves as unsuccessful (`ActionResolved`) | none (`ActionCanceled`) |
 | Damage after resolution | applied | dropped |
 | After-resolution window | opens | doesn't open |
+| Cards that react to an action performed | told | told [ANK 20210124] |
 | The block attempt's window | opens again (§7, row 20) | closes at once |
 | Penalties "before action resolution" | due | not due [LSJ 19990421] |
 | A combat queued by Hedonism | happens (§7, row 21) | doesn't happen [LSJ 20090826] |
@@ -1219,6 +1221,21 @@ the hunt that steals blood, and the use of an action that a card in play grants
 (`ActionFrame.entryUse`). An action that was blocked and then continued counts
 [LSJ 20090220] (`ActionFrame.wasBlocked`). That answers §5, question 6, for this
 card: the ruling is more specific than page 20.
+
+**A canceled action was still performed** (owner, December 24, 2026): "the action
+was still taken" [ANK 20210124]. Two hooks keep the difference:
+
+- **`onActionPerformed`** fires whatever the result, canceled actions included.
+  Only Forward Momentum uses it: "after a vampire … bleeds" and "after a vampire
+  … performs an action". A canceled bleed isn't successful, so it burns 1
+  counter. There's no after-resolution window, so the unlock comes as a question
+  once the action is over.
+- **`onActionResolved`** fires only when the action resolves. Its users print
+  "successful" (Perfectionist, Aaradhya, Keegan, Aline Gädeke, "Mother" Anja
+  Giovanni, Sakura, and Herbert Westin) or "resolved" and "resolution" (Dabbler
+  and Věnceslava).
+
+Enrage, "after resolving this vampire's action", stays in play too.
 
 **Uncontrollable Rage** is `handStrikesThisAction`. The bonus is on the action
 frame, and `strikeDamageOf` reads it from there. The plan was a field on
@@ -1251,8 +1268,6 @@ keeps its old order.
 
 **Readings to confirm.**
 
-- A canceled action doesn't use "after resolution" text on cards in play, such as
-  Forward Momentum.
 - Force of Will's damage isn't printed as "environmental", and Daring the Dawn's
   is. Both land as damage with no source minion (§5, question 13).
 
@@ -1297,7 +1312,8 @@ the views, and the network events.
   ID with the minion's: a merged vampire has a second card.
 - `CardSpec.merged` is the `[MERGED]` line. An advanced vampire that's built
   declares it, even if it's empty, and that's how the rule knows that its merge
-  is built. An advanced vampire played by hand is a plain one.
+  is built. An advanced vampire played by hand declares it too, if its line can
+  be played, and is a plain one otherwise (`docs/hand-play-merge-design.md`).
 
 | Question | As built |
 | --- | --- |
@@ -1310,7 +1326,7 @@ the views, and the network events.
 | Capacity, clan, Disciplines | The advanced card's, with the levels gained in play on top. Blood above the capacity drains. |
 | Text | Both cards'. |
 | Sect | The `[MERGED]` line's. If it has none, the advanced card's when that card joins, even if the base had changed sects [ANK 20180524]. An advanced card in play keeps its sect. |
-| Title | The base card's printed title is ignored. A title gained in play stays, unless the merge brings one, which replaces it (p. 39). A title in a contest is yielded then. |
+| Title | The `[MERGED]` line's. If it has none, the advanced card's printed one. If that has none either, the base card's printed one still applies (owner, December 24, 2026; `docs/hand-play-merge-design.md` §7), unless the vampire already has another title. A title gained in play stays, unless the merge brings one, which replaces it (p. 39). A title in a contest is yielded then. A merge doesn't give back a printed title that was lost in play (p. 18, p. 39). |
 | Burned | Two cards again, each in its owner's ash heap. Each can come back alone, as printed. |
 | Removed from the game | Both cards. |
 | Contested | One card. It contests other copies (p. 37), comes back whole, and yields both cards. |
@@ -1361,9 +1377,10 @@ they're rare (§7, row 28).
 - **Discipline levels gained in play stay** on top of the advanced card's. Page 37
   says that "any effects in play that targeted the vampire now target the merged
   version", and a Discipline master is one.
-- **An advanced vampire played by hand doesn't merge** (`docs/hand-play-design.md`
-  §9.5, question 6). The owner's answer rested on a rulebook with no merge rule,
-  and page 37 has one.
+- **An advanced vampire played by hand can merge** (confirmed and built December
+  24, 2026; `docs/hand-play-merge-design.md`). This replaces the earlier answer
+  (`docs/hand-play-design.md` §9.5, question 6), which rested on a rulebook with
+  no merge rule.
 
 **Tests:** `tests/cards/anarchs-other-minions.test.ts`,
 `tests/engine/merge.test.ts` (the rule), `tests/cards/anarchs-merge.test.ts`

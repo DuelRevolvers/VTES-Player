@@ -7,7 +7,7 @@
  */
 
 import type { ActionFrame, CardHandler, CardInstanceId, CardPlayFrame, ChoiceFrame, ConditionalStatic, MinionId, EngineOps, GameState, HandlerRegistry, LegalOption, MinionState, PermanentInPlay, PermanentStatics, PlayContext, PlayCostCardType, SeatId, VampireTitle } from "../../engine/index.ts";
-import { sequencingOrder, barsContracts, barsFrenzyCards, equipmentUseBarred, burnAnsweredAs, cannotDiablerize, blockEligibleSeats, blockWouldSucceed, bleedGateBlood, bleedBarred, canReact, reactionsBarred, unlockAndBlockUse, canAct, isMinionCardPlay, isGehennaTags, playCostFor, canGainBlood, capacityOf, CITY_TITLES, disciplinesOf, nextStriker, strikeForced, handSizeOf, minionHasTag, currentBleed, currentIntercept, currentStealth, findMinion, getMinion, getSeat, hasVoice, isReady, maneuverBarred, strikeManeuverBarred, noTimingWindow, playOptionId, predatorOf, preyOf, referendumOpenToPlay, untargetableBy, vampireMayVote, voteGroup, leftToCast, equipmentMovable, locationsOf, actionDirectedAt, effectiveTitle, titleFitsSect, isOwnCard, ALL_DISCIPLINES, ALL_CLANS } from "../../engine/index.ts";
+import { sequencingOrder, barsContracts, barsFrenzyCards, equipmentUseBarred, burnAnsweredAs, cannotDiablerize, blockEligibleSeats, blockWouldSucceed, bleedGateBlood, bleedBarred, canReact, reactionsBarred, unlockAndBlockUse, canAct, isMinionCardPlay, isGehennaTags, playCostFor, canGainBlood, capacityOf, CITY_TITLES, disciplinesOf, nextStriker, strikeForced, handSizeOf, minionHasTag, currentBleed, currentIntercept, currentStealth, findMinion, getMinion, getSeat, hasVoice, isReady, maneuverBarred, strikeManeuverBarred, noTimingWindow, playOptionId, predatorOf, preyOf, referendumOpenToPlay, untargetableBy, vampireMayVote, voteGroup, leftToCast, equipmentMovable, locationsOf, actionDirectedAt, minionsDirectedAt, effectiveTitle, titleFitsSect, isOwnCard, ALL_DISCIPLINES, ALL_CLANS } from "../../engine/index.ts";
 import {
   allocToParams,
   applyReferendumRiders,
@@ -901,6 +901,7 @@ export const cardSpecs: CardSpec[] = [
     // `willContinue` is already decided when the window opens (§0).
     krcgId: 102329,
     name: "Hunting the Quarry",
+    playerKeepsControl: true,
     cardType: "combat",
     bloodCost: 0,
     combatLimit: "combat",
@@ -6017,7 +6018,7 @@ export const cardSpecs: CardSpec[] = [
     //  acting minion. The attached minion gets -1 stealth when bleeding this
     //  reacting vampire's controller. Any minion can burn this card as a +1
     //  stealth action."
-    // The burn prints no Ⓓ icon, so it's undirected.
+    // The burn is directed at the controller of the minion it's on (p. 16).
     krcgId: 100498,
     name: "Darksight",
     cardType: "reaction",
@@ -6026,7 +6027,7 @@ export const cardSpecs: CardSpec[] = [
       where: "bearer",
       statics: {},
       tags: [],
-      vulnerableTo: { stealth: 1, undirected: true },
+      vulnerableTo: { stealth: 1 },
     },
     usable: [],
     modes: [
@@ -10173,6 +10174,7 @@ export const cardSpecs: CardSpec[] = [
     // a bleed against that minion's controller, burn it for +1 bleed."
     krcgId: 101195,
     name: "Melange",
+    playerKeepsControl: true,
     cardType: "reaction",
     bloodCost: 0,
     usable: [],
@@ -14405,9 +14407,8 @@ export const cardSpecs: CardSpec[] = [
         discipline: "aus",
         effects: [
           { kind: "actionStealth", amount: 1 },
-          // No Ⓓ on this card: unlocking someone else's vampire does not aim
-          // the action at them (§5).
-          { kind: "actionUnlockMinion", scope: "youngerOrAlly", directed: false },
+          // Directed at another Methuselah's minion, printed Ⓓ or not (§5).
+          { kind: "actionUnlockMinion", scope: "youngerOrAlly" },
         ],
       },
       {
@@ -14415,7 +14416,7 @@ export const cardSpecs: CardSpec[] = [
         discipline: "aus",
         effects: [
           { kind: "actionStealth", amount: 1 },
-          { kind: "actionUnlockMinion", scope: "anyVampire", directed: false },
+          { kind: "actionUnlockMinion", scope: "anyVampire" },
         ],
       },
     ],
@@ -14446,7 +14447,7 @@ export const cardSpecs: CardSpec[] = [
         effects: [
           { kind: "actionStealth", amount: 1 },
           // Ⓓ — directed at the named minion's controller, who alone may block.
-          { kind: "actionLockMinion", scope: "predatorOrPrey", directed: true },
+          { kind: "actionLockMinion", scope: "predatorOrPrey" },
         ],
       },
     ],
@@ -14466,12 +14467,12 @@ export const cardSpecs: CardSpec[] = [
       {
         level: "basic",
         discipline: "pot",
-        effects: [{ kind: "actionDamageMinion", amount: 1, directed: true }],
+        effects: [{ kind: "actionDamageMinion", amount: 1 }],
       },
       {
         level: "superior",
         discipline: "pot",
-        effects: [{ kind: "actionDamageMinion", amount: 2, directed: true }],
+        effects: [{ kind: "actionDamageMinion", amount: 2 }],
       },
     ],
   },
@@ -16401,7 +16402,7 @@ export const cardSpecs: CardSpec[] = [
     //  that costs 2 blood (allies cannot pay blood costs).
     //  [VIC] As above, but the attached minion gets -2 strength."
     //
-    // The burn prints no Ⓓ, so it's undirected (Shattered Mirror's reading),
+    // The burn's target is a card on the actor, so it's undirected (p. 16),
     // and only a vampire can pay it.
     krcgId: 100238,
     name: "Bonecraft",
@@ -16416,7 +16417,6 @@ export const cardSpecs: CardSpec[] = [
         who: { kind: "vampire", bearerOnly: true },
         stealth: 1,
         cost: { blood: 2 },
-        undirected: true,
       },
     },
     usable: [],
@@ -16453,7 +16453,7 @@ export const cardSpecs: CardSpec[] = [
       where: "bearer",
       statics: {},
       tags: [],
-      vulnerableTo: { who: { bearerOnly: true }, stealth: 1, undirected: true },
+      vulnerableTo: { who: { bearerOnly: true }, stealth: 1 },
     },
     usable: [],
     modes: [
@@ -16750,6 +16750,7 @@ export const cardSpecs: CardSpec[] = [
     //  cost this vampire an additional blood."
     krcgId: 101034,
     name: "Kaymakli Barrier",
+    playerKeepsControl: true,
     cardType: "action",
     // "Requires a ready VAMPIRE" — the actor, not only the target (0.11.74).
     requiresVampire: true,
@@ -16940,8 +16941,8 @@ export const cardSpecs: CardSpec[] = [
     //  an Assamite in your uncontrolled region."
     //
     // "Assamite" is the card's word and "Banu Haqim" is the registry's.
-    // The feeding action prints no Ⓓ, so it is undirected — and it is open
-    // to ANY Assamite, including another Methuselah's.
+    // ANY Assamite may feed it, another Methuselah's too, and that action is
+    // directed at the Methuselah who controls it (p. 25).
     krcgId: 100906,
     name: "Heartblood of the Clan",
     cardType: "master",
@@ -16959,7 +16960,6 @@ export const cardSpecs: CardSpec[] = [
         who: { kind: "vampire", clan: "Banu Haqim" },
         cost: { blood: 1 },
         outcome: "addCounter",
-        undirected: true,
       },
     },
     usable: [],
@@ -18308,6 +18308,7 @@ export const cardSpecs: CardSpec[] = [
     //  blood or life before block resolution."
     krcgId: 102358,
     name: "Phantasmagoria",
+    playerKeepsControl: true,
     cardType: "action",
     bloodCost: 1,
     requiresClan: ["Ravnos"],
@@ -19073,7 +19074,8 @@ export const cardSpecs: CardSpec[] = [
     //  controlled by your prey (not usable when only one other Methuselah
     //  is in the game). The chosen vampires enter combat. If only one is
     //  ready at the end of that combat, he or she gains 4 blood."
-    // The superior prints no Ⓓ: undirected, and its actor does not fight.
+    // The superior is directed at your predator and your prey, whose
+    // vampires it targets (p. 25), and its actor does not fight.
     // The prey's vampire goes first [LSJ 20070319] (§4.6).
     krcgId: 101947,
     name: "Taunt the Caged Beast",
@@ -20814,8 +20816,9 @@ export const cardSpecs: CardSpec[] = [
     //  stealth actions. A vampire can have only one Pulled Fangs."
     // Disarm's shape. Only the combatants' own damage counts
     // [TOM 19950304], which is all `damageTakenThisRound` holds. "Cannot
-    // hunt" bars every hunt; the 1 damage has no prevention window; the
-    // burn action is undirected (owner, 2026-12-13).
+    // hunt" bars every hunt; the 1 damage has no prevention window. The burn
+    // action is directed at the attached vampire's controller, so burning
+    // your own is undirected (owner, December 24, 2026; p. 16).
     krcgId: 101515,
     name: "Pulled Fangs",
     cardType: "combat",
@@ -20824,7 +20827,7 @@ export const cardSpecs: CardSpec[] = [
       where: "bearer",
       statics: {},
       tags: [],
-      vulnerableTo: { who: { kind: "vampire" }, stealth: 1, undirected: true, actionsToBurn: 2 },
+      vulnerableTo: { who: { kind: "vampire" }, stealth: 1, actionsToBurn: 2 },
     },
     usable: [],
     modes: [
@@ -21266,7 +21269,6 @@ export const cardSpecs: CardSpec[] = [
             alliesOnly: true,
             self: true,
             capped: true,
-            directs: true,
           },
         ],
       },
@@ -21772,6 +21774,7 @@ export const cardSpecs: CardSpec[] = [
     //  your turn."
     krcgId: 101215,
     name: "Puppet Master",
+    playerKeepsControl: true,
     cardType: "action",
     bloodCost: 2,
     usable: [],
@@ -22133,9 +22136,10 @@ export const cardSpecs: CardSpec[] = [
     //  control performs an action, you can burn 2 counters from this card
     //  to unlock them."
     //
-    // Both clauses hang off `onActionResolved`. Clause 1 is ONE hook
+    // Both clauses hang off `onActionPerformed`, so an action that The Kiss
+    // of Ra cancels counts [ANK 20210124]. Clause 1 is ONE hook
     // covering both directions on purpose: split across `onBleedSuccess`
-    // and `onActionResolved` it would carry two definitions of "successful
+    // and `onActionPerformed` it would carry two definitions of "successful
     // (for 1 or more)" in two files, and a drift between them would make
     // the card add AND burn on the same bleed (docs/path-cards-design.md
     // §5). Clause 2 says "performs", not "successfully performs".
@@ -23433,9 +23437,8 @@ export const cardSpecs: CardSpec[] = [
     //
     // "The action ends unsuccessfully immediately, no other action modifier
     // or reaction can be played afterwards" [RTR 20180719] [ANK 20200207]:
-    // `endAction`. The burn is the bearer's own, and only a VAMPIRE's; it
-    // has no Ⓓ, so it is undirected. Played by the Methuselah who controls
-    // it, on another Methuselah's minion (p. 16).
+    // `endAction`. The burn is the bearer's own, and only a VAMPIRE's: its
+    // target is a card on the actor, so it is undirected (p. 16).
     krcgId: 101758,
     name: "Shattered Mirror",
     cardType: "reaction",
@@ -23446,7 +23449,7 @@ export const cardSpecs: CardSpec[] = [
       statics: {},
       tags: ["Shattered Mirror"],
       exclusiveKey: "Shattered Mirror",
-      vulnerableTo: { who: { kind: "vampire", bearerOnly: true }, cost: { blood: 1 }, undirected: true },
+      vulnerableTo: { who: { kind: "vampire", bearerOnly: true }, cost: { blood: 1 } },
     },
     usable: ["aboutToEnterCombat", "byBlockingMinion", "onlyDuringBleed", "actionDirectedAtYou"],
     modes: [
@@ -23755,8 +23758,8 @@ export const cardSpecs: CardSpec[] = [
     //
     // Phantasmagoria's shape. "Their unlock phase" is the BEARER's
     // controller's, which is where the attached-card unlock hook fires. The
-    // burn clause prints no Ⓓ, so it is undirected (Heartblood of the
-    // Clan's precedent).
+    // burn is directed at the bearer's controller, and undirected on your
+    // own minion (p. 16, p. 25).
     krcgId: 100894,
     name: "The Haunting",
     cardType: "action",
@@ -23767,7 +23770,7 @@ export const cardSpecs: CardSpec[] = [
       // own statics come from `attachSelf` below.
       statics: { unlockBurnLife: 1 },
       tags: [],
-      vulnerableTo: { stealth: 0, undirected: true },
+      vulnerableTo: { stealth: 0 },
     },
     usable: [],
     modes: [
@@ -23901,6 +23904,7 @@ export const cardSpecs: CardSpec[] = [
     // "only one", so two of them take 2 stealth. docs/lasombra-design.md §8.10
     krcgId: 101746,
     name: "Shadow Twin",
+    playerKeepsControl: true,
     cardType: "action",
     bloodCost: 0,
     usable: [],
@@ -23910,7 +23914,7 @@ export const cardSpecs: CardSpec[] = [
         discipline: "obt",
         effects: [
           { kind: "actionStealth", amount: 1 },
-          { kind: "actionDamageMinion", amount: 1, directed: true, any: true },
+          { kind: "actionDamageMinion", amount: 1, any: true },
         ],
       },
       {
@@ -23918,7 +23922,7 @@ export const cardSpecs: CardSpec[] = [
         discipline: "obt",
         effects: [
           { kind: "actionStealth", amount: 1 },
-          { kind: "actionDamageMinion", amount: 1, directed: true, any: true },
+          { kind: "actionDamageMinion", amount: 1, any: true },
           {
             kind: "attachSelf",
             onActionTarget: true,
@@ -24207,6 +24211,7 @@ export const cardSpecs: CardSpec[] = [
     // [LSJ 20080604].
     krcgId: 100295,
     name: "Cardinal Sin: Failure of Mission",
+    playerKeepsControl: true,
     cardType: "reaction",
     bloodCost: 2,
     requiresTitle: ["archbishop", "cardinal", "regent"],
@@ -27279,7 +27284,7 @@ const warningSirens: CardHandler = {
     if (ctx.window === "action.effects") {
       const af = ctx.action;
       const ba = ctx.blockAttempt;
-      if (!af || !ba || !af.directed || af.targetMinion !== ba.blocker) {
+      if (!af || !ba || !minionsDirectedAt(ctx.state, af).some((t) => t.id === ba.blocker)) {
         return refuseAll(ctx, "window", "a block by the minion a directed action targets");
       }
       const m = findMinion(ctx.state, ba.blocker);
@@ -27477,6 +27482,7 @@ const xtcLacedBlood: CardHandler = {
  */
 const taintedVitae: CardHandler = {
   name: "Tainted Vitae",
+  playerKeepsControl: true,
   bloodCost: 2,
   // Printed Reaction; hand-rolled, so it says so itself.
   isReactionCard: true,
@@ -31737,8 +31743,8 @@ const yorubaShrine: CardHandler = {
     if (ctx.window !== "action.effects") return [];
     const af = ctx.action;
     if (!af || !asAnnouncedOpen(ctx, af)) return [];
-    if (!af.directed || !af.targetMinion) return [];
-    if (!mine.some((m) => m.id === af.targetMinion)) return [];
+    const aimed = minionsDirectedAt(ctx.state, af);
+    if (!mine.some((m) => aimed.some((t) => t.id === m.id))) return [];
     return opt("fail the action");
   },
   useAbility(entry, _owner, _choice, ops) {
@@ -31781,8 +31787,8 @@ const yorubaShrine: CardHandler = {
  * stealth action."
  *
  * The rescue discount is data (`statics.rescueDiscount`); only this action
- * needs code. It is undirected — it helps rather than attacks — and takes
- * no `targetMinion`, so nothing enters combat.
+ * needs code. The minion it heals is its target, so another Methuselah's
+ * makes it directed (p. 25), and no combat follows.
  * docs/minion-target-actions-design.md
  */
 /**
@@ -31925,6 +31931,8 @@ const saulotsHealingTouch: CardHandler = {
         // is already at its starting life has nothing to gain.
         if (t.id === bearer.id || !isReady(t)) continue;
         if (t.blood >= capacityOf(t)) continue;
+        // "Cannot be the target of other Methuselahs' actions" (Secure Haven).
+        if (untargetableBy(t, bearer.controller, bearer)) continue;
         opts.push({
           id: `act:Saulot's Healing Touch:${entry.card.id}:heal:${bearer.id}:${t.id}`,
           kind: "useEntryAction",
@@ -31942,6 +31950,9 @@ const saulotsHealingTouch: CardHandler = {
     if (!target) throw new Error("Saulot's Healing Touch: no target");
     ops.announceEntryAction(entry, choice.minion, {
       effect: { key: "heal", params: { target } },
+      // Directed at another Methuselah's minion (p. 25), and never a rush:
+      // an action with its own effect key doesn't fight (`entersCombat`).
+      targetMinion: target,
       stealth: 1,
       // "This Salubri can add 1 blood or life …" [LSJ 20080604].
       requires: { clans: ["Salubri"] },

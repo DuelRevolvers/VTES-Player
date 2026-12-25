@@ -23,6 +23,7 @@ import { findTheme, type ThemeId } from "./deckthemes.ts";
 import type { ScopeMiss } from "./cardsearch.ts";
 import { scopeMiss, scopeOf } from "./cardsearch.ts";
 import { cardState } from "./cardstate.ts";
+import { handVampireDef } from "./handcards.ts";
 
 /**
  * A deck being edited.
@@ -275,6 +276,15 @@ export function isUnique(card: CatalogCard): boolean {
   return /(^|[^-\w])unique\b/i.test(card.text);
 }
 
+/** What an advanced vampire can do with its base card at this table. */
+function mergeCaution(advanced: CatalogCard): string {
+  const merges = "With one in play, you can merge the other with it for 4 transfers and 1 pool (p. 37).";
+  if (cardState(advanced) === "built") return merges;
+  const v = handVampireDef(advanced);
+  if ("refused" in v) return "The advanced card can't be played here yet.";
+  return v.def.mergeRefused === undefined ? merges : `Here they can't merge, because ${v.def.mergeRefused}.`;
+}
+
 export function reviewDraft(draft: DeckDraft, byId: Map<number, CatalogCard>): DraftReview {
   const rows = draftCards(draft, byId);
   const counts = countsOf(rows);
@@ -323,9 +333,8 @@ export function reviewDraft(draft: DeckDraft, byId: Map<number, CatalogCard>): D
   }
 
   // A base card and an advanced card are the same vampire (p. 37), so they
-  // are a duplicate too, but a useful one: they merge. Only an advanced card
-  // that's built can (docs/anarchs-design.md §8.8); one played by hand is
-  // dealt as a plain vampire.
+  // are a duplicate too, but a useful one: they merge, unless the advanced
+  // card's [MERGED] line can't be played (docs/hand-play-merge-design.md §5).
   for (const adv of rows) {
     if (adv.card.kind !== "crypt" || !isAdvancedName(adv.card.name) || !isUnique(adv.card)) continue;
     const base = rows.find(
@@ -337,10 +346,7 @@ export function reviewDraft(draft: DeckDraft, byId: Map<number, CatalogCard>): D
     if (!base) continue;
     cautions.push(
       `${base.card.name} and ${adv.card.name} are the same vampire, so you can't have them ` +
-        `in play as two vampires. ` +
-        (cardState(adv.card) === "built"
-          ? `With one in play, you can merge the other with it for 4 transfers and 1 pool (p. 37).`
-          : `Here they can't merge, because the advanced card is played by hand.`),
+        `in play as two vampires. ${mergeCaution(adv.card)}`,
     );
   }
 

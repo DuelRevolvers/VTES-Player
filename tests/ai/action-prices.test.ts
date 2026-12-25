@@ -105,3 +105,73 @@ describe("a bot prices a bleed card as the bleed it is", () => {
     expect(choice(new VtesEngine(last, testRegistry))).toMatch(/^play:Force of Will/);
   });
 });
+
+describe("a political action reports what its referendum could do", () => {
+  const KINE = "Kine Resources Contested";
+  const SCREW = "Screw the Masquerade!";
+  const politics = (card: string, v1: Partial<MinionState> = {}): GameState => game(card, v1);
+  const report = (state: GameState): Play["referendum"] => plays(new VtesEngine(state, testRegistry))[0]?.referendum;
+  const key = (choice: Record<string, number>): string => JSON.stringify(Object.entries(choice).sort());
+
+  it.each([
+    [KINE, {}],
+    ["Parity Shift", { title: "prince", sect: "camarilla", clan: "Ventrue" }],
+    ["Neonate Breach", {}],
+    [SCREW, {}],
+  ] as Array<[string, Partial<MinionState>]>)("matches the terms that %s then offers", (card, v1) => {
+    const state = politics(card, v1);
+    state.seats[0]!.pool = 10;
+    state.seats[1]!.pool = 20;
+    const engine = new VtesEngine(state, testRegistry);
+    const play = plays(engine)[0]!;
+    expect(play.referendum!.choices.length).toBeGreaterThan(1);
+
+    engine.choose(play.id);
+    for (let i = 0; i < 30 && engine.decision()!.window !== "referendum.terms"; i++) engine.choose("pass");
+    const terms = engine.decision()!;
+    expect(terms.window).toBe("referendum.terms");
+    const offered = terms.options.flatMap((o) => (o.kind === "chooseTerms" && o.perSeat ? [key(o.perSeat)] : []));
+    expect(play.referendum!.choices.map(key).sort()).toEqual([...new Set(offered)].sort());
+  });
+
+  it("counts the votes of ready vampires, and none in torpor", () => {
+    const state = politics(KINE, { title: "prince", sect: "camarilla" });
+    const bob = state.seats[1]!;
+    bob.minions = [
+      makeMinion("B1", "Bob", { title: "primogen", sect: "camarilla" }),
+      makeMinion("B2", "Bob", { title: "prince", sect: "camarilla", inTorpor: true }),
+    ];
+    expect(report(state)!.votes).toMatchObject({ Alice: 2, Bob: 1 });
+  });
+
+  it("NEGATIVE SPACE: a card whose terms move no pool reports nothing", () => {
+    const state = politics("Banishment", { capacity: 9 });
+    const [play] = plays(new VtesEngine(state, testRegistry));
+    expect(play).toBeDefined();
+    expect(play).not.toHaveProperty("referendum");
+  });
+
+  it("is called by a bot with the votes, and not by one without them", () => {
+    const state = politics(KINE, { title: "prince", sect: "camarilla" });
+    expect(choice(new VtesEngine(state, testRegistry))).toMatch(/^play:Kine Resources Contested/);
+
+    const outvoted = structuredClone(state);
+    outvoted.seats[1]!.minions.push(makeMinion("B9", "Bob", { title: "justicar", sect: "camarilla" }));
+    outvoted.seats[2]!.minions.push(makeMinion("C9", "Carol", { title: "justicar", sect: "camarilla" }));
+    expect(choice(new VtesEngine(outvoted, testRegistry))).toBe("bleed:V1");
+  });
+
+  it("counts the pool that every Methuselah burns, the caller's included", () => {
+    const choices = report(politics(SCREW))!.choices.map(key);
+    expect(choices).toContain(key({ Alice: -1, Bob: -2, Carol: -1 }));
+    expect(choices).toHaveLength(3);
+  });
+
+  it("is never called when every choice takes the caller's last pool", () => {
+    const state = politics(SCREW, { title: "prince", sect: "camarilla", bledThisTurn: true });
+    state.seats[0]!.pool = 1;
+    const engine = new VtesEngine(state, testRegistry);
+    expect(plays(engine)).toHaveLength(1); // offered, and refused
+    expect(choice(engine)).not.toMatch(/^play:/);
+  });
+});

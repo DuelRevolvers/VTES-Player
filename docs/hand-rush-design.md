@@ -250,7 +250,8 @@ New Management and Baseball Bat. Where the tail runs depends on §5 Q2.
 
 ### 4.6 Taunt the Caged Beast `[ANI]`
 
-The superior mode is an undirected action, because it prints no Ⓓ.
+The superior mode is directed at the predator and the prey, because it targets
+a vampire of each (`docs/tzimisce-design.md` §8.7, December 24, 2026).
 
 - **The gate.** The mode is offered only when the table has two other
   seats, so that predator and prey are different Methuselahs. It also needs

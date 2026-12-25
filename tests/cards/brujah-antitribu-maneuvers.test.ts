@@ -400,9 +400,9 @@ describe("Pulled Fangs — burned by two +1 stealth actions", () => {
       find(state, "M").attached.find((p) => p.card.name === "Pulled Fangs");
     expect(ids(engine)).toContain("act:Pulled Fangs:pf:burn:V1");
     take(engine, "act:Pulled Fangs:pf:burn:V1");
-    // Undirected and +1 stealth.
+    // Directed at Bob, who controls the vampire that has it (p. 25).
     const af = state.frames.find((f) => f.kind === "action");
-    expect(af?.kind === "action" && af.directed).toBe(false);
+    expect(af?.kind === "action" && af.target).toBe("Bob");
     settleBack(engine, state);
     expect(fangs()?.counters).toBe(1);
     // V1 has used its action on this copy (p. 20).
