@@ -7,10 +7,12 @@
  */
 
 import type { ActionFrame, CardHandler, CardInstanceId, CardPlayFrame, ChoiceFrame, ConditionalStatic, MinionId, EngineOps, GameState, HandlerRegistry, LegalOption, MinionState, PermanentInPlay, PermanentStatics, PlayContext, PlayCostCardType, SeatId, VampireTitle } from "../../engine/index.ts";
-import { sequencingOrder, barsContracts, barsFrenzyCards, equipmentUseBarred, burnAnsweredAs, cannotDiablerize, blockEligibleSeats, blockWouldSucceed, bleedGateBlood, bleedBarred, canReact, reactionsBarred, unlockAndBlockUse, canAct, isMinionCardPlay, isGehennaTags, playCostFor, canGainBlood, capacityOf, CITY_TITLES, disciplinesOf, nextStriker, strikeForced, handSizeOf, minionHasTag, currentBleed, currentIntercept, currentStealth, findMinion, getMinion, getSeat, hasVoice, isReady, maneuverBarred, strikeManeuverBarred, noTimingWindow, playOptionId, predatorOf, preyOf, referendumOpenToPlay, untargetableBy, vampireMayVote, voteGroup, leftToCast, equipmentMovable, locationsOf, actionDirectedAt, minionsDirectedAt, effectiveTitle, titleFitsSect, isOwnCard, ALL_DISCIPLINES, ALL_CLANS } from "../../engine/index.ts";
+import { sequencingOrder, barsContracts, barsFrenzyCards, equipmentUseBarred, burnAnsweredAs, cannotDiablerize, blockEligibleSeats, blockWouldSucceed, bleedGateBlood, bleedBarred, canReact, reactionsBarred, unlockAndBlockUse, canAct, isMinionCardPlay, isGehennaTags, playCostFor, canGainBlood, capacityOf, CITY_TITLES, disciplinesOf, nextStriker, strikeForced, handSizeOf, minionHasTag, currentBleed, currentIntercept, currentStealth, findMinion, getMinion, getSeat, hasVoice, isReady, maneuverBarred, strikeManeuverBarred, noTimingWindow, playOptionId, predatorOf, preyOf, referendumOpenToPlay, untargetableBy, choosableAsActionResolves, vampireMayVote, voteGroup, leftToCast, equipmentMovable, locationsOf, actionDirectedAt, minionsDirectedAt, effectiveTitle, titleFitsSect, isOwnCard, ALL_DISCIPLINES, ALL_CLANS } from "../../engine/index.ts";
 import {
   allocToParams,
   applyReferendumRiders,
+  askAmong,
+  stillAmong,
   cannotBeEquipped,
   compileSpec,
   enumerateAllocations,
@@ -33178,7 +33180,10 @@ const wasserschloss: CardHandler = {
 /** The Platinum Protocol (102232) — bespoke Anarch bleed action; "more than
  *  one Discipline can be used", so the acting vampire applies each rider it
  *  has: [obf] +1 stealth, [pre] +1 bleed, [pro] on a successful bleed put a
- *  corruption counter on a chosen minion of the target. */
+ *  corruption counter on a chosen minion of the target. That minion "is
+ *  chosen at action resolution (not declaration)" [ANK 20240706]
+ *  [LSJ 20080608], so the play names none, and a redirected bleed offers the
+ *  minions of whoever was bled. docs/secure-haven-design.md §2 */
 const platinumProtocol: CardHandler = {
   name: "The Platinum Protocol",
   bloodCost: 0,
@@ -33219,21 +33224,16 @@ const platinumProtocol: CardHandler = {
         refuse(ctx, "cost", "blood for the bleed tax");
         continue;
       }
-      const mk = (params: Record<string, string>): LegalOption => ({
-        id: playOptionId("The Platinum Protocol", "basic", m.id, ...Object.values(params), card.id),
+      opts.push({
+        id: playOptionId("The Platinum Protocol", "basic", m.id, card.id),
         kind: "playCard",
-        label: `The Platinum Protocol — ${m.name}${params["target"] ? ` (corrupt ${params["target"]})` : ""}`,
+        label: `The Platinum Protocol — ${m.name}`,
         card: card.id,
         name: "The Platinum Protocol",
         minion: m.id,
         mode: "basic",
-        params,
+        params: {},
       });
-      if (disciplinesOf(m)["pro"] && prey.minions.length > 0) {
-        for (const pm of prey.minions) opts.push(mk({ target: pm.id }));
-      } else {
-        opts.push(mk({}));
-      }
     }
     return opts;
   },
@@ -33249,11 +33249,46 @@ const platinumProtocol: CardHandler = {
     ops.announceCardAction(play, params);
   },
   resolveCardAction(af, ops) {
+    // An actor that has left play by now gives the card no effect: the owner's
+    // actor-gone ruling (`actorGone`), for one lost while the action resolves.
     const m = findMinion(ops.state, af.acting);
-    const target = af.card?.params["target"];
-    if (m && disciplinesOf(m)["pro"] && target && currentBleed(ops.state, af) >= 1) {
-      ops.addCorruption(target, m.controller, 1);
+    if (!m) return;
+    const has = disciplinesOf(m);
+    // "…if the bleed is successful (for 1 or more)".
+    if (!has["pro"] || af.target === null || !af.card || currentBleed(ops.state, af) < 1) return;
+    // "A multi-Disciplines card counts as requiring the Discipline(s) being
+    // used" [LSJ 20011204-3] [PIB 20130704]: every rider it has applies.
+    const playedWith = ["obf", "pre", "pro"].filter((d) => has[d]);
+    // `af.target` is whoever was bled, after any redirect. "A minion" — no
+    // "ready", so one in torpor counts.
+    const minions = choosableAsActionResolves(ops.state, af, af.target, playedWith);
+    if (minions.length === 0) return;
+    // "Put", not "you can put": a single choosable minion gets the counter
+    // without asking.
+    if (minions.length === 1) {
+      ops.addCorruption(minions[0]!.id, af.actingSeat, 1);
+      return;
     }
+    ops.raiseChoice({
+      seat: af.actingSeat,
+      cardName: this.name,
+      cardId: af.card.instance.id,
+      key: "corrupt",
+      params: askAmong(af.target, minions),
+    });
+  },
+  choiceOptions(frame, state) {
+    return stillAmong(state, frame.params).map((m) => ({
+      id: `choice:${this.name}:${frame.cardId}:corrupt:${m.id}`,
+      kind: "answerChoice" as const,
+      label: `Put 1 corruption counter on ${m.name}`,
+      params: { pick: m.id, hinders: "corruption" },
+    }));
+  },
+  applyChoice(frame, choice, ops) {
+    const pick = choice.params["pick"];
+    if (pick === undefined) throw new Error(`${this.name}: no minion chosen`);
+    ops.addCorruption(pick, frame.seat, 1);
   },
 };
 

@@ -131,8 +131,10 @@ describe("canceling the block's combat (Stone Travel)", () => {
     return answer(state, engine);
   };
   it("is taken by a vampire who'd lose, and not by one who'd win", () => {
-    expect(blocked((s) => void Object.assign(must(s, "V1"), { blood: 1 }))).toBe(CANCEL);
-    expect(blocked((s) => void Object.assign(must(s, "M"), { blood: 1 }))).not.toBe(CANCEL);
+    // Each strikes for 1, which a vampire on 1 blood still mends (p. 31).
+    expect(blocked((s) => void Object.assign(must(s, "V1"), { blood: 0 }))).toBe(CANCEL);
+    expect(blocked((s) => void Object.assign(must(s, "V1"), { blood: 1 }))).not.toBe(CANCEL);
+    expect(blocked((s) => void Object.assign(must(s, "M"), { blood: 0 }))).not.toBe(CANCEL);
   });
 });
 
@@ -247,9 +249,11 @@ describe("a strike that only ends the combat (Autonomic Mastery superior, §8.7)
   it("is for a vampire who stands after one more strike and not after two", () => {
     expect(at(4, 3)).toContain(PLAY);
     expect(at(8, 1)).toBe("strike:hand");
-    expect(at(3, 3)).toBe("strike:hand");
+    // On 3 blood it mends all 3 and stands at 0 (p. 31); on 2 it doesn't.
+    expect(at(3, 3)).toContain(PLAY);
+    expect(at(2, 3)).toBe("strike:hand");
     // One hand strike ends it.
-    expect(at(4, 3, 1)).toBe("strike:hand");
+    expect(at(4, 3, 0)).toBe("strike:hand");
   });
 });
 

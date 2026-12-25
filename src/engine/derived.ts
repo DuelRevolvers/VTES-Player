@@ -3137,6 +3137,30 @@ export function untargetableBy(
   });
 }
 
+/**
+ * The minions of `controller` that an action may choose AS IT RESOLVES
+ * (Break the Bonds, Propaganda, The Platinum Protocol). Choosing is
+ * targeting, whoever chooses: Secure Haven's ruling names Propaganda, where
+ * the minion's own controller picks [LSJ 20031010] [LSJ 20090319]
+ * [ANK 20180907]. So the bar is always judged against the ACTING seat and
+ * minion. What else the card asks ("ready", "unlocked") is the caller's.
+ *
+ * Not for a referendum's terms: a minion chosen there isn't a target
+ * [ANK 20221019-3]. docs/secure-haven-design.md §1, §4
+ */
+export function choosableAsActionResolves(
+  state: GameState,
+  af: ActionFrame,
+  controller: SeatId,
+  /** The Disciplines the action card was played with. */
+  cardDisciplines: string[],
+): MinionState[] {
+  const actor = findMinion(state, af.acting) ?? undefined;
+  return getSeat(state, controller).minions.filter(
+    (m) => !untargetableBy(m, af.actingSeat, actor, cardDisciplines),
+  );
+}
+
 /** "The action is blocked if the blocker's intercept is equal to or
  *  greater than the acting minion's stealth" (p. 26). */
 export function blockWouldSucceed(

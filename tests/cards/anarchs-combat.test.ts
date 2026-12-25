@@ -165,8 +165,10 @@ describe("Xaviar (201477)", () => {
       return overPass(engine, BURN);
     };
     expect(at(() => {})).toBeGreaterThan(0);
-    // His hand finishes V1 already.
-    expect(at((s) => { must(s, "V1").blood = 1; })).toBeLessThan(0);
+    // His hand finishes V1 already: 2 damage is more than 1 blood mends (p. 31).
+    expect(at((s) => { must(s, "V1").blood = 1; must(s, "M").strength = 2; })).toBeLessThan(0);
+    // One damage isn't.
+    expect(at((s) => { must(s, "V1").blood = 1; must(s, "M").strength = 1; })).toBeGreaterThan(0);
     // It would leave him 1 blood.
     expect(at((s) => { must(s, "M").blood = 3; })).toBeLessThan(0);
   });
@@ -648,7 +650,8 @@ describe("Frenzy (100791)", () => {
       drive(engine, turnIn(state, engine, "Bob", "beforeRange"));
       return engine;
     };
-    const inTwo: Tweak = (s) => { must(s, "V1").blood = 2; };
+    // The first strike's damage is mended with the last blood (p. 31).
+    const inTwo: Tweak = (s) => { must(s, "V1").blood = 1; };
     expect(overPass(bob(inTwo), ON("V1"))).toBeGreaterThan(0);
     // Never on its own vampire.
     expect(overPass(bob(inTwo), ON("M"))).toBeLessThan(0);
@@ -656,7 +659,8 @@ describe("Frenzy (100791)", () => {
     expect(overPass(bob(armed), ON("V1"))).toBeGreaterThan(0);
     // Nothing to gain, or losing already.
     expect(overPass(bob(), ON("V1"))).toBeLessThan(0);
-    expect(overPass(bob(all(inTwo, (s) => { must(s, "M").blood = 1; })), ON("V1"))).toBeLessThan(0);
+    expect(overPass(bob((s) => { must(s, "V1").blood = 2; }), ON("V1"))).toBeLessThan(0);
+    expect(overPass(bob(all(inTwo, (s) => { must(s, "M").blood = 0; })), ON("V1"))).toBeLessThan(0);
     // Somebody else's fight.
     const { state, engine } = intoCombat(all(holds("Carol"), inTwo));
     drive(engine, turnIn(state, engine, "Carol", "beforeRange"));

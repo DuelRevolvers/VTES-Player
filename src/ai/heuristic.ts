@@ -739,6 +739,14 @@ function power(m: MinionState): number {
   return s;
 }
 
+/** Does this much normal damage send a vampire on `blood` to torpor, or burn
+ *  an ally? A vampire mends with its last blood and stays up, so it takes a
+ *  point more (p. 31). An ally is burned at its last life.
+ *  docs/ai-action-prices-design.md §10 */
+function fells(damage: number, m: MinionState, blood = m.blood): boolean {
+  return damage >= (m.kind === "ally" ? blood : blood + 1);
+}
+
 /** Pool the seat would have left after paying `cost`. */
 function poolAfter(view: PlayerView, seat: SeatId, cost: number): number {
   return (seatOf(view, seat)?.pool ?? 0) - cost;
@@ -1104,7 +1112,7 @@ export class HeuristicAgent implements Agent {
         // docs/anarchs-design.md §8.3
         if (o.cost?.edge) {
           const foe = findMinion(view, o.params["target"] ?? "")?.m;
-          const wins = actor && foe && power(actor) >= foe.blood && power(foe) < actor.blood;
+          const wins = actor && foe && fells(power(actor), foe) && !fells(power(foe), actor);
           return wins ? w.playCard : Math.min(0, w.pass - 1);
         }
         // AN ACTION THAT ONLY DRAWS (Beckett): new cards for old, worth half
@@ -1335,6 +1343,25 @@ export class HeuristicAgent implements Agent {
       if (!m) return base;
       const intercept = m.attached.reduce((n, p) => n + (p.statics.intercept ?? 0), 0);
       return base + (m.locked || m.inTorpor ? 0 : 1 + intercept);
+    }
+    // WHICH MINION OF THE METHUSELAH I BLED TO HINDER (Break the Bonds, The
+    // Platinum Protocol): never one of my own. No redirect in the pool sends
+    // a bleed back to its own Methuselah, so that is a guard, not a case
+    // that comes up. docs/secure-haven-design.md §4
+    const hinders = o.params["hinders"];
+    if (hinders !== undefined) {
+      const held = findMinion(view, o.params["pick"] ?? "");
+      if (!held) return base;
+      if (held.seat === me) return w.selfOustGuard;
+      const m = held.m;
+      // A lock stops a blocker, so the best one of those, and one in torpor
+      // blocks nothing. Counters pay off in numbers on one minion (Cave of
+      // Apples steals at its capacity), so the one closest to that.
+      if (hinders === "lock") {
+        const intercept = m.attached.reduce((n, p) => n + (p.statics.intercept ?? 0), 0);
+        return base + (m.inTorpor ? 0 : 1 + intercept);
+      }
+      return base + 1 / Math.max(1, m.capacity - (m.corruption?.[me] ?? 0));
     }
     // WHOM TO HELP (Bloodlust's press and rush): my own, never a rival's.
     // docs/bearer-rush-grants-design.md §9.3
@@ -2151,11 +2178,9 @@ export class HeuristicAgent implements Agent {
     return {
       mine,
       foe,
-      // "A vampire with no blood left to mend goes to torpor" (p. 31), so a
-      // strike that meets their remaining blood is the one that ends it.
-      lethal: foe !== null && power(mine ?? foe) >= foe.blood,
+      lethal: foe !== null && fells(power(mine ?? foe), foe),
       // Losing is about THIS combat: their strength against our blood.
-      losing: mine && foe ? power(foe) >= mine.blood - spend : this.fragile(view, me),
+      losing: mine && foe ? fells(power(foe), mine, mine.blood - spend) : this.fragile(view, me),
     };
   }
 
@@ -2221,7 +2246,7 @@ export class HeuristicAgent implements Agent {
     if (view.combat?.range === "long") return w.strikeRangedAtLong;
     const damage = Number(params["steal"] ?? params["damage"]);
     if (steals) return w.strikeDamage + 1 + (foe?.kind === "ally" && damage >= foe.blood ? w.strikeLethal : 0);
-    const lethal = foe !== null && damage >= foe.blood;
+    const lethal = foe !== null && fells(damage, foe);
     return w.strikeDamage + (lethal ? w.strikeLethal : 0) + (damage - power(mine)) - blood * 0.5;
   }
 
@@ -2361,7 +2386,7 @@ export class HeuristicAgent implements Agent {
       const blocker = attempt?.wouldSucceed ? findMinion(view, attempt.blocker)?.m : null;
       if (!blocker) return w.selfOustGuard;
       // The basic version is for a fight that this vampire would lose.
-      const beaten = !!payer && power(blocker) >= payer.blood;
+      const beaten = !!payer && fells(power(blocker), payer);
       avoided = o.mode === "superior" ? 1 + blocker.capacity * 0.3 : beaten ? 1 : 0;
     }
 
@@ -2480,7 +2505,7 @@ export class HeuristicAgent implements Agent {
       const { mine, foe } = this.fight(view, me);
       if (!mine || foe?.id !== frenzied || this.moreCombat(view, me) <= 0) return w.selfOustGuard;
       const armed = foe.attached.some((p) => p.tags.includes("equipment"));
-      const inTwo = power(mine) < foe.blood && power(mine) * 2 >= foe.blood;
+      const inTwo = !fells(power(mine), foe) && fells(power(mine) * 2, foe);
       if (!armed && !inTwo) return w.selfOustGuard;
     }
 
@@ -2515,7 +2540,7 @@ export class HeuristicAgent implements Agent {
       const { mine, foe, lethal } = this.fight(view, me);
       if (!mine || !foe || lethal) return 0;
       const theirs = power(foe);
-      return mine.blood > theirs && mine.blood <= theirs * 2 ? w.dodgeWhenLosing : 0;
+      return !fells(theirs, mine) && fells(theirs * 2, mine) ? w.dodgeWhenLosing : 0;
     }
 
     // SAVING MY OWN VAMPIRE FROM BEING BURNED (Reform Body): the window opens
@@ -2736,12 +2761,8 @@ export class HeuristicAgent implements Agent {
     spend: number,
   ): number {
     const w = this.w;
-    // A vampire mends with its last blood and stays up, so it takes a point
-    // more (p. 31). An ally is burned at its last life.
-    const fells = (by: MinionState, m: MinionState, blood: number): boolean =>
-      power(by) >= (m.kind === "ally" ? blood : blood + 1);
-    const wins = fells(attacker, target.m, target.m.blood);
-    const falls = fells(target.m, attacker, attacker.blood - spend);
+    const wins = fells(power(attacker), target.m);
+    const falls = fells(power(target.m), attacker, attacker.blood - spend);
     const share = RUSH_SHARE[relationTo(view, me, target.seat)];
     return (w.rush + (wins ? w.strikeLethal : 0)) * share - (falls ? RUSH_INTO_TORPOR : 0);
   }

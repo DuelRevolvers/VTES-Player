@@ -204,6 +204,45 @@ describe("the fallback is load-bearing", () => {
     expect(decide(state, options)).toBe("choice:Cave of Apples:c1:take");
   });
 
+  // Break the Bonds and The Platinum Protocol (docs/secure-haven-design.md §4).
+  const hinder = (what: string, ...minions: string[]): LegalOption[] =>
+    minions.map((pick) => ({
+      id: `choice:X:c:${what}:${pick}`,
+      kind: "answerChoice",
+      label: pick,
+      params: { pick, hinders: what },
+    }));
+  const decline: LegalOption = { id: "pass", kind: "pass", label: "Decline" };
+
+  it("locks a rival's best blocker, one in torpor last, and never its own", () => {
+    const state = threeSeatGame();
+    const [w, m] = state.seats[1]!.minions;
+    w!.inTorpor = true;
+    expect(decide(state, [...hinder("lock", "W", "M"), decline])).toBe("choice:X:c:lock:M");
+    expect(decide(state, [...hinder("lock", "W"), decline])).toBe("choice:X:c:lock:W");
+    w!.inTorpor = false;
+    m!.attached.push({
+      card: { id: "spy", name: "Raven Spy" },
+      locked: false,
+      usedThisPhase: false,
+      statics: { intercept: 1 },
+      tags: ["retainer"],
+    });
+    expect(decide(state, [...hinder("lock", "W", "M"), decline])).toBe("choice:X:c:lock:M");
+    expect(decide(state, [...hinder("lock", "V1"), decline])).toBe("pass");
+  });
+
+  it("adds a corruption counter where it has the fewest left to go, and never on its own", () => {
+    const state = threeSeatGame();
+    const [w, m] = state.seats[1]!.minions;
+    w!.corruption = { [ME]: 2 };
+    m!.corruption = { Carol: 4 }; // another Methuselah's count for nothing
+    expect(decide(state, hinder("corruption", "M", "W"))).toBe("choice:X:c:corruption:W");
+    m!.capacity = 2;
+    expect(decide(state, hinder("corruption", "W", "M"))).toBe("choice:X:c:corruption:M");
+    expect(decide(state, hinder("corruption", "V1", "W"))).toBe("choice:X:c:corruption:W");
+  });
+
   it("is TOTAL over params it does not recognise", () => {
     // A key means different things on different cards, so an unknown one
     // must fall through rather than be guessed at.

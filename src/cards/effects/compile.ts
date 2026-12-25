@@ -119,6 +119,7 @@ import {
   voteGroup,
   votesMayTurn,
   untargetableBy,
+  choosableAsActionResolves,
   bearerBarsCard,
   barsFrenzyCards,
   barsContracts,
@@ -2845,14 +2846,48 @@ function drainConditionHolds(
  * always included. docs/rush-outcome-design.md §6
  */
 function combinedMode(spec: CardSpec, m: MinionState): CardMode {
-  const effects: EffectPrimitive[] = [];
-  for (const mode of spec.modes) {
-    // No state: this card is the ACTION already announced, and Concoction
-    // of Vitality's bar does not reach back to it [LSJ 20100402].
-    if (!canPlayMode(m, mode, spec, null)) continue;
-    effects.push(...mode.effects);
-  }
-  return { level: "basic", discipline: null, effects };
+  return {
+    level: "basic",
+    discipline: null,
+    effects: clausesFor(spec, m).flatMap((mode) => mode.effects),
+  };
+}
+
+/** The printed clauses of a `multiDiscipline` card that this minion gets. */
+function clausesFor(spec: CardSpec, m: MinionState): CardMode[] {
+  // No state: this card is the ACTION already announced, and Concoction
+  // of Vitality's bar does not reach back to it [LSJ 20100402].
+  return spec.modes.filter((mode) => canPlayMode(m, mode, spec, null));
+}
+
+/**
+ * The Disciplines a resolving action card was played with: "a
+ * multi-Disciplines card counts as requiring the Discipline(s) being used"
+ * [LSJ 20011204-3] [PIB 20130704]. The combined mode has `discipline: null`,
+ * so its clauses answer instead, by the read that decides which apply.
+ */
+function disciplinesPlayedWith(spec: CardSpec, mode: CardMode, actor: MinionState | null): string[] {
+  return spec.multiDiscipline && actor
+    ? clausesFor(spec, actor).flatMap(modeDisciplines)
+    : modeDisciplines(mode);
+}
+
+/**
+ * A question about which of a Methuselah's minions an action chooses as it
+ * resolves is asked once the action is over (`flushDeferredChoices`), when
+ * the frame that `choosableAsActionResolves` reads can be gone. So the
+ * answers are judged as the action resolves and carried in the params…
+ * docs/secure-haven-design.md §4
+ */
+export function askAmong(controller: SeatId, minions: MinionState[]): Record<string, string> {
+  return { target: controller, among: minions.map((m) => m.id).join(",") };
+}
+
+/** …and this reads them back: the ones that Methuselah still controls,
+ *  because a question answered in between can take one away. */
+export function stillAmong(state: GameState, params: Record<string, string>): MinionState[] {
+  const among = new Set((params["among"] ?? "").split(","));
+  return getSeat(state, params["target"] ?? "").minions.filter((m) => among.has(m.id));
 }
 
 /**
@@ -5247,11 +5282,26 @@ function compileActionCard(spec: CardSpec): CardHandler {
               // "Remove AN ALLY in any Methuselah's ash heap".
               ops.removeFromAshHeap(heapSeat, one);
             } else {
-              // "Remove 7 cards in your prey's ash heap" — the cards are
-              // not named on the card, so the top N go. Re-read here
-              // rather than at announcement: the heap can have changed.
-              for (const c of heap.slice(0, e.count)) {
-                ops.removeFromAshHeap(heapSeat, c.id);
+              // "Remove 7 cards in your prey's ash heap from the game TO
+              // burn 3 of their pool". Read again here, because the heap can
+              // have changed since the announcement: with fewer than 7 the
+              // removal can't be made, so nothing is removed or burned.
+              if (heap.length < e.count) break;
+              // "The cards to remove are chosen by the player playing it.
+              // There is no order to the ash heap" [LSJ 20090710]. The
+              // question is asked once the action is over; the pool below is
+              // burned now, as part of the action, because these cards are
+              // certain to go. docs/ash-heap-design.md §6
+              if (heap.length === e.count) {
+                for (const c of heap) ops.removeFromAshHeap(heapSeat, c.id);
+              } else if (af.card) {
+                ops.raiseChoice({
+                  seat: af.actingSeat,
+                  cardName: spec.name,
+                  cardId: af.card.instance.id,
+                  key: "ashRemove",
+                  params: { heap: heapSeat, left: String(e.count) },
+                });
               }
             }
             if (e.burnPool) {
@@ -5348,26 +5398,25 @@ function compileActionCard(spec: CardSpec): CardHandler {
           case "lockTargetMinionOnBleed": {
             if (!bleedOk || af.target === null) break;
             // "…you CAN lock a minion controlled by the target
-            // Methuselah": one legal answer means it is automatic, several
-            // raise a choice — the Brujah Debate precedent.
-            const seatOf = ops.state.seats.find((s) => s.id === af.target);
+            // Methuselah": asked even about a single minion, because "can"
+            // lets the player decline. With none to choose, nothing happens
+            // [ANK 20240706]. docs/secure-haven-design.md §2
             // "a minion" — no "ready", so in torpor too (§6.7).
-            const targets = (seatOf?.minions ?? []).filter((m) => !m.locked);
-            if (targets.length === 0) break;
-            if (targets.length === 1) {
-              ops.emit({ type: "MinionLocked", minion: targets[0]!.id });
-              break;
-            }
-            if (af.card) {
-              ops.raiseChoice({
-                seat: af.actingSeat,
-                cardName: spec.name,
-                cardId: af.card.instance.id,
-                key: "lockTarget",
-                params: { target: af.target },
-                optional: true,
-              });
-            }
+            const targets = choosableAsActionResolves(
+              ops.state,
+              af,
+              af.target,
+              disciplinesPlayedWith(spec, mode, actor),
+            ).filter((m) => !m.locked);
+            if (targets.length === 0 || !af.card) break;
+            ops.raiseChoice({
+              seat: af.actingSeat,
+              cardName: spec.name,
+              cardId: af.card.instance.id,
+              key: "lockTarget",
+              params: askAmong(af.target, targets),
+              optional: true,
+            });
             break;
           }
           case "cryptDrawOnBleedSuccess": {
@@ -5389,13 +5438,30 @@ function compileActionCard(spec: CardSpec): CardHandler {
             break;
           }
           case "targetLocksOwnMinion": {
-            // The choice belongs to the BLEED TARGET, not to the actor.
+            // The choice belongs to the BLEED TARGET, not to the actor. The
+            // action is still the actor's, so a minion that others' actions
+            // can't target isn't one they can pick: Secure Haven's ruling
+            // names this card [LSJ 20031010] [LSJ 20090319] [ANK 20180907].
+            // Mandatory, so a single choosable minion is locked without
+            // asking. docs/secure-haven-design.md §2
             if (af.target === null || !af.card) break;
+            const targets = choosableAsActionResolves(
+              ops.state,
+              af,
+              af.target,
+              disciplinesPlayedWith(spec, mode, actor),
+            ).filter((m) => isReady(m) && !m.locked);
+            if (targets.length === 0) break;
+            if (targets.length === 1) {
+              ops.emit({ type: "MinionLocked", minion: targets[0]!.id });
+              break;
+            }
             ops.raiseChoice({
               seat: af.target,
               cardName: spec.name,
               cardId: af.card.instance.id,
               key: "lockOwnMinion",
+              params: askAmong(af.target, targets),
             });
             break;
           }
@@ -5489,8 +5555,8 @@ function compileActionCard(spec: CardSpec): CardHandler {
         ];
       }
       if (frame.key === "lockOwnMinion") {
-        return getSeat(state, frame.seat)
-          .minions.filter((m) => isReady(m) && !m.locked)
+        return stillAmong(state, frame.params)
+          .filter((m) => isReady(m) && !m.locked)
           .map((m) => ({
             id: `choice:${spec.name}:${frame.cardId}:lockOwnMinion:${m.id}`,
             kind: "answerChoice" as const,
@@ -16318,6 +16384,40 @@ export function compileSpec(spec: CardSpec): CardHandler {
       },
     };
   }
+  // "Remove 7 cards in your prey's ash heap from the game" (Shroud of Decay):
+  // the acting Methuselah picks them [LSJ 20090710], one question at a time.
+  // Not optional: they pick WHICH cards go, not whether.
+  // docs/ash-heap-design.md §6
+  if (spec.modes.some((m) => m.effects.some((e) => e.kind === "actionRemoveFromAshHeap" && e.cardTypes === undefined))) {
+    choiceByKey["ashRemove"] = {
+      options: (frame, state) =>
+        // Library cards only, as the play counted them.
+        (getSeat(state, frame.params["heap"] ?? "").ashHeap ?? [])
+          .filter((c) => !c.crypt)
+          .map((c) => ({
+            id: `choice:${spec.name}:${frame.cardId}:ashRemove:${c.id}`,
+            kind: "answerChoice" as const,
+            label: `Remove ${c.name} from the game (${frame.params["left"]} left to choose)`,
+            params: { pick: c.id },
+          })),
+      apply: (frame, choice, ops) => {
+        const heap = frame.params["heap"];
+        const pick = choice.params["pick"];
+        if (heap === undefined || pick === undefined) throw new Error(`${spec.name}: no ash heap card chosen`);
+        ops.removeFromAshHeap(heap, pick);
+        const left = Number(frame.params["left"]) - 1;
+        if (left > 0) {
+          ops.raiseChoice({
+            seat: frame.seat,
+            cardName: spec.name,
+            cardId: frame.cardId,
+            key: "ashRemove",
+            params: { heap, left: String(left) },
+          });
+        }
+      },
+    };
+  }
   // Scrying of Secrets: the seat that looked reads the cards here, top first,
   // and with the superior picks the one that their owner discards. A card
   // qualifies by its own handler (`canBleed`), so a seat that sees face-down
@@ -16399,31 +16499,22 @@ export function compileSpec(spec: CardSpec): CardHandler {
     };
   }
   // "If the bleed is successful, you can lock a minion controlled by the
-  // target Methuselah" (Break the Bonds) — raised only when several are
-  // legal; one is automatic, none does nothing (the Brujah Debate
-  // precedent). docs/taking-actions-design.md §7
+  // target Methuselah" (Break the Bonds) — always asked, never automatic;
+  // raised only when a minion can be chosen. docs/secure-haven-design.md §2
   if (spec.modes.some((m) => m.effects.some((e) => e.kind === "lockTargetMinionOnBleed"))) {
     choiceByKey["lockTarget"] = {
-      options: (frame, state) => {
-        const out: LegalOption[] = [];
-        for (const s of state.seats) {
-          if (s.ousted) continue;
-          for (const m of s.minions) {
-            // "a minion" — no "ready" (§6.7); the auto-pick above agrees.
-            if (m.locked) continue;
-            // The frame's seat is the ACTOR's; the lockable minions
-            // belong to the bleed target, recorded when it was raised.
-            if (s.id !== frame.params["target"]) continue;
-            out.push({
-              id: `choice:${spec.name}:${frame.cardId}:lockTarget:${m.id}`,
-              kind: "answerChoice" as const,
-              label: `Lock ${m.name}`,
-              params: { pick: m.id },
-            });
-          }
-        }
-        return out;
-      },
+      // The frame's seat is the ACTOR's; the lockable minions belong to the
+      // bleed target, recorded when it was raised. "a minion" — no "ready"
+      // (§6.7).
+      options: (frame, state) =>
+        stillAmong(state, frame.params)
+          .filter((m) => !m.locked)
+          .map((m) => ({
+            id: `choice:${spec.name}:${frame.cardId}:lockTarget:${m.id}`,
+            kind: "answerChoice" as const,
+            label: `Lock ${m.name}`,
+            params: { pick: m.id, hinders: "lock" },
+          })),
       apply: (_frame, choice, ops) => {
         const pick = choice.params["pick"];
         if (pick && findMinion(ops.state, pick)) {

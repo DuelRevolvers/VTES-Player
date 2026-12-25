@@ -75,6 +75,15 @@ function playAndResolve(engine: VtesEngine, state: GameState, optionId: string):
   }
 }
 
+/** Answer Shroud of Decay's questions with the first card offered. */
+function removeAll(engine: VtesEngine): void {
+  for (let i = 0; i < 7; i++) {
+    const pick = optionIds(engine).find((o) => o.includes(":ashRemove:"));
+    if (!pick) return;
+    runTrace(engine, [[engine.decision()!.seat, pick]]);
+  }
+}
+
 /** Play a card, and stop once its action is announced. */
 function announced(engine: VtesEngine, state: GameState, optionId: string): ActionFrame {
   runTrace(engine, [["Alice", optionId]]);
@@ -134,8 +143,59 @@ describe("Shroud of Decay (102295)", () => {
     expect(id).toBeDefined();
     const bobPool = seatOf(state, "Bob").pool;
     playAndResolve(engine, state, id);
+    removeAll(engine);
     expect(heapNames(state, "Bob").length).toBe(1);
     expect(seatOf(state, "Bob").pool).toBe(bobPool - 3);
+  });
+
+  it("superior: the player who plays it chooses the 7 cards [LSJ 20090710]", () => {
+    const { state, engine } = setup(["Shroud of Decay"], { obl: "superior" }, (s) => {
+      fillHeap(s, "Bob", 9);
+      fillHeap(s, "Carol", 9);
+      seatOf(s, "Bob").ashHeap!.push({ id: "bv", name: "Burnt Vampire", crypt: true });
+    });
+    playAndResolve(engine, state, optionIds(engine).find((o) => o.startsWith("play:Shroud of Decay:superior"))!);
+    // Every library card in the prey's heap is offered, and nothing else: no
+    // burnt vampire, no other heap, and no way to decline.
+    expect(optionIds(engine)).toEqual([0, 1, 2, 3, 4, 5, 6, 7, 8].map((i) => `choice:Shroud of Decay:a0:ashRemove:Bob-ash-${i}`));
+    expect(engine.decision()!.seat).toBe("Alice");
+    // Keep the first and the fourth, which the old "top 7" would have taken.
+    for (const i of [8, 1, 7, 2, 6, 4, 5]) runTrace(engine, [["Alice", `choice:Shroud of Decay:a0:ashRemove:Bob-ash-${i}`]]);
+    expect(optionIds(engine).some((o) => o.includes("ashRemove"))).toBe(false);
+    expect(seatOf(state, "Bob").ashHeap!.map((c) => c.id)).toEqual(["Bob-ash-0", "Bob-ash-3", "bv"]);
+    expect(seatOf(state, "Carol").ashHeap).toHaveLength(9);
+  });
+
+  it("superior: with exactly 7, there's nothing to choose, so they go without a question", () => {
+    const { state, engine } = setup(["Shroud of Decay"], { obl: "superior" }, (s) => fillHeap(s, "Bob", 7));
+    const pool = seatOf(state, "Bob").pool;
+    playAndResolve(engine, state, optionIds(engine).find((o) => o.startsWith("play:Shroud of Decay:superior"))!);
+    expect(optionIds(engine).some((o) => o.includes("ashRemove"))).toBe(false);
+    expect(heapNames(state, "Bob")).toEqual([]);
+    expect(seatOf(state, "Bob").pool).toBe(pool - 3);
+  });
+
+  it("NEGATIVE: if the heap drops below 7 before it resolves, nothing is removed or burned", () => {
+    const { state, engine } = setup(["Shroud of Decay"], { obl: "superior" }, (s) => fillHeap(s, "Bob", 7));
+    const pool = seatOf(state, "Bob").pool;
+    announced(engine, state, optionIds(engine).find((o) => o.startsWith("play:Shroud of Decay:superior"))!);
+    seatOf(state, "Bob").ashHeap!.pop();
+    for (let i = 0; i < 20 && action(state); i++) runTrace(engine, [[engine.decision()!.seat, "pass"]]);
+    expect(action(state)).toBeUndefined();
+    expect(optionIds(engine).some((o) => o.includes("ashRemove"))).toBe(false);
+    expect(heapNames(state, "Bob")).toHaveLength(6);
+    expect(seatOf(state, "Bob").pool).toBe(pool);
+  });
+
+  it("superior: taking the prey's last pool ousts them, and the game goes on", () => {
+    const { state, engine } = setup(["Shroud of Decay"], { obl: "superior" }, (s) => {
+      fillHeap(s, "Bob", 9);
+      seatOf(s, "Bob").pool = 3;
+    });
+    playAndResolve(engine, state, optionIds(engine).find((o) => o.startsWith("play:Shroud of Decay:superior"))!);
+    removeAll(engine);
+    expect(seatOf(state, "Bob").ousted).toBe(true);
+    expect(engine.decision()).not.toBeNull();
   });
 
   it("the superior is DIRECTED at the prey, whose pool it burns", () => {

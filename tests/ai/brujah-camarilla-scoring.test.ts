@@ -38,9 +38,11 @@ describe("Akram's question", () => {
   });
 
   it("stops when he'd be losing, counting the blood it costs", () => {
-    // M strikes for 1: at 2 blood he'd fight on 1, and go to 0.
-    expect(says(at(2, 6))).toBe("pass");
-    expect(says(at(3, 6))).toBe(ASK);
+    // M strikes for 2: at 2 blood he'd fight on 1, and go to torpor. At 3
+    // he'd fight on 2, mend with both, and stay up (p. 31).
+    const strong = (s: GameState): void => void (must(s, "M").strength = 2);
+    expect(says(at(2, 6, strong))).toBe("pass");
+    expect(says(at(3, 6, strong))).toBe(ASK);
   });
 
   it("never spends his last blood", () => {
@@ -60,11 +62,11 @@ describe("Akram's question", () => {
 
 describe("Stutter-Step", () => {
   const BOTH = "play:Stutter-Step:superior";
-  const strike = (mine: number, theirs: number) => {
+  const strike = (mine: number, theirs: number, strength = 1) => {
     const { state, engine } = intoCombat((s) => {
       must(s, "V1").disciplines = { cel: "superior" };
       must(s, "V1").blood = mine;
-      must(s, "M").blood = theirs;
+      Object.assign(must(s, "M"), { blood: theirs, strength });
       give(s, "Alice", "Stutter-Step");
     });
     drive(engine, strikeTime(engine, "Alice"));
@@ -75,14 +77,15 @@ describe("Stutter-Step", () => {
 
   it("[CEL] beats a hand strike and a plain dodge, winning or losing", () => {
     expect(strike(6, 6)).toContain(BOTH);
-    expect(strike(1, 6)).toContain(BOTH);
-    expect(strike(1, 1)).toContain(BOTH);
+    // Two damage sends V1 to torpor from 1 blood, and one sends M from 0.
+    expect(strike(1, 6, 2)).toContain(BOTH);
+    expect(strike(1, 0, 2)).toContain(BOTH);
   });
 
   it("a hand strike that ends the fight still beats the dodge alone", () => {
     const { state, engine } = intoCombat((s) => {
       must(s, "V1").disciplines = { cel: "basic" };
-      must(s, "M").blood = 1;
+      must(s, "M").blood = 0;
       give(s, "Alice", "Stutter-Step");
     });
     drive(engine, strikeTime(engine, "Alice"));
