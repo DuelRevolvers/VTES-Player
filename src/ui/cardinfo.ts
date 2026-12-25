@@ -292,7 +292,12 @@ export function readCryptClause(cardText: string): {
     // same shape of gap as `path` (docs/contested-design.md §6).
     const city = /\bof\s+(.+)$/i.exec(prefix[2].trim());
     if (city && title !== null && CITY_TITLES.includes(title)) {
-      titleCity = city[1]!.trim();
+      // One card prints the same initials without their stops: Emerson Bridges
+      // is "Prince of Washington, DC", the city that the others write as
+      // "Washington, D.C." (the owner, December 24, 2026).
+      titleCity = city[1]!
+        .trim()
+        .replace(/, ([A-Z]{2,})$/, (_, initials: string) => `, ${[...initials].join(".")}.`);
     }
   }
 

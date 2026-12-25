@@ -145,10 +145,25 @@ describe("a city with full stops in it", () => {
     expect(readCryptClause(`Camarilla Prince of ${DC}`)).toMatchObject({ titleCity: DC, ability: null });
   });
 
+  it("Emerson Bridges prints it without the stops, and is prince of the same city", () => {
+    const emerson = all.find((c) => c.id === 200419)!;
+    expect(emerson.text).toBe("Camarilla Prince of Washington, DC.");
+    expect(readCryptClause(emerson.text)).toEqual({ sect: "camarilla", title: "prince", titleCity: DC, ability: null });
+    const v = handVampireDef(emerson);
+    if (!("def" in v)) throw new Error(`refused: ${v.refused}`);
+    const key = (city: string): string | null =>
+      titleContestKey(makeMinion("P", "Alice", { sect: "camarilla", title: "prince", titleCity: city }));
+    expect(key(v.def.titleCity!)).not.toBeNull();
+    expect(key(v.def.titleCity!)).toBe(key(importCryptCard(200190).titleCity!)); // Benjamin Rose
+    // NEGATIVE: only initials after a comma gain stops.
+    expect(readCryptClause("Camarilla Prince of Washington.").titleCity).toBe("Washington");
+    expect(readCryptClause("Camarilla Prince of DC.").titleCity).toBe("DC");
+  });
+
   it("NEGATIVE: any other clause still ends at its first full stop or colon", () => {
     let checked = 0;
     for (const c of all) {
-      if (c.text.includes(DC)) continue;
+      if (c.text.includes(DC) || c.id === 200419) continue; // Emerson Bridges, tested alone
       const { sect, titleCity } = readCryptClause(c.text);
       if (sect === null) continue;
       checked++;

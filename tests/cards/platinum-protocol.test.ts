@@ -19,11 +19,13 @@ describe("The Platinum Protocol (102232)", () => {
     const engine = new VtesEngine(state, testRegistry);
 
     runTrace(engine, [
-      ["Alice", "play:The Platinum Protocol:basic:V1:M"], // corrupt Bob's M
+      ["Alice", "play:The Platinum Protocol:basic:V1:pp1"],
       ["Alice", "pass"], ["Bob", "pass"], ["Carol", "pass"], // as-played
       ["Alice", "pass"], ["Bob", "pass"], ["Carol", "pass"], // announce
       ["Alice", "pass"], ["Bob", "pass"], ["Carol", "pass"], // A (Bob declines block)
       ["Alice", "pass"], ["Bob", "pass"], ["Carol", "pass"], // C → resolve
+      // Chosen as the action resolves [ANK 20240706] [LSJ 20080608].
+      ["Alice", "choice:The Platinum Protocol:pp1:corrupt:M"],
     ]);
 
     expect(state.seats[1]!.pool).toBe(bobStart - 2); // base 1 + pre 1

@@ -29,7 +29,9 @@ All of these are from 2026-12-24.
 - **Pulse of the Canaille's inferior is undirected,** because it targets nobody.
 - **Guard Duty is undirected,** whatever location it chooses.
 - **"Washington, DC" and "Washington, D.C." are the same city,** so Emerson Bridges contests that title. Only the punctuation differs.
-- **Secure Haven also protects against an action that chooses a minion later,** such as The Platinum Protocol or a referendum's terms. Its ruling says that choosing is targeting.
+- **Secure Haven also protects against an action that chooses a minion as it resolves,** such as The Platinum Protocol. Its ruling says that choosing is targeting. If every minion is protected, that part of the card does nothing, and the card stays playable (`docs/secure-haven-design.md`).
+- **Secure Haven doesn't protect against a referendum's terms** [ANK 20221019-3]. This replaces an answer from earlier the same day.
+- **Secure Haven doesn't protect against an action modifier that chooses a minion,** such as Seduction, because the card and its ruling both say "actions".
 
 ## Card pool
 
