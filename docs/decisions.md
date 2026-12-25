@@ -28,6 +28,8 @@ All of these are from 2026-12-24.
 - **Another Methuselah's Patshiv doesn't feed a minion that has Secure Haven,** because that minion can't be the target of their actions. Its own controller's Patshiv does (`docs/blood-bank-actions-design.md` §2).
 - **Pulse of the Canaille's inferior is undirected,** because it targets nobody.
 - **Guard Duty is undirected,** whatever location it chooses.
+- **"Washington, DC" and "Washington, D.C." are the same city,** so Emerson Bridges contests that title. Only the punctuation differs.
+- **Secure Haven also protects against an action that chooses a minion later,** such as The Platinum Protocol or a referendum's terms. Its ruling says that choosing is targeting.
 
 ## Card pool
 
