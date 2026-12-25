@@ -124,6 +124,7 @@ type DeckTab = "decks" | "build" | "search";
  */
 const SCROLL_KEEPERS = [
   ".shell",
+  ".fbody",
   ".dblist",
   ".dbdeck",
   ".dbsearch",
@@ -664,7 +665,10 @@ export class Shell {
     // The menu is centred in the window (there is nothing else on screen
     // to align with); the lobby is sized to fill it, because it is a table
     // and a table should look like the room it is.
-    const cls = this.screen === "menu" ? "shell centred" : "shell";
+    // Welcome and the Library have the table's fixed header, and only the
+    // middle of them scrolls (frame.css).
+    const framed = this.screen === "deckbuilder" || (this.screen === "profile" && !this.profile);
+    const cls = this.screen === "menu" ? "shell centred" : framed ? "shell mframe" : "shell";
     // WHERE YOU WERE LOOKING SURVIVES THE REPAINT TOO.
     //
     // The same lesson as the half-typed name above, one layer out: the
@@ -790,7 +794,7 @@ export class Shell {
    * back to Profile later should show what is SAVED, not what you
    * abandoned three screens ago.
    */
-  private profileDraft: { name: string; color: string } | null = null;
+  private profileDraft: { name: string; color: string; avatar: string | null } | null = null;
 
   private keepProfileDraft(): void {
     if (this.screen !== "profile") return;
@@ -801,7 +805,110 @@ export class Shell {
     this.profileDraft = {
       name: name.value,
       color: color?.value ?? this.profile?.chatColor ?? DEFAULT_CHAT_COLOR,
+      avatar: this.profileDraft ? this.profileDraft.avatar : (this.profile?.avatar ?? null),
     };
+  }
+
+  /**
+   * The first screen of a browser with no profile (mockup approved
+   * 2026-12-24): the form, a preview of how others see you, and the
+   * table's bottom bar. `drawWelcome` fills in whatever follows from what
+   * is typed, so nothing here depends on the name.
+   */
+  private welcomeScreen(): string {
+    const draft = this.profileDraft;
+    const orphan = this.orphanFile;
+    const cell = (id: string, label: string, detail: string): string =>
+      `<button id="${id}" class="cell"><span>${esc(label)}</span><small>${esc(detail)}</small></button>`;
+    // A cleared browser and a first visit look the same from inside. A
+    // surviving autosave link is the one case where the platform KNOWS the
+    // data was cleared, so it says so (backup-design §3).
+    const backups = orphan
+      ? cell("bk-restore-orphan", "Restore everything", `From ${orphan.name}`) +
+        cell("bk-load", "Load a different backup…", "Another backup file")
+      : cell("bk-load", "Load a backup…", "Played here before?");
+    return `
+      <header class="top fhead"><h1>Welcome</h1></header>
+      <main class="fbody"><div class="welcome">
+        <img class="banner" src="${bannerUrl}" alt="Vampire: The Eternal Struggle" />
+        ${
+          orphan
+            ? `<div class="notice"><b>Your saved data was cleared</b>
+                 <small>This browser lost its VTES profile, decks, and saved games, usually because
+                 its cache and cookies were cleared. Your autosave file ${esc(orphan.name)} is still
+                 linked, so you can restore everything.</small></div>`
+            : ""
+        }
+        ${[this.error, this.backupError].filter(Boolean).map((e) => `<p class="err">${esc(e)}</p>`).join("")}
+        <section class="fpanel">
+          <h2>Your profile</h2>
+          <label class="field">
+            <span>Name</span>
+            <input id="pname" type="text" maxlength="${MAX_NAME_LENGTH}"
+                   value="${esc(draft?.name ?? "")}" placeholder="Methuselah" />
+            <small>Other players see this at the table.</small>
+          </label>
+          <div class="field">
+            <span>Picture (optional)</span>
+            <span class="pickrow">
+              <span class="avatar myface"></span>
+              <button id="ppick">Choose a picture…</button>
+              <input id="pavatar" type="file" accept="image/*" hidden />
+            </span>
+          </div>
+          <label class="field">
+            <span>Chat name color</span>
+            <span class="pickrow">
+              <input id="pcolor" type="color" value="${esc(draft?.color ?? DEFAULT_CHAT_COLOR)}" />
+              <small>Your name in the table chat</small>
+            </span>
+          </label>
+        </section>
+        <section class="fpanel seen">
+          <h2>How others see you</h2>
+          <div><div class="lbl">At the table</div>
+            <div class="mat"><header><span class="avatar myface"></span><span class="seatname" id="w-seat"></span></header>
+              <div class="pfbody">Your playfield</div></div></div>
+          <div><div class="lbl">In chat</div>
+            <div class="chatlines"><div class="chatline"><b id="w-chat"></b> Good luck, everyone.</div></div></div>
+        </section>
+      </div></main>
+      <div class="fbar"><div class="decision askbar" id="w-bar">
+        <div class="ask">
+          <div class="eyebrow"><span class="who" id="w-who"></span></div>
+          <div class="q" id="w-q"></div>
+          <div class="why">Your profile stays in this browser. There's no account.</div>
+        </div>
+        <div class="picks grid">${backups}</div>
+        <div class="pass"><button id="psave" class="opt go">Create profile</button></div>
+      </div></div>`;
+  }
+
+  /** What follows from the Welcome form as it stands. It never repaints,
+   *  because a repaint takes the cursor out of the box being typed in. */
+  private drawWelcome(): void {
+    const bar = this.root.querySelector<HTMLElement>("#w-bar");
+    this.keepProfileDraft();
+    const draft = this.profileDraft;
+    if (!bar || !draft) return;
+    const name = draft.name.trim();
+    const ready = nameProblem(name) === null;
+    const shown = name || "Methuselah";
+    const say = (id: string, text: string): void => {
+      this.root.querySelector<HTMLElement>(id)!.textContent = text;
+    };
+    this.root.querySelectorAll<HTMLElement>(".myface").forEach((face) => {
+      face.innerHTML = draft.avatar
+        ? `<img src="${esc(draft.avatar)}" alt="" />`
+        : esc((name[0] ?? "?").toUpperCase());
+    });
+    say("#w-seat", shown);
+    say("#w-chat", `${shown}:`);
+    this.root.querySelector<HTMLElement>("#w-chat")!.style.color = draft.color;
+    say("#w-who", ready ? "Ready" : "First, choose a name");
+    say("#w-q", ready ? `Hello, ${name}` : "What should we call you?");
+    bar.classList.toggle("yours", !ready);
+    this.root.querySelector<HTMLButtonElement>("#psave")!.disabled = !ready;
   }
 
   private profileScreen(): string {
@@ -809,9 +916,9 @@ export class Shell {
     // SETTINGS, IN THREE TABS (owner request, 2026-09-25): the menu's
     // Profile button became Settings, and what it holds split into the
     // person, their bots and their keys. A first-time visitor has no
-    // profile yet, so they get the form alone — there is nothing else to
-    // set before there is somebody to set it for.
-    if (!p) return this.profileForm();
+    // profile yet, so they get the Welcome screen — there is nothing else
+    // to set before there is somebody to set it for.
+    if (!p) return this.welcomeScreen();
     const tab = this.settingsTab;
     const body =
       tab === "look"
@@ -820,7 +927,7 @@ export class Shell {
         ? this.botNamesPanel()
         : tab === "controls"
           ? `<div class="supported">${controlsPanel(loadSettings().keybinds, this.keyCapturing, loadSettings().misclickGuard)}</div>`
-          : this.profileForm();
+          : this.profileForm(p);
     return `
       <div class="card">
         <div class="row cardhead">
@@ -838,22 +945,11 @@ export class Shell {
       </div>`;
   }
 
-  private profileForm(): string {
-    const p = this.profile;
+  private profileForm(p: Profile): string {
     const draft = this.profileDraft;
+    const avatar = draft ? draft.avatar : p.avatar;
     return `
-      <div class="${p ? "supported" : "card"}">
-        <!--
-          BACK SITS IN THE HEADER (owner request, 2026-09-22), not down
-          among Save and Delete profile. It is navigation rather than an
-          action on the form, and it was the one button in that row that
-          did not change anything — next to a red Delete profile, which
-          is a bad neighbour for the button you press to leave.
-
-          On a profile that does not exist yet there is nowhere to go
-          back TO, so the header is just the title.
-        -->
-        ${p ? "" : `<div class="row cardhead"><h1>Welcome</h1></div>${this.welcomeBackup()}`}
+      <div class="supported">
         <p class="note">
           Your profile lives <b>in this browser only</b> — there is no
           account and no server. Your name is how other players see you at a
@@ -862,13 +958,13 @@ export class Shell {
         <label class="field">
           <span>Name</span>
           <input id="pname" maxlength="${MAX_NAME_LENGTH}"
-                 value="${esc(draft?.name ?? p?.name ?? "")}" placeholder="Methuselah" />
+                 value="${esc(draft?.name ?? p.name)}" placeholder="Methuselah" />
         </label>
         <label class="field">
           <span>Avatar</span>
           <span class="avatarrow">
-            <span class="avatar">${
-              p?.avatar ? `<img src="${esc(p.avatar)}" alt="" />` : "?"
+            <span class="avatar myface">${
+              avatar ? `<img src="${esc(avatar)}" alt="" />` : "?"
             }</span>
             <input id="pavatar" type="file" accept="image/*" />
           </span>
@@ -883,15 +979,15 @@ export class Shell {
         <label class="field">
           <span>Chat name colour</span>
           <input id="pcolor" type="color"
-                 value="${esc(draft?.color ?? p?.chatColor ?? DEFAULT_CHAT_COLOR)}" />
+                 value="${esc(draft?.color ?? p.chatColor ?? DEFAULT_CHAT_COLOR)}" />
         </label>
         <p class="note">
           The colour your name is written in when you talk at a table.
         </p>
         ${this.error ? `<p class="err">${esc(this.error)}</p>` : ""}
         <div class="row">
-          <button id="psave" class="primary">${p ? "Save" : "Create profile"}</button>
-          ${p ? `<button id="pclear" class="danger">Delete profile</button>` : ""}
+          <button id="psave" class="primary">Save</button>
+          <button id="pclear" class="danger">Delete profile</button>
         </div>
         <!--
           YOUR DECKS USED TO BE HERE (owner request, 2026-09-22): they and
@@ -901,25 +997,17 @@ export class Shell {
           this project has had twice about features that worked — so the
           old place says where the new one is, and the button goes there.
         -->
-        ${
-          p
-            ? `<p class="note dim">
-                 Your saved decks and the deck importer are in the
-                 <b>Library</b> now.
-                 <button id="p-decks" class="linkish">Open it</button>
-               </p>`
-            : ""
-        }
-        ${
-          p
-            ? `<p class="note dim">
-                 Your saved games and backups are under <b>Load a game</b>
-                 on the main menu now.
-                 <button id="p-load" class="linkish">Open it</button>
-               </p>`
-            : ""
-        }
-        ${p ? this.cardDatabasePanel() : ""}
+        <p class="note dim">
+          Your saved decks and the deck importer are in the
+          <b>Library</b> now.
+          <button id="p-decks" class="linkish">Open it</button>
+        </p>
+        <p class="note dim">
+          Your saved games and backups are under <b>Load a game</b>
+          on the main menu now.
+          <button id="p-load" class="linkish">Open it</button>
+        </p>
+        ${this.cardDatabasePanel()}
       </div>`;
   }
 
@@ -1060,7 +1148,9 @@ export class Shell {
       this.backupPermission = await filePermission(file, false);
       this.armAutosave();
     }
-    if (this.screen === "menu" || this.screen === "loadgame") this.paint();
+    // Welcome too: this arrives after its first paint, and it's the screen
+    // that offers the file back.
+    if (this.screen === "menu" || this.screen === "loadgame" || !this.profile) this.paint();
   }
 
   /** (Re)start the timer from the current setting. Safe to call any time. */
@@ -1186,46 +1276,6 @@ export class Shell {
       this.backupError = `Could not read ${file.name}: ${(err as Error).message}`;
       this.paint();
     }
-  }
-
-  /**
-   * On the Welcome screen — no profile in this browser (§3). A first visit
-   * and a cleared browser look the same from inside, so the general
-   * wording covers both; a surviving autosave link is the one case where
-   * the platform KNOWS the data was cleared, and says so.
-   */
-  private welcomeBackup(): string {
-    const orphan = this.orphanFile;
-    const err = this.backupError ? `<p class="err">${esc(this.backupError)}</p>` : "";
-    if (orphan) {
-      return `
-        <div class="supported backupprompt">
-          <div class="sethead">Your saved data was cleared</div>
-          <p class="note">
-            This browser has lost its VTES profile, decks and saved games —
-            usually because its cache and cookies were cleared. Your autosave
-            file <b>${esc(orphan.name)}</b> is still linked, so you can get
-            everything back.
-          </p>
-          <div class="row">
-            <button id="bk-restore-orphan" class="primary">Restore from ${esc(orphan.name)}</button>
-            <button id="bk-load">Load a different backup…</button>
-          </div>
-          ${err}
-        </div>`;
-    }
-    return `
-      <div class="supported backupprompt">
-        <div class="sethead">Played here before?</div>
-        <p class="note">
-          This browser has no VTES data yet. On a first visit that is normal —
-          make a profile below. If you cleared your cache and cookies, load
-          your backup file to get your profile, decks, saved games and results
-          back.
-        </p>
-        <div class="row"><button id="bk-load">Load a backup…</button></div>
-        ${err}
-      </div>`;
   }
 
   /** On the menu, when autosave needs the player (§2, §3). */
@@ -1628,23 +1678,9 @@ export class Shell {
           ? this.buildPanel()
           : this.cardSearchPanel();
     return `
-      <div class="card deckbuilder">
-        <div class="row cardhead">
-          <h1>Library</h1>
-          <button id="db-back">Back</button>
-        </div>
-        <div class="row dbswitches">
-          <label class="dbswitch">
-            <input id="db-tips" type="checkbox"${this.adviceSettings.tips ? " checked" : ""} />
-            <span>Tips</span>
-            <span class="note dim">advice on the deck you're building</span>
-          </label>
-          <label class="dbswitch">
-            <input id="db-guideswitch" type="checkbox"${this.adviceSettings.guide ? " checked" : ""} />
-            <span>Tutorial guide</span>
-            <span class="note dim">a step-by-step guided build</span>
-          </label>
-        </div>
+      <header class="top fhead">
+        <button id="db-back">‹ Main menu</button>
+        <h1>Library</h1>
         <div class="dbtabs" role="tablist">
           ${DECK_TABS.map(
             (t) =>
@@ -1653,8 +1689,17 @@ export class Shell {
                        data-tab="${t.id}">${esc(t.label)}</button>`,
           ).join("")}
         </div>
-        <div class="dbbody">${body}</div>
-      </div>
+        <span class="grow"></span>
+        <label class="dbswitch" title="Advice on the deck you're building">
+          <input id="db-tips" type="checkbox"${this.adviceSettings.tips ? " checked" : ""} />
+          <span>Tips</span>
+        </label>
+        <label class="dbswitch" title="A step-by-step guided build">
+          <input id="db-guideswitch" type="checkbox"${this.adviceSettings.guide ? " checked" : ""} />
+          <span>Tutorial guide</span>
+        </label>
+      </header>
+      <main class="fbody"><div class="card deckbuilder"><div class="dbbody">${body}</div></div></main>
       <!--
         THE SAME HOVER PREVIEW THE TABLE HAS (owner request, 2026-09-22) —
         same markup and same stylesheet, so a card looks the same wherever
@@ -5308,16 +5353,25 @@ export class Shell {
   private wireProfile(): void {
     const nameInput = this.root.querySelector<HTMLInputElement>("#pname");
     const file = this.root.querySelector<HTMLInputElement>("#pavatar");
-    let avatar = this.profile?.avatar ?? null;
+
+    // The Welcome screen draws its preview and its bottom bar from the form.
+    this.drawWelcome();
+    for (const id of ["#pname", "#pcolor"]) {
+      this.root.querySelector(id)?.addEventListener("input", () => this.drawWelcome());
+    }
+    this.on("#ppick", () => file?.click());
 
     file?.addEventListener("change", () => {
       const f = file.files?.[0];
       if (!f) return;
       void shrinkImage(f)
         .then((uri) => {
-          avatar = uri;
-          const slot = this.root.querySelector<HTMLElement>(".avatar");
-          if (slot) slot.innerHTML = `<img src="${esc(uri)}" alt="" />`;
+          this.keepProfileDraft();
+          if (!this.profileDraft) return; // they left the screen meanwhile
+          this.profileDraft = { ...this.profileDraft, avatar: uri };
+          this.root.querySelectorAll<HTMLElement>(".myface").forEach((face) => {
+            face.innerHTML = `<img src="${esc(uri)}" alt="" />`;
+          });
         })
         .catch((err: unknown) => {
           this.error = `could not read that image: ${(err as Error).message}`;
@@ -5334,6 +5388,7 @@ export class Shell {
         return;
       }
       const colorInput = this.root.querySelector<HTMLInputElement>("#pcolor");
+      const avatar = this.profileDraft ? this.profileDraft.avatar : (this.profile?.avatar ?? null);
       const profile = {
         ...newProfile(name, avatar, colorInput?.value ?? this.profile?.chatColor ?? null),
         created: this.profile?.created ?? new Date().toISOString(),

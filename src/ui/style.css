@@ -1846,9 +1846,6 @@ button.pile.opens:hover { border-color: var(--gold); color: var(--gold); }
 
 .card.removed { border-color: var(--accent); }
 
-/* The Welcome screen's "played here before?" box (backup-design §3). */
-.backupprompt { margin-bottom: 16px; }
-
 /* --- the games list, under the standings -------------------------------- */
 
 /* The standings answer "who wins"; this answers "what happened". One block
@@ -2149,8 +2146,8 @@ button.pile.opens:hover { border-color: var(--gold); color: var(--gold); }
    search results sliding away beside it. The column used to be sticky
    over one page-length scroll, which only worked while the deck was
    shorter than the window - grid view never is. */
-.dbdeck { max-height: calc(100vh - 200px); overflow-y: auto; padding-right: 6px; }
-.dbsearch { max-height: calc(100vh - 200px); overflow-y: auto; padding-right: 6px; container-type: inline-size; }
+.dbdeck { max-height: calc(100vh - 124px); overflow-y: auto; padding-right: 6px; }
+.dbsearch { max-height: calc(100vh - 124px); overflow-y: auto; padding-right: 6px; container-type: inline-size; }
 /* Inside the editor the COLUMN scrolls, so the deck list must not be a
    second, nested scroller inside it. */
 .dbeditor .dblist { max-height: none; overflow: visible; }
@@ -2300,11 +2297,7 @@ button.pile.opens:hover { border-color: var(--gold); color: var(--gold); }
 .dboffdisc .dbcaution { border: none; padding-left: 0; margin: 0 0 4px; }
 
 /* --- the deck advisor: its own colour, never red or gold ------------- */
-.dbswitches { gap: 16px; margin: 0 0 8px; }
 .dbswitch { display: flex; align-items: center; gap: 6px; cursor: pointer; }
-/* .note's 14px bottom margin, centred by the flex row, lifted the hint
-   7px above the label. */
-.dbswitch .note { margin: 0; }
 /* the guided build (phase 2): the advisor's colour, never red or gold */
 .dbask { border-left: 2px solid var(--guide); padding-left: 8px; margin: 8px 0; }
 .dbask p { margin: 0 0 6px; }

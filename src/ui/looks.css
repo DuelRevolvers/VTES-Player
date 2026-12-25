@@ -209,7 +209,7 @@
 .look-elysium .shell .card.menu .menubuttons button { font-size: 15px; }
 .look-elysium .shell :is(.attribution, .version) { color: #4f483e; }
 /* The title art is dark, so it gets a framed plate on the pale wall. */
-.look-elysium .menuwrap .banner {
+.look-elysium :is(.menuwrap, .welcome) .banner {
   box-sizing: border-box; background: #17110f; padding: 6px 18px; margin-bottom: 8px;
   border: 6px solid #b08a45; outline: 1px solid #6e5423; box-shadow: 0 8px 20px rgba(50, 38, 20, .4);
 }

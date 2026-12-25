@@ -12,6 +12,7 @@ import { Shell } from "./ui/shell.ts";
 import "./ui/style.css";
 import "./ui/handmenu.css";
 import "./ui/bars.css";
+import "./ui/frame.css";
 import "./ui/looktokens.css";
 import "./ui/looks.css";
 

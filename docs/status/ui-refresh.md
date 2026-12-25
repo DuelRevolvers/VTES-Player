@@ -20,3 +20,10 @@ The owner approves a mockup before each part is coded, and sees each part before
   - The main menu fits one screen in every look. Before, a short window cut off the banner.
   - `looktokens.css` has each look's values for the shared colors that `style.css` declares. A new color in a stylesheet needs a variable there, or it breaks the light look.
   - **Not tested in a browser:** multiplayer, playing cards by hand, and moderation with other people at the table.
+- **Part 6, the screens outside a game.** Mockups come in four groups, and the owner approves each one before it's coded: (1) main menu, Welcome, and the shared frame; (2) lobby, **Join a game**, and **Choose a deck**; (3) what's inside the Library's tabs; (4) **Settings**, **Load a game**, **Leaderboard**, and **How to Play**.
+  - **Group 1** (answered 2026-12-24). Built, in `src/ui/frame.css`, `welcomeScreen`, and `deckBuilderScreen`:
+    - The shared frame is the table's header, a middle that scrolls, and the table's bottom bar on a screen with a next step. Only Welcome and the Library use it so far.
+    - **Welcome** previews your name, picture, and chat color as you type. **Create profile** waits for a name.
+    - The Library's tabs and its two switches are in the header. What's inside the tabs waits for group 3.
+    - The main menu is unchanged (`docs/decisions.md`).
+  - **Next:** the group 2 mockups.

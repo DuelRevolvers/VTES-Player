@@ -64,6 +64,7 @@ All of these are from 2026-12-24.
 - **Hand play has a categorized menu with search and a permanent Done button** (2026-12-23), because the flat list of actions was hard to use and Done was easy to miss (`docs/hand-play-design.md`, "The hand play menu").
 - **The table screen has two bars that never change size** (2026-12-23), because the table used to move whenever a card, combat, or vote appeared. Taller content opens over the table (`docs/table-bars-design.md`).
 - **Choices are a grouped grid, never one long line of buttons** (2026-12-23), because scrolling a small part of the bar felt bad. A long list opens over the table with a button. Clicking a card to open its own menu stays (`docs/table-bars-design.md` §2a).
+- **The main menu stays one centered, top-down list** (2026-12-24), with no categories. The owner turned down grouped tiles and a side menu, and wants it to stay about as it is while the other screens change (`docs/status/ui-refresh.md`, part 6).
 
 ## AI
 

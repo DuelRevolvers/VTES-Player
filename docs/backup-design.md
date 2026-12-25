@@ -89,8 +89,8 @@ a first visit look identical from inside. What the platform can see:
    a first visit; if you cleared your browser, load your backup.
 2. **No `vtes-` data, but the autosave file is still linked.** Some clears
    take `localStorage` and leave IndexedDB. Then the platform *knows*: the
-   Welcome screen says the data was cleared and offers **Restore from
-   <file>** — one click, plus the browser's own permission prompt.
+   Welcome screen says the data was cleared and offers **Restore
+   everything** — one click, plus the browser's own permission prompt.
 3. **Cleared while the page was open.** The autosave tick finds the profile
    gone while the shell still holds one. It **stops autosaving** — otherwise
    the next tick would overwrite a good backup with an empty browser — and

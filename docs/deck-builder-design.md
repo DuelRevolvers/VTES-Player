@@ -744,9 +744,9 @@ Delete profile, which is a poor neighbour for the button you press to
 leave.
 
 `.dbhead` became **`.cardhead`** and is now shared with the Deck
-Builder's header, rather than a second class doing the same job. On a
-profile that does not exist yet the header is just the title: there is
-nowhere to go back to.
+Builder's header, rather than a second class doing the same job.
+Since 2026-12-24 the Library and the Welcome screen use the fixed header
+in `frame.css` instead (`docs/status/ui-refresh.md`, part 6).
 
 ---
 
