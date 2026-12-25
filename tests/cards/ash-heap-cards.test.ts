@@ -5,7 +5,8 @@
  *
  * The rule these exist to pin is the glossary's, because it cuts against
  * every targeting instinct this engine has: **an action that targets an
- * ash heap is always considered to be UNDIRECTED.**
+ * ash heap is always considered to be UNDIRECTED.** Shroud of Decay's
+ * superior also burns the prey's pool, so its own text makes it directed.
  */
 
 import { describe, expect, it } from "vitest";
@@ -74,6 +75,19 @@ function playAndResolve(engine: VtesEngine, state: GameState, optionId: string):
   }
 }
 
+/** Play a card, and stop once its action is announced. */
+function announced(engine: VtesEngine, state: GameState, optionId: string): ActionFrame {
+  runTrace(engine, [["Alice", optionId]]);
+  for (let i = 0; i < 12; i++) {
+    const af = action(state);
+    if (af) return af;
+    const dp = engine.decision();
+    if (!dp) break;
+    runTrace(engine, [[dp.seat, dp.options[0]!.id]]);
+  }
+  throw new Error("never reached the action frame");
+}
+
 // ---------------------------------------------------------------------------
 
 describe("Shroud of Decay (102295)", () => {
@@ -124,26 +138,16 @@ describe("Shroud of Decay (102295)", () => {
     expect(seatOf(state, "Bob").pool).toBe(bobPool - 3);
   });
 
-  it("THE GLOSSARY RULE: an action targeting an ash heap is UNDIRECTED", () => {
-    // Every instinct built up over the rush and steal waves says
-    // "reaches into the prey's stuff ⇒ directed". The rulebook says
-    // otherwise, explicitly, and that changes who may block.
+  it("the superior is DIRECTED at the prey, whose pool it burns", () => {
+    // The glossary calls an ash-heap action undirected, but this card
+    // prints Ⓓ and burns the prey's pool, and cards override the rules
+    // (owner, December 24, 2026). Only the prey may block it.
     const { state, engine } = setup(["Shroud of Decay"], { obl: "superior" }, (s) => {
       fillHeap(s, "Bob", 8);
     });
     const id = optionIds(engine).find((o) => o.startsWith("play:Shroud of Decay:superior"))!;
-    runTrace(engine, [["Alice", id]]);
-    for (let i = 0; i < 12; i++) {
-      const af = action(state);
-      if (af) {
-        expect(af.target).toBe(null);
-        return;
-      }
-      const dp = engine.decision();
-      if (!dp) break;
-      runTrace(engine, [[dp.seat, dp.options[0]!.id]]);
-    }
-    throw new Error("never reached the action frame");
+    const af = announced(engine, state, id);
+    expect([af.directed, af.target]).toEqual([true, "Bob"]);
   });
 
   it("NEGATIVE SPACE: the superior is not offered when the prey's heap holds fewer than 7", () => {
@@ -188,6 +192,16 @@ describe("Psychophagia (102302)", () => {
     expect(find(state, "V1").blood).toBe(before + 2);
     // The actor locked at announcement (p. 25) and the card unlocks them.
     expect(find(state, "V1").locked).toBe(false);
+  });
+
+  it("THE GLOSSARY RULE: an action targeting an ash heap is UNDIRECTED [LSJ 20010627]", () => {
+    // Every instinct built up over the rush and steal waves says
+    // "reaches into the prey's stuff ⇒ directed". The rulebook says
+    // otherwise, explicitly, and that changes who may block.
+    const { state, engine } = setup(["Psychophagia"], {}, withAllyInHeap);
+    const id = optionIds(engine).find((o) => o.startsWith("play:Psychophagia") && o.includes(":bA:"))!;
+    const af = announced(engine, state, id);
+    expect([af.directed, af.target]).toEqual([false, null]);
   });
 
   it("NEGATIVE SPACE: a NON-ally card in the heap is not a legal choice", () => {

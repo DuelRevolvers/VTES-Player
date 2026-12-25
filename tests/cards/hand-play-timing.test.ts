@@ -658,7 +658,7 @@ describe("starting stealth comes from the printed line (p. 24, owner answer 2)",
       return v.def.modes.map((m) => m.stealth);
     };
     // "+1 stealth action." for the whole card.
-    expect(stealth("Black Hand Ritual")).toEqual([1, 1]);
+    expect(stealth("Black Hand Ritual")).toEqual([1]);
     // "Ⓓ Bleed your predator or prey at +3 stealth." / "…at +6 stealth."
     expect(stealth("Night Moves")).toEqual([3, 6]);
     // "[DEM] As above, with +1 stealth."
@@ -795,10 +795,12 @@ describe("the §9.4 text shapes, refused or split with a reason", () => {
     expect(why("Nosferatu Hosting")).toBe("cards that stay in play can't be played by hand yet");
   });
 
-  it("splits Black Hand Ritual's 'or Ⓓ' into an undirected and a directed way to play", () => {
+  // The target decides, not the Ⓓ, for both halves (§9.9), so what differs is
+  // only whom it's aimed at.
+  it("reads Black Hand Ritual's 'or Ⓓ' as one way to play, aimed either way", () => {
     const v = handCardDef(catalogCard("Black Hand Ritual"));
     if (!("def" in v)) throw new Error(`refused: ${v.refused}`);
-    expect(v.def.modes.map((m) => m.directed)).toEqual([false, true]);
+    expect(v.def.modes.map((m) => [m.directed, m.aim])).toEqual([[false, "either"]]);
   });
 });
 

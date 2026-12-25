@@ -12,16 +12,6 @@ One known engine gap has no owner decision yet: the engine draws a replacement b
 
 The prisci vote as one block of 3, decided by their ballots (`docs/ballots-design.md` §2).
 
-## Approved, not built
-
-The owner approved these answers on December 24, 2026, and said not to build them yet. Ask before you start.
-
-- **Shroud of Decay's superior is directed at the prey.** The glossary calls an ash-heap action undirected, but this card prints Ⓓ and burns the prey's pool, and cards override the rules (the Golden Rule for Cards). This changes `docs/ash-heap-design.md` §5 and two tests.
-- **Bloodlust can choose any minion,** because it says "Choose X minions" and not whose. This replaces the reading in `docs/bearer-rush-grants-design.md`.
-- **Secure Haven's bearer isn't fed by another Methuselah's Patshiv,** because it can't be the target of their actions.
-
-Two answers keep what's built: Pulse of the Canaille's inferior is undirected, because it targets nobody, and so is Guard Duty, whatever location it chooses.
-
 ## Waiting on the owner
 
-- **Whether to fix two bugs:** hand play still takes "directed" from the printed Ⓓ (`src/ui/handcards.ts`), and Distraction and Horseshoes can target a minion that has Secure Haven.
+Nothing right now.

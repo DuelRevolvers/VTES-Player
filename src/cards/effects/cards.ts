@@ -17506,7 +17506,9 @@ export const cardSpecs: CardSpec[] = [
     //  minion as a Ⓓ action. Burn this card at the end of the turn.
     //  [PRE] As above, but choose X+1 minions."  Cost: X blood.
     //
-    // No Ⓓ, so the chosen minions are your own (design §4). X can be 0.
+    // "Choose X minions" names no controller, so they can be anyone's
+    // (owner, December 24, 2026), and the action is directed at whoever
+    // else controls one (design §4). X can be 0.
     krcgId: 100222,
     name: "Bloodlust",
     cardType: "action",
@@ -17525,7 +17527,7 @@ export const cardSpecs: CardSpec[] = [
         discipline: "pre",
         effects: [
           { kind: "actionStealth", amount: 1 },
-          { kind: "putInPlayOnSuccess", chooseOwnMinions: { extra: 0 }, tags: ["Bloodlust"] },
+          { kind: "putInPlayOnSuccess", chooseMinions: { extra: 0 }, tags: ["Bloodlust"] },
         ],
       },
       {
@@ -17533,7 +17535,7 @@ export const cardSpecs: CardSpec[] = [
         discipline: "pre",
         effects: [
           { kind: "actionStealth", amount: 1 },
-          { kind: "putInPlayOnSuccess", chooseOwnMinions: { extra: 1 }, tags: ["Bloodlust"] },
+          { kind: "putInPlayOnSuccess", chooseMinions: { extra: 1 }, tags: ["Bloodlust"] },
         ],
       },
     ],
@@ -21888,9 +21890,10 @@ export const cardSpecs: CardSpec[] = [
     //  more), the target Methuselah discards 2 cards of their choice.
     //  [OBL] Ⓓ Remove 7 cards in your prey's ash heap from the game to
     //  burn 3 of their pool."
-    // The superior is UNDIRECTED even though it reaches into the prey's
-    // ash heap — "an action that targets an ash heap is always considered
-    // to be undirected" (glossary), which is why it carries no target.
+    // The superior is directed at the prey: the glossary calls an ash-heap
+    // action undirected, but this one prints Ⓓ and burns their pool, and
+    // cards override the rules (owner, December 24, 2026). It follows from
+    // `burnPool`. docs/ash-heap-design.md §5
     krcgId: 102295,
     name: "Shroud of Decay",
     cardType: "action",
@@ -32506,6 +32509,9 @@ const heartrender: CardHandler = {
       for (const victim of s.minions) {
         if (victim.kind !== "ally" || victim.id === me.id) continue;
         if (minionHasTag(victim, "wraith", "zombie")) continue;
+        // "Cannot be the target of other Methuselahs' actions" (Secure
+        // Haven). A retainer on its bearer still can [TOM 19951208-1].
+        if (untargetableBy(victim, me.controller, me)) continue;
         opts.push({
           id: `act:Heartrender:${entry.card.id}:rend:${me.id}:${victim.id}`,
           kind: "useEntryAction",
@@ -32578,6 +32584,8 @@ const caveOfApples: CardHandler = {
       for (const victim of getSeat(ctx.state, prey).minions) {
         // "an ally or younger vampire": younger = lower capacity.
         if (victim.kind === "vampire" && capacityOf(victim) >= capacityOf(actor)) continue;
+        // "Cannot be the target of other Methuselahs' actions" (Secure Haven).
+        if (untargetableBy(victim, actor.controller, actor)) continue;
         opts.push({
           id: `act:Cave of Apples:${entry.card.id}:corrupt:${actor.id}:${victim.id}`,
           kind: "useEntryAction",

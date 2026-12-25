@@ -49,6 +49,14 @@ typechecked and passed every single-seat test. The tests seat a Ravnos
 and a Sabbat vampire at **another** Methuselah's table for exactly this
 reason.
 
+**A minion that can't be a target isn't fed** (owner, December 24, 2026).
+Patshiv targets every Ravnos that it feeds, so another Methuselah's Patshiv
+gives nothing to a minion with Secure Haven, which "cannot be the target of
+other Methuselahs' actions". Its own controller's Patshiv still feeds it. The
+filter asks `untargetableBy`, so every bar counts. The announcement asks the
+same filter, so a Methuselah whose only Ravnos can't be a target isn't one that
+the action is directed at.
+
 A vampire already at capacity is filtered out: p. 6 drains the excess
 straight back to the bank, so feeding it is worth nothing — and for the
 split it would waste one of the card's two recipients

@@ -1105,8 +1105,9 @@ the target, directed at the controller of the target otherwise" (Renewed Vigor
   Taunt the Caged Beast [ANI].
 - **"An action directed at a minion you control"** is `minionsDirectedAt`.
 - **Still undirected:** an action that targets an ash heap (glossary,
-  [LSJ 20010627]), such as Shroud of Decay [OBL], and every political action
-  (p. 26).
+  [LSJ 20010627]), such as Psychophagia, and every political action (p. 26).
+  Shroud of Decay [OBL] is directed at the prey, because it also burns their
+  pool (`docs/ash-heap-design.md` §5).
 
 These changed: Touch of Valeren, Fifth Tradition: Hospitality, Precognizant
 Mobility, Saulot's Healing Touch, Esbat, Patshiv, Taunt the Caged Beast, and the

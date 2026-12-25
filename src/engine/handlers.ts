@@ -1506,12 +1506,13 @@ export interface CardHandler {
    *  remain. Null when this play needs no picks. Kindred Coercion's X
    *  vampires are picked the same way, and `silences` says that a pick
    *  takes that vampire's votes away, which the bots read. `bars` says the
-   *  same of a minion that can't block or react (Blind Spot).
+   *  same of a minion that can't block or react (Blind Spot), and `helps`
+   *  that a pick helps that minion, whoever controls it (Bloodlust).
    *  docs/bearer-rush-grants-design.md §5 */
   prePlayPicks?(
     option: Extract<LegalOption, { kind: "playCard" }>,
     state: GameState,
-  ): { remaining: number; candidates: MinionId[]; silences?: true; bars?: true } | null;
+  ): { remaining: number; candidates: MinionId[]; silences?: true; bars?: true; helps?: true } | null;
   /** "Move as much blood and/or equipment … to any ready vampires you
    *  control" (Rave): the general form of the picks, for a plan that isn't
    *  a list of minions. Returns the answers to the NEXT question the play

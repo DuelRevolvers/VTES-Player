@@ -99,9 +99,17 @@ The glossary rule, and it is the one that saves work. Psychophagia,
 Putrescent Sustenance and Shroud of Decay's superior all reach into
 another Methuselah's ash heap, and every instinct built up over the rush
 and steal waves says "target's controller ⇒ directed". The rulebook says
-otherwise, explicitly, so `announceCardAction` passes **no** target seat
-for these and **anyone may block** — which is a real difference, not a
+otherwise, explicitly, so the ash heap never gives an action a target seat.
+Psychophagia and Putrescent Sustenance are undirected [LSJ 20010627], and
+their prey and predator may block — which is a real difference, not a
 technicality.
+
+**Shroud of Decay's superior is directed at the prey** (owner, December 24,
+2026). It prints Ⓓ and burns the prey's pool, so it targets the prey as well as
+their ash heap, and cards override the rules (Golden Rule for Cards). Only the
+prey may block it. The spec decides, not the card's name: an
+`actionRemoveFromAshHeap` with `burnPool` passes the ash heap's Methuselah as
+the target seat.
 
 ## 6. The cards
 
@@ -161,6 +169,7 @@ stale blocker is what this project keeps tripping over:
 3. **Burnt vampires are not modelled** (§2) — deliberate, no card needs
    them.
 4. **An ash-heap action is undirected** (§5) — the glossary, against every
-   other targeting instinct in this engine.
+   other targeting instinct in this engine. One that also burns the
+   Methuselah's pool (Shroud of Decay superior) is directed at them.
 5. **A card removed from the game leaves the state entirely** (§4) — there
    is no "removed" zone to hold it, because nothing may affect it.

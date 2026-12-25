@@ -656,13 +656,13 @@ export type EffectPrimitive =
        *  `chosenMinion`. docs/vote-changing-design.md §1 */
       chooseVampire?: boolean;
       /** "Cost: X blood. Choose X minions and put this card in play"
-       *  (Bloodlust; X+1 at superior, so `extra: 1`). Minions YOU CONTROL:
-       *  the card prints no Ⓓ, and naming another Methuselah's minion would
-       *  direct the action (Glossary, "Directed Action"). One play option
-       *  per X (`xBlood`, paid on success, p. 27); the minions are picked
-       *  before announcement (`prePlayPicks`) and written on the entry as
-       *  `chosenMinions`. docs/bearer-rush-grants-design.md §3 */
-      chooseOwnMinions?: { extra: number };
+       *  (Bloodlust; X+1 at superior, so `extra: 1`). Anyone's minions: the
+       *  card names no controller, and the action is directed at every other
+       *  Methuselah who controls one (Glossary, "Directed Action"). One play
+       *  option per X (`xBlood`, paid on success, p. 27); the minions are
+       *  picked before announcement (`prePlayPicks`) and written on the
+       *  entry as `chosenMinions`. docs/bearer-rush-grants-design.md §3 */
+      chooseMinions?: { extra: number };
     }
   /**
    * "Ⓓ Diablerize a vampire in torpor" (Cloak of Blood, Stealing Years) —
@@ -1663,9 +1663,11 @@ export type EffectPrimitive =
    * their pool" (Shroud of Decay superior); "Remove an ally in any
    * Methuselah's ash heap from the game to <payoff>" (Psychophagia).
    *
-   * **An action that targets an ash heap is always UNDIRECTED** (rulebook
+   * **An action that targets an ash heap is UNDIRECTED** (rulebook
    * glossary) — which runs against every targeting instinct this engine
-   * has built up, so it is stated here as well as in the doc (§5).
+   * has built up, so it is stated here as well as in the doc (§5). With
+   * `burnPool` it also targets the ash heap's Methuselah, and is directed
+   * at them.
    */
   | {
       kind: "actionRemoveFromAshHeap";
@@ -2751,8 +2753,10 @@ export type EffectPrimitive =
    *  resolution. Built for a card played by hand, whose effect the player
    *  applies (docs/hand-play-design.md §9.2). `seats: "predatorOrPrey"`
    *  narrows it to those two ("Ⓓ Bleed your predator or prey", §9.4 gap
-   *  3); at a two-seat table they are one seat, offered once. */
-  | { kind: "actionTargetSeat"; seats?: "predatorOrPrey" }
+   *  3); at a two-seat table they are one seat, offered once.
+   *  `orUndirected` also offers it aimed at no other Methuselah, for a text
+   *  that can target the player's own side (§9.9). */
+  | { kind: "actionTargetSeat"; seats?: "predatorOrPrey"; orUndirected?: true }
   /**
    * The HAND WINDOW of a card played by hand on an Any card table
    * (docs/hand-play-design.md §2): its player applies the card's effect

@@ -269,6 +269,10 @@ export type LegalOption =
        *  content is outside the summary vocabulary — which is a real
        *  answer, not a missing one. */
       effects?: PlayEffect[];
+      /** This play has to choose more minions than its player has, so it
+       *  helps another Methuselah's (Bloodlust at a high X). The bots read
+       *  it. docs/bearer-rush-grants-design.md §9.3 */
+      helpsRival?: true;
       /** A strike card played for its maneuver, which chooses the strike too
        *  (p. 29): whether that strike reaches at long range. Set only in the
        *  determine range step, for the reason `rangedStrikeAvailable` is. */
@@ -636,6 +640,10 @@ export interface DecisionPoint {
 /** The param of a play that uses an optional cost reducer: the name of the
  *  card that gave it (Inner Essence). docs/tzimisce-design.md §8.4 */
 export const COST_CREDIT = "costCredit";
+
+/** The `seat` param of an action played by hand that its player aims at no
+ *  other Methuselah (p. 25). docs/hand-play-design.md §9.9 */
+export const UNDIRECTED = "undirected";
 
 export function passOption(label = "Pass"): LegalOption {
   return { id: "pass", kind: "pass", label };

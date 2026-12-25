@@ -19597,7 +19597,12 @@ export class VtesEngine implements EngineOps {
         id: `choice:${frame.cardName}:${frame.cardId}:${PRE_PLAY_PICK}:${id}`,
         kind: "answerChoice" as const,
         label: `${frame.cardName}: choose ${findMinion(this.state, id)?.name ?? id} (${done + 1} of ${done + picks!.remaining})`,
-        params: { minion: id, ...(picks?.silences ? { silences: "1" } : {}), ...(picks?.bars ? { bars: "1" } : {}) },
+        params: {
+          minion: id,
+          ...(picks?.silences ? { silences: "1" } : {}),
+          ...(picks?.bars ? { bars: "1" } : {}),
+          ...(picks?.helps ? { helps: "1" } : {}),
+        },
       }));
     }
     if (frame.key === BLOCK_COST) {
