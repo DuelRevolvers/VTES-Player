@@ -775,8 +775,11 @@ uncontrolled minion moved to the crypt. Tests:
   action." Two grants, each limited once a turn on its own [LSJ
   20100909], which the per-grant key already does.
   - `stealRetainer`: Far Mastery's move as a granted action. Any
-    retainer on another Methuselah's minion; Ⓓ at that Methuselah; the
-    bearer's Secure Haven protects it, Far Mastery's guard.
+    retainer on another Methuselah's minion; Ⓓ at that Methuselah. The
+    bearer's Secure Haven doesn't protect it: "actions that target
+    retainers, equipment, or other cards on the minion are allowed"
+    [TOM 19951208-1] (corrected December 24, 2026, and in Far Mastery,
+    Cryptic Mission, and Aniel's card arm).
   - `drainRetainer`: a retainer on Virgil himself, undirected. Its life
     becomes his blood (the excess drains, p. 8) and the retainer, at 0
     life, burns (p. 22). Stealing life is not damage, so nothing
@@ -832,9 +835,8 @@ doesn't read them.
   the rest could name a vampire that "cannot be the target of other
   Methuselahs' actions". It is now asked once, in the option loop, for
   every arm that names a minion. Arms that name a card in play
-  (`stealEquipment`, `burnPermanent`) still don't ask about its bearer;
-  `stealRetainer` does, after Far Mastery. The owner kept the other two
-  as built (§5.2).
+  (`stealEquipment`, `stealRetainer`, `burnPermanent`) don't ask about
+  its bearer (§5.2), because the card is the target [TOM 19951208-1].
 - **Two fixture traps, recorded for the next wave:** `minionHasTag`
   reads only a vampire's own crypt entry, so a trait given by an
   attached card (Blooding, Trophy: Chosen) must be asked on every

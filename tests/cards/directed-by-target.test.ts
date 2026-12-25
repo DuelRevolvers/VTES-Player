@@ -8,7 +8,7 @@
  * V2 is Alice's second vampire.
  */
 import { describe, expect, it } from "vitest";
-import type { ActionFrame, GameState, MinionState, VtesEngine } from "../../src/engine/index.ts";
+import type { ActionFrame, GameState, MinionState, PermanentStatics, VtesEngine } from "../../src/engine/index.ts";
 import { actionTargets, minionsDirectedAt } from "../../src/engine/derived.ts";
 import { makeAlly, makeMinion, testRegistry } from "../engine/fixtures.ts";
 import { attach, board, drive, events, give, ids, must, offered, pick, seat } from "./block-combat.ts";
@@ -252,10 +252,120 @@ describe("Secure Haven: \"cannot be the target of other Methuselahs' actions\"",
       set(s, "V1", { clan: "Salubri" });
       attach(s, "V1", "z", "Saulot's Healing Touch", { controller: "Alice", owner: "Alice" });
     }],
+    ["Distraction", (s) => set(s, "V1", { disciplines: { cel: "superior" } })],
+    ["Horseshoes", (s) => set(s, "V1", { disciplines: { pot: "superior" } })],
+    ["Charnas the Imp", (s) => set(s, "V1", { clan: "Tremere" })],
+    ["Cave of Apples", (s) => {
+      set(s, "V1", { clan: "Ministry" });
+      seat(s, "Alice").permanents.push({
+        card: { id: "z", name: "Cave of Apples" },
+        locked: false,
+        usedThisPhase: false,
+        statics: {},
+        tags: ["location"],
+      });
+    }],
+    ["Heartrender", (s) => {
+      for (const id of ["M", "W"]) set(s, id, { kind: "ally" });
+      seat(s, "Alice").minions.push(makeAlly("hr", "Alice", 1, { name: "Heartrender" }));
+      attach(s, "hr", "hr", "Heartrender");
+    }],
   ])("%s can't target its bearer, and still can target W", (name, tweak) => {
     const found = targets(name, tweak);
     expect(found.filter((i) => /[:|]W\b/.test(i)).length).toBeGreaterThan(0);
     expect(found.filter((i) => /[:|]M\b/.test(i))).toEqual([]);
+  });
+
+  it("its own controller's action still can: Horseshoes", () => {
+    const found = targets("Horseshoes", (s) => {
+      set(s, "V1", { disciplines: { pot: "superior" } });
+      const v2 = makeMinion("V2", "Alice", { capacity: 4, blood: 1 });
+      seat(s, "Alice").minions.push(v2);
+      attach(s, "V2", "sh2", "Secure Haven", { controller: "Alice", owner: "Alice" });
+    });
+    expect(found.some((i) => i.startsWith("play:Horseshoes:superior:V1:V2"))).toBe(true);
+  });
+
+  it("a bar on Potence is asked with the card's Discipline, and doesn't bar Distraction", () => {
+    const shy: Tweak = (s) => {
+      set(s, "V1", { disciplines: { pot: "superior", cel: "superior" } });
+      attach(s, "W", "x", "Raven Spy", { statics: { untargetableByDisciplines: ["pot"] } });
+    };
+    expect(targets("Horseshoes", shy).filter((i) => i.includes(":W:"))).toEqual([]);
+    expect(targets("Distraction", shy).filter((i) => i.includes(":W:")).length).toBe(1);
+  });
+
+  // "Actions that target retainers, equipment, or other cards on the minion
+  // are allowed" [TOM 19951208-1] [LSJ 19980302-1].
+  it.each<[string, string, Tweak]>([
+    ["Cryptic Mission", "rM", (s) => set(s, "V1", { disciplines: { tha: "superior" } })],
+    ["Far Mastery", "rM", () => {}],
+    ["Virgil (G2)", "rM", (s) => void attach(s, "V1", "V1", "Virgil (G2)")],
+    ["Aniel (G7)", "gM", (s) => void attach(s, "V1", "V1", "Aniel (G7)")],
+  ])("%s can still target a card on its bearer, and not the bearer", (name, card, tweak) => {
+    const found = targets(name, (s) => {
+      attach(s, "M", "rM", "Raven Spy", { tags: ["retainer"], life: 1 });
+      attach(s, "M", "gM", "Cats' Guidance");
+      for (const id of ["M", "W"]) set(s, id, { corruption: { Alice: 1 } });
+      tweak(s);
+    });
+    expect(found.filter((i) => i.includes(`:${card}`)).length).toBeGreaterThan(0);
+    expect(found.filter((i) => /[:|]M\b/.test(i))).toEqual([]);
+  });
+
+  it("CONTROL: Aniel's corruption counter is on the minion, so only W's can be burned", () => {
+    const found = targets("Aniel (G7)", (s) => {
+      for (const id of ["M", "W"]) set(s, id, { corruption: { Alice: 1 } });
+      attach(s, "V1", "V1", "Aniel (G7)");
+    });
+    expect(found.filter((i) => i.includes(":corrupt:"))).toEqual(["act:Aniel (G7):V1:granted:V1:corrupt:W"]);
+  });
+
+  describe("Patshiv doesn't feed another Methuselah's (owner, December 24, 2026)", () => {
+    /** V2, M, W, and N are Ravnos with 1 blood, and `havened` have the bar. */
+    const ravnos = (
+      havened: string[],
+      bar: PermanentStatics = { untargetableByOthers: true },
+      not: string[] = [],
+    ): Tweak => (s) => {
+      for (const id of ["V1", "V2", "M", "W", "N"]) set(s, id, { clan: "Ravnos", blood: 1, capacity: 5 });
+      for (const id of not) set(s, id, { clan: "Brujah" });
+      for (const id of havened) {
+        const by = must(s, id).controller;
+        attach(s, id, `sh-${id}`, "Secure Haven", { controller: by, owner: by, statics: bar });
+      }
+    };
+    /** Whom it's directed at, and who gained the blood. */
+    const patshiv = (tweak: Tweak): { at: string[]; fed: string[] } => {
+      const { state, engine } = announce("play:Patshiv", tweak, "Patshiv");
+      const at = actionTargets(frame(state));
+      drive(engine, () => !state.frames.some((f) => f.kind === "action"));
+      return { at, fed: ["V2", "M", "W", "N"].filter((id) => must(state, id).blood === 2) };
+    };
+
+    it("feeds everyone's without it, and leaves out a rival's bearer with it", () => {
+      expect(patshiv(ravnos([]))).toEqual({ at: ["Bob", "Carol"], fed: ["V2", "M", "W", "N"] });
+      expect(patshiv(ravnos(["M"]))).toEqual({ at: ["Bob", "Carol"], fed: ["V2", "W", "N"] });
+    });
+
+    it("a Methuselah whose only Ravnos can't be a target isn't one that it's directed at", () => {
+      expect(patshiv(ravnos(["N"]))).toEqual({ at: ["Bob"], fed: ["V2", "M", "W"] });
+      // Nobody else is a target, so it's undirected.
+      expect(patshiv(ravnos(["N"], undefined, ["M", "W"]))).toEqual({ at: [], fed: ["V2"] });
+      expect(patshiv(ravnos([], undefined, ["M", "W"]))).toEqual({ at: ["Carol"], fed: ["V2", "N"] });
+    });
+
+    it("its own controller's Patshiv still feeds it", () => {
+      expect(patshiv(ravnos(["V2"])).fed).toEqual(["V2", "M", "W", "N"]);
+    });
+
+    it("every bar counts: Shadow Cloak's asks what Disciplines the acting minion has", () => {
+      // `able` gives V1 Auspex, and not Protean.
+      expect(patshiv(ravnos(["N"], { untargetableExceptDiscipline: "aus" })).fed).toContain("N");
+      expect(patshiv(ravnos(["N"], { untargetableExceptDiscipline: "pro" }))).toEqual({ at: ["Bob"], fed: ["V2", "M", "W"] });
+      // "Actions requiring Presence" isn't Patshiv.
+      expect(patshiv(ravnos(["N"], { untargetableByDisciplines: ["pre"] })).fed).toContain("N");
+    });
   });
 });
 
@@ -291,11 +401,21 @@ describe("Szlachta Bodyguard: \"an action directed at a minion you control\"", (
 
 describe("still undirected", () => {
   it("an action that targets an ash heap, even another Methuselah's [LSJ 20010627]", () => {
+    const ally: Tweak = (s) => {
+      set(s, "V1", { clan: "Hecata" });
+      seat(s, "Bob").ashHeap = [{ id: "ash0", name: "Political Ally" }];
+    };
+    expect(aimedAt("play:Psychophagia:basic:V1", ally, "Psychophagia")).toEqual([]);
+    expect(aimedAt("play:Putrescent Sustenance:superior:V1", ally, "Putrescent Sustenance")).toEqual([]);
+  });
+
+  it("CONTROL: Shroud of Decay [OBL] burns that Methuselah's pool too, so it's directed at them alone", () => {
     const heap: Tweak = (s) => {
       seat(s, "Bob").ashHeap = Array.from({ length: 8 }, (_, i) => ({ id: `ash${i}`, name: "Conditioning" }));
     };
     const name = "Shroud of Decay";
-    expect(aimedAt(`play:${name}:superior:V1`, heap, name)).toEqual([]);
+    expect(aimedAt(`play:${name}:superior:V1`, heap, name)).toEqual(["Bob"]);
+    expect(askedToBlock(announce(`play:${name}:superior:V1`, heap, name))).toEqual(["Bob"]);
     // Its bleed is directed, as every bleed is.
     expect(aimedAt(`play:${name}:basic:V1`, heap, name)).toEqual(["Bob"]);
   });

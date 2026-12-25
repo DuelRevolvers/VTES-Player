@@ -22,7 +22,7 @@ import type {
   SeatState,
 } from "../engine/index.ts";
 import type { DecisionPoint, LegalOption } from "../engine/index.ts";
-import { isAdvancedName, isFaceDown, isOwnCard, isSecondCopyFor, mergePartner, prisciBlock, resolvePerSeat } from "../engine/index.ts";
+import { UNDIRECTED, isAdvancedName, isFaceDown, isOwnCard, isSecondCopyFor, mergePartner, prisciBlock, resolvePerSeat } from "../engine/index.ts";
 import { capacityOf, effectiveTitle, currentIntercept, currentStealth, damageToCome, predatorOf, preyOf } from "../engine/index.ts";
 // The one reader of the `seat=N,seat=N` allocation format is the one that
 // writes it (`allocToParams` beside it), so the picker below cannot drift
@@ -2563,6 +2563,7 @@ function axisLabel(axis: string, value: string, state: GameState): string {
   if (axis === "mode") return value === "superior" ? "Superior" : "Basic";
   if (axis === "minion") return owned(state, value);
   if (axis === "fcut") return cutWord(value);
+  if (axis === "seat" && value === UNDIRECTED) return "Nobody else (undirected)";
   // A card that spells "no second thing" as a literal — Vessel's `bd`.
   if (value === "none") return "None";
   return resolveId(state, value);
@@ -2751,6 +2752,11 @@ export function describePlay(
     // "pool1": which of the two cuts, and how much (Jack of Both Sides).
     if (key === "fcut") {
       bits.push(cutWord(value));
+      continue;
+    }
+    // An action played by hand, aimed at no other Methuselah.
+    if (key === "seat" && value === UNDIRECTED) {
+      bits.push(UNDIRECTED);
       continue;
     }
     bits.push(`${PARAM_WORD[key] ?? key} ${resolveId(state, value)}`);

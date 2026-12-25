@@ -23,6 +23,11 @@ All of these are from 2026-12-24.
 - **After a merge,** Discipline levels gained in play stay, and the vampire is one card in the crypt too. If its cards have different owners, it goes to the uncontrolled region of the owner of the card that was in play first (`docs/anarchs-design.md` §8.8).
 - **Alvaro abstained if the referendum was canceled** (`docs/lasombra-design.md` §8.9).
 - **Shadow Twin can damage the acting minion,** because it says "any minion" (`docs/lasombra-design.md` §8.10).
+- **Shroud of Decay's superior is directed at the prey.** The glossary calls an ash-heap action undirected, but this card prints Ⓓ and burns the prey's pool, and cards override the rules (the Golden Rule for Cards). Psychophagia and Putrescent Sustenance stay undirected [LSJ 20010627] (`docs/ash-heap-design.md` §5).
+- **Bloodlust can choose any minions,** another Methuselah's included, because it says "Choose X minions" and not whose. It's directed at each other Methuselah who controls one of them (`docs/bearer-rush-grants-design.md`).
+- **Another Methuselah's Patshiv doesn't feed a minion that has Secure Haven,** because that minion can't be the target of their actions. Its own controller's Patshiv does (`docs/blood-bank-actions-design.md` §2).
+- **Pulse of the Canaille's inferior is undirected,** because it targets nobody.
+- **Guard Duty is undirected,** whatever location it chooses.
 
 ## Card pool
 

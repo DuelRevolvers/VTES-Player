@@ -256,7 +256,10 @@ export function readCryptClause(cardText: string): {
   // so it is stripped before the clause is read rather than being taught
   // to the regex. docs/pool-widening-design.md §5
   const text = cardText.trim().replace(/^Advanced,\s*/i, "");
-  const prefix = /^(Camarilla|Sabbat|Anarch|Independent|Laibon)\b([^.:]*)/.exec(text);
+  // A city's initials keep their full stops: "Prince of Washington, D.C.:"
+  // names the city that Praxis Seizure: Washington, D.C. does, and a title
+  // contest compares the two names.
+  const prefix = /^(Camarilla|Sabbat|Anarch|Independent|Laibon)\b((?:, (?:[A-Z]\.){2,}|[^.:])*)/.exec(text);
   const sect = prefix ? (SECTS[prefix[1]!] ?? null) : null;
 
   let title: VampireTitle | null = null;

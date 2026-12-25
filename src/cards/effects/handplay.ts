@@ -224,6 +224,12 @@ function actionEffects(mode: HandMode): EffectPrimitive[] {
           : [];
     return [{ kind: "actionBleed", bonus: 0 }, ...aim, ...stealth, { kind: "handWindow", beforeBurn: true, ...dmg }];
   }
+  // The text can target the player's own side or another Methuselah's, and
+  // the target decides (p. 25, §9.9): the player says which. A def saved
+  // before December 24, 2026 has no `aim` and keeps the printed Ⓓ's way.
+  if (mode.aim === "either") {
+    return [{ kind: "actionTargetSeat", orUndirected: true }, ...stealth, { kind: "handWindow", ...dmg }];
+  }
   if (mode.directed) return [{ kind: "actionTargetSeat" }, ...stealth, { kind: "handWindow", ...dmg }];
   return [...stealth, { kind: "handWindow", ...dmg }];
 }
@@ -2870,13 +2876,16 @@ function addHandUse(
     const at = (seat: SeatId | null): LegalOption => ({
       id: seat === null ? base : `${base}:${seat}`,
       kind: "useEntryAction",
-      label: `${m.name}: take ${isOwnCard(m, entry.card.id) ? `its ${ownCardWord(m, entry.card.id)}` : `${name}'s `}action by hand${seat === null ? "" : ` at ${seat}`}`,
+      label: `${m.name}: take ${isOwnCard(m, entry.card.id) ? `its ${ownCardWord(m, entry.card.id)}` : `${name}'s `}action by hand${seat !== null ? ` at ${seat}` : act.aim === "either" ? ", undirected" : ""}`,
       source: entry.card.id,
       minion: m.id,
       params: { hand: "1", minion: m.id, ...(seat === null ? {} : { seat }) },
     });
-    if (!act.directed) return [at(null)];
-    return ctx.state.seats.filter((s) => !s.ousted && s.id !== ctx.seat).map((s) => at(s.id));
+    // As a card from the hand (`actionEffects`): the target decides, and
+    // `aim` says that the text allows both.
+    const others = ctx.state.seats.filter((s) => !s.ousted && s.id !== ctx.seat).map((s) => at(s.id));
+    if (act.aim === "either") return [at(null), ...others];
+    return act.directed ? others : [at(null)];
   };
   h.useActionOption = (entry, _owner, choice, ops) => {
     const minion = choice.params["minion"];

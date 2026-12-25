@@ -155,7 +155,9 @@ describe("an ally at the table (§14.2)", () => {
     expect(acts()).toEqual([]);
     // A later turn: the p. 22 bar is gone.
     findMinion(state, "h0")!.cannotActThisTurn = false;
-    expect(acts()).toEqual([`act:${MYLAN}:h0:hand:h0`]);
+    // "Unlock a ready non-Camarilla vampire" names no controller, so it's
+    // undirected or aimed at another Methuselah's (p. 25, §9.9).
+    expect(acts()).toEqual(["", ":Bob", ":Carol"].map((at) => `act:${MYLAN}:h0:hand:h0${at}`));
   });
 
   it("Jake Washington, a master, enters play as a unique mortal ally with no recruit, and his text is his", () => {

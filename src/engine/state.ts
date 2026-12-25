@@ -6552,6 +6552,8 @@ export interface HandVampireDef {
   action?: {
     stealth?: number;
     directed: boolean;
+    /** As on a hand card's mode: its player says which (§9.9). */
+    aim?: "either";
     /** "…an action that costs 1 pool": paid on success (p. 27). */
     cost?: { pool?: number; blood?: number };
   };
@@ -6899,6 +6901,12 @@ export interface HandCardDef {
     disciplines: string[];
     directed: boolean;
     bleed: boolean;
+    /** An action whose text can target its player's own side and another
+     *  Methuselah's: the target decides whether it's directed (p. 25), so
+     *  its player says which as they announce it, whatever `directed` says.
+     *  Absent on a def saved before December 24, 2026, which keeps the
+     *  printed Ⓓ's way (docs/hand-play-design.md §9.9). */
+    aim?: "either";
     /** An action's starting stealth, from its printed "+N stealth action"
      *  (p. 24: "Unless otherwise noted on the card, these actions are at 0
      *  stealth"). Absent is 0. Since 0.12.35 (§9.4, owner answer 2). */

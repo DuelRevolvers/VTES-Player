@@ -284,10 +284,11 @@ describe("Virgil (201451) — steal a retainer; drain one on him", () => {
     expect(seen.some((o) => o.startsWith("Carol|block:"))).toBe(false);
   });
 
-  it("Secure Haven on the bearer protects its retainer", () => {
+  it("Secure Haven on the bearer doesn't protect its retainer [TOM 19951208-1]", () => {
     const state = game();
     attach(state, "W", "sh", "Secure Haven", { statics: { untargetableByOthers: true } });
-    expect(ids(new VtesEngine(state, testRegistry)).some((i) => i.startsWith(STEAL))).toBe(false);
+    const o = ids(new VtesEngine(state, testRegistry));
+    expect(o.filter((i) => i.startsWith(STEAL))).toEqual([`${STEAL}mwW`]);
   });
 
   it("drains all the life from a retainer on him: life to blood, the retainer burned", () => {

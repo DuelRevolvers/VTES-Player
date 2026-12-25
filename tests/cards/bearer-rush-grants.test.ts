@@ -11,7 +11,7 @@
 
 import { describe, expect, it } from "vitest";
 import type { ActionFrame, GameState, MinionState, PermanentStatics } from "../../src/engine/index.ts";
-import { VtesEngine, currentStealth } from "../../src/engine/index.ts";
+import { VtesEngine, actionTargets, currentStealth } from "../../src/engine/index.ts";
 import { makeAlly, makeMinion, runTrace, testRegistry, threeSeatGame } from "../engine/fixtures.ts";
 
 function find(state: GameState, id: string): MinionState {
@@ -447,26 +447,29 @@ describe("Bloodlust (100222)", () => {
 
   it("one play per X, capped by the actor's blood and by the minions there are to choose", () => {
     expect(xs(bloodlustGame().engine, "basic")).toEqual(["0", "1", "2"]);
-    // Alone, V1 has one minion to choose.
-    const alone = bloodlustGame((s) => (seatOf(s, "Alice").minions = [find(s, "V1")]));
-    expect(xs(alone.engine, "basic")).toEqual(["0", "1"]);
+    // "Choose X minions" is anyone's (owner, December 24, 2026): alone, V1
+    // still has Bob's two and Carol's one to choose.
+    const only = (...who: string[]) => (s: GameState) => {
+      for (const x of s.seats) x.minions = x.minions.filter((m) => who.includes(m.id));
+      find(s, "V1").blood = 5;
+    };
+    expect(xs(bloodlustGame(only("V1", "W", "M", "N")).engine, "basic")).toEqual(["0", "1", "2", "3", "4"]);
+    expect(xs(bloodlustGame(only("V1")).engine, "basic")).toEqual(["0", "1"]);
     // Superior chooses X+1.
     const sup = bloodlustGame((s) => {
+      only("V1", "W")(s);
       find(s, "V1").disciplines = { pre: "superior" };
-      seatOf(s, "Alice").minions = [find(s, "V1"), find(s, "V2")];
     });
     expect(xs(sup.engine, "superior")).toEqual(["0", "1"]);
   });
 
-  it("asks for the minions BEFORE the card is played — your own only — and pays X on success", () => {
+  it("asks for the minions BEFORE the card is played — anyone's — and pays X on success", () => {
     const { state, engine } = bloodlustGame();
     engine.choose("play:Bloodlust:basic:V1:1:bl");
     expect(engine.decision()?.seat).toBe("Alice");
-    expect(ids(engine).sort()).toEqual([
-      "choice:Bloodlust:bl:prePlayPick:A1",
-      "choice:Bloodlust:bl:prePlayPick:V1",
-      "choice:Bloodlust:bl:prePlayPick:V2",
-    ]);
+    expect(ids(engine).sort()).toEqual(
+      ["A1", "M", "N", "V1", "V2", "W"].map((m) => `choice:Bloodlust:bl:prePlayPick:${m}`),
+    );
     // Nothing has happened yet: the card is still in hand.
     expect(seatOf(state, "Alice").hand.some((c) => c.id === "bl")).toBe(true);
     engine.choose("choice:Bloodlust:bl:prePlayPick:V2");
@@ -502,8 +505,71 @@ describe("Bloodlust (100222)", () => {
     expect(inPlay(state)).toBeUndefined();
   });
 
+  /** Play it at this X, choose these minions, and stop once it's announced. */
+  function choose(
+    minions: string[],
+    edit?: (s: GameState) => void,
+  ): { state: GameState; engine: VtesEngine; targets: string[] } {
+    const { state, engine } = bloodlustGame((s) => {
+      find(s, "V1").blood = 3;
+      edit?.(s);
+    });
+    engine.choose(`play:Bloodlust:basic:V1:${minions.length}:bl`);
+    for (const m of minions) engine.choose(`choice:Bloodlust:bl:prePlayPick:${m}`);
+    passUntil(engine, inAction(state));
+    return { state, engine, targets: actionTargets(actionFrame(state)) };
+  }
+
+  it("is directed at every other Methuselah who controls a chosen minion, and undirected on your own", () => {
+    expect(choose(["V2", "A1"]).targets).toEqual([]);
+    expect(choose(["V1"]).targets).toEqual([]);
+    expect(choose(["W"]).targets).toEqual(["Bob"]);
+    expect(choose(["V2", "N"]).targets).toEqual(["Carol"]);
+    // Clockwise, whatever order they were chosen in.
+    expect(choose(["N", "V2", "W"]).targets).toEqual(["Bob", "Carol"]);
+    // X = 0 chooses nobody.
+    expect(choose([]).targets).toEqual([]);
+  });
+
+  it("choosing one minion of another Methuselah's doesn't fight it, and only they may block", () => {
+    const { state, engine } = choose(["W"]);
+    const asked = new Set<string>();
+    let fought = false;
+    for (let i = 0; i < 40 && inPlay(state) === undefined; i++) {
+      if (engine.decision()!.options.some((o) => o.kind === "declareBlock")) asked.add(engine.decision()!.seat);
+      fought ||= state.frames.some((f) => f.kind === "combat");
+      engine.choose("pass");
+    }
+    expect([...asked]).toEqual(["Bob"]);
+    expect(fought).toBe(false);
+    expect(inPlay(state)!.chosenMinions).toEqual(["W"]);
+  });
+
+  it("can't choose a minion that \"cannot be the target of other Methuselahs' actions\", or of actions requiring Presence", () => {
+    const barred = (id: string, statics: PermanentStatics, controller: string) => {
+      const { engine } = bloodlustGame((s) => attach(s, id, "bar", "Secure Haven", controller, statics));
+      engine.choose("play:Bloodlust:basic:V1:1:bl");
+      return ids(engine).map((i) => i.split(":").pop());
+    };
+    const haven: PermanentStatics = { untargetableByOthers: true };
+    expect(barred("W", haven, "Bob")).not.toContain("W");
+    expect(barred("W", haven, "Bob")).toContain("M");
+    expect(barred("W", { untargetableByDisciplines: ["pre"] }, "Bob")).not.toContain("W");
+    expect(barred("W", { untargetableByDisciplines: ["dom"] }, "Bob")).toContain("W");
+    // "OTHER Methuselahs' actions": your own havened minion can be chosen.
+    expect(barred("V2", haven, "Alice")).toContain("V2");
+  });
+
+  it("a havened minion doesn't count toward X", () => {
+    const { engine } = bloodlustGame((s) => {
+      for (const x of s.seats) x.minions = x.minions.filter((m) => ["V1", "W"].includes(m.id));
+      attach(s, "W", "sh", "Secure Haven", "Bob", { untargetableByOthers: true });
+    });
+    expect(xs(engine, "basic")).toEqual(["0", "1"]);
+  });
+
   /** Bloodlust already in play, having chosen V2 and A1. */
-  function inPlayGame(): { state: GameState; engine: VtesEngine } {
+  function inPlayGame(chosen = ["V2", "A1"]): { state: GameState; engine: VtesEngine } {
     const { state } = bloodlustGame((s) => {
       seatOf(s, "Alice").hand = [];
       seatOf(s, "Alice").permanents.push({
@@ -513,11 +579,33 @@ describe("Bloodlust (100222)", () => {
         usedThisPhase: false,
         statics: { burnAtEndOfTurn: true, chosenPressPerCombat: 1 },
         tags: ["Bloodlust"],
-        chosenMinions: ["V2", "A1"],
+        chosenMinions: chosen,
       });
     });
     return { state, engine: new VtesEngine(state, testRegistry) };
   }
+
+  it("another Methuselah's chosen minion gets the press in its combat with yours, and no action on your turn", () => {
+    const { state, engine } = inPlayGame(["V2", "W"]);
+    // "May enter combat" is an action, and only V2's Methuselah is acting.
+    expect(ids(engine)).toContain("act:Bloodlust:bl:rush:V2:W");
+    expect(has(engine, "act:Bloodlust:bl:rush:W:")).toBe(false);
+    engine.choose("act:Bloodlust:bl:rush:V2:W");
+    passUntil(engine, () => state.frames.some((f) => f.kind === "combat"));
+    const cf = state.frames.find((f) => f.kind === "combat");
+    if (cf?.kind !== "combat") throw new Error("no combat");
+    expect([cf.pressesCombat.acting, cf.pressesCombat.opposing]).toEqual([1, 1]);
+  });
+
+  it("another Methuselah's chosen minion has no rush on their own turn: the card has burned", () => {
+    const { state, engine } = inPlayGame(["W"]);
+    endTurn(engine, state);
+    expect(turnFrame(state).seat).toBe("Bob");
+    for (let i = 0; i < 40 && turnFrame(state).phase !== "minion"; i++) engine.choose("pass");
+    expect(turnFrame(state).phase).toBe("minion");
+    expect(has(engine, "bleed:W")).toBe(true);
+    expect(has(engine, "act:Bloodlust")).toBe(false);
+  });
 
   it("each chosen minion may rush any minion; an unchosen one may not", () => {
     const { engine } = inPlayGame();
@@ -588,6 +676,43 @@ describe("Meditative Grove against frenzy action cards", () => {
   it("now reaches Deep Song superior entering combat with a Salubri", () => {
     const { engine } = groveGame("Deep Song", "play:Deep Song:superior:W:N");
     expect(ids(engine)).toContain("ability:Meditative Grove:L1:cancel");
+  });
+
+  it("cancels a Bloodlust that chose your Salubri from another Methuselah's hand, and its X is still paid", () => {
+    const play = (chosen: string) => {
+      const state = minionPhase("Bob", (s) => {
+        Object.assign(find(s, "W"), { disciplines: { pre: "basic" }, blood: 3 });
+        find(s, "N").clan = "Salubri";
+        seatOf(s, "Bob").hand.push({ id: "bl", name: "Bloodlust" });
+        seatOf(s, "Carol").permanents.push({
+          card: { id: "L1", name: "Meditative Grove" },
+          controller: "Carol",
+          locked: false,
+          usedThisPhase: false,
+          statics: {},
+          tags: ["location", "huntingGround"],
+        });
+      });
+      const engine = new VtesEngine(state, testRegistry);
+      engine.choose("play:Bloodlust:basic:W:1:bl");
+      engine.choose(`choice:Bloodlust:bl:prePlayPick:${chosen}`);
+      return { state, engine };
+    };
+    const { state, engine } = play("N");
+    passTo(engine, "Carol");
+    engine.choose("ability:Meditative Grove:L1:cancel");
+    passUntil(engine, settled(state));
+    expect(find(state, "W").blood).toBe(2);
+    expect(find(state, "W").locked).toBe(false);
+    expect(seatOf(state, "Bob").permanents.some((p) => p.card.id === "bl")).toBe(false);
+    // NEGATIVE: Alice's vampire isn't Carol's to protect.
+    const other = play("V1");
+    let offered = false;
+    passUntil(other.engine, () => {
+      offered ||= has(other.engine, "ability:Meditative Grove:L1:cancel");
+      return seatOf(other.state, "Bob").permanents.some((p) => p.card.id === "bl");
+    });
+    expect(offered).toBe(false);
   });
 
   it("cancelling your own Bloodlust still pays its X blood (the Grove's \"cost is still paid\")", () => {

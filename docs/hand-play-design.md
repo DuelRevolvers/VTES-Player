@@ -51,7 +51,7 @@ printed data from the catalogue (§5), and the engine uses it:
 | What it costs | Printed pool or blood cost | Paid on play, like any card |
 | Who can play it | Discipline, clan and sect requirements | A clan icon on a minion card is a requirement (p. 10) |
 | Locking | Action cards | The acting minion locks at announcement (p. 25) |
-| Directed or not | Your choice at announcement | Undirected gets +1 stealth (p. 22); directed names a seat |
+| Directed or not | Your choice at announcement, where the text allows both (§9.9) | The target decides (p. 25); directed names a seat, whose minions alone may block |
 | Basic or superior | Your choice, where the card prints both | The vampire must have that level |
 
 The engine then runs everything it already runs: blocks, combat, the
@@ -378,7 +378,9 @@ design, and none of them is a rules question:
   five one-shot types, 31 need two Disciplines at once ("[ani][obf]"),
   so a mode holds a list of codes. "Ⓓ" marks a mode, not a card:
   Feline Saboteur's basic mode is directed and its superior mode isn't.
-  So `directed` is per mode, and the def has no card-wide flag.
+  So `directed` is per mode, and the def has no card-wide flag. It's what
+  the line prints. The target decides (p. 25), so a mode whose text allows
+  both ways also has `aim` (§9.9).
 - **`handCardDef` refuses, with a reason the import report shows:** a
   type other than the five; imbued cards; out-of-turn masters; a card
   that says "put this card in play" or "on"; a master whose subtype
@@ -451,7 +453,8 @@ The corrected plan:
 4. **Directed actions.** A mode marked "Ⓓ" offers one play per other
    standing seat, sets `targetSeat`, and the engine's existing
    directedness reads it. A mode without "Ⓓ" gets `actionStealth` 1, as
-   p. 22 says and the card prints.
+   p. 22 says and the card prints. A mode with `aim` offers both ways
+   (§9.9).
 5. **The tools are choice options,** each applied through an event a
    reducer or a derived total already reads: `PoolGained`, `PoolBurned`,
    `BloodGained`, `BloodBurned`, `MinionLocked`, `MinionUnlocked`,
@@ -714,7 +717,8 @@ hunt action is successful, after resolution".
   "+1 stealth action. Ⓓ Burn an equipment", the action is directed.
   Black Hand Ritual prints "Unlock a younger Black Hand vampire or Ⓓ
   burn any Gehenna card": split it into two variants, one undirected and
-  one directed. Nosferatu Hosting is a master that stays in play, and
+  one directed. (Since December 24, 2026, it's one mode that's aimed either
+  way, §9.9.) Nosferatu Hosting is a master that stays in play, and
   its "Ⓓ" is inside an action it grants: refuse it with the
   stays-in-play group. Illegalism and Keystone Kine are refused in the
   preceding item.
@@ -2796,6 +2800,44 @@ helps pick the next card waves.
 
 Profiles are local only (owner, 2026-09-04), so the count is too. It
 measures your own tables, not everyone's.
+
+### 9.9 Whom an action is aimed at (December 24, 2026)
+
+An action is directed because of what it targets. A printed "Ⓓ" is only "a
+reminder that the action is typically directed" (p. 25). The engine doesn't
+know a hand card's target, so where the text allows both, the player says whom
+the action is aimed at as they announce it.
+
+- **Read from the text.** `readAim` (`src/ui/handaim.ts`) reads each action
+  mode, with the line that it repeats, and each action that a hand vampire or a
+  permanent prints. It gives `aim: "either"`, or nothing when only one way fits.
+- **It fails toward both ways.** It takes out what surely isn't a target
+  ("this vampire", "a vampire you control", "a card from your ash heap", "2
+  blood"), and anything left keeps both ways. An offer that's too wide is a
+  choice that the player can make correctly, and a missing one isn't.
+- **No Ⓓ:** both ways when the text can target something that another Methuselah
+  controls. That includes a card on your own minion ("Burn a contract on a
+  minion you control"), because a master there belongs to its player (p. 9).
+- **Ⓓ:** both ways when the text can target your own ("Lock a ready minion"),
+  and directed only when it can't ("controlled by your prey").
+- **Always one way:** a bleed and a rush, whose targets the engine knows; a card
+  that moves another from an ash heap; a political action; equipping,
+  employing, and recruiting; and a line that says "This action is undirected"
+  (Shattering).
+- **A card that puts itself in play** is read only for what happens as the
+  action resolves. The rest is used from play.
+- **In the engine,** `actionTargetSeat` with `orUndirected` offers the way
+  `undirected` beside one option for each other standing Methuselah.
+- **A def saved before this change** has no `aim`, so it keeps the printed Ⓓ's
+  way and its option IDs.
+- **One Methuselah at a time.** An action that targets the minions of several
+  (Wave of Insanity [DEM]) is directed at all of them (p. 25), and hand play can
+  aim it at only one.
+
+On December 24, 2026, 56 of the 160 action modes, in 36 cards, 25 of the 55 hand
+vampires' actions, and 4 of the 7 permanents' actions are aimed either way.
+
+Tested in `tests/cards/hand-play-aim.test.ts`.
 
 ## 10. Owner questions
 

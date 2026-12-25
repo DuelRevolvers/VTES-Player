@@ -919,11 +919,12 @@ V5 "Lasombra" deck show different lines.
     perform the same action again this turn"** (Change of Target, Obedience).
     `permanentActionOptions` (`compile.ts`) asks `playedSinceUnlock` but not
     `canRepeatAction`, which the other action cards ask. Read only. Not fixed.
-22. **Horseshoes, Precognizant Mobility, and Distraction can name a protected
-    minion.** Their target lists (`enumerateActionTargets`, `compile.ts`) don't ask
-    `untargetableBy`, so a minion in a Secure Haven, which "cannot be the
-    target of other Methuselahs' actions", is offered. Read only. Shadow
-    Twin's list asks. Not fixed.
+22. **FIXED December 24, 2026. Horseshoes, Precognizant Mobility, and
+    Distraction could name a protected minion.** Their target lists
+    (`enumerateActionTargets`, `compile.ts`) didn't ask `untargetableBy`, so a
+    minion in a Secure Haven, which "cannot be the target of other
+    Methuselahs' actions", was offered. Charnas the Imp, Cave of Apples, and
+    Heartrender had the same omission.
 23. **FIXED in G10 (§8.10). A card that burns "during your unlock phase" went
     by the wrong Methuselah.** It burned in the unlock phase of the Methuselah
     who controls its bearer, not of the one who controls the card (p. 16).

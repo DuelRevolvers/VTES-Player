@@ -34,6 +34,7 @@ import type {
 import { ALL_CLANS, CITY_TITLES, isAdvancedName } from "../engine/index.ts";
 import { VIRTUE_CODES, type CatalogCard } from "../cards/catalog.ts";
 import { readCryptClause } from "./cardinfo.ts";
+import { readAim } from "./handaim.ts";
 
 /** The one-shot types steps 1 and 2 play by hand (§9). A card may print
  *  two of them, such as Action Modifier/Reaction. */
@@ -2250,8 +2251,10 @@ function unmergedVampireDef(card: CatalogCard): HandVampireVerdict {
     if (kind) return { refused: `its ${kind[0]} action is played as a plain action by hand, so its kind can't be kept yet` };
     const stealth = actions[0]![1] !== undefined ? Number(actions[0]![1]) : 0;
     const cost = ACTION_COST.exec(sentence);
+    const aim = readAim(sentence, actions[0]![2] !== undefined);
     action = {
       directed: actions[0]![2] !== undefined,
+      ...(aim ? { aim } : {}),
       ...(stealth > 0 ? { stealth } : {}),
       ...(cost ? { cost: { [cost[2]!]: Number(cost[1]) } as { pool?: number; blood?: number } } : {}),
     };
@@ -2872,8 +2875,10 @@ function scanAbility(
     if (kind) return { refused: `its ${kind[0]} action is played as a plain action by hand, so its kind can't be kept yet` };
     const stealth = printed[0]![1] !== undefined ? Number(printed[0]![1]) : 0;
     const cost = ACTION_COST.exec(sentence);
+    const aim = readAim(sentence, printed[0]![2] !== undefined);
     action = {
       directed: printed[0]![2] !== undefined,
+      ...(aim ? { aim } : {}),
       ...(stealth > 0 ? { stealth } : {}),
       ...(cost ? { cost: { [cost[2]!]: Number(cost[1]) } as { pool?: number; blood?: number } } : {}),
     };
@@ -3345,6 +3350,11 @@ function readSelfPlacing(card: CatalogCard, reqs: HandRequirements): HandVerdict
    *  mode: its own line, or the line "As above" repeats. */
   let cardPlaced = false;
   const modePlaced: boolean[] = [];
+  /** What each mode does as it resolves, for `readAim`: a line that places
+   *  the card does only its rider ("…and unlock this vampire"), since the
+   *  rest is used from play. */
+  const modeAim: Array<{ rider: string; line: string }> = [];
+  let cardRider = "";
   /** Take the placement out of one sentence; false if it disagrees. */
   const take = (s: string): string | false | null => {
     const p = readPlacement(s);
@@ -3369,6 +3379,7 @@ function readSelfPlacing(card: CatalogCard, reqs: HandRequirements): HandVerdict
       const asAbove = /^As (?:(\[[a-zA-Z]{3}\])*\s*)?above[,.]\s*/i.exec(body);
       if (asAbove?.[1]) return { refused: "a line that repeats a named line can't be read yet" };
       modePlaced.push(asAbove !== null && modePlaced.at(-1) === true);
+      modeAim.push(asAbove ? { ...(modeAim.at(-1) ?? { rider: "", line: "" }) } : { rider: "", line: "" });
       if (asAbove) body = body.slice(asAbove[0].length);
     }
     const out: string[] = [];
@@ -3382,11 +3393,18 @@ function readSelfPlacing(card: CatalogCard, reqs: HandRequirements): HandVerdict
       const rider = take(s);
       if (rider === false) return { refused: "a card that goes to a different place by version can't be played by hand yet" };
       if (rider !== null) {
-        if (icons) modePlaced[modePlaced.length - 1] = true;
-        else cardPlaced = true;
+        if (icons) {
+          modePlaced[modePlaced.length - 1] = true;
+          modeAim.at(-1)!.rider += ` ${rider}`;
+        } else {
+          cardPlaced = true;
+          cardRider += ` ${rider}`;
+        }
         if (rider !== "") out.push(rider);
         continue;
       }
+      // "As above, and unlock this vampire" happens as the action resolves.
+      if (icons) modeAim.at(-1)![/^(?:and|but)\b/i.test(s) ? "rider" : "line"] += ` ${s}`;
       if (/^Requires\b/.test(s)) continue;
       if (PLACE_OTHER.test(s)) return { refused: `a card placed this way can't be played by hand yet: "${s}"` };
       out.push(s);
@@ -3403,6 +3421,10 @@ function readSelfPlacing(card: CatalogCard, reqs: HandRequirements): HandVerdict
   for (const [i, m] of modes.entries()) {
     if (stealth > 0) m.stealth = stealth;
     if (!cardPlaced && !modePlaced[i]) m.oneShot = true;
+    // Whom it can be aimed at (§9.9).
+    const own = modeAim[i];
+    const aim = readAim(`${cardRider} ${own?.rider ?? ""} ${m.oneShot ? (own?.line ?? "") : ""}`, false);
+    if (aim) m.aim = aim;
   }
   // A one-shot line's effect that outlasts its window: the window closes,
   // and no card in play is left to open another (Pulse of the Canaille).
@@ -4313,6 +4335,8 @@ function readHandCard(card: CatalogCard): HandVerdict {
   // Modes: one per line that starts with Discipline icons (p. 6:
   // lowercase is basic, uppercase superior).
   const modes: HandCardDef["modes"] = [];
+  /** Each mode's effect, with what it repeats: what `readAim` reads. */
+  const aimTexts = new Map<HandCardDef["modes"][number], string>();
   const looseningText: string[] = [];
   /** Lines (by index in `modes`) whose "but usable by a ready locked
    *  vampire" drops the card's "unlocked" (§9.6 pattern G). */
@@ -4500,10 +4524,16 @@ function readHandCard(card: CatalogCard): HandVerdict {
         ? "predatorOrPrey"
         : repeats?.bleedAt;
     const ownRole = role ?? repeats?.role;
+    const directed = rush !== undefined || body.includes("Ⓓ") || (repeats?.directed ?? false);
+    // Whom the line can be aimed at, with what it repeats (§9.9). A bleed's
+    // target is the engine's, and so is a rush's.
+    const aimText = `${repeats ? (aimTexts.get(repeats) ?? "") : ""} ${body.replace(AS_ABOVE, " ")}`;
+    const aim = types.includes("Action") && !bleed && !rush ? readAim(aimText, directed) : undefined;
     modes.push({
       level: superior ? "superior" : "basic",
       disciplines: codes.map((c) => c.toLowerCase()),
-      directed: rush !== undefined || body.includes("Ⓓ") || (repeats?.directed ?? false),
+      directed,
+      ...(aim ? { aim } : {}),
       bleed,
       ...(rush ? { rush } : {}),
       ...(types.includes("Action") && stealth > 0 ? { stealth } : {}),
@@ -4514,6 +4544,7 @@ function readHandCard(card: CatalogCard): HandVerdict {
       ...(lineDamage.damage ? { damage: lineDamage.damage } : {}),
       ...(skipUnlock ? { skipUnlock: true as const } : {}),
     });
+    aimTexts.set(modes.at(-1)!, aimText);
   }
   if (modes.length === 0) {
     if (card.disciplines.length > 0) {
@@ -4533,11 +4564,14 @@ function readHandCard(card: CatalogCard): HandVerdict {
     };
     if (/\bor Ⓓ/.test(text) && !one.bleed) {
       // "Unlock a younger Black Hand vampire or Ⓓ burn any Gehenna card":
-      // the player picks one of two actions, and only the second is
-      // directed (§9.3 item 5), so it is two ways to play.
-      modes.push({ ...one, directed: false }, { ...one, directed: true });
+      // the player picks one of two actions, and only the second prints the
+      // Ⓓ (§9.3 item 5). Whom it's aimed at is what differs (§9.9), so it's
+      // one way to play, aimed either way.
+      modes.push({ ...one, directed: false, aim: "either" });
     } else {
-      modes.push({ ...one, directed: text.includes("Ⓓ") });
+      const directed = text.includes("Ⓓ");
+      const aim = types.includes("Action") && !one.bleed && !fetchLine ? readAim(text, directed) : undefined;
+      modes.push({ ...one, directed, ...(aim ? { aim } : {}) });
     }
   }
   // A line that drops the card's "unlocked": the card's timing goes onto
