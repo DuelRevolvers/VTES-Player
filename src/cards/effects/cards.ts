@@ -15891,7 +15891,7 @@ export const cardSpecs: CardSpec[] = [
     bloodCost: 0,
     poolCost: 1,
     oncePerGameByName: true,
-    delayedReplace: "unlock",
+    delayedReplace: "influence",
     usable: [],
     modes: [
       { level: "basic", discipline: null, effects: [{ kind: "tableDiscardRedraw", count: 5 }] },

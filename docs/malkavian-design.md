@@ -516,9 +516,9 @@ reversed if the owner rules otherwise.
 - **One door.** Every release site calls `drawToReplace(seat, "replace",
   by)`, which asks Learjet after the draw, or beneath a store redirect so
   the redirect is answered first [LSJ 20050224-4]. No offer comes when a
-  counter sink takes the draw or nothing is left to draw. The two
-  draw-up holds (`afterResolve`, Sonar's end of turn) ask once the
-  draw-up is done.
+  counter sink takes the draw or nothing is left to draw. The
+  draw-up hold (`afterResolve`) asks once the draw-up is done. Sonar's end of
+  turn draws one card for each hold (`docs/held-hand-size-design.md` §3).
 - **Timing fix.** A choice raised while a card is played lands under the
   card's own play frame, so it would wait for the whole action to end.
   The offer comes with the replacement, which is drawn while the play

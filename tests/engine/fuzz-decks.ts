@@ -16,7 +16,8 @@
 
 import { describe, expect, it } from "vitest";
 import registryJson from "../../src/cards/registry.json";
-import { vampireNameOf } from "../../src/engine/index.ts";
+import type { GameState } from "../../src/engine/index.ts";
+import { handSizeOf, vampireNameOf } from "../../src/engine/index.ts";
 import type { DeckVampire, SnapshotDeck } from "../../src/ui/decks.ts";
 import { buildGame, STARTING_POOL } from "../../src/ui/decks.ts";
 import { preconDeck } from "../../src/ui/deckimport.ts";
@@ -138,6 +139,26 @@ export function seatsOf(table: FuzzTable, seed: number): SnapshotDeck[] {
   return seats;
 }
 
+/** "The number of cards in your hand should always match your hand size"
+ *  (p. 7): says which hand doesn't, or null. A hand is smaller with an empty
+ *  library, and any hand can differ while a question is open, because a draw
+ *  or a discard can be what it asks.
+ *
+ *  `fuzz-game.ts` can't ask this. Its vampires that raise a hand size are
+ *  dealt into play beside hands of 7. docs/held-hand-size-design.md §8 */
+function handMismatch(state: GameState): string | null {
+  if (state.frames.some((f) => f.kind === "choice" || f.kind === "secret")) return null;
+  for (const s of state.seats) {
+    if (s.ousted) continue;
+    const size = handSizeOf(state, s.id);
+    const n = s.hand.length;
+    if (n > size || (n < size && s.library.length > 0)) {
+      return `${s.id} holds ${n} cards with a hand size of ${size}`;
+    }
+  }
+  return null;
+}
+
 /** Plays one game with the table's decks, and counts the decisions that
  *  offered each card and the ones that took it. */
 export function playDecks(table: FuzzTable, seed: number): Tally {
@@ -152,6 +173,8 @@ export function playDecks(table: FuzzTable, seed: number): Tally {
     return table.cards.find((c) => rest === c || rest.startsWith(`${c}:`));
   };
   playFuzzGame(seed, state, (dp, chosen) => {
+    const wrong = handMismatch(state);
+    if (wrong) throw new Error(`[seed ${seed}] ${wrong} (${dp.window})`);
     for (const c of new Set(dp.options.map((o) => cardOf(o.id)))) if (c) tally.get(c)!.offered += 1;
     const c = cardOf(chosen.id);
     if (c) tally.get(c)!.played += 1;

@@ -151,10 +151,25 @@ describe("Lupine Assault (101133)", () => {
     }
     // All three seats were asked, not just the card's player.
     expect([...seen].sort()).toEqual(["Alice", "Bob", "Carol"]);
+    // Alice draws back up to 6: Lupine Assault isn't replaced yet, so her hand
+    // size is one lower (p. 7).
     for (const seat of state.seats) {
-      expect(seat.hand.length).toBe(7);
+      expect(seat.hand.length).toBe(seat.id === "Alice" ? 6 : 7);
       expect((seat.ashHeap ?? []).length).toBeGreaterThanOrEqual(5);
     }
+    // "Do not replace until your INFLUENCE phase."
+    const phase = (): string => (state.frames[0]?.kind === "turn" ? state.frames[0].phase : "");
+    const reach = (wanted: string): void => {
+      for (let i = 0; i < 20 && phase() !== wanted; i++) {
+        const ids = optionIds(engine);
+        engine.choose(ids.includes("end") ? "end" : "pass");
+      }
+      expect(phase()).toBe(wanted);
+    };
+    reach("minion");
+    expect(seatOf(state, "Alice").hand).toHaveLength(6);
+    reach("influence");
+    expect(seatOf(state, "Alice").hand).toHaveLength(7);
   });
 
   it("can only be played once in a game", () => {

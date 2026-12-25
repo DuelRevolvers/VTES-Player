@@ -725,6 +725,7 @@ export type HeldReplacement = (
   | { kind: "condition"; until: DelayedDrawCondition }
   | { kind: "whileInPlay" }
   | { kind: "discard" }
+  | { kind: "influence" }
   | { kind: "afterAction"; actionId: string }
   /** An ACTION card's own "do not replace until after this action" (Arson,
    *  Baseball Bat): held on the card play until the card announces its
@@ -761,6 +762,13 @@ export interface PlayedBy {
 export interface ReplaceBy {
   seat: SeatId;
   by: PlayedBy;
+}
+
+/** One replacement whose "do not replace until …" is over, but that isn't
+ *  drawn yet. docs/held-hand-size-design.md §3 */
+export interface DrawDue {
+  seat: SeatId;
+  by?: PlayedBy;
 }
 
 /** One replacement that brings additional cards (Infernal Pursuit).
@@ -2415,10 +2423,14 @@ export interface SeatState {
   /** The same for `delayedDrawsDiscard`. */
   delayedDrawsDiscardBy?: PlayedBy[];
   /** "Do not replace until your next DISCARD phase" (Mirror Walk) —
-   *  flushed as that phase opens, before the discard-down check, which
-   *  reproduces p. 49's "a hand size of 6 until your discard phase"
-   *  without modelling hand size. docs/end-action-design.md §6 */
+   *  released as that phase opens. Until then the hand size is one lower
+   *  (p. 50), which `heldReplacements` counts.
+   *  docs/end-action-design.md §6 */
   delayedDrawsDiscard?: number;
+  /** "Do not replace until your INFLUENCE phase" (Lupine Assault). It's a
+   *  master, so no minion played it, and there's no `by` to keep.
+   *  docs/held-hand-size-design.md §5 */
+  delayedDrawsInfluence?: number;
   /** Pool still owed to the blood bank, 1 of it paid in each of this
    *  seat's discard phases — "Methuselahs may be credited up to 5 pool on
    *  the bid: winner pays 1 pool toward his or her debt during his or her
@@ -7229,6 +7241,11 @@ export interface GameState {
    *  even if [the card] is burned"* [LSJ 20080805] — so it is held on the
    *  game, not on the card. docs/gehenna-taxes-design.md §1 */
   drawWhenCondition?: Array<{ seat: SeatId; until: DelayedDrawCondition; by?: PlayedBy }>;
+  /** Replacements that have come due. One waits here while its owner still
+   *  has a discard to make for a hand size that fell at the same moment, and
+   *  while a combat or a turn that has ended is being closed.
+   *  docs/held-hand-size-design.md §3 */
+  drawsDue?: DrawDue[];
   /** Replaying (seq, option) pairs through the same engine version and RNG
    *  seed reproduces the game exactly (§7). */
   commandLog: CommandLogEntry[];

@@ -757,7 +757,45 @@ export function bleedAuraAgainst(
   return total;
 }
 
-/** Hand size = 7 + statics from cards in play (p. 7). */
+/**
+ * How many cards `seatId` is owed but hasn't drawn: "cards that are replaced
+ * later reduce your hand size for the duration of the effect" (p. 7).
+ *
+ * It reads each place where a replacement waits, so a new kind of hold must be
+ * added here too. docs/held-hand-size-design.md §3
+ */
+export function heldReplacements(state: GameState, seatId: SeatId): number {
+  const seat = getSeat(state, seatId);
+  const mine = (list: readonly { seat: SeatId }[] | undefined): number =>
+    (list ?? []).filter((d) => d.seat === seatId).length;
+  const times = (list: readonly SeatId[] | undefined): number =>
+    (list ?? []).filter((s) => s === seatId).length;
+  let held =
+    seat.delayedDraws +
+    (seat.delayedDrawsDiscard ?? 0) +
+    (seat.delayedDrawsInfluence ?? 0) +
+    mine(state.drawWhenCondition) +
+    mine(state.drawWhenLeavesPlay) +
+    mine(state.drawsDue);
+  for (const f of state.frames) {
+    if (f.kind === "action") held += times(f.drawAfter);
+    else if (f.kind === "turn") held += times(f.drawAfterTurn);
+    else if (f.kind === "combat") {
+      held += times(f.drawAfterCombat) + mine(f.replaceExtraOwed?.filter((r) => r.waiting));
+    } else if (f.kind === "cardPlay") {
+      held += mine(f.owedDraws?.filter((d) => d.draw));
+      // The other kinds are in one of the lists already.
+      const kind = f.heldReplacement?.kind;
+      if (f.seat === seatId && (kind === "afterResolve" || kind === "resolve" || kind === "ownAction")) {
+        held += 1;
+      }
+    }
+  }
+  return held;
+}
+
+/** Hand size = 7 + statics from cards in play − the cards replaced later
+ *  (p. 7). */
 export function handSizeOf(state: GameState, seatId: SeatId): number {
   let size = 7;
   for (const p of getSeat(state, seatId).permanents) {
@@ -861,7 +899,8 @@ export function handSizeOf(state: GameState, seatId: SeatId): number {
       }
     }
   }
-  return size;
+  // Never below 0, so that an empty hand is never asked to discard.
+  return Math.max(0, size - heldReplacements(state, seatId));
 }
 
 /** "You and Gem can play cards requiring a Ventrue as if she were a

@@ -18,6 +18,7 @@ All of these are from 2026-12-24.
 - **You can't bring out another copy of a vampire while yours is contested,** because you can't voluntarily contest a card with yourself (p. 17; `docs/anarchs-design.md` §8.1).
 - **An Anarch ally lowers the cost of Become Anarch,** because page 24 says "Anarch", not "vampire". **A vampire that became Anarch stays Anarch in the uncontrolled region** (`docs/anarchs-design.md` §8.2).
 - **Ira Rivers's extra draw comes as the card is played,** even if the card is replaced later (`docs/anarchs-design.md` §8.4). That is when its as-played window closes (`docs/replacement-timing-design.md` §3).
+- **When a hand size bonus and a held replacement end together, you discard before you see the replacement,** because the bonus lasts for "this combat" and the replacement comes "after combat". **You can't withdraw if your hand is short only because of held replacements,** because page 7 makes that a full hand (`docs/held-hand-size-design.md` §6).
 - **Tranquility Shield cancels the press that Frenzy gave the round.** **Improvised Tactics draws before the first press** (`docs/anarchs-design.md` §8.6).
 - **Learjet and Shilmulo Tarot still draw while their bearer can't use equipment,** because they say "you" (`docs/anarchs-design.md` §8.7).
 - **After a merge,** Discipline levels gained in play stay, and the vampire is one card in the crypt too. If its cards have different owners, it goes to the uncontrolled region of the owner of the card that was in play first (`docs/anarchs-design.md` §8.8).

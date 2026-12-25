@@ -398,6 +398,21 @@ describe("diablerie step 4 — the older victim's Discipline", () => {
     expect(state.eventLog.some((e) => e.type === "LibraryShuffled")).toBe(true);
   });
 
+  it("draws back up when the card came from the hand (p. 35)", () => {
+    const state = game(7, [{ id: "x1", name: "Blood Doll" }, { id: "x2", name: "Blood Doll" }]);
+    const alice = state.seats[0]!;
+    alice.hand = [
+      { id: "d1", name: "Potence" },
+      ...Array.from({ length: 6 }, (_, i) => ({ id: `h${i}`, name: "Conditioning" })),
+    ];
+    const engine = new VtesEngine(state, testRegistry);
+    runTrace(engine, commit);
+    engine.choose(engine.decision()!.options.map((o) => o.id).find((i) => i.endsWith(":hand:d1"))!);
+    expect(alice.minions.find((m) => m.id === "V1")!.attached.map((p) => p.card.id)).toContain("d1");
+    expect(alice.hand).toHaveLength(7);
+    expect(alice.library).toHaveLength(1);
+  });
+
   it("is NOT offered when the victim was younger or the same age", () => {
     // The whole condition. Without a negative case, "older" could be
     // implemented as "always" and the positive test would not notice.

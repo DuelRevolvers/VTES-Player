@@ -1199,8 +1199,9 @@ cards on both sides of the question.
 **What differs from the design**
 
 1. **"Discard down" isn't Learjet's "discard afterward".** The two vampires
-   discard only if the hand is over its size, so a hand that's still waiting
-   for a held replacement discards nothing.
+   discard only if the hand is over its size. A held replacement lowers that
+   size (`docs/held-hand-size-design.md`), so a hand that's waiting for one
+   still discards.
 2. **Learjet and a vampire's own ability can both ask** about one card. Each
    gives its own draw.
 3. **Scrying of Secrets isn't offered against an empty library.** No ruling

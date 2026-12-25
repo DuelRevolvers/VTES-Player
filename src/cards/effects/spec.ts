@@ -6014,6 +6014,8 @@ export interface CardSpec {
     | "afterAction"
     | "afterCombat"
     | "discard"
+    /** "Do not replace until your influence phase" (Lupine Assault). */
+    | "influence"
     | "whileInPlay"
     | "afterResolve";
   /** "Do not replace until a vampire commits diablerie" / "…moves from

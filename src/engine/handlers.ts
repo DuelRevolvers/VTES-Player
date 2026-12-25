@@ -1546,6 +1546,7 @@ export interface CardHandler {
     | "afterAction"
     | "afterCombat"
     | "discard"
+    | "influence"
     | "whileInPlay"
     | "afterResolve";
   /** "Do not replace until a vampire commits diablerie" and its siblings —

@@ -123,8 +123,9 @@ Not retroactive, and not read off the event log: see §2.
 `"discard"`, with its own counter (`SeatState.delayedDrawsDiscard`)
 flushed as the discard phase opens — before the discard-down check, so
 the hand is back to normal size when it is measured. That reproduces the
-p. 49 ruling's description ("a hand size of 6 until your discard phase")
-without modelling hand size at all.
+p. 49 ruling's description ("a hand size of 6 until your discard phase").
+Since December 24, 2026, the hand size itself is lower until then
+(`docs/held-hand-size-design.md`).
 
 ## 7. Rulebook citations
 

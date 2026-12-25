@@ -142,6 +142,7 @@ import type {
   DelayedDrawCondition,
   HeldReplacement,
   OwedDraw,
+  DrawDue,
   PlayedBy,
   ReplaceBy,
   ReplaceExtraOwed,
@@ -278,6 +279,11 @@ const HAND_SIZE_EVENTS: ReadonlySet<GameEvent["type"]> = new Set<GameEvent["type
   "MovedToUncontrolled",
   "Ousted",
 ]);
+/** `count` replacements due to one seat. `by` lists the minion plays among
+ *  them, and can be shorter. */
+function drawsDueFor(seat: SeatId, count: number, by: readonly PlayedBy[] = []): DrawDue[] {
+  return Array.from({ length: count }, (_, i): DrawDue => ({ seat, ...(by[i] ? { by: by[i] } : {}) }));
+}
 /** Diablerie step 4 (p. 34): the older-victim Discipline gain. An
  *  ENGINE-owned choice key like the discard-down — it is a rule of the
  *  game, and no card is involved in it at all. */
@@ -1059,12 +1065,7 @@ export class VtesEngine implements EngineOps {
 
   private reconcileHandSize(seatId: SeatId): void {
     const seat = getSeat(this.state, seatId);
-    // A replacement still owed to an open play is drawn later, so it isn't
-    // drawn here too. docs/replacement-timing-design.md §3
-    const owed = this.state.frames
-      .flatMap((f) => (f.kind === "cardPlay" ? (f.owedDraws ?? []) : []))
-      .filter((d) => d.seat === seatId && d.draw).length;
-    while (seat.hand.length + owed < this.handSizeOf(seatId) && seat.library.length > 0) {
+    while (seat.hand.length < this.handSizeOf(seatId) && seat.library.length > 0) {
       // STOP when the draw did not actually happen. A draw can be
       // redirected to a store (Black Market Cache, Shilmulo Tarot), which
       // asks a question instead of drawing — and this loop's condition is
@@ -1097,9 +1098,7 @@ export class VtesEngine implements EngineOps {
   }
 
   /** p. 7: "Whenever an effect changes your hand size … immediately
-   *  discard down to or draw up to match your hand size." Each direction
-   *  acts only on a CHANGE, so a hand that is short because its cards are
-   *  not replaced yet is left alone unless the size grew. */
+   *  discard down to or draw up to match your hand size." */
   private reconcileHandSizes(before: {
     sizes: Map<SeatId, number>;
     cardName: string;
@@ -2537,6 +2536,10 @@ export class VtesEngine implements EngineOps {
       const top = this.top();
       if (!top) return;
 
+      // A replacement that waited for its owner to discard down: nothing
+      // else goes on before it. docs/held-hand-size-design.md §3
+      if (top.kind !== "choice" && top.kind !== "secret" && this.drawDueReplacements()) continue;
+
       // A retainer that arrived, moved, or was released in the middle of a
       // combat. The combat's own start and end are `pushCombat` and `pop`.
       // Equipment that a side can or can't use is the same: Frenzy bars it
@@ -2582,7 +2585,11 @@ export class VtesEngine implements EngineOps {
       // A vampire GOING to torpor waits for the window a Minor Boon is
       // played in — "after the combat ends" [RTR 19950509-2], so not while
       // one is underway. docs/boons-design.md §4
-      if (this.openTorporWindow()) continue;
+      //
+      // It also waits for a discard down to the hand size, and for the
+      // replacement that waits for that. docs/held-hand-size-design.md §3
+      const shedding = this.state.frames.some((f) => f.kind === "choice" && f.key === HAND_SIZE_DOWN);
+      if (!shedding && this.openTorporWindow()) continue;
 
       // A passed referendum's effect has been applied IN FULL: the stack is
       // back where the referendum left it, so every choice the effect
@@ -3997,12 +4004,10 @@ export class VtesEngine implements EngineOps {
         const seat = getSeat(this.state, tf.seat);
         // `delayedDrawsBy` is never longer than the count: each entry rode
         // in beside one increment and a cancel takes both (Learjet).
-        const unlockBy = seat.delayedDrawsBy ?? [];
-        for (let i = 0; i < seat.delayedDraws; i++) {
-          this.drawToReplace(seat.id, "replace", unlockBy[i]);
-        }
+        const unlockDue = drawsDueFor(seat.id, seat.delayedDraws, seat.delayedDrawsBy);
         seat.delayedDraws = 0;
         seat.delayedDrawsBy = [];
+        this.releaseReplacements(unlockDue);
         // "…take control of a ready Malkavian … UNTIL YOUR NEXT UNLOCK PHASE"
         // (Malkavian Dementia). BEFORE the unlock sweep, so the minion goes
         // home locked and unlocks in its own controller's phase rather than
@@ -4351,7 +4356,13 @@ export class VtesEngine implements EngineOps {
     // while the hands were open were seen too.
     if (tf.handsOpenTo !== undefined) this.recordOpenHands(tf.handsOpenTo);
     this.emit({ type: "TurnBegan", seat: next, turnNumber });
-    this.state.frames[this.state.frames.length - 1] = {
+    // The old frame holds these, and it's about to go. They're drawn below,
+    // after the hand size that ends with the turn.
+    this.holdAsDue(tf.drawAfterTurn, tf.drawAfterTurnBy);
+    // Not simply the top frame: a borrowed vampire going home, or a card
+    // burning, can have raised a question above it (a discard down to a
+    // smaller hand size), and that is still asked.
+    this.state.frames[this.state.frames.lastIndexOf(tf)] = {
       kind: "turn",
       seat: next,
       phase: "unlock",
@@ -4375,12 +4386,10 @@ export class VtesEngine implements EngineOps {
     // is here, and not the reacting seat's own discard phase (which is what
     // `delayedDrawsDiscard` waits for and would be a whole round later).
     // docs/conditional-reactions-design.md §3
-    for (const seatId of tf.drawAfterTurn ?? []) this.drawUpToHandSize(seatId);
-    // A draw-up, not one card per hold, so Learjet is asked once per held
-    // card after the hand is back to size (docs/malkavian-design.md §7.2).
-    for (const r of tf.drawAfterTurnBy ?? []) this.offerReplaceBonus(r.seat, r.by);
-    tf.drawAfterTurn = [];
-    tf.drawAfterTurnBy = [];
+    //
+    // "After" the turn, so it waits for the discard just asked (owner,
+    // 2026-12-24). docs/held-hand-size-design.md §6
+    this.drawDueReplacements();
     // "Unlock this vampire AT THE END OF THE TURN" (Zephyr basic). A total
     // read: the vampire can have been burned since the card was played.
     // docs/reading-the-outcome-design.md §4
@@ -4826,6 +4835,9 @@ export class VtesEngine implements EngineOps {
             // combat. Hand play §14.17.3, question 6.
             if (cf.rematch) dropLostToNewCombat(cf);
             this.emit({ type: "CombatEnded", rounds: cf.round });
+            // Still owed until they're drawn below, so the hand size counts
+            // them after the frame that held them is gone.
+            this.holdAsDue(cf.drawAfterCombat, cf.drawAfterCombatBy);
             this.pop();
             // AFTER the pop, not before: a hook here may raise a choice
             // frame, and the combat's own pop() would eat it and leave the
@@ -4845,19 +4857,18 @@ export class VtesEngine implements EngineOps {
               this.applyEnvironmentalDamage(d.minion, d.amount, false);
             }
             cf.damageAfterCombat = [];
-            // "Do not replace until after combat" — flushed at the
-            // engine's ONE CombatEnded site, which is what makes this
-            // safe: combat ends four different ways and a deferral
-            // flushed at three of them is a card that never comes back.
-            for (const s of cf.drawAfterCombat ?? []) {
-              this.drawToReplace(s, "replace", this.takeReplaceBy(cf.drawAfterCombatBy, s));
-            }
-            cf.drawAfterCombat = [];
-            cf.drawAfterCombatBy = [];
             // "THIS COMBAT, you get +1 hand size" lapsed with the pop —
             // and this is the engine's single CombatEnded site, which is
             // what makes the derived model safe (§3).
             this.expireHandSizeBonus(cf.handSizeBonus);
+            // "Do not replace until after combat" — flushed at the
+            // engine's ONE CombatEnded site, which is what makes this
+            // safe: combat ends four different ways and a deferral
+            // flushed at three of them is a card that never comes back.
+            // It waits for the discard just asked, because the bonus ends
+            // with the combat and this comes after it (owner, 2026-12-24).
+            // docs/held-hand-size-design.md §6
+            this.drawDueReplacements();
             // Psyche!'s queued combat — LAST, so "cards that are only
             // replaced after combat are replaced before the new combat"
             // [LSJ 20001122] (the flush above). Both must still be ready:
@@ -4879,6 +4890,9 @@ export class VtesEngine implements EngineOps {
               if (a && o && isReady(a) && isReady(o)) {
                 this.pushCombat(a.id, a.controller, o.id, o.controller, null, cf.fromBlock);
                 rematched = [a.id, o.id];
+                // The discard and the replacements belong to the combat that
+                // ended, so what they ask comes before the new one.
+                this.askReplacementsFirst();
               }
             }
             for (const id of persisting) this.vampireToTorpor(id);
@@ -10195,7 +10209,7 @@ export class VtesEngine implements EngineOps {
     const due = waiting.filter(met);
     if (due.length === 0) return;
     this.state.drawWhenCondition = waiting.filter((w) => !met(w));
-    for (const w of due) this.drawToReplace(w.seat, "replace", w.by);
+    this.releaseReplacements(due);
   }
 
   /**
@@ -10282,7 +10296,7 @@ export class VtesEngine implements EngineOps {
     const due = waiting.filter((w) => w.until === "vampireHunts");
     if (due.length > 0) {
       this.state.drawWhenCondition = waiting.filter((w) => w.until !== "vampireHunts");
-      for (const w of due) this.drawToReplace(w.seat, "replace", w.by);
+      this.releaseReplacements(due);
     }
   }
 
@@ -10293,7 +10307,7 @@ export class VtesEngine implements EngineOps {
     const held = waiting.filter((w) => w.cardId === cardId);
     if (held.length === 0) return;
     this.state.drawWhenLeavesPlay = waiting.filter((w) => w.cardId !== cardId);
-    for (const w of held) this.drawToReplace(w.seat, "replace", w.by);
+    this.releaseReplacements(held);
   }
 
   lockPermanent(cardId: string): void {
@@ -11009,6 +11023,10 @@ export class VtesEngine implements EngineOps {
         if ((seat.delayedDrawsDiscard ?? 0) <= 0) return false;
         seat.delayedDrawsDiscard = (seat.delayedDrawsDiscard ?? 0) - 1;
         dropBy(seat.delayedDrawsDiscardBy);
+        return true;
+      case "influence":
+        if ((seat.delayedDrawsInfluence ?? 0) <= 0) return false;
+        seat.delayedDrawsInfluence = (seat.delayedDrawsInfluence ?? 0) - 1;
         return true;
       case "condition": {
         const list = this.state.drawWhenCondition ?? [];
@@ -14678,9 +14696,8 @@ export class VtesEngine implements EngineOps {
       if (m && !m.locked) this.emit({ type: "MinionLocked", minion: id });
     }
     // "Do not replace until after this action" comes due now.
-    for (const seatId of af.drawAfter) {
-      this.drawToReplace(seatId, "replace", this.takeReplaceBy(af.drawAfterBy, seatId));
-    }
+    this.holdAsDue(af.drawAfter, af.drawAfterBy);
+    this.drawDueReplacements();
     // Wake effects last "for the duration of the action" (p. 44).
     for (const seat of this.state.seats) {
       for (const m of seat.minions) m.awake = false;
@@ -16813,6 +16830,11 @@ export class VtesEngine implements EngineOps {
           this.registry[entry.card.name]?.onMinionPhaseEnd?.(entry, owner, tf.seat, this);
         }
         tf.phase = "influence";
+        // "Do not replace until your INFLUENCE phase" (Lupine Assault).
+        const iseat = getSeat(this.state, tf.seat);
+        const influenceDue = drawsDueFor(iseat.id, iseat.delayedDrawsInfluence ?? 0);
+        iseat.delayedDrawsInfluence = 0;
+        this.releaseReplacements(influenceDue);
         // Transfers are granted at the start of the influence phase:
         // 1/2/3 on the game's first three turns, then 4 (p. 35) — plus
         // statics from permanents (Information Highway).
@@ -17638,15 +17660,17 @@ export class VtesEngine implements EngineOps {
           }
         }
         // "Do not replace until your next DISCARD phase" (Mirror Walk)
-        // comes due as the phase opens — before the hand is measured for
-        // discarding down, which is what p. 49's ruling describes.
+        // comes due as the phase opens (p. 50), after any discard that the
+        // bonus above asked for.
         const dseat = getSeat(this.state, tf.seat);
-        const discardBy = dseat.delayedDrawsDiscardBy ?? [];
-        for (let i = 0; i < (dseat.delayedDrawsDiscard ?? 0); i++) {
-          this.drawToReplace(tf.seat, "replace", discardBy[i]);
-        }
+        const discardDue = drawsDueFor(
+          dseat.id,
+          dseat.delayedDrawsDiscard ?? 0,
+          dseat.delayedDrawsDiscardBy,
+        );
         dseat.delayedDrawsDiscard = 0;
         dseat.delayedDrawsDiscardBy = [];
+        this.releaseReplacements(discardDue);
         // "…unlock the acting minion during the NEXT discard phase"
         // (Powder of Rigidity) — whoever's phase it is, because the card
         // says "the next", not "your next". docs/equip-unlocks-design.md §2
@@ -18735,6 +18759,10 @@ export class VtesEngine implements EngineOps {
       seat.delayedDrawsDiscard = (seat.delayedDrawsDiscard ?? 0) + 1;
       if (by !== undefined) (seat.delayedDrawsDiscardBy ??= []).push(by);
       return { kind: "discard", ...tag };
+    } else if (handler.delayedReplace === "influence") {
+      // "Do not replace until your INFLUENCE phase" (Lupine Assault).
+      seat.delayedDrawsInfluence = (seat.delayedDrawsInfluence ?? 0) + 1;
+      return { kind: "influence", ...tag };
     } else if (handler.delayedReplace === "afterAction" && args.ownAction) {
       // "Do not replace until after THIS action" on an action card (Arson,
       // Bum's Rush, Baseball Bat). Its action is announced only when the
@@ -18800,6 +18828,71 @@ export class VtesEngine implements EngineOps {
       return;
     }
     (outer.owedDraws ??= []).push({ seat, draw: true, ...(by !== undefined ? { by } : {}) });
+  }
+
+  // -- held replacements coming due (docs/held-hand-size-design.md §3) ------
+
+  /** A "do not replace until …" is over: draw one card for each hold. The
+   *  caller has taken them off the record they waited on. */
+  private releaseReplacements(holds: readonly DrawDue[]): void {
+    const due = holds.map(
+      (h): DrawDue => ({ seat: h.seat, ...(h.by !== undefined ? { by: h.by } : {}) }),
+    );
+    (this.state.drawsDue ??= []).push(...due);
+    // Only these: a combat or a turn that is being closed may hold others,
+    // which wait for the discard that its end brings.
+    this.drawDueReplacements((d) => due.includes(d));
+  }
+
+  /** Move the holds of a frame that is ending onto the game, where the hand
+   *  size still counts them. `drawDueReplacements` draws them. */
+  private holdAsDue(seats: SeatId[] | undefined, by: ReplaceBy[] | undefined): void {
+    for (const seat of seats?.splice(0) ?? []) {
+      const play = this.takeReplaceBy(by, seat);
+      (this.state.drawsDue ??= []).push({ seat, ...(play !== undefined ? { by: play } : {}) });
+    }
+  }
+
+  /** Draw the replacements that are due, one card for each, except for a
+   *  Methuselah who still has to discard down: the draw comes after that,
+   *  and `settle` makes it. Each hold ends as its card is drawn, so the hand
+   *  and the hand size rise together. True when it did something. */
+  private drawDueReplacements(which: (d: DrawDue) => boolean = () => true): boolean {
+    let drew = false;
+    for (;;) {
+      const due = this.state.drawsDue ?? [];
+      const i = due.findIndex((d) => which(d) && !this.owesHandSizeDiscard(d.seat));
+      if (i < 0) break;
+      const next = due.splice(i, 1)[0]!;
+      drew = true;
+      if (!getSeat(this.state, next.seat).ousted) {
+        this.drawToReplace(next.seat, "replace", next.by);
+      }
+    }
+    if (this.state.drawsDue?.length === 0) delete this.state.drawsDue;
+    return drew;
+  }
+
+  /** Is this Methuselah being asked to discard down to their hand size? */
+  private owesHandSizeDiscard(seatId: SeatId): boolean {
+    const asks = (f: { seat: SeatId; key: string }): boolean =>
+      f.seat === seatId && f.key === HAND_SIZE_DOWN;
+    return (
+      this.state.frames.some((f) => f.kind === "choice" && asks(f)) ||
+      this.deferredChoices.some(asks)
+    );
+  }
+
+  /** Put the open questions about discarding down or replacing a card on top
+   *  of a frame that was pushed after them (Psyche!'s new combat): a store
+   *  that can supply the draw, and Learjet's additional card, which "is drawn
+   *  when the replacement is drawn" [PIB 20110718]. */
+  private askReplacementsFirst(): void {
+    const keys = [HAND_SIZE_DOWN, "drawFrom", "replaceBonus"];
+    const isAsk = (f: Frame): boolean => f.kind === "choice" && keys.includes(f.key);
+    const asks = this.state.frames.filter(isAsk);
+    if (asks.length === 0) return;
+    this.state.frames = [...this.state.frames.filter((f) => !isAsk(f)), ...asks];
   }
 
   /** "Whenever you play a card from your hand, you draw another from your
@@ -19608,10 +19701,7 @@ export class VtesEngine implements EngineOps {
     // One question per seat at a time: answering it re-asks while the hand
     // is still over, so a second frame raised before the first is answered
     // would ask for a discard the hand no longer owes.
-    const pending = (f: { kind?: string; seat: SeatId; key: string }) =>
-      f.seat === seatId && f.key === HAND_SIZE_DOWN;
-    if (this.state.frames.some((f) => f.kind === "choice" && pending(f))) return;
-    if (this.deferredChoices.some(pending)) return;
+    if (this.owesHandSizeDiscard(seatId)) return;
     this.raiseChoice({ seat: seatId, cardName, cardId, key: HAND_SIZE_DOWN });
   }
 
@@ -20146,6 +20236,9 @@ export class VtesEngine implements EngineOps {
       // "If you search your library … you must shuffle it afterwards"
       // (p. 14) — either way, because the searcher looked at it.
       this.shuffleLibrary(frame.seat);
+      // "…or draw back up to their hand size as necessary" (p. 35), from the
+      // shuffled library. A hand that lost no card already matches.
+      if (zone === "hand") this.drawUpToHandSize(frame.seat);
       return;
     }
     this.handler(frame.cardName).applyChoice?.(frame, option, this);

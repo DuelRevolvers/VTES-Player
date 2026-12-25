@@ -62,7 +62,9 @@ has now seen six times.
 One choice frame per standing seat, re-raised while any discards are owed —
 the `unlockToll` shape, because each answer changes the hand the next option
 list is computed from. The refill fires when the count runs out **or when the
-hand does**, so a seat with three cards discards three and refills.
+hand does**, so a seat with three cards discards three and refills. Lupine
+Assault itself isn't replaced until its player's influence phase, so that
+player draws up to one card fewer (`docs/held-hand-size-design.md`).
 
 **What it found: `oncePerGameByName` was honoured by ONE card type.** The flag
 has existed since wave 61 and is checked inside the political-action

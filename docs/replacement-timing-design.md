@@ -89,6 +89,5 @@ drawn before the frame is pushed anymore.
 
 ## 7. Not included
 
-`handSizeOf` ignores held replacements in general, but page 7 says that cards
-replaced later reduce your hand size. That's the other half of defect 9, and it
-needs its own review.
+Page 7 also says that cards replaced later reduce your hand size. That was the
+other half of defect 9, and `docs/held-hand-size-design.md` covers it.

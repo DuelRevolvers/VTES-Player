@@ -948,7 +948,7 @@ All but row 9 are fixed:
 | 6 | A weapon destroyed in the same strike step lost its marks | Fixed in 0.13.80 |
 | 7 | Haymaker's bonus also applied to an additional hand strike | The initial strike only |
 | 8 | The game stopped. A minion committed to a gun by its maneuver had no options after Immortal Grapple | The minion gets no strike [TOM 19951217]. The commitment ends there, so an additional strike is free |
-| 9 | The engine draws a replacement before the as-played period (page 7 puts it after), and `handSizeOf` ignores held replacements | The draw timing is fixed for every card (`docs/replacement-timing-design.md`). The hand size isn't |
+| 9 | The engine drew a replacement before the as-played period (page 7 puts it after), and `handSizeOf` ignored held replacements | Both are fixed for every card (`docs/replacement-timing-design.md`, `docs/held-hand-size-design.md`) |
 | 10 | After Haymaker fixed a hand strike, or Wind Dance fixed a dodge, weapons and granted strikes were still offered | `strikeForced` in `state.ts`, asked by each strike source in play |
 | 11 | A card's "use a weapon strike" (Undead Strength, Brute Force) doesn't ask whether the minion can use equipment | Fixed in wave D8, for every card that strikes with a weapon in play: `orMeleeWeapon` (Undead Strength, Brute Force) and `orRangedWeapon` (Projectile) both ask `equipmentBarred` |
 
@@ -1210,9 +1210,9 @@ extras are settled after the answer. Each extra can also be redirected.
 answered before `settle` reaches the extras. Learjet's extra isn't a
 replacement, so it doesn't feed the grant.
 
-**Hand size.** Page 7 says that cards replaced later reduce your hand size,
-but `handSizeOf` ignores held replacements. Counting X
-instead of comparing with the hand size gives the ruling's result either way.
+**Hand size.** Page 7 says that cards replaced later reduce your hand size
+(`docs/held-hand-size-design.md`). The grant counts X instead of comparing with
+the hand size, which gives the ruling's result either way.
 
 **Tests.**
 
