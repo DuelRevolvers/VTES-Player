@@ -1,6 +1,6 @@
 /* The frame that the screens outside a game share: the table's header, a
    middle that scrolls, and the table's bottom bar when a screen has a next
-   step. Welcome and the Library use it so far (docs/status/ui-refresh.md). */
+   step. Which screens use it: docs/status/ui-refresh.md. */
 
 .shell.mframe {
   padding: 0; overflow: hidden; min-height: 0;

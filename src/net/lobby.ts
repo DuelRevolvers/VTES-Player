@@ -412,7 +412,9 @@ export class LobbyHost {
       // The seat opens again, empty. Keeping their deck would deal a game
       // with a deck nobody at the table brought; their picture and their
       // answer about copying the deck are not the next player's either.
-      seat.name = "Open seat";
+      // Numbered when two have left: seats can't share a name.
+      seat.name = "";
+      seat.name = this.uniqueName("Open seat");
       seat.kind = "open";
       seat.deck = null;
       seat.avatar = null;

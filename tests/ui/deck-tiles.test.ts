@@ -168,7 +168,7 @@ describe("the Build tab's start screen (owner's order, 2026-11-28)", () => {
     expect(at(`id="db-scratch"`)).toBeGreaterThan(-1);
     expect(at(`id="db-paste"`)).toBeGreaterThan(at(`id="db-scratch"`));
     expect(at(`this.savedDecksMarkup("build")`)).toBeGreaterThan(at(`id="db-paste"`));
-    expect(at("this.preconSetsMarkup(precons, null)")).toBeGreaterThan(
+    expect(at("this.preconSetsMarkup(precons)")).toBeGreaterThan(
       at(`this.savedDecksMarkup("build")`),
     );
     // The dropdowns are gone.
@@ -176,18 +176,16 @@ describe("the Build tab's start screen (owner's order, 2026-11-28)", () => {
     expect(start).not.toContain(`id="db-saved"`);
   });
 
-  it("draws the precons with the lobby's own renderer, and seats nobody", () => {
-    expect((shell.match(/this\.preconSetsMarkup\(/g) ?? []).length).toBe(2);
-    expect(section(shell, "private deckPanel", "private setsNote")).toContain(
-      "this.preconSetsMarkup(precons, i)",
-    );
-    // Builder buttons carry no seat, and the lobby binds only seated ones.
-    const sets = section(shell, "private preconSetsMarkup", "private deckPanel");
-    expect(sets).toContain(`seat === null ? "precon dbprecon" : "precon"`);
-    // A half-built precon (`.hprecon`, hand-play-design.md §11) is bound
-    // apart, so this handler never seats one as a registry precon.
-    expect(shell).toContain(`this.on(".precon[data-i]:not(.hprecon)"`);
-    expect(shell).toContain(`this.on(".hprecon[data-i]"`);
+  it("draws its own precon folds, which seat nobody", () => {
+    expect((shell.match(/this\.preconSetsMarkup\(/g) ?? []).length).toBe(1);
+    // Builder buttons carry no seat, and the lobby binds only its own tiles.
+    const sets = section(shell, "private preconSetsMarkup", "private handPreconsMarkup");
+    expect(sets).toContain(`class="precon dbprecon"`);
+    expect(sets).not.toContain("data-pick");
+    expect(shell).not.toContain(`this.on(".precon`);
+    // A half-built precon is told apart from a registry one, so it is never
+    // seated as one (hand-play-design.md §11).
+    expect(shell).toContain(`el.dataset["pick"] === "hand"`);
     // Its own folds, all shut until opened.
     expect(sets).toContain("`build:set:${set}`");
   });
@@ -210,7 +208,7 @@ describe("My decks", () => {
     expect(lib).not.toContain("decksave");
     expect(shell).not.toContain("private deckImporter");
     // The lobby keeps its own.
-    expect(section(shell, "private deckPanel", "private setsNote")).toContain("pastebox");
+    expect(read("src", "ui", "lobbyview.ts")).toContain(`id="dw-paste"`);
   });
 });
 
@@ -259,7 +257,7 @@ describe("Save successful (owner request, 2026-11-28)", () => {
     expect(shell).toMatch(/#psave[\s\S]{0,2000}showSaved\("Your profile is saved\."\)/);
     expect(shell).toMatch(/\.savekeep[\s\S]{0,400}showSaved\(/);
     expect(shell).toMatch(/#botnames-save[\s\S]{0,3000}showSaved\(/);
-    expect(shell).toMatch(/\.decksave[\s\S]{0,700}showSaved\(/);
+    expect(shell).toMatch(/#dw-save[\s\S]{0,700}showSaved\(/);
     expect(loop).toMatch(/openSaveList\([\s\S]{0,400}showSaved\(/);
   });
 

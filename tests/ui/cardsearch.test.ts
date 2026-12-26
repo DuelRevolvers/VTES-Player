@@ -663,7 +663,7 @@ describe("the deck builder screen", () => {
     expect(start).toContain(`id="db-scratch"`);
     expect(start).toContain(`id="db-paste"`);
     expect(start).toContain(`this.savedDecksMarkup("build")`);
-    expect(start).toContain("this.preconSetsMarkup(precons, null)");
+    expect(start).toContain("this.preconSetsMarkup(precons)");
   });
 
   it("has three tabs, in the order the owner asked for", () => {

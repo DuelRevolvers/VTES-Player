@@ -220,7 +220,9 @@ describe("concession (VEKN 3.5, §9.4.9)", () => {
   });
 
   it("is cancelled by one refusal, and lapses in silence", async () => {
-    const t = await table({ timeLimitMs: null }, { drawAskMs: 60 });
+    // Long enough that a busy computer can't let the first offer lapse
+    // before Alice refuses it.
+    const t = await table({ timeLimitMs: null }, { drawAskMs: 1_000 });
     t.peers["Bob"]!.concede("Dave");
     await settle();
     expect(t.session.drawView("Alice")?.winner).toBe("Dave");
@@ -229,7 +231,7 @@ describe("concession (VEKN 3.5, §9.4.9)", () => {
     expect(notes(t.host).some((n) => n.startsWith("Alice refused Bob's offer to concede to Dave"))).toBe(true);
     t.session.offerConcession("Alice", "Bob");
     t.peers["Carol"]!.answerDraw(true);
-    await wait(120);
+    await wait(1_100);
     await settle();
     expect(notes(t.host).some((n) => n.includes("offer to concede to Bob lapsed"))).toBe(true);
     expect(types(t.host)).not.toContain("ConcessionAgreed");

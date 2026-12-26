@@ -101,7 +101,7 @@ import {
 } from "./cardsearch.ts";
 import { cardState } from "./cardstate.ts";
 import { MAX_LIBRARY, MIN_CRYPT, MIN_LIBRARY } from "./decks.ts";
-import { DROP_WAIT_CHOICES, dropWaitOf, waitWords } from "./dropseat.ts";
+import { dropWaitOf } from "./dropseat.ts";
 
 /**
  * The Deck Builder's three tabs, in the order the owner asked for them:
@@ -125,6 +125,9 @@ type DeckTab = "decks" | "build" | "search";
 const SCROLL_KEEPERS = [
   ".shell",
   ".fbody",
+  ".lmain",
+  ".dscroll",
+  ".dsets",
   ".dblist",
   ".dbdeck",
   ".dbsearch",
@@ -176,7 +179,7 @@ import { Rejoiner } from "../net/rejoin.ts";
 import { addChat, chatLines, chatProblem, clearChat, MAX_CHAT_TEXT, onChat } from "./chat.ts";
 import { codeFromLink, isRoomCode, joinLink, newRoomCode, normaliseRoomCode } from "../net/room.ts";
 import type { PreconSummary } from "./deckimport.ts";
-import { preconDeck, preconStyle, supportedPrecons, supportedSets } from "./deckimport.ts";
+import { importDeck, preconDeck, preconStyle, supportedPrecons } from "./deckimport.ts";
 import type { SavedDeck } from "./decklibrary.ts";
 import {
   deckSummary,
@@ -231,9 +234,35 @@ import {
   uniqueSeatName,
   MAX_SEATS,
   MIN_SEATS,
-  RECOMMENDED_SEATS,
   TIME_LIMITS,
+  type TableProblem,
 } from "./newgame.ts";
+import {
+  barMarkup,
+  blockedWhy,
+  capital,
+  deckWindowMarkup,
+  guestBar,
+  guestRulesMarkup,
+  hostBar,
+  hostRulesMarkup,
+  joinBar,
+  joinBody,
+  labelLines,
+  noticeMarkup,
+  parseProblems,
+  playableMarkup,
+  PRIVATE_ROOM,
+  problemNotices,
+  roomMarkup,
+  screenHead,
+  SEATING_NOTE,
+  seatsMarkup,
+  sourceLines,
+  type DeckWindow,
+  type DeckWindowTab,
+  type SeatCard,
+} from "./lobbyview.ts";
 import type { Ping, PingTarget } from "./ping.ts";
 import type { Profile } from "./profile.ts";
 import {
@@ -560,8 +589,6 @@ export class Shell {
   private busy = "";
   /** Watch rather than play: the Join screen's other option. */
   private wantSpectate = false;
-  /** How many people are watching this table, for the host's lobby. */
-  private spectators = 0;
 
   // --- backup (docs/backup-design.md) ---------------------------------------
   /** The file autosave writes to, once chosen. */
@@ -663,11 +690,15 @@ export class Shell {
     // then touching anything else silently put the old one back.
     this.keepProfileDraft();
     // The menu is centred in the window (there is nothing else on screen
-    // to align with); the lobby is sized to fill it, because it is a table
-    // and a table should look like the room it is.
-    // Welcome and the Library have the table's fixed header, and only the
-    // middle of them scrolls (frame.css).
-    const framed = this.screen === "deckbuilder" || (this.screen === "profile" && !this.profile);
+    // to align with).
+    // Welcome, the Library, the lobby and Join have the table's fixed
+    // header, and only the middle of them scrolls (frame.css).
+    const framed =
+      this.screen === "deckbuilder" ||
+      this.screen === "newgame" ||
+      this.screen === "lobby" ||
+      this.screen === "join" ||
+      (this.screen === "profile" && !this.profile);
     const cls = this.screen === "menu" ? "shell centred" : framed ? "shell mframe" : "shell";
     // WHERE YOU WERE LOOKING SURVIVES THE REPAINT TOO.
     //
@@ -1776,7 +1807,7 @@ export class Shell {
 
         <div class="sethead">Preconstructed decks</div>
         <p class="note dim">Opening one makes a copy for you to change. The printed deck stays as it is.</p>
-        <div class="deckpanel">${this.preconSetsMarkup(precons, null)}${this.handPreconsMarkup(null)}</div>
+        <div class="deckpanel">${this.preconSetsMarkup(precons)}${this.handPreconsMarkup()}</div>
       </div>`;
   }
 
@@ -3209,117 +3240,158 @@ export class Shell {
     // THIS client's default seats and a live Start button — a button that
     // would deal a private game on their machine. `state` is null in a
     // real window: between `join` and the host's first `lobby` message.
-    // The same card once the host has started the game and the table has
+    // The same screen once the host has started the game and the table has
     // not arrived yet: the lobby is gone, and drawing it again would be
     // somebody else's table with this client's default seats.
     if (this.guestStart || (this.lobbyPeer && !guest)) {
-      return `<div class="card"><h1>Joining…</h1>
-        <p class="note">${esc(this.busy || "Waiting for the host to send the table.")}</p>
-        <div class="row"><button id="ng-back">Leave</button></div></div>`;
+      return `${screenHead("ng-back", "Leave", "Joining…", this.meChip())}
+        <main class="fbody"><div class="join"><section class="fpanel">
+          <p>${esc(this.busy || "Waiting for the host to send the table.")}</p>
+        </section></div></main>`;
     }
-    const build = buildTable(this.table, this.catalogIndex ?? undefined);
     // Legal-as-printed decks AND the half decks. A New Blood starter is
     // fully implemented — every card in it plays — it is simply half a
     // deck, which is a thing to LABEL rather than a thing to hide.
     const precons = supportedPrecons().filter((p) => p.playable || p.halfDeck);
     const code = host?.code ?? guest?.code ?? "";
     const online = code !== "" || isOnlineTable(this.table);
-    const problems = guest ? guest.problems : build.problems.map((p) => (p.seat ? `${p.seat}: ${p.problem}` : p.problem));
-    const canStart = guest ? false : build.setup !== null;
+    const hostName = guest?.seats.find((s) => s.kind === "you")?.name ?? "The host";
+    const room = (from: string | null): string =>
+      roomMarkup(code, joinLink(code, location.href.split("#")[0] ?? location.href), from);
+    const notices = (problems: TableProblem[]): string =>
+      (this.error ? noticeMarkup(capital(this.error)) : "") +
+      problemNotices(problems)
+        .map((n) => noticeMarkup(n.title, n.detail))
+        .join("");
+    const seating = `<span class="say wide">${esc(SEATING_NOTE)}</span>`;
 
-    const boxes = guest
-      ? guest.seats.map((s, i) => this.guestBox(s, i, precons))
-      : this.table.seats.map((s, i) => this.seatBox(s, i, precons));
+    let title = "Your table";
+    let back = "Main menu";
+    let main: string;
+    let bar: string;
+    if (guest) {
+      title = `${hostName}'s table`;
+      back = "Leave";
+      const problems = parseProblems(guest.problems, guest.seats.map((s) => s.name));
+      const mine = guest.seats.findIndex((s) => s.mine);
+      main = `${notices(problems)}${room(hostName)}
+        ${seatsMarkup(guest.seats.map((s) => this.guestCard(s, precons)), false, 0)}
+        ${guestRulesMarkup(guest)}`;
+      bar = barMarkup(
+        guestBar(guest.seats, problems, hostName),
+        seating,
+        mine >= 0 && guest.seats[mine]!.deck === null
+          ? `<button class="opt go deckbtn" data-i="${mine}">Choose a deck</button>`
+          : "",
+      );
+    } else {
+      const build = buildTable(this.table, this.catalogIndex ?? undefined);
+      if (online) back = "Close table";
+      const state = hostBar(this.table.seats, build.problems);
+      main = `${notices(build.problems)}${online ? room(null) : PRIVATE_ROOM}
+        ${seatsMarkup(
+          this.table.seats.map((s, i) => this.hostCard(s, i)),
+          this.table.seats.length < MAX_SEATS,
+          host?.spectatorCount ?? 0,
+        )}
+        ${hostRulesMarkup({
+          legalDecks: this.table.legalDecks === true,
+          tournament: this.table.tournament ?? null,
+          handPlay: this.table.handPlay === true,
+          online: host !== null || isOnlineTable(this.table),
+          hints: hintsAllowed(this.table),
+          dropWaitMs: dropWaitOf(this.table.dropWaitMs),
+        })}`;
+      bar = barMarkup(
+        state,
+        seating,
+        `<button id="start" class="opt go"${state.ready ? "" : " disabled"}>Start game</button>`,
+      );
+    }
 
-    return `
-      <div class="card wide fit">
-        <h1>${guest ? "Waiting to start" : "Your table"}</h1>
-        <p class="note">
-          The rulebook is written for <b>${RECOMMENDED_SEATS.join(" or ")} players</b>
-          (p. 1); ${MIN_SEATS} to ${MAX_SEATS} will play.
-        </p>
-        ${online ? this.roomBar(code) : `<p class="note">
-          Nobody is joining over the network yet. Set a seat to
-          <b>Open (online)</b> and a room code appears here.
-        </p>`}
-        ${this.error ? `<p class="err">${esc(this.error)}</p>` : ""}
-
-        <!--
-          TWO COLUMNS: the table on the left, the conversation on the right
-          in its own column (owner request). The chat was a full-width band
-          between the seats and the Start button, which put a scrolling
-          list in the middle of a form; beside it, it can be as tall as the
-          card without pushing anything down.
-        -->
-        <div class="lobbycols">
-          <div class="lobbymain">
-            <div class="seatgrid">
-              ${boxes.join("")}
-              ${
-                // The + box. Only the host adds seats, and only up to the
-                // engine's ceiling; a guest is a visitor at somebody's table.
-                !guest && this.table.seats.length < MAX_SEATS
-                  ? `<button class="seatbox addbox" id="seat-add" title="add a seat">
-                       <span class="plus">+</span><span class="note">add a player</span>
-                     </button>`
-                  : ""
-              }
-            </div>
-
-            ${
-              problems.length > 0
-                ? `<div class="problems"><b>Not ready to start:</b><ul>${problems
-                    .map((p) => `<li>${esc(p)}</li>`)
-                    .join("")}</ul></div>`
-                : `<p class="ok">Ready — ${(guest ? guest.seats.length : this.table.seats.length)} seats.</p>`
-            }
-            ${this.spectators > 0 ? `<p class="note">${this.spectators} watching.</p>` : ""}
-            ${this.seatingNote()}
-            ${this.tableKindNote(guest ? guest.handPlay : null)}
-            ${this.tournamentNote(guest ?? null)}
-            ${online && !guest ? this.dropWaitNote() : ""}
-          </div>
-          <aside class="lobbychat">${this.chatPanel()}</aside>
-          <!-- The hover preview for card names in the chat (§6.4): the
-               deck builder's panel, position: fixed, so where it sits in
-               the markup does not matter. -->
-          <div id="zoom" class="zoom" hidden
-               style="--cardtext:${loadSettings().cardTextPx}px">
-            <div class="zoomname"></div>
-            <img alt="" /><div class="zoomtext"></div>
-          </div>
-        </div>
-
-        <div class="row">
-          ${guest ? "" : `<button id="start" class="primary" ${canStart ? "" : "disabled"}>Start game</button>`}
-          <button id="ng-back">${online ? (guest ? "Leave" : "Close table") : "Back"}</button>
-        </div>
-        ${this.setsNote()}
+    return `${screenHead("ng-back", back, title, this.meChip())}
+      <main class="fbody lob">
+        <div class="lmain">${main}${playableMarkup(precons)}</div>
+        ${this.chatPanel()}
+      </main>
+      ${bar}
+      <!-- The hover preview for card names in the chat (§6.4). -->
+      <div id="zoom" class="zoom" hidden style="--cardtext:${loadSettings().cardTextPx}px">
+        <div class="zoomname"></div>
+        <img alt="" /><div class="zoomtext"></div>
       </div>
       ${
-        // THE DECK PICKER IS A POP-UP (owner request), not a panel that
-        // unfolds inside a seat box. It carries your saved decks, 18
-        // precons across seven sets and a paste box, which is several
-        // times a seat box tall — inside one it stretched that column and
-        // left the others empty beside it. As a modal it is the size it
-        // wants to be and the grid never moves.
         this.editingDeck !== null && this.editingDeck >= 0
-          ? this.deckModal(this.editingDeck, precons, this.handSeat(this.editingDeck, guest))
+          ? deckWindowMarkup(this.deckWindow(this.editingDeck, precons, guest))
           : ""
       }`;
   }
 
-  /** The deck picker, over the screen rather than inside a box. Same
-   *  chrome as the in-game settings dialog, which is what it is. */
-  private deckModal(i: number, precons: PreconSummary[], hand: boolean): string {
-    return `
-      <div class="scrim" id="deck-scrim"></div>
-      <div class="modal deckmodal" role="dialog" aria-label="Choose a deck">
-        <div class="modalcard">
-          <h2>Choose a deck</h2>
-          ${this.deckPanel(i, precons, hand)}
-        </div>
-      </div>`;
+  /** Who you are, for the header of the screens in this frame. */
+  private meChip(): { name: string; avatar: string | null } | null {
+    return this.profile ? { name: this.profile.name, avatar: this.profile.avatar ?? null } : null;
+  }
+
+  /** The older ready-made deck that a list came from (`handPreconSource`
+   *  makes it a named list); null for any other deck. */
+  private olderDeckOf(deck: DeckSource): HandPreconSummary | null {
+    if (deck.kind !== "paste" || !deck.name || !this.catalog) return null;
+    const catalog = this.catalog;
+    return (
+      handPrecons(catalog).find((p) => {
+        if (!deck.name?.startsWith(p.name)) return false;
+        const source = handPreconSource(catalog, p.set, p.name);
+        return source?.kind === "paste" && source.name === deck.name && source.text === deck.text;
+      }) ?? null
+    );
+  }
+
+  /** Everything the Choose a deck window draws for seat `i`. */
+  private deckWindow(i: number, precons: PreconSummary[], guest: LobbyState | null): DeckWindow {
+    const seat = guest ? guest.seats[i] : this.table.seats[i];
+    const current = guest ? this.guestDeck : (this.table.seats[i]?.deck ?? null);
+    const hand = this.handSeat(i, guest);
+    const inUse = new Set<string>();
+    const saved = loadDecks();
+    // A guest's own choice counts only once the host's seat shows one.
+    if (current && seat?.deck) {
+      if (current.kind === "precon") inUse.add(`pre:${current.set}:${current.name}`);
+      const old = this.olderDeckOf(current);
+      if (old) inUse.add(`old:${old.set}:${old.name}`);
+      for (const d of saved) {
+        const same =
+          d.source.kind === "paste"
+            ? current.kind === "paste" && current.text === d.source.text && current.name === d.name
+            : current.kind === "precon" && current.set === d.source.set && current.name === d.source.name;
+        if (same) inUse.add(`mine:${d.name}`);
+      }
+    }
+    const older = !hand ? null : this.catalog ? handPrecons(this.catalog) : "loading";
+    return {
+      who: !seat ? "your seat" : guest || i === 0 ? `${seat.name} (you)` : seat.name,
+      // The Older tab goes when the table stops being an Any card table.
+      tab: this.deckTabShown === "old" && !older ? "pre" : this.deckTabShown,
+      set: this.deckSet,
+      notYet: this.deckNotYet,
+      mine: saved.map((d) => {
+        const s = deckSummary(d.source);
+        const deck =
+          d.source.kind === "precon"
+            ? preconDeck(d.source.set, d.source.name, "preview")
+            : importDeck(d.source.text, "preview").deck;
+        return {
+          name: d.name,
+          ok: s.ok,
+          line: s.ok && deck ? `${deck.crypt.length} crypt, ${deck.library.length} library` : s.detail,
+        };
+      }),
+      precons,
+      older: Array.isArray(older) && older.length === 0 ? null : older,
+      inUse,
+      paste: this.seatPaste,
+      pasteName: this.seatPasteName,
+      error: this.deckError,
+    };
   }
 
   /**
@@ -3332,230 +3404,66 @@ export class Shell {
     return this.table.handPlay === true && this.table.seats[i]?.kind !== "ai";
   }
 
-  private roomBar(code: string): string {
-    const link = joinLink(code, location.href.split("#")[0] ?? location.href);
-    return `
-      <div class="roombox">
-        <div>
-          <div class="roomlabel">Room code</div>
-          <div class="roomcode">${esc(code || "…")}</div>
-        </div>
-        <div class="row">
-          <button id="copy-code" ${code ? "" : "disabled"}>Copy code</button>
-          <button id="copy-link" data-link="${esc(link)}" ${code ? "" : "disabled"}>Copy join link</button>
-        </div>
-      </div>
-      <p class="note">Send either one to the people you want to play with.</p>`;
-  }
-
-  /**
-   * Who sits either side of a seat (p. 15): your prey is on your left, your
-   * predator on your right, and the table is a CYCLE — so this is a
-   * rotation of the seat list, not a lookup with an edge case at each end.
-   * Shown small and unbolded next to the name because it is orientation,
-   * not identity.
-   */
-  /**
-   * SEATING IS NOT DECIDED HERE (owner request).
-   *
-   * This used to name each seat's prey and predator from its row in the
-   * lobby, which quietly made the lobby the seating chart: taking the
-   * third box meant choosing your predator, and people could see who
-   * they were about to be fed to before anybody had committed to a deck.
-   * Who sits where is now shuffled when the game is dealt
-   * (`GameSetup.randomSeating`), so there is nothing true to say until
-   * then — and saying nothing would look like an omission, so the lobby
-   * says so instead.
-   */
-  /**
-   * Which cards this table allows (docs/hand-play-design.md §3). The host
-   * gets the switch; a guest is told, so nobody joins an Any card table by
-   * surprise. `guestHandPlay` is null on the host's own screen.
-   */
-  private tableKindNote(guestHandPlay: boolean | null): string {
-    const what = `Cards that aren't built yet are dealt too, and you apply each
-      one's effect by hand. Bots hold built cards only.`;
-    if (guestHandPlay !== null) {
-      return guestHandPlay ? `<p class="note"><b>Any card table.</b> ${what}</p>` : "";
-    }
-    return `<label class="note tablekind">
-      <input type="checkbox" id="ng-handplay" ${this.table.handPlay ? "checked" : ""} />
-      <b>Any card table.</b> ${what}
-    </label>`;
-  }
-
-  /**
-   * Tournament rules (docs/meialua-ideas-design.md §9.4.2): the host's
-   * choice, told to a guest, so nobody joins a tournament table by
-   * surprise. `guest` is the lobby a guest was sent, or null on the
-   * host's own screen.
-   */
-  private tournamentNote(guest: LobbyState | null): string {
-    const rules = guest ? guest.tournament : (this.table.tournament ?? null);
-    const legal = guest ? guest.legalDecks : this.table.legalDecks === true;
-    const what = `VEKN scoring: ½ VP for a withdrawal, ½ VP to each player still in when time runs out or a draw is agreed, and the game win and tournament points on the end screen.`;
-    // THE HINT BUTTON (§7.3): the host's choice, off by default, and
-    // never under tournament rules. Told to a guest like the rest.
-    const hintText = `The 💡 Hint button shows the options a bot would rate best.`;
-    if (guest) {
-      if (!rules && !legal && !guest.hints) return "";
-      const limit = rules ? TIME_LIMITS.find((t) => t.ms === rules.timeLimitMs)?.label ?? "a time limit" : null;
-      return `<p class="note">
-        ${rules ? `<b>Tournament rules${rules.timeLimitMs === null ? "" : `, ${esc(limit!)}`}.</b> ${what}` : ""}
-        ${legal ? `<b>Tournament-legal decks:</b> no banned cards and no half decks.` : ""}
-        ${guest.hints ? `<b>Hints allowed.</b> ${hintText}` : ""}
-      </p>`;
-    }
-    const shared = this.lobbyHost !== null || isOnlineTable(this.table);
-    const now = rules ? rules.timeLimitMs : undefined;
-    return `<div class="note tournament">
-      <label>
-        <b>Tournament rules:</b>
-        <select id="ng-tournament">
-          ${TIME_LIMITS.map(
-            (t, i) => `<option value="${i}" ${t.ms === now ? "selected" : ""}>${t.label}</option>`,
-          ).join("")}
-        </select>
-        ${rules ? what : ""}
-      </label>
-      <label class="tablekind">
-        <input type="checkbox" id="ng-legaldecks" ${legal ? "checked" : ""} />
-        <b>Tournament-legal decks.</b> No banned cards, and no half decks.
-      </label>
-      ${
-        shared
-          ? `<label class="tablekind" ${rules ? `title="Not under tournament rules: a bot's advice is outside help."` : ""}>
-        <input type="checkbox" id="ng-hints" ${hintsAllowed(this.table) ? "checked" : ""} ${rules ? "disabled" : ""} />
-        <b>Allow hints.</b> ${hintText}${rules ? " Off under tournament rules." : ""}
-      </label>`
-          : ""
-      }
-    </div>`;
-  }
-
-  /**
-   * How long the table waits for a player whose connection drops
-   * (docs/meialua-ideas-design.md §6.1). The host's choice: the host's
-   * session runs the clock.
-   */
-  private dropWaitNote(): string {
-    const now = dropWaitOf(this.table.dropWaitMs);
-    return `<label class="note">
-      If a player's connection drops, wait
-      <select id="ng-dropwait">
-        ${DROP_WAIT_CHOICES.map(
-          (ms) => `<option value="${ms}" ${ms === now ? "selected" : ""}>${waitWords(ms)}</option>`,
-        ).join("")}
-      </select>
-      for them, then vote on giving their seat to a bot.
-    </label>`;
-  }
-
-  private seatingNote(): string {
-    return `<p class="note dim">
-      Seating is drawn at random when the game starts — the order of these
-      boxes is not the order of the table, and nobody's prey or predator
-      is decided until then.
-    </p>`;
-  }
-
-  /** One box on the host's (or a private table's) grid. */
-  private seatBox(seat: SeatConfig, i: number, precons: PreconSummary[]): string {
+  /** One seat on the host's (or a private table's) grid. */
+  private hostCard(seat: SeatConfig, i: number): SeatCard {
     // THE FIRST BOX IS ALWAYS THE HOST. They cannot hand their own seat to
     // a bot or open it to the network without ceasing to be the host, so
     // the control is not offered rather than being offered and refused.
     const isHost = i === 0;
     // A seat a guest holds is theirs: they brought that deck and that name.
     const remote = seat.kind === "remote";
-    const deckLabel =
-      seat.deck === null ? "choose a deck" : labelForDeck(seat.deck);
     const hash = seatDeckHash(seat, this.table.handPlay ? (this.catalogIndex ?? undefined) : undefined);
-    return `
-      <div class="seatbox ${isHost ? "host" : ""} ${remote ? "remote" : ""}" data-i="${i}">
-        ${
-          isHost || remote
-            ? ""
-            : `<button class="seatx" data-i="${i}" title="remove this seat">&times;</button>`
-        }
-        <div class="sbhead">
-          ${lobbyFace(seat.name, isHost ? (this.profile?.avatar ?? null) : (seat.avatar ?? null), seat.kind === "ai")}
-          <div class="sbname">
-            ${
-              isHost || remote
-                ? `<span class="lname">${esc(seat.name)}${isHost ? " (you)" : ""}</span>`
-                : `<input class="seatname" data-i="${i}" value="${esc(seat.name)}"
-                          maxlength="${MAX_NAME_LENGTH}" />`
-            }
-          </div>
-        </div>
-        ${
-          isHost
-            ? `<div class="sbkind">Host</div>`
-            : remote
-              ? `<div class="sbkind">Player (joined)</div>`
-              : `<select class="seatkind" data-i="${i}">
-                   <option value="ai" ${seat.kind === "ai" ? "selected" : ""}>Bot</option>
-                   <option value="open" ${seat.kind === "open" ? "selected" : ""}>Open (online)</option>
-                 </select>`
-        }
-        ${
-          // The host owns their own deck and the bots'. A seat a person
-          // joined on is not the host's to change.
-          remote
-            ? `<span class="ldeck ${seat.deck ? "ready" : ""}">${esc(
-                seat.deck ? deckLabel : "no deck yet",
-              )}</span>`
-            : `<div class="deckrow">
-                 <button class="deckbtn" data-i="${i}">${esc(deckLabel)}</button>
-                 ${
-                   // RANDOM DECK, for a bot only (owner request). Filling
-                   // four seats by hand is four trips through the picker
-                   // to make a choice nobody is making on merit; a die
-                   // beside the button does it in one click. Not offered
-                   // for the host's own seat — choosing your deck is the
-                   // one decision in this screen that is yours.
-                   seat.kind === "ai"
-                     ? `<button class="deckrand" data-i="${i}"
-                                title="give this bot a random preconstructed deck">🎲</button>`
-                     : ""
-                 }
-               </div>`
-        }
-        ${hash ? `<span class="dhash" title="deck fingerprint">${esc(hash)}</span>` : ""}
-        ${
-          // Only where somebody else could copy it: an online table.
-          (this.lobbyHost !== null || isOnlineTable(this.table)) && (isHost || remote)
-            ? shareMarkup(sharesDeck(seat), isHost)
-            : ""
-        }
-      </div>`;
+    return {
+      name: seat.name,
+      role: isHost ? "You, host" : remote ? "Joined" : "",
+      face: lobbyFace(seat.name, isHost ? (this.profile?.avatar ?? null) : (seat.avatar ?? null), seat.kind === "ai"),
+      you: isHost,
+      open: seat.kind === "open",
+      edit: isHost || remote || seat.kind === "open" ? null : "host",
+      removable: !isHost && !remote,
+      kind: !isHost && (seat.kind === "ai" || seat.kind === "open") ? seat.kind : null,
+      deck: seat.deck
+        ? sourceLines(seat.deck, hash, remote ? "Their own deck" : "Your deck", this.olderDeckOf(seat.deck))
+        : null,
+      choose: !remote,
+      die: seat.kind === "ai",
+      empty: remote ? "They're still choosing" : isHost ? "Yours, or a ready-made one" : "Or roll the die for a random one",
+      // Only where somebody else could copy it: an online table.
+      foot:
+        (this.lobbyHost !== null || isOnlineTable(this.table)) && (isHost || remote)
+          ? shareMarkup(sharesDeck(seat), isHost)
+          : "",
+    };
   }
 
-  /** One box as a GUEST sees it: read-only, except their own. */
-  private guestBox(s: LobbySeat, i: number, precons: PreconSummary[]): string {
-    return `
-      <div class="seatbox ${s.mine ? "mine" : ""}" data-i="${i}">
-        <div class="sbhead">
-          ${lobbyFace(s.name, s.avatar ?? null, s.kind === "ai")}
-          <div class="sbname">
-            ${
-              s.mine
-                ? `<input id="guest-name" value="${esc(s.name)}" maxlength="${MAX_NAME_LENGTH}" />`
-                : `<span class="lname">${esc(s.name)}</span>`
-            }
-          </div>
-        </div>
-        <div class="sbkind">${
-          s.kind === "ai" ? "Bot" : s.kind === "open" ? "waiting for a player" : "Player"
-        }</div>
-        ${
-          s.mine
-            ? `<button class="deckbtn" data-i="0">${esc(s.deck ?? "choose a deck")}</button>`
-            : `<span class="ldeck ${s.deck ? "ready" : ""}">${esc(s.deck ?? "no deck yet")}</span>`
-        }
-        ${s.deckHash ? `<span class="dhash" title="deck fingerprint">${esc(s.deckHash)}</span>` : ""}
-        ${s.kind === "you" || s.kind === "remote" ? shareMarkup(s.share !== false, s.mine) : ""}
-      </div>`;
+  /** One seat as a GUEST sees it: read-only, except their own. */
+  private guestCard(s: LobbySeat, precons: PreconSummary[]): SeatCard {
+    // What this guest chose says more than the label the host sends back.
+    const chosen =
+      s.mine && this.guestDeck && s.deck === labelForDeck(this.guestDeck, "a pasted deck list")
+        ? this.guestDeck
+        : null;
+    const person = s.kind === "you" || s.kind === "remote";
+    return {
+      name: s.name,
+      role: s.mine ? "You" : s.kind === "you" ? "Host" : s.kind === "ai" ? "Bot" : s.kind === "remote" ? "Joined" : "",
+      face: lobbyFace(s.name, s.avatar ?? null, s.kind === "ai"),
+      you: s.mine,
+      open: s.kind === "open",
+      edit: s.mine ? "guest" : null,
+      removable: false,
+      kind: null,
+      deck:
+        s.deck === null
+          ? null
+          : chosen
+            ? sourceLines(chosen, s.deckHash, "Your deck", this.olderDeckOf(chosen))
+            : labelLines(s.deck, s.deckHash, precons),
+      choose: s.mine,
+      die: false,
+      empty: s.mine ? "Yours, or a ready-made one" : s.kind === "ai" ? "The host is still choosing" : "They're still choosing",
+      foot: person ? shareMarkup(s.share !== false, s.mine) : "",
+    };
   }
 
   /**
@@ -3564,32 +3472,26 @@ export class Shell {
    * (src/ui/chat.ts).
    */
   private chatPanel(): string {
-    // The LINES come from `render.ts` so the lobby and the table draw a
-    // name the same way — one place decides what a coloured name looks
-    // like, and the conversation does not change appearance when the game
-    // starts.
+    // The lines, the gear panel and the emoji pad come from `render.ts`, so
+    // the conversation does not change appearance when the game starts.
     return `
-      <div class="chatbox">
-        <div class="sethead">Table chat
-          <button id="chat-gear" class="chatgear" title="Chat settings">⚙</button>
+      <aside class="lchat chatbox">
+        <div class="lch"><h2>Table chat</h2>
+          <button id="chat-gear" title="Chat settings">⚙</button>
         </div>
-        <!-- THE SAME CONTROL THE TABLE DRAWS, with its OK/Cancel. The
-             lobby had its own copy, which is how one of the two ends up
-             fixed and the other does not. -->
         ${chatSettings(this.profile?.chatColor ?? DEFAULT_CHAT_COLOR, this.chatSettingsOpen)}
-        ${chatLinesMarkup()}
-        <!--
-          THE SAME PICKER THE TABLE DRAWS, not a second copy of it. Both
-          screens had their own inline copy of a flat emoji list, which is
-          how a control ends up different in two places nobody compares.
-        -->
+        ${
+          chatLines().length > 0
+            ? chatLinesMarkup()
+            : `<div class="chatlines" id="chatlines"><div class="chatline system">Nothing here yet. The chat carries on into the game.</div></div>`
+        }
         ${this.emojiOpen ? emojiPad(this.emojiCategory) : ""}
-        <div class="row">
+        <div class="row lcrow">
           <input id="chatinput" maxlength="${MAX_CHAT_TEXT}" placeholder="Say something…" />
           <button id="chatemoji" title="Emoji">🙂</button>
           <button id="chatsend">Send</button>
         </div>
-      </div>`;
+      </aside>`;
   }
 
   /** The chat's own gear panel and emoji pad — pure view state, like every
@@ -3598,24 +3500,22 @@ export class Shell {
   private emojiOpen = false;
   /** Which emoji tab is showing. View state, like the pad itself. */
   private emojiCategory: string = DEFAULT_EMOJI_CATEGORY;
+  // The Choose a deck window's view. Here, because a repaint (someone
+  // joining, a chat line) rebuilds the window while it is open.
+  private deckTabShown: DeckWindowTab = "pre";
+  private deckSet = "";
+  private deckNotYet = false;
+  private seatPaste = "";
+  private seatPasteName = "";
+
   /**
-   * WHICH SECTIONS OF THE DECK PICKER ARE OPEN.
-   *
-   * Every section is COLLAPSED BY DEFAULT (owner request): seven precon
-   * sets, your own decks, a paste box and a save box is several screens
-   * of panel, and a player who knows which set they want was scrolling
-   * past the other six to reach it.
-   *
-   * The open set is view state HERE rather than left to the browser's own
-   * `<details>` memory, because a repaint is `innerHTML =` and destroys
-   * every element: saving a deck to the library repaints this panel while
-   * it is still open, and without this every section would snap shut
-   * underneath the player. Same treatment as the How to Play sections
-   * (`helpOpenSections` in loop.ts).
+   * WHICH PRECON FOLDS ARE OPEN on the Build tab, all shut to begin with
+   * (owner request). View state here, because a repaint destroys every
+   * `<details>` element and they would all snap shut.
    */
   private deckSectionsOpen = new Set<string>();
 
-  /** One collapsible section of the deck picker. The key is what
+  /** One collapsible section of the precon list. The key is what
    *  `deckSectionsOpen` remembers, so it must be stable across repaints —
    *  a set name or a fixed literal, never an index. */
   private deckSection(key: string, title: string, body: string): string {
@@ -3627,29 +3527,16 @@ export class Shell {
   }
 
   /**
-   * The precons, one collapsible section per set, every section shut until
-   * it is opened.
-   *
-   * ONE RENDERER for the lobby's deck picker and the Build tab's start
-   * screen (owner request, 2026-11-28: "more akin to how they're displayed
-   * when you pick one in the lobby"), so the two cannot come to look
-   * different. `seat` is the lobby seat being chosen for. The Build tab
-   * passes null: its buttons carry `dbprecon` and no `data-i`, and the
-   * lobby's handler is bound on `.precon[data-i]`, so a precon clicked in
-   * the builder opens a copy and seats nobody.
+   * The Build tab's precons, one collapsible section per set. The lobby
+   * draws its own tiles (`lobbyview.ts`).
    */
-  private preconSetsMarkup(precons: PreconSummary[], seat: number | null): string {
+  private preconSetsMarkup(precons: PreconSummary[]): string {
     const bySet = new Map<string, PreconSummary[]>();
     for (const p of precons) bySet.set(p.set, [...(bySet.get(p.set) ?? []), p]);
-    // The Build tab's folds are its own: opening a set there must not open
-    // it in the next lobby, and the other way round.
-    const keyOf = (set: string): string => (seat === null ? `build:set:${set}` : `set:${set}`);
-    const cls = seat === null ? "precon dbprecon" : "precon";
-    const seatAttr = seat === null ? "" : ` data-i="${seat}"`;
     return [...bySet.entries()]
       .map(([set, list]) =>
         this.deckSection(
-          keyOf(set),
+          `build:set:${set}`,
           `${set} (${list.length})`,
           `<div class="preconset">
           ${list
@@ -3667,7 +3554,7 @@ export class Shell {
               const half = p.halfDeck
                 ? ` — half deck (${p.cryptCount} crypt, ${p.libraryCount} library); not legal on its own, p. 14`
                 : "";
-              return `<button class="${cls}"${seatAttr} data-set="${esc(p.set)}"
+              return `<button class="precon dbprecon" data-set="${esc(p.set)}"
                               data-name="${esc(p.name)}"
                               title="${esc(`${p.name} — ${p.set}${half}${style ? `. ${style}` : ""}`)}">
                         <span class="ptitle">
@@ -3684,30 +3571,21 @@ export class Shell {
   }
 
   /**
-   * The half-built legacy precons (hand-play-design.md §11, owner
-   * 2026-12-11): the ones hand play can deal as buttons, the rest greyed
-   * out with the cards that block them.
-   *
-   * `seat` as in `preconSetsMarkup`: a lobby seat, or null for the Build
-   * tab. A lobby offers this only to a person's seat at an Any card table
-   * (`deckPanel`), since a bot never holds a card played by hand (§4).
-   * Neither kind carries the `precon` handler's pair of `.precon[data-i]`
-   * without `.hprecon`, so a click here never seats a registry precon.
+   * The half-built legacy precons on the Build tab (hand-play-design.md
+   * §11, owner 2026-12-11): the ones hand play can deal as buttons, the
+   * rest greyed out with the cards that block them.
    */
-  private handPreconsMarkup(seat: number | null): string {
+  private handPreconsMarkup(): string {
     if (!this.catalog) return `<p class="note dim">Loading the older decks…</p>`;
     const list = handPrecons(this.catalog);
     if (list.length === 0) return "";
     const ok = list.filter((p) => p.dealable);
     const blocked = list.filter((p) => !p.dealable);
-    const prefix = seat === null ? "build:" : "";
-    // The Build tab's `.dbprecon` handler opens either kind (`openPreconDraft`).
-    const cls = seat === null ? "precon hprecon dbprecon" : "precon hprecon";
-    const seatAttr = seat === null ? "" : ` data-i="${seat}"`;
     const button = (p: HandPreconSummary): string => {
       const style = preconStyle(p.name, p.set);
       const hand = `${p.byHand} ${p.byHand === 1 ? "card" : "cards"} played by hand`;
-      return `<button class="${cls}"${seatAttr} data-set="${esc(p.set)}" data-name="${esc(p.name)}"
+      // The `.dbprecon` handler opens either kind (`openPreconDraft`).
+      return `<button class="precon hprecon dbprecon" data-set="${esc(p.set)}" data-name="${esc(p.name)}"
                       title="${esc(`${p.name} — ${p.set}. ${hand}${style ? `. ${style}` : ""}`)}">
                 <span class="ptitle">
                   <span class="pname">${esc(p.name)}</span>
@@ -3717,169 +3595,58 @@ export class Shell {
               </button>`;
     };
     const greyed = (p: HandPreconSummary): string => {
-      const why = [
-        ...p.problems,
-        ...(p.blocked.length > 0
-          ? [`${p.blocked.length} ${p.blocked.length === 1 ? "card" : "cards"} can't be played by hand yet`]
-          : []),
-      ];
-      const names = p.blocked.slice(0, 3).map((b) => b.name);
-      const more = p.blocked.length > 3 ? ` +${p.blocked.length - 3} more` : "";
-      const detail = [...p.problems, ...p.blocked.map((b) => `${b.name}: ${b.reason}`)].join("\n");
+      const { why, detail } = blockedWhy(p);
       return `<div class="precon hprecon blocked" aria-disabled="true"
                    title="${esc(`${p.name} — ${p.set}\n${detail}`)}">
                 <span class="ptitle">
                   <span class="pname">${esc(p.name)}</span>
                   <span class="pset">${esc(p.set)}</span>
                 </span>
-                <span class="pstyle">${esc(why.join("; "))}${
-                  names.length > 0 ? `: ${esc(names.join(", "))}${more}` : ""
-                }</span>
+                <span class="pstyle">${esc(why)}</span>
               </div>`;
     };
     return `
       <div class="sethead">Older decks, played partly by hand</div>
       <p class="note dim">
-        ${
-          seat === null
-            ? "Older preconstructed decks this platform hasn't fully built. Only an <b>Any card</b> table deals them, with the unbuilt cards played by hand."
-            : "Older preconstructed decks this platform hasn't fully built. Their unbuilt cards are played by hand. Bots can't use them."
-        }
+        Older preconstructed decks this platform hasn't fully built. Only an <b>Any card</b> table deals them, with the unbuilt cards played by hand.
       </p>
       ${this.deckSection(
-        `${prefix}hand:ok`,
+        "build:hand:ok",
         `Ready to deal (${ok.length})`,
         `<div class="preconset">${
           ok.length > 0 ? ok.map(button).join("") : `<p class="dim">None yet.</p>`
         }</div>`,
       )}
       ${this.deckSection(
-        `${prefix}hand:blocked`,
+        "build:hand:blocked",
         `Not dealable yet (${blocked.length})`,
         `<div class="preconset">${blocked.map(greyed).join("")}</div>`,
       )}`;
   }
 
-  private deckPanel(i: number, precons: PreconSummary[], hand = false): string {
-    // Your own decks come FIRST. This panel serves the new-game screen and
-    // a guest in a lobby through one code path, so saving a deck once puts
-    // it everywhere a deck is chosen — which is the point of a library.
-    const saved = loadDecks();
-    return `
-      <div class="deckpanel">
-        ${
-          saved.length > 0
-            ? this.deckSection(
-                "mine",
-                `Your decks (${saved.length})`,
-                `<div class="preconset">
-                 ${saved
-                   .map((d) => {
-                     const s = deckSummary(d.source);
-                     return `<button class="mydeck ${s.ok ? "" : "broken"}"
-                                     data-i="${i}" data-deck="${esc(d.name)}"
-                                     ${s.ok ? "" : "disabled"}
-                                     title="${esc(s.detail)}">${esc(d.name)}</button>`;
-                   })
-                   .join("")}
-               </div>`,
-              )
-            : ""
-        }
-        <div class="sethead">Preconstructed decks</div>
-        ${this.preconSetsMarkup(precons, i)}
-        ${hand ? this.handPreconsMarkup(i) : ""}
-        ${this.deckSection(
-          "paste",
-          "…or paste a deck list",
-          `<p class="note">
-          From VDB, Amaranth, ARDB, JOL, Lackey or the TWD archive — any of
-          their text exports. Unknown or unimplemented cards are reported,
-          never dropped.
-        </p>
-        <textarea class="pastebox" data-i="${i}" rows="6"
-                  placeholder="2x Blood Doll&#10;..."></textarea>
-        <div class="row">
-          <button class="pasteuse primary" data-i="${i}">Use this list</button>
-        </div>
-        <p class="note">
-          Save the pasted list under a name and it appears at the top of
-          this panel every time — here, and in a lobby.
-        </p>
-        <div class="row">
-          <input class="deckname" data-i="${i}" maxlength="${MAX_DECK_NAME}"
-                 placeholder="My Malkavian deck" />
-          <button class="decksave" data-i="${i}">Save to my decks</button>
-        </div>`,
-        )}
-        ${this.deckError ? `<p class="err">${esc(this.deckError)}</p>` : ""}
-        <!--
-          CLOSE LIVES OUTSIDE THE SECTIONS. It used to sit in the row
-          beside "Use this list"; with every section collapsed by default
-          that put the only way out of the picker inside a fold, and a
-          modal you cannot dismiss is a trap.
-        -->
-        <div class="row deckfoot">
-          <button class="deckclose" data-i="${i}">Close</button>
-        </div>
-      </div>`;
-  }
-
-  private setsNote(): string {
-    return `
-      <details class="supported">
-        <summary>What this client can play</summary>
-        <p class="note"><b>Sets:</b> ${supportedSets().map(esc).join(", ")}.</p>
-        <p class="note">
-          <b>Precon decks:</b>
-          ${supportedPrecons().filter((p) => p.playable).length} playable as printed,
-          plus ${supportedPrecons().filter((p) => p.halfDeck).length} New Blood
-          starters. Every card in a starter plays, but a starter is half a
-          deck by design — under p. 14's minimums — so it is offered
-          labelled <i>half deck</i> and is not a tournament-legal deck.
-        </p>
-      </details>`;
-  }
-
-  // --- lobby (hosting, and joined) -----------------------------------------
-
-  /**
-   * One screen for both sides of a lobby. The host's has a Start button
-   * and the guests' does not; everything else — the code, who is here,
-   * what is missing — is the same information, because it is the same
-   * information (docs/lobby-design.md §3).
-   */
   private joinScreen(): string {
-    return `
-      <div class="card">
-        <h1>Join a game</h1>
-        <p class="note">
-          Type the room code the host gave you. There is no list of public
-          rooms — this client has no server to keep one, so a code or a link
-          is how you find a table.
-        </p>
-        <label class="field">
-          <span>Room code</span>
-          <input id="joincode" value="${esc(this.joinCode)}" placeholder="K7M2QP"
-                 autocomplete="off" spellcheck="false" />
-        </label>
-        <label class="toggle">
-          <input type="checkbox" id="spectate" ${this.wantSpectate ? "checked" : ""} />
-          Watch instead of playing
-        </label>
-        <p class="note">
-          A spectator takes no seat and is sent the table with
-          <b>every hand face down</b> — including the ones the players can
-          read. There is nothing for them to answer and nothing of anyone's
-          to see.
-        </p>
-        ${this.busy ? `<p class="note">${esc(this.busy)}</p>` : ""}
-        ${this.error ? `<p class="err">${esc(this.error)}</p>` : ""}
-        <div class="row">
-          <button id="dojoin" class="primary" ${this.busy ? "disabled" : ""}>Join</button>
-          <button id="join-back">Back</button>
-        </div>
-      </div>`;
+    return `${screenHead("join-back", "Main menu", "Join a game", this.meChip())}
+      ${joinBody(this.joinCode, this.wantSpectate, this.error)}`;
+  }
+
+  /** The join screen's bar follows the code and the choice. It never
+   *  repaints, which would take the cursor out of the box. */
+  private drawJoin(): void {
+    const bar = this.root.querySelector<HTMLElement>("#join-bar .askbar");
+    if (!bar) return;
+    const t = joinBar(this.joinCode, this.wantSpectate, this.busy !== "");
+    const say = (cls: string, text: string): void => {
+      bar.querySelector<HTMLElement>(cls)!.textContent = text;
+    };
+    say(".who", t.who);
+    say(".q", t.q);
+    say(".why", t.why);
+    say("#dojoin", t.go);
+    bar.classList.toggle("yours", t.yours);
+    bar.querySelector<HTMLButtonElement>("#dojoin")!.disabled = t.off;
+    this.root.querySelectorAll<HTMLElement>("[data-way]").forEach((el) => {
+      el.setAttribute("aria-pressed", String((el.dataset["way"] === "watch") === this.wantSpectate));
+    });
   }
 
   // --- leaderboard ---------------------------------------------------------
@@ -5316,30 +5083,25 @@ export class Shell {
     // the new-game screen follow). The host has the last word on the name,
     // and says so in the next broadcast.
     const nameBox = this.root.querySelector<HTMLInputElement>("#guest-name");
-    nameBox?.addEventListener("blur", () => {
+    nameBox?.addEventListener("blur", (ev) => {
       const wanted = nameBox.value.trim();
       const problem = nameProblem(wanted);
       if (problem) {
         this.error = problem;
-        this.paint();
+        // A repaint between mousedown and click would swallow the click.
+        if (!((ev as FocusEvent).relatedTarget instanceof HTMLButtonElement)) this.paint();
         return;
       }
       if (wanted !== this.lobbyPeer?.state?.you) this.lobbyPeer?.setName(wanted);
     });
     this.on("#share-deck", (el) => this.setShare((el as HTMLInputElement).checked));
-
-    // The HOST may still change a seat they own while people are arriving
-    // — a bot's deck, or turning a bot into another open seat. A seat a
-    // guest holds is not editable: they brought that deck.
-    if (this.lobbyHost) this.spectators = this.lobbyHost.spectatorCount;
   }
 
   private wireJoin(): void {
     const box = this.root.querySelector<HTMLInputElement>("#joincode");
-    box?.addEventListener("input", () => (this.joinCode = box.value));
-    const spec = this.root.querySelector<HTMLInputElement>("#spectate");
-    spec?.addEventListener("change", () => (this.wantSpectate = spec.checked));
-    this.on("#dojoin", () => {
+    if (!box) return;
+    const submit = (): void => {
+      if (this.busy !== "" || box.value.trim() === "") return;
       const code = normaliseRoomCode(this.joinCode);
       if (!isRoomCode(code)) {
         this.error = "that does not look like a room code";
@@ -5347,7 +5109,20 @@ export class Shell {
         return;
       }
       void this.join(code);
+    };
+    box.addEventListener("input", () => {
+      this.joinCode = box.value;
+      this.drawJoin();
     });
+    box.addEventListener("keydown", (ev) => {
+      if (ev.key === "Enter") submit();
+    });
+    this.on("[data-way]", (el) => {
+      this.wantSpectate = el.dataset["way"] === "watch";
+      this.drawJoin();
+    });
+    this.on("#dojoin", submit);
+    this.drawJoin();
   }
 
   private wireProfile(): void {
@@ -5716,50 +5491,79 @@ export class Shell {
   private wireNewGame(): void {
     const seatAt = (el: HTMLElement): number => Number(el.dataset["i"] ?? "-1");
 
-    for (const el of Array.from(this.root.querySelectorAll<HTMLInputElement>(".seatname"))) {
+    for (const el of Array.from(this.root.querySelectorAll<HTMLInputElement>(".lobbyname[data-i]"))) {
       el.addEventListener("input", () => {
         const seat = this.table.seats[seatAt(el)];
         if (seat) seat.name = el.value;
       });
       // Repaint on blur rather than on every keystroke: re-rendering here
-      // would take the caret out of the box the player is typing in.
-      el.addEventListener("blur", () => this.paint());
-    }
-    for (const el of Array.from(this.root.querySelectorAll<HTMLSelectElement>(".seatkind"))) {
-      el.addEventListener("change", () => {
-        const seat = this.table.seats[seatAt(el)];
-        if (seat) seat.kind = el.value as SeatConfig["kind"];
-        // Opening a seat opens the ROOM, here and now — the code belongs
-        // on this screen, next to the seats, rather than on a page the
-        // host is thrown to when they press Start.
-        this.syncRoom();
-        // In a lobby the change has to reach everyone waiting, not just
-        // this screen — they are being told why the game cannot start.
-        this.lobbyHost?.update(this.table);
-        this.paint();
+      // would take the caret out of the box the player is typing in. Not
+      // when a button takes the focus: the repaint would replace it between
+      // mousedown and click, and it repaints or leaves by itself.
+      el.addEventListener("blur", (ev) => {
+        if (!((ev as FocusEvent).relatedTarget instanceof HTMLButtonElement)) this.paint();
       });
     }
+    this.on(".kindbtn", (el) => {
+      const seat = this.table.seats[seatAt(el)];
+      const kind = el.dataset["kind"] as SeatConfig["kind"];
+      if (!seat || seat.kind === kind) return;
+      seat.kind = kind;
+      // Whoever joins brings a deck. A bot's deck left here would let the
+      // game start with nobody in the seat.
+      if (kind === "open") seat.deck = null;
+      this.error = "";
+      // Opening a seat opens the ROOM, here and now — the code belongs
+      // on this screen, next to the seats, rather than on a page the
+      // host is thrown to when they press Start.
+      this.syncRoom();
+      // In a lobby the change has to reach everyone waiting, not just
+      // this screen — they are being told why the game cannot start.
+      this.lobbyHost?.update(this.table);
+      this.paint();
+    });
 
+    const closeWindow = (): void => {
+      this.editingDeck = null;
+      this.deckError = "";
+      this.seatPaste = "";
+      this.seatPasteName = "";
+    };
     this.on(".deckbtn", (el) => {
-      const i = seatAt(el);
-      this.editingDeck = this.editingDeck === i ? null : i;
+      closeWindow();
+      this.editingDeck = seatAt(el);
+      this.deckTabShown = loadDecks().length > 0 ? "mine" : "pre";
+      this.deckSet = "";
+      this.deckNotYet = false;
       // A guest at an Any card table needs the catalogue for the older decks.
-      if (this.editingDeck !== null && this.lobbyPeer?.state?.handPlay) this.ensureCatalog();
+      if (this.lobbyPeer?.state?.handPlay) this.ensureCatalog();
       this.paint();
     });
-    this.on(".deckclose", () => {
-      this.editingDeck = null;
+    this.on(".deckclose, #deck-scrim", () => {
+      closeWindow();
       this.paint();
     });
-    // Clicking away from a modal closes it — the settings dialog's own
-    // behaviour, and the reason the picker reuses its chrome.
-    this.on("#deck-scrim", () => {
-      this.editingDeck = null;
+    // A new tab or set starts its list at the top.
+    const show = (lists: string): void => {
       this.paint();
+      this.root.querySelectorAll<HTMLElement>(lists).forEach((el) => (el.scrollTop = 0));
+    };
+    this.on("[data-dwtab]", (el) => {
+      this.deckTabShown = el.dataset["dwtab"] as DeckWindowTab;
+      this.deckError = "";
+      show(".dscroll, .dsets");
     });
-    // The deck panel serves both the new-game table and a guest in a
-    // lobby. A guest SENDS their choice — they have no local table to
-    // write it into, and the host is the one that validates it.
+    this.on("[data-dwset]", (el) => {
+      this.deckSet = el.dataset["dwset"] ?? "";
+      show(".dscroll");
+    });
+    this.on("[data-older]", (el) => {
+      this.deckNotYet = el.dataset["older"] === "no";
+      show(".dscroll");
+    });
+    // The window serves both the host's table and a guest in a lobby. A
+    // guest SENDS their choice — they have no local table to write it
+    // into, and the host is the one that validates it.
     const chooseDeck = (i: number, deck: DeckSource): void => {
       if (this.lobbyPeer) {
         this.lobbyPeer.setDeck(deck);
@@ -5769,26 +5573,28 @@ export class Shell {
         if (seat) seat.deck = deck;
         this.lobbyHost?.update(this.table);
       }
-      this.editingDeck = null;
+      closeWindow();
       this.paint();
     };
     this.on("#share-deck", (el) => this.setShare((el as HTMLInputElement).checked));
 
-    // `[data-i]`: the Build tab draws the same precon buttons with no
-    // seat (`preconSetsMarkup`), and they must not seat anybody.
-    this.on(".precon[data-i]:not(.hprecon)", (el) =>
-      chooseDeck(seatAt(el), {
-        kind: "precon",
-        set: el.dataset["set"] ?? "",
-        name: el.dataset["name"] ?? "",
-      }),
-    );
-    // A half-built precon (hand-play-design.md §11) travels as its list,
-    // named as the precon is, so the Any card importer deals it.
-    this.on(".hprecon[data-i]", (el) => {
-      if (!this.catalog) return;
-      const source = handPreconSource(this.catalog, el.dataset["set"] ?? "", el.dataset["name"] ?? "");
-      if (source) chooseDeck(seatAt(el), source);
+    this.on(".dtile[data-pick]", (el) => {
+      const i = this.editingDeck;
+      if (i === null) return;
+      const set = el.dataset["set"] ?? "";
+      const name = el.dataset["name"] ?? "";
+      if (el.dataset["pick"] === "precon") {
+        chooseDeck(i, { kind: "precon", set, name });
+      } else if (el.dataset["pick"] === "hand") {
+        // A half-built precon (hand-play-design.md §11) travels as its list,
+        // named as the precon is, so the Any card importer deals it.
+        const source = this.catalog ? handPreconSource(this.catalog, set, name) : null;
+        if (source) chooseDeck(i, source);
+      } else {
+        // The saved NAME rides along, so the seat says what it is.
+        const deck = findDeck(name);
+        if (deck) chooseDeck(i, deck.source.kind === "paste" ? { ...deck.source, name: deck.name } : deck.source);
+      }
     });
 
     // THE DIE. Playable-as-printed precons only: a New Blood starter is
@@ -5808,39 +5614,27 @@ export class Shell {
       if (pick) chooseDeck(seatAt(el), { kind: "precon", set: pick.set, name: pick.name });
     });
 
-    this.on(".pasteuse", (el) => {
-      const i = seatAt(el);
-      const box = this.root.querySelector<HTMLTextAreaElement>(`.pastebox[data-i="${i}"]`);
-      if (box) chooseDeck(i, { kind: "paste", text: box.value });
-    });
-
-    // Picking one of your own saved decks — the same `chooseDeck` every
-    // other source goes through, so a library deck is not a special case
-    // anywhere downstream.
-    this.on(".mydeck", (el) => {
-      const deck = findDeck(el.dataset["deck"] ?? "");
-      // The saved NAME rides along, so the seat says what it is.
-      if (deck)
-        chooseDeck(
-          seatAt(el),
-          deck.source.kind === "paste" ? { ...deck.source, name: deck.name } : deck.source,
-        );
-    });
-
-    this.on(".decksave", (el) => {
-      const i = seatAt(el);
-      const box = this.root.querySelector<HTMLTextAreaElement>(`.pastebox[data-i="${i}"]`);
-      const nameBox = this.root.querySelector<HTMLInputElement>(`.deckname[data-i="${i}"]`);
-      if (!box || !nameBox) return;
-      if (box.value.trim() === "") {
-        this.deckError = "paste a deck list above first";
-        this.paint();
-        return;
-      }
-      this.deckError =
-        saveDeck(nameBox.value, { kind: "paste", text: box.value }) ?? "";
+    // What is typed is kept as it is typed, so a repaint can't lose it.
+    const pasteBox = this.root.querySelector<HTMLTextAreaElement>("#dw-paste");
+    pasteBox?.addEventListener("input", () => (this.seatPaste = pasteBox.value));
+    const pasteNameBox = this.root.querySelector<HTMLInputElement>("#dw-name");
+    pasteNameBox?.addEventListener("input", () => (this.seatPasteName = pasteNameBox.value));
+    const emptyPaste = (): boolean => {
+      if (this.seatPaste.trim() !== "") return false;
+      this.deckError = "Paste a deck list first.";
       this.paint();
-      if (this.deckError === "") showSaved(`"${nameBox.value.trim()}" is saved in My decks.`);
+      return true;
+    };
+    this.on("#dw-use", () => {
+      const i = this.editingDeck;
+      if (i !== null && !emptyPaste()) chooseDeck(i, { kind: "paste", text: this.seatPaste });
+    });
+    this.on("#dw-save", () => {
+      if (emptyPaste()) return;
+      const name = this.seatPasteName.trim();
+      this.deckError = saveDeck(this.seatPasteName, { kind: "paste", text: this.seatPaste }) ?? "";
+      this.paint();
+      if (this.deckError === "") showSaved(`"${name}" is saved in My decks.`);
     });
 
     // Whole cards only or Any card (hand-play-design §3). Switching on
@@ -6127,6 +5921,7 @@ export class Shell {
       });
       this.busy = "";
       this.screen = "lobby";
+      this.editingDeck = null;
       // A channel that closed before anyone was listening has already said so.
       turnedAway();
       this.paint();
@@ -6745,7 +6540,6 @@ export class Shell {
     // No bot, pass clock or time limit fires for a table nobody is at.
     if (this.tableTransport instanceof LocalTransport) this.tableTransport.close();
     this.tableTransport = null;
-    this.spectators = 0;
     this.screen = "menu";
     this.error = "";
     this.paint();

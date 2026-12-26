@@ -1030,14 +1030,11 @@ cannot write the other's.
 
 The dropdowns and their **Open it** buttons are gone.
 
-**The precons are the lobby picker's own markup** (`preconSetsMarkup`,
-called by `deckPanel` and `deckStart`). The builder passes no seat, so
-its buttons carry `dbprecon` and no `data-i`, and the lobby's handler is
-now bound on `.precon[data-i]`. Without that, a precon clicked in the
-builder would also have run the lobby's "seat this deck" handler. The
-builder's folds are keyed `build:set:…`, apart from the lobby's
-`set:…`, so opening a set in one does not open it in the other. The fold
-listener moved from `wireNewGame` to `wire()`, since both screens need it.
+**The precon folds are the Build tab's own** (`preconSetsMarkup`). The
+lobby's **Choose a deck** window draws tiles instead
+(`src/ui/lobbyview.ts`). The two use different buttons, `.dbprecon` here
+and `.dtile[data-pick]` there, so a precon clicked in the builder never
+seats a deck.
 
 ### Paste a deck replaces My decks' paste box
 

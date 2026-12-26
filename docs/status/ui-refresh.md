@@ -22,8 +22,15 @@ The owner approves a mockup before each part is coded, and sees each part before
   - **Not tested in a browser:** multiplayer, playing cards by hand, and moderation with other people at the table.
 - **Part 6, the screens outside a game.** Mockups come in four groups, and the owner approves each one before it's coded: (1) main menu, Welcome, and the shared frame; (2) lobby, **Join a game**, and **Choose a deck**; (3) what's inside the Library's tabs; (4) **Settings**, **Load a game**, **Leaderboard**, and **How to Play**.
   - **Group 1** (answered 2026-12-24). Built, in `src/ui/frame.css`, `welcomeScreen`, and `deckBuilderScreen`:
-    - The shared frame is the table's header, a middle that scrolls, and the table's bottom bar on a screen with a next step. Only Welcome and the Library use it so far.
+    - The shared frame is the table's header, a middle that scrolls, and the table's bottom bar on a screen with a next step. Welcome, the Library, the lobby, and **Join a game** use it.
     - **Welcome** previews your name, picture, and chat color as you type. **Create profile** waits for a name.
     - The Library's tabs and its two switches are in the header. What's inside the tabs waits for group 3.
     - The main menu is unchanged (`docs/decisions.md`).
-  - **Next:** the group 2 mockups.
+  - **Group 2** (approved 2026-12-25). Built, in `src/ui/lobbyview.ts` (what the screens draw and what their bars say) and `lobby.css`:
+    - **Lobby:** the bottom bar names what's missing and holds **Start game**. A deck that breaks a rule gets a notice at the top with the reason. The owner's order for the rules puts **Tournament-legal decks** first and **Any card table** third.
+    - Opening a seat clears the bot's deck, because the game could start with nobody in that seat.
+    - **Join a game** has a large code box, and **Play** and **Watch** in place of a checkbox.
+    - **Choose a deck** has tabs, with the sets listed on the left. The Library's Build tab still draws its own folds, until group 3.
+    - Checked in a browser, with a live room, a guest, and all four looks. **Not tested:** a spectator in the lobby, and a guest who leaves.
+    - **Known gaps, all older than this work:** a half-typed chat message is lost when someone joins or the host changes a setting, and a saved deck with cards played by hand can't be picked at an Any card table.
+  - **Next:** the group 3 mockups.

@@ -1,0 +1,173 @@
+/* The lobby, Join a game, and Choose a deck, inside frame.css's frame.
+   `.shell button` and the looks' hover rule style every button under the
+   shell, so the tile buttons here are scoped to outrank them. */
+
+.shell .me { display: flex; gap: 9px; align-items: center; font-size: 13px; white-space: nowrap; }
+.me .avatar { width: 26px; height: 26px; font-size: 12px; }
+
+.shell :is(.lob, .join, .dwin) h2 { margin: 0; font-size: 14px; font-weight: 600; color: var(--heading-gold); }
+.shell :is(.lob, .join) .fgroup > h2 { margin: 0 0 8px; }
+.fbar .say.wide { grid-column: 1 / -1; align-self: center; }
+
+/* --- the lobby ---------------------------------------------------------- */
+
+.fbody.lob { padding: 0; overflow: hidden; display: grid; grid-template: minmax(0, 1fr) / minmax(0, 1fr) 320px; }
+.lmain { min-height: 0; overflow-y: auto; padding: 16px 20px; scrollbar-width: thin; scrollbar-color: var(--scroll) transparent; }
+.lmain > * + * { margin-top: 18px; }
+.lmain > .notice + .notice { margin-top: 8px; }
+
+.room { display: flex; gap: 10px; align-items: center; min-height: 52px; box-sizing: border-box; padding: 7px 10px 7px 16px; background: var(--panel); border: 1px solid var(--line-strong); border-left: 4px solid var(--gold); border-radius: 6px; }
+.room p { flex: 1; margin: 0; font-size: 13px; line-height: 18px; color: var(--ink-soft); }
+.room p b { color: var(--ink); }
+.room .rc { padding-right: 16px; }
+.room .rc small { display: block; font-size: 11.5px; line-height: 14px; color: var(--ink-soft); }
+.room .rc b { font: 700 24px/28px Consolas, monospace; letter-spacing: .12em; }
+.shell .room button { height: 36px; padding: 0 16px; white-space: nowrap; }
+
+.shd { display: flex; gap: 12px; align-items: baseline; margin-bottom: 8px; }
+.shd span { font-size: 12.5px; color: var(--ink-soft); }
+.lob .seats { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; margin: 0; }
+.lob .seat { box-sizing: border-box; min-width: 0; min-height: 148px; padding: 10px; display: flex; flex-direction: column; gap: 8px; background: var(--panel); border: 1px solid var(--line-strong); border-radius: 8px; }
+.lob .seat.you { border-color: var(--gold); box-shadow: inset 0 3px 0 var(--gold); }
+.lob .seat.open { border-style: dashed; }
+.shead { display: flex; gap: 8px; align-items: center; min-height: 32px; }
+.shead .seatface { width: 30px; height: 30px; font-size: 14px; }
+.shell .shead input { flex: 1; min-width: 0; height: 32px; box-sizing: border-box; font-size: 15px; font-weight: 600; }
+.sname { flex: 1; font-size: 16px; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.srole { font-size: 12px; color: var(--ink-soft); white-space: nowrap; }
+.srole:empty { display: none; }
+.shell .lob button.sx { width: 30px; height: 30px; padding: 0; flex: none; font-size: 13px; }
+
+.seg { display: grid; grid-template-columns: 1fr 1fr; }
+.shell .seg button { height: 30px; padding: 0 6px; font-size: 13px; border-radius: 5px 0 0 5px; background: var(--panel2); border: 1px solid var(--line-strong); color: var(--ink-soft); }
+.shell .seg button + button { border-radius: 0 5px 5px 0; border-left: 0; }
+.shell.mframe .seg button[aria-pressed="true"] { background: var(--option); color: var(--option-ink); font-weight: 600; box-shadow: inset 0 0 0 1px var(--gold); }
+
+.sdrow { display: flex; gap: 6px; margin-top: auto; }
+.shell .sdrow .die { width: 46px; padding: 0; font-size: 18px; }
+.sdeck { flex: 1; min-width: 0; min-height: 48px; box-sizing: border-box; padding: 5px 11px; text-align: left; border-radius: 5px; }
+.shell.mframe button.sdeck { padding: 5px 11px; background: var(--tile); border: 1px solid var(--tile-line); color: var(--option-ink); }
+.shell.mframe button.sdeck:hover:not(:disabled) { background: var(--tile); border-color: var(--gold); color: var(--option-ink); }
+.shell.mframe button.sdeck.none { border: 1px dashed var(--gold); }
+.sdeck b, .sdeck small, .swait b, .swait small { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sdeck b { font-size: 14.5px; line-height: 19px; font-weight: 600; }
+.sdeck small { font-size: 12px; line-height: 16px; color: var(--tile-muted); }
+/* The empty box's hint is a sentence, so it wraps and isn't cut off. */
+.sdeck.none small { white-space: normal; }
+.sdeck.fixed { flex: none; margin-top: auto; border: 1px solid var(--line-strong); }
+.sdeck.fixed small { color: var(--ink-soft); }
+.swait { margin: auto 0; text-align: center; }
+.swait b { font-size: 14px; }
+.swait small { font-size: 12.5px; color: var(--ink-soft); }
+.sfoot { display: flex; flex-wrap: wrap; gap: 2px 12px; align-items: center; font-size: 12px; line-height: 17px; color: var(--ink-soft); }
+.sfoot input { margin: 0; }
+.shell .lob button.addseat { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; border-style: dashed; background: none; font-size: 14px; color: var(--ink-soft); }
+.addseat span { font-size: 28px; line-height: 30px; }
+.shell.mframe .lob button.addseat:hover:not(:disabled) { background: none; border-color: var(--gold); color: var(--ink); }
+
+.rules { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.rule { display: flex; gap: 14px; align-items: center; min-height: 54px; box-sizing: border-box; padding: 7px 14px; background: var(--panel); border: 1px solid var(--line-strong); border-radius: 6px; cursor: pointer; }
+.rule > span { flex: 1; min-width: 0; }
+.rule b { display: block; font-size: 14px; line-height: 19px; }
+.rule small { display: block; font-size: 12.5px; line-height: 16px; color: var(--ink-soft); }
+.rule input[type="checkbox"] { width: 18px; height: 18px; flex: none; accent-color: var(--gold); }
+.rule select { flex: none; }
+.rules.read .rule { cursor: default; }
+.cando { font-size: 12.5px; color: var(--ink-soft); }
+.cando summary { cursor: pointer; }
+
+/* The chat keeps `.chatbox`, for its fields and the card suggestions. */
+.lob .lchat { min-height: 0; margin: 0; display: flex; flex-direction: column; gap: 8px; padding: 14px; background: var(--panel); border: 0; border-left: 1px solid var(--line-strong); border-radius: 0; }
+.lch { display: flex; align-items: center; justify-content: space-between; }
+.shell .lch button { width: 30px; height: 28px; padding: 0; }
+.lchat .chatsettings { margin: 0; }
+.lchat .chatlines { flex: 1; min-height: 0; max-height: none; margin: 0; padding: 8px 10px; }
+.lchat .chatline { font-size: 13px; line-height: 20px; overflow-wrap: anywhere; }
+.lchat .emojipad { margin: 0; }
+.lchat .lcrow { display: flex; gap: 6px; margin: 0; flex-wrap: nowrap; }
+.lcrow input { flex: 1; min-width: 0; }
+.shell .lcrow button { padding: 0 10px; height: 34px; }
+
+/* --- Choose a deck ------------------------------------------------------ */
+
+.modalcard.dwin { width: min(1080px, 94vw); height: min(82vh, 820px); max-height: none; padding: 0; overflow: hidden; display: flex; flex-direction: column; color: var(--ink); }
+.dwin > header { flex: none; display: flex; gap: 10px; align-items: center; height: 56px; padding: 0 14px 0 20px; background: var(--panel2); border-bottom: 1px solid var(--line-strong); }
+.shell .dwin h2 { font-size: 18px; white-space: nowrap; }
+.dfor { font-size: 13px; color: var(--ink-soft); min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.dwtabs { margin: 0 auto 0 12px; align-self: flex-end; display: flex; gap: 4px; }
+.shell .dwin button.dwtab { height: 40px; padding: 0 14px; font-size: 14px; white-space: nowrap; background: none; color: var(--ink-soft); border: 1px solid transparent; border-bottom: 0; border-radius: 6px 6px 0 0; }
+.shell.mframe .dwin button.dwtab:hover:not(:disabled) { background: none; color: var(--ink); border-color: transparent; }
+.shell.mframe .dwin button.dwtab.on { background: var(--panel); color: var(--ink); font-weight: 600; border-color: var(--line-strong); box-shadow: inset 0 3px 0 var(--gold); }
+.shell .dwin .deckclose { height: 34px; padding: 0 16px; }
+.shell .dwin .dwerr { flex: none; margin: 0; padding: 8px 20px; font-size: 13px; border-left: 4px solid var(--blood); }
+.dbody { flex: 1; min-height: 0; display: flex; }
+.dscroll { flex: 1; min-width: 0; overflow-y: auto; padding: 16px 20px; scrollbar-width: thin; scrollbar-color: var(--scroll) transparent; }
+.dsets { flex: none; width: 218px; box-sizing: border-box; overflow-y: auto; padding: 12px; display: flex; flex-direction: column; gap: 4px; border-right: 1px solid var(--line-strong); scrollbar-width: thin; scrollbar-color: var(--scroll) transparent; }
+.shell .dsets button { flex: none; display: flex; justify-content: space-between; gap: 8px; align-items: center; min-height: 31px; padding: 3px 12px; font-size: 13.5px; text-align: left; background: none; color: var(--ink); border: 1px solid transparent; border-radius: 5px; }
+.shell.mframe .dsets button:hover:not(:disabled) { background: var(--panel2); color: var(--ink); border-color: transparent; }
+.shell.mframe .dsets button[aria-pressed="true"] { background: var(--option); color: var(--option-ink); border-color: var(--gold); font-weight: 600; }
+.dsets i { font-style: normal; font-weight: 400; opacity: .8; }
+.dscroll h3 { margin: 20px 0 8px; font-size: 14px; font-weight: 600; color: var(--heading-gold); }
+.dscroll h3:first-child { margin-top: 0; }
+.dgrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 8px; }
+.shell .dwin .dtile { display: flex; flex-direction: column; justify-content: flex-start; min-width: 0; min-height: 58px; padding: 8px 13px; text-align: left; font-size: 13px; background: var(--tile); color: var(--option-ink); border: 1px solid var(--tile-line); border-radius: 6px; }
+.shell.mframe .dwin button.dtile:hover:not(:disabled) { background: var(--tile); color: var(--option-ink); border-color: var(--gold); }
+.shell .dwin .dtile.on { border-color: var(--gold); box-shadow: inset 0 0 0 1px var(--gold); }
+.dtile span { display: flex; justify-content: space-between; gap: 8px; }
+.dtile b { font-size: 15px; line-height: 20px; font-weight: 600; }
+.dtile em { font-style: normal; font-size: 12px; font-weight: 600; white-space: nowrap; }
+.dtile small { display: block; font-size: 12px; line-height: 16px; color: var(--tile-muted); }
+.dtile p { margin: 4px 0 0; font-size: 12.5px; line-height: 17px; }
+.shell .dwin .dtile.off { opacity: 1; cursor: default; background: none; border: 1px dashed var(--line-strong); color: var(--ink-soft); }
+.dtile.off small { color: var(--ink-soft); }
+.dhint { margin: 14px 0 0; font-size: 12.5px; line-height: 18px; color: var(--ink-soft); }
+.dhint.first { margin: 0 0 12px; }
+.dwin footer { flex: none; padding: 9px 20px; font-size: 13px; color: var(--ink-soft); border-top: 1px solid var(--line-strong); }
+
+.dscroll.paste { display: flex; flex-direction: column; gap: 14px; }
+.paste .field { display: flex; flex-direction: column; gap: 5px; font-size: 13px; margin: 0; }
+.paste .field > span { font-weight: 600; color: var(--ink); }
+.paste small { font-size: 12.5px; color: var(--ink-soft); }
+.paste > .field { flex: 1; min-height: 0; }
+.shell .paste :is(textarea, input) { background: var(--field); color: var(--ink); border: 1px solid var(--line-strong); border-radius: 4px; padding: 8px 10px; font-size: 14px; }
+.shell .paste textarea { flex: 1; min-height: 120px; resize: none; }
+.pasterow { display: flex; gap: 8px; align-items: flex-end; }
+.pasterow .field { flex: 1; }
+.shell .pasterow button { height: 38px; padding: 0 16px; }
+
+/* --- Join a game -------------------------------------------------------- */
+
+.join { width: min(720px, 100%); min-height: 100%; margin: 0 auto; display: flex; flex-direction: column; justify-content: safe center; gap: 20px; }
+.join .fpanel { text-align: center; }
+.join .fpanel p { margin: 12px 0 0; font-size: 13.5px; line-height: 19px; color: var(--ink-soft); }
+.shell .join #joincode { box-sizing: border-box; width: min(400px, 100%); margin-top: 12px; padding: 10px 0 10px .3em; text-align: center; text-transform: uppercase; font: 700 40px/48px Consolas, monospace; letter-spacing: .3em; border-color: var(--line-strong); }
+.ways { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.shell .ways .mtile { display: flex; flex-direction: column; justify-content: center; gap: 3px; min-width: 0; min-height: 66px; padding: 9px 18px; text-align: left; background: var(--panel); border: 1px solid var(--line-strong); border-radius: 6px; }
+.shell.mframe .ways .mtile:hover:not(:disabled) { background: var(--panel2); color: var(--ink); border-color: var(--gold); }
+.shell.mframe .ways .mtile[aria-pressed="true"] { border-color: var(--gold); box-shadow: inset 0 0 0 1px var(--gold); background: var(--option); color: var(--option-ink); }
+.mtile b { font-size: 17px; font-weight: 600; line-height: 22px; }
+.mtile small { font-size: 12.5px; line-height: 17px; color: var(--ink-soft); }
+.ways .mtile[aria-pressed="true"] small { color: inherit; }
+
+/* --- window sizes ------------------------------------------------------- */
+
+@media (max-width: 1100px) {
+  .fbody.lob { grid-template-columns: minmax(0, 1fr) 250px; }
+  .lmain { padding: 12px 14px; }
+  .lob .seats { gap: 8px; }
+  .lob .seat { padding: 8px; }
+  .dsets { width: 180px; }
+  .dfor { display: none; }
+  .shell .dwin button.dwtab { padding: 0 10px; }
+}
+@media (min-width: 1600px) and (min-height: 900px) {
+  .fbody.lob { grid-template-columns: minmax(0, 1fr) 420px; }
+  .lmain { padding: 24px 32px; }
+  .lob .seats { gap: 14px; }
+  .lob .seat { min-height: 180px; padding: 14px; }
+  .sdeck b, .sname { font-size: 17px; }
+  .shell .sdeck { min-height: 58px; }
+  .rule b { font-size: 16px; line-height: 22px; }
+  .rule small, .room p { font-size: 14px; line-height: 19px; }
+  .modalcard.dwin { width: 1280px; }
+}
