@@ -9,9 +9,11 @@
  * - João Bilé (G4), in the pool: "He gets +1 stealth during actions to put
  *   vampires in play." No action carried the tag before 0.12.99, so it had
  *   never applied.
- * - Jibade el-Bahrawi (G4), by hand: "+1 stealth when recruiting,
- *   employing, or taking an action to put a vampire in play. Allies and
- *   retainers cost him 1 less blood or pool."
+ * - Jibade el-Bahrawi (G4): "+1 stealth when recruiting, employing, or
+ *   taking an action to put a vampire in play. Allies and retainers cost him
+ *   1 less blood or pool." He's in the pool now, and
+ *   `laibon-conditions-wave.test.ts` tests the built card. Here he shows what
+ *   the hand-play reader makes of the same text.
  * - Azaneal (G4), by hand: "Actions to put vampires in play cost Azaneal -1
  *   blood or pool."
  */
@@ -166,7 +168,7 @@ describe("João Bilé (pool): +1 stealth during actions to put vampires in play"
   });
 });
 
-describe("Jibade el-Bahrawi (by hand)", () => {
+describe("Jibade el-Bahrawi (as the hand-play reader reads him)", () => {
   it("the reader takes both sentences into built statics and leaves no ability", () => {
     expect(jibade.recruitOrPutStealth).toBe(1);
     expect(jibade.costCut).toEqual({ amount: 1, on: "allyRetainer" });

@@ -1867,6 +1867,13 @@ export interface CardHandler {
    *  answer on `CardPlayFrame.requires`.
    *  docs/discipline-filtered-design.md §2 */
   requiresDisciplines?(mode: DisciplineLevel | null, variant?: string): string[];
+  /** The Disciplines that `actor` plays the given mode with. It differs from
+   *  `requiresDisciplines` for a card that takes any of several: "a
+   *  multi-Disciplines card counts as requiring the Discipline(s) being used"
+   *  [LSJ 20011204-3] [PIB 20130704]. Added centrally by `compileSpec`; a
+   *  handler without it answers with `requiresDisciplines`.
+   *  docs/laibon-design.md §2, K2 */
+  disciplinesUsed?(actor: MinionState, mode: DisciplineLevel | null, variant?: string): string[];
   /** Every printed type this card counts as for a `PlayCostMod`, plus
    *  "strike" when the chosen mode sets a strike. Added centrally by
    *  `compileSpec` from `spec.cardType`, so no card author maintains it.

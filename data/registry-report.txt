@@ -1,22 +1,22 @@
-V5 pool registry — built 2026-12-27T00:43:18.833Z
+V5 pool registry — built 2026-12-27T02:59:13.283Z
 Sets: Fifth Edition, Fifth Edition (Anarch), Fifth Edition (Companion), Sabbat V5, New Blood, New Blood II, New Blood III
 
-Unique cards:   1816
-  Crypt:        641
-  Library:      1175
-Supported:      1480 / 1816
+Unique cards:   1824
+  Crypt:        644
+  Library:      1180
+Supported:      1488 / 1824
 Precon decks:   69
 
 Library by type:
-  Master             311
+  Master             313
   Combat             205
-  Action             153
-  Action Modifier    123
+  Action             154
+  Action Modifier    124
   Political Action   122
   Reaction           92
   Equipment          83
   Ally               56
-  Retainer           31
+  Retainer           32
   Event              22
 
 Crypt by clan:
@@ -41,10 +41,10 @@ Crypt by clan:
   Gangrel antitribu  16
   Ventrue antitribu  13
   Salubri            12
+  Ishtarri           9
   Osebo              9
   Guruhi             8
   Akunanse           7
-  Ishtarri           6
   Giovanni           6
   Kiasyd             5
   Pander             2

@@ -384,3 +384,32 @@ Opened the seven clan-group pairs and let the Laibon in (§0.1). Built Tatu Sawo
 - **Base Hunting Ground was never inert.** Its clan symbol restricts nobody, as on every hunting ground.
 
 **Counts:** 1,175 library cards, 641 crypt cards, and 1,816 in all. Guruhi is at 81%, Ishtarri at 84%, Osebo at 92%, and Akunanse at 72%.
+
+### Wave K2: what an action requires, and how a vampire came in (December 26, 2026)
+
+Built Shasa Abu Badr, Marijava Ghoul, Jibade el-Bahrawi, Ganhuru, The Guruhi Are the Land, Psychic Projection, New in Town, and Legendary Vampire. The tests are in `tests/cards/laibon-conditions-wave.test.ts`.
+
+**The two records:**
+
+- **The Disciplines of an action card** ride on `ActionAnnounced` as `cardDisciplines`, and `ConditionalStatic.actionCardDisciplines` reads them. An action from a card in play has none [LSJ 20080604].
+- **`MinionState.enteredInInfluence`** says the turn, whose influence phase it was, and whose region the vampire came from. `VampireEnteredPlay` writes it only in an influence phase and clears an older one. A merge writes nothing [LSJ 20030519-2].
+
+A game saved without them loads, and reads each as absent.
+
+**Decisions:**
+
+- **A card with "[a] or [b]" requires only the ones that the vampire has** at that level [LSJ 20011204-3]. With both, it counts as requiring both. This also changes which minions a built "[a] or [b]" card can choose when it resolves.
+- **Taking equipment from another minion is an equip action** for The Guruhi Are the Land (p. 20).
+- **Bots:** a card that takes stealth goes on a rival's vampire, the predator's first. A bot plays the hunt line only when the vampire has room for the blood.
+
+**Differences from the plan:**
+
+- **The Guruhi Are the Land needed two effects.** `huntBonus` raises the hunt's own gain, so on a hunt that steals, the blood comes from the target [RTR 20030519]. `unlockIfSuccessful` unlocks the vampire without asking.
+- **New in Town and Legendary Vampire needed two attach filters,** `maxCapacity` and `enteredInInfluence`.
+- **Psychic Projection's superior intercept is a conditional static,** because an aura has no plain intercept.
+
+**Fuzz:** of `LAIBON` seeds 1 to 40, played with the built part of each deck, only seed 33 fails. Nangila Were goes to torpor there and is then burned, and her controller keeps 8 cards with a hand size of 7. That's the gap in `docs/held-hand-size-design.md` §9: with her hand size bonus taken out, the seed passes. The check allows for the gap only while she's in play.
+
+**Defect found, not fixed:** Break the Bonds loses its [ani] +1 bleed when it's also played with [obf] or [pre], because each line sets the bleed again. It also can't be played with [pre] and another Discipline while your uncontrolled region is empty.
+
+**Counts:** 1,180 library cards, 644 crypt cards, and 1,824 in all. Guruhi is at 87%, Ishtarri at 92%, Osebo at 94%, and Akunanse at 72%.

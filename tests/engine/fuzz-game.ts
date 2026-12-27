@@ -68,6 +68,9 @@ const LAIBON: Record<string, Partial<MinionState>> = {
   "Aren, Priest of Eshu (G4)": { clan: "Guruhi", capacity: 7 },
   "Nangila Were (G4)": { clan: "Guruhi", capacity: 9 },
   "Khalu (G3)": { clan: "Osebo", capacity: 7, blood: 7 },
+  "Shasa Abu Badr (G4)": { clan: "Ishtarri", capacity: 5 },
+  "Jibade el-Bahrawi (G4)": { clan: "Ishtarri", capacity: 9 },
+  "Ganhuru (G4)": { clan: "Ishtarri", capacity: 7 },
 };
 
 /** An advanced vampire that can merge, and the Disciplines that both of
@@ -1908,6 +1911,14 @@ export function fourSeatGame(seed: number): GameState {
     "The Parthenon",
     "Enforcer",
     "Ancestor's Insight",
+    // Bundle K, wave K2: stealth that asks what the action requires, a
+    // modifier with a line for each kind of action, and two masters that ask
+    // how a vampire came in.
+    "Marijava Ghoul",
+    "The Guruhi Are the Land",
+    "Psychic Projection",
+    "New in Town",
+    "Legendary Vampire",
   ];
   const seats = ["A", "B", "C", "D"].map((id, i) => {
     const cards: CardInstance[] = [];
@@ -2394,6 +2405,11 @@ export function fourSeatGame(seed: number): GameState {
             ["w177", "Aren, Priest of Eshu (G4)", { ani: "basic" as const, obf: "basic" as const, pot: "superior" as const, pre: "superior" as const }],
             ["w178", "Nangila Were (G4)", { obf: "basic" as const, ser: "basic" as const, ani: "superior" as const, pot: "superior" as const, pre: "superior" as const }],
             ["w179", "Khalu (G3)", { ani: "basic" as const, pro: "basic" as const, aus: "superior" as const, cel: "superior" as const, pot: "superior" as const }],
+            // Bundle K, wave K2: a bleed bonus for Presence, a cost cut with
+            // stealth, and prevention with pool from a bleed.
+            ["w180", "Shasa Abu Badr (G4)", { cel: "basic" as const, for: "basic" as const, pre: "superior" as const }],
+            ["w181", "Jibade el-Bahrawi (G4)", { aus: "basic" as const, cel: "superior" as const, dem: "superior" as const, for: "superior" as const, pre: "superior" as const }],
+            ["w182", "Ganhuru (G4)", { cel: "basic" as const, pro: "basic" as const, for: "superior" as const, pre: "superior" as const }],
           ] as const
         )
           // Each of these to one seat, a different one from seed to seed. A

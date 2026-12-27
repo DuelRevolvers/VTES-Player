@@ -69,6 +69,7 @@ import {
   actionRequiresClans,
   receivedVictoryPointSinceLastTurn,
   committedDiablerieSinceLastTurn,
+  enteredInInfluencePhase,
   enteredPlaySinceLastTurn,
   unlockAndBlockUse,
   auraBlocksPolitical,
@@ -115,6 +116,7 @@ import {
   huntAmountFor,
   isMinionCardPlay,
   isReady,
+  isVampireNamed,
   playCostFor,
   typesAsPlayed,
   cardNamedInPlay,
@@ -2953,12 +2955,17 @@ function clausesFor(spec: CardSpec, m: MinionState): CardMode[] {
  * The Disciplines a resolving action card was played with: "a
  * multi-Disciplines card counts as requiring the Discipline(s) being used"
  * [LSJ 20011204-3] [PIB 20130704]. The combined mode has `discipline: null`,
- * so its clauses answer instead, by the read that decides which apply.
+ * so its clauses answer instead, by the read that decides which apply. A
+ * version that takes "[obf] or [pre]" (Enthrall) is played with the ones that
+ * the actor has at that level. With both, the player may name either, and no
+ * card is worse for naming both.
  */
 function disciplinesPlayedWith(spec: CardSpec, mode: CardMode, actor: MinionState | null): string[] {
-  return spec.multiDiscipline && actor
-    ? clausesFor(spec, actor).flatMap(modeDisciplines)
-    : modeDisciplines(mode);
+  if (!actor) return modeDisciplines(mode);
+  if (spec.multiDiscipline) return clausesFor(spec, actor).flatMap(modeDisciplines);
+  if (!Array.isArray(mode.discipline)) return modeDisciplines(mode);
+  const has = mode.discipline.filter((d) => canPlayMode(actor, { ...mode, discipline: d }, spec, null));
+  return has.length > 0 ? has : modeDisciplines(mode);
 }
 
 /**
@@ -3242,7 +3249,9 @@ function actionHolds(c: ActionCondition, af: ActionFrame, ctx: PlayContext): boo
   if (af.actionKind === "bleed") sorts.push("bleed");
   if (af.actionKind === "hunt") sorts.push("hunt");
   if (af.political || types.includes("politicalAction")) sorts.push("political");
-  if (types.includes("equipment")) sorts.push("equip");
+  // Taking equipment from another minion you control is the basic equip action
+  // (p. 20), and announces no card.
+  if (types.includes("equipment") || af.actionKind === "equip") sorts.push("equip");
   if (types.includes("ally")) sorts.push("recruit");
   if (types.includes("retainer")) sorts.push("employ");
   if (c.kinds && !c.kinds.some((k) => sorts.includes(k))) return false;
@@ -4192,6 +4201,7 @@ function attachTargetOk(
  * docs/ai-action-prices-design.md §3
  */
 function announcedBleed(
+  spec: CardSpec,
   state: GameState,
   m: MinionState,
   mode: CardMode,
@@ -4206,7 +4216,12 @@ function announcedBleed(
   }
   if (bonus === undefined) return undefined;
   const target = params["seat"] ?? preyOf(state, m.controller);
-  return Math.min(prospectiveBleed(state, m, target) + bonus, cap);
+  // "…when bleeding with an action card that requires Presence" (Shasa Abu
+  // Badr) reads this version of the card.
+  return Math.min(
+    prospectiveBleed(state, m, target, undefined, disciplinesPlayedWith(spec, mode, m)) + bonus,
+    cap,
+  );
 }
 
 /** Action cards: playing the card announces the action (rulebook p. 25). */
@@ -4304,7 +4319,7 @@ function compileActionCard(spec: CardSpec): CardHandler {
                 : `${cost.blood + torporTax + more.blood} blood`,
             );
           }
-          const bleed = splits.length > 0 ? announcedBleed(ctx.state, m, mode, params) : undefined;
+          const bleed = splits.length > 0 ? announcedBleed(spec, ctx.state, m, mode, params) : undefined;
           for (const s of splits) {
             const option = makeOption(spec, card, m, mode, { ...params, ...s.params });
             if (option.kind === "playCard" && more.blood + more.pool > 0) option.more = { ...more };
@@ -8479,6 +8494,13 @@ function effectsRefusal(
           return { code: "other", detail: "no blood hunt is due" };
         }
         break;
+      case "huntBonus":
+        // A hunt that gains no blood (Masquerade Endangered) has nothing to add
+        // to, as Tainted Vitae reads it.
+        if (af.actionKind !== "hunt" || af.huntGainsNoBlood) {
+          return { code: "window", detail: "a hunt that gains blood" };
+        }
+        break;
       case "modifyBleed":
         if (af.actionKind !== "bleed") return { code: "window", detail: "not a bleed" };
         // "…by 1 for each point of stealth" with no stealth on the table
@@ -10239,6 +10261,13 @@ function compileModifierOrReaction(spec: CardSpec): CardHandler {
             });
             break;
           }
+          case "unlockIfSuccessful":
+            ops.registerUnlockOnSuccess(af.acting);
+            break;
+          case "huntBonus":
+            // Read by `payHunt`, so a blocked hunt pays nothing.
+            af.huntBonus = (af.huntBonus ?? 0) + e.amount;
+            break;
           case "blockerCombatRider": {
             if (!play.minion) throw new Error(`${spec.name}: no playing minion`);
             const riders: Parameters<EngineOps["grantBlockerCombatRider"]>[1] = {};
@@ -10764,6 +10793,15 @@ export function attachTargets(
       // Visage) — a printed crypt trait, like the two filters above it.
       if (a.path !== undefined && m.path !== a.path) continue;
       if (a.minCapacity !== undefined && capacityOf(m) < a.minCapacity) continue;
+      if (a.maxCapacity !== undefined && capacityOf(m) > a.maxCapacity) continue;
+      // "…who was moved to the ready region in any Methuselah's influence
+      // phase since your last turn" (New in Town).
+      if (
+        a.enteredInInfluence !== undefined &&
+        !enteredInInfluencePhase(state, m, seatId, a.enteredInInfluence)
+      ) {
+        continue;
+      }
       // "…on a Black Hand vampire" (Dominion): the trait is an attached
       // `blackHand` tag, the same one `notBlackHand` reads (`isBlackHand`).
       if (a.blackHand && !isBlackHand(m)) continue;
@@ -16015,6 +16053,10 @@ export function compileSpec(spec: CardSpec): CardHandler {
   // no modes must answer "requires nothing" rather than throw.
   handler.requiresDisciplines = (mode, variant) =>
     spec.modes.length === 0 ? [] : modeDisciplines(modeOf(spec, mode, variant));
+  // …and the ones that this minion plays it with, for an action's
+  // announcement. docs/laibon-design.md §2, K2
+  handler.disciplinesUsed = (actor, mode, variant) =>
+    spec.modes.length === 0 ? [] : disciplinesPlayedWith(spec, modeOf(spec, mode, variant), actor);
   // "Cards requiring 1 or more Disciplines AT THE SUPERIOR LEVEL" (The
   // Slow Withering) — the level half of the same question, asked of the
   // chosen mode. docs/gehenna-taxes-design.md §2
@@ -21716,6 +21758,28 @@ function addCryptAbilities(
       const controller = entry.controller ?? owner.seat;
       if (bleedBlood.preyOnly && info.target !== preyOf(ops.state, controller)) return;
       ops.emit({ type: "BloodGained", minion: owner.minion, amount: bleedBlood.amount });
+    };
+  }
+
+  // "If Ubende is ready, you gain a pool whenever Ganhuru successfully
+  // bleeds your prey": the clause above, paid to the controller.
+  const bleedPool = perm?.bleedSuccessPool;
+  if (bleedPool) {
+    const priorPool = handler.onBleedSuccess?.bind(handler);
+    handler.onBleedSuccess = (entry, owner, info, ops) => {
+      priorPool?.(entry, owner, info, ops);
+      if (owner.minion === null || info.actingMinion !== owner.minion) return;
+      if (info.amount < 1) return;
+      const controller = entry.controller ?? owner.seat;
+      if (bleedPool.preyOnly && info.target !== preyOf(ops.state, controller)) return;
+      const named = bleedPool.whileReadyNamed;
+      if (
+        named !== undefined &&
+        !ops.state.seats.some((s) => s.minions.some((m) => isReady(m) && isVampireNamed(m, named)))
+      ) {
+        return;
+      }
+      ops.emit({ type: "PoolGained", seat: controller, amount: bleedPool.amount });
     };
   }
 

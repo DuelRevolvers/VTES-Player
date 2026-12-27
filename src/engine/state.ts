@@ -433,6 +433,16 @@ export interface MinionState {
    *  through a change of control, which is not entering play.
    *  docs/brujah-antitribu-design.md §5.2 */
   enteredPlayTurn?: number;
+  /** The INFLUENCE PHASE in which this vampire last went from an uncontrolled
+   *  region to a ready one, for "was moved to the ready region in any
+   *  Methuselah's influence phase" (New in Town) and "entered your ready
+   *  region during your last influence phase" (Legendary Vampire): the turn,
+   *  whose phase it was, and whose region. Written by `VampireEnteredPlay`,
+   *  and cleared by an entry at any other time. A token doesn't come from the
+   *  uncontrolled region, and a merge isn't an entry [LSJ 20030519-2]. Absent
+   *  in a game saved without it, which reads as no such entry.
+   *  docs/laibon-design.md §2, K2 */
+  enteredInInfluence?: { turn: number; phaseOf: SeatId; region: SeatId };
   /** "…not usable on a vampire that HAS BEEN contested" (Toy Chest Test):
    *  set when a contest for this vampire begins, and never cleared, so a
    *  vampire that won its contest still reads as contested. §5.2 */

@@ -1006,6 +1006,17 @@ than the 1,130 in the table above; the difference is 3 Conviction cards
 a slightly different discipline test. Re-derive it rather than trusting
 either number.
 
+### Bundle K wave K2 — what an action requires, December 26, 2026
+
+`docs/laibon-design.md` §8. Built Shasa Abu Badr, Marijava Ghoul, Jibade el-Bahrawi,
+Ganhuru, The Guruhi Are the Land, Psychic Projection, New in Town, and Legendary Vampire.
+
+- **New:** bonuses for an action card that requires a Discipline, a record of the influence
+  phase that a vampire came in, a pool for a successful bleed while a named vampire is
+  ready, and an action modifier that adds blood to a hunt or unlocks after an equip action.
+- **Behavior changed on built cards:** a card that takes "[a] or [b]" counts as requiring
+  only the Disciplines that the vampire has.
+
 ### Bundle K wave K1 — the Laibon, December 26, 2026
 
 `docs/laibon-design.md` §8. Opened Guruhi, Osebo, and Akunanse groups 3 and 4 and Ishtarri

@@ -274,6 +274,8 @@ export const EFFECT_TAGS: Record<EffectPrimitive["kind"], PlayEffectTag | null> 
   // The hunt's referendum isn't called (Rebirth), as `cancelReferendum`.
   noBloodHunt: "deny",
   unlockAfterResolution: "unlock",
+  unlockIfSuccessful: "unlock",
+  huntBonus: "huntBonus",
   unlockMinion: "unlock",
   lockSelfUnlockOther: "unlock",
   unlockViaCorruption: "unlock",
@@ -461,6 +463,7 @@ const PERMANENT_TAGS: Record<string, PlayEffectTag | PlayEffectTag[]> = {
   unlockBloodForEdge: "bloodGain",
   afterActionBlood: "bloodGain",
   bleedSuccessBlood: "bloodGain",
+  bleedSuccessPool: "poolGain",
   bloodToPool: "poolGain",
   actionPoolGain: "poolGain",
   unlockDrain: "poolDrain",
@@ -595,6 +598,13 @@ export function summarisePermanent(spec: CardSpec): PlayEffect[] {
   for (const key of Object.keys(statics)) {
     const v = statics[key];
     if (v === undefined || v === false) continue;
+    // "This vampire gets -1 stealth" (New in Town) is something done TO its
+    // bearer, not a stealth card.
+    if (key === "stealth" && typeof v === "number" && v < 0) {
+      add(byTag, "deny");
+      add(byTag, "exposesBearer", -v);
+      continue;
+    }
     const tag = STATIC_TAGS[key as keyof PermanentStatics];
     if (tag) add(byTag, tag, typeof v === "number" ? v : undefined);
   }

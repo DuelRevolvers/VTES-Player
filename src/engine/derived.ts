@@ -455,6 +455,28 @@ export function enteredPlaySinceLastTurn(
 }
 
 /**
+ * "Any vampire who was moved to the ready region in ANY METHUSELAH'S
+ * influence phase since your last turn" (New in Town), or "who entered YOUR
+ * ready region during YOUR LAST influence phase" (Legendary Vampire), as
+ * `since` sees it. The first is the [LSJ 20020429] window, which includes this
+ * turn. The second is one phase exactly: the one in the turn that `since`
+ * ended last. A master is played before its own turn's influence phase, so
+ * that is always the last one. docs/laibon-design.md §2, K2
+ */
+export function enteredInInfluencePhase(
+  state: GameState,
+  m: MinionState,
+  since: SeatId,
+  which: "anySinceYourLastTurn" | "yourLast",
+): boolean {
+  const got = m.enteredInInfluence;
+  if (!got) return false;
+  const last = getSeat(state, since).lastTurnEnded;
+  if (which === "anySinceYourLastTurn") return last === undefined || got.turn > last;
+  return got.phaseOf === since && got.region === since && got.turn === last;
+}
+
+/**
  * The minion cards in ash heaps that a move to play can take (hand play
  * §12.10.4 build 2), with the seat whose heap each is in:
  * - `ownVampire`: a vampire in your ash heap (Possession).
