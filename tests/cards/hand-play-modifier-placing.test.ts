@@ -163,7 +163,8 @@ describe("the reader deals an action modifier that stays in play by its outside"
   // Each refusal names its sentence.
   it.each([
     ["Marked Path", /^a card in play that differs by version .*"As above, but for \+2 stealth\."/],
-    ["Sleep Unseen", /^a card in play that differs by version/],
+    // Sleep Unseen held this place until Bundle J's wave J4 built it.
+    ["Taking the Skin: Vulture", /^a card in play that differs by version/],
     ["CrimethInc.", /^no built rule puts an action modifier in its player's region .*"Put this card in play\."/],
     ["Loup", /^no built rule puts an action modifier in its player's region/],
     ["Propaganda of the Deed", /^no built rule puts an action modifier in its player's region/],

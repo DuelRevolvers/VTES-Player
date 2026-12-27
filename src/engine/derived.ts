@@ -138,7 +138,15 @@ function counterStealth(m: MinionState): number {
  * target (docs/hand-play-design.md §14.14).
  */
 export function isBlackHand(m: MinionState): boolean {
-  return m.attached.some((p) => p.tags.includes("blackHand"));
+  return m.attached.some((p) => p.tags.includes("blackHand") && !p.silenced);
+}
+
+/** Is this bearer one that the card in play works for (`onlyForBearer`)? */
+export function bearerFits(
+  m: Pick<MinionState, "clan" | "sect">,
+  only: NonNullable<PermanentStatics["onlyForBearer"]>,
+): boolean {
+  return (only.clan === undefined || m.clan === only.clan) && (only.sect === undefined || m.sect === only.sect);
 }
 
 /**
@@ -175,6 +183,7 @@ export function rushTargetOk(
   // "…a Lasombra OR Tzimisce" (Salinger): the union. An ally has no clan.
   if (f.clans !== undefined && (m.clan === null || !f.clans.includes(m.clan))) return false;
   if (f.notClan !== undefined && m.clan === f.notClan) return false;
+  if (f.notSect !== undefined && m.sect === f.notSect) return false;
   // "…any younger NON-BLACK HAND vampire" (Shakar, by hand, §14.14).
   if (f.notBlackHand && isBlackHand(m)) return false;
   if (f.redList && !isRedList(m)) return false;
@@ -640,8 +649,10 @@ export function prospectiveBleed(
   minion: MinionState,
   target: SeatId | null,
   auras: readonly AuraInPlay[] = aurasInPlay(state),
+  /** What the action card that would announce the bleed requires. */
+  cardDisciplines: readonly string[] = [],
 ): number {
-  return bleedOf(state, minion, "bleed", target, null, auras);
+  return bleedOf(state, minion, "bleed", target, null, auras, cardDisciplines);
 }
 
 function bleedOf(
@@ -651,6 +662,7 @@ function bleedOf(
   target: SeatId | null,
   actionId: ActionId | null,
   auras: readonly AuraInPlay[] = aurasInPlay(state),
+  cardDisciplines: readonly string[] = [],
 ): number {
   const af = { actionKind, target } as const;
   let bleed = acting.bleedAmount;
@@ -708,6 +720,7 @@ function bleedOf(
   // For a PROSPECTIVE bleed there is no announcement to look up, so one is
   // synthesized from what announcing would fix (p. 25). A built-in bleed
   // plays no card, so it requires no card types, and a bleed is directed.
+  // A bleed that an action card announces brings the card's Disciplines.
   bleed += conditionalStaticFor(
     state,
     actionId === null
@@ -719,6 +732,7 @@ function bleedOf(
           actionKind,
           target,
           directed: true,
+          ...(cardDisciplines.length > 0 ? { cardDisciplines: [...cardDisciplines] } : {}),
         }
       : (announcementOf(state, actionId) ?? {
           type: "ActionAnnounced",
@@ -937,8 +951,62 @@ export function meetsClanAsThough(m: MinionState, clans: readonly string[], asCo
   if (m.clan !== null && m.clan !== undefined && clans.includes(m.clan)) return true;
   return m.attached.some((p) => {
     const g = p.statics.playsAsClan;
-    return g !== undefined && (!asController || g.controllerToo === true) && g.clans.some((c) => clans.includes(c));
+    if (g !== undefined && (!asController || g.controllerToo === true) && g.clans.some((c) => clans.includes(c))) return true;
+    const any = p.statics.playsAsAny;
+    return any?.clan === true && (!asController || any.controllerToo === true);
   });
+}
+
+/** `meetsClanAsThough` for a sect: "… as if she were of that required sect"
+ *  (Mata Hari). docs/red-list-design.md §8 */
+export function meetsSectAsThough(m: MinionState, sects: readonly Sect[], asController = false): boolean {
+  if (m.sect !== null && sects.includes(m.sect)) return true;
+  return m.attached.some((p) => {
+    const any = p.statics.playsAsAny;
+    return any?.sect === true && (!asController || any.controllerToo === true);
+  });
+}
+
+/**
+ * Who is playing a card, and the sects and clans that the card requires: what
+ * the card's own effects need to know who counts as what.
+ *
+ * "When meeting a requirement to play a card, the vampire is treated as such
+ * for all the effects of the card, and only them, including duration effects",
+ * and not "for effects the card has from being in play" [LSJ 20101013]
+ * [RTR 20070707]. `minion` is null for a card that a Methuselah plays.
+ */
+export interface CardRequires {
+  seat: SeatId;
+  minion: MinionId | null;
+  sects?: readonly Sect[];
+  clans?: readonly string[];
+}
+
+const playsIt = (m: MinionState, play: CardRequires): boolean =>
+  play.minion === null ? m.controller === play.seat : m.id === play.minion;
+
+/** Is `m` of this sect, for an effect of the card in `play`? With no `play`,
+ *  who the vampire really is. */
+export function isOfSect(m: MinionState, sect: Sect, play?: CardRequires): boolean {
+  if (m.sect === sect) return true;
+  return play?.sects?.includes(sect) === true && playsIt(m, play) && meetsSectAsThough(m, [sect], play.minion === null);
+}
+
+/** `isOfSect` for a clan. */
+export function isOfClan(m: MinionState, clan: string, play?: CardRequires): boolean {
+  if (m.clan === clan) return true;
+  return play?.clans?.includes(clan) === true && playsIt(m, play) && meetsClanAsThough(m, [clan], play.minion === null);
+}
+
+/** The vampires who count as `sect` only through the card in `play`, for a
+ *  rule that outlives the play and can't ask it again: a referendum's bar on
+ *  voters, or votes for "each anarch". */
+export function countedAsSect(state: GameState, sect: Sect, play: CardRequires): MinionId[] {
+  return state.seats
+    .flatMap((s) => s.minions)
+    .filter((m) => m.sect !== sect && isOfSect(m, sect, play))
+    .map((m) => m.id);
 }
 
 /** "Karl can play cards requiring a justicar as if he were a justicar". */
@@ -1200,6 +1268,7 @@ export interface AuraInPlay {
   aura: PermanentAura;
   controller: SeatId;
   bearer: MinionState | undefined;
+  cardId: CardInstanceId;
 }
 
 /**
@@ -1214,7 +1283,7 @@ export function aurasInPlay(state: GameState): AuraInPlay[] {
   const take = (entry: PermanentInPlay, holder: SeatId, bearer?: MinionState): void => {
     if (!entry.aura && !entry.auras) return;
     const controller = entry.controller ?? holder;
-    for (const aura of aurasOf(entry)) out.push({ aura, controller, bearer });
+    for (const aura of aurasOf(entry)) out.push({ aura, controller, bearer, cardId: entry.card.id });
   };
   for (const seat of state.seats) {
     for (const p of seat.permanents) take(p, seat.id);
@@ -1230,7 +1299,7 @@ export function aurasInPlay(state: GameState): AuraInPlay[] {
 function auraApplies(state: GameState, a: AuraInPlay, minion: MinionState): boolean {
   if (a.aura.scope === "controller" && minion.controller !== a.controller) return false;
   if (!auraReaches(a.aura, minion)) return false;
-  return auraHolderConditionsHold(state, a.aura, a.controller, a.bearer);
+  return auraHolderConditionsHold(state, a);
 }
 
 /**
@@ -1240,14 +1309,17 @@ function auraApplies(state: GameState, a: AuraInPlay, minion: MinionState): bool
  * no conditional aura needed until Vasilis (docs/brujah-camarilla-design.md
  * §7).
  */
-function auraHolderConditionsHold(
-  state: GameState,
-  aura: PermanentAura,
-  controller: SeatId,
-  bearer: MinionState | undefined,
-): boolean {
-  // "WHILE TRYPHOSA IS READY" (docs/malkavian-design.md §6.2).
-  if (aura.whileHolderReady && bearer?.inTorpor) return false;
+function auraHolderConditionsHold(state: GameState, { aura, controller, bearer, cardId }: AuraInPlay): boolean {
+  // "WHILE TRYPHOSA IS READY" (docs/malkavian-design.md §6.2). Each condition
+  // on the holder fails without one, and a vampire on the way out of the
+  // ready region isn't ready. docs/red-list-design.md §7, row 5
+  if (aura.whileHolderReady && !(bearer && isReady(bearer))) return false;
+  // "While Marcus is ready and A PRINCE" / "While he is … SABBAT". Merged,
+  // he's Sabbat, so his Camarilla title is dormant (p. 39): the first of
+  // his two auras is off exactly when the second is on.
+  if (aura.whileHolderTitle && !(bearer && effectiveTitle(bearer) === aura.whileHolderTitle)) return false;
+  if (aura.whileHolderSect && bearer?.sect !== aura.whileHolderSect) return false;
+  if (aura.whileMerged && !(bearer && isMergedCard(bearer, cardId))) return false;
   // "WHILE your prey controls a vampire in torpor" (Raising the
   // Portcullis) — the first aura condition that reads another seat's
   // board, derived on every read so nothing has to notice when it
@@ -1713,13 +1785,16 @@ function conditionHolds(
     c.actionKinds !== undefined ||
     c.actionCardTypes !== undefined ||
     c.actionCardTags !== undefined ||
+    c.actionCardDisciplines !== undefined ||
     c.directedAtController !== undefined ||
     c.actionDirected !== undefined ||
     c.actingMinion !== undefined ||
     c.targetMinion !== undefined ||
     c.controller?.targetControlsClan !== undefined ||
     c.controller?.targetControlsReadyClan !== undefined ||
-    c.controller?.targetControlsReadyTitle !== undefined;
+    c.controller?.targetControlsReadyTitle !== undefined ||
+    c.controller?.targetControlsReadySect !== undefined ||
+    c.controller?.targetControlsTitled !== undefined;
   if (needsAction && !announced) return false;
   if (announced) {
     if (c.actionKinds && !c.actionKinds.includes(announced.actionKind)) return false;
@@ -1732,6 +1807,11 @@ function conditionHolds(
     if (c.actionCardTags) {
       const tags = announced.cardTags ?? [];
       if (!c.actionCardTags.some((t) => tags.includes(t))) return false;
+    }
+    // "…an action card that requires Presence" (Shasa Abu Badr).
+    if (c.actionCardDisciplines) {
+      const required = announced.cardDisciplines ?? [];
+      if (!c.actionCardDisciplines.some((d) => required.includes(d))) return false;
     }
     // "…directed at their controller" — the action names a seat (p. 25)
     // and that seat is the one this static's bearer answers to.
@@ -1799,6 +1879,25 @@ function conditionHolds(
       });
       if (!has) return false;
     }
+    // "…a ready CAMARILLA VAMPIRE" (Marcus Vitel) and "…a TITLED
+    // non-Independent, non-Anarch vampire" (Count Germaine ADV), who needn't
+    // be ready. docs/red-list-design.md §8
+    const sect = c.controller?.targetControlsReadySect;
+    const titled = c.controller?.targetControlsTitled;
+    if (sect !== undefined || titled !== undefined) {
+      const targets = actionTargets(announced);
+      const theirs = state.seats
+        .filter((s) => targets.includes(s.id))
+        .flatMap((s) => s.minions)
+        .filter((m) => m.kind === "vampire");
+      if (sect !== undefined && !theirs.some((m) => m.sect === sect && isReady(m))) return false;
+      if (
+        titled !== undefined &&
+        !theirs.some((m) => effectiveTitle(m) !== null && !(m.sect !== null && titled.notSects.includes(m.sect)))
+      ) {
+        return false;
+      }
+    }
   }
   // "The bearer with (superior) Auspex …" (Bowl of Convergence). Derived,
   // not printed: a Discipline master grants the level while it is in play
@@ -1811,6 +1910,7 @@ function conditionHolds(
   // "THIS RAVNOS gets +1 bleed" (Treasured Samadji): the equipment names
   // its bearer, and only that type of bearer uses it (p. 41).
   if (c.bearerClan !== undefined && bearer.clan !== c.bearerClan) return false;
+  if (c.bearerSect !== undefined && bearer.sect !== c.bearerSect) return false;
   // "While /Ludmijla Rakoczy/ is ready" (Rurik): under any controller, so
   // every seat is read, and only the ready region is.
   const named = c.whileReadyNamed;
@@ -2271,6 +2371,13 @@ export function slaveBarred(state: GameState, m: MinionState): boolean {
   if (clan === null) return false;
   const seat = state.seats.find((s) => s.id === m.controller);
   return !(seat?.minions ?? []).some((x) => x.id !== m.id && x.clan === clan && isReady(x));
+}
+
+/** May this minion take no directed action now? A slave without a master, or
+ *  "she cannot take directed actions" (Rabbat). THE one question, asked where
+ *  the minion phase lists its actions. docs/red-list-design.md §8 */
+export function directedActionsBarred(state: GameState, m: MinionState): boolean {
+  return slaveBarred(state, m) || m.attached.some((p) => p.statics.cannotTakeDirectedActions === true);
 }
 
 /** "…pay half the cost rounded down of the equipment" (Alastor) — ONE
@@ -2755,7 +2862,7 @@ export function currentIntercept(
   if (holder && actor) {
     for (const p of actor.attached) {
       const pen = p.statics.opposingInterceptPenalty;
-      if (!pen) continue;
+      if (!pen || (pen.bearerSect !== undefined && actor.sect !== pen.bearerSect)) continue;
       if (
         blockerMatchesFilter(holder, actor, {
           ...(pen.kinds ? { kinds: pen.kinds } : {}),
@@ -3251,11 +3358,12 @@ export function untargetableBy(
     if (barred.some((d) => cardDisciplines.includes(d))) return true;
   }
   return target.attached.some((p) => {
-    const d = p.statics.untargetableExceptDiscipline;
-    if (d === undefined) return false;
+    const except = p.statics.untargetableExceptDiscipline;
+    if (except === undefined) return false;
     // No actor to ask (a seat-level target) means the escape hatch cannot
     // be satisfied, so the protection holds.
-    return actor === undefined || disciplinesOf(actor)[d] === undefined;
+    const has = actor === undefined ? undefined : disciplinesOf(actor)[except.discipline];
+    return except.level === "superior" ? has !== "superior" : has === undefined;
   });
 }
 
@@ -3451,6 +3559,15 @@ export function mayAttemptBlock(state: GameState, af: ActionFrame, m: MinionStat
   }
   // "This vampire cannot block UNDIRECTED actions" (Kaymakli Barrier).
   if (!af.directed && m.attached.some((p) => p.statics.cannotBlockUndirected)) return false;
+  // "She cannot … block actions that aren't directed at her or at a card on
+  // her" (Rabbat). A bleed names a Methuselah, so it's neither.
+  if (
+    m.attached.some((p) => p.statics.blocksOnlyForSelf) &&
+    !minionsDirectedAt(state, af).some((x) => x.id === m.id) &&
+    !(af.directed && m.attached.some((p) => p.card.id === af.targetPermanent))
+  ) {
+    return false;
+  }
   // "This minion cannot block YOUR minions" (Lesser Boon) — "your" is that
   // card's controller, so the bar follows the actor's controller, not the
   // bearer's. docs/boons-design.md §2
@@ -3593,6 +3710,27 @@ export function cardRequiresDiscipline(
 }
 
 /**
+ * What this vampire's title gives it: its votes (p. 39), less what its own
+ * card takes off them. "If there are any OTHER justicars ready, Anastasz gets
+ * 1 fewer vote from his justicar title": any Methuselah's, and only one whose
+ * title counts now, so not a contested or a dormant one (`effectiveTitle`).
+ * The one read of `TITLE_VOTES` for a vampire. docs/red-list-design.md §8
+ */
+function votesFromTitle(state: GameState, m: MinionState): number {
+  const title = effectiveTitle(m);
+  if (title === null) return 0;
+  const fewer = m.attached.reduce((n, p) => {
+    const f = p.statics.fewerTitleVotes;
+    if (f === undefined || f.title !== title) return n;
+    const another = state.seats.some((s) =>
+      s.minions.some((x) => x.id !== m.id && isReady(x) && effectiveTitle(x) === title),
+    );
+    return another ? n + f.fewer : n;
+  }, 0);
+  return Math.max(0, TITLE_VOTES[title] - fewer);
+}
+
+/**
  * How many votes this vampire has in `rf` — THE count. `votes` may go
  * either way; `for` and `against` may go only that way (a directed grant,
  * Protected District; Jason Newberry's "+2 when casting against a blood
@@ -3616,7 +3754,6 @@ export function vampireVotes(
   // 2 votes", which is not one of the eleven VampireTitles).
   const cardVotes = m.attached.reduce((n, p) => n + (p.statics.votes ?? 0), 0);
   const title = effectiveTitle(m);
-  const titleVotes = title === null ? 0 : TITLE_VOTES[title];
   // Global vote statics ("titled Brujah get +1 vote, Ventrue get −1",
   // New Carthage). CLAMPED at zero: a negative subtracts a Ventrue's
   // votes, it never hands their opponents votes against
@@ -3660,7 +3797,7 @@ export function vampireVotes(
   // or the skip throws it away first (docs/torpor-prey-design.md §4).
   const referendumRider = (rf.extraVotes ?? []).reduce((n, r) => {
     if (r.minion !== undefined && r.minion !== m.id) return n;
-    if (r.sect !== undefined && m.sect !== r.sect) return n;
+    if (r.sect !== undefined && m.sect !== r.sect && !r.alsoCounts?.includes(m.id)) return n;
     // "Each <clan> / each cardinal gets +1 vote" — read now, so a
     // vampire that left the ready region has lost it.
     if (r.clan !== undefined && (m.kind !== "vampire" || m.clan !== r.clan)) return n;
@@ -3678,7 +3815,7 @@ export function vampireVotes(
     : 0;
   const votes = Math.max(
     0,
-    titleVotes +
+    votesFromTitle(state, m) +
       cardVotes +
       // "…the acting vampire gets +X votes" (Political Struggle), kept after
       // the card that gave them has burned.
@@ -3748,10 +3885,9 @@ export function standingVotes(
   auras: readonly AuraInPlay[] = aurasInPlay(state),
 ): number {
   if (m.kind !== "vampire") return 0;
-  const title = effectiveTitle(m);
   return Math.max(
     0,
-    (title === null ? 0 : TITLE_VOTES[title]) +
+    votesFromTitle(state, m) +
       m.attached.reduce((n, p) => n + (p.statics.votes ?? 0), 0) +
       (m.votesGained ?? 0) +
       auraBonus(state, m, "votes", auras),
@@ -3862,7 +3998,13 @@ export function vampireMayVote(rf: ReferendumFrame, m: MinionState): boolean {
     return false;
   }
   // "Non-<sect> vampires cannot cast votes or ballots" (p. 28).
-  if (rf.voteRestriction && m.sect !== rf.voteRestriction.sect) return false;
+  if (
+    rf.voteRestriction &&
+    m.sect !== rf.voteRestriction.sect &&
+    !rf.voteRestriction.alsoCounts?.includes(m.id)
+  ) {
+    return false;
+  }
   // "CAMARILLA vampires cannot cast votes or ballots during this
   // referendum" (Investiture) — the inverse gate, beside its sibling.
   // Like it, it bars VAMPIRES casting; the Edge, the calling card and a
@@ -3894,7 +4036,7 @@ export function bloodVoteOfferFor(
 ): boolean {
   if (!isReady(m) || m.kind !== "vampire" || m.blood < 1) return false;
   if (offer.minCapacity !== undefined && capacityOf(m) <= offer.minCapacity) return false;
-  if (offer.sect !== undefined && m.sect !== offer.sect) return false;
+  if (offer.sect !== undefined && m.sect !== offer.sect && !offer.alsoCounts?.includes(m.id)) return false;
   const spent = rf.bloodVotesBought?.[m.id] ?? 0;
   return !(offer.maxBloodPerMinion !== undefined && spent >= offer.maxBloodPerMinion);
 }

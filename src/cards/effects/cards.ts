@@ -6,14 +6,15 @@
  * in config/supported.json (CLAUDE.md registry rules).
  */
 
-import type { ActionFrame, CardHandler, CardInstanceId, CardPlayFrame, ChoiceFrame, ConditionalStatic, MinionId, EngineOps, GameState, HandlerRegistry, LegalOption, MinionState, PermanentInPlay, PermanentStatics, PlayContext, PlayCostCardType, SeatId, VampireTitle } from "../../engine/index.ts";
-import { sequencingOrder, barsContracts, barsFrenzyCards, equipmentUseBarred, burnAnsweredAs, cannotDiablerize, blockEligibleSeats, blockWouldSucceed, bleedGateBlood, bleedBarred, canReact, reactionsBarred, unlockAndBlockUse, canAct, isMinionCardPlay, isGehennaTags, playCostFor, canGainBlood, capacityOf, CITY_TITLES, disciplinesOf, nextStriker, strikeForced, handSizeOf, minionHasTag, currentBleed, currentIntercept, currentStealth, findMinion, getMinion, getSeat, hasVoice, isReady, maneuverBarred, strikeManeuverBarred, noTimingWindow, playOptionId, predatorOf, preyOf, referendumOpenToPlay, untargetableBy, choosableAsActionResolves, vampireMayVote, voteGroup, leftToCast, equipmentMovable, locationsOf, actionDirectedAt, minionsDirectedAt, effectiveTitle, titleFitsSect, isOwnCard, ALL_DISCIPLINES, ALL_CLANS } from "../../engine/index.ts";
+import type { ActionFrame, CardHandler, CardInstanceId, CardPlayFrame, CardRequires, ChoiceFrame, ConditionalStatic, MinionId, EngineOps, GameState, HandlerRegistry, LegalOption, MinionState, PermanentInPlay, PermanentStatics, PlayContext, PlayCostCardType, ReferendumFrame, SeatId, VampireTitle } from "../../engine/index.ts";
+import { countedAsSect, isOfClan, isOfSect, meetsClanAsThough, meetsSectAsThough, sequencingOrder, barsContracts, barsFrenzyCards, weaponUseBarred, burnAnsweredAs, cannotDiablerize, blockEligibleSeats, blockWouldSucceed, bleedGateBlood, bleedBarred, canReact, reactionsBarred, unlockAndBlockUse, canAct, isMinionCardPlay, isGehennaTags, playCostFor, canGainBlood, capacityOf, CITY_TITLES, disciplinesOf, nextStriker, strikeForced, handSizeOf, minionHasTag, currentBleed, currentIntercept, currentStealth, findMinion, getMinion, getSeat, hasVoice, isReady, maneuverBarred, strikeManeuverBarred, noTimingWindow, playOptionId, predatorOf, preyOf, referendumOpenToPlay, untargetableBy, choosableAsActionResolves, vampireMayVote, voteGroup, leftToCast, equipmentMovable, locationsOf, actionDirectedAt, minionsDirectedAt, effectiveTitle, titleFitsSect, isOwnCard, ALL_DISCIPLINES, ALL_CLANS } from "../../engine/index.ts";
 import {
   allocToParams,
   applyReferendumRiders,
   askAmong,
   stillAmong,
   cannotBeEquipped,
+  cardRequires,
   compileSpec,
   enumerateAllocations,
   parseAlloc,
@@ -3270,16 +3271,21 @@ export const cardSpecs: CardSpec[] = [
     modes: [{ level: "basic", discipline: null, retainerLife: 1, effects: [] }],
   },
   {
-    // "Changeling with 1 life. This Malkavian gets +1 bleed."  The clan
-    //  clause is a REQUIREMENT on who may employ it, not a filter on the
-    //  static — a Changeling Muse only ever sits on a Malkavian.
+    // "Changeling with 1 life. This Malkavian gets +1 bleed."  The clan is
+    //  a requirement on who may employ it, and a filter on the bonus: Mata
+    //  Hari can employ it as if she were a Malkavian, but gets no bleed from
+    //  the card in play [LSJ 20101013]. docs/red-list-design.md §8
     krcgId: 100338,
     name: "Childling Muse",
     cardType: "retainer",
     bloodCost: 0,
     poolCost: 1,
     requiresClan: ["Malkavian"],
-    permanent: { where: "bearer", statics: { bleed: 1 }, tags: ["changeling"] },
+    permanent: {
+      where: "bearer",
+      statics: { conditional: [{ bleed: 1, bearerClan: "Malkavian" }] },
+      tags: ["changeling"],
+    },
     usable: [],
     modes: [{ level: "basic", discipline: null, retainerLife: 1, effects: [] }],
   },
@@ -6944,11 +6950,16 @@ export const cardSpecs: CardSpec[] = [
     krcgId: 102259,
     name: "Saulot's Healing Touch",
     cardType: "master",
+    clanSymbol: ["Salubri"],
     bloodCost: 0,
     unique: true,
     permanent: {
       where: "bearer",
-      statics: { rescueDiscount: { amount: 2, notClan: "Tremere", bonusBlood: 1 } },
+      // "This SALUBRI", in both clauses.
+      statics: {
+        rescueDiscount: { amount: 2, notClan: "Tremere", bonusBlood: 1 },
+        onlyForBearer: { clan: "Salubri" },
+      },
       tags: ["Saulot's Healing Touch"],
       attach: { scope: "own", kind: "vampire", clan: "Salubri" },
       exclusiveKey: "archetype",
@@ -6968,6 +6979,7 @@ export const cardSpecs: CardSpec[] = [
     krcgId: 100979,
     name: "Infernal Pact",
     cardType: "master",
+    clanSymbol: ["Tremere antitribu"],
     bloodCost: 0,
     poolCost: 1,
     unique: true,
@@ -7100,12 +7112,15 @@ export const cardSpecs: CardSpec[] = [
     krcgId: 102258,
     name: "Saulot's Guiding Wisdom",
     cardType: "master",
+    clanSymbol: ["Salubri"],
     bloodCost: 0,
     poolCost: 1,
     unique: true,
     permanent: {
       where: "bearer",
-      statics: { votes: 2 },
+      // "This SALUBRI can lock …". On Mata Hari the card gives nothing at
+      // all: its title would replace her own, which is worth 2 votes too.
+      statics: { votes: 2, onlyForBearer: { clan: "Salubri" } },
       tags: ["Saulot's Guiding Wisdom"],
       attach: { scope: "own", kind: "vampire", clan: "Salubri", sect: "independent" },
       exclusiveKey: "archetype",
@@ -8399,6 +8414,7 @@ export const cardSpecs: CardSpec[] = [
     krcgId: 101989,
     name: "Toreador Grand Ball",
     cardType: "master",
+    clanSymbol: ["Toreador"],
     bloodCost: 0,
     poolCost: 1,
     permanent: {
@@ -8493,12 +8509,14 @@ export const cardSpecs: CardSpec[] = [
     krcgId: 102257,
     name: "Saulot's Avenging Fist",
     cardType: "master",
+    clanSymbol: ["Salubri"],
     bloodCost: 0,
     poolCost: 2,
     unique: true,
     permanent: {
       where: "bearer",
-      statics: { strength: 1 },
+      // "This SALUBRI", in both clauses.
+      statics: { strength: 1, onlyForBearer: { clan: "Salubri" } },
       tags: ["Saulot's Avenging Fist"],
       attach: { scope: "own", kind: "vampire", clan: "Salubri" },
       exclusiveKey: "archetype",
@@ -8540,6 +8558,7 @@ export const cardSpecs: CardSpec[] = [
     krcgId: 101487,
     name: "Priority Contract",
     cardType: "master",
+    clanSymbol: ["Banu Haqim"],
     bloodCost: 0,
     poolCost: 0,
     unique: true,
@@ -8550,7 +8569,9 @@ export const cardSpecs: CardSpec[] = [
       tags: ["Priority Contract", "contract"],
       attach: { scope: "prey" },
       rushGrant: {
-        who: { scope: "chosen" },
+        // "The chosen ASSAMITE can enter combat": the action requires one
+        // [LSJ 20080604], so Mata Hari can be chosen but can't use it.
+        who: { scope: "chosen", clan: "Banu Haqim" },
         target: { scope: "bearer" },
         stealth: 1,
       },
@@ -8924,7 +8945,10 @@ export const cardSpecs: CardSpec[] = [
     // charged nothing, because compileActionCard dropped `poolCost`.
     poolCost: 1,
     unique: true,
-    requiresTitle: ["bishop", "archbishop", "priscus", "cardinal", "regent"],
+    // "Requires a titled Sabbat vampire": a sect and a title, not a list of
+    // the Sabbat titles, so Mata Hari can play it with her own 2 votes.
+    requiresSect: ["sabbat"],
+    requiresTitled: true,
     usable: [],
     modes: [
       {
@@ -9352,6 +9376,9 @@ export const cardSpecs: CardSpec[] = [
           {
             kind: "attachSelf",
             unlockActor: true,
+            // "This SABBAT VAMPIRE gets +1 intercept": the whole of what
+            // it does in play (`onlyForBearer`).
+            statics: { onlyForBearer: { sect: "sabbat" } },
             conditional: [{ intercept: 1, directedAtController: true }],
           },
         ],
@@ -9596,6 +9623,8 @@ export const cardSpecs: CardSpec[] = [
     permanent: {
       where: "bearer",
       statics: {
+        // "This ANARCH", in both clauses.
+        onlyForBearer: { sect: "anarch" },
         alliesCannotBlock: true,
         playCostMod: {
           amount: 1,
@@ -10685,13 +10714,20 @@ export const cardSpecs: CardSpec[] = [
     krcgId: 101780,
     name: "Sight Beyond Sight",
     cardType: "master",
+    clanSymbol: ["Salubri"],
     // The printed burn option icon (p. 17) — the only card in the pool
     // that carries it. docs/burn-option-design.md
     burnOption: true,
     bloodCost: 0,
     poolCost: 0,
     unique: true,
-    permanent: { where: "bearer", statics: { intercept: 1 }, tags: [], attachClan: "Salubri" },
+    // "This SALUBRI gets +1 intercept".
+    permanent: {
+      where: "bearer",
+      statics: { intercept: 1, onlyForBearer: { clan: "Salubri" } },
+      tags: [],
+      attachClan: "Salubri",
+    },
     usable: [],
     modes: [{ level: "basic", discipline: null, effects: [] }],
   },
@@ -12128,7 +12164,8 @@ export const cardSpecs: CardSpec[] = [
       where: "bearer",
       statics: { combatRoundDamage: { amount: 1, ranged: true } },
       tags: ["mortal"],
-      retainerAbilities: { breakBlock: { life: 1 } },
+      // "If this ANARCH is blocked": the retainer's damage names nobody.
+      retainerAbilities: { breakBlock: { life: 1, bearerSect: "anarch" } },
     },
     usable: [],
     modes: [{ level: "basic", discipline: null, retainerLife: 3, effects: [] }],
@@ -14035,6 +14072,21 @@ export const cardSpecs: CardSpec[] = [
       },
       vulnerableTo: { who: {}, outcome: "steal" },
     },
+    usable: [],
+    modes: [{ level: "basic", discipline: null, effects: [] }],
+  },
+
+  // --- Bundle J, wave J7 (docs/red-list-design.md §1, §8). ---
+  {
+    // "Unique location. Lock to move blood, equipment and/or retainers between
+    //  any two ready vampires you control. Cannot be used during an action."
+    krcgId: 100908,
+    name: "Heidelberg Castle, Germany",
+    cardType: "master",
+    bloodCost: 0,
+    poolCost: 2,
+    unique: true,
+    permanent: { where: "seat", statics: {}, tags: ["location"], moveBetweenVampires: true },
     usable: [],
     modes: [{ level: "basic", discipline: null, effects: [] }],
   },
@@ -16598,7 +16650,9 @@ export const cardSpecs: CardSpec[] = [
     requiresSect: ["anarch"],
     permanent: {
       where: "bearer",
-      statics: { votes: 1 },
+      // "This ANARCH gets 1 additional vote", "this anarch can burn 1 blood",
+      // "if this anarch goes to torpor": every clause names one.
+      statics: { votes: 1, onlyForBearer: { sect: "anarch" } },
       tags: ["Firebrand"],
       exclusiveKey: "Firebrand",
       // The bearer pays, and the vampire who unlocks is somebody else.
@@ -16709,11 +16763,13 @@ export const cardSpecs: CardSpec[] = [
     krcgId: 100018,
     name: "Aching Beauty",
     cardType: "master",
+    clanSymbol: ["Toreador"],
     bloodCost: 0,
     poolCost: 2,
     permanent: {
       where: "bearer",
-      statics: { blockedPoolToll: { amount: 1 } },
+      // "If this TOREADOR is blocked".
+      statics: { blockedPoolToll: { amount: 1 }, onlyForBearer: { clan: "Toreador" } },
       tags: ["Aching Beauty"],
       // "a Toreador" with no "you control": any Methuselah's, and the card
       // answers to whoever played it (p. 16).
@@ -16729,6 +16785,7 @@ export const cardSpecs: CardSpec[] = [
     krcgId: 100101,
     name: "Artistically Inept",
     cardType: "master",
+    clanSymbol: ["Brujah"],
     bloodCost: 0,
     poolCost: 1,
     permanent: {
@@ -17217,14 +17274,16 @@ export const cardSpecs: CardSpec[] = [
     permanent: {
       where: "bearer",
       statics: {
-        bleed: 1,
-        opposingInterceptPenalty: { amount: 1, kinds: ["ally"], younger: true },
+        // "This ANARCH gets +1 bleed", "against this ANARCH": another
+        // sect's bearer gets neither (p. 41).
+        conditional: [{ bleed: 1, bearerSect: "anarch" }],
+        opposingInterceptPenalty: { amount: 1, kinds: ["ally"], younger: true, bearerSect: "anarch" },
       },
       tags: ["vehicle"],
       vulnerableTo: {
         who: { kind: "vampire" },
         cost: { pool: 1 },
-        bearerPenalty: { lock: true, skipNextUnlock: true },
+        bearerPenalty: { lock: true, skipNextUnlock: true, bearerSect: "anarch" },
       },
     },
     usable: [],
@@ -18215,7 +18274,9 @@ export const cardSpecs: CardSpec[] = [
           { kind: "actionStealth", amount: 1 },
           {
             kind: "attachSelf",
-            bleed: 1,
+            // "This ASSAMITE gets +1 bleed". The pool is the player's, and
+            // the card burns on anybody.
+            conditional: [{ bleed: 1, bearerClan: "Banu Haqim" }],
             unlockActor: true,
             burnAtControllerUnlock: true,
             poolWhenPreyOusted: 4,
@@ -19775,11 +19836,61 @@ export const cardSpecs: CardSpec[] = [
           {
             kind: "afterResolutionAttach",
             tags: ["shadowCloak"],
-            statics: { untargetableExceptDiscipline: "aus" },
+            statics: { untargetableExceptDiscipline: { discipline: "aus", level: "basic" } },
             burnInUnlockPhase: true,
           },
         ],
       },
+    ],
+  },
+  // --- Bundle J, wave J4 (docs/red-list-design.md §1, §8). ---
+  {
+    // "[obf] Only usable at the end of a successful action (after resolving
+    //  the action). Put this card on this acting vampire. Minions without
+    //  Auspex [aus] cannot perform actions directed at the vampire with this
+    //  card. Burn this card during your next unlock phase.
+    //  [OBF] As above, but minions without superior Auspex [AUS] cannot
+    //  perform actions directed at this vampire."
+    // After every combat, and still during the action [PIB 20150915]
+    // [LSJ 19981028] [ANK 20190425].
+    krcgId: 101804,
+    name: "Sleep Unseen",
+    cardType: "actionModifier",
+    bloodCost: 1,
+    usable: ["afterResolutionByActor", "ifActionSucceeded"],
+    modes: (["basic", "superior"] as const).map((level) => ({
+      level,
+      discipline: "obf",
+      effects: [
+        {
+          kind: "afterResolutionAttach" as const,
+          tags: ["sleepUnseen"],
+          statics: { untargetableExceptDiscipline: { discipline: "aus", level } },
+          burnInUnlockPhase: true,
+        },
+      ],
+    })),
+  },
+  {
+    // "Only usable by a ready unlocked vampire other than the acting minion.
+    //  Only usable after a combat between the acting minion you control and a
+    //  blocking minion.
+    //  [obf] Lock this vampire. This vampire enters combat with the blocking
+    //  minion. The first round of this new combat, the blocking minion cannot
+    //  strike.
+    //  [OBF] As above, with an optional press."
+    // The mirror of Fast Reaction, with the same rulings: not with a combat
+    // queued [RTR 20020501], the first combat's "after combat" effects are
+    // lost [LSJ 19980109], and not against a vampire on its way to torpor
+    // [LSJ 20100604-1].
+    krcgId: 100916,
+    name: "Hidden Lurker",
+    cardType: "actionModifier",
+    bloodCost: 0,
+    usable: ["afterBlockCombatByActor", "byOtherUnlockedVampire"],
+    modes: [
+      { level: "basic", discipline: "obf", effects: [{ kind: "reactAfterBlockCombat", press: 0, against: "blocker" }] },
+      { level: "superior", discipline: "obf", effects: [{ kind: "reactAfterBlockCombat", press: 1, against: "blocker" }] },
     ],
   },
   {
@@ -20217,7 +20328,8 @@ export const cardSpecs: CardSpec[] = [
       store: {
         faceUp: false,
         fillOnEntry: { from: "hand", count: "all", requires: "pro" },
-        playableFrom: { bearer: true },
+        // "This GANGREL can play these cards".
+        playableFrom: { bearer: true, clan: "Gangrel" },
         burnWhenEmpty: true,
       },
     },
@@ -23725,7 +23837,8 @@ export const cardSpecs: CardSpec[] = [
         discipline: null,
         effects: [
           { kind: "actionStealth", amount: 1 },
-          { kind: "attachSelf", tags: ["blackHand"] },
+          // "This SABBAT VAMPIRE is Black Hand".
+          { kind: "attachSelf", tags: ["blackHand"], statics: { onlyForBearer: { sect: "sabbat" } } },
           { kind: "actionGainBlood", amount: 1 },
         ],
       },
@@ -24663,6 +24776,7 @@ export const cardSpecs: CardSpec[] = [
     krcgId: 102110,
     name: "Ventrue Investment",
     cardType: "master",
+    clanSymbol: ["Ventrue antitribu"],
     bloodCost: 0,
     poolCost: 0,
     permanent: {
@@ -24685,6 +24799,7 @@ export const cardSpecs: CardSpec[] = [
     krcgId: 100143,
     name: "Bay and Howl",
     cardType: "master",
+    clanSymbol: ["Gangrel antitribu"],
     bloodCost: 0,
     poolCost: 0,
     usable: [],
@@ -25073,6 +25188,7 @@ export const cardSpecs: CardSpec[] = [
     krcgId: 101933,
     name: "Talons of the Dead",
     cardType: "master",
+    clanSymbol: ["Gangrel antitribu"],
     bloodCost: 0,
     poolCost: 2,
     unique: true,
@@ -25236,6 +25352,125 @@ export const cardSpecs: CardSpec[] = [
         level: "basic",
         discipline: null,
         effects: [{ kind: "noBloodHunt" }, { kind: "unlockActor" }],
+      },
+    ],
+  },
+  // --- Bundle J, wave J6 (docs/red-list-design.md §1, §8): the unlock
+  //     phase. ---
+  {
+    // "Unique master.
+    //  Put this card on a vampire. During his or her controller's unlock
+    //  phase, the vampire with this card either burns 1 blood or is burned
+    //  (the controller's choice). The vampire with this card can move it to
+    //  any other vampire as a +1 stealth Ⓓ action."
+    //
+    // "A vampire" is anybody's, in torpor too. The card stays its player's
+    // (p. 16), and the vampire's controller chooses and acts.
+    krcgId: 101822,
+    name: "Society of Leopold",
+    cardType: "master",
+    bloodCost: 0,
+    poolCost: 0,
+    unique: true,
+    permanent: {
+      where: "bearer",
+      statics: {},
+      tags: [],
+      attach: { scope: "any", kind: "vampire" },
+      bearerBurnsBloodOrIsBurned: 1,
+      grantedAction: { do: "moveThisCard", actors: "bearer", stealth: 1, directed: true },
+    },
+    usable: [],
+    modes: [{ level: "basic", discipline: null, effects: [] }],
+  },
+  {
+    // "Requires a prince or justicar.
+    //  Choose one or more Methuselahs. Successful referendum means each chosen
+    //  Methuselah gets a threat counter. Each Methuselah burns 1 pool for each
+    //  threat counter he or she has during his or her unlock phase. A
+    //  Methuselah may never have more than two threat counters, and he or she
+    //  may burn the Edge to burn all the threat counters he or she has."
+    //
+    // The Edge's pool, and then the Edge itself, come before the counters burn
+    // any pool [TOM 19951214-1]. With every Methuselah at two, there's nobody
+    // to choose, and the card can't be played [LSJ 20100129] [ANK 20191228].
+    krcgId: 101668,
+    name: "Sabbat Threat",
+    cardType: "politicalAction",
+    bloodCost: 0,
+    requiresTitle: ["prince", "justicar"],
+    usable: [],
+    modes: [
+      {
+        level: "basic",
+        discipline: null,
+        effects: [{ kind: "refSeatCounters", counter: "threat", max: 2, unlockPool: 1 }],
+      },
+    ],
+  },
+  // --- Bundle K, wave K1 (docs/laibon-design.md §1, §8). ---
+  {
+    // "Unique location. During your master phase, you can lock this card to
+    //  get +1 master phase action."
+    krcgId: 101355,
+    name: "The Parthenon",
+    cardType: "master",
+    bloodCost: 0,
+    poolCost: 2,
+    unique: true,
+    permanent: { where: "seat", statics: {}, tags: ["location"], lockForMasterAction: 1 },
+    usable: [],
+    modes: [{ level: "basic", discipline: null, effects: [] }],
+  },
+  {
+    // "[Osebo] +1 stealth action. Put this card on the acting Osebo. This
+    //  Osebo gets +1 strength. A minion can have only one Enforcer."
+    //
+    // "This OSEBO": a bearer who changes clan gets nothing (`onlyForBearer`,
+    // as on Abbot).
+    krcgId: 100642,
+    name: "Enforcer",
+    cardType: "action",
+    bloodCost: 0,
+    requiresClan: ["Osebo"],
+    permanent: { where: "bearer", statics: {}, tags: [], exclusiveKey: "Enforcer" },
+    usable: [],
+    modes: [
+      {
+        level: "basic",
+        discipline: null,
+        effects: [
+          { kind: "actionStealth", amount: 1 },
+          { kind: "attachSelf", strength: 1, statics: { onlyForBearer: { clan: "Osebo" } } },
+        ],
+      },
+    ],
+  },
+  {
+    // "Requires a ready Laibon.
+    //  [aus] [REACTION] Reduce a bleed against you by 1.
+    //  [AUS] [ACTION MODIFIER] Only usable during a bleed action. +1 bleed
+    //  (limited)."
+    krcgId: 100062,
+    name: "Ancestor's Insight",
+    cardType: "modifierOrReaction",
+    bloodCost: 0,
+    requiresSect: ["laibon"],
+    usable: [],
+    modes: [
+      {
+        level: "basic",
+        discipline: "aus",
+        role: "reaction",
+        usable: ["bleedTargetsYou"],
+        effects: [{ kind: "modifyBleed", amount: -1, limited: false }],
+      },
+      {
+        level: "superior",
+        discipline: "aus",
+        role: "modifier",
+        usable: ["onlyDuringBleed"],
+        effects: [{ kind: "modifyBleed", amount: 1, limited: true }],
       },
     ],
   },
@@ -26151,7 +26386,7 @@ export const cryptSpecs: CardSpec[] = [
   // asked by `lockBlockerForBlocking`. A card counts if any of its modes
   // requires Auspex (owner ruling 2026-12-02).
   flatCrypt(200877, "Lucubratio (G4)", {
-    blockLockDiscard: { discipline: "aus" },
+    blockLockPrice: { discardRequiring: "aus" },
   }),
   // "Sabbat bishop: Once each action, Paul can remove the top card of your
   // crypt from the game to get +1 intercept or +1 stealth."
@@ -26975,6 +27210,184 @@ export const cryptSpecs: CardSpec[] = [
   cryptPerm(200399, "Echo (G4)", {
     statics: { conditional: [{ strength: 1, inCombatWith: { redList: true } }] },
   }),
+  // --- Bundle J, wave J3 (docs/red-list-design.md §1, §8). ---
+  // "Camarilla Ventrue Justicar: Lucinde can enter combat with any ready
+  //  non-Camarilla vampire controlled by another Methuselah as a Ⓓ action.
+  //  During your unlock phase, you can burn the Edge to give Lucinde 1 blood
+  //  from the blood bank."
+  {
+    ...rushCrypt(200873, "Lucinde, Alastor (G3)", { targets: "vampire", othersOnly: true, notSect: "camarilla" }),
+    permanent: { where: "bearer", statics: {}, tags: [], unlockBloodForEdge: 1 },
+  },
+  // "Independent: Antara gets +1 intercept against Sabbat vampires. He burns
+  //  1 blood after any Methuselah plays a Gehenna event. Blood cursed."
+  cryptPerm(200108, "Antara (G4)", {
+    statics: {
+      conditional: [{ intercept: 1, actingMinion: { kind: "vampire", sect: "sabbat" } }],
+      cannotDiablerize: true,
+    },
+    gehennaBurnsBlood: 1,
+  }),
+  // "Camarilla: Minions opposing Germaine in combat cannot use weapons.
+  //  Germaine can enter combat with any Toreador controlled by another
+  //  Methuselah as a Ⓓ action." The clan, not Toreador antitribu.
+  rushCrypt(200292, "Count Germaine (G4)", { targets: "vampire", clans: ["Toreador"], othersOnly: true }, {
+    opposingCannotUseWeapons: true,
+  }),
+  // "Advanced, Independent: Germaine gets +2 bleed against a Methuselah who
+  //  controls a titled non-Independent, non-Anarch vampire. Red List.
+  //  [MERGED] Anarch: Germaine gets 1 optional press each combat."
+  {
+    ...cryptPerm(200293, "Count Germaine (G4 ADV)", {
+      statics: {
+        conditional: [
+          { bleed: 2, actionKinds: ["bleed"], controller: { targetControlsTitled: { notSects: ["independent", "anarch"] } } },
+        ],
+        mergedPressPerCombat: 1,
+      },
+      tags: ["redList"],
+    }),
+    merged: { sect: "anarch" },
+  },
+  // "Camarilla Prince of Washington, D.C.: Marcus can burn a retainer as a +1
+  //  stealth Ⓓ action. While Marcus is ready and a prince, Sabbat vampires you
+  //  control get +1 bleed when bleeding a Methuselah who controls a ready
+  //  Camarilla vampire."
+  cryptPerm(200915, "Marcus Vitel (G3)", {
+    grantedAction: { do: "burnPermanent", what: "retainer", directed: true, stealth: 1 },
+    aura: {
+      scope: "controller",
+      sect: "sabbat",
+      whileHolderReady: true,
+      whileHolderTitle: "prince",
+      conditional: [{ bleed: 1, actionKinds: ["bleed"], controller: { targetControlsReadySect: "camarilla" } }],
+    },
+  }),
+  // "Advanced, Sabbat: Any Brujah can enter combat with Marcus as a Ⓓ action.
+  //  [MERGED] While he is ready and Sabbat, Sabbat vampires you control get +1
+  //  bleed against a Methuselah who controls a ready Camarilla vampire." He's
+  //  one of them himself. The sect is the advanced card's own [ANK 20180524],
+  //  so the merge line gives no trait.
+  {
+    ...cryptPerm(200916, "Marcus Vitel (G3 ADV)", {
+      rushGrant: { who: { scope: "any", kind: "vampire", clan: "Brujah" }, target: { scope: "bearer" } },
+      aura: {
+        scope: "controller",
+        sect: "sabbat",
+        whileMerged: true,
+        whileHolderReady: true,
+        whileHolderSect: "sabbat",
+        conditional: [{ bleed: 1, actionKinds: ["bleed"], controller: { targetControlsReadySect: "camarilla" } }],
+      },
+    }),
+    merged: {},
+  },
+  // --- Bundle J, wave J4 (docs/red-list-design.md §1, §8). ---
+  // "Sabbat: When Skidmark is acting, you do not replace any cards you play
+  //  until the end of the action."
+  flatCrypt(201295, "Skidmark (G4)", { holdsReplacementsWhileActing: true }),
+  // "Camarilla Prince of Houston: Once each turn, when Lucas blocks an action,
+  //  he may burn a blood instead of locking for the successful block (before
+  //  combat occurs)." Once in each player's turn [ANK 20180719-4].
+  flatCrypt(200868, "Lucas Halton (G3)", { blockLockPrice: { burnsBlood: 1 } }),
+  // --- Bundle J, wave J5 (docs/red-list-design.md §1, §8). ---
+  // "Camarilla Tremere Justicar: If there are any other justicars ready,
+  //  Anastasz gets 1 fewer vote from his justicar title. Anastasz may steal 1
+  //  blood as a ranged strike." Off an ally, that's life (p. 33).
+  cryptPerm(200078, "Anastasz di Zagreb (G3)", {
+    statics: { fewerTitleVotes: { title: "justicar", fewer: 1 } },
+    ownStrike: { steal: 1 },
+  }),
+  // "Camarilla: Once each combat, if the range is long, Juggler may burn 1
+  //  blood to strike: dodge and gain an additional strike (limited). Once each
+  //  combat, Juggler can burn 1 blood to get a maneuver."
+  cryptPerm(200733, "Juggler (G3)", {
+    statics: { maneuverForBloodPerCombat: 1 },
+    grantsStrikePerCombat: { kind: "dodge", bloodCost: 1, longRangeWithAdditional: true },
+  }),
+  // "Camarilla Brujah Justicar: Jaroslav inflicts +2 damage with melee
+  //  weapons. He can inflict 1 damage on each of your prey's Sabbat vampires as
+  //  a Ⓓ action. +1 intercept."
+  cryptPerm(200678, "Jaroslav Pascek (G3)", {
+    statics: { meleeWeaponDamage: 2, intercept: 1 },
+    grantedAction: { do: "damagePreysVampires", targetSect: "sabbat", amount: 1, directed: true },
+  }),
+  // --- Bundle J, wave J6 (docs/red-list-design.md §1, §8). ---
+  // "Sabbat. Red List: Jayne gets an additional +1 stealth when hunting, but
+  //  -1 stealth on any other actions. If Jayne is ready during your unlock
+  //  phase and the Society of Leopold is in play, you may move the Society to
+  //  any ready vampire."
+  cryptPerm(200683, "Jayne Jonestown (G4)", {
+    statics: {
+      conditional: [
+        { stealth: 1, actionKinds: ["hunt"] },
+        {
+          stealth: -1,
+          actionKinds: ["bleed", "leaveTorpor", "diablerize", "rescue", "equip", "becomeAnarch", "cardEffect"],
+        },
+      ],
+    },
+    tags: ["redList"],
+    unlockMoveNamedCard: "Society of Leopold",
+  }),
+  // "Independent: During your unlock phase, any Giovanni older than the oldest
+  //  ready Giovanni you control can burn 1 blood to steal Benedict. He cannot
+  //  block undirected actions."
+  cryptPerm(200189, "Benedict Giovanni, Agent (G4)", {
+    statics: { cannotBlockUndirected: true },
+    stolenByOlder: { clan: "Giovanni", blood: 1 },
+  }),
+  // --- Bundle J, wave J7 (docs/red-list-design.md §1, §8). ---
+  // "Independent. Red List: Rabbat may send a vampire to torpor or burn an ally
+  //  as a strike. If she hunts, you may move 1 of the blood she gains to your
+  //  pool. She cannot take directed actions or block actions that aren't
+  //  directed at her or at a card on her."
+  cryptPerm(201147, "Rabbat, The Sewer Goddess (G4)", {
+    statics: { cannotTakeDirectedActions: true, blocksOnlyForSelf: true },
+    tags: ["redList"],
+    ownStrike: { torporOrBurn: true },
+    huntBloodToPool: true,
+  }),
+  // --- Bundle J, wave J8 (docs/red-list-design.md §1, §8). ---
+  // "Independent. 2 votes (titled): You and Mata Hari can play cards requiring
+  //  a sect and/or clan as if she were of that required sect and/or clan. Red
+  //  List."
+  // The votes come from the registry's title. The rest is Gem Ghastly's
+  // static for every sect and clan: her own plays through
+  // `requirementRefusal`, her Methuselah's masters through
+  // `controllerRefusal`, and each effect through `isOfSect` and `isOfClan`.
+  cryptPerm(200955, "Mata Hari (G4)", {
+    statics: { playsAsAny: { sect: true, clan: true, controllerToo: true } },
+    tags: ["redList"],
+  }),
+  // --- Bundle K, wave K1 (docs/laibon-design.md §1, §8). ---
+  // "Laibon: +1 strength."
+  flatCrypt(201349, "Tatu Sawosa (G4)", { strength: 1 }),
+  // "Laibon: +1 bleed."
+  flatCrypt(200066, "Amavi (G4)", { bleed: 1 }),
+  // "Laibon: Batsheva gets +1 strength in combat with a Tzimisce."
+  condCrypt(200176, "Batsheva (G4)", [{ strength: 1, inCombatWith: { clan: "Tzimisce" } }]),
+  // "Laibon magaji: Once each action, Cesewayo may burn 1 blood to get +1
+  //  intercept."
+  cryptPerm(200262, "Cesewayo (G4)", { interceptForBlood: { blood: 1, amount: 1 } }),
+  // "Laibon: Aren gets +1 stealth on political actions. Any vampire casting
+  //  votes or ballots against a referendum called by Aren burns 1 blood when
+  //  the results are tallied."
+  condCrypt(200130, "Aren, Priest of Eshu (G4)", [{ stealth: 1, actionCardTypes: ["politicalAction"] }], {
+    tallyTaxAgainst: { blood: 1 },
+  }),
+  // "Laibon: Nangila may enter combat with a minion controlled by another
+  //  Methuselah as a Ⓓ action. While Nangila is ready, your hand size is one
+  //  card larger."
+  rushCrypt(
+    201036,
+    "Nangila Were (G4)",
+    { targets: "minion", othersOnly: true },
+    { conditional: [{ handSize: 1, whileReady: true }] },
+  ),
+  // "Laibon: Khalu may burn 5 blood to cancel a minion card played by your
+  //  predator or prey as it is played (no cost is paid)."
+  cryptPerm(200779, "Khalu (G3)", { cancelMinionCardForBlood: { blood: 5 } }),
 ];
 
 /** A crypt card whose whole ability is unconditional statics. */
@@ -27697,7 +28110,7 @@ const layLow: CardHandler = {
     // option belongs to its controller and to nobody else.
     if (!victim) return refuseAll(ctx, "window", "a blood hunt about to burn your anarch");
     if (victim.controller !== ctx.seat) return refuseAll(ctx, "actor", "the vampire being burned");
-    if (victim.kind !== "vampire" || victim.sect !== "anarch") {
+    if (victim.kind !== "vampire" || !meetsSectAsThough(victim, ["anarch"])) {
       return refuseAll(ctx, "sect", "anarch");
     }
     const variant = ctx.combat ? "combat" : "actionModifier";
@@ -28436,7 +28849,7 @@ const taintedVitae: CardHandler = {
     const out: LegalOption[] = [];
     if (getSeat(ctx.state, ctx.seat).minions.length === 0) refuse(ctx, "actor");
     for (const m of getSeat(ctx.state, ctx.seat).minions) {
-      if (m.kind !== "vampire" || m.clan !== "Ministry") {
+      if (m.kind !== "vampire" || !meetsClanAsThough(m, ["Ministry"])) {
         refuse(ctx, "clan", "Ministry");
         continue;
       }
@@ -31301,8 +31714,8 @@ const magnum44: CardHandler = {
     // nowhere, so a disarmed bearer could still fire the gun AND take its
     // maneuver. Placed at the same point for the same reason: both the
     // maneuver and the strike are uses of the equipment
-    // (docs/ledger-closeout.md §6).
-    if (equipmentUseBarred(cf, side)) return [];
+    // (docs/ledger-closeout.md §6). Count Germaine bars weapons alone.
+    if (weaponUseBarred(ctx.state, cf, side)) return [];
     if (ctx.window === "combat.range") {
       if (cf.awaiting !== side) return [];
       // A bar on the maneuver's direction (Drawing Out the Beast) covers
@@ -31923,7 +32336,8 @@ const banishment: CardHandler = {
 function titleGrant(opts: {
   name: string;
   title: VampireTitle;
-  eligible: (m: MinionState) => boolean;
+  /** `requires`: who counts as what for this card (Mata Hari, `isOfSect`). */
+  eligible: (m: MinionState, requires: CardRequires) => boolean;
   voteBonusClan?: string;
   /** "In this referendum, each ready CARDINAL gets one additional vote"
    *  (Investiture). */
@@ -31936,21 +32350,32 @@ function titleGrant(opts: {
   // "A vampire must belong to the appropriate sect to receive a title"
   // (p. 39), whether or not the card says it: four of the Justicars print
   // no "Camarilla". docs/anarchs-design.md §8.2
-  const eligible = (m: MinionState): boolean => opts.eligible(m) && titleFitsSect(m.sect, opts.title);
+  const spec = specByName(opts.name);
+  const requiresOf = (frame: ReferendumFrame): CardRequires =>
+    cardRequires(spec, frame.caller, frame.callingMinion);
+  const eligible = (m: MinionState, frame: ReferendumFrame): boolean => {
+    const requires = requiresOf(frame);
+    return (
+      opts.eligible(m, requires) &&
+      (titleFitsSect(m.sect, opts.title) ||
+        (requires.sects ?? []).some((s) => isOfSect(m, s, requires) && titleFitsSect(s, opts.title)))
+    );
+  };
   return {
-    ...compileSpec(specByName(opts.name)),
+    ...compileSpec(spec),
     isTitleGrant: true,
     referendumTerms(frame, state) {
       const options: LegalOption[] = [];
       for (const s of state.seats) {
         if (s.ousted) continue;
         for (const m of s.minions) {
-          if (m.kind !== "vampire" || !eligible(m)) continue;
+          if (m.kind !== "vampire" || !eligible(m, frame)) continue;
           options.push({
             id: `terms:${m.id}`,
             kind: "chooseTerms",
             label: `Grant ${opts.title} to ${m.name} (${s.id})`,
             params: { target: m.id },
+            ...(titleFitsSect(m.sect, opts.title) ? {} : { idle: true as const }),
           });
         }
       }
@@ -31958,7 +32383,13 @@ function titleGrant(opts: {
     },
     referendumSetup(frame, state) {
       // "During this referendum, non-<sect> vampires cannot cast votes."
-      if (opts.restrictSect) frame.voteRestriction = { sect: opts.restrictSect };
+      if (opts.restrictSect) {
+        const also = countedAsSect(state, opts.restrictSect, requiresOf(frame));
+        frame.voteRestriction = {
+          sect: opts.restrictSect,
+          ...(also.length > 0 ? { alsoCounts: also } : {}),
+        };
+      }
       // Every "in this referendum" vote rider goes through the ONE helper the
       // spec-compiled cards use, so the Justicars' clan bonus and a Praxis
       // Seizure's are the same code (docs/in-this-referendum-design.md §2).
@@ -31974,7 +32405,7 @@ function titleGrant(opts: {
       const m = target ? findMinion(ops.state, target) : null;
       // The chosen vampire must still qualify: `eligible` is the card's own
       // clause, "ready" only where it prints it (the Justicars) (§6.7).
-      if (!m || !eligible(m) || !cardId) {
+      if (!m || !eligible(m, frame) || !cardId) {
         // No valid target (none chosen, or it left play): burn the held card.
         if (cardId) ops.emit({ type: "CardBurned", cardId, name: opts.name });
         return;
@@ -32033,7 +32464,7 @@ const cardinalBenediction = titleGrant({
   name: "Cardinal Benediction",
   title: "cardinal",
   // "Choose a Sabbat vampire with capacity 7 or more" — no "ready" (§6.7).
-  eligible: (m) => m.sect === "sabbat" && capacityOf(m) >= 7,
+  eligible: (m, requires) => isOfSect(m, "sabbat", requires) && capacityOf(m) >= 7,
   restrictSect: "sabbat", // "non-Sabbat vampires cannot cast votes or ballots"
 });
 
@@ -32578,8 +33009,9 @@ const toreadorGrandBall: CardHandler = {
     if (ctx.window !== "turn.master") return refuseAll(ctx, "window");
     const seat = getSeat(ctx.state, ctx.seat);
     if (seat.pool < 1) return refuseAll(ctx, "cost", "1 pool");
+    const requires = cardRequires(specByName("Toreador Grand Ball"), ctx.seat, null);
     const toreador = seat.minions.filter(
-      (m) => m.kind === "vampire" && m.clan === "Toreador" && isReady(m),
+      (m) => m.kind === "vampire" && isOfClan(m, "Toreador", requires) && isReady(m),
     );
     if (toreador.length < 2) refuse(ctx, "target", "two ready Toreador you control");
     const opts: LegalOption[] = [];
@@ -32610,8 +33042,13 @@ const toreadorGrandBall: CardHandler = {
       attachTo: null,
       statics: {},
       tags: [],
-      preventsUnlock: locked,
-      unblockable: { minion: other, exceptBleed: true },
+      // "The locked TOREADOR does not unlock", "the other TOREADOR's actions":
+      // what the card does in play, it does for a Toreador. Mata Hari can be
+      // chosen as one, and locked, but gets neither [LSJ 20101013].
+      ...(findMinion(ops.state, locked)?.clan === "Toreador" ? { preventsUnlock: locked } : {}),
+      ...(findMinion(ops.state, other)?.clan === "Toreador"
+        ? { unblockable: { minion: other, exceptBleed: true } }
+        : {}),
     });
     ops.emit({ type: "MinionLocked", minion: locked });
   },
@@ -34165,7 +34602,7 @@ const platinumProtocol: CardHandler = {
         refuse(ctx, "limit", "one bleed a turn");
         continue;
       }
-      if (m.sect !== "anarch") {
+      if (!meetsSectAsThough(m, ["anarch"])) {
         refuse(ctx, "sect", "anarch");
         continue;
       }
@@ -34411,7 +34848,10 @@ const priorityContract: CardHandler = {
       // "Assamite" is the V5 Banu Haqim clan — the name the registry and
       // the phase-7 crypt importer use. Filtering on the legacy name
       // matched no imported vampire (docs/lock-grant-locations-design.md §7).
-      (m) => m.kind === "vampire" && m.clan === "Banu Haqim" && isReady(m),
+      (m) =>
+        m.kind === "vampire" &&
+        isOfClan(m, "Banu Haqim", cardRequires(specByName("Priority Contract"), ctx.seat, null)) &&
+        isReady(m),
     );
     if (assamites.length === 0) return refuseAll(ctx, "target", "a ready Assamite you control");
     const prey = getSeat(ctx.state, preyOf(ctx.state, ctx.seat));
@@ -36641,8 +37081,9 @@ const weightedWalkingStick: CardHandler = (() => {
             ? ("opposing" as const)
             : null;
       if (!side) return [];
-      // "The opposing minion cannot use equipment" (Terror Frenzy).
-      if (equipmentUseBarred(cf, side)) return [];
+      // "The opposing minion cannot use equipment" (Terror Frenzy), or
+      // weapons (Count Germaine).
+      if (weaponUseBarred(ctx.state, cf, side)) return [];
       if (nextStriker(cf) !== side || strikeForced(cf, side)) return [];
       const committed = cf.committedStrike[side];
       if (committed !== null && committed !== entry.card.id) return [];

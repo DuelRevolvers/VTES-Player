@@ -62,6 +62,9 @@ describe("the opening (§0.2)", () => {
     200296, // Count Vladimir Rustovitch, E8
     200391, // Duality, E8
   ];
+  /** Guedado (G4), "Laibon." and nothing more: free since Bundle K let the
+   *  Laibon in (docs/laibon-design.md §0.1). */
+  const GUEDADO = 200543;
 
   it("opens Tzimisce 2–5, one clan", () => {
     expect(open).toContainEqual({ clan: "Tzimisce", groups: [2, 3, 4, 5] });
@@ -84,12 +87,12 @@ describe("the opening (§0.2)", () => {
       .filter((c) => !c.sets.some((s) => /Fifth|Sabbat V5|New Blood/.test(s)))
       .map((c) => c.id)
       .sort();
-    expect(legacy).toEqual([...Object.keys(FREE).map(Number), ...BUILT, ...LATER].sort());
+    expect(legacy).toEqual([...Object.keys(FREE).map(Number), ...BUILT, ...LATER, GUEDADO].sort());
   });
 
-  it("keeps out Guedado (a Laibon) and Piotr Andreikov (an unbuilt ability)", () => {
+  it("keeps out Piotr Andreikov (an unbuilt ability)", () => {
     const names = Object.values(reg.entries).map((e) => e.card.name);
-    expect(names.filter((n) => /Guedado|Piotr Andreikov/.test(n))).toEqual([]);
+    expect(names.filter((n) => /Piotr Andreikov/.test(n))).toEqual([]);
   });
 
   it("admits the built vampires as supported", () => {

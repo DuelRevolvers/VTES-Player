@@ -1,5 +1,5 @@
 {
- "fetchedAt": "2026-12-25T14:58:14.350Z",
+ "fetchedAt": "2026-12-27T00:43:18.833Z",
  "pool": [
   "Fifth Edition",
   "Fifth Edition (Anarch)",
@@ -714,6 +714,30 @@
      "Camarilla Edition",
      "Kindred Most Wanted",
      "Thirtieth Anniversary"
+    ]
+   },
+   "supported": true
+  },
+  "100062": {
+   "card": {
+    "kind": "library",
+    "id": 100062,
+    "name": "Ancestor's Insight",
+    "types": [
+     "Action Modifier",
+     "Reaction"
+    ],
+    "clans": [],
+    "disciplines": [
+     "aus"
+    ],
+    "poolCost": null,
+    "bloodCost": null,
+    "cardText": "Requires a ready Laibon.\n[aus] [REACTION] Reduce a bleed against you by 1.\n[AUS] [ACTION MODIFIER] Only usable during a bleed action. +1 bleed (limited).",
+    "burnOption": false,
+    "image": "https://static.krcg.org/card/ancestorsinsight.jpg",
+    "sets": [
+     "Legacies of Blood"
     ]
    },
    "supported": true
@@ -7134,6 +7158,29 @@
    },
    "supported": true
   },
+  "100642": {
+   "card": {
+    "kind": "library",
+    "id": 100642,
+    "name": "Enforcer",
+    "types": [
+     "Action"
+    ],
+    "clans": [
+     "Osebo"
+    ],
+    "disciplines": [],
+    "poolCost": null,
+    "bloodCost": null,
+    "cardText": "+1 stealth action.\nPut this card on the acting Osebo. This Osebo gets +1 strength. A minion can have only one Enforcer.",
+    "burnOption": false,
+    "image": "https://static.krcg.org/card/enforcer.jpg",
+    "sets": [
+     "Legacies of Blood"
+    ]
+   },
+   "supported": true
+  },
   "100644": {
    "card": {
     "kind": "library",
@@ -9982,6 +10029,31 @@
    },
    "supported": true
   },
+  "100908": {
+   "card": {
+    "kind": "library",
+    "id": 100908,
+    "name": "Heidelberg Castle, Germany",
+    "types": [
+     "Master"
+    ],
+    "clans": [],
+    "disciplines": [],
+    "poolCost": 2,
+    "bloodCost": null,
+    "cardText": "Unique location.\nLock to move blood, equipment and/or retainers between any two ready vampires you control. Cannot be used during an action.",
+    "burnOption": false,
+    "image": "https://static.krcg.org/card/heidelbergcastlegermany.jpg",
+    "sets": [
+     "Dark Sovereigns",
+     "Final Nights",
+     "Kindred Most Wanted",
+     "Legacies of Blood",
+     "Twenty-Fifth Anniversary"
+    ]
+   },
+   "supported": true
+  },
   "100909": {
    "card": {
     "kind": "library",
@@ -10023,6 +10095,33 @@
     "image": "https://static.krcg.org/card/heroicmight.jpg",
     "sets": [
      "Fifth Edition (Anarch)"
+    ]
+   },
+   "supported": true
+  },
+  "100916": {
+   "card": {
+    "kind": "library",
+    "id": 100916,
+    "name": "Hidden Lurker",
+    "types": [
+     "Action Modifier"
+    ],
+    "clans": [],
+    "disciplines": [
+     "obf"
+    ],
+    "poolCost": null,
+    "bloodCost": null,
+    "cardText": "Only usable by a ready unlocked vampire other than the acting minion. Only usable after a combat between the acting minion you control and a blocking minion.\n[obf] Lock this vampire. This vampire enters combat with the blocking minion. The first round of this new combat, the blocking minion cannot strike.\n[OBF] As above, with an optional press.",
+    "burnOption": false,
+    "image": "https://static.krcg.org/card/hiddenlurker.jpg",
+    "sets": [
+     "Jyhad",
+     "Vampire: The Eternal Struggle",
+     "Sabbat War",
+     "Camarilla Edition",
+     "Kindred Most Wanted"
     ]
    },
    "supported": true
@@ -14587,6 +14686,31 @@
    },
    "supported": true
   },
+  "101355": {
+   "card": {
+    "kind": "library",
+    "id": 101355,
+    "name": "The Parthenon",
+    "types": [
+     "Master"
+    ],
+    "clans": [],
+    "disciplines": [],
+    "poolCost": 2,
+    "bloodCost": null,
+    "cardText": "Unique location.\nDuring your master phase, you can lock this card to get +1 master phase action.",
+    "burnOption": false,
+    "image": "https://static.krcg.org/card/parthenonthe.jpg",
+    "sets": [
+     "Ancient Hearts",
+     "Final Nights",
+     "Legacies of Blood",
+     "Third Edition",
+     "Echoes of Gehenna"
+    ]
+   },
+   "supported": true
+  },
   "101364": {
    "card": {
     "kind": "library",
@@ -18178,6 +18302,30 @@
    },
    "supported": true
   },
+  "101668": {
+   "card": {
+    "kind": "library",
+    "id": 101668,
+    "name": "Sabbat Threat",
+    "types": [
+     "Political Action"
+    ],
+    "clans": [],
+    "disciplines": [],
+    "poolCost": null,
+    "bloodCost": null,
+    "cardText": "Requires a prince or justicar.\nChoose one or more Methuselahs. Successful referendum means each chosen Methuselah gets a threat counter. Each Methuselah burns 1 pool for each threat counter he or she has during his or her unlock phase. A Methuselah may never have more than two threat counters, and he or she may burn the Edge to burn all the threat counters he or she has.",
+    "burnOption": false,
+    "image": "https://static.krcg.org/card/sabbatthreat.jpg",
+    "sets": [
+     "Jyhad",
+     "Vampire: The Eternal Struggle",
+     "Camarilla Edition",
+     "Kindred Most Wanted"
+    ]
+   },
+   "supported": true
+  },
   "101669": {
    "card": {
     "kind": "library",
@@ -19460,6 +19608,31 @@
    },
    "supported": true
   },
+  "101804": {
+   "card": {
+    "kind": "library",
+    "id": 101804,
+    "name": "Sleep Unseen",
+    "types": [
+     "Action Modifier"
+    ],
+    "clans": [],
+    "disciplines": [
+     "obf"
+    ],
+    "poolCost": null,
+    "bloodCost": 1,
+    "cardText": "[obf] Only usable at the end of a successful action (after resolving the action). Put this card on this acting vampire. Minions without Auspex [aus] cannot perform actions directed at the vampire with this card. Burn this card during your next unlock phase.\n[OBF] As above, but minions without superior Auspex [AUS] cannot perform actions directed at this vampire.",
+    "burnOption": false,
+    "image": "https://static.krcg.org/card/sleepunseen.jpg",
+    "sets": [
+     "Gehenna",
+     "Kindred Most Wanted",
+     "Keepers of Tradition"
+    ]
+   },
+   "supported": true
+  },
   "101805": {
    "card": {
     "kind": "library",
@@ -19706,6 +19879,31 @@
     "image": "https://static.krcg.org/card/societyhuntingground.jpg",
     "sets": [
      "Fifth Edition"
+    ]
+   },
+   "supported": true
+  },
+  "101822": {
+   "card": {
+    "kind": "library",
+    "id": 101822,
+    "name": "Society of Leopold",
+    "types": [
+     "Master"
+    ],
+    "clans": [],
+    "disciplines": [],
+    "poolCost": null,
+    "bloodCost": null,
+    "cardText": "Unique master.\nPut this card on a vampire. During his or her controller's unlock phase, the vampire with this card either burns 1 blood or is burned (the controller's choice). The vampire with this card can move it to any other vampire as a +1 stealth Ⓓ action.",
+    "burnOption": false,
+    "image": "https://static.krcg.org/card/societyofleopold.jpg",
+    "sets": [
+     "Jyhad",
+     "Vampire: The Eternal Struggle",
+     "Camarilla Edition",
+     "Kindred Most Wanted",
+     "Keepers of Tradition"
     ]
    },
    "supported": true
@@ -27546,6 +27744,27 @@
    },
    "supported": false
   },
+  "200009": {
+   "card": {
+    "kind": "crypt",
+    "id": 200009,
+    "name": "Abu Nuwasi (G4)",
+    "clan": "Ishtarri",
+    "capacity": 3,
+    "group": 4,
+    "disciplines": {
+     "Cel": "basic",
+     "For": "basic"
+    },
+    "cardText": "Laibon.",
+    "advanced": false,
+    "image": "https://static.krcg.org/card/abunuwasig4.jpg",
+    "sets": [
+     "Ebony Kingdom"
+    ]
+   },
+   "supported": false
+  },
   "200011": {
    "card": {
     "kind": "crypt",
@@ -27854,6 +28073,30 @@
    },
    "supported": true
   },
+  "200066": {
+   "card": {
+    "kind": "crypt",
+    "id": 200066,
+    "name": "Amavi (G4)",
+    "clan": "Akunanse",
+    "capacity": 8,
+    "group": 4,
+    "disciplines": {
+     "Pre": "basic",
+     "Pro": "basic",
+     "Abo": "superior",
+     "Ani": "superior",
+     "For": "superior"
+    },
+    "cardText": "Laibon: +1 bleed.",
+    "advanced": false,
+    "image": "https://static.krcg.org/card/amavig4.jpg",
+    "sets": [
+     "Legacies of Blood"
+    ]
+   },
+   "supported": true
+  },
   "200067": {
    "card": {
     "kind": "crypt",
@@ -27922,6 +28165,32 @@
    },
    "supported": false
   },
+  "200078": {
+   "card": {
+    "kind": "crypt",
+    "id": 200078,
+    "name": "Anastasz di Zagreb (G3)",
+    "clan": "Tremere",
+    "capacity": 8,
+    "group": 3,
+    "disciplines": {
+     "Ani": "basic",
+     "Cel": "basic",
+     "Dom": "basic",
+     "Aus": "superior",
+     "Tha": "superior"
+    },
+    "cardText": "Camarilla Tremere Justicar: If there are any other justicars ready, Anastasz gets 1 fewer vote from his justicar title. Anastasz may steal 1 blood as a ranged strike.",
+    "advanced": false,
+    "image": "https://static.krcg.org/card/anastaszdizagrebg3.jpg",
+    "sets": [
+     "Camarilla Edition",
+     "Kindred Most Wanted",
+     "Blood Shadowed Court"
+    ]
+   },
+   "supported": true
+  },
   "200085": {
    "card": {
     "kind": "crypt",
@@ -27968,6 +28237,33 @@
     "sets": [
      "Sabbat",
      "Sabbat War",
+     "Print on Demand"
+    ]
+   },
+   "supported": true
+  },
+  "200108": {
+   "card": {
+    "kind": "crypt",
+    "id": 200108,
+    "name": "Antara (G4)",
+    "clan": "Banu Haqim",
+    "capacity": 8,
+    "group": 4,
+    "disciplines": {
+     "Aus": "basic",
+     "Obf": "basic",
+     "Pre": "basic",
+     "Cel": "superior",
+     "For": "superior",
+     "Qui": "superior"
+    },
+    "cardText": "Independent: Antara gets +1 intercept against Sabbat vampires. He burns 1 blood after any Methuselah plays a Gehenna event. Blood cursed.",
+    "advanced": false,
+    "image": "https://static.krcg.org/card/antarag4.jpg",
+    "sets": [
+     "Gehenna",
+     "Kindred Most Wanted",
      "Print on Demand"
     ]
    },
@@ -28193,6 +28489,29 @@
    },
    "supported": true
   },
+  "200130": {
+   "card": {
+    "kind": "crypt",
+    "id": 200130,
+    "name": "Aren, Priest of Eshu (G4)",
+    "clan": "Guruhi",
+    "capacity": 7,
+    "group": 4,
+    "disciplines": {
+     "Ani": "basic",
+     "Obf": "basic",
+     "Pot": "superior",
+     "Pre": "superior"
+    },
+    "cardText": "Laibon: Aren gets +1 stealth on political actions. Any vampire casting votes or ballots against a referendum called by Aren burns 1 blood when the results are tallied.",
+    "advanced": false,
+    "image": "https://static.krcg.org/card/arenpriestofeshug4.jpg",
+    "sets": [
+     "Legacies of Blood"
+    ]
+   },
+   "supported": true
+  },
   "200132": {
    "card": {
     "kind": "crypt",
@@ -28409,6 +28728,29 @@
    },
    "supported": true
   },
+  "200176": {
+   "card": {
+    "kind": "crypt",
+    "id": 200176,
+    "name": "Batsheva (G4)",
+    "clan": "Guruhi",
+    "capacity": 6,
+    "group": 4,
+    "disciplines": {
+     "Obt": "basic",
+     "Pot": "basic",
+     "Ani": "superior",
+     "Pre": "superior"
+    },
+    "cardText": "Laibon: Batsheva gets +1 strength in combat with a Tzimisce.",
+    "advanced": false,
+    "image": "https://static.krcg.org/card/batshevag4.jpg",
+    "sets": [
+     "Legacies of Blood"
+    ]
+   },
+   "supported": true
+  },
   "200179": {
    "card": {
     "kind": "crypt",
@@ -28524,6 +28866,31 @@
      "Keepers of Tradition Reprint",
      "Keepers of Tradition",
      "First Blood"
+    ]
+   },
+   "supported": true
+  },
+  "200189": {
+   "card": {
+    "kind": "crypt",
+    "id": 200189,
+    "name": "Benedict Giovanni, Agent (G4)",
+    "clan": "Giovanni",
+    "capacity": 6,
+    "group": 4,
+    "disciplines": {
+     "Cel": "basic",
+     "Dom": "basic",
+     "Nec": "basic",
+     "For": "superior",
+     "Pot": "superior"
+    },
+    "cardText": "Independent: During your unlock phase, any Giovanni older than the oldest ready Giovanni you control can burn 1 blood to steal Benedict. He cannot block undirected actions.",
+    "advanced": false,
+    "image": "https://static.krcg.org/card/benedictgiovanniagentg4.jpg",
+    "sets": [
+     "Kindred Most Wanted",
+     "Print on Demand"
     ]
    },
    "supported": true
@@ -29059,6 +29426,31 @@
    },
    "supported": false
   },
+  "200262": {
+   "card": {
+    "kind": "crypt",
+    "id": 200262,
+    "name": "Cesewayo (G4)",
+    "clan": "Osebo",
+    "capacity": 10,
+    "group": 4,
+    "disciplines": {
+     "Ani": "basic",
+     "Aus": "superior",
+     "Cel": "superior",
+     "Dom": "superior",
+     "Pot": "superior",
+     "Tha": "superior"
+    },
+    "cardText": "Laibon magaji: Once each action, Cesewayo may burn 1 blood to get +1 intercept.",
+    "advanced": false,
+    "image": "https://static.krcg.org/card/cesewayog4.jpg",
+    "sets": [
+     "Legacies of Blood"
+    ]
+   },
+   "supported": true
+  },
   "200265": {
    "card": {
     "kind": "crypt",
@@ -29308,6 +29700,55 @@
      "Sabbat",
      "Sabbat War",
      "Print on Demand"
+    ]
+   },
+   "supported": true
+  },
+  "200292": {
+   "card": {
+    "kind": "crypt",
+    "id": 200292,
+    "name": "Count Germaine (G4)",
+    "clan": "Brujah",
+    "capacity": 8,
+    "group": 4,
+    "disciplines": {
+     "Obf": "basic",
+     "Cel": "superior",
+     "For": "superior",
+     "Pot": "superior",
+     "Pre": "superior"
+    },
+    "cardText": "Camarilla: Minions opposing Germaine in combat cannot use weapons. Germaine can enter combat with any Toreador controlled by another Methuselah as a Ⓓ action.",
+    "advanced": false,
+    "image": "https://static.krcg.org/card/countgermaineg4.jpg",
+    "sets": [
+     "Gehenna",
+     "Kindred Most Wanted"
+    ]
+   },
+   "supported": true
+  },
+  "200293": {
+   "card": {
+    "kind": "crypt",
+    "id": 200293,
+    "name": "Count Germaine (G4 ADV)",
+    "clan": "Brujah",
+    "capacity": 8,
+    "group": 4,
+    "disciplines": {
+     "Obf": "basic",
+     "Cel": "superior",
+     "For": "superior",
+     "Pot": "superior",
+     "Pre": "superior"
+    },
+    "cardText": "Independent: Germaine gets +2 bleed against a Methuselah who controls a titled non-Independent, non-Anarch vampire. Red List.\n[MERGED] Anarch: Germaine gets 1 optional press each combat.",
+    "advanced": true,
+    "image": "https://static.krcg.org/card/countgermaineg4adv.jpg",
+    "sets": [
+     "Kindred Most Wanted"
     ]
    },
    "supported": true
@@ -29604,6 +30045,27 @@
     "sets": [
      "Sabbat",
      "Sabbat War"
+    ]
+   },
+   "supported": false
+  },
+  "200353": {
+   "card": {
+    "kind": "crypt",
+    "id": 200353,
+    "name": "Dolie (G4)",
+    "clan": "Akunanse",
+    "capacity": 3,
+    "group": 4,
+    "disciplines": {
+     "Abo": "basic",
+     "Ani": "basic"
+    },
+    "cardText": "Laibon.",
+    "advanced": false,
+    "image": "https://static.krcg.org/card/dolieg4.jpg",
+    "sets": [
+     "Legacies of Blood"
     ]
    },
    "supported": false
@@ -30010,6 +30472,28 @@
    },
    "supported": false
   },
+  "200413": {
+   "card": {
+    "kind": "crypt",
+    "id": 200413,
+    "name": "Elizabeth Conde (G4)",
+    "clan": "Ishtarri",
+    "capacity": 5,
+    "group": 4,
+    "disciplines": {
+     "Pre": "basic",
+     "Cel": "superior",
+     "For": "superior"
+    },
+    "cardText": "Laibon.",
+    "advanced": false,
+    "image": "https://static.krcg.org/card/elizabethcondeg4.jpg",
+    "sets": [
+     "Ebony Kingdom"
+    ]
+   },
+   "supported": false
+  },
   "200415": {
    "card": {
     "kind": "crypt",
@@ -30386,6 +30870,28 @@
    },
    "supported": true
   },
+  "200468": {
+   "card": {
+    "kind": "crypt",
+    "id": 200468,
+    "name": "Fish (G4)",
+    "clan": "Guruhi",
+    "capacity": 5,
+    "group": 4,
+    "disciplines": {
+     "Pre": "basic",
+     "Ani": "superior",
+     "Pot": "superior"
+    },
+    "cardText": "Laibon.",
+    "advanced": false,
+    "image": "https://static.krcg.org/card/fishg4.jpg",
+    "sets": [
+     "Legacies of Blood"
+    ]
+   },
+   "supported": false
+  },
   "200471": {
    "card": {
     "kind": "crypt",
@@ -30404,6 +30910,29 @@
     "sets": [
      "Keepers of Tradition Reprint",
      "Keepers of Tradition"
+    ]
+   },
+   "supported": false
+  },
+  "200472": {
+   "card": {
+    "kind": "crypt",
+    "id": 200472,
+    "name": "Fode Kourouma (G4)",
+    "clan": "Guruhi",
+    "capacity": 5,
+    "group": 4,
+    "disciplines": {
+     "Ani": "basic",
+     "Aus": "basic",
+     "Pre": "basic",
+     "Pot": "superior"
+    },
+    "cardText": "Laibon.",
+    "advanced": false,
+    "image": "https://static.krcg.org/card/fodekouroumag4.jpg",
+    "sets": [
+     "Ebony Kingdom"
     ]
    },
    "supported": false
@@ -30814,6 +31343,29 @@
    },
    "supported": true
   },
+  "200543": {
+   "card": {
+    "kind": "crypt",
+    "id": 200543,
+    "name": "Guedado (G4)",
+    "clan": "Tzimisce",
+    "capacity": 4,
+    "group": 4,
+    "disciplines": {
+     "Aus": "basic",
+     "Obf": "basic",
+     "Vic": "basic"
+    },
+    "cardText": "Laibon.",
+    "advanced": false,
+    "image": "https://static.krcg.org/card/guedadog4.jpg",
+    "sets": [
+     "Third Edition",
+     "Print on Demand"
+    ]
+   },
+   "supported": false
+  },
   "200544": {
    "card": {
     "kind": "crypt",
@@ -31160,6 +31712,27 @@
    },
    "supported": true
   },
+  "200576": {
+   "card": {
+    "kind": "crypt",
+    "id": 200576,
+    "name": "Hasani (G4)",
+    "clan": "Akunanse",
+    "capacity": 4,
+    "group": 4,
+    "disciplines": {
+     "For": "basic",
+     "Abo": "superior"
+    },
+    "cardText": "Laibon.",
+    "advanced": false,
+    "image": "https://static.krcg.org/card/hasanig4.jpg",
+    "sets": [
+     "Legacies of Blood"
+    ]
+   },
+   "supported": false
+  },
   "200583": {
    "card": {
     "kind": "crypt",
@@ -31269,6 +31842,51 @@
     "image": "https://static.krcg.org/card/hezekiahrutledgeg4.jpg",
     "sets": [
      "Gehenna"
+    ]
+   },
+   "supported": false
+  },
+  "200600": {
+   "card": {
+    "kind": "crypt",
+    "id": 200600,
+    "name": "Homa (G4)",
+    "clan": "Osebo",
+    "capacity": 6,
+    "group": 4,
+    "disciplines": {
+     "Aus": "superior",
+     "Cel": "superior",
+     "Pot": "superior"
+    },
+    "cardText": "Laibon.",
+    "advanced": false,
+    "image": "https://static.krcg.org/card/homag4.jpg",
+    "sets": [
+     "Legacies of Blood"
+    ]
+   },
+   "supported": false
+  },
+  "200602": {
+   "card": {
+    "kind": "crypt",
+    "id": 200602,
+    "name": "Honorine Ateba (G4)",
+    "clan": "Ishtarri",
+    "capacity": 6,
+    "group": 4,
+    "disciplines": {
+     "Cel": "basic",
+     "Nec": "basic",
+     "For": "superior",
+     "Pre": "superior"
+    },
+    "cardText": "Laibon.",
+    "advanced": false,
+    "image": "https://static.krcg.org/card/honorineatebag4.jpg",
+    "sets": [
+     "Legacies of Blood"
     ]
    },
    "supported": false
@@ -31387,6 +32005,27 @@
     "sets": [
      "Sabbat",
      "Black Hand"
+    ]
+   },
+   "supported": false
+  },
+  "200621": {
+   "card": {
+    "kind": "crypt",
+    "id": 200621,
+    "name": "Idrissa (G4)",
+    "clan": "Osebo",
+    "capacity": 4,
+    "group": 4,
+    "disciplines": {
+     "Aus": "basic",
+     "Cel": "superior"
+    },
+    "cardText": "Laibon.",
+    "advanced": false,
+    "image": "https://static.krcg.org/card/idrissag4.jpg",
+    "sets": [
+     "Legacies of Blood"
     ]
    },
    "supported": false
@@ -31631,6 +32270,28 @@
    },
    "supported": true
   },
+  "200645": {
+   "card": {
+    "kind": "crypt",
+    "id": 200645,
+    "name": "Ismitta (G4)",
+    "clan": "Osebo",
+    "capacity": 4,
+    "group": 4,
+    "disciplines": {
+     "Aus": "basic",
+     "Cel": "basic",
+     "Pot": "basic"
+    },
+    "cardText": "Laibon.",
+    "advanced": false,
+    "image": "https://static.krcg.org/card/ismittag4.jpg",
+    "sets": [
+     "Legacies of Blood"
+    ]
+   },
+   "supported": false
+  },
   "200657": {
    "card": {
     "kind": "crypt",
@@ -31785,6 +32446,52 @@
     "sets": [
      "Keepers of Tradition Reprint",
      "Keepers of Tradition"
+    ]
+   },
+   "supported": true
+  },
+  "200678": {
+   "card": {
+    "kind": "crypt",
+    "id": 200678,
+    "name": "Jaroslav Pascek (G3)",
+    "clan": "Brujah",
+    "capacity": 10,
+    "group": 3,
+    "disciplines": {
+     "For": "basic",
+     "Obf": "basic",
+     "Cel": "superior",
+     "Pot": "superior",
+     "Pre": "superior"
+    },
+    "cardText": "Camarilla Brujah Justicar: Jaroslav inflicts +2 damage with melee weapons. He can inflict 1 damage on each of your prey's Sabbat vampires as a Ⓓ action. +1 intercept.",
+    "advanced": false,
+    "image": "https://static.krcg.org/card/jaroslavpascekg3.jpg",
+    "sets": [
+     "Camarilla Edition",
+     "Kindred Most Wanted",
+     "Blood Shadowed Court"
+    ]
+   },
+   "supported": true
+  },
+  "200683": {
+   "card": {
+    "kind": "crypt",
+    "id": 200683,
+    "name": "Jayne Jonestown (G4)",
+    "clan": "Brujah antitribu",
+    "capacity": 2,
+    "group": 4,
+    "disciplines": {
+     "Pre": "superior"
+    },
+    "cardText": "Sabbat. Red List: Jayne gets an additional +1 stealth when hunting, but -1 stealth on any other actions. If Jayne is ready during your unlock phase and the Society of Leopold is in play, you may move the Society to any ready vampire.",
+    "advanced": false,
+    "image": "https://static.krcg.org/card/jaynejonestowng4.jpg",
+    "sets": [
+     "Kindred Most Wanted"
     ]
    },
    "supported": true
@@ -32115,6 +32822,30 @@
    },
    "supported": false
   },
+  "200733": {
+   "card": {
+    "kind": "crypt",
+    "id": 200733,
+    "name": "Juggler (G3)",
+    "clan": "Brujah",
+    "capacity": 7,
+    "group": 3,
+    "disciplines": {
+     "Obf": "basic",
+     "Pot": "basic",
+     "Cel": "superior",
+     "Dom": "superior"
+    },
+    "cardText": "Camarilla: Once each combat, if the range is long, Juggler may burn 1 blood to strike: dodge and gain an additional strike (limited). Once each combat, Juggler can burn 1 blood to get a maneuver.",
+    "advanced": false,
+    "image": "https://static.krcg.org/card/jugglerg3.jpg",
+    "sets": [
+     "Anarchs",
+     "Kindred Most Wanted"
+    ]
+   },
+   "supported": true
+  },
   "200740": {
    "card": {
     "kind": "crypt",
@@ -32132,6 +32863,49 @@
     "sets": [
      "Third Edition",
      "Sabbat Preconstructed"
+    ]
+   },
+   "supported": false
+  },
+  "200747": {
+   "card": {
+    "kind": "crypt",
+    "id": 200747,
+    "name": "Kamaria (G4)",
+    "clan": "Osebo",
+    "capacity": 3,
+    "group": 4,
+    "disciplines": {
+     "Aus": "basic",
+     "Pot": "basic"
+    },
+    "cardText": "Laibon.",
+    "advanced": false,
+    "image": "https://static.krcg.org/card/kamariag4.jpg",
+    "sets": [
+     "Legacies of Blood"
+    ]
+   },
+   "supported": false
+  },
+  "200748": {
+   "card": {
+    "kind": "crypt",
+    "id": 200748,
+    "name": "Kamau Jafari (G4)",
+    "clan": "Banu Haqim",
+    "capacity": 4,
+    "group": 4,
+    "disciplines": {
+     "Obf": "basic",
+     "Qui": "superior"
+    },
+    "cardText": "Laibon.",
+    "advanced": false,
+    "image": "https://static.krcg.org/card/kamaujafarig4.jpg",
+    "sets": [
+     "Legacies of Blood",
+     "Print on Demand"
     ]
    },
    "supported": false
@@ -32225,6 +32999,52 @@
     "sets": [
      "Sabbat",
      "Black Hand"
+    ]
+   },
+   "supported": true
+  },
+  "200772": {
+   "card": {
+    "kind": "crypt",
+    "id": 200772,
+    "name": "Kenyatta (G4)",
+    "clan": "Ishtarri",
+    "capacity": 4,
+    "group": 4,
+    "disciplines": {
+     "Cel": "basic",
+     "For": "basic",
+     "Pre": "basic"
+    },
+    "cardText": "Laibon.",
+    "advanced": false,
+    "image": "https://static.krcg.org/card/kenyattag4.jpg",
+    "sets": [
+     "Legacies of Blood"
+    ]
+   },
+   "supported": false
+  },
+  "200779": {
+   "card": {
+    "kind": "crypt",
+    "id": 200779,
+    "name": "Khalu (G3)",
+    "clan": "Osebo",
+    "capacity": 7,
+    "group": 3,
+    "disciplines": {
+     "Ani": "basic",
+     "Pro": "basic",
+     "Aus": "superior",
+     "Cel": "superior",
+     "Pot": "superior"
+    },
+    "cardText": "Laibon: Khalu may burn 5 blood to cancel a minion card played by your predator or prey as it is played (no cost is paid).",
+    "advanced": false,
+    "image": "https://static.krcg.org/card/khalug3.jpg",
+    "sets": [
+     "Legacies of Blood"
     ]
    },
    "supported": true
@@ -32902,6 +33722,59 @@
    },
    "supported": true
   },
+  "200868": {
+   "card": {
+    "kind": "crypt",
+    "id": 200868,
+    "name": "Lucas Halton (G3)",
+    "clan": "Tremere",
+    "capacity": 10,
+    "group": 3,
+    "disciplines": {
+     "Qui": "basic",
+     "Aus": "superior",
+     "Cel": "superior",
+     "Dom": "superior",
+     "Tha": "superior"
+    },
+    "cardText": "Camarilla Prince of Houston: Once each turn, when Lucas blocks an action, he may burn a blood instead of locking for the successful block (before combat occurs).",
+    "advanced": false,
+    "image": "https://static.krcg.org/card/lucashaltong3.jpg",
+    "sets": [
+     "Camarilla Edition",
+     "Kindred Most Wanted",
+     "Blood Shadowed Court"
+    ]
+   },
+   "supported": true
+  },
+  "200873": {
+   "card": {
+    "kind": "crypt",
+    "id": 200873,
+    "name": "Lucinde, Alastor (G3)",
+    "clan": "Ventrue",
+    "capacity": 10,
+    "group": 3,
+    "disciplines": {
+     "Obf": "basic",
+     "Pot": "basic",
+     "Tha": "basic",
+     "Dom": "superior",
+     "For": "superior",
+     "Pre": "superior"
+    },
+    "cardText": "Camarilla Ventrue Justicar: Lucinde can enter combat with any ready non-Camarilla vampire controlled by another Methuselah as a Ⓓ action. During your unlock phase, you can burn the Edge to give Lucinde 1 blood from the blood bank.",
+    "advanced": false,
+    "image": "https://static.krcg.org/card/lucindealastorg3.jpg",
+    "sets": [
+     "Camarilla Edition",
+     "Kindred Most Wanted",
+     "Blood Shadowed Court"
+    ]
+   },
+   "supported": true
+  },
   "200874": {
    "card": {
     "kind": "crypt",
@@ -33044,6 +33917,27 @@
    },
    "supported": false
   },
+  "200884": {
+   "card": {
+    "kind": "crypt",
+    "id": 200884,
+    "name": "Lumumba (G4)",
+    "clan": "Guruhi",
+    "capacity": 4,
+    "group": 4,
+    "disciplines": {
+     "Ani": "basic",
+     "Pre": "superior"
+    },
+    "cardText": "Laibon.",
+    "advanced": false,
+    "image": "https://static.krcg.org/card/lumumbag4.jpg",
+    "sets": [
+     "Legacies of Blood"
+    ]
+   },
+   "supported": false
+  },
   "200890": {
    "card": {
     "kind": "crypt",
@@ -33138,6 +34032,60 @@
     "sets": [
      "Sabbat",
      "Sabbat War",
+     "Print on Demand"
+    ]
+   },
+   "supported": true
+  },
+  "200915": {
+   "card": {
+    "kind": "crypt",
+    "id": 200915,
+    "name": "Marcus Vitel (G3)",
+    "clan": "Ventrue",
+    "capacity": 10,
+    "group": 3,
+    "disciplines": {
+     "Dom": "superior",
+     "For": "superior",
+     "Obf": "superior",
+     "Obt": "superior",
+     "Pre": "superior"
+    },
+    "cardText": "Camarilla Prince of Washington, D.C.: Marcus can burn a retainer as a +1 stealth Ⓓ action. While Marcus is ready and a prince, Sabbat vampires you control get +1 bleed when bleeding a Methuselah who controls a ready Camarilla vampire.",
+    "advanced": false,
+    "image": "https://static.krcg.org/card/marcusvitelg3.jpg",
+    "sets": [
+     "Camarilla Edition promo",
+     "Camarilla Edition",
+     "Kindred Most Wanted",
+     "Blood Shadowed Court"
+    ]
+   },
+   "supported": true
+  },
+  "200916": {
+   "card": {
+    "kind": "crypt",
+    "id": 200916,
+    "name": "Marcus Vitel (G3 ADV)",
+    "clan": "Lasombra",
+    "capacity": 10,
+    "group": 3,
+    "disciplines": {
+     "Dom": "superior",
+     "For": "superior",
+     "Obf": "superior",
+     "Obt": "superior",
+     "Pot": "superior",
+     "Pre": "superior"
+    },
+    "cardText": "Sabbat: Any Brujah can enter combat with Marcus as a Ⓓ action.\n[MERGED] While he is ready and Sabbat, Sabbat vampires you control get +1 bleed against a Methuselah who controls a ready Camarilla vampire.",
+    "advanced": true,
+    "image": "https://static.krcg.org/card/marcusvitelg3adv.jpg",
+    "sets": [
+     "Anarchs",
+     "Kindred Most Wanted",
      "Print on Demand"
     ]
    },
@@ -33259,6 +34207,31 @@
    },
    "supported": false
   },
+  "200955": {
+   "card": {
+    "kind": "crypt",
+    "id": 200955,
+    "name": "Mata Hari (G4)",
+    "clan": "Ravnos",
+    "capacity": 7,
+    "group": 4,
+    "disciplines": {
+     "Aus": "basic",
+     "For": "basic",
+     "Qui": "basic",
+     "Chi": "superior",
+     "Obf": "superior"
+    },
+    "cardText": "Independent. 2 votes (titled): You and Mata Hari can play cards requiring a sect and/or clan as if she were of that required sect and/or clan. Red List.",
+    "advanced": false,
+    "image": "https://static.krcg.org/card/mataharig4.jpg",
+    "sets": [
+     "Kindred Most Wanted",
+     "Print on Demand"
+    ]
+   },
+   "supported": true
+  },
   "200960": {
    "card": {
     "kind": "crypt",
@@ -33357,6 +34330,26 @@
     ]
    },
    "supported": true
+  },
+  "200977": {
+   "card": {
+    "kind": "crypt",
+    "id": 200977,
+    "name": "Meno Ngari (G4)",
+    "clan": "Akunanse",
+    "capacity": 2,
+    "group": 4,
+    "disciplines": {
+     "Abo": "basic"
+    },
+    "cardText": "Laibon.",
+    "advanced": false,
+    "image": "https://static.krcg.org/card/menongarig4.jpg",
+    "sets": [
+     "Legacies of Blood"
+    ]
+   },
+   "supported": false
   },
   "200978": {
    "card": {
@@ -33514,6 +34507,26 @@
     "sets": [
      "Ancient Hearts",
      "Anarchs"
+    ]
+   },
+   "supported": false
+  },
+  "200996": {
+   "card": {
+    "kind": "crypt",
+    "id": 200996,
+    "name": "Misrak (G4)",
+    "clan": "Osebo",
+    "capacity": 2,
+    "group": 4,
+    "disciplines": {
+     "Pot": "basic"
+    },
+    "cardText": "Laibon.",
+    "advanced": false,
+    "image": "https://static.krcg.org/card/misrakg4.jpg",
+    "sets": [
+     "Legacies of Blood"
     ]
    },
    "supported": false
@@ -33750,6 +34763,30 @@
    },
    "supported": true
   },
+  "201036": {
+   "card": {
+    "kind": "crypt",
+    "id": 201036,
+    "name": "Nangila Were (G4)",
+    "clan": "Guruhi",
+    "capacity": 9,
+    "group": 4,
+    "disciplines": {
+     "Obf": "basic",
+     "Ser": "basic",
+     "Ani": "superior",
+     "Pot": "superior",
+     "Pre": "superior"
+    },
+    "cardText": "Laibon: Nangila may enter combat with a minion controlled by another Methuselah as a Ⓓ action. While Nangila is ready, your hand size is one card larger.",
+    "advanced": false,
+    "image": "https://static.krcg.org/card/nangilawereg4.jpg",
+    "sets": [
+     "Legacies of Blood"
+    ]
+   },
+   "supported": true
+  },
   "201041": {
    "card": {
     "kind": "crypt",
@@ -33768,6 +34805,28 @@
     "sets": [
      "Lords of the Night",
      "Print on Demand"
+    ]
+   },
+   "supported": false
+  },
+  "201050": {
+   "card": {
+    "kind": "crypt",
+    "id": 201050,
+    "name": "Nestor Kaba (G4)",
+    "clan": "Akunanse",
+    "capacity": 4,
+    "group": 4,
+    "disciplines": {
+     "Abo": "basic",
+     "Ani": "basic",
+     "For": "basic"
+    },
+    "cardText": "Laibon.",
+    "advanced": false,
+    "image": "https://static.krcg.org/card/nestorkabag4.jpg",
+    "sets": [
+     "Ebony Kingdom"
     ]
    },
    "supported": false
@@ -33989,6 +35048,27 @@
     "sets": [
      "Ancient Hearts",
      "Anarchs"
+    ]
+   },
+   "supported": false
+  },
+  "201091": {
+   "card": {
+    "kind": "crypt",
+    "id": 201091,
+    "name": "Panya, The Wicked (G4)",
+    "clan": "Ishtarri",
+    "capacity": 3,
+    "group": 4,
+    "disciplines": {
+     "Cel": "basic",
+     "Pre": "basic"
+    },
+    "cardText": "Laibon.",
+    "advanced": false,
+    "image": "https://static.krcg.org/card/panyathewickedg4.jpg",
+    "sets": [
+     "Legacies of Blood"
     ]
    },
    "supported": false
@@ -34255,6 +35335,29 @@
      "Sabbat",
      "Tenth Anniversary",
      "Print on Demand"
+    ]
+   },
+   "supported": true
+  },
+  "201147": {
+   "card": {
+    "kind": "crypt",
+    "id": 201147,
+    "name": "Rabbat, The Sewer Goddess (G4)",
+    "clan": "Nosferatu",
+    "capacity": 7,
+    "group": 4,
+    "disciplines": {
+     "Pot": "basic",
+     "Ani": "superior",
+     "For": "superior",
+     "Obf": "superior"
+    },
+    "cardText": "Independent. Red List: Rabbat may send a vampire to torpor or burn an ally as a strike. If she hunts, you may move 1 of the blood she gains to your pool. She cannot take directed actions or block actions that aren't directed at her or at a card on her.",
+    "advanced": false,
+    "image": "https://static.krcg.org/card/rabbatthesewergoddessg4.jpg",
+    "sets": [
+     "Kindred Most Wanted"
     ]
    },
    "supported": true
@@ -34796,6 +35899,29 @@
    },
    "supported": false
   },
+  "201234": {
+   "card": {
+    "kind": "crypt",
+    "id": 201234,
+    "name": "Sanjo (G3)",
+    "clan": "Akunanse",
+    "capacity": 6,
+    "group": 3,
+    "disciplines": {
+     "Abo": "basic",
+     "Chi": "basic",
+     "Ani": "superior",
+     "For": "superior"
+    },
+    "cardText": "Laibon.",
+    "advanced": false,
+    "image": "https://static.krcg.org/card/sanjog3.jpg",
+    "sets": [
+     "Legacies of Blood"
+    ]
+   },
+   "supported": false
+  },
   "201237": {
    "card": {
     "kind": "crypt",
@@ -35001,6 +36127,30 @@
    },
    "supported": false
   },
+  "201295": {
+   "card": {
+    "kind": "crypt",
+    "id": 201295,
+    "name": "Skidmark (G4)",
+    "clan": "Nosferatu antitribu",
+    "capacity": 5,
+    "group": 4,
+    "disciplines": {
+     "Aus": "basic",
+     "Pot": "basic",
+     "For": "superior",
+     "Obf": "superior"
+    },
+    "cardText": "Sabbat: When Skidmark is acting, you do not replace any cards you play until the end of the action.",
+    "advanced": false,
+    "image": "https://static.krcg.org/card/skidmarkg4.jpg",
+    "sets": [
+     "Gehenna",
+     "Kindred Most Wanted"
+    ]
+   },
+   "supported": true
+  },
   "201296": {
    "card": {
     "kind": "crypt",
@@ -35042,6 +36192,53 @@
     "image": "https://static.krcg.org/card/smashg4.jpg",
     "sets": [
      "Third Edition"
+    ]
+   },
+   "supported": false
+  },
+  "201302": {
+   "card": {
+    "kind": "crypt",
+    "id": 201302,
+    "name": "Sobayifa (G3)",
+    "clan": "Guruhi",
+    "capacity": 8,
+    "group": 3,
+    "disciplines": {
+     "Aus": "basic",
+     "Pot": "basic",
+     "Pro": "basic",
+     "Spi": "basic",
+     "Ani": "superior",
+     "Pre": "superior"
+    },
+    "cardText": "Laibon magaji.",
+    "advanced": false,
+    "image": "https://static.krcg.org/card/sobayifag3.jpg",
+    "sets": [
+     "Legacies of Blood"
+    ]
+   },
+   "supported": false
+  },
+  "201303": {
+   "card": {
+    "kind": "crypt",
+    "id": 201303,
+    "name": "Socrate Cidibe (G4)",
+    "clan": "Akunanse",
+    "capacity": 5,
+    "group": 4,
+    "disciplines": {
+     "Ani": "basic",
+     "Abo": "superior",
+     "For": "superior"
+    },
+    "cardText": "Laibon.",
+    "advanced": false,
+    "image": "https://static.krcg.org/card/socratecidibeg4.jpg",
+    "sets": [
+     "Ebony Kingdom"
     ]
    },
    "supported": false
@@ -35262,6 +36459,30 @@
     ]
    },
    "supported": false
+  },
+  "201349": {
+   "card": {
+    "kind": "crypt",
+    "id": 201349,
+    "name": "Tatu Sawosa (G4)",
+    "clan": "Osebo",
+    "capacity": 8,
+    "group": 4,
+    "disciplines": {
+     "Ani": "basic",
+     "Cel": "basic",
+     "Aus": "superior",
+     "Obf": "superior",
+     "Pot": "superior"
+    },
+    "cardText": "Laibon: +1 strength.",
+    "advanced": false,
+    "image": "https://static.krcg.org/card/tatusawosag4.jpg",
+    "sets": [
+     "Legacies of Blood"
+    ]
+   },
+   "supported": true
   },
   "201350": {
    "card": {
@@ -35568,6 +36789,30 @@
    },
    "supported": true
   },
+  "201392": {
+   "card": {
+    "kind": "crypt",
+    "id": 201392,
+    "name": "Tsunda (G4)",
+    "clan": "Ravnos",
+    "capacity": 6,
+    "group": 4,
+    "disciplines": {
+     "Abo": "basic",
+     "Ani": "basic",
+     "Dem": "basic",
+     "Chi": "superior"
+    },
+    "cardText": "Laibon magaji.",
+    "advanced": false,
+    "image": "https://static.krcg.org/card/tsundag4.jpg",
+    "sets": [
+     "Legacies of Blood",
+     "Print on Demand"
+    ]
+   },
+   "supported": false
+  },
   "201398": {
    "card": {
     "kind": "crypt",
@@ -35591,6 +36836,30 @@
    },
    "supported": true
   },
+  "201399": {
+   "card": {
+    "kind": "crypt",
+    "id": 201399,
+    "name": "Ubende (G4)",
+    "clan": "Ishtarri",
+    "capacity": 7,
+    "group": 4,
+    "disciplines": {
+     "For": "basic",
+     "Obf": "basic",
+     "Qui": "basic",
+     "Cel": "superior",
+     "Pre": "superior"
+    },
+    "cardText": "Laibon magaji.",
+    "advanced": false,
+    "image": "https://static.krcg.org/card/ubendeg4.jpg",
+    "sets": [
+     "Legacies of Blood"
+    ]
+   },
+   "supported": false
+  },
   "201408": {
    "card": {
     "kind": "crypt",
@@ -35613,6 +36882,28 @@
      "Third Edition",
      "Blood Shadowed Court",
      "Print on Demand"
+    ]
+   },
+   "supported": false
+  },
+  "201414": {
+   "card": {
+    "kind": "crypt",
+    "id": 201414,
+    "name": "Urenna Bunu (G4)",
+    "clan": "Guruhi",
+    "capacity": 4,
+    "group": 4,
+    "disciplines": {
+     "Ani": "basic",
+     "Pot": "basic",
+     "Pre": "basic"
+    },
+    "cardText": "Laibon.",
+    "advanced": false,
+    "image": "https://static.krcg.org/card/urennabunug4.jpg",
+    "sets": [
+     "Legacies of Blood"
     ]
    },
    "supported": false
@@ -35662,6 +36953,29 @@
     ]
    },
    "supported": true
+  },
+  "201419": {
+   "card": {
+    "kind": "crypt",
+    "id": 201419,
+    "name": "Uzoma (G4)",
+    "clan": "Osebo",
+    "capacity": 5,
+    "group": 4,
+    "disciplines": {
+     "Aus": "basic",
+     "Cel": "basic",
+     "Vic": "basic",
+     "Pot": "superior"
+    },
+    "cardText": "Laibon.",
+    "advanced": false,
+    "image": "https://static.krcg.org/card/uzomag4.jpg",
+    "sets": [
+     "Legacies of Blood"
+    ]
+   },
+   "supported": false
   },
   "201424": {
    "card": {
@@ -48751,6 +50065,426 @@
     {
      "id": 200713,
      "copies": 2
+    }
+   ]
+  },
+  {
+   "set": "Kindred Most Wanted",
+   "name": "Alastors",
+   "cards": [
+    {
+     "id": 100020,
+     "copies": 2
+    },
+    {
+     "id": 100038,
+     "copies": 1
+    },
+    {
+     "id": 100060,
+     "copies": 2
+    },
+    {
+     "id": 100084,
+     "copies": 3
+    },
+    {
+     "id": 100130,
+     "copies": 5
+    },
+    {
+     "id": 100159,
+     "copies": 3
+    },
+    {
+     "id": 100227,
+     "copies": 5
+    },
+    {
+     "id": 100251,
+     "copies": 1
+    },
+    {
+     "id": 100266,
+     "copies": 3
+    },
+    {
+     "id": 100312,
+     "copies": 1
+    },
+    {
+     "id": 100364,
+     "copies": 1
+    },
+    {
+     "id": 100392,
+     "copies": 3
+    },
+    {
+     "id": 100526,
+     "copies": 1
+    },
+    {
+     "id": 100549,
+     "copies": 1
+    },
+    {
+     "id": 100644,
+     "copies": 3
+    },
+    {
+     "id": 100698,
+     "copies": 1
+    },
+    {
+     "id": 100845,
+     "copies": 3
+    },
+    {
+     "id": 100852,
+     "copies": 1
+    },
+    {
+     "id": 100908,
+     "copies": 1
+    },
+    {
+     "id": 101191,
+     "copies": 2
+    },
+    {
+     "id": 101209,
+     "copies": 1
+    },
+    {
+     "id": 101217,
+     "copies": 3
+    },
+    {
+     "id": 101427,
+     "copies": 1
+    },
+    {
+     "id": 101450,
+     "copies": 1
+    },
+    {
+     "id": 101468,
+     "copies": 1
+    },
+    {
+     "id": 101475,
+     "copies": 3
+    },
+    {
+     "id": 101507,
+     "copies": 2
+    },
+    {
+     "id": 101524,
+     "copies": 2
+    },
+    {
+     "id": 101574,
+     "copies": 1
+    },
+    {
+     "id": 101668,
+     "copies": 1
+    },
+    {
+     "id": 101706,
+     "copies": 3
+    },
+    {
+     "id": 101779,
+     "copies": 3
+    },
+    {
+     "id": 101802,
+     "copies": 1
+    },
+    {
+     "id": 101896,
+     "copies": 1
+    },
+    {
+     "id": 101993,
+     "copies": 2
+    },
+    {
+     "id": 102042,
+     "copies": 3
+    },
+    {
+     "id": 102061,
+     "copies": 4
+    },
+    {
+     "id": 102133,
+     "copies": 1
+    },
+    {
+     "id": 200078,
+     "copies": 1
+    },
+    {
+     "id": 200189,
+     "copies": 1
+    },
+    {
+     "id": 200399,
+     "copies": 1
+    },
+    {
+     "id": 200502,
+     "copies": 1
+    },
+    {
+     "id": 200678,
+     "copies": 1
+    },
+    {
+     "id": 200733,
+     "copies": 1
+    },
+    {
+     "id": 200868,
+     "copies": 1
+    },
+    {
+     "id": 200873,
+     "copies": 1
+    },
+    {
+     "id": 200896,
+     "copies": 1
+    },
+    {
+     "id": 200975,
+     "copies": 1
+    },
+    {
+     "id": 201020,
+     "copies": 1
+    },
+    {
+     "id": 201317,
+     "copies": 1
+    }
+   ]
+  },
+  {
+   "set": "Kindred Most Wanted",
+   "name": "Anathema",
+   "cards": [
+    {
+     "id": 100031,
+     "copies": 2
+    },
+    {
+     "id": 100055,
+     "copies": 1
+    },
+    {
+     "id": 100078,
+     "copies": 2
+    },
+    {
+     "id": 100131,
+     "copies": 2
+    },
+    {
+     "id": 100199,
+     "copies": 2
+    },
+    {
+     "id": 100251,
+     "copies": 3
+    },
+    {
+     "id": 100564,
+     "copies": 2
+    },
+    {
+     "id": 100588,
+     "copies": 1
+    },
+    {
+     "id": 100640,
+     "copies": 3
+    },
+    {
+     "id": 100653,
+     "copies": 1
+    },
+    {
+     "id": 100731,
+     "copies": 1
+    },
+    {
+     "id": 100761,
+     "copies": 2
+    },
+    {
+     "id": 100769,
+     "copies": 1
+    },
+    {
+     "id": 100790,
+     "copies": 3
+    },
+    {
+     "id": 100897,
+     "copies": 3
+    },
+    {
+     "id": 100916,
+     "copies": 4
+    },
+    {
+     "id": 100933,
+     "copies": 2
+    },
+    {
+     "id": 101008,
+     "copies": 1
+    },
+    {
+     "id": 101104,
+     "copies": 1
+    },
+    {
+     "id": 101193,
+     "copies": 1
+    },
+    {
+     "id": 101230,
+     "copies": 3
+    },
+    {
+     "id": 101424,
+     "copies": 1
+    },
+    {
+     "id": 101523,
+     "copies": 4
+    },
+    {
+     "id": 101565,
+     "copies": 1
+    },
+    {
+     "id": 101591,
+     "copies": 1
+    },
+    {
+     "id": 101613,
+     "copies": 2
+    },
+    {
+     "id": 101614,
+     "copies": 1
+    },
+    {
+     "id": 101792,
+     "copies": 1
+    },
+    {
+     "id": 101804,
+     "copies": 1
+    },
+    {
+     "id": 101808,
+     "copies": 1
+    },
+    {
+     "id": 101817,
+     "copies": 2
+    },
+    {
+     "id": 101822,
+     "copies": 1
+    },
+    {
+     "id": 101888,
+     "copies": 3
+    },
+    {
+     "id": 101913,
+     "copies": 3
+    },
+    {
+     "id": 101945,
+     "copies": 2
+    },
+    {
+     "id": 101980,
+     "copies": 1
+    },
+    {
+     "id": 101982,
+     "copies": 4
+    },
+    {
+     "id": 102131,
+     "copies": 3
+    },
+    {
+     "id": 102137,
+     "copies": 3
+    },
+    {
+     "id": 102150,
+     "copies": 1
+    },
+    {
+     "id": 200050,
+     "copies": 1
+    },
+    {
+     "id": 200108,
+     "copies": 1
+    },
+    {
+     "id": 200292,
+     "copies": 1
+    },
+    {
+     "id": 200293,
+     "copies": 1
+    },
+    {
+     "id": 200683,
+     "copies": 1
+    },
+    {
+     "id": 200915,
+     "copies": 1
+    },
+    {
+     "id": 200916,
+     "copies": 1
+    },
+    {
+     "id": 200922,
+     "copies": 1
+    },
+    {
+     "id": 200955,
+     "copies": 1
+    },
+    {
+     "id": 201147,
+     "copies": 1
+    },
+    {
+     "id": 201295,
+     "copies": 1
+    },
+    {
+     "id": 201474,
+     "copies": 1
     }
    ]
   },

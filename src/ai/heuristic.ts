@@ -622,6 +622,8 @@ export const DEFAULT_WEIGHTS: Weights = {
     // docs/red-list-design.md §8
     huntsRedList: 0,
     makesRedList: 0,
+    // Priced by the vampire it goes on, in `drainWorth`.
+    drainsBearer: 0,
   },
   rush: 0,
   selfOustGuard: -1000,
@@ -940,6 +942,11 @@ export class HeuristicAgent implements Agent {
         if (o.params["act"] === "ownStrike") {
           return this.scoreOwnStrike(o.params, view, me);
         }
+        // A DODGE AT LONG RANGE THAT GIVES ANOTHER STRIKE, for blood
+        // (Juggler). docs/red-list-design.md §8
+        if (o.params["act"] === "grantStrike" && o.params["additional"] !== undefined) {
+          return this.scoreDodgeAgain(o.params, view, me);
+        }
         // THE RANGE, SET FOR THE ROUND (Cailean, Michael diCarlo, Omael
         // Kuman). docs/sabbat-clans-design.md §8
         if (o.setsRange) return this.scoreSetRange(o.setsRange, view, me);
@@ -995,6 +1002,20 @@ export class HeuristicAgent implements Agent {
           if (!from || !to || from.blood - to.blood < 2) return -1;
           return w.playCard + (from.blood - to.blood) * 0.1;
         }
+        // BLOOD AND CARDS BETWEEN TWO OF MY OWN (Heidelberg Castle): only when
+        // some move is worth making, or the lock is spent on
+        // nothing and the first question has no good answer.
+        // docs/red-list-design.md §8
+        if (o.params["act"] === "moveBetween") {
+          const a = o.params["a"] ?? "";
+          const b = o.params["b"] ?? "";
+          const gear = (o.params["gear"] ?? "").split(",").filter(Boolean).map((x) => x.split(">"));
+          const wanted =
+            this.bloodToMove(view, a, b) > 0 ||
+            this.bloodToMove(view, b, a) > 0 ||
+            gear.some(([, to]) => this.gearIdle(view, to === a ? b : a, to ?? ""));
+          return wanted ? w.playCard : w.selfOustGuard;
+        }
         // BLOOD FROM ONE OF MY VAMPIRES TO ANYBODY'S (Kyle Strathcona): by
         // the same measure, but never to a rival's.
         // docs/sabbat-clans-design.md §8
@@ -1025,7 +1046,31 @@ export class HeuristicAgent implements Agent {
         // a minion to spare the damage. Until then the Edge keeps. Its effect
         // comes at the end of the phase anyway, so never early.
         // docs/sabbat-clans-design.md §8
-        if (o.params["act"] === "seatCounterNow") return -w.playCard;
+        if (o.params["act"] === "seatCounterNow" || o.params["act"] === "upkeepNow") return -w.playCard;
+        // …AND FOR COUNTERS THAT BURN MY POOL (Sabbat Threat): the Edge pays 1
+        // pool a turn, so only when they burn more than that, or my last.
+        // docs/red-list-design.md §8
+        if (o.params["act"] === "seatCounterEdge" && o.params["toll"] !== undefined) {
+          const toll = Number(o.params["toll"]);
+          const worth = toll >= 2 || poolAfter(view, me, toll) <= 0;
+          return dp.window === "turn.unlock" && worth ? Math.min(w.playCard, w.gainEdge - 0.5) : -w.playCard;
+        }
+        // A CARD THAT DRAINS ITS BEARER, MOVED FOR NOTHING (Jayne Jonestown):
+        // onto a rival's vampire that it hurts more than it hurts this one.
+        // docs/red-list-design.md §8
+        if (o.params["act"] === "moveNamedCard") {
+          const to = o.params["to"] ?? "";
+          if (findMinion(view, to)?.seat === me) return w.selfOustGuard;
+          const better = this.drainWorth(view, me, to) - this.drainWorth(view, me, o.params["from"] ?? "");
+          return better > 0 ? w.playCard + better : -w.playCard;
+        }
+        // A RIVAL'S VAMPIRE FOR 1 BLOOD (Benedict Giovanni): always, and paid
+        // by a vampire that keeps some (p. 21). docs/red-list-design.md §8
+        if (o.params["act"] === "stealBearer") {
+          const payer = findMinion(view, o.params["minion"] ?? "")?.m;
+          const spare = payer !== undefined && payer.blood > Number(o.params["blood"]);
+          return w.playCard + (spare ? 1 : 0);
+        }
         if (o.params["act"] === "seatCounterEdge") {
           const ready = seatOf(view, me)?.minions.some((m) => !m.inTorpor) === true;
           return dp.window === "turn.unlock" && ready ? Math.min(w.playCard, w.gainEdge - 0.5) : -w.playCard;
@@ -1040,6 +1085,13 @@ export class HeuristicAgent implements Agent {
         if (o.params["act"] === "poolUnlock") {
           return poolAfter(view, me, Number(o.params["pool"])) >= w.poolFloor + 2 ? w.playCard : w.selfOustGuard;
         }
+        // THE EDGE FOR BLOOD (Lucinde): only when she'd have to hunt soon, and
+        // once the Edge has paid its pool, as for a seat's counter above.
+        // docs/red-list-design.md §8
+        if (o.params["act"] === "edgeBlood") {
+          const mine = findMinion(view, o.params["minion"] ?? "")?.m;
+          return mine && mine.blood <= 1 ? Math.min(w.playCard, w.gainEdge - 0.5) : -w.playCard;
+        }
         // POOL NOW FOR BLOOD TO CASH LATER (Powerbase: New York): only onto
         // an empty card, so each further master phase action cashes what is
         // there, and only when the pool is spare, by `payToCancel`'s measure.
@@ -1052,6 +1104,20 @@ export class HeuristicAgent implements Agent {
         // master card in hand that the actions left can't play.
         if (o.params["act"] === "lockForMasterAction") {
           return Number(o.params["spare"]) > 0 ? w.playCard / 2 : w.selfOustGuard;
+        }
+        // A CARD CANCELED FOR BLOOD (Khalu): only one that makes a bleed
+        // against this seat bigger. Worth it at any price when the card is
+        // what ousts this seat. Otherwise the pool has to beat the blood, at
+        // half a pool for each, and leave him some (p. 21).
+        // docs/laibon-design.md §8
+        if (o.params["act"] === "cancelMinionCard") {
+          const saves = Number(o.params["saves"]);
+          const blood = Number(o.params["blood"]);
+          const pool = seatOf(view, me)?.pool ?? 0;
+          const rest = view.action?.bleed ?? 1;
+          if (saves > 0 && pool > rest && pool <= rest + saves) return w.playCard * 2;
+          const left = (findMinion(view, o.params["minion"] ?? "")?.m.blood ?? 0) - blood;
+          return left > 0 && saves > blood * 0.5 ? w.playCard : w.selfOustGuard;
         }
         // CANCEL THE BLOCK'S COMBAT (Stone Travel): the action has failed
         // either way, so it's the pressing question asked early: fight on
@@ -1152,6 +1218,20 @@ export class HeuristicAgent implements Agent {
         if (o.params["stealsFrom"] !== undefined && findMinion(view, o.params["stealsFrom"])?.seat === me) {
           return w.selfOustGuard;
         }
+        // A CARD THAT DRAINS ITS BEARER, PASSED ON (Society of Leopold): as
+        // soon as the bearer can, before a bleed for 1 or 2, and to the rival
+        // that it hurts most. docs/red-list-design.md §8
+        if (o.params["sheds"] !== undefined) {
+          return w.bleedPrey + 2 * w.bleedPerPoint + this.drainWorth(view, me, o.params["target"] ?? "");
+        }
+        // A RETAINER OR EQUIPMENT BURNED (Marcus Vitel, Arcanum
+        // Investigator): off the prey's minion before anyone else's, and off
+        // the strongest of them. docs/red-list-design.md §8
+        const loser = o.params["burnsFrom"] === undefined ? null : findMinion(view, o.params["burnsFrom"]);
+        if (loser) {
+          const share = RUSH_SHARE[relationTo(view, me, loser.seat)];
+          return w.playCard * (0.5 + 0.5 * share) + power(loser.m) * 0.1;
+        }
         // STEALTH TAKEN FROM A MINION (Darksight): burning the card helps
         // only its bearer, so only this seat's own.
         // docs/lasombra-design.md §8.4
@@ -1216,6 +1296,19 @@ export class HeuristicAgent implements Agent {
           const foe = findMinion(view, o.params["target"] ?? "")?.m;
           const wins = actor && foe && fells(power(actor), foe) && !fells(power(foe), actor);
           return wins ? w.playCard : Math.min(0, w.pass - 1);
+        }
+        // DAMAGE TO EACH OF A RIVAL'S VAMPIRES (Jaroslav Pascek): one share
+        // of a wound for each that it hits, and a won fight for each that goes
+        // to torpor. One in torpor already only loses blood.
+        // docs/red-list-design.md §8
+        if (o.params["hits"] !== undefined) {
+          return o.params["hits"].split(",").reduce((n, id) => {
+            const hit = findMinion(view, id);
+            if (!hit) return n;
+            const downs = !hit.m.inTorpor && fells(Number(o.params["damage"]), hit.m);
+            const share = RUSH_SHARE[relationTo(view, me, hit.seat)];
+            return n + share * (downs ? w.strikeLethal + w.playCard : hit.m.blood > 0 ? w.playCard / 4 : 0);
+          }, w.playCard / 2);
         }
         // DAMAGE AS AN ACTION (Marijava Thuggee): worth a won fight when it
         // sends the target to torpor, and the prey's before anyone else's.
@@ -1463,6 +1556,26 @@ export class HeuristicAgent implements Agent {
     if (o.params["silences"] === "1") {
       return base + this.silenceWorth(view, me, o.params["minion"] ?? "");
     }
+    // WHAT TO MOVE BETWEEN TWO OF MY OWN (Heidelberg Castle), until nothing
+    // more is worth it: "done" sits between a move that is and one that isn't,
+    // so the questions end. docs/red-list-design.md §8
+    if (o.params["pairMove"] !== undefined) {
+      const from = o.params["from"] ?? "";
+      const to = o.params["to"] ?? "";
+      if (o.params["pairMove"] === "card") return base + (this.gearIdle(view, from, to) ? 1 : -1);
+      if (o.params["pairMove"] === "blood") {
+        const best = this.bloodToMove(view, from, to);
+        return best > 0 ? base + 1 - Math.abs(Number(o.params["blood"]) - best) : base - 1;
+      }
+      return o.params["pairMove"] === "done" ? base : base - 1;
+    }
+    // A POINT OF THE HUNT FOR MY POOL (Rabbat), when the hunter can spare it.
+    // docs/red-list-design.md §8
+    if (o.params["huntTo"] !== undefined) {
+      const hunter = findMinion(view, o.params["minion"] ?? "")?.m;
+      const spare = (hunter?.blood ?? 0) >= 2;
+      return base + ((o.params["huntTo"] === "pool") === spare ? 1 : 0);
+    }
     // WHICH OF THE PREY'S MINIONS TO SHUT OUT (Blind Spot): one that could
     // block now, and the best blocker of those. docs/lasombra-design.md §8.10
     if (o.params["bars"] === "1") {
@@ -1489,6 +1602,12 @@ export class HeuristicAgent implements Agent {
         return base + (m.inTorpor ? 0 : 1 + intercept);
       }
       return base + 1 / Math.max(1, m.capacity - (m.corruption?.[me] ?? 0));
+    }
+    // BLOOD TO STAY UNLOCKED AFTER A BLOCK (Lucas Halton): with blood to
+    // spare for the combat that comes next. docs/red-list-design.md §8
+    if (o.params["staysUnlocked"] !== undefined) {
+      const m = findMinion(view, o.params["staysUnlocked"])?.m;
+      return m && m.blood - Number(o.params["blood"]) > 2 ? base + 1 : base - 1;
     }
     // WHICH OF MY MINIONS TAKES DAMAGE THAT NOTHING PREVENTS (Deploy the
     // Hand): the one with the most to spare. Torpor and a burned ally are the
@@ -1584,6 +1703,9 @@ export class HeuristicAgent implements Agent {
       if (!given || poolAfter(view, me, Number(o.params["amount"])) > 0) return w.selfOustGuard;
       return base + (given.inTorpor ? 1 : 0) - given.capacity * 0.05;
     }
+    // THE VAMPIRE ITSELF, INSTEAD OF ITS BLOOD (Society of Leopold): never.
+    // An empty one can still hunt. docs/red-list-design.md §8
+    if (pay === "bearer") return w.selfOustGuard;
     if (pay === "blood") {
       const payer = o.params["pick"] ? findMinion(view, o.params["pick"]) : null;
       // A derived read must be TOTAL: the named vampire can have left
@@ -2111,6 +2233,7 @@ export class HeuristicAgent implements Agent {
       return worth > 0 ? w.answerChoice + worth : w.selfOustGuard;
     }
     if (o.burnsCardOf !== undefined) return w.answerChoice + (o.burnsCardOf === me ? -2 : 0.5);
+    if (o.idle) return w.answerChoice - 1;
     if (!o.perSeat) return w.answerChoice;
     let value = w.answerChoice;
     for (const [seat, delta] of Object.entries(o.perSeat)) {
@@ -2468,6 +2591,22 @@ export class HeuristicAgent implements Agent {
     return 0;
   }
 
+  /** How much blood is worth moving from one of my vampires to another: half
+   *  the difference, for one that is about to have to hunt (p. 21) and from
+   *  one with at least 3 more. Otherwise 0. */
+  private bloodToMove(view: PlayerView, from: string, to: string): number {
+    const giver = findMinion(view, from)?.m;
+    const taker = findMinion(view, to)?.m;
+    if (!giver || !taker || taker.blood > 1 || giver.blood - taker.blood < 3) return 0;
+    return Math.min(Math.floor((giver.blood - taker.blood) / 2), taker.capacity - taker.blood);
+  }
+
+  /** Would a card do more on `to`? A locked vampire neither acts nor blocks
+   *  with what it carries, and an unlocked one can. */
+  private gearIdle(view: PlayerView, from: string, to: string): boolean {
+    return findMinion(view, from)?.m.locked === true && findMinion(view, to)?.m.locked === false;
+  }
+
   /**
    * A vampire's own ranged strike, which may cost blood (Laika's 2R). At
    * long range it's worth what a gun is, because hands don't reach. Up close
@@ -2482,6 +2621,9 @@ export class HeuristicAgent implements Agent {
     const { mine, foe } = this.fight(view, me);
     const blood = Number(params["blood"] ?? "0");
     if (!mine || (blood > 0 && mine.blood <= blood)) return w.selfOustGuard;
+    // Torpor or the ash heap, whatever they have left (Rabbat): as good as a
+    // strike that finishes them. docs/red-list-design.md §8
+    if (params["torporOrBurn"] !== undefined) return w.strikeDamage + 1 + w.strikeLethal;
     const steals = params["steal"] !== undefined;
     if (steals && foe?.blood === 0) return 0;
     if (view.combat?.range === "long") return w.strikeRangedAtLong;
@@ -2489,6 +2631,22 @@ export class HeuristicAgent implements Agent {
     if (steals) return w.strikeDamage + 1 + (foe?.kind === "ally" && damage >= foe.blood ? w.strikeLethal : 0);
     const lethal = foe !== null && fells(damage, foe);
     return w.strikeDamage + (lethal ? w.strikeLethal : 0) + (damage - power(mine)) - blood * 0.5;
+  }
+
+  /**
+   * Juggler's "strike: dodge and gain an additional strike", at long range
+   * and for blood. It pays only against a minion whose gun reaches there: it
+   * dodges the shot, and with a gun of his own he still fires after it. Never
+   * with the last blood: a vampire on 0 must hunt (p. 21).
+   * docs/red-list-design.md §8
+   */
+  private scoreDodgeAgain(params: Record<string, string>, view: PlayerView, me: SeatId): number {
+    const w = this.w;
+    const { mine, foe } = this.fight(view, me);
+    const blood = Number(params["blood"] ?? "0");
+    const shoots = (m: MinionState | null): boolean => m?.attached.some((p) => p.tags.includes("gun")) === true;
+    if (!mine || mine.blood <= blood || !shoots(foe)) return w.selfOustGuard;
+    return (shoots(mine) ? w.strikeRangedAtLong + 1 : w.strikeDamage) - blood * 0.5;
   }
 
   /**
@@ -2792,6 +2950,10 @@ export class HeuristicAgent implements Agent {
     // Bloodlust at an X that would have to help a rival's minion too.
     if (o.helpsRival) return w.selfOustGuard;
 
+    // An Abbot on Mata Hari, who can play it as a Sabbat vampire but isn't
+    // one while it's in play, or a title that would only cost her her own.
+    if (o.idle) return w.selfOustGuard;
+
     // "FORCE X VAMPIRES TO ABSTAIN" (Kindred Coercion), for X blood: one X
     // for each rival vampire that voted the way this seat doesn't want, and
     // never the last blood. The superior costs the same and can turn the
@@ -2875,12 +3037,34 @@ export class HeuristicAgent implements Agent {
       }
     }
 
+    // A SECOND COMBAT AT ONCE, whose foe can't strike in the first round
+    // (Fast Reaction, Hidden Lurker): worth most when one hand strike beats
+    // the foe, and half that when two would. During my own action it also
+    // locks a vampire that could still act, so without a kill in reach it
+    // costs that vampire's bleed. docs/red-list-design.md §8
+    const foe = o.fights === undefined ? null : findMinion(view, o.fights);
+    if (foe && payer) {
+      const hit = power(payer);
+      const near = fells(hit, foe.m) ? 1 : fells(hit * 2, foe.m) ? 0.5 : 0;
+      const reach = near * RUSH_SHARE[relationTo(view, me, foe.seat)];
+      const stake = view.action?.actingSeat === me ? w.bleedPrey + payer.bleedAmount * w.bleedPerPoint : 0;
+      fight += w.strikeLethal * reach - stake * (1 - reach);
+    }
+
     // A RUSH THAT PAYS MORE AGAINST A RED LIST MINION (Big Game): the credit
     // and the unlock are worth about a card, by whose minion it is.
     // docs/red-list-design.md §8
     if (onTarget && (o.effects ?? []).some((e) => e.tag === "huntsRedList")) {
       const quarry = findMinion(view, onTarget);
       if (quarry && isRedList(quarry.m)) prize += RUSH_SHARE[relationTo(view, me, quarry.seat)];
+    }
+
+    // A CARD THAT DRAINS ITS BEARER (Society of Leopold): on a rival's vampire
+    // with little blood, and never on my own. docs/red-list-design.md §8
+    if ((o.effects ?? []).some((e) => e.tag === "drainsBearer")) {
+      const worth = this.drainWorth(view, me, onTarget ?? "");
+      if (worth <= 0) return w.selfOustGuard;
+      prize += worth;
     }
 
     // MAKING A MINION RED LIST (Red List, and Trumped-Up Charges, whose
@@ -3093,6 +3277,16 @@ export class HeuristicAgent implements Agent {
     const falls = fells(power(target.m), attacker, attacker.blood - spend);
     const share = RUSH_SHARE[relationTo(view, me, target.seat)];
     return (w.rush + (wins ? w.strikeLethal : 0)) * share - (falls ? RUSH_INTO_TORPOR : 0);
+  }
+
+  /** What it's worth that this vampire burns 1 blood each turn or is burned
+   *  (Society of Leopold): more for a big vampire that has little blood, by
+   *  whose it is, and less than nothing on my own. docs/red-list-design.md §8 */
+  private drainWorth(view: PlayerView, me: SeatId, id: string): number {
+    const t = findMinion(view, id);
+    if (!t) return 0;
+    const cost = 0.5 + t.m.capacity / (2 * (1 + t.m.blood));
+    return t.seat === me ? -cost : cost * RUSH_SHARE[relationTo(view, me, t.seat)];
   }
 
   /** What it's worth to make this minion Red List (p. 41): nothing on my

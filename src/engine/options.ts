@@ -23,6 +23,11 @@ export type WindowId =
   | "turn.unlock"
   | "turn.master"
   | "turn.minion"
+  /** Between two actions of another Methuselah's minion phase, once the one
+   *  before is entirely over (Heidelberg Castle, Germany [ANK 20210608]). It
+   *  opens only for a seat with a card in play to use there
+   *  (`CardHandler.abilityBetweenActions`). docs/red-list-design.md §8 */
+  | "turn.betweenActions"
   | "turn.influence"
   | "turn.discard"
   | "action.announce"
@@ -177,7 +182,11 @@ export type PlayEffectTag =
   /** The minion it names becomes Red List, so any Methuselah's vampires can
    *  come for it (Red List). Never one of this seat's own.
    *  docs/red-list-design.md §8 */
-  | "makesRedList";
+  | "makesRedList"
+  /** The vampire it names burns blood in each of its controller's unlock
+   *  phases, or is burned (Society of Leopold). Never one of this seat's own.
+   *  docs/red-list-design.md §8 */
+  | "drainsBearer";
 
 /** One family of effect, with its size when it has one. An ABSENT amount
  *  means the effect is not counted in units (a cancel, a wake) — it does
@@ -312,10 +321,19 @@ export type LegalOption =
        *  helps another Methuselah's (Bloodlust at a high X). The bots read
        *  it. docs/bearer-rush-grants-design.md §9.3 */
       helpsRival?: true;
+      /** The card would do nothing for the minion it's put on, though the
+       *  play is legal (`CardHandler.idleOn`). The bots read it.
+       *  docs/red-list-design.md §8 */
+      idle?: true;
       /** An action that takes titles (Inquisition): the vampires it could
        *  choose, whoever controls them, and the damage each would take. The
        *  bots price it from this. docs/sabbat-clans-design.md §8 */
       mayStrip?: { minions: MinionId[]; damage: number };
+      /** The minion that the playing vampire enters combat with at once, and
+       *  that can't strike in its first round (Fast Reaction, Hidden
+       *  Lurker). The option's ID doesn't name it, and the bots price it
+       *  from this. docs/red-list-design.md §8 */
+      fights?: MinionId;
       /** A strike card played for its maneuver, which chooses the strike too
        *  (p. 29): whether that strike reaches at long range. Set only in the
        *  determine range step, for the reason `rangedStrikeAvailable` is. */
@@ -550,6 +568,9 @@ export type LegalOption =
       /** The controller of the card in play that this answer would burn, so
        *  that a bot doesn't burn its own. */
       burnsCardOf?: SeatId;
+      /** A title for a vampire whose sect it doesn't fit, so it gives nothing
+       *  (p. 39): `playCard.idle` for the choice. */
+      idle?: true;
       /**
        * WHAT THIS CHOICE WOULD DO, as signed pool deltas by seat:
        * positive means that seat GAINS pool.

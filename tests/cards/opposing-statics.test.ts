@@ -131,7 +131,8 @@ describe("the shared 'allies and younger vampires' filter", () => {
   it("Stolen Police Cruiser's other two clauses", () => {
     const state = blockerGame();
     const p = attach(state, "V1", "spc", "Stolen Police Cruiser");
-    expect(p.statics.bleed).toBe(1);
+    // "This ANARCH gets +1 bleed" (docs/red-list-design.md §8).
+    expect(p.statics.conditional).toEqual([{ bleed: 1, bearerSect: "anarch" }]);
 
     // "Vampires can burn this card as a Ⓓ action that costs 1 pool; if
     // that action is successful, this Anarch is locked and does not

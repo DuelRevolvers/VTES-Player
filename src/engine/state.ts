@@ -173,6 +173,9 @@ export const TITLE_SECT: Record<VampireTitle, Sect | null> = {
  * docs/referendum-terms-design.md §1, docs/pool-widening-design.md §3
  */
 export const CLANS: string[] = [
+  // Bundle K opened the four Laibon legacies: groups 3–4 of Akunanse, Guruhi,
+  // and Osebo, and group 4 of Ishtarri (wave K1, config/crypt-groups.json).
+  "Akunanse",
   "Banu Haqim",
   "Brujah",
   // Bundle C opened its groups 2–4 (0.11.99, config/crypt-groups.json).
@@ -187,7 +190,9 @@ export const CLANS: string[] = [
   // Bundle J opened its group 4 (wave J1, config/crypt-groups.json). KRCG
   // keeps it apart from Hecata, so it's a clan of its own.
   "Giovanni",
+  "Guruhi",
   "Hecata",
+  "Ishtarri",
   // Bundle G opened its group 4 (wave G1, config/crypt-groups.json).
   "Kiasyd",
   "Lasombra",
@@ -197,6 +202,7 @@ export const CLANS: string[] = [
   "Ministry",
   "Nosferatu",
   "Nosferatu antitribu",
+  "Osebo",
   // Bundle G opened its group 2 (wave G2, config/crypt-groups.json).
   "Pander",
   "Ravnos",
@@ -230,10 +236,12 @@ export const CLANS: string[] = [
  * Mendoza Vasquez and Kij Dansky. Opening Brujah antitribu (0.11.99)
  * brought Quietus with Rodrigo, and Lady Vadislava brought Necromancy.
  * Opening Kiasyd (wave G1) brought Mytherceria with Dame Hollerton.
+ * Opening the Laibon (wave K1) brought Abombwe and Spiritus with the Akunanse.
  * docs/burn-the-equipment-design.md §3, docs/first-blood-tremere-design.md §4,
  * docs/keepers-of-tradition-design.md §0 item 2
  */
 export const DISCIPLINES: string[] = [
+  "abo",
   "ani",
   "aus",
   "cel",
@@ -251,6 +259,7 @@ export const DISCIPLINES: string[] = [
   "pro",
   "qui",
   "ser",
+  "spi",
   "tha",
   "vic",
 ];
@@ -315,7 +324,8 @@ export type BlockSide = "for" | "against" | "abstain";
 /** V5 sects (p. 39). A minion's sect and clan are static facts, set by
  *  fixtures now and parsed from crypt card text at deck import (phase 7).
  *  `laibon` is a printed sect (owner ruling 2026-12-03, Abombwe's "a
- *  Laibon"); a Laibon vampire reaches a table only by hand play (§9.7). */
+ *  Laibon"), and the four legacies opened to the pool in Bundle K
+ *  (docs/laibon-design.md §0.1). */
 export type Sect = "camarilla" | "anarch" | "sabbat" | "independent" | "laibon";
 
 export interface MinionState {
@@ -546,7 +556,7 @@ export interface MinionState {
    *  Stealing Years) — seeded on the DIABLERIST by the card that performed
    *  the diablerie and consumed by the hunt it calls, which is the only
    *  referendum the clause can mean. docs/torpor-prey-design.md §4 */
-  bloodHuntVoteRiders?: Array<{ minion?: MinionId; sect?: Sect; amount: number }>;
+  bloodHuntVoteRiders?: Array<{ minion?: MinionId; sect?: Sect; alsoCounts?: MinionId[]; amount: number }>;
   /** "…gain 1 level of any one Discipline UNTIL YOUR NEXT UNLOCK PHASE"
    *  (Vial of Elder Vitae). The card is burnt to pay for it, so there is
    *  no permanent left to hang a static on and the boost lives on the
@@ -948,6 +958,13 @@ export interface ConditionalStatic {
    *  a vampire. docs/first-blood-ventrue-design.md §1,
    *  docs/hand-play-design.md §12.5 path 2 */
   actionCardTags?: string[];
+  /** "…when bleeding with an action card that REQUIRES PRESENCE [pre]" (Shasa
+   *  Abu Badr), "…when attempting an action that requires Presence" (Marijava
+   *  Ghoul): KRCG codes, any one of them. The version of the card that was
+   *  played decides [LSJ 20011204-3] [PIB 20130704]. An action granted by a
+   *  card in play requires nothing by itself [LSJ 20080604]. Read off
+   *  `ActionAnnounced.cardDisciplines`. docs/laibon-design.md §2 */
+  actionCardDisciplines?: string[];
   /** "…during actions directed at their controller" (Abbot, Guardian
    *  Angel) — read against the minion this static sits on. */
   directedAtController?: boolean;
@@ -963,6 +980,9 @@ export interface ConditionalStatic {
    *  another clan's minion can take it once it's in play
    *  [ANK 20180719-3]. docs/brujah-antitribu-design.md §10.6 */
   bearerClan?: string;
+  /** `bearerClan` for a sect: "This ANARCH gets +1 bleed" (Stolen Police
+   *  Cruiser). docs/red-list-design.md §8 */
+  bearerSect?: Sect;
   /** "…during DIRECTED actions" / "…during UNDIRECTED actions" (The
    *  Dowager, Castellan, Ariane). Narrower than `directedAtController`,
    *  which also asks *who* the action names. */
@@ -1054,6 +1074,15 @@ export interface ConditionalStatic {
      *  bishop or archbishop" (Sarah Brando) — the same target-seat read,
      *  on the minion's TITLE. docs/brujah-antitribu-design.md §8.3 */
     targetControlsReadyTitle?: VampireTitle[];
+    /** "…against a Methuselah who controls a READY CAMARILLA VAMPIRE"
+     *  (Marcus Vitel): the same target-seat read, on the vampire's sect now.
+     *  docs/red-list-design.md §8 */
+    targetControlsReadySect?: Sect;
+    /** "…against a Methuselah who controls a TITLED NON-INDEPENDENT,
+     *  NON-ANARCH vampire" (Count Germaine ADV). The card prints no "ready",
+     *  so one in torpor counts; a dormant or contested title doesn't.
+     *  docs/red-list-design.md §5, question 12 */
+    targetControlsTitled?: { notSects: Sect[] };
   };
 }
 
@@ -1487,6 +1516,17 @@ export interface PermanentStatics {
   /** "The employer gets N optional press(es) each combat" — credits that
    *  persist across rounds until spent (Dread Mastiff superior). */
   pressPerCombat?: number;
+  /** "[MERGED] … Germaine gets 1 optional press each combat" (Count Germaine
+   *  ADV): `pressPerCombat` from a `[MERGED]` line, so only while this card
+   *  is the advanced one of a merged vampire (`isMergedCard`, p. 37).
+   *  docs/red-list-design.md §8 */
+  mergedPressPerCombat?: number;
+  /** "Minions opposing Germaine in combat cannot use WEAPONS" (Count
+   *  Germaine): the bearer's opponent, on either side of the combat. A
+   *  maneuver, a press, or anything else that the weapon gives is a use of
+   *  it [RTR 20010710], and other equipment still works. Read through
+   *  `weaponUseBarred`. docs/red-list-design.md §8 */
+  opposingCannotUseWeapons?: true;
   /** "1 optional press, ONLY USABLE TO CONTINUE COMBAT, each combat"
    *  (Righteous Blade) — the restricted sibling, spent before a general
    *  credit. docs/weapon-riders-design.md §4 */
@@ -1624,6 +1664,20 @@ export interface PermanentStatics {
    *  damage" (Harry Reese). An ally whose card says "mortal" has that tag.
    *  Read in the same place. docs/sabbat-clans-design.md §8 */
   strikeBonusVsNonMortalAllies?: number;
+  /** "Jaroslav inflicts +2 damage with melee weapons": his damaging strikes
+   *  with any melee weapon. Part of the strike's own damage, so of its type
+   *  [RTR 19970630], and nothing on a strike that deals none [RTR 19960221].
+   *  Read in the same place. docs/red-list-design.md §8 */
+  meleeWeaponDamage?: number;
+  /** "If there are any other justicars ready, Anastasz gets 1 fewer vote from
+   *  his justicar title": `fewer` votes off what this title gives its bearer,
+   *  while another ready vampire, anybody's, has the same title. Read by
+   *  `votesFromTitle`. docs/red-list-design.md §8 */
+  fewerTitleVotes?: { title: VampireTitle; fewer: number };
+  /** "Once each combat, Juggler can burn N blood to get a maneuver": the
+   *  bearer's own, beside what cards sell it (`CombatFrame.paidManeuvers`).
+   *  docs/red-list-design.md §8 */
+  maneuverForBloodPerCombat?: number;
   /** "Once each combat, \<this minion\> gets an additional strike (limited)"
    *  (Black Spiral Buddy). It isn't a choice [PIB 20121028], so the engine
    *  gives it in the first round that it can be used in
@@ -1705,15 +1759,30 @@ export interface PermanentStatics {
    *  strike made with a gun only. docs/anarchs-design.md §8.3 */
   firstStrikeWithGun?: boolean;
   /** "Retainers employed by minions opposing Stanislava in combat lose their
-   *  abilities". `syncSilencedRetainers` applies it.
+   *  abilities". `syncSilencedCards` applies it.
    *  docs/anarchs-design.md §8.3 */
   silencesOpposingRetainers?: boolean;
+  /** Everything the card does in play, it does for "this Sabbat vampire",
+   *  "this Malkavian": the card does nothing while its bearer isn't one.
+   *  Mata Hari can play it as if she were, but she "is not treated as meeting
+   *  the requirements for effects the card has from being in play"
+   *  [LSJ 20101013] [RTR 20070707]. `syncSilencedCards` applies it. A card
+   *  with other clauses uses `bearerSect` or `bearerClan` on each clause that
+   *  names the bearer. docs/red-list-design.md §8 */
+  onlyForBearer?: { clan?: string; sect?: Sect };
   /** "This vampire cannot block UNDIRECTED actions" (Kaymakli Barrier) —
    *  the same restriction keyed on the ACTION rather than on the actor, so
    *  it bars a bleed at the table's other end and leaves the bearer free to
    *  block what is aimed at their own Methuselah.
    *  docs/block-taxes-design.md §4 */
   cannotBlockUndirected?: boolean;
+  /** "She cannot … block actions that aren't directed at her or at a card on
+   *  her" (Rabbat): an action at her controller, or at another of their
+   *  minions, isn't enough. docs/red-list-design.md §8 */
+  blocksOnlyForSelf?: true;
+  /** "She cannot take directed actions" (Rabbat): `directedActionsBarred`.
+   *  docs/red-list-design.md §8 */
+  cannotTakeDirectedActions?: true;
   /** "This minion cannot block YOUR minions" (Lesser Boon) — "your" is this
    *  card's controller, not the bearer's. docs/boons-design.md §2 */
   cannotBlockControllersMinions?: boolean;
@@ -1831,8 +1900,12 @@ export interface PermanentStatics {
    *  block" (Lucubratio). A paid, optional replacement for the same lock
    *  `noLockForBlocking` waives, asked by `lockBlockerForBlocking` as a
    *  choice frame. Once each player's turn [ANK 20180719-4], latched on
-   *  the entry's `usedThisTurn`. docs/tremere-antitribu-design.md §7 */
-  blockLockDiscard?: { discipline: string };
+   *  the entry's `usedThisTurn`. docs/tremere-antitribu-design.md §7
+   *
+   *  `burnsBlood`: "…he may burn a BLOOD instead of locking for the
+   *  successful block (before combat occurs)" (Lucas Halton).
+   *  docs/red-list-design.md §8 */
+  blockLockPrice?: { discardRequiring: string } | { burnsBlood: number };
   /** "Vampires do not get the normal +1 stealth when hunting" (Strained
    *  Vitae Supply) — the DEFAULT hunt's inherent stealth only
    *  [PIB 20120204]; a hunt announced from a card keeps what it prints. */
@@ -1867,6 +1940,9 @@ export interface PermanentStatics {
      *  arm: a younger vampire has to be of one of these sects as well.
      *  docs/lasombra-design.md §8.4 */
     youngerSects?: Sect[];
+    /** "…against THIS ANARCH" (Stolen Police Cruiser): only while the bearer
+     *  is of this sect. */
+    bearerSect?: Sect;
   };
   /** "The attached minion gets −1 stealth when bleeding THIS REACTING
    *  VAMPIRE'S CONTROLLER" (Darksight): the reacting vampire, whose
@@ -1998,8 +2074,15 @@ export interface PermanentStatics {
   /** "Minions WITHOUT Auspex [aus] cannot perform actions directed at
    *  this vampire" (Shadow Cloak) — `untargetableByOthers` with a
    *  discipline escape hatch, read through `disciplinesOf` so a granted
-   *  level counts. docs/after-resolution-design.md §5 */
-  untargetableExceptDiscipline?: string;
+   *  level counts. `level` is the least that an actor needs: "minions
+   *  without SUPERIOR Auspex [AUS]" (Sleep Unseen's superior).
+   *  docs/after-resolution-design.md §5, docs/red-list-design.md §8 */
+  untargetableExceptDiscipline?: { discipline: string; level: "basic" | "superior" };
+  /** "When Skidmark is acting, you do not replace any cards you play until
+   *  the end of the action": every card that his controller plays, his own
+   *  action card included, whoever plays it. Asked in `scheduleReplacement`.
+   *  docs/red-list-design.md §5 question 7, §8 */
+  holdsReplacementsWhileActing?: true;
   /** "The bearer cannot hunt" (Talbot's Chainsaw), "the attached vampire
    *  cannot hunt" (Pulled Fangs) — EVERY hunt action: the basic hunt
    *  (`auraBlocksHunt`), a hunt action card and a granted hunt
@@ -2022,6 +2105,12 @@ export interface PermanentStatics {
    *  controller's master cards when `controllerToo` ("You and …"). Read by
    *  `playsAsClan` (docs/hand-play-design.md §9.7 group 4). */
   playsAsClan?: { clans: string[]; controllerToo?: boolean };
+  /** "You and Mata Hari can play cards requiring a sect and/or clan as if she
+   *  were of that required sect and/or clan": `playsAsClan` for every clan,
+   *  and the same for every sect. Read by `meetsClanAsThough` and
+   *  `meetsSectAsThough`; the card's own effects ask `isOfSect` and
+   *  `isOfClan`. docs/red-list-design.md §8 */
+  playsAsAny?: { sect?: true; clan?: true; controllerToo?: boolean };
   /** "Karl can play cards requiring a justicar as if he were a justicar":
    *  a title requirement met by this minion. Gives no votes. */
   playsAsTitle?: VampireTitle[];
@@ -2211,9 +2300,18 @@ export interface PermanentAura {
    *  [PIB 20121031] (p. 27). docs/malkavian-design.md §6.2 */
   bleedBloodCost?: number;
   /** "WHILE TRYPHOSA IS READY" — the aura rides on a vampire and holds
-   *  only while that vampire is not in torpor. Read for a card on a
-   *  minion; a seat-level card has no holder and ignores it. */
+   *  only while that vampire is ready. This and the three conditions below
+   *  are about the minion that bears the card, so without one (a seat-level
+   *  card) they don't hold. docs/red-list-design.md §8 */
   whileHolderReady?: boolean;
+  /** "While Marcus is ready and A PRINCE": the title he has the use of now
+   *  (`effectiveTitle`), so not while it's contested or dormant (p. 39). */
+  whileHolderTitle?: VampireTitle;
+  /** "While he is ready and SABBAT" (Marcus Vitel ADV). */
+  whileHolderSect?: Sect;
+  /** From a `[MERGED]` line, so only while this card is the advanced one of a
+   *  merged vampire (p. 37), as `handSizeAura.whileMerged` is. */
+  whileMerged?: true;
   /** "While <this card> is unlocked, …" — the aura is live only while the
    *  card in play is unlocked (Aranthebes). */
   requiresUnlocked?: boolean;
@@ -2373,11 +2471,12 @@ export interface PermanentInPlay {
    *  this copy's clause, and a second copy must not inherit it.
    *  docs/gehenna-unlock-design.md §4 */
   exemptSeats?: SeatId[];
-  /** This retainer has lost its abilities, because its employer opposes
-   *  Stanislava in combat. What it had is kept here, and `statics` and the
+  /** This card does nothing for now: a retainer whose employer opposes
+   *  Stanislava in combat, or a card that works only for a sect or clan its
+   *  bearer isn't of (`onlyForBearer`). What it had is kept here, and `statics` and the
    *  auras are empty, so no derived read has to learn to skip it. Hooks and
    *  abilities skip an entry that has this. Written and cleared only by
-   *  `syncSilencedRetainers`. Public. docs/anarchs-design.md §8.3 */
+   *  `syncSilencedCards`. Public. docs/anarchs-design.md §8.3 */
   silenced?: { statics: PermanentStatics; aura?: PermanentAura; auras?: PermanentAura[] };
   /** Equipment whose bearer can't use it in the combat going on (Frenzy,
    *  Form of the Bat): the `EQUIPMENT_USE_STATICS` it had, taken out of
@@ -2656,10 +2755,13 @@ export type GameEvent =
    *  card-driven action read as "V1 takes an action" and the log never
    *  said which — the commonest line in the game, saying the least
    *  (owner report). */
+  /** `cardDisciplines` is what the announcing card's played version requires.
+   *  Optional, so a log saved without it reads as an action that requires
+   *  none. docs/laibon-design.md §2 */
   /** `playsCard` is the NAME of the hand card this action equips or employs
    *  (Jack of Both Sides), which is public at announcement
    *  [LSJ 20100130]. Never its ID: the card itself isn't shown yet. */
-  | { type: "ActionAnnounced"; actionId: ActionId; actionKind: ActionKind; acting: MinionId; seat: SeatId; target: SeatId | null; directed: boolean; targetSeats?: SeatId[]; targetMinion?: MinionId | null; targetMinions?: MinionId[]; cardName?: string; cardTypes?: PlayCostCardType[]; cardTags?: string[]; playsCard?: string }
+  | { type: "ActionAnnounced"; actionId: ActionId; actionKind: ActionKind; acting: MinionId; seat: SeatId; target: SeatId | null; directed: boolean; targetSeats?: SeatId[]; targetMinion?: MinionId | null; targetMinions?: MinionId[]; cardName?: string; cardTypes?: PlayCostCardType[]; cardTags?: string[]; cardDisciplines?: string[]; playsCard?: string }
   /** `variant`: which of two lines at one level was played ("[aus]" or
    *  "[val]"), when the card has two; a limit "at [val]" reads it. */
   | { type: "CardPlayed"; cardId: CardInstanceId; name: string; seat: SeatId; minion: MinionId | null; mode: DisciplineLevel | null; variant?: string }
@@ -3430,6 +3532,11 @@ export interface TurnFrame {
    *  else. Read by `openHandsFor`; the frame ends the look with the turn.
    *  docs/tzimisce-design.md §8.9 */
   handsOpenTo?: SeatId;
+  /** Set as an action ends: the other seats that have passed in the window
+   *  before the next one, `turn.betweenActions`. Gone once no seat has a card
+   *  in play to use there. Optional so older saves load.
+   *  docs/red-list-design.md §8 */
+  betweenActions?: SeatId[];
   /** Unlock-phase bookkeeping: cards unlocked (automatic, once). */
   unlockDone: boolean;
   /** Edge pool-gain decision handled (only asked of the Edge holder). */
@@ -3443,6 +3550,11 @@ export interface TurnFrame {
    *  (Deploy the Hand's target counter) has been raised, by name. Optional so
    *  older saves load. docs/sabbat-clans-design.md §8 */
   seatCountersAsked?: string[];
+  /** Cards whose mandatory upkeep for their bearer (Society of Leopold) this
+   *  unlock phase has taken, by card. A card that moves to another vampire
+   *  of the same Methuselah afterward owes nothing more this phase. Optional
+   *  so older saves load. docs/red-list-design.md §8 */
+  upkeepsTaken?: CardInstanceId[];
   /** Seats that have taken their one burn-option discard this unlock
    *  phase (p. 17: "limited to one such discard each unlock phase").
    *  Optional so older saves and fixtures load. docs/burn-option-design.md */
@@ -3878,6 +3990,9 @@ export interface ActionFrame {
    *  and, on a steal hunt, is taken from the target [RTR 20030519].
    *  docs/hunt-success-design.md §3 */
   huntBonus?: number;
+  /** 1 of the blood that this hunt gains goes to its Methuselah's pool instead
+   *  (Rabbat), as they chose before it was paid. docs/red-list-design.md §8 */
+  huntBloodToPool?: true;
   /** "This vampire does not gain any blood from the hunt" (Masquerade
    *  Endangered) — and a hunt that gains no blood is not successful
    *  [LSJ 20050720-2], so nothing keyed to success fires either. §2 */
@@ -4101,8 +4216,9 @@ export interface ActionFrame {
   queuedCombats: Array<{ a: MinionId; b: MinionId; outcome?: AfterCombatRider }>;
   /** The block combat has just ended and the "after a combat between a
    *  blocking minion and the acting minion" window is open (Fast
-   *  Reaction). Cleared when a card there starts a new combat, so the
-   *  window answers once. docs/tremere-antitribu-design.md §7 */
+   *  Reaction, and Hidden Lurker for the acting side). Cleared when a card
+   *  there starts a new combat, so the window answers once.
+   *  docs/tremere-antitribu-design.md §7 */
   blockCombatEnded?: { blocker: MinionId; blockerSeat: SeatId };
   /** A successful rush pushed its combat with this minion, its target:
    *  "only usable after a combat involving this vampire" (Cardinal Sin:
@@ -4134,7 +4250,7 @@ export interface ActionFrame {
     /** What the card adds to a diablerie that is COMMITTED: votes in the
      *  blood hunt, and a question to ask. A victim who saves himself gives
      *  the diablerist neither [LSJ 19970224]. */
-    huntVotes?: { minion?: MinionId; sect?: Sect; amount: number };
+    huntVotes?: { minion?: MinionId; sect?: Sect; alsoCounts?: MinionId[]; amount: number };
     question?: {
       seat: SeatId;
       cardName: string;
@@ -4384,6 +4500,9 @@ export interface RushTargetFilter {
   /** "…a NON-Salubri vampire" (Saulot's Avenging Fist): an untagged minion
    *  is not of that clan, so it passes. */
   notClan?: string;
+  /** "…any ready NON-CAMARILLA vampire" (Lucinde): the sect the target has
+   *  now, asked again at resolution. */
+  notSect?: Sect;
   /** "…any younger NON-BLACK HAND vampire" (Shakar, played by hand,
    *  docs/hand-play-design.md §14.14): `isBlackHand`, the trait's one
    *  question. */
@@ -4955,16 +5074,27 @@ export interface BloodDrain {
   order?: "before" | "after";
 }
 
-/** A ranged strike a minion's own card gives it: fixed damage, or "steal N
- *  blood or life (becoming blood)". docs/lasombra-design.md §8.6 */
+/** A strike a minion's own card gives it: fixed ranged damage, or "strike,
+ *  ranged: steal N blood or life (becoming blood)", or one that sends to
+ *  torpor. docs/lasombra-design.md §8.6 */
 export interface OwnStrike {
   damage?: number;
   steal?: number;
+  /** "Rabbat may send a vampire to torpor or burn an ally as a strike". It
+   *  doesn't say "ranged", so it works only at close range (p. 30).
+   *  docs/red-list-design.md §8 */
+  torporOrBurn?: true;
   /** "… can burn 1 blood to strike" (Laika), paid as it's chosen. */
   blood?: number;
   /** "Once each round of combat AFTER THE FIRST" (Luca Italicus): 2. */
   fromRound?: number;
   oncePerRound?: true;
+}
+
+/** Does this strike reach at long range? The one question for the offer, the
+ *  strike as it's made, and what the AI is told. */
+export function ownStrikeRanged(s: OwnStrike): boolean {
+  return !s.torporOrBurn;
 }
 
 /** May `bearer` still take its card's own strike this round? The one
@@ -4977,6 +5107,7 @@ export function ownStrikeOpen(
 ): boolean {
   return (
     bearer.blood >= (s.blood ?? 0) &&
+    (cf.range !== "long" || ownStrikeRanged(s)) &&
     cf.round >= (s.fromRound ?? 1) &&
     !(s.oncePerRound && cf.usedThisRound.includes(entry.card.id))
   );
@@ -5117,6 +5248,9 @@ export interface PaidManeuver {
   usedIn?: number;
   /** "Once THIS round" (Quick Meld): the one round it can be used in. */
   onlyRound?: number;
+  /** "Once each COMBAT" (Juggler): what using it adds to `usedThisCombat`.
+   *  Read off the minion each time, so never stored on the frame. */
+  perCombat?: string;
 }
 
 export interface CombatFrame {
@@ -5359,6 +5493,13 @@ export interface CombatFrame {
    *  any, and in a frame saved before this field.
    *  docs/anarchs-design.md §8.7 */
   equipmentCredits?: {
+    acting: Partial<Record<EquipmentCreditPool, number>>;
+    opposing: Partial<Record<EquipmentCreditPool, number>>;
+  };
+  /** How many of the `equipmentCredits` came from WEAPONS, which a minion
+   *  opposing Count Germaine can't use. Absent when no weapon gave any.
+   *  docs/red-list-design.md §8 */
+  weaponCredits?: {
     acting: Partial<Record<EquipmentCreditPool, number>>;
     opposing: Partial<Record<EquipmentCreditPool, number>>;
   };
@@ -5935,6 +6076,9 @@ export interface ReferendumFrame {
   extraVotes?: Array<{
     minion?: MinionId;
     sect?: Sect;
+    /** Vampires who count as `sect` for the card that gives the votes
+     *  (Mata Hari, `countedAsSect`). */
+    alsoCounts?: MinionId[];
     /** "In this referendum, each <clan> / each cardinal gets +1 vote"
      *  (the Justicars, Praxis Seizure, Investiture) — read as votes are
      *  counted, so a vampire leaving the ready region loses it.
@@ -5973,8 +6117,9 @@ export interface ReferendumFrame {
   cancelVoteOffers?: Array<{ target: MinionId; sect: Sect; olderOnly: boolean }>;
   /** "Non-<sect> vampires cannot cast votes or ballots this referendum"
    *  (Closed Session, Private Audience, Cardinal Benediction) — restricts
-   *  the per-vampire title vote sources to this sect. */
-  voteRestriction?: { sect: Sect };
+   *  the per-vampire title vote sources to this sect. `alsoCounts` as in
+   *  `extraVotes`. */
+  voteRestriction?: { sect: Sect; alsoCounts?: MinionId[] };
   /** "CAMARILLA vampires cannot cast votes or ballots during this referendum"
    *  (Investiture) — the inverse of `voteRestriction`: one sect is barred and
    *  everyone else votes. Two fields rather than a sign on one, because
@@ -6171,6 +6316,8 @@ export interface ReferendumFrame {
   bloodVoteOffers?: Array<{
     minCapacity?: number;
     sect?: Sect;
+    /** As in `extraVotes`. */
+    alsoCounts?: MinionId[];
     votesPerBlood: number;
     /** "A vampire with a capacity above M gains an ADDITIONAL vote for
      *  each blood" (Mob Rule) — the second tier. */
@@ -7719,6 +7866,31 @@ export function equipmentUseBarred(cf: CombatFrame, side: "acting" | "opposing")
 }
 
 /**
+ * Can this side not use its WEAPONS? The one question for a weapon: every bar
+ * on equipment, and "minions opposing Germaine in combat cannot use weapons"
+ * (Count Germaine). His is read from his own cards each time, so it holds
+ * exactly while he's the opponent, on either side of the combat, and nothing
+ * has to be undone when the combat ends. docs/red-list-design.md §8
+ */
+export function weaponUseBarred(state: GameState, cf: CombatFrame, side: "acting" | "opposing"): boolean {
+  if (equipmentUseBarred(cf, side)) return true;
+  const foe = findMinion(state, side === "acting" ? cf.opposing : cf.acting);
+  return foe?.attached.some((p) => p.statics.opposingCannotUseWeapons === true) ?? false;
+}
+
+/** Can this side not use this card in play? A weapon asks both bars, and any
+ *  other equipment only its own. A card that became a weapon without being
+ *  equipment (Zip Gun) is a weapon all the same. */
+export function cardUseBarred(
+  state: GameState,
+  cf: CombatFrame,
+  side: "acting" | "opposing",
+  tags: readonly string[],
+): boolean {
+  return tags.includes("weapon") ? weaponUseBarred(state, cf, side) : equipmentUseBarred(cf, side);
+}
+
+/**
  * The statics through which equipment gives its bearer something in combat.
  * "The minion cannot use the discipline nor the maneuver provided if some
  * effect prevents him to use the equipment" [RTR 20010710], so
@@ -7740,30 +7912,42 @@ export const EQUIPMENT_USE_STATICS = [
 ] as const satisfies ReadonlyArray<keyof PermanentStatics>;
 
 /** The unspent credits of one pool that `side` can use now: all of them,
- *  less the ones its equipment gave while it can't use equipment.
- *  docs/anarchs-design.md §8.7 */
+ *  less the ones its equipment gave while it can't use equipment, or its
+ *  weapons while it can't use those. docs/anarchs-design.md §8.7 */
 export function usableCredits(
+  state: GameState,
   cf: CombatFrame,
   side: "acting" | "opposing",
   pool: EquipmentCreditPool,
 ): number {
   const all = cf[pool]?.[side] ?? 0;
-  if (!equipmentUseBarred(cf, side)) return all;
-  return Math.max(0, all - (cf.equipmentCredits?.[side][pool] ?? 0));
+  const barred = equipmentUseBarred(cf, side)
+    ? cf.equipmentCredits
+    : weaponUseBarred(state, cf, side)
+      ? cf.weaponCredits
+      : undefined;
+  return Math.max(0, all - (barred?.[side][pool] ?? 0));
 }
 
 /** Spend one of them. The equipment's goes first when it can be used: it's
- *  the one that a later bar would take away. */
+ *  the one that a later bar would take away. A weapon's goes before other
+ *  equipment's for the same reason. */
 export function spendCredit(
+  state: GameState,
   cf: CombatFrame,
   side: "acting" | "opposing",
   pool: EquipmentCreditPool,
 ): void {
   const all = cf[pool];
-  if (!all || usableCredits(cf, side, pool) <= 0) throw new Error(`no ${pool} to spend`);
+  if (!all || usableCredits(state, cf, side, pool) <= 0) throw new Error(`no ${pool} to spend`);
   all[side] -= 1;
   const own = cf.equipmentCredits?.[side];
-  if (own?.[pool] && !equipmentUseBarred(cf, side)) own[pool] -= 1;
+  if (!own?.[pool] || equipmentUseBarred(cf, side)) return;
+  const weapons = cf.weaponCredits?.[side];
+  const fromWeapons = weapons?.[pool] ?? 0;
+  if (weapons && fromWeapons > 0 && !weaponUseBarred(state, cf, side)) weapons[pool] = fromWeapons - 1;
+  else if (own[pool] <= fromWeapons) return; // only a weapon's are left, and they can't be used
+  own[pool] -= 1;
 }
 
 /** Ecstatic Agony's press: the cards of this side's minion that can still

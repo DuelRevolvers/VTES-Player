@@ -305,8 +305,9 @@ describe("what a deck gets", () => {
     // 38 until Bundle I's wave I4 built Yong-Sun's advanced card.
     expect(pairs).toHaveLength(37);
     // Dylan and Maria Stone's base cards came in with Bundle I's openings, and
-    // wave I8 built Dominique's.
-    expect(pairs.filter((c) => basesOf(c, "built").length > 0)).toHaveLength(13);
+    // wave I8 built Dominique's. Bundle K's wave K1 built Batsheva's and
+    // Cesewayo's.
+    expect(pairs.filter((c) => basesOf(c, "built").length > 0)).toHaveLength(15);
     const refused = pairs.filter((c) => {
       const v = handVampireDef(c);
       return "def" in v && v.def.mergeRefused !== undefined;

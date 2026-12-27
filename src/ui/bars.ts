@@ -388,6 +388,7 @@ const ASK: Record<WindowId, AskView> = {
   "turn.unlock": ask("Anything in your unlock phase?", "Your locked cards have unlocked. Use an unlock phase card, or go on."),
   "turn.master": ask("Play a master card?", "Play one for each master phase action you have, or go on."),
   "turn.minion": ask("Which minion acts?", "Each ready minion can take one action, such as bleeding your prey or hunting."),
+  "turn.betweenActions": ask("Use anything between actions?", "The last action is over. Use a card before the next one, or go on."),
   "turn.influence": ask(
     "Where do your transfers go?",
     "1 transfer moves 1 pool onto a vampire. 4 transfers and 1 pool draw a new crypt card.",
@@ -435,7 +436,9 @@ function fullAsk(state: GameState, dp: DecisionPoint): AskView {
     return ask("Ready to go on?", "You have nothing to play right now.");
   }
 
-  if (dp.window.startsWith("turn.")) {
+  // `turn.betweenActions` is always another Methuselah's turn, and its own
+  // line says more than the phase does.
+  if (dp.window.startsWith("turn.") && dp.window !== "turn.betweenActions") {
     const tf = state.frames.find((f) => f.kind === "turn");
     if (tf?.kind === "turn" && tf.seat !== me) {
       const phase = PHASE_LABEL[tf.phase].toLowerCase();

@@ -79,6 +79,29 @@ describe("the title and sect badges", () => {
   });
 });
 
+describe("a card that works only for a bearer of its sect or clan (docs/red-list-design.md §8)", () => {
+  /** V1, of `sect`, with a card that works only for the vampires in `only`. */
+  function bearing(only: { sect?: "sabbat" | "anarch"; clan?: string }, sect: MinionState["sect"]): string {
+    const state = threeSeatGame();
+    const m = findMinion(state, "V1") as MinionState;
+    m.sect = "camarilla";
+    m.attached.push({
+      card: { id: "x", name: "Abbot" }, controller: "Alice", locked: false, usedThisPhase: false,
+      statics: { onlyForBearer: only }, tags: [],
+    });
+    new VtesEngine(state, testRegistry).changeSect("V1", sect!);
+    return screen(state);
+  }
+
+  it("says whom it works for on anybody else, and nothing on them", () => {
+    const badge = (who: string): string => `<span class="badge silenced" title="Abbot works only for ${who}">no abilities</span>`;
+    expect(bearing({ sect: "sabbat" }, "independent")).toContain(badge("a Sabbat vampire"));
+    expect(bearing({ sect: "anarch" }, "independent")).toContain(badge("an Anarch"));
+    expect(bearing({ clan: "Salubri" }, "independent")).toContain(badge("Salubri"));
+    expect(bearing({ sect: "sabbat" }, "sabbat")).not.toContain("badge silenced");
+  });
+});
+
 describe("a retainer that has lost its abilities (docs/anarchs-design.md §8.3)", () => {
   /** V1 employs Murder of Crows, and W, who may be Stanislava, blocks. */
   function fight(stanislava: boolean): { during: string; after: string } {

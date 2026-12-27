@@ -193,6 +193,10 @@ describe("the opening (§0.2)", () => {
     200033, // Akram, D8
     200502, // Gengis, Bundle H's H8
     200694, // Jeremy MacNeil (ADV), H8
+    200292, // Count Germaine, Bundle J's J3
+    200293, // Count Germaine (ADV), J3
+    200733, // Juggler, Bundle J's J5
+    200678, // Jaroslav Pascek, J5
   ];
 
   it("admits exactly those 12, the four built and the later waves', and no other legacy Brujah", () => {
@@ -209,9 +213,10 @@ describe("the opening (§0.2)", () => {
     for (const id of BUILT) expect(entry(id)?.supported, String(id)).toBe(true);
   });
 
-  // Theo Bell (G2) was the example here until D4 built him.
-  it("keeps out a vampire in an open group whose ability isn't built (Jaroslav Pascek, G3)", () => {
-    expect(entry(200678)).toBeUndefined();
+  // Theo Bell (G2) was the example here until D4 built him, and Jaroslav
+  // Pascek (G3) until Bundle J's J5.
+  it("keeps out a vampire in an open group whose ability isn't built (Joshua Tarnopolski, G3)", () => {
+    expect(entry(200726)).toBeUndefined();
   });
 
   it("keeps out a vampire with no ability in a closed group (Don Cerro, G5)", () => {

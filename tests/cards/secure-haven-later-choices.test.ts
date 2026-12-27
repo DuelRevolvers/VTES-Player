@@ -197,7 +197,7 @@ describe("Break the Bonds asks, because it says \"you can\"", () => {
 
   it("Shadow Cloak asks the ACTING minion for Auspex", () => {
     const cloak = (s: GameState): void =>
-      guard(s, "W", "Shadow Cloak", { untargetableExceptDiscipline: "aus" });
+      guard(s, "W", "Shadow Cloak", { untargetableExceptDiscipline: { discipline: "aus", level: "basic" } });
     expect(choices(BONDS, resolve(BONDS, cloak).engine)).toEqual(["M"]);
     const withAuspex = { ...BONDS, disciplines: { obf: "basic", aus: "basic" } as const };
     expect(choices(BONDS, resolve(withAuspex, cloak).engine)).toEqual(["W", "M"]);

@@ -361,8 +361,9 @@ describe("Secure Haven: \"cannot be the target of other Methuselahs' actions\"",
 
     it("every bar counts: Shadow Cloak's asks what Disciplines the acting minion has", () => {
       // `able` gives V1 Auspex, and not Protean.
-      expect(patshiv(ravnos(["N"], { untargetableExceptDiscipline: "aus" })).fed).toContain("N");
-      expect(patshiv(ravnos(["N"], { untargetableExceptDiscipline: "pro" }))).toEqual({ at: ["Bob"], fed: ["V2", "M", "W"] });
+      const except = (discipline: string) => ({ untargetableExceptDiscipline: { discipline, level: "basic" as const } });
+      expect(patshiv(ravnos(["N"], except("aus"))).fed).toContain("N");
+      expect(patshiv(ravnos(["N"], except("pro")))).toEqual({ at: ["Bob"], fed: ["V2", "M", "W"] });
       // "Actions requiring Presence" isn't Patshiv.
       expect(patshiv(ravnos(["N"], { untargetableByDisciplines: ["pre"] })).fed).toContain("N");
     });

@@ -1006,6 +1006,90 @@ than the 1,130 in the table above; the difference is 3 Conviction cards
 a slightly different discipline test. Re-derive it rather than trusting
 either number.
 
+### Bundle K wave K1 — the Laibon, December 26, 2026
+
+`docs/laibon-design.md` §8. Opened Guruhi, Osebo, and Akunanse groups 3 and 4 and Ishtarri
+group 4, and let the Laibon in, which admits 26 vampires with no ability. Built Tatu Sawosa,
+Amavi, Batsheva, Cesewayo, Aren, Nangila Were, Khalu, The Parthenon, Enforcer, and
+Ancestor's Insight.
+
+- **New:** blood to cancel a predator's or prey's minion card, and a location that locks for
+  a master phase action.
+- **Three vampires came in from clans that were already open:** Guedado, Kamau Jafari, and
+  Tsunda, who are Laibon.
+
+### Bundle J wave J8 — Mata Hari, December 26, 2026
+
+`docs/red-list-design.md` §8. Built Mata Hari (G4). The Anathema deck is whole, and so is
+the bundle.
+
+- **New:** a vampire who plays cards as if she were of any sect or clan, counted as such by
+  the card's own effects and not once it's in play, cards that work only for a bearer of
+  their sect or clan, and a mark that tells bots a play would do nothing.
+- **Behavior changed on built cards:** Abbot, Blooding, Firebrand, Libertas, Khabar: Glory,
+  Childling Muse, Stolen Police Cruiser, Crypt's Sons, Gift of Proteus, Sight Beyond Sight,
+  Aching Beauty, and Saulot's three do nothing for a bearer who isn't of the sect or clan
+  that they name. Gem Ghastly's ability no longer reaches Concealed Weapon or Piper. Under
+  Siege requires any titled Sabbat vampire.
+
+### Bundle J wave J7 — gear on the move, and Rabbat, December 26, 2026
+
+`docs/red-list-design.md` §8. Built Heidelberg Castle, Germany, and Rabbat, The Sewer
+Goddess (G4). The Alastors deck is whole.
+
+- **New:** a window between two actions of another Methuselah, which opens only for a card
+  that can be used there, several moves between two vampires for one lock, a strike that
+  sends to torpor or burns an ally, hunt blood that goes to the pool, a minion that can't
+  take directed actions, and one that blocks only actions at itself.
+- **Behavior changed on built cards:** a slave with no ready member of its clan is no longer
+  offered directed action cards.
+
+### Bundle J wave J6 — the unlock phase, December 26, 2026
+
+`docs/red-list-design.md` §8. Built Society of Leopold, Jayne Jonestown (G4), Sabbat
+Threat, and Benedict Giovanni, Agent (G4).
+
+- **New:** a card that takes blood from its bearer in the unlock phase, at a moment that the
+  bearer's controller picks, an action that moves its own card, an unlock-phase ability that
+  moves a named card, counters on a Methuselah that burn pool, and a vampire that other
+  Methuselahs' vampires can steal in the unlock phase.
+- **Behavior changed on built cards:** a Methuselah with two effects of this kind waiting,
+  such as Deploy the Hand's counter and a threat counter, now picks which comes first.
+
+### Bundle J wave J5 — strikes and damage, December 26, 2026
+
+`docs/red-list-design.md` §8. Built Anastasz di Zagreb (G3), Juggler (G3), and Jaroslav
+Pascek (G3).
+
+- **New:** a title that gives fewer votes while another vampire with it is ready, a dodge
+  that comes with an additional strike, a maneuver for blood once each combat, extra damage
+  with melee weapons, and an action that damages several of the prey's vampires.
+- **Behavior changed on built cards:** none.
+
+### Bundle J wave J4 — after the block, and cards held back, December 26, 2026
+
+`docs/red-list-design.md` §8. Built Hidden Lurker, Sleep Unseen, Skidmark (G4), and Lucas
+Halton (G3).
+
+- **New:** a second combat for the acting side after a block, a vampire that only superior
+  Auspex can target, replacements that wait for a vampire's whole action, and blood instead
+  of the lock for a block.
+- **Behavior changed on built cards:** the acting Methuselah can now have a card to play
+  after a block's combat, before Fast Reaction and Cardinal Sin: Insubordination. Bots
+  value Fast Reaction more when the reacting vampire is close to beating the acting minion.
+
+### Bundle J wave J3 — bleeds, rushes, and merged vampires, December 26, 2026
+
+`docs/red-list-design.md` §8. Built Lucinde (G3), Antara (G4), Count Germaine (G4 and
+G4 ADV), and Marcus Vitel (G3 and G3 ADV).
+
+- **New:** a bar on weapons alone, a bleed bonus that depends on the vampires that the
+  target controls, auras that need their holder to be a prince, a sect, or merged, a press
+  for a merged vampire, and an action that burns a retainer.
+- **Behavior changed on built cards:** none for players. Bots now choose what to burn with
+  an action (Arcanum Investigator) by whose minion loses it: the prey's before anyone
+  else's, and the strongest minion's first.
+
 ### Bundle J wave J2 — becoming Red List, December 25, 2026
 
 `docs/red-list-design.md` §8. Built Red List, Trumped-Up Charges, Big Game, Rebirth, and

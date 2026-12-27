@@ -1,6 +1,6 @@
 # Bundle J: the Alastors and Anathema decks
 
-**Status: waves J1 and J2 are built (December 25, 2026). J3 through J8 aren't.** The waves use the recommended answers in §5, except where §8 says otherwise.
+**Status: all eight waves are built (December 26, 2026), and both decks are whole.** The waves use the recommended answers in §5, except where §8 says otherwise.
 
 Written against version 0.14.33, while Bundle I's last waves were landing. Counts and percentages come from scratch scripts outside the repo that read `config/supported.json`, `src/cards/registry.json`, and `data/vtes-raw.json`. Claims about code come from reading it. No tests were run. Anything that wasn't checked says **not verified**. Line numbers drift, so search for the name beside them.
 
@@ -641,3 +641,131 @@ Built Red List, Trumped-Up Charges, Big Game, Rebirth, and Echo (G4). The tests 
 - **No built card takes the Red List trait away.** Trumped-Up Charges' last sentence is built, and its test removes the tag by hand. Priority Shift would be the first card to reach it.
 
 **Counts:** 1,167 library cards, 593 crypt cards, and 1,760 in all. Alastors is at 91%, and Anathema is at 83%.
+
+### Wave J3: bleeds, rushes, and merged vampires (December 26, 2026)
+
+Built Lucinde (G3), Antara (G4), Count Germaine (G4 and G4 ADV), and Marcus Vitel (G3 and G3 ADV). The tests are in `tests/cards/red-list-bleeds-wave.test.ts`.
+
+**Decisions:**
+
+- **A canceled Gehenna event costs Antara 1 blood.** The plan read "plays" as an event that takes effect. The rulebook says that "a cancelled card has no effect, but it is still considered played". The blood burns as the event is played.
+- **Marcus burns only other Methuselahs' retainers.** The other actions that burn equipment or locations work the same way. The retainer is the target, so Secure Haven on its employer doesn't bar the action.
+- **Destroying Meat Hook isn't using it,** so that strike stays under Germaine's bar.
+
+**Differences from the plan:**
+
+- **§7, defect 5, is settled.** An aura's holder conditions need a holder that's in play and ready, so an aura with no bearer can't pass them. Conditions on the holder's title, sect, and merge are new.
+- **The weapon bar and the equipment bar are one check,** `cardUseBarred` in `state.ts`. The combat frame counts the credits that come from weapons apart, so Germaine takes Righteous Blade's press and leaves Hawg's.
+- **Marcus's two auras can't both be on.** The base card needs a prince, and he can't be one while he's Sabbat.
+
+**Counts:** 1,167 library cards, 599 crypt cards, and 1,766 in all. Alastors is at 92%, and Anathema is at 89%.
+
+### Wave J4: after the block, and cards held back (December 26, 2026)
+
+Built Hidden Lurker, Sleep Unseen, Skidmark (G4), and Lucas Halton (G3). The tests are in `tests/cards/red-list-after-block-wave.test.ts`.
+
+**Decisions:**
+
+- **Hidden Lurker is playable after the acting minion burned** (§5, question 6). The action frame does survive the burn, and the blocked action still fails.
+- **The acting side is asked first,** so its Hidden Lurker can take away Fast Reaction and Cardinal Sin: Insubordination. A test asserts that those two are offered as before when it isn't played.
+- **Skidmark's own action card waits** (§5, question 7), and so do cards played in his referendum, which is part of the action (p. 43). A canceled card was still played, so it waits. A canceled action card doesn't, because no action was announced.
+- **A longer wait wins.** "Until after combat" becomes the end of the action. A wait for a phase, the end of the turn, a condition, or a card in play stays as it is.
+
+**Differences from the plan:**
+
+- **The replacement wait is asked in `scheduleReplacement`,** not beside `delayReplaceTypes`, so it covers every way of playing a card from the hand.
+- **`untargetableExceptDiscipline` is now a Discipline and a level,** and `blockLockDiscard` is now `blockLockPrice`: a discard or blood. The question's option IDs didn't change.
+- **Options name the foe of the new combat** (`fights`), because the ID doesn't. Bots price Hidden Lurker and Fast Reaction from it.
+
+**Counts:** 1,169 library cards, 601 crypt cards, and 1,770 in all. Alastors is at 93%, and Anathema is at 96%.
+
+### Wave J5: strikes and damage (December 26, 2026)
+
+Built Anastasz di Zagreb (G3), Juggler (G3), and Jaroslav Pascek (G3). The tests are in `tests/cards/red-list-strikes-wave.test.ts`.
+
+**Decisions:**
+
+- **Any other ready justicar costs Anastasz the vote,** whoever controls it, but not one whose title is dormant. He loses only 1 vote, however many there are.
+- **Anastasz takes life from an ally,** as any strike that steals blood does (p. 33).
+- **Jaroslav's action takes in vampires in torpor** (§5, answer 11). It skips a vampire that can't be targeted and hits the others [RTR 20080808]. With nobody to hit, it isn't offered.
+
+**Differences from the plan:**
+
+- **Juggler's dodge isn't offered when he can't gain the additional strike.** The plan kept the dodge without it. A limited additional strike isn't optional [ANK 20220204], and a barred minion can't use a card that gives one [LSJ 20011214-5].
+- **His maneuver is read from his card,** and its use is recorded for the combat. The plan put a credit on the combat frame at the start.
+- **The melee bonus uses the weapon as the strike began.** A weapon that the opposing strike destroys at the same moment still gets the +2.
+
+**Counts:** 1,169 library cards, 604 crypt cards, and 1,773 in all. Alastors is at 97%, and Anathema is at 96%.
+
+### Wave J6: the unlock phase (December 26, 2026)
+
+Built Society of Leopold, Jayne Jonestown (G4), Sabbat Threat, and Benedict Giovanni, Agent (G4). The tests are in `tests/cards/red-list-unlock-wave.test.ts`.
+
+**Decisions:**
+
+- **The bearer's controller picks when the Society takes its blood** (p. 17). The offer comes when something else is there to do first, and otherwise at the end of their part of the phase. So Jayne can move the card away before it takes anything, and a vampire with no blood can gain some first.
+- **Each unlock phase takes the Society's blood once** (§5, question 8). If it moves between your vampires after that, the new bearer owes nothing until your next unlock phase.
+- **Jayne moves the Society once each phase,** whoever controls it or its bearer. It keeps its controller.
+- **Benedict's thieves are other Methuselahs' Giovanni,** in torpor too (§5, question 10). Benedict counts as one of yours while he's ready.
+
+**Differences from the plan:**
+
+- **The Society doesn't use `unlockSelfBurn`,** which acts as the phase opens. It has its own clause, `bearerBurnsBloodOrIsBurned`, and an engine hook beside the one for counters on a Methuselah.
+- **`unlockBloodForEdge` isn't shared.** Sabbat Threat's Edge burn is the one that Deploy the Hand already had, and it now takes every counter.
+- **Bots burn the Edge at one threat counter** if that counter would take their last pool.
+
+**Counts:** 1,171 library cards, 606 crypt cards, and 1,777 in all. Alastors is at 99%, and Anathema is at 98%.
+
+### Wave J7: gear on the move, and Rabbat (December 26, 2026)
+
+Built Heidelberg Castle, Germany, and Rabbat, The Sewer Goddess (G4). The tests are in `tests/cards/red-list-castle-wave.test.ts` and `tests/net/between-actions.test.ts`.
+
+**Decisions:**
+
+- **The new window is `turn.betweenActions`.** It opens after an action has completely ended, its queued combats and blood hunt included. It asks each other Methuselah who can use a card there, clockwise and once. Only a card with `abilityBetweenActions` counts, and only the castle has it, so no other table sees the window. Six fuzz games of 114,879 decisions were the same, option for option, before and after the wave.
+- **The castle's controller has it in their own master, minion, and discard phases,** beside a hunt or bleed that a vampire still owes too, because using a location isn't an action (p. 19). Like other cards without a printed timing, it isn't offered in the unlock and influence phases.
+- **The moves are planned one at a time and made together,** as Nod's are. So two cards that a minion can have only one of can change places. "Done" comes after the first move, and the questions stop by themselves when nothing is left.
+- **Rabbat's strike isn't a hand strike and works only at close range** (§5, question 14).
+
+**Differences from the plan:**
+
+- **Rabbat's hunt asks before the hunt pays,** not in `payHunt`, so all the blood has moved before anything reads it.
+- **The bar on directed actions had to learn about action cards.** A card is announced after its as-played period, so the trial never saw the action. This was a known bug for slaves (`docs/status/cards.md`), and it's fixed for them too.
+- **Communal Haven: Cathedral wasn't changed.** `pairmoves.ts` would make that fix small.
+
+**Counts:** 1,172 library cards, 607 crypt cards, and 1,779 in all. Alastors is at 100%, and Anathema is at 99%.
+
+### Wave J8: Mata Hari (December 26, 2026)
+
+Built Mata Hari (G4). The tests are in `tests/cards/red-list-mata-hari-wave.test.ts`.
+
+**The three questions:**
+
+1. **Can she play it?** The static `playsAsAny` answers in `meetsSectAsThough` and `meetsClanAsThough`. "You and Mata Hari" covers masters too, while she's ready.
+2. **What does the card that she's playing take her for?** Its own effects ask `isOfSect` and `isOfClan`, and pass who's playing it and what it requires (`CardRequires`). Only she counts, only for a sect or clan that the card requires, and only for her Methuselah's plays. A referendum or blood hunt keeps her in `alsoCounts`.
+3. **What is she once the card is in play?** An Independent Ravnos [LSJ 20101013] [RTR 20070707]. A card whose text works only for "this Sabbat vampire" or "this Salubri" carries `onlyForBearer` and is silent on anybody else. One with other clauses uses `bearerSect` or `bearerClan` on the clause.
+
+**The sorted cards** that ask about the vampire who plays them, or whom that vampire chooses:
+
+| She counts as the play asks | Nothing in play for her until she really is one |
+| --- | --- |
+| Camarilla Exemplary, Sabbat Priest, Templar, Cardinal Benediction, Anarch Salon, Rant!, Stealing Years, Amici Noctis, Lay Low, Tainted Vitae, The Platinum Protocol | Abbot, Blooding, Firebrand, Libertas, Khabar: Glory, Childling Muse, Stolen Police Cruiser, Crypt's Sons, Gift of Proteus, Under Siege |
+| Masters with a clan symbol: Ventrue Investment, Bay and Howl, Infernal Pact, Talons of the Dead, Artistically Inept | Masters: Sight Beyond Sight, Saulot's three, Aching Beauty, the rush of Priority Contract, and both effects of Toreador Grand Ball. She can be chosen for each. |
+
+The other cards name a sect or clan only for other vampires, or for something that the card does in play. Esbat and Patshiv ask about vampires other than the one that plays them.
+
+**Decisions:**
+
+- **A title that she gains replaces her 2 votes** and is dormant until her sect fits (§5, question 15). This covers Praxis Seizure, Crusade, Fee Stake, and Cardinal Benediction.
+- **Cards that aren't played normally don't use the ability,** hers or Gem Ghastly's (§7, defect 3). `modesPlayableBy` answers for those cards unless the caller says that it's a normal play. Gem's normal plays didn't change.
+- **Burn options** ask who she really is, so a card that she could play can still be discarded for its burn option [LSJ 20050225].
+
+**Differences from the plan:**
+
+- **Nothing is stamped on the play frame.** The card's requirement and its player are known wherever its effects run, so only the referendum and the hunt, which outlive the play, store anything.
+- **Built cards changed.** The cards in the second column of the table used to work for any bearer. Under Siege listed titles, and now requires a titled Sabbat vampire, as it prints.
+- **Bots get a mark, `idle`,** on a play that would do nothing for its bearer. They don't make it.
+
+**Fuzz decks:** `RED_LIST` in `tests/engine/fuzz-decks.ts` plays seeds 1, 4, 5, and 7. Five of the seeds from 1 to 40 fail, none because of a card in this bundle. `tests/engine/fuzz/red-list-1.test.ts` gives the causes.
+
+**Counts:** 1,172 library cards, 608 crypt cards, and 1,780 in all. Both decks are at 100%.

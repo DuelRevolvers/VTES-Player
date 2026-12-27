@@ -764,6 +764,12 @@ const PRECON_STYLE: Record<string, string> = {
   // --- Kindred Most Wanted (legacy, whole since Bundle I wave I11) ---
   "Gangrel antitribu":
     "Claws and speed. Bum's Rush and Ambush start fights, Claws of the Dead finish them, and Superior Mettle takes the hits.",
+  // Whole since Bundle J wave J7 (docs/red-list-design.md §6).
+  Alastors:
+    "Justicars on the hunt. Trumped-Up Charges and Archon name the target, Big Game starts the fight, and Blur with Bang Nakh wins it.",
+  // Whole since Bundle J wave J8.
+  Anathema:
+    "Outlaws who win votes. Free States Rant and Bribes carry the referendums, and Hidden Lurker punishes whoever blocks.",
   // --- Anarch ---
   "Banu Haqim": "Assassins: rushes your prey's minions down and bleeds through the gap they leave.",
   Brujah: "Aggressive Anarch beatdown — cheap vampires, rushes, and pressure from turn one.",

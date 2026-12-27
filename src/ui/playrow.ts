@@ -27,6 +27,7 @@ export const PLAY_ROW: Record<WindowId, boolean> = {
   "turn.unlock": false,
   "turn.master": false,
   "turn.minion": false,
+  "turn.betweenActions": false,
   "turn.influence": false,
   "turn.discard": false,
   "action.announce": false,
