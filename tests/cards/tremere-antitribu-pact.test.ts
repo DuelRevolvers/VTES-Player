@@ -457,7 +457,9 @@ describe("the 'ready' audit (§6.7)", () => {
       checked++;
       expect({ card: s.name, readyOnly: a.readyOnly === true }).toEqual({
         card: s.name,
-        readyOnly: /\bready\b/i.test(sentence),
+        // "…who was moved to the ready REGION" (New in Town) says how the
+        // vampire came in, not where it is now.
+        readyOnly: /\bready\b(?! region)/i.test(sentence),
       });
     }
     // Not empty for the wrong reason: both kinds are in the pool.

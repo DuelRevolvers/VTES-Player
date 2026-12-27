@@ -103,6 +103,7 @@ describe("the openings (§0.1)", () => {
   /** Laibon with an ability that a K wave built; each wave adds its own. */
   const BUILT = [
     201349, 200066, 200176, 200262, 200130, 201036, 200779, // K1
+    201277, 200703, 200493, // K2
   ];
 
   const crypt = Object.values(reg.entries)

@@ -624,6 +624,10 @@ export const DEFAULT_WEIGHTS: Weights = {
     makesRedList: 0,
     // Priced by the vampire it goes on, in `drainWorth`.
     drainsBearer: 0,
+    // Each priced by its vampire in `scorePlay`, never flat.
+    // docs/laibon-design.md §4
+    exposesBearer: 0,
+    huntBonus: 0,
   },
   rush: 0,
   selfOustGuard: -1000,
@@ -3065,6 +3069,27 @@ export class HeuristicAgent implements Agent {
       const worth = this.drainWorth(view, me, onTarget ?? "");
       if (worth <= 0) return w.selfOustGuard;
       prize += worth;
+    }
+
+    // TAKING STEALTH FROM A VAMPIRE (New in Town): never my own. It helps
+    // whoever would block that vampire, so my predator's comes first, whose
+    // bleeds are aimed at me, and the one that bleeds hardest.
+    // docs/laibon-design.md §4
+    if ((o.effects ?? []).some((e) => e.tag === "exposesBearer")) {
+      const named = findMinion(view, onTarget ?? "");
+      if (!named || named.seat === me) return w.selfOustGuard;
+      const near = relationTo(view, me, named.seat);
+      prize += (near === "predator" ? 0.5 : 0) + named.m.bleedAmount * 0.1 - (named.m.inTorpor ? 0.5 : 0);
+    }
+
+    // A BIGGER HUNT (The Guruhi Are the Land) is worth the blood that the
+    // hunter has room for beyond the hunt's own point.
+    // docs/laibon-design.md §4
+    const bigger = (o.effects ?? []).find((e) => e.tag === "huntBonus");
+    if (bigger) {
+      const room = payer ? payer.capacity - payer.blood - 1 : 0;
+      if (room <= 0) return w.selfOustGuard;
+      prize += Math.min(room, bigger.amount ?? 1) * 0.5;
     }
 
     // MAKING A MINION RED LIST (Red List, and Trumped-Up Charges, whose

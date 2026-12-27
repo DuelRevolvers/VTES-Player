@@ -1,5 +1,5 @@
 {
- "fetchedAt": "2026-12-27T00:43:18.833Z",
+ "fetchedAt": "2026-12-27T02:59:13.283Z",
  "pool": [
   "Fifth Edition",
   "Fifth Edition (Anarch)",
@@ -9767,6 +9767,29 @@
    },
    "supported": true
   },
+  "100873": {
+   "card": {
+    "kind": "library",
+    "id": 100873,
+    "name": "The Guruhi Are the Land",
+    "types": [
+     "Action Modifier"
+    ],
+    "clans": [
+     "Guruhi"
+    ],
+    "disciplines": [],
+    "poolCost": null,
+    "bloodCost": null,
+    "cardText": "Only usable during a bleed, hunt, or equip action.\nIf this is a bleed action, this Guruhi gets +1 bleed (limited). If this is a hunt action, this Guruhi gains an additional blood if successful. If this is an equip action, this Guruhi unlocks if the action is successful.",
+    "burnOption": false,
+    "image": "https://static.krcg.org/card/guruhiarethelandthe.jpg",
+    "sets": [
+     "Legacies of Blood"
+    ]
+   },
+   "supported": true
+  },
   "100875": {
    "card": {
     "kind": "library",
@@ -11841,6 +11864,30 @@
    },
    "supported": true
   },
+  "101091": {
+   "card": {
+    "kind": "library",
+    "id": 101091,
+    "name": "Legendary Vampire",
+    "types": [
+     "Master"
+    ],
+    "clans": [],
+    "disciplines": [],
+    "poolCost": 2,
+    "bloodCost": null,
+    "cardText": "Unique.\nPut this card on a vampire with capacity 7 or more who entered your ready region during your last influence phase. This vampire gets +2 bleed and +2 votes. Any vampire can call a referendum to burn this card as a +1 stealth political action.",
+    "burnOption": false,
+    "image": "https://static.krcg.org/card/legendaryvampire.jpg",
+    "sets": [
+     "Dark Sovereigns",
+     "Final Nights",
+     "Legacies of Blood",
+     "Twenty-Fifth Anniversary"
+    ]
+   },
+   "supported": true
+  },
   "101093": {
    "card": {
     "kind": "library",
@@ -12656,6 +12703,31 @@
     "sets": [
      "Lords of the Night",
      "Print on Demand"
+    ]
+   },
+   "supported": true
+  },
+  "101164": {
+   "card": {
+    "kind": "library",
+    "id": 101164,
+    "name": "Marijava Ghoul",
+    "types": [
+     "Retainer"
+    ],
+    "clans": [],
+    "disciplines": [],
+    "poolCost": null,
+    "bloodCost": 2,
+    "cardText": "Ghoul with 2 life.\nThe minion with this retainer gets +1 stealth when attempting an action that requires Presence [pre].",
+    "burnOption": false,
+    "image": "https://static.krcg.org/card/marijavaghoul.jpg",
+    "sets": [
+     "Ancient Hearts",
+     "Final Nights",
+     "Camarilla Edition",
+     "Legacies of Blood",
+     "Third Edition"
     ]
    },
    "supported": true
@@ -13930,6 +14002,27 @@
     "image": "https://static.krcg.org/card/newcarthage.jpg",
     "sets": [
      "New Blood II"
+    ]
+   },
+   "supported": true
+  },
+  "101278": {
+   "card": {
+    "kind": "library",
+    "id": 101278,
+    "name": "New in Town",
+    "types": [
+     "Master"
+    ],
+    "clans": [],
+    "disciplines": [],
+    "poolCost": null,
+    "bloodCost": null,
+    "cardText": "Unique master.\nPut this card on any vampire with a capacity below 8 who was moved to the ready region in any Methuselah's influence phase since your last turn. This vampire gets -1 stealth. This vampire can burn this card as a Ⓓ action.",
+    "burnOption": false,
+    "image": "https://static.krcg.org/card/newintown.jpg",
+    "sets": [
+     "Legacies of Blood"
     ]
    },
    "supported": true
@@ -16592,6 +16685,32 @@
      "Third Edition",
      "Keepers of Tradition",
      "2025 European GP Promo"
+    ]
+   },
+   "supported": true
+  },
+  "101509": {
+   "card": {
+    "kind": "library",
+    "id": 101509,
+    "name": "Psychic Projection",
+    "types": [
+     "Action"
+    ],
+    "clans": [],
+    "disciplines": [
+     "aus"
+    ],
+    "poolCost": null,
+    "bloodCost": null,
+    "cardText": "+1 stealth action.\n[aus] Put this card on a minion you control. The minion with this card gets +2 intercept. Burn this card during your unlock phase.\n[AUS] Put this card into play. Each of your minions gets +1 intercept. Burn this card during your next unlock phase.",
+    "burnOption": false,
+    "image": "https://static.krcg.org/card/psychicprojection.jpg",
+    "sets": [
+     "Jyhad",
+     "Vampire: The Eternal Struggle",
+     "Camarilla Edition",
+     "Legacies of Blood"
     ]
    },
    "supported": true
@@ -31098,6 +31217,29 @@
    },
    "supported": true
   },
+  "200493": {
+   "card": {
+    "kind": "crypt",
+    "id": 200493,
+    "name": "Ganhuru (G4)",
+    "clan": "Ishtarri",
+    "capacity": 7,
+    "group": 4,
+    "disciplines": {
+     "Cel": "basic",
+     "Pro": "basic",
+     "For": "superior",
+     "Pre": "superior"
+    },
+    "cardText": "Laibon: Ganhuru can prevent 1 non-aggravated damage each combat. If Ubende is ready, you gain a pool whenever Ganhuru successfully bleeds your prey.",
+    "advanced": false,
+    "image": "https://static.krcg.org/card/ganhurug4.jpg",
+    "sets": [
+     "Legacies of Blood"
+    ]
+   },
+   "supported": true
+  },
   "200494": {
    "card": {
     "kind": "crypt",
@@ -32682,6 +32824,30 @@
     ]
    },
    "supported": false
+  },
+  "200703": {
+   "card": {
+    "kind": "crypt",
+    "id": 200703,
+    "name": "Jibade el-Bahrawi (G4)",
+    "clan": "Ishtarri",
+    "capacity": 9,
+    "group": 4,
+    "disciplines": {
+     "Aus": "basic",
+     "Cel": "superior",
+     "Dem": "superior",
+     "For": "superior",
+     "Pre": "superior"
+    },
+    "cardText": "Laibon: Jibade gets +1 stealth when recruiting, employing, or taking an action to put a vampire in play. Allies and retainers cost him 1 less blood or pool.",
+    "advanced": false,
+    "image": "https://static.krcg.org/card/jibadeelbahrawig4.jpg",
+    "sets": [
+     "Legacies of Blood"
+    ]
+   },
+   "supported": true
   },
   "200707": {
    "card": {
@@ -36079,6 +36245,28 @@
     ]
    },
    "supported": false
+  },
+  "201277": {
+   "card": {
+    "kind": "crypt",
+    "id": 201277,
+    "name": "Shasa Abu Badr (G4)",
+    "clan": "Ishtarri",
+    "capacity": 5,
+    "group": 4,
+    "disciplines": {
+     "Cel": "basic",
+     "For": "basic",
+     "Pre": "superior"
+    },
+    "cardText": "Laibon: Shasa gets +1 bleed when bleeding with an action card that requires Presence [pre].",
+    "advanced": false,
+    "image": "https://static.krcg.org/card/shasaabubadrg4.jpg",
+    "sets": [
+     "Legacies of Blood"
+    ]
+   },
+   "supported": true
   },
   "201278": {
    "card": {

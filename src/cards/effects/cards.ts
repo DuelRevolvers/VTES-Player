@@ -25474,6 +25474,164 @@ export const cardSpecs: CardSpec[] = [
       },
     ],
   },
+  // --- Bundle K, wave K2 (docs/laibon-design.md §2, §8). ---
+  {
+    // "Ghoul with 2 life. The minion with this retainer gets +1 stealth when
+    //  attempting an action that requires Presence [pre]."
+    //
+    // A ghoul is a monster, not a mortal [ANK 20200203-2] [LSJ 20060515].
+    krcgId: 101164,
+    name: "Marijava Ghoul",
+    cardType: "retainer",
+    bloodCost: 2,
+    poolCost: 0,
+    permanent: {
+      where: "bearer",
+      statics: { conditional: [{ stealth: 1, actionCardDisciplines: ["pre"] }] },
+      tags: ["ghoul"],
+    },
+    usable: [],
+    modes: [{ level: "basic", discipline: null, retainerLife: 2, effects: [] }],
+  },
+  {
+    // "[Guruhi] Only usable during a bleed, hunt, or equip action. If this is
+    //  a bleed action, this Guruhi gets +1 bleed (limited). If this is a hunt
+    //  action, this Guruhi gains an additional blood if successful. If this is
+    //  an equip action, this Guruhi unlocks if the action is successful."
+    //
+    // "The hunt bonus applies to non-standard hunt actions, blood comes from
+    // the target of the hunt" [RTR 20030519] [RTR 20180511].
+    krcgId: 100873,
+    name: "The Guruhi Are the Land",
+    cardType: "actionModifier",
+    bloodCost: 0,
+    requiresClan: ["Guruhi"],
+    usable: [],
+    modes: [
+      {
+        level: "basic",
+        discipline: null,
+        variant: "bleed",
+        actionIf: { kinds: ["bleed"] },
+        effects: [{ kind: "modifyBleed", amount: 1, limited: true }],
+      },
+      {
+        level: "basic",
+        discipline: null,
+        variant: "hunt",
+        actionIf: { kinds: ["hunt"] },
+        effects: [{ kind: "huntBonus", amount: 1 }],
+      },
+      {
+        level: "basic",
+        discipline: null,
+        variant: "equip",
+        actionIf: { kinds: ["equip"] },
+        effects: [{ kind: "unlockIfSuccessful" }],
+      },
+    ],
+  },
+  {
+    // "+1 stealth action.
+    //  [aus] Put this card on a minion you control. The minion with this card
+    //  gets +2 intercept. Burn this card during your unlock phase.
+    //  [AUS] Put this card into play. Each of your minions gets +1 intercept.
+    //  Burn this card during your next unlock phase."
+    //
+    // `burnAtControllerUnlock` is read off the card, so it burns both
+    // versions. `permanent` is the superior's: `attachSelf` doesn't read it.
+    krcgId: 101509,
+    name: "Psychic Projection",
+    cardType: "action",
+    bloodCost: 0,
+    permanent: {
+      where: "seat",
+      statics: {},
+      tags: [],
+      auras: [{ scope: "controller", conditional: [{ intercept: 1 }] }],
+    },
+    usable: [],
+    modes: [
+      {
+        level: "basic",
+        discipline: "aus",
+        effects: [
+          { kind: "actionStealth", amount: 1 },
+          {
+            kind: "attachSelf",
+            // "A minion", not "a ready minion" (p. 44, "Target"), and nothing
+            // limits a minion to one copy.
+            target: "ownMinion",
+            targetFilter: { inTorporToo: true },
+            stacks: true,
+            statics: { intercept: 2 },
+            burnAtControllerUnlock: true,
+          },
+        ],
+      },
+      {
+        level: "superior",
+        discipline: "aus",
+        effects: [
+          { kind: "actionStealth", amount: 1 },
+          { kind: "putInPlayOnSuccess", tags: ["Psychic Projection"] },
+        ],
+      },
+    ],
+  },
+  {
+    // "Unique master. Put this card on any vampire with a capacity below 8 who
+    //  was moved to the ready region in any Methuselah's influence phase since
+    //  your last turn. This vampire gets -1 stealth. This vampire can burn
+    //  this card as a Ⓓ action."
+    //
+    // "Your last turn does not qualify, your current turn does"
+    // [LSJ 20020429].
+    krcgId: 101278,
+    name: "New in Town",
+    cardType: "master",
+    bloodCost: 0,
+    poolCost: 0,
+    unique: true,
+    permanent: {
+      where: "bearer",
+      statics: { stealth: -1 },
+      tags: ["New in Town"],
+      attach: {
+        scope: "any",
+        kind: "vampire",
+        maxCapacity: 7,
+        enteredInInfluence: "anySinceYourLastTurn",
+      },
+      vulnerableTo: { who: { bearerOnly: true } },
+    },
+    usable: [],
+    modes: [{ level: "basic", discipline: null, effects: [] }],
+  },
+  {
+    // "Unique. Put this card on a vampire with capacity 7 or more who entered
+    //  your ready region during your last influence phase. This vampire gets +2
+    //  bleed and +2 votes. Any vampire can call a referendum to burn this card
+    //  as a +1 stealth political action."
+    //
+    // "A vampire", so one that has changed hands since still counts. A merge
+    // isn't an entry [LSJ 20030519-2].
+    krcgId: 101091,
+    name: "Legendary Vampire",
+    cardType: "master",
+    bloodCost: 0,
+    poolCost: 2,
+    unique: true,
+    permanent: {
+      where: "bearer",
+      statics: { bleed: 2, votes: 2 },
+      tags: ["Legendary Vampire"],
+      attach: { scope: "any", kind: "vampire", minCapacity: 7, enteredInInfluence: "yourLast" },
+      vulnerableTo: { who: { kind: "vampire" }, stealth: 1, via: "politicalAction" },
+    },
+    usable: [],
+    modes: [{ level: "basic", discipline: null, effects: [] }],
+  },
 ];
 
 /** A master trophy: no cost, no play window of its own, `permanent` is what
@@ -27388,6 +27546,41 @@ export const cryptSpecs: CardSpec[] = [
   // "Laibon: Khalu may burn 5 blood to cancel a minion card played by your
   //  predator or prey as it is played (no cost is paid)."
   cryptPerm(200779, "Khalu (G3)", { cancelMinionCardForBlood: { blood: 5 } }),
+  // --- Bundle K, wave K2 (docs/laibon-design.md §2, §8). ---
+  // "Laibon: Shasa gets +1 bleed when bleeding with an action card that
+  //  requires Presence [pre]." The version played decides [LSJ 20011204-3]
+  //  [PIB 20130704].
+  condCrypt(201277, "Shasa Abu Badr (G4)", [
+    { bleed: 1, actionKinds: ["bleed"], actionCardDisciplines: ["pre"] },
+  ]),
+  // "Laibon: Jibade gets +1 stealth when recruiting, employing, or taking an
+  //  action to put a vampire in play. Allies and retainers cost him 1 less
+  //  blood or pool." The Summoning at superior counts [LSJ 20091207]. One
+  //  entry for each half, and no action is both.
+  condCrypt(
+    200703,
+    "Jibade el-Bahrawi (G4)",
+    [
+      { stealth: 1, actionCardTypes: ["ally", "retainer"] },
+      { stealth: 1, actionCardTags: ["putsVampireInPlay"] },
+    ],
+    {
+      playCostMod: {
+        amount: -1,
+        pays: "bloodOrPool",
+        cardTypes: ["ally", "retainer"],
+        minions: "bearer",
+      },
+    },
+  ),
+  // "Laibon: Ganhuru can prevent 1 non-aggravated damage each combat. If
+  //  Ubende is ready, you gain a pool whenever Ganhuru successfully bleeds
+  //  your prey." Never aggravated damage, even when he treats it as normal
+  //  [LSJ 20040812-2] [PIB 20130327].
+  cryptPerm(200493, "Ganhuru (G4)", {
+    retainerAbilities: { preventPerCombat: 1, preventNonAggOnly: true },
+    bleedSuccessPool: { amount: 1, preyOnly: true, whileReadyNamed: "Ubende" },
+  }),
 ];
 
 /** A crypt card whose whole ability is unconditional statics. */
@@ -34582,6 +34775,8 @@ const platinumProtocol: CardHandler = {
   bloodCost: 0,
   isActionCard: true,
   canBleed: true,
+  // "More than one Discipline can be used": every one that the actor has.
+  disciplinesUsed: (actor) => ["obf", "pre", "pro"].filter((d) => disciplinesOf(actor)[d]),
   options(card, ctx) {
     if (ctx.window !== "turn.minion") return refuseAll(ctx, "window");
     const seat = getSeat(ctx.state, ctx.seat);

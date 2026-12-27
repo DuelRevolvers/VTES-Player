@@ -185,6 +185,15 @@ export type EffectPrimitive =
       target: "self" | "actingMinion";
       ifSuccessful?: boolean;
     }
+  /** "This Guruhi unlocks if the action is successful" (The Guruhi Are the
+   *  Land): the acting minion, automatic and free, unlike
+   *  `unlockAfterResolution`, which is an offer with a price.
+   *  docs/laibon-design.md §2, K2 */
+  | { kind: "unlockIfSuccessful" }
+  /** "This Guruhi gains an additional blood if successful" (The Guruhi Are
+   *  the Land). A hunt VALUE, so on a hunt that steals it comes from the
+   *  target [RTR 20030519] [RTR 20180511]. docs/laibon-design.md §2, K2 */
+  | { kind: "huntBonus"; amount: number }
   /** "If this vampire blocks, it gets N optional maneuvers/presses (and/or
    *  neither combatant strikes the first round) in the resulting combat"
    *  (Spirit's Touch, One With the Land) — a reaction rider. */
@@ -3743,6 +3752,14 @@ export interface CardSpec {
       path?: string;
       /** "…with capacity 8 or more" (Regent). */
       minCapacity?: number;
+      /** "…with capacity BELOW 8" (New in Town). */
+      maxCapacity?: number;
+      /** "…who was moved to the ready region in any Methuselah's influence
+       *  phase since your last turn" (New in Town), or "who entered your ready
+       *  region during your last influence phase" (Legendary Vampire). Asked
+       *  of the seat playing the card, through `enteredInInfluencePhase`.
+       *  docs/laibon-design.md §2, K2 */
+      enteredInInfluence?: "anySinceYourLastTurn" | "yourLast";
       /** "Cannot be put on a vampire with superior Celerity [CEL]" — the
        *  Discipline master cards have nothing to give a vampire already at
        *  superior in that Discipline. */
@@ -5595,6 +5612,12 @@ export interface CardSpec {
      *  (the Cursed Abattoir reading), and `BloodGained` clamps at
      *  capacity so it can never hurt. docs/crypt-wave-4.md §3 */
     bleedSuccessBlood?: { amount: number; preyOnly?: boolean };
+    /** "If Ubende is ready, you gain a pool whenever \<this vampire\>
+     *  successfully bleeds your prey" (Ganhuru): the controller's pool, and
+     *  automatic. `whileReadyNamed` names a vampire under any controller, as
+     *  the text does (Rurik Rakoczy's reading), and is asked as the bleed
+     *  succeeds. docs/laibon-design.md §2, K2 */
+    bleedSuccessPool?: { amount: number; preyOnly?: boolean; whileReadyNamed?: string };
     /** "During your turn, you can BURN THE EDGE to unlock \<this
      *  vampire\>" (Kalinda). The Edge is a shared token, so this is a
      *  cost paid from the table rather than from a resource of yours. */

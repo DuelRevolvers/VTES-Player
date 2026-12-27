@@ -186,7 +186,14 @@ export type PlayEffectTag =
   /** The vampire it names burns blood in each of its controller's unlock
    *  phases, or is burned (Society of Leopold). Never one of this seat's own.
    *  docs/red-list-design.md §8 */
-  | "drainsBearer";
+  | "drainsBearer"
+  /** The vampire it names loses stealth for as long as the card stays (New in
+   *  Town). Never one of this seat's own. docs/laibon-design.md §4 */
+  | "exposesBearer"
+  /** This hunt gains more blood if it succeeds (The Guruhi Are the Land),
+   *  which is worth nothing over the hunter's capacity.
+   *  docs/laibon-design.md §4 */
+  | "huntBonus";
 
 /** One family of effect, with its size when it has one. An ABSENT amount
  *  means the effect is not counted in units (a cancel, a wake) — it does

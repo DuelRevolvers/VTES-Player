@@ -1691,6 +1691,16 @@ export class VtesEngine implements EngineOps {
         // here, like the diablerie stamp, so a replayed log stamps it too.
         const enteredOn = this.state.frames[0];
         if (enteredOn?.kind === "turn") entry.card.enteredPlayTurn = enteredOn.turnNumber;
+        // "…in any Methuselah's influence phase" (New in Town). A vampire who
+        // left play and comes back in another phase loses the older record.
+        delete entry.card.enteredInInfluence;
+        if (enteredOn?.kind === "turn" && enteredOn.phase === "influence") {
+          entry.card.enteredInInfluence = {
+            turn: enteredOn.turnNumber,
+            phaseOf: enteredOn.seat,
+            region: ev.seat,
+          };
+        }
         seat.minions.push(entry.card);
         break;
       }
@@ -5818,11 +5828,14 @@ export class VtesEngine implements EngineOps {
       ...(this.handler(play.card.name).permanentTags ?? []),
       ...(params.playsCard?.tags ?? []),
     ];
-    // …and the Disciplines that the version played requires: "an action that
-    // requires Presence" (Marijava Ghoul). A chosen card's own requirement
-    // isn't the action's [ANK 20180817]. docs/laibon-design.md §2
+    // …and the Disciplines that it's played with: "an action that requires
+    // Presence" (Marijava Ghoul). What a chosen card requires isn't what the
+    // action requires. docs/laibon-design.md §2, K2
+    const announcer = this.handler(play.card.name);
     const announcedDisciplines =
-      this.handler(play.card.name).requiresDisciplines?.(play.mode, play.params["variant"]) ?? [];
+      announcer.disciplinesUsed?.(m, play.mode, play.params["variant"]) ??
+      announcer.requiresDisciplines?.(play.mode, play.params["variant"]) ??
+      [];
     this.emit({
       type: "ActionAnnounced",
       actionId,
