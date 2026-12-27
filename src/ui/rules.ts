@@ -53,6 +53,33 @@ export function searchRules(query: string): RuleSection[] {
   });
 }
 
+/** Above the sections, on both How to Play screens. */
+export const RULES_INTRO = `A summary of the official Fifth Edition rules, with the rulebook
+          page beside each section. When a card contradicts the rules, the
+          card wins.`;
+
+/**
+ * Wrap each search term in a `<mark>`, inside the section's own markup.
+ *
+ * Only TEXT is touched: the body is authored HTML, so the split below
+ * keeps tags (`<b>`, `<li>`, …) intact and highlights only what sits
+ * between them. Highlighting the raw string would corrupt attributes and
+ * could rewrite a tag name.
+ */
+export function highlight(body: string, query: string): string {
+  const terms = query
+    .split(/\s+/)
+    .filter((t) => t.length > 0)
+    .map((t) => t.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"));
+  if (terms.length === 0) return body;
+  const re = new RegExp(`(${terms.join("|")})`, "gi");
+  // Split on tags: odd indices are tags and pass through untouched.
+  return body
+    .split(/(<[^>]*>)/g)
+    .map((part, i) => (i % 2 === 1 ? part : part.replace(re, "<mark>$1</mark>")))
+    .join("");
+}
+
 export const RULE_SECTIONS: RuleSection[] = [
   {
     id: "object",

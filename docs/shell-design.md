@@ -115,17 +115,14 @@ The rules panel was reachable only from the table's ❔ button — so a new
 player had to start a game to read how to play one, and the menu's own
 credit line pointed at a panel the menu could not open.
 
-**One renderer, two screens.** `helpPanel` in `render.ts` took the whole
-table render input but read only three fields of it, which is what kept
-the menu (which has no game) from drawing it. Those three became the
-parameters of an exported `howToPlayPanel(query, openSections)`; the
-table's `helpPanel` now delegates to it and the menu calls it directly.
-The panel's markup is written in exactly one place, asserted by a test —
-a second copy for the menu would be the one that fell behind the next
-time a rule section was added.
+**Two layouts, one set of words** (owner, 2026-12-27). Outside a game it's
+a full screen (`helpScreenMarkup` in `menuview.ts`), with the sections
+listed beside the one being read. At the table it's still a pop-up
+(`howToPlayPanel` in `render.ts`). Both read the rules, the search, the
+credits, and the Judge's answers from `rules.ts` and `judge.ts`, asserted
+by a test, so neither can fall behind when a rule section is added.
 
-The menu keeps the same three pieces of view state the table does (open,
-search text, open sections) for the same reason: it repaints whole on
-every keystroke in the search box, and the sections someone had opened
-must survive that. Leaving the menu closes the panel, so coming back
-lands on the menu rather than on a panel left open.
+It opens from the main menu and from the Library's **⚖ Judge** button,
+over whichever screen that was: `screen` doesn't change, so the back
+button returns to it. The Library comes back with its open deck, search,
+and scroll position. Going to any other screen closes it.

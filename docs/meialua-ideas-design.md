@@ -2388,11 +2388,11 @@ names in it and answers with each card's text and rulings.
 
 **Built in 0.12.69** (`src/ui/judge.ts`).
 
-- **Where:** a **Judge** tab beside **Rules** in How to Play, which is
-  one renderer (`howToPlayPanel`) for the table's ❔ button and the main
-  menu. In the Deck Builder, **⚖ Judge** beside the search box opens the
-  same panel on the Judge tab, asking about the open card if there is
-  no question yet.
+- **Where:** a **Judge** tab beside **Rules** in How to Play: a pop-up at
+  the table and a full screen outside a game, with one source for the
+  answers (`judgeAnswer`). In the Deck Builder, **⚖ Judge** beside the
+  search box opens that screen on the Judge tab, asking about the open
+  card if there is no question yet.
 - **Names a question can use:** the full name, the printed name, the
   name without a crypt group or "(ADV)", "The X" for "X, The", and the
   part before a comma ("Agaitas" for "Agaitas, The Scholar of

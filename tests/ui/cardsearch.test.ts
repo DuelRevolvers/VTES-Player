@@ -619,9 +619,12 @@ describe("the deck builder screen", () => {
     // deck and one of them would drift out of the other's sight.
     const builder = section(shell, "private deckBuilderScreen", "private buildPanel");
     expect(builder).toContain("this.deckLibrary()");
-    const profile = section(shell, "private profileScreen", "The games this browser is holding");
+    const profile = section(shell, "private profileScreen", "private loadGameScreen");
     expect(profile).not.toContain("this.deckLibrary()");
-    expect(profile).toContain(`id="p-decks"`);
+    const menu = readFileSync(join(import.meta.dirname, "..", "..", "src", "ui", "menuview.ts"), "utf8");
+    const drawn = section(menu, "export function profileScreenMarkup", "export const DELETE_PROFILE_ASK");
+    expect(drawn).toContain(`"p-decks"`);
+    expect(drawn).not.toContain("deckLibrary");
   });
 
   it("asks before ANY save that replaces a saved deck — its own included", () => {

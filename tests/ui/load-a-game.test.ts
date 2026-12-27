@@ -9,10 +9,11 @@ import { describe, expect, it } from "vitest";
 
 const read = (...p: string[]): string => readFileSync(join(import.meta.dirname, "..", "..", ...p), "utf8");
 const shell = read("src", "ui", "shell.ts");
-const body = (from: string, to: string): string => {
-  const start = shell.indexOf(from);
-  expect(start, `fixture: ${from} is in shell.ts`).toBeGreaterThan(-1);
-  return shell.slice(start, shell.indexOf(to, start));
+const menuview = read("src", "ui", "menuview.ts");
+const body = (from: string, to: string, source = shell): string => {
+  const start = source.indexOf(from);
+  expect(start, `fixture: ${from} is there`).toBeGreaterThan(-1);
+  return source.slice(start, source.indexOf(to, start));
 };
 
 describe("Load a game", () => {
@@ -23,20 +24,22 @@ describe("Load a game", () => {
   });
 
   it("holds Saved games and Backup, as two tabs", () => {
-    const tabs = body("const LOAD_TABS", "];");
+    const tabs = body("const LOAD_TABS", "];", menuview);
     expect(tabs).toContain(`{ id: "saves", label: "Saved games" }`);
     expect(tabs).toContain(`{ id: "backup", label: "Backup" }`);
-    const screen = body("private loadGameScreen(", "private savedGamesPanel(");
-    expect(screen).toContain("this.backupPanel()");
-    expect(screen).toContain("this.savedGamesPanel()");
+    const screen = body("private loadGameScreen(", "// --- backup");
+    expect(screen).toContain("backupScreenMarkup(");
+    expect(screen).toContain("savedGamesMarkup(");
   });
 
   it("is no longer in Settings, which points to it instead", () => {
-    expect(body("const SETTINGS_TABS", "];")).not.toContain("backup");
+    expect(body("const SETTINGS_TABS", "];", menuview)).not.toContain("backup");
     const profile = body("private profileScreen(", "private loadGameScreen(");
-    expect(profile).not.toContain("savedGamesPanel()");
-    expect(profile).not.toContain("backupPanel()");
-    expect(profile).toContain(`id="p-load"`);
+    expect(profile).not.toContain("savedGamesMarkup");
+    expect(profile).not.toContain("backupScreenMarkup");
+    expect(body("export function profileScreenMarkup", "export const DELETE_PROFILE_ASK", menuview)).toContain(
+      `"p-load"`,
+    );
   });
 
   it("is where the autosave banner's Backup settings button goes", () => {

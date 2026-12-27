@@ -36,4 +36,8 @@ The owner approves a mockup before each part is coded, and sees each part before
   - **Group 3** (approved 2026-12-27). Built, in `src/ui/libraryview.ts` and `library.css`, with the state and wiring still in `shell.ts`. `docs/deck-builder-design.md` §24 describes the screens.
     - Also fixed: **Edit** on a saved deck asks before it replaces a deck with unsaved changes, and a renamed deck opens under its new name.
     - Checked in a browser at 1024 × 700, 1366 × 768, and 1920 × 1080, and in all four looks, but not every screen in every combination. **Not tested:** using the screens with only the keyboard.
-  - **Next:** the group 4 mockups.
+  - **Group 4** (approved 2026-12-27). Built, in `src/ui/menuview.ts` (what the screens draw and what their bars say) and `menus.css`, with the state and wiring in `shell.ts`. The table's pop-ups are unchanged, and share the options, words, and answers.
+    - **How to Play** is a full screen outside a game (`docs/shell-design.md`).
+    - Bot names typed but not saved now survive a look at another **Settings** tab.
+    - Checked in a browser: every tab in all four looks at 1024 × 700, 1366 × 768, and 1920 × 1080, plus saving, deleting, and both pop-ups at the table. **Not tested:** autosave to a file and the card folder (the test browser can't use either), the file pickers, and using the screens with only the keyboard.
+  - **Next:** nothing. Every screen outside a game is done.

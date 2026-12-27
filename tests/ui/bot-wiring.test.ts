@@ -118,8 +118,9 @@ describe("the screens use those functions", () => {
     const shell = await readFile("src/ui/shell.ts", "utf-8");
     const loop = await readFile("src/ui/loop.ts", "utf-8");
     expect(shell).toMatch(/botRowChoices\(\(selector\) =>/);
-    expect(shell).toContain('<select class="botstyle"');
-    expect(shell).toContain('<select class="botdifficulty"');
+    const menu = await readFile("src/ui/menuview.ts", "utf-8");
+    expect(menu).toContain('<select class="botstyle"');
+    expect(menu).toContain('<select class="botdifficulty"');
     expect(shell).toContain("attachNewBots(transport, this.table, loadSettings());");
     expect(shell).toContain("attachSavedBots(transport, game, bots.seats);");
     expect(loop).toContain("attachSavedBots(this.transport, save, save.botSeats);");

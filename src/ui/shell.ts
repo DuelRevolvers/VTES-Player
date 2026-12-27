@@ -14,14 +14,14 @@
  * the table, which owns the game from then on.
  */
 
-import { PLAYSTYLES_LIST, PLAYSTYLE_LABELS, type Playstyle } from "../ai/playstyles.ts";
+import type { Playstyle } from "../ai/playstyles.ts";
 import { attachNewBots, attachSavedBots, deckPlaystyle } from "./botagent.ts";
 import type { CatalogCard, CatalogFile } from "../cards/catalog.ts";
 import { disciplineName, loadCatalog } from "../cards/catalog.ts";
 import { cardText } from "./cardinfo.ts";
 import { wireCardSuggest } from "./cardlinks.ts";
 import { loadRulings, rulingsFor, type RulingsFile } from "../cards/rulings.ts";
-import { judgeDataNow, judgeMarkup, wireHelpTabs, type JudgeState } from "./judge.ts";
+import { judgeDataNow, wireHelpTabs, type JudgeState } from "./judge.ts";
 import type { CardQuery, CardView, Facets, SearchScope, SortDir, SortKey } from "./cardsearch.ts";
 import type { DeckDraft } from "./deckbuild.ts";
 import { disciplineLabel } from "./discicons.ts";
@@ -176,28 +176,26 @@ const DECK_TABS: Array<{ id: DeckTab; label: string }> = [
   { id: "search", label: "Card search" },
 ];
 
-type SettingsTab = "profile" | "look" | "bots" | "controls";
-const SETTINGS_TABS: Array<{ id: SettingsTab; label: string }> = [
-  { id: "profile", label: "Profile" },
-  { id: "look", label: "Look" },
-  { id: "bots", label: "Bots" },
-  { id: "controls", label: "Controls" },
-];
 const isSettingsTab = (t: string | undefined): t is SettingsTab =>
   SETTINGS_TABS.some((s) => s.id === t);
-
-/**
- * The Load a game screen's tabs (owner request, 2026-12-06): Saved games
- * moved here off Settings → Profile, and Backup off Settings, so the
- * things that bring a game or a whole browser back are in one place.
- */
-type LoadTab = "saves" | "backup";
-const LOAD_TABS: Array<{ id: LoadTab; label: string }> = [
-  { id: "saves", label: "Saved games" },
-  { id: "backup", label: "Backup" },
-];
 const isLoadTab = (t: string | undefined): t is LoadTab => LOAD_TABS.some((s) => s.id === t);
-import { lookPane, wireLookPane } from "./looks.ts";
+import {
+  DELETE_PROFILE_ASK,
+  LOAD_TABS,
+  SETTINGS_TABS,
+  backupScreenMarkup,
+  botsScreenMarkup,
+  controlsScreenMarkup,
+  helpScreenMarkup,
+  leaderboardMarkup,
+  lookScreenMarkup,
+  profileScreenMarkup,
+  savedGamesMarkup,
+  type BotsView,
+  type LoadTab,
+  type SettingsTab,
+} from "./menuview.ts";
+import { wireLookPane } from "./looks.ts";
 import type { LobbyState } from "../net/lobby.ts";
 import { LobbyHost, LobbyPeer, hintsAllowed } from "../net/lobby.ts";
 import type { HostSession } from "../net/host.ts";
@@ -226,7 +224,6 @@ import type { GameResult } from "./results.ts";
 import {
   clearResults,
   loadResults,
-  playedOn,
   recordResult,
   resultFrom,
   standings,
@@ -241,7 +238,6 @@ import {
   chatSettings,
   DEFAULT_EMOJI_CATEGORY,
   emojiPad,
-  howToPlayPanel,
 } from "./render.ts";
 import type { DeckSource, SeatConfig, TableConfig } from "./newgame.ts";
 import { deckLabel as labelForDeck } from "./newgame.ts";
@@ -306,17 +302,12 @@ import {
 import bannerUrl from "../assets/banner.webp";
 import { PLATFORM_VERSION_LABEL } from "../version.ts";
 import {
-  PLAYSTYLE_DEFAULT,
   botNameFor,
-  AUTOSAVE_CHOICES,
   botNameProblem,
   loadSettings,
-  MAX_BOT_NAMES,
   OPENING_DELAY_MS,
   saveSettings,
   seatSeed,
-  DIFFICULTIES,
-  DIFFICULTY_LABELS,
   botRowChoices,
 } from "./settings.ts";
 import {
@@ -342,8 +333,7 @@ import {
   rememberFile,
   writeBackupFile,
 } from "./backupfile.ts";
-import { controlsPanel, wireControls, type KeyAction } from "./keybinds.ts";
-import type { SaveSlot } from "./savedgames.ts";
+import { wireControls, type KeyAction } from "./keybinds.ts";
 import {
   botSeatsFor,
   deleteSave,
@@ -352,7 +342,7 @@ import {
   loadSaves,
   renameSave,
 } from "./savedgames.ts";
-import { ago, esc, seatsText, turnText } from "./saverows.ts";
+import { esc } from "./saverows.ts";
 import type { SavedGame } from "./history.ts";
 import { readSaveFile } from "./history.ts";
 import type { OpenedReport } from "./report.ts";
@@ -550,17 +540,19 @@ export class Shell {
    */
   private unnamedDismissed = new Set<string>();
   /**
-   * The How to Play panel on the main menu (owner request, 2026-09-22):
-   * open, its search text, and which sections are expanded — the same
-   * three things the table keeps, for the same reason. The menu repaints
-   * whole on every change, and the sections someone opened must survive
-   * the next keystroke in the search box.
+   * How to Play, a screen of its own over the menu or the Library: open,
+   * its search text, and the section being read. `screen` stays what it
+   * was, so the back button returns there.
    */
   private helpOpen = false;
   private helpQuery = "";
+  private helpSection = "";
   /** The How to Play tab and the Judge's question (§8.2). */
   private judge: JudgeState = { tab: "rules", query: "", back: [] };
-  private helpOpenSections = new Set<string>();
+  /** Where the screen under How to Play was scrolled, and its boxes' sizes. */
+  private helpReturn: { scrolls: Array<[string, number]>; sizes: Array<[string, string]> } | null = null;
+  /** Settings → Bots as typed and not yet saved, carried across a repaint. */
+  private botDraft: { names: string[]; styles: string[]; levels: string[] } | null = null;
   /** The saved deck being READ on the My decks tab, by name. */
   private viewingDeck: string | null = null;
   /**
@@ -699,14 +691,15 @@ export class Shell {
     // coming back should show what is SAVED. `paint` re-reads the draft
     // from the live form, so this has to come first.
     if (screen !== "profile") this.profileDraft = null;
+    this.botDraft = null;
     this.screen = screen;
     // The catalogue is 3MB and nothing else on any screen wants it, so it
     // is asked for HERE — on the way in, once — rather than from the
     // render, which runs on every keystroke and must stay a pure function
     // of state.
     if (screen === "deckbuilder") this.ensureCatalog();
-    // The rules panel belongs to the menu screen; coming back to the menu
-    // from somewhere else lands on the menu, not on a panel left open.
+    // Coming back to the menu from somewhere else lands on the menu, not on
+    // How to Play left open.
     this.helpOpen = false;
     this.error = "";
     // A deliberate move somewhere else acknowledges the "you were removed"
@@ -729,15 +722,14 @@ export class Shell {
     this.keepProfileDraft();
     // The menu is centred in the window (there is nothing else on screen
     // to align with).
-    // Welcome, the Library, the lobby and Join have the table's fixed
-    // header, and only the middle of them scrolls (frame.css).
-    const framed =
-      this.screen === "deckbuilder" ||
-      this.screen === "newgame" ||
-      this.screen === "lobby" ||
-      this.screen === "join" ||
-      (this.screen === "profile" && !this.profile);
-    const cls = this.screen === "menu" ? "shell centred" : framed ? "shell mframe" : "shell";
+    // Every other screen has the table's fixed header, and only the middle of
+    // it scrolls (frame.css). `g4` is menus.css's screens.
+    const g4 =
+      this.helpOpen ||
+      this.screen === "leaderboard" ||
+      this.screen === "loadgame" ||
+      (this.screen === "profile" && this.profile !== null);
+    const cls = g4 ? "shell mframe g4" : this.screen === "menu" ? "shell centred" : "shell mframe";
     // WHERE YOU WERE LOOKING SURVIVES THE REPAINT TOO.
     //
     // The same lesson as the half-typed name above, one layer out: the
@@ -751,7 +743,7 @@ export class Shell {
     // removing the fourth copy of a card 200 rows down would otherwise
     // fling you back to the crypt.
     const scrolls = this.savedScroll();
-    const focus = this.screen === "deckbuilder" ? this.savedFocus() : null;
+    const focus = g4 || this.screen === "deckbuilder" ? this.savedFocus() : null;
     this.root.innerHTML = `<div class="${cls}">${this.body()}</div>`;
     this.restoreScroll(scrolls);
     this.wire();
@@ -763,6 +755,14 @@ export class Shell {
    * same, so opening another deck, tab or page of results starts at the top.
    */
   private shownIn(sel: string): string {
+    if (this.helpOpen) {
+      // The list of sections stays put while the reading side changes.
+      return sel === ".lscroll"
+        ? `help|${this.judge.tab}|${this.helpSection}|${this.helpQuery}|${this.judge.query}`
+        : `help|${this.judge.tab}`;
+    }
+    if (this.screen === "profile") return `profile|${this.settingsTab}`;
+    if (this.screen === "loadgame") return `loadgame|${this.loadTab}`;
     if (this.screen !== "deckbuilder") return this.screen;
     switch (sel) {
       case ".lscroll":
@@ -791,8 +791,8 @@ export class Shell {
   }
 
   /**
-   * Where the keyboard is in the Library, so a repaint puts it back: the
-   * same box or button, the caret, and a text box the person has resized.
+   * Where the keyboard is, so a repaint puts it back: the same box or
+   * button, the caret, and a text box the person has resized.
    */
   private savedFocus(): (() => void) | null {
     const el = document.activeElement;
@@ -803,7 +803,9 @@ export class Shell {
         ? `[data-sub="${el.dataset["sub"]}"]`
         : el.dataset["startset"] !== undefined
           ? `[data-startset="${CSS.escape(el.dataset["startset"])}"]`
-          : "";
+          : el.dataset["rulenav"]
+            ? `[data-rulenav="${el.dataset["rulenav"]}"]`
+            : "";
     if (!sel) return null;
     const box = el instanceof HTMLInputElement || el instanceof HTMLTextAreaElement ? el : null;
     const caret: [number | null, number | null] = [box?.selectionStart ?? null, box?.selectionEnd ?? null];
@@ -833,13 +835,14 @@ export class Shell {
   }
 
   private body(): string {
+    if (this.helpOpen) return this.helpScreen();
     switch (this.screen) {
       case "profile":
         return this.profileScreen();
       case "menu":
         return this.menuScreen();
       case "deckbuilder":
-        return this.deckBuilderScreen() + this.helpMarkup();
+        return this.deckBuilderScreen();
       // One screen, both cases. Building a table and waiting in a lobby
       // show the same thing, so opening a seat adds a room code rather
       // than throwing the host to a second page.
@@ -1044,218 +1047,59 @@ export class Shell {
     // profile yet, so they get the Welcome screen — there is nothing else
     // to set before there is somebody to set it for.
     if (!p) return this.welcomeScreen();
-    const tab = this.settingsTab;
-    const body =
-      tab === "look"
-        ? `<div class="supported">${lookPane(loadSettings())}</div>`
-        : tab === "bots"
-        ? this.botNamesPanel()
-        : tab === "controls"
-          ? `<div class="supported">${controlsPanel(loadSettings().keybinds, this.keyCapturing, loadSettings().misclickGuard)}</div>`
-          : this.profileForm(p);
-    return `
-      <div class="card">
-        <div class="row cardhead">
-          <h1>Settings</h1>
-          <button id="pback">Back</button>
-        </div>
-        <div class="dbtabs" role="tablist">
-          ${SETTINGS_TABS.map(
-            (t) =>
-              `<button class="dbtab${tab === t.id ? " on" : ""}" role="tab"
-                       aria-selected="${tab === t.id}" data-stab="${t.id}">${esc(t.label)}</button>`,
-          ).join("")}
-        </div>
-        <div class="dbbody">${body}</div>
-      </div>`;
-  }
-
-  private profileForm(p: Profile): string {
-    const draft = this.profileDraft;
-    const avatar = draft ? draft.avatar : p.avatar;
-    return `
-      <div class="supported">
-        <p class="note">
-          Your profile lives <b>in this browser only</b> — there is no
-          account and no server. Your name is how other players see you at a
-          table; it needs to be unique in a room, not in the world.
-        </p>
-        <label class="field">
-          <span>Name</span>
-          <input id="pname" maxlength="${MAX_NAME_LENGTH}"
-                 value="${esc(draft?.name ?? p.name)}" placeholder="Methuselah" />
-        </label>
-        <label class="field">
-          <span>Avatar</span>
-          <span class="avatarrow">
-            <span class="avatar myface">${
-              avatar ? `<img src="${esc(avatar)}" alt="" />` : "?"
-            }</span>
-            <input id="pavatar" type="file" accept="image/*" />
-          </span>
-        </label>
-        <p class="note">Pictures are shrunk to 128&times;128 before they are stored.</p>
-        <!--
-          The SAME setting as the chat's gear, not a copy of it: one value
-          on the profile, two ways in. It is a property of the person
-          rather than of a screen, so it travels to every table and
-          everyone there sees them in it.
-        -->
-        <label class="field">
-          <span>Chat name colour</span>
-          <input id="pcolor" type="color"
-                 value="${esc(draft?.color ?? p.chatColor ?? DEFAULT_CHAT_COLOR)}" />
-        </label>
-        <p class="note">
-          The colour your name is written in when you talk at a table.
-        </p>
-        ${this.error ? `<p class="err">${esc(this.error)}</p>` : ""}
-        <div class="row">
-          <button id="psave" class="primary">Save</button>
-          <button id="pclear" class="danger">Delete profile</button>
-        </div>
-        <!--
-          YOUR DECKS USED TO BE HERE (owner request, 2026-09-22): they and
-          the importer moved to the Deck Builder, which is where deck
-          things now live. A feature that moved without a sign is
-          indistinguishable from one that was deleted — the same report
-          this project has had twice about features that worked — so the
-          old place says where the new one is, and the button goes there.
-        -->
-        <p class="note dim">
-          Your saved decks and the deck importer are in the
-          <b>Library</b> now.
-          <button id="p-decks" class="linkish">Open it</button>
-        </p>
-        <p class="note dim">
-          Your saved games and backups are under <b>Load a game</b>
-          on the main menu now.
-          <button id="p-load" class="linkish">Open it</button>
-        </p>
-        ${this.cardDatabasePanel()}
-      </div>`;
+    switch (this.settingsTab) {
+      case "look":
+        return lookScreenMarkup(loadSettings());
+      case "bots":
+        return botsScreenMarkup(this.botsView());
+      case "controls": {
+        const s = loadSettings();
+        return controlsScreenMarkup(s.keybinds, this.keyCapturing, s.misclickGuard);
+      }
+      default: {
+        const draft = this.profileDraft;
+        return profileScreenMarkup({
+          name: draft?.name ?? p.name,
+          avatar: draft ? draft.avatar : p.avatar,
+          // The same setting as the chat's gear: one value, two ways in.
+          color: draft?.color ?? p.chatColor ?? DEFAULT_CHAT_COLOR,
+          problem: this.error || this.cardDbError,
+          cards: cardDatabase(),
+        });
+      }
+    }
   }
 
   /**
-   * The Load a game screen (owner request, 2026-12-06): Saved games and
-   * Backup, in two tabs. Both were in Settings until 0.12.02. The Profile
-   * tab keeps a pointer here, for the reason it keeps one to the Library:
-   * a feature that moved without a sign looks like one that was deleted.
+   * What this machine's tables call their bots, as typed if that isn't saved
+   * yet. The boxes are positional (box 1 is bot seat 1), so a blank one is
+   * left in place, and reads as "Bot 3" on the table.
    */
+  private botsView(): BotsView {
+    const s = loadSettings();
+    const draft = this.botDraft;
+    return {
+      names: draft?.names ?? s.botNames,
+      styles: draft?.styles ?? s.botPlaystyles,
+      levels: draft?.levels ?? s.botDifficulties,
+      explain: s.explainBots,
+      problem: this.botNameError,
+    };
+  }
+
   private loadGameScreen(): string {
-    const tab = this.loadTab;
-    return `
-      <div class="card">
-        <div class="row cardhead">
-          <h1>Load a game</h1>
-          <button id="lg-back">Back</button>
-        </div>
-        <div class="dbtabs" role="tablist">
-          ${LOAD_TABS.map(
-            (t) =>
-              `<button class="dbtab${tab === t.id ? " on" : ""}" role="tab"
-                       aria-selected="${tab === t.id}" data-ltab="${t.id}">${esc(t.label)}</button>`,
-          ).join("")}
-        </div>
-        <div class="dbbody">${tab === "backup" ? this.backupPanel() : this.savedGamesPanel()}</div>
-      </div>`;
+    if (this.loadTab === "saves") return savedGamesMarkup(loadSaves(), this.saveError);
+    return backupScreenMarkup({
+      canAutosave: canAutosave(),
+      file: this.backupFile?.name ?? null,
+      granted: this.backupPermission === "granted",
+      lost: this.storageLost,
+      minutes: loadSettings().autosaveMinutes,
+      lastSaved: this.backupLastSaved,
+      problem: this.backupError,
+    });
   }
 
-  /** The games this browser is holding (docs/saved-games-design.md). */
-  private savedGamesPanel(): string {
-    const saves = loadSaves();
-    return `
-      <div class="supported savestore">
-        <div class="sethead">Saved games</div>
-        <p class="note">
-          Saved in this browser. <b>Last game</b> is kept for you
-          automatically at the top of every turn — press <b>Keep</b> to
-          hold on to a position before the next turn overwrites it.
-        </p>
-        ${
-          saves.length === 0
-            ? `<p class="note dim">No saved games yet. One will appear here
-                 once you have played a turn.</p>`
-            : `<div class="seats">${saves.map((s) => this.saveRow(s)).join("")}</div>`
-        }
-        <div class="row">
-          <button id="save-file">Load from file…</button>
-          <button id="report-file" title="step through a report or a saved game; nobody plays">Open a report…</button>
-        </div>
-        <p class="note dim">
-          A save holds the whole game — every deck and every decision — so
-          it can be handed over with a bug report and replayed exactly.
-        </p>
-        ${this.saveError ? `<p class="err">${esc(this.saveError)}</p>` : ""}
-      </div>`;
-  }
-
-  /**
-   * Where card scans come from: static.krcg.org, or a folder on this
-   * computer (owner request 2026-09-25; see localcards.ts). Only the
-   * IMAGES move — card text and rules are built into the game.
-   */
-  private cardDatabasePanel(): string {
-    const db = cardDatabase();
-    const status =
-      db.kind === "local"
-        ? `Using the folder <b>${esc(db.folder)}</b> — ${db.images} card image${
-            db.images === 1 ? "" : "s"
-          }. A card it does not have still comes from krcg.org.`
-        : db.kind === "reconnect"
-          ? `Your folder <b>${esc(db.folder)}</b> needs your OK again before
-             this browser will read it. Until then, images come from krcg.org.`
-          : `Using <b>static.krcg.org</b>, the official VEKN card scans.`;
-    return `
-      <div class="supported carddb">
-        <div class="sethead">Card Database</div>
-        <p class="note">${status}</p>
-        <div class="row">
-          ${db.kind === "reconnect" ? `<button id="carddb-reconnect">Reconnect folder</button>` : ""}
-          <button id="carddb-pick">${db.kind === "local" ? "Choose another folder…" : "Use a local folder…"}</button>
-          ${db.kind === "krcg" ? "" : `<button id="carddb-krcg">Use krcg.org</button>`}
-        </div>
-        <p class="note dim">
-          The folder is matched by file name, the way KRCG names its scans
-          (<code>44magnum.jpg</code>); subfolders are searched too, and
-          .png or .webp work as well. Card text and rules are part of the
-          game itself and do not change. Nothing is uploaded — the images
-          stay on this computer.
-        </p>
-        ${this.cardDbError ? `<p class="err">${esc(this.cardDbError)}</p>` : ""}
-      </div>`;
-  }
-
-  private saveRow(s: SaveSlot): string {
-    // The seat list is what tells two saves apart at a glance, far more
-    // than the date does, so it is the widest thing in the row.
-    const who = seatsText(s.seats);
-    const turn = turnText(s.turn);
-    return `
-      <div class="lobbyrow saverow">
-        <span class="lname">${esc(s.name)}${
-          s.auto ? ` <span class="dim">auto</span>` : ""
-        }</span>
-        <span class="ldeck ready">${esc(turn)} · ${esc(who)}</span>
-        <span class="dim savewhen">${esc(ago(s.savedAt))}</span>
-        <button class="saveload primary" data-save="${esc(s.id)}">Load</button>
-        ${
-          s.auto
-            ? `<button class="savekeep" data-save="${esc(s.id)}">Keep</button>`
-            : `<button class="saverename" data-save="${esc(s.id)}">Rename</button>`
-        }
-        <button class="savedelete danger" data-save="${esc(s.id)}">Delete</button>
-      </div>`;
-  }
-
-  /**
-   * What this machine's tables call their bots.
-   *
-   * DEFAULTS, and the note says so: every bot seat is still renameable in
-   * the lobby, and this only decides what it starts as. The boxes are
-   * positional — box 1 is bot seat 1 — so a blank one is left in place
-   * rather than closing the gap, and reads as "Bot 3" on the table.
-   */
   // --- backup (docs/backup-design.md) ----------------------------------------
 
   /**
@@ -1446,74 +1290,6 @@ export class Shell {
     return "";
   }
 
-  /** Load a game → Backup. */
-  private backupPanel(): string {
-    const minutes = loadSettings().autosaveMinutes;
-    const file = this.backupFile;
-    const choice = AUTOSAVE_CHOICES.find((c) => c.minutes === minutes);
-    const status = !file
-      ? "No file chosen, so autosave is off."
-      : this.storageLost
-        ? "Stopped: this browser's data was cleared while the game was open."
-        : this.backupPermission !== "granted"
-          ? `Paused: the browser needs your OK to write to <b>${esc(file.name)}</b>.`
-          : minutes === 0
-            ? `<b>${esc(file.name)}</b> is written only when you press Save now.`
-            : `Saving to <b>${esc(file.name)}</b> ${esc((choice?.label ?? "").toLowerCase())}.`;
-    const last = this.backupLastSaved ? ` Last written ${esc(ago(this.backupLastSaved))}.` : "";
-    const autosave = canAutosave()
-      ? `
-        <p class="note">
-          Autosave keeps one backup file up to date by itself. It writes only
-          when something has changed.
-        </p>
-        <label class="field">
-          <span>Autosave</span>
-          <select id="bk-interval">
-            ${AUTOSAVE_CHOICES.map(
-              (c) => `<option value="${c.minutes}"${c.minutes === minutes ? " selected" : ""}>${esc(c.label)}</option>`,
-            ).join("")}
-          </select>
-        </label>
-        <p class="note">${status}${last}</p>
-        <div class="row">
-          <button id="bk-choose"${file ? "" : ` class="primary"`}>${file ? "Use a different file…" : "Choose a file…"}</button>
-          ${file && this.backupPermission !== "granted" && !this.storageLost ? `<button id="bk-resume" class="primary">Resume autosave</button>` : ""}
-          ${file && this.backupPermission === "granted" && !this.storageLost ? `<button id="bk-now">Save now</button>` : ""}
-          ${file ? `<button id="bk-forget">Stop using this file</button>` : ""}
-        </div>`
-      : `
-        <p class="note">
-          This browser cannot keep a file up to date by itself, so autosave is
-          not available here — it needs Chrome, Edge or Opera. Download a
-          backup from time to time instead.
-        </p>`;
-    return `
-      <div class="supported backup">
-        <div class="sethead">Back up everything</div>
-        <p class="note">
-          Your profile, saved decks, saved games, results and settings live
-          <b>in this browser only</b>. Clearing its cache and cookies deletes
-          them. A backup file keeps a copy outside the browser that you can
-          load back in — here, or on another computer.
-        </p>
-        <div class="row">
-          <button id="bk-download">Download a backup</button>
-          <button id="bk-load">Load a backup…</button>
-        </div>
-        <p class="note dim">
-          Loading a backup replaces what is in this browser now; it asks first.
-        </p>
-        <div class="sethead">Autosave</div>
-        ${autosave}
-        ${this.backupError ? `<p class="err">${esc(this.backupError)}</p>` : ""}
-        <p class="note dim">
-          Not in a backup: the card-image folder (choose it again after
-          loading one) and which file autosave writes to.
-        </p>
-      </div>`;
-  }
-
   private wireBackup(): void {
     this.on("#bk-download", () => {
       downloadBackup(backupText(makeBackup(localStorage)), backupFileName());
@@ -1588,72 +1364,6 @@ export class Shell {
       this.armAutosave();
       this.paint();
     });
-  }
-
-  private botNamesPanel(): string {
-    const settings = loadSettings();
-    const rows = [];
-    for (let i = 1; i <= MAX_BOT_NAMES; i++) {
-      const configured = settings.botNames[i - 1] ?? "";
-      const style = settings.botPlaystyles[i - 1] ?? PLAYSTYLE_DEFAULT;
-      // "Default" is a stored value, not a style: it means "whatever the
-      // deck this seat is playing is set to".
-      const styleOptions = [
-        `<option value="${PLAYSTYLE_DEFAULT}"${style === PLAYSTYLE_DEFAULT ? " selected" : ""}>Default</option>`,
-        ...PLAYSTYLES_LIST.map(
-          (p) => `<option value="${p}"${style === p ? " selected" : ""}>${PLAYSTYLE_LABELS[p]}</option>`,
-        ),
-      ].join("");
-      const difficulty = settings.botDifficulties[i - 1] ?? "normal";
-      const difficultyOptions = DIFFICULTIES.map(
-        (d) => `<option value="${d}"${difficulty === d ? " selected" : ""}>${DIFFICULTY_LABELS[d]}</option>`,
-      ).join("");
-      rows.push(`
-        <label class="field botnamerow">
-          <span>Bot ${i}</span>
-          <input class="botname" data-bot="${i}" maxlength="${MAX_NAME_LENGTH}"
-                 value="${esc(configured)}" placeholder="Bot ${i}" />
-          <select class="botstyle" data-bot="${i}" aria-label="Bot ${i} playstyle">
-            ${styleOptions}
-          </select>
-          <span class="difflabel">Difficulty</span>
-          <select class="botdifficulty" data-bot="${i}" aria-label="Bot ${i} difficulty">
-            ${difficultyOptions}
-          </select>
-        </label>`);
-    }
-    return `
-      <div class="supported botnames">
-        <div class="sethead">Default bot names</div>
-        <p class="note">
-          What a new table calls its bot seats. Leave one blank and that
-          seat is called "Bot 1", "Bot 2" and so on. You can still rename
-          any seat in the lobby before a game starts.
-        </p>
-        ${rows.join("")}
-        <div class="row">
-          <button id="botnames-save" class="primary">Save names</button>
-          <button id="botnames-reset">Reset to Bot 1…${MAX_BOT_NAMES}</button>
-        </div>
-        <p class="note dim">
-          A bot's name fixes its luck: the AI is seeded from it, so "Bea"
-          makes the same choices in the same spots every game, and
-          renaming a bot shuffles which way its close calls fall.
-          Leaderboard standings are kept per name too.
-        </p>
-        <p class="note dim">
-          The dropdown decides how a bot <em>plays</em>. Leave it on
-          Default and the bot plays to suit whichever deck it is dealt.
-        </p>
-        <p class="note dim">
-          <b>Difficulty</b> is separate from that. Hard: Looks one move
-          ahead before it decides. It never sees hidden cards. In a hosted
-          game, the host's settings here decide. A bot that takes over for a
-          player who leaves always plays Normal.
-        </p>
-        ${this.botNameError ? `<p class="err">${esc(this.botNameError)}</p>` : ""}
-        ${explainBotsSwitch(settings.explainBots)}
-      </div>`;
   }
 
   /**
@@ -3252,23 +2962,49 @@ export class Shell {
         report that names a version is worth several that do not.
       -->
       <p class="version">${esc(PLATFORM_VERSION_LABEL)}</p>
-      </div>
-      ${
-        // The table's own panel, drawn by the same function (render.ts),
-        // so the rules on the menu and at the table cannot drift apart.
-        this.helpMarkup()
-      }`;
+      </div>`;
   }
 
-  /** How to Play, with its Judge tab (§8.2). Drawn on the menu and in the
-   *  Deck Builder, whose ⚖ Judge button opens it on the Judge tab. */
-  private helpMarkup(): string {
-    if (!this.helpOpen) return "";
-    const judge =
-      this.judge.tab === "judge"
-        ? judgeMarkup(this.judge.query, judgeDataNow(), new Map(), this.judge.back.length > 0)
-        : "";
-    return howToPlayPanel(this.helpQuery, [...this.helpOpenSections], this.judge.tab, judge);
+  /** How to Play, with its Judge tab (§8.2). Opened from the menu, and from
+   *  the Library, whose ⚖ Judge button opens it on the Judge tab. */
+  private helpScreen(): string {
+    return helpScreenMarkup({
+      tab: this.judge.tab,
+      back: this.screen === "deckbuilder" ? "Library" : "Main menu",
+      search: this.helpQuery,
+      section: this.helpSection,
+      judge: {
+        query: this.judge.query,
+        data: this.judge.tab === "judge" ? judgeDataNow() : null,
+        canGoBack: this.judge.back.length > 0,
+      },
+    });
+  }
+
+  private openHelp(): void {
+    // The Library comes back as it was left, so note what only the page holds.
+    this.helpReturn = {
+      scrolls: SCROLL_KEEPERS.flatMap((sel): Array<[string, number]> => {
+        const top = this.root.querySelector<HTMLElement>(sel)?.scrollTop ?? 0;
+        return top > 0 ? [[sel, top]] : [];
+      }),
+      sizes: Array.from(this.root.querySelectorAll<HTMLElement>("textarea[id][style]"), (el): [string, string] => [
+        `#${el.id}`,
+        el.getAttribute("style")!,
+      ]),
+    };
+    this.helpOpen = true;
+    this.paint();
+  }
+
+  private closeHelp(): void {
+    this.helpOpen = false;
+    this.paint();
+    for (const [sel, style] of this.helpReturn?.sizes ?? []) {
+      this.root.querySelector<HTMLElement>(sel)?.setAttribute("style", style);
+    }
+    this.restoreScroll(this.helpReturn?.scrolls ?? []);
+    this.helpReturn = null;
   }
 
   // --- new game ------------------------------------------------------------
@@ -3592,114 +3328,7 @@ export class Shell {
 
   private leaderboardScreen(): string {
     const results = loadResults();
-    const table = standings(results);
-    return `
-      <div class="card wide">
-        <h1>Leaderboard</h1>
-        <p class="note">
-          Games finished on <b>this device</b> — there is no server to
-          share them with, which is the same reason your profile is local.
-        </p>
-        ${
-          table.length === 0
-            ? `<p class="note dim">
-                 No finished games yet. A game counts when it ends: the
-                 last Methuselah standing, or the turn cap.
-               </p>`
-            : `<table class="lbtable">
-                 <!--
-                   THE STANDINGS ARE A TALLY, and a tally is one row per
-                   person. The decks came out of here (owner request) —
-                   a player brings a different deck most games, so the
-                   column was a growing list stapled to a number, and it
-                   made the one thing this table is for harder to read.
-                   Which deck was played WHEN is a fact about a game, and
-                   it lives in the log below.
-                 -->
-                 <thead><tr>
-                   <th>Player</th><th>Games</th><th>Wins</th><th>VP</th>
-                 </tr></thead>
-                 <tbody>
-                   ${table
-                     .map(
-                       (r) => `<tr class="${r.bot ? "isbot" : ""}">
-                         <td>${esc(r.name)}${r.bot ? ` <span class="dim">bot</span>` : ""}</td>
-                         <td>${r.games}</td>
-                         <td>${r.wins}</td>
-                         <td>${r.victoryPoints}</td>
-                       </tr>`,
-                     )
-                     .join("")}
-                 </tbody>
-               </table>
-               ${this.gameHistory(results)}`
-        }
-        <div class="row">
-          <button id="lb-back">Back</button>
-          ${results.length > 0 ? `<button id="lb-clear" class="danger">Clear history</button>` : ""}
-        </div>
-      </div>`;
-  }
-
-  /**
-   * Every finished game, newest first (owner request 2026-09-07).
-   *
-   * The standings above answer "who wins"; this answers "what happened" —
-   * who was at that table, what each of them brought, and how it ended.
-   * They are different questions and the same rows: `loadResults()` has
-   * carried all of it since the deck labels were added, and nothing was
-   * showing it.
-   *
-   * Seats are listed in VP order rather than seating order, because the
-   * result is the thing being read here. The winner is marked rather than
-   * merely being first: a draw has no winner, and top-of-the-list would
-   * quietly claim one.
-   */
-  private gameHistory(results: GameResult[]): string {
-    if (results.length === 0) return "";
-    return `
-      <h2 class="lbhead">Games played</h2>
-      <p class="note dim">${results.length} game${results.length === 1 ? "" : "s"} recorded, newest first.</p>
-      <div class="gamelist">
-        ${results.map((r) => this.gameRow(r)).join("")}
-      </div>`;
-  }
-
-  private gameRow(r: GameResult): string {
-    const seats = [...r.seats].sort(
-      (a, b) => b.victoryPoints - a.victoryPoints || a.name.localeCompare(b.name),
-    );
-    return `
-      <div class="gamerow">
-        <div class="gamehead">
-          <span class="gamedate">${esc(playedOn(r.played))}</span>
-          <span class="gamewinner">${
-            r.winner ? `${esc(r.winner)} won` : `<span class="dim">a draw</span>`
-          }</span>
-        </div>
-        <table class="lbtable gseats">
-          <tbody>
-            ${seats
-              .map(
-                (s) => `<tr class="${s.name === r.winner ? "won" : ""} ${s.bot ? "isbot" : ""}">
-                  <td class="gname">
-                    ${esc(s.name)}
-                    ${s.bot ? `<span class="dim">bot</span>` : ""}
-                    ${s.name === r.you ? `<span class="dim">(you)</span>` : ""}
-                  </td>
-                  <!-- A game recorded before decks were kept has none,
-                       and says so rather than claiming something. -->
-                  <td class="gdeck">${
-                    s.deck ? esc(s.deck) : `<span class="dim">deck not recorded</span>`
-                  }</td>
-                  <td class="gvp">${s.victoryPoints} VP</td>
-                  <td class="gout">${s.ousted ? `<span class="dim">ousted</span>` : ""}</td>
-                </tr>`,
-              )
-              .join("")}
-          </tbody>
-        </table>
-      </div>`;
+    return leaderboardMarkup(results, standings(results));
   }
 
   // --- wiring --------------------------------------------------------------
@@ -3997,38 +3626,28 @@ export class Shell {
    * per-element listeners cannot stack up the way root-level ones would.
    */
   private wireHelp(): void {
-    this.on("#m-help", () => {
-      this.helpOpen = true;
-      this.paint();
-    });
-    this.on("#help-close, #help-scrim", () => {
-      this.helpOpen = false;
-      this.paint();
-    });
+    this.on("#m-help", () => this.openHelp());
+    this.on("#help-back", () => this.closeHelp());
 
     wireHelpTabs(this.root, this.judge, () => this.paint());
-    // Searching repaints on every keystroke, so the caret is put back
-    // afterwards — or the second letter would land before the first.
+    // The repaint puts the caret back (`savedFocus`).
     const search = this.root.querySelector<HTMLInputElement>("#help-search");
     search?.addEventListener("input", () => {
       this.helpQuery = search.value;
-      const caret = search.selectionStart;
       this.paint();
-      const again = this.root.querySelector<HTMLInputElement>("#help-search");
-      if (again) {
-        again.focus();
-        if (caret !== null) again.setSelectionRange(caret, caret);
-      }
     });
 
-    // `toggle` does not bubble, so each section is wired on its own.
-    this.root.querySelectorAll<HTMLDetailsElement>(".rulesec").forEach((el) => {
-      el.addEventListener("toggle", () => {
-        const id = el.dataset["rule"];
-        if (!id) return;
-        if (el.open) this.helpOpenSections.add(id);
-        else this.helpOpenSections.delete(id);
-      });
+    this.on("[data-rulenav]", (el) => {
+      const id = el.dataset["rulenav"] ?? "";
+      this.helpSection = id;
+      this.paint();
+      // A search shows every match at once, so go to the one that was picked.
+      if (this.helpQuery.trim() === "") return;
+      const pane = this.root.querySelector<HTMLElement>(".lscroll");
+      const article = pane?.querySelector<HTMLElement>(`.rule4[data-rule="${id}"]`);
+      if (pane && article) {
+        pane.scrollTop += article.getBoundingClientRect().top - pane.getBoundingClientRect().top;
+      }
     });
   }
 
@@ -4872,11 +4491,10 @@ export class Shell {
     // The Judge beside the card search (§8.2). With a card open and no
     // question yet, it asks about that card.
     this.on("#cs-judge", () => {
-      this.helpOpen = true;
       this.judge.tab = "judge";
       const open = this.selectedCard();
       if (open && this.judge.query.trim() === "") this.judge.query = open.name;
-      this.paint();
+      this.openHelp();
     });
     // A card named in a ruling opens that card; Back returns (§8.1).
     this.on(".rulecard", (el) => {
@@ -5183,7 +4801,8 @@ export class Shell {
       showSaved("Your profile is saved.");
     });
 
-    this.on("#pclear", () => {
+    this.on("#pclear", async () => {
+      if (!(await askConfirm(DELETE_PROFILE_ASK))) return;
       clearProfile();
       this.profile = null;
       // The draft is the deleted profile's name — `go("profile")` does not
@@ -5304,6 +4923,17 @@ export class Shell {
     explain?.addEventListener("change", () => {
       saveSettings({ ...loadSettings(), explainBots: explain.checked });
     });
+    const values = (selector: string): string[] =>
+      Array.from(this.root.querySelectorAll<HTMLInputElement | HTMLSelectElement>(selector), (el) => el.value);
+    for (const el of Array.from(this.root.querySelectorAll(".botname, .botstyle, .botdifficulty"))) {
+      el.addEventListener("input", () => {
+        this.botDraft = {
+          names: values("input.botname"),
+          styles: values("select.botstyle"),
+          levels: values("select.botdifficulty"),
+        };
+      });
+    }
     this.on("#botnames-save", () => {
       const boxes = Array.from(
         this.root.querySelectorAll<HTMLInputElement>("input.botname"),
@@ -5342,6 +4972,7 @@ export class Shell {
       );
       saveSettings(settings);
       this.botNameError = "";
+      this.botDraft = null;
       // A TABLE ALREADY BUILT DOES NOT RENAME ITSELF. `this.table` was
       // made when the shell booted, and the player is looking at a screen
       // that says what the NEXT table will be called — so rebuild it now,
@@ -5366,6 +4997,7 @@ export class Shell {
       settings.botDifficulties = [];
       saveSettings(settings);
       this.botNameError = "";
+      this.botDraft = null;
       if (!this.lobbyHost && !this.lobbyPeer) {
         this.table = this.newTable(this.profile?.name ?? "You");
       }
@@ -6577,22 +6209,6 @@ export function shareMarkup(share: boolean, mine: boolean): string {
       <input type="checkbox" id="share-deck" ${share ? "checked" : ""} /> Share my deck list after the game</label>`;
   }
   return `<span class="sbshare dim">${share ? "Deck list shared after the game" : "Deck list kept private"}</span>`;
-}
-
-/** Settings → Bots: whether bots post their reasons in the game log
- *  (docs/meialua-ideas-design.md §7.1). */
-export function explainBotsSwitch(on: boolean): string {
-  return `
-    <label class="toggle">
-      <input type="checkbox" id="explain-bots" ${on ? "checked" : ""} />
-      Bots explain some moves
-    </label>
-    <p class="note dim">
-      Adds a line to the game log when a bot has a clear reason for a bleed,
-      a block or a vote. A line only says what everyone can see on the
-      table. Takes effect from the next game you start or load. In a shared
-      game, the host's setting decides.
-    </p>`;
 }
 
 /**

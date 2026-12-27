@@ -12,7 +12,7 @@ import { botAgentFor } from "../../src/ui/botagent.ts";
 import type { DeckDef, GameSetup } from "../../src/ui/decks.ts";
 import { GameLog, MemorySink } from "../../src/ui/gamelog.ts";
 import { loadSettings, DEFAULT_SETTINGS } from "../../src/ui/settings.ts";
-import { explainBotsSwitch } from "../../src/ui/shell.ts";
+import { explainBotsSwitch } from "../../src/ui/menuview.ts";
 import { RULE_SECTIONS } from "../../src/ui/rules.ts";
 import { LocalTransport } from "../../src/ui/transport.ts";
 

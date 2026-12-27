@@ -53,21 +53,27 @@ describe("one panel, two screens", () => {
     expect(shell).toContain(`<button id="m-help">How to Play</button>`);
   });
 
-  it("draws the menu's panel with the TABLE's renderer, not a copy of it", () => {
-    expect(shell).toContain("howToPlayPanel(this.helpQuery, [...this.helpOpenSections], this.judge.tab, judge)");
-    // The table's own entry point delegates to the same function. Both
-    // pass the Judge tab (docs/meialua-ideas-design.md §8.2).
+  it("draws the menu's screen from the TABLE's words, not a copy of them", () => {
+    // The menu has its own layout (menuview.ts, 2026-12-27); the rules, the
+    // search, the Judge's answers and the credits are still written once.
+    const menu = read("src/ui/menuview.ts");
+    expect(shell).toContain("helpScreenMarkup({");
+    for (const shared of ["RULE_SECTIONS", "RULES_INTRO", "searchRules(", "highlight(", "judgeAnswer(", "${CREDITS}"]) {
+      expect(menu, shared).toContain(shared);
+    }
+    for (const s of RULE_SECTIONS) expect(menu + shell).not.toContain(s.body.trim().slice(0, 60));
+    expect(menu).not.toContain("Dark Pack");
+    // The table's own entry point still delegates to its panel, with the
+    // Judge tab (docs/meialua-ideas-design.md §8.2).
     expect(render).toMatch(
       /function helpPanel\(input: RenderInput\)[\s\S]{0,400}return howToPlayPanel\(input\.helpQuery, input\.helpOpenSections, tab, judge\);/,
     );
-    // And there is exactly one place the panel's markup is written.
     expect((render.match(/aria-label="How to play"/g) ?? []).length).toBe(1);
-    expect(shell).not.toContain(`aria-label="How to play"`);
   });
 
-  it("wires open, close, search and the sections on the menu", () => {
-    for (const id of ["#m-help", "#help-close, #help-scrim", "#help-search", ".rulesec"]) {
-      expect(shell, id).toContain(id);
+  it("wires open, back, search and the sections on the menu", () => {
+    for (const id of ["#m-help", "#help-back", "#help-search", "[data-rulenav]"]) {
+      expect(shell, id).toContain(`"${id}"`);
     }
   });
 

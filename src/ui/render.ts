@@ -33,7 +33,7 @@ import { canMerge, cardNamePattern, cardText, imageFor, mergeRefusal, rememberHa
 import { chatLines, MAX_CHAT_TEXT } from "./chat.ts";
 import { minionName, narrate, owned } from "./narrate.ts";
 import type { RuleSection } from "./rules.ts";
-import { CREDITS, RULE_SECTIONS, searchRules } from "./rules.ts";
+import { CREDITS, RULE_SECTIONS, RULES_INTRO, highlight, searchRules } from "./rules.ts";
 import type { LogNotice } from "./transport.ts";
 import type { PassSwitches } from "./passswitches.ts";
 import type { ConnectionBanner } from "./connection.ts";
@@ -3293,9 +3293,7 @@ export function howToPlayPanel(
       ${tabs}
       ${tab === "judge" ? `<section class="judge">${judgeBody}</section>` : `<section>
         <p class="setnote">
-          A summary of the official Fifth Edition rules, with the rulebook
-          page beside each section. When a card contradicts the rules, the
-          card wins.
+          ${RULES_INTRO}
         </p>
         <input id="help-search" class="helpsearch" type="search"
                placeholder="Search the rules — e.g. block, torpor, bleed"
@@ -3311,28 +3309,6 @@ export function howToPlayPanel(
       </section>`}
       <section class="credits">${CREDITS}</section>
     </div>`;
-}
-
-/**
- * Wrap each search term in a `<mark>`, inside the section's own markup.
- *
- * Only TEXT is touched: the body is authored HTML, so the split below
- * keeps tags (`<b>`, `<li>`, …) intact and highlights only what sits
- * between them. Highlighting the raw string would corrupt attributes and
- * could rewrite a tag name.
- */
-function highlight(body: string, query: string): string {
-  const terms = query
-    .split(/\s+/)
-    .filter((t) => t.length > 0)
-    .map((t) => t.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"));
-  if (terms.length === 0) return body;
-  const re = new RegExp(`(${terms.join("|")})`, "gi");
-  // Split on tags: odd indices are tags and pass through untouched.
-  return body
-    .split(/(<[^>]*>)/g)
-    .map((part, i) => (i % 2 === 1 ? part : part.replace(re, "<mark>$1</mark>")))
-    .join("");
 }
 
 /** The report viewer's bar (§8.5), from `ReplayTransport` in replay.ts. */

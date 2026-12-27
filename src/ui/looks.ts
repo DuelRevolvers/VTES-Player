@@ -115,40 +115,62 @@ export function applyLook(s: LookSettings, el: HTMLElement = document.documentEl
   else el.style.removeProperty("--look-font");
 }
 
-/** The Look tab's markup, the same on both Settings screens. */
-export function lookPane(s: LookSettings): string {
-  const look = s.look;
-  const label = LOOKS.find((l) => l.id === look)!.label;
-  const changed = s.lookColors[look] ?? {};
-  const own = FONTS.find((f) => f.id === OWN_FONT[look])!;
-  const tiles = LOOKS.map((l) => {
+// The parts both Settings screens draw, so their options and words can't drift.
+
+export const COLOR_HELP =
+  "Each look keeps its own colors. Text switches between black and white so that you can read it on the color you pick.";
+
+export const fontNote = (look: LookId): string =>
+  look === "nights" ? "Changes titles, names, and most other text." : "Changes titles and names.";
+
+export function lookTiles(s: LookSettings): string {
+  return LOOKS.map((l) => {
     const c = (id: ColorId): string => colorOf(s, l.id, id);
-    return `<button type="button" class="looktile" role="radio" aria-checked="${l.id === look}" data-look="${l.id}">
+    return `<button type="button" class="looktile" role="radio" aria-checked="${l.id === s.look}" data-look="${l.id}">
         <span class="pv" aria-hidden="true" style="background:${c("bg")}"><i style="background:${c("mine")}"></i><i style="background:${c("other")}"></i><u style="background:${c("btn")}"></u></span>${l.label}</button>`;
   }).join("");
+}
+
+export function fontOptions(s: LookSettings): string {
+  const look = s.look;
+  const own = FONTS.find((f) => f.id === OWN_FONT[look])!;
   const option = (value: string, text: string, stack: string, selected: boolean): string =>
     `<option value="${value}" style='font-family:${stack}'${selected ? " selected" : ""}>${text}</option>`;
-  const fonts = [
+  return [
     option("", `The look's own (${own.label})`, own.stack, !s.lookFonts[look]),
     ...FONTS.map((f) => option(f.id, f.label, f.stack, s.lookFonts[look] === f.id)),
   ].join("");
-  const rows = LOOK_COLORS.map(
+}
+
+export function colorRows(s: LookSettings): string {
+  const look = s.look;
+  const changed = s.lookColors[look] ?? {};
+  return LOOK_COLORS.map(
     (c) => `<label class="colorrow">
         <span>${c.label}${c.note ? `<small>${c.note}</small>` : ""}</span>
         <input type="color" data-lookcolor="${c.id}" value="${colorOf(s, look, c.id)}" />
         <button type="button" data-lookreset="${c.id}"${changed[c.id] ? "" : ` style="visibility:hidden"`}>Reset</button>
       </label>`,
   ).join("");
+}
+
+export const resetAllButton = (s: LookSettings): string =>
+  `<button type="button" data-lookreset="*"${Object.keys(s.lookColors[s.look] ?? {}).length ? "" : " disabled"}>Reset all colors</button>`;
+
+/** The in-game dialog's Look tab. The main menu's screen is in menuview.ts. */
+export function lookPane(s: LookSettings): string {
+  const look = s.look;
+  const label = LOOKS.find((l) => l.id === look)!.label;
   return `
     <div class="lookpane">
       <h4>Look</h4>
-      <div class="looktiles" role="radiogroup" aria-label="Look">${tiles}</div>
-      <label class="fontrow"><span>Title font</span><select data-lookfont>${fonts}</select></label>
-      <p class="setnote">${look === "nights" ? "Changes titles, names, and most other text." : "Changes titles and names."}</p>
+      <div class="looktiles" role="radiogroup" aria-label="Look">${lookTiles(s)}</div>
+      <label class="fontrow"><span>Title font</span><select data-lookfont>${fontOptions(s)}</select></label>
+      <p class="setnote">${fontNote(look)}</p>
       <h4>Colors for ${label}</h4>
-      <p class="setnote">Each look keeps its own colors. Text switches between black and white so that you can read it on the color you pick.</p>
-      ${rows}
-      <div class="foot"><button type="button" data-lookreset="*"${Object.keys(changed).length ? "" : " disabled"}>Reset all colors</button></div>
+      <p class="setnote">${COLOR_HELP}</p>
+      ${colorRows(s)}
+      <div class="foot">${resetAllButton(s)}</div>
     </div>`;
 }
 

@@ -10,7 +10,10 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { threeSeatGame } from "../engine/fixtures.ts";
 import {
   applyLook,
+  colorRows,
+  fontOptions,
   FONTS,
+  lookTiles,
   inkFor,
   LOOK_COLORS,
   LOOK_DEFAULTS,
@@ -19,6 +22,7 @@ import {
   withFont,
   type LookSettings,
 } from "../../src/ui/looks.ts";
+import { lookScreenMarkup } from "../../src/ui/menuview.ts";
 import { render, type RenderInput } from "../../src/ui/render.ts";
 import { DEFAULT_SETTINGS, loadSettings } from "../../src/ui/settings.ts";
 
@@ -216,8 +220,14 @@ describe("the Look tab", () => {
     expect(html).toContain(`<div class="scrim looking"`);
     expect(table()).not.toContain("looking");
     const shell = readFileSync("src/ui/shell.ts", "utf8");
-    expect(shell).toContain("lookPane(loadSettings())");
-    expect(shell).toContain(`{ id: "look", label: "Look" }`);
+    // The menu lays the same choices out its own way (menuview.ts).
+    expect(shell).toContain("lookScreenMarkup(loadSettings())");
+    const menu = lookScreenMarkup(chosen);
+    for (const part of [lookTiles(chosen), fontOptions(chosen), colorRows(chosen)]) {
+      expect(html).toContain(part);
+      expect(menu).toContain(part);
+    }
+    expect(menu).toContain(`data-stab="look"`);
   });
 
   it("marks your own mat, and draws the Leave icon", () => {

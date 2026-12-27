@@ -266,40 +266,36 @@ function judgeLink(id: number, label: string, data: JudgeData): string {
   return `<button type="button" class="judgelink" data-judge="${esc(card.name)}">${esc(label)}</button>`;
 }
 
-/**
- * The Judge tab's body.
- *
- * `hand` is, during a game, a sentence per card name in the viewer's
- * hand: "You can play it now." or the §4.6 reason.
- */
-export function judgeMarkup(
-  question: string,
-  data: JudgeData | null,
-  hand: ReadonlyMap<string, string> = new Map(),
-  canGoBack = false,
-): string {
-  const head = `
-    <p class="setnote">
-      Ask about cards by name, for example <i>Can Deflection redirect a
+// The words and the answer both How to Play screens draw.
+
+export const JUDGE_INTRO = `Ask about cards by name, for example <i>Can Deflection redirect a
       Govern the Unaligned?</i> The Judge finds the cards in your question
       and shows their text and rulings. It doesn't quote the rulebook: read
       it at <a href="${RULEBOOK_URL}" target="_blank" rel="noopener noreferrer">vekn.net</a>,
-      or in the <b>Rules</b> tab.
-    </p>
-    <div class="row judgerow">
-      ${canGoBack ? `<button type="button" id="judge-back" class="judgeback">‹ Back</button>` : ""}
-      <input id="judge-search" class="helpsearch" type="search"
-             placeholder="Ask about a card — e.g. Can I play Majesty in combat?"
-             value="${esc(question)}" />
-    </div>`;
+      or in the <b>Rules</b> tab.`;
+
+export const JUDGE_PLACEHOLDER = "Ask about a card — e.g. Can I play Majesty in combat?";
+export const JUDGE_LOADING = "Loading the cards and rulings…";
+
+export const moreCards = (more: number): string => `${more} more card(s) named; ask about fewer at a time.`;
+
+export type JudgeAnswer =
+  | { kind: "empty" }
+  | { kind: "loading" }
+  | { kind: "none" }
+  | { kind: "cards"; articles: string[]; more: number };
+
+export function judgeAnswer(
+  question: string,
+  data: JudgeData | null,
+  hand: ReadonlyMap<string, string> = new Map(),
+): JudgeAnswer {
   const q = question.trim();
-  if (q === "") return head;
-  if (!data) return `${head}<p class="setnote">Loading the cards and rulings…</p>`;
+  if (q === "") return { kind: "empty" };
+  if (!data) return { kind: "loading" };
 
   const ids = findCards(q, data.index);
-  if (ids.length === 0) {
-    return `${head}<p class="setnote">No card name found in <b>${esc(q)}</b>. Type a card's name as it is printed.</p>`;
-  }
+  if (ids.length === 0) return { kind: "none" };
   const cards = ids.map((id) => data.byId.get(id)).filter((c): c is CatalogCard => !!c);
   const shown = cards.slice(0, MAX_CARDS);
   const more = cards.length - shown.length;
@@ -323,7 +319,38 @@ export function judgeMarkup(
         }
       </article>`;
   };
+  return { kind: "cards", articles: shown.map(section), more };
+}
+
+/**
+ * The in-game dialog's Judge tab.
+ *
+ * `hand` is, during a game, a sentence per card name in the viewer's
+ * hand: "You can play it now." or the §4.6 reason.
+ */
+export function judgeMarkup(
+  question: string,
+  data: JudgeData | null,
+  hand: ReadonlyMap<string, string> = new Map(),
+  canGoBack = false,
+): string {
+  const head = `
+    <p class="setnote">
+      ${JUDGE_INTRO}
+    </p>
+    <div class="row judgerow">
+      ${canGoBack ? `<button type="button" id="judge-back" class="judgeback">‹ Back</button>` : ""}
+      <input id="judge-search" class="helpsearch" type="search"
+             placeholder="${JUDGE_PLACEHOLDER}"
+             value="${esc(question)}" />
+    </div>`;
+  const a = judgeAnswer(question, data, hand);
+  if (a.kind === "empty") return head;
+  if (a.kind === "loading") return `${head}<p class="setnote">${JUDGE_LOADING}</p>`;
+  if (a.kind === "none") {
+    return `${head}<p class="setnote">No card name found in <b>${esc(question.trim())}</b>. Type a card's name as it is printed.</p>`;
+  }
   return `${head}
-    ${shown.map(section).join("")}
-    ${more > 0 ? `<p class="setnote">${more} more card(s) named; ask about fewer at a time.</p>` : ""}`;
+    ${a.articles.join("")}
+    ${a.more > 0 ? `<p class="setnote">${moreCards(a.more)}</p>` : ""}`;
 }

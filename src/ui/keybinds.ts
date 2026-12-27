@@ -160,10 +160,24 @@ export function primaryOption(ids: readonly string[]): string | null {
   return ids.find((id) => id === "strike:hand" || id.startsWith("strike:hand:")) ?? null;
 }
 
+/** The button that shows an action's key, and changes it. Both Settings screens. */
+export const keyButton = (
+  a: KeyAction,
+  binds: Record<KeyAction, string>,
+  capturing: KeyAction | null,
+): string =>
+  `<button class="keybind${capturing === a ? " capturing" : ""}" data-key="${a}">${
+    capturing === a ? "Press a key…" : binds[a] === "" ? "—" : escKey(binds[a])
+  }</button>`;
+
+export const MISCLICK_NOTE = `When you can block, <b>No block</b> waits 1.5 seconds before it can
+        be pressed, so a click or key meant for something else can't throw
+        the block away. Keys wait too.`;
+
 /**
- * THE ONE CONTROLS PANEL — drawn by the main menu's Settings screen and by
- * the table's Settings dialog, so the two cannot list different keys.
- * `capturing` is the action waiting for its new key.
+ * The table's Controls dialog. The main menu's screen (menuview.ts) lays
+ * the same actions out in columns. `capturing` is the action waiting for
+ * its new key.
  */
 export function controlsPanel(
   binds: Record<KeyAction, string>,
@@ -175,9 +189,7 @@ export function controlsPanel(
   const row = (a: KeyAction): string => `
     <label class="setrow keyrow">
       <span>${KEY_LABELS[a]}</span>
-      <button class="keybind${capturing === a ? " capturing" : ""}" data-key="${a}">${
-        capturing === a ? "Press a key…" : binds[a] === "" ? "—" : escKey(binds[a])
-      }</button>
+      ${keyButton(a, binds, capturing)}
     </label>`;
   return `
     <div class="keybinds">
@@ -200,9 +212,7 @@ export function controlsPanel(
         Misclick guard
       </label>
       <p class="setnote">
-        When you can block, <b>No block</b> waits 1.5 seconds before it can
-        be pressed, so a click or key meant for something else can't throw
-        the block away. Keys wait too.
+        ${MISCLICK_NOTE}
       </p>
     </div>`;
 }

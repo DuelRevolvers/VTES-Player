@@ -1,0 +1,165 @@
+/* Settings, Load a game, Leaderboard, and How to Play, outside a game
+   (menuview.ts), inside frame.css's frame. The columns, rows, and side panel
+   are library.css's, and the switch rows are lobby.css's. */
+
+.shell.g4 button { white-space: nowrap; }
+.shell.g4 :is(.fbody, .lside) button:not(.looktile, .judgelink, .dbtab, .opt, .cell) { min-height: 32px; padding: 0 14px; border-color: var(--line-strong); }
+.shell.g4 .fbody button.primary { font-weight: 600; }
+.shell.g4 .fbody button.opt4 { background: var(--option); color: var(--option-ink); border-color: var(--gold); font-weight: 600; }
+.shell.g4 .fbody button.danger { color: var(--ink); border-color: var(--blood); }
+.g4 :is(select, input[type="text"], input[type="search"]) { box-sizing: border-box; height: 36px; padding: 0 10px; font: inherit; font-size: 14px; background: var(--field); color: var(--ink); border: 1px solid var(--line-strong); border-radius: 4px; }
+.g4 .fbody { scrollbar-width: thin; scrollbar-color: var(--scroll) transparent; }
+.g4 input[type="checkbox"] { accent-color: var(--gold); }
+.t4 { margin: 12px 0 0; font-size: 13px; line-height: 19px; color: var(--ink-soft); }
+.t4.first { margin: 0 0 14px; }
+.t4 b { color: var(--ink); }
+.t4 code { font-size: 12.5px; }
+.t4.line4 { margin-top: 16px; padding-top: 12px; border-top: 1px solid var(--line-strong); }
+.btns4 { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
+.g4 .chk { margin: 0 0 12px; }
+.g4 .chk p { margin: 3px 0 0; font-size: 13px; line-height: 18px; color: var(--ink-soft); overflow-wrap: anywhere; }
+.g4 .chk p b { color: var(--ink); }
+.err4 { margin-bottom: 14px; }
+
+/* Two panels side by side: Profile, Look, and Backup. */
+.two4 { width: min(1120px, 100%); margin: 0 auto; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; align-items: start; }
+.two4 > .err4 { grid-column: 1 / -1; margin: 0; }
+.stack4 { display: grid; gap: 16px; }
+.g4 .fpanel .field select { width: 100%; }
+.moved4 > div { display: flex; gap: 12px; align-items: center; padding: 8px 0; border-top: 1px solid var(--line-strong); }
+.moved4 > div:last-child { padding-bottom: 0; }
+.moved4 p { flex: 1; margin: 0; }
+.moved4 p b { display: block; font-size: 14px; line-height: 19px; font-weight: 600; }
+.moved4 p small { font-size: 12.5px; color: var(--ink-soft); }
+.big4 { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.shell.g4 .fbody .big4 button { display: flex; flex-direction: column; justify-content: flex-start; min-height: 74px; padding: 10px 13px; text-align: left; white-space: normal; background: var(--tile); color: var(--option-ink); border-color: var(--tile-line); border-radius: 6px; }
+.shell.g4 .fbody .big4 button:hover { border-color: var(--gold); }
+.big4 b { font-size: 15px; line-height: 20px; }
+.big4 small { font-size: 12.5px; line-height: 16px; color: var(--tile-muted); }
+
+/* --- Settings: Look --- */
+.shell .two4.lookpane { padding: 0; text-align: left; }
+.shell .two4 .looktiles { grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 18px; }
+.two4 .pv { height: 92px; }
+.shell .lookpane.two4 button.looktile { font-size: 14px; padding: 6px 6px 8px; }
+.two4 .lhd { margin-bottom: 6px; }
+.shell .two4 .lhd h2 { margin: 0; }
+.two4 .colorrow { grid-template-columns: 1fr 64px 66px; min-height: 42px; font-size: 14px; border-top: 1px solid var(--rule-faint); }
+.two4 .colorrow small { font-size: 12.5px; color: var(--ink-soft); }
+.lookpane.two4 .colorrow input[type="color"] { width: 64px; height: 28px; border-color: var(--line-strong); }
+.shell.g4 .lookpane .colorrow button { min-height: 28px; padding: 0 10px; font-size: 12.5px; }
+.lookpane.two4 .font4 select { height: 36px; font-size: 14px; }
+
+/* --- Settings: Bots and Controls --- */
+.g4 .log4 { margin-top: 22px; }
+.bots4 { display: grid; gap: 6px; }
+.bh4, .br4 { display: grid; grid-template-columns: 52px minmax(0, 1.6fr) minmax(0, 1fr) minmax(0, 1fr); gap: 10px; align-items: center; padding: 0 12px; }
+.bh4 { font-size: 12.5px; color: var(--ink-soft); }
+.br4 { min-height: 52px; background: var(--panel); border: 1px solid var(--line-strong); border-radius: 6px; font-size: 14px; font-weight: 600; }
+.br4 :is(select, input) { width: 100%; font-weight: 400; }
+.notes4 p { margin: 0 0 8px; font-size: 13px; line-height: 19px; color: var(--ink-soft); }
+.notes4 p b { color: var(--ink); }
+.notes4 .rule { align-items: flex-start; margin-top: 22px; background: var(--panel2); }
+.g4 .rule small b { display: inline; font-size: inherit; line-height: inherit; }
+.g4 .lscroll > .rule { align-items: center; }
+/* One column of keys for each group (owner, 2026-12-27). */
+.kcols { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 16px; align-items: start; }
+.kcol { min-width: 0; }
+.g4 .lscroll .kcol h3 { margin: 16px 0 8px; }
+.g4 .lscroll .kcol h3:first-child { margin-top: 0; }
+.keys4 { display: grid; gap: 6px; }
+.key4 { display: flex; gap: 10px; align-items: center; justify-content: space-between; min-height: 42px; box-sizing: border-box; padding: 4px 5px 4px 13px; font-size: 13.5px; line-height: 17px; background: var(--panel); border: 1px solid var(--line-strong); border-radius: 6px; }
+.shell.g4 .fbody button.keybind { flex: none; min-width: 74px; height: 32px; padding: 0 10px; font: 600 13.5px Consolas, monospace; background: var(--panel2); }
+.shell.g4 .fbody button.keybind.capturing { background: var(--option); color: var(--option-ink); border-color: var(--gold); }
+
+/* --- Load a game --- */
+.lrow.sv4 { padding: 10px 10px 10px 14px; }
+.sv4 .svt { flex: 1; min-width: 0; }
+.sv4 .svt b { flex: none; }
+.sv4.auto { border-left: 4px solid var(--gold); }
+.when4 { flex: none; font-size: 12.5px; color: var(--tile-muted); white-space: nowrap; }
+.shell.g4 .fbody .sv4 .lact button { min-height: 32px; }
+.shell.g4 .file4 button { width: 100%; min-height: 40px; margin-bottom: 6px; font-weight: 600; background: var(--tile); color: var(--option-ink); border-color: var(--tile-line); }
+.file4 p { margin-bottom: 14px; }
+
+/* --- Leaderboard --- */
+.fbody.lib.board4 { grid-template-columns: 392px minmax(0, 1fr); }
+.st4.lside { border-left: 0; border-right: 1px solid var(--line-strong); }
+.board4 table { width: 100%; border-collapse: collapse; }
+.board4 i { font-style: normal; font-size: 12px; color: var(--ink-soft); }
+.st4 :is(th, td) { padding: 8px 6px; text-align: right; border-bottom: 1px solid var(--line-strong); font-variant-numeric: tabular-nums; }
+.st4 :is(th, td):first-child { text-align: left; padding-left: 0; }
+.st4 th { font-size: 12.5px; color: var(--ink-soft); }
+.st4 td { font-size: 14.5px; }
+.st4 tbody tr:first-child td { color: var(--heading-gold); font-weight: 700; }
+.st4 tr.isbot td { color: var(--ink-soft); }
+.games4 { display: grid; grid-template-columns: repeat(auto-fill, minmax(400px, 1fr)); gap: 10px; align-items: start; }
+.game4 { padding: 9px 14px 10px; background: var(--panel); border: 1px solid var(--line-strong); border-radius: 6px; }
+.game4 header { display: flex; justify-content: space-between; gap: 10px; align-items: baseline; padding-bottom: 6px; margin-bottom: 4px; border-bottom: 1px solid var(--line-strong); }
+.game4 header b { font-size: 15px; }
+.game4 header span { font-size: 12.5px; color: var(--ink-soft); }
+.game4 td { padding: 3px 0; font-size: 13px; line-height: 18px; color: var(--ink); }
+.game4 .gname { width: 34%; padding-right: 10px; white-space: nowrap; }
+.game4 .gdeck { color: var(--ink-soft); }
+.game4 .gout { padding: 3px 12px; font-size: 12px; color: var(--ink-soft); text-align: right; }
+.game4 .gvp { text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.game4 tr.won td { font-weight: 700; color: var(--heading-gold); }
+
+/* --- How to Play --- */
+.fbody.lib.help4 { grid-template-columns: 322px minmax(0, 1fr); }
+.nav4 { min-height: 0; display: flex; flex-direction: column; background: var(--panel); border-right: 1px solid var(--line-strong); }
+.nav4 .find4 { flex: none; margin: 12px 12px 0; font-size: 13.5px; }
+.nav4 .t4 { flex: none; margin: 8px 14px 0; }
+.lib .nav4 .dsets { flex: 1; min-height: 0; width: auto; border: 0; }
+.shell.g4 .nav4 .dsets button { min-height: 34px; padding: 4px 10px; white-space: normal; border-color: transparent; }
+.shell.g4 .nav4 .dsets button[aria-pressed="true"] { border-color: var(--gold); }
+.nav4 .dsets i { flex: none; font-size: 12px; }
+.sum4 { max-width: 860px; margin: 0 0 16px; font-size: 13px; line-height: 19px; color: var(--ink-soft); }
+.rule4 { max-width: 860px; }
+.rule4 + .rule4 { margin-top: 26px; }
+.rule4 header { display: flex; gap: 14px; align-items: baseline; padding-bottom: 7px; border-bottom: 1px solid var(--line-strong); }
+.shell .lib .rule4 h2 { font-size: 19px; }
+.rule4 header span { font-size: 13px; color: var(--ink-soft); }
+.rule4 .rulebody { padding: 12px 0 0; font-size: 14.5px; line-height: 23px; }
+.rule4 .rulebody b { color: var(--heading-gold); }
+.rule4 .rulebody mark b { color: inherit; }
+.cred4 { max-width: 860px; margin-top: 28px; padding-top: 12px; border-top: 1px solid var(--line-strong); font-size: 12.5px; line-height: 18px; color: var(--ink-soft); }
+.cred4 p { margin: 0 0 6px; }
+.cred4 b { color: var(--ink); }
+.ask4 .lscroll > * { max-width: 1160px; margin-left: auto; margin-right: auto; }
+.more4 { margin-top: 12px; }
+.q4 { display: flex; gap: 8px; margin-bottom: 10px; }
+.g4 .q4 .find4 { flex: 1; min-width: 0; height: 46px; font-size: 17px; padding: 0 14px; }
+.shell.g4 .q4 button { height: 46px; }
+.ask4 .sum4 a { color: var(--heading-gold); }
+.ans4 { display: grid; grid-template-columns: repeat(auto-fit, minmax(400px, 1fr)); gap: 12px; align-items: start; }
+.g4 .judgecard { margin: 0; padding: 14px 18px; background: var(--panel); border: 1px solid var(--line-strong); border-radius: 8px; font-size: 13.5px; line-height: 20px; }
+.g4 .judgecard h4 { display: flex; gap: 12px; align-items: baseline; margin-bottom: 8px; font-size: 17px; color: var(--ink); }
+.g4 .judgecard .rulepage { font-size: 12.5px; text-transform: none; letter-spacing: 0; color: var(--ink-soft); }
+.g4 .judgecard h5 { margin: 12px 0 0; font-size: 14px; color: var(--heading-gold); }
+.g4 .judgecard .ruleref { color: var(--ink-soft); }
+.g4 .judgecard .setnote { margin: 10px 0 0; font-size: 13px; color: var(--ink-soft); }
+.ask4 .lempty { max-width: 640px; }
+.ask4 .lempty:empty { margin: 0 auto; }
+
+/* --- window sizes --- */
+@media (max-width: 1100px) {
+  .two4 { gap: 12px; }
+  .g4 .lscroll .kcol h3 { margin: 11px 0 6px; }
+  .g4 .lscroll .kcol h3:first-child { margin-top: 0; }
+  .fbody.lib.board4 { grid-template-columns: 300px minmax(0, 1fr); }
+  .fbody.lib.help4 { grid-template-columns: 290px minmax(0, 1fr); }
+  .nav4 .find4 { font-size: 12.5px; }
+  .shell.g4 .fbody .sv4 .lact button { padding: 0 9px; }
+  .kcols { gap: 0 10px; }
+  .shell.g4 .fbody button.keybind { min-width: 54px; }
+  .ans4 { grid-template-columns: repeat(auto-fit, minmax(330px, 1fr)); }
+}
+@media (min-width: 1600px) and (min-height: 900px) {
+  .two4 { width: min(1360px, 100%); gap: 24px; padding-top: 10px; }
+  .two4 .pv { height: 120px; }
+  .fbody.lib.board4 { grid-template-columns: 480px minmax(0, 1fr); }
+  .fbody.lib.help4 { grid-template-columns: 380px minmax(0, 1fr); }
+  .rule4 .rulebody { font-size: 16px; line-height: 26px; }
+  .games4 { grid-template-columns: repeat(auto-fill, minmax(480px, 1fr)); gap: 14px; }
+}

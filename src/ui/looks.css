@@ -229,11 +229,9 @@
 /* --- the Look tab ------------------------------------------------------- */
 
 .lookpane { padding: 12px 14px; text-align: left; }
-.shell .lookpane { padding: 6px 0 0; }
 .lookpane h4 { margin: 0 0 8px; font-size: 13px; color: var(--ink); }
 .lookpane h4 + .setnote { margin-top: -4px; }
 .looktiles { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 16px; }
-.shell .looktiles { grid-template-columns: repeat(4, 1fr); }
 .shell .lookpane button.looktile, .lookpane button.looktile {
   padding: 5px; background: var(--panel2); border: 2px solid var(--line); color: var(--ink);
   font: 600 12px "Segoe UI", sans-serif; border-radius: 6px; text-align: center; cursor: pointer;
