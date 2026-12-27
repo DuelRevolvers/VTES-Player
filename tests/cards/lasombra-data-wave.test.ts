@@ -98,7 +98,9 @@ describe("the opening (§0.2)", () => {
     expect(legacy).toEqual([...Object.keys(FREE).map(Number), ...BUILT, ...LATER].sort());
   });
 
-  it("keeps out Onaedo and Otieno (Laibon) and Claudia (an unbuilt ability)", () => {
+  // Onaedo and Otieno are Laibon, whom Bundle K let in, but each prints an
+  // ability that isn't built (docs/laibon-design.md §0.1).
+  it("keeps out Onaedo, Otieno, and Claudia, whose abilities aren't built", () => {
     const names = crypt.map((c) => c.name);
     expect(names.filter((n) => /^(Onaedo|Otieno|Claudia)\b/.test(n))).toEqual([]);
   });

@@ -172,7 +172,8 @@ describe("Khabar: Glory (101043)", () => {
     const state = game(["Khabar: Glory"], banu);
     const engine = new VtesEngine(state, testRegistry);
     resolveUnopposed(engine, state, "play:Khabar: Glory:basic:V1:a0");
-    expect(entry(state, "a0")?.statics.bleed).toBe(1);
+    // "This ASSAMITE gets +1 bleed" (docs/red-list-design.md §8).
+    expect(entry(state, "a0")?.statics.conditional).toEqual([{ bleed: 1, bearerClan: "Banu Haqim" }]);
     // Locked at announcement (p. 25), then unlocked by the card.
     expect(must(state, "V1").locked).toBe(false);
   });

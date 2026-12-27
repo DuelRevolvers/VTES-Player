@@ -56,7 +56,8 @@ describe("the clauses the audit refuses for a vampire (§14.16)", () => {
   it.each([
     // "instead": a replacement the engine would make by itself.
     ["Anson (G1)", "If Anson is ready during your master phase, you get two master phase actions (instead of one).", /^a replacement is one the engine would have to apply by itself: "instead"/],
-    ["Lucas Halton (G3)", "Once each turn, when Lucas blocks an action, he may burn a blood instead of locking for the successful block (before combat occurs).", /^a replacement is one the engine would have to apply by itself/],
+    // (Lucas Halton (G3) held this place until Bundle J's wave J4 built him.)
+    ["Zelios (G5)", "If Zelios is ready, you can lock him to pay the pool cost of a location with his blood instead.", /^a replacement is one the engine would have to apply by itself/],
     // Removing the vampire itself from the game.
     ["Ezmerelda (G2)", "If Ezmerelda is ready during your unlock phase, you can remove her from the game to gain 11 pool.", /^removing a minion in play from the game can't be played by hand yet: "remove her from the game"/],
     ["Grotesque (G6)", "Remove this Grotesque from the game if you no longer control the location.", /^removing a minion in play from the game can't be played by hand yet: "Remove this Grotesque from the game"/],

@@ -383,8 +383,10 @@ two waves: **F2a** (no new engine code) and **F2b** (one small rule each).
 Two readings, both following a built sibling:
 
 - **Enchanted Marionette on a bearer who isn't Malkavian antitribu**
-  (taken over by the equip action [ANK 20180719-3]) keeps the bonus, as
-  Stolen Police Cruiser's "This Anarch" does.
+  (taken over by the equip action [ANK 20180719-3]) gets no bonus, as with
+  Stolen Police Cruiser's "This Anarch" (p. 41). This first said that the
+  bearer keeps it. `docs/brujah-antitribu-design.md` changed the Marionette,
+  and `docs/red-list-design.md` §8, wave J8, changed the Cruiser.
 - **"Giovanni" is the registry's Giovanni**, not Hecata. The registry
   keeps the two clans apart.
 

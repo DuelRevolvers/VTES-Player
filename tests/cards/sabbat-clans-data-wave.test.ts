@@ -111,11 +111,14 @@ describe("the openings (§0.1)", () => {
     expect(open).toContainEqual({ clan: "Banu Haqim", groups: [4] });
   });
 
-  it("Banu Haqim 4 admits Michael diCarlo alone: nobody there is free, and Kamau Jafari is a Laibon", () => {
+  // Antara (200108) is Bundle J's, wave J3. Kamau Jafari (200748) prints
+  // "Laibon." and nothing more, and has been free since Bundle K let the
+  // Laibon in (docs/laibon-design.md §0.1).
+  it("Banu Haqim 4 admits Michael diCarlo, Antara, and Kamau Jafari alone", () => {
     const four = Object.values(reg.entries)
       .map((e) => e.card)
       .filter((c) => c.kind === "crypt" && c.clan === "Banu Haqim" && Number(c.group) === 4);
-    expect(four.map((c) => c.id)).toEqual([200981]);
+    expect(four.map((c) => c.id).sort()).toEqual([200108, 200748, 200981]);
   });
 
   it("admits the 37 vampires that print no ability", () => {

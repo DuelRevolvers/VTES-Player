@@ -2017,7 +2017,7 @@ is admitted on Any card tables only. §9.7 is approved as planned.
 - **The directed-action bar.** Whether an option announces a directed
   action is decided at announcement, by three paths that each read their
   own parameters. A second copy of that rule at enumeration would drift,
-  so `withoutBarredSlaveActions` (in `dp`) tries each candidate on a copy
+  so `withoutBarredDirectedActions` (in `dp`) tries each candidate on a copy
   of the engine and drops it if the copy announces a directed action by a
   barred slave. A pre-play question is followed up to three levels: the
   option stays if any answer leads somewhere legal. It runs only before

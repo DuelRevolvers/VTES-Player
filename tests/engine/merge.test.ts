@@ -14,7 +14,8 @@
  * card is ignored (capacity, Disciplines, etc.). The advanced card applies in
  * full."
  *
- * Jeremy MacNeil is the one pair in the pool. His base card has no text, so
+ * Jeremy MacNeil was the first pair in the pool. (Bundle J's pairs are in
+ * `tests/cards/red-list-bleeds-wave.test.ts`.) His base card has no text, so
  * the tests about the base card's text use Theo Bell, with a stand-in for
  * his advanced card. Jeremy's own abilities are in
  * `tests/cards/anarchs-merge.test.ts`.
@@ -198,9 +199,17 @@ describe("who can merge", () => {
     expect(ids(new VtesEngine(state, registry))).toContain(MERGE); // the control
   });
 
-  it("every advanced vampire in the pool declares its merge: Jeremy, Jessica, and Yong-Sun", () => {
+  it("every advanced vampire in the pool declares its merge", () => {
     const pool = Object.values(registryFile.entries).map((e) => e.card.name).filter(isAdvancedName);
-    expect(pool.sort()).toEqual([ADV, "Jessica (G2 ADV)", "Yong-Sun, Harmonist (G2 ADV)"].sort());
+    expect(pool.sort()).toEqual(
+      [
+        ADV,
+        "Jessica (G2 ADV)",
+        "Yong-Sun, Harmonist (G2 ADV)",
+        "Count Germaine (G4 ADV)",
+        "Marcus Vitel (G3 ADV)",
+      ].sort(),
+    );
     expect(pool.filter((n) => testRegistry[n]?.merged === undefined)).toEqual([]);
   });
 });

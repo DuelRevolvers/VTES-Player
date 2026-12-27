@@ -245,7 +245,10 @@ function announce(engine: VtesEngine, option: string): string {
 }
 
 describe("stealth: Royce, Volo, Kisha and Jayne as Alice's V1", () => {
-  const stealthOn = (name: string, kind: "bleed" | "hunt", bare = false): number => {
+  // Bundle J's wave J6 built Jayne, the only vampire with this sentence, so
+  // the hand-dealt one is her text under another name.
+  const unbuiltJayne: CatalogCard = { ...card(JAYNE), name: "Jayne Unbuilt (G4)" };
+  const stealthOn = (name: string | CatalogCard, kind: "bleed" | "hunt", bare = false): number => {
     const state = threeSeatGame();
     dealAs(state, name, "Alice", "V1", bare);
     const engine = engineFor(state);
@@ -268,12 +271,12 @@ describe("stealth: Royce, Volo, Kisha and Jayne as Alice's V1", () => {
   });
 
   it("Jayne hunts at +2 (the hunt's +1 and her additional +1) and bleeds at -1", () => {
-    expect(stealthOn(JAYNE, "hunt")).toBe(2);
-    expect(stealthOn(JAYNE, "bleed")).toBe(-1);
+    expect(stealthOn(unbuiltJayne, "hunt")).toBe(2);
+    expect(stealthOn(unbuiltJayne, "bleed")).toBe(-1);
   });
 
   it("CONTROL: the same vampires without the static bleed at 0 and hunt at +1", () => {
-    for (const name of [ROYCE, VOLO, KISHA, JAYNE]) {
+    for (const name of [ROYCE, VOLO, KISHA, unbuiltJayne]) {
       expect(stealthOn(name, "bleed", true)).toBe(0);
       expect(stealthOn(name, "hunt", true)).toBe(1);
     }

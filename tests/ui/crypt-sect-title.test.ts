@@ -172,8 +172,12 @@ describe("a city with full stops in it", () => {
     expect(checked).toBeGreaterThan(1000);
   });
 
-  it("a hand-played prince contests the same city as a built one and Praxis Seizure", () => {
-    const v = handVampireDef(all.find((c) => c.name === "Marcus Vitel (G3)")!);
+  // Marcus Vitel was the hand-played one until Bundle J's wave J3 built him.
+  it("a hand-played prince contests the same city as the built ones and Praxis Seizure", () => {
+    expect(reg.entries[200419]).toBeUndefined();
+    const v = handVampireDef(all.find((c) => c.id === 200419)!); // Emerson Bridges
+    const marcus = importCryptCard(200915);
+    expect(marcus).toMatchObject({ title: "prince", titleCity: DC });
     if (!("def" in v)) throw new Error(`refused: ${v.refused}`);
     expect(v.def.titleCity).toBe(DC);
     const built = importCryptCard(200190); // Benjamin Rose
@@ -181,6 +185,7 @@ describe("a city with full stops in it", () => {
       titleContestKey(makeMinion("P", "Alice", { sect: "camarilla", title: "prince", ...(city ? { titleCity: city } : {}) }));
     expect(key(v.def.titleCity)).not.toBeNull();
     expect(key(v.def.titleCity)).toBe(key(built.titleCity));
+    expect(key(v.def.titleCity)).toBe(key(marcus.titleCity));
     expect(key(v.def.titleCity)).toBe(key("Praxis Seizure: Washington, D.C.".split(": ")[1]));
     // NEGATIVE: another city isn't contested.
     expect(key(v.def.titleCity)).not.toBe(key("Chicago"));

@@ -171,5 +171,6 @@ export function asVampire(state: GameState, minion: string, cryptName: string): 
     usedThisPhase: false,
     statics: entry.statics,
     tags: entry.tags,
+    ...(entry.aura ? { aura: entry.aura } : {}),
   });
 }

@@ -47,6 +47,8 @@ export const WINDOW_TIP: Record<WindowId, string> = {
     "Master phase: play a master card for each master phase action you have (the count is on the phase bar), or go on.",
   "turn.minion":
     "Minion phase: each ready minion may take one action, such as bleeding your prey or hunting. End the phase when you're done.",
+  "turn.betweenActions":
+    "Between actions: another Methuselah's action is over. Use a card that can be used before their next one, or pass.",
   "turn.influence":
     "Influence phase: 1 transfer moves 1 pool onto an uncontrolled vampire. 4 transfers and 1 pool bring out a new crypt card, or merge two versions of a vampire. Transfers left are on the phase bar.",
   "turn.discard":
@@ -136,8 +138,9 @@ function windowTip(state: GameState, dp: DecisionPoint): string {
   if (top?.kind === "action" && dp.options.some((o) => o.id.startsWith("block:"))) {
     return `${actionLine(state, top, me)} Block with a ready minion, or pass to let it through.`;
   }
-  // Out of turn in a turn window: the phase is somebody else's.
-  if (dp.window.startsWith("turn.")) {
+  // Out of turn in a turn window: the phase is somebody else's. The window
+  // between actions always is, and says so itself.
+  if (dp.window.startsWith("turn.") && dp.window !== "turn.betweenActions") {
     const tf = state.frames.find((f) => f.kind === "turn");
     if (tf?.kind === "turn" && tf.seat !== me) {
       return `It's ${tf.seat}'s ${PHASE_NAME[tf.phase]} phase. Play a card that can be played now, or pass.`;

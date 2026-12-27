@@ -63,7 +63,16 @@ describe("the openings (§0.1)", () => {
     201318: "Stick (G4)",
   };
   /** Vampires of these groups that a J wave built; each wave adds its own. */
-  const BUILT: number[] = [200050];
+  const BUILT: number[] = [
+    200050, // Alexis Sorokin, J1
+    200916, // Marcus Vitel (ADV), J3
+    201295, // Skidmark, J4
+    200189, // Benedict Giovanni, Agent, J6
+    200955, // Mata Hari, J8
+  ];
+  /** "Laibon magaji." and nothing more: free since Bundle K let the Laibon in
+   *  (docs/laibon-design.md §0.1). */
+  const TSUNDA = 201392;
 
   const crypt = Object.values(reg.entries)
     .map((e) => e.card)
@@ -90,12 +99,14 @@ describe("the openings (§0.1)", () => {
       .filter((c) => c.kind === "crypt" && OPENED[c.clan] === Number(c.group))
       .map((c) => c.id)
       .sort();
-    expect(now).toEqual([...Object.keys(FREE).map(Number), ...BUILT].sort());
+    expect(now).toEqual([...Object.keys(FREE).map(Number), ...BUILT, TSUNDA].sort());
     for (const id of BUILT) expect(reg.entries[id]?.supported, String(id)).toBe(true);
   });
 
-  it("keeps out Tsunda, a Laibon with no ability, and Montano, whose ability isn't built", () => {
-    expect(crypt.map((c) => c.name).filter((n) => /^(Tsunda|Montano)\b/.test(n))).toEqual([]);
+  it("keeps out Montano, whose ability isn't built, and admits Tsunda, a Laibon magaji with none", () => {
+    expect(crypt.map((c) => c.name).filter((n) => /^Montano\b/.test(n))).toEqual([]);
+    const tsunda = importCryptCard(TSUNDA);
+    expect([tsunda.sect, tsunda.title]).toEqual(["laibon", "magaji"]);
   });
 
   it("makes Giovanni a clan that a card can name, apart from Hecata", () => {

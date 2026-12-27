@@ -31,9 +31,9 @@ interface RegistryShape {
  * This is the set that matters, and the distinction became load-bearing
  * when the library widened past V5 (docs/pool-widening-design.md §6). A
  * library card carries a clan too, but it is an ICON or a requirement,
- * not a vampire: Base Hunting Ground is an Osebo card and no Osebo
+ * not a vampire: Stiff Contempt is a Samedi card and no Samedi
  * exists in this pool. Letting those into the vocabulary would offer
- * "Osebo" in a Consanguineous Boon referendum, where it can never
+ * "Samedi" in a Consanguineous Boon referendum, where it can never
  * match anyone — the p. 49 list is the clans in the game, not the clans
  * printed on cardboard.
  */
@@ -101,7 +101,7 @@ describe("clan vocabulary", () => {
   it("no card implementation filters on a clan no VAMPIRE in the pool has", () => {
     // These literals are compared against `MinionState.clan`, so the
     // standard is the crypt's vocabulary, not the registry's. A filter
-    // naming a library card's clan icon ("Osebo", "Samedi") compiles,
+    // naming a library card's clan icon ("Samedi") compiles,
     // reads fine, and matches nobody — the same silent failure as the
     // "Assamite" bug, one widening later.
     for (const file of ["../../src/cards/effects/cards.ts", "../../src/cards/effects/compile.ts"]) {

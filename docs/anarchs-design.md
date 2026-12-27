@@ -958,7 +958,7 @@ abilities that aren't built, so they stay out.
   no combat starts [ANK 20220218]. `ActionFrame.costUnpaid` records it.
 
 **Silenced retainers.** `silencesOpposingRetainers` is Stanislava's clause.
-`syncSilencedRetainers` works out from the combat frames which retainers are
+`syncSilencedCards` works out from the combat frames which retainers are
 silenced, and makes the entries match. For each one, it moves `statics`, `aura`,
 and `auras` into `PermanentInPlay.silenced`, and puts them back afterward.
 
@@ -1169,7 +1169,7 @@ of the Bat, Drawing Out the Beast, and Terror Frenzy, for the combat.
   `spendCredit` spends the equipment's first when there's no bar, because it's
   the one that a later bar would take away.
 - **Statics.** `syncBarredEquipment` works out from the combat frames which
-  equipment can't be used, as `syncSilencedRetainers` does. It moves
+  equipment can't be used, as `syncSilencedCards` does. It moves
   `EQUIPMENT_USE_STATICS` (granted Disciplines, strength, the cost of cards, and
   the mandatory press) from `statics` to `PermanentInPlay.withheld`, and puts them
   back afterward. The rest of the entry stays, so Eye of Hazimel still can't be

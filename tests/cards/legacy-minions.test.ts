@@ -67,10 +67,20 @@ describe("the +1 bleed retainers", () => {
   for (const name of ["J. S. Simmons, Esq.", "Tasha Morgan", "Childling Muse"]) {
     it(`${name} raises the employer's bleed`, () => {
       const state = threeSeatGame();
+      // "This MALKAVIAN gets +1 bleed" (Childling Muse); the others say
+      // nothing of the employer's clan.
+      if (name === "Childling Muse") Object.assign(state.seats[0]!.minions[0]!, { clan: "Malkavian" });
       employ(state, "V1", "r1", name);
       expect(bleedOnce(state)).toBe(8); // 10 − 2, not 10 − 1
     });
   }
+
+  it("NEGATIVE SPACE: Childling Muse gives nothing to an employer that isn't Malkavian", () => {
+    const state = threeSeatGame();
+    expect(state.seats[0]!.minions[0]!.clan).not.toBe("Malkavian");
+    employ(state, "V1", "r1", "Childling Muse");
+    expect(bleedOnce(state)).toBe(9);
+  });
 
   it("NEGATIVE SPACE: an unequipped V1 still bleeds for 1", () => {
     // The control. Without it, a fixture that bled for 2 by some other

@@ -158,6 +158,9 @@ export interface EngineOps {
        *  (p. 23). docs/granted-bleed-design.md */
       actionKind?: ActionKind;
       targetMinion?: MinionId | null;
+      /** Several minions at once ("each of your prey's Sabbat vampires",
+       *  Jaroslav), as an action card's `targetMinions`. */
+      targetMinions?: MinionId[];
       /** A card in play this action targets ("burn this card as a Ⓓ
        *  action") — directed at that card's controller. */
       targetPermanent?: CardInstanceId | null;
@@ -339,6 +342,9 @@ export interface EngineOps {
    *  each combat, this Ravnos can strike: dodge" (Treasured Samadji).
    *  Spent when taken. docs/weapon-riders-design.md §1 */
   grantStrikeToMinion(minion: MinionId, grant: GrantedStrike): void;
+  /** "Strike: dodge", chosen outright by a card in play that gives more with
+   *  it (Juggler). docs/red-list-design.md §8 */
+  chooseDodge(minion: MinionId, name: string): void;
   /** "Gains blood equal to the amount of blood LOST by the opposing
    *  vampire to damage this round" (Taste of Vitae).
    *  docs/last-combat-design.md §2 */
@@ -763,9 +769,10 @@ export interface EngineOps {
    *  docs/crypt-and-uncontrolled-design.md §5 */
   queueCombat(a: MinionId, b: MinionId, outcome?: AfterCombatRider): void;
   /** Fast Reaction: lock the reactor, lose the held "after combat" riders
-   *  [LSJ 19980109], and enter combat with the acting minion, which cannot
-   *  strike in the first round. `press` optional presses for the reactor. */
-  reactAfterBlockCombat(reactor: MinionId, press: number): void;
+   *  [LSJ 19980109], and enter combat with `foe`, which cannot strike in the
+   *  first round: the acting minion, or the blocking one for Hidden Lurker.
+   *  `press` optional presses for the reactor. */
+  reactAfterBlockCombat(reactor: MinionId, foe: MinionId, press: number): void;
   /** Burn every `burnAtCountersPerSeat` card whose counters have reached
    *  the number of Methuselahs in the game (Strained Vitae Supply). */
   burnCountedOutCards(): void;
@@ -1287,6 +1294,8 @@ export interface EngineOps {
       disciplines?: string[];
       /** "Strike, ranged: steal N blood or life" (Leopold), no damage. */
       stealBlood?: number;
+      /** "Send a vampire to torpor or burn an ally as a strike" (Rabbat). */
+      incapacitate?: boolean;
     },
   ): void;
 }
@@ -1906,6 +1915,11 @@ export interface CardHandler {
    *  change is worth (`sectGain` on the Become Anarch option), never
    *  whether a play is legal. docs/anarchs-design.md §8.2 */
   worksForSect?(m: MinionState, sect: Sect, zone: "hand" | "play"): boolean;
+  /** Would this card do nothing once it's on `m`? "This Sabbat vampire gets
+   *  …" on Mata Hari, who can play the card but isn't one, or a title that
+   *  doesn't fit the vampire's sect. It says what a play is worth (`idle` on
+   *  the option), never whether it's legal. docs/red-list-design.md §8 */
+  idleOn?(m: MinionState): boolean;
   /** Title-granting political action (Malkavian/Toreador Justicar, Cardinal
    *  Benediction): its card is held aside until the referendum resolves —
    *  attached to the chosen vampire on a pass, burned on a fail. */
@@ -2055,8 +2069,16 @@ export interface CardHandler {
    *  play, requirements included — empty when they could not. Answered
    *  centrally in `compileSpec`, for the same reason as `costTypes`: the
    *  card doing the asking has no reference to this card's spec.
-   *  docs/play-from-hand-design.md §7 */
-  modesPlayableBy?(minion: MinionState, ignoreRequirements?: boolean): Array<DisciplineLevel | null>;
+   *  docs/play-from-hand-design.md §7
+   *
+   *  `playedNormally` is for a caller that means a play from hand and not
+   *  another card's effect, where "as if she were" counts too (Mata Hari,
+   *  Gem Ghastly) [LSJ 20050119]. */
+  modesPlayableBy?(
+    minion: MinionState,
+    ignoreRequirements?: boolean,
+    playedNormally?: boolean,
+  ): Array<DisciplineLevel | null>;
   permanentEntry?(mode: DisciplineLevel | null): {
     statics: PermanentStatics;
     tags: string[];
@@ -2349,6 +2371,11 @@ export interface CardHandler {
     info: { actionId: ActionId; blocker: MinionId; acting: MinionId; actingSeat: SeatId },
     ops: EngineOps,
   ): void;
+  /** A card on the hunting vampire that has a say in where the blood goes
+   *  ("if she hunts, you may move 1 of the blood she gains to your pool",
+   *  Rabbat). Asked once, as the hunt is about to succeed and with blood to
+   *  gain. docs/red-list-design.md §8 */
+  beforeHuntPays?(entry: PermanentInPlay, af: ActionFrame, ops: EngineOps): void;
   /** Automatic card text triggered by a successful hunt — the mirror of
    *  onBleedSuccess ("You can lock this card after an Anarch successfully
    *  hunts to add 1 blood to that Anarch", The Anarch Free Press). Fired
@@ -2395,11 +2422,24 @@ export interface CardHandler {
    *  picks it out of the phase's effects, or as they finish the phase (p. 17).
    *  docs/sabbat-clans-design.md §8 */
   onSeatCounterUnlock?(seat: SeatId, name: string, ops: EngineOps): void;
+  /** What this card on a minion DOES in that minion's controller's unlock
+   *  phase, with no "may", whoever controls the card ("during his or her
+   *  controller's unlock phase, the vampire with this card either burns 1
+   *  blood or is burned", Society of Leopold). Called once a phase, at a
+   *  moment that the Methuselah picks, as `onSeatCounterUnlock` is (p. 17),
+   *  and of the minion that has the card at that moment.
+   *  docs/red-list-design.md §8 */
+  onBearerUpkeep?(entry: PermanentInPlay, bearer: MinionId, ops: EngineOps): void;
   /** This card's in-play abilities are also offered during the AS-PLAYED
    *  period of another card. p. 7 allows only cancels and wakes there, so
    *  the default is off and only a card that IS a cancel opts in
    *  (Meditative Grove). docs/blood-locations-design.md §6 */
   abilityInAsPlayed?: boolean;
+  /** This card's in-play abilities are also offered between two actions of
+   *  another Methuselah's minion phase (`turn.betweenActions`), which no
+   *  printed phase or window names. Off by default, so a table without such a
+   *  card never sees that window. docs/red-list-design.md §8 */
+  abilityBetweenActions?: boolean;
   /** Actions granted by this card in play ("can enter combat with a
    *  minion as a Ⓓ action") — enumerated in the minion phase for the
    *  entry's controller; announcing goes through

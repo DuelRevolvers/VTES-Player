@@ -121,6 +121,47 @@ export const SABBAT_CLANS: FuzzTable = {
   ],
 };
 
+/** Bundle J's two decks (docs/red-list-design.md), two decks that share no
+ *  vampire with them, and what the bundle built. (A deck dealt twice leaves
+ *  the second seat with no ready vampire.)
+ *
+ *  Madame Guil, Echo, Antara, Count Germaine ADV, Marcus Vitel's base card,
+ *  Skidmark, Benedict, and Mata Hari aren't listed, because no option names
+ *  them. No card in these decks requires a sect or clan that Mata Hari
+ *  lacks, so only `fuzz-game.ts` can use her ability. */
+export const RED_LIST: FuzzTable = {
+  decks: [
+    ["Kindred Most Wanted", "Alastors"],
+    ["Kindred Most Wanted", "Anathema"],
+    ["Kindred Most Wanted", "Gangrel antitribu"],
+    ["Black Hand", "Nosferatu antitribu"],
+  ],
+  cards: [
+    "Forced March", "Red List", "Trumped-Up Charges", "Big Game", "Rebirth", "Hidden Lurker", "Sleep Unseen",
+    "Society of Leopold", "Sabbat Threat", "Heidelberg Castle, Germany", "Alexis Sorokin (G4)", "Count Germaine (G4)",
+    "Lucinde, Alastor (G3)", "Marcus Vitel (G3 ADV)", "Lucas Halton (G3)", "Anastasz di Zagreb (G3)", "Juggler (G3)",
+    "Jaroslav Pascek (G3)", "Jayne Jonestown (G4)", "Rabbat, The Sewer Goddess (G4)",
+  ],
+};
+
+/** Bundle K's four decks (docs/laibon-design.md), whose crypts share no
+ *  vampire, and what the bundle built. Tatu Sawosa, Amavi, Batsheva, and Aren
+ *  aren't listed, because no option names them.
+ *
+ *  `preconDeck` finds a deck only once every card in it is built, so the seeds'
+ *  files come with the wave that finishes the last deck. */
+export const LAIBON: FuzzTable = {
+  decks: [
+    ["Legacies of Blood", "Guruhi"],
+    ["Legacies of Blood", "Ishtarri"],
+    ["Legacies of Blood", "Osebo"],
+    ["Legacies of Blood", "Akunanse"],
+  ],
+  cards: [
+    "The Parthenon", "Enforcer", "Ancestor's Insight", "Cesewayo (G4)", "Nangila Were (G4)", "Khalu (G3)",
+  ],
+};
+
 /** The tally's name for the merge (p. 37), which is a transfer and names no
  *  card. It's counted for every table. */
 export const MERGE = "Merge";

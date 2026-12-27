@@ -30,7 +30,7 @@
  */
 
 import type { PlayEffect, PlayEffectTag } from "../../engine/options.ts";
-import type { PermanentStatics } from "../../engine/state.ts";
+import type { ConditionalStatic, PermanentStatics } from "../../engine/state.ts";
 import type { CardSpec, EffectPrimitive } from "./spec.ts";
 
 /**
@@ -418,9 +418,13 @@ const STATIC_TAGS: Partial<Record<keyof PermanentStatics, PlayEffectTag>> = {
   strengthFromLastRound: "combat",
   continuePressIfDamaged: "combat",
   pressPerCombat: "combat",
+  mergedPressPerCombat: "combat",
+  opposingCannotUseWeapons: "deny",
   continuePressPerCombat: "combat",
   maneuverPerCombat: "combat",
   maneuverFirstRound: "combat",
+  maneuverForBloodPerCombat: "combat",
+  meleeWeaponDamage: "combat",
   rangedDamageBonus: "combat",
   combatRoundDamage: "damage",
   burnToPrevent: "prevent",
@@ -452,6 +456,9 @@ const STATIC_TAGS: Partial<Record<keyof PermanentStatics, PlayEffectTag>> = {
  *  something sharper than "puts a card in play". Partial, as above. */
 const PERMANENT_TAGS: Record<string, PlayEffectTag | PlayEffectTag[]> = {
   huntingGround: "bloodGain",
+  moveBetweenVampires: "bloodGain",
+  huntBloodToPool: "poolGain",
+  unlockBloodForEdge: "bloodGain",
   afterActionBlood: "bloodGain",
   bleedSuccessBlood: "bloodGain",
   bloodToPool: "poolGain",
@@ -493,8 +500,10 @@ const PERMANENT_TAGS: Record<string, PlayEffectTag | PlayEffectTag[]> = {
   masterSearchGrant: "search",
   torporRescue: "board",
   frenzyCancel: "deny",
+  cancelMinionCardForBlood: "deny",
   // Poison for its bearer, so never for one of your own.
   bearerPoison: ["deny", "hurtsTarget"],
+  bearerBurnsBloodOrIsBurned: ["deny", "drainsBearer"],
   preReferendumAmbush: "deny",
 };
 
@@ -530,7 +539,9 @@ function finish(byTag: Map<PlayEffectTag, number | undefined>): PlayEffect[] {
 export function summariseEffects(effects: readonly EffectPrimitive[]): PlayEffect[] {
   const byTag = new Map<PlayEffectTag, number | undefined>();
   for (const e of effects) {
-    const tag = EFFECT_TAGS[e.kind];
+    // A seat's counters hurt its minions (Deploy the Hand) or burn its pool
+    // (Sabbat Threat).
+    const tag = e.kind === "refSeatCounters" && "unlockPool" in e ? "poolDrain" : EFFECT_TAGS[e.kind];
     if (tag) add(byTag, tag, amountOf(e));
     // The same primitive, with a hand strike in it (Stutter-Step superior).
     if (e.kind === "strikeDodge" && e.withHandStrike) add(byTag, "strikeAndDodge");
@@ -545,8 +556,7 @@ export function summariseEffects(effects: readonly EffectPrimitive[]): PlayEffec
       }
     }
     if (e.kind === "actionEnterCombat" && e.againstRedList) add(byTag, "huntsRedList");
-    if (e.kind === "refAttachToChosen" && e.votesPerRedList) add(byTag, "makesRedList");
-    if (e.kind === "burnVampire" ||e.kind === "burnTorpidVampire") add(byTag, "burnsVampire");
+    if (e.kind === "refAttachToChosen" && e.votesPerRedList) add(byTag, "makesRedList");    if (e.kind === "burnVampire" ||e.kind === "burnTorpidVampire") add(byTag, "burnsVampire");
     // Kindred Coercion's X vampires are picked, and priced, one at a time.
     if (e.kind === "changeVotes" || (e.kind === "forceAbstain" && !e.xTargets)) add(byTag, "silence");
     if (e.kind === "handStrikesAggravated") add(byTag, "aggravatedHands", e.bloodCost ?? 0);
@@ -587,6 +597,15 @@ export function summarisePermanent(spec: CardSpec): PlayEffect[] {
     if (v === undefined || v === false) continue;
     const tag = STATIC_TAGS[key as keyof PermanentStatics];
     if (tag) add(byTag, tag, typeof v === "number" ? v : undefined);
+  }
+  // "This Malkavian gets +1 bleed" (Childling Muse): its condition is the
+  // vampire the card was made for, so it's worth what a flat bonus is.
+  for (const c of (statics["conditional"] ?? []) as ConditionalStatic[]) {
+    const { bearerClan, bearerSect, ...rest } = c;
+    if (bearerClan === undefined && bearerSect === undefined) continue;
+    const [first, ...more] = Object.entries(rest);
+    const tag = first && more.length === 0 ? STATIC_TAGS[first[0] as keyof PermanentStatics] : undefined;
+    if (tag) add(byTag, tag, typeof first![1] === "number" ? first![1] : undefined);
   }
   return finish(byTag);
 }

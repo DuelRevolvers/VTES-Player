@@ -222,7 +222,7 @@ describe("Shadow Cloak (102281)", () => {
       ["Alice", "pass"], ["Bob", "pass"], ["Carol", "pass"],
     ]);
     const entry = attached(state, "V1", "sk");
-    expect(entry?.statics.untargetableExceptDiscipline).toBe("aus");
+    expect(entry?.statics.untargetableExceptDiscipline).toEqual({ discipline: "aus", level: "basic" });
 
     const v1 = find(state, "V1");
     const plain = find(state, "M");

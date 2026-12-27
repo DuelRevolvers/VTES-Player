@@ -4,9 +4,9 @@ What's next for building cards. Update this file in place. The history of each w
 
 ## Next
 
-**Bundle J, the two Red List decks, is next** (`docs/red-list-design.md`). The owner asked for the rest of the precons, 18 decks in six bundles, in the order in `docs/precon-bundles-plan.md` §6.
+**Bundle K, the four Laibon decks, is next.** The owner asked for the rest of the precons, 18 decks in six bundles, in the order in `docs/precon-bundles-plan.md` §6.
 
-Bundles A to I are finished. Bundle I, four Sabbat clan decks, was the last (December 25, 2026; `docs/sabbat-clans-design.md` §8). Its four decks are whole. Bundle H, Anarchs, built the merge of a base and an advanced vampire (§8.8), so an advanced vampire can now join the pool when its own text and its `[MERGED]` line are built.
+Bundles A to J are finished. Bundle J, the two Red List decks, was the last (December 26, 2026; `docs/red-list-design.md` §8). Both decks are whole. Bundle H, Anarchs, built the merge of a base and an advanced vampire (§8.8), so an advanced vampire can now join the pool when its own text and its `[MERGED]` line are built.
 
 One known engine gap needs a design: some hand size changes don't make anyone draw or discard, such as a vampire with a "while ready" bonus going to torpor or burning (Christanius Lionel, Carmelita Neillson). Seed 28 of the Sabbat clans fuzz table fails for this reason, so that table leaves it out (`docs/held-hand-size-design.md` §9).
 
@@ -29,8 +29,12 @@ Nothing.
 - The Anarch Free Press, Kumpania, Gather, and Pit of Contemplation count as locations, but their text doesn't call them that.
 - Blood Fury doesn't stop prevention that recurs each round, such as Tranquility Shield's.
 - AK-47's additional strike ignores the limit of one limited strike (p. 30). Each strike with the gun gives another, so a round can go on without end.
-- A slave with no ready member of its clan is still offered directed action cards.
 - Uncontrolled Impulse counts Elen Kamjian's mandatory bleed as non-mandatory, and doesn't count action cards or granted actions.
+- When Go-getter continues a blocked diablerie, the victim isn't burned.
+- The extra blood hunt votes from Cloak of Blood stay on a diablerist who can't be hunted (Archon), so they could count in a later hunt. Found by reading the code, and not confirmed by a test.
+- Communal Haven: Cathedral moves only one thing for each lock (`docs/red-list-design.md` §7). `src/cards/effects/pairmoves.ts` would make the fix small.
+- Libertas prints "an Anarch", but only your own can be chosen.
+- The fuzz capacity check in `tests/engine/fuzz-game.ts` ignores `capacityBonusIfClan`, so it fails when Praxis Seizure: Barcelona gives a Tremere +1 capacity. The engine is right.
 
 Older ones are in `docs/anarchs-design.md` §7.
 

@@ -148,12 +148,14 @@ describe("the openings (§0.2)", () => {
     // Wave H3: Faruq, Iliana, Stanislava; Ruth McGinley; Hrothulf. Wave H4:
     // Beckett, Ramona; Gerard Rafin, Kurt Densch; Ira Rivers. Wave H5:
     // Sundown; Michael Luther; Ilyana Ravidovich. Wave H6: Xaviar. Wave H8:
-    // Lord Ashton (Gengis and Jeremy are Brujah). Bundle J: Madame Guil (J1).
+    // Lord Ashton (Gengis and Jeremy are Brujah). Bundle J: Madame Guil (J1);
+    // Lucinde, Marcus Vitel (J3); Lucas Halton (J4); Anastasz (J5).
     Gangrel: [200457, 200626, 201312, 200183, 201158, 201477, 200853],
     Malkavian: [201212],
     Nosferatu: [200510, 200795, 201325],
     Toreador: [200639, 200982, 200896],
-    Ventrue: [200608, 200629],
+    Tremere: [200868, 200078],
+    Ventrue: [200608, 200629, 200873, 200915],
   };
 
   it("admits exactly the 33 that print no ability, the six built, and the later waves'", () => {

@@ -13,6 +13,7 @@
 import { describe, expect, it } from "vitest";
 import registry from "../../src/cards/registry.json";
 import type { CardRegistry } from "../../src/cards/types.ts";
+import { importCryptCard } from "../../src/ui/cardinfo.ts";
 import v5Sets from "../../config/v5-sets.json";
 import cryptGroups from "../../config/crypt-groups.json";
 
@@ -77,11 +78,18 @@ describe("what the widening admits", () => {
     // A sect outside `Sect` parses to null, and a sectless vampire is
     // quietly wrong rather than loudly wrong — so Laibon was excluded
     // rather than relabelled (docs/pool-widening-design.md §4a). Laibon
-    // joined `Sect` in 0.12.47 for Any card tables only; no Laibon clan
-    // is open, so the registry still admits none (hand-play §9.7, owner
-    // answer 3).
-    const laibon = crypt.filter((c) => /^Laibon\b/i.test(c.cardText.trim()));
-    expect(laibon.map((c) => c.name)).toEqual([]);
+    // joined `Sect` in 0.12.47, and Bundle K opened the four legacies
+    // (docs/laibon-design.md §0.1). So what's asked now is that every sect a
+    // crypt card prints is the one that the importer deals.
+    const PRINTED = /^(Advanced, )?(Camarilla|Sabbat|Anarch|Independent|Laibon)\b/;
+    let laibon = 0;
+    for (const c of crypt) {
+      const printed = PRINTED.exec(c.cardText.trim())?.[2]?.toLowerCase();
+      if (printed === undefined) continue;
+      expect(importCryptCard(c.id).sect, c.name).toBe(printed);
+      if (printed === "laibon") laibon++;
+    }
+    expect(laibon).toBeGreaterThan(0);
   });
 
   it("admits a legacy precon only when every card in it is implemented", () => {

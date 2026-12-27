@@ -576,13 +576,17 @@ function namedCounterBadges(p: PermanentInPlay): string {
     .join("");
 }
 
-/** A retainer that has lost its abilities until this combat ends
- *  (Stanislava). The scan still prints them, so the table has to say it.
- *  docs/anarchs-design.md §8.3 */
+/** A card that does nothing for now: a retainer that has lost its abilities
+ *  until this combat ends (Stanislava), or a card for a sect or clan its
+ *  bearer isn't of. The scan still prints them, so the table has to say it.
+ *  docs/anarchs-design.md §8.3, docs/red-list-design.md §8 */
 function silencedBadge(p: PermanentInPlay): string {
-  return p.silenced
-    ? `<span class="badge silenced" title="${esc(p.card.name)} has lost its abilities until this combat ends">no abilities</span>`
-    : "";
+  if (!p.silenced) return "";
+  const only = p.silenced.statics.onlyForBearer;
+  const why = only
+    ? `works only for ${only.clan ?? (only.sect === "anarch" ? "an Anarch" : `a ${only.sect!.charAt(0).toUpperCase()}${only.sect!.slice(1)} vampire`)}`
+    : "has lost its abilities until this combat ends";
+  return `<span class="badge silenced" title="${esc(p.card.name)} ${esc(why)}">no abilities</span>`;
 }
 
 /** The title badge. A title that doesn't fit the vampire's sect is still on

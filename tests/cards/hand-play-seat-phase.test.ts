@@ -120,18 +120,21 @@ describe("readSeatPhase (§13.2)", () => {
 // so the hand-played card is its text under another name.
 const DEPLOY = "Hand Deploy";
 const deployDef = (): HandCardDef => ({ ...def("Deploy the Hand"), name: DEPLOY });
+// Bundle J's wave J6 built Sabbat Threat, so it's the same here.
+const THREAT = "Hand Threat";
+const threatDef = (): HandCardDef => ({ ...def("Sabbat Threat"), name: THREAT });
 
 describe("the seatCounter tool (§13.2)", () => {
   it("gives a counter up to the card's cap, and burns one only from a seat that has one", () => {
-    const { engine, state } = game([def("Sabbat Threat")], "Alice", "minion");
-    openWindow(state, "Sabbat Threat", "Alice");
-    const tool = (rest: string): string => `choice:Sabbat Threat:w1:hand:seatcounter:${rest}`;
+    const { engine, state } = game([threatDef()], "Alice", "minion");
+    openWindow(state, THREAT, "Alice");
+    const tool = (rest: string): string => `choice:${THREAT}:w1:hand:seatcounter:${rest}`;
     expect(ids(engine)).toEqual(expect.arrayContaining([tool("Alice:threat:+1"), tool("Bob:threat:+1"), tool("Carol:threat:+1")]));
     expect(ids(engine).filter((id) => id.endsWith(":-1") && id.includes("seatcounter"))).toEqual([]);
 
     engine.choose(tool("Bob:threat:+1"));
     engine.choose(tool("Bob:threat:+1"));
-    expect(state.seats[1]!.counters).toEqual({ threat: { count: 2, card: "Sabbat Threat", by: "Alice" } });
+    expect(state.seats[1]!.counters).toEqual({ threat: { count: 2, card: THREAT, by: "Alice" } });
     // "A Methuselah may never have more than two threat counters."
     expect(ids(engine)).not.toContain(tool("Bob:threat:+1"));
     expect(ids(engine)).toContain(tool("Carol:threat:+1"));
@@ -148,7 +151,7 @@ describe("the seatCounter tool (§13.2)", () => {
   });
 
   it("is offered only in the window of a card that gives the counter", () => {
-    const { engine, state } = game([def("Sabbat Threat"), eachDef()], "Alice", "minion");
+    const { engine, state } = game([threatDef(), eachDef()], "Alice", "minion");
     openWindow(state, EACH, "Alice");
     // The window is there, and has other tools.
     expect(ids(engine)).toContain(`choice:${EACH}:w1:hand:done`);

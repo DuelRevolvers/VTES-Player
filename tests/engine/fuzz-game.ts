@@ -30,6 +30,8 @@ import type {
 import {
   capacityOf,
   deckGatedIndex,
+  effectiveTitle,
+  findMinion,
   isDeckGatedWindow,
   rngInt,
   VtesEngine,
@@ -50,7 +52,25 @@ const WAVE_134_CRYPT: ReadonlySet<string> = new Set([
   "Hugo (G2)",
 ]);
 
-/** The advanced vampire that can merge, and the Disciplines that both of
+/** Bundle J's advanced vampires, and the Disciplines that they print. */
+const GERMAINE_ADV = "Count Germaine (G4 ADV)";
+const MARCUS_ADV = "Marcus Vitel (G3 ADV)";
+const GERMAINE_LEVELS = { obf: "basic", cel: "superior", for: "superior", pot: "superior", pre: "superior" } as const;
+const MARCUS_LEVELS = { dom: "superior", for: "superior", obf: "superior", obt: "superior", pre: "superior" } as const;
+
+/** Bundle K's Laibon, with their printed clan, title, and capacity. Khalu
+ *  starts with the blood that his ability costs. */
+const LAIBON: Record<string, Partial<MinionState>> = {
+  "Tatu Sawosa (G4)": { clan: "Osebo", capacity: 8 },
+  "Amavi (G4)": { clan: "Akunanse", capacity: 8 },
+  "Batsheva (G4)": { clan: "Guruhi", capacity: 6 },
+  "Cesewayo (G4)": { clan: "Osebo", capacity: 10, title: "magaji" },
+  "Aren, Priest of Eshu (G4)": { clan: "Guruhi", capacity: 7 },
+  "Nangila Were (G4)": { clan: "Guruhi", capacity: 9 },
+  "Khalu (G3)": { clan: "Osebo", capacity: 7, blood: 7 },
+};
+
+/** An advanced vampire that can merge, and the Disciplines that both of
  *  his cards print. */
 const JEREMY_ADV = "Jeremy MacNeil (G3 ADV)";
 const JEREMY_LEVELS = {
@@ -1874,6 +1894,20 @@ export function fourSeatGame(seed: number): GameState {
     "Trumped-Up Charges",
     "Big Game",
     "Rebirth",
+    // Bundle J, wave J4: a second combat for the acting side, and a vampire
+    // that few can target.
+    "Hidden Lurker",
+    "Sleep Unseen",
+    // Bundle J, wave J6: what a card and a counter do in an unlock phase.
+    "Society of Leopold",
+    "Sabbat Threat",
+    // Bundle J, wave J7: the one card used between two actions.
+    "Heidelberg Castle, Germany",
+    // Bundle K, wave K1: a location that locks for a master phase action, and
+    // cards for the Laibon.
+    "The Parthenon",
+    "Enforcer",
+    "Ancestor's Insight",
   ];
   const seats = ["A", "B", "C", "D"].map((id, i) => {
     const cards: CardInstance[] = [];
@@ -2325,6 +2359,41 @@ export function fourSeatGame(seed: number): GameState {
             ["w156", "Alexis Sorokin (G4)", { for: "basic" as const, cel: "superior" as const, chi: "superior" as const, obf: "superior" as const, pro: "superior" as const }],
             // Bundle J, wave J2: stronger against a Red List minion.
             ["w157", "Echo (G4)", { aus: "basic" as const, dom: "basic" as const, cel: "superior" as const, obf: "superior" as const, pot: "superior" as const }],
+            // Bundle J, wave J3: rushes, a bar on weapons, a bleed for every
+            // Sabbat vampire, and two more vampires that can merge.
+            ["w158", "Lucinde, Alastor (G3)", { obf: "basic" as const, pot: "basic" as const, tha: "basic" as const, dom: "superior" as const, for: "superior" as const, pre: "superior" as const }],
+            ["w159", "Antara (G4)", { aus: "basic" as const, obf: "basic" as const, pre: "basic" as const, cel: "superior" as const, for: "superior" as const, qui: "superior" as const }],
+            ["w160", "Count Germaine (G4)", { ...GERMAINE_LEVELS }],
+            ["w161", GERMAINE_ADV, { ...GERMAINE_LEVELS }],
+            ["w162", "Marcus Vitel (G3)", { ...MARCUS_LEVELS }],
+            ["w163", MARCUS_ADV, { ...MARCUS_LEVELS, pot: "superior" as const }],
+            // Bundle J, wave J4: cards held back during his actions, and blood
+            // instead of a lock.
+            ["w164", "Skidmark (G4)", { aus: "basic" as const, pot: "basic" as const, for: "superior" as const, obf: "superior" as const }],
+            ["w165", "Lucas Halton (G3)", { qui: "basic" as const, aus: "superior" as const, cel: "superior" as const, dom: "superior" as const, tha: "superior" as const }],
+            // Bundle J, wave J5: votes that another justicar takes away, a
+            // dodge and a maneuver for blood, and damage to several vampires.
+            ["w166", "Anastasz di Zagreb (G3)", { ani: "basic" as const, cel: "basic" as const, dom: "basic" as const, aus: "superior" as const, tha: "superior" as const }],
+            ["w167", "Juggler (G3)", { obf: "basic" as const, pot: "basic" as const, cel: "superior" as const, dom: "superior" as const }],
+            ["w168", "Jaroslav Pascek (G3)", { for: "basic" as const, obf: "basic" as const, cel: "superior" as const, pot: "superior" as const, pre: "superior" as const }],
+            // Bundle J, wave J6: a card moved in the unlock phase, and a
+            // vampire that an older Giovanni steals then.
+            ["w169", "Jayne Jonestown (G4)", { pre: "superior" as const }],
+            ["w170", "Benedict Giovanni, Agent (G4)", { cel: "basic" as const, dom: "basic" as const, nec: "basic" as const, for: "superior" as const, pot: "superior" as const }],
+            // Bundle J, wave J7: no directed actions, a strike that sends to
+            // torpor, and blood from a hunt for the pool.
+            ["w171", "Rabbat, The Sewer Goddess (G4)", { pot: "basic" as const, ani: "superior" as const, for: "superior" as const, obf: "superior" as const }],
+            // Bundle J, wave J8: plays the cards of every sect and clan.
+            ["w172", "Mata Hari (G4)", { aus: "basic" as const, for: "basic" as const, qui: "basic" as const, chi: "superior" as const, obf: "superior" as const }],
+            // Bundle K, wave K1: the Laibon. Statics, intercept for blood, a
+            // tally tax, a rush, and a cancel in the as-played window.
+            ["w173", "Tatu Sawosa (G4)", { ani: "basic" as const, cel: "basic" as const, aus: "superior" as const, obf: "superior" as const, pot: "superior" as const }],
+            ["w174", "Amavi (G4)", { pre: "basic" as const, pro: "basic" as const, abo: "superior" as const, ani: "superior" as const, for: "superior" as const }],
+            ["w175", "Batsheva (G4)", { obt: "basic" as const, pot: "basic" as const, ani: "superior" as const, pre: "superior" as const }],
+            ["w176", "Cesewayo (G4)", { ani: "basic" as const, aus: "superior" as const, cel: "superior" as const, dom: "superior" as const, pot: "superior" as const, tha: "superior" as const }],
+            ["w177", "Aren, Priest of Eshu (G4)", { ani: "basic" as const, obf: "basic" as const, pot: "superior" as const, pre: "superior" as const }],
+            ["w178", "Nangila Were (G4)", { obf: "basic" as const, ser: "basic" as const, ani: "superior" as const, pot: "superior" as const, pre: "superior" as const }],
+            ["w179", "Khalu (G3)", { ani: "basic" as const, pro: "basic" as const, aus: "superior" as const, cel: "superior" as const, pot: "superior" as const }],
           ] as const
         )
           // Each of these to one seat, a different one from seed to seed. A
@@ -2373,6 +2442,9 @@ export function fourSeatGame(seed: number): GameState {
               : {}),
             ...(crypt === "Gem Ghastly (G5)"
               ? { clan: "Malkavian" as const, sect: "camarilla" as const, title: "primogen" as const }
+              : {}),
+            ...(crypt === "Mata Hari (G4)"
+              ? { clan: "Ravnos" as const, sect: "independent" as const, capacity: 7, title: "votes2" as const }
               : {}),
             ...(crypt === "Aleister Crowley (G5)" ? { clan: "Malkavian" as const, sect: "camarilla" as const } : {}),
             ...(crypt === "Imogen (G2)" ? { title: "archbishop" as const } : {}),
@@ -2619,6 +2691,45 @@ export function fourSeatGame(seed: number): GameState {
             ...(crypt === "Echo (G4)"
               ? { clan: "Nosferatu" as const, sect: "camarilla" as const, capacity: 7 }
               : {}),
+            ...(crypt === "Lucinde, Alastor (G3)"
+              ? { clan: "Ventrue" as const, sect: "camarilla" as const, title: "justicar" as const, capacity: 10 }
+              : {}),
+            ...(crypt === "Antara (G4)"
+              ? { clan: "Banu Haqim" as const, sect: "independent" as const, capacity: 8 }
+              : {}),
+            ...(crypt === "Count Germaine (G4)"
+              ? { clan: "Brujah" as const, sect: "camarilla" as const, capacity: 8 }
+              : {}),
+            ...(crypt === GERMAINE_ADV
+              ? { name: crypt, clan: "Brujah" as const, sect: "independent" as const, capacity: 8 }
+              : {}),
+            ...(crypt === "Marcus Vitel (G3)"
+              ? { clan: "Ventrue" as const, sect: "camarilla" as const, title: "prince" as const, titleCity: "Washington, D.C.", capacity: 10 }
+              : {}),
+            ...(crypt === MARCUS_ADV ? { name: crypt, clan: "Lasombra" as const, capacity: 10 } : {}),
+            ...(crypt === "Skidmark (G4)" ? { clan: "Nosferatu antitribu" as const } : {}),
+            ...(crypt === "Lucas Halton (G3)"
+              ? { clan: "Tremere" as const, sect: "camarilla" as const, title: "prince" as const, titleCity: "Houston", capacity: 10 }
+              : {}),
+            ...(crypt === "Anastasz di Zagreb (G3)"
+              ? { clan: "Tremere" as const, sect: "camarilla" as const, title: "justicar" as const, capacity: 8 }
+              : {}),
+            ...(crypt === "Juggler (G3)"
+              ? { clan: "Brujah" as const, sect: "camarilla" as const, capacity: 7 }
+              : {}),
+            ...(crypt === "Jaroslav Pascek (G3)"
+              ? { clan: "Brujah" as const, sect: "camarilla" as const, title: "justicar" as const, capacity: 10 }
+              : {}),
+            ...(crypt === "Jayne Jonestown (G4)"
+              ? { clan: "Brujah antitribu" as const, sect: "sabbat" as const, capacity: 2, blood: 2 }
+              : {}),
+            ...(crypt === "Benedict Giovanni, Agent (G4)"
+              ? { clan: "Giovanni" as const, sect: "independent" as const, capacity: 6 }
+              : {}),
+            ...(LAIBON[crypt] ? { sect: "laibon" as const, ...LAIBON[crypt] } : {}),
+            ...(crypt === "Rabbat, The Sewer Goddess (G4)"
+              ? { clan: "Nosferatu" as const, sect: "independent" as const, capacity: 7 }
+              : {}),
           });
           const entry = testRegistry[crypt]!.cryptEntry!();
           m.attached.push({
@@ -2649,22 +2760,25 @@ export function fourSeatGame(seed: number): GameState {
       permanents: [],
     };
   });
-  // The base card of the advanced vampire waits with whoever holds him, so
+  // The base card of each advanced vampire waits with whoever holds him, so
   // that they can merge. The Anarchs decks in `fuzz-decks.ts` have it the
   // other way around.
-  const held = seats.filter((s) => s.minions.some((m) => m.name === JEREMY_ADV));
-  if (held.length !== 1) throw new Error(`${held.length} seats hold ${JEREMY_ADV}`);
-  held[0]!.uncontrolled.push({
-    card: makeMinion(`${held[0]!.id}u2`, held[0]!.id, {
-      name: "Jeremy MacNeil (G3)",
-      blood: 0,
-      capacity: 7,
-      clan: "Brujah",
-      sect: "camarilla",
-      disciplines: { ...JEREMY_LEVELS },
-    }),
-    counters: 2,
-  });
+  const waiting: Array<[adv: string, id: string, base: Partial<MinionState>]> = [
+    [JEREMY_ADV, "u2", { name: "Jeremy MacNeil (G3)", capacity: 7, clan: "Brujah", disciplines: { ...JEREMY_LEVELS } }],
+    [GERMAINE_ADV, "u3", { name: "Count Germaine (G4)", capacity: 8, clan: "Brujah", disciplines: { ...GERMAINE_LEVELS } }],
+    [MARCUS_ADV, "u4", {
+      name: "Marcus Vitel (G3)", capacity: 10, clan: "Ventrue", title: "prince", titleCity: "Washington, D.C.",
+      disciplines: { ...MARCUS_LEVELS },
+    }],
+  ];
+  for (const [adv, suffix, base] of waiting) {
+    const held = seats.filter((s) => s.minions.some((m) => m.name === adv));
+    if (held.length !== 1) throw new Error(`${held.length} seats hold ${adv}`);
+    held[0]!.uncontrolled.push({
+      card: makeMinion(`${held[0]!.id}${suffix}`, held[0]!.id, { blood: 0, sect: "camarilla", ...base }),
+      counters: 2,
+    });
+  }
   return {
     seats,
     edge: null,
@@ -2695,6 +2809,46 @@ export function fourSeatGame(seed: number): GameState {
   };
 }
 
+/** "If the prince is Tremere, his or her capacity increases by 1": the part of
+ *  a capacity that depends on the bearer's clan and title, and so can't be
+ *  added up from the cards' entry events. The harness reads it by itself, so
+ *  that `capacityOf` is still checked against something else. */
+function conditionalCapacity(m: MinionState): number {
+  return m.attached.reduce((n, p) => {
+    const rider = p.statics.capacityBonusIfClan;
+    const holds =
+      rider !== undefined &&
+      m.clan === rider.clan &&
+      (rider.whileTitle === undefined || effectiveTitle(m) === rider.whileTitle);
+    return holds ? n + rider.amount : n;
+  }, 0);
+}
+
+/** Notes the conditional part of the gainer's capacity at each `BloodGained`,
+ *  by the event's place in the log. The engine logs an event and then applies
+ *  it, so this is the ceiling that the gain meets. The property isn't
+ *  enumerable, so a copy of the state doesn't carry it. */
+function watchConditionalCapacity(state: GameState): Map<number, number> {
+  const at = new Map<number, number>();
+  const log = state.eventLog;
+  Object.defineProperty(log, "push", {
+    enumerable: false,
+    configurable: true,
+    value: (...events: GameState["eventLog"]): number => {
+      for (const ev of events) {
+        if (ev.type === "BloodGained") {
+          const m = findMinion(state, ev.minion);
+          const extra = m ? conditionalCapacity(m) : 0;
+          if (extra !== 0) at.set(log.length, extra);
+        }
+        Array.prototype.push.call(log, ev);
+      }
+      return log.length;
+    },
+  });
+  return at;
+}
+
 /** Plays random legal moves to the end of the game and checks every
  *  invariant. `watch` sees each decision and the option taken. */
 export function playFuzzGame(
@@ -2721,6 +2875,7 @@ export function playFuzzGame(
   /** Who controlled each crypt card in play at the decision before. */
   const controlledBy = new Map<string, string>();
   let eventsRead = 0;
+  const conditionalAt = watchConditionalCapacity(state);
   const engine = new VtesEngine(state, testRegistry);
   const agent = new RandomAgent(seed * 7919 + 17);
 
@@ -2931,7 +3086,7 @@ export function playFuzzGame(
       // Every card's, because one can move here from another minion
       // (Absorb the Mind, diablerie).
       const bonusOf = new Map<string, number>();
-      for (const ev of state.eventLog) {
+      for (const [at, ev] of state.eventLog.entries()) {
         if (ev.type === "PermanentEnteredPlay") {
           const bonus = ev.statics.capacityBonus ?? 0;
           bonusOf.set(ev.cardId, bonus);
@@ -2997,12 +3152,13 @@ export function playFuzzGame(
           blood = Math.max(0, blood - ev.amount);
         }
         if (ev.type === "BloodGained" && ev.minion === m.id) {
-          blood = isAlly ? blood + ev.amount : Math.min(cap, blood + ev.amount);
+          const ceiling = cap + (conditionalAt.get(at) ?? 0);
+          blood = isAlly ? blood + ev.amount : Math.min(ceiling, blood + ev.amount);
         }
       }
       // The fold and the live value must agree on the ceiling too.
       if (m.kind === "vampire" && knownCap) {
-        expect(cap, `[seed ${seed}] capacity fold for ${m.id}`).toBe(capacityOf(m));
+        expect(cap + conditionalCapacity(m), `[seed ${seed}] capacity fold for ${m.id}`).toBe(capacityOf(m));
       }
       expect(blood, `[seed ${seed}] blood conservation for ${m.id}`).toBe(m.blood);
     }
